@@ -90,7 +90,7 @@ theorem language_congr (s : Nat) (x y : tagged.Data)
 /-- A program that queries twice answers as the identity. -/
 def repeated : OracleMap tagged tagged where
   f := id
-  impl q := do
+  impl.toFun q := do
     let _ ← liftM (tagged.spec.query q)
     liftM (tagged.spec.query q)
   law x q := by
@@ -123,7 +123,7 @@ example (x : tagged.Data) {α : Type} (program : OracleComp tagged.spec α) :
 example {In : OracleBundle} (view : OracleMap In tagged)
     (impl : QueryImpl In.spec Id) (q : tagged.spec.Domain) :
     simulateQ impl ((repeated.comp view).impl q) =
-      simulateQ (fun r => simulateQ impl (view.impl r)) (repeated.impl q) := by
+      simulateQ ⟨fun r => simulateQ impl (view.impl r)⟩ (repeated.impl q) := by
   change simulateQ impl (simulateQ view.impl (repeated.impl q)) = _
   rw [← QueryImpl.simulateQ_compose]
   rfl
@@ -140,7 +140,8 @@ example {In : OracleBundle} (a b : OracleMap In tagged)
       simulateQ (In.answer x) (b.impl q))
     (s : Nat) (x : In.Data) :
     answerRelation.language (s, a.f x) ↔ answerRelation.language (s, b.f x) := by
-  exact language_congr s _ _ (funext fun q => (a.law x q).symm.trans ((ho x q).trans (b.law x q)))
+  exact language_congr s _ _
+    (QueryImpl.ext fun q => (a.law x q).symm.trans ((ho x q).trans (b.law x q)))
 
 -- ClaimExample 4, at full strength. Take an arbitrary source specification, an arbitrary virtual
 -- program `view` for the tagged queries and an arbitrary deterministic source handler. Closing the
@@ -151,7 +152,7 @@ example {I : Type} {spec : OracleSpec I} (view : QueryImpl tagged.spec (OracleCo
         Nat × tagged.Behavior) =
       (7, QueryImpl.compose (QueryImpl.compose impl view) repeated.impl) := by
   congr 1
-  funext q
+  ext q : 1
   exact (QueryImpl.simulateQ_compose impl view (repeated.impl q)).symm
 
 -- ClaimExample 5, at full strength. Take an arbitrary source specification and two claims made of

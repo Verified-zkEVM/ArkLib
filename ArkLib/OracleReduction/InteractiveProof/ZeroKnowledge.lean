@@ -48,7 +48,7 @@ def runProverWithChallenges
     (stmt : StmtIn) (wit : WitIn) (challenges : pSpec.Challenges) :
     ProbComp pSpec.Messages := do
   let challengeImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp :=
-    fun query => pure (challenges query.1)
+    ⟨fun query => pure (challenges query.1)⟩
   let ⟨transcript, _⟩ ←
     simulateQ (impl + challengeImpl) (prover.runToRound (Fin.last n) stmt wit)
   pure transcript.messages

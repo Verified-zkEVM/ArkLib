@@ -54,7 +54,7 @@ def messageOut (p : Path protocol) : OracleMap (pathBundle fn protocol p) fn := 
   rcases p with ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
   exact
     { f x _ := x.2.1
-      impl q := liftM ((pathBundle fn protocol path).spec.query (.inr (.inl q.2)))
+      impl.toFun q := liftM ((pathBundle fn protocol path).spec.query (.inr (.inl q.2)))
       law _ _ := rfl }
 
 /-- Query the input oracle at `true`, accept with the challenge on `true`, and export the
@@ -73,14 +73,14 @@ def innerVerifier : OracleVerifier noAmbient protocol Unit (fun _ => Bool) fn (f
 /-- Answer the inner input oracle by `x ↦ F b (!x)`. -/
 def projOracle (b : Bool) : OracleMap fnPair fn where
   f F _ x := F b (!x)
-  impl q := liftM (fnPair.spec.query ⟨b, !q.2⟩)
+  impl.toFun q := liftM (fnPair.spec.query ⟨b, !q.2⟩)
   law _ _ := rfl
 
 /-- Export `x ↦ F (!b) x && g x` from the outer inputs `F` and the inner output `g`. -/
 def liftOracle (b : Bool) :
     OracleMap (fnPair.sum fn) fn where
   f x _ y := x.1 (!b) y && x.2 ⟨⟩ y
-  impl q := do
+  impl.toFun q := do
     let a : Bool ← liftM ((fnPair.sum fn).spec.query
       (.inl ⟨!b, q.2⟩))
     let c : Bool ← liftM ((fnPair.sum fn).spec.query

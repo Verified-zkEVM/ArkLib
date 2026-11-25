@@ -359,7 +359,7 @@ def draw {S : Type} {inputs : OracleBundle} :
 def challengeImpl {S : Type} {inputs : OracleBundle}
     (c : StageChain ambient S inputs) :
     QueryImpl (ambient + challengeSpec oracleSig c.protocol) (OracleComp ambient) :=
-  QueryImpl.id' ambient + c.draw
+  QueryImpl.id' ambient + QueryImpl.mk c.draw
 
 /-- Run every stage's interaction against a prover of the composed protocol, then fold the
 decisions. The verdict is the composed accepted statement with the composed output data, or
@@ -454,8 +454,8 @@ theorem run_cons (stmt : S) (data : inputs.Data)
     {Out : Transcript oracleSig (s.append fun p => (rest p).protocol) → Type}
     (prover : Prover oracleSig ambient (s.append fun p => (rest p).protocol) Out) :
     (cons s V draw₁ rest).run ⟨e, compatible⟩ stmt data prover =
-      simulateQ (QueryImpl.id' ambient +
-          combineDraw oracleSig s (fun p => (rest p).protocol) draw₁ fun p => (rest p).draw)
+      simulateQ (QueryImpl.id' ambient + QueryImpl.mk
+          (combineDraw oracleSig s (fun p => (rest p).protocol) draw₁ fun p => (rest p).draw))
         ((V.append (fun p => (rest p).verifier (e p)) compatible).run stmt data prover) := rfl
 
 /-- A rejecting first decision makes the composed decision reject. The interactions of the

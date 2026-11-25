@@ -767,9 +767,10 @@ def getChallenge (pSpec : ProtocolSpec n) (i : pSpec.ChallengeIdx) :
 This is a randomness oracle: it simply calls the `selectElem` method inherited from the
   `SampleableType` instance on the challenge types.
 -/
+@[simps]
 def challengeQueryImpl {pSpec : ProtocolSpec n} [∀ i, SampleableType (pSpec.Challenge i)] :
-    QueryImpl ([pSpec.Challenge]ₒ'challengeOracleInterface) ProbComp :=
-  fun q => $ᵗ (pSpec.Challenge q.1)
+    QueryImpl ([pSpec.Challenge]ₒ'challengeOracleInterface) ProbComp where
+  toFun q := $ᵗ (pSpec.Challenge q.1)
 
 section ChallengeReindex
 
@@ -901,11 +902,11 @@ alias fsVerifierMessageOracle := srVerifierMessageOracle
   For implementation where the whole function is sampled ahead of time, and we answer with that
   function, see `srChallengeQueryImpl'`.
 -/
-@[reducible, inline, specialize, simp]
+@[inline, specialize, simps]
 def srChallengeQueryImpl {Statement : Type} {pSpec : ProtocolSpec n}
     [∀ i, SampleableType (pSpec.Challenge i)] :
-    QueryImpl (srVerifierMessageOracle Statement pSpec) ProbComp :=
-  fun q => $ᵗ (pSpec.Challenge q.1)
+    QueryImpl (srVerifierMessageOracle Statement pSpec) ProbComp where
+  toFun q := $ᵗ (pSpec.Challenge q.1)
 
 /-- Answer a verifier-message query from a function `f` sampled before the game. The state is
   `f` itself: the query `q` returns `f q` and leaves the state unchanged, so repeated queries get
@@ -913,11 +914,11 @@ def srChallengeQueryImpl {Statement : Type} {pSpec : ProtocolSpec n}
   as the `init` argument of the state-restoration experiments does.
 
   TODO: replace eager sampling by a lazily sampled oracle, which needs no finite domain. -/
-@[reducible, inline, specialize, simp]
+@[inline, specialize, simps]
 def srChallengeQueryImpl' {Statement : Type} {pSpec : ProtocolSpec n} :
     QueryImpl (srVerifierMessageOracle Statement pSpec)
-      (StateT (QueryImpl (srVerifierMessageOracle Statement pSpec) Id) ProbComp) :=
-  fun | ⟨i, t⟩ => fun f => pure (f ⟨i, t⟩, f)
+      (StateT (QueryImpl (srVerifierMessageOracle Statement pSpec) Id) ProbComp) where
+  toFun q := fun f => pure (f q, f)
 
 alias fsChallengeQueryImpl' := srChallengeQueryImpl'
 

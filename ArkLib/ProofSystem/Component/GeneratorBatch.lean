@@ -104,7 +104,7 @@ theorem simulateQ_queryBatch (f : ∀ i, OStmtIn F d k i)
 def outputSimulation : OracleOutputSimulation oSpec (OStmtIn F d k)
     (QuotientZeroTest.OStmtIn F d) (pSpec S) where
   materializeOutput chals f _ _ := batch hd f (G (chals ⟨0, rfl⟩))
-  simulateOutputQuery chals q := queryBatch F S d k G oSpec (chals ⟨0, rfl⟩) q.2
+  simulateOutputQuery chals := ⟨fun q => queryBatch F S d k G oSpec (chals ⟨0, rfl⟩) q.2⟩
   simulateOutputQuery_eq chals f messages q := by
     rcases q with ⟨u, z⟩
     change simulateQ (OracleInterface.simOracle2 oSpec f messages)

@@ -97,9 +97,9 @@ left summand of `publicSpec + extraSpec`, and private coins stay private. -/
 def liftPublicLeft {κ' : Type} {extraSpec : OracleSpec κ'}
     (p : OracleComp (unifSpec + publicSpec) α) :
     OracleComp (unifSpec + (publicSpec + extraSpec)) α :=
-  simulateQ (fun
+  simulateQ (⟨fun
     | .inl q => liftM ((unifSpec + (publicSpec + extraSpec)).query (.inl q))
-    | .inr q => liftM ((unifSpec + (publicSpec + extraSpec)).query (.inr (.inl q))) :
+    | .inr q => liftM ((unifSpec + (publicSpec + extraSpec)).query (.inr (.inl q)))⟩ :
       QueryImpl (unifSpec + publicSpec) (OracleComp (unifSpec + (publicSpec + extraSpec)))) p
 
 /-- Running a widened computation ignores the handler of the added public oracles. -/
@@ -111,7 +111,7 @@ def liftPublicLeft {κ' : Type} {extraSpec : OracleSpec κ'}
       simulateQ (coins + publicImpl) p := by
   rw [liftPublicLeft, ← QueryImpl.simulateQ_compose]
   congr 1
-  funext q
+  ext q : 1
   rcases q with q | q <;>
     simp only [QueryImpl.apply_compose, simulateQ_spec_query, QueryImpl.add_apply_inl,
       QueryImpl.add_apply_inr]
@@ -121,11 +121,13 @@ The explicit routing here prevents a structural `HasQuery` instance from choosin
 slot. -/
 def samplePrivateUniform (α : Type) [SampleableType α] :
     OracleComp (unifSpec + publicSpec) α :=
-  simulateQ (fun q => liftM ((unifSpec + publicSpec).query (.inl q))) ($ᵗ α)
+  simulateQ ⟨fun q => liftM ((unifSpec + publicSpec).query (.inl q))⟩ ($ᵗ α)
 
 /-- Compile private requests to their samplers; forward every public query unchanged. -/
+@[simps -isSimp]
 def privateCoinsImpl (sampler : QueryImpl privateSpec ProbComp) :
-    QueryImpl (privateSpec + publicSpec) (OracleComp (unifSpec + publicSpec))
+    QueryImpl (privateSpec + publicSpec) (OracleComp (unifSpec + publicSpec)) where
+  toFun
   | .inl q => liftComp (sampler q) _
   | .inr q => liftM ((unifSpec + publicSpec).query (.inr q))
 
@@ -289,12 +291,16 @@ namespace QueryImpl
 variable {ι κ ν : Type} {a : OracleSpec ι} {b : OracleSpec κ} {c : OracleSpec ν}
 
 /-- Embed two oracle slots after an additional leading slot. -/
-def insertLeft : QueryImpl (a + b) (OracleComp ((c + a) + b))
+@[simps -isSimp]
+def insertLeft : QueryImpl (a + b) (OracleComp ((c + a) + b)) where
+  toFun
   | .inl q => query (spec := (c + a) + b) (.inl (.inr q))
   | .inr q => query (spec := (c + a) + b) (.inr q)
 
 /-- Merge two copies of the leading oracle interface. -/
-def mergeLeft : QueryImpl (c + ((c + a) + b)) (OracleComp (c + (a + b)))
+@[simps -isSimp]
+def mergeLeft : QueryImpl (c + ((c + a) + b)) (OracleComp (c + (a + b))) where
+  toFun
   | .inl q => query (spec := c + (a + b)) (.inl q)
   | .inr (.inl (.inl q)) => query (spec := c + (a + b)) (.inl q)
   | .inr (.inl (.inr q)) => query (spec := c + (a + b)) (.inr (.inl q))

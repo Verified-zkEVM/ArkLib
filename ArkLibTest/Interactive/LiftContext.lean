@@ -61,9 +61,11 @@ def taggedReduction : Reduction emptySpec zero (ℕ × Bool) (fun _ => Unit) (fu
 
 def init : ProbComp Unit := pure ()
 
-def impl : QueryImpl emptySpec (StateT Unit ProbComp) := fun q => q.elim
+def impl : QueryImpl emptySpec (StateT Unit ProbComp) where
+  toFun q := q.elim
 
-def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp := fun c => c.val.elim
+def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp where
+  toFun c := c.val.elim
 
 /-! ### The inner reduction -/
 

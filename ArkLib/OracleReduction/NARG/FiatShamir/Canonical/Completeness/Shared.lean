@@ -554,8 +554,8 @@ lemma Prover.processRoundFS_randomOracle
     rw [QueryImpl.simulateQ_addLift_liftM_left]
     apply EvalDistEq.bind_right
     rintro ⟨⟨msg, st'⟩, s'⟩
-    simp only [ChallengeIdx, Challenge, QueryImpl.addLift_def,
-      PFunctor.Handler.liftTarget_self, simulateQ_pure, StateT.run_pure, bind_pure_comp,
+    simp only [ChallengeIdx, Challenge, QueryImpl.addLift_def, simulateQ_pure,
+      StateT.run_pure, bind_pure_comp,
       map_pure, Transcript.toMessagesUpTo_concat_message,
       Transcript.challengeCache_concat_message]
     exact EvalDistEq.rfl

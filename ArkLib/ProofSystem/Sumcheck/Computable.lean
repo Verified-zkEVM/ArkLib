@@ -84,8 +84,8 @@ def renameQueries {ι : Type} (ambient : OracleSpec ι) (k : ℕ) :
       (OracleComp (ambient + challengeSpec oracleSig (protocolOn R M' eval' k))) :=
   QueryImpl.add
     ((QueryImpl.id' (ambient + challengeSpec oracleSig (protocolOn R M' eval' k))).restrictLeft)
-    (Interpreted.transportDraw k
-      ((QueryImpl.id' (ambient + challengeSpec oracleSig (protocolOn R M' eval' k))).restrictRight))
+    ⟨Interpreted.transportDraw k
+      ((QueryImpl.id' (ambient + challengeSpec oracleSig (protocolOn R M' eval' k))).restrictRight)⟩
 
 /-- Renaming challenge nodes preserves every supported result. -/
 private theorem support_renameQueries {ι α : Type} (ambient : OracleSpec ι) (k : ℕ)
@@ -135,7 +135,7 @@ theorem experiment_renameQueries {ι σ α : Type} {ambient : OracleSpec ι} (k 
     (challenges : QueryImpl (challengeSpec oracleSig (protocolOn R M' eval' k)) ProbComp)
     (program : OracleComp (ambient + challengeSpec oracleSig (protocolOn R M eval k)) α) :
     experiment init impl challenges (simulateQ (renameQueries ambient k) program) =
-      experiment init impl (Interpreted.transportDraw k challenges) program := by
+      experiment init impl ⟨Interpreted.transportDraw k challenges⟩ program := by
   simp only [experiment]
   refine bind_congr fun st => congrArg (StateT.run' · st) ?_
   refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun t => ?_) program
@@ -210,8 +210,8 @@ theorem run_verifierOn (stmt : Spec.StatementRound R n 0) (data : inputs.Data)
           Outcome oracleSig (protocolOn R M eval n) Out
             (fun _ => Spec.StatementRound R n (Fin.last n) × inputs.Data))) <$>
         Interaction.TwoParty.Lens.run (protocolOn R M eval n)
-          (P.simulate fun q => liftM
-            ((ambient + challengeSpec oracleSig (protocolOn R M eval n)).query (.inl q)))
+          (P.simulate ⟨fun q => liftM
+            ((ambient + challengeSpec oracleSig (protocolOn R M eval n)).query (.inl q))⟩)
           (sampler oracleSig _ fun c => liftM
             ((ambient + challengeSpec oracleSig (protocolOn R M eval n)).query (.inr c))) := by
   rw [OracleVerifier.run_eq]
@@ -300,8 +300,8 @@ theorem run_interpreted (k : ℕ) (st : State k) (data : inputs.Data)
         (Interpreted.verdict eval checks finish k st x.1).map (fun t => (t, data))⟩ :
         Outcome oracleSig _ Out (fun _ => T × inputs.Data))) <$>
         Interaction.TwoParty.Lens.run (protocolOn R M eval k)
-          (P.simulate fun q => liftM
-            ((ambient + challengeSpec oracleSig (protocolOn R M eval k)).query (.inl q)))
+          (P.simulate ⟨fun q => liftM
+            ((ambient + challengeSpec oracleSig (protocolOn R M eval k)).query (.inl q))⟩)
           (sampler oracleSig _ fun c => liftM
             ((ambient + challengeSpec oracleSig (protocolOn R M eval k)).query (.inr c))) := by
   rw [Interpreted.verifier_run, map_eq_bind_pure_comp]

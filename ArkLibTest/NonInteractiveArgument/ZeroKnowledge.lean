@@ -27,8 +27,8 @@ def sampleOracle (securityParameter sizeBound : ℕ) :
 
 def oracleImpl (securityParameter sizeBound : ℕ)
     (realization : Fin (securityParameter + sizeBound + 1)) :
-    QueryImpl (publicSpec securityParameter sizeBound) ProbComp :=
-  fun _ => pure realization
+    QueryImpl (publicSpec securityParameter sizeBound) ProbComp where
+  toFun _ := pure realization
 
 def programImpl (securityParameter sizeBound : ℕ)
     (realization : Fin (securityParameter + sizeBound + 1)) (_program : Fin (sizeBound + 1)) :
@@ -106,7 +106,7 @@ end ZKOrdering
 def checkRuntime : IO Unit := do
   let zkImpl : QueryImpl (unifSpec + ZKOrdering.publicSpec) ProbComp :=
     QueryImpl.id' unifSpec +
-      (fun _ => pure (5 : Fin 7) : QueryImpl ZKOrdering.publicSpec ProbComp)
+      (⟨fun _ => pure (5 : Fin 7)⟩ : QueryImpl ZKOrdering.publicSpec ProbComp)
   let (choice, chooseLog) ← OracleComp.runIO <|
     simulateQ zkImpl ZKOrdering.adversary.choose.withQueryLog
   let (answer, distinguishLog) ← OracleComp.runIO <|

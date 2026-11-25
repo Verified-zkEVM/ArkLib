@@ -204,6 +204,6 @@ theorem oracleMessageImpl_append (s₁ : OracleProtocol)
     (oracleMessages_append s₁ s₂ tr₁ tr₂)
   refine h.trans ?_
   refine Sigma.ext rfl (heq_of_eq ?_)
-  exact (funext ((oracleMessageBundle_append s₁ s₂ _ _).law _)).symm
+  exact (QueryImpl.ext ((oracleMessageBundle_append s₁ s₂ _ _).law _)).symm
 
 end Interactive

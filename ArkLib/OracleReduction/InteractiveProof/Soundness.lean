@@ -296,7 +296,7 @@ theorem simulateQ_run_mapProverOracles {m : Type → Type} [Monad m] [LawfulMona
   have hComp {α : Type} (oa : OracleComp src α) :
       simulateQ impl' (simulateQ route oa) = simulateQ impl oa := by
     rw [← QueryImpl.simulateQ_compose]
-    exact congrArg (fun handler => simulateQ handler oa) (funext hRoute)
+    exact congrArg (fun handler => simulateQ handler oa) (QueryImpl.ext hRoute)
   have hRound (i : Fin (n + 1)) :
       simulateQ (impl' + challenges) ((mapProverOracles route P).runToRound i stmt aux) =
         simulateQ (impl + challenges) (P.runToRound i stmt aux) := by
@@ -319,20 +319,20 @@ private theorem run_mapProverOracles_inr
     {pSpec : ProtocolSpec n} (P : Prover oSpec Stmt Aux Out WitOut pSpec)
     (stmt : Stmt) (aux : Aux) :
     (mapProverOracles (dst := unifSpec + oSpec)
-      (fun q => query (spec := unifSpec + oSpec) (.inr q)) P).run stmt aux =
+      ⟨fun q => query (spec := unifSpec + oSpec) (.inr q)⟩ P).run stmt aux =
       (P.run stmt aux).insertLeft (c := unifSpec) := by
   let left : QueryImpl (unifSpec + oSpec)
       (OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ)) :=
-    fun q => query (spec := (unifSpec + oSpec) + [pSpec.Challenge]ₒ) (.inl q)
+    ⟨fun q => query (spec := (unifSpec + oSpec) + [pSpec.Challenge]ₒ) (.inl q)⟩
   let right : QueryImpl [pSpec.Challenge]ₒ
       (OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ)) :=
-    fun q => query (spec := (unifSpec + oSpec) + [pSpec.Challenge]ₒ) (.inr q)
+    ⟨fun q => query (spec := (unifSpec + oSpec) + [pSpec.Challenge]ₒ) (.inr q)⟩
   have hid : left + right = QueryImpl.id' _ := by
-    funext q
+    ext q : 1
     cases q <;> rfl
   have h := simulateQ_run_mapProverOracles
-    (fun q => query (spec := unifSpec + oSpec) (.inr q))
-    (fun q => query (spec := (unifSpec + oSpec) + [pSpec.Challenge]ₒ) (.inl (.inr q)))
+    ⟨fun q => query (spec := unifSpec + oSpec) (.inr q)⟩
+    ⟨fun q => query (spec := (unifSpec + oSpec) + [pSpec.Challenge]ₒ) (.inl (.inr q))⟩
     left right (fun q => by simp [left]) P stmt aux
   rw [hid, simulateQ_id'] at h
   exact h
@@ -359,27 +359,29 @@ def normalizePrivateCoins (sampler : QueryImpl privateSpec ProbComp)
   prover := mapProverOracles (privateCoinsImpl sampler) P.prover
 
 /-- Forward the public and private-coin queries of a run to the left summand. -/
-private def runLeft : QueryImpl (unifSpec + oSpec) (OracleComp RunSpec) :=
-  fun q => liftM ((RunSpec).query (.inl q))
+@[simps]
+private def runLeft : QueryImpl (unifSpec + oSpec) (OracleComp RunSpec) where
+  toFun q := liftM ((RunSpec).query (.inl q))
 
 /-- Forward the verifier messages of a run to the right summand. -/
-private def runRight : QueryImpl [pSpec.Challenge]ₒ (OracleComp RunSpec) :=
-  fun q => liftM ((RunSpec).query (.inr q))
+@[simps]
+private def runRight : QueryImpl [pSpec.Challenge]ₒ (OracleComp RunSpec) where
+  toFun q := liftM ((RunSpec).query (.inr q))
 
 /-- Route a whole adversary run: compile private requests with `sampler`, and forward public
 queries and verifier messages unchanged. -/
 def privateCoinsRunImpl (sampler : QueryImpl privateSpec ProbComp) :
     QueryImpl ((privateSpec + oSpec) + [pSpec.Challenge]ₒ) (OracleComp RunSpec) :=
-  (fun q => liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
-      (privateCoinsImpl (publicSpec := oSpec) sampler q) :
+  (⟨fun q => liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
+      (privateCoinsImpl (publicSpec := oSpec) sampler q)⟩ :
       QueryImpl (privateSpec + oSpec) (OracleComp RunSpec)) +
-    (fun q => liftM ((RunSpec).query (.inr q)) :
+    (⟨fun q => liftM ((RunSpec).query (.inr q))⟩ :
       QueryImpl [pSpec.Challenge]ₒ (OracleComp RunSpec))
 
 private theorem runLeft_add_runRight :
     (runLeft (oSpec := oSpec) (pSpec := pSpec) + runRight (oSpec := oSpec) (pSpec := pSpec)) =
       QueryImpl.id' RunSpec := by
-  funext q
+  ext q : 1
   rcases q with q | q <;> rfl
 
 private theorem simulateQ_runLeft {α : Type} (x : OracleComp (unifSpec + oSpec) α) :
@@ -398,8 +400,8 @@ theorem run_normalizePrivateCoins (sampler : QueryImpl privateSpec ProbComp)
         simulateQ (privateCoinsRunImpl sampler) (P.prover.run stmt aux) := by
     have h := simulateQ_run_mapProverOracles (m := OracleComp RunSpec)
       (privateCoinsImpl (publicSpec := oSpec) sampler)
-      (fun q => liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
-        (privateCoinsImpl (publicSpec := oSpec) sampler q))
+      ⟨fun q => liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
+        (privateCoinsImpl (publicSpec := oSpec) sampler q)⟩
       runLeft runRight (fun _ => simulateQ_runLeft _) P.prover stmt aux
     rw [runLeft_add_runRight, simulateQ_id'] at h
     rw [h]
@@ -428,7 +430,7 @@ theorem simulateQ_privateCoinsRunImpl {σ α : Type}
       simulateQ ((sampler.addLift impl : QueryImpl _ (StateT σ ProbComp)) + challenges) x := by
   rw [← QueryImpl.simulateQ_compose]
   congr 1
-  funext q
+  ext q : 1
   rcases q with q | q
   · have h := simulateQ_normalizePrivateCoins impl sampler
       (liftM ((privateSpec + oSpec).query q) : OracleComp (privateSpec + oSpec) _)
@@ -436,8 +438,8 @@ theorem simulateQ_privateCoinsRunImpl {σ α : Type}
     have hLeft : (((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp)) +
         challenges) ∘ₛ runLeft (pSpec := pSpec) =
         ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp)) := by
-      funext t
-      rw [QueryImpl.apply_compose, runLeft, simulateQ_spec_query, QueryImpl.add_apply_inl]
+      ext t : 1
+      rw [QueryImpl.apply_compose, runLeft_apply, simulateQ_spec_query, QueryImpl.add_apply_inl]
     rw [QueryImpl.apply_compose]
     change simulateQ _ (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
       (privateCoinsImpl (publicSpec := oSpec) sampler q)) = _
@@ -675,7 +677,7 @@ theorem soundness_iff_adaptiveSoundness_fixed (langIn : Set Stmt) (langOut : Set
     let fixed := AdaptiveProver.fixed stmt aux P
     let A : AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec := fixed
     let lifted : Prover (unifSpec + oSpec) Stmt Aux Out WitOut pSpec :=
-      mapProverOracles (fun q => query (spec := unifSpec + oSpec) (.inr q)) P
+      mapProverOracles ⟨fun q => query (spec := unifSpec + oSpec) (.inr q)⟩ P
     have hFixed : A = AdaptiveProver.fixed stmt aux lifted := by
       simp [A, fixed, AdaptiveProver.fixed, liftCompRight]
       rfl
@@ -934,7 +936,7 @@ theorem knowledgeSoundnessWith_iff_adaptiveKnowledgeSoundnessWithExtractor_fixed
           exec.run).run' (← init)}[
         (∀ w ∈ a.2.1, (a.1, w) ∉ relIn) ∧ (a.2.2.1, a.2.2.2) ∈ relOut] := by
     let lifted : Prover (unifSpec + oSpec) Stmt Aux Out WitOut pSpec := mapProverOracles
-      (fun q => query (spec := unifSpec + oSpec) (.inr q)) P
+      ⟨fun q => query (spec := unifSpec + oSpec) (.inr q)⟩ P
     have hFixed : (AdaptiveProver.fixed (spec := oSpec) stmt aux P :
         AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec) =
         AdaptiveProver.fixed stmt aux lifted := by
@@ -1000,9 +1002,11 @@ local instance : ∀ i, OracleInterface
     ((⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1).Challenge i) := challengeOracleInterface
 
 /-- Eliminate the empty challenge interface of a one-message protocol. -/
+@[simps -isSimp]
 def eraseChallenges :
     QueryImpl (spec + [(⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1).Challenge]ₒ)
-      (OracleComp spec)
+      (OracleComp spec) where
+  toFun
   | .inl q => query q
   | .inr q => isEmptyElim q.1
 
@@ -1013,7 +1017,7 @@ private theorem lift_eraseChallenges {α : Type}
   | pure x => simp
   | query_bind q next ih =>
     rcases q with q | q
-    · simp only [simulateQ_bind, simulateQ_spec_query, eraseChallenges, liftComp_bind]
+    · simp only [simulateQ_bind, simulateQ_spec_query, eraseChallenges_apply, liftComp_bind]
       let target := spec + [(⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1).Challenge]ₒ
       change (liftM (target.query (.inl q)) >>= _) = _
       simp only [ih]

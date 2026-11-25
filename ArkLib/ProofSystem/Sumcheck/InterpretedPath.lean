@@ -58,8 +58,8 @@ def tailLift {k : ℕ} (p : Path (protocol R M evaluate (k + 1))) :
     QueryImpl (oracleMessageSpec (protocol R M evaluate k) (tailPath p))
       (OracleComp (oracleMessageSpec (protocol R M evaluate (k + 1)) p)) := by
   rcases p with ⟨⟨⟩, ⟨⟨⟩, p⟩⟩
-  exact fun q =>
-    liftM ((oracleMessageSpec (protocol R M evaluate (k + 1)) ⟨⟨⟩, ⟨⟨⟩, p⟩⟩).query (.inr q))
+  exact ⟨fun q =>
+    liftM ((oracleMessageSpec (protocol R M evaluate (k + 1)) ⟨⟨⟩, ⟨⟨⟩, p⟩⟩).query (.inr q))⟩
 
 /-- The challenge read from a verifier view. -/
 def viewChallenge {k : ℕ} {p : Path (protocol R M evaluate (k + 1))}

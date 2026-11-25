@@ -53,9 +53,9 @@ def OracleMap.pair {In : OracleBundle} {Mid : OracleBundle}
     {Out : OracleBundle} (h : OracleMap In Mid) (g : OracleMap In Out) :
     OracleMap In (Mid.sum Out) where
   f x := (h.f x, g.f x)
-  impl
+  impl := ⟨fun
     | .inl q => h.impl q
-    | .inr q => g.impl q
+    | .inr q => g.impl q⟩
   law x q := by
     cases q with
     | inl q => exact h.law x q
