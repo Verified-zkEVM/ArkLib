@@ -24,7 +24,8 @@ Usage:
 In `--base` mode, the checker reads the tracked files in the working tree. It checks each
 paragraph, list item, or table cell that contains an added line. It ignores untracked files.
 
-Options: `--github` prints GitHub annotations. Suggestions exit with 0. Usage, Git and
+Options: `--github` prints at most 10 GitHub annotations, spread across files, and lists
+the findings in the job summary up to 512 KiB. Suggestions exit with 0. Usage, Git and
 configuration errors exit with 2.
 Non-UTF-8 source input and symlink sources produce advisory Input diagnostics.
 """
@@ -40,6 +41,8 @@ import re
 import subprocess
 import sys
 
+from lean_lexer import comments
+
 ROOT = Path(__file__).resolve().parent.parent
 VOCABULARY = ROOT / "docs" / "wiki" / "writing-vocabulary.md"
 EXCLUDED_PREFIXES = ("docs/kb/_generated/", "home_page/docs/", ".lake/")
@@ -47,6 +50,8 @@ EXCLUDED_FILES = {"ArkLib.lean"}
 
 PROCEDURAL_LIMIT = 20
 DESCRIPTIVE_LIMIT = 25
+ANNOTATION_LIMIT = 10  # GitHub shows at most 10 warning annotations from one step.
+SUMMARY_LIMIT = 512 * 1024  # GitHub rejects a step summary larger than 1 MiB.
 
 ABBREVIATIONS = {"e.g.", "i.e.", "etc.", "cf.", "vs.", "al.", "fig.", "no.", "resp.", "viz.",
                  "thm.", "lem.", "sec.", "eq.", "approx.", "def.", "prop.", "cor."}
@@ -147,6 +152,68 @@ def word_pattern(words: list[str]) -> re.Pattern[str] | None:
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)", re.DOTALL)
 
 LIST_ITEM = re.compile(r"^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$")
+# A backtick fence's info string cannot contain a backtick, so "```x```" is a code span.
+FENCE_OPENING = re.compile(r"(`{3,})[^`]*$|(~{3,})")
+TABLE_DELIMITER = re.compile(r"\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?")
+UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
+
+
+def table_cells(row: str) -> list[str]:
+    """Split a table row into its cells, as GitHub-flavoured Markdown does.
+
+    Only an unescaped `|` separates cells, also inside a code span, and `\\|` stands for a
+    literal `|`. So the row ``| `a \\| b` | c |`` has the cells `` `a | b` `` and `c`.
+    """
+    row = row.strip()
+    if row.startswith("|"):
+        row = row[1:]
+    cells: list[str] = []
+    current: list[str] = []
+    index = 0
+    while index < len(row):
+        if row.startswith("\\|", index):
+            current.append("|")
+            index += 2
+            continue
+        if row[index] == "|":
+            cells.append("".join(current).strip())
+            current = []
+        else:
+            current.append(row[index])
+        index += 1
+    if current and "".join(current).strip():
+        cells.append("".join(current).strip())
+    return cells
+
+
+def unquote(line: str, limit: int | None = None) -> tuple[int, str]:
+    """Remove at most `limit` block quote markers (all of them by default). Return how many
+    were removed and the rest of the line. A further `>` stays as text, so a quoted example
+    inside a fence that a block quote holds remains code."""
+    depth = 0
+    rest = line
+    while limit is None or depth < limit:
+        candidate = rest.lstrip(" ")
+        if not candidate.startswith(">") or len(rest) - len(candidate) > 3:
+            break
+        rest = candidate[1:]
+        if rest[:1] in (" ", "\t"):
+            rest = rest[1:]
+        depth += 1
+    return depth, rest
+
+
+def indentation(text: str) -> int:
+    expanded = text.expandtabs(4)
+    return len(expanded) - len(expanded.lstrip(" "))
+
+
+def table_header(row: str, delimiter: str) -> bool:
+    """Whether `row` followed by `delimiter` starts a table: the delimiter row must have one
+    cell per header cell."""
+    return (UNESCAPED_PIPE.search(row) is not None
+            and TABLE_DELIMITER.fullmatch(delimiter) is not None
+            and len(table_cells(row)) == len(table_cells(delimiter)))
 
 
 def strip_html_comments(text: str, inside: bool, visible: str) -> tuple[str, bool]:
@@ -179,8 +246,10 @@ def markdown_blocks(path: str, text: str, first_line: int = 1) -> list[Block]:
     start = 0
     last = 0
     procedural = False
-    fence: tuple[str, int] | None = None
-    header_row = True
+    fence: tuple[str, int, int] | None = None
+    table: str | None = None  # "delimiter", then "body"
+    table_depth = 0
+    indented_code = not path.endswith(".lean")
     legal_section: int | None = None
     comment = False
     list_context = False
@@ -210,49 +279,64 @@ def markdown_blocks(path: str, text: str, first_line: int = 1) -> list[Block]:
         raw = lines[offset]
         stripped = raw.strip()
         if fence is not None:
-            character, width = fence
-            if re.fullmatch(re.escape(character) + "{" + str(width) + r",}\s*", stripped):
-                fence = None
-            continue
-        opening = re.match(r"(`{3,}|~{3,})", stripped) if not comment else None
-        if opening:
+            character, width, fence_depth = fence
+            depth, inner = unquote(raw, fence_depth)
+            if depth == fence_depth:
+                if re.fullmatch(re.escape(character) + "{" + str(width) + r",}\s*", inner.strip()):
+                    fence = None
+                continue
+            fence = None  # The block quote that contains the fence has ended.
+        depth, inner = unquote(raw)
+        opening = FENCE_OPENING.match(inner.lstrip()) if not comment else None
+        # Four spaces of indentation make an indented code block, except in a list item or a
+        # Lean comment, whose fences follow the comment's indentation.
+        if opening and (indentation(inner) <= 3 or list_context or not indented_code):
             flush()
-            fence = (opening.group()[0], len(opening.group()))
+            marker = opening.group(1) or opening.group(2)
+            fence = (marker[0], len(marker), depth)
+            table = None
             continue
-        if (not path.endswith(".lean") and raw.startswith(("    ", "\t"))
+        if (indented_code and raw.startswith(("    ", "\t"))
                 and not current and not comment and not list_context):
             continue
         raw, comment = strip_html_comments(raw, comment, visible_lines[offset])
-        stripped = raw.strip()
-        stripped = re.sub(r"^(?:>\s?)+", "", stripped)
+        stripped = unquote(raw)[1].strip()
         heading = re.fullmatch(r"(#{1,6})\s+(.+?)(?:\s+#+)?", stripped)
         if heading:
             flush()
+            table = None
             level = len(heading.group(1))
             if legal_section is not None and level <= legal_section:
                 legal_section = None
             if legal_section is None and heading.group(2).casefold() in {
                     "license", "licence", "licensing"}:
                 legal_section = level
-            header_row = True
             continue
         if legal_section is not None:
             continue
+        if table == "delimiter":
+            table = "body"
+            continue
+        if table == "body":
+            # A blank line, a change of block quote, or a list item ends the table.
+            if stripped and depth == table_depth and not LIST_ITEM.match(inner):
+                for cell in table_cells(stripped):
+                    if cell:
+                        blocks.append(Block(path, number, cell, False, number))
+                continue
+            table = None
         if not stripped or re.fullmatch(r"[-*_=]{3,}", stripped):
             flush()
-            header_row = True
             continue
-        if stripped.startswith("|"):
+        following_depth, following = (unquote(lines[offset + 1]) if offset + 1 < len(lines)
+                                      else (depth, ""))
+        if (following_depth == depth and not LIST_ITEM.match(inner)
+                and table_header(stripped, following.strip())):
+            # The header row holds labels, which may be fragments.
             flush()
-            if re.fullmatch(r"\|[\s:|-]+\|?", stripped):
-                continue
-            if not header_row:
-                for cell in stripped.strip("|").split("|"):
-                    if cell.strip():
-                        blocks.append(Block(path, number, cell.strip(), False, number))
-            header_row = False
+            table = "delimiter"
+            table_depth = depth
             continue
-        header_row = True
         item = LIST_ITEM.match(raw)
         if item:
             flush()
@@ -273,15 +357,14 @@ def markdown_blocks(path: str, text: str, first_line: int = 1) -> list[Block]:
     return blocks
 
 
-CHAR_LITERAL = re.compile(r"'(?:\\(?:u\{[0-9A-Fa-f]+\}|x[0-9A-Fa-f]{2}|.)|[^\\'\n])'")
-
-
 def lean_blocks(path: str, text: str) -> list[Block]:
-    """Return the prose blocks of the doc comments, block comments, and line comments."""
+    """Return the prose blocks of the doc comments, block comments, and line comments.
+
+    `lean_lexer.comments` finds the comments, so strings, character literals, interpolated
+    strings and `«…»` identifiers cannot hide or forge one. Consecutive line comments that
+    each fill their own line form one block; a line comment after code is a block of its own.
+    """
     blocks: list[Block] = []
-    index = 0
-    line = 1
-    length = len(text)
     comment_lines: list[tuple[int, str]] = []
 
     def flush_line_comments() -> None:
@@ -291,75 +374,24 @@ def lean_blocks(path: str, text: str) -> list[Block]:
             blocks.extend(markdown_blocks(path, body, first))
             comment_lines.clear()
 
-    while index < length:
-        char = text[index]
-        if char == "\n":
-            line += 1
-            index += 1
-            continue
-        literal = CHAR_LITERAL.match(text, index) if char == "'" else None
-        if literal and not (index and (text[index - 1].isalnum() or text[index - 1] in "_'.")):
-            # A character literal such as '"' does not start a string.
-            index = literal.end()
-            continue
-        raw_string = re.match(r'r(#+)?"', text[index:]) if char == "r" else None
-        if raw_string and not (index and (text[index - 1].isalnum() or text[index - 1] in "_'.")):
-            terminator = '"' + (raw_string.group(1) or "")
-            end = text.find(terminator, index + raw_string.end())
-            end = length if end == -1 else end + len(terminator)
-            line += text.count("\n", index, end)
-            index = end
-            continue
-        if char == '"':
-            index += 1
-            while index < length and text[index] != '"':
-                if text[index] == "\\":
-                    if index + 1 < length and text[index + 1] == "\n":
-                        line += 1
-                    index += 1
-                elif text[index] == "\n":
-                    line += 1
-                index += 1
-            index += 1
-            continue
-        if text.startswith("/-", index):
+    for comment in comments(text):
+        if comment.kind == "block":
             flush_line_comments()
-            body_start = index + 2
-            if text.startswith(("/--", "/-!"), index):
-                body_start = index + 3
-            depth = 1
-            cursor = index + 2
-            while cursor < length and depth:
-                if text.startswith("/-", cursor):
-                    depth += 1
-                    cursor += 2
-                elif text.startswith("-/", cursor):
-                    depth -= 1
-                    cursor += 2
-                else:
-                    cursor += 1
-            body = text[body_start:cursor - 2 if depth == 0 else cursor]
-            blocks.extend(markdown_blocks(path, body, line))
-            line += text.count("\n", index, cursor)
-            index = cursor
+            body_start = comment.start + (3 if text.startswith(("/--", "/-!"), comment.start)
+                                          else 2)
+            body_end = comment.end - 2 if comment.closed else comment.end
+            body = text[body_start:max(body_start, body_end)]
+            blocks.extend(markdown_blocks(path, body, comment.open_line))
             continue
-        if text.startswith("--", index):
-            end = text.find("\n", index)
-            end = length if end == -1 else end
-            before = text[text.rfind("\n", 0, index) + 1:index]
-            content = text[index + 2:end].strip()
-            if before.strip():
-                flush_line_comments()
-                blocks.extend(markdown_blocks(path, content, line))
-            else:
-                if comment_lines and comment_lines[-1][0] != line - 1:
-                    flush_line_comments()
-                comment_lines.append((line, content))
-            index = end
-            continue
-        if not char.isspace() and comment_lines and comment_lines[-1][0] != line:
+        content = text[comment.start + 2:comment.end].strip()
+        before = text[text.rfind("\n", 0, comment.start) + 1:comment.start]
+        if before.strip():
             flush_line_comments()
-        index += 1
+            blocks.extend(markdown_blocks(path, content, comment.open_line))
+            continue
+        if comment_lines and comment_lines[-1][0] != comment.open_line - 1:
+            flush_line_comments()
+        comment_lines.append((comment.open_line, content))
     flush_line_comments()
     return blocks
 
@@ -572,26 +604,73 @@ def escape(message: str) -> str:
     return message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
-def report(found: list[Finding], github: bool, label_is_file: bool) -> None:
+def plain_line(item: Finding) -> str:
+    return f"{item.path}:{item.line}: [{item.rule}] {item.message} {item.excerpt!r}"
+
+
+def annotated(found: list[Finding], limit: int = ANNOTATION_LIMIT) -> list[Finding]:
+    """Choose at most `limit` findings to annotate, taking one per file in turn.
+
+    GitHub shows only the first few warning annotations of a step, so without this choice a
+    large pull request would show warnings from the alphabetically first file only.
+    """
+    queues: dict[str, list[Finding]] = {}
     for item in found:
-        if github:
-            location = (f"file={escape(item.path).replace(':', '%3A').replace(',', '%2C')},"
-                        f"line={item.line}," if label_is_file else "")
-            print(f"::warning {location}title=Writing {item.rule}::"
-                  f"{escape(item.message + ' ' + repr(item.excerpt))}")
-        else:
-            print(f"{item.path}:{item.line}: [{item.rule}] {item.message} {item.excerpt!r}")
+        queues.setdefault(item.path, []).append(item)
+    chosen: list[Finding] = []
+    while len(chosen) < limit and any(queues.values()):
+        for queue in queues.values():
+            if queue and len(chosen) < limit:
+                chosen.append(queue.pop(0))
+    return chosen
+
+
+def job_summary(found: list[Finding], summary: str,
+                limit: int = SUMMARY_LIMIT) -> tuple[str, int]:
+    """The Markdown for the job summary and the number of findings that it lists. The listed
+    findings take at most `limit` bytes."""
+    lines: list[str] = []
+    size = 0
+    for item in found:
+        line = html.escape(plain_line(item))
+        size += len(line.encode("utf-8", "backslashreplace")) + 1
+        if size > limit:
+            break
+        lines.append(line)
+    text = "\n### Writing check\n\n" + html.escape(summary) + "\n"
+    if lines:
+        text += "\n<pre>" + "\n".join(lines) + "</pre>\n"
+    if len(lines) < len(found):
+        text += (f"\n{len(found) - len(lines)} more suggestion(s) are not listed. Run "
+                 "`scripts/check-writing.py` locally on the same input to see them all.\n")
+    return text, len(lines)
+
+
+def report(found: list[Finding], github: bool, label_is_file: bool) -> None:
     rules = sorted({item.rule for item in found})
     summary = (f"{len(found)} writing suggestion(s) for {', '.join(rules)}. Review in context; "
                "leave clear, correct text alone." if found else "No writing suggestions.")
+    if not github:
+        for item in found:
+            print(plain_line(item))
+        print(summary)
+        return
+    shown = annotated(found)
+    for item in shown:
+        location = (f"file={escape(item.path).replace(':', '%3A').replace(',', '%2C')},"
+                    f"line={item.line}," if label_is_file else "")
+        print(f"::warning {location}title=Writing {item.rule}::"
+              f"{escape(item.message + ' ' + repr(item.excerpt))}")
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    text, listed = job_summary(found, summary)
+    if len(shown) < len(found):
+        where = (f"The job summary lists {listed} of the {len(found)} suggestions."
+                 if summary_path else "Run without --github to see them all.")
+        print(f"{len(found) - len(shown)} suggestion(s) are not annotated. {where}")
     print(summary)
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY") if github else None
     if summary_path:
-        lines = [f"{item.path}:{item.line}: [{item.rule}] {item.message} {item.excerpt!r}"
-                 for item in found]
         with open(summary_path, "a", encoding="utf-8", errors="backslashreplace") as output:
-            output.write("\n### Writing check\n\n" + html.escape(summary) + "\n\n<pre>" +
-                         html.escape("\n".join(lines)) + "</pre>\n")
+            output.write(text)
 
 
 def main(argv: list[str]) -> int:
