@@ -56,6 +56,9 @@ This directory contains various utility scripts for the ArkLib project.
   review wording, not grammar or conformance checks. Leave clear, correct text alone.
   Non-UTF-8 input and symlink sources give advisory input diagnostics; targets are not followed.
   Git and configuration errors fail the command.
+- **`lean_lexer.py`** - Find the comments in Lean source, skipping strings, character
+  literals, interpolated strings and `«…»` identifiers. `check-writing.py` uses it. It is a
+  copy of VCVio's `scripts/lean_lexer.py`.
 - **`test-pr-checks.py`** - Tests for the title check and the writing check
 - **`pr-scope.py`** - Report what a branch contributes against its pull request base, with
   uncommitted work, merges in progress, generated-file drift, and stale references to deleted
