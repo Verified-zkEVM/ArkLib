@@ -16,9 +16,12 @@ each (`nestedLayout`, `3 * 2 = 6` leaves). Both have the error `2/5 + 1/3 = 11/1
 
 * The tree finder of each layout meets its contract at error `11/15`, with cost `4` for the flat
   layout and `6` for the nested one, evaluated from the statement of
-  `Layout.isTreeFinder_treeFinder`.
+  `Layout.isTreeFinder_treeFinder`. The sampler binders of these checks hold: the points of every
+  block of both layouts have a uniform sampler.
 * The leaves of a returned tree form a tree of the layout, so they are never the family
   `collapsedTree`, which repeats a label below a prefix.
+* The acceptance function accepts every leaf of a returned tree, so against the function that
+  rejects every point the finder returns no tree.
 -/
 
 open CoordinateWise CoordinateWiseLayoutTest OracleComp Rewinding
@@ -43,6 +46,16 @@ theorem nestedLayout_error : nestedLayout.error = 11 / 15 :=
 theorem coe_eleven_fifteenths : (((11 / 15 : ℚ≥0) : ℝ≥0) : ℝ≥0∞) = 11 / 15 := by
   rw [NNRat.cast_div, NNRat.cast_ofNat, NNRat.cast_ofNat, ENNReal.coe_div (by norm_num)]
   rfl
+
+/-- The points of every block of the flat layout have a uniform sampler. -/
+example : Nonempty (∀ b, SampleableType (flatLayout.block b).Point) :=
+  haveI (u : Fin 2) : Nonempty (alph u) := Block.Admissible.nonempty block block_admissible u
+  ⟨fun _ => SampleableType.piOfFintype alph⟩
+
+/-- The points of every block of the nested layout have a uniform sampler. -/
+example : Nonempty (∀ b, SampleableType (nestedLayout.block b).Point) :=
+  haveI (u : Fin 2) : Nonempty (alph u) := Block.Admissible.nonempty block block_admissible u
+  ⟨fun b => SampleableType.piOfFintype fun _ : Fin 1 => alph b⟩
 
 /-- The tree finder of the flat layout meets its contract at error `11/15` and cost `4`. -/
 example [∀ b, SampleableType (flatLayout.block b).Point] :
@@ -75,5 +88,17 @@ example [∀ b, SampleableType (nestedLayout.block b).Point] (f : nestedLayout.P
   revert htree
   unfold Layout.IsTree
   decide +kernel
+
+/-- Against the acceptance function that rejects every point, the tree finder of the nested layout
+returns no tree. -/
+example [∀ b, SampleableType (nestedLayout.block b).Point]
+    {z : Option (VecTree (fun b => (nestedLayout.block b).Point)
+      fun b => (nestedLayout.block b).arity) × ℕ}
+    (hz : z ∈ support (runFinder nestedLayout.treeFinder fun _ => false)) : z.1 = none := by
+  cases ht : z.1 with
+  | none => rfl
+  | some t =>
+    have h := (nestedLayout.isTree_of_mem_support_runFinder_treeFinder _ hz ht).2 ⟨0, by decide⟩
+    simp at h
 
 end CoordinateWiseTreeFinderTest
