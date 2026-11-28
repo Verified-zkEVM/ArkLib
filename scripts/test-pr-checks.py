@@ -28,6 +28,14 @@ def load(name: str, filename: str):
 
 TITLE = load("check_pr_title", "check-pr-title.py")
 WRITING = load("check_writing", "check-writing.py")
+# Tests that print GitHub output must not append to the job summary of the CI step that runs them.
+os.environ.pop("GITHUB_STEP_SUMMARY", None)
+
+
+def located(text: str, path: str = "doc.md") -> list[tuple[int, str]]:
+    """The line and rule of every finding, in order."""
+    return [(item.line, item.rule)
+            for item in WRITING.check_blocks(WRITING.file_blocks(path, text))]
 
 
 class TitleTests(unittest.TestCase):
@@ -208,7 +216,45 @@ class WritingRuleTests(unittest.TestCase):
 
     def test_table_cells_and_header(self) -> None:
         text = "| Utilize this header | Use |\n|---|---|\n| We utilize this cell. | Fine. |\n"
-        self.assertEqual(findings(text), ["W1"])
+        self.assertEqual(located(text), [(3, "W1")])
+        # GitHub-flavoured Markdown allows rows without the outer pipes.
+        text = ("Utilize this header | Heading\n--- | ---\nWe utilize a cell. | x\n"
+                "y | We utilize another cell.\n")
+        self.assertEqual(located(text), [(3, "W1"), (4, "W1")])
+
+    def test_a_table_needs_a_matching_delimiter_row(self) -> None:
+        self.assertEqual(located("| We utilize prose.\n"), [(1, "W1")])
+        self.assertEqual(located("We utilize a | b.\n---\n"), [(1, "W1")])
+        self.assertEqual(located("- We utilize one | two.\n--- | ---\n"), [(1, "W1")])
+        self.assertEqual(located("> We utilize one | two.\n--- | ---\n"), [(1, "W1")])
+        text = "Column | Column\n--- | ---\nx | y\n- Carry\n  out the test.\n"
+        self.assertEqual(located(text), [(4, "W6")])
+
+    def test_escaped_pipes_do_not_split_cells(self) -> None:
+        self.assertEqual(WRITING.table_cells("| `x \\| utilize` | ok |"), ["`x | utilize`", "ok"])
+        self.assertEqual(WRITING.table_cells("| a | b"), ["a", "b"])
+        self.assertEqual(located("| Code | Note |\n|---|---|\n| `x \\| utilize` | ok |\n"), [])
+        self.assertEqual(located("| A | B |\n|---|---|\n| x \\| we utilize it | ok |\n"),
+                         [(3, "W1")])
+
+    def test_code_that_is_not_a_fence_does_not_hide_later_prose(self) -> None:
+        cases = [("```sample```\n\nWe utilize prose.\n", [(3, "W1")]),
+                 ("    ```\n    Utilize example code.\n\nWe utilize prose.\n", [(4, "W1")]),
+                 ("- Item.\n\n    ```\n    Utilize code.\n    ```\n\nWe utilize prose.\n",
+                  [(7, "W1")])]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(located(text), expected)
+
+    def test_fences_in_block_quotes(self) -> None:
+        text = "> ```\n> Utilize code.\n>\n> Utilize code.\n> ```\n\nWe utilize prose.\n"
+        self.assertEqual(located(text), [(7, "W1")])
+        # A quoted example inside a fence stays code: only the fence's own quote level counts.
+        text = "```markdown\n> ```text\n> Utilize code.\n> ```\n```\n\nWe utilize prose.\n"
+        self.assertEqual(located(text), [(7, "W1")])
+        self.assertEqual(located("/-!\n" + text + "-/\n", "A.lean"), [(8, "W1")])
+        # The end of the block quote also ends a fence that has no closing line.
+        self.assertEqual(located("> ```\n> Utilize code.\n\nWe utilize prose.\n"), [(4, "W1")])
 
 
 class LeanExtractionTests(unittest.TestCase):
@@ -226,6 +272,17 @@ class LeanExtractionTests(unittest.TestCase):
         self.assertNotIn(5, lines)
         rules = {(item.line, item.rule) for item in WRITING.check_blocks(blocks)}
         self.assertEqual(rules, {(3, "W1"), (4, "W1"), (6, "W1")})
+
+    def test_interpolated_strings_and_guillemets_do_not_hide_comments(self) -> None:
+        for code in ("def k := 1", "def k := s!\"{String.mk ['\"']} done\"",
+                     "def «weird--name» := 1", "def k := s!\"a {\"b\"} c\""):
+            with self.subTest(code=code):
+                source = code + "\n/-- The definition utilizes a quote. -/\ndef y : Nat := 2\n"
+                self.assertEqual(located(source, "A.lean"), [(2, "W1")])
+
+    def test_comment_text_inside_interpolation_is_a_comment(self) -> None:
+        source = 'def k := s!"literal -- utilize {1 -- We utilize this.\n}"\n'
+        self.assertEqual(located(source, "A.lean"), [(1, "W1")])
 
     def test_character_literals_do_not_start_strings(self) -> None:
         source = ("def quote : Char := '\"'\n"
@@ -517,6 +574,36 @@ class RecoveryRegressionTests(unittest.TestCase):
             self.assertIn('12 writing suggestion(s)', text)
             self.assertIn('&lt;tag&gt;.md:12:', text)
             self.assertNotIn('<tag>', text)
+
+    def test_annotations_are_capped_and_spread_across_files(self) -> None:
+        found = [WRITING.Finding(name, line, "W1", "message", "excerpt")
+                 for name in ("a.md", "b.md", "c.md") for line in range(1, 6)]
+        with tempfile.TemporaryDirectory() as directory:
+            summary = Path(directory) / "summary.md"
+            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}), \
+                    mock.patch("sys.stdout", io.StringIO()) as output:
+                WRITING.report(found, True, True)
+            text = summary.read_text()
+        annotations = [line for line in output.getvalue().splitlines()
+                       if line.startswith("::warning")]
+        self.assertEqual(len(annotations), WRITING.ANNOTATION_LIMIT)
+        self.assertEqual([line.split(",")[0] for line in annotations[:3]],
+                         ["::warning file=a.md", "::warning file=b.md", "::warning file=c.md"])
+        self.assertIn("5 suggestion(s) are not annotated. The job summary lists 15 of the 15",
+                      output.getvalue())
+        self.assertEqual(text.count("[W1]"), 15)
+
+    def test_job_summary_is_capped(self) -> None:
+        found = [WRITING.Finding("a.md", line, "W1", "message", "excerpt")
+                 for line in range(1, 101)]
+        limit = 2000
+        text, listed = WRITING.job_summary(found, "summary", limit=limit)
+        self.assertEqual(text.count("[W1]"), listed)
+        self.assertTrue(0 < listed < 100)
+        self.assertIn(f"{100 - listed} more suggestion(s) are not listed.", text)
+        body = text[text.index("<pre>") + 5:text.index("</pre>")]
+        self.assertLessEqual(len(body.encode()), limit)
+        self.assertNotIn("not listed", WRITING.job_summary(found[:3], "summary")[0])
 
 
 if __name__ == "__main__":
