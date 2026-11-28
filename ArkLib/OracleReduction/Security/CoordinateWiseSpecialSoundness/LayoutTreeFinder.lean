@@ -23,15 +23,19 @@ public import VCVio.CryptoFoundations.CoordinateFork.BlockTreeFinder
   `Layout.error`, the sum of the block errors, and the expected number of acceptance-oracle calls is
   at most `Layout.arity`, the number of leaves. VCVio's contract has the error
   `1 - ∏ b, (1 - κ b)` for the block errors `κ b`, which is at most their sum. The sampler of the
-  points of every block makes every alphabet nonempty (`SampleableType.nonempty`), which is what
-  reads the divisions of `Block.error` in `ℝ≥0∞` (`Block.coe_error`). The leaves of a returned tree
-  form a tree of the layout (`CoordinateWise.Layout.isTree_of_mem_support_runFinder_treeFinder`).
+  points of every block makes every alphabet nonempty (`SampleableType.nonempty`), which is the
+  hypothesis of `Block.coe_error`: the divisions of `Block.error` in `ℚ≥0` agree with those in
+  `ℝ≥0∞`. The leaves of a returned tree form a tree of the layout
+  (`CoordinateWise.Layout.isTree_of_mem_support_runFinder_treeFinder`).
+
+  ## Computability
 
   `Layout.treeFinder` is noncomputable, as `OracleComp.blockTreeFinder` is: VCVio sequences the
   coordinates of a block with `Fintype.mPi`, which goes through `Fintype.equivFin`.
 
   ## Main results
 
+  - `CoordinateWise.Layout.treeFinder`: VCVio's multi-round block finder on the blocks of a layout.
   - `CoordinateWise.Layout.isTreeFinder_treeFinder`: the contract at error `Layout.error` and cost
     `Layout.arity`, with the stars of the blocks as node predicate.
   - `CoordinateWise.Layout.isTree_of_mem_support_runFinder_treeFinder`: a returned tree is a tree of
@@ -44,7 +48,7 @@ public import VCVio.CryptoFoundations.CoordinateFork.BlockTreeFinder
       Scheme*][DBKVBGLZT26]
 -/
 
-public section
+@[expose] public section
 
 open OracleComp Rewinding
 
@@ -61,10 +65,11 @@ noncomputable def treeFinder : OracleComp (unifSpec + accSpec fun b => (L.block 
   blockTreeFinder L.depth (fun b => Fin (L.block b).width) (fun b => (L.block b).Alphabet)
     fun b => (L.block b).threshold
 
-/-- **The contract of the tree finder of a layout.** Every node of a returned tree is a star of its
-block and every leaf is accepted; the acceptance rate `ε` and the success probability `p` satisfy
-`ε ≤ κ + (1 - κ) p` for the error `κ = Layout.error L`; and the expected number of
-acceptance-oracle calls is at most `Layout.arity L`. -/
+/-- **The contract of the tree finder of a layout.** Against every acceptance function `f`: every
+node of a returned tree is a star of its block and `f` accepts every leaf; the acceptance rate `ε`
+of `f` and the probability `p` that the finder returns a tree satisfy `ε ≤ κ + (1 - κ) p` for the
+error `κ = Layout.error L`; and the expected number of acceptance-oracle calls is at most
+`Layout.arity L`. -/
 theorem isTreeFinder_treeFinder :
     IsTreeFinder (fun b => (L.block b).arity) (fun b => (L.block b).IsStar) L.treeFinder
       ((L.error : ℝ≥0) : ℝ≥0∞) (L.arity : ℝ≥0∞) := by
