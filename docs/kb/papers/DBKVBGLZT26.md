@@ -13,6 +13,7 @@ related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean
+  - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean
   - ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean
   - ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean
 ---
@@ -65,8 +66,15 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   every block star is the image of a star family, and on a block with nonempty alphabets
   `Block.error` and `Block.arity` read in `ℝ≥0∞` are the error and the cost of
   `OracleComp.isFinder_blockFinder` (`Block.coe_error`, `Block.coe_arity`). With
-  `LayoutVecTree.lean` it is one of the two files of the coordinate-wise special-soundness layer
-  that import the VCVio rewinding finder. `CoordEq` is VCVio's `Function.DiffersOnlyAt`.
+  `LayoutVecTree.lean` and `LayoutTreeFinder.lean` it is one of the three files of the
+  coordinate-wise special-soundness layer that import the VCVio rewinding finder. `CoordEq` is
+  VCVio's `Function.DiffersOnlyAt`.
+- [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean)
+  runs VCVio's multi-round block finder `OracleComp.blockTreeFinder` on the blocks of a layout
+  (`Layout.treeFinder`). Its contract has the stars of the blocks as node predicate, `Layout.error`
+  as error and `Layout.arity` as cost (`Layout.isTreeFinder_treeFinder`), and the leaves of a
+  returned tree form a tree of the layout
+  (`Layout.isTree_of_mem_support_runFinder_treeFinder`).
 - [`ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean`](../../../ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean)
   and
   [`ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean`](../../../ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean)
@@ -78,6 +86,7 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 - Tests: `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`,
   `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean`,
+  `ArkLibTest/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutTreeFinder.lean`,
   `ArkLibTest/Data/MvPolynomial/VecTreeInterpolation.lean`.
 
 ## Version Notes
@@ -110,9 +119,10 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 ## Open Formalization Gaps
 
 - The knowledge error and expected tree size of Corollary 10.11 and Lemma 10.14 (i) as statements
-  about an extractor. The block star step exists in VCVio (`OracleComp.blockFinder`); this still
-  needs the multi-round block finder in VCVio and the legacy rewinding instance of
-  [#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410).
+  about an extractor. The tree finder of a layout exists (`Layout.isTreeFinder_treeFinder`, with
+  error `Layout.error` and cost `Layout.arity`); this still needs the legacy rewinding instance of
+  [#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410), which runs a prover on the
+  challenges of a tree.
 - The bridge from `Layout.nested` to `Rewinding.VecTree.toNested`: the points of a nested layout
   are `Fin 1 → A b`, so the tree is transported along a round-wise equivalence first.
 - Mixed trees with a Fiat–Shamir factor, and checkpoint extraction (Definitions 10.15 and 10.16,
