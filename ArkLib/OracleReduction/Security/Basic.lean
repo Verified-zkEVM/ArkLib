@@ -25,8 +25,8 @@ This file defines basic security notions for (oracle) reductions:
 Security notions are predicates on reductions and verifiers. The adaptive NARG notions are in
 `ArkLib.NonInteractiveArgument.NARG`.
 
-See other files in the same directory for more refined soundness notions (i.e. state-restoration,
-round-by-round, rewinding, etc.)
+Other files in the same directory define more refined soundness notions, such as
+state-restoration, round-by-round, and rewinding soundness.
 -/
 
 @[expose] public section
@@ -211,9 +211,9 @@ a successful result satisfying the completeness event.
 
 This is the standard route to `perfectCompleteness` for protocols whose honest execution is
 deterministic in the verifier messages: it discharges the probabilistic content once and for all,
-leaving a purely support-level obligation about `Reduction.run`. No property of the verifier message
-distribution is needed — only that `oSpec`'s queries are answered by `impl` and the initial state
-is drawn from `init`, both of which the underlying VCVio lemma
+leaving a purely support-level obligation about `Reduction.run`. The proof needs no property of
+the verifier message distribution. It needs only that `impl` answers `oSpec`'s queries and that
+the initial state is drawn from `init`, both of which the underlying VCVio lemma
 `OptionT.prEvent_mk_simulateQ_run'_eq_one_of_support` handles uniformly.
 
 The triple to supply for each `x` in the support is: a result `result` with `x = some result`

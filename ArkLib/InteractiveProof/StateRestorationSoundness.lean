@@ -16,9 +16,9 @@ This module uses the legacy `ProtocolSpec`, `Prover`, and `Verifier` representat
 Shared game execution is independent of that representation and lives in `ArkLib.Security`.
 
 This file defines SR prover and extractor types, soundness experiments, and security predicates
-adapted from [snarg-book, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14]. Each notion
-has an unbounded and a query-bounded form; `isSrChallengeMove` counts only queries
-for verifier messages.
+adapted from [ChiesaYogev2024, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14].
+Each notion has an unbounded and a query-bounded form. The query bound counts only queries for
+verifier messages, which `isSrChallengeMove` selects.
 Query-bounded knowledge soundness fixes one extractor before all natural-number budgets.
 The generic SR extractor may use randomness, query the ambient oracles `oSpec`, and read both
 query logs; it has no prover handle. The ordinary public-coin extractor `IP.SRExtractor` makes no
@@ -30,22 +30,25 @@ into the prover's private coins, without changing the extractor's public logs.
 
 ## Salt
 
-Each verifier-message query contains a salt chosen by the prover: the key of every SR query is
-the statement–salt pair `(x, τ) : StmtIn × Salt` together with the prover-message prefix.
-The prover's final output selects which salt is used in transcript reconstruction. The salt is
-separate game data: verification and input relations use only the original statement.
-This is the salted game of
-[CO25, Definition 3.12] with salt sizes `δ = (δ₁, 0, …, 0)`, a salt only before the first round,
-which is the case the duplex-sponge Fiat–Shamir transformation needs.
+Each verifier-message query contains a salt that the prover chooses. The key of every SR query
+is the statement–salt pair `(x, τ) : StmtIn × Salt` together with the prover-message prefix.
+The prover's final output selects the salt that transcript reconstruction uses. The salt is
+separate game data, and verification and the input relation use only the original statement.
+This is the salted game of [CO25, Definition 3.12] with salt sizes `δ = (δ₁, 0, …, 0)`, that is,
+with a single salt before the first round. The duplex-sponge Fiat–Shamir transformation needs
+exactly this case.
 
-Per-round salts, as in [snarg-book, Definition 13.2.1] and general CO25, have no separate
+Per-round salts, as in [ChiesaYogev2024, Definition 13.2.1] and general CO25, have no separate
 definition here. They are expressed by the unsalted game (`Salt := Unit`) on
 `ProtocolSpec.addSalt`, whose prover messages carry the round's salt, with a verifier that
-ignores the salts. Each key then holds every prover message and salt up to its round. Two
-results are not proved here: a lemma relating this game to the per-round salted game of the
-sources, and the theorem that round-by-round soundness implies SR soundness of `pSpec.addSalt`
-for all finite, non-empty salt types. The interaction layer (`Interaction.StateRestoration`)
-defines per-round salts directly.
+ignores the salts. Each key then holds every prover message and salt up to its round.
+
+This file does not prove two results:
+* a lemma relating this game to the per-round salted game of the sources;
+* the theorem that round-by-round soundness implies SR soundness of `pSpec.addSalt` for all
+  finite, non-empty salt types.
+
+The interaction layer (`Interaction.StateRestoration`) defines per-round salts directly.
 
 ## Eager sampling of the SR table
 
@@ -59,7 +62,7 @@ Lazy sampling of the table would remove that assumption.
 
 ## References
 
-* [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][snarg-book]
+* [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 * [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
 -/
 
@@ -1172,7 +1175,7 @@ abbrev SRProver (Statement : Type) {Salt : Type} {n : ℕ} (pSpec : ProtocolSpec
 statement, chosen salt, final transcript, and SR move-response trace. It may draw private coins
 and may fail. It makes no oracle query: it has no prover handle, no private sampling log, and no
 access to the verifier-message functions. No running-time bound is imposed. The inputs are those
-of [snarg-book, Definition 13.2.3], which allows a probabilistic extractor.
+of [ChiesaYogev2024, Definition 13.2.3], which allows a probabilistic extractor.
 
 The interface is more permissive than both sources. [CO25, Definition 3.14] asks for a
 deterministic extractor although the paper's use of it needs randomness, so ArkLib keeps the
@@ -1291,7 +1294,7 @@ variable {Statement Witness : Type} {Salt : ℕ → ℕ → Type}
     (QueryImpl (srVerifierMessageOracle (Statement × Salt s n) (pSpec s n)) Id))
   (V : ∀ s n, Verifier Statement (pSpec s n))
 
-/-- **[snarg-book, state-restoration soundness]** SR soundness for every public salt-size
+/-- **[ChiesaYogev2024, state-restoration soundness]** SR soundness for every public salt-size
 parameter `s`, instance-size bound `n`, and move budget `t`. The salt carrier and challenge
 sampler may depend on `s,n`. Guarding the final decision implements the joint event
 `size x ≤ n ∧ x ∉ language ∧ accepted`; it does not condition or truncate the game. -/
@@ -1313,7 +1316,7 @@ def srKnowledgeSoundnessWithExtractor (relation : Set (Statement × Witness)) (s
     srKnowledgeSoundnessFailureProb (init s n) relation ((V s n).restrictSize size n)
       (E s n) P ≤ error s n t
 
-/-- **[snarg-book, state-restoration knowledge soundness]** One non-rewinding extractor
+/-- **[ChiesaYogev2024, state-restoration knowledge soundness]** One non-rewinding extractor
 family satisfies `srKnowledgeSoundnessWithExtractor`. With no resource bound on the
 extractor, classical witness selection gives an extractor from soundness for the relation's
 language. See `IP.srKnowledgeSoundness_iff_srSoundness` for this equivalence. -/

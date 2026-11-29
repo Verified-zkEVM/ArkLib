@@ -20,7 +20,7 @@ oracle state is shared, and private samples are excluded from query budgets and 
 This module defines the failure events, the adversary, verifier and extractor types, the
 experiments, and the security predicates. A NARG verifier is a plain function
 `Statement → NARGString → OptionT (OracleComp oSpec) StmtOut`, so the module depends on no
-protocol layer. A protocol layer reaches these predicates through an adapter: for the legacy
+protocol layer. A protocol layer reaches these predicates through an adapter. For the legacy
 layer, `Verifier.toNARG` turns a one-message `NonInteractiveVerifier` into a NARG verifier, and
 `ArkLib.InteractiveProof.Soundness` proves each predicate equal to the adaptive interactive
 predicate at the one-message protocol `⟨!v[.P_to_V], !v[Proof]⟩`. The games impose no
@@ -29,7 +29,7 @@ running-time bound.
 ## References
 
 * [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
-* [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][CY24]
+* [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 -/
 
 @[expose] public section
@@ -81,10 +81,10 @@ def nargSoundFailEvent {StmtIn StmtOut : Type} (langIn : Set StmtIn) (langOut : 
   | none => False
 
 /-- Extraction-failure event on the NARG-KS experiment output
-`StmtIn × Option WitIn × Option StmtOut`: the verifier accepted into `langOut` yet the extracted
-input witness misses `relIn` (or none was produced). No output witness is supplied by the malicious
-NARG prover: Definition 3.6 quantifies over the same adversaries producing only a statement and
-NARG string `(x, π)` as Definition 3.5. -/
+`StmtIn × Option WitIn × Option StmtOut`. The event holds when the verifier accepted into
+`langOut` but the extractor returned no input witness or one outside `relIn`. The malicious NARG
+prover supplies no output witness: [CO25, Definition 3.6] quantifies over the same adversaries as
+[CO25, Definition 3.5], which output only a statement and a NARG string `(x, π)`. -/
 def nargKSFailEvent {StmtIn WitIn StmtOut : Type}
     (relIn : Set (StmtIn × WitIn)) (langOut : Set StmtOut) :
     StmtIn × Option WitIn × Option StmtOut → Prop
@@ -113,16 +113,18 @@ abbrev Verifier {ι : Type} (publicSpec : OracleSpec ι) (Statement NARGString S
 /-- A straight-line NARG extractor receives the statement, the NARG string, and both public
 query logs. It runs in the final shared oracle state: its public queries go to the game's oracle
 handler and its private coins are uniform. No running-time bound is imposed. The inputs are those
-of [snarg-book, Definition 7.1.5].
+of [ChiesaYogev2024, Definition 7.1.5].
 
-The interface is more permissive than both sources. It may draw private coins:
-[snarg-book, Definition 7.1.5] allows a probabilistic extractor, and [CO25, Definition 3.6] asks
-for a deterministic one although the paper's use of it needs randomness, so ArkLib keeps the
-randomized form. It may query the public oracles, which neither source allows. It receives the
-verifier log, which CO25 withholds. A source's extractor is the specialization that
-reads only the inputs the source prescribes, makes no public-oracle queries, and satisfies the
-source's time bound; for CO25 it is also deterministic. A theorem that claims a source's notion
-must exhibit an extractor of that form. -/
+The interface is more permissive than both sources in three ways.
+* It may draw private coins. [ChiesaYogev2024, Definition 7.1.5] allows a probabilistic
+  extractor. [CO25, Definition 3.6] asks for a deterministic one, but the paper's use of it needs
+  randomness, so ArkLib keeps the randomized form.
+* It may query the public oracles, which neither source allows.
+* It receives the verifier log, which CO25 withholds.
+
+A source's extractor is the specialization that reads only the inputs the source prescribes, makes
+no public-oracle queries, and satisfies the source's time bound. For CO25 it is also
+deterministic. A theorem that claims a source's notion must exhibit an extractor of that form. -/
 abbrev Extractor {ι : Type} (publicSpec : OracleSpec ι) (Statement Witness NARGString : Type) :=
   Statement → NARGString → QueryLog publicSpec → QueryLog publicSpec →
     OptionT (OracleComp (unifSpec + publicSpec)) Witness
@@ -241,9 +243,9 @@ variable {ι σ Stmt Proof Out Wit : Type} {oSpec : OracleSpec ι}
   (V : NARG.Verifier oSpec Stmt Proof Out)
   (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
 
-/-- **[CO25, Definition 3.5, adapted]** Adaptive NARG soundness against every adversary, with
-private coins available: for every adversary that outputs a statement and a NARG string, the
-verifier accepts a false statement with probability at most `error`. -/
+/-- **[CO25, Definition 3.5, adapted]** Adaptive NARG soundness without a query budget: for every
+adversary with private coins that outputs a statement and a NARG string, the verifier accepts a
+false statement with probability at most `error`. -/
 def adaptiveNARGSoundness (langIn : Set Stmt) (langOut : Set Out) (error : ENNReal) : Prop :=
   ∀ P : NARG.Prover oSpec Stmt Proof,
     Pr{let out ← adaptiveNARGSoundnessExp init impl V P}[
@@ -259,11 +261,11 @@ def adaptiveNARGSoundnessQueryBounded (langIn : Set Stmt) (langOut : Set Out)
     Pr{let out ← adaptiveNARGSoundnessExp init impl V P}[
       nargSoundFailEvent langIn langOut out] ≤ error
 
-/-- **[snarg-book, Definition 7.1.5; CO25, Definition 3.6, adapted]** Adaptive NARG knowledge
-soundness for a named straight-line extractor, without a query budget: for every adversary that
-outputs a statement and a NARG string, the verifier accepts while the extractor fails with
-probability at most `error`. The extractor runs after the verifier in the same public-oracle state
-and receives both public logs, excluding private draws. -/
+/-- **[ChiesaYogev2024, Definition 7.1.5; CO25, Definition 3.6, adapted]** Adaptive NARG knowledge
+soundness for a named straight-line extractor, without a query budget. For every adversary, the
+probability that the verifier accepts and the extractor fails is at most `error`. The extractor
+runs after the verifier in the same public-oracle state. It receives both public logs, which
+exclude private draws. -/
 def adaptiveNARGKnowledgeSoundnessWithExtractor
     (relIn : Set (Stmt × Wit)) (langOut : Set Out) (E : NARG.Extractor oSpec Stmt Wit Proof)
     (error : ENNReal) : Prop :=
@@ -271,7 +273,7 @@ def adaptiveNARGKnowledgeSoundnessWithExtractor
     Pr{let out ← adaptiveNARGKnowledgeSoundnessExp init impl V E P}[
       nargKSFailEvent relIn langOut out] ≤ error
 
-/-- **[snarg-book, Definition 7.1.5; CO25, Definition 3.6, adapted]** Adaptive NARG knowledge
+/-- **[ChiesaYogev2024, Definition 7.1.5; CO25, Definition 3.6, adapted]** Adaptive NARG knowledge
 soundness for a named straight-line extractor and a public-query budget. The budget restricts the
 adversary, not the extractor. -/
 def adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor

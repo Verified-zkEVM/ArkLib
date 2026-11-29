@@ -270,7 +270,7 @@ variable {Statement Witness : Type}
       (NARGString securityParameter sizeBound))
   (relation : Set (Statement × Witness)) (statementSize : Statement → ℕ)
 
-/-- **[CO25, Definition 7.4; snarg-book, general-oracle adaptive zero knowledge]**
+/-- **[CO25, Definition 7.4; ChiesaYogev2024, general-oracle adaptive zero knowledge]**
 Adaptive statistical zero knowledge for a supplied simulator family and every public security
 parameter, instance-size bound, and public-query budget. The sampled oracle models `D(λ,n)`.
 Each adversary chooses a valid instance–witness pair of size at most `n`, and both stages share

@@ -84,7 +84,7 @@ interactive proof with a supplied simulator.
 For each relation member `(stmt, wit)`, the honest and simulated verifier views have total
 variation distance at most `error stmt`. The error is in `ℝ≥0∞`, like the soundness errors.
 A uniform bound is expressed by `error := fun _ => zIP`.
-This is denoted `z_IP(𝕩)` in **[snarg-book, Definition 13.1.7]**.
+This is denoted `z_IP(𝕩)` in **[ChiesaYogev2024, Definition 13.1.7]**.
 The simulator receives only the statement. Discrepancies in the statement and transcript both
 contribute to the distance. The views are unconditional and contain no verifier decision.
 Efficiency of the supplied simulator requires a separate resource bound. -/
@@ -130,7 +130,7 @@ theorem honestVerifierZeroKnowledge_of_uniqueWitness [Inhabited WitIn]
   rw [dite_eq_left h, hUnique stmt _ _ h.choose_spec hMem, discreteTVDist.self,
     ENNReal.ofReal_zero]
 
-/-- **[CO25, Definition 7.3; snarg-book, Definition 13.1.7]** The size-dependent HVZK
+/-- **[CO25, Definition 7.3; ChiesaYogev2024, Definition 13.1.7]** The size-dependent HVZK
 error envelope. It is zero with no valid instances and `⊤` for unbounded errors. An attained
 maximum agrees with the paper.
 This mathematical supremum is noncomputable. -/

@@ -12,10 +12,10 @@ public import VCVio.OracleComp.QueryTracking.QueryLog
 # Characterization of the (logged) SR/FS transcript derivation
 
 The FS/SR transcript derivation `deriveTranscriptSR` queries the challenge oracle once per
-challenge round, in round order.  This file characterizes it — and its `loggingOracle`-wrapped
-run — via an explicit form `chalTupleUpTo` that returns the challenge tuple, from which the
-transcript (`Transcript.ofMessagesChallenges`) and the canonical query log (`canonChalLog`) are
-pure read-outs.
+challenge round, in round order. This file characterizes it and its `loggingOracle`-wrapped run
+through an explicit form `chalTupleUpTo` that returns the challenge tuple. The transcript
+(`Transcript.ofMessagesChallenges`) and the canonical query log (`canonChalLog`) are pure
+read-outs of that tuple.
 
 Given the statement and prover messages, `challengesOfLog_canonChalLog` recovers the challenges
 from the canonical derivation log. This reconstruction supports the Fiat-Shamir extraction

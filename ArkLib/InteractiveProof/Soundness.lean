@@ -24,9 +24,7 @@ challenge handler.
 
 ## References
 
-* [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][CY24]
-
-[CY24]: https://snargsbook.org/
+* [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 -/
 
 @[expose] public section

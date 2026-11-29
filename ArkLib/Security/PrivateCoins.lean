@@ -332,8 +332,9 @@ theorem simulateQ_mergeLeft {m : Type → Type} [Monad m] [LawfulMonad m]
   intro q
   rcases q with q | (q | q) | q <;> simp [QueryImpl.mergeLeft]
 
-/-- A handler for a sum interface ignores the leading handler on a lift into the trailing
-summand, along the componentwise lift route chosen for a sum source. -/
+/-- Simulating a computation on `a + b`, lifted into `c + (a + b)`, with the handler `hc + hab`
+equals simulating it with `hab`: the handler `hc` for `c` is never called. The lift is the
+componentwise lift that ArkLib chooses for a sum source. -/
 theorem simulateQ_add_liftComp_sum_right {m : Type → Type} [Monad m] [LawfulMonad m]
     (hc : QueryImpl c m) (hab : QueryImpl (a + b) m) (p : OracleComp (a + b) α) :
     simulateQ (hc + hab) (liftComp p (c + (a + b))) = simulateQ hab p := by
