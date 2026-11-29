@@ -63,9 +63,9 @@ relation.
 | `Completeness` | Perfect completeness of the interaction-layer honest prover, proved directly, for every challenge implementation. |
 | `LegacyEquivalence` | The equivalence with the embedded legacy verifier, and the transport of every security notion along it. |
 | `LegacyCompleteness` | Perfect completeness of the embedded legacy honest prover, transferred. |
-| `Soundness` | Soundness, transferred, with error `∑ challenges, deg / |R|`, and its form `n * (deg / |R|)`. |
+| `Soundness` | Soundness, transferred, with error `∑ challenges, deg / \|R\|`, and its form `n * (deg / \|R\|)`. |
 | `Knowledge` | Straight-line knowledge soundness, transferred, with the same error. |
-| `RoundByRound` | Round-by-round soundness and knowledge soundness, transferred, with error `deg / |R|` at every challenge. |
+| `RoundByRound` | Round-by-round soundness and knowledge soundness, transferred, with error `deg / \|R\|` at every challenge. |
 | `Computable` | The executable instance at CompPoly messages and inputs: protocol, verifier, verdict reader and honest prover. The run correspondence `run_eq_interpret`, perfect completeness and soundness, transported. |
 | `Types` | Interaction layer round statements, polynomial oracle data and prefix/suffix coordinates. `roundSuffix` is the interaction layer's only suffix definition; `roundSuffix_eq_spec` shows it is the frozen `Spec.SingleRound.roundSuffix`. |
 | `SingleRound`, `MessageTree`, `Tree` | The oracle-message/challenge round, the fixed full-run tree at any message carrier with its uniform challenge sampler, and transcript prepending. `Tree.challengeSampleable` is the sampler at polynomial evaluation. Transcript access uses the `InterpretedPath` helpers. `Tree` owns the decision lift `decisionLift` and its answer law `simulateQ_decisionLift_monad`, which both verifiers use. |
@@ -111,7 +111,7 @@ their agreement points, whose uniform mass is at most `deg / |R|`.
 | Interaction-layer theorem | Exact scope |
 |---|---|
 | `indexed_round_soundness` | One false-to-true indexed round, including the sum check. |
-| `indexedVerifier_rbrSoundness` | Every full execution prefix, with local error `deg / |R|`. |
+| `indexedVerifier_rbrSoundness` | Every full execution prefix, with local error `deg / \|R\|`. |
 | `indexedVerifier_soundness`, `indexedVerifier_soundness_nsmul` | The actual full run, for every prover, with `n` times that error. |
 | `indexedVerifier_soundness_list` | `D = domain.get` for any list, retaining repetitions. |
 | `indexedVerifier_soundness_injective` | The same interaction-layer bound for an embedding. |
@@ -141,7 +141,7 @@ with `start + count`. This order makes the full endpoint `n + 0` definitionally 
 | `intervalVerifier_supportCompleteness`, `intervalVerifier_perfectCompleteness`, `intervalVerifier_measureCompleteness` | Every `start + count ≤ n`; every supported honest run accepts a true endpoint claim, including stateful challenge handlers. |
 | `intervalVerifier_adaptive_perfectCompleteness` | Explicit challenge callbacks from the current round and full statement, without a finite-sampling assumption. |
 | `intervalVerifier_evaluation` | For an honest prover and a true starting claim at `start + count = n`, the returned target is the original polynomial's evaluation at the complete prefix. |
-| `intervalVerifier_rbrSoundness`, `intervalVerifier_soundness` | Interaction-layer suffix soundness for `start + count = n` and fresh uniform challenges, with local error `deg / |R|` and total error `count * (deg / |R|)` on an accepted true output claim from a false input. `intervalVerifier_soundness_list` and `intervalVerifier_soundness_injective` are its corollaries. |
+| `intervalVerifier_rbrSoundness`, `intervalVerifier_soundness` | Interaction-layer suffix soundness for `start + count = n` and fresh uniform challenges, with local error `deg / \|R\|` and total error `count * (deg / \|R\|)` on an accepted true output claim from a false input. `intervalVerifier_soundness_list` and `intervalVerifier_soundness_injective` are its corollaries. |
 | `intervalVerifier_full_run` | Actual program equality with the parent's `indexedVerifier` at `start = 0`, `count = n`, for every prover and output family. |
 | `run_append_public_intervalVerifier` | Actual append of `intervalVerifier start 1` and `intervalVerifier (1 + start) count`, with explicit endpoint transport. |
 | `projectedInput_eq`, `simulateQ_projectedInput`, `projectedExecute_closed`, `projectedExecute_related` | Derived query behavior, arbitrary standalone programs, returned projected behavior and the final evaluation claim. |
