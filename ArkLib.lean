@@ -813,6 +813,7 @@ public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.Uniform
+public import ArkLib.Interaction.CertifiedChain
 public import ArkLib.Interaction.Composition
 public import ArkLib.Interaction.Execution
 public import ArkLib.Interaction.Legacy.Execution
@@ -829,6 +830,7 @@ public import ArkLib.Interaction.Legacy.Security
 public import ArkLib.Interaction.Legacy.Verifier
 public import ArkLib.Interaction.LegacyAppend
 public import ArkLib.Interaction.LiftContext
+public import ArkLib.Interaction.Oracle.Accepts
 public import ArkLib.Interaction.Oracle.Cost
 public import ArkLib.Interaction.Oracle.LiftContext
 public import ArkLib.Interaction.Oracle.LoggedExecution
@@ -841,6 +843,7 @@ public import ArkLib.Interaction.OracleVerifier
 public import ArkLib.Interaction.Protocol
 public import ArkLib.Interaction.Reduction
 public import ArkLib.Interaction.Security.Agreement
+public import ArkLib.Interaction.Security.ChainCompleteness
 public import ArkLib.Interaction.Security.Completeness
 public import ArkLib.Interaction.Security.CompositionSoundness
 public import ArkLib.Interaction.Security.Implications
