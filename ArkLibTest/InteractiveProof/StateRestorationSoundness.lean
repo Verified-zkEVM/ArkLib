@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 import ArkLib.InteractiveProof.StateRestorationSoundness
+import ArkLib.OracleReduction.Security.OracleSampling
 import VCVio.OracleComp.RunIO
 
 /-!
@@ -43,9 +44,9 @@ abbrev publicSpec := []ₒ + srVerifierMessageOracle (Unit × Unit) pSpec
 abbrev firstMove : (srVerifierMessageOracle (Unit × Unit) pSpec).Domain :=
   ⟨⟨0, rfl⟩, ((), ()), fun i => Fin.elim0 i.val⟩
 
-def request : OracleComp (publicSpec + unifSpec)
-    ((publicSpec + unifSpec).Range (.inl (.inr firstMove))) :=
-  liftM ((publicSpec + unifSpec).query (.inl (.inr firstMove)))
+def request : OracleComp (unifSpec + publicSpec)
+    ((unifSpec + publicSpec).Range (.inr (.inr firstMove))) :=
+  liftM ((unifSpec + publicSpec).query (.inr (.inr firstMove)))
 
 -- A genuine SR move consumes one unit, so it cannot fit a zero move budget.
 example : request.IsQueryBoundP
@@ -65,14 +66,14 @@ end SRBudget
 /-- Execute the regression checks for observable oracle routing. -/
 def checkRuntime : IO Unit := do
   let (_, legacyLog) ← OracleComp.runIO <|
-    simulateQ (emptySRImpl + QueryImpl.id' unifSpec)
+    simulateQ (QueryImpl.id' unifSpec + emptySRImpl)
       embeddedSRProver.withQueryLog
   unless legacyLog.isEmpty do
     throw (IO.userError "embedding a coin-free SR prover added oracle calls")
   let (wit, extractorLog) ← OracleComp.runIO <|
-    simulateQ (emptyImpl + QueryImpl.id' unifSpec)
+    simulateQ (QueryImpl.id' unifSpec + emptyImpl)
       ((randomizedSRExtractor () () () default [] []).run.withQueryLog)
-  unless wit.isSome && extractorLog.publicQueries.isEmpty && extractorLog.snd.length == 1 do
+  unless wit.isSome && extractorLog.publicQueries.isEmpty && extractorLog.fst.length == 1 do
     throw (IO.userError "SR extractor sampling changed its public permissions")
 
 end StateRestorationCoinsTest
@@ -116,11 +117,24 @@ def prover : Prover.StateRestoration.KnowledgeSoundness ambient Unit ℕ pSpec
 -- The extractor is also allowed to query the original ambient oracle.
 def extractor : Extractor.StateRestoration ambient Unit ℕ ℕ pSpec (Salt := Bool) :=
   fun _ salt w tr logP logV => do
-    let value ← liftM ((ambient + unifSpec).query (.inl ()))
+    let value ← liftM ((unifSpec + ambient).query (.inr ()))
     let challenge : Fin 7 := tr 0
     if salt && w == 11 && challenge == 5 && logP.isEmpty && logV.length == 1 then
       pure value
     else failure
+
+local instance : ∀ i, Fintype (pSpec.Message i) := fun i => isEmptyElim i
+
+local instance : ∀ i, Fintype (pSpec.Challenge i) := fun i => by
+  have hi : i = ⟨0, rfl⟩ := Subtype.ext (Fin.eq_zero _)
+  subst i
+  exact inferInstanceAs (Fintype (Fin 7))
+
+-- The uniform table distribution `D_IP` of [CO25] is an `init` argument of the SR experiments,
+-- here for the relation-soundness experiment over a finite statement–salt type.
+noncomputable example : ProbComp (Unit × Option ℕ × ℕ) :=
+  Verifier.StateRestoration.relationSoundnessExperiment
+    (OracleReduction.sampleFiatShamirChallengeTable (Unit × Bool) pSpec) impl verifier prover
 
 /-- Check reconstruction, salt, output witnesses, private-log hiding, and extractor access. -/
 def checkRuntime : IO Unit := do

@@ -3,7 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yuxi Zheng, Chung Thai Nguyen, Michele Orrù
 -/
-import ArkLib.InteractiveProof.Soundness
+import ArkLib.NonInteractiveArgument.NARG
 import VCVio.OracleComp.RunIO
 
 /-!
@@ -25,10 +25,9 @@ def emptyImpl {σ : Type} : QueryImpl []ₒ (StateT σ ProbComp) := fun q => nom
 def coinProver : NARG.Prover []ₒ Unit Unit :=
   (do
     let _ ← samplePrivateUniform (publicSpec := []ₒ) Bool
-    pure ((), ()) : OracleComp ([]ₒ + unifSpec) (Unit × Unit))
+    pure ((), ()) : OracleComp (unifSpec + []ₒ) (Unit × Unit))
 
-def acceptingVerifier : NonInteractiveVerifier Unit []ₒ Unit Bool where
-  verify _ _ := pure true
+def acceptingVerifier : NARG.Verifier []ₒ Unit Unit Bool := fun _ _ => pure true
 
 -- The extractor samples its own coin and succeeds only on two empty logs.
 def checkHiddenCoins : NARG.Extractor []ₒ Unit Unit Unit := fun _ _ logP logV =>
@@ -87,9 +86,8 @@ def oracleImpl (securityParam instanceBound : ℕ) :
 
 -- The NARG-string type also varies with both public parameters.
 def verifier (securityParam instanceBound : ℕ) :
-    NonInteractiveVerifier (Fin (securityParam + instanceBound + 1))
-      (publicSpec securityParam instanceBound) ℕ Bool where
-  verify _ _ := pure false
+    NARG.Verifier (publicSpec securityParam instanceBound) ℕ
+      (Fin (securityParam + instanceBound + 1)) Bool := fun _ _ => pure false
 
 def extractor (securityParam instanceBound : ℕ) :
     NARG.Extractor (publicSpec securityParam instanceBound) ℕ Unit

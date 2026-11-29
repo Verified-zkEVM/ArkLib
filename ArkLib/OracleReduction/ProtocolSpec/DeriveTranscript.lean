@@ -20,9 +20,11 @@ pure read-outs.
 Given the statement and prover messages, `challengesOfLog_canonChalLog` recovers the challenges
 from the canonical derivation log. This reconstruction supports the Fiat-Shamir extraction
 argument in **[CO25, Theorem 3.19]**.
-Merely containing those entries in a larger log is insufficient: an earlier conflicting
-answer for the same query wins lookup. Extending reconstruction to larger logs requires
-an additional consistency or first-match-preservation argument.
+Containing those entries in a larger log is not enough by itself, because lookup returns the
+first answer for a query and an earlier entry may answer the same query differently.
+`challengesOfLog_append_canonChalLog` recovers the challenges from a larger log
+`earlier ++ canonical ++ later` when `earlier` answers none of the challenge queries; entries in
+`later` never take precedence.
 
 All statements are generic in the `Statement` keying the challenge oracle (for salted
 Fiat-Shamir, instantiate `Statement := StmtIn × Salt`).

@@ -52,17 +52,6 @@ def empty : ProtocolSpec 0 := ⟨!v[], !v[]⟩
 def MessageIdx (pSpec : ProtocolSpec n) :=
   {i : Fin n // pSpec.dir i = Direction.P_to_V}
 
-/-- The first step of a nonempty protocol is a prover message. -/
-abbrev StartsWithProverMessage (pSpec : ProtocolSpec (n + 1)) : Prop :=
-  pSpec.dir 0 = .P_to_V
-
-/-- A verifier message occurs strictly after this protocol step. -/
-def HasLaterVerifierMessage (p : ProtocolSpec n) (j : Fin n) : Prop :=
-  ∃ k : Fin n, j < k ∧ p.dir k = .V_to_P
-
-instance (p : ProtocolSpec n) (j : Fin n) : Decidable (HasLaterVerifierMessage p j) :=
-  inferInstanceAs (Decidable (∃ k : Fin n, j < k ∧ p.dir k = .V_to_P))
-
 /-- Subtype of `Fin n` for the indices corresponding to challenges in a protocol specification -/
 @[reducible, simp]
 def ChallengeIdx (pSpec : ProtocolSpec n) :=
@@ -345,16 +334,6 @@ instance {k : Fin (n + 1)} : Fintype (pSpec.ChallengeIdxUpTo k) :=
 end Instances
 
 variable {pSpec : ProtocolSpec n}
-
-/-- The prefix ending immediately after the last prover message; zero when there are none. -/
-def proverMessageEnd (pSpec : ProtocolSpec n) : Fin (n + 1) :=
-  Finset.univ.sup (fun j : pSpec.MessageIdx => j.1.succ)
-
-/-- Every prover message belongs to the prefix ending at `proverMessageEnd`. -/
-theorem message_lt_proverMessageEnd (pSpec : ProtocolSpec n) (j : pSpec.MessageIdx) :
-    j.1.val < (proverMessageEnd pSpec).val := by
-  have h := Finset.le_sup (f := fun j : pSpec.MessageIdx => j.1.succ) (Finset.mem_univ j)
-  exact Nat.lt_of_succ_le h
 
 namespace MessagesUpTo
 
@@ -928,10 +907,12 @@ def srChallengeQueryImpl {Statement : Type} {pSpec : ProtocolSpec n}
     QueryImpl (srVerifierMessageOracle Statement pSpec) ProbComp :=
   fun q => $ᵗ (pSpec.Challenge q.1)
 
-/-- Alternate version of query implementation that takes in a cached function `f` and returns
-  the result and the updated function.
+/-- Answer a verifier-message query from a function `f` sampled before the game. The state is
+  `f` itself: the query `q` returns `f q` and leaves the state unchanged, so repeated queries get
+  the same answer. Nothing is sampled or cached during the game; the caller samples `f` up front,
+  as the `init` argument of the state-restoration experiments does.
 
-  TODO: upstream this as a more general construction in VCVio -/
+  TODO: replace eager sampling by a lazily sampled oracle, which needs no finite domain. -/
 @[reducible, inline, specialize, simp]
 def srChallengeQueryImpl' {Statement : Type} {pSpec : ProtocolSpec n} :
     QueryImpl (srVerifierMessageOracle Statement pSpec)

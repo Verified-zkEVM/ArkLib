@@ -19,19 +19,14 @@ This file defines basic security notions for (oracle) reductions:
 
 - (Straightline) (Knowledge) Soundness
 
-- Adaptive, query-bounded NARG soundness and knowledge soundness
+- The adapter `Verifier.toNARG` from one-message verifiers to NARG verifiers
 - Simulator types for zero-knowledge
 
-Security notions are predicates on reductions and verifiers. Adaptive NARG notions have
-unbounded and query-bounded forms. Bounded knowledge soundness fixes an extractor before
-quantifying over every natural-number budget.
+Security notions are predicates on reductions and verifiers. The adaptive NARG notions are in
+`ArkLib.NonInteractiveArgument.NARG`.
 
 See other files in the same directory for more refined soundness notions (i.e. state-restoration,
 round-by-round, rewinding, etc.)
-
-## References
-
-* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
 -/
 
 @[expose] public section
@@ -287,22 +282,22 @@ def Straightline :=
 execution, and never receives the prover. It sees the input statement, the output witness, the
 transcript and both public query logs, and it queries the shared oracles `oSpec` through the
 game's handler, in the shared state that the execution leaves. It also samples private coins
-through `unifSpec`, which the game answers uniformly. A deterministic extractor is the case that
-never samples. -/
+through the `unifSpec` slot of `unifSpec + oSpec`, which the game answers uniformly. A
+deterministic extractor is the case that never samples. -/
 abbrev StraightlineWithCoins :=
   StmtIn → -- input statement
   WitOut → -- output witness
   FullTranscript pSpec → -- reduction transcript
   QueryLog oSpec → -- prover's public query log
   QueryLog oSpec → -- verifier's query log
-  OptionT (OracleComp (oSpec + unifSpec)) WitIn -- input witness
+  OptionT (OracleComp (unifSpec + oSpec)) WitIn -- input witness
 
 variable {oSpec StmtIn WitIn WitOut pSpec}
 
 /-- A straight-line extractor that samples no coins is a straight-line extractor with coins. -/
 def Straightline.withCoins (E : Straightline oSpec StmtIn WitIn WitOut pSpec) :
     StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
-  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (oSpec + unifSpec))
+  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (unifSpec + oSpec))
 
 /-- A straight-line extractor that makes no shared-oracle queries, such as `IP.SRExtractor`, is a
 straight-line extractor with coins. -/
@@ -310,17 +305,17 @@ def StraightlineWithCoins.ofProbComp
     (E : StmtIn → WitOut → FullTranscript pSpec → QueryLog oSpec → QueryLog oSpec →
       OptionT ProbComp WitIn) :
     StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
-  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (oSpec + unifSpec))
+  fun x wOut tr logP logV => OptionT.mk (liftComp (E x wOut tr logP logV).run (unifSpec + oSpec))
 
 /-- In the game, a lifted coin-free extractor runs exactly as the original extractor on `impl`. -/
 @[simp] theorem Straightline.simulateQ_withCoins {σ : Type}
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (E : Straightline oSpec StmtIn WitIn WitOut pSpec) (x : StmtIn) (wOut : WitOut)
     (tr : FullTranscript pSpec) (logP logV : QueryLog oSpec) :
-    simulateQ (impl.addLift (QueryImpl.id' unifSpec) : QueryImpl _ (StateT σ ProbComp))
+    simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
       (E.withCoins x wOut tr logP logV).run = simulateQ impl (E x wOut tr logP logV).run := by
   simp only [withCoins, OptionT.run_mk, QueryImpl.addLift_def,
-    QueryImpl.simulateQ_add_liftComp_left, QueryImpl.liftTarget_self]
+    QueryImpl.simulateQ_add_liftComp_right, QueryImpl.liftTarget_self]
 
 /-- In the game, a lifted extractor without shared-oracle queries runs on its own coins and
 leaves the shared state unchanged. -/
@@ -329,10 +324,10 @@ leaves the shared state unchanged. -/
     (E : StmtIn → WitOut → FullTranscript pSpec → QueryLog oSpec → QueryLog oSpec →
       OptionT ProbComp WitIn) (x : StmtIn) (wOut : WitOut)
     (tr : FullTranscript pSpec) (logP logV : QueryLog oSpec) :
-    simulateQ (impl.addLift (QueryImpl.id' unifSpec) : QueryImpl _ (StateT σ ProbComp))
+    simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
       (ofProbComp E x wOut tr logP logV).run = liftM (E x wOut tr logP logV).run := by
   simp only [ofProbComp, OptionT.run_mk, QueryImpl.addLift_def,
-    QueryImpl.simulateQ_add_liftComp_right, simulateQ_liftTarget, simulateQ_id']
+    QueryImpl.simulateQ_add_liftComp_left, simulateQ_liftTarget, simulateQ_id']
 
 end Extractor
 
@@ -515,100 +510,26 @@ def relationKSFailEvent {StmtIn WitIn StmtOut WitOut : Type}
   | (x, some witIn, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut ∧ (x, witIn) ∉ relIn
   | (_, none, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut
   | _ => False
-/-! ## Adaptive NARG experiments
+/-! ## One-message NARG verifiers
 
-The prover chooses a statement and NARG string, using public oracles and private randomness.
-Each notion has one experiment. The predicates, such as `Verifier.adaptiveNARGSoundness`, are in
-`ArkLib.InteractiveProof.Soundness`. Each is stated on these experiments, and a theorem there
-proves it equal to the adaptive interactive predicate at the one-message protocol.
-
-The KS extractor is straight-line: it receives the statement, NARG string, and both
-public-query logs, but no prover handle. It queries the public oracles through the game's
-handler, in the state left by verification, and samples private coins through `unifSpec`,
-which the game answers uniformly. No running-time bound is imposed here.
+The adaptive NARG experiments and predicates are stated in `ArkLib.NonInteractiveArgument.NARG` on
+a plain verifier function. A legacy one-message verifier reaches them through `Verifier.toNARG`,
+and `ArkLib.InteractiveProof.Soundness` proves each NARG predicate of `V.toNARG` equal to the
+adaptive interactive predicate of `V`.
 -/
 section AdaptiveNARG
 
-/-- Run a non-interactive verifier and record its base-oracle queries, including on rejection. -/
-abbrev runVerifierWithLog {ι : Type} {oSpec : OracleSpec ι}
-    {StmtIn Proof StmtOut : Type}
-    (verifier : NonInteractiveVerifier Proof oSpec StmtIn StmtOut)
-    (x : StmtIn) (π : Proof) : OracleComp oSpec (Option StmtOut × QueryLog oSpec) :=
-  withQueryLog (verifier.verify x (Fin.cons π (fun i => i.elim0))).run
+/-- View a one-message verifier as a NARG verifier: the NARG string is the single prover message.
+-/
+def Verifier.toNARG {ι : Type} {oSpec : OracleSpec ι} {StmtIn Proof StmtOut : Type}
+    (verifier : NonInteractiveVerifier Proof oSpec StmtIn StmtOut) :
+    NARG.Verifier oSpec StmtIn Proof StmtOut :=
+  fun x π => verifier.verify x (Fin.cons π (fun i => i.elim0))
 
-/-- **[CO25, Definition 3.5]** Run the adaptive prover and verifier in one public-oracle state.
-The prover's private coins are uniform `unifSpec` queries; the verifier makes only public queries.
-An absent verifier output produces `none`. -/
-def adaptiveNARGSoundnessExp
-    {ι : Type} {oSpec : OracleSpec ι}
-    {σ StmtIn Proof StmtOut : Type}
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (verifier : NonInteractiveVerifier Proof oSpec StmtIn StmtOut)
-    (P : OracleComp (oSpec + unifSpec) (StmtIn × Proof)) :
-    ProbComp (Option (StmtIn × StmtOut)) :=
-  AdaptiveGame.run init (impl.addLift (QueryImpl.id' unifSpec)) P
-    (fun a => liftComp (verifier.verify a.1 (Fin.cons a.2 (fun i => i.elim0))).run _)
-    (fun a out => out.map (a.1, ·))
-
-/-- The adaptive NARG soundness experiment in its optional-computation form. -/
-theorem adaptiveNARGSoundnessExp_eq_option
-    {ι : Type} {oSpec : OracleSpec ι}
-    {σ StmtIn Proof StmtOut : Type}
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (verifier : NonInteractiveVerifier Proof oSpec StmtIn StmtOut)
-    (P : OracleComp (oSpec + unifSpec) (StmtIn × Proof)) :
-    adaptiveNARGSoundnessExp init impl verifier P = (do
-  (simulateQ (impl.addLift (QueryImpl.id' unifSpec) : QueryImpl _ (StateT σ ProbComp)) (do
-    let ⟨x, π⟩ ← P
-    let stmtOut ← OptionT.mk (liftComp (verifier.verify x
-      (Fin.cons π (fun i => i.elim0))).run (oSpec + unifSpec))
-    return (x, stmtOut) : OptionT (OracleComp (oSpec + unifSpec))
-      (StmtIn × StmtOut))).run' (← init)) := by
-  exact AdaptiveGame.run_eq_runOption init (impl.addLift (QueryImpl.id' unifSpec)) P
-    (fun a => OptionT.mk (liftComp (verifier.verify a.1
-      (Fin.cons a.2 (fun i => i.elim0))).run (oSpec + unifSpec)))
-    (fun a out => (a.1, out))
-
-/-- **[CO25, Definition 3.6, adapted]** Run the prover, verifier, and straight-line extractor.
-The extractor receives separate public-query logs; private prover samples are excluded.
-It queries the public oracles through `impl` in the state left by verification, and its private
-coins are uniform. It does not receive the prover or its private samples. Extractor failure is
-retained as `none`. -/
-def adaptiveNARGKnowledgeSoundnessExp
-    {ι : Type} {oSpec : OracleSpec ι} {σ StmtIn Proof StmtOut WitIn : Type}
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (verifier : NonInteractiveVerifier Proof oSpec StmtIn StmtOut)
-    (extractor : StmtIn → Proof → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp (oSpec + unifSpec)) WitIn)
-    (P : OracleComp (oSpec + unifSpec) (StmtIn × Proof)) :
-    ProbComp (StmtIn × Option WitIn × Option StmtOut) :=
-  AdaptiveGame.runWithExtractor init (impl.addLift (QueryImpl.id' unifSpec))
-    (impl.addLift (QueryImpl.id' unifSpec))
-    P.withQueryLog
-    (fun a => liftComp (runVerifierWithLog verifier a.1.1 a.1.2) _)
-    (fun a v => extractor a.1.1 a.1.2 a.2.publicQueries v.2)
-    (fun a v wit => (a.1.1, wit, v.1))
-
-/-- The adaptive NARG knowledge experiment in its logged prover/verifier form. -/
-theorem adaptiveNARGKnowledgeSoundnessExp_eq
-    {ι : Type} {oSpec : OracleSpec ι} {σ StmtIn Proof StmtOut WitIn : Type}
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (verifier : NonInteractiveVerifier Proof oSpec StmtIn StmtOut)
-    (extractor : StmtIn → Proof → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp (oSpec + unifSpec)) WitIn)
-    (P : OracleComp (oSpec + unifSpec) (StmtIn × Proof)) :
-    adaptiveNARGKnowledgeSoundnessExp init impl verifier extractor P = (do
-  StateT.run' (do
-    let ⟨x, π, proverLog, stmtOut, trV⟩ ←
-      simulateQ (impl.addLift (QueryImpl.id' unifSpec)) (do
-        let ⟨⟨x, π⟩, proverLog⟩ ← P.withQueryLog
-        let ⟨stmtOut, trV⟩ ← liftComp (runVerifierWithLog verifier x π) _
-        return (x, π, proverLog, stmtOut, trV))
-    let trP := proverLog.publicQueries
-    let witIn ← simulateQ (impl.addLift (QueryImpl.id' unifSpec)) (extractor x π trP trV).run
-    return (x, witIn, stmtOut)) (← init)) := by
-  simp only [adaptiveNARGKnowledgeSoundnessExp, AdaptiveGame.runWithExtractor,
-    AdaptiveGame.execute, simulateQ_bind, simulateQ_pure, pure_bind, bind_assoc]
+@[simp]
+theorem Verifier.toNARG_apply {ι : Type} {oSpec : OracleSpec ι} {StmtIn Proof StmtOut : Type}
+    (verifier : NonInteractiveVerifier Proof oSpec StmtIn StmtOut) (x : StmtIn) (π : Proof) :
+    verifier.toNARG x π = verifier.verify x (Fin.cons π (fun i => i.elim0)) := rfl
 
 end AdaptiveNARG
 

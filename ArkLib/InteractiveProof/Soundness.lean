@@ -55,16 +55,16 @@ def fixed {Aux : Type} (stmt : Stmt) (aux : Aux)
 /-- Run a public-oracle adversary in a game that also offers private uniform coins. -/
 instance coeAddPrivateOracles :
     CoeTail (AdaptiveProver spec Stmt Out WitOut pSpec)
-      (AdaptiveProver (spec + unifSpec) Stmt Out WitOut pSpec) where
+      (AdaptiveProver (unifSpec + spec) Stmt Out WitOut pSpec) where
   coe A := {
     Aux := A.Aux
-    choose := liftCompLeft A.choose
+    choose := liftCompRight A.choose
     prover := {
       PrvState := A.prover.PrvState
       input := A.prover.input
-      sendMessage i s := liftCompLeft (A.prover.sendMessage i s)
-      receiveChallenge i s := liftCompLeft (A.prover.receiveChallenge i s)
-      output s := liftCompLeft (A.prover.output s) } }
+      sendMessage i s := liftCompRight (A.prover.sendMessage i s)
+      receiveChallenge i s := liftCompRight (A.prover.receiveChallenge i s)
+      output s := liftCompRight (A.prover.output s) } }
 
 /-- Run both adversarial phases, drawing verifier messages through the challenge interface. -/
 def run (P : AdaptiveProver spec Stmt Out WitOut pSpec) :
@@ -73,11 +73,23 @@ def run (P : AdaptiveProver spec Stmt Out WitOut pSpec) :
   let pr ← P.prover.run a.1 a.2
   return (a.1, pr.1, pr.2.2)
 
+/-- Select the adversary's own queries in a run for a budget; verifier messages never count. -/
+def runQuerySelector {κ : Type} (counts : ι → Prop) : ι ⊕ κ → Prop
+  | .inl q => counts q
+  | .inr _ => False
+
+instance {κ : Type} (counts : ι → Prop) [DecidablePred counts] :
+    DecidablePred (runQuerySelector (κ := κ) counts) := fun q =>
+  match q with
+  | .inl q => inferInstanceAs (Decidable (counts q))
+  | .inr _ => isFalse id
+
 /-- Bound the combined chooser and prover queries satisfying `counts`. Verifier messages are
-excluded. A selector on the public summand also excludes private draws. -/
+excluded. A selector on the public summand, `publicQuerySelector`, also excludes private
+draws. -/
 def IsQueryBound (P : AdaptiveProver spec Stmt Out WitOut pSpec)
     (counts : ι → Prop) [DecidablePred counts] (t : ℕ) : Prop :=
-  P.run.IsQueryBoundP (publicQuerySelector counts) t
+  P.run.IsQueryBoundP (runQuerySelector counts) t
 
 end AdaptiveProver
 
@@ -92,37 +104,6 @@ theorem relationKSFailEvent_iff {X W Y Z : Type} (r : Set (X × W)) (s : Set (Y 
       (∀ v ∈ w, (x, v) ∉ r) ∧ ∃ v ∈ y, (v, z) ∈ s := by
   cases w <;> cases y <;> simp [relationKSFailEvent, and_comm]
 
-namespace AdaptiveGame
-
-/-- An event independent of the extracted witness has the probability of the underlying run. -/
-theorem prEvent_runWithExtractor_eq {ι κ σ A B W O : Type}
-    {spec : OracleSpec ι} {eSpec : OracleSpec κ}
-    (init : ProbComp σ) (impl : QueryImpl spec (StateT σ ProbComp))
-    (eImpl : QueryImpl eSpec (StateT σ ProbComp)) (P : OracleComp spec A)
-    (V : A → OracleComp spec B) (E : A → B → OptionT (OracleComp eSpec) W)
-    (read : A → B → Option W → O) (bad : O → Prop) (base : A → B → Prop)
-    (h : ∀ a b w, bad (read a b w) ↔ base a b) :
-    Pr{let out ← runWithExtractor init impl eImpl P V E read}[bad out] =
-      prEvent (run init impl P V base) := by
-  have bindCongr {α : Type} (p : ProbComp α) (f g : α → ProbComp Prop)
-      (hfg : ∀ a, prEvent (f a) = prEvent (g a)) :
-      prEvent (p >>= f) = prEvent (p >>= g) := by
-    simpa only [id_map] using prEvent_bind_congr p f g id id
-      (fun a => by simpa only [id_map] using hfg a)
-  simp only [runWithExtractor, run, execute, simulateQ_bind, simulateQ_pure,
-    StateT.run'_eq, StateT.run_bind, StateT.run_pure, map_bind, bind_assoc, pure_bind, map_pure]
-  apply bindCongr
-  intro st
-  apply bindCongr
-  rintro ⟨a, st⟩
-  apply bindCongr
-  rintro ⟨b, st⟩
-  simp only [h]
-  simpa only [map_eq_pure_bind, bind_assoc, pure_bind, id_eq, bind_pure] using
-    (EvalDistEq.map_const ((simulateQ eImpl (E a b).run).run st) (base a b)).prEvent_eq id
-
-end AdaptiveGame
-
 namespace Verifier
 
 variable {ι σ Stmt Out Wit WitOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
@@ -133,17 +114,17 @@ variable {ι σ Stmt Out Wit WitOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
 
 /-- Initialize the shared oracle, choose the statement, and run the public-coin interaction.
 The prover can sample through `unifSpec`, while the verifier queries `oSpec`. -/
-def adaptiveSoundnessExp (P : AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut pSpec) :
+def adaptiveSoundnessExp (P : AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec) :
     ProbComp (Option (Stmt × Out)) :=
   AdaptiveGame.run init
-    (impl + QueryImpl.id' unifSpec + challengeQueryImpl) P.run
-    (fun (x, tr, _) => liftCompLeft (liftCompLeft (V.run x tr).run))
+    (QueryImpl.id' unifSpec + impl + challengeQueryImpl) P.run
+    (fun (x, tr, _) => liftCompLeft (liftCompRight (V.run x tr).run))
     (fun a out => out.map (a.1, ·))
 
 /-- Interactive adaptive soundness with an explicit adversary-admissibility condition. -/
 def adaptiveSoundness (langIn : Set Stmt) (langOut : Set Out)
     (admissible : (WitOut : Type) →
-      AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut pSpec → Prop)
+      AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec → Prop)
     (error : ENNReal) : Prop :=
   ∀ WitOut, AdaptiveGame.Bounded (admissible WitOut)
     (V.adaptiveSoundnessExp init impl) (nargSoundFailEvent langIn langOut) error
@@ -160,27 +141,27 @@ transcript. It runs after the execution, in the final shared state: its public q
 `impl` and its private coins are uniform. -/
 def adaptiveKnowledgeSoundnessExp
     (extract : Extractor.StraightlineWithCoins oSpec Stmt Wit WitOut pSpec)
-    (P : AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut pSpec) :
+    (P : AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec) :
     ProbComp (Stmt × Option Wit × Option Out × WitOut) :=
   AdaptiveGame.runWithExtractor init
-    (impl + QueryImpl.id' unifSpec + challengeQueryImpl)
-    (impl.addLift (QueryImpl.id' unifSpec)) P.run.withQueryLog
-    (fun ((x, tr, _), _) => liftCompLeft (liftCompLeft (V.run x tr).run.withQueryLog))
+    (QueryImpl.id' unifSpec + impl + challengeQueryImpl)
+    ((QueryImpl.id' unifSpec).addLift impl) P.run.withQueryLog
+    (fun ((x, tr, _), _) => liftCompLeft (liftCompRight (V.run x tr).run.withQueryLog))
     (fun ((x, tr, wOut), logP) (_, logV) => extract x wOut tr logP.fst.publicQueries logV)
     (fun ((x, _, wOut), _) (out, _) wIn => (x, wIn, out, wOut))
 
 /-- Run adaptive interaction, retaining the output witness supplied by the prover. -/
 def adaptiveRelationSoundnessExp
-    (P : AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut pSpec) :
+    (P : AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec) :
     ProbComp (Stmt × Option Out × WitOut) :=
-  AdaptiveGame.run init (impl + QueryImpl.id' unifSpec + challengeQueryImpl) P.run
-    (fun (x, tr, _) => liftCompLeft (liftCompLeft (V.run x tr).run))
+  AdaptiveGame.run init (QueryImpl.id' unifSpec + impl + challengeQueryImpl) P.run
+    (fun (x, tr, _) => liftCompLeft (liftCompRight (V.run x tr).run))
     (fun a out => (a.1, out, a.2.2))
 
 /-- Discarding extraction and query logs preserves every event on the actual output witness. -/
 theorem adaptiveKnowledgeSoundnessExp_prEvent
     (E : Extractor.StraightlineWithCoins oSpec Stmt Wit WitOut pSpec)
-    (P : AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut pSpec)
+    (P : AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec)
     (bad : Stmt × Option Wit × Option Out × WitOut → Prop)
     (base : Stmt × Option Out × WitOut → Prop)
     (h : ∀ x w y z, bad (x, w, y, z) ↔ base (x, y, z)) :
@@ -193,20 +174,20 @@ theorem adaptiveKnowledgeSoundnessExp_prEvent
       exact h x w y z)]
   have erase : (do
       let a ← P.run.withQueryLog
-      let v ← liftCompLeft (liftCompLeft (V.run a.1.1 a.1.2.1).run.withQueryLog)
+      let v ← liftCompLeft (liftCompRight (V.run a.1.1 a.1.2.1).run.withQueryLog)
       pure (base (a.1.1, v.1, a.1.2.2))) = (do
       let a ← P.run
-      let v ← liftCompLeft (liftCompLeft (V.run a.1 a.2.1).run)
+      let v ← liftCompLeft (liftCompRight (V.run a.1 a.2.1).run)
       pure (base (a.1, v, a.2.2))) := by
     rw [← bind_map_left Prod.fst P.run.withQueryLog
       (fun a : Stmt × FullTranscript pSpec × WitOut => do
-        let v ← liftCompLeft (liftCompLeft (V.run a.1 a.2.1).run.withQueryLog)
+        let v ← liftCompLeft (liftCompRight (V.run a.1 a.2.1).run.withQueryLog)
         pure (base (a.1, v.1, a.2.2))), fst_map_withQueryLog]
     apply bind_congr
     rintro ⟨x, tr, z⟩
-    rw [← bind_map_left Prod.fst (liftCompLeft (liftCompLeft (V.run x tr).run.withQueryLog))
+    rw [← bind_map_left Prod.fst (liftCompLeft (liftCompRight (V.run x tr).run.withQueryLog))
       (fun v => pure (base (x, v, z)))]
-    simp only [liftCompLeft, ← liftComp_map, fst_map_withQueryLog]
+    simp only [liftCompLeft, liftCompRight, ← liftComp_map, fst_map_withQueryLog]
   simp only [adaptiveRelationSoundnessExp, AdaptiveGame.run]
   rw [erase]
   simp only [StateT.run'_eq, simulateQ_bind, simulateQ_pure, StateT.run_bind,
@@ -217,7 +198,7 @@ adversary. -/
 def adaptiveKnowledgeSoundnessWithExtractor
     (relIn : Set (Stmt × Wit)) (relOut : Set (Out × WitOut))
     (extract : Extractor.StraightlineWithCoins oSpec Stmt Wit WitOut pSpec)
-    (admissible : AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut pSpec → Prop)
+    (admissible : AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec → Prop)
     (error : ENNReal) : Prop :=
   AdaptiveGame.Bounded admissible
     (V.adaptiveKnowledgeSoundnessExp init impl extract)
@@ -334,40 +315,28 @@ theorem simulateQ_run_mapProverOracles {m : Type → Type} [Monad m] [LawfulMona
   refine bind_congr fun ⟨tr, s⟩ => ?_
   simp [mapProverOracles, hComp, QueryImpl.simulateQ_add_liftM_left]
 
-private theorem run_mapProverOracles_inl
+private theorem run_mapProverOracles_inr
     {ι Stmt Aux Out WitOut : Type} {oSpec : OracleSpec ι} {n : ℕ}
     {pSpec : ProtocolSpec n} (P : Prover oSpec Stmt Aux Out WitOut pSpec)
     (stmt : Stmt) (aux : Aux) :
-    (mapProverOracles (dst := oSpec + unifSpec)
-      (fun q => query (spec := oSpec + unifSpec) (.inl q)) P).run stmt aux =
-      (P.run stmt aux).insertMiddle (c := unifSpec) := by
-  let left : QueryImpl (oSpec + unifSpec)
-      (OracleComp ((oSpec + unifSpec) + [pSpec.Challenge]ₒ)) :=
-    fun q => query (spec := (oSpec + unifSpec) + [pSpec.Challenge]ₒ) (.inl q)
+    (mapProverOracles (dst := unifSpec + oSpec)
+      (fun q => query (spec := unifSpec + oSpec) (.inr q)) P).run stmt aux =
+      (P.run stmt aux).insertLeft (c := unifSpec) := by
+  let left : QueryImpl (unifSpec + oSpec)
+      (OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ)) :=
+    fun q => query (spec := (unifSpec + oSpec) + [pSpec.Challenge]ₒ) (.inl q)
   let right : QueryImpl [pSpec.Challenge]ₒ
-      (OracleComp ((oSpec + unifSpec) + [pSpec.Challenge]ₒ)) :=
-    fun q => query (spec := (oSpec + unifSpec) + [pSpec.Challenge]ₒ) (.inr q)
+      (OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ)) :=
+    fun q => query (spec := (unifSpec + oSpec) + [pSpec.Challenge]ₒ) (.inr q)
   have hid : left + right = QueryImpl.id' _ := by
     funext q
     cases q <;> rfl
   have h := simulateQ_run_mapProverOracles
-    (fun q => query (spec := oSpec + unifSpec) (.inl q))
-    (fun q => query (spec := (oSpec + unifSpec) + [pSpec.Challenge]ₒ) (.inl (.inl q)))
+    (fun q => query (spec := unifSpec + oSpec) (.inr q))
+    (fun q => query (spec := (unifSpec + oSpec) + [pSpec.Challenge]ₒ) (.inl (.inr q)))
     left right (fun q => by simp [left]) P stmt aux
   rw [hid, simulateQ_id'] at h
   exact h
-
-private theorem fst_insertMiddle {ι κ ν : Type} {a : OracleSpec ι}
-    {b : OracleSpec κ} {c : OracleSpec ν} (log : QueryLog (a + b)) :
-    (log.insertMiddle (c := c)).fst = log.fst.inl := by
-  induction log with
-  | nil => rfl
-  | cons e log ih =>
-    rcases e with ⟨q | q, r⟩ <;>
-      simp only [QueryLog.insertMiddle, List.map_cons, QueryLog.insertMiddleEntry, QueryLog.fst,
-        QueryLog.inl, List.filterMap_cons] at *
-    · exact congrArg (List.cons _) ih
-    · exact ih
 
 end FixedProver
 
@@ -379,19 +348,19 @@ variable {ι κ Stmt Out WitOut : Type} {oSpec : OracleSpec ι} {privateSpec : O
   {n : ℕ} {pSpec : ProtocolSpec n}
 
 /-- The oracles of a uniform-coin adversary run. -/
-local notation "RunSpec" => (oSpec + unifSpec) + [pSpec.Challenge]ₒ
+local notation "RunSpec" => (unifSpec + oSpec) + [pSpec.Challenge]ₒ
 
 /-- Compile an adversary's custom private sampler to uniform private coins. Each private
 request runs `sampler` on `unifSpec`; public queries pass through unchanged. -/
 def normalizePrivateCoins (sampler : QueryImpl privateSpec ProbComp)
-    (P : AdaptiveProver (oSpec + privateSpec) Stmt Out WitOut pSpec) :
-    AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut pSpec where
+    (P : AdaptiveProver (privateSpec + oSpec) Stmt Out WitOut pSpec) :
+    AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec where
   Aux := P.Aux
   choose := OracleComp.normalizePrivateCoins sampler P.choose
   prover := mapProverOracles (privateCoinsImpl sampler) P.prover
 
 /-- Forward the public and private-coin queries of a run to the left summand. -/
-private def runLeft : QueryImpl (oSpec + unifSpec) (OracleComp RunSpec) :=
+private def runLeft : QueryImpl (unifSpec + oSpec) (OracleComp RunSpec) :=
   fun q => liftM ((RunSpec).query (.inl q))
 
 /-- Forward the verifier messages of a run to the right summand. -/
@@ -401,10 +370,10 @@ private def runRight : QueryImpl [pSpec.Challenge]ₒ (OracleComp RunSpec) :=
 /-- Route a whole adversary run: compile private requests with `sampler`, and forward public
 queries and verifier messages unchanged. -/
 def privateCoinsRunImpl (sampler : QueryImpl privateSpec ProbComp) :
-    QueryImpl ((oSpec + privateSpec) + [pSpec.Challenge]ₒ) (OracleComp RunSpec) :=
+    QueryImpl ((privateSpec + oSpec) + [pSpec.Challenge]ₒ) (OracleComp RunSpec) :=
   (fun q => liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
       (privateCoinsImpl (publicSpec := oSpec) sampler q) :
-      QueryImpl (oSpec + privateSpec) (OracleComp RunSpec)) +
+      QueryImpl (privateSpec + oSpec) (OracleComp RunSpec)) +
     (fun q => liftM ((RunSpec).query (.inr q)) :
       QueryImpl [pSpec.Challenge]ₒ (OracleComp RunSpec))
 
@@ -414,7 +383,7 @@ private theorem runLeft_add_runRight :
   funext q
   rcases q with q | q <;> rfl
 
-private theorem simulateQ_runLeft {α : Type} (x : OracleComp (oSpec + unifSpec) α) :
+private theorem simulateQ_runLeft {α : Type} (x : OracleComp (unifSpec + oSpec) α) :
     simulateQ (runLeft (pSpec := pSpec)) x =
       liftCompLeft (extraSpec := [pSpec.Challenge]ₒ) x := by
   rw [← QueryImpl.simulateQ_add_liftComp_left _ (runRight (oSpec := oSpec) (pSpec := pSpec)) x,
@@ -423,7 +392,7 @@ private theorem simulateQ_runLeft {α : Type} (x : OracleComp (oSpec + unifSpec)
 
 /-- The compiled adversary runs the original adversary with private requests compiled. -/
 theorem run_normalizePrivateCoins (sampler : QueryImpl privateSpec ProbComp)
-    (P : AdaptiveProver (oSpec + privateSpec) Stmt Out WitOut pSpec) :
+    (P : AdaptiveProver (privateSpec + oSpec) Stmt Out WitOut pSpec) :
     (P.normalizePrivateCoins sampler).run = simulateQ (privateCoinsRunImpl sampler) P.run := by
   have hProver (stmt : Stmt) (aux : P.Aux) :
       (mapProverOracles (privateCoinsImpl sampler) P.prover).run stmt aux =
@@ -454,20 +423,20 @@ running the original program with `sampler`. -/
 theorem simulateQ_privateCoinsRunImpl {σ α : Type}
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (sampler : QueryImpl privateSpec ProbComp)
     (challenges : QueryImpl [pSpec.Challenge]ₒ (StateT σ ProbComp))
-    (x : OracleComp ((oSpec + privateSpec) + [pSpec.Challenge]ₒ) α) :
-    simulateQ ((impl.addLift (QueryImpl.id' unifSpec) : QueryImpl _ (StateT σ ProbComp)) +
+    (x : OracleComp ((privateSpec + oSpec) + [pSpec.Challenge]ₒ) α) :
+    simulateQ (((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp)) +
         challenges) (simulateQ (privateCoinsRunImpl sampler) x) =
-      simulateQ ((impl.addLift sampler : QueryImpl _ (StateT σ ProbComp)) + challenges) x := by
+      simulateQ ((sampler.addLift impl : QueryImpl _ (StateT σ ProbComp)) + challenges) x := by
   rw [← QueryImpl.simulateQ_compose]
   congr 1
   funext q
   rcases q with q | q
   · have h := simulateQ_normalizePrivateCoins impl sampler
-      (liftM ((oSpec + privateSpec).query q) : OracleComp (oSpec + privateSpec) _)
+      (liftM ((privateSpec + oSpec).query q) : OracleComp (privateSpec + oSpec) _)
     simp only [OracleComp.normalizePrivateCoins, simulateQ_spec_query] at h
-    have hLeft : ((impl.addLift (QueryImpl.id' unifSpec) : QueryImpl _ (StateT σ ProbComp)) +
+    have hLeft : (((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp)) +
         challenges) ∘ₛ runLeft (pSpec := pSpec) =
-        (impl.addLift (QueryImpl.id' unifSpec) : QueryImpl _ (StateT σ ProbComp)) := by
+        ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp)) := by
       funext t
       rw [QueryImpl.apply_compose, runLeft, simulateQ_spec_query, QueryImpl.add_apply_inl]
     rw [QueryImpl.apply_compose]
@@ -485,10 +454,10 @@ compiled adversary with uniform coins equals running the original with `sampler`
 theorem simulateQ_run_normalizePrivateCoins {σ : Type}
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (sampler : QueryImpl privateSpec ProbComp)
     (challenges : QueryImpl [pSpec.Challenge]ₒ (StateT σ ProbComp))
-    (P : AdaptiveProver (oSpec + privateSpec) Stmt Out WitOut pSpec) :
-    simulateQ ((impl.addLift (QueryImpl.id' unifSpec) : QueryImpl _ (StateT σ ProbComp)) +
+    (P : AdaptiveProver (privateSpec + oSpec) Stmt Out WitOut pSpec) :
+    simulateQ (((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp)) +
         challenges) (P.normalizePrivateCoins sampler).run =
-      simulateQ ((impl.addLift sampler : QueryImpl _ (StateT σ ProbComp)) + challenges)
+      simulateQ ((sampler.addLift impl : QueryImpl _ (StateT σ ProbComp)) + challenges)
         P.run := by
   rw [run_normalizePrivateCoins, simulateQ_privateCoinsRunImpl]
 
@@ -496,41 +465,42 @@ theorem simulateQ_run_normalizePrivateCoins {σ : Type}
 logs the same public queries as the original run. -/
 theorem publicLog_withQueryLog_run_normalizePrivateCoins
     (sampler : QueryImpl privateSpec ProbComp)
-    (P : AdaptiveProver (oSpec + privateSpec) Stmt Out WitOut pSpec) :
-    (fun z => (z.1, z.2.fst.fst)) <$> (P.normalizePrivateCoins sampler).run.withQueryLog =
+    (P : AdaptiveProver (privateSpec + oSpec) Stmt Out WitOut pSpec) :
+    (fun z => (z.1, z.2.fst.snd)) <$> (P.normalizePrivateCoins sampler).run.withQueryLog =
       simulateQ (privateCoinsRunImpl sampler)
-        ((fun z => (z.1, z.2.fst.fst)) <$> P.run.withQueryLog) := by
+        ((fun z => (z.1, z.2.fst.snd)) <$> P.run.withQueryLog) := by
   rw [run_normalizePrivateCoins]
-  refine withQueryLog_simulateQ_project _ (fun l => l.fst.fst) (fun l => l.fst.fst) rfl rfl
-    (fun _ _ => by simp only [QueryLog.fst_append])
-    (fun _ _ => by simp only [QueryLog.fst_append]) ?_ P.run
+  refine withQueryLog_simulateQ_project _ (fun l => l.fst.snd) (fun l => l.fst.snd) rfl rfl
+    (fun _ _ => by simp only [QueryLog.fst_append, QueryLog.snd_append])
+    (fun _ _ => by simp only [QueryLog.fst_append, QueryLog.snd_append]) ?_ P.run
   rintro ((q | q) | q)
-  · change (fun z => (z.1, z.2.fst.fst)) <$>
+  · change (fun z => (z.1, z.2.fst.snd)) <$>
         (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
-          (liftM ((oSpec + unifSpec).query (.inl q)) :
-            OracleComp (oSpec + unifSpec) _)).withQueryLog = _
-    rw [← simulateQ_runLeft, simulateQ_spec_query]
-    simp [runLeft, privateCoinsRunImpl, privateCoinsImpl, withQueryLog_query, QueryLog.fst]
-    rfl
-  · change (fun z => (z.1, z.2.fst.fst)) <$>
-        (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
-          (liftComp (sampler q) (oSpec + unifSpec))).withQueryLog = _
+          (liftComp (sampler q) (unifSpec + oSpec))).withQueryLog = _
     rw [liftCompLeft, withQueryLog_liftComp_left]
     simp only [Functor.map_map, QueryLog.fst_inl]
     have h := congrArg (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ))
-      (fst_withQueryLog_liftComp_right (publicSpec := oSpec) (sampler q))
+      (snd_withQueryLog_liftComp_left (publicSpec := oSpec) (sampler q))
     simp only [liftCompLeft, liftComp_map] at h
     refine Eq.trans ?_ (h.trans ?_)
     · rfl
-    · simp [privateCoinsRunImpl, privateCoinsImpl, QueryLog.fst, liftCompLeft]
-  · change (fun z => (z.1, z.2.fst.fst)) <$>
+    · simp [privateCoinsRunImpl, privateCoinsImpl, QueryLog.fst, QueryLog.snd, liftCompLeft]
+  · change (fun z => (z.1, z.2.fst.snd)) <$>
+        (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
+          (liftM ((unifSpec + oSpec).query (.inr q)) :
+            OracleComp (unifSpec + oSpec) _)).withQueryLog = _
+    rw [← simulateQ_runLeft, simulateQ_spec_query]
+    simp [runLeft, privateCoinsRunImpl, privateCoinsImpl, withQueryLog_query, QueryLog.fst,
+      QueryLog.snd]
+    rfl
+  · change (fun z => (z.1, z.2.fst.snd)) <$>
         (liftM ((RunSpec).query (.inr q)) : OracleComp RunSpec _).withQueryLog = _
-    simp [privateCoinsRunImpl, withQueryLog_query, QueryLog.fst]
+    simp [privateCoinsRunImpl, withQueryLog_query, QueryLog.fst, QueryLog.snd]
 
 /-- Compiling a custom sampler preserves every budget on selected public queries. -/
 theorem IsQueryBound.normalizePrivateCoins (sampler : QueryImpl privateSpec ProbComp)
     (counts : ι → Prop) [DecidablePred counts]
-    {P : AdaptiveProver (oSpec + privateSpec) Stmt Out WitOut pSpec} {t : ℕ}
+    {P : AdaptiveProver (privateSpec + oSpec) Stmt Out WitOut pSpec} {t : ℕ}
     (h : P.IsQueryBound (publicQuerySelector counts) t) :
     (P.normalizePrivateCoins sampler).IsQueryBound (publicQuerySelector counts) t := by
   unfold IsQueryBound at h ⊢
@@ -538,29 +508,29 @@ theorem IsQueryBound.normalizePrivateCoins (sampler : QueryImpl privateSpec Prob
   apply h.simulateQ_of_step
   · intro q hq
     rcases q with (q | q) | q
-    · change (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
-        (liftM ((oSpec + unifSpec).query (.inl q)) : OracleComp (oSpec + unifSpec) _)).IsQueryBoundP
-        _ 1
-      rw [← simulateQ_runLeft, simulateQ_spec_query]
-      simp [runLeft, publicQuerySelector, isQueryBoundP_query_iff]
     · exact hq.elim
+    · change (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
+        (liftM ((unifSpec + oSpec).query (.inr q)) :
+          OracleComp (unifSpec + oSpec) _)).IsQueryBoundP _ 1
+      rw [← simulateQ_runLeft, simulateQ_spec_query]
+      simp [runLeft, runQuerySelector, publicQuerySelector, isQueryBoundP_query_iff]
     · exact hq.elim
   · intro q hq
     rcases q with (q | q) | q
     · change (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
-        (liftM ((oSpec + unifSpec).query (.inl q)) : OracleComp (oSpec + unifSpec) _)).IsQueryBoundP
-        _ 0
-      rw [← simulateQ_runLeft, simulateQ_spec_query]
-      simpa [runLeft, publicQuerySelector, isQueryBoundP_query_iff] using hq
-    · change (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
-        (privateCoinsImpl (publicSpec := oSpec) sampler (.inr q))).IsQueryBoundP
-        (publicQuerySelector (publicQuerySelector (κ := ℕ) counts)) 0
+        (privateCoinsImpl (publicSpec := oSpec) sampler (.inl q))).IsQueryBoundP
+        (runQuerySelector (publicQuerySelector (κ := ℕ) counts)) 0
       rw [← simulateQ_runLeft]
       refine (isQueryBoundP_lift_private counts (sampler q)).simulateQ_of_step ?_ ?_ <;>
         intro u hu <;> rcases u with u | u <;>
-        simp_all [runLeft, publicQuerySelector, isQueryBoundP_query_iff]
+        simp_all [runLeft, runQuerySelector, publicQuerySelector, isQueryBoundP_query_iff]
+    · change (liftCompLeft (extraSpec := [pSpec.Challenge]ₒ)
+        (liftM ((unifSpec + oSpec).query (.inr q)) :
+          OracleComp (unifSpec + oSpec) _)).IsQueryBoundP _ 0
+      rw [← simulateQ_runLeft, simulateQ_spec_query]
+      simpa [runLeft, runQuerySelector, publicQuerySelector, isQueryBoundP_query_iff] using hq
     · change (liftM ((RunSpec).query (.inr q)) : OracleComp RunSpec _).IsQueryBoundP _ 0
-      simp [publicQuerySelector, isQueryBoundP_query_iff]
+      simp [runQuerySelector, isQueryBoundP_query_iff]
 
 end AdaptiveProver
 
@@ -574,16 +544,17 @@ variable {ι κ σ Stmt Out WitOut : Type} {oSpec : OracleSpec ι} {privateSpec 
 /-- An adversary with a custom private sampler is a uniform-coin adversary: its compiled
 form has the same soundness experiment, interpreted with `sampler`. -/
 theorem adaptiveSoundnessExp_normalizePrivateCoins (sampler : QueryImpl privateSpec ProbComp)
-    (P : AdaptiveProver (oSpec + privateSpec) Stmt Out WitOut pSpec) :
+    (P : AdaptiveProver (privateSpec + oSpec) Stmt Out WitOut pSpec) :
     V.adaptiveSoundnessExp init impl (P.normalizePrivateCoins sampler) =
-      AdaptiveGame.run init (impl + sampler + challengeQueryImpl) P.run
-        (fun (x, tr, _) => liftCompLeft (liftCompLeft (V.run x tr).run))
+      AdaptiveGame.run init (sampler + impl + challengeQueryImpl) P.run
+        (fun (x, tr, _) => liftCompLeft (liftCompRight (V.run x tr).run))
         (fun a out => out.map (a.1, ·)) := by
   have h := AdaptiveProver.simulateQ_run_normalizePrivateCoins impl sampler
     ((challengeQueryImpl (pSpec := pSpec)).liftTarget (StateT σ ProbComp)) P
   simp only [QueryImpl.addLift_def, QueryImpl.liftTarget_self] at h
   simp only [adaptiveSoundnessExp, AdaptiveGame.run, QueryImpl.add_lift_right,
-    simulateQ_bind, simulateQ_pure, h, liftCompLeft, QueryImpl.simulateQ_add_liftComp_left]
+    QueryImpl.add_lift_left, simulateQ_bind, simulateQ_pure, h, liftCompLeft, liftCompRight,
+    QueryImpl.simulateQ_add_liftComp_left, QueryImpl.simulateQ_add_liftComp_right]
 
 /-- A query-bounded soundness guarantee for uniform-coin adversaries also bounds adversaries
 that use any private sampler, with the same public-query budget. -/
@@ -591,28 +562,28 @@ theorem adaptiveSoundnessQueryBounded.apply_sampler {langIn : Set Stmt} {langOut
     {counts : ι → Prop} [DecidablePred counts] {t : ℕ} {error : ENNReal}
     (h : V.adaptiveSoundnessQueryBounded init impl langIn langOut counts t error)
     (sampler : QueryImpl privateSpec ProbComp)
-    (P : AdaptiveProver (oSpec + privateSpec) Stmt Out WitOut pSpec)
+    (P : AdaptiveProver (privateSpec + oSpec) Stmt Out WitOut pSpec)
     (hP : P.IsQueryBound (publicQuerySelector counts) t) :
-    Pr{let out ← AdaptiveGame.run init (impl + sampler + challengeQueryImpl) P.run
-        (fun (x, tr, _) => liftCompLeft (liftCompLeft (V.run x tr).run))
+    Pr{let out ← AdaptiveGame.run init (sampler + impl + challengeQueryImpl) P.run
+        (fun (x, tr, _) => liftCompLeft (liftCompRight (V.run x tr).run))
         (fun a out => out.map (a.1, ·))}[nargSoundFailEvent langIn langOut out] ≤ error := by
   rw [← adaptiveSoundnessExp_normalizePrivateCoins]
   exact h WitOut _ (AdaptiveProver.IsQueryBound.normalizePrivateCoins sampler counts hP)
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 private theorem runWithExtractor_publicLog {κ' Wit : Type} {spec : OracleSpec κ'}
-    (H : QueryImpl ((oSpec + spec) + [pSpec.Challenge]ₒ) (StateT σ ProbComp))
-    (extractorImpl : QueryImpl (oSpec + unifSpec) (StateT σ ProbComp))
+    (H : QueryImpl ((spec + oSpec) + [pSpec.Challenge]ₒ) (StateT σ ProbComp))
+    (extractorImpl : QueryImpl (unifSpec + oSpec) (StateT σ ProbComp))
     (extract : Extractor.StraightlineWithCoins oSpec Stmt Wit WitOut pSpec)
-    (Q : OracleComp ((oSpec + spec) + [pSpec.Challenge]ₒ) (Stmt × FullTranscript pSpec × WitOut))
+    (Q : OracleComp ((spec + oSpec) + [pSpec.Challenge]ₒ) (Stmt × FullTranscript pSpec × WitOut))
     (verify : Stmt × FullTranscript pSpec × WitOut →
-      OracleComp ((oSpec + spec) + [pSpec.Challenge]ₒ) (Option Out × QueryLog oSpec)) :
+      OracleComp ((spec + oSpec) + [pSpec.Challenge]ₒ) (Option Out × QueryLog oSpec)) :
     AdaptiveGame.runWithExtractor init H extractorImpl Q.withQueryLog
       (fun a => verify a.1)
       (fun ((x, tr, wOut), logP) (_, logV) => extract x wOut tr logP.fst.publicQueries logV)
       (fun ((x, _, wOut), _) (out, _) wIn => (x, wIn, out, wOut)) =
     AdaptiveGame.runWithExtractor init H extractorImpl
-      ((fun z => (z.1, z.2.fst.fst)) <$> Q.withQueryLog)
+      ((fun z => (z.1, z.2.fst.snd)) <$> Q.withQueryLog)
       (fun a => verify a.1)
       (fun ((x, tr, wOut), logP) (_, logV) => extract x wOut tr logP logV)
       (fun ((x, _, wOut), _) (out, _) wIn => (x, wIn, out, wOut)) := by
@@ -625,27 +596,28 @@ The extractor receives the same public query log. -/
 theorem adaptiveKnowledgeSoundnessExp_normalizePrivateCoins {Wit : Type}
     (extract : Extractor.StraightlineWithCoins oSpec Stmt Wit WitOut pSpec)
     (sampler : QueryImpl privateSpec ProbComp)
-    (P : AdaptiveProver (oSpec + privateSpec) Stmt Out WitOut pSpec) :
+    (P : AdaptiveProver (privateSpec + oSpec) Stmt Out WitOut pSpec) :
     V.adaptiveKnowledgeSoundnessExp init impl extract
         (P.normalizePrivateCoins sampler) =
-      AdaptiveGame.runWithExtractor init (impl + sampler + challengeQueryImpl)
-        (impl.addLift (QueryImpl.id' unifSpec))
+      AdaptiveGame.runWithExtractor init (sampler + impl + challengeQueryImpl)
+        ((QueryImpl.id' unifSpec).addLift impl)
         P.run.withQueryLog
-        (fun ((x, tr, _), _) => liftCompLeft (liftCompLeft (V.run x tr).run.withQueryLog))
+        (fun ((x, tr, _), _) => liftCompLeft (liftCompRight (V.run x tr).run.withQueryLog))
         (fun ((x, tr, wOut), logP) (_, logV) => extract x wOut tr logP.fst.publicQueries logV)
         (fun ((x, _, wOut), _) (out, _) wIn => (x, wIn, out, wOut)) := by
-  have h : ∀ {α : Type} (x : OracleComp ((oSpec + privateSpec) + [pSpec.Challenge]ₒ) α), _ :=
+  have h : ∀ {α : Type} (x : OracleComp ((privateSpec + oSpec) + [pSpec.Challenge]ₒ) α), _ :=
     fun x => AdaptiveProver.simulateQ_privateCoinsRunImpl impl sampler
       ((challengeQueryImpl (pSpec := pSpec)).liftTarget (StateT σ ProbComp)) x
   simp only [QueryImpl.addLift_def, QueryImpl.liftTarget_self] at h
   unfold adaptiveKnowledgeSoundnessExp
   rw [runWithExtractor_publicLog (verify := fun a =>
-      liftCompLeft (liftCompLeft (V.run a.1 a.2.1).run.withQueryLog)),
+      liftCompLeft (liftCompRight (V.run a.1 a.2.1).run.withQueryLog)),
     runWithExtractor_publicLog (verify := fun a =>
-      liftCompLeft (liftCompLeft (V.run a.1 a.2.1).run.withQueryLog)),
+      liftCompLeft (liftCompRight (V.run a.1 a.2.1).run.withQueryLog)),
     AdaptiveProver.publicLog_withQueryLog_run_normalizePrivateCoins]
   simp only [AdaptiveGame.runWithExtractor, AdaptiveGame.execute, QueryImpl.add_lift_right,
-    simulateQ_bind, simulateQ_pure, h, liftCompLeft, QueryImpl.simulateQ_add_liftComp_left]
+    QueryImpl.add_lift_left, simulateQ_bind, simulateQ_pure, h, liftCompLeft, liftCompRight,
+    QueryImpl.simulateQ_add_liftComp_left, QueryImpl.simulateQ_add_liftComp_right]
 
 end Verifier
 
@@ -660,12 +632,12 @@ variable {ι σ Stmt Out : Type} {oSpec : OracleSpec ι}
 
 /-- A constant chooser makes the same execution as the fixed-statement reduction game. -/
 theorem adaptiveSoundnessExp_fixed {Aux WitOut : Type} (stmt : Stmt) (aux : Aux)
-    (P : Prover (oSpec + unifSpec) Stmt Aux Out WitOut pSpec) :
+    (P : Prover (unifSpec + oSpec) Stmt Aux Out WitOut pSpec) :
     V.adaptiveSoundnessExp init impl (AdaptiveProver.fixed stmt aux P) =
       (fun out : Option ((FullTranscript pSpec × Out × WitOut) × Out) =>
         out.map (fun result => (stmt, result.2))) <$>
         (do StateT.run' (simulateQ
-          (impl + QueryImpl.id' unifSpec + challengeQueryImpl)
+          (QueryImpl.id' unifSpec + impl + challengeQueryImpl)
           ((Reduction.mk P V.liftOracles).run stmt aux).run) (← init)) := by
   rw [Reduction.run_run_eq_bind]
   simp only [adaptiveSoundnessExp, AdaptiveGame.run, AdaptiveProver.run, AdaptiveProver.fixed,
@@ -689,7 +661,7 @@ theorem soundness_iff_adaptiveSoundness_fixed (langIn : Set Stmt) (langOut : Set
         (fun WitOut A => ∃ (Aux : Type) (stmt : Stmt) (aux : Aux)
           (P : Prover oSpec Stmt Aux Out WitOut pSpec),
           A = AdaptiveProver.fixed stmt aux P) error := by
-  let combined := impl + QueryImpl.id' unifSpec
+  let combined := QueryImpl.id' unifSpec + impl
   let challenges : QueryImpl [pSpec.Challenge]ₒ (StateT σ ProbComp) :=
     challengeQueryImpl.liftTarget _
   have hEvent (stmt : Stmt) {Aux WitOut : Type} (aux : Aux)
@@ -702,11 +674,11 @@ theorem soundness_iff_adaptiveSoundness_fixed (langIn : Set Stmt) (langOut : Set
           ((Reduction.mk P V).run stmt aux).run) (← init)}[stmt ∉ langIn ∧ stmtOut ∈ langOut] := by
     dsimp only
     let fixed := AdaptiveProver.fixed stmt aux P
-    let A : AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut pSpec := fixed
-    let lifted : Prover (oSpec + unifSpec) Stmt Aux Out WitOut pSpec :=
-      mapProverOracles (fun q => query (spec := oSpec + unifSpec) (.inl q)) P
+    let A : AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec := fixed
+    let lifted : Prover (unifSpec + oSpec) Stmt Aux Out WitOut pSpec :=
+      mapProverOracles (fun q => query (spec := unifSpec + oSpec) (.inr q)) P
     have hFixed : A = AdaptiveProver.fixed stmt aux lifted := by
-      simp [A, fixed, AdaptiveProver.fixed, liftCompLeft]
+      simp [A, fixed, AdaptiveProver.fixed, liftCompRight]
       rfl
     have hRun : simulateQ (combined + challenges) (lifted.run stmt aux) =
         simulateQ (impl + challenges) (P.run stmt aux) := by
@@ -719,7 +691,7 @@ theorem soundness_iff_adaptiveSoundness_fixed (langIn : Set Stmt) (langOut : Set
       rw [Reduction.run_run_eq_bind, Reduction.run_run_eq_bind]
       simp only [simulateQ_bind, hRun, Verifier.run, Verifier.liftOracles, OptionT.run_mk,
         QueryImpl.simulateQ_add_liftComp_left, simulateQ_pure]
-      simp only [combined, QueryImpl.add_lift_right, QueryImpl.simulateQ_add_liftComp_left]
+      simp only [combined, QueryImpl.add_lift_left, QueryImpl.simulateQ_add_liftComp_right]
     change Pr{let out ← V.adaptiveSoundnessExp init impl A}[
       nargSoundFailEvent langIn langOut out] = _
     rw [hFixed, adaptiveSoundnessExp_fixed, prEvent_map, OptionT.prEvent_mk]
@@ -802,12 +774,12 @@ theorem isQueryBound_ofNARG [Inhabited Out] (P : OracleComp spec (Stmt × Proof)
   apply hP.simulateQ_of_step
   · intro q _
     change (liftM (target.query (.inl q)) : OracleComp target _).IsQueryBoundP
-      (publicQuerySelector counts) 1
+      (runQuerySelector counts) 1
     simp [isQueryBoundP_query_iff]
   · intro q hq
     change (liftM (target.query (.inl q)) : OracleComp target _).IsQueryBoundP
-      (publicQuerySelector counts) 0
-    simp [isQueryBoundP_query_iff, publicQuerySelector, hq]
+      (runQuerySelector counts) 0
+    simp [isQueryBoundP_query_iff, runQuerySelector, hq]
 
 end AdaptiveProver
 
@@ -820,13 +792,15 @@ variable {ι σ Stmt Proof Out : Type} {oSpec : OracleSpec ι}
 
 /-- The one-message interactive game on an embedded NARG adversary is the NARG experiment. -/
 theorem adaptiveSoundnessExp_ofNARG
-    (P : OracleComp (oSpec + unifSpec) (Stmt × Proof)) :
+    (P : OracleComp (unifSpec + oSpec) (Stmt × Proof)) :
     V.adaptiveSoundnessExp init impl (AdaptiveProver.ofNARG P) =
-      adaptiveNARGSoundnessExp init impl V P := by
-  simp only [adaptiveSoundnessExp, adaptiveNARGSoundnessExp, AdaptiveGame.run,
-    AdaptiveProver.run_ofNARG, liftCompLeft, bind_map_left, simulateQ_bind, simulateQ_pure]
-  simp only [QueryImpl.addLift_def, QueryImpl.add_lift_right, QueryImpl.liftTarget_self]
-  simp only [QueryImpl.simulateQ_add_liftComp_left]
+      adaptiveNARGSoundnessExp init impl V.toNARG P := by
+  simp only [adaptiveSoundnessExp, adaptiveNARGSoundnessExp, Verifier.toNARG, AdaptiveGame.run,
+    AdaptiveProver.run_ofNARG, liftCompLeft, liftCompRight, bind_map_left, simulateQ_bind,
+    simulateQ_pure]
+  simp only [QueryImpl.addLift_def, QueryImpl.add_lift_left, QueryImpl.add_lift_right,
+    QueryImpl.liftTarget_self]
+  simp only [QueryImpl.simulateQ_add_liftComp_left, QueryImpl.simulateQ_add_liftComp_right]
 
 end Verifier
 
@@ -841,9 +815,9 @@ variable {ι σ Stmt Out Wit WitOut : Type} {oSpec : OracleSpec ι}
 queries from the legacy logs. -/
 def _root_.Extractor.Straightline.forCombinedOracles
     (extract : Extractor.Straightline oSpec Stmt Wit WitOut pSpec) :
-    Extractor.Straightline (oSpec + unifSpec) Stmt Wit WitOut pSpec :=
+    Extractor.Straightline (unifSpec + oSpec) Stmt Wit WitOut pSpec :=
   fun x wOut tr logP logV =>
-    OptionT.mk (liftCompLeft (extract x wOut tr logP.publicQueries logV.publicQueries).run)
+    OptionT.mk (liftCompRight (extract x wOut tr logP.publicQueries logV.publicQueries).run)
 
 /-- For a fixed chooser, the named adaptive extractor has exactly the same failure probability
 as the ordinary straightline extractor. -/
@@ -851,10 +825,10 @@ theorem adaptiveKnowledgeSoundness_fixed_probability
     (relIn : Set (Stmt × Wit)) (relOut : Set (Out × WitOut))
     (extract : Extractor.Straightline oSpec Stmt Wit WitOut pSpec)
     {Aux : Type} (stmt : Stmt) (aux : Aux)
-    (P : Prover (oSpec + unifSpec) Stmt Aux Out WitOut pSpec) :
+    (P : Prover (unifSpec + oSpec) Stmt Aux Out WitOut pSpec) :
     Pr{let out ← (V.adaptiveKnowledgeSoundnessExp init impl extract.withCoins
       (AdaptiveProver.fixed stmt aux P))}[relationKSFailEvent relIn relOut out] =
-    let pImpl := impl + QueryImpl.id' unifSpec + challengeQueryImpl (pSpec := pSpec)
+    let pImpl := QueryImpl.id' unifSpec + impl + challengeQueryImpl (pSpec := pSpec)
     let exec := do
       let ⟨⟨⟨transcript, ⟨_, witOut⟩⟩, stmtOut⟩, proveQueryLog, verifyQueryLog⟩
         ← (Reduction.mk P V.liftOracles).runWithLog stmt aux
@@ -872,19 +846,20 @@ theorem adaptiveKnowledgeSoundness_fixed_probability
     rfl
   have hV (tr : FullTranscript pSpec) :
       (simulateQ loggingOracle
-        ((V.liftOracles (targetSpec := oSpec + unifSpec)).run stmt tr)).run =
-        (fun a => (a.1, QueryLog.inl a.2)) <$>
-          liftCompLeft (V.run stmt tr).run.withQueryLog := by
-    change (liftCompLeft (V.run stmt tr).run).withQueryLog = _
-    simp only [liftCompLeft, withQueryLog_liftComp_left, map_eq_pure_bind]
+        ((V.liftOracles (targetSpec := unifSpec + oSpec)).run stmt tr)).run =
+        (fun a => (a.1, QueryLog.inr a.2)) <$>
+          liftCompRight (V.run stmt tr).run.withQueryLog := by
+    change (liftCompRight (V.run stmt tr).run).withQueryLog = _
+    simp only [liftCompRight, withQueryLog_liftComp_right, map_eq_pure_bind]
   rw [OptionT.prEvent_mk]
   simp only [adaptiveKnowledgeSoundnessExp, AdaptiveGame.runWithExtractor, AdaptiveGame.execute,
     hP, bind_map_left, monadLift_self, Reduction.runWithLog,
     OptionT.run_bind, OptionT.lift, ← monadLift_liftM_OptionT, OptionT.run_monadLift, Option.elimM,
     Option.elim_some, OptionT.run_pure, hV, Option.getM, bind_assoc, simulateQ_bind,
     StateT.run'_bind', simulateQ_pure, pure_bind]
-  simp only [QueryImpl.add_lift_right, liftCompLeft, ← liftComp_eq_liftM,
-    QueryImpl.simulateQ_add_liftComp_left,
+  simp only [QueryImpl.add_lift_right, QueryImpl.add_lift_left, liftCompLeft, liftCompRight,
+    ← liftComp_eq_liftM, QueryImpl.simulateQ_add_liftComp_left,
+    QueryImpl.simulateQ_add_liftComp_right,
     simulateQ_map, StateT.run_map, bind_map_left, QueryLog.publicQueries]
   -- Compare the extraction event after each of the three common stateful draws.
   apply prEvent_bind_congr
@@ -898,8 +873,9 @@ theorem adaptiveKnowledgeSoundness_fixed_probability
   | some out =>
     simp only [OptionT.run_pure, simulateQ_pure, StateT.run_pure, pure_bind, Option.elim_some,
       Extractor.Straightline.forCombinedOracles, OptionT.run_mk, QueryLog.publicQueries,
-      QueryLog.fst_inl, Extractor.Straightline.simulateQ_withCoins,
-      liftCompLeft, simulateQ_map, QueryImpl.simulateQ_add_liftComp_left,
+      QueryLog.snd_inr, Extractor.Straightline.simulateQ_withCoins,
+      liftCompRight, simulateQ_map, QueryImpl.simulateQ_add_liftComp_left,
+      QueryImpl.simulateQ_add_liftComp_right,
       StateT.run_map,
       bind_map_left, bind_pure_comp, StateT.run'_eq, Functor.map_map, map_pure]
     apply prEvent_congr
@@ -911,11 +887,11 @@ adaptive predicate on constant choosers, using the same extractor. -/
 theorem knowledgeSoundnessWith_iff_adaptiveKnowledgeSoundnessWithExtractor_fixed_privateCoins
     (relIn : Set (Stmt × Wit)) (relOut : Set (Out × WitOut))
     (extract : Extractor.Straightline oSpec Stmt Wit WitOut pSpec) (error : ℝ≥0) :
-    V.liftOracles.knowledgeSoundnessWith init (impl + QueryImpl.id' unifSpec) relIn relOut
+    V.liftOracles.knowledgeSoundnessWith init (QueryImpl.id' unifSpec + impl) relIn relOut
       (Extractor.Straightline.forCombinedOracles extract) error ↔
       V.adaptiveKnowledgeSoundnessWithExtractor init impl relIn relOut extract.withCoins
         (fun A => ∃ (Aux : Type) (stmt : Stmt) (aux : Aux)
-          (P : Prover (oSpec + unifSpec) Stmt Aux Out WitOut pSpec),
+          (P : Prover (unifSpec + oSpec) Stmt Aux Out WitOut pSpec),
           A = AdaptiveProver.fixed stmt aux P)
         error := by
   constructor
@@ -926,14 +902,14 @@ theorem knowledgeSoundnessWith_iff_adaptiveKnowledgeSoundnessWithExtractor_fixed
     simpa only [← monadLift_liftM_OptionT, ← liftComp_eq_liftM, liftCompLeft,
       OptionT.run_bind, OptionT.run_monadLift, OptionT.lift, OptionT.run_mk,
       monadLift_self, map_eq_pure_bind, QueryImpl.addLift_def, QueryImpl.add_lift_right,
-      QueryImpl.liftTarget_self] using h Aux stmt aux P
+      QueryImpl.add_lift_left, QueryImpl.liftTarget_self] using h Aux stmt aux P
   · intro h Aux stmt aux P
     have hBound := (adaptiveKnowledgeSoundness_fixed_probability V init impl
       relIn relOut extract stmt aux P).ge.trans (h _ ⟨Aux, stmt, aux, P, rfl⟩)
     simpa only [← monadLift_liftM_OptionT, ← liftComp_eq_liftM, liftCompLeft,
       OptionT.run_bind, OptionT.run_monadLift, OptionT.lift, OptionT.run_mk,
       monadLift_self, map_eq_pure_bind, QueryImpl.addLift_def, QueryImpl.add_lift_right,
-      QueryImpl.liftTarget_self] using hBound
+      QueryImpl.add_lift_left, QueryImpl.liftTarget_self] using hBound
 
 /-- Ordinary fixed-statement knowledge soundness, `knowledgeSoundnessWith`, is exactly the
 adaptive predicate restricted to
@@ -958,36 +934,37 @@ theorem knowledgeSoundnessWith_iff_adaptiveKnowledgeSoundnessWithExtractor_fixed
         (simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
           exec.run).run' (← init)}[
         (∀ w ∈ a.2.1, (a.1, w) ∉ relIn) ∧ (a.2.2.1, a.2.2.2) ∈ relOut] := by
-    let lifted : Prover (oSpec + unifSpec) Stmt Aux Out WitOut pSpec := mapProverOracles
-      (fun q => query (spec := oSpec + unifSpec) (.inl q)) P
+    let lifted : Prover (unifSpec + oSpec) Stmt Aux Out WitOut pSpec := mapProverOracles
+      (fun q => query (spec := unifSpec + oSpec) (.inr q)) P
     have hFixed : (AdaptiveProver.fixed (spec := oSpec) stmt aux P :
-        AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut pSpec) =
+        AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut pSpec) =
         AdaptiveProver.fixed stmt aux lifted := by
-      simp [AdaptiveProver.fixed, lifted, liftCompLeft]
+      simp [AdaptiveProver.fixed, lifted, liftCompRight]
       rfl
     have hP : lifted.runWithLog stmt aux =
-        (fun a => (a.1, a.2.insertMiddle)) <$>
-          (P.runWithLog stmt aux).insertMiddle := by
-      exact (congrArg OracleComp.withQueryLog (run_mapProverOracles_inl P stmt aux)).trans
-        (withQueryLog_insertMiddle _)
+        (fun a => (a.1, a.2.insertLeft)) <$>
+          (P.runWithLog stmt aux).insertLeft := by
+      exact (congrArg OracleComp.withQueryLog (run_mapProverOracles_inr P stmt aux)).trans
+        (withQueryLog_insertLeft _)
     have hV (tr : FullTranscript pSpec) :
         (simulateQ loggingOracle
-          ((V.liftOracles (targetSpec := oSpec + unifSpec)).run stmt tr)).run =
-          (fun a => (a.1, QueryLog.inl a.2)) <$>
-            liftCompLeft (V.run stmt tr).run.withQueryLog := by
-      change (liftCompLeft (V.run stmt tr).run).withQueryLog = _
-      simp only [liftCompLeft, withQueryLog_liftComp_left, map_eq_pure_bind]
+          ((V.liftOracles (targetSpec := unifSpec + oSpec)).run stmt tr)).run =
+          (fun a => (a.1, QueryLog.inr a.2)) <$>
+            liftCompRight (V.run stmt tr).run.withQueryLog := by
+      change (liftCompRight (V.run stmt tr).run).withQueryLog = _
+      simp only [liftCompRight, withQueryLog_liftComp_right, map_eq_pure_bind]
     rw [hFixed, adaptiveKnowledgeSoundness_fixed_probability, OptionT.prEvent_mk,
       OptionT.prEvent_mk]
     simp only [Reduction.runWithLog, hP, bind_map_left,
-      hV, OptionT.run_mk, liftCompLeft,
+      hV, OptionT.run_mk, liftCompLeft, liftCompRight,
       OptionT.run_bind, OptionT.run_monadLift,
       OptionT.lift, ← monadLift_liftM_OptionT, ← liftComp_eq_liftM, monadLift_self, Option.elimM,
       Option.getM, Option.elim_some, OptionT.run_pure, bind_assoc, pure_bind, simulateQ_bind,
-      QueryImpl.addLift_def, QueryImpl.add_lift_right, QueryImpl.liftTarget_self,
-      QueryImpl.simulateQ_add_liftComp_left, simulateQ_insertMiddle,
+      QueryImpl.addLift_def, QueryImpl.add_lift_right, QueryImpl.add_lift_left,
+      QueryImpl.liftTarget_self, QueryImpl.simulateQ_add_liftComp_left,
+      QueryImpl.simulateQ_add_liftComp_right, simulateQ_insertLeft,
       simulateQ_map, StateT.run'_eq, StateT.run_bind, map_bind,
-      fst_insertMiddle, QueryLog.publicQueries, QueryLog.fst_inl,
+      QueryLog.fst_insertLeft, QueryLog.publicQueries, QueryLog.snd_inr,
       Extractor.Straightline.forCombinedOracles, OptionT.run_mk]
     congr 1
     apply bind_congr
@@ -999,8 +976,8 @@ theorem knowledgeSoundnessWith_iff_adaptiveKnowledgeSoundnessWithExtractor_fixed
     cases out with
     | none => simp [OptionT.run_failure]
     | some out =>
-      simp [-liftComp_eq_liftM, OptionT.run_pure,
-        QueryImpl.simulateQ_add_liftComp_left]
+      simp [-liftComp_eq_liftM, OptionT.run_pure, QueryImpl.simulateQ_add_liftComp_left,
+        QueryImpl.simulateQ_add_liftComp_right]
   constructor
   · intro h A hA
     obtain ⟨Aux, stmt, aux, P, rfl⟩ := hA
@@ -1073,11 +1050,11 @@ theorem isQueryBound_toNARG (P : AdaptiveProver spec Stmt Out WitOut
   apply h.simulateQ_of_step
   · intro q hq
     rcases q with q | q
-    · simp [eraseChallenges, isQueryBoundP_query_iff, publicQuerySelector] at hq ⊢
+    · simp [eraseChallenges, isQueryBoundP_query_iff, runQuerySelector] at hq ⊢
     · exact isEmptyElim q.1
   · intro q hq
     rcases q with q | q
-    · simpa [eraseChallenges, isQueryBoundP_query_iff, publicQuerySelector] using hq
+    · simpa [eraseChallenges, isQueryBoundP_query_iff, runQuerySelector] using hq
     · exact isEmptyElim q.1
 end AdaptiveProver
 
@@ -1088,9 +1065,9 @@ variable {ι σ Stmt Proof Out WitOut : Type} {oSpec : OracleSpec ι}
 
 /-- Flattening a one-message adversary leaves the soundness experiment unchanged. -/
 theorem adaptiveSoundnessExp_toNARG
-    (P : AdaptiveProver (oSpec + unifSpec) Stmt Out WitOut
+    (P : AdaptiveProver (unifSpec + oSpec) Stmt Out WitOut
       (⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1)) :
-    adaptiveNARGSoundnessExp init impl V P.toNARG =
+    adaptiveNARGSoundnessExp init impl V.toNARG P.toNARG =
       V.adaptiveSoundnessExp init impl P := by
   have h := AdaptiveProver.lift_toNARG P
   have heq (tr : FullTranscript (⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1)) :
@@ -1099,11 +1076,11 @@ theorem adaptiveSoundnessExp_toNARG
     have hi := Fin.eq_zero i
     subst i
     rfl
-  unfold adaptiveNARGSoundnessExp adaptiveSoundnessExp AdaptiveGame.run
+  unfold adaptiveNARGSoundnessExp adaptiveSoundnessExp AdaptiveGame.run Verifier.toNARG
   congr 1
   funext s
-  simp only [QueryImpl.addLift_def, QueryImpl.add_lift_right, QueryImpl.liftTarget_self]
-  rw [← QueryImpl.simulateQ_add_liftComp_left (impl + (QueryImpl.id' unifSpec).liftTarget _)
+  simp only [QueryImpl.addLift_def, QueryImpl.add_lift_left, QueryImpl.liftTarget_self]
+  rw [← QueryImpl.simulateQ_add_liftComp_left ((QueryImpl.id' unifSpec).liftTarget _ + impl)
     (QueryImpl.liftTarget (StateT σ ProbComp) (challengeQueryImpl (pSpec :=
       (⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1))))]
   simp only [liftComp_bind, liftComp_pure]
@@ -1120,7 +1097,7 @@ variable {ι σ Stmt Proof Out Wit : Type} {oSpec : OracleSpec ι} [Inhabited Ou
 /-- Use a NARG extractor on the single proof message, ignoring the trivial output witness. -/
 def _root_.Extractor.StraightlineWithCoins.ofNARG
     (E : Stmt → Proof → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp (oSpec + unifSpec)) Wit) :
+      OptionT (OracleComp (unifSpec + oSpec)) Wit) :
     Extractor.StraightlineWithCoins oSpec Stmt Wit Unit
       (⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1) :=
   fun x _ tr => E x (tr 0)
@@ -1128,12 +1105,12 @@ def _root_.Extractor.StraightlineWithCoins.ofNARG
 /-- The embedded NARG experiment has the same logs and extraction result, with a unit witness. -/
 theorem adaptiveKnowledgeSoundnessExp_ofNARG
     (E : Stmt → Proof → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp (oSpec + unifSpec)) Wit)
-    (P : OracleComp (oSpec + unifSpec) (Stmt × Proof)) :
+      OptionT (OracleComp (unifSpec + oSpec)) Wit)
+    (P : OracleComp (unifSpec + oSpec) (Stmt × Proof)) :
     V.adaptiveKnowledgeSoundnessExp init impl
       (Extractor.StraightlineWithCoins.ofNARG E) (AdaptiveProver.ofNARG P) =
       (fun a => (a.1, a.2.1, a.2.2, ())) <$>
-        adaptiveNARGKnowledgeSoundnessExp init impl V E P := by
+        adaptiveNARGKnowledgeSoundnessExp init impl V.toNARG E P := by
   simp only [adaptiveKnowledgeSoundnessExp, AdaptiveProver.run_ofNARG,
     withQueryLog_map, withQueryLog_liftComp_left, AdaptiveGame.runWithExtractor,
     AdaptiveGame.execute, adaptiveNARGKnowledgeSoundnessExp,
@@ -1142,7 +1119,8 @@ theorem adaptiveKnowledgeSoundnessExp_ofNARG
   simp only [QueryImpl.addLift_def, QueryImpl.add_lift_right, QueryImpl.liftTarget_self,
     QueryImpl.simulateQ_add_liftComp_left,
     Extractor.StraightlineWithCoins.ofNARG, QueryLog.fst_inl, Fin.cons_zero, Verifier.run]
-  simp [runVerifierWithLog, liftCompLeft, QueryImpl.simulateQ_add_liftM_left,
+  simp [NARG.Verifier.runWithLog, Verifier.toNARG, liftCompLeft, liftCompRight,
+    QueryImpl.simulateQ_add_liftM_left, QueryImpl.simulateQ_add_liftM_right,
     QueryLog.publicQueries]
 end Verifier
 
@@ -1154,13 +1132,13 @@ variable {ι σ Stmt Proof Out Wit : Type} {oSpec : OracleSpec ι}
 /-- Flattening preserves the one-message knowledge experiment for the supplied extractor. -/
 theorem adaptiveKnowledgeSoundnessExp_toNARG
     (E : Stmt → Proof → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp (oSpec + unifSpec)) Wit)
-    (P : AdaptiveProver (oSpec + unifSpec) Stmt Out Unit
+      OptionT (OracleComp (unifSpec + oSpec)) Wit)
+    (P : AdaptiveProver (unifSpec + oSpec) Stmt Out Unit
       (⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1)) :
     V.adaptiveKnowledgeSoundnessExp init impl
       (Extractor.StraightlineWithCoins.ofNARG E) P =
       (fun a => (a.1, a.2.1, a.2.2, ())) <$>
-        adaptiveNARGKnowledgeSoundnessExp init impl V E P.toNARG := by
+        adaptiveNARGKnowledgeSoundnessExp init impl V.toNARG E P.toNARG := by
   have heq (tr : FullTranscript (⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1)) :
       Fin.cons (tr 0) (fun i => i.elim0) = tr := by
     funext i
@@ -1169,15 +1147,15 @@ theorem adaptiveKnowledgeSoundnessExp_toNARG
     rfl
   simp only [adaptiveKnowledgeSoundnessExp, adaptiveNARGKnowledgeSoundnessExp,
     AdaptiveGame.runWithExtractor, AdaptiveGame.execute, simulateQ_bind, simulateQ_pure,
-    pure_bind, bind_assoc, map_bind]
-  simp only [QueryImpl.addLift_def, QueryImpl.add_lift_right, QueryImpl.liftTarget_self]
-  rw [← QueryImpl.simulateQ_add_liftComp_left (impl + (QueryImpl.id' unifSpec).liftTarget _)
+    pure_bind, bind_assoc, map_bind, NARG.Verifier.runWithLog, Verifier.toNARG]
+  simp only [QueryImpl.addLift_def, QueryImpl.add_lift_left, QueryImpl.liftTarget_self]
+  rw [← QueryImpl.simulateQ_add_liftComp_left ((QueryImpl.id' unifSpec).liftTarget _ + impl)
     (QueryImpl.liftTarget (StateT σ ProbComp) (challengeQueryImpl (pSpec :=
       (⟨!v[.P_to_V], !v[Proof]⟩ : ProtocolSpec 1)))) P.toNARG.withQueryLog]
   rw [AdaptiveProver.lift_toNARG_withQueryLog]
-  simp [simulateQ_map, bind_map_left, runVerifierWithLog, liftCompLeft, heq,
-    Extractor.StraightlineWithCoins.ofNARG,
-    Verifier.run, QueryImpl.simulateQ_add_liftM_left,
+  simp [simulateQ_map, bind_map_left, liftCompLeft, liftCompRight, heq,
+    Extractor.StraightlineWithCoins.ofNARG, QueryImpl.simulateQ_add_liftM_left,
+    Verifier.run, QueryImpl.simulateQ_add_liftM_right,
     StateT.run'_eq, map_bind, QueryLog.publicQueries]
 end Verifier
 
@@ -1189,221 +1167,32 @@ theorem relationKSFailEvent_unit {Stmt Wit Out : Type}
   rcases a with ⟨x, w, y⟩
   cases w <;> cases y <;> simp [relationKSFailEvent, nargKSFailEvent]
 
-/-! ## NARG security
+/-! ## NARG security of one-message verifiers
 
-Adaptive NARG soundness and knowledge soundness are stated in the form of [CO25, Definitions 3.5
-and 3.6]: the adversary outputs a statement and a NARG string `(x, π)`, and the bound is on
-`adaptiveNARGSoundnessExp` or `adaptiveNARGKnowledgeSoundnessExp`. The theorems
-`adaptiveNARGSoundness_iff_adaptiveSoundness` and the others prove that each predicate is the
-adaptive interactive predicate at the one-message protocol `⟨!v[.P_to_V], !v[Proof]⟩`. Lemmas
-proved for the adaptive game reach the NARG predicates through these theorems.
-
-There are no separate definitions for families over a security parameter `λ` and an instance
-bound `n`. A theorem quantifies over `λ`, `n`, and the query budget itself, and a statement-size
-bound belongs in the failure event (see `nargSoundFailEvent`). -/
+The NARG predicates of `ArkLib.NonInteractiveArgument.NARG` are stated on a plain verifier
+function. For a one-message verifier `V`, the theorems below prove that each predicate of
+`V.toNARG` is the adaptive interactive predicate of `V` at the protocol
+`⟨!v[.P_to_V], !v[Proof]⟩`. Lemmas proved for the adaptive game reach the NARG predicates through
+these theorems. -/
 
 namespace Verifier
 variable {ι σ Stmt Proof Out Wit : Type} {oSpec : OracleSpec ι}
   (V : NonInteractiveVerifier Proof oSpec Stmt Out)
   (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
 
-/-- **[CO25, Definition 3.5, adapted]** Adaptive NARG soundness against every adversary, with
-private coins available: for every adversary that outputs a statement and a NARG string, the
-verifier accepts a false statement with probability at most `error`.
-`adaptiveNARGSoundness_iff_adaptiveSoundness` proves that it is adaptive soundness of the
-one-message protocol. -/
-def adaptiveNARGSoundness (langIn : Set Stmt) (langOut : Set Out) (error : ENNReal) : Prop :=
-  ∀ P : NARG.Prover oSpec Stmt Proof,
-    Pr{let out ← adaptiveNARGSoundnessExp init impl V P}[
-      nargSoundFailEvent langIn langOut out] ≤ error
-
-/-- **[CO25, Definition 3.5]** Adaptive NARG soundness for a public-query selector and budget:
-for every adversary that makes at most `t` selected queries and outputs a statement and a NARG
-string, the verifier accepts a false statement with probability at most `error`. The budget
-excludes private draws; it does not truncate the experiment.
-`adaptiveNARGSoundnessQueryBounded_iff_adaptiveSoundnessQueryBounded` proves that it is
-query-bounded adaptive soundness of the one-message protocol. -/
-def adaptiveNARGSoundnessQueryBounded (langIn : Set Stmt) (langOut : Set Out)
-    (counts : ι → Prop) [DecidablePred counts] (t : ℕ) (error : ENNReal) : Prop :=
-  ∀ P : NARG.Prover oSpec Stmt Proof, P.IsQueryBoundP (publicQuerySelector counts) t →
-    Pr{let out ← adaptiveNARGSoundnessExp init impl V P}[
-      nargSoundFailEvent langIn langOut out] ≤ error
-
-/-- **[snarg-book, Definition 7.1.5; CO25, Definition 3.6, adapted]** Adaptive NARG knowledge
-soundness for a named
-straight-line extractor, without a query budget: for every adversary that outputs a statement
-and a NARG string, the verifier accepts while the extractor fails with probability at most
-`error`. The extractor runs after the verifier in the same public-oracle state and receives both
-public logs, excluding private draws.
-`adaptiveNARGKnowledgeSoundnessWithExtractor_iff_adaptiveKnowledgeSoundnessWithExtractor` proves
-that it is adaptive knowledge soundness of the one-message protocol. -/
-def adaptiveNARGKnowledgeSoundnessWithExtractor
-    (relIn : Set (Stmt × Wit)) (langOut : Set Out) (E : NARG.Extractor oSpec Stmt Wit Proof)
-    (error : ENNReal) : Prop :=
-  ∀ P : NARG.Prover oSpec Stmt Proof,
-    Pr{let out ← adaptiveNARGKnowledgeSoundnessExp init impl V E P}[
-      nargKSFailEvent relIn langOut out] ≤ error
-
-/-- **[snarg-book, Definition 7.1.5; CO25, Definition 3.6, adapted]** Adaptive NARG knowledge
-soundness for a named
-straight-line extractor and a public-query budget. The budget restricts the adversary, not the
-extractor. `adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor_iff_adaptive` proves that it
-is query-bounded adaptive knowledge soundness of the one-message protocol. -/
-def adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
-    (relIn : Set (Stmt × Wit)) (langOut : Set Out) (E : NARG.Extractor oSpec Stmt Wit Proof)
-    (counts : ι → Prop) [DecidablePred counts] (t : ℕ) (error : ENNReal) : Prop :=
-  ∀ P : NARG.Prover oSpec Stmt Proof, P.IsQueryBoundP (publicQuerySelector counts) t →
-    Pr{let out ← adaptiveNARGKnowledgeSoundnessExp init impl V E P}[
-      nargKSFailEvent relIn langOut out] ≤ error
-
-/-- Adaptive knowledge soundness with one extractor for all provers.
-The existential quantifier imposes no computability or resource bound. A classical witness
-selector can ignore the logs and return a witness for any true statement. See
-`Verifier.adaptiveNARGKnowledgeSoundness_iff_adaptiveNARGSoundness` for this equivalence. -/
-def adaptiveNARGKnowledgeSoundness
-    (relIn : Set (Stmt × Wit)) (langOut : Set Out) (error : ENNReal) : Prop :=
-  ∃ E, V.adaptiveNARGKnowledgeSoundnessWithExtractor init impl relIn langOut E error
-
-/-- One straight-line extractor for all public-query budgets. The extractor is chosen before
-both the budget and the prover. As in `adaptiveNARGKnowledgeSoundness`, the existential
-extractor can select a witness by classical choice. -/
-def adaptiveNARGKnowledgeSoundnessQueryBounded
-    (relIn : Set (Stmt × Wit)) (langOut : Set Out)
-    (counts : ι → Prop) [DecidablePred counts] (error : ℕ → ENNReal) : Prop :=
-  ∃ E, ∀ t, V.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor init impl
-    relIn langOut E counts t (error t)
-
-private theorem nargKSFailEvent_iff (r : Set (Stmt × Wit)) (s : Set Out)
-    (x : Stmt) (w : Option Wit) (y : Option Out) :
-    nargKSFailEvent r s (x, w, y) ↔ (∀ v ∈ w, (x, v) ∉ r) ∧ ∃ v ∈ y, v ∈ s := by
-  cases w <;> cases y <;> simp [nargKSFailEvent, and_comm]
-
-/-- Discarding extraction and query logs preserves NARG false acceptance. -/
-theorem adaptiveNARGKnowledgeSoundnessExp_prEvent
-    (E : NARG.Extractor oSpec Stmt Wit Proof) (P : NARG.Prover oSpec Stmt Proof)
-    (bad : Stmt × Option Wit × Option Out → Prop)
-    (base : Option (Stmt × Out) → Prop)
-    (h : ∀ x w y, bad (x, w, y) ↔ base (y.map (x, ·))) :
-    Pr{let a ← adaptiveNARGKnowledgeSoundnessExp init impl V E P}[bad a] =
-      Pr{let a ← adaptiveNARGSoundnessExp init impl V P}[base a] := by
-  rw [adaptiveNARGKnowledgeSoundnessExp,
-    AdaptiveGame.prEvent_runWithExtractor_eq init _ _ P.withQueryLog _ _ _ bad
-      (fun a v => base (v.1.map (a.1.1, ·))) (fun a v w => h _ _ _)]
-  have erase : (do
-      let a ← P.withQueryLog
-      let v ← liftComp (runVerifierWithLog V a.1.1 a.1.2) (oSpec + unifSpec)
-      pure (base (v.1.map (a.1.1, ·)))) = (do
-      let a ← P
-      let v ← liftComp (V.verify a.1 (Fin.cons a.2 (fun i => i.elim0))).run (oSpec + unifSpec)
-      pure (base (v.map (a.1, ·)))) := by
-    rw [← bind_map_left Prod.fst P.withQueryLog (fun a : Stmt × Proof => do
-      let v ← liftComp (runVerifierWithLog V a.1 a.2) (oSpec + unifSpec)
-      pure (base (v.1.map (a.1, ·)))), fst_map_withQueryLog]
-    apply bind_congr
-    rintro ⟨x, proof⟩
-    rw [← bind_map_left Prod.fst (liftComp (runVerifierWithLog V x proof) (oSpec + unifSpec))
-      (fun v => pure (base (v.map (x, ·))))]
-    simp only [← liftComp_map, runVerifierWithLog, fst_map_withQueryLog]
-  simp only [adaptiveNARGSoundnessExp, AdaptiveGame.run]
-  rw [erase]
-  simp only [StateT.run'_eq, simulateQ_bind, simulateQ_pure, StateT.run_bind,
-    StateT.run_pure, map_bind, map_pure]
-
-private theorem adaptiveNARGKnowledgeSoundness_admissible_iff {T : Type}
-    (relIn : Set (Stmt × Wit)) (langOut : Set Out)
-    (admissible : T → NARG.Prover oSpec Stmt Proof → Prop) (error : T → ENNReal) :
-    (∃ E, ∀ t P, admissible t P → Pr{let a ← (adaptiveNARGKnowledgeSoundnessExp
-      init impl V E P)}[nargKSFailEvent relIn langOut a] ≤ error t) ↔
-    ∀ t P, admissible t P → Pr{let a ← adaptiveNARGSoundnessExp init impl V P}[
-      nargSoundFailEvent relIn.language langOut a] ≤ error t := by
-  have marginal (E : NARG.Extractor oSpec Stmt Wit Proof) P :=
-    V.adaptiveNARGKnowledgeSoundnessExp_prEvent init impl E P
-    (fun a => nargSoundFailEvent relIn.language langOut (a.2.2.map (a.1, ·)))
-    (nargSoundFailEvent relIn.language langOut) (fun _ _ _ => Iff.rfl)
-  constructor
-  · rintro ⟨E, hE⟩ t P hP
-    rw [← marginal E P]
-    refine (prEvent_mono _ _ _ ?_).trans (hE t P hP)
-    rintro ⟨x, w, _ | y⟩ h
-    · exact False.elim h
-    · exact (nargKSFailEvent_iff _ _ _ _ _).2
-        ⟨fun v _ => (Set.not_mem_language_iff _ _).1 h.1 v, y, rfl, h.2⟩
-  · intro h
-    let E : NARG.Extractor oSpec Stmt Wit Proof := fun x _ _ _ =>
-      OptionT.mk (pure (relIn.chooseWitness x))
-    refine ⟨E, fun t P hP => ?_⟩
-    have hc (x : Stmt) (y : Option Out) : nargKSFailEvent relIn langOut
-        (x, relIn.chooseWitness x, y) ↔
-        nargSoundFailEvent relIn.language langOut (y.map (x, ·)) := by
-      rw [nargKSFailEvent_iff, Set.forall_mem_chooseWitness_notMem_iff]
-      cases y <;> simp [nargSoundFailEvent]
-    have he := marginal E P
-    have he' : Pr{let a ← adaptiveNARGKnowledgeSoundnessExp init impl V E P}[
-        nargKSFailEvent relIn langOut a] = Pr{let a ← adaptiveNARGSoundnessExp init impl V P}[
-        nargSoundFailEvent relIn.language langOut a] := by
-      rw [← he]
-      simp only [adaptiveNARGKnowledgeSoundnessExp, AdaptiveGame.runWithExtractor,
-        AdaptiveGame.execute, E, OptionT.run_mk, simulateQ_pure, simulateQ_bind,
-        StateT.run'_eq, StateT.run_bind, StateT.run_pure, map_bind, map_pure,
-        bind_assoc, pure_bind, hc]
-    exact he'.le.trans (h t P hP)
-
-/-- Unrestricted existential NARG extraction is equivalent to soundness for the input language. -/
-theorem adaptiveNARGKnowledgeSoundness_iff_adaptiveNARGSoundness
-    (relIn : Set (Stmt × Wit)) (langOut : Set Out) (error : ENNReal) :
-    V.adaptiveNARGKnowledgeSoundness init impl relIn langOut error ↔
-      V.adaptiveNARGSoundness init impl relIn.language langOut error := by
-  simpa only [adaptiveNARGKnowledgeSoundness, adaptiveNARGKnowledgeSoundnessWithExtractor,
-    adaptiveNARGSoundness, forall_const, true_implies] using
-    V.adaptiveNARGKnowledgeSoundness_admissible_iff init impl (T := Unit)
-      relIn langOut (fun _ _ => True) (fun _ => error)
-
-/-- One unrestricted extractor works for every query budget exactly when NARG soundness does. -/
-theorem adaptiveNARGKnowledgeSoundnessQueryBounded_iff_adaptiveNARGSoundnessQueryBounded
-    (relIn : Set (Stmt × Wit)) (langOut : Set Out)
-    (counts : ι → Prop) [DecidablePred counts] (error : ℕ → ENNReal) :
-    V.adaptiveNARGKnowledgeSoundnessQueryBounded init impl relIn langOut counts error ↔
-      ∀ t, V.adaptiveNARGSoundnessQueryBounded init impl
-        relIn.language langOut counts t (error t) :=
-  V.adaptiveNARGKnowledgeSoundness_admissible_iff init impl relIn langOut
-    (fun t P => P.IsQueryBoundP (publicQuerySelector counts) t) error
-
-/-- With no output statement, the verifier never accepts, so false acceptance has
-probability zero. -/
-private theorem prEvent_nargSoundFailEvent_of_isEmpty [IsEmpty Out]
-    (langIn : Set Stmt) (langOut : Set Out) (P : NARG.Prover oSpec Stmt Proof) :
-    Pr{let out ← adaptiveNARGSoundnessExp init impl V P}[
-      nargSoundFailEvent langIn langOut out] = 0 :=
-  prEvent_eq_zero_of_forall_mem_support _ _ <| by
-    rintro (_ | ⟨_, y⟩) _ h
-    · exact h
-    · exact isEmptyElim y
-
-/-- With no output statement, the verifier never accepts, so extraction failure has
-probability zero. -/
-private theorem prEvent_nargKSFailEvent_of_isEmpty [IsEmpty Out]
-    (relIn : Set (Stmt × Wit)) (langOut : Set Out) (E : NARG.Extractor oSpec Stmt Wit Proof)
-    (P : NARG.Prover oSpec Stmt Proof) :
-    Pr{let out ← adaptiveNARGKnowledgeSoundnessExp init impl V E P}[
-      nargKSFailEvent relIn langOut out] = 0 :=
-  prEvent_eq_zero_of_forall_mem_support _ _ <| by
-    rintro ⟨_, w, _ | y⟩ _ h
-    · cases w <;> exact h
-    · exact isEmptyElim y
-
 /-- Adaptive NARG soundness is adaptive soundness of the one-message protocol, against every
 adaptive prover. -/
 theorem adaptiveNARGSoundness_iff_adaptiveSoundness (langIn : Set Stmt) (langOut : Set Out)
     (error : ENNReal) :
-    V.adaptiveNARGSoundness init impl langIn langOut error ↔
+    V.toNARG.adaptiveNARGSoundness init impl langIn langOut error ↔
       V.adaptiveSoundness init impl langIn langOut (fun _ _ => True) error := by
   rw [Iff.comm]
-  unfold adaptiveNARGSoundness
+  unfold NARG.Verifier.adaptiveNARGSoundness
   constructor
   · intro h P
     rcases isEmpty_or_nonempty Out with hOut | hOut
-    · exact (prEvent_nargSoundFailEvent_of_isEmpty V init impl langIn langOut P).trans_le
-        zero_le
+    · exact (NARG.Verifier.prEvent_nargSoundFailEvent_of_isEmpty V.toNARG init impl
+        langIn langOut P).trans_le zero_le
     · have := Classical.inhabited_of_nonempty hOut
       simpa only [adaptiveSoundnessExp_ofNARG] using h Unit (AdaptiveProver.ofNARG P) True.intro
   · intro h WitOut P _
@@ -1414,15 +1203,15 @@ protocol, with the same query selector and budget. -/
 theorem adaptiveNARGSoundnessQueryBounded_iff_adaptiveSoundnessQueryBounded
     (langIn : Set Stmt) (langOut : Set Out)
     (counts : ι → Prop) [DecidablePred counts] (t : ℕ) (error : ENNReal) :
-    V.adaptiveNARGSoundnessQueryBounded init impl langIn langOut counts t error ↔
+    V.toNARG.adaptiveNARGSoundnessQueryBounded init impl langIn langOut counts t error ↔
       V.adaptiveSoundnessQueryBounded init impl langIn langOut counts t error := by
   rw [Iff.comm]
-  unfold adaptiveNARGSoundnessQueryBounded
+  unfold NARG.Verifier.adaptiveNARGSoundnessQueryBounded
   constructor
   · intro h P hP
     rcases isEmpty_or_nonempty Out with hOut | hOut
-    · exact (prEvent_nargSoundFailEvent_of_isEmpty V init impl langIn langOut P).trans_le
-        zero_le
+    · exact (NARG.Verifier.prEvent_nargSoundFailEvent_of_isEmpty V.toNARG init impl
+        langIn langOut P).trans_le zero_le
     · have := Classical.inhabited_of_nonempty hOut
       simpa only [adaptiveSoundnessExp_ofNARG] using
         h Unit (AdaptiveProver.ofNARG P) (AdaptiveProver.isQueryBound_ofNARG P _ _ hP)
@@ -1434,16 +1223,16 @@ protocol, for the NARG extractor viewed as a straight-line extractor with coins.
 theorem adaptiveNARGKnowledgeSoundnessWithExtractor_iff_adaptiveKnowledgeSoundnessWithExtractor
     (relIn : Set (Stmt × Wit)) (langOut : Set Out) (E : NARG.Extractor oSpec Stmt Wit Proof)
     (error : ENNReal) :
-    V.adaptiveNARGKnowledgeSoundnessWithExtractor init impl relIn langOut E error ↔
+    V.toNARG.adaptiveNARGKnowledgeSoundnessWithExtractor init impl relIn langOut E error ↔
       V.adaptiveKnowledgeSoundnessWithExtractor init impl relIn (langOut ×ˢ Set.univ)
         (Extractor.StraightlineWithCoins.ofNARG E) (fun _ => True) error := by
   rw [Iff.comm]
-  unfold adaptiveNARGKnowledgeSoundnessWithExtractor
+  unfold NARG.Verifier.adaptiveNARGKnowledgeSoundnessWithExtractor
   constructor
   · intro h P
     rcases isEmpty_or_nonempty Out with hOut | hOut
-    · exact (prEvent_nargKSFailEvent_of_isEmpty V init impl relIn langOut E P).trans_le
-        zero_le
+    · exact (NARG.Verifier.prEvent_nargKSFailEvent_of_isEmpty V.toNARG init impl
+        relIn langOut E P).trans_le zero_le
     · have := Classical.inhabited_of_nonempty hOut
       simpa only [adaptiveKnowledgeSoundnessExp_ofNARG, prEvent_map, relationKSFailEvent_unit]
         using h (AdaptiveProver.ofNARG P) True.intro
@@ -1456,17 +1245,17 @@ of the one-message protocol, with the same query selector and budget. -/
 theorem adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor_iff_adaptive
     (relIn : Set (Stmt × Wit)) (langOut : Set Out) (E : NARG.Extractor oSpec Stmt Wit Proof)
     (counts : ι → Prop) [DecidablePred counts] (t : ℕ) (error : ENNReal) :
-    V.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor init impl
+    V.toNARG.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor init impl
         relIn langOut E counts t error ↔
       V.adaptiveKnowledgeSoundnessQueryBoundedWithExtractor init impl relIn (langOut ×ˢ Set.univ)
         (Extractor.StraightlineWithCoins.ofNARG E) counts t error := by
   rw [Iff.comm]
-  unfold adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
+  unfold NARG.Verifier.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
   constructor
   · intro h P hP
     rcases isEmpty_or_nonempty Out with hOut | hOut
-    · exact (prEvent_nargKSFailEvent_of_isEmpty V init impl relIn langOut E P).trans_le
-        zero_le
+    · exact (NARG.Verifier.prEvent_nargKSFailEvent_of_isEmpty V.toNARG init impl
+        relIn langOut E P).trans_le zero_le
     · have := Classical.inhabited_of_nonempty hOut
       simpa only [adaptiveKnowledgeSoundnessExp_ofNARG, prEvent_map, relationKSFailEvent_unit]
         using h (AdaptiveProver.ofNARG P) (AdaptiveProver.isQueryBound_ofNARG P _ _ hP)

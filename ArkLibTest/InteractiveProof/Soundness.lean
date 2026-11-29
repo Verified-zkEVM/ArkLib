@@ -128,10 +128,10 @@ theorem nonadaptive_bound :
 theorem adaptive_attack :
     Pr{let out ← adaptiveExperiment}[adaptiveBadEvent out] = 1 := by
   simp [adaptiveExperiment, adaptiveBadEvent, Verifier.adaptiveSoundnessExp,
-    AdaptiveGame.run, AdaptiveProver.run, liftCompLeft,
+    AdaptiveGame.run, AdaptiveProver.run, liftCompLeft, liftCompRight,
     bitInit, bitImpl, bitVerifier, adaptiveBitProver, coin, Prover.id, Prover.run,
     Verifier.run, OptionT.run_map, OptionT.run_lift, liftComp_eq_liftM,
-    QueryImpl.simulateQ_add_liftM_left, nargSoundFailEvent]
+    QueryImpl.simulateQ_add_liftM_left, QueryImpl.simulateQ_add_liftM_right, nargSoundFailEvent]
 
 private theorem twoQueryAdversary_bound_iff (budget : ℕ) :
     twoQueryAdversary.IsQueryBound (fun _ => True) budget ↔ 2 ≤ budget := by
@@ -141,8 +141,8 @@ private theorem twoQueryAdversary_bound_iff (budget : ℕ) :
       let bit ← liftM (spec.query (.inl ()))
       let _ ← liftM (spec.query (.inl ()))
       pure (bit, (default : (!p[] : ProtocolSpec 0).FullTranscript), ()))
-    (publicQuerySelector (fun _ => True)) budget ↔ _
-  simp only [isQueryBoundP_query_bind_iff, publicQuerySelector, not_true_eq_false,
+    (AdaptiveProver.runQuerySelector (fun _ => True)) budget ↔ _
+  simp only [isQueryBoundP_query_bind_iff, AdaptiveProver.runQuerySelector, not_true_eq_false,
     false_or, isQueryBoundP_pure, implies_true, and_true]
   change (0 < budget ∧ ∀ _ : Bool, 0 < budget - 1) ↔ 2 ≤ budget
   simp only [forall_const]
@@ -155,15 +155,15 @@ example : twoQueryAdversary.IsQueryBound (fun _ => True) 2 := by
 example : ¬ twoQueryAdversary.IsQueryBound (fun _ => True) 1 := by
   simp [twoQueryAdversary_bound_iff]
 
--- Both slots use the same spec. The verifier reads the changed public state and the
--- extractor sees only public queries.
+-- Both slots use the same spec: the private slot comes first and the public slot second. The
+-- verifier reads the changed public state and the extractor sees only public queries.
 private abbrev mixedSpec := coinSpec + coinSpec
 
 private def mixedProver : AdaptiveProver mixedSpec Bool Bool Bool (!p[]) where
   Aux := Bool
   choose := do
-    let x ← query (spec := mixedSpec) (.inl ())
-    let w ← query (spec := mixedSpec) (.inr ())
+    let x ← query (spec := mixedSpec) (.inr ())
+    let w ← query (spec := mixedSpec) (.inl ())
     return (x, w)
   prover := Prover.id
 
@@ -186,11 +186,11 @@ example : mixedProver.IsQueryBound (publicQuerySelector (fun _ => True)) 1 := by
   let spec := mixedSpec + [(!p[] : ProtocolSpec 0).Challenge]ₒ
   change IsQueryBoundP (spec := spec)
     (do
-      let x ← liftM (spec.query (.inl (.inl ())))
-      let w ← liftM (spec.query (.inl (.inr ())))
+      let x ← liftM (spec.query (.inl (.inr ())))
+      let w ← liftM (spec.query (.inl (.inl ())))
       pure (x, (default : (!p[] : ProtocolSpec 0).FullTranscript), w))
-    (publicQuerySelector (publicQuerySelector (fun _ => True))) 1
-  simp [isQueryBoundP_query_bind_iff, publicQuerySelector]
+    (AdaptiveProver.runQuerySelector (publicQuerySelector (fun _ => True))) 1
+  simp [isQueryBoundP_query_bind_iff, AdaptiveProver.runQuerySelector, publicQuerySelector]
 
 -- The usual fixed-statement error bound also holds for all constant adaptive choosers.
 theorem constant_chooser_bound :

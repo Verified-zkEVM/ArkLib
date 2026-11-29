@@ -1,6 +1,6 @@
 A non-interactive argument (NARG) consists of an argument prover and an argument verifier \(\NARGVerifier\), which accepts or rejects. Let \(\Relation\subseteq\InstanceSpace\times\WitnessSpace\) be the relation being proved, with language \(\RelationLanguage{\Relation}:=\{\Instance:\exists\WitnessValue,\ (\Instance,\WitnessValue)\in\Relation\}\). An adaptive malicious argument prover \(\NARGMaliciousProver\) is a probabilistic algorithm that chooses both the statement \(\Instance\) and its NARG string \(\NARGString\).
 
-As in~\cite[Section~9.1]{snarg-book}, let \(\secpar\in\mathbb N\) be a security parameter and \(\InstanceSizeBound\in\mathbb N\) an instance-size bound, for a specified size function \(\InstanceSizeOf{\cdot}:\InstanceSpace\to\mathbb N\). An oracle distribution \(\OracleDistribution(\secpar,\InstanceSizeBound)\) samples the public oracles for these parameters. The query and answer types, oracle interpretation, NARG-string space, and algorithms may also depend on \((\secpar,\InstanceSizeBound)\). Both parameters are public inputs to every algorithm, including the extractor; we suppress these inputs in the displays. The entire family is fixed before the query budget and adversary are chosen. In Lean there is no separate definition for the family: a theorem quantifies over \(\secpar\), \(\InstanceSizeBound\), and the query budget itself, and the size condition \(\InstanceSizeOf{\Instance}\le\InstanceSizeBound\) is part of the failure event.
+As in~\cite[Section~7.1, Definition~7.1.1]{snarg-book} (version~1.2), let \(\secpar\in\mathbb N\) be a security parameter and \(\InstanceSizeBound\in\mathbb N\) an instance-size bound, for a specified size function \(\InstanceSizeOf{\cdot}:\InstanceSpace\to\mathbb N\). An oracle distribution \(\OracleDistribution(\secpar,\InstanceSizeBound)\) samples the public oracles for these parameters. The query and answer types, oracle interpretation, NARG-string space, and algorithms may also depend on \((\secpar,\InstanceSizeBound)\). Both parameters are public inputs to every algorithm, including the extractor; we suppress these inputs in the displays. The entire family is fixed before the query budget and adversary are chosen. In Lean there is no separate definition for the family: a theorem quantifies over \(\secpar\), \(\InstanceSizeBound\), and the query budget itself, and the size condition \(\InstanceSizeOf{\Instance}\le\InstanceSizeBound\) is part of the failure event.
 
 Write \(\OracleFamily\) for the public oracles specified by the NARG's model. For DSFS these are the sampled hash function, permutation and inverse \((\SpongeOracles)\leftarrow\SpongeOracleDistribution\); for basic Fiat--Shamir they are the independent round functions \((\OracleFunction_i)_i\). These are the only public oracles in the experiment. An assignment \(z\leftarrow A^{\OracleFamily}\) means run \(A\) with query access to these oracles. The prover and verifier use the same initialized public-oracle state, continuing that state between their executions when the specified model is stateful. The prover is a probabilistic algorithm with private randomness; the verifier uses only the public oracles. We write \(b=1\) for acceptance; rejection or an absent returned bit does not satisfy this event. The symbol \(\bot\) denotes a missing output or witness; by convention, \((\Instance,\bot)\notin\Relation\) for every statement \(\Instance\) and witness relation \(\Relation\). In the probability displays below, the left column states the event and the right column specifies the experiment; the separator does not denote conditioning. Probabilities include the oracle initialization and the algorithms' private randomness.
 
@@ -18,10 +18,10 @@ Write \(\OracleFamily\) for the public oracles specified by the NARG's model. Fo
   \end{array}\right]\le\NARGSoundnessError(\secpar,\InstanceSizeBound,\PublicOracleQueryBound).
   \end{equation*}
 
-  In Lean, this definition is stated on the experiment above, and a theorem proves it equal to adaptive soundness of the one-message interactive protocol.
-  \lean{Verifier.adaptiveNARGSoundnessQueryBounded,
+  In Lean, this definition is stated on the experiment above for a verifier given as a plain function, which depends on no protocol layer. For a one-message interactive verifier, a theorem proves the definition equal to adaptive soundness of the one-message protocol.
+  \lean{NARG.Verifier.adaptiveNARGSoundnessQueryBounded,
     Verifier.adaptiveNARGSoundnessQueryBounded_iff_adaptiveSoundnessQueryBounded, NARG.Prover,
-    adaptiveNARGSoundnessExp, nargSoundFailEvent}
+    NARG.Verifier, Verifier.toNARG, adaptiveNARGSoundnessExp, nargSoundFailEvent}
   \uses{def:oracle_run, def:counted_queries}
   \leanok
 \end{definition}
@@ -47,12 +47,12 @@ Write \(\OracleFamily\) for the public oracles specified by the NARG's model. Fo
   \end{equation*}
   The annotated arrows record public query--answer logs. No running-time requirement is imposed, so this is a distributional notion: a theorem that claims the full notion of \cite{CO25} or \cite{snarg-book} also needs a running-time bound for the same named extractor.
   The extractor interface follows \cite[Definition~7.1.5]{snarg-book}, with one addition. \cite[Definition~3.6]{CO25} gives the extractor only \((\Instance,\NARGString,\QueryLog_{\NARGMaliciousProver})\), without the verifier log, so an extractor for that definition is also one for this definition, but not conversely. Neither source lets the extractor query the public oracles. \cite[Definition~3.6]{CO25} says ``deterministic''; we allow private randomness, which the paper's own extractor needs (its \textsf{LookAhead} step samples).
-  In Lean, this definition is stated on the experiment above, and a theorem proves it equal to adaptive knowledge soundness of the one-message interactive protocol.
-  \lean{Verifier.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor,
+  In Lean, this definition is stated on the experiment above for a verifier given as a plain function. For a one-message interactive verifier, a theorem proves the definition equal to adaptive knowledge soundness of the one-message protocol.
+  \lean{NARG.Verifier.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor,
     Verifier.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor_iff_adaptive,
-    Verifier.adaptiveNARGKnowledgeSoundnessQueryBounded, NARG.Extractor,
-    Verifier.adaptiveNARGKnowledgeSoundness_iff_adaptiveNARGSoundness,
-    Verifier.adaptiveNARGKnowledgeSoundnessQueryBounded_iff_adaptiveNARGSoundnessQueryBounded,
+    NARG.Verifier.adaptiveNARGKnowledgeSoundnessQueryBounded, NARG.Extractor,
+    NARG.Verifier.adaptiveNARGKnowledgeSoundness_iff_adaptiveNARGSoundness,
+    NARG.Verifier.adaptiveNARGKnowledgeSoundnessQueryBounded_iff_adaptiveNARGSoundnessQueryBounded,
     adaptiveNARGKnowledgeSoundnessExp, nargKSFailEvent}
   \uses{def:oracle_run, def:counted_queries}
   \leanok

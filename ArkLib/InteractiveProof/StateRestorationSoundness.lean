@@ -20,8 +20,11 @@ adapted from [snarg-book, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.
 has an unbounded and a query-bounded form; `isSrChallengeMove` counts only queries
 for verifier messages.
 Query-bounded knowledge soundness fixes one extractor before all natural-number budgets.
-The extractor may use randomness and both query logs and has no prover handle; no deterministic
-or running-time claim is made.
+The generic SR extractor may use randomness, query the ambient oracles `oSpec`, and read both
+query logs; it has no prover handle. The ordinary public-coin extractor `IP.SRExtractor` makes no
+oracle query. No deterministic or running-time claim is made for either.
+Without a running-time bound, the existential knowledge-soundness predicates collapse to relation
+soundness (`Verifier.StateRestoration.knowledgeSoundness_iff_relationSoundness`).
 The final lemmas preserve these bounds when custom or extra sampling interfaces are compiled
 into the prover's private coins, without changing the extractor's public logs.
 
@@ -33,16 +36,25 @@ The prover's final output selects which salt is used in transcript reconstructio
 separate game data: verification and input relations use only the original statement.
 This is the salted game of
 [CO25, Definition 3.12] with salt sizes `δ = (δ₁, 0, …, 0)`, a salt only before the first round,
-which is the case the duplex-sponge Fiat–Shamir transformation needs. Per-round salts, as in
-[snarg-book, Definition 13.2.1] and general CO25, need no new definition: they are the unsalted
-game (`Salt := Unit`) for a protocol whose prover messages also carry a salt.
+which is the case the duplex-sponge Fiat–Shamir transformation needs.
+
+Per-round salts, as in [snarg-book, Definition 13.2.1] and general CO25, have no separate
+definition here. They are expressed by the unsalted game (`Salt := Unit`) on
+`ProtocolSpec.addSalt`, whose prover messages carry the round's salt, with a verifier that
+ignores the salts. Each key then holds every prover message and salt up to its round. Two
+results are not proved here: a lemma relating this game to the per-round salted game of the
+sources, and the theorem that round-by-round soundness implies SR soundness of `pSpec.addSalt`
+for all finite, non-empty salt types. The interaction layer (`Interaction.StateRestoration`)
+defines per-round salts directly.
 
 ## Eager sampling of the SR table
 
 The `init` argument samples the whole verifier-message table up front, as a function
 `QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id`. Sampling a uniform table eagerly
 requires a finite domain, so instantiations that sample it uniformly (and, in the same way, a
-random oracle on statements) assume `VCVCompatible StmtIn`, that is, a finite statement type.
+random oracle on statements) assume a finite statement type. The uniform table sampler
+`OracleReduction.sampleFiatShamirChallengeTable` asks for `Fintype` statement, message, and
+challenge types.
 Lazy sampling of the table would remove that assumption.
 
 ## References
@@ -67,7 +79,7 @@ and full prover-message tuple. It may request verifier messages `ρᵢ ← fᵢ(
 query the ambient oracles `oSpec`, and draw private uniform coins through `unifSpec`. -/
 abbrev StateRestoration.Soundness (oSpec : OracleSpec ι) (StmtIn : Type) {Salt : Type} {n : ℕ}
     (pSpec : ProtocolSpec n) :=
-  OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + unifSpec)
+  OracleComp (unifSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
     ((StmtIn × Salt) × pSpec.Messages)
 
 /-- An SR knowledge-soundness prover returns `((𝕩, τ), α, w_out)`, adding an output witness
@@ -75,7 +87,7 @@ abbrev StateRestoration.Soundness (oSpec : OracleSpec ι) (StmtIn : Type) {Salt 
 queries `ρᵢ ← fᵢ(qᵢ)`, ambient queries to `oSpec`, and private uniform coins. -/
 abbrev StateRestoration.KnowledgeSoundness (oSpec : OracleSpec ι) (StmtIn WitOut : Type)
     {Salt : Type} {n : ℕ} (pSpec : ProtocolSpec n) :=
-  OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + unifSpec)
+  OracleComp (unifSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
     ((StmtIn × Salt) × pSpec.Messages × WitOut)
 
 end Prover
@@ -98,14 +110,13 @@ def StateRestoration (oSpec : OracleSpec ι)
   pSpec.FullTranscript → -- transcript
   QueryLog (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) → -- prover's query log
   QueryLog oSpec → -- verifier's query log
-  OptionT (OracleComp (oSpec + unifSpec)) WitIn -- private sampling and ambient queries
+  OptionT (OracleComp (unifSpec + oSpec)) WitIn -- private sampling and ambient queries
 
 end Extractor
 
 variable {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut Salt : Type}
   {n : ℕ} {pSpec : ProtocolSpec n}
-  [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)] [∀ i, DecidableEq (pSpec.Challenge i)]
   (init : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
   (impl : QueryImpl oSpec (StateT
     (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp))
@@ -117,11 +128,11 @@ experiment answers its private coins uniformly. The IP verifier later receives o
 `T`. -/
 def srSoundnessGame
     (P : Prover.StateRestoration.Soundness oSpec StmtIn pSpec (Salt := Salt)) :
-    OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + unifSpec)
+    OracleComp (unifSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       (pSpec.FullTranscript × (StmtIn × Salt)) := do
   let ⟨(stmtIn, salt), messages⟩ ← P
   let transcript ← liftComp (messages.deriveTranscriptSR (oSpec := oSpec) (stmtIn, salt))
-    ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + unifSpec)
+    (unifSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
   return ⟨transcript, (stmtIn, salt)⟩
 
 namespace Verifier
@@ -135,8 +146,8 @@ def soundnessExperiment
     (srProver : Prover.StateRestoration.Soundness oSpec StmtIn pSpec (Salt := Salt)) :
     ProbComp (StmtIn × Option StmtOut) :=
   AdaptiveGame.run init
-    ((impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)).addLift
-      (QueryImpl.id' unifSpec)) srProver
+    ((QueryImpl.id' unifSpec).addLift
+      (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))) srProver
     (fun ((x, salt), messages) => do
       let transcript ← liftComp (messages.deriveTranscriptSR (oSpec := oSpec) (x, salt)) _
       liftComp (verifier.run x transcript) _)
@@ -158,8 +169,6 @@ def soundnessFailureProb
   Pr{let result ← soundnessExperiment init impl verifier srProver}[
     soundnessFailureEvent langIn langOut result]
 
-omit [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)]
-    [∀ i, DecidableEq (pSpec.Challenge i)] in
 /-- The shared adaptive soundness experiment runs the original SR game and verifier. -/
 theorem soundnessFailureProb_eq
     (langIn : Set StmtIn) (langOut : Set StmtOut)
@@ -168,9 +177,8 @@ theorem soundnessFailureProb_eq
       soundnessFailureProb init impl langIn langOut verifier srProver =
   let experiment : ProbComp (StmtIn × Option StmtOut) := do
     StateT.run' (simulateQ
-      (QueryImpl.addLift
-        (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))
-        (QueryImpl.id' unifSpec)) (do
+      (QueryImpl.addLift (QueryImpl.id' unifSpec)
+        (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))) (do
       let ⟨transcript, (stmtIn, _salt)⟩ ← srSoundnessGame (Salt := Salt) srProver
       let stmtOut ← liftComp (verifier.run stmtIn transcript) _
       return (stmtIn, stmtOut))) (← init)
@@ -182,37 +190,33 @@ theorem soundnessFailureProb_eq
     bind_assoc, pure_bind]
   rfl
 
-omit [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)]
-    [∀ i, DecidableEq (pSpec.Challenge i)] in
 /-- Reconstruct the transcript, then log the verifier's ambient queries. Reconstruction
 uses the same challenge table as the prover and takes place outside the log. -/
 def reconstructAndVerifyWithLog {κ : Type} {privateSpec : OracleSpec κ}
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
     (input : StmtIn × Salt) (messages : pSpec.Messages) :
-    OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + privateSpec)
+    OracleComp (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       (pSpec.FullTranscript × Option StmtOut × QueryLog oSpec) := do
   let transcript ← liftComp (messages.deriveTranscriptSR (oSpec := oSpec) input) _
   let (stmtOut, logV) ← liftComp (verifier.run input.1 transcript).run.withQueryLog _
   return (transcript, stmtOut, logV)
 
-omit [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)]
-    [∀ i, DecidableEq (pSpec.Challenge i)] in
 /-- Run the SR prover, reconstruct `T`, and compute `y ← verifier(𝕩, T)`, returning
 `((𝕩, τ), w_out, T, tr_P, y, tr_V)`. The log `tr_P` contains the prover's ambient queries
 and SR moves, excluding its `privateSpec` queries. The log `tr_V` records all verifier queries
 to `oSpec`. Transcript-reconstruction queries are excluded from both logs. -/
 def knowledgeSoundnessProverVerifierExp {κ : Type} {privateSpec : OracleSpec κ}
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
-    (srProver : OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + privateSpec)
+    (srProver : OracleComp (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       ((StmtIn × Salt) × pSpec.Messages × WitOut)) :
-    OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + privateSpec)
+    OracleComp (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       ((StmtIn × Salt) × WitOut × pSpec.FullTranscript ×
         QueryLog (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) ×
         Option StmtOut × QueryLog oSpec) := do
   let ⟨⟨(stmtIn, salt), messages, witOut⟩, proverLog⟩ ← srProver.withQueryLog
   let tr := proverLog.publicQueries
   let transcript ← liftComp (messages.deriveTranscriptSR (oSpec := oSpec) (stmtIn, salt))
-    ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + privateSpec)
+    (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
   let ⟨stmtOut, tr_V⟩ ←
     liftComp (simulateQ loggingOracle (verifier.run stmtIn transcript).run).run _
   return ((stmtIn, salt), witOut, transcript, tr, stmtOut, tr_V)
@@ -227,9 +231,9 @@ def knowledgeSoundnessExperiment
       oSpec StmtIn WitOut pSpec (Salt := Salt)) :
     ProbComp (StmtIn × Option WitIn × Option StmtOut × WitOut) :=
   AdaptiveGame.runWithExtractor init
-    ((impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)).addLift
-      (QueryImpl.id' unifSpec))
-    (impl.addLift (QueryImpl.id' unifSpec))
+    ((QueryImpl.id' unifSpec).addLift
+      (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)))
+    ((QueryImpl.id' unifSpec).addLift impl)
     srProver.withQueryLog
     (fun ((input, messages, _), _) => reconstructAndVerifyWithLog verifier input messages)
     (fun (((x, salt), _, witOut), logP) (transcript, _, logV) =>
@@ -247,8 +251,6 @@ def knowledgeSoundnessFailureProb
   Pr{let result ← knowledgeSoundnessExperiment init impl srExtractor verifier srProver}[
     relationKSFailEvent relIn relOut result]
 
-omit [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)]
-    [∀ i, DecidableEq (pSpec.Challenge i)] in
 /-- The shared adaptive extraction experiment exposes the original SR verifier and logs. -/
 theorem knowledgeSoundnessFailureProb_eq
     (srExtractor : Extractor.StateRestoration oSpec StmtIn WitIn WitOut pSpec (Salt := Salt))
@@ -261,11 +263,10 @@ theorem knowledgeSoundnessFailureProb_eq
   let experiment : ProbComp (StmtIn × Option WitIn × Option StmtOut × WitOut) := do
     StateT.run' (do
       let ⟨(x, salt), witOut, transcript, tr, stmtOut, trV⟩ ←
-        simulateQ (QueryImpl.addLift
-          (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))
-          (QueryImpl.id' unifSpec))
+        simulateQ (QueryImpl.addLift (QueryImpl.id' unifSpec)
+          (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)))
           (knowledgeSoundnessProverVerifierExp (Salt := Salt) verifier srProver)
-      let witIn ← simulateQ (impl.addLift (QueryImpl.id' unifSpec))
+      let witIn ← simulateQ ((QueryImpl.id' unifSpec).addLift impl)
         (srExtractor x salt witOut transcript tr trV).run
       pure (x, witIn, stmtOut, witOut)) (← init)
   Pr{let result ← experiment}[relationKSFailEvent relIn relOut result] := by
@@ -338,7 +339,8 @@ def knowledgeSoundnessWithExtractor
 The non-rewinding extractor `E` is fixed before the prover. Failure `w_in = ⊥` is included
 in the event defined by `knowledgeSoundnessFailureProb`. The extractor is unrestricted:
 classical choice can recover a witness from any true statement, ignoring the transcript and logs.
-See `IP.srKnowledgeSoundness_iff_srSoundness` for the ordinary public-coin SR case. -/
+See `knowledgeSoundness_iff_relationSoundness` for the resulting equivalence with relation
+soundness, and `IP.srKnowledgeSoundness_iff_srSoundness` for the ordinary public-coin SR case. -/
 def knowledgeSoundness
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
@@ -365,7 +367,9 @@ def knowledgeSoundnessQueryBoundedWithExtractor
 `∃ E, ∀ t, ∀ P with ≤ t selected queries, Pr[valid output ∧ extraction failure] ≤ error t`.
 The extractor is fixed before both the budget and prover; `queryBoundSelector` chooses which
 non-private prover queries count. As in `knowledgeSoundness`, the extractor may use classical
-choice to recover a witness from the input statement. -/
+choice to recover a witness from the input statement. See
+`knowledgeSoundnessQueryBounded_iff_relationSoundnessQueryBounded` for the resulting equivalence
+with query-bounded relation soundness. -/
 def knowledgeSoundnessQueryBounded
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
@@ -374,6 +378,197 @@ def knowledgeSoundnessQueryBounded
   ∃ extractor, ∀ t, knowledgeSoundnessQueryBoundedWithExtractor (Salt := Salt) init impl relIn
     relOut verifier
     extractor queryBoundSelector t (error t)
+
+/-! ## Unrestricted extraction and relation soundness
+
+The extractor in `knowledgeSoundness` and `knowledgeSoundnessQueryBounded` has no resource bound,
+so it can pick a witness for the input statement by classical choice. Both predicates are
+therefore equivalent to relation soundness: a false input statement must not come with an
+accepted output–witness pair. The output witness is the one the prover returns. Replacing
+`relOut` by its language would give a weaker event, since a valid output statement can come
+with an invalid output witness.
+-/
+
+/-- Run the SR knowledge-soundness prover, reconstruct its selected transcript, and evaluate the
+verifier, returning `(𝕩, y, w_out)`. No extractor runs and no query is logged. -/
+def relationSoundnessExperiment
+    (verifier : Verifier oSpec StmtIn StmtOut pSpec)
+    (srProver : Prover.StateRestoration.KnowledgeSoundness
+      oSpec StmtIn WitOut pSpec (Salt := Salt)) :
+    ProbComp (StmtIn × Option StmtOut × WitOut) :=
+  AdaptiveGame.run init
+    ((QueryImpl.id' unifSpec).addLift
+      (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))) srProver
+    (fun ((x, salt), messages, _) => do
+      let transcript ← liftComp (messages.deriveTranscriptSR (oSpec := oSpec) (x, salt)) _
+      liftComp (verifier.run x transcript) _)
+    (fun ((x, _), _, witOut) stmtOut => (x, stmtOut, witOut))
+
+/-- Relation-soundness failure: `𝕩 ∉ langIn ∧ y ≠ ⊥ ∧ (y, w_out) ∈ relOut`. -/
+def relationSoundnessFailureEvent (langIn : Set StmtIn) (relOut : Set (StmtOut × WitOut)) :
+    StmtIn × Option StmtOut × WitOut → Prop :=
+  fun a => a.1 ∉ langIn ∧ ∃ stmtOut ∈ a.2.1, (stmtOut, a.2.2) ∈ relOut
+
+/-- SR relation soundness with error `ε`: every SR knowledge-soundness prover satisfies
+`Pr[𝕩 ∉ langIn ∧ y ≠ ⊥ ∧ (y, w_out) ∈ relOut] ≤ ε`, with no query bound. -/
+def relationSoundness
+    (langIn : Set StmtIn) (relOut : Set (StmtOut × WitOut))
+    (verifier : Verifier oSpec StmtIn StmtOut pSpec) (error : ENNReal) : Prop :=
+  ∀ P : Prover.StateRestoration.KnowledgeSoundness oSpec StmtIn WitOut pSpec (Salt := Salt),
+    Pr{let a ← relationSoundnessExperiment init impl verifier P}[
+      relationSoundnessFailureEvent langIn relOut a] ≤ error
+
+/-- SR relation soundness with error `error` for every prover making at most `t` queries
+selected by `queryBoundSelector`. Private samples are excluded from the budget. -/
+def relationSoundnessQueryBounded
+    (langIn : Set StmtIn) (relOut : Set (StmtOut × WitOut))
+    (verifier : Verifier oSpec StmtIn StmtOut pSpec)
+    (queryBoundSelector : (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain → Prop)
+    [DecidablePred queryBoundSelector] (t : ℕ) (error : ENNReal) : Prop :=
+  AdaptiveGame.Bounded
+    (fun P => P.IsQueryBoundP (publicQuerySelector queryBoundSelector) t)
+    (relationSoundnessExperiment (Salt := Salt) init impl verifier)
+    (relationSoundnessFailureEvent langIn relOut) error
+
+/-- Discarding the extractor and both query logs preserves every event on the input statement,
+the verifier output, and the prover's output witness. -/
+theorem knowledgeSoundnessExperiment_prEvent
+    (srExtractor : Extractor.StateRestoration oSpec StmtIn WitIn WitOut pSpec (Salt := Salt))
+    (verifier : Verifier oSpec StmtIn StmtOut pSpec)
+    (srProver : Prover.StateRestoration.KnowledgeSoundness
+      oSpec StmtIn WitOut pSpec (Salt := Salt))
+    (bad : StmtIn × Option WitIn × Option StmtOut × WitOut → Prop)
+    (base : StmtIn × Option StmtOut × WitOut → Prop)
+    (h : ∀ x w y z, bad (x, w, y, z) ↔ base (x, y, z)) :
+    Pr{let out ← knowledgeSoundnessExperiment init impl srExtractor verifier srProver}[
+      bad out] =
+      Pr{let out ← relationSoundnessExperiment init impl verifier srProver}[base out] := by
+  have forget {ι α : Type} {spec : OracleSpec ι} (p : OracleComp spec α) :
+      Prod.fst <$> p.withQueryLog = p := loggingOracle.fst_map_run_simulateQ p
+  rw [knowledgeSoundnessExperiment,
+    AdaptiveGame.prEvent_runWithExtractor_eq init _ _ srProver.withQueryLog _ _ _ bad
+      (fun a v => base (a.1.1.1, v.2.1, a.1.2.2)) (by
+        rintro ⟨⟨⟨x, salt⟩, messages, z⟩, logP⟩ ⟨tr, y, logV⟩ w
+        exact h x w y z)]
+  have erase : (do
+      let a ← srProver.withQueryLog
+      let v ← reconstructAndVerifyWithLog verifier a.1.1 a.1.2.1
+      pure (base (a.1.1.1, v.2.1, a.1.2.2))) = (do
+      let a ← srProver
+      let tr ← liftComp (a.2.1.deriveTranscriptSR (oSpec := oSpec) a.1) _
+      let y ← liftComp (verifier.run a.1.1 tr) _
+      pure (base (a.1.1, y, a.2.2))) := by
+    rw [← bind_map_left Prod.fst srProver.withQueryLog
+      (fun a : (StmtIn × Salt) × pSpec.Messages × WitOut => do
+        let v ← reconstructAndVerifyWithLog verifier a.1 a.2.1
+        pure (base (a.1.1, v.2.1, a.2.2))), forget]
+    apply bind_congr
+    rintro ⟨input, messages, z⟩
+    simp only [reconstructAndVerifyWithLog, bind_assoc, pure_bind]
+    apply bind_congr
+    intro tr
+    rw [← bind_map_left Prod.fst (liftComp (verifier.run input.1 tr).run.withQueryLog _)
+      (fun y => pure (base (input.1, y, z)))]
+    simp only [← liftComp_map, forget]
+    rfl
+  simp only [AdaptiveGame.run]
+  rw [erase]
+  simp only [relationSoundnessExperiment, AdaptiveGame.run, StateT.run'_eq, simulateQ_bind,
+    simulateQ_pure, StateT.run_bind, StateT.run_pure, map_bind, map_pure, bind_assoc]
+
+end StateRestoration
+end Verifier
+
+/-- The unrestricted SR extractor: it returns a witness for the input statement by classical
+choice and ignores the salt, output witness, transcript, and both logs. It makes no query. -/
+def Extractor.StateRestoration.choose (relIn : Set (StmtIn × WitIn)) :
+    Extractor.StateRestoration oSpec StmtIn WitIn WitOut pSpec (Salt := Salt) :=
+  fun x _ _ _ _ _ => OptionT.mk (pure (relIn.chooseWitness x))
+
+namespace Verifier
+namespace StateRestoration
+
+/-- Every extractor fails at least as often as a false input statement comes with an accepted
+output–witness pair. -/
+theorem relationSoundnessFailure_le_knowledgeSoundnessFailureProb
+    (srExtractor : Extractor.StateRestoration oSpec StmtIn WitIn WitOut pSpec (Salt := Salt))
+    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
+    (verifier : Verifier oSpec StmtIn StmtOut pSpec)
+    (srProver : Prover.StateRestoration.KnowledgeSoundness
+      oSpec StmtIn WitOut pSpec (Salt := Salt)) :
+    Pr{let a ← relationSoundnessExperiment init impl verifier srProver}[
+      relationSoundnessFailureEvent relIn.language relOut a] ≤
+      knowledgeSoundnessFailureProb init impl srExtractor relIn relOut verifier srProver := by
+  rw [← knowledgeSoundnessExperiment_prEvent init impl srExtractor verifier srProver
+    (fun a => relationSoundnessFailureEvent relIn.language relOut (a.1, a.2.2.1, a.2.2.2)) _
+    (fun _ _ _ _ => Iff.rfl)]
+  refine prEvent_mono _ _ _ ?_
+  rintro ⟨x, w, y, z⟩ ⟨hx, hy⟩
+  exact (relationKSFailEvent_iff _ _ _ _ _ _).2
+    ⟨fun v _ => (Set.not_mem_language_iff _ _).1 hx v, hy⟩
+
+/-- The classical-choice extractor fails exactly when a false input statement comes with an
+accepted output–witness pair. -/
+theorem knowledgeSoundnessFailureProb_choose
+    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
+    (verifier : Verifier oSpec StmtIn StmtOut pSpec)
+    (srProver : Prover.StateRestoration.KnowledgeSoundness
+      oSpec StmtIn WitOut pSpec (Salt := Salt)) :
+    knowledgeSoundnessFailureProb init impl (Extractor.StateRestoration.choose relIn) relIn relOut
+      verifier srProver =
+      Pr{let a ← relationSoundnessExperiment init impl verifier srProver}[
+        relationSoundnessFailureEvent relIn.language relOut a] := by
+  have hc (x : StmtIn) (y : Option StmtOut) (z : WitOut) :
+      relationKSFailEvent relIn relOut (x, relIn.chooseWitness x, y, z) ↔
+        relationSoundnessFailureEvent relIn.language relOut (x, y, z) := by
+    simp only [relationKSFailEvent_iff, Set.forall_mem_chooseWitness_notMem_iff,
+      relationSoundnessFailureEvent]
+  rw [← knowledgeSoundnessExperiment_prEvent init impl (Extractor.StateRestoration.choose relIn)
+    verifier srProver
+    (fun a => relationSoundnessFailureEvent relIn.language relOut (a.1, a.2.2.1, a.2.2.2)) _
+    (fun _ _ _ _ => Iff.rfl)]
+  simp only [knowledgeSoundnessFailureProb, knowledgeSoundnessExperiment,
+    AdaptiveGame.runWithExtractor, AdaptiveGame.execute, Extractor.StateRestoration.choose,
+    OptionT.run_mk, simulateQ_pure, simulateQ_bind, StateT.run'_eq, StateT.run_bind,
+    StateT.run_pure, map_bind, map_pure, bind_assoc, pure_bind, hc]
+
+/-- Unrestricted SR knowledge soundness is SR relation soundness for the input language, with
+the same error. The output witness stays in the event. -/
+theorem knowledgeSoundness_iff_relationSoundness
+    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
+    (verifier : Verifier oSpec StmtIn StmtOut pSpec) (error : ENNReal) :
+    knowledgeSoundness (Salt := Salt) init impl relIn relOut verifier error ↔
+      relationSoundness (Salt := Salt) init impl relIn.language relOut verifier error := by
+  constructor
+  · rintro ⟨E, hE⟩ P
+    exact (relationSoundnessFailure_le_knowledgeSoundnessFailureProb init impl E relIn relOut
+      verifier P).trans (hE P)
+  · intro h
+    refine ⟨Extractor.StateRestoration.choose relIn, fun P => ?_⟩
+    rw [knowledgeSoundnessFailureProb_choose]
+    exact h P
+
+/-- Query-bounded SR knowledge soundness with one extractor for all budgets is query-bounded
+SR relation soundness at every budget, with the same errors and query selector. -/
+theorem knowledgeSoundnessQueryBounded_iff_relationSoundnessQueryBounded
+    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
+    (verifier : Verifier oSpec StmtIn StmtOut pSpec)
+    (queryBoundSelector : (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain → Prop)
+    [DecidablePred queryBoundSelector] (error : ℕ → ENNReal) :
+    knowledgeSoundnessQueryBounded (Salt := Salt) init impl relIn relOut verifier
+        queryBoundSelector error ↔
+      ∀ t, relationSoundnessQueryBounded (Salt := Salt) init impl relIn.language relOut verifier
+        queryBoundSelector t (error t) := by
+  constructor
+  · rintro ⟨E, hE⟩ t P hP
+    exact (relationSoundnessFailure_le_knowledgeSoundnessFailureProb init impl E relIn relOut
+      verifier P).trans (hE t P hP)
+  · intro h
+    refine ⟨Extractor.StateRestoration.choose relIn, fun t P hP => ?_⟩
+    have := knowledgeSoundnessFailureProb_choose init impl relIn relOut verifier P
+    rw [knowledgeSoundnessFailureProb] at this
+    rw [this]
+    exact h t P hP
 
 end StateRestoration
 end Verifier
@@ -395,12 +590,12 @@ variable {ι κ : Type} {oSpec : OracleSpec ι} {privateSpec : OracleSpec κ}
 
 private theorem knowledgeSoundnessProverVerifierExp_eq_publicLog
     (V : Verifier oSpec StmtIn StmtOut pSpec) {κ' : Type} {spec : OracleSpec κ'}
-    (Q : OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + spec)
+    (Q : OracleComp (spec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       ((StmtIn × Salt) × pSpec.Messages × WitOut)) :
     knowledgeSoundnessProverVerifierExp (Salt := Salt) V Q = (do
       let ⟨⟨x, messages, witOut⟩, tr⟩ ←
         (fun r : ((StmtIn × Salt) × pSpec.Messages × WitOut) ×
-          QueryLog ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + spec) =>
+          QueryLog (spec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec)) =>
             (r.1, r.2.publicQueries)) <$> Q.withQueryLog
       let transcript ← liftComp (messages.deriveTranscriptSR (oSpec := oSpec) x) _
       let ⟨stmtOut, trV⟩ ←
@@ -413,12 +608,12 @@ private theorem knowledgeSoundnessProverVerifierExp_eq_publicLog
 `normalizePrivateCoins sampler P` makes the same public queries and gives the same soundness
 experiment. -/
 theorem soundnessExperiment_normalizePrivateCoins (V : Verifier oSpec StmtIn StmtOut pSpec)
-    (P : OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + privateSpec)
+    (P : OracleComp (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       ((StmtIn × Salt) × pSpec.Messages)) :
     soundnessExperiment (Salt := Salt) init impl V (normalizePrivateCoins sampler P) =
       AdaptiveGame.run init
-        ((impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)).addLift
-          sampler) P
+        (sampler.addLift
+          (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))) P
         (fun ((x, salt), messages) => do
           let transcript ← liftComp (messages.deriveTranscriptSR (oSpec := oSpec) (x, salt)) _
           liftComp (V.run x transcript) _)
@@ -426,17 +621,17 @@ theorem soundnessExperiment_normalizePrivateCoins (V : Verifier oSpec StmtIn Stm
   simp only [soundnessExperiment, AdaptiveGame.run]
   simp only [simulateQ_bind, simulateQ_pure, bind_assoc]
   simp only [simulateQ_normalizePrivateCoins]
-  simp only [QueryImpl.addLift_def, QueryImpl.liftTarget_self, simulateQ_add_liftComp_sum_left,
-    simulateQ_add_add_liftComp_left, StateT.run'_bind', StateT.run'_pure']
+  simp only [QueryImpl.addLift_def, QueryImpl.liftTarget_self, simulateQ_add_liftComp_sum_right,
+    simulateQ_add_add_liftComp_right, StateT.run'_bind', StateT.run'_pure']
 
 private theorem runWithExtractor_eq_proverVerifierExp {κ' : Type} {spec : OracleSpec κ'}
-    (H : QueryImpl ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + spec)
+    (H : QueryImpl (spec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       (StateT (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp))
     (E : Extractor.StateRestoration oSpec StmtIn WitIn WitOut pSpec (Salt := Salt))
     (V : Verifier oSpec StmtIn StmtOut pSpec)
-    (Q : OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + spec)
+    (Q : OracleComp (spec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       ((StmtIn × Salt) × pSpec.Messages × WitOut)) :
-    AdaptiveGame.runWithExtractor init H (impl.addLift (QueryImpl.id' unifSpec))
+    AdaptiveGame.runWithExtractor init H ((QueryImpl.id' unifSpec).addLift impl)
       Q.withQueryLog
       (fun ((input, messages, _), _) => reconstructAndVerifyWithLog V input messages)
       (fun (((x, salt), _, witOut), logP) (transcript, _, logV) =>
@@ -446,7 +641,7 @@ private theorem runWithExtractor_eq_proverVerifierExp {κ' : Type} {spec : Oracl
       StateT.run' (do
         let ⟨(x, salt), witOut, transcript, tr, stmtOut, trV⟩ ←
           simulateQ H (knowledgeSoundnessProverVerifierExp (Salt := Salt) V Q)
-        let witIn ← simulateQ (impl.addLift (QueryImpl.id' unifSpec))
+        let witIn ← simulateQ ((QueryImpl.id' unifSpec).addLift impl)
           (E x salt witOut transcript tr trV).run
         pure (x, witIn, stmtOut, witOut)) (← init)) := by
   simp only [AdaptiveGame.runWithExtractor, AdaptiveGame.execute,
@@ -460,13 +655,13 @@ query log that the extractor receives. -/
 theorem knowledgeSoundnessExperiment_normalizePrivateCoins
     (E : Extractor.StateRestoration oSpec StmtIn WitIn WitOut pSpec (Salt := Salt))
     (V : Verifier oSpec StmtIn StmtOut pSpec)
-    (P : OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + privateSpec)
+    (P : OracleComp (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       ((StmtIn × Salt) × pSpec.Messages × WitOut)) :
     knowledgeSoundnessExperiment (Salt := Salt) init impl E V (normalizePrivateCoins sampler P) =
       AdaptiveGame.runWithExtractor init
-        ((impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)).addLift
-          sampler)
-        (impl.addLift (QueryImpl.id' unifSpec))
+        (sampler.addLift
+          (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)))
+        ((QueryImpl.id' unifSpec).addLift impl)
         P.withQueryLog
         (fun ((input, messages, _), _) => reconstructAndVerifyWithLog V input messages)
         (fun (((x, salt), _, witOut), logP) (transcript, _, logV) =>
@@ -481,7 +676,7 @@ theorem knowledgeSoundnessExperiment_normalizePrivateCoins
   simp only [simulateQ_bind, simulateQ_pure]
   simp only [simulateQ_normalizePrivateCoins]
   simp only [QueryImpl.addLift_def, QueryImpl.liftTarget_self, simulateQ_map,
-    simulateQ_add_liftComp_sum_left, simulateQ_add_add_liftComp_left, bind_map_left, bind_assoc,
+    simulateQ_add_liftComp_sum_right, simulateQ_add_add_liftComp_right, bind_map_left, bind_assoc,
     pure_bind, StateT.run'_bind', StateT.run'_pure']
 
 /-- A move-bounded SR soundness bound for uniform-coin provers covers provers whose private
@@ -491,13 +686,13 @@ theorem soundnessQueryBounded_apply_sampler
     (V : Verifier oSpec StmtIn StmtOut pSpec) (t : ℕ) (error : ENNReal)
     (h : soundnessQueryBounded (Salt := Salt) init impl langIn langOut V (isSrChallengeMove
       (Salt := Salt)) t error)
-    (P : OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + privateSpec)
+    (P : OracleComp (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       ((StmtIn × Salt) × pSpec.Messages))
     (hP : P.IsQueryBoundP
       (publicQuerySelector (isSrChallengeMove (Salt := Salt) (oSpec := oSpec))) t) :
     Pr{let result ← AdaptiveGame.run init
-        ((impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)).addLift
-          sampler) P
+        (sampler.addLift
+          (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))) P
         (fun ((x, salt), messages) => do
           let transcript ← liftComp (messages.deriveTranscriptSR (oSpec := oSpec) (x, salt)) _
           liftComp (V.run x transcript) _)
@@ -515,14 +710,14 @@ theorem knowledgeSoundnessQueryBoundedWithExtractor_apply_sampler
     (V : Verifier oSpec StmtIn StmtOut pSpec) (t : ℕ) (error : ENNReal)
     (h : knowledgeSoundnessQueryBoundedWithExtractor (Salt := Salt) init impl relIn relOut V E
       (isSrChallengeMove (Salt := Salt)) t error)
-    (P : OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + privateSpec)
+    (P : OracleComp (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       ((StmtIn × Salt) × pSpec.Messages × WitOut))
     (hP : P.IsQueryBoundP
       (publicQuerySelector (isSrChallengeMove (Salt := Salt) (oSpec := oSpec))) t) :
     Pr{let result ← AdaptiveGame.runWithExtractor init
-        ((impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)).addLift
-          sampler)
-        (impl.addLift (QueryImpl.id' unifSpec))
+        (sampler.addLift
+          (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)))
+        ((QueryImpl.id' unifSpec).addLift impl)
         P.withQueryLog
         (fun ((input, messages, _), _) => reconstructAndVerifyWithLog V input messages)
         (fun (((x, salt), _, witOut), logP) (transcript, _, logV) =>
@@ -551,28 +746,28 @@ theorem soundnessFailureProb_mergePrivateCoins
       (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp))
     (langIn : Set StmtIn) (langOut : Set StmtOut)
     (V : Verifier oSpec StmtIn StmtOut pSpec)
-    (P : Prover.StateRestoration.Soundness (oSpec + unifSpec)
+    (P : Prover.StateRestoration.Soundness (unifSpec + oSpec)
       StmtIn pSpec (Salt := Salt)) :
-    soundnessFailureProb (Salt := Salt) init (impl.addLift (QueryImpl.id' unifSpec))
-      langIn langOut (V.liftOracles (targetSpec := oSpec + unifSpec)) P =
-    soundnessFailureProb (Salt := Salt) init impl langIn langOut V P.mergeRight := by
+    soundnessFailureProb (Salt := Salt) init ((QueryImpl.id' unifSpec).addLift impl)
+      langIn langOut (V.liftOracles (targetSpec := unifSpec + oSpec)) P =
+    soundnessFailureProb (Salt := Salt) init impl langIn langOut V P.mergeLeft := by
   let challenge := srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)
   have htr (x : StmtIn × Salt) (messages : pSpec.Messages) :=
     simulateQ_deriveTranscriptSR_eq
-      ((impl.addLift (QueryImpl.id' unifSpec) : QueryImpl _
+      (((QueryImpl.id' unifSpec).addLift impl : QueryImpl _
         (StateT (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp)) +
         challenge)
       (impl + challenge) (fun _ => rfl) x messages
-  have hmerge := simulateQ_mergeRight impl challenge ((QueryImpl.id' unifSpec).liftTarget _) P
+  have hmerge := simulateQ_mergeLeft ((QueryImpl.id' unifSpec).liftTarget _) impl challenge P
   simp only [soundnessFailureProb_eq, srSoundnessGame]
   simp only [simulateQ_bind, simulateQ_pure, bind_assoc, pure_bind,
     QueryImpl.addLift_def, QueryImpl.liftTarget_self,
-    simulateQ_add_liftComp_sum_left, simulateQ_add_add_liftComp_left]
+    simulateQ_add_liftComp_sum_right, simulateQ_add_add_liftComp_right]
   simp only [Verifier.liftOracles, Verifier.run]
   rw [hmerge]
   simp only [challenge,
     QueryImpl.addLift_def, QueryImpl.liftTarget_self] at htr
-  simp only [htr, OptionT.mk, QueryImpl.simulateQ_add_liftComp_left]
+  simp only [htr, OptionT.mk, QueryImpl.simulateQ_add_liftComp_right]
   rfl
 
 /-- A move-bounded SR soundness premise remains valid when private sampling is carried
@@ -585,23 +780,24 @@ theorem soundnessQueryBounded_addPrivateCoins
     (V : Verifier oSpec StmtIn StmtOut pSpec) (t : ℕ) (ε : ENNReal)
     (hSR : soundnessQueryBounded (Salt := Salt) init impl langIn langOut V (isSrChallengeMove
       (Salt := Salt)) t ε) :
-    soundnessQueryBounded (Salt := Salt) init (impl.addLift (QueryImpl.id' unifSpec)) langIn langOut
-      (V.liftOracles (targetSpec := oSpec + unifSpec)) (isSrChallengeMove (Salt := Salt)) t ε := by
+    soundnessQueryBounded (Salt := Salt) init ((QueryImpl.id' unifSpec).addLift impl) langIn
+      langOut (V.liftOracles (targetSpec := unifSpec + oSpec))
+      (isSrChallengeMove (Salt := Salt)) t ε := by
   intro P hP
   change soundnessFailureProb init _ langIn langOut _ P ≤ ε
   rw [soundnessFailureProb_mergePrivateCoins (Salt := Salt)]
-  apply hSR P.mergeRight
+  apply hSR P.mergeLeft
   apply hP.simulateQ_of_step <;> intro q hq <;>
-    rcases q with ((q | q) | q) | q <;>
-      simp_all [QueryImpl.mergeRight, publicQuerySelector, isSrChallengeMove]
+    rcases q with q | ((q | q) | q) <;>
+      simp_all [QueryImpl.mergeLeft, publicQuerySelector, isSrChallengeMove]
 
 /-- Lift an SR extractor to the temporary ambient sampling interface. Its supplied logs
 are projected back to the original public oracles and SR moves. -/
 def addPrivateCoinsExtractor
     (E : Extractor.StateRestoration oSpec StmtIn WitIn WitOut pSpec (Salt := Salt)) :
-    Extractor.StateRestoration (oSpec + unifSpec) StmtIn WitIn WitOut pSpec (Salt := Salt) :=
+    Extractor.StateRestoration (unifSpec + oSpec) StmtIn WitIn WitOut pSpec (Salt := Salt) :=
   fun x salt w tr log logV => OptionT.mk
-    (liftCompLeft (E x salt w tr log.eraseMiddle logV.fst).run)
+    (liftCompRight (E x salt w tr log.eraseLeft logV.snd).run)
 
 /-- Merging the prover's two sampling slots preserves the SR extraction-failure probability.
 The adapter removes entries from the extra sampling slot before passing the logs to `E`. -/
@@ -612,40 +808,40 @@ theorem knowledgeSoundnessFailureProb_mergePrivateCoins
     (E : Extractor.StateRestoration oSpec StmtIn WitIn WitOut pSpec (Salt := Salt))
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (V : Verifier oSpec StmtIn StmtOut pSpec)
-    (P : Prover.StateRestoration.KnowledgeSoundness (oSpec + unifSpec)
+    (P : Prover.StateRestoration.KnowledgeSoundness (unifSpec + oSpec)
       StmtIn WitOut pSpec (Salt := Salt)) :
-    knowledgeSoundnessFailureProb (Salt := Salt) init (impl.addLift (QueryImpl.id' unifSpec))
+    knowledgeSoundnessFailureProb (Salt := Salt) init ((QueryImpl.id' unifSpec).addLift impl)
       (addPrivateCoinsExtractor (Salt := Salt) E) relIn relOut
-      (V.liftOracles (targetSpec := oSpec + unifSpec)) P =
-    knowledgeSoundnessFailureProb (Salt := Salt) init impl E relIn relOut V P.mergeRight := by
+      (V.liftOracles (targetSpec := unifSpec + oSpec)) P =
+    knowledgeSoundnessFailureProb (Salt := Salt) init impl E relIn relOut V P.mergeLeft := by
   let challenge := srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)
   have htr (x : StmtIn × Salt) (messages : pSpec.Messages) :=
     simulateQ_deriveTranscriptSR_eq
-      ((impl.addLift (QueryImpl.id' unifSpec) : QueryImpl _
+      (((QueryImpl.id' unifSpec).addLift impl : QueryImpl _
         (StateT (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp)) +
         challenge)
       (impl + challenge) (fun _ => rfl) x messages
   have hlog (x : StmtIn) (tr : pSpec.FullTranscript) :
       (simulateQ loggingOracle
-        ((V.liftOracles (targetSpec := oSpec + unifSpec)).run x tr).run).run =
-        liftCompLeft (V.run x tr).run.withQueryLog >>= fun z =>
-          pure (z.1, QueryLog.inl z.2) :=
-    withQueryLog_liftComp_left_of_query (oSpec := oSpec) (spec₂ := unifSpec) (fun _ => rfl)
-      (V.run x tr).run
+        ((V.liftOracles (targetSpec := unifSpec + oSpec)).run x tr).run).run =
+        liftCompRight (V.run x tr).run.withQueryLog >>= fun z =>
+          pure (z.1, QueryLog.inr z.2) := by
+    change (liftCompRight (V.run x tr).run).withQueryLog = _
+    simp only [liftCompRight, withQueryLog_liftComp_right, map_eq_pure_bind]
   simp only [knowledgeSoundnessFailureProb_eq]
   rw [knowledgeSoundnessProverVerifierExp_eq_publicLog (Salt := Salt) V,
-    fst_withQueryLog_mergeRight]
+    snd_withQueryLog_mergeLeft]
   unfold knowledgeSoundnessProverVerifierExp
   simp only [simulateQ_bind, simulateQ_pure,
     hlog, QueryImpl.addLift_def, QueryImpl.liftTarget_self,
-    simulateQ_add_liftComp_sum_left, simulateQ_add_add_liftComp_left, bind_assoc, pure_bind]
-  rw [simulateQ_mergeRight]
+    simulateQ_add_liftComp_sum_right, simulateQ_add_add_liftComp_right, bind_assoc, pure_bind]
+  rw [simulateQ_mergeLeft]
   simp only [simulateQ_map, bind_map_left]
-  simp only [addPrivateCoinsExtractor, OptionT.run_mk, liftCompLeft,
-    QueryImpl.simulateQ_add_liftComp_left]
+  simp only [addPrivateCoinsExtractor, OptionT.run_mk, liftCompRight,
+    QueryImpl.simulateQ_add_liftComp_right]
   simp only [challenge,
     QueryImpl.addLift_def, QueryImpl.liftTarget_self] at htr
-  simp only [htr, QueryLog.fst_inl]
+  simp only [htr, QueryLog.snd_inr]
 
 /-- The same SR extractor works after routing temporary ambient sampling privately. -/
 theorem knowledgeSoundnessQueryBoundedWithExtractor_addPrivateCoins
@@ -657,17 +853,17 @@ theorem knowledgeSoundnessQueryBoundedWithExtractor_addPrivateCoins
     (V : Verifier oSpec StmtIn StmtOut pSpec) (t : ℕ) (ε : ENNReal)
     (hSR : knowledgeSoundnessQueryBoundedWithExtractor (Salt := Salt) init impl relIn relOut V E
       (isSrChallengeMove (Salt := Salt)) t ε) :
-    knowledgeSoundnessQueryBoundedWithExtractor (Salt := Salt) init (impl.addLift (QueryImpl.id'
-      unifSpec))
-      relIn relOut (V.liftOracles (targetSpec := oSpec + unifSpec))
+    knowledgeSoundnessQueryBoundedWithExtractor (Salt := Salt) init
+      ((QueryImpl.id' unifSpec).addLift impl) relIn relOut
+      (V.liftOracles (targetSpec := unifSpec + oSpec))
       (addPrivateCoinsExtractor (Salt := Salt) E) (isSrChallengeMove (Salt := Salt)) t ε := by
   intro P hP
   change knowledgeSoundnessFailureProb init _ _ relIn relOut _ P ≤ ε
   rw [knowledgeSoundnessFailureProb_mergePrivateCoins (Salt := Salt)]
-  apply hSR P.mergeRight
+  apply hSR P.mergeLeft
   apply hP.simulateQ_of_step <;> intro q hq <;>
-    rcases q with ((q | q) | q) | q <;>
-      simp_all [QueryImpl.mergeRight, publicQuerySelector, isSrChallengeMove]
+    rcases q with q | ((q | q) | q) <;>
+      simp_all [QueryImpl.mergeLeft, publicQuerySelector, isSrChallengeMove]
 
 end AmbientSampling
 end Verifier.StateRestoration
@@ -689,10 +885,10 @@ variable {ι : Type} {oSpec : OracleSpec ι}
 /-- The derived NARG verifier reconstructs the transcript using the statement and salt,
 then runs the original verifier. The proof consists of the prover messages. -/
 def toNARGVerifier (V : Verifier oSpec StmtIn StmtOut pSpec) :
-    NonInteractiveVerifier pSpec.Messages (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec)
-      (StmtIn × Salt) StmtOut where
-  verify x tr := OptionT.mk do
-    let transcript ← (tr 0).deriveTranscriptSR (oSpec := oSpec) x
+    NARG.Verifier (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec)
+      (StmtIn × Salt) pSpec.Messages StmtOut :=
+  fun x messages => OptionT.mk do
+    let transcript ← messages.deriveTranscriptSR (oSpec := oSpec) x
     liftComp (V.run x.1 transcript).run _
 
 variable (init : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
@@ -709,9 +905,9 @@ theorem soundnessExperiment_toNARG
         (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))
         (toNARGVerifier V) P := by
   simp only [soundnessExperiment, adaptiveNARGSoundnessExp, toNARGVerifier,
-    AdaptiveGame.run, Fin.cons_zero, OptionT.run_mk, liftComp_bind,
+    AdaptiveGame.run, OptionT.run_mk, liftComp_bind,
     simulateQ_bind, simulateQ_pure, map_bind, QueryImpl.addLift_def, QueryImpl.liftTarget_self,
-    simulateQ_add_liftComp_sum_left, simulateQ_add_add_liftComp_left]
+    simulateQ_add_liftComp_sum_right, simulateQ_add_add_liftComp_right]
   simp [StateT.run'_eq, map_bind,
     QueryImpl.simulateQ_add_liftM_left, Verifier.run]
   rfl
@@ -748,7 +944,7 @@ theorem soundnessQueryBounded_iff_adaptiveNARGSoundnessQueryBounded
     (toNARGVerifier V).adaptiveNARGSoundnessQueryBounded init
       (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))
       (Prod.fst ⁻¹' langIn) langOut counts t error := by
-  unfold Verifier.adaptiveNARGSoundnessQueryBounded
+  unfold NARG.Verifier.adaptiveNARGSoundnessQueryBounded
   unfold soundnessQueryBounded AdaptiveGame.Bounded
   simp only [← soundnessFailureProb_toNARG, soundnessFailureProb]
 end Verifier.StateRestoration
@@ -760,11 +956,9 @@ variable {ι : Type} {oSpec : OracleSpec ι}
 /-- Include the output witness in the NARG string and return it alongside the verifier output.
 This turns the SR output relation into the NARG output language. -/
 def toNARGKnowledgeVerifier (V : Verifier oSpec StmtIn StmtOut pSpec) :
-    NonInteractiveVerifier (pSpec.Messages × WitOut)
-      (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec)
-      (StmtIn × Salt) (StmtOut × WitOut) where
-  verify x tr := (fun y => (y, (tr 0).2)) <$>
-    (toNARGVerifier V).verify x (Fin.cons (tr 0).1 (fun i => i.elim0))
+    NARG.Verifier (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec)
+      (StmtIn × Salt) (pSpec.Messages × WitOut) (StmtOut × WitOut) :=
+  fun x proof => (fun y => (y, proof.2)) <$> toNARGVerifier V x proof.1
 
 variable [DecidableEq StmtIn] [DecidableEq Salt]
   [∀ i, DecidableEq (pSpec.Message i)] [∀ i, Inhabited (pSpec.Challenge i)]
@@ -777,7 +971,7 @@ def toNARGExtractor
     (StmtIn × Salt) → (pSpec.Messages × WitOut) →
       QueryLog (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) →
       QueryLog (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) →
-      OptionT (OracleComp ((oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec) + unifSpec))
+      OptionT (OracleComp (unifSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec)))
         WitIn :=
   fun x proof logP logV => OptionT.mk <| liftPublicLeft (E x.1 x.2 proof.2
     (FullTranscript.ofMessagesChallenges proof.1 (proof.1.challengesOfLog x logV.snd))
@@ -785,10 +979,10 @@ def toNARGExtractor
 
 omit [DecidableEq StmtIn] [DecidableEq Salt] [∀ i, DecidableEq (pSpec.Message i)]
     [∀ i, Inhabited (pSpec.Challenge i)] in
-private theorem runVerifierWithLog_toNARGKnowledgeVerifier
+private theorem runWithLog_toNARGKnowledgeVerifier
     (V : Verifier oSpec StmtIn StmtOut pSpec) (x : StmtIn × Salt)
     (proof : pSpec.Messages × WitOut) :
-    runVerifierWithLog (toNARGKnowledgeVerifier V) x proof =
+    (toNARGKnowledgeVerifier V).runWithLog x proof =
       (do
         let cs ← chalTupleUpTo (oSpec := oSpec) x proof.1 ⟨n, Nat.lt_succ_self n⟩
         let tr := FullTranscript.ofMessagesChallenges proof.1 (fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩)
@@ -804,8 +998,8 @@ private theorem runVerifierWithLog_toNARGKnowledgeVerifier
           FullTranscript.ofMessagesChallenges proof.1 (fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩),
           QueryLog.inr (canonChalLog x proof.1 ⟨n, Nat.lt_succ_self n⟩ cs))) :=
     logged_deriveTranscriptSRAux_eq (oSpec := oSpec) x proof.1 ⟨n, Nat.lt_succ_self n⟩
-  simp only [runVerifierWithLog, toNARGKnowledgeVerifier, toNARGVerifier,
-    Fin.cons_zero, OptionT.run_map, OptionT.run_mk, withQueryLog_map, withQueryLog_bind,
+  simp only [NARG.Verifier.runWithLog, toNARGKnowledgeVerifier, toNARGVerifier,
+    OptionT.run_map, OptionT.run_mk, withQueryLog_map, withQueryLog_bind,
     hLog, withQueryLog_liftComp_left, map_bind, Functor.map_map]
   simp only [bind_assoc, pure_bind, map_eq_pure_bind, Prod.map, id_eq]
 end Verifier.StateRestoration
@@ -854,12 +1048,12 @@ theorem knowledgeSoundnessExperiment_toNARG
           FullTranscript.ofMessagesChallenges messages (fun r => cs ⟨⟨r.1.1, r.1.2⟩, r.2⟩))) :=
     Messages.deriveTranscriptSR_eq_chalTupleUpTo x messages
   simp only [knowledgeSoundnessExperiment, adaptiveNARGKnowledgeSoundnessExp,
-    runVerifierWithLog_toNARGKnowledgeVerifier, AdaptiveGame.runWithExtractor,
+    runWithLog_toNARGKnowledgeVerifier, AdaptiveGame.runWithExtractor,
     AdaptiveGame.execute, reconstructAndVerifyWithLog,
     liftComp_bind, liftComp_pure,
     bind_assoc, pure_bind, simulateQ_bind, simulateQ_pure,
     toNARGExtractor_canonLog, map_bind, QueryImpl.addLift_def, QueryImpl.liftTarget_self,
-    simulateQ_add_liftComp_sum_left, simulateQ_add_add_liftComp_left,
+    simulateQ_add_liftComp_sum_right, simulateQ_add_add_liftComp_right,
     simulateQ_liftPublicLeft]
   simp [hDerive, QueryImpl.simulateQ_add_liftM_left,
     StateT.run'_eq, map_bind]
@@ -915,7 +1109,7 @@ theorem knowledgeSoundnessQueryBoundedWithExtractor_iff_adaptiveNARGKnowledgeSou
       (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))
       {a | (a.1.1, a.2) ∈ relIn} relOut
       (toNARGExtractor E) counts t error := by
-  unfold Verifier.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
+  unfold NARG.Verifier.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
   unfold knowledgeSoundnessQueryBoundedWithExtractor AdaptiveGame.Bounded
   simp only [← knowledgeSoundnessFailureProb_toNARG, knowledgeSoundnessFailureProb]
 
@@ -930,7 +1124,7 @@ theorem knowledgeSoundnessWithExtractor_iff_adaptiveNARGKnowledgeSoundness
       (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))
       {a | (a.1.1, a.2) ∈ relIn} relOut
       (toNARGExtractor E) error := by
-  unfold Verifier.adaptiveNARGKnowledgeSoundnessWithExtractor
+  unfold NARG.Verifier.adaptiveNARGKnowledgeSoundnessWithExtractor
   unfold knowledgeSoundnessWithExtractor
   simp only [knowledgeSoundnessFailureProb_toNARG]
 end Verifier.StateRestoration
@@ -940,7 +1134,7 @@ namespace Verifier.StateRestoration
 /-- SR soundness without a query bound is soundness of the same derived NARG verifier. -/
 theorem soundness_iff_adaptiveNARGSoundness
     {ι StmtIn StmtOut Salt : Type} {oSpec : OracleSpec ι}
-    {n : ℕ} {pSpec : ProtocolSpec n} [∀ i, SampleableType (pSpec.Challenge i)]
+    {n : ℕ} {pSpec : ProtocolSpec n}
     (init : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
     (impl : QueryImpl oSpec (StateT
       (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp))
@@ -950,7 +1144,7 @@ theorem soundness_iff_adaptiveNARGSoundness
     (toNARGVerifier V).adaptiveNARGSoundness init
       (impl + srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))
       (Prod.fst ⁻¹' langIn) langOut error := by
-  unfold Verifier.adaptiveNARGSoundness
+  unfold NARG.Verifier.adaptiveNARGSoundness
   unfold soundness
   simp only [soundnessFailureProb_toNARG]
 
@@ -975,10 +1169,17 @@ abbrev SRProver (Statement : Type) {Salt : Type} {n : ℕ} (pSpec : ProtocolSpec
   Prover.StateRestoration.Soundness []ₒ Statement pSpec (Salt := Salt)
 
 /-- An ordinary non-rewinding SR extractor computes `E(𝕩, τ, T, tr_sr)` from the original
-statement, chosen salt, final transcript, and SR move-response trace. It may use private coins
-and may fail; it receives no prover handle or private sampling log. This is the interface of
-[snarg-book, Definition 13.2.3]. [CO25, Definition 3.14] withholds the verifier messages, which the
-final transcript contains, so a CO25 extractor is one that ignores them. -/
+statement, chosen salt, final transcript, and SR move-response trace. It may draw private coins
+and may fail. It makes no oracle query: it has no prover handle, no private sampling log, and no
+access to the verifier-message functions. No running-time bound is imposed. The inputs are those
+of [snarg-book, Definition 13.2.3], which allows a probabilistic extractor.
+
+The interface is more permissive than both sources. [CO25, Definition 3.14] asks for a
+deterministic extractor although the paper's use of it needs randomness, so ArkLib keeps the
+randomized form. CO25 also withholds the verifier messages, which the final transcript contains.
+A source's extractor is the specialization that satisfies the source's time bound; for CO25 it
+also ignores the verifier messages and is deterministic. A theorem that claims a source's notion
+must exhibit an extractor of that form. -/
 abbrev SRExtractor (Statement Witness : Type) {Salt : Type} {n : ℕ} (pSpec : ProtocolSpec n) :=
   Statement → Salt → pSpec.FullTranscript →
     QueryLog (srVerifierMessageOracle (Statement × Salt) pSpec) →
@@ -988,7 +1189,7 @@ abbrev SRExtractor (Statement Witness : Type) {Salt : Type} {n : ℕ} (pSpec : P
 verifier-message functions queried during its moves. -/
 def srGame {Statement Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
     (P : SRProver Statement pSpec (Salt := Salt)) :
-    OracleComp (([]ₒ + srVerifierMessageOracle (Statement × Salt) pSpec) + unifSpec)
+    OracleComp (unifSpec + ([]ₒ + srVerifierMessageOracle (Statement × Salt) pSpec))
       (pSpec.FullTranscript × (Statement × Salt)) :=
   srSoundnessGame (Salt := Salt) P
 
@@ -1029,13 +1230,11 @@ def SRExtractor.toReduction {Statement Witness Salt : Type} {n : ℕ} {pSpec : P
     (E : SRExtractor Statement Witness pSpec (Salt := Salt)) :
     Extractor.StateRestoration []ₒ Statement Witness Unit pSpec (Salt := Salt) :=
   fun x salt _ transcript log _ => OptionT.mk
-    (liftComp (E x salt transcript log.snd).run ([]ₒ + unifSpec))
+    (liftComp (E x salt transcript log.snd).run (unifSpec + []ₒ))
 
 section
 
 variable {Statement Witness Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
-  [DecidableEq Statement] [∀ i, DecidableEq (pSpec.Message i)]
-  [∀ i, DecidableEq (pSpec.Challenge i)]
   (init : ProbComp (QueryImpl (srVerifierMessageOracle (Statement × Salt) pSpec) Id))
 
 /-- Extraction failure for an ordinary SR adversary. The dummy witness is introduced only
@@ -1046,8 +1245,6 @@ noncomputable def srKnowledgeSoundnessFailureProb (relation : Set (Statement × 
   _root_.Verifier.StateRestoration.knowledgeSoundnessFailureProb (Salt := Salt) init emptyImpl
     E.toReduction relation acceptRelation V P.toReduction
 
-omit [DecidableEq Statement] [∀ i, DecidableEq (pSpec.Message i)]
-    [∀ i, DecidableEq (pSpec.Challenge i)] in
 /-- The same named ordinary extractor works in the general dummy-witness game. -/
 theorem srKnowledgeSoundnessQueryBoundedWithExtractor_to_generic
     (relation : Set (Statement × Witness)) (V : Verifier Statement pSpec)
@@ -1070,8 +1267,6 @@ theorem srKnowledgeSoundnessQueryBoundedWithExtractor_to_generic
   simp only [SRProver.toReduction_ofReduction] at hResult
   exact hResult
 
-omit [DecidableEq Statement] [∀ i, DecidableEq (pSpec.Message i)]
-    [∀ i, DecidableEq (pSpec.Challenge i)] in
 private theorem srKnowledgeSoundnessExp_prEvent
     (V : Verifier Statement pSpec) (E : SRExtractor Statement Witness pSpec (Salt := Salt))
     (P : SRProver Statement pSpec (Salt := Salt)) (base : Statement × Option Bool → Prop) :
@@ -1079,44 +1274,12 @@ private theorem srKnowledgeSoundnessExp_prEvent
       E.toReduction V P.toReduction)}[base (a.1, a.2.2.1)] =
     Pr{let a ← (_root_.Verifier.StateRestoration.soundnessExperiment init emptyImpl V P)}[
       base a] := by
-  rw [_root_.Verifier.StateRestoration.knowledgeSoundnessExperiment]
-  erw [AdaptiveGame.prEvent_runWithExtractor_eq init _ _ P.toReduction.withQueryLog _ _ _
-      (fun a : Statement × Option Witness × Option Bool × Unit => base (a.1, a.2.2.1))
-      (fun a v => base (a.1.1.1, v.2.1)) (by
-        rintro ⟨⟨⟨x, salt⟩, messages, u⟩, logP⟩ ⟨tr, y, logV⟩ w
-        rfl)]
-  have forget {ι α : Type} {spec : OracleSpec ι} (p : OracleComp spec α) :
-      Prod.fst <$> p.withQueryLog = p := loggingOracle.fst_map_run_simulateQ p
-  have erase {ι X Y T : Type} {spec : OracleSpec ι}
-      (V : _root_.Verifier spec X Y pSpec)
-      (P : Prover.StateRestoration.Soundness spec X pSpec (Salt := T))
-      (base : X × Option Y → Prop) : (do
-      let a ← P.withQueryLog
-      let v ← _root_.Verifier.StateRestoration.reconstructAndVerifyWithLog V a.1.1 a.1.2
-      pure (base (a.1.1.1, v.2.1))) = (do
-      let a ← P
-      let tr ← liftComp (a.2.deriveTranscriptSR (oSpec := spec) a.1) _
-      let y ← liftComp (V.run a.1.1 tr) _
-      pure (base (a.1.1, y))) := by
-    rw [← bind_map_left Prod.fst P.withQueryLog
-      (fun a : (X × T) × pSpec.Messages => do
-        let v ← _root_.Verifier.StateRestoration.reconstructAndVerifyWithLog V a.1 a.2
-        pure (base (a.1.1, v.2.1))), forget]
-    apply bind_congr
-    rintro ⟨input, messages⟩
-    simp only [_root_.Verifier.StateRestoration.reconstructAndVerifyWithLog,
-      bind_assoc, pure_bind]
-    apply bind_congr
-    intro tr
-    rw [← bind_map_left Prod.fst (liftComp (V.run input.1 tr).run.withQueryLog _)
-      (fun y => pure (base (input.1, y)))]
-    simp only [← liftComp_map, forget]
-    rfl
-  simp only [AdaptiveGame.run, SRProver.toReduction, withQueryLog_map, bind_map_left]
-  rw [erase V P base]
-  simp only [_root_.Verifier.StateRestoration.soundnessExperiment, AdaptiveGame.run,
-    StateT.run'_eq, simulateQ_bind, simulateQ_pure, StateT.run_bind,
-    StateT.run_pure, map_bind, map_pure, bind_assoc]
+  rw [_root_.Verifier.StateRestoration.knowledgeSoundnessExperiment_prEvent init emptyImpl
+    E.toReduction V P.toReduction _ (fun a => base (a.1, a.2.1)) (fun _ _ _ _ => Iff.rfl)]
+  simp only [_root_.Verifier.StateRestoration.relationSoundnessExperiment,
+    _root_.Verifier.StateRestoration.soundnessExperiment, AdaptiveGame.run,
+    SRProver.toReduction, bind_map_left, StateT.run'_eq, simulateQ_bind, simulateQ_pure,
+    StateT.run_bind, StateT.run_pure, map_bind, map_pure, bind_assoc]
 
 end
 
@@ -1124,9 +1287,6 @@ section Families
 
 variable {Statement Witness : Type} {Salt : ℕ → ℕ → Type}
   {rounds : ℕ → ℕ → ℕ} {pSpec : ∀ s n, ProtocolSpec (rounds s n)}
-  [∀ s n i, SampleableType ((pSpec s n).Challenge i)]
-  [DecidableEq Statement] [∀ s n i, DecidableEq ((pSpec s n).Message i)]
-  [∀ s n i, DecidableEq ((pSpec s n).Challenge i)]
   (init : ∀ s n, ProbComp
     (QueryImpl (srVerifierMessageOracle (Statement × Salt s n) (pSpec s n)) Id))
   (V : ∀ s n, Verifier Statement (pSpec s n))
@@ -1161,9 +1321,6 @@ def srKnowledgeSoundness (relation : Set (Statement × Witness)) (size : Stateme
     (error : ℕ → ℕ → ℕ → ENNReal) : Prop :=
   ∃ E, srKnowledgeSoundnessWithExtractor init V relation size E error
 
-omit [∀ s n i, SampleableType ((pSpec s n).Challenge i)] [DecidableEq Statement]
-    [∀ s n i, DecidableEq ((pSpec s n).Message i)]
-    [∀ s n i, DecidableEq ((pSpec s n).Challenge i)] in
 /-- Unrestricted existential SR extraction is equivalent to soundness for the input language. -/
 theorem srKnowledgeSoundness_iff_srSoundness
     (relation : Set (Statement × Witness)) (size : Statement → ℕ)

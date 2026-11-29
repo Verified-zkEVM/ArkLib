@@ -27,19 +27,6 @@ The unique-witness lemma records the resulting zero-error collapse.
 open OracleComp OracleSpec ProtocolSpec
 open scoped NNReal ENNReal ProbabilityTheory
 
-/-- For every fixed instance–witness pair in the relation, every possible first honest prover
-message occurs with probability at most `μ`. Intuitively, when `0 < μ < 1`, the first prover
-message is somewhat random, with min-entropy at least `−log₂ μ`. The probability is taken only
-over the prover's private randomness, and the prover has no public-oracle access. -/
-def Prover.FirstMessageProbabilityBound
-    {n : ℕ} {pSpec : ProtocolSpec (n + 1)} {StmtIn WitIn StmtOut WitOut : Type}
-    (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (hFirst : pSpec.StartsWithProverMessage) (relation : Set (StmtIn × WitIn))
-    (μ : NNReal) : Prop :=
-  ∀ stmt wit, (stmt, wit) ∈ relation → ∀ a,
-    Pr{let result ← P.sendMessage ⟨0, hFirst⟩ (P.input (stmt, wit))}[result.1 = a] ≤
-      (μ : ENNReal)
-
 namespace Reduction
 
 section Interactive
@@ -112,7 +99,12 @@ def honestVerifierZeroKnowledgeWithSimulator
 
 /-- Existential honest-verifier zero knowledge. With unique witnesses and an inhabited witness
 type, classical choice supplies a simulator with error zero for any prover
-(`honestVerifierZeroKnowledge_of_uniqueWitness`). -/
+(`honestVerifierZeroKnowledge_of_uniqueWitness`).
+
+A simulator must return a full transcript for every statement, including statements outside the
+relation. If some prover-message type is empty and `StmtIn` is inhabited, no simulator exists,
+and the predicate is false at every error, even for an empty relation. Instantiations therefore
+need inhabited message types; the challenge types are inhabited by assumption. -/
 def honestVerifierZeroKnowledge
     (impl : QueryImpl oSpec ProbComp)
     (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
