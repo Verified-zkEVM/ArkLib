@@ -387,7 +387,7 @@ theorem verifiedOpening_of_star (hq5 : q % 8 = 5) {b ω γ : ℕ} (hκ : (2 * ω
     -- and unit-divided.
     have hcoord : CoordEq i (fun k => (fam (sib fam i) k).val)
         (fun k => (fam (central fam) k).val) :=
-      ShortChallenge.coordEq_val 𝓜(q, α) (coordEq_symm (sib_coordEq fam hstar i))
+      ShortChallenge.coordEq_val 𝓜(q, α) (Function.DiffersOnlyAt.symm (sib_coordEq fam hstar i))
     obtain ⟨-, -, -, -, hc5s, -, -, -⟩ := hrel (sib fam i)
     obtain ⟨-, -, -, -, hc5e, -, -, -⟩ := hrel (central fam)
     rw [ht (sib fam i)] at hc5s
@@ -440,7 +440,7 @@ theorem evalConsistency_of_relOut_star (hq5 : q % 8 = 5) {b ω γ : ℕ} (hκ : 
     have hunit := slack_isUnit hq5 hκ fam hstar j
     have hcoord : CoordEq j (fun i => (fam (sib fam j) i).val)
         (fun i => (fam (central fam) i).val) :=
-      ShortChallenge.coordEq_val 𝓜(q, α) (coordEq_symm (sib_coordEq fam hstar j))
+      ShortChallenge.coordEq_val 𝓜(q, α) (Function.DiffersOnlyAt.symm (sib_coordEq fam hstar j))
     -- Subtract-and-isolate: the two branches' c4 rows, sharing `ŵ`, give `c̄ⱼ · wⱼ = aᵀ G Δzⱼ`.
     have hchain : dot stmt.avec (gadgetMatrix 𝓜(q, α) (b : ZMod q) (2 ^ m) messageDigits *ᵥ
           ((Hachi.jMatrix 𝓜(q, α) (b : ZMod q) ((2 ^ m) * messageDigits) zDigits *ᵥ
