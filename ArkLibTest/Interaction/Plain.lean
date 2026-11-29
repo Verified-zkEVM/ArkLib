@@ -50,13 +50,7 @@ def optionEcho : Focal plainSig Option coin (fun _ => Bool) := some fun b => som
 example : Interaction.TwoParty.Lens.run (OutC := fun _ => PUnit) coin optionEcho
     (publicCoinSampler plainSig coin failingDraw).toCounterpart = none := rfl
 
-/-- Replay follows the recorded challenge without executing the failing draw. -/
-example : (publicCoinSampler plainSig coin failingDraw).replay ⟨true, ⟨⟩⟩ = some ⟨⟩ :=
-  replay_publicCoinSampler coin failingDraw ⟨true, ⟨⟩⟩
-
 run_cmd do
-  unless ((publicCoinSampler plainSig coin failingDraw).replay ⟨false, ⟨⟩⟩).isSome do
-    throwError "replay executed the stored draw"
   unless (Interaction.TwoParty.Lens.run (OutC := fun _ => PUnit) coin optionEcho
       (sampler plainSig coin failingDraw)).isNone do
     throwError "the runner's sampler did not execute its draw"
@@ -98,8 +92,6 @@ end Interaction.Tests
 run_cmd do
   for decl in [``Interaction.toCounterpart_publicCoinSampler,
       ``Interaction.toCounterpart_publicCoinOracleSampler,
-      ``Interaction.replay_publicCoinSampler,
-      ``Interaction.replay_publicCoinOracleSampler,
       ``Interaction.Node.appendJoin_appendSplit,
       ``Interaction.Node.appendSplit_appendJoin,
       ``Interaction.Node.position_appendEquiv,

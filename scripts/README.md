@@ -51,15 +51,17 @@ This directory contains various utility scripts for the ArkLib project.
 - **`check-pr-title.py`** - Check a pull request title against the format in `CONTRIBUTING.md`
   and report advice. Use `--strict` to request a failing exit code for an invalid format.
 - **`check-writing.py`** - Report editing suggestions for changed prose, files, or a PR body.
-  It reports listed vocabulary, phrasal verbs, Latin abbreviations, contractions, selected history
+  It runs PolyFun's writing checker, at the PolyFun revision that `lake-manifest.json` pins, with
+  ArkLib's settings in `check-writing.toml`. Run `lake env true` first if PolyFun is missing from
+  `.lake/packages`. It reports listed vocabulary, phrasal verbs, Latin abbreviations, contractions, selected history
   words in reference documents, and approximate sentence lengths. These are optional prompts to
   review wording, not grammar or conformance checks. Leave clear, correct text alone.
   Non-UTF-8 input and symlink sources give advisory input diagnostics; targets are not followed.
   Git and configuration errors fail the command.
-- **`lean_lexer.py`** - Find the comments in Lean source, skipping strings, character
-  literals, interpolated strings and `«…»` identifiers. `check-writing.py` uses it. It is a
-  copy of VCVio's `scripts/lean_lexer.py`.
-- **`test-pr-checks.py`** - Tests for the title check and the writing check
+- **`check-writing.toml`** - ArkLib's settings for the writing checker: the vocabulary page,
+  the paths it skips, where history words count, and which prose is procedural.
+- **`test-pr-checks.py`** - Tests for the title check and for ArkLib's writing settings. PolyFun
+  tests the checker itself.
 - **`pr-scope.py`** - Report what a branch contributes against its pull request base, with
   uncommitted work, merges in progress, generated-file drift, and stale references to deleted
   paths. Its `restore-generated` command restores the generated KB files that CI expects.

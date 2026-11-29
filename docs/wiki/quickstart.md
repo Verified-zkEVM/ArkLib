@@ -244,6 +244,9 @@ For a PR targeting `main`, check changed prose with:
 uv run --no-project --python 3.12 python ./scripts/check-writing.py --base origin/main
 ```
 
+The command runs PolyFun's writing checker from `.lake/packages/PolyFun`, at the revision that
+`lake-manifest.json` pins. In a fresh clone, run `lake env true` first to fetch it.
+
 For a stacked PR, use its actual base instead. The checker reads affected paragraphs, list items,
 and table cells. It suggests a review of listed vocabulary, phrasal verbs, Latin abbreviations,
 contractions, history words in reference documents, and approximate sentence lengths. Read each
