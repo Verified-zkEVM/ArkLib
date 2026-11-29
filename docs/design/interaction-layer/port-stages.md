@@ -53,56 +53,43 @@ reassociation laws `OracleVerifier.append_append_decideOn` and
 
 ## Universes
 
-The ports keep the old-layer universe placement, with one restriction in the dependent-reduction
-canary.
+The ports follow the universe policy of record D2: data lies in `Type`.
 
 - `StageChain` ([stages]) puts every statement type, oracle index type and oracle data type of a
-  chain in the computation universe `u`, as `ExecutionInterface.{u}` does. It takes
-  `ambient : OracleSpec.{u, u} ι` with `ι : Type u`, as the old-layer stage does. The old-layer
-  stage passes its input resource as `I.oracles.spec.toPFunctor : PFunctor.{u, u}`, so its query
-  domain lies in `u`.
-- Inside a chain, the oracle families have their query types in one universe `w`, because a
-  recursive occurrence of an inductive type keeps the type's universe parameters. This is a
-  choice of representation, not a consequence of P1 or P2. It does not restrict the families at a
-  chain's boundaries.
-  - `OracleFamily.liftQueries` ([liftQueries]) gives a family with query universe `wI` its queries
-    in `max wI w'`, as `ULift` of the original queries, with the same data and answers.
-  - `OracleVerifier.liftInputs` ([liftInputs]) and `OracleVerifier.liftOutputs` ([liftOutputs])
-    adapt a stage verifier with families in other query universes. `OracleVerifier.lowerOutputs`
-    ([lowerOutputs]) recovers the original family of a chain's output.
-  - The recovery laws keep the decision and the output data on the same data ([liftInputsDecide],
-    [liftInputsData], [liftOutputsData], [lowerOutputsData]). The adapters are instances of
-    `OracleVerifier.comapInputs` and `OracleVerifier.mapOutputs` ([comapInputs], [mapOutputs],
-    [comapInputsDecide]). Reading the inputs through an oracle map gives the same run after the
-    decision's bundle queries are answered from the supplied data ([comapInputsRun]). This
-    equality does not bound the queries that the map issues for each routed query. Two maps with
-    the same answers can charge differently. In the answer-only fixture, `repeated` issues two
-    source queries for each routed query and `identity` issues one, and both give the same
-    answers ([claimRow3]). A client that needs a charge bound proves it separately, for
-    example with `OracleMap.withAmbient_worstCaseCost` from #1476 in the universes it supports.
-    The stage API does not depend on the resource contracts of #1528.
-  - The binary `OracleVerifier.append` keeps independent query universes for its input, middle
-    and output families. So do the binary decision laws ([appendReject] to [appendMeasure]).
-  - The canary [wideStages] reads inputs with queries in `Type` and exports a family with queries
-    in `Type 1`. [wideDecide] states that the chain decides as the original stage on the original
-    data. [wideNarrow] continues to a stage that exports a family with queries in `Type`, which
-    leaves the chain through `lowerOutputs` ([wideNarrowRows]).
+  chain in `Type`, which is the old-layer `ExecutionInterface.{u}` at `u = 0`. It takes
+  `ambient : OracleSpec ι` with `ι : Type`.
+- A chain's oracle bundles have their queries in `Type`, as do the binary
+  `OracleVerifier.append` and its decision laws. Step 4 of the universe migration removed the
+  adapters that changed a family's query universe (`OracleFamily.liftQueries`,
+  `OracleMap.liftQueries`, `OracleMap.lowerQueries`, `OracleVerifier.liftInputs`,
+  `OracleVerifier.liftOutputs` and `OracleVerifier.lowerOutputs`) with their recovery laws.
+  - `OracleVerifier.comapInputs` and `OracleVerifier.mapOutputs` remain as general maps
+    ([comapInputs], [mapOutputs], [comapInputsDecide]). Reading the inputs through an oracle map
+    gives the same run after the decision's bundle queries are answered from the supplied data
+    ([comapInputsRun]).
+  - This equality does not bound the queries that the map issues for each routed query. Two maps
+    with the same answers can charge differently. In the answer-only fixture, `repeated` issues
+    two source queries for each routed query and `identity` issues one, and both give the same
+    answers ([claimRow3]). A client that needs a charge bound proves it separately, for example
+    with `OracleMap.withAmbient_worstCaseCost` from #1476. The stage API does not depend on the
+    resource contracts of #1528.
+  - The examples in `ArkLibTest/Interaction/Oracle/StageChain.lean` that used the adapters now
+    chain a stage that exports a Boolean family after one that reads a natural-number family,
+    with all queries in `Type`.
 - The old-layer private state lies in `u`. In the port it is part of the prover's output, whose
-  family lies in `u` ([stagesRun]).
-- The dependent-reduction canary ([depCanary]) keeps the shared, statement, witness and
-  interaction universes independent, as the old-layer canary does. There is one restriction. A
-  nonempty ambient specification lies in the interaction universe, because the prover runs in
-  `OracleComp ambient : Type u → Type u` (implementation note 18). The old-layer canary has no
-  ambient oracles, and the empty specification recovers it.
+  family lies in `Type` ([stagesRun]).
+- The dependent-reduction canary ([depCanary]) kept the shared, statement, witness and
+  interaction universes independent. Step 3 of the D2 migration removed it, because statements,
+  witnesses and moves now lie in `Type`.
 
 ## ClaimExample.lean
 
 | Old-layer assertion | Status | Where it is ported, or what remains |
 | --- | --- | --- |
 | L25 `observed` and L31 `answerProblem`, the relation over closed claims | ported | [claimClosedProblem] states the same claim-dependent witness relation over `Nat × tagged.Behavior`, a statement with arbitrary deterministic answers. [claimBridge] shows that on concrete data it is the relation [claimAnswerProblem]. |
-| L27, the unobservable tag vanishes from the closed claim | ported | [claimRow1]: the closed claims of statement 7 with the behaviors of `(7, true)` and `(7, false)` are equal. `ConcreteClaim.toClosed` is exactly this pair of the statement and `behaviorOfRealizations`. |
+| L27, the unobservable tag vanishes from the closed claim | ported | [claimRow1]: the closed claims of statement 7 with the behaviors of `(7, true)` and `(7, false)` are equal. `ConcreteClaim.toClosed` is exactly this pair of the statement and the bundle's `answer`. |
 | L37, the closed claim 7 is in the language | ported | [claimRow2Closed] at the old-layer closed-claim relation; [claimRow2] at the concrete-data relation. |
-| L46, `SemEquiv (.id tagged) repeated` | ported | [claimRow3]: under every deterministic handler of `tagged.spec`, the query-twice program and the identity embedding give the same answers. [claimLaws] adds that both oracle maps agree with the materialized data. |
+| L46, `SemEquiv (.id tagged) repeated` | ported | [claimRow3]: under every deterministic handler of `tagged.spec`, the query-twice program and the identity reindexing give the same answers. [claimLaws] adds that both oracle maps agree with the materialized data. |
 | L53, closing a substituted open claim | ported | [claimRow4] quantifies over every source index type in `Type`, every source specification, every virtual program `view : QueryImpl tagged.spec (OracleComp spec)` and every deterministic source handler. For all of these, closing the claim `(7, repeated)` after substituting `view` equals closing it with the evaluated view. [claimRow4Map] and [claimRow4Data] state the same substitution for `OracleMap.comp`, with its data map. |
 | L60, the relation cannot distinguish derivations with the same answers | ported | [claimRow5] quantifies over every source specification and two claims made of a statement and virtual programs. If the statements are equal and the answers are equal under every deterministic handler, the claims have the same membership in the old-layer closed-claim language under every handler. [claimRow5Map] states the oracle-map form through the maps' laws and [claimCongr]. |
 | L25 `ClosedClaim`, L27 `ConcreteClaim.toClosed`, L42 `VirtualOracle.ofQuery`, L55 `OpenClaim.subst` and `closeWith`, L65 `closeWith_congr` as API | removed | Removed mechanism: claims that carry behaviors or open query programs. Record D6 keeps concrete data with an oracle map (`f`, `impl` and the law tying them). It rejects the alternative "behavior only, without `f`". The rows above port each assertion these names carried, with `QueryImpl` programs and handlers. |
@@ -192,7 +179,7 @@ composition of the same two stages in `HeterogeneousAppend.lean` ([compRow3to5],
 
 | Old-layer assertion | Status | Where it is ported, or what remains |
 | --- | --- | --- |
-| L69, universe canary | ported | [depCanary]: the shared, statement, witness and interaction universes are independent. The output statement and prover output lie in the interaction universe, as in the old-layer canary. [depCanaryUse] instantiates it at `Type 3`, `Type 2`, `Type 1` and `Type 0`. The ambient restriction is recorded under Universes. |
+| L69, universe canary | retired | Removed mechanism: independent shared, statement, witness and interaction universes. [depCanary] and [depCanaryUse] kept them until step 3 of the D2 migration, which puts statements, witnesses and moves in `Type`. A family of reductions over a shared index is still a function from the index. |
 | L24 and L32, role decorations | removed | Removed mechanism: role decorations. The prover and verifier signatures assign each move to a participant. |
 | L99, `Reduction.then` over a shared index with `packAppend` outputs | removed | Removed mechanism: composition over a shared index that records the prefix path. [depComposed] composes with `Prover.append` and `Verifier.append`. Outputs are typed over the appended transcript, so `PFunctor.FreeM.Path.packAppend` is not needed. |
 | L107, the false prefix selects the `Bool` branch | ported | [depRow2]. |
@@ -309,10 +296,6 @@ composition of the same two stages in `HeterogeneousAppend.lean` ([compRow3to5],
 [echoNotFree]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L496
 [echoCheckEvidence]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L526
 [echoCheckRows]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L542
-[wideStages]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L601
-[wideDecide]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L609
-[wideNarrow]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L619
-[wideNarrowRows]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L651
 [sumStages]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L679
 [sumSteps]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L700
 [sumAccepts]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L714
@@ -320,18 +303,10 @@ composition of the same two stages in `HeterogeneousAppend.lean` ([compRow3to5],
 [coinAlmostSurely]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L820
 [coinNotOnSupport]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L832
 [coinRejectSupport]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/StageChain.lean#L839
-[liftQueries]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L81
 [comapInputs]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L124
 [mapOutputs]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L132
 [comapInputsDecide]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L141
 [comapInputsRun]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L216
-[liftInputs]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L170
-[liftOutputs]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L175
-[lowerOutputs]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L180
-[liftInputsDecide]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L186
-[liftInputsData]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L193
-[liftOutputsData]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L199
-[lowerOutputsData]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L205
 [appendReject]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L285
 [appendAccept]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L293
 [appendSupport]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/StageChain.lean#L306

@@ -28,12 +28,12 @@ updated count. -/
 abbrev ambient : OracleSpec Nat := Nat →ₒ Nat
 
 /-- One scalar input slot. -/
-@[instance_reducible] def inputs : OracleFamily.{0, 0, 0} Unit (fun _ => Nat) :=
-  ⟨fun _ => OracleInterface.instDefault⟩
+@[instance_reducible] def inputs : OracleBundle :=
+  OracleBundle.ofIndexed (fun _ : Unit => Nat) fun _ => OracleInterface.instDefault
 
 /-- One exported scalar oracle. -/
-@[instance_reducible] def exported : OracleFamily.{0, 0, 0} Unit (fun _ => Nat) :=
-  ⟨fun _ => OracleInterface.instDefault⟩
+@[instance_reducible] def exported : OracleBundle :=
+  OracleBundle.ofIndexed (fun _ : Unit => Nat) fun _ => OracleInterface.instDefault
 
 /-- The input data: the single slot holds 7. -/
 def seven : ∀ _ : Unit, Nat := fun _ => 7
@@ -71,8 +71,8 @@ with the sent value or rejects. The output data closes to `input + sent.1`. -/
 /-- Only the first coordinate of a sent pair is observable. -/
 @[reducible] def firstInterface : OracleInterface (Nat × Nat) where
   Query := Unit
-  toOC.spec := fun _ => Nat
-  toOC.impl _ := do return (← read).1
+  spec := fun _ => Nat
+  answer m _ := match m with | (sent, _) => sent
 
 /-- The prover sends one pair oracle. -/
 @[instance_reducible] def pairSend : OracleProtocol :=
@@ -83,10 +83,10 @@ abbrev pairBundle := pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩
 
 /-- Close to the input plus the observable coordinate of the sent pair. -/
 def closeMap : OracleMap pairBundle exported where
-  f x _ := (show Nat from x.1 ()) + (show Nat × Nat from x.2 (.inl ⟨⟩)).1
+  f x _ := (show Nat from x.1 ()) + (show Nat × Nat from x.2.1).1
   impl _ := do
-    let a : Nat ← (OracleMap.fst inputs (oracleMessageFamily pairSend ⟨⟨⟩, ⟨⟩⟩)).impl ⟨(), ()⟩
-    let b : Nat ← (OracleMap.snd inputs (oracleMessageFamily pairSend ⟨⟨⟩, ⟨⟩⟩)).impl ⟨.inl ⟨⟩, ()⟩
+    let a : Nat ← (OracleMap.fst inputs (oracleMessageBundle pairSend ⟨⟨⟩, ⟨⟩⟩)).impl ⟨(), ()⟩
+    let b : Nat ← (OracleMap.snd inputs (oracleMessageBundle pairSend ⟨⟨⟩, ⟨⟩⟩)).impl (.inl ())
     pure (a + b)
   law _ _ := rfl
 
@@ -97,7 +97,7 @@ def pairVerifier (accept : Bool) :
     rcases p with ⟨⟨⟩, ⟨⟩⟩
     exact OptionT.mk do
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 1))
-      let sent : Nat ← pathLift ambient inputs (s := pairSend) ⟨⟨⟩, ⟨⟩⟩ ⟨.inl ⟨⟩, ()⟩
+      let sent : Nat ← pathLift ambient inputs (s := pairSend) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 2))
       pure (if accept then some sent else none)
   outputMap _ p _ := by
@@ -124,8 +124,8 @@ def describePair (p : FreeM.Path pairSend) :
   exact List.map fun
     | ⟨.inl n, _⟩ => ("tag", n)
     | ⟨.inr (.inl ⟨_, _⟩), a⟩ => ("input", show Nat from a)
-    | ⟨.inr (.inr ⟨.inl _, _⟩), a⟩ => ("sent", show Nat from a)
-    | ⟨.inr (.inr ⟨.inr n, _⟩), _⟩ => n.elim
+    | ⟨.inr (.inr (.inl _)), a⟩ => ("sent", show Nat from a)
+    | ⟨.inr (.inr (.inr n)), _⟩ => n.elim
 
 /-- The logged run under the tag logger. -/
 def observed (accept : Bool) (old message hidden : Nat) (setup : List Nat) :=
@@ -179,7 +179,7 @@ def decisionVerifier (mode : Nat) :
     exact OptionT.mk do
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 1))
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 2))
-      let sent : Nat ← pathLift ambient inputs (s := pairSend) ⟨⟨⟩, ⟨⟩⟩ ⟨.inl ⟨⟩, ()⟩
+      let sent : Nat ← pathLift ambient inputs (s := pairSend) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       if mode = 1 then
         let _ ← liftM ((ambient + pairBundle.spec).query (.inl 17))
         pure none
@@ -258,17 +258,16 @@ theorem total_handler_faults_reject (old message hidden : Nat) :
 
 section CloseOptional
 
-universe v u q dI uι uI uJ uS wJ
+universe v
 
 /-- For the closing map `close` of any completed transcript, `Except.ok outcome` mapped by
 `Option.map close` equals `Except.ok (outcome.map close)`. This is an equation about `Except.map`
 alone and mentions no actual run. An absent verdict stays a rejection and creates no failure.
 `decision_outcomes` checks the closed output of actual runs. -/
-theorem close_optional_ok {ε : Type v} {ι : Type uι} {S : Type uS}
-    {ambient : OracleSpec.{uι, u} ι} {s : OracleProtocol.{u, q}} {T : Path s → Type u}
-    {J : Path s → Type uJ} {B : (p : Path s) → J p → Type u}
-    {inputs : OracleBundle.{u, uI, dI}}
-    {outputs : (p : Path s) → OracleFamily.{uJ, u, wJ} (J p) (B p)}
+theorem close_optional_ok {ε : Type v} {ι : Type} {S : Type}
+    {ambient : OracleSpec ι} {s : OracleProtocol} {T : Path s → Type}
+    {inputs : OracleBundle}
+    {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
     (tr : Transcript oracleSig s) (outcome : Option (T tr.path)) :
     let p := tr.path
@@ -314,7 +313,7 @@ def unitVerifier :
     rcases p with ⟨⟨⟩, ⟨⟩⟩
     exact do
       let _ ← liftM ((unitAmbient + pairBundle.spec).query (.inl 1))
-      let sent : Nat ← pathLift unitAmbient inputs (s := pairSend) ⟨⟨⟩, ⟨⟩⟩ ⟨.inl ⟨⟩, ()⟩
+      let sent : Nat ← pathLift unitAmbient inputs (s := pairSend) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       let _ ← liftM ((unitAmbient + pairBundle.spec).query (.inl 2))
       pure sent
   outputMap _ p _ := by
@@ -368,11 +367,11 @@ def readInput : OracleComp (ambient + twiceBundle.spec) Nat :=
 
 /-- Read the first scalar message oracle. -/
 def readFirst : OracleComp (ambient + twiceBundle.spec) Nat :=
-  pathLift ambient inputs (s := sendTwice) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ ⟨.inl ⟨⟩, ()⟩
+  pathLift ambient inputs (s := sendTwice) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
 
 /-- Read the second scalar message oracle. -/
 def readSecond : OracleComp (ambient + twiceBundle.spec) Nat :=
-  pathLift ambient inputs (s := sendTwice) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ ⟨.inr (.inl ⟨⟩), ()⟩
+  pathLift ambient inputs (s := sendTwice) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inr (.inl ()))
 
 /-- A verifier on `sendTwice` running a fixed decision program; its outputs are its inputs. -/
 def twiceVerifier (program : Decision) :
@@ -396,9 +395,9 @@ def describeTwice (p : FreeM.Path sendTwice) :
   exact List.map fun
     | ⟨.inl n, _⟩ => ("tag", n)
     | ⟨.inr (.inl ⟨_, _⟩), a⟩ => ("input", show Nat from a)
-    | ⟨.inr (.inr ⟨.inl _, _⟩), a⟩ => ("first", show Nat from a)
-    | ⟨.inr (.inr ⟨.inr (.inl _), _⟩), a⟩ => ("second", show Nat from a)
-    | ⟨.inr (.inr ⟨.inr (.inr n), _⟩), _⟩ => n.elim
+    | ⟨.inr (.inr (.inl _)), a⟩ => ("first", show Nat from a)
+    | ⟨.inr (.inr (.inr (.inl _))), a⟩ => ("second", show Nat from a)
+    | ⟨.inr (.inr (.inr (.inr n))), _⟩ => n.elim
 
 /-- The decision reads the first message, the input, then the second message twice. -/
 def readAll : Decision := do
@@ -484,7 +483,7 @@ def mixedVerifier :
       for t in [2, 3] do
         let _ ← liftM (OracleSpec.query (spec :=
           ambient + (pathBundle inputs mixed ⟨b, c, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
-      let sent : Nat ← pathLift ambient inputs (s := mixed) ⟨b, c, ⟨⟩, ⟨⟩⟩ ⟨.inl ⟨⟩, ()⟩
+      let sent : Nat ← pathLift ambient inputs (s := mixed) ⟨b, c, ⟨⟩, ⟨⟩⟩ (.inl ())
       for t in [6, 7] do
         let _ ← liftM (OracleSpec.query (spec :=
           ambient + (pathBundle inputs mixed ⟨b, c, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
@@ -584,7 +583,7 @@ def scheduleVerifier : OracleVerifier ambient schedule Unit (fun _ => Nat) input
     exact do
       let _ ← liftM (ambient.query 3)
       let last : Nat ← pathLift ambient inputs (s := schedule)
-        ⟨b, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩ ⟨.inr (.inl ⟨⟩), ()⟩
+        ⟨b, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩ (.inr (.inl ()))
       pure (if (show Bool from b) then last + (show Nat from view.val.2.2.1) else 0)
   outputMap _ _ _ := OracleMap.fst _ _
 
@@ -624,18 +623,18 @@ abbrev prefixBundle := pathBundle inputs single ⟨⟨⟩, ⟨⟩⟩
 
 /-- Export the input plus the prefix message. -/
 def sumExport : OracleMap prefixBundle exported where
-  f x _ := (show Nat from x.1 ()) + (show Nat from x.2 (.inl ⟨⟩))
+  f x _ := (show Nat from x.1 ()) + (show Nat from x.2.1)
   impl _ := do
-    let a : Nat ← (OracleMap.fst inputs (oracleMessageFamily single ⟨⟨⟩, ⟨⟩⟩)).impl ⟨(), ()⟩
-    let b : Nat ← (OracleMap.snd inputs (oracleMessageFamily single ⟨⟨⟩, ⟨⟩⟩)).impl ⟨.inl ⟨⟩, ()⟩
+    let a : Nat ← (OracleMap.fst inputs (oracleMessageBundle single ⟨⟨⟩, ⟨⟩⟩)).impl ⟨(), ()⟩
+    let b : Nat ← (OracleMap.snd inputs (oracleMessageBundle single ⟨⟨⟩, ⟨⟩⟩)).impl (.inl ())
     pure (a + b)
   law _ _ := rfl
 
 /-- Export the prefix message. -/
 def messageExport : OracleMap prefixBundle exported :=
-  (OracleMap.embedding (oracleMessageFamily single ⟨⟨⟩, ⟨⟩⟩)
-    (fun _ : Unit => Sum.inl PUnit.unit)).comp
-    (OracleMap.snd inputs (oracleMessageFamily single ⟨⟨⟩, ⟨⟩⟩))
+  { f := fun x _ => x.2.1
+    impl := fun q => liftM (prefixBundle.spec.query (.inr (.inl q.2)))
+    law := fun _ _ => rfl }
 
 /-- A prefix verifier with a fixed decision program and export. -/
 def prefixVerifier (program : OptionT (OracleComp (ambient + prefixBundle.spec)) Nat)
@@ -650,7 +649,7 @@ def prefixVerifier (program : OptionT (OracleComp (ambient + prefixBundle.spec))
 
 /-- The prefix decision reads its message. -/
 def readPrefix : OptionT (OracleComp (ambient + prefixBundle.spec)) Nat :=
-  liftM (pathLift ambient inputs (s := single) ⟨⟨⟩, ⟨⟩⟩ ⟨.inl ⟨⟩, ()⟩)
+  liftM (pathLift ambient inputs (s := single) ⟨⟨⟩, ⟨⟩⟩ (.inl ()))
 
 /-- The suffix bundle on the only path of `single`. -/
 abbrev suffixBundle := pathBundle exported single ⟨⟨⟩, ⟨⟩⟩
@@ -664,7 +663,7 @@ def suffixVerifier :
     exact do
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 3))
       let e : Nat ← liftM ((ambient + suffixBundle.spec).query (.inr (.inl ⟨(), ()⟩)))
-      let m : Nat ← pathLift ambient exported (s := single) ⟨⟨⟩, ⟨⟩⟩ ⟨.inl ⟨⟩, ()⟩
+      let m : Nat ← pathLift ambient exported (s := single) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       pure (stmt + e + m)
   outputMap _ p _ := OracleMap.fst _ _
 
@@ -702,9 +701,9 @@ def describeAppend (p : FreeM.Path pair) :
   exact List.map fun
     | ⟨.inl n, _⟩ => ("tag", n)
     | ⟨.inr (.inl ⟨_, _⟩), a⟩ => ("input", show Nat from a)
-    | ⟨.inr (.inr ⟨.inl _, _⟩), a⟩ => ("prefix", show Nat from a)
-    | ⟨.inr (.inr ⟨.inr (.inl _), _⟩), a⟩ => ("suffix", show Nat from a)
-    | ⟨.inr (.inr ⟨.inr (.inr n), _⟩), _⟩ => n.elim
+    | ⟨.inr (.inr (.inl _)), a⟩ => ("prefix", show Nat from a)
+    | ⟨.inr (.inr (.inr (.inl _))), a⟩ => ("suffix", show Nat from a)
+    | ⟨.inr (.inr (.inr (.inr n))), _⟩ => n.elim
 
 /-- Private output, claim with output data, decision log, final count and full trace. -/
 def appendSummary
@@ -721,10 +720,11 @@ example (secret : Nat) : appendSummary (prefixVerifier (pure 0) sumExport) secre
       [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩, ⟨.inl 3, (3 : Nat)⟩]) := by
   kernel_rfl
 
-/-! Additional QueryBounds execution coverage: the input is an `OracleFamily` slot. Composition is
-`OracleVerifier.append`. The prefix reads its message and exports it; the suffix's export query
-reads the prefix message again. The log keeps the repeat: `[prefix 1, tag 3, prefix 1, suffix 2]`,
-the claim is `1 + 1 + 2 = 4` and the private output is 3. -/
+/-! Additional QueryBounds execution coverage: the input is a slot of an indexed bundle.
+Composition is `OracleVerifier.append`. The prefix reads its message and exports it; the suffix's
+export query reads the prefix message again. The log keeps the repeat:
+`[prefix 1, tag 3, prefix 1, suffix 2]`, the claim is `1 + 1 + 2 = 4` and the private output is 3.
+-/
 example : appendSummary (prefixVerifier readPrefix messageExport) 3 =
     pure (3, some (4, 1), [("prefix", 1), ("tag", 3), ("prefix", 1), ("suffix", 2)], 3,
       [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩, ⟨.inl 3, (3 : Nat)⟩]) := rfl
@@ -738,7 +738,7 @@ run_cmd do
         log == [("tag", 3), ("input", 7), ("prefix", 1), ("suffix", 2)] do
       throwError "the composed counter execution is wrong: {log}"
 
-/-- Realizations of the prefix bundle: input 7 and message 1. -/
+/-- Data of the prefix bundle: input 7 and message 1. -/
 def prefixData : prefixBundle.Data :=
   (seven, oracleMessages single ⟨(1 : Nat), ⟨⟩⟩)
 
@@ -753,8 +753,8 @@ def answerPrefix : QueryImpl prefixBundle.spec Id :=
 def nameEntry : (z : (i : prefixBundle.spec.Domain) × prefixBundle.spec.Range i) →
     String × Nat
   | ⟨.inl ⟨_, _⟩, a⟩ => ("input", show Nat from a)
-  | ⟨.inr ⟨.inl _, _⟩, a⟩ => ("prefix", show Nat from a)
-  | ⟨.inr ⟨.inr n, _⟩, _⟩ => n.elim
+  | ⟨.inr (.inl _), a⟩ => ("prefix", show Nat from a)
+  | ⟨.inr (.inr n), _⟩ => n.elim
 
 /-! Logging after substitution records both raw requests and answers of one exported query. -/
 example : (fun z => (z.1, z.2.map nameEntry)) (simulateQ answerPrefix
@@ -908,25 +908,23 @@ example (input : Nat) : loggedObserved input = observed input := by
     simulateQ noQueries (composite.run () (fun _ => input) (prover input)) at h
   dsimp only [loggedObserved, observed]
   exact congrArg (fun (obs : Outcome oracleSig combined (fun _ => Nat)
-    (OracleVerifier.Output finalStmt finalData)) =>
+    (OracleVerifier.Output finalStmt fun p => finalFamily p)) =>
       ((Transcript.path obs.1).1, obs.2.1,
     obs.2.2.map (readClaim (Transcript.path obs.1)))) h
 
 end Interaction.DependentRoutingTests
 
 
-universe uS wJ v
+universe v
 
-/-- Log erasure permits large input statements and output query types in a lawful target monad.
-The input queries stay small because the decision log returns them. -/
-example {ι I : Type} {S : Type uS} {ambient : OracleSpec ι} {s : OracleProtocol}
-    {T : FreeM.Path s → Type} {A : I → Type} {J : FreeM.Path s → Type}
-    {B : (p : FreeM.Path s) → J p → Type} {inputs : OracleFamily.{0, 0, 0} I A}
-    {outputs : (p : FreeM.Path s) → OracleFamily.{0, 0, wJ} (J p) (B p)}
+/-- Log erasure holds in a lawful target monad with any result universe. -/
+example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
+    {T : FreeM.Path s → Type} {inputs : OracleBundle}
+    {outputs : FreeM.Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type} {m : Type → Type v} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient s S T inputs outputs)
     (handler : QueryImpl (ambient + challengeSpec oracleSig s) m) (stmt : S)
-    (data : ∀ i, A i) (prover : Prover oracleSig ambient s Out) :
+    (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     Sigma.fst <$> simulateQ handler (V.runWithLog stmt data prover) =
       simulateQ handler (V.run stmt data prover) :=
   OracleVerifier.simulateQ_runWithLog_erase V handler stmt data prover
@@ -1057,9 +1055,9 @@ def twoOracleVerifier :
   decide _ p _ := by
     rcases p with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact do
-      let a : Nat ← pathLift ambient inputs (s := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ ⟨.inl ⟨⟩, ()⟩
-      let b : Nat ← pathLift ambient inputs (s := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ ⟨.inl ⟨⟩, ()⟩
-      let c : Nat ← pathLift ambient inputs (s := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ ⟨.inr (.inl ⟨⟩), ()⟩
+      let a : Nat ← pathLift ambient inputs (s := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
+      let b : Nat ← pathLift ambient inputs (s := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
+      let c : Nat ← pathLift ambient inputs (s := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inr (.inl ()))
       pure (a + b + c)
   outputMap _ _ _ := OracleMap.fst _ _
 
@@ -1144,8 +1142,8 @@ theorem decisionEntry_isSent :
 verdict. -/
 theorem queries_by_move_source_log_contract :
     twoOracleQueriesByMove.decisionQueries.snd =
-      [⟨.inr ⟨.inl ⟨⟩, ()⟩, (1 : Nat)⟩, ⟨.inr ⟨.inl ⟨⟩, ()⟩, (1 : Nat)⟩,
-        ⟨.inr ⟨.inr (.inl ⟨⟩), ()⟩, (2 : Nat)⟩] ∧
+      [⟨.inr (.inl ()), (1 : Nat)⟩, ⟨.inr (.inl ()), (1 : Nat)⟩,
+        ⟨.inr (.inr (.inl ())), (2 : Nat)⟩] ∧
     twoOracleQueriesByMove.outcome.2.1 = 3 ∧
       twoOracleQueriesByMove.outcome.2.2.map (·.1) = some 4 := by
   constructor
@@ -1161,61 +1159,13 @@ example : OracleVerifier.QueriesByMove.toLog <$>
 
 end Interaction.LoggedExecutionTests
 
-universe uQuery uInput uData
-
-/-- The ambient queries by move keep the parent verifier's independent bundle universes. -/
-example {ι : Type} {S : Type uS} {ambient : OracleSpec ι}
-    {s : OracleProtocol.{0, uQuery}} {T J : FreeM.Path s → Type}
-    {B : (p : FreeM.Path s) → J p → Type} {inputs : OracleBundle.{0, uInput, uData}}
-    {outputs : (p : FreeM.Path s) → OracleFamily.{0, 0, wJ} (J p) (B p)}
+/-- Forgetting the ambient queries by move recovers the parent verifier's run. -/
+example {ι : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : OracleProtocol} {T : FreeM.Path s → Type}
+    {inputs : OracleBundle}
+    {outputs : FreeM.Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
     (prover : Prover oracleSig ambient s Out) :
     OracleVerifier.AmbientQueriesByMove.outcome <$> V.runWithAmbientQueriesByMove stmt data prover =
       V.run stmt data prover := V.map_fst_runWithAmbientQueriesByMove stmt data prover
-
-namespace Interaction.LoggedExecutionTests
-
-/-- A small oracle message has genuinely larger query indices. -/
-@[reducible] def liftedQueries : OracleInterface.{0, 1} Nat where
-  Query := ULift.{1, 0} Unit
-  toOC.spec _ := Nat
-  toOC.impl _ := do return (← read)
-
-/-- Attach the larger query interface to an actual small-move oracle node. -/
-@[instance_reducible] def liftedNode : OracleProtocol.{0, 1} :=
-  .liftBind (.oracle Nat liftedQueries) (fun _ => .pure ⟨⟩)
-
-/-- The final decision queries the actual large-index oracle sent by the prover. -/
-def liftedVerifier : OracleVerifier ambient liftedNode Unit (fun _ => Nat) inputs
-    (fun _ => exported) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
-    exact do
-      let sent : Nat ← pathLift ambient inputs (s := liftedNode) ⟨⟨⟩, ⟨⟩⟩ ⟨.inl ⟨⟩, ⟨()⟩⟩
-      pure sent
-  outputMap _ _ _ := OracleMap.fst _ _
-
-/-- No receiver node occurs in this larger-query protocol. -/
-def liftedDraw : QueryImpl (challengeSpec oracleSig liftedNode) Id
-  | ⟨.inl _, h⟩ => nomatch h
-  | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
-
-/-- The ambient queries by move of a run with a genuinely larger-query oracle node, without
-bundle query indices. -/
-def liftedQueriesByMove : OracleVerifier.AmbientQueriesByMove liftedVerifier (fun _ => Nat) :=
-  simulateQ (show QueryImpl (ambient + challengeSpec oracleSig liftedNode) Id from
-    fun q => match q with | .inl n => n | .inr c => liftedDraw c)
-    (liftedVerifier.runWithAmbientQueriesByMove () seven (pure ⟨(17 : Nat), pure 23⟩))
-
-/-- The same larger-query run returns its oracle message, its private output and the partial
-transcript at the decision entry. -/
-theorem lifted_queries_by_move_contract : liftedQueriesByMove.outcome.2.1 = 23 ∧
-    liftedQueriesByMove.outcome.2.2.map (·.1) = some 17 ∧
-    liftedQueriesByMove.decision.before =
-      (some ⟨(17 : Nat), none⟩ : PartialTranscript oracleSig liftedNode) := by
-  constructor
-  · kernel_rfl
-  · constructor <;> kernel_rfl
-
-end Interaction.LoggedExecutionTests

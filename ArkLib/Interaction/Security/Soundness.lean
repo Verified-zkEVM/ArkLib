@@ -19,7 +19,7 @@ uses discrete outcomes, so every event is measurable.
 
 @[expose] public section
 
-universe v v' uS uI dI wJ
+universe v v'
 
 namespace Interaction
 open PFunctor FreeM OracleComp Oracle
@@ -30,7 +30,7 @@ open scoped ENNReal
 The verdict's claim type may depend on a public context read from the outcome, such as the
 shape path of the run; the output language is judged at that context.
 -/
-def soundness {S Obs Ctx : Type*} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
+def soundness {S Obs Ctx : Type} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : StatementProblem S) (output : Problem T)
     (context : Obs → Ctx) (verdict : (obs : Obs) → Option (T.Claim (context obs)))
     (ε : ℝ≥0∞) : Prop :=
@@ -42,7 +42,7 @@ def soundness {S Obs Ctx : Type*} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
 /-- Soundness of a plain run interpreted in an arbitrary distribution monad.
 Ambient failure contributes no mass to the accepting event. -/
 def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
-    {ι : Type} {S : Type uS} {ambient : OracleSpec ι} {s : Protocol}
+    {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainSig s) α → m α)
@@ -55,7 +55,7 @@ def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m
 
 /-- Interpret the whole run with a query handler. -/
 abbrev Verifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
-    {ι : Type} {S : Type uS} {ambient : OracleSpec ι} {s : Protocol}
+    {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
     (handler : QueryImpl (ambient + challengeSpec plainSig s) m)
@@ -65,7 +65,7 @@ abbrev Verifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics
 /-- A plain decision has positive probability of accepting an output in the language. -/
 def Verifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
     [Monad m] [Monad n] [EvalDistSemantics n]
-    {ι : Type} {S : Type uS} {ambient : OracleSpec ι} {s : Protocol}
+    {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T) (impl : QueryImpl ambient m)
     (run : {α : Type} → m α → n α) (langOut : (p : Path s) → T p → Prop)
@@ -76,7 +76,7 @@ def Verifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
 
 /-- Interpret the decision without an additional execution map. -/
 def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
-    {ι : Type} {S : Type uS} {ambient : OracleSpec ι} {s : Protocol}
+    {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T) (impl : QueryImpl ambient m)
     (langOut : (p : Path s) → T p → Prop)
@@ -85,16 +85,15 @@ def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemant
 
 /-- Soundness of an oracle run interpreted in an arbitrary distribution monad, with the output
 oracle data read from the verifier's output map. The input is any oracle bundle, as in
-`OracleVerifier.run`; an oracle family enters through its coercion to a bundle. -/
+`OracleVerifier.run`. An indexed family of oracles enters as `OracleBundle.ofIndexed A O`. -/
 def OracleVerifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
-    {ι : Type} {S : Type uS} {ambient : OracleSpec ι} {s : OracleProtocol}
-    {T : Path s → Type} {J : Path s → Type}
-    {B : (p : Path s) → J p → Type} {inputs : OracleBundle.{0, uI, dI}}
-    {outputs : (p : Path s) → OracleFamily.{0, 0, wJ} (J p) (B p)}
+    {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
+    {T : Path s → Type} {inputs : OracleBundle}
+    {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
     (run : {α : Type} → OracleComp (ambient + challengeSpec oracleSig s) α → m α)
     (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T B))
+    (output : PathProblem s (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) : Prop :=
   ∀ (Out : Transcript oracleSig s → Type) stmt,
     input.admissible () stmt → ¬ input.language () stmt →
@@ -104,14 +103,13 @@ def OracleVerifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSeman
 
 /-- Interpret the whole run with a query handler. -/
 abbrev OracleVerifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
-    {ι : Type} {S : Type uS} {ambient : OracleSpec ι} {s : OracleProtocol}
-    {T : Path s → Type} {J : Path s → Type}
-    {B : (p : Path s) → J p → Type} {inputs : OracleBundle.{0, uI, dI}}
-    {outputs : (p : Path s) → OracleFamily.{0, 0, wJ} (J p) (B p)}
+    {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
+    {T : Path s → Type} {inputs : OracleBundle}
+    {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
     (handler : QueryImpl (ambient + challengeSpec oracleSig s) m)
     (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T B))
+    (output : PathProblem s (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing (simulateQ handler) input output ε
 
@@ -119,13 +117,13 @@ abbrev OracleVerifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSem
 using the input data and the transcript's oracle messages to answer bundle queries. -/
 def OracleVerifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
     [Monad m] [Monad n] [EvalDistSemantics n]
-    {ι : Type} {S : Type uS} {ambient : OracleSpec ι} {s : OracleProtocol}
-    {T : Path s → Type} {J : Path s → Type}
-    {B : (p : Path s) → J p → Type} {inputs : OracleBundle.{0, uI, dI}}
-    {outputs : (p : Path s) → OracleFamily.{0, 0, wJ} (J p) (B p)}
+    {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
+    {T : Path s → Type} {inputs : OracleBundle}
+    {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs) (impl : QueryImpl ambient m)
     (run : {α : Type} → m α → n α)
-    (langOut : (p : Path s) → OracleVerifier.Output T B p → Prop) (stmt : S × inputs.Data)
+    (langOut : (p : Path s) → OracleVerifier.Output T outputs p → Prop)
+    (stmt : S × inputs.Data)
     (tr : Transcript oracleSig s) : Prop :=
   let p := tr.path
   let view := toView s tr
@@ -138,19 +136,18 @@ def OracleVerifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type
 
 /-- Interpret the decision without an additional execution map. -/
 def OracleVerifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
-    {ι : Type} {S : Type uS} {ambient : OracleSpec ι} {s : OracleProtocol}
-    {T : Path s → Type} {J : Path s → Type}
-    {B : (p : Path s) → J p → Type} {inputs : OracleBundle.{0, uI, dI}}
-    {outputs : (p : Path s) → OracleFamily.{0, 0, wJ} (J p) (B p)}
+    {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
+    {T : Path s → Type} {inputs : OracleBundle}
+    {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs) (impl : QueryImpl ambient m)
-    (langOut : (p : Path s) → OracleVerifier.Output T B p → Prop) (stmt : S × inputs.Data)
+    (langOut : (p : Path s) → OracleVerifier.Output T outputs p → Prop)
+    (stmt : S × inputs.Data)
     (tr : Transcript oracleSig s) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) langOut stmt tr
 
 /-- Classical soundness uses the full class of focal strategies, including private continuations.
-The output language is indexed by the shape path of the run. The input statement may lie in any
-universe. -/
-abbrev Verifier.soundness {ι σ : Type} {S : Type uS} {ambient : OracleSpec ι}
+The output language is indexed by the shape path of the run. -/
+abbrev Verifier.soundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -162,7 +159,7 @@ abbrev Verifier.soundness {ι σ : Type} {S : Type uS} {ambient : OracleSpec ι}
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
 /-- Classical soundness specializes the whole-computation experiment interface. -/
-theorem Verifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type uS} {ambient : OracleSpec ι}
+theorem Verifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -187,38 +184,36 @@ theorem Verifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type uS} {ambi
 
 /-- Classical oracle soundness uses the full class of focal strategies over the oracle protocol,
 with the input oracle data supplied to the run. -/
-abbrev OracleVerifier.soundness {ι σ : Type} {S : Type uS} {ambient : OracleSpec ι}
-    {s : OracleProtocol} {T : Path s → Type} {J : Path s → Type}
-    {B : (p : Path s) → J p → Type} {inputs : OracleBundle.{0, uI, dI}}
-    {outputs : (p : Path s) → OracleFamily.{0, 0, wJ} (J p) (B p)}
+abbrev OracleVerifier.soundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
+    {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T B))
+    (output : PathProblem s (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) : Prop :=
   ∀ Out : Transcript oracleSig s → Type,
-  letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T B)) := ⊤
+  letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
   Interaction.soundness (V.classicalModel (Out := Out) init impl challenges) input output
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
 /-- Classical soundness specializes the whole-computation experiment interface. -/
-theorem OracleVerifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type uS}
+theorem OracleVerifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι}
-    {s : OracleProtocol} {T : Path s → Type} {J : Path s → Type}
-    {B : (p : Path s) → J p → Type} {inputs : OracleBundle.{0, uI, dI}}
-    {outputs : (p : Path s) → OracleFamily.{0, 0, wJ} (J p) (B p)}
+    {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
+    {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T B)) (ε : ℝ≥0∞) :
+    (output : PathProblem s (OracleVerifier.Output T outputs)) (ε : ℝ≥0∞) :
     V.soundness init impl challenges input output ε ↔
       V.soundnessUsing (experiment init impl challenges) input output ε := by
   unfold OracleVerifier.soundness OracleVerifier.soundnessUsing Interaction.soundness
   apply forall_congr'
   intro Out
-  let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T B)) := ⊤
+  let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
   apply forall_congr'
   intro stmt
   apply forall_congr'

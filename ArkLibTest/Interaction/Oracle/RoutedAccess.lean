@@ -18,7 +18,6 @@ never reaches the suffix oracle. Both routed reads of the export name the same p
 open PFunctor PFunctor.FreeM Interaction Interaction.Oracle Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
-universe uI uD wI wJ
 
 namespace Interaction.RoutedAccessTests
 
@@ -26,8 +25,8 @@ namespace Interaction.RoutedAccessTests
 abbrev ambient : OracleSpec Nat := Nat →ₒ Nat
 
 /-- No input oracles; also the empty output family. -/
-def none' : OracleFamily PEmpty (fun i => PEmpty.elim i) :=
-  ⟨fun i => i.elim⟩
+@[instance_reducible] def none' : OracleBundle :=
+  OracleBundle.ofIndexed (fun i : PEmpty => PEmpty.elim i) fun i => i.elim
 
 /-- The empty input data. -/
 def noData : ∀ i : PEmpty, PEmpty.elim i := fun i => i.elim
@@ -46,8 +45,8 @@ abbrev singlePath : Path single := ⟨⟨⟩, ⟨⟩⟩
 abbrev combinedPath : Path combined := ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
 
 /-- One exported scalar oracle. -/
-def exported : OracleFamily Unit (fun _ => Nat) :=
-  ⟨fun _ => OracleInterface.instDefault⟩
+def exported : OracleBundle :=
+  OracleBundle.ofIndexed (fun _ : Unit => Nat) fun _ => OracleInterface.instDefault
 
 /-- The prefix decision bundle. -/
 abbrev prefixBundle := pathBundle none' single singlePath
@@ -60,10 +59,10 @@ abbrev rawBundle := pathBundle none' combined combinedPath
 
 /-- Export twice the prefix message, reading the same prefix oracle twice. -/
 def view : OracleMap prefixBundle exported where
-  f x _ := (show Nat from x.2 (.inl ⟨⟩)) + (show Nat from x.2 (.inl ⟨⟩))
+  f x _ := (show Nat from x.2.1) + (show Nat from x.2.1)
   impl _ := do
-    let left : Nat ← liftM (prefixBundle.spec.query (.inr ⟨.inl ⟨⟩, ()⟩))
-    let right : Nat ← liftM (prefixBundle.spec.query (.inr ⟨.inl ⟨⟩, ()⟩))
+    let left : Nat ← liftM (prefixBundle.spec.query (.inr (.inl ())))
+    let right : Nat ← liftM (prefixBundle.spec.query (.inr (.inl ())))
     pure (left + right)
   law _ _ := by
     simp only [simulateQ_bind]
@@ -80,11 +79,11 @@ def prefixVerifier :
 /-- The suffix decision program: read the export, then the suffix's own oracle, and add. -/
 def suffixProgram : OracleComp (ambient + suffixBundle.spec) Nat := do
   let old : Nat ← liftM ((ambient + suffixBundle.spec).query (.inr (.inl ⟨(), ()⟩)))
-  let fresh : Nat ← liftM ((ambient + suffixBundle.spec).query (.inr (.inr ⟨.inl ⟨⟩, ()⟩)))
+  let fresh : Nat ← liftM ((ambient + suffixBundle.spec).query (.inr (.inr (.inl ()))))
   pure (old + fresh)
 
 /-- The empty output map. -/
-def noOutput (In : OracleBundle.{0, uI, uD}) : OracleMap In none' where
+def noOutput (In : OracleBundle) : OracleMap In none' where
   f _ i := i.elim
   impl q := q.1.elim
   law _ q := q.1.elim
@@ -116,10 +115,10 @@ def prover (a b : Nat) : Prover oracleSig ambient combined (fun _ => Nat) :=
       pure ⟨second, pure (first + second)⟩))
 
 /-- The query to the prefix oracle in the composed bundle. -/
-abbrev prefixSlot : rawBundle.spec.Domain := (.inr ⟨.inl ⟨⟩, ()⟩)
+abbrev prefixSlot : rawBundle.spec.Domain := (.inr (.inl ()))
 
 /-- The query to the suffix oracle in the composed bundle. -/
-abbrev suffixSlot : rawBundle.spec.Domain := (.inr ⟨.inr (.inl ⟨⟩), ()⟩)
+abbrev suffixSlot : rawBundle.spec.Domain := (.inr (.inr (.inl ())))
 
 /-- The prefix and suffix queries name distinct sent oracles. -/
 theorem prefixSlot_ne_suffixSlot : prefixSlot ≠ suffixSlot := by
@@ -147,7 +146,7 @@ example (v : View combined combinedPath) :
       pure (left + right)) := rfl
 
 example (v : View combined combinedPath) :
-    (OracleVerifier.suffixRoute prefixVerifier () combinedPath v).impl (.inr ⟨.inl ⟨⟩, ()⟩) =
+    (OracleVerifier.suffixRoute prefixVerifier () combinedPath v).impl (.inr (.inl ())) =
       (liftM (rawBundle.spec.query suffixSlot) : OracleComp rawBundle.spec Nat) := rfl
 
 example : prefixSlot ≠ suffixSlot := prefixSlot_ne_suffixSlot
@@ -163,18 +162,18 @@ abbrev prefixRoute :=
 -- oracle, never the suffix oracle. The budget clause of the old-layer row is moot.
 example :
     (PEmpty ⊕ OracleMessageIndex single (Path.split single (fun _ => single) combinedPath).1) =
-    (PEmpty.{1} ⊕ (PUnit.{1} ⊕ PEmpty.{1})) := rfl
+    (PEmpty.{1} ⊕ (Unit ⊕ PEmpty.{1})) := rfl
 
 example : True := by
   fail_if_success
-    have _ : prefixBundle.spec.Domain := (.inr ⟨.inr (.inl ⟨⟩), ()⟩)
+    have _ : prefixBundle.spec.Domain := (.inr (.inr (.inl ())))
   trivial
 
 /-- Routing any prefix decision excludes the suffix oracle query. -/
 theorem future_rejected {α : Type} (program : OracleComp (ambient + prefixBundle.spec) α) :
     AllQueriesSatisfy (simulateQ prefixRoute program) (· ≠ .inr suffixSlot) := by
   refine (allQueriesSatisfy_of_forall (fun _ => True.intro) program).simulateQ fun q _ => ?_
-  rcases q with q | (⟨i, q⟩ | ⟨⟨⟩ | i, q⟩)
+  rcases q with q | (⟨i, q⟩ | (q | i))
   · exact (allQueriesSatisfy_query_iff _ _).mpr Sum.inl_ne_inr
   · exact i.elim
   · cases q
@@ -197,9 +196,9 @@ def tagHandler : QueryImpl (ambient + challengeSpec oracleSig combined) Id
   | .inr ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
   | .inr ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
 
-/-- The composed run under `tagHandler`, with independent input index and query universes. -/
-def observed.{vI, qI, qJ} (a b : Nat) :=
-  simulateQ tagHandler (composed.{vI, qI, 0, qJ}.run () noData (prover a b))
+/-- The composed run under `tagHandler`, with input indices and queries in `Type`. -/
+def observed (a b : Nat) :=
+  simulateQ tagHandler (composed.run () noData (prover a b))
 
 -- Additional oracle message checks beside the produced partial-transcript assertions in
 -- LoggedExecution. For all tags `a` and `b`, the composed
@@ -207,8 +206,8 @@ def observed.{vI, qI, qJ} (a b : Nat) :=
 -- prefix transcript `⟨a⟩` and the suffix transcript `⟨b⟩`. Splitting its oracle messages gives
 -- the prefix oracle message `a` (row 9) and the suffix oracle message `b` (row 10).
 example (a b : Nat) :
-    ((observed.{uI, wI, wJ} a b).1, (observed.{uI, wI, wJ} a b).2.1,
-      (observed.{uI, wI, wJ} a b).2.2.map Prod.fst) =
+    ((observed a b).1, (observed a b).2.1,
+      (observed a b).2.2.map Prod.fst) =
     (Transcript.append (l := oracleSig) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩, a + b,
       some (a + a + b)) := by
   unfold observed composed
@@ -219,35 +218,34 @@ example (a b : Nat) :=
   splitOracleMessages_oracleMessages single (fun _ => single)
     (⟨a, ⟨⟩⟩ : Transcript oracleSig single) (⟨b, ⟨⟩⟩ : Transcript oracleSig single)
 
-example (a b : Nat) : (splitOracleMessages single (fun _ => single) combinedPath).f
+example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
     (oracleMessages combined
-      (Transcript.append (l := oracleSig) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩))
-    (.inl (.inl ⟨⟩)) = a := rfl
+      (Transcript.append (l := oracleSig) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩))).1.1 = a :=
+  rfl
 
-example (a b : Nat) : (splitOracleMessages single (fun _ => single) combinedPath).f
+example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
     (oracleMessages combined
-      (Transcript.append (l := oracleSig) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩))
-    (.inr (.inl ⟨⟩)) = b := rfl
+      (Transcript.append (l := oracleSig) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩))).2.1 = b :=
+  rfl
 
--- The full decision log fixes input indices and queries to `Type`; output queries stay
--- independent. See interaction rebuild implementation note 18.
+-- The full decision log takes its data in `Type`. See interaction rebuild implementation note 18.
 /-- Private output, verdict and every raw decision query of the composed logged run. -/
-def loggedSummary.{qJ} (a b : Nat) :
+def loggedSummary (a b : Nat) :
     Nat × Option Nat × QueryLog (ambient + rawBundle.spec) :=
   let result := simulateQ tagHandler
-    (composed.{0, 0, 0, qJ}.runWithLog () noData (prover a b))
+    (composed.runWithLog () noData (prover a b))
   (result.1.2.1, result.1.2.2.map Prod.fst, result.2.2)
 
 /-- One exported query expands into two separately recorded prefix reads, then the suffix read.
 The same run keeps the private sum and accepts with the doubled prefix plus the suffix. -/
 theorem loggedSummary_eq (a b : Nat) :
-    loggedSummary.{wJ} a b =
+    loggedSummary a b =
       (a + b, some (a + a + b),
         [⟨.inr prefixSlot, a⟩, ⟨.inr prefixSlot, a⟩, ⟨.inr suffixSlot, b⟩]) := by
   kernel_rfl
 
 /-- Prefix value one and suffix value two recover the concrete repeated-read outcome. -/
-example : loggedSummary.{0} 1 2 =
+example : loggedSummary 1 2 =
     (3, some 4,
       [⟨.inr prefixSlot, (1 : Nat)⟩, ⟨.inr prefixSlot, (1 : Nat)⟩,
         ⟨.inr suffixSlot, (2 : Nat)⟩]) :=
@@ -255,7 +253,7 @@ example : loggedSummary.{0} 1 2 =
 
 /-- The composed verifier's queries by move for the same tag-answering execution. -/
 def composedQueriesByMove (a b : Nat) :
-    OracleVerifier.QueriesByMove composed.{0, 0, 0, 0} (fun _ => Nat) :=
+    OracleVerifier.QueriesByMove composed (fun _ => Nat) :=
   simulateQ tagHandler (composed.runWithQueriesByMove () noData (prover a b))
 
 /-- The queries-by-move result records the same raw decision queries as the logged run: two reads
@@ -267,7 +265,7 @@ theorem composed_decisionQueries (a b : Nat) :
 
 /-- A raw query has its node name among the nodes of the available bundle at the decision entry. -/
 def rawAvailable (a b : Nat) (q : rawBundle.spec.Domain) : Prop :=
-  ∃ i : ((composedQueriesByMove a b).decision.availableContext none').Index,
+  ∃ i : ((composedQueriesByMove a b).decision.availableContext none').Query,
     PartialTranscript.queryNode none' (composedQueriesByMove a b).decision.before i =
       PartialTranscript.queryNode none'
         (PartialTranscript.ofTranscript (l := oracleSig) combined ⟨a, b, ⟨⟩⟩) q

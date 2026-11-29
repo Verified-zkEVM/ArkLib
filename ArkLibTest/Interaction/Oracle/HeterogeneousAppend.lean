@@ -23,7 +23,6 @@ open PFunctor PFunctor.FreeM Interaction Interaction.Oracle Interaction.TwoParty
 open Interaction.LoggedExecutionTests (inputs)
 open Interaction.DependentRoutingTests (done)
 
-universe uX dX
 
 namespace Interaction.HeterogeneousAppendTests
 
@@ -31,11 +30,11 @@ namespace Interaction.HeterogeneousAppendTests
 abbrev ambient : OracleSpec Nat := Nat →ₒ Unit
 
 /-- A distinct scalar Boolean oracle. -/
-def booleans : OracleFamily.{0, 0, 0} Unit (fun _ => Bool) :=
-  ⟨fun _ => OracleInterface.instDefault⟩
+def booleans : OracleBundle :=
+  OracleBundle.ofIndexed (fun _ : Unit => Bool) fun _ => OracleInterface.instDefault
 
 /-- Export the scalar input plus 11, next to any message bundle. -/
-def addEleven (messages : OracleBundle.{0, uX, dX}) :
+def addEleven (messages : OracleBundle) :
     OracleMap (OracleBundle.sum inputs messages) inputs where
   f x _ := (show Nat from x.1 ()) + 11
   impl _ := do
@@ -46,7 +45,7 @@ def addEleven (messages : OracleBundle.{0, uX, dX}) :
     rfl
 
 /-- Export the parity of the scalar input, next to any message bundle. -/
-def isEven (messages : OracleBundle.{0, uX, dX}) :
+def isEven (messages : OracleBundle) :
     OracleMap (OracleBundle.sum inputs messages) booleans where
   f x _ := (show Nat from x.1 ()) % 2 == 0
   impl _ := do
@@ -64,7 +63,7 @@ def firstVerifier (accept : Bool) :
     let old : Nat ← liftM ((ambient + (pathBundle inputs done p).spec).query
       (.inr (.inl ⟨(), ()⟩)))
     pure (if accept then some (old % 2 == 0) else none)
-  outputMap _ p _ := addEleven (oracleMessageFamily done p)
+  outputMap _ p _ := addEleven (oracleMessageBundle done p)
 
 /-- The second message type depends on the first message. -/
 def branchNext : Bool → OracleProtocol
@@ -90,7 +89,7 @@ def secondVerifier :
       ((ambient + (pathBundle inputs branchProtocol p).spec).query
         (.inr (.inl ⟨(), ()⟩)))
     pure (messageValue p + value)
-  outputMap _ p _ := isEven (oracleMessageFamily branchProtocol p)
+  outputMap _ p _ := isEven (oracleMessageBundle branchProtocol p)
 
 /-- The interaction-free prefix followed by the branching suffix. -/
 abbrev composedProtocol : OracleProtocol := done.append (fun _ => branchProtocol)

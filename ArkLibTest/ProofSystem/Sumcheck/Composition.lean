@@ -28,17 +28,15 @@ open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction
 
 section UnequalUniverses
 
-variable (clientAmbient : OracleSpec Unit) {I : Type 1} {A : I → Type}
-  (inputs : OracleFamily.{1, 0, 1} I A)
-  {J : Type} {B : J → Type} (outputs : OracleFamily.{0, 0, 1} J B)
-  (check : Type 1 → (Spec.SingleRound.pSpec ℕ 1).Challenges →
+variable (clientAmbient : OracleSpec Unit) (inputs : OracleBundle) (outputs : OracleBundle)
+  (check : ℕ → (Spec.SingleRound.pSpec ℕ 1).Challenges →
     OptionT (OracleComp [(Spec.SingleRound.pSpec ℕ 1).Message]ₒ) ℕ)
-  (out : Type 1 → (p : Path (round ℕ 1)) → View (round ℕ 1) p →
-    OracleMap (pathBundle inputs (round ℕ 1) p) (OracleBundle.ofFamily outputs))
+  (out : ℕ → (p : Path (round ℕ 1)) → View (round ℕ 1) p →
+    OracleMap (pathBundle inputs (round ℕ 1) p) outputs)
 
-/-- A large input statement and bundle queries can produce a small round output. -/
-def largeInputVerifier :
-    OracleVerifier clientAmbient (round ℕ 1) (Type 1) (fun _ => ℕ) inputs
+/-- Input bundle queries in `Type` pass through the round verifier. -/
+def largeQueryVerifier :
+    OracleVerifier clientAmbient (round ℕ 1) ℕ (fun _ => ℕ) inputs
       (fun _ => outputs) :=
   checkVerifier clientAmbient inputs check out
 
@@ -61,7 +59,7 @@ theorem projection_bilinear :
 
 /-- A projected query at `x` is answered from `bilinear` with `5 + 8 x`. -/
 theorem projection_answer (x : K) :
-    simulateQ ((Spec.polynomialFamily K 2 1).behaviorOfRealizations fun _ => bilinear)
+    simulateQ ((Spec.polynomialFamily K 2 1).answer fun _ => bilinear)
       ((projectionMap K 1 2 D₂ 0 ⟨1, Fin.elim0⟩).impl ⟨(), x⟩) = 5 + 8 * x :=
   (simulateQ_projectionMap 0 ⟨1, Fin.elim0⟩ (fun _ => bilinear) x).trans (projected_eval x)
 

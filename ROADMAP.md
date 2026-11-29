@@ -18,15 +18,16 @@ The legacy layer is sorry-free and reasonably stable. Every protocol and commitm
 [Complete](#complete) is formalized in it, with sequential composition, context lifting
 (`liftContext`, in [`OracleReduction/LiftContext/`](ArkLib/OracleReduction/LiftContext/)) and
 the [legacy security notions](#framework). The interaction layer is not yet ready to replace it:
-it has generic execution, composition and security theory, and one protocol, Sum-check
-([`ProofSystem/Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)).
+it has generic execution, composition, context lifting and security theory, and one protocol,
+Sum-check ([`ProofSystem/Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)).
 
 Developing the interaction layer is now the project's priority. The migration has three stages.
 
 1. **Feature parity.** Give the interaction layer every framework feature that the legacy
-   protocols use. For example, lifting a reduction into a larger context
-   (`OracleReduction/LiftContext/`) has no interaction-layer counterpart yet. The
-   [design roadmap](docs/design/05-roadmap.md) sequences this work.
+   protocols use. Context lifting now has a counterpart
+   ([`Interaction/LiftContext.lean`](ArkLib/Interaction/LiftContext.lean); see
+   [lift-context.md](docs/design/interaction-layer/lift-context.md)). The
+   [design roadmap](docs/design/05-roadmap.md) sequences the remaining work.
 2. **Port protocols one at a time, each with a proved equivalence.** For each ported protocol,
    prove a theorem that relates the legacy protocol, embedded into the interaction layer, to the
    interaction-layer protocol, so that the port is checked to be faithful. Sum-check is the first
@@ -130,6 +131,16 @@ entry says so, the specification is not claimed to be executable.
   `KZG.evalBinding_le_tsdh` and `KZG.functionBinding_le_arsdh` bound each binding game by the
   matching VCVio experiment run on the reduction, and `KZG.evalBinding_le_of_tsdh` and
   `KZG.functionBinding_le_of_arsdh` assume the hardness bound over an explicit adversary class.
+  In the AGM, extractability and both binding games reduce computably to `(n, 1)`-PairingDLog
+  with additive error `1 / |F|`, assuming a nonzero pairing value and a complete root finder.
+  The reduction covers `n = 0`; CompPoly's finite-field root backend meets the root-finder
+  contract under its splitter-validity hypothesis.
+  In the Type 3 generic group model, `KZG.Generic.evalBinding_le_generic` and
+  `KZG.Generic.functionBinding_le_generic` bound the existing games by
+  `((n + 1) * (q + 2*n + 3) * (q + 2*n + 4) + 2) / |F|`, assuming only `e g₁ g₂ ≠ 0`, with no
+  source-group surjectivity assumption. FKL translation and first-inconsistent-claim recovery
+  use at most `q + n + 1`
+  group operations, independently of the number of openings.
 - **Hachi** ([`Commitments/Functional/Hachi/`](ArkLib/Commitments/Functional/Hachi/)): the
   nonrecursive opening argument, with coordinate-wise special soundness of each iteration
   (`ArkLib.Lattices.Ajtai.InnerOuter.hachi_iteration_coordinateWiseSpecialSoundWithEscape`) and a

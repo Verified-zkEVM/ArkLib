@@ -28,14 +28,15 @@ namespace Interaction.KnowledgeCompositionTests
 abbrev NoData : PEmpty.{1} → Type := fun i => i.elim
 
 /-- No input oracles. -/
-@[instance_reducible] def noInputs : OracleFamily.{0, 0, 0} PEmpty NoData := ⟨fun i => i.elim⟩
+@[instance_reducible] def noInputs : OracleBundle :=
+  OracleBundle.ofIndexed NoData fun i => i.elim
 
 /-- The input data of `noInputs`. -/
 def noData : ∀ i, NoData i := fun i => i.elim
 
 /-- One exported scalar oracle. -/
-@[instance_reducible] def exportFamily : OracleFamily.{0, 0, 0} PUnit (fun _ => Nat) :=
-  ⟨fun _ => OracleInterface.instDefault⟩
+@[instance_reducible] def exportFamily : OracleBundle :=
+  OracleBundle.ofIndexed (fun _ : PUnit => Nat) fun _ => OracleInterface.instDefault
 
 /-- The prefix sends an oracle, draws a challenge and sends a public shape selector. -/
 @[instance_reducible] def firstProtocol : OracleProtocol :=
@@ -52,7 +53,7 @@ def noData : ∀ i, NoData i := fun i => i.elim
 abbrev payload : Move oracleSig (.oracle Nat OracleInterface.instDefault) → Nat := id
 
 /-- A Boolean challenge. -/
-abbrev bit : Move oracleSig.{0, 0} (.challenge Bool) → Bool := id
+abbrev bit : Move oracleSig (.challenge Bool) → Bool := id
 
 /-- The suffix shape depends only on the public prover selector. -/
 abbrev suffix : Path firstProtocol → OracleProtocol := fun p => secondProtocol p.2.2.1
@@ -61,16 +62,17 @@ abbrev suffix : Path firstProtocol → OracleProtocol := fun p => secondProtocol
 abbrev combined : OracleProtocol := firstProtocol.append suffix
 
 /-- The prefix verifier returns the challenge from its view and exports the sent oracle. -/
-def firstVerifier : OracleVerifier.{0, 0, 0, 0, 0, 0, 0} OracleSpec.emptySpec firstProtocol
+def firstVerifier : OracleVerifier OracleSpec.emptySpec firstProtocol
     Unit (fun _ => Bool) noInputs
     (fun _ => exportFamily) where
   decide _ _ v := pure (show Bool from v.val.2.1)
   outputMap _ p _ :=
-    (OracleMap.embedding (oracleMessageFamily firstProtocol p) (fun _ => .inl ⟨⟩)).comp
-      (OracleMap.snd _ _)
+    { f := fun x _ => x.2.1
+      impl := fun q => liftM ((pathBundle noInputs firstProtocol p).spec.query (.inr (.inl q.2)))
+      law := fun _ _ => rfl }
 
 /-- The suffix verifier accepts its input statement and passes the export through. -/
-def secondVerifier (p : Path firstProtocol) : OracleVerifier.{0, 0, 0, 0, 0, 0, 0}
+def secondVerifier (p : Path firstProtocol) : OracleVerifier
     OracleSpec.emptySpec (suffix p)
     Bool (fun _ => Bool)
     exportFamily
@@ -563,7 +565,7 @@ example (n : Move oracleSig (.oracle Nat OracleInterface.instDefault))
 -- Disposition KC-068.
 /-- The prefix verifier is round-by-round knowledge sound with error one. -/
 theorem first_rbrKnowledgeSoundness :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes.{0, 0, 0, 0, 0, 0, 0} firstVerifier impl
+    OracleVerifier.rbrKnowledgeSoundnessOfNodes firstVerifier impl
     (fun _ => True)
     (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : MidWitness tr) => z.1 = true) firstDraw (fun _ => 1) :=
@@ -574,7 +576,7 @@ theorem first_rbrKnowledgeSoundness :
 -- Disposition KC-120, KC-131.
 /-- Every suffix state function is locally bounded with error one. -/
 theorem second_rbrKnowledgeSoundness (tr₁ : Transcript oracleSig firstProtocol) :
-    rbrKnowledgeSoundnessOfNodes.{0, 0, 0} oracleSig (suffix
+    rbrKnowledgeSoundnessOfNodes oracleSig (suffix
     (Transcript.path
     tr₁))
       (fun _ => True) (relMid tr₁)
@@ -603,7 +605,7 @@ example : compositeState.LocallyBoundedOfNodes
 -- Disposition KC-135, KC-303.
 /-- The appended verifier is round-by-round knowledge sound with the combined errors. -/
 theorem composed_rbrKnowledgeSoundness :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes.{0, 0, 0, 0, 0, 0, 0} composed impl
+    OracleVerifier.rbrKnowledgeSoundnessOfNodes composed impl
     (fun _ => True) (fun
     _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
@@ -617,7 +619,7 @@ theorem composed_rbrKnowledgeSoundness :
 verifier view. The prefix draw reads the first-stage view, and the suffix draw is chosen from the
 shape path and the first-stage view. -/
 theorem composed_rbrKnowledgeSoundness_view :
-    OracleVerifier.rbrKnowledgeSoundness.{0, 0, 0, 0, 0, 0, 0} composed impl
+    OracleVerifier.rbrKnowledgeSoundness composed impl
       (fun _ => True) (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
       (combineViewPrefixDraw firstProtocol suffix (PrefixDraw.ofNodesView firstDraw)
@@ -682,7 +684,7 @@ def suffixState (tr₁ : Transcript oracleSig firstProtocol) :
 -- Disposition KC-135.
 /-- The appended verifier is knowledge sound from a suffix stated over its own statement. -/
 example :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes.{0, 0, 0, 0, 0, 0, 0} composed impl
+    OracleVerifier.rbrKnowledgeSoundnessOfNodes composed impl
     (fun _ => True) (fun
     _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
@@ -725,7 +727,7 @@ def indexedCertificate : KnowledgeStateFunction plainSig indexedProtocol Nat
   leaf _ _ _ _ _ := trivial
 
 /-- The standalone verifier theorem quantifies statement-indexed input and output witnesses. -/
-theorem indexed_standalone : Verifier.rbrKnowledgeSoundnessOfNodes.{0, 0, 0} indexedVerifier impl
+theorem indexed_standalone : Verifier.rbrKnowledgeSoundnessOfNodes indexedVerifier impl
     (fun
     _ => True)
     (fun n (_ : Fin (n + 1)) => True) (fun n _ _ (w : Fin (n + 1)) => w.val ≤ n)
@@ -735,7 +737,7 @@ theorem indexed_standalone : Verifier.rbrKnowledgeSoundnessOfNodes.{0, 0, 0} ind
 /-- Verifier composition uses the suffix's standalone theorem at its own statement and witness
 family. Both witness maps are identities in the carrier selected by the statement. -/
 theorem indexed_composed :
-    Verifier.rbrKnowledgeSoundnessOfNodes.{0, 0, 0}
+    Verifier.rbrKnowledgeSoundnessOfNodes
       (indexedVerifier.append (fun _ => indexedVerifier)) impl
     (fun _ => True) (fun n (_ : Fin (n + 1)) => True)
     (fun n _ _ (w : Fin (n + 1)) => w.val ≤ n)
@@ -793,7 +795,7 @@ def challengeCertificate : KnowledgeStateFunction plainSig challengeProtocol Uni
 
 /-- The challenge verifier is round-by-round knowledge sound with error zero. -/
 theorem challenge_standalone :
-    Verifier.rbrKnowledgeSoundnessOfNodes.{0, 0, 0} challengeVerifier impl (fun _ => True)
+    Verifier.rbrKnowledgeSoundnessOfNodes challengeVerifier impl (fun _ => True)
       (fun _ (_ : Unit) => True)
       (fun _ tr t (_ : Fin (bitClaim tr.1 + 1)) => t = bitClaim tr.1)
       challengeDraw (fun _ => 0) :=
@@ -804,7 +806,7 @@ theorem challenge_standalone :
 /-- Verifier composition with an actual challenge. The challenge selects the middle claim, and
 the suffix witness carrier `Fin (n + 1)` at that claim is the prefix output witness carrier. -/
 theorem challenge_composed :
-    Verifier.rbrKnowledgeSoundnessOfNodes.{0, 0, 0}
+    Verifier.rbrKnowledgeSoundnessOfNodes
       (challengeVerifier.append (fun _ => indexedVerifier)) impl
       (fun _ => True) (fun _ (_ : Unit) => True)
       (fun _ tr _ (w : Fin (bitClaim tr.1 + 1)) => w.val ≤ bitClaim tr.1)
@@ -886,7 +888,7 @@ example : ((simulateQ largeCounterHandler
 -- Disposition KC-312.
 /-- Empty message carriers and empty witnesses need no fabricated message or witness. -/
 def emptyState : KnowledgeStateFunction plainSig
-    (.liftBind (.message Empty) fun _ => .pure ⟨⟩ : Protocol.{0}) Unit (fun _ _ => Empty) (fun _ =>
+    (.liftBind (.message Empty) fun _ => .pure ⟨⟩ : Protocol) Unit (fun _ _ => Empty) (fun _ =>
       Empty)
     (fun _ => True) (fun _ _ => False) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Empty
