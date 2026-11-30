@@ -214,7 +214,7 @@ theorem Reduction.append_runOutcome
     (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (T p) (W₂ p) (U p) (Out p))
     (stmt : S) (w : W stmt) :
     let full := ambient + challengeSpec plainSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := fun q => liftM (full.query (.inl q))
+    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode plainSig (s₁.append s₂)) →
         OracleComp full (challengeSpec plainSig (s₁.append s₂) c) :=
       fun c => liftM (full.query (.inr c))
@@ -287,10 +287,10 @@ def OracleVerifier.runOnAccept (V : OracleVerifier ambient s S T inputs outputs)
     OracleComp (ambient + challengeSpec oracleSig s)
       (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
-    (prover.simulate fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q)))
+    (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩)
     (sampler oracleSig s fun c => liftM ((ambient + challengeSpec oracleSig s).query (.inr c)))
   let verdict ← simulateQ
-    (fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q)) :
+    (⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩ :
       QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
     (V.decideOnAccept claim tr)
   pure ⟨tr, out, verdict⟩
@@ -395,7 +395,7 @@ theorem OracleReduction.append_runOutcome
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun p => (R₂ p).verifier)
     (stmt : S) (data : inputs.Data) (w : W (stmt, data)) :
     let full := ambient + challengeSpec oracleSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := fun q => liftM (full.query (.inl q))
+    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
         OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
       fun c => liftM (full.query (.inr c))
@@ -447,7 +447,7 @@ theorem OracleReduction.append_runOutcome_eq_onAccept
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun p => (R₂ p).verifier)
     (stmt : S) (data : inputs.Data) (w : W (stmt, data)) :
     let full := ambient + challengeSpec oracleSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := fun q => liftM (full.query (.inl q))
+    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
         OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
       fun c => liftM (full.query (.inr c))

@@ -225,7 +225,7 @@ theorem Reduction.appendBoundaryRun_eq
     (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (T p) (W₂ p) (U p) (Out p))
     (stmt : S) (w : W stmt) :
     let full := ambient + challengeSpec plainSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := fun q => liftM (full.query (.inl q))
+    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode plainSig (s₁.append s₂)) →
         OracleComp full (challengeSpec plainSig (s₁.append s₂) c) :=
       fun c => liftM (full.query (.inr c))
@@ -244,11 +244,11 @@ theorem Reduction.appendBoundaryRun_eq
   intro full toFull draw
   have routeAmbient (t : Protocol) :
       QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainSig t)) =
-        (fun q => liftM ((ambient + challengeSpec plainSig t).query (.inl q))) := rfl
+        ⟨fun q => liftM ((ambient + challengeSpec plainSig t).query (.inl q))⟩ := rfl
   have routeChallenge (t : Protocol) :
       QueryImpl.ofLift (challengeSpec plainSig t)
           (OracleComp (ambient + challengeSpec plainSig t)) =
-        (fun c => liftM ((ambient + challengeSpec plainSig t).query (.inr c))) := rfl
+        ⟨fun c => liftM ((ambient + challengeSpec plainSig t).query (.inr c))⟩ := rfl
   simp only [Reduction.appendBoundaryRun, Reduction.runOutcome, Verifier.run, routeAmbient,
     routeChallenge, simulateQ_bind, simulateQ_pure, bind_assoc]
   unfold prefixQueries suffixQueries QueryImpl.restrictLeft QueryImpl.restrictRight
@@ -353,10 +353,10 @@ theorem Reduction.append_completeness
         experiment init impl challenges (R₁.appendBoundaryRun R₂ stmt (witness stmt w)))
     (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
       witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
-    (h₁ : R₁.completeness init impl (prefixDraw plainSig s₁ s₂ challenges) input mid
+    (h₁ : R₁.completeness init impl ⟨prefixDraw plainSig s₁ s₂ challenges⟩ input mid
       (fun _ o => o.1) readWitness₁ witness ε₁)
     (h₂ : ∀ p state, (R₂ p).completeness (pure state) impl
-      (suffixDraw plainSig s₁ s₂ challenges p) (mid p) (output p) (readStatement p)
+      ⟨suffixDraw plainSig s₁ s₂ challenges p⟩ (mid p) (output p) (readStatement p)
       (readWitness p) (witness₂ p) ε₂) :
     (R₁.append R₂).completeness init impl challenges input (splitRelation output)
       (splitReadStatement readStatement) (splitReadWitness output readWitness) witness
@@ -379,7 +379,7 @@ theorem Reduction.append_completeness
       (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
   · let : MeasurableSpace (Outcome plainSig s₁ (fun tr => (t : T tr.path) × W₂ tr.path t) T) := ⊤
     have h := h₁.2 stmt w hrel
-    change 1 - ε₁ ≤ 𝒟[experiment init impl (prefixDraw plainSig s₁ s₂ challenges)
+    change 1 - ε₁ ≤ 𝒟[experiment init impl ⟨prefixDraw plainSig s₁ s₂ challenges⟩
       (R₁.runOutcome stmt (witness stmt w))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete, hfst, prEvent_map] at h
     exact h
@@ -401,7 +401,7 @@ theorem Reduction.append_completeness
     have h := (h₂ (Transcript.path tr₁) state).2 t _ hr
     let : MeasurableSpace (Outcome plainSig (s₂ (Transcript.path tr₁)) (Out _) (U _)) := ⊤
     change 1 - ε₂ ≤ 𝒟[experiment (pure state) impl
-      (suffixDraw plainSig s₁ s₂ challenges (Transcript.path tr₁))
+      ⟨suffixDraw plainSig s₁ s₂ challenges (Transcript.path tr₁)⟩
       ((R₂ (Transcript.path tr₁)).runOutcome t (witness₂ _ t _))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete, hw] at h
     refine h.trans (le_of_eq (prEvent_congr _ _ _ fun r => ?_))
@@ -426,10 +426,10 @@ theorem Reduction.append_completeness_of_pure
     (hpure : ∀ stmt p v, ∃ r, (R₁.verifier.decide stmt p v).run = pure r)
     (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
       witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
-    (h₁ : R₁.completeness init impl (prefixDraw plainSig s₁ s₂ challenges) input mid
+    (h₁ : R₁.completeness init impl ⟨prefixDraw plainSig s₁ s₂ challenges⟩ input mid
       (fun _ o => o.1) readWitness₁ witness ε₁)
     (h₂ : ∀ p state, (R₂ p).completeness (pure state) impl
-      (suffixDraw plainSig s₁ s₂ challenges p) (mid p) (output p) (readStatement p)
+      ⟨suffixDraw plainSig s₁ s₂ challenges p⟩ (mid p) (output p) (readStatement p)
       (readWitness p) (witness₂ p) ε₂) :
     (R₁.append R₂).completeness init impl challenges input (splitRelation output)
       (splitReadStatement readStatement) (splitReadWitness output readWitness) witness
@@ -457,9 +457,9 @@ theorem Reduction.append_completeness_of_stateless
     (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
       witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
     (h₁ : R₁.completeness init (g.liftTarget (StateT σ ProbComp))
-      (prefixDraw plainSig s₁ s₂ challenges) input mid (fun _ o => o.1) readWitness₁ witness ε₁)
+      ⟨prefixDraw plainSig s₁ s₂ challenges⟩ input mid (fun _ o => o.1) readWitness₁ witness ε₁)
     (h₂ : ∀ p state, (R₂ p).completeness (pure state) (g.liftTarget (StateT σ ProbComp))
-      (suffixDraw plainSig s₁ s₂ challenges p) (mid p) (output p) (readStatement p)
+      ⟨suffixDraw plainSig s₁ s₂ challenges p⟩ (mid p) (output p) (readStatement p)
       (readWitness p) (witness₂ p) ε₂) :
     (R₁.append R₂).completeness init (g.liftTarget (StateT σ ProbComp)) challenges input
       (splitRelation output) (splitReadStatement readStatement)
@@ -492,10 +492,10 @@ theorem Reduction.append_perfectCompleteness
         experiment init impl challenges (R₁.appendBoundaryRun R₂ stmt (witness stmt w)))
     (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
       witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
-    (h₁ : R₁.completeness init impl (prefixDraw plainSig s₁ s₂ challenges) input mid
+    (h₁ : R₁.completeness init impl ⟨prefixDraw plainSig s₁ s₂ challenges⟩ input mid
       (fun _ o => o.1) readWitness₁ witness 0)
     (h₂ : ∀ p state, (R₂ p).completeness (pure state) impl
-      (suffixDraw plainSig s₁ s₂ challenges p) (mid p) (output p) (readStatement p)
+      ⟨suffixDraw plainSig s₁ s₂ challenges p⟩ (mid p) (output p) (readStatement p)
       (readWitness p) (witness₂ p) 0) :
     (R₁.append R₂).completeness init impl challenges input (splitRelation output)
       (splitReadStatement readStatement) (splitReadWitness output readWitness) witness 0 := by
@@ -517,8 +517,9 @@ def oraclePrefixQueries (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProt
       (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))) :=
   (((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictLeft) :
     QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))) +
-  prefixDraw (m := OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))) oracleSig s₁
-    s₂ ((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictRight)
+  QueryImpl.mk (prefixDraw (m := OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))
+    oracleSig s₁ s₂
+    ((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictRight))
 
 /-- Answer the queries of a standalone suffix oracle run from the run interface of the appended
 oracle protocol. This is `suffixQueries` for oracle protocols. -/
@@ -527,8 +528,9 @@ def oracleSuffixQueries (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProt
       (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))) :=
   (((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictLeft) :
     QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))) +
-  suffixDraw (m := OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))) oracleSig s₁
-    s₂ ((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictRight) p
+  QueryImpl.mk (suffixDraw (m := OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))
+    oracleSig s₁ s₂
+    ((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictRight) p)
 
 /-- The prefix queries of the appended oracle interface mean the restricted challenge draws. -/
 theorem simulateQ_oraclePrefixQueries {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol}
@@ -537,7 +539,7 @@ theorem simulateQ_oraclePrefixQueries {s₁ : OracleProtocol} {s₂ : Path s₁ 
     (t : (ambient + challengeSpec oracleSig s₁).Domain) :
     simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp))
       (oraclePrefixQueries s₁ s₂ t) =
-      (QueryImpl.addLift impl (prefixDraw oracleSig s₁ s₂ ch) :
+      (QueryImpl.addLift impl ⟨prefixDraw oracleSig s₁ s₂ ch⟩ :
         QueryImpl _ (StateT σ ProbComp)) t := by
   rcases t with q | c
   · simp only [oraclePrefixQueries, QueryImpl.add_apply_inl, QueryImpl.restrictLeft,
@@ -558,7 +560,7 @@ theorem simulateQ_oracleSuffixQueries {s₁ : OracleProtocol} {s₂ : Path s₁ 
     (t : (ambient + challengeSpec oracleSig (s₂ p)).Domain) :
     simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp))
       (oracleSuffixQueries s₁ s₂ p t) =
-      (QueryImpl.addLift impl (suffixDraw oracleSig s₁ s₂ ch p) :
+      (QueryImpl.addLift impl ⟨suffixDraw oracleSig s₁ s₂ ch p⟩ :
         QueryImpl _ (StateT σ ProbComp)) t := by
   rcases t with q | c
   · simp only [oracleSuffixQueries, QueryImpl.add_apply_inl, QueryImpl.restrictLeft,
@@ -575,7 +577,7 @@ theorem simulateQ_oracleSuffixQueries {s₁ : OracleProtocol} {s₂ : Path s₁ 
 /-- Sending ambient queries to the left summand is `liftComp`. -/
 theorem simulateQ_inl_eq_liftComp {κ : Type} {chal : OracleSpec κ} {α : Type}
     (x : OracleComp ambient α) :
-    simulateQ (fun q => liftM ((ambient + chal).query (.inl q)) :
+    simulateQ (⟨fun q => liftM ((ambient + chal).query (.inl q))⟩ :
       QueryImpl ambient (OracleComp (ambient + chal))) x = liftComp x (ambient + chal) := rfl
 
 end oracleQueries
@@ -623,7 +625,7 @@ theorem OracleReduction.appendBoundaryRun_eq
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (stmt : S) (data : inputs.Data) (w : W (stmt, data)) :
     let full := ambient + challengeSpec oracleSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := fun q => liftM (full.query (.inl q))
+    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
         OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
       fun c => liftM (full.query (.inr c))
@@ -766,10 +768,10 @@ theorem OracleReduction.append_completeness
     (hglue : ∀ tr c w, (mid (Transcript.path tr)).rel c
         (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
       witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)
-    (h₁ : R₁.completeness init impl (prefixDraw oracleSig s₁ s₂ challenges) input mid
+    (h₁ : R₁.completeness init impl ⟨prefixDraw oracleSig s₁ s₂ challenges⟩ input mid
       (fun _ o => o.1) readWitness₁ witness ε₁)
     (h₂ : ∀ p state, (R₂ p).completeness (pure state) impl
-      (suffixDraw oracleSig s₁ s₂ challenges p) (mid p) (output p) (readStatement p)
+      ⟨suffixDraw oracleSig s₁ s₂ challenges p⟩ (mid p) (output p) (readStatement p)
       (readWitness p) (witness₂ p) ε₂) :
     (R₁.append R₂ compatible).completeness init impl challenges input (splitRelation output)
       (splitReadStatement readStatement) (splitReadWitness output readWitness) witness
@@ -795,7 +797,7 @@ theorem OracleReduction.append_completeness
       (fun tr => (c : OracleVerifier.Output T middle tr.path) × W₂ tr.path c)
       (OracleVerifier.Output T middle)) := ⊤
     have h := h₁.2 stmt w hrel
-    change 1 - ε₁ ≤ 𝒟[experiment init impl (prefixDraw oracleSig s₁ s₂ challenges)
+    change 1 - ε₁ ≤ 𝒟[experiment init impl ⟨prefixDraw oracleSig s₁ s₂ challenges⟩
       (R₁.runOutcome stmt.1 stmt.2 (witness stmt w))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete, hfst, prEvent_map] at h
     exact h
@@ -819,7 +821,7 @@ theorem OracleReduction.append_completeness
     let : MeasurableSpace (Outcome oracleSig (s₂ (Transcript.path tr₁)) (Out _)
       (OracleVerifier.Output (U _) (outputs _))) := ⊤
     change 1 - ε₂ ≤ 𝒟[experiment (pure state) impl
-      (suffixDraw oracleSig s₁ s₂ challenges (Transcript.path tr₁))
+      ⟨suffixDraw oracleSig s₁ s₂ challenges (Transcript.path tr₁)⟩
       ((R₂ (Transcript.path tr₁)).runOutcome c.1 c.2 (witness₂ _ c _))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete, hw] at h
     refine h.trans (le_of_eq (prEvent_congr _ _ _ fun r => ?_))
@@ -854,10 +856,10 @@ theorem OracleReduction.append_completeness_of_pure
     (hglue : ∀ tr c w, (mid (Transcript.path tr)).rel c
         (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
       witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)
-    (h₁ : R₁.completeness init impl (prefixDraw oracleSig s₁ s₂ challenges) input mid
+    (h₁ : R₁.completeness init impl ⟨prefixDraw oracleSig s₁ s₂ challenges⟩ input mid
       (fun _ o => o.1) readWitness₁ witness ε₁)
     (h₂ : ∀ p state, (R₂ p).completeness (pure state) impl
-      (suffixDraw oracleSig s₁ s₂ challenges p) (mid p) (output p) (readStatement p)
+      ⟨suffixDraw oracleSig s₁ s₂ challenges p⟩ (mid p) (output p) (readStatement p)
       (readWitness p) (witness₂ p) ε₂) :
     (R₁.append R₂ compatible).completeness init impl challenges input (splitRelation output)
       (splitReadStatement readStatement) (splitReadWitness output readWitness) witness
@@ -895,9 +897,9 @@ theorem OracleReduction.append_completeness_of_stateless
         (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
       witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)
     (h₁ : R₁.completeness init (g.liftTarget (StateT σ ProbComp))
-      (prefixDraw oracleSig s₁ s₂ challenges) input mid (fun _ o => o.1) readWitness₁ witness ε₁)
+      ⟨prefixDraw oracleSig s₁ s₂ challenges⟩ input mid (fun _ o => o.1) readWitness₁ witness ε₁)
     (h₂ : ∀ p state, (R₂ p).completeness (pure state) (g.liftTarget (StateT σ ProbComp))
-      (suffixDraw oracleSig s₁ s₂ challenges p) (mid p) (output p) (readStatement p)
+      ⟨suffixDraw oracleSig s₁ s₂ challenges p⟩ (mid p) (output p) (readStatement p)
       (readWitness p) (witness₂ p) ε₂) :
     (R₁.append R₂ compatible).completeness init (g.liftTarget (StateT σ ProbComp)) challenges
       input (splitRelation output) (splitReadStatement readStatement)
@@ -940,10 +942,10 @@ theorem OracleReduction.append_perfectCompleteness
     (hglue : ∀ tr c w, (mid (Transcript.path tr)).rel c
         (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
       witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)
-    (h₁ : R₁.completeness init impl (prefixDraw oracleSig s₁ s₂ challenges) input mid
+    (h₁ : R₁.completeness init impl ⟨prefixDraw oracleSig s₁ s₂ challenges⟩ input mid
       (fun _ o => o.1) readWitness₁ witness 0)
     (h₂ : ∀ p state, (R₂ p).completeness (pure state) impl
-      (suffixDraw oracleSig s₁ s₂ challenges p) (mid p) (output p) (readStatement p)
+      ⟨suffixDraw oracleSig s₁ s₂ challenges p⟩ (mid p) (output p) (readStatement p)
       (readWitness p) (witness₂ p) 0) :
     (R₁.append R₂ compatible).completeness init impl challenges input (splitRelation output)
       (splitReadStatement readStatement) (splitReadWitness output readWitness) witness

@@ -80,7 +80,7 @@ def composed :
       (splitFamily fun _ _ => ℕ) (splitOut fun _ _ => ℕ) :=
   quarterReduction.append fun _ => halfReduction
 
-def impl : QueryImpl emptySpec (StateT Unit ProbComp) := fun q => q.elim
+def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 
 /-- Read the witness handed over by the first stage, at the accepted statement. On an honest
 outcome the two statements agree and the reader returns the handed-over witness. -/
