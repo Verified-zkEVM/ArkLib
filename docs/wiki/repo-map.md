@@ -235,13 +235,16 @@ home_page/            site assets and assembled website root
   soundness with this extractor and the existing error. `Spec/MeasuredKnowledgeSoundness` adds
   the program's operation-count vector through `knowledgeSoundnessWithResources`.
   `Spec/Extraction/` owns the immutable access backend, generated domain points, driver, and
-  resource proofs; reusable measured
-  polynomial operations live in `ToCompPoly/Univariate/Arithmetic*.lean`. Raw coefficient-array
+  resource proofs. `Spec/Extraction/DomainCost.lean` bounds the extractor's count of each instruction kind
+  by a polynomial of degree at most four in the initial domain size. Reusable measured polynomial operations
+  live in `ToCompPoly/Univariate/Arithmetic*.lean`. Raw coefficient-array
   size facts come from `CompPoly.Univariate.Raw.Size`; canonical-polynomial bounds remain in
   `ToCompPoly/Univariate/Size.lean`. These size facts count stored coefficients, not execution cost.
   Compiled small cases run
   with `lake exe fri-extractor-runtime`; classic trust checks live in
   `ArkLibTest/ProofSystem/Fri/Extraction.lean`.
+  `ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean` supplies the nodal interpolation
+  routine and per-kind budget for final witness reconstruction.
   `RoundConsistency.lean` connects local checks to word folding. Generic persistent-event
   state functions, adaptive accumulation, and the acceptance-to-soundness bridge live in
   `OracleReduction/Security/{BadEvents,Accumulation,Acceptance}.lean`. These proofs use that
