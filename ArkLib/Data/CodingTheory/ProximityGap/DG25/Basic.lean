@@ -17,6 +17,7 @@ public import ArkLib.Data.CodingTheory.ProximityGap.BCIKS20.AffineLines.UniqueDe
 public import Mathlib.LinearAlgebra.AffineSpace.AffineSubspace.Defs
 public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.CodingTheory.Prelims
+public import ArkLib.Data.Fin.Tuple.EvenOdd
 public import ArkLib.ToMathlib.BigOperators.Fin
 public import Mathlib.Algebra.Lie.OfAssociative
 public import Mathlib.Data.Finset.BooleanAlgebra
@@ -90,7 +91,7 @@ each pair of words `u_0` and `u_1` in `F^n`, if
 holds, then `d^2((u_i)_{i=0}^1, C^2) ≤ e` also does.
 -/
 def e_ε_correlatedAgreementAffineLinesNat
-    {ι : Type*} [Fintype ι] [Nonempty ι] [DecidableEq ι]
+    {ι : Type*} [Fintype ι]
     (C : Set (ι → A)) (e ε : ℕ) : Prop :=
   ∀ (u₀ u₁ : Word A ι),
     Pr{let r ← $ᵗ F}[Δ₀(affineLineEvaluation (F := F) u₀ u₁ r, C) ≤ e]
@@ -133,7 +134,7 @@ section TensorProximityGapDefinitions -- CommRing scalar set
 variable {F : Type} [CommRing F] [Module F A] [Fintype F] [SampleableType F]
 
 def δ_ε_multilinearCorrelatedAgreement_Nat
-    {ι : Type*} [Fintype ι] [Nonempty ι] [DecidableEq ι]
+    {ι : Type*} [Fintype ι]
   (C : Set (ι → A)) (ϑ : ℕ) (e : ℕ) (ε : ℕ) : Prop :=
   ∀ (u : WordStack A (Fin (2^ϑ)) ι),
     Pr{let r ← $ᵗ (Fin ϑ → F)}[ -- This syntax only works with (A : Type 0)
@@ -209,7 +210,7 @@ pairs exactly these two halves (`multilinearCombine_recursive_form_first`), wher
 `splitHalfRowWiseInterleavedWords` pairs the halves of the last challenge. -/
 def splitEvenOddRowWiseInterleavedWords {ϑ : ℕ} (u : Fin (2 ^ (ϑ + 1)) → ι → A) :
     (Fin (2 ^ ϑ) → ι → A) × (Fin (2 ^ ϑ) → ι → A) :=
-  (fun j => u ⟨2 * j.val, by omega⟩, fun j => u ⟨2 * j.val + 1, by omega⟩)
+  (Fin.evens u, Fin.odds u)
 
 -- Preserve the public `Matrix` aliases for interleaved words. Lean v4.33 otherwise refuses
 -- to unfold them while matching the proof's implicit word types.
@@ -366,25 +367,25 @@ theorem jointProximityNat_of_jointProximityNat₂_splitEvenOdd
         have h_divmod := Nat.mod_add_div rowIdx.val 2
         omega
       have h_row_eq :
-          (⟨2 * (rowIdx.val / 2), by omega⟩ : Fin (2 ^ (ϑ + 1))) = rowIdx := by
+          (⟨2 * (rowIdx.val / 2), by omega⟩ : Fin (2 ^ ϑ * 2)) = rowIdx := by
         apply Fin.eq_of_val_eq
         exact h_row_val.symm
       have hRes₀ := congrFun hRes0 ⟨rowIdx.val / 2, by omega⟩
       dsimp [splitEvenOddRowWiseInterleavedWords] at hRes₀
       change u rowIdx colIdx = v_rowwise_finmap rowIdx colIdx
-      simpa [v_rowwise_finmap, h_even, VSplit_even_rowwise, VSplit_rowwise,
+      simpa [Fin.evens, v_rowwise_finmap, h_even, VSplit_even_rowwise, VSplit_rowwise,
         Matrix.transpose, h_row_eq] using hRes₀
     · have h_row_val : rowIdx.val = 2 * (rowIdx.val / 2) + 1 := by
         have h_divmod := Nat.mod_add_div rowIdx.val 2
         omega
       have h_row_eq :
-          (⟨2 * (rowIdx.val / 2) + 1, by omega⟩ : Fin (2 ^ (ϑ + 1))) = rowIdx := by
+          (⟨2 * (rowIdx.val / 2) + 1, by omega⟩ : Fin (2 ^ ϑ * 2)) = rowIdx := by
         apply Fin.eq_of_val_eq
         exact h_row_val.symm
       have hRes₁ := congrFun hRes1 ⟨rowIdx.val / 2, by omega⟩
       dsimp [splitEvenOddRowWiseInterleavedWords] at hRes₁
       change u rowIdx colIdx = v_rowwise_finmap rowIdx colIdx
-      simpa [v_rowwise_finmap, h_even, VSplit_odd_rowwise, VSplit_rowwise,
+      simpa [Fin.odds, v_rowwise_finmap, h_even, VSplit_odd_rowwise, VSplit_rowwise,
         Matrix.transpose, h_row_eq] using hRes₁
 
 omit [Fintype ι] [DecidableEq ι] [Nonempty ι] [Fintype A] [DecidableEq A] [Fintype F] in
@@ -520,6 +521,7 @@ lemma multilinearCombine_recursive_form_first {ϑ : ℕ}
   simp only [Word, Pi.smul_apply, Pi.add_apply, smul_add]
   rw [←smul_assoc, ←smul_assoc]
   rw [smul_eq_mul, smul_eq_mul]
+  rfl
 
 omit [Fintype ι] [DecidableEq ι] [Nonempty ι] [Fintype A] [DecidableEq A] [Fintype F] in
 omit [SampleableType F] in

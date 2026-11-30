@@ -18,7 +18,7 @@ prover's output. Rejection and missing probability mass are kept distinct.
 admissibility boundary, moved to the neutral module `ArkLib/Relation/Basic.lean`:
 
 ```lean
--- intended, not existing (moved from ArkLib/Interaction/Oracle/Claim.lean:165–208)
+-- intended, not existing (moved from ArkLib/Interactive/Oracle/Claim.lean:165–208)
 structure Problem (S : ClaimFamily PublicCtx) where
   Witness        : ∀ ctx, S.Claim ctx → Type w
   admissible     : ∀ ctx, S.Claim ctx → Prop
@@ -45,7 +45,7 @@ classical model is the default and the one every legacy transfer below targets. 
 quantum model after milestone 1 without changing these definitions. The round-by-round notions
 take no model, because their errors bound flips over a fresh challenge for a fixed prefix.
 
-**Notions** (intended definitions in `ArkLib/Interaction/Core/Security/`):
+**Notions** (intended definitions in `ArkLib/Interactive/Core/Security/`):
 
 - *Completeness* (`Completeness.lean`): for every input in the input relation, with probability at
   least `1 - ε` the honest run accepts, the prover's and verifier's output statements agree, and
@@ -70,7 +70,7 @@ take no model, because their errors bound flips over a fresh challenge for a fix
 ```lean
 -- intended, not existing
 structure StateFunction (V : Verifier l s) (langIn langOut) where
-  toFun      : StmtIn → (p : Prefix s) → PathAlong l p → Prop
+  toFun      : StmtIn → (p : Prefix s) → Transcript l p → Prop
   toFun_root : ∀ stmt, toFun stmt root ⟨⟩ → stmt ∈ langIn
   toFun_send : ∀ p (h : owner l (pos p) = .sender) stmt tr x, ¬ toFun stmt p tr → ¬ toFun stmt (p.snoc x) (tr.snoc x)
   toFun_leaf : ∀ stmt tr, ¬ toFun stmt (full tr) tr → V.rejectsOrOutside langOut stmt tr

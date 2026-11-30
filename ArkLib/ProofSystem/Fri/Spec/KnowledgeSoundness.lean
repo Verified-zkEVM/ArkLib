@@ -34,7 +34,7 @@ knowledge game for arbitrary inputs and malicious provers.
 namespace Fri.Spec
 open Domain OracleComp OracleSpec ProtocolSpec ReedSolomon Finset
 open scoped ProbabilityTheory NNReal
-variable {F : Type} [NonBinaryField F] [Fintype F] [DecidableEq F]
+variable {F : Type} [NonBinaryField F] [DecidableEq F]
 variable {n k : ℕ} {ω : SmoothCosetFftDomain n F}
 variable (s : Fin (k + 1) → ℕ+) (d : ℕ+) (l : ℕ)
 
@@ -219,7 +219,7 @@ private theorem extractionTerminalEvent_prob_le [SampleableType F]
         (acceptingQueries s hs (queryHistory s l f tr) (queryFoldChallenges s l tr)).card →
       ¬ fails f tr)
     {σ WitIn WitOut StmtOut : Type}
-    (impl : QueryImpl (emptySpec.{0, 0}) (StateT σ ProbComp))
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
     (prover : Prover []ₒ
       (Statement F (0 : Fin (k + 1)) × ∀ j, OracleStatement s ω 0 j)
       WitIn StmtOut WitOut (pSpec k (ω := ω) s l))
@@ -261,7 +261,7 @@ end Fri.Spec
 namespace Fri.Spec
 open Domain OracleComp OracleSpec ProtocolSpec ReedSolomon Finset
 open scoped NNReal
-variable {F : Type} [NonBinaryField F] [Fintype F] [SampleableType F] [DecidableEq F]
+variable {F : Type} [NonBinaryField F] [SampleableType F] [DecidableEq F]
 variable {n k : ℕ} {ω : SmoothCosetFftDomain n F}
 variable (s : Fin (k + 1) → ℕ+) (d : ℕ+) (l : ℕ)
 
@@ -281,9 +281,9 @@ private theorem knowledge_soundness_with_of_history_extractor
       ∃ p ∈ e f tr, (Code.relHammingDist (fun z ↦ f (initialQuery z))
         (fun z ↦ p.1.eval (ω z)) : ℝ) ≤ δ)
     {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl (emptySpec.{0, 0}) (StateT σ ProbComp)) :
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp)) :
     (reduction k (ω := ω) s d hdom l).verifier.toVerifier.knowledgeSoundnessWith init impl
-      (inputRelation k s d hdom δ) (outputRelation k s d hdom δ)
+      (inputRelation k s d δ) (outputRelation k s d δ)
       (Extractor.Straightline.ofTranscript
         (fun stmt tr ↦ e (initialOracle s stmt) (queryPrefix s l tr)))
       (soundnessError (ω := ω) s d l θ δ) := by
@@ -307,7 +307,7 @@ private theorem knowledge_soundness_with_of_history_extractor
     apply hE
     refine ⟨hbad, ?_⟩
     intro p hp hdist
-    exact hfail p hp (mem_inputRelation_of_relHammingDist_le s d hdom δ stmt p hdist)
+    exact hfail p hp (mem_inputRelation_of_relHammingDist_le s d δ stmt p hdist)
   · intro Aux stmt wit prover os
     have hrec : ∀ f tr,
         SafeHistory s d (queryHistory s l f tr) (queryFoldChallenges s l tr) θ →
@@ -330,9 +330,9 @@ theorem knowledge_soundness_with
     (hrate : min θ δ ≤ 1 - (2 ^ (∑ j, (s j).val) * d.val : ℕ) / (2 ^ n : ℝ))
     [∀ j, SampleableType ((pSpec k (ω := ω) s l).Challenge j)]
     {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl (emptySpec.{0, 0}) (StateT σ ProbComp)) :
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp)) :
     (reduction k (ω := ω) s d hdom l).verifier.knowledgeSoundnessWith init impl
-      (inputRelation k s d hdom δ) (outputRelation k s d hdom δ)
+      (inputRelation k s d δ) (outputRelation k s d δ)
       (Extractor.extract s d (round_bound hdom) l)
       (soundnessError (ω := ω) s d l θ δ) := by
   apply knowledge_soundness_with_of_history_extractor s d l hdom θ δ
@@ -360,9 +360,9 @@ theorem knowledge_soundness
     (hrate : min θ δ ≤ 1 - (2 ^ (∑ j, (s j).val) * d.val : ℕ) / (2 ^ n : ℝ))
     [∀ j, SampleableType ((pSpec k (ω := ω) s l).Challenge j)]
     {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl (emptySpec.{0, 0}) (StateT σ ProbComp)) :
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp)) :
     (reduction k (ω := ω) s d hdom l).verifier.knowledgeSoundness init impl
-      (inputRelation k s d hdom δ) (outputRelation k s d hdom δ)
+      (inputRelation k s d δ) (outputRelation k s d δ)
       (soundnessError (ω := ω) s d l θ δ) :=
   OracleVerifier.knowledgeSoundness_of_with init impl
     (knowledge_soundness_with s d l hdom θ δ hrate init impl)

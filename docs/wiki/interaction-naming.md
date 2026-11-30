@@ -1,8 +1,13 @@
 # Typed interaction names
 
-The typed interaction API names describe the mathematical data and its interpretation. The source
-layer lives in [`Source.lean`](../../ArkLib/Interaction/Oracle/Source.lean); named contexts and their
-models live in [`Resource.lean`](../../ArkLib/Interaction/Oracle/Resource.lean).
+The typed interaction API names describe the mathematical data and its interpretation. The
+naming conventions in the first section still apply. Most later sections name declarations of the
+old generic interaction layer: its source layer in `Oracle/Source.lean`, its named contexts and
+models in `Oracle/Resource.lean`, and the rest of `ArkLib/Interactive/Oracle/`. That layer has
+been deleted, and these sections stay as a record of its names. The interaction core under
+`ArkLib/Interactive/` replaces it, and the
+[migration list](../design/interaction-layer/migration-list.md) maps each deleted module to its
+core counterpart.
 
 ## Public names and explanations
 
@@ -76,10 +81,10 @@ the interpreted sources.
 
 ## Virtual interfaces and substitution
 
-`OracleFamily` is an indexed family of realization types with explicit `interface` data. Its
-`behaviorOfRealizations` interprets those values as answers; its `asBehaviorSource` instead admits
-all deterministic handlers, including ones no realization represents. Neither injectivity nor
-surjectivity of the interpretation is assumed. Reindexing a family copies interface types and
+`OracleBundle.ofIndexed A O` bundles an indexed family of realization types with an interface at
+each index. Its `answer` interprets the bundle's `Data` as answers, and `OracleBundle.Behavior`
+admits all deterministic handlers, including ones no data represents. Neither injectivity nor
+surjectivity of the interpretation is assumed. `OracleMap.reindex` copies interface types and
 allows independently supplied values at repeated indices. It does not create a shared-realization
 view.
 
@@ -163,6 +168,9 @@ messages for unvisited branches or assert that arbitrary structural paths are in
 
 ## Sumcheck oracle roles
 
+This section and the next two describe the deleted Sumcheck interaction layer. The
+Sumcheck core in `ArkLib/ProofSystem/Sumcheck/` replaces it.
+
 The single-round verifier checks the sent polynomial and evaluates it for the next target. Its
 `outputOracle` instead retains the input oracle. This distinction allows a dishonest message to
 pass the local sum check while the closed output relation fails; it is essential for soundness.
@@ -195,7 +203,7 @@ Verifier execution and completeness keep the commutative-semiring generality.
 
 ## Consecutive multivariate rounds
 
-`MultivariateRound.polynomialFamily` declares the persistent multivariate evaluation interface.
+`Spec.polynomialFamily` declares the persistent multivariate evaluation interface.
 Its `outputOracle` retains the supplied input behavior, while each round's newly sent univariate
 polynomial supplies the sum check and next target. The two-round executor passes the first actual
 closed claim to the second and skips the second after rejection. Sampled equations preserve the
@@ -326,7 +334,7 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `tensorSourceEquiv` | `disjointUnionSourceEquiv` |
 | `RoleDecoration.toRuntimeRoles` | `RoleDecoration.toExplicitRoles` |
 | `Verifier.readImpl` | `Verifier.liftAccessImpl` |
-| `Interaction.Reduction.comp`, `execute_comp` | `Interaction.Reduction.then`, `execute_then` |
+| `Interactive.Reduction.comp`, `execute_comp` | `Interactive.Reduction.then`, `execute_then` |
 | `OracleFamily.ι`, `Obj`, `oracle` | `Index`, `Realization`, `interface` |
 | `OracleFamily.answerData`, `asSource` | `behaviorOfRealizations`, `asBehaviorSource` |
 | `VirtualOracle.mapSource` (program argument) | `VirtualOracle.substSource` |
@@ -362,7 +370,9 @@ For virtual oracles, rename old `mapSource` uses to `substSource` before renamin
 (previously `Context`) in the plain reduction API. The legacy `Reduction` API outside
 `Interaction` is unchanged. File and import paths remain unchanged.
 
-After migration, run `lake build` and `lake test`. The
-[source examples](../../ArkLibTest/Interaction/Oracle/SourceExample.lean) distinguish query sums
-from paired queries; the [context examples](../../ArkLibTest/Interaction/Oracle/ResourceExample.lean)
-exercise disjointness, aliasing, dependent interpretation, and promise preservation.
+After migration, run `lake build` and `lake test`. The deleted source examples
+(`ArkLibTest/Interactive/Oracle/SourceExample.lean`) distinguished query sums from paired queries,
+and the deleted context examples (`ArkLibTest/Interactive/Oracle/ResourceExample.lean`) exercised
+disjointness, aliasing, dependent interpretation, and promise preservation. Their core ports are
+`ArkLibTest/Interactive/Oracle/OracleMaps.lean` and
+`ArkLibTest/Interactive/Oracle/BundleFamilies.lean`.

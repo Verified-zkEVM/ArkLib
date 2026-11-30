@@ -12,17 +12,19 @@ public import VCVio.OracleComp.QueryTracking.QueryLog
 # Characterization of the (logged) SR/FS transcript derivation
 
 The FS/SR transcript derivation `deriveTranscriptSR` queries the challenge oracle once per
-challenge round, in round order.  This file characterizes it — and its `loggingOracle`-wrapped
-run — via an explicit form `chalTupleUpTo` that returns the challenge tuple, from which the
-transcript (`Transcript.ofMessagesChallenges`) and the canonical query log (`canonChalLog`) are
-pure read-outs.
+challenge round, in round order. This file characterizes it and its `loggingOracle`-wrapped run
+through an explicit form `chalTupleUpTo` that returns the challenge tuple. The transcript
+(`Transcript.ofMessagesChallenges`) and the canonical query log (`canonChalLog`) are pure
+read-outs of that tuple.
 
 Given the statement and prover messages, `challengesOfLog_canonChalLog` recovers the challenges
 from the canonical derivation log. This reconstruction supports the Fiat-Shamir extraction
 argument in **[CO25, Theorem 3.19]**.
-Merely containing those entries in a larger log is insufficient: an earlier conflicting
-answer for the same query wins lookup. Extending reconstruction to larger logs requires
-an additional consistency or first-match-preservation argument.
+Containing those entries in a larger log is not enough by itself, because lookup returns the
+first answer for a query and an earlier entry may answer the same query differently.
+`challengesOfLog_append_canonChalLog` recovers the challenges from a larger log
+`earlier ++ canonical ++ later` when `earlier` answers none of the challenge queries; entries in
+`later` never take precedence.
 
 All statements are generic in the `Statement` keying the challenge oracle (for salted
 Fiat-Shamir, instantiate `Statement := StmtIn × Salt`).
@@ -45,15 +47,6 @@ def canonChalEntry (stmt : Statement) (m : pSpec.Messages) (i : Fin n)
     (t : (srVerifierMessageOracle Statement pSpec).Domain) ×
       (srVerifierMessageOracle Statement pSpec).Range t :=
   ⟨⟨⟨i, h⟩, (stmt, m.take i.castSucc)⟩, c⟩
-
-/-- Decidable equality on the query domain of the state-restoration / Fiat-Shamir challenge
-oracle. This replaces the bundled `OracleSpec.DecidableEq (srVerifierMessageOracle Statement pSpec)`
-instance that the retired bundled class provided. -/
-instance instDecidableEqSRChallengeDomain [DecidableEq Statement]
-    [∀ i, DecidableEq (pSpec.Message i)] :
-    DecidableEq ((i : pSpec.ChallengeIdx) × (challengeOracleInterfaceSR Statement pSpec i).Query) :=
-  inferInstanceAs (DecidableEq ((i : pSpec.ChallengeIdx) ×
-    (Statement × pSpec.MessagesUpTo i.1.castSucc)))
 
 /-- Query the FS challenge oracle at every challenge round before `j` (in round order),
 returning the tuple of sampled challenges.  Explicit form of the transcript derivation

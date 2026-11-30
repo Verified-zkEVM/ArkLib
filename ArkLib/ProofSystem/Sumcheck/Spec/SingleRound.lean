@@ -147,6 +147,19 @@ def relationRound (i : Fin (n + 1)) :
   { ⟨⟨⟨target, challenges⟩, polyOracle⟩, _⟩ |
     ∑ x ∈ (univ.map D) ^ᶠ (n - i), (polyOracle ()).val ⸨challenges, x⸩ = target }
 
+/-- At the last round there is no variable left to sum over: the final relation says that the
+polynomial evaluates to the target at the challenges. -/
+theorem relationRound_last_iff (stmt : StatementRound R n (Fin.last n))
+    (oStmt : ∀ i, OracleStatement R n deg i) :
+    ((stmt, oStmt), ()) ∈ relationRound R n deg D (Fin.last n) ↔
+      MvPolynomial.eval stmt.challenges (oStmt ()).val = stmt.target := by
+  have : IsEmpty (Fin (n - (Fin.last n : ℕ))) := ⟨fun i => by have := i.2; simp at this⟩
+  have hch : ∀ x : Fin (n - (Fin.last n : ℕ)) → R,
+      (Fin.append stmt.challenges x ∘ Fin.cast (by simp)) = stmt.challenges := fun x => by
+    funext i
+    simp [Fin.append, Fin.addCases, Fin.cast]
+  simp [relationRound, hch]
+
 namespace SingleRound
 
 /-- The protocol specification for a single round of sum-check.
@@ -277,6 +290,7 @@ instance t {ι₁ ι₂ ι₃}
   (OracleQuery (spec₁ + (spec₂ + spec₃))) := by
   infer_instance
 
+omit [SampleableType R] in
 open Function in
 def oracleVerifier : OracleVerifier oSpec (StmtIn R) (OStmtIn R deg) (StmtOut R) (OStmtOut R deg)
     (pSpec R deg) where
@@ -815,7 +829,7 @@ def liftOutputSimulation {ι : Type} (oSpec : OracleSpec ι) :
     rfl
 
 def liftContextOutput {ι : Type} (oSpec : OracleSpec ι)
-    [DecidableEq R] [SampleableType R] (i : Fin n) :
+    [DecidableEq R] (i : Fin n) :
     OracleVerifier.LiftContextOutput (oStmtExecutableLens R n deg D i)
       (Simple.oracleVerifier R deg D oSpec) where
   outputOracle := .inr (liftOutputSimulation R n deg oSpec)
@@ -876,7 +890,7 @@ def verifierQueryImpl : QueryImpl
         (OracleComp ([OracleStatement R n deg]ₒ + [(pSpec R deg).Message]ₒ)))
 
 /-- The oracle verifier for the `i`-th round of the sum-check protocol. -/
-def oracleVerifier [SampleableType R] (i : Fin n) :
+def oracleVerifier (i : Fin n) :
     OracleVerifier oSpec (StatementRound R n i.castSucc)
     (OracleStatement R n deg) (StatementRound R n i.succ) (OracleStatement R n deg) (pSpec R deg)
     where
@@ -889,6 +903,7 @@ def oracleVerifier [SampleableType R] (i : Fin n) :
 
 variable [SampleableType R]
 
+omit [SampleableType R] in
 /-- The message-only verifier agrees exactly with the virtual-polynomial context lift. -/
 theorem oracleVerifier_eq_liftContext (i : Fin n) :
     oracleVerifier R n deg D oSpec i =
@@ -927,6 +942,7 @@ theorem oracleVerifier_eq_liftContext (i : Fin n) :
         exact ih answer (hnext answer)
   · rfl
 
+omit [SampleableType R] in
 /-- A full sum-check round queries only its sent message polynomial.  Its virtual
 projection of the input polynomial is never evaluated by the verifier. -/
 theorem oracleVerifier_only_message_queries (i : Fin n)
@@ -980,11 +996,13 @@ lemma reduction_verifier_eq_verifier {i : Fin n} :
     (reduction R n deg D oSpec i).verifier = verifier R n deg D oSpec i := by
   rfl
 
+omit [SampleableType R] in
 @[simp]
 lemma oracleReduction_verifier_eq_verifier {i : Fin n} :
     (oracleReduction R n deg D oSpec i).verifier = oracleVerifier R n deg D oSpec i := by
   exact (oracleVerifier_eq_liftContext R n deg D oSpec i).symm
 
+omit [SampleableType R] in
 /-- Materializing the oracle round gives its ordinary context-lifted reduction. -/
 @[simp]
 theorem oracleReduction_toReduction (i : Fin n) :
@@ -1267,6 +1285,7 @@ theorem verifier_eq_unfolded (i : Fin n) :
   simp [verifier, Verifier.liftContext, Simple.verifier, Unfolded.verifier,
     oStmtLens, Statement.Lens.proj, Statement.Lens.lift, hq, OracleComp.guard_eq]
 
+omit [SampleableType R] in
 /-- The executable oracle projection preserves the repaired legacy verifier. -/
 theorem oracleVerifier_eq_verifier (i : Fin n) :
     (oracleVerifier R n deg D oSpec i).toVerifier = verifier R n deg D oSpec i := by

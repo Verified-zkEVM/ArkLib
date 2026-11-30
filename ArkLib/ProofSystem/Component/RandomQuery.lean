@@ -137,18 +137,14 @@ theorem oracleReduction_completeness :
   apply Reduction.perfectCompleteness_of_run_support
   rintro ⟨stmt, oracles⟩ wit hfg x hx
   simp only [relIn, Set.mem_ofPred_eq] at hfg
-  simp only [OracleReduction.toReduction, oracleReduction, Reduction.run,
-    Prover.run_of_verifier_first, oracleProver, oracleVerifier,
-    OracleVerifier.toVerifier] at hx
-  simp_rw [show (pure : _ → OptionT (OracleComp _) _) = fun y =>
-    (pure (some y) : OracleComp _ _) from rfl] at hx
-  simp only [Verifier.run, OracleComp.liftComp_pure, ← OracleComp.liftComp_eq_liftM,
-    pure_bind, OptionT.run_mk] at hx
-  obtain ⟨qSupport, hqSupport, hx⟩ := hx
-  obtain ⟨q, rfl⟩ := hqSupport
-  simp only [Challenge, ChallengeIdx, FullTranscript.challenges, Option.getM,
-    Fin.isValue, Fin.vcons_of_one, MessageIdx, Message] at hx
-  subst x
+  rw [Reduction.run_run_eq_bind] at hx
+  simp only [OracleReduction.toReduction, oracleReduction, Prover.run_of_verifier_first,
+    oracleProver, oracleVerifier, OracleVerifier.toVerifier, Verifier.run] at hx
+  -- A run samples one query `q`. The prover and the verifier are otherwise deterministic.
+  simp only [liftComp_eq_liftM, liftM_pure, bind_assoc, pure_bind, OptionT.run_mk,
+    OptionT.run_pure, simulateQ_pure, map_pure, Option.map_some, mem_support_bind_iff,
+    support_pure, Set.mem_singleton_iff] at hx
+  obtain ⟨q, -, rfl⟩ := hx
   refine ⟨_, rfl, ?_, rfl⟩
   change answer (f stmt oracles) _ = answer (g stmt oracles) _
   rw [hfg]
@@ -226,7 +222,7 @@ theorem oracleVerifier_rbrKnowledgeSoundness (ε : ℝ≥0)
 section Distance
 
 variable {M} [Fintype (Query M)] [Nonempty (Query M)]
-    [∀ q, DecidableEq (O.toOC.spec q)]
+    [∀ q, DecidableEq (O.spec q)]
 
 omit [Nonempty (Query M)] in
 /-- Two distinct values of a type with oracle distance at most `d` agree at a uniform query with
@@ -236,7 +232,7 @@ theorem prob_answer_eq_le_of_distanceLE {d : ℕ} (hDist : distanceLE O d) (a b 
     Pr{let q ← $ᵗ Query M}[answer a q = answer b q] ≤
       ((d : ℝ≥0) / Fintype.card (Query M) : ℝ≥0) := by
   let decPred : DecidablePred (fun q : Query M => answer a q = answer b q) := fun q =>
-    (inferInstance : DecidableEq (O.toOC.spec q)) (answer a q) (answer b q)
+    (inferInstance : DecidableEq (O.spec q)) (answer a q) (answer b q)
   rw [@SampleableType.prEvent_uniformSample (Query M) _ _ _ decPred]
   have hfilter : Finset.univ.filter (fun q => answer a q = answer b q) =
       O.agreementQueries a b := by

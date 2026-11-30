@@ -13,8 +13,9 @@ public import ArkLib.OracleReduction.Execution
 A fixed deterministic oracle is VCVio's `QueryImpl spec Id`. Sample that table using
 `uniformSample`, then answer queries with `pure (table q)` under `simulateQ`.
 Samplers have type `ProbComp α`. This module provides finite function-table samplers, including
-the Fiat-Shamir challenge tables sampled by `sampleFiatShamirChallengeTable`. The bridges from
-`Fintype` are noncomputable because they choose enumerations of the finite query and answer types.
+the Fiat-Shamir challenge tables sampled by `sampleFiatShamirChallengeTable`, which the
+state-restoration experiments take as their `init` argument. The samplers built from `Fintype`
+are noncomputable because they choose enumerations of the finite query and answer types.
 -/
 
 @[expose] public section
@@ -25,21 +26,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 variable {ι : Type}
-
-/-! ## §1. Function-table carriers -/
-
-/-- Explicit `SampleableType (α → β)` construction from `VCVCompatible` domain and range.
-
-`(QueryImpl (α →ₒ β) Id)` is definitionally `α → β`. This remains a definition rather than a
-global instance because `SampleableType` carries sampler data and VCVio already provides
-function-specific sampling instances. -/
-@[reducible] noncomputable def sampleableTypePiVCV
-    {α β : Type} [VCVCompatible α] [VCVCompatible β] :
-    SampleableType (α → β) := by
-  letI : FinEnum α := VCVCompatible.toFinEnum
-  letI : FinEnum β := VCVCompatible.toFinEnum
-  letI : Nonempty (α → β) := ⟨fun _ => default⟩
-  infer_instance
 
 /-! ## Deterministic oracle-table samplers
 

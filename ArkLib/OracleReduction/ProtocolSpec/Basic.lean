@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Data.Fin.Tuple.Lemmas
 public import ArkLib.OracleReduction.Prelude
-public import ArkLib.OracleReduction.OracleInterface
+public import ArkLib.Relation.OracleInterface
 
 /-!
 # Protocol Specifications for (Oracle) Reductions
@@ -51,10 +51,6 @@ def empty : ProtocolSpec 0 := ⟨!v[], !v[]⟩
 @[reducible, simp]
 def MessageIdx (pSpec : ProtocolSpec n) :=
   {i : Fin n // pSpec.dir i = Direction.P_to_V}
-
-/-- The first step of a nonempty protocol is a prover message. -/
-abbrev StartsWithProverMessage (pSpec : ProtocolSpec (n + 1)) : Prop :=
-  pSpec.dir 0 = .P_to_V
 
 /-- A verifier message occurs strictly after this protocol step. -/
 def HasLaterVerifierMessage (p : ProtocolSpec n) (j : Fin n) : Prop :=
@@ -761,16 +757,16 @@ end OracleInterfaces
 instance challengeOracleInterface {pSpec : ProtocolSpec n} :
     ∀ i, OracleInterface (pSpec.Challenge i) := fun i =>
   { Query := Unit
-    toOC.spec := fun _ => pSpec.Challenge i
-    toOC.impl := fun _ => do read }
+    spec := fun _ => pSpec.Challenge i
+    answer := fun c _ => c }
 
 -- dtumad: Longer term I think you want this, but need to change `[_]ₒ` stuff for that
 @[instance_reducible]
 def challengeOracleInterface' {pSpec : ProtocolSpec n} :
     OracleInterface (∀ i, pSpec.Challenge i) where
   Query := pSpec.ChallengeIdx
-  toOC.spec := pSpec.Challenge
-  toOC.impl i := do return (← read) i
+  spec := pSpec.Challenge
+  answer c i := c i
 
 /-- Query a verifier's challenge for a given challenge round `i`, given the default challenge
   oracle interface `challengeOracleInterface`.
@@ -889,8 +885,8 @@ the point of deriving a new challenge. To be precise:
 def challengeOracleInterfaceSR (StmtIn : Type) (pSpec : ProtocolSpec n) :
     ∀ i, OracleInterface (pSpec.Challenge i) := fun i =>
   { Query := StmtIn × pSpec.MessagesUpTo i.1.castSucc
-    toOC.spec := fun _ => pSpec.Challenge i
-    toOC.impl := fun _ => read }
+    spec := fun _ => pSpec.Challenge i
+    answer := fun c _ => c }
 
 /-- The oracle interface for Fiat-Shamir.
 
@@ -910,6 +906,15 @@ def srVerifierMessageOracle (Statement : Type) {n : ℕ} (pSpec : ProtocolSpec n
 
 alias fsVerifierMessageOracle := srVerifierMessageOracle
 
+/-- Decidable equality on the query domain of the state-restoration / Fiat-Shamir challenge
+oracle. This replaces the bundled `OracleSpec.DecidableEq (srVerifierMessageOracle Statement pSpec)`
+instance that the retired bundled class provided. -/
+instance instDecidableEqSRChallengeDomain {pSpec : ProtocolSpec n} {Statement : Type}
+    [DecidableEq Statement] [∀ i, DecidableEq (pSpec.Message i)] :
+    DecidableEq ((i : pSpec.ChallengeIdx) × (challengeOracleInterfaceSR Statement pSpec i).Query) :=
+  inferInstanceAs (DecidableEq ((i : pSpec.ChallengeIdx) ×
+    (Statement × pSpec.MessagesUpTo i.1.castSucc)))
+
 /-- Define the query implementation for the state-restoration / (slow) Fiat-Shamir oracle (returns a
     challenge given messages up to that point) in terms of `ProbComp`.
 
@@ -928,13 +933,14 @@ def srChallengeQueryImpl {Statement : Type} {pSpec : ProtocolSpec n}
     QueryImpl (srVerifierMessageOracle Statement pSpec) ProbComp :=
   fun q => $ᵗ (pSpec.Challenge q.1)
 
-/-- Alternate version of query implementation that takes in a cached function `f` and returns
-  the result and the updated function.
+/-- Answer a verifier-message query from a function `f` sampled before the game. The state is
+  `f` itself: the query `q` returns `f q` and leaves the state unchanged, so repeated queries get
+  the same answer. Nothing is sampled or cached during the game; the caller samples `f` up front,
+  as the `init` argument of the state-restoration experiments does.
 
-  TODO: upstream this as a more general construction in VCVio -/
+  TODO: replace eager sampling by a lazily sampled oracle, which needs no finite domain. -/
 @[reducible, inline, specialize, simp]
-def srChallengeQueryImpl' {Statement : Type} {pSpec : ProtocolSpec n}
-    [∀ i, SampleableType (pSpec.Challenge i)] :
+def srChallengeQueryImpl' {Statement : Type} {pSpec : ProtocolSpec n} :
     QueryImpl (srVerifierMessageOracle Statement pSpec)
       (StateT (QueryImpl (srVerifierMessageOracle Statement pSpec) Id) ProbComp) :=
   fun | ⟨i, t⟩ => fun f => pure (f ⟨i, t⟩, f)

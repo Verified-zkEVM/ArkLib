@@ -23,7 +23,7 @@ open scoped ENNReal
 
 namespace NonInteractiveArgument
 
-variable {ι κE : Type} {oSpec : OracleSpec ι} {extractorSpec : OracleSpec κE}
+variable {ι : Type} {oSpec : OracleSpec ι}
   {Stmt Wit Payload σ : Type}
 
 /-- Embed a decision algorithm in the adaptive NARG security games; rejection remains a bit. -/
@@ -49,9 +49,9 @@ theorem serialize_soundnessQueryBounded
     (serializer : Serializer Payload) (fallback : Payload)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (language : Set Stmt) (counts : ι → Prop) [DecidablePred counts] (t : ℕ) (error : ENNReal)
-    (h : argument.toVerifier.adaptiveNARGSoundnessQueryBounded
+    (h : argument.toVerifier.toNARG.adaptiveNARGSoundnessQueryBounded
       init impl language {true} counts t error) :
-    (argument.serialize serializer).toVerifier.adaptiveNARGSoundnessQueryBounded
+    (argument.serialize serializer).toVerifier.toNARG.adaptiveNARGSoundnessQueryBounded
       init impl language {true} counts t error := by
   rw [serialize_toVerifier]
   exact NARGSerialization.soundnessQueryBounded serializer fallback init impl
@@ -62,35 +62,32 @@ theorem serialize_knowledgeSoundnessQueryBoundedWithExtractor
     (argument : NonInteractiveArgument oSpec Stmt Wit Payload)
     (serializer : Serializer Payload) (fallback : Payload)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (extractorImpl : QueryImpl extractorSpec (StateT σ ProbComp))
     (E : Stmt → Payload → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp extractorSpec) Wit)
+      OptionT (OracleComp (unifSpec + oSpec)) Wit)
     (relation : Set (Stmt × Wit)) (counts : ι → Prop) [DecidablePred counts]
     (t : ℕ) (error : ENNReal)
-    (h : argument.toVerifier.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
-      init impl extractorImpl relation {true} E counts t error) :
-    Verifier.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
-      init impl extractorImpl (argument.serialize serializer).toVerifier
-      relation {true} (NARGSerialization.extractor serializer E)
-      counts t error := by
+    (h : argument.toVerifier.toNARG.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
+      init impl relation {true} E counts t error) :
+    NARG.Verifier.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
+      (argument.serialize serializer).toVerifier.toNARG init impl relation {true}
+      (NARGSerialization.extractor serializer E) counts t error := by
   rw [serialize_toVerifier]
   exact NARGSerialization.knowledgeSoundnessQueryBoundedWithExtractor serializer fallback init impl
-    extractorImpl argument.toVerifier E (some false) relation {true} (by simp) counts t error h
+    argument.toVerifier E (some false) relation {true} (by simp) counts t error h
 
 /-- A single byte-facing extractor preserves the typed argument's knowledge-soundness bound. -/
 theorem serialize_knowledgeSoundnessQueryBounded
     (argument : NonInteractiveArgument oSpec Stmt Wit Payload)
     (serializer : Serializer Payload) (fallback : Payload)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (extractorImpl : QueryImpl extractorSpec (StateT σ ProbComp))
     (relation : Set (Stmt × Wit)) (counts : ι → Prop) [DecidablePred counts]
     (error : ℕ → ENNReal)
-    (h : argument.toVerifier.adaptiveNARGKnowledgeSoundnessQueryBounded
-      init impl extractorImpl relation {true} counts error) :
-    (argument.serialize serializer).toVerifier.adaptiveNARGKnowledgeSoundnessQueryBounded
-      init impl extractorImpl relation {true} counts error := by
+    (h : argument.toVerifier.toNARG.adaptiveNARGKnowledgeSoundnessQueryBounded
+      init impl relation {true} counts error) :
+    (argument.serialize serializer).toVerifier.toNARG.adaptiveNARGKnowledgeSoundnessQueryBounded
+      init impl relation {true} counts error := by
   rw [serialize_toVerifier]
   exact NARGSerialization.knowledgeSoundnessQueryBounded serializer fallback init impl
-    extractorImpl argument.toVerifier (some false) relation {true} (by simp) counts error h
+    argument.toVerifier (some false) relation {true} (by simp) counts error h
 
 end NonInteractiveArgument

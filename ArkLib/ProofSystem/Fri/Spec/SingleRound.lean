@@ -48,7 +48,7 @@ namespace Spec
 
 open Domain
 
-variable {F : Type} [NonBinaryField F] [Fintype F] [DecidableEq F]
+variable {F : Type} [NonBinaryField F] [DecidableEq F]
 variable {n : ℕ}
 variable {k : ℕ} (s : Fin (k + 1) → ℕ+) (d : ℕ+)
 variable (domain_size_cond : (2 ^ (∑ i, (s i).1)) * d ≤ 2 ^ n) (i : Fin k)
@@ -76,7 +76,7 @@ def FinalStatement (F : Type) (k : ℕ) : Type := Fin (k + 1) → F
 
 /-- The initial word and the `i` subsequent committed words, each on its folding domain. -/
 @[reducible]
-def OracleStatement {F : Type} [Field F] [DecidableEq F] [Fintype F]
+def OracleStatement {F : Type} [Field F] [DecidableEq F]
     (ω : SmoothCosetFftDomain n F)
   (i : Fin (k + 1)) : Fin (i.val + 1) → Type :=
   fun j ↦
@@ -86,7 +86,7 @@ def OracleStatement {F : Type} [Field F] [DecidableEq F] [Fintype F]
 /-- The committed oracle words followed by the explicitly transmitted final polynomial. -/
 @[reducible]
 def FinalOracleStatement
-    {F : Type} [Field F] [DecidableEq F] [Fintype F]
+    {F : Type} [Field F] [DecidableEq F]
   (ω : SmoothCosetFftDomain n F) : Fin (k + 2) → Type :=
   fun j ↦
     if j.1 = k + 1
@@ -173,23 +173,23 @@ instance finalOracleStatementInterface :
   ∀ j, OracleInterface (FinalOracleStatement s ω j) := fun j ↦
   { Query :=
       if j = k + 1 then Unit else (ω.subdomain (∑ j' ∈ finRangeTo _ j.1, s j')).toFinset
-    toOC.spec := fun _ ↦ if j = k + 1 then CompPoly.CPolynomial F else F
-    toOC.impl := fun q ↦ do
+    spec := fun _ ↦ if j = k + 1 then CompPoly.CPolynomial F else F
+    answer := fun stmt q ↦
       if h : j = k + 1 then
-        let st : CompPoly.CPolynomial F := cast (by simp [FinalOracleStatement, h]) (← read)
-        return cast (by simp [h]) st
+        let st : CompPoly.CPolynomial F := cast (by simp [FinalOracleStatement, h]) stmt
+        cast (by simp [h]) st
       else
         let st : (ω.subdomain (∑ j' ∈ finRangeTo _ j.1, s j')).toFinset
           → F :=
           cast (by {
             simp [FinalOracleStatement, h]
             rfl
-          }) (← read)
+          }) stmt
         let pt : (ω.subdomain (∑ j' ∈ finRangeTo _ j.1, s j')).toFinset :=
           cast (by {
-            simp [Domain, h]
+            simp [h]
           }) q
-        return cast (by simp [h]) (st pt) }
+        cast (by simp [h]) (st pt) }
 
 @[simp]
 lemma range_lem₁ {i : Fin (k + 1)} (q) :
@@ -220,7 +220,7 @@ namespace FoldPhase
 
 /-- The latest oracle word before non-final folding round `i` is within relative Hamming
 distance `δ` of the degree-bounded witness polynomial's evaluations on its domain. -/
-def inputRelation (_cond : ∑ i, (s i).1 ≤ n) (δ : ℝ≥0) :
+def inputRelation (δ : ℝ≥0) :
     Set
       (
         (Statement F i.castSucc × (∀ j, OracleStatement s ω i.castSucc j)) ×
@@ -230,7 +230,7 @@ def inputRelation (_cond : ∑ i, (s i).1 ≤ n) (δ : ℝ≥0) :
 
 /-- The latest oracle word after non-final folding round `i` is within relative Hamming
 distance `δ` of the output degree-bounded witness polynomial's evaluations on its domain. -/
-def outputRelation (_cond : ∑ i, (s i).1 ≤ n) (δ : ℝ≥0) :
+def outputRelation (δ : ℝ≥0) :
     Set
       (
         (Statement F i.succ × (∀ j, OracleStatement s ω i.succ j)) ×
@@ -277,7 +277,8 @@ instance {i : Fin k} : ∀ j, Inhabited ((pSpec s (ω := ω) i).Challenge j) := 
   subst h_j_eq_0
   simpa [Challenge] using (inferInstance : Inhabited F)
 
-noncomputable instance {i : Fin k} : ∀ j, Fintype ((pSpec s (ω := ω) i).Challenge j) := by
+noncomputable instance [Finite F] {i : Fin k} :
+    ∀ j, Fintype ((pSpec s (ω := ω) i).Challenge j) := by
   intro j
   letI : Fintype F := Fintype.ofFinite _
   rcases j with ⟨j, hj⟩
@@ -412,7 +413,7 @@ namespace FinalFoldPhase
 /- Definition of the final folding round of the FRI protocol. -/
 
 /-- Proximity of the last oracle word to the polynomial witness before the final fold. -/
-def inputRelation (_cond : ∑ i, (s i).1 ≤ n) (δ : ℝ≥0) :
+def inputRelation (δ : ℝ≥0) :
     Set
       (
         (
@@ -426,7 +427,7 @@ def inputRelation (_cond : ∑ i, (s i).1 ≤ n) (δ : ℝ≥0) :
 /-- Proximity of the transmitted final polynomial's evaluations to the final witness.
 The witness type enforces the final degree bound. These stage relations describe proximity;
 soundness of the full protocol additionally uses the query checks against the retained history. -/
-def outputRelation (_cond : ∑ i, (s i).1 ≤ n) (δ : ℝ≥0) :
+def outputRelation (δ : ℝ≥0) :
     Set
       (
         (FinalStatement F k × ∀ j, FinalOracleStatement s ω j) ×
@@ -463,7 +464,7 @@ instance : ∀ j, Inhabited ((pSpec F).Challenge j) := by
   subst h_j_eq_0
   simpa [pSpec, Challenge] using (inferInstance : Inhabited F)
 
-noncomputable instance : ∀ j, Fintype ((pSpec F).Challenge j) := by
+noncomputable instance [Finite F] : ∀ j, Fintype ((pSpec F).Challenge j) := by
   intro j
   letI : Fintype F := Fintype.ofFinite _
   rcases j with ⟨j, hj⟩
@@ -576,62 +577,46 @@ def finalFoldVerifier :
         subst j
         unfold instOracleInterfaceMessagePSpec finalOracleStatementInterface
         simp only [Fin.val_last, finRangeTo, ↓reduceDIte,
-          cast_cast, bind_pure_comp, Fin.vcons_fin_zero, Nat.reduceAdd, Fin.isValue, Message]
+          cast_cast, Fin.vcons_fin_zero, Nat.reduceAdd, Fin.isValue, Message]
         congr 1
         case e_1 =>
           simp only [FinalOracleStatement, Fin.val_last, ↓reduceIte, Fin.isValue, Fin.vcons_one]
         case e_2 => simp only [↓reduceIte]
         case e_3 =>
-          simp only [FinalOracleStatement, Fin.val_last, finRangeTo, Fin.isValue]
-          congr 1
-          case e_1 => simp
-          case e_2 => simp
-          case e_3 =>
-            refine Function.hfunext (by simp) ?_
-            intro q q' hq
-            simp
-          case e_4 =>
-            refine Function.hfunext (by simp) ?_
-            intro q q' hq
-            refine Function.hfunext (by simp) ?_
-            intro st st' hst
-            simp only [Functor.map]
-            exact (cast_heq _ st).trans hst
+          refine Function.hfunext (by simp) ?_
+          intro q q' hq
+          simp
+        case e_4 =>
+          refine Function.hfunext (by simp) ?_
+          intro st st' hst
+          refine Function.hfunext (by simp) ?_
+          intro q q' hq
+          exact (cast_heq _ st).trans hst
       · simp only
         unfold instOracleInterfaceOracleStatement finalOracleStatementInterface
-        simp only [finRangeTo, cast_cast, bind_pure_comp, Fin.val_last]
+        simp only [finRangeTo, cast_cast, Fin.val_last]
         congr 1
         case e_1 =>
           simp only [FinalOracleStatement, h, ↓reduceIte, finRangeTo]
           rfl
         case e_2 => simp only [h, ↓reduceIte]
         case e_3 =>
-          simp only [h, FinalOracleStatement, finRangeTo, ↓reduceDIte]
-          congr 1
-          case e_1 => simp [h]
-          case e_2 =>
-            congr 1
-            simp [h]
-            rfl
-          case e_3 =>
-            refine Function.hfunext (by simp [h]) ?_
-            intro q q' hq
-            simp [h]
-          case e_4 =>
-            refine Function.hfunext (by simp [h]) ?_
-            intro q q' hq
-            refine Function.hfunext (by
-              simp [h]
-              rfl) ?_
-            intro st st' hst
-            simp only [Functor.map, Pure.pure]
-            have hstCast : cast (type_eq_of_heq hst) st ≍ st' :=
-              (cast_heq _ st).trans hst
-            have hqCast : cast (type_eq_of_heq hq) q ≍ q' :=
-              (cast_heq _ q).trans hq
-            apply HEq.trans (cast_heq _ _)
-            apply HEq.trans (heq_of_eq (congr_heq hstCast hqCast))
-            rfl }
+          refine Function.hfunext (by simp [h]) ?_
+          intro q q' hq
+          simp [h]
+        case e_4 =>
+          refine Function.hfunext (ite_eq_right h) ?_
+          intro st st' hst
+          refine Function.hfunext (by simp [h]) ?_
+          intro q q' hq
+          rw [dite_eq_right h]
+          have hstCast : cast (type_eq_of_heq hst) st ≍ st' :=
+            (cast_heq _ st).trans hst
+          have hqCast : cast (type_eq_of_heq hq) q ≍ q' :=
+            (cast_heq _ q).trans hq
+          apply HEq.trans (cast_heq _ _)
+          apply HEq.trans (heq_of_eq (congr_heq hstCast hqCast))
+          rfl }
 
 /-- The oracle reduction that is the final folding round of the FRI protocol. -/
 def finalFoldOracleReduction :
@@ -657,19 +642,19 @@ namespace QueryRound
 variable (l : ℕ) [NeZero l]
 
 /- Input/Output relations for the query round of the FRI protocol -/
-def inputRelation (cond : ∑ i, (s i).1 ≤ n) (δ : ℝ≥0) :
+def inputRelation (δ : ℝ≥0) :
     Set
       (
         (FinalStatement F k × ∀ j, FinalOracleStatement s ω j) ×
         Witness F s d (Fin.last (k + 1))
-      ) := FinalFoldPhase.outputRelation s d cond δ
+      ) := FinalFoldPhase.outputRelation s d δ
 
-def outputRelation (cond : ∑ i, (s i).1 ≤ n) (δ : ℝ≥0) :
+def outputRelation (δ : ℝ≥0) :
     Set
       (
         (FinalStatement F k × ∀ j, FinalOracleStatement s ω j) ×
         Witness F s d (Fin.last (k + 1))
-      ) := FinalFoldPhase.outputRelation s d cond δ
+      ) := FinalFoldPhase.outputRelation s d δ
 
 /-- One verifier challenge containing `l` initial-domain query positions. -/
 @[reducible]
@@ -677,7 +662,7 @@ def pSpec : ProtocolSpec 1 :=
   ⟨!v[.V_to_P], !v[Fin l → (ω.subdomain 0).toFinset]⟩
 
 /- `OracleInterface` instances for the query round `pSpec`. -/
-instance : ∀ j, OracleInterface.{0, 0} ((pSpec (ω := ω) l).Message j) := fun j ↦
+instance : ∀ j, OracleInterface ((pSpec (ω := ω) l).Message j) := fun j ↦
   match j with
   | ⟨0, h⟩ => nomatch h
 

@@ -9,7 +9,7 @@ ideal-model security analysis.
 
 ## Application interface
 
-`InteractiveProof/IP.lean` defines `InteractiveProver`, `InteractiveVerifier`, and
+`ArkLib/OracleReduction/InteractiveProof/IP.lean` defines `InteractiveProver`, `InteractiveVerifier`, and
 `InteractiveProtocol`. The prover initializes its state and runs the rounds. The verifier
 consumes the original statement and full transcript and returns a Boolean decision.
 `NonInteractiveArgument/NARG.lean` defines the honest argument's function fields:
@@ -46,15 +46,15 @@ the compatibility compilers. They preserve oracle effects, not just returned val
 security theorems apply to the explicit compatibility views under their original hypotheses;
 changing the return interface does not remove sampling, codec, round-shape, or oracle assumptions.
 
-### Canonical byte NARG strings
+### Proof serialization
 
 `DSFSTypedNARGString pSpec U δ` is the typed NARG string: the salt paired with the
 prover messages, before byte serialization. `DSFSNARGString` is its public byte representation,
 `ByteArray`. Verifier messages are reconstructed and are not included in either representation.
-The public `InteractiveProtocol.duplexSpongeFiatShamir`
-compiler takes an explicit `Serializer (DSFSTypedNARGString pSpec U δ)` before its salt sampler.
-Its prover serializes the typed NARG string; its verifier parses the whole input and rejects failure
-before issuing any oracle query. The `...Payload` algorithms expose the structured internal view.
+`InteractiveProtocol.duplexSpongeFiatShamir` works with the structured proof.
+`InteractiveProtocol.duplexSpongeFiatShamirBytes` takes a
+`Serializer (DSFSTypedNARGString pSpec U δ)`. Its prover serializes the proof, and its verifier
+parses the whole input and rejects failures before issuing any oracle query.
 `Serializer` supplies byte serialization and parsing with correctness laws. `Codec` supplies
 protocol-message encoding into sponge units and decoding of sponge output into verifier messages.
 These are separate interfaces; an existing `Serde` instance without correctness laws is not

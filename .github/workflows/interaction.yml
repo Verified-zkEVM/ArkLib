@@ -3,10 +3,10 @@ name: Interaction acceptance
 on:
   pull_request:
     paths:
-      - 'ArkLib/Interaction/**'
-      - 'ArkLibTest/Interaction/**'
-      - 'ArkLib/ProofSystem/Sumcheck/Interaction/**'
-      - 'ArkLibTest/ProofSystem/Sumcheck/Interaction/**'
+      - 'ArkLib/Interactive/**'
+      - 'ArkLibTest/Interactive/**'
+      - 'ArkLib/ProofSystem/Sumcheck/**'
+      - 'ArkLibTest/ProofSystem/Sumcheck/**'
       - 'lakefile.toml'
       - 'lake-manifest.json'
       - 'lean-toolchain'
@@ -82,9 +82,9 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t modules < <(
-            git ls-files -- 'ArkLib/Interaction/*.lean' 'ArkLibTest/Interaction/*.lean' \
-              'ArkLib/ProofSystem/Sumcheck/Interaction/*.lean' \
-              'ArkLibTest/ProofSystem/Sumcheck/Interaction/*.lean' |
+            git ls-files -- 'ArkLib/Interactive/*.lean' 'ArkLibTest/Interactive/*.lean' \
+              'ArkLib/ProofSystem/Sumcheck/*.lean' \
+              'ArkLibTest/ProofSystem/Sumcheck/*.lean' |
               LC_ALL=C sort | sed 's/\.lean$//;s,/,.,g'
           )
           if (( ${#modules[@]} == 0 )); then
@@ -98,10 +98,10 @@ jobs:
         run: |
           set -euo pipefail
           uv run --no-project --python 3.12 python scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
-            --path-prefix ArkLib/Interaction/ --label 'Interaction warnings (including admissions)'
+            --path-prefix ArkLib/Interactive/ --label 'Interaction warnings (including admissions)'
           uv run --no-project --python 3.12 python scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
-            --path-prefix ArkLibTest/Interaction/ --label 'Interaction acceptance warnings'
+            --path-prefix ArkLibTest/Interactive/ --label 'Interaction acceptance warnings'
           uv run --no-project --python 3.12 python scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
-            --path-prefix ArkLib/ProofSystem/Sumcheck/Interaction/ --label 'Typed Sumcheck warnings'
+            --path-prefix ArkLib/ProofSystem/Sumcheck/ --label 'Sumcheck warnings'
           uv run --no-project --python 3.12 python scripts/check-warning-log.py "$RUNNER_TEMP/interaction-build.log" \
-            --path-prefix ArkLibTest/ProofSystem/Sumcheck/Interaction/ --label 'Typed Sumcheck acceptance warnings'
+            --path-prefix ArkLibTest/ProofSystem/Sumcheck/ --label 'Sumcheck acceptance warnings'

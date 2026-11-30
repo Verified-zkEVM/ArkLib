@@ -14,11 +14,19 @@ This directory contains various utility scripts for the ArkLib project.
 - **`update-lib.sh`** - Update ArkLib.lean with all imports from source files
 - **`check-imports.sh`** - Check whether `ArkLib.lean` is up to date with all tracked source modules
 - **`check-warning-log.py`** - Fail on scoped warning classes found in a captured build log
-- **`AxiomSweep.lean`** (`lake exe axiomsweep`) - Kernel-level axiom/`sorry` accounting with a
-  committed regression baseline (`axiom_baseline.json`); see "Axiom Sweep" below
+- **`AxiomSweep.lean`** (`lake exe axiomsweep`) - Kernel-level axiom/`sorry` accounting and
+  the zero-debt gate; see "Axiom Sweep" below
 - **`test-axiomsweep.sh`** - Executable fixture matrix certifying the axiomsweep tool itself
-  (gate directions, native-trust floor, exit-code contract), against the synthetic-taint
+  (gate directions, exit-code contract), against the synthetic-taint
   fixtures in `AxiomSweepTestFixtures/`
+- **`UniverseRule.lean`** (`lake exe universe-rule`) - The universe rule of record D2 on
+  `ArkLib.Interactive` and `ArkLib.Relation`: every universe parameter of a declaration occurs in
+  the type of one of its arguments. It checks against the allowlist `universe_rule_allowlist.txt`;
+  see "Universe Rule" below
+- **`test-universe-rule.sh`** - Fixtures for the universe-rule checker in
+  `UniverseRuleTestFixtures/`: a module it must accept, a module it must reject (including
+  hand-written declarations named like generated ones), a phantom-universe module it accepts as a
+  documented limitation, and the allowlist directions
 - **`source-trust-audit.py`** - Deterministic source-token inventory for constructs outside
   the environment sweep's visibility, with optional Git-ref comparison
 - **`test-source-trust-audit.py`** - Focused lexer/diff fixtures for the source inventory
@@ -28,9 +36,10 @@ This directory contains various utility scripts for the ArkLib project.
 - **`FriExtractorRuntime.lean`** (`lake exe fri-extractor-runtime`) - Compiled checks of the
   measured FRI extractor, immutable-input guards, and exact arithmetic and word-read counts.
 - **`SumcheckRuntime.lean`** (`lake exe sumcheck-runtime`) - Compiled checks of CompPoly-backed
-  round messages and the honest multivariate prover in the shared interaction-layer Sumcheck
-  executor, including continuation effects, abort, original-oracle evaluation and zero remaining
-  rounds.
+  round messages and the honest multivariate prover in the computable interaction-core Sumcheck,
+  including continuation effects, rejection after every round has run, evaluation of the original
+  input, zero remaining rounds and one interval round after a challenge prefix. It emits eight
+  checks; the degree bound of its quadratic input is a compile-time proof.
 - **`HachiRuntime.lean`** (`lake exe hachi-runtime`) - Compiled small-parameter checks that the
   nonrecursive Hachi honest-prover path executes: the balanced committer, the computable honest
   lift quotient, the concrete Ajtai lift commitment, and the terminal reveal-and-check. `--full`
@@ -39,6 +48,25 @@ This directory contains various utility scripts for the ArkLib project.
   of the entire chain. `--timing` reports per-check costs
 - **`check-docs-integrity.py`** - Check the canonical agent guide, local documentation links, and
   that the doc-gen4 tag in `docbuild/lakefile.toml` matches `lean-toolchain`
+- **`check-pr-title.py`** - Check a pull request title against the format in `CONTRIBUTING.md`
+  and report advice. Use `--strict` to request a failing exit code for an invalid format.
+- **`check-writing.py`** - Report editing suggestions for changed prose, files, or a PR body.
+  It runs PolyFun's writing checker, at the PolyFun revision that `lake-manifest.json` pins, with
+  ArkLib's settings in `check-writing.toml`. Run `lake env true` first if PolyFun is missing from
+  `.lake/packages`. It reports listed vocabulary, phrasal verbs, Latin abbreviations, contractions, selected history
+  words in reference documents, and approximate sentence lengths. These are optional prompts to
+  review wording, not grammar or conformance checks. Leave clear, correct text alone.
+  Non-UTF-8 input and symlink sources give advisory input diagnostics; targets are not followed.
+  Git and configuration errors fail the command.
+- **`check-writing.toml`** - ArkLib's settings for the writing checker: the vocabulary page,
+  the paths it skips, where history words count, and which prose is procedural.
+- **`test-pr-checks.py`** - Tests for the title check and for ArkLib's writing settings. PolyFun
+  tests the checker itself.
+- **`pr-scope.py`** - Report what a branch contributes against its pull request base, with
+  uncommitted work, merges in progress, generated-file drift, and stale references to deleted
+  paths. Its `restore-generated` command restores the generated KB files that CI expects.
+  During a merge, that comparison accounts for the selected base and both pending parents.
+- **`test-pr-scope.py`** - Tests for `pr-scope.py` on temporary Git repositories
 - **`LintStyle.lean`** and **`LintStyle/Checks.lean`** (`lake exe lint-style`) - Lean-native,
   exception-free source policy, including import discipline, whitespace, headers, line/file size,
   hazardous-Unicode checks, and commented-out declarations (`ERR_COMMENT_DECL`). Delete commented
@@ -167,51 +195,23 @@ git -C .lake/packages/VCVio submodule update --init --recursive
 ```
 
 ```bash
-# Summary: total declarations, sorryAx-tainted, solicited, non-standard-axiom-tainted
+# Summary: total declarations, sorryAx-tainted, non-standard-axiom-tainted
 lake exe axiomsweep
 
 # Full per-declaration report (name, module, kind, line, axioms)
 lake exe axiomsweep --out /tmp/axiom-report.json
 
-# Regression gate: enforce taint and solicited-proof rules
+# Zero-debt gate
 lake exe axiomsweep --check
-
-# Refresh after verified closures or renames of existing debt;
-# commit the reviewed bookkeeping in the same PR
-lake exe axiomsweep --update-baseline
 ```
 
-The committed baseline records pre-existing `sorryAx` debt. New taint fails `--check`, while
-removed debt is reported without blocking cleanup. A PR may be opened with unfinished proofs,
-but no new proof admissions or additional admitted debt may merge into `main`; refreshing the
-baseline cannot authorize them. Review source admissions and baseline changes against the
-canonical base, and refresh only for verified closures or renames of existing debt.
-Native-compiler trust (`Lean.ofReduceBool`,
-`Lean.trustCompiler`, and the per-declaration `…._native.<tactic>.ax_<n>_<n>` axioms
-minted by `native_decide`-style tactics) is never allowlistable — `--check` fails on it
-regardless of the baseline, and `--update-baseline` refuses to write while it is present.
-CI and `./scripts/validate.sh --axioms` both run the check enforcing.
-
-A **solicited proof** is a true, faithfully stated external result whose research-sized proof
-is intentionally left open for contributors. Reviewed entries live in the baseline's
-`solicited` array as `{ "name": "...", "issue": "https://..." }`; a missing array means empty.
-Entries are added only after review, never to excuse false statements. They are excluded
-from the baseline's `sorry` list and counted separately in the summary. Their actual axioms
-remain visible in the per-declaration report.
-
-Both `--check` and `--update-baseline` enforce five conditions:
-
-1. Every listed declaration exists in the swept environment.
-2. It still depends on `sorryAx`; remove the entry in the same PR that proves it.
-3. It depends on no non-standard axiom other than `sorryAx`.
-4. Its docstring contains the entry's issue URL.
-5. No reportable declaration outside the solicited list depends on it, directly or
-   transitively. Solicited declarations may depend on one another.
-
-Thus solicited results remain leaves with respect to the rest of the library. The sweep
-uses its existing dependency closure, including cycle repair, to enforce this rule.
-`--update-baseline` preserves the hand-reviewed solicited list unchanged and refuses to
-write if any condition fails. The native-trust floor and new-taint checks still apply.
+`--check` fails if any swept declaration depends on `sorryAx` or on an axiom beyond `propext`,
+`Classical.choice` and `Quot.sound`. That includes native-compiler trust (`Lean.ofReduceBool`,
+`Lean.trustCompiler`, and the per-declaration `…._native.<tactic>.ax_<n>_<n>` axioms minted by
+`native_decide`-style tactics). There is no baseline or allowlist. A PR may be opened with
+unfinished proofs, but it must be `sorry`-free before it merges into `main`. A result whose
+proof is still open is tracked as an issue and merges once it is proved. CI and
+`./scripts/validate.sh --axioms` both run the check enforcing.
 
 The tool itself is certified by `./scripts/test-axiomsweep.sh`, which builds the isolated
 `AxiomSweepTestFixtures` library (deliberate synthetic taint of every shape the sweep
@@ -224,6 +224,55 @@ report determinism, every gate direction, and the exit-code contract (`1` = tain
 lake build AxiomSweepTestFixtures
 ./scripts/test-axiomsweep.sh
 ```
+
+### Universe Rule
+
+Record D2 (`docs/design/interaction-rebuild/D2-ownership-and-universes.md`, "Universe policy")
+requires every universe parameter of an ArkLib declaration to occur in the type of one of its
+arguments. A universe that only the result type, a structure field or a `Prop` body mentions gets
+a fresh value at each use. `lake exe universe-rule` checks the rule on every constant in a module
+under `ArkLib.Interactive` or `ArkLib.Relation`. It opens the constant's type with
+`forallTelescopeReducing`, collects the level parameters of the binder types, and reports each
+level parameter it did not collect as one line `module declaration universe`. It skips constants
+that Lean generates from a user declaration (recursors, matchers, equation lemmas, compiler
+auxiliaries, constructors, projections and derived instances) and checks their source
+declaration instead. It recognizes a generated constant from Lean's data, not from its name
+alone. Recursors, auxiliary recursors, `noConfusion`, matchers, constructors and projections are
+marked by Lean itself. A constant recognized only by its name is skipped under three more
+conditions. It has no declaration range of its own. Its parent name is a constant with exactly the
+same level parameters. Lean's predicate for the kind holds where one exists: a reserved
+equation-lemma name, or a theorem for an auxiliary lemma. `skipReason?` in `UniverseRule.lean`
+lists the rules. Requires a completed `lake build`.
+
+The rule is a syntactic condition, and the checker is a regression gate for it. It catches
+constants without arguments and universes that only a structure field, the result type or a
+`Prop` body mentions, and the allowlist keeps each exception explicit. It does not guarantee that
+unification determines each universe at a use. An occurrence can vanish under reduction, as in
+`UniverseRuleTestFixtures/Phantom.lean`, which the checker accepts, and an argument of type
+`Type (max u v)` determines neither universe. The evidence that clients need no universe
+annotations is `ArkLibTest/Interactive/UniversePolicy.lean`. The design note
+`docs/design/interaction-layer/universe-policy.md` ("What the rule and the checker guarantee")
+gives the details.
+
+```bash
+# Check against scripts/universe_rule_allowlist.txt
+lake exe universe-rule
+
+# List every violation and exit 0
+lake exe universe-rule --report
+
+# Also list the skipped generated constants that would break the rule, with the skip reason
+lake exe universe-rule --report --explain-skips
+```
+
+Each line of `universe_rule_allowlist.txt` is a violation line, then ` # `, then a reason:
+`adversary` for the policy exception (`AdversaryModel`, `ExtractionInterface` and the
+declarations that take them), or `pending: ...` for a violation that a planned change removes.
+The allowlist holds only the policy exception. The check fails when a violation is not on the
+allowlist, and also when an entry matches no violation. A change that fixes a violation
+therefore deletes its entry in the same PR. Exit status `1` is a rule verdict and `2` an
+infrastructure failure. `./scripts/validate.sh`, and therefore CI, runs
+`./scripts/test-universe-rule.sh` and then the check.
 
 ### Source Trust Inventory
 

@@ -31,7 +31,7 @@ and do not import either protocol representation.
 @[expose] public section
 
 open OracleComp OracleSpec
-open scoped NNReal ProbabilityTheory
+open scoped NNReal ENNReal ProbabilityTheory
 
 namespace Reduction
 
@@ -49,9 +49,9 @@ structure NARGZKAdversary
     (publicSpec : OracleSpec ιPublic)
     (StmtIn WitIn Proof Output : Type) (admissible : StmtIn → WitIn → Prop) where
   State : Type
-  choose : OracleComp (publicSpec + unifSpec)
+  choose : OracleComp (unifSpec + publicSpec)
     ({xw : StmtIn × WitIn // admissible xw.1 xw.2} × State)
-  distinguish : State → Proof → OracleComp (publicSpec + unifSpec) Output
+  distinguish : State → Proof → OracleComp (unifSpec + publicSpec) Output
 
 /-- A shared public-query budget for the two adaptive stages. The bound is checked on their
 composition, so the second stage can use the budget left by the actual first-stage path.
@@ -64,7 +64,7 @@ def NARGZKAdversary.HasAggregateQueryBound
     (counts : publicSpec.Domain → Prop) [DecidablePred counts]
     (budget : ℕ) : Prop := by
   classical
-  let counted : (publicSpec + unifSpec).Domain → Prop := publicQuerySelector counts
+  let counted : (unifSpec + publicSpec).Domain → Prop := publicQuerySelector counts
   exact OracleComp.IsQueryBoundP adversary.choose counted budget ∧
     ∀ proof, OracleComp.IsQueryBoundP
       (adversary.choose >>= fun choice => adversary.distinguish choice.2 proof)
@@ -99,21 +99,21 @@ end
 abbrev NARGZKProver
     (publicSpec : OracleSpec ιPublic)
     (StmtIn WitIn Proof : Type) :=
-  StmtIn → WitIn → OracleComp (publicSpec + unifSpec) Proof
+  StmtIn → WitIn → OracleComp (unifSpec + publicSpec) Proof
 
 /-- A NARG simulator returns a simulated NARG string and the program installed before the
 second adversarial stage. It receives only the public statement. -/
 abbrev NARGZKSimulator
     (publicSpec : OracleSpec ιPublic)
     (StmtIn Proof Program : Type) :=
-  StmtIn → OracleComp (publicSpec + unifSpec) (Proof × Program)
+  StmtIn → OracleComp (unifSpec + publicSpec) (Proof × Program)
 
 /-- Compile a statement and interactive-protocol view into a NARG string and public-oracle
 program, using the public oracles and private randomness. Used by `adaptiveNARGZKViewExp`. -/
 abbrev NARGZKViewCompiler
     (publicSpec : OracleSpec ιPublic)
     (StmtIn View Proof Program : Type) :=
-  StmtIn → View → OracleComp (publicSpec + unifSpec) (Proof × Program)
+  StmtIn → View → OracleComp (unifSpec + publicSpec) (Proof × Program)
 
 /-- Common prefix of all adaptive NARG zero-knowledge hybrids: sample one public oracle and run
 the first adversarial stage against it. -/
@@ -126,7 +126,7 @@ def adaptiveNARGZKPrefix
       (Carrier ×
         ({xw : StmtIn × WitIn // admissible xw.1 xw.2} × adversary.State)) := do
   let realization ← sampleOracle
-  let choice ← simulateQ (oracleImpl realization + QueryImpl.id' unifSpec) adversary.choose
+  let choice ← simulateQ (QueryImpl.id' unifSpec + oracleImpl realization) adversary.choose
   pure (realization, choice)
 
 /-- Common postprocessing of one supplied interactive view: compile it under the base oracle,
@@ -142,9 +142,9 @@ def adaptiveNARGZKViewPostprocess
       publicSpec StmtIn WitIn Proof Output admissible)
     (realization : Carrier) (state : adversary.State)
     (stmt : StmtIn) (sampledView : View) : ProbComp Output := do
-  let ⟨proof, program⟩ ← simulateQ (oracleImpl realization + QueryImpl.id' unifSpec)
+  let ⟨proof, program⟩ ← simulateQ (QueryImpl.id' unifSpec + oracleImpl realization)
     (compiler stmt sampledView)
-  simulateQ (programImpl realization program + QueryImpl.id' unifSpec)
+  simulateQ (QueryImpl.id' unifSpec + programImpl realization program)
     (adversary.distinguish state proof)
 
 /-- An adaptive hybrid factored through an arbitrary interactive-view distribution.  The view is
@@ -227,8 +227,8 @@ def adaptiveNARGZKRealExp
     (adversary : NARGZKAdversary publicSpec StmtIn WitIn Proof Output admissible) :
     ProbComp Output := do
   let realization ← sampleOracle
-  let impl : QueryImpl (publicSpec + unifSpec) ProbComp :=
-    oracleImpl realization + QueryImpl.id' unifSpec
+  let impl : QueryImpl (unifSpec + publicSpec) ProbComp :=
+    QueryImpl.id' unifSpec + oracleImpl realization
   let ⟨xw, state⟩ ← simulateQ impl adversary.choose
   let proof ← simulateQ impl (prover xw.1.1 xw.1.2)
   simulateQ impl (adversary.distinguish state proof)
@@ -245,11 +245,11 @@ def adaptiveNARGZKSimExp
     (adversary : NARGZKAdversary publicSpec StmtIn WitIn Proof Output admissible) :
     ProbComp Output := do
   let realization ← sampleOracle
-  let baseImpl : QueryImpl (publicSpec + unifSpec) ProbComp :=
-    oracleImpl realization + QueryImpl.id' unifSpec
+  let baseImpl : QueryImpl (unifSpec + publicSpec) ProbComp :=
+    QueryImpl.id' unifSpec + oracleImpl realization
   let ⟨xw, state⟩ ← simulateQ baseImpl adversary.choose
   let ⟨proof, program⟩ ← simulateQ baseImpl (simulator xw.1.1)
-  simulateQ (programImpl realization program + QueryImpl.id' unifSpec)
+  simulateQ (QueryImpl.id' unifSpec + programImpl realization program)
     (adversary.distinguish state proof)
 
 end AdaptiveNARG
@@ -270,35 +270,42 @@ variable {Statement Witness : Type}
       (NARGString securityParameter sizeBound))
   (relation : Set (Statement × Witness)) (statementSize : Statement → ℕ)
 
-/-- **[CO25, Definition 7.4; snarg-book, general-oracle adaptive zero knowledge]**
+/-- **[CO25, Definition 7.4; ChiesaYogev2024, general-oracle adaptive zero knowledge]**
 Adaptive statistical zero knowledge for a supplied simulator family and every public security
 parameter, instance-size bound, and public-query budget. The sampled oracle models `D(λ,n)`.
 Each adversary chooses a valid instance–witness pair of size at most `n`, and both stages share
-the public-query budget. Efficiency of the supplied simulator requires a separate resource bound. -/
+the public-query budget. The error is in `ℝ≥0∞`, like the soundness errors. Efficiency of the
+supplied simulator requires a separate resource bound. -/
 def adaptiveNARGZeroKnowledgeWithSimulator
     (simulator : ∀ securityParameter sizeBound,
       NARGZKSimulator (publicSpec securityParameter sizeBound) Statement
         (NARGString securityParameter sizeBound) (Program securityParameter sizeBound))
-    (error : ℕ → ℕ → ℕ → ℝ) : Prop :=
+    (error : ℕ → ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∀ securityParameter sizeBound t (Output : Type)
     (adversary : NARGZKAdversary (publicSpec securityParameter sizeBound) Statement Witness
       (NARGString securityParameter sizeBound) Output
       (fun x w => (x, w) ∈ relation ∧ statementSize x ≤ sizeBound)),
     adversary.HasAggregateQueryBound (fun _ => True) t →
-      discreteTVDist
+      ENNReal.ofReal (discreteTVDist
         (adaptiveNARGZKRealExp (sampleOracle securityParameter sizeBound)
           (oracleImpl securityParameter sizeBound) (prover securityParameter sizeBound)
           adversary)
         (adaptiveNARGZKSimExp (sampleOracle securityParameter sizeBound)
           (oracleImpl securityParameter sizeBound) (programImpl securityParameter sizeBound)
-          (simulator securityParameter sizeBound) adversary) ≤
+          (simulator securityParameter sizeBound) adversary)) ≤
         error securityParameter sizeBound t
 
 /-- Existential adaptive NARG zero knowledge. A single simulator family works for every public
 parameter, budget, output type, and adversary. For a relation with unique witnesses, an inhabited
 witness type, and a no-op program, classical choice gives error zero for any prover
-(`adaptiveNARGZeroKnowledge_of_uniqueWitness`). -/
-def adaptiveNARGZeroKnowledge (error : ℕ → ℕ → ℕ → ℝ) : Prop :=
+(`adaptiveNARGZeroKnowledge_of_uniqueWitness`).
+
+A simulator must return a NARG string and a program for every statement, including statements
+outside the relation. Suppose that for some parameters `NARGString l n` or `Program l n` is empty,
+`Statement` is inhabited, and every public query has an inhabited response type. Then no
+simulator exists, and the predicate is false at every error, even for an empty relation.
+Instantiations therefore need inhabited NARG-string and program types. -/
+def adaptiveNARGZeroKnowledge (error : ℕ → ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∃ simulator, adaptiveNARGZeroKnowledgeWithSimulator publicSpec sampleOracle oracleImpl
     programImpl prover relation statementSize simulator error
 
@@ -330,7 +337,7 @@ theorem adaptiveNARGZeroKnowledge_of_uniqueWitness [Inhabited Witness]
     have hWitness : witness xw.1.1 = xw.1.2 := by
       simpa only [witness, dite_eq_left h] using hUnique _ _ _ h.choose_spec xw.property.1
     simp [simulator, hWitness, simulateQ_map, hNoop]
-  rw [hExp, discreteTVDist.self]
+  rw [hExp, discreteTVDist.self, ENNReal.ofReal_zero]
 
 variable {publicSpec sampleOracle oracleImpl programImpl prover relation statementSize}
 
@@ -339,7 +346,7 @@ and retains its programming instructions. -/
 theorem adaptiveNARGZeroKnowledgeWithSimulator.map {Encoded : ℕ → ℕ → Type}
     {simulator : ∀ l n, NARGZKSimulator (publicSpec l n) Statement
       (NARGString l n) (Program l n)}
-    (encode : ∀ l n, NARGString l n → Encoded l n) {error : ℕ → ℕ → ℕ → ℝ}
+    (encode : ∀ l n, NARGString l n → Encoded l n) {error : ℕ → ℕ → ℕ → ℝ≥0∞}
     (h : adaptiveNARGZeroKnowledgeWithSimulator publicSpec sampleOracle oracleImpl programImpl
       prover relation statementSize simulator error) :
     adaptiveNARGZeroKnowledgeWithSimulator publicSpec sampleOracle oracleImpl programImpl
@@ -362,7 +369,7 @@ theorem adaptiveNARGZeroKnowledgeWithSimulator.map {Encoded : ℕ → ℕ → Ty
 /-- Pure NARG-string encoding preserves existential zero knowledge with the same error and
 aggregate public-query budget. -/
 theorem adaptiveNARGZeroKnowledge.map {Encoded : ℕ → ℕ → Type}
-    (encode : ∀ l n, NARGString l n → Encoded l n) {error : ℕ → ℕ → ℕ → ℝ}
+    (encode : ∀ l n, NARGString l n → Encoded l n) {error : ℕ → ℕ → ℕ → ℝ≥0∞}
     (h : adaptiveNARGZeroKnowledge publicSpec sampleOracle oracleImpl programImpl prover
       relation statementSize error) :
     adaptiveNARGZeroKnowledge publicSpec sampleOracle oracleImpl programImpl

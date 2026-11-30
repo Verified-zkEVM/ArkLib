@@ -75,6 +75,34 @@ def runWithExtractor (init : ProbComp σ) (impl : QueryImpl spec (StateT σ Prob
     let wit ← simulateQ extractorImpl (extract a v).run
     return readout a v wit : StateT σ ProbComp O).run' (← init)
 
+/-- An event independent of the extracted witness has the probability of the underlying run. -/
+theorem prEvent_runWithExtractor_eq
+    (init : ProbComp σ) (impl : QueryImpl spec (StateT σ ProbComp))
+    (extractorImpl : QueryImpl extractorSpec (StateT σ ProbComp))
+    (adversary : OracleComp spec A) (verify : A → OracleComp spec V)
+    (extract : A → V → OptionT (OracleComp extractorSpec) W)
+    (readout : A → V → Option W → O) (bad : O → Prop) (base : A → V → Prop)
+    (h : ∀ a v w, bad (readout a v w) ↔ base a v) :
+    Pr{let out ← runWithExtractor init impl extractorImpl adversary verify extract readout}[
+      bad out] = prEvent (run init impl adversary verify base) := by
+  have bindCongr {α : Type} (p : ProbComp α) (f g : α → ProbComp Prop)
+      (hfg : ∀ a, prEvent (f a) = prEvent (g a)) :
+      prEvent (p >>= f) = prEvent (p >>= g) := by
+    simpa only [id_map] using prEvent_bind_congr p f g id id
+      (fun a => by simpa only [id_map] using hfg a)
+  simp only [runWithExtractor, run, execute, simulateQ_bind, simulateQ_pure,
+    StateT.run'_eq, StateT.run_bind, StateT.run_pure, map_bind, bind_assoc, pure_bind, map_pure]
+  apply bindCongr
+  intro st
+  apply bindCongr
+  rintro ⟨a, st⟩
+  apply bindCongr
+  rintro ⟨v, st⟩
+  simp only [h]
+  simpa only [map_eq_pure_bind, bind_assoc, pure_bind, id_eq, bind_pure] using
+    (EvalDistEq.map_const ((simulateQ extractorImpl (extract a v).run).run st)
+      (base a v)).prEvent_eq id
+
 /-- Bound a failure event for each admissible adversary. Admissibility does not truncate runs. -/
 def Bounded {Adv : Type*} (admissible : Adv → Prop) (experiment : Adv → ProbComp O)
     (bad : O → Prop) (error : ENNReal) : Prop :=

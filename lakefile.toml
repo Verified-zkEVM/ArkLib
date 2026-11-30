@@ -20,12 +20,12 @@ linter.style.header = false
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
 
 [[require]]
 name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "1a9ad0ef08aaeb187d51e41cad0be79b5b8faf6f"
+rev = "c72a765272497b4c52201be11be47af5718c7488"
 
 [[lean_lib]]
 name = "ArkLibLintPlugin"
@@ -73,6 +73,14 @@ srcDir = "scripts"
 root = "RetiredProbabilitySweep"
 supportInterpreter = true
 
+# Universe rule of record D2 on `ArkLib.Interactive` and `ArkLib.Relation`, with the allowlist
+# `scripts/universe_rule_allowlist.txt`; see scripts/UniverseRule.lean.
+[[lean_exe]]
+name = "universe-rule"
+srcDir = "scripts"
+root = "UniverseRule"
+supportInterpreter = true
+
 # Compiled code-generation and execution checks for the toy-problem launch cone. Classic, like
 # ArkLibTest: compiling the honest path needs definition bodies a module importer never loads.
 [[lean_exe]]
@@ -89,11 +97,18 @@ srcDir = "scripts"
 root = "HachiRuntime"
 allowNonModules = true
 
-# Compiled checks for CompPoly-backed messages through the shared native Sumcheck executor.
+# Compiled checks for CompPoly-backed messages through the computable interaction-core Sumcheck.
 [[lean_exe]]
 name = "sumcheck-runtime"
 srcDir = "scripts"
 root = "SumcheckRuntime"
+allowNonModules = true
+
+# The same fixtures as a library, so the compile-time test in ArkLibTest can import them.
+[[lean_lib]]
+name = "SumcheckRuntime"
+srcDir = "scripts"
+roots = ["SumcheckRuntime"]
 allowNonModules = true
 
 # Compiled edge cases and exact instruction counts for the named measured FRI extractor.
@@ -134,4 +149,12 @@ name = "RetiredProbabilityTestFixtures"
 srcDir = "scripts"
 roots = []
 globs = ["RetiredProbabilityTestFixtures.+"]
+allowNonModules = true
+
+# Fixtures for the universe-rule checker (scripts/test-universe-rule.sh).
+[[lean_lib]]
+name = "UniverseRuleTestFixtures"
+srcDir = "scripts"
+roots = []
+globs = ["UniverseRuleTestFixtures.+"]
 allowNonModules = true

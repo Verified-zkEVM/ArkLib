@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Relation.Basic
+public import ArkLib.Relation.OracleBundle
 public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 
 /-!
@@ -17,14 +17,19 @@ is used by the specification and by the computational polynomial handler.
 
 @[expose] public section
 
-namespace Sumcheck.Interaction.MultivariateRound
+namespace Sumcheck.Spec
 
-open _root_.Interaction.Oracle
+open _root_.Interactive
 
 variable (R : Type) [CommSemiring R] (n deg : ℕ)
 
-/-- The original multivariate polynomial remains available at every round boundary. -/
-noncomputable def polynomialFamily : OracleFamily Unit (Spec.OracleStatement R n deg) :=
-  ⟨fun _ => inferInstance⟩
+/-- The multivariate polynomial oracle with evaluation queries. The original polynomial remains
+available at every round boundary.
 
-end Sumcheck.Interaction.MultivariateRound
+It is noncomputable because the legacy evaluation interface of multivariate polynomials is. A
+verifier that uses only its types stays executable. -/
+@[instance_reducible]
+noncomputable def polynomialFamily : OracleBundle :=
+  OracleBundle.ofIndexed (OracleStatement R n deg) fun _ => inferInstance
+
+end Sumcheck.Spec

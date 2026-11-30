@@ -6,7 +6,8 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.NonInteractiveArgument.Serialization.Serializer
-public import ArkLib.NonInteractiveArgument.Legacy
+public import ArkLib.OracleReduction.NARG.Adapter
+public import ArkLib.OracleReduction.InteractiveProof.Soundness
 public import VCVio.EvalDist.ProbabilityBounds
 
 /-!
@@ -25,8 +26,7 @@ open scoped ENNReal
 
 namespace NARGSerialization
 
-variable {ι κ κE : Type} {oSpec : OracleSpec ι} {privateSpec : OracleSpec κ}
-  {extractorSpec : OracleSpec κE} {Stmt Payload StmtOut Wit σ : Type}
+variable {ι : Type} {oSpec : OracleSpec ι} {Stmt Payload StmtOut Wit σ : Type}
 
 /-- Event computations can be compared after a shared draw. -/
 private theorem prEvent_bind_event_mono {α : Type} (mx : ProbComp α) {f g : α → ProbComp Prop}
@@ -45,58 +45,58 @@ def verifier (serializer : Serializer Payload)
 /-- Parsing before extraction preserves oracle permissions; malformed inputs return no witness. -/
 def extractor (serializer : Serializer Payload)
     (E : Stmt → Payload → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp extractorSpec) Wit) :
+      OptionT (OracleComp (unifSpec + oSpec)) Wit) :
     Stmt → ByteArray → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp extractorSpec) Wit := fun stmt bytes trP trV =>
+      OptionT (OracleComp (unifSpec + oSpec)) Wit := fun stmt bytes trP trV =>
   match serializer.deserialize bytes with
   | none => failure
   | some payload => E stmt payload trP trV
 
 /-- Convert a byte-producing adversary into a typed adversary without adding queries. -/
 def prover (serializer : Serializer Payload) (fallback : Payload)
-    (P : OracleComp (oSpec + privateSpec) (Stmt × ByteArray)) :
-    OracleComp (oSpec + privateSpec) (Stmt × Payload) :=
+    (P : OracleComp (unifSpec + oSpec) (Stmt × ByteArray)) :
+    OracleComp (unifSpec + oSpec) (Stmt × Payload) :=
   (fun (stmt, bytes) => (stmt, (serializer.deserialize bytes).getD fallback)) <$> P
 
 /-- Parsing and choosing a fallback preserve every query budget exactly. -/
 @[simp] theorem prover_isQueryBoundP_iff (serializer : Serializer Payload) (fallback : Payload)
-    (P : OracleComp (oSpec + privateSpec) (Stmt × ByteArray))
-    (counts : (oSpec + privateSpec).Domain → Prop) [DecidablePred counts] (t : ℕ) :
+    (P : OracleComp (unifSpec + oSpec) (Stmt × ByteArray))
+    (counts : (unifSpec + oSpec).Domain → Prop) [DecidablePred counts] (t : ℕ) :
     (prover serializer fallback P).IsQueryBoundP counts t ↔ P.IsQueryBoundP counts t := by
   simp [prover]
 
 /-- Malformed bytes cannot increase false acceptance; successful parses run the same verifier. -/
 theorem soundness_probability_le (serializer : Serializer Payload) (fallback : Payload)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (privateImpl : QueryImpl privateSpec ProbComp)
     (V : NonInteractiveVerifier Payload oSpec Stmt StmtOut)
     (reject : Option StmtOut) (langIn : Set Stmt) (langOut : Set StmtOut)
     (hreject : ∀ out ∈ reject, out ∉ langOut)
-    (P : OracleComp (oSpec + privateSpec) (Stmt × ByteArray)) :
-    Pr{let out ← (adaptiveNARGSoundnessExp init impl privateImpl
-      (verifier serializer V reject) P)}[nargSoundFailEvent langIn langOut out] ≤
-    Pr{let out ← (adaptiveNARGSoundnessExp init impl privateImpl
-      V (prover serializer fallback P))}[nargSoundFailEvent langIn langOut out] := by
+    (P : OracleComp (unifSpec + oSpec) (Stmt × ByteArray)) :
+    Pr{let out ← (adaptiveNARGSoundnessExp init impl
+      (verifier serializer V reject).toNARG P)}[nargSoundFailEvent langIn langOut out] ≤
+    Pr{let out ← (adaptiveNARGSoundnessExp init impl
+      V.toNARG (prover serializer fallback P))}[nargSoundFailEvent langIn langOut out] := by
   simp only [adaptiveNARGSoundnessExp_eq, prover, simulateQ_map, StateT.run'_eq,
     StateT.run_bind, StateT.run_pure, map_bind, bind_map_left]
   simp only [map_pure]
   refine prEvent_bind_event_mono init ?_
   intro state
   refine prEvent_bind_event_mono
-    ((simulateQ (impl.addLift privateImpl : QueryImpl _ (StateT σ ProbComp)) P).run state) ?_
+    ((simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
+      P).run state) ?_
   rintro ⟨⟨stmt, bytes⟩, state'⟩
   cases h : serializer.deserialize bytes with
-  | some payload => simp [verifier, h]
+  | some payload => simp [Verifier.toNARG, verifier, h]
   | none =>
     cases reject with
-    | none => simp [verifier, h, nargSoundFailEvent]
+    | none => simp [Verifier.toNARG, verifier, h, nargSoundFailEvent]
     | some out =>
       have hn := hreject out (by simp)
-      simp [verifier, h, nargSoundFailEvent, hn]
+      simp [Verifier.toNARG, verifier, h, nargSoundFailEvent, hn]
 
 /-- The induced adversary keeps the byte adversary's complete query log unchanged. -/
 theorem prover_withQueryLog (serializer : Serializer Payload) (fallback : Payload)
-    (P : OracleComp (oSpec + privateSpec) (Stmt × ByteArray)) :
+    (P : OracleComp (unifSpec + oSpec) (Stmt × ByteArray)) :
     (prover serializer fallback P).withQueryLog =
       (fun ((stmt, bytes), log) =>
         ((stmt, (serializer.deserialize bytes).getD fallback), log)) <$> P.withQueryLog := by
@@ -105,37 +105,37 @@ theorem prover_withQueryLog (serializer : Serializer Payload) (fallback : Payloa
 /-- Parsing preserves the extractor's logs and cannot increase extraction failure. -/
 theorem knowledgeSoundness_probability_le (serializer : Serializer Payload) (fallback : Payload)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (privateImpl : QueryImpl privateSpec ProbComp)
-    (extractorImpl : QueryImpl extractorSpec (StateT σ ProbComp))
     (V : NonInteractiveVerifier Payload oSpec Stmt StmtOut)
     (E : Stmt → Payload → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp extractorSpec) Wit)
+      OptionT (OracleComp (unifSpec + oSpec)) Wit)
     (reject : Option StmtOut) (relIn : Set (Stmt × Wit)) (langOut : Set StmtOut)
     (hreject : ∀ out ∈ reject, out ∉ langOut)
-    (P : OracleComp (oSpec + privateSpec) (Stmt × ByteArray)) :
-    Pr{let out ← (adaptiveNARGKnowledgeSoundnessExp init impl privateImpl extractorImpl
-      (verifier serializer V reject) (extractor serializer E) P)}[
+    (P : OracleComp (unifSpec + oSpec) (Stmt × ByteArray)) :
+    Pr{let out ← (adaptiveNARGKnowledgeSoundnessExp init impl
+      (verifier serializer V reject).toNARG (extractor serializer E) P)}[
         nargKSFailEvent relIn langOut out] ≤
-    Pr{let out ← (adaptiveNARGKnowledgeSoundnessExp init impl privateImpl extractorImpl
-      V E (prover serializer fallback P))}[nargKSFailEvent relIn langOut out] := by
+    Pr{let out ← (adaptiveNARGKnowledgeSoundnessExp init impl
+      V.toNARG E (prover serializer fallback P))}[nargKSFailEvent relIn langOut out] := by
   simp only [adaptiveNARGKnowledgeSoundnessExp_eq, prover_withQueryLog, simulateQ_bind,
     simulateQ_pure, StateT.run'_eq, StateT.run_bind, StateT.run_pure,
     map_bind, bind_map_left, pure_bind, bind_assoc, map_pure]
   refine prEvent_bind_event_mono init ?_
   intro state
   refine prEvent_bind_event_mono
-    ((simulateQ (impl.addLift privateImpl : QueryImpl _ (StateT σ ProbComp))
+    ((simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
       P.withQueryLog).run state) ?_
   rintro ⟨⟨⟨stmt, bytes⟩, log⟩, state'⟩
   cases h : serializer.deserialize bytes with
-  | some payload => simp [runVerifierWithLog, verifier, extractor, h]
+  | some payload => simp [NARG.Verifier.runWithLog, Verifier.toNARG, verifier, extractor, h]
   | none =>
     cases reject with
     | none =>
-      simp [runVerifierWithLog, verifier, extractor, h, withQueryLog_pure, nargKSFailEvent]
+      simp [NARG.Verifier.runWithLog, Verifier.toNARG, verifier, extractor, h,
+        withQueryLog_pure, nargKSFailEvent]
     | some out =>
       have hn := hreject out (by simp)
-      simp [runVerifierWithLog, verifier, extractor, h, withQueryLog_pure, nargKSFailEvent, hn]
+      simp [NARG.Verifier.runWithLog, Verifier.toNARG, verifier, extractor, h,
+        withQueryLog_pure, nargKSFailEvent, hn]
 
 /-- Whole-input parsing preserves adaptive soundness and its public-query budget. -/
 theorem soundnessQueryBounded (serializer : Serializer Payload) (fallback : Payload)
@@ -144,11 +144,11 @@ theorem soundnessQueryBounded (serializer : Serializer Payload) (fallback : Payl
     (reject : Option StmtOut) (langIn : Set Stmt) (langOut : Set StmtOut)
     (hreject : ∀ out ∈ reject, out ∉ langOut)
     (counts : ι → Prop) [DecidablePred counts] (t : ℕ) (error : ENNReal)
-    (h : V.adaptiveNARGSoundnessQueryBounded init impl langIn langOut counts t error) :
-    (verifier serializer V reject).adaptiveNARGSoundnessQueryBounded
+    (h : V.toNARG.adaptiveNARGSoundnessQueryBounded init impl langIn langOut counts t error) :
+    (verifier serializer V reject).toNARG.adaptiveNARGSoundnessQueryBounded
       init impl langIn langOut counts t error := by
   intro P hP
-  exact (soundness_probability_le serializer fallback init impl (QueryImpl.id' unifSpec)
+  exact (soundness_probability_le serializer fallback init impl
     V reject langIn langOut hreject P).trans
       (h (prover serializer fallback P) ((prover_isQueryBoundP_iff _ _ _ _ _).mpr hP))
 
@@ -156,37 +156,35 @@ theorem soundnessQueryBounded (serializer : Serializer Payload) (fallback : Payl
 theorem knowledgeSoundnessQueryBoundedWithExtractor
     (serializer : Serializer Payload) (fallback : Payload)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (extractorImpl : QueryImpl extractorSpec (StateT σ ProbComp))
     (V : NonInteractiveVerifier Payload oSpec Stmt StmtOut)
     (E : Stmt → Payload → QueryLog oSpec → QueryLog oSpec →
-      OptionT (OracleComp extractorSpec) Wit)
+      OptionT (OracleComp (unifSpec + oSpec)) Wit)
     (reject : Option StmtOut) (relIn : Set (Stmt × Wit)) (langOut : Set StmtOut)
     (hreject : ∀ out ∈ reject, out ∉ langOut)
     (counts : ι → Prop) [DecidablePred counts] (t : ℕ) (error : ENNReal)
-    (h : V.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor init impl extractorImpl
+    (h : V.toNARG.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor init impl
       relIn langOut E counts t error) :
-    (verifier serializer V reject).adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
-      init impl extractorImpl relIn langOut (extractor serializer E) counts t error := by
+    (verifier serializer V reject).toNARG.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
+      init impl relIn langOut (extractor serializer E) counts t error := by
   intro P hP
-  exact (knowledgeSoundness_probability_le serializer fallback init impl (QueryImpl.id' unifSpec)
-    extractorImpl V E reject relIn langOut hreject P).trans
+  exact (knowledgeSoundness_probability_le serializer fallback init impl
+    V E reject relIn langOut hreject P).trans
       (h (prover serializer fallback P) ((prover_isQueryBoundP_iff _ _ _ _ _).mpr hP))
 
 /-- One parsed extractor works for every public-query budget. -/
 theorem knowledgeSoundnessQueryBounded (serializer : Serializer Payload) (fallback : Payload)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (extractorImpl : QueryImpl extractorSpec (StateT σ ProbComp))
     (V : NonInteractiveVerifier Payload oSpec Stmt StmtOut)
     (reject : Option StmtOut) (relIn : Set (Stmt × Wit)) (langOut : Set StmtOut)
     (hreject : ∀ out ∈ reject, out ∉ langOut)
     (counts : ι → Prop) [DecidablePred counts] (error : ℕ → ENNReal)
-    (h : V.adaptiveNARGKnowledgeSoundnessQueryBounded init impl extractorImpl
+    (h : V.toNARG.adaptiveNARGKnowledgeSoundnessQueryBounded init impl
       relIn langOut counts error) :
-    (verifier serializer V reject).adaptiveNARGKnowledgeSoundnessQueryBounded
-      init impl extractorImpl relIn langOut counts error := by
+    (verifier serializer V reject).toNARG.adaptiveNARGKnowledgeSoundnessQueryBounded
+      init impl relIn langOut counts error := by
   obtain ⟨E, hE⟩ := h
   exact ⟨extractor serializer E, fun t => knowledgeSoundnessQueryBoundedWithExtractor
-    serializer fallback init impl extractorImpl V E reject relIn langOut hreject
+    serializer fallback init impl V E reject relIn langOut hreject
     counts t (error t) (hE t)⟩
 
 end NARGSerialization

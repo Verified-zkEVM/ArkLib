@@ -24,18 +24,22 @@ Default checks:
   - lake exe hachi-runtime
   - lake exe sumcheck-runtime
   - lake exe fri-extractor-runtime
+  - lake env lean --run on every ArkLibTest file that defines `main`
   - fail on non-`sorry` warnings under ArkLib/
   - ./scripts/test-retiredsweep.sh and lake exe retiredsweep --require-empty
+  - ./scripts/test-universe-rule.sh and lake exe universe-rule
   - ./scripts/check-imports.sh
   - ./scripts/test-build-timing-report.sh
   - uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
+  - uv run --no-project --python 3.12 python ./scripts/test-pr-checks.py
+  - uv run --no-project --python 3.12 python ./scripts/test-pr-scope.py
   - uv run --no-project --python 3.12 python ./scripts/kb/lint.py
 
 Optional checks:
   --lint    Deprecated compatibility flag; style linting is always enforced
   --docs    Run DISABLE_EQUATIONS=1 lake build ArkLib:docs in docbuild/
   --site    Run ./scripts/build-web.sh (implies --docs)
-  --axioms  Test the axiomsweep tool, then run the axiom/sorry regression gate
+  --axioms  Test the axiomsweep tool, then run the zero-debt axiom/sorry gate
 EOF
 }
 
@@ -65,6 +69,11 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+if ! command -v uv >/dev/null 2>&1; then
+  echo "ERROR: uv is required. See CONTRIBUTING.md for Python setup." >&2
+  exit 1
+fi
 
 build_log="$(mktemp "${TMPDIR:-/tmp}/arklib-validate-build.XXXXXX")"
 cleanup() {
@@ -98,6 +107,11 @@ echo "# Checking native probability retirement"
 lake exe retiredsweep --require-empty
 
 echo ""
+echo "# Checking the universe rule on Interaction and Relation"
+./scripts/test-universe-rule.sh
+lake exe universe-rule
+
+echo ""
 echo "# Running Lean-native source-policy gate"
 if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
   lake exe lint-style --github
@@ -128,6 +142,24 @@ echo "# Running measured FRI extractor runtime checks"
 lake exe fri-extractor-runtime
 
 echo ""
+echo "# Running interpreted ArkLibTest runtime checks"
+# A test file that defines `main` executes its checks, such as oracle routing and query logging,
+# in the interpreter against the modules `lake test` built. Nothing is linked, so CI's native
+# build step does not list these files. Discovery keeps a new runtime test from being skipped.
+runtime_tests=()
+while IFS= read -r test_file; do
+  runtime_tests+=("$test_file")
+done < <(git ls-files -z 'ArkLibTest/*.lean' | xargs -0 grep -l '^def main' | sort)
+if (( ${#runtime_tests[@]} == 0 )); then
+  echo "ERROR: found no ArkLibTest file that defines main" >&2
+  exit 1
+fi
+for test_file in "${runtime_tests[@]}"; do
+  echo "lake env lean --run $test_file"
+  lake env lean --run "$test_file"
+done
+
+echo ""
 echo "# Checking umbrella imports"
 ./scripts/check-imports.sh
 
@@ -140,6 +172,11 @@ echo "# Checking docs integrity"
 uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
 
 echo ""
+echo "# Testing the pull request scripts"
+uv run --no-project --python 3.12 python ./scripts/test-pr-checks.py
+uv run --no-project --python 3.12 python ./scripts/test-pr-scope.py
+
+echo ""
 echo "# Checking knowledge base"
 uv run --no-project --python 3.12 python ./scripts/kb/lint.py
 
@@ -148,7 +185,7 @@ if (( run_axioms )); then
   echo "# Testing the axiom sweep tool against its fixture matrix"
   ./scripts/test-axiomsweep.sh
   echo ""
-  echo "# Checking axiom/sorry regression baseline"
+  echo "# Checking that no declaration depends on sorry or a non-standard axiom"
   # VCVio's FFI C sources live in git submodules that Lake does not fetch,
   # and every root-package executable links them.
   if [ -e .lake/packages/VCVio/.git ]; then

@@ -29,8 +29,8 @@ variable (S : Type)
 /-- Strictly degree-bounded input polynomials expose evaluation queries. -/
 instance (d : ℕ) : OracleInterface (Poly F d) where
   Query := F
-  toOC.spec := fun _ => F
-  toOC.impl z := do return CompPoly.CPolynomial.evalHorner z (← read).val
+  spec := fun _ => F
+  answer poly z := CompPoly.CPolynomial.evalHorner z poly.val
 
 /-- One verifier challenge, with no prover messages. -/
 @[reducible] def pSpec : ProtocolSpec 1 := ⟨!v[.V_to_P], !v[S]⟩
@@ -221,6 +221,7 @@ theorem oracleVerifier_rbrKnowledgeSoundnessWith_of_prob_le (ε : ℝ≥0)
       CompPoly.CPolynomial.toPoly_smul] using
       Polynomial.prob_zeroOn_generatorBatch_le_of_pointwise G hG hf
 
+omit [Fintype S] [Nonempty S] in
 /-- A zero-evading generator hides each fixed false family with probability at most `ε`. -/
 theorem oracleVerifier_rbrKnowledgeSoundnessWith (ε : unitInterval)
     (hG : IsZeroEvadingGenerator G ε) :
@@ -234,6 +235,7 @@ theorem oracleVerifier_rbrKnowledgeSoundnessWith (ε : unitInterval)
   apply le_trans (le_sSup ?_) hG
   exact ⟨v, hv, rfl⟩
 
+omit [Fintype S] [Nonempty S] in
 /-- Existential form of the named fixed-prefix knowledge certificate. -/
 theorem oracleVerifier_rbrKnowledgeSoundness (ε : unitInterval)
     (hG : IsZeroEvadingGenerator G ε) :

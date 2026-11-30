@@ -57,7 +57,7 @@ def emptyStringAdversary :
     NARGZKAdversary (Unit →ₒ Unit) Unit Unit Empty Unit (fun _ _ => True) where
   State := Unit
   choose := do
-    let _ ← ((Unit →ₒ Unit) + unifSpec).query (Sum.inl ())
+    let _ ← (unifSpec + (Unit →ₒ Unit)).query (Sum.inr ())
     pure (⟨((), ()), trivial⟩, ())
   distinguish _ proof := nomatch proof
 
@@ -74,9 +74,9 @@ namespace NARGPrivateCoinsTest
 namespace ZKOrdering
 abbrev publicSpec := Unit →ₒ Fin 7
 
-def publicQuery : OracleComp (publicSpec + unifSpec)
-    ((publicSpec + unifSpec).Range (.inl ())) :=
-  liftM ((publicSpec + unifSpec).query (.inl ()))
+def publicQuery : OracleComp (unifSpec + publicSpec)
+    ((unifSpec + publicSpec).Range (.inr ())) :=
+  liftM ((unifSpec + publicSpec).query (.inr ()))
 
 def adversary : Reduction.NARGZKAdversary publicSpec Unit Unit Unit (Fin 7)
     (fun _ _ => True) where
@@ -104,23 +104,25 @@ end ZKOrdering
 
 /-- Execute both adversarial stages and check their public/private routing. -/
 def checkRuntime : IO Unit := do
-  let zkImpl : QueryImpl (ZKOrdering.publicSpec + unifSpec) ProbComp :=
-    (fun _ => pure (5 : Fin 7) : QueryImpl ZKOrdering.publicSpec ProbComp) +
-      QueryImpl.id' unifSpec
+  let zkImpl : QueryImpl (unifSpec + ZKOrdering.publicSpec) ProbComp :=
+    QueryImpl.id' unifSpec +
+      (fun _ => pure (5 : Fin 7) : QueryImpl ZKOrdering.publicSpec ProbComp)
   let (choice, chooseLog) ← OracleComp.runIO <|
     simulateQ zkImpl ZKOrdering.adversary.choose.withQueryLog
   let (answer, distinguishLog) ← OracleComp.runIO <|
     simulateQ zkImpl (ZKOrdering.adversary.distinguish choice.2 ()).withQueryLog
-  unless chooseLog.publicQueries.isEmpty && chooseLog.snd.length == 1 &&
-      answer == 5 && distinguishLog.publicQueries.length == 1 && distinguishLog.snd.isEmpty do
+  unless chooseLog.publicQueries.isEmpty && chooseLog.fst.length == 1 &&
+      answer == 5 && distinguishLog.publicQueries.length == 1 && distinguishLog.fst.isEmpty do
     throw (IO.userError "ZK public queries or private draws reached the wrong oracle slot")
-  let legacy : OracleComp (unifSpec + ZKOrdering.publicSpec) (Fin 7) := do
+  -- A single stage that draws a coin and then queries the public oracle logs each query in its
+  -- own slot.
+  let mixedStage : OracleComp (unifSpec + ZKOrdering.publicSpec) (Fin 7) := do
     let _ ← liftM ((unifSpec + ZKOrdering.publicSpec).query (.inl 6))
     liftM ((unifSpec + ZKOrdering.publicSpec).query (.inr ()))
-  let (swappedAnswer, swappedLog) ← OracleComp.runIO <|
-    simulateQ zkImpl legacy.swapOracles.withQueryLog
-  unless swappedAnswer == 5 && swappedLog.publicQueries.length == 1 && swappedLog.snd.length == 1 do
-    throw (IO.userError "oracle reordering changed answers or public/private routing")
+  let (mixedAnswer, mixedLog) ← OracleComp.runIO <|
+    simulateQ zkImpl mixedStage.withQueryLog
+  unless mixedAnswer == 5 && mixedLog.publicQueries.length == 1 && mixedLog.fst.length == 1 do
+    throw (IO.userError "a mixed stage changed answers or public/private routing")
 
 end NARGPrivateCoinsTest
 

@@ -8,6 +8,7 @@ module
 public import ArkLib.ProofSystem.Fri.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.ClosedCost
 public import ArkLib.OracleReduction.Security.Resources
+public import VCVio.OracleComp.QueryTracking.MeasuredProgram
 
 /-!
 # Knowledge soundness of FRI with measured extraction
@@ -38,7 +39,7 @@ Closed forms for the field-operation coordinates are in `Extraction/ClosedCost.l
 namespace Fri.Spec
 open Domain OracleComp OracleSpec ProtocolSpec CompPoly
 open scoped NNReal
-variable {F : Type} [NonBinaryField F] [Fintype F] [DecidableEq F]
+variable {F : Type} [NonBinaryField F] [DecidableEq F]
 variable {n k : ℕ} {ω : SmoothCosetFftDomain n F}
 variable (s : Fin (k + 1) → ℕ+) (d : ℕ+) (l : ℕ)
 
@@ -77,7 +78,7 @@ theorem measuredProgram_realizesExtractor (hs : (∑ j, (s j).val) ≤ n) :
 /-- Every execution path of the measured program stays within `extractorProfileBound`. -/
 theorem measuredProgram_costAtMost (hs : (∑ j, (s j).val) ≤ n) :
     (measuredProgram (ω := ω) s d l hs).CostAtMost (extractorProfileBound n s d) :=
-  OracleComp.MeasuredProgram.costAtMost_of_forall_eq_answer _ _
+  PFunctor.FreeM.MeasuredProgram.costAtMost_of_runAdd_le _ _
     (fun v ↦ eq_instructionAnswer s v.1 v.2)
     (fun v ↦ by
       change (simulateQ (QueryImpl.withAddCost (instructionAnswer s v.1 v.2) (instructionCost s))
@@ -100,9 +101,9 @@ theorem knowledgeSoundnessWithResources_extract
     (hrate : min θ δ ≤ 1 - (2 ^ (∑ j, (s j).val) * d.val : ℕ) / (2 ^ n : ℝ))
     [∀ j, SampleableType ((pSpec k (ω := ω) s l).Challenge j)]
     {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl (emptySpec.{0, 0}) (StateT σ ProbComp)) :
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp)) :
     (reduction k (ω := ω) s d hdom l).verifier.knowledgeSoundnessWithResources init impl
-      (inputRelation k s d hdom δ) (outputRelation k s d hdom δ)
+      (inputRelation k s d δ) (outputRelation k s d δ)
       (Extractor.extract s d (round_bound hdom) l)
       (soundnessError (ω := ω) s d l θ δ)
       (Extractor.measuredProgram s d l (round_bound hdom))

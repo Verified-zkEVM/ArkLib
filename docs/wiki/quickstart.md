@@ -80,6 +80,9 @@ Treat such a probe as provisional until the source passes the project build.
 
 ## Recommended Validation
 
+Install uv first, as [Python tooling](#python-tooling) describes. The validation stops before
+the Lean build if uv is absent.
+
 For a convenient routine check, run:
 
 ```bash
@@ -124,8 +127,8 @@ test warnings, including admissions. Stage new tests so source linting and the t
 include them. Production modules must not import tests.
 
 Typed Interaction PRs also have a focused hosted check, including when stacked on a feature
-branch. It compiles all tracked modules under `ArkLib/Interaction/`, `ArkLibTest/Interaction/`,
-`ArkLib/ProofSystem/Sumcheck/Interaction/` and `ArkLibTest/ProofSystem/Sumcheck/Interaction/` with
+branch. It compiles all tracked modules under `ArkLib/Interactive/`, `ArkLibTest/Interactive/`,
+`ArkLib/ProofSystem/Sumcheck/` and `ArkLibTest/ProofSystem/Sumcheck/` with
 the existing build-time source-policy plugin and rejects every warning in those modules,
 including admissions. This is early feedback, not a replacement for `lake test` or the full
 validation/axiom gate before merging to `main`. The semantic acceptance requirements live in
@@ -144,6 +147,13 @@ controls, and nonstandard space characters that can conceal source changes. It a
 blanket package-root imports. The normal `lake build` loads ArkLib's Lean syntax-tree plugin, which
 rejects source-level linter suppressions in their actual parsed context.
 
+The text gate is a separate check that fails closed. It rejects `set_option` for `linter`,
+`pp`, `profiler`, `trace`, `maxHeartbeats`, `maxRecDepth`, and `synthInstance.*` in `ArkLib/`,
+`ArkLibTest/`, and the generated root `ArkLib.lean`, including comments and literal bodies.
+It also rejects `nolint` attribute heads in active code and in literal bodies. A quoted identifier
+or a syntax quotation that looks like a forbidden spelling also fails the gate. Put policy examples in `scripts/LintStyleFixtures`,
+which is outside those source trees.
+
 The header policy understands the Lean module system, so `module`, `public import`, `meta import`
 and `import all` all parse, and it pins the canonical header order every file under `ArkLib/`
 follows. See [`module-system.md`](module-system.md).
@@ -157,38 +167,17 @@ If the task is specifically Lean warning cleanup, follow
 ./scripts/validate.sh --axioms
 ```
 
-This first runs `./scripts/test-axiomsweep.sh` — the executable fixture matrix under
-`scripts/AxiomSweepTestFixtures/` that certifies the sweep tool itself (gate directions,
-the native-trust floor, and the exit-code contract) — and then
-`lake exe axiomsweep --check`: a kernel-level sweep of every `ArkLib.*`
-declaration's axiom dependencies (the `#print axioms` information, library-wide) diffed
-against the committed baseline `scripts/axiom_baseline.json`. It fails on *new* `sorryAx`
-or non-standard-axiom taint, while reporting closed gaps without blocking cleanup.
+This first runs `./scripts/test-axiomsweep.sh`, the executable fixture matrix under
+`scripts/AxiomSweepTestFixtures/` that certifies the sweep tool itself (gate directions and the
+exit-code contract). Then it runs `lake exe axiomsweep --check`, a kernel-level sweep of every
+`ArkLib.*` declaration's axiom dependencies (the `#print axioms` information, library-wide). The
+check fails if any declaration depends on `sorryAx` or on an axiom beyond `propext`,
+`Classical.choice` and `Quot.sound`. That includes native-compiler trust (`Lean.ofReduceBool`,
+`Lean.trustCompiler`, and the per-declaration `…._native.<tactic>.ax_<n>_<n>` axioms that
+`native_decide`-style tactics mint). There is no baseline or allowlist.
 
-A PR may be opened with unfinished proofs, but merging into `main` must not introduce new
-`sorry`/`admit` or additional admitted proof debt. Compare the source and baseline diffs against
-the canonical base; a baseline edit cannot make new debt mergeable, and closing another gap does
-not offset a new admission. Refresh the baseline only for verified closures or renames of
-existing debt, and commit that reviewed bookkeeping in the same PR:
-
-```bash
-lake exe axiomsweep --update-baseline
-```
-
-The baseline's `sorry` and `nonstandard` lists are empty. Its `solicited` list holds the only
-admitted statements: true external results, each with a tracking issue linked from its docstring,
-whose proofs are left open for contributors
-([issue #1352](https://github.com/Verified-zkEVM/ArkLib/issues/1352)). The sweep rejects a
-solicited entry that no longer depends on `sorryAx`, depends on another nonstandard axiom, lacks
-its issue link, or has a dependent outside the solicited list, and `--update-baseline` preserves
-the list. Adding an entry needs maintainer review; see
-[`scripts/README.md`](../../scripts/README.md) for the exact rules.
-
-Native-compiler trust
-(`Lean.ofReduceBool`, `Lean.trustCompiler`, and the per-declaration
-`…._native.<tactic>.ax_<n>_<n>` axioms that `native_decide`-style tactics mint) is held to
-a zero-debt rule: no baseline edit can green it, and `--update-baseline` refuses to write
-while such taint is present — remove the dependency instead.
+A PR may be opened with unfinished proofs, but it must be `sorry`-free before it merges into
+`main`. A result whose proof is still open is tracked as an issue and merges once it is proved.
 
 CI enforces both the fixture matrix and the library regression check (see `ci.yml`).
 It also runs `scripts/source-trust-audit.py` over every tracked Lean file under `ArkLib/` and `ArkLibTest/`.
@@ -228,6 +217,65 @@ is not installed. If blueprint output matters, install it first:
 uv tool install --python 3.12 leanblueprint
 ```
 
+### Pull request scope and generated files
+
+The scope tool compares the tracked work tree, including committed and uncommitted changes, with
+the merge base for the selected review base. Use the PR's actual target branch in a stack.
+For a PR targeting `main`:
+
+```bash
+uv run --no-project --python 3.12 python scripts/pr-scope.py summary --base origin/main
+```
+
+During a pending merge, the comparison accounts for both parents and the selected review base.
+Every command prints the merge warning. If generated KB files drift, the summary gives a
+`restore-generated` command that restores from CI's comparison source, rather than the latest
+version of `main`. The [PR preparation workflow](../skills/make-pr-ready.md) explains the audit.
+
+### Prose, titles, and pull request descriptions
+
+Use the [writing workflow](../skills/write-technical-prose.md) for documentation, comments,
+docstrings, commit messages, and PR or issue text. It applies outside PR preparation too.
+The [writing guide](writing.md) gives the rules and their STE adaptations. Its rules are advice.
+
+For a PR targeting `main`, check changed prose with:
+
+```bash
+uv run --no-project --python 3.12 python ./scripts/check-writing.py --base origin/main
+```
+
+The command runs PolyFun's writing checker from `.lake/packages/PolyFun`, at the revision that
+`lake-manifest.json` pins. In a fresh clone, run `lake env true` first to fetch it.
+
+For a stacked PR, use its actual base instead. The checker reads affected paragraphs, list items,
+and table cells. It suggests a review of listed vocabulary, phrasal verbs, Latin abbreviations,
+contractions, history words in reference documents, and approximate sentence lengths. Read each
+suggestion before you edit. Leave clear, correct text alone. A successful check does not establish
+clarity, STE dictionary compliance, or preservation of the source's meaning.
+
+To review a draft before you publish it, provide the text on standard input:
+
+```bash
+uv run --no-project --python 3.12 python ./scripts/check-writing.py --stdin description < /tmp/pr-description.md
+uv run --no-project --python 3.12 python ./scripts/check-pr-title.py "feat(fri): prove query soundness"
+```
+
+The writing checker exits successfully when it reports suggestions. CI's prose check is advisory.
+
+The title format comes from [CONTRIBUTING.md](../../CONTRIBUTING.md#title-format).
+The title check is also advisory. Pass `--strict` to request a failing exit code for an invalid format.
+
+When you evaluate the standard or its workflows, check the complete guidance too:
+
+```bash
+uv run --no-project --python 3.12 python scripts/check-writing.py \
+  AGENTS.md CONTRIBUTING.md docs/wiki/writing.md docs/wiki/writing-vocabulary.md \
+  docs/skills/write-technical-prose.md docs/skills/make-pr-ready.md .github/pull_request_template.md
+```
+
+Read the findings and review the rules that need judgment. This self-check remains advisory.
+CI tests the checker's behavior. It does not require zero findings from the guide text.
+
 ## Important Notes
 
 - `./scripts/validate.sh` is the recommended convenience wrapper for routine local validation.
@@ -235,8 +283,9 @@ uv tool install --python 3.12 leanblueprint
 - By default it runs `lake build` and `lake test`, rejects non-`sorry` warnings under `ArkLib/` and
   every warning under `ArkLibTest/`, runs the Lean-native source-policy gate and its plugin tests,
   runs the retired-API sweep, runs the compiled `toyproblem-runtime`, `hachi-runtime`,
-  `sumcheck-runtime`, and `fri-extractor-runtime` checks, checks generated imports, tests the
-  build-timing report, checks documentation integrity, and lints knowledge-base inputs.
+  `sumcheck-runtime`, and `fri-extractor-runtime` checks, runs the `main` of every `ArkLibTest`
+  file that defines one, checks generated imports, tests the build-timing report, checks
+  documentation integrity, and lints knowledge-base inputs.
 - The lower-level scripts remain valid when you only want one specific check.
 - `docs/kb/_generated/**` freshness is handled by the KB workflow's rolling generated-files PR,
   not by ordinary PR validation (see [generated files](generated-files.md)).
@@ -279,7 +328,7 @@ it gives the expected answer — are checked by compiled executables under `scri
 | --- | --- | --- |
 | `toyproblem-runtime` | `scripts/ToyProblemRuntime.lean` | the toy-problem launch cone |
 | `hachi-runtime` | `scripts/HachiRuntime.lean` | the nonrecursive Hachi honest-prover path |
-| `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | CompPoly messages and honest multivariate execution, including private effects, public abort and the retained original oracle |
+| `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | Eight checks of CompPoly messages and honest multivariate execution. They cover private effects in order, a failed check that rejects after both challenge draws, the retained original oracle, zero remaining rounds with a separate prover check, and one interval round after a challenge prefix. The degree bound of the quadratic input is a compile-time proof. |
 | `fri-extractor-runtime` | `scripts/FriExtractorRuntime.lean` | measured FRI extraction, input guards, raw interpolation corner cases, and exact small instruction counts |
 
 **Put them here, not under `ArkLib/`.** A file under `ArkLib/` is picked up by the generated
@@ -299,6 +348,16 @@ Two things to get right when adding one:
   takes about six minutes — the honest sumcheck prover dominates), with `--timing` for per-check
   costs.
 
+### Interpreted checks in `ArkLibTest`
+
+A few small runtime checks live beside the compile-time examples they belong to. The security
+tests for private coins, NARG, NARG zero knowledge, the legacy NARG bridge, IP soundness, and
+state-restoration soundness each define a `main` that runs their oracle-routing and query-log
+checks. `validate.sh` finds every `ArkLibTest` file that defines `main` and runs it with
+`lake env lean --run`, after `lake test` has built the modules. These runs use the interpreter and
+link nothing, so they are not part of the `native_build` timing command. Keep them to fast
+checks of observable behaviour; anything slow belongs in a compiled target above.
+
 ## Optional Direct Commands
 
 You can still run the underlying pieces directly when debugging a specific issue:
@@ -309,6 +368,7 @@ lake exe toyproblem-runtime
 lake exe hachi-runtime
 lake exe sumcheck-runtime
 lake exe fri-extractor-runtime
+lake env lean --run ArkLibTest/Security/PrivateCoins.lean
 ./scripts/check-imports.sh
 uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
 uv run --no-project --python 3.12 python ./scripts/kb/lint.py
@@ -344,6 +404,8 @@ uv tool install --python 3.12 leanblueprint
   Pages/OIDC permission. It uploads timing artifacts consumed by the trusted
   [`../../.github/workflows/build-timing-report.yml`](../../.github/workflows/build-timing-report.yml)
   workflow, which renders the report and posts it on the PR.
+
+  The build job installs uv before it runs `validate.sh`, which includes the PR checker tests.
 - [`../../.github/workflows/interaction.yml`](../../.github/workflows/interaction.yml)
   provides focused compilation and zero-warning checks for typed Interaction production and
   acceptance modules. It also runs on feature-base stacked PRs. Its read-only job restores,
@@ -353,6 +415,13 @@ uv tool install --python 3.12 leanblueprint
   checks that `ArkLib.lean` matches the tracked source tree.
 - [`../../.github/workflows/docs-integrity.yml`](../../.github/workflows/docs-integrity.yml)
   checks that `AGENTS.md` exists and local markdown links resolve.
+- [`../../.github/workflows/pr-checks.yml`](../../.github/workflows/pr-checks.yml)
+  runs on each pull request, also on a stacked pull request. It checks the pull request title
+  with `scripts/check-pr-title.py`. It also runs `scripts/check-writing.py` on the changed prose
+  and on the description. Both jobs report warnings only.
+  This workflow is advisory, not a required merge check. It has no merge-queue or manual-dispatch
+  trigger. Findings do not block a merge. Tool or configuration errors still fail the job.
+  Prose findings also appear in the job summary, including those beyond the annotation display limit.
 - [`../../.github/workflows/kb-generated.yml`](../../.github/workflows/kb-generated.yml)
   regenerates KB indexes and missing cited-paper stubs nightly and after pushes to `main` that
   change the bibliography, KB papers or sources, or the KB scripts. It updates one rolling PR from
@@ -366,11 +435,15 @@ uv tool install --python 3.12 leanblueprint
   [`../../.github/workflows/release-tag.yml`](../../.github/workflows/release-tag.yml) tags a
   release when `lean-toolchain` changes on `main`.
 
-To validate a stacked PR while it targets a feature branch, dispatch the existing CI, import,
-and docs-integrity workflows on its published head branch:
+CI, import, and docs-integrity checks run automatically on pull requests, including those targeting
+a feature branch. A stacked PR does not require manual dispatch only because its base is not `main`.
+
+The KB bot creates its PR with `GITHUB_TOKEN`. GitHub does not start the ordinary PR workflows
+for that token-created event. If the bot PR has no checks, dispatch the existing workflows on its
+published head branch:
 
 ```bash
-review_branch=your-published-head-branch
+review_branch=automation/kb-generated
 gh workflow run ci.yml --ref "$review_branch"
 gh workflow run check-imports.yml --ref "$review_branch"
 gh workflow run docs-integrity.yml --ref "$review_branch"
@@ -378,10 +451,10 @@ gh run list --branch "$review_branch" --event workflow_dispatch \
   --json workflowName,headSha,status,conclusion,url
 ```
 
-Check that each run's `headSha` equals the reviewed commit, and retain the run URLs with the
-validation evidence. A later push needs checks for its new head. Dispatch uses the existing
-read-only CI build job; the Pages publisher runs only on push events. Local validation, required
-GitHub reviews, and the eventual main-target and merge-queue checks still apply.
+Confirm that each run's `headSha` matches the reviewed commit. Record the run URLs with the
+validation evidence. Dispatch can also recover checks missing from an ordinary PR.
+The Pages publisher runs only on push events. Manual dispatch does not replace local validation,
+required reviews, or eventual merge-queue checks.
 
 Pull requests enter GitHub's merge queue after their normal review and required checks pass. The
 queue creates a temporary integration ref containing the queued changes on current `main`; the CI,

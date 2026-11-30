@@ -283,7 +283,7 @@ def oracleReduction (k s t : ℕ) (hdvd : s ∣ k) (domain : ι ↪ F) :
 alphabet.  Its output is a virtual oracle answered by querying both input
 codewords and taking their challenge-linear combination. -/
 def simplifiedOracleReduction (k s : ℕ) :
-    OracleReduction (emptySpec.{0, 0})
+    OracleReduction emptySpec0
       (Spec.Statement (F := F) k)
       (Spec.OracleStatement ι (Fin s → F))
       (Spec.Witness (F := F) k)
@@ -398,6 +398,7 @@ private lemma nonempty_of_lt_minRelHammingDistCode
   rw [Code.minRelHammingDistCode_of_empty hempty] at hδ
   simp at hδ
 
+omit [Fintype F] in
 /-- On a non-MCA transition, the executable extractor returns a two-row point-list
 element whose affine constraint holds at the sampled challenge.  This is the
 deterministic kernel of the extractor-certified probability bound. -/

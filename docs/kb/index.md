@@ -12,6 +12,10 @@ page under [`papers/`](papers/README.md); that directory, not this list, is the 
 
 ## Paper Pages
 
+- [`papers/Arc.md`](papers/Arc.md) and [`papers/BCFW25.md`](papers/BCFW25.md) (WARP) - accumulation,
+  relation-to-relation IORs, and the witness-transport knowledge-security lineage.
+- [`papers/ChiesaYogev2024.md`](papers/ChiesaYogev2024.md) - the hash-based proof textbook,
+  its required long-term coverage, and the native interaction/security comparison.
 - [`papers/ABF26.md`](papers/ABF26.md) - *Open Problems in List Decoding and Correlated Agreement*,
   the primary source for the coding-theory foundations: §2 preliminaries, the §2.4 code families,
   the §3.1 Johnson family, subspace designs, and extension codes.
@@ -60,6 +64,8 @@ page under [`papers/`](papers/README.md); that directory, not this list, is the 
   decodability.
 - [`papers/Joh62.md`](papers/Joh62.md) - the original Johnson bound underlying the `JohnsonBound`
   development.
+- [`papers/KKH26.md`](papers/KKH26.md) - failure of proximity gaps close to capacity; the
+  Proposition 3 CA lower bound, the Appendix A list, and the Lemma 1 sum-set bound.
 - [`papers/KSY14.md`](papers/KSY14.md) - high-rate codes with sublinear-time decoding; the
   multiplicity-code analysis, whose Hasse-derivative variant differs from `ABF26` Definition A.6.
 
@@ -69,8 +75,8 @@ page under [`papers/`](papers/README.md); that directory, not this list, is the 
   Ajtai commitments.
 - [`papers/BSS08.md`](papers/BSS08.md) - the Reed-Solomon PCP-of-proximity paper; its bivariate
   division property backed the old STIR folding route, and is currently uncited.
-- [`papers/CGKY25.md`](papers/CGKY25.md) - the ARSDH-style extraction argument behind the KZG
-  function-binding reduction.
+- [`papers/CGKY25.md`](papers/CGKY25.md) - Funky's functional-IOP compiler and the ARSDH-style
+  argument behind the KZG function-binding reduction.
 - [`papers/codingtheory.md`](papers/codingtheory.md) - *Essential Coding Theory*; classical
   background for the Johnson-bound layer, and the authority for the list-`ℓ` Johnson radius.
 - [`papers/FMN24.md`](papers/FMN24.md) - the origin of coordinate-wise special soundness, the
@@ -92,6 +98,8 @@ page under [`papers/`](papers/README.md); that directory, not this list, is the 
   alphabet-free framing of the Johnson-bound layer.
 - [`papers/LNP22.md`](papers/LNP22.md) - the lattice zero-knowledge framework whose
   power-of-two cyclotomic ring setting `Data/Lattices/CyclotomicRing/` constructs.
+- [`papers/Lov18.md`](papers/Lov18.md) - the GM-MDS theorem: Theorem 1.7 and Conjecture 1.3,
+  formalized symbolically, with the infinite-field form used for generic zero patterns.
 - [`papers/LPS24.md`](papers/LPS24.md) - AGM reasoning connected back to Plonk knowledge
   soundness.
 - [`papers/LS18.md`](papers/LS18.md) - invertibility of short nonzero elements of
@@ -119,6 +127,13 @@ page under [`papers/`](papers/README.md); that directory, not this list, is the 
 
 ## Audit Pages
 
+- [`audits/interaction-literature-map.md`](audits/interaction-literature-map.md) - ARC/WARP/ABF
+  knowledge lineage, FIOPs and Funky, duplex-sponge FS, and later IOR compiler/privacy targets.
+- [`audits/chiesa-yogev-interaction.md`](audits/chiesa-yogev-interaction.md) - textbook pipeline,
+  native and legacy security differences, reusable extraction theory, and open research questions.
+- [`audits/interaction-state-restoration-correspondence.md`](audits/interaction-state-restoration-correspondence.md) -
+  state-restoration knowledge soundness against WARP and the legacy layer, and its open runtime
+  and cost questions.
 - [`audits/fri-soundness.md`](audits/fri-soundness.md) - revised FRI analysis, algebraic
   binding and proximity consequences, and the executable-protocol soundness correspondence.
 - [`audits/README.md`](audits/README.md) - audit conventions and migration notes for paper-to-code
