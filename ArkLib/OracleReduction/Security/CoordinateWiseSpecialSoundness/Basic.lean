@@ -87,27 +87,27 @@ variable {ι : Type} {oSpec : OracleSpec ι}
   existential closure is `Verifier.coordinateWiseSpecialSound`. Advertised protocol theorems should
   state this form at the protocol's actual extractor; the `CoordinateWise` packages carry the
   extractor as a field and their `isCWSS` certificate is this form at it. -/
-def coordinateWiseSpecialSoundWith (D : CWSSStructure pSpec)
+def coordinateWiseSpecialSoundWith (D : BlockCWSSStructure pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
-    (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape D).arity) : Prop :=
-  treeSpecialSoundWith init impl (CWSSStructure.toShape D) relIn relOut verifier Ext
+    (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.toShape.arity) : Prop :=
+  treeSpecialSoundWith init impl D.toShape relIn relOut verifier Ext
 
 /-- Coordinate-wise special soundness for the tree shape induced by `D`, with input relation
 `relIn` and output relation `relOut`. Acceptance is represented by the output relation's language.
-Specializing `D` to `CWSSStructure.ofSpecialSound k` gives ordinary `k`-special soundness.
+Specializing `D` to `BlockCWSSStructure.ofSpecialSound k` gives ordinary `k`-special soundness.
 
 This form quantifies existentially over an extractor; `coordinateWiseSpecialSoundWith` retains
 its identity. Neither form bounds extraction time. Use the escape variants when the conclusion
 may instead establish a `ChallengeTree.EscapeEvent`. -/
-def coordinateWiseSpecialSound (D : CWSSStructure pSpec)
+def coordinateWiseSpecialSound (D : BlockCWSSStructure pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec) : Prop :=
-  verifier.treeSpecialSound init impl (CWSSStructure.toShape D) relIn relOut
+  verifier.treeSpecialSound init impl D.toShape relIn relOut
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- The existential notion is definitionally the existential closure of the named one. -/
-theorem coordinateWiseSpecialSound_iff_exists (D : CWSSStructure pSpec)
+theorem coordinateWiseSpecialSound_iff_exists (D : BlockCWSSStructure pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec) :
     verifier.coordinateWiseSpecialSound init impl D relIn relOut ↔
@@ -115,10 +115,10 @@ theorem coordinateWiseSpecialSound_iff_exists (D : CWSSStructure pSpec)
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- Forget the name of the extractor. -/
-theorem coordinateWiseSpecialSoundWith.toCWSS {D : CWSSStructure pSpec}
+theorem coordinateWiseSpecialSoundWith.toCWSS {D : BlockCWSSStructure pSpec}
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {verifier : Verifier oSpec StmtIn StmtOut pSpec}
-    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape D).arity}
+    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.toShape.arity}
     (h : coordinateWiseSpecialSoundWith init impl D relIn relOut verifier Ext) :
     verifier.coordinateWiseSpecialSound init impl D relIn relOut := ⟨Ext, h⟩
 
@@ -128,13 +128,13 @@ omit [∀ i, SampleableType (pSpec.Challenge i)] in
   (`ChallengeTree.canonWitnesses`) drops the validity premise, at the cost of `[Inhabited WitIn]`
   and nothing else. -/
 theorem coordinateWiseSpecialSoundWith.mem_relIn_of_isAccepting [Inhabited WitIn]
-    {D : CWSSStructure pSpec}
+    {D : BlockCWSSStructure pSpec}
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {verifier : Verifier oSpec StmtIn StmtOut pSpec}
-    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape D).arity}
+    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.toShape.arity}
     (h : coordinateWiseSpecialSoundWith init impl D relIn relOut verifier Ext) (stmtIn : StmtIn)
-    (tree : ChallengeTree pSpec (CWSSStructure.toShape D).arity 0)
-    (hstr : tree.IsStructured (CWSSStructure.toShape D))
+    (tree : ChallengeTree pSpec D.toShape.arity 0)
+    (hstr : tree.IsStructured D.toShape)
     (hacc : tree.IsAccepting init impl verifier stmtIn relOut.language) :
     (stmtIn, (Ext stmtIn tree
       (ChallengeTree.canonWitnesses init impl verifier relOut stmtIn)).getD default) ∈ relIn :=
@@ -150,12 +150,12 @@ event on `(stmtIn, tree)` (contract: `ChallengeTree.EscapeEvent`). -/
   `D.toShape`, i.e. on every structured accepting tree either the tree exhibits the escape event
   `esc` (a trusted spec — `ChallengeTree.EscapeEvent`) or `Ext` produces a `relIn`-witness from
   every valid leaf witnessing. -/
-def coordinateWiseSpecialSoundWithEscape (D : CWSSStructure pSpec)
-    (esc : ChallengeTree.EscapeEvent StmtIn pSpec (CWSSStructure.toShape D).arity)
+def coordinateWiseSpecialSoundWithEscape (D : BlockCWSSStructure pSpec)
+    (esc : ChallengeTree.EscapeEvent StmtIn pSpec D.toShape.arity)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
-    (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape D).arity) : Prop :=
-  treeSpecialSoundWithEscape init impl (CWSSStructure.toShape D) esc relIn relOut verifier Ext
+    (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.toShape.arity) : Prop :=
+  treeSpecialSoundWithEscape init impl D.toShape esc relIn relOut verifier Ext
 
 /-- Existential closure of `coordinateWiseSpecialSoundWithEscape`. The named form is preferred in
   advertised statements, since a composed chain then exposes a runnable end-to-end extractor.
@@ -163,19 +163,19 @@ def coordinateWiseSpecialSoundWithEscape (D : CWSSStructure pSpec)
   **This form has no consumer, by design** — see `Verifier.treeSpecialSoundEscape`. It is not
   "kept for plumbing": every escape append now names its right factor's extractor, and reverting
   one to this form would break the runnable composed chain. -/
-def coordinateWiseSpecialSoundEscape (D : CWSSStructure pSpec)
-    (esc : ChallengeTree.EscapeEvent StmtIn pSpec (CWSSStructure.toShape D).arity)
+def coordinateWiseSpecialSoundEscape (D : BlockCWSSStructure pSpec)
+    (esc : ChallengeTree.EscapeEvent StmtIn pSpec D.toShape.arity)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec) : Prop :=
-  treeSpecialSoundEscape init impl (CWSSStructure.toShape D) esc relIn relOut verifier
+  treeSpecialSoundEscape init impl D.toShape esc relIn relOut verifier
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- Forget the name of the extractor (escape-threaded). -/
-theorem coordinateWiseSpecialSoundWithEscape.toEscape {D : CWSSStructure pSpec}
-    {esc : ChallengeTree.EscapeEvent StmtIn pSpec (CWSSStructure.toShape D).arity}
+theorem coordinateWiseSpecialSoundWithEscape.toEscape {D : BlockCWSSStructure pSpec}
+    {esc : ChallengeTree.EscapeEvent StmtIn pSpec D.toShape.arity}
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {verifier : Verifier oSpec StmtIn StmtOut pSpec}
-    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape D).arity}
+    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.toShape.arity}
     (h : coordinateWiseSpecialSoundWithEscape init impl D esc relIn relOut verifier Ext) :
     coordinateWiseSpecialSoundEscape init impl D esc relIn relOut verifier := ⟨Ext, h⟩
 
@@ -190,14 +190,14 @@ omit [∀ i, SampleableType (pSpec.Challenge i)] in
   does and does not say: it recovers the *non-algorithmic* statement, as a migration receipt, and
   the `∀ o valid` form remains the stronger one. -/
 theorem coordinateWiseSpecialSoundWithEscape.escape_or_mem_relIn_of_isAccepting [Inhabited WitIn]
-    {D : CWSSStructure pSpec}
-    {esc : ChallengeTree.EscapeEvent StmtIn pSpec (CWSSStructure.toShape D).arity}
+    {D : BlockCWSSStructure pSpec}
+    {esc : ChallengeTree.EscapeEvent StmtIn pSpec D.toShape.arity}
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {verifier : Verifier oSpec StmtIn StmtOut pSpec}
-    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape D).arity}
+    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.toShape.arity}
     (h : coordinateWiseSpecialSoundWithEscape init impl D esc relIn relOut verifier Ext)
-    (stmtIn : StmtIn) (tree : ChallengeTree pSpec (CWSSStructure.toShape D).arity 0)
-    (hstr : tree.IsStructured (CWSSStructure.toShape D))
+    (stmtIn : StmtIn) (tree : ChallengeTree pSpec D.toShape.arity 0)
+    (hstr : tree.IsStructured D.toShape)
     (hacc : tree.IsAccepting init impl verifier stmtIn relOut.language) :
     esc stmtIn tree ∨
       (stmtIn, (Ext stmtIn tree
@@ -207,33 +207,33 @@ theorem coordinateWiseSpecialSoundWithEscape.escape_or_mem_relIn_of_isAccepting 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- **Lossless escape lift at the CWSS shape** (the entry point for the packages' kind lifts): a
   plain CWSS certificate holds at any escape event, via the right disjunct. -/
-theorem coordinateWiseSpecialSoundWith.withEscape {D : CWSSStructure pSpec}
-    (esc : ChallengeTree.EscapeEvent StmtIn pSpec (CWSSStructure.toShape D).arity)
+theorem coordinateWiseSpecialSoundWith.withEscape {D : BlockCWSSStructure pSpec}
+    (esc : ChallengeTree.EscapeEvent StmtIn pSpec D.toShape.arity)
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {verifier : Verifier oSpec StmtIn StmtOut pSpec}
-    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape D).arity}
+    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.toShape.arity}
     (h : coordinateWiseSpecialSoundWith init impl D relIn relOut verifier Ext) :
     coordinateWiseSpecialSoundWithEscape init impl D esc relIn relOut verifier Ext :=
   treeSpecialSoundWith.withEscape init impl esc h
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- At the never-firing event escape-threaded CWSS is plain CWSS. -/
-theorem coordinateWiseSpecialSoundWithEscape_false_iff (D : CWSSStructure pSpec)
+theorem coordinateWiseSpecialSoundWithEscape_false_iff (D : BlockCWSSStructure pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
-    (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape D).arity) :
+    (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.toShape.arity) :
     coordinateWiseSpecialSoundWithEscape init impl D (fun _ _ => False) relIn relOut verifier Ext ↔
       coordinateWiseSpecialSoundWith init impl D relIn relOut verifier Ext :=
   treeSpecialSoundWithEscape_false_iff init impl _ relIn relOut verifier Ext
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- Escape events are monotone at the CWSS shape. -/
-theorem coordinateWiseSpecialSoundWithEscape.mono {D : CWSSStructure pSpec}
-    {esc esc' : ChallengeTree.EscapeEvent StmtIn pSpec (CWSSStructure.toShape D).arity}
+theorem coordinateWiseSpecialSoundWithEscape.mono {D : BlockCWSSStructure pSpec}
+    {esc esc' : ChallengeTree.EscapeEvent StmtIn pSpec D.toShape.arity}
     (hmono : ∀ s t, esc s t → esc' s t)
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {verifier : Verifier oSpec StmtIn StmtOut pSpec}
-    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape D).arity}
+    {Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.toShape.arity}
     (h : coordinateWiseSpecialSoundWithEscape init impl D esc relIn relOut verifier Ext) :
     coordinateWiseSpecialSoundWithEscape init impl D esc' relIn relOut verifier Ext :=
   treeSpecialSoundWithEscape.mono init impl hmono h
@@ -262,12 +262,12 @@ challenges are the same. -/
   `Verifier.coordinateWiseSpecialSoundWith` of the underlying non-oracle verifier on the combined
   (oracle + non-oracle) statements. The named form is the content-bearing statement (see
   `Verifier.treeSpecialSoundWith`). -/
-def coordinateWiseSpecialSoundWith (D : CWSSStructure pSpec)
+def coordinateWiseSpecialSoundWith (D : BlockCWSSStructure pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
     (verifier : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (Ext : Extractor.TreeBased (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec
-      (CWSSStructure.toShape D).arity) : Prop :=
+      D.toShape.arity) : Prop :=
   Verifier.coordinateWiseSpecialSoundWith init impl D relIn relOut verifier.toVerifier Ext
 
 /-- Coordinate-wise special soundness of an oracle reduction, defined (as for round-by-round
@@ -275,7 +275,7 @@ def coordinateWiseSpecialSoundWith (D : CWSSStructure pSpec)
 
   As at the non-oracle level, the extractor is existential, so prefer
   `coordinateWiseSpecialSoundWith` at a named extractor for advertised statements. -/
-def coordinateWiseSpecialSound (D : CWSSStructure pSpec)
+def coordinateWiseSpecialSound (D : BlockCWSSStructure pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
     (verifier : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) : Prop :=
@@ -283,34 +283,34 @@ def coordinateWiseSpecialSound (D : CWSSStructure pSpec)
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- Forget the name of the extractor (oracle level). -/
-theorem coordinateWiseSpecialSoundWith.toCWSS {D : CWSSStructure pSpec}
+theorem coordinateWiseSpecialSoundWith.toCWSS {D : BlockCWSSStructure pSpec}
     {relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn)}
     {relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)}
     {verifier : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec}
     {Ext : Extractor.TreeBased (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec
-      (CWSSStructure.toShape D).arity}
+      D.toShape.arity}
     (h : coordinateWiseSpecialSoundWith init impl D relIn relOut verifier Ext) :
     verifier.coordinateWiseSpecialSound init impl D relIn relOut := ⟨Ext, h⟩
 
 /-- Escape-threaded CWSS of an oracle reduction, **named form**: the non-oracle escape notion of the
   underlying verifier on the combined (oracle + non-oracle) statements. The escape event is indexed
   by the combined input statement, so it may read the oracle statements. -/
-def coordinateWiseSpecialSoundWithEscape (D : CWSSStructure pSpec)
+def coordinateWiseSpecialSoundWithEscape (D : BlockCWSSStructure pSpec)
     (esc : ChallengeTree.EscapeEvent (StmtIn × ∀ i, OStmtIn i) pSpec
-      (CWSSStructure.toShape D).arity)
+      D.toShape.arity)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
     (verifier : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (Ext : Extractor.TreeBased (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec
-      (CWSSStructure.toShape D).arity) : Prop :=
+      D.toShape.arity) : Prop :=
   Verifier.coordinateWiseSpecialSoundWithEscape init impl D esc relIn relOut verifier.toVerifier Ext
 
 /-- Existential closure of the oracle-level escape-threaded CWSS. Like its non-oracle counterpart
   `Verifier.coordinateWiseSpecialSoundEscape`, this has **no consumer by design**; prefer the named
   form in advertised statements. -/
-def coordinateWiseSpecialSoundEscape (D : CWSSStructure pSpec)
+def coordinateWiseSpecialSoundEscape (D : BlockCWSSStructure pSpec)
     (esc : ChallengeTree.EscapeEvent (StmtIn × ∀ i, OStmtIn i) pSpec
-      (CWSSStructure.toShape D).arity)
+      D.toShape.arity)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
     (verifier : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) : Prop :=
@@ -318,20 +318,24 @@ def coordinateWiseSpecialSoundEscape (D : CWSSStructure pSpec)
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- Forget the name of the extractor (oracle level, escape-threaded). -/
-theorem coordinateWiseSpecialSoundWithEscape.toEscape {D : CWSSStructure pSpec}
+theorem coordinateWiseSpecialSoundWithEscape.toEscape {D : BlockCWSSStructure pSpec}
     {esc : ChallengeTree.EscapeEvent (StmtIn × ∀ i, OStmtIn i) pSpec
-      (CWSSStructure.toShape D).arity}
+      D.toShape.arity}
     {relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn)}
     {relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)}
     {verifier : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec}
     {Ext : Extractor.TreeBased (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec
-      (CWSSStructure.toShape D).arity}
+      D.toShape.arity}
     (h : coordinateWiseSpecialSoundWithEscape init impl D esc relIn relOut verifier Ext) :
     coordinateWiseSpecialSoundEscape init impl D esc relIn relOut verifier := ⟨Ext, h⟩
 
 end OracleVerifier
 
-/-! ## Today's structure as a structure with layouts -/
+/-! ## Today's structure as a structure with layouts
+
+A homogeneous structure enters the predicates through `CWSSStructure.toBlock`, whose shape is its
+own shape (`CWSSStructure.toBlock_toShape`): at `D.toBlock` the predicates are tree special
+soundness at `D.toShape`. -/
 
 variable {n : ℕ}
 
@@ -341,36 +345,35 @@ variable {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut : Type} {pSpec : ProtocolSpec n}
   {σ : Type} (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
 
-/-- Tree special soundness at the shape of `D.toBlock` is coordinate-wise special soundness at
-`D`. -/
-theorem treeSpecialSound_toBlock_iff (D : CWSSStructure pSpec)
+/-- Coordinate-wise special soundness at `D.toBlock` is tree special soundness at the shape of the
+homogeneous structure `D`. -/
+theorem coordinateWiseSpecialSound_toBlock_iff (D : CWSSStructure pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec) :
-    verifier.treeSpecialSound init impl D.toBlock.toShape relIn relOut ↔
-      verifier.coordinateWiseSpecialSound init impl D relIn relOut := by
-  rw [CWSSStructure.toBlock_toShape]
-  rfl
+    verifier.coordinateWiseSpecialSound init impl D.toBlock relIn relOut ↔
+      verifier.treeSpecialSound init impl D.toShape relIn relOut := by
+  rw [coordinateWiseSpecialSound, CWSSStructure.toBlock_toShape]
 
-/-- Tree special soundness with a named extractor at the shape of `D.toBlock` is coordinate-wise
-special soundness with that extractor at `D`. The two arities are the same, so the extractor has
-one type. -/
-theorem treeSpecialSoundWith_toBlock_iff (D : CWSSStructure pSpec)
+/-- Coordinate-wise special soundness with a named extractor at `D.toBlock` is tree special
+soundness with that extractor at the shape of the homogeneous structure `D`. The two arities are
+the same, so the extractor has one type. -/
+theorem coordinateWiseSpecialSoundWith_toBlock_iff (D : CWSSStructure pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
     (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.arity) :
-    treeSpecialSoundWith init impl D.toBlock.toShape relIn relOut verifier Ext ↔
-      coordinateWiseSpecialSoundWith init impl D relIn relOut verifier Ext :=
+    coordinateWiseSpecialSoundWith init impl D.toBlock relIn relOut verifier Ext ↔
+      treeSpecialSoundWith init impl D.toShape relIn relOut verifier Ext :=
   ⟨fun h => treeSpecialSoundWith_congr init impl (CWSSStructure.toBlock_toShape D) HEq.rfl h,
     fun h => treeSpecialSoundWith_congr init impl (CWSSStructure.toBlock_toShape D).symm HEq.rfl h⟩
 
-/-- The escape-threaded form of `treeSpecialSoundWith_toBlock_iff`. -/
-theorem treeSpecialSoundWithEscape_toBlock_iff (D : CWSSStructure pSpec)
+/-- The escape-threaded form of `coordinateWiseSpecialSoundWith_toBlock_iff`. -/
+theorem coordinateWiseSpecialSoundWithEscape_toBlock_iff (D : CWSSStructure pSpec)
     (esc : ChallengeTree.EscapeEvent StmtIn pSpec D.arity)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (verifier : Verifier oSpec StmtIn StmtOut pSpec)
     (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.arity) :
-    treeSpecialSoundWithEscape init impl D.toBlock.toShape esc relIn relOut verifier Ext ↔
-      coordinateWiseSpecialSoundWithEscape init impl D esc relIn relOut verifier Ext :=
+    coordinateWiseSpecialSoundWithEscape init impl D.toBlock esc relIn relOut verifier Ext ↔
+      treeSpecialSoundWithEscape init impl D.toShape esc relIn relOut verifier Ext :=
   ⟨fun h => treeSpecialSoundWithEscape_congr init impl (CWSSStructure.toBlock_toShape D) HEq.rfl
       HEq.rfl h,
     fun h => treeSpecialSoundWithEscape_congr init impl (CWSSStructure.toBlock_toShape D).symm

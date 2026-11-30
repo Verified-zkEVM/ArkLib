@@ -856,14 +856,17 @@ home_page/            site assets and assembled website root
 - Coordinate-wise special soundness ([FMN24]/[NOZ26]) lives in
   `Security/CoordinateWiseSpecialSoundness/`: `Combinatorics` defines the `SS(S, ℓ, k)`
   combinatorics (`CoordEq`, `IsSpecialSoundFamily`), `Homogeneous` defines `CWSSStructure` and
-  `CWSSStructure.toShape`, and `Basic` defines both forms of the soundness notion — the
+  `CWSSStructure.toShape`, and `Basic` defines both forms of the soundness notion, stated for
+  `BlockCWSSStructure` (a layout per round; a homogeneous structure enters as
+  `CWSSStructure.toBlock`, with the bridges `Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`
+  and its siblings) — the
   **named-extractor form**
   `Verifier.coordinateWiseSpecialSoundWith` (the content-bearing statement; the extractor is an
   explicit parameter) and its existential closure `Verifier.coordinateWiseSpecialSound` (plumbing;
   it loses the algorithm, so advertised protocol statements use the named form) — plus their
   escape-threaded twins `…WithEscape` / `…Escape` and the lossless lift
   `coordinateWiseSpecialSoundWith.withEscape`; `Composition`
-  transports CWSS structures across protocol append and proves binary append preservation
+  proves binary append preservation for structures with layouts (`BlockCWSSStructure.append`)
   via the generic transcript-tree split, in all forms (the composed extractor is the left
   factor's on the prefix tree, the composed event is `ChallengeTree.EscapeEvent.append`), and hosts
   the two directions of the pure-verifier acceptance bridge (`pure_accepting_of_mem` /
@@ -873,7 +876,7 @@ home_page/            site assets and assembled website root
   (`CWSSPackage` and its guarded / escape-aware variants) carry their extraction algorithm as an
   explicit `extractor` field, with the `isCWSS` certificate stated at it — so a composed chain
   exposes an actual end-to-end extractor (`chain.extractor`). `NoChallenge` also provides
-  `CWSSStructure.ofIsEmpty`, the concrete
+  `CWSSStructure.ofIsEmpty`, and `BlockStructure` `BlockCWSSStructure.ofIsEmpty`, the concrete
   challenge-free structure used as the left factor when appending a zero-round `ReduceClaim` head
   (e.g. Hachi's `bridgeVerifier`). `SingleRound` is the generic single-challenge-round navigation
   layer (tree shape recovery `tree_shape`, the star-center machinery, the tree extractor

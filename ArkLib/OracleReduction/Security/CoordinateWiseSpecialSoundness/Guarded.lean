@@ -372,55 +372,55 @@ theorem append_treeSpecialSoundWithEscape_guardedLeft
 
 omit [∀ i, SampleableType (pSpec₁.Challenge i)] in
 /-- **Guarded binary CWSS append at the witness-only extractor, plain form.** The CWSS-shape wrapper
-of `append_treeSpecialSoundWith_guardedLeft`, transported across `CWSSStructure.toShape_append` by
-`treeSpecialSoundWith_congr`.
+of `append_treeSpecialSoundWith_guardedLeft`, transported across
+`BlockCWSSStructure.toShape_append` by `treeSpecialSoundWith_congr`.
 
 The guard data is taken explicitly rather than as the bare `V₁.IsGuarded`, since the composed
 extractor names `out₁`; and the positivity hypothesis `harity₂` is carried here, discharged at every
-CWSS call site by `CWSSStructure.toShape_arity_pos`. -/
+CWSS call site by `BlockCWSSStructure.toShape_arity_pos`. -/
 theorem append_coordinateWiseSpecialSoundWith_of_guardedLeft
     (V₁ : Verifier oSpec Stmt₁ Stmt₂ pSpec₁) (V₂ : Verifier oSpec Stmt₂ Stmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
     (check₁ : Stmt₁ → pSpec₁.FullTranscript → Bool)
     (out₁ : Stmt₁ → pSpec₁.FullTranscript → Stmt₂)
     (hV₁ : V₁.IsGuardedWith check₁ out₁)
-    (harity₂ : ∀ i, 0 < (CWSSStructure.toShape D₂).arity i)
-    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ (CWSSStructure.toShape D₁).arity)
-    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ (CWSSStructure.toShape D₂).arity)
+    (harity₂ : ∀ i, 0 < D₂.toShape.arity i)
+    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ D₁.toShape.arity)
+    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ D₂.toShape.arity)
     (h₁ : coordinateWiseSpecialSoundWith init impl D₁ rel₁ rel₂ V₁ E₁)
     (h₂ : coordinateWiseSpecialSoundWith init impl D₂ rel₂ rel₃ V₂ E₂) :
       coordinateWiseSpecialSoundWith init impl
-        (CWSSStructure.append D₁ D₂) rel₁ rel₃ (V₁.append V₂)
+        (BlockCWSSStructure.append D₁ D₂) rel₁ rel₃ (V₁.append V₂)
         (Extractor.TreeBased.append out₁ E₁ E₂) :=
-  treeSpecialSoundWith_congr init impl (CWSSStructure.toShape_append D₁ D₂).symm HEq.rfl
+  treeSpecialSoundWith_congr init impl (BlockCWSSStructure.toShape_append D₁ D₂).symm HEq.rfl
     (append_treeSpecialSoundWith_guardedLeft init impl V₁ V₂
-      (CWSSStructure.toShape D₁) (CWSSStructure.toShape D₂) check₁ out₁ hV₁ harity₂ E₁ E₂ h₁ h₂)
+      D₁.toShape D₂.toShape check₁ out₁ hV₁ harity₂ E₁ E₂ h₁ h₂)
 
 omit [∀ i, SampleableType (pSpec₁.Challenge i)] in
 /-- **Guarded binary CWSS append at the witness-only extractor, escape-threaded form** — the
 CWSS-shape wrapper of `append_treeSpecialSoundWithEscape_guardedLeft`, and the development's
 fundamental guarded obligation, of which the plain form above is the never-firing corollary. Both
-the extractor and the event cross `CWSSStructure.toShape_append` by `HEq.rfl`. -/
+the extractor and the event cross `BlockCWSSStructure.toShape_append` by `HEq.rfl`. -/
 theorem append_coordinateWiseSpecialSoundWithEscape_of_guardedLeft
     (V₁ : Verifier oSpec Stmt₁ Stmt₂ pSpec₁) (V₂ : Verifier oSpec Stmt₂ Stmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
     (check₁ : Stmt₁ → pSpec₁.FullTranscript → Bool)
     (out₁ : Stmt₁ → pSpec₁.FullTranscript → Stmt₂)
     (hV₁ : V₁.IsGuardedWith check₁ out₁)
-    (harity₂ : ∀ i, 0 < (CWSSStructure.toShape D₂).arity i)
-    (esc₁ : ChallengeTree.EscapeEvent Stmt₁ pSpec₁ (CWSSStructure.toShape D₁).arity)
-    (esc₂ : ChallengeTree.EscapeEvent Stmt₂ pSpec₂ (CWSSStructure.toShape D₂).arity)
-    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ (CWSSStructure.toShape D₁).arity)
-    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ (CWSSStructure.toShape D₂).arity)
+    (harity₂ : ∀ i, 0 < D₂.toShape.arity i)
+    (esc₁ : ChallengeTree.EscapeEvent Stmt₁ pSpec₁ D₁.toShape.arity)
+    (esc₂ : ChallengeTree.EscapeEvent Stmt₂ pSpec₂ D₂.toShape.arity)
+    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ D₁.toShape.arity)
+    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ D₂.toShape.arity)
     (h₁ : coordinateWiseSpecialSoundWithEscape init impl D₁ esc₁ rel₁ rel₂ V₁ E₁)
     (h₂ : coordinateWiseSpecialSoundWithEscape init impl D₂ esc₂ rel₂ rel₃ V₂ E₂) :
       coordinateWiseSpecialSoundWithEscape init impl
-        (CWSSStructure.append D₁ D₂) (esc₁.append esc₂ out₁) rel₁ rel₃ (V₁.append V₂)
+        (BlockCWSSStructure.append D₁ D₂) (esc₁.append esc₂ out₁) rel₁ rel₃ (V₁.append V₂)
         (Extractor.TreeBased.append out₁ E₁ E₂) :=
-  treeSpecialSoundWithEscape_congr init impl (CWSSStructure.toShape_append D₁ D₂).symm
+  treeSpecialSoundWithEscape_congr init impl (BlockCWSSStructure.toShape_append D₁ D₂).symm
     HEq.rfl HEq.rfl
     (append_treeSpecialSoundWithEscape_guardedLeft init impl V₁ V₂
-      (CWSSStructure.toShape D₁) (CWSSStructure.toShape D₂) check₁ out₁ hV₁ harity₂
+      D₁.toShape D₂.toShape check₁ out₁ hV₁ harity₂
       esc₁ esc₂ E₁ E₂ h₁ h₂)
 
 end GuardedAppend
@@ -461,7 +461,7 @@ structure GCWSSPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ P
   /-- The package's verifier (may reject at runtime). -/
   verifier : Verifier oSpec StmtIn StmtOut pSpec
   /-- The coordinate-wise structure the verifier is special sound for. -/
-  struct : CWSSStructure pSpec
+  struct : BlockCWSSStructure pSpec
   /-- The input relation. -/
   relIn : Set (StmtIn × WitIn)
   /-- The output relation. -/
@@ -470,7 +470,7 @@ structure GCWSSPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ P
   verdict map here, both for the composed extractor and for the composed escape event. -/
   isGuarded : verifier.GuardedForm
   /-- The package's named extraction algorithm. -/
-  extractor : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape struct).arity
+  extractor : Extractor.TreeBased StmtIn WitIn WitOut pSpec struct.toShape.arity
   /-- The certificate: `extractor` witnesses that `verifier` is coordinate-wise special sound
   for `struct`, reducing `relIn` to `relOut`. -/
   isCWSS : Verifier.coordinateWiseSpecialSoundWith init impl struct relIn relOut verifier
@@ -496,7 +496,7 @@ def _root_.CoordinateWise.CWSSPackage.toGuarded
 /-- **Compose two guarded packages along a matching seam** — the guarded canonical `▷`. The seam
 verdict is `L₁.isGuarded.out`, the guard data composes by `Verifier.GuardedForm.append`, and the
 certificate is `Verifier.append_coordinateWiseSpecialSoundWith_of_guardedLeft`, whose positivity
-hypothesis is discharged by `CWSSStructure.toShape_arity_pos` — every CWSS shape branches. -/
+hypothesis is discharged by `BlockCWSSStructure.toShape_arity_pos` — every CWSS shape branches. -/
 def append {StmtA WitA StmtB WitB StmtC WitC : Type}
     {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
     (L₁ : GCWSSPackage init impl StmtA WitA StmtB WitB pSpec₁)
@@ -515,7 +515,7 @@ def append {StmtA WitA StmtB WitB StmtC WitC : Type}
     exact Verifier.append_coordinateWiseSpecialSoundWith_of_guardedLeft init impl
       L₁.verifier L₂.verifier L₁.struct L₂.struct
       L₁.isGuarded.check L₁.isGuarded.out L₁.isGuarded.verify_eq
-      (CWSSStructure.toShape_arity_pos L₂.struct) L₁.extractor L₂.extractor L₁.isCWSS h₂
+      (L₂.struct.toShape_arity_pos) L₁.extractor L₂.extractor L₁.isCWSS h₂
 
 end GCWSSPackage
 

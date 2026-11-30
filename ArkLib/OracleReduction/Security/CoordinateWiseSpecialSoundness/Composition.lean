@@ -489,48 +489,48 @@ theorem append_treeSpecialSoundWithEscape
 omit [∀ i, SampleableType (pSpec₂.Challenge i)] [∀ i, SampleableType (pSpec₁.Challenge i)] in
 /-- **Preservation of CWSS under binary verifier append** at the witness-only extractor: the
 CWSS-shape wrapper of `append_treeSpecialSoundWith`. The shape transport across
-`CWSSStructure.toShape_append` is `treeSpecialSoundWith_congr`; the two shapes' arities are
+`BlockCWSSStructure.toShape_append` is `treeSpecialSoundWith_congr`; the two shapes' arities are
 definitionally equal, so the extractor crosses by `HEq.rfl`. -/
 theorem append_coordinateWiseSpecialSoundWith
     (V₁ : Verifier oSpec Stmt₁ Stmt₂ pSpec₁)
     (V₂ : Verifier oSpec Stmt₂ Stmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
     (verify₁ : Stmt₁ → pSpec₁.FullTranscript → Stmt₂)
     (hV₁ : ∀ stmt tr, V₁.verify stmt tr = pure (verify₁ stmt tr))
-    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ (CWSSStructure.toShape D₁).arity)
-    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ (CWSSStructure.toShape D₂).arity)
+    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ D₁.toShape.arity)
+    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ D₂.toShape.arity)
     (h₁ : coordinateWiseSpecialSoundWith init impl D₁ rel₁ rel₂ V₁ E₁)
     (h₂ : coordinateWiseSpecialSoundWith init impl D₂ rel₂ rel₃ V₂ E₂) :
       coordinateWiseSpecialSoundWith init impl
-        (CWSSStructure.append D₁ D₂) rel₁ rel₃ (V₁.append V₂)
+        (BlockCWSSStructure.append D₁ D₂) rel₁ rel₃ (V₁.append V₂)
         (Extractor.TreeBased.append verify₁ E₁ E₂) :=
-  treeSpecialSoundWith_congr init impl (CWSSStructure.toShape_append D₁ D₂).symm HEq.rfl
+  treeSpecialSoundWith_congr init impl (BlockCWSSStructure.toShape_append D₁ D₂).symm HEq.rfl
     (append_treeSpecialSoundWith init impl V₁ V₂
-      (CWSSStructure.toShape D₁) (CWSSStructure.toShape D₂) verify₁ hV₁ E₁ E₂ h₁ h₂)
+      D₁.toShape D₂.toShape verify₁ hV₁ E₁ E₂ h₁ h₂)
 
 omit [∀ i, SampleableType (pSpec₂.Challenge i)] [∀ i, SampleableType (pSpec₁.Challenge i)] in
 /-- **Escape-threaded preservation of CWSS under binary verifier append** at the witness-only
 extractor: the CWSS-shape wrapper of `append_treeSpecialSoundWithEscape`. Both the extractor and the
-event cross the shape equality `CWSSStructure.toShape_append` by `HEq.rfl`. -/
+event cross the shape equality `BlockCWSSStructure.toShape_append` by `HEq.rfl`. -/
 theorem append_coordinateWiseSpecialSoundWithEscape
     (V₁ : Verifier oSpec Stmt₁ Stmt₂ pSpec₁)
     (V₂ : Verifier oSpec Stmt₂ Stmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
-    (esc₁ : ChallengeTree.EscapeEvent Stmt₁ pSpec₁ (CWSSStructure.toShape D₁).arity)
-    (esc₂ : ChallengeTree.EscapeEvent Stmt₂ pSpec₂ (CWSSStructure.toShape D₂).arity)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
+    (esc₁ : ChallengeTree.EscapeEvent Stmt₁ pSpec₁ D₁.toShape.arity)
+    (esc₂ : ChallengeTree.EscapeEvent Stmt₂ pSpec₂ D₂.toShape.arity)
     (verify₁ : Stmt₁ → pSpec₁.FullTranscript → Stmt₂)
     (hV₁ : ∀ stmt tr, V₁.verify stmt tr = pure (verify₁ stmt tr))
-    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ (CWSSStructure.toShape D₁).arity)
-    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ (CWSSStructure.toShape D₂).arity)
+    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ D₁.toShape.arity)
+    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ D₂.toShape.arity)
     (h₁ : coordinateWiseSpecialSoundWithEscape init impl D₁ esc₁ rel₁ rel₂ V₁ E₁)
     (h₂ : coordinateWiseSpecialSoundWithEscape init impl D₂ esc₂ rel₂ rel₃ V₂ E₂) :
-      coordinateWiseSpecialSoundWithEscape init impl (CWSSStructure.append D₁ D₂)
+      coordinateWiseSpecialSoundWithEscape init impl (BlockCWSSStructure.append D₁ D₂)
         (esc₁.append esc₂ verify₁) rel₁ rel₃ (V₁.append V₂)
         (Extractor.TreeBased.append verify₁ E₁ E₂) :=
-  treeSpecialSoundWithEscape_congr init impl (CWSSStructure.toShape_append D₁ D₂).symm
+  treeSpecialSoundWithEscape_congr init impl (BlockCWSSStructure.toShape_append D₁ D₂).symm
     HEq.rfl HEq.rfl
     (append_treeSpecialSoundWithEscape init impl V₁ V₂
-      (CWSSStructure.toShape D₁) (CWSSStructure.toShape D₂) esc₁ esc₂ verify₁ hV₁ E₁ E₂ h₁ h₂)
+      D₁.toShape D₂.toShape esc₁ esc₂ verify₁ hV₁ E₁ E₂ h₁ h₂)
 
 end Verifier
 
@@ -562,18 +562,18 @@ extractor is `Extractor.TreeBased.append` at the left verifier's verdict map. -/
 theorem append_coordinateWiseSpecialSoundWith
     (V₁ : OracleVerifier oSpec Stmt₁ OStmt₁ Stmt₂ OStmt₂ pSpec₁)
     (V₂ : OracleVerifier oSpec Stmt₂ OStmt₂ Stmt₃ OStmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
     (verify₁ :
       (Stmt₁ × ∀ i, OStmt₁ i) → pSpec₁.FullTranscript → (Stmt₂ × ∀ i, OStmt₂ i))
     (hV₁ : ∀ stmt tr, V₁.toVerifier.verify stmt tr = pure (verify₁ stmt tr))
     (E₁ : Extractor.TreeBased (Stmt₁ × ∀ i, OStmt₁ i) Wit₁ Wit₂ pSpec₁
-      (CWSSStructure.toShape D₁).arity)
+      D₁.toShape.arity)
     (E₂ : Extractor.TreeBased (Stmt₂ × ∀ i, OStmt₂ i) Wit₂ Wit₃ pSpec₂
-      (CWSSStructure.toShape D₂).arity)
+      D₂.toShape.arity)
     (h₁ : V₁.coordinateWiseSpecialSoundWith init impl D₁ rel₁ rel₂ E₁)
     (h₂ : V₂.coordinateWiseSpecialSoundWith init impl D₂ rel₂ rel₃ E₂) :
       (V₁.append V₂).coordinateWiseSpecialSoundWith init impl
-        (CWSSStructure.append D₁ D₂) rel₁ rel₃
+        (BlockCWSSStructure.append D₁ D₂) rel₁ rel₃
         (Extractor.TreeBased.append verify₁ E₁ E₂) := by
   unfold OracleVerifier.coordinateWiseSpecialSoundWith at h₁ h₂ ⊢
   rw [append_toVerifier]
@@ -587,22 +587,22 @@ extractor: the composed extractor is `Extractor.TreeBased.append` and the compos
 theorem append_coordinateWiseSpecialSoundWithEscape
     (V₁ : OracleVerifier oSpec Stmt₁ OStmt₁ Stmt₂ OStmt₂ pSpec₁)
     (V₂ : OracleVerifier oSpec Stmt₂ OStmt₂ Stmt₃ OStmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
     (esc₁ : ChallengeTree.EscapeEvent (Stmt₁ × ∀ i, OStmt₁ i) pSpec₁
-      (CWSSStructure.toShape D₁).arity)
+      D₁.toShape.arity)
     (esc₂ : ChallengeTree.EscapeEvent (Stmt₂ × ∀ i, OStmt₂ i) pSpec₂
-      (CWSSStructure.toShape D₂).arity)
+      D₂.toShape.arity)
     (verify₁ :
       (Stmt₁ × ∀ i, OStmt₁ i) → pSpec₁.FullTranscript → (Stmt₂ × ∀ i, OStmt₂ i))
     (hV₁ : ∀ stmt tr, V₁.toVerifier.verify stmt tr = pure (verify₁ stmt tr))
     (E₁ : Extractor.TreeBased (Stmt₁ × ∀ i, OStmt₁ i) Wit₁ Wit₂ pSpec₁
-      (CWSSStructure.toShape D₁).arity)
+      D₁.toShape.arity)
     (E₂ : Extractor.TreeBased (Stmt₂ × ∀ i, OStmt₂ i) Wit₂ Wit₃ pSpec₂
-      (CWSSStructure.toShape D₂).arity)
+      D₂.toShape.arity)
     (h₁ : V₁.coordinateWiseSpecialSoundWithEscape init impl D₁ esc₁ rel₁ rel₂ E₁)
     (h₂ : V₂.coordinateWiseSpecialSoundWithEscape init impl D₂ esc₂ rel₂ rel₃ E₂) :
       (V₁.append V₂).coordinateWiseSpecialSoundWithEscape init impl
-        (CWSSStructure.append D₁ D₂) (esc₁.append esc₂ verify₁) rel₁ rel₃
+        (BlockCWSSStructure.append D₁ D₂) (esc₁.append esc₂ verify₁) rel₁ rel₃
         (Extractor.TreeBased.append verify₁ E₁ E₂) := by
   unfold OracleVerifier.coordinateWiseSpecialSoundWithEscape at h₁ h₂ ⊢
   rw [append_toVerifier]
