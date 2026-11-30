@@ -62,7 +62,7 @@ does not by itself prove a theorem about the other.
 
 - The **legacy layer**, [`ArkLib/OracleReduction/`](ArkLib/OracleReduction/), is the original
   formalization, in which an IOR is an `OracleReduction`.
-- The **interaction layer**, [`ArkLib/Interaction/`](ArkLib/Interaction/), represents
+- The **interaction layer**, [`ArkLib/Interactive/`](ArkLib/Interactive/), represents
   a protocol as an interaction tree, built on the polynomial functors and interaction trees of
   [PolyFun](https://github.com/Verified-zkEVM/PolyFun). It avoids the legacy layer's limitations
   and can express more protocols, in particular protocols whose shape depends on earlier
@@ -93,10 +93,10 @@ deprecation periods.
 Around the core:
 
 - [`ArkLib/OracleReduction/`](ArkLib/OracleReduction/) and
-  [`ArkLib/Interaction/`](ArkLib/Interaction/)
+  [`ArkLib/Interactive/`](ArkLib/Interactive/)
   hold the [two layers](#two-layers).
 - [`ArkLib/ProofSystem/`](ArkLib/ProofSystem/) holds protocols and reusable protocol components.
-- [`ArkLib/InteractiveProof/`](ArkLib/InteractiveProof/) holds public-coin interactive-proof
+- [`ArkLib/OracleReduction/InteractiveProof/`](ArkLib/OracleReduction/InteractiveProof/) holds public-coin interactive-proof
   security, currently using the legacy protocol representation.
 - [`ArkLib/NonInteractiveArgument/`](ArkLib/NonInteractiveArgument/) holds protocol-independent NARG interfaces and security games;
   its `Legacy.lean` module connects them to legacy non-interactive reductions.

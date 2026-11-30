@@ -44,7 +44,7 @@ message representation and its runtime instance belong to `Computable`.
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec
 
 /-! ## The input route -/
@@ -68,13 +68,13 @@ variable {R : Type} [CommSemiring R] {deg : ℕ} {ι : Type} (ambient : OracleSp
 
 
 /-- Route the legacy round message's queries to the oracle node of a round, then lift them with the
-shared `Interaction.pathLift`. -/
+shared `Interactive.pathLift`. -/
 def checkRoute : (p : Path (round R deg)) →
     QueryImpl [(Spec.SingleRound.pSpec R deg).Message]ₒ
       (OracleComp (ambient + (pathBundle inputs (round R deg) p).spec))
   | ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ => fun ⟨i, q⟩ => by
     obtain rfl := Unique.eq_default i
-    exact Interaction.pathLift ambient inputs (s := round R deg) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl q)
+    exact Interactive.pathLift ambient inputs (s := round R deg) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl q)
 
 /-- The legacy challenges of a round view. -/
 def roundChallenges {p : Path (round R deg)} (v : View (round R deg) p) :
@@ -425,9 +425,9 @@ theorem run_append_verifier [DecidableEq R] [SampleableType R] {d : ℕ} (D : Fi
           (Spec.StatementRound R (k + 1) ∘ Fin.succ)
           fun i => roundCheck R deg (k + 1) D ambient i.succ)
         (legacyFoldCompatibility R deg ambient _ k _ _)).run stmt x
-        (Interaction.Prover.append (s₂ := fun _ => protocol R deg k) (Out := Out) p f) =
+        (Interactive.Prover.append (s₂ := fun _ => protocol R deg k) (Out := Out) p f) =
       (verifier R deg (k + 1) D ambient).run stmt x
-        (Interaction.Prover.append (s₂ := fun _ => protocol R deg k) (Out := Out) p f) :=
+        (Interactive.Prover.append (s₂ := fun _ => protocol R deg k) (Out := Out) p f) :=
   run_append_legacyFoldVerifier (inputs := Spec.polynomialFamily R (k + 1) deg) k
     (Spec.StatementRound R (k + 1)) (roundCheck R deg (k + 1) D ambient) stmt x _
 

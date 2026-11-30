@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Relation.OracleInterface
-public import ArkLib.Interaction.OracleVerifier
+public import ArkLib.Interactive.OracleVerifier
 public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.MvPolynomial.EvalExcept
 public import ArkLib.Data.Fin.Basic
@@ -16,7 +16,7 @@ public import ArkLib.Data.Fin.Basic
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial MvPolynomial Interaction Interaction.Oracle
+open Polynomial MvPolynomial Interactive Interaction Interactive.Oracle
 
 /-- A Sumcheck claim after fixing the first `i` variables. -/
 structure RoundStatement (R : Type) (n : ℕ) (i : Fin (n + 1)) where

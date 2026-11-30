@@ -20,7 +20,7 @@ bound of `1/17` over `ZMod 17` comes with a proved false starting claim. The com
 namespace Sumcheck.ComputableTest
 
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec Sumcheck.Computable Sumcheck.Impl.Representation
 
 /-- The test field `ZMod 5`. -/
@@ -103,7 +103,7 @@ example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Comput
 /-- Soundness of the computable Sumcheck with uniform challenges, for every prover output. -/
 example (Out : Transcript oracleSig (Computable.protocol F 2 3) → Type) :
     letI : MeasurableSpace (Computable.RunOutcome F 2 3 Out) := ⊤
-    Interaction.soundness
+    Interactive.soundness
       ((Computable.verifier F 2 3 D₂ ambient).classicalModel (Out := Out) init impl
         (@challengeQueryImpl _ oracleSig (Computable.protocol F 2 3)
           (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
@@ -226,7 +226,7 @@ end Sumcheck.ComputableTest
 
 namespace Sumcheck.ComputableTest.Universes
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec Sumcheck
 
 
@@ -270,7 +270,7 @@ run_cmd do
   for decl in [``Sumcheck.Computable.verifier, ``Sumcheck.Computable.observe,
       ``Sumcheck.Computable.honestProver, ``Sumcheck.Computable.honestFrom,
       ``Sumcheck.Computable.honestMessage, ``Sumcheck.Computable.nextState,
-      ``Sumcheck.verifierOn, ``Interaction.sampler] do
+      ``Sumcheck.verifierOn, ``Interactive.sampler] do
     if Lean.isNoncomputable env decl then
       throwError "{decl} is noncomputable"
   for decl in [``Sumcheck.run_eq_interpret, ``Sumcheck.experiment_renameQueries,

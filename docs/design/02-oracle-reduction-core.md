@@ -9,9 +9,9 @@ schematic descriptions unless linked to an implemented declaration.
 premises belong to [the execution chapter](03-adversarial-oracle-execution.md).
 
 **The deleted old layer.** The claim layer this chapter describes (`Oracle/Claim`, `Oracle/CoreRun`,
-`Oracle/Composition`, `Oracle/Sequential`, `Oracle/SourceRouting` and `Interaction/Reduction.lean`
+`Oracle/Composition`, `Oracle/Sequential`, `Oracle/SourceRouting` and `Interactive/Reduction.lean`
 at commit `8472a86f`) belonged to the old generic interaction layer, which has been deleted. The interaction core under
-`ArkLib/Interaction/` replaces it. The core removes open and closed claims: a verdict is a
+`ArkLib/Interactive/` replaces it. The core removes open and closed claims: a verdict is a
 statement with concrete data, and oracle verifiers are passive, so they query oracles only in the
 final decision. `Composition.lean`, `StageChain.lean` and `Oracle/Routing.lean` hold its
 composition, and `Security/CompositionSoundness.lean` its composition soundness. The
@@ -42,7 +42,7 @@ cannot express the derived view; exporting only concrete data hides how later qu
 
 ## 2. Representation-indexed claims
 
-The old claim layer (`Interaction/Oracle/Claim.lean`) used one claim shape
+The old claim layer (`Interactive/Oracle/Claim.lean`) used one claim shape
 with three representations. Omitting universe and indexing arguments, its structure is:
 
 ```lean
@@ -238,7 +238,7 @@ on virtual substitution describes composition through a restricted exported inte
 
 ### 5.3 Effect order and terminal computation
 
-The old verifier interpreter (`Interaction/Oracle/Execution.lean`) returned a pending
+The old verifier interpreter (`Interactive/Oracle/Execution.lean`) returned a pending
 terminal computation. `executeStrategies` executed the paired interaction first and then ran that
 computation exactly once. Appending a suffix can remove the intermediate terminal leaf, so simply
 moving its callback to the beginning of the suffix is not an execution law. For example, a check

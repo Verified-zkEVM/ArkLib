@@ -1,6 +1,6 @@
 # Interaction and oracle-reduction design
 
-This suite explains how ArkLib's interaction layer (`ArkLib/Interaction/`) represents interactive
+This suite explains how ArkLib's interaction layer (`ArkLib/Interactive/`) represents interactive
 protocols, states their security, and plans the remaining formalization. It is written for
 readers familiar with provers, verifiers, oracles, and soundness.
 

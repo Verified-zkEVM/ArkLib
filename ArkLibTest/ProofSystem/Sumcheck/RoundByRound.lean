@@ -19,8 +19,8 @@ completeness of the embedded legacy prover hold at concrete parameters.
 
 namespace Sumcheck.RoundByRoundTest
 
-open Polynomial PFunctor Interaction Interaction.TwoParty.Lens Interaction.Oracle
-  OracleComp OracleSpec ProtocolSpec MeasureTheory Interaction.Legacy
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+  OracleComp OracleSpec ProtocolSpec MeasureTheory Interactive.Legacy
   Sumcheck.SoundnessTest
 open scoped ENNReal NNReal
 
@@ -32,7 +32,7 @@ variable (F : Type) [Field F] [Fintype F] [DecidableEq F] [SampleableType F] (n 
   {d : ℕ} (D : Fin d ↪ F) {ι : Type} (amb : OracleSpec ι)
   {σ : Type} (init : ProbComp σ) (impl : QueryImpl amb (StateT σ ProbComp))
 
--- Migration row: Sumcheck Interaction/RoundByRound #1.
+-- Migration row: Sumcheck Interactive/RoundByRound #1.
 
 /-- The verifier is round-by-round sound with error `deg / |F|` at every challenge. -/
 example : (verifier F deg n D amb).rbrSoundness impl
@@ -118,7 +118,7 @@ end
 
 end Sumcheck.RoundByRoundTest
 
--- Migration row: Sumcheck Interaction/RoundByRound #1 (audit).
+-- Migration row: Sumcheck Interactive/RoundByRound #1 (audit).
 run_cmd do
   for decl in [``Sumcheck.RoundByRoundTest.false_claim_bound,
       ``Sumcheck.verifier_rbrSoundness, ``Sumcheck.verifier_rbrKnowledgeSoundness,

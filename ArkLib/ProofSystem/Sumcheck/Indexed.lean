@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Interval
-public import ArkLib.Interaction.Security.Implications
+public import ArkLib.Interactive.Security.Implications
 
 /-! # Sumcheck verification over indexed domains
 
@@ -37,8 +37,8 @@ this setting specializes the textbook statement.
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
-  Interaction.Oracle
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
+  Interactive.Oracle
   OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {deg n d : ℕ}

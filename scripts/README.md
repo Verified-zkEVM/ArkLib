@@ -20,7 +20,7 @@ This directory contains various utility scripts for the ArkLib project.
   (gate directions, exit-code contract), against the synthetic-taint
   fixtures in `AxiomSweepTestFixtures/`
 - **`UniverseRule.lean`** (`lake exe universe-rule`) - The universe rule of record D2 on
-  `ArkLib.Interaction` and `ArkLib.Relation`: every universe parameter of a declaration occurs in
+  `ArkLib.Interactive` and `ArkLib.Relation`: every universe parameter of a declaration occurs in
   the type of one of its arguments. It checks against the allowlist `universe_rule_allowlist.txt`;
   see "Universe Rule" below
 - **`test-universe-rule.sh`** - Fixtures for the universe-rule checker in
@@ -231,7 +231,7 @@ Record D2 (`docs/design/interaction-rebuild/D2-ownership-and-universes.md`, "Uni
 requires every universe parameter of an ArkLib declaration to occur in the type of one of its
 arguments. A universe that only the result type, a structure field or a `Prop` body mentions gets
 a fresh value at each use. `lake exe universe-rule` checks the rule on every constant in a module
-under `ArkLib.Interaction` or `ArkLib.Relation`. It opens the constant's type with
+under `ArkLib.Interactive` or `ArkLib.Relation`. It opens the constant's type with
 `forallTelescopeReducing`, collects the level parameters of the binder types, and reports each
 level parameter it did not collect as one line `module declaration universe`. It skips constants
 that Lean generates from a user declaration (recursors, matchers, equation lemmas, compiler
@@ -250,7 +250,7 @@ constants without arguments and universes that only a structure field, the resul
 unification determines each universe at a use. An occurrence can vanish under reduction, as in
 `UniverseRuleTestFixtures/Phantom.lean`, which the checker accepts, and an argument of type
 `Type (max u v)` determines neither universe. The evidence that clients need no universe
-annotations is `ArkLibTest/Interaction/UniversePolicy.lean`. The design note
+annotations is `ArkLibTest/Interactive/UniversePolicy.lean`. The design note
 `docs/design/interaction-layer/universe-policy.md` ("What the rule and the checker guarantee")
 gives the details.
 

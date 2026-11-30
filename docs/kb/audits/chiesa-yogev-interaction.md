@@ -38,7 +38,7 @@ claims must not be copied into a description of current native code.
 
 ## Where progress stands
 
-On `main`, the interaction layer under `ArkLib/Interaction/` has its execution core, logged
+On `main`, the interaction layer under `ArkLib/Interactive/` has its execution core, logged
 execution, oracle composition and generic security results. The security results are
 round-by-round soundness and the theorem that it implies soundness, knowledge state functions and
 their composition, state-restoration knowledge soundness, and measured extraction stages. See
@@ -389,9 +389,9 @@ than the formal empty/prover/full-transcript clauses.
 [cy-mixture]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L24122
 [cy-knowledge-sr]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L24162
 [type-tree]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/Interaction/Oracle/TypeTree.lean
-[native-protocol]: ../../../ArkLib/Interaction/Protocol.lean
-[native-rbr]: ../../../ArkLib/Interaction/Security/RoundByRound.lean
-[runtime-soundness]: ../../../ArkLib/Interaction/Security/CompositionSoundness.lean
+[native-protocol]: ../../../ArkLib/Interactive/Protocol.lean
+[native-rbr]: ../../../ArkLib/Interactive/Security/RoundByRound.lean
+[runtime-soundness]: ../../../ArkLib/Interactive/Security/CompositionSoundness.lean
 [sumcheck-protocol]: ../../../ArkLib/ProofSystem/Sumcheck/Protocol.lean
 [sumcheck-soundness]: ../../../ArkLib/ProofSystem/Sumcheck/Soundness.lean
 [sumcheck-indexed]: ../../../ArkLib/ProofSystem/Sumcheck/Indexed.lean

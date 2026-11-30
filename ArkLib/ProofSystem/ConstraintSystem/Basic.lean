@@ -27,8 +27,8 @@ The goals are:
 
 ## Design notes
 
-- A constraint system bundles a promise-free `Interaction.Oracle.Problem`, using
-  `Interaction.Oracle.Relation` to require universally true admissibility.
+- A constraint system bundles a promise-free `Interactive.Oracle.Problem`, using
+  `Interactive.Oracle.Relation` to require universally true admissibility.
 - The public context is `Index`; its claim is `Stmt i × OStmt i`. The two components
   distinguish in-the-clear data from committed/oracle data. Use `PUnit` for an absent
   oracle component, or a dependent function type for multiple oracle slots.
@@ -41,7 +41,7 @@ The goals are:
 
 @[expose] public section
 
-open Interaction.Oracle
+open Interactive.Oracle
 
 /-- A promise-free problem with public contexts and claims split into clear and oracle data. -/
 structure ConstraintSystem : Type 1 where

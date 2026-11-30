@@ -2,8 +2,8 @@
 
 This note compares the interaction layer's state-restoration theorems with WARP and with the
 legacy oracle-reduction layer. The theorems are in
-[`Security/StateRestoration`](../../../ArkLib/Interaction/Security/StateRestoration.lean) and
-[`Security/StateRestorationBudget`](../../../ArkLib/Interaction/Security/StateRestorationBudget.lean).
+[`Security/StateRestoration`](../../../ArkLib/Interactive/Security/StateRestoration.lean) and
+[`Security/StateRestorationBudget`](../../../ArkLib/Interactive/Security/StateRestorationBudget.lean).
 The maintainer has not reviewed their design, and it may change. The
 [state-restoration disposition record](../../design/interaction-layer/state-restoration-disposition.md)
 maps every declaration of the deleted first implementation to its counterpart on `main`, and
@@ -15,7 +15,7 @@ statement that holds only at an earlier commit names that commit.
 ## How the results reached `main`
 
 The first implementation was proposed on October 3, 2026 as a sequence of pull requests against
-the old generic interaction layer under `ArkLib/Interaction/Oracle/`.
+the old generic interaction layer under `ArkLib/Interactive/Oracle/`.
 
 | Target | Pull request | Merged (UTC) |
 |---|---|---|
@@ -29,7 +29,7 @@ the old generic interaction layer under `ArkLib/Interaction/Oracle/`.
 [#1573](https://github.com/Verified-zkEVM/ArkLib/pull/1573) later deleted that layer. Its last
 version is at commit
 [`5baa170967`](https://github.com/Verified-zkEVM/ArkLib/tree/5baa1709670941c73817202fabf8b012fe433ad4/ArkLib/Interaction/Oracle).
-The results now live in these modules under `ArkLib/Interaction/Security/`, which
+The results now live in these modules under `ArkLib/Interactive/Security/`, which
 [current status](../../design/00-current-status.md#interaction-layer-security) lists with the
 pull requests that landed them:
 

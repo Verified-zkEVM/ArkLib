@@ -4,9 +4,9 @@ Generated from `docs/kb/_generated/declarations.json`. **Eyeball, do not auto-re
 
 ## Stats
 
-- `ArkLib` — 1289 files, 17953 declarations
+- `ArkLib` — 1307 files, 18293 declarations
 
-## Same short-name across multiple files (473 groups)
+## Same short-name across multiple files (489 groups)
 
 Each group lists declarations sharing a short name across ≥2 files. Most are legitimate (overloaded interface, paper-shape vs general form), but the list is the right anchor to look for duplicates.
 
@@ -137,7 +137,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 ### `verifier` (25 declarations, 23 files)
 
 - `def ArkLib.Lattices.Ajtai.InnerOuter.verifier` [ArkLib/Commitments/Functional/Hachi/QuadEval/Reduction.lean:433](../../../ArkLib/Commitments/Functional/Hachi/QuadEval/Reduction.lean#L433) — The reduction's verifier (Hachi §4.2, Figure 3) is a **pure pass-through**: it re-emits the statemen
-- `def Interaction.StageChain.verifier` [ArkLib/Interaction/StageChain.lean:341](../../../ArkLib/Interaction/StageChain.lean#L341) — The composed passive oracle verifier of a chain with its compatibility evidence.
+- `def Interactive.StageChain.verifier` [ArkLib/Interactive/StageChain.lean:344](../../../ArkLib/Interactive/StageChain.lean#L344) — The composed passive oracle verifier of a chain with its compatibility evidence.
 - `def CoordinateWise.CommittedScalar.verifier` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean:137](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean#L137) — Pure statement-extending verifier shared by committed scalar phases.
 - `def Binius.FRIBinius.RingSwitch.verifier` [ArkLib/ProofSystem/Binius/FRIBinius/RingSwitch.lean:56](../../../ArkLib/ProofSystem/Binius/FRIBinius/RingSwitch.lean#L56) — The frontend verifier is defined through the shared prefix protocol.
 - `def CheckClaim.verifier` [ArkLib/ProofSystem/Component/CheckClaim.lean:72](../../../ArkLib/ProofSystem/Component/CheckClaim.lean#L72) — The verifier for the `CheckClaim` reduction.
@@ -308,10 +308,10 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `perfectCompleteness` (18 declarations, 15 files)
 
-- `def Reduction.perfectCompleteness` [ArkLib/OracleReduction/Security/Basic.lean:101](../../../ArkLib/OracleReduction/Security/Basic.lean#L101) — A reduction satisfies **perfect completeness** if it satisfies completeness with error `0`.
-- `def OracleReduction.perfectCompleteness` [ArkLib/OracleReduction/Security/Basic.lean:465](../../../ArkLib/OracleReduction/Security/Basic.lean#L465) — Perfect completeness of an oracle reduction is the same as for non-oracle reductions.
-- `def Proof.perfectCompleteness` [ArkLib/OracleReduction/Security/Basic.lean:548](../../../ArkLib/OracleReduction/Security/Basic.lean#L548) — (no docstring)
-- `def OracleProof.perfectCompleteness` [ArkLib/OracleReduction/Security/Basic.lean:581](../../../ArkLib/OracleReduction/Security/Basic.lean#L581) — Perfect completeness of an oracle reduction is the same as for non-oracle reductions.
+- `def Reduction.perfectCompleteness` [ArkLib/OracleReduction/Security/Basic.lean:102](../../../ArkLib/OracleReduction/Security/Basic.lean#L102) — A reduction satisfies **perfect completeness** if it satisfies completeness with error `0`.
+- `def OracleReduction.perfectCompleteness` [ArkLib/OracleReduction/Security/Basic.lean:557](../../../ArkLib/OracleReduction/Security/Basic.lean#L557) — Perfect completeness of an oracle reduction is the same as for non-oracle reductions.
+- `def Proof.perfectCompleteness` [ArkLib/OracleReduction/Security/Basic.lean:640](../../../ArkLib/OracleReduction/Security/Basic.lean#L640) — (no docstring)
+- `def OracleProof.perfectCompleteness` [ArkLib/OracleReduction/Security/Basic.lean:687](../../../ArkLib/OracleReduction/Security/Basic.lean#L687) — Perfect completeness of an oracle reduction is the same as for non-oracle reductions.
 - `theorem SendSingleWitness.Adapter.perfectCompleteness` [ArkLib/ProofSystem/Component/SendWitness.lean:342](../../../ArkLib/ProofSystem/Component/SendWitness.lean#L342) — Honest relation transfer gives perfect completeness of the actual one-message run.
 - `theorem RingSwitching.Packing.Head.perfectCompleteness` [ArkLib/ProofSystem/RingSwitching/Packing/Head.lean:280](../../../ArkLib/ProofSystem/RingSwitching/Packing/Head.lean#L280) — Perfect completeness at every initial oracle state, for every challenge sampled by the phase.
 - `theorem RingSwitching.Packing.OpeningAdapter.perfectCompleteness` [ArkLib/ProofSystem/RingSwitching/Packing/OpeningAdapter.lean:131](../../../ArkLib/ProofSystem/RingSwitching/Packing/OpeningAdapter.lean#L131) — A complete general opening yields a complete contextual opening.
@@ -389,6 +389,20 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `structure Sumcheck.Structured.Statement` [ArkLib/ProofSystem/Sumcheck/Structured.lean:181](../../../ArkLib/ProofSystem/Sumcheck/Structured.lean#L181) — Statement per iterated sumcheck round
 - `def ToyProblem.Spec.Statement` [ArkLib/ProofSystem/ToyProblem/Spec/General.lean:175](../../../ArkLib/ProofSystem/ToyProblem/Spec/General.lean#L175) — Input (explicit) statement of the toy protocol: the linear-constraint vector `v ∈ F^k` and the two c
 
+### `append` (11 declarations, 10 files)
+
+- `def Interactive.OracleVerifier.append` [ArkLib/Interactive/Composition.lean:617](../../../ArkLib/Interactive/Composition.lean#L617) — Fold passive decisions at the end, routing all suffix bundle queries through the prefix. The composi
+- `def Interactive.KnowledgeStateFunction.append` [ArkLib/Interactive/Security/KnowledgeComposition/Extraction.lean:777](../../../ArkLib/Interactive/Security/KnowledgeComposition/Extraction.lean#L777) — Sequential composition of knowledge state functions. The suffix state functions are indexed by the p
+- `def Interactive.Transcript.append` [ArkLib/Interactive/Transcript.lean:69](../../../ArkLib/Interactive/Transcript.lean#L69) — Join a transcript of `s₁` with a transcript of the continuation that its path selects.
+- `abbrev ProtocolSpec.append` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:39](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L39) — Appending two `ProtocolSpec`s
+- `def ProtocolSpec.FullTranscript.append` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:171](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L171) — Appending two transcripts for two `ProtocolSpec`s
+- `def BlockCWSSStructure.append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean:54](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean#L54) — Binary append of structures with layouts: the layouts of `D₁` on the left challenge rounds and those
+- `def CWSSStructure.append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean:77](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean#L77) — Binary append of coordinate-wise special-soundness structures. On left challenge rounds this is `D₁`
+- `def CoordinateWise.GCWSSPackage.append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Guarded.lean:500](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Guarded.lean#L500) — **Compose two guarded packages along a matching seam** — the guarded canonical `▷`. The seam verdict
+- `def CoordinateWise.Layout.append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean:168](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean#L168) — The blocks of `L₁` followed by the blocks of `L₂`, for several vector challenges returned in one ans
+- `def CoordinateWise.CWSSPackage.append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Package.lean:105](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Package.lean#L105) — **Compose two packages along a matching seam** — the `▷` of pure packages. Every composed field is *
+- `def ProtocolSpec.ChallengeTreeShape.append` [ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean:117](../../../ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean#L117) — Append two protocol-generic tree shapes along sequential protocol append.
+
 ### `inputRelation` (11 declarations, 9 files)
 
 - `abbrev BatchedFri.Spec.inputRelation` [ArkLib/ProofSystem/BatchedFri/Spec/General.lean:60](../../../ArkLib/ProofSystem/BatchedFri/Spec/General.lean#L60) — The composite protocol starts with the batching round's correlated-agreement relation.
@@ -417,19 +431,6 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `theorem ToyProblem.Spec.oracleReduction_perfectCompleteness` [ArkLib/ProofSystem/ToyProblem/Spec/Completeness.lean:120](../../../ArkLib/ProofSystem/ToyProblem/Spec/Completeness.lean#L120) — **Honest completeness of the three-round toy protocol** (protocol-level form). The honest oracle red
 - `theorem ToyProblem.SimplifiedIOR.oracleReduction_perfectCompleteness` [ArkLib/ProofSystem/ToyProblem/Spec/Completeness.lean:336](../../../ArkLib/ProofSystem/ToyProblem/Spec/Completeness.lean#L336) — **Perfect completeness of the simplified IOR** (protocol-level form). For every verifier challenge,
 
-### `append` (10 declarations, 9 files)
-
-- `def Interaction.OracleVerifier.append` [ArkLib/Interaction/Composition.lean:614](../../../ArkLib/Interaction/Composition.lean#L614) — Fold passive decisions at the end, routing all suffix bundle queries through the prefix. The composi
-- `def Interaction.KnowledgeStateFunction.append` [ArkLib/Interaction/Security/KnowledgeComposition/Extraction.lean:774](../../../ArkLib/Interaction/Security/KnowledgeComposition/Extraction.lean#L774) — Sequential composition of knowledge state functions. The suffix state functions are indexed by the p
-- `def Interaction.Transcript.append` [ArkLib/Interaction/Transcript.lean:66](../../../ArkLib/Interaction/Transcript.lean#L66) — Join a transcript of `s₁` with a transcript of the continuation that its path selects.
-- `abbrev ProtocolSpec.append` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:39](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L39) — Appending two `ProtocolSpec`s
-- `def ProtocolSpec.FullTranscript.append` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:171](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L171) — Appending two transcripts for two `ProtocolSpec`s
-- `def CWSSStructure.append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean:77](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean#L77) — Binary append of coordinate-wise special-soundness structures. On left challenge rounds this is `D₁`
-- `def CoordinateWise.GCWSSPackage.append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Guarded.lean:500](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Guarded.lean#L500) — **Compose two guarded packages along a matching seam** — the guarded canonical `▷`. The seam verdict
-- `def CoordinateWise.Layout.append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean:160](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean#L160) — The blocks of `L₁` followed by the blocks of `L₂`, for several vector challenges returned in one ans
-- `def CoordinateWise.CWSSPackage.append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Package.lean:105](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Package.lean#L105) — **Compose two packages along a matching seam** — the `▷` of pure packages. Every composed field is *
-- `def ProtocolSpec.ChallengeTreeShape.append` [ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean:117](../../../ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean#L117) — Append two protocol-generic tree shapes along sequential protocol append.
-
 ### `rbrKnowledgeSoundnessWith` (10 declarations, 9 files)
 
 - `def Verifier.rbrKnowledgeSoundnessWith` [ArkLib/OracleReduction/Security/RoundByRound.lean:509](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L509) — `rbrKnowledgeSoundness` for one exact intermediate-witness family, extractor, and knowledge state fu
@@ -445,8 +446,8 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `rbrKnowledgeSoundness` (12 declarations, 8 files)
 
-- `def Interaction.rbrKnowledgeSoundness` [ArkLib/Interaction/Security/RoundByRound.lean:401](../../../ArkLib/Interaction/Security/RoundByRound.lean#L401) — At each receiver prefix, the history-selected challenge defeats backwards extraction with probabilit
-- `abbrev Interaction.OracleVerifier.rbrKnowledgeSoundness` [ArkLib/Interaction/Security/RoundByRound.lean:587](../../../ArkLib/Interaction/Security/RoundByRound.lean#L587) — Worst-case-per-prefix oracle knowledge. The challenge draw reads only the verifier's view of each pr
+- `def Interactive.rbrKnowledgeSoundness` [ArkLib/Interactive/Security/RoundByRound.lean:404](../../../ArkLib/Interactive/Security/RoundByRound.lean#L404) — At each receiver prefix, the history-selected challenge defeats backwards extraction with probabilit
+- `abbrev Interactive.OracleVerifier.rbrKnowledgeSoundness` [ArkLib/Interactive/Security/RoundByRound.lean:590](../../../ArkLib/Interactive/Security/RoundByRound.lean#L590) — Worst-case-per-prefix oracle knowledge. The challenge draw reads only the verifier's view of each pr
 - `def Verifier.rbrKnowledgeSoundness` [ArkLib/OracleReduction/Security/RoundByRound.lean:487](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L487) — **Round-by-round knowledge soundness** with respect to input relation `relIn`, output relation `relO
 - `def OracleVerifier.rbrKnowledgeSoundness` [ArkLib/OracleReduction/Security/RoundByRound.lean:605](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L605) — Round-by-round knowledge soundness (`Verifier.rbrKnowledgeSoundness`) of an oracle verifier: that of
 - `def Proof.rbrKnowledgeSoundness` [ArkLib/OracleReduction/Security/RoundByRound.lean:649](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L649) — Round-by-round knowledge soundness (`Verifier.rbrKnowledgeSoundness`) of a proof: the output relatio
@@ -468,6 +469,20 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def StirIOP.OracleStatement` [ArkLib/ProofSystem/Stir/MainThm.lean:140](../../../ArkLib/ProofSystem/Stir/MainThm.lean#L140) — `OracleStatement` defines the oracle message type for a multi-indexed setting: given base input type
 - `def Sumcheck.Spec.OracleStatement` [ArkLib/ProofSystem/Sumcheck/Spec/SingleRound.lean:142](../../../ArkLib/ProofSystem/Sumcheck/Spec/SingleRound.lean#L142) — Oracle statement for sum-check, which is a multivariate polynomial over `n` variables of individual
 - `def ToyProblem.Spec.OracleStatement` [ArkLib/ProofSystem/ToyProblem/Spec/General.lean:181](../../../ArkLib/ProofSystem/ToyProblem/Spec/General.lean#L181) — Oracle statements of the toy protocol: the two purported codewords `f₁, f₂ : ι → A`. The verifier on
+
+### `knowledgeSoundness` (11 declarations, 7 files)
+
+- `def Interactive.knowledgeSoundness` [ArkLib/Interactive/Security/Knowledge.lean:58](../../../ArkLib/Interactive/Security/Knowledge.lean#L58) — One extractor must work for every adversary and admissible input.
+- `def Verifier.StateRestoration.knowledgeSoundness` [ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean:347](../../../ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean#L347) — SR knowledge soundness with error `ε`: `∃ E, ∀ P, Pr[valid verifier output ∧ extraction failure] ≤ ε
+- `def Verifier.knowledgeSoundness` [ArkLib/OracleReduction/Security/Basic.lean:434](../../../ArkLib/OracleReduction/Security/Basic.lean#L434) — A reduction satisfies **(straightline) knowledge soundness** with error `knowledgeError ≥ 0` and wit
+- `def OracleVerifier.knowledgeSoundness` [ArkLib/OracleReduction/Security/Basic.lean:588](../../../ArkLib/OracleReduction/Security/Basic.lean#L588) — Knowledge soundness of an oracle reduction is the same as for non-oracle reductions.
+- `def Proof.knowledgeSoundness` [ArkLib/OracleReduction/Security/Basic.lean:651](../../../ArkLib/OracleReduction/Security/Basic.lean#L651) — (no docstring)
+- `def OracleProof.knowledgeSoundness` [ArkLib/OracleReduction/Security/Basic.lean:705](../../../ArkLib/OracleReduction/Security/Basic.lean#L705) — Knowledge soundness of an oracle reduction is the same as for non-oracle reductions.
+- `theorem Verifier.knowledgeSoundnessWithResources.knowledgeSoundness` [ArkLib/OracleReduction/Security/Resources.lean:107](../../../ArkLib/OracleReduction/Security/Resources.lean#L107) — Forget the measured program and the extractor's identity.
+- `theorem OracleVerifier.knowledgeSoundnessWithResources.knowledgeSoundness` [ArkLib/OracleReduction/Security/Resources.lean:164](../../../ArkLib/OracleReduction/Security/Resources.lean#L164) — Forget the measured program and the extractor's identity.
+- `theorem RingSwitching.Packing.RingSwitch.knowledgeSoundness` [ArkLib/ProofSystem/RingSwitching/Packing/RingSwitch.lean:236](../../../ArkLib/ProofSystem/RingSwitching/Packing/RingSwitch.lean#L236) — The whole reduction is knowledge sound with error `bat.error + 2m/\|C\|`.
+- `theorem RingSwitching.Packing.TensorPrefix.knowledgeSoundness` [ArkLib/ProofSystem/RingSwitching/Packing/TensorPrefix.lean:343](../../../ArkLib/ProofSystem/RingSwitching/Packing/TensorPrefix.lean#L343) — Prefix packing is knowledge sound with error `κ/\|L\| + 2ℓ'/\|L\|`.
+- `theorem Spartan.knowledgeSoundness` [ArkLib/ProofSystem/Spartan/Security.lean:252](../../../ArkLib/ProofSystem/Spartan/Security.lean#L252) — Spartan is knowledge sound for the original R1CS relation with additive error `(4s + 2t + 1) / \|R\|`.
 
 ### `outputRelation` (9 declarations, 7 files)
 
@@ -534,26 +549,25 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `protocol` (7 declarations, 7 files)
 
-- `abbrev Interaction.Legacy.protocol` [ArkLib/Interaction/Legacy/Protocol.lean:153](../../../ArkLib/Interaction/Legacy/Protocol.lean#L153) — The legacy protocol as a plain tree.
-- `abbrev Interaction.Legacy.Layout.protocol` [ArkLib/Interaction/Legacy/Prover.lean:73](../../../ArkLib/Interaction/Legacy/Prover.lean#L73) — The tree of the whole protocol.
-- `def Interaction.StateRestoration.protocol` [ArkLib/Interaction/Security/StateRestoration.lean:69](../../../ArkLib/Interaction/Security/StateRestoration.lean#L69) — The protocol: each round is an oracle message followed by its public challenge.
-- `def Interaction.StageChain.protocol` [ArkLib/Interaction/StageChain.lean:290](../../../ArkLib/Interaction/StageChain.lean#L290) — The composed protocol: the first stage's protocol, followed at each of its paths by the composed pro
+- `abbrev Interactive.Legacy.protocol` [ArkLib/Interactive/Legacy/Protocol.lean:153](../../../ArkLib/Interactive/Legacy/Protocol.lean#L153) — The legacy protocol as a plain tree.
+- `abbrev Interactive.Legacy.Layout.protocol` [ArkLib/Interactive/Legacy/Prover.lean:73](../../../ArkLib/Interactive/Legacy/Prover.lean#L73) — The tree of the whole protocol.
+- `def Interactive.StateRestoration.protocol` [ArkLib/Interactive/Security/StateRestoration.lean:71](../../../ArkLib/Interactive/Security/StateRestoration.lean#L71) — The protocol: each round is an oracle message followed by its public challenge.
+- `def Interactive.StageChain.protocol` [ArkLib/Interactive/StageChain.lean:293](../../../ArkLib/Interactive/StageChain.lean#L293) — The composed protocol: the first stage's protocol, followed at each of its paths by the composed pro
 - `abbrev Sumcheck.Computable.protocol` [ArkLib/ProofSystem/Sumcheck/Computable.lean:358](../../../ArkLib/ProofSystem/Sumcheck/Computable.lean#L358) — The computable Sumcheck protocol: each round message is a CompPoly coefficient array of degree at mo
 - `def Sumcheck.Interpreted.protocol` [ArkLib/ProofSystem/Sumcheck/MessageTree.lean:25](../../../ArkLib/ProofSystem/Sumcheck/MessageTree.lean#L25) — A fixed sequence of oracle messages and public challenges.
 - `def Sumcheck.protocol` [ArkLib/ProofSystem/Sumcheck/Tree.lean:27](../../../ArkLib/ProofSystem/Sumcheck/Tree.lean#L27) — The `n`-round Sumcheck protocol: `n` copies of `round R deg`.
 
-### `knowledgeSoundness` (10 declarations, 6 files)
+### `soundness` (9 declarations, 6 files)
 
-- `def Interaction.knowledgeSoundness` [ArkLib/Interaction/Security/Knowledge.lean:55](../../../ArkLib/Interaction/Security/Knowledge.lean#L55) — One extractor must work for every adversary and admissible input.
-- `def Verifier.knowledgeSoundness` [ArkLib/OracleReduction/Security/Basic.lean:353](../../../ArkLib/OracleReduction/Security/Basic.lean#L353) — A reduction satisfies **(straightline) knowledge soundness** with error `knowledgeError ≥ 0` and wit
-- `def OracleVerifier.knowledgeSoundness` [ArkLib/OracleReduction/Security/Basic.lean:496](../../../ArkLib/OracleReduction/Security/Basic.lean#L496) — Knowledge soundness of an oracle reduction is the same as for non-oracle reductions.
-- `def Proof.knowledgeSoundness` [ArkLib/OracleReduction/Security/Basic.lean:559](../../../ArkLib/OracleReduction/Security/Basic.lean#L559) — (no docstring)
-- `def OracleProof.knowledgeSoundness` [ArkLib/OracleReduction/Security/Basic.lean:599](../../../ArkLib/OracleReduction/Security/Basic.lean#L599) — Knowledge soundness of an oracle reduction is the same as for non-oracle reductions.
-- `theorem Verifier.knowledgeSoundnessWithResources.knowledgeSoundness` [ArkLib/OracleReduction/Security/Resources.lean:107](../../../ArkLib/OracleReduction/Security/Resources.lean#L107) — Forget the measured program and the extractor's identity.
-- `theorem OracleVerifier.knowledgeSoundnessWithResources.knowledgeSoundness` [ArkLib/OracleReduction/Security/Resources.lean:164](../../../ArkLib/OracleReduction/Security/Resources.lean#L164) — Forget the measured program and the extractor's identity.
-- `theorem RingSwitching.Packing.RingSwitch.knowledgeSoundness` [ArkLib/ProofSystem/RingSwitching/Packing/RingSwitch.lean:236](../../../ArkLib/ProofSystem/RingSwitching/Packing/RingSwitch.lean#L236) — The whole reduction is knowledge sound with error `bat.error + 2m/\|C\|`.
-- `theorem RingSwitching.Packing.TensorPrefix.knowledgeSoundness` [ArkLib/ProofSystem/RingSwitching/Packing/TensorPrefix.lean:343](../../../ArkLib/ProofSystem/RingSwitching/Packing/TensorPrefix.lean#L343) — Prefix packing is knowledge sound with error `κ/\|L\| + 2ℓ'/\|L\|`.
-- `theorem Spartan.knowledgeSoundness` [ArkLib/ProofSystem/Spartan/Security.lean:252](../../../ArkLib/ProofSystem/Spartan/Security.lean#L252) — Spartan is knowledge sound for the original R1CS relation with additive error `(4s + 2t + 1) / \|R\|`.
+- `def Interactive.soundness` [ArkLib/Interactive/Security/Soundness.lean:33](../../../ArkLib/Interactive/Security/Soundness.lean#L33) — Soundness against all adversaries in a model, within the input admissibility promise. The verdict's
+- `def Verifier.StateRestoration.soundness` [ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean:306](../../../ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean#L306) — SR soundness with error `ε`: every prover satisfies `Pr[𝕩 ∉ langIn ∧ y ≠ ⊥ ∧ y ∈ langOut] ≤ ε`, with
+- `def Verifier.soundness` [ArkLib/OracleReduction/Security/Basic.lean:347](../../../ArkLib/OracleReduction/Security/Basic.lean#L347) — A reduction satisfies **soundness** with error `soundnessError ≥ 0` and with respect to input langua
+- `def OracleVerifier.soundness` [ArkLib/OracleReduction/Security/Basic.lean:569](../../../ArkLib/OracleReduction/Security/Basic.lean#L569) — Soundness of an oracle reduction is the same as for non-oracle reductions.
+- `def Proof.soundness` [ArkLib/OracleReduction/Security/Basic.lean:645](../../../ArkLib/OracleReduction/Security/Basic.lean#L645) — (no docstring)
+- `def OracleProof.soundness` [ArkLib/OracleReduction/Security/Basic.lean:696](../../../ArkLib/OracleReduction/Security/Basic.lean#L696) — Soundness of an oracle reduction is the same as for non-oracle reductions.
+- `theorem BatchedFri.Spec.BatchingRound.soundness` [ArkLib/ProofSystem/BatchedFri/Security.lean:294](../../../ArkLib/ProofSystem/BatchedFri/Security.lean#L294) — Ordinary soundness against any prover, with any bound on the generator-indexed CA error.
+- `theorem Fri.Spec.soundness` [ArkLib/ProofSystem/Fri/Spec/Soundness.lean:81](../../../ArkLib/ProofSystem/Fri/Spec/Soundness.lean#L81) — Soundness of the specified FRI oracle reduction, with its existing input and output relations. In fa
+- `theorem Sumcheck.Computable.soundness` [ArkLib/ProofSystem/Sumcheck/Computable.lean:969](../../../ArkLib/ProofSystem/Sumcheck/Computable.lean#L969) — Soundness of the computable Sumcheck verifier: a statement outside the round-`0` language is accepte
 
 ### `instIsPure` (8 declarations, 6 files)
 
@@ -626,7 +640,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `materializeOutput` (6 declarations, 6 files)
 
-- `def OracleVerifier.materializeOutput` [ArkLib/OracleReduction/Basic.lean:383](../../../ArkLib/OracleReduction/Basic.lean#L383) — Materialize the semantic output family, using a virtual simulation when present and the legacy embed
+- `def OracleVerifier.materializeOutput` [ArkLib/OracleReduction/Basic.lean:392](../../../ArkLib/OracleReduction/Basic.lean#L392) — Materialize the semantic output family, using a virtual simulation when present and the legacy embed
 - `def OracleReduction.LogicStep.materializeOutput` [ArkLib/OracleReduction/LogicStep.lean:79](../../../ArkLib/OracleReduction/LogicStep.lean#L79) — Materialize the output oracles from their embedded or simulated representation.
 - `theorem Spartan.Batching.materializeOutput` [ArkLib/ProofSystem/Spartan/Batching/Reduction.lean:77](../../../ArkLib/ProofSystem/Spartan/Batching/Reduction.lean#L77) — (no docstring)
 - `theorem Spartan.SendEvaluations.materializeOutput` [ArkLib/ProofSystem/Spartan/Evaluation/Reduction.lean:84](../../../ArkLib/ProofSystem/Spartan/Evaluation/Reduction.lean#L84) — (no docstring)
@@ -651,16 +665,14 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def Spartan.ZeroCheck.polynomial` [ArkLib/ProofSystem/Spartan/ZeroCheck/Relation.lean:26](../../../ArkLib/ProofSystem/Spartan/ZeroCheck/Relation.lean#L26) — The residual interpolation. Sparse polynomial materialization uses nonconstructive equality.
 - `def Sumcheck.EnumerationState.polynomial` [ArkLib/ProofSystem/Sumcheck/Prover/Enumeration.lean:70](../../../ArkLib/ProofSystem/Sumcheck/Prover/Enumeration.lean#L70) — The original polynomial with the challenge prefix fixed, in the remaining variables.
 
-### `soundness` (8 declarations, 5 files)
+### `run` (6 declarations, 6 files)
 
-- `def Interaction.soundness` [ArkLib/Interaction/Security/Soundness.lean:33](../../../ArkLib/Interaction/Security/Soundness.lean#L33) — Soundness against all adversaries in a model, within the input admissibility promise. The verdict's
-- `def Verifier.soundness` [ArkLib/OracleReduction/Security/Basic.lean:266](../../../ArkLib/OracleReduction/Security/Basic.lean#L266) — A reduction satisfies **soundness** with error `soundnessError ≥ 0` and with respect to input langua
-- `def OracleVerifier.soundness` [ArkLib/OracleReduction/Security/Basic.lean:477](../../../ArkLib/OracleReduction/Security/Basic.lean#L477) — Soundness of an oracle reduction is the same as for non-oracle reductions.
-- `def Proof.soundness` [ArkLib/OracleReduction/Security/Basic.lean:553](../../../ArkLib/OracleReduction/Security/Basic.lean#L553) — (no docstring)
-- `def OracleProof.soundness` [ArkLib/OracleReduction/Security/Basic.lean:590](../../../ArkLib/OracleReduction/Security/Basic.lean#L590) — Soundness of an oracle reduction is the same as for non-oracle reductions.
-- `theorem BatchedFri.Spec.BatchingRound.soundness` [ArkLib/ProofSystem/BatchedFri/Security.lean:294](../../../ArkLib/ProofSystem/BatchedFri/Security.lean#L294) — Ordinary soundness against any prover, with any bound on the generator-indexed CA error.
-- `theorem Fri.Spec.soundness` [ArkLib/ProofSystem/Fri/Spec/Soundness.lean:81](../../../ArkLib/ProofSystem/Fri/Spec/Soundness.lean#L81) — Soundness of the specified FRI oracle reduction, with its existing input and output relations. In fa
-- `theorem Sumcheck.Computable.soundness` [ArkLib/ProofSystem/Sumcheck/Computable.lean:969](../../../ArkLib/ProofSystem/Sumcheck/Computable.lean#L969) — Soundness of the computable Sumcheck verifier: a statement outside the round-`0` language is accepte
+- `def KZG.AGM.run` [ArkLib/Commitments/Functional/KZG/AGM/Adversary.lean:72](../../../ArkLib/Commitments/Functional/KZG/AGM/Adversary.lean#L72) — Execute the adversary with its original uniform coins.
+- `def Matrix.ReadOnce.run` [ArkLib/Data/Matrix/ReadOnce.lean:33](../../../ArkLib/Data/Matrix/ReadOnce.lean#L33) — Apply each matrix to the state, reading the layers from first to last.
+- `def Interactive.StageChain.run` [ArkLib/Interactive/StageChain.lean:367](../../../ArkLib/Interactive/StageChain.lean#L367) — Run every stage's interaction against a prover of the composed protocol, then fold the decisions. Th
+- `def Prover.run` [ArkLib/OracleReduction/Execution.lean:103](../../../ArkLib/OracleReduction/Execution.lean#L103) — Run the prover in an interactive reduction. Returns the output statement and witness, and the transc
+- `def AdaptiveProver.run` [ArkLib/OracleReduction/InteractiveProof/Soundness.lean:69](../../../ArkLib/OracleReduction/InteractiveProof/Soundness.lean#L69) — Run both adversarial phases, drawing verifier messages through the challenge interface.
+- `def AdaptiveGame.run` [ArkLib/Security/Game.lean:36](../../../ArkLib/Security/Game.lean#L36) — Initialize the shared oracle once and read the outcome of the execution.
 
 ### `extractor` (5 declarations, 5 files)
 
@@ -728,9 +740,9 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `knowledgeSoundnessWith` (6 declarations, 4 files)
 
-- `def Interaction.knowledgeSoundnessWith` [ArkLib/Interaction/Security/Knowledge.lean:42](../../../ArkLib/Interaction/Security/Knowledge.lean#L42) — A named extractor preserves the run, meets its access budget and rarely misses a witness.
-- `def Verifier.knowledgeSoundnessWith` [ArkLib/OracleReduction/Security/Basic.lean:298](../../../ArkLib/OracleReduction/Security/Basic.lean#L298) — The straightline knowledge-soundness game for one specified extractor. Unlike `knowledgeSoundness`,
-- `def OracleVerifier.knowledgeSoundnessWith` [ArkLib/OracleReduction/Security/Basic.lean:485](../../../ArkLib/OracleReduction/Security/Basic.lean#L485) — Knowledge soundness of an oracle reduction is the same as for non-oracle reductions.
+- `def Interactive.knowledgeSoundnessWith` [ArkLib/Interactive/Security/Knowledge.lean:45](../../../ArkLib/Interactive/Security/Knowledge.lean#L45) — A named extractor preserves the run, meets its access budget and rarely misses a witness.
+- `def Verifier.knowledgeSoundnessWith` [ArkLib/OracleReduction/Security/Basic.lean:379](../../../ArkLib/OracleReduction/Security/Basic.lean#L379) — The straightline knowledge-soundness game for one specified extractor. Unlike `knowledgeSoundness`,
+- `def OracleVerifier.knowledgeSoundnessWith` [ArkLib/OracleReduction/Security/Basic.lean:577](../../../ArkLib/OracleReduction/Security/Basic.lean#L577) — Knowledge soundness of an oracle reduction is the same as for non-oracle reductions.
 - `theorem Verifier.knowledgeSoundnessWithResources.knowledgeSoundnessWith` [ArkLib/OracleReduction/Security/Resources.lean:100](../../../ArkLib/OracleReduction/Security/Resources.lean#L100) — Forget the measured program, keeping the game for the same named extractor.
 - `theorem OracleVerifier.knowledgeSoundnessWithResources.knowledgeSoundnessWith` [ArkLib/OracleReduction/Security/Resources.lean:157](../../../ArkLib/OracleReduction/Security/Resources.lean#L157) — Forget the measured program, keeping the game for the same named extractor.
 - `theorem Spartan.knowledgeSoundnessWith` [ArkLib/ProofSystem/Spartan/Security.lean:230](../../../ArkLib/ProofSystem/Spartan/Security.lean#L230) — Folding the specified composed extractor gives ordinary knowledge soundness with error `(4s + 2t + 1
@@ -779,6 +791,13 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `structure ArkLib.Lattices.Ajtai.InnerOuter.Opening` [ArkLib/Commitments/Functional/Hachi/InnerOuter/Scheme.lean:118](../../../ArkLib/Commitments/Functional/Hachi/InnerOuter/Scheme.lean#L118) — A Hachi/Greyhound *weak opening* `(sᵢ, t̂ᵢ, cᵢ)ᵢ`: the decomposition data `(sᵢ, t̂ᵢ)` (`Decomp`) ext
 - `abbrev KZG.FunctionBinding.Opening` [ArkLib/Commitments/Functional/KZG/FunctionBinding/Reduction.lean:73](../../../ArkLib/Commitments/Functional/KZG/FunctionBinding/Reduction.lean#L73) — An opening `(q, r, π)`: a point, a claimed value and an opening proof.
 - `abbrev ArkLib.Lattices.Ajtai.Simple.Opening` [ArkLib/Commitments/Ordinary/Ajtai/Simple/Scheme.lean:47](../../../ArkLib/Commitments/Ordinary/Ajtai/Simple/Scheme.lean#L47) — The simple Ajtai commitment has no auxiliary opening data.
+
+### `Verifier` (4 declarations, 4 files)
+
+- `structure Interactive.Verifier` [ArkLib/Interactive/Reduction.lean:335](../../../ArkLib/Interactive/Reduction.lean#L335) — A plain verifier's only operation is its final decision. The output statement type `StmtOut p` may d
+- `abbrev NARG.Verifier` [ArkLib/NonInteractiveArgument/NARG.lean:111](../../../ArkLib/NonInteractiveArgument/NARG.lean#L111) — A NARG verifier reads a statement and a NARG string, queries the public oracles, and either rejects
+- `structure Verifier` [ArkLib/OracleReduction/Basic.lean:249](../../../ArkLib/OracleReduction/Basic.lean#L249) — A verifier of an interactive protocol is a function that takes in the input statement and the transc
+- `abbrev IP.Verifier` [ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean:1162](../../../ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean#L1162) — An ordinary public-coin verifier's statement and full transcript determine its final decision. Both
 
 ### `WitMid` (4 declarations, 4 files)
 
@@ -843,13 +862,6 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def FiniteDomainQuotient.quotient` [ArkLib/Data/Polynomial/FiniteDomainQuotient.lean:149](../../../ArkLib/Data/Polynomial/FiniteDomainQuotient.lean#L149) — Monic division computes a quotient within the remaining degree budget.
 - `def RingSwitching.Lift.Presentation.quotient` [ArkLib/ProofSystem/RingSwitching/Lift/Presentation.lean:297](../../../ArkLib/ProofSystem/RingSwitching/Lift/Presentation.lean#L297) — The **honest quotient** of row `i`: the explicit polynomial `ρ := (rowSum − rep yᵢ) /ₘ φ` that witne
 
-### `run` (4 declarations, 4 files)
-
-- `def KZG.AGM.run` [ArkLib/Commitments/Functional/KZG/AGM/Adversary.lean:72](../../../ArkLib/Commitments/Functional/KZG/AGM/Adversary.lean#L72) — Execute the adversary with its original uniform coins.
-- `def Matrix.ReadOnce.run` [ArkLib/Data/Matrix/ReadOnce.lean:33](../../../ArkLib/Data/Matrix/ReadOnce.lean#L33) — Apply each matrix to the state, reading the layers from first to last.
-- `def Interaction.StageChain.run` [ArkLib/Interaction/StageChain.lean:364](../../../ArkLib/Interaction/StageChain.lean#L364) — Run every stage's interaction against a prover of the composed protocol, then fold the decisions. Th
-- `def Prover.run` [ArkLib/OracleReduction/Execution.lean:102](../../../ArkLib/OracleReduction/Execution.lean#L102) — Run the prover in an interactive reduction. Returns the output statement and witness, and the transc
-
 ### `treeExtractor` (4 declarations, 4 files)
 
 - `def CoordinateWise.CommittedScalar.treeExtractor` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean:207](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean#L207) — The committed-scalar named extractor: `mkWitness` transported along `ScalarRound.treeExtractorScalar
@@ -859,13 +871,13 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `lift` (8 declarations, 3 files)
 
-- `def Interaction.PartialTranscript.SentOracleMessageIndex.lift` [ArkLib/Interaction/Oracle/SentOracles.lean:154](../../../ArkLib/Interaction/Oracle/SentOracles.lean#L154) — Include the oracle messages sent in the shorter partial transcript among those sent in the longer on
+- `def Interactive.PartialTranscript.SentOracleMessageIndex.lift` [ArkLib/Interactive/Oracle/SentOracles.lean:157](../../../ArkLib/Interactive/Oracle/SentOracles.lean#L157) — Include the oracle messages sent in the shorter partial transcript among those sent in the longer on
 - `def Statement.Lens.lift` [ArkLib/OracleReduction/LiftContext/Lens.lean:57](../../../ArkLib/OracleReduction/LiftContext/Lens.lean#L57) — Transport output statements from the inner context to the outer context, additionally relying on the
 - `def OracleStatement.Lens.lift` [ArkLib/OracleReduction/LiftContext/Lens.lean:99](../../../ArkLib/OracleReduction/LiftContext/Lens.lean#L99) — Transport output statements from the inner context to the outer context, additionally relying on the
 - `def Witness.Lens.lift` [ArkLib/OracleReduction/LiftContext/Lens.lean:215](../../../ArkLib/OracleReduction/LiftContext/Lens.lean#L215) — Transport output witness from the inner context to the outer context, additionally relying on the in
 - `def Context.Lens.lift` [ArkLib/OracleReduction/LiftContext/Lens.lean:241](../../../ArkLib/OracleReduction/LiftContext/Lens.lean#L241) — Lifting of the context.
 - `def OracleContext.Lens.lift` [ArkLib/OracleReduction/LiftContext/Lens.lean:279](../../../ArkLib/OracleReduction/LiftContext/Lens.lean#L279) — Lifting of the context.
-- `def Witness.InvLens.lift` [ArkLib/OracleReduction/LiftContext/Lens.lean:364](../../../ArkLib/OracleReduction/LiftContext/Lens.lean#L364) — Lifting of the witness.
+- `def Witness.InvLens.lift` [ArkLib/OracleReduction/LiftContext/Lens.lean:365](../../../ArkLib/OracleReduction/LiftContext/Lens.lean#L365) — Lifting of the witness.
 - `theorem ProtocolSpec.OrderedChallenges.lift` [ArkLib/OracleReduction/Security/ChallengePresampling.lean:70](../../../ArkLib/OracleReduction/Security/ChallengePresampling.lean#L70) — Lifting ambient queries adds no challenge calls.
 
 ### `Admissible` (4 declarations, 3 files)
@@ -875,17 +887,24 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def CoordinateWise.Block.Admissible` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean:92](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean#L92) — Admissible thresholds: `1 ≤ k u ≤ \|X u\|` on finite alphabets. A threshold of `0` gives the same arit
 - `def CoordinateWise.Layout.Admissible` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean:129](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean#L129) — Every block is admissible.
 
+### `Prover` (4 declarations, 3 files)
+
+- `abbrev Interactive.Prover` [ArkLib/Interactive/Prover.lean:62](../../../ArkLib/Interactive/Prover.lean#L62) — A prover for the protocol `s`, whose moves are assigned by the signature lens `l`. Every step is an
+- `def Interactive.Readable.Prover` [ArkLib/Interactive/Prover.lean:104](../../../ArkLib/Interactive/Prover.lean#L104) — The prover of a plain protocol, defined from scratch by recursion on the protocol. This is the defin
+- `abbrev NARG.Prover` [ArkLib/NonInteractiveArgument/NARG.lean:105](../../../ArkLib/NonInteractiveArgument/NARG.lean#L105) — A malicious NARG prover chooses a statement and NARG string and has private coins.
+- `structure Prover` [ArkLib/OracleReduction/Basic.lean:224](../../../ArkLib/OracleReduction/Basic.lean#L224) — The type of honest provers for an interactive reduction with `n` messages. This consists of: - `PrvS
+
 ### `arity_pos` (4 declarations, 3 files)
 
-- `theorem CWSSStructure.arity_pos` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:260](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L260) — **Every coordinate-wise structure branches at least once**: the arity `ℓᵢ·(kᵢ−1)+1` is positive what
+- `theorem CWSSStructure.arity_pos` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:261](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L261) — **Every coordinate-wise structure branches at least once**: the arity `ℓᵢ·(kᵢ−1)+1` is positive what
 - `theorem BlockCWSSStructure.arity_pos` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean:81](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean#L81) — Every round branches at least once.
 - `theorem CoordinateWise.Block.arity_pos` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean:88](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean#L88) — (no docstring)
 - `theorem CoordinateWise.Layout.arity_pos` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean:131](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean#L131) — (no docstring)
 
 ### `coordinateWiseSpecialSoundWithEscape` (4 declarations, 3 files)
 
-- `def Verifier.coordinateWiseSpecialSoundWithEscape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:395](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L395) — **Escape-threaded CWSS, named form**: `Verifier.treeSpecialSoundWithEscape` at the CWSS shape `D.toS
-- `def OracleVerifier.coordinateWiseSpecialSoundWithEscape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:540](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L540) — Escape-threaded CWSS of an oracle reduction, **named form**: the non-oracle escape notion of the und
+- `def Verifier.coordinateWiseSpecialSoundWithEscape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:396](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L396) — **Escape-threaded CWSS, named form**: `Verifier.treeSpecialSoundWithEscape` at the CWSS shape `D.toS
+- `def OracleVerifier.coordinateWiseSpecialSoundWithEscape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:541](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L541) — Escape-threaded CWSS of an oracle reduction, **named form**: the non-oracle escape notion of the und
 - `theorem CoordinateWise.CommittedScalar.coordinateWiseSpecialSoundWithEscape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean:254](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean#L254) — **Generic escape-threaded CWSS certificate for committed scalar phases.** All protocol-independent e
 - `theorem RingSwitching.Lift.coordinateWiseSpecialSoundWithEscape` [ArkLib/ProofSystem/RingSwitching/Lift/Reduction.lean:237](../../../ArkLib/ProofSystem/RingSwitching/Lift/Reduction.lean#L237) — **CWSS of `Lift`**, escape-threaded, at plain `k = 2d` special soundness: on every structured accept
 
@@ -908,7 +927,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def ArkLib.Lattices.Ajtai.InnerOuter.WeakBinding.experiment` [ArkLib/Commitments/Functional/Hachi/InnerOuter/Security.lean:420](../../../ArkLib/Commitments/Functional/Hachi/InnerOuter/Security.lean#L420) — The Hachi/Greyhound weak-binding experiment. ## Ordinary vs. weak binding *Ordinary (exact) binding*
 - `def ArkLib.Lattices.SIS.experiment` [ArkLib/Data/Lattices/ModuleSIS.lean:64](../../../ArkLib/Data/Lattices/ModuleSIS.lean#L64) — The SIS experiment: sample a challenge, run the adversary, check validity.
 - `def ArkLib.Lattices.ModuleSIS.experiment` [ArkLib/Data/Lattices/ModuleSIS.lean:110](../../../ArkLib/Data/Lattices/ModuleSIS.lean#L110) — The Module-SIS experiment.
-- `def Interaction.experiment` [ArkLib/Interaction/Security/Completeness.lean:104](../../../ArkLib/Interaction/Security/Completeness.lean#L104) — Stateful ambient interpretation with a stateless challenge handler, as in the legacy game.
+- `def Interactive.experiment` [ArkLib/Interactive/Security/Completeness.lean:107](../../../ArkLib/Interactive/Security/Completeness.lean#L107) — Stateful ambient interpretation with a stateless challenge handler, as in the legacy game.
 
 ### `extract` (4 declarations, 3 files)
 
@@ -956,7 +975,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `ProverState` (3 declarations, 3 files)
 
-- `structure ProverState` [ArkLib/OracleReduction/Basic.lean:133](../../../ArkLib/OracleReduction/Basic.lean#L133) — The type signature for the prover's state at each round. For a protocol with `n` messages exchanged,
+- `structure ProverState` [ArkLib/OracleReduction/Basic.lean:134](../../../ArkLib/OracleReduction/Basic.lean#L134) — The type signature for the prover's state at each round. For a protocol with `n` messages exchanged,
 - `abbrev RingSwitching.Packing.Head.ProverState` [ArkLib/ProofSystem/RingSwitching/Packing/Head.lean:164](../../../ArkLib/ProofSystem/RingSwitching/Packing/Head.lean#L164) — The honest state family at a fixed commitment oracle interface.
 - `abbrev RingSwitching.Packing.ProductSumcheck.Round.ProverState` [ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/Round.lean:77](../../../ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/Round.lean#L77) — The honest state family at a fixed commitment oracle interface.
 
@@ -998,21 +1017,21 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `cons` (3 declarations, 3 files)
 
-- `def Interaction.QueriesAt.cons` [ArkLib/Interaction/Oracle/QueriesByMove.lean:70](../../../ArkLib/Interaction/Oracle/QueriesByMove.lean#L70) — Put the move that led to the child protocol in front of the entry's partial transcript.
-- `def Interaction.PartialTranscript.cons` [ArkLib/Interaction/Transcript.lean:130](../../../ArkLib/Interaction/Transcript.lean#L130) — The partial transcript that starts with move `x` and continues with the partial transcript `tail` of
+- `def Interactive.QueriesAt.cons` [ArkLib/Interactive/Oracle/QueriesByMove.lean:73](../../../ArkLib/Interactive/Oracle/QueriesByMove.lean#L73) — Put the move that led to the child protocol in front of the entry's partial transcript.
+- `def Interactive.PartialTranscript.cons` [ArkLib/Interactive/Transcript.lean:133](../../../ArkLib/Interactive/Transcript.lean#L133) — The partial transcript that starts with move `x` and continues with the partial transcript `tail` of
 - `abbrev ProtocolSpec.cons` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:29](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L29) — Adding a round with direction `dir` and type `Message` to the beginning of a `ProtocolSpec`
 
 ### `draw` (3 declarations, 3 files)
 
-- `def Interaction.Legacy.Layout.draw` [ArkLib/Interaction/Legacy/Prover.lean:109](../../../ArkLib/Interaction/Legacy/Prover.lean#L109) — Draw at a challenge node from a source of legacy challenges, indexed by legacy round.
-- `def Interaction.StageChain.draw` [ArkLib/Interaction/StageChain.lean:348](../../../ArkLib/Interaction/StageChain.lean#L348) — The composed challenge implementation, which combines the stages' draws along the path of the earlie
+- `def Interactive.Legacy.Layout.draw` [ArkLib/Interactive/Legacy/Prover.lean:109](../../../ArkLib/Interactive/Legacy/Prover.lean#L109) — Draw at a challenge node from a source of legacy challenges, indexed by legacy round.
+- `def Interactive.StageChain.draw` [ArkLib/Interactive/StageChain.lean:351](../../../ArkLib/Interactive/StageChain.lean#L351) — The composed challenge implementation, which combines the stages' draws along the path of the earlie
 - `def Sumcheck.Interpreted.draw` [ArkLib/ProofSystem/Sumcheck/InterpretedExecution.lean:73](../../../ArkLib/ProofSystem/Sumcheck/InterpretedExecution.lean#L73) — Supply the same explicit draw at every public challenge node.
 
 ### `empty` (3 declarations, 3 files)
 
-- `def Interaction.PartialTranscript.empty` [ArkLib/Interaction/Transcript.lean:126](../../../ArkLib/Interaction/Transcript.lean#L126) — The empty partial transcript, with no moves made yet.
+- `def Interactive.PartialTranscript.empty` [ArkLib/Interactive/Transcript.lean:129](../../../ArkLib/Interactive/Transcript.lean#L129) — The empty partial transcript, with no moves made yet.
 - `def ProtocolSpec.empty` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:46](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L46) — The empty protocol specification, with no messages or challenges, written as `!p[]`.
-- `def Interaction.OracleBundle.empty` [ArkLib/Relation/OracleBundle.lean:78](../../../ArkLib/Relation/OracleBundle.lean#L78) — The empty bundle: no queries, and `Unit` data.
+- `def Interactive.OracleBundle.empty` [ArkLib/Relation/OracleBundle.lean:78](../../../ArkLib/Relation/OracleBundle.lean#L78) — The empty bundle: no queries, and `Unit` data.
 
 ### `escEvent` (3 declarations, 3 files)
 
@@ -1053,30 +1072,30 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 ### `length` (3 declarations, 3 files)
 
 - `def LinearCode.length` [ArkLib/Data/CodingTheory/Basic/LinearCode.lean:246](../../../ArkLib/Data/CodingTheory/Basic/LinearCode.lean#L246) — The length of a linear code.
-- `def Interaction.PartialTranscript.length` [ArkLib/Interaction/Transcript.lean:135](../../../ArkLib/Interaction/Transcript.lean#L135) — The number of moves already made.
+- `def Interactive.PartialTranscript.length` [ArkLib/Interactive/Transcript.lean:138](../../../ArkLib/Interactive/Transcript.lean#L138) — The number of moves already made.
 - `abbrev Spartan.Assembly.length` [ArkLib/ProofSystem/Spartan/Protocol.lean:77](../../../ArkLib/ProofSystem/Spartan/Protocol.lean#L77) — The lengths of the attachment, challenge, sumcheck, claims, batch, sumcheck, and check.
 
 ### `liftContext_completeness` (3 declarations, 3 files)
 
-- `theorem Interaction.OracleVerifier.liftContext_completeness` [ArkLib/Interaction/Oracle/LiftContext.lean:311](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L311) — Oracle completeness lifts along a complete context lens on statements paired with their oracle data,
+- `theorem Interactive.OracleVerifier.liftContext_completeness` [ArkLib/Interactive/Oracle/LiftContext.lean:314](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L314) — Oracle completeness lifts along a complete context lens on statements paired with their oracle data,
 - `theorem OracleReduction.liftContext_completeness` [ArkLib/OracleReduction/LiftContext/OracleReduction.lean:250](../../../ArkLib/OracleReduction/LiftContext/OracleReduction.lean#L250) — (no docstring)
 - `theorem Reduction.liftContext_completeness` [ArkLib/OracleReduction/LiftContext/Reduction.lean:612](../../../ArkLib/OracleReduction/LiftContext/Reduction.lean#L612) — Lifting the reduction preserves completeness, assuming the lens satisfies its completeness condition
 
 ### `liftContext_rbrKnowledgeSoundness` (3 declarations, 3 files)
 
-- `theorem Interaction.OracleVerifier.liftContext_rbrKnowledgeSoundness` [ArkLib/Interaction/Oracle/LiftContext.lean:401](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L401) — Oracle round-by-round knowledge soundness lifts along a knowledge-sound extractor lens on statements
+- `theorem Interactive.OracleVerifier.liftContext_rbrKnowledgeSoundness` [ArkLib/Interactive/Oracle/LiftContext.lean:404](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L404) — Oracle round-by-round knowledge soundness lifts along a knowledge-sound extractor lens on statements
 - `theorem OracleVerifier.liftContext_rbrKnowledgeSoundness` [ArkLib/OracleReduction/LiftContext/OracleReduction.lean:390](../../../ArkLib/OracleReduction/LiftContext/OracleReduction.lean#L390) — Lifting preserves the round-by-round knowledge soundness bound.
 - `theorem Verifier.liftContext_rbrKnowledgeSoundness` [ArkLib/OracleReduction/LiftContext/Reduction.lean:824](../../../ArkLib/OracleReduction/LiftContext/Reduction.lean#L824) — Context lifting preserves round-by-round knowledge soundness at every fixed prefix with the same err
 
 ### `liftContext_rbrSoundness` (3 declarations, 3 files)
 
-- `theorem Interaction.OracleVerifier.liftContext_rbrSoundness` [ArkLib/Interaction/Oracle/LiftContext.lean:377](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L377) — Oracle round-by-round soundness lifts along a sound materialized statement lens, with the same draw
+- `theorem Interactive.OracleVerifier.liftContext_rbrSoundness` [ArkLib/Interactive/Oracle/LiftContext.lean:380](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L380) — Oracle round-by-round soundness lifts along a sound materialized statement lens, with the same draw
 - `theorem OracleVerifier.liftContext_rbrSoundness` [ArkLib/OracleReduction/LiftContext/OracleReduction.lean:312](../../../ArkLib/OracleReduction/LiftContext/OracleReduction.lean#L312) — Lifting preserves the round-by-round soundness bound.
 - `theorem Verifier.liftContext_rbrSoundness` [ArkLib/OracleReduction/LiftContext/Reduction.lean:775](../../../ArkLib/OracleReduction/LiftContext/Reduction.lean#L775) — Context lifting preserves round-by-round soundness at every fixed prefix with the same error.
 
 ### `liftContext_soundness` (3 declarations, 3 files)
 
-- `theorem Interaction.OracleVerifier.liftContext_soundness` [ArkLib/Interaction/Oracle/LiftContext.lean:283](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L283) — Oracle soundness lifts along a sound materialized statement lens, at the same error.
+- `theorem Interactive.OracleVerifier.liftContext_soundness` [ArkLib/Interactive/Oracle/LiftContext.lean:286](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L286) — Oracle soundness lifts along a sound materialized statement lens, at the same error.
 - `theorem OracleVerifier.liftContext_soundness` [ArkLib/OracleReduction/LiftContext/OracleReduction.lean:275](../../../ArkLib/OracleReduction/LiftContext/OracleReduction.lean#L275) — Lifting the reduction preserves soundness, assuming the lens satisfies its soundness conditions
 - `theorem Verifier.liftContext_soundness` [ArkLib/OracleReduction/LiftContext/Reduction.lean:668](../../../ArkLib/OracleReduction/LiftContext/Reduction.lean#L668) — Lifting the reduction preserves soundness, assuming the lens satisfies its soundness conditions
 
@@ -1164,6 +1183,12 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def Plonk.Assembly.rel` [ArkLib/ProofSystem/Plonk/Assembly/Reduction.lean:98](../../../ArkLib/ProofSystem/Plonk/Assembly/Reduction.lean#L98) — The exact gate/copy, residual, batch and accepting relations.
 - `def RingSwitching.Packing.ProductSumcheck.rel` [ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/Basic.lean:56](../../../ArkLib/ProofSystem/RingSwitching/Packing/ProductSumcheck/Basic.lean#L56) — The exact residual-sum relation at a fixed challenge prefix.
 
+### `runWithLog` (3 declarations, 3 files)
+
+- `def Interactive.OracleVerifier.runWithLog` [ArkLib/Interactive/Security/Knowledge.lean:339](../../../ArkLib/Interactive/Security/Knowledge.lean#L339) — Execute an oracle verifier, logging the prover's ambient queries and every query of the decision bef
+- `abbrev NARG.Verifier.runWithLog` [ArkLib/NonInteractiveArgument/NARG.lean:143](../../../ArkLib/NonInteractiveArgument/NARG.lean#L143) — Run a NARG verifier and record its public queries, including on rejection.
+- `def Prover.runWithLog` [ArkLib/OracleReduction/Execution.lean:115](../../../ArkLib/OracleReduction/Execution.lean#L115) — Run the prover in an interactive reduction, logging all the queries made by the prover. Returns the
+
 ### `simulateQ_queryInput` (3 declarations, 3 files)
 
 - `theorem BatchedFri.Spec.BatchingRound.simulateQ_queryInput` [ArkLib/ProofSystem/BatchedFri/Spec/SingleRound.lean:139](../../../ArkLib/ProofSystem/BatchedFri/Spec/SingleRound.lean#L139) — (no docstring)
@@ -1202,7 +1227,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `viewChallenge` (3 declarations, 3 files)
 
-- `def Interaction.Legacy.viewChallenge` [ArkLib/Interaction/Legacy/OracleReduction.lean:185](../../../ArkLib/Interaction/Legacy/OracleReduction.lean#L185) — The challenge in the view of a challenge round.
+- `def Interactive.Legacy.viewChallenge` [ArkLib/Interactive/Legacy/OracleReduction.lean:185](../../../ArkLib/Interactive/Legacy/OracleReduction.lean#L185) — The challenge in the view of a challenge round.
 - `def Sumcheck.Interpreted.viewChallenge` [ArkLib/ProofSystem/Sumcheck/InterpretedPath.lean:65](../../../ArkLib/ProofSystem/Sumcheck/InterpretedPath.lean#L65) — The challenge read from a verifier view.
 - `def Sumcheck.viewChallenge` [ArkLib/ProofSystem/Sumcheck/SingleRound.lean:78](../../../ArkLib/ProofSystem/Sumcheck/SingleRound.lean#L78) — The verifier view of a round records the challenge and erases the message.
 
@@ -1244,8 +1269,8 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `rbrSoundness` (6 declarations, 2 files)
 
-- `def Interaction.rbrSoundness` [ArkLib/Interaction/Security/RoundByRound.lean:353](../../../ArkLib/Interaction/Security/RoundByRound.lean#L353) — Worst-case-per-prefix round-by-round soundness; there is no adversary-model argument.
-- `abbrev Interaction.OracleVerifier.rbrSoundness` [ArkLib/Interaction/Security/RoundByRound.lean:572](../../../ArkLib/Interaction/Security/RoundByRound.lean#L572) — Worst-case-per-prefix oracle soundness with the full input admissibility boundary. The output langua
+- `def Interactive.rbrSoundness` [ArkLib/Interactive/Security/RoundByRound.lean:356](../../../ArkLib/Interactive/Security/RoundByRound.lean#L356) — Worst-case-per-prefix round-by-round soundness; there is no adversary-model argument.
+- `abbrev Interactive.OracleVerifier.rbrSoundness` [ArkLib/Interactive/Security/RoundByRound.lean:575](../../../ArkLib/Interactive/Security/RoundByRound.lean#L575) — Worst-case-per-prefix oracle soundness with the full input admissibility boundary. The output langua
 - `def Verifier.rbrSoundness` [ArkLib/OracleReduction/Security/RoundByRound.lean:464](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L464) — **Round-by-round soundness** with respect to input language `langIn`, output language `langOut`, and
 - `def OracleVerifier.rbrSoundness` [ArkLib/OracleReduction/Security/RoundByRound.lean:596](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L596) — Round-by-round soundness (`Verifier.rbrSoundness`) of an oracle verifier: that of the verifier it in
 - `def Proof.rbrSoundness` [ArkLib/OracleReduction/Security/RoundByRound.lean:640](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L640) — Round-by-round soundness (`Verifier.rbrSoundness`) of a proof: the output language is the accepting
@@ -1253,23 +1278,23 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `completeness` (5 declarations, 2 files)
 
-- `def Interaction.completeness` [ArkLib/Interaction/Security/Completeness.lean:95](../../../ArkLib/Interaction/Security/Completeness.lean#L95) — Completeness is defined once over a model and an honest choice of its adversaries.
-- `def Reduction.completeness` [ArkLib/OracleReduction/Security/Basic.lean:87](../../../ArkLib/OracleReduction/Security/Basic.lean#L87) — A reduction satisfies **completeness** with regards to: - an initialization function `init : ProbCom
-- `def OracleReduction.completeness` [ArkLib/OracleReduction/Security/Basic.lean:456](../../../ArkLib/OracleReduction/Security/Basic.lean#L456) — Completeness of an oracle reduction is the same as for non-oracle reductions.
-- `def Proof.completeness` [ArkLib/OracleReduction/Security/Basic.lean:543](../../../ArkLib/OracleReduction/Security/Basic.lean#L543) — (no docstring)
-- `def OracleProof.completeness` [ArkLib/OracleReduction/Security/Basic.lean:572](../../../ArkLib/OracleReduction/Security/Basic.lean#L572) — Completeness of an oracle reduction is the same as for non-oracle reductions.
+- `def Interactive.completeness` [ArkLib/Interactive/Security/Completeness.lean:98](../../../ArkLib/Interactive/Security/Completeness.lean#L98) — Completeness is defined once over a model and an honest choice of its adversaries.
+- `def Reduction.completeness` [ArkLib/OracleReduction/Security/Basic.lean:88](../../../ArkLib/OracleReduction/Security/Basic.lean#L88) — A reduction satisfies **completeness** with regards to: - an initialization function `init : ProbCom
+- `def OracleReduction.completeness` [ArkLib/OracleReduction/Security/Basic.lean:548](../../../ArkLib/OracleReduction/Security/Basic.lean#L548) — Completeness of an oracle reduction is the same as for non-oracle reductions.
+- `def Proof.completeness` [ArkLib/OracleReduction/Security/Basic.lean:635](../../../ArkLib/OracleReduction/Security/Basic.lean#L635) — (no docstring)
+- `def OracleProof.completeness` [ArkLib/OracleReduction/Security/Basic.lean:678](../../../ArkLib/OracleReduction/Security/Basic.lean#L678) — Completeness of an oracle reduction is the same as for non-oracle reductions.
 
 ### `concat` (5 declarations, 2 files)
 
-- `def ProtocolSpec.MessagesUpTo.concat` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:409](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L409) — Concatenate the `k`-th message to the end of the tuple of messages up to round `k`, assuming round `
-- `def ProtocolSpec.ChallengesUpTo.concat` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:468](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L468) — Concatenate the `k`-th challenge to the end of the tuple of challenges up to round `k`, assuming rou
-- `abbrev ProtocolSpec.Transcript.concat` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:513](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L513) — Concatenate a message to the end of a partial transcript. This is definitionally equivalent to `Fin.
+- `def ProtocolSpec.MessagesUpTo.concat` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:424](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L424) — Concatenate the `k`-th message to the end of the tuple of messages up to round `k`, assuming round `
+- `def ProtocolSpec.ChallengesUpTo.concat` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:483](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L483) — Concatenate the `k`-th challenge to the end of the tuple of challenges up to round `k`, assuming rou
+- `abbrev ProtocolSpec.Transcript.concat` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:544](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L544) — Concatenate a message to the end of a partial transcript. This is definitionally equivalent to `Fin.
 - `abbrev ProtocolSpec.concat` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:34](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L34) — Concatenate a round with direction `dir` and type `Message` to the end of a `ProtocolSpec`
 - `def ProtocolSpec.FullTranscript.concat` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:179](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L179) — Adding a message with a given direction and type to the end of a `Transcript`
 
 ### `KnowledgeStateFunction` (4 declarations, 2 files)
 
-- `structure Interaction.KnowledgeStateFunction` [ArkLib/Interaction/Security/RoundByRound.lean:374](../../../ArkLib/Interaction/Security/RoundByRound.lean#L374) — Intermediate witnesses and backwards extraction at full transcript prefixes. Every witness carrier m
+- `structure Interactive.KnowledgeStateFunction` [ArkLib/Interactive/Security/RoundByRound.lean:377](../../../ArkLib/Interactive/Security/RoundByRound.lean#L377) — Intermediate witnesses and backwards extraction at full transcript prefixes. Every witness carrier m
 - `structure Verifier.KnowledgeStateFunction` [ArkLib/OracleReduction/Security/RoundByRound.lean:217](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L217) — A generalized extractor-aware knowledge state function for a verifier, with respect to input relatio
 - `def OracleVerifier.KnowledgeStateFunction` [ArkLib/OracleReduction/Security/RoundByRound.lean:585](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L585) — (no docstring)
 - `def OracleProof.KnowledgeStateFunction` [ArkLib/OracleReduction/Security/RoundByRound.lean:661](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L661) — A knowledge state function for an IOP verifier, with its empty output-oracle family discharged expli
@@ -1297,7 +1322,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `StateFunction` (3 declarations, 2 files)
 
-- `structure Interaction.StateFunction` [ArkLib/Interaction/Security/RoundByRound.lean:341](../../../ArkLib/Interaction/Security/RoundByRound.lean#L341) — A state predicate on every full prefix, with root, sender and leaf obligations.
+- `structure Interactive.StateFunction` [ArkLib/Interactive/Security/RoundByRound.lean:344](../../../ArkLib/Interactive/Security/RoundByRound.lean#L344) — A state predicate on every full prefix, with root, sender and leaf obligations.
 - `structure Verifier.StateFunction` [ArkLib/OracleReduction/Security/RoundByRound.lean:188](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L188) — A (deterministic) state function for a verifier, with respect to input language `langIn` and output
 - `def OracleVerifier.StateFunction` [ArkLib/OracleReduction/Security/RoundByRound.lean:578](../../../ArkLib/OracleReduction/Security/RoundByRound.lean#L578) — (no docstring)
 
@@ -1309,21 +1334,27 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `bind` (3 declarations, 2 files)
 
-- `theorem Interaction.Legacy.DistEqFrom.bind` [ArkLib/Interaction/Legacy/Execution.lean:313](../../../ArkLib/Interaction/Legacy/Execution.lean#L313) — (no docstring)
-- `theorem Interaction.Legacy.RunEq.bind` [ArkLib/Interaction/Legacy/Execution.lean:783](../../../ArkLib/Interaction/Legacy/Execution.lean#L783) — (no docstring)
+- `theorem Interactive.Legacy.DistEqFrom.bind` [ArkLib/Interactive/Legacy/Execution.lean:315](../../../ArkLib/Interactive/Legacy/Execution.lean#L315) — (no docstring)
+- `theorem Interactive.Legacy.RunEq.bind` [ArkLib/Interactive/Legacy/Execution.lean:785](../../../ArkLib/Interactive/Legacy/Execution.lean#L785) — (no docstring)
 - `theorem ProtocolSpec.OrderedChallenges.bind` [ArkLib/OracleReduction/Security/ChallengePresampling.lean:45](../../../ArkLib/OracleReduction/Security/ChallengePresampling.lean#L45) — Ordered computations compose on adjacent intervals.
+
+### `concat_apply_last` (3 declarations, 2 files)
+
+- `lemma ProtocolSpec.Transcript.concat_apply_last` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:591](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L591) — At the last round, `Transcript.concat` returns the newly appended message. `ℕ`-indexed, `HEq`-valued
+- `lemma ProtocolSpec.MessagesUpTo.concat_apply_last` [ArkLib/OracleReduction/ProtocolSpec/PrefixLemmas.lean:46](../../../ArkLib/OracleReduction/ProtocolSpec/PrefixLemmas.lean#L46) — Evaluating a concatenated message tuple at the appended round.
+- `lemma ProtocolSpec.ChallengesUpTo.concat_apply_last` [ArkLib/OracleReduction/ProtocolSpec/PrefixLemmas.lean:142](../../../ArkLib/OracleReduction/ProtocolSpec/PrefixLemmas.lean#L142) — Evaluating a concatenated challenge tuple at the appended round.
 
 ### `decision` (3 declarations, 2 files)
 
-- `def Interaction.OracleVerifier.QueriesByMove.decision` [ArkLib/Interaction/Oracle/QueriesByMove.lean:281](../../../ArkLib/Interaction/Oracle/QueriesByMove.lean#L281) — The verifier's decision as an entry. Its partial transcript is the whole transcript of the run, and
-- `def Interaction.OracleVerifier.AmbientQueriesByMove.decision` [ArkLib/Interaction/Oracle/QueriesByMove.lean:421](../../../ArkLib/Interaction/Oracle/QueriesByMove.lean#L421) — The verifier's decision as an entry. Its partial transcript is the whole transcript of the run, and
+- `def Interactive.OracleVerifier.QueriesByMove.decision` [ArkLib/Interactive/Oracle/QueriesByMove.lean:284](../../../ArkLib/Interactive/Oracle/QueriesByMove.lean#L284) — The verifier's decision as an entry. Its partial transcript is the whole transcript of the run, and
+- `def Interactive.OracleVerifier.AmbientQueriesByMove.decision` [ArkLib/Interactive/Oracle/QueriesByMove.lean:424](../../../ArkLib/Interactive/Oracle/QueriesByMove.lean#L424) — The verifier's decision as an entry. Its partial transcript is the whole transcript of the run, and
 - `def Sumcheck.Interpreted.decision` [ArkLib/ProofSystem/Sumcheck/Interpreted.lean:41](../../../ArkLib/ProofSystem/Sumcheck/Interpreted.lean#L41) — The interaction-layer final decision queries the declared interface of each message.
 
 ### `fst` (3 declarations, 2 files)
 
 - `def ProtocolSpec.Transcript.fst` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:134](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L134) — The first half of a partial transcript for a concatenated protocol, up to round `k < m + n + 1`. Thi
 - `def ProtocolSpec.FullTranscript.fst` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:208](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L208) — The first half of a transcript for a concatenated protocol
-- `def Interaction.OracleMap.fst` [ArkLib/Relation/OracleBundle.lean:174](../../../ArkLib/Relation/OracleBundle.lean#L174) — Keep the left side of a sum bundle. Inlining erases the unused bundle interpreters when a computable
+- `def Interactive.OracleMap.fst` [ArkLib/Relation/OracleBundle.lean:174](../../../ArkLib/Relation/OracleBundle.lean#L174) — Keep the left side of a sum bundle. Inlining erases the unused bundle interpreters when a computable
 
 ### `instIsEmptyChallengeIdx` (3 declarations, 2 files)
 
@@ -1333,7 +1364,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `liftContext_run` (3 declarations, 2 files)
 
-- `theorem Interaction.OracleVerifier.liftContext_run` [ArkLib/Interaction/Oracle/LiftContext.lean:193](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L193) — A lifted oracle verifier's run against any prover is the inner run on the projected statement and da
+- `theorem Interactive.OracleVerifier.liftContext_run` [ArkLib/Interactive/Oracle/LiftContext.lean:196](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L196) — A lifted oracle verifier's run against any prover is the inner run on the projected statement and da
 - `theorem Prover.liftContext_run` [ArkLib/OracleReduction/LiftContext/Reduction.lean:337](../../../ArkLib/OracleReduction/LiftContext/Reduction.lean#L337) — Running the lifted outer prover is equivalent to running the inner prover on the projected input, an
 - `theorem Reduction.liftContext_run` [ArkLib/OracleReduction/LiftContext/Reduction.lean:420](../../../ArkLib/OracleReduction/LiftContext/Reduction.lean#L420) — (no docstring)
 
@@ -1359,7 +1390,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 - `def ProtocolSpec.Transcript.snd` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:142](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L142) — The second half of a partial transcript for a concatenated protocol.
 - `def ProtocolSpec.FullTranscript.snd` [ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean:214](../../../ArkLib/OracleReduction/ProtocolSpec/SeqCompose.lean#L214) — The second half of a transcript for a concatenated protocol
-- `def Interaction.OracleMap.snd` [ArkLib/Relation/OracleBundle.lean:181](../../../ArkLib/Relation/OracleBundle.lean#L181) — Keep the right side of a sum bundle.
+- `def Interactive.OracleMap.snd` [ArkLib/Relation/OracleBundle.lean:181](../../../ArkLib/Relation/OracleBundle.lean#L181) — Keep the right side of a sum bundle.
 
 ### `CandidateCertificate` (2 declarations, 2 files)
 
@@ -1368,7 +1399,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `Challenge` (2 declarations, 2 files)
 
-- `def Interaction.StateRestoration.Key.Challenge` [ArkLib/Interaction/Security/StateRestoration.lean:102](../../../ArkLib/Interaction/Security/StateRestoration.lean#L102) — The challenge alphabet of the key's round.
+- `def Interactive.StateRestoration.Key.Challenge` [ArkLib/Interactive/Security/StateRestoration.lean:104](../../../ArkLib/Interactive/Security/StateRestoration.lean#L104) — The challenge alphabet of the key's round.
 - `def ProtocolSpec.Challenge` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:77](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L77) — The type of the `i`-th challenge in a protocol specification
 
 ### `ChallengeIdx` (2 declarations, 2 files)
@@ -1463,7 +1494,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `Layout` (2 declarations, 2 files)
 
-- `structure Interaction.Legacy.Layout` [ArkLib/Interaction/Legacy/Prover.lean:53](../../../ArkLib/Interaction/Legacy/Prover.lean#L53) — A legacy protocol laid out as a chain of interaction-layer nodes, one per round: round `j` is the no
+- `structure Interactive.Legacy.Layout` [ArkLib/Interactive/Legacy/Prover.lean:53](../../../ArkLib/Interactive/Legacy/Prover.lean#L53) — A legacy protocol laid out as a chain of interaction-layer nodes, one per round: round `j` is the no
 - `structure CoordinateWise.Layout` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean:103](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean#L103) — The layout of one vector challenge: a sequence of blocks. The extractor branches as a nested tree ac
 
 ### `LiftedWitness` (2 declarations, 2 files)
@@ -1478,13 +1509,13 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `Messages` (2 declarations, 2 files)
 
-- `def Interaction.StateRestoration.Messages` [ArkLib/Interaction/Security/StateRestoration.lean:130](../../../ArkLib/Interaction/Security/StateRestoration.lean#L130) — The prover messages and salts selected by a restoration adversary.
+- `def Interactive.StateRestoration.Messages` [ArkLib/Interactive/Security/StateRestoration.lean:132](../../../ArkLib/Interactive/Security/StateRestoration.lean#L132) — The prover messages and salts selected by a restoration adversary.
 - `def ProtocolSpec.Messages` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:85](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L85) — The type of all messages in a protocol specification. Uncurried version of `Message`.
 
 ### `OracleMessage` (2 declarations, 2 files)
 
-- `def Interaction.OracleMessage` [ArkLib/Interaction/OracleVerifier.lean:38](../../../ArkLib/Interaction/OracleVerifier.lean#L38) — The type of the oracle message at each oracle node of a completed path.
-- `def ProtocolSpec.OracleMessage` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:682](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L682) — The type of messages that are received as oracles
+- `def Interactive.OracleMessage` [ArkLib/Interactive/OracleVerifier.lean:41](../../../ArkLib/Interactive/OracleVerifier.lean#L41) — The type of the oracle message at each oracle node of a completed path.
+- `def ProtocolSpec.OracleMessage` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:718](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L718) — The type of messages that are received as oracles
 
 ### `OracleState` (2 declarations, 2 files)
 
@@ -1493,13 +1524,13 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `OracleVerifier` (2 declarations, 2 files)
 
-- `structure Interaction.OracleVerifier` [ArkLib/Interaction/OracleVerifier.lean:206](../../../ArkLib/Interaction/OracleVerifier.lean#L206) — A passive oracle verifier. The output statement type `T p` and the output oracle bundle `outputs p`
-- `structure OracleVerifier` [ArkLib/OracleReduction/Basic.lean:323](../../../ArkLib/OracleReduction/Basic.lean#L323) — An **(oracle) verifier** of an interactive **oracle** reduction consists of: - an oracle computation
+- `structure Interactive.OracleVerifier` [ArkLib/Interactive/OracleVerifier.lean:209](../../../ArkLib/Interactive/OracleVerifier.lean#L209) — A passive oracle verifier. The output statement type `T p` and the output oracle bundle `outputs p`
+- `structure OracleVerifier` [ArkLib/OracleReduction/Basic.lean:332](../../../ArkLib/OracleReduction/Basic.lean#L332) — An **(oracle) verifier** of an interactive **oracle** reduction consists of: - an oracle computation
 
 ### `OracleVerifier.run` (2 declarations, 2 files)
 
-- `def Interaction.OracleVerifier.run` [ArkLib/Interaction/OracleVerifier.lean:317](../../../ArkLib/Interaction/OracleVerifier.lean#L317) — Interpret the decision's bundle queries using the input and the oracle messages of the actual run.
-- `def OracleVerifier.run` [ArkLib/OracleReduction/Execution.lean:140](../../../ArkLib/OracleReduction/Execution.lean#L140) — Run the oracle verifier in the interactive protocol. Returns the verifier's output, including both t
+- `def Interactive.OracleVerifier.run` [ArkLib/Interactive/OracleVerifier.lean:320](../../../ArkLib/Interactive/OracleVerifier.lean#L320) — Interpret the decision's bundle queries using the input and the oracle messages of the actual run.
+- `def OracleVerifier.run` [ArkLib/OracleReduction/Execution.lean:141](../../../ArkLib/OracleReduction/Execution.lean#L141) — Run the oracle verifier in the interactive protocol. Returns the verifier's output, including both t
 
 ### `Output` (2 declarations, 2 files)
 
@@ -1529,37 +1560,32 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 ### `Problem` (2 declarations, 2 files)
 
 - `structure ArkLib.Lattices.SIS.Problem` [ArkLib/Data/Lattices/ModuleSIS.lean:54](../../../ArkLib/Data/Lattices/ModuleSIS.lean#L54) — A generic SIS-style problem: public challenge data `Sample` (e.g. a matrix), a `Solution` type, and
-- `structure Interaction.Oracle.Problem` [ArkLib/Relation/Basic.lean:30](../../../ArkLib/Relation/Basic.lean#L30) — A claim-dependent witness relation with an explicit admissibility boundary. A `Problem` is a promise
-
-### `Prover` (2 declarations, 2 files)
-
-- `abbrev Interaction.Prover` [ArkLib/Interaction/Reduction.lean:30](../../../ArkLib/Interaction/Reduction.lean#L30) — The prover uses only the shared oracle interface, and cannot query the challenge service.
-- `structure Prover` [ArkLib/OracleReduction/Basic.lean:223](../../../ArkLib/OracleReduction/Basic.lean#L223) — The type of honest provers for an interactive reduction with `n` messages. This consists of: - `PrvS
+- `structure Interactive.Oracle.Problem` [ArkLib/Relation/Basic.lean:30](../../../ArkLib/Relation/Basic.lean#L30) — A claim-dependent witness relation with an explicit admissibility boundary. A `Problem` is a promise
 
 ### `Prover.append` (2 declarations, 2 files)
 
-- `abbrev Interaction.Prover.append` [ArkLib/Interaction/Composition.lean:231](../../../ArkLib/Interaction/Composition.lean#L231) — Provers compose using PolyFun's effectful suffix constructor in the leaf action.
+- `abbrev Interactive.Prover.append` [ArkLib/Interactive/Composition.lean:234](../../../ArkLib/Interactive/Composition.lean#L234) — Provers compose using PolyFun's effectful suffix constructor in the leaf action.
 - `def Prover.append` [ArkLib/OracleReduction/Composition/Sequential/Append/Basic.lean:58](../../../ArkLib/OracleReduction/Composition/Sequential/Append/Basic.lean#L58) — Compose two provers by feeding the first prover's output into the second prover's input. The first p
 
 ### `Prover.liftContext` (2 declarations, 2 files)
 
-- `def Interaction.Prover.liftContext` [ArkLib/Interaction/LiftContext.lean:98](../../../ArkLib/Interaction/LiftContext.lean#L98) — Run the inner prover on the projected input and map its output through the witness lens. Every node
+- `def Interactive.Prover.liftContext` [ArkLib/Interactive/LiftContext.lean:101](../../../ArkLib/Interactive/LiftContext.lean#L101) — Run the inner prover on the projected input and map its output through the witness lens. Every node
 - `def Prover.liftContext` [ArkLib/OracleReduction/LiftContext/Reduction.lean:64](../../../ArkLib/OracleReduction/LiftContext/Reduction.lean#L64) — The outer prover after lifting invokes the inner prover on the projected input, and lifts the output
 
 ### `Reduction` (2 declarations, 2 files)
 
-- `structure Interaction.Reduction` [ArkLib/Interaction/Reduction.lean:438](../../../ArkLib/Interaction/Reduction.lean#L438) — An honest reduction with separately retained prover and verifier outputs. The verifier's output stat
-- `structure Reduction` [ArkLib/OracleReduction/Basic.lean:638](../../../ArkLib/OracleReduction/Basic.lean#L638) — An **interactive reduction** for a given protocol specification `pSpec`, and relative to oracles def
+- `structure Interactive.Reduction` [ArkLib/Interactive/Reduction.lean:342](../../../ArkLib/Interactive/Reduction.lean#L342) — An honest reduction with separately retained prover and verifier outputs. The verifier's output stat
+- `structure Reduction` [ArkLib/OracleReduction/Basic.lean:647](../../../ArkLib/OracleReduction/Basic.lean#L647) — An **interactive reduction** for a given protocol specification `pSpec`, and relative to oracles def
 
 ### `Reduction.liftContext` (2 declarations, 2 files)
 
-- `def Interaction.Reduction.liftContext` [ArkLib/Interaction/LiftContext.lean:115](../../../ArkLib/Interaction/LiftContext.lean#L115) — Lift both parties of a reduction along a context lens.
+- `def Interactive.Reduction.liftContext` [ArkLib/Interactive/LiftContext.lean:118](../../../ArkLib/Interactive/LiftContext.lean#L118) — Lift both parties of a reduction along a context lens.
 - `def Reduction.liftContext` [ArkLib/OracleReduction/LiftContext/Reduction.lean:94](../../../ArkLib/OracleReduction/LiftContext/Reduction.lean#L94) — The outer reduction after lifting is the combination of the lifting of the prover and verifier
 
 ### `Reduction.run` (2 declarations, 2 files)
 
-- `def Interaction.Reduction.run` [ArkLib/Interaction/Execution.lean:108](../../../ArkLib/Interaction/Execution.lean#L108) — The accepting-result presentation of the same execution.
-- `def Reduction.run` [ArkLib/OracleReduction/Execution.lean:162](../../../ArkLib/OracleReduction/Execution.lean#L162) — An execution of an interactive reduction on a given initial statement and witness. Consists of first
+- `def Interactive.Reduction.run` [ArkLib/Interactive/Execution.lean:111](../../../ArkLib/Interactive/Execution.lean#L111) — The accepting-result presentation of the same execution.
+- `def Reduction.run` [ArkLib/OracleReduction/Execution.lean:163](../../../ArkLib/OracleReduction/Execution.lean#L163) — An execution of an interactive reduction on a given initial statement and witness. Consists of first
 
 ### `RoundState` (2 declarations, 2 files)
 
@@ -1598,7 +1624,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `Transcript` (2 declarations, 2 files)
 
-- `def Interaction.Transcript` [ArkLib/Interaction/Transcript.lean:43](../../../ArkLib/Interaction/Transcript.lean#L43) — The transcript of a run of the protocol `s`: every move in order, presented by the signature lens `l
+- `def Interactive.Transcript` [ArkLib/Interactive/Transcript.lean:46](../../../ArkLib/Interactive/Transcript.lean#L46) — The transcript of a run of the protocol `s`: every move in order, presented by the signature lens `l
 - `def ProtocolSpec.Transcript` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:262](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L262) — A (partial) transcript of a protocol specification, indexed by some `k : Fin (n + 1)`, is a list of
 
 ### `Vanishes` (2 declarations, 2 files)
@@ -1606,25 +1632,20 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def NestedEvaluationTree.Vanishes` [ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean:81](../../../ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean#L81) — An evaluation function vanishes at every leaf point of an evaluation tree. At a node, the selected c
 - `def Plonk.EvaluationDomain.Vanishes` [ArkLib/ProofSystem/Plonk/Encoding/Basic.lean:57](../../../ArkLib/ProofSystem/Plonk/Encoding/Basic.lean#L57) — Vanishing at every node of the evaluation domain.
 
-### `Verifier` (2 declarations, 2 files)
-
-- `structure Interaction.Verifier` [ArkLib/Interaction/Reduction.lean:431](../../../ArkLib/Interaction/Reduction.lean#L431) — A plain verifier's only operation is its final decision. The output statement type `StmtOut p` may d
-- `structure Verifier` [ArkLib/OracleReduction/Basic.lean:248](../../../ArkLib/OracleReduction/Basic.lean#L248) — A verifier of an interactive protocol is a function that takes in the input statement and the transc
-
 ### `Verifier.append` (2 declarations, 2 files)
 
-- `def Interaction.Verifier.append` [ArkLib/Interaction/Composition.lean:137](../../../ArkLib/Interaction/Composition.lean#L137) — Plain final decisions fold after both interactions have finished. The prefix's output type may depen
+- `def Interactive.Verifier.append` [ArkLib/Interactive/Composition.lean:140](../../../ArkLib/Interactive/Composition.lean#L140) — Plain final decisions fold after both interactions have finished. The prefix's output type may depen
 - `def Verifier.append` [ArkLib/OracleReduction/Composition/Sequential/Append/Basic.lean:236](../../../ArkLib/OracleReduction/Composition/Sequential/Append/Basic.lean#L236) — Run the first verifier on the transcript prefix, then pass its output statement to the second verifi
 
 ### `Verifier.liftContext` (2 declarations, 2 files)
 
-- `def Interaction.Verifier.liftContext` [ArkLib/Interaction/LiftContext.lean:108](../../../ArkLib/Interaction/LiftContext.lean#L108) — Decide with the inner verifier on the projected statement and lift an accepted output.
+- `def Interactive.Verifier.liftContext` [ArkLib/Interactive/LiftContext.lean:111](../../../ArkLib/Interactive/LiftContext.lean#L111) — Decide with the inner verifier on the projected statement and lift an accepted output.
 - `def Verifier.liftContext` [ArkLib/OracleReduction/LiftContext/Reduction.lean:83](../../../ArkLib/OracleReduction/LiftContext/Reduction.lean#L83) — The outer verifier after lifting invokes the inner verifier on the projected input, and lifts the ou
 
 ### `Verifier.run` (2 declarations, 2 files)
 
-- `def Interaction.Verifier.run` [ArkLib/Interaction/Execution.lean:41](../../../ArkLib/Interaction/Execution.lean#L41) — Run the interaction against an arbitrary focal strategy, and decide at its end.
-- `def Verifier.run` [ArkLib/OracleReduction/Execution.lean:132](../../../ArkLib/OracleReduction/Execution.lean#L132) — Run the (non-oracle) verifier in an interactive reduction. It takes in the input statement and the t
+- `def Interactive.Verifier.run` [ArkLib/Interactive/Execution.lean:44](../../../ArkLib/Interactive/Execution.lean#L44) — Run the interaction against an arbitrary focal strategy, and decide at its end.
+- `def Verifier.run` [ArkLib/OracleReduction/Execution.lean:133](../../../ArkLib/OracleReduction/Execution.lean#L133) — Run the (non-oracle) verifier in an interactive reduction. It takes in the input statement and the t
 
 ### `Wit` (2 declarations, 2 files)
 
@@ -1701,10 +1722,40 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def ReedMuller.agreementLoss` [ArkLib/Data/CodingTheory/ReedMuller/AffineCombiner/Basic.lean:203](../../../ArkLib/Data/CodingTheory/ReedMuller/AffineCombiner/Basic.lean#L203) — The agreement points of `P` with `f + L g` where `F₀ ≠ f` or `G₀ ≠ g`.
 - `def ReedSolomon.agreementLoss` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Basic.lean:133](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Basic.lean#L133) — The agreement points of `P` with `f + L g` where `F₀ ≠ f` or `G₀ ≠ g`.
 
+### `appendDecomposeSum` (2 declarations, 2 files)
+
+- `def BlockCWSSStructure.appendDecomposeSum` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean:45](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean#L45) — The component identification selected by a sum tag, as in `CWSSStructure.appendDecomposeSum`: the ma
+- `def CWSSStructure.appendDecomposeSum` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean:67](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean#L67) — The component coordinate decomposition selected by a sum tag. This gives `append`'s `decompose` fiel
+
+### `append_arity` (2 declarations, 2 files)
+
+- `theorem BlockCWSSStructure.append_arity` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean:83](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean#L83) — The arity of an appended structure is the generic appended arity.
+- `theorem CWSSStructure.append_arity` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean:114](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean#L114) — The arity of an appended CWSS structure is the generic appended arity.
+
 ### `append_completeness_of_guarded_verifiers` (2 declarations, 2 files)
 
 - `theorem Reduction.append_completeness_of_guarded_verifiers` [ArkLib/OracleReduction/Composition/Sequential/GuardedCompleteness.lean:153](../../../ArkLib/OracleReduction/Composition/Sequential/GuardedCompleteness.lean#L153) — Sequential composition preserves completeness for guarded verifiers when the prover execution factor
 - `theorem OracleReduction.append_completeness_of_guarded_verifiers` [ArkLib/OracleReduction/Composition/Sequential/OracleCompleteness.lean:39](../../../ArkLib/OracleReduction/Composition/Sequential/OracleCompleteness.lean#L39) — Oracle reductions with guarded ordinary verifiers compose with the sum of their errors when prover e
+
+### `append_decompose_heqL` (2 declarations, 2 files)
+
+- `theorem BlockCWSSStructure.append_decompose_heqL` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean:102](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean#L102) — The identification of an appended structure at a left index is the left component's, up to the bound
+- `theorem CWSSStructure.append_decompose_heqL` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean:153](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean#L153) — The appended `decompose` at a left index is the left component's `decompose`, up to the boundary typ
+
+### `append_decompose_heqR` (2 declarations, 2 files)
+
+- `theorem BlockCWSSStructure.append_decompose_heqR` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean:112](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean#L112) — The identification of an appended structure at a right index is the right component's, up to the bou
+- `theorem CWSSStructure.append_decompose_heqR` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean:166](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean#L166) — (no docstring)
+
+### `append_decompose_inl` (2 declarations, 2 files)
+
+- `theorem BlockCWSSStructure.append_decompose_inl` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean:122](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean#L122) — The identification of an appended structure at a left index is the left component's, up to cast.
+- `theorem CWSSStructure.append_decompose_inl` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean:162](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean#L162) — The appended `decompose` at a left index is the left component's `decompose`, up to cast.
+
+### `append_decompose_inr` (2 declarations, 2 files)
+
+- `theorem BlockCWSSStructure.append_decompose_inr` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean:128](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean#L128) — The identification of an appended structure at a right index is the right component's, up to cast.
+- `theorem CWSSStructure.append_decompose_inr` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean:175](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean#L175) — The appended `decompose` at a right index is the right component's `decompose`, up to cast.
 
 ### `append_left_injective` (2 declarations, 2 files)
 
@@ -1798,7 +1849,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `chain` (2 declarations, 2 files)
 
-- `def Interaction.Legacy.chain` [ArkLib/Interaction/Legacy/Protocol.lean:39](../../../ArkLib/Interaction/Legacy/Protocol.lean#L39) — The chain of rounds `k, k + 1, …, n - 1`, where `h` records that `m` rounds remain. The node for rou
+- `def Interactive.Legacy.chain` [ArkLib/Interactive/Legacy/Protocol.lean:39](../../../ArkLib/Interactive/Legacy/Protocol.lean#L39) — The chain of rounds `k, k + 1, …, n - 1`, where `h` records that `m` rounds remain. The node for rou
 - `def chain` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Package.lean:30](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Package.lean#L30) — (no docstring)
 
 ### `chalPathAux` (2 declarations, 2 files)
@@ -1811,6 +1862,11 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `theorem CoordinateWise.ScalarRound.chal_shape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/ScalarRound.lean:182](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/ScalarRound.lean#L182) — Shape recovery, level 1: every subtree at round 1 is a `chalNode` over leaves.
 - `theorem CoordinateWise.SingleRound.chal_shape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/SingleRound.lean:147](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/SingleRound.lean#L147) — Shape recovery, level 1: every subtree at round 1 is a `chalNode` over leaves.
 
+### `challenge` (2 declarations, 2 files)
+
+- `def Interactive.Protocol.challenge` [ArkLib/Interactive/Protocol.lean:69](../../../ArkLib/Interactive/Protocol.lean#L69) — The verifier sends a challenge of type `C`, and the protocol continues as `rest`. The rest of the pr
+- `def Sumcheck.Interpreted.challenge` [ArkLib/ProofSystem/Sumcheck/InterpretedPath.lean:40](../../../ArkLib/ProofSystem/Sumcheck/InterpretedPath.lean#L40) — The head public challenge of a completed interpreted transcript.
+
 ### `challengeError` (2 declarations, 2 files)
 
 - `def Fri.Spec.challengeError` [ArkLib/ProofSystem/Fri/Spec/BadEvents.lean:128](../../../ArkLib/ProofSystem/Fri/Spec/BadEvents.lean#L128) — Per-challenge error: the folding MCA error, or `(1 - min θ δ)^l` for the query vector.
@@ -1818,12 +1874,12 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `challengeQueryImpl` (2 declarations, 2 files)
 
-- `def Interaction.challengeQueryImpl` [ArkLib/Interaction/Security/Completeness.lean:123](../../../ArkLib/Interaction/Security/Completeness.lean#L123) — The usual fresh challenge implementation, sampled separately from shared oracle state.
-- `def ProtocolSpec.challengeQueryImpl` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:734](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L734) — Define the query implementation for the verifier's challenge in terms of `ProbComp`. This is a rando
+- `def Interactive.challengeQueryImpl` [ArkLib/Interactive/Security/Completeness.lean:126](../../../ArkLib/Interactive/Security/Completeness.lean#L126) — The usual fresh challenge implementation, sampled separately from shared oracle state.
+- `def ProtocolSpec.challengeQueryImpl` [ArkLib/OracleReduction/ProtocolSpec/Basic.lean:770](../../../ArkLib/OracleReduction/ProtocolSpec/Basic.lean#L770) — Define the query implementation for the verifier's challenge in terms of `ProbComp`. This is a rando
 
 ### `challengeReindex` (2 declarations, 2 files)
 
-- `abbrev Interaction.Legacy.challengeReindex` [ArkLib/Interaction/Legacy/Execution.lean:393](../../../ArkLib/Interaction/Legacy/Execution.lean#L393) — Answer the challenge queries of the plain tree with the legacy challenge oracle.
+- `abbrev Interactive.Legacy.challengeReindex` [ArkLib/Interactive/Legacy/Execution.lean:395](../../../ArkLib/Interactive/Legacy/Execution.lean#L395) — Answer the challenge queries of the plain tree with the legacy challenge oracle.
 - `def Sumcheck.challengeReindex` [ArkLib/ProofSystem/Sumcheck/LegacyEquivalence.lean:517](../../../ArkLib/ProofSystem/Sumcheck/LegacyEquivalence.lean#L517) — The legacy challenge oracle answering the challenge nodes of the Sumcheck tree.
 
 ### `challengeSampleable` (2 declarations, 2 files)
@@ -1893,8 +1949,8 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `decode` (2 declarations, 2 files)
 
-- `abbrev Interaction.Legacy.decode` [ArkLib/Interaction/Legacy/Protocol.lean:168](../../../ArkLib/Interaction/Legacy/Protocol.lean#L168) — Read the legacy full transcript off a completed plain run.
-- `abbrev Interaction.Legacy.Layout.decode` [ArkLib/Interaction/Legacy/Prover.lean:76](../../../ArkLib/Interaction/Legacy/Prover.lean#L76) — Read the legacy full transcript off a completed run.
+- `abbrev Interactive.Legacy.decode` [ArkLib/Interactive/Legacy/Protocol.lean:168](../../../ArkLib/Interactive/Legacy/Protocol.lean#L168) — Read the legacy full transcript off a completed plain run.
+- `abbrev Interactive.Legacy.Layout.decode` [ArkLib/Interactive/Legacy/Prover.lean:76](../../../ArkLib/Interactive/Legacy/Prover.lean#L76) — Read the legacy full transcript off a completed run.
 
 ### `decode_relation` (2 declarations, 2 files)
 
@@ -2001,6 +2057,11 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def KZG.evaluate` [ArkLib/Commitments/Functional/KZG/Basic.lean:92](../../../ArkLib/Commitments/Functional/KZG/Basic.lean#L92) — Evaluate the polynomial with coefficient vector `c` at `x`.
 - `def Sumcheck.Impl.Representation.evaluate` [ArkLib/ProofSystem/Sumcheck/Impl/Representation.lean:29](../../../ArkLib/ProofSystem/Sumcheck/Impl/Representation.lean#L29) — Evaluation of the actual coefficient array by Horner's algorithm.
 
+### `execute` (2 declarations, 2 files)
+
+- `def Sumcheck.Interpreted.execute` [ArkLib/ProofSystem/Sumcheck/InterpretedExecution.lean:289](../../../ArkLib/ProofSystem/Sumcheck/InterpretedExecution.lean#L289) — Close an actual prover-sampler execution with the final decision's verdict, its bundle queries answe
+- `def AdaptiveGame.execute` [ArkLib/Security/Game.lean:29](../../../ArkLib/Security/Game.lean#L29) — Execute the two phases, retaining the data needed to read the result or extract a witness.
+
 ### `exists_affineExceptional_finset_card_le` (2 declarations, 2 files)
 
 - `theorem ReedMuller.exists_affineExceptional_finset_card_le` [ArkLib/Data/CodingTheory/ReedMuller/AffineCombiner/Theorem.lean:199](../../../ArkLib/Data/CodingTheory/ReedMuller/AffineCombiner/Theorem.lean#L199) — With loss `q₀ᵏ⁻¹`, few coefficient vectors carry an exceptional candidate. Let `K₀ ⊆ F` be finite fi
@@ -2038,7 +2099,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `finalize` (2 declarations, 2 files)
 
-- `def Interaction.Legacy.finalize` [ArkLib/Interaction/Legacy/Execution.lean:231](../../../ArkLib/Interaction/Legacy/Execution.lean#L231) — Forget the rejected run and decode the transcript of an accepted one.
+- `def Interactive.Legacy.finalize` [ArkLib/Interactive/Legacy/Execution.lean:233](../../../ArkLib/Interactive/Legacy/Execution.lean#L233) — Forget the rejected run and decode the transcript of an accepted one.
 - `def Sumcheck.finalize` [ArkLib/ProofSystem/Sumcheck/LegacyEquivalence.lean:525](../../../ArkLib/ProofSystem/Sumcheck/LegacyEquivalence.lean#L525) — Read a Sumcheck run as a legacy result.
 
 ### `finishState` (2 declarations, 2 files)
@@ -2073,8 +2134,8 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `foldPolynomials` (2 declarations, 2 files)
 
-- `def ReedSolomon.foldPolynomials` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:142](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L142) — The single polynomial left after `r` folding rounds of `2^r` polynomials. Round `j`, counted from ze
-- `def ReedSolomon.Computable.foldPolynomials` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingComputable.lean:42](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingComputable.lean#L42) — Fold `2^r` computable polynomials to one using the `r` shared challenges in order.
+- `def ReedSolomon.foldPolynomials` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:109](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L109) — The single polynomial left after `r` folding rounds of `2^r` polynomials. Round `j`, counted from ze
+- `def ReedSolomon.Computable.foldPolynomials` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingComputable.lean:44](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingComputable.lean#L44) — Fold `2^r` computable polynomials to one using the `r` shared challenges in order.
 
 ### `foldPrefix` (2 declarations, 2 files)
 
@@ -2083,8 +2144,8 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `foldRoundPolynomials` (2 declarations, 2 files)
 
-- `def ReedSolomon.foldRoundPolynomials` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:130](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L130) — One folding round of `2^(m+1)` polynomials with the challenge `c = (θ, α, β)`. The new row `i` is `P
-- `def ReedSolomon.Computable.foldRoundPolynomials` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingComputable.lean:29](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingComputable.lean#L29) — Combine every even-odd pair with the same equal-degree challenge.
+- `def ReedSolomon.foldRoundPolynomials` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:97](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L97) — One folding round of `2^(m+1)` polynomials with the challenge `c = (θ, α, β)`. The new row `i` is `P
+- `def ReedSolomon.Computable.foldRoundPolynomials` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingComputable.lean:30](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingComputable.lean#L30) — Combine every even-odd pair with the same equal-degree challenge.
 
 ### `foldState` (2 declarations, 2 files)
 
@@ -2103,8 +2164,13 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `foldWords` (2 declarations, 2 files)
 
-- `def ReedSolomon.foldWords` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:136](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L136) — The single word left after `r` folding rounds of `2^r` received words. Round `j`, counted from zero,
+- `def ReedSolomon.foldWords` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:103](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L103) — The single word left after `r` folding rounds of `2^r` received words. Round `j`, counted from zero,
 - `def Fri.Spec.foldWords` [ArkLib/ProofSystem/Fri/Spec/FoldExecution.lean:91](../../../ArkLib/ProofSystem/Fri/Spec/FoldExecution.lean#L91) — Recover the arbitrary committed words from the non-final folding transcript.
+
+### `fst_map_withQueryLog` (2 declarations, 2 files)
+
+- `theorem NARG.Verifier.fst_map_withQueryLog` [ArkLib/NonInteractiveArgument/NARG.lean:306](../../../ArkLib/NonInteractiveArgument/NARG.lean#L306) — (no docstring)
+- `theorem fst_map_withQueryLog` [ArkLib/OracleReduction/InteractiveProof/Soundness.lean:95](../../../ArkLib/OracleReduction/InteractiveProof/Soundness.lean#L95) — (no docstring)
 
 ### `fullError` (2 declarations, 2 files)
 
@@ -2244,7 +2310,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 ### `input` (2 declarations, 2 files)
 
 - `def KZG.Generic.input` [ArkLib/Commitments/Functional/KZG/Generic/Adversary.lean:55](../../../ArkLib/Commitments/Functional/KZG/Generic/Adversary.lean#L55) — Initial handles index the committer and verifier keys, with no target inputs.
-- `def Interaction.StateRestoration.Key.input` [ArkLib/Interaction/Security/StateRestoration.lean:96](../../../ArkLib/Interaction/Security/StateRestoration.lean#L96) — The input recorded in a key.
+- `def Interactive.StateRestoration.Key.input` [ArkLib/Interactive/Security/StateRestoration.lean:98](../../../ArkLib/Interactive/Security/StateRestoration.lean#L98) — The input recorded in a key.
 
 ### `inputRelation_iff` (2 declarations, 2 files)
 
@@ -2253,7 +2319,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `inputRoute` (2 declarations, 2 files)
 
-- `def Interaction.OracleStatementLens.inputRoute` [ArkLib/Interaction/Oracle/LiftContext.lean:92](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L92) — Route a decision's bundle at a path: input queries through the input map, oracle-message queries unc
+- `def Interactive.OracleStatementLens.inputRoute` [ArkLib/Interactive/Oracle/LiftContext.lean:95](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L95) — Route a decision's bundle at a path: input queries through the input map, oracle-message queries unc
 - `abbrev Sumcheck.inputRoute` [ArkLib/ProofSystem/Sumcheck/Composition.lean:57](../../../ArkLib/ProofSystem/Sumcheck/Composition.lean#L57) — The input oracles of a path's bundle, as an oracle map.
 
 ### `instChallengeSampleable` (2 declarations, 2 files)
@@ -2279,7 +2345,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 ### `instSampleableType` (2 declarations, 2 files)
 
 - `instance KoalaBear.Ext6.instSampleableType` [ArkLib/Data/Probability/KoalaBear.lean:41](../../../ArkLib/Data/Probability/KoalaBear.lean#L41) — (no docstring)
-- `instance Interaction.StateRestoration.Key.instSampleableType` [ArkLib/Interaction/Security/StateRestoration.lean:114](../../../ArkLib/Interaction/Security/StateRestoration.lean#L114) — A key's challenge alphabet has its round's uniform sampler.
+- `instance Interactive.StateRestoration.Key.instSampleableType` [ArkLib/Interactive/Security/StateRestoration.lean:116](../../../ArkLib/Interactive/Security/StateRestoration.lean#L116) — A key's challenge alphabet has its round's uniform sampler.
 
 ### `instSampleableTypeChallengePSpec` (2 declarations, 2 files)
 
@@ -2320,6 +2386,11 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 - `def ArkLib.Lattices.Ajtai.InnerOuter.keygen` [ArkLib/Commitments/Functional/Hachi/Commitment.lean:86](../../../ArkLib/Commitments/Functional/Hachi/Commitment.lean#L86) — Honest **key generation**: sample the inner/outer/short Ajtai matrices `(A, B, D)` uniformly (matchi
 - `def KZG.keygen` [ArkLib/Commitments/Functional/KZG/Basic.lean:86](../../../ArkLib/Commitments/Functional/KZG/Basic.lean#L86) — Key generation samples a uniform nonzero trapdoor and returns both keys. It is noncomputable only be
+
+### `knowledgeSoundness_iff_relationSoundness` (2 declarations, 2 files)
+
+- `theorem Verifier.StateRestoration.knowledgeSoundness_iff_relationSoundness` [ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean:540](../../../ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean#L540) — Unrestricted SR knowledge soundness is SR relation soundness for the input language, with the same e
+- `theorem Verifier.knowledgeSoundness_iff_relationSoundness` [ArkLib/OracleReduction/Security/UnboundedExtraction.lean:194](../../../ArkLib/OracleReduction/Security/UnboundedExtraction.lean#L194) — Knowledge soundness, which places no resource bound on its extractor, is equivalent to relation soun
 
 ### `lastPathAux` (2 declarations, 2 files)
 
@@ -2378,8 +2449,8 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `map_step` (2 declarations, 2 files)
 
-- `theorem Interaction.Legacy.map_step` [ArkLib/Interaction/Legacy/OracleExecution.lean:92](../../../ArkLib/Interaction/Legacy/OracleExecution.lean#L92) — Mapping the result of a local exchange moves inside the exchange.
-- `theorem Interaction.MoveInstrumentation.map_step` [ArkLib/Interaction/Oracle/QueriesByMove.lean:85](../../../ArkLib/Interaction/Oracle/QueriesByMove.lean#L85) — A monad morphism applied to PolyFun's exchange `step` equals `step` of the morphism applied to each
+- `theorem Interactive.Legacy.map_step` [ArkLib/Interactive/Legacy/OracleExecution.lean:94](../../../ArkLib/Interactive/Legacy/OracleExecution.lean#L94) — Mapping the result of a local exchange moves inside the exchange.
+- `theorem Interactive.MoveInstrumentation.map_step` [ArkLib/Interactive/Oracle/QueriesByMove.lean:88](../../../ArkLib/Interactive/Oracle/QueriesByMove.lean#L88) — A monad morphism applied to PolyFun's exchange `step` equals `step` of the morphism applied to each
 
 ### `mem_affinePersistenceSet` (2 declarations, 2 files)
 
@@ -2395,6 +2466,11 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 - `theorem Binius.FRIBinius.Conformance.mem_relIn_iff` [ArkLib/ProofSystem/Binius/FRIBinius/Conformance.lean:33](../../../ArkLib/ProofSystem/Binius/FRIBinius/Conformance.lean#L33) — The scalar source claim and the packed first oracle are the shared input relation.
 - `theorem RandomEvaluation.mem_relIn_iff` [ArkLib/ProofSystem/Component/RandomEvaluation.lean:77](../../../ArkLib/ProofSystem/Component/RandomEvaluation.lean#L77) — (no docstring)
+
+### `message` (2 declarations, 2 files)
+
+- `def Interactive.Protocol.message` [ArkLib/Interactive/Protocol.lean:59](../../../ArkLib/Interactive/Protocol.lean#L59) — The prover sends a message of type `X`, and the protocol continues as `rest x`.
+- `def Sumcheck.Interpreted.message` [ArkLib/ProofSystem/Sumcheck/InterpretedPath.lean:37](../../../ArkLib/ProofSystem/Sumcheck/InterpretedPath.lean#L37) — The head message of a completed interpreted transcript.
 
 ### `messageInterface` (2 declarations, 2 files)
 
@@ -2423,8 +2499,13 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `nodeOk` (2 declarations, 2 files)
 
-- `def CWSSStructure.nodeOk` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:271](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L271) — The coordinate-wise node predicate at a challenge round.
+- `def CWSSStructure.nodeOk` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:272](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L272) — The coordinate-wise node predicate at a challenge round.
 - `def BlockCWSSStructure.nodeOk` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean:85](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean#L85) — The node predicate at a challenge round: the children form a tree of the round's layout.
+
+### `normalizePrivateCoins` (2 declarations, 2 files)
+
+- `def AdaptiveProver.normalizePrivateCoins` [ArkLib/OracleReduction/InteractiveProof/Soundness.lean:354](../../../ArkLib/OracleReduction/InteractiveProof/Soundness.lean#L354) — Compile an adversary's custom private sampler to uniform private coins. Each private request runs `s
+- `def OracleComp.normalizePrivateCoins` [ArkLib/Security/PrivateCoins.lean:133](../../../ArkLib/Security/PrivateCoins.lean#L133) — Express a computation using standard private coins instead of a custom sampling interface.
 
 ### `not_isAffineExceptional_of_eval` (2 declarations, 2 files)
 
@@ -2443,7 +2524,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `ofSpecialSound` (2 declarations, 2 files)
 
-- `def CWSSStructure.ofSpecialSound` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:298](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L298) — The canonical coordinate-wise structure underlying plain `k`-special soundness: every challenge has
+- `def CWSSStructure.ofSpecialSound` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:299](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L299) — The canonical coordinate-wise structure underlying plain `k`-special soundness: every challenge has
 - `def BlockCWSSStructure.ofSpecialSound` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean:140](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean#L140) — Plain `k`-special soundness: one coordinate per round, over the challenge itself. Marked `@[reducibl
 
 ### `openingReduction` (2 declarations, 2 files)
@@ -2518,7 +2599,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `pathLift` (2 declarations, 2 files)
 
-- `def Interaction.pathLift` [ArkLib/Interaction/OracleVerifier.lean:225](../../../ArkLib/Interaction/OracleVerifier.lean#L225) — Lift the queries to the oracle nodes of a completed path into the query interface of a decision on t
+- `def Interactive.pathLift` [ArkLib/Interactive/OracleVerifier.lean:228](../../../ArkLib/Interactive/OracleVerifier.lean#L228) — Lift the queries to the oracle nodes of a completed path into the query interface of a decision on t
 - `def Sumcheck.pathLift` [ArkLib/ProofSystem/Sumcheck/LegacyEquivalence.lean:304](../../../ArkLib/ProofSystem/Sumcheck/LegacyEquivalence.lean#L304) — Lift path-oracle queries into the decision's query interface, on any oracle tree: the shared `Intera
 
 ### `perfectCompleteness_and_knowledgeSoundness` (2 declarations, 2 files)
@@ -2723,18 +2804,23 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `refl` (2 declarations, 2 files)
 
-- `theorem Interaction.Legacy.DistEqFrom.refl` [ArkLib/Interaction/Legacy/Execution.lean:303](../../../ArkLib/Interaction/Legacy/Execution.lean#L303) — (no docstring)
+- `theorem Interactive.Legacy.DistEqFrom.refl` [ArkLib/Interactive/Legacy/Execution.lean:305](../../../ArkLib/Interactive/Legacy/Execution.lean#L305) — (no docstring)
 - `def ProtocolSpec.Equiv.refl` [ArkLib/OracleReduction/Equiv.lean:39](../../../ArkLib/OracleReduction/Equiv.lean#L39) — (no docstring)
 
 ### `reindex` (2 declarations, 2 files)
 
 - `def RingSwitching.Packing.BatchingStrategy.reindex` [ArkLib/ProofSystem/RingSwitching/Packing/Batching.lean:129](../../../ArkLib/ProofSystem/RingSwitching/Packing/Batching.lean#L129) — Transport a batching strategy along an equivalence of claim indices.
-- `def Interaction.OracleMap.reindex` [ArkLib/Relation/OracleBundle.lean:237](../../../ArkLib/Relation/OracleBundle.lean#L237) — Retain, project or alias the slots of an indexed bundle. Output slot `j` reads input slot `rename j`
+- `def Interactive.OracleMap.reindex` [ArkLib/Relation/OracleBundle.lean:237](../../../ArkLib/Relation/OracleBundle.lean#L237) — Retain, project or alias the slots of an indexed bundle. Output slot `j` reads input slot `rename j`
 
 ### `relationProblem` (2 declarations, 2 files)
 
 - `def Sumcheck.relationProblem` [ArkLib/ProofSystem/Sumcheck/Completeness.lean:159](../../../ArkLib/ProofSystem/Sumcheck/Completeness.lean#L159) — The Sumcheck relation at round `i` as a problem with unit witness and no promise, with the same stat
 - `def Sumcheck.Computable.relationProblem` [ArkLib/ProofSystem/Sumcheck/Computable.lean:556](../../../ArkLib/ProofSystem/Sumcheck/Computable.lean#L556) — The Sumcheck relation at round `i` on computable inputs: the interpreted input lies in the legacy re
+
+### `relationSoundness` (2 declarations, 2 files)
+
+- `def Verifier.StateRestoration.relationSoundness` [ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean:417](../../../ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean#L417) — SR relation soundness with error `ε`: every SR knowledge-soundness prover satisfies `Pr[𝕩 ∉ langIn ∧
+- `def Verifier.relationSoundness` [ArkLib/OracleReduction/Security/UnboundedExtraction.lean:126](../../../ArkLib/OracleReduction/Security/UnboundedExtraction.lean#L126) — **Relation soundness** with error `soundnessError`: for every private input type `Aux`, input statem
 
 ### `relaxedRelationFor_iff_exists_outputRelationFor` (2 declarations, 2 files)
 
@@ -2781,11 +2867,6 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 - `def ArkLib.Lattices.Ajtai.InnerOuter.rowSum` [ArkLib/Commitments/Functional/Hachi/RingSwitch/Reduction.lean:452](../../../ArkLib/Commitments/Functional/Hachi/RingSwitch/Reduction.lean#L452) — Mathlib view of `cRowSum`, retained for degree and root-counting proofs.
 - `def RingSwitching.Lift.Presentation.rowSum` [ArkLib/ProofSystem/RingSwitching/Lift/Presentation.lean:246](../../../ArkLib/ProofSystem/RingSwitching/Lift/Presentation.lean#L246) — The `i`-th lifted row's left-hand side `∑ⱼ rep(Mᵢⱼ)·rep(zⱼ) ∈ R[X]`, on the semantics of canonical r
 
-### `runWithLog` (2 declarations, 2 files)
-
-- `def Interaction.OracleVerifier.runWithLog` [ArkLib/Interaction/Security/Knowledge.lean:336](../../../ArkLib/Interaction/Security/Knowledge.lean#L336) — Execute an oracle verifier, logging the prover's ambient queries and every query of the decision bef
-- `def Prover.runWithLog` [ArkLib/OracleReduction/Execution.lean:114](../../../ArkLib/OracleReduction/Execution.lean#L114) — Run the prover in an interactive reduction, logging all the queries made by the prover. Returns the
-
 ### `run_succ` (2 declarations, 2 files)
 
 - `theorem Matrix.ReadOnce.run_succ` [ArkLib/Data/Matrix/ReadOnce.lean:43](../../../ArkLib/Data/Matrix/ReadOnce.lean#L43) — A nonempty program applies its first layer, then runs the remaining layers.
@@ -2818,12 +2899,12 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `simulateQ_append_run` (2 declarations, 2 files)
 
-- `theorem Interaction.OracleVerifier.simulateQ_append_run` [ArkLib/Interaction/Composition.lean:655](../../../ArkLib/Interaction/Composition.lean#L655) — Oracle decision composition threads one ambient state through both routed decisions.
+- `theorem Interactive.OracleVerifier.simulateQ_append_run` [ArkLib/Interactive/Composition.lean:658](../../../ArkLib/Interactive/Composition.lean#L658) — Oracle decision composition threads one ambient state through both routed decisions.
 - `theorem Prover.simulateQ_append_run` [ArkLib/OracleReduction/Composition/Sequential/Append/Simulation.lean:112](../../../ArkLib/OracleReduction/Composition/Sequential/Append/Simulation.lean#L112) — Pure left output suffices to factor the simulated prover execution for every second protocol, preser
 
 ### `simulateQ_queryAlongHEq` (2 declarations, 2 files)
 
-- `theorem Interaction.Legacy.simulateQ_queryAlongHEq` [ArkLib/Interaction/LegacyAppend.lean:81](../../../ArkLib/Interaction/LegacyAppend.lean#L81) — Answering a transported query agrees with answering the original data.
+- `theorem Interactive.Legacy.simulateQ_queryAlongHEq` [ArkLib/Interactive/LegacyAppend.lean:81](../../../ArkLib/Interactive/LegacyAppend.lean#L81) — Answering a transported query agrees with answering the original data.
 - `theorem simulateQ_queryAlongHEq` [ArkLib/OracleReduction/Composition/Sequential/Append/Basic.lean:33](../../../ArkLib/OracleReduction/Composition/Sequential/Append/Basic.lean#L33) — (no docstring)
 
 ### `simulateQ_queryBatch` (2 declarations, 2 files)
@@ -2873,7 +2954,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `sum` (2 declarations, 2 files)
 
-- `def Interaction.OracleBundle.sum` [ArkLib/Relation/OracleBundle.lean:86](../../../ArkLib/Relation/OracleBundle.lean#L86) — A sum bundle: each query goes to one side and is answered from that side's data. Their data stays a
+- `def Interactive.OracleBundle.sum` [ArkLib/Relation/OracleBundle.lean:86](../../../ArkLib/Relation/OracleBundle.lean#L86) — A sum bundle: each query goes to one side and is answered from that side's data. Their data stays a
 - `theorem MvPolynomial.SupportWeightOffset.sum` [ArkLib/ToMathlib/MvPolynomial/SupportWeightOffset.lean:97](../../../ArkLib/ToMathlib/MvPolynomial/SupportWeightOffset.lean#L97) — Finite sums keep a common allowance.
 
 ### `sum_challengeError` (2 declarations, 2 files)
@@ -2893,12 +2974,17 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `toShape` (2 declarations, 2 files)
 
-- `def CWSSStructure.toShape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:278](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L278) — The generic challenge-tree shape induced by a CWSS structure.
+- `def CWSSStructure.toShape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:279](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L279) — The generic challenge-tree shape induced by a CWSS structure.
 - `def BlockCWSSStructure.toShape` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean:89](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean#L89) — The generic challenge-tree shape induced by the structure.
+
+### `toShape_append` (2 declarations, 2 files)
+
+- `theorem BlockCWSSStructure.toShape_append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean:135](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockComposition.lean#L135) — The shape of an appended structure is the generic append of the component shapes.
+- `theorem CWSSStructure.toShape_append` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean:182](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Composition.lean#L182) — The shape induced by appended CWSS data is the generic append of the component shapes.
 
 ### `toShape_arity_pos` (2 declarations, 2 files)
 
-- `theorem CWSSStructure.toShape_arity_pos` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:287](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L287) — Every CWSS shape branches: the arity `ℓᵢ·(kᵢ-1)+1` is positive at every challenge round. The generic
+- `theorem CWSSStructure.toShape_arity_pos` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:288](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L288) — Every CWSS shape branches: the arity `ℓᵢ·(kᵢ-1)+1` is positive at every challenge round. The generic
 - `theorem BlockCWSSStructure.toShape_arity_pos` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean:93](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean#L93) — (no docstring)
 
 ### `topMsgAux` (2 declarations, 2 files)
@@ -2938,7 +3024,7 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `verdict` (2 declarations, 2 files)
 
-- `def Interaction.StateRestoration.verdict` [ArkLib/Interaction/Security/StateRestoration.lean:364](../../../ArkLib/Interaction/Security/StateRestoration.lean#L364) — The decision of a verifier with no ambient oracle on a completed transcript. Bundle queries are answ
+- `def Interactive.StateRestoration.verdict` [ArkLib/Interactive/Security/StateRestoration.lean:366](../../../ArkLib/Interactive/Security/StateRestoration.lean#L366) — The decision of a verifier with no ambient oracle on a completed transcript. Bundle queries are answ
 - `def Sumcheck.Interpreted.verdict` [ArkLib/ProofSystem/Sumcheck/Interpreted.lean:33](../../../ArkLib/ProofSystem/Sumcheck/Interpreted.lean#L33) — The verdict of all interpreted messages, in chronological order.
 
 ### `verifierPureForm` (2 declarations, 2 files)
@@ -2973,12 +3059,12 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 ### `viewChallenges` (2 declarations, 2 files)
 
-- `def Interaction.Legacy.viewChallenges` [ArkLib/Interaction/Legacy/OracleReduction.lean:191](../../../ArkLib/Interaction/Legacy/OracleReduction.lean#L191) — The challenges in a verifier view.
+- `def Interactive.Legacy.viewChallenges` [ArkLib/Interactive/Legacy/OracleReduction.lean:191](../../../ArkLib/Interactive/Legacy/OracleReduction.lean#L191) — The challenges in a verifier view.
 - `def Sumcheck.viewChallenges` [ArkLib/ProofSystem/Sumcheck/Execution.lean:333](../../../ArkLib/ProofSystem/Sumcheck/Execution.lean#L333) — The legacy challenges recorded in a verifier view.
 
 ### `viewChallenges_toView` (2 declarations, 2 files)
 
-- `theorem Interaction.Legacy.viewChallenges_toView` [ArkLib/Interaction/Legacy/OracleExecution.lean:466](../../../ArkLib/Interaction/Legacy/OracleExecution.lean#L466) — **The verifier's view of an oracle run carries its legacy challenges.**
+- `theorem Interactive.Legacy.viewChallenges_toView` [ArkLib/Interactive/Legacy/OracleExecution.lean:468](../../../ArkLib/Interactive/Legacy/OracleExecution.lean#L468) — **The verifier's view of an oracle run carries its legacy challenges.**
 - `theorem Sumcheck.viewChallenges_toView` [ArkLib/ProofSystem/Sumcheck/Execution.lean:348](../../../ArkLib/ProofSystem/Sumcheck/Execution.lean#L348) — The view of a run has the challenges of its decoded transcript.
 
 ### `weight` (2 declarations, 2 files)
@@ -3005,6 +3091,11 @@ Each group lists declarations sharing a short name across ≥2 files. Most are l
 
 - `theorem MvPolynomial.two_mul_ncard_cast` [ArkLib/ToMathlib/RingTheory/MvPolynomial/AffineHilbertCappedBidegree.lean:79](../../../ArkLib/ToMathlib/RingTheory/MvPolynomial/AffineHilbertCappedBidegree.lean#L79) — For `C ≤ B`, twice the number of capped exponents on `Fin 2` with bounds `(B, C)`, cast to `ℚ`.
 - `theorem MvPolynomial.two_mul_ncard_cast` [ArkLib/ToMathlib/RingTheory/MvPolynomial/AffineHilbertCappedDegree.lean:74](../../../ArkLib/ToMathlib/RingTheory/MvPolynomial/AffineHilbertCappedDegree.lean#L74) — For `C ≤ B`, twice the number of capped exponents on `Fin 2` with bounds `(B, C)`, cast to `ℚ`.
+
+### `withQueryLog_map` (2 declarations, 2 files)
+
+- `theorem withQueryLog_map` [ArkLib/OracleReduction/InteractiveProof/Soundness.lean:991](../../../ArkLib/OracleReduction/InteractiveProof/Soundness.lean#L991) — (no docstring)
+- `theorem withQueryLog_map` [ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean:879](../../../ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean#L879) — (no docstring)
 
 ## Near-duplicate docstrings (Jaccard ≥ 0.85, 100 cross-file pairs)
 
@@ -3061,7 +3152,7 @@ Each pair has docstrings sharing a high fraction of (4+-letter) words, in differ
 - **1.00** `GeneratorBatch.oracleVerifier_rbrKnowledgeSoundness` [ArkLib/ProofSystem/Component/GeneratorBatch.lean:240](../../../ArkLib/ProofSystem/Component/GeneratorBatch.lean#L240) vs `QuotientZeroTest.oracleVerifier_rbrKnowledgeSoundness` [ArkLib/ProofSystem/Component/QuotientZeroTest.lean:256](../../../ArkLib/ProofSystem/Component/QuotientZeroTest.lean#L256)
     - a: Existential form of the named fixed-prefix knowledge certificate.
     - b: Existential form of the named fixed-prefix knowledge certificate.
-- **1.00** `Interaction.Verifier.run_mapOutput` [ArkLib/Interaction/LiftContext.lean:164](../../../ArkLib/Interaction/LiftContext.lean#L164) vs `Interaction.OracleVerifier.run_mapOutput` [ArkLib/Interaction/Oracle/LiftContext.lean:211](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L211)
+- **1.00** `Interactive.Verifier.run_mapOutput` [ArkLib/Interactive/LiftContext.lean:167](../../../ArkLib/Interactive/LiftContext.lean#L167) vs `Interactive.OracleVerifier.run_mapOutput` [ArkLib/Interactive/Oracle/LiftContext.lean:214](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L214)
     - a: Running against a prover with a mapped output maps the prover output of the outcome.
     - b: Running against a prover with a mapped output maps the prover output of the outcome.
 - **1.00** `MvPolynomial.cappedBidegreeExponents.finite` [ArkLib/ToMathlib/RingTheory/MvPolynomial/CappedBidegree.lean:166](../../../ArkLib/ToMathlib/RingTheory/MvPolynomial/CappedBidegree.lean#L166) vs `MvPolynomial.cappedDegreeExponents.finite` [ArkLib/ToMathlib/RingTheory/MvPolynomial/CappedDegree.lean:122](../../../ArkLib/ToMathlib/RingTheory/MvPolynomial/CappedDegree.lean#L122)
@@ -3085,7 +3176,7 @@ Each pair has docstrings sharing a high fraction of (4+-letter) words, in differ
 - **1.00** `Plonk.Batch.oracleVerifier_rbrKnowledgeSoundness` [ArkLib/ProofSystem/Plonk/Batch/Reduction.lean:306](../../../ArkLib/ProofSystem/Plonk/Batch/Reduction.lean#L306) vs `Plonk.GrandProduct.oracleVerifier_rbrKnowledgeSoundness` [ArkLib/ProofSystem/Plonk/GrandProduct/Security.lean:100](../../../ArkLib/ProofSystem/Plonk/GrandProduct/Security.lean#L100)
     - a: Existential packaging of the named fixed-prefix certificate.
     - b: Existential packaging of the named fixed-prefix certificate.
-- **1.00** `Prover.runToRound` [ArkLib/OracleReduction/Execution.lean:77](../../../ArkLib/OracleReduction/Execution.lean#L77) vs `Prover.runToRoundFS` [ArkLib/OracleReduction/FiatShamir/Basic.lean:125](../../../ArkLib/OracleReduction/FiatShamir/Basic.lean#L125)
+- **1.00** `Prover.runToRound` [ArkLib/OracleReduction/Execution.lean:78](../../../ArkLib/OracleReduction/Execution.lean#L78) vs `Prover.runToRoundFS` [ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Construction.lean:112](../../../ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Construction.lean#L112)
     - a: Run the prover in an interactive reduction up to round index `i`, via first inputting the statement
     - b: Run the prover in an interactive reduction up to round index `i`, via first inputting the statement
 - **1.00** `RandomEvaluation.oracleVerifier_rbrKnowledgeSoundness` [ArkLib/ProofSystem/Component/RandomEvaluation.lean:145](../../../ArkLib/ProofSystem/Component/RandomEvaluation.lean#L145) vs `RandomQuery.oracleVerifier_rbrKnowledgeSoundness` [ArkLib/ProofSystem/Component/RandomQuery.lean:211](../../../ArkLib/ProofSystem/Component/RandomQuery.lean#L211)
@@ -3187,37 +3278,34 @@ Each pair has docstrings sharing a high fraction of (4+-letter) words, in differ
 - **1.00** `Sumcheck.simulateQ_foldLift` [ArkLib/ProofSystem/Sumcheck/Composition.lean:320](../../../ArkLib/ProofSystem/Sumcheck/Composition.lean#L320) vs `Sumcheck.simulateQ_decisionLift` [ArkLib/ProofSystem/Sumcheck/Execution.lean:449](../../../ArkLib/ProofSystem/Sumcheck/Execution.lean#L449)
     - a: Lifted path-oracle queries are answered from the path oracle messages, without ambient effects.
     - b: Lifted path-oracle queries are answered from the path's oracle messages, without ambient effects.
-- **1.00** `Verifier.coordinateWiseSpecialSound_iff_exists` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:352](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L352) vs `Verifier.treeSpecialSound_iff_exists` [ArkLib/OracleReduction/Security/TranscriptTree/Basic.lean:725](../../../ArkLib/OracleReduction/Security/TranscriptTree/Basic.lean#L725)
+- **1.00** `Verifier.coordinateWiseSpecialSound_iff_exists` [ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean:353](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean#L353) vs `Verifier.treeSpecialSound_iff_exists` [ArkLib/OracleReduction/Security/TranscriptTree/Basic.lean:725](../../../ArkLib/OracleReduction/Security/TranscriptTree/Basic.lean#L725)
     - a: The existential notion is definitionally the existential closure of the named one.
     - b: The existential notion is definitionally the existential closure of the named one.
 - **0.94** `ArkLib.Lattices.CyclotomicModulus.Rq.eq_zero_of_l1Norm_eq_zero` [ArkLib/Data/Lattices/CyclotomicRing/NormBounds/Basic.lean:320](../../../ArkLib/Data/Lattices/CyclotomicRing/NormBounds/Basic.lean#L320) vs `ArkLib.Lattices.CyclotomicModulus.Rq.eq_zero_of_l2NormSq_eq_zero` [ArkLib/Data/Lattices/CyclotomicRing/NormBounds/LyubashevskySeiler.lean:311](../../../ArkLib/Data/Lattices/CyclotomicRing/NormBounds/LyubashevskySeiler.lean#L311)
     - a: A ring element with zero centered `ℓ₁` norm is `0`: every centered coefficient representative below
     - b: A ring element with zero centered squared `ℓ₂` norm is `0`: every centered coefficient representativ
-- **0.94** `Interaction.Verifier.validAcceptance_liftContext` [ArkLib/Interaction/LiftContext.lean:467](../../../ArkLib/Interaction/LiftContext.lean#L467) vs `Interaction.OracleVerifier.validAcceptance_liftContext` [ArkLib/Interaction/Oracle/LiftContext.lean:261](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L261)
-    - a: The lifted decision accepts with positive probability exactly when the inner decision accepts, at th
-    - b: The lifted decision accepts with positive probability exactly when the inner decision accepts, at th
 - **0.94** `Reduction.append_completeness_of_pure_verifiers` [ArkLib/OracleReduction/Composition/Sequential/Append/Completeness.lean:140](../../../ArkLib/OracleReduction/Composition/Sequential/Append/Completeness.lean#L140) vs `Reduction.append_completeness_of_guarded_verifiers` [ArkLib/OracleReduction/Composition/Sequential/GuardedCompleteness.lean:153](../../../ArkLib/OracleReduction/Composition/Sequential/GuardedCompleteness.lean#L153)
     - a: Sequential composition preserves completeness for pure verifiers when the prover execution factors a
     - b: Sequential composition preserves completeness for guarded verifiers when the prover execution factor
 - **0.93** `ReedSolomon.exists_mathematicalUniformRatePartition_curve_exactPowerAgreement` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/Capacity/MathematicalUniformRate.lean:60](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/Capacity/MathematicalUniformRate.lean#L60) vs `ReedSolomon.exists_uniformRatePartition_curve_exactPowerAgreement` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/Capacity/UniformRate.lean:54](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/Capacity/UniformRate.lean#L54)
     - a: The mathematical uniform rate-partition parameters give an explicit exceptional-set bound for a powe
     - b: The uniform rate-partition parameters give an explicit exceptional-set bound for a power-batched rec
-- **0.93** `ReedSolomon.foldingMcaError_le_mul` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:440](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L440) vs `ReedSolomon.prob_hasBadFoldingRound_le_mul` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingSampling.lean:115](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingSampling.lean#L115)
+- **0.93** `ReedSolomon.foldingMcaError_le_mul` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:407](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L407) vs `ReedSolomon.prob_hasBadFoldingRound_le_mul` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingSampling.lean:115](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingSampling.lean#L115)
     - a: The folding fails with probability at most `r ε`. There are `2^r` received words folded in `r` round
     - b: Some folding round is bad with probability at most `r ε`. There are `2^r` received words `f` folded
 - **0.92** `CubicStaircase.count` [ArkLib/ToMathlib/Combinatorics/CubicStaircase.lean:52](../../../ArkLib/ToMathlib/Combinatorics/CubicStaircase.lean#L52) vs `QuadraticStaircase.count` [ArkLib/ToMathlib/Combinatorics/QuadraticStaircase.lean:50](../../../ArkLib/ToMathlib/Combinatorics/QuadraticStaircase.lean#L50)
     - a: The number of natural triples `(x, b₀, b₁)` with `x + D * (b₀ + b₁) < D * L`, written as a sum over
     - b: The number of natural pairs `(x, u)` with `x + D * u < D * L`, written as a sum over `u`: there are
-- **0.91** `Interaction.Verifier.compatible_of_mem_support_simulateQ` [ArkLib/Interaction/LiftContext.lean:238](../../../ArkLib/Interaction/LiftContext.lean#L238) vs `Interaction.OracleVerifier.compatible_of_mem_support_simulateQ` [ArkLib/Interaction/Oracle/LiftContext.lean:249](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L249)
+- **0.91** `Interactive.Verifier.compatible_of_mem_support_simulateQ` [ArkLib/Interactive/LiftContext.lean:241](../../../ArkLib/Interactive/LiftContext.lean#L241) vs `Interactive.OracleVerifier.compatible_of_mem_support_simulateQ` [ArkLib/Interactive/Oracle/LiftContext.lean:252](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L252)
     - a: Every accepted output with positive acceptance probability is compatible with its input statement.
     - b: Every accepted output with positive acceptance probability is compatible with its input statement an
-- **0.90** `ReedSolomon.badFoldingRoundError_le_mul` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:370](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L370) vs `ReedSolomon.prob_hasBadFoldingRound_le_mul` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingSampling.lean:115](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingSampling.lean#L115)
+- **0.90** `ReedSolomon.badFoldingRoundError_le_mul` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean:337](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/Folding.lean#L337) vs `ReedSolomon.prob_hasBadFoldingRound_le_mul` [ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingSampling.lean:115](../../../ArkLib/Data/CodingTheory/ReedSolomon/MutualCorrelatedAgreement/AffineCombiner/FoldingSampling.lean#L115)
     - a: The union bound over the folding rounds. There are `2^r` received words folded in `r` rounds with in
     - b: Some folding round is bad with probability at most `r ε`. There are `2^r` received words `f` folded
 - **0.90** `BatchedFri.Spec.batchedFRI_perfectCompleteness` [ArkLib/ProofSystem/BatchedFri/EndToEnd.lean:69](../../../ArkLib/ProofSystem/BatchedFri/EndToEnd.lean#L69) vs `Fri.Spec.perfect_completeness` [ArkLib/ProofSystem/Fri/Spec/Completeness.lean:189](../../../ArkLib/ProofSystem/Fri/Spec/Completeness.lean#L189)
     - a: Exact common input evaluations give perfect completeness for every query count.
     - b: Exact input evaluations give perfect completeness for every query count.
-- **0.90** `Interaction.Legacy.oracleCompleteness_iff` [ArkLib/Interaction/Legacy/OracleSecurity.lean:130](../../../ArkLib/Interaction/Legacy/OracleSecurity.lean#L130) vs `Interaction.Legacy.completeness_iff` [ArkLib/Interaction/Legacy/Security.lean:136](../../../ArkLib/Interaction/Legacy/Security.lean#L136)
+- **0.90** `Interactive.Legacy.oracleCompleteness_iff` [ArkLib/Interactive/Legacy/OracleSecurity.lean:133](../../../ArkLib/Interactive/Legacy/OracleSecurity.lean#L133) vs `Interactive.Legacy.completeness_iff` [ArkLib/Interactive/Legacy/Security.lean:138](../../../ArkLib/Interactive/Legacy/Security.lean#L138)
     - a: **Completeness transfer for oracle reductions.** The embedded oracle reduction is complete for the h
     - b: **Completeness transfer.** The embedded reduction is complete for the honest-output judgement, under
 - **0.89** `CubicStaircase.count_ge_cubic` [ArkLib/ToMathlib/Combinatorics/CubicStaircase.lean:140](../../../ArkLib/ToMathlib/Combinatorics/CubicStaircase.lean#L140) vs `QuadraticStaircase.count_ge_quadratic` [ArkLib/ToMathlib/Combinatorics/QuadraticStaircase.lean:115](../../../ArkLib/ToMathlib/Combinatorics/QuadraticStaircase.lean#L115)
@@ -3241,13 +3329,16 @@ Each pair has docstrings sharing a high fraction of (4+-letter) words, in differ
 - **0.88** `Fri.Spec.Extractor.arrayProgram` [ArkLib/ProofSystem/Fri/Spec/Extraction/Traversal.lean:40](../../../ArkLib/ProofSystem/Fri/Spec/Extraction/Traversal.lean#L40) vs `CompPoly.Arithmetic.certifiedOfFn` [ArkLib/ToCompPoly/Univariate/Arithmetic.lean:87](../../../ArkLib/ToCompPoly/Univariate/Arithmetic.lean#L87)
     - a: Build a field array by certified operations on its explicit index list.
     - b: Build an array by certified operations on its explicit index list.
-- **0.88** `Interaction.Legacy.Layout.challengeReindex` [ArkLib/Interaction/Legacy/Execution.lean:387](../../../ArkLib/Interaction/Legacy/Execution.lean#L387) vs `Interaction.Legacy.oracleChallengeReindex` [ArkLib/Interaction/Legacy/OracleExecution.lean:572](../../../ArkLib/Interaction/Legacy/OracleExecution.lean#L572)
+- **0.88** `Interactive.Legacy.Layout.challengeReindex` [ArkLib/Interactive/Legacy/Execution.lean:389](../../../ArkLib/Interactive/Legacy/Execution.lean#L389) vs `Interactive.Legacy.oracleChallengeReindex` [ArkLib/Interactive/Legacy/OracleExecution.lean:574](../../../ArkLib/Interactive/Legacy/OracleExecution.lean#L574)
     - a: Answer the challenge queries of a layout's tree with the legacy challenge oracle.
     - b: Answer the challenge queries of the oracle tree with the legacy challenge oracle.
-- **0.88** `Interaction.Legacy.challengeReindex` [ArkLib/Interaction/Legacy/Execution.lean:393](../../../ArkLib/Interaction/Legacy/Execution.lean#L393) vs `Interaction.Legacy.oracleChallengeReindex` [ArkLib/Interaction/Legacy/OracleExecution.lean:572](../../../ArkLib/Interaction/Legacy/OracleExecution.lean#L572)
+- **0.88** `Interactive.Legacy.challengeReindex` [ArkLib/Interactive/Legacy/Execution.lean:395](../../../ArkLib/Interactive/Legacy/Execution.lean#L395) vs `Interactive.Legacy.oracleChallengeReindex` [ArkLib/Interactive/Legacy/OracleExecution.lean:574](../../../ArkLib/Interactive/Legacy/OracleExecution.lean#L574)
     - a: Answer the challenge queries of the plain tree with the legacy challenge oracle.
     - b: Answer the challenge queries of the oracle tree with the legacy challenge oracle.
-- **0.88** `Interaction.Verifier.compatible_of_mem_support_run` [ArkLib/Interaction/LiftContext.lean:227](../../../ArkLib/Interaction/LiftContext.lean#L227) vs `Interaction.OracleVerifier.compatible_of_mem_support_run` [ArkLib/Interaction/Oracle/LiftContext.lean:224](../../../ArkLib/Interaction/Oracle/LiftContext.lean#L224)
+- **0.88** `Interactive.Verifier.compatible_of_mem_support_run` [ArkLib/Interactive/LiftContext.lean:230](../../../ArkLib/Interactive/LiftContext.lean#L230) vs `Interactive.OracleVerifier.compatible_of_mem_support_run` [ArkLib/Interactive/Oracle/LiftContext.lean:227](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L227)
     - a: Every accepted output of a run is compatible with its input statement.
     - b: Every accepted output of a run, with its output data, is compatible with the input statement and dat
+- **0.88** `NARG.Verifier.adaptiveNARGKnowledgeSoundness_iff_adaptiveNARGSoundness` [ArkLib/NonInteractiveArgument/NARG.lean:381](../../../ArkLib/NonInteractiveArgument/NARG.lean#L381) vs `IP.srKnowledgeSoundness_iff_srSoundness` [ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean:1328](../../../ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean#L1328)
+    - a: Unrestricted existential NARG extraction is equivalent to soundness for the input language.
+    - b: Unrestricted existential SR extraction is equivalent to soundness for the input language.
 

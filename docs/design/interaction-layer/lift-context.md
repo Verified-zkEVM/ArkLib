@@ -2,7 +2,7 @@
 
 The legacy layer lifts a reduction into a larger context with `liftContext`
 (`ArkLib/OracleReduction/LiftContext/`). The interaction layer now has the same operation in
-`ArkLib/Interaction/LiftContext.lean` and `ArkLib/Interaction/Oracle/LiftContext.lean`. This
+`ArkLib/Interactive/LiftContext.lean` and `ArkLib/Interactive/Oracle/LiftContext.lean`. This
 note records which legacy notions get a counterpart, how they fit the core's types, and which
 legacy pieces are retired.
 
@@ -151,7 +151,7 @@ parameter, so the plain and oracle transfers share them.
 | `ExtractorLens.IsKnowledgeSound` | `proj_admissible`, `lift_knowledgeSound`: a valid inner input witness lifts to a valid outer one. `proj_knowledgeSound`: a compatible accepted outer output witness projects to a valid inner one, or every inner input witness lifts to a valid outer one. | round-by-round knowledge soundness |
 
 The round-by-round transfers are first proved for the generic predicates
-`Interaction.rbrSoundness` and `Interaction.rbrKnowledgeSoundness`, given a statement map and an
+`Interactive.rbrSoundness` and `Interactive.rbrKnowledgeSoundness`, given a statement map and an
 implication between the leaf acceptance predicates. The plain and oracle forms then supply that
 implication from `validAcceptance_iff_support` and the lens condition.
 
@@ -178,7 +178,7 @@ Both round-by-round transfers keep the inner draw and the inner error unchanged.
 
 ## Legacy correspondence
 
-`ArkLib/Interaction/Legacy/LiftContext.lean` relates the two layers for plain reductions.
+`ArkLib/Interactive/Legacy/LiftContext.lean` relates the two layers for plain reductions.
 `StatementLens.ofLegacy` and `ContextLens.ofLegacy` turn legacy lenses into core lenses with
 constant output families. Then:
 
@@ -198,7 +198,7 @@ then lifting on every run.
   extraction interface. A transfer needs an extractor lens on that interface and is left for a
   follow-up.
 - **Oracle correspondence with legacy.** The oracle bridge in
-  `Interaction/Legacy/OracleReduction.lean` embeds oracle verifiers on the oracle tree with
+  `Interactive/Legacy/OracleReduction.lean` embeds oracle verifiers on the oracle tree with
   its own output-oracle representations. Relating `OracleVerifier.liftContext` to legacy
   `OracleVerifier.liftContext` needs an `OracleMap` from a legacy `ExecutableLens`, built with
   `OracleMap.ofLegacySimulation`, and a commuting lemma for the embedded decision's query

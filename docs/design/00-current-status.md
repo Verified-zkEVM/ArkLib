@@ -1,7 +1,7 @@
 # Current status
 
 **Last reviewed:** 2026-11-04. **Scope:** the supported dependency baseline, what the interaction
-layer (`ArkLib/Interaction/`) provides on `main`, and the legacy-layer results that
+layer (`ArkLib/Interactive/`) provides on `main`, and the legacy-layer results that
 bear on it. The
 [README](../../README.md#two-layers) gives an overview of the two layers,
 [Limitations of the legacy layer](legacy-layer-limitations.md) explains why the
@@ -97,7 +97,7 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
 
 A core verdict is an `Option`: `none` is rejection. `OracleVerifier.decideCatching` in
-`Interaction/Oracle/LoggedExecution.lean` keeps the label of a handler failure. The core keeps
+`Interactive/Oracle/LoggedExecution.lean` keeps the label of a handler failure. The core keeps
 missing runtime mass separate from rejection. PolyFun supplies the failure-to-return mass observed by
 ArkLib.
 
@@ -107,20 +107,20 @@ temporary adapter with an upstream issue and a deletion test.
 
 ### ArkLib
 
-The interaction layer is the interaction core under `ArkLib/Interaction/` (namespace
-`Interaction`), with acceptance clients under `ArkLibTest/Interaction/`. Its Sumcheck
+The interaction layer is the interaction core under `ArkLib/Interactive/` (namespace
+`Interaction`), with acceptance clients under `ArkLibTest/Interactive/`. Its Sumcheck
 client lives under `ArkLib/ProofSystem/Sumcheck/`, with acceptance clients under
 `ArkLibTest/ProofSystem/Sumcheck/`. Naming follows
 [`docs/wiki/interaction-naming.md`](../wiki/interaction-naming.md).
 
 The old generic layer has been deleted. At commit `8472a86f` it consisted of
-`ArkLib/Interaction/Oracle/`, `Interaction/Reduction.lean` and
-`Interaction/CompositionSoundness.lean`, beside the core's former `Core/` directory. Some of those
+`ArkLib/Interactive/Oracle/`, `Interactive/Reduction.lean` and
+`Interactive/CompositionSoundness.lean`, beside the core's former `Core/` directory. Some of those
 paths now hold core modules. The
 [migration list](interaction-layer/migration-list.md) maps every deleted module and test to its
 core counterpart or records why it was retired.
 
-| Area | Modules under `Interaction/` | Landed in |
+| Area | Modules under `Interactive/` | Landed in |
 |---|---|---|
 | Signatures, protocol trees, transcripts and outcomes | `Signature`, `Protocol`, `Transcript` | #1473, #1564 |
 | Provers, passive verifiers and plain execution | `Reduction`, `Execution`, `OracleVerifier` | #1473 |
@@ -248,8 +248,8 @@ arbitrary claims. This does not relate the legacy-layer and interaction-layer se
 
 ### Interaction-layer security
 
-The security modules live under `ArkLib/Interaction/Security/`, with acceptance clients
-under `ArkLibTest/Interaction/Security/`. The disposition records in
+The security modules live under `ArkLib/Interactive/Security/`, with acceptance clients
+under `ArkLibTest/Interactive/Security/`. The disposition records in
 [`interaction-layer/`](interaction-layer/migration-list.md) map every result of the deleted
 old-layer security modules to these modules.
 

@@ -1,6 +1,6 @@
 # Fiat–Shamir interfaces
 
-`ArkLib/InteractiveProof/IP.lean` defines `InteractiveProver`, `InteractiveVerifier`, and
+`ArkLib/OracleReduction/InteractiveProof/IP.lean` defines `InteractiveProver`, `InteractiveVerifier`, and
 `InteractiveProtocol` for honest execution. `InteractiveProtocol.completeness` bounds the
 acceptance probability for valid inputs from below. `InteractiveProtocol.toReduction_completeness_iff`
 identifies that predicate with completeness of the legacy reduction.
@@ -15,7 +15,7 @@ The ordinary public-coin `IP` games and adapters live in
 
 ## Canonical Fiat–Shamir
 
-`ArkLib/NonInteractiveArgument/FiatShamir/Canonical.lean` exports the statement-keyed transform
+`ArkLib/OracleReduction/NARG/FiatShamir/Canonical.lean` exports the statement-keyed transform
 and its completeness results. `Canonical/Construction.lean` replaces each verifier message with
 a query keyed by the round, input statement, and preceding prover messages.
 

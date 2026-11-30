@@ -15,7 +15,7 @@ honest runs have the stated closed form.
 
 namespace Sumcheck.ProtocolTest
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 abbrev F := ZMod 5
 
@@ -112,7 +112,7 @@ run_cmd do
   for decl in [``Sumcheck.project_eq_shape, ``Sumcheck.run_roundProver,
       ``Sumcheck.run_consProver, ``Sumcheck.run_foldRounds,
       ``Sumcheck.simulate_foldRounds, ``Sumcheck.run_honestProver,
-      ``Sumcheck.simulate_honestProver, ``Interaction.Prover.simulate_node] do
+      ``Sumcheck.simulate_honestProver, ``Interactive.Prover.simulate_node] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

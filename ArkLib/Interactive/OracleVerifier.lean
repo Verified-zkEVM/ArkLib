@@ -1,0 +1,431 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Execution
+public import ArkLib.Relation.OracleBundle
+public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
+
+/-!
+# Passive oracle verification
+
+Completed shape paths determine the available oracle bundle. Its concrete data comes from the
+same full transcript, while the decision sees only the verifier view and query access. Output
+oracles are one map containing concrete data, query simulation and their agreement law.
+-/
+
+@[expose] public section
+
+universe v v'
+
+namespace Interactive
+
+open Interaction
+
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+
+
+/-- The indices of the oracle messages on a completed shape path, one per oracle node. -/
+@[implicit_reducible]
+def OracleMessageIndex : (s : OracleProtocol) → Path s → Type
+  | .pure _, _ => PEmpty
+  | .liftBind (.message _) next, ⟨x, p⟩ => OracleMessageIndex (next x) p
+  | .liftBind (.challenge _) next, ⟨x, p⟩ => OracleMessageIndex (next x) p
+  | .liftBind (.oracle _ _) next, ⟨x, p⟩ => PUnit ⊕ OracleMessageIndex (next x) p
+
+/-- The type of the oracle message at each oracle node of a completed path. -/
+@[implicit_reducible]
+def OracleMessage : (s : OracleProtocol) → (p : Path s) → OracleMessageIndex s p → Type
+  | .pure _, _ => fun i => i.elim
+  | .liftBind (.message _) next, ⟨x, p⟩ => OracleMessage (next x) p
+  | .liftBind (.challenge _) next, ⟨x, p⟩ => OracleMessage (next x) p
+  | .liftBind (.oracle X _) next, ⟨x, p⟩ =>
+    Sum.elim (fun _ => X) (OracleMessage (next x) p)
+
+/-- The oracle messages on a completed path as one oracle bundle. Each oracle node adds its
+message, with its query interface, on the left of the bundle of the rest of the path. A path with
+no oracle node gives the empty bundle. -/
+@[implicit_reducible]
+def oracleMessageBundle : (s : OracleProtocol) → Path s → OracleBundle
+  | .pure _, _ => OracleBundle.empty
+  | .liftBind (.message _) next, ⟨x, p⟩ => oracleMessageBundle (next x) p
+  | .liftBind (.challenge _) next, ⟨x, p⟩ => oracleMessageBundle (next x) p
+  | .liftBind (.oracle X I) next, ⟨x, p⟩ =>
+    (OracleBundle.of X I).sum (oracleMessageBundle (next x) p)
+
+/-- The query specification of the oracle messages on a completed path. -/
+abbrev oracleMessageSpec (s : OracleProtocol) (p : Path s) := (oracleMessageBundle s p).spec
+
+/-- Read the oracle messages from exactly the full transcript that produced this shape, as a
+nested pair in the order of the oracle nodes. -/
+def oracleMessages : (s : OracleProtocol) → (tr : Transcript oracleSig s) →
+    (oracleMessageBundle s tr.path).Data
+  | .pure _, _ => ()
+  | .liftBind (.message _) next, ⟨x, tr⟩ => oracleMessages (next x) tr
+  | .liftBind (.challenge _) next, ⟨_, tr⟩ => oracleMessages (next ⟨⟩) tr
+  | .liftBind (.oracle _ _) next, ⟨x, tr⟩ => (x, oracleMessages (next ⟨⟩) tr)
+
+/-- The sole oracle message handler used by execution; it answers from the completed run. -/
+def oracleMessageImpl (s : OracleProtocol) (tr : Transcript oracleSig s) :
+    QueryImpl (oracleMessageSpec s tr.path) Id :=
+  (oracleMessageBundle s tr.path).answer (oracleMessages s tr)
+
+/-- Route the oracle messages of an appended path into its two completed component paths. -/
+def oracleMessageBundle_append : (s₁ : OracleProtocol) →
+    (s₂ : Path s₁ → OracleProtocol) →
+    (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
+    OracleMap ((oracleMessageBundle s₁ p₁).sum (oracleMessageBundle (s₂ p₁) p₂))
+      (oracleMessageBundle (s₁.append s₂) (Path.append s₁ s₂ p₁ p₂))
+  | .pure _, _, ⟨⟩, _ => OracleMap.snd OracleBundle.empty _
+  | .liftBind (.message _) next, s₂, ⟨x, p₁⟩, p₂ =>
+    oracleMessageBundle_append (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂
+  | .liftBind (.challenge _) next, s₂, ⟨x, p₁⟩, p₂ =>
+    oracleMessageBundle_append (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂
+  | .liftBind (.oracle X I) next, s₂, ⟨x, p₁⟩, p₂ =>
+    ((OracleMap.id (OracleBundle.of X I)).par
+      (oracleMessageBundle_append (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂)).comp
+      (OracleMap.sumAssoc (OracleBundle.of X I)
+        (oracleMessageBundle (next x) p₁) (oracleMessageBundle (s₂ ⟨x, p₁⟩) p₂))
+
+/-- Route either component's oracle queries into the completed appended path. -/
+def oracleMessageBundle_split : (s₁ : OracleProtocol) →
+    (s₂ : Path s₁ → OracleProtocol) →
+    (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
+    OracleMap (oracleMessageBundle (s₁.append s₂) (Path.append s₁ s₂ p₁ p₂))
+      ((oracleMessageBundle s₁ p₁).sum (oracleMessageBundle (s₂ p₁) p₂))
+  | .pure _, _, ⟨⟩, _ => OracleMap.emptyLeft _
+  | .liftBind (.message _) next, s₂, ⟨x, p₁⟩, p₂ =>
+    oracleMessageBundle_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂
+  | .liftBind (.challenge _) next, s₂, ⟨x, p₁⟩, p₂ =>
+    oracleMessageBundle_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂
+  | .liftBind (.oracle X I) next, s₂, ⟨x, p₁⟩, p₂ =>
+    (OracleMap.sumAssocSymm (OracleBundle.of X I)
+      (oracleMessageBundle (next x) p₁) (oracleMessageBundle (s₂ ⟨x, p₁⟩) p₂)).comp
+      ((OracleMap.id (OracleBundle.of X I)).par
+        (oracleMessageBundle_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂))
+
+/-- Materializing the append route and then splitting it recovers both component bundles. -/
+theorem oracleMessageBundle_split_append : (s₁ : OracleProtocol) →
+    (s₂ : Path s₁ → OracleProtocol) → (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
+    (x : ((oracleMessageBundle s₁ p₁).sum (oracleMessageBundle (s₂ p₁) p₂)).Data) →
+    (oracleMessageBundle_split s₁ s₂ p₁ p₂).f ((oracleMessageBundle_append s₁ s₂ p₁ p₂).f x) = x
+  | .pure _, _, ⟨⟩, _, ⟨⟨⟩, _⟩ => rfl
+  | .liftBind (.message _) next, s₂, ⟨x, p₁⟩, p₂, data =>
+    oracleMessageBundle_split_append (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂ data
+  | .liftBind (.challenge _) next, s₂, ⟨x, p₁⟩, p₂, data =>
+    oracleMessageBundle_split_append (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂ data
+  | .liftBind (.oracle _ _) next, s₂, ⟨x, p₁⟩, p₂, ⟨⟨a, b⟩, c⟩ => by
+    have ih := oracleMessageBundle_split_append (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂ (b, c)
+    change ((a, ((oracleMessageBundle_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂).f
+        ((oracleMessageBundle_append (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂).f (b, c))).1),
+      ((oracleMessageBundle_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂).f
+        ((oracleMessageBundle_append (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂).f (b, c))).2) =
+      ((a, b), c)
+    rw [ih]
+
+/-- Splitting and recombining an appended bundle preserves every concrete oracle message. -/
+theorem oracleMessageBundle_append_split : (s₁ : OracleProtocol) →
+    (s₂ : Path s₁ → OracleProtocol) → (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
+    (x : (oracleMessageBundle (s₁.append s₂) (Path.append s₁ s₂ p₁ p₂)).Data) →
+    (oracleMessageBundle_append s₁ s₂ p₁ p₂).f ((oracleMessageBundle_split s₁ s₂ p₁ p₂).f x) = x
+  | .pure _, _, ⟨⟩, _, _ => rfl
+  | .liftBind (.message _) next, s₂, ⟨x, p₁⟩, p₂, data =>
+    oracleMessageBundle_append_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂ data
+  | .liftBind (.challenge _) next, s₂, ⟨x, p₁⟩, p₂, data =>
+    oracleMessageBundle_append_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂ data
+  | .liftBind (.oracle _ _) next, s₂, ⟨x, p₁⟩, p₂, data =>
+    Prod.ext rfl (oracleMessageBundle_append_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂ data.2)
+
+/-- A completed shape paired with the oracle messages at its oracle nodes. -/
+abbrev PathWithOracleMessages (s : OracleProtocol) :=
+  (p : Path s) × (oracleMessageBundle s p).Data
+
+/-- Prepend one full move to a materialized path. -/
+def PathWithOracleMessages.prepend : (a : OraclePos) →
+    (next : OraclePoly.B a → OracleProtocol) →
+    (x : Move oracleSig a) → PathWithOracleMessages (next (oracleSig.toFunB a x)) →
+      PathWithOracleMessages (.liftBind a next)
+  | .message _, _, x, ⟨p, data⟩ => ⟨⟨x, p⟩, data⟩
+  | .challenge _, _, _, ⟨p, data⟩ => ⟨⟨⟨⟩, p⟩, data⟩
+  | .oracle _ _, _, x, ⟨p, data⟩ => ⟨⟨⟨⟩, p⟩, (x, data)⟩
+
+/-- Appending full transcripts materializes exactly the two routed oracle message bundles. -/
+theorem oracleMessages_append : (s₁ : OracleProtocol) →
+    (s₂ : Path s₁ → OracleProtocol) → (tr₁ : Transcript oracleSig s₁) →
+    (tr₂ : Transcript oracleSig (s₂ tr₁.path)) →
+    (⟨Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂),
+      oracleMessages (s₁.append s₂) (Transcript.append s₁ s₂ tr₁ tr₂)⟩ :
+        PathWithOracleMessages (s₁.append s₂)) =
+      ⟨Path.append s₁ s₂ tr₁.path tr₂.path,
+        (oracleMessageBundle_append s₁ s₂ tr₁.path tr₂.path).f
+          (oracleMessages s₁ tr₁, oracleMessages _ tr₂)⟩
+  | .pure _, _, ⟨⟩, _ => rfl
+  | .liftBind (.message _) next, s₂, ⟨x, tr₁⟩, tr₂ =>
+    congrArg (PathWithOracleMessages.prepend (.message _) (fun b =>
+      (next b).append (fun p => s₂ ⟨b, p⟩)) x)
+      (oracleMessages_append (next x) (fun p => s₂ ⟨x, p⟩) tr₁ tr₂)
+  | .liftBind (.challenge _) next, s₂, ⟨x, tr₁⟩, tr₂ =>
+    congrArg (PathWithOracleMessages.prepend (.challenge _) (fun b =>
+      (next b).append (fun p => s₂ ⟨b, p⟩)) x)
+      (oracleMessages_append (next ⟨⟩) (fun p => s₂ ⟨⟨⟩, p⟩) tr₁ tr₂)
+  | .liftBind (.oracle _ I) next, s₂, ⟨x, tr₁⟩, tr₂ =>
+    congrArg (PathWithOracleMessages.prepend (.oracle _ I) (fun b =>
+      (next b).append (fun p => s₂ ⟨b, p⟩)) x)
+      (oracleMessages_append (next ⟨⟩) (fun p => s₂ ⟨⟨⟩, p⟩) tr₁ tr₂)
+
+/-- The appended transcript's handler agrees with routing into its component handlers. -/
+theorem oracleMessageImpl_append (s₁ : OracleProtocol)
+    (s₂ : Path s₁ → OracleProtocol) (tr₁ : Transcript oracleSig s₁)
+    (tr₂ : Transcript oracleSig (s₂ tr₁.path)) :
+    (⟨Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂),
+      oracleMessageImpl (s₁.append s₂) (Transcript.append s₁ s₂ tr₁ tr₂)⟩ :
+      (p : Path (s₁.append s₂)) × QueryImpl (oracleMessageSpec (s₁.append s₂) p) Id) =
+    ⟨Path.append s₁ s₂ tr₁.path tr₂.path,
+      QueryImpl.compose
+        (((oracleMessageBundle s₁ tr₁.path).sum (oracleMessageBundle _ tr₂.path)).answer
+          (oracleMessages s₁ tr₁, oracleMessages _ tr₂))
+        (oracleMessageBundle_append s₁ s₂ tr₁.path tr₂.path).impl⟩ := by
+  have h := congrArg
+    (fun d : PathWithOracleMessages (s₁.append s₂) =>
+      (⟨d.1, (oracleMessageBundle (s₁.append s₂) d.1).answer d.2⟩ :
+        (p : Path (s₁.append s₂)) × QueryImpl (oracleMessageSpec (s₁.append s₂) p) Id))
+    (oracleMessages_append s₁ s₂ tr₁ tr₂)
+  refine h.trans ?_
+  refine Sigma.ext rfl (heq_of_eq ?_)
+  exact (funext ((oracleMessageBundle_append s₁ s₂ _ _).law _)).symm
+
+/-- The bundle a decision at path `p` may query: the input bundle and the path
+oracle messages. -/
+abbrev pathBundle (inputs : OracleBundle)
+    (s : OracleProtocol) (p : Path s) : OracleBundle :=
+  inputs.sum (oracleMessageBundle s p)
+
+/-- A passive oracle verifier. The output statement type `T p` and the output oracle bundle
+`outputs p` are indexed by the public shape path `p` of the run, so a public message may change
+both. A verifier with one output type and bundle uses constant functions of the path. -/
+structure OracleVerifier {ι : Type} (ambient : OracleSpec ι)
+    (s : OracleProtocol) (S : Type) (T : Path s → Type)
+    (inputs : OracleBundle) (outputs : Path s → OracleBundle) where
+  /-- The decision has query access to inputs and path oracle messages, never their raw values. -/
+  decide : S → (p : Path s) → View s p →
+    OptionT (OracleComp (ambient + (pathBundle inputs s p).spec)) (T p)
+  /-- The output interface may use the public statement and verifier view. -/
+  outputMap : S → (p : Path s) → View s p →
+    OracleMap (pathBundle inputs s p) (outputs p)
+
+/-- The output statement paired with the concrete output oracle data, at each shape path. -/
+abbrev OracleVerifier.Output {s : OracleProtocol} (T : Path s → Type)
+    (outputs : Path s → OracleBundle) (p : Path s) : Type :=
+  T p × (outputs p).Data
+
+/-- Lift the queries to the oracle nodes of a completed path into the query interface of a
+decision on that path. Compiler inlining keeps the input bundle, which only fixes the query
+interface, out of execution. -/
+@[macro_inline]
+def pathLift {ι : Type} (ambient : OracleSpec ι)
+    (inputs : OracleBundle) {s : OracleProtocol} (p : Path s) :
+    QueryImpl (oracleMessageSpec s p) (OracleComp (ambient + (pathBundle inputs s p).spec)) :=
+  fun q => liftM ((ambient + (pathBundle inputs s p).spec).query
+    (.inr (.inr q)))
+
+/-- Lifted path-oracle queries, answered from input data and path oracle messages with ambient
+queries answered in any lawful monad, are a pure computation of the path oracle messages: they
+make no ambient query. -/
+theorem simulateQ_pathLift {ι : Type}
+    {ambient : OracleSpec ι}
+    {inputs : OracleBundle} {m : Type → Type v} [Monad m] [LawfulMonad m]
+    (amb : QueryImpl ambient m) {s : OracleProtocol} (p : Path s) (x : inputs.Data)
+    (pl : (oracleMessageBundle s p).Data) {α : Type}
+    (oa : OracleComp (oracleMessageSpec s p) α) :
+    simulateQ (QueryImpl.addLift amb ((pathBundle inputs s p).answer (x, pl)))
+        (simulateQ (pathLift ambient inputs p) oa) =
+      (pure (simulateQ ((oracleMessageBundle s p).answer pl) oa) : m α) := by
+  refine (QueryImpl.simulateQ_simulateQ_eq_of_apply
+    (impl := ((oracleMessageBundle s p).answer pl).liftTarget m)
+    (fun t => ?_) oa).trans ?_
+  · simp only [QueryImpl.addLift_def]
+    exact QueryImpl.simulateQ_add_query_right _ _ _
+  · rw [simulateQ_liftTarget]
+    rfl
+
+/-- The decision with bundle queries answered from concrete data; ambient queries remain.
+
+Its possible results, with every ambient answer allowed, are the statements the decision can
+return on that data and view.
+-/
+def OracleVerifier.decideWith {ι : Type} {ambient : OracleSpec ι}
+    {s : OracleProtocol} {S : Type} {T : Path s → Type}
+    {inputs : OracleBundle} {outputs : Path s → OracleBundle}
+    (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (p : Path s) (v : View s p)
+    (data : (pathBundle inputs s p).Data) :
+    OracleComp ambient (Option (T p)) :=
+  simulateQ (QueryImpl.addLift (QueryImpl.id' ambient)
+    ((pathBundle inputs s p).answer data)) (V.decide stmt p v).run
+
+/-- Interpreting ambient queries after closing bundle queries agrees with closing them
+together under the ambient handler. -/
+theorem OracleVerifier.simulateQ_decideWith {ι : Type}
+    {ambient : OracleSpec ι} {s : OracleProtocol} {S : Type}
+    {T : Path s → Type}
+    {inputs : OracleBundle} {outputs : Path s → OracleBundle}
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    (V : OracleVerifier ambient s S T inputs outputs) (impl : QueryImpl ambient m)
+    (stmt : S) (p : Path s) (v : View s p)
+    (data : (pathBundle inputs s p).Data) :
+    simulateQ impl (V.decideWith stmt p v data) =
+      simulateQ (QueryImpl.addLift impl
+        ((pathBundle inputs s p).answer data))
+        (V.decide stmt p v).run := by
+  unfold OracleVerifier.decideWith
+  refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => ?_) _
+  rcases q with q | q
+  · simp [QueryImpl.addLift_def]
+  · simp only [QueryImpl.addLift_def]
+    change simulateQ impl (pure _) = pure _
+    simp
+
+/-- The shared execution mechanism: run PolyFun's interaction once through the supplied monad
+layer, then interpret the final decision and close its output from the same transcript.
+
+The `decision` callback receives the raw bundle data of the path. An interpreter must use that
+data only to answer the decision's queries, for example through `(pathBundle inputs s p).answer`.
+Reading the oracle messages directly would bypass the decision's queries. -/
+def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
+    {s : OracleProtocol} {S : Type} {T : Path s → Type}
+    {inputs : OracleBundle} {outputs : Path s → OracleBundle}
+    {Out : Transcript oracleSig s → Type} {m : Type → Type} [Monad m]
+    {ITrace : Type} {DTrace : Path s → Type}
+    (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
+    (interpret : {A : Type} → m A →
+      OracleComp (ambient + challengeSpec oracleSig s) (A × ITrace))
+    (prover : Focal oracleSig m s Out) (coins : Counterpart oracleSig m s (fun _ => PUnit))
+    (decision : (p : Path s) → View s p → (pathBundle inputs s p).Data →
+      OracleComp (ambient + challengeSpec oracleSig s) (Option (T p) × DTrace p)) :
+    OracleComp (ambient + challengeSpec oracleSig s)
+      ((obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) ×
+        ITrace × DTrace (Transcript.path obs.1)) := do
+  let ⟨⟨tr, out, _⟩, trace⟩ ← interpret (Interaction.TwoParty.Lens.run s prover coins)
+  let p := Transcript.path tr
+  let view := toView s tr
+  let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
+  let (verdict, decisionTrace) ← decision p view pathData
+  pure ⟨⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt p view).f pathData)⟩,
+    trace, decisionTrace⟩
+
+/-- Interpret the decision's bundle queries using the input and the oracle messages of the
+actual run. -/
+def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
+    {s : OracleProtocol} {S : Type} {T : Path s → Type}
+    {inputs : OracleBundle} {outputs : Path s → OracleBundle}
+    {Out : Transcript oracleSig s → Type}
+    (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
+    (prover : Prover oracleSig ambient s Out) :
+    OracleComp (ambient + challengeSpec oracleSig s)
+      (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) :=
+  Sigma.fst <$> V.executeWith stmt data
+    (ITrace := PUnit) (DTrace := fun _ => PUnit)
+    (fun action => (fun result => (result, PUnit.unit)) <$> action)
+    (prover.simulate (QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleSig s))))
+    (sampler oracleSig s (QueryImpl.ofLift (challengeSpec oracleSig s)
+      (OracleComp (ambient + challengeSpec oracleSig s))))
+    (fun p view pathData => (fun verdict => (verdict, PUnit.unit)) <$>
+      simulateQ (QueryImpl.addLift
+        ((QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleSig s))) :
+          QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
+        ((pathBundle inputs s p).answer pathData)) (V.decide stmt p view).run)
+
+/-- The ordinary specialization exposes the familiar unlogged execution equation using only
+functor and monad laws of the shared mechanism. -/
+theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
+    {s : OracleProtocol} {S : Type} {T : Path s → Type}
+    {inputs : OracleBundle} {outputs : Path s → OracleBundle}
+    {Out : Transcript oracleSig s → Type}
+    (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
+    (prover : Prover oracleSig ambient s Out) :
+    V.run stmt data prover = (do
+  let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
+    (prover.simulate (fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))))
+    (sampler oracleSig s (fun c =>
+      liftM ((ambient + challengeSpec oracleSig s).query (.inr c))))
+  let p := Transcript.path tr
+  let view := toView s tr
+  let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
+  let verdict ← simulateQ
+    (QueryImpl.addLift
+      ((fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))) :
+        QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
+      ((pathBundle inputs s p).answer pathData))
+    (V.decide stmt p view).run
+  pure ⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt p view).f pathData)⟩
+) := by
+  unfold OracleVerifier.run OracleVerifier.executeWith
+  unfold QueryImpl.ofLift
+  simp only [_root_.map_bind, bind_map_left]
+  rfl
+
+/-- A run is the interaction, then the decision answered from the input and the run's oracle
+messages, with its ambient queries sent to the ambient part of the run's oracle. The input is any
+oracle bundle, as in `OracleVerifier.run_eq`. -/
+theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
+    {s : OracleProtocol} {S : Type} {T : Path s → Type}
+    {inputs : OracleBundle} {outputs : Path s → OracleBundle}
+    {Out : Transcript oracleSig s → Type}
+    (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (x : inputs.Data)
+    (prover : Prover oracleSig ambient s Out) :
+    V.run stmt x prover = (do
+      let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
+        (prover.simulate fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q)))
+        (sampler oracleSig s fun c => liftM ((ambient + challengeSpec oracleSig s).query (.inr c)))
+      let verdict ← simulateQ
+        (fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q)) :
+          QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
+        (V.decideWith stmt _ (toView s tr) (x, oracleMessages s tr))
+      pure ⟨tr, out, verdict.map fun t =>
+        (t, (V.outputMap stmt _ (toView s tr)).f (x, oracleMessages s tr))⟩) := by
+  rw [OracleVerifier.run_eq]
+  refine bind_congr fun y => ?_
+  obtain ⟨tr, o, ⟨⟩⟩ := y
+  dsimp only
+  exact congrArg (fun d => d >>= _)
+    (OracleVerifier.simulateQ_decideWith V _ stmt _ (toView s tr)
+      (x, oracleMessages s tr)).symm
+
+section BundleAnswers
+
+variable {ι : Type} {κ : Type} {ρ : Type} {α : Type}
+  {ambient : OracleSpec ι} {chal : OracleSpec κ}
+  {bundle : OracleSpec ρ}
+
+/-- Answering bundle queries before interpretation agrees with interpreting them beside the
+restricted ambient handler, for any lawful target monad. -/
+theorem simulateQ_bundleAnswer {m : Type → Type v} [Monad m] [LawfulMonad m]
+    (H : QueryImpl (ambient + chal) m) (answer : QueryImpl bundle Id)
+    (program : OracleComp (ambient + bundle) α) :
+    simulateQ H (simulateQ (QueryImpl.addLift
+      ((fun q => liftM ((ambient + chal).query (.inl q))) :
+        QueryImpl ambient (OracleComp (ambient + chal))) answer) program) =
+      simulateQ (QueryImpl.addLift (fun q => H (.inl q)) answer) program := by
+  refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => ?_) program
+  rcases q with q | q
+  · simp
+  · exact simulateQ_pure _ _
+
+/-- Deterministic bundle answers commute with adjoining any lifted challenge handler. -/
+theorem simulateQ_addLift_bundleAnswer {m : Type → Type v} [Monad m] [LawfulMonad m]
+    {n : Type → Type v'} [MonadLiftT n m]
+    (impl : QueryImpl ambient m) (draw : QueryImpl chal n) (answer : QueryImpl bundle Id)
+    (program : OracleComp (ambient + bundle) α) :
+    simulateQ (impl.addLift draw : QueryImpl (ambient + chal) m)
+      (simulateQ (QueryImpl.addLift
+        ((fun q => liftM ((ambient + chal).query (.inl q))) :
+          QueryImpl ambient (OracleComp (ambient + chal))) answer) program) =
+      simulateQ (impl.addLift answer : QueryImpl (ambient + bundle) m) program := by
+  simpa using simulateQ_bundleAnswer (impl.addLift draw : QueryImpl (ambient + chal) m)
+    answer program
+
+end BundleAnswers
+
+end Interactive

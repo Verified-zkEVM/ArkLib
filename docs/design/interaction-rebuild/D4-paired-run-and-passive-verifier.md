@@ -24,7 +24,7 @@ Strat l who (roll a k) Out  =
 it starts with its own slot; an observer reacts to the move `x` in its next slot.
 
 **Run schedule.** The run is defined from generic `InteractionOver.run`
-(`Interaction/Basic/Interaction.lean:111`), whose leaf collector is pure; the collected leaf
+(`Interactive/Basic/Interactive.lean:111`), whose leaf collector is pure; the collected leaf
 actions are executed afterwards in the schedule's order. The run takes a schedule, and `run` is
 the focal-first instance:
 

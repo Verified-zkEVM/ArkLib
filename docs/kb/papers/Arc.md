@@ -10,7 +10,7 @@ status: investigated
 related_modules:
   - ArkLib/OracleReduction/Basic.lean
   - ArkLib/OracleReduction/Security/RoundByRound.lean
-  - ArkLib/Interaction/Security/RoundByRound.lean
+  - ArkLib/Interactive/Security/RoundByRound.lean
 ---
 
 # Arc
@@ -34,7 +34,7 @@ equivalence theorem or a claim that ARC originated every earlier use of IORs.
 - [Legacy round-by-round security](../../../ArkLib/OracleReduction/Security/RoundByRound.lean):
   state functions, knowledge state functions and their extractors, which must be compared
   separately.
-- [Interaction-layer round-by-round security](../../../ArkLib/Interaction/Security/RoundByRound.lean):
+- [Interaction-layer round-by-round security](../../../ArkLib/Interactive/Security/RoundByRound.lean):
   `KnowledgeStateFunction`, whose input and output relations may depend on the statement and the
   completed transcript.
 

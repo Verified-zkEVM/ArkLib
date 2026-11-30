@@ -9,7 +9,7 @@ layer; this page does not repeat it.
 ## Priority: replace the legacy layer
 
 ArkLib has two layers: the legacy layer (`ArkLib/OracleReduction/`) and the interaction layer,
-whose core (`ArkLib/Interaction/`) is meant to replace it.
+whose core (`ArkLib/Interactive/`) is meant to replace it.
 [README.md](README.md#two-layers) gives an overview, and
 [Limitations of the legacy layer](docs/design/legacy-layer-limitations.md) explains why the
 replacement is needed.
@@ -25,7 +25,7 @@ Developing the interaction layer is now the project's priority. The migration ha
 
 1. **Feature parity.** Give the interaction layer every framework feature that the legacy
    protocols use. Context lifting now has a counterpart
-   ([`Interaction/LiftContext.lean`](ArkLib/Interaction/LiftContext.lean); see
+   ([`Interactive/LiftContext.lean`](ArkLib/Interactive/LiftContext.lean); see
    [lift-context.md](docs/design/interaction-layer/lift-context.md)). The
    [design roadmap](docs/design/05-roadmap.md) sequences the remaining work.
 2. **Port protocols one at a time, each with a proved equivalence.** For each ported protocol,
@@ -37,16 +37,16 @@ Developing the interaction layer is now the project's priority. The migration ha
    verifier is the run of the embedded legacy verifier, as a program, and
    `Sumcheck.verifier_agrees` carries completeness, soundness, knowledge soundness and
    round-by-round soundness across that equality. No theorem relates the interaction-layer
-   `indexedVerifier` to the legacy verifier. `ArkLib/Interaction/Legacy/` embeds individual
+   `indexedVerifier` to the legacy verifier. `ArkLib/Interactive/Legacy/` embeds individual
    legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
    embedding of the legacy `OracleReduction` layer into the core exists yet. Spartan and Plonk
    are complete in the legacy layer (below); their interaction-layer versions are not yet written.
 3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
    The interaction layer's core does not import the legacy layer: `OracleInterface` and the
    generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).
-   The modules under `ArkLib/Interaction/` and `ProofSystem/Sumcheck/` that still import
+   The modules under `ArkLib/Interactive/` and `ProofSystem/Sumcheck/` that still import
    `ArkLib/OracleReduction/` compare the two layers by design: the legacy embeddings in
-   `Interaction/Legacy/` and `Interaction/LegacyAppend.lean`, and Sum-check's compatibility
+   `Interactive/Legacy/` and `Interactive/LegacyAppend.lean`, and Sum-check's compatibility
    modules, which [the Sum-check design page](docs/design/interaction-layer/sumcheck.md) lists.
 
 Until the port is complete, ArkLib makes no backward-compatibility guarantees and does not
@@ -170,12 +170,12 @@ entry says so, the specification is not claimed to be executable.
   zero tests.
 - **Fiat-Shamir**: the basic transform and its completeness under fixed tables and a lazy random
   oracle ([`OracleReduction/FiatShamir/`](ArkLib/OracleReduction/FiatShamir/)).
-- **Interaction layer** ([`ArkLib/Interaction/`](ArkLib/Interaction/)): execution,
+- **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
   state-restoration knowledge soundness for fixed-round public-coin protocols with error
   `(Q + k) * error`. No concrete protocol consumes the knowledge state functions yet, and
   randomized state restoration is in progress (below). The old generic layer
-  (`ArkLib/Interaction/Oracle/`) has been deleted; the
+  (`ArkLib/Interactive/Oracle/`) has been deleted; the
   [migration list](docs/design/interaction-layer/migration-list.md) records its replacements. The
   [interaction-layer status page](docs/design/00-current-status.md) has the details.
 - **Measured extraction**: PolyFun's game-independent measured programs and declared instruction
@@ -183,7 +183,7 @@ entry says so, the specification is not claimed to be executable.
   `VCVio.OracleComp.QueryTracking.MeasuredProgram`), their
   [knowledge-soundness adapter](ArkLib/OracleReduction/Security/Resources.lean), and native measured
   stages for knowledge state functions and state restoration
-  (`Interaction/Security/{MeasuredExtraction,StateRestorationBudget}.lean`).
+  (`Interactive/Security/{MeasuredExtraction,StateRestorationBudget}.lean`).
   Composition (`MeasuredStages.programAlong`) preserves the named extractor and sums its stage
   budgets. The
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states their accounting scope.

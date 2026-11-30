@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.LegacyEquivalence
-public import ArkLib.Interaction.Legacy.OracleSecurity
+public import ArkLib.Interactive.Legacy.OracleSecurity
 
 /-!
 # Round-by-round soundness of Sumcheck in the interaction layer
@@ -42,8 +42,8 @@ embedding's dropped ambient queries with `supportedAnswer`, an answer that `impl
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
-  OracleComp OracleSpec ProtocolSpec Interaction.Legacy
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+  OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)

@@ -27,11 +27,11 @@ Start with [`README.md`](README.md) for the project overview.
 
 - `ArkLib/Data/` - reusable math, coding theory, polynomials, and probability.
 - `ArkLibTest/` - compile-time acceptance examples and regression tests. Run them with `lake test`.
-- `ArkLib/Interaction/` - the interaction layer: interaction-tree protocols and their security
+- `ArkLib/Interactive/` - the interaction layer: interaction-tree protocols and their security
   theory. It is meant to replace the legacy layer ([`README.md`](README.md#two-layers)).
 - `ArkLib/OracleReduction/` - the legacy layer: IOR abstractions and security theory.
 - `ArkLib/ProofSystem/` - protocol formalizations built on the core.
-- `ArkLib/InteractiveProof/` - interactive-proof security using the legacy protocol representation.
+- `ArkLib/OracleReduction/InteractiveProof/` - interactive-proof security using the legacy protocol representation.
 - `ArkLib/NonInteractiveArgument/` - protocol-independent NARG games and explicit legacy adapters.
 - `ArkLib/Security/` - shared security games and private-coin operations.
 - `ArkLib/Commitments/` - commitments and opening arguments.

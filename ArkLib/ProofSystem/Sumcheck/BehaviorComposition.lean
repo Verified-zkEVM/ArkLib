@@ -13,7 +13,7 @@ public import ArkLib.ProofSystem.Sumcheck.Behavior
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ}
   {ι : Type} (ambient : OracleSpec ι) (D : Fin d → R)

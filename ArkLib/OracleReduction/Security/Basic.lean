@@ -7,7 +7,6 @@ module
 
 public import ArkLib.OracleReduction.Execution
 public import ArkLib.Security.Game
-public import ArkLib.NonInteractiveArgument.NARG
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
@@ -19,11 +18,11 @@ This file defines basic security notions for (oracle) reductions:
 
 - (Straightline) (Knowledge) Soundness
 
-- The adapter `Verifier.toNARG` from one-message verifiers to NARG verifiers
 - Simulator types for zero-knowledge
 
 Security notions are predicates on reductions and verifiers. The adaptive NARG notions are in
-`ArkLib.NonInteractiveArgument.NARG`.
+`ArkLib.NonInteractiveArgument.NARG`, and the adapters from one-message reductions to NARGs are in
+`ArkLib.OracleReduction.NARG.Adapter`.
 
 Other files in the same directory define more refined soundness notions, such as
 state-restoration, round-by-round, and rewinding soundness.
@@ -510,28 +509,6 @@ def relationKSFailEvent {StmtIn WitIn StmtOut WitOut : Type}
   | (x, some witIn, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut ∧ (x, witIn) ∉ relIn
   | (_, none, some stmtOut, witOut) => (stmtOut, witOut) ∈ relOut
   | _ => False
-/-! ## One-message NARG verifiers
-
-The adaptive NARG experiments and predicates are stated in `ArkLib.NonInteractiveArgument.NARG` on
-a plain verifier function. A legacy one-message verifier reaches them through `Verifier.toNARG`,
-and `ArkLib.InteractiveProof.Soundness` proves each NARG predicate of `V.toNARG` equal to the
-adaptive interactive predicate of `V`.
--/
-section AdaptiveNARG
-
-/-- View a one-message verifier as a NARG verifier: the NARG string is the single prover message.
--/
-def Verifier.toNARG {ι : Type} {oSpec : OracleSpec ι} {StmtIn Proof StmtOut : Type}
-    (verifier : NonInteractiveVerifier Proof oSpec StmtIn StmtOut) :
-    NARG.Verifier oSpec StmtIn Proof StmtOut :=
-  fun x π => verifier.verify x (Fin.cons π (fun i => i.elim0))
-
-@[simp]
-theorem Verifier.toNARG_apply {ι : Type} {oSpec : OracleSpec ι} {StmtIn Proof StmtOut : Type}
-    (verifier : NonInteractiveVerifier Proof oSpec StmtIn StmtOut) (x : StmtIn) (π : Proof) :
-    verifier.toNARG x π = verifier.verify x (Fin.cons π (fun i => i.elim0)) := rfl
-
-end AdaptiveNARG
 
 end Soundness
 
@@ -548,8 +525,8 @@ structure Simulator (oSpec : OracleSpec ι) (StmtIn : Type) {n : ℕ} (pSpec : P
   proverSim : StmtIn → StateT SimState (OracleComp oSpec) pSpec.FullTranscript
 
 /- Public-coin honest-verifier and adaptive NARG zero-knowledge are defined in
-`ArkLib.InteractiveProof.ZeroKnowledge` and `ArkLib.NonInteractiveArgument.ZeroKnowledge`,
-respectively. -/
+`ArkLib.OracleReduction.InteractiveProof.ZeroKnowledge` and
+`ArkLib.NonInteractiveArgument.ZeroKnowledge`, respectively. -/
 
 end ZeroKnowledge
 

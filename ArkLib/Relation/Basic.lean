@@ -16,7 +16,7 @@ Neither depends on a protocol tree or an execution strategy.
 
 @[expose] public section
 
-namespace Interaction.Oracle
+namespace Interactive.Oracle
 
 /-- Public contexts and the claim type visible in each context. -/
 structure ClaimFamily (PublicCtx : Type) : Type 1 where
@@ -61,4 +61,4 @@ def Relation.ofPredicate {PublicCtx : Type} {S : ClaimFamily PublicCtx}
   ⟨{ Witness := Witness, admissible := fun _ _ => True, rel := rel,
       rel_admissible := fun _ _ _ _ => trivial }, rfl⟩
 
-end Interaction.Oracle
+end Interactive.Oracle
