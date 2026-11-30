@@ -9,6 +9,8 @@ source_metadata: ../sources/FMN24/metadata.yml
 status: seeded
 related_modules:
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean
+  - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Combinatorics.lean
+  - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Homogeneous.lean
 ---
 
 # FMN24
@@ -35,7 +37,11 @@ the combinatorial structure `SS(S, ℓ, k)` that ArkLib formalizes.
 
 -
   [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean)
-  cites `FMN24` as the originating reference for coordinate-wise special soundness.
+  cites `FMN24` as the originating reference for coordinate-wise special soundness;
+  [`Combinatorics.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Combinatorics.lean)
+  renders its `SS(S, ℓ, k)` and
+  [`Homogeneous.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Homogeneous.lean)
+  its structure of one alphabet and one threshold per round.
 
 ## Version Notes
 

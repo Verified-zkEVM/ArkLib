@@ -6,6 +6,7 @@ Authors: aryaethn, Quang Dao
 module
 
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Layout
+public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Homogeneous
 public import Mathlib.Order.Sigma
 
 /-!
@@ -37,7 +38,7 @@ public import Mathlib.Order.Sigma
     soundness and the structure of a protocol without challenges.
   - `CWSSStructure.toBlock`: today's structure as a structure with a flat layout per round. Its
     shape is today's shape (`CWSSStructure.toBlock_toShape`), so tree soundness at the two agree
-    (`Verifier.treeSpecialSound_toBlock_iff`).
+    (`Verifier.treeSpecialSound_toBlock_iff`, in `Basic.lean`).
 
   ## Computability
 
@@ -202,46 +203,3 @@ theorem toBlock_knowledgeError [∀ i, Fintype (D.alphabet i)] :
   exact (mul_div_assoc _ _ _).symm
 
 end CWSSStructure
-
-namespace Verifier
-
-variable {ι : Type} {oSpec : OracleSpec ι}
-  {StmtIn WitIn StmtOut WitOut : Type} {pSpec : ProtocolSpec n}
-  {σ : Type} (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-
-/-- Tree special soundness at the shape of `D.toBlock` is coordinate-wise special soundness at
-`D`. -/
-theorem treeSpecialSound_toBlock_iff (D : CWSSStructure pSpec)
-    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
-    (verifier : Verifier oSpec StmtIn StmtOut pSpec) :
-    verifier.treeSpecialSound init impl D.toBlock.toShape relIn relOut ↔
-      verifier.coordinateWiseSpecialSound init impl D relIn relOut := by
-  rw [CWSSStructure.toBlock_toShape]
-  rfl
-
-/-- Tree special soundness with a named extractor at the shape of `D.toBlock` is coordinate-wise
-special soundness with that extractor at `D`. The two arities are the same, so the extractor has
-one type. -/
-theorem treeSpecialSoundWith_toBlock_iff (D : CWSSStructure pSpec)
-    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
-    (verifier : Verifier oSpec StmtIn StmtOut pSpec)
-    (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.arity) :
-    treeSpecialSoundWith init impl D.toBlock.toShape relIn relOut verifier Ext ↔
-      coordinateWiseSpecialSoundWith init impl D relIn relOut verifier Ext :=
-  ⟨fun h => treeSpecialSoundWith_congr init impl (CWSSStructure.toBlock_toShape D) HEq.rfl h,
-    fun h => treeSpecialSoundWith_congr init impl (CWSSStructure.toBlock_toShape D).symm HEq.rfl h⟩
-
-/-- The escape-threaded form of `treeSpecialSoundWith_toBlock_iff`. -/
-theorem treeSpecialSoundWithEscape_toBlock_iff (D : CWSSStructure pSpec)
-    (esc : ChallengeTree.EscapeEvent StmtIn pSpec D.arity)
-    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
-    (verifier : Verifier oSpec StmtIn StmtOut pSpec)
-    (Ext : Extractor.TreeBased StmtIn WitIn WitOut pSpec D.arity) :
-    treeSpecialSoundWithEscape init impl D.toBlock.toShape esc relIn relOut verifier Ext ↔
-      coordinateWiseSpecialSoundWithEscape init impl D esc relIn relOut verifier Ext :=
-  ⟨fun h => treeSpecialSoundWithEscape_congr init impl (CWSSStructure.toBlock_toShape D) HEq.rfl
-      HEq.rfl h,
-    fun h => treeSpecialSoundWithEscape_congr init impl (CWSSStructure.toBlock_toShape D).symm
-      HEq.rfl HEq.rfl h⟩
-
-end Verifier

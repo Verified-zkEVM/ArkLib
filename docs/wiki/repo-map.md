@@ -854,9 +854,10 @@ home_page/            site assets and assembled website root
   turns the handler's recorded-cost bound into an all-path bound when every permitted response
   equals the handler's answer.
 - Coordinate-wise special soundness ([FMN24]/[NOZ26]) lives in
-  `Security/CoordinateWiseSpecialSoundness/`: `Basic` defines the `SS(S, ℓ, k)` combinatorics
-  (`CoordEq`, `IsSpecialSoundFamily`), `CWSSStructure`, `CWSSStructure.toShape`, and both forms
-  of the soundness notion — the **named-extractor form**
+  `Security/CoordinateWiseSpecialSoundness/`: `Combinatorics` defines the `SS(S, ℓ, k)`
+  combinatorics (`CoordEq`, `IsSpecialSoundFamily`), `Homogeneous` defines `CWSSStructure` and
+  `CWSSStructure.toShape`, and `Basic` defines both forms of the soundness notion — the
+  **named-extractor form**
   `Verifier.coordinateWiseSpecialSoundWith` (the content-bearing statement; the extractor is an
   explicit parameter) and its existential closure `Verifier.coordinateWiseSpecialSound` (plumbing;
   it loses the algorithm, so advertised protocol statements use the named form) — plus their
