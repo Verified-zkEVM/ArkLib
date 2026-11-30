@@ -21,6 +21,28 @@ missing mass remains missing mass.
 The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`) contains every
 prover. It interprets ambient queries with shared state and challenges with a separate stateless
 implementation (`experiment`). The relation objects retain their explicit admissibility boundary.
+
+## How the pieces fit
+
+A security game in a paper says: run the prover against the verifier, then ask whether some event
+holds of the result. Here each part has its own definition.
+
+* `Verifier.run` (in `Execution.lean`) is one run. It returns an `Outcome`: the transcript, the
+  prover's output and the verdict, where `none` is rejection. The run is a program that still
+  makes queries to the ambient oracle and the challenge oracle.
+* `experiment` answers those queries. Ambient queries go to `impl`, which keeps a state that
+  starts from a draw of `init`. This is how a lazily sampled random oracle is modelled. Each
+  challenge goes to `challengeQueryImpl`, which draws it afresh. The result is a `ProbComp`, a
+  probabilistic program, and `𝒟[...]` is its distribution.
+* `AdversaryModel` collects the provers that a notion talks about and the outcome distribution
+  of each. The classical model has every prover, and its distribution is that of `experiment`.
+* `OutputJudgement` names the event. It reads the verdict, the prover's output statement and the
+  output witness from an outcome. `OutputJudgement.honest` is the completeness event, and
+  `OutputJudgement.valid` is the acceptance event that knowledge soundness asks the extractor to
+  explain.
+
+`Security/Completeness.lean` walks through how the paper definition of completeness becomes these
+arguments.
 -/
 
 @[expose] public section
@@ -37,7 +59,11 @@ open scoped ENNReal
 /-- A claim problem with no additional public context. Context can be included in the statement. -/
 abbrev StatementProblem (S : Type) := Problem (⟨fun _ : Unit => S⟩ : ClaimFamily Unit)
 
-/-- An adversary class and the outcome distribution it induces on each input. -/
+/-- An adversary class and the outcome distribution it induces on each input.
+
+`Adv stmt` is the type of adversaries on the input statement `stmt`; for the classical model it
+is every prover. `outcome stmt adv` is the distribution of outcomes when `adv` runs on `stmt`. It
+is a subprobability measure (`mass_le_one`): a run that fails contributes no mass. -/
 structure AdversaryModel (S Obs : Type) [MeasurableSpace Obs] where
   Adv : S → Type w
   outcome : (stmt : S) → Adv stmt → Measure Obs
@@ -87,18 +113,28 @@ def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
   proverStatement obs := readStatement obs.1 obs.2.1
   witness := readWitness
 
-/-- Acceptance together with an output pair in the declared relation. -/
+/-- The verifier accepts with an output statement `stmt`, and `stmt` with the outcome's output
+witness is in the relation `P`. Knowledge soundness (`KnowledgeSoundness.lean`) bounds the
+probability that this event holds while the extractor finds no valid input witness. -/
 def OutputJudgement.valid {Obs Ctx : Type} {T : ClaimFamily Ctx} {P : Problem T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt, P.rel (J.context obs) stmt (J.witness obs stmt h)
 
-/-- Honest acceptance also requires the two parties to agree on the output statement. -/
+/-- The completeness event: the verifier accepts with an output statement `stmt`, the prover's
+own output statement is also `stmt`, and `stmt` with the output witness is in the relation `P`.
+-/
 def OutputJudgement.honest {Obs Ctx : Type} {T : ClaimFamily Ctx} {P : Problem T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
     J.proverStatement obs = stmt ∧ P.rel (J.context obs) stmt (J.witness obs stmt h)
 
-/-- Stateful ambient interpretation with a stateless challenge handler, as in the legacy game. -/
+/-- Run `program` with its oracle queries answered, as in the legacy security game.
+
+`program` makes queries to two oracles: `ambient` and the challenge oracle `chal`. The
+experiment draws a starting state from `init`, answers each ambient query with `impl` (which may
+read and update the state), and answers each challenge with `challengeQueryImpl`, which keeps
+no state. The result is a probabilistic program whose distribution is the game's outcome
+distribution. -/
 def experiment {ι κ σ α : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (challengeQueryImpl : QueryImpl chal ProbComp) (program : OracleComp (ambient + chal) α) :
@@ -122,7 +158,11 @@ def challengeQueryImpl {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     (s : FreeM P PUnit) [∀ c, SampleableType (challengeSpec l s c)] :
     QueryImpl (challengeSpec l s) ProbComp := fun c => $ᵗ (challengeSpec l s c)
 
-/-- The default classical model contains every focal prover over the ambient oracle interface. -/
+/-- The classical model of a verifier `V`: every prover of the protocol is an adversary, and the
+outcome distribution of a prover is that of `V.run` in `experiment`.
+
+A prover here may query the ambient oracle. It has no other randomness unless `ambient` provides
+one, for example a coin oracle. -/
 noncomputable def Verifier.classicalModel {ι σ : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     [MeasurableSpace (Outcome plainSig s Out T)]
