@@ -1923,105 +1923,80 @@ noncomputable def restVerifier
     (restPSpec domain num_sumcheck_rounds num_queries) :=
     letI Pythia := Oracle oSpec domain num_sumcheck_rounds num_queries
     {
-      verify statement challenges := do
-        /-
-          2. Check main loop: For i = 1, ..., M - 1:
-        -/
-        /-
-          top level function params:
-          domain - `L` with `2^log_order` points
-          num_vars - `m`, the number of variables of `f_hat`
-          num_sumcheck_rounds - `k`, the folding factor
-          num_queries - `t` (look into this)
+      verify statement challenges :=
+    /-
+        2. Check main loop: For i = 1, ..., M - 1:
+      -/
+      let (whirStatement, sumcheckStatement) := statement
+      let f_sub_i_sub_one : domain → Pythia _ := Oracle.codeWord
 
-          this function params:
-          statement = whirStuff × sumcheckStuff
-          whirStuff = `σ` (target value) and `w_hat` (the weights)
-          sumcheckStuff = `α` - challenges, and the 'new' target `h_hatₖ(αₖ)`
+      /-
+        a) Let gᵢ₋₁ := Fold(fᵢ₋₁, αᵢ₋₁).
+      -/
+      let g :=
+        foldAtPointRec
+          f_sub_i_sub_one -- fᵢ₋₁
+          num_sumcheck_rounds -- k
+          sumcheckStatement.challenges -- αᵢ₋₁
 
-          challenges
-            - 0 - foldedFunction
-            - 1 - outOfDomainSample
-            - 2 - outOfDomainAnswer
-            - 3 - shiftQueriesAndCombinationRandomness
-                - `Fin num_queries → ↥(Domain.CosetFftDomain.toFinset (Domain.CosetFftDomain.subdomain domain ↑num_sumcheck_rounds))`
-                - ???? (of type `F`) - combination randomness?
-
-          from monad:
-            Query :=
-            - not sure yet
-            | ⟨0, _⟩ => domain.subdomain 1 → F
-            - a unit?
-            | ⟨2, _⟩ => Unit → F
-
-          - `f`
-          `| .CodeWord => OracleStatement domain num_vars .CodeWord`
-          - `f_hat`
-          `| .CodeWordPolynomial => OracleStatement domain num_vars .CodeWordPolynomial`
-          - `h_k`
-          `| .SumcheckResult => F⦃≤ 2⦄[X]`
-          - is this `α` from challenges?
-          `| .SumcheckChallenges => Fin num_sumcheck_rounds → F`
-
-        -/
-        let (whirStatement, sumcheckStatement) := statement
-        let f_sub_i_sub_one : domain → Pythia _ := Oracle.codeWord
-
-        /-
-          a) Let gᵢ₋₁ := Fold(fᵢ₋₁, αᵢ₋₁).
-        -/
-        let g :=
-          foldAtPointRec
-            f_sub_i_sub_one -- fᵢ₋₁
-            num_sumcheck_rounds -- k
-            sumcheckStatement.challenges -- αᵢ₋₁
-
-        /-
-          b) ... appropriate locations.
-          NB: Technically, the appropriate locations are `fx ← f x` and `f (-x)` in `foldAtPoint`.
-        -/
-        let shiftPoints := Challenges.shiftQueries challenges
-
+      /-
+        b) ... appropriate locations.
+        NB: Technically, the appropriate locations are `fx ← f x` and `f (-x)` in `foldAtPoint`.
+      -/
+      let shiftPoints := Challenges.shiftQueries challenges
+      do
         /-
           Compute the points {gᵢ₋₁(zᵢ,ⱼ)}ⱼ∈[tᵢ₋₁] by querying fᵢ₋₁
         -/
         let gMapShiftpoints ← (Vector.finRange num_queries).mapM fun j ↦ g (shiftPoints j)
 
-        /-
-          c) Check that
-          `∑_{b ∈ {0,1}} ĥᵢ,₁(b) =` ???????????????????? (is the guard somewhere down the line,
-          and we just set target to be the new round which then gets checked?)
-          `ĥᵢ₋₁,ₖᵢ₋₁(αᵢ₋₁,ₖᵢ₋₁) + γᵢ · yᵢ,₀ + ∑_{j=1}^{tᵢ₋₁} γᵢ^{j+1} · gᵢ₋₁(zᵢ,ⱼ)`
-        -/
-
-        /-
-          `ĥᵢ₋₁,ₖᵢ₋₁(αᵢ₋₁,ₖᵢ₋₁)`
-
-          Is this the same as getting the challenges, projecting the last challenge `αᵢ₋₁,ₖᵢ₋₁`
-          and then querying `Oracle.sumcheckResult` - `ĥᵢ₋₁,ₖᵢ₋₁`?
-        -/
-        let firstSummand := sumcheckStatement.target
-
-        /-
-          `γᵢ · yᵢ,₀`
-        -/
         let γᵢ : F := Challenges.combinationRandomness challenges
         let yᵢ₀ : F ← (Oracle.outOfDomainAnswer : Pythia _)
-        let secondSummand := γᵢ * yᵢ₀
 
-        /-
-          `∑_{j=1}^{tᵢ₋₁} γᵢ^{j+1} · gᵢ₋₁(zᵢ,ⱼ)`
-        -/
-        let thirdSummand : F :=
-          ∑ j : Fin num_queries, γᵢ ^ (j.1 + 1) * gMapShiftpoints.get j
+
+        let αs : Fin num_sumcheck_rounds → F := sumcheckStatement.challenges
+        let αs_poly : Fin num_sumcheck_rounds → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
+          fun i => MvPolynomial.C (αs i)
+        let w_hat_vars : Fin (num_vars + 1) → _ := Fin.cases
+          (MvPolynomial.X 0)
+          (fun (x : Fin num_vars) => if h: x.val < num_sumcheck_rounds
+            then αs_poly ⟨x.val, h⟩
+            else  MvPolynomial.X (Fin.mk (x.val - num_sumcheck_rounds + 1) (by grind))
+          )
+        let w_hat : F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
+          MvPolynomial.eval₂ MvPolynomial.C w_hat_vars whirStatement.weightPolynomial.val
+        let z0 := challenges restPSpec.outOfDomainSample
+        let zs : Fin (num_queries + 1) → F :=
+          Fin.cases z0 (shiftPoints ·)
+        let γ_poly : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := MvPolynomial.C γᵢ
+
+        let eq
+          : Fin (num_queries + 1 ) → F[X Fin (num_vars - num_sumcheck_rounds + 1)]
+        := fun i =>
+          ∏ (j : Fin (num_vars - num_sumcheck_rounds)), (
+            let b := (MvPolynomial.C ((zs i)^(2^j.val)))
+            let z := (MvPolynomial.X j.succ)
+            b*z + (1 - b) * (1 - z)
+          )
+
+        let sum : F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
+          ∑ (i: Fin (num_queries + 1)), γ_poly^(i.val + 1) * eq i
+        let w_hat' : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := w_hat + MvPolynomial.X 0 * sum
 
         return {
           /-
-            Where's the guard? I am just doing a Lobachevsky on the `newTarget` from the old code.
-            I have no confidence this is right.
+            `ĥᵢ₋₁,ₖᵢ₋₁(αᵢ₋₁,ₖᵢ₋₁) + γᵢ · yᵢ,₀ + ∑_{j=1}^{tᵢ₋₁} γᵢ^{j+1} · gᵢ₋₁(zᵢ,ⱼ)`
           -/
-          target := firstSummand + secondSummand + thirdSummand
-          weightPolynomial := _
+          target :=
+            sumcheckStatement.target +
+            γᵢ * yᵢ₀ +
+            ∑ j : Fin num_queries, γᵢ ^ (j.1 + 1) * gMapShiftpoints.get j
+          weightPolynomial :=
+            ⟨
+              w_hat',
+              whirWeightPolynomial_mem_restrictDegree_one _ whirStatement.weightPolynomial.2
+                αs (fun i j => zs i ^ 2 ^ j.val) γᵢ
+            ⟩
         }
 
         -- let sumcheck_statement := statement.2

@@ -25,6 +25,11 @@ def subdomainRec
   | 0         => domain
   | round + 1 => (subdomainRec domain round).subdomain 1
 
+def subdomainRec'
+  (domain : Domain.SmoothCosetFftDomain log_order F) (round : ℕ) (num_sumcheck_rounds : ℕ → ℕ) :
+    Domain.SmoothCosetFftDomain (subdomainRec_aux log_order (∑ i : Fin round, num_sumcheck_rounds i.1)) F
+  := subdomainRec domain (∑ i : Fin round, num_sumcheck_rounds i.1)
+
 @[simp, grind =]
 lemma subdomainRec_zero {domain : Domain.SmoothCosetFftDomain log_order F} :
    subdomainRec domain 0 = domain := rfl
@@ -90,8 +95,9 @@ abbrev OracleStatementRound
   [DecidableEq F]
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (round : Fin num_rounds)
+  (num_sumcheck_rounds : ℕ → ℕ)
   (idx : OracleIdxPre) : Type :=
-  OracleStatementPre (subdomainRec domain round.val) idx
+  OracleStatementPre (subdomainRec' domain round.val num_sumcheck_rounds) idx
 
 abbrev WitnessRound
   (F : Type) [Field F]
@@ -170,12 +176,12 @@ lemma statementRound_eq_dom :
   unfold StatementRound StatementRoundDom
   rw [numVarsRec_const_eq]
 
-lemma oracleStatementRound_eq_dom [DecidableEq F] :
-  OracleStatementRound domain round idx =
-  OracleStatementRoundDom domain round idx := by
-  unfold OracleStatementRound OracleStatementRoundDom
-  rw! (castMode := .all) [subdomainRec_heq_subdomain, subdomainRec_aux_eq]
-  rfl
+-- lemma oracleStatementRound_eq_dom [DecidableEq F] :
+--   OracleStatementRound domain round idx =
+--   OracleStatementRoundDom domain round idx := by
+--   unfold OracleStatementRound OracleStatementRoundDom
+--   rw! (castMode := .all) [subdomainRec_heq_subdomain, subdomainRec_aux_eq]
+--   rfl
 
 lemma witnessRound_eq_dom :
   WitnessRound F num_vars (fun _ ↦ num_sumcheck_rounds) round =
@@ -285,16 +291,16 @@ noncomputable def ReductionRound
   OracleReduction
     (oSpec    := oSpec)
     (StmtIn   := StatementRound F num_vars params.num_sumcheck_rounds round.castSucc)
-    (OStmtIn  := OracleStatementRound domain round.castSucc)
+    (OStmtIn  := OracleStatementRound domain round.castSucc params.num_sumcheck_rounds)
     (WitIn    := WitnessRound F num_vars params.num_sumcheck_rounds round.castSucc)
     (StmtOut  := StatementRound F num_vars params.num_sumcheck_rounds round.succ)
-    (OStmtOut := OracleStatementRound domain round.succ)
+    (OStmtOut := OracleStatementRound domain round.succ params.num_sumcheck_rounds)
     (WitOut   := WitnessRound F num_vars params.num_sumcheck_rounds round.succ)
     (pSpec    := pSpecDefeqViable domain num_vars params.num_sumcheck_rounds num_queries round
                    (params.num_sumcheck_rounds_lt (round := round.castSucc))) := by
   convert (oracleReduction
     oSpec
-    (subdomainRec domain round)
+    (subdomainRec' domain round params.num_sumcheck_rounds )
     (numVarsRec num_vars params.num_sumcheck_rounds round)
     ⟨params.num_sumcheck_rounds round, params.num_sumcheck_rounds_lt (round := round.castSucc)⟩
     (by simpa [Fin.lt_def] using params.num_sumcheck_rounds_pos round round.isLt.le)
@@ -308,6 +314,17 @@ noncomputable def ReductionRound
     OracleStatementPre
       (Domain.CosetFftDomain.subdomain (subdomainRec domain ↑round) ↑⟨params.num_sumcheck_rounds ↑round, ⋯⟩)
     -/
+    unfold OracleStatementRound -- subdomainRec
+    ext i
+    unfold subdomainRec'
+    simp
+    rw?
+    -- have bla :=
+    -- congr 1
+    -- conv_lhs =>
+    --   skip
+    --   unfold subdomainRec_aux
+    -- simp
     rfl
   · rfl
   · rfl
@@ -602,6 +619,7 @@ noncomputable def verifierFinal
               (fun y => pure (some y)))
             else pure 0
         return ProximityGap.iteratedFoldWord ω values.get k αs ((ω.subdomain k).log z))
+    -- Decision phase - 3) a)
     guard (∀ ℓ : Fin repetition_param,
       MvPolynomial.eval (fun j => ((rs ℓ : F)) ^ (2 ^ j.val)) f_hat_M.val = gs.get ℓ)
     let w_hat_sum : F := ∑ b : Fin (remaining_vars - k) → Fin 2,
@@ -612,6 +630,7 @@ noncomputable def verifierFinal
           then αs ⟨v.val, h⟩
           else b ⟨v.val - k, by omega⟩))
         s.1.weightPolynomial.val
+    -- Decision phase - 3) c)
     guard (w_hat_sum = s.2.target)
     return s
   outputOracle := Sum.inl {
@@ -722,7 +741,7 @@ theorem nooope
   reductionFinalFull oSpec domain params num_queries repetition_param =
   reductionFinalFull oSpec domain params num_queries repetition_param := rfl
 
-#print axioms nooope -- We have a sorry `:sweat_smile:`
+#print axioms reductionFinalFull -- We have a sorry `:sweat_smile:`
 
 
 -- NOTE: `preSumcheckReduction` is actually the one we need for the step `p. 33 step 3.`
