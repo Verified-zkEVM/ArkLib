@@ -82,7 +82,7 @@ def toReduction (R : Reduction ambient s StmtIn WitIn StmtOut Out) :
 
 /-- The readable form of a library reduction. -/
 def ofReduction (R : Interactive.Reduction ambient s StmtIn WitIn StmtOut
-      (fun tr => Out (Transcript.ofTranscript tr))) :
+    (fun tr => Out (Transcript.ofTranscript tr))) :
     Reduction ambient s StmtIn WitIn StmtOut Out where
   prover stmt wit := cast (prover_eq ambient s Out).symm (R.prover stmt wit)
   verifier := Verifier.ofVerifier R.verifier
