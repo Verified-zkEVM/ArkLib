@@ -13,11 +13,10 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.FreshQuery
 
 State restoration models what a prover can do once the challenges come from a hash function, as
 in the Fiat–Shamir transform. The prover can query the hash at any partial transcript. It can
-therefore rewind the verifier to an earlier round and try a new message. The papers' theorem is that round-by-round
-knowledge soundness with error `ε` per round gives knowledge soundness against such a prover with
-error `(Q + k) · ε`, for `Q` hash queries and `k` rounds
-(`StateRestoration/KnowledgeSoundness.lean`).
-This file defines the experiment.
+therefore rewind the verifier to an earlier round and try a new message. The papers' theorem is
+that round-by-round knowledge soundness with error `ε` per round gives knowledge soundness against
+such a prover with error `(Q + k) · ε`, for `Q` hash queries and `k` rounds
+(`StateRestoration/KnowledgeSoundness.lean`). This file defines the experiment.
 
 ## The game
 
