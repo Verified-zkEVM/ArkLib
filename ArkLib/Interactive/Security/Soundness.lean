@@ -10,11 +10,38 @@ public import ArkLib.Interactive.Security.Model
 /-!
 # Soundness
 
-For every admissible false input and every adversary in the model, acceptance of an output in
-the output language has bounded probability. Rejected runs and missing probability mass are
-both excluded from this event, without identifying them in the outcome distribution.
-For a general model the bound uses the measure's outer extension; the classical wrapper
-uses discrete outcomes, so every event is measurable.
+Soundness is a property of the verifier alone: no prover, honest or not, should convince it of a
+false statement. In the papers, a verifier `V` is sound for languages `L_in`, `L_out` with error
+`ε` if for every `x ∉ L_in` and every prover `P*`,
+```text
+Pr[ V accepts with an output statement x' ∈ L_out ]  ≤  ε.
+```
+For a proof, `L_out` contains every output, and the event is just "V accepts". The legacy layer
+states the same thing as `Verifier.soundness` in `ArkLib/OracleReduction/Security/Basic.lean`.
+
+## From the paper to the Lean definition
+
+* **Languages.** `input : StatementProblem S` and `output : Problem T` are relations
+  (`Relation/Basic.lean`). Their languages `input.language () x` and `output.language ctx t`
+  say that some witness exists. A false input is `¬ input.language () stmt`.
+* **Admissibility.** `input.admissible () stmt` is a promise on the input, such as a degree
+  bound. Soundness quantifies only over admissible false inputs. A promise-free relation
+  (`Relation`, whose promise is always true) gives the paper's statement.
+* **The provers.** `P*` ranges over `M.Adv stmt` for an `AdversaryModel` `M`
+  (`Security/Model.lean`). In the classical model this is every prover strategy, with any
+  private state. `Verifier.soundness` also quantifies over the prover's output type.
+* **The event.** `verdict obs = some t ∧ output.language (context obs) t`. A rejected run has
+  verdict `none` and a failed run has no mass, so neither counts as acceptance.
+* **The bound.** `M.outcome stmt adv event ≤ ε`. For a general model this is the outer measure
+  of the event, so the event need not be measurable.
+
+`soundness` states this over any adversary model. `Verifier.soundness` and
+`OracleVerifier.soundness` plug in the classical model. `soundnessUsing` and `soundnessWith`
+state the same bound for another interpretation of the oracle queries, and
+`soundness_iff_soundnessUsing` shows the two forms agree for the classical one.
+
+The file ends with `validAcceptance`, the event "the verifier may accept this completed
+transcript with a valid output". The round-by-round notions use it at the leaves.
 -/
 
 @[expose] public section
@@ -25,11 +52,12 @@ namespace Interactive
 open PFunctor FreeM OracleComp Oracle
 open scoped ENNReal
 
-/-- Soundness against all adversaries in a model, within the input admissibility promise.
+/-- Soundness over an adversary model: for every admissible false input `stmt` and every
+adversary `adv`, the probability that the run accepts with a true output claim is at most `ε`.
 
-The verdict's claim type may depend on a public context read from the outcome, such as the
-shape path of the run; the output language is judged at that context.
--/
+`verdict obs` is the verifier's output claim in the outcome `obs`, or `none` on rejection. Its
+type may depend on a public part of the outcome, `context obs`, such as the shape path of the
+run. The output language is judged at that context. -/
 def soundness {S Obs Ctx : Type} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : StatementProblem S) (output : Problem T)
     (context : Obs → Ctx) (verdict : (obs : Obs) → Option (T.Claim (context obs)))
@@ -39,8 +67,13 @@ def soundness {S Obs Ctx : Type} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
       M.outcome stmt adv
         {obs | ∃ t, verdict obs = some t ∧ output.language (context obs) t} ≤ ε
 
-/-- Soundness of a plain run interpreted in an arbitrary distribution monad.
-Ambient failure contributes no mass to the accepting event. -/
+/-- Soundness of a plain verifier, with the run interpreted by `run` in any monad `m` that has a
+probability semantics.
+
+For every prover output type `Out`, every admissible false `stmt` and every prover `p`, the run
+`V.run stmt p` accepts with an output in the language with probability at most `ε`. A run that
+fails in `m` adds no mass to this event. `Verifier.soundness` is the case where `run` is the
+classical `experiment`. -/
 def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
@@ -53,7 +86,7 @@ def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m
       Pr{let obs ← run (V.run stmt p)}[
         ∃ t, obs.2.2 = some t ∧ output.language (Transcript.path obs.1) t] ≤ ε
 
-/-- Interpret the whole run with a query handler. -/
+/-- `Verifier.soundnessUsing` with the run's oracle queries answered by `handler`. -/
 abbrev Verifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
@@ -62,7 +95,9 @@ abbrev Verifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics
     (input : StatementProblem S) (output : PathProblem s T) (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing (simulateQ handler) input output ε
 
-/-- A plain decision has positive probability of accepting an output in the language. -/
+/-- At the completed transcript `tr`, the verifier's decision accepts with an output in
+`langOut` with positive probability. `impl` answers the ambient queries in `m` and `run` maps
+`m` into a monad with a probability semantics. -/
 def Verifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
     [Monad m] [Monad n] [EvalDistSemantics n]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
@@ -74,7 +109,8 @@ def Verifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
       (V.decide stmt tr.path (toPlainView s tr)).run)}[
         ∃ t, v = some t ∧ langOut tr.path t]
 
-/-- Interpret the decision without an additional execution map. -/
+/-- `Verifier.validAcceptanceUsing` when `impl` already lands in a monad with a probability
+semantics. -/
 def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
@@ -83,9 +119,11 @@ def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemant
     (stmt : S) (tr : Transcript plainSig s) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) langOut stmt tr
 
-/-- Soundness of an oracle run interpreted in an arbitrary distribution monad, with the output
-oracle data read from the verifier's output map. The input is any oracle bundle, as in
-`OracleVerifier.run`. An indexed family of oracles enters as `OracleBundle.ofIndexed A O`. -/
+/-- `Verifier.soundnessUsing` for an oracle verifier. Two things change. The input is a pair
+`(x, d)` of a statement and the data of the input oracles, so `input` is a problem on
+`S × inputs.Data`. The output claim is the verifier's output statement together with the data
+of its output oracles, read from the verifier's output map. An indexed family of input oracles
+enters as `OracleBundle.ofIndexed A O`. -/
 def OracleVerifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {T : Path s → Type} {inputs : OracleBundle}
@@ -101,7 +139,7 @@ def OracleVerifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSeman
       Pr{let obs ← run (V.run stmt.1 stmt.2 p)}[
         ∃ t, obs.2.2 = some t ∧ output.language (Transcript.path obs.1) t] ≤ ε
 
-/-- Interpret the whole run with a query handler. -/
+/-- `OracleVerifier.soundnessUsing` with the run's oracle queries answered by `handler`. -/
 abbrev OracleVerifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {T : Path s → Type} {inputs : OracleBundle}
@@ -113,8 +151,9 @@ abbrev OracleVerifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSem
     (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing (simulateQ handler) input output ε
 
-/-- An oracle decision has positive probability of accepting an output in the language,
-using the input data and the transcript's oracle messages to answer bundle queries. -/
+/-- `Verifier.validAcceptanceUsing` for an oracle verifier. Its queries to the input oracles
+and to the prover's oracle messages are answered from the input data `stmt.2` and the messages
+in `tr`. The event judges the output statement together with its output oracle data. -/
 def OracleVerifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
     [Monad m] [Monad n] [EvalDistSemantics n]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
@@ -134,7 +173,8 @@ def OracleVerifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type
   0 < Pr{let v ← run (simulateQ handler (V.decide stmt.1 p view).run)}[
     ∃ t, v = some t ∧ langOut p (t, (V.outputMap stmt.1 p view).f pathData)]
 
-/-- Interpret the decision without an additional execution map. -/
+/-- `OracleVerifier.validAcceptanceUsing` when `impl` already lands in a monad with a
+probability semantics. -/
 def OracleVerifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {T : Path s → Type} {inputs : OracleBundle}
@@ -145,8 +185,11 @@ def OracleVerifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDist
     (tr : Transcript oracleSig s) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) langOut stmt tr
 
-/-- Classical soundness uses the full class of focal strategies, including private continuations.
-The output language is indexed by the shape path of the run. -/
+/-- Soundness of a plain verifier against every prover. This is the definition to read first.
+
+`init` draws the initial state of the ambient oracles, `impl` answers their queries, and
+`challenges` draws the challenges. The adversary is any prover, with any output type `Out` and
+any private state. The output language is judged at the shape path of the run. -/
 abbrev Verifier.soundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T) (init : ProbComp σ)
@@ -158,7 +201,7 @@ abbrev Verifier.soundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
   Interactive.soundness (V.classicalModel (Out := Out) init impl challenges) input output
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
-/-- Classical soundness specializes the whole-computation experiment interface. -/
+/-- `Verifier.soundness` is `Verifier.soundnessUsing` with the classical `experiment`. -/
 theorem Verifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T) (init : ProbComp σ)
@@ -182,8 +225,9 @@ theorem Verifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type} {ambient
   rw [prEvent_eq_evalDist_of_discrete]
   rfl
 
-/-- Classical oracle soundness uses the full class of focal strategies over the oracle protocol,
-with the input oracle data supplied to the run. -/
+/-- Soundness of an oracle verifier against every prover. The input is a pair `(x, d)` of a
+statement and the data of the input oracles, and the output claim includes the data of the
+output oracles. Otherwise it is `Verifier.soundness`. -/
 abbrev OracleVerifier.soundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
@@ -198,7 +242,8 @@ abbrev OracleVerifier.soundness {ι σ : Type} {S : Type} {ambient : OracleSpec 
   Interactive.soundness (V.classicalModel (Out := Out) init impl challenges) input output
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
-/-- Classical soundness specializes the whole-computation experiment interface. -/
+/-- `OracleVerifier.soundness` is `OracleVerifier.soundnessUsing` with the classical
+`experiment`. -/
 theorem OracleVerifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
@@ -227,15 +272,17 @@ theorem OracleVerifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type}
 
 /-! ### Valid acceptance at a completed transcript
 
-The round-by-round notions judge a completed transcript by whether the verifier may accept it with
-a valid output. `Verifier.validAcceptance` and `OracleVerifier.validAcceptance` state this event
-for the classical stateful interpretation of the ambient oracles. -/
+Round-by-round soundness looks at a completed transcript and asks whether the verifier may
+accept it with a valid output. `Verifier.validAcceptance` and `OracleVerifier.validAcceptance`
+state this event when the ambient oracles keep a state of type `σ`. -/
 
 open Interaction Interaction.TwoParty.Lens MeasureTheory
 
-/-- Valid plain acceptance from some ambient state at the fixed complete transcript.
-Leaf obligations therefore cover state changes made during the interaction. The event is a
-predicate on the output statement type at the transcript's shape path. -/
+/-- The verifier may accept the completed transcript `tr` with an output satisfying `event`.
+
+"May" means: for some ambient state, the decision accepts with such an output with positive
+probability. The state is existential because the interaction before the decision may have left
+the ambient oracles in any state. -/
 def Verifier.validAcceptance {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type} (V : Verifier ambient s S T)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : S) (tr : Transcript plainSig s)
@@ -245,7 +292,8 @@ def Verifier.validAcceptance {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     (V.decide stmt (Transcript.path tr) (toPlainView s tr)).run).run' state :
       ProbComp (Option (T tr.path)))] {v | ∃ t, v = some t ∧ event t}
 
-/-- Positive acceptance is a supported accepted result, including its final ambient state. -/
+/-- `validAcceptance` holds exactly when, from some ambient state, an accepting result with a
+valid output lies in the support of the decision. -/
 theorem Verifier.validAcceptance_iff_support {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type} (V : Verifier ambient s S T)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -265,7 +313,7 @@ theorem Verifier.validAcceptance_iff_support {ι σ : Type} {S : Type}
   · rintro ⟨state, t, final, hr, ht⟩
     exact ⟨state, some t, ⟨(some t, final), hr, rfl⟩, t, rfl, ht⟩
 
-/-- Classical acceptance quantifies over the possible ambient states at the end of the run. -/
+/-- `validAcceptance` is `validAcceptanceUsing` run from some ambient state. -/
 theorem Verifier.validAcceptance_iff_validAcceptanceUsing {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type} (V : Verifier ambient s S T)
@@ -284,9 +332,9 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol
   {T : Path s → Type} {inputs : OracleBundle}
   {outputs : Path s → OracleBundle}
 
-/-- Oracle acceptance from a possible ambient state at the end of the run, with actual input and
-path oracle messages. The event is a predicate on the output statement and oracle data at the
-transcript's shape path. -/
+/-- `Verifier.validAcceptance` for an oracle verifier. The decision's oracle queries are
+answered from the input data `stmt.2` and the oracle messages in `tr`, and `event` judges the
+output statement together with its output oracle data. -/
 def validAcceptance (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : S × inputs.Data) (tr : Transcript oracleSig s)
@@ -301,7 +349,8 @@ def validAcceptance (V : OracleVerifier ambient s S T inputs outputs)
   ∃ state : σ, 0 < 𝒟[(simulateQ handler (V.decide stmt.1 p view).run).run' state]
       {v | ∃ t, v = some t ∧ event (t, (V.outputMap stmt.1 p view).f pathData)}
 
-/-- Positive oracle acceptance has a supported accepted result and a final ambient state. -/
+/-- `validAcceptance` holds exactly when, from some ambient state, an accepting result with a
+valid output lies in the support of the decision. -/
 theorem validAcceptance_iff_support (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : S × inputs.Data) (tr : Transcript oracleSig s)
@@ -322,7 +371,7 @@ theorem validAcceptance_iff_support (V : OracleVerifier ambient s S T inputs out
   · rintro ⟨state, t, final, hr, ht⟩
     exact ⟨state, some t, ⟨(some t, final), hr, rfl⟩, t, rfl, ht⟩
 
-/-- Classical acceptance quantifies over the possible ambient states at the end of the run. -/
+/-- `validAcceptance` is `validAcceptanceUsing` run from some ambient state. -/
 theorem validAcceptance_iff_validAcceptanceUsing
     (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))

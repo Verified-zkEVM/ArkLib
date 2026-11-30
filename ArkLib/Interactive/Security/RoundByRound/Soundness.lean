@@ -11,17 +11,45 @@ public import ArkLib.Interactive.Security.Soundness
 /-!
 # Round-by-round soundness
 
-Round-by-round soundness is a property of a verifier. A state function (`StateFunction`) assigns
-a truth value to every prefix of a run. It is false at a false input, stays false across the
-prover's moves, and rules out valid acceptance at a false leaf. At each receiver prefix where the
-state is false, the challenge makes it true with probability at most that challenge node's error.
+Round-by-round soundness is a property of the verifier. It bounds the cheating probability one
+challenge at a time instead of over the whole run. Following [CCHLRRW19], `V` is round-by-round
+sound with errors `ε_i` if there is a state function `State(x, τ)` on inputs and partial
+transcripts such that, for every `x ∉ L`:
+```text
+1. State(x, ∅) is false.
+2. If State(x, τ) is false, then for every prover message a,
+     Pr_c[ State(x, τ ‖ a ‖ c) is true ]  ≤  ε_i      (c the i-th challenge).
+3. If τ is complete and State(x, τ) is false, V rejects τ.
+```
+A cheating prover must turn a false state true at some challenge, so soundness error is at most
+the sum of the `ε_i` (`Implications/RoundByRound.lean`).
 
-`rbrSoundness` states this for any signature lens. `Verifier.rbrSoundness` and
-`OracleVerifier.rbrSoundness` take the verifier's valid acceptance (`Verifier.validAcceptance`) as
-the leaf event. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
-soundness.
+## From the paper to the Lean definition
+
+* **Partial transcripts.** A protocol may branch on the prover's messages, so the Lean
+  definition indexes positions by a cursor `sp : Cursor.Spine s t` into the protocol `s`, and a
+  partial transcript at it is `history : PartialTranscriptAt l sp` (`RoundByRound/Prefix.lean`).
+* **The state function.** `StateFunction.toFun sp history stmt` is `State(x, τ)`. Its three
+  fields are the three obligations, stated for every input:
+  * `root`: an admissible input whose state at the root is true is in the language.
+  * `send`: a false state stays false after any prover message. In the paper this is folded into
+    condition 2, where the prover's message comes before the challenge.
+  * `leaf`: at a complete transcript with a false state, the verifier does not accept.
+* **The bound.** `rbrSoundness` asks for one state function with this bound: for a false input,
+  at every receiver cursor and history, the challenge `x` drawn by `sampleAt` turns a false
+  state true with probability at most the error `ε` of that challenge node.
+* **Acceptance.** `accepts stmt tr` is the leaf event. `Verifier.rbrSoundness` and
+  `OracleVerifier.rbrSoundness` take it to be `validAcceptance` (`Security/Soundness.lean`) with
+  the output language, so condition 3 says the verifier cannot accept with a true output claim.
+
+Unlike `soundness`, there is no adversary model: the bound holds at every partial transcript,
+so it holds against every prover.
+
+## References
+
+* [Canetti, R., Chen, Y., Holmgren, J., Lombardi, A., Rothblum, G. N., Rothblum, R. D., and
+    Wichs, D., *Fiat-Shamir: from practice to theory*][CCHLRRW19]
 -/
-
 @[expose] public section
 
 universe uA vDraw
@@ -35,19 +63,28 @@ open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
 
-/-- A state predicate on every full prefix, with root, sender and leaf obligations. -/
+/-- A state function: a predicate on the input statement at every partial transcript, with
+the three obligations of round-by-round soundness. The challenge obligation is in
+`rbrSoundness`. -/
 structure StateFunction (s : FreeM P Unit) (S : Type)
     (admissible language : S → Prop) (accepts : S → Transcript l s → Prop) where
+  /-- `State(x, τ)` at the cursor `sp` with partial transcript `τ`. -/
   toFun : ∀ {t}, (sp : Cursor.Spine s t) → PartialTranscriptAt l sp → S → Prop
+  /-- An admissible input with a true state at the root is in the language. -/
   root : ∀ stmt, admissible stmt → toFun (.root s) ⟨⟩ stmt → language stmt
+  /-- A prover message keeps a false state false. -/
   send : ∀ {a next} (sp : Cursor.Spine s (.liftBind a next)) history stmt,
     owner l a = .sender → ¬ toFun sp history stmt → ∀ x,
       ¬ toFun (sp.comp (.down (l.toFunB a x) (.root _)))
         (PartialTranscriptAt.snoc l sp history x) stmt
+  /-- The verifier does not accept a complete transcript with a false state. -/
   leaf : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) history stmt,
     ¬ toFun sp history stmt → ¬ accepts stmt (PartialTranscriptAt.complete l sp history)
 
-/-- Worst-case-per-prefix round-by-round soundness; there is no adversary-model argument. -/
+/-- Round-by-round soundness for any signature lens `l`. Some state function `F` satisfies the
+challenge bound. Take an admissible false input, a receiver cursor `sp` and a history at it.
+Then the challenge drawn from `draw` turns a false `F` true with probability at most
+`ε (spineChallenge l sp h)`. -/
 def rbrSoundness {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     {S : Type} (s : FreeM P Unit)
     (admissible language : S → Prop) (accepts : S → Transcript l s → Prop)
@@ -62,8 +99,11 @@ def rbrSoundness {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
         F.toFun (sp.comp (.down (l.toFunB a x) (.root _)))
           (PartialTranscriptAt.snoc l sp history x) stmt} ≤ ε (spineChallenge l sp h)
 
-/-- The plain verifier's default round-by-round soundness form. The output language is indexed
-by the shape path and judged at the transcript's path. -/
+/-- Round-by-round soundness of a plain verifier. This is the definition to read first.
+
+The leaf event is `V.validAcceptance`: from some ambient state, the verifier accepts the
+completed transcript with an output in the language at its shape path. `draw` draws the
+challenges and `impl` answers the verifier's ambient queries. -/
 abbrev Verifier.rbrSoundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type} (V : Verifier ambient s S T)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -79,8 +119,8 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol
   {T : Path s → Type} {inputs : OracleBundle}
   {outputs : Path s → OracleBundle}
 
-/-- Worst-case-per-prefix oracle soundness with the full input admissibility boundary. The
-output language is indexed by the shape path and judged at the transcript's path. -/
+/-- Round-by-round soundness of an oracle verifier. The input is a pair `(x, d)` with the input
+oracle data, and the leaf event is `OracleVerifier.validAcceptance`. -/
 abbrev rbrSoundness (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (input : StatementProblem (S × inputs.Data))

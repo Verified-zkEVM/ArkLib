@@ -11,17 +11,29 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 /-!
 # Extractors
 
-An extraction interface (`ExtractionInterface`) specifies the extractor programs over an adversary
-model, their joint outcome and witness experiment, and their adversary-access cost.
-`KnowledgeSoundness.lean` states knowledge soundness over such an interface.
+An extractor is the program that knowledge soundness (`Security/KnowledgeSoundness.lean`)
+requires: it looks at an accepting run and outputs a witness for the input. Papers differ in what
+the extractor may see and do. A straight-line extractor sees the run once; a rewinding extractor
+may rerun the prover with fresh challenges. This file fixes that choice as data.
 
-The classical straight-line interface (`classicalStraightLine`) runs after acceptance, with the
-full transcript and separate ambient query logs, so it always preserves the outcome marginal. Its
-transcript-only subinterface (`classicalTranscriptOnly`) ignores logs. The output witness an
-extractor receives is indexed by the transcript, and the games read it from the prover output at
-that transcript.
+* **`ExtractionInterface`** names the extractors allowed (`Ext`), the joint distribution of the
+  run and the extractor's result (`experiment`), and the expected number of times an extractor
+  reruns the adversary (`cost`).
+* **`Extractor.StraightLine`** is a classical straight-line extractor. After an accepting run it
+  reads the input statement, the full transcript, the prover's output witness, and two query
+  logs: the prover's ambient queries and the verifier's. It may make its own oracle queries and
+  may fail (`none`).
+* **`Extractor.TranscriptOnly`** is the same without the two logs.
+* **`extractionGame`** runs the verifier with logging (`Verifier.runWithLog`), then runs the
+  extractor only if the verifier accepted.
+* **`classicalStraightLine`** and **`classicalTranscriptOnly`** are the interfaces over the
+  classical model, with cost `0`. `classicalStraightLine_marginal` shows that they keep the run's
+  distribution, the "same run" condition of knowledge soundness, because the extractor runs only
+  after the outcome is fixed.
+
+The `OracleVerifier` section repeats this for oracle verifiers. There the transcript includes the
+oracle messages, and the logs hold only ambient queries (`OracleVerifier.runWithAmbientLog`).
 -/
-
 @[expose] public section
 
 universe w
@@ -33,7 +45,9 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
 open scoped ENNReal
 
-/-- The programs and experiment allowed to an extractor over a specified adversary model. -/
+/-- What an extractor may be over the adversary model `M`. `Ext` is the type of extractors.
+`experiment E stmt adv` is the joint distribution of the run's outcome and the extractor's
+result on input `stmt` against `adv`. -/
 structure ExtractionInterface {S Obs : Type} [MeasurableSpace Obs]
     (M : AdversaryModel.{w} S Obs) (Witness : S → Type)
     [∀ stmt, MeasurableSpace (Witness stmt)] where
@@ -42,7 +56,9 @@ structure ExtractionInterface {S Obs : Type} [MeasurableSpace Obs]
   /-- Expected adversary re-entry operations; straight-line extraction makes zero such calls. -/
   cost : Ext → (stmt : S) → M.Adv stmt → ℝ≥0∞
 
-/-- The full interaction log and the separate decision log, with challenge entries filtered out. -/
+/-- Run the verifier against a prover as `Verifier.run` does, and also return two logs of
+ambient queries: the prover's queries during the interaction and the verifier's queries during
+its decision. Challenge draws are not in the logs. -/
 def Verifier.runWithLog {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
@@ -67,7 +83,7 @@ private theorem bind_logged {ι α β : Type} {spec : OracleSpec ι}
       simulateQ impl program >>= next := by
   rw [← bind_map_left Prod.fst, QueryImpl.fst_map_run_withLogging]
 
-/-- Forgetting the logs preserves the entire run as an oracle program. -/
+/-- Dropping the logs from `runWithLog` gives `Verifier.run`. -/
 theorem Verifier.runWithLog_fst {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
@@ -91,21 +107,23 @@ theorem Verifier.runWithLog_fst {ι : Type} {S : Type} {ambient : OracleSpec ι}
 
 namespace Extractor
 
-/-- Classical straight-line extraction has no strategy or continuation argument to re-enter.
-The output witness type `Wout tr` is indexed by the transcript `tr` passed with it. -/
+/-- A straight-line extractor. It receives the input statement, the transcript `tr`, the
+prover's output witness of type `Wout tr`, the prover's query log and the verifier's query log.
+It may query the ambient oracles and may fail. It gets no access to the prover strategy, so it
+cannot rerun it. -/
 abbrev StraightLine {ι : Type} {S : Type} (ambient : OracleSpec ι) (s : Protocol)
     (Witness : S → Type) (Wout : Transcript plainSig s → Type) :=
   (stmt : S) → (tr : Transcript plainSig s) → Wout tr → QueryLog ambient → QueryLog ambient →
     OptionT (OracleComp ambient) (Witness stmt)
 
-/-- A transcript-only extractor cannot inspect either participant's query log. The output
-witness type `Wout tr` is indexed by the transcript `tr`. -/
+/-- A straight-line extractor that does not see the query logs: it receives the input
+statement, the transcript `tr` and the prover's output witness of type `Wout tr`. -/
 abbrev TranscriptOnly {ι : Type} {S : Type} (ambient : OracleSpec ι) (s : Protocol)
     (Witness : S → Type) (Wout : Transcript plainSig s → Type) :=
   (stmt : S) → (tr : Transcript plainSig s) → Wout tr →
     OptionT (OracleComp ambient) (Witness stmt)
 
-/-- Forgetting the logs embeds transcript-only extraction into the straight-line interface. -/
+/-- A transcript-only extractor as a straight-line extractor that ignores the logs. -/
 def TranscriptOnly.withLogs {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {Witness : S → Type} {Wout : Transcript plainSig s → Type}
     (E : TranscriptOnly ambient s Witness Wout) :
@@ -113,8 +131,9 @@ def TranscriptOnly.withLogs {ι : Type} {S : Type} {ambient : OracleSpec ι} {s 
 
 end Extractor
 
-/-- The classical logged game keeps explicit extractor failure as a returned `none` witness.
-The extractor receives the output witness `readOut tr out : Wout tr` at the run's transcript. -/
+/-- The extraction game. Run `V` against `prover` with logging. If the verifier rejects,
+return no witness. If it accepts, run `E` on the transcript, the output witness
+`readOut tr out` and the logs, and return its result. A failed extractor returns `none`. -/
 def extractionGame {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     {Out Wout : Transcript plainSig s → Type} {Witness : S → Type}
@@ -132,8 +151,8 @@ def extractionGame {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protoco
       (ambient + challengeSpec plainSig s)
     pure (obs, extracted)
 
-/-- A possible extraction outcome records a possible run, no witness after rejection, and a
-possible extractor result on some participant logs after acceptance. -/
+/-- Each possible result of `extractionGame` pairs a possible run with no witness after
+rejection, or with a possible result of `E` on some logs after acceptance. -/
 theorem mem_support_extractionGame {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     {Out Wout : Transcript plainSig s → Type} {Witness : S → Type}
@@ -164,11 +183,13 @@ theorem mem_support_extractionGame {ι : Type} {S : Type} {ambient : OracleSpec 
     obtain ⟨e, he, rfl⟩ := hz
     exact ⟨hobs, (fun h => nomatch h), fun _ => ⟨proveLog, verifyLog, he⟩⟩
 
-/-- The default straight-line interface uses the same shared state as the classical run.
+/-- The straight-line interface over the classical model: extractors are
+`Extractor.StraightLine`, the experiment is `extractionGame` run with the same `init`, `impl`
+and `challenges` as the classical model, and the cost is `0`.
 
-The knowledge predicate separately checks outcome preservation, so an extractor that loses
-probability mass cannot obtain security by deleting inconvenient accepted outcomes.
--/
+The extractor shares the ambient state with the run. Knowledge soundness separately requires
+that the experiment keep the run's distribution, so an extractor cannot pass by losing
+accepting runs (`classicalStraightLine_marginal`). -/
 noncomputable def classicalStraightLine {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
       (Witness : S → Type)
@@ -183,7 +204,7 @@ noncomputable def classicalStraightLine {ι σ : Type} {S : Type} {ambient : Ora
     (extractionGame V readOut E stmt adv)]
   cost _ _ _ := 0
 
-/-- Transcript-only extraction is the same classical experiment with the two logs inaccessible. -/
+/-- `classicalStraightLine` restricted to extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
       (Witness : S → Type)
@@ -209,10 +230,9 @@ private theorem run'_bind_map_const {ι σ α β γ : Type} {spec : OracleSpec �
   refine EvalDistEq.bind_right (m := ProbComp) _ fun z => ?_
   exact EvalDistEq.map_const ((simulateQ H (K z.1)).run z.2) (f z.1)
 
-/-- Classical straight-line extraction preserves the run's outcome law.
-
-The extractor runs after the outcome is fixed, so its own queries and state changes cannot
-change the outcome marginal. -/
+/-- The classical straight-line experiment keeps the run's distribution: its first component
+is distributed as the classical model's outcome. The extractor runs after the outcome is fixed,
+so its own queries and state changes cannot change it. -/
 theorem classicalStraightLine_marginal {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
       (Witness : S → Type)
@@ -250,7 +270,7 @@ theorem classicalStraightLine_marginal {ι σ : Type} {S : Type} {ambient : Orac
   refine (run'_bind_map_const _ _ _ _ st).trans ?_
   rw [V.runWithLog_fst]
 
-/-- Transcript-only extraction also preserves the run's outcome law. -/
+/-- The classical transcript-only experiment keeps the run's distribution. -/
 theorem classicalTranscriptOnly_marginal {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
       (Witness : S → Type)
@@ -507,23 +527,22 @@ end OracleVerifier
 
 namespace Extractor
 
-/-- Straight-line extraction from an oracle protocol sees the full transcript, oracle messages
-included. The output witness type `Wout tr` is indexed by that transcript `tr`. -/
+/-- `Extractor.StraightLine` for an oracle protocol. The transcript `tr` includes the prover's
+oracle messages, and the input statement is a pair `(x, d)` with the input oracle data. -/
 abbrev OracleStraightLine {ι : Type} {S : Type} (ambient : OracleSpec ι)
     (s : OracleProtocol)
     (Witness : S → Type) (Wout : Transcript oracleSig s → Type) :=
   (stmt : S) → (tr : Transcript oracleSig s) → Wout tr → QueryLog ambient → QueryLog ambient →
     OptionT (OracleComp ambient) (Witness stmt)
 
-/-- The oracle transcript-only interface omits both ambient logs. The output witness type
-`Wout tr` is indexed by the transcript `tr`. -/
+/-- `Extractor.OracleStraightLine` without the two query logs. -/
 abbrev OracleTranscriptOnly {ι : Type} {S : Type} (ambient : OracleSpec ι)
     (s : OracleProtocol)
     (Witness : S → Type) (Wout : Transcript oracleSig s → Type) :=
   (stmt : S) → (tr : Transcript oracleSig s) → Wout tr →
     OptionT (OracleComp ambient) (Witness stmt)
 
-/-- Embed the oracle transcript-only interface by ignoring the two logs. -/
+/-- An oracle transcript-only extractor as a straight-line extractor that ignores the logs. -/
 def OracleTranscriptOnly.withLogs {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol}
     {Witness : S → Type} {Wout : Transcript oracleSig s → Type}
@@ -538,9 +557,9 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol
   {outputs : Path s → OracleBundle}
   {Out Wout : Transcript oracleSig s → Type}
 
-/-- Oracle extraction uses actual inputs, full transcripts, and the ambient logs of the run.
-The extractor receives the output witness `readOut tr out : Wout tr` at the run's transcript.
-The run logs only ambient queries. -/
+/-- `extractionGame` for an oracle verifier. The run is `runWithAmbientLog` on the input
+`(stmt.1, stmt.2)`, so the extractor gets the ambient logs only. Queries to the input oracles
+and the oracle messages are not logged, since the extractor already sees that data. -/
 def extractionGame (V : OracleVerifier ambient s S T inputs outputs)
     {Witness : (S × inputs.Data) → Type} (readOut : ∀ tr, Out tr → Wout tr)
     (E : Extractor.OracleStraightLine ambient s Witness Wout)
@@ -556,7 +575,9 @@ def extractionGame (V : OracleVerifier ambient s S T inputs outputs)
       (ambient + challengeSpec oracleSig s)
     pure (obs, extracted)
 
-/-- The classical logged extraction interface for passive oracle verifiers. -/
+/-- `classicalStraightLine` for an oracle verifier: extractors are
+`Extractor.OracleStraightLine`, the experiment is `OracleVerifier.extractionGame` in the
+classical model, and the cost is `0`. -/
 noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
@@ -570,7 +591,7 @@ noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     (V.extractionGame readOut E stmt adv)]
   cost _ _ _ := 0
 
-/-- Oracle transcript-only extraction uses the same game without access to the query logs. -/
+/-- `OracleVerifier.classicalStraightLine` restricted to extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
@@ -584,7 +605,7 @@ noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type
     (V.classicalStraightLine Witness init impl challenges readOut).experiment E.withLogs
   cost _ _ _ := 0
 
-/-- Classical straight-line oracle extraction preserves the run's outcome law: the
+/-- The classical straight-line oracle experiment keeps the run's distribution, because the
 extractor runs after the outcome is fixed. -/
 theorem classicalStraightLine_marginal (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
@@ -623,7 +644,7 @@ theorem classicalStraightLine_marginal (Witness : (S × inputs.Data) → Type)
   refine (run'_bind_map_const _ _ _ _ st).trans ?_
   rw [V.map_fst_runWithAmbientLog]
 
-/-- Oracle transcript-only extraction also preserves the run's outcome law. -/
+/-- The classical transcript-only oracle experiment keeps the run's distribution. -/
 theorem classicalTranscriptOnly_marginal (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]

@@ -11,21 +11,30 @@ public import PolyFun.PFunctor.Free.Cursor
 /-!
 # Prefixes and prefix draws
 
-Round-by-round notions judge a run at every prefix. A prefix (`PartialTranscriptAt`) is the full
-list of moves before a cursor of the protocol, oracle messages included. A prefix draw
-(`PrefixDraw`) draws the challenge at a receiver cursor and may read the whole prefix before it;
-node-indexed draws (`PrefixDraw.ofNodes`) ignore the prefix. A draw over `viewSig` reads only the
-verifier's view of the prefix (`PrefixDraw.ofView`). `runPrefixChallenges` runs a prover against
-a prefix draw.
+The round-by-round notions (`RoundByRound/Soundness.lean`, `RoundByRound/KnowledgeSoundness.lean`)
+state a condition at every point of a run. In the papers that point is a partial transcript
+`τ`, the moves so far. This file gives the Lean form.
 
-## Data lies in `Type`
+* **Position.** A protocol may branch on the prover's messages, so a point of the run is a cursor
+  `sp : Cursor.Spine s t`, a path from the root of the protocol `s` to a subtree `t`.
+* **Partial transcript.** `PartialTranscriptAt l sp` is the list of moves along `sp`, oracle
+  messages included. `snoc` adds one move, and `complete` turns a partial transcript at a leaf
+  into a `Transcript`.
+* **Challenges.** `sampleAt` draws the challenge at a receiver cursor from a node-indexed draw.
+  A `PrefixDraw` may instead read the whole history before the challenge, and a `PrefixError`
+  gives an error per cursor and history. `PrefixDraw.ofNodes` and `PrefixError.ofNodes` are the
+  history-free special cases.
+* **Oracle verifiers.** `PrefixDraw.ofView` turns a draw over `viewSig` into one that reads
+  only the verifier's view of the history, in which each oracle message is a marker.
+* **Running.** `runPrefixChallenges` runs a prover against a prefix draw.
 
-Moves, statements, witness carriers and output carriers lie in `Type`, as the universe policy of
-record D2 (`docs/design/interaction-rebuild/D2-ownership-and-universes.md`) requires. Two
-universes stay general: the position universe of the move functor, and the result universe
-`vDraw` of the monad in which a `PrefixDraw` draws its moves. `sampleAt` and the probability
-bounds built on it, such as `KnowledgeStateFunction.BoundedAt` and
-`KnowledgeStateFunction.LocallyBounded`, draw moves in `ProbComp`.
+## Universes
+
+Moves, statements and witnesses lie in `Type`, as record D2
+(`docs/design/interaction-rebuild/D2-ownership-and-universes.md`) requires. Two universes stay
+general: the position universe `uA` of the move functor, and the universe `vDraw` of the monad
+in which a `PrefixDraw` draws. `sampleAt` and the probability bounds built on it draw in
+`ProbComp`.
 -/
 
 @[expose] public section
@@ -112,7 +121,8 @@ def spineChallenge {s : FreeM P Unit} {a : P.A} {next : P.B a → FreeM P Unit}
     (sp : Cursor.Spine s (.liftBind a next)) (h : owner l a = .receiver) : ChallengeNode l s :=
   ⟨spineNode sp, (congrArg (owner l) (spineNode_position sp)).trans h⟩
 
-/-- Draw a fresh move at the receiver position selected by a structural prefix. -/
+/-- Draw the challenge at the receiver cursor `sp` from the node-indexed draw `draw`. The draw
+does not see the history. -/
 def sampleAt {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     {s : FreeM P Unit} {a : P.A} {next : P.B a → FreeM P Unit}
     (draw : QueryImpl (challengeSpec l s) ProbComp)

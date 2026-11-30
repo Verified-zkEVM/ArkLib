@@ -11,39 +11,51 @@ public import ArkLib.Interactive.Security.Soundness
 /-!
 # Round-by-round knowledge soundness
 
-Round-by-round knowledge soundness is a property of a verifier together with a knowledge state
-function (`KnowledgeStateFunction`). The state function carries an intermediate witness at every
-prefix and extracts it backwards: the leaf map from an output witness, a step map across each
-move, and the root map to an input witness. Both error bounds quantify each fixed prefix before
-drawing one challenge. Generic knowledge draws and their local errors may depend on the entire
-earlier history; node-indexed draws and errors are specializations.
+Round-by-round knowledge soundness is a property of the verifier together with a knowledge
+state function. It is the knowledge version of `RoundByRound/Soundness.lean`: the state carries
+a witness, and extraction runs backwards from the end of the transcript, one move at a time.
+Following [BCFW25] (Definitions 4.1 and 4.2), a knowledge state function `State(x, τ, w)` comes
+with backward maps such that:
+```text
+1. If State(x, ∅, w) is true, the extracted root witness is valid for x.
+2. At the i-th challenge, from a partial transcript τ,
+     Pr_c[ some w makes State(x, τ ‖ c, w) true, but State(x, τ, Extract(w)) is false ] ≤ ε_i.
+3. If V accepts a complete transcript τ with a valid output witness w, State(x, τ, w) is true.
+```
+A valid output therefore yields a valid input witness unless some challenge was bad.
+
+## From the paper to the Lean definition
+
+* **`KnowledgeStateFunction`** holds the state and the backward maps:
+  * `Witness stmt sp history` is the type of intermediate witnesses at a partial transcript, and
+    `toFun` is `State`.
+  * `extractLeaf`, `extractStep` and `extractRoot` map an output witness to a leaf witness, a
+    witness after one move to a witness before it, and a root witness to an input witness.
+  * The fields `root`, `send` and `leaf` are conditions 1, a prover-move version of condition 2
+    with no error, and 3.
+* **`rbrKnowledgeSoundness`** asks for one such function with the bound of condition 2 at every
+  receiver cursor, for every admissible input.
+* **Draws.** The challenge at a cursor is drawn by `draw : PrefixDraw`, which may read the
+  history before it, and the error `ε sp h history` may depend on the history too. The
+  `OfNodes` forms are the special case where both depend only on the challenge node.
+* **Acceptance.** `Verifier.rbrKnowledgeSoundness` takes the valid-output event of condition 3
+  to be `validAcceptance` (`Security/Soundness.lean`) with the output relation `relOut`.
 
 ## Oracle verifiers
 
-`OracleVerifier.rbrKnowledgeSoundness` takes a draw over `viewSig` and reads it through
-`PrefixDraw.ofView`, which erases oracle messages from the history before the draw receives it.
-Its state function, witness carriers, backward maps and error keep the full prefix. A view draw
-may still depend on earlier public messages and challenges, and an effectful draw may use its
-ambient handler. A public-coin reading also needs every draw to be a fresh uniform sample; no
-definition here assumes that. Node-indexed oracle draws factor through the view
-(`OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff`).
+`OracleVerifier.rbrKnowledgeSoundness` lets the challenge draw read only the verifier's view of
+the history (`PrefixDraw.ofView`), in which each oracle message is a marker. The state function,
+its witnesses and maps, and the error still read the full history. A public-coin reading also
+needs every draw to be a fresh uniform sample. No definition here assumes that.
 
-## Knowledge states and the literature
+## Differences from the papers
 
-`KnowledgeStateFunction` and `rbrKnowledgeSoundness` generalize the knowledge-state formulation of
-round-by-round knowledge soundness in [BCFW25] (Definitions 4.1 and 4.2) and [ABF26]
-(Appendix A.1):
-
-* The local event puts the existential over the witness after the challenge inside the event on
-  the sampled challenge. A challenge is bad if some witness makes the state true after it while
-  the step map's image of that witness makes the state false before it.
-* The root and leaf laws transport valid witnesses in one direction: a true root state extracts a
-  valid input witness, and a valid output witness gives a true leaf state.
+* Condition 2 puts the existential over the later witness inside the event on the challenge,
+  as in [ABF26] (Appendix A.1).
 * The step map may change witnesses across prover moves as well as across challenges.
-* Both papers also bound extraction time. The backward maps here are total functions with no
-  computational restriction; `MeasuredExtraction.lean` attaches stage programs and budgets.
-
-[ACFY24] (Section 3.1) calls its own variant without a time bound round-by-round soundness.
+* The papers also bound extraction time. The maps here are total functions with no time bound;
+  `MeasuredExtraction.lean` attaches stage programs and budgets. [ACFY24] (Section 3.1) calls
+  its own variant without a time bound round-by-round soundness.
 
 ## References
 
@@ -68,40 +80,50 @@ open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
 
-/-- Intermediate witnesses and backwards extraction at full transcript prefixes.
+/-- A knowledge state function: a predicate on intermediate witnesses at every partial
+transcript, with maps that carry witnesses backwards from the leaf to the root.
 
-Every witness carrier may depend on the input statement. Intermediate carriers may also read
-all earlier moves, including oracle messages, and output carriers may read the complete
-transcript. Statements and all witnesses lie in `Type`; protocol positions keep the move
-functor's universe. The root extraction obligation applies within the input promise.
--/
+Each witness type may depend on the input statement and on the history so far, oracle messages
+included. The output witness type `W stmt tr` may depend on the complete transcript. The `root`
+obligation applies only to admissible inputs. -/
 structure KnowledgeStateFunction (s : FreeM P Unit) (S : Type)
     (W : S → Transcript l s → Type) (Win : S → Type) (admissible : S → Prop)
     (relIn : (stmt : S) → Win stmt → Prop)
     (validOutput : (stmt : S) → (tr : Transcript l s) → W stmt tr → Prop) where
+  /-- The intermediate witnesses at a partial transcript. -/
   Witness : ∀ (_stmt : S) {t} (sp : Cursor.Spine s t), PartialTranscriptAt l sp → Type
+  /-- `State(x, τ, w)`. -/
   toFun : ∀ (stmt : S) {t} (sp : Cursor.Spine s t) (history : PartialTranscriptAt l sp),
     Witness stmt sp history → Prop
+  /-- An input witness from a root witness. -/
   extractRoot : ∀ stmt, Witness stmt (.root s) ⟨⟩ → Win stmt
+  /-- A witness before a move from a witness after it. -/
   extractStep : ∀ (stmt : S) {a next} (sp : Cursor.Spine s (.liftBind a next))
     (history : PartialTranscriptAt l sp) (x : Move l a),
     Witness stmt (sp.comp (.down (l.toFunB a x) (.root _)))
         (PartialTranscriptAt.snoc l sp history x) → Witness stmt sp history
+  /-- A leaf witness from an output witness. -/
   extractLeaf : ∀ (stmt : S) (sp : Cursor.Spine s (.pure ⟨⟩)) (history : PartialTranscriptAt l sp),
     W stmt (PartialTranscriptAt.complete l sp history) → Witness stmt sp history
+  /-- A true root state extracts a valid input witness. -/
   root : ∀ stmt, admissible stmt → ∀ wit,
     toFun stmt (.root s) ⟨⟩ wit → relIn stmt (extractRoot stmt wit)
+  /-- A true state after a prover move is true before it at the extracted witness. -/
   send : ∀ {a next} (sp : Cursor.Spine s (.liftBind a next)) history stmt,
     owner l a = .sender → ∀ x wit,
       toFun stmt (sp.comp (.down (l.toFunB a x) (.root _)))
         (PartialTranscriptAt.snoc l sp history x) wit →
       toFun stmt sp history (extractStep stmt sp history x wit)
+  /-- A valid output witness gives a true state at the leaf. -/
   leaf : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) history stmt wit,
     validOutput stmt (PartialTranscriptAt.complete l sp history) wit →
       toFun stmt sp history (extractLeaf stmt sp history wit)
 
-/-- At each receiver prefix, the history-selected challenge defeats backwards extraction with
-probability at most that prefix's error, uniformly over later witnesses. -/
+/-- Round-by-round knowledge soundness for any signature lens `l`. Some knowledge state
+function `F` satisfies: for every admissible input, every receiver cursor `sp` and every history
+at it, the challenge `x` is bad with probability at most `ε sp h history`. A challenge is bad if
+some witness `wit` makes `F` true after `x` while `F` is false before `x` at
+`F.extractStep … wit`. -/
 def rbrKnowledgeSoundness {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     {S : Type} {Win : S → Type} (s : FreeM P Unit)
     {W : S → Transcript l s → Type} (admissible : S → Prop)
@@ -119,7 +141,8 @@ def rbrKnowledgeSoundness {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
         F.toFun stmt (sp.comp (.down (l.toFunB a x) (.root _)))
           (PartialTranscriptAt.snoc l sp history x) wit} ≤ ε sp h history
 
-/-- Knowledge soundness for node-indexed draws and errors, as a prefix specialization. -/
+/-- `rbrKnowledgeSoundness` with a draw and an error that depend only on the challenge node,
+not on the history. -/
 abbrev rbrKnowledgeSoundnessOfNodes {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     {S : Type} {Win : S → Type} (s : FreeM P Unit)
     {W : S → Transcript l s → Type} (admissible : S → Prop)
@@ -129,8 +152,11 @@ abbrev rbrKnowledgeSoundnessOfNodes {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P 
   rbrKnowledgeSoundness l s admissible relIn validOutput
     (PrefixDraw.ofNodes l draw) (PrefixError.ofNodes l ε)
 
-/-- The plain verifier's default round-by-round knowledge form. The output witness type `W stmt tr`
-and the output relation are indexed by the input statement and completed transcript. -/
+/-- Round-by-round knowledge soundness of a plain verifier. This is the definition to read first.
+
+A valid output at a complete transcript `tr` is an output witness `wit : W stmt tr` such that
+the verifier may accept `tr` (`V.validAcceptance`) with an output statement `t` satisfying
+`relOut stmt tr t wit`. -/
 abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} {S : Type} {Win : S → Type}
     {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type}
     {W : S → Transcript plainSig s → Type} (V : Verifier ambient s S T)
@@ -143,7 +169,8 @@ abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} {S : Type} {Win : S → Typ
   Interactive.rbrKnowledgeSoundness plainSig s admissible relIn
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit)) draw ε
 
-/-- Node-indexed knowledge soundness is the shared prefix predicate ignoring history. -/
+/-- `Verifier.rbrKnowledgeSoundness` with a draw and an error that depend only on the
+challenge node. -/
 abbrev Verifier.rbrKnowledgeSoundnessOfNodes {ι σ : Type} {S : Type} {Win : S → Type}
     {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type}
     {W : S → Transcript plainSig s → Type} (V : Verifier ambient s S T)
@@ -161,11 +188,10 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol
   {T : Path s → Type} {inputs : OracleBundle}
   {outputs : Path s → OracleBundle}
 
-/-- Worst-case-per-prefix oracle knowledge. The challenge draw reads only the verifier's view
-of each prefix (`PrefixDraw.ofView`): public messages, challenges and a marker for each oracle
-message. The state function, its witness carriers and backward maps, and the error read the full
-prefix, oracle messages included. The output witness type `W stmt tr` and the output relation are
-indexed by the input statement, including its oracle data, and the completed transcript. -/
+/-- Round-by-round knowledge soundness of an oracle verifier. The input is a pair `(x, d)` with
+the input oracle data. The challenge draw reads only the verifier's view of the history
+(`PrefixDraw.ofView`), where each oracle message is a marker. The state function, its maps and
+the error read the full history. -/
 abbrev rbrKnowledgeSoundness {Win : (S × inputs.Data) → Type}
     {W : (S × inputs.Data) → Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs)
@@ -179,8 +205,9 @@ abbrev rbrKnowledgeSoundness {Win : (S × inputs.Data) → Type}
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit))
     (PrefixDraw.ofView draw) ε
 
-/-- Node-indexed knowledge soundness is the shared prefix predicate ignoring history. A node
-draw factors through the verifier's view (`rbrKnowledgeSoundnessOfNodes_iff`). -/
+/-- `OracleVerifier.rbrKnowledgeSoundness` with a draw and an error that depend only on the
+challenge node. A node draw reads nothing of the history, so it is also a view draw
+(`rbrKnowledgeSoundnessOfNodes_iff`). -/
 abbrev rbrKnowledgeSoundnessOfNodes {Win : (S × inputs.Data) → Type}
     {W : (S × inputs.Data) → Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs)
@@ -194,8 +221,7 @@ abbrev rbrKnowledgeSoundnessOfNodes {Win : (S × inputs.Data) → Type}
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit))
     (PrefixDraw.ofNodes oracleSig draw) (PrefixError.ofNodes oracleSig ε)
 
-/-- Node-indexed oracle knowledge is view-restricted knowledge at the node draw read through
-the view. -/
+/-- The node-indexed form is `rbrKnowledgeSoundness` with the node draw seen as a view draw. -/
 theorem rbrKnowledgeSoundnessOfNodes_iff {Win : (S × inputs.Data) → Type}
     {W : (S × inputs.Data) → Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs)
