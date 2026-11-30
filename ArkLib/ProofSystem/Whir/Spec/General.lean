@@ -49,6 +49,16 @@ lemma subdomainRec_heq_subdomain
   subdomainRec domain round ≍ domain.subdomain round := by
   induction round <;> [(simp; rfl); grind]
 
+lemma subdomainRec_add {domain : Domain.SmoothCosetFftDomain log_order F} {a b : ℕ} :
+    subdomainRec domain (a + b) ≍ (subdomainRec (subdomainRec domain a) b) := by
+  apply HEq.trans subdomainRec_heq_subdomain
+  symm
+  apply HEq.trans subdomainRec_heq_subdomain
+  apply HEq.trans _ Domain.CosetFftDomain.subdomain_subdomain
+  congr
+  · exact subdomainRec_aux_eq
+  · exact subdomainRec_heq_subdomain
+
 def numVarsRec (num_vars : ℕ) (k : ℕ → ℕ) : ℕ → ℕ
   | 0         => num_vars
   | round + 1 => numVarsRec num_vars k round - k round
@@ -250,7 +260,7 @@ abbrev pSpecDefeqViable
   let r : Fin (numVarsRec num_vars num_sumcheck_rounds round + 1) :=
     ⟨num_sumcheck_rounds round, h⟩
   Sumcheck.Spec.pSpec F (deg := 2) r ++ₚ
-  restPSpec (subdomainRec domain round) r num_queries
+  restPSpec (subdomainRec' domain round num_sumcheck_rounds) r num_queries
 
 end RecSpec
 
@@ -317,15 +327,14 @@ noncomputable def ReductionRound
     unfold OracleStatementRound -- subdomainRec
     ext i
     unfold subdomainRec'
-    simp
-    rw?
-    -- have bla :=
-    -- congr 1
-    -- conv_lhs =>
-    --   skip
-    --   unfold subdomainRec_aux
-    -- simp
-    rfl
+    rw [Fin.val_succ, Fin.sum_univ_add, Fin.sum_univ_one]
+    simp only [Fin.val_castAdd, Fin.isValue, Fin.val_natAdd, Fin.coe_ofNat_eq_mod, Nat.zero_mod,
+      Nat.add_zero]
+    congr 1
+    · simp [subdomainRec_aux_eq]
+      grind
+    · apply HEq.trans subdomainRec_add
+      exact subdomainRec_heq_subdomain
   · rfl
   · rfl
   · /-
@@ -333,7 +342,15 @@ noncomputable def ReductionRound
     OracleStatement.oracleInterfacePre
       (Domain.CosetFftDomain.subdomain (subdomainRec domain ↑round) ↑⟨params.num_sumcheck_rounds ↑round, ⋯⟩)
     -/
-    rfl
+    unfold subdomainRec'
+    congr 1
+    · simp [subdomainRec_aux_eq, Fin.sum_univ_add]
+      grind
+    · rw [Fin.val_succ, Fin.sum_univ_add, Fin.sum_univ_one]
+      simp only [Fin.val_castAdd, Fin.isValue, Fin.val_natAdd, Fin.coe_ofNat_eq_mod, Nat.zero_mod,
+        Nat.add_zero]
+      apply HEq.trans subdomainRec_add
+      exact subdomainRec_heq_subdomain
 
 
 noncomputable def lastRound
@@ -354,14 +371,14 @@ noncomputable def lastRound
   OracleReduction
     (oSpec    := oSpec)
     (StmtIn   := StatementRound F num_vars params.num_sumcheck_rounds (Fin.last round))
-    (OStmtIn  := OracleStatementPre (subdomainRec domain round))
+    (OStmtIn  := OracleStatementPre (subdomainRec' domain round params.num_sumcheck_rounds))
     (WitIn    := WitnessPreSumcheck F remaining_vars)
     (StmtOut  := StatementRound F num_vars params.num_sumcheck_rounds (Fin.last round) ×
                  Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
-    (OStmtOut := OracleStatementMid (subdomainRec domain round))
+    (OStmtOut := OracleStatementMid (subdomainRec' domain round params.num_sumcheck_rounds))
     (WitOut   := WitnessPreSumcheck F remaining_vars)
     (pSpec    := Sumcheck.Spec.pSpec F 2 last_num_sumcheck_rounds) :=
-  letI ω := subdomainRec domain params.num_whir_rounds
+  letI ω := subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
     ⟨
@@ -433,7 +450,7 @@ noncomputable def reduction
   (num_queries : ℕ) :=
   OracleReduction.seqCompose
     (Stmt  := StatementRound F num_vars params.num_sumcheck_rounds)
-    (OStmt := OracleStatementRound domain)
+    (OStmt := fun round ↦ OracleStatementRound domain round params.num_sumcheck_rounds)
     (Wit   := WitnessRound F num_vars params.num_sumcheck_rounds)
     (R     := ReductionRound oSpec domain params num_queries)
 
@@ -503,7 +520,7 @@ noncomputable def proverFinal
       Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
     (OStmtIn :=
       OracleStatementMid
-        (subdomainRec domain params.num_whir_rounds)
+        (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds)
     )
     (WitIn := WitnessPreSumcheck F remaining_vars)
     (StmtOut :=
@@ -511,7 +528,7 @@ noncomputable def proverFinal
       Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
     (OStmtOut :=
       OracleStatementMid
-        (subdomainRec domain params.num_whir_rounds))
+        (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds))
     (WitOut := WitnessPreSumcheck F remaining_vars)
     (pSpec :=
       pSpecFinal
@@ -519,7 +536,7 @@ noncomputable def proverFinal
         (remaining_vars - last_num_sumcheck_rounds)
         repetition_param
         last_num_sumcheck_rounds
-        (subdomainRec domain params.num_whir_rounds)
+        (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds)
     ) :=
     letI lastRound := Fin.last params.num_whir_rounds
     let remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
@@ -531,7 +548,7 @@ noncomputable def proverFinal
       (
         (StatementRound F num_vars params.num_sumcheck_rounds lastRound ×
           Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds) ×
-        (∀ j, OracleStatementMid (subdomainRec domain params.num_whir_rounds) j)
+        (∀ j, OracleStatementMid (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds) j)
       ) ×
       WitnessPreSumcheck F remaining_vars
 
@@ -584,20 +601,20 @@ noncomputable def verifierFinal
       Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
     (OStmtIn :=
       OracleStatementMid
-        (subdomainRec domain params.num_whir_rounds))
+        (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds))
     (StmtOut :=
       StatementRound F num_vars params.num_sumcheck_rounds lastRound ×
       Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
     (OStmtOut :=
       OracleStatementMid
-        (subdomainRec domain params.num_whir_rounds))
+        (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds))
     (pSpec :=
       pSpecFinal
         F
         (remaining_vars - last_num_sumcheck_rounds)
         repetition_param
         last_num_sumcheck_rounds
-        (subdomainRec domain params.num_whir_rounds)) where
+        (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds)) where
   verify s challenges := do
     let remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
     let k := params.num_sumcheck_rounds params.num_whir_rounds
@@ -609,9 +626,9 @@ noncomputable def verifierFinal
     let rs := challenges ⟨1, rfl⟩
     let gs : Vector F repetition_param ←
       (Vector.finRange repetition_param).mapM (fun ℓ => do
-        let ω := subdomainRec domain params.num_whir_rounds
+        let ω := subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds
         let z := rs ℓ
-        let values ← (Vector.finRange (2 ^ subdomainRec_aux log_order params.num_whir_rounds)).mapM
+        let values ← (Vector.finRange (2 ^ subdomainRec_aux log_order (∑ i : Fin params.num_whir_rounds, params.num_sumcheck_rounds i))).mapM
           fun i =>
             if ω i ^ 2 ^ k = z.1
             then OptionT.mk (OracleComp.queryBind
@@ -662,13 +679,13 @@ noncomputable def reductionFinal
       Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
     (OStmtIn :=
       OracleStatementMid
-        (subdomainRec domain params.num_whir_rounds))
+        (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds))
     (StmtOut :=
       StatementRound F num_vars params.num_sumcheck_rounds lastRound ×
       Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
     (OStmtOut :=
       OracleStatementMid
-        (subdomainRec domain params.num_whir_rounds))
+        (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds))
     (WitIn := WitnessPreSumcheck F remaining_vars)
     (WitOut := WitnessPreSumcheck F remaining_vars)
     (pSpec :=
@@ -677,7 +694,7 @@ noncomputable def reductionFinal
         (remaining_vars - last_num_sumcheck_rounds)
         repetition_param
         last_num_sumcheck_rounds
-        (subdomainRec domain params.num_whir_rounds))
+        (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds))
 where
   prover := proverFinal oSpec domain params num_queries repetition_param
   verifier := verifierFinal oSpec domain params num_queries repetition_param
