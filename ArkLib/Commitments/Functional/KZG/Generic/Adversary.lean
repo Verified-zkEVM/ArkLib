@@ -56,8 +56,10 @@ def input (n : ℕ) : Message Unit (fun _ : PSort => Handle) :=
   ⟨(), fun | .g₁ => List.range (n + 1) | .g₂ => List.range 2 | .gₜ => []⟩
 
 /-- An empty game interface has no replies to implement. -/
+@[simps]
 def emptyOracle {G : PSort → Type} :
-    QueryImpl (plainSpec G Empty (fun _ => Unit)) ProbComp := fun q => q.data.elim
+    QueryImpl (plainSpec G Empty (fun _ => Unit)) ProbComp where
+  toFun q := q.data.elim
 
 variable {F G₁ G₂ Gₜ D : Type} [Field F]
   [AddCommGroup G₁] [Module F G₁] [DecidableEq G₁]

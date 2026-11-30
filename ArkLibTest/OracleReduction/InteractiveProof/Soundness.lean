@@ -21,7 +21,8 @@ namespace AdaptiveSoundnessTest
 
 abbrev coinSpec : OracleSpec Unit := Unit →ₒ Bool
 def bitInit : ProbComp Bool := $ᵗ Bool
-def bitImpl : QueryImpl coinSpec (StateT Bool ProbComp) := fun _ => get
+def bitImpl : QueryImpl coinSpec (StateT Bool ProbComp) where
+  toFun _ := get
 def coin : OracleComp coinSpec Bool := query (spec := coinSpec) ()
 
 def bitVerifier : Verifier coinSpec Bool Bool (!p[]) where
@@ -59,7 +60,9 @@ abbrev oneMessage : ProtocolSpec 1 := ⟨!v[.P_to_V], !v[Bool]⟩
 
 def nargInput : OracleComp coinSpec (Bool × Bool) := (fun bit => (bit, bit)) <$> coin
 
-def deterministicImpl : QueryImpl (coinSpec + [oneMessage.Challenge]ₒ' challengeOracleInterface) Id
+def deterministicImpl :
+    QueryImpl (coinSpec + [oneMessage.Challenge]ₒ' challengeOracleInterface) Id where
+  toFun
   | .inl _ => pure false
   | .inr q => isEmptyElim q.1
 
@@ -167,12 +170,14 @@ private def mixedProver : AdaptiveProver mixedSpec Bool Bool Bool (!p[]) where
     return (x, w)
   prover := Prover.id
 
-private def togglingOracle : QueryImpl coinSpec (StateT Bool ProbComp) := fun _ => do
-  let bit ← get
-  set !bit
-  return bit
+private def togglingOracle : QueryImpl coinSpec (StateT Bool ProbComp) where
+  toFun _ := do
+    let bit ← get
+    set !bit
+    return bit
 
-private def privateSampler : QueryImpl coinSpec ProbComp := fun _ => pure false
+private def privateSampler : QueryImpl coinSpec ProbComp where
+  toFun _ := pure false
 
 private def checkPublicLogs : Extractor.StraightlineWithCoins coinSpec Bool Bool Bool (!p[]) :=
   fun _ _ _ trP trV => pure (trP.map (·.2) == [false] && trV.map (·.2) == [true])
@@ -226,10 +231,10 @@ def adversary : AdaptiveProver spec ℕ Unit Unit pSpec where
 
 /-- Flattening retains every phase and the chronological public log. -/
 def checkRuntime : IO Unit := do
-  let impl : QueryImpl spec (StateT ℕ IO) := fun _ => do
+  let impl : QueryImpl spec (StateT ℕ IO) := ⟨fun _ => do
     let state ← get
     modify (· + 1)
-    return state
+    return state⟩
   let ((result, log), state) ← (simulateQ impl adversary.toNARG.withQueryLog).run 0
   unless result == (0, 1) && state == 3 && log.length == 3 do
     throw (IO.userError "one-message flattening lost a chooser, message, or output query")

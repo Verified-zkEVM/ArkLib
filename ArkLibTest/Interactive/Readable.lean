@@ -120,7 +120,7 @@ def acceptOnTrueOracle :
     Readable.OracleVerifier []ₒ oracleRound Unit (fun _ => Unit) OracleBundle.empty
       (fun _ => OracleBundle.empty) where
   decide _ v := if v.1 then pure () else failure
-  outputMap _ _ := { f := fun _ => (), impl := fun q => q.elim, law := fun _ q => q.elim }
+  outputMap _ _ := { f := fun _ => (), impl := ⟨fun q => q.elim⟩, law := fun _ q => q.elim }
 
 /-- An oracle proof for `oracleRound`: the readable oracle prover and oracle verifier. -/
 def oracleRoundProof :

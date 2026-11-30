@@ -80,11 +80,15 @@ noncomputable def sampleableTypeFSChallengeOracle
       Fintype ((ProtocolSpec.fsVerifierMessageOracle Statement pSpec).Range q) :=
     fun q => (inferInstance : Fintype (pSpec.Challenge q.1))
   letI : Fintype (QueryImpl (ProtocolSpec.fsVerifierMessageOracle Statement pSpec) Id) :=
-    show Fintype ((q : (ProtocolSpec.fsVerifierMessageOracle Statement pSpec).Domain) →
-      (ProtocolSpec.fsVerifierMessageOracle Statement pSpec).Range q) from Fintype.ofFinite _
+    @Fintype.ofFinite _ (Finite.of_equiv _
+      (⟨fun f => ⟨f⟩, fun h => h.toFun, fun _ => rfl, fun _ => rfl⟩ :
+        ((q : (ProtocolSpec.fsVerifierMessageOracle Statement pSpec).Domain) →
+          (ProtocolSpec.fsVerifierMessageOracle Statement pSpec).Range q) ≃
+        QueryImpl (ProtocolSpec.fsVerifierMessageOracle Statement pSpec) Id))
   -- A challenge table is nonempty because every challenge response type is inhabited.
   letI : Nonempty (QueryImpl (ProtocolSpec.fsVerifierMessageOracle Statement pSpec) Id) :=
-    ⟨fun q => (default : pSpec.Challenge q.1)⟩
+    ⟨⟨fun q : (ProtocolSpec.fsVerifierMessageOracle Statement pSpec).Domain =>
+      (default : pSpec.Challenge q.1)⟩⟩
   apply SampleableType.ofFintype
 
 /-- Uniformly sample a deterministic Fiat-Shamir challenge table

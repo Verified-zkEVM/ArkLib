@@ -79,10 +79,11 @@ example : (fun r => r.2.publicQueries) <$>
   simpa only [Functor.map_map] using congrArg (Functor.map Prod.snd) h
 
 /-- A private request implemented using two uniform samples. -/
-def twoDraws : QueryImpl (Unit →ₒ Fin 7) ProbComp := fun _ => do
-  let a ← sampleUniform (Fin 7)
-  let b ← sampleUniform (Fin 7)
-  return a + b
+def twoDraws : QueryImpl (Unit →ₒ Fin 7) ProbComp where
+  toFun _ := do
+    let a ← sampleUniform (Fin 7)
+    let b ← sampleUniform (Fin 7)
+    return a + b
 
 /-- A client of the sampling capability through a monad transformer. -/
 def sampleInState : StateT ℕ ProbComp (Fin 7) := do

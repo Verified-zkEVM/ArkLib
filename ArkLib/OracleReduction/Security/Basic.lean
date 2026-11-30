@@ -191,7 +191,7 @@ theorem perfectCompleteness_stateless_iff
   have hi : QueryImpl.addLift (impl.liftTarget (StateT σ ProbComp))
       (challengeQueryImpl (pSpec := pSpec)) =
       (impl + challengeQueryImpl).liftTarget (StateT σ ProbComp) := by
-    funext q
+    ext q : 1
     cases q <;> rfl
   simp only [hi, simulateQ_liftTarget, StateT.run'_eq, StateT.run_monadLift,
     map_bind, map_pure, monadLift_self, bind_pure, OptionT.prEvent_mk_eq_one_iff,

@@ -663,7 +663,7 @@ The result is `none` if verification fails. -/
 theorem simulate_narg_run {ι : Type} {spec : OracleSpec ι} {Message Stmt Wit Out OutWit : Type}
     (R : NonInteractiveReduction Message spec Stmt Wit Out OutWit)
     (impl : QueryImpl spec ProbComp) (stmt : Stmt) (wit : Wit) :
-    simulateQ (impl + (fun q => isEmptyElim q.1 : QueryImpl
+    simulateQ (impl + (⟨fun q => isEmptyElim q.1⟩ : QueryImpl
       ([(⟨!v[.P_to_V], !v[Message]⟩ : ProtocolSpec 1).Challenge]ₒ'challengeOracleInterface)
       ProbComp))
       (R.run stmt wit).run = (do

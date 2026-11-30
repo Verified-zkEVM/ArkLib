@@ -69,7 +69,7 @@ example (hidden₁ hidden₂ : Nat) :
       (inputData, oracleMessages tree (path hidden₁)) =
     (pathBundle inputs tree (Transcript.path (path hidden₂))).answer
       (inputData, oracleMessages tree (path hidden₂)) := by
-  funext q
+  ext q : 1
   rcases q with _ | (_ | (_ | i))
   · rfl
   · rfl
@@ -244,7 +244,7 @@ example (branch : Bool) (hidden : Nat) :
 example (branch : Bool) (hidden₁ hidden₂ : Nat) :
     HEq ((combinedBundle branch hidden₁).answer (combinedData branch hidden₁))
       ((combinedBundle branch hidden₂).answer (combinedData branch hidden₂)) := by
-  cases branch <;> apply heq_of_eq <;> funext q
+  cases branch <;> apply heq_of_eq <;> ext q : 1
   · rcases q with _ | _ | _ | _ | i <;> rfl
   · rcases q with _ | _ | _ | i <;> rfl
 

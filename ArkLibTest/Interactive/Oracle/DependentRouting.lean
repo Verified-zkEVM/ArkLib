@@ -89,8 +89,8 @@ def finalMap : (p : Path suffix) → OracleMap (suffixBundle p) (finalFamily p)
       (OracleMap.fst inputFamily (oracleMessageBundle suffix ⟨true, ⟨⟩⟩))
   | ⟨false, ⟨⟩⟩ =>
     { f := fun x _ => (x.1 (), x.1 ())
-      impl := fun q =>
-        (OracleMap.fst inputFamily (oracleMessageBundle suffix ⟨false, ⟨⟩⟩)).impl ⟨(), q.2⟩
+      impl := ⟨fun q =>
+        (OracleMap.fst inputFamily (oracleMessageBundle suffix ⟨false, ⟨⟩⟩)).impl ⟨(), q.2⟩⟩
       law := fun _ _ => rfl }
 
 /-- The suffix checks the announced Boolean against one input query. It returns `()` after a
@@ -134,7 +134,8 @@ def readClaim : (p : Path suffix) → finalStmt p × (finalFamily p).Data → Na
 
 /-- The composed run never queries an oracle: the ambient spec is empty and there are no
 challenges. -/
-def noQueries : QueryImpl (ambient + challengeSpec oracleSig combined) Id
+def noQueries : QueryImpl (ambient + challengeSpec oracleSig combined) Id where
+  toFun
   | .inl e => e.elim
   | .inr ⟨.inl _, h⟩ => nomatch h
   | .inr ⟨.inr ⟨_, c⟩, _⟩ => c.elim

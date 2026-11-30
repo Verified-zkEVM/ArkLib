@@ -492,13 +492,16 @@ def splitOracleMessages : (s₁ : OracleProtocol) → (s₂ : Path s₁ → Orac
         (splitOracleMessages (next x) (fun q => s₂ ⟨x, q⟩) p))
 
 /-- Preserve ambient queries while routing bundle queries through an oracle map. -/
+@[simps -isSimp]
 def OracleMap.withAmbient {ι : Type}
     (ambient : OracleSpec ι) {In : OracleBundle}
     {Out : OracleBundle}
-    (route : OracleMap In Out) : QueryImpl (ambient + Out.spec) (OracleComp (ambient + In.spec))
+    (route : OracleMap In Out) :
+    QueryImpl (ambient + Out.spec) (OracleComp (ambient + In.spec)) where
+  toFun
   | .inl q => liftM ((ambient + In.spec).query (.inl q))
   | .inr q => simulateQ
-    (fun r => liftM ((ambient + In.spec).query (.inr r))) (route.impl q)
+    ⟨fun r => liftM ((ambient + In.spec).query (.inr r))⟩ (route.impl q)
 
 /-- Routing through a map and answering from data agrees with answering from the mapped data,
 for any interpretation of the ambient queries. -/

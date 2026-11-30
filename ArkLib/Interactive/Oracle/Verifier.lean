@@ -183,11 +183,11 @@ end Readable
 /-- Lift the queries to the oracle nodes of a completed path into the query interface of a
 decision on that path. Compiler inlining keeps the input bundle, which only fixes the query
 interface, out of execution. -/
-@[macro_inline]
+@[macro_inline, simps]
 def pathLift {ι : Type} (ambient : OracleSpec ι)
     (inputs : OracleBundle) {s : OracleProtocol} (p : Path s) :
-    QueryImpl (oracleMessageSpec s p) (OracleComp (ambient + (pathBundle inputs s p).spec)) :=
-  fun q => liftM ((ambient + (pathBundle inputs s p).spec).query
+    QueryImpl (oracleMessageSpec s p) (OracleComp (ambient + (pathBundle inputs s p).spec)) where
+  toFun q := liftM ((ambient + (pathBundle inputs s p).spec).query
     (.inr (.inr q)))
 
 /-- Lifted path-oracle queries, answered from input data and path oracle messages with ambient
@@ -312,7 +312,7 @@ theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
     (prover : Prover oracleSig ambient s Out) :
     V.run stmt data prover = (do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
-    (prover.simulate (fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))))
+    (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩)
     (sampler oracleSig s (fun c =>
       liftM ((ambient + challengeSpec oracleSig s).query (.inr c))))
   let p := Transcript.path tr
@@ -320,7 +320,7 @@ theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
   let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
   let verdict ← simulateQ
     (QueryImpl.addLift
-      ((fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))) :
+      (⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩ :
         QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
       ((pathBundle inputs s p).answer pathData))
     (V.decide stmt p view).run
@@ -342,10 +342,10 @@ theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
     (prover : Prover oracleSig ambient s Out) :
     V.run stmt x prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
-        (prover.simulate fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q)))
+        (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩)
         (sampler oracleSig s fun c => liftM ((ambient + challengeSpec oracleSig s).query (.inr c)))
       let verdict ← simulateQ
-        (fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q)) :
+        (⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩ :
           QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
         (V.decideWith stmt _ (toView s tr) (x, oracleMessages s tr))
       pure ⟨tr, out, verdict.map fun t =>
@@ -370,9 +370,9 @@ theorem simulateQ_bundleAnswer {m : Type → Type v} [Monad m] [LawfulMonad m]
     (H : QueryImpl (ambient + chal) m) (answer : QueryImpl bundle Id)
     (program : OracleComp (ambient + bundle) α) :
     simulateQ H (simulateQ (QueryImpl.addLift
-      ((fun q => liftM ((ambient + chal).query (.inl q))) :
+      (⟨fun q => liftM ((ambient + chal).query (.inl q))⟩ :
         QueryImpl ambient (OracleComp (ambient + chal))) answer) program) =
-      simulateQ (QueryImpl.addLift (fun q => H (.inl q)) answer) program := by
+      simulateQ (QueryImpl.addLift ⟨fun q => H (.inl q)⟩ answer) program := by
   refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => ?_) program
   rcases q with q | q
   · simp
@@ -385,7 +385,7 @@ theorem simulateQ_addLift_bundleAnswer {m : Type → Type v} [Monad m] [LawfulMo
     (program : OracleComp (ambient + bundle) α) :
     simulateQ (impl.addLift draw : QueryImpl (ambient + chal) m)
       (simulateQ (QueryImpl.addLift
-        ((fun q => liftM ((ambient + chal).query (.inl q))) :
+        (⟨fun q => liftM ((ambient + chal).query (.inl q))⟩ :
           QueryImpl ambient (OracleComp (ambient + chal))) answer) program) =
       simulateQ (impl.addLift answer : QueryImpl (ambient + bundle) m) program := by
   simpa using simulateQ_bundleAnswer (impl.addLift draw : QueryImpl (ambient + chal) m)
