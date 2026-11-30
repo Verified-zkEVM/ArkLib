@@ -15,8 +15,10 @@ An oracle reduction of an oracle protocol pairs an honest oracle prover with an 
 The prover receives the input statement, the data of the input oracles and a witness. The
 verifier receives the input statement and never reads oracle data: its decision may query
 `ambient`, the input oracles and the oracle messages of the run, and its output oracles are
-implemented from the input oracles and the oracle messages alone. `OracleReduction.run` runs the
-two against each other on the same input oracle data.
+implemented from the input oracles and the oracle messages alone. `OracleReduction.runOutcome`
+runs the two against each other on the same input oracle data and keeps a rejection as `none`.
+`OracleReduction.run` returns only accepted runs, as an `OptionT` computation. The names match
+`Reduction.runOutcome` and `Reduction.run` (`ArkLib/Interactive/Execution.lean`).
 
 An oracle proof is an oracle reduction whose verifier only accepts or rejects, has no output
 oracles, and whose prover outputs nothing (`OracleProof`).
@@ -56,8 +58,9 @@ abbrev OracleProof {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
     (fun _ => Unit)
 
 /-- Run the honest prover against the oracle verifier on the input statement, the input oracle
-data and the witness. The result keeps a rejection as `none`. -/
-def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
+data and the witness. The result keeps a rejection as `none`. This is the oracle form of
+`Reduction.runOutcome`. -/
+def OracleReduction.runOutcome {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {StmtIn : Type} {inputs : OracleBundle} {WitIn : Type}
     {StmtOut : Path s → Type} {outputs : Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
@@ -66,6 +69,21 @@ def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {s : OracleProtoco
     OracleComp (ambient + challengeSpec oracleSig s)
       (Outcome oracleSig s Out (OracleVerifier.Output StmtOut outputs)) :=
   R.verifier.run stmt data (R.prover stmt data wit)
+
+/-- `OracleReduction.runOutcome` with rejection as failure of `OptionT`: an accepted run returns
+the transcript, the prover's output, the output statement and the output oracle data. This is
+the oracle form of `Reduction.run`. -/
+def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
+    {StmtIn : Type} {inputs : OracleBundle} {WitIn : Type}
+    {StmtOut : Path s → Type} {outputs : Path s → OracleBundle}
+    {Out : Transcript oracleSig s → Type}
+    (R : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out)
+    (stmt : StmtIn) (data : inputs.Data) (wit : WitIn) :
+    OptionT (OracleComp (ambient + challengeSpec oracleSig s))
+      ((tr : Transcript oracleSig s) × Out tr × OracleVerifier.Output StmtOut outputs tr.path) :=
+  OptionT.mk do
+    let ⟨tr, out, verdict⟩ ← R.runOutcome stmt data wit
+    pure (verdict.map fun t => ⟨tr, out, t⟩)
 
 namespace Readable
 

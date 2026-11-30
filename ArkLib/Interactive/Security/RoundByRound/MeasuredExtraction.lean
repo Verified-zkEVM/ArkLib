@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
+public import ArkLib.Interactive.Security.RoundByRound.Extraction
 public import PolyFun.PFunctor.Free.Cost.Measured
 
 /-!

@@ -53,7 +53,8 @@ home_page/            site assets and assembled website root
   `Soundness.lean` states soundness of a verifier. `Extractor.lean` defines the extraction
   interfaces, and `KnowledgeSoundness.lean` states knowledge soundness of a verifier with an
   extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`), round-by-round soundness and
-  knowledge soundness, and measured extraction.
+  knowledge soundness, backward extraction and local bounds (`Extraction.lean`), and measured
+  extraction.
   `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
   soundness, and `Composition/` holds the composition theorems for soundness and round-by-round

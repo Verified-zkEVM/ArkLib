@@ -54,6 +54,11 @@ A valid output therefore yields a valid input witness unless some challenge was 
 * **Acceptance.** `Verifier.rbrKnowledgeSoundness` takes the valid-output event of condition 3
   to be `validAcceptance` (`Security/Soundness.lean`) with the output relation `relOut`.
 
+`RoundByRound/Extraction.lean` runs the backward maps along a transcript (`extractAlong`) and
+names the bad challenges. Its `LocallyBounded` is the bound of Definition 4.2 for one chosen
+state function, and `rbrKnowledgeSoundness_iff_exists_locallyBounded` shows that
+`rbrKnowledgeSoundness` is the existence of a locally bounded one.
+
 ## Oracle verifiers
 
 `OracleVerifier.rbrKnowledgeSoundness` lets the challenge draw read only the verifier's view of

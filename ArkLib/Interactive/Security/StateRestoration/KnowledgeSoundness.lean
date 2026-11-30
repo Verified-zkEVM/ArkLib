@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Security.StateRestoration.Game
-public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
+public import ArkLib.Interactive.Security.RoundByRound.Extraction
 
 /-!
 # Knowledge soundness in the state-restoration experiment
