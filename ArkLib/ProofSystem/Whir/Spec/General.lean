@@ -62,6 +62,18 @@ lemma subdomainRec_heq_subdomain
       Finset.univ_unique
     ]
 
+lemma subdomainRec_add {domain : Domain.SmoothCosetFftDomain log_order F} {a b : ℕ} :
+    subdomainRec domain step (a + b) ≍
+    (subdomainRec (subdomainRec domain step a) step b) := by
+  apply HEq.trans subdomainRec_heq_subdomain
+  symm
+  apply HEq.trans subdomainRec_heq_subdomain
+  rewrite [Fin.sum_univ_add]
+  apply HEq.trans _ Domain.CosetFftDomain.subdomain_subdomain
+  congr
+  · exact subdomainRec_aux_eq
+  · exact subdomainRec_heq_subdomain
+
 def numVarsRec (num_vars : ℕ) (k : ℕ → ℕ) : ℕ → ℕ
   | 0         => num_vars
   | round + 1 => numVarsRec num_vars k round - k round
@@ -264,6 +276,7 @@ abbrev pSpecDefeqViable
     ⟨num_sumcheck_rounds round, h⟩
   Sumcheck.Spec.pSpec F (deg := 2) r ++ₚ
   restPSpec (subdomainRec domain num_sumcheck_rounds round) r num_queries
+
 
 end RecSpec
 
@@ -473,7 +486,6 @@ noncomputable def proverFinal
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (num_queries : ℕ)
   (repetition_param : ℕ) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
@@ -554,7 +566,6 @@ noncomputable def verifierFinal
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (num_queries : ℕ)
   (repetition_param : ℕ) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
@@ -663,8 +674,8 @@ noncomputable def reductionFinal
         last_num_sumcheck_rounds
         (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds))
 where
-  prover := proverFinal oSpec domain params num_queries repetition_param
-  verifier := verifierFinal oSpec domain params num_queries repetition_param
+  prover := proverFinal oSpec domain params repetition_param
+  verifier := verifierFinal oSpec domain params repetition_param
 
 section
 
@@ -726,52 +737,6 @@ theorem nooope
   reductionFinalFull oSpec domain params num_queries repetition_param := rfl
 
 #print axioms reductionFinalFull -- We have a sorry `:sweat_smile:`
-
-
--- NOTE: `preSumcheckReduction` is actually the one we need for the step `p. 33 step 3.`
-
-
--- noncomputable def reductionFinal
---   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
---   {OSpecIdx : Type}
---   {log_order : ℕ}
---   {num_vars : ℕ}
---   (oSpec : OracleSpec OSpecIdx)
---   (domain : Domain.SmoothCosetFftDomain log_order F)
---   (params : FoldingParams num_vars)
---   (num_queries : ℕ)
---   (repetition_param : ℕ) :
---   letI lastRound := Fin.last params.num_whir_rounds
---   OracleReduction
---     (oSpec    := oSpec)
---     (StmtIn   := StatementRound F num_vars params.num_sumcheck_rounds lastRound)
---     (OStmtIn  := OracleStatementRound domain (lastRound))
---     (WitIn    := WitnessRound F num_vars params.num_sumcheck_rounds (lastRound))
---     (StmtOut  := StatementRound F num_vars params.num_sumcheck_rounds lastRound)
---     (OStmtOut := OracleStatementRound domain lastRound)
---     (WitOut   := WitnessRound F num_vars params.num_sumcheck_rounds lastRound)
---     (pSpec    := pSpecFinal F num_vars repetition_param log_order
---                             (params.num_sumcheck_rounds params.num_whir_rounds) domain) where
---     prover := proverFinal oSpec domain params num_queries repetition_param
---     verifier := verifierFinal oSpec domain params num_queries repetition_param
-  -- oracleReduction
-  --   oSpec
-  --   (subdomainRec domain round)
-  --   (numVarsRec num_vars params.num_sumcheck_rounds round)
-  --   ⟨params.num_sumcheck_rounds round, params.num_sumcheck_rounds_lt⟩
-  --   (by simpa [Fin.lt_def] using params.num_sumcheck_rounds_pos round round.isLt)
-  --   num_queries
-
--- /- Oracle reduction of the FRI protocol. -/
--- @[reducible]
--- def reduction :
---     OracleReduction []ₒ
---     (Statement F (0 : Fin (k + 1))) (OracleStatement s ω (0 : Fin (k + 1)))
---       (Witness F s d (0 : Fin (k + 2)))
---     (FinalStatement F k) (FinalOracleStatement s ω) (Witness F s d (Fin.last (k + 1)))
---     (pSpecFold k (ω := ω) s ++ₚ FinalFoldPhase.pSpec F ++ₚ QueryRound.pSpec l (ω := ω)) :=
---   OracleReduction.append (reductionFold k s d)
---     (QueryRound.queryOracleReduction (k := k) s d dom_size_cond l)
 
 end Spec
 
