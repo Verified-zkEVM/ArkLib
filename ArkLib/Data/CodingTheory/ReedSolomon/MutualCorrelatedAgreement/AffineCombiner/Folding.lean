@@ -50,8 +50,8 @@ correspondence.
 namespace ReedSolomon
 
 open Polynomial Finset
-open Fin (evenRows oddRows interleaveRows evenRows_interleaveRows oddRows_interleaveRows
-  exists_eq_evenRows_or_eq_oddRows)
+open Fin (evens odds interleave evens_interleave odds_interleave
+  exists_eq_evens_or_eq_odds)
 
 section Rows
 
@@ -89,14 +89,14 @@ variable {F : Type*} [Field F] [DecidableEq F] {ι : Type*} [Fintype ι] {m : �
 The new row `i` is `f_{2i+1} + (α + β x)(f_{2i} + θ f_{2i+1})`. -/
 def foldRoundWords (domain : ι ↪ F) (c : F × F × F) (f : Fin (2 ^ (m + 1)) → ι → F) :
     Fin (2 ^ m) → ι → F :=
-  fun i ↦ equalDegreeWord domain (evenRows f i) (oddRows f i) c.1 c.2.1 c.2.2
+  fun i ↦ equalDegreeWord domain (evens f i) (odds f i) c.1 c.2.1 c.2.2
 
 /-- One folding round of `2^(m+1)` polynomials with the challenge `c = (θ, α, β)`.
 
 The new row `i` is `P_{2i+1} + (α + β X)(P_{2i} + θ P_{2i+1})`. -/
 noncomputable def foldRoundPolynomials (c : F × F × F) (P : Fin (2 ^ (m + 1)) → F[X]) :
     Fin (2 ^ m) → F[X] :=
-  fun i ↦ oddRows P i + affineMultiplier c.2.1 c.2.2 * (evenRows P i + C c.1 * oddRows P i)
+  fun i ↦ odds P i + affineMultiplier c.2.1 c.2.2 * (evens P i + C c.1 * odds P i)
 
 /-- The single word left after `r` folding rounds of `2^r` received words.
 Round `j`, counted from zero, uses the challenge `c j`. -/
@@ -121,7 +121,7 @@ def HasBadFoldingRound (domain : ι ↪ F) :
     (d A r : ℕ) → (Fin r → F × F × F) → (Fin (2 ^ r) → ι → F) → Prop
   | _, _, 0, _, _ => False
   | d, A, r + 1, c, f =>
-    (∃ P, IsInterleavedEqualDegreeExceptional domain (evenRows f) (oddRows f) (d + 1) A 1
+    (∃ P, IsInterleavedEqualDegreeExceptional domain (evens f) (odds f) (d + 1) A 1
         (c 0).1 (c 0).2.1 (c 0).2.2 P) ∨
       HasBadFoldingRound domain (d + 1) A r (Fin.tail c) (foldRoundWords domain (c 0) f)
 
@@ -176,7 +176,7 @@ theorem exists_foldPolynomials_eq_of_not_hasBadFoldingRound (domain : ι ↪ F) 
         refine le_of_eq_of_le (congrArg Finset.card (Finset.filter_congr fun i _ ↦ ?_)) hHloss
         simp only [not_forall]
       omega
-    have hsub : S' ⊆ interleavedEqualDegreeAgreementSet domain (evenRows f) (oddRows f)
+    have hsub : S' ⊆ interleavedEqualDegreeAgreementSet domain (evens f) (odds f)
         (c 0).1 (c 0).2.1 (c 0).2.2 H := fun i hi ↦ by
       rw [mem_interleavedEqualDegreeAgreementSet]
       exact (Finset.mem_filter.mp hi).2
@@ -184,25 +184,25 @@ theorem exists_foldPolynomials_eq_of_not_hasBadFoldingRound (domain : ι ↪ F) 
     obtain ⟨F₀, G₀, hF₀, hG₀, hFG, hloss⟩ : ∃ F₀ G₀ : Fin (2 ^ r) → F[X],
         (∀ k, (F₀ k).degree < ↑(d + 1)) ∧ (∀ k, (G₀ k).degree < ↑(d + 1)) ∧
         (∀ k, H k = G₀ k + affineMultiplier (c 0).2.1 (c 0).2.2 * (F₀ k + C (c 0).1 * G₀ k)) ∧
-        #(interleavedEqualDegreeAgreementLoss domain (evenRows f) (oddRows f)
+        #(interleavedEqualDegreeAgreementLoss domain (evens f) (odds f)
           (c 0).1 (c 0).2.1 (c 0).2.2 H F₀ G₀) ≤ 1 := by
       by_contra hno
       push Not at hno
       exact hc₀ ⟨H, hHdeg, (by omega : A ≤ A + 1).trans (hS'.trans (Finset.card_le_card hsub)),
         hno⟩
-    refine ⟨interleaveRows F₀ G₀, fun k ↦ ?_, ?_, ?_⟩
-    · rcases exists_eq_evenRows_or_eq_oddRows (interleaveRows F₀ G₀) k with ⟨i, hi | hi⟩ <;>
-        rw [hi] <;> simp only [evenRows_interleaveRows, oddRows_interleaveRows]
+    refine ⟨interleave F₀ G₀, fun k ↦ ?_, ?_, ?_⟩
+    · rcases exists_eq_evens_or_eq_odds (interleave F₀ G₀) k with ⟨i, hi | hi⟩ <;>
+        rw [hi] <;> simp only [evens_interleave, odds_interleave]
       · exact Order.le_of_lt_succ (hF₀ i)
       · exact Order.le_of_lt_succ (hG₀ i)
     · rw [← hHP]
-      change foldPolynomials r (Fin.tail c) (foldRoundPolynomials (c 0) (interleaveRows F₀ G₀)) =
+      change foldPolynomials r (Fin.tail c) (foldRoundPolynomials (c 0) (interleave F₀ G₀)) =
         foldPolynomials r (Fin.tail c) H
       congr 1
       funext k
       simp [foldRoundPolynomials, hFG k]
     · refine (Finset.card_le_card (t := {i ∈ S | ∃ k, (H k).eval (domain i) ≠ h k i} ∪
-        interleavedEqualDegreeAgreementLoss domain (evenRows f) (oddRows f)
+        interleavedEqualDegreeAgreementLoss domain (evens f) (odds f)
           (c 0).1 (c 0).2.1 (c 0).2.2 H F₀ G₀) fun i hi ↦ ?_).trans
         ((Finset.card_union_le _ _).trans (by omega))
       obtain ⟨hiS, k, hk⟩ := Finset.mem_filter.mp hi
@@ -210,16 +210,16 @@ theorem exists_foldPolynomials_eq_of_not_hasBadFoldingRound (domain : ι ↪ F) 
       · exact Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨hiS, hH⟩)
       refine Finset.mem_union_right _ ((mem_interleavedEqualDegreeAgreementLoss ..).mpr
         ⟨hsub (Finset.mem_filter.mpr ⟨hiS, by simpa using hH⟩), ?_⟩)
-      obtain ⟨j, hj | hj⟩ := exists_eq_evenRows_or_eq_oddRows
-        (fun k ↦ ((interleaveRows F₀ G₀ k).eval (domain i), f k i)) k
+      obtain ⟨j, hj | hj⟩ := exists_eq_evens_or_eq_odds
+        (fun k ↦ ((interleave F₀ G₀ k).eval (domain i), f k i)) k
       · refine ⟨j, Or.inl ?_⟩
-        rw [← congrFun (evenRows_interleaveRows F₀ G₀) j]
-        simp only [evenRows, Prod.mk.injEq] at hj ⊢
+        rw [← congrFun (evens_interleave F₀ G₀) j]
+        simp only [evens, Prod.mk.injEq] at hj ⊢
         rw [← hj.1, ← hj.2]
         exact hk
       · refine ⟨j, Or.inr ?_⟩
-        rw [← congrFun (oddRows_interleaveRows F₀ G₀) j]
-        simp only [oddRows, Prod.mk.injEq] at hj ⊢
+        rw [← congrFun (odds_interleave F₀ G₀) j]
+        simp only [odds, Prod.mk.injEq] at hj ⊢
         rw [← hj.1, ← hj.2]
         exact hk
 
@@ -285,10 +285,10 @@ private theorem card_hasBadFoldingRound_le {e : ℝ} (he : 0 ≤ e) :
   | succ r ih =>
     intro d A f hε
     -- The first round fails on few challenges.
-    have h₀ : (#{x : F × F × F | ∃ P, IsInterleavedEqualDegreeExceptional domain (evenRows f)
-        (oddRows f) (d + 1) A 1 x.1 x.2.1 x.2.2 P} : ℝ) ≤ e * (Fintype.card F : ℝ) ^ 3 := by
-      have h := (le_interleavedEqualDegreeMcaError domain (d + 1) A 1 (evenRows f)
-        (oddRows f)).trans (by simpa using hε 0 (by omega))
+    have h₀ : (#{x : F × F × F | ∃ P, IsInterleavedEqualDegreeExceptional domain (evens f)
+        (odds f) (d + 1) A 1 x.1 x.2.1 x.2.2 P} : ℝ) ≤ e * (Fintype.card F : ℝ) ^ 3 := by
+      have h := (le_interleavedEqualDegreeMcaError domain (d + 1) A 1 (evens f)
+        (odds f)).trans (by simpa using hε 0 (by omega))
       rw [ENNReal.ofReal_le_ofReal_iff he, div_le_iff₀ (by positivity)] at h
       exact h
     -- Each first challenge leaves a folding with one round fewer.
@@ -299,19 +299,19 @@ private theorem card_hasBadFoldingRound_le {e : ℝ} (he : 0 ≤ e) :
       rwa [show r + 1 - 1 - (j + 1) = r - 1 - j by omega,
         show d + (j + 1) + 1 = d + 1 + j + 1 by omega] at h
     have hcount := Fin.card_filter_or_tail_le
-      (fun x : F × F × F ↦ ∃ P, IsInterleavedEqualDegreeExceptional domain (evenRows f)
-        (oddRows f) (d + 1) A 1 x.1 x.2.1 x.2.2 P)
+      (fun x : F × F × F ↦ ∃ P, IsInterleavedEqualDegreeExceptional domain (evens f)
+        (odds f) (d + 1) A 1 x.1 x.2.1 x.2.2 P)
       (fun x c ↦ HasBadFoldingRound domain (d + 1) A r c (foldRoundWords domain x f))
     have hcard : Fintype.card (F × F × F) = Fintype.card F ^ 3 := by
       simp [Fintype.card_prod, pow_succ, mul_assoc]
     calc (#{c : Fin (r + 1) → F × F × F | HasBadFoldingRound domain d A (r + 1) c f} : ℝ)
-        ≤ (#{x : F × F × F | ∃ P, IsInterleavedEqualDegreeExceptional domain (evenRows f)
-            (oddRows f) (d + 1) A 1 x.1 x.2.1 x.2.2 P} : ℝ) * ((Fintype.card F : ℝ) ^ 3) ^ r +
+        ≤ (#{x : F × F × F | ∃ P, IsInterleavedEqualDegreeExceptional domain (evens f)
+            (odds f) (d + 1) A 1 x.1 x.2.1 x.2.2 P} : ℝ) * ((Fintype.card F : ℝ) ^ 3) ^ r +
           ∑ x : F × F × F, (#{c : Fin r → F × F × F | HasBadFoldingRound domain (d + 1) A r
             c (foldRoundWords domain x f)} : ℝ) := by
           have hnat : #{c : Fin (r + 1) → F × F × F | HasBadFoldingRound domain d A (r + 1) c f}
-              ≤ #{x : F × F × F | ∃ P, IsInterleavedEqualDegreeExceptional domain (evenRows f)
-                (oddRows f) (d + 1) A 1 x.1 x.2.1 x.2.2 P} * (Fintype.card F ^ 3) ^ r +
+              ≤ #{x : F × F × F | ∃ P, IsInterleavedEqualDegreeExceptional domain (evens f)
+                (odds f) (d + 1) A 1 x.1 x.2.1 x.2.2 P} * (Fintype.card F ^ 3) ^ r +
               ∑ x : F × F × F, #{c : Fin r → F × F × F | HasBadFoldingRound domain (d + 1) A r
                 c (foldRoundWords domain x f)} := by
             rw [← hcard]

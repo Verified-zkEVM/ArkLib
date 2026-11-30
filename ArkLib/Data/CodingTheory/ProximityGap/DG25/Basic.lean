@@ -210,7 +210,7 @@ pairs exactly these two halves (`multilinearCombine_recursive_form_first`), wher
 `splitHalfRowWiseInterleavedWords` pairs the halves of the last challenge. -/
 def splitEvenOddRowWiseInterleavedWords {ϑ : ℕ} (u : Fin (2 ^ (ϑ + 1)) → ι → A) :
     (Fin (2 ^ ϑ) → ι → A) × (Fin (2 ^ ϑ) → ι → A) :=
-  (Fin.evenRows u, Fin.oddRows u)
+  (Fin.evens u, Fin.odds u)
 
 -- Preserve the public `Matrix` aliases for interleaved words. Lean v4.33 otherwise refuses
 -- to unfold them while matching the proof's implicit word types.
@@ -367,25 +367,25 @@ theorem jointProximityNat_of_jointProximityNat₂_splitEvenOdd
         have h_divmod := Nat.mod_add_div rowIdx.val 2
         omega
       have h_row_eq :
-          (⟨2 * (rowIdx.val / 2), by omega⟩ : Fin (2 ^ (ϑ + 1))) = rowIdx := by
+          (⟨2 * (rowIdx.val / 2), by omega⟩ : Fin (2 ^ ϑ * 2)) = rowIdx := by
         apply Fin.eq_of_val_eq
         exact h_row_val.symm
       have hRes₀ := congrFun hRes0 ⟨rowIdx.val / 2, by omega⟩
       dsimp [splitEvenOddRowWiseInterleavedWords] at hRes₀
       change u rowIdx colIdx = v_rowwise_finmap rowIdx colIdx
-      simpa [Fin.evenRows, v_rowwise_finmap, h_even, VSplit_even_rowwise, VSplit_rowwise,
+      simpa [Fin.evens, v_rowwise_finmap, h_even, VSplit_even_rowwise, VSplit_rowwise,
         Matrix.transpose, h_row_eq] using hRes₀
     · have h_row_val : rowIdx.val = 2 * (rowIdx.val / 2) + 1 := by
         have h_divmod := Nat.mod_add_div rowIdx.val 2
         omega
       have h_row_eq :
-          (⟨2 * (rowIdx.val / 2) + 1, by omega⟩ : Fin (2 ^ (ϑ + 1))) = rowIdx := by
+          (⟨2 * (rowIdx.val / 2) + 1, by omega⟩ : Fin (2 ^ ϑ * 2)) = rowIdx := by
         apply Fin.eq_of_val_eq
         exact h_row_val.symm
       have hRes₁ := congrFun hRes1 ⟨rowIdx.val / 2, by omega⟩
       dsimp [splitEvenOddRowWiseInterleavedWords] at hRes₁
       change u rowIdx colIdx = v_rowwise_finmap rowIdx colIdx
-      simpa [Fin.oddRows, v_rowwise_finmap, h_even, VSplit_odd_rowwise, VSplit_rowwise,
+      simpa [Fin.odds, v_rowwise_finmap, h_even, VSplit_odd_rowwise, VSplit_rowwise,
         Matrix.transpose, h_row_eq] using hRes₁
 
 omit [Fintype ι] [DecidableEq ι] [Nonempty ι] [Fintype A] [DecidableEq A] [Fintype F] in

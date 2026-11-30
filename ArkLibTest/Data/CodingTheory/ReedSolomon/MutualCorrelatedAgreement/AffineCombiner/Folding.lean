@@ -12,7 +12,7 @@ import Mathlib.FieldTheory.Finite.GaloisField
 /-! # Acceptance cases for folding many words with equal-degree combiners -/
 
 open Polynomial ReedSolomon
-open Fin (evenRows oddRows interleaveRows)
+open Fin (evens odds interleave)
 open scoped Finset
 
 private instance : Fact (Nat.Prime 5) := ⟨by decide⟩
@@ -40,7 +40,7 @@ example {F ι : Type*} [Field F] (domain : ι ↪ F) (c : Fin 1 → F × F × F)
 example {F ι : Type*} [Field F] [DecidableEq F] [Fintype ι] (domain : ι ↪ F) (d A : ℕ)
     (c : Fin 1 → F × F × F) (f : Fin (2 ^ 1) → ι → F) :
     HasBadFoldingRound domain d A 1 c f ↔
-      ∃ P, IsInterleavedEqualDegreeExceptional domain (evenRows f) (oddRows f) (d + 1) A 1
+      ∃ P, IsInterleavedEqualDegreeExceptional domain (evens f) (odds f) (d + 1) A 1
         (c 0).1 (c 0).2.1 (c 0).2.2 P := by
   simp [HasBadFoldingRound]
 
@@ -53,7 +53,7 @@ example {F : Type*} [Field F] (c : Fin 1 → F × F × F) (P : Fin (2 ^ 1) → F
 -- Two rounds with `θ = 0`, `α = 1`, `β = 0` add the four rows.
 example (W : Fin (2 ^ 2) → (ZMod 5)[X]) :
     foldPolynomials 2 ![(0, 1, 0), (0, 1, 0)] W = W 0 + W 1 + W 2 + W 3 := by
-  simp [foldPolynomials, foldRoundPolynomials, evenRows, oddRows, affineMultiplier]
+  simp [foldPolynomials, foldRoundPolynomials, evens, odds, affineMultiplier]
   ring_nf
 
 -- Two rounds on the words `f k = k`, with `(θ, α, β) = (1, 2, 0)` and then `(0, 1, 0)`.
@@ -76,12 +76,12 @@ private theorem zero_not_hasBadFoldingRound (c : Fin 1 → ZMod 5 × ZMod 5 × Z
     obtain ⟨S, hS, hcard⟩ := Finset.exists_subset_card_eq hA
     refine eq_zero_of_natDegree_lt_card_of_eval_eq_zero' (P k) S (fun x hx ↦ ?_) ?_
     · have := (mem_interleavedEqualDegreeAgreementSet ..).mp (hS hx) k
-      simpa [equalDegreeWord, evenRows, oddRows, fullDomain] using this
+      simpa [equalDegreeWord, evens, odds, fullDomain] using this
     · rw [hcard]
       exact (natDegree_le_iff_degree_le.mpr (hP k)).trans_lt (by norm_num)
   have := hexc 0 0 (fun _ ↦ by simp) (fun _ ↦ by simp)
     (fun k ↦ by simp [hzero k])
-  simp [interleavedEqualDegreeAgreementLoss, evenRows, oddRows] at this
+  simp [interleavedEqualDegreeAgreementLoss, evens, odds] at this
 
 -- The deterministic guarantee applies: the zero candidate has the zero witnesses.
 example (c : Fin 1 → ZMod 5 × ZMod 5 × ZMod 5) :
@@ -91,7 +91,7 @@ example (c : Fin 1 → ZMod 5 × ZMod 5 × ZMod 5) :
         ≤ 1 :=
   exists_foldPolynomials_eq_of_not_hasBadFoldingRound fullDomain
     (zero_not_hasBadFoldingRound c) (by simp) (fun i _ ↦ by
-      simp [foldWords, foldRoundWords, equalDegreeWord, evenRows, oddRows])
+      simp [foldWords, foldRoundWords, equalDegreeWord, evens, odds])
     (by simp [ZMod.card])
 
 -- A caller may supply its own decidable equality on the field.
@@ -234,20 +234,20 @@ example : #{c : Fin 2 → Fin 2 | c 0 = 0 ∨ Fin.tail c 0 = 0} ≤ 1 * 2 + 2 :=
 #guard_msgs (whitespace := lax) in
 #print axioms ReedSolomon.badFoldingRoundError_le_one
 
-/-- info: 'Fin.evenRows_interleaveRows' depends on axioms:
+/-- info: 'Fin.evens_interleave' depends on axioms:
 [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fin.evenRows_interleaveRows
+#print axioms Fin.evens_interleave
 
-/-- info: 'Fin.oddRows_interleaveRows' depends on axioms:
+/-- info: 'Fin.odds_interleave' depends on axioms:
 [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fin.oddRows_interleaveRows
+#print axioms Fin.odds_interleave
 
-/-- info: 'Fin.exists_eq_evenRows_or_eq_oddRows' depends on axioms:
+/-- info: 'Fin.exists_eq_evens_or_eq_odds' depends on axioms:
 [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fin.exists_eq_evenRows_or_eq_oddRows
+#print axioms Fin.exists_eq_evens_or_eq_odds
 
 /-- info: 'Fin.card_filter_or_tail_le' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
