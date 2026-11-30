@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Legacy.OracleExecution
-public import ArkLib.Interactive.LegacyAppend
+public import ArkLib.Interactive.Legacy.SpecAppend
 
 /-!
 # Oracle trees of appended legacy specifications

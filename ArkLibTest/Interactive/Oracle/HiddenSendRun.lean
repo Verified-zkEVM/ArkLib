@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.OracleVerifier
+import ArkLib.Interactive.Oracle.Verifier
 import ArkLibTest.Interactive.Oracle.LoggedExecution
 
 /-! One run of a public message, a challenge and a hidden oracle send. The full transcript of the

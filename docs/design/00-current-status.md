@@ -134,7 +134,7 @@ core counterpart or records why it was retired.
 | Knowledge composition and measured extraction | `Security/KnowledgeComposition`, `Security/KnowledgeComposition/Extraction`, `Security/MeasuredExtraction` | #1482 |
 | State restoration with per-round errors | `Security/StateRestoration`, `Security/StateRestorationBudget` | #1483 |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484 |
-| Embedding of legacy reductions and security transfers | `Legacy/*`, `LegacyAppend`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
+| Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
 | Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
 
 Oracle bundles, their constructors and the oracle maps between them are in

@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Relation.OracleInterface
-public import ArkLib.Interactive.OracleVerifier
+public import ArkLib.Interactive.Oracle.Verifier
 public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.MvPolynomial.EvalExcept
 public import ArkLib.Data.Fin.Basic

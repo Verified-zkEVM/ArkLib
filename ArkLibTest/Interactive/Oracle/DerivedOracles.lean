@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.OracleVerifier
+import ArkLib.Interactive.Oracle.Verifier
 import ArkLib.Relation.OracleBundle
 import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
 

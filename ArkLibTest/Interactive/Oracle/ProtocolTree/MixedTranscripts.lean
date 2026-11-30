@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.OracleVerifier
+import ArkLib.Interactive.Oracle.Verifier
 
 /-! Paths and full transcripts on a mixed message and oracle protocol. A public bit selects a
 `Bool` oracle message or a `Fin 3` oracle message. Oracle messages stay in the full transcript and

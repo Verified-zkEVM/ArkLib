@@ -18,7 +18,7 @@ name does not depend on later moves. When a longer partial transcript continues 
 includes the shorter one's sent oracle messages, and it keeps their node names and their query
 behavior.
 
-The core (`Interactive/OracleVerifier.lean`) names the oracle messages of a completed path with
+The core (`Interactive/Oracle/Verifier.lean`) names the oracle messages of a completed path with
 `OracleMessageIndex`, `OracleMessage`, `oracleMessageBundle` and `oracleMessages`. A partial
 transcript has the same data for the messages sent so far. This file therefore uses the same
 stems with a `Sent` prefix: `SentOracleMessageIndex`, `SentOracleMessage`,

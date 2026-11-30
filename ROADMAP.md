@@ -46,7 +46,7 @@ Developing the interaction layer is now the project's priority. The migration ha
    generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).
    The modules under `ArkLib/Interactive/` and `ProofSystem/Sumcheck/` that still import
    `ArkLib/OracleReduction/` compare the two layers by design: the legacy embeddings in
-   `Interactive/Legacy/` and `Interactive/LegacyAppend.lean`, and Sum-check's compatibility
+   `Interactive/Legacy/` and `Interactive/Legacy/SpecAppend.lean`, and Sum-check's compatibility
    modules, which [the Sum-check design page](docs/design/interaction-layer/sumcheck.md) lists.
 
 Until the port is complete, ArkLib makes no backward-compatibility guarantees and does not

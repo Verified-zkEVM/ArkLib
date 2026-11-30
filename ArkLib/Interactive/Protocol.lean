@@ -8,12 +8,18 @@ module
 public import ArkLib.Interactive.Transcript
 
 /-!
-# Protocol trees and outcomes
+# Plain protocols
 
-A protocol is a tree with trivial leaves. Shape paths contain public branch choices, while
-runtime transcripts additionally record challenges and oracle payloads. The verifier view is
-the set of `viewSig` transcripts over a shape path (`TranscriptAt`). Node indices are structural
-and never contain erased moves.
+A plain protocol lists the moves of an interaction in order: prover messages and verifier
+challenges. `Protocol.done`, `Protocol.message` and `Protocol.challenge` build one, and the
+`Transcript.*_eq` theorems unfold its transcripts. Oracle protocols, which also have oracle
+messages, are in `ArkLib.Interactive.Oracle.Protocol`.
+
+A run has a shape path, which records only the prover's public messages, and a transcript, which
+also records the challenges. The plain verifier sees the whole transcript (`PlainView`).
+
+The file also defines the node indices of any protocol tree (`Node`, `ChallengeNode`). They are
+structural and never contain erased moves.
 -/
 
 @[expose] public section
@@ -88,21 +94,6 @@ theorem Transcript.message_eq (X : Type) (rest : X → Protocol) :
 theorem Transcript.challenge_eq (C : Type) (rest : Protocol) :
     Transcript plainSig (Protocol.challenge C rest) = ((_ : C) × Transcript plainSig rest) :=
   rfl
-
-/-- An oracle tree with leaves of type `Result`. Protocols use the default `Unit` leaves;
-explicit result types describe trees whose leaves retain authored return values. -/
-abbrev OracleProtocol (Result : Type := Unit) := FreeM OraclePoly Result
-
-/-- The oracle verifier's view of a run: the transcripts at `viewSig` that follow the shape
-path `p`. -/
-@[reducible]
-def View (s : OracleProtocol) (p : Path s) : Type :=
-  TranscriptAt viewSig s p
-
-/-- Erase oracle payloads from a completed run, retaining its exact shape path. -/
-def toView (s : OracleProtocol) (tr : Transcript oracleSig s) :
-    View s tr.path :=
-  ⟨Transcript.mapMoves eraseOracle tr, Transcript.path_mapMoves eraseOracle tr⟩
 
 /-- All plain moves are visible, including the challenges erased from the shape: the transcripts
 at `plainSig` that follow the shape path `p`. -/
@@ -235,11 +226,5 @@ theorem plain_challenge_shape (C : Type) (s : Protocol)
     (x y : C) (tr : Transcript plainSig s) :
     Transcript.path (l := plainSig) (s := (.liftBind (.challenge C) (fun _ => s))) ⟨x, tr⟩ =
       Transcript.path (l := plainSig) (s := (.liftBind (.challenge C) (fun _ => s))) ⟨y, tr⟩ := rfl
-
-/-- An oracle payload likewise changes no branch of the source path. -/
-theorem oracle_payload_shape (X : Type) (I : OracleInterface X)
-    (s : OracleProtocol) (x y : X) (tr : Transcript oracleSig s) :
-    Transcript.path (l := oracleSig) (s := (.liftBind (.oracle X I) (fun _ => s))) ⟨x, tr⟩ =
-      Transcript.path (l := oracleSig) (s := (.liftBind (.oracle X I) (fun _ => s))) ⟨y, tr⟩ := rfl
 
 end Interactive

@@ -1430,7 +1430,7 @@ prefix. A fixed `ProtocolSpec` cannot express such protocols directly.
 
 **The verifier is passive and sees oracle messages only through queries.** A prover is a PolyFun
 strategy, and a sampler draws the challenges (`Interactive/Reduction.lean`). An oracle
-verifier (`Interactive/OracleVerifier.lean`) decides once, after the interaction, from the
+verifier (`Interactive/Oracle/Verifier.lean`) decides once, after the interaction, from the
 verifier view: the transcript with oracle payloads erased (`viewSig`). Its decision has query
 access to the input oracles and the oracle messages of the completed path, never their raw
 values. Rejection is a returned verdict (`none`), distinct from a failure of the ambient oracle

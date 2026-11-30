@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Legacy.Verifier
-public import ArkLib.Interactive.OracleVerifier
+public import ArkLib.Interactive.Oracle.Verifier
 
 /-!
 # Legacy oracle reductions on oracle trees

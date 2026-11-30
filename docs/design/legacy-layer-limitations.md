@@ -41,7 +41,7 @@ also holds the migration plan.
   execution (`ProtocolSpec.challengeQueryImpl`). The verifier cannot stop the protocol early. The
   interaction core keeps this limitation: its verifiers are passive. A sampler draws each
   challenge, and the verifier decides once, from the completed transcript
-  (`Interactive/Reduction.lean`, `Interactive/OracleVerifier.lean`). The challenge draws
+  (`Interactive/Reduction.lean`, `Interactive/Oracle/Verifier.lean`). The challenge draws
   may still depend on the earlier public messages and challenges. The deleted generic layer let
   the verifier act at each of its nodes; the
   [migration list](interaction-layer/migration-list.md) records which of its results needed the
@@ -52,7 +52,7 @@ also holds the migration plan.
   concrete value (`materializeOutput`), even when the verifier defines it only through queries to
   other oracles. In the interaction layer an oracle verifier's decision sees its input oracles and
   the oracle messages only through queries, and its output is an `OracleMap`
-  (`Interactive/OracleVerifier.lean`): concrete output data, a simulation of each output query
+  (`Interactive/Oracle/Verifier.lean`): concrete output data, a simulation of each output query
   by input queries, and a law that the two agree. The next stage of a composition queries the
   routed bundle (`Interactive/Oracle/Routing.lean`).
 - **The default verifier result has one explicit failure case.** A legacy verifier returns

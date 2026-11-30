@@ -8,7 +8,7 @@ module
 public import ArkLib.ProofSystem.Sumcheck.InterpretedExecution
 public import ArkLib.ProofSystem.Sumcheck.LegacyProtocol
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
-public import ArkLib.Interactive.LegacyAppend
+public import ArkLib.Interactive.Legacy.SpecAppend
 public import ArkLib.ProofSystem.Sumcheck.Spec.PolynomialInterface
 
 /-!

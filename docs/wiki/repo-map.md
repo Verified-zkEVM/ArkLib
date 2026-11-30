@@ -33,14 +33,17 @@ home_page/            site assets and assembled website root
 
 - `ArkLib/Interactive/` is the interaction layer, which is meant to replace the legacy layer
   ([README](../../README.md#two-layers)). The old generic interaction layer
-  (`ArkLib/Interactive/Oracle/`, `Reduction.lean`, `CompositionSoundness.lean` at commit
+  (`ArkLib/Interaction/Oracle/`, `Reduction.lean`, `CompositionSoundness.lean` at commit
   `8472a86f`, some of whose paths the core now reuses) has been deleted;
   the [migration list](../design/interaction-layer/migration-list.md) records the replacement of
   each module. Protocols are PolyFun `FreeM` trees whose roles come from the
-  `plainSig` and `oracleSig` lenses (`Signature.lean`); `Protocol.lean` owns paths, views and
-  nodes. `Reduction.lean` defines provers, verifiers, reductions and the public-coin sampler;
-  `OracleVerifier.lean` adds oracle verifiers with routed input and message oracles;
-  `Execution.lean` runs a verifier against an arbitrary prover and keeps rejection as a returned
+  `plainSig` and `oracleSig` lenses (`Signature.lean`). Each core definition has its own file:
+  `Protocol.lean`, `Transcript.lean`, `Prover.lean`, `Verifier.lean`, `Reduction.lean` and the
+  challenge sampler `Sampler.lean`. The oracle versions are in `Oracle/`: `Protocol.lean`,
+  `Message.lean` (the oracle messages of a run), `Prover.lean`, `Verifier.lean` (oracle
+  verifiers with routed input and message oracles) and `Reduction.lean`. Beside each core
+  definition, a `Readable.*` definition states it from scratch, with a proof that the two agree;
+  `ArkLibTest/Interactive/Readable.lean` shows them in use. `Execution.lean` runs a verifier against an arbitrary prover and keeps rejection as a returned
   verdict. `Composition.lean` appends verifiers, provers and oracle routes. `Security/` holds
   completeness and soundness over adversary models, classical straight-line and transcript-only
   extraction, and round-by-round soundness and knowledge on cursor prefixes;

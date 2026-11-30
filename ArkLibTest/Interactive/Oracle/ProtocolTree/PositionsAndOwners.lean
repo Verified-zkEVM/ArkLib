@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.OracleVerifier
+import ArkLib.Interactive.Oracle.Verifier
 import PolyFun.PFunctor.Free.Cursor
 
 /-! Positions and owners on a branch-dependent oracle protocol. A public bit selects a `Bool`

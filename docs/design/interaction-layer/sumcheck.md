@@ -675,7 +675,7 @@ The parent interfaces add no restriction beyond the policy's data in `Type`:
 | New API | Parent interface | Universes |
 |---|---|---|
 | `OracleVerifier.runWithLog_eq_of_decide_eq` | `OracleVerifier.runWithLog` in `Security/Knowledge.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
-| `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interactive/OracleVerifier.lean` | Ambient and output indices, output statements, oracle data and queries lie in `Type`. |
+| `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interactive/Oracle/Verifier.lean` | Ambient and output indices, output statements, oracle data and queries lie in `Type`. |
 | Extraction and classical security laws | `classicalModel`, `extractionGame`, `classicalStraightLine`, `validAcceptance` and the RBR wrappers | Probability computations return values in `Type`, including output statements, output indices and extracted witnesses. Adversaries keep the model's universe. |
 
 ## Production declaration inventory

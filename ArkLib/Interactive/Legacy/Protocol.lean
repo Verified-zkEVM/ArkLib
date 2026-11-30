@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Protocol
+public import ArkLib.Interactive.Oracle.Protocol
 public import ArkLib.OracleReduction.ProtocolSpec.Basic
 
 /-!

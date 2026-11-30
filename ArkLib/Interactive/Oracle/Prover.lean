@@ -1,0 +1,120 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Oracle.Protocol
+public import ArkLib.Interactive.Prover
+
+/-!
+# Oracle provers
+
+An oracle prover plays the prover's side of an oracle protocol. It computes its public messages
+and its oracle messages in the same way: the verifier can only query an oracle message, but the
+prover computes its whole value. The type unfolds as follows, and each line is a `rfl` theorem
+below.
+
+* `OracleProver.done_eq`: at `done`, the prover computes its output.
+* `OracleProver.message_eq`: at `message X rest`, it computes a message `x : X` together with
+  its prover for `rest x`.
+* `OracleProver.oracle_eq`: at `oracle X I rest`, it computes the oracle message `x : X`
+  together with its prover for `rest`.
+* `OracleProver.challenge_eq`: at `challenge C rest`, it computes how it answers every
+  challenge.
+
+`OracleProver` is `Prover oracleSig`: the prover of `ArkLib.Interactive.Prover` at the oracle
+signature. `Readable.OracleProver` writes the same type from scratch, and
+`Readable.oracleProver_eq` proves that the two types are equal.
+-/
+
+@[expose] public section
+
+namespace Interactive
+
+open Interaction
+
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
+
+/-- A prover for the oracle protocol `s`. Every step is an oracle computation in `ambient`, and
+after the full transcript `tr` the prover outputs a value of type `Out tr`. This is `Prover` at
+the oracle signature `oracleSig`, and `Readable.OracleProver` gives a definition from scratch. -/
+abbrev OracleProver {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
+    (Out : Transcript oracleSig s → Type) : Type :=
+  Prover oracleSig ambient s Out
+
+namespace OracleProver
+
+variable {ι : Type} {ambient : OracleSpec ι}
+
+/-- At the end of an oracle protocol, the prover computes its output. -/
+theorem done_eq (Out : Transcript oracleSig OracleProtocol.done → Type) :
+    OracleProver ambient OracleProtocol.done Out = OracleComp ambient (Out ⟨⟩) := rfl
+
+/-- At a public message, the prover computes the message `x` together with its prover for the
+rest of the protocol after `x`. -/
+theorem message_eq (X : Type) (rest : X → OracleProtocol)
+    (Out : Transcript oracleSig (OracleProtocol.message X rest) → Type) :
+    OracleProver ambient (OracleProtocol.message X rest) Out =
+      OracleComp ambient ((x : X) × OracleProver ambient (rest x) (fun tr => Out ⟨x, tr⟩)) :=
+  rfl
+
+/-- At an oracle message, the prover computes the message `x` together with its prover for the
+rest of the protocol. -/
+theorem oracle_eq (X : Type) (I : OracleInterface X) (rest : OracleProtocol)
+    (Out : Transcript oracleSig (OracleProtocol.oracle X I rest) → Type) :
+    OracleProver ambient (OracleProtocol.oracle X I rest) Out =
+      OracleComp ambient ((x : X) × OracleProver ambient rest (fun tr => Out ⟨x, tr⟩)) :=
+  rfl
+
+/-- At a challenge, the prover computes its prover for the rest of the protocol after each
+challenge `c`. -/
+theorem challenge_eq (C : Type) (rest : OracleProtocol)
+    (Out : Transcript oracleSig (OracleProtocol.challenge C rest) → Type) :
+    OracleProver ambient (OracleProtocol.challenge C rest) Out =
+      OracleComp ambient ((c : C) → OracleProver ambient rest (fun tr => Out ⟨c, tr⟩)) :=
+  rfl
+
+end OracleProver
+
+namespace Readable
+
+/-- The prover of an oracle protocol, defined from scratch by recursion on the protocol. This is
+the definition to read first. `oracleProver_eq` proves that it is the library's `OracleProver`.
+
+* At `done` the prover computes its output.
+* At `message X rest` it computes a message `x : X` and its prover for `rest x`.
+* At `oracle X I rest` it computes the oracle message `x : X` and its prover for `rest`.
+* At `challenge C rest` it computes, for every challenge `c : C`, its prover for `rest`.
+
+The oracle and challenge cases are written with PolyFun's constructors, since
+`OracleProtocol.oracle` and `OracleProtocol.challenge` are not `match` patterns. -/
+def OracleProver {ι : Type} (ambient : OracleSpec ι) :
+    (s : OracleProtocol) → (Transcript oracleSig s → Type) → Type
+  | OracleProtocol.done, Out => OracleComp ambient (Out ⟨⟩)
+  | OracleProtocol.message X rest, Out =>
+    OracleComp ambient ((x : X) × OracleProver ambient (rest x) (fun tr => Out ⟨x, tr⟩))
+  | .liftBind (.oracle X _) rest, Out =>
+    OracleComp ambient ((x : X) × OracleProver ambient (rest ()) (fun tr => Out ⟨x, tr⟩))
+  | .liftBind (.challenge C) rest, Out =>
+    OracleComp ambient ((c : C) → OracleProver ambient (rest ()) (fun tr => Out ⟨c, tr⟩))
+
+/-- The oracle prover defined from scratch is the library's oracle prover. -/
+theorem oracleProver_eq {ι : Type} (ambient : OracleSpec ι) :
+    (s : OracleProtocol) → (Out : Transcript oracleSig s → Type) →
+      OracleProver ambient s Out = Interactive.OracleProver ambient s Out
+  | OracleProtocol.done, _ => rfl
+  | OracleProtocol.message X rest, Out =>
+    congrArg (fun F : X → Type => OracleComp ambient ((x : X) × F x))
+      (funext fun x => oracleProver_eq ambient (rest x) (fun tr => Out ⟨x, tr⟩))
+  | .liftBind (.oracle X _) rest, Out =>
+    congrArg (fun F : X → Type => OracleComp ambient ((x : X) × F x))
+      (funext fun x => oracleProver_eq ambient (rest ()) (fun tr => Out ⟨x, tr⟩))
+  | .liftBind (.challenge C) rest, Out =>
+    congrArg (fun F : C → Type => OracleComp ambient ((c : C) → F c))
+      (funext fun c => oracleProver_eq ambient (rest ()) (fun tr => Out ⟨c, tr⟩))
+
+end Readable
+
+end Interactive

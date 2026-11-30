@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.OracleVerifier
+public import ArkLib.Interactive.Oracle.Verifier
 public import PolyFun.Interaction.TwoParty.Lens.Compose
 
 /-!
