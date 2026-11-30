@@ -506,7 +506,6 @@ noncomputable def proverFinal
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (num_queries : ℕ)
   (repetition_param : ℕ) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
@@ -587,7 +586,6 @@ noncomputable def verifierFinal
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (num_queries : ℕ)
   (repetition_param : ℕ) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
@@ -696,8 +694,8 @@ noncomputable def reductionFinal
         last_num_sumcheck_rounds
         (subdomainRec' domain params.num_whir_rounds params.num_sumcheck_rounds))
 where
-  prover := proverFinal oSpec domain params num_queries repetition_param
-  verifier := verifierFinal oSpec domain params num_queries repetition_param
+  prover := proverFinal oSpec domain params repetition_param
+  verifier := verifierFinal oSpec domain params repetition_param
 
 section
 
