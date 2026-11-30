@@ -553,13 +553,10 @@ variable (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ) {d : ℕ} (D 
 
 /-- The Sumcheck relation at round `i` on computable inputs: the interpreted input lies in the
 legacy relation. The witness is unit and there is no promise. -/
-def relationProblem {Ctx : Type} (i : Fin (n + 1)) :
-    Problem (⟨fun _ : Ctx => Spec.StatementRound R n i × ∀ _ : Unit, Input R deg n⟩ :
-      ClaimFamily Ctx) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ x _ := ((x.1, interpretInput R deg n x.2), ()) ∈ Spec.relationRound R n deg D i
-  rel_admissible _ _ _ _ := trivial
+def roundRelation (i : Fin (n + 1)) :
+    PromiseRelation (Spec.StatementRound R n i × ∀ _ : Unit, Input R deg n) where
+  Witness _ := Unit
+  rel x _ := ((x.1, interpretInput R deg n x.2), ()) ∈ Spec.relationRound R n deg D i
 
 /-- The outcome of a computable Sumcheck run with the honest prover's output type. -/
 abbrev HonestOutcome := RunOutcome R deg n (fun _ => HonestOutput R deg n)
@@ -568,7 +565,7 @@ abbrev HonestOutcome := RunOutcome R deg n (fun _ => HonestOutput R deg n)
 output. -/
 def judgement :
     OutputJudgement (HonestOutcome R deg n)
-      (relationProblem (Ctx := Path (protocol R deg n)) R deg n D (Fin.last n)) :=
+      ((roundRelation R deg n D (Fin.last n)).const (Path (protocol R deg n))) :=
   { context := fun obs => Transcript.path obs.1
     verdict := fun obs => obs.2.2
     proverStatement := fun obs => obs.2.1.1
@@ -580,7 +577,7 @@ variable {R deg n} [SampleableType R] [Nontrivial R] {ι : Type} (ambient : Orac
 relation. This statement needs no probability distribution or normalization assumption. -/
 theorem support_completeness (stmt : Spec.StatementRound R n 0)
     (data : ∀ _ : Unit, Input R deg n)
-    (hx : (relationProblem R deg n D 0).rel () (stmt, data) ()) :
+    (hx : (roundRelation R deg n D 0).rel (stmt, data) ()) :
     ∀ obs ∈ support ((verifier R deg n D ambient).run stmt data (honestProver D stmt data)),
       (judgement R deg n D).honest obs := by
   intro obs hobs
@@ -638,7 +635,7 @@ theorem perfectCompleteness {σ : Type} (init : ProbComp σ)
     (challenges : QueryImpl (challengeSpec oracleSig (protocol R deg n)) ProbComp) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     completeness ((verifier R deg n D ambient).classicalModel init impl challenges)
-      (relationProblem R deg n D 0) (relationProblem R deg n D (Fin.last n))
+      (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
       (judgement R deg n D) (fun x _ => honestProver D x.1 x.2) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
@@ -836,7 +833,7 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
   · change Option.map _ obs.2.2 = _
     rw [hv]
     rfl
-  · simpa [intervalOutputProblem, Problem.language, interpretInput,
+  · simpa [intervalOutputRelation, PromiseRelation.language, Relation.language, interpretInput,
       toPolynomial, Sumcheck.Impl.Computable.toOracleStatement] using hrel
 
 /-- A list domain retains every repeated point. -/
@@ -971,8 +968,8 @@ theorem soundness [Fintype R] [IsDomain R] :
       letI : MeasurableSpace (RunOutcome R deg n Out) := ⊤
       Interactive.soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init
           impl (challengeQueryImpl oracleSig (protocol R deg n)))
-        (Legacy.langProblem (language R deg n D 0))
-        (Legacy.langProblem (language R deg n D (Fin.last n)))
+        (Legacy.legacyLang (language R deg n D 0))
+        ((Legacy.legacyLang (language R deg n D (Fin.last n))).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
@@ -983,7 +980,7 @@ theorem soundness [Fintype R] [IsDomain R] :
       (toPolynomial (data ()).val (data ()).property) := by
     intro h
     apply hnot
-    apply (Legacy.langProblem_language (language R deg n D 0) (stmt, data)).mpr
+    apply (Legacy.legacyLang_language (language R deg n D 0) (stmt, data)).mpr
     change (stmt, interpretInput R deg n data) ∈ (Spec.relationRound R n deg D 0).language
     apply (Set.mem_language_iff _ _).mpr
     exact ⟨(), (indexedRelation_embedding D 0 stmt _).mp h⟩
@@ -1006,7 +1003,7 @@ theorem soundness [Fintype R] [IsDomain R] :
     rfl
   · have hl : (t.1, interpretInput R deg n t.2) ∈
         (Spec.relationRound R n deg D (Fin.last n)).language :=
-      (Legacy.langProblem_language (language R deg n D (Fin.last n)) t).mp hlang
+      (Legacy.legacyLang_language (language R deg n D (Fin.last n)) t).mp hlang
     obtain ⟨w, hw⟩ := (Set.mem_language_iff _ _).mp hl
     cases w
     exact (indexedRelation_embedding D (Fin.last n) t.1 _).mpr hw

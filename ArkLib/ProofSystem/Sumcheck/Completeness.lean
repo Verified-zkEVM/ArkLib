@@ -154,15 +154,11 @@ section Completeness
 
 variable (R : Type) [CommSemiring R] (deg n : ℕ) {d : ℕ} (D : Fin d ↪ R)
 
-/-- The Sumcheck relation at round `i` as a problem with unit witness and no promise, with the
-same statement type in every public context. -/
-def relationProblem {Ctx : Type} (i : Fin (n + 1)) :
-    Problem (⟨fun _ : Ctx => Spec.StatementRound R n i × ∀ j, Spec.OracleStatement R n deg j⟩ :
-      ClaimFamily Ctx) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ x _ := (x, ()) ∈ Spec.relationRound R n deg D i
-  rel_admissible _ _ _ _ := trivial
+/-- The Sumcheck relation at round `i` with unit witness and the trivial promise. -/
+def roundRelation (i : Fin (n + 1)) :
+    PromiseRelation (Spec.StatementRound R n i × ∀ j, Spec.OracleStatement R n deg j) where
+  Witness _ := Unit
+  rel x _ := (x, ()) ∈ Spec.relationRound R n deg D i
 
 /-- The outcome of a Sumcheck run with the honest prover's output type. -/
 abbrev HonestOutcome :=
@@ -172,7 +168,7 @@ abbrev HonestOutcome :=
 /-- Judge a Sumcheck run by the verifier verdict and the statement in the prover output. -/
 def judgement :
     OutputJudgement (HonestOutcome R deg n)
-      (relationProblem (Ctx := Path (protocol R deg n)) R deg n D (Fin.last n)) :=
+      ((roundRelation R deg n D (Fin.last n)).const (Path (protocol R deg n))) :=
   OutputJudgement.ofOutcome _ (fun _ out => out.1) fun _ _ _ => ()
 
 variable {R deg n} [DecidableEq R] [SampleableType R] {ι : Type} (ambient : OracleSpec ι)
@@ -188,7 +184,7 @@ theorem perfectCompleteness {σ : Type} (init : ProbComp σ)
     (challenges : QueryImpl (challengeSpec oracleSig (protocol R deg n)) ProbComp) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     completeness ((verifier R deg n D ambient).classicalModel init impl challenges)
-      (relationProblem R deg n D 0) (relationProblem R deg n D (Fin.last n))
+      (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
       (judgement R deg n D) (fun x _ => honestProver D x.1 x.2) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   let : MeasurableSpace (Fin n → R) := ⊤
@@ -213,7 +209,7 @@ theorem perfectCompleteness_uniform {σ : Type} (init : ProbComp σ)
     completeness ((verifier R deg n D ambient).classicalModel init impl
         (@Interactive.challengeQueryImpl _ oracleSig (protocol R deg n)
           (challengeSampleable R deg n)))
-      (relationProblem R deg n D 0) (relationProblem R deg n D (Fin.last n))
+      (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
       (judgement R deg n D) (fun x _ => honestProver D x.1 x.2) 0 :=
   perfectCompleteness D ambient init impl _
 

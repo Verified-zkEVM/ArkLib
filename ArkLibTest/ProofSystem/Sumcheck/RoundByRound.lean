@@ -36,8 +36,8 @@ variable (F : Type) [Field F] [Fintype F] [DecidableEq F] [SampleableType F] (n 
 
 /-- The verifier is round-by-round sound with error `deg / |F|` at every challenge. -/
 example : (verifier F deg n D amb).rbrSoundness impl
-    (langProblem (Spec.relationRound F n deg D 0).language)
-    (langProblem (Spec.relationRound F n deg D (Fin.last n)).language)
+    (legacyLang (Spec.relationRound F n deg D 0).language)
+    ((legacyLang (Spec.relationRound F n deg D (Fin.last n)).language).const _)
     (@challengeQueryImpl _ oracleSig (protocol F deg n) (challengeSampleable F deg n))
     (fun _ => (((deg : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) :=
   verifier_rbrSoundness F deg n D amb init impl
@@ -57,7 +57,7 @@ theorem false_claim_bound {Out : Transcript oracleSig (protocol F deg n) → Typ
   let : MeasurableSpace (Outcome oracleSig (protocol F deg n) Out
       (fun _ => Spec.StatementRound F n (Fin.last n) × (∀ i, Spec.OracleStatement F n deg i))) := ⊤
   have h := verifier_soundness_rounds_of_legacy F deg n D amb init impl Out (stmt, oStmt) trivial
-    (by simpa only [langProblem_language] using hfalse) P
+    (by simpa only [legacyLang_language] using hfalse) P
   erw [soundnessEvent_eq] at h
   refine h.trans (le_of_eq ?_)
   rw [ENNReal.coe_mul, ENNReal.coe_div (by simp), mul_div_assoc]
@@ -85,8 +85,8 @@ example :
     letI : MeasurableSpace Unit := ⊤
     knowledgeSoundness ((verifier F 1 2 D₂ ambient).classicalModel init impl
         (@challengeQueryImpl _ oracleSig (protocol F 1 2) (challengeSampleable F 1 2)))
-      (relProblem (Spec.relationRound F 2 1 D₂ 0))
-      (relProblem (Spec.relationRound F 2 1 D₂ (Fin.last 2)))
+      (legacyRel (Spec.relationRound F 2 1 D₂ 0))
+      ((legacyRel (Spec.relationRound F 2 1 D₂ (Fin.last 2))).const _)
       (knowledgeJudgementOn (protocol F 1 2) (Spec.relationRound F 2 1 D₂ (Fin.last 2)))
       ((verifier F 1 2 D₂ ambient).classicalStraightLine (fun _ => Unit) init impl
         (@challengeQueryImpl _ oracleSig (protocol F 1 2) (challengeSampleable F 1 2))
@@ -106,8 +106,8 @@ example :
           i))) := ⊤
     completeness ((verifier F 2 3 D₂ ambient).classicalModel init impl
         (@challengeQueryImpl _ oracleSig (protocol F 2 3) (challengeSampleable F 2 3)))
-      (relProblem (Spec.relationRound F 3 2 D₂ 0))
-      (relProblem (Spec.relationRound F 3 2 D₂ (Fin.last 3)))
+      (legacyRel (Spec.relationRound F 3 2 D₂ 0))
+      ((legacyRel (Spec.relationRound F 3 2 D₂ (Fin.last 3))).const _)
       (knowledgeJudgementOn (protocol F 2 3) (Spec.relationRound F 3 2 D₂ (Fin.last 3)))
       (legacyProver F 2 3 D₂ ambient) 0 :=
   legacyProver_perfectCompleteness F 2 3 D₂ ambient init impl

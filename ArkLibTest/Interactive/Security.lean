@@ -18,16 +18,23 @@ open scoped ENNReal
 
 namespace Interactive.SecurityTests
 
-@[instance_reducible] def problem : StatementProblem Bool where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ b _ := b = true
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def trueBit : PromiseRelation Bool where
+  Witness _ := Unit
+  rel b _ := b = true
 
-instance : ∀ b, MeasurableSpace (problem.Witness () b) := fun _ => ⊤
+/-- A relation coerces to a promise relation with the trivial promise and the same language. -/
+example (R : Relation Bool) (b : Bool) :
+    (R : PromiseRelation Bool).admissible b ∧
+      ((R : PromiseRelation Bool).language b ↔ R.language b) :=
+  ⟨trivial, Iff.rfl⟩
+
+/-- Omitted promise fields default to the trivial promise. -/
+example (b : Bool) : trueBit.admissible b := trivial
+
+instance : ∀ b, MeasurableSpace (trueBit.Witness b) := fun _ => ⊤
 
 /-- A Boolean output is both the verdict and the prover's statement, with the unit witness. -/
-def judgement : OutputJudgement Bool problem where
+def judgement : OutputJudgement Bool (trueBit.const Unit) where
   context _ := ()
   verdict b := some b
   proverStatement b := b
@@ -38,52 +45,56 @@ noncomputable def model : AdversaryModel Bool Bool where
   outcome b _ := Measure.dirac b
   mass_le_one _ _ := by simp
 
-example : completeness model problem problem judgement (fun _ _ => ()) 0 := by
+example : completeness model trueBit (trueBit.const Unit) judgement (fun _ _ => ()) 0 := by
   constructor
   · exact MeasurableSet.of_discrete
   intro b w h
   change b = true at h
   subst b
-  simp [model, OutputJudgement.honest, judgement, problem]
+  simp [model, OutputJudgement.honest, judgement, trueBit]
 
-example : soundness model problem problem (fun _ => ()) some 0 := by
+example : soundness model trueBit (trueBit.const Unit) (fun _ => ()) some 0 := by
   intro b _ h a
   have hb : b ≠ true := by
     intro hb
     exact h ⟨(), hb⟩
-  simp [model, Problem.language, problem, hb]
+  simp [model, PromiseRelation.language, Relation.language, trueBit, hb]
 
-noncomputable def extraction : ExtractionInterface model (problem.Witness ()) where
+noncomputable def extraction : ExtractionInterface model (trueBit.Witness) where
   Ext := Unit
   experiment _ b _ := Measure.dirac (b, some ())
   cost _ _ _ := 0
 
-example : knowledgeSoundnessWith model problem problem judgement extraction () 0 := by
+example : knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement extraction () 0 := by
   intro b _ a
   constructor
   · simp [extraction, model]
   constructor
   · exact le_refl 0
-  · simp [extraction, OutputJudgement.valid, judgement, problem]
+  · simp [extraction, OutputJudgement.valid, judgement, trueBit]
 
 /-- An extractor that returns no witness fails on the valid accepted input. -/
-noncomputable def failedExtraction : ExtractionInterface model (problem.Witness ()) where
+noncomputable def failedExtraction : ExtractionInterface model (trueBit.Witness) where
   Ext := Unit
   experiment _ b _ := Measure.dirac (b, none)
   cost _ _ _ := 0
 
-example : ¬ knowledgeSoundnessWith model problem problem judgement failedExtraction () 0 := by
+example :
+    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement failedExtraction ()
+      0 := by
   intro h
   have bad := (h true trivial ()).2.2
-  simp [failedExtraction, OutputJudgement.valid, judgement, problem] at bad
+  simp [failedExtraction, OutputJudgement.valid, judgement, trueBit] at bad
 
 /-- Deleting the experiment's entire mass cannot satisfy outcome preservation. -/
-noncomputable def deletedExtraction : ExtractionInterface model (problem.Witness ()) where
+noncomputable def deletedExtraction : ExtractionInterface model (trueBit.Witness) where
   Ext := Unit
   experiment _ _ _ := 0
   cost _ _ _ := 0
 
-example : ¬ knowledgeSoundnessWith model problem problem judgement deletedExtraction () 0 := by
+example :
+    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement deletedExtraction ()
+      0 := by
   intro h
   have bad := congrArg (fun μ : Measure Bool => μ Set.univ) (h true trivial ()).1
   simp [deletedExtraction, model] at bad
@@ -248,17 +259,13 @@ theorem decide_run' (stmt : Bool) (p) (v) (st : Nat) :
       pure (if (stmt || v.val.1) = true then some st else none) := by
   rfl
 
-@[instance_reducible] def boolProblem : StatementProblem Bool where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ b _ := b = true
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def boolRelation : PromiseRelation Bool where
+  Witness _ := Unit
+  rel b _ := b = true
 
-@[instance_reducible] def anyOutput : PathProblem coin (fun _ => Nat) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ _ _ := True
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def anyOutput (_ : Path coin) : PromiseRelation Nat where
+  Witness _ := Unit
+  rel _ _ := True
 
 theorem validAcceptance_iff {langOut : Nat → Prop} (hl : ∀ t, langOut t) (stmt : Bool)
     (tr : Transcript plainSig coin) :
@@ -273,9 +280,9 @@ theorem validAcceptance_iff {langOut : Nat → Prop} (hl : ∀ t, langOut t) (st
   cases stmt <;> cases x <;> simp [hl]
 
 /-- The state is true at the root of a true statement and at a leaf with a true challenge. -/
-def coinState : StateFunction plainSig coin Bool (boolProblem.admissible ())
-    (boolProblem.language ()) (fun stmt tr => coinVerifier.validAcceptance tick stmt tr
-      (anyOutput.language tr.path)) where
+def coinState : StateFunction plainSig coin Bool (boolRelation.admissible)
+    (boolRelation.language) (fun stmt tr => coinVerifier.validAcceptance tick stmt tr
+      ((anyOutput tr.path).language)) where
   toFun {_} sp history stmt := match sp, history with
     | .root _, _ => stmt = true
     | .down _ _, history => (stmt || (history.1.1 : Bool)) = true
@@ -306,7 +313,7 @@ theorem uniform_true : 𝒟[($ᵗ Bool : ProbComp Bool)] {true} = 1 / 2 := unifo
 
 /-- A false statement becomes true exactly when the challenge is true. -/
 theorem coin_rbrSoundness :
-    coinVerifier.rbrSoundness tick boolProblem anyOutput draw (fun _ => 1 / 2) := by
+    coinVerifier.rbrSoundness tick boolRelation anyOutput draw (fun _ => 1 / 2) := by
   refine ⟨coinState, ?_⟩
   intro stmt _ _ a next sp h history
   cases sp with
@@ -324,7 +331,7 @@ theorem coin_rbrSoundness :
 /-- No state function achieves an error below one half. -/
 theorem coin_not_rbrSoundness (ε : ChallengeNode plainSig coin → ℝ≥0∞)
     (hε : ε onlyChallenge < 1 / 2) :
-    ¬ coinVerifier.rbrSoundness tick boolProblem anyOutput draw ε := by
+    ¬ coinVerifier.rbrSoundness tick boolRelation anyOutput draw ε := by
   rintro ⟨F, hF⟩
   have hroot : ¬ F.toFun (.root coin) ⟨⟩ false := fun h => by
     obtain ⟨_, h⟩ := F.root false trivial h
@@ -634,18 +641,16 @@ example : coinModel.outcome false countingProver
   simp
 
 /-- A true statement or a true challenge bit witnesses the input. -/
-@[instance_reducible] def coinInput : StatementProblem Bool where
-  Witness _ _ := Bool × Nat
-  admissible _ _ := True
-  rel _ b w := (b || w.1) = true
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def coinInput : PromiseRelation Bool where
+  Witness _ := Bool × Nat
+  rel b w := (b || w.1) = true
 
-instance : ∀ b, MeasurableSpace (coinInput.Witness () b) := fun _ => ⊤
+instance : ∀ b, MeasurableSpace (coinInput.Witness b) := fun _ => ⊤
 
-instance : ∀ b, DiscreteMeasurableSpace (coinInput.Witness () b) :=
+instance : ∀ b, DiscreteMeasurableSpace (coinInput.Witness b) :=
   fun _ => ⟨fun _ => MeasurableSpace.measurableSet_top⟩
 
-instance : ∀ b, Countable (coinInput.Witness () b) := fun _ =>
+instance : ∀ b, Countable (coinInput.Witness b) := fun _ =>
   inferInstanceAs (Countable (Bool × Nat))
 
 /-- Judge a coin outcome against `anyOutput`: the prover's output is its claimed statement,
@@ -656,12 +661,12 @@ def coinJudgement :
 
 /-- Reads the challenge from the transcript and the sizes of both participant logs. -/
 def coinLoggedExtractor :
-    Extractor.StraightLine counter coin (coinInput.Witness ()) (fun _ => Nat) :=
+    Extractor.StraightLine counter coin (coinInput.Witness) (fun _ => Nat) :=
   fun _ tr _ proveLog verifyLog => pure (tr.1, proveLog.length + verifyLog.length)
 
 /-- Reads the challenge and the prover output from the transcript alone. -/
 def coinTranscriptExtractor :
-    Extractor.TranscriptOnly counter coin (coinInput.Witness ()) (fun _ => Nat) :=
+    Extractor.TranscriptOnly counter coin (coinInput.Witness) (fun _ => Nat) :=
   fun _ tr out => pure (tr.1, out)
 
 theorem accepted_of_mem_support (stmt : Bool)
@@ -677,13 +682,13 @@ theorem accepted_of_mem_support (stmt : Bool)
   simp [hc] at hv
 
 /-- An extractor that returns the transcript's challenge bit never misses a witness. -/
-theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness ()) (fun _ => Nat))
+theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness) (fun _ => Nat))
     (hE : ∀ stmt tr out proveLog verifyLog, ∀ w ∈ support (E stmt tr out proveLog verifyLog).run,
       ∃ n, w = some ((tr.1 : Bool), n))
     (stmt : Bool) (adv : Prover plainSig counter coin (fun _ => Nat)) :
-    (classicalStraightLine (coinInput.Witness ()) coinVerifier (pure 0) tick draw
+    (classicalStraightLine (coinInput.Witness) coinVerifier (pure 0) tick draw
       (fun _ n => n)).experiment E stmt adv
-      {z | coinJudgement.valid z.1 ∧ ∀ wit ∈ z.2, ¬ coinInput.rel () stmt wit} = 0 := by
+      {z | coinJudgement.valid z.1 ∧ ∀ wit ∈ z.2, ¬ coinInput.rel stmt wit} = 0 := by
   refine evalDist.apply_eq_zero_of_disjoint_support _ (Set.to_countable _).measurableSet ?_
   rintro z hz ⟨⟨t, ht, -⟩, hbad⟩
   change z.1.2.2 = some t at ht
@@ -698,7 +703,7 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness 
 
 /-- The logged extractor certifies classical knowledge soundness with zero error. -/
 example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
-    (classicalStraightLine (coinInput.Witness ()) coinVerifier (pure 0) tick draw
+    (classicalStraightLine (coinInput.Witness) coinVerifier (pure 0) tick draw
       (fun _ n => n)) coinLoggedExtractor 0 := fun stmt _ adv =>
   ⟨classicalStraightLine_marginal _ _ _ _ _ _ _ _ _, le_refl _,
     (bad_eq_zero coinLoggedExtractor
@@ -706,7 +711,7 @@ example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
 example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
-    (classicalTranscriptOnly (coinInput.Witness ()) coinVerifier (pure 0) tick draw
+    (classicalTranscriptOnly (coinInput.Witness) coinVerifier (pure 0) tick draw
       (fun _ n => n)) coinTranscriptExtractor 0 := fun stmt _ adv =>
   ⟨classicalTranscriptOnly_marginal _ _ _ _ _ _ _ _ _, le_refl _,
     (bad_eq_zero coinTranscriptExtractor.withLogs

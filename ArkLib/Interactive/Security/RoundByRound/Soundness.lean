@@ -111,12 +111,12 @@ challenges and `impl` answers the verifier's ambient queries. -/
 abbrev Verifier.rbrSoundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type} (V : Verifier ambient s S T)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem S) (output : PathProblem s T)
+    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
     (ε : ChallengeNode plainSig s → ℝ≥0∞) : Prop :=
-  Interactive.rbrSoundness plainSig s (input.admissible ()) (input.language ())
+  Interactive.rbrSoundness plainSig s (input.admissible) (input.language)
     (fun stmt tr => V.validAcceptance impl stmt tr
-      (output.language tr.path)) draw ε
+      ((output tr.path).language)) draw ε
 
 namespace OracleVerifier
 variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
@@ -127,13 +127,13 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol
 oracle data, and the leaf event is `OracleVerifier.validAcceptance`. -/
 abbrev rbrSoundness (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (ε : ChallengeNode oracleSig s → ℝ≥0∞) : Prop :=
-  Interactive.rbrSoundness oracleSig s (input.admissible ()) (input.language ())
+  Interactive.rbrSoundness oracleSig s (input.admissible) (input.language)
     (fun stmt tr => V.validAcceptance impl stmt tr
-      (output.language tr.path)) draw ε
+      ((output tr.path).language)) draw ε
 
 end OracleVerifier
 

@@ -725,12 +725,12 @@ theorem Verifier.soundnessUsing_of_localSoundness
     {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : m σ}
     {H : QueryImpl (ambient + challengeSpec plainSig s) (StateT σ m)}
-    {input : StatementProblem S} {output : PathProblem s T}
+    {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
-    (F : StateFunction plainSig s _ (input.admissible ()) (input.language ())
+    (F : StateFunction plainSig s _ (input.admissible) (input.language)
       (fun stmt tr => ∃ st, V.validAcceptanceUsing (fun q => H (.inl q))
-        (fun x => x.run' st) output.language stmt tr))
-    (localBound : ∀ stmt, input.admissible () stmt → ¬ input.language () stmt →
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr))
+    (localBound : ∀ stmt, input.admissible stmt → ¬ input.language stmt →
       ∀ a next (sp : Cursor.Spine s (.liftBind a next)) (h : owner plainSig a = .receiver)
         (history : PartialTranscriptAt plainSig sp) st,
         Pr{let x ← (challengeActionAt H
@@ -779,13 +779,13 @@ theorem Verifier.soundnessUsing_of_rbrSoundness
     {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : m σ}
     {H : QueryImpl (ambient + challengeSpec plainSig s) (StateT σ m)}
-    {input : StatementProblem S} {output : PathProblem s T}
+    {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
     (fresh : FreshChallengesAt H draw)
-    (h : Interactive.rbrSoundness plainSig s (input.admissible ()) (input.language ())
+    (h : Interactive.rbrSoundness plainSig s (input.admissible) (input.language)
       (fun stmt tr => ∃ st, V.validAcceptanceUsing (fun q => H (.inl q))
-        (fun x => x.run' st) output.language stmt tr) draw ε) :
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr) draw ε) :
     V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn plainSig s path, ε c) := by
   obtain ⟨F, hF⟩ := h
@@ -811,12 +811,12 @@ theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type} {V : Verifier ambient s S T}
     {H : QueryImpl (ambient + challengeSpec plainSig s) m}
-    {input : StatementProblem S} {output : PathProblem s T}
+    {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
     (fresh : FreshChallenges H draw)
-    (h : Interactive.rbrSoundness plainSig s (input.admissible ()) (input.language ())
-      (V.validAcceptanceWith (fun q => H (.inl q)) (output.language)) draw ε) :
+    (h : Interactive.rbrSoundness plainSig s (input.admissible) (input.language)
+      (V.validAcceptanceWith (fun q => H (.inl q)) (fun p => (output p).language)) draw ε) :
     V.soundnessWith H input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn plainSig s path, ε c) := by
   let H' := H.liftTarget (StateT Unit m)
@@ -829,18 +829,18 @@ theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [
       using fresh c event
   have hacc : ∀ stmt tr,
       (∃ st : Unit, V.validAcceptanceUsing (fun q => H' (.inl q))
-        (fun x => x.run' st) output.language stmt tr) ↔
-      V.validAcceptanceWith (fun q => H (.inl q)) output.language stmt tr := by
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr) ↔
+      V.validAcceptanceWith (fun q => H (.inl q)) (fun p => (output p).language) stmt tr := by
     intro stmt tr
     change (∃ st : Unit, 0 < Pr{let v ←
       (simulateQ (QueryImpl.liftTarget (StateT Unit m) (fun q => H (.inl q) : QueryImpl ambient m))
         (V.decide stmt tr.path (toPlainView s tr)).run).run' st}[
-          ∃ t, v = some t ∧ output.language tr.path t]) ↔ _
+          ∃ t, v = some t ∧ (output tr.path).language t]) ↔ _
     simp only [simulateQ_stateLift_run', exists_const]
     rfl
-  have h' : Interactive.rbrSoundness plainSig s (input.admissible ()) (input.language ())
+  have h' : Interactive.rbrSoundness plainSig s (input.admissible) (input.language)
       (fun stmt tr => ∃ st : Unit, V.validAcceptanceUsing (fun q => H' (.inl q))
-        (fun x => x.run' st) output.language stmt tr) draw ε := by
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr) draw ε := by
     simpa only [hacc] using h
   have bound := Verifier.soundnessUsing_of_rbrSoundness (init := pure ()) hfresh h'
   simpa only [hlift, LawfulMonad.pure_bind] using bound
@@ -851,12 +851,12 @@ theorem Verifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v} [Monad
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type} {V : Verifier ambient s S T}
     {H : QueryImpl (ambient + challengeSpec plainSig s) m}
-    {input : StatementProblem S} {output : PathProblem s T}
+    {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
     (fresh : FreshChallenges H draw)
-    (h : Interactive.rbrSoundness plainSig s (input.admissible ()) (input.language ())
-      (V.validAcceptanceWith (fun q => H (.inl q)) (output.language)) draw ε) :
+    (h : Interactive.rbrSoundness plainSig s (input.admissible) (input.language)
+      (V.validAcceptanceWith (fun q => H (.inl q)) (fun p => (output p).language)) draw ε) :
     V.soundnessWith H input output (∑' c, ε c) := fun Out stmt hadm hlang p =>
   (soundnessWith_of_rbrSoundness fresh h Out stmt hadm hlang p).trans
     (iSup_sum_challengeNodesOn_le_tsum ε)
@@ -867,13 +867,13 @@ theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Mo
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type} {V : Verifier ambient s S T}
     {H : QueryImpl (ambient + challengeSpec plainSig s) m}
-    {input : StatementProblem S} {output : PathProblem s T}
+    {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
     {e : ℝ≥0∞} {k : ℕ}
     (fresh : FreshChallenges H draw)
-    (h : Interactive.rbrSoundness plainSig s (input.admissible ()) (input.language ())
-      (V.validAcceptanceWith (fun q => H (.inl q)) (output.language)) draw ε)
+    (h : Interactive.rbrSoundness plainSig s (input.admissible) (input.language)
+      (V.validAcceptanceWith (fun q => H (.inl q)) (fun p => (output p).language)) draw ε)
     (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
     V.soundnessWith H input output (k • e) := fun Out stmt hadm hlang p =>
@@ -885,7 +885,7 @@ the supremum, over shape paths, of the sum of the node errors along the path. -/
 theorem Verifier.soundness_of_rbrSoundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : ProbComp σ}
     {impl : QueryImpl ambient (StateT σ ProbComp)}
-    {input : StatementProblem S} {output : PathProblem s T}
+    {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
     (h : V.rbrSoundness impl input output draw ε) :
@@ -894,14 +894,15 @@ theorem Verifier.soundness_of_rbrSoundness {ι σ : Type} {S : Type} {ambient : 
   apply (V.soundness_iff_soundnessUsing init impl draw input output _).mpr
   apply Verifier.soundnessUsing_of_rbrSoundness (freshChallengesAt_addLift impl draw)
   simpa only [Verifier.rbrSoundness,
-    Verifier.validAcceptance_iff_validAcceptanceUsing, QueryImpl.addLift_def,
+    Verifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language),
+    QueryImpl.addLift_def,
     QueryImpl.add_apply_inl, QueryImpl.liftTarget_self] using h
 
 /-- Round-by-round soundness implies soundness with the sum of all node errors. -/
 theorem Verifier.soundness_of_rbrSoundness_tsum {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : ProbComp σ}
     {impl : QueryImpl ambient (StateT σ ProbComp)}
-    {input : StatementProblem S} {output : PathProblem s T}
+    {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
     (h : V.rbrSoundness impl input output draw ε) :
@@ -915,7 +916,7 @@ theorem Verifier.soundness_of_rbrSoundness_uniform {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : ProbComp σ}
     {impl : QueryImpl ambient (StateT σ ProbComp)}
-    {input : StatementProblem S} {output : PathProblem s T}
+    {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞} {e : ℝ≥0∞} {k : ℕ}
     (h : V.rbrSoundness impl input output draw ε) (hε : ∀ c, ε c ≤ e)
@@ -939,13 +940,13 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
   {outputs : Path s → OracleBundle}
   {V : OracleVerifier ambient s S T inputs outputs} {init : m σ}
   {H : QueryImpl (ambient + challengeSpec oracleSig s) (StateT σ m)}
-  {input : StatementProblem (S × inputs.Data)}
-  {output : PathProblem s (OracleVerifier.Output T outputs)}
+  {input : PromiseRelation (S × inputs.Data)}
+  {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
   {ε : ChallengeNode oracleSig s → ℝ≥0∞}
-    (F : StateFunction oracleSig s _ (input.admissible ()) (input.language ())
+    (F : StateFunction oracleSig s _ (input.admissible) (input.language)
       (fun stmt tr => ∃ st, V.validAcceptanceUsing (fun q => H (.inl q))
-        (fun x => x.run' st) output.language stmt tr))
-    (localBound : ∀ stmt, input.admissible () stmt → ¬ input.language () stmt →
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr))
+    (localBound : ∀ stmt, input.admissible stmt → ¬ input.language stmt →
       ∀ a next (sp : Cursor.Spine s (.liftBind a next)) (h : owner oracleSig a = .receiver)
         (history : PartialTranscriptAt oracleSig sp) st,
         Pr{let x ← (challengeActionAt H
@@ -1000,14 +1001,14 @@ theorem OracleVerifier.soundnessUsing_of_rbrSoundness
   {outputs : Path s → OracleBundle}
   {V : OracleVerifier ambient s S T inputs outputs} {init : m σ}
   {H : QueryImpl (ambient + challengeSpec oracleSig s) (StateT σ m)}
-  {input : StatementProblem (S × inputs.Data)}
-  {output : PathProblem s (OracleVerifier.Output T outputs)}
+  {input : PromiseRelation (S × inputs.Data)}
+  {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
   {draw : QueryImpl (challengeSpec oracleSig s) ProbComp}
   {ε : ChallengeNode oracleSig s → ℝ≥0∞}
     (fresh : FreshChallengesAt H draw)
-    (h : Interactive.rbrSoundness oracleSig s (input.admissible ()) (input.language ())
+    (h : Interactive.rbrSoundness oracleSig s (input.admissible) (input.language)
       (fun stmt tr => ∃ st, V.validAcceptanceUsing (fun q => H (.inl q))
-        (fun x => x.run' st) output.language stmt tr) draw ε) :
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr) draw ε) :
     V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn oracleSig s path, ε c) := by
   obtain ⟨F, hF⟩ := h
@@ -1035,13 +1036,13 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness {m : Type → Type v}
     {outputs : Path s → OracleBundle}
     {V : OracleVerifier ambient s S T inputs outputs}
     {H : QueryImpl (ambient + challengeSpec oracleSig s) m}
-    {input : StatementProblem (S × inputs.Data)}
-    {output : PathProblem s (OracleVerifier.Output T outputs)}
+    {input : PromiseRelation (S × inputs.Data)}
+    {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
     {draw : QueryImpl (challengeSpec oracleSig s) ProbComp}
     {ε : ChallengeNode oracleSig s → ℝ≥0∞}
     (fresh : FreshChallenges H draw)
-    (h : Interactive.rbrSoundness oracleSig s (input.admissible ()) (input.language ())
-      (V.validAcceptanceWith (fun q => H (.inl q)) (output.language)) draw ε) :
+    (h : Interactive.rbrSoundness oracleSig s (input.admissible) (input.language)
+      (V.validAcceptanceWith (fun q => H (.inl q)) (fun p => (output p).language)) draw ε) :
     V.soundnessWith H input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn oracleSig s path, ε c) := by
   let H' := H.liftTarget (StateT Unit m)
@@ -1054,8 +1055,8 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness {m : Type → Type v}
       using fresh c event
   have hacc : ∀ stmt tr,
       (∃ st : Unit, V.validAcceptanceUsing (fun q => H' (.inl q))
-        (fun x => x.run' st) output.language stmt tr) ↔
-      V.validAcceptanceWith (fun q => H (.inl q)) output.language stmt tr := by
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr) ↔
+      V.validAcceptanceWith (fun q => H (.inl q)) (fun p => (output p).language) stmt tr := by
     intro stmt tr
     dsimp only [OracleVerifier.validAcceptanceUsing, OracleVerifier.validAcceptanceWith]
     change (∃ st : Unit, 0 < Pr{let v ←
@@ -1066,13 +1067,13 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness {m : Type → Type v}
             (ambient + (pathBundle inputs s tr.path).spec)
             (StateT Unit m))
         (V.decide stmt.1 tr.path (toView s tr)).run).run' st}[
-          ∃ t, v = some t ∧ output.language tr.path
+          ∃ t, v = some t ∧ (output tr.path).language
             (t, (V.outputMap stmt.1 tr.path (toView s tr)).f
               (stmt.2, oracleMessages s tr))]) ↔ _
     simp only [stateLift_addLift, simulateQ_stateLift_run', exists_const]
-  have h' : Interactive.rbrSoundness oracleSig s (input.admissible ()) (input.language ())
+  have h' : Interactive.rbrSoundness oracleSig s (input.admissible) (input.language)
       (fun stmt tr => ∃ st : Unit, V.validAcceptanceUsing (fun q => H' (.inl q))
-        (fun x => x.run' st) output.language stmt tr) draw ε := by
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr) draw ε := by
     simpa only [hacc] using h
   have bound := OracleVerifier.soundnessUsing_of_rbrSoundness (init := pure ()) hfresh h'
   simpa only [hlift, LawfulMonad.pure_bind] using bound
@@ -1085,13 +1086,13 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v}
     {outputs : Path s → OracleBundle}
     {V : OracleVerifier ambient s S T inputs outputs}
     {H : QueryImpl (ambient + challengeSpec oracleSig s) m}
-    {input : StatementProblem (S × inputs.Data)}
-    {output : PathProblem s (OracleVerifier.Output T outputs)}
+    {input : PromiseRelation (S × inputs.Data)}
+    {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
     {draw : QueryImpl (challengeSpec oracleSig s) ProbComp}
     {ε : ChallengeNode oracleSig s → ℝ≥0∞}
     (fresh : FreshChallenges H draw)
-    (h : Interactive.rbrSoundness oracleSig s (input.admissible ()) (input.language ())
-      (V.validAcceptanceWith (fun q => H (.inl q)) (output.language)) draw ε) :
+    (h : Interactive.rbrSoundness oracleSig s (input.admissible) (input.language)
+      (V.validAcceptanceWith (fun q => H (.inl q)) (fun p => (output p).language)) draw ε) :
     V.soundnessWith H input output (∑' c, ε c) := fun Out stmt hadm hlang p =>
   (soundnessWith_of_rbrSoundness fresh h Out stmt hadm hlang p).trans
     (iSup_sum_challengeNodesOn_le_tsum ε)
@@ -1104,14 +1105,14 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type 
     {outputs : Path s → OracleBundle}
     {V : OracleVerifier ambient s S T inputs outputs}
     {H : QueryImpl (ambient + challengeSpec oracleSig s) m}
-    {input : StatementProblem (S × inputs.Data)}
-    {output : PathProblem s (OracleVerifier.Output T outputs)}
+    {input : PromiseRelation (S × inputs.Data)}
+    {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
     {draw : QueryImpl (challengeSpec oracleSig s) ProbComp}
     {ε : ChallengeNode oracleSig s → ℝ≥0∞}
     {e : ℝ≥0∞} {k : ℕ}
     (fresh : FreshChallenges H draw)
-    (h : Interactive.rbrSoundness oracleSig s (input.admissible ()) (input.language ())
-      (V.validAcceptanceWith (fun q => H (.inl q)) (output.language)) draw ε)
+    (h : Interactive.rbrSoundness oracleSig s (input.admissible) (input.language)
+      (V.validAcceptanceWith (fun q => H (.inl q)) (fun p => (output p).language)) draw ε)
     (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleSig s path).card ≤ k) :
     V.soundnessWith H input output (k • e) := fun Out stmt hadm hlang p =>
@@ -1125,8 +1126,8 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
   {outputs : Path s → OracleBundle}
   {V : OracleVerifier ambient s S T inputs outputs} {init : ProbComp σ}
   {impl : QueryImpl ambient (StateT σ ProbComp)}
-  {input : StatementProblem (S × inputs.Data)}
-  {output : PathProblem s (OracleVerifier.Output T outputs)}
+  {input : PromiseRelation (S × inputs.Data)}
+  {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
   {draw : QueryImpl (challengeSpec oracleSig s) ProbComp}
   {ε : ChallengeNode oracleSig s → ℝ≥0∞}
 
@@ -1141,7 +1142,8 @@ theorem OracleVerifier.soundness_of_rbrSoundness
   apply (V.soundness_iff_soundnessUsing init impl draw input output _).mpr
   apply OracleVerifier.soundnessUsing_of_rbrSoundness (freshChallengesAt_addLift impl draw)
   simpa only [OracleVerifier.rbrSoundness,
-    OracleVerifier.validAcceptance_iff_validAcceptanceUsing, QueryImpl.addLift_def,
+    OracleVerifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language),
+    QueryImpl.addLift_def,
     QueryImpl.add_apply_inl, QueryImpl.liftTarget_self] using h
 
 /-- Round-by-round soundness of an oracle verifier implies its soundness with the sum of all node

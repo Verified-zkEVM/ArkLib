@@ -43,8 +43,8 @@ theorem legacyProver_perfectCompleteness :
           i))) := ⊤
     completeness ((verifier R deg n D ambient).classicalModel init impl
         (challengeQueryImpl oracleSig (protocol R deg n)))
-      (relProblem (Spec.relationRound R n deg D 0))
-      (relProblem (Spec.relationRound R n deg D (Fin.last n)))
+      (legacyRel (Spec.relationRound R n deg D 0))
+      ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
       (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
       (legacyProver R deg n D ambient) ((0 : ℝ≥0) : ℝ≥0∞) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩

@@ -100,7 +100,7 @@ example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbCom
     knowledgeSoundnessWith
         ((embedOracleVerifier sharedVerifier).classicalModel init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-        (relProblem relIn) (relProblem relOut) (oracleKnowledgeJudgement relOut)
+        (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
         ((embedOracleVerifier sharedVerifier).classicalStraightLine (fun _ => Nat) init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2))
         (liftOracleExtractor logExtractor) ε ↔
@@ -117,7 +117,7 @@ example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbCom
     knowledgeSoundness
         ((embedOracleVerifier sharedVerifier).classicalModel init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-        (relProblem relIn) (relProblem relOut) (oracleKnowledgeJudgement relOut)
+        (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
         ((embedOracleVerifier sharedVerifier).classicalStraightLine (fun _ => Nat) init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2)) ε ↔
       sharedVerifier.knowledgeSoundness init impl relIn relOut ε :=

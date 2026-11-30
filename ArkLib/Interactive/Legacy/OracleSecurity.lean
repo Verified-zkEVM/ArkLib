@@ -138,8 +138,8 @@ theorem oracleCompleteness_iff (init : ProbComp σ) (impl : QueryImpl oSpec (Sta
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
     Interactive.completeness ((embedOracleVerifier R.verifier).classicalModel init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-        (relProblem relIn) (relProblem relOut)
-        (OutputJudgement.ofOutcome (relProblem relOut) (fun _ o => o.1)
+        (legacyRel relIn) ((legacyRel relOut).const _)
+        (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2))
         (fun stmt wit => embedOracleProver R.prover stmt.1 stmt.2 wit) ε ↔
       R.completeness init impl relIn relOut ε := by
@@ -152,12 +152,12 @@ theorem oracleCompleteness_iff (init : ProbComp σ) (impl : QueryImpl oSpec (Sta
       ((embedOracleVerifier R.verifier).classicalModel init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)).outcome stmt
           (embedOracleProver R.prover stmt.1 stmt.2 wit)
-        {obs | (OutputJudgement.ofOutcome (relProblem relOut) (fun _ o => o.1)
+        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2)).honest obs} =
       ((embedVerifier R.verifier.toVerifier).classicalModel init impl
           (plainChallengeImpl ProtocolSpec.challengeQueryImpl)).outcome stmt
           (embedProver R.prover stmt wit)
-        {obs | (OutputJudgement.ofOutcome (relProblem relOut) (fun _ o => o.1)
+        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2)).honest obs} := by
     intro stmt wit
     refine (evalDist_experiment_embedOracleVerifier_run init impl _ R.verifier stmt.1 stmt.2
@@ -195,13 +195,13 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (init : 
         (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
       Interactive.soundness ((embedOracleVerifier V).classicalModel (Out := Out) init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-        (langProblem langIn) (langProblem langOut)
+        (legacyLang langIn) ((legacyLang langOut).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
       V.soundness init impl langIn langOut ε := by
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     have h' := h (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) stmt trivial
-      (fun hl => hstmt ((langProblem_language langIn stmt).mp hl))
+      (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl))
       (embedOracleProver P stmt.1 stmt.2 witIn)
     refine le_of_eq_of_le
       (prEvent_legacy_run init impl ProtocolSpec.challengeQueryImpl ⟨P, V.toVerifier⟩ stmt
@@ -245,7 +245,7 @@ theorem embedOracleVerifier_rbrSoundness (init : ProbComp σ)
     (hcert : ∀ S : V.toVerifier.StateFunction init impl langIn langOut,
       StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    (embedOracleVerifier V).rbrSoundness impl (langProblem langIn) (langProblem langOut)
+    (embedOracleVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
       (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
   (oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
@@ -258,7 +258,8 @@ theorem rbrSoundness_of_embedOracleVerifier (init : ProbComp σ)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : (embedOracleVerifier V).rbrSoundness impl (langProblem langIn) (langProblem langOut)
+    (h : (embedOracleVerifier V).rbrSoundness impl (legacyLang langIn)
+      ((legacyLang langOut).const _)
       (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=

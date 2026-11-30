@@ -141,13 +141,14 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
   rw [executeExperiment_eq_intervalVerifier, prEvent_map]
   have h := ((intervalVerifier R deg n D ambient start count finish.le).soundness_iff_soundnessUsing
     init impl (indexedDraw (R := R) (deg := deg) count)
-      (intervalInputProblem D ⟨start, by omega⟩)
-      (intervalOutputProblem D ⟨count + start, by omega⟩ count) _).mp
+      (intervalInputRelation D ⟨start, by omega⟩)
+      (intervalOutputRelation D ⟨count + start, by omega⟩ count) _).mp
         (intervalVerifier_soundness D ambient init impl start count finish)
   have bound := h (fun _ => Out) (stmt, data) trivial
-    (by simpa [intervalInputProblem, Problem.language] using hfalse)
+    (by simpa [intervalInputRelation, PromiseRelation.language, Relation.language] using hfalse)
     (Interpreted.transportProver (Impl.Representation.toMessage R deg) count prover)
-  simp only [intervalOutputProblem, Problem.language, exists_const] at bound
+  simp only [intervalOutputRelation, PromiseRelation.language, Relation.language, exists_const]
+    at bound
   exact bound
 
 end Sumcheck.Computable

@@ -38,7 +38,7 @@ example : ((7 : Nat), tagged.answer (fun _ => (7, true))) =
     ((7 : Nat), tagged.answer (fun _ => (7, false))) := rfl
 
 /-- Claims are a statement with concrete data for the tagged bundle. -/
-def claims : ClaimFamily Unit := ⟨fun _ => Nat × tagged.Data⟩
+abbrev claims : Type := Nat × tagged.Data
 
 /-- The observable answer of a claim's data equals its statement. -/
 def observed (c : Nat × tagged.Data) : Prop :=
@@ -46,46 +46,46 @@ def observed (c : Nat × tagged.Data) : Prop :=
 
 /-- A witness is bounded by the actual statement, so its type depends on the claim. The relation
 reads the data only through its behavior. -/
-def answerProblem : Problem claims where
-  Witness := fun _ claim => Fin (claim.1 + 1)
-  admissible := fun _ claim => observed claim
-  rel := fun _ claim wit => observed claim ∧ wit.val = claim.1
-  rel_admissible := fun _ _ _ h => h.1
+def answerRelation : PromiseRelation claims where
+  Witness := fun claim => Fin (claim.1 + 1)
+  admissible := fun claim => observed claim
+  rel := fun claim wit => observed claim ∧ wit.val = claim.1
+  rel_admissible := fun _ _ h => h.1
 
 -- ClaimExample 2, restated: the claim-dependent witness relation holds on the concrete claim
 -- with statement 7 and tagged data `(7, true)`.
-example : answerProblem.language () (7, fun _ => (7, true)) :=
+example : answerRelation.language (7, fun _ => (7, true)) :=
   ⟨⟨7, by decide⟩, rfl, rfl⟩
 
 /-- Closed claims: a statement with arbitrary deterministic answers for the tagged bundle, which
 need not come from any realization. -/
-def closedClaims : ClaimFamily Unit := ⟨fun _ => Nat × tagged.Behavior⟩
+abbrev closedClaims : Type := Nat × tagged.Behavior
 
 /-- The observable answer of a closed claim equals its statement. -/
 def observedClosed (c : Nat × tagged.Behavior) : Prop := c.2 ⟨(), ()⟩ = c.1
 
 /-- The same claim-dependent witness relation, over closed claims. -/
-def closedProblem : Problem closedClaims where
-  Witness := fun _ claim => Fin (claim.1 + 1)
-  admissible := fun _ claim => observedClosed claim
-  rel := fun _ claim wit => observedClosed claim ∧ wit.val = claim.1
-  rel_admissible := fun _ _ _ h => h.1
+def closedRelation : PromiseRelation closedClaims where
+  Witness := fun claim => Fin (claim.1 + 1)
+  admissible := fun claim => observedClosed claim
+  rel := fun claim wit => observedClosed claim ∧ wit.val = claim.1
+  rel_admissible := fun _ _ h => h.1
 
 -- The old-layer relation reads closed claims; on concrete data it is the relation above.
 example (s : Nat) (x : tagged.Data) :
-    answerProblem.language () (s, x) ↔
-      closedProblem.language () (s, tagged.answer x) := Iff.rfl
+    answerRelation.language (s, x) ↔
+      closedRelation.language (s, tagged.answer x) := Iff.rfl
 
 -- ClaimExample 2, at the old-layer relation: the closed claim of statement 7 and tagged data
 -- `(7, true)` is in the language.
-example : closedProblem.language () (7, tagged.answer fun _ => (7, true)) :=
+example : closedRelation.language (7, tagged.answer fun _ => (7, true)) :=
   ⟨⟨7, by decide⟩, rfl, rfl⟩
 
 /-- Language membership depends on the data only through its behavior. -/
 theorem language_congr (s : Nat) (x y : tagged.Data)
     (h : tagged.answer x = tagged.answer y) :
-    answerProblem.language () (s, x) ↔ answerProblem.language () (s, y) := by
-  simp only [Problem.language, answerProblem, observed, h]
+    answerRelation.language (s, x) ↔ answerRelation.language (s, y) := by
+  simp only [PromiseRelation.language, Relation.language, answerRelation, observed, h]
 
 /-- A program that queries twice answers as the identity. -/
 def repeated : OracleMap tagged tagged where
@@ -139,7 +139,7 @@ example {In : OracleBundle} (a b : OracleMap In tagged)
     (ho : ∀ x q, simulateQ (In.answer x) (a.impl q) =
       simulateQ (In.answer x) (b.impl q))
     (s : Nat) (x : In.Data) :
-    answerProblem.language () (s, a.f x) ↔ answerProblem.language () (s, b.f x) := by
+    answerRelation.language (s, a.f x) ↔ answerRelation.language (s, b.f x) := by
   exact language_congr s _ _ (funext fun q => (a.law x q).symm.trans ((ho x q).trans (b.law x q)))
 
 -- ClaimExample 4, at full strength. Take an arbitrary source specification, an arbitrary virtual
@@ -162,8 +162,8 @@ example {I : Type} {spec : OracleSpec I} (a b : Nat × QueryImpl tagged.spec (Or
     (hs : a.1 = b.1)
     (ho : ∀ impl : QueryImpl spec Id, QueryImpl.compose impl a.2 = QueryImpl.compose impl b.2)
     (impl : QueryImpl spec Id) :
-    closedProblem.language () (a.1, QueryImpl.compose impl a.2) ↔
-      closedProblem.language () (b.1, QueryImpl.compose impl b.2) := by
+    closedRelation.language (a.1, QueryImpl.compose impl a.2) ↔
+      closedRelation.language (b.1, QueryImpl.compose impl b.2) := by
   rw [hs, ho impl]
 
 end Interactive.AnswerOnlyRelationsTests
