@@ -6,6 +6,7 @@ Authors: Tobias Rothmann
 module
 
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Basic
+public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockComposition
 public import ArkLib.OracleReduction.Composition.Sequential.Append
 public import VCVio.OracleComp.SimSemantics.StateT.Measure
 
@@ -43,17 +44,6 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
 
 open OracleComp OracleSpec ProtocolSpec
 open scoped NNReal ProbabilityTheory
-
-universe u v
-
-/-- Heterogeneous congruence for `Equiv` application: two heterogeneously-equal equivalences (over
-equal domains and codomains) send heterogeneously-equal arguments to heterogeneously-equal
-results. This is the single cast-commutation fact underlying `CWSSStructure.toShape_append`. -/
-theorem heq_equiv_apply {A A' : Type u} {B B' : Type v} (hA : A = A') (hB : B = B')
-    {e₁ : A ≃ B} {e₂ : A' ≃ B'}
-    (he : HEq e₁ e₂) {a : A} {a' : A'} (ha : HEq a a') : HEq (e₁ a) (e₂ a') := by
-  subst hA; subst hB
-  exact heq_of_eq (by rw [eq_of_heq he, eq_of_heq ha])
 
 namespace CWSSStructure
 
