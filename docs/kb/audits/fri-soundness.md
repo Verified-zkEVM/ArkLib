@@ -171,12 +171,13 @@ these bounds for the same program whose result is the named extractor. Combined 
 subtractions consume one `I` budget. The final polynomial consumes one `E(d)` per position,
 only at the final round. `profile_extractProgram_apply_le` separately bounds every coefficient,
 node-cache, value-cache, and metadata coordinate by the explicit `extractorProfileBound` vector.
-Its transparent definition composes initialization, the complete scan, and final interpolation.
-The tighter `extractorReconstructionProfileBound` replaces the final interpolation term with
-the budget for interpolation with a shared nodal polynomial. That term is quadratic in `D`.
-Below four nodes, the routine and its budget are those of `interpolate`. The scan keeps its own
-interpolation charges.
-`Fri.Spec.knowledgeSoundnessWithResources_extract_reconstruction` packages the tighter
+Its transparent definition composes initialization, the complete scan, and final interpolation
+charged at the cubic Lagrange-basis cost. Final interpolation runs `Arithmetic.interpolateNodal`, which shares one nodal polynomial
+across the selected nodes. The tighter `extractorNodalProfileBound` charges that step by
+`nodalInterpolationProfileBound`, which is quadratic in `D`, in place of the cubic
+`interpolationProfileBound`. Below four nodes, the routine and its budget are those of
+`interpolate`. The scan keeps its own interpolation charges.
+`Fri.Spec.knowledgeSoundnessWithResources_extract_nodal` packages the tighter
 budget with the same game and soundness error.
 
 `Fri.Spec.knowledgeSoundnessWithResources_extract` combines the knowledge game for the same

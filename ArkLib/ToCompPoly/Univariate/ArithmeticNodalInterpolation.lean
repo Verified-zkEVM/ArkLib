@@ -17,8 +17,15 @@ import all CompPoly.Univariate.Raw.Ops
 /-!
 # Measured interpolation with a shared nodal polynomial
 
-Build the nodal polynomial once. Each interpolation term uses a synthetic quotient
-and Horner evaluation of that quotient at the node.
+`interpolateNodal` builds the nodal polynomial `∏ (X - xᵢ)` once. For each node `xᵢ` it divides
+that polynomial by `X - xᵢ` with synthetic division. Horner evaluation of the quotient at `xᵢ`
+gives the inverse of the barycentric weight. Its operation count is quadratic in the
+number of nodes, against the cubic count of the Lagrange-basis `interpolate`.
+
+Below four nodes the nodal method costs more than `interpolate` in some coordinate, so
+`interpolateNodal` calls `interpolate` there. Its budget `nodalInterpolationProfileBound` has the
+same case split, and `nodalInterpolationProfileBound_le` shows that it is at most
+`interpolationProfileBound` in every coordinate at every size.
 -/
 
 @[expose] public section
@@ -205,10 +212,10 @@ private theorem terms_toPoly {m : ℕ} (p : CPolynomial F) (nodes values : Array
   | nil => exact Raw.toPoly_zero
   | cons i is ih => rw [List.foldr_cons, termStep_toPoly _ _ _ hp, ih, List.map_cons, List.sum_cons]
 
-/-- Interpolate cached nodes and values using one shared nodal polynomial.
+/-- Interpolate cached nodes and values using one shared nodal polynomial, at every size.
 The result type fixes the same value as `interpolate`. This holds also for repeated nodes and
 for reads past the end of an array, which default to zero. -/
-@[no_expose] def interpolateQuadratic (nodes values : Array F) (m : ℕ) :
+private def interpolateNodalCore (nodes values : Array F) (m : ℕ) :
     OracleComp (ArithmeticSpec F) {p : CPolynomial F // p =
       CPolynomial.CLagrange.interpolate (Finset.univ : Finset (Fin m))
         (fun i ↦ nodes[i.val]?.getD 0) (fun i ↦ values[i.val]?.getD 0)} := do
@@ -323,21 +330,26 @@ private theorem terms_size_le {m : ℕ} (p : CPolynomial F) (nodes values : Arra
     simpa [termStep, Raw.size_addRaw, Raw.size_mulRaw, Raw.size_C, syntheticFold_size]
       using ih
 
-/-- Per-kind budget for interpolation with a shared nodal polynomial. -/
-def quadraticInterpolationProfileBound (m : ℕ) : ArithmeticCostKind → ℕ
-  | .add => 5 * m ^ 2 + m
-  | .sub | .inv | .valueRead => m
-  | .mul => 4 * m ^ 2 + 2 * m
-  | .eq => 2 * m + 1
-  | .coefficientRead => 8 * m ^ 2 + 4 * m + 1
-  | .nodeRead => 2 * m
-  | .metadata => 7 * m ^ 2 + 11 * m + 5
+/-- Per-kind budget of `interpolateNodal` on `m` nodes. Below four nodes it is the budget
+`interpolationProfileBound` of the Lagrange-basis fallback. From four nodes onward it is the
+quadratic budget of the nodal method. -/
+def nodalInterpolationProfileBound (m : ℕ) (kind : ArithmeticCostKind) : ℕ :=
+  if m < 4 then interpolationProfileBound m kind else
+    match kind with
+    | .add => 5 * m ^ 2 + m
+    | .sub | .inv | .valueRead => m
+    | .mul => 4 * m ^ 2 + 2 * m
+    | .eq => 2 * m + 1
+    | .coefficientRead => 8 * m ^ 2 + 4 * m + 1
+    | .nodeRead => 2 * m
+    | .metadata => 7 * m ^ 2 + 11 * m + 5
 
-/-- The measured interpolation program fits its quadratic budget on every pair of arrays. -/
-theorem profileArithmetic_interpolateQuadratic_le (nodes values : Array F) (m : ℕ)
-    (kind : ArithmeticCostKind) :
-    (profileArithmetic (interpolateQuadratic nodes values m)).2 kind ≤
-      quadraticInterpolationProfileBound m kind := by
+/-- From four nodes onward, the nodal method fits the quadratic branch of its budget on every
+pair of arrays. -/
+private theorem profileArithmetic_interpolateNodalCore_le (nodes values : Array F) (m : ℕ)
+    (hm : ¬ m < 4) (kind : ArithmeticCostKind) :
+    (profileArithmetic (interpolateNodalCore nodes values m)).2 kind ≤
+      nodalInterpolationProfileBound m kind := by
   let is := List.finRange m
   let p := CPolynomial.ofArray (nodalRaw nodes is)
   let ts := is.foldr (termStep p nodes values) #[]
@@ -353,7 +365,7 @@ theorem profileArithmetic_interpolateQuadratic_le (nodes values : Array F) (m : 
   have ht : ts.size ≤ p.val.size - 1 := terms_size_le p nodes values is
   have htrimN := profileArithmetic_trimRaw_le (nodalRaw nodes is) kind
   have htrimT := profileArithmetic_trimRaw_le ts kind
-  unfold interpolateQuadratic
+  unfold interpolateNodalCore
   rw [profileArithmetic_bind]
   dsimp only
   rw [profileArithmetic_certified_fst, profileArithmetic_bind]
@@ -373,52 +385,45 @@ theorem profileArithmetic_interpolateQuadratic_le (nodes values : Array F) (m : 
   have hT' := hT.trans (Nat.add_le_add_right (Nat.mul_le_mul_left is.length hcell) _)
   cases kind <;>
     simp only [is, List.length_finRange, hs, nodalFoldBound, termCellBound,
-      quadraticInterpolationProfileBound, reduceCtorEq, true_or, false_or, ite_true, ite_false,
+      nodalInterpolationProfileBound, hm, reduceCtorEq, true_or, false_or, ite_true, ite_false,
       Nat.mul_add, Nat.mul_zero, Nat.mul_one, Nat.add_zero, pow_two] at hN hT' htrimN htrimT ⊢ <;>
     first | omega | nlinarith only [hN, hT', htrimN, htrimT, ht']
 
-/-- From four nodes onward, `quadraticInterpolationProfileBound` is at most
-`interpolationProfileBound` in every coordinate. -/
-theorem quadraticInterpolationProfileBound_le (m : ℕ) (hm : 4 ≤ m)
-    (kind : ArithmeticCostKind) :
-    quadraticInterpolationProfileBound m kind ≤ interpolationProfileBound m kind := by
-  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hm
-  have hk : 4 + k - 1 = k + 3 := by omega
-  cases kind <;> simp only [quadraticInterpolationProfileBound, interpolationProfileBound, hk] <;>
-    nlinarith only [Nat.zero_le k, Nat.zero_le (k ^ 2), Nat.zero_le (k ^ 3)]
+/-- The nodal budget is at most `interpolationProfileBound` in every coordinate at every size.
+From four nodes onward the quadratic nodal budget is at most the cubic Lagrange-basis budget.
+Below four nodes the nodal method costs more in some coordinate, which is why
+`interpolateNodal` calls `interpolate` there. -/
+theorem nodalInterpolationProfileBound_le (m : ℕ) (kind : ArithmeticCostKind) :
+    nodalInterpolationProfileBound m kind ≤ interpolationProfileBound m kind := by
+  unfold nodalInterpolationProfileBound
+  split
+  · rfl
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le (show 4 ≤ m by omega)
+    have hk : 4 + k - 1 = k + 3 := by omega
+    cases kind <;> simp only [interpolationProfileBound, hk] <;>
+      nlinarith only [Nat.zero_le k, Nat.zero_le (k ^ 2), Nat.zero_le (k ^ 3)]
 
-/-- Interpolate cached samples with `interpolate` below four nodes and with
-`interpolateQuadratic` from four nodes onward. Both branches return the same value. -/
-def interpolateForReconstruction (nodes values : Array F) (m : ℕ) :
+/-- Interpolate cached nodes and values. From four nodes onward this builds one shared nodal
+polynomial and costs quadratically many operations. Below four nodes it calls the Lagrange-basis
+`interpolate`, which is cheaper there. The result type fixes the same value as `interpolate`.
+This holds also for repeated nodes and for reads past the end of an array, which default to
+zero. -/
+@[no_expose] def interpolateNodal (nodes values : Array F) (m : ℕ) :
     OracleComp (ArithmeticSpec F) {p : CPolynomial F // p =
       CPolynomial.CLagrange.interpolate (Finset.univ : Finset (Fin m))
         (fun i ↦ nodes[i.val]?.getD 0) (fun i ↦ values[i.val]?.getD 0)} :=
-  if m < 4 then interpolate nodes values m else interpolateQuadratic nodes values m
+  if m < 4 then interpolate nodes values m else interpolateNodalCore nodes values m
 
-/-- Budget for witness reconstruction, including the small-instance branch. -/
-def reconstructionInterpolationProfileBound (m : ℕ) (kind : ArithmeticCostKind) : ℕ :=
-  if m < 4 then interpolationProfileBound m kind else quadraticInterpolationProfileBound m kind
-
-/-- `reconstructionInterpolationProfileBound` is at most `interpolationProfileBound` at every
-size. -/
-theorem reconstructionInterpolationProfileBound_le (m : ℕ) (kind : ArithmeticCostKind) :
-    reconstructionInterpolationProfileBound m kind ≤ interpolationProfileBound m kind := by
-  unfold reconstructionInterpolationProfileBound
-  split
-  · rfl
-  · exact quadraticInterpolationProfileBound_le m (by omega) kind
-
-/-- The reconstruction routine fits its per-kind budget at every size. -/
-theorem profileArithmetic_interpolateForReconstruction_le (nodes values : Array F) (m : ℕ)
+/-- `interpolateNodal` fits `nodalInterpolationProfileBound` on every pair of arrays and at
+every size. -/
+theorem profileArithmetic_interpolateNodal_le (nodes values : Array F) (m : ℕ)
     (kind : ArithmeticCostKind) :
-    (profileArithmetic (interpolateForReconstruction nodes values m)).2 kind ≤
-      reconstructionInterpolationProfileBound m kind := by
+    (profileArithmetic (interpolateNodal nodes values m)).2 kind ≤
+      nodalInterpolationProfileBound m kind := by
   by_cases hm : m < 4
-  · simpa only [interpolateForReconstruction, reconstructionInterpolationProfileBound,
-      ite_eq_left hm]
+  · simpa only [interpolateNodal, nodalInterpolationProfileBound, ite_eq_left hm]
       using profileArithmetic_interpolate_le nodes values m kind
-  · simpa only [interpolateForReconstruction, reconstructionInterpolationProfileBound,
-      ite_eq_right hm]
-      using profileArithmetic_interpolateQuadratic_le nodes values m kind
+  · simpa only [interpolateNodal, ite_eq_right hm]
+      using profileArithmetic_interpolateNodalCore_le nodes values m hm kind
 
 end CompPoly.Arithmetic

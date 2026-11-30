@@ -26,36 +26,39 @@ variable {n k : ℕ} {ω : SmoothCosetFftDomain n F}
 variable (s : Fin (k + 1) → ℕ+) (o : ∀ j, FinalOracleStatement s ω j)
 variable (α : FinalStatement F k)
 
-/-- Budget of final interpolation by `Arithmetic.interpolate`, plus one degree metadata check. -/
+/-- Budget of final interpolation at the cubic cost of the Lagrange-basis `Arithmetic.interpolate`,
+plus one degree metadata check. `finalNodalProfileBound` is the tighter budget of the routine that
+the extractor runs. -/
 def finalInterpolationProfileBound (D : ℕ) (kind : CostKind) : ℕ :=
   embedArithmeticCost (Arithmetic.interpolationProfileBound D) kind +
     if kind = .inl .metadata then 1 else 0
 
-/-- Final reconstruction pays for the chosen interpolation and one degree metadata check. -/
-def reconstructionProfileBound (D : ℕ) (kind : CostKind) : ℕ :=
-  embedArithmeticCost (Arithmetic.reconstructionInterpolationProfileBound D) kind +
+/-- Budget of final interpolation by `Arithmetic.interpolateNodal`, plus one degree metadata
+check. From four nodes onward its interpolation term is quadratic in the number of nodes. -/
+def finalNodalProfileBound (D : ℕ) (kind : CostKind) : ℕ :=
+  embedArithmeticCost (Arithmetic.nodalInterpolationProfileBound D) kind +
     if kind = .inl .metadata then 1 else 0
 
-/-- `reconstructionProfileBound` is at most `finalInterpolationProfileBound` in every
+/-- `finalNodalProfileBound` is at most `finalInterpolationProfileBound` in every
 coordinate. -/
-theorem reconstructionProfileBound_le (D : ℕ) (kind : CostKind) :
-    reconstructionProfileBound D kind ≤ finalInterpolationProfileBound D kind := by
+theorem finalNodalProfileBound_le (D : ℕ) (kind : CostKind) :
+    finalNodalProfileBound D kind ≤ finalInterpolationProfileBound D kind := by
   cases kind with
   | inl kind =>
-    exact Nat.add_le_add_right (Arithmetic.reconstructionInterpolationProfileBound_le D kind) _
+    exact Nat.add_le_add_right (Arithmetic.nodalInterpolationProfileBound_le D kind) _
   | inr kind => rfl
 
-/-- Every reconstruction branch fits the chosen interpolation and degree-check budget. -/
-theorem profile_interpolateSelection_reconstruction_le (d : ℕ+)
+/-- Every final interpolation branch fits `finalNodalProfileBound`. -/
+theorem profile_interpolateSelection_nodal_le (d : ℕ+)
     (state : Selection s o (foldingDegree s d 0)) (kind : CostKind) :
     (profile s o α (interpolateSelection s d o α state)).2 kind ≤
-      reconstructionProfileBound (foldingDegree s d 0) kind := by
-  unfold interpolateSelection reconstructionProfileBound
+      finalNodalProfileBound (foldingDegree s d 0) kind := by
+  unfold interpolateSelection finalNodalProfileBound
   by_cases hc : foldingDegree s d 0 ≤ state.count
   · simp only [hc, dite_true]
     refine profile_bind_apply_le s o α _ _ kind _ _ ?_ ?_
     · exact profile_liftComp_apply_le s o α _ _
-        (Arithmetic.profileArithmetic_interpolateForReconstruction_le state.nodes state.values
+        (Arithmetic.profileArithmetic_interpolateNodal_le state.nodes state.values
           (foldingDegree s d 0)) kind
     intro p
     refine profile_bind_apply_le s o α _ _ kind
@@ -67,15 +70,17 @@ theorem profile_interpolateSelection_reconstruction_le (d : ℕ+)
     split_ifs <;> simp
   · simp [hc]
 
-/-- Every reconstruction branch fits `finalInterpolationProfileBound`. -/
+/-- Every final interpolation branch fits `finalInterpolationProfileBound`. -/
 theorem profile_interpolateSelection_apply_le (d : ℕ+)
     (state : Selection s o (foldingDegree s d 0)) (kind : CostKind) :
     (profile s o α (interpolateSelection s d o α state)).2 kind ≤
       finalInterpolationProfileBound (foldingDegree s d 0) kind :=
-  (profile_interpolateSelection_reconstruction_le s o α d state kind).trans
-    (reconstructionProfileBound_le (foldingDegree s d 0) kind)
+  (profile_interpolateSelection_nodal_le s o α d state kind).trans
+    (finalNodalProfileBound_le (foldingDegree s d 0) kind)
 
-/-- The explicit whole-program envelope includes initialization, the complete scan, and recovery. -/
+/-- Budget of the complete extractor: initialization, the complete scan, and final interpolation
+charged by `finalInterpolationProfileBound`. `extractorNodalProfileBound` is at most this budget in
+every coordinate. -/
 def extractorProfileBound (n : ℕ) {r : ℕ} (s : Fin (r + 1) → ℕ+) (d : ℕ+)
     (kind : CostKind) : ℕ :=
   initializationBound n s d.val kind +
@@ -83,53 +88,54 @@ def extractorProfileBound (n : ℕ) {r : ℕ} (s : Fin (r + 1) → ℕ+) (d : �
     (if kind = .inl .metadata then 1 else 0) +
     finalInterpolationProfileBound (foldingDegree s d 0) kind
 
-/-- Budget for initialization and the complete scan, with `reconstructionProfileBound` for
-final reconstruction. -/
-def extractorReconstructionProfileBound (n : ℕ) {r : ℕ}
+/-- Budget of the complete extractor with final interpolation charged by
+`finalNodalProfileBound`. Its initialization and scan terms are those of
+`extractorProfileBound`. -/
+def extractorNodalProfileBound (n : ℕ) {r : ℕ}
     (s : Fin (r + 1) → ℕ+) (d : ℕ+) (kind : CostKind) : ℕ :=
   initializationBound n s d.val kind +
     2 ^ n * scanCellProfileBound n (positionProfileBound s d.val) kind +
     (if kind = .inl .metadata then 1 else 0) +
-    reconstructionProfileBound (foldingDegree s d 0) kind
+    finalNodalProfileBound (foldingDegree s d 0) kind
 
-/-- `extractorReconstructionProfileBound` is at most `extractorProfileBound` in every
+/-- `extractorNodalProfileBound` is at most `extractorProfileBound` in every
 coordinate. -/
-theorem extractorReconstructionProfileBound_le (n : ℕ) {r : ℕ}
+theorem extractorNodalProfileBound_le (n : ℕ) {r : ℕ}
     (s : Fin (r + 1) → ℕ+) (d : ℕ+) :
-    extractorReconstructionProfileBound n s d ≤ extractorProfileBound n s d := by
+    extractorNodalProfileBound n s d ≤ extractorProfileBound n s d := by
   intro kind
-  exact Nat.add_le_add_left (reconstructionProfileBound_le (foldingDegree s d 0) kind) _
+  exact Nat.add_le_add_left (finalNodalProfileBound_le (foldingDegree s d 0) kind) _
 
-/-- The complete measured extractor fits `extractorReconstructionProfileBound`. -/
-theorem profile_extractProgram_reconstruction_le (d : ℕ+) (hs : (∑ j, (s j).val) ≤ n)
+/-- The complete measured extractor fits `extractorNodalProfileBound`. -/
+theorem profile_extractProgram_nodal_le (d : ℕ+) (hs : (∑ j, (s j).val) ≤ n)
     (kind : CostKind) :
     (profile s o α (extractProgram s d hs o α)).2 kind ≤
-      extractorReconstructionProfileBound n s d kind := by
+      extractorNodalProfileBound n s d kind := by
   have hprep := profile_prepareInputs_apply_le s o α d kind
   unfold extractProgram
   rw [profile_bind]
   cases hi : (profile s o α (prepareInputs s o α d)).1 with
   | none =>
     simp only [hi, profile_pure, Pi.add_apply, Pi.zero_apply, add_zero]
-    exact hprep.trans (by unfold extractorReconstructionProfileBound; omega)
+    exact hprep.trans (by unfold extractorNodalProfileBound; omega)
   | some input =>
     have hscan := profile_scan_apply_le s o α hs input.generator
       (checkPosition s o α hs input) (positionProfileBound s d.val)
       (profile_checkPosition_apply_le s o α hs input) (foldingDegree s d 0) kind
     let state := (profile s o α (scan s o α hs input.generator
       (checkPosition s o α hs input) (foldingDegree s d 0))).1
-    have hfinal := profile_interpolateSelection_reconstruction_le s o α d state.val kind
+    have hfinal := profile_interpolateSelection_nodal_le s o α d state.val kind
     simp only [hi, profile_bind, Pi.add_apply]
     dsimp only [state] at hfinal
-    unfold extractorReconstructionProfileBound
+    unfold extractorNodalProfileBound
     omega
 
 /-- The complete measured extractor fits `extractorProfileBound`. -/
 theorem profile_extractProgram_apply_le (d : ℕ+) (hs : (∑ j, (s j).val) ≤ n)
     (kind : CostKind) :
     (profile s o α (extractProgram s d hs o α)).2 kind ≤ extractorProfileBound n s d kind :=
-  (profile_extractProgram_reconstruction_le s o α d hs kind).trans
-    (extractorReconstructionProfileBound_le n s d kind)
+  (profile_extractProgram_nodal_le s o α d hs kind).trans
+    (extractorNodalProfileBound_le n s d kind)
 
 /-- Inversion counts include setup, the folding checks, and final reconstruction. -/
 theorem profile_extractProgram_inv_le (d : ℕ+) (hs : (∑ j, (s j).val) ≤ n) :

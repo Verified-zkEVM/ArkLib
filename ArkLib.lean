@@ -1248,10 +1248,10 @@ public import ArkLib.ToCompPoly.Univariate.ArithmeticEvaluationBound
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolation
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolationBound
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolationCost
+public import ArkLib.ToCompPoly.Univariate.ArithmeticNodalInterpolation
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomial
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomialCost
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPower
-public import ArkLib.ToCompPoly.Univariate.ArithmeticQuadraticInterpolation
 public import ArkLib.ToCompPoly.Univariate.DegreeLT
 public import ArkLib.ToCompPoly.Univariate.Primitive
 public import ArkLib.ToCompPoly.Univariate.Size

@@ -393,15 +393,27 @@ apply to every retained history, including early rejection.
 `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean` packages these theorems without
 changing the extraction algorithm or its soundness error.
 
-Final witness reconstruction builds one nodal polynomial and uses a synthetic quotient and
-Horner evaluation at each selected node. The
-[`interpolateForReconstruction` routine](../../ArkLib/ToCompPoly/Univariate/ArithmeticQuadraticInterpolation.lean)
-uses the Lagrange-basis `interpolate` below four nodes. Both branches return the same value.
+Final witness reconstruction runs the
+[`interpolateNodal` routine](../../ArkLib/ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean).
+It builds one nodal polynomial, then divides it synthetically by each linear factor and evaluates
+the quotient at that node by Horner's method. Below four nodes it calls the Lagrange-basis
+`interpolate`, which is cheaper there. Both branches return the same value, and its budget
+`nodalInterpolationProfileBound` is at most `interpolationProfileBound` in every coordinate.
 
 The
-[`extractorReconstructionProfileBound` budget](../../ArkLib/ProofSystem/Fri/Spec/Extraction/FullCost.lean)
-charges final reconstruction quadratically in the target number of nodes. Its scan terms are those of
-`extractorProfileBound`, and it is at most `extractorProfileBound` in every coordinate.
+[`extractorNodalProfileBound` budget](../../ArkLib/ProofSystem/Fri/Spec/Extraction/FullCost.lean)
+charges final interpolation by the nodal method, quadratically in the number of final nodes.
+`extractorProfileBound` charges it at the cubic Lagrange-basis cost. The two budgets share their
+initialization and scan terms, and `extractorNodalProfileBound` is at most `extractorProfileBound`
+in every coordinate. Take eight binary folds, terminal degree bound one and a domain of size
+`2^9`. Then `D = 256`, the rate is `1/2`, and the addition budgets are:
+
+| Stage | Lagrange-basis budget | Nodal budget |
+| --- | ---: | ---: |
+| Final interpolation | 17,169,152 | 327,936 |
+| Complete extractor | 17,267,968 | 426,752 |
+
+The FRI acceptance tests check these four values.
 
 Write `N = 2^n`, `r = k+1`, `b_i = 2^(s_i)`, and `D = (∏ b_i)d`. Existing bounds include
 

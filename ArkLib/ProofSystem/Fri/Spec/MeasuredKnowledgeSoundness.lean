@@ -16,8 +16,9 @@ public import VCVio.OracleComp.QueryTracking.MeasuredProgram
 The named FRI extractor executes the instruction program `Extractor.extractProgram` on the
 retained commitment history and folding challenges. Its knowledge-soundness error is
 `soundnessError`. On every history, including rejected ones, each execution path fits
-`Extractor.extractorReconstructionProfileBound`. That vector is at most
-`Extractor.extractorProfileBound` in every coordinate.
+`Extractor.extractorNodalProfileBound`, which charges final interpolation at the cost of the
+nodal method. That vector is at most `Extractor.extractorProfileBound`, which charges final
+interpolation at the cubic Lagrange-basis cost, in every coordinate.
 
 The counts cover field additions, subtractions, multiplications, inversions and equality tests,
 reads of retained words, domain points, folding challenges and the final polynomial, coefficient
@@ -76,30 +77,30 @@ theorem measuredProgram_realizesExtractor (hs : (∑ j, (s j).val) ≤ n) :
   rw [extract_run, extractHistory_eq_profile, profile_fst]
   rfl
 
-/-- Every execution path fits `extractorReconstructionProfileBound`. -/
-theorem measuredProgram_costAtMost_reconstruction (hs : (∑ j, (s j).val) ≤ n) :
-    (measuredProgram (ω := ω) s d l hs).CostAtMost (extractorReconstructionProfileBound n s d) :=
+/-- Every execution path fits `extractorNodalProfileBound`. -/
+theorem measuredProgram_costAtMost_nodal (hs : (∑ j, (s j).val) ≤ n) :
+    (measuredProgram (ω := ω) s d l hs).CostAtMost (extractorNodalProfileBound n s d) :=
   PFunctor.FreeM.MeasuredProgram.costAtMost_of_runAdd_le _ _
     (fun v ↦ eq_instructionAnswer s v.1 v.2)
     (fun v ↦ by
       change (simulateQ (QueryImpl.withAddCost (instructionAnswer s v.1 v.2) (instructionCost s))
         (extractProgram s d hs v.1 v.2)).runAdd.2 ≤ _
       rw [← profile_eq_runAdd]
-      exact profile_extractProgram_reconstruction_le s v.1 v.2 d hs)
+      exact profile_extractProgram_nodal_le s v.1 v.2 d hs)
 
 /-- Every execution path of the measured program fits `extractorProfileBound`. -/
 theorem measuredProgram_costAtMost (hs : (∑ j, (s j).val) ≤ n) :
     (measuredProgram (ω := ω) s d l hs).CostAtMost (extractorProfileBound n s d) :=
-  (measuredProgram_costAtMost_reconstruction s d l hs).mono
-    (extractorReconstructionProfileBound_le n s d)
+  (measuredProgram_costAtMost_nodal s d l hs).mono
+    (extractorNodalProfileBound_le n s d)
 
 end Extractor
 
 variable [SampleableType F]
 
 /-- The named extractor satisfies the knowledge-soundness game with error `soundnessError`, and
-its measured program fits `extractorReconstructionProfileBound` on every retained history. -/
-theorem knowledgeSoundnessWithResources_extract_reconstruction
+its measured program fits `extractorNodalProfileBound` on every retained history. -/
+theorem knowledgeSoundnessWithResources_extract_nodal
     (hdom : 2 ^ (∑ j, (s j).val) * d.val ≤ 2 ^ n)
     (θ : ℝ) (δ : ℝ≥0)
     (hrate : min θ δ ≤ 1 - (2 ^ (∑ j, (s j).val) * d.val : ℕ) / (2 ^ n : ℝ))
@@ -111,10 +112,10 @@ theorem knowledgeSoundnessWithResources_extract_reconstruction
       (Extractor.extract s d (round_bound hdom) l)
       (soundnessError (ω := ω) s d l θ δ)
       (Extractor.measuredProgram s d l (round_bound hdom))
-      (Extractor.extractorReconstructionProfileBound n s d) :=
+      (Extractor.extractorNodalProfileBound n s d) :=
   ⟨knowledge_soundness_with s d l hdom θ δ hrate init impl,
     Extractor.measuredProgram_realizesExtractor s d l (round_bound hdom),
-    Extractor.measuredProgram_costAtMost_reconstruction s d l (round_bound hdom)⟩
+    Extractor.measuredProgram_costAtMost_nodal s d l (round_bound hdom)⟩
 
 /-- The named extractor satisfies the knowledge-soundness game with error `soundnessError`, and
 its measured program stays within the operation-count vector `extractorProfileBound` on every
@@ -135,7 +136,7 @@ theorem knowledgeSoundnessWithResources_extract
       (Extractor.measuredProgram s d l (round_bound hdom))
       (Extractor.extractorProfileBound n s d) :=
   OracleVerifier.knowledgeSoundnessWithResources.mono init impl
-    (knowledgeSoundnessWithResources_extract_reconstruction s d l hdom θ δ hrate init impl)
-    (Extractor.extractorReconstructionProfileBound_le n s d)
+    (knowledgeSoundnessWithResources_extract_nodal s d l hdom θ δ hrate init impl)
+    (Extractor.extractorNodalProfileBound_le n s d)
 
 end Fri.Spec
