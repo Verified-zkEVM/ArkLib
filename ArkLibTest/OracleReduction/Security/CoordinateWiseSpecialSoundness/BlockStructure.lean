@@ -5,6 +5,7 @@ Authors: ArkLib Contributors
 -/
 
 import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockStructure
+import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Basic
 import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutVecTree
 
 /-!
@@ -270,17 +271,17 @@ info: 'CWSSStructure.toBlock_knowledgeError' depends on axioms: [propext,
 #print axioms CWSSStructure.toBlock_knowledgeError
 
 /--
-info: 'Verifier.treeSpecialSound_toBlock_iff' depends on axioms: [propext,
+info: 'Verifier.coordinateWiseSpecialSound_toBlock_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Verifier.treeSpecialSound_toBlock_iff
+#print axioms Verifier.coordinateWiseSpecialSound_toBlock_iff
 
 /--
-info: 'Verifier.treeSpecialSoundWith_toBlock_iff' depends on axioms: [propext,
+info: 'Verifier.coordinateWiseSpecialSoundWith_toBlock_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Verifier.treeSpecialSoundWith_toBlock_iff
+#print axioms Verifier.coordinateWiseSpecialSoundWith_toBlock_iff

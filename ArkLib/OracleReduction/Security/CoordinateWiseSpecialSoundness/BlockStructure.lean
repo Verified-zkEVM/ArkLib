@@ -37,8 +37,9 @@ public import Mathlib.Order.Sigma
   - `BlockCWSSStructure.ofSpecialSound`, `BlockCWSSStructure.ofIsEmpty`: plain `k`-special
     soundness and the structure of a protocol without challenges.
   - `CWSSStructure.toBlock`: today's structure as a structure with a flat layout per round. Its
-    shape is today's shape (`CWSSStructure.toBlock_toShape`), so tree soundness at the two agree
-    (`Verifier.treeSpecialSound_toBlock_iff`, in `Basic.lean`).
+    shape is today's shape (`CWSSStructure.toBlock_toShape`), so the soundness predicates at
+    `D.toBlock` are tree soundness at `D.toShape`
+    (`Verifier.coordinateWiseSpecialSound_toBlock_iff`, in `Basic.lean`).
 
   ## Computability
 
