@@ -30,6 +30,10 @@ This directory contains various utility scripts for the ArkLib project.
 - **`source-trust-audit.py`** - Deterministic source-token inventory for constructs outside
   the environment sweep's visibility, with optional Git-ref comparison
 - **`test-source-trust-audit.py`** - Focused lexer/diff fixtures for the source inventory
+- **`check-kernel-bypass.py`** - Fail when a tracked Lean file sets `debug.skipKernelTC` (other
+  than to `false`) or calls `addDeclWithoutChecking`, `addDeclCore` or `lean_add_decl`, outside
+  comments. A declaration added that way depends on no axiom, so the axiom sweep cannot see it.
+  It runs PolyFun's checker, at the PolyFun revision that `lake-manifest.json` pins
 - **`ToyProblemRuntime.lean`** (`lake exe toyproblem-runtime`) - Compiled small-parameter checks
   for KoalaBear sextic arithmetic, executable interleaved-RS extraction, and the C6.9 virtual
   output-oracle and exact-extractor paths
