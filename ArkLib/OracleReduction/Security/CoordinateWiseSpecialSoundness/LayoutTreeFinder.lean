@@ -30,8 +30,9 @@ public import VCVio.CryptoFoundations.CoordinateFork.BlockTreeFinder
 
   ## Computability
 
-  `Layout.treeFinder` is noncomputable, as `OracleComp.blockTreeFinder` is: VCVio sequences the
-  coordinates of a block with `Fintype.mPi`, which goes through `Fintype.equivFin`.
+  `Layout.treeFinder` is computable given computable samplers of the points: VCVio sequences the
+  coordinates of a block in the order of their `FinEnum` instance (`Fin` has one) and lists every
+  alphabet in the order of its `FinEnum` instance, which the layout supplies.
 
   ## Main results
 
@@ -57,10 +58,11 @@ open scoped ENNReal NNReal
 namespace CoordinateWise.Layout
 
 variable (L : Layout) [∀ b u, Fintype ((L.block b).Alphabet u)]
-  [∀ b u, DecidableEq ((L.block b).Alphabet u)] [∀ b, SampleableType (L.block b).Point]
+  [∀ b u, DecidableEq ((L.block b).Alphabet u)] [∀ b u, FinEnum ((L.block b).Alphabet u)]
+  [∀ b, SampleableType (L.block b).Point]
 
 /-- The tree finder of a layout: VCVio's multi-round block finder on the blocks of the layout. -/
-noncomputable def treeFinder : OracleComp (unifSpec + accSpec fun b => (L.block b).Point)
+def treeFinder : OracleComp (unifSpec + accSpec fun b => (L.block b).Point)
     (Option (VecTree (fun b => (L.block b).Point) fun b => (L.block b).arity)) :=
   blockTreeFinder L.depth (fun b => Fin (L.block b).width) (fun b => (L.block b).Alphabet)
     fun b => (L.block b).threshold
@@ -88,6 +90,7 @@ theorem isTreeFinder_treeFinder :
         Finset.sum_congr rfl fun b _ => ((L.block b).coe_error (hne b)).symm
     _ = _ := by rw [error, NNRat.cast_sum, ENNReal.ofNNReal_finsetSum]
 
+omit [∀ b u, Fintype ((L.block b).Alphabet u)] in
 /-- **A returned tree is a tree of the layout.** Every tree that the tree finder of a layout returns
 against an acceptance function `f`, read through `Layout.pathEquiv`, is a tree of the layout
 (`Layout.IsTree`) whose leaves `f` accepts. -/

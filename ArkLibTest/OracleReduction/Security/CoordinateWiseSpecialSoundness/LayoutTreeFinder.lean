@@ -16,8 +16,10 @@ each (`nestedLayout`, `3 * 2 = 6` leaves). Both have the error `2/5 + 1/3 = 11/1
 
 * The tree finder of each layout meets its contract at error `11/15`, with cost `4` for the flat
   layout and `6` for the nested one, evaluated from the statement of
-  `Layout.isTreeFinder_treeFinder`. The sampler binders of these checks hold: the points of every
-  block of both layouts have a uniform sampler.
+  `Layout.isTreeFinder_treeFinder`. The points of every block of both layouts have the computable
+  sampler of their `FinEnum` instance.
+* The tree finder is computable and is run on every outcome of its coins against the function that
+  accepts every point: every outcome is a tree found with one call per leaf.
 * The leaves of a returned tree form a tree of the layout, so they are never the family
   `collapsedTree`, which repeats a label below a prefix.
 * The acceptance function accepts every leaf of a returned tree, so against the function that
@@ -47,15 +49,11 @@ theorem coe_eleven_fifteenths : (((11 / 15 : ℚ≥0) : ℝ≥0) : ℝ≥0∞) =
   rw [NNRat.cast_div, NNRat.cast_ofNat, NNRat.cast_ofNat, ENNReal.coe_div (by norm_num)]
   rfl
 
-/-- The points of every block of the flat layout have a uniform sampler. -/
-example : Nonempty (∀ b, SampleableType (flatLayout.block b).Point) :=
-  haveI (u : Fin 2) : Nonempty (alph u) := Block.Admissible.nonempty block block_admissible u
-  ⟨fun _ => SampleableType.piOfFintype alph⟩
-
-/-- The points of every block of the nested layout have a uniform sampler. -/
-example : Nonempty (∀ b, SampleableType (nestedLayout.block b).Point) :=
-  haveI (u : Fin 2) : Nonempty (alph u) := Block.Admissible.nonempty block block_admissible u
-  ⟨fun b => SampleableType.piOfFintype fun _ : Fin 1 => alph b⟩
+/-- The points of every block of both layouts have the computable sampler of their `FinEnum`
+instance. -/
+example : (∀ b, SampleableType (flatLayout.block b).Point) ×
+    (∀ b, SampleableType (nestedLayout.block b).Point) :=
+  (fun _ => inferInstance, fun _ => inferInstance)
 
 /-- The tree finder of the flat layout meets its contract at error `11/15` and cost `4`. -/
 example [∀ b, SampleableType (flatLayout.block b).Point] :
@@ -100,5 +98,16 @@ example [∀ b, SampleableType (nestedLayout.block b).Point]
   | some t =>
     have h := (nestedLayout.isTree_of_mem_support_runFinder_treeFinder _ hz ht).2 ⟨0, by decide⟩
     simp at h
+
+/-! The tree finder of each layout, run on every outcome of its coins against the function that
+accepts every point: every outcome is a tree found with one call per leaf, `4` for the flat layout
+and `6` for the nested one. -/
+
+/-- info: (true, true) -/
+#guard_msgs in
+#eval ((samplerOutcomes (runFinder flatLayout.treeFinder fun _ => true)).all
+    fun z => z.1.isSome && z.2 == 4,
+  (samplerOutcomes (runFinder nestedLayout.treeFinder fun _ => true)).all
+    fun z => z.1.isSome && z.2 == 6)
 
 end CoordinateWiseTreeFinderTest
