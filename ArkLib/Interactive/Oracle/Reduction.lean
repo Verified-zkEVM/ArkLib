@@ -42,18 +42,19 @@ run, and outputs a statement and output oracles indexed by the shape path.
 `Readable.OracleReduction` gives the same pair with the readable prover and verifier, and
 `Readable.OracleReduction.equiv` identifies the two forms. -/
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
-    (StmtIn : Type) (inputs : OracleBundle) (WitIn : Type)
+    (StmtIn : Type) (inputs : OracleBundle) (WitIn : StmtIn × inputs.Data → Type)
     (StmtOut : Path s → Type) (outputs : Path s → OracleBundle)
     (Out : Transcript oracleSig s → Type) where
   /-- The honest prover on an input statement, the input oracle data and a witness. -/
-  prover : StmtIn → inputs.Data → WitIn → OracleProver ambient s Out
+  prover : (stmt : StmtIn) → (data : inputs.Data) → WitIn (stmt, data) →
+    OracleProver ambient s Out
   /-- The oracle verifier. -/
   verifier : OracleVerifier ambient s StmtIn StmtOut inputs outputs
 
 /-- An oracle proof: an oracle reduction whose verifier only accepts or rejects, has no output
 oracles, and whose prover outputs nothing. -/
 abbrev OracleProof {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
-    (StmtIn : Type) (inputs : OracleBundle) (WitIn : Type) :=
+    (StmtIn : Type) (inputs : OracleBundle) (WitIn : StmtIn × inputs.Data → Type) :=
   OracleReduction ambient s StmtIn inputs WitIn (fun _ => Unit) (fun _ => OracleBundle.empty)
     (fun _ => Unit)
 
@@ -61,11 +62,11 @@ abbrev OracleProof {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
 data and the witness. The result keeps a rejection as `none`. This is the oracle form of
 `Reduction.runOutcome`. -/
 def OracleReduction.runOutcome {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
-    {StmtIn : Type} {inputs : OracleBundle} {WitIn : Type}
+    {StmtIn : Type} {inputs : OracleBundle} {WitIn : StmtIn × inputs.Data → Type}
     {StmtOut : Path s → Type} {outputs : Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
     (R : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out)
-    (stmt : StmtIn) (data : inputs.Data) (wit : WitIn) :
+    (stmt : StmtIn) (data : inputs.Data) (wit : WitIn (stmt, data)) :
     OracleComp (ambient + challengeSpec oracleSig s)
       (Outcome oracleSig s Out (OracleVerifier.Output StmtOut outputs)) :=
   R.verifier.run stmt data (R.prover stmt data wit)
@@ -74,11 +75,11 @@ def OracleReduction.runOutcome {ι : Type} {ambient : OracleSpec ι} {s : Oracle
 the transcript, the prover's output, the output statement and the output oracle data. This is
 the oracle form of `Reduction.run`. -/
 def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
-    {StmtIn : Type} {inputs : OracleBundle} {WitIn : Type}
+    {StmtIn : Type} {inputs : OracleBundle} {WitIn : StmtIn × inputs.Data → Type}
     {StmtOut : Path s → Type} {outputs : Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
     (R : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out)
-    (stmt : StmtIn) (data : inputs.Data) (wit : WitIn) :
+    (stmt : StmtIn) (data : inputs.Data) (wit : WitIn (stmt, data)) :
     OptionT (OracleComp (ambient + challengeSpec oracleSig s))
       ((tr : Transcript oracleSig s) × Out tr × OracleVerifier.Output StmtOut outputs tr.path) :=
   OptionT.mk do
@@ -95,18 +96,19 @@ outputs `Out tr` after the readable full transcript `tr`. `verifier` decides at 
 run. Its decision may query `ambient`, the input oracles and the oracle messages, and its output
 oracles are implemented from the input oracles and the oracle messages. -/
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
-    (StmtIn : Type) (inputs : OracleBundle) (WitIn : Type)
+    (StmtIn : Type) (inputs : OracleBundle) (WitIn : StmtIn × inputs.Data → Type)
     (StmtOut : Path s → Type) (outputs : Path s → OracleBundle)
     (Out : OracleTranscript s → Type) where
   /-- The honest prover on an input statement, the input oracle data and a witness. -/
-  prover : StmtIn → inputs.Data → WitIn → OracleProver ambient s Out
+  prover : (stmt : StmtIn) → (data : inputs.Data) → WitIn (stmt, data) →
+    OracleProver ambient s Out
   /-- The oracle verifier. -/
   verifier : OracleVerifier ambient s StmtIn StmtOut inputs outputs
 
 namespace OracleReduction
 
 variable {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol} {StmtIn : Type}
-  {inputs : OracleBundle} {WitIn : Type} {StmtOut : Path s → Type}
+  {inputs : OracleBundle} {WitIn : StmtIn × inputs.Data → Type} {StmtOut : Path s → Type}
   {outputs : Path s → OracleBundle} {Out : OracleTranscript s → Type}
 
 /-- The library form of a readable oracle reduction. Its prover output is indexed by the

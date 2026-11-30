@@ -40,16 +40,17 @@ output statement type is indexed by the shape path.
 `Readable.Reduction` gives the same pair with the readable prover and verifier, and
 `Readable.Reduction.equiv` identifies the two forms. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (s : Protocol)
-    (StmtIn : Type) (WitIn : Type) (StmtOut : Path s → Type)
+    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path s → Type)
     (Out : Transcript plainSig s → Type) where
   /-- Honest focal strategy, including its action at the leaf. -/
-  prover : StmtIn → WitIn → Prover plainSig ambient s Out
+  prover : (stmt : StmtIn) → WitIn stmt → Prover plainSig ambient s Out
   /-- Passive final decision. -/
   verifier : Verifier ambient s StmtIn StmtOut
 
 /-- A proof: a reduction whose verifier only accepts or rejects and whose prover outputs nothing.
 -/
-abbrev Proof {ι : Type} (ambient : OracleSpec ι) (s : Protocol) (StmtIn WitIn : Type) :=
+abbrev Proof {ι : Type} (ambient : OracleSpec ι) (s : Protocol) (StmtIn : Type)
+    (WitIn : StmtIn → Type) :=
   Reduction ambient s StmtIn WitIn (fun _ => Unit) (fun _ => Unit)
 
 namespace Readable
@@ -60,16 +61,16 @@ definition to read first.
 On an input statement and a witness, `prover` plays the protocol and outputs `Out tr` after the
 readable transcript `tr`. `verifier` decides at the end of the run. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (s : Protocol)
-    (StmtIn : Type) (WitIn : Type) (StmtOut : Path s → Type)
+    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path s → Type)
     (Out : Transcript s → Type) where
   /-- The honest prover on an input statement and a witness. -/
-  prover : StmtIn → WitIn → Prover ambient s Out
+  prover : (stmt : StmtIn) → WitIn stmt → Prover ambient s Out
   /-- The verifier. -/
   verifier : Verifier ambient s StmtIn StmtOut
 
 namespace Reduction
 
-variable {ι : Type} {ambient : OracleSpec ι} {s : Protocol} {StmtIn WitIn : Type}
+variable {ι : Type} {ambient : OracleSpec ι} {s : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type}
   {StmtOut : Path s → Type} {Out : Transcript s → Type}
 
 /-- The library form of a readable reduction. Its prover output is indexed by the library's

@@ -44,17 +44,18 @@ def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
   decide n _ _ := if n % 2 = 0 then pure n else failure
 
 /-- The honest prover returns its statement. -/
-def evenReduction : Reduction emptySpec zero ℕ Unit (fun _ => ℕ) (fun _ => ℕ) where
+def evenReduction : Reduction emptySpec zero ℕ (fun _ => Unit) (fun _ => ℕ) (fun _ => ℕ) where
   prover n _ := (pure n : OracleComp emptySpec ℕ)
   verifier := evenVerifier
 
 /-- Keep the tag beside the number. -/
-def tagLens : ContextLens plainSig zero (ℕ × Bool) ℕ Unit Unit (fun _ => ℕ × Bool) (fun _ => ℕ)
+def tagLens : ContextLens plainSig zero (ℕ × Bool) ℕ (fun _ => Unit) (fun _ => Unit)
+    (fun _ => ℕ × Bool) (fun _ => ℕ)
     (fun _ => ℕ × Bool) (fun _ => ℕ) where
   stmt := { proj := Prod.fst, lift x _ t := (t, x.2) }
   wit := { proj _ w := w, lift x _ _ o := (o, x.2) }
 
-def taggedReduction : Reduction emptySpec zero (ℕ × Bool) Unit (fun _ => ℕ × Bool)
+def taggedReduction : Reduction emptySpec zero (ℕ × Bool) (fun _ => Unit) (fun _ => ℕ × Bool)
     (fun _ => ℕ × Bool) :=
   evenReduction.liftContext tagLens
 
