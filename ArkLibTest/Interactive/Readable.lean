@@ -24,6 +24,16 @@ example : round = .liftBind (.message ℕ) (fun _ => .liftBind (.challenge Bool)
 /-- A transcript of `round` is a number and a bit. -/
 example : Transcript plainSig round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
 
+/-- The readable transcript is the same type, built from scratch. -/
+example : Readable.Transcript round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
+
+/-- In a readable transcript the challenge bit has type `Bool` itself. -/
+example (tr : Readable.Transcript round) : Bool := tr.2.1
+
+/-- Converting a readable transcript to the library form keeps its moves. -/
+example : (Readable.Transcript.toTranscript (s := round) ⟨3, true, ()⟩) = ⟨(3 : ℕ), true, ()⟩ :=
+  rfl
+
 /-- A prover for `round` that sends `3` and outputs the challenge it received, typed with the
 library's `Prover`. The numeral needs its type: Lean sees the message type as PolyFun's
 `Move plainSig (.message ℕ)`, which instance search does not unfold to `ℕ`. -/
@@ -52,15 +62,15 @@ example : firstMove round = "message" := rfl
 /-! ### Verifiers and reductions -/
 
 /-- A verifier for `round` that accepts exactly when the challenge bit is `true`, stated on the
-full transcript. The transcript is the library's, so Lean sees the bit's type as PolyFun's
-`Move plainSig (.challenge Bool)`, and `show` restates it as `Bool`. -/
+readable transcript. The bit has type `Bool`, so it can be the condition of an `if` directly. -/
 def acceptOnTrue : Readable.Verifier []ₒ round Unit (fun _ => Unit) where
-  decide _ tr := if (show Bool from tr.2.1) then pure () else failure
+  decide _ tr := if tr.2.1 then pure () else failure
 
 /-- In the library form, the verifier makes the same decision on the view of a transcript. -/
-example (tr : Transcript plainSig round) :
-    acceptOnTrue.toVerifier.decide () tr.path (toPlainView round tr) =
-      acceptOnTrue.decide () tr := rfl
+example (tr : Readable.Transcript round) :
+    acceptOnTrue.toVerifier.decide () tr.path (toPlainView round tr.toTranscript) =
+      acceptOnTrue.decide () tr := by
+  simp
 
 /-- A proof for `round`: the readable prover and verifier, with outputs `Unit`. -/
 def roundProof : Readable.Reduction []ₒ round Unit Unit (fun _ => Unit) (fun _ => Unit) where
@@ -86,6 +96,12 @@ example : Transcript oracleSig oracleRound = ((_ : ℕ → ℕ) × (_ : Bool) ×
 /-- The verifier's view records only a marker for the oracle message. -/
 example : Transcript viewSig oracleRound = ((_ : Unit) × (_ : Bool) × Unit) := rfl
 
+/-- The readable full transcript records the function and the bit. -/
+example : Readable.OracleTranscript oracleRound = ((_ : ℕ → ℕ) × (_ : Bool) × Unit) := rfl
+
+/-- The readable view leaves the oracle message out. -/
+example : Readable.ViewTranscript oracleRound = ((_ : Bool) × Unit) := rfl
+
 /-- An oracle prover that sends the doubling function, typed with the definition from scratch.
 -/
 def sendDouble : Readable.OracleProver []ₒ oracleRound (fun _ => Unit) :=
@@ -96,5 +112,24 @@ def sendDouble' : OracleProver []ₒ oracleRound (fun _ => Unit) :=
   cast (Readable.oracleProver_eq []ₒ oracleRound (fun _ => Unit)) sendDouble
 
 example : (sendDouble : OracleProver []ₒ oracleRound (fun _ => Unit)) = sendDouble' := rfl
+
+/-- An oracle verifier for `oracleRound` that accepts exactly when the challenge bit is `true`,
+stated on the readable view. It has no input oracles and no output oracles. -/
+def acceptOnTrueOracle :
+    Readable.OracleVerifier []ₒ oracleRound Unit (fun _ => Unit) OracleBundle.empty
+      (fun _ => OracleBundle.empty) where
+  decide _ v := if v.1 then pure () else failure
+  outputMap _ _ := { f := fun _ => (), impl := fun q => q.elim, law := fun _ q => q.elim }
+
+/-- An oracle proof for `oracleRound`: the readable oracle prover and oracle verifier. -/
+def oracleRoundProof :
+    Readable.OracleReduction []ₒ oracleRound Unit OracleBundle.empty Unit (fun _ => Unit)
+      (fun _ => OracleBundle.empty) (fun _ => Unit) where
+  prover _ _ _ := sendDouble
+  verifier := acceptOnTrueOracle
+
+/-- The library form of the readable oracle proof is an `OracleProof`. -/
+def oracleRoundProof' : OracleProof []ₒ oracleRound Unit OracleBundle.empty Unit :=
+  oracleRoundProof.toOracleReduction
 
 end Interactive.Tests.Readable

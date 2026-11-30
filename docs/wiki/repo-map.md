@@ -42,8 +42,11 @@ home_page/            site assets and assembled website root
   challenge sampler `Sampler.lean`. The oracle versions are in `Oracle/`: `Protocol.lean`,
   `Message.lean` (the oracle messages of a run), `Prover.lean`, `Verifier.lean` (oracle
   verifiers with routed input and message oracles) and `Reduction.lean`. Beside each core
-  definition, a `Readable.*` definition states it from scratch, with a proof that the two agree;
-  `ArkLibTest/Interactive/Readable.lean` shows them in use. `Execution.lean` runs a verifier against an arbitrary prover and keeps rejection as a returned
+  definition, a `Readable.*` definition states it from scratch, with a proof that the two agree.
+  The readable transcripts (`Readable.Transcript`, `Readable.OracleTranscript` and
+  `Readable.ViewTranscript`) store each move as a value of its own type, and the readable provers
+  and verifiers are stated on them. `ArkLibTest/Interactive/Readable.lean` shows them in use.
+  `Execution.lean` runs a verifier against an arbitrary prover and keeps rejection as a returned
   verdict. `Composition.lean` appends verifiers, provers and oracle routes. `Security/` holds
   completeness and soundness over adversary models, classical straight-line and transcript-only
   extraction, and round-by-round soundness and knowledge on cursor prefixes;

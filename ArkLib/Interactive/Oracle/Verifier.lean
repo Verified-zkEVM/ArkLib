@@ -24,7 +24,8 @@ the input oracles with the oracle messages on the path (`ArkLib.Interactive.Orac
 An output oracle is one `OracleMap`: concrete data, an implementation of its queries, and the law
 that the two agree.
 
-`Readable.OracleVerifier` states the decision and the output map on the full view directly.
+`Readable.OracleVerifier` states the decision and the output map on the readable view
+(`Readable.ViewTranscript`), which leaves out the oracle messages.
 `Readable.OracleVerifier.equiv` identifies it with the library's `OracleVerifier`, which splits
 the view into its shape path and the moves along that path.
 -/
@@ -69,22 +70,22 @@ abbrev OracleVerifier.Output {s : OracleProtocol} (T : Path s → Type)
 
 namespace Readable
 
-/-- The oracle verifier of an oracle protocol, stated on the full view. This is the definition to
-read first.
+/-- The oracle verifier of an oracle protocol, stated on the readable view. This is the definition
+to read first.
 
-After the interaction, `decide` reads the input statement and the view `v` of the run, in which
-each oracle message is the marker `()`. It may query `ambient`, the input oracles `inputs` and
-the oracle messages on the shape path `v.path`, and it either rejects or outputs a statement of
-type `T v.path`. `outputMap` gives the output oracles `outputs v.path`, implemented from the same
-oracles. -/
+After the interaction, `decide` reads the input statement and the view `v` of the run
+(`Readable.ViewTranscript`), which leaves out the oracle messages. It may query `ambient`, the
+input oracles `inputs` and the oracle messages on the shape path `v.path`, and it either rejects
+or outputs a statement of type `T v.path`. `outputMap` gives the output oracles `outputs v.path`,
+implemented from the same oracles. -/
 structure OracleVerifier {ι : Type} (ambient : OracleSpec ι)
     (s : OracleProtocol) (S : Type) (T : Path s → Type)
     (inputs : OracleBundle) (outputs : Path s → OracleBundle) where
   /-- The decision on the input statement and the view of the run. -/
-  decide : S → (v : Transcript viewSig s) →
+  decide : S → (v : ViewTranscript s) →
     OptionT (OracleComp (ambient + (pathBundle inputs s v.path).spec)) (T v.path)
   /-- The output oracles, implemented from the oracles the decision may query. -/
-  outputMap : S → (v : Transcript viewSig s) →
+  outputMap : S → (v : ViewTranscript s) →
     OracleMap (pathBundle inputs s v.path) (outputs v.path)
 
 namespace OracleVerifier
@@ -92,25 +93,55 @@ namespace OracleVerifier
 variable {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol} {S : Type}
   {T : Path s → Type} {inputs : OracleBundle} {outputs : Path s → OracleBundle}
 
-/-- The library form of a readable oracle verifier: it decides on the transcript inside the
-view. -/
+/-- The library form of a readable oracle verifier: it decides on the readable form of the view.
+The casts move the types along `ViewTranscript.path_ofTranscript`. -/
 def toOracleVerifier (V : OracleVerifier ambient s S T inputs outputs) :
     Interactive.OracleVerifier ambient s S T inputs outputs where
-  decide stmt _ v := v.property ▸ V.decide stmt v.val
-  outputMap stmt _ v := v.property ▸ V.outputMap stmt v.val
+  decide stmt _ v :=
+    cast (congrArg (fun p => OptionT (OracleComp (ambient + (pathBundle inputs s p).spec)) (T p))
+        ((ViewTranscript.path_ofTranscript v.val).trans v.property))
+      (V.decide stmt (ViewTranscript.ofTranscript v.val))
+  outputMap stmt _ v :=
+    cast (congrArg (fun p => OracleMap (pathBundle inputs s p) (outputs p))
+        ((ViewTranscript.path_ofTranscript v.val).trans v.property))
+      (V.outputMap stmt (ViewTranscript.ofTranscript v.val))
 
-/-- The readable form of a library oracle verifier. -/
+/-- The readable form of a library oracle verifier: it works on the library form of the view. -/
 def ofOracleVerifier (V : Interactive.OracleVerifier ambient s S T inputs outputs) :
     OracleVerifier ambient s S T inputs outputs where
-  decide stmt v := V.decide stmt v.path ⟨v, rfl⟩
-  outputMap stmt v := V.outputMap stmt v.path ⟨v, rfl⟩
+  decide stmt v := V.decide stmt v.path ⟨v.toTranscript, rfl⟩
+  outputMap stmt v := V.outputMap stmt v.path ⟨v.toTranscript, rfl⟩
+
+/-- On a view, the library form makes the readable decision. -/
+@[simp]
+theorem toOracleVerifier_decide (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
+    (v : ViewTranscript s) :
+    V.toOracleVerifier.decide stmt v.path ⟨v.toTranscript, rfl⟩ = V.decide stmt v :=
+  eq_of_heq ((cast_heq _ _).trans
+    (congr_arg_heq (V.decide stmt) (ViewTranscript.ofTranscript_toTranscript v)))
+
+/-- On a view, the library form gives the readable output oracles. -/
+@[simp]
+theorem toOracleVerifier_outputMap (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
+    (v : ViewTranscript s) :
+    V.toOracleVerifier.outputMap stmt v.path ⟨v.toTranscript, rfl⟩ = V.outputMap stmt v :=
+  eq_of_heq ((cast_heq _ _).trans
+    (congr_arg_heq (V.outputMap stmt) (ViewTranscript.ofTranscript_toTranscript v)))
 
 /-- The readable oracle verifiers are the library's oracle verifiers. -/
 def equiv : OracleVerifier ambient s S T inputs outputs ≃
     Interactive.OracleVerifier ambient s S T inputs outputs where
   toFun := toOracleVerifier
   invFun := ofOracleVerifier
-  left_inv _ := rfl
+  left_inv V := by
+    cases V with
+    | mk decide outputMap =>
+      simp only [ofOracleVerifier, OracleVerifier.mk.injEq]
+      constructor
+      · funext stmt v
+        exact toOracleVerifier_decide ⟨decide, outputMap⟩ stmt v
+      · funext stmt v
+        exact toOracleVerifier_outputMap ⟨decide, outputMap⟩ stmt v
   right_inv V := by
     cases V with
     | mk decide outputMap =>
@@ -118,10 +149,14 @@ def equiv : OracleVerifier ambient s S T inputs outputs ≃
       constructor
       · funext stmt p v
         obtain ⟨tr, rfl⟩ := v
-        rfl
+        exact eq_of_heq ((cast_heq _ _).trans
+          (congr_arg_heq (fun t => decide stmt t.path ⟨t, rfl⟩)
+            (ViewTranscript.toTranscript_ofTranscript tr)))
       · funext stmt p v
         obtain ⟨tr, rfl⟩ := v
-        rfl
+        exact eq_of_heq ((cast_heq _ _).trans
+          (congr_arg_heq (fun t => outputMap stmt t.path ⟨t, rfl⟩)
+            (ViewTranscript.toTranscript_ofTranscript tr)))
 
 end OracleVerifier
 

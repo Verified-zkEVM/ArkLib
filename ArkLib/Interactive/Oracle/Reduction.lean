@@ -71,12 +71,12 @@ namespace Readable
 definition to read first.
 
 On an input statement, the input oracle data and a witness, `prover` plays the protocol and
-outputs `Out tr` after the transcript `tr`. `verifier` decides at the end of the run and may only
-query the input oracles and the oracle messages. -/
+outputs `Out tr` after the readable full transcript `tr`. `verifier` decides at the end of the
+run and may only query the input oracles and the oracle messages. -/
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
     (StmtIn : Type) (inputs : OracleBundle) (WitIn : Type)
     (StmtOut : Path s → Type) (outputs : Path s → OracleBundle)
-    (Out : Transcript oracleSig s → Type) where
+    (Out : OracleTranscript s → Type) where
   /-- The honest prover on an input statement, the input oracle data and a witness. -/
   prover : StmtIn → inputs.Data → WitIn → OracleProver ambient s Out
   /-- The oracle verifier. -/
@@ -86,34 +86,40 @@ namespace OracleReduction
 
 variable {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol} {StmtIn : Type}
   {inputs : OracleBundle} {WitIn : Type} {StmtOut : Path s → Type}
-  {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
+  {outputs : Path s → OracleBundle} {Out : OracleTranscript s → Type}
 
-/-- The library form of a readable oracle reduction. -/
+/-- The library form of a readable oracle reduction. Its prover output is indexed by the
+library's full transcripts through `OracleTranscript.ofTranscript`. -/
 def toOracleReduction (R : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out) :
-    Interactive.OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out where
+    Interactive.OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs
+      (fun tr => Out (OracleTranscript.ofTranscript tr)) where
   prover stmt data wit := cast (oracleProver_eq ambient s Out) (R.prover stmt data wit)
   verifier := R.verifier.toOracleVerifier
 
 /-- The readable form of a library oracle reduction. -/
 def ofOracleReduction
-    (R : Interactive.OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out) :
+    (R : Interactive.OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs
+      (fun tr => Out (OracleTranscript.ofTranscript tr))) :
     OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out where
   prover stmt data wit := cast (oracleProver_eq ambient s Out).symm (R.prover stmt data wit)
   verifier := OracleVerifier.ofOracleVerifier R.verifier
 
 /-- The readable oracle reductions are the library's oracle reductions. -/
 def equiv : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out ≃
-    Interactive.OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out where
+    Interactive.OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs
+      (fun tr => Out (OracleTranscript.ofTranscript tr)) where
   toFun := toOracleReduction
   invFun := ofOracleReduction
   left_inv R := by
     cases R
-    simp only [toOracleReduction, ofOracleReduction, cast_cast, cast_eq]
-    congr
+    simp only [toOracleReduction, ofOracleReduction, cast_cast, cast_eq,
+      OracleReduction.mk.injEq, true_and]
+    exact OracleVerifier.equiv.left_inv _
   right_inv R := by
     cases R
-    simp only [toOracleReduction, ofOracleReduction, cast_cast, cast_eq]
-    exact congrArg _ (OracleVerifier.equiv.right_inv _)
+    simp only [toOracleReduction, ofOracleReduction, cast_cast, cast_eq,
+      Interactive.OracleReduction.mk.injEq, true_and]
+    exact OracleVerifier.equiv.right_inv _
 
 end OracleReduction
 

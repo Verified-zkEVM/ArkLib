@@ -81,7 +81,9 @@ end OracleProver
 namespace Readable
 
 /-- The prover of an oracle protocol, defined from scratch by recursion on the protocol. This is
-the definition to read first. `oracleProver_eq` proves that it is the library's `OracleProver`.
+the definition to read first. After the readable full transcript `tr`
+(`Readable.OracleTranscript`) the prover outputs a value of type `Out tr`. `oracleProver_eq`
+proves that it is the library's `OracleProver`.
 
 * At `done` the prover computes its output.
 * At `message X rest` it computes a message `x : X` and its prover for `rest x`.
@@ -91,7 +93,7 @@ the definition to read first. `oracleProver_eq` proves that it is the library's 
 The oracle and challenge cases are written with PolyFun's constructors, since
 `OracleProtocol.oracle` and `OracleProtocol.challenge` are not `match` patterns. -/
 def OracleProver {ι : Type} (ambient : OracleSpec ι) :
-    (s : OracleProtocol) → (Transcript oracleSig s → Type) → Type
+    (s : OracleProtocol) → (OracleTranscript s → Type) → Type
   | OracleProtocol.done, Out => OracleComp ambient (Out ⟨⟩)
   | OracleProtocol.message X rest, Out =>
     OracleComp ambient ((x : X) × OracleProver ambient (rest x) (fun tr => Out ⟨x, tr⟩))
@@ -100,10 +102,12 @@ def OracleProver {ι : Type} (ambient : OracleSpec ι) :
   | .liftBind (.challenge C) rest, Out =>
     OracleComp ambient ((c : C) → OracleProver ambient (rest ()) (fun tr => Out ⟨c, tr⟩))
 
-/-- The oracle prover defined from scratch is the library's oracle prover. -/
+/-- The oracle prover defined from scratch is the library's oracle prover. The library indexes
+the output by its own transcripts, which `OracleTranscript.ofTranscript` converts. -/
 theorem oracleProver_eq {ι : Type} (ambient : OracleSpec ι) :
-    (s : OracleProtocol) → (Out : Transcript oracleSig s → Type) →
-      OracleProver ambient s Out = Interactive.OracleProver ambient s Out
+    (s : OracleProtocol) → (Out : OracleTranscript s → Type) →
+      OracleProver ambient s Out =
+        Interactive.OracleProver ambient s (fun tr => Out (OracleTranscript.ofTranscript tr))
   | OracleProtocol.done, _ => rfl
   | OracleProtocol.message X rest, Out =>
     congrArg (fun F : X → Type => OracleComp ambient ((x : X) × F x))

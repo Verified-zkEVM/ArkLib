@@ -95,6 +95,79 @@ theorem Transcript.challenge_eq (C : Type) (rest : Protocol) :
     Transcript plainSig (Protocol.challenge C rest) = ((_ : C) × Transcript plainSig rest) :=
   rfl
 
+/-! ### Readable transcripts
+
+`Readable.Transcript s` writes the transcripts of a plain protocol from scratch, by recursion on
+the protocol. A move of type `X` is stored as a value of `X` itself. The library's
+`Transcript plainSig s` gives the same move PolyFun's type `Move plainSig (.message X)`. Lean
+unfolds that type to `X` only on demand, so a numeral or an `if` on a challenge bit needs a type
+annotation there. `Readable.Transcript.equiv` identifies the two types. -/
+
+namespace Readable
+
+/-- The transcript of a run of the plain protocol `s`, defined from scratch. This is the
+definition to read first.
+
+* At `done` the transcript is empty.
+* At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
+* At `challenge C rest` it is a challenge `c : C` followed by a transcript of `rest`.
+
+The challenge case is written with PolyFun's constructor, since `Protocol.challenge` is not a
+`match` pattern. -/
+def Transcript : Protocol → Type
+  | Protocol.done => Unit
+  | Protocol.message X rest => (x : X) × Transcript (rest x)
+  | .liftBind (.challenge C) rest => (_ : C) × Transcript (rest ())
+
+namespace Transcript
+
+/-- The library form of a readable transcript. Both forms list the same moves. -/
+def toTranscript : {s : Protocol} → Transcript s → Interactive.Transcript plainSig s
+  | Protocol.done, _ => ⟨⟩
+  | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, toTranscript tr⟩
+  | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, toTranscript tr⟩
+
+/-- The readable form of a library transcript. -/
+def ofTranscript : {s : Protocol} → Interactive.Transcript plainSig s → Transcript s
+  | Protocol.done, _ => ⟨⟩
+  | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
+  | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, ofTranscript tr⟩
+
+@[simp]
+theorem ofTranscript_toTranscript : {s : Protocol} → (tr : Transcript s) →
+    ofTranscript (toTranscript tr) = tr
+  | Protocol.done, ⟨⟩ => rfl
+  | Protocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)
+  | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (ofTranscript_toTranscript tr)
+
+@[simp]
+theorem toTranscript_ofTranscript : {s : Protocol} → (tr : Interactive.Transcript plainSig s) →
+    toTranscript (ofTranscript tr) = tr
+  | Protocol.done, ⟨⟩ => rfl
+  | Protocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (toTranscript_ofTranscript tr)
+  | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (toTranscript_ofTranscript tr)
+
+/-- The readable transcripts are the library's transcripts. -/
+def equiv {s : Protocol} : Transcript s ≃ Interactive.Transcript plainSig s where
+  toFun := toTranscript
+  invFun := ofTranscript
+  left_inv := ofTranscript_toTranscript
+  right_inv := toTranscript_ofTranscript
+
+/-- The shape path of a readable transcript: the prover's messages, without the challenges. -/
+@[reducible]
+def path {s : Protocol} (tr : Transcript s) : Path s := (toTranscript tr).path
+
+/-- Converting a library transcript to the readable form keeps its shape path. -/
+@[simp]
+theorem path_ofTranscript {s : Protocol} (tr : Interactive.Transcript plainSig s) :
+    (ofTranscript tr).path = tr.path :=
+  congrArg Interactive.Transcript.path (toTranscript_ofTranscript tr)
+
+end Transcript
+
+end Readable
+
 /-- All plain moves are visible, including the challenges erased from the shape: the transcripts
 at `plainSig` that follow the shape path `p`. -/
 def PlainView (s : Protocol) (p : Path s) : Type :=
