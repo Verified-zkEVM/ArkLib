@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Fri.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.ClosedCost
+public import ArkLib.ProofSystem.Fri.Spec.Extraction.DomainCost
 public import ArkLib.OracleReduction.Security.Resources
 public import VCVio.OracleComp.QueryTracking.MeasuredProgram
 
@@ -18,7 +19,9 @@ retained commitment history and folding challenges. Its knowledge-soundness erro
 `soundnessError`. On every history, including rejected ones, each execution path fits
 `Extractor.extractorNodalProfileBound`, which charges final interpolation at the cost of the
 nodal method. That vector is at most `Extractor.extractorProfileBound`, which charges final
-interpolation at the cubic Lagrange-basis cost, in every coordinate.
+interpolation at the cubic Lagrange-basis cost, in every coordinate. Under the reduction's
+domain condition, `Extractor.extractorDomainEnvelope (2 ^ n)` bounds `extractorProfileBound` by
+polynomials of degree at most four in the initial domain size.
 
 The counts cover field additions, subtractions, multiplications, inversions and equality tests,
 reads of retained words, domain points, folding challenges and the final polynomial, coefficient
@@ -138,5 +141,26 @@ theorem knowledgeSoundnessWithResources_extract
   OracleVerifier.knowledgeSoundnessWithResources.mono init impl
     (knowledgeSoundnessWithResources_extract_nodal s d l hdom θ δ hrate init impl)
     (Extractor.extractorNodalProfileBound_le n s d)
+
+/-- The named extractor satisfies the knowledge-soundness game with error `soundnessError`, and
+its measured program fits `extractorDomainEnvelope (2 ^ n)` on every retained history. Each
+coordinate of that budget is a polynomial of degree at most four in the initial domain size
+`2 ^ n`. The budget depends on neither the folding schedule nor the terminal degree bound. -/
+theorem knowledgeSoundnessWithResources_extract_domainEnvelope
+    (hdom : 2 ^ (∑ j, (s j).val) * d.val ≤ 2 ^ n)
+    (θ : ℝ) (δ : ℝ≥0)
+    (hrate : min θ δ ≤ 1 - (2 ^ (∑ j, (s j).val) * d.val : ℕ) / (2 ^ n : ℝ))
+    [∀ j, SampleableType ((pSpec k (ω := ω) s l).Challenge j)]
+    {σ : Type} (init : ProbComp σ)
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp)) :
+    (reduction k (ω := ω) s d hdom l).verifier.knowledgeSoundnessWithResources init impl
+      (inputRelation k s d δ) (outputRelation k s d δ)
+      (Extractor.extract s d (round_bound hdom) l)
+      (soundnessError (ω := ω) s d l θ δ)
+      (Extractor.measuredProgram s d l (round_bound hdom))
+      (Extractor.extractorDomainEnvelope (2 ^ n)) :=
+  OracleVerifier.knowledgeSoundnessWithResources.mono init impl
+    (knowledgeSoundnessWithResources_extract s d l hdom θ δ hrate init impl)
+    (Extractor.extractorProfileBound_le_domainEnvelope s d hdom)
 
 end Fri.Spec
