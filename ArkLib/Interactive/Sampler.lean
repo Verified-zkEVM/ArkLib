@@ -13,12 +13,23 @@ public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 /-!
 # Challenge samplers
 
-The sampler plays the verifier's side of a run before the decision. It only draws challenges: at
-a challenge it makes the draw, and at a prover message and at the end it takes a `pure` step. The
-same sampler is a PolyFun public-coin counterpart, whose replay follows
-recorded challenges without drawing.
+In the papers a public-coin verifier does two things: during the run it sends fresh random
+challenges, and at the end it decides. Its challenges never depend on what it has seen. The
+library therefore splits the verifier in two. The sampler, defined here, plays the verifier's side during
+the run. The decision (`ArkLib.Interactive.Verifier`) reads the whole transcript at the end.
 
-The verifier's decision is in `ArkLib.Interactive.Verifier`.
+* **What the sampler does.** At a challenge node it makes the draw, and at a prover message and
+  at the end of the protocol it does nothing. `sampler_message` and `sampler_challenge` state
+  this for plain protocols.
+* **The draws.** `sampler l s draw` takes one computation `draw c` per challenge node `c`. It
+  assumes nothing about them. `Verifier.run` (`Execution.lean`) uses challenge queries as the
+  draws, and an interpretation such as `experiment` later answers them with samples.
+* **Running.** `run_sampler_sender` and `run_sampler_receiver` unfold a run against the sampler
+  one node at a time.
+* **Public coin.** `publicCoinSampler` presents the same sampler as a PolyFun public-coin
+  counterpart, which shows each draw beside its continuation. Replaying it follows recorded
+  challenges without drawing. `toCounterpart_publicCoinSampler` and
+  `toCounterpart_publicCoinOracleSampler` show it is the same sampler.
 -/
 
 @[expose] public section
@@ -107,9 +118,10 @@ def samplerEnd {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     samplerNode (owner l a) (rootDraw l a next draw) (fun x =>
       samplerEnd l (next (l.toFunB a x)) (childDraw l a next draw (l.toFunB a x)))
 
-/-- The counterpart that makes the challenge draws, obtained by giving the sampler a pure leaf
-action. The draws may be any computations. Uniform public-coin sampling is a condition on the
-draw family that an interpretation supplies, not an assumption of the sampler. -/
+/-- The sampler of the protocol `s`: the verifier's side of a run before the decision. At each
+challenge node `c` it runs `draw c`, and elsewhere it does nothing. The draws may be any
+computations. That challenges are uniform is a property of the interpretation that answers
+them, not an assumption of the sampler. -/
 def sampler {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] (s : FreeM P Unit)
     (draw : (c : ChallengeNode l s) → m (challengeSpec l s c)) :

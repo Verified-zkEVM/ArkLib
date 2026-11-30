@@ -12,6 +12,10 @@ public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 /-!
 # Oracle messages of a run
 
+In an IOP the verifier's decision may query every oracle message the prover sent. Which oracle
+messages exist depends on the run, since public messages may change the rest of the protocol.
+This file collects them for one shape path.
+
 The oracle messages of a run are the values the prover sent at the oracle nodes on its shape
 path. `oracleMessageBundle s p` collects their types and query interfaces into one oracle bundle,
 and `oracleMessages s tr` reads their values off a full transcript. The verifier queries this
@@ -63,8 +67,8 @@ def oracleMessageBundle : (s : OracleProtocol) → Path s → OracleBundle
 /-- The query specification of the oracle messages on a completed path. -/
 abbrev oracleMessageSpec (s : OracleProtocol) (p : Path s) := (oracleMessageBundle s p).spec
 
-/-- Read the oracle messages from exactly the full transcript that produced this shape, as a
-nested pair in the order of the oracle nodes. -/
+/-- The oracle messages of the full transcript `tr`, in the order of the oracle nodes, as data of
+the bundle at `tr.path`. -/
 def oracleMessages : (s : OracleProtocol) → (tr : Transcript oracleSig s) →
     (oracleMessageBundle s tr.path).Data
   | .pure _, _ => ()
@@ -72,7 +76,8 @@ def oracleMessages : (s : OracleProtocol) → (tr : Transcript oracleSig s) →
   | .liftBind (.challenge _) next, ⟨_, tr⟩ => oracleMessages (next ⟨⟩) tr
   | .liftBind (.oracle _ _) next, ⟨x, tr⟩ => (x, oracleMessages (next ⟨⟩) tr)
 
-/-- The sole oracle message handler used by execution; it answers from the completed run. -/
+/-- Answer queries to the oracle messages from the messages in the transcript `tr`. This is how
+a run answers the decision's queries. -/
 def oracleMessageImpl (s : OracleProtocol) (tr : Transcript oracleSig s) :
     QueryImpl (oracleMessageSpec s tr.path) Id :=
   (oracleMessageBundle s tr.path).answer (oracleMessages s tr)

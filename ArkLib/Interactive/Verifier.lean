@@ -11,6 +11,10 @@ public import VCVio.OracleComp.OracleComp
 /-!
 # Verifiers
 
+In the papers a public-coin verifier `V(x)` sends uniform challenges and, at the end, accepts or
+rejects as a function of `x` and the transcript. A reduction verifier outputs a new statement
+instead of accepting. ArkLib keeps only the final step in the verifier.
+
 A verifier of a plain protocol makes one decision, after the interaction has ended. It reads the
 input statement and the full transcript, may query the oracles of `ambient`, and then either
 rejects or outputs a statement. The challenges during the run come from a separate sampler

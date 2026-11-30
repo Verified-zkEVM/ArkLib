@@ -12,6 +12,9 @@ public import ArkLib.Interactive.Verifier
 /-!
 # Reductions
 
+A reduction is the pair `(P, V)` of the papers: an honest prover and a verifier for the same
+protocol. An interactive proof is the special case whose verifier only accepts or rejects.
+
 A reduction of a plain protocol pairs an honest prover with a verifier. On an input statement and
 a witness, the prover plays the protocol and the verifier decides at its end. The prover's output
 `Out tr` and the verifier's output statement are kept separately.

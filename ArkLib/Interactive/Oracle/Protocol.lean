@@ -10,9 +10,11 @@ public import ArkLib.Interactive.Protocol
 /-!
 # Oracle protocols
 
-An oracle protocol is a plain protocol with one more kind of move. In an oracle message the
-prover sends a value that the verifier never reads. The verifier may only query it through the
-value's `OracleInterface`. An oracle protocol is built from four cases:
+An oracle protocol is the protocol of an IOP, an interactive oracle proof or reduction. In an
+IOP the verifier gets oracle access to some prover messages instead of reading them. An oracle
+protocol is a plain protocol with one more kind of move. In an oracle message the prover sends
+a value that the verifier never reads. The verifier may only query it through the value's
+`OracleInterface`. An oracle protocol is built from four cases:
 
 * `OracleProtocol.done` ends the interaction;
 * `OracleProtocol.message X rest`: the prover sends a public message `x : X`, and the

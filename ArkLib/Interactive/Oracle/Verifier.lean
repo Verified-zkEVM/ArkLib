@@ -13,6 +13,11 @@ public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 /-!
 # Oracle verifiers
 
+In an interactive oracle proof (IOP) the verifier gets oracle access to the prover's messages.
+It may query a message, for example to evaluate a committed polynomial at a point, but it does
+not read the message. An oracle reduction also gives the verifier oracle access to the input,
+and its output includes new oracles. This file defines that verifier and its run.
+
 An oracle verifier makes one decision, after the interaction has ended. It reads the input
 statement and its view of the run, in which each oracle message is only a marker. It may query
 the oracles of `ambient`, the input oracles and the oracle messages of the run, but it never
@@ -28,6 +33,18 @@ that the two agree.
 (`Readable.ViewTranscript`), which leaves out the oracle messages.
 `Readable.OracleVerifier.equiv` identifies it with the library's `OracleVerifier`, which splits
 the view into its shape path and the moves along that path.
+
+## Running an oracle verifier
+
+`OracleVerifier.run V stmt data prover` is the oracle form of `Verifier.run`
+(`ArkLib/Interactive/Execution.lean`). The prover plays against the sampler. Then the decision
+runs on the view, and its queries to the input oracles and the oracle messages are answered from
+`data` and the messages in the transcript. On acceptance, the output is the output statement
+together with the data of the output oracles. `OracleVerifier.run_eq` unfolds the run, and
+`run_eq_decideWith` writes it with `decideWith`, the decision with its oracle queries answered.
+
+`OracleVerifier.executeWith` is the shared mechanism behind `run` and the logged runs. It takes
+an interpretation of the interaction and of the decision, each of which may also return a trace.
 -/
 
 @[expose] public section
@@ -192,7 +209,8 @@ theorem simulateQ_pathLift {ι : Type}
   · rw [simulateQ_liftTarget]
     rfl
 
-/-- The decision with bundle queries answered from concrete data; ambient queries remain.
+/-- The decision with its queries to the input oracles and oracle messages answered from the
+data `x`. Only the ambient queries remain.
 
 Its possible results, with every ambient answer allowed, are the statements the decision can
 return on that data and view.
@@ -228,8 +246,9 @@ theorem OracleVerifier.simulateQ_decideWith {ι : Type}
     change simulateQ impl (pure _) = pure _
     simp
 
-/-- The shared execution mechanism: run PolyFun's interaction once through the supplied monad
-layer, then interpret the final decision and close its output from the same transcript.
+/-- The shared execution mechanism. It runs the interaction once through `interpret`, then runs
+`decision` on the transcript's view and oracle data, and computes the output oracles from the
+same transcript.
 
 The `decision` callback receives the raw bundle data of the path. An interpreter must use that
 data only to answer the decision's queries, for example through `(pathBundle inputs s p).answer`.
@@ -256,8 +275,12 @@ def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
   pure ⟨⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt p view).f pathData)⟩,
     trace, decisionTrace⟩
 
-/-- Interpret the decision's bundle queries using the input and the oracle messages of the
-actual run. -/
+/-- Run the oracle verifier `V` on the input statement `stmt` and input oracle data `data`
+against `prover`. This is the definition to read first.
+
+The prover plays against the sampler. The decision then reads the view of the transcript, and
+its queries to the input oracles and the oracle messages are answered from `data` and the
+transcript. An accepted run returns the output statement with the data of its output oracles. -/
 def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
@@ -278,8 +301,8 @@ def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
           QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
         ((pathBundle inputs s p).answer pathData)) (V.decide stmt p view).run)
 
-/-- The ordinary specialization exposes the familiar unlogged execution equation using only
-functor and monad laws of the shared mechanism. -/
+/-- `OracleVerifier.run` unfolded: the interaction, then the decision with its oracle queries
+answered from the input data and the run's oracle messages. -/
 theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}

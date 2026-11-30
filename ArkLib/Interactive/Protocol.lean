@@ -15,8 +15,15 @@ challenges. `Protocol.done`, `Protocol.message` and `Protocol.challenge` build o
 `Transcript.*_eq` theorems unfold its transcripts. Oracle protocols, which also have oracle
 messages, are in `ArkLib.Interactive.Oracle.Protocol`.
 
-A run has a shape path, which records only the prover's public messages, and a transcript, which
-also records the challenges. The plain verifier sees the whole transcript (`PlainView`).
+In the papers a `k`-round public-coin protocol is a fixed list of message and challenge types.
+Here a protocol is a tree, and a prover message may choose the rest of the protocol. The number
+of rounds and the later message types may therefore depend on it. A challenge never changes the
+rest of the protocol. A protocol with a fixed list is the special case whose messages never
+branch.
+
+A run has a shape path, which records only the prover's public messages and so fixes which
+branch was taken, and a transcript, which also records the challenges. The plain verifier sees
+the whole transcript (`PlainView`).
 
 The file also defines the node indices of any protocol tree (`Node`, `ChallengeNode`). They are
 structural and never contain erased moves.
