@@ -15,6 +15,7 @@ completeness and soundness with error `0` of the outer reduction come from the t
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec MeasureTheory
+open Interactive.Oracle
 open scoped ENNReal
 
 namespace Interactive.LiftContextTests
@@ -24,22 +25,19 @@ open Interaction
 abbrev zero : Protocol := .pure ⟨⟩
 
 /-- Even numbers, with the trivial witness. -/
-@[instance_reducible] def evenInput : StatementProblem ℕ where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ n _ := n % 2 = 0
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def evenInput : PromiseRelation ℕ where
+  Witness _ := Unit
+  rel n _ := n % 2 = 0
 
 /-- Tagged numbers whose number is even, with the trivial witness. -/
-@[instance_reducible] def taggedInput : StatementProblem (ℕ × Bool) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ x _ := x.1 % 2 = 0
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def taggedInput : PromiseRelation (ℕ × Bool) where
+  Witness _ := Unit
+  rel x _ := x.1 % 2 = 0
 
-abbrev evenOutput : PathProblem zero (fun _ => ℕ) := evenInput.toPathProblem zero
+abbrev evenOutput : PromiseRelation.Family (Path zero) (fun _ => ℕ) := evenInput.const (Path zero)
 
-abbrev taggedOutput : PathProblem zero (fun _ => ℕ × Bool) := taggedInput.toPathProblem zero
+abbrev taggedOutput : PromiseRelation.Family (Path zero) (fun _ => ℕ × Bool) :=
+  taggedInput.const (Path zero)
 
 /-- Accept an even number and return it. -/
 def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where

@@ -58,9 +58,6 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
 open scoped ENNReal
 
-/-- A claim problem with no additional public context. Context can be included in the statement. -/
-abbrev StatementProblem (S : Type) := Problem (⟨fun _ : Unit => S⟩ : ClaimFamily Unit)
-
 /-- An adversary class and the outcome distribution it induces on each input.
 
 `Adv stmt` is the type of adversaries on the input statement `stmt`; for the classical model it
@@ -71,44 +68,33 @@ structure AdversaryModel (S Obs : Type) [MeasurableSpace Obs] where
   outcome : (stmt : S) → Adv stmt → Measure Obs
   mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1
 
-/-- A claim problem whose claim type is indexed by a protocol's shape path. -/
-abbrev PathProblem {P : PFunctor.{uA, 0}} (s : FreeM P Unit) (T : Path s → Type) :=
-  Problem (⟨T⟩ : ClaimFamily (Path s))
+/-- The accepted statement and witness used to judge a completed outcome.
 
-/-- The path problem that judges a claim at every shape path by one statement problem. -/
-abbrev StatementProblem.toPathProblem {P : PFunctor.{uA, 0}} {S : Type}
-    (s : FreeM P Unit) (problem : StatementProblem S) : PathProblem s (fun _ => S) where
-  Witness _ claim := problem.Witness () claim
-  admissible _ claim := problem.admissible () claim
-  rel _ claim wit := problem.rel () claim wit
-  rel_admissible _ claim wit h := problem.rel_admissible () claim wit h
-
-/-- The accepted claim and witness used to judge a completed outcome.
-
-The claim type may depend on a public context read from the outcome, such as the shape path
-of the run; a judgement with one claim type uses the context `Unit`. The witness may depend on the
-context and the accepted claim. A rejected outcome need not supply one. The prover's claimed
-statement is retained separately to state honest output agreement.
+The output statement's type `T ctx` may depend on a public context `ctx` read from the outcome,
+such as the shape path of the run. The family `P` gives the promise relation at each context.
+A judgement with one statement type uses `PromiseRelation.const`. The witness may depend on the
+context and the accepted statement. A rejected outcome need not supply one. The judgement keeps the
+prover's own output statement separately, to state honest output agreement.
 -/
-structure OutputJudgement (Obs : Type) {Ctx : Type} {T : ClaimFamily Ctx}
-    (P : Problem T) where
-  /-- The public context of an outcome, which selects its claim type. -/
+structure OutputJudgement (Obs : Type) {Ctx : Type} {T : Ctx → Type}
+    (P : PromiseRelation.Family Ctx T) where
+  /-- The public context of an outcome, which selects its statement type. -/
   context : Obs → Ctx
-  /-- The verifier's verdict, a claim at the outcome's context. -/
-  verdict : (obs : Obs) → Option (T.Claim (context obs))
+  /-- The verifier's verdict, a statement at the outcome's context, or `none` for rejection. -/
+  verdict : (obs : Obs) → Option (T (context obs))
   /-- The prover's claimed statement at the outcome's context. -/
-  proverStatement : (obs : Obs) → T.Claim (context obs)
-  /-- The witness judged against an accepted claim. -/
-  witness : ∀ obs stmt, verdict obs = some stmt → P.Witness (context obs) stmt
+  proverStatement : (obs : Obs) → T (context obs)
+  /-- The witness judged against an accepted statement. -/
+  witness : ∀ obs stmt, verdict obs = some stmt → (P (context obs)).Witness stmt
 
-/-- Judge an actual outcome using its verifier verdict and decoded prover output. The claim
-type is indexed by the shape path of the outcome's transcript. -/
+/-- Judge an actual outcome using its verifier verdict and decoded prover output. The context
+is the shape path of the outcome's transcript. -/
 def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}
-    {Out : Transcript l s → Type} {T : Path s → Type} (output : PathProblem s T)
+    {Out : Transcript l s → Type} {T : Path s → Type} (output : PromiseRelation.Family (Path s) T)
     (readStatement : ∀ tr, Out tr → T tr.path)
     (readWitness : ∀ obs : Outcome l s Out T, ∀ t,
-      obs.2.2 = some t → output.Witness (Transcript.path obs.1) t) :
+      obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t) :
     OutputJudgement (Outcome l s Out T) output where
   context obs := Transcript.path obs.1
   verdict obs := obs.2.2
@@ -118,17 +104,17 @@ def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
 /-- The verifier accepts with an output statement `stmt`, and `stmt` with the outcome's output
 witness is in the relation `P`. Knowledge soundness (`KnowledgeSoundness.lean`) bounds the
 probability that this event holds while the extractor finds no valid input witness. -/
-def OutputJudgement.valid {Obs Ctx : Type} {T : ClaimFamily Ctx} {P : Problem T}
+def OutputJudgement.valid {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelation.Family Ctx T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
-  ∃ stmt, ∃ h : J.verdict obs = some stmt, P.rel (J.context obs) stmt (J.witness obs stmt h)
+  ∃ stmt, ∃ h : J.verdict obs = some stmt, (P (J.context obs)).rel stmt (J.witness obs stmt h)
 
 /-- The completeness event: the verifier accepts with an output statement `stmt`, the prover's
 own output statement is also `stmt`, and `stmt` with the output witness is in the relation `P`.
 -/
-def OutputJudgement.honest {Obs Ctx : Type} {T : ClaimFamily Ctx} {P : Problem T}
+def OutputJudgement.honest {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelation.Family Ctx T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
-    J.proverStatement obs = stmt ∧ P.rel (J.context obs) stmt (J.witness obs stmt h)
+    J.proverStatement obs = stmt ∧ (P (J.context obs)).rel stmt (J.witness obs stmt h)
 
 /-- Run `program` with its oracle queries answered, as in the legacy security game.
 

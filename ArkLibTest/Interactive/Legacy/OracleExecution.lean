@@ -216,7 +216,7 @@ example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbCom
       (fun _ => Nat × ∀ i, OutSum i)) := ⊤
     Interactive.soundness ((embedOracleVerifier sumVerifier).classicalModel (Out := Out) init impl
         (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-      (langProblem langIn) (langProblem langOut)
+      (legacyLang langIn) ((legacyLang langOut).const _)
       (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
   (oracleSoundness_iff init impl sumVerifier langIn langOut ε).mpr h Out
 
@@ -225,8 +225,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (langOut : Set (Nat × ∀ i, OutSum i)) (ε : twoWay.ChallengeIdx → NNReal)
     (h : sumVerifier.rbrSoundness init impl langIn langOut ε)
     (hinit : ∀ st, st ∈ support init) :
-    (embedOracleVerifier sumVerifier).rbrSoundness impl (langProblem langIn)
-      (langProblem langOut) (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
+    (embedOracleVerifier sumVerifier).rbrSoundness impl (legacyLang langIn)
+      ((legacyLang langOut).const _) (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (oracleChallengeRound 0 3 (Nat.zero_add 3) c)) :=
   embedOracleVerifier_rbrSoundness init impl sumVerifier langIn langOut ε
     (StateTerminalCertificate.of_support_init hinit) h

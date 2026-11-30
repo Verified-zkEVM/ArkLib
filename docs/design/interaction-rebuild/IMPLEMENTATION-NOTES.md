@@ -38,7 +38,7 @@ the agreement law would not imply.
 
 Record D7 attaches the adversary model to a verifier. The code's `AdversaryModel` is parameterized
 by input and observation types, with an input-indexed adversary class; `OutputJudgement` decodes
-the verdict and witness, and `StatementProblem` packages public context into the statement. The
+the verdict and witness, and a `PromiseRelation` takes the statement type directly. The
 generalization lets the same predicates serve plain and oracle verifiers and other models. A client
 claiming correspondence with the legacy layer must choose the actual verdict and decode the actual
 prover witness. Plain completeness and soundness have classical convenience predicates; oracle
@@ -163,7 +163,7 @@ universes of execution, reductions, oracle verifiers, composition and stage chai
 `OracleBundle : Type 1`, with its query indices, responses and data in `Type`, and removed the
 adapters that changed a query or response universe. That also retired the full-log limit below.
 Step 5 removed the universe parameters of the vocabulary: `OracleInterface` has its message,
-queries and responses in `Type`, and `ClaimFamily`, `Problem`, `Relation`, the positions, the
+queries and responses in `Type`, and `Relation`, `PromiseRelation`, the positions, the
 signatures and the protocols have none. Protocol leaves are `Unit`. Steps 6 and 7 removed the remaining
 pins in tests and clients and added the CI check `lake exe universe-rule`. The rest of this entry
 describes the current code. [`universe-policy.md`](../interaction-layer/universe-policy.md)
@@ -275,7 +275,8 @@ targets `outputs p`; `OracleVerifier.Output T outputs p := T p × (outputs p).Da
 claim of a run. In an append the composite's output at a path of `s₁.append s₂` is the suffix's
 output at the split path (`splitFamily` for statements, `OracleVerifier.splitOutputs` for
 bundles), so composed decisions return the suffix's output without a cast. `Outcome` takes the indexed family, and the security
-definitions take output problems over the path context (`PathProblem s T`), with acceptance
+definitions take output promise relations over the path context
+(`PromiseRelation.Family (Path s) T`), with acceptance
 predicates typed at the transcript's path (`validAcceptance impl stmt tr (event : T p → Prop)`).
 Constant families `fun _ => T` recover every earlier user; the legacy embedding and the sumcheck
 core use them, so their statements are unchanged. Record D6 is updated accordingly, and

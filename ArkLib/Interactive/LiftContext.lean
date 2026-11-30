@@ -44,7 +44,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 open scoped ENNReal
 
 /-! ### Lenses -/
@@ -262,16 +262,17 @@ admissible false inner input, and on such an input a compatible inner output who
 the outer output language is in the inner output language. -/
 structure StatementLens.IsSound
     (lens : StatementLens s OuterIn InnerIn OuterStmtOut InnerStmtOut)
-    (inputO : StatementProblem OuterIn) (inputI : StatementProblem InnerIn)
-    (outputO : PathProblem s OuterStmtOut) (outputI : PathProblem s InnerStmtOut)
+    (inputO : PromiseRelation OuterIn) (inputI : PromiseRelation InnerIn)
+    (outputO : PromiseRelation.Family (Path s) OuterStmtOut)
+    (outputI : PromiseRelation.Family (Path s) InnerStmtOut)
     (compat : InnerIn → (p : Path s) → InnerStmtOut p → Prop) : Prop where
   /-- Admissible false inputs project to admissible false inputs. -/
-  proj_sound : ∀ stmt, inputO.admissible () stmt → ¬ inputO.language () stmt →
-    inputI.admissible () (lens.proj stmt) ∧ ¬ inputI.language () (lens.proj stmt)
+  proj_sound : ∀ stmt, inputO.admissible stmt → ¬ inputO.language stmt →
+    inputI.admissible (lens.proj stmt) ∧ ¬ inputI.language (lens.proj stmt)
   /-- On an admissible false input, a compatible output with a true lift is true. -/
-  lift_sound : ∀ stmt p t, inputO.admissible () stmt → ¬ inputO.language () stmt →
-    compat (lens.proj stmt) p t → outputO.language p (lens.lift stmt p t) →
-    outputI.language p t
+  lift_sound : ∀ stmt p t, inputO.admissible stmt → ¬ inputO.language stmt →
+    compat (lens.proj stmt) p t → (outputO p).language (lens.lift stmt p t) →
+    (outputI p).language t
 
 /-- A context lens preserves completeness: a valid outer input projects to a valid inner input
 with the chosen honest witnesses, and a compatible honest inner outcome lifts to an honest outer
@@ -279,19 +280,19 @@ outcome. -/
 structure ContextLens.IsComplete
     (lens : ContextLens l s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterOut InnerOut)
-    (inputO : StatementProblem OuterIn) (inputI : StatementProblem InnerIn)
-    (witnessO : ∀ stmt, inputO.Witness () stmt → OuterWit)
-    (witnessI : ∀ stmt, inputI.Witness () stmt → InnerWit)
+    (inputO : PromiseRelation OuterIn) (inputI : PromiseRelation InnerIn)
+    (witnessO : ∀ stmt, inputO.Witness stmt → OuterWit)
+    (witnessI : ∀ stmt, inputI.Witness stmt → InnerWit)
     (honestO : ((tr : Transcript l s) × OuterOut tr × Option (OuterStmtOut tr.path)) → Prop)
     (honestI : ((tr : Transcript l s) × InnerOut tr × Option (InnerStmtOut tr.path)) → Prop)
     (compat : InnerIn → (p : Path s) → InnerStmtOut p → Prop) : Prop where
   /-- A valid outer input projects to a valid inner input whose honest witness is the
   projected witness. -/
-  proj_complete : ∀ stmt w, inputO.rel () stmt w →
-    ∃ w', inputI.rel () (lens.stmt.proj stmt) w' ∧
+  proj_complete : ∀ stmt w, inputO.rel stmt w →
+    ∃ w', inputI.rel (lens.stmt.proj stmt) w' ∧
       witnessI (lens.stmt.proj stmt) w' = lens.wit.proj stmt (witnessO stmt w)
   /-- A compatible honest inner outcome on a valid input lifts to an honest outer outcome. -/
-  lift_complete : ∀ stmt w, inputO.rel () stmt w →
+  lift_complete : ∀ stmt w, inputO.rel stmt w →
     ∀ (tr : Transcript l s) (o : InnerOut tr) (t : InnerStmtOut tr.path),
       compat (lens.stmt.proj stmt) tr.path t → honestI ⟨tr, o, some t⟩ →
       honestO ⟨tr, lens.wit.lift stmt (witnessO stmt w) tr o, some (lens.stmt.lift stmt tr.path t)⟩
@@ -491,8 +492,10 @@ theorem Verifier.liftContext_soundness
     (V : Verifier ambient s InnerIn InnerOut) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
-    {inputO : StatementProblem OuterIn} {inputI : StatementProblem InnerIn}
-    {outputO : PathProblem s OuterOut} {outputI : PathProblem s InnerOut} {ε : ℝ≥0∞}
+    {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
+    {outputO : PromiseRelation.Family (Path s) OuterOut}
+    {outputI : PromiseRelation.Family (Path s) InnerOut}
+    {ε : ℝ≥0∞}
     (hlens : lens.IsSound inputO inputI outputO outputI V.Compatible)
     (h : V.soundness init impl challenges inputI outputI ε) :
     (V.liftContext lens).soundness init impl challenges inputO outputO ε := by
@@ -518,16 +521,17 @@ theorem Reduction.liftContext_completeness {OuterWit : Type} {InnerWit : Type}
     (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerO) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
-    {inputO : StatementProblem OuterIn} {inputI : StatementProblem InnerIn}
-    {outputO : PathProblem s OuterStmtOut} {outputI : PathProblem s InnerStmtOut}
+    {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
+    {outputO : PromiseRelation.Family (Path s) OuterStmtOut}
+    {outputI : PromiseRelation.Family (Path s) InnerStmtOut}
     {readStatementO : ∀ tr, OuterO tr → OuterStmtOut tr.path}
     {readStatementI : ∀ tr, InnerO tr → InnerStmtOut tr.path}
     {readWitnessO : ∀ obs : Outcome plainSig s OuterO OuterStmtOut, ∀ t,
-      obs.2.2 = some t → outputO.Witness (Transcript.path obs.1) t}
+      obs.2.2 = some t → (outputO (Transcript.path obs.1)).Witness t}
     {readWitnessI : ∀ obs : Outcome plainSig s InnerO InnerStmtOut, ∀ t,
-      obs.2.2 = some t → outputI.Witness (Transcript.path obs.1) t}
-    {witnessO : ∀ stmt, inputO.Witness () stmt → OuterWit}
-    {witnessI : ∀ stmt, inputI.Witness () stmt → InnerWit} {ε : ℝ≥0∞}
+      obs.2.2 = some t → (outputI (Transcript.path obs.1)).Witness t}
+    {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit}
+    {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit} {ε : ℝ≥0∞}
     (hlens : lens.IsComplete inputO inputI witnessO witnessI
       (OutputJudgement.ofOutcome outputO readStatementO readWitnessO).honest
       (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest
@@ -564,8 +568,9 @@ error. -/
 theorem Verifier.liftContext_rbrSoundness
     (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient s InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
-    {inputO : StatementProblem OuterIn} {inputI : StatementProblem InnerIn}
-    {outputO : PathProblem s OuterOut} {outputI : PathProblem s InnerOut}
+    {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
+    {outputO : PromiseRelation.Family (Path s) OuterOut}
+    {outputI : PromiseRelation.Family (Path s) InnerOut}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
     (hlens : lens.IsSound inputO inputI outputO outputI V.Compatible)

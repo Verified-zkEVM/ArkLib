@@ -203,8 +203,8 @@ example {R : Type} [CommSemiring R] [DecidableEq R] [IsDomain R] [Fintype R]
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n D a start count finish.le).soundness init impl
       (indexedDraw (R := R) (deg := deg) count)
-      (intervalInputProblem D ⟨start, by omega⟩)
-      (intervalOutputProblem D ⟨count + start, by omega⟩ count)
+      (intervalInputRelation D ⟨start, by omega⟩)
+      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
       ((count : ENNReal) * (((deg : NNReal) / Fintype.card R : NNReal) : ENNReal)) :=
   intervalVerifier_soundness D a init impl start count finish
 

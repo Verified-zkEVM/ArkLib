@@ -8,57 +8,92 @@ module
 public import ArkLib.Relation.OracleInterface
 
 /-!
-# Claims and relations
+# Relations and promise relations
 
-This file defines indexed claims and witness relations with an explicit admissibility boundary.
-Neither depends on a protocol tree or an execution strategy.
+A `Relation S` relates statements of type `S` to witnesses whose type may depend on the
+statement. Its `language` holds at a statement that has a related witness.
+
+A `PromiseRelation S` extends a relation with a promise `admissible` on statements, and every
+related statement satisfies the promise. It splits statements three ways, as a promise problem
+does:
+
+* the YES side: statements in the language;
+* the NO side: admissible statements outside the language;
+* the gap: statements outside the promise.
+
+Soundness bounds acceptance only on the NO side. Composition uses the promise as an interface
+condition: an intermediate statement outside the next protocol's promise is charged separately.
+The promise defaults to `True`, so a definition without a promise omits both promise fields.
+`Relation.toPromiseRelation`, also a coercion, gives a relation the trivial promise.
+
+The output statement of a protocol may have a type that depends on a public context, such as the
+shape path of the run. `PromiseRelation.Family Ctx T` is one promise relation for each context
+`ctx`, on statements of type `T ctx`. `PromiseRelation.const` uses one promise relation in every
+context.
+
+Neither notion depends on a protocol tree or an execution strategy.
 -/
 
 @[expose] public section
 
 namespace Interactive.Oracle
 
-/-- Public contexts and the claim type visible in each context. -/
-structure ClaimFamily (PublicCtx : Type) : Type 1 where
-  /-- Claims indexed by the public context. -/
-  Claim : PublicCtx → Type
+/-- A relation between statements of type `S` and witnesses whose type depends on the statement. -/
+structure Relation (S : Type) : Type 1 where
+  /-- Witnesses can depend on the statement. -/
+  Witness : S → Type
+  /-- The relation between a statement and its witnesses. -/
+  rel : (stmt : S) → Witness stmt → Prop
 
-/-- A claim-dependent witness relation with an explicit admissibility boundary.
+namespace Relation
 
-A `Problem` is a promise relation: a witness relation together with an admissibility promise on
-claims. -/
-structure Problem {PublicCtx : Type} (S : ClaimFamily PublicCtx) : Type 1 where
-  /-- Witnesses can depend on both context and claim. -/
-  Witness : ∀ ctx, S.Claim ctx → Type
-  /-- Claim-level promises and well-formedness. -/
-  admissible : ∀ ctx, S.Claim ctx → Prop
-  /-- The relation observes only the declared claim. -/
-  rel : ∀ ctx claim, Witness ctx claim → Prop
-  /-- Every related claim satisfies the declared promise. -/
-  rel_admissible : ∀ ctx claim wit, rel ctx claim wit → admissible ctx claim
+variable {S : Type}
 
 /-- Membership means existence of a related witness. -/
-def Problem.language {PublicCtx : Type} {S : ClaimFamily PublicCtx}
-    (P : Problem S)
-    (ctx : PublicCtx) (claim : S.Claim ctx) : Prop := ∃ wit, P.rel ctx claim wit
+def language (R : Relation S) (stmt : S) : Prop := ∃ wit, R.rel stmt wit
 
-/-- Language membership entails the claim's admissibility. -/
-theorem Problem.language_admissible {PublicCtx : Type} {S : ClaimFamily PublicCtx}
-    (P : Problem S)
-    {ctx : PublicCtx} {claim : S.Claim ctx} (h : P.language ctx claim) :
-    P.admissible ctx claim := by
+end Relation
+
+/-- A relation with a promise `admissible` on statements. Every related statement satisfies the
+promise. Admissible statements outside the language form the NO side of a promise problem, and
+statements outside the promise form its gap. The promise defaults to `True`. -/
+structure PromiseRelation (S : Type) : Type 1 extends Relation S where
+  /-- The promise: statement-level assumptions, well-formedness and invariants. -/
+  admissible : S → Prop := fun _ => True
+  /-- Every related statement satisfies the promise. -/
+  rel_admissible : ∀ stmt wit, rel stmt wit → admissible stmt := by intros; trivial
+
+namespace PromiseRelation
+
+variable {S : Type}
+
+/-- Membership means existence of a related witness, as for the underlying relation. -/
+def language (P : PromiseRelation S) (stmt : S) : Prop := P.toRelation.language stmt
+
+/-- Language membership entails the statement's admissibility. -/
+theorem language_admissible (P : PromiseRelation S) {stmt : S} (h : P.language stmt) :
+    P.admissible stmt := by
   obtain ⟨wit, hw⟩ := h
-  exact P.rel_admissible ctx claim wit hw
+  exact P.rel_admissible stmt wit hw
 
-/-- A promise-free relation is the special case with universally true admissibility. -/
-abbrev Relation {PublicCtx : Type} (S : ClaimFamily PublicCtx) :=
-  { P : Problem S // P.admissible = fun _ _ => True }
+/-- One promise relation for each public context `ctx`, on statements of type `T ctx`. -/
+abbrev Family (Ctx : Type) (T : Ctx → Type) : Type 1 := (ctx : Ctx) → PromiseRelation (T ctx)
 
-/-- Build a promise-free problem from a claim-dependent witness family and predicate. -/
-def Relation.ofPredicate {PublicCtx : Type} {S : ClaimFamily PublicCtx}
-    (Witness : ∀ ctx, S.Claim ctx → Type)
-    (rel : ∀ ctx claim, Witness ctx claim → Prop) : Relation S :=
-  ⟨{ Witness := Witness, admissible := fun _ _ => True, rel := rel,
-      rel_admissible := fun _ _ _ _ => trivial }, rfl⟩
+/-- The family that uses the promise relation `P` in every context. -/
+abbrev const (P : PromiseRelation S) (Ctx : Type) : Family Ctx (fun _ => S) := fun _ => P
+
+end PromiseRelation
+
+/-- A relation with the trivial promise: every statement is admissible. -/
+@[reducible] def Relation.toPromiseRelation {S : Type} (R : Relation S) : PromiseRelation S :=
+  { toRelation := R }
+
+instance {S : Type} : Coe (Relation S) (PromiseRelation S) := ⟨Relation.toPromiseRelation⟩
+
+@[simp] theorem Relation.toPromiseRelation_language {S : Type} (R : Relation S) :
+    R.toPromiseRelation.language = R.language := rfl
+
+@[simp] theorem Relation.toPromiseRelation_admissible {S : Type} (R : Relation S) (stmt : S) :
+    R.toPromiseRelation.admissible stmt := trivial
 
 end Interactive.Oracle

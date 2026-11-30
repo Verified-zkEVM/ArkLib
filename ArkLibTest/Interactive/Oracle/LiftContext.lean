@@ -151,35 +151,29 @@ example (r : Bool) :
 /-! ### Soundness through the transfer -/
 
 /-- Inner inputs whose oracle answers `true` at `true`. -/
-@[instance_reducible] def innerInput : StatementProblem (Unit × fn.Data) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ x _ := x.2 ⟨⟩ true = true
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def innerInput : PromiseRelation (Unit × fn.Data) where
+  Witness _ := Unit
+  rel x _ := x.2 ⟨⟩ true = true
 
 /-- Outer inputs whose oracle `F b` answers `true` at `false`. -/
-@[instance_reducible] def outerInput : StatementProblem (Bool × fnPair.Data) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ x _ := x.2 x.1 false = true
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def outerInput : PromiseRelation (Bool × fnPair.Data) where
+  Witness _ := Unit
+  rel x _ := x.2 x.1 false = true
 
 /-- An output statement `Bool` with one output oracle `Bool → Bool`, at every path. -/
 abbrev Output : Path protocol → Type :=
   OracleVerifier.Output (s := protocol) (fun _ => Bool) (fun _ => fn)
 
 /-- Outputs whose output oracle answers `true` at `true`. -/
-@[instance_reducible] def outputProblem : PathProblem protocol Output where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ t _ := t.2 ⟨⟩ true = true
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def outputRelation (p : Path protocol) : PromiseRelation (Output p) where
+  Witness _ := Unit
+  rel t _ := t.2 ⟨⟩ true = true
 
 /-- The inner verifier never accepts an input whose oracle answers `false` at `true`. -/
 theorem innerVerifier_soundness {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl noAmbient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec oracleSig protocol) ProbComp) :
-    innerVerifier.soundness init impl challenges innerInput outputProblem 0 := by
+    innerVerifier.soundness init impl challenges innerInput outputRelation 0 := by
   rw [OracleVerifier.soundness_iff_soundnessUsing]
   intro Out stmt _ hlang prover
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
@@ -187,7 +181,7 @@ theorem innerVerifier_soundness {σ : Type} (init : ProbComp σ)
   obtain ⟨v, msgs, hv, -⟩ := innerVerifier.compatible_of_mem_support_run _ _ prover
     (support_experiment_subset _ _ _ _ hobs) ht
   have hfalse : stmt.2 ⟨⟩ true = false := by
-    simpa [innerInput, Problem.language] using hlang
+    simpa [innerInput, PromiseRelation.language, Relation.language] using hlang
   revert v msgs
   generalize obs.1.path = p
   rcases p with ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
@@ -200,7 +194,7 @@ theorem innerVerifier_soundness {σ : Type} (init : ProbComp σ)
 /-- The lens projects a false outer input to a false inner input, and a lifted output oracle
 that answers `true` at `true` comes from an inner output oracle that does. -/
 theorem lens_isSound :
-    lens.toStatementLens.IsSound outerInput innerInput outputProblem outputProblem
+    lens.toStatementLens.IsSound outerInput innerInput outputRelation outputRelation
       innerVerifier.Compatible where
   proj_sound _ _ hlang := ⟨trivial, fun ⟨w, hw⟩ => hlang ⟨w, hw⟩⟩
   lift_sound _ _ _ _ _ _ := fun ⟨w, hw⟩ => ⟨w, (Bool.and_eq_true _ _).mp hw |>.2⟩
@@ -209,7 +203,7 @@ theorem lens_isSound :
 theorem outerVerifier_soundness {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl noAmbient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec oracleSig protocol) ProbComp) :
-    outerVerifier.soundness init impl challenges outerInput outputProblem 0 :=
+    outerVerifier.soundness init impl challenges outerInput outputRelation 0 :=
   OracleVerifier.liftContext_soundness lens innerVerifier init impl challenges lens_isSound
     (innerVerifier_soundness init impl challenges)
 

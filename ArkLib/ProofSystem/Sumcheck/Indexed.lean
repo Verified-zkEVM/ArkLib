@@ -384,21 +384,16 @@ theorem simulateQ_indexedSumQueries_monad {k : ℕ} (domain : List R)
   rfl
 
 /-- The initial indexed Sumcheck claim, with the polynomial supplied as oracle data. -/
-def indexedInputProblem : StatementProblem
+def indexedInputRelation : PromiseRelation
     (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i)) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ stmt _ := indexedRelation D 0 stmt.1 (stmt.2 ())
-  rel_admissible _ _ _ _ := trivial
+  Witness _ := Unit
+  rel stmt _ := indexedRelation D 0 stmt.1 (stmt.2 ())
 
-/-- The output problem checks the final evaluation claim against the same polynomial. -/
-def indexedOutputProblem : PathProblem (protocol R deg n)
-    (fun _ => RoundStatement R n (Fin.last n) ×
-      (∀ i, PolynomialData R n deg i)) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ stmt _ := (stmt.2 ()).val.eval stmt.1.challenges = stmt.1.target
-  rel_admissible _ _ _ _ := trivial
+/-- The output relation checks the final evaluation claim against the same polynomial. -/
+def indexedOutputRelation (_ : Path (protocol R deg n)) :
+    PromiseRelation (RoundStatement R n (Fin.last n) × (∀ i, PolynomialData R n deg i)) where
+  Witness _ := Unit
+  rel stmt _ := (stmt.2 ()).val.eval stmt.1.challenges = stmt.1.target
 
 /-- A valid accepting decision certifies truth at the completed indexed prefix. -/
 theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
@@ -406,8 +401,7 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
     (stmt : RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
     (tr : Transcript oracleSig (protocol R deg n)) :
     (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
-        ((indexedOutputProblem (R := R) (deg := deg) (n := n)).language
-          tr.path) →
+        ((indexedOutputRelation (R := R) (deg := deg) (n := n) tr.path).language) →
       ∃ t, indexedVerdict D n (some (IndexedClaim.initial stmt.1)) tr = some t ∧
         (stmt.2 ()).val.eval t.challenges = t.target := by
   unfold OracleVerifier.validAcceptance
@@ -417,17 +411,17 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
   obtain ⟨state, hs⟩ := h
   classical
   by_contra hf
-  simp [indexedVerifier, OracleMap.fst, indexedOutputProblem, Problem.language, hf] at hs
+  simp [indexedVerifier, OracleMap.fst, indexedOutputRelation, PromiseRelation.language,
+    Relation.language, hf] at hs
 
 /-- The indexed verifier's soundness state follows the current remaining-sum claim. -/
 noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
     (impl : QueryImpl ambient (StateT σ ProbComp)) :
     StateFunction oracleSig (protocol R deg n)
       (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
-      ((indexedInputProblem D).admissible ()) ((indexedInputProblem D).language ())
+      ((indexedInputRelation D).admissible) ((indexedInputRelation D).language)
       (fun stmt tr => (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
-        ((indexedOutputProblem (R := R) (deg := deg) (n := n)).language
-          tr.path)) where
+        ((indexedOutputRelation (R := R) (deg := deg) (n := n) tr.path).language)) where
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     n (some (IndexedClaim.initial stmt.1)) sp history
   root stmt _ h := by
@@ -446,7 +440,7 @@ noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
 theorem indexedVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
     {ι σ : Type} (ambient : OracleSpec ι) (impl : QueryImpl ambient (StateT σ ProbComp)) :
     (indexedVerifier R deg n D ambient).rbrSoundness impl
-      (indexedInputProblem D) (indexedOutputProblem (R := R) (deg := deg) (n := n))
+      (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
       (indexedDraw (R := R) (deg := deg) n)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   refine ⟨indexedStateFunction D impl, fun stmt _ _ a rest sp h history => ?_⟩
@@ -475,7 +469,7 @@ theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
     (impl : QueryImpl ambient (StateT σ ProbComp)) :
     (indexedVerifier R deg n D ambient).soundness init impl
       (indexedDraw (R := R) (deg := deg) n)
-      (indexedInputProblem D) (indexedOutputProblem (R := R) (deg := deg) (n := n))
+      (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   simpa only [nsmul_eq_mul] using
     (OracleVerifier.soundness_of_rbrSoundness_uniform (init := init)

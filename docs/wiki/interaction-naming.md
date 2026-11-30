@@ -112,10 +112,13 @@ membership or proves that its inputs came from a protocol execution.
 representation tags and different programs can disappear under interpretation. In particular,
 concrete realizations need not be honest, and an open claim need not be accepted.
 
-`ClaimFamily` is a dependent family of claim types over a public context. `closedOracle` specializes
-it to closed oracle claims. `Problem` adds claim-dependent witnesses, admissibility, and a relation
-that entails admissibility. `language` existentially quantifies the witness. `Relation` removes the
-admissibility restriction; it does not assert that every claim has a witness.
+A `Relation S` relates statements of type `S` to statement-dependent witnesses. Its `language`
+existentially quantifies the witness. A `PromiseRelation S` extends a relation with a promise
+`admissible` that every related statement satisfies. Admissible statements outside the language
+are the NO side of a promise problem, and statements outside the promise are its gap. The promise
+defaults to `True`, and a relation coerces to the promise relation with that promise.
+`PromiseRelation.Family Ctx T` is one promise relation for each public context, on statements of
+type `T ctx`; `PromiseRelation.const` uses one promise relation in every context.
 
 ## Verifier strategies and fragments
 
@@ -359,7 +362,10 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | Logged `deltaTrace` | `sourceLog` |
 | `Verifier.loggedReadImpl`, `loggedReadImpl_erase` | `loggedLiftAccessImpl`, `loggedLiftAccessImpl_erase` |
 | `ProverOutputRealizes`, `proverOutputRealizes_iff` | `ConcreteClaim.closesTo`, `closesTo_iff` |
-| `ClaimSchema`, `ClaimSchema.oracle` | `ClaimFamily`, `ClaimFamily.closedOracle` |
+| `ClaimSchema`, `ClaimSchema.oracle` | Removed; a promise relation takes a statement type |
+| `Problem`, `StatementProblem` | `PromiseRelation` |
+| `PathProblem s T`, `Problem.toPathProblem` | `PromiseRelation.Family (Path s) T`, `PromiseRelation.const` |
+| Promise-free subtype `Relation`, `Relation.ofPredicate` | Structure `Relation` with fields `Witness` and `rel` |
 | Claim `rebase`, `closeWith_rebase` | `mapSource`, `closeWith_mapSource` |
 | Claim `substWith`, `closeWith_substWith` | `substWithSuffix`, `closeWith_substWithSuffix` |
 | `ExecutionInterface.Idx`, `ExecutionInterface.Obj` | `ExecutionInterface.Index`, `ExecutionInterface.Realization` |

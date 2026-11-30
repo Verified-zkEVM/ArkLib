@@ -24,8 +24,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp))
     (relIn : Set (Nat × Nat)) (relOut : Set (Nat × Nat)) (ε : ℝ≥0) :
     (embedReduction counterReduction).completeness init impl
-        (plainChallengeImpl ProtocolSpec.challengeQueryImpl) (relProblem relIn)
-        (relProblem relOut) (fun _ o => o.1) (fun obs _ _ => obs.2.1.2) (fun _ w => w) ε ↔
+        (plainChallengeImpl ProtocolSpec.challengeQueryImpl) (legacyRel relIn)
+        ((legacyRel relOut).const _) (fun _ o => o.1) (fun obs _ _ => obs.2.1.2) (fun _ w => w) ε ↔
       counterReduction.completeness init impl relIn relOut ε :=
   completeness_iff init impl counterReduction relIn relOut ε
 
@@ -74,17 +74,17 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
       (Outcome plainSig (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
     𝒟[experiment init impl (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
         ((embedVerifier lastIfTrue).run stmt cheat)]
-      {obs | ∃ t, obs.2.2 = some t ∧ (langProblem langOut).language () t} ≤ ε :=
+      {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε :=
   (soundness_iff init impl lastIfTrue langIn langOut ε).mpr h (fun _ => Bool) stmt trivial
-    (fun hl => hstmt ((langProblem_language langIn stmt).mp hl)) cheat
+    (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
 
 /-- Interaction-layer soundness of the embedded verifier bounds a cheating legacy prover. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp))
     (langIn langOut : Set Nat) (ε : ℝ≥0)
     (h : (embedVerifier lastIfTrue).soundness init impl
-      (plainChallengeImpl ProtocolSpec.challengeQueryImpl) (langProblem langIn)
-      (langProblem langOut) ε) :
+      (plainChallengeImpl ProtocolSpec.challengeQueryImpl) (legacyLang langIn)
+      ((legacyLang langOut).const _) ε) :
     lastIfTrue.soundness init impl langIn langOut ε :=
   (soundness_iff init impl lastIfTrue langIn langOut ε).mp h
 
@@ -140,7 +140,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
         init impl (plainChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2)).experiment
       (liftExtractor firstMessage) stmt cheatK
       {z | (knowledgeJudgement relOut).valid z.1 ∧
-        ∀ wit ∈ z.2, ¬ (relProblem relIn).rel () stmt wit} ≤ ε :=
+        ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel stmt wit} ≤ ε :=
   ((knowledgeSoundnessWith_iff init impl lastIfTrue relIn relOut firstMessage ε).mpr h
     stmt trivial cheatK).2.2
 
@@ -155,7 +155,7 @@ def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i)) (init :
   knowledgeSoundness
     ((embedVerifier lastIfTrue).classicalModel init impl
       (plainChallengeImpl ProtocolSpec.challengeQueryImpl))
-    (relProblem relIn) (relProblem relOut) (knowledgeJudgement relOut)
+    (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)
     (classicalStraightLine (fun _ => Nat) (embedVerifier lastIfTrue) init impl
       (plainChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2)) ε
 
@@ -190,7 +190,8 @@ terminal certificates. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Unit ProbComp))
     (langIn langOut : Set Nat) (ε : twoWay.ChallengeIdx → ℝ≥0)
     (h : lastIfTrue.rbrSoundness (pure ()) impl langIn langOut ε) :
-    (embedVerifier lastIfTrue).rbrSoundness impl (langProblem langIn) (langProblem langOut)
+    (embedVerifier lastIfTrue).rbrSoundness impl (legacyLang langIn)
+      ((legacyLang langOut).const _)
       (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) :=
   embedVerifier_rbrSoundness (pure ()) impl lastIfTrue langIn langOut ε
@@ -201,7 +202,8 @@ every `init`. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp)) (langIn langOut : Set Nat)
     (ε : twoWay.ChallengeIdx → ℝ≥0)
-    (h : (embedVerifier lastIfTrue).rbrSoundness impl (langProblem langIn) (langProblem langOut)
+    (h : (embedVerifier lastIfTrue).rbrSoundness impl (legacyLang langIn)
+      ((legacyLang langOut).const _)
       (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c))) :
     lastIfTrue.rbrSoundness init impl langIn langOut ε :=
@@ -246,7 +248,8 @@ embedded verifier through the guarded certificates. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Bool ProbComp))
     (langIn langOut : Set Nat) (ε : twoWay.ChallengeIdx → ℝ≥0)
     (h : lastIfTrue.rbrSoundness (pure false) impl langIn langOut ε) :
-    (embedVerifier lastIfTrue).rbrSoundness impl (langProblem langIn) (langProblem langOut)
+    (embedVerifier lastIfTrue).rbrSoundness impl (legacyLang langIn)
+      ((legacyLang langOut).const _)
       (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) :=
   embedVerifier_rbrSoundness (pure false) impl lastIfTrue langIn langOut ε

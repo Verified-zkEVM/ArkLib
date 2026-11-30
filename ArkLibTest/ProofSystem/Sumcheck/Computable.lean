@@ -86,17 +86,18 @@ example :
     completeness ((Computable.verifier F 2 3 D₂ ambient).classicalModel init impl
         (@challengeQueryImpl _ oracleSig (Computable.protocol F 2 3)
           (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
-      (Computable.relationProblem F 2 3 D₂ 0) (Computable.relationProblem F 2 3 D₂ (Fin.last 3))
+      (Computable.roundRelation F 2 3 D₂ 0)
+      ((Computable.roundRelation F 2 3 D₂ (Fin.last 3)).const _)
       (Computable.judgement F 2 3 D₂) (fun x _ => Computable.honestProver D₂ x.1 x.2) 0 :=
   Computable.perfectCompleteness D₂ ambient init impl _
 
 /-- A supported run accepts a true output even before choosing any oracle distribution. -/
 example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Computable.Input F 2 3)
-    (htrue : (Computable.relationProblem F 2 3 D₂ 0).rel () (stmt, data) ())
+    (htrue : (Computable.roundRelation F 2 3 D₂ 0).rel (stmt, data) ())
     (obs : Computable.HonestOutcome F 2 3)
     (hs : obs ∈ support ((Computable.verifier F 2 3 D₂ ambient).run stmt data
       (Computable.honestProver D₂ stmt data))) :
-    ∃ t, obs.2.2 = some t ∧ (Computable.relationProblem F 2 3 D₂ (Fin.last 3)).rel () t () := by
+    ∃ t, obs.2.2 = some t ∧ (Computable.roundRelation F 2 3 D₂ (Fin.last 3)).rel t () := by
   obtain ⟨t, ht, -, hrel⟩ := Computable.support_completeness D₂ ambient stmt data htrue obs hs
   exact ⟨t, ht, hrel⟩
 
@@ -107,8 +108,8 @@ example (Out : Transcript oracleSig (Computable.protocol F 2 3) → Type) :
       ((Computable.verifier F 2 3 D₂ ambient).classicalModel (Out := Out) init impl
         (@challengeQueryImpl _ oracleSig (Computable.protocol F 2 3)
           (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
-      (Legacy.langProblem (Computable.language F 2 3 D₂ 0))
-      (Legacy.langProblem (Computable.language F 2 3 D₂ (Fin.last 3)))
+      (Legacy.legacyLang (Computable.language F 2 3 D₂ 0))
+      ((Legacy.legacyLang (Computable.language F 2 3 D₂ (Fin.last 3))).const _)
       (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
       ((∑ _ : (Sumcheck.Spec.pSpec F 2 3).ChallengeIdx, (2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   Computable.soundness F 2 3 D₂ ambient init impl Out

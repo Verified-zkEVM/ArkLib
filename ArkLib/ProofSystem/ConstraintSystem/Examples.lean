@@ -42,8 +42,9 @@ def R1CS.toConstraintSystem (R : Type) [CommSemiring R] : ConstraintSystem where
   Index := R1CS.Size
   Stmt := fun sz => Fin sz.n_x → R
   OStmt := fun sz => R1CS.MatrixIdx → Matrix (Fin sz.m) (Fin sz.n) R
-  toRelation := Interactive.Oracle.Relation.ofPredicate
-    (fun sz _ => Fin sz.n_w → R) (fun sz c w => R1CS.relation R sz c.1 c.2 w)
+  toRelation sz :=
+    { Witness := fun _ => Fin sz.n_w → R
+      rel := fun c w => R1CS.relation R sz c.1 c.2 w }
 
 @[simp] theorem R1CS.toConstraintSystem_satisfies
     (R : Type) [CommSemiring R] (sz : R1CS.Size)
@@ -77,9 +78,9 @@ def Plonk.toConstraintSystem (𝓡 : Type) [CommRing 𝓡] : _root_.ConstraintSy
   Index := Plonk.Shape
   Stmt := fun s => Fin s.ℓ → 𝓡
   OStmt := fun s => Plonk.ConstraintSystem 𝓡 s.numWires s.numGates
-  toRelation := Interactive.Oracle.Relation.ofPredicate
-    (fun s _ => Fin (s.numWires - s.ℓ) → 𝓡)
-    (fun s c w => Plonk.relation c.2 s.ℓ s.hℓ c.1 w)
+  toRelation s :=
+    { Witness := fun _ => Fin (s.numWires - s.ℓ) → 𝓡
+      rel := fun c w => Plonk.relation c.2 s.ℓ s.hℓ c.1 w }
 
 @[simp] theorem Plonk.toConstraintSystem_satisfies
     (𝓡 : Type) [CommRing 𝓡] (s : Plonk.Shape)
@@ -111,10 +112,10 @@ def Air.toConstraintSystem (F : Type) [CommSemiring F] : ConstraintSystem where
   Index := Air.Shape F
   Stmt := fun _ => ℕ → F
   OStmt := fun _ => ℕ → ℕ → F
-  toRelation := Interactive.Oracle.Relation.ofPredicate
-    (fun _ _ => ℕ → ℕ → F)
-    (fun sh c main => Air.SatisfiesOn sh.constraints
-      { height := sh.height, main := main, prep := c.2, pub := c.1, periodic := sh.periodic })
+  toRelation sh :=
+    { Witness := fun _ => ℕ → ℕ → F
+      rel := fun c main => Air.SatisfiesOn sh.constraints
+        { height := sh.height, main := main, prep := c.2, pub := c.1, periodic := sh.periodic } }
 
 @[simp] theorem Air.toConstraintSystem_satisfies
     (F : Type) [CommSemiring F] (sh : Air.Shape F)
