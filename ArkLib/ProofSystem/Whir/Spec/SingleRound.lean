@@ -1855,7 +1855,7 @@ noncomputable def foldAtPointRec
 
 end SubdomainSqrt
 
-section Oracle
+section Accessors
 
 variable {OSpecIdx : Type} {oSpec : OracleSpec OSpecIdx}
   {F : Type} [Field F] [DecidableEq F]
@@ -1889,7 +1889,19 @@ def outOfDomainAnswer : Oracle oSpec domain num_sumcheck_rounds num_queries F :=
 
 end Oracle
 
-end Oracle
+namespace Challenges
+
+def shiftQueries (challenges : (restPSpec domain num_sumcheck_rounds num_queries).Challenges) :
+  Fin num_queries → domain.subdomain num_sumcheck_rounds :=
+  (challenges restPSpec.shiftQueriesAndCombinationRandomness).1
+
+def combinationRandomness
+  (challenges : (restPSpec domain num_sumcheck_rounds num_queries).Challenges) : F :=
+  (challenges restPSpec.shiftQueriesAndCombinationRandomness).2
+
+end Challenges
+
+end Accessors
 
 open Polynomial MvPolynomial in
 noncomputable def restVerifier
@@ -1952,6 +1964,7 @@ noncomputable def restVerifier
           `| .SumcheckChallenges => Fin num_sumcheck_rounds → F`
 
         -/
+        let (whirStatement, sumcheckStatement) := statement
         let f_sub_i_sub_one : domain → Pythia _ := Oracle.codeWord
 
         /-
@@ -1961,18 +1974,18 @@ noncomputable def restVerifier
           foldAtPointRec
             f_sub_i_sub_one -- fᵢ₋₁
             num_sumcheck_rounds -- k
-            statement.2.challenges -- αᵢ₋₁
+            sumcheckStatement.challenges -- αᵢ₋₁
 
         /-
           b) ... appropriate locations.
           NB: Technically, the appropriate locations are `fx ← f x` and `f (-x)` in `foldAtPoint`.
         -/
-        let shiftPoints := (challenges restPSpec.shiftQueriesAndCombinationRandomness).1
+        let shiftPoints := Challenges.shiftQueries challenges
 
         /-
           Compute the points {gᵢ₋₁(zᵢ,ⱼ)}ⱼ∈[tᵢ₋₁] by querying fᵢ₋₁
         -/
-        let gMapShitfpoints ← (Vector.finRange num_queries).mapM fun j ↦ g (shiftPoints j)
+        let gMapShiftpoints ← (Vector.finRange num_queries).mapM fun j ↦ g (shiftPoints j)
 
         /-
           c) Check that
@@ -1987,12 +2000,12 @@ noncomputable def restVerifier
           Is this the same as getting the challenges, projecting the last challenge `αᵢ₋₁,ₖᵢ₋₁`
           and then querying `Oracle.sumcheckResult` - `ĥᵢ₋₁,ₖᵢ₋₁`?
         -/
-        let firstSummand := statement.2.target
+        let firstSummand := sumcheckStatement.target
 
         /-
           `γᵢ · yᵢ,₀`
         -/
-        let γᵢ : F := sorry
+        let γᵢ : F := Challenges.combinationRandomness challenges
         let yᵢ₀ : F ← (Oracle.outOfDomainAnswer : Pythia _)
         let secondSummand := γᵢ * yᵢ₀
 
@@ -2000,7 +2013,7 @@ noncomputable def restVerifier
           `∑_{j=1}^{tᵢ₋₁} γᵢ^{j+1} · gᵢ₋₁(zᵢ,ⱼ)`
         -/
         let thirdSummand : F :=
-          ∑ j : Fin num_queries, γᵢ ^ (j.1 + 1) * gMapShitfpoints.get j
+          ∑ j : Fin num_queries, γᵢ ^ (j.1 + 1) * gMapShiftpoints.get j
 
         return {
           /-
