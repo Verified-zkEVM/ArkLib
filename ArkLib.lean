@@ -815,6 +815,7 @@ public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Interactive.Composition
+public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.Legacy.Execution
 public import ArkLib.Interactive.Legacy.LiftContext
@@ -849,6 +850,7 @@ public import ArkLib.Interactive.Reduction
 public import ArkLib.Interactive.Sampler
 public import ArkLib.Interactive.Security.Agreement
 public import ArkLib.Interactive.Security.Completeness
+public import ArkLib.Interactive.Security.Composition.Completeness
 public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
 public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
 public import ArkLib.Interactive.Security.Composition.Soundness

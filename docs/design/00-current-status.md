@@ -130,6 +130,7 @@ core counterpart or records why it was retired.
 | Weighted cost of routed programs | `Oracle/Cost` | #1476 |
 | Completeness, soundness, round-by-round security and extraction interfaces | `Security/Model`, `Security/Completeness`, `Security/Soundness`, `Security/Extractor`, `Security/KnowledgeSoundness`, `Security/RoundByRound/Prefix`, `Security/RoundByRound/Soundness`, `Security/RoundByRound/KnowledgeSoundness` | #1473 |
 | Composition soundness | `Security/Composition/Soundness` | #1485 |
+| Reduction composition and its completeness | `Composition/Reduction`, `Security/Composition/Completeness` | this branch |
 | Round-by-round soundness implies soundness | `Security/Implications/RoundByRound` | #1486 |
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
 | State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
