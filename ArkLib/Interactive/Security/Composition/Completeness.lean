@@ -258,12 +258,12 @@ theorem Reduction.appendBoundaryRun_eq
     QueryImpl.simulateQ_add_liftComp_left]
   refine bind_congr fun o => ?_
   refine bind_congr fun mid => ?_
-  erw [LawfulMonad.pure_bind]
+  rw [LawfulMonad.pure_bind]
   rw [simulateQ_run_simulate_sampler]
   simp only [simulateQ_spec_query, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
   refine bind_congr fun r => ?_
   refine bind_congr fun v => ?_
-  erw [LawfulMonad.pure_bind]
+  rw [LawfulMonad.pure_bind]
 
 /-- A prefix decision without ambient queries may be taken at the boundary: the two runs are
 equal. -/
@@ -277,9 +277,9 @@ theorem Reduction.appendBoundaryRun_eq_of_pure
   refine bind_congr fun o => ?_
   obtain ⟨r, hr⟩ := hpure (Transcript.path o.1) (toPlainView s₁ o.1)
   rw [hr, liftComp_pure]
-  erw [LawfulMonad.pure_bind]
+  rw [LawfulMonad.pure_bind]
   refine bind_congr fun x => ?_
-  erw [LawfulMonad.pure_bind]
+  rw [LawfulMonad.pure_bind]
 
 /-- With a stateless ambient implementation the prefix decision may be taken at the boundary:
 the two experiments are equal in distribution. -/
@@ -651,12 +651,12 @@ theorem OracleReduction.appendBoundaryRun_eq
     QueryImpl.simulateQ_add_liftComp_left]
   refine bind_congr fun o => ?_
   refine bind_congr fun mid => ?_
-  erw [LawfulMonad.pure_bind]
+  rw [LawfulMonad.pure_bind]
   rw [simulateQ_run_simulate_sampler]
   simp only [simulateQ_spec_query, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
   refine bind_congr fun r => ?_
   refine bind_congr fun v => ?_
-  erw [LawfulMonad.pure_bind]
+  rw [LawfulMonad.pure_bind]
 
 /-- An appended oracle run whose prefix decision makes no ambient query may take that decision
 at the boundary: the two runs are equal. -/
@@ -674,9 +674,9 @@ theorem OracleReduction.appendBoundaryRun_eq_of_pure
   obtain ⟨r, hr⟩ := hpure (Transcript.path o.1) (toView s₁ o.1) (data, oracleMessages s₁ o.1)
   have hr' : R₁.verifier.decideOn stmt data o.1 = pure r := hr
   rw [hr', simulateQ_pure]
-  erw [LawfulMonad.pure_bind]
+  rw [LawfulMonad.pure_bind]
   refine bind_congr fun x => ?_
-  erw [LawfulMonad.pure_bind]
+  rw [LawfulMonad.pure_bind]
 
 /-- With a stateless ambient implementation an appended oracle run may take the prefix decision
 at the boundary: the two experiments are equal in distribution. -/

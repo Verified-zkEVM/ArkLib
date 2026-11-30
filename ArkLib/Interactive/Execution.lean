@@ -56,7 +56,7 @@ For an honest reduction, `Reduction.runOutcome R stmt wit` is the run with the h
 
 @[expose] public section
 
-universe uA v
+universe u uA uB v
 
 namespace Interactive
 
@@ -157,6 +157,19 @@ def Reduction.run {ι : Type} {ambient : OracleSpec ι}
     let ⟨tr, out, verdict⟩ ← R.runOutcome stmt wit
     pure (verdict.map fun t => ⟨tr, out, t⟩)
 
+/-- `runWith` on the program with no moves, stated at the constructor `FreeM.pure`. A proof by
+recursion on a protocol reaches this form. PolyFun's `runWith_done` is stated at the monadic
+`pure` instead, and `rw` does not match that against the constructor. The two statements are the
+same up to unfolding `Pure.pure`. -/
+theorem _root_.Interaction.TwoParty.Lens.runWith_pure {P : PFunctor.{uA, uB}}
+    {l : PFunctor.Lens P rolePoly.{u}} {m : Type u → Type u} [Monad m] [LawfulMonad m]
+    (order : Schedule)
+    {OutP OutC : PathAlong l (FreeM.pure PUnit.unit : FreeM P PUnit) → Type u}
+    (p : m (OutP ⟨⟩)) (c : m (OutC ⟨⟩)) :
+    runWith (l := l) order (FreeM.pure PUnit.unit) p c =
+      order.seq p c (fun a b => pure ⟨⟨⟩, a, b⟩) :=
+  runWith_done order p c
+
 /-! ### Simulating a run -/
 
 section Simulate
@@ -188,7 +201,7 @@ theorem simulateQ_runWith_sampler {P : PFunctor.{uA, 0}}
       runWith order s (Prover.simulate F p)
         (sampler l s (fun c => simulateQ F (draw c)))
   | .pure ⟨⟩, _, p, _ => by
-    erw [runWith_done, runWith_done]
+    rw [runWith_pure, runWith_pure]
     cases order <;> simp only [Schedule.seq, simulateQ_bind, simulateQ_pure] <;> rfl
   | .liftBind a rest, _, p, draw => by
     rw [Interaction.TwoParty.Lens.runWith_node, Interaction.TwoParty.Lens.runWith_node]

@@ -233,7 +233,7 @@ theorem Reduction.append_runOutcome
   intro full toFull draw
   simp only [Reduction.runOutcome, Verifier.run, Reduction.append]
   rw [plainSampler_append_eq]
-  erw [Prover.simulate_append]
+  rw [Prover.simulate_append]
   rw [run_appendSampler, bind_assoc]
   refine bind_congr fun o => ?_
   rcases o with ⟨tr₁, mid, ⟨⟩⟩
@@ -415,7 +415,7 @@ theorem OracleReduction.append_runOutcome
   intro full toFull draw
   simp only [OracleReduction.runOutcome, OracleVerifier.run_eq_decideWith, OracleReduction.append]
   rw [sampler_append_eq]
-  erw [Prover.simulate_append]
+  rw [Prover.simulate_append]
   rw [run_appendSampler, bind_assoc]
   refine bind_congr fun o => ?_
   rcases o with ⟨tr₁, mid, ⟨⟩⟩
