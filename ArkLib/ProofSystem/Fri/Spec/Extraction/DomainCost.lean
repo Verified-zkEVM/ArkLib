@@ -6,19 +6,27 @@ Authors: Alexander Hicks
 module
 
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.FullCost
+import Mathlib.Tactic.ComputeDegree
 
 /-!
 # FRI extraction budgets in the initial domain size
 
-This module bounds each coordinate of the FRI extractor's operation profile by a polynomial in
-the initial domain cardinality `N = 2 ^ n`. The bound holds for every folding schedule `s` and
-terminal degree bound `d` with `2 ^ (∑ j, (s j).val) * d.val ≤ 2 ^ n`. The price function
-`instructionCost` charges one unit in the coordinate of each declared instruction.
+This module bounds each coordinate of the FRI extractor's budget `extractorProfileBound` by a
+polynomial of degree at most four in the initial domain cardinality `N = 2 ^ n`. The bound holds
+for every folding schedule `s` and terminal degree bound `d` with
+`2 ^ (∑ j, (s j).val) * d.val ≤ 2 ^ n`, the domain condition of the FRI reduction. The price
+function `instructionCost` charges one unit in the coordinate of each declared instruction.
+
+The degree-four terms come from the scan. Each of its `N` positions may interpolate over a
+folding block of up to `N` nodes at cubic cost. Final interpolation contributes at most cubic
+terms. Because `extractorNodalProfileBound ≤ extractorProfileBound`, the same polynomials also
+bound the nodal budget.
 
 ## Main results
 
 * `extractorDomainPolynomial`: the polynomial for each resource kind.
-* `extractorProfileBound_le_domainEnvelope`: the profile is at most the polynomial evaluated
+* `natDegree_extractorDomainPolynomial_le`: each polynomial has degree at most four.
+* `extractorProfileBound_le_domainEnvelope`: the budget is at most the polynomial evaluated
   at `2 ^ n`.
 -/
 
@@ -205,7 +213,8 @@ private theorem initializationBound_le_domainEnvelope {n k : ℕ} (s : Fin (k + 
   rcases kind with kind | kind <;> cases kind <;>
     simp only [initializationBound, initializationDomainEnvelope] <;> omega
 
-/-- Per-kind polynomial in the initial domain cardinality for the FRI extraction program. -/
+/-- Per-kind polynomial in the initial domain cardinality `N` that bounds the FRI extractor's
+budget. Evaluate it with `extractorDomainEnvelope`. -/
 noncomputable def extractorDomainPolynomial : CostKind → Polynomial ℕ :=
   let x : Polynomial ℕ := Polynomial.X
   fun
@@ -223,7 +232,14 @@ noncomputable def extractorDomainPolynomial : CostKind → Polynomial ℕ :=
   | .inr .challengeRead => x
   | .inr .finalPolynomialRead => 1
 
-/-- Budget indexed only by the initial domain cardinality and the resource kind. -/
+/-- Each polynomial in `extractorDomainPolynomial` has degree at most four. -/
+theorem natDegree_extractorDomainPolynomial_le (kind : CostKind) :
+    (extractorDomainPolynomial kind).natDegree ≤ 4 := by
+  rcases kind with kind | kind <;> cases kind <;>
+    simp only [extractorDomainPolynomial] <;> compute_degree!
+
+/-- Budget indexed only by the initial domain cardinality `N` and the resource kind: the value
+of `extractorDomainPolynomial kind` at `N`. -/
 noncomputable def extractorDomainEnvelope (N : ℕ) (kind : CostKind) : ℕ :=
   (extractorDomainPolynomial kind).eval N
 
@@ -241,8 +257,8 @@ private theorem extractorDomainEnvelope_eq (N : ℕ) (kind : CostKind) :
       Sum.inr.injEq, reduceCtorEq, or_true, or_false, ite_true, ite_false] <;>
     ring
 
-/-- If `2 ^ (∑ j, (s j).val) * d.val ≤ 2 ^ n`, the coordinate `extractorProfileBound n s d kind`
-is at most `extractorDomainEnvelope (2 ^ n) kind`. -/
+/-- Under the FRI domain condition `2 ^ (∑ j, (s j).val) * d.val ≤ 2 ^ n`, each coordinate
+`extractorProfileBound n s d kind` is at most `extractorDomainEnvelope (2 ^ n) kind`. -/
 theorem extractorProfileBound_le_domainEnvelope {n k : ℕ} (s : Fin (k + 1) → ℕ+) (d : ℕ+)
     (hdom : 2 ^ (∑ j, (s j).val) * d.val ≤ 2 ^ n) :
     extractorProfileBound n s d ≤ extractorDomainEnvelope (2 ^ n) := by

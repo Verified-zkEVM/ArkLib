@@ -172,8 +172,8 @@ subtractions consume one `I` budget. The final polynomial consumes one `E(d)` pe
 only at the final round. `profile_extractProgram_apply_le` separately bounds every coefficient,
 node-cache, value-cache, and metadata coordinate by the explicit `extractorProfileBound` vector.
 Its transparent definition composes initialization, the complete scan, and final interpolation
-charged at the cubic Lagrange-basis cost. Final interpolation runs `Arithmetic.interpolateNodal`, which shares one nodal polynomial
-across the selected nodes. The tighter `extractorNodalProfileBound` charges that step by
+charged at the cubic Lagrange-basis cost. Final interpolation runs `Arithmetic.interpolateNodal`,
+which shares one nodal polynomial across the selected nodes. The tighter `extractorNodalProfileBound` charges that step by
 `nodalInterpolationProfileBound`, which is quadratic in `D`, in place of the cubic
 `interpolationProfileBound`. Below four nodes, the routine and its budget are those of
 `interpolate`. The scan keeps its own interpolation charges.
@@ -198,7 +198,7 @@ this distinction; semantic equality alone cannot transfer costs.
 Under the reduction's `D ≤ N` constraint, the
 [domain-size envelope](../../../ArkLib/ProofSystem/Fri/Spec/Extraction/DomainCost.lean) theorem
 `extractorProfileBound_le_domainEnvelope` bounds the schedule-specific profile by the polynomials
-in `extractorDomainPolynomial`. The size variable for those polynomials is the domain cardinality
+in `extractorDomainPolynomial`, each of degree at most four. The size variable for those polynomials is the domain cardinality
 `N = 2 ^ n`, rather than its logarithm. The bounds count declared instruction charges. A
 cryptographic polynomial-time or bit-runtime claim needs separate bounds on representation and
 execution.

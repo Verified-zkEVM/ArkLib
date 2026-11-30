@@ -186,10 +186,15 @@ open Fri.Spec.Extractor in
 example (N : ℕ) : extractorDomainEnvelope N (.inr .wordRead) = 2 * N ^ 2 + N := by
   simp [extractorDomainEnvelope, extractorDomainPolynomial]
 
-open Fri.Spec.Extractor in
-example (kind : CostKind) : (extractorDomainPolynomial kind).natDegree ≤ 4 := by
-  rcases kind with kind | kind <;> cases kind <;>
-    simp only [extractorDomainPolynomial] <;> compute_degree!
+/--
+info: 'Fri.Spec.Extractor.natDegree_extractorDomainPolynomial_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Spec.Extractor.natDegree_extractorDomainPolynomial_le
+
+/-! The degree bound of four is attained in the multiplication coordinate. Retained-word reads
+grow only quadratically. -/
 
 open Fri.Spec.Extractor in
 example : (extractorDomainPolynomial (.inl .mul)).natDegree = 4 := by
@@ -200,3 +205,10 @@ open Fri.Spec.Extractor in
 example : (extractorDomainPolynomial (.inr .wordRead)).natDegree = 2 := by
   simp only [extractorDomainPolynomial]
   compute_degree!
+
+/-! The envelope covers every schedule at once. At `N = 2 ^ 9` its addition coordinate is far
+above the budget of eight binary folds checked above. -/
+
+open Fri.Spec.Extractor in
+example : extractorDomainEnvelope (2 ^ 9) (.inl .add) = 688402989056 := by
+  norm_num [extractorDomainEnvelope, extractorDomainPolynomial]

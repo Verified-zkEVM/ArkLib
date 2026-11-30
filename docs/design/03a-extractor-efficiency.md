@@ -427,7 +427,11 @@ The `extractorProfileBound` vector also covers metadata ticks and reads of coeff
 caches. Under `D ≤ N`, the
 [domain-size envelope](../../ArkLib/ProofSystem/Fri/Spec/Extraction/DomainCost.lean) theorem
 `extractorProfileBound_le_domainEnvelope` bounds each coordinate of that vector by an explicit
-polynomial in `N`.
+polynomial in `N` of degree at most four. The same polynomials bound `extractorNodalProfileBound`.
+The degree-four terms come from the scan. Each of its `N` positions may interpolate over a
+folding block of up to `N` nodes at cubic cost. The polynomials cover every schedule at once,
+so for a fixed schedule they can be far from tight. In the example above with `N = 2^9`, the
+addition envelope is 688,402,989,056, against 17,267,968 for `extractorProfileBound`.
 
 The budget charges only the declared instructions. View construction, handler work beyond each
 instruction's price, and local computation stay outside the budget. Retained domain and word
