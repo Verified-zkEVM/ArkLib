@@ -194,7 +194,7 @@ then lifting on every run.
 
 ## Not covered
 
-- **Straight-line knowledge soundness.** The core's `Security/Knowledge.lean` has its own
+- **Straight-line knowledge soundness.** The core's `Security/KnowledgeSoundness.lean` has its own
   extraction interface. A transfer needs an extractor lens on that interface and is left for a
   follow-up.
 - **Oracle correspondence with legacy.** The oracle bridge in

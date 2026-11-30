@@ -14,7 +14,7 @@ at commit `8472a86f`) belonged to the old generic interaction layer, which has b
 `ArkLib/Interactive/` replaces it. The core removes open and closed claims: a verdict is a
 statement with concrete data, and oracle verifiers are passive, so they query oracles only in the
 final decision. `Composition.lean`, `StageChain.lean` and `Oracle/Routing.lean` hold its
-composition, and `Security/CompositionSoundness.lean` its composition soundness. The
+composition, and `Security/Composition/Soundness.lean` its composition soundness. The
 [migration list](interaction-layer/migration-list.md) maps every deleted module to its core
 counterpart or records why it was retired. The requirements below still apply; the old module
 names record how the old layer met them.

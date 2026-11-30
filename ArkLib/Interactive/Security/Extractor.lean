@@ -5,20 +5,21 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.Soundness
+public import ArkLib.Interactive.Security.Model
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 
 /-!
-# Extraction interfaces and knowledge soundness
+# Extractors
 
-An extraction interface specifies programs, their joint outcome/witness experiment and their
-adversary-access cost. Knowledge soundness requires that the experiment preserve the model's
-outcome marginal. The classical straight-line interface runs after acceptance, with the
-full transcript and separate ambient query logs, so it always preserves the outcome
-marginal. Its transcript-only subinterface ignores logs. The output witness an extractor receives
-is indexed by the transcript, and the games read it from the prover output at that transcript.
-An explicit failed extraction remains in the bad event; rejection and missing mass remain distinct.
-For general measurable spaces, the error is an upper bound on the outer measure of the bad event.
+An extraction interface (`ExtractionInterface`) specifies the extractor programs over an adversary
+model, their joint outcome and witness experiment, and their adversary-access cost.
+`KnowledgeSoundness.lean` states knowledge soundness over such an interface.
+
+The classical straight-line interface (`classicalStraightLine`) runs after acceptance, with the
+full transcript and separate ambient query logs, so it always preserves the outcome marginal. Its
+transcript-only subinterface (`classicalTranscriptOnly`) ignores logs. The output witness an
+extractor receives is indexed by the transcript, and the games read it from the prover output at
+that transcript.
 -/
 
 @[expose] public section
@@ -40,28 +41,6 @@ structure ExtractionInterface {S Obs : Type} [MeasurableSpace Obs]
   experiment : Ext → (stmt : S) → M.Adv stmt → Measure (Obs × Option (Witness stmt))
   /-- Expected adversary re-entry operations; straight-line extraction makes zero such calls. -/
   cost : Ext → (stmt : S) → M.Adv stmt → ℝ≥0∞
-
-/-- A named extractor preserves the run, meets its access budget and rarely misses a witness. -/
-def knowledgeSoundnessWith {S Obs Ctx : Type} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
-    (M : AdversaryModel S Obs) (input : StatementProblem S) (output : Problem T)
-    [∀ stmt, MeasurableSpace (input.Witness () stmt)]
-    (J : OutputJudgement Obs output)
-    (I : ExtractionInterface M (input.Witness ())) (E : I.Ext) (ε : ℝ≥0∞)
-    (budget : ℝ≥0∞ := 0) : Prop :=
-  ∀ stmt, input.admissible () stmt → ∀ adv : M.Adv stmt,
-    (I.experiment E stmt adv).map Prod.fst = M.outcome stmt adv ∧
-    I.cost E stmt adv ≤ budget ∧
-    I.experiment E stmt adv {z | J.valid z.1 ∧
-      ∀ wit ∈ z.2, ¬ input.rel () stmt wit} ≤ ε
-
-/-- One extractor must work for every adversary and admissible input. -/
-def knowledgeSoundness {S Obs Ctx : Type} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
-    (M : AdversaryModel S Obs) (input : StatementProblem S) (output : Problem T)
-    [∀ stmt, MeasurableSpace (input.Witness () stmt)]
-    (J : OutputJudgement Obs output)
-    (I : ExtractionInterface M (input.Witness ())) (ε : ℝ≥0∞)
-    (budget : ℝ≥0∞ := 0) : Prop :=
-  ∃ E : I.Ext, knowledgeSoundnessWith M input output J I E ε budget
 
 /-- The full interaction log and the separate decision log, with challenge entries filtered out. -/
 def Verifier.runWithLog {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}

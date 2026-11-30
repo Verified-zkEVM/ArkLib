@@ -47,12 +47,19 @@ home_page/            site assets and assembled website root
   `Readable.ViewTranscript`) store each move as a value of its own type, and the readable provers
   and verifiers are stated on them. `ArkLibTest/Interactive/Readable.lean` shows them in use.
   `Execution.lean` runs a verifier against an arbitrary prover and keeps rejection as a returned
-  verdict. `Composition.lean` appends verifiers, provers and oracle routes. `Security/` holds
-  completeness and soundness over adversary models, classical straight-line and transcript-only
-  extraction, and round-by-round soundness and knowledge on cursor prefixes;
-  `Security/Agreement.lean` transfers runs, logged runs and every security notion between two
-  oracle verifiers whose decisions and output maps agree, and along an equality of protocol
-  trees. `Legacy/` embeds legacy protocol specifications
+  verdict. `Composition.lean` appends verifiers, provers and oracle routes. `Security/` has one
+  file per security notion. `Model.lean` defines adversary models and the classical experiment.
+  `Completeness.lean` states completeness of a reduction or an oracle reduction, and
+  `Soundness.lean` states soundness of a verifier. `Extractor.lean` defines the extraction
+  interfaces, and `KnowledgeSoundness.lean` states knowledge soundness of a verifier with an
+  extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`), round-by-round soundness and
+  knowledge soundness, and measured extraction.
+  `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
+  budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
+  soundness, and `Composition/` holds the composition theorems for soundness and round-by-round
+  knowledge soundness. `Security/Agreement.lean` transfers runs, logged runs and every security
+  notion between two oracle verifiers whose decisions and output maps agree, and along an
+  equality of protocol trees. `Legacy/` embeds legacy protocol specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
@@ -839,14 +846,14 @@ home_page/            site assets and assembled website root
   These facts do not certify host computation time or operational identity with arbitrary code.
   The legacy `RealizesExtractor` identifies the same extractor's monadic result with that run;
   `knowledgeSoundnessWithResources` adds its game and raw count profile `Kind → ℕ`.
-  In the interaction core, `Interactive/Security/MeasuredExtraction.lean` defines
+  In the interaction core, `Interactive/Security/RoundByRound/MeasuredExtraction.lean` defines
   `stageMap`, per-node `MeasuredStages` and `BudgetAtMost`. Generic stages remain weighted;
   `MeasuredKnowledgeStateFunction Kind` and legacy count contracts require `[Finite Kind]` and
   standard profiles `Kind → ℕ`. Pricing coordinates is a separate justified valuation step.
   `MeasuredStages.programAlong` composes the stage programs along a completed transcript and
   returns the same extracted witness, and `programAlong_budget_le` bounds its budget by the
   root bound, the step bounds along the transcript and the leaf bound.
-  `Interactive/Security/StateRestorationBudget.lean` supplies the
+  `Interactive/Security/StateRestoration/Budget.lean` supplies the
   [role-specific resource contract](../design/03a-extractor-efficiency.md#state-restoration-resource-contract),
   including the identity, for every adversary witness, between the composed stage program and
   the extracted input witness. The

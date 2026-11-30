@@ -5,7 +5,9 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.RoundByRound
+public import ArkLib.Interactive.Security.RoundByRound.Soundness
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
+public import ArkLib.Interactive.Security.Completeness
 
 /-!
 # Lifting reductions into a larger context

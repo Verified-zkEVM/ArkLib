@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Interval
-public import ArkLib.Interactive.Security.Implications
+public import ArkLib.Interactive.Security.Implications.RoundByRound
 
 /-! # Sumcheck verification over indexed domains
 

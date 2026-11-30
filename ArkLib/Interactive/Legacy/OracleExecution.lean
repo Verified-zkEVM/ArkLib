@@ -792,7 +792,7 @@ omit [∀ t, Inhabited (oSpec.Range t)] Oₛᵢ Oₛₒ in
 /-- The transported embedded oracle prover is the embedded plain prover of the same legacy
 prover, started on the input statement paired with its oracle data. -/
 theorem toPlainFrom_embedOracleProver {WitIn WitOut : Type}
-    (P : OracleProver oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
+    (P : _root_.OracleProver oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :
     toPlainFrom .focal 0 n (Nat.zero_add n) (embedOracleProver P stmt oStmt wit) =
       embedProver P (stmt, oStmt) wit :=
@@ -821,7 +821,7 @@ omit [∀ t, Inhabited (oSpec.Range t)] in
 /-- For the embedded honest oracle prover with pure challenge slots, the two schedules give the
 same oracle outcome. -/
 theorem oracleObserveWith_focalFirst_eq [∀ t, Inhabited (oSpec.Range t)] {WitIn WitOut : Type}
-    (P : OracleProver oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
+    (P : _root_.OracleProver oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (hP : PureChallengeSlots P)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :

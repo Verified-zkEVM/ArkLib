@@ -97,7 +97,7 @@ challenge can be deterministically `!x` without changing shape. The [adaptive ex
 checks this case, and the [adaptive bound test][adaptive-sound] applies
 `prEvent_runPrefixChallenges_soundness` to the same run with zero node errors.
 
-The shared interface in `Security/RoundByRound.lean` uses `PrefixChallengePrograms`, indexed by
+The shared interface in `Security/RoundByRound/Prefix.lean` uses `PrefixChallengePrograms`, indexed by
 the structural spine **and the full history**, and retains every erased challenge and oracle
 message in `PartialTranscriptAt`.
 At a sender, the passive continuation observes the sent value. At a receiver, the draw at that

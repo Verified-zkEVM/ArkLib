@@ -1449,16 +1449,16 @@ counterpart of the guarantee-transport obligation in Section 6.4: in the legacy 
 message type imposes the promise on every prover, while here it must be stated.
 
 **Security notions.** Round-by-round soundness and knowledge
-(`Interactive/Security/RoundByRound.lean`) are stated over every prefix of the tree,
+(`Interactive/Security/RoundByRound/`) are stated over every prefix of the tree,
 including prefixes that an honest run reaches with probability zero. Each local bound fixes a
 prefix and then draws one challenge; the draw may depend on the whole earlier history.
-`Interactive/Security/Implications.lean` proves that round-by-round soundness implies
+`Interactive/Security/Implications/RoundByRound.lean` proves that round-by-round soundness implies
 soundness, with error the supremum over shape paths of the sum of the challenge-node errors along
 the path. Knowledge uses a `KnowledgeStateFunction` with named backward witness maps, the
 analogue of the legacy `KnowledgeStateFunction`, which generalizes WARP's knowledge-state
 formulation [BCFW25] (Section 3.2).
-`Interactive/Security/KnowledgeComposition.lean` composes these bounds across a
-deterministic middle claim. `Interactive/Security/StateRestoration.lean` states
+`Interactive/Security/Composition/RoundByRoundKnowledge.lean` composes these bounds across a
+deterministic middle claim. `Interactive/Security/StateRestoration/KnowledgeSoundness.lean` states
 `Interactive.StateRestoration.stateRestoration_knowledge_soundness` for one specified game:
 fixed-round public-coin protocols with salts, run against a cached random oracle with
 restoration. Its premises are local bounds for the knowledge state function, an explicit map

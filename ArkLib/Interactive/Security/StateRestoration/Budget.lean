@@ -5,9 +5,9 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.StateRestoration
+public import ArkLib.Interactive.Security.StateRestoration.KnowledgeSoundness
 public import VCVio.OracleComp.QueryTracking.CostModel.Simulation
-public import ArkLib.Interactive.Security.MeasuredExtraction
+public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 
 /-!
 # Per-round errors in the state-restoration experiment
@@ -23,7 +23,8 @@ The verification games therefore have knowledge error at most `Q * max + sum` fo
 adversary program with at most `Q` queries (`stateRestoration_knowledge_soundness_nonuniform`,
 `stateRestoration_oracle_knowledge_soundness_nonuniform`). The `_privateCoins` forms average this
 bound over private coins whose sampler may fail; every fixed-coin adversary has the same query
-bound `Q`. The uniform theorems in `StateRestoration` give `(Q + rounds.length) * error` instead.
+bound `Q`. The uniform theorems in `StateRestoration/KnowledgeSoundness.lean` give
+`(Q + rounds.length) * error` instead.
 
 ## Measured extraction
 

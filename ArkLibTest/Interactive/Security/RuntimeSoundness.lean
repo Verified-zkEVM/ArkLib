@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.Security.CompositionSoundness
+import ArkLib.Interactive.Security.Composition.Soundness
 import ArkLibTest.Interactive.Support
 import ArkLibTest.Interactive.Oracle.HiddenBitFixture
 import VCVio.OracleComp.EvalDist.AnswerMeasure

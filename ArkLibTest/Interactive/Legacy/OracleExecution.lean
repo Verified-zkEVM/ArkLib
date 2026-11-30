@@ -78,7 +78,7 @@ def copyVerifier : _root_.OracleVerifier []ₒ Nat InStmt Nat OutCopy twoWay whe
 differ from the verifier's outputs. -/
 def counterProver {ιₛₒ : Type} (OStmtOut : ιₛₒ → Type)
     [∀ i, OracleInterface (OStmtOut i)] (out : Nat → ∀ i, OStmtOut i) :
-    OracleProver []ₒ Nat InStmt Nat Nat OStmtOut Nat twoWay where
+    _root_.OracleProver []ₒ Nat InStmt Nat Nat OStmtOut Nat twoWay where
   PrvState _ := Nat
   input sw := sw.1.1 + (show Nat from sw.1.2 ()) + sw.2
   sendMessage

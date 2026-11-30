@@ -553,7 +553,7 @@ These four source rows are in `ArkLibTest/Interactive/Oracle/Security/Soundness.
 The exact parent dispositions, including freshness and failure scope, are in
 [soundness-implication-disposition.md](soundness-implication-disposition.md).
 
-| Exact source | Exact target in `ArkLib/Interactive/Security/Implications.lean` | Status |
+| Exact source | Exact target in `ArkLib/Interactive/Security/Implications/RoundByRound.lean` | Status |
 |---|---|---|
 | #3, L57 `executeStrategies_soundness` | `OracleVerifier.soundness_of_rbrSoundness` | premise-required (P1/P2), row T3 of the parent disposition |
 | #4, L58 `executeStrategies_soundness_uniform` | `OracleVerifier.soundness_of_rbrSoundness_uniform` | premise-required (P1/P2), row T4 of the parent disposition |
@@ -674,7 +674,7 @@ The parent interfaces add no restriction beyond the policy's data in `Type`:
 
 | New API | Parent interface | Universes |
 |---|---|---|
-| `OracleVerifier.runWithLog_eq_of_decide_eq` | `OracleVerifier.runWithLog` in `Security/Knowledge.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
+| `OracleVerifier.runWithLog_eq_of_decide_eq` | `OracleVerifier.runWithLog` in `Security/Extractor.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
 | `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interactive/Oracle/Verifier.lean` | Ambient and output indices, output statements, oracle data and queries lie in `Type`. |
 | Extraction and classical security laws | `classicalModel`, `extractionGame`, `classicalStraightLine`, `validAcceptance` and the RBR wrappers | Probability computations return values in `Type`, including output statements, output indices and extracted witnesses. Adversaries keep the model's universe. |
 

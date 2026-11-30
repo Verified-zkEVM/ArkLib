@@ -5,8 +5,9 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Composition
-import ArkLib.Interactive.Security.Knowledge
-import ArkLib.Interactive.Security.RoundByRound
+import ArkLib.Interactive.Security.KnowledgeSoundness
+import ArkLib.Interactive.Security.RoundByRound.Soundness
+import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 
 /-!
 # The universe policy of record D2

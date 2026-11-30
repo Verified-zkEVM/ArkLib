@@ -60,7 +60,7 @@ def sharedVerifier : _root_.OracleVerifier shared Nat InStmt Nat OutCopy twoWay 
     outputInterface_heq := fun b => by cases b <;> rfl }
 
 /-- A legacy oracle prover that adds a shared-oracle answer to its first message. -/
-def sharedProver : OracleProver shared Nat InStmt Nat Nat OutCopy Nat twoWay where
+def sharedProver : _root_.OracleProver shared Nat InStmt Nat Nat OutCopy Nat twoWay where
   PrvState _ := Nat
   input sw := sw.1.1 + (show Nat from sw.1.2 ()) + sw.2
   sendMessage

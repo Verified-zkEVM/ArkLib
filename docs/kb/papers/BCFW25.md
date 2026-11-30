@@ -12,7 +12,7 @@ related_concepts:
 related_modules:
   - ArkLib/Data/CodingTheory/ExtensionCodes.lean
   - ArkLib/OracleReduction/Security/RoundByRound.lean
-  - ArkLib/Interactive/Security/RoundByRound.lean
+  - ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean
 ---
 
 # BCFW25
@@ -52,9 +52,9 @@ scheme or its compiler theorem has been formalized.
 - [Legacy security](../../../ArkLib/OracleReduction/Security/RoundByRound.lean): `WitMid`,
   `extractMid`, `KnowledgeStateFunction`, and the fixed-prefix `rbrKnowledgeSoundness`.
   #1421 deleted the averaged variant.
-- [Interaction-layer round-by-round security](../../../ArkLib/Interactive/Security/RoundByRound.lean):
+- [Interaction-layer round-by-round security](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean):
   `KnowledgeStateFunction` and `rbrKnowledgeSoundness`, with witness carriers that read the whole
-  prefix. The [state-restoration module](../../../ArkLib/Interactive/Security/StateRestoration.lean)
+  prefix. The [state-restoration module](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean)
   cites Theorem B.4 and Construction B.5; see the
   [correspondence note](../audits/interaction-state-restoration-correspondence.md).
 - [`ArkLib/Data/CodingTheory/ExtensionCodes.lean`](../../../ArkLib/Data/CodingTheory/ExtensionCodes.lean)

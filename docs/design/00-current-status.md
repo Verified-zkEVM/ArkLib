@@ -128,11 +128,11 @@ core counterpart or records why it was retired.
 | Finite heterogeneous stage chains | `StageChain` | #1477 |
 | Logged execution, queries by move, routing and sent oracle messages | `Oracle/LoggedExecution`, `Oracle/QueriesByMove`, `Oracle/QueriesByMoveLaws`, `Oracle/Routing`, `Oracle/SentOracles` | #1475, #1567 |
 | Weighted cost of routed programs | `Oracle/Cost` | #1476 |
-| Completeness, soundness, round-by-round security and extraction interfaces | `Security/Completeness`, `Security/Soundness`, `Security/RoundByRound`, `Security/Knowledge` | #1473 |
-| Composition soundness | `Security/CompositionSoundness` | #1485 |
-| Round-by-round soundness implies soundness | `Security/Implications` | #1486 |
-| Knowledge composition and measured extraction | `Security/KnowledgeComposition`, `Security/KnowledgeComposition/Extraction`, `Security/MeasuredExtraction` | #1482 |
-| State restoration with per-round errors | `Security/StateRestoration`, `Security/StateRestorationBudget` | #1483 |
+| Completeness, soundness, round-by-round security and extraction interfaces | `Security/Model`, `Security/Completeness`, `Security/Soundness`, `Security/Extractor`, `Security/KnowledgeSoundness`, `Security/RoundByRound/Prefix`, `Security/RoundByRound/Soundness`, `Security/RoundByRound/KnowledgeSoundness` | #1473 |
+| Composition soundness | `Security/Composition/Soundness` | #1485 |
+| Round-by-round soundness implies soundness | `Security/Implications/RoundByRound` | #1486 |
+| Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
+| State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484 |
 | Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
 | Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
@@ -217,7 +217,7 @@ challenge draws, and every bundle query happens in the final decision. The old l
 verifier queries during the interaction. The [migration list](interaction-layer/migration-list.md)
 records which of its results needed this premise and which mechanisms were retired.
 
-`Security/CompositionSoundness.lean` splits an arbitrary strategy on an appended interaction at the
+`Security/Composition/Soundness.lean` splits an arbitrary strategy on an appended interaction at the
 seam into its prefix and the actual suffix strategy that the prefix returns, with its private
 memory and effects. The uniform bounds (`Verifier.append_soundness`,
 `OracleVerifier.append_soundness_ae`) are `ε₁ + δ + ε₂`: `ε₁` bounds reaching a good boundary,
@@ -227,7 +227,7 @@ The runtime results transport a bound on the resumed success to a persistent `Or
 These bounds concern unconditioned successful-output mass; they need neither losslessness nor
 commuting effects.
 
-**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Knowledge.lean` records the
+**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records the
 prover's ambient queries and every query of the decision, and forgetting both logs gives
 `OracleVerifier.run` exactly. `Oracle/QueriesByMove.lean` records the queries of a run move by
 move, and `Oracle/QueriesByMoveLaws.lean` proves that erasing the entries gives the aggregate logs.
@@ -306,7 +306,7 @@ results; coin sampling interleaved with oracle queries is not covered. No protoc
 `ArkLib/ProofSystem/` instantiates the interaction-layer knowledge or state-restoration
 certificates yet; their clients are the acceptance examples. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
-`Security/RoundByRound.lean` records. The [design roadmap](05-roadmap.md) lists this work.
+`Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 
 ## Legacy oracle-reduction layer
 

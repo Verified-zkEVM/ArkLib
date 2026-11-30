@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.KnowledgeComposition.Extraction
+public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
 
 /-!
 # Composing round-by-round knowledge bounds

@@ -5,7 +5,8 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Oracle.SentOracles
-import ArkLib.Interactive.Security.RoundByRound
+import ArkLib.Interactive.Security.RoundByRound.Soundness
+import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 
 /-! Partial transcripts. A partial transcript is a structural cursor spine decorated with full
 moves, `PartialTranscriptAt oracleSig sp`. Hidden oracle messages stay in it, while the spine

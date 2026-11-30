@@ -73,6 +73,6 @@ also holds the migration plan.
   layer proves composition from a suffix bound averaged over the actual distribution of the
   boundary, which includes the ambient state the prefix leaves
   (`Verifier.append_soundness_weighted_ae` and `OracleVerifier.append_soundness_weighted_ae`, in
-  `Interactive/Security/CompositionSoundness.lean`). Its runtime results
+  `Interactive/Security/Composition/Soundness.lean`). Its runtime results
   (`OracleVerifier.append_soundness_runtime`) transport such a bound to a run inside one
   persistent `OracleRuntime`. The client must prove the averaged suffix bound.

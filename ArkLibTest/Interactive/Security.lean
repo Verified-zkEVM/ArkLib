@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.Security.RoundByRound
+import ArkLib.Interactive.Security.RoundByRound.Soundness
+import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
+import ArkLib.Interactive.Security.Completeness
+import ArkLib.Interactive.Security.KnowledgeSoundness
 import ArkLibTest.Interactive.Oracle
 import VCVio.OracleComp.Constructions.SampleableType.Measure
 

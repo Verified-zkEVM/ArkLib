@@ -2,8 +2,8 @@
 
 This note compares the interaction layer's state-restoration theorems with WARP and with the
 legacy oracle-reduction layer. The theorems are in
-[`Security/StateRestoration`](../../../ArkLib/Interactive/Security/StateRestoration.lean) and
-[`Security/StateRestorationBudget`](../../../ArkLib/Interactive/Security/StateRestorationBudget.lean).
+[`Security/StateRestoration/KnowledgeSoundness`](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean) and
+[`Security/StateRestoration/Budget`](../../../ArkLib/Interactive/Security/StateRestoration/Budget.lean).
 The maintainer has not reviewed their design, and it may change. The
 [state-restoration disposition record](../../design/interaction-layer/state-restoration-disposition.md)
 maps every declaration of the deleted first implementation to its counterpart on `main`, and

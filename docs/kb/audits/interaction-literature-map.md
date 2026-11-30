@@ -75,13 +75,13 @@ names A.5. The fixed-prefix API was added in commit `5cfd3e8a4` as the ABF26 spl
 generalized extractor structure appears in `06a6e4d70`. The structural match to WARP is verified;
 these facts alone do not prove which paper historically motivated that earlier commit. On `main`,
 the interaction layer's
-[`KnowledgeStateFunction`](../../../ArkLib/Interactive/Security/RoundByRound.lean) cites BCFW25
+[`KnowledgeStateFunction`](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean) cites BCFW25
 Definitions 4.1–4.2 and ABF26 Appendix A.1 instead.
 
 The table compares the literature contract with the legacy definitions in
 [`OracleReduction/Security/RoundByRound`](../../../ArkLib/OracleReduction/Security/RoundByRound.lean)
 and the interaction-layer definitions in
-[`Interactive/Security/RoundByRound`](../../../ArkLib/Interactive/Security/RoundByRound.lean),
+[`Interactive/Security/RoundByRound`](../../../ArkLib/Interactive/Security/RoundByRound/Soundness.lean),
 both on `main`.
 
 | Clause | Literature-shaped contract | Legacy layer | Interaction layer |

@@ -636,7 +636,7 @@ commitment is therefore an encoding map, a proximity reduction, and BCS on the v
    describe an honest opening but not an adversary. The security content (binding, straight-line
    extraction from the query trace, state-restoration soundness) is a theorem relating the
    compiled run to the ideal run, not a field type. The current draft of state-restoration
-   soundness, `ArkLib/Interactive/Security/StateRestoration.lean`, has not been reviewed and may
+   soundness, `ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean`, has not been reviewed and may
    change.
 3. By the test above, the handler varies across uses (ideal read, recording, checked opening) and
    the data's semantics does not. `decide` is already generic in its handler through `simulateQ`,

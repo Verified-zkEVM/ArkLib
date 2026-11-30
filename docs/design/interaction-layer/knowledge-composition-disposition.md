@@ -82,7 +82,7 @@ its execution equations, which are listed separately.
 
 ## Full-prefix challenge schedules
 
-`Security/RoundByRound.lean` supplies the shared `PrefixDraw`, `PrefixChallengePrograms`,
+`Security/RoundByRound/Prefix.lean` supplies the shared `PrefixDraw`, `PrefixChallengePrograms`,
 `prefixSampleAt` and `prefixSampler` interfaces. `BoundedAt`, `LocallyBounded`,
 `rbrKnowledgeSoundness` and the plain verifier wrapper draw at `sp`, its receiver proof and its
 full `history`; the local error uses those same indices. Every compatible history is quantified,

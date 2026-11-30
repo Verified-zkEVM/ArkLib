@@ -6,8 +6,9 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Legacy.Execution
-public import ArkLib.Interactive.Security.Knowledge
-public import ArkLib.Interactive.Security.RoundByRound
+public import ArkLib.Interactive.Security.KnowledgeSoundness
+public import ArkLib.Interactive.Security.RoundByRound.Soundness
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.OracleReduction.Security.GuardedSoundness
 public import ArkLib.OracleReduction.Security.Implications
 

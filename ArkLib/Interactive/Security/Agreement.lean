@@ -5,7 +5,10 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.RoundByRound
+public import ArkLib.Interactive.Security.RoundByRound.Soundness
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
+public import ArkLib.Interactive.Security.KnowledgeSoundness
+public import ArkLib.Interactive.Security.Completeness
 
 /-!
 # Agreeing oracle verifiers
@@ -98,7 +101,7 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol
 
 /-- Verifiers whose decisions on every completed run are the same program, and whose output data
 agree, have equal logged runs: the same outcome, prover log and decision log before
-routing. `OracleVerifier.runWithLog` in `Security/Knowledge.lean` requires small input
+routing. `OracleVerifier.runWithLog` in `Security/Extractor.lean` requires small input
 indices and input queries because its full decision log is a run output. -/
 theorem runWithLog_eq_of_decide_eq {s : OracleProtocol}
     {T : Path s → Type} {outputs : Path s → OracleBundle}

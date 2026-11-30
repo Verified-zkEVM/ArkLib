@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.Security.StateRestoration
+import ArkLib.Interactive.Security.StateRestoration.KnowledgeSoundness
 import ArkLibTest.Interactive.Oracle
 import ArkLibTest.Interactive.Support
 import VCVio.OracleComp.Constructions.SampleableType.Measure

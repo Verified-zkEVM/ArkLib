@@ -11,7 +11,7 @@ related_concepts:
   - interactive-oracle-proofs
 related_modules:
   - ArkLib/Interactive/Protocol.lean
-  - ArkLib/Interactive/Security/CompositionSoundness.lean
+  - ArkLib/Interactive/Security/Composition/Soundness.lean
   - ArkLib/OracleReduction/Security/RoundByRound.lean
   - ArkLib/ProofSystem/Sumcheck/Soundness.lean
 ---
@@ -42,7 +42,7 @@ source definitions, implemented results, proposed bridges and unanswered design 
 ## Main ArkLib Touchpoints
 
 - [Native interaction protocols](../../../ArkLib/Interactive/Protocol.lean) and the runtime
-  results of [composition soundness](../../../ArkLib/Interactive/Security/CompositionSoundness.lean)
+  results of [composition soundness](../../../ArkLib/Interactive/Security/Composition/Soundness.lean)
   supply execution and reduction semantics, including persistent oracle state.
 - [Sumcheck soundness](../../../ArkLib/ProofSystem/Sumcheck/Soundness.lean) is an
   ordinary-security client, not yet a formalization of the book's whole security pipeline.
@@ -52,7 +52,7 @@ source definitions, implemented results, proposed bridges and unanswered design 
 - [Legacy transcript-tree extraction](../../../ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean)
   contains reusable mathematical composition results, distinct from an efficient tree-finding
   algorithm with black-box prover access.
-- The [state-restoration module](../../../ArkLib/Interactive/Security/StateRestoration.lean)
+- The [state-restoration module](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean)
   cites Definitions 23.2.1 and 23.2.3 and Theorem 31.3.1 for fixed-round protocols; see the
   [correspondence note](../audits/interaction-state-restoration-correspondence.md).
 - The [design roadmap](../../design/05-roadmap.md) lists the remaining interaction-layer work.

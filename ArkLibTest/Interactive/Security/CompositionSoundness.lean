@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.Security.CompositionSoundness
+import ArkLib.Interactive.Security.Composition.Soundness
 import VCVio.OracleComp.Constructions.SampleableType
 import VCVio.OracleComp.EvalDist.Measure
 import VCVio.OracleComp.Constructions.SampleableType.Measure

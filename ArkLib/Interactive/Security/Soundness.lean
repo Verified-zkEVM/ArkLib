@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.Completeness
+public import ArkLib.Interactive.Security.Model
 
 /-!
 # Soundness
@@ -224,5 +224,118 @@ theorem OracleVerifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type}
   intro p
   rw [prEvent_eq_evalDist_of_discrete]
   rfl
+
+/-! ### Valid acceptance at a completed transcript
+
+The round-by-round notions judge a completed transcript by whether the verifier may accept it with
+a valid output. `Verifier.validAcceptance` and `OracleVerifier.validAcceptance` state this event
+for the classical stateful interpretation of the ambient oracles. -/
+
+open Interaction Interaction.TwoParty.Lens MeasureTheory
+
+/-- Valid plain acceptance from some ambient state at the fixed complete transcript.
+Leaf obligations therefore cover state changes made during the interaction. The event is a
+predicate on the output statement type at the transcript's shape path. -/
+def Verifier.validAcceptance {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
+    {T : Path s → Type} (V : Verifier ambient s S T)
+    (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : S) (tr : Transcript plainSig s)
+    (event : T tr.path → Prop) : Prop :=
+  letI : MeasurableSpace (Option (T tr.path)) := ⊤
+  ∃ state : σ, 0 < 𝒟[((simulateQ impl
+    (V.decide stmt (Transcript.path tr) (toPlainView s tr)).run).run' state :
+      ProbComp (Option (T tr.path)))] {v | ∃ t, v = some t ∧ event t}
+
+/-- Positive acceptance is a supported accepted result, including its final ambient state. -/
+theorem Verifier.validAcceptance_iff_support {ι σ : Type} {S : Type}
+    {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type} (V : Verifier ambient s S T)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (stmt : S) (tr : Transcript plainSig s)
+    (langOut : T tr.path → Prop) :
+    V.validAcceptance impl stmt tr langOut ↔
+      ∃ state t final, (some t, final) ∈ support
+        ((simulateQ impl (V.decide stmt tr.path
+          (toPlainView s tr)).run).run state) ∧ langOut t := by
+  let : MeasurableSpace (Option (T tr.path)) := ⊤
+  unfold Verifier.validAcceptance
+  simp only [← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff,
+    StateT.run'_eq, _root_.support_map, Set.mem_image]
+  constructor
+  · rintro ⟨state, v, ⟨⟨result, final⟩, hr, rfl⟩, t, rfl, ht⟩
+    exact ⟨state, t, final, hr, ht⟩
+  · rintro ⟨state, t, final, hr, ht⟩
+    exact ⟨state, some t, ⟨(some t, final), hr, rfl⟩, t, rfl, ht⟩
+
+/-- Classical acceptance quantifies over the possible ambient states at the end of the run. -/
+theorem Verifier.validAcceptance_iff_validAcceptanceUsing {ι σ : Type} {S : Type}
+    {ambient : OracleSpec ι} {s : Protocol}
+    {T : Path s → Type} (V : Verifier ambient s S T)
+    (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : S) (tr : Transcript plainSig s)
+    (event : (p : Path s) → T p → Prop) :
+    V.validAcceptance impl stmt tr (event tr.path) ↔
+      ∃ state : σ, V.validAcceptanceUsing impl (fun x => x.run' state)
+        event stmt tr := by
+  unfold Verifier.validAcceptance Verifier.validAcceptanceUsing
+  dsimp only
+  let : MeasurableSpace (Option (T tr.path)) := ⊤
+  exact exists_congr fun state => by rw [prEvent_eq_evalDist_of_discrete]
+
+namespace OracleVerifier
+variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
+  {T : Path s → Type} {inputs : OracleBundle}
+  {outputs : Path s → OracleBundle}
+
+/-- Oracle acceptance from a possible ambient state at the end of the run, with actual input and
+path oracle messages. The event is a predicate on the output statement and oracle data at the
+transcript's shape path. -/
+def validAcceptance (V : OracleVerifier ambient s S T inputs outputs)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (stmt : S × inputs.Data) (tr : Transcript oracleSig s)
+    (event : OracleVerifier.Output T outputs tr.path → Prop) : Prop :=
+  let p := Transcript.path tr
+  let view := toView s tr
+  let pathData : (pathBundle inputs s p).Data := (stmt.2, oracleMessages s tr)
+  letI : MeasurableSpace (Option (T p)) := ⊤
+  let handler : QueryImpl (ambient + (pathBundle inputs s p).spec)
+      (StateT σ ProbComp) := QueryImpl.addLift impl
+        ((pathBundle inputs s p).answer pathData)
+  ∃ state : σ, 0 < 𝒟[(simulateQ handler (V.decide stmt.1 p view).run).run' state]
+      {v | ∃ t, v = some t ∧ event (t, (V.outputMap stmt.1 p view).f pathData)}
+
+/-- Positive oracle acceptance has a supported accepted result and a final ambient state. -/
+theorem validAcceptance_iff_support (V : OracleVerifier ambient s S T inputs outputs)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (stmt : S × inputs.Data) (tr : Transcript oracleSig s)
+    (langOut : OracleVerifier.Output T outputs tr.path → Prop) :
+    V.validAcceptance impl stmt tr langOut ↔
+      ∃ state t final, (some t, final) ∈ support
+        ((simulateQ impl (V.decideWith stmt.1 tr.path
+          (toView s tr) (stmt.2, oracleMessages s tr))).run state) ∧
+        langOut (t, (V.outputMap stmt.1 tr.path (toView s tr)).f
+          (stmt.2, oracleMessages s tr)) := by
+  let : MeasurableSpace (Option (T tr.path)) := ⊤
+  simp only [validAcceptance, OracleVerifier.simulateQ_decideWith,
+    ← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff,
+    StateT.run'_eq, _root_.support_map, Set.mem_image]
+  constructor
+  · rintro ⟨state, v, ⟨⟨result, final⟩, hr, rfl⟩, t, rfl, ht⟩
+    exact ⟨state, t, final, hr, ht⟩
+  · rintro ⟨state, t, final, hr, ht⟩
+    exact ⟨state, some t, ⟨(some t, final), hr, rfl⟩, t, rfl, ht⟩
+
+/-- Classical acceptance quantifies over the possible ambient states at the end of the run. -/
+theorem validAcceptance_iff_validAcceptanceUsing
+    (V : OracleVerifier ambient s S T inputs outputs)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (stmt : S × inputs.Data) (tr : Transcript oracleSig s)
+    (event : (p : Path s) → OracleVerifier.Output T outputs p → Prop) :
+    V.validAcceptance impl stmt tr (event tr.path) ↔
+      ∃ state : σ, V.validAcceptanceUsing impl (fun x => x.run' state)
+        event stmt tr := by
+  unfold validAcceptance validAcceptanceUsing
+  dsimp only
+  let : MeasurableSpace (Option (T tr.path)) := ⊤
+  exact exists_congr fun state => by rw [prEvent_eq_evalDist_of_discrete]
+
+end OracleVerifier
 
 end Interactive

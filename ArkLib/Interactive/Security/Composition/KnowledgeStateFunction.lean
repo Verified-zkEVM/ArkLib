@@ -6,7 +6,8 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Composition
-public import ArkLib.Interactive.Security.RoundByRound
+public import ArkLib.Interactive.Security.RoundByRound.Soundness
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 
 /-!
 # Composing knowledge state functions
@@ -24,12 +25,11 @@ every receiver prefix (`KnowledgeStateFunction.LocallyBounded`), which is exactl
 
 A bad challenge of knowledge extraction (`BadChallengeFrom`, `BadChallengeAlong`, and the local
 `badChallenge`), an escape (`EscapeAlong`) and a flip (`ReceiverPrefix.Flips`) in
-`Implications.lean` are the same kind of event: a receiver move such that the state is false at
-the full prefix before the move and true at the prefix after it. A flip is this event at one
-receiver prefix and one move. An escape is this event at some receiver move of a completed
+`Implications/RoundByRound.lean` are the same kind of event: a receiver move such that the state is
+false at the full prefix before the move and true at the prefix after it. A flip is this event at
+one receiver prefix and one move. An escape is this event at some receiver move of a completed
 transcript. A bad challenge is this event along a transcript for a knowledge state function,
-evaluated at each prefix on the witness that extraction computes backwards from the output
-witness.
+evaluated at each prefix on the witness that extraction computes backwards from the output witness.
 
 `KnowledgeStateFunction.append` composes a state function on a prefix protocol with a family of
 state functions on the suffixes, one for each completed prefix transcript, so suffix witness

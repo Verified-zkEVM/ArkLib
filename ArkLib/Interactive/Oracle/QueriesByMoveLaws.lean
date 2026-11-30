@@ -16,7 +16,7 @@ querier and the queries made there. This file shows that these queries by move f
 existing logged runs. Forgetting the move boundaries gives `runWithLog`, and forgetting all logs
 gives `run`. The same holds for the ambient queries by move, for a run with a separate prover
 setup entry, and under any lawful interpreter. These laws mention `runWithLog`, which
-`Security/Knowledge.lean` defines. Both runners execute through `OracleVerifier.executeWith`, so
+`Security/Extractor.lean` defines. Both runners execute through `OracleVerifier.executeWith`, so
 the projection laws combine `runWithQueriesByMove_toLog` with `runWithLog_eq`.
 -/
 

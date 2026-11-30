@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.Knowledge
+public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import VCVio.OracleComp.Runtime
 
 /-!
