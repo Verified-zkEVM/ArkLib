@@ -137,7 +137,7 @@ theorem treeSpecialSoundWith_of_isEmpty_challengeIdx [IsEmpty pSpec.ChallengeIdx
   tree's unique transcript witnesses CWSS. Any coordinate-wise structure `D` works, since
   `IsStructured` is vacuous with no challenge rounds. -/
 theorem coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx [IsEmpty pSpec.ChallengeIdx]
-    (D : CWSSStructure pSpec) (V : Verifier oSpec StmtIn StmtOut pSpec)
+    (D : BlockCWSSStructure pSpec) (V : Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (e : StmtIn → FullTranscript pSpec → WitIn)
     (h : ∀ stmtIn tr,
@@ -166,7 +166,7 @@ variable {ι : Type} {oSpec : OracleSpec ι}
   on the combined `(StmtIn × ∀ i, OStmtIn i)` statement: the transcript-level extractor `e` on the
   tree's unique transcript witnesses CWSS, witnessing-agnostically. -/
 theorem coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx [IsEmpty pSpec.ChallengeIdx]
-    (D : CWSSStructure pSpec)
+    (D : BlockCWSSStructure pSpec)
     (V : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))

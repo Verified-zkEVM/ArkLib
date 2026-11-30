@@ -523,8 +523,9 @@ theorem coordinateWiseSpecialSoundWith_of_mkWitness
       (∃ e, StarAt fam e) →
       (stmtIn, mkWitness stmtIn v fam resp) ∈ relIn) :
     Verifier.coordinateWiseSpecialSoundWith init impl
-      (foldStructure (CarrierCom := CarrierCom) (C := C) (r := r)) relIn relOut V
+      (foldStructure (CarrierCom := CarrierCom) (C := C) (r := r)).toBlock relIn relOut V
       (treeExtractor mkWitness) := by
+  refine (Verifier.coordinateWiseSpecialSoundWith_toBlock_iff init impl _ relIn relOut V _).mpr ?_
   intro stmtIn tree hStruct _
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (foldStructure_arity (CarrierCom := CarrierCom) (C := C) (r := r)).symm
@@ -578,10 +579,12 @@ theorem coordinateWiseSpecialSoundWithEscape_of_mkWitness
       (∃ e, StarAt fam e) →
       escLocal stmtIn v fam resp ∨ (stmtIn, mkWitness stmtIn v fam resp) ∈ relIn) :
     Verifier.coordinateWiseSpecialSoundWithEscape init impl
-      (foldStructure (CarrierCom := CarrierCom) (C := C) (r := r))
+      (foldStructure (CarrierCom := CarrierCom) (C := C) (r := r)).toBlock
       (escEvent relOut escLocal) relIn relOut V
       (treeExtractor mkWitness) := by
   classical
+  refine (Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff init impl _ _ relIn relOut V
+    _).mpr ?_
   intro stmtIn tree hStruct _
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (foldStructure_arity (CarrierCom := CarrierCom) (C := C) (r := r)).symm

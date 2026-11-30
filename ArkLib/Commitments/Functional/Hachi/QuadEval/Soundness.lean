@@ -555,7 +555,7 @@ theorem quadEval_coordinateWiseSpecialSoundWithEscape
       innerDigits dRows) :
     Verifier.coordinateWiseSpecialSoundWithEscape init impl
       (foldStructure (CarrierCom := CarrierCom 𝓜(q, α) dRows)
-        (C := ShortChallenge 𝓜(q, α) ω) (r := r))
+        (C := ShortChallenge 𝓜(q, α) ω) (r := r)).toBlock
       (escEvent (relOut (zDigits := zDigits) 𝓜(q, α) pp (b : ZMod q) ω γ)
         (quadEvalEscLocal (zDigits := zDigits) 𝓜(q, α) (b : ZMod q) pp γ))
       (relIn 𝓜(q, α) pp (b : ZMod q)
@@ -595,7 +595,7 @@ theorem quadEval_coordinateWiseSpecialSoundWithEscape_paperParams
       innerDigits dRows) :
     Verifier.coordinateWiseSpecialSoundWithEscape init impl
       (foldStructure (CarrierCom := CarrierCom 𝓜(q, α) dRows)
-        (C := ShortChallenge 𝓜(q, α) ω) (r := r))
+        (C := ShortChallenge 𝓜(q, α) ω) (r := r)).toBlock
       (escEvent (relOut (zDigits := zDigits) 𝓜(q, α) pp (b : ZMod q) ω b)
         (quadEvalEscLocal (zDigits := zDigits) 𝓜(q, α) (b : ZMod q) pp b))
       (relIn 𝓜(q, α) pp (b : ZMod q)
@@ -628,8 +628,8 @@ def quadEvalPackage {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
       (pSpec (CarrierCom 𝓜(q, α) dRows) (ShortChallenge 𝓜(q, α) ω) r) where
   verifier := verifier (oSpec := oSpec) (ω := ω) 𝓜(q, α)
   struct :=
-    foldStructure (CarrierCom := CarrierCom 𝓜(q, α) dRows)
-      (C := ShortChallenge 𝓜(q, α) ω) (r := r)
+    (foldStructure (CarrierCom := CarrierCom 𝓜(q, α) dRows)
+      (C := ShortChallenge 𝓜(q, α) ω) (r := r)).toBlock
   relIn := relIn 𝓜(q, α) pp (b : ZMod q)
     (quadEvalBetaSq γ b zDigits ((𝓜(q, α)).φ.natDegree) m messageDigits) γ (2 * ω)
   relOut := relOut (zDigits := zDigits) 𝓜(q, α) pp (b : ZMod q) ω γ
