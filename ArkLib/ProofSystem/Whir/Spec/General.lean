@@ -13,41 +13,54 @@ namespace Spec
 
 section RecForDefeq
 
-variable {F : Type} [Field F] {log_order : ℕ}
+variable {F : Type} [Field F] {log_order : ℕ} {step : ℕ → ℕ}
 
-def subdomainRec_aux (log_order : ℕ) : ℕ → ℕ
+def subdomainRec_aux (log_order : ℕ) (step : ℕ → ℕ) : ℕ → ℕ
   | 0         => log_order
-  | round + 1 => subdomainRec_aux log_order round - 1
+  | round + 1 => subdomainRec_aux log_order step round - (step round)
 
 def subdomainRec
-  (domain : Domain.SmoothCosetFftDomain log_order F) :
-  (round : ℕ) → Domain.SmoothCosetFftDomain (subdomainRec_aux log_order round) F
+  (domain : Domain.SmoothCosetFftDomain log_order F)
+  (step : ℕ → ℕ)
+:
+  (round : ℕ) → Domain.SmoothCosetFftDomain (subdomainRec_aux log_order step round) F
   | 0         => domain
-  | round + 1 => (subdomainRec domain round).subdomain 1
+  | round + 1 => (subdomainRec domain step round).subdomain (step round)
 
-def subdomainRec'
-  (domain : Domain.SmoothCosetFftDomain log_order F) (round : ℕ) (num_sumcheck_rounds : ℕ → ℕ) :
-    Domain.SmoothCosetFftDomain (subdomainRec_aux log_order (∑ i : Fin round, num_sumcheck_rounds i.1)) F
-  := subdomainRec domain (∑ i : Fin round, num_sumcheck_rounds i.1)
+-- def subdomainRec'
+--   (domain : Domain.SmoothCosetFftDomain log_order F) (round : ℕ) (num_sumcheck_rounds : ℕ → ℕ) :
+--     Domain.SmoothCosetFftDomain (subdomainRec_aux log_order (∑ i : Fin round, num_sumcheck_rounds i.1)) F
+--   := subdomainRec domain (∑ i : Fin round, num_sumcheck_rounds i.1)
 
 @[simp, grind =]
 lemma subdomainRec_zero {domain : Domain.SmoothCosetFftDomain log_order F} :
-   subdomainRec domain 0 = domain := rfl
+   subdomainRec domain step 0 = domain := rfl
 
 @[simp, grind =]
 lemma subdomainRec_succ {domain : Domain.SmoothCosetFftDomain log_order F} {round : ℕ} :
-   subdomainRec domain (round + 1) = (subdomainRec domain round).subdomain 1 := rfl
+   subdomainRec domain step (round + 1) = (subdomainRec domain step round).subdomain (step round)
+:= rfl
 
 @[simp, grind =]
 lemma subdomainRec_aux_eq {log_order round : ℕ} :
-  subdomainRec_aux log_order round = log_order - round := by
-  induction round <;> grind [subdomainRec_aux]
+  subdomainRec_aux log_order step round = log_order - ∑ (i : Fin round), step i := by
+  fun_induction subdomainRec_aux
+  · grind [Fin.sum_univ_zero]
+  · grind [
+      Fin.sum_univ_add,
+      Finset.univ_unique
+    ]
 
-@[grind _=_]
+@[grind =]
 lemma subdomainRec_heq_subdomain
   {domain : Domain.SmoothCosetFftDomain log_order F} {round : ℕ} :
-  subdomainRec domain round ≍ domain.subdomain round := by
-  induction round <;> [(simp; rfl); grind]
+  subdomainRec domain step round ≍ domain.subdomain (∑ (i : Fin round), step i) := by
+  fun_induction subdomainRec
+  · grind [Fin.sum_univ_zero]
+  · grind [
+      Fin.sum_univ_add,
+      Finset.univ_unique
+    ]
 
 def numVarsRec (num_vars : ℕ) (k : ℕ → ℕ) : ℕ → ℕ
   | 0         => num_vars
@@ -94,10 +107,10 @@ abbrev StatementRound
 abbrev OracleStatementRound
   [DecidableEq F]
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (round : Fin num_rounds)
   (num_sumcheck_rounds : ℕ → ℕ)
+  (round : Fin num_rounds)
   (idx : OracleIdxPre) : Type :=
-  OracleStatementPre (subdomainRec' domain round.val num_sumcheck_rounds) idx
+  OracleStatementPre (subdomainRec domain num_sumcheck_rounds round.val) idx
 
 abbrev WitnessRound
   (F : Type) [Field F]
@@ -250,7 +263,7 @@ abbrev pSpecDefeqViable
   let r : Fin (numVarsRec num_vars num_sumcheck_rounds round + 1) :=
     ⟨num_sumcheck_rounds round, h⟩
   Sumcheck.Spec.pSpec F (deg := 2) r ++ₚ
-  restPSpec (subdomainRec domain round) r num_queries
+  restPSpec (subdomainRec domain num_sumcheck_rounds round) r num_queries
 
 end RecSpec
 
@@ -291,49 +304,20 @@ noncomputable def ReductionRound
   OracleReduction
     (oSpec    := oSpec)
     (StmtIn   := StatementRound F num_vars params.num_sumcheck_rounds round.castSucc)
-    (OStmtIn  := OracleStatementRound domain round.castSucc params.num_sumcheck_rounds)
+    (OStmtIn  := OracleStatementRound domain params.num_sumcheck_rounds round.castSucc)
     (WitIn    := WitnessRound F num_vars params.num_sumcheck_rounds round.castSucc)
     (StmtOut  := StatementRound F num_vars params.num_sumcheck_rounds round.succ)
-    (OStmtOut := OracleStatementRound domain round.succ params.num_sumcheck_rounds)
+    (OStmtOut := OracleStatementRound domain params.num_sumcheck_rounds round.succ)
     (WitOut   := WitnessRound F num_vars params.num_sumcheck_rounds round.succ)
     (pSpec    := pSpecDefeqViable domain num_vars params.num_sumcheck_rounds num_queries round
-                   (params.num_sumcheck_rounds_lt (round := round.castSucc))) := by
-  convert (oracleReduction
+                   (params.num_sumcheck_rounds_lt (round := round.castSucc))) :=
+  oracleReduction
     oSpec
-    (subdomainRec' domain round params.num_sumcheck_rounds )
+    (subdomainRec domain params.num_sumcheck_rounds round)
     (numVarsRec num_vars params.num_sumcheck_rounds round)
     ⟨params.num_sumcheck_rounds round, params.num_sumcheck_rounds_lt (round := round.castSucc)⟩
     (by simpa [Fin.lt_def] using params.num_sumcheck_rounds_pos round round.isLt.le)
-    num_queries) using 1
-  · rfl
-  · rfl
-  · rfl
-  · rfl
-  · /-
-    OracleStatementRound domain round.succ =
-    OracleStatementPre
-      (Domain.CosetFftDomain.subdomain (subdomainRec domain ↑round) ↑⟨params.num_sumcheck_rounds ↑round, ⋯⟩)
-    -/
-    unfold OracleStatementRound -- subdomainRec
-    ext i
-    unfold subdomainRec'
-    simp
-    rw?
-    -- have bla :=
-    -- congr 1
-    -- conv_lhs =>
-    --   skip
-    --   unfold subdomainRec_aux
-    -- simp
-    rfl
-  · rfl
-  · rfl
-  · /-
-    OracleStatement.oracleInterfacePre (subdomainRec domain ↑round.succ) ≍
-    OracleStatement.oracleInterfacePre
-      (Domain.CosetFftDomain.subdomain (subdomainRec domain ↑round) ↑⟨params.num_sumcheck_rounds ↑round, ⋯⟩)
-    -/
-    rfl
+    num_queries
 
 
 noncomputable def lastRound
@@ -354,14 +338,14 @@ noncomputable def lastRound
   OracleReduction
     (oSpec    := oSpec)
     (StmtIn   := StatementRound F num_vars params.num_sumcheck_rounds (Fin.last round))
-    (OStmtIn  := OracleStatementPre (subdomainRec domain round))
+    (OStmtIn  := OracleStatementPre (subdomainRec domain params.num_sumcheck_rounds round))
     (WitIn    := WitnessPreSumcheck F remaining_vars)
     (StmtOut  := StatementRound F num_vars params.num_sumcheck_rounds (Fin.last round) ×
                  Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
-    (OStmtOut := OracleStatementMid (subdomainRec domain round))
+    (OStmtOut := OracleStatementMid (subdomainRec domain params.num_sumcheck_rounds round))
     (WitOut   := WitnessPreSumcheck F remaining_vars)
     (pSpec    := Sumcheck.Spec.pSpec F 2 last_num_sumcheck_rounds) :=
-  letI ω := subdomainRec domain params.num_whir_rounds
+  letI ω := subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
     ⟨
