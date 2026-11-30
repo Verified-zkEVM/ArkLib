@@ -38,7 +38,7 @@ def embedVerifier (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) :
 
 /-- The embedded reduction. -/
 def embedReduction (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) :
-    Interactive.Reduction oSpec (protocol pSpec) StmtIn WitIn (fun _ => StmtOut)
+    Interactive.Reduction oSpec (protocol pSpec) StmtIn (fun _ => WitIn) (fun _ => StmtOut)
       (fun _ => StmtOut × WitOut) where
   prover := embedProver R.prover
   verifier := embedVerifier R.verifier

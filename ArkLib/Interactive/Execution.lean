@@ -139,18 +139,18 @@ theorem Verifier.verdict_mem_support_run {ι : Type} {ambient : OracleSpec ι}
 /-- Run a reduction on the input statement `stmt` and witness `wit`: the verifier's run
 against the honest prover `R.prover stmt wit`. -/
 def Reduction.runOutcome {ι : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {S : Type} {W : Type} {T : Path s → Type}
+    {s : Protocol} {S : Type} {W : S → Type} {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
-    (R : Reduction ambient s S W T Out) (stmt : S) (wit : W) :
+    (R : Reduction ambient s S W T Out) (stmt : S) (wit : W stmt) :
     OracleComp (ambient + challengeSpec plainSig s) (Outcome plainSig s Out T) :=
   R.verifier.run stmt (R.prover stmt wit)
 
 /-- `Reduction.runOutcome` with rejection as failure of `OptionT`: an accepted run returns the
 transcript, the prover's output and the output statement. -/
 def Reduction.run {ι : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {S : Type} {W : Type} {T : Path s → Type}
+    {s : Protocol} {S : Type} {W : S → Type} {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
-    (R : Reduction ambient s S W T Out) (stmt : S) (wit : W) :
+    (R : Reduction ambient s S W T Out) (stmt : S) (wit : W stmt) :
     OptionT (OracleComp (ambient + challengeSpec plainSig s))
       ((tr : Transcript plainSig s) × Out tr × T tr.path) :=
   OptionT.mk do

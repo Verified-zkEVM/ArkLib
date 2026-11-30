@@ -94,10 +94,11 @@ prover's output witness is related to `x'` by `output`.
 * `challenges` draws the challenges, usually uniformly (`challengeQueryImpl`).
 * `readStatement tr out` is the prover's output statement after the transcript `tr`, read from its
   output `out`. `readWitness` reads the prover's output witness for an accepted statement.
-* `witness` converts an input witness to the prover's witness type `W`.
+* `witness` converts an input witness for `stmt` to the prover's witness type `W stmt`. When the
+  prover takes the relation's witness family, `W := input.Witness`, it is `fun _ w => w`.
 
 The output statement type `T p` depends on the shape path `p` of the run. -/
-abbrev Reduction.completeness {ι σ : Type} {S : Type} {W : Type} {ambient : OracleSpec ι}
+abbrev Reduction.completeness {ι σ : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     (R : Reduction ambient s S W T Out) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -106,7 +107,7 @@ abbrev Reduction.completeness {ι σ : Type} {S : Type} {W : Type} {ambient : Or
     (readStatement : ∀ tr, Out tr → T tr.path)
     (readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
       obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t)
-    (witness : ∀ stmt, input.Witness stmt → W) (ε : ℝ≥0∞) : Prop :=
+    (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
   Interactive.completeness (R.verifier.classicalModel init impl challenges) input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
@@ -120,8 +121,8 @@ abbrev Reduction.completeness {ι σ : Type} {S : Type} {W : Type} {ambient : Or
   `inputs`. The input relation `input` judges the pair.
 * An output claim is an `OracleVerifier.Output T outputs p`: the output statement together with
   the output oracle data. The output relation `output` judges that claim. -/
-abbrev OracleReduction.completeness {ι σ : Type} {S : Type} {W : Type} {ambient : OracleSpec ι}
-    {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
+abbrev OracleReduction.completeness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle} {W : S × inputs.Data → Type}
     {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
     (R : OracleReduction ambient s S inputs W T outputs Out) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -131,7 +132,7 @@ abbrev OracleReduction.completeness {ι σ : Type} {S : Type} {W : Type} {ambien
     (readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path)
     (readWitness : ∀ obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs), ∀ t,
       obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t)
-    (witness : ∀ stmt, input.Witness stmt → W) (ε : ℝ≥0∞) : Prop :=
+    (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
   Interactive.completeness (R.verifier.classicalModel init impl challenges) input output
     (OutputJudgement.ofOutcome output readStatement readWitness)

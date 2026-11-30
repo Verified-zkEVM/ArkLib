@@ -324,13 +324,14 @@ theorem liftContext_soundness
 
 /-- Oracle completeness lifts along a complete context lens on statements paired with their
 oracle data, at the same error. With `ε = 0` this is the transfer of perfect completeness. -/
-theorem liftContext_completeness {OuterWit : Type} {InnerWit : Type}
+theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
+    {InnerWit : InnerIn × inputsI.Data → Type}
     {OuterO InnerO : Transcript oracleSig s → Type}
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
-    (witLens : WitnessLens oracleSig s (OuterIn × inputsO.Data) OuterWit InnerWit OuterO InnerO)
+    (witLens : WitnessLens oracleSig s lens.toStatementLens.proj OuterWit InnerWit OuterO InnerO)
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
-    (prover : InnerIn × inputsI.Data → InnerWit → Prover oracleSig ambient s InnerO)
+    (prover : (stmt : InnerIn × inputsI.Data) → InnerWit stmt → Prover oracleSig ambient s InnerO)
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
     {inputO : PromiseRelation (OuterIn × inputsO.Data)}
@@ -345,8 +346,8 @@ theorem liftContext_completeness {OuterWit : Type} {InnerWit : Type}
     {readWitnessI :
       ∀ obs : Outcome oracleSig s InnerO (OracleVerifier.Output InnerOut outputsI), ∀ t,
       obs.2.2 = some t → (outputI (Transcript.path obs.1)).Witness t}
-    {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit}
-    {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit} {ε : ℝ≥0∞}
+    {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
+    {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
     (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI witnessO
       witnessI (OutputJudgement.ofOutcome outputO readStatementO readWitnessO).honest
       (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest V.Compatible)
