@@ -14,14 +14,42 @@ public import PolyFun.Interaction.TwoParty.Lens.Compose
 /-!
 # Plain execution
 
-Execution uses PolyFun's focal-first runner, then calls the verifier decision. The outcome
-retains the transcript and prover output on rejection. Ambient failure remains a failure of the
-oracle computation, distinct from a returned rejecting verdict.
+In the papers, a reduction runs on `(x, w)` as follows. The prover `P(x, w)` and the verifier
+`V(x)` exchange messages, and the verifier's messages are fresh random challenges. At the end
+the verifier outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This file
+defines that run.
 
-Simulating a run against a sampler, under either schedule and into any lawful monad, simulates
-every prover slot and every challenge draw (`simulateQ_runWith_sampler`). The challenge draws may
-be any computations. Simulating a simulated prover
-composes the two handlers (`Prover.simulate_simulate`).
+## From the paper to the Lean definition
+
+* **The run.** `Verifier.run V stmt p` runs the prover `p` against the sampler (`Sampler.lean`),
+  which draws each challenge, and then calls `V.decide` on the transcript. The prover does not
+  need to be honest: any `Prover` works, which is what the security notions quantify over. The
+  runner is PolyFun's `Interaction.TwoParty.Lens.run`, which at each exchange runs the prover's
+  step before the sampler's.
+* **The challenges.** The run does not sample. It returns an `OracleComp` whose queries go to
+  `ambient + challengeSpec plainSig s`: the ambient oracles (a random oracle, say) and one
+  challenge query per challenge node of the protocol. Interpreting the challenge queries as
+  uniform draws gives the paper's run. `Security/Model.lean` does this in `experiment`.
+* **The result.** An `Outcome` is a triple `⟨tr, out, verdict⟩`: the transcript, the prover's
+  output `out : Out tr`, and the verdict, `some t` for an output statement `t` or `none` for
+  rejection. The transcript and the prover output are kept on rejection.
+* **Failure.** An interpretation of the ambient queries may also fail or lose probability mass.
+  A failed run has no outcome at all. This is different from rejection, which is the
+  outcome with `verdict = none`.
+
+For an honest reduction, `Reduction.runOutcome R stmt wit` is the run with the honest prover
+`R.prover stmt wit`, and `Reduction.run` keeps only the accepted results.
+
+## Other definitions
+
+* `FreshChallenges` and `FreshChallengesAt` say that a query handler answers each challenge
+  query with the distribution of a given draw, from every state. Security theorems that
+  interpret the queries with an arbitrary handler take this as a hypothesis.
+* `simulateQ_runWith_sampler` and `simulateQ_run_simulate_sampler`: interpreting the queries of a
+  run is the same as interpreting each prover step and each challenge draw.
+  `Prover.simulate_simulate` composes two interpretations of a prover.
+* `splitSlot_simulate` and `splitPrefix_simulate` commute interpretation with splitting a prover,
+  as composition needs.
 -/
 
 @[expose] public section
@@ -34,13 +62,20 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-- A completed interaction, including a possibly rejecting verifier verdict. The verdict's type
-is the output statement type at the shape path of the transcript. -/
+/-- The result of a run: the transcript `tr`, the prover's output `out : Out tr`, and the
+verifier's verdict, `some t` for an output statement `t : StmtOut tr.path` or `none` for
+rejection. The output statement type may depend on the shape path of the transcript. -/
 abbrev Outcome {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     (s : FreeM P Unit) (Out : Transcript l s → Type) (StmtOut : Path s → Type) :=
   (tr : Transcript l s) × Out tr × Option (StmtOut tr.path)
 
-/-- Run the interaction against an arbitrary focal strategy, and decide at its end. -/
+/-- Run the verifier `V` on the input statement `stmt` against the prover `p`. This is the
+definition to read first.
+
+The prover plays the protocol against the sampler, which answers each challenge with a
+challenge query. Then `V.decide` reads the input statement and the transcript and returns the
+verdict. The prover's queries go to `ambient` and the challenge draws to
+`challengeSpec plainSig s`. -/
 def Verifier.run {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     (V : Verifier ambient s S T) (stmt : S) (p : Prover plainSig ambient s Out) :
@@ -54,9 +89,9 @@ def Verifier.run {ι : Type} {ambient : OracleSpec ι}
     (ambient + challengeSpec plainSig s)
   pure ⟨tr, out, verdict⟩
 
-/-- Every challenge action has the prescribed event marginals. By the lawful bind semantics,
-these marginals hold after every history, independently of the earlier actions. Missing mass in
-ambient actions is permitted; a challenge has exactly the mass of its specified draw. -/
+/-- The handler answers every challenge query `c` with the distribution of `draw c`. By the
+lawful bind semantics this holds after every history, independently of the earlier queries.
+Ambient queries may lose mass, but a challenge has exactly the mass of its draw. -/
 def FreshChallenges {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}
@@ -65,8 +100,8 @@ def FreshChallenges {m : Type → Type v} [Monad m] [EvalDistSemantics m]
   ∀ c (event : challengeSpec l s c → Prop),
     Pr{let x ← handler (.inr c)}[event x] = Pr{let x ← draw c}[event x]
 
-/-- A stateful challenge has the prescribed event marginals from every current state.
-The challenge may change the state; only its move distribution is fixed. -/
+/-- `FreshChallenges` for a handler with state: from every state, the challenge query `c` has
+the distribution of `draw c`. The challenge may change the state. -/
 def FreshChallengesAt {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {σ : Type} {ambient : OracleSpec ι}
     {P : PFunctor.{uA, 0}}
@@ -76,7 +111,7 @@ def FreshChallengesAt {m : Type → Type v} [Monad m] [EvalDistSemantics m]
   ∀ st c (event : challengeSpec l s c → Prop),
     Pr{let x ← (handler (.inr c)).run' st}[event x] = Pr{let x ← draw c}[event x]
 
-/-- Lifting a separate challenge draw into the ambient state gives fresh challenge marginals. -/
+/-- Answering challenges with `draw` and ambient queries with `impl` gives fresh challenges. -/
 theorem freshChallengesAt_addLift {ι : Type} {σ : Type}
     {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}
@@ -99,7 +134,8 @@ theorem Verifier.verdict_mem_support_run {ι : Type} {ambient : OracleSpec ι}
   obtain ⟨⟨tr, out, _⟩, -, verdict, hv, rfl⟩ := h
   simpa only [mem_support_liftComp_iff] using hv
 
-/-- Execute the honest prover and the final decision, retaining explicit rejection. -/
+/-- Run a reduction on the input statement `stmt` and witness `wit`: the verifier's run
+against the honest prover `R.prover stmt wit`. -/
 def Reduction.runOutcome {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {W : Type} {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
@@ -107,7 +143,8 @@ def Reduction.runOutcome {ι : Type} {ambient : OracleSpec ι}
     OracleComp (ambient + challengeSpec plainSig s) (Outcome plainSig s Out T) :=
   R.verifier.run stmt (R.prover stmt wit)
 
-/-- The accepting-result presentation of the same execution. -/
+/-- `Reduction.runOutcome` with rejection as failure of `OptionT`: an accepted run returns the
+transcript, the prover's output and the output statement. -/
 def Reduction.run {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {W : Type} {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
@@ -125,7 +162,8 @@ section Simulate
 variable {κ κ' : Type} {spec : OracleSpec κ} {spec' : OracleSpec κ'}
   {n : Type → Type} [Monad n] [LawfulMonad n]
 
-/-- Simulation interprets both slots and the continuation of a local exchange. -/
+/-- Interpreting the queries of one exchange interprets both parties' steps and the
+continuation. -/
 theorem simulateQ_step {X : Type} {A B : X → Type} {R : Type}
     (F : QueryImpl spec n) (role : Interaction.TwoParty.Role) (order : Schedule)
     (p : OracleComp spec (Choice .focal role X A))
@@ -136,9 +174,9 @@ theorem simulateQ_step {X : Type} {A B : X → Type} {R : Type}
         (fun x a b => simulateQ F (k x a b)) := by
   cases role <;> cases order <;> simp only [step, Schedule.seq, simulateQ_bind]
 
-/-- Simulating a run against a sampler, under either schedule, simulates every prover slot and
-every challenge draw, for any ownership lens. The law holds for arbitrary challenge draws; it
-assumes nothing about their distribution. -/
+/-- Interpreting the queries of a run against a sampler interprets every prover step and every
+challenge draw, for any signature lens and either schedule. It assumes nothing about the
+distribution of the draws. -/
 theorem simulateQ_runWith_sampler {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly0} (F : QueryImpl spec n) (order : Schedule) :
     (s : FreeM P Unit) → {Out : Transcript l s → Type} →
@@ -171,8 +209,8 @@ variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
   {n : Type → Type}
   [Monad n] [LawfulMonad n]
 
-/-- Interpreting a run against a sampler interprets every prover slot and every challenge
-draw. -/
+/-- `simulateQ_runWith_sampler` for `run`, with the prover's queries first sent through
+`ιm`. -/
 theorem simulateQ_run_simulate_sampler (h : QueryImpl spec n)
     (ιm : QueryImpl ambient (OracleComp spec)) (s : FreeM P Unit)
     {Out : Transcript l s → Type} (k : Prover l ambient s Out)
@@ -228,7 +266,7 @@ theorem Verifier.onAccept_run_some {ι : Type} {ambient : OracleSpec ι}
     (V : Verifier ambient s T U) (t : T) (prover : Prover plainSig ambient s Out) :
     V.onAccept.run (some t) prover = V.run t prover := rfl
 
-/-- On a rejected statement, the guarded run interacts and rejects. -/
+/-- On a rejected statement, the guarded run still plays the protocol and then rejects. -/
 theorem Verifier.onAccept_run_none {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Type} {U : Path s → Type}
     {Out : Transcript plainSig s → Type}
