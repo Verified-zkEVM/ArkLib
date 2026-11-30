@@ -183,8 +183,8 @@ The contracts below describe the port at the pinned commit. The universe policy 
 retired them: since step 4 of its migration, `OracleBundle` lies in `Type 1` with no universe
 parameters, and its queries, responses and data lie in `Type`. Step 4 also deleted
 `OracleBundle.liftResponse` and `OracleBundle.Equiv.liftResponse`. S12 to S15 therefore have no
-counterpart. `ArkLibTest/Interaction/Oracle/OracleMaps.lean` checks the S10 and S11 carriers in
-`Type`, and `ArkLibTest/Interaction/Oracle/BundleFamilies.lean` checks the R26 and R27 bundles in
+counterpart. `ArkLibTest/Interactive/Oracle/OracleMaps.lean` checks the S10 and S11 carriers in
+`Type`, and `ArkLibTest/Interactive/Oracle/BundleFamilies.lean` checks the R26 and R27 bundles in
 `Type`.
 
 **SourceExample S10.** `OracleBundle.sum` takes query universes `u`, `u'`, shared response universe
@@ -285,7 +285,7 @@ The thirteen family and protocol definitions in these clients use ordinary defin
 transparency and carry no `@[instance_reducible]` attribute. The `functions` and `polynomials`
 families use ordinary definition transparency as well. The exact remaining attributes are:
 
-| File under `Interaction/Oracle/` | Attribute | Declarations |
+| File under `Interactive/Oracle/` | Attribute | Declarations |
 | --- | --- | --- |
 | `OracleMaps` | `reducible` | `taggedInterface`, `pairInterface` |
 | `BundleFamilies` | `reducible` | `countInterface`, `mixedInterface`, `evaluation` |

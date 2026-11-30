@@ -21,7 +21,7 @@ import ArkLibTest.ProofSystem.Sumcheck.Effects
 /-! ## Public interval append on the effect fixture -/
 
 namespace Sumcheck.EffectsTest
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec
 
 noncomputable section
@@ -109,8 +109,8 @@ end
 end Sumcheck.EffectsTest
 
 namespace Sumcheck.IntervalTest
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
-  Interaction.Oracle OracleComp OracleSpec
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
+  Interactive.Oracle OracleComp OracleSpec
 
 noncomputable section
 
@@ -203,8 +203,8 @@ example {R : Type} [CommSemiring R] [DecidableEq R] [IsDomain R] [Fintype R]
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n D a start count finish.le).soundness init impl
       (indexedDraw (R := R) (deg := deg) count)
-      (intervalInputProblem D ⟨start, by omega⟩)
-      (intervalOutputProblem D ⟨count + start, by omega⟩ count)
+      (intervalInputRelation D ⟨start, by omega⟩)
+      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
       ((count : ENNReal) * (((deg : NNReal) / Fintype.card R : NNReal) : ENNReal)) :=
   intervalVerifier_soundness D a init impl start count finish
 

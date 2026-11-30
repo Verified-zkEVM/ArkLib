@@ -8,7 +8,7 @@ module
 public import ArkLib.ProofSystem.Sumcheck.InterpretedExecution
 public import ArkLib.ProofSystem.Sumcheck.LegacyProtocol
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
-public import ArkLib.Interaction.LegacyAppend
+public import ArkLib.Interactive.Legacy.SpecAppend
 public import ArkLib.ProofSystem.Sumcheck.Spec.PolynomialInterface
 
 /-!
@@ -48,7 +48,7 @@ The main results are:
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec
 
 /-! ## Decoding -/
@@ -507,7 +507,7 @@ theorem run_verifier_foldRounds {State : ℕ → Type} {Out : Type}
               Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i))) <$>
         drawChallenges n (fun c =>
           liftM ((ambient + challengeSpec oracleSig (protocol R deg n)).query (.inr c))) := by
-  rw [Interaction.OracleVerifier.run_eq]
+  rw [Interactive.OracleVerifier.run_eq]
   rw [simulate_foldRounds, run_foldRounds, _root_.bind_map_left, map_eq_bind_pure_comp]
   refine bind_congr fun chals => ?_
   simp only [simulateQ_decide]

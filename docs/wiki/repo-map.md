@@ -8,10 +8,13 @@ Many developments are paper-scoped and spread across several modules.
 ```text
 ArkLib/
   Data/               foundational math, coding theory, polynomials, probability, etc.
-  Interaction/
-    Core/             interaction layer: protocols as PolyFun trees, execution, security
+  Interactive/        interaction layer: protocols as PolyFun trees, execution, security
   Relation/           claims, witness relations, oracle interfaces and oracle data families
-  OracleReduction/    core IOR abstractions and security theory
+  OracleReduction/    legacy IOR abstractions and security theory
+    InteractiveProof/ honest protocols and public-coin security
+    NARG/             legacy NARG adapters and canonical Fiat–Shamir
+  NonInteractiveArgument/  protocol-independent NARG interfaces and adaptive games
+  Security/           shared game execution and private-coin operations
   Commitments/        commitments and opening arguments
   ProofSystem/        protocol families and higher-level proofs
   ToMathlib/          local additions not upstreamed to Mathlib
@@ -28,25 +31,39 @@ home_page/            site assets and assembled website root
 
 ## Conceptual Layering
 
-- `ArkLib/Interaction/` is the interaction layer, which is meant to replace the legacy layer
+- `ArkLib/Interactive/` is the interaction layer, which is meant to replace the legacy layer
   ([README](../../README.md#two-layers)). The old generic interaction layer
   (`ArkLib/Interaction/Oracle/`, `Reduction.lean`, `CompositionSoundness.lean` at commit
   `8472a86f`, some of whose paths the core now reuses) has been deleted;
   the [migration list](../design/interaction-layer/migration-list.md) records the replacement of
   each module. Protocols are PolyFun `FreeM` trees whose roles come from the
-  `plainSig` and `oracleSig` lenses (`Signature.lean`); `Protocol.lean` owns paths, views and
-  nodes. `Reduction.lean` defines provers, verifiers, reductions and the public-coin sampler;
-  `OracleVerifier.lean` adds oracle verifiers with routed input and message oracles;
+  `plainSig` and `oracleSig` lenses (`Signature.lean`). Each core definition has its own file:
+  `Protocol.lean`, `Transcript.lean`, `Prover.lean`, `Verifier.lean`, `Reduction.lean` and the
+  challenge sampler `Sampler.lean`. The oracle versions are in `Oracle/`: `Protocol.lean`,
+  `Message.lean` (the oracle messages of a run), `Prover.lean`, `Verifier.lean` (oracle
+  verifiers with routed input and message oracles) and `Reduction.lean`. Beside each core
+  definition, a `Readable.*` definition states it from scratch, with a proof that the two agree.
+  The readable transcripts (`Readable.Transcript`, `Readable.OracleTranscript` and
+  `Readable.ViewTranscript`) store each move as a value of its own type, and the readable provers
+  and verifiers are stated on them. `ArkLibTest/Interactive/Readable.lean` shows them in use.
   `Execution.lean` runs a verifier against an arbitrary prover and keeps rejection as a returned
-  verdict. `Composition.lean` appends verifiers, provers and oracle routes. `Security/` holds
-  completeness and soundness over adversary models, classical straight-line and transcript-only
-  extraction, and round-by-round soundness and knowledge on cursor prefixes;
-  `Security/Agreement.lean` transfers runs, logged runs and every security notion between two
-  oracle verifiers whose decisions and output maps agree, and along an equality of protocol
-  trees. `Legacy/` embeds legacy protocol specifications
+  verdict. `Composition.lean` appends verifiers, provers and oracle routes. `Security/` has one
+  file per security notion. `Model.lean` defines adversary models and the classical experiment.
+  `Completeness.lean` states completeness of a reduction or an oracle reduction, and
+  `Soundness.lean` states soundness of a verifier. `Extractor.lean` defines the extraction
+  interfaces, and `KnowledgeSoundness.lean` states knowledge soundness of a verifier with an
+  extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`), round-by-round soundness and
+  knowledge soundness, backward extraction and local bounds (`Extraction.lean`), and measured
+  extraction.
+  `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
+  budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
+  soundness, and `Composition/` holds the composition theorems for soundness and round-by-round
+  knowledge soundness. `Security/Agreement.lean` transfers runs, logged runs and every security
+  notion between two oracle verifiers whose decisions and output maps agree, and along an
+  equality of protocol trees. `Legacy/` embeds legacy protocol specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
-  (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interaction/`.
+  (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
 - `ProofSystem/Sumcheck/` contains native Sumcheck statements and arithmetic (`Types`,
   `IndexedDomain`), its fixed protocol (`Tree`), and its indexed verifier and round-by-round proof
   (`Indexed`). `Soundness` derives full-run bounds over arbitrary maps and lists, including
@@ -57,11 +74,36 @@ home_page/            site assets and assembled website root
   gives exact ownership and migration dispositions. Tests live in
   `ArkLibTest/ProofSystem/Sumcheck/`.
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security
-  layer while protocol clients migrate. `FiatShamir/Basic.lean` owns the transform;
-  `FiatShamir/Completeness.lean` adds fixed-table perfect completeness and shared lazy
-  random-oracle completeness.
-  Generic transcript projection and reconstruction equations live in `ProtocolSpec/Basic.lean`;
-  round and optional-run factorization lemmas live in `Execution.lean`.
+  layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.
+  Message and challenge prefix lemmas live in `ProtocolSpec/PrefixLemmas.lean`. Round and
+  optional-run factorization lemmas live in `Execution.lean`.
+- `ArkLib/OracleReduction/InteractiveProof/IP.lean` owns the honest protocol interface and its compatibility
+  with the legacy reduction. `Soundness.lean` owns adaptive interactive security.
+  `StateRestorationSoundness.lean` owns the general and ordinary `IP` state-restoration
+  games and private-coin preservation lemmas. `ZeroKnowledge.lean` defines honest-verifier zero
+  knowledge. These modules reuse the legacy protocol specification and executor.
+- `ArkLib/NonInteractiveArgument/NARG.lean` owns the honest argument interface and completeness,
+  along with adaptive soundness and knowledge-soundness games and statement-size restrictions.
+  `ZeroKnowledge.lean` defines the two-stage adaptive simulation games.
+  `ArkLib/OracleReduction/NARG/Adapter.lean` adapts legacy one-message reductions and transports
+  their experiments across private-sampling adapters.
+- `ArkLib/OracleReduction/NARG/FiatShamir/Canonical.lean` exports the [canonical transform
+  and its completeness results](fiat-shamir.md). Its `Construction.lean`
+  defines the statement-keyed transform. `Completeness.lean` states fixed-table perfect
+  completeness and shared lazy random-oracle completeness, with execution lemmas in
+  `Completeness/Shared.lean`.
+- `ArkLib/Security/` contains only shared security machinery: `Game.lean` initializes
+  and executes a shared oracle, and `PrivateCoins.lean` separates private samples from
+  public-query budgets and logs. With `open scoped QueryImpl`, `left + right` also combines
+  handlers in different monads when one lifts into the other. Same-monad sums keep their existing
+  meaning; otherwise the left monad is preferred, then the right. Use `addLift` with an explicit
+  target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
+  and `QueryImpl.add_lift_left` normalize the inferred lifts for existing sum lemmas.
+  These modules import neither interaction layer. The `NARG.lean` and `ZeroKnowledge.lean` tests
+  in `ArkLibTest/NonInteractiveArgument/` exercise this boundary, and
+  `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.
+  Shared private-coin tests live in `ArkLibTest/Security/PrivateCoins.lean`, and interactive-proof
+  clients, including SR sampling tests, live in `ArkLibTest/OracleReduction/InteractiveProof/`.
 - `ArkLib/Relation/Basic.lean` is the neutral owner of claims, witness relations with an
   admissibility boundary, and oracle data families; it depends on no protocol tree.
   `Relation/OracleInterface.lean` defines the `OracleInterface` class and its instances for
@@ -81,7 +123,7 @@ home_page/            site assets and assembled website root
 
 - Extending foundational math or coding theory: start in `ArkLib/Data/`.
 - Changing typed interaction or dependent reduction foundations: start in
-  `ArkLib/Interaction/`.
+  `ArkLib/Interactive/`.
 - Changing legacy reduction or security abstractions: start in `ArkLib/OracleReduction/`.
 - Working on protocol statements or proofs: start in `ArkLib/ProofSystem/`.
 - Updating commitment interfaces or concrete schemes: start in `ArkLib/Commitments/`
@@ -748,8 +790,10 @@ home_page/            site assets and assembled website root
   `Security/CoordinateWiseSpecialSoundness/Layout.lean` defines the blocks and layouts of one vector
   challenge (a star per block, a nested tree across blocks). `BlockStructure.lean` defines
   `BlockCWSSStructure`, a layout per round, and maps `CWSSStructure` into it with the same tree
-  shape. `LayoutVecTree.lean` is the only file of this folder that imports the VCVio rewinding
-  finder: it reads a tree of a layout as a structured `Rewinding.VecTree`.
+  shape. `BlockComposition.lean` appends such structures (`BlockCWSSStructure.append`).
+  `LayoutVecTree.lean` and `LayoutBlockFinder.lean` are the only files of this folder that import
+  the VCVio rewinding finder: the first reads a tree of a layout as a structured
+  `Rewinding.VecTree`, the second relates a block's stars, error and arity to VCVio's block finder.
 - `Security/UnboundedExtraction.lean` records what `Verifier.knowledgeSoundness` means without
   an extractor cost bound: the classical selector `Extractor.Straightline.choose` makes it
   equivalent to `Verifier.relationSoundness` (`Verifier.knowledgeSoundness_iff_relationSoundness`).
@@ -806,14 +850,14 @@ home_page/            site assets and assembled website root
   These facts do not certify host computation time or operational identity with arbitrary code.
   The legacy `RealizesExtractor` identifies the same extractor's monadic result with that run;
   `knowledgeSoundnessWithResources` adds its game and raw count profile `Kind → ℕ`.
-  In the interaction core, `Interaction/Security/MeasuredExtraction.lean` defines
+  In the interaction core, `Interactive/Security/RoundByRound/MeasuredExtraction.lean` defines
   `stageMap`, per-node `MeasuredStages` and `BudgetAtMost`. Generic stages remain weighted;
   `MeasuredKnowledgeStateFunction Kind` and legacy count contracts require `[Finite Kind]` and
   standard profiles `Kind → ℕ`. Pricing coordinates is a separate justified valuation step.
   `MeasuredStages.programAlong` composes the stage programs along a completed transcript and
   returns the same extracted witness, and `programAlong_budget_le` bounds its budget by the
   root bound, the step bounds along the transcript and the leaf bound.
-  `Interaction/Security/StateRestorationBudget.lean` supplies the
+  `Interactive/Security/StateRestoration/Budget.lean` supplies the
   [role-specific resource contract](../design/03a-extractor-efficiency.md#state-restoration-resource-contract),
   including the identity, for every adversary witness, between the composed stage program and
   the extracted input witness. The
@@ -822,7 +866,7 @@ home_page/            site assets and assembled website root
   [native composition priorities](../design/05-roadmap.md#native-resource-composition) record
   the remaining client and resource-closure proofs.
   Acceptance clients are `ArkLibTest/OracleReduction/MeasuredExtraction.lean` and
-  `ArkLibTest/Interaction/Security/{MeasuredExtraction,StateRestorationBudget,MeasuredPathBudgets}.lean`.
+  `ArkLibTest/Interactive/Security/{MeasuredExtraction,StateRestorationBudget,MeasuredPathBudgets}.lean`.
   `VCVio.OracleComp.QueryTracking.DeterminedCost`
   turns the handler's recorded-cost bound into an all-path bound when every permitted response
   equals the handler's answer.
@@ -1068,7 +1112,7 @@ home_page/            site assets and assembled website root
 `ArkLibTest/` mirrors production module paths for compile-time examples and regression tests.
 `lake test` builds all test modules; the default validation wrapper runs it. Tests stay outside
 the generated `ArkLib.lean` umbrella and production modules must not import them.
-`ArkLibTest/Interaction/` holds the rebuilt core's tests: `Plain.lean` (shapes, recorded
+`ArkLibTest/Interactive/` holds the rebuilt core's tests: `Plain.lean` (shapes, recorded
 challenges and the public-coin sampler), `Oracle.lean` (query-only decisions and output
 oracles), `Composition.lean` (routed composed oracle queries) and `Security.lean`
 (classical-model and round-by-round security).

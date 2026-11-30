@@ -17,8 +17,8 @@ Every domain index contributes to each sum check, including repeated points.
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
-  Interaction.Oracle
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
+  Interactive.Oracle
   OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {deg n d : ℕ}

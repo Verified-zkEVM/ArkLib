@@ -12,7 +12,7 @@ policy, and `lake exe universe-rule` checks it in CI.
 lens's forward map, `owner l a := (l.toFunA a).1` (record D0). There is no separate role
 decoration in the new API, and no second role field anywhere that could disagree with the lens.
 The paired syntax of record D4 receives the position `pos` (as generic `SyntaxOver.Node` already
-does, `Interaction/Basic/Syntax.lean:78`) and computes each participant's perspective from
+does, `Interactive/Basic/Syntax.lean:78`) and computes each participant's perspective from
 `owner l pos`:
 
 ```lean
@@ -65,7 +65,7 @@ Lean experiments, the options compared, and the workarounds for what the policy 
 ## Why
 
 The current PolyFun two-party syntax takes roles from its context rather than from the lens:
-`SyntaxOver.TwoParty.paired` (`Interaction/TwoParty/Syntax.lean:65`) is a `SyntaxOver` with
+`SyntaxOver.TwoParty.paired` (`Interactive/TwoParty/Syntax.lean:65`) is a `SyntaxOver` with
 `Γ := fun _ : P.A => Role`, and its node cases (lines 69–72) match on that decorated role. The
 two-party API around it carries a `RoleDecoration` (`TwoParty/Decoration.lean:224`) for every tree,
 so every client threads a second tree-shaped object, every append must append decorations, and
@@ -158,7 +158,7 @@ Each step also updated the tests and client annotations that name the declaratio
 6. Done in this PR: tests and clients: replace `UniverseCanary.lean` with a policy test (generic
    code at a large polynomial, an `AdversaryModel` with `Adv : Type 1`), drop the remaining pins,
    and update the port tables and disposition records that describe universes.
-7. Done in this PR: CI: a checker for the rule on `Interaction/` and `Relation/`,
+7. Done in this PR: CI: a checker for the rule on `Interactive/` and `Relation/`,
    `scripts/UniverseRule.lean` (`lake exe universe-rule`). Its allowlist
    `scripts/universe_rule_allowlist.txt` holds only the adversary universe. The generic files need
    no entry, because `P` determines their universes. The rule is a syntactic condition, and the
@@ -166,7 +166,7 @@ Each step also updated the tests and client annotations that name the declaratio
    constants without arguments and universes that only a field, the result type or a `Prop` body
    mentions. It does not guarantee that unification determines every universe: an occurrence can
    vanish under reduction, and `max u v` determines neither universe. The evidence that clients
-   need no annotations is `ArkLibTest/Interaction/UniversePolicy.lean`; see
+   need no annotations is `ArkLibTest/Interactive/UniversePolicy.lean`; see
    [What the rule and the checker guarantee](../interaction-layer/universe-policy.md#what-the-rule-and-the-checker-guarantee).
 
 ## Open points

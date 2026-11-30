@@ -3,7 +3,7 @@
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** ArkLib PR A (security notions stated against an adversary model; record D7),
 then a post-milestone quantum track: one PolyFun change, one VCVio change, and ArkLib modules under
-`ArkLib/Interaction/Core/Quantum/`. Nothing in P, B or C changes.
+`ArkLib/Interactive/Core/Quantum/`. Nothing in P, B or C changes.
 
 ## Problem
 
@@ -43,7 +43,7 @@ uniform effect slots (record D4). Each slot is a quantum program that starts on 
 prover currently holds.
 
 ```lean
--- intended, not existing (ArkLib/Interaction/Core/Quantum/Prover.lean)
+-- intended, not existing (ArkLib/Interactive/Core/Quantum/Prover.lean)
 /-- Quantum prover on the tree `s`, holding register `R`. `Out tr u` is its output at the end
 of the transcript `tr`, on the final register `u`. -/
 def QProver (L : LocalSig.{1, 0}) (spec : QuantumOracleSpec.{0, 0}) :
@@ -76,7 +76,7 @@ challenges and transcripts stay in `Type`.
 The run against a classical verifier is one quantum program:
 
 ```lean
--- intended, not existing (ArkLib/Interaction/Core/Quantum/Run.lean)
+-- intended, not existing (ArkLib/Interactive/Core/Quantum/Run.lean)
 def QProver.run (q : ∀ B, QueryImpl oSpec (QComp spec B B))
     (p : QProver L spec s Out R) (v : Sampler l (OracleComp oSpec) s) :
     QuantumComp L' spec (fun u => (tr : Transcript l s) × Out tr u) R
@@ -109,7 +109,7 @@ theorem of section 7, the two runs have the same verdict distribution.
 Record D7 states each notion once, against an adversary model:
 
 ```lean
--- intended, not existing (ArkLib/Interaction/Core/Security/Model.lean)
+-- intended, not existing (ArkLib/Interactive/Core/Security/Model.lean)
 structure AdversaryModel (V : Verifier l s) where
   Adv : Type*
   /-- The subprobability distribution of (transcript, verdict, prover output). -/
@@ -149,7 +149,7 @@ remain (straight-line or rewinding, with or without query logs), so they form a 
 over the model, an *extraction interface*:
 
 ```lean
--- intended, not existing (ArkLib/Interaction/Core/Security/Model.lean)
+-- intended, not existing (ArkLib/Interactive/Core/Security/Model.lean)
 structure ExtractionInterface (M : AdversaryModel V) where
   /-- Extractors: programs over the interface's access operations. -/
   Ext : Type*
@@ -315,7 +315,7 @@ proved in the information-theoretic setting.
   `QuantumComp LocalSig.instruments.{0} spec` (on a toy protocol tree) elaborates in `Type 1`, its
   classical analogue over `OracleComp` in `Type`, and a `QComp` slot with `Type 1` leaves fails at
   `Type 2`.
-- **ArkLib.** `Interaction/Core/Quantum/{Prover,Run,Embed,GameValue}.lean`, after milestone 1.
+- **ArkLib.** `Interactive/Core/Quantum/{Prover,Run,Embed,GameValue}.lean`, after milestone 1.
 
 ## Why
 

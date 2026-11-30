@@ -14,7 +14,7 @@ its arguments. A universe that only the result type, a structure field or a `Pro
 gets a fresh value at each use, which is what forces universe pins and lift lemmas.
 
 This executable checks the rule on the compiled environment, for each constant in a module under
-`ArkLib.Interaction` or `ArkLib.Relation`. It opens the constant's type with
+`ArkLib.Interactive` or `ArkLib.Relation`. It opens the constant's type with
 `forallTelescopeReducing` and collects the level parameters of every binder type with
 `collectLevelParams`. It reports each level parameter of the constant that it did not collect.
 `docs/design/interaction-layer/universe-policy.md` ("Undetermined universes") describes the same
@@ -26,7 +26,7 @@ constants without arguments and universes that only a structure field, the resul
 unification determines each universe at a use. An occurrence can vanish under reduction, as in
 `scripts/UniverseRuleTestFixtures/Phantom.lean`, which the checker accepts. An argument of type
 `Type (max u v)` mentions both universes and determines neither. The evidence that clients need
-no universe annotations is `ArkLibTest/Interaction/UniversePolicy.lean`.
+no universe annotations is `ArkLibTest/Interactive/UniversePolicy.lean`.
 
 The checker skips the constants that Lean generates from a declaration and checks that
 declaration instead. It recognizes them from Lean's own data, not from their names alone:
@@ -71,7 +71,7 @@ namespace UniverseRule
 def defaultImports : Array Name := #[`ArkLib]
 
 /-- Module prefixes the checker covers when no `--root` is given. -/
-def defaultRoots : Array Name := #[`ArkLib.Interaction, `ArkLib.Relation]
+def defaultRoots : Array Name := #[`ArkLib.Interactive, `ArkLib.Relation]
 
 /-- Name components that the `inductive` and `structure` commands generate below a type `T`
 (`T.ctorIdx`). Lean marks `noConfusion`, the recursor and the auxiliary recursors itself, and the
@@ -126,7 +126,7 @@ checker skips a constant only when Lean's own data shows that Lean generated it 
 declaration, and checks that declaration instead. A structure whose field alone mentions a
 universe is then reported once, not once per constructor, projection and `sizeOf` instance. An
 equation lemma restates its definition case by case with binders of its own. It can therefore
-leave one of the definition's universes undetermined (as `Interaction.logMove.eq_1` does at the
+leave one of the definition's universes undetermined (as `Interactive.logMove.eq_1` does at the
 time of writing), and the checker still checks the definition itself.
 `--explain-skips` lists the skipped constants that would break the rule, to audit these rules.
 

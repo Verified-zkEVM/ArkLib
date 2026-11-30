@@ -20,7 +20,7 @@ linter.style.header = false
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "621d01149403647811ed7b4a46998c15570e4650"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
 
 [[require]]
 name = "CompPoly"
@@ -73,7 +73,7 @@ srcDir = "scripts"
 root = "RetiredProbabilitySweep"
 supportInterpreter = true
 
-# Universe rule of record D2 on `ArkLib.Interaction` and `ArkLib.Relation`, with the allowlist
+# Universe rule of record D2 on `ArkLib.Interactive` and `ArkLib.Relation`, with the allowlist
 # `scripts/universe_rule_allowlist.txt`; see scripts/UniverseRule.lean.
 [[lean_exe]]
 name = "universe-rule"

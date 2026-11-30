@@ -88,13 +88,13 @@ notion needs its own statement of what its unbounded form means, with its actual
 | Terminal knowledge soundness | `Extractor.Straightline` | Relation soundness, by the collapse above | Complete execution of the named extractor in its declared access model |
 | Round-by-round knowledge soundness | Legacy `Extractor.RoundByRound`; the backward witness maps of an interaction-layer `KnowledgeStateFunction` | The legacy notion coincides with round-by-round soundness of the induced languages when input-witness types are inhabited; interaction-layer certificates retain their local obligations | Execution of each stage on its available prefix, intermediate witness sizes, and their composition |
 | Special soundness and CWSS | `Extractor.TreeBased`, from the statement, a transcript tree and its leaf witnesses | Each structured accepting tree with valid leaf witnesses yields an input witness, or exhibits an escape event; with a classical selector, the input statement lies in the language of the input relation | Tree processing; a knowledge corollary also bounds obtaining the tree and producing any escape |
-| State-restoration knowledge soundness | The backward maps of an interaction-layer `KnowledgeStateFunction`, applied along the restored path | The bound of `Interaction.StateRestoration.stateRestoration_knowledge_soundness` for that named extractor; nothing about its cost | Extraction together with replay and simulation of the restoration oracle; the measured wrapper adds declared stage accounting, not a replay or running-time bound |
+| State-restoration knowledge soundness | The backward maps of an interaction-layer `KnowledgeStateFunction`, applied along the restored path | The bound of `Interactive.StateRestoration.stateRestoration_knowledge_soundness` for that named extractor; nothing about its cost | Extraction together with replay and simulation of the restoration oracle; the measured wrapper adds declared stage accounting, not a replay or running-time bound |
 
 **Round-by-round knowledge soundness.** The legacy existential notion `rbrKnowledgeSoundness`
 admits a round-by-round extractor built directly by classical choice, so it carries no efficiency
 content. Bare interaction-layer knowledge state functions assert no extraction efficiency;
-`Interaction.MeasuredKnowledgeStateFunction` adds an operation-count budget for each stage,
-under the scope limits stated in `Interaction/Security/MeasuredExtraction.lean`.
+`Interactive.MeasuredKnowledgeStateFunction` adds an operation-count budget for each stage,
+under the scope limits stated in `Interactive/Security/RoundByRound/MeasuredExtraction.lean`.
 `MeasuredStages.programAlong` composes these named programs along a completed transcript.
 `programAlong_budget_le` bounds their sum by the leaf bound, the step bound once per move and the
 root bound under `BudgetAtMost`;
@@ -250,7 +250,7 @@ is independent of the proposed execution backend and family-level claims.
 ### State-restoration resource contract
 
 `MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform` in
-`Interaction/Security/StateRestorationBudget.lean` keeps the original game and extractor.
+`Interactive/Security/StateRestoration/Budget.lean` keeps the original game and extractor.
 For every admissible input and completed transcript, it also proves:
 
 - for **every** adversary witness, running the composed stage program on the witness converted by
@@ -295,7 +295,7 @@ for that layer's extractor shape. PolyFun owns the game-independent programs in
 live in `ArkLib/OracleReduction/Security/Resources.lean`. The FRI
 certificate lives in `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean`; the Toy decoding
 certificate remains proposed. Interaction-layer games consume the same measured programs through
-their own adapter: `ArkLib/Interaction/Security/MeasuredExtraction.lean` defines
+their own adapter: `ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean` defines
 `KnowledgeStateFunction.MeasuredStages` and `MeasuredKnowledgeStateFunction`, and
 `StateRestorationBudget.lean` supplies the
 [state-restoration resource contract](#state-restoration-resource-contract).

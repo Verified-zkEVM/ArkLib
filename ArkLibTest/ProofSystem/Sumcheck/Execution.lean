@@ -15,7 +15,8 @@ satisfied claim accepts, and challenges never select shape.
 
 namespace Sumcheck.ExecutionTest
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens OracleComp OracleSpec
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
+open OracleSpec
   ProtocolSpec
 
 abbrev F := ZMod 5
