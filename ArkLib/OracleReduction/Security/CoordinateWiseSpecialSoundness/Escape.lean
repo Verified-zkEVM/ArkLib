@@ -231,7 +231,7 @@ def EscapeGCWSSPackage.append
     exact Verifier.append_coordinateWiseSpecialSoundWithEscape_of_guardedLeft init impl
       L₁.verifier L₂.verifier L₁.struct L₂.struct
       L₁.isGuarded.check L₁.isGuarded.out L₁.isGuarded.verify_eq
-      (L₂.struct.toShape_arity_pos)
+      L₂.struct.toShape_arity_pos
       L₁.esc L₂.esc L₁.extractor L₂.extractor L₁.isCWSS h₂
 
 /-- **Pure escape-free ▷ pure escape-aware.** Lifts the left factor. -/

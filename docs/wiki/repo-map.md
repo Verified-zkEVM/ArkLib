@@ -859,10 +859,8 @@ home_page/            site assets and assembled website root
   `CWSSStructure.toShape`, and `Basic` defines both forms of the soundness notion, stated for
   `BlockCWSSStructure` (a layout per round; a homogeneous structure enters as
   `CWSSStructure.toBlock`, with the bridges `Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`
-  and its siblings) — the
-  **named-extractor form**
-  `Verifier.coordinateWiseSpecialSoundWith` (the content-bearing statement; the extractor is an
-  explicit parameter) and its existential closure `Verifier.coordinateWiseSpecialSound` (plumbing;
+  and its siblings) — the **named-extractor form** `Verifier.coordinateWiseSpecialSoundWith` (the
+  content-bearing statement; the extractor is an explicit parameter) and its existential closure `Verifier.coordinateWiseSpecialSound` (plumbing;
   it loses the algorithm, so advertised protocol statements use the named form) — plus their
   escape-threaded twins `…WithEscape` / `…Escape` and the lossless lift
   `coordinateWiseSpecialSoundWith.withEscape`; `Composition`
@@ -875,9 +873,8 @@ home_page/            site assets and assembled website root
   append (`▷`), which keeps the composed extractor a nameable function. All CWSS packages
   (`CWSSPackage` and its guarded / escape-aware variants) carry their extraction algorithm as an
   explicit `extractor` field, with the `isCWSS` certificate stated at it — so a composed chain
-  exposes an actual end-to-end extractor (`chain.extractor`). `NoChallenge` also provides
-  `CWSSStructure.ofIsEmpty`, and `BlockStructure` `BlockCWSSStructure.ofIsEmpty`, the concrete
-  challenge-free structure used as the left factor when appending a zero-round `ReduceClaim` head
+  exposes an actual end-to-end extractor (`chain.extractor`). `BlockCWSSStructure.ofIsEmpty`, in
+  `BlockStructure`, is the concrete challenge-free structure used as the left factor when appending a zero-round `ReduceClaim` head
   (e.g. Hachi's `bridgeVerifier`). `SingleRound` is the generic single-challenge-round navigation
   layer (tree shape recovery `tree_shape`, the star-center machinery, the tree extractor
   `treeExtractor`, and the assemblies `coordinateWiseSpecialSoundWith_of_mkWitness` and its escape

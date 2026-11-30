@@ -285,3 +285,11 @@ info: 'Verifier.coordinateWiseSpecialSoundWith_toBlock_iff' depends on axioms: [
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Verifier.coordinateWiseSpecialSoundWith_toBlock_iff
+
+/--
+info: 'Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff

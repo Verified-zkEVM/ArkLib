@@ -227,8 +227,8 @@ namespace Verifier
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- **Coordinate-wise special soundness generalizes special soundness.** Coordinate-wise special
 soundness for the canonical `ℓᵢ = 1` structure `CWSSStructure.ofSpecialSound k`, read as a
-structure with layouts by `CWSSStructure.toBlock`, is *equivalent* to
-plain `(k)`-special soundness for the same input and output relations. Both unfold to
+structure with layouts by `CWSSStructure.toBlock`, is *equivalent* to plain `(k)`-special
+soundness for the same input and output relations. Both unfold to
 `Verifier.treeSpecialSound` of a shape, and the two shapes are equal
 (`toShape_ofSpecialSound_eq_distinctShape`), so the bridge is immediate. This is the
 `coordinateWiseSpecialSound (ofSpecialSound k) ↔ specialSound k` bridge promised in

@@ -515,7 +515,7 @@ def append {StmtA WitA StmtB WitB StmtC WitC : Type}
     exact Verifier.append_coordinateWiseSpecialSoundWith_of_guardedLeft init impl
       L₁.verifier L₂.verifier L₁.struct L₂.struct
       L₁.isGuarded.check L₁.isGuarded.out L₁.isGuarded.verify_eq
-      (L₂.struct.toShape_arity_pos) L₁.extractor L₂.extractor L₁.isCWSS h₂
+      L₂.struct.toShape_arity_pos L₁.extractor L₂.extractor L₁.isCWSS h₂
 
 end GCWSSPackage
 

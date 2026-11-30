@@ -13,9 +13,8 @@ public import ArkLib.OracleReduction.Composition.Sequential.Append
 
   `BlockCWSSStructure.append` composes two structures with layouts along protocol append: the
   appended protocol's left challenge rounds carry the layouts of the left structure, and its right
-  challenge rounds those of the right one. It is the counterpart of `CWSSStructure.append` in
-  `Composition.lean` and follows the same construction, with `layout` and `decompose` in place of
-  the coordinate count, the alphabet and the threshold.
+  challenge rounds those of the right one, each read through its own identification of the
+  challenge with the points of its layout.
 
   ## Main results
 
@@ -39,8 +38,7 @@ universe u v
 
 /-- Heterogeneous congruence for `Equiv` application: two heterogeneously-equal equivalences (over
 equal domains and codomains) send heterogeneously-equal arguments to heterogeneously-equal
-results. This is the cast-commutation fact underlying `BlockCWSSStructure.toShape_append` and
-`CWSSStructure.toShape_append`. -/
+results. This is the cast-commutation fact underlying `BlockCWSSStructure.toShape_append`. -/
 theorem heq_equiv_apply {A A' : Type u} {B B' : Type v} (hA : A = A') (hB : B = B')
     {e₁ : A ≃ B} {e₂ : A' ≃ B'}
     (he : HEq e₁ e₂) {a : A} {a' : A'} (ha : HEq a a') : HEq (e₁ a) (e₂ a') := by

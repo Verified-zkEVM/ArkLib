@@ -28,7 +28,10 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Blo
   The combinatorics of `SS(S, ℓ, k)` (`CoordEq`, `IsSpecialSoundFamily`) is in
   `Combinatorics.lean`, and the `CWSSStructure` of intrinsically valid per-round coordinate
   decompositions `Challenge i ≃ Sᵢ^{ℓᵢ}` and soundness parameters `kᵢ`, with its shape
-  `CWSSStructure.toShape`, is in `Homogeneous.lean`. This file defines the predicates.
+  `CWSSStructure.toShape`, is in `Homogeneous.lean`. This file defines the predicates, for a
+  structure with a layout per round (`BlockCWSSStructure`, `BlockStructure.lean`); a homogeneous
+  structure `D` enters as `D.toBlock`, with the bridges
+  `Verifier.coordinateWiseSpecialSound_toBlock_iff` and its siblings.
 
   1. `Verifier.coordinateWiseSpecialSoundWith` / `Verifier.coordinateWiseSpecialSound`: a tree-based
      extractor turns any structured accepting tree, together with a valid witnessing of its leaves
@@ -95,7 +98,8 @@ def coordinateWiseSpecialSoundWith (D : BlockCWSSStructure pSpec)
 
 /-- Coordinate-wise special soundness for the tree shape induced by `D`, with input relation
 `relIn` and output relation `relOut`. Acceptance is represented by the output relation's language.
-Specializing `D` to `BlockCWSSStructure.ofSpecialSound k` gives ordinary `k`-special soundness.
+At `D = (CWSSStructure.ofSpecialSound k hk).toBlock` it is ordinary `k`-special soundness
+(`Verifier.coordinateWiseSpecialSound_ofSpecialSound_iff`).
 
 This form quantifies existentially over an extractor; `coordinateWiseSpecialSoundWith` retains
 its identity. Neither form bounds extraction time. Use the escape variants when the conclusion
@@ -331,7 +335,7 @@ theorem coordinateWiseSpecialSoundWithEscape.toEscape {D : BlockCWSSStructure pS
 
 end OracleVerifier
 
-/-! ## Today's structure as a structure with layouts
+/-! ## Homogeneous structures as structures with layouts
 
 A homogeneous structure enters the predicates through `CWSSStructure.toBlock`, whose shape is its
 own shape (`CWSSStructure.toBlock_toShape`): at `D.toBlock` the predicates are tree special

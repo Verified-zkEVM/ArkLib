@@ -28,13 +28,14 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoC
   * `Homogeneous` — the intrinsic `CWSSStructure` (per-round challenge decomposition with built-in
     valid soundness parameters) and its induced `ChallengeTreeShape` (`CWSSStructure.toShape`).
   * `Basic` — the notion: the CWSS predicate `Verifier.coordinateWiseSpecialSoundWith` /
-    `Verifier.coordinateWiseSpecialSound` obtained by instantiating the shape-generic core
-    `Verifier.treeSpecialSoundWith` (`Security.TranscriptTree`) at `D.toShape`, and its
-    escape-threaded twin `Verifier.coordinateWiseSpecialSoundWithEscape`.
-  * `Composition` — transport of CWSS structures across protocol append (`CWSSStructure.append`),
-    its agreement with the generic appended shape (`toShape_append`), the pure-verifier acceptance
-    bridge (`Verifier.pure_accepting_of_mem` / `mem_of_pure_accepting`), the seam lemma
-    `Verifier.append_run_outputs`, and preservation of CWSS under binary verifier append
+    `Verifier.coordinateWiseSpecialSound` at a `BlockCWSSStructure` `D`, obtained by instantiating
+    the shape-generic core `Verifier.treeSpecialSoundWith` (`Security.TranscriptTree`) at
+    `D.toShape`, its escape-threaded twin `Verifier.coordinateWiseSpecialSoundWithEscape`, and the
+    bridges `Verifier.coordinateWiseSpecialSound_toBlock_iff` and its siblings for a homogeneous
+    structure read through `CWSSStructure.toBlock`.
+  * `Composition` — the pure-verifier acceptance bridge (`Verifier.pure_accepting_of_mem` /
+    `mem_of_pure_accepting`), the seam lemma `Verifier.append_run_outputs`, and preservation of
+    CWSS under binary verifier append along `BlockCWSSStructure.append`
     (`Verifier.append_coordinateWiseSpecialSoundWith` and `…WithEscape`) as thin wrappers over the
     generic `Verifier.append_treeSpecialSoundWith` / `append_treeSpecialSoundWithEscape`. The
     composed extractor is `Extractor.TreeBased.append`, seamed by the left verifier's verdict

@@ -30,12 +30,11 @@ public import ArkLib.OracleReduction.Security.TranscriptTree
 
 @[expose] public section
 
-open OracleComp OracleSpec ProtocolSpec
-open scoped NNReal
+open ProtocolSpec
 
 -- No `noncomputable section` here: everything below is `Prop`-valued or computable data, and
--- `CoordEq`'s `Decidable` instance above is the search step of the star-center machinery, so it
--- must stay computable. A section here would silently swallow a codegen failure.
+-- `CoordEq`'s `Decidable` instance in `Combinatorics.lean` is the search step of the star-center
+-- machinery, so it must stay computable. A section here would silently swallow a codegen failure.
 
 /-! ## Coordinate-wise structure on a protocol -/
 
