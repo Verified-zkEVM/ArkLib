@@ -15,8 +15,9 @@ public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 
 In the papers a public-coin verifier does two things: during the run it sends fresh random
 challenges, and at the end it decides. Its challenges never depend on what it has seen. The
-library therefore splits the verifier in two. The sampler, defined here, plays the verifier's side during
-the run. The decision (`ArkLib.Interactive.Verifier`) reads the whole transcript at the end.
+library therefore splits the verifier in two. The sampler, defined here, plays the verifier's
+side during the run. The decision (`ArkLib.Interactive.Verifier`) reads the whole transcript at
+the end.
 
 * **What the sampler does.** At a challenge node it makes the draw, and at a prover message and
   at the end of the protocol it does nothing. `sampler_message` and `sampler_challenge` state
