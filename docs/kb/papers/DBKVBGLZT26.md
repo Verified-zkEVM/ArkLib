@@ -65,7 +65,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   exactly when its image is a block star (`isBlockSpecialSoundFamily_iff_isBlockSpecialSound`),
   every block star is the image of a star family, and on a block with nonempty alphabets
   `Block.error` and `Block.arity` read in `ℝ≥0∞` are the error and the cost of
-  `OracleComp.isFinder_blockFinder` (`Block.coe_error`, `Block.coe_arity`). With
+  `OracleComp.isFinder_blockFinder` (`Block.coe_error`, `Block.coe_arity`), so the finder's contract
+  holds at `Block.error` and `Block.arity` (`Block.isFinder_blockFinder`). With
   `LayoutVecTree.lean` and `LayoutTreeFinder.lean` it is one of the three files of the
   coordinate-wise special-soundness layer that import the VCVio rewinding finder. `CoordEq` is
   VCVio's `Function.DiffersOnlyAt`.
@@ -74,7 +75,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   (`Layout.treeFinder`). Its contract has the stars of the blocks as node predicate, `Layout.error`
   as error and `Layout.arity` as cost (`Layout.isTreeFinder_treeFinder`), and the leaves of a
   returned tree form a tree of the layout
-  (`Layout.isTree_of_mem_support_runFinder_treeFinder`).
+  (`Layout.isTree_of_mem_support_runFinder_treeFinder`). The finder is computable given computable
+  samplers of the points: VCVio takes the order of the coordinates and of every alphabet from their
+  `FinEnum` instances.
 - [`ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean`](../../../ArkLib/Data/MvPolynomial/NestedEvaluationTree.lean)
   and
   [`ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean`](../../../ArkLib/Data/MvPolynomial/VecTreeInterpolation.lean)
