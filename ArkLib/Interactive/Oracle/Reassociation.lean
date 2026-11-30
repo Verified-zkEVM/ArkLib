@@ -13,8 +13,10 @@ public import VCVio.OracleComp.EvalDist
 
 The composition proofs reason about one completed transcript at a time. This file states the
 decision and the output data of an oracle verifier on a completed transcript, as
-`OracleVerifier.decideOn` and `OracleVerifier.outputOn`. Both read the transcript's path and view,
-and answer the bundle queries from the input data and the transcript's oracle messages.
+`OracleVerifier.decideOn` and `OracleVerifier.outputOn`. Both read the transcript's path and
+view. `decideOn` runs the decision and answers its bundle queries from the input data and the
+transcript's oracle messages. `outputOn` applies the data function `outputMap.f` to the same
+input data and oracle messages, which gives the output data directly.
 
 * **Two verifiers.** On an appended run `Transcript.append s₁ s₂ tr₁ tr₂`, the verifier
   `V₁.append V₂ c` decides as `V₁` on `tr₁` and then, only after acceptance, as `V₂` on `tr₂`

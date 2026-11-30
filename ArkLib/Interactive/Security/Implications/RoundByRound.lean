@@ -714,8 +714,11 @@ end PathBounds
 
 section Plain
 
-/-- Stateful interpretation preserves the initial distribution and all possible ambient states at
-the end of the run. -/
+/-- Soundness when the queries are answered by a stateful implementation `H`, starting from an
+initial state drawn from `init`. The local bound must hold from every ambient state `st`, and the
+leaf condition asks for acceptance from some ambient state. The conclusion bounds the cheating
+probability for every initial distribution by the worst-path sum of the node errors; `run'`
+discards the final state. -/
 theorem Verifier.soundnessUsing_of_localSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
@@ -923,8 +926,11 @@ theorem Verifier.soundness_of_rbrSoundness_uniform {ι σ : Type} {S : Type}
 
 end Plain
 
-/-- Stateful interpretation preserves the initial distribution and all possible ambient states at
-the end of the run. -/
+/-- Soundness when the queries are answered by a stateful implementation `H`, starting from an
+initial state drawn from `init`. The local bound must hold from every ambient state `st`, and the
+leaf condition asks for acceptance from some ambient state. The conclusion bounds the cheating
+probability for every initial distribution by the worst-path sum of the node errors; `run'`
+discards the final state. -/
 theorem OracleVerifier.soundnessUsing_of_localSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]

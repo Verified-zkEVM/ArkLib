@@ -42,7 +42,9 @@ A valid output therefore yields a valid input witness unless some challenge was 
     extracts a valid input witness.
   * `send` is condition 2, read forwards: a true state after a prover move is true before it,
     at the witness that `extractStep` gives.
-  * `leaf` is the "if" half of condition 3: a valid output witness gives a true leaf state.
+  * `leaf` is the "if" half of condition 3, through `extractLeaf`: a valid output witness `w`
+    makes the leaf state true at `extractLeaf w`. The output witness and the leaf witness may
+    have different types. The state is applied to `extractLeaf w`, not to `w`.
 * **`rbrKnowledgeSoundness`** asks for one such function with the bound of Definition 4.2 at
   every receiver cursor, for every admissible input. As in Definition 4.2, the existential over
   the later witness is inside the event on the challenge.
@@ -74,9 +76,19 @@ needs every draw to be a fresh uniform sample. No definition here assumes that.
 * **The proximity bound.** The definition has no `δ`. A family of relations indexed by `δ` gives
   one instance per `δ`, and each instance chooses its own state function. This gives a family
   `F_δ`, not the single state function and extractor for every `δ` that Definition 4.2 asks
-  for. No theorem here relates the two.
+  for. Putting `δ` into the statement instead gives one function, but then its maps may read
+  `δ`. No theorem here relates either encoding to Definition 4.2.
+* **The error.** In Definition 4.2 the error `ε_i(x, δ)` may depend on the input. Here the error
+  `ε sp h history` depends on the partial transcript but takes no statement (`PrefixError`).
+  One bound must therefore hold for every admissible statement.
 * **Prover moves.** The step map may change the witness across prover moves as well as across
   challenges. In condition 2 the witness stays the same.
+* **Candidate witnesses.** The maps are total. Whenever an output witness exists, extraction
+  must produce an input witness, even for an inadmissible input, a rejected transcript or an
+  invalid output witness. The witness types therefore hold candidate witnesses and may need a
+  dummy value. For example, a protocol with no moves, `Win _ := Empty` and `W _ _ := Unit` has
+  no knowledge state function at all, since `extractRoot (extractLeaf ())` would be an element
+  of `Empty`. Empty candidate types would need extraction maps that can fail.
 * **Extraction time.** The papers bound the extractor's time. The maps here are total functions
   with no time bound; `MeasuredExtraction.lean` attaches stage programs and budgets. [ACFY24]
   (Section 3.1) calls its own variant without a time bound round-by-round soundness.

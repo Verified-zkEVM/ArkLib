@@ -16,8 +16,9 @@ With `plainSig` the transcript has every message and challenge. With `oracleSig`
 every oracle message. With `viewSig` it is the verifier's view, which keeps a marker in place of
 each oracle message.
 
-A `PartialTranscript` records a run that has not reached the leaf: the moves made so far, in
-order, presented by the same signature lens.
+A `PartialTranscript` records the moves of a run up to some point, in order, presented by the
+same signature lens. The point may be the leaf: `PartialTranscript.ofTranscript` embeds the
+completed transcripts.
 
 A transcript determines the *path* of the protocol tree that the run followed: the branch
 choices made by messages that select the next subprotocol. Challenges and oracle messages never

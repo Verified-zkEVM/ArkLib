@@ -24,11 +24,21 @@ Measured extraction, state restoration and composition build on these operations
   the leaf map on the output witness, the step maps back to the root, and the root map to an
   input witness. `extractFrom` starts at a cursor instead, with the output witness at the
   transcript that completes the cursor's prefix (`PartialTranscriptAt.completeWith`).
-* A bad challenge (`BadChallengeFrom`, `BadChallengeAlong`, `badChallenge`) is a challenge where
-  the state is false before it and true after it, at the witnesses that backward extraction
-  computes. It is the knowledge version of an escape and a flip in
-  `Implications/RoundByRound.lean`. `extraction_failure_implies_badChallengeAlong` shows that
-  if extraction fails on a valid output, some challenge on the transcript was bad.
+* Two notions of bad challenge are used. `BadChallengeFrom` and `BadChallengeAlong` are events
+  on one completed transcript and one output witness. They hold when, at some challenge, the
+  state is true after it and false before it. Both states are taken at the witnesses that
+  backward extraction computes from that output witness.
+  `extraction_failure_implies_badChallengeAlong` shows that if extraction fails on a valid
+  output, some challenge on the transcript was bad in this sense.
+* `badChallenge sp history stmt` is a set of challenges at one prefix. It has no completed
+  transcript and no output witness. A challenge is in it when some later witness, not
+  necessarily the extracted one, makes the state true after the challenge. The state before the
+  challenge must be false at the earlier witness that `extractStep` computes from it.
+* The second event is larger. A challenge that is bad along an actual transcript lies in it, but
+  another witness may also put a challenge in it. The local bounds control this larger event, so
+  they cover every completion of the prefix. `BadChallengeOnCompletion.mem_badChallenge` in
+  `StateRestoration/KnowledgeSoundness.lean` uses this step.
+* Both are the knowledge version of an escape and a flip in `Implications/RoundByRound.lean`.
 * `KnowledgeStateFunction.child` is the state function below a first move. The `_child` lemmas
   relate extraction and bad challenges below that move to those of the original function.
 
@@ -265,8 +275,10 @@ theorem extraction_failure_implies_badChallengeAlong (stmt : S) (tr : Transcript
 
 /-! ### Local errors -/
 
-/-- The challenges at a receiver prefix that turn a state which is false on the extracted earlier
-witness into a true state after the challenge. -/
+/-- The bad challenges at a receiver prefix. A challenge is bad when some later witness `wit`
+makes the state true after it, while the state before it is false at `extractStep … wit`. The
+witness is existential. The set therefore contains the bad challenges along every completion of
+the prefix. -/
 def badChallenge {a : P.A} {next : P.B a → FreeM P Unit}
     (sp : Cursor.Spine s (.liftBind a next)) (history : PartialTranscriptAt l sp) (stmt : S) :
     Set (Move l a) :=
@@ -285,7 +297,8 @@ variable {S : Type}
 /-! ### Restriction below a first move -/
 
 /-- The state function below a first move. Its input witnesses are the witnesses after that
-move, so its root obligation is vacuous; every other field is the original one. -/
+move, and `extractRoot` is the identity. Its admissibility is `False`. Its root obligation is
+therefore vacuous. The other fields are the original ones, reindexed below the move. -/
 def child {a : P.A} {next : P.B a → FreeM P Unit} {S : Type} {Win : S → Type}
     {W : S → Transcript l (.liftBind a next) → Type} {admissible : S → Prop}
       {relIn : (stmt : S) →
