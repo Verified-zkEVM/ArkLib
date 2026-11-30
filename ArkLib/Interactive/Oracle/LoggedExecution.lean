@@ -9,15 +9,27 @@ public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import VCVio.OracleComp.Runtime
 
 /-!
-# Logged execution of passive oracle verifiers
+# Logged runs of oracle verifiers
 
-`OracleVerifier.runWithLog` records the prover's ambient queries and every query of the decision
-before routing. The decision log holds ambient queries and queries to the input and message
-oracles, in order and with repeats. Forgetting both logs gives `OracleVerifier.run` exactly.
+Knowledge soundness and the query bounds need the queries of a run, not only its result.
+`OracleVerifier.runWithLog` (`Security/Extractor.lean`) records the prover's ambient queries and
+every query of the decision before routing. The decision log holds ambient queries and queries to
+the input and message oracles, in order and with repeats. Forgetting both logs gives
+`OracleVerifier.run` exactly (`map_fst_runWithLog`).
+
+This file shows that the logs stay harmless after the run is interpreted:
+
+* `simulateQ_runWithLog_erase`: under any interpretation in a lawful monad, forgetting the logs
+  still gives the interpreted `run`.
+* `runtime_runWithLog_erase`: a persistent `OracleRuntime` runs the logged run directly as
+  `runtime.run (V.runWithLog stmt data prover)`, and forgetting the logs and the trace gives the
+  ordinary stateful run.
 
 Logging after substitution, VCVio's `OracleComp.withQueryLog_simulateQ`, records the target
-queries each handler program makes, in order. A persistent `OracleRuntime` executes the logged run
-directly as `runtime.run (V.runWithLog stmt data prover)`.
+queries each handler program makes, in order.
+
+`decideCatching` runs only the decision, in a monad with labelled failures. It keeps the log of
+the queries answered before a failure. Rejection and failure therefore stay distinct.
 -/
 
 @[expose] public section

@@ -11,10 +11,17 @@ public import ArkLib.Interactive.Composition
 /-!
 # Lifting oracle verifiers into a larger context
 
-An oracle statement lens adds two oracle maps to a statement lens. The input map answers the
-inner input oracles from the outer ones. The output map builds the outer output oracles from the
-outer inputs and the inner outputs. Both see the outer input statement, and the output map also
-sees the shape path. Neither sees the verifier's view, so neither can read challenge values.
+A protocol is often proved secure for a small statement and then used inside a larger one, for
+example a sumcheck run as one step of a bigger IOP. Lifting the context embeds the inner verifier
+in the outer statement. For an oracle verifier the oracles must be translated too. An oracle
+statement lens does this: it adds two oracle maps to a statement lens.
+
+* **Input map.** It answers the inner input oracles from the outer ones.
+* **Output map.** It builds the outer output oracles from the outer inputs and the inner
+  outputs.
+
+Both maps see the outer input statement, and the output map also sees the shape path. Neither
+sees the verifier's view. Neither map can therefore read challenge values.
 
 `OracleVerifier.liftContext` runs the inner decision with its bundle queries routed through the
 input map, beside the path's oracle messages, and lifts an accepted output statement. Bundle
@@ -23,9 +30,11 @@ the fan-out `OracleMap.pair` of the outer inputs and the routed inner output map
 
 The materialized statement lens `OracleStatementLens.toStatementLens` acts on statements paired
 with their oracle data. A lifted run is a post-map of the inner run along it
-(`OracleVerifier.liftContext_run`), so the conditions and transfers of
-`ArkLib.Interactive.LiftContext` apply with the compatibility predicate
-`OracleVerifier.Compatible`.
+(`OracleVerifier.liftContext_run`). The conditions and transfers of
+`ArkLib.Interactive.LiftContext` therefore apply with the compatibility predicate
+`OracleVerifier.Compatible`. This file proves the transfers for completeness, soundness,
+round-by-round soundness and round-by-round knowledge soundness (`liftContext_completeness`,
+`liftContext_soundness`, `liftContext_rbrSoundness`, `liftContext_rbrKnowledgeSoundness`).
 -/
 
 @[expose] public section

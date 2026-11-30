@@ -9,17 +9,24 @@ public import ArkLib.Interactive.Composition
 public import VCVio.OracleComp.QueryTracking.CostModel.Simulation
 
 /-!
-# Weighted cost of routed oracle programs
+# Query cost of routed oracle decisions
 
-Routing a decision through an oracle map with `OracleMap.withAmbient` keeps every ambient query
-and replaces every bundle query by the map's implementing program over the input bundle.
-Suppose each ambient query costs no more after routing, and each implementing program fits the
-charge of the bundle query it implements. Then a weighted bound on the original program bounds
-the routed program. This is VCVio's `WorstCaseCostBound.simulateQ` for the handler
-`OracleMap.withAmbient`.
+An IOP's query complexity counts the verifier's queries to the oracles. Composition and
+`liftContext` route a decision through an oracle map: each query to an inner oracle becomes a
+program over the outer oracles. This file shows when a weighted query bound on the decision
+gives a bound on the routed decision.
+
+`OracleMap.withAmbient_worstCaseCost` is the result. Routing with `OracleMap.withAmbient` keeps
+every ambient query and replaces every bundle query by the map's implementing program over the
+input bundle. Suppose each ambient query costs no more after routing, and each implementing
+program fits the charge of the bundle query it implements. Then the original program's weighted
+bound also bounds the routed program. This is VCVio's `WorstCaseCostBound.simulateQ` for the
+handler `OracleMap.withAmbient`.
 
 Query multiplicities of a recorded run are counted with VCVio's `QueryLog.countQ`, which adds
 over appended logs (`QueryLog.countQ_append`).
+
+## Universes
 
 The ambient index, bundle-query indices, responses, results, backing data and cost carrier lie
 in `Type`, as the universe policy of record D2 puts all data there. VCVio's `CostModel`,

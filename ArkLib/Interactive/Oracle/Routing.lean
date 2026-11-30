@@ -8,18 +8,27 @@ module
 public import ArkLib.Interactive.Composition
 
 /-!
-# Routing an appended oracle run
+# Running an appended oracle verifier
 
-This file runs a composed passive oracle verifier against an arbitrary prover of the appended
-protocol. The run splits into four parts. The prefix interaction and the suffix interaction come
-first. The prefix decision follows, on the data that `prefixRoute` selects. Only if the prefix
-accepts, the suffix decision runs last, on the data that `suffixRoute` selects. The returned output
-data is the composite output map applied to
-the inputs and all oracle messages of the same run. The statement is an equality of open oracle
-programs, so the order of ambient and challenge queries is preserved exactly.
+Sequential composition of two IOPs runs the first protocol, then the second, and the composed
+verifier checks the first part before the second. The composition theorems
+(`Security/Composition/Soundness.lean`) need that run written as its two halves. This file proves
+the split. `run_append` writes the run of `V₁.append V₂` against any prover of the appended
+protocol as four parts, in this order:
 
-In an appended run, the prefix decision's bundle consists of the inputs and the oracle messages of
-the prefix transcript alone.
+1. the prefix interaction;
+2. the suffix interaction;
+3. the prefix decision, on the data that `prefixRoute` selects, which is the inputs and the
+   oracle messages of the prefix transcript alone;
+4. only if the prefix accepts, the suffix decision, on the data that `suffixRoute` selects.
+
+The output data is the composite output map applied to the inputs and all oracle messages of the
+same run. The statement is an equality of open oracle programs. The order of ambient and
+challenge queries is therefore preserved exactly.
+
+`splitOracleMessages_append` and `splitOracleMessages_oracleMessages` split the oracle messages
+of an appended transcript into those of its two parts. `prefixRoute_oracleMessages` states what
+the prefix decision receives.
 -/
 
 @[expose] public section

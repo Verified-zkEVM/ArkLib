@@ -11,27 +11,28 @@ public import VCVio.OracleComp.EvalDist
 /-!
 # Appended oracle verifiers on completed runs
 
-This file states the final decision and the output data of a passive oracle verifier on a
-completed transcript, as `OracleVerifier.decideOn` and `OracleVerifier.outputOn`. Both read the
-transcript's path and view, and answer the bundle queries from the input data and the
-transcript's oracle messages.
+The composition proofs reason about one completed transcript at a time. This file states the
+decision and the output data of an oracle verifier on a completed transcript, as
+`OracleVerifier.decideOn` and `OracleVerifier.outputOn`. Both read the transcript's path and view,
+and answer the bundle queries from the input data and the transcript's oracle messages.
 
-On an appended run `Transcript.append s₁ s₂ tr₁ tr₂`, the verifier `V₁.append V₂ c` decides as
-`V₁` on `tr₁` followed, after acceptance only, by `V₂` on `tr₂` (`OracleVerifier.append_decideOn`).
-The suffix decision starts from the accepted intermediate statement and the prefix output data.
-Once the prefix decision accepts, the output data is the suffix output data
-(`OracleVerifier.append_outputOn`).
+* **Two verifiers.** On an appended run `Transcript.append s₁ s₂ tr₁ tr₂`, the verifier
+  `V₁.append V₂ c` decides as `V₁` on `tr₁` and then, only after acceptance, as `V₂` on `tr₂`
+  (`OracleVerifier.append_decideOn`). The suffix decision starts from the accepted intermediate
+  statement and the prefix output data. Once the prefix decision accepts, the output data is the
+  suffix output data (`OracleVerifier.append_outputOn`).
+* **Three verifiers.** `OracleVerifier.append_append_decideOn` and
+  `OracleVerifier.append_append_outputOn` reassociate the append of three verifiers. The left
+  association runs on `append (append tr₁ tr₂) tr₃`, the right association on
+  `append tr₁ (append tr₂ tr₃')`, and `Transcript.append_append_heq` relates the two transcripts.
+  The two associations have different protocols, and their paths and statement types agree only
+  propositionally. Each law is therefore an `HEq` between the two sides.
 
-`OracleVerifier.append_append_decideOn` and `OracleVerifier.append_append_outputOn` reassociate
-the append of three verifiers. The left association runs on `append (append tr₁ tr₂) tr₃`, the
-right association on `append tr₁ (append tr₂ tr₃')`, and `Transcript.append_append_heq` relates
-the two transcripts. The two associations have different protocols, and their paths and statement
-types agree only propositionally. Each law is therefore an `HEq` between the two sides. The laws are
-stated on runs, not as an equation of verifiers, for two reasons. First, the output map of an
-appended verifier is the output map of its certificate, and that map agrees with the composite of
-the two output maps only on accepted intermediate statements. The certificates of the two
-associations are independent, and the two verifiers can differ off the accepted runs. Second, a
-client rewrites a decision or output data on a run, which these laws state directly.
+The laws are stated on runs, not as an equation of verifiers, for two reasons. First, the output
+map of an appended verifier is the output map of its certificate, and that map agrees with the
+composite of the two output maps only on accepted intermediate statements. The certificates of
+the two associations are independent, and the two verifiers can differ off the accepted runs.
+Second, a client rewrites a decision or output data on a run, which these laws state directly.
 -/
 
 @[expose] public section

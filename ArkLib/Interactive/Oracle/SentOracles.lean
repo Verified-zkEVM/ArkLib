@@ -11,6 +11,10 @@ public import ArkLib.Interactive.Oracle.Routing
 /-!
 # Sent oracle messages at a partial transcript
 
+A verifier or extractor that acts partway through a run may query only the oracle messages sent
+so far. This file names those messages at a partial transcript and shows how they relate to the
+oracle messages of the completed run.
+
 A prover oracle can be queried only after the prover has sent its oracle message. At a partial
 transcript, the sent oracle messages are the oracle messages that the moves already made contain.
 Each sent oracle message has a node name: the node of the protocol where it was sent. The node
@@ -24,14 +28,15 @@ transcript has the same data for the messages sent so far. This file therefore u
 stems with a `Sent` prefix: `SentOracleMessageIndex`, `SentOracleMessage`,
 `sentOracleMessageBundle` and `sentOracleMessages`. They differ from the core names in the type
 they depend on: a partial transcript instead of a path. As in the core, the bundle adds each sent
-oracle message on the left of the bundle of the later ones, and `SentOracleMessageIndex.ofQuery`
+oracle message on the left of the bundle of the later ones. `SentOracleMessageIndex.ofQuery`
 names the sent oracle message that a bundle query asks. `oracleMessagesToSent` identifies the
 core's `oracleMessageBundle` of a completed transcript with the sent oracle messages of the same
 transcript.
 
-This file is a general utility for reasoning about oracle access partway through a run. Under P1
-the core verifier queries bundles only in its final decision, so the current tests use only the
-basic pieces (`IsSent`, `SentOracleMessageIndex.node_lift`, `liftQuery_node`,
+## Current use
+
+Under P1 the core verifier queries bundles only in its final decision. The current tests
+therefore use only the basic pieces (`IsSent`, `SentOracleMessageIndex.node_lift`, `liftQuery_node`,
 `sentOracleMessageMap`). The general routing and inclusion laws (`availableMap`, `liftQuery_index`,
 `liftQuery_response`, `oracleMessagesToSent`, `toPathBundle`, `firstMovesLe`,
 `QueriesAt.availableData`, `isSent_at_decision` and `runWithAmbientQueriesByMove_before_le`) have
