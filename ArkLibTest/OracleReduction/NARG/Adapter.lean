@@ -17,9 +17,10 @@ namespace AdaptiveAccess
 
 abbrev publicSpec := Unit →ₒ Fin 7
 
-def publicImpl : QueryImpl publicSpec (StateT ℕ ProbComp) := fun _ => do
-  modify (· + 1)
-  return Fin.ofNat 7 (← get)
+def publicImpl : QueryImpl publicSpec (StateT ℕ ProbComp) where
+  toFun _ := do
+    modify (· + 1)
+    return Fin.ofNat 7 (← get)
 
 def prover : OracleComp (unifSpec + publicSpec) (Unit × Unit) := do
   let _ ← samplePrivateUniform (publicSpec := publicSpec) (Fin 7)

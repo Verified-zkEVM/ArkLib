@@ -1042,6 +1042,7 @@ public import ArkLib.ProofSystem.Fri.Spec.Extraction.BlockArrays
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.Check
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.ClosedCost
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.Cost
+public import ArkLib.ProofSystem.Fri.Spec.Extraction.DomainCost
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.DriverCost
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.ExtractCost
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.FullCost
@@ -1250,6 +1251,7 @@ public import ArkLib.ToCompPoly.Univariate.ArithmeticEvaluationBound
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolation
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolationBound
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolationCost
+public import ArkLib.ToCompPoly.Univariate.ArithmeticNodalInterpolation
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomial
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomialCost
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPower

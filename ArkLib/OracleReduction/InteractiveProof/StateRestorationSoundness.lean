@@ -1163,7 +1163,9 @@ abbrev Verifier (Statement : Type) {n : ℕ} (pSpec : ProtocolSpec n) :=
   _root_.Verifier []ₒ Statement Bool pSpec
 
 /-- The empty interface has a unique handler, with no state effects. -/
-def emptyImpl {σ : Type} : QueryImpl []ₒ (StateT σ ProbComp) := fun q => nomatch q
+@[simps]
+def emptyImpl {σ : Type} : QueryImpl []ₒ (StateT σ ProbComp) where
+  toFun q := nomatch q
 
 /-- An SR adversary returns `((𝕩, τ), α)`: the statement, chosen salt, and prover messages.
 It queries the single-salt challenge oracles and uses private coins. The empty summand is

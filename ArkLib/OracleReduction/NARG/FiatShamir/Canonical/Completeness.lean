@@ -64,7 +64,7 @@ theorem fiatShamir_perfectCompleteness
   obtain ⟨y, hy, heq⟩ := R.fiatShamir_run_support impl stmt wit s f z (by
     convert hz using 1
     congr 3
-    funext q
+    ext q : 1
     rcases q with q | q
     · rfl
     · exact isEmptyElim q.1)
@@ -115,7 +115,7 @@ theorem fiatShamir_completeness_randomOracle
   apply bind_congr
   intro s
   congr 3
-  funext q
+  ext q : 1
   rcases q with q | q
   · rfl
   · exact isEmptyElim q.1

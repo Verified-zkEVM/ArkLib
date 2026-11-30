@@ -6,6 +6,7 @@ Authors: Alexander Hicks
 import ArkLib.ProofSystem.Fri.Spec.KnowledgeSoundness
 import ArkLib.ProofSystem.Fri.Spec.Extraction.ClosedCost
 import ArkLib.ProofSystem.Fri.Spec.MeasuredKnowledgeSoundness
+import Mathlib.Tactic.ComputeDegree
 
 /-!
 # Certified FRI extractor acceptance checks
@@ -136,8 +137,78 @@ info: 'Fri.Spec.Extractor.profile_extractProgram_eq_le' depends on axioms:
 #print axioms Fri.Spec.Extractor.profile_extractProgram_eq_le
 
 /--
+info: 'Fri.Spec.knowledgeSoundnessWithResources_extract_nodal' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Spec.knowledgeSoundnessWithResources_extract_nodal
+
+/-! Take eight binary folds with terminal degree bound one on a domain of size `2 ^ 9`. Then
+there are `D = 256` final nodes and the rate is `1 / 2`, so `hrate` allows `min θ δ ≤ 1 / 2`.
+The nodal budgets charge far fewer additions than the Lagrange-basis ones. -/
+
+example : CompPoly.Arithmetic.nodalInterpolationProfileBound 256 .add = 327936 := by
+  decide
+
+example : CompPoly.Arithmetic.interpolationProfileBound 256 .add = 17169152 := by
+  decide
+
+example : Fri.Spec.Extractor.extractorNodalProfileBound 9 (fun _ : Fin 8 ↦ (1 : ℕ+)) 1
+    (.inl .add) = 426752 := by
+  decide
+
+example : Fri.Spec.Extractor.extractorProfileBound 9 (fun _ : Fin 8 ↦ (1 : ℕ+)) 1
+    (.inl .add) = 17267968 := by
+  decide
+
+/--
 info: 'Fri.Spec.knowledgeSoundnessWithResources_extract' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fri.Spec.knowledgeSoundnessWithResources_extract
+
+/--
+info: 'Fri.Spec.Extractor.extractorProfileBound_le_domainEnvelope' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Spec.Extractor.extractorProfileBound_le_domainEnvelope
+
+/--
+info: 'Fri.Spec.knowledgeSoundnessWithResources_extract_domainEnvelope' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Spec.knowledgeSoundnessWithResources_extract_domainEnvelope
+
+open Fri.Spec.Extractor in
+example (N : ℕ) : extractorDomainEnvelope N (.inr .wordRead) = 2 * N ^ 2 + N := by
+  simp [extractorDomainEnvelope, extractorDomainPolynomial]
+
+/--
+info: 'Fri.Spec.Extractor.natDegree_extractorDomainPolynomial_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Spec.Extractor.natDegree_extractorDomainPolynomial_le
+
+/-! The degree bound of four is attained in the multiplication coordinate. Retained-word reads
+grow only quadratically. -/
+
+open Fri.Spec.Extractor in
+example : (extractorDomainPolynomial (.inl .mul)).natDegree = 4 := by
+  simp only [extractorDomainPolynomial]
+  compute_degree!
+
+open Fri.Spec.Extractor in
+example : (extractorDomainPolynomial (.inr .wordRead)).natDegree = 2 := by
+  simp only [extractorDomainPolynomial]
+  compute_degree!
+
+/-! The envelope covers every schedule at once. At `N = 2 ^ 9` its addition coordinate is far
+above the budget of eight binary folds checked above. -/
+
+open Fri.Spec.Extractor in
+example : extractorDomainEnvelope (2 ^ 9) (.inl .add) = 688402989056 := by
+  norm_num [extractorDomainEnvelope, extractorDomainPolynomial]

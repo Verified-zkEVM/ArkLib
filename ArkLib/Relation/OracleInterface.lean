@@ -50,9 +50,9 @@ abbrev emptySpec0 : OracleSpec.{0, 0} PEmpty := emptySpec.{0, 0}
     response in `spec q`.
 
 The field `answer` has type `Message → (q : Query) → spec q` rather than
-`Message → QueryImpl spec Id`. The two types agree by `rfl`, but the second puts `Id` in the
-expected type of instance bodies, where it blocks instance search (for example the `Semiring`
-instance that `Polynomial.eval` needs). -/
+`Message → QueryImpl spec Id`. `QueryImpl.mk` turns an answer function into such a handler, but
+the second type puts `Id` in the expected type of instance bodies, where it blocks instance search
+(for example the `Semiring` instance that `Polynomial.eval` needs). -/
 @[ext]
 class OracleInterface (Message : Type) : Type 1 where
   /-- The type of queries. -/
@@ -143,7 +143,7 @@ instance instProd {α β : Type} [Oα : OracleInterface α] [Oβ : OracleInterfa
     OracleInterface (α × β) where
   Query := Oα.Query ⊕ Oβ.Query
   spec := Oα.spec + Oβ.spec
-  answer x := QueryImpl.add (m := Id) (Oα.answer x.1) (Oβ.answer x.2)
+  answer x := QueryImpl.add (m := Id) ⟨Oα.answer x.1⟩ ⟨Oβ.answer x.2⟩
 
 /-- The indexed product oracle interface for the dependent product of a type family `v`, indexed by
     `ι`, each having an oracle interface, is defined as:
@@ -161,10 +161,11 @@ instance instProdForall {ι : Type} (v : ι → Type) [O : ∀ i, OracleInterfac
   answer x q := (O q.1).answer (x q.1) q.2
 
 /-- Answer each query to an indexed family of oracle interfaces from the family's values. -/
+@[simps]
 def simOracle0 {ι : Type u} (T : ι → Type)
     [O : ∀ i, OracleInterface (T i)]
-    (t : (i : ι) → T i) : QueryImpl [T]ₒ Id :=
-  fun q => (O q.1).answer (t q.1) q.2
+    (t : (i : ι) → T i) : QueryImpl [T]ₒ Id where
+  toFun q := (O q.1).answer (t q.1) q.2
 
 /-- Combines multiple oracle specifications into a single oracle by routing queries to the
       appropriate underlying oracle. Takes:

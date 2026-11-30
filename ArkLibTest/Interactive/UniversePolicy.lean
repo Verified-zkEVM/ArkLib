@@ -265,7 +265,8 @@ def runnable : OracleVerifier smallAmbient oracleDone Unit (fun _ => Nat) bigInp
     (OracleMap.fst _ _)
 
 /-- The ambient oracle answers `true`; the protocol has no challenges. -/
-def handler : QueryImpl (smallAmbient + challengeSpec oracleSig oracleDone) Id
+def handler : QueryImpl (smallAmbient + challengeSpec oracleSig oracleDone) Id where
+  toFun
   | .inl _ => true
   | .inr c => c.val.elim
 
@@ -302,7 +303,7 @@ def bigQueryOracles : OracleBundle :=
 def forwardQueries (p : Path oracleDone) :
     OracleMap (pathBundle typeQueryInputs oracleDone p) bigQueryOracles where
   f x _ := x.1 ()
-  impl _ := (OracleMap.fst typeQueryInputs (oracleMessageBundle oracleDone p)).impl ⟨(), ()⟩
+  impl.toFun _ := (OracleMap.fst typeQueryInputs (oracleMessageBundle oracleDone p)).impl ⟨(), ()⟩
   law _ _ := rfl
 
 /-- An oracle verifier with unit input queries and Boolean output queries, all at `Type`. -/
@@ -332,8 +333,8 @@ def typeQuerySuffix : OracleVerifier smallAmbient oracleDone Nat (fun _ => Nat)
         (.inr (.inl ⟨(), true⟩)))
   outputMap _ p _ :=
     { f := fun x _ => x.1 ()
-      impl := fun _ =>
-        (OracleMap.fst bigQueryOracles (oracleMessageBundle oracleDone p)).impl ⟨(), true⟩
+      impl := ⟨fun _ =>
+        (OracleMap.fst bigQueryOracles (oracleMessageBundle oracleDone p)).impl ⟨(), true⟩⟩
       law := fun _ _ => rfl }
 
 /-- The composite output map ignores the intermediate statement. Any certificate holds. -/

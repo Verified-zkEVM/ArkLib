@@ -68,9 +68,9 @@ def taggedReduction : Reduction emptySpec zero (ℕ × Bool) taggedInput.Witness
 
 def init : ProbComp Unit := pure ()
 
-def impl : QueryImpl emptySpec (StateT Unit ProbComp) := fun q => q.elim
+def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 
-def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp := fun c => c.val.elim
+def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp := ⟨fun c => c.val.elim⟩
 
 theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n) :
     halfReduction.runOutcome n i =

@@ -59,7 +59,7 @@ instance search try every bundle whose data type unifies with the goal. -/
 def toInterface (B : OracleBundle) : OracleInterface B.Data where
   Query := B.Query
   spec := B.spec
-  answer := B.answer
+  answer x q := B.answer x q
 
 /-- Package a data type and an explicit interface for it as an oracle bundle. -/
 @[reducible]
@@ -67,7 +67,7 @@ def of (Data : Type) (I : OracleInterface Data) : OracleBundle where
   Query := I.Query
   spec := I.spec
   Data := Data
-  answer := I.answer
+  answer x := ⟨I.answer x⟩
 
 /-- Package a data type with the interface that instance search finds for it. -/
 @[reducible]
@@ -79,7 +79,7 @@ def empty : OracleBundle where
   Query := Empty
   spec := fun q => q.elim
   Data := Unit
-  answer _ q := q.elim
+  answer _ := ⟨fun q => q.elim⟩
 
 /-- A sum bundle: each query goes to one side and is answered from that side's data.
 Their data stays a pair. -/
@@ -97,7 +97,7 @@ def tensor (R : OracleBundle) (S : OracleBundle) :
   Query := R.Query × S.Query
   spec := OracleSpec.ofPFunctor (PFunctor.tensor R.spec.toPFunctor S.spec.toPFunctor)
   Data := R.Data × S.Data
-  answer data query := (R.answer data.1 query.1, S.answer data.2 query.2)
+  answer data := ⟨fun query => (R.answer data.1 query.1, S.answer data.2 query.2)⟩
 
 /-- A tensor query returns the pair of answers from its two backing data components. -/
 @[simp]
@@ -120,7 +120,7 @@ def indexed {I : Type} (F : I → OracleBundle) : OracleBundle where
   Query := (i : I) × (F i).Query
   spec := fun q => (F q.1).spec q.2
   Data := ∀ i, (F i).Data
-  answer data q := (F q.1).answer (data q.1) q.2
+  answer data := ⟨fun q => (F q.1).answer (data q.1) q.2⟩
 
 /-- The indexed bundle of a type family with an explicit interface at each index. -/
 @[reducible]
@@ -151,7 +151,8 @@ def comp (g : OracleMap Mid Out) (h : OracleMap In Mid) : OracleMap In Out where
   impl := QueryImpl.compose h.impl g.impl
   law x q := by
     rw [QueryImpl.apply_compose, ← QueryImpl.simulateQ_compose]
-    have he : QueryImpl.compose (In.answer x) h.impl = Mid.answer (h.f x) := funext (h.law x)
+    have he : QueryImpl.compose (In.answer x) h.impl = Mid.answer (h.f x) :=
+      QueryImpl.ext (h.law x)
     rw [he]
     exact g.law (h.f x) q
 
@@ -165,7 +166,7 @@ theorem simulate_eq (h : OracleMap In Out) (x : In.Data)
 /-- The identity map of an oracle bundle. -/
 def id (R : OracleBundle) : OracleMap R R where
   f x := x
-  impl q := liftM (R.spec.query q)
+  impl.toFun q := liftM (R.spec.query q)
   law _ _ := rfl
 
 /-- Keep the left side of a sum bundle. Inlining erases the unused bundle interpreters when a
@@ -174,23 +175,23 @@ computable verifier specializes this projection to a mathematical oracle family.
 def fst (R : OracleBundle) (R' : OracleBundle) :
     OracleMap (R.sum R') R where
   f x := x.1
-  impl q := liftM ((R.spec + R'.spec).query (.inl q))
+  impl.toFun q := liftM ((R.spec + R'.spec).query (.inl q))
   law _ _ := rfl
 
 /-- Keep the right side of a sum bundle. -/
 def snd (R : OracleBundle) (R' : OracleBundle) :
     OracleMap (R.sum R') R' where
   f x := x.2
-  impl q := liftM ((R.spec + R'.spec).query (.inr q))
+  impl.toFun q := liftM ((R.spec + R'.spec).query (.inr q))
   law _ _ := rfl
 
 /-- Add the empty bundle on the left of a bundle. The map pairs the data with `()` and forwards
 every query of the right side unchanged. -/
 def emptyLeft (R : OracleBundle) : OracleMap R (OracleBundle.empty.sum R) where
   f x := ((), x)
-  impl
+  impl := ⟨fun
     | .inl e => e.elim
-    | .inr q => liftM (R.spec.query q)
+    | .inr q => liftM (R.spec.query q)⟩
   law _ q := by
     rcases q with e | q
     · exact e.elim
@@ -200,9 +201,9 @@ def emptyLeft (R : OracleBundle) : OracleMap R (OracleBundle.empty.sum R) where
 def par (h : OracleMap In Mid) (g : OracleMap Out Other) :
     OracleMap (In.sum Out) (Mid.sum Other) where
   f x := (h.f x.1, g.f x.2)
-  impl
+  impl := ⟨fun
     | .inl q => simulateQ (fst In Out).impl (h.impl q)
-    | .inr q => simulateQ (snd In Out).impl (g.impl q)
+    | .inr q => simulateQ (snd In Out).impl (g.impl q)⟩
   law x q := by
     cases q with
     | inl q =>
@@ -216,20 +217,20 @@ def par (h : OracleMap In Mid) (g : OracleMap Out Other) :
 def sumAssocSymm (R₁ : OracleBundle) (R₂ : OracleBundle)
     (R₃ : OracleBundle) : OracleMap (R₁.sum (R₂.sum R₃)) ((R₁.sum R₂).sum R₃) where
   f x := ((x.1, x.2.1), x.2.2)
-  impl
+  impl := ⟨fun
     | .inl (.inl q) => liftM ((R₁.spec + (R₂.spec + R₃.spec)).query (.inl q))
     | .inl (.inr q) => liftM ((R₁.spec + (R₂.spec + R₃.spec)).query (.inr (.inl q)))
-    | .inr q => liftM ((R₁.spec + (R₂.spec + R₃.spec)).query (.inr (.inr q)))
+    | .inr q => liftM ((R₁.spec + (R₂.spec + R₃.spec)).query (.inr (.inr q)))⟩
   law x q := by rcases q with (q | q) | q <;> rfl
 
 /-- Regroup a sum bundle to the right without changing its data or answers. -/
 def sumAssoc (R₁ : OracleBundle) (R₂ : OracleBundle)
     (R₃ : OracleBundle) : OracleMap ((R₁.sum R₂).sum R₃) (R₁.sum (R₂.sum R₃)) where
   f x := (x.1.1, (x.1.2, x.2))
-  impl
+  impl := ⟨fun
     | .inl q => liftM (((R₁.spec + R₂.spec) + R₃.spec).query (.inl (.inl q)))
     | .inr (.inl q) => liftM (((R₁.spec + R₂.spec) + R₃.spec).query (.inl (.inr q)))
-    | .inr (.inr q) => liftM (((R₁.spec + R₂.spec) + R₃.spec).query (.inr q))
+    | .inr (.inr q) => liftM (((R₁.spec + R₂.spec) + R₃.spec).query (.inr q))⟩
   law x q := by rcases q with q | (q | q) <;> rfl
 
 /-- Retain, project or alias the slots of an indexed bundle. Output slot `j` reads input slot
@@ -237,14 +238,14 @@ def sumAssoc (R₁ : OracleBundle) (R₂ : OracleBundle)
 def reindex {I J : Type} (F : I → OracleBundle) (rename : J → I) :
     OracleMap (OracleBundle.indexed F) (OracleBundle.indexed (F ∘ rename)) where
   f x j := x (rename j)
-  impl q := liftM ((OracleBundle.indexed F).spec.query ⟨rename q.1, q.2⟩)
+  impl.toFun q := liftM ((OracleBundle.indexed F).spec.query ⟨rename q.1, q.2⟩)
   law _ _ := rfl
 
 /-- A query program defines output behavior by interpreting it in the supplied bundle. -/
 def ofImpl (R : OracleBundle) {J : Type}
     (spec : OracleSpec.{0, 0} J) (query : QueryImpl spec (OracleComp R.spec)) :
     OracleMap R (OracleBundle.ofSpec spec) where
-  f data q := simulateQ (R.answer data) (query q)
+  f data := ⟨fun q => simulateQ (R.answer data) (query q)⟩
   impl := query
   law _ _ := rfl
 

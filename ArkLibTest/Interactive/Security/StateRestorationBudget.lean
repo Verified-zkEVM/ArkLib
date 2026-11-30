@@ -91,8 +91,8 @@ def verifier : OracleVerifier []ₒ (protocol rounds) Nat (fun _ => Fin 8)
     else failure
   outputMap _ p _ :=
     { f := fun x _ => x.2.2.1
-      impl := fun q => liftM ((pathBundle emptyFamily (protocol rounds) p).spec.query
-        (.inr (.inr (.inl q.2))))
+      impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) p).spec.query
+        (.inr (.inr (.inl q.2))))⟩
       law := fun _ _ => rfl }
 
 /-- The transcript with messages 5 and 7 and challenges `first` and `second`. -/
@@ -803,8 +803,8 @@ def readSelected (b : Bool) (p : Path (protocol rounds)) :
 def selectedMap (_b : Bool) (p : Path (protocol rounds)) :
     OracleMap (pathBundle emptyFamily (protocol rounds) p) outputFamily :=
   { f := fun x _ => x.2.2.1
-    impl := fun q => liftM ((pathBundle emptyFamily (protocol rounds) p).spec.query
-      (.inr (.inr (.inl q.2))))
+    impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) p).spec.query
+      (.inr (.inr (.inl q.2))))⟩
     law := fun _ _ => rfl }
 
 /-- Carrier selection is fixed by the authored bit; acceptance still reads both challenges. -/
@@ -916,7 +916,8 @@ def selectedProver (b : Bool) (ms : Messages Unit rounds) :
 
 /-- All full-protocol challenge queries are answered from the original recorded suffix. -/
 def selectedAnswers (tr : Transcript oracleSig (protocol rounds)) :
-    QueryImpl ([]ₒ + challengeSpec oracleSig selectedProtocol) Id
+    QueryImpl ([]ₒ + challengeSpec oracleSig selectedProtocol) Id where
+  toFun
   | .inl q => q.elim
   | .inr ⟨.inl _, h⟩ => nomatch h
   | .inr ⟨.inr ⟨_, n⟩, h⟩ => recordedChallenges rounds tr ⟨n, h⟩
@@ -926,8 +927,8 @@ theorem selectedInteraction_eq (b : Bool) (ms : Messages Unit rounds)
     (tr : Transcript oracleSig (protocol rounds)) (carried : MatchesMessages rounds ms tr) :
     evalWithAnswerFn (selectedAnswers tr)
       (Interaction.TwoParty.Lens.run selectedProtocol
-        ((selectedProver b ms).simulate (fun q =>
-          liftM (([]ₒ + challengeSpec oracleSig selectedProtocol).query (.inl q))))
+        ((selectedProver b ms).simulate ⟨fun q =>
+          liftM (([]ₒ + challengeSpec oracleSig selectedProtocol).query (.inl q))⟩)
         (sampler oracleSig selectedProtocol (fun c =>
           liftM (([]ₒ + challengeSpec oracleSig selectedProtocol).query (.inr c))))) =
       ⟨⟨b, tr⟩, ⟨⟩, ⟨⟩⟩ := by
@@ -964,7 +965,7 @@ theorem finishSelected_eq (z : Stmt)
   simp only [finishSelected, evalWithAnswerFn_simulateQ, closedVerdict,
     verdict, OracleVerifier.decideWith]
   congr 4
-  funext q
+  ext q : 1
   rcases q with q | q
   · exact q.elim
   · rfl
