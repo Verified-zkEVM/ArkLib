@@ -49,7 +49,7 @@ ArkLib's oracle refinement uses a polynomial that distinguishes public moves fro
 oracle messages:
 
 ```lean
-Interaction.Oracle.TypeTree :=
+Interactive.Oracle.TypeTree :=
   PFunctor.FreeM Oracle.TypeTree.basePFunctor PUnit
 
 Oracle.Position.Branch (.public X) := X
@@ -103,7 +103,7 @@ The broad prototype predates the generic rename. Ported ArkLib declarations use 
 
 | Prototype name | Normative ArkLib name |
 |---|---|
-| `Interaction.Oracle.Spec` | `Interaction.Oracle.TypeTree` |
+| `Interactive.Oracle.Spec` | `Interactive.Oracle.TypeTree` |
 | `Oracle/Spec.lean` | `Oracle/TypeTree.lean` |
 | `Oracle.Spec.basePFunctor` | `Oracle.TypeTree.basePFunctor` |
 | `Oracle.Spec.executionLens` | `Oracle.TypeTree.runtimeLens` |

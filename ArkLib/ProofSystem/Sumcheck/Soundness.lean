@@ -45,8 +45,8 @@ attempted sum check, but not the error `n * (deg / |R|)`.
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
-  Interaction.Oracle OracleComp OracleSpec
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
+  Interactive.Oracle OracleComp OracleSpec
 open scoped ENNReal NNReal
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] [IsDomain R]

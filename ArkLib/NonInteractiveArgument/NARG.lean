@@ -21,9 +21,10 @@ This module defines the failure events, the adversary, verifier and extractor ty
 experiments, and the security predicates. A NARG verifier is a plain function
 `Statement → NARGString → OptionT (OracleComp oSpec) StmtOut`, so the module depends on no
 protocol layer. A protocol layer reaches these predicates through an adapter. For the legacy
-layer, `Verifier.toNARG` turns a one-message `NonInteractiveVerifier` into a NARG verifier, and
-`ArkLib.InteractiveProof.Soundness` proves each predicate equal to the adaptive interactive
-predicate at the one-message protocol `⟨!v[.P_to_V], !v[Proof]⟩`. The games impose no
+layer, `Verifier.toNARG` in `ArkLib.OracleReduction.NARG.Adapter` turns a one-message
+`NonInteractiveVerifier` into a NARG verifier. `ArkLib.OracleReduction.InteractiveProof.Soundness`
+proves each predicate equal to the adaptive interactive predicate at the one-message protocol
+`⟨!v[.P_to_V], !v[Proof]⟩`. The games impose no
 running-time bound.
 
 ## References

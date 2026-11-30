@@ -28,7 +28,7 @@ instance search.
 
 @[expose] public section
 
-namespace Interaction
+namespace Interactive
 open OracleComp Oracle
 
 /-- A query specification and the concrete data that answers it, all in `Type`.
@@ -252,4 +252,4 @@ end OracleBundle
 
 end OracleMap
 
-end Interaction
+end Interactive

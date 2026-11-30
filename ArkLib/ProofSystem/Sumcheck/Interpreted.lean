@@ -18,7 +18,7 @@ nor public challenges choose the subsequent shape.
 @[expose] public section
 
 namespace Sumcheck.Interpreted
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec
 
 variable {R M : Type} {evaluate : M → R → R}

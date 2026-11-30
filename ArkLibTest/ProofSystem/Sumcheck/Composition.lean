@@ -23,7 +23,7 @@ Instances of `Sumcheck.Composition` on the bilinear input `1 + 2 X₀ + 3 X₁ +
 
 namespace Sumcheck.CompositionTest
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec Sumcheck.RoundsTest
 
 section UnequalUniverses
@@ -51,7 +51,7 @@ end UnequalUniverses
 
 noncomputable section
 
--- Migration row: Sumcheck Interaction/Projection #3.
+-- Migration row: Sumcheck Interactive/Projection #3.
 
 /-- The projection of `bilinear` in round `0` is the honest first message. -/
 theorem projection_bilinear :
@@ -84,7 +84,7 @@ theorem round_range (c : ChallengeNode oracleSig (round K 1)) :
   · rfl
   · cases n
 
--- Migration rows: Sumcheck Interaction/Projection #7, #8, ProjectionTransport #2.
+-- Migration rows: Sumcheck Interactive/Projection #7, #8, ProjectionTransport #2.
 
 /-- A handler that answers every challenge with `3`. The ambient oracle is never queried. -/
 def answerThree : QueryImpl (ambient + challengeSpec oracleSig (round K 1)) Id
@@ -121,7 +121,7 @@ theorem projected_relation :
   rw [hv] at h₂
   exact ⟨h₁, h₂⟩
 
--- Migration row: Sumcheck Interaction/Protocol #7.
+-- Migration row: Sumcheck Interactive/Protocol #7.
 
 /-- The append equivalence at two rounds on `bilinear`: the round-`0` check appended to the
 one-round verifier of the rest, run against any composed prover, is the two-round verifier. -/
@@ -137,9 +137,9 @@ theorem run_append_bilinear {Mid : Transcript oracleSig (round K 1) → Type}
         (fun _ => legacyFoldVerifier K 1 ambient (Spec.polynomialFamily K 2 1) 1
           (Spec.StatementRound K 2 ∘ Fin.succ) fun i => roundCheck K 1 2 D₂ ambient i.succ)
         (legacyFoldCompatibility K 1 ambient _ 1 _ _)).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
-        (Interaction.Prover.append (s₂ := fun _ => protocol K 1 1) (Out := Out) p f) =
+        (Interactive.Prover.append (s₂ := fun _ => protocol K 1 1) (Out := Out) p f) =
       (verifier K 1 2 D₂ ambient).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
-        (Interaction.Prover.append (s₂ := fun _ => protocol K 1 1) (Out := Out) p f) :=
+        (Interactive.Prover.append (s₂ := fun _ => protocol K 1 1) (Out := Out) p f) :=
   run_append_verifier D₂ 1 ⟨1, Fin.elim0⟩ (fun _ => bilinear) p f
 
 /-- The relation is checked on the verdict returned by this same standalone projected run. -/

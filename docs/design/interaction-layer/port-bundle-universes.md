@@ -3,8 +3,8 @@
 This port table records the universe assertions reviewed as F3 and F4 for PR #1492. It reads the
 old-layer sources at `9829e83ced`. The ports import only the interaction Core APIs.
 The R26/R27 acceptance client is
-[`BundleFamilies.lean`](../../../ArkLibTest/Interaction/Oracle/BundleFamilies.lean).
-`ArkLibTest/Interaction/UniversePolicy.lean` checks the policy that retired these contracts.
+[`BundleFamilies.lean`](../../../ArkLibTest/Interactive/Oracle/BundleFamilies.lean).
+`ArkLibTest/Interactive/UniversePolicy.lean` checks the policy that retired these contracts.
 
 | Old-layer assertion | Status | Port and evidence |
 | --- | --- | --- |

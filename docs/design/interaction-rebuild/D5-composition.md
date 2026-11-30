@@ -101,7 +101,7 @@ The current PolyFun composition builds the suffix inside the last prefix node, s
 `run_compFlat_appendFlat` (`TwoParty/Compose.lean:643`) needs `LawfulCommMonad` (defined at line 57,
 `bind_comm` used at line 780). Only the variant with a pure suffix constructor,
 `run_compFlat_appendFlat_pure` (line 474), needs only `LawfulMonad`. ArkLib inherits the stronger
-assumption: `Reduction.execute_then` (`ArkLib/Interaction/Reduction.lean:281`) requires
+assumption: `Reduction.execute_then` (`ArkLib/Interactive/Reduction.lean:281`) requires
 `[TwoParty.LawfulCommMonad m]`, which a monad that records query order, such as `OracleComp`,
 does not satisfy. The legacy layer instead carries `hSeam` (`Append/Execution.lean:1009`). With uniform slots
 (record D4) and the focal-first schedule both disappear: the seam effects run in their actual

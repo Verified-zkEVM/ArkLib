@@ -13,8 +13,8 @@ public import ArkLib.ProofSystem.Sumcheck.IntervalSoundness
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
-  Interaction.Oracle OracleComp OracleSpec
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
+  Interactive.Oracle OracleComp OracleSpec
 open scoped ENNReal NNReal
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ}
 
@@ -84,8 +84,8 @@ theorem interval_closed_execute [SampleableType R] (D : Fin d → R)
 end Sumcheck
 
 namespace Sumcheck.Computable
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
-  Interaction.Oracle OracleComp OracleSpec
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
+  Interactive.Oracle OracleComp OracleSpec
 open scoped ENNReal NNReal
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] {deg n d : ℕ}
 

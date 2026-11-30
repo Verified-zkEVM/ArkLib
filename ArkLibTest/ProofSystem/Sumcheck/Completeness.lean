@@ -17,7 +17,8 @@ expected final target, challenge history and output oracle.
 
 namespace Sumcheck.CompletenessTest
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens OracleComp OracleSpec
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
+open OracleSpec
 open scoped ENNReal
 
 abbrev F := ZMod 5

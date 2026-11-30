@@ -30,7 +30,7 @@ The affine messages and their oracle answers, the source routing rows #1 and #2,
 -/
 
 namespace Sumcheck.RoutingTest
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec Sumcheck.EffectsTest
 
 noncomputable section
@@ -357,7 +357,7 @@ theorem secondVerdict (t c s : K) :
 
 /-! ## Scenarios -/
 
--- Migration rows: Sumcheck Interaction/SourceRouting #4–#7.
+-- Migration rows: Sumcheck Interactive/SourceRouting #4–#7.
 
 /-- The bivariate input `X₀ + X₁`, which sums to `4` over `{0, 1}²`. -/
 def input : Spec.OracleStatement K 2 1 () :=

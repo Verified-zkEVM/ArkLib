@@ -34,7 +34,7 @@ The table counts explicit universe annotations (`.{…}`) per thousand lines.
 | Mathlib, all | 2,368k | 18,795 | 7.9 |
 | Mathlib `CategoryTheory` | 278k | 7,504 | 26.9 |
 | PolyFun | 146k | 7,397 | 50.8 |
-| ArkLib core (`Interaction/`, `Relation/`) | 21k | 1,308 | 61.2 |
+| ArkLib core (`Interactive/`, `Relation/`) | 21k | 1,308 | 61.2 |
 
 Mathlib's probability library is written with `Type*` and almost never pins a universe, so
 polymorphism alone is free. About 1,700 of the core's 19,000 non-blank lines carry a universe
@@ -80,14 +80,14 @@ commands as the tables above.
 
 | Code | Lines | Annotations | Per thousand lines |
 |---|---:|---:|---:|
-| ArkLib core (`Interaction/`, `Relation/`) | 21.7k | 204 | 9.4 |
+| ArkLib core (`Interactive/`, `Relation/`) | 21.7k | 204 | 9.4 |
 
 Of the 204 annotations, 147 are in generic code over an arbitrary `P : PFunctor`
 (`PFunctor.{uA, 0}` 65, `PUnit.{u + 1}` 40, `PFunctor.{uA, u}` 23, `rolePoly.{u}` 19). Another 36
 are `OracleSpec.{0, 0}` in structure fields and binders, which fix the universes of VCVio's
 generic oracle specification at `Type`. The rest are 14 `PFunctor.{1, 0}`, 3 `Participant.{u}`,
 the two aliases `rolePoly0` and `emptySpec0`, one `OracleSpec.{u, u}` and one
-`AdversaryModel.{w}`. The core has no `ULift`. The tests under `ArkLibTest/Interaction/` have 39
+`AdversaryModel.{w}`. The core has no `ULift`. The tests under `ArkLibTest/Interactive/` have 39
 annotations and 4 `ULift`s, all 4 in `UniversePolicy.lean`, which checks a move that is itself a
 type. The clients in `ProofSystem/` and `Commitments/` have 5 annotations, on `PUnit.unit`,
 `PFunctor` and the legacy class `Prover.OutputIsPure`, where Lean cannot infer the universe.
@@ -125,7 +125,7 @@ allowlist does not record and on each allowlist entry that matches no violation.
 therefore stays explicit in `scripts/universe_rule_allowlist.txt`. The checker does not prevent
 every universe failure: it accepts the example above, and `scripts/test-universe-rule.sh` asserts
 that it does. The evidence that clients need no universe annotations is
-[`ArkLibTest/Interaction/UniversePolicy.lean`](../../../ArkLibTest/Interaction/UniversePolicy.lean).
+[`ArkLibTest/Interactive/UniversePolicy.lean`](../../../ArkLibTest/Interactive/UniversePolicy.lean).
 It uses the vocabulary, the security definitions with an adversary model in `Type 1`, and a monad
 `Type → Type 1` without universe annotations, and it checks generic code at a large polynomial.
 

@@ -18,7 +18,7 @@ generators.
 
 namespace SumcheckRuntime
 
-open OracleComp OracleSpec PFunctor FreeM Interaction Interaction.TwoParty.Lens
+open OracleComp OracleSpec PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 open Sumcheck.Computable
 
 /-- The test field `ZMod 17`. -/

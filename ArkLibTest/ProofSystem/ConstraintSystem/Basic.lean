@@ -7,7 +7,7 @@ import ArkLib.ProofSystem.ConstraintSystem.Basic
 
 /-! Acceptance checks for claim-dependent witnesses and executable morphism composition. -/
 
-open Interaction.Oracle ConstraintSystem
+open Interactive.Oracle ConstraintSystem
 
 private abbrev bounded : ConstraintSystem where
   Index := Unit

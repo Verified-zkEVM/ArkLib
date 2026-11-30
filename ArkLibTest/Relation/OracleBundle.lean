@@ -15,9 +15,9 @@ interface on dependent functions, and its specification is `[A]ₒ'`. The bundle
 interface on pairs equals the sum of the component bundles.
 -/
 
-open Interaction Interaction.Oracle OracleComp OracleSpec
+open Interactive Interactive.Oracle OracleComp OracleSpec
 
-namespace Interaction.OracleBundleTests
+namespace Interactive.OracleBundleTests
 
 /-! ### Definitional equalities -/
 
@@ -68,4 +68,4 @@ example {I : Type} (F : I → OracleBundle) (i : I) (x : (OracleBundle.indexed F
     (OracleMap.reindex F fun (_ : Bool) => i).f x false =
       (OracleMap.reindex F fun (_ : Bool) => i).f x true := rfl
 
-end Interaction.OracleBundleTests
+end Interactive.OracleBundleTests

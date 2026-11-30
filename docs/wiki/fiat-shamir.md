@@ -1,21 +1,22 @@
 # Fiat–Shamir interfaces
 
-`ArkLib/InteractiveProof/IP.lean` defines `InteractiveProver`, `InteractiveVerifier`, and
+`ArkLib/OracleReduction/InteractiveProof/IP.lean` defines `InteractiveProver`, `InteractiveVerifier`, and
 `InteractiveProtocol` for honest execution. `InteractiveProtocol.completeness` bounds the
 acceptance probability for valid inputs from below. `InteractiveProtocol.toReduction_completeness_iff`
 identifies that predicate with completeness of the legacy reduction.
 
 `ArkLib/NonInteractiveArgument/NARG.lean` defines `NonInteractiveArgument`, its shared-oracle
 execution and completeness, and the adaptive soundness and knowledge-soundness games and
-statement-size restrictions. `Legacy.lean` connects these interfaces to legacy non-interactive
-reductions. `ZeroKnowledge.lean` owns the adaptive simulation games.
+statement-size restrictions. `ArkLib/OracleReduction/NARG/Adapter.lean` connects these
+interfaces to legacy non-interactive reductions. `NonInteractiveArgument/ZeroKnowledge.lean`
+owns the adaptive simulation games.
 
 The ordinary public-coin `IP` games and adapters live in
-`InteractiveProof/StateRestorationSoundness.lean`, alongside the general state-restoration games.
+`ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean`, alongside the general state-restoration games.
 
 ## Canonical Fiat–Shamir
 
-`ArkLib/NonInteractiveArgument/FiatShamir/Canonical.lean` exports the statement-keyed transform
+`ArkLib/OracleReduction/NARG/FiatShamir/Canonical.lean` exports the statement-keyed transform
 and its completeness results. `Canonical/Construction.lean` replaces each verifier message with
 a query keyed by the round, input statement, and preceding prover messages.
 

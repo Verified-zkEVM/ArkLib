@@ -3,9 +3,9 @@
 The typed interaction API names describe the mathematical data and its interpretation. The
 naming conventions in the first section still apply. Most later sections name declarations of the
 old generic interaction layer: its source layer in `Oracle/Source.lean`, its named contexts and
-models in `Oracle/Resource.lean`, and the rest of `ArkLib/Interaction/Oracle/`. That layer has
+models in `Oracle/Resource.lean`, and the rest of `ArkLib/Interactive/Oracle/`. That layer has
 been deleted, and these sections stay as a record of its names. The interaction core under
-`ArkLib/Interaction/` replaces it, and the
+`ArkLib/Interactive/` replaces it, and the
 [migration list](../design/interaction-layer/migration-list.md) maps each deleted module to its
 core counterpart.
 
@@ -334,7 +334,7 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `tensorSourceEquiv` | `disjointUnionSourceEquiv` |
 | `RoleDecoration.toRuntimeRoles` | `RoleDecoration.toExplicitRoles` |
 | `Verifier.readImpl` | `Verifier.liftAccessImpl` |
-| `Interaction.Reduction.comp`, `execute_comp` | `Interaction.Reduction.then`, `execute_then` |
+| `Interactive.Reduction.comp`, `execute_comp` | `Interactive.Reduction.then`, `execute_then` |
 | `OracleFamily.ι`, `Obj`, `oracle` | `Index`, `Realization`, `interface` |
 | `OracleFamily.answerData`, `asSource` | `behaviorOfRealizations`, `asBehaviorSource` |
 | `VirtualOracle.mapSource` (program argument) | `VirtualOracle.substSource` |
@@ -371,8 +371,8 @@ For virtual oracles, rename old `mapSource` uses to `substSource` before renamin
 `Interaction` is unchanged. File and import paths remain unchanged.
 
 After migration, run `lake build` and `lake test`. The deleted source examples
-(`ArkLibTest/Interaction/Oracle/SourceExample.lean`) distinguished query sums from paired queries,
-and the deleted context examples (`ArkLibTest/Interaction/Oracle/ResourceExample.lean`) exercised
+(`ArkLibTest/Interactive/Oracle/SourceExample.lean`) distinguished query sums from paired queries,
+and the deleted context examples (`ArkLibTest/Interactive/Oracle/ResourceExample.lean`) exercised
 disjointness, aliasing, dependent interpretation, and promise preservation. Their core ports are
-`ArkLibTest/Interaction/Oracle/OracleMaps.lean` and
-`ArkLibTest/Interaction/Oracle/BundleFamilies.lean`.
+`ArkLibTest/Interactive/Oracle/OracleMaps.lean` and
+`ArkLibTest/Interactive/Oracle/BundleFamilies.lean`.

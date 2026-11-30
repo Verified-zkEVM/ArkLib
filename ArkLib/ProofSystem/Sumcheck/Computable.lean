@@ -66,7 +66,7 @@ whose evaluation queries are answered by Horner evaluation, and at CompPoly mult
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec MeasureTheory
 open scoped ENNReal NNReal
 
@@ -969,7 +969,7 @@ private output and original computational input. -/
 theorem soundness [Fintype R] [IsDomain R] :
     ∀ Out : Transcript oracleSig (protocol R deg n) → Type,
       letI : MeasurableSpace (RunOutcome R deg n Out) := ⊤
-      Interaction.soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init
+      Interactive.soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init
           impl (challengeQueryImpl oracleSig (protocol R deg n)))
         (Legacy.langProblem (language R deg n D 0))
         (Legacy.langProblem (language R deg n D (Fin.last n)))
