@@ -137,6 +137,31 @@ info: 'Fri.Spec.Extractor.profile_extractProgram_eq_le' depends on axioms:
 #print axioms Fri.Spec.Extractor.profile_extractProgram_eq_le
 
 /--
+info: 'Fri.Spec.knowledgeSoundnessWithResources_extract_nodal' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Spec.knowledgeSoundnessWithResources_extract_nodal
+
+/-! Take eight binary folds with terminal degree bound one on a domain of size `2 ^ 9`. Then
+there are `D = 256` final nodes and the rate is `1 / 2`, so `hrate` allows `min θ δ ≤ 1 / 2`.
+The nodal budgets charge far fewer additions than the Lagrange-basis ones. -/
+
+example : CompPoly.Arithmetic.nodalInterpolationProfileBound 256 .add = 327936 := by
+  decide
+
+example : CompPoly.Arithmetic.interpolationProfileBound 256 .add = 17169152 := by
+  decide
+
+example : Fri.Spec.Extractor.extractorNodalProfileBound 9 (fun _ : Fin 8 ↦ (1 : ℕ+)) 1
+    (.inl .add) = 426752 := by
+  decide
+
+example : Fri.Spec.Extractor.extractorProfileBound 9 (fun _ : Fin 8 ↦ (1 : ℕ+)) 1
+    (.inl .add) = 17267968 := by
+  decide
+
+/--
 info: 'Fri.Spec.knowledgeSoundnessWithResources_extract' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
