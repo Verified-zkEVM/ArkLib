@@ -28,7 +28,7 @@ The formalization is coherent and fully proved:
 | `H = ⟨σ_{-1}, σ_{4k+1}⟩` | `conjAut`, `genAut`, `Hexp` | proved | `Hexp` is an explicit exponent `Finset`, not a bundled subgroup. |
 | `R_q^H` | `fixedSubring α k` | proved | Defined by the equalizers of the two generators; fixedness under all of `H` is recovered separately. |
 | Eq. (7), `k` free base-field coefficients | `vElt`, `fixedBasisMap`, `fixedSubring_coeff_eq_zero` | proved | Uses a symmetric basis, reindexed relative to the displayed paper formula. |
-| `|R_q^H| = q^k` | `card_fixedSubring_eq` | proved, `sorryAx`-free | This cardinality result does not use the open field proof. |
+| `\|R_q^H\| = q^k` | `card_fixedSubring_eq` | proved, `sorryAx`-free | This cardinality result does not use the open field proof. |
 | Reversal swaps the two factors of `X^d+1` | `no_selfReciprocal_factor`, `not_associated_reverse_self` | proved, `sorryAx`-free | Root-orbit argument in `AdjoinRoot p₁`: a self-reciprocal factor would force `−1 ∈ ⟨q⟩ ≤ (Z/2^{α+1})ˣ`. |
 | `R_q^H` is a field | `fixedSubring_isField` | proved, `sorryAx`-free | Via `conjFixedSubring_isField` and the factor swap. |
 | `R_q^H ≃ F_{q^k}` | `fixedSubringEquivGaloisField` | proved, `sorryAx`-free | Adds the cardinality computation and finite-field uniqueness to the field result. |

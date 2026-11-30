@@ -16,7 +16,7 @@ a uniform challenge. The input polynomial, not the sent message, decides the out
 
 namespace Sumcheck.SingleRoundTest
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec MeasureTheory
 open scoped ENNReal NNReal
 
@@ -200,9 +200,9 @@ def finishWith (q : F⦃≤ 1⦄[X]) (c : F) : F × F := (q.val.eval c, c)
 
 /-! ## Honest and dishonest runs at a fixed challenge -/
 
--- Migration rows: Sumcheck Interaction/SingleRound #2–#6, Closing #2, #3, #5.
+-- Migration rows: Sumcheck Interactive/SingleRound #2–#6, Closing #2, #3, #5.
 
--- Migration row: Sumcheck Interaction/SingleRound #1.
+-- Migration row: Sumcheck Interactive/SingleRound #1.
 
 /-- The message `X` sums to one over `{0, 1}`. -/
 theorem msgX_sum : ∑ x ∈ Finset.univ.map D₂, msgX.val.eval x = 1 := by
@@ -251,7 +251,7 @@ example (r : F) : outcome1 ambient D₁ (msgOne 0) (fun c => c) (claim 1) (fun _
 
 /-! ## The input polynomial decides the output relation -/
 
--- Migration rows: Sumcheck Interaction/Soundness #1, #2, #4.
+-- Migration rows: Sumcheck Interactive/Soundness #1, #2, #4.
 
 /-- The cheating constant message one passes the false claim that `X₀` sums to one over `{0}`.
 At challenge zero the final relation fails: `X₀(0) = 0 ≠ 1`. -/
@@ -288,7 +288,7 @@ example : outcome1 ambient D₁ (msgOne 1) (fun c => c) (claim 2) (fun _ => poly
 
 /-! ## Degree bound -/
 
--- Migration row: Sumcheck Interaction/Closing #1.
+-- Migration row: Sumcheck Interactive/Closing #1.
 
 /-- Every message carries its degree bound. -/
 example (q : F⦃≤ 1⦄[X]) : q.val.degree ≤ 1 := mem_degreeLE.mp q.property
@@ -297,7 +297,7 @@ end
 
 end Sumcheck.SingleRoundTest
 
--- Migration rows: Sumcheck Interaction/SingleRound #5, #6, Closing #6–#8, Soundness #24.
+-- Migration rows: Sumcheck Interactive/SingleRound #5, #6, Closing #6–#8, Soundness #24.
 run_cmd do
   for decl in [``Sumcheck.SingleRoundTest.verdict_pass,
       ``Sumcheck.SingleRoundTest.verdict_fail, ``Sumcheck.SingleRoundTest.run_oneRound,

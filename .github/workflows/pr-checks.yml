@@ -8,9 +8,9 @@ on:
   pull_request:
     types: [opened, edited, reopened, synchronize, ready_for_review]
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group: the jobs take about a minute, and cancelling a run for the same head
+# (after a title or body edit) would leave a cancelled check on the current head. An `edited`
+# event can also change the base branch, which changes the prose to check.
 
 permissions:
   contents: read
@@ -36,18 +36,29 @@ jobs:
     name: Check Writing (warnings only)
     runs-on: ubuntu-latest
     steps:
+      # Check out the pull request head, not the merge commit, so that annotation lines match
+      # the lines on the Files changed tab.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
+      # The writing checker comes from the PolyFun revision that lake-manifest.json pins.
+      - uses: Verified-zkEVM/PolyFun/.github/actions/scripts@7f64d8b21a0e52d5f84b1a9477e9e65e44edf429 # PolyFun's scripts action
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           version: "0.13.6"
           enable-cache: false
+      # The event's base commit can be missing from the branch histories if the base branch
+      # was rewritten after the event. A failed fetch fails the job.
+      - name: Fetch the base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${BASE_SHA}"
       - name: Check the changed prose
         env:
-          BASE_REF: ${{ github.base_ref }}
-        run: uv run --no-project --python 3.12 python ./scripts/check-writing.py --base "origin/${BASE_REF}" --github
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: uv run --no-project --python 3.12 python ./scripts/check-writing.py --base "${BASE_SHA}" --github
       - name: Check the pull request body
         env:
           PR_BODY: ${{ github.event.pull_request.body }}

@@ -456,7 +456,7 @@ We aim for consistent representations of equivalent statements:
 
 ArkLib makes no backward-compatibility guarantees and does not promise deprecation periods. This
 holds in particular until the [migration](ROADMAP.md#priority-replace-the-legacy-layer) from the
-legacy layer (`ArkLib/OracleReduction/`) to the interaction layer (`ArkLib/Interaction/`) is
+legacy layer (`ArkLib/OracleReduction/`) to the interaction layer (`ArkLib/Interactive/`) is
 complete. [README.md](README.md#two-layers) describes both layers.
 
 When you rename or remove a declaration, update every caller in the same PR.

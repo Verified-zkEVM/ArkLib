@@ -24,7 +24,7 @@ every challenge draw and the private value at the leaf.
 @[expose] public section
 
 namespace Sumcheck.Interpreted
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec
 
 variable {R M N : Type} {evaluate : M → R → R} {evaluateN : N → R → R}

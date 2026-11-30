@@ -18,7 +18,7 @@ challenges do not select shape. The sampler leaves the challenge distribution to
 
 namespace Sumcheck
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 variable (R : Type) [CommSemiring R] (deg : ℕ)
 
@@ -96,7 +96,7 @@ instance (R : Type) [CommSemiring R] [SampleableType R] (deg k : ℕ) :
 end Uniform
 
 variable (R deg)
-open OracleComp OracleSpec Interaction.Oracle
+open OracleComp OracleSpec Interactive.Oracle
 
 /-- Lift the round-message queries into the queries of the final decision: the ambient oracle
 and the path's oracle bundle. This is the path lift `pathLift` with the input polynomial family.

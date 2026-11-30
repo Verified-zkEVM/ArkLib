@@ -20,7 +20,7 @@ This directory contains various utility scripts for the ArkLib project.
   (gate directions, exit-code contract), against the synthetic-taint
   fixtures in `AxiomSweepTestFixtures/`
 - **`UniverseRule.lean`** (`lake exe universe-rule`) - The universe rule of record D2 on
-  `ArkLib.Interaction` and `ArkLib.Relation`: every universe parameter of a declaration occurs in
+  `ArkLib.Interactive` and `ArkLib.Relation`: every universe parameter of a declaration occurs in
   the type of one of its arguments. It checks against the allowlist `universe_rule_allowlist.txt`;
   see "Universe Rule" below
 - **`test-universe-rule.sh`** - Fixtures for the universe-rule checker in
@@ -51,12 +51,17 @@ This directory contains various utility scripts for the ArkLib project.
 - **`check-pr-title.py`** - Check a pull request title against the format in `CONTRIBUTING.md`
   and report advice. Use `--strict` to request a failing exit code for an invalid format.
 - **`check-writing.py`** - Report editing suggestions for changed prose, files, or a PR body.
-  It reports listed vocabulary, phrasal verbs, Latin abbreviations, contractions, selected history
+  It runs PolyFun's writing checker, at the PolyFun revision that `lake-manifest.json` pins, with
+  ArkLib's settings in `check-writing.toml`. Run `lake env true` first if PolyFun is missing from
+  `.lake/packages`. It reports listed vocabulary, phrasal verbs, Latin abbreviations, contractions, selected history
   words in reference documents, and approximate sentence lengths. These are optional prompts to
   review wording, not grammar or conformance checks. Leave clear, correct text alone.
   Non-UTF-8 input and symlink sources give advisory input diagnostics; targets are not followed.
   Git and configuration errors fail the command.
-- **`test-pr-checks.py`** - Tests for the title check and the writing check
+- **`check-writing.toml`** - ArkLib's settings for the writing checker: the vocabulary page,
+  the paths it skips, where history words count, and which prose is procedural.
+- **`test-pr-checks.py`** - Tests for the title check and for ArkLib's writing settings. PolyFun
+  tests the checker itself.
 - **`pr-scope.py`** - Report what a branch contributes against its pull request base, with
   uncommitted work, merges in progress, generated-file drift, and stale references to deleted
   paths. Its `restore-generated` command restores the generated KB files that CI expects.
@@ -226,7 +231,7 @@ Record D2 (`docs/design/interaction-rebuild/D2-ownership-and-universes.md`, "Uni
 requires every universe parameter of an ArkLib declaration to occur in the type of one of its
 arguments. A universe that only the result type, a structure field or a `Prop` body mentions gets
 a fresh value at each use. `lake exe universe-rule` checks the rule on every constant in a module
-under `ArkLib.Interaction` or `ArkLib.Relation`. It opens the constant's type with
+under `ArkLib.Interactive` or `ArkLib.Relation`. It opens the constant's type with
 `forallTelescopeReducing`, collects the level parameters of the binder types, and reports each
 level parameter it did not collect as one line `module declaration universe`. It skips constants
 that Lean generates from a user declaration (recursors, matchers, equation lemmas, compiler
@@ -245,7 +250,7 @@ constants without arguments and universes that only a structure field, the resul
 unification determines each universe at a use. An occurrence can vanish under reduction, as in
 `UniverseRuleTestFixtures/Phantom.lean`, which the checker accepts, and an argument of type
 `Type (max u v)` determines neither universe. The evidence that clients need no universe
-annotations is `ArkLibTest/Interaction/UniversePolicy.lean`. The design note
+annotations is `ArkLibTest/Interactive/UniversePolicy.lean`. The design note
 `docs/design/interaction-layer/universe-policy.md` ("What the rule and the checker guarantee")
 gives the details.
 

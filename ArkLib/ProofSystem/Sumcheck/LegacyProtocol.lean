@@ -12,7 +12,7 @@ public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 
 @[expose] public section
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 variable {R : Type} [CommSemiring R] {deg : ℕ}
 
 section Honest

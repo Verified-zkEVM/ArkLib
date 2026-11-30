@@ -88,7 +88,7 @@ the rating and placement decisions are what keep the result maintainable.
     adapter API with its upstream owners before expanding it
   - protocol-specific extraction/game adapters → their owning ArkLib interaction or protocol layer
   - general-purpose extensions meant for upstreaming → `ArkLib/ToMathlib/`
-  - interaction layer (interaction-tree protocols) and its security theory → `ArkLib/Interaction/`
+  - interaction layer (interaction-tree protocols) and its security theory → `ArkLib/Interactive/`
   - legacy layer (oracle-reduction core) and its security theory → `ArkLib/OracleReduction/`
   - protocol-specific → `ArkLib/ProofSystem/`
   - commitment-specific → `ArkLib/Commitments/`

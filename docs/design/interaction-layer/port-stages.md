@@ -3,9 +3,9 @@
 This table compares six old-layer sources with their interaction-layer ports:
 
 - the acceptance clients `ClaimExample.lean`, `CompositionExample.lean`, `CoreRunExample.lean`
-  and `ExecutionExample.lean` in `ArkLibTest/Interaction/Oracle/`;
-- the client `ArkLibTest/Interaction/Reduction/DependentExample.lean`;
-- the ordered-execution laws in `ArkLib/Interaction/Oracle/Composition.lean`.
+  and `ExecutionExample.lean` in `ArkLibTest/Interactive/Oracle/`;
+- the client `ArkLibTest/Interactive/Reduction/DependentExample.lean`;
+- the ordered-execution laws in `ArkLib/Interactive/Oracle/Composition.lean`.
 
 Line numbers such as L29 are lines of the old-layer source. Each one identifies a single
 declaration, example, negative elaboration test or axiom check. The
@@ -73,7 +73,7 @@ The ports follow the universe policy of record D2: data lies in `Type`.
     answers ([claimRow3]). A client that needs a charge bound proves it separately, for example
     with `OracleMap.withAmbient_worstCaseCost` from #1476. The stage API does not depend on the
     resource contracts of #1528.
-  - The examples in `ArkLibTest/Interaction/Oracle/StageChain.lean` that used the adapters now
+  - The examples in `ArkLibTest/Interactive/Oracle/StageChain.lean` that used the adapters now
     chain a stage that exports a Boolean family after one that reads a natural-number family,
     with all queries in `Type`.
 - The old-layer private state lies in `u`. In the port it is part of the prover's output, whose

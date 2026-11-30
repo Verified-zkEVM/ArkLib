@@ -1,7 +1,7 @@
 # Current status
 
 **Last reviewed:** 2026-11-04. **Scope:** the supported dependency baseline, what the interaction
-layer (`ArkLib/Interaction/`) provides on `main`, and the legacy-layer results that
+layer (`ArkLib/Interactive/`) provides on `main`, and the legacy-layer results that
 bear on it. The
 [README](../../README.md#two-layers) gives an overview of the two layers,
 [Limitations of the legacy layer](legacy-layer-limitations.md) explains why the
@@ -97,7 +97,7 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
 
 A core verdict is an `Option`: `none` is rejection. `OracleVerifier.decideCatching` in
-`Interaction/Oracle/LoggedExecution.lean` keeps the label of a handler failure. The core keeps
+`Interactive/Oracle/LoggedExecution.lean` keeps the label of a handler failure. The core keeps
 missing runtime mass separate from rejection. PolyFun supplies the failure-to-return mass observed by
 ArkLib.
 
@@ -107,20 +107,20 @@ temporary adapter with an upstream issue and a deletion test.
 
 ### ArkLib
 
-The interaction layer is the interaction core under `ArkLib/Interaction/` (namespace
-`Interaction`), with acceptance clients under `ArkLibTest/Interaction/`. Its Sumcheck
+The interaction layer is the interaction core under `ArkLib/Interactive/` (namespace
+`Interaction`), with acceptance clients under `ArkLibTest/Interactive/`. Its Sumcheck
 client lives under `ArkLib/ProofSystem/Sumcheck/`, with acceptance clients under
 `ArkLibTest/ProofSystem/Sumcheck/`. Naming follows
 [`docs/wiki/interaction-naming.md`](../wiki/interaction-naming.md).
 
 The old generic layer has been deleted. At commit `8472a86f` it consisted of
-`ArkLib/Interaction/Oracle/`, `Interaction/Reduction.lean` and
-`Interaction/CompositionSoundness.lean`, beside the core's former `Core/` directory. Some of those
+`ArkLib/Interactive/Oracle/`, `Interactive/Reduction.lean` and
+`Interactive/CompositionSoundness.lean`, beside the core's former `Core/` directory. Some of those
 paths now hold core modules. The
 [migration list](interaction-layer/migration-list.md) maps every deleted module and test to its
 core counterpart or records why it was retired.
 
-| Area | Modules under `Interaction/` | Landed in |
+| Area | Modules under `Interactive/` | Landed in |
 |---|---|---|
 | Signatures, protocol trees, transcripts and outcomes | `Signature`, `Protocol`, `Transcript` | #1473, #1564 |
 | Provers, passive verifiers and plain execution | `Reduction`, `Execution`, `OracleVerifier` | #1473 |
@@ -128,13 +128,13 @@ core counterpart or records why it was retired.
 | Finite heterogeneous stage chains | `StageChain` | #1477 |
 | Logged execution, queries by move, routing and sent oracle messages | `Oracle/LoggedExecution`, `Oracle/QueriesByMove`, `Oracle/QueriesByMoveLaws`, `Oracle/Routing`, `Oracle/SentOracles` | #1475, #1567 |
 | Weighted cost of routed programs | `Oracle/Cost` | #1476 |
-| Completeness, soundness, round-by-round security and extraction interfaces | `Security/Completeness`, `Security/Soundness`, `Security/RoundByRound`, `Security/Knowledge` | #1473 |
-| Composition soundness | `Security/CompositionSoundness` | #1485 |
-| Round-by-round soundness implies soundness | `Security/Implications` | #1486 |
-| Knowledge composition and measured extraction | `Security/KnowledgeComposition`, `Security/KnowledgeComposition/Extraction`, `Security/MeasuredExtraction` | #1482 |
-| State restoration with per-round errors | `Security/StateRestoration`, `Security/StateRestorationBudget` | #1483 |
+| Completeness, soundness, round-by-round security and extraction interfaces | `Security/Model`, `Security/Completeness`, `Security/Soundness`, `Security/Extractor`, `Security/KnowledgeSoundness`, `Security/RoundByRound/Prefix`, `Security/RoundByRound/Soundness`, `Security/RoundByRound/KnowledgeSoundness` | #1473 |
+| Composition soundness | `Security/Composition/Soundness` | #1485 |
+| Round-by-round soundness implies soundness | `Security/Implications/RoundByRound` | #1486 |
+| Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
+| State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484 |
-| Embedding of legacy reductions and security transfers | `Legacy/*`, `LegacyAppend`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
+| Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
 | Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
 
 Oracle bundles, their constructors and the oracle maps between them are in
@@ -217,7 +217,7 @@ challenge draws, and every bundle query happens in the final decision. The old l
 verifier queries during the interaction. The [migration list](interaction-layer/migration-list.md)
 records which of its results needed this premise and which mechanisms were retired.
 
-`Security/CompositionSoundness.lean` splits an arbitrary strategy on an appended interaction at the
+`Security/Composition/Soundness.lean` splits an arbitrary strategy on an appended interaction at the
 seam into its prefix and the actual suffix strategy that the prefix returns, with its private
 memory and effects. The uniform bounds (`Verifier.append_soundness`,
 `OracleVerifier.append_soundness_ae`) are `ε₁ + δ + ε₂`: `ε₁` bounds reaching a good boundary,
@@ -227,7 +227,7 @@ The runtime results transport a bound on the resumed success to a persistent `Or
 These bounds concern unconditioned successful-output mass; they need neither losslessness nor
 commuting effects.
 
-**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Knowledge.lean` records the
+**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records the
 prover's ambient queries and every query of the decision, and forgetting both logs gives
 `OracleVerifier.run` exactly. `Oracle/QueriesByMove.lean` records the queries of a run move by
 move, and `Oracle/QueriesByMoveLaws.lean` proves that erasing the entries gives the aggregate logs.
@@ -248,8 +248,8 @@ arbitrary claims. This does not relate the legacy-layer and interaction-layer se
 
 ### Interaction-layer security
 
-The security modules live under `ArkLib/Interaction/Security/`, with acceptance clients
-under `ArkLibTest/Interaction/Security/`. The disposition records in
+The security modules live under `ArkLib/Interactive/Security/`, with acceptance clients
+under `ArkLibTest/Interactive/Security/`. The disposition records in
 [`interaction-layer/`](interaction-layer/migration-list.md) map every result of the deleted
 old-layer security modules to these modules.
 
@@ -306,7 +306,7 @@ results; coin sampling interleaved with oracle queries is not covered. No protoc
 `ArkLib/ProofSystem/` instantiates the interaction-layer knowledge or state-restoration
 certificates yet; their clients are the acceptance examples. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
-`Security/RoundByRound.lean` records. The [design roadmap](05-roadmap.md) lists this work.
+`Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 
 ## Legacy oracle-reduction layer
 
