@@ -1855,6 +1855,42 @@ noncomputable def foldAtPointRec
 
 end SubdomainSqrt
 
+section Oracle
+
+variable {OSpecIdx : Type} {oSpec : OracleSpec OSpecIdx}
+  {F : Type} [Field F] [DecidableEq F]
+  {log_order : ℕ} {domain : Domain.SmoothCosetFftDomain log_order F}
+  {num_vars : ℕ} {num_sumcheck_rounds : Fin (num_vars + 1)} {num_queries : ℕ}
+
+abbrev Oracle
+  (oSpec : OracleSpec OSpecIdx)
+  (domain : Domain.SmoothCosetFftDomain log_order F)
+  (num_sumcheck_rounds : Fin (num_vars + 1))
+  (num_queries : ℕ) :=
+  OracleComp (
+    oSpec +
+    ([OracleStatementMid domain]ₒ +
+    [(restPSpec domain num_sumcheck_rounds num_queries).Message]ₒ)
+  )
+
+namespace Oracle
+
+/-- `fᵢ₋₁(x)` -/
+def codeWord (x : domain) : Oracle oSpec domain num_sumcheck_rounds num_queries F :=
+  OracleComp.queryBind (Sum.inr (Sum.inl ⟨.CodeWord, x⟩)) pure
+
+/-- `hᵢ₋₁,ₖᵢ₋₁(x)` -/
+def sumcheckResult (x : F) : Oracle oSpec domain num_sumcheck_rounds num_queries F :=
+  OracleComp.queryBind (Sum.inr (Sum.inl ⟨.SumcheckResult, x⟩)) pure
+
+/-- `yᵢ,₀` -/
+def outOfDomainAnswer : Oracle oSpec domain num_sumcheck_rounds num_queries F :=
+  OracleComp.queryBind (Sum.inr (Sum.inr ⟨restPSpec.outOfDomainAnswer, ()⟩)) pure
+
+end Oracle
+
+end Oracle
+
 open Polynomial MvPolynomial in
 noncomputable def restVerifier
   {OSpecIdx : Type} (oSpec : OracleSpec OSpecIdx)
@@ -1873,12 +1909,7 @@ noncomputable def restVerifier
     (Statement F (num_vars - num_sumcheck_rounds))
     (OracleStatementPre (Domain.CosetFftDomain.subdomain domain num_sumcheck_rounds.1))
     (restPSpec domain num_sumcheck_rounds num_queries) :=
-    letI State :=
-      OracleComp (
-        oSpec +
-        ([OracleStatementMid domain]ₒ +
-         [(restPSpec domain num_sumcheck_rounds num_queries).Message]ₒ)
-      ) F
+    letI Pythia := Oracle oSpec domain num_sumcheck_rounds num_queries
     {
       verify statement challenges := do
         /-
@@ -1921,8 +1952,7 @@ noncomputable def restVerifier
           `| .SumcheckChallenges => Fin num_sumcheck_rounds → F`
 
         -/
-        let f_sub_i_sub_one : domain → State :=
-          fun x ↦ OracleComp.queryBind (Sum.inr (Sum.inl ⟨.CodeWord, x⟩)) pure
+        let f_sub_i_sub_one : domain → Pythia _ := Oracle.codeWord
 
         /-
           a) Let gᵢ₋₁ := Fold(fᵢ₋₁, αᵢ₋₁).
@@ -1944,7 +1974,42 @@ noncomputable def restVerifier
         -/
         let gMapShitfpoints ← (Vector.finRange num_queries).mapM fun j ↦ g (shiftPoints j)
 
-        return sorry
+        /-
+          c) Check that
+          `∑_{b ∈ {0,1}} ĥᵢ,₁(b) =` ???????????????????? (is the guard somewhere down the line,
+          and we just set target to be the new round which then gets checked?)
+          `ĥᵢ₋₁,ₖᵢ₋₁(αᵢ₋₁,ₖᵢ₋₁) + γᵢ · yᵢ,₀ + ∑_{j=1}^{tᵢ₋₁} γᵢ^{j+1} · gᵢ₋₁(zᵢ,ⱼ)`
+        -/
+
+        /-
+          `ĥᵢ₋₁,ₖᵢ₋₁(αᵢ₋₁,ₖᵢ₋₁)`
+
+          Is this the same as getting the challenges, projecting the last challenge `αᵢ₋₁,ₖᵢ₋₁`
+          and then querying `Oracle.sumcheckResult` - `ĥᵢ₋₁,ₖᵢ₋₁`?
+        -/
+        let firstSummand := statement.2.target
+
+        /-
+          `γᵢ · yᵢ,₀`
+        -/
+        let γᵢ : F := sorry
+        let yᵢ₀ : F ← (Oracle.outOfDomainAnswer : Pythia _)
+        let secondSummand := γᵢ * yᵢ₀
+
+        /-
+          `∑_{j=1}^{tᵢ₋₁} γᵢ^{j+1} · gᵢ₋₁(zᵢ,ⱼ)`
+        -/
+        let thirdSummand : F :=
+          ∑ j : Fin num_queries, γᵢ ^ (j.1 + 1) * gMapShitfpoints.get j
+
+        return {
+          /-
+            Where's the guard? I am just doing a Lobachevsky on the `newTarget` from the old code.
+            I have no confidence this is right.
+          -/
+          target := firstSummand + secondSummand + thirdSummand
+          weightPolynomial := _
+        }
 
         -- let sumcheck_statement := statement.2
         -- let alpha_k : F := sumcheck_statement.challenges ⟨num_sumcheck_rounds - 1, by grind⟩
