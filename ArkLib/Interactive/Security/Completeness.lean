@@ -13,8 +13,10 @@ public import ArkLib.Interactive.Oracle.Reduction
 # Completeness
 
 Completeness is a property of a reduction, that is, of the honest prover and the verifier
-together. In the papers, a reduction `(P, V)` is complete for `R_in`, `R_out` with error `ε` if for
-every `(x, w) ∈ R_in`,
+together. [ChiesaYogev2024] (Definitions 13.1.1 and 23.1.1) asks a proof for a relation `R` for
+perfect completeness: for every `(x, w) ∈ R`, the verifier accepts with probability `1`. The Lean
+definition generalizes this to reductions and allows an error. A reduction `(P, V)` is complete
+for `R_in`, `R_out` with error `ε` if for every `(x, w) ∈ R_in`,
 
 ```text
 Pr[ V accepts with output statement x',
@@ -22,8 +24,8 @@ Pr[ V accepts with output statement x',
     (x', w') ∈ R_out ]  ≥  1 - ε.
 ```
 
-The legacy layer states the same thing as `Reduction.completeness` in
-`ArkLib/OracleReduction/Security/Basic.lean`.
+For a proof with `ε = 0` this is the book's definition. The legacy layer states the reduction
+form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`.
 
 ## From the paper to the Lean definition
 
@@ -33,7 +35,8 @@ The legacy layer states the same thing as `Reduction.completeness` in
 * **One run.** `Verifier.run` plays the prover against the verifier and returns an `Outcome`:
   the transcript, the prover's output and the verdict, where `none` is rejection.
 * **The probability.** `experiment` answers the run's ambient queries with `init` and `impl` and
-  its challenges with `challenges`, and `𝒟[...]` is the resulting distribution. A failed run
+  its challenges with `challenges`, and `𝒟[...]` is the resulting distribution. The papers'
+  uniform challenges are the handler `challengeQueryImpl`. A failed run
   has no mass, so it counts against completeness like a rejection.
 * **The event.** `OutputJudgement.honest`: the verdict is `some x'`, the prover's output
   statement is `x'`, and the prover's output witness is related to `x'` by `output`.
@@ -43,6 +46,10 @@ The legacy layer states the same thing as `Reduction.completeness` in
 soundness shares, with `honest` choosing the honest prover from `(x, w)`.
 `Reduction.completeness` and `OracleReduction.completeness` plug in the classical model and the
 reduction's own prover.
+
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 -/
 
 @[expose] public section
@@ -64,7 +71,9 @@ input relation, the honest adversary `honest stmt wit` produces an outcome in th
 * `J` reads the verdict, the prover's output statement and the output witness from an outcome.
   `J.honest obs` holds when the verifier accepts, the two output statements agree, and the
   output pair is in the relation `output`.
-* The first conjunct makes that event measurable, so that its probability is defined. -/
+* The first conjunct asks the event to be measurable. This is an extra regularity condition.
+  Without it the probability is still defined, as the outer measure of the event. A lower bound
+  on an outer measure is weaker, though, than a lower bound on a probability. -/
 def completeness {S Obs Ctx : Type} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : StatementProblem S) (output : Problem T)
     (J : OutputJudgement Obs output)

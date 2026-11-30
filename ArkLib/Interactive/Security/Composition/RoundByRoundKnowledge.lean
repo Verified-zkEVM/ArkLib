@@ -10,11 +10,11 @@ public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
 /-!
 # Composing round-by-round knowledge bounds
 
-The paper statement: let `V₁` be round-by-round knowledge sound from `R_in` to `R_mid`, and every
-suffix verifier from `R_mid` to `R_out`. Then their composition is round-by-round knowledge
-sound from `R_in` to `R_out`, and each challenge keeps its stage's error. The proofs glue the two
-knowledge state functions with `KnowledgeStateFunction.append`
-(`Composition/KnowledgeStateFunction.lean`).
+This file cites no paper for this statement. Informally: let `V₁` be round-by-round knowledge
+sound from `R_in` to `R_mid`, and every suffix verifier from `R_mid` to `R_out`. Then their
+composition is round-by-round knowledge sound from `R_in` to `R_out`, and each challenge keeps
+its stage's error. The proofs glue the two knowledge state functions with
+`KnowledgeStateFunction.append` (`Composition/KnowledgeStateFunction.lean`).
 
 ## The results
 

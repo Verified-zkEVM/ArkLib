@@ -98,8 +98,9 @@ Around the core:
 - [`ArkLib/ProofSystem/`](ArkLib/ProofSystem/) holds protocols and reusable protocol components.
 - [`ArkLib/OracleReduction/InteractiveProof/`](ArkLib/OracleReduction/InteractiveProof/) holds public-coin interactive-proof
   security, currently using the legacy protocol representation.
-- [`ArkLib/NonInteractiveArgument/`](ArkLib/NonInteractiveArgument/) holds protocol-independent NARG interfaces and security games;
-  its `Legacy.lean` module connects them to legacy non-interactive reductions.
+- [`ArkLib/NonInteractiveArgument/`](ArkLib/NonInteractiveArgument/) holds protocol-independent NARG interfaces and security games.
+  [`ArkLib/OracleReduction/NARG/`](ArkLib/OracleReduction/NARG/) connects them to legacy non-interactive reductions
+  (`Adapter.lean`) and holds the canonical Fiat–Shamir transform (`FiatShamir/`).
 - [`ArkLib/Security/`](ArkLib/Security/) holds shared game execution and private-coin operations that depend on neither interaction layer.
 - [`ArkLib/Commitments/`](ArkLib/Commitments/) holds commitment schemes and opening arguments.
 - [`ArkLib/Data/`](ArkLib/Data/) holds supporting mathematics: coding theory, proximity gaps,

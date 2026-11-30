@@ -22,7 +22,8 @@ An oracle verifier makes one decision, after the interaction has ended. It reads
 statement and its view of the run, in which each oracle message is only a marker. It may query
 the oracles of `ambient`, the input oracles and the oracle messages of the run, but it never
 reads the values of the oracles. It then either rejects or outputs a statement, together with
-output oracles (`outputMap`) that it can answer from the oracles it may query.
+output oracles (`outputMap`). The output oracles are implemented from the input oracles and the
+oracle messages on the path alone, without `ambient`.
 
 The oracles that a decision may query depend on the shape path of the run: `pathBundle` joins
 the input oracles with the oracle messages on the path (`ArkLib.Interactive.Oracle.Message`).
@@ -94,14 +95,14 @@ After the interaction, `decide` reads the input statement and the view `v` of th
 (`Readable.ViewTranscript`), which leaves out the oracle messages. It may query `ambient`, the
 input oracles `inputs` and the oracle messages on the shape path `v.path`, and it either rejects
 or outputs a statement of type `T v.path`. `outputMap` gives the output oracles `outputs v.path`,
-implemented from the same oracles. -/
+implemented from the input oracles and the oracle messages on the path, without `ambient`. -/
 structure OracleVerifier {ι : Type} (ambient : OracleSpec ι)
     (s : OracleProtocol) (S : Type) (T : Path s → Type)
     (inputs : OracleBundle) (outputs : Path s → OracleBundle) where
   /-- The decision on the input statement and the view of the run. -/
   decide : S → (v : ViewTranscript s) →
     OptionT (OracleComp (ambient + (pathBundle inputs s v.path).spec)) (T v.path)
-  /-- The output oracles, implemented from the oracles the decision may query. -/
+  /-- The output oracles, implemented from the input oracles and the path's oracle messages. -/
   outputMap : S → (v : ViewTranscript s) →
     OracleMap (pathBundle inputs s v.path) (outputs v.path)
 

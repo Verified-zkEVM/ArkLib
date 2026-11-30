@@ -8,12 +8,12 @@ Many developments are paper-scoped and spread across several modules.
 ```text
 ArkLib/
   Data/               foundational math, coding theory, polynomials, probability, etc.
-  Interactive/
-    Core/             interaction layer: protocols as PolyFun trees, execution, security
+  Interactive/        interaction layer: protocols as PolyFun trees, execution, security
   Relation/           claims, witness relations, oracle interfaces and oracle data families
-  OracleReduction/    core IOR abstractions and security theory
-  InteractiveProof/   honest protocols and public-coin security
-  NonInteractiveArgument/  honest arguments, adaptive games, and Fiat–Shamir
+  OracleReduction/    legacy IOR abstractions and security theory
+    InteractiveProof/ honest protocols and public-coin security
+    NARG/             legacy NARG adapters and canonical Fiat–Shamir
+  NonInteractiveArgument/  protocol-independent NARG interfaces and adaptive games
   Security/           shared game execution and private-coin operations
   Commitments/        commitments and opening arguments
   ProofSystem/        protocol families and higher-level proofs
@@ -84,8 +84,8 @@ home_page/            site assets and assembled website root
 - `ArkLib/NonInteractiveArgument/NARG.lean` owns the honest argument interface and completeness,
   along with adaptive soundness and knowledge-soundness games and statement-size restrictions.
   `ZeroKnowledge.lean` defines the two-stage adaptive simulation games.
-  `Legacy.lean` adapts legacy one-message reductions and transports their experiments across
-  private-sampling adapters.
+  `ArkLib/OracleReduction/NARG/Adapter.lean` adapts legacy one-message reductions and transports
+  their experiments across private-sampling adapters.
 - `ArkLib/OracleReduction/NARG/FiatShamir/Canonical.lean` exports the [canonical transform
   and its completeness results](fiat-shamir.md). Its `Construction.lean`
   defines the statement-keyed transform. `Completeness.lean` states fixed-table perfect
@@ -99,7 +99,8 @@ home_page/            site assets and assembled website root
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
   and `QueryImpl.add_lift_left` normalize the inferred lifts for existing sum lemmas.
   These modules import neither interaction layer. The `NARG.lean` and `ZeroKnowledge.lean` tests
-  in `ArkLibTest/NonInteractiveArgument/` exercise this boundary; `Legacy.lean` tests its adapters.
+  in `ArkLibTest/NonInteractiveArgument/` exercise this boundary, and
+  `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.
   Shared private-coin tests live in `ArkLibTest/Security/PrivateCoins.lean`, and interactive-proof
   clients, including SR sampling tests, live in `ArkLibTest/OracleReduction/InteractiveProof/`.
 - `ArkLib/Relation/Basic.lean` is the neutral owner of claims, witness relations with an

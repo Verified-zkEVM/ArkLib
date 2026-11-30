@@ -12,12 +12,12 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 /-!
 # Composing knowledge state functions
 
-The paper statement: let `V₁` be round-by-round knowledge sound from `R_in` to `R_mid`, and every
-suffix verifier `V₂` from `R_mid` to `R_out`. Then the composed verifier is round-by-round
-knowledge sound from `R_in` to `R_out`. Each challenge keeps the error of the stage it belongs
-to. The proof glues the two knowledge state functions at the
-seam. This file builds the glued state function; `Composition/RoundByRoundKnowledge.lean`
-states the security theorems.
+This file cites no paper for this statement. Informally: let `V₁` be round-by-round knowledge
+sound from `R_in` to `R_mid`, and every suffix verifier `V₂` from `R_mid` to `R_out`. Then the
+composed verifier is round-by-round knowledge sound from `R_in` to `R_out`. Each challenge keeps
+the error of the stage it belongs to. The proof glues the two knowledge state functions at the
+seam. This file builds the glued state function. `Composition/RoundByRoundKnowledge.lean`
+proves its local bound and states the security theorems.
 
 ## Extraction along a transcript
 
@@ -44,17 +44,18 @@ map extracts.
 * `extractAlong_append`: extraction along an appended transcript is suffix extraction followed
   by prefix extraction.
 * `toFun_leafWitness_append`: the composed state at the leaf is the suffix state at its leaf.
-* `LocallyBounded.append`: the composed function is locally bounded by the prefix and suffix
-  errors. `combinePrefixDraw` combines the draws and the errors, choosing the suffix draw from
-  the full prefix transcript.
+* `combinePrefixDraw` combines the draws and the errors, choosing the suffix draw from the full
+  prefix transcript. `LocallyBounded.append` in `Composition/RoundByRoundKnowledge.lean` shows
+  that the composed function is locally bounded by these combined errors.
 
 An oracle verifier's draws read only its view. `combineViewPrefixDraw` combines draws over
 `viewSig` and chooses the suffix draw from the shape path and the first stage's view.
 `ofView_combineViewPrefixDraw` relates it to `combinePrefixDraw`, and
 `appendViewPrefixSampler_eq_combineViewPrefixDraw` identifies the appended sampler.
 
-`KnowledgeStateFunction.guard` restricts a state function to admissible statements, and
-`KnowledgeStateFunction.comap` changes its statement type. Both keep the local bound.
+`Composition/RoundByRoundKnowledge.lean` also defines `KnowledgeStateFunction.guard`, which
+restricts a state function to admissible statements, and `KnowledgeStateFunction.comap`, which
+changes its statement type. Both keep the local bound.
 -/
 
 @[expose] public section

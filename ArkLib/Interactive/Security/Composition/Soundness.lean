@@ -14,11 +14,12 @@ public import VCVio.OracleComp.Runtime
 /-!
 # Composition soundness
 
-The paper statement: run `V₁` and then `V₂` on its output statement. If `V₁` is sound from
-`L_in` to `L_mid` with error `ε₁` and `V₂` is sound from `L_mid` to `L_out` with error `ε₂`,
-the composed verifier is sound from `L_in` to `L_out` with error `ε₁ + ε₂`. A false input
-either reaches a true intermediate statement (probability at most `ε₁`) or reaches a false one,
-from which `V₂` accepts a true output with probability at most `ε₂`.
+This file cites no paper for this statement. Informally: run `V₁` and then `V₂` on its output
+statement. Suppose `V₁` is sound from `L_in` to `L_mid` with error `ε₁`, and `V₂` is sound from
+`L_mid` to `L_out` with error `ε₂`. Then the composed verifier is sound from `L_in` to `L_out`
+with error `ε₁ + ε₂`. A false input reaches either a true intermediate statement, with
+probability at most `ε₁`, or a false one. From a false one, `V₂` accepts a true output with
+probability at most `ε₂`.
 
 ## The main result
 

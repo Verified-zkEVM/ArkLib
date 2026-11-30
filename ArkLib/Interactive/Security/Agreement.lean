@@ -23,15 +23,16 @@ one that agrees with it.
 * Agreeing verifiers have equal runs against every prover, equal extraction games and the same
   `validAcceptance`. Every security notion of the classical model therefore holds for one exactly
   when it holds for the other.
-* Verifiers whose decisions are equal programs agree (`Agrees.of_decide_eq`).
+* Two verifiers agree when their decisions are equal programs and their output oracle data
+  agree (`Agrees.of_decide_eq`).
 
 The second part transports oracle verifiers, challenge oracles, errors and witness families along
 an equality of oracle protocols, and shows that the transport keeps the run and the security
 notions.
 
 Agreement compares results, not query traces: two agreeing decisions may make different queries to
-the input and message oracles. Equal decision programs, as in `Agrees.of_decide_eq`, also give
-equal decision logs (`runWithLog_eq_of_decide_eq`).
+the input and message oracles. Equal decision programs with agreeing output oracle data, as in
+`Agrees.of_decide_eq`, also give equal logged runs (`runWithLog_eq_of_decide_eq`).
 -/
 
 @[expose] public section

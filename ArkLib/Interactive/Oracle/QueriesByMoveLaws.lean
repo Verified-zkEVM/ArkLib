@@ -12,9 +12,11 @@ public import ArkLib.Interactive.Oracle.QueriesByMove
 # Laws of the queries by move
 
 The log by move must agree with the logs the security definitions already use. This file shows
-that it does. `runWithQueriesByMove` records, for each move, an entry with the partial transcript
-before it, the querier and the queries made there. Forgetting the move boundaries gives
-`runWithLog`, and forgetting all logs gives `run`. The same holds for the ambient queries by
+that it does. `runWithQueriesByMove` records, for each participant action (including the
+actions at the leaf), an entry with the partial transcript before it, the querier and the
+queries made there. The decision's queries form a separate log. Forgetting the entry boundaries
+and the challenge-oracle queries (`QueriesByMove.toLog`) gives `runWithLog`, with its separate
+prover and decision logs. Forgetting all logs gives `run`. The same holds for the ambient queries by
 move, for a run with a separate prover setup entry, and under any lawful interpreter.
 
 These laws mention `runWithLog`, which `Security/Extractor.lean` defines. Both runners execute

@@ -7,11 +7,12 @@ identifies that predicate with completeness of the legacy reduction.
 
 `ArkLib/NonInteractiveArgument/NARG.lean` defines `NonInteractiveArgument`, its shared-oracle
 execution and completeness, and the adaptive soundness and knowledge-soundness games and
-statement-size restrictions. `Legacy.lean` connects these interfaces to legacy non-interactive
-reductions. `ZeroKnowledge.lean` owns the adaptive simulation games.
+statement-size restrictions. `ArkLib/OracleReduction/NARG/Adapter.lean` connects these
+interfaces to legacy non-interactive reductions. `NonInteractiveArgument/ZeroKnowledge.lean`
+owns the adaptive simulation games.
 
 The ordinary public-coin `IP` games and adapters live in
-`InteractiveProof/StateRestorationSoundness.lean`, alongside the general state-restoration games.
+`ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean`, alongside the general state-restoration games.
 
 ## Canonical Fiat–Shamir
 

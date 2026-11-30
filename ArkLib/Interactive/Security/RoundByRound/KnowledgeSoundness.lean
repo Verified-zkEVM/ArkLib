@@ -11,16 +11,22 @@ public import ArkLib.Interactive.Security.Soundness
 /-!
 # Round-by-round knowledge soundness
 
-Round-by-round knowledge soundness is a property of the verifier together with a knowledge
-state function. It is the knowledge version of `RoundByRound/Soundness.lean`: the state carries
-a witness, and extraction runs backwards from the end of the transcript, one move at a time.
-Following [BCFW25] (Definitions 4.1 and 4.2), a knowledge state function `State(x, τ, w)` comes
-with backward maps such that:
+Round-by-round knowledge soundness is a property of the verifier: some knowledge state
+function, with backward extraction maps, meets the conditions below. It is the knowledge version
+of `RoundByRound/Soundness.lean`: the state carries a witness, and extraction runs backwards from
+the end of the transcript, one move at a time.
+
+[BCFW25] states it for interactive oracle reductions from `R` to `R'`, with a proximity bound `δ`
+(Definitions 4.1 and 4.2). In paraphrase, for the distance-preserving case:
 ```text
-1. If State(x, ∅, w) is true, the extracted root witness is valid for x.
-2. At the i-th challenge, from a partial transcript τ,
-     Pr_c[ some w makes State(x, τ ‖ c, w) true, but State(x, τ, Extract(w)) is false ] ≤ ε_i.
-3. If V accepts a complete transcript τ with a valid output witness w, State(x, τ, w) is true.
+Definition 4.1. A knowledge state function KState_δ(x, τ, w), for each δ, satisfies:
+  1. KState_δ(x, ∅, w) = 1 iff w is a witness for x in R, up to distance δ.
+  2. If KState_δ(x, τ, w) = 0 where the prover moves, KState_δ(x, τ ‖ π, w) = 0 for every π.
+  3. For a full transcript τ, KState_δ(x, τ, w) = 1 iff V accepts τ with an output x'
+     for which w is a witness in R', up to distance δ.
+Definition 4.2. There are one KState and one deterministic extractor E, running in time et_i,
+such that for every δ, input x, round i and partial transcript τ where the verifier moves,
+  Pr_ρ[ ∃ w : KState_δ(x, τ ‖ ρ, w) = 1 and KState_δ(x, τ, E(x, τ ‖ ρ, w)) = 0 ]  ≤  ε_i(x, δ).
 ```
 A valid output therefore yields a valid input witness unless some challenge was bad.
 
@@ -28,16 +34,23 @@ A valid output therefore yields a valid input witness unless some challenge was 
 
 * **`KnowledgeStateFunction`** holds the state and the backward maps:
   * `Witness stmt sp history` is the type of intermediate witnesses at a partial transcript, and
-    `toFun` is `State`.
-  * `extractLeaf`, `extractStep` and `extractRoot` map an output witness to a leaf witness, a
-    witness after one move to a witness before it, and a root witness to an input witness.
-  * The fields `root`, `send` and `leaf` are conditions 1, a prover-move version of condition 2
-    with no error, and 3.
-* **`rbrKnowledgeSoundness`** asks for one such function with the bound of condition 2 at every
-  receiver cursor, for every admissible input.
+    `toFun` is `KState`.
+  * `extractStep` is the extractor `E`, from a witness after one move to a witness before it.
+    `extractLeaf` maps an output witness to a leaf witness, and `extractRoot` maps a root witness
+    to an input witness.
+  * `root` is the "only if" half of condition 1, for admissible inputs: a true root state
+    extracts a valid input witness.
+  * `send` is condition 2, read forwards: a true state after a prover move is true before it,
+    at the witness that `extractStep` gives.
+  * `leaf` is the "if" half of condition 3: a valid output witness gives a true leaf state.
+* **`rbrKnowledgeSoundness`** asks for one such function with the bound of Definition 4.2 at
+  every receiver cursor, for every admissible input. As in Definition 4.2, the existential over
+  the later witness is inside the event on the challenge.
 * **Draws.** The challenge at a cursor is drawn by `draw : PrefixDraw`, which may read the
   history before it, and the error `ε sp h history` may depend on the history too. The
-  `OfNodes` forms are the special case where both depend only on the challenge node.
+  `OfNodes` forms are the special case where both depend only on the challenge node. The papers
+  draw uniform challenges. The definition here holds relative to the given `draw`, and the
+  uniform case is the one to compare with the papers.
 * **Acceptance.** `Verifier.rbrKnowledgeSoundness` takes the valid-output event of condition 3
   to be `validAcceptance` (`Security/Soundness.lean`) with the output relation `relOut`.
 
@@ -50,12 +63,20 @@ needs every draw to be a fresh uniform sample. No definition here assumes that.
 
 ## Differences from the papers
 
-* Condition 2 puts the existential over the later witness inside the event on the challenge,
-  as in [ABF26] (Appendix A.1).
-* The step map may change witnesses across prover moves as well as across challenges.
-* The papers also bound extraction time. The maps here are total functions with no time bound;
-  `MeasuredExtraction.lean` attaches stage programs and budgets. [ACFY24] (Section 3.1) calls
-  its own variant without a time bound round-by-round soundness.
+* **Endpoints.** The papers state conditions 1 and 3 as equivalences on one witness type. Here
+  `root` and `leaf` are the single directions that extraction uses, and they pass through the
+  maps `extractRoot` and `extractLeaf` between separate witness types.
+* **The proximity bound.** The definition has no `δ`. A family of relations indexed by `δ` gives
+  one instance per `δ`, and each instance chooses its own state function. This gives a family
+  `F_δ`, not the single state function and extractor for every `δ` that Definition 4.2 asks
+  for. No theorem here relates the two.
+* **Prover moves.** The step map may change the witness across prover moves as well as across
+  challenges. In condition 2 the witness stays the same.
+* **Extraction time.** The papers bound the extractor's time. The maps here are total functions
+  with no time bound; `MeasuredExtraction.lean` attaches stage programs and budgets. [ACFY24]
+  (Section 3.1) calls its own variant without a time bound round-by-round soundness.
+* **Other sources.** [ABF26] (Appendix A.1) also puts the existential over the later witness
+  inside the event on the challenge.
 
 ## References
 

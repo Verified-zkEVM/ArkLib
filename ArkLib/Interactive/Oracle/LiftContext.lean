@@ -21,7 +21,9 @@ statement lens does this: it adds two oracle maps to a statement lens.
   outputs.
 
 Both maps see the outer input statement, and the output map also sees the shape path. Neither
-sees the verifier's view. Neither map can therefore read challenge values.
+sees the verifier's view or the challenge values directly. The shape path records the prover's
+public messages, however, and a prover message may depend on earlier challenges. The output map
+can therefore depend on challenges through the public messages in the path.
 
 `OracleVerifier.liftContext` runs the inner decision with its bundle queries routed through the
 input map, beside the path's oracle messages, and lifts an accepted output statement. Bundle
@@ -64,9 +66,11 @@ inner input queries from outer input data. The output map builds the outer outpu
 the outer input oracles and the inner output oracles.
 
 The input map receives the outer input statement. The output map receives the outer input
-statement and the shape path. Neither receives the verifier's view, so neither can read challenge
-values, which the shape path erases. `OracleVerifier.outputMap` does receive the view. A lifted
-output oracle can therefore depend on a challenge only through the inner output oracle data. -/
+statement and the shape path. Neither receives the verifier's view, and the shape path erases the
+challenge values. The path does keep the prover's public messages, which may depend on earlier
+challenges. A lifted output oracle can therefore depend on a challenge through the inner output
+oracle data (`OracleVerifier.outputMap` receives the view) or through a public message in the
+path. -/
 structure OracleStatementLens (s : OracleProtocol) (OuterIn : Type)
     (InnerIn : Type) (OuterOut InnerOut : Path s → Type)
     (inputsO : OracleBundle) (inputsI : OracleBundle)
@@ -77,8 +81,8 @@ structure OracleStatementLens (s : OracleProtocol) (OuterIn : Type)
   /-- Inner input oracles, answered from outer input oracles. -/
   projOracle : OuterIn → OracleMap inputsO inputsI
   /-- Outer output oracles, built from outer input oracles and inner output oracles. The map
-  receives the outer input statement and the shape path, not the verifier's view, so it cannot
-  read challenge values. -/
+  receives the outer input statement and the shape path, not the verifier's view. It sees no
+  challenge value directly, but the public messages in the path may depend on challenges. -/
   liftOracle : OuterIn → (p : Path s) →
     OracleMap (inputsO.sum (outputsI p)) (outputsO p)
 

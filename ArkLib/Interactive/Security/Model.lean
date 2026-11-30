@@ -32,7 +32,9 @@ holds of the result. Here each part has its own definition.
   makes queries to the ambient oracle and the challenge oracle.
 * `experiment` answers those queries. Ambient queries go to `impl`, which keeps a state that
   starts from a draw of `init`. This is how a lazily sampled random oracle is modelled. Each
-  challenge goes to `challengeQueryImpl`, which draws it afresh. The result is a `ProbComp`, a
+  challenge goes to a challenge handler, an argument that keeps no state. The handler may be any
+  distribution. The uniform handler `Interactive.challengeQueryImpl` draws each challenge afresh
+  with `$ᵗ`, as in the papers' public-coin protocols. The result is a `ProbComp`, a
   probabilistic program, and `𝒟[...]` is its distribution.
 * `AdversaryModel` collects the provers that a notion talks about and the outcome distribution
   of each. The classical model has every prover, and its distribution is that of `experiment`.

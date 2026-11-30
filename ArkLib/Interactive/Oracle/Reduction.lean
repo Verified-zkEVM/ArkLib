@@ -13,8 +13,10 @@ public import ArkLib.Interactive.Oracle.Verifier
 
 An oracle reduction of an oracle protocol pairs an honest oracle prover with an oracle verifier.
 The prover receives the input statement, the data of the input oracles and a witness. The
-verifier receives the input statement and may only query the input oracles. `OracleReduction.run`
-runs the two against each other on the same input oracle data.
+verifier receives the input statement and never reads oracle data: its decision may query
+`ambient`, the input oracles and the oracle messages of the run, and its output oracles are
+implemented from the input oracles and the oracle messages alone. `OracleReduction.run` runs the
+two against each other on the same input oracle data.
 
 An oracle proof is an oracle reduction whose verifier only accepts or rejects, has no output
 oracles, and whose prover outputs nothing (`OracleProof`).
@@ -72,7 +74,8 @@ definition to read first.
 
 On an input statement, the input oracle data and a witness, `prover` plays the protocol and
 outputs `Out tr` after the readable full transcript `tr`. `verifier` decides at the end of the
-run and may only query the input oracles and the oracle messages. -/
+run. Its decision may query `ambient`, the input oracles and the oracle messages, and its output
+oracles are implemented from the input oracles and the oracle messages. -/
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
     (StmtIn : Type) (inputs : OracleBundle) (WitIn : Type)
     (StmtOut : Path s → Type) (outputs : Path s → OracleBundle)

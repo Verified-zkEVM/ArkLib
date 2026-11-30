@@ -28,8 +28,10 @@ defines that run.
   step before the sampler's.
 * **The challenges.** The run does not sample. It returns an `OracleComp` whose queries go to
   `ambient + challengeSpec plainSig s`: the ambient oracles (a random oracle, say) and one
-  challenge query per challenge node of the protocol. Interpreting the challenge queries as
-  uniform draws gives the paper's run. `Security/Model.lean` does this in `experiment`.
+  challenge query per challenge node of the protocol. `experiment` (`Security/Model.lean`)
+  answers the challenge queries with a handler that it takes as an argument. With the uniform
+  handler `challengeQueryImpl`, which draws each challenge with `$ᵗ`, the run is the paper's
+  public-coin run. The security notions hold relative to whatever handler they are given.
 * **The result.** An `Outcome` is a triple `⟨tr, out, verdict⟩`: the transcript, the prover's
   output `out : Out tr`, and the verdict, `some t` for an output statement `t` or `none` for
   rejection. The transcript and the prover output are kept on rejection.

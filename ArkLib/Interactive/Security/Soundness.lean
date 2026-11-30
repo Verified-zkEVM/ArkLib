@@ -11,13 +11,16 @@ public import ArkLib.Interactive.Security.Model
 # Soundness
 
 Soundness is a property of the verifier alone: no prover, honest or not, should convince it of a
-false statement. In the papers, a verifier `V` is sound for languages `L_in`, `L_out` with error
-`ε` if for every `x ∉ L_in` and every prover `P*`,
+false statement. [ChiesaYogev2024] (Definitions 13.1.2 and 23.1.2) states it for a proof of a
+relation `R`: the proof has soundness error `ε` if for every `x ∉ L(R)` and every malicious prover
+`P*`, `Pr[⟨P*, V(x)⟩ = 1] ≤ ε(x)`. The Lean definition generalizes this to reductions. A verifier
+`V` is sound for languages `L_in`, `L_out` with error `ε` if for every `x ∉ L_in` and every
+prover `P*`,
 ```text
 Pr[ V accepts with an output statement x' ∈ L_out ]  ≤  ε.
 ```
 For a proof, `L_out` contains every output, and the event is just "V accepts". The legacy layer
-states the same thing as `Verifier.soundness` in `ArkLib/OracleReduction/Security/Basic.lean`.
+states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Security/Basic.lean`.
 
 ## From the paper to the Lean definition
 
@@ -30,10 +33,14 @@ states the same thing as `Verifier.soundness` in `ArkLib/OracleReduction/Securit
 * **The provers.** `P*` ranges over `M.Adv stmt` for an `AdversaryModel` `M`
   (`Security/Model.lean`). In the classical model this is every prover strategy, with any
   private state. `Verifier.soundness` also quantifies over the prover's output type.
+* **The challenges.** The classical model takes the challenge handler `challenges` as an
+  argument. The papers' public-coin verifier is the uniform handler `challengeQueryImpl`. With
+  another handler the bound is about that distribution.
 * **The event.** `verdict obs = some t ∧ output.language (context obs) t`. A rejected run has
-  verdict `none` and a failed run has no mass, so neither counts as acceptance.
+  verdict `none`, and a failed run has no mass. Neither counts as acceptance.
 * **The bound.** `M.outcome stmt adv event ≤ ε`. For a general model this is the outer measure
-  of the event, so the event need not be measurable.
+  of the event. The event therefore need not be measurable. The book's error `ε(x)` may depend
+  on the input; here one `ε` bounds every admissible false input.
 
 `soundness` states this over any adversary model. `Verifier.soundness` and
 `OracleVerifier.soundness` plug in the classical model. `soundnessUsing` and `soundnessWith`
@@ -42,6 +49,10 @@ state the same bound for another interpretation of the oracle queries, and
 
 The file ends with `validAcceptance`, the event "the verifier may accept this completed
 transcript with a valid output". The round-by-round notions use it at the leaves.
+
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 -/
 
 @[expose] public section

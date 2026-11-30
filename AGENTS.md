@@ -32,7 +32,8 @@ Start with [`README.md`](README.md) for the project overview.
 - `ArkLib/OracleReduction/` - the legacy layer: IOR abstractions and security theory.
 - `ArkLib/ProofSystem/` - protocol formalizations built on the core.
 - `ArkLib/OracleReduction/InteractiveProof/` - interactive-proof security using the legacy protocol representation.
-- `ArkLib/NonInteractiveArgument/` - protocol-independent NARG games and explicit legacy adapters.
+- `ArkLib/NonInteractiveArgument/` - protocol-independent NARG games.
+- `ArkLib/OracleReduction/NARG/` - legacy NARG adapters and the canonical Fiat–Shamir transform.
 - `ArkLib/Security/` - shared security games and private-coin operations.
 - `ArkLib/Commitments/` - commitments and opening arguments.
 - `ArkLib/ToCompPoly/` - bridges to CompPoly's computable representations.

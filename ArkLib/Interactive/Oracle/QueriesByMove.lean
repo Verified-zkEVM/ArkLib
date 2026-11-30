@@ -17,10 +17,12 @@ file records the queries of a run move by move. So far only `SentOracles.lean` a
 build on it.
 
 A run of an oracle protocol is a sequence of moves: prover messages, challenge draws and oracle
-messages. The prover and the sampler each query at their moves. The verifier makes its queries
-once, in its decision after the last move. The decision and a separate prover setup are not
-moves. For that reason an entry of the log is named for what it holds: the queries that one
-querier made at one partial transcript.
+messages. The log has one entry per participant action, not per move. The prover and the sampler
+each act at every move and once more at the leaf, where the prover computes its output. These
+leaf actions get entries too. The verifier makes its queries once, in its decision after the
+last move, and the decision is one more entry. A separate prover setup is not a move either. For
+that reason an entry of the log is named for what it holds: the queries that one querier made at
+one partial transcript.
 
 * `PartialTranscript oracleSig s` (from `Interactive/Transcript.lean`) is the partial transcript at
   one point: the moves already made, including challenges and oracle messages.
@@ -31,7 +33,13 @@ querier made at one partial transcript.
 * `MoveInstrumentation.mapMovesWith` wraps each participant action so that it logs an entry. The
   core runner `Interaction.TwoParty.Lens.run` still executes every move.
 * `OracleVerifier.QueriesByMove` is the log of a whole run, and `runWithQueriesByMove` produces
-  it. Each move logs its own queries. The log therefore keeps their order and multiplicity.
+  it. Each action logs its own queries. The log therefore keeps their order and multiplicity.
+  The entries of the moves record queries to `ambient` and to the challenge oracles. The
+  decision's queries are kept apart, in `decisionQueries`.
+* `QueriesByMove.toLog` forgets the entry boundaries. It gives the two logs of the logged run
+  (`runWithLog`): the ambient queries of the prover and the sampler, and the decision's log.
+  It keeps only the `ambient` part of the move entries (`(concatQueries r.moves).fst`) and
+  drops the challenge-oracle queries.
 -/
 
 @[expose] public section
