@@ -10,25 +10,29 @@ public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
 /-!
 # Composing round-by-round knowledge bounds
 
-Statement-indexed witness maps transport knowledge certificates across a deterministic middle
-claim. This file ships three kinds of composition result:
+The paper statement: let `V₁` be round-by-round knowledge sound from `R_in` to `R_mid`, and every
+suffix verifier from `R_mid` to `R_out`. Then their composition is round-by-round knowledge
+sound from `R_in` to `R_out`, and each challenge keeps its stage's error. The proofs glue the two knowledge state functions with
+`KnowledgeStateFunction.append` (`Composition/KnowledgeStateFunction.lean`).
 
-* Relation-level composition for any signature lens: `rbrKnowledgeSoundness_append_prefix` and
-  `rbrKnowledgeSoundness_append_of_mid_prefix`, with node-indexed corollaries
-  `rbrKnowledgeSoundness_append` and `rbrKnowledgeSoundness_append_of_mid`. The oracle form
-  `rbrKnowledgeSoundness_append_view` takes draws that read only the verifier's view and chooses
-  the suffix draw from the first stage's view.
-* Plain verifier composition: `Verifier.rbrKnowledgeSoundness_append_prefix` and
-  `Verifier.rbrKnowledgeSoundness_append_of_pure_prefix`, with node-indexed corollaries. They take
-  the two components' standalone verifier knowledge theorems and an identified middle claim:
-  every supported accepted prefix result equals `mid stmt tr₁`.
-* An oracle acceptance decomposition, not a standalone oracle-verifier composition theorem.
-  `OracleVerifier.validAcceptance_append` splits a positive composite acceptance into supported
-  accepted prefix and suffix decisions on the routed bundle data, with the prefix's final ambient
-  state as the suffix's initial state. A client composes relation-level certificates with it.
+## The results
 
-The plain acceptance decomposition `Verifier.validAcceptance_append` also retains the ambient
-state at the seam.
+* **Any signature lens.** `rbrKnowledgeSoundness_append_prefix` composes the security
+  statements. Its seam relates the suffix input relation to the prefix output relation, for
+  admissible inputs. `rbrKnowledgeSoundness_append_of_mid_prefix` is the case where the suffix
+  input statement is a function `mid stmt tr₁` of the input and the prefix transcript. The
+  forms without `_prefix` take node-indexed draws and errors. `rbrKnowledgeSoundness_append_view`
+  takes draws that read only the verifier's view, choosing the suffix draw from the first
+  stage's view.
+* **Plain verifiers.** `Verifier.rbrKnowledgeSoundness_append_prefix` and
+  `Verifier.rbrKnowledgeSoundness_append_of_pure_prefix` take the two verifiers' own theorems
+  and require that every accepted prefix result be `mid stmt tr₁`. The forms without `_prefix`
+  take node-indexed draws. `Verifier.validAcceptance_append` splits acceptance of the composed
+  verifier into acceptance of each stage, with the ambient state at the seam.
+* **Oracle verifiers.** There is no standalone oracle-verifier theorem yet.
+  `OracleVerifier.validAcceptance_append` splits a composed acceptance into accepted prefix and
+  suffix decisions on the routed oracle data, with the prefix's final ambient state as the
+  suffix's initial one. A client combines it with the relation-level theorems.
 -/
 
 @[expose] public section

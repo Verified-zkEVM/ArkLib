@@ -14,46 +14,47 @@ public import VCVio.OracleComp.Runtime
 /-!
 # Composition soundness
 
-An arbitrary focal strategy on an appended interaction splits at the seam into its prefix and
-the actual suffix strategy that prefix returns, with its private memory and effects
-(`run_appendFlat_splitPrefix`). The seam theorems bound the success of a composed counterpart
-`Counterpart.appendFlat c₁ c₂` with arbitrary midpoint outputs: an exceptional event at the
-boundary is charged separately, and the suffix error is averaged over the actual boundary
-distribution, almost everywhere. The suffix error may include a final action after the whole
-interaction.
+The paper statement: run `V₁` and then `V₂` on its output statement. If `V₁` is sound from
+`L_in` to `L_mid` with error `ε₁` and `V₂` is sound from `L_mid` to `L_out` with error `ε₂`,
+the composed verifier is sound from `L_in` to `L_out` with error `ε₁ + ε₂`. A false input
+either reaches a true intermediate statement (probability at most `ε₁`) or reaches a false one,
+from which `V₂` accepts a true output with probability at most `ε₂`.
 
-Passive verifiers decide only at the end. Their composed run is the prefix interaction followed
-by a remainder: the suffix interaction and the composed decision (`Verifier.run_eq_bind`,
-`OracleVerifier.run_eq_bind`). The bounds below differ in the premise they take.
+## The main result
 
-- The uniform classical bounds (`Verifier.append_soundness`, `OracleVerifier.append_soundness_ae`)
-  are `ε₁ + δ + ε₂`. `ε₁` bounds reaching a good boundary, `δ` bounds reaching an inadmissible
-  one, and `ε₂` bounds the resumed run from almost every other boundary. In the classical
-  experiment the boundary is the prefix interaction result together with the ambient state, and
-  the premise concerns the actual resumed run: the suffix interaction against the returned
-  continuation and the final decision.
-- The weighted bounds (`Verifier.append_soundness_weighted_ae`,
-  `OracleVerifier.append_soundness_weighted_ae`) integrate the supplied error over the actual
-  boundary distribution, with the same premise on the actual resumed run.
-- The runtime results (`Verifier.append_soundness_runtime`,
-  `OracleVerifier.append_soundness_runtime`) are transport results for a persistent
-  `OracleRuntime`. They transport a bound on the resumed success averaged outside an exceptional
-  set to the whole run, and add the exceptional probability, through VCVio's
-  `OracleRuntime.run_bind_success_le`. The `_ae` forms take a pointwise premise instead, through
-  `OracleRuntime.run_bind_success_le_ae`.
-- The standalone corollaries, for plain verifiers only, start from the suffix verifier's
-  standalone soundness (`Verifier.append_soundness_of_standalone`).
-  `Verifier.append_soundness_of_soundness` states the result in the public predicate
-  `Verifier.soundness`: prefix soundness with error `ε₁` and suffix soundness with error `ε₂` give
-  composed soundness with error `ε₁ + δ + ε₂`, or `ε₁ + ε₂` when every intermediate statement the
-  prefix can accept is admissible.
+`Verifier.append_soundness_of_soundness` states this for `V₁.append V₂`
+(`ArkLib/Interactive/Composition.lean`), with error `ε₁ + δ + ε₂`. It has two premises beyond
+the paper's:
 
-Because the prefix decision runs after the suffix interaction, the standalone corollaries take
-one explicit hypothesis: taking the prefix decision at the boundary leaves the law of the final
-verdict unchanged. The hypothesis holds for a prefix decision without ambient queries
-(`Verifier.boundaryDecidedRun_eq_of_pure`) and for a stateless ambient implementation
-(`Verifier.boundaryDecidedRun_evalDistEq_of_stateless`), which leave the law of the whole run
-unchanged.
+* **`δ`** bounds the probability that `V₁` accepts an intermediate statement outside the
+  promise of `middle`, where `V₂`'s soundness says nothing. `δ = 0` when every statement `V₁`
+  can accept is admissible (`Verifier.append_soundness_of_soundness_of_admissible`).
+* **`hreorder`.** The composed verifier takes `V₁`'s decision at the end of the whole run, after
+  the suffix interaction, which may change the shared ambient state. The premise says that
+  deciding at the boundary instead gives the same verdict distribution. It holds when `V₁`'s
+  decision makes no ambient queries (`_of_pure`) and when the ambient oracles keep no state
+  (`_of_stateless`).
+
+`V₂`'s soundness is required from every ambient state, since the prefix run may leave any.
+
+## More general forms
+
+* `Verifier.append_soundness` and `OracleVerifier.append_soundness_ae` take a bound `ε₂` on the
+  resumed run from almost every boundary instead of standalone soundness of `V₂`. The boundary
+  is the prefix transcript, the prover's suffix strategy and the ambient state.
+* The `_weighted_ae` forms let the suffix error depend on the boundary and integrate it over the
+  boundary distribution.
+* The `_runtime` forms state the bound for a persistent `OracleRuntime`, through VCVio's
+  `OracleRuntime.run_bind_success_le` (`_ae`: `run_bind_success_le_ae`).
+
+## The seam theorems
+
+The first section works for any counterpart, not only a verifier. A prover on the composed
+protocol splits at the seam into a prover on `s₁` that returns its suffix strategy, private
+memory included (`run_appendFlat_splitPrefix`). The `run_appendFlat_soundness*` theorems bound
+the composed success by an exceptional event at the boundary plus the suffix error averaged
+over the boundary distribution. `Verifier.run_eq_bind` and `OracleVerifier.run_eq_bind` write a
+verifier's composed run in this form.
 -/
 
 @[expose] public section

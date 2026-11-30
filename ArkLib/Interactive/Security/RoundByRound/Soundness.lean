@@ -35,9 +35,9 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
   * `send`: a false state stays false after any prover message. In the paper this is folded into
     condition 2, where the prover's message comes before the challenge.
   * `leaf`: at a complete transcript with a false state, the verifier does not accept.
-* **The bound.** `rbrSoundness` asks for one state function with this bound: for a false input,
-  at every receiver cursor and history, the challenge `x` drawn by `sampleAt` turns a false
-  state true with probability at most the error `ε` of that challenge node.
+* **The bound.** `rbrSoundness` asks for one state function that meets condition 2 at every
+  receiver cursor and history, for every false input. The challenge `x` is drawn by `sampleAt`,
+  and the error is `ε` of that challenge node.
 * **Acceptance.** `accepts stmt tr` is the leaf event. `Verifier.rbrSoundness` and
   `OracleVerifier.rbrSoundness` take it to be `validAcceptance` (`Security/Soundness.lean`) with
   the output language, so condition 3 says the verifier cannot accept with a true output claim.

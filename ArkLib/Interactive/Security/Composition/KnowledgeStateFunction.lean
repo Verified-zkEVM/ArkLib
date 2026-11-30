@@ -12,49 +12,49 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 /-!
 # Composing knowledge state functions
 
-A knowledge state function extracts backwards along a completed transcript: the leaf map turns an
-output witness into a witness at the leaf cursor, the step maps move it to earlier cursors, and
-the root map returns an input witness (`KnowledgeStateFunction.extractAlong`). Output witness types
-form a family over statements and completed transcripts. Extraction from a cursor (`extractFrom`)
-takes its output witness at the transcript that completes the cursor's prefix with the rest of the
-transcript (`PartialTranscriptAt.completeWith`); along a whole transcript it takes a witness at
-that transcript.
-The round-by-round error of a state function is a bound on the probability of a bad challenge at
-every receiver prefix (`KnowledgeStateFunction.LocallyBounded`), which is exactly
-`rbrKnowledgeSoundness`.
+The paper statement: let `V₁` be round-by-round knowledge sound from `R_in` to `R_mid`, and every
+suffix verifier `V₂` from `R_mid` to `R_out`. Then the composed verifier is round-by-round
+knowledge sound from `R_in` to `R_out`. Each challenge keeps the error of the stage it belongs
+to. The proof glues the two knowledge state functions at the
+seam. This file builds the glued state function; `Composition/RoundByRoundKnowledge.lean`
+states the security theorems.
 
-A bad challenge of knowledge extraction (`BadChallengeFrom`, `BadChallengeAlong`, and the local
-`badChallenge`), an escape (`EscapeAlong`) and a flip (`ReceiverPrefix.Flips`) in
-`Implications/RoundByRound.lean` are the same kind of event: a receiver move such that the state is
-false at the full prefix before the move and true at the prefix after it. A flip is this event at
-one receiver prefix and one move. An escape is this event at some receiver move of a completed
-transcript. A bad challenge is this event along a transcript for a knowledge state function,
-evaluated at each prefix on the witness that extraction computes backwards from the output witness.
+## Extraction along a transcript
 
-`KnowledgeStateFunction.append` composes a state function on a prefix protocol with a family of
-state functions on the suffixes, one for each completed prefix transcript, so suffix witness
-carriers may read prefix oracle messages. The intermediate witness type is a family over prefix
-transcripts: the suffix at `tr₁` takes input witnesses in `(fun stmt => Wmid stmt tr₁)`, and its
-output family is the composite family along `Transcript.append` at `tr₁`. The seam condition says
-that the suffix root state implies the prefix's valid output on the witness the suffix root map
-extracts.
-Extraction along an appended transcript is suffix extraction followed by prefix extraction
-(`extractAlong_append`), the state at the leaf is the suffix state at its leaf
-(`toFun_leafWitness_append`), and the composite is locally bounded by the prefix and suffix
-errors combined along the protocol with `combinePrefixDraw`, which also combines the draws
-(`LocallyBounded.append`). `combinePrefixDraw` chooses the suffix draw from the full first
-transcript; state functions and the plain verifier use it. An oracle verifier's draws read only
-its view: `combineViewPrefixDraw` combines draws over `viewSig` and chooses the suffix draw from
-the shape path and the first stage's view. Reading it through `PrefixDraw.ofView` gives
-`combinePrefixDraw` with that choice (`ofView_combineViewPrefixDraw`), and
-`appendViewPrefixSampler_eq_combineViewPrefixDraw` identifies the appended counterpart.
+* `KnowledgeStateFunction.extractAlong` runs the backward maps along a completed transcript:
+  the leaf map on the output witness, the step maps back to the root, and the root map to an
+  input witness. `extractFrom` starts at a cursor instead, with the output witness at the
+  transcript that completes the cursor's prefix (`PartialTranscriptAt.completeWith`).
+* A bad challenge (`BadChallengeFrom`, `BadChallengeAlong`, `badChallenge`) is a challenge where
+  the state is false before it and true after it, at the witnesses that backward extraction
+  computes. It is the knowledge version of an escape and a flip in
+  `Implications/RoundByRound.lean`. `extraction_failure_implies_badChallengeAlong` shows that
+  if extraction fails on a valid output, some challenge on the transcript was bad.
+* `LocallyBounded` bounds the probability of a bad challenge at every receiver prefix.
+  `rbrKnowledgeSoundness_iff_exists_locallyBounded` shows it is exactly `rbrKnowledgeSoundness`.
 
-`KnowledgeStateFunction.guard` restricts a state function to admissible statements and
-`KnowledgeStateFunction.comap` changes its statement type; both keep the local bound. The
-theorem `rbrKnowledgeSoundness_append_prefix` composes the security statements themselves. Its seam
-is stated between the suffix input relation and the prefix output relation under the input promise;
-`rbrKnowledgeSoundness_append_of_mid_prefix` is its special case where the suffix statement is a
-function of the prefix statement and transcript.
+## The composed state function
+
+`KnowledgeStateFunction.append` takes a state function on the prefix protocol and, for every
+completed prefix transcript `tr₁`, a state function on the suffix at `tr₁`. The suffix input
+witness type is `Wmid stmt tr₁`, so it may read the prefix's oracle messages. The seam condition
+says that a true suffix root state gives a valid prefix output at the witness the suffix root
+map extracts.
+
+* `extractAlong_append`: extraction along an appended transcript is suffix extraction followed
+  by prefix extraction.
+* `toFun_leafWitness_append`: the composed state at the leaf is the suffix state at its leaf.
+* `LocallyBounded.append`: the composed function is locally bounded by the prefix and suffix
+  errors. `combinePrefixDraw` combines the draws and the errors, choosing the suffix draw from
+  the full prefix transcript.
+
+An oracle verifier's draws read only its view. `combineViewPrefixDraw` combines draws over
+`viewSig` and chooses the suffix draw from the shape path and the first stage's view.
+`ofView_combineViewPrefixDraw` relates it to `combinePrefixDraw`, and
+`appendViewPrefixSampler_eq_combineViewPrefixDraw` identifies the appended sampler.
+
+`KnowledgeStateFunction.guard` restricts a state function to admissible statements, and
+`KnowledgeStateFunction.comap` changes its statement type. Both keep the local bound.
 -/
 
 @[expose] public section

@@ -12,33 +12,36 @@ public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 /-!
 # Per-round errors in the state-restoration experiment
 
-Each round of the protocol has its own local error. A challenge node's error is the error of its
-round (`roundEps`, through `nodeRound`), and a key is charged the error of its round (`keyError`),
-which is the error of its challenge node (`keyError_eq_roundEps`). An adaptive adversary with at
-most `Q` queries pays at most `Q` times the largest round error on every branch, and completion pays
-the sum of the round errors, so the restored execution has worst-case charge at most
-`Q * max + sum` (`restoredExecution_round_cost`).
+`StateRestoration/KnowledgeSoundness.lean` uses one error for every round and proves the bound
+`(Q + rounds.length) * error`. This file allows a different error per round and proves the bound
+`Q * max + sum`, where `max` is the largest round error and `sum` the sum of the round errors. An
+adversary's `Q` queries each hit some round, which costs at most `max`, and completion queries
+each round once, which costs `sum`.
 
-The verification games therefore have knowledge error at most `Q * max + sum` for a fixed
-adversary program with at most `Q` queries (`stateRestoration_knowledge_soundness_nonuniform`,
-`stateRestoration_oracle_knowledge_soundness_nonuniform`). The `_privateCoins` forms average this
-bound over private coins whose sampler may fail; every fixed-coin adversary has the same query
-bound `Q`. The uniform theorems in `StateRestoration/KnowledgeSoundness.lean` give
-`(Q + rounds.length) * error` instead.
+## The results
+
+* A challenge node's error is the error of its round (`roundEps`, through `nodeRound`), and a key
+  is charged the error of its round (`keyError`, equal to its node's error by
+  `keyError_eq_roundEps`).
+* `restoredExecution_round_cost` bounds the restored execution's total charge by `Q * max + sum`
+  on every branch.
+* `stateRestoration_knowledge_soundness_nonuniform` and
+  `stateRestoration_oracle_knowledge_soundness_nonuniform` state the knowledge bound for the
+  verification games. The `_privateCoins` forms average it over private coins whose sampler may
+  fail, with the same query bound `Q` for every fixed coin.
 
 ## Measured extraction
 
 `MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform` bounds the
-stage programs along the completed transcript on the witness that `readOut` has already converted.
-It does not charge `readOut`. `MeasuredKnowledgeStateFunction.extractionProgram` runs a program
-realizing `readOut` before the stage programs, and
-`stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` states the failure event on
-that composite program and charges both. Budgets are per statement and count declared stage
-instructions only.
+stage programs (`RoundByRound/MeasuredExtraction.lean`) along the completed transcript, on the
+witness that `readOut` has already converted, and does not charge `readOut`.
+`MeasuredKnowledgeStateFunction.extractionProgram` runs a program for `readOut` before the stage
+programs, and `stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` charges both.
+Budgets are per statement and count declared stage instructions only.
 
 ## References
 
-Chiesa and Yogev's Theorem 31.3.1 and WARP's Theorem B.4 give the uniform error bound, which this
+[ChiesaYogev2024] Theorem 31.3.1 and WARP's Theorem B.4 give the uniform error bound, which this
 module refines by round. The port record
 (`docs/design/interaction-layer/state-restoration-disposition.md`) gives the detailed
 correspondence.

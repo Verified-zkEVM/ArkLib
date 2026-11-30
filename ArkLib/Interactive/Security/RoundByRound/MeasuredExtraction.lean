@@ -11,54 +11,52 @@ public import PolyFun.PFunctor.Free.Cost.Measured
 /-!
 # Knowledge state functions with measured extraction
 
-A knowledge state function extracts backwards in three kinds of stage: the leaf map turns an
-output witness into a leaf witness, the step map at an interaction node turns a move and the
-witness after it into the witness before it (`KnowledgeStateFunction.stageMap`), and the root map
-returns an input witness. `KnowledgeStateFunction.MeasuredStages` names a budgeted instruction
-program (`PFunctor.FreeM.BudgetedProgram`) for every stage, indexed by the statement and the full
-transcript prefix. `MeasuredStages.programAlong` composes these programs along a completed
-transcript; it realizes `KnowledgeStateFunction.extractAlong` on output witnesses at that
-transcript, whose type depends on it, and its budget is the sum of the stage budgets along that
-transcript.
+The papers' round-by-round knowledge soundness also bounds the extractor's running time. The
+backward maps of a `KnowledgeStateFunction` (`RoundByRound/KnowledgeSoundness.lean`) are plain
+functions with no cost. This file attaches a program with a budget to each map, so a theorem can
+state how much work extraction does.
 
-`MeasuredStages.BudgetAtMost` bounds the root, step and leaf budgets separately. The composed
-budget is then at most the leaf bound, plus the step bound once for each move of the transcript,
-plus the root bound (`MeasuredStages.programAlong_budget_le`). With zero root and leaf bounds this
-is the transcript length times the step bound (`MeasuredStages.programAlong_budget_le_nsmul`).
+## Stage programs
 
-On an oracle protocol, `MeasuredStages.ProtocolBudgetAtMost` bounds the budgets for one statement
-by node kind: message and oracle-message steps by one bound, challenge steps by another
-(`MeasuredStages.stepBound`). A common step bound gives both
-(`MeasuredStages.BudgetAtMost.protocolBudgetAtMost`).
+* A knowledge state function extracts in three kinds of stage: the leaf map, the step map at
+  each move (`KnowledgeStateFunction.stageMap`), and the root map.
+* `KnowledgeStateFunction.MeasuredStages` gives each stage a budgeted instruction program
+  (`PFunctor.FreeM.BudgetedProgram`), indexed by the statement and the full transcript prefix.
+* `MeasuredStages.programAlong` composes the programs along a completed transcript. It computes
+  `KnowledgeStateFunction.extractAlong`, and its budget is the sum of the stage budgets.
 
-## Scope
+## Bounds
 
-Each budget bounds the declared instructions of one stage under the accounting of
-`PFunctor.FreeM.MeasuredProgram`. The docstring of that structure lists what is uncharged. Every
-map has a budgeted program with budget zero (`MeasuredStages.zero`), so only a named program with a
-stated instruction set is evidence. In addition:
+* `MeasuredStages.BudgetAtMost` bounds the root, step and leaf budgets separately. The composed
+  budget is then at most the leaf bound, plus the step bound once per move, plus the root bound
+  (`MeasuredStages.programAlong_budget_le`). With zero root and leaf bounds this is the
+  transcript length times the step bound (`MeasuredStages.programAlong_budget_le_nsmul`).
+* On an oracle protocol, `MeasuredStages.ProtocolBudgetAtMost` bounds message and oracle-message
+  steps by one bound and challenge steps by another (`MeasuredStages.stepBound`). A common step
+  bound gives both (`MeasuredStages.BudgetAtMost.protocolBudgetAtMost`).
+* `MeasuredKnowledgeStateFunction` counts resources of a finite kind type `Kind` as natural
+  numbers, added and compared pointwise. A scalar count uses `Unit → Nat`.
 
-* Stages are indexed by the statement and the actual earlier moves, including oracle messages, so
-  a stage program, view and answers may compute anything from them without charge, and stages at
-  different prefixes may carry different budgets. A common bound is the hypothesis
+## What a budget does not cover
+
+A budget counts the declared instructions of one stage under the accounting of
+`PFunctor.FreeM.MeasuredProgram`, whose docstring lists what is uncharged. Every map has a program
+with budget zero (`MeasuredStages.zero`), so a budget is evidence only for a named program with a
+stated instruction set. In addition:
+
+* A stage may compute anything from the statement and the earlier moves without charge, and
+  stages at different prefixes may have different budgets. A common bound is the hypothesis
   `MeasuredStages.BudgetAtMost`.
-* Witness carriers are chosen with the state function, so stage budgets bound extraction only
-  together with a separately stated cost of identifying carriers with a game's witnesses.
-* Complete execution of the stage composition, the size of intermediate witnesses, and the
-  computation of the knowledge states are not bounded.
+* The witness types are chosen with the state function, so a game must separately charge the
+  conversion between them and its own witnesses.
+* The cost of running the composition, the size of intermediate witnesses and the cost of the
+  knowledge states are not bounded.
+* The budget along a transcript depends on the transcript. Through an unbounded protocol the
+  number of moves is unbounded, so a stage bound alone gives no global bound.
 
-The budget along a transcript depends on the transcript, not only on the protocol shape: the
-number of moves of a transcript through an unbounded protocol is unbounded, so a stage bound alone
-gives no global bound.
-
-`programAlong` composes the stages of one state function along one transcript, and its bound
-charges the leaf, each backward step and the root. Two pieces are not here: a measured append
-constructor, which needs a realization and a charge for its witness conversions, and a uniform
-extractor contract for a security game, which also needs a depth or size envelope.
-
-`MeasuredKnowledgeStateFunction` fixes natural-number count profiles over a finite resource-kind
-type, with pointwise addition and order. An empty `Kind` records no resources, and a scalar count
-uses `Unit → Nat`.
+Not here yet: a measured form of `KnowledgeStateFunction.append`, which needs a program for its
+witness conversions, and a uniform extractor contract for a security game, which also needs a
+bound on depth or size.
 -/
 
 @[expose] public section

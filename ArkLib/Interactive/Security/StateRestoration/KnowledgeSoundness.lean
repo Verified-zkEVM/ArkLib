@@ -11,17 +11,27 @@ public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
 /-!
 # Knowledge soundness in the state-restoration experiment
 
-A state-restoration adversary queries the challenge oracle adaptively and then selects an input,
-messages, salts and an output witness (`StateRestoration/Game.lean`). Extraction walks backwards
-along the completed transcript from the output witness. If it fails, some completion key had a
-bad challenge (`exists_badChallenge_of_extraction_failure`), and a fresh query at that key is bad
-with probability at most the round error (`badKey_resample_bound`).
+The theorem: take a knowledge state function `F` whose bad-challenge probability is at most
+`error` at every round under uniform challenges, that is, round-by-round knowledge soundness
+(`LocallyBoundedOfNodes`). In the state-restoration experiment (`StateRestoration/Game.lean`), an
+adversary with at most `Q` queries then selects an admissible input with a valid output on which
+extraction along `F` fails with probability at most `(Q + rounds.length) * error`.
 
-The restored execution therefore has knowledge error at most `(Q + rounds.length) * error` for an
-adversary with at most `Q` queries (`restoredExecution_knowledge_soundness`). The verification
-games inherit this bound (`stateRestoration_knowledge_soundness`,
-`stateRestoration_oracle_knowledge_soundness`), and the `_privateCoins` forms average it over
-private coins. `StateRestoration/Budget.lean` refines the bound by round.
+## The proof
+
+Extraction walks backwards along the completed transcript from the adversary's output witness.
+If it fails, some key of the completed transcript had a bad challenge
+(`exists_badChallenge_of_extraction_failure`). Each key is answered by one fresh oracle query:
+one of the adversary's `Q` queries or one of the `rounds.length` queries of completion. A fresh
+answer at a key is bad with probability at most the round error (`badKey_resample_bound`).
+
+## The results
+
+* `restoredExecution_knowledge_soundness` states the bound for the restored execution.
+* `stateRestoration_knowledge_soundness` and `stateRestoration_oracle_knowledge_soundness` state
+  it for the verification games. The `_privateCoins` forms average it over the adversary's
+  private coins.
+* `StateRestoration/Budget.lean` refines the bound to one error per round.
 -/
 
 @[expose] public section

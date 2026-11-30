@@ -13,30 +13,39 @@ public import VCVio.EvalDist.ProbabilityBounds
 /-!
 # Round-by-round soundness implies soundness
 
-A false statement can be accepted only if some challenge node on the run's path turns the
-round-by-round state from false to true. Each such flip has probability at most its node's error,
-also when the prefix before the node is random, and also when a possibly failing author selects
-the node together with its prefix. The union bound over the challenge nodes of a path therefore
-bounds soundness by the supremum, over shape paths, of the sum of the node errors along the path.
+The paper statement is: if `V` is round-by-round sound with errors `ε_i`, it is sound with error
+`∑ ε_i`. The proof is a union bound. On a false input the state starts false, and the verifier
+accepts only at a true state, so some challenge turned the state from false to true. Each such
+challenge has probability at most its error.
 
-An escape (`EscapeAlong`) and a flip (`ReceiverPrefix.Flips`) are the same kind of event: a
-receiver move such that the state is false at the full prefix before the move and true at the
-prefix after it. A flip is this event at one receiver prefix and one move. An escape is this event
-at some receiver move of a completed transcript.
+## The main results
 
-The protocol-tree bounds apply to any signature lens and any lawful monad with distribution
-semantics. Challenges may depend on the full prefix; node-indexed fresh draws are a specialization.
-At `oracleSig` the full prefix contains the oracle messages, so the generic prefix-dependent run
-can read oracle messages that a passive oracle verifier reaches only through bundle queries in its
-final decision.
+* `Verifier.soundness_of_rbrSoundness` and `OracleVerifier.soundness_of_rbrSoundness` conclude
+  `soundness` from `rbrSoundness`. The error is
+  `⨆ path, ∑ c ∈ challengeNodesOn plainSig s path, ε c`: a protocol may branch on the prover's
+  messages, so the sum runs over the challenge nodes of one shape path, and the bound takes the
+  worst path.
+* The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
+  `k • e` when every node error is at most `e` and every path has at most `k` challenges.
+* The `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness` forms state the same
+  bound for other interpretations of the oracle queries (`Security/Soundness.lean`).
 
-`prEvent_runPrefixChallenges_soundness` bounds `runPrefixChallenges` followed by an explicit final
-continuation. It takes as a premise that positive probability of the final event implies the
-state certificate's acceptance predicate. The plain and oracle verifier theorems that conclude
-`soundnessUsing` or `soundnessWith` use the ordinary runner with node-indexed draws and prove that
-link from the verifier's final decision. The classical stateful wrappers use the same bound. An
-oracle verifier's acceptance is its decision on the input data and the run's oracle messages, with
-its output read through its output oracle map.
+## The proof
+
+* An escape (`EscapeAlong`) is a challenge on a completed transcript where the state goes from
+  false to true. `StateFunction.escapeAlong` shows that every accepting run on a false input has
+  one.
+* A flip (`ReceiverPrefix.Flips`) is the same event at one receiver prefix. `flip_random_*`
+  bound it by the node error, also when the prefix before the challenge is random, or chosen
+  together with the node by a program that may fail.
+* `prEvent_runPrefixChallenges_le` sums the flip bounds along the run, for any signature lens,
+  any lawful monad with a probability semantics, and challenges that may read the prefix.
+  `prEvent_runPrefixChallenges_soundness` adds a final step after the interaction. It assumes
+  that positive probability of the final event implies the state function's acceptance event.
+  The verifier theorems prove that assumption from the verifier's decision.
+
+At `oracleSig` the prefix contains the oracle messages, so a prefix-dependent challenge in the
+generic bound may read data that an oracle verifier sees only through queries in its decision.
 
 ## Relation to the public-coin bound
 

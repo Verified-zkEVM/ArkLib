@@ -13,21 +13,25 @@ public import ArkLib.Interactive.Security.Completeness
 /-!
 # Agreeing oracle verifiers
 
-Two oracle verifiers on the same tree agree (`OracleVerifier.Agrees`) when, on every completed
-run, their decisions are the same program in every lawful monad and their output data agree. The
-input and path oracles are answered from the actual data; ambient queries are answered by any
-implementation. Agreeing verifiers have equal runs against every prover, equal extraction games,
-and the same valid-acceptance predicate, so every security notion of the classical model holds for
-one exactly when it holds for the other. Verifiers whose decisions are equal programs agree
-(`Agrees.of_decide_eq`).
+Two oracle verifiers may be written differently but decide the same way. This file shows that
+such verifiers satisfy the same security notions, so a proof can replace a verifier by a simpler
+one that agrees with it.
 
-The second part transports oracle verifiers, challenge oracles, errors and witness families
-along an equality of oracle trees, and shows that the transport preserves the run and the security
+* `OracleVerifier.Agrees V V'`: on every completed run, the two decisions are the same program in
+  every lawful monad and the output oracle data agree. The input and message oracles are answered
+  from the actual data, and ambient queries by any implementation.
+* Agreeing verifiers have equal runs against every prover, equal extraction games and the same
+  `validAcceptance`. Every security notion of the classical model therefore holds for one exactly
+  when it holds for the other.
+* Verifiers whose decisions are equal programs agree (`Agrees.of_decide_eq`).
+
+The second part transports oracle verifiers, challenge oracles, errors and witness families along
+an equality of oracle protocols, and shows that the transport keeps the run and the security
 notions.
 
-Agreement compares results, not query traces: two agreeing decisions may make different queries
-to the input and path oracles. Equality of the decision programs, as in `Agrees.of_decide_eq`,
-also gives equal decision logs (`runWithLog_eq_of_decide_eq`).
+Agreement compares results, not query traces: two agreeing decisions may make different queries to
+the input and message oracles. Equal decision programs, as in `Agrees.of_decide_eq`, also give
+equal decision logs (`runWithLog_eq_of_decide_eq`).
 -/
 
 @[expose] public section

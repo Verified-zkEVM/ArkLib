@@ -11,34 +11,43 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.FreshQuery
 /-!
 # The state-restoration experiment
 
-A fixed-round oracle protocol alternates an oracle message with a challenge; its shape never
-depends on a message or a challenge. In the state-restoration experiment every
-challenge is the answer of one cached random oracle at a salted key. A key retains its input and
-every prover message and salt up to its round, and no earlier challenge. The adversary queries the
-oracle adaptively and selects an input, the messages and salts, and an output witness; completion
-reads the challenges of that selection from the same oracle.
+State restoration models what a prover can do once the challenges come from a hash function, as
+in the Fiat–Shamir transform. The prover can query the hash at any partial transcript. It can
+therefore rewind the verifier to an earlier round and try a new message. The papers' theorem is that round-by-round
+knowledge soundness with error `ε` per round gives knowledge soundness against such a prover with
+error `(Q + k) · ε`, for `Q` hash queries and `k` rounds
+(`StateRestoration/KnowledgeSoundness.lean`).
+This file defines the experiment.
 
-The passive verifier then decides on the completed transcript. Its decision has no ambient
-oracle, and its bundle queries are answered from the input data and the transcript's oracle
-messages, so its verdict is a value of the completed transcript (`verdict`, `closedVerdict`). The
-game returns that verdict on the restored execution (`verificationGame_eq`,
-`closedVerificationGame_eq`). It is also the result of running the parties
-through `OracleVerifier.run`: the prover sends the selected messages (`scriptedProver`), and each
-challenge query is answered from the completed transcript (`recordedAnswers`). That run returns
-the game's transcript and verdict (`run_scriptedProver`, `closedVerificationGame_eval_run`).
+## The game
 
-Each key determines a receiver cursor of the protocol (`keySpine`) and the full prefix of moves
-reaching it (`keyHistory`), read from an answer table. Changing the answer at the key itself does
-not change that prefix (`keyHistory_update`).
+* **Protocol.** A fixed-round oracle protocol (`protocol rounds`): each round is an oracle
+  message followed by a challenge, and the shape never depends on a message or a challenge.
+* **Challenges.** Every challenge is the answer of one cached random oracle at a salted key. A key
+  holds the input and every prover message and salt up to its round, but no earlier challenge.
+* **Adversary.** It queries the oracle adaptively, then selects an input, the messages and salts,
+  and an output witness. Completion reads the challenges of that selection from the same oracle.
+* **Verdict.** The verifier's decision has no ambient oracle, and its oracle queries are answered
+  from the input data and the transcript's messages. Its verdict is therefore a value of the
+  completed transcript (`verdict`, `closedVerdict`), and the game returns it
+  (`verificationGame_eq`, `closedVerificationGame_eq`).
+
+The game agrees with an ordinary run: `OracleVerifier.run` with the prover that sends the selected
+messages (`scriptedProver`) and challenges answered from the completed transcript
+(`recordedAnswers`) returns the game's transcript and verdict (`run_scriptedProver`,
+`closedVerificationGame_eval_run`).
+
+Each key determines a receiver cursor (`keySpine`) and the prefix of moves reaching it
+(`keyHistory`), read from an answer table. Changing the answer at the key itself does not change
+that prefix (`keyHistory_update`).
 
 ## References
 
-The game is the salted state-restoration game of Chiesa and Yogev (Definition 23.2.1) and of WARP
-(Definitions B.1 and B.2). The knowledge event follows Chiesa and Yogev's straight-line knowledge
-experiment (Definition 23.2.3), with extraction walking backwards from the adversary's output
-witness as in WARP's Construction B.5. The uniform bound `(Q + rounds.length) * error` corresponds
-to Chiesa and Yogev's Theorem 31.3.1 and WARP's Theorem B.4; the knowledge event and that bound
-are in `StateRestoration/KnowledgeSoundness.lean`. The game uses one cached dependent
+The game is the salted state-restoration game of [ChiesaYogev2024] (Definition 23.2.1) and of WARP
+(Definitions B.1 and B.2). The knowledge event follows the straight-line knowledge experiment of
+[ChiesaYogev2024] (Definition 23.2.3), with extraction walking backwards from the adversary's
+output witness as in WARP's Construction B.5. The bound `(Q + rounds.length) * error` corresponds
+to [ChiesaYogev2024] Theorem 31.3.1 and WARP's Theorem B.4. The game uses one cached dependent
 table in place of the papers' per-round random functions. The port record
 (`docs/design/interaction-layer/state-restoration-disposition.md`) gives the detailed
 correspondence.
