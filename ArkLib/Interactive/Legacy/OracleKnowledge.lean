@@ -25,9 +25,11 @@ The legacy comparison gives the prover and extractor access to the same uniform 
   oracle decision is logged before its input-oracle and message queries are answered; the legacy
   decision answers them by `simOracle2`, without ambient queries.
 * Extractors correspond through the oracle transcript equivalence (`liftOracleExtractor`,
-  `lowerOracleExtractor`). The transfers `oracleKnowledgeSoundnessWith_iff` and
-  `oracleKnowledgeSoundness_iff` keep the relations, the error, the rejection semantics and
-  explicit extraction failure. Both extractor interfaces receive world logs.
+  `lowerOracleExtractor`). The equivalences `oracleKnowledgeSoundnessWith_iff` and
+  `oracleKnowledgeSoundness_iff` compare the coin-enabled legacy predicates to their
+  interaction-layer counterparts. The theorems `oracleKnowledgeSoundnessWith_of_legacy` and
+  `oracleKnowledgeSoundness_of_legacy` transfer guarantees for the original legacy predicates.
+  Both extractor interfaces receive world logs.
 * Along an equality of oracle trees, transporting a verifier, its challenge oracle and its honest
   prover preserves knowledge soundness and completeness for legacy relations
   (`knowledgeSoundness_cast`, `completeness_cast`), with the output judgement
@@ -261,8 +263,9 @@ theorem prEvent_legacy_oracleKnowledge [MeasurableSpace WitIn] {Aux : Type}
 
 /-- **Knowledge-soundness transfer for oracle verifiers.** A legacy straight-line extractor
 certifies knowledge soundness of the embedded oracle verifier, in the classical straight-line
-oracle interface under the reindexed legacy challenge implementation, exactly when it certifies
-legacy knowledge soundness of the oracle verifier, with the same relations and error.
+oracle interface under the reindexed legacy challenge implementation, exactly when
+the coin-enabled legacy knowledge-soundness predicate holds, with the same relations and error.
+Use `oracleKnowledgeSoundnessWith_of_legacy` to transfer a proof for the original legacy predicate.
 
 The extractor is lifted by decoding the oracle transcript, and reads the same two shared-oracle
 logs: the prover's log without challenge entries, and the decision's log without input-oracle and
@@ -325,9 +328,10 @@ theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle oSpec)
 
 /-- **Existential knowledge-soundness transfer for oracle verifiers.** The embedded oracle
 verifier has a straight-line extractor in the classical oracle interface, under the reindexed
-legacy challenge implementation, exactly when the legacy oracle verifier has a legacy
-straight-line extractor, with the same relations and error. Extractors correspond through the
-oracle transcript equivalence (`liftOracleExtractor`, `lowerOracleExtractor`). -/
+legacy challenge implementation, exactly when the coin-enabled legacy predicate holds.
+Extractors correspond through the oracle transcript equivalence (`liftOracleExtractor`,
+`lowerOracleExtractor`), with the same relations and error. Use
+`oracleKnowledgeSoundness_of_legacy` to transfer the original legacy predicate. -/
 theorem oracleKnowledgeSoundness_iff (world : StatefulOracle oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
@@ -355,6 +359,53 @@ theorem oracleKnowledgeSoundness_iff (world : StatefulOracle oSpec)
   · rintro ⟨E, h⟩
     exact ⟨liftOracleExtractor E,
       (oracleKnowledgeSoundnessWith_iff world V relIn relOut E ε).mpr h⟩
+
+/-- Transfer original legacy knowledge soundness for a fixed extractor to the embedded oracle
+verifier. The lifted extractor reads the same world logs and preserves the error bound. -/
+theorem oracleKnowledgeSoundnessWith_of_legacy (world : StatefulOracle oSpec)
+    (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
+    (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
+    (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
+    (E : _root_.Extractor.Straightline oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec)
+    (ε : ℝ≥0)
+    (h : V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε) :
+    letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
+      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    letI : MeasurableSpace WitIn := ⊤
+    let oracle := world.prod
+      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    let interface := (embedOracleVerifier V).classicalStraightLine
+      (Out := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (Wout := fun _ => WitOut)
+      (fun _ => WitIn) oracle (fun _ o => o.2)
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
+    knowledgeSoundnessWith _ (legacyRel relIn) ((legacyRel relOut).const _)
+      (oracleKnowledgeJudgement relOut) interface (liftOracleExtractor E.withCoins) ε :=
+  (oracleKnowledgeSoundnessWith_iff world V relIn relOut E.withCoins ε).mpr
+    (_root_.Verifier.knowledgeSoundnessWith_withCoins world.init world.impl h)
+
+/-- Transfer original legacy knowledge soundness to the embedded oracle verifier.
+One lifted extractor works for every prover with private coins at the same error. -/
+theorem oracleKnowledgeSoundness_of_legacy (world : StatefulOracle oSpec)
+    (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
+    (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
+    (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0)
+    (h : V.knowledgeSoundness world.init world.impl relIn relOut ε) :
+    letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
+      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    letI : MeasurableSpace WitIn := ⊤
+    let oracle := world.prod
+      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    let interface := (embedOracleVerifier V).classicalStraightLine
+      (Out := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (Wout := fun _ => WitOut)
+      (fun _ => WitIn) oracle (fun _ o => o.2)
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
+    knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
+      (oracleKnowledgeJudgement relOut) interface ε := by
+  obtain ⟨E, hE⟩ := h
+  exact ⟨liftOracleExtractor E.withCoins,
+    oracleKnowledgeSoundnessWith_of_legacy world V relIn relOut E ε hE⟩
 
 /-! ### Transport along a tree equality -/
 

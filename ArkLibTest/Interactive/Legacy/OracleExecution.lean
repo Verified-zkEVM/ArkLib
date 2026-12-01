@@ -222,6 +222,20 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
       (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
   (oracleSoundness_iff world sumVerifier langIn langOut ε).mpr h Out
 
+/-- The original legacy oracle soundness predicate transfers at the same error. -/
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
+    (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
+    (h : sumVerifier.soundness world.init world.impl langIn langOut ε)
+    (Out : Transcript oracleSig (oracleProtocol twoWay) → Type) :
+    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay) Out
+      (fun _ => Nat × ∀ i, OutSum i)) := ⊤
+    Interactive.soundness ((embedOracleVerifier sumVerifier).classicalModel (Out := Out)
+      (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))))
+      (legacyLang langIn) ((legacyLang langOut).const _)
+      (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
+  oracleSoundness_of_legacy world sumVerifier h Out
+
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp)) (langIn : Set (Nat × ∀ i, InStmt i))
     (langOut : Set (Nat × ∀ i, OutSum i)) (ε : twoWay.ChallengeIdx → NNReal)
