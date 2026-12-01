@@ -24,6 +24,7 @@ Default checks:
   - lake exe hachi-runtime
   - lake exe sumcheck-runtime
   - lake exe fri-extractor-runtime
+  - lake env lean --run on every ArkLibTest file that defines `main`
   - fail on non-`sorry` warnings under ArkLib/
   - ./scripts/test-retiredsweep.sh and lake exe retiredsweep --require-empty
   - ./scripts/test-universe-rule.sh and lake exe universe-rule
@@ -139,6 +140,24 @@ lake exe sumcheck-runtime
 echo ""
 echo "# Running measured FRI extractor runtime checks"
 lake exe fri-extractor-runtime
+
+echo ""
+echo "# Running interpreted ArkLibTest runtime checks"
+# A test file that defines `main` executes its checks, such as oracle routing and query logging,
+# in the interpreter against the modules `lake test` built. Nothing is linked, so CI's native
+# build step does not list these files. Discovery keeps a new runtime test from being skipped.
+runtime_tests=()
+while IFS= read -r test_file; do
+  runtime_tests+=("$test_file")
+done < <(git ls-files -z 'ArkLibTest/*.lean' | xargs -0 grep -l '^def main' | sort)
+if (( ${#runtime_tests[@]} == 0 )); then
+  echo "ERROR: found no ArkLibTest file that defines main" >&2
+  exit 1
+fi
+for test_file in "${runtime_tests[@]}"; do
+  echo "lake env lean --run $test_file"
+  lake env lean --run "$test_file"
+done
 
 echo ""
 echo "# Checking umbrella imports"

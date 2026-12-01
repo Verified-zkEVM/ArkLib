@@ -88,13 +88,13 @@ notion needs its own statement of what its unbounded form means, with its actual
 | Terminal knowledge soundness | `Extractor.Straightline` | Relation soundness, by the collapse above | Complete execution of the named extractor in its declared access model |
 | Round-by-round knowledge soundness | Legacy `Extractor.RoundByRound`; the backward witness maps of an interaction-layer `KnowledgeStateFunction` | The legacy notion coincides with round-by-round soundness of the induced languages when input-witness types are inhabited; interaction-layer certificates retain their local obligations | Execution of each stage on its available prefix, intermediate witness sizes, and their composition |
 | Special soundness and CWSS | `Extractor.TreeBased`, from the statement, a transcript tree and its leaf witnesses | Each structured accepting tree with valid leaf witnesses yields an input witness, or exhibits an escape event; with a classical selector, the input statement lies in the language of the input relation | Tree processing; a knowledge corollary also bounds obtaining the tree and producing any escape |
-| State-restoration knowledge soundness | The backward maps of an interaction-layer `KnowledgeStateFunction`, applied along the restored path | The bound of `Interaction.StateRestoration.stateRestoration_knowledge_soundness` for that named extractor; nothing about its cost | Extraction together with replay and simulation of the restoration oracle; the measured wrapper adds declared stage accounting, not a replay or running-time bound |
+| State-restoration knowledge soundness | The backward maps of an interaction-layer `KnowledgeStateFunction`, applied along the restored path | The bound of `Interactive.StateRestoration.stateRestoration_knowledge_soundness` for that named extractor; nothing about its cost | Extraction together with replay and simulation of the restoration oracle; the measured wrapper adds declared stage accounting, not a replay or running-time bound |
 
 **Round-by-round knowledge soundness.** The legacy existential notion `rbrKnowledgeSoundness`
 admits a round-by-round extractor built directly by classical choice, so it carries no efficiency
 content. Bare interaction-layer knowledge state functions assert no extraction efficiency;
-`Interaction.MeasuredKnowledgeStateFunction` adds an operation-count budget for each stage,
-under the scope limits stated in `Interaction/Security/MeasuredExtraction.lean`.
+`Interactive.MeasuredKnowledgeStateFunction` adds an operation-count budget for each stage,
+under the scope limits stated in `Interactive/Security/RoundByRound/MeasuredExtraction.lean`.
 `MeasuredStages.programAlong` composes these named programs along a completed transcript.
 `programAlong_budget_le` bounds their sum by the leaf bound, the step bound once per move and the
 root bound under `BudgetAtMost`;
@@ -250,7 +250,7 @@ is independent of the proposed execution backend and family-level claims.
 ### State-restoration resource contract
 
 `MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform` in
-`Interaction/Security/StateRestorationBudget.lean` keeps the original game and extractor.
+`Interactive/Security/StateRestoration/Budget.lean` keeps the original game and extractor.
 For every admissible input and completed transcript, it also proves:
 
 - for **every** adversary witness, running the composed stage program on the witness converted by
@@ -295,7 +295,7 @@ for that layer's extractor shape. PolyFun owns the game-independent programs in
 live in `ArkLib/OracleReduction/Security/Resources.lean`. The FRI
 certificate lives in `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean`; the Toy decoding
 certificate remains proposed. Interaction-layer games consume the same measured programs through
-their own adapter: `ArkLib/Interaction/Security/MeasuredExtraction.lean` defines
+their own adapter: `ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean` defines
 `KnowledgeStateFunction.MeasuredStages` and `MeasuredKnowledgeStateFunction`, and
 `StateRestorationBudget.lean` supplies the
 [state-restoration resource contract](#state-restoration-resource-contract).
@@ -393,6 +393,28 @@ apply to every retained history, including early rejection.
 `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean` packages these theorems without
 changing the extraction algorithm or its soundness error.
 
+Final witness reconstruction runs the
+[`interpolateNodal` routine](../../ArkLib/ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean).
+It builds one nodal polynomial, then divides it synthetically by each linear factor and evaluates
+the quotient at that node by Horner's method. Below four nodes it calls the Lagrange-basis
+`interpolate`, which is cheaper there. Both branches return the same value, and its budget
+`nodalInterpolationProfileBound` is at most `interpolationProfileBound` in every coordinate.
+
+The
+[`extractorNodalProfileBound` budget](../../ArkLib/ProofSystem/Fri/Spec/Extraction/FullCost.lean)
+charges final interpolation by the nodal method, quadratically in the number of final nodes.
+`extractorProfileBound` charges it at the cubic Lagrange-basis cost. The two budgets share their
+initialization and scan terms, and `extractorNodalProfileBound` is at most `extractorProfileBound`
+in every coordinate. Take eight binary folds, terminal degree bound one and a domain of size
+`2^9`. Then `D = 256`, the rate is `1/2`, and the addition budgets are:
+
+| Stage | Lagrange-basis budget | Nodal budget |
+| --- | ---: | ---: |
+| Final interpolation | 17,169,152 | 327,936 |
+| Complete extractor | 17,267,968 | 426,752 |
+
+The FRI acceptance tests check these four values.
+
 Write `N = 2^n`, `r = k+1`, `b_i = 2^(s_i)`, and `D = (∏ b_i)d`. Existing bounds include
 
 ```text
@@ -401,11 +423,22 @@ inversions ≤ 1 + N Σ_i b_i(b_i − 1) + D(D − 1)
 add/sub, mul, eq ≤ fieldBudget n s d                  each listed category.
 ```
 
-Other coordinates, including explicit metadata ticks and local coefficient/cache accesses, have
-their existing `extractorProfileBound`. This is not a full machine-operation count. The [scope table](#proof-and-accounting-boundary)
-applies; in particular arbitrary retained domain/word functions need their own implementation
-costs. The [FRI audit](../kb/audits/fri-soundness.md#extraction-correctness-and-operation-profile)
-specializes this boundary.
+The `extractorProfileBound` vector also covers metadata ticks and reads of coefficients and
+caches. Under `D ≤ N`, the
+[domain-size envelope](../../ArkLib/ProofSystem/Fri/Spec/Extraction/DomainCost.lean) theorem
+`extractorProfileBound_le_domainEnvelope` bounds each coordinate of that vector by an explicit
+polynomial in `N` of degree at most four. The same polynomials bound `extractorNodalProfileBound`.
+The degree-four terms come from the scan. Each of its `N` positions may interpolate over a
+folding block of up to `N` nodes at cubic cost. The polynomials cover every schedule at once,
+so for a fixed schedule they can be far from tight. In the example above with `N = 2^9`, the
+addition envelope is 688,402,989,056, against 17,267,968 for `extractorProfileBound`.
+
+The budget charges only the declared instructions. View construction, handler work beyond each
+instruction's price, and local computation stay outside the budget. Retained domain and word
+functions therefore need their own implementation costs. The
+[accounting boundary](#proof-and-accounting-boundary) and the
+[FRI audit](../kb/audits/fri-soundness.md#extraction-correctness-and-operation-profile) give the
+full scope.
 
 ## Toy IOP integration
 

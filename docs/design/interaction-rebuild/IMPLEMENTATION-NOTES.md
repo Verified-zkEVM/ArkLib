@@ -1,6 +1,6 @@
 # Implementation notes for the interaction core
 
-These notes record where `ArkLib/Interaction/` departs from the design records in this
+These notes record where `ArkLib/Interactive/` departs from the design records in this
 directory. The records themselves are unchanged. Each entry states what the record said, what the
 code does and why. Entries 1–8 were identified by the review of the first implementation; entries
 9–12 were introduced while addressing that review, and entry 13 by core additions that the oracle
@@ -38,7 +38,7 @@ the agreement law would not imply.
 
 Record D7 attaches the adversary model to a verifier. The code's `AdversaryModel` is parameterized
 by input and observation types, with an input-indexed adversary class; `OutputJudgement` decodes
-the verdict and witness, and `StatementProblem` packages public context into the statement. The
+the verdict and witness, and a `PromiseRelation` takes the statement type directly. The
 generalization lets the same predicates serve plain and oracle verifiers and other models. A client
 claiming correspondence with the legacy layer must choose the actual verdict and decode the actual
 prover witness. Plain completeness and soundness have classical convenience predicates; oracle
@@ -116,16 +116,16 @@ Record D4 describes the sampler as the public-coin counterpart determined by the
 replay from PolyFun. The code keeps `samplerEnd` and `sampler`, the pure-end form on which the
 runner, `appendSampler` and the composition run laws are stated, and adds `publicCoinSampler` as a
 PolyFun `PublicCoinCounterpart`. `toCounterpart_publicCoinSampler` and
-`toCounterpart_publicCoinOracleSampler` prove that its conversion is the runner's sampler, and
-`replay_publicCoinSampler` and `replay_publicCoinOracleSampler` that its replay draws nothing. The
-bridge theorems are stated for `plainSig` and `oracleSig` rather than an arbitrary lens: the
+`toCounterpart_publicCoinOracleSampler` prove that its conversion is the runner's sampler. PolyFun's
+`replay` returns the terminal output without the monad, so its type already shows that replay
+draws nothing. The bridge theorems are stated for `plainSig` and `oracleSig` rather than an arbitrary lens: the
 definition casts along the owner of each position, and that cast reduces only once the signature
 fixes the owner.
 
 ## 12. Path-fiber splitting stays in ArkLib
 
 Record D5 splits paths and views at the seam with PolyFun's path operations, reached through
-`Transcript.split` and `Transcript.append` (`Interaction/Transcript.lean`, where `TranscriptAt` is also
+`Transcript.split` and `Transcript.append` (`Interactive/Transcript.lean`, where `TranscriptAt` is also
 defined). `project_split` and `TranscriptAt.split` in `Composition.lean` are generic in the
 polynomial and the lens but remain in ArkLib, marked as candidates for PolyFun; `project_split` is
 derived from `Transcript.path_append`, `Transcript.append_split` and `Transcript.split_append`,
@@ -163,7 +163,7 @@ universes of execution, reductions, oracle verifiers, composition and stage chai
 `OracleBundle : Type 1`, with its query indices, responses and data in `Type`, and removed the
 adapters that changed a query or response universe. That also retired the full-log limit below.
 Step 5 removed the universe parameters of the vocabulary: `OracleInterface` has its message,
-queries and responses in `Type`, and `ClaimFamily`, `Problem`, `Relation`, the positions, the
+queries and responses in `Type`, and `Relation`, `PromiseRelation`, the positions, the
 signatures and the protocols have none. Protocol leaves are `Unit`. Steps 6 and 7 removed the remaining
 pins in tests and clients and added the CI check `lake exe universe-rule`. The rest of this entry
 describes the current code. [`universe-policy.md`](../interaction-layer/universe-policy.md)
@@ -193,7 +193,7 @@ indexed family of oracles is the bundle `OracleBundle.ofIndexed A O`, and `Oracl
 renames its indices. Record D6 still describes outputs that form an `OracleFamily`. The oracle
 messages on a path form the bundle `oracleMessageBundle s p`, built from `OracleBundle.empty`,
 `OracleBundle.sum` and `OracleBundle.of`. It and `splitOracleMessages` take an `OracleProtocol`,
-as the verifier APIs do. The R26/R27 client `ArkLibTest/Interaction/Oracle/BundleFamilies.lean`
+as the verifier APIs do. The R26/R27 client `ArkLibTest/Interactive/Oracle/BundleFamilies.lean`
 still checks the named and visible query carriers, the whole-context data, the verifiers and the
 shared run, now in `Type`. Its assertions of independent universes are retired under the policy
 adopted in #1580.
@@ -236,7 +236,7 @@ result universe `v`.
 **Security wrappers.** The security definitions now take their data in `Type`, as step 2 of the
 [policy migration](D2-ownership-and-universes.md#migration). Statements, input, intermediate and
 output witnesses, problem claims and witnesses, input oracle data and query indices, and the
-values of the runner monad lie in `Type` in every file of `Interaction/Security/`. Protocols,
+values of the runner monad lie in `Type` in every file of `Interactive/Security/`. Protocols,
 claim families and bundles have no universe parameters.
 `AdversaryModel` keeps one universe `w` for its adversaries, and an `ExtractionInterface` over a
 model takes its extractors in the same universe. The generic round-by-round definitions keep
@@ -254,13 +254,13 @@ have one form now, with no `...Aux` duplicate. Extracted witnesses returned by t
 games are values of the runner and stay in `Type`. Neither P1 nor P2 retires any of these
 contracts; both premises concern scheduling and shape rather than universes.
 
-`ArkLibTest/Interaction/UniversePolicy.lean` checks the policy: the vocabulary has no universe
+`ArkLibTest/Interactive/UniversePolicy.lean` checks the policy: the vocabulary has no universe
 parameters, generic code runs at a polynomial in `PFunctor.{u + 1, u}`, an `AdversaryModel` with
 adversaries in `Type 1` and a monad `Type → Type 1` need no annotation. It also checks oracle
 maps, the oracle append, the routing law `append_decideWith` and two oracle runs with all bundle
 data in `Type`. Because `OracleInterface` puts its queries in `Type`, no oracle node has
 queries that are types.
-The R26/R27 constructors in `ArkLibTest/Interaction/Oracle/BundleFamilies.lean` and their
+The R26/R27 constructors in `ArkLibTest/Interactive/Oracle/BundleFamilies.lean` and their
 verifier and run examples also work in `Type`.
 
 ## Changes that keep to the records
@@ -275,18 +275,19 @@ targets `outputs p`; `OracleVerifier.Output T outputs p := T p × (outputs p).Da
 claim of a run. In an append the composite's output at a path of `s₁.append s₂` is the suffix's
 output at the split path (`splitFamily` for statements, `OracleVerifier.splitOutputs` for
 bundles), so composed decisions return the suffix's output without a cast. `Outcome` takes the indexed family, and the security
-definitions take output problems over the path context (`PathProblem s T`), with acceptance
+definitions take output promise relations over the path context
+(`PromiseRelation.Family (Path s) T`), with acceptance
 predicates typed at the transcript's path (`validAcceptance impl stmt tr (event : T p → Prop)`).
 Constant families `fun _ => T` recover every earlier user; the legacy embedding and the sumcheck
 core use them, so their statements are unchanged. Record D6 is updated accordingly, and
-`ArkLibTest/Interaction/Oracle/DependentRouting.lean` ports the frozen layer's dependent
+`ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the frozen layer's dependent
 routing example.
 
 ### Finite heterogeneous stage composition
 
 The interaction layer had no replacement for the old-layer ordered execution of a finite family of
 closed stages (`ExecutionInterface`, `ClosedStage`, `OrderedExecution.run` in
-`ArkLib/Interaction/Oracle/Composition.lean`). `ArkLib/Interaction/StageChain.lean` adds the
+`ArkLib/Interactive/Oracle/Composition.lean`). `ArkLib/Interactive/StageChain.lean` adds the
 right-associated passive composition API: a chain appends its first stage to the composed rest
 through the passive append `OracleVerifier.append` (record D5).
 
@@ -351,7 +352,7 @@ client that needs public-coin sampling states it as a separate condition.
 
 The old-layer executor decided each stage before the next one started, so a rejection skipped the
 later interactions. It also selected each stage's protocol by the statement the previous stage had
-accepted. P1 and P2 exclude both. `ArkLibTest/Interaction/Oracle/StageChain.lean` ports
+accepted. P1 and P2 exclude both. `ArkLibTest/Interactive/Oracle/StageChain.lean` ports
 the old-layer two-stage tests with the history `[0, 2, 1, 3]` and the rejection history
 `[0, 2, 1]`. It runs three stages with a sampled challenge, with history
 `[0, 2, 4, 5, 1, 3, 6]`, or `[0, 2, 4, 5, 1]` when the first decision rejects. It selects a second
@@ -366,7 +367,7 @@ The split of a composition at an arbitrary middle stage is ported on completed r
 `StageChain.then` concatenates two chains, following PolyFun's `Chain.then` and
 `PFunctor.FreeM.append_assoc`. `StageChain.decideOn_then` and `StageChain.outputOn_then` split the
 composed verifier of a concatenation at the cut, and `OracleVerifier.append_append_decideOn` and
-`OracleVerifier.append_append_outputOn` in `Interaction/Oracle/Reassociation.lean` reassociate
+`OracleVerifier.append_append_outputOn` in `Interactive/Oracle/Reassociation.lean` reassociate
 `OracleVerifier.append`. The laws are `HEq`s on runs, because the two associations have different
 protocols and a certificate's output map agrees with the composite output map only on accepted
 intermediate statements. They do not transport the prover of a concatenation to the appended
@@ -412,7 +413,7 @@ at the use site. The legacy round-by-round transfers in `Legacy/Security.lean` a
 `liftOracleExtractor` use `fun _ => WitOut` and only reorder the transcript and witness arguments.
 Relations, errors and extractor behavior are as before.
 
-The tests in `ArkLibTest/Interaction/Security.lean` use the carrier `Fin (payload + 1)`
+The tests in `ArkLibTest/Interactive/Security.lean` use the carrier `Fin (payload + 1)`
 directly. In `payloadKnowledge` it is the leaf witness, and the input relation follows from its
 bound together with the acceptance equality `payload = stmt`; `payloadKnowledge_extract` gives
 the extraction equation for every payload. In `payload_extractionGame` a prover outputs
@@ -432,7 +433,7 @@ interaction, the final decision and the output closing in sequence. The ordinary
 queries by move and the ambient queries by move all specialize it, and the ordinary runner's
 universes stay as wide as before. `Oracle/QueriesByMoveLaws.lean` supplies the erasure and
 interpreter laws. Each executed participant action records an entry (`QueriesAt`): the actual
-earlier moves (the partial transcript, `PartialTranscript` in `Interaction/Transcript.lean`), the querier
+earlier moves (the partial transcript, `PartialTranscript` in `Interactive/Transcript.lean`), the querier
 and the ordered query/answer log. The querier comes from the participant action that the entry
 logs. The final verifier decision is its own decision entry. `runWithProverSetup` also keeps a
 separately run prover setup as an entry.
@@ -466,7 +467,7 @@ guarantee about the ambient queries by move. `firstMovesLe_node` keeps node name
 appended protocol to its final partial transcript. The append route still uses
 `prefixRoute_oracleMessages` and `splitOutputs`.
 
-The test file `ArkLibTest/Interaction/Oracle/LoggedExecution.lean` keeps the aggregate tests.
+The test file `ArkLibTest/Interactive/Oracle/LoggedExecution.lean` keeps the aggregate tests.
 It adds per-entry runtime observations, membership of the actual join and decision entries, proofs
 that oracles were sent, and exclusion of future moves. Its distinguishing test moves one ambient
 request across a fixed public message. The ordinary outcomes and aggregate logs stay equal, while
@@ -558,7 +559,7 @@ and prover messages may select later distributions and local errors. Fresh unifo
 separate premise of the public-coin specialization. Regressions in `PrefixKnowledge.lean` send
 different oracle bits with equal verifier views and check that the view draws, including the
 suffix draw of a two-stage composition, do not separate them. The fixed two-bit zero-error
-certificate in `ArkLibTest/Interaction/Security/PrefixKnowledge.lean` checks this distinction
+certificate in `ArkLibTest/Interactive/Security/PrefixKnowledge.lean` checks this distinction
 without inserting a prover message. The inventory records the corrected schedule correspondences,
 including KC-065 as equivalent because its frozen schedule was already constant.
 
@@ -624,7 +625,7 @@ both shapes. The selector change is premise-required under P2, not missing paren
 Until step 6 of the D2 migration, the ordinary-import universe canary `UniverseCanary.lean`
 composed with `Type` itself as the output and seam carrier. It also tested both verifier wrappers
 and lifting with large output witnesses. Step 6 deleted it, and
-`ArkLibTest/Interaction/UniversePolicy.lean` replaces it. Separate clients retain
+`ArkLibTest/Interactive/UniversePolicy.lean` replaces it. Separate clients retain
 statement-indexed witnesses, empty carriers, standalone plain verifier composition and the actual
 shared ambient state at the seam, all in `Type`.
 The axiom collectors check the new laws against `propext`, `Classical.choice` and `Quot.sound`.
@@ -731,7 +732,7 @@ the second and third items there by design:
 - `ProbComp : Type → Type` in `VCVio/OracleComp/ProbComp/Basic.lean:31` keeps random
   outputs small in the restoration games and bounds. Under the policy, the witnesses that `readOut`
   and the certificate read and produce also lie in `Type`.
-- `KnowledgeStateFunction.MeasuredStages` (`Interaction/Security/MeasuredExtraction.lean:104`)
+- `KnowledgeStateFunction.MeasuredStages` (`Interactive/Security/MeasuredExtraction.lean:104`)
   fixes root results, step inputs/results, leaf inputs and the cost carrier `ω` to `Type`. At the
   previous pin, VCVio's `OracleComp.BudgetedProgram {Input Result : Type}` forced this. It now
   applies PolyFun's `PFunctor.FreeM.BudgetedProgram`
@@ -739,7 +740,7 @@ the second and third items there by design:
   carrier in independent universes. The restoration budget theorems and the packaged measured game theorem
   retain small input, intermediate and output witnesses.
 
-The measured restoration test (`ArkLibTest/Interaction/Security/StateRestorationBudget.lean`)
+The measured restoration test (`ArkLibTest/Interactive/Security/StateRestorationBudget.lean`)
 runs PolyFun's measured programs through VCVio's bridge. It keeps the finite count profile
 `Kind → ℕ` and the named realization evidence
 (`BudgetedProgram.realizes`, `run_programAlong`, `run_extractionProgram`).
@@ -835,8 +836,8 @@ The generic `OracleModel.satisfies_guarantee` interface has no Core counterpart.
 rows that used it, `degreeModel` and `degreeGuarantee`, are retired: their only client,
 `message_degree`, reads the bound from the message type.
 
-`Interaction.Prover.simulate_joinSlot` belongs beside `Prover.simulate` in
-`Interaction/Reduction.lean`. It now covers every protocol tree, lens, dependent prover
+`Interactive.Prover.simulate_joinSlot` belongs beside `Prover.simulate` in
+`Interactive/Reduction.lean`. It now covers every protocol tree, lens, dependent prover
 output family and lawful target monad, including trees that are a single leaf. The Sumcheck tests use this law.
 `decodeTranscript_succ` is a simplification equation beside `decodeTranscript` in
 `Sumcheck/Execution.lean`. The four local transparency attributes added by the Sumcheck
@@ -953,7 +954,7 @@ under those rules.
 ## 25. Routing owners and transparency
 
 **Code.** Forwarding subexpressions in the interaction layer and Sumcheck Core, including their
-tests, use `OracleMap.fst`, `OracleMap.snd`, `OracleMap.reindex`, `Interaction.pathLift`
+tests, use `OracleMap.fst`, `OracleMap.snd`, `OracleMap.reindex`, `Interactive.pathLift`
 and VCVio's `QueryImpl.id'` restrictions (or `QueryImpl.ofLift` for universe-polymorphic sums).
 Coverage includes prover-setup injection, carrier-changing `renameQueries`, routing exports and
 path reads, the independent-query-universe verifier, and state-restoration oracle message reads
@@ -995,3 +996,40 @@ family's interpreter. No attribute command changes another declaration's transpa
 **Disposition.** No ledger row changes status. P1 still permits challenge distributions that
 depend on earlier public moves and confines bundle queries to the final decision. P2 still
 prevents challenges and oracle messages from selecting shape. No statement or premise changes.
+
+## 27. Reduction composition and its completeness
+
+**Record.** D5 defines the composed verifier and states that security of composition is proved
+on the end-decided program, without assuming that decision queries commute with the suffix run.
+
+**Code.** `Reduction.append` and `OracleReduction.append` in
+[`Composition/Reduction.lean`](../../../ArkLib/Interactive/Composition/Reduction.lean) pair the
+composed verifier with `Prover.append`. The prefix prover hands over a statement, or a statement
+with its oracle data, and a witness whose type may depend on it. The composed prover casts the
+suffix prover's output to the split transcript (`splitOut.ofAppend`). The run laws
+`Reduction.append_runOutcome`, `OracleReduction.append_runOutcome` and
+`OracleReduction.append_runOutcome_eq_onAccept` are equalities of open oracle programs.
+
+[`Security/Composition/Completeness.lean`](../../../ArkLib/Interactive/Security/Composition/Completeness.lean)
+proves `Reduction.append_completeness` and `OracleReduction.append_completeness` with error
+`ε₁ + ε₂`. Both take two premises.
+
+- `hglue` says that on an honest prefix outcome the intermediate witness read from it converts
+  back to the handed-over witness. Without it, the suffix's completeness speaks about a different
+  suffix prover from the one in the composed run.
+- `hreorder` says that the experiment over the composed run has the same law as the experiment
+  over the boundary-decided run (`Reduction.appendBoundaryRun`,
+  `OracleReduction.appendBoundaryRun`). A counter oracle shows that the premise is needed. Let
+  the prefix verifier accept only when the counter reads 0, and let the suffix prover query the
+  counter once. Then the honest prefix decision rejects in the composed run. The `_of_pure`
+  corollaries discharge `hreorder` for a prefix decision without ambient queries, and the
+  `_of_stateless` corollaries for a stateless ambient implementation.
+
+The oracle theorem needs no premise on the output-map certificate. On an accepted run the
+certificate's output data equals the suffix output data (`OracleVerifier.append_outputOn`). The
+composed run therefore equals a run that outputs the suffix output data
+(`OracleReduction.append_runOutcome_eq_onAccept`).
+
+**Disposition.** Premise-required: `hreorder`, discharged in the two cases above.
+`ArkLibTest/Interactive/Reduction/AppendCompleteness.lean` composes two perfectly complete stages
+whose middle witness type depends on the middle statement.

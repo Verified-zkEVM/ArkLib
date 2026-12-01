@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.LegacyEquivalence
-public import ArkLib.Interaction.Legacy.OracleKnowledge
+public import ArkLib.Interactive.Legacy.OracleKnowledge
 
 /-!
 # Knowledge soundness of Sumcheck in the interaction layer
@@ -23,8 +23,8 @@ straight-line extractor reads the prover's output witness.
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
-  OracleComp OracleSpec ProtocolSpec Interaction.Legacy
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+  OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
@@ -40,8 +40,8 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
     letI : MeasurableSpace Unit := ⊤
     knowledgeSoundness ((verifier R deg n D ambient).classicalModel init impl
         (challengeQueryImpl oracleSig (protocol R deg n)))
-      (relProblem (Spec.relationRound R n deg D 0))
-      (relProblem (Spec.relationRound R n deg D (Fin.last n)))
+      (legacyRel (Spec.relationRound R n deg D 0))
+      ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
       (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
       ((verifier R deg n D ambient).classicalStraightLine (fun _ => Unit) init impl
         (challengeQueryImpl oracleSig (protocol R deg n))
@@ -53,7 +53,7 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
   rw [challengeQueryImpl_eq_legacy]
   refine ((verifier_agrees R deg n D ambient).knowledgeSoundness_iff (mObs := ⊤)
     (mWit := fun _ => (⊤ : MeasurableSpace Unit)) init impl _ _
-    (relProblem (Spec.relationRound R n deg D 0)) _ _ _).mpr ?_
+    (legacyRel (Spec.relationRound R n deg D 0)) _ _ _).mpr ?_
   exact (knowledgeSoundness_cast _ _ _ _ _ _ _ _).mpr
     ((oracleKnowledgeSoundness_iff init impl (Spec.oracleVerifier R deg D n ambient) _ _ _).mpr
       (Spec.oracleVerifier_knowledgeSoundness R deg D n ambient))

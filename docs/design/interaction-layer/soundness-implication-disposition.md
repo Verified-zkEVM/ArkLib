@@ -34,7 +34,7 @@ Two kinds of target theorem appear below:
 
 ## Soundness.lean
 
-Frozen source: `ArkLib/Interaction/Oracle/Security/Soundness.lean`.
+Frozen source: `ArkLib/Interactive/Oracle/Security/Soundness.lean`.
 
 | Row | Exact frozen source and declaration | Exact target and declaration | Status |
 | --- | --- | --- | --- |
@@ -45,7 +45,7 @@ Frozen source: `ArkLib/Interaction/Oracle/Security/Soundness.lean`.
 
 ## RoundByRound.lean
 
-Frozen source: `ArkLib/Interaction/Oracle/Security/RoundByRound.lean`.
+Frozen source: `ArkLib/Interactive/Oracle/Security/RoundByRound.lean`.
 
 | Row | Exact frozen source and declaration | Exact target and declaration | Status |
 | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ Frozen source: `ArkLib/Interaction/Oracle/Security/RoundByRound.lean`.
 
 ## Frozen soundness test
 
-Frozen source: `ArkLibTest/Interaction/Oracle/Security/Soundness.lean`. Every assertion is listed.
+Frozen source: `ArkLibTest/Interactive/Oracle/Security/Soundness.lean`. Every assertion is listed.
 The target fixture has an empty-response service, a Core sender prover that queries it before
 sending, and a verifier that accepts every completed transcript. The frozen uniform-service
 summand is unused by either failure assertion; the fixture isolates the empty-response service.
@@ -97,7 +97,7 @@ challenge can be deterministically `!x` without changing shape. The [adaptive ex
 checks this case, and the [adaptive bound test][adaptive-sound] applies
 `prEvent_runPrefixChallenges_soundness` to the same run with zero node errors.
 
-The shared interface in `Security/RoundByRound.lean` uses `PrefixChallengePrograms`, indexed by
+The shared interface in `Security/RoundByRound/Prefix.lean` uses `PrefixChallengePrograms`, indexed by
 the structural spine **and the full history**, and retains every erased challenge and oracle
 message in `PartialTranscriptAt`.
 At a sender, the passive continuation observes the sent value. At a receiver, the draw at that

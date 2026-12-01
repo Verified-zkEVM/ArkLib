@@ -127,7 +127,7 @@ test warnings, including admissions. Stage new tests so source linting and the t
 include them. Production modules must not import tests.
 
 Typed Interaction PRs also have a focused hosted check, including when stacked on a feature
-branch. It compiles all tracked modules under `ArkLib/Interaction/`, `ArkLibTest/Interaction/`,
+branch. It compiles all tracked modules under `ArkLib/Interactive/`, `ArkLibTest/Interactive/`,
 `ArkLib/ProofSystem/Sumcheck/` and `ArkLibTest/ProofSystem/Sumcheck/` with
 the existing build-time source-policy plugin and rejects every warning in those modules,
 including admissions. This is early feedback, not a replacement for `lake test` or the full
@@ -244,6 +244,9 @@ For a PR targeting `main`, check changed prose with:
 uv run --no-project --python 3.12 python ./scripts/check-writing.py --base origin/main
 ```
 
+The command runs PolyFun's writing checker from `.lake/packages/PolyFun`, at the revision that
+`lake-manifest.json` pins. In a fresh clone, run `lake env true` first to fetch it.
+
 For a stacked PR, use its actual base instead. The checker reads affected paragraphs, list items,
 and table cells. It suggests a review of listed vocabulary, phrasal verbs, Latin abbreviations,
 contractions, history words in reference documents, and approximate sentence lengths. Read each
@@ -280,8 +283,9 @@ CI tests the checker's behavior. It does not require zero findings from the guid
 - By default it runs `lake build` and `lake test`, rejects non-`sorry` warnings under `ArkLib/` and
   every warning under `ArkLibTest/`, runs the Lean-native source-policy gate and its plugin tests,
   runs the retired-API sweep, runs the compiled `toyproblem-runtime`, `hachi-runtime`,
-  `sumcheck-runtime`, and `fri-extractor-runtime` checks, checks generated imports, tests the
-  build-timing report, checks documentation integrity, and lints knowledge-base inputs.
+  `sumcheck-runtime`, and `fri-extractor-runtime` checks, runs the `main` of every `ArkLibTest`
+  file that defines one, checks generated imports, tests the build-timing report, checks
+  documentation integrity, and lints knowledge-base inputs.
 - The lower-level scripts remain valid when you only want one specific check.
 - `docs/kb/_generated/**` freshness is handled by the KB workflow's rolling generated-files PR,
   not by ordinary PR validation (see [generated files](generated-files.md)).
@@ -344,6 +348,16 @@ Two things to get right when adding one:
   takes about six minutes — the honest sumcheck prover dominates), with `--timing` for per-check
   costs.
 
+### Interpreted checks in `ArkLibTest`
+
+A few small runtime checks live beside the compile-time examples they belong to. The security
+tests for private coins, NARG, NARG zero knowledge, the legacy NARG bridge, IP soundness, and
+state-restoration soundness each define a `main` that runs their oracle-routing and query-log
+checks. `validate.sh` finds every `ArkLibTest` file that defines `main` and runs it with
+`lake env lean --run`, after `lake test` has built the modules. These runs use the interpreter and
+link nothing, so they are not part of the `native_build` timing command. Keep them to fast
+checks of observable behaviour; anything slow belongs in a compiled target above.
+
 ## Optional Direct Commands
 
 You can still run the underlying pieces directly when debugging a specific issue:
@@ -354,6 +368,7 @@ lake exe toyproblem-runtime
 lake exe hachi-runtime
 lake exe sumcheck-runtime
 lake exe fri-extractor-runtime
+lake env lean --run ArkLibTest/Security/PrivateCoins.lean
 ./scripts/check-imports.sh
 uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
 uv run --no-project --python 3.12 python ./scripts/kb/lint.py

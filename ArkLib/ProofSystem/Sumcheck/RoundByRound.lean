@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.LegacyEquivalence
-public import ArkLib.Interaction.Legacy.OracleSecurity
+public import ArkLib.Interactive.Legacy.OracleSecurity
 
 /-!
 # Round-by-round soundness of Sumcheck in the interaction layer
@@ -42,8 +42,8 @@ embedding's dropped ambient queries with `supportedAnswer`, an answer that `impl
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
-  OracleComp OracleSpec ProtocolSpec Interaction.Legacy
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+  OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
@@ -99,8 +99,8 @@ every receiver prefix and its history, a bound on the probability over the chall
 state flips to true. It does not quantify over provers. -/
 theorem verifier_rbrSoundness [Fintype R] [IsDomain R] :
     (verifier R deg n D ambient).rbrSoundness impl
-      (langProblem (Spec.relationRound R n deg D 0).language)
-      (langProblem (Spec.relationRound R n deg D (Fin.last n)).language)
+      (legacyLang (Spec.relationRound R n deg D 0).language)
+      ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
       (challengeQueryImpl oracleSig (protocol R deg n))
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
@@ -117,11 +117,11 @@ theorem verifier_rbrSoundness [Fintype R] [IsDomain R] :
     (inputs := family (Spec.OracleStatement R n deg))
     (outputs := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl
-    (langProblem (Spec.relationRound R n deg D 0).language)
-    (langProblem (Spec.relationRound R n deg D (Fin.last n)).language)
+    (legacyLang (Spec.relationRound R n deg D 0).language)
+    ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
     (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
-  have hproblem := OracleVerifier.langProblem_cast (protocol_eq R deg n)
+  have hproblem := OracleVerifier.legacyLang_cast (protocol_eq R deg n)
     (Spec.relationRound R n deg D (Fin.last n)).language
   rw [eqRec_eq_cast] at hproblem
   have hsource := hc.mpr (by simpa only [hproblem] using hs)

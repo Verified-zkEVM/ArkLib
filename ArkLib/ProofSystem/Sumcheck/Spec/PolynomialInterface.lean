@@ -19,7 +19,7 @@ is used by the specification and by the computational polynomial handler.
 
 namespace Sumcheck.Spec
 
-open _root_.Interaction
+open _root_.Interactive
 
 variable (R : Type) [CommSemiring R] (n deg : ℕ)
 

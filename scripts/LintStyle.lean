@@ -64,12 +64,12 @@ private def lintImports (path : FilePath) (content : String) : IO (Array Violati
   return result
 
 private def runImportPositionSelfTest : IO Unit := do
-  let testImport := "module\npublic meta import all ArkLibTest.Interaction.Example\n"
-  for path in ["ArkLib.lean", "ArkLib/Interaction/Example.lean"] do
+  let testImport := "module\npublic meta import all ArkLibTest.Interactive.Example\n"
+  for path in ["ArkLib.lean", "ArkLib/Interactive/Example.lean"] do
     let violations ← lintImports path testImport
     unless violations.any fun v => v.code == "ERR_TEST_IMPORT" && v.line == 2 do
       throw <| IO.userError "lint-style self-test failed: production imported tests"
-  let testViolations ← lintImports "ArkLibTest/Interaction/Example.lean" testImport
+  let testViolations ← lintImports "ArkLibTest/Interactive/Example.lean" testImport
   unless testViolations.isEmpty do
     throw <| IO.userError "lint-style self-test failed: tests may import other tests"
   let violations ← lintImports "fixture.lean" "/- Mathlib -/\nimport Mathlib\n"

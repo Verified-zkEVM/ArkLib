@@ -18,7 +18,7 @@ accepts the claim `⟨14, ![3, 5]⟩` with the input polynomial as output oracle
 
 namespace Sumcheck.RoundsTest
 
-open Polynomial PFunctor Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec
 open scoped ENNReal NNReal
 
@@ -97,7 +97,7 @@ theorem run_honest_eval (stmt : Spec.StatementRound R n 0) (p : Spec.OracleState
   rw [← ht]
   rfl
 
--- Migration rows: Sumcheck Interaction/Projection #8, ProjectionTransport #2.
+-- Migration rows: Sumcheck Interactive/Projection #8, ProjectionTransport #2.
 
 omit [SampleableType R] in
 /-- The first stage of the verifier's decision on an honest run: from the round-`0` relation, the
@@ -196,7 +196,7 @@ abbrev RunOutcome (n : ℕ) :=
 
 /-! ## Three rounds -/
 
--- Migration rows: Sumcheck Interaction/ArbitraryRounds #2, #3, #5.
+-- Migration rows: Sumcheck Interactive/ArbitraryRounds #2, #3, #5.
 
 /-- Three honest rounds on the true claim that `p3` sums to `11`: the run queries the challenge
 oracle at the first, second and third round's challenge node, in that order, and accepts `p3`
@@ -224,7 +224,7 @@ example : (some (⟨MvPolynomial.eval ![3, 5, 7] p3.val, ![3, 5, 7]⟩, fun _ =>
     ((⟨7, ![3, 5, 7]⟩, fun _ => p3), ()) ∈ Spec.relationRound K 3 1 D₂ (Fin.last 3) :=
   ⟨by rw [eval_p3], (relationLast_iff_eval D₂ p3 7 ![3, 5, 7]).2 eval_p3⟩
 
--- Migration row: Sumcheck Interaction/ArbitraryRounds #4.
+-- Migration row: Sumcheck Interactive/ArbitraryRounds #4.
 
 /-- On the wrong target `12` the first honest message sums to `11`, so the verdict rejects; the
 run still queries the challenge oracle at all three challenge nodes, in round order. The decision
@@ -258,7 +258,7 @@ theorem run_three_wrong :
 
 /-! ## Two rounds -/
 
--- Migration rows: Sumcheck Interaction/Sequential #2, #4.
+-- Migration rows: Sumcheck Interactive/Sequential #2, #4.
 
 /-- Two honest rounds on the true claim that `p2` sums to `10`: the run queries the challenge
 oracle at the first and then the second round's challenge node, and accepts `p2` evaluated at the
@@ -286,7 +286,7 @@ example : (some (⟨MvPolynomial.eval ![3, 5] p2.val, ![3, 5]⟩, fun _ => p2) :
 
 /-! ## Two rounds on a bilinear input -/
 
--- Migration rows: Sumcheck Interaction/Projection #7 (first-round relation), #8,
+-- Migration rows: Sumcheck Interactive/Projection #7 (first-round relation), #8,
 -- ProjectionTransport #2; Sequential #2, #4.
 
 /-- The product of the two coordinates has individual degree at most one. -/
@@ -316,7 +316,7 @@ theorem bilinear_relation :
     ∑ x ∈ Fintype.piFinset fun _ : Fin 2 => Finset.univ.map D₂,
       (1 + 2 * x 0 + 3 * x 1 + 4 * (x 0 * x 1)) = 1)
 
--- Migration rows: Sumcheck Interaction/Projection #1, #2, #4, #5, #6, ProjectionTransport #1;
+-- Migration rows: Sumcheck Interactive/Projection #1, #2, #4, #5, #6, ProjectionTransport #1;
 -- Sequential #1, #3.
 
 /-- The domain `{0, 1}` as a finite set. -/
@@ -440,7 +440,8 @@ def roundOf : ChallengeNode oracleSig (protocol K 1 2) → ℕ
 /-- A handler that records the round of each challenge node it is asked for and answers `3` in
 the first round and `5` in the second. The ambient oracle is never queried. -/
 def recordChallenges :
-    QueryImpl (ambient + challengeSpec oracleSig (protocol K 1 2)) (StateM (List ℕ))
+    QueryImpl (ambient + challengeSpec oracleSig (protocol K 1 2)) (StateM (List ℕ)) where
+  toFun
   | .inl _ => pure ()
   | .inr c => do
       modify (· ++ [roundOf c])

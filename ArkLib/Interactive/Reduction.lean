@@ -1,0 +1,111 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Prover
+public import ArkLib.Interactive.Sampler
+public import ArkLib.Interactive.Verifier
+
+/-!
+# Reductions
+
+A reduction is the pair `(P, V)` of the papers: an honest prover and a verifier for the same
+protocol. An interactive proof is the special case whose verifier only accepts or rejects.
+
+A reduction of a plain protocol pairs an honest prover with a verifier. On an input statement and
+a witness, the prover plays the protocol and the verifier decides at its end. The prover's output
+`Out tr` and the verifier's output statement are kept separately.
+
+A proof is a reduction whose verifier only accepts or rejects and whose prover outputs nothing:
+`Proof` fixes both output types to `Unit`.
+
+`Readable.Reduction` pairs the readable prover and verifier, and `Readable.Reduction.equiv`
+identifies it with the library's `Reduction`.
+-/
+
+@[expose] public section
+
+namespace Interactive
+
+open Interaction
+
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
+
+/-- An honest reduction with separately retained prover and verifier outputs. The verifier's
+output statement type is indexed by the shape path.
+
+`Readable.Reduction` gives the same pair with the readable prover and verifier, and
+`Readable.Reduction.equiv` identifies the two forms. -/
+structure Reduction {ι : Type} (ambient : OracleSpec ι) (s : Protocol)
+    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path s → Type)
+    (Out : Transcript plainSig s → Type) where
+  /-- Honest focal strategy, including its action at the leaf. -/
+  prover : (stmt : StmtIn) → WitIn stmt → Prover plainSig ambient s Out
+  /-- Passive final decision. -/
+  verifier : Verifier ambient s StmtIn StmtOut
+
+/-- A proof: a reduction whose verifier only accepts or rejects and whose prover outputs nothing.
+-/
+abbrev Proof {ι : Type} (ambient : OracleSpec ι) (s : Protocol) (StmtIn : Type)
+    (WitIn : StmtIn → Type) :=
+  Reduction ambient s StmtIn WitIn (fun _ => Unit) (fun _ => Unit)
+
+namespace Readable
+
+/-- A reduction of a plain protocol, built from the readable prover and verifier. This is the
+definition to read first.
+
+On an input statement and a witness, `prover` plays the protocol and outputs `Out tr` after the
+readable transcript `tr`. `verifier` decides at the end of the run. -/
+structure Reduction {ι : Type} (ambient : OracleSpec ι) (s : Protocol)
+    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path s → Type)
+    (Out : Transcript s → Type) where
+  /-- The honest prover on an input statement and a witness. -/
+  prover : (stmt : StmtIn) → WitIn stmt → Prover ambient s Out
+  /-- The verifier. -/
+  verifier : Verifier ambient s StmtIn StmtOut
+
+namespace Reduction
+
+variable {ι : Type} {ambient : OracleSpec ι} {s : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type}
+  {StmtOut : Path s → Type} {Out : Transcript s → Type}
+
+/-- The library form of a readable reduction. Its prover output is indexed by the library's
+transcripts through `Transcript.ofTranscript`. -/
+def toReduction (R : Reduction ambient s StmtIn WitIn StmtOut Out) :
+    Interactive.Reduction ambient s StmtIn WitIn StmtOut
+      (fun tr => Out (Transcript.ofTranscript tr)) where
+  prover stmt wit := cast (prover_eq ambient s Out) (R.prover stmt wit)
+  verifier := R.verifier.toVerifier
+
+/-- The readable form of a library reduction. -/
+def ofReduction (R : Interactive.Reduction ambient s StmtIn WitIn StmtOut
+    (fun tr => Out (Transcript.ofTranscript tr))) :
+    Reduction ambient s StmtIn WitIn StmtOut Out where
+  prover stmt wit := cast (prover_eq ambient s Out).symm (R.prover stmt wit)
+  verifier := Verifier.ofVerifier R.verifier
+
+/-- The readable reductions are the library's reductions. -/
+def equiv : Reduction ambient s StmtIn WitIn StmtOut Out ≃
+    Interactive.Reduction ambient s StmtIn WitIn StmtOut
+      (fun tr => Out (Transcript.ofTranscript tr)) where
+  toFun := toReduction
+  invFun := ofReduction
+  left_inv R := by
+    cases R
+    simp only [toReduction, ofReduction, cast_cast, cast_eq, Reduction.mk.injEq, true_and]
+    exact Verifier.equiv.left_inv _
+  right_inv R := by
+    cases R
+    simp only [toReduction, ofReduction, cast_cast, cast_eq, Interactive.Reduction.mk.injEq,
+      true_and]
+    exact Verifier.equiv.right_inv _
+
+end Reduction
+
+end Readable
+
+end Interactive

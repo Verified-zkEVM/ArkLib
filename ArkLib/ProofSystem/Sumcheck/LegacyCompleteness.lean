@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.LegacyEquivalence
-public import ArkLib.Interaction.Legacy.OracleSecurity
+public import ArkLib.Interactive.Legacy.OracleSecurity
 
 /-!
 # Perfect completeness of the embedded legacy honest Sumcheck prover
@@ -27,8 +27,8 @@ file concerns the legacy honest prover and judges the output witness as well.
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
-  OracleComp OracleSpec ProtocolSpec Interaction.Legacy
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+  OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
@@ -43,8 +43,8 @@ theorem legacyProver_perfectCompleteness :
           i))) := ⊤
     completeness ((verifier R deg n D ambient).classicalModel init impl
         (challengeQueryImpl oracleSig (protocol R deg n)))
-      (relProblem (Spec.relationRound R n deg D 0))
-      (relProblem (Spec.relationRound R n deg D (Fin.last n)))
+      (legacyRel (Spec.relationRound R n deg D 0))
+      ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
       (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
       (legacyProver R deg n D ambient) ((0 : ℝ≥0) : ℝ≥0∞) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩

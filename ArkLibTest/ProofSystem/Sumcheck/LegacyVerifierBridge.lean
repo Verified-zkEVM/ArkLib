@@ -18,7 +18,7 @@ wrong point is observable. The final relation reads the retained input, rather t
 
 namespace Sumcheck.LegacyVerifierBridgeTest
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec SingleRoundTest
 
 noncomputable section
