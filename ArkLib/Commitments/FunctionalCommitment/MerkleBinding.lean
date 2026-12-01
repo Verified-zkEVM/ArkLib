@@ -73,22 +73,17 @@ private theorem cacheHasCollision_of_inconsistentClaims {L : ℕ}
     CacheHasCollision cache := by
   classical
   by_contra hcol
-  have hagree : ∀ i j, (claims i).1 = (claims j).1 → (claims i).2.1 = (claims j).2.1 := by
-    intro i j hij
-    by_contra hne
-    have hi := hacc i
-    have hj := hacc j
-    rcases hci : claims i with ⟨qi, xi, πi⟩
-    rcases hcj : claims j with ⟨qj, xj, πj⟩
-    rw [hci] at hi hij hne
-    rw [hcj] at hj hij hne
-    subst hij
-    exact hcol (cacheHasCollision_of_conflictingPaths _ hne hi hj)
-  refine hnc ⟨LeafData.ofFun s fun idx =>
-    if hex : ∃ i, (claims i).1 = idx then (claims hex.choose).2.1 else root, fun i => ?_⟩
-  have hex : ∃ j, (claims j).1 = (claims i).1 := ⟨i, rfl⟩
-  rw [LeafData.get_ofFun, dite_eq_left_of_eq_true (eq_true hex)]
-  exact hagree _ _ hex.choose_spec
+  refine hnc (exists_leafData_of_agree α s root (fun i => ((claims i).1, (claims i).2.1))
+    fun i j hij => ?_)
+  by_contra hne
+  have hi := hacc i
+  have hj := hacc j
+  rcases hci : claims i with ⟨qi, xi, πi⟩
+  rcases hcj : claims j with ⟨qj, xj, πj⟩
+  rw [hci] at hi hij hne
+  rw [hcj] at hj hij hne
+  subst hij
+  exact hcol (cacheHasCollision_of_conflictingPaths _ hne hi hj)
 
 /-- Whenever the plain fixed-claim game wins, its final random-oracle cache contains
 two distinct hash inputs with the same answer. -/
@@ -113,12 +108,12 @@ theorem cacheHasCollision_of_plainGame_win [DecidableEq α] [SampleableType α]
   have heq : (simulateQ (spec α).randomOracle (Fin.mOfFn L checks)).run c =
       (simulateQ (ambientImpl (spec α).randomOracle)
         (Fin.mOfFn L fun i => liftComp (checks i) (unifSpec + spec α))).run c := by
-    simp only [simulateQ_mOfFn, ambientImpl, QueryImpl.simulateQ_add_liftComp_right]
+    simp only [simulateQ_fin_mOfFn, ambientImpl, QueryImpl.simulateQ_add_liftComp_right]
   change (verdicts, cache) ∈ support _ at hchecks
   rw [← heq] at hchecks
   have replay := QueryImpl.simulateQ_toPartialImpl_snd_of_mem_support_run_simulateQ_withCaching
     _ (Fin.mOfFn L checks) hchecks
-  rw [simulateQ_mOfFn] at replay
+  rw [simulateQ_fin_mOfFn] at replay
   refine cacheHasCollision_of_inconsistentClaims claims (root := root) (fun i => ?_)
     ((noConsistentData_eq_true_iff _).1 hwin.2)
   have hi := mem_support_mOfFn L (fun i => simulateQ cache.toPartialImpl (checks i)) verdicts
