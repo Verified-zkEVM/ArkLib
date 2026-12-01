@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.StateRestoration.Honest
+import ArkLib.Interactive.Security.StateRestoration.LoggedCompletion
 
 /-! Acceptance examples for an honest prover that echoes its challenge. -/
 
@@ -67,5 +68,33 @@ example :
   change entry ∈ [⟨root, true⟩] at h
   obtain rfl := List.mem_singleton.mp h
   exact QueryCache.cacheQuery_self _ _ _
+
+private def payload (tr : Transcript plainSig echo) : Type :=
+  Fin (if (show Bool from tr.1) then 2 else 1)
+
+private def dependentProver : Prover plainSig (unifSpec + emptySpec) echo payload :=
+  pure fun challenge => pure ⟨challenge, pure ⟨0, by cases challenge <;> decide⟩⟩
+
+/-- The honest agreement also retains an output whose type depends on the challenge. -/
+example :
+    SROutcome.toOutcome <$> experiment (world.prod (.cached _))
+      (srGame verifier.toVerifier (SRProver.ofTranscriptProver true dependentProver)) =
+      (fun obs : Outcome plainSig echo payload (fun _ => Bool) =>
+        ⟨true, obs.1, ⟨toPlainView echo obs.1, obs.2.1⟩, obs.2.2⟩) <$>
+        experiment (world.prod (.cached _))
+          (verifier.toVerifier.runWithCoins true dependentProver) := by
+  have agreement := verifier.toVerifier.experiment_srGame_ofTranscriptProver
+    world true dependentProver
+  exact agreement
+
+private def publicLog : QueryLog (emptySpec + keyedChallengeSpec Bool echo) :=
+  [⟨.inr (false, root), false⟩, ⟨.inr (true, root), true⟩]
+
+/-- Log replay selects the chosen statement's challenge and keeps the chosen message. -/
+example : completeFromLog false transcript.path publicLog =
+    some ⟨⟨false, true, ()⟩, rfl⟩ := rfl
+
+example : completeFromLog true transcript.path publicLog =
+    some (toPlainView echo transcript) := rfl
 
 end Interactive.Tests.PlainSRHonest

@@ -169,7 +169,7 @@ abbrev HonestOutcome :=
 def judgement :
     OutputJudgement (HonestOutcome R deg n)
       ((roundRelation R deg n D (Fin.last n)).const (Path (protocol R deg n))) :=
-  OutputJudgement.ofOutcome _ (fun _ out => out.1) fun _ _ _ => ()
+  OutputJudgement.ofOutcome _ (fun _ out => out.1) fun obs _ _ => some obs.2.1.2
 
 variable {R deg n} [DecidableEq R] [SampleableType R] {ι : Type} (ambient : OracleSpec ι)
 
@@ -199,7 +199,7 @@ theorem perfectCompleteness
   refine le_of_eq_of_le (OracleComp.evalDist_apply_univ_eq_one _).symm
     (measure_mono fun chals _ => ?_)
   obtain ⟨hverdict, hout, hrel⟩ := legacyVerdict_honestTranscript D ambient stmt oStmt hx chals
-  refine ⟨(honestOutput D stmt oStmt chals).1, ?_, rfl, hrel⟩
+  refine ⟨(honestOutput D stmt oStmt chals).1, ?_, rfl, (), rfl, hrel⟩
   change Option.map _ (legacyVerdict R deg n D ambient stmt _) = _
   rw [hverdict, Option.map_some]
   exact congrArg some (Prod.ext rfl hout.symm)

@@ -74,7 +74,8 @@ theorem adaptiveRun_of_choose_eq_pure (adv : AdaptiveProver worldSpec S s Out)
 
 /-- Choose, run and extract in one experiment. The extractor sees the world queries from the
 chooser before the world queries from the interaction. -/
-def adaptiveExtractionGame (readOut : ∀ tr, Out tr → Wout tr)
+def adaptiveExtractionGame
+    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine worldSpec s Witness Wout) (adv : AdaptiveProver worldSpec S s Out)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -88,7 +89,8 @@ def adaptiveExtractionGame (readOut : ∀ tr, Out tr → Wout tr)
 
 /-- A pure chooser adds no entries to the extractor's logs. The game is the tagged classical
 extraction game. -/
-theorem adaptiveExtractionGame_of_choose_eq_pure (readOut : ∀ tr, Out tr → Wout tr)
+theorem adaptiveExtractionGame_of_choose_eq_pure
+    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine worldSpec s Witness Wout) (adv : AdaptiveProver worldSpec S s Out)
     (stmt : S) (state : adv.State) (h : adv.choose = pure (stmt, state))
     (embedding : verifierSpec ⊂ₒ worldSpec := by
@@ -173,7 +175,7 @@ variable [∀ stmt, MeasurableSpace (Witness stmt)]
 uses the world state after the chooser, interaction and verification. -/
 noncomputable def adaptiveStraightLineOn {Adv : Type w}
     (world : StatefulOracle worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
-    (readOut : ∀ tr, Out tr → Wout tr)
+    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     ExtractionInterface (V.adaptiveModelOn world prover embedding) Witness where
@@ -184,7 +186,7 @@ noncomputable def adaptiveStraightLineOn {Adv : Type w}
 
 /-- Straight-line extraction for all adaptive provers with fresh challenges. -/
 noncomputable def adaptiveStraightLine (world : StatefulOracle worldSpec)
-    (readOut : ∀ tr, Out tr → Wout tr)
+    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     ExtractionInterface (V.adaptiveModel (Out := Out) world embedding) Witness :=
@@ -193,7 +195,8 @@ noncomputable def adaptiveStraightLine (world : StatefulOracle worldSpec)
 /-- Against a tagged pure chooser, a straight-line extractor sees exactly the tagged classical
 joint law of the statement, outcome and extraction result. -/
 theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle worldSpec)
-    (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.StraightLine worldSpec s Witness Wout)
+    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (E : Extractor.StraightLine worldSpec s Witness Wout)
     (adv : Σ _ : S, Prover plainSig (unifSpec + worldSpec) s Out)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -216,7 +219,8 @@ theorem knowledgeSoundness_adaptiveStraightLineOn_ofProver_iff [DiscreteMeasurab
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (output : PromiseRelation.Family (Path s) T)
     (J : OutputJudgement (Outcome plainSig s Out T) output)
-    (readOut : ∀ tr, Out tr → Wout tr) (ε : ℝ≥0∞)
+    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec worldSpec embedding := by

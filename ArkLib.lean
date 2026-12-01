@@ -881,6 +881,7 @@ public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.StateRestoration.Honest
 public import ArkLib.Interactive.Security.StateRestoration.Keyed
 public import ArkLib.Interactive.Security.StateRestoration.KnowledgeSoundness
+public import ArkLib.Interactive.Security.StateRestoration.LoggedCompletion
 public import ArkLib.Interactive.Security.StateRestoration.Notions
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 public import ArkLib.Interactive.Security.StateRestoration.Plain

@@ -136,8 +136,8 @@ def readStatement : {S : Type} → {B : OracleBundle} → {c : StageChain ambien
 def readWitness : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} →
     {Win Wfin : Type} → (Ps : Provers c Win Wfin) →
     ∀ obs : Outcome oracleSig c.protocol Ps.Out (OracleVerifier.Output c.Out c.outputs), ∀ t,
-      obs.2.2 = some t → (Ps.output (Transcript.path obs.1)).Witness t
-  | _, _, _, _, _, .nil _ => fun obs _ _ => obs.2.1.2
+      obs.2.2 = some t → Option ((Ps.output (Transcript.path obs.1)).Witness t)
+  | _, _, _, _, _, .nil _ => fun obs _ _ => some obs.2.1.2
   | _, _, .cons _ _ _ rest, _, _, .cons _ _ _ next =>
     splitReadWitness (s₂ := fun p => (rest p).protocol) (fun p => (next p).output)
       fun p => (next p).readWitness
@@ -211,7 +211,7 @@ def Complete (impl : QueryImpl ambient (StateT σ ProbComp)) :
     (∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp),
       (stage V P).completeness
         ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (PromiseRelation.ofRel rel)
-        (fun p => (next p).input) (fun _ o => o.1) (fun obs _ _ => obs.2.1.2) (fun _ w => w)
+        (fun p => (next p).input) (fun _ o => o.1) (fun obs _ _ => some obs.2.1.2) (fun _ w => w)
         ε) ∧
     ∀ p, (next p).Complete impl
 
@@ -244,7 +244,7 @@ theorem complete_cons (impl : QueryImpl ambient (StateT σ ProbComp)) {S : Type}
     (hstage : ∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp),
       (stage V P).completeness
         ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (PromiseRelation.ofRel rel)
-        (fun p => (next p).input) (fun _ o => o.1) (fun obs _ _ => obs.2.1.2) (fun _ w => w) ε)
+        (fun p => (next p).input) (fun _ o => o.1) (fun obs _ _ => some obs.2.1.2) (fun _ w => w) ε)
     (hnext : ∀ p, (next p).Complete impl) :
     (Provers.cons (V := V) (draw := draw) rel P ε next).Complete impl := by
   rw [Complete]
@@ -307,7 +307,7 @@ theorem nil_completeness {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.
     have hobs := support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact ⟨(stmt.1, stmt.2), rfl, rfl, hrel⟩
+    exact ⟨(stmt.1, stmt.2), rfl, rfl, w, rfl, hrel⟩
 
 /-- **Chain completeness.** If every stage is complete and the decision order does not matter at
 any boundary, the chain reduction is complete from the chain's first relation to its final
@@ -330,9 +330,9 @@ theorem completeness {S : Type} {B : OracleBundle}
     have h := OracleReduction.append_completeness (stage V P)
       (fun p => (next p).reduction (e.1 p))
       e.2 world challenges (PromiseRelation.ofRel rel) (fun p => (next p).input)
-      (fun p => (next p).output) (fun obs _ _ => obs.2.1.2) (fun p => (next p).readStatement)
+      (fun p => (next p).output) (fun obs _ _ => some obs.2.1.2) (fun p => (next p).readStatement)
       (fun p => (next p).readWitness) (fun _ w => w) (fun _ _ w => w)
-      (ε₁ := ε) (ε₂ := ⨆ p, (next p).error) ?hreorder (fun _ _ _ _ => rfl)
+      (ε₁ := ε) (ε₂ := ⨆ p, (next p).error) ?hreorder (fun _ _ _ _ h _ => (Option.some.inj h).symm)
       ?h1 ?h2
     case hreorder => exact hr.1 world.init challenges
     case h1 => exact hc.1 world.init _

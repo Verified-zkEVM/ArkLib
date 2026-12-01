@@ -575,7 +575,7 @@ def judgement :
   { context := fun obs => Transcript.path obs.1
     verdict := fun obs => obs.2.2
     proverStatement := fun obs => obs.2.1.1
-    witness := fun _ _ _ => () }
+    witness := fun obs _ _ => some obs.2.1.2 }
 
 variable {R deg n} [SampleableType R] [Nontrivial R] {ι : Type} (ambient : OracleSpec ι)
 
@@ -613,17 +613,18 @@ theorem support_completeness (stmt : Spec.StatementRound R n 0)
     rw [← heq]
     obtain ⟨hv, hout, hrel⟩ := Sumcheck.honest_full_interval D ambient stmt
       (interpretInput R deg n data) hx chals
-    refine ⟨(Sumcheck.honestOutput D stmt (interpretInput R deg n data) chals).1, ?_, rfl, hrel⟩
+    refine ⟨(Sumcheck.honestOutput D stmt (interpretInput R deg n data) chals).1,
+      ?_, rfl, (), rfl, hrel⟩
     change Option.map _ (legacyVerdict R deg n D ambient stmt _) = _
     rw [hv, Option.map_some]
     exact congrArg some (Prod.ext rfl hout.symm)
-  obtain ⟨t, ht, hprov, hrel⟩ := hgood
+  obtain ⟨t, ht, hprov, ⟨⟩, _, hrel⟩ := hgood
   change Option.map _ obs.2.2 = some t at ht
   obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.mp ht
   have hvo : v = obs.2.1.1 := by
     obtain ⟨h1, h2⟩ := Prod.ext_iff.mp hprov
     exact Prod.ext h1.symm (interpretInput_injective R deg n h2.symm)
-  exact ⟨v, hv, hvo.symm, hrel⟩
+  exact ⟨v, hv, hvo.symm, (), rfl, hrel⟩
 
 /-- Perfect completeness of the computable Sumcheck.
 

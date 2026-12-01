@@ -142,7 +142,7 @@ witness and makes no queries. Completion may supply challenges absent from the p
 The same extractor serves every prover and every admissible statement the prover can choose. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
     {statement : (obs : Obs) → T obs.path}
-    {witness : (obs : Obs) → ∀ t, obs.verdict = some t → (output obs.path).Witness t}
+    {witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t)}
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig s) ε)
     (hrel : ∀ stmt tr t w, (output tr.path).rel t w → relOut stmt tr t (readOut stmt tr.path t w))
@@ -175,30 +175,32 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
           (s := {x | ∀ wit ∈ x, ¬ input.rel stmt wit})))
     · simp [ha]
   let result (obs : Obs) : Σ stmt, Obs × Option (input.Witness stmt) :=
-    ⟨obs.stmt, obs, match h : obs.verdict with
-      | none => none
-      | some t => some (F.extractAlong obs.stmt obs.view.1
-          (cast (congrArg (WitOut obs.stmt) obs.view.2.symm)
-            (readOut obs.stmt obs.path t (witness obs t h))))⟩
+    ⟨obs.stmt, obs, obs.verdict.bind fun t =>
+      (witness obs.stmt obs.path t obs.proverOut).map fun w =>
+        F.extractAlong obs.stmt obs.view.1 (cast (congrArg (WitOut obs.stmt) obs.view.2.symm)
+          (readOut obs.stmt obs.path t w))⟩
   have runEq : srExtractionGame V witness readOut E adv.val = result <$> srGame V adv.val := by
     rw [map_eq_bind_pure_comp]
     unfold srExtractionGame
     apply bind_congr
     rintro ⟨stmt, path, view, out, verdict, queries, checked⟩
-    cases verdict <;> simp [result, E]
+    cases verdict with
+    | none => simp [result, SROutcome.extractWith]
+    | some t =>
+      cases hw : witness stmt path t out <;> simp [result, SROutcome.extractWith, hw, E]
   change 𝒟[experiment _ (srExtractionGame V witness readOut E adv.val)] {z | event z} ≤ bound
   rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm), runEq, experiment_map,
     prEvent_map]
   apply srGame_prEvent_le_of_bad_entries adv.val hcounts adv.property _ F.badPlainKey
     (KnowledgeStateFunction.badPlainKey_resample_bound bounded)
   rintro ⟨stmt, path, ⟨tr, rfl⟩, out, verdict, queries, checked⟩ table hit accepts failure
-  obtain ⟨ha, ⟨t, ht, related⟩, hf⟩ := failure
+  obtain ⟨ha, ⟨t, ht, w, hw, related⟩, hf⟩ := failure
   cases verdict with
   | none => cases ht
   | some verdict =>
     obtain rfl := Option.some.inj ht
-    let obs : Obs := ⟨stmt, tr.path, toPlainView s tr, out, some verdict, queries, checked⟩
-    let decoded := readOut stmt tr.path verdict (witness obs verdict rfl)
+    change witness stmt tr.path verdict out = some w at hw
+    let decoded := readOut stmt tr.path verdict w
     have hvalid : V.validAcceptance world.impl stmt tr (· = verdict) := accepts verdict rfl
     have hout : relOut stmt tr verdict decoded := hrel stmt tr verdict _ related
     apply F.exists_badPlainKey table hit decoded ha
@@ -206,13 +208,14 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
       exact (V.validAcceptance_iff_support ..).mpr ⟨state, accepted, final, hv,
         (congrArg (fun t => relOut stmt tr t decoded) heq).mpr hout⟩
     · apply hf
-      simp [result, decoded, obs, toPlainView]
+      simp [result, hw, decoded]
+      rfl
 
 /-- With at most `k` challenges on any path and error at most `e` per node, the extractor's
 failure probability is at most `(Q + k) * e`. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
     {statement : (obs : Obs) → T obs.path}
-    {witness : (obs : Obs) → ∀ t, obs.verdict = some t → (output obs.path).Witness t}
+    {witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t)}
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig s) ε)
     (hrel : ∀ stmt tr t w, (output tr.path).rel t w → relOut stmt tr t (readOut stmt tr.path t w))

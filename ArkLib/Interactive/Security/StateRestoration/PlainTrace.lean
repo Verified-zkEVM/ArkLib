@@ -54,14 +54,6 @@ private theorem supported_verdict (V : Verifier ambient s S T) (world : Stateful
     loggingOracle.fst_map_run_simulateQ p
   rwa [erase, ht] at hm
 
-private theorem runStage_bind {τ β γ : Type} {spec : OracleSpec τ}
-    (oracle : StatefulOracle spec)
-    (p : OracleComp (unifSpec + spec) β) (f : β → OracleComp (unifSpec + spec) γ)
-    (st : oracle.State) :
-    (oracle.runStage (p >>= f)).run st =
-      (oracle.runStage p).run st >>= fun u => (oracle.runStage (f u.1)).run u.2 := by
-  simp only [StatefulOracle.runStage, simulateQ_bind, StateT.run_bind]
-
 /-- Each completed transcript entry is present in the final cache. Every observed accepting
 verdict lies in the support of the verifier's decision from some world state. -/
 theorem srGame_cache_hits_and_verdict [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
@@ -75,9 +67,9 @@ theorem srGame_cache_hits_and_verdict [DecidableEq S] [DecidableEq (ChallengeNod
     (∀ e ∈ z.1.view.1.challengeEntries, z.2.2 (z.1.stmt, e.1) = some e.2) ∧
     ∀ t, z.1.verdict = some t → V.validAcceptance world.impl z.1.stmt z.1.view.1
       (· = cast (congrArg T z.1.view.2.symm) t) := by
-  erw [srGame, Verifier.liftWorld_self, runStage_bind, mem_support_bind_iff] at hz
+  erw [srGame, Verifier.liftWorld_self, StatefulOracle.runStage_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨⟨stmt, path, out⟩, log⟩, st⟩, _, hz⟩ := hz
-  erw [runStage_bind, mem_support_bind_iff] at hz
+  erw [StatefulOracle.runStage_bind, mem_support_bind_iff] at hz
   obtain ⟨completed, hc, hz⟩ := hz
   have frame := world.runStage_completeWithOracle
     (⟨(keyedChallengeSpec S s).QueryCache, pure ∅, so.withCaching⟩ :
@@ -85,7 +77,7 @@ theorem srGame_cache_hits_and_verdict [DecidableEq S] [DecidableEq (ChallengeNod
   erw [frame, _root_.support_map] at hc
   obtain ⟨⟨view, cache⟩, hcache, rfl⟩ := hc
   dsimp only at hz
-  erw [runStage_bind, mem_support_bind_iff] at hz
+  erw [StatefulOracle.runStage_bind, mem_support_bind_iff] at hz
   obtain ⟨verified, hv, hz⟩ := hz
   erw [runStage_verifier, _root_.support_map] at hv
   obtain ⟨⟨⟨verdict, verifyLog⟩, final⟩, hv, rfl⟩ := hv

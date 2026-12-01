@@ -149,7 +149,9 @@ theorem Agrees.validAcceptance_iff (h : Agrees V V')
 /-- Agreeing verifiers have equal extraction games, for every extractor, prover and family of
 output witnesses. -/
 theorem Agrees.extractionGame_eq (h : Agrees V V') {Out Wout : Transcript oracleSig s → Type}
-    {Witness : (S × inputs.Data) → Type} (readOut : ∀ tr, Out tr → Wout tr)
+    {Witness : (S × inputs.Data) → Type}
+    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
+      (T := OracleVerifier.Output T outputs))
     (E : Extractor.OracleStraightLine ambient s Witness Wout)
     (stmt : S × inputs.Data) (p : Prover oracleSig (unifSpec + ambient) s Out) :
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
@@ -174,7 +176,8 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript o
     [MeasurableSpace (S × inputs.Data)] [DiscreteMeasurableSpace (S × inputs.Data)]
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
-    (readOut : ∀ tr, Out tr → Wout tr)
+    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
+      (T := OracleVerifier.Output T outputs))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     [mWit : ∀ stmt, MeasurableSpace (input.Witness stmt)]

@@ -14,8 +14,8 @@ public import ArkLib.Interactive.Security.Extractor
 The prover chooses its input and path after querying a statement-keyed challenge oracle.
 Completion uses the same oracle. The verifier sees the completed view and queries the world.
 
-This is the plain-protocol game of [ChiesaYogev2024, Definition 23.2.1] and
-[CO25, Definition 3.5]. The output type may depend on both the statement and the path.
+This is the plain-protocol game of [ChiesaYogev2024, v1.2, Definition 13.2.1] and
+[CO25, Definition 3.12]. The output type may depend on both the statement and the path.
 -/
 
 @[expose] public section
@@ -63,7 +63,13 @@ def srGame (V : Verifier verifierSpec s S T) (adv : SRProver ambient S s Out)
   return ⟨stmt, path, view, out, verdict, queries.publicQueries, verifyLog⟩
 
 /-- A straight-line extractor can draw private coins and query the world and challenge cache
-after verification. It receives both public logs and the prover's output witness. -/
+after verification. It receives the completed challenges, both public logs and the decoded
+output witness. The interface places no bound on time or queries. Classical choice can therefore
+select an input witness from the statement alone whenever one exists.
+
+[ChiesaYogev2024, Definition 13.2.3] allows randomized extraction with the challenges and
+specifies an extraction time. [CO25, Definition 3.14] requires a deterministic polynomial-time
+extractor with the final prover messages and the move trace. -/
 structure SRExtractor {ι : Type} (worldSpec : OracleSpec ι) (StmtIn : Type) (protocol : Protocol)
     (WitIn : StmtIn → Type) (WitOut : StmtIn → Path protocol → Type) where
   /-- Extract an optional input witness from the completed run. -/
@@ -74,8 +80,10 @@ structure SRExtractor {ι : Type} (worldSpec : OracleSpec ι) (StmtIn : Type) (p
 
 variable {WitIn : S → Type} {WitOut : S → Path s → Type}
 
-/-- The deterministic extractor of [CO25, Definition 3.6] reads the input statement, the proof
-(the path of prover messages), and the adversary's public query trace. -/
+/-- Restrict extraction to a pure function of the statement, final prover messages and adversary
+trace. This models the inputs of [CO25, Definition 3.14] for IPs and Definition 3.6 for NARGs.
+The function makes no oracle queries and receives no output witness, verifier log or separate
+completed challenges. Its running time is unrestricted. CO25 also requires polynomial time. -/
 def SRExtractor.ofDeterministic
     (f : (stmt : S) → Path s → QueryLog (ambient + keyedChallengeSpec S s) →
       Option (WitIn stmt)) : SRExtractor ambient S s WitIn WitOut where

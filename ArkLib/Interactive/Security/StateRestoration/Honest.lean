@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Security.StateRestoration.Plain
+import ArkLib.Interactive.LiftContext
 
 /-!
 # Honest execution in the state-restoration game
@@ -30,6 +31,13 @@ def SRProver.ofProver (stmt : S)
   (fun z => ⟨stmt, (Transcript.path z.1), z.2.1⟩) <$>
     keyRunByStatement stmt (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
       (sampler plainSig s QueryImpl.challengeWithCoins))
+
+/-- Retain a transcript-indexed prover output together with the transcript that types it. -/
+def SRProver.ofTranscriptProver {Payload : Transcript plainSig s → Type} (stmt : S)
+    (p : Prover plainSig (unifSpec + ambient) s Payload) :
+    SRProver ambient S s (fun _ path => (view : PlainView s path) × Payload view.1) :=
+  SRProver.ofProver (Out := fun _ path => (view : PlainView s path) × Payload view.1) stmt
+    (Strategy.mapOutput (fun tr output => ⟨toPlainView s tr, output⟩) p)
 
 /-- Keep the input statement, transcript, prover output and verdict of a state-restoration run. -/
 def SROutcome.toOutcome (result : SROutcome ambient S s Out T) :
@@ -111,13 +119,17 @@ private theorem keyRunByStatement_pure {α : Type} (stmt : S) (x : α) :
     keyRunByStatement (ambient := ambient) (s := s) stmt (pure x) = pure x :=
   simulateQ_pure _ _
 
-private theorem runStage_bind {τ α β : Type} {spec : OracleSpec τ}
-    (oracle : StatefulOracle spec) (program : OracleComp (unifSpec + spec) α)
-    (k : α → OracleComp (unifSpec + spec) β) (state : oracle.State) :
-    (oracle.runStage (program >>= k)).run state =
-      (oracle.runStage program).run state >>= fun result =>
-        (oracle.runStage (k result.1)).run result.2 := by
-  simp only [StatefulOracle.runStage, simulateQ_bind, StateT.run_bind]
+private theorem runWithCoins_mapOutput {A B : Transcript plainSig s → Type}
+    (V : Verifier verifierSpec s S T) (stmt : S) (f : ∀ tr, A tr → B tr)
+    (p : Prover plainSig (unifSpec + ambient) s A) (embedding : verifierSpec ⊂ₒ ambient) :
+    V.runWithCoins stmt (Strategy.mapOutput f p) embedding =
+      (fun obs => ⟨obs.1, f obs.1 obs.2.1, obs.2.2⟩) <$>
+        V.runWithCoins stmt p embedding := by
+  rw [Verifier.runWithCoins, Verifier.runWithCoins, Prover.simulate_mapOutput,
+    run_mapOutput_focal, bind_map_left, _root_.map_bind]
+  apply bind_congr
+  rintro ⟨tr, output, ⟨⟩⟩
+  simp only [_root_.map_bind, LawfulApplicative.map_pure]
 
 section Cached
 
@@ -139,12 +151,12 @@ theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec s S T)
         state := by
   rw [map_srGame_ofProver]
   rw [Verifier.runWithCoins, keyRunByStatement_bind, _root_.map_bind]
-  erw [runStage_bind, runStage_bind]
+  erw [StatefulOracle.runStage_bind, StatefulOracle.runStage_bind]
   apply bind_congr_of_forall_mem_support
   rintro ⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩ hr
   have hit := cache_hits_of_mem_support_keyed_run world stmt p state hr
   dsimp only
-  erw [runStage_bind]
+  erw [StatefulOracle.runStage_bind]
   erw [world.runStage_complete, complete_cached stmt tr _ hit, LawfulApplicative.map_pure,
     LawfulMonad.pure_bind]
   erw [keyRunByStatement_bind, keyRunByStatement_verifierWithCoins]
@@ -168,6 +180,25 @@ theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec s S T)
   apply bind_congr
   intro state
   simp only [StateT.run'_eq, V.runStage_srGame_ofProver world stmt p state embedding]
+
+/-- The completed view, transcript-indexed prover output and verdict agree with the ordinary
+cached run. The payload retains the transcript that determines the type of the output. -/
+theorem Verifier.experiment_srGame_ofTranscriptProver {Payload : Transcript plainSig s → Type}
+    (V : Verifier verifierSpec s S T) (world : StatefulOracle ambient) (stmt : S)
+    (p : Prover plainSig (unifSpec + ambient) s Payload)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    SROutcome.toOutcome <$> experiment (world.prod (.cached _))
+      (srGame V (SRProver.ofTranscriptProver stmt p) embedding) =
+      (fun obs : Outcome plainSig s Payload T =>
+        ⟨stmt, obs.1, ⟨toPlainView s obs.1, obs.2.1⟩, obs.2.2⟩) <$>
+        experiment (world.prod (.cached _)) (V.runWithCoins stmt p embedding) := by
+  unfold SRProver.ofTranscriptProver
+  have agreement := V.experiment_srGame_ofProver
+    (Out := fun _ path => (view : PlainView s path) × Payload view.1) world stmt
+    (Strategy.mapOutput (fun tr out => ⟨toPlainView s tr, out⟩) p) embedding
+  erw [agreement, runWithCoins_mapOutput, experiment_map, Functor.map_map]
+  rfl
 
 end Cached
 

@@ -79,7 +79,7 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
     let interface := (verifier R deg n D ambient).classicalStraightLine
       (Out := fun _ => (Spec.StatementRound R n (Fin.last n) ×
         (∀ i, Spec.OracleStatement R n deg i)) × Unit) (Wout := fun _ => Unit)
-      (fun _ => Unit) oracle (fun _ o => o.2)
+      (fun _ => Unit) oracle Interactive.Extractor.OutputReader.ofPair
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
     knowledgeSoundness _ (legacyRel (Spec.relationRound R n deg D 0))
       ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)

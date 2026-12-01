@@ -38,7 +38,7 @@ def judgement : OutputJudgement Bool (trueBit.const Unit) where
   context _ := ()
   verdict b := some b
   proverStatement b := b
-  witness _ _ _ := ()
+  witness _ _ _ := some ()
 
 /-- Each adversary chooses a Boolean statement and returns it as the outcome. -/
 noncomputable def model : AdversaryModel Bool Bool where
@@ -176,10 +176,16 @@ def logHandler :
 
 run_cmd do
   let ((obs, extracted), trace) := (simulateQ logHandler
-    (extractionGame loggedVerifier (fun _ n => n) loggedExtractor () loggedProver)).run []
+    (extractionGame loggedVerifier (fun obs _ _ => some obs.2.1)
+      loggedExtractor () loggedProver)).run []
   unless trace == [5, 6, 9] do throwError "logged extraction reordered stateful effects"
   unless obs.2.2 == some 6 && extracted == some 18 do
     throwError "logged extraction lost the output witness or participant logs"
+  let ((obs, extracted), trace) := (simulateQ logHandler
+    (extractionGame loggedVerifier (fun _ _ _ => none)
+      loggedExtractor () loggedProver)).run []
+  unless obs.2.2 == some 6 && extracted.isNone && trace == [5, 6] do
+    throwError "the extraction game ran the extractor without a decoded witness"
 
 /-- A terminal state changed by the prover must still be covered by the leaf obligation. -/
 def readState : Verifier service zero Unit (fun _ => Bool) where
@@ -215,7 +221,7 @@ def oracleHandler :
 
 run_cmd do
   let (obs, extracted) := simulateQ oracleHandler
-    (queryDecision.extractionGame (fun _ n => n) oracleExtractor
+    (queryDecision.extractionGame (fun obs _ _ => some obs.2.1) oracleExtractor
       ((), fun i => i.elim) oracleProver)
   unless extracted == some 7 do throwError "oracle bundle queries polluted ambient logs"
   match obs.2.2 with
@@ -336,7 +342,7 @@ theorem decide_run' (stmt : Bool) (p) (v) (st : Nat) :
   rel b _ := b = true
 
 @[instance_reducible] def anyOutput (_ : Path coin) : PromiseRelation Nat where
-  Witness _ := Unit
+  Witness _ := Nat
   rel _ _ := True
 
 theorem validAcceptance_iff {langOut : Nat → Prop} (hl : ∀ t, langOut t) (stmt : Bool)
@@ -368,7 +374,7 @@ def coinState : StateFunction plainSig coin Bool (boolRelation.admissible)
     | down _ tail =>
       cases tail
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
-      rw [validAcceptance_iff (fun _ => ⟨(), trivial⟩)]
+      rw [validAcceptance_iff (fun _ => ⟨(0 : Nat), trivial⟩)]
       exact h
 
 /-- The only challenge node of the protocol. -/
@@ -448,7 +454,7 @@ theorem coin_not_rbrSoundness (ε : ChallengeNode plainSig coin → ℝ≥0∞)
     exact Bool.false_ne_true h
   have hleaf : F.toFun (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false := by
     by_contra hc
-    exact F.leaf _ _ false hc ((validAcceptance_iff (fun _ => ⟨(), trivial⟩) _ _).2 rfl)
+    exact F.leaf _ _ false hc ((validAcceptance_iff (fun _ => ⟨(0 : Nat), trivial⟩) _ _).2 rfl)
   have bound := hF false trivial (fun ⟨_, h⟩ => Bool.false_ne_true h) _ _ (.root coin) rfl ⟨⟩
   erw [sampleAt_root] at bound
   refine absurd (lt_of_le_of_lt ?_ hε) (lt_irrefl _)
@@ -676,14 +682,15 @@ def payloadHandler : QueryImpl (unifSpec + (counter + challengeSpec plainSig pay
 /-- On the accepting run with payload `7`, the extractor receives every prover output
 `w : Fin 8` itself and returns its value. -/
 theorem payload_extractionGame (w : Fin 8) :
-    simulateQ payloadHandler (extractionGame payloadVerifier (fun _ w => w) payloadExtractor 7
-      (payloadProver 7 w)) = ((⟨⟨sendPayload 7, ⟨⟩⟩, w, some 7⟩, some w.val) :
+    simulateQ payloadHandler (extractionGame payloadVerifier (fun obs _ _ => some obs.2.1)
+      payloadExtractor 7 (payloadProver 7 w)) = ((⟨⟨sendPayload 7, ⟨⟩⟩, w, some 7⟩, some w.val) :
         Outcome plainSig payloadMsg BoundedIndex (fun _ => Nat) × Option Nat) :=
   rfl
 
 run_cmd do
   let (obs, extracted) := simulateQ payloadHandler
-    (extractionGame payloadVerifier (fun _ w => w) payloadExtractor 7 (payloadProver 7 5))
+    (extractionGame payloadVerifier (fun obs _ _ => some obs.2.1)
+      payloadExtractor 7 (payloadProver 7 5))
   unless obs.2.2 == some 7 && extracted == some 5 do
     throwError "the accepting payload run lost the dependent output witness"
 
@@ -773,11 +780,16 @@ instance : ∀ b, DiscreteMeasurableSpace (coinInput.Witness b) :=
 instance : ∀ b, Countable (coinInput.Witness b) := fun _ =>
   inferInstanceAs (Countable (Bool × Nat))
 
+/-- The prover's numeric payload is the witness at any accepted statement. -/
+def coinReadWitness : Extractor.OutputReader (l := plainSig) (s := coin)
+    (Out := fun _ => Nat) (Wout := fun _ => Nat) (T := fun _ => Nat) :=
+  fun obs _ _ => some obs.2.1
+
 /-- Judge a coin outcome against `anyOutput`: the prover's output is its claimed statement,
-and every accepted claim has the unit witness. -/
+and serves as its witness. -/
 def coinJudgement :
     OutputJudgement (Outcome plainSig coin (fun _ => Nat) (fun _ => Nat)) anyOutput :=
-  .ofOutcome anyOutput (fun _ n => n) (fun _ _ _ => ())
+  .ofOutcome anyOutput (fun _ n => n) coinReadWitness
 
 /-- Reads the challenge from the transcript and the sizes of both participant logs. -/
 def coinLoggedExtractor :
@@ -813,20 +825,20 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness)
     (stmt : Bool) (adv : Prover plainSig (unifSpec + counter) coin (fun _ => Nat)) :
     𝒟[experiment coinOracle (extractionGame
       (ambient := counter) (Out := fun _ => Nat) coinVerifier
-      (fun _ n => n) E stmt adv (OracleSpec.SubSpec.identity counter))]
+      coinReadWitness E stmt adv (OracleSpec.SubSpec.identity counter))]
       {z | coinJudgement.valid z.1 ∧ ∀ wit ∈ z.2, ¬ coinInput.rel stmt wit} = 0 := by
   refine evalDist.apply_eq_zero_of_disjoint_support _ (Set.to_countable _).measurableSet ?_
-  rintro z hz ⟨⟨t, ht, -⟩, hbad⟩
+  rintro z hz ⟨⟨t, ht, out, hout, -⟩, hbad⟩
   change z.1.2.2 = some t at ht
   have hprogram := support_experiment_subset coinOracle (extractionGame
     (ambient := counter) (Out := fun _ => Nat) coinVerifier
-    (fun _ n => n) E stmt adv (OracleSpec.SubSpec.identity counter)) hz
+    coinReadWitness E stmt adv (OracleSpec.SubSpec.identity counter)) hz
   obtain ⟨hrun, -, hext⟩ := mem_support_extractionGame
     (ambient := counter) (Out := fun _ => Nat) coinVerifier
-    (fun _ n => n) E stmt adv
+    coinReadWitness E stmt adv
     (OracleSpec.SubSpec.identity counter) hprogram
   have hacc := accepted_of_mem_support stmt adv hrun ht
-  obtain ⟨proveLog, verifyLog, hw⟩ := hext (by rw [ht]; exact Option.some_ne_none t)
+  obtain ⟨proveLog, verifyLog, hw⟩ := (hext t ht).2 out hout
   obtain ⟨n, hn⟩ := hE _ _ _ _ _ _ hw
   exact hbad _ hn hacc
 
@@ -834,14 +846,14 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness)
 example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
     (classicalStraightLine (ambient := counter) (Out := fun _ => Nat) coinInput.Witness
       coinVerifier coinOracle
-      (fun _ n => n) (OracleSpec.SubSpec.identity counter)
+      coinReadWitness (OracleSpec.SubSpec.identity counter)
       (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)
     coinLoggedExtractor 0 := by
   unfold coinModel Verifier.classicalModel classicalStraightLine
   rw [knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
   exact ⟨classicalStraightLine_marginal coinInput.Witness coinVerifier coinOracle
-    (fun _ n => n) coinLoggedExtractor stmt adv (OracleSpec.SubSpec.identity counter),
+    coinReadWitness coinLoggedExtractor stmt adv (OracleSpec.SubSpec.identity counter),
     le_refl _, fun _ =>
     (bad_eq_zero coinLoggedExtractor
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
@@ -850,14 +862,14 @@ example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
 example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
     (classicalTranscriptOnly (ambient := counter) (Out := fun _ => Nat) coinInput.Witness
       coinVerifier coinOracle
-      (fun _ n => n) (OracleSpec.SubSpec.identity counter)
+      coinReadWitness (OracleSpec.SubSpec.identity counter)
       (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)
     coinTranscriptExtractor 0 := by
   unfold coinModel Verifier.classicalModel classicalTranscriptOnly
   rw [knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
   exact ⟨classicalTranscriptOnly_marginal coinInput.Witness coinVerifier coinOracle
-    (fun _ n => n) coinTranscriptExtractor stmt adv (OracleSpec.SubSpec.identity counter),
+    coinReadWitness coinTranscriptExtractor stmt adv (OracleSpec.SubSpec.identity counter),
     le_refl _, fun _ =>
     (bad_eq_zero coinTranscriptExtractor.withLogs
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
@@ -879,7 +891,7 @@ def traceHandler (b : Bool) :
 
 run_cmd do
   let ((obs, extracted), trace, _) := (simulateQ (traceHandler true)
-    (extractionGame coinVerifier (fun _ n => n) coinLoggedExtractor false
+    (extractionGame coinVerifier coinReadWitness coinLoggedExtractor false
       countingProverWithCoins)).run
       ([], 0)
   unless trace == ["ambient", "challenge", "ambient", "ambient"] do
@@ -888,7 +900,7 @@ run_cmd do
       extracted.map (fun (w : Bool × Nat) => w) == some (true, 3) do
     throwError "the accepting branch lost the shared state or a participant log"
   let ((obs, extracted), _) := (simulateQ (traceHandler false)
-    (extractionGame coinVerifier (fun _ n => n) coinLoggedExtractor false
+    (extractionGame coinVerifier coinReadWitness coinLoggedExtractor false
       countingProverWithCoins)).run
       ([], 0)
   unless obs.2.2 == none && extracted.isNone do

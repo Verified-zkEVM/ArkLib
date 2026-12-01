@@ -457,10 +457,10 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     {readStatementI : ∀ tr, InnerO tr → OracleVerifier.Output InnerOut outputsI tr.path}
     {readWitnessO :
       ∀ obs : Outcome oracleSig s OuterO (OracleVerifier.Output OuterOut outputsO), ∀ t,
-      obs.2.2 = some t → (outputO (Transcript.path obs.1)).Witness t}
+      obs.2.2 = some t → Option ((outputO (Transcript.path obs.1)).Witness t)}
     {readWitnessI :
       ∀ obs : Outcome oracleSig s InnerO (OracleVerifier.Output InnerOut outputsI), ∀ t,
-      obs.2.2 = some t → (outputI (Transcript.path obs.1)).Witness t}
+      obs.2.2 = some t → Option ((outputI (Transcript.path obs.1)).Witness t)}
     {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
     {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
     (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI witnessO

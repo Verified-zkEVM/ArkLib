@@ -545,9 +545,9 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     {readStatementO : ∀ tr, OuterO tr → OuterStmtOut tr.path}
     {readStatementI : ∀ tr, InnerO tr → InnerStmtOut tr.path}
     {readWitnessO : ∀ obs : Outcome plainSig s OuterO OuterStmtOut, ∀ t,
-      obs.2.2 = some t → (outputO (Transcript.path obs.1)).Witness t}
+      obs.2.2 = some t → Option ((outputO (Transcript.path obs.1)).Witness t)}
     {readWitnessI : ∀ obs : Outcome plainSig s InnerO InnerStmtOut, ∀ t,
-      obs.2.2 = some t → (outputI (Transcript.path obs.1)).Witness t}
+      obs.2.2 = some t → Option ((outputI (Transcript.path obs.1)).Witness t)}
     {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
     {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
     (hlens : lens.IsComplete inputO inputI witnessO witnessI

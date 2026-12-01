@@ -95,7 +95,7 @@ example :
     let interface := (verifier F 1 2 D₂ ambient).classicalStraightLine
       (Out := fun _ => (Spec.StatementRound F 2 (Fin.last 2) ×
         (∀ i, Spec.OracleStatement F 2 1 i)) × Unit) (Wout := fun _ => Unit)
-      (fun _ => Unit) oracle (fun _ o => o.2)
+      (fun _ => Unit) oracle Interactive.Extractor.OutputReader.ofPair
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
     knowledgeSoundness _ (legacyRel (Spec.relationRound F 2 1 D₂ 0))
       ((legacyRel (Spec.relationRound F 2 1 D₂ (Fin.last 2))).const _)

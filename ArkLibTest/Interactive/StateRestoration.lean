@@ -4,9 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.Security.StateRestoration.Notions
+import ArkLib.Interactive.Security.StateRestoration.Plain
+import VCVio.OracleComp.FinRatPMF
 
-/-! Acceptance examples for query budgets and deterministic extraction. -/
+/-! Acceptance examples for query budgets, cached challenges and deterministic extraction. -/
 
 namespace Interactive.Tests.PlainSR
 
@@ -86,5 +87,35 @@ private def choosePath : SRProver emptySpec Unit branching (fun _ _ => Bool) := 
 
 example : IsQueryBoundP choosePath (fun q => q.isRight) 2 := by
   simp [choosePath]
+
+private instance : DecidableEq (ChallengeNode plainSig branching) := by
+  have : DecidableEq (Node branching) :=
+    inferInstanceAs (DecidableEq
+      (PUnit ⊕ ((msg : Bool) × (PUnit ⊕ ((_ : Unit) × (PUnit ⊕ ((_ : Unit) × PEmpty)))))))
+  infer_instance
+
+private instance (q : ChallengeNode plainSig branching) :
+    SampleableType (challengeSpec plainSig branching q) := by
+  obtain ⟨node, h⟩ := q
+  rcases node with ⟨⟩ | ⟨message, node⟩
+  · contradiction
+  · rcases node with ⟨⟩ | ⟨⟨⟩, node⟩
+    · exact (inferInstance : SampleableType Bool)
+    · rcases node with ⟨⟩ | ⟨_, node⟩
+      · exact (inferInstance : SampleableType Bool)
+      · nomatch node
+
+private def branchVerifier : Verifier emptySpec branching Unit (fun _ => Bool) where
+  decide _ _ view := pure view.1.2.1
+
+-- The two keys give independent draws. Completion reuses the answer at the selected key.
+run_cmd do
+  let world : StatefulOracle emptySpec := .ofStateless ⟨fun q => nomatch q⟩
+  let pairs := (fun obs => (obs.verdict, obs.proverOut)) <$>
+    experiment (world.prod (.cached _)) (srGame branchVerifier choosePath)
+  let distribution := simulateQ FinRatPMF.finRatImpl pairs
+  unless distribution.prob (some true, true) == 3 / 4 &&
+      distribution.prob (some false, false) == 1 / 4 do
+    throwError "expected two independent trials and the selected first challenge on verification"
 
 end Interactive.Tests.PlainSR
