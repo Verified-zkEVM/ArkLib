@@ -46,29 +46,6 @@ private theorem lookup_of_mem_nodup {κ : Type} {spec : OracleSpec κ} [Decidabl
     · have different : a.1 ≠ e.1 := fun h => fresh (h ▸ List.mem_map_of_mem he)
       simpa [different] using ih rest he
 
-private theorem completeWith_of_entries (s : Protocol) (tr : Transcript plainSig s)
-    (draw : (q : ChallengeNode plainSig s) → Option (challengeSpec plainSig s q))
-    (hits : ∀ e ∈ tr.challengeEntries, draw e.1 = some e.2) :
-    completeWith s tr.path draw = some (toPlainView s tr) := by
-  induction s using FreeM.rec with
-  | pure u => cases tr; rfl
-  | liftBind a rest ih =>
-    obtain ⟨x, tail⟩ := tr
-    cases a with
-    | message X =>
-      change Transcript plainSig (rest x) at tail
-      change PlainView.prepend x <$> completeWith (m := Option) _ tail.path _ = _
-      rw [ih _ tail _ (fun e he => hits _ (List.mem_map_of_mem he))]
-      rfl
-    | challenge C =>
-      change Transcript plainSig (rest ()) at tail
-      have root := hits _ (List.mem_cons_self ..)
-      change (rootDraw plainSig (.challenge C) rest draw rfl >>= _) = _
-      rw [show rootDraw plainSig (.challenge C) rest draw rfl = some x from root]
-      change PlainView.prepend x <$> completeWith (m := Option) _ tail.path _ = _
-      rw [ih _ tail _ (fun e he => hits _ (List.mem_cons_of_mem _ (List.mem_map_of_mem he)))]
-      rfl
-
 /-- Reading the completion entries in the compiled verifier log returns the original view. -/
 theorem FiatShamir.completeFromLog_verifierLog [DecidableEq S]
     [DecidableEq (ChallengeNode plainSig s)] (stmt : S) {path : Path s}
@@ -83,7 +60,7 @@ theorem FiatShamir.completeFromLog_verifierLog [DecidableEq S]
       toPlainView]
   change completeFromLog stmt tr.path (verifierLog stmt (toPlainView s tr) decision) = _
   rw [completeFromLog, complete, simulateQ_completeWith, hs]
-  apply completeWith_of_entries
+  apply (completeWith_eq_some_iff s tr.path _ (toPlainView s tr)).mpr
   intro e he
   simp only [keyByStatement, simulateQ_spec_query, QueryCache.toPartialImpl_apply]
   apply lookup_of_mem_nodup log _ (key e) (List.mem_map_of_mem he)

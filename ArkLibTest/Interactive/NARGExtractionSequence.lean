@@ -14,7 +14,8 @@ import VCVio.OracleComp.FinRatPMF
 
 Both decisions set a register to true. The first extractor reads the register and the second
 clears it. Each extractor succeeds immediately after its own decision. Running the second
-extractor before the first makes the first extractor fail.
+extractor before the first makes the first extractor fail. Both relations are always true,
+so a constant extractor succeeds on the composite.
 
 In the fresh-bit test both extractors are deterministic and make no queries. A valid middle
 witness must equal the first verifier's fresh bit. The prover commits its witness before that
@@ -160,9 +161,11 @@ example (Q : ℕ) : NARG.Verifier.proofKnowledgeSoundnessWith V world counts R Q
 example (Q : ℕ) : NARG.Verifier.proofKnowledgeSoundnessWith V world counts R Q clearBit 0 :=
   component clearBit (fun _ _ _ => rfl) Q
 
--- Both input and middle promises are total, and the adversary makes zero queries.
-example : ¬ NARG.Verifier.proofKnowledgeSoundnessWith (NARG.Verifier.seq V V) world counts
-    R 0 extractBoth 0 := by
+/-- A zero-query adversary defeats the proposed extractor sequence. A constant extractor succeeds
+on this composite because both witness relations are always true. -/
+private theorem sharedRegister_sequence_fails :
+    ¬ NARG.Verifier.proofKnowledgeSoundnessWith (NARG.Verifier.seq V V) world counts
+      R 0 extractBoth 0 := by
   let a : AdaptiveProver spec Unit (Protocol.narg (Unit × Unit)) (fun _ => Unit) :=
     ⟨Unit, pure ((), ()), fun _ _ => pure ⟨((), ()), pure ()⟩⟩
   let x : Chosen (Unit × Unit) := ((), ⟨((), ()), ()⟩)

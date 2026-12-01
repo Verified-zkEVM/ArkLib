@@ -167,29 +167,52 @@ def complete {S : Type} {s : Protocol} (stmt : S) (path : Path s) :
     OracleComp (keyedChallengeSpec S s) (PlainView s path) :=
   completeWith s path (keyByStatement stmt)
 
-private theorem completeWith_entries_of_some (s : Protocol) (path : Path s)
+/-- Partial completion returns a view exactly when every challenge in the view matches its draw. -/
+theorem completeWith_eq_some_iff (s : Protocol) (path : Path s)
     (draw : (q : ChallengeNode plainSig s) → Option (challengeSpec plainSig s q))
-    (view : PlainView s path) (h : completeWith s path draw = some view) :
-    ∀ e ∈ view.1.challengeEntries, draw e.1 = some e.2 := by
-  induction s using FreeM.rec with
-  | pure _ => intro e he; cases he
-  | liftBind a rest ih =>
-    obtain ⟨branch, path⟩ := path
-    cases a with
-    | message X =>
-      obtain ⟨tail, ht, rfl⟩ := Option.map_eq_some_iff.mp h
-      intro e he
-      obtain ⟨entry, hm, rfl⟩ := List.mem_map.mp he
-      exact ih branch path _ tail ht entry hm
-    | challenge C =>
-      cases branch
-      obtain ⟨x, hx, hm⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨tail, ht, rfl⟩ := Option.map_eq_some_iff.mp hm
-      intro e he
-      rcases List.mem_cons.mp he with rfl | he
-      · exact hx
-      · obtain ⟨entry, hm, rfl⟩ := List.mem_map.mp he
-        exact ih () path _ tail ht entry hm
+    (view : PlainView s path) :
+    completeWith s path draw = some view ↔ ∀ e ∈ view.1.challengeEntries, draw e.1 = some e.2 := by
+  constructor
+  · intro h
+    induction s using FreeM.rec with
+    | pure _ => intro e he; cases he
+    | liftBind a rest ih =>
+      obtain ⟨branch, path⟩ := path
+      cases a with
+      | message X =>
+        obtain ⟨tail, ht, rfl⟩ := Option.map_eq_some_iff.mp h
+        intro e he
+        obtain ⟨entry, hm, rfl⟩ := List.mem_map.mp he
+        exact ih branch path _ tail ht entry hm
+      | challenge C =>
+        cases branch
+        obtain ⟨x, hx, hm⟩ := Option.bind_eq_some_iff.mp h
+        obtain ⟨tail, ht, rfl⟩ := Option.map_eq_some_iff.mp hm
+        intro e he
+        rcases List.mem_cons.mp he with rfl | he
+        · exact hx
+        · obtain ⟨entry, hm, rfl⟩ := List.mem_map.mp he
+          exact ih () path _ tail ht entry hm
+  · obtain ⟨tr, rfl⟩ := view
+    intro hits
+    induction s using FreeM.rec with
+    | pure u => cases tr; rfl
+    | liftBind a rest ih =>
+      obtain ⟨x, tail⟩ := tr
+      cases a with
+      | message X =>
+        change Transcript plainSig (rest x) at tail
+        change PlainView.prepend x <$> completeWith (m := Option) _ tail.path _ = _
+        rw [ih _ _ tail (fun e he => hits _ (List.mem_map_of_mem he))]
+        rfl
+      | challenge C =>
+        change Transcript plainSig (rest ()) at tail
+        have root := hits _ (List.mem_cons_self ..)
+        change (rootDraw plainSig (.challenge C) rest draw rfl >>= _) = _
+        rw [show rootDraw plainSig (.challenge C) rest draw rfl = some x from root]
+        change PlainView.prepend x <$> completeWith (m := Option) _ tail.path _ = _
+        rw [ih _ _ tail (fun e he => hits _ (List.mem_cons_of_mem _ (List.mem_map_of_mem he)))]
+        rfl
 
 /-- Completion records each challenge answer at its keyed position in the final cache. -/
 theorem complete_cache_hits {S : Type} {s : Protocol} [DecidableEq S]
@@ -202,7 +225,7 @@ theorem complete_cache_hits {S : Type} {s : Protocol} [DecidableEq S]
     so _ hz
   rw [complete, simulateQ_completeWith] at hp
   simpa only [keyByStatement, simulateQ_spec_query, QueryCache.toPartialImpl_apply] using
-    completeWith_entries_of_some s path _ z.1 hp
+    (completeWith_eq_some_iff s path _ z.1).mp hp
 
 /-- Completion uses only the challenge oracle and preserves the world state. -/
 theorem StatefulOracle.runStage_complete {ι S : Type} {s : Protocol}
