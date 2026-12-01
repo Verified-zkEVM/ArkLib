@@ -308,7 +308,7 @@ def evenProver (stmt : ℕ) (data : noOracles.Data) (_ : Unit) :
 theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) :
     (StageChain.Provers.stage evenVerifier evenProver).runOutcome stmt data () =
       pure ⟨⟨⟩, ⟨(stmt + 2, data), ()⟩, some (stmt + 2, data)⟩ := by
-  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideWith]
+  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
   simp only [TwoParty.Lens.run, Prover.simulate]
   erw [Interaction.TwoParty.Lens.runWith_pure
     (m := OracleComp (unifSpec + (coin + challengeSpec oracleSig zero)))]

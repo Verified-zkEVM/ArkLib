@@ -11,8 +11,8 @@ public import VCVio.EvalDist.DiscreteTVDist
 /-!
 # Statistical honest-verifier zero knowledge
 
-The simulator receives the input statement and samples the path and public transcript of one
-honest interaction. Both distributions include all runs up to the verifier's decision.
+The honest experiment returns the path and public transcript before the verifier decides.
+The simulator samples a view from the input statement alone.
 -/
 
 @[expose] public section

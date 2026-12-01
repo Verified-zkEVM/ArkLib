@@ -535,7 +535,7 @@ theorem OracleReduction.appendBoundaryRun_eq
           (Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw
   simp only [OracleReduction.appendBoundaryRun, OracleReduction.runOutcome,
-    OracleVerifier.runWithCoins_eq_decideWith, OracleVerifier.runOnAccept,
+    OracleVerifier.runWithCoins_eq_decideOn, OracleVerifier.runOnAccept,
     simulateQ_bind, simulateQ_pure, bind_assoc, simulateQ_run_simulate_sampler,
     stageQueries_prover, stageQueries_challenge, stageQueries_verifier,
     LawfulMonad.pure_bind]
