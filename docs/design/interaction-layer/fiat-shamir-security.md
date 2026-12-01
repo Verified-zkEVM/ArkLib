@@ -265,6 +265,30 @@ structure SRExtractor (W) (S) (s) (WitIn) where
 
 Every notion takes a world oracle and a budget, and has a fixed-statement corollary.
 
+### Names: proofs and arguments
+
+`Interactive.Proof` and `Interactive.OracleProof` keep their names. In the literature, "proof"
+and "argument" name the same syntax under two soundness notions: a proof is sound against every
+prover, and an argument is sound against a bounded class of provers, for example provers that run
+in polynomial time or make at most `t` oracle queries. In this layer the type is the syntax (an
+honest prover and a verifier that accepts or rejects) and the adversary class is a parameter of
+the notion. One `Proof` value is therefore an interactive proof under `Verifier.soundness` with the
+classical model, and an interactive argument under soundness with a `QueryBudget`. Naming the type
+`Argument` would put a security property into the syntax, and the same value would need two names.
+
+The names follow the standard terms where those already fix the adversary class:
+
+- **IOP** (`OracleProof`): IOP soundness is information-theoretic, so "proof" is the standard term.
+- **NARG** (`NARG.Verifier` on `Protocol.narg`): a non-interactive protocol in the random-oracle
+  model can be sound only against provers with a query bound, so "argument" is the standard term.
+- **Fiat–Shamir and BCS** turn proofs into arguments. Their soundness theorems take an SR or
+  round-by-round soundness hypothesis on a proof and conclude soundness against query-bounded
+  provers.
+
+The module docstrings of `Reduction.lean` and `Oracle/Reduction.lean` should say this in an
+implementation note. The legacy directory `OracleReduction/InteractiveProof/` keeps its name and
+retires with the legacy layer.
+
 ### NARGs as one-message protocols
 
 A NARG is the protocol with one prover message, the proof:
