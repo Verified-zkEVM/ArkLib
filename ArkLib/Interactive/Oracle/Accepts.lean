@@ -12,23 +12,39 @@ public import ArkLib.Interactive.Oracle.Reassociation
 # What an oracle verifier accepts
 
 This file records the statement that an oracle verifier accepts, so that a later stage's output
-map can read it. This is what composing two verifiers with statement-dependent output maps needs.
+map can read it.
+
+When two oracle verifiers are appended, the composed verifier needs one output map, and the
+suffix's output map depends on the intermediate statement that the prefix accepted
+(`OracleVerifier.OutputCompatibility`). An output map sees the input statement, the path, the
+view and the input oracles, but not that intermediate statement. It must therefore recompute it,
+and it can do so only by querying the input oracles. `OracleVerifier.Accepts V` supplies such a
+recomputation for `V`: a query program `outQ` together with its value `out` on given oracle data,
+and a proof that every statement the decision of `V` can accept is that value.
 
 ## Main definitions
 
-* `OracleVerifier.Accepts V`: the statement that `V` accepts, as a function of the input and as a
-  query program on the path bundle, with the law that ties the two and a proof that every accepted
-  statement is that value.
+* `OracleVerifier.Accepts V`: the accepted statement as a value `out` and as a query program
+  `outQ`, with the law that answering `outQ` from the data gives `out`, and the proof that every
+  accepted statement is `out`.
+* `OracleVerifier.Accepts.ofDecide`: transfer to a verifier with the same decision.
 * `OracleVerifier.Accepts.claim`: the accepted claim on a full transcript.
 * `OracleVerifier.Accepts.lift`: transfer along `OracleVerifier.liftContext`.
 * `OracleMap.bind`: run a query program, then the oracle map that its value selects.
 * `OracleVerifier.OutputCompatibility.ofQueried`: the output-map certificate of an appended
-  verifier whose suffix output maps read the prefix's accepted statement.
+  verifier, built from a query program for the prefix's accepted statement. Its output map
+  computes that statement with `OracleMap.bind` and continues with the suffix's output map.
 
 ## Main statements
 
 * `OracleVerifier.Accepts.eq_claim`: every statement the decision accepts is `claim`.
 * `OracleMap.simulate_bind_route`: simulating `OracleMap.bind` through a route.
+
+## Implementation notes
+
+The value `out` states `accepted` without running a program, and the program `outQ` builds the
+output map. The law ties the two, so the certificate's agreement condition holds by rewriting
+with `accepted`.
 -/
 
 @[expose] public section

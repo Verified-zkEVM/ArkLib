@@ -15,27 +15,45 @@ This file bundles a `StageChain` with its compatibility evidence and the stateme
 accepts, and builds such chains from stages, so that a protocol written as a chain needs no
 hand-written compatibility certificate.
 
+A `StageChain` composes stages by appending their verifiers, and each boundary needs an
+`OracleVerifier.OutputCompatibility` certificate. A `StageChain.Composed` carries these
+certificates and an `OracleVerifier.Accepts` record for the whole chain. `cons` builds the
+certificate of a new first stage from the stage's own `Accepts` record
+(`OutputCompatibility.ofQueried`) and the record of the composed chain from both, so the evidence
+grows with the chain.
+
 ## Main definitions
 
 * `StageChain.Composed`: a stage chain with its `Compatibility` and its `OracleVerifier.Accepts`.
-* `StageChain.Composed.nil`, `StageChain.Composed.cons`: the empty chain, and a first stage before
-  a composed chain at each of its paths. `cons` uses `OutputCompatibility.ofQueried`, so later
-  output maps may read the first stage's accepted statement.
-* `StageChain.Composed.consFree`: `cons` for stages whose output maps do not read the statement.
-  A query to its output oracles makes one query instead of rerunning every earlier
-  accepted-statement program.
-* `StageChain.Composed.lift`: a composed chain lifted through an oracle statement lens, followed
-  by a composed chain at each path.
+* `StageChain.Composed.nil`, `StageChain.Composed.cons`: the empty chain, which accepts its input
+  statement, and a first stage before a composed chain at each of its paths.
+* `StageChain.Composed.consFree`, `StageChain.Composed.Free`: `cons` for stages whose output maps
+  do not read the statement, and the evidence that a chain is of this kind.
+* `StageChain.Composed.lift`: a composed chain lifted through an oracle statement lens
+  (`OracleVerifier.liftContext`), followed by a composed chain at each path.
 * `StageChain.Composed.iterate n seg tail`: `n` chain segments before `tail`.
 * `StageChain.UniformStage`, `StageChain.Composed.ofFinThen`: `iterate` where each segment is one
   stage.
-* `OracleStatementLens.virtual`: a lens whose inner oracles may depend on the outer statement.
 
 ## Main statements
 
 * `StageChain.Composed.iterate_zero`, `StageChain.Composed.iterate_succ`: unfolding `iterate`.
 * `StageChain.Composed.ofFinThen_Out`, `StageChain.Composed.ofFinThen_outputs`: `n` uniform
   stages before a tail with a constant output type have that output type, at symbolic `n`.
+
+## Implementation notes
+
+Through `cons`, a query to the composite output oracles first runs the accepted-statement program
+of every earlier stage, since each boundary recomputes its intermediate statement. `consFree`
+uses `OutputCompatibility.ofStatementFree` instead, and a query then costs one query. Use it for
+stages whose output maps ignore the statement.
+
+`iterate` indexes statements and bundles by the `n + 1` boundaries, as `S : Fin (n + 1) → Type`.
+Segment `i` turns a chain from boundary `i.succ` into a chain from boundary `i.castSucc`, so the
+chain is built from the tail backwards, and a segment may itself be several stages.
+
+The output type of `ofFinThen n st tail` is not definitionally the tail's at symbolic `n`. A lens
+that lifts such a chain casts along `ofFinThen_Out` and `ofFinThen_outputs`.
 -/
 
 @[expose] public section
@@ -294,16 +312,5 @@ theorem ofFinThen_outputs : (n : ℕ) → {S : Fin (n + 1) → Type} →
       htail (Path.split _ _ p).2
 
 end StageChain.Composed
-
-/-- A lens whose input map is a statement-dependent oracle map `virt` (a virtual oracle). It keeps
-the outer input oracles as the outputs, and pairs the outer statement with the inner output
-statement. -/
-def OracleStatementLens.virtual {s : OracleProtocol} {S Si : Type} {T : Path s → Type}
-    {Bo Bi : OracleBundle} {outsI : Path s → OracleBundle} (proj : S → Si)
-    (virt : S → OracleMap Bo Bi) :
-    OracleStatementLens s S Si (fun p => S × T p) T Bo Bi (fun _ => Bo) outsI where
-  stmt := ⟨proj, fun x _ t => (x, t)⟩
-  projOracle := virt
-  liftOracle _ _ := OracleMap.fst _ _
 
 end Interactive

@@ -12,15 +12,21 @@ public import ArkLib.Interactive.Security.Composition.Completeness
 # Completeness of stage chains
 
 This file proves a stage chain complete from the completeness of each stage, by induction on the
-chain with `OracleReduction.append_completeness` at every boundary. The error is the first stage's
-error plus the largest error after it.
+chain with `OracleReduction.append_completeness` at every boundary.
+
+A chain's reduction is the nested append of its stages, so the induction step is one application
+of `OracleReduction.append_completeness`: the first stage is the prefix and the rest of the chain
+at each prefix path is the suffix. The step needs the two hypotheses of that theorem at every
+boundary. Its `hglue` holds by construction here, since each stage's prover hands its output
+witness to the next stage unchanged. Its `hreorder` is collected as `Reorders`.
 
 ## Main definitions
 
 * `StageChain.Provers c Win Wfin`: an honest prover, a starting relation and an error for each
-  stage of the chain `c`, with a constant witness type at each boundary.
+  stage of the chain `c`.
 * `StageChain.Provers.reduction`: the chain as one oracle reduction.
-* `StageChain.Provers.error`: the error of the chain.
+* `StageChain.Provers.error`: the error of the chain, the first stage's error plus the largest
+  error of the rest of the chain over the first stage's paths.
 * `StageChain.Provers.Complete`: every stage is complete from every start state.
 * `StageChain.Provers.Reorders`: the hypothesis `hreorder` of `OracleReduction.append_completeness`
   at every boundary.
@@ -36,8 +42,21 @@ error plus the largest error after it.
   same, with `Reorders` discharged for a stateless ambient implementation or for `PureDecisions`.
 * `StageChain.Provers.reduction_cons`: the chain's reduction is the nested
   `OracleReduction.append` of its stages.
+* `StageChain.Provers.complete_cons`, `StageChain.Provers.error_cons`: unfolding `Complete` and
+  `error` at a chain that is not syntactically a `cons`.
 * `StageChain.Provers.iterate_induction`: induction over `iterate` at symbolic length.
-* `OracleReduction.completeness_mono`: completeness with a larger error.
+
+## Implementation notes
+
+The error takes a supremum because the stages after the first may differ from one prefix path to
+another, and the composed bound must hold on every path.
+
+Each stage must be complete from every start state, since it runs from whatever ambient state the
+earlier stages left.
+
+The witness type is fixed at each boundary: a stage's prover takes a witness of type `Win` and
+hands over one of type `Wmid` for every path. Stages whose output witness type depends on the
+path or on the intermediate statement are not covered yet.
 -/
 
 @[expose] public section
@@ -52,30 +71,7 @@ variable {ι σ : Type} {ambient : OracleSpec.{0, 0} ι}
 
 /-! ### Completeness with a larger error -/
 
-/-- Completeness of an oracle reduction with error `ε` gives completeness with any larger error. -/
-theorem OracleReduction.completeness_mono {s : OracleProtocol} {S : Type} {T : Path s → Type}
-    {inputs : OracleBundle} {W : S × inputs.Data → Type} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
-    {R : OracleReduction ambient s S inputs W T outputs Out} {init : ProbComp σ}
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
-    {challenges : QueryImpl (challengeSpec oracleSig s) ProbComp}
-    {input : PromiseRelation (S × inputs.Data)}
-    {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
-    {readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path}
-    {readWitness : ∀ obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs), ∀ t,
-      obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t}
-    {witness : ∀ stmt, input.Witness stmt → W stmt} {ε ε' : ℝ≥0∞}
-    (h : R.completeness init impl challenges input output readStatement readWitness witness ε)
-    (hε : ε ≤ ε') :
-    R.completeness init impl challenges input output readStatement readWitness witness ε' :=
-  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
-
 /-! ### Provers for the stages of a chain -/
-
-/-- A relation with the witness type `W` at every statement and the trivial promise. -/
-abbrev PromiseRelation.ofRel {S W : Type} (rel : S → W → Prop) : PromiseRelation S where
-  Witness _ := W
-  rel := rel
 
 /-- **Provers for a stage chain**, parallel to its stages. A stage carries the relation it starts
 from, with witnesses of type `Win`, an honest prover that hands over its output claim with a
