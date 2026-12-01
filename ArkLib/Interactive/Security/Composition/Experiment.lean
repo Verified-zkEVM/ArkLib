@@ -13,7 +13,8 @@ public import ArkLib.Interactive.Security.Model
 
 The composition theorems for soundness and completeness both cut a run of an appended protocol
 at the boundary between the prefix and the suffix, and compare each half with a standalone run.
-This file holds the tools they share.
+Both stages use the slot order coins, world, then challenges. The verifier's oracle embedding
+uses the world slot. This file holds the tools the two proofs share.
 
 ## Main definitions
 
@@ -44,7 +45,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM OracleComp
+open PFunctor FreeM OracleComp OracleSpec
 
 /-! ## The experiment split at a bind -/
 
@@ -53,19 +54,19 @@ section stages
 variable {ι κ α β : Type} {spec : OracleSpec ι} {other : OracleSpec κ}
 
 /-- Draw the oracle's initial state and return both the stage result and its final state. -/
-def experimentWithState (oracle : StatefulOracle spec) (program : OracleComp spec α) :
+def experimentWithState (oracle : StatefulOracle spec) (program : OracleComp (unifSpec + spec) α) :
     ProbComp (α × oracle.State) :=
   oracle.init >>= (oracle.runStage program).run
 
 /-- Run a stage from a specified oracle state and return its result. -/
 def experimentResume (oracle : StatefulOracle spec) (state : oracle.State)
-    (program : OracleComp spec α) : ProbComp α :=
+    (program : OracleComp (unifSpec + spec) α) : ProbComp α :=
   (oracle.runStage program).run' state
 
 /-- Routing queries preserves the result and final state of the initialized experiment. -/
 theorem experimentWithState_simulateQ (oracle : StatefulOracle spec)
-    (routing : QueryImpl other (OracleComp spec)) (program : OracleComp other α) :
-    experimentWithState oracle (simulateQ routing program) =
+    (routing : QueryImpl other (OracleComp spec)) (program : OracleComp (unifSpec + other) α) :
+    experimentWithState oracle (simulateQ routing.routeWithCoins program) =
       experimentWithState (oracle.route routing) program := by
   simp only [experimentWithState, StatefulOracle.runStage_simulateQ]
   rfl
@@ -73,16 +74,16 @@ theorem experimentWithState_simulateQ (oracle : StatefulOracle spec)
 /-- Resuming a routed program gives the same result as starting its routed oracle at that state. -/
 theorem experimentResume_simulateQ (oracle : StatefulOracle spec)
     (routing : QueryImpl other (OracleComp spec)) (state : oracle.State)
-    (program : OracleComp other α) :
-    experimentResume oracle state (simulateQ routing program) =
+    (program : OracleComp (unifSpec + other) α) :
+    experimentResume oracle state (simulateQ routing.routeWithCoins program) =
       experiment { oracle.route routing with init := pure state } program := by
   simp only [experimentResume, StatefulOracle.runStage_simulateQ, experiment,
     StatefulOracle.runGame]
   rfl
 
 /-- Running two programs in sequence carries the oracle state from the first to the second. -/
-theorem experiment_bind (oracle : StatefulOracle spec) (first : OracleComp spec α)
-    (next : α → OracleComp spec β) :
+theorem experiment_bind (oracle : StatefulOracle spec) (first : OracleComp (unifSpec + spec) α)
+    (next : α → OracleComp (unifSpec + spec) β) :
     oracle.runStage (first >>= next) =
       (oracle.runStage first >>= fun x => oracle.runStage (next x)) :=
   simulateQ_bind _ _ _
@@ -96,19 +97,19 @@ theorem StatefulOracle.runGame_bind (oracle : StatefulOracle spec)
 
 /-- Project the result from a stage run that also returns its final oracle state. -/
 theorem StatefulOracle.experiment_eq_map_runStage (oracle : StatefulOracle spec)
-    (program : OracleComp spec α) :
+    (program : OracleComp (unifSpec + spec) α) :
     experiment oracle program = Prod.fst <$> (oracle.init >>= (oracle.runStage program).run) := by
   simp only [experiment, runGame, StateT.run'_eq, _root_.map_bind]
 
 /-- Run a mapped stage from a given state and map its result. -/
 theorem StatefulOracle.runStage_map (oracle : StatefulOracle spec) (f : α → β)
-    (program : OracleComp spec α) (state : oracle.State) :
+    (program : OracleComp (unifSpec + spec) α) (state : oracle.State) :
     (oracle.runStage (f <$> program)).run' state = f <$> (oracle.runStage program).run' state := by
   simp only [runStage, simulateQ_map, StateT.run'_eq, StateT.run_map, Functor.map_map]
 
 /-- A stage followed by a pure return maps the result of that stage. -/
 theorem StatefulOracle.runStage_bind_pure (oracle : StatefulOracle spec) (f : α → β)
-    (program : OracleComp spec α) (state : oracle.State) :
+    (program : OracleComp (unifSpec + spec) α) (state : oracle.State) :
     (oracle.runStage (program >>= fun x => pure (f x))).run' state =
       f <$> (oracle.runStage program).run' state := by
   rw [show (program >>= fun x => pure (f x)) = f <$> program from
@@ -118,12 +119,49 @@ theorem StatefulOracle.runStage_bind_pure (oracle : StatefulOracle spec) (f : α
 /-- A stage starting at a product state with a stateless second component is the experiment
 whose ambient oracle starts at the first component. -/
 theorem StatefulOracle.runStage_prod_ofStateless (world : StatefulOracle spec)
-    (ch : QueryImpl other ProbComp) (program : OracleComp (spec + other) α)
+    (ch : QueryImpl other ProbComp) (program : OracleComp (unifSpec + (spec + other)) α)
     (state : (world.prod (.ofStateless ch)).State) :
     ((world.prod (.ofStateless ch)).runStage program).run' state =
       experiment (({ world with init := pure state.1 }).prod (.ofStateless ch)) program := by
   rcases state with ⟨state, ⟨⟩⟩
   simp only [experiment, runGame, prod, ofStateless, LawfulMonad.pure_bind]
+  rfl
+
+/-- Present the private coin handler in the leading slot of an ordinary oracle interface. -/
+@[reducible]
+def StatefulOracle.withCoins (oracle : StatefulOracle spec) : StatefulOracle (unifSpec + spec) where
+  State := oracle.State
+  init := oracle.init
+  impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
+
+/-- Reassociating the three program slots commutes with combining the coin and world handlers. -/
+theorem StatefulOracle.runStage_reassocRight (world : StatefulOracle spec)
+    (answers : QueryImpl other ProbComp) (program : OracleComp ((unifSpec + spec) + other) α) :
+    (world.prod (.ofStateless answers)).runStage
+      (simulateQ QueryImpl.reassocRight program) =
+    (world.withCoins.prod (.ofStateless answers)).runStage (liftComp program _) := by
+  rw [runStage_liftComp, runStage]
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro ((coin | query) | challenge)
+  · simp only [QueryImpl.reassocRight, QueryImpl.mk_apply, simulateQ_spec_query]
+    apply StateT.ext
+    rintro ⟨s, u⟩
+    change (liftM (QueryImpl.id' unifSpec coin) :
+      StateT (world.State × PUnit) ProbComp _).run (s, u) = _
+    simp [StatefulOracle.withCoins, StatefulOracle.prod, QueryImpl.parallelStateT,
+      Functor.map_map]
+    rfl
+  · simp only [QueryImpl.reassocRight, QueryImpl.mk_apply, simulateQ_spec_query]
+    rfl
+  · simp only [QueryImpl.reassocRight, QueryImpl.mk_apply, simulateQ_spec_query]
+    rfl
+
+/-- Experiments agree when a program reassociates coins, world and challenge queries. -/
+theorem experiment_reassocRight (world : StatefulOracle spec)
+    (answers : QueryImpl other ProbComp) (program : OracleComp ((unifSpec + spec) + other) α) :
+    experiment (world.prod (.ofStateless answers)) (simulateQ QueryImpl.reassocRight program) =
+    experiment (world.withCoins.prod (.ofStateless answers)) (liftComp program _) := by
+  rw [experiment, StatefulOracle.runStage_reassocRight]
   rfl
 
 end stages
@@ -162,13 +200,13 @@ variable {l : PFunctor.Lens P rolePoly0} {s₁ : FreeM P Unit} {s₂ : Path s₁
 theorem simulateQ_prefixQueries (world : StatefulOracle ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
     (t : (ambient + challengeSpec l s₁).Domain) :
-    (world.prod (.ofStateless ch)).runStage (prefixQueries l s₁ s₂ t) =
+    (world.prod (.ofStateless ch)).runStage (liftComp (prefixQueries l s₁ s₂ t) _) =
       (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).impl t := by
   rcases t with q | c
-  · simp only [StatefulOracle.runStage, prefixQueries, QueryImpl.add_apply_inl,
+  · simp only [StatefulOracle.runStage_liftComp, prefixQueries, QueryImpl.add_apply_inl,
       QueryImpl.restrictLeft, QueryImpl.id'_apply, simulateQ_spec_query]
     rfl
-  · simp only [StatefulOracle.runStage, prefixQueries, QueryImpl.add_apply_inr]
+  · simp only [StatefulOracle.runStage_liftComp, prefixQueries, QueryImpl.add_apply_inr]
     refine (prefixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
       (m' := StateT (world.State × PUnit) ProbComp)
       (fun x => simulateQ (world.prod (.ofStateless ch)).impl x) s₁ s₂
@@ -183,13 +221,13 @@ theorem simulateQ_prefixQueries (world : StatefulOracle ambient)
 theorem simulateQ_suffixQueries (world : StatefulOracle ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
     (t : (ambient + challengeSpec l (s₂ p)).Domain) :
-    (world.prod (.ofStateless ch)).runStage (suffixQueries l s₁ s₂ p t) =
+    (world.prod (.ofStateless ch)).runStage (liftComp (suffixQueries l s₁ s₂ p t) _) =
       (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).impl t := by
   rcases t with q | c
-  · simp only [StatefulOracle.runStage, suffixQueries, QueryImpl.add_apply_inl,
+  · simp only [StatefulOracle.runStage_liftComp, suffixQueries, QueryImpl.add_apply_inl,
       QueryImpl.restrictLeft, QueryImpl.id'_apply, simulateQ_spec_query]
     rfl
-  · simp only [StatefulOracle.runStage, suffixQueries, QueryImpl.add_apply_inr]
+  · simp only [StatefulOracle.runStage_liftComp, suffixQueries, QueryImpl.add_apply_inr]
     refine (suffixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
       (m' := StateT (world.State × PUnit) ProbComp)
       (fun x => simulateQ (world.prod (.ofStateless ch)).impl x) s₁ s₂
@@ -204,17 +242,24 @@ theorem simulateQ_suffixQueries (world : StatefulOracle ambient)
 theorem runStage_prefixQueries (world : StatefulOracle ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
     (program : OracleComp (ambient + challengeSpec l s₁) α) :
-    (world.prod (.ofStateless ch)).runStage (simulateQ (prefixQueries l s₁ s₂) program) =
-      (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).runStage program :=
-  QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_prefixQueries world ch) program
+    (world.prod (.ofStateless ch)).runStage
+        (liftComp (simulateQ (prefixQueries l s₁ s₂) program) _) =
+      (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).runStage (liftComp program _) := by
+  simp only [StatefulOracle.runStage_liftComp]
+  exact QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => by
+    simpa only [StatefulOracle.runStage_liftComp] using simulateQ_prefixQueries world ch q) program
 
 /-- The suffix stage under the appended oracle runs with the restricted challenge draws. -/
 theorem runStage_suffixQueries (world : StatefulOracle ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
     (program : OracleComp (ambient + challengeSpec l (s₂ p)) α) :
-    (world.prod (.ofStateless ch)).runStage (simulateQ (suffixQueries l s₁ s₂ p) program) =
-      (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).runStage program :=
-  QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_suffixQueries world ch p) program
+    (world.prod (.ofStateless ch)).runStage
+        (liftComp (simulateQ (suffixQueries l s₁ s₂ p) program) _) =
+      (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).runStage (liftComp program _) := by
+  simp only [StatefulOracle.runStage_liftComp]
+  exact QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => by
+    simpa only [StatefulOracle.runStage_liftComp] using simulateQ_suffixQueries world ch p q)
+    program
 
 /-- Sending ambient queries to the left summand is `liftComp`. This is `liftComp_def` with the
 lift written as a query to the left summand, the form that unfolding `prefixQueries` and

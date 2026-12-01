@@ -177,8 +177,12 @@ theorem innerVerifier_soundness
   intro Out stmt _ hlang prover
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
-  obtain ⟨v, msgs, hv, -⟩ := innerVerifier.compatible_of_mem_support_run _ _ prover
-    (support_experiment_subset _ _ hobs) ht
+  let verifier := innerVerifier.liftWorld (ambient := unifSpec + noAmbient)
+  let run := verifier.run stmt.1 stmt.2 prover
+  have hstage := support_experiment_subset oracle (simulateQ QueryImpl.reassocRight run) hobs
+  have hrun := support_simulateQ_subset QueryImpl.reassocRight run hstage
+  obtain ⟨v, msgs, hv, -⟩ :=
+    (verifier.compatible_of_mem_support_run _ _ prover hrun ht).of_liftWorld_coins
   have hfalse : stmt.2 ⟨⟩ true = false := by
     simpa [innerInput, PromiseRelation.language, Relation.language] using hlang
   revert v msgs

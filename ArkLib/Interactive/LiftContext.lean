@@ -477,6 +477,28 @@ theorem Verifier.validAcceptance_liftContext
   · rintro ⟨state, t, final, hmem, ht⟩
     exact ⟨state, _, final, ⟨⟨some t, final⟩, hmem, rfl, rfl⟩, ht⟩
 
+/-- The verifier's context lens acts on the same decision after embedding it beside coins. -/
+private theorem Verifier.liftContext_liftWorld_coins
+    (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
+    (V : Verifier ambient s InnerIn InnerOut) :
+    (V.liftContext lens).liftWorld (ambient := unifSpec + ambient) =
+      (V.liftWorld (ambient := unifSpec + ambient)).liftContext lens := by
+  unfold Verifier.liftWorld Verifier.liftContext
+  congr 1
+  funext stmt path view
+  apply OptionT.ext
+  simp only [OptionT.run_mk, OptionT.run_map, liftComp_map]
+
+/-- A verdict reachable through the world embedding is compatible with the original verifier. -/
+theorem Verifier.Compatible.of_liftWorld_coins
+    {V : Verifier ambient s InnerIn InnerOut} {stmt path t}
+    (h : (V.liftWorld (ambient := unifSpec + ambient)).Compatible stmt path t) :
+    V.Compatible stmt path t := by
+  obtain ⟨view, hv⟩ := h
+  refine ⟨view, ?_⟩
+  change some t ∈ support (liftComp (V.decide stmt path view).run (unifSpec + ambient)) at hv
+  exact mem_support_of_mem_support_liftComp _ _ _ hv
+
 /-- Soundness lifts along a sound statement lens, at the same error. -/
 theorem Verifier.liftContext_soundness
     (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
@@ -493,14 +515,19 @@ theorem Verifier.liftContext_soundness
   intro Out stmt hadm hlang p
   obtain ⟨hadmI, hlangI⟩ := hlens.proj_sound stmt hadm hlang
   refine le_trans ?_ (h Out (lens.proj stmt) hadmI hlangI p)
-  rw [Verifier.liftContext_run]
+  rw [Verifier.liftContext_liftWorld_coins, Verifier.liftContext_run]
   dsimp only
-  rw [experiment_map]
+  rw [simulateQ_map, experiment_map]
   refine prEvent_map_le_of_support _ _ _ _ fun obs hobs => ?_
   rintro ⟨t, ht, hout⟩
   obtain ⟨t', ht', rfl⟩ := Option.map_eq_some_iff.mp ht
   refine ⟨t', ht', hlens.lift_sound stmt _ t' hadm hlang ?_ hout⟩
-  exact V.compatible_of_mem_support_run _ p (support_experiment_subset _ _ hobs) ht'
+  let V' := V.liftWorld (ambient := unifSpec + ambient)
+  have hstage := support_experiment_subset oracle
+    (simulateQ QueryImpl.reassocRight (V'.run (lens.proj stmt) p)) hobs
+  have hrun := support_simulateQ_subset QueryImpl.reassocRight (V'.run (lens.proj stmt) p) hstage
+  have hc := V'.compatible_of_mem_support_run (lens.proj stmt) p hrun ht'
+  exact Verifier.Compatible.of_liftWorld_coins (V := V) hc
 
 /-- Completeness lifts along a complete context lens, at the same error. With `ε = 0` this is
 the transfer of perfect completeness. -/
@@ -535,11 +562,11 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
   obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
   have hI := h.2 _ w' hrel'
   change 1 - ε ≤ 𝒟[experiment oracle
-    ((R.liftContext lens).runOutcome stmt (witnessO stmt w))] _
+    (liftComp ((R.liftContext lens).runOutcome stmt (witnessO stmt w)) _)] _
   change 1 - ε ≤ 𝒟[experiment oracle
-    (R.runOutcome (lens.stmt.proj stmt) (witnessI _ w'))] _ at hI
+    (liftComp (R.runOutcome (lens.stmt.proj stmt) (witnessI _ w')) _)] _ at hI
   rw [hw'] at hI
-  rw [Reduction.liftContext_runOutcome, experiment_map]
+  rw [Reduction.liftContext_runOutcome, liftComp_map, experiment_map]
   rw [← prEvent_eq_evalDist_of_discrete] at hI ⊢
   refine le_trans hI (prEvent_le_map_of_support _ _ _ _ fun obs hobs hhon => ?_)
   obtain ⟨tr, o, verdict⟩ := obs
@@ -549,7 +576,8 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     exact absurd ht (by simp [OutputJudgement.ofOutcome])
   | some t =>
     exact hlens.lift_complete stmt w hrel tr o t
-      (R.verifier.compatible_of_mem_support_run _ _ (support_experiment_subset _ _ hobs) rfl)
+      (R.verifier.compatible_of_mem_support_run _ _
+        (mem_support_of_mem_support_liftComp _ _ _ (support_experiment_subset _ _ hobs)) rfl)
       hhon
 
 /-- Round-by-round soundness lifts along a sound statement lens, with the same draw and

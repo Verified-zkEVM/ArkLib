@@ -722,10 +722,11 @@ theorem append_soundness_of_pure_decide
     (hpure : ∀ p v, ∃ r, (V₁.decide stmt p v).run = pure r)
     (hprefix : Pr{let o ← (experiment
       (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
-      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧ middle.language t] ≤ ε₁)
+      (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
+        o.2.2 = some t ∧ middle.language t] ≤ ε₁)
     (hadmissible : Pr{let o ← (experiment
       (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
-      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧
+      (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
@@ -736,7 +737,7 @@ theorem append_soundness_of_pure_decide
         middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ← (experiment (world.prod (.ofStateless challenges))
-      ((V₁.append V₂).run stmt prover))}[
+      (liftComp ((V₁.append V₂).run stmt prover) _))}[
       ∃ u, obs.2.2 = some u ∧ output.language u] ≤ ε₁ + δ + ε₂ :=
   Verifier.append_soundness_of_standalone V₁ V₂ world challenges middle output stmt prover
     ε₁ δ ε₂ (Verifier.boundaryDecidedRun_eq_of_pure V₁ V₂ stmt prover hpure ▸ .refl _) hprefix
@@ -754,12 +755,12 @@ theorem append_soundness_of_stateless
     (hprefix : Pr{let o ← (experiment
       ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
         (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
-      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
+      (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         o.2.2 = some t ∧ middle.language t] ≤ ε₁)
     (hadmissible : Pr{let o ← (experiment
       ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
         (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
-      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
+      (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
@@ -771,7 +772,7 @@ theorem append_soundness_of_stateless
     Pr{let obs ← (experiment
       ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
         (.ofStateless challenges))
-      ((V₁.append V₂).run stmt prover))}[∃ u, obs.2.2 = some u ∧ output.language u] ≤
+      (liftComp ((V₁.append V₂).run stmt prover) _))}[∃ u, obs.2.2 = some u ∧ output.language u] ≤
         ε₁ + δ + ε₂ :=
   Verifier.append_soundness_of_standalone V₁ V₂ ⟨_, init, g.liftTarget (StateT σ ProbComp)⟩
     challenges middle output stmt prover

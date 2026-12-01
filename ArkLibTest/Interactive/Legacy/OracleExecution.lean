@@ -130,9 +130,10 @@ example (stmt wit : Nat) (oStmt : ∀ i, InStmt i) :
 example (world : StatefulOracle []ₒ)
     (chImpl : QueryImpl [twoWay.Challenge]ₒ ProbComp) (stmt wit : Nat) :
     experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
-        (oracleFinalize <$> (embedOracleVerifier sumVerifier).run stmt five
-          (embedOracleProver sumReduction.prover stmt five wit)) =ᵈ
-      experiment (world.prod (.ofStateless chImpl)) (sumReduction.run stmt five wit).run :=
+        (liftComp (oracleFinalize <$> (embedOracleVerifier sumVerifier).run stmt five
+          (embedOracleProver sumReduction.prover stmt five wit)) _) =ᵈ
+      experiment (world.prod (.ofStateless chImpl))
+        (liftComp (sumReduction.run stmt five wit).run _) :=
   experiment_oracleFinalize_run_evalDistEq world chImpl sumReduction stmt five wit
 
 /-! ### Concrete runs -/
@@ -209,7 +210,8 @@ example : copyOutputs (simulateQ (legacyAnswers true) (copyReduction.run 2 five 
 
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
     (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
-    (h : sumVerifier.soundness world.init world.impl langIn langOut ε)
+    (h : (sumVerifier.toVerifier.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
+      world.init world.withCoins.impl langIn langOut ε)
     (Out : Transcript oracleSig (oracleProtocol twoWay) → Type) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay) Out

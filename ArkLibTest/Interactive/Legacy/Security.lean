@@ -34,12 +34,12 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
 /-- A cheating prover written directly in the interaction layer: it sends `42`, answers the
 challenge `true` with `7`, and claims an unrelated output `true`. It is not the embedding of any
 honest legacy prover. -/
-def cheat : Interactive.Prover plainSig []ₒ (protocol twoWay) (fun _ => Bool) :=
+def cheat : Interactive.Prover plainSig (unifSpec + []ₒ) (protocol twoWay) (fun _ => Bool) :=
   pure ⟨(42 : Nat), pure fun (b : Bool) => pure ⟨(bif b then 7 else 0 : Nat), pure true⟩⟩
 
 /-- The legacy prover translated from the cheating prover, after its outputs are replaced by
 the fixed output statement `0` and the trivial witness. -/
-def cheatLegacy : _root_.Prover []ₒ Nat PUnit Nat PUnit twoWay :=
+def cheatLegacy : _root_.Prover (unifSpec + []ₒ) Nat PUnit Nat PUnit twoWay :=
   translate (Strategy.mapOutput (fun _ _ => ((0, ⟨⟩) : Nat × PUnit)) cheat)
 
 /-- Embedding the translation gives back the cheating prover with its outputs replaced. -/
@@ -51,16 +51,24 @@ example (stmt : Nat) :
 def cheatOutputs (r : LegacyResult twoWay Nat PUnit) : Option (Nat × Nat × Nat) :=
   r.map fun x => (show Nat from x.1.1 0, show Nat from x.1.1 2, x.2)
 
+private def coinAnswers : QueryImpl unifSpec Id := ⟨fun _ => 0⟩
+
+private def legacyAnswersWithCoins (b : Bool) :
+    QueryImpl ((unifSpec + []ₒ) + [twoWay.Challenge]ₒ) Id :=
+  QueryImpl.add (coinAnswers + (legacyAnswers b).restrictLeft) (legacyAnswers b).restrictRight
+
 /-- The translated cheating prover sends the same messages in the legacy layer: the verifier
 accepts with challenge `true` and outputs `2 + 7`. -/
-example : cheatOutputs (simulateQ (legacyAnswers true)
-    ((⟨cheatLegacy, lastIfTrue⟩ : _root_.Reduction []ₒ Nat PUnit Nat PUnit twoWay).run 2
+example : cheatOutputs (simulateQ (legacyAnswersWithCoins true)
+    ((⟨cheatLegacy, lastIfTrue.liftOracles⟩ :
+      _root_.Reduction (unifSpec + []ₒ) Nat PUnit Nat PUnit twoWay).run 2
       ⟨⟩).run) = some (42, 7, 9) := by
   decide
 
 /-- With challenge `false`, the verifier rejects. -/
-example : cheatOutputs (simulateQ (legacyAnswers false)
-    ((⟨cheatLegacy, lastIfTrue⟩ : _root_.Reduction []ₒ Nat PUnit Nat PUnit twoWay).run 2
+example : cheatOutputs (simulateQ (legacyAnswersWithCoins false)
+    ((⟨cheatLegacy, lastIfTrue.liftOracles⟩ :
+      _root_.Reduction (unifSpec + []ₒ) Nat PUnit Nat PUnit twoWay).run 2
       ⟨⟩).run) = none := by
   decide
 
@@ -68,12 +76,13 @@ example : cheatOutputs (simulateQ (legacyAnswers false)
 interaction-layer prover, through the soundness transfer. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
     (langIn langOut : Set Nat) (ε : ℝ≥0)
-    (h : lastIfTrue.soundness world.init world.impl langIn langOut ε)
+    (h : (lastIfTrue.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
+      world.init world.withCoins.impl langIn langOut ε)
     (stmt : Nat) (hstmt : stmt ∉ langIn) :
     letI : MeasurableSpace
       (Outcome plainSig (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
     𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        ((embedVerifier lastIfTrue).run stmt cheat)]
+        ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
       {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε := by
   have hs := (soundness_iff world lastIfTrue langIn langOut ε).mpr h
   rw [Interactive.Verifier.soundness_iff] at hs
@@ -86,14 +95,15 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
     (h : (embedVerifier lastIfTrue).soundness
       (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
       (legacyLang langIn) ((legacyLang langOut).const _) ε) :
-    lastIfTrue.soundness world.init world.impl langIn langOut ε :=
+    (lastIfTrue.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
+      world.init world.withCoins.impl langIn langOut ε :=
   (soundness_iff world lastIfTrue langIn langOut ε).mp h
 
 /-! ### Knowledge soundness -/
 
 /-- A cheating prover with outputs: it sends `42`, answers the challenge `true` with `7`, and
 outputs the statement `0` with the witness `5`. -/
-def cheatK : Interactive.Prover plainSig []ₒ (protocol twoWay) (fun _ => Nat × Nat) :=
+def cheatK : Interactive.Prover plainSig (unifSpec + []ₒ) (protocol twoWay) (fun _ => Nat × Nat) :=
   pure ⟨(42 : Nat), pure fun (b : Bool) =>
     pure ⟨(bif b then 7 else 0 : Nat), pure ((0, 5) : Nat × Nat)⟩⟩
 
@@ -102,7 +112,7 @@ example (stmt : Nat) : embedProver (translate cheatK) stmt ⟨⟩ = cheatK :=
   embedProver_translate cheatK stmt
 
 /-- A legacy extractor that returns the first message. -/
-def firstMessage : _root_.Extractor.Straightline []ₒ Nat Nat Nat twoWay :=
+def firstMessage : _root_.Extractor.StraightlineWithCoins []ₒ Nat Nat Nat twoWay :=
   fun _ _ tr _ _ => pure (show Nat from tr 0)
 
 def extractionOutputs
@@ -113,13 +123,13 @@ def extractionOutputs
 
 /-- In the interaction-layer extraction game, the lifted extractor reads the first message off
 the decoded transcript after acceptance. -/
-example : extractionOutputs (simulateQ (coreAnswers true)
+example : extractionOutputs (simulateQ (coinAnswers + coreAnswers true)
     (extractionGame (embedVerifier lastIfTrue) (fun _ o => o.2) (liftExtractor firstMessage) 2
       cheatK)) = (some 9, some 42) := by
   decide
 
 /-- After rejection, the extractor does not run. -/
-example : extractionOutputs (simulateQ (coreAnswers false)
+example : extractionOutputs (simulateQ (coinAnswers + coreAnswers false)
     (extractionGame (embedVerifier lastIfTrue) (fun _ o => o.2) (liftExtractor firstMessage) 2
       cheatK)) = (none, none) := by
   decide
@@ -133,7 +143,8 @@ example : liftExtractor (lowerExtractor (liftExtractor firstMessage)) =
 event of the cheating interaction-layer prover, through the knowledge-soundness transfer. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
     (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0)
-    (h : lastIfTrue.knowledgeSoundnessWith world.init world.impl relIn relOut firstMessage ε)
+    (h : (lastIfTrue.liftOracles (targetSpec := unifSpec + []ₒ)).knowledgeSoundnessWith
+      world.init world.withCoins.impl relIn relOut (combinedExtractor firstMessage) ε)
     (stmt : Nat) :
     letI : MeasurableSpace
       (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
@@ -154,20 +165,22 @@ def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
   letI : MeasurableSpace
     (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
   letI : MeasurableSpace Nat := ⊤
-  knowledgeSoundness
-    ((embedVerifier lastIfTrue).classicalModel
-      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
-    (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)
-    (classicalStraightLine (fun _ => Nat) (embedVerifier lastIfTrue)
-      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-      (fun _ o => o.2)) ε
+  let oracle := world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))
+  let interface := classicalStraightLine (Out := fun _ => Nat × Nat) (Wout := fun _ => Nat)
+    (fun _ => Nat) (embedVerifier lastIfTrue) oracle (fun _ o => o.2)
+    (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
+  knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
+    (knowledgeJudgement relOut) interface ε
 
 /-- Interaction-layer knowledge soundness of the embedded verifier gives legacy knowledge
 soundness, and conversely. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp)) (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0) :
     coreKnowledge inferInstance ⟨_, init, impl⟩ relIn relOut ε ↔
-      lastIfTrue.knowledgeSoundness init impl relIn relOut ε :=
+      ∃ E : _root_.Extractor.StraightlineWithCoins []ₒ Nat Nat Nat twoWay,
+        (lastIfTrue.liftOracles (targetSpec := unifSpec + []ₒ)).knowledgeSoundnessWith
+          init ((⟨Unit, init, impl⟩ : StatefulOracle []ₒ).withCoins.impl)
+          relIn relOut (combinedExtractor E) ε :=
   knowledgeSoundness_iff ⟨_, init, impl⟩ lastIfTrue relIn relOut ε
 
 /-! ### Round-by-round soundness and knowledge soundness -/

@@ -15,6 +15,9 @@ A verifier or extractor that acts partway through a run may query only the oracl
 so far. This file names those messages at a partial transcript and shows how they relate to the
 oracle messages of the completed run.
 
+Logged runs use the coin, world and challenge slots in that order. The verifier's world
+embedding routes its declared ambient queries. The log of each move keeps only public queries.
+
 A prover oracle can be queried only after the prover has sent its oracle message. At a partial
 transcript, the sent oracle messages are the oracle messages that the moves already made contain.
 Each sent oracle message has a node name: the node of the protocol where it was sent. The node
@@ -552,12 +555,13 @@ theorem runWithQueriesByMove_before_le {ι : Type} {S : Type} {ambient : OracleS
     {outputs : Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (input : inputs.Data)
-    (prover : Prover oracleSig ambient s Out) {r : QueriesByMove V Out}
+    (prover : Prover oracleSig (unifSpec + ambient) s Out) {r : QueriesByMove V Out}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
     (entry : QueriesAt ambient s) (hp : entry ∈ r.withDecision) :
     Nonempty (PartialTranscript.Le entry.before
       (PartialTranscript.ofTranscript s r.outcome.1)) := by
   simp only [runWithQueriesByMove, executeWith, _root_.map_bind, LawfulApplicative.map_pure,
+    bind_map_left,
     mem_support_bind_iff, mem_support_pure_iff] at hr
   obtain ⟨entries, hi, decision, _, heq⟩ := hr
   subst r
@@ -565,7 +569,8 @@ theorem runWithQueriesByMove_before_le {ι : Type} {S : Type} {ambient : OracleS
   rcases hp with hp | rfl
   · obtain ⟨raw, hraw, heq⟩ := List.mem_map.mp hp
     subst entry
-    exact PartialTranscript.runLoggingMoves_before_le s _ _ hi raw hraw
+    obtain ⟨original, hmem, rfl⟩ := List.mem_map.mp hraw
+    exact PartialTranscript.runLoggingMoves_before_le s _ _ hi original hmem
   · exact ⟨PartialTranscript.Le.refl _⟩
 
 /-- An oracle message sent before an entry of the run is still sent at the decision. -/
@@ -574,7 +579,7 @@ theorem isSent_at_decision {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {outputs : Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (input : inputs.Data)
-    (prover : Prover oracleSig ambient s Out) {r : QueriesByMove V Out}
+    (prover : Prover oracleSig (unifSpec + ambient) s Out) {r : QueriesByMove V Out}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
     (entry : QueriesAt ambient s) (hp : entry ∈ r.withDecision) {n : Node s}
     (sent : entry.before.IsSent n) : r.decision.before.IsSent n := by
@@ -588,12 +593,13 @@ theorem runWithAmbientQueriesByMove_before_le {ι : Type} {S : Type} {ambient : 
     {outputs : Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (input : inputs.Data)
-    (prover : Prover oracleSig ambient s Out) {r : AmbientQueriesByMove V Out}
+    (prover : Prover oracleSig (unifSpec + ambient) s Out) {r : AmbientQueriesByMove V Out}
     (hr : r ∈ support (V.runWithAmbientQueriesByMove stmt input prover))
     (entry : QueriesAt ambient s) (hp : entry ∈ r.withDecision) :
     Nonempty (PartialTranscript.Le entry.before
       (PartialTranscript.ofTranscript s r.outcome.1)) := by
   simp only [runWithAmbientQueriesByMove, executeWith, _root_.map_bind, LawfulApplicative.map_pure,
+    bind_map_left,
     mem_support_bind_iff, mem_support_pure_iff] at hr
   obtain ⟨entries, hi, decision, _, heq⟩ := hr
   subst r
@@ -601,7 +607,8 @@ theorem runWithAmbientQueriesByMove_before_le {ι : Type} {S : Type} {ambient : 
   rcases hp with hp | rfl
   · obtain ⟨raw, hraw, heq⟩ := List.mem_map.mp hp
     subst entry
-    exact PartialTranscript.runLoggingMoves_before_le s _ _ hi raw hraw
+    obtain ⟨original, hmem, rfl⟩ := List.mem_map.mp hraw
+    exact PartialTranscript.runLoggingMoves_before_le s _ _ hi original hmem
   · exact ⟨PartialTranscript.Le.refl _⟩
 
 end OracleVerifier

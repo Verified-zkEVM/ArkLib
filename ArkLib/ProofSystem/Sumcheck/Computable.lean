@@ -44,7 +44,9 @@ whose evaluation queries are answered by Horner evaluation, and at CompPoly mult
   statement. Full-run completeness takes a stateful ambient handler and a separate `ProbComp`
   challenge handler indexed by challenge node.
   `Computable.soundness` specializes `interval_soundness` through `full_run_interval` and keeps
-  its original sum error. Challenge implementations move between carriers by
+  its original sum error. The experiment answers private coins, ambient world queries and
+  challenges in that order. The verifier's embedding routes its queries to the world.
+  Challenge implementations move between carriers by
   `Interpreted.transportDraw`, which keeps uniform sampling.
 * The bound is the per-round agreement bound with the final evaluation check of
   [Thaler2023], Proposition 4.1, for the protocol of [LFKN92]. The CompPoly results transport
@@ -135,8 +137,10 @@ theorem experiment_renameQueries {ι α : Type} {ambient : OracleSpec ι} (k : �
     (challenges : QueryImpl (challengeSpec oracleSig (protocolOn R M' eval' k)) ProbComp)
     (program : OracleComp (ambient + challengeSpec oracleSig (protocolOn R M eval k)) α) :
     experiment (world.prod (.ofStateless challenges))
-      (simulateQ (renameQueries ambient k) program) =
-      experiment (world.prod (.ofStateless ⟨Interpreted.transportDraw k challenges⟩)) program := by
+      (liftComp (simulateQ (renameQueries (M' := M') (eval' := eval') ambient k) program) _) =
+      experiment (world.prod
+        (.ofStateless ⟨Interpreted.transportDraw (M := M) (evaluate := eval) k challenges⟩))
+        (liftComp program _) := by
   simp only [experiment_prod_ofStateless]
   refine bind_congr fun st => congrArg (StateT.run' · st) ?_
   refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun t => ?_) program
@@ -644,7 +648,7 @@ theorem perfectCompleteness
   apply (OracleComp.evalDist_apply_setOf_eq_one_iff_forall_mem_support _ _).mpr
   intro obs hobs
   exact support_completeness D ambient x.1 x.2 hx obs
-    (support_experiment_subset oracle _ hobs)
+    (mem_support_of_mem_support_liftComp _ _ _ (support_experiment_subset oracle _ hobs))
 
 end Completeness
 
@@ -757,7 +761,7 @@ theorem interval_perfectCompleteness
   apply prEvent_eq_one_of_forall_mem_support
   intro obs hobs
   exact interval_support_completeness D ambient start count bound stmt data htrue obs
-    (support_experiment_subset oracle _ hobs)
+    (mem_support_of_mem_support_liftComp _ _ _ (support_experiment_subset oracle _ hobs))
 
 /-- The measure of valid honest interval acceptance is one for every bounded endpoint. -/
 theorem interval_measureCompleteness
@@ -817,7 +821,7 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
     (mapOutcome (toMessage R deg) count (Out' := Out') (fun tr o => ⟨tr, o⟩)
       (interpretInput R deg n) <$>
         (intervalVerifier D ambient start count finish.le).run stmt data P)
-  rw [he, hch, experiment_map, prEvent_map] at hb
+  rw [← liftComp_eq_liftM, he, hch, liftComp_map, experiment_map, prEvent_map] at hb
   refine le_trans (prEvent_mono _ _ _ fun obs hobs => ?_) hb
   obtain ⟨v, hv, hrel⟩ := hobs
   refine ⟨(v.1, interpretInput R deg n v.2), ?_, ?_⟩
@@ -899,6 +903,31 @@ section FullRunBridge
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R]
   {deg n d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
 
+private theorem run_liftWorld_coins (stmt : Spec.StatementRound R n 0)
+    (data : ∀ _ : Unit, Input R deg n)
+    {Out : Transcript oracleSig (protocol R deg n) → Type}
+    (P : Prover oracleSig (unifSpec + ambient) (protocol R deg n) Out) :
+    ((verifier R deg n D ambient).liftWorld (ambient := unifSpec + ambient)).run stmt data P =
+      (verifier R deg n D (unifSpec + ambient)).run stmt data P := by
+  rw [OracleVerifier.run_eq_decideWith, OracleVerifier.run_eq_decideWith]
+  refine bind_congr fun result => ?_
+  obtain ⟨tr, out, ⟨⟩⟩ := result
+  dsimp only
+  rw [OracleVerifier.decideWith_liftWorld_coins]
+  have hold := simulateQ_decideOn D (inputFamily R deg n) (evaluate_eq R deg)
+    (QueryImpl.id' ambient) stmt data tr
+  have hnew := simulateQ_decideOn D (inputFamily R deg n) (evaluate_eq R deg)
+    (QueryImpl.id' (unifSpec + ambient)) stmt data tr
+  rw [← OracleVerifier.simulateQ_decideWith, simulateQ_id'] at hold hnew
+  change (verifier R deg n D ambient).decideWith stmt _ _ _ = _ at hold
+  change (verifier R deg n D (unifSpec + ambient)).decideWith stmt _ _ _ = _ at hnew
+  have hv := (legacyVerdict_map_ofSpec D ambient stmt (polyTranscript (toMessage R deg) n tr)).trans
+    (legacyVerdict_map_ofSpec D (unifSpec + ambient) stmt
+      (polyTranscript (toMessage R deg) n tr)).symm
+  have he := Option.map_injective RoundStatement.ofSpec_injective hv
+  simp only [hold, hnew, he, liftComp_pure, simulateQ_pure]
+  rfl
+
 /-- The full CompPoly run is the interaction-layer zero-start interval after converting its verdict.
 Every private output, prover effect and original computational input is retained: the equality
 keeps the transcript and private output directly and converts only the verdict's statement. It
@@ -975,9 +1004,12 @@ theorem soundness [Fintype R] [IsDomain R] :
     change (stmt, interpretInput R deg n data) ∈ (Spec.relationRound R n deg D 0).language
     apply (Set.mem_language_iff _ _).mpr
     exact ⟨(), (indexedRelation_embedding D 0 stmt _).mp h⟩
-  have hC := interval_soundness (⇑D) ambient world 0 n (by omega)
+  have hC := interval_soundness (⇑D) (unifSpec + ambient) world.withCoins 0 n (by omega)
     (RoundStatement.ofSpec stmt) data P hfalse
-  rw [← full_run_interval D ambient stmt data P, experiment_map, prEvent_map] at hC
+  rw [← full_run_interval D (unifSpec + ambient) stmt data P, ← liftComp_eq_liftM,
+    liftComp_map, experiment_map, prEvent_map] at hC
+  rw [OracleVerifier.runWithCoins_eq_reassocRight _ stmt data P (SubSpec.identity ambient),
+    OracleVerifier.liftWorld_self, run_liftWorld_coins, experiment_reassocRight]
   have herror : (n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) =
       ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx,
         (deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by

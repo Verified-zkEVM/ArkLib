@@ -68,9 +68,9 @@ with the data of the output oracles.
 ## Implementation notes
 
 `OracleVerifier.executeWith` takes an interpretation of the interaction and one of the decision,
-each of which may also return a trace. `run` uses the plain interpretations, and the logged runs
-(`OracleVerifier.runWithLog`, `OracleVerifier.runWithQueriesByMove`) use logging ones. All of
-them therefore run the interaction and the decision in the same way.
+each of which may also return a trace. The interpretations choose the monad of the run.
+Classical games put private coins first, then the world and challenges. They embed the verifier's
+ambient queries into the world. Both the plain and logged runners use `executeWith`.
 -/
 
 @[expose] public section
@@ -293,16 +293,14 @@ Reading the oracle messages directly would bypass the decision's queries. -/
 def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type} {m : Type → Type} [Monad m]
+    {Out : Transcript oracleSig s → Type} {m m' : Type → Type} [Monad m] [Monad m']
     {ITrace : Type} {DTrace : Path s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (interpret : {A : Type} → m A →
-      OracleComp (ambient + challengeSpec oracleSig s) (A × ITrace))
+    (interpret : {A : Type} → m A → m' (A × ITrace))
     (prover : Focal oracleSig m s Out) (coins : Counterpart oracleSig m s (fun _ => PUnit))
     (decision : (p : Path s) → View s p → (pathBundle inputs s p).Data →
-      OracleComp (ambient + challengeSpec oracleSig s) (Option (T p) × DTrace p)) :
-    OracleComp (ambient + challengeSpec oracleSig s)
-      ((obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) ×
+      m' (Option (T p) × DTrace p)) :
+    m' ((obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) ×
         ITrace × DTrace (Transcript.path obs.1)) := do
   let ⟨⟨tr, out, _⟩, trace⟩ ← interpret (Interaction.TwoParty.Lens.run s prover coins)
   let p := Transcript.path tr

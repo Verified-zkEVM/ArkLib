@@ -331,7 +331,8 @@ theorem even_completeness (oracle : StatefulOracle (coin + challengeSpec oracleS
   · simp
   · intro obs hobs
     have hobs := support_experiment_subset _ _ hobs
-    simp only [support_pure, Set.mem_singleton_iff] at hobs
+    simp only [← OracleComp.liftComp_eq_liftM, OracleComp.liftComp_pure,
+      support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨(stmt.1 + 2, stmt.2), rfl, rfl, show (stmt.1 + 2) % 2 = 0 by omega⟩
 

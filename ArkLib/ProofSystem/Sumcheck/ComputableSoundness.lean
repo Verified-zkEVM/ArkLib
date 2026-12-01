@@ -61,7 +61,7 @@ theorem interval_closed_execute [SampleableType R] (D : Fin d → R)
       world.runGame (Interpreted.execute (liftM ($ᵗ R) : StateT world.State ProbComp R)
         (intervalCheck D) IntervalClaim.finish count (intervalInitial start count bound stmt) data
         (Prover.simulate world.impl prover)) := by
-  rw [← experiment_map, intervalVerifier_run]
+  rw [← liftComp_eq_liftM, ← experiment_map, ← liftComp_map, intervalVerifier_run]
   rw [experiment_prod_ofStateless, indexedDraw_eq_interpreted, StatefulOracle.runGame]
   have h := Interpreted.execute_eq_verifier
     (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r) ambient
@@ -139,10 +139,10 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
       ∃ t, result.2 = some t ∧ indexedRelation D _ t.1 (t.2 ())] ≤
         ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   rw [executeExperiment_eq_intervalVerifier, prEvent_map]
-  have h := ((intervalVerifier R deg n D ambient start count finish.le).soundness_iff_soundnessUsing
+  have h := ((intervalVerifier R deg n D ambient start count finish.le).soundnessUsing_of_soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count) _).mp
+      (intervalOutputRelation D ⟨count + start, by omega⟩ count) _)
         (intervalVerifier_soundness D ambient world start count finish)
   have bound := h (fun _ => Out) (stmt, data) trivial
     (by simpa [intervalInputRelation, PromiseRelation.language, Relation.language] using hfalse)

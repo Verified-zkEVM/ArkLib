@@ -436,7 +436,8 @@ theorem budget_value :
 /-- The closed game has knowledge error at most `2 * (1/8) + (1/8 + 1/16) = 7/16` for the two-query
 adversary. -/
 theorem actual_nonuniform_game_bound :
-    Pr{let result ← (experiment (.cached _) (closedVerificationGame verifier adversary))}[
+    Pr{let result ← (experiment (.cached _)
+        (closedVerificationGame verifier adversary).liftCompRight)}[
       True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 7 / 16 := by
@@ -459,7 +460,8 @@ theorem coinAdversary_queryBound (coin : Bool) : IsTotalQueryBound (coinAdversar
 -- can fail, the closed game keeps the error `7/16`.
 example (coins : OptionT ProbComp Bool) :
     Pr{let result ← (coins >>= fun coin => OptionT.lift
-        (experiment (.cached _) (closedVerificationGame verifier (coinAdversary coin))))}[
+        (experiment (.cached _)
+            (closedVerificationGame verifier (coinAdversary coin)).liftCompRight))}[
       True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 7 / 16 := by
@@ -685,7 +687,8 @@ example (z : Stmt) (tr : Transcript oracleSig (protocol rounds)) (w : Nat) :
 -- Row 31 (StateRestorationBudget L482): the packaged measured theorem gives the closed-game bound
 -- and a complete-path instruction bound from the local stage budgets.
 example :
-    Pr{let result ← (experiment (.cached _) (closedVerificationGame verifier adversary))}[
+    Pr{let result ← (experiment (.cached _)
+        (closedVerificationGame verifier adversary).liftCompRight)}[
       True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
       ¬ Rin result.1 (measured.extractAlong result.1 result.2.1 result.2.2.2)] ≤
@@ -700,7 +703,8 @@ example :
 -- Row 32 (StateRestorationBudget L502): the same state function has the closed-game bound `7/16`
 -- and extraction cost at most two, with the event stated on the composed program's run.
 example :
-    Pr{let result ← (experiment (.cached _) (closedVerificationGame verifier adversary))}[
+    Pr{let result ← (experiment (.cached _)
+        (closedVerificationGame verifier adversary).liftCompRight)}[
       True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
       ¬ Rin result.1 ((stages.programAlong result.1 result.2.1).program.run result.2.2.2)] ≤
@@ -730,7 +734,8 @@ abbrev convertedProgram (z : Stmt) (tr : Transcript oracleSig (protocol rounds))
 /-- The full contract on the fixture: the closed game has error `7/16` for the failure of the
 composite program, which returns the extraction at `w + 1` and costs at most three additions. -/
 theorem converted_game_bound :
-    Pr{let result ← (experiment (.cached _) (closedVerificationGame verifier adversary))}[
+    Pr{let result ← (experiment (.cached _)
+        (closedVerificationGame verifier adversary).liftCompRight)}[
       True ∧ (∃ claim, result.2.2.1 = some claim ∧ shiftedRout result.1 result.2.1 claim
         result.2.2.2) ∧
       ¬ Rin result.1 ((convertedProgram result.1 result.2.1).program.run result.2.2.2)] ≤
@@ -777,7 +782,7 @@ end Measured
 
 /-- The adaptive adversary's error is bounded by its query budget and the per-round errors. -/
 example :
-    Pr{let r ← (experiment (.cached _) (restoredExecution rounds adversary))}[
+    Pr{let r ← (experiment (.cached _) (restoredExecution rounds adversary).liftCompRight)}[
       True ∧ valid r.1 r.2.1 r.2.2 ∧ ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1 r.2.2)] ≤
       2 * Finset.univ.sup errors + ∑ j, errors j :=
   restoredExecution_knowledge_soundness_nonuniform knowledge errors
@@ -893,17 +898,17 @@ def game (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
 
 /-- The dependent game retains the sharper error seven sixteenths and the original adversary. -/
 theorem actual_nonuniform_game_bound (b : Bool) :
-    Pr{let r ← (experiment (.cached _) (game b))}[
+    Pr{let r ← (experiment (.cached _) (game b).liftCompRight)}[
       True ∧ (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 7 / 16 := by
   have h := StateRestoration.stateRestoration_oracle_knowledge_soundness_nonuniform
     (suffixVerifier b) (relation b) knowledge (fun _ _ w => w) (closedOutputLaw b)
     errors bounded adversary 2 queryBound
-  erw [closedVerificationGame_eq, experiment_map, prEvent_map] at h
+  erw [closedVerificationGame_eq, liftCompRight, liftComp_map, experiment_map, prEvent_map] at h
   calc
     _ ≤ 2 * Finset.univ.sup errors + ∑ j, errors j := by
-      erw [game, experiment_map, prEvent_map]
+      erw [game, liftCompRight, liftComp_map, experiment_map, prEvent_map]
       simp only [relation, Nat.cast_ofNat] at h
       apply le_trans (le_of_eq ?_) h
       congr 1
@@ -999,7 +1004,7 @@ theorem game_eval_run (b : Bool) (table : Table Stmt Unit rounds) :
 
 /-- The packaged measured theorem applies to the full dependent-output game and exact programs. -/
 theorem measured_game_bound (b : Bool) :
-    Pr{let r ← (experiment (.cached _) (game b))}[
+    Pr{let r ← (experiment (.cached _) (game b).liftCompRight)}[
       True ∧ (∃ claim, r.2.2.1 = some claim ∧ r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 (measured.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤
       2 * Finset.univ.sup errors + ∑ j, errors j ∧
@@ -1012,8 +1017,8 @@ theorem measured_game_bound (b : Bool) :
     (fun z _ => stages_protocolBudgetAtMost z) adversary 2 queryBound
   constructor
   · have hp := h.1
-    erw [closedVerificationGame_eq, experiment_map, prEvent_map] at hp
-    erw [game, experiment_map, prEvent_map]
+    erw [closedVerificationGame_eq, liftCompRight, liftComp_map, experiment_map, prEvent_map] at hp
+    erw [game, liftCompRight, liftComp_map, experiment_map, prEvent_map]
     simp only [relation, Nat.cast_ofNat] at hp
     apply le_trans (le_of_eq ?_) hp
     congr 1
@@ -1021,7 +1026,7 @@ theorem measured_game_bound (b : Bool) :
 
 /-- The game event uses the actual measured program's result, retaining cost two and error 7/16. -/
 theorem program_run_game_bound (b : Bool) :
-    Pr{let r ← (experiment (.cached _) (game b))}[
+    Pr{let r ← (experiment (.cached _) (game b).liftCompRight)}[
       True ∧ (∃ claim, r.2.2.1 = some claim ∧ r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 ((stages.programAlong r.1 r.2.1.2).program.run r.2.2.2)] ≤ 7 / 16 ∧
     ∀ z tr, (stages.programAlong z tr).program.CostAtMost 2 := by

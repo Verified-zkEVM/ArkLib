@@ -36,7 +36,7 @@ example :
       (judgement F 2 3 D₂)
       (fun x _ => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3)))
-        ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2))])
+        (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2)) _)])
       (fun _ _ => evalDist_apply_univ_le_one _) 0 :=
   perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩
 
@@ -46,7 +46,7 @@ example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement 
     letI : MeasurableSpace (HonestOutcome F 1 2) := ⊤
     1 ≤ 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2)))
-      ((verifier F 1 2 D₂ ambient).run stmt oStmt (honestProver D₂ stmt oStmt))]
+      (liftComp ((verifier F 1 2 D₂ ambient).run stmt oStmt (honestProver D₂ stmt oStmt)) _)]
         {obs | (judgement F 1 2 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 2) := ⊤
   exact le_of_eq_of_le (tsub_zero 1).symm
@@ -157,8 +157,8 @@ example :
     letI : MeasurableSpace (HonestOutcome F 1 1) := ⊤
     1 ≤ 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable F 1 1)))
-      ((verifier F 1 1 D₂ ambient).run stmtX (fun _ => polyX)
-        (honestProver D₂ stmtX fun _ => polyX))]
+      (liftComp ((verifier F 1 1 D₂ ambient).run stmtX (fun _ => polyX)
+        (honestProver D₂ stmtX fun _ => polyX)) _)]
         {obs | (judgement F 1 1 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 1) := ⊤
   exact le_of_eq_of_le (tsub_zero 1).symm

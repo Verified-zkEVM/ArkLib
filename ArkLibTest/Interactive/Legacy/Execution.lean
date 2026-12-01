@@ -190,15 +190,16 @@ implementation, and the output measures in any measurable structure. -/
 example (world : StatefulOracle counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
     experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
-        (finalize <$> (embedReduction mixedReduction).runOutcome stmt ()) =ᵈ
-      experiment (world.prod (.ofStateless chImpl)) (mixedReduction.run stmt ()).run :=
+        (liftComp (finalize <$> (embedReduction mixedReduction).runOutcome stmt ()) _) =ᵈ
+      experiment (world.prod (.ofStateless chImpl)) (liftComp (mixedReduction.run stmt ()).run _) :=
   experiment_finalize_runOutcome_evalDistEq world chImpl mixedReduction stmt ()
 
 example [MeasurableSpace (LegacyResult mixed Nat Nat)] (world : StatefulOracle counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
     𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
-        (finalize <$> (embedReduction mixedReduction).runOutcome stmt ())] =
-      𝒟[experiment (world.prod (.ofStateless chImpl)) (mixedReduction.run stmt ()).run] :=
+        (liftComp (finalize <$> (embedReduction mixedReduction).runOutcome stmt ()) _)] =
+      𝒟[experiment (world.prod (.ofStateless chImpl))
+        (liftComp (mixedReduction.run stmt ()).run _)] :=
   evalDist_experiment_finalize_runOutcome world chImpl mixedReduction stmt ()
 
 end Interactive.Legacy.ExecutionTests

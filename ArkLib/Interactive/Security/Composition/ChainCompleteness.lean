@@ -14,6 +14,8 @@ public import ArkLib.Interactive.Security.Composition.Completeness
 This file proves a stage chain complete from the completeness of each stage, by induction on the
 chain with `OracleReduction.append_completeness` at every boundary.
 
+The experiment uses coins, world, then challenges. Each verifier's embedding uses the world slot.
+
 A chain's reduction is the nested append of its stages, so the induction step is one application
 of `OracleReduction.append_completeness`: the first stage is the prefix and the rest of the chain
 at each prefix path is the suffix. The step needs the two hypotheses of that theorem at every
@@ -257,11 +259,11 @@ def Reorders (impl : QueryImpl ambient (StateT σ ProbComp)) :
         (challengeSpec oracleSig (s.append fun p => (rest p).protocol)) ProbComp)
       (stmt : _) (w : Win), rel stmt w →
       experiment ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges))
-          (((stage V P).append (fun p => (next p).reduction (e.1 p)) e.2).runOutcome
-            stmt.1 stmt.2 w) =ᵈ
+          (liftComp (((stage V P).append (fun p => (next p).reduction (e.1 p)) e.2).runOutcome
+            stmt.1 stmt.2 w) _) =ᵈ
         experiment ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges))
-          ((stage V P).appendBoundaryRun (fun p => (next p).reduction (e.1 p)) stmt.1 stmt.2
-            w)) ∧
+          (liftComp ((stage V P).appendBoundaryRun (fun p => (next p).reduction (e.1 p))
+            stmt.1 stmt.2 w) _)) ∧
     ∀ p, (next p).Reorders impl (e.1 p)
 
 /-- The chain of no stages runs to one outcome: the verifier accepts the input claim and the
@@ -291,8 +293,9 @@ theorem nil_completeness {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.
       (StageChain.nil (ambient := ambient) (S := S) B).outputs)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   change 1 - 0 ≤ 𝒟[experiment oracle
-    (((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt.1 stmt.2 w)] _
-  rw [nil_runOutcome rel stmt.1 stmt.2 w]
+    (liftComp
+      (((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt.1 stmt.2 w) _)] _
+  rw [nil_runOutcome rel stmt.1 stmt.2 w, liftComp_pure]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs

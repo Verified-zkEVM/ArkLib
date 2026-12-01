@@ -257,13 +257,13 @@ theorem restoredExecution_knowledge_soundness [DecidableEq (Key S Salt rounds)]
     (readOut : (stmt : S) → (tr : Transcript oracleSig (protocol rounds)) → W → Wout stmt tr)
     (adversary : OracleComp (oracleSpec S Salt rounds) (S × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (experiment (.cached _) (restoredExecution rounds adversary))}[
+    Pr{let result ← (experiment (.cached _) (restoredExecution rounds adversary).liftCompRight)}[
       admissible result.1 ∧
         validOutput result.1 result.2.1 (readOut result.1 result.2.1 result.2.2) ∧
         ¬ relIn result.1
           (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2))] ≤
       (Q + rounds.length) * error := by
-  rw [← Nat.cast_add]
+  rw [liftCompRight, experiment_liftComp, ← Nat.cast_add]
   exact prEvent_randomOracle_le_of_bad_queries _ (Q + rounds.length)
     (restoredExecution_queryBound rounds adversary Q queryBound) _ (badKey F) error
     (badKey_resample_bound bounded) (restored_bad_trace F readOut adversary)
@@ -306,13 +306,13 @@ theorem stateRestoration_knowledge_soundness [DecidableEq (Key (S × (∀ i, A i
     (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (experiment (.cached _) (verificationGame V adversary))}[
+    Pr{let result ← (experiment (.cached _) (verificationGame V adversary).liftCompRight)}[
       admissible result.1 ∧
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
       ¬ relIn result.1
         (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
       (Q + rounds.length) * error := by
-  rw [verificationGame_eq, experiment_map, prEvent_map]
+  rw [verificationGame_eq, liftCompRight, liftComp_map, experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
     (restoredExecution_knowledge_soundness F error bounded readOut adversary Q queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨t, ht, hrel⟩, hfail⟩
@@ -338,13 +338,13 @@ theorem stateRestoration_oracle_knowledge_soundness
     (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (experiment (.cached _) (closedVerificationGame V adversary))}[
+    Pr{let result ← (experiment (.cached _) (closedVerificationGame V adversary).liftCompRight)}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1
         (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
       (Q + rounds.length) * error := by
-  rw [closedVerificationGame_eq, experiment_map, prEvent_map]
+  rw [closedVerificationGame_eq, liftCompRight, liftComp_map, experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
     (restoredExecution_knowledge_soundness F error bounded readOut adversary Q queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨claim, hc, hrel⟩, hfail⟩
@@ -371,7 +371,7 @@ theorem stateRestoration_knowledge_soundness_privateCoins
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : ∀ c, IsTotalQueryBound (adversary c) Q) :
     Pr{let result ← (coins >>= fun c => OptionT.lift
-        (experiment (.cached _) (verificationGame V (adversary c))))}[
+        (experiment (.cached _) (verificationGame V (adversary c)).liftCompRight))}[
       admissible result.1 ∧
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
       ¬ relIn result.1
@@ -404,7 +404,7 @@ theorem stateRestoration_oracle_knowledge_soundness_privateCoins
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : ∀ c, IsTotalQueryBound (adversary c) Q) :
     Pr{let result ← (coins >>= fun c => OptionT.lift
-        (experiment (.cached _) (closedVerificationGame V (adversary c))))}[
+        (experiment (.cached _) (closedVerificationGame V (adversary c)).liftCompRight))}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1

@@ -100,7 +100,8 @@ theorem halfReduction_completeness :
   · simp
   · intro obs hobs
     have hobs := support_experiment_subset _ _ hobs
-    simp only [support_pure, Set.mem_singleton_iff] at hobs
+    simp only [← OracleComp.liftComp_eq_liftM, OracleComp.liftComp_pure,
+      support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨n, rfl, rfl, trivial⟩
 

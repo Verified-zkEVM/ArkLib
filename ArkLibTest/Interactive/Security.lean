@@ -150,7 +150,7 @@ example :
 abbrev zero : Protocol := .pure ⟨⟩
 abbrev service : OracleSpec Nat := Nat →ₒ Nat
 
-def loggedProver : Prover plainSig service zero (fun _ => Nat) := do
+def loggedProver : Prover plainSig (unifSpec + service) zero (fun _ => Nat) := do
   let _ ← liftM (service.query 5)
   pure 7
 
@@ -165,12 +165,14 @@ def loggedExtractor : Extractor.StraightLine service zero (fun _ : Unit => Nat) 
     let n ← liftM (service.query 9)
     pure (out + proverLog.length + verifierLog.length + n)
 
-def logHandler : QueryImpl (service + challengeSpec plainSig zero) (StateM (List Nat)) where
+def logHandler :
+    QueryImpl (unifSpec + (service + challengeSpec plainSig zero)) (StateM (List Nat)) where
   toFun
-  | .inl n => do
+  | .inl n => pure (0 : Fin (n + 1))
+  | .inr (.inl n) => do
     modify (· ++ [n])
     pure n
-  | .inr c => c.val.elim
+  | .inr (.inr c) => c.val.elim
 
 run_cmd do
   let ((obs, extracted), trace) := (simulateQ logHandler
@@ -196,18 +198,20 @@ example : readState.validAcceptance stateImpl () ⟨⟩ (· = true) := by
 
 open Interactive.OracleTests
 
-def oracleProver : Prover oracleSig OracleSpec.emptySpec tree (fun _ => Nat) :=
+def oracleProver : Prover oracleSig (unifSpec + OracleSpec.emptySpec) tree (fun _ => Nat) :=
   pure ⟨fun n => n + 5, pure 7⟩
 
 def oracleExtractor : Extractor.OracleStraightLine OracleSpec.emptySpec tree
     (fun _ : Unit × emptyFamily.Data => Nat) (fun _ => Nat) :=
   fun _ _ out proveLog verifyLog => pure (out + proveLog.length + verifyLog.length)
 
-def oracleHandler : QueryImpl (OracleSpec.emptySpec + challengeSpec oracleSig tree) Id where
+def oracleHandler :
+    QueryImpl (unifSpec + (OracleSpec.emptySpec + challengeSpec oracleSig tree)) Id where
   toFun
-  | .inl i => i.elim
-  | .inr ⟨.inl _, h⟩ => nomatch h
-  | .inr ⟨.inr ⟨_, i⟩, _⟩ => i.elim
+  | .inl n => pure (0 : Fin (n + 1))
+  | .inr (.inl i) => i.elim
+  | .inr (.inr ⟨.inl _, h⟩) => nomatch h
+  | .inr (.inr ⟨.inr ⟨_, i⟩, _⟩) => i.elim
 
 run_cmd do
   let (obs, extracted) := simulateQ oracleHandler
@@ -652,7 +656,8 @@ transcript.
 -/
 
 /-- Sends `n` and outputs the index `w`, whose type depends on the message. -/
-def payloadProver (n : Nat) (w : Fin (n + 1)) : Prover plainSig counter payloadMsg BoundedIndex :=
+def payloadProver (n : Nat) (w : Fin (n + 1)) :
+    Prover plainSig (unifSpec + counter) payloadMsg BoundedIndex :=
   pure ⟨sendPayload n, pure w⟩
 
 /-- Returns the value of the transcript-indexed output witness. -/
@@ -661,11 +666,12 @@ def payloadExtractor :
   fun _ _ w _ _ => pure w.val
 
 /-- Answers every ambient query with zero; the payload protocol has no challenge. -/
-def payloadHandler : QueryImpl (counter + challengeSpec plainSig payloadMsg) Id where
+def payloadHandler : QueryImpl (unifSpec + (counter + challengeSpec plainSig payloadMsg)) Id where
   toFun
-  | .inl _ => (0 : Nat)
-  | .inr ⟨.inl _, h⟩ => nomatch h
-  | .inr ⟨.inr ⟨_, i⟩, _⟩ => i.elim
+  | .inl n => pure (0 : Fin (n + 1))
+  | .inr (.inl _) => (0 : Nat)
+  | .inr (.inr ⟨.inl _, h⟩) => nomatch h
+  | .inr (.inr ⟨.inr ⟨_, i⟩, _⟩) => i.elim
 
 /-- On the accepting run with payload `7`, the extractor receives every prover output
 `w : Fin 8` itself and returns its value. -/
@@ -686,12 +692,15 @@ def countingProver : Prover plainSig counter coin (fun _ => Nat) := do
   let _ ← liftM (counter.query ())
   pure fun _ => liftM (counter.query ())
 
+private def countingProverWithCoins : Prover plainSig (unifSpec + counter) coin (fun _ => Nat) :=
+  countingProver.simulate (QueryImpl.ofLift counter (OracleComp (unifSpec + counter)))
+
 /-- The outcome of a run with challenge `b`. -/
 def coinObs (stmt b : Bool) : Outcome plainSig coin (fun _ => Nat) (fun _ => Nat) :=
   ⟨⟨b, ⟨⟩⟩, 1, if (stmt || b) = true then some 2 else none⟩
 
 theorem experiment_counting (stmt : Bool) :
-    experiment coinOracle (coinVerifier.run stmt countingProver) =
+    experiment coinOracle (liftComp (coinVerifier.run stmt countingProver) _) =
       (($ᵗ Bool : ProbComp Bool) >>= fun b => pure (coinObs stmt b)) := by
   rfl
 
@@ -714,17 +723,17 @@ noncomputable abbrev coinModel :=
 on a uniform challenge. -/
 theorem outcome_counting (stmt : Bool)
     (S : Set (Bool × Outcome plainSig coin (fun _ => Nat) (fun _ => Nat))) :
-    coinModel.outcome ⟨stmt, countingProver⟩ S =
+    coinModel.outcome ⟨stmt, countingProverWithCoins⟩ S =
       𝒟[($ᵗ Bool : ProbComp Bool)] ((fun b => (stmt, coinObs stmt b)) ⁻¹' S) := by
-  change (𝒟[experiment coinOracle (coinVerifier.run stmt countingProver)]).map
-    (Prod.mk stmt) S = _
-  rw [(measurableEmbedding_prodMk_left stmt).map_apply, experiment_counting,
+  dsimp only [coinModel, Verifier.classicalModel, AdversaryModel.ofFamily]
+  rw [(measurableEmbedding_prodMk_left stmt).map_apply, countingProverWithCoins,
+    Verifier.runWithCoins_liftProver, experiment_counting,
     LawfulMonad.bind_pure_comp, evalDist_map _ Measurable.of_discrete,
     Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete]
   rfl
 
 /-- On a false statement, half of the mass is a returned rejection. -/
-example : coinModel.outcome ⟨false, countingProver⟩
+example : coinModel.outcome ⟨false, countingProverWithCoins⟩
     {z | z.2.2.2 = none} = 1 / 2 := by
   rw [outcome_counting, ← uniform_singleton false]
   congr 1
@@ -734,7 +743,7 @@ example : coinModel.outcome ⟨false, countingProver⟩
   · exact iff_of_false (fun h => Option.some_ne_none _ h) Bool.noConfusion
 
 /-- The other half accepts, after the prover's two readings and the verifier's third. -/
-example : coinModel.outcome ⟨false, countingProver⟩
+example : coinModel.outcome ⟨false, countingProverWithCoins⟩
     {z | z.2.2.2 = some 2} = 1 / 2 := by
   rw [outcome_counting, ← uniform_true]
   congr 1
@@ -746,7 +755,7 @@ example : coinModel.outcome ⟨false, countingProver⟩
   · exact iff_of_true rfl rfl
 
 /-- No mass is missing: rejection is an outcome of the run. -/
-example : coinModel.outcome ⟨false, countingProver⟩
+example : coinModel.outcome ⟨false, countingProverWithCoins⟩
     Set.univ = 1 := by
   rw [outcome_counting, Set.preimage_univ]
   simp
@@ -781,11 +790,15 @@ def coinTranscriptExtractor :
   fun _ tr out => pure (tr.1, out)
 
 theorem accepted_of_mem_support (stmt : Bool)
-    (adv : Prover plainSig counter coin (fun _ => Nat))
+    (adv : Prover plainSig (unifSpec + counter) coin (fun _ => Nat))
     {obs : Outcome plainSig coin (fun _ => Nat) (fun _ => Nat)}
-    (h : obs ∈ support (coinVerifier.run stmt adv))
+    (h : obs ∈ support (coinVerifier.runWithCoins (ambient := counter) stmt adv))
     {t : Nat} (ht : obs.2.2 = some t) : (stmt || (obs.1.1 : Bool)) = true := by
-  have hv := Verifier.verdict_mem_support_run coinVerifier stmt adv h
+  rw [coinVerifier.runWithCoins_eq_reassocRight stmt adv (OracleSpec.SubSpec.identity counter),
+    Verifier.liftWorld_self] at h
+  have hv := Verifier.verdict_mem_support_run _ stmt adv (support_simulateQ_subset _ _ h)
+  have hv := mem_support_of_mem_support_liftComp (unifSpec + counter)
+    (coinVerifier.decide stmt _ _).run _ hv
   rw [ht] at hv
   change some t ∈ support ((liftM (counter.query ()) : OracleComp counter Nat) >>= fun n =>
     pure (if (stmt || (obs.1.1 : Bool)) = true then some n else none)) at hv
@@ -797,16 +810,21 @@ fixed-statement extraction game. -/
 theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness) (fun _ => Nat))
     (hE : ∀ stmt tr out proveLog verifyLog, ∀ w ∈ support (E stmt tr out proveLog verifyLog).run,
       ∃ n, w = some ((tr.1 : Bool), n))
-    (stmt : Bool) (adv : Prover plainSig counter coin (fun _ => Nat)) :
-    𝒟[experiment coinOracle (extractionGame coinVerifier (fun _ n => n) E stmt adv)]
+    (stmt : Bool) (adv : Prover plainSig (unifSpec + counter) coin (fun _ => Nat)) :
+    𝒟[experiment coinOracle (extractionGame
+      (ambient := counter) (Out := fun _ => Nat) coinVerifier
+      (fun _ n => n) E stmt adv (OracleSpec.SubSpec.identity counter))]
       {z | coinJudgement.valid z.1 ∧ ∀ wit ∈ z.2, ¬ coinInput.rel stmt wit} = 0 := by
   refine evalDist.apply_eq_zero_of_disjoint_support _ (Set.to_countable _).measurableSet ?_
   rintro z hz ⟨⟨t, ht, -⟩, hbad⟩
   change z.1.2.2 = some t at ht
-  have hprogram := support_experiment_subset coinOracle (extractionGame coinVerifier
-    (fun _ n => n) E stmt adv) hz
-  obtain ⟨hrun, -, hext⟩ := mem_support_extractionGame coinVerifier (fun _ n => n) E stmt adv
-    hprogram
+  have hprogram := support_experiment_subset coinOracle (extractionGame
+    (ambient := counter) (Out := fun _ => Nat) coinVerifier
+    (fun _ n => n) E stmt adv (OracleSpec.SubSpec.identity counter)) hz
+  obtain ⟨hrun, -, hext⟩ := mem_support_extractionGame
+    (ambient := counter) (Out := fun _ => Nat) coinVerifier
+    (fun _ n => n) E stmt adv
+    (OracleSpec.SubSpec.identity counter) hprogram
   have hacc := accepted_of_mem_support stmt adv hrun ht
   obtain ⟨proveLog, verifyLog, hw⟩ := hext (by rw [ht]; exact Option.some_ne_none t)
   obtain ⟨n, hn⟩ := hE _ _ _ _ _ _ hw
@@ -814,42 +832,55 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness)
 
 /-- The logged extractor certifies classical knowledge soundness with zero error. -/
 example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
-    (classicalStraightLine (coinInput.Witness) coinVerifier coinOracle
-      (fun _ n => n)) coinLoggedExtractor 0 := by
+    (classicalStraightLine (ambient := counter) (Out := fun _ => Nat) coinInput.Witness
+      coinVerifier coinOracle
+      (fun _ n => n) (OracleSpec.SubSpec.identity counter)
+      (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)
+    coinLoggedExtractor 0 := by
   unfold coinModel Verifier.classicalModel classicalStraightLine
   rw [knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
-  exact ⟨classicalStraightLine_marginal _ _ _ _ _ _ _, le_refl _, fun _ =>
+  exact ⟨classicalStraightLine_marginal coinInput.Witness coinVerifier coinOracle
+    (fun _ n => n) coinLoggedExtractor stmt adv (OracleSpec.SubSpec.identity counter),
+    le_refl _, fun _ =>
     (bad_eq_zero coinLoggedExtractor
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
 example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
-    (classicalTranscriptOnly (coinInput.Witness) coinVerifier coinOracle
-      (fun _ n => n)) coinTranscriptExtractor 0 := by
+    (classicalTranscriptOnly (ambient := counter) (Out := fun _ => Nat) coinInput.Witness
+      coinVerifier coinOracle
+      (fun _ n => n) (OracleSpec.SubSpec.identity counter)
+      (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)
+    coinTranscriptExtractor 0 := by
   unfold coinModel Verifier.classicalModel classicalTranscriptOnly
   rw [knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
-  exact ⟨classicalTranscriptOnly_marginal _ _ _ _ _ _ _, le_refl _, fun _ =>
+  exact ⟨classicalTranscriptOnly_marginal coinInput.Witness coinVerifier coinOracle
+    (fun _ n => n) coinTranscriptExtractor stmt adv (OracleSpec.SubSpec.identity counter),
+    le_refl _, fun _ =>
     (bad_eq_zero coinTranscriptExtractor.withLogs
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 
 /-- Records ambient queries and challenges in order, answering every challenge with `b`. -/
 def traceHandler (b : Bool) :
-    QueryImpl (counter + challengeSpec plainSig coin) (StateM (List String × Nat)) where
+    QueryImpl (unifSpec + (counter + challengeSpec plainSig coin))
+      (StateM (List String × Nat)) where
   toFun
-  | .inl _ => do
+  | .inl n => pure (0 : Fin (n + 1))
+  | .inr (.inl _) => do
     let (trace, n) ← get
     set (trace ++ ["ambient"], n + 1)
     pure n
-  | .inr ⟨.inl _, _⟩ => (show StateM _ Bool from do
+  | .inr (.inr ⟨.inl _, _⟩) => (show StateM _ Bool from do
     modify fun (trace, n) => (trace ++ ["challenge"], n)
     pure b)
-  | .inr ⟨.inr ⟨_, i⟩, _⟩ => i.elim
+  | .inr (.inr ⟨.inr ⟨_, i⟩, _⟩) => i.elim
 
 run_cmd do
   let ((obs, extracted), trace, _) := (simulateQ (traceHandler true)
-    (extractionGame coinVerifier (fun _ n => n) coinLoggedExtractor false countingProver)).run
+    (extractionGame coinVerifier (fun _ n => n) coinLoggedExtractor false
+      countingProverWithCoins)).run
       ([], 0)
   unless trace == ["ambient", "challenge", "ambient", "ambient"] do
     throwError "the challenge was not drawn between the prover's two ambient queries"
@@ -857,7 +888,8 @@ run_cmd do
       extracted.map (fun (w : Bool × Nat) => w) == some (true, 3) do
     throwError "the accepting branch lost the shared state or a participant log"
   let ((obs, extracted), _) := (simulateQ (traceHandler false)
-    (extractionGame coinVerifier (fun _ n => n) coinLoggedExtractor false countingProver)).run
+    (extractionGame coinVerifier (fun _ n => n) coinLoggedExtractor false
+      countingProverWithCoins)).run
       ([], 0)
   unless obs.2.2 == none && extracted.isNone do
     throwError "the rejecting branch accepted or extracted"

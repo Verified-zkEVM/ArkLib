@@ -119,12 +119,12 @@ theorem intervalVerifier_honest_run {ι : Type} (ambient : OracleSpec ι)
 
 /-- Run an interval program with the supplied stateful oracle. -/
 def intervalExperiment {ι α : Type} {spec : OracleSpec ι} (oracle : StatefulOracle spec)
-    (program : OracleComp spec α) : ProbComp α :=
+    (program : OracleComp (unifSpec + spec) α) : ProbComp α :=
   oracle.runGame (oracle.runStage program)
 
 /-- Mapping the interval program maps the result of its experiment. -/
 theorem intervalExperiment_map {ι α β : Type} {spec : OracleSpec ι} (oracle : StatefulOracle spec)
-    (f : α → β) (program : OracleComp spec α) :
+    (f : α → β) (program : OracleComp (unifSpec + spec) α) :
     intervalExperiment oracle (f <$> program) = f <$> intervalExperiment oracle program :=
   experiment_map oracle f program
 
@@ -139,8 +139,8 @@ theorem intervalVerifier_supportCompleteness {ι : Type} (ambient : OracleSpec �
       ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
         (intervalProver D p count (intervalInitial start count bound stmt)))),
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p := by
-  rw [intervalVerifier_honest_run D p ambient start count bound stmt h, experiment_map,
-    MonadAttach.support_map]
+  rw [intervalVerifier_honest_run D p ambient start count bound stmt h,
+    ← liftComp_eq_liftM, liftComp_map, experiment_map, MonadAttach.support_map]
   rintro result ⟨chals, _, rfl⟩
   exact ⟨_, rfl, (intervalVerdict_honest D p count _ h chals).2⟩
 

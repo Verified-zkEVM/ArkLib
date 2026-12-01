@@ -36,6 +36,30 @@ open scoped ENNReal NNReal
 open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
+private theorem soundness_withCoins_of_guarded {ι : Type} {spec : OracleSpec ι}
+    {k : ℕ} {p : ProtocolSpec k} [∀ i, SampleableType (p.Challenge i)]
+    {S T : Type} (world : StatefulOracle spec) {V : _root_.Verifier spec S T p}
+    (G : V.GuardedForm) {L : Set S} {L' : Set T} {ε : p.ChallengeIdx → ℝ≥0}
+    (h : V.rbrSoundness world.init world.impl L L' ε) :
+    V.liftOracles.soundness world.init world.withCoins.impl L L' (∑ i, ε i) := by
+  let G' : (V.liftOracles (targetSpec := unifSpec + spec)).GuardedForm :=
+    { check := G.check
+      out := G.out
+      verify_eq := fun stmt tr => by
+        change OptionT.mk (liftComp (V.verify stmt tr).run (unifSpec + spec)) = _
+        rw [G.verify_eq stmt tr]
+        split <;> rfl }
+  apply G'.soundness_of_rbrSoundness
+  obtain ⟨F, bound⟩ := h
+  refine ⟨⟨F.toFun, F.toFun_empty, F.toFun_next, ?_⟩, bound⟩
+  intro stmt tr hfalse
+  have same : simulateQ world.withCoins.impl
+      ((V.liftOracles (targetSpec := unifSpec + spec)).run stmt tr) =
+      simulateQ world.impl (V.run stmt tr) :=
+    QueryImpl.simulateQ_add_liftComp_right _ _ _
+  rw [same]
+  exact F.toFun_full stmt tr hfalse
+
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
   (world : StatefulOracle ambient)
@@ -63,7 +87,7 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
   refine ((verifier_agrees R deg n D ambient).soundness_iff (mObs := ⊤) _ _ _ _ _).mpr ?_
   revert Out
   have hs := (oracleSoundness_iff world (Spec.oracleVerifier R deg D n ambient) _ _ _).mpr
-    (OracleVerifier.soundness_of_rbrSoundness_of_guarded
+    (soundness_withCoins_of_guarded world
       (Spec.oracleVerifierGuardedForm R deg D n ambient)
       (_root_.Verifier.rbrSoundness_of_rbrKnowledgeSoundness (init := world.init)
         (impl := world.impl)

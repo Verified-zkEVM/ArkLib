@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.Legacy.Execution
 public import ArkLib.Interactive.Security.KnowledgeSoundness
+public import ArkLib.Interactive.Security.Composition.Experiment
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.OracleReduction.Security.GuardedSoundness
@@ -17,7 +18,9 @@ public import ArkLib.OracleReduction.Security.Implications
 
 Legacy relations and languages become promise relations with the trivial promise. Under the
 reindexed legacy challenge implementation `plainChallengeImpl challengeQueryImpl`, the classical
-interaction-layer notions of the embedded reduction are equivalent to the legacy notions.
+interaction-layer notions of the embedded reduction are equivalent to the corresponding legacy
+notions. The classical experiment orders its slots as coins, world and challenges, and the
+verifier's embedding uses the world slot.
 
 * Completeness: the embedded honest parties are judged by the honest-output judgement whose
   prover statement and witness are the honest prover's outputs. An accepted outcome is
@@ -110,12 +113,14 @@ theorem prEvent_legacy_run {StmtIn WitIn : Type} (world : StatefulOracle oSpec)
     (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn)
     (q : (FullTranscript pSpec × StmtOut × WitOut) × StmtOut → Prop) :
     Pr{let r ← OptionT.mk (experiment (world.prod (.ofStateless chImpl))
-        (R.run stmt wit).run)}[q r] =
+        (liftComp (R.run stmt wit).run _))}[q r] =
       letI : MeasurableSpace
         (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
       𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
-        ((embedReduction R).runOutcome stmt wit)] {obs | (finalize obs).elim False q} := by
-  rw [← prEvent_mk_finalize, ← experiment_map, OptionT.prEvent_mk, OptionT.prEvent_mk]
+        (liftComp ((embedReduction R).runOutcome stmt wit) _)]
+        {obs | (finalize obs).elim False q} := by
+  rw [← prEvent_mk_finalize, ← experiment_map, ← liftComp_map,
+    OptionT.prEvent_mk, OptionT.prEvent_mk]
   exact ((experiment_finalize_runOutcome_evalDistEq world chImpl R stmt wit).prEvent_eq _).symm
 
 end Events
@@ -133,7 +138,8 @@ theorem completeness_iff (world : StatefulOracle oSpec)
     (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
     (embedReduction R).completeness
-      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+      (world.prod (.ofStateless
+        (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
       (legacyRel relIn) ((legacyRel relOut).const _) (fun _ o => o.1) (fun obs _ _ => obs.2.1.2)
       (fun _ w => w) ε ↔
       R.completeness world.init world.impl relIn relOut ε := by
@@ -151,7 +157,7 @@ theorem completeness_iff (world : StatefulOracle oSpec)
         Option.elim_some]
       exact and_comm
   have hrun (stmt : StmtIn) (wit : WitIn) :=
-    prEvent_legacy_run world ProtocolSpec.challengeQueryImpl R stmt wit
+    prEvent_legacy_run world (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) R stmt wit
       (fun r => (r.2, r.1.2.2) ∈ relOut ∧ r.1.2.1 = r.2)
   constructor
   · rintro ⟨-, h⟩ stmt wit hrel
@@ -322,7 +328,7 @@ theorem setOf_accept_eq {Out : Transcript plainSig (protocol pSpec) → Type} {W
 
 /-- **Soundness transfer.** The embedded verifier is sound against every interaction-layer
 prover, under the reindexed legacy challenge implementation, exactly when the legacy verifier is
-sound against every legacy prover, with the same languages and error.
+sound against legacy provers with private coins, with the same languages and error.
 
 A legacy prover is embedded slot for slot. An interaction-layer prover is translated into a
 legacy prover by `translate`, after its outputs are replaced by a fixed statement and the trivial
@@ -331,15 +337,33 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (world : State
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langIn : Set StmtIn)
     (langOut : Set StmtOut) (ε : ℝ≥0) :
     (embedVerifier V).soundness
-      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+      (world.prod (.ofStateless
+        (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
       (legacyLang langIn) ((legacyLang langOut).const _) ε ↔
-      V.soundness world.init world.impl langIn langOut ε := by
+      (V.liftOracles (targetSpec := unifSpec + oSpec)).soundness
+        world.init world.withCoins.impl langIn langOut ε := by
   rw [Interactive.Verifier.soundness_iff]
+  let V' := V.liftOracles (targetSpec := unifSpec + oSpec)
+  have run_eq {Out : Transcript plainSig (protocol pSpec) → Type} (stmt : StmtIn)
+      (p : Interactive.Prover plainSig (unifSpec + oSpec) (protocol pSpec) Out) :
+      experiment (world.prod (.ofStateless
+        (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+        ((embedVerifier V).runWithCoins stmt p) =
+      experiment (world.withCoins.prod
+          (.ofStateless (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+        (liftComp ((embedVerifier V').run stmt p) _) := by
+    rw [(embedVerifier V).runWithCoins_eq_reassocRight stmt p (OracleSpec.SubSpec.identity _),
+      Interactive.Verifier.liftWorld_self,
+      experiment_reassocRight]
+    rfl
+  simp only [run_eq]
+  change _ ↔ V'.soundness world.withCoins.init world.withCoins.impl langIn langOut ε
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     have h' := h (fun _ => StmtOut × WitOut) stmt trivial
       (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) (embedProver P stmt witIn)
-    have hrun := prEvent_legacy_run world ProtocolSpec.challengeQueryImpl ⟨P, V⟩ stmt witIn
+    have hrun := prEvent_legacy_run world.withCoins
+      (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) ⟨P, V'⟩ stmt witIn
       (fun r => r.2 ∈ langOut)
     rw [experiment_prod_ofStateless] at hrun
     refine le_of_eq_of_le hrun ?_
@@ -355,20 +379,22 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (world : State
       have hl := h PUnit PUnit ⟨⟩ (translate p') stmt
         (fun hl => hstmt ((legacyLang_language langIn stmt).mpr hl))
       refine le_of_eq_of_le (Eq.symm ?_) hl
-      have hrun := prEvent_legacy_run world ProtocolSpec.challengeQueryImpl
-        ⟨translate p', V⟩ stmt ⟨⟩ (fun r => r.2 ∈ langOut)
+      have hrun := prEvent_legacy_run world.withCoins
+        (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) ⟨translate p', V'⟩ stmt ⟨⟩
+        (fun r => r.2 ∈ langOut)
       rw [experiment_prod_ofStateless] at hrun
       refine hrun.trans ?_
       let : MeasurableSpace
         (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × PUnit) (fun _ => StmtOut)) := ⊤
       let : MeasurableSpace (Outcome plainSig (protocol pSpec) Out (fun _ => StmtOut)) := ⊤
       change 𝒟[experiment
-        (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        ((embedVerifier V).run stmt (embedProver (translate p') stmt ⟨⟩))] _ = _
+        (world.withCoins.prod (.ofStateless
+          (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+        (liftComp ((embedVerifier V').run stmt (embedProver (translate p') stmt ⟨⟩)) _)] _ = _
       rw [embedProver_translate]
       simp only [p']
       erw [verifier_run_mapOutput]
-      rw [experiment_map, evalDist_map _ measurable_from_top,
+      rw [liftComp_map, experiment_map, evalDist_map _ measurable_from_top,
         Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top,
         setOf_accept_eq langOut (fun _ _ => ((t₀, ⟨⟩) : StmtOut × PUnit))]
 
@@ -379,26 +405,6 @@ end Soundness
 section Knowledge
 
 variable {StmtIn WitIn StmtOut WitOut Aux σ : Type}
-
-/-- The verifier and extractor phase of the legacy knowledge game, after the logged prover run:
-run the logged verifier, and on acceptance run the extractor on the decoded transcript, the
-prover's output witness and the two shared-oracle logs. Both layers' games end with this phase,
-over their own challenge oracles. -/
-def knowledgeTail {κ : Type} (chal : OracleSpec κ)
-    (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
-    (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (stmt : StmtIn)
-    (z : (FullTranscript pSpec × StmtOut × WitOut) × QueryLog oSpec) :
-    OracleComp (oSpec + chal) (Option (StmtIn × Option WitIn × StmtOut × WitOut)) := do
-  let r ← liftComp (simulateQ loggingOracle (V.verify stmt z.1.1)).run (oSpec + chal)
-  match r.1 with
-  | none => pure none
-  | some so => do
-    let ex ← liftComp (E stmt z.1.2.2 z.1.1 z.2 r.2).run (oSpec + chal)
-    pure (some (stmt, ex, so, z.1.2.2))
-
-/-- The legacy logging oracle is the logging identity implementation. -/
-theorem loggingOracle_eq_id' {κ : Type} (spec : OracleSpec κ) :
-    (loggingOracle : QueryImpl spec _) = (QueryImpl.id' spec).withLogging := rfl
 
 /-- Lifting a shared-oracle program into `OptionT` over a larger specification succeeds with
 its lifted result. -/
@@ -445,7 +451,7 @@ theorem challengeMoveInvariant_extractor {κ : Type} {chal : OracleSpec κ}
   challengeMoveInvariant_comp_fst (fun log => E stmt w tr log verifyLog)
 
 /-- The interaction-layer view of a legacy straight-line extractor. -/
-def liftExtractor (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) :
+def liftExtractor (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec) :
     Interactive.Extractor.StraightLine oSpec (protocol pSpec) (fun _ : StmtIn => WitIn)
       (fun _ => WitOut) :=
   fun stmt tr w pl vl => E stmt w (decode pSpec tr) pl vl
@@ -454,7 +460,7 @@ def liftExtractor (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut p
 def lowerExtractor
     (E : Interactive.Extractor.StraightLine oSpec (protocol pSpec) (fun _ : StmtIn => WitIn)
       (fun _ => WitOut)) :
-    _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec :=
+    _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
   fun stmt w tr pl vl => E stmt ((transcriptEquiv pSpec).symm tr) w pl vl
 
 @[simp] theorem liftExtractor_lowerExtractor
@@ -469,29 +475,35 @@ def lowerExtractor
 lifted legacy extractor, read as a legacy result, is the decoded logged prover-sampler run
 followed by `knowledgeTail`. -/
 theorem extractionGame_embed (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
-    (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (stmt : StmtIn)
-    (adv : Interactive.Prover plainSig oSpec (protocol pSpec) (fun _ => StmtOut × WitOut)) :
+    (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec) (stmt : StmtIn)
+    (adv : Interactive.Prover plainSig (unifSpec + oSpec) (protocol pSpec)
+      (fun _ => StmtOut × WitOut)) :
     (fun z => z.1.2.2.map fun t => (stmt, z.2, t, z.1.2.1.2)) <$>
         extractionGame (embedVerifier V) (fun _ o => o.2) (liftExtractor E) stmt adv =
-      ((fun z => ((decode pSpec z.1.1, z.1.2.1), z.2)) <$> ambientLogged
-        (Interaction.TwoParty.Lens.run (protocol pSpec)
-          (adv.simulate ⟨fun q =>
-            liftM ((oSpec + challengeSpec plainSig (protocol pSpec)).query (.inl q))⟩)
-          (sampler plainSig (protocol pSpec) (fun c =>
-            liftM ((oSpec + challengeSpec plainSig (protocol pSpec)).query (.inr c)))))) >>=
-        knowledgeTail (challengeSpec plainSig (protocol pSpec)) V E stmt := by
-  simp only [extractionGame, Interactive.Verifier.runWithLog, ambientLogged, _root_.map_bind,
-    bind_map_left, bind_assoc]
-  unfold QueryImpl.restrictLeft QueryImpl.restrictRight
-  simp only [QueryImpl.id'_apply]
+      simulateQ QueryImpl.reassocRight
+        (((fun z => ((decode pSpec z.1.1, z.1.2.1), z.2)) <$> ambientLogged
+          (Interaction.TwoParty.Lens.run (protocol pSpec)
+            (adv.simulate ⟨fun q => liftM (((unifSpec + oSpec) +
+              challengeSpec plainSig (protocol pSpec)).query (.inl q))⟩)
+            (sampler plainSig (protocol pSpec) (fun c => liftM (((unifSpec + oSpec) +
+              challengeSpec plainSig (protocol pSpec)).query (.inr c)))))) >>=
+          knowledgeTail (challengeSpec plainSig (protocol pSpec))
+            (V.liftOracles (targetSpec := unifSpec + oSpec)) (combinedExtractor E) stmt) := by
+  simp only [extractionGame, Interactive.Verifier.liftWorld_self, Interactive.Verifier.runWithLog,
+    _root_.map_bind, bind_map_left, bind_assoc, simulateQ_bind]
+  rw [← reassocRight_run
+      ⟨fun q => liftM
+        (((unifSpec + oSpec) + challengeSpec plainSig (protocol pSpec)).query (.inl q))⟩
+      ⟨fun q => liftM
+        (((unifSpec + oSpec) + challengeSpec plainSig (protocol pSpec)).query (.inr q))⟩
+      (fun _ => rfl) (fun _ => rfl) adv,
+    withWorldQueryLog_reassocRight]
+  simp only [simulateQ_map, bind_map_left]
   refine bind_congr fun a => ?_
   rcases a with ⟨⟨tr, out, ⟨⟩⟩, pl⟩
-  simp only [knowledgeTail, run_withLogging_inl, embedVerifier_decide,
-    LawfulMonad.pure_bind]
+  rw [simulateQ_reassocRight_knowledgeTail, embedVerifier_decide]
   refine bind_congr fun r => ?_
-  rcases r with ⟨_ | so, vl⟩
-  · simp
-  · simp [liftExtractor]
+  rcases r with ⟨_ | so, vl⟩ <;> simp [liftExtractor]
 
 /-- The verifier and extractor phase has the same run under either challenge oracle: it makes no
 challenge queries. -/
@@ -522,16 +534,20 @@ variable [∀ i, SampleableType (pSpec.Challenge i)]
 knowledge bad event on the embedded prover's extraction game. -/
 theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
-    (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec)
+    (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (stmt : StmtIn) (aux : Aux)
-    (P : _root_.Prover oSpec StmtIn Aux StmtOut WitOut pSpec)
+    (P : _root_.Prover (unifSpec + oSpec) StmtIn Aux StmtOut WitOut pSpec)
     (hW : ∀ s : Set WitIn, MeasurableSet s) :
-    Pr{let r ← OptionT.mk (experiment (world.prod (.ofStateless ProtocolSpec.challengeQueryImpl))
-        (ambientLogged (P.run stmt aux) >>= knowledgeTail [pSpec.Challenge]ₒ V E stmt))}[
+    Pr{let r ← OptionT.mk (experiment
+      (world.withCoins.prod (.ofStateless (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+        (liftComp (ambientLogged (P.run stmt aux) >>= knowledgeTail [pSpec.Challenge]ₒ
+          (V.liftOracles (targetSpec := unifSpec + oSpec)) (combinedExtractor E) stmt) _))}[
         (∀ w ∈ r.2.1, (r.1, w) ∉ relIn) ∧ (r.2.2.1, r.2.2.2) ∈ relOut] =
       letI : MeasurableSpace
         (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
-      𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+      𝒟[experiment
+        (world.prod (.ofStateless
+          (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
         (extractionGame (embedVerifier V) (fun _ o => o.2) (liftExtractor E) stmt
           (embedProver P stmt aux))]
         {z | (knowledgeJudgement relOut).valid z.1 ∧
@@ -539,16 +555,20 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
   let : MeasurableSpace
     (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
   have hrun : experiment
-      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+      (world.prod (.ofStateless
+        (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
       ((fun z => z.1.2.2.map fun t => (stmt, z.2, t, z.1.2.1.2)) <$>
         extractionGame (embedVerifier V) (fun _ o => o.2) (liftExtractor E) stmt
           (embedProver P stmt aux)) =ᵈ
-      experiment (world.prod (.ofStateless ProtocolSpec.challengeQueryImpl))
-        (ambientLogged (P.run stmt aux) >>= knowledgeTail [pSpec.Challenge]ₒ V E stmt) := by
-    refine experiment_prod_ofStateless_evalDistEq world _ _ ?_
-    rw [extractionGame_embed]
-    exact RunEq.bind (runEq_ambientLogged_prover world.impl _ P stmt aux)
-      (runEq_knowledgeTail world.impl _ _ V E stmt)
+      experiment
+        (world.withCoins.prod (.ofStateless (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+        (liftComp (ambientLogged (P.run stmt aux) >>= knowledgeTail [pSpec.Challenge]ₒ
+          (V.liftOracles (targetSpec := unifSpec + oSpec)) (combinedExtractor E) stmt) _) := by
+    rw [extractionGame_embed, experiment_reassocRight]
+    exact experiment_prod_ofStateless_evalDistEq world.withCoins _ _
+      (RunEq.bind (runEq_ambientLogged_prover world.withCoins.impl _ P stmt aux)
+        (runEq_knowledgeTail world.withCoins.impl _ _
+          (V.liftOracles (targetSpec := unifSpec + oSpec)) (combinedExtractor E) stmt))
   have hmeas : MeasurableSet {z : Outcome plainSig (protocol pSpec)
       (fun _ => StmtOut × WitOut) (fun _ => StmtOut) × Option WitIn |
       (knowledgeJudgement relOut).valid z.1 ∧
@@ -579,20 +599,21 @@ with the prover's output witness. -/
 theorem knowledgeSoundnessWith_iff (world : StatefulOracle oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
-    (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (ε : ℝ≥0) :
+    (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec) (ε : ℝ≥0) :
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace
       (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
     letI : MeasurableSpace WitIn := ⊤
-    knowledgeSoundnessWith
-        ((embedVerifier V).classicalModel
-          (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
-        (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)
-        (classicalStraightLine (fun _ => WitIn) (embedVerifier V)
-          (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-          (fun _ o => o.2))
-        (liftExtractor E) ε ↔
-      V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε := by
+    let oracle := world.prod (.ofStateless
+      (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    let interface := classicalStraightLine (Out := fun _ => StmtOut × WitOut)
+      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle (fun _ o => o.2)
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
+    knowledgeSoundnessWith _ (legacyRel relIn) ((legacyRel relOut).const _)
+      (knowledgeJudgement relOut) interface (liftExtractor E) ε ↔
+      (V.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith
+        world.init world.withCoins.impl relIn relOut
+        (combinedExtractor E) ε := by
   let : MeasurableSpace StmtIn := ⊤
   let : MeasurableSpace
     (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
@@ -608,9 +629,13 @@ theorem knowledgeSoundnessWith_iff (world : StatefulOracle oSpec)
     rw [experiment_prod_ofStateless] at hp
     exact le_of_eq_of_le hp ((h stmt (embedProver P stmt aux)).2.2 trivial)
   · intro h stmt adv
-    refine ⟨classicalStraightLine_marginal (fun _ => WitIn) (embedVerifier V)
-      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-      (fun _ o => o.2) (liftExtractor E) stmt adv, le_rfl, fun _ => ?_⟩
+    have hm := classicalStraightLine_marginal (ambient := oSpec) (verifierSpec := oSpec)
+      (Out := fun _ => StmtOut × WitOut) (Wout := fun _ => WitOut)
+      (fun _ : StmtIn => WitIn) (embedVerifier V)
+      (world.prod (.ofStateless
+        (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+      (fun _ o => o.2) (liftExtractor E) stmt adv (OracleSpec.SubSpec.identity _)
+    refine ⟨hm, le_rfl, fun _ => ?_⟩
     have h' := h PUnit stmt ⟨⟩ (translate adv)
     dsimp only at h'
     rw [legacy_exec_run] at h'
@@ -629,14 +654,17 @@ theorem knowledgeSoundness_iff (world : StatefulOracle oSpec)
     letI : MeasurableSpace
       (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
     letI : MeasurableSpace WitIn := ⊤
-    knowledgeSoundness
-        ((embedVerifier V).classicalModel
-          (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
-        (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)
-        (classicalStraightLine (fun _ => WitIn) (embedVerifier V)
-          (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-          (fun _ o => o.2)) ε ↔
-      V.knowledgeSoundness world.init world.impl relIn relOut ε := by
+    let oracle := world.prod (.ofStateless
+      (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    let interface := classicalStraightLine (Out := fun _ => StmtOut × WitOut)
+      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle (fun _ o => o.2)
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
+    knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
+      (knowledgeJudgement relOut) interface ε ↔
+      ∃ E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec,
+        (V.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith
+        world.init world.withCoins.impl relIn relOut
+          (combinedExtractor E) ε := by
   constructor
   · rintro ⟨E, h⟩
     refine ⟨lowerExtractor E, (knowledgeSoundnessWith_iff world V relIn relOut _ ε).mp ?_⟩
@@ -1074,7 +1102,7 @@ theorem rbrSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc) (langI
         ¬ S i.1.castSucc stmtIn tr ∧ S i.1.succ stmtIn (tr.concat c)] ≤ ε i) :
     Interactive.rbrSoundness L.l L.protocol ((legacyLang langIn).admissible)
       ((legacyLang langIn).language) (acc ((legacyLang langOut).language))
-      (L.challengeImpl ProtocolSpec.challengeQueryImpl)
+      (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   refine ⟨L.embedStateFunction hacc S hS, fun stmt _ hlang a next sp hc hist => ?_⟩
   obtain ⟨j, rfl, tr, h1, h2, hch⟩ := L.prefixFrom_step 0 n _ default sp hist
@@ -1105,7 +1133,7 @@ theorem rbrSoundness_of_legacy (hacc : L.AcceptanceAgrees impl V acc) (langIn : 
     (h : V.rbrSoundness init impl langIn langOut ε) :
     Interactive.rbrSoundness L.l L.protocol ((legacyLang langIn).admissible)
       ((legacyLang langIn).language) (acc ((legacyLang langOut).language))
-      (L.challengeImpl ProtocolSpec.challengeQueryImpl)
+      (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   obtain ⟨S, hS⟩ := h
   exact L.rbrSoundness_of_legacyWith hacc langIn langOut ε S (hcert S) hS
@@ -1117,7 +1145,7 @@ theorem legacy_rbrSoundness (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set
     (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
     (h : Interactive.rbrSoundness L.l L.protocol ((legacyLang langIn).admissible)
       ((legacyLang langIn).language) (acc ((legacyLang langOut).language))
-      (L.challengeImpl ProtocolSpec.challengeQueryImpl)
+      (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε := by
   obtain ⟨F, hF⟩ := h
@@ -1275,7 +1303,7 @@ theorem rbrKnowledgeSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V ac
     Interactive.rbrKnowledgeSoundnessOfNodes L.l L.protocol (fun _ => True)
       (fun stmt w => (stmt, w) ∈ relIn)
       (fun stmt tr wit => acc (fun t => (t, wit) ∈ relOut) stmt tr)
-      (L.challengeImpl ProtocolSpec.challengeQueryImpl)
+      (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   refine ⟨L.embedKnowledgeStateFunction hacc K hK, fun stmt _ a next sp hc hist => ?_⟩
   rw [prefixSampleAt_ofNodes]
@@ -1313,7 +1341,7 @@ theorem rbrKnowledgeSoundness_of_legacy (hacc : L.AcceptanceAgrees impl V acc)
     Interactive.rbrKnowledgeSoundnessOfNodes L.l L.protocol (fun _ => True)
       (fun stmt w => (stmt, w) ∈ relIn)
       (fun stmt tr wit => acc (fun t => (t, wit) ∈ relOut) stmt tr)
-      (L.challengeImpl ProtocolSpec.challengeQueryImpl)
+      (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   obtain ⟨M, E, K, hK⟩ := h
   exact L.rbrKnowledgeSoundness_of_legacyWith hacc relIn relOut ε (hcert M E K) hK
@@ -1332,7 +1360,7 @@ theorem legacy_rbrKnowledgeSoundness [Nonempty WitIn] (hacc : L.AcceptanceAgrees
     (h : Interactive.rbrKnowledgeSoundnessOfNodes L.l L.protocol (fun _ => True)
       (fun stmt w => (stmt, w) ∈ relIn)
       (fun stmt tr wit => acc (fun t => (t, wit) ∈ relOut) stmt tr)
-      (L.challengeImpl ProtocolSpec.challengeQueryImpl)
+      (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε := by
   obtain ⟨F, hF⟩ := h
@@ -1371,7 +1399,7 @@ theorem embedVerifier_rbrSoundness (init : ProbComp σ) (impl : QueryImpl oSpec 
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
     (embedVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
-      (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+      (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
   (plainLayout pSpec).rbrSoundness_of_legacy (validAcceptance_embed_iff V impl) langIn langOut ε
     hcert h
@@ -1383,7 +1411,7 @@ theorem rbrSoundness_of_embedVerifier (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
     (h : (embedVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
-      (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+      (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
   (plainLayout pSpec).legacy_rbrSoundness (validAcceptance_embed_iff V impl) langIn langOut ε h
@@ -1396,7 +1424,7 @@ theorem rbrSoundness_iff (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S) :
     (embedVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
-        (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+        (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
         (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
       V.rbrSoundness init impl langIn langOut ε :=
   ⟨rbrSoundness_of_embedVerifier init impl V langIn langOut ε,
@@ -1418,7 +1446,8 @@ theorem embedVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
     Interactive.Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier V) impl
       (fun _ => True) (fun stmt w => (stmt, w) ∈ relIn)
-      (fun _ _ t w => (t, w) ∈ relOut) (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+      (fun _ _ t w => (t, w) ∈ relOut)
+        (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
   (plainLayout pSpec).rbrKnowledgeSoundness_of_legacy (validAcceptance_embed_iff V impl) relIn
     relOut ε hcert h
@@ -1433,7 +1462,7 @@ theorem rbrKnowledgeSoundness_of_embedVerifier [Nonempty WitIn] (init : ProbComp
     (h : Interactive.Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier V) impl
     (fun _ => True)
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
-      (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+      (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   (plainLayout pSpec).legacy_rbrKnowledgeSoundness (validAcceptance_embed_iff V impl) relIn relOut
@@ -1452,7 +1481,7 @@ theorem rbrKnowledgeSoundness_iff [Nonempty WitIn] (init : ProbComp σ)
       (K : V.KnowledgeStateFunction init impl relIn relOut E), KnowledgeTerminalCertificate K) :
     Interactive.Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier V) impl
         (fun _ => True) (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
-        (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+        (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
         (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
       V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   ⟨rbrKnowledgeSoundness_of_embedVerifier init impl V relIn relOut ε,

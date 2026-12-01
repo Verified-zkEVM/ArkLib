@@ -193,7 +193,8 @@ theorem perfectCompleteness
   rcases x with ⟨stmt, oStmt⟩
   change 1 - 0 ≤ 𝒟[experiment oracle
     ((verifier R deg n D ambient).run stmt oStmt (honestProver D stmt oStmt))] _
-  rw [run_verifier_honestProver, experiment_map, evalDist_map _ measurable_from_top,
+  rw [run_verifier_honestProver, ← liftComp_eq_liftM, liftComp_map, experiment_map,
+    evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top, tsub_zero]
   refine le_of_eq_of_le (OracleComp.evalDist_apply_univ_eq_one _).symm
     (measure_mono fun chals _ => ?_)

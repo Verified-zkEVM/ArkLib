@@ -92,9 +92,9 @@ theorem indexedVerifier_run_soundness
       ((indexedVerifier R deg n D ambient).run stmt data prover))}[
         ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target] ≤
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  have h := ((indexedVerifier R deg n D ambient).soundness_iff_soundnessUsing
+  have h := ((indexedVerifier R deg n D ambient).soundnessUsing_of_soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n))) (indexedInputRelation D)
-    (indexedOutputRelation (R := R) (deg := deg) (n := n)) _).mp
+    (indexedOutputRelation (R := R) (deg := deg) (n := n)) _)
       (indexedVerifier_soundness D ambient world)
   have bound := h Out (stmt, data) trivial
     (by simpa [indexedInputRelation, PromiseRelation.language, Relation.language] using hfalse)

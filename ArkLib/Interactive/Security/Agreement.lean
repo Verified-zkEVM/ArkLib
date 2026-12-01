@@ -17,6 +17,10 @@ Two oracle verifiers may be written differently but decide the same way. This fi
 such verifiers satisfy the same security notions, so a proof can replace a verifier by a simpler
 one that agrees with it.
 
+Classical runs order the coin, world and challenge slots in that order. The verifier accesses
+the world through its oracle embedding. Here both verifiers have the world spec, so they use
+the identity embedding.
+
 * `OracleVerifier.Agrees V V'`: on every completed run, the two decisions are the same program in
   every lawful monad and the output oracle data agree. The input and message oracles are answered
   from the actual data, and ambient queries by any implementation.
@@ -96,6 +100,15 @@ theorem Agrees.run_eq (h : Agrees V V') (stmt : S) (data : inputs.Data)
   obtain ⟨d, o⟩ := h stmt data r.1
   rw [d, o]
 
+/-- Agreeing verifiers have equal runs against provers that use private coins. -/
+theorem Agrees.runWithCoins_eq (h : Agrees V V') (stmt : S) (data : inputs.Data)
+    {Out : Transcript oracleSig s → Type} (p : Prover oracleSig (unifSpec + ambient) s Out) :
+    V.runWithCoins stmt data p = V'.runWithCoins stmt data p := by
+  simp only [OracleVerifier.runWithCoins_eq, liftWorld_self]
+  refine bind_congr fun r => ?_
+  obtain ⟨d, o⟩ := h stmt data r.1
+  rw [d, o]
+
 end Run
 
 section Classical
@@ -118,7 +131,7 @@ theorem runWithLog_eq_of_decide_eq {s : OracleProtocol}
       (V.outputMap stmt _ (toView s tr)).f (data, oracleMessages s tr) =
         (V'.outputMap stmt _ (toView s tr)).f (data, oracleMessages s tr))
     (stmt : S) (data : inputs.Data) {Out : Transcript oracleSig s → Type}
-    (p : Prover oracleSig ambient s Out) :
+    (p : Prover oracleSig (unifSpec + ambient) s Out) :
     V.runWithLog stmt data p = V'.runWithLog stmt data p := by
   simp only [runWithLog_eq]
   refine bind_congr fun r => ?_
@@ -138,10 +151,10 @@ output witnesses. -/
 theorem Agrees.extractionGame_eq (h : Agrees V V') {Out Wout : Transcript oracleSig s → Type}
     {Witness : (S × inputs.Data) → Type} (readOut : ∀ tr, Out tr → Wout tr)
     (E : Extractor.OracleStraightLine ambient s Witness Wout)
-    (stmt : S × inputs.Data) (p : Prover oracleSig ambient s Out) :
+    (stmt : S × inputs.Data) (p : Prover oracleSig (unifSpec + ambient) s Out) :
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
-  simp only [OracleVerifier.extractionGame, runWithAmbientLog_eq, bind_assoc]
-  refine bind_congr (m := OracleComp (ambient + challengeSpec oracleSig s)) fun x => ?_
+  simp only [OracleVerifier.extractionGame, liftWorld_self, runWithAmbientLog_eq, bind_assoc]
+  refine bind_congr (m := OracleComp (unifSpec + (ambient + challengeSpec oracleSig s))) fun x => ?_
   obtain ⟨d, o⟩ := h stmt.1 stmt.2 x.1.1
   rw [d, o]
 
@@ -153,7 +166,7 @@ theorem Agrees.classicalModel_eq (h : Agrees V V') {Out : Transcript oracleSig s
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (oracle : StatefulOracle (ambient + challengeSpec oracleSig s)) :
     V.classicalModel (Out := Out) oracle = V'.classicalModel oracle := by
-  simp only [OracleVerifier.classicalModel, h.run_eq]
+  simp only [OracleVerifier.classicalModel, h.runWithCoins_eq]
 
 /-- Agreeing verifiers are knowledge sound together in the classical straight-line interface, for
 every family of output witnesses. -/
@@ -167,16 +180,22 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript o
     [mWit : ∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
     (ε : ℝ≥0∞) :
-    knowledgeSoundness (V.classicalModel oracle) input output J
-        (V.classicalStraightLine (input.Witness) oracle readOut) ε ↔
-      knowledgeSoundness (V'.classicalModel oracle) input output J
-        (V'.classicalStraightLine (input.Witness) oracle readOut) ε := by
+    knowledgeSoundness
+        (V.classicalModel (Out := Out) oracle (OracleSpec.SubSpec.identity ambient)
+          (OracleSpec.SubSpec.identity_lawful ambient) Function.injective_id) input output J
+        (V.classicalStraightLine input.Witness oracle readOut (OracleSpec.SubSpec.identity ambient)
+          (OracleSpec.SubSpec.identity_lawful ambient) Function.injective_id) ε ↔
+      knowledgeSoundness
+        (V'.classicalModel (Out := Out) oracle (OracleSpec.SubSpec.identity ambient)
+          (OracleSpec.SubSpec.identity_lawful ambient) Function.injective_id) input output J
+        (V'.classicalStraightLine input.Witness oracle readOut (OracleSpec.SubSpec.identity ambient)
+          (OracleSpec.SubSpec.identity_lawful ambient) Function.injective_id) ε := by
   unfold knowledgeSoundness
   apply exists_congr
   intro E
   change Extractor.OracleStraightLine ambient s input.Witness Wout at E
   simp only [OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel,
-    knowledgeSoundnessWith_ofFamily_iff, h.run_eq, h.extractionGame_eq]
+    knowledgeSoundnessWith_ofFamily_iff, h.runWithCoins_eq, h.extractionGame_eq]
 
 /-- Agreeing verifiers are sound together. -/
 theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
@@ -204,10 +223,10 @@ theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s 
     (honest : ∀ stmt, input.Witness stmt → Prover oracleSig ambient s Out)
     (ε : ℝ≥0∞) :
     completeness input output J
-      (fun stmt w => 𝒟[experiment oracle (V.run stmt.1 stmt.2 (honest stmt w))])
+      (fun stmt w => 𝒟[experiment oracle (liftComp (V.run stmt.1 stmt.2 (honest stmt w)) _)])
       (fun _ _ => evalDist_apply_univ_le_one _) ε ↔
     completeness input output J
-      (fun stmt w => 𝒟[experiment oracle (V'.run stmt.1 stmt.2 (honest stmt w))])
+      (fun stmt w => 𝒟[experiment oracle (liftComp (V'.run stmt.1 stmt.2 (honest stmt w)) _)])
       (fun _ _ => evalDist_apply_univ_le_one _) ε := by
   simp only [h.run_eq]
 

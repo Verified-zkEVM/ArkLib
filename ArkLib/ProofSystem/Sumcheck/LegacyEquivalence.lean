@@ -445,7 +445,7 @@ order. -/
 theorem runWithLog_eq_legacy (stmt : Spec.StatementRound R n 0)
     (data : ∀ i, Spec.OracleStatement R n deg i)
     {Out : Transcript oracleSig (protocol R deg n) → Type}
-    (p : Prover oracleSig ambient (protocol R deg n) Out) :
+    (p : Prover oracleSig (unifSpec + ambient) (protocol R deg n) Out) :
     (verifier R deg n D ambient).runWithLog stmt data p =
       (legacyVerifier R deg n D ambient).runWithLog stmt data p :=
   OracleVerifier.runWithLog_eq_of_decide_eq decide_eq_legacy outputMap_eq_legacy stmt data p

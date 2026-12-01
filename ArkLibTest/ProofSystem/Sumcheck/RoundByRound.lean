@@ -8,6 +8,7 @@ import ArkLibTest.ProofSystem.Sumcheck.Soundness
 import ArkLib.ProofSystem.Sumcheck.RoundByRound
 import ArkLib.ProofSystem.Sumcheck.Knowledge
 import ArkLib.ProofSystem.Sumcheck.LegacyCompleteness
+import ArkLibTest.Interactive.Support
 
 /-!
 # Round-by-round and knowledge soundness of Sumcheck in the interaction layer
@@ -23,6 +24,7 @@ open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Inter
   OracleComp OracleSpec ProtocolSpec MeasureTheory Interactive.Legacy
   Sumcheck.SoundnessTest
 open scoped ENNReal NNReal
+open Interactive.TestFixtures
 
 noncomputable section
 
@@ -52,14 +54,16 @@ theorem false_claim_bound {Out : Transcript oracleSig (protocol F deg n) → Typ
       (fun _ => Spec.StatementRound F n (Fin.last n) × (∀ i, Spec.OracleStatement F n deg i))) := ⊤
     𝒟[experiment ((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable F deg n)))
-        ((verifier F deg n D amb).run stmt oStmt P)] (accepted D) ≤
+        (liftComp ((verifier F deg n D amb).run stmt oStmt P) _)] (accepted D) ≤
       (n : ℝ≥0∞) * deg / Fintype.card F := by
   let : MeasurableSpace (Outcome oracleSig (protocol F deg n) Out
       (fun _ => Spec.StatementRound F n (Fin.last n) × (∀ i, Spec.OracleStatement F n deg i))) := ⊤
   let : MeasurableSpace (Spec.StatementRound F n 0 × ∀ i, Spec.OracleStatement F n deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy F deg n D amb ⟨_, init, impl⟩ Out
   rw [Interactive.OracleVerifier.classicalModel, soundness_ofFamily_iff] at hs
-  have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse) P
+  have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse)
+    (liftFixtureProver P)
+  simp only [liftFixtureProver, Interactive.OracleVerifier.runWithCoins_liftProver] at h
   erw [soundnessEvent_eq] at h
   refine h.trans (le_of_eq ?_)
   rw [ENNReal.coe_mul, ENNReal.coe_div (by simp), mul_div_assoc]
@@ -86,21 +90,25 @@ example :
           i))) := ⊤
     letI : MeasurableSpace Unit := ⊤
     letI : MeasurableSpace (Spec.StatementRound F 2 0 × ∀ i, Spec.OracleStatement F 2 1 i) := ⊤
-    knowledgeSoundness ((verifier F 1 2 D₂ ambient).classicalModel
-      ((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2))))
-      (legacyRel (Spec.relationRound F 2 1 D₂ 0))
+    let oracle := (StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2))
+    let interface := (verifier F 1 2 D₂ ambient).classicalStraightLine
+      (Out := fun _ => (Spec.StatementRound F 2 (Fin.last 2) ×
+        (∀ i, Spec.OracleStatement F 2 1 i)) × Unit) (Wout := fun _ => Unit)
+      (fun _ => Unit) oracle (fun _ o => o.2)
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
+    knowledgeSoundness _ (legacyRel (Spec.relationRound F 2 1 D₂ 0))
       ((legacyRel (Spec.relationRound F 2 1 D₂ (Fin.last 2))).const _)
       (knowledgeJudgementOn (protocol F 1 2) (Spec.relationRound F 2 1 D₂ (Fin.last 2)))
-      ((verifier F 1 2 D₂ ambient).classicalStraightLine (fun _ => Unit)
-        ((StatefulOracle.mk _ init impl).prod
-        (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2)))
-        (fun _ (o : (Spec.StatementRound F 2 (Fin.last 2) ×
-          (∀ i, Spec.OracleStatement F 2 1 i)) × Unit) => o.2))
+      interface
       (2 / 5) := by
   have h := verifier_knowledgeSoundness F 1 2 D₂ ambient ⟨_, init, impl⟩
   rw [Finset.sum_const, Finset.card_univ, card_challengeIdx, ZMod.card] at h
-  convert h using 1 <;> first | rfl | norm_num [ENNReal.coe_div]
+  have herr : ((2 • (1 / 5) : ℝ≥0) : ℝ≥0∞) = 2 / 5 := by
+    norm_num [ENNReal.coe_div]
+  dsimp only at h ⊢
+  simp only [Nat.cast_one, Nat.cast_ofNat, herr] at h
+  exact h
 
 /-- The embedded legacy prover is perfectly complete for three rounds of degree two. -/
 example :
@@ -113,7 +121,8 @@ example :
       (knowledgeJudgementOn (protocol F 2 3) (Spec.relationRound F 3 2 D₂ (Fin.last 3)))
       (fun x w => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3)))
-        ((verifier F 2 3 D₂ ambient).run x.1 x.2 (legacyProver F 2 3 D₂ ambient x w))])
+        (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2
+          (legacyProver F 2 3 D₂ ambient x w)) _)])
       (fun _ _ => evalDist_apply_univ_le_one _) 0 :=
   legacyProver_perfectCompleteness F 2 3 D₂ ambient ⟨_, init, impl⟩
 

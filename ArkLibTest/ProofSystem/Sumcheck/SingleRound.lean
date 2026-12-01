@@ -95,8 +95,9 @@ theorem experiment_drawOne {α : Type} (world : StatefulOracle amb)
     (ch : QueryImpl (challengeSpec oracleSig (protocol R deg 1)) ProbComp)
     (f : (Fin 1 → R) → α) :
     experiment (world.prod (.ofStateless ch))
-        (f <$> drawChallenges 1 (fun c =>
-          liftM ((amb + challengeSpec oracleSig (protocol R deg 1)).query (.inr c)))) =
+        (liftComp (f <$> drawChallenges
+          (m := OracleComp (amb + challengeSpec oracleSig (protocol R deg 1))) 1 (fun c =>
+            liftM ((amb + challengeSpec oracleSig (protocol R deg 1)).query (.inr c)))) _) =
       world.init >>= fun _ => (fun c : R => f fun _ => c) <$> ch (headNode 0) := by
   have hprog : f <$> drawChallenges 1 (fun c =>
       liftM ((amb + challengeSpec oracleSig (protocol R deg 1)).query (.inr c))) =
@@ -131,7 +132,7 @@ theorem outcome_oneRound {Out : Type} (world : StatefulOracle amb)
     letI : MeasurableSpace (Outcome1 (R := R) (deg := deg) Out) := ⊤
     letI : MeasurableSpace R := ⊤
     𝒟[experiment (world.prod (.ofStateless ch))
-        ((verifier R deg 1 D amb).run stmt oStmt (oneRound amb q finish c₀))] E =
+        (liftComp ((verifier R deg 1 D amb).run stmt oStmt (oneRound amb q finish c₀)) _)] E =
       𝒟[(world.init >>= fun _ => ch (headNode 0) : ProbComp R)]
         ((outcome1 amb D q finish stmt oStmt) ⁻¹' E) := by
   let : MeasurableSpace (Outcome1 (R := R) (deg := deg) Out) := ⊤
