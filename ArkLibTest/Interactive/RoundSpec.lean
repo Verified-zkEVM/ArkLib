@@ -4,8 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: ArkLib Contributors
 -/
 import ArkLib.Interactive.FiatShamir.RoundSpec
+import ArkLib.Interactive.Legacy.RoundSpec
 
-/-! Two rounds with different message types and four possible challenges in each round. -/
+/-! Fixed-round paths, challenge-node equality, legacy indices, and a state-restoration bound. -/
 
 namespace Interactive.Tests.RoundSpec
 
@@ -18,18 +19,78 @@ private abbrev rounds : Interactive.RoundSpec 2 where
 
 private def path : Path rounds.protocol := ⟨true, (), (2 : Fin 3), (), ()⟩
 
-example : rounds.pathEquiv path 0 = true := rfl
-example : rounds.pathEquiv path 1 = (2 : Fin 3) := rfl
+example : (rounds.pathEquiv path).1 0 = true := rfl
+example : (rounds.pathEquiv path).1 1 = (2 : Fin 3) := rfl
+example : (rounds.pathEquiv path).2 = () := rfl
 
 private def transcript : Transcript plainSig rounds.protocol :=
   ⟨true, (3 : Fin 4), (2 : Fin 3), (1 : Fin 4), ()⟩
 
-example : rounds.transcriptEquiv transcript 0 = (true, 3) := rfl
-example : rounds.transcriptEquiv transcript 1 = ((2 : Fin 3), 1) := rfl
+example : (rounds.transcriptEquiv transcript).1 0 = (true, 3) := rfl
+example : (rounds.transcriptEquiv transcript).1 1 = ((2 : Fin 3), 1) := rfl
+example : (rounds.transcriptEquiv transcript).2 = () := rfl
 example : transcript.path = path := rfl
 
 example (p : Path rounds.protocol) : (challengeNodesOn plainSig rounds.protocol p).card = 2 :=
   rounds.card_challengeNodesOn p
+
+private abbrev schnorrShape : Interactive.RoundSpec 1 where
+  Message _ := Bool
+  Challenge _ := Fin 4
+  finalMessage := some (Fin 5)
+
+private def schnorrPath : Path schnorrShape.protocol := ⟨true, (), (4 : Fin 5), ()⟩
+
+private def schnorrTranscript : Transcript plainSig schnorrShape.protocol :=
+  ⟨true, (3 : Fin 4), (4 : Fin 5), ()⟩
+
+example : (schnorrShape.pathEquiv schnorrPath).1 0 = true := rfl
+example : (schnorrShape.pathEquiv schnorrPath).2 = (4 : Fin 5) := rfl
+example : (schnorrShape.transcriptEquiv schnorrTranscript).1 0 = (true, 3) := rfl
+example : (schnorrShape.transcriptEquiv schnorrTranscript).2 = (4 : Fin 5) := rfl
+example : schnorrTranscript.path = schnorrPath := rfl
+example : (challengeNodesOn plainSig schnorrShape.protocol schnorrPath).card = 1 :=
+  schnorrShape.card_challengeNodesOn schnorrPath
+
+private instance (i : Fin 2) : DecidableEq (rounds.Message i) :=
+  Fin.cases (inferInstanceAs (DecidableEq Bool))
+    (fun _ => inferInstanceAs (DecidableEq (Fin 3))) i
+
+private def firstChallenge (m : Bool) : ChallengeNode plainSig rounds.protocol :=
+  ⟨.inr ⟨m, .inl ()⟩, rfl⟩
+
+private def secondChallenge (m : Bool) (x : Fin 3) : ChallengeNode plainSig rounds.protocol :=
+  ⟨.inr ⟨m, .inr ⟨(), .inr ⟨x, .inl ()⟩⟩⟩, rfl⟩
+
+run_cmd do
+  unless decide (firstChallenge true = firstChallenge true) &&
+      decide (firstChallenge true ≠ firstChallenge false) &&
+      decide (firstChallenge true ≠ secondChallenge true 2) &&
+      decide (secondChallenge true 2 ≠ secondChallenge true 0) do
+    throwError "challenge-node equality should compare rounds and their preceding messages"
+
+private def legacySpec (m : ℕ) : ProtocolSpec m where
+  dir i := if (i : ℕ) % 2 = 0 then .P_to_V else .V_to_P
+  «Type» i := Fin (i + 2)
+
+example : (Legacy.toRoundSpec 2 false (legacySpec 4)).Message 1 = Fin 4 := rfl
+example : (Legacy.toRoundSpec 2 false (legacySpec 4)).Challenge 1 = Fin 5 := rfl
+example : (Legacy.toRoundSpec 2 false (legacySpec 4)).finalMessage = none := rfl
+example : (Legacy.toRoundSpec 2 true (legacySpec 5)).Message 1 = Fin 4 := rfl
+example : (Legacy.toRoundSpec 2 true (legacySpec 5)).Challenge 1 = Fin 5 := rfl
+example : (Legacy.toRoundSpec 2 true (legacySpec 5)).finalMessage = some (Fin 6) := rfl
+
+example : Legacy.protocol (legacySpec 4) = (Legacy.toRoundSpec 2 false (legacySpec 4)).protocol :=
+  Legacy.protocol_toRoundSpec 2 false (legacySpec 4)
+    (by intro i; fin_cases i <;> rfl)
+    (by intro i; fin_cases i <;> rfl)
+    (by intro h; cases h)
+
+example : Legacy.protocol (legacySpec 5) = (Legacy.toRoundSpec 2 true (legacySpec 5)).protocol :=
+  Legacy.protocol_toRoundSpec 2 true (legacySpec 5)
+    (by intro i; fin_cases i <;> rfl)
+    (by intro i; fin_cases i <;> rfl)
+    (by intro _; simp [legacySpec])
 
 private def input : PromiseRelation Unit where
   Witness _ := Unit
@@ -109,7 +170,6 @@ private theorem rbr (world : StatefulOracle []ₒ) :
         | down _ sp => cases sp
 
 -- One adversarial query and two completion queries give an SR error of at most three quarters.
-open Classical in
 example (world : StatefulOracle []ₒ) :
     verifier.srSoundness world (fun _ => True) input output 1 (3 / 4) := by
   convert Verifier.srSoundness_of_rbrSoundness_rounds_uniform (rounds := rounds)
