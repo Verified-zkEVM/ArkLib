@@ -89,8 +89,8 @@ variable {Out WitOut : S → Path rounds.protocol → Type}
 /-- Round-by-round knowledge soundness with per-round errors gives state-restoration knowledge
 soundness with error `Q * (⨆ i, ε i) + ∑ i, ε i`. The extractor uses the completed transcript
 and the decoded output witness, and its running time is unrestricted. [CO25, Definition 3.14]
-requires a deterministic polynomial-time extractor that receives the statement, final prover
-messages, and the prover's trace. -/
+requires a deterministic polynomial-time extractor that receives the statement, the final salt
+tuple, the final prover messages, and the prover's trace. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig rounds.protocol) (rounds.roundEps ε))
