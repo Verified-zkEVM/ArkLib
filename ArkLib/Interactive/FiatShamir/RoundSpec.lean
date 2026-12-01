@@ -13,7 +13,8 @@ public import ArkLib.Interactive.RoundSpec.Budget
 
 For an alternating protocol with round errors `ε i`, both transformations have error at most
 `Q * (⨆ i, ε i) + ∑ i, ε i`. Each adversarial query contributes at most the largest round error.
-Completing the path contributes one error per round.
+Completing the path contributes one error for each challenge. A final prover response is part of
+the path and contributes no challenge error.
 -/
 
 @[expose] public section
@@ -86,7 +87,10 @@ variable {Out WitOut : S → Path rounds.protocol → Type}
   {readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path}
 
 /-- Round-by-round knowledge soundness with per-round errors gives state-restoration knowledge
-soundness with error `Q * (⨆ i, ε i) + ∑ i, ε i`. -/
+soundness with error `Q * (⨆ i, ε i) + ∑ i, ε i`. The extractor uses the completed transcript
+and the decoded output witness, and its running time is unrestricted. [CO25, Definition 3.14]
+requires a deterministic polynomial-time extractor that receives the statement, final prover
+messages, and the prover's trace. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig rounds.protocol) (rounds.roundEps ε))
@@ -121,7 +125,11 @@ end StateRestoration
 variable {Out Wout : Transcript plainSig (Protocol.narg (Path rounds.protocol)) → Type}
 
 /-- Round-by-round knowledge soundness with per-round errors gives adaptive Fiat–Shamir knowledge
-soundness. One extractor achieves error `Q * (⨆ i, ε i) + ∑ i, ε i` at every query budget `Q`. -/
+soundness. One extractor achieves error `Q * (⨆ i, ε i) + ∑ i, ε i` at every query budget `Q`.
+It uses the verifier's log to reconstruct the completed transcript, including challenges the
+prover never queried. The extractor also uses the decoded output witness, and its running time is
+unrestricted. [CO25, Definition 3.6] requires a deterministic polynomial-time extractor that
+receives the statement, proof, and the prover's trace. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (D : S → Extractor.OutputDecoder (Out := Out) (Wout := Wout)
       (fun p => output (Protocol.narg.pathEquiv p)))

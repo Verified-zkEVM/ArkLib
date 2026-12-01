@@ -26,10 +26,50 @@ open scoped ENNReal
 
 variable {n : ℕ}
 
+/-- A protocol endpoint has no challenge node. -/
+theorem noChallengeAtEndpoint (last : Option Type)
+    (c : ChallengeNode plainSig (endpointProtocol last)) : False := by
+  cases last with
+  | none => exact c.val.elim
+  | some X =>
+    rcases c with ⟨(_ | ⟨_, node⟩), h⟩
+    · exact nomatch h
+    · exact node.elim
+
+/-- A challenge node in a nonempty round specification records the first prover message and
+either is the first round's challenge or lies in the tail. -/
+def challengeNodeStep (rounds : RoundSpec (n + 1)) :
+    ChallengeNode plainSig rounds.protocol ≃
+      rounds.Message 0 × (Unit ⊕ ChallengeNode plainSig rounds.tail.protocol) where
+  toFun
+    | ⟨.inl _, h⟩ => nomatch h
+    | ⟨.inr ⟨m, .inl _⟩, _⟩ => (m, .inl ())
+    | ⟨.inr ⟨m, .inr ⟨_, node⟩⟩, h⟩ => (m, .inr ⟨node, h⟩)
+  invFun
+    | ⟨m, .inl _⟩ => ⟨.inr ⟨m, .inl ⟨⟩⟩, rfl⟩
+    | ⟨m, .inr ⟨node, h⟩⟩ => ⟨.inr ⟨m, .inr ⟨(), node⟩⟩, h⟩
+  left_inv := by
+    rintro ⟨(_ | ⟨m, _ | ⟨_, node⟩⟩), h⟩
+    · exact nomatch h
+    · rfl
+    · rfl
+  right_inv := by rintro ⟨_, (_ | _)⟩ <;> rfl
+
+/-- Challenge-node equality compares the prover messages through the node and its round index.
+The final prover message comes after every challenge node. -/
+instance decidableEq_challengeNode : {n : ℕ} → (rounds : RoundSpec n) →
+    [∀ i, DecidableEq (rounds.Message i)] → DecidableEq (ChallengeNode plainSig rounds.protocol)
+  | 0, rounds, _ => fun c => (noChallengeAtEndpoint rounds.finalMessage c).elim
+  | _ + 1, rounds, eq =>
+    letI : DecidableEq (rounds.Message 0) := eq 0
+    letI : DecidableEq (ChallengeNode plainSig rounds.tail.protocol) :=
+      @decidableEq_challengeNode _ rounds.tail (fun i => eq i.succ)
+    (challengeNodeStep rounds).injective.decidableEq
+
 /-- The round of a challenge node, counted from zero. -/
 def nodeRound : {n : ℕ} → (rounds : RoundSpec n) →
     ChallengeNode plainSig rounds.protocol → Fin n
-  | 0, _, ⟨node, _⟩ => node.elim
+  | 0, rounds, c => (noChallengeAtEndpoint rounds.finalMessage c).elim
   | _ + 1, _, ⟨.inl _, h⟩ => nomatch h
   | _ + 1, _, ⟨.inr ⟨_, .inl _⟩, _⟩ => 0
   | _ + 1, rounds, ⟨.inr ⟨_, .inr ⟨_, node⟩⟩, h⟩ =>
@@ -39,7 +79,7 @@ def nodeRound : {n : ℕ} → (rounds : RoundSpec n) →
 theorem challengeSpec_eq : {n : ℕ} → (rounds : RoundSpec n) →
     (c : ChallengeNode plainSig rounds.protocol) →
     challengeSpec plainSig rounds.protocol c = rounds.Challenge (rounds.nodeRound c)
-  | 0, _, ⟨node, _⟩ => node.elim
+  | 0, rounds, c => (noChallengeAtEndpoint rounds.finalMessage c).elim
   | _ + 1, _, ⟨.inl _, h⟩ => nomatch h
   | _ + 1, _, ⟨.inr ⟨_, .inl _⟩, _⟩ => rfl
   | _ + 1, rounds, ⟨.inr ⟨_, .inr ⟨_, node⟩⟩, h⟩ =>
@@ -85,7 +125,7 @@ theorem sum_challengeNodesOn (rounds : RoundSpec n) (errors : rounds.RoundErrors
   induction n with
   | zero =>
     rw [Fin.sum_univ_zero]
-    exact Finset.sum_empty
+    exact Finset.sum_eq_zero fun c _ => (noChallengeAtEndpoint rounds.finalMessage c).elim
   | succ n ih =>
     rcases path with ⟨m, ⟨⟨⟩, path⟩⟩
     let first := Protocol.challenge (rounds.Challenge 0) rounds.tail.protocol
