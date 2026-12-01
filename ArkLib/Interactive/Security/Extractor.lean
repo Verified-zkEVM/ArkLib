@@ -19,7 +19,8 @@ challenges.
 
 The game uses a leading uniform coin slot, followed by the world and challenge slots.
 Provers and extractors can query the first two slots. A verifier reaches the world through its
-declared oracle embedding. The logs of game oracle queries contain only world entries.
+declared oracle embedding. The interaction logs omit coins. An oracle verifier's decision log
+also records reads of input and message oracles. Its ambient projection contains only world queries.
 
 ## Extraction interfaces and experiments
 
@@ -190,6 +191,20 @@ def Verifier.runWithLog {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Pr
     (simulateQ QueryImpl.verifierWithCoins.withLogging
       (V.decide stmt (Transcript.path tr) (toPlainView s tr)).run).run
   pure (⟨tr, out, verdict⟩, proveLog, verifyLog)
+
+/-- The interaction log is the world component of the coin-free query log. The verifier logs
+the world queries made by its decision. -/
+theorem Verifier.runWithLog_eq {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
+    {T : Path s → Type} {Out : Transcript plainSig s → Type}
+    (V : Verifier ambient s S T) (stmt : S) (prover : Prover plainSig (unifSpec + ambient) s Out) :
+    V.runWithLog stmt prover = (do
+      let ⟨⟨tr, out, _⟩, queries⟩ ← (Interaction.TwoParty.Lens.run s
+        (prover.simulate QueryImpl.proverWithCoins)
+        (sampler plainSig s QueryImpl.challengeWithCoins)).withQueryLog
+      let ⟨verdict, verifyLog⟩ ← (simulateQ QueryImpl.verifierWithCoins.withLogging
+        (V.decide stmt (Transcript.path tr) (toPlainView s tr)).run).run
+      pure (⟨tr, out, verdict⟩, queries.publicQueries.fst, verifyLog)) := by
+  simp only [runWithLog, OracleComp.withWorldQueryLog_eq, bind_map_left]
 
 private theorem bind_logged {ι α β : Type} {spec : OracleSpec ι}
     {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl spec m)
@@ -561,6 +576,26 @@ theorem runWithLog_eq (V : OracleVerifier ambient s S T inputs outputs) (stmt : 
   pure ⟨⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt p view).f pathData)⟩,
     proveLog, verifyLog⟩) := rfl
 
+/-- The interaction returns the world component of its coin-free log. The decision retains
+its world, input and message reads. -/
+theorem runWithLog_publicQueries (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    V.runWithLog stmt data prover = (do
+  let ⟨⟨tr, out, _⟩, queries⟩ ←
+    (Interaction.TwoParty.Lens.run s
+      (prover.simulate QueryImpl.proverWithCoins)
+      (sampler oracleSig s QueryImpl.challengeWithCoins)).withQueryLog
+  let p := Transcript.path tr
+  let view := toView s tr
+  let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
+  let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
+  let handler : QueryImpl (ambient + (pathBundle inputs s p).spec) (OracleComp Full) :=
+    QueryImpl.addLift toFull ((pathBundle inputs s p).answer pathData)
+  let ⟨verdict, verifyLog⟩ ← (simulateQ handler.withLogging (V.decide stmt p view).run).run
+  pure ⟨⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt p view).f pathData)⟩,
+    queries.publicQueries.fst, verifyLog⟩) := by
+  simp only [runWithLog_eq, OracleComp.withWorldQueryLog_eq, bind_map_left]
+
 /-- Projecting the decision log onto the world gives the same log as tracing those queries alone. -/
 theorem runWithLog_fst (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
@@ -638,6 +673,26 @@ theorem runWithAmbientLog_eq (V : OracleVerifier ambient s S T inputs outputs) (
       pure (⟨tr, x.1.2.1, y.1.map fun t => (t, (V.outputMap stmt p (toView s tr)).f pathData)⟩,
         x.2, y.2)) := by
   simp only [runWithAmbientLog, executeWith, _root_.map_bind, LawfulApplicative.map_pure]
+
+/-- Both logs contain only world queries. The interaction projects out coins and challenges,
+and the decision logs its ambient handler. -/
+theorem runWithAmbientLog_publicQueries (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    V.runWithAmbientLog stmt data prover = (
+      let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
+      (TwoParty.Lens.run s
+        (prover.simulate QueryImpl.proverWithCoins)
+        (sampler oracleSig s QueryImpl.challengeWithCoins)).withQueryLog >>= fun x =>
+      let tr := x.1.1
+      let p := Transcript.path tr
+      let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
+      (simulateQ (QueryImpl.addLift toFull.withLogging
+          ((pathBundle inputs s p).answer pathData) :
+            QueryImpl _ (WriterT (QueryLog ambient) (OracleComp Full)))
+        (V.decide stmt p (toView s tr)).run).run >>= fun y =>
+      pure (⟨tr, x.1.2.1, y.1.map fun t => (t, (V.outputMap stmt p (toView s tr)).f pathData)⟩,
+        x.2.publicQueries.fst, y.2)) := by
+  simp only [runWithAmbientLog_eq, OracleComp.withWorldQueryLog_eq, bind_map_left]
 
 /-- The ambient-log run is the full-log run with the decision log restricted to its world
 entries. -/
