@@ -837,8 +837,10 @@ public import ArkLib.Interactive.Legacy.Verifier
 public import ArkLib.Interactive.LiftContext
 public import ArkLib.Interactive.NonInteractive.Basic
 public import ArkLib.Interactive.NonInteractive.Composition
+public import ArkLib.Interactive.NonInteractive.LegacyZeroKnowledge
 public import ArkLib.Interactive.NonInteractive.Logged
 public import ArkLib.Interactive.NonInteractive.Security
+public import ArkLib.Interactive.NonInteractive.ZeroKnowledge
 public import ArkLib.Interactive.Oracle.Accepts
 public import ArkLib.Interactive.Oracle.Cost
 public import ArkLib.Interactive.Oracle.LiftContext
@@ -875,6 +877,7 @@ public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import ArkLib.Interactive.Security.LegacyZeroKnowledge
 public import ArkLib.Interactive.Security.Model
 public import ArkLib.Interactive.Security.OutcomeCache
+public import ArkLib.Interactive.Security.ProgrammableOracle
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
