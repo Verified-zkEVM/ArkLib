@@ -270,7 +270,7 @@ def OracleVerifier.decideOnAccept (V : OracleVerifier ambient s S T inputs outpu
 
 /-- The private-coin runner answers bundle queries from the path data before routing the
 decision's remaining queries to the world. -/
-theorem OracleVerifier.runWithCoins_eq_decideWith (V : OracleVerifier ambient s S T inputs outputs)
+theorem OracleVerifier.runWithCoins_eq_decideOn (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     V.runWithCoins stmt data prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
@@ -298,7 +298,7 @@ def OracleVerifier.runOnAccept (V : OracleVerifier ambient s S T inputs outputs)
 theorem OracleVerifier.runOnAccept_some (V : OracleVerifier ambient s S T inputs outputs)
     (c : S × inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     V.runOnAccept (some c) prover = V.runWithCoins c.1 c.2 prover := by
-  rw [OracleVerifier.runWithCoins_eq_decideWith, OracleVerifier.runOnAccept]
+  rw [OracleVerifier.runWithCoins_eq_decideOn, OracleVerifier.runOnAccept]
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
   simp only [OracleVerifier.decideOnAccept, simulateQ_map, bind_map_left]
@@ -411,7 +411,7 @@ theorem OracleReduction.append_runOutcome
           (R₁.verifier.append (fun p => (R₂ p).verifier) compatible).outputOn stmt data
             (Transcript.append s₁ s₂ o.1 r.1))⟩) := by
   intro full toFull draw
-  simp only [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideWith,
+  simp only [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn,
     OracleReduction.append]
   rw [sampler_append_eq]
   rw [Prover.simulate_append]

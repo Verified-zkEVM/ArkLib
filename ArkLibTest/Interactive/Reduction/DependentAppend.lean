@@ -63,7 +63,7 @@ def composed :
     (fun tr _ => pure (suffixProver (Transcript.path tr)))
   verifier := prefixVerifier.append suffixVerifier
 
-/-- No challenges and no ambient queries: evaluate a run in `Option`. -/
+/-- Run the coin-free fixture in `Option`. Any private draw makes the run fail. -/
 def evaluate {α : Type}
     (program : OracleComp (unifSpec + (ambient + challengeSpec plainSig composedTree)) α) :
     Option α :=
