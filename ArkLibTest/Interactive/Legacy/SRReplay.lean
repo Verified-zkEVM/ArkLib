@@ -57,13 +57,10 @@ private def tableEquiv : Bool ≃ QueryImpl LegacySpec Id where
     obtain rfl : q = legacyKey := Subsingleton.elim _ _
     rfl
 
-private instance : SampleableType (QueryImpl LegacySpec Id) :=
-  SampleableType.ofEquiv tableEquiv
-
 private def init : ProbComp (QueryImpl LegacySpec Id) := tableFor <$> ($ᵗ Bool)
 
-private theorem init_uniform : init =ᵈ ($ᵗ (QueryImpl LegacySpec Id)) :=
-  SampleableType.map_uniformSample_evalDistEq_of_bijective tableEquiv.bijective
+private theorem init_uniform : HasUniformTableLaw init :=
+  hasUniformTableLaw_map tableEquiv
 
 private abbrev Tree := saltedProtocol Unit replaySpec
 private abbrev NativeSpec := keyedChallengeSpec Unit Tree

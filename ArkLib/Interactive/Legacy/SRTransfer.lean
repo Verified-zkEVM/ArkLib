@@ -172,7 +172,6 @@ variable {S T W Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
 local notation "LegacyTableSpec" => srVerifierMessageOracle (S × Salt) pSpec
 
 variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
-  [tableSampler : SampleableType (QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id)]
   [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
   [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
 
@@ -185,7 +184,7 @@ local notation "AcceptRelation" => PromiseRelation.const (legacyRel IP.acceptRel
 Each keyed query costs one legacy move, and both games have the same error. -/
 theorem srSoundness_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : _root_.Verifier []ₒ S T pSpec)
     (langIn : Set S) (langOut : Set T) (Q : ℕ) (ε : ENNReal)
     (h : _root_.Verifier.StateRestoration.soundnessQueryBounded
@@ -200,7 +199,7 @@ theorem srSoundness_of_legacy
 /-- An unbounded legacy SR soundness bound applies at every keyed query budget. -/
 theorem srSoundness_of_legacy_unbounded
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : _root_.Verifier []ₒ S T pSpec)
     (langIn : Set S) (langOut : Set T) (ε : ENNReal)
     (h : _root_.Verifier.StateRestoration.soundness
@@ -213,7 +212,7 @@ theorem srSoundness_of_legacy_unbounded
 The translated extractor reads the same statement, salt, transcript and move log. -/
 theorem srKnowledgeSoundnessWith_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) (Q : ℕ) (ε : ENNReal)
     (h : ∀ P : IP.SRProver S pSpec (Salt := Salt),
@@ -230,7 +229,7 @@ theorem srKnowledgeSoundnessWith_of_legacy
 /-- Transfer a legacy reduction guarantee specialized to the IP extractor and output relation. -/
 theorem srKnowledgeSoundnessWith_of_legacyReduction
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) (Q : ℕ) (ε : ENNReal)
     (h : _root_.Verifier.StateRestoration.knowledgeSoundnessQueryBoundedWithExtractor
@@ -247,7 +246,7 @@ theorem srKnowledgeSoundnessWith_of_legacyReduction
 and error. The extractor translation is independent of the prover and budget. -/
 theorem srKnowledgeSoundness_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (Q : ℕ) (ε : ENNReal)
     (h : ∃ E : IP.SRExtractor S W pSpec (Salt := Salt),
@@ -263,7 +262,7 @@ theorem srKnowledgeSoundness_of_legacy
 /-- Translate one legacy IP extractor for all budgets, preserving the error function. -/
 theorem srKnowledgeSoundness_uniform_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (error : ℕ → ENNReal)
     (h : ∃ E : IP.SRExtractor S W pSpec (Salt := Salt),
