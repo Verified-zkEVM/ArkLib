@@ -320,7 +320,7 @@ theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) 
 theorem even_completeness (oracle : StatefulOracle (coin + challengeSpec oracleSig zero)) :
     (StageChain.Provers.stage evenVerifier evenProver).completeness oracle
       (PromiseRelation.ofRel isEven) (fun _ => PromiseRelation.ofRel isEven) (fun _ o => o.1)
-      (fun obs _ _ => obs.2.1.2) (fun _ w => w) 0 := by
+      (fun obs _ _ => some obs.2.1.2) (fun _ w => w) 0 := by
   let : MeasurableSpace (Outcome oracleSig zero
     (fun tr => (_ : OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles) tr.path) × Unit)
     (OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles))) := ⊤
@@ -334,7 +334,7 @@ theorem even_completeness (oracle : StatefulOracle (coin + challengeSpec oracleS
     have hobs := support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact ⟨(stmt.1 + 2, stmt.2), rfl, rfl, show (stmt.1 + 2) % 2 = 0 by omega⟩
+    exact ⟨(stmt.1 + 2, stmt.2), rfl, rfl, (), rfl, show (stmt.1 + 2) % 2 = 0 by omega⟩
 
 /-- Provers for `evens n`: the honest even prover at every stage, with `isEven` at every
 boundary. -/

@@ -85,8 +85,8 @@ def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 /-- Read the witness handed over by the first stage, at the accepted statement. On an honest
 outcome the two statements agree and the reader returns the handed-over witness. -/
 def readMiddle (obs : Outcome plainSig zero Handover (fun _ => ℕ)) (t : ℕ) (_ : obs.2.2 = some t) :
-    Fin (t + 1) :=
-  ⟨obs.2.1.2.val % (t + 1), Nat.mod_lt _ (Nat.succ_pos _)⟩
+    Option (Fin (t + 1)) :=
+  if h : obs.2.1.1 = t then some (h ▸ obs.2.1.2) else none
 
 theorem quarterReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 4 * i.val = n) :
     quarterReduction.runOutcome n i =
@@ -133,16 +133,15 @@ theorem quarterReduction_completeness
     have hobs := support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    refine ⟨2 * i.val, rfl, rfl, ?_⟩
-    change 2 * ((i.val % (2 * i.val + 1))) = 2 * i.val
-    rw [Nat.mod_eq_of_lt (by omega)]
+    refine ⟨2 * i.val, rfl, rfl, ⟨i.val, by omega⟩, ?_, rfl⟩
+    simp [OutputJudgement.ofOutcome, readMiddle]
 
 /-- The second stage is perfectly complete from `halfInput` to `anyOutput`, for every start state
 and every challenge sampler. -/
 theorem halfReduction_completeness
     (oracle : StatefulOracle (emptySpec + challengeSpec plainSig zero)) :
     halfReduction.completeness oracle halfInput (anyOutput.const (Path zero))
-      (fun _ o => o) (fun _ _ _ => ()) (fun _ j => j) 0 := by
+      (fun _ o => o) (fun _ _ _ => some ()) (fun _ j => j) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun t j (h : 2 * j.val = t) => ?_⟩
   change 1 - 0 ≤ 𝒟[experiment oracle (halfReduction.runOutcome t j)] _
@@ -153,7 +152,7 @@ theorem halfReduction_completeness
     have hobs := support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact ⟨t, rfl, rfl, trivial⟩
+    exact ⟨t, rfl, rfl, (), rfl, trivial⟩
 
 /-- The first stage decides without ambient queries. -/
 theorem quarterVerifier_decide_pure (n : ℕ) (p : Path zero) (v : PlainView zero p) :
@@ -164,8 +163,8 @@ theorem quarterVerifier_decide_pure (n : ℕ) (p : Path zero) (v : PlainView zer
 
 /-- On an honest prefix outcome, reading the middle witness returns the handed-over one. -/
 theorem readMiddle_glue (tr : Transcript plainSig zero) (t : ℕ) (w : Fin (t + 1)) :
-    readMiddle ⟨tr, ⟨t, w⟩, some t⟩ t rfl = w :=
-  Fin.ext (Nat.mod_eq_of_lt w.isLt)
+    readMiddle ⟨tr, ⟨t, w⟩, some t⟩ t rfl = some w := by
+  simp [readMiddle]
 
 /-- Perfect completeness of the appended reduction, from the completeness of its two stages. -/
 theorem composed_completeness (challenges :
@@ -173,16 +172,16 @@ theorem composed_completeness (challenges :
     composed.completeness ((StatefulOracle.mk _ (pure ()) impl).prod (.ofStateless challenges))
       quarterInput
       (splitRelation fun _ => anyOutput.const (Path zero))
-      (splitReadStatement fun _ _ o => o) (splitReadWitness _ fun _ _ _ _ => ())
+      (splitReadStatement fun _ _ o => o) (splitReadWitness _ fun _ _ _ _ => some ())
       (fun _ i => i) 0 := by
   have h := Reduction.append_completeness_of_pure (s₁ := zero) (s₂ := zeroSuffix)
     (W := quarterInput.Witness) (T := fun _ => ℕ) (W₂ := fun _ t => Fin (t + 1))
     (U := fun _ _ => ℕ) (Out := fun _ _ => ℕ) (ε₁ := 0) (ε₂ := 0) quarterReduction
       (fun _ => halfReduction) ⟨_, pure (), impl⟩ challenges quarterInput
       (halfInput.const (Path zero)) (fun _ => anyOutput.const (Path zero)) readMiddle
-      (fun _ _ o => o) (fun _ _ _ _ => ()) (fun _ i => i) (fun _ _ j => j)
+      (fun _ _ o => o) (fun _ _ _ _ => some ()) (fun _ i => i) (fun _ _ j => j)
       (fun n => quarterVerifier_decide_pure n)
-      (fun tr t w _ => readMiddle_glue tr t w)
+      (fun tr t w _ h _ => Option.some.inj (h.symm.trans (readMiddle_glue tr t w)))
       (quarterReduction_completeness _)
       (fun _ _ => halfReduction_completeness _)
   rw [add_zero] at h

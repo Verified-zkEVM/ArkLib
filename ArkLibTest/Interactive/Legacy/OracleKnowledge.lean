@@ -102,7 +102,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle sha
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
     let interface := (embedOracleVerifier sharedVerifier).classicalStraightLine
       (Out := fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (Wout := fun _ => Nat)
-      (fun _ => Nat) oracle (fun _ o => o.2)
+      (fun _ => Nat) oracle Interactive.Extractor.OutputReader.ofPair
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
     knowledgeSoundnessWith _ (legacyRel relIn) ((legacyRel relOut).const _)
       (oracleKnowledgeJudgement relOut) interface (liftOracleExtractor logExtractor.withCoins) ε ↔
@@ -123,7 +123,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle sha
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
     let interface := (embedOracleVerifier sharedVerifier).classicalStraightLine
       (Out := fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (Wout := fun _ => Nat)
-      (fun _ => Nat) oracle (fun _ o => o.2)
+      (fun _ => Nat) oracle Interactive.Extractor.OutputReader.ofPair
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
     knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
       (oracleKnowledgeJudgement relOut) interface ε ↔
@@ -180,7 +180,7 @@ def legacyOutputs
 
 /-- The oracle extraction game: the extractor reads both shared-oracle logs. -/
 example : gameOutputs (simulateQ (withFixtureCoins (oracleAnswers true))
-    ((embedOracleVerifier sharedVerifier).extractionGame (fun _ o => o.2)
+    ((embedOracleVerifier sharedVerifier).extractionGame Interactive.Extractor.OutputReader.ofPair
       (liftOracleExtractor logExtractor.withCoins) (2, five)
       (liftFixtureProver (embedOracleProver sharedProver 2 five 3)))) =
     (some (124, 5, 17), some 1707) := by
@@ -188,7 +188,7 @@ example : gameOutputs (simulateQ (withFixtureCoins (oracleAnswers true))
 
 /-- A rejected run extracts nothing. -/
 example : gameOutputs (simulateQ (withFixtureCoins (oracleAnswers false))
-    ((embedOracleVerifier sharedVerifier).extractionGame (fun _ o => o.2)
+    ((embedOracleVerifier sharedVerifier).extractionGame Interactive.Extractor.OutputReader.ofPair
       (liftOracleExtractor logExtractor.withCoins) (2, five)
       (liftFixtureProver (embedOracleProver sharedProver 2 five 3)))) =
     (none, none) := by

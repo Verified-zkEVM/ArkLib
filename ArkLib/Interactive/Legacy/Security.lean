@@ -139,21 +139,22 @@ theorem completeness_iff (world : StatefulOracle oSpec)
     (embedReduction R).completeness
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      (legacyRel relIn) ((legacyRel relOut).const _) (fun _ o => o.1) (fun obs _ _ => obs.2.1.2)
+      (legacyRel relIn) ((legacyRel relOut).const _) (fun _ o => o.1)
+      Interactive.Extractor.OutputReader.ofPair
       (fun _ w => w) ε ↔
       R.completeness world.init world.impl relIn relOut ε := by
   have hset :
       {obs : Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut) |
       (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
-        (fun obs _ _ => obs.2.1.2)).honest obs} =
+        Interactive.Extractor.OutputReader.ofPair).honest obs} =
       {obs | (finalize obs).elim False fun r => (r.2, r.1.2.2) ∈ relOut ∧ r.1.2.1 = r.2} := by
     ext ⟨tr, out, v⟩
     cases v with
     | none => simp [OutputJudgement.honest, OutputJudgement.ofOutcome, finalize]
     | some t =>
       simp only [OutputJudgement.honest, OutputJudgement.ofOutcome, finalize, legacyRel,
-        Option.some.injEq, exists_prop, exists_eq_left', Set.mem_ofPred_eq, Option.map_some,
-        Option.elim_some]
+        Interactive.Extractor.OutputReader.ofPair, Option.some.injEq, exists_prop, exists_eq_left',
+        Set.mem_ofPred_eq, Option.map_some, Option.elim_some]
       exact and_comm
   have hrun (stmt : StmtIn) (wit : WitIn) :=
     prEvent_legacy_run world (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) R stmt wit
@@ -457,7 +458,8 @@ theorem extractionGame_embed (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (adv : Interactive.Prover plainSig (unifSpec + oSpec) (protocol pSpec)
       (fun _ => StmtOut × WitOut)) :
     (fun z => z.1.2.2.map fun t => (stmt, z.2, t, z.1.2.1.2)) <$>
-        extractionGame (embedVerifier V) (fun _ o => o.2) (liftExtractor E) stmt adv =
+        extractionGame (embedVerifier V) Interactive.Extractor.OutputReader.ofPair
+          (liftExtractor E) stmt adv =
       simulateQ QueryImpl.reassocRight
         (((fun z => ((decode pSpec z.1.1, z.1.2.1), z.2)) <$> ambientLogged
           (Interaction.TwoParty.Lens.run (protocol pSpec)
@@ -481,7 +483,7 @@ theorem extractionGame_embed (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
   rcases a with ⟨⟨tr, out, ⟨⟩⟩, pl⟩
   rw [simulateQ_reassocRight_knowledgeTail, embedVerifier_decide]
   refine bind_congr fun r => ?_
-  rcases r with ⟨_ | so, vl⟩ <;> simp [liftExtractor]
+  rcases r with ⟨_ | so, vl⟩ <;> simp [liftExtractor, Interactive.Extractor.OutputReader.ofPair]
 
 /-- The verifier and extractor phase has the same run under either challenge oracle: it makes no
 challenge queries. -/
@@ -504,7 +506,7 @@ def knowledgeJudgement (relOut : Set (StmtOut × WitOut)) :
       (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut))
       ((legacyRel relOut).const (Path (protocol pSpec))) :=
   OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
-    (fun obs _ _ => obs.2.1.2)
+    Interactive.Extractor.OutputReader.ofPair
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 
@@ -526,8 +528,8 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
       𝒟[experiment
         (world.prod (.ofStateless
           (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-        (extractionGame (embedVerifier V) (fun _ o => o.2) (liftExtractor E) stmt
-          (embedProver P stmt aux))]
+        (extractionGame (embedVerifier V) Interactive.Extractor.OutputReader.ofPair
+          (liftExtractor E) stmt (embedProver P stmt aux))]
         {z | (knowledgeJudgement relOut).valid z.1 ∧
           ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel stmt wit} := by
   let : MeasurableSpace
@@ -536,8 +538,8 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
       ((fun z => z.1.2.2.map fun t => (stmt, z.2, t, z.1.2.1.2)) <$>
-        extractionGame (embedVerifier V) (fun _ o => o.2) (liftExtractor E) stmt
-          (embedProver P stmt aux)) =ᵈ
+        extractionGame (embedVerifier V) Interactive.Extractor.OutputReader.ofPair
+          (liftExtractor E) stmt (embedProver P stmt aux)) =ᵈ
       experiment
         (world.withCoins.prod (.ofStateless (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
         (liftComp (ambientLogged (P.run stmt aux) >>= knowledgeTail [pSpec.Challenge]ₒ
@@ -561,7 +563,7 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
   congr 1
   funext ⟨⟨tr, out, v⟩, ex⟩
   cases v <;> simp [knowledgeJudgement, OutputJudgement.valid, OutputJudgement.ofOutcome,
-    legacyRel, and_comm]
+    legacyRel, Interactive.Extractor.OutputReader.ofPair, and_comm]
 
 /-- Equivalence between the coin-enabled legacy knowledge-soundness predicate for a named
 extractor and the classical straight-line predicate for its embedding. The games use the same
@@ -585,7 +587,8 @@ theorem knowledgeSoundnessWith_iff (world : StatefulOracle oSpec)
     let oracle := world.prod (.ofStateless
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
     let interface := classicalStraightLine (Out := fun _ => StmtOut × WitOut)
-      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle (fun _ o => o.2)
+      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle
+      Interactive.Extractor.OutputReader.ofPair
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
     knowledgeSoundnessWith _ (legacyRel relIn) ((legacyRel relOut).const _)
       (knowledgeJudgement relOut) interface (liftExtractor E) ε ↔
@@ -612,7 +615,8 @@ theorem knowledgeSoundnessWith_iff (world : StatefulOracle oSpec)
       (fun _ : StmtIn => WitIn) (embedVerifier V)
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      (fun _ o => o.2) (liftExtractor E) stmt adv (OracleSpec.SubSpec.identity _)
+      Interactive.Extractor.OutputReader.ofPair (liftExtractor E) stmt adv
+      (OracleSpec.SubSpec.identity _)
     refine ⟨hm, le_rfl, fun _ => ?_⟩
     have h' := h PUnit stmt ⟨⟩ (translate adv)
     dsimp only at h'
@@ -636,7 +640,8 @@ theorem knowledgeSoundness_iff (world : StatefulOracle oSpec)
     let oracle := world.prod (.ofStateless
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
     let interface := classicalStraightLine (Out := fun _ => StmtOut × WitOut)
-      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle (fun _ o => o.2)
+      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle
+      Interactive.Extractor.OutputReader.ofPair
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
     knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
       (knowledgeJudgement relOut) interface ε ↔
@@ -665,7 +670,8 @@ theorem knowledgeSoundnessWith_of_legacy (world : StatefulOracle oSpec)
     let oracle := world.prod (.ofStateless
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
     let interface := classicalStraightLine (Out := fun _ => StmtOut × WitOut)
-      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle (fun _ o => o.2)
+      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle
+      Interactive.Extractor.OutputReader.ofPair
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
     knowledgeSoundnessWith _ (legacyRel relIn) ((legacyRel relOut).const _)
       (knowledgeJudgement relOut) interface (liftExtractor E.withCoins) ε :=
@@ -685,7 +691,8 @@ theorem knowledgeSoundness_of_legacy (world : StatefulOracle oSpec)
     let oracle := world.prod (.ofStateless
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
     let interface := classicalStraightLine (Out := fun _ => StmtOut × WitOut)
-      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle (fun _ o => o.2)
+      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle
+      Interactive.Extractor.OutputReader.ofPair
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
     knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
       (knowledgeJudgement relOut) interface ε := by

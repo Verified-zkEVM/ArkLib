@@ -22,14 +22,6 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle Orac
 
 variable {ι α : Type} {ambient : OracleSpec ι}
 
-private theorem runStage_bind {τ β : Type} {spec : OracleSpec τ} (oracle : StatefulOracle spec)
-    (program : OracleComp (unifSpec + spec) α) (k : α → OracleComp (unifSpec + spec) β)
-    (state : oracle.State) :
-    (oracle.runStage (program >>= k)).run state =
-      (oracle.runStage program).run state >>= fun result =>
-        (oracle.runStage (k result.1)).run result.2 := by
-  simp only [StatefulOracle.runStage, simulateQ_bind, StateT.run_bind]
-
 /-- The final cache of a plain verifier run is the initial cache with the transcript's
 challenge entries recorded. Starting with the empty cache gives precisely those entries. -/
 theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
@@ -46,9 +38,9 @@ theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
       (V.runWithCoins stmt p embedding)).run st)) :
     z.2.2 = z.1.1.challengeEntries.foldl (fun c e => c.cacheQuery e.1 e.2) st.2 := by
   unfold Verifier.runWithCoins at hz
-  erw [runStage_bind, mem_support_bind_iff] at hz
+  erw [StatefulOracle.runStage_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩, hinteraction, htail⟩ := hz
-  erw [runStage_bind, mem_support_bind_iff] at htail
+  erw [StatefulOracle.runStage_bind, mem_support_bind_iff] at htail
   obtain ⟨⟨verdict, finalState⟩, hdecision, hz⟩ := htail
   have hinteractionCache := cache_eq_of_mem_support_cached_run (l := plainSig) (s := s)
     world p st (z := (⟨tr, out, ()⟩, afterInteraction)) hinteraction
@@ -79,9 +71,9 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
       (V.runWithCoins stmt data p embedding)).run st)) :
     z.2.2 = z.1.1.challengeEntries.foldl (fun c e => c.cacheQuery e.1 e.2) st.2 := by
   rw [OracleVerifier.runWithCoins_eq V stmt data p embedding] at hz
-  erw [runStage_bind, mem_support_bind_iff] at hz
+  erw [StatefulOracle.runStage_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩, hinteraction, htail⟩ := hz
-  erw [runStage_bind, mem_support_bind_iff] at htail
+  erw [StatefulOracle.runStage_bind, mem_support_bind_iff] at htail
   obtain ⟨⟨verdict, finalState⟩, hdecision, hz⟩ := htail
   have hinteractionCache := cache_eq_of_mem_support_cached_run (l := oracleSig) (s := s)
     world p st (z := (⟨tr, out, ()⟩, afterInteraction)) hinteraction

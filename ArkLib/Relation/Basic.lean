@@ -93,8 +93,8 @@ abbrev ofRel {W : Type} (rel : S → W → Prop) : PromiseRelation S where
 def pairWitness {A : Type} {B : A → Type} {F : (a : A) → B a → Type}
     (R : (a : A) → (b : B a) → PromiseRelation (F a b)) {x y : (a : A) × B a} (h : x = y)
     (v : Option (F y.1 y.2))
-    (read : ∀ t, v.map (sigmaCast F h.symm) = some t → (R x.1 x.2).Witness t) :
-    ∀ t, v = some t → (R y.1 y.2).Witness t := by
+    (read : ∀ t, v.map (sigmaCast F h.symm) = some t → Option ((R x.1 x.2).Witness t)) :
+    ∀ t, v = some t → Option ((R y.1 y.2).Witness t) := by
   subst h
   exact fun t ht => read t (by rw [ht]; rfl)
 
@@ -102,11 +102,11 @@ def pairWitness {A : Type} {B : A → Type} {F : (a : A) → B a → Type}
 theorem pairWitness_honest_iff {A : Type} {B : A → Type} {F : (a : A) → B a → Type}
     (R : (a : A) → (b : B a) → PromiseRelation (F a b)) {x y : (a : A) × B a} (h : x = y)
     (v : Option (F y.1 y.2)) (stmt : F x.1 x.2)
-    (read : ∀ t, v.map (sigmaCast F h.symm) = some t → (R x.1 x.2).Witness t) :
+    (read : ∀ t, v.map (sigmaCast F h.symm) = some t → Option ((R x.1 x.2).Witness t)) :
     (∃ t, ∃ hv : v = some t, sigmaCast F h stmt = t ∧
-        (R y.1 y.2).rel t (pairWitness R h v read t hv)) ↔
+        ∃ w, pairWitness R h v read t hv = some w ∧ (R y.1 y.2).rel t w) ↔
       (∃ t, ∃ hv : v.map (sigmaCast F h.symm) = some t, stmt = t ∧
-        (R x.1 x.2).rel t (read t hv)) := by
+        ∃ w, read t hv = some w ∧ (R x.1 x.2).rel t w) := by
   subst h
   cases v with
   | none => simp
