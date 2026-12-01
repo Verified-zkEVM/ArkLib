@@ -14,8 +14,8 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.E
 The structured and serialized arguments share the stateful ambient oracle handler of the interactive
 protocol. The source prover and verifier can draw from a separate uniform-coin slot. In the
 compiled interface that slot follows the public sponge oracle and also supplies the salt.
-`D_𝔖.sampleWithState` samples the public sponge realization independently of the ambient
-initialization.
+`DuplexSpongeOracleFamily.sampleWithState` samples the public sponge realization independently
+of the ambient initialization.
 The optimized prover omits the terminal sponge work. The omitted challenge
 handlers must preserve the ambient state, as stated by
 `InteractiveProtocol.PreservesTerminalState`.
@@ -60,7 +60,8 @@ theorem duplex_sponge_fiat_shamir_perfect_completeness
     (hTerminal : IP.PreservesTerminalState impl)
     (hComplete : IP.completeness init impl relation 0) :
     (IP.duplexSpongeFiatShamirUniform (U := U) saltLength).completeness
-      (D_𝔖.sampleWithState init) (D_𝔖.withStatefulOracle impl) relation 0 :=
+      (DuplexSpongeOracleFamily.sampleWithState init)
+      (DuplexSpongeOracleFamily.withStatefulOracle impl) relation 0 :=
   statefulPerfectCompleteness saltLength IP init impl relation hTerminal hComplete
 
 /-- Serializing the typed DSFS argument preserves perfect completeness. -/
@@ -70,7 +71,8 @@ theorem duplex_sponge_fiat_shamir_bytes_perfect_completeness
     (hTerminal : IP.PreservesTerminalState impl)
     (hComplete : IP.completeness init impl relation 0) :
     (IP.duplexSpongeFiatShamirBytesUniform saltLength serializer).completeness
-      (D_𝔖.sampleWithState init) (D_𝔖.withStatefulOracle impl) relation 0 := by
+      (DuplexSpongeOracleFamily.sampleWithState init)
+      (DuplexSpongeOracleFamily.withStatefulOracle impl) relation 0 := by
   rw [InteractiveProtocol.duplexSpongeFiatShamirBytesUniform,
     NonInteractiveArgument.Randomized.completeness,
     NonInteractiveArgument.serialize_completeness_iff]

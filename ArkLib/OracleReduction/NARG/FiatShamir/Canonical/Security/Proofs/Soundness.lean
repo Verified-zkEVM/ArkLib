@@ -291,7 +291,7 @@ private lemma fsKSExtractionSetup_eq_map_srKSExtractionSetup {Salt : Type} [VCVC
   simp only [liftCompRight, liftCompLeft, liftComp_bind, liftComp_pure, map_bind, map_pure]
   conv_rhs =>
     enter [1]
-    erw [liftComp_bind]
+    tactic => exact liftComp_bind _ _ _
   simp only [bind_assoc]
   refine bind_congr (m := OracleComp
     (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))) fun cs => ?_
@@ -371,8 +371,10 @@ private lemma fsKSShared_failure_eq {Salt : Type} [VCVCompatible Salt]
           (.inr (.inl q)))) = _
       rw [simulateQ_spec_query]
       rfl
-    erw [hVerify]
-    refine bind_congr (m := ProbComp) fun v => ?_
+    refine OracleComp.bind_congr' ?_ fun v => ?_
+    · apply congrArg (fun (action : StateT _ ProbComp (Option StmtOut × oSpec.QueryLog)) =>
+        action.run tr.2)
+      exact hVerify _
     cases p.1.1.2.2
     refine bind_congr fun w => ?_
     cases w.1 <;> cases v.1.1 <;> rfl

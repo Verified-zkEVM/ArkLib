@@ -261,8 +261,9 @@ home_page/            site assets and assembled website root
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
 - `DuplexSponge/Defs.lean` defines the duplex sponge interface.
-  `D_𝔖.sample` samples the hash function and permutation once.
-  `D_𝔖.withStatefulOracle` keeps that realization fixed while threading the ambient state.
+  `DuplexSpongeOracleFamily.sample` samples the hash function and permutation once.
+  `DuplexSpongeOracleFamily.withStatefulOracle` keeps that realization fixed while threading
+  the ambient state.
   The reference protocol runner lives in `DuplexSponge/Completeness/ReferenceExecution.lean`.
 - `InteractiveProof/IP.lean` owns `InteractiveProver`, `InteractiveVerifier`, and
   `InteractiveProtocol`, with a private uniform-coin slot after the shared oracles.

@@ -43,6 +43,7 @@ section Execution
 namespace ProtocolSpec
 
 /-- The challenge handler of a one-message, prover-only protocol. -/
+@[simps]
 def emptyChallengeImpl (Message : Type) (μ : Type → Type) :
     QueryImpl
       ([(⟨!v[.P_to_V], !v[Message]⟩ : ProtocolSpec 1).Challenge]ₒ'challengeOracleInterface) μ :=
@@ -91,9 +92,10 @@ theorem compileFiatShamir_run_option
   let : ProverOnly
       (⟨!v[.P_to_V], !v[FSSaltedNARGString pSpec Salt]⟩ : ProtocolSpec 1) :=
     { prover_first' := rfl }
-  erw [Reduction.run_run_eq_bind,
-    Prover.run_of_prover_first stmt wit (R.prover.compileFiatShamir sampleSalt)]
-  simp only [Verifier.run, Reduction.compileFiatShamir, Prover.compileFiatShamir,
+  rw [Reduction.run_run_eq_bind]
+  simp only [Reduction.compileFiatShamir]
+  rw [Prover.run_of_prover_first stmt wit (R.prover.compileFiatShamir sampleSalt)]
+  simp only [Verifier.run, Prover.compileFiatShamir,
     Prover.compileFiatShamirWith, CanonicalFS.compileProof, Verifier.compileFiatShamir,
     fsSaltedVerify, Verifier.verifyFiatShamir,
     liftComp_eq_liftM, liftM_bind, liftM_pure,
@@ -135,6 +137,7 @@ section EmptySalt
 variable {U : Type} {μ : Type → Type} [Monad μ] [LawfulMonad μ]
 
 /-- Interpret a verifier-message query carrying an empty salt at its unsalted key. -/
+@[simps]
 def withEmptySalt (handler : QueryImpl (fsVerifierMessageOracle StmtIn pSpec) μ) :
     QueryImpl (canonicalFSOracle StmtIn pSpec U 0) μ where
   toFun | ⟨i, (stmt, _), messages⟩ => handler ⟨i, stmt, messages⟩
@@ -244,7 +247,7 @@ private theorem compileFiatShamir_run'_bind_salt {τ : Type}
             ((R.fiatShamirWithContext (fun x => (x, salt))).run stmt wit).run).run' (s, t) := by
   have h := compileFiatShamir_outputs (impl.addLift challenge : QueryImpl _
     (StateT (σ × τ) ProbComp)) R sampleSalt stmt wit
-  erw [addLift_challengeQueryImpl_eq_add_empty
+  rw [addLift_challengeQueryImpl_eq_add_empty
     (impl.addLift challenge : QueryImpl _ (StateT (σ × τ) ProbComp))
     (FSSaltedNARGString pSpec Salt),
     addLift_challengeQueryImpl_eq_add_empty
@@ -252,7 +255,7 @@ private theorem compileFiatShamir_run'_bind_salt {τ : Type}
   have hr := congrArg (fun action => action.run' (s, t)) h
   simp only [StateT.run'_eq, StateT.run_map, StateT.run_bind, map_bind, Functor.map_map] at hr
   rw [liftComp_eq_liftM] at hr
-  erw [show (simulateQ (impl.addLift challenge : QueryImpl (oSpec +
+  rw [show (simulateQ (impl.addLift challenge : QueryImpl (oSpec +
       fsVerifierMessageOracle (StmtIn × Salt) pSpec) (StateT (σ × τ) ProbComp))
       (liftM sampleSalt)).run (s, t) =
       (fun salt => (salt, s, t)) <$> saltLaw by
@@ -298,9 +301,9 @@ theorem perfectCompleteness
     congr 3
     ext q : 1
     exact isEmptyElim q.1
-  erw [addLift_challengeQueryImpl_eq_add_empty handler (FSSaltedNARGString pSpec Salt),
+  rw [addLift_challengeQueryImpl_eq_add_empty handler (FSSaltedNARGString pSpec Salt),
     addLift_challengeQueryImpl_eq_add_empty handler pSpec.Messages] at hsplit
-  erw [hsplit] at hout'
+  rw [hsplit] at hout'
   obtain ⟨salt, _, hout⟩ := mem_support_bind_peel _ _ hout'
   obtain ⟨coreResult, hCoreResult, hSame⟩ := mem_support_map_peel _ _ hout
   have hCore := fiatShamirWithContext_perfectCompleteness init impl relIn relOut R
@@ -367,11 +370,11 @@ theorem completeness_randomOracle
         intro salt
         have he := R.fiatShamirWithContext_randomOracle_outputs impl
           (fun x => (x, salt)) stmt wit s
-        let handler : QueryImpl (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec)
-            (StateT (σ × (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache) ProbComp) :=
-          fsRandomOracleImpl impl
-        erw [addLift_challengeQueryImpl_eq_add_empty handler pSpec.Messages] at he ⊢
-        simpa only [StateT.run'_eq, Functor.map_map, Function.comp_def] using he.map Prod.fst
+        have hProjected := he.map Prod.fst
+        simp only [Functor.map_map, fsRandomOracleImpl] at hProjected
+        simp only [StateT.run'_eq, Functor.map_map]
+        convert hProjected using 1
+        congr 3
       · let : MeasurableSpace (Option ((StmtOut × WitOut) × StmtOut)) := ⊤
         exact EvalDistEq.of_evalDist_eq (OracleComp.evalDist_bind_const _ _)
   have hp := hd.prEvent_eq (fun z => z.elim False (fun r =>

@@ -21,16 +21,19 @@ The prover and verifier are defined in `Construction.lean`.
 
 * `OracleSpec.duplexSpongeOracle` and `OracleSpec.duplexSpongeForwardOracle` specify the full
   public oracle and the verifier's restricted oracle.
-* `OracleSpec.D_𝔖.sample` samples the ideal public oracle once.
-  `OracleSpec.D_𝔖.sampleWithState` pairs it with an independent ambient initialization.
-* `OracleSpec.D_𝔖.realizationAnswer` interprets a fixed realization.
-  `OracleSpec.D_𝔖.withStatefulOracle` combines it with the ambient stateful handler.
+* `OracleSpec.DuplexSpongeOracleFamily.sample` samples the ideal public oracle once.
+  `OracleSpec.DuplexSpongeOracleFamily.sampleWithState` pairs it with an independent
+  ambient initialization.
+* `OracleSpec.DuplexSpongeOracleFamily.realizationAnswer` interprets a fixed realization.
+  `OracleSpec.DuplexSpongeOracleFamily.withStatefulOracle` combines it with the ambient
+  stateful handler.
 * `DSFSTypedNARGString` pairs the salt with the prover messages, and `DSFSNARGString` is its byte
   representation. The prover and verifier algorithms are in `Construction.lean`.
 
 ## Main results
 
-* `OracleSpec.D_𝔖.answer_run` gives the answer to each query and preserves the sampled realization.
+* `OracleSpec.DuplexSpongeOracleFamily.answer_run` gives the answer to each query and preserves
+  the sampled realization.
 -/
 
 @[expose] public section
@@ -38,7 +41,7 @@ The prover and verifier are defined in `Construction.lean`.
 namespace OracleSpec
 
 /-- **[CO25, Definition 4.2]** The oracle specification for duplex-sponge Fiat–Shamir
-(Construction 4.3). Its distribution is the paper's `𝒟_𝔖` (`D_𝔖`). It provides three query
+(Construction 4.3). Its distribution is the paper's `𝒟_𝔖`. It provides three query
 families `(h, p, p⁻¹)`, where:
 - `h : StartType → Vector U (SpongeSize.C U)` is the random function on statements
 - `p : Vector U (SpongeSize.N U) → Vector U (SpongeSize.N U)`
@@ -76,7 +79,8 @@ abbrev DuplexSpongeOracleFamily (StartType : Type) (U : Type) [SpongeSize U] :=
     Equiv.Perm (CanonicalSpongeState U)
 
 /-- Deterministic answers from one sampled hash and permutation. -/
-def D_𝔖.realizationAnswer {StartType U : Type} [SpongeSize U]
+@[simps]
+def DuplexSpongeOracleFamily.realizationAnswer {StartType U : Type} [SpongeSize U]
     (realization : DuplexSpongeOracleFamily StartType U) :
     QueryImpl (duplexSpongeOracle StartType U) Id where
   toFun
@@ -86,17 +90,17 @@ def D_𝔖.realizationAnswer {StartType U : Type} [SpongeSize U]
 
 /-- **[CO25, Definition 4.2]** Interpret one sampled `𝒟_𝔖` realization as the concrete `(h, p, p⁻¹)`
 query implementation. -/
-@[reducible]
+@[simps]
 def duplexSpongeOracleQueryImpl
     {StartType U : Type} [SpongeSize U]
     (realization : DuplexSpongeOracleFamily StartType U) :
     QueryImpl (duplexSpongeOracle StartType U) ProbComp where
-  toFun q := pure (D_𝔖.realizationAnswer realization q)
+  toFun q := pure (DuplexSpongeOracleFamily.realizationAnswer realization q)
 
 /-- **[CO25, Definition 4.2]** Answer using the initially sampled pair `(h, p) ← 𝒟_𝔖` throughout the
 experiment. Hash queries use `h`, forward queries use `p`, and inverse queries use `p.symm`. The
 pair is read but never modified: this handler does not sample a new oracle. -/
-def D_𝔖.answer {StartType U : Type} [SpongeSize U] :
+def DuplexSpongeOracleFamily.answer {StartType U : Type} [SpongeSize U] :
     QueryImpl (duplexSpongeOracle StartType U)
       (StateT (DuplexSpongeOracleFamily StartType U) ProbComp) where
   toFun q := do
@@ -105,16 +109,18 @@ def D_𝔖.answer {StartType U : Type} [SpongeSize U] :
 
 /-- **[CO25, Construction 4.3]** Oracle implementation with stateless ambient queries.
 The sampled sponge realization is shared and unchanged throughout the execution. -/
-def D_𝔖.withOracle {ι : Type} {oSpec : OracleSpec ι} {StartType U : Type}
+@[simps]
+def DuplexSpongeOracleFamily.withOracle {ι : Type} {oSpec : OracleSpec ι} {StartType U : Type}
     [SpongeSize U] (oSpecImpl : QueryImpl oSpec ProbComp) :
     QueryImpl (oSpec + duplexSpongeOracle StartType U)
       (StateT (DuplexSpongeOracleFamily StartType U) ProbComp) where
   toFun
   | .inl q => StateT.lift (oSpecImpl q)
-  | .inr q => D_𝔖.answer q
+  | .inr q => DuplexSpongeOracleFamily.answer q
 
 /-- Interpret the ambient oracles statefully and keep the public sponge realization fixed. -/
-def D_𝔖.withStatefulOracle {ι σ StmtIn U : Type} {oSpec : OracleSpec ι}
+@[simps]
+def DuplexSpongeOracleFamily.withStatefulOracle {ι σ StmtIn U : Type} {oSpec : OracleSpec ι}
     [SpongeSize U] (impl : QueryImpl oSpec (StateT σ ProbComp)) :
     QueryImpl (oSpec + duplexSpongeOracle StmtIn U)
       (StateT (σ × DuplexSpongeOracleFamily StmtIn U) ProbComp) where
@@ -122,23 +128,23 @@ def D_𝔖.withStatefulOracle {ι σ StmtIn U : Type} {oSpec : OracleSpec ι}
   | .inl q => StateT.mk fun (s, realization) =>
       (fun x => (x.1, x.2, realization)) <$> (impl q).run s
   | .inr q => StateT.mk fun (s, realization) =>
-      pure (D_𝔖.realizationAnswer realization q, (s, realization))
+      pure (DuplexSpongeOracleFamily.realizationAnswer realization q, (s, realization))
 
 /-- **[CO25, Definition 4.2]** Fixed-oracle contract: every query returns the prescribed
 deterministic answer together with the unchanged realization. In particular there is no per-query
 resampling or failure. This equation applies to every realization, irrespective of the distribution
 used to sample it. -/
 @[simp]
-theorem D_𝔖.answer_run {StartType U : Type} [SpongeSize U]
+theorem DuplexSpongeOracleFamily.answer_run {StartType U : Type} [SpongeSize U]
     (realization : DuplexSpongeOracleFamily StartType U)
     (q : (duplexSpongeOracle StartType U).Domain) :
-    (D_𝔖.answer q).run realization =
+    (DuplexSpongeOracleFamily.answer q).run realization =
       match q with
       | Sum.inl x => pure (realization.1 x, realization)
       | Sum.inr (Sum.inl s) => pure (realization.2 s, realization)
       | Sum.inr (Sum.inr s) => pure (realization.2.symm s, realization) := by
   rcases q with x | s | s <;>
-    simp [D_𝔖.answer, D_𝔖.realizationAnswer]
+    simp [DuplexSpongeOracleFamily.answer, DuplexSpongeOracleFamily.realizationAnswer]
 
 /-- `CanonicalSpongeState U = Vector U (SpongeSize.N U)` is `VCVCompatible` whenever `U` is.
 Needed so `VCVCompatible U` implies `SampleableType (Equiv.Perm (CanonicalSpongeState U))`. -/
@@ -168,7 +174,7 @@ noncomputable def duplexSpongePermutationOracleDistribution (U : Type) [SpongeSi
 
 Samples `h` as a uniform random function and `p` as a uniform random permutation, then answers
 inverse-permutation queries using `p.symm`. -/
-noncomputable def D_𝔖.sample (StartType U : Type) [SpongeSize U]
+noncomputable def DuplexSpongeOracleFamily.sample (StartType U : Type) [SpongeSize U]
     [VCVCompatible StartType] [VCVCompatible U] :
     ProbComp (DuplexSpongeOracleFamily StartType U) := do
   let h ← duplexSpongeHashOracleDistribution StartType U
@@ -176,17 +182,18 @@ noncomputable def D_𝔖.sample (StartType U : Type) [SpongeSize U]
   pure (h, p)
 
 /-- Initialize ambient state and independently sample the public sponge realization. -/
-noncomputable def D_𝔖.sampleWithState {σ StmtIn U : Type}
+noncomputable def DuplexSpongeOracleFamily.sampleWithState {σ StmtIn U : Type}
     [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U]
     (init : ProbComp σ) : ProbComp (σ × DuplexSpongeOracleFamily StmtIn U) := do
-  return (← init, ← D_𝔖.sample StmtIn U)
+  return (← init, ← DuplexSpongeOracleFamily.sample StmtIn U)
 
-/-- Supporting lemma for **[CO25, Definition 4.2]**: `D_𝔖.sample` samples `h` and `p` uniformly. -/
+/-- Supporting lemma for **[CO25, Definition 4.2]**: `DuplexSpongeOracleFamily.sample`
+samples `h` and `p` uniformly. -/
 @[simp]
-lemma D_𝔖.sample_eq
+lemma DuplexSpongeOracleFamily.sample_eq
     (StartType U : Type) [SpongeSize U]
     [VCVCompatible StartType] [VCVCompatible U] :
-    (D_𝔖.sample StartType U) =
+    (DuplexSpongeOracleFamily.sample StartType U) =
       (do
         let h ← duplexSpongeHashOracleDistribution StartType U
         let p ← uniformSample _ (h := SampleableType.ofFintype _)

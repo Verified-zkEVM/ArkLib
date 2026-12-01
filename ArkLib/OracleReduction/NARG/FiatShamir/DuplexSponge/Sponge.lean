@@ -47,7 +47,7 @@ def permutationOracle (α : Type*) : OracleSpec (α ⊕ α) :=
   forwardPermutationOracle α + backwardPermutationOracle α
 
 /-- Interpret a fixed permutation in both oracle directions. -/
-@[reducible]
+@[simps]
 def permutationOracleQueryImpl {α : Type} (p : Equiv.Perm α) :
     QueryImpl (permutationOracle α) ProbComp where
   toFun

@@ -48,7 +48,7 @@ Let \(\InstanceSpace,\Alphabet\) be finite nonempty statement and alphabet space
   \end{array}
 \right\}.
 \end{equation*}
-\lean{OracleSpec.duplexSpongeOracle, OracleSpec.duplexSpongeForwardOracle, OracleSpec.duplexSpongeOracleQueryImpl, OracleSpec.duplexSpongeHashOracleDistribution, OracleSpec.duplexSpongePermutationOracleDistribution, OracleSpec.D_𝔖.sample, OracleSpec.D_𝔖.answer, OracleSpec.D_𝔖.answer_run, OracleSpec.D_𝔖.sample_eq}
+\lean{OracleSpec.duplexSpongeOracle, OracleSpec.duplexSpongeForwardOracle, OracleSpec.duplexSpongeOracleQueryImpl, OracleSpec.duplexSpongeHashOracleDistribution, OracleSpec.duplexSpongePermutationOracleDistribution, OracleSpec.DuplexSpongeOracleFamily.sample, OracleSpec.DuplexSpongeOracleFamily.answer, OracleSpec.DuplexSpongeOracleFamily.answer_run, OracleSpec.DuplexSpongeOracleFamily.sample_eq}
 \leanok
 \end{definition}
 
@@ -117,8 +117,8 @@ Here \(\mathsf{aux}_i\) is the prover's private state after producing \(\IPProve
 \label{thm:dsfs_perfect_completeness}
 \lean{DuplexSpongeFS.duplex_sponge_fiat_shamir_perfect_completeness,
   DuplexSpongeFS.duplex_sponge_fiat_shamir_bytes_perfect_completeness,
-  InteractiveProtocol.PreservesTerminalState, OracleSpec.D_𝔖.sampleWithState,
-  OracleSpec.D_𝔖.withStatefulOracle}
+  InteractiveProtocol.PreservesTerminalState, OracleSpec.DuplexSpongeOracleFamily.sampleWithState,
+  OracleSpec.DuplexSpongeOracleFamily.withStatefulOracle}
 \leanok
 \uses{constr:dsfs_transformation, def:completeness, def:narg_serializer}
 Let \(\IPSymbol\) be a public-coin IP with perfect completeness for \(\Relation\), let

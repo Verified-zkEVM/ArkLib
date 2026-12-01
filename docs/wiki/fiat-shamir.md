@@ -169,9 +169,9 @@ honest verifier interface.
 `DuplexSponge/Completeness.lean` exposes perfect completeness for the proof payload and its byte serialization. The canonical and duplex-sponge theorems use `IP` for the
 interactive protocol, `init : ProbComp σ` for the initial ambient state distribution, and
 `impl : QueryImpl oSpec (StateT σ ProbComp)` for the ambient handler. Reserve `P` for a prover
-and `R` for a reduction. Both DSFS results use `D_𝔖.sampleWithState init` to pair the ambient
-state with one sampled sponge realization and `D_𝔖.withStatefulOracle impl` to interpret their
-shared oracles. The premise `IP.PreservesTerminalState impl` requires that challenge handlers
+and `R` for a reduction. Both DSFS results use `DuplexSpongeOracleFamily.sampleWithState init` to
+pair the ambient state with one sampled sponge realization and
+`DuplexSpongeOracleFamily.withStatefulOracle impl` to interpret their shared oracles. The premise `IP.PreservesTerminalState impl` requires that challenge handlers
 in rounds omitted by the compiled prover preserve the ambient state.
 
 `DuplexSponge/Completeness/ReferenceExecution.lean` runs the full reference protocol.

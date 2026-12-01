@@ -171,7 +171,7 @@ example :
     change (simulateQ (_ : QueryImpl _ (StateT Bool ProbComp)) (do
       let (tr, _) ← statefulProtocol.prover.toReductionProver.run stmt wit
       (statefulProtocol.verifier.verify stmt tr).liftComp _)).run' false = _
-    erw [Prover.run_of_verifier_first stmt wit statefulProtocol.prover.toReductionProver]
+    rw [Prover.run_of_verifier_first stmt wit statefulProtocol.prover.toReductionProver]
     simp [statefulProtocol, prover, InteractiveProver.toReductionProver, Prover.toInteractiveProver]
     rfl
   simp only [pure_bind]

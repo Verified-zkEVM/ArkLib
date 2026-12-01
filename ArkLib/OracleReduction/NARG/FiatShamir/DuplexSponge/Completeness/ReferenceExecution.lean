@@ -229,9 +229,10 @@ private lemma restoreSponge_eq_pure (i : Fin (n + 1)) (messages : p.MessagesUpTo
   | zero => rfl
   | succ j ih =>
     rw [restoreSponge_succ]
-    erw [ih _ (fun k hk hd => h k
-      (by simp only [Fin.val_castSucc] at hk; simp only [Fin.val_succ]; omega) hd)]
-    simp only [pure_bind]
+    have hPrefix := ih (fun k => messages ⟨k.1.castSucc, k.2⟩)
+      (fun k hk hd => h k
+        (by simp only [Fin.val_castSucc] at hk; simp only [Fin.val_succ]; omega) hd)
+    simp only [hPrefix, pure_bind]
     split
     · rename_i hd
       simp [h j (by simp) hd]

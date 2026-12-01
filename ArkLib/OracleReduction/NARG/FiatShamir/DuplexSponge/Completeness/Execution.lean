@@ -518,31 +518,33 @@ variable {ι σ StmtIn WitIn U : Type} {oSpec : OracleSpec ι} [SpongeSize U]
 
 namespace DuplexSpongeFS.CompletenessError
 
+open DuplexSpongeOracleFamily (realizationAnswer sampleWithState withStatefulOracle)
+
 /-- Fixing the sponge realization removes its state component while preserving the ambient run. -/
 theorem simulateQ_withStatefulOracle_run' {α : Type}
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (oa : OracleComp (oSpec + duplexSpongeOracle StmtIn U) α)
     (s : σ) (realization : DuplexSpongeOracleFamily StmtIn U) :
-    (simulateQ (D_𝔖.withStatefulOracle impl) oa).run' (s, realization) =
-      (simulateQ (ScheduledExecution.interp impl (D_𝔖.realizationAnswer realization)) oa).run'
+    (simulateQ (withStatefulOracle impl) oa).run' (s, realization) =
+      (simulateQ (ScheduledExecution.interp impl (realizationAnswer realization)) oa).run'
         s := by
-  have hr : (simulateQ (D_𝔖.withStatefulOracle impl) oa).run (s, realization) =
+  have hr : (simulateQ (withStatefulOracle impl) oa).run (s, realization) =
       (fun z => (z.1, z.2, realization)) <$>
-        (simulateQ (ScheduledExecution.interp impl (D_𝔖.realizationAnswer realization)) oa).run
+        (simulateQ (ScheduledExecution.interp impl (realizationAnswer realization)) oa).run
           s := by
     induction oa using OracleComp.inductionOn generalizing s with
     | pure a => simp
     | query_bind q k ih =>
       cases q with
       | inl q =>
-        simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, D_𝔖.withStatefulOracle,
+        simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, withStatefulOracle,
           StateT.run_mk, ScheduledExecution.interp, QueryImpl.add_apply_inl, bind_map_left,
           map_bind]
         apply bind_congr
         intro x
         exact ih x.1 x.2
       | inr q =>
-        simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, D_𝔖.withStatefulOracle,
+        simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, withStatefulOracle,
           StateT.run_mk, ScheduledExecution.interp, QueryImpl.add_apply_inr,
           pure_bind]
         exact ih _ s
@@ -556,19 +558,19 @@ open scoped QueryImpl NNReal
 theorem simulateQ_withStatefulOracle_swapRight {α : Type}
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (oa : OracleComp ((oSpec + unifSpec) + duplexSpongeOracle StmtIn U) α) :
-    simulateQ (D_𝔖.withStatefulOracle impl + QueryImpl.id' unifSpec) oa.swapRight =
-      simulateQ (D_𝔖.withStatefulOracle impl.withUniformCoins) oa := by
+    simulateQ (withStatefulOracle impl + QueryImpl.id' unifSpec) oa.swapRight =
+      simulateQ (withStatefulOracle impl.withUniformCoins) oa := by
   let Target := StateT (σ × DuplexSpongeOracleFamily StmtIn U) ProbComp
   let app : QueryImpl oSpec Target := ⟨fun q => StateT.mk fun (s, realization) =>
     (fun z => (z.1, z.2, realization)) <$> (impl q).run s⟩
   let sponge : QueryImpl (duplexSpongeOracle StmtIn U) Target :=
     ⟨fun q => StateT.mk fun (s, realization) =>
-      pure (D_𝔖.realizationAnswer realization q, s, realization)⟩
+      pure (realizationAnswer realization q, s, realization)⟩
   let coins := (QueryImpl.id' unifSpec).liftTarget Target
-  have hApp : D_𝔖.withStatefulOracle impl = app + sponge := by
+  have hApp : withStatefulOracle impl = app + sponge := by
     ext q : 1
     cases q <;> rfl
-  have hCoins : D_𝔖.withStatefulOracle impl.withUniformCoins = (app + coins) + sponge := by
+  have hCoins : withStatefulOracle impl.withUniformCoins = (app + coins) + sponge := by
     ext q : 1
     rcases q with (q | q) | q
     · rfl
@@ -596,17 +598,17 @@ theorem uniform_completeness_iff
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) :
     (IP.duplexSpongeFiatShamirUniform saltLength).completeness init
-      (D_𝔖.withStatefulOracle impl) relation ε ↔
+      (withStatefulOracle impl) relation ε ↔
     NonInteractiveArgument.completeness
       (IP.duplexSpongeFiatShamir saltLength (sampleUniformRight (Vector U saltLength)))
-      init (D_𝔖.withStatefulOracle impl.withUniformCoins) relation ε := by
+      init (withStatefulOracle impl.withUniformCoins) relation ε := by
   have hRun (stmt : StmtIn) (wit : WitIn) :
-      simulateQ (D_𝔖.withStatefulOracle impl).withUniformCoins
+      simulateQ (withStatefulOracle impl).withUniformCoins
         ((IP.duplexSpongeFiatShamirUniform saltLength).run stmt wit) =
-      simulateQ (D_𝔖.withStatefulOracle impl.withUniformCoins)
+      simulateQ (withStatefulOracle impl.withUniformCoins)
         ((IP.duplexSpongeFiatShamir saltLength (sampleUniformRight (Vector U saltLength))).run
           stmt wit) := by
-    change simulateQ (D_𝔖.withStatefulOracle impl + QueryImpl.id' unifSpec) _ = _
+    change simulateQ (withStatefulOracle impl + QueryImpl.id' unifSpec) _ = _
     rw [← simulateQ_withStatefulOracle_swapRight]
     congr 1
     simp only [InteractiveProtocol.duplexSpongeFiatShamirUniform,
@@ -669,20 +671,20 @@ theorem uniform_payload_acceptance_eq_recorded (δ : ℕ) [SampleableType (Vecto
     (stmt : StmtIn) (wit : WitIn) :
     let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
     (do
-      let initial ← D_𝔖.sampleWithState init
-      (simulateQ (D_𝔖.withStatefulOracle ambient)
+      let initial ← sampleWithState init
+      (simulateQ (withStatefulOracle ambient)
         ((IP.duplexSpongeFiatShamir δ (sampleUniformRight (Vector U δ))).run stmt wit)).run'
           initial) =ᵈ
     (do
       let s ← init
-      let realization ← D_𝔖.sample StmtIn U
+      let realization ← DuplexSpongeOracleFamily.sample StmtIn U
       let salt ← ($ᵗ (Vector U δ) : ProbComp (Vector U δ))
-      recordedAcceptance IP ambient (D_𝔖.realizationAnswer realization) salt stmt wit s) := by
+      recordedAcceptance IP ambient (realizationAnswer realization) salt stmt wit s) := by
   dsimp only
-  simp only [D_𝔖.sampleWithState, bind_assoc, pure_bind,
+  simp only [sampleWithState, bind_assoc, pure_bind,
     simulateQ_withStatefulOracle_run', payload_run_split_private_salt]
   refine EvalDistEq.bind_right init fun s => ?_
-  refine EvalDistEq.bind_right (D_𝔖.sample StmtIn U) fun realization => ?_
+  refine EvalDistEq.bind_right (DuplexSpongeOracleFamily.sample StmtIn U) fun realization => ?_
   refine EvalDistEq.bind_right ($ᵗ (Vector U δ) : ProbComp (Vector U δ)) fun salt => ?_
   exact payload_acceptance_eq_recorded_with_state IP _ hTerminal _ stmt wit salt s
 
@@ -694,25 +696,25 @@ theorem statefulPerfectCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
     (hTerminal : IP.PreservesTerminalState impl)
     (h : IP.completeness init impl relation 0) :
     (IP.duplexSpongeFiatShamirUniform (U := U) δ).completeness
-      (D_𝔖.sampleWithState init) (D_𝔖.withStatefulOracle impl) relation 0 := by
+      (sampleWithState init) (withStatefulOracle impl) relation 0 := by
   apply (uniform_completeness_iff (U := U) δ IP _ impl relation 0).mpr
   intro stmt wit hrel
   let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
   let recorded : ProbComp Bool := do
     let s ← init
-    let realization ← D_𝔖.sample StmtIn U
+    let realization ← DuplexSpongeOracleFamily.sample StmtIn U
     let salt ← $ᵗ (Vector U δ)
-    recordedAcceptance IP ambient (D_𝔖.realizationAnswer realization) salt stmt wit s
+    recordedAcceptance IP ambient (realizationAnswer realization) salt stmt wit s
   have hrecorded : Pr{let b ← recorded}[b = true] = 1 := by
     apply prEvent_eq_one_of_forall_mem_support
     intro b hb
     simp only [recorded, mem_support_bind_iff] at hb
     obtain ⟨s, hs, realization, _, salt, _, hb⟩ := hb
     let fixed := init >>= fun s =>
-      recordedAcceptance IP ambient (D_𝔖.realizationAnswer realization) salt stmt wit s
+      recordedAcceptance IP ambient (realizationAnswer realization) salt stmt wit s
     have hfixed : Pr{let b ← fixed}[b = true] = 1 :=
       ProofExecution.stateful_reference_perfectCompleteness
-        salt IP init ambient (D_𝔖.realizationAnswer realization) relation h stmt wit hrel
+        salt IP init ambient (realizationAnswer realization) relation h stmt wit hrel
     apply (prEvent_eq_one_iff fixed (· = true)).mp hfixed b
     simp only [fixed, mem_support_bind_iff]
     exact ⟨s, hs, hb⟩

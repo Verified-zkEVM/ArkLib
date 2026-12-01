@@ -204,9 +204,10 @@ lemma Reduction.fiatShamirWithContext_run_option
   let : ProverOnly
       (⟨!v[.P_to_V], !v[(i : pSpec.MessageIdx) → pSpec.Message i]⟩ :
       ProtocolSpec 1) := { prover_first' := rfl }
-  erw [Reduction.run_run_eq_bind,
-    Prover.run_of_prover_first stmt wit (R.prover.fiatShamirWithContext mkChallengeContext)]
-  simp only [Verifier.run, Reduction.fiatShamirWithContext, Prover.fiatShamirWithContext,
+  rw [Reduction.run_run_eq_bind]
+  simp only [Reduction.fiatShamirWithContext]
+  rw [Prover.run_of_prover_first stmt wit (R.prover.fiatShamirWithContext mkChallengeContext)]
+  simp only [Verifier.run, Prover.fiatShamirWithContext,
     Prover.compileFiatShamirWith, CanonicalFS.compileProof, Verifier.verifyFiatShamir,
     liftComp_eq_liftM, liftM_bind, liftM_pure, bind_assoc, pure_bind]
   simp only [← monadLift_liftM_OptionT, OptionT.run_bind, OptionT.run_monadLift,
@@ -323,8 +324,8 @@ lemma Reduction.fiatShamirWithContext_run_support
         QueryImpl _ (StateT σ ProbComp)) (R.run stmt wit).run).run s),
       z.1.map (fun r => (r.1.2, r.2)) = y.1.map (fun r => (r.1.2, r.2)) := by
   intro z hz
-  erw [Reduction.fiatShamirWithContext_run_option, liftComp_eq_liftM,
-    QueryImpl.simulateQ_addLift_liftM_left, simulateQ_bind, StateT.run_bind] at hz
+  rw [Reduction.fiatShamirWithContext_run_option, liftComp_eq_liftM,
+    QueryImpl.simulateQ_addLift_liftM_left, simulateQ_bind, liftM_bind, StateT.run_bind] at hz
   obtain ⟨⟨⟨messages, stmt', st⟩, s', f'⟩, hp, hz⟩ := mem_support_bind_peel _ _ hz
   obtain ⟨hstmt, hf, hOriginal⟩ :=
     R.prover.runToRoundFS_support impl (mkChallengeContext stmt) stmt wit s f _ _ hp
@@ -670,8 +671,8 @@ lemma Reduction.fiatShamirWithContext_randomOracle_outputs
     (fun z => (z.1.map (fun r => (r.1.2, r.2)), z.2)) <$>
       ((simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
         (R.run stmt wit).run).run s) := by
-  erw [Reduction.fiatShamirWithContext_run_option, liftComp_eq_liftM,
-    QueryImpl.simulateQ_addLift_liftM_left, simulateQ_bind, StateT.run_bind]
+  rw [Reduction.fiatShamirWithContext_run_option, liftComp_eq_liftM,
+    QueryImpl.simulateQ_addLift_liftM_left, simulateQ_bind, liftM_bind, StateT.run_bind]
   simp only [map_bind]
   have hrun :=
     R.prover.runToRoundFS_randomOracle impl (mkChallengeContext stmt) stmt wit s (Fin.last n)
@@ -679,7 +680,7 @@ lemma Reduction.fiatShamirWithContext_randomOracle_outputs
   simp only [bind_assoc, pure_bind]
   rw [Reduction.run_run_eq_bind]
   simp only [Verifier.run, liftComp_eq_liftM, Prover.run, bind_assoc, pure_bind,
-      simulateQ_bind, StateT.run_bind, map_bind]
+    simulateQ_bind, liftM_bind, StateT.run_bind, map_bind]
   apply EvalDistEq.bind_right
   rintro ⟨⟨tr, st⟩, s'⟩
   dsimp only
@@ -723,7 +724,7 @@ theorem fiatShamirWithContext_perfectCompleteness
     (f : QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) :
     (R.fiatShamirWithContext mkChallengeContext).perfectCompleteness (do return (← init, f))
       (impl.addLift fsChallengeQueryImpl') relIn relOut := by
-  erw [Reduction.perfectCompleteness_eq_prob_one] at hR ⊢
+  rw [Reduction.perfectCompleteness_eq_prob_one] at hR ⊢
   intro stmt wit hin
   have hgood := (OracleComp.OptionT.prEvent_mk_eq_one_iff _ _).mp (hR stmt wit hin)
   apply (OracleComp.OptionT.prEvent_mk_eq_one_iff _ _).mpr
