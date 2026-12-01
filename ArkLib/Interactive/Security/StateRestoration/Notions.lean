@@ -64,6 +64,29 @@ def srExtractionGame (V : Verifier ambient s S T)
   let obs ← srGame V adv
   (fun w => ⟨obs.stmt, obs, w⟩) <$> obs.extractWith witness readOut E
 
+/-- Projecting the statement and outcome after extraction gives the same law as projecting
+them before extraction. The extractor resumes from the state left by the verifier. -/
+theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient s S T)
+    (oracle : StatefulOracle (ambient + keyedChallengeSpec S s))
+    {output : PromiseRelation.Family (Path s) T}
+    (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
+    (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
+    (E : SRExtractor ambient S s WitIn WitOut) (adv : SRProver ambient S s Out)
+    (project : S → Obs → α) :
+    (fun z => project z.1 z.2.1) <$>
+        experiment oracle (srExtractionGame V witness readOut E adv) =ᵈ
+      (fun obs => project obs.stmt obs) <$> experiment oracle (srGame V adv) := by
+  rw [← experiment_map, ← experiment_map]
+  simp only [srExtractionGame, _root_.map_bind, Functor.map_map, experiment, StatefulOracle.runGame]
+  apply EvalDistEq.bind_right
+  intro initial
+  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
+  dsimp only [StatefulOracle.runStage]
+  have marginal := run'_bind_map_const (β := fun obs : Obs => Option (WitIn obs.stmt)) impl
+    (srGame V adv) (fun obs => obs.extractWith witness readOut E)
+    (fun obs => project obs.stmt obs) initial
+  with_reducible exact marginal
+
 variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
   [∀ q, SampleableType (challengeSpec plainSig s q)]
   (V : Verifier ambient s S T) (world : StatefulOracle ambient)
@@ -120,19 +143,9 @@ theorem Verifier.srExtractionInterface_marginal [MeasurableSpace S] [MeasurableS
       ExtractionInterface.observation = (V.srModel world counts queryBound).outcome adv := by
   unfold srExtractionInterface srModel
   rw [← evalDist_map _ ExtractionInterface.measurable_observation]
-  rw [← experiment_map]
-  apply EvalDistEq.evalDist_eq
-  simp only [srExtractionGame, _root_.map_bind, Functor.map_map, experiment,
-    StatefulOracle.runGame]
-  apply EvalDistEq.bind_right
-  intro initial
-  let oracle := world.prod (.cached (keyedChallengeSpec S s))
-  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
-  dsimp only [ExtractionInterface.observation, StatefulOracle.runStage]
-  have marginal := run'_bind_map_const (β := fun obs : Obs => Option (WitIn obs.stmt)) impl
-      (srGame V adv.val) (fun obs => obs.extractWith witness readOut E)
-      (fun obs => (obs.stmt, obs)) initial
-  exact marginal
+  dsimp only
+  rw [experiment_map]
+  exact (srExtractionGame_marginal V _ witness readOut E adv.val Prod.mk).evalDist_eq
 
 /-- State-restoration knowledge soundness for a fixed extractor. On an admissible input, the bad
 event requires a valid decoded output witness and no valid extracted input witness.

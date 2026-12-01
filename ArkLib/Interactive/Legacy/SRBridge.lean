@@ -94,32 +94,29 @@ private theorem srLegacyKnowledge_lower
 
 section Uniform
 
-variable [Fintype S] [Fintype Salt] [∀ i, Fintype (pSpec.Message i)]
-  [∀ i, Fintype (pSpec.Challenge i)] [∀ i, Inhabited (pSpec.Challenge i)]
+variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
+  [tableSampler : SampleableType (QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id)]
   [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
   [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
 
-/-- The lazy salted experiment has the same law as answering queries from the uniform
-legacy challenge table. -/
+/-- The lazy salted experiment agrees with a legacy initializer with the uniform table law.
+The finiteness assumption applies to the challenge keys. -/
 theorem srExperiment_eq_legacyTable {α : Type}
+    (init : ProbComp (QueryImpl L Id))
+    (hInit : init =ᵈ tableSampler.selectElem)
     (p : OracleComp (unifSpec + (emptySpec.{0, 0} + K)) α) :
     experiment (srEmptyWorld.prod (.cached K)) p =ᵈ
-      (OracleReduction.sampleFiatShamirChallengeTable (S × Salt) pSpec >>= fun table =>
+      (init >>= fun table =>
         simulateQ (tableImpl table) p) := by
-  let : ∀ k : Fin (n + 1), Fintype (pSpec.MessagesUpTo k) := fun k => by
-    let : ∀ i : pSpec.MessageIdxUpTo k, Fintype (pSpec.MessageUpTo k i) :=
-      fun i => (inferInstance : Fintype (pSpec.Message ⟨i.1.castLE (by omega), i.property⟩))
-    infer_instance
-  let : Finite (L).Domain := by
-    dsimp only [srVerifierMessageOracle, OracleInterface.toOracleSpec,
-      challengeOracleInterfaceSR, OracleSpec.toPFunctor, OracleInterface.Query]
-    infer_instance
   let : Finite (K).Domain := Finite.of_equiv _ (srKeyEquiv S Salt pSpec).symm
-  let := OracleReduction.sampleableTypeFSChallengeOracle (Statement := S × Salt) (pSpec := pSpec)
-  exact srExperiment_evalDistEq_eager (srKeyEquiv S Salt pSpec) (srAnswerEquiv S Salt pSpec) p
+  exact (srExperiment_evalDistEq_eager (srKeyEquiv S Salt pSpec)
+    (srAnswerEquiv S Salt pSpec) p).trans (hInit.bind_left _).symm
 
 /-- A keyed prover and its single-salt translation have the same false acceptance probability. -/
-theorem srSoundnessFailure_eq_legacy (V : _root_.Verifier []ₒ S T pSpec)
+theorem srSoundnessFailure_eq_legacy
+    (init : ProbComp (QueryImpl L Id))
+    (hInit : init =ᵈ tableSampler.selectElem)
+    (V : _root_.Verifier []ₒ S T pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (langIn : Set S) (langOut : Set T) :
     Pr{let obs ← (experiment (srEmptyWorld.prod (.cached K))
@@ -127,13 +124,12 @@ theorem srSoundnessFailure_eq_legacy (V : _root_.Verifier []ₒ S T pSpec)
         _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
           (obs.stmt, obs.verdict)] =
       _root_.Verifier.StateRestoration.soundnessFailureProb
-        (OracleReduction.sampleFiatShamirChallengeTable (S × Salt) pSpec)
-        IP.emptyImpl langIn langOut V (lowerSRProver adv) := by
+        init IP.emptyImpl langIn langOut V (lowerSRProver adv) := by
   let project (obs : SROutcome []ₒ S (saltedProtocol Salt pSpec) Out (fun _ => T)) :=
     (obs.stmt, obs.verdict)
   let event := _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
   rw [← prEvent_map _ project event, ← experiment_map,
-    (srExperiment_eq_legacyTable _).prEvent_eq,
+    (srExperiment_eq_legacyTable init hInit _).prEvent_eq,
     _root_.Verifier.StateRestoration.soundnessFailureProb,
     srLegacySoundnessExperiment]
   apply congrArg prEvent
@@ -144,8 +140,13 @@ theorem srSoundnessFailure_eq_legacy (V : _root_.Verifier []ₒ S T pSpec)
   exact srNativeSoundnessRun V table adv
 
 /-- Translating the fixed IP extractor and the prover preserves extraction failure probability.
-The extractor reads the same transcript and sequence of public moves in both games. -/
-theorem srKnowledgeFailure_eq_legacy (V : IP.Verifier S pSpec)
+With a verifier result `some _`, both extractors read the same transcript and public moves.
+When verification returns `none`, the native game skips extraction. The legacy extractor still
+runs, and the failure event is false in both games. -/
+theorem srKnowledgeFailure_eq_legacy
+    (init : ProbComp (QueryImpl L Id))
+    (hInit : init =ᵈ tableSampler.selectElem)
+    (V : IP.Verifier S pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) :
     Pr{let z ← (experiment (srEmptyWorld.prod (.cached K))
@@ -153,10 +154,8 @@ theorem srKnowledgeFailure_eq_legacy (V : IP.Verifier S pSpec)
         (output := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ => some ())
         (fun _ _ _ => id) (embedSRExtractor E) adv))}[
           relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())] =
-      IP.srKnowledgeSoundnessFailureProb
-        (OracleReduction.sampleFiatShamirChallengeTable (S × Salt) pSpec)
-        relation V E (lowerSRProver adv) := by
-  rw [(srExperiment_eq_legacyTable _).prEvent_eq]
+      IP.srKnowledgeSoundnessFailureProb init relation V E (lowerSRProver adv) := by
+  rw [(srExperiment_eq_legacyTable init hInit _).prEvent_eq]
   unfold IP.srKnowledgeSoundnessFailureProb
     _root_.Verifier.StateRestoration.knowledgeSoundnessFailureProb
   rw [srLegacyKnowledge_lower]
