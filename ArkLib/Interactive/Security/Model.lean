@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Oracle.Verifier
-public import VCVio.OracleComp.Constructions.SampleableType.Basic
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.SimSemantics.StateT.Measure
 
 /-!
@@ -19,8 +19,7 @@ statement and the output witness from an outcome. Rejection is an outcome with a
 missing mass remains missing mass.
 
 The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`) contains every
-prover. It interprets ambient queries with shared state and challenges with a separate stateless
-implementation (`experiment`). The relation objects retain their explicit admissibility boundary.
+prover. Its oracle answers both ambient and challenge queries and can update its state after either. The relation objects retain their explicit admissibility boundary.
 
 ## How the pieces fit
 
@@ -30,12 +29,10 @@ holds of the result. Here each part has its own definition.
 * `Verifier.run` (in `Execution.lean`) is one run. It returns an `Outcome`: the transcript, the
   prover's output and the verdict, where `none` is rejection. The run is a program that still
   makes queries to the ambient oracle and the challenge oracle.
-* `experiment` answers those queries. Ambient queries go to `impl`, which keeps a state that
-  starts from a draw of `init`. This is how a lazily sampled random oracle is modelled. Each
-  challenge goes to a challenge handler, an argument that keeps no state. The handler may be any
-  distribution. The uniform handler `Interactive.challengeQueryImpl` draws each challenge afresh
-  with `$ᵗ`, as in the papers' public-coin protocols. The result is a `ProbComp`, a
-  probabilistic program, and `𝒟[...]` is its distribution.
+* `experiment` draws the initial state of a `StatefulOracle` and runs the program as one stage.
+  To sample independent public challenges, use `world.prod (.fresh _)` with the ambient
+  oracle `world`. To share state across several stages, compose them in `StateT` and pass the
+  resulting game to `StatefulOracle.runGame`. The distribution of the result is `𝒟[...]`.
 * `AdversaryModel` collects the provers that a notion talks about and the outcome distribution
   of each. The classical model has every prover, and its distribution is that of `experiment`.
 * `OutputJudgement` names the event. It reads the verdict, the prover's output statement and the
@@ -116,30 +113,65 @@ def OutputJudgement.honest {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelat
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
     J.proverStatement obs = stmt ∧ (P (J.context obs)).rel stmt (J.witness obs stmt h)
 
-/-- Run `program` with its oracle queries answered, as in the legacy security game.
+/-- An oracle specifies how to initialize its state and answer queries. -/
+structure StatefulOracle {ι : Type} (spec : OracleSpec ι) where
+  /-- The state shared by all queries. -/
+  State : Type
+  /-- The distribution of the initial state. -/
+  init : ProbComp State
+  /-- Answer a query and update the state. -/
+  impl : QueryImpl spec (StateT State ProbComp)
 
-`program` makes queries to two oracles: `ambient` and the challenge oracle `chal`. The
-experiment draws a starting state from `init`, answers each ambient query with `impl` (which may
-read and update the state), and answers each challenge with `challengeQueryImpl`, which keeps
-no state. The result is a probabilistic program whose distribution is the game's outcome
-distribution. -/
-def experiment {ι κ σ α : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
-    (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challengeQueryImpl : QueryImpl chal ProbComp) (program : OracleComp (ambient + chal) α) :
-    ProbComp α := do
-  let handler : QueryImpl (ambient + chal) (StateT σ ProbComp) :=
-    QueryImpl.addLift impl challengeQueryImpl
-  (simulateQ handler program).run' (← init)
+namespace StatefulOracle
+
+variable {ι κ α : Type} {spec : OracleSpec ι}
+
+/-- Lift a stateless query handler to an oracle with unit state. -/
+def ofStateless (impl : QueryImpl spec ProbComp) : StatefulOracle spec where
+  State := PUnit
+  init := pure ⟨⟩
+  impl := impl.liftTarget _
+
+/-- Sample an independent uniform answer to each query. -/
+def fresh (spec : OracleSpec ι) [∀ i, SampleableType (spec.Range i)] : StatefulOracle spec :=
+  ofStateless uniformSampleImpl
+
+/-- Sample a uniform answer on the first query to each key and cache it for later queries. -/
+def cached (spec : OracleSpec ι) [DecidableEq ι] [∀ i, SampleableType (spec.Range i)] :
+    StatefulOracle spec where
+  State := spec.QueryCache
+  init := pure ∅
+  impl := spec.randomOracle
+
+/-- Run two independent oracles side by side, routing each query to its summand. -/
+def prod {other : OracleSpec κ} (a : StatefulOracle spec) (b : StatefulOracle other) :
+    StatefulOracle (spec + other) where
+  State := a.State × b.State
+  init := do return (← a.init, ← b.init)
+  impl := a.impl.parallelStateT b.impl
+
+/-- Run one adversary stage from the current oracle state. -/
+def runStage (oracle : StatefulOracle spec) (program : OracleComp spec α) :
+    StateT oracle.State ProbComp α :=
+  simulateQ oracle.impl program
+
+/-- Draw the initial state once and return the result of the game. -/
+def runGame (oracle : StatefulOracle spec) (game : StateT oracle.State ProbComp α) : ProbComp α :=
+  do game.run' (← oracle.init)
+
+end StatefulOracle
+
+/-- Run a single adversary stage from a freshly initialized oracle state. -/
+def experiment {ι α : Type} {spec : OracleSpec ι} (oracle : StatefulOracle spec)
+    (program : OracleComp spec α) : ProbComp α :=
+  oracle.runGame (oracle.runStage program)
 
 /-- Running a mapped program in the experiment maps the experiment's result. -/
-theorem experiment_map {ι κ σ α β : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
-    (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challengeQueryImpl : QueryImpl chal ProbComp) (f : α → β)
-    (program : OracleComp (ambient + chal) α) :
-    experiment init impl challengeQueryImpl (f <$> program) =
-      f <$> experiment init impl challengeQueryImpl program := by
-  simp only [experiment, simulateQ_map, StateT.run'_eq, StateT.run_map, Functor.map_map,
-    _root_.map_bind]
+theorem experiment_map {ι α β : Type} {spec : OracleSpec ι} (oracle : StatefulOracle spec)
+    (f : α → β) (program : OracleComp spec α) :
+    experiment oracle (f <$> program) = f <$> experiment oracle program := by
+  simp only [experiment, StatefulOracle.runGame, StatefulOracle.runStage, simulateQ_map,
+    StateT.run'_eq, StateT.run_map, Functor.map_map, _root_.map_bind]
 
 /-- The usual fresh challenge implementation, sampled separately from shared oracle state. -/
 @[simps]
@@ -153,35 +185,33 @@ outcome distribution of a prover is that of `V.run` in `experiment`.
 
 A prover here may query the ambient oracle. It has no other randomness unless `ambient` provides
 one, for example a coin oracle. -/
-noncomputable def Verifier.classicalModel {ι σ : Type} {ambient : OracleSpec ι}
+noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     [MeasurableSpace (Outcome plainSig s Out T)]
-    (V : Verifier ambient s S T) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec plainSig s) ProbComp) :
+    (V : Verifier ambient s S T)
+    (oracle : StatefulOracle (ambient + challengeSpec plainSig s)) :
     AdversaryModel S (Outcome plainSig s Out T) where
   Adv _ := Prover plainSig ambient s Out
-  outcome stmt adv := 𝒟[experiment init impl challenges (V.run stmt adv)]
+  outcome stmt adv := 𝒟[experiment oracle (V.run stmt adv)]
   mass_le_one _ _ := evalDist_apply_univ_le_one _
 
 /-- The classical oracle model also supplies the input oracle data to the run.
 
 The verifier itself obtains that data only through its declared query interface.
 -/
-noncomputable def OracleVerifier.classicalModel {ι σ : Type}
+noncomputable def OracleVerifier.classicalModel {ι : Type}
     {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp) :
+    (V : OracleVerifier ambient s S T inputs outputs)
+    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s)) :
     AdversaryModel (S × inputs.Data)
       (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) where
   Adv _ := Prover oracleSig ambient s Out
-  outcome stmt adv := 𝒟[experiment init impl challenges (V.run stmt.1 stmt.2 adv)]
+  outcome stmt adv := 𝒟[experiment oracle (V.run stmt.1 stmt.2 adv)]
   mass_le_one _ _ := evalDist_apply_univ_le_one _
 
 end Interactive
