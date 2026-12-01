@@ -11,8 +11,8 @@ public import ArkLib.Interactive.Oracle.Reassociation
 /-!
 # What an oracle verifier accepts
 
-This file records the statement that an oracle verifier accepts, so that a later stage's output
-map can read it.
+This file records the statement that an oracle verifier accepts, so that the output map of a
+later verifier can compute it.
 
 When two oracle verifiers are appended, the composed verifier needs one output map, and the
 suffix's output map depends on the intermediate statement that the prefix accepted
@@ -28,23 +28,27 @@ and a proof that every statement the decision of `V` can accept is that value.
   `outQ`, with the law that answering `outQ` from the data gives `out`, and the proof that every
   accepted statement is `out`.
 * `OracleVerifier.Accepts.ofDecide`: transfer to a verifier with the same decision.
-* `OracleVerifier.Accepts.claim`: the accepted claim on a full transcript.
+* `OracleVerifier.Accepts.claim`: the accepted statement and the output data on a full
+  transcript.
 * `OracleVerifier.Accepts.lift`: transfer along `OracleVerifier.liftContext`.
 * `OracleMap.bind`: run a query program, then the oracle map that its value selects.
-* `OracleVerifier.OutputCompatibility.ofQueried`: the output-map certificate of an appended
-  verifier, built from a query program for the prefix's accepted statement. Its output map
+* `OracleVerifier.OutputCompatibility.ofQueried`: an `OutputCompatibility` of two appended
+  verifiers, built from a query program for the prefix's accepted statement. Its output map
   computes that statement with `OracleMap.bind` and continues with the suffix's output map.
 
 ## Main statements
 
-* `OracleVerifier.Accepts.eq_claim`: every statement the decision accepts is `claim`.
-* `OracleMap.simulate_bind_route`: simulating `OracleMap.bind` through a route.
+* `OracleVerifier.Accepts.eq_claim`: every statement the decision accepts is the statement of
+  `claim`.
+* `OracleMap.simulate_bind_route`: a program that runs two query programs, each through an oracle
+  map, is answered by answering each from the data its map computes.
 
 ## Implementation notes
 
-The value `out` states `accepted` without running a program, and the program `outQ` builds the
-output map. The law ties the two, so the certificate's agreement condition holds by rewriting
-with `accepted`.
+`Accepts` keeps the accepted statement in two forms. With the function `out`, the field
+`accepted` names the accepted statement without running a program. The query program `outQ` is
+what an output map can run. The field `law` says that the two agree, so the agreement condition
+of `OutputCompatibility.ofQueried` holds by rewriting with `accepted`.
 -/
 
 @[expose] public section
@@ -65,9 +69,9 @@ def OracleMap.bind {In Out : OracleBundle} {α : Type}
     rw [simulateQ_bind, hval x]
     exact (k (val x)).law x q
 
-/-- Answering a program that routes a first query program through `r₁` and then a second one
-through `r₂` gives the second program at the first one's value, each answered from the routed
-data. -/
+/-- Consider a program that runs `P` with its queries answered by `r₁` and then `Q` with its
+queries answered by `r₂`. Answering it from the data `x` gives the value of `Q` at the value of
+`P`, where `P` is answered from `r₁.f x` and `Q` from `r₂.f x`. -/
 theorem OracleMap.simulate_bind_route {In M₁ M₂ : OracleBundle} {α β : Type}
     (r₁ : OracleMap In M₁) (r₂ : OracleMap In M₂) (x : In.Data) (P : OracleComp M₁.spec α)
     (Q : α → OracleComp M₂.spec β) :
@@ -80,10 +84,11 @@ namespace OracleVerifier
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 
-/-- Compatibility from an intermediate statement that a query program computes from the prefix
-data. The composite output map computes the statement `mid` by the program `midQ`, with its
-queries routed through `prefixRoute`, then applies the suffix's output map at that statement after
-`suffixRoute`. `accepted` says that every statement the prefix decision can accept is `mid`.
+/-- An `OutputCompatibility` of `V₁` and `V₂` from an intermediate statement that a query program
+computes from the prefix's oracles. The composed output map runs the program `midQ`, with its
+queries answered through `prefixRoute`, and applies the suffix's output map at the resulting
+statement, with its queries answered through `suffixRoute`. The hypothesis `law` says that `midQ`
+computes `mid`, and `accepted` says that every statement the prefix decision can accept is `mid`.
 `OutputCompatibility.ofStatement` is the case of a program without queries. -/
 def OutputCompatibility.ofQueried {inputs : OracleBundle} {s₁ : OracleProtocol}
     {s₂ : Path s₁ → OracleProtocol} {S : Type} {T : Path s₁ → Type}
@@ -134,8 +139,9 @@ namespace Accepts
 variable {s : OracleProtocol} {S : Type} {T : Path s → Type} {B : OracleBundle}
   {outs : Path s → OracleBundle}
 
-/-- What a verifier accepts depends only on its decision, so the record moves along an equation of
-decisions. Two composites that differ only in their output compatibility decide alike. -/
+/-- Transfer `Accepts` to a verifier `V'` with the same decision as `V` (`decideWith`). What a
+verifier accepts depends only on its decision. For example, two appended verifiers that differ
+only in their `OutputCompatibility` decide alike. -/
 def ofDecide {V V' : OracleVerifier ambient s S T B outs} (h : V'.decideWith = V.decideWith)
     (acc : Accepts V) : Accepts V' where
   out := acc.out
@@ -155,8 +161,8 @@ theorem eq_claim {V : OracleVerifier ambient s S T B outs} (acc : Accepts V) (x 
     t = (acc.claim x tr).1 :=
   acc.accepted _ _ _ _ _ h
 
-/-- What a lifted verifier accepts: the lens's lift of the inner accepted statement, on the data
-that the lens's input map routes. -/
+/-- What a lifted verifier accepts: the lens's lift of the statement that the inner verifier
+accepts on the inner input data, which the lens's input map computes from the outer data. -/
 def lift {Si : Type} {Ti : Path s → Type} {Bi : OracleBundle} {outsI : Path s → OracleBundle}
     {V : OracleVerifier ambient s Si Ti Bi outsI} (accI : Accepts V)
     (lens : OracleStatementLens s S Si T Ti B Bi outs outsI) :

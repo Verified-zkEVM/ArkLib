@@ -11,20 +11,28 @@ public import ArkLib.Interactive.Oracle.Verifier
 /-!
 # Oracle reductions
 
-An oracle reduction of an oracle protocol pairs an honest oracle prover with an oracle verifier.
-The prover receives the input statement, the data of the input oracles and a witness. The
-verifier receives the input statement and never reads oracle data: its decision may query
-`ambient`, the input oracles and the oracle messages of the run, and its output oracles are
-implemented from the input oracles and the oracle messages alone. `OracleReduction.runOutcome`
-runs the two against each other on the same input oracle data and keeps a rejection as `none`.
-`OracleReduction.run` returns only accepted runs, as an `OptionT` computation. The names match
-`Reduction.runOutcome` and `Reduction.run` (`ArkLib/Interactive/Execution.lean`).
+An interactive oracle reduction maps an input statement with input oracles to an output
+statement with output oracles. In ArkLib it pairs an honest oracle prover with an oracle verifier
+of one oracle protocol. The prover receives the input statement, the data of the input oracles
+and a witness. The verifier receives the input statement and never reads oracle data: its
+decision may query `ambient`, the input oracles and the oracle messages of the run, and its
+output oracles are implemented from the input oracles and the oracle messages alone.
+`OracleReduction.runOutcome` runs the two against each other on the same input oracle data and
+keeps a rejection as `none`. `OracleReduction.run` returns only accepted runs, as an `OptionT`
+computation. The names match `Reduction.runOutcome` and `Reduction.run`
+(`ArkLib.Interactive.Execution`).
 
-An oracle proof is an oracle reduction whose verifier only accepts or rejects, has no output
-oracles, and whose prover outputs nothing (`OracleProof`).
+An oracle proof, the reduction form of an IOP, is an oracle reduction whose verifier only accepts
+or rejects, has no output oracles, and whose prover outputs nothing (`OracleProof`).
 
-`Readable.OracleReduction` pairs the readable oracle prover and oracle verifier, and
-`Readable.OracleReduction.equiv` identifies it with the library's `OracleReduction`.
+## Main definitions
+
+* `OracleReduction`: an honest oracle prover paired with an oracle verifier.
+* `OracleProof`: an oracle reduction that only accepts or rejects.
+* `OracleReduction.runOutcome`, `OracleReduction.run`: the run of the honest prover against the
+  verifier, with rejection kept as `none` or as failure of `OptionT`.
+* `Readable.OracleReduction`: the pair of the readable oracle prover and oracle verifier.
+* `Readable.OracleReduction.equiv`: the readable and the library forms are equivalent.
 -/
 
 @[expose] public section

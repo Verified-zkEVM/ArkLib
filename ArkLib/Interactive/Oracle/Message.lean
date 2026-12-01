@@ -21,8 +21,30 @@ path. `oracleMessageBundle s p` collects their types and query interfaces into o
 and `oracleMessages s tr` reads their values off a full transcript. The verifier queries this
 bundle and never reads the values (`ArkLib.Interactive.Oracle.Verifier`).
 
-The `append` and `split` lemmas relate the bundle of an appended protocol to the bundles of its
-two parts.
+On an appended protocol `s₁.append s₂`, the oracle messages of a path are those of its prefix
+path followed by those of its suffix path. Two oracle maps convert between the bundle of the
+appended path and the bundles of its two parts, and the remaining statements show that the two
+maps are inverse and agree with the oracle messages of an appended transcript.
+
+## Main definitions
+
+* `OracleMessageIndex s p`, `OracleMessage s p`: the oracle nodes on the path `p`, and the type of
+  the message sent at each.
+* `oracleMessageBundle s p`: the oracle messages on `p` as one oracle bundle, with query
+  specification `oracleMessageSpec s p`.
+* `oracleMessages s tr`: the oracle messages of the full transcript `tr`.
+* `oracleMessageImpl s tr`: the answers to queries to the oracle messages, read off `tr`.
+* `oracleMessageBundle_append`, `oracleMessageBundle_split`: the oracle maps between the bundle
+  of an appended path and the bundles of its two parts.
+* `PathWithOracleMessages s`: a path of `s` together with data for its oracle messages.
+
+## Main statements
+
+* `oracleMessageBundle_split_append`, `oracleMessageBundle_append_split`: the two oracle maps
+  are inverse on data.
+* `oracleMessages_append`: the oracle messages of an appended transcript are those of its two
+  parts, combined by `oracleMessageBundle_append`.
+* `oracleMessageImpl_append`: the same statement for the answers to the oracle-message queries.
 -/
 
 @[expose] public section
@@ -36,7 +58,8 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 
 
-/-- The indices of the oracle messages on a completed shape path, one per oracle node. -/
+/-- The indices of the oracle messages on a completed shape path: one index for each oracle node
+on the path, in the order of the path. -/
 @[implicit_reducible]
 def OracleMessageIndex : (s : OracleProtocol) → Path s → Type
   | .pure _, _ => PEmpty
@@ -44,7 +67,8 @@ def OracleMessageIndex : (s : OracleProtocol) → Path s → Type
   | .liftBind (.challenge _) next, ⟨x, p⟩ => OracleMessageIndex (next x) p
   | .liftBind (.oracle _ _) next, ⟨x, p⟩ => PUnit ⊕ OracleMessageIndex (next x) p
 
-/-- The type of the oracle message at each oracle node of a completed path. -/
+/-- The type of the oracle message at each oracle node of a completed path: the type `X` of the
+node `oracle X I`. -/
 @[implicit_reducible]
 def OracleMessage : (s : OracleProtocol) → (p : Path s) → OracleMessageIndex s p → Type
   | .pure _, _ => fun i => i.elim
@@ -76,13 +100,16 @@ def oracleMessages : (s : OracleProtocol) → (tr : Transcript oracleSig s) →
   | .liftBind (.challenge _) next, ⟨_, tr⟩ => oracleMessages (next ⟨⟩) tr
   | .liftBind (.oracle _ _) next, ⟨x, tr⟩ => (x, oracleMessages (next ⟨⟩) tr)
 
-/-- Answer queries to the oracle messages from the messages in the transcript `tr`. This is how
-a run answers the decision's queries. -/
+/-- Answer the queries to the oracle messages on the path of `tr` from the messages recorded in
+`tr`. A run answers the decision's queries to the oracle messages in this way. -/
 def oracleMessageImpl (s : OracleProtocol) (tr : Transcript oracleSig s) :
     QueryImpl (oracleMessageSpec s tr.path) Id :=
   (oracleMessageBundle s tr.path).answer (oracleMessages s tr)
 
-/-- Route the oracle messages of an appended path into its two completed component paths. -/
+/-- The oracle messages of an appended path in terms of those of its two parts, as an oracle map
+from the bundles of the two parts to the bundle of the appended path. Its data map puts the
+prefix's messages before the suffix's, and it answers each query by the same query to the part
+where that message was sent. -/
 def oracleMessageBundle_append : (s₁ : OracleProtocol) →
     (s₂ : Path s₁ → OracleProtocol) →
     (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
@@ -99,7 +126,9 @@ def oracleMessageBundle_append : (s₁ : OracleProtocol) →
       (OracleMap.sumAssoc (OracleBundle.of X I)
         (oracleMessageBundle (next x) p₁) (oracleMessageBundle (s₂ ⟨x, p₁⟩) p₂))
 
-/-- Route either component's oracle queries into the completed appended path. -/
+/-- The inverse of `oracleMessageBundle_append`: the oracle map from the bundle of an appended path
+to the bundles of its two parts. Its data map splits the messages into those of each part, and it
+answers a query to either part by the same query to the appended path. -/
 def oracleMessageBundle_split : (s₁ : OracleProtocol) →
     (s₂ : Path s₁ → OracleProtocol) →
     (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
@@ -116,7 +145,8 @@ def oracleMessageBundle_split : (s₁ : OracleProtocol) →
       ((OracleMap.id (OracleBundle.of X I)).par
         (oracleMessageBundle_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂))
 
-/-- Materializing the append route and then splitting it recovers both component bundles. -/
+/-- Combining the oracle messages of the two parts with `oracleMessageBundle_append` and then
+splitting them with `oracleMessageBundle_split` gives back the messages of the two parts. -/
 theorem oracleMessageBundle_split_append : (s₁ : OracleProtocol) →
     (s₂ : Path s₁ → OracleProtocol) → (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
     (x : ((oracleMessageBundle s₁ p₁).sum (oracleMessageBundle (s₂ p₁) p₂)).Data) →
@@ -135,7 +165,8 @@ theorem oracleMessageBundle_split_append : (s₁ : OracleProtocol) →
       ((a, b), c)
     rw [ih]
 
-/-- Splitting and recombining an appended bundle preserves every concrete oracle message. -/
+/-- Splitting the oracle messages of an appended path with `oracleMessageBundle_split` and then
+combining them with `oracleMessageBundle_append` gives back the original messages. -/
 theorem oracleMessageBundle_append_split : (s₁ : OracleProtocol) →
     (s₂ : Path s₁ → OracleProtocol) → (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
     (x : (oracleMessageBundle (s₁.append s₂) (Path.append s₁ s₂ p₁ p₂)).Data) →
@@ -148,11 +179,13 @@ theorem oracleMessageBundle_append_split : (s₁ : OracleProtocol) →
   | .liftBind (.oracle _ _) next, s₂, ⟨x, p₁⟩, p₂, data =>
     Prod.ext rfl (oracleMessageBundle_append_split (next x) (fun p => s₂ ⟨x, p⟩) p₁ p₂ data.2)
 
-/-- A completed shape paired with the oracle messages at its oracle nodes. -/
+/-- A completed shape path paired with data for the oracle messages at its oracle nodes. -/
 abbrev PathWithOracleMessages (s : OracleProtocol) :=
   (p : Path s) × (oracleMessageBundle s p).Data
 
-/-- Prepend one full move to a materialized path. -/
+/-- Put one move in front of a path with oracle messages. A public message `x` extends the path by
+`x`. A challenge and an oracle message extend the path by a marker, and an oracle message `x` is
+also put in front of the oracle messages. -/
 def PathWithOracleMessages.prepend : (a : OraclePos) →
     (next : OraclePoly.B a → OracleProtocol) →
     (x : Move oracleSig a) → PathWithOracleMessages (next (oracleSig.toFunB a x)) →
@@ -161,7 +194,9 @@ def PathWithOracleMessages.prepend : (a : OraclePos) →
   | .challenge _, _, _, ⟨p, data⟩ => ⟨⟨⟨⟩, p⟩, data⟩
   | .oracle _ _, _, x, ⟨p, data⟩ => ⟨⟨⟨⟩, p⟩, (x, data)⟩
 
-/-- Appending full transcripts materializes exactly the two routed oracle message bundles. -/
+/-- The path and the oracle messages of an appended transcript are the appended path and the
+oracle messages of the two parts, combined by `oracleMessageBundle_append`. The two sides are
+paired with their paths because the paths agree only propositionally. -/
 theorem oracleMessages_append : (s₁ : OracleProtocol) →
     (s₂ : Path s₁ → OracleProtocol) → (tr₁ : Transcript oracleSig s₁) →
     (tr₂ : Transcript oracleSig (s₂ tr₁.path)) →
@@ -185,7 +220,10 @@ theorem oracleMessages_append : (s₁ : OracleProtocol) →
       (next b).append (fun p => s₂ ⟨b, p⟩)) x)
       (oracleMessages_append (next ⟨⟩) (fun p => s₂ ⟨⟨⟩, p⟩) tr₁ tr₂)
 
-/-- The appended transcript's handler agrees with routing into its component handlers. -/
+/-- On an appended transcript, the oracle-message queries are answered as follows: send each query
+through `oracleMessageBundle_append` to the part where the message was sent, and answer it there
+from that part's transcript. As in `oracleMessages_append`, both sides are paired with their
+paths. -/
 theorem oracleMessageImpl_append (s₁ : OracleProtocol)
     (s₂ : Path s₁ → OracleProtocol) (tr₁ : Transcript oracleSig s₁)
     (tr₂ : Transcript oracleSig (s₂ tr₁.path)) :

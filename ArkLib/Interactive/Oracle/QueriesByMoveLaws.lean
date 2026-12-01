@@ -11,16 +11,38 @@ public import ArkLib.Interactive.Oracle.QueriesByMove
 /-!
 # Laws of the queries by move
 
-The log by move must agree with the logs the security definitions already use. This file shows
-that it does. `runWithQueriesByMove` records, for each participant action (including the
+The log by move must agree with the logs that the security definitions already use. This file
+shows that it does. `runWithQueriesByMove` records, for each participant action (including the
 actions at the leaf), an entry with the partial transcript before it, the querier and the
-queries made there. The decision's queries form a separate log. Forgetting the entry boundaries
-and the challenge-oracle queries (`QueriesByMove.toLog`) gives `runWithLog`, with its separate
-prover and decision logs. Forgetting all logs gives `run`. The same holds for the ambient queries by
-move, for a run with a separate prover setup entry, and under any lawful interpreter.
+queries made there. The decision's queries form a separate log. Forgetting the entries and the
+queries to the challenge oracles (`QueriesByMove.toLog`) gives `runWithLog`, with its separate
+prover and decision logs. Forgetting all logs gives `run`. The same holds for the ambient queries
+by move, for a run with a separate prover setup entry, and when the queries are answered in any
+lawful monad.
 
-These laws mention `runWithLog`, which `Security/Extractor.lean` defines. Both runners execute
-through `OracleVerifier.executeWith`. The projection laws therefore combine
+## Main definitions
+
+* `OracleVerifier.runWithProverSetup`: run a prover setup and log it as an entry of its own,
+  then run `runWithQueriesByMove` with the prover it returns.
+* `OracleVerifier.QueriesByMove.toAmbient`: keep only the ambient queries of the decision.
+
+## Main statements
+
+* `OracleVerifier.toLog_runWithQueriesByMove`: forgetting the entries gives `runWithLog`.
+* `OracleVerifier.map_fst_runWithQueriesByMove`: forgetting all queries gives `run`.
+* `OracleVerifier.toLog_runWithAmbientQueriesByMove`,
+  `OracleVerifier.map_fst_runWithAmbientQueriesByMove`: the same for the ambient queries by move,
+  with `runWithAmbientLog`.
+* `OracleVerifier.toLog_runWithProverSetup`, `OracleVerifier.map_fst_runWithProverSetup`: the
+  same for a run with a prover setup.
+* `OracleVerifier.simulateQ_toLog_runWithQueriesByMove`,
+  `OracleVerifier.simulateQ_toLog_runWithAmbientQueriesByMove`: the laws still hold when the
+  queries are answered in any lawful monad.
+
+## Implementation notes
+
+These laws mention `runWithLog`, which `ArkLib.Interactive.Security.Extractor` defines. Both
+runners are instances of `OracleVerifier.executeWith`. The laws therefore combine
 `runWithQueriesByMove_toLog` with `runWithLog_eq`.
 -/
 
@@ -42,8 +64,8 @@ variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle} {outputs : Path s → OracleBundle}
   {Out : Transcript oracleSig s → Type}
 
-/-- Execute an explicit prover setup action and log it as a separate entry at the empty partial
-transcript. -/
+/-- Run the prover setup `setup`, which computes a prover, and log its queries as an entry of its
+own at the empty partial transcript. Then run `runWithQueriesByMove` with that prover. -/
 def runWithProverSetup (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (setup : OracleComp ambient (Prover oracleSig ambient s Out)) :
     OracleComp (ambient + challengeSpec oracleSig s) (QueriesByMove V Out) := do
@@ -52,13 +74,14 @@ def runWithProverSetup (V : OracleVerifier ambient s S T inputs outputs) (stmt :
   let result ← V.runWithQueriesByMove stmt data prover
   pure (result.withProverSetup queries)
 
-/-- Keep only the ambient queries of the decision and the same moves' entries. -/
+/-- Keep only the ambient queries of the decision. The outcome and the entries of the moves stay
+the same. -/
 def QueriesByMove.toAmbient {V : OracleVerifier ambient s S T inputs outputs}
     (r : QueriesByMove V Out) : AmbientQueriesByMove V Out :=
   ⟨r.outcome, r.moves, r.decisionQueries.fst⟩
 
-/-- The full and the ambient queries by move have exactly the same partial transcripts, queriers
-and query groups. -/
+/-- Keeping only the ambient queries of the decision turns `runWithQueriesByMove` into
+`runWithAmbientQueriesByMove`. In particular, both have the same entries for the moves. -/
 theorem toAmbient_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     QueriesByMove.toAmbient <$> V.runWithQueriesByMove stmt data prover =
@@ -77,21 +100,22 @@ variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle} {outputs : Path s → OracleBundle}
   {Out : Transcript oracleSig s → Type}
 
-/-- Forgetting the move boundaries gives exactly the existing full logged run. -/
+/-- Forgetting the entries of `runWithQueriesByMove` gives `runWithLog`. -/
 theorem toLog_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     QueriesByMove.toLog <$> V.runWithQueriesByMove stmt data prover =
       V.runWithLog stmt data prover :=
   (V.runWithQueriesByMove_toLog stmt data prover).trans (V.runWithLog_eq stmt data prover).symm
 
-/-- Forgetting all the queries by move gives exactly the ordinary run. -/
+/-- Forgetting all the queries of `runWithQueriesByMove` gives `run`. -/
 theorem map_fst_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     QueriesByMove.outcome <$> V.runWithQueriesByMove stmt data prover = V.run stmt data prover := by
   have h := congrArg (Functor.map Sigma.fst) (V.toLog_runWithQueriesByMove stmt data prover)
   simpa only [Functor.map_map, QueriesByMove.toLog, map_fst_runWithLog] using h
 
-/-- Keeping only the ambient queries of the decision log gives the ambient-only logged run. -/
+/-- Forgetting the entries of `runWithQueriesByMove` and keeping only the ambient queries of the
+decision gives `runWithAmbientLog`. -/
 theorem toAmbientLog_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     (fun r : QueriesByMove V Out =>
@@ -101,8 +125,8 @@ theorem toAmbientLog_runWithQueriesByMove (V : OracleVerifier ambient s S T inpu
     ← V.toLog_runWithQueriesByMove stmt data prover, Functor.map_map]
   rfl
 
-/-- Forgetting the boundaries of the setup entry and the moves' entries gives the existing
-logged execution, with the setup queries in front of its prover log. -/
+/-- Forgetting the entries of `runWithProverSetup` gives the setup with its queries logged,
+followed by `runWithLog`, with the setup queries in front of the prover log. -/
 theorem toLog_runWithProverSetup (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (setup : OracleComp ambient (Prover oracleSig ambient s Out)) :
     QueriesByMove.toLog <$> V.runWithProverSetup stmt data setup = (do
@@ -118,8 +142,8 @@ theorem toLog_runWithProverSetup (V : OracleVerifier ambient s S T inputs output
   refine bind_congr fun result => ?_
   exact congrArg pure (result.toLog_withProverSetup r.2)
 
-/-- Forgetting the queries by move of a run with a setup entry gives the ordinary setup followed by
-the ordinary run. -/
+/-- Forgetting all the queries of `runWithProverSetup` gives the setup followed by `run` with the
+prover it computes. -/
 theorem map_fst_runWithProverSetup (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (setup : OracleComp ambient (Prover oracleSig ambient s Out)) :
     QueriesByMove.outcome <$> V.runWithProverSetup stmt data setup = (do
@@ -139,8 +163,8 @@ theorem map_fst_runWithProverSetup (V : OracleVerifier ambient s S T inputs outp
     rw [erased]
     rfl
 
-/-- Interpreting the queries by move of a run commutes with forgetting it to the full query logs.
-This includes stateful runtimes. -/
+/-- `toLog_runWithQueriesByMove` with the queries answered by `handler` in any lawful monad, for
+example a stateful runtime. -/
 theorem simulateQ_toLog_runWithQueriesByMove {m : Type → Type u} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient s S T inputs outputs)
     (handler : QueryImpl (ambient + challengeSpec oracleSig s) m) (stmt : S)
@@ -157,8 +181,7 @@ variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle} {outputs : Path s → OracleBundle}
   {Out : Transcript oracleSig s → Type}
 
-/-- Forgetting the move boundaries of the ambient queries by move gives exactly the existing ambient
-logged run. -/
+/-- Forgetting the entries of `runWithAmbientQueriesByMove` gives `runWithAmbientLog`. -/
 theorem toLog_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     AmbientQueriesByMove.toLog <$> V.runWithAmbientQueriesByMove stmt data prover =
@@ -166,7 +189,7 @@ theorem toLog_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inpu
   (V.runWithAmbientQueriesByMove_toLog stmt data prover).trans
     (V.runWithAmbientLog_eq stmt data prover).symm
 
-/-- Forgetting the ambient queries by move gives the ordinary run. -/
+/-- Forgetting all the queries of `runWithAmbientQueriesByMove` gives `run`. -/
 theorem map_fst_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     AmbientQueriesByMove.outcome <$> V.runWithAmbientQueriesByMove stmt data prover =
@@ -174,8 +197,8 @@ theorem map_fst_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T in
   have h := congrArg (Functor.map Prod.fst) (V.toLog_runWithAmbientQueriesByMove stmt data prover)
   simpa only [Functor.map_map, AmbientQueriesByMove.toLog, map_fst_runWithAmbientLog] using h
 
-/-- Forgetting the ambient queries by move to the ambient query logs also commutes with every lawful
-interpreter. -/
+/-- `toLog_runWithAmbientQueriesByMove` with the queries answered by `handler` in any lawful
+monad. -/
 theorem simulateQ_toLog_runWithAmbientQueriesByMove {m : Type → Type u} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient s S T inputs outputs)
     (handler : QueryImpl (ambient + challengeSpec oracleSig s) m) (stmt : S)
