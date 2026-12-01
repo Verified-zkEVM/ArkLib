@@ -115,6 +115,10 @@ home_page/            site assets and assembled website root
   evaluation-query interface, shared by the specification and the computational handler.
 - `ArkLib/Data/`, `ArkLib/ToMathlib/`, and `ArkLib/ToCompPoly/` support the
   core with reusable definitions and lemmas.
+- ArkLib defines no concrete elliptic curves. For BN254 (Ethereum's alt_bn128), use
+  [EthLib](https://github.com/ethereum/EthLib): `EthLib/Cryptography/AltBn128` defines the
+  fields, the curve and the pairing, and `EthLib/Cryptography/Proofs/AltBn128` proves the base
+  field prime, the curve elliptic and the generator of prime order.
 - `ArkLib/Commitments/` and `ArkLib/ProofSystem/` build on top of those foundations.
 - When changing a protocol subtree, read the local subtree plus one layer of imports toward
   `Data/` or `OracleReduction/` before making architectural edits.
