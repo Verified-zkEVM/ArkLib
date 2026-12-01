@@ -11,19 +11,21 @@ public import ArkLib.Interactive.Legacy.Security
 /-!
 # Security transfers for embedded legacy oracle reductions
 
-The notions here are stated on the oracle tree, for the embedded oracle verifier
-`embedOracleVerifier V` under `OracleVerifier.classicalModel`, with challenges drawn by the
-reindexed legacy challenge implementation `oracleChallengeImpl challengeQueryImpl`. Legacy
+We state these notions for `embedOracleVerifier V` under `OracleVerifier.classicalModel`
+on the oracle tree. The model draws challenges using the reindexed legacy implementation
+`oracleChallengeImpl challengeQueryImpl`. Legacy
 oracle notions are defined through the induced plain verifier `OracleVerifier.toVerifier`.
 The interaction-layer experiments order their slots as coins, world and challenges. The
 verifier's embedding uses the world slot and keeps access to the input and message oracles.
 
-* Every oracle experiment is a plain experiment: the run of the embedded oracle verifier
-  against an oracle-tree prover has the statistics of the run of the embedded plain verifier of
-  `V.toVerifier` against the transported prover (`experiment_embedOracleVerifier_run`). The
-  event "accepted in the output language" reads only the verdict, which the transport keeps.
-* Completeness and soundness of the embedded oracle verifier are equivalent to the legacy
-  oracle notions, with the same relations, languages and error.
+* For a coin-free prover, `experiment_embedOracleVerifier_run` relates the embedded oracle run
+  to the plain run of `V.toVerifier` with the transported prover. For a prover with private
+  coins, `evalDist_experiment_embedOracleVerifier_runWithCoins` gives the event correspondence
+  used by the soundness proof. Transport preserves the verifier's verdict.
+* `oracleCompleteness_iff` compares the embedded oracle verifier's completeness with the legacy
+  predicate. `oracleSoundness_iff` compares its soundness with the coin-enabled legacy
+  predicate. `oracleSoundness_of_legacy` transfers the original legacy soundness guarantee
+  at the same error.
 * The oracle verifier's valid acceptance agrees with legacy `verify` on the decoded transcript
   (`oracleAcceptanceAgrees`), so the round-by-round transfers of `Layout` apply to the oracle
   layout.
@@ -242,9 +244,10 @@ end Completeness
 
 section Soundness
 
-/-- **Soundness transfer for oracle reductions.** The embedded oracle verifier is sound against
-every oracle-tree prover, under the reindexed legacy challenge implementation, exactly when the
-legacy oracle verifier is sound, with the same languages and error.
+/-- Soundness of the embedded oracle verifier against oracle-tree provers is equivalent to the
+coin-enabled legacy soundness predicate. The games use the same languages, error and legacy
+challenge distribution. Use `oracleSoundness_of_legacy` to transfer the original legacy
+predicate.
 
 An oracle-tree prover is transported to the plain tree, where the plain transfer
 `soundness_iff` applies; a legacy prover embeds as an oracle-tree prover whose transport is its
@@ -302,6 +305,20 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (world :
     simp only [Interactive.Verifier.liftWorld_self] at heq
     rw [heq, experiment_reassocRight] at h'
     exact h'
+
+/-- Transfer an original legacy oracle soundness guarantee to the embedded oracle verifier
+against provers with private coins, at the same error. -/
+theorem oracleSoundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
+    (world : StatefulOracle oSpec)
+    (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
+    {langIn : Set (StmtIn × (∀ i, OStmtIn i))} {langOut : Set (StmtOut × (∀ i, OStmtOut i))}
+    {ε : ℝ≥0} (h : V.soundness world.init world.impl langIn langOut ε) :
+    (embedOracleVerifier V).soundness
+      (world.prod (.ofStateless
+        (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+      (legacyLang langIn) ((legacyLang langOut).const _) ε :=
+  (oracleSoundness_iff world V langIn langOut ε).mpr
+    (_root_.Verifier.soundness_withCoins world.init world.impl h)
 
 end Soundness
 

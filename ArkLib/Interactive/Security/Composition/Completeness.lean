@@ -330,7 +330,7 @@ theorem Reduction.append_completeness
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
     Reduction.appendBoundaryRun, experiment, experiment_bind,
     StatefulOracle.runGame_bind,
-    runStage_prefixWithCoins]
+    stageQueries_prefixDraw, runStage_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
       (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
@@ -347,7 +347,8 @@ theorem Reduction.append_completeness
     obtain ⟨t', rfl, rfl, hr⟩ := hb
     have hw := hglue tr₁ t w' hr
     dsimp only
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixWithCoins]
+    rw [StatefulOracle.runStage_bind_pure, prEvent_map, stageQueries_suffixDraw,
+      runStage_suffixQueries]
     erw [StatefulOracle.runStage_prod_ofStateless, Verifier.onAccept_runWithCoins_some]
     have h := (h₂ (Transcript.path tr₁) state.1).2 t _ hr
     let : MeasurableSpace (Outcome plainSig (s₂ (Transcript.path tr₁)) (Out _) (U _)) := ⊤
@@ -657,7 +658,7 @@ theorem OracleReduction.append_completeness
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
     OracleReduction.appendBoundaryRun, experiment, experiment_bind,
     StatefulOracle.runGame_bind,
-    runStage_prefixWithCoins]
+    stageQueries_prefixDraw, runStage_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
       (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
@@ -677,7 +678,8 @@ theorem OracleReduction.append_completeness
     obtain ⟨c', rfl, rfl, hr⟩ := hb
     have hw := hglue tr₁ c w' hr
     dsimp only
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixWithCoins]
+    rw [StatefulOracle.runStage_bind_pure, prEvent_map, stageQueries_suffixDraw,
+      runStage_suffixQueries]
     erw [StatefulOracle.runStage_prod_ofStateless, OracleVerifier.runOnAccept_some]
     have h := (h₂ (Transcript.path tr₁) state.1).2 c _ hr
     let : MeasurableSpace (Outcome oracleSig (s₂ (Transcript.path tr₁)) (Out _)

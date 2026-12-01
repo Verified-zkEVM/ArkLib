@@ -73,14 +73,7 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
     exact hk _ _
   | liftBind a next ih =>
     intro Out p key decode allowed hkey hmem k hk
-    let liftChild (x : Move l a) (c : ChallengeNode l (next (l.toFunB a x))) :
-        ChallengeNode l (.liftBind a next) :=
-      ⟨.inr ⟨l.toFunB a x, c.val⟩, c.property⟩
-    have child_injective (x : Move l a) : Function.Injective (liftChild x) := by
-      intro c d h
-      apply Subtype.ext
-      have hv := Sum.inr.inj (congrArg Subtype.val h)
-      exact eq_of_heq (Sigma.mk.inj_iff.mp hv).2
+    let child (x : Move l a) := ChallengeNode.child (l := l) (next := next) (l.toFunB a x)
     rcases (show owner l a = .sender ∨ owner l a = .receiver by
       cases owner l a <;> simp) with h | h
     · rw [run_sampler_sender h, Prover.simulate_node, cast_focal_map h, bind_map_left]
@@ -88,8 +81,8 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
       · rw [allQueriesSatisfy_cast_focal h]
         exact allQueriesSatisfy_simulateQ_nonChallenge _ _ proverQuery_nonChallenge
       rintro ⟨x, p'⟩
-      exact ih (l.toFunB a x) p' (key ∘ liftChild x) (fun c => decode (liftChild x c))
-        allowed (hkey.comp (child_injective x)) (fun c => hmem (liftChild x c))
+      exact ih (l.toFunB a x) p' (key ∘ child x) (fun c => decode (child x c))
+        allowed (hkey.comp (child x).injective) (fun c => hmem (child x c))
         (fun result => k ⟨⟨x, result.1⟩, result.2.1, result.2.2⟩) (fun result A => hk _ A)
     · rw [run_sampler_receiver h, Prover.simulate_node, cast_focal_map h, bind_map_left]
       apply FreshChallengeQueries.bind_left
@@ -104,26 +97,38 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
       intro answer
       -- Restrict the key assignment to the chosen child. Its image excludes the root.
       let x := decode root answer
-      refine ih (l.toFunB a x) (f x) (key ∘ liftChild x) (fun c => decode (liftChild x c))
-        (allowed \ {key root}) (hkey.comp (child_injective x)) ?_
+      refine ih (l.toFunB a x) (f x) (key ∘ child x) (fun c => decode (child x c))
+        (allowed \ {key root}) (hkey.comp (child x).injective) ?_
         (fun result => k ⟨⟨x, result.1⟩, result.2.1, result.2.2⟩) (fun result A => hk _ A)
       intro c
-      refine ⟨hmem (liftChild x c), ?_⟩
-      intro heq
-      have hnodes := congrArg Subtype.val (hkey (Set.mem_singleton_iff.mp heq))
-      change Sum.inr _ = Sum.inl _ at hnodes
-      exact nomatch hnodes
+      refine ⟨hmem (child x c), fun heq => ?_⟩
+      exact ChallengeNode.child_ne_root (l.toFunB a x) c h
+        (hkey (Set.mem_singleton_iff.mp heq))
 
-/-- The sampler queries each challenge node at most once along an honest path. This applies to
-both plain and oracle protocols. The prover queries only the coin and world slots. -/
+/-- A sampler run that assigns distinct available keys to its challenge nodes queries each key
+at most once. The prover's private coin and world queries preserve the set of available keys. -/
+theorem freshChallengeQueries_run_keyed {P : PFunctor.{uA, 0}}
+    {l : PFunctor.Lens P rolePoly0} {s : FreeM P Unit} {Out : Transcript l s → Type}
+    (p : Prover l (unifSpec + ambient) s Out)
+    (key : ChallengeNode l s → κ) (decode : ∀ c, chal (key c) → challengeSpec l s c)
+    (available : Set κ) (injective : Function.Injective key) (mem : ∀ c, key c ∈ available) :
+    FreshChallengeQueries available
+      (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
+        (sampler l s fun c => decode c <$> QueryImpl.challengeWithCoins (key c))) := by
+  simpa only [_root_.bind_pure] using
+    freshChallengeQueries_run_bind l s p key decode available injective mem pure
+      (fun x A => FreshChallengeQueries.pure A x)
+
+/-- The sampler queries each challenge node at most once in a run. This applies to both plain
+and oracle protocols. The prover queries only the coin and world slots. -/
 theorem freshChallengeQueries_run {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly0} {s : FreeM P Unit} {Out : Transcript l s → Type}
     (p : Prover l (unifSpec + ambient) s Out) :
     FreshChallengeQueries Set.univ
       (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
         (sampler l s QueryImpl.challengeWithCoins)) := by
-  simpa only [id_eq, LawfulFunctor.id_map, _root_.bind_pure] using
-    freshChallengeQueries_run_bind l s p id (fun _ => id) Set.univ
-      Function.injective_id (fun _ => trivial) pure (fun x A => FreshChallengeQueries.pure A x)
+  simpa only [id_eq, LawfulFunctor.id_map] using
+    freshChallengeQueries_run_keyed p id (fun _ => id) Set.univ
+      Function.injective_id (fun _ => trivial)
 
 end Interactive

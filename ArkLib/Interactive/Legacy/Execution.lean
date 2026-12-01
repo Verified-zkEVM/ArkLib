@@ -831,6 +831,42 @@ def knowledgeTail {κ : Type} (chal : OracleSpec κ)
 theorem loggingOracle_eq_id' {κ : Type} (spec : OracleSpec κ) :
     (loggingOracle : QueryImpl spec _) = (QueryImpl.id' spec).withLogging := rfl
 
+variable {Aux : Type}
+
+/-- Lifting a shared-oracle program into `OptionT` over a larger specification succeeds with
+its lifted result. -/
+theorem run_liftM_optionT {κ : Type} {chal : OracleSpec κ} {α : Type} (y : OracleComp oSpec α) :
+    (liftM y : OptionT (OracleComp (oSpec + chal)) α).run =
+      some <$> (liftM y : OracleComp (oSpec + chal) α) := by
+  simp only [liftM, monadLift, MonadLift.monadLift, OptionT.run_lift, OptionT.run_mk]
+  rw [simulateQ_bind]
+  simp only [simulateQ_pure]
+  rw [map_eq_bind_pure_comp]
+  rfl
+
+/-- **Legacy knowledge program.** The legacy knowledge game is the logged prover run followed by
+`knowledgeTail`. -/
+theorem legacy_exec_run (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
+    (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (stmtIn : StmtIn)
+    (aux : Aux) (prover : _root_.Prover oSpec StmtIn Aux StmtOut WitOut pSpec) :
+    (do
+      let ⟨⟨⟨transcript, ⟨_, witOut⟩⟩, stmtOut⟩, proveQueryLog, verifyQueryLog⟩
+        ← (_root_.Reduction.mk prover V).runWithLog stmtIn aux
+      let extractedWitIn? ←
+        liftM (E stmtIn witOut transcript proveQueryLog.fst verifyQueryLog).run
+      return (stmtIn, extractedWitIn?, stmtOut, witOut) :
+        OptionT (OracleComp (oSpec + [pSpec.Challenge]ₒ)) _).run =
+      ambientLogged (prover.run stmtIn aux) >>= knowledgeTail [pSpec.Challenge]ₒ V E stmtIn := by
+  simp only [ChallengeIdx, Challenge, _root_.Reduction.runWithLog, _root_.Prover.runWithLog,
+    loggingOracle_eq_id', _root_.Verifier.run, LawfulMonad.bind_pure_comp, bind_assoc,
+    bind_map_left, OptionT.run_bind, OptionT.run_monadLift, monadLift_self, OptionT.run_map,
+    Option.elimM_map, Option.elim_some, ambientLogged, knowledgeTail, liftComp_eq_liftM]
+  refine bind_congr fun a => ?_
+  simp only [Option.elimM, run_liftM_optionT, Functor.map_map, Option.map_some, bind_map_left,
+    Option.elim_some]
+  refine bind_congr fun r => ?_
+  rcases r with ⟨_ | so, vl⟩ <;> simp [Option.getM]
+
 /-- Reassociate the legacy verification and extraction phase and project the public logs. -/
 theorem simulateQ_reassocRight_knowledgeTail {κ : Type} {chal : OracleSpec κ}
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
@@ -861,6 +897,32 @@ theorem simulateQ_reassocRight_knowledgeTail {κ : Type} {chal : OracleSpec κ}
   · simp only [QueryLog.publicQueries, QueryLog.snd_inr, simulateQ_bind, simulateQ_pure]
     exact congrArg (fun x => x >>= _) (simulateQ_reassocRight_liftComp
       (ambient := oSpec) (chal := chal) (E stmt z.1.2.2 z.1.1 z.2.publicQueries vl).run)
+
+/-- After projecting the prover's log, verification and extraction with a lifted coin-free
+extractor have the same stateful computation as the original legacy game. -/
+private theorem simulateQ_knowledgeTail_withCoins {σ κ : Type} {chal : OracleSpec κ}
+    (impl : QueryImpl oSpec (StateT σ ProbComp)) (chImpl : QueryImpl chal ProbComp)
+    (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
+    (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec)
+    (stmt : StmtIn) (z : (FullTranscript pSpec × StmtOut × WitOut) × QueryLog (unifSpec + oSpec)) :
+    simulateQ (expHandler ((QueryImpl.id' unifSpec).addLift impl) chImpl)
+      (knowledgeTail chal (V.liftOracles (targetSpec := unifSpec + oSpec))
+        (combinedExtractor E.withCoins) stmt z) =
+    simulateQ (expHandler impl chImpl)
+      (knowledgeTail chal V E stmt (z.1, z.2.publicQueries)) := by
+  simp only [knowledgeTail, simulateQ_bind, expHandler, QueryImpl.addLift_def,
+    QueryImpl.liftTarget_self, QueryImpl.simulateQ_add_liftComp_left, _root_.Verifier.liftOracles,
+    loggingOracle_eq_id']
+  change (simulateQ (_ + impl) ((V.verify stmt z.1.1).run.liftComp
+    (unifSpec + oSpec)).withQueryLog >>= _) = _
+  rw [withQueryLog_liftComp_right, simulateQ_map, QueryImpl.simulateQ_add_liftComp_right,
+    bind_map_left]
+  apply bind_congr
+  rintro ⟨_ | out, vl⟩
+  · rfl
+  · simp only [combinedExtractor, QueryLog.publicQueries, QueryLog.snd_inr,
+      _root_.Extractor.Straightline.withCoins, OptionT.run_mk, simulateQ_bind, simulateQ_pure,
+      QueryImpl.simulateQ_add_liftComp_left, QueryImpl.simulateQ_add_liftComp_right]
 
 end KnowledgeTail
 
@@ -983,6 +1045,55 @@ theorem run_ambientLogged_nil (impl : QueryImpl ambient (StateT σ ProbComp))
   refine (LawfulFunctor.id_map _).symm.trans (congrArg (· <$> _) (funext fun z => ?_))
   simp
 
+private theorem ambientLogged_map {α β : Type} (f : α → β) (x : OracleComp (ambient + chal) α) :
+    ambientLogged (f <$> x) = (fun z => (f z.1, z.2)) <$> ambientLogged x := by
+  simp [ambientLogged, Functor.map_map]
+
+private theorem ambientLogged_fixProverTape_run {α : Type} (tape : OracleComp.CoinTape)
+    (x : OracleComp ((unifSpec + ambient) + chal) α) (k : ℕ) :
+    ambientLogged ((simulateQ (QueryImpl.fixProverTape tape) x).run k) =
+      (fun z : (α × QueryLog (unifSpec + ambient)) × ℕ =>
+        ((z.1.1, z.2), z.1.2.publicQueries)) <$>
+          (simulateQ (QueryImpl.fixProverTape tape) (ambientLogged x)).run k := by
+  have hcoin (q : ℕ) (k : ℕ) :
+      ((QueryImpl.fixProverTape (oSpec := ambient) (chal := chal) tape)
+        (.inl (.inl q))).run k = pure (tape k q, k + 1) := rfl
+  have hworld (q : ι) (k : ℕ) :
+      ((QueryImpl.fixProverTape (oSpec := ambient) (chal := chal) tape)
+        (.inl (.inr q))).run k = (fun a => (a, k)) <$>
+          liftM ((ambient + chal).query (.inl q)) := rfl
+  have hchal (q : κ) (k : ℕ) :
+      ((QueryImpl.fixProverTape (oSpec := ambient) (chal := chal) tape)
+        (.inr q)).run k = (fun a => (a, k)) <$> liftM ((ambient + chal).query (.inr q)) := rfl
+  induction x using OracleComp.inductionOn generalizing k with
+  | pure a => simp [ambientLogged_pure, QueryLog.publicQueries, QueryLog.snd]
+  | query_bind t next ih =>
+    rw [ambientLogged_query_bind]
+    simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, simulateQ_map, StateT.run_map]
+    rcases t with (q | q) | q
+    · simp only [hcoin, LawfulMonad.pure_bind, Functor.map_map]
+      exact ih (tape k q) (k + 1)
+    · simp only [hworld, _root_.map_bind, bind_map_left]
+      rw [ambientLogged_query_bind (.inl q)]
+      refine bind_congr fun a => ?_
+      rw [ih, Functor.map_map, Functor.map_map]
+      rfl
+    · simp only [hchal, _root_.map_bind, bind_map_left]
+      rw [ambientLogged_query_bind (.inr q)]
+      refine bind_congr fun a => ?_
+      rw [ih, Functor.map_map, Functor.map_map]
+      rfl
+
+/-- Fixing the prover's tape and logging its world queries gives the public projection of the
+logged run with the same tape. Both logs retain the world answers in order. -/
+theorem ambientLogged_fixProverTape {α : Type} (tape : OracleComp.CoinTape)
+    (x : OracleComp ((unifSpec + ambient) + chal) α) (k : ℕ) :
+    ambientLogged ((simulateQ (QueryImpl.fixProverTape tape) x).run' k) =
+      (simulateQ (QueryImpl.fixProverTape tape)
+        ((fun z => (z.1, z.2.publicQueries)) <$> ambientLogged x)).run' k := by
+  rw [StateT.run'_eq, ambientLogged_map, ambientLogged_fixProverTape_run]
+  simp only [StateT.run'_eq, simulateQ_map, StateT.run_map, Functor.map_map]
+
 end Logging
 
 section LoggedProver
@@ -1022,5 +1133,247 @@ theorem runEq_ambientLogged_prover (impl : QueryImpl oSpec (StateT σ ProbComp))
     (stateless_challengeOracle (logImpl impl) chImpl _).map _) (st, [])).map _
 
 end LoggedProver
+
+section CoinFixing
+
+variable {κ α β σ : Type} {spec : OracleSpec ι} {chal : OracleSpec κ}
+
+local notation "Double" => unifSpec + unifSpec
+
+/-- Use the public randomness slot for every draw of the initialized world or the continuation. -/
+private def worldDraw {γ : Type} (d : ProbComp γ) : OracleComp Double γ :=
+  letI := @OracleQuery.subSpec_add_right _ _ unifSpec unifSpec
+  liftComp d Double
+
+private def both : QueryImpl Double ProbComp := QueryImpl.id' unifSpec + QueryImpl.id' unifSpec
+
+private abbrev fixed (tape : CoinTape) : QueryImpl Double (StateT ℕ ProbComp) :=
+  fixTape (m := ProbComp) tape + (QueryImpl.id' unifSpec).liftTarget (StateT ℕ ProbComp)
+
+private theorem uniform_worldDraw {γ : Type} (d : ProbComp γ) :
+    simulateQ both (worldDraw d) = d := by
+  rw [worldDraw, both, QueryImpl.simulateQ_add_liftComp_right, simulateQ_id']
+
+private theorem fixed_worldDraw {γ : Type} (t : CoinTape) (d : ProbComp γ) :
+    simulateQ (fixed t) (worldDraw d) = liftM d := by
+  rw [worldDraw, fixed, QueryImpl.simulateQ_add_liftComp_right, simulateQ_liftTarget, simulateQ_id']
+
+/-- Expose all the randomness used in a legacy run. The left slot supplies private draws.
+The world, challenges and final observation draw from the right slot. -/
+private def coinTree (handler : QueryImpl (spec + chal) (StateT σ ProbComp))
+    (finish : α → σ → ProbComp β) (x : OracleComp ((unifSpec + spec) + chal) α) :
+    σ → OracleComp Double β :=
+  OracleComp.construct (C := fun _ => σ → OracleComp Double β)
+    (fun a s => worldDraw (finish a s))
+    (fun q _ next s => match q with
+      | .inl (.inl n) => (unifSpec + unifSpec).query (.inl n) >>= fun v => next v s
+      | .inl (.inr i) => worldDraw ((handler (.inl i)).run s) >>= fun z => next z.1 z.2
+      | .inr c => worldDraw ((handler (.inr c)).run s) >>= fun z => next z.1 z.2) x
+
+private theorem uniform_coinTree (impl : QueryImpl spec (StateT σ ProbComp))
+    (ch : QueryImpl chal ProbComp) (finish : α → σ → ProbComp β)
+    (x : OracleComp ((unifSpec + spec) + chal) α) (s : σ) :
+    simulateQ both (coinTree (expHandler impl ch) finish x s) =
+      ((simulateQ (expHandler ((QueryImpl.id' unifSpec).liftTarget (StateT σ ProbComp) + impl) ch)
+        x).run s >>= fun z => finish z.1 z.2) := by
+  induction x using OracleComp.inductionOn generalizing s with
+  | pure a => simp [coinTree, uniform_worldDraw]
+  | query_bind q k ih =>
+    rcases q with (q | i) | c
+    · change simulateQ both ((unifSpec + unifSpec).query (.inl q) >>= fun v =>
+        coinTree (expHandler impl ch) finish (k v) s) = _
+      simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, bind_assoc]
+      simpa [both, expHandler, QueryImpl.addLift_def, bind_map_left] using
+        (bind_congr (x := (QueryImpl.id' unifSpec) q) fun u => ih u s)
+    · change simulateQ both (worldDraw ((impl i).run s) >>= _) = _
+      simp only [simulateQ_bind, uniform_worldDraw, simulateQ_spec_query, StateT.run_bind,
+        bind_assoc]
+      exact bind_congr fun z => ih z.1 z.2
+    · change simulateQ both (worldDraw (((expHandler impl ch) (.inr c)).run s) >>= _) = _
+      simp only [simulateQ_bind, uniform_worldDraw, simulateQ_spec_query, StateT.run_bind,
+        bind_assoc]
+      exact bind_congr fun z => ih z.1 z.2
+
+private theorem fixed_coinTree (impl : QueryImpl spec (StateT σ ProbComp))
+    (ch : QueryImpl chal ProbComp) (finish : α → σ → ProbComp β) (t : CoinTape)
+    (x : OracleComp ((unifSpec + spec) + chal) α) (s : σ) (pos : ℕ) :
+    (simulateQ (fixed t) (coinTree (expHandler impl ch) finish x s)).run' pos =
+      ((simulateQ (expHandler impl ch) ((simulateQ (QueryImpl.fixProverTape t) x).run' pos)).run s
+        >>= fun z => finish z.1 z.2) := by
+  induction x using OracleComp.inductionOn generalizing s pos with
+  | pure a => simp [coinTree, fixed_worldDraw, StateT.run'_eq]
+  | query_bind q k ih =>
+    rcases q with (q | i) | c
+    · change (simulateQ (fixed t) ((unifSpec + unifSpec).query (.inl q) >>= fun u =>
+        coinTree (expHandler impl ch) finish (k u) s)).run' pos = _
+      simp only [simulateQ_bind, simulateQ_spec_query, StateT.run'_eq, StateT.run_bind]
+      rw [show ((fixed t) (.inl q)).run pos = pure (t pos q, pos + 1) from rfl,
+        show ((QueryImpl.fixProverTape (oSpec := spec) (chal := chal) t)
+          (.inl (.inl q))).run pos = pure (t pos q, pos + 1) from rfl]
+      simp only [LawfulMonad.pure_bind]
+      exact ih (t pos q) s (pos + 1)
+    · change (simulateQ (fixed t) (worldDraw ((impl i).run s) >>= fun z =>
+        coinTree (expHandler impl ch) finish (k z.1) z.2)).run' pos = _
+      simp only [simulateQ_bind, fixed_worldDraw, StateT.run'_eq, StateT.run_bind,
+        StateT.run_monadLift, _root_.map_bind, simulateQ_spec_query]
+      simpa [QueryImpl.fixProverTape, QueryImpl.addLift_def, QueryImpl.restrictLeft,
+        QueryImpl.id', QueryImpl.id, StateT.run'_eq, bind_assoc, bind_map_left, expHandler] using
+        (bind_congr (x := (impl i).run s) fun z => ih z.1 z.2 pos)
+    · change (simulateQ (fixed t) (worldDraw (((expHandler impl ch) (.inr c)).run s) >>= fun z =>
+        coinTree (expHandler impl ch) finish (k z.1) z.2)).run' pos = _
+      simp only [simulateQ_bind, fixed_worldDraw, StateT.run'_eq, StateT.run_bind,
+        StateT.run_monadLift, _root_.map_bind, simulateQ_spec_query]
+      simpa [QueryImpl.fixProverTape, QueryImpl.addLift_def, QueryImpl.restrictRight,
+        QueryImpl.id', QueryImpl.id, StateT.run'_eq, bind_assoc, bind_map_left, expHandler] using
+        (bind_congr (x := ch c) fun u => ih u s pos)
+
+/-- For any observation of the transcript, prover output, public log and final world state,
+a prover with a fixed private tape attains at least the given prover's event probability.
+The continuation may itself use fresh randomness. -/
+theorem _root_.Prover.exists_coinFree_runWithLog_le
+    {S W T U : Type} [∀ i, SampleableType (pSpec.Challenge i)]
+    (P : _root_.Prover (unifSpec + oSpec) S W T U pSpec)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp)) (stmt : S) (wit : W)
+    (finish : ((FullTranscript pSpec × T × U) × QueryLog oSpec) → StateT σ ProbComp β)
+    (bad : β → Prop) :
+    ∃ P₀ : _root_.Prover oSpec S W T U pSpec,
+      Pr{
+        let st ← init
+        let z ← (simulateQ (expHandler
+        ((QueryImpl.id' unifSpec).liftTarget (StateT σ ProbComp) + impl)
+        ProtocolSpec.challengeQueryImpl) (ambientLogged (P.run stmt wit))).run st
+        let b ← (finish (z.1.1, z.1.2.publicQueries)).run' z.2}[bad b] ≤
+      Pr{
+        let st ← init
+        let z ← (simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+        (ambientLogged (P₀.run stmt wit))).run st
+        let b ← (finish z.1).run' z.2}[bad b] := by
+  let x := (fun z => (z.1, z.2.publicQueries)) <$> ambientLogged (P.run stmt wit)
+  let tail := fun z s => (finish z).run' s
+  let tree := worldDraw init >>= coinTree (expHandler impl ProtocolSpec.challengeQueryImpl) tail x
+  obtain ⟨t, ht⟩ := exists_tape_prEvent_le tree bad
+  refine ⟨P.fixTape t, ?_⟩
+  have hr : simulateQ both tree = (do
+      let st ← init
+      let z ← (simulateQ (expHandler
+        ((QueryImpl.id' unifSpec).liftTarget (StateT σ ProbComp) + impl)
+        ProtocolSpec.challengeQueryImpl) (ambientLogged (P.run stmt wit))).run st
+      (finish (z.1.1, z.1.2.publicQueries)).run' z.2) := by
+    simp only [tree, simulateQ_bind, uniform_worldDraw, uniform_coinTree, x, simulateQ_map,
+      StateT.run_map, bind_map_left, tail]
+  have hf : (simulateQ (fixed t) tree).run' 0 = (do
+      let st ← init
+      let z ← (simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+        (ambientLogged ((P.fixTape t).run stmt wit))).run st
+      (finish z.1).run' z.2) := by
+    rw [P.run_fixTape, ambientLogged_fixProverTape]
+    simp only [tree, simulateQ_bind, fixed_worldDraw, StateT.run'_bind', StateT.run_monadLift,
+      bind_assoc, LawfulMonad.pure_bind, monadLift_self, fixed_coinTree, x, tail]
+  change Pr{let b ← simulateQ both tree}[bad b] ≤
+    Pr{let b ← (simulateQ (fixed t) tree).run' 0}[bad b] at ht
+  rw [hr, hf] at ht
+  simpa only [prEvent_norm] using ht
+
+end CoinFixing
+
+section CoinClosure
+
+open scoped NNReal
+
+variable {σ StmtIn WitIn StmtOut WitOut : Type}
+
+private theorem soundness_run_eq_logged
+    (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
+    (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
+    ((_root_.Reduction.mk P V).run stmt wit).run =
+      (ambientLogged (P.run stmt wit) >>= fun z => do
+        let out ← liftComp (V.verify stmt z.1.1).run (oSpec + [pSpec.Challenge]ₒ)
+        pure (out.map (z.1, ·))) := by
+  have h : Prod.fst <$> ambientLogged (P.run stmt wit) = P.run stmt wit := by
+    simp only [ambientLogged, Functor.map_map]
+    change Prod.fst <$> (simulateQ (QueryImpl.id' _).withLogging (P.run stmt wit)).run = _
+    rw [QueryImpl.fst_map_run_withLogging, simulateQ_id']
+  rw [_root_.Reduction.run_run_eq_bind]
+  change (P.run stmt wit >>= _) = _
+  conv_lhs => rw [← h, bind_map_left]
+
+variable [∀ i, SampleableType (pSpec.Challenge i)]
+
+private theorem run'_bind_proj {α β : Type} (action : StateT σ ProbComp α)
+    (finish : α → StateT σ ProbComp β) (st : σ) :
+    (action >>= finish).run' st = (action.run st >>= fun z => (finish z.1).run' z.2) := by
+  rw [StateT.run'_bind']
+
+private theorem prEvent_soundness_logged
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langOut : Set StmtOut)
+    (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
+    Pr{let ⟨_, out⟩ ← OptionT.mk do
+      (simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+        ((_root_.Reduction.mk P V).run stmt wit).run).run' (← init)}[out ∈ langOut] =
+    Pr{
+      let st ← init
+      let z ← (simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+        (ambientLogged (P.run stmt wit))).run st
+      let result ← ((Option.map (z.1.1, ·)) <$>
+        simulateQ impl (V.verify stmt z.1.1.1).run).run' z.2
+    }[result.elim False (fun r => r.2 ∈ langOut)] := by
+  rw [OptionT.prEvent_mk, soundness_run_eq_logged]
+  simp only [simulateQ_bind, run'_bind_proj, expHandler, QueryImpl.addLift_def,
+    QueryImpl.liftTarget_self, LawfulMonad.bind_pure_comp, simulateQ_map,
+    QueryImpl.simulateQ_add_liftComp_left, prEvent_norm]
+
+/-- Legacy soundness against provers without private coins bounds the soundness error against
+provers with adaptive private coin queries. -/
+theorem _root_.Verifier.soundness_withCoins
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    {V : _root_.Verifier oSpec StmtIn StmtOut pSpec} {langIn : Set StmtIn}
+    {langOut : Set StmtOut} {ε : ℝ≥0} (h : V.soundness init impl langIn langOut ε) :
+    (V.liftOracles (targetSpec := unifSpec + oSpec)).soundness init
+      ((QueryImpl.id' unifSpec).addLift impl) langIn langOut ε := by
+  intro Aux W aux P stmt hStmt
+  dsimp only
+  rw [prEvent_soundness_logged]
+  have hVerify (tr : FullTranscript pSpec) :
+      simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
+        ((V.liftOracles (targetSpec := unifSpec + oSpec)).verify stmt tr).run =
+      simulateQ impl (V.verify stmt tr).run :=
+    QueryImpl.simulateQ_add_liftComp_right _ _ _
+  simp only [hVerify]
+  obtain ⟨P₀, hP₀⟩ := P.exists_coinFree_runWithLog_le init impl stmt aux
+    (fun z => (Option.map (z.1, ·)) <$> simulateQ impl (V.verify stmt z.1.1).run)
+    (fun result => result.elim False (fun r => r.2 ∈ langOut))
+  have hBound := h Aux W aux P₀ stmt hStmt
+  dsimp only at hBound
+  rw [prEvent_soundness_logged] at hBound
+  exact hP₀.trans hBound
+
+/-- Legacy knowledge soundness for a fixed extractor bounds the same bad event when provers use
+adaptive private coins. The lifted extractor reads the public logs. Its failure still counts as
+a bad outcome on an accepting run that satisfies the output relation. -/
+theorem _root_.Verifier.knowledgeSoundnessWith_withCoins
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    {V : _root_.Verifier oSpec StmtIn StmtOut pSpec}
+    {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
+    {E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec}
+    {ε : ℝ≥0} (h : V.knowledgeSoundnessWith init impl relIn relOut E ε) :
+    (V.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith init
+      ((QueryImpl.id' unifSpec).addLift impl) relIn relOut (combinedExtractor E.withCoins) ε := by
+  intro Aux stmt aux P
+  dsimp only
+  rw [OptionT.prEvent_mk, legacy_exec_run]
+  simp only [simulateQ_bind, run'_bind_proj, simulateQ_knowledgeTail_withCoins, prEvent_norm]
+  obtain ⟨P₀, hP₀⟩ := P.exists_coinFree_runWithLog_le init impl stmt aux
+    (fun z => simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+      (knowledgeTail [pSpec.Challenge]ₒ V E stmt z))
+    (fun result => result.elim False (fun r =>
+      (∀ wit ∈ r.2.1, (r.1, wit) ∉ relIn) ∧ (r.2.2.1, r.2.2.2) ∈ relOut))
+  have hBound := h Aux stmt aux P₀
+  dsimp only at hBound
+  rw [OptionT.prEvent_mk, legacy_exec_run] at hBound
+  simp only [simulateQ_bind, run'_bind_proj, prEvent_norm] at hBound
+  exact hP₀.trans hBound
+
+end CoinClosure
 
 end Interactive.Legacy

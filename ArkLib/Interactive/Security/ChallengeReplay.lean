@@ -17,7 +17,7 @@ nodes and leaves the challenge cache unchanged.
 
 @[expose] public section
 
-universe uA
+universe uA v
 
 namespace Interactive
 
@@ -29,7 +29,7 @@ variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
 def ChallengeNode.liftEntry {a : P.A} {next : P.B a → FreeM P Unit} (b : P.B a)
     (e : (q : ChallengeNode l (next b)) × challengeSpec l (next b) q) :
     (q : ChallengeNode l (.liftBind a next)) × challengeSpec l (.liftBind a next) q :=
-  ⟨⟨.inr ⟨b, e.1.val⟩, e.1.property⟩, e.2⟩
+  ⟨ChallengeNode.child b e.1, e.2⟩
 
 /-- The challenge nodes of a transcript in execution order, paired with their recorded answers. -/
 def Transcript.challengeEntries : {s : FreeM P Unit} → Transcript l s →
@@ -49,32 +49,26 @@ theorem Transcript.challengeEntries_nodup {s : FreeM P Unit} (tr : Transcript l 
   | pure _ => exact List.nodup_nil
   | liftBind a next ih =>
     obtain ⟨x, tail⟩ := tr
-    let liftKey (q : ChallengeNode l (next (l.toFunB a x))) :
-        ChallengeNode l (.liftBind a next) :=
-      ⟨.inr ⟨l.toFunB a x, q.val⟩, q.property⟩
-    have inj : Function.Injective liftKey := by
-      intro q q' h
-      apply Subtype.ext
-      exact Sigma.mk.inj_iff.1 (Sum.inr.inj (congrArg Subtype.val h)) |>.2 |> eq_of_heq
-    let entries := (Transcript.challengeEntries tail).map (ChallengeNode.liftEntry (l.toFunB a x))
+    let b := l.toFunB a x
+    let entries := (Transcript.challengeEntries tail).map (ChallengeNode.liftEntry b)
     have tailDistinct : (entries.map Sigma.fst).Nodup := by
       dsimp only [entries]
-      have mapped := List.Nodup.map inj (ih _ tail)
+      have mapped := List.Nodup.map (ChallengeNode.child (l := l) (next := next) b).injective
+        (ih b tail)
       rw [List.map_map] at mapped ⊢
       exact mapped
     simp only [challengeEntries]
     split
-    · simp only [List.map_cons, List.nodup_cons]
+    · rename_i root
+      simp only [List.map_cons, List.nodup_cons]
       refine ⟨?_, tailDistinct⟩
       intro h
       obtain ⟨e, _, he⟩ := List.mem_map.mp (by simpa only [List.map_map] using h)
-      have keyEq := congrArg (fun q : ChallengeNode l (.liftBind a next) => q.val) he
-      change Sum.inr _ = Sum.inl _ at keyEq
-      cases keyEq
+      exact ChallengeNode.child_ne_root b e.1 root he
     · exact tailDistinct
 
 /-- Draw the challenges at the receiver nodes on a given shape path, in sampler order. -/
-def replayChallenges {m : Type → Type} [Monad m] :
+def replayChallenges {m : Type → Type v} [Monad m] :
     (s : FreeM P Unit) → Path s →
     ((q : ChallengeNode l s) → m (challengeSpec l s q)) →
     m (List ((q : ChallengeNode l s) × challengeSpec l s q))
@@ -131,51 +125,67 @@ theorem Transcript.foldl_challengeEntries_lookup_eq_self
     (tr.challengeEntries.foldl (fun c entry => c.cacheQuery entry.1 entry.2) cache) q = cache q :=
   cache_foldl_of_notMem _ h cache
 
+end CachedReplay
+
+private theorem replayChallenges_run_eq_pure {m : Type → Type v} [Monad m] [LawfulMonad m]
+    {σ : Type} {s : FreeM P Unit} (tr : Transcript l s) (state : σ)
+    (draw : (q : ChallengeNode l s) → StateT σ m (challengeSpec l s q))
+    (hit : ∀ e ∈ tr.challengeEntries, (draw e.1).run state = pure (e.2, state)) :
+    (replayChallenges s tr.path draw).run state = pure (tr.challengeEntries, state) := by
+  induction s using FreeM.rec with
+  | pure _ => rfl
+  | liftBind a next ih =>
+    obtain ⟨x, tail⟩ := tr
+    change (replayChallenges (.liftBind a next) ⟨l.toFunB a x, Transcript.path tail⟩ draw).run
+      state = pure (Transcript.challengeEntries (s := .liftBind a next) ⟨x, tail⟩, state)
+    simp only [replayChallenges, Transcript.challengeEntries] at hit ⊢
+    split
+    · rename_i h
+      split at hit
+      · rw [StateT.run_bind, show (rootDraw l a next draw h).run state = pure (x, state)
+          from hit ⟨⟨.inl ⟨⟩, h⟩, x⟩ List.mem_cons_self]
+        refine (LawfulMonad.pure_bind _ _).trans ?_
+        rw [StateT.run_bind, ih _ tail (childDraw l a next draw _) (fun e he =>
+          hit (ChallengeNode.liftEntry _ e)
+            (List.mem_cons_of_mem _ (List.mem_map_of_mem he)))]
+        exact LawfulMonad.pure_bind _ _
+      · rename_i hs
+        cases h.symm.trans hs
+    · rename_i h
+      split at hit
+      · rename_i hr
+        cases h.symm.trans hr
+      · rw [StateT.run_map, ih _ tail (childDraw l a next draw _) (fun e he =>
+          hit (ChallengeNode.liftEntry _ e) (List.mem_map_of_mem he))]
+        simp only [LawfulApplicative.map_pure]
+
 /-- Replaying a path from a cache containing the transcript's challenges returns precisely those
 challenges and preserves the cache. -/
-theorem replayChallenges_cached [∀ q, SampleableType (challengeSpec l s q)]
+theorem replayChallenges_cached {s : FreeM P Unit} [DecidableEq (ChallengeNode l s)]
+    [∀ q, SampleableType (challengeSpec l s q)]
     (tr : Transcript l s) (cache : (challengeSpec l s).QueryCache)
     (hit : ∀ e ∈ tr.challengeEntries, cache e.1 = some e.2) :
     (replayChallenges s tr.path (challengeSpec l s).randomOracle).run cache =
-      pure (tr.challengeEntries, cache) := by
-  -- Specialize each step to the fixed cache, where every lookup is a hit.
-  let spec := challengeSpec l s
-  have replayAt : ∀ (t : FreeM P Unit) (tTr : Transcript l t)
-      (draw : (q : ChallengeNode l t) → StateT spec.QueryCache ProbComp (challengeSpec l t q)),
-      (∀ e ∈ tTr.challengeEntries, (draw e.1).run cache = pure (e.2, cache)) →
-      (replayChallenges t tTr.path draw).run cache = pure (tTr.challengeEntries, cache) := by
-    intro t
-    induction t using FreeM.rec with
-    | pure _ => intros; rfl
-    | liftBind a next ih =>
-      intro tTr draw hit
-      obtain ⟨x, tail⟩ := tTr
-      change (replayChallenges (.liftBind a next) ⟨l.toFunB a x, Transcript.path tail⟩ draw).run
-        cache = pure (Transcript.challengeEntries (s := .liftBind a next) ⟨x, tail⟩, cache)
-      simp only [replayChallenges, Transcript.challengeEntries] at hit ⊢
-      split
-      · rename_i h
-        split at hit
-        · rw [StateT.run_bind, show (rootDraw l a next draw h).run cache = pure (x, cache)
-            from hit ⟨⟨.inl ⟨⟩, h⟩, x⟩ List.mem_cons_self]
-          refine (pure_bind _ _).trans ?_
-          rw [StateT.run_bind, ih _ tail (childDraw l a next draw _) (fun e he =>
-            hit (ChallengeNode.liftEntry _ e)
-              (List.mem_cons_of_mem _ (List.mem_map_of_mem he)))]
-          exact LawfulMonad.pure_bind _ _
-        · rename_i hs
-          cases h.symm.trans hs
-      · rename_i h
-        split at hit
-        · rename_i hr
-          cases h.symm.trans hr
-        · rw [StateT.run_map, ih _ tail (childDraw l a next draw _) (fun e he =>
-            hit (ChallengeNode.liftEntry _ e) (List.mem_map_of_mem he))]
-          simp only [LawfulApplicative.map_pure]
-  exact replayAt s tr _ fun e he =>
+      pure (tr.challengeEntries, cache) :=
+  replayChallenges_run_eq_pure tr cache _ fun e he =>
     QueryImpl.withCaching_run_some uniformSampleImpl (hit e he)
 
-end CachedReplay
+/-- Replaying a path through keyed queries returns the transcript's challenges when the cached
+answers at the chosen keys decode to the recorded values. Replay preserves the keyed cache. -/
+theorem replayChallenges_keyed {s : FreeM P Unit} {κ : Type} [DecidableEq κ]
+    {spec : OracleSpec κ} [∀ q, SampleableType (spec.Range q)]
+    (tr : Transcript l s) (cache : spec.QueryCache)
+    (key : ChallengeNode l s → κ)
+    (decode : (q : ChallengeNode l s) → spec.Range (key q) → challengeSpec l s q)
+    (hit : ∀ e ∈ tr.challengeEntries,
+      ∃ x, cache (key e.1) = some x ∧ decode e.1 x = e.2) :
+    (replayChallenges s tr.path (fun q => decode q <$> spec.randomOracle (key q))).run cache =
+      pure (tr.challengeEntries, cache) := by
+  apply replayChallenges_run_eq_pure
+  intro e he
+  obtain ⟨x, hx, hdecode⟩ := hit e he
+  rw [StateT.run_map, QueryImpl.withCaching_run_some uniformSampleImpl hx]
+  simp only [LawfulApplicative.map_pure, hdecode]
 
 section CacheRun
 
@@ -228,10 +238,10 @@ private theorem cache_eq_foldl_of_mem_support_run
       simp only [StateT.run_bind, StateT.run_pure, mem_support_bind_iff,
         mem_support_pure_iff] at hz'
       obtain ⟨⟨msg, st'⟩, hmsg, ⟨tail, st''⟩, htail, rfl⟩ := hz'
-      have child := ih _ _ (childDraw l a next draw (l.toFunB a msg.1))
-        (fun q => write ⟨.inr ⟨l.toFunB a msg.1, q.val⟩, q.property⟩)
-        (fun q => record ⟨.inr ⟨l.toFunB a msg.1, q.val⟩, q.property⟩)
-        st' (tail, st'') htail
+      let b := l.toFunB a msg.1
+      have child := ih b _ (childDraw l a next draw b)
+        (fun q => write (ChallengeNode.child b q))
+        (fun q => record (ChallengeNode.child b q)) st' (tail, st'') htail
       rw [child, frame _ _ _ hmsg]
       simp only [Transcript.challengeEntries]
       split
@@ -244,9 +254,10 @@ private theorem cache_eq_foldl_of_mem_support_run
       simp only [StateT.run_bind, StateT.run_pure, mem_support_bind_iff,
         mem_support_pure_iff] at hz'
       obtain ⟨⟨reply, st'⟩, hreply, ⟨x, st''⟩, hx, ⟨tail, st'''⟩, htail, rfl⟩ := hz'
-      have child := ih _ _ (childDraw l a next draw (l.toFunB a x))
-        (fun q => write ⟨.inr ⟨l.toFunB a x, q.val⟩, q.property⟩)
-        (fun q => record ⟨.inr ⟨l.toFunB a x, q.val⟩, q.property⟩) st'' (tail, st''') htail
+      let b := l.toFunB a x
+      have child := ih b _ (childDraw l a next draw b)
+        (fun q => write (ChallengeNode.child b q))
+        (fun q => record (ChallengeNode.child b q)) st'' (tail, st''') htail
       rw [child]
       simp only [Transcript.challengeEntries]
       split
@@ -275,7 +286,7 @@ theorem StatefulOracle.runStage_proverWithCoins_cache_eq
 
 end CachedInteraction
 
-section HonestRun
+section CachedRun
 
 variable {ι : Type} {ambient : OracleSpec ι} {s : FreeM P Unit}
   [DecidableEq (ChallengeNode l s)] [∀ q, SampleableType (challengeSpec l s q)]
@@ -331,6 +342,6 @@ theorem replayChallenges_of_mem_support_cached_run (world : StatefulOracle ambie
   rw [cache_eq_of_mem_support_cached_run world p st hz]
   exact fun _ he => z.1.1.foldl_challengeEntries_lookup_eq_some st.2 he
 
-end HonestRun
+end CachedRun
 
 end Interactive

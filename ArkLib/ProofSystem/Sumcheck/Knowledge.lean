@@ -12,11 +12,11 @@ public import ArkLib.Interactive.Legacy.OracleKnowledge
 # Knowledge soundness of Sumcheck in the interaction layer
 
 The compatibility `verifier` of `Execution` over an injective domain is knowledge sound for the
-Sumcheck relations. The guarded round-by-round certificate gives a straight-line extractor with
-error `deg / |R|` summed over the challenges. `LegacyEquivalence` and
-`oracleKnowledgeSoundness_iff` transfer the result to the interaction layer. The game orders the
-slots as private coins, world queries and challenges. The verifier uses the identity world
-embedding and the model samples challenges uniformly.
+Sumcheck relations. The legacy knowledge-soundness theorem gives error `deg / |R|` summed
+over the challenges. `LegacyEquivalence` and `oracleKnowledgeSoundness_of_legacy` transfer
+that bound to the interaction layer. The game orders the slots as private coins, world queries
+and challenges. The verifier uses the identity world embedding and the model samples challenges
+uniformly.
 -/
 
 @[expose] public section
@@ -93,20 +93,9 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
   refine ((verifier_agrees R deg n D ambient).knowledgeSoundness_iff (mObs := ⊤)
     (mWit := fun _ => (⊤ : MeasurableSpace Unit)) _ _
     (legacyRel (Spec.relationRound R n deg D 0)) _ _ _).mpr ?_
-  obtain ⟨_, E, K, hK⟩ :=
-    Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n (unifSpec + ambient)
-      (init := world.init) (impl := world.withCoins.impl)
-  have hLegacy := _root_.Verifier.GuardedForm.knowledgeSoundnessWith_of_rbrKnowledgeSoundnessWith
-    (Spec.oracleVerifierGuardedForm R deg D n (unifSpec + ambient)) K hK
-  change (Spec.oracleVerifier R deg D n (unifSpec + ambient)).toVerifier.knowledgeSoundnessWith
-    _ _ _ _ _ _ at hLegacy
-  rw [oracleVerifier_toVerifier_liftOracles] at hLegacy
-  let extract : _root_.Extractor.StraightlineWithCoins ambient
-      (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) Unit Unit
-      (Spec.pSpec R deg n) :=
-    fun stmt w tr _ _ => E.foldExtractor stmt w tr [] []
-  have h := (oracleKnowledgeSoundness_iff world (Spec.oracleVerifier R deg D n ambient) _ _ _).mpr
-    ⟨extract, hLegacy⟩
+  have h := oracleKnowledgeSoundness_of_legacy world (Spec.oracleVerifier R deg D n ambient) _ _ _
+    (Spec.oracleVerifier_knowledgeSoundness R deg D n ambient
+      (init := world.init) (impl := world.impl))
   rw [← statefulOracle_prod_cast (protocol_eq R deg n).symm world
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)]
   exact (knowledgeSoundness_cast (protocol_eq R deg n).symm _ _ _ _ _).mpr h

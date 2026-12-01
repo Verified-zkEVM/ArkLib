@@ -191,6 +191,14 @@ end stages
 
 /-! ## Routing standalone queries into an appended protocol -/
 
+/-- Routing a lifted coin-free program gives the lift of the routed program. -/
+theorem _root_.QueryImpl.simulateQ_routeWithCoins_liftComp {ι κ α : Type} {a : OracleSpec ι}
+    {b : OracleSpec κ} (routing : QueryImpl a (OracleComp b)) (program : OracleComp a α) :
+    simulateQ routing.routeWithCoins (liftComp program (unifSpec + a)) =
+      liftComp (simulateQ routing program) (unifSpec + b) := by
+  rw [QueryImpl.routeWithCoins, QueryImpl.simulateQ_add_liftComp_right, simulateQ_liftTarget]
+  rfl
+
 section routing
 
 variable {ι α : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
@@ -261,28 +269,39 @@ theorem simulateQ_suffixQueries (world : StatefulOracle ambient)
       (fun x => StateT.mk fun (s, u) =>
         Prod.map id (s, ·) <$> (liftM x : StateT PUnit ProbComp _).run u) s₁ s₂ ch p c
 
-/-- The prefix stage under the appended oracle runs with the restricted challenge draws. -/
+/-- The prefix stage under the appended oracle runs with the restricted challenge draws and
+the same private coin handler. -/
 theorem runStage_prefixQueries (world : StatefulOracle ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
-    (program : OracleComp (ambient + challengeSpec l s₁) α) :
+    (program : OracleComp (unifSpec + (ambient + challengeSpec l s₁)) α) :
     (world.prod (.ofStateless ch)).runStage
-        (liftComp (simulateQ (prefixQueries l s₁ s₂) program) _) =
-      (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).runStage (liftComp program _) := by
-  simp only [StatefulOracle.runStage_liftComp]
-  exact QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => by
-    simpa only [StatefulOracle.runStage_liftComp] using simulateQ_prefixQueries world ch q) program
+        (simulateQ (prefixQueries l s₁ s₂).routeWithCoins program) =
+      (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).runStage program := by
+  unfold StatefulOracle.runStage
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro (q | q)
+  · exact simulateQ_spec_query
+      ((QueryImpl.id' unifSpec).liftTarget
+        (StateT (world.prod (.ofStateless ch)).State ProbComp) +
+        (world.prod (.ofStateless ch)).impl) (.inl q)
+  · exact simulateQ_prefixQueries world ch q
 
-/-- The suffix stage under the appended oracle runs with the restricted challenge draws. -/
+/-- The suffix stage under the appended oracle runs with the restricted challenge draws and
+the same private coin handler. -/
 theorem runStage_suffixQueries (world : StatefulOracle ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
-    (program : OracleComp (ambient + challengeSpec l (s₂ p)) α) :
+    (program : OracleComp (unifSpec + (ambient + challengeSpec l (s₂ p))) α) :
     (world.prod (.ofStateless ch)).runStage
-        (liftComp (simulateQ (suffixQueries l s₁ s₂ p) program) _) =
-      (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).runStage (liftComp program _) := by
-  simp only [StatefulOracle.runStage_liftComp]
-  exact QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => by
-    simpa only [StatefulOracle.runStage_liftComp] using simulateQ_suffixQueries world ch p q)
-    program
+        (simulateQ (suffixQueries l s₁ s₂ p).routeWithCoins program) =
+      (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).runStage program := by
+  unfold StatefulOracle.runStage
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro (q | q)
+  · exact simulateQ_spec_query
+      ((QueryImpl.id' unifSpec).liftTarget
+        (StateT (world.prod (.ofStateless ch)).State ProbComp) +
+        (world.prod (.ofStateless ch)).impl) (.inl q)
+  · exact simulateQ_suffixQueries world ch p q
 
 /-- Route private coins and world queries unchanged and use `draw` for each stage challenge. -/
 def stageQueries {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
@@ -315,49 +334,25 @@ theorem stageQueries_verifier {κ ν : Type} {ch : OracleSpec κ} {full : Oracle
   QueryImpl.simulateQ_simulateQ_eq_of_apply
     (fun q => simulateQ_spec_query (stageQueries draw) (.inr (.inl q))) x
 
-/-- Run the prefix with private coins and the restricted challenge draws. -/
-theorem runStage_prefixWithCoins (world : StatefulOracle ambient)
-    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
-    (program : OracleComp (unifSpec + (ambient + challengeSpec l s₁)) α) :
-    (world.prod (.ofStateless ch)).runStage
-        (simulateQ (stageQueries ⟨prefixDraw l s₁ s₂ QueryImpl.challengeWithCoins⟩) program) =
-      (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).runStage program := by
-  unfold StatefulOracle.runStage
-  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
-  rintro (coin | worldQuery | c)
-  · exact simulateQ_spec_query (spec := unifSpec + (ambient + challengeSpec l (s₁.append s₂)))
-      _ (.inl coin)
-  · exact simulateQ_spec_query (spec := unifSpec + (ambient + challengeSpec l (s₁.append s₂)))
-      _ (.inr (.inl worldQuery))
-  · have h := simulateQ_prefixQueries (l := l) (s₁ := s₁) (s₂ := s₂) world ch (.inr c)
-    change (world.prod (.ofStateless ch)).runStage
-      (prefixDraw l s₁ s₂ QueryImpl.challengeWithCoins c) = _
-    refine Eq.trans ?_ h
-    apply congrArg (world.prod (.ofStateless ch)).runStage
-    exact prefixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+/-- Routing the prefix draws through the appended protocol preserves private coins. -/
+theorem stageQueries_prefixDraw :
+    stageQueries (ambient := ambient) ⟨prefixDraw l s₁ s₂ QueryImpl.challengeWithCoins⟩ =
+      (prefixQueries l s₁ s₂).routeWithCoins := by
+  ext (coin | q | c)
+  · rfl
+  · rfl
+  · exact prefixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
       (fun x => liftComp x (unifSpec + (ambient + challengeSpec l (s₁.append s₂)))) s₁ s₂
       (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight c
 
-/-- Run the suffix with private coins and the restricted challenge draws. -/
-theorem runStage_suffixWithCoins (world : StatefulOracle ambient)
-    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
-    (program : OracleComp (unifSpec + (ambient + challengeSpec l (s₂ p))) α) :
-    (world.prod (.ofStateless ch)).runStage
-        (simulateQ (stageQueries ⟨suffixDraw l s₁ s₂ QueryImpl.challengeWithCoins p⟩) program) =
-      (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).runStage program := by
-  unfold StatefulOracle.runStage
-  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
-  rintro (coin | worldQuery | c)
-  · exact simulateQ_spec_query (spec := unifSpec + (ambient + challengeSpec l (s₁.append s₂)))
-      _ (.inl coin)
-  · exact simulateQ_spec_query (spec := unifSpec + (ambient + challengeSpec l (s₁.append s₂)))
-      _ (.inr (.inl worldQuery))
-  · have h := simulateQ_suffixQueries (l := l) (s₁ := s₁) (s₂ := s₂) world ch p (.inr c)
-    change (world.prod (.ofStateless ch)).runStage
-      (suffixDraw l s₁ s₂ QueryImpl.challengeWithCoins p c) = _
-    refine Eq.trans ?_ h
-    apply congrArg (world.prod (.ofStateless ch)).runStage
-    exact suffixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+/-- Routing the suffix draws through the appended protocol preserves private coins. -/
+theorem stageQueries_suffixDraw (p : Path s₁) :
+    stageQueries (ambient := ambient) ⟨suffixDraw l s₁ s₂ QueryImpl.challengeWithCoins p⟩ =
+      (suffixQueries l s₁ s₂ p).routeWithCoins := by
+  ext (coin | q | c)
+  · rfl
+  · rfl
+  · exact suffixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
       (fun x => liftComp x (unifSpec + (ambient + challengeSpec l (s₁.append s₂)))) s₁ s₂
       (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight p c
 
