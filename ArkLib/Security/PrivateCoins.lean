@@ -79,13 +79,6 @@ abbrev withUniformCoins {ι σ : Type} {publicSpec : OracleSpec ι}
     QueryImpl (publicSpec + unifSpec) (StateT σ ProbComp) :=
   impl.addLift (QueryImpl.id' unifSpec)
 
-/-- Exchange two oracle slots without changing their queries or answers. -/
-def swapOracles {ι κ : Type} {a : OracleSpec ι} {b : OracleSpec κ} :
-    QueryImpl (a + b) (OracleComp (b + a)) where
-  toFun
-  | .inl q => query (spec := b + a) (.inr q)
-  | .inr q => query (spec := b + a) (.inl q)
-
 end QueryImpl
 
 namespace OracleComp

@@ -37,8 +37,8 @@ The prover and verifier are defined in `Construction.lean`.
 
 namespace OracleSpec
 
-/-- **[CO25, Definition 4.2]** The oracle specification for duplex sponge Fiat-Shamir
-(Definition 4.3); its distribution is the paper's `𝒟_𝔖` (`D_𝔖`). The index consists of
+/-- **[CO25, Definition 4.2]** The oracle specification for duplex-sponge Fiat–Shamir
+(Construction 4.3). Its distribution is the paper's `𝒟_𝔖` (`D_𝔖`). The index consists of
 `(h, p, p⁻¹)`, where:
 - `h : ByteArray → Vector U (SpongeSize.C U)`
 is the hash function (assumed to be random oracle)
@@ -49,7 +49,7 @@ is the forward direction of the random permutation
 is the backward direction of the random permutation
 -/
 @[reducible]
-def duplexSpongeOracle (StartType : Type) (U : Type) [SpongeUnit U] [SpongeSize U] :
+def duplexSpongeOracle (StartType : Type) (U : Type) [SpongeSize U] :
     OracleSpec (StartType ⊕ CanonicalSpongeState U ⊕ CanonicalSpongeState U) :=
   (StartType →ₒ Vector U (SpongeSize.C U)) + permutationOracle (CanonicalSpongeState U)
 
@@ -64,7 +64,7 @@ verify helpers (`deriveTranscriptDSFS{,Salted}`) and a parallel narrow-typed ver
 `NonInteractiveReduction` requires uniform spec across prover and verifier.
 -/
 @[reducible]
-def duplexSpongeForwardOracle (StartType : Type) (U : Type) [SpongeUnit U] [SpongeSize U] :
+def duplexSpongeForwardOracle (StartType : Type) (U : Type) [SpongeSize U] :
     OracleSpec (StartType ⊕ CanonicalSpongeState U) :=
   (StartType →ₒ Vector U (SpongeSize.C U)) + forwardPermutationOracle (CanonicalSpongeState U)
 
@@ -74,12 +74,12 @@ section OracleDistribution
 a random function `h : StartType → Σ^c` and a random permutation `p : Σ^{r+c} → Σ^{r+c}`.
 The inverse oracle `p⁻¹` is *derived* as `p.symm`, not sampled — the bijection invariant
 `p ∘ p⁻¹ = id` holds by construction since the carrier is `Equiv.Perm`. -/
-abbrev DuplexSpongeOracleFamily (StartType : Type) (U : Type) [SpongeUnit U] [SpongeSize U] :=
+abbrev DuplexSpongeOracleFamily (StartType : Type) (U : Type) [SpongeSize U] :=
   (QueryImpl (StartType →ₒ Vector U (SpongeSize.C U)) Id) ×
     Equiv.Perm (CanonicalSpongeState U)
 
 /-- Deterministic answers from one sampled hash and permutation. -/
-def D_𝔖.realizationAnswer {StartType U : Type} [SpongeUnit U] [SpongeSize U]
+def D_𝔖.realizationAnswer {StartType U : Type} [SpongeSize U]
     (realization : DuplexSpongeOracleFamily StartType U) :
     QueryImpl (duplexSpongeOracle StartType U) Id where
   toFun
@@ -91,7 +91,7 @@ def D_𝔖.realizationAnswer {StartType U : Type} [SpongeUnit U] [SpongeSize U]
 query implementation. -/
 @[reducible]
 def duplexSpongeOracleQueryImpl
-    {StartType U : Type} [SpongeUnit U] [SpongeSize U]
+    {StartType U : Type} [SpongeSize U]
     (realization : DuplexSpongeOracleFamily StartType U) :
     QueryImpl (duplexSpongeOracle StartType U) ProbComp where
   toFun q := pure (D_𝔖.realizationAnswer realization q)
@@ -99,7 +99,7 @@ def duplexSpongeOracleQueryImpl
 /-- **[CO25, Definition 4.2]** Answer using the initially sampled pair `(h, p) ← 𝒟_𝔖` throughout the
 experiment. Hash queries use `h`, forward queries use `p`, and inverse queries use `p.symm`. The
 pair is read but never modified: this handler does not sample a new oracle. -/
-def D_𝔖.answer {StartType U : Type} [SpongeUnit U] [SpongeSize U] :
+def D_𝔖.answer {StartType U : Type} [SpongeSize U] :
     QueryImpl (duplexSpongeOracle StartType U)
       (StateT (DuplexSpongeOracleFamily StartType U) ProbComp) where
   toFun q := do
@@ -109,7 +109,7 @@ def D_𝔖.answer {StartType U : Type} [SpongeUnit U] [SpongeSize U] :
 /-- **[CO25, Construction 4.3]** Oracle implementation with stateless ambient queries.
 The sampled sponge realization is shared and unchanged throughout the execution. -/
 def D_𝔖.withOracle {ι : Type} {oSpec : OracleSpec ι} {StartType U : Type}
-    [SpongeUnit U] [SpongeSize U] (oSpecImpl : QueryImpl oSpec ProbComp) :
+    [SpongeSize U] (oSpecImpl : QueryImpl oSpec ProbComp) :
     QueryImpl (oSpec + duplexSpongeOracle StartType U)
       (StateT (DuplexSpongeOracleFamily StartType U) ProbComp) where
   toFun
@@ -118,7 +118,7 @@ def D_𝔖.withOracle {ι : Type} {oSpec : OracleSpec ι} {StartType U : Type}
 
 /-- Interpret the ambient oracles statefully and keep the public sponge realization fixed. -/
 def D_𝔖.withStatefulOracle {ι σ StmtIn U : Type} {oSpec : OracleSpec ι}
-    [SpongeUnit U] [SpongeSize U] (impl : QueryImpl oSpec (StateT σ ProbComp)) :
+    [SpongeSize U] (impl : QueryImpl oSpec (StateT σ ProbComp)) :
     QueryImpl (oSpec + duplexSpongeOracle StmtIn U)
       (StateT (σ × DuplexSpongeOracleFamily StmtIn U) ProbComp) where
   toFun
@@ -132,7 +132,7 @@ deterministic answer together with the unchanged realization. In particular ther
 resampling or failure. This equation applies to every realization, irrespective of the distribution
 used to sample it. -/
 @[simp]
-theorem D_𝔖.answer_run {StartType U : Type} [SpongeUnit U] [SpongeSize U]
+theorem D_𝔖.answer_run {StartType U : Type} [SpongeSize U]
     (realization : DuplexSpongeOracleFamily StartType U)
     (q : (duplexSpongeOracle StartType U).Domain) :
     (D_𝔖.answer q).run realization =
@@ -146,14 +146,14 @@ theorem D_𝔖.answer_run {StartType U : Type} [SpongeUnit U] [SpongeSize U]
 /-- `CanonicalSpongeState U = Vector U (SpongeSize.N U)` is `VCVCompatible` whenever `U` is.
 Needed so `VCVCompatible U` implies `SampleableType (Equiv.Perm (CanonicalSpongeState U))`. -/
 instance instVCVCompatibleCanonicalSpongeState
-    {U : Type} [SpongeUnit U] [SpongeSize U] [VCVCompatible U] :
+    {U : Type} [SpongeSize U] [VCVCompatible U] :
     VCVCompatible (CanonicalSpongeState U) :=
   (inferInstance : VCVCompatible (Vector U (SpongeSize.N U)))
 
 /-- **[CO25, Definition 4.2]** Uniform random-function distribution for the `h` component of
 `𝒟_𝔖`. -/
-noncomputable def duplexSpongeHashOracleDistribution (StartType U : Type) [SpongeUnit U]
-    [SpongeSize U] [VCVCompatible StartType] [VCVCompatible U] :
+noncomputable def duplexSpongeHashOracleDistribution (StartType U : Type) [SpongeSize U]
+    [VCVCompatible StartType] [VCVCompatible U] :
     (ProbComp (QueryImpl (StartType →ₒ Vector U (SpongeSize.C U)) Id)) :=
   QueryImpl.mk <$> uniformSample _
     (h := SampleableType.piOfFintype fun _ : StartType => Vector U (SpongeSize.C U))
@@ -162,7 +162,7 @@ noncomputable def duplexSpongeHashOracleDistribution (StartType U : Type) [Spong
 of `𝒟_𝔖`.
 
 Only `p` is sampled; `p⁻¹` is derived as `p.symm`. -/
-noncomputable def duplexSpongePermutationOracleDistribution (U : Type) [SpongeUnit U] [SpongeSize U]
+noncomputable def duplexSpongePermutationOracleDistribution (U : Type) [SpongeSize U]
     [VCVCompatible U] :
     ProbComp (Equiv.Perm (CanonicalSpongeState U)) :=
   uniformSample _ (h := SampleableType.ofFintype _)
@@ -171,7 +171,7 @@ noncomputable def duplexSpongePermutationOracleDistribution (U : Type) [SpongeUn
 
 Samples `h` as a uniform random function and `p` as a uniform random permutation, then answers
 inverse-permutation queries using `p.symm`. -/
-noncomputable def D_𝔖.sample (StartType U : Type) [SpongeUnit U] [SpongeSize U]
+noncomputable def D_𝔖.sample (StartType U : Type) [SpongeSize U]
     [VCVCompatible StartType] [VCVCompatible U] :
     ProbComp (DuplexSpongeOracleFamily StartType U) := do
   let h ← duplexSpongeHashOracleDistribution StartType U
@@ -180,14 +180,14 @@ noncomputable def D_𝔖.sample (StartType U : Type) [SpongeUnit U] [SpongeSize 
 
 /-- Initialize ambient state and independently sample the public sponge realization. -/
 noncomputable def D_𝔖.sampleWithState {σ StmtIn U : Type}
-    [SpongeUnit U] [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U]
+    [SpongeSize U] [VCVCompatible StmtIn] [VCVCompatible U]
     (init : ProbComp σ) : ProbComp (σ × DuplexSpongeOracleFamily StmtIn U) := do
   return (← init, ← D_𝔖.sample StmtIn U)
 
 /-- Supporting lemma for **[CO25, Definition 4.2]**: `D_𝔖.sample` samples `h` and `p` uniformly. -/
 @[simp]
 lemma D_𝔖.sample_eq
-    (StartType U : Type) [SpongeUnit U] [SpongeSize U]
+    (StartType U : Type) [SpongeSize U]
     [VCVCompatible StartType] [VCVCompatible U] :
     (D_𝔖.sample StartType U) =
       (do

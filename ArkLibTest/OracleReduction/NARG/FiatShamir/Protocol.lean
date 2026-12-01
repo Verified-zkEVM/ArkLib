@@ -19,9 +19,6 @@ open OracleComp OracleSpec ProtocolSpec
 
 namespace FiatShamirProtocolRegression
 
-instance : VCVCompatible Bool where
-  default := false
-
 abbrev ambient : OracleSpec Unit := fun _ => Bool
 
 abbrev verifierMessageResponse : ProtocolSpec 2 :=

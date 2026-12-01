@@ -38,7 +38,7 @@ namespace DuplexSpongeFS
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut σ : Type} {δ : ℕ}
-  {U : Type} [SpongeUnit U] [SpongeSize U] [codec : Codec pSpec U]
+  {U : Type} [SpongeSize U] [codec : Codec pSpec U]
 
 /-! ### Transcript reconstruction for a fixed sponge realization -/
 
@@ -53,6 +53,8 @@ private theorem lift_forward_liftM {α : Type}
   | query_bind t k ih =>
     simp only [monadLift_bind, liftComp_bind, ih]
     rfl
+
+variable [SpongeUnit U]
 
 /-- Reconstruct the transcript from an initialized sponge using only the permutation. -/
 private def forwardRounds (s : CanonicalDuplexSponge U) (messages : pSpec.Messages)
@@ -141,6 +143,7 @@ private theorem reconstruct_proverMessage
 
 /-! ### Honest execution with a stateful ambient oracle -/
 
+omit [SpongeUnit U] in
 private theorem sim_forward {α : Type}
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id)

@@ -22,9 +22,6 @@ instance : SpongeSize UInt8 where
   N := 4
   R := 2
 
-instance : VCVCompatible UInt8 where
-  default := 0
-
 abbrev spec : OracleSpec Unit := Unit →ₒ Vector UInt8 2
 abbrev reduction : Reduction spec Unit Unit Unit Unit !p[] := Reduction.id
 abbrev proof : Proof spec Unit Unit !p[] :=
@@ -45,8 +42,6 @@ instance : Codec !p[] UInt8 where
   encode_injective i := i.1.elim0
   decode_isBiased i := i.1.elim0
   decode_surjective i := i.1.elim0
-
-instance : ∀ i, VCVCompatible ((!p[]).Challenge i) := fun i => i.1.elim0
 
 /-- Count draws, using their index to distinguish successive sampled salts. -/
 def saltImpl : QueryImpl spec (StateT Nat Id) where

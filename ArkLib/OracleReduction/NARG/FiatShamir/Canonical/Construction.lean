@@ -210,7 +210,7 @@ abbrev FSSaltedNARGString (pSpec : ProtocolSpec n) (Salt : Type) :=
 
 /-- Sample the salt and run the rounds once, returning the argument and final prover state. -/
 @[inline, reducible]
-def CanonicalFS.compilePayload {Salt : Type} [VCVCompatible Salt]
+def CanonicalFS.compilePayload {Salt : Type}
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (sampleSalt : OracleComp oSpec Salt) (stmt : StmtIn) (state : P.PrvState 0) :
     OracleComp (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec)
@@ -228,7 +228,7 @@ cannot inspect the statement, witness-bearing prover state, or Fiat–Shamir tab
 Adapted from **[snarg-book, Construction 14.1.1]**, which salts every round; here a single salt
 is sampled once and keys all rounds.
 -/
-def Prover.compileFiatShamir {Salt : Type} [VCVCompatible Salt]
+def Prover.compileFiatShamir {Salt : Type}
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (sampleSalt : OracleComp oSpec Salt) :
     NonInteractiveProver (Message := FSSaltedNARGString pSpec Salt)
@@ -238,7 +238,7 @@ def Prover.compileFiatShamir {Salt : Type} [VCVCompatible Salt]
 
 /-- Verify a single-salt Fiat–Shamir proof against the original statement.
 The DSFS hybrid games use this same verifier. -/
-def fsSaltedVerify {Salt : Type} [VCVCompatible Salt]
+def fsSaltedVerify {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec)
     (stmt : StmtIn) (proof : FSSaltedNARGString pSpec Salt) :
     OptionT (OracleComp (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec)) StmtOut :=
@@ -252,7 +252,7 @@ The verifier reads the salt `τ` and messages from the NARG string, then derives
 querying the FS oracle keyed at the context `(stmtIn, τ)`.
 Adapted from **[snarg-book, Construction 14.1.1]** (single salt instead of per-round salts).
 -/
-def Verifier.compileFiatShamir {Salt : Type} [VCVCompatible Salt]
+def Verifier.compileFiatShamir {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec) :
     NonInteractiveVerifier (FSSaltedNARGString pSpec Salt)
       (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec) StmtIn StmtOut where
@@ -263,7 +263,7 @@ Canonical Fiat-Shamir transformation for an (interactive) reduction ([CO25, Cons
 combining the salted prover and verifier surfaces.
 Adapted from **[snarg-book, Construction 14.1.1]** (single salt instead of per-round salts).
 -/
-def Reduction.compileFiatShamir {Salt : Type} [VCVCompatible Salt]
+def Reduction.compileFiatShamir {Salt : Type}
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (sampleSalt : OracleComp oSpec Salt) :
     NonInteractiveReduction (FSSaltedNARGString pSpec Salt)
@@ -274,8 +274,7 @@ def Reduction.compileFiatShamir {Salt : Type} [VCVCompatible Salt]
 
 /-- Compile a reduction with one uniform salt. The reduction and the salt sampler share the
 trailing private-coin oracle. -/
-def Reduction.compileFiatShamirUniform {Salt : Type}
-    [VCVCompatible Salt] [SampleableType Salt]
+def Reduction.compileFiatShamirUniform {Salt : Type} [SampleableType Salt]
     (R : Reduction (oSpec + unifSpec) StmtIn WitIn StmtOut WitOut pSpec) :
     NonInteractiveReduction (FSSaltedNARGString pSpec Salt)
       ((oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec) + unifSpec)
@@ -296,7 +295,7 @@ abbrev ProtocolSpec.canonicalFSOracle (StmtIn : Type) {n : ℕ} (pSpec : Protoco
 /-- Canonical Fiat-Shamir prover. Sample one salt of the configured length using only the ambient
 oracle, then reuse it in every verifier-message query. Fresh uniform private salt randomness is
 required by the ZK experiment. Length zero uses the same construction with an empty salt. -/
-def Prover.fiatShamirSalted {U : Type} [VCVCompatible U] (saltLength : Nat)
+def Prover.fiatShamirSalted {U : Type} (saltLength : Nat)
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (sampleSalt : OracleComp oSpec (Vector U saltLength)) :
     NonInteractiveProver (FiatShamirNARGString pSpec U saltLength)
@@ -304,7 +303,7 @@ def Prover.fiatShamirSalted {U : Type} [VCVCompatible U] (saltLength : Nat)
   P.compileFiatShamir sampleSalt
 
 /-- Canonical Fiat-Shamir verifier, taking salt metadata separately from the original messages. -/
-def Verifier.fiatShamirSalted {U : Type} [VCVCompatible U] (saltLength : Nat)
+def Verifier.fiatShamirSalted {U : Type} (saltLength : Nat)
     (V : Verifier oSpec StmtIn StmtOut pSpec) :
     NonInteractiveVerifier (Message := FiatShamirNARGString pSpec U saltLength)
       (oSpec + canonicalFSOracle StmtIn pSpec U saltLength) StmtIn StmtOut :=
@@ -312,7 +311,7 @@ def Verifier.fiatShamirSalted {U : Type} [VCVCompatible U] (saltLength : Nat)
 
 /-- Canonical Fiat-Shamir transformation with one salt of fixed length per NARG string.
 The abstract-salt compiler serves as an encoding adapter for the security reductions. -/
-def Reduction.fiatShamirSalted {U : Type} [VCVCompatible U] (saltLength : Nat)
+def Reduction.fiatShamirSalted {U : Type} (saltLength : Nat)
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (sampleSalt : OracleComp oSpec (Vector U saltLength)) :
     NonInteractiveReduction (Message := FiatShamirNARGString pSpec U saltLength)
@@ -320,7 +319,7 @@ def Reduction.fiatShamirSalted {U : Type} [VCVCompatible U] (saltLength : Nat)
   R.compileFiatShamir sampleSalt
 
 /-- Compile a reduction with a uniform vector salt of the given length. -/
-def Reduction.fiatShamirSaltedUniform {U : Type} [VCVCompatible U]
+def Reduction.fiatShamirSaltedUniform {U : Type}
     (R : Reduction (oSpec + unifSpec) StmtIn WitIn StmtOut WitOut pSpec)
     (saltLength : ℕ) [SampleableType (Vector U saltLength)] :
     NonInteractiveReduction (FiatShamirNARGString pSpec U saltLength)
@@ -340,7 +339,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
 
 /-- Generate a canonical NARG string with one ambient-only salt sample.
 No terminal reduction output is executed. -/
-def InteractiveProver.compileFiatShamir [VCVCompatible Salt]
+def InteractiveProver.compileFiatShamir
     (P : InteractiveProver oSpec Statement Witness pSpec)
     (sampleSalt : OracleComp oSpec Salt) (stmt : Statement) (wit : Witness) :
     OracleComp (oSpec + fsVerifierMessageOracle (Statement × Salt) pSpec)
@@ -349,7 +348,7 @@ def InteractiveProver.compileFiatShamir [VCVCompatible Salt]
     (P.input (stmt, wit))
 
 /-- Derive the interactive transcript and return its acceptance decision. -/
-def InteractiveVerifier.compileFiatShamir [VCVCompatible Salt]
+def InteractiveVerifier.compileFiatShamir
     (V : InteractiveVerifier oSpec Statement pSpec)
     (stmt : Statement) (nargString : FSSaltedNARGString pSpec Salt) :
     OracleComp (oSpec + fsVerifierMessageOracle (Statement × Salt) pSpec) Bool := do
@@ -357,7 +356,7 @@ def InteractiveVerifier.compileFiatShamir [VCVCompatible Salt]
   (V.verify stmt transcript).liftComp _
 
 /-- Compile a public-coin protocol with one salt carried in the proof. -/
-def InteractiveProtocol.Core.compileFiatShamir [VCVCompatible Salt]
+def InteractiveProtocol.Core.compileFiatShamir
     (protocol : InteractiveProtocol.Core oSpec Statement Witness pSpec)
     (sampleSalt : OracleComp oSpec Salt) :
     NonInteractiveArgument (oSpec + fsVerifierMessageOracle (Statement × Salt) pSpec)
@@ -367,8 +366,7 @@ def InteractiveProtocol.Core.compileFiatShamir [VCVCompatible Salt]
 
 /-- Compile a public-coin protocol with one uniform salt carried in the proof. Both the protocol
 and the salt sampler use the trailing private-coin oracle. -/
-def InteractiveProtocol.compileFiatShamirUniform
-    [VCVCompatible Salt] [SampleableType Salt]
+def InteractiveProtocol.compileFiatShamirUniform [SampleableType Salt]
     (IP : InteractiveProtocol oSpec Statement Witness pSpec) :
     NonInteractiveArgument.Randomized (oSpec + fsVerifierMessageOracle (Statement × Salt) pSpec)
       Statement Witness (FSSaltedNARGString pSpec Salt) :=
@@ -379,7 +377,7 @@ def InteractiveProtocol.compileFiatShamirUniform
 /-! ### Byte serialization -/
 
 /-- Generate a serialized Fiat–Shamir proof from an interactive prover. -/
-def InteractiveProver.compileFiatShamirBytes [VCVCompatible U] (saltLength : Nat)
+def InteractiveProver.compileFiatShamirBytes (saltLength : Nat)
     (P : InteractiveProver oSpec Statement Witness pSpec)
     (serializer : Serializer (FiatShamirNARGString pSpec U saltLength))
     (sampleSalt : OracleComp oSpec (Vector U saltLength)) (stmt : Statement) (wit : Witness) :
@@ -387,7 +385,7 @@ def InteractiveProver.compileFiatShamirBytes [VCVCompatible U] (saltLength : Nat
   serializer.serialize <$> P.compileFiatShamir sampleSalt stmt wit
 
 /-- Parse a serialized Fiat–Shamir proof before running the compiled verifier. -/
-def InteractiveVerifier.compileFiatShamirBytes [VCVCompatible U] (saltLength : Nat)
+def InteractiveVerifier.compileFiatShamirBytes (saltLength : Nat)
     (V : InteractiveVerifier oSpec Statement pSpec)
     (serializer : Serializer (FiatShamirNARGString pSpec U saltLength))
     (stmt : Statement) (bytes : ByteArray) :
@@ -395,7 +393,7 @@ def InteractiveVerifier.compileFiatShamirBytes [VCVCompatible U] (saltLength : N
   serializer.verifyBytes (V.compileFiatShamir stmt) bytes
 
 /-- Compile a public-coin protocol to a byte-valued NARG using the supplied serializer. -/
-def InteractiveProtocol.Core.compileFiatShamirBytes [VCVCompatible U] (saltLength : Nat)
+def InteractiveProtocol.Core.compileFiatShamirBytes (saltLength : Nat)
     (protocol : InteractiveProtocol.Core oSpec Statement Witness pSpec)
     (serializer : Serializer (FiatShamirNARGString pSpec U saltLength))
     (sampleSalt : OracleComp oSpec (Vector U saltLength)) :
@@ -404,7 +402,7 @@ def InteractiveProtocol.Core.compileFiatShamirBytes [VCVCompatible U] (saltLengt
   (protocol.compileFiatShamir sampleSalt).serialize serializer
 
 /-- Compile a protocol with a uniform vector salt and serialize its proof. -/
-def InteractiveProtocol.compileFiatShamirBytesUniform [VCVCompatible U]
+def InteractiveProtocol.compileFiatShamirBytesUniform
     (IP : InteractiveProtocol oSpec Statement Witness pSpec)
     (saltLength : ℕ) [SampleableType (Vector U saltLength)]
     (serializer : Serializer (FiatShamirNARGString pSpec U saltLength)) :
@@ -417,7 +415,7 @@ def InteractiveProtocol.compileFiatShamirBytesUniform [VCVCompatible U]
 omit [VCVCompatible Statement] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- The generator is exactly the NARG string sent by the compatibility compiler,
 including every oracle effect and excluding its terminal output. -/
-theorem InteractiveProver.compileFiatShamir_eq_sendMessage [VCVCompatible Salt]
+theorem InteractiveProver.compileFiatShamir_eq_sendMessage
     (P : InteractiveProver oSpec Statement Witness pSpec)
     (sampleSalt : OracleComp oSpec Salt) (stmt : Statement) (wit : Witness) :
     P.compileFiatShamir sampleSalt stmt wit =
@@ -427,7 +425,7 @@ theorem InteractiveProver.compileFiatShamir_eq_sendMessage [VCVCompatible Salt]
 omit [VCVCompatible Statement] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- Verification has the same oracle computation as the established security interface.
 A rejected NARG string returns `some false`; it is not confused with abort. -/
-theorem InteractiveVerifier.compileFiatShamir_eq_verify [VCVCompatible Salt]
+theorem InteractiveVerifier.compileFiatShamir_eq_verify
     (V : InteractiveVerifier oSpec Statement pSpec)
     (stmt : Statement) (nargString : FSSaltedNARGString pSpec Salt) :
     ((V.toReductionVerifier.compileFiatShamir).verify stmt

@@ -89,7 +89,7 @@ section FromSerialization
 
 open MeasureTheory ProbabilityTheory
 
--- Finite message alphabets and vectors use the discrete measurable space.
+/-- Finite message alphabets and vectors use the discrete measurable space. -/
 local instance (α : Type) : MeasurableSpace α := ⊤
 
 /-- A `Deserialize.CloseToUniform` decoder is `ε / 2`-close to uniform in total variation.

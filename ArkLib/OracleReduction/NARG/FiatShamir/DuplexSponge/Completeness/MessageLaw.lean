@@ -65,7 +65,8 @@ private theorem prEvent_ignore {α β : Type} (mx : ProbComp α) (my : ProbComp 
   rw [prEvent_eq_evalDist_of_discrete, prEvent_eq_evalDist_of_discrete,
     OracleComp.evalDist_bind_const]
 
-private theorem remainingProverMessages_step (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
+/-- Expanding the continuation by one round updates the messages and both execution states. -/
+theorem remainingProverMessages_step (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
     (j : Fin n) (messages : pSpec.MessagesUpTo j.castSucc)
     (sponge : CanonicalDuplexSponge U) (state : P.PrvState j.castSucc) :
     remainingProverMessages P j.castSucc messages sponge state = (do

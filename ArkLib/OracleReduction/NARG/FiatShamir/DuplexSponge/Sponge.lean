@@ -119,12 +119,12 @@ end SpongeState
 written `s ∈ Σ^{r+c}` with rate `r` and capacity `c`. The paper's *sponge state*
 `(s, i_A, i_S)` additionally carries the absorb and squeeze cursors. See `DuplexSponge`. -/
 @[reducible]
-def CanonicalSpongeState (U : Type) [SpongeUnit U] [SpongeSize U] : Type :=
+def CanonicalSpongeState (U : Type) [SpongeSize U] : Type :=
   Vector U (SpongeSize.N U)
 
 namespace CanonicalSpongeState
 
-variable {U : Type} [SpongeUnit U] [SpongeSize U]
+variable {U : Type} [SpongeSize U]
 
 /-- `Vector.take` with an exact-length result when a bound proof is available. -/
 @[inline] def takeExact {n : Nat} (v : Vector U n) (k : Nat) (h : k ≤ n) : Vector U k :=
@@ -159,6 +159,8 @@ lemma rate_capacity_injective :
   change (v.rateSegment, v.capacitySegment) = (w.rateSegment, w.capacitySegment) at h
   obtain ⟨hr, hc⟩ := Prod.mk.inj h
   rw [← rate_capacity_recompose v, ← rate_capacity_recompose w, hr, hc]
+
+variable [SpongeUnit U]
 
 /-- The state `DuplexSponge.start` builds carries the hash answer as its capacity segment. -/
 lemma capacitySegment_startState

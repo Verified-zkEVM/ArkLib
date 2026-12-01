@@ -24,9 +24,6 @@ instance : SpongeSize UInt8 where
   N := 4
   R := 2
 
-instance : VCVCompatible UInt8 where
-  default := 0
-
 abbrev spec : ProtocolSpec 2 :=
   ⟨fun i => if i.val = 0 then .V_to_P else .P_to_V, fun _ => Vector UInt8 1⟩
 

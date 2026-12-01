@@ -488,6 +488,7 @@ lemma ProtocolSpec.Transcript.challengeCache_concat_challenge {j : Fin n}
 
 include samples
 
+/-- Sample a verifier-message oracle reply from its round’s uniform distribution. -/
 local instance : ∀ q : (srVerifierMessageOracle Context pSpec).Domain,
     SampleableType ((srVerifierMessageOracle Context pSpec).Range q) :=
   fun q => inferInstanceAs (SampleableType (pSpec.Challenge q.1))

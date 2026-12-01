@@ -112,7 +112,7 @@ To count only queries for verifier messages, choose the move selector on both si
 preserves queries exactly, so neither choice increases the budget or the soundness error.
 Adapted from **[snarg-book, Theorem 14.3.1]** to the single-salt construction. -/
 theorem canonicalFiatShamir_soundness_withSampler
-    {Salt : Type} [VCVCompatible Salt]
+    {Salt : Type}
     {κ : Type} (privateSpec : OracleSpec κ) (privateImpl : QueryImpl privateSpec ProbComp)
     (V : Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut)
@@ -186,7 +186,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
   [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)] in
 /-- Single-salt FS soundness with standard private randomness. -/
 theorem canonicalFiatShamir_soundness
-    {Salt : Type} [VCVCompatible Salt]
+    {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut)
     (fsInit : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
@@ -241,7 +241,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
 /-- Soundness of canonical Fiat-Shamir for every salt length, including zero.
 The SR game carries salt separately from the original statement and input relation. -/
 theorem fiatShamir_soundness
-    {U : Type} [VCVCompatible U] (saltLength : ℕ)
+    {U : Type} (saltLength : ℕ)
     (V : Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut)
     (fsInit : ProbComp
@@ -321,7 +321,8 @@ variable {Statement Witness : Type}
   (V : ∀ sec n, IP.Verifier Statement (pSpec sec n))
   (size : Statement → ℕ) (saltSize : ℕ → ℕ → ℕ)
 
-omit [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)] in
+omit [∀ sec s n, VCVCompatible (Salt sec s n)]
+  [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)] in
 /-- Canonical Fiat--Shamir soundness with the full public parameters and size-restricted
 state-restoration premise. The reduction preserves the error and public-query budget. -/
 theorem publicCoin_soundness (language : Set Statement)
@@ -389,7 +390,7 @@ open OracleComp OracleSpec ProtocolSpec
 /-- Byte serialization preserves the compiled verifier's adaptive soundness and query budget. -/
 theorem InteractiveProtocol.Core.compileFiatShamirBytes_soundnessQueryBounded
     {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
-    {Stmt Wit U σ : Type} [VCVCompatible U] {saltLength : ℕ}
+    {Stmt Wit U σ : Type} {saltLength : ℕ}
     [Nonempty (FiatShamirNARGString pSpec U saltLength)]
     (IP : InteractiveProtocol.Core oSpec Stmt Wit pSpec)
     (serializer : Serializer (FiatShamirNARGString pSpec U saltLength))

@@ -262,6 +262,7 @@ def interp (a : QueryImpl o Target)
     QueryImpl (o + duplexSpongeOracle SI U) Target :=
   a + (⟨fun q => pure (f q)⟩ : QueryImpl (duplexSpongeOracle SI U) Target)
 
+omit [SpongeUnit U] in
 /-- Ambient computations retain their handler under the combined interpreter. -/
 lemma interp_liftComp_left (a : QueryImpl o Target)
     (f : QueryImpl (duplexSpongeOracle SI U) Id)
@@ -285,6 +286,7 @@ lemma interp_start (a : QueryImpl o Target)
   rw [pure_bind]
   rfl
 
+omit [SpongeUnit U] in
 /-- Fixed public permutation queries evaluate deterministically under `interp`. -/
 lemma interp_forward (a : QueryImpl o Target)
     (f : QueryImpl (duplexSpongeOracle SI U) Id)
@@ -434,7 +436,7 @@ def dsfsForwardToFullLift : MonadLiftT
     | ⟨Sum.inr (Sum.inl stmt), cont⟩ => ⟨Sum.inr (Sum.inl stmt), cont⟩
     | ⟨Sum.inr (Sum.inr stateIn), cont⟩ => ⟨Sum.inr (Sum.inr (Sum.inl stateIn)), cont⟩
 
-omit [VCVCompatible StmtIn] in
+omit [VCVCompatible StmtIn] [SpongeUnit U] in
 /-- The pinned narrow→wide lift agrees with the generic `liftComp`: both send every
 permutation query to the forward slot `p`. -/
 theorem liftComp_dsfsForwardToFullLift {α : Type}

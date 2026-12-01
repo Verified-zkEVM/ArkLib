@@ -73,9 +73,11 @@ open FiatShamir
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut Salt U σ : Type}
 
+/-- Sample uniformly from the finite salt type. -/
 noncomputable local instance [VCVCompatible Salt] : SampleableType Salt :=
   SampleableType.ofFintype _
 
+/-- Sample a salt vector uniformly at the specified length. -/
 noncomputable local instance vectorSaltSampler [VCVCompatible U] (saltLength : ℕ) :
     SampleableType (Vector U saltLength) :=
   SampleableType.ofFintype _
@@ -96,6 +98,7 @@ abbrev FiatShamir.fsFixedOracleImpl (impl : QueryImpl oSpec (StateT σ ProbComp)
       (StateT (σ × QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp) :=
   impl.addLift fsChallengeQueryImpl'
 
+/-- Sample the verifier message for the queried round. -/
 local instance verifierMessageSampler (q : (fsVerifierMessageOracle (StmtIn × Salt) pSpec).Domain) :
     SampleableType ((fsVerifierMessageOracle (StmtIn × Salt) pSpec).Range q) :=
   inferInstanceAs (SampleableType (pSpec.Challenge q.1))

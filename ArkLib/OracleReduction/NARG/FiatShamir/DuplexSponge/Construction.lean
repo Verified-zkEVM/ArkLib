@@ -183,7 +183,7 @@ section SaltedConstruction
 /-- **[CO25, Construction 4.3]** Derive the full transcript from prover messages after explicitly
 absorbing a public salt `τ`.
 
-This is the transcript path for the salted Construction 4.4 surface.
+This reconstructs the transcript for the salted compiler in CO25 Construction 4.3.
 -/
 def ProtocolSpec.Messages.deriveTranscriptDSFS {ι : Type} {oSpec : OracleSpec ι}
     {StmtIn : Type} {δ : Nat}
@@ -211,7 +211,7 @@ def verifyWithDerivedTranscript {m : Type → Type} [Monad m]
 end DuplexSpongeFS
 
 /-- **[CO25, Construction 4.3]** Narrow-typed salted DSFS verifier surface — [CO25, Figure 4,
-line 3] (`𝒱^{h,p}`) for the salted Construction 4.4 path.
+line 3] (`𝒱^{h,p}`) for the salted compiler in CO25 Construction 4.3.
 
 Lives at `oSpec + duplexSpongeForwardOracle StmtIn U`, omitting the inverse permutation slot
 `p⁻¹` at the type level. Used by the §5.8 hybrid security games to invoke the honest verifier

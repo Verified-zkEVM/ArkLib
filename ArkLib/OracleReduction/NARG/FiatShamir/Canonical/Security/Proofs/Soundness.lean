@@ -69,7 +69,7 @@ variable [DecidableEq StmtIn]
 The statement `𝕩`, chosen salt `τ`, and full prover-message tuple `α` are repackaged without
 adding queries. The FS and single-salt SR query types coincide, so the original oracle calls,
 including private sampling through `privateSpec`, are retained. -/
-def srInducedProver {Salt : Type} [VCVCompatible Salt]
+def srInducedProver {Salt : Type}
     {κ : Type} {privateSpec : OracleSpec κ}
     (P : OracleComp (privateSpec + (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec))
       (StmtIn × FSSaltedNARGString pSpec Salt)) :
@@ -83,7 +83,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
   [∀ i, DecidableEq (pSpec.Message i)] in
 /-- The induced SR prover is `P` followed by a pure repackaging of its output — in particular it
 makes *exactly* the queries `P` makes. -/
-lemma srInducedProver_eq_map {Salt : Type} [VCVCompatible Salt]
+lemma srInducedProver_eq_map {Salt : Type}
     {κ : Type} {privateSpec : OracleSpec κ}
     (P : OracleComp (privateSpec + (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec))
       (StmtIn × FSSaltedNARGString pSpec Salt)) :
@@ -96,7 +96,7 @@ lemma srInducedProver_eq_map {Salt : Type} [VCVCompatible Salt]
 `(𝕩, (τ, α)) ← P; return ((𝕩, τ), α, ())`.
 The unit value `()` supplies the generic SR interface's output witness. As with
 `srInducedProver`, the oracle calls and their order are unchanged. -/
-def srInducedProverKS {Salt : Type} [VCVCompatible Salt]
+def srInducedProverKS {Salt : Type}
     {κ : Type} {privateSpec : OracleSpec κ}
     (P : OracleComp (privateSpec + (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec))
       (StmtIn × FSSaltedNARGString pSpec Salt)) :
@@ -110,7 +110,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
   [∀ i, DecidableEq (pSpec.Message i)] in
 /-- The induced SR-KS prover is `P` followed by a pure repackaging of its output — in particular
 it makes *exactly* the queries `P` makes. -/
-lemma srInducedProverKS_eq_map {Salt : Type} [VCVCompatible Salt]
+lemma srInducedProverKS_eq_map {Salt : Type}
     {κ : Type} {privateSpec : OracleSpec κ}
     (P : OracleComp (privateSpec + (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec))
       (StmtIn × FSSaltedNARGString pSpec Salt)) :
@@ -177,7 +177,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
   [∀ i, DecidableEq (pSpec.Message i)] in
 /-- The FS verifier reconstructs the same transcript as the SR game, then runs the IP verifier.
 This equality retains all queries and their order, including queries made by the IP verifier. -/
-private lemma fsSaltedVerify_eq_deriveTranscriptSR {Salt : Type} [VCVCompatible Salt]
+private lemma fsSaltedVerify_eq_deriveTranscriptSR {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec) (x : StmtIn) (π : FSSaltedNARGString pSpec Salt) :
     (fsSaltedVerify V x π).run =
       (Messages.deriveTranscriptSR (oSpec := oSpec) (x, π.1) π.2 : OracleComp _ _) >>=
@@ -208,7 +208,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
 /-- Canonical form of the logged single-salt FS verifier run: query the verifier message tuple, run
 the (logged) base verifier on the assembled transcript, and read out the decision together with
 the canonical verifier message log followed by the (left-embedded) base-verifier log. -/
-private lemma logged_fsSaltedVerify {Salt : Type} [VCVCompatible Salt]
+private lemma logged_fsSaltedVerify {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec) (x : StmtIn) (π : FSSaltedNARGString pSpec Salt) :
     (simulateQ loggingOracle ((fsSaltedVerify (Salt := Salt) V x π).run)).run
     = chalTupleUpTo (oSpec := oSpec) (x, π.1) π.2 ⟨n, Nat.lt_succ_self n⟩ >>= fun cs =>
@@ -449,7 +449,7 @@ To count only queries for verifier messages, choose the move selector on both si
 preserves queries exactly, so neither choice increases the budget or the soundness error.
 Adapted from **[snarg-book, Theorem 14.3.1]** to the single-salt construction. -/
 theorem _root_.CanonicalFS.SoundnessProofs.transferSoundnessWithSampler
-    {Salt : Type} [VCVCompatible Salt]
+    {Salt : Type}
     {κ : Type} (privateSpec : OracleSpec κ) (privateImpl : QueryImpl privateSpec ProbComp)
     (V : Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut)
@@ -567,7 +567,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
   [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)] in
 /-- Single-salt FS soundness with standard private randomness. -/
 theorem _root_.CanonicalFS.SoundnessProofs.transferSoundness
-    {Salt : Type} [VCVCompatible Salt]
+    {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut)
     (fsInit : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
@@ -644,7 +644,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
 /-- Soundness of canonical Fiat-Shamir for every salt length, including zero.
 The SR game carries salt separately from the original statement and input relation. -/
 theorem _root_.CanonicalFS.SoundnessProofs.saltLengthSoundness
-    {U : Type} [VCVCompatible U] (saltLength : ℕ)
+    {U : Type} (saltLength : ℕ)
     (V : Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut)
     (fsInit : ProbComp
@@ -751,7 +751,7 @@ namespace CanonicalFS
 
 /-- Restricting the input size commutes with compiling the public verifier. -/
 private theorem compileFiatShamir_restrictSize {n : ℕ} {pSpec : ProtocolSpec n}
-    {Statement Salt : Type} [VCVCompatible Salt]
+    {Statement Salt : Type}
     (V : IP.Verifier Statement pSpec) (size : Statement → ℕ) (limit : ℕ) :
     _root_.Verifier.compileFiatShamir (Salt := Salt) (V.restrictSize size limit) =
       (_root_.Verifier.compileFiatShamir (Salt := Salt) V).restrictSize size limit := by
@@ -780,7 +780,8 @@ variable {Statement Witness : Type}
   (V : ∀ sec n, IP.Verifier Statement (pSpec sec n))
   (size : Statement → ℕ) (saltSize : ℕ → ℕ → ℕ)
 
-omit [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)] in
+omit [∀ sec s n, VCVCompatible (Salt sec s n)]
+  [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)] in
 /-- Canonical Fiat--Shamir soundness with the full public parameters and size-restricted
 state-restoration premise. The reduction preserves the error and public-query budget. -/
 theorem _root_.CanonicalFS.SoundnessProofs.publicCoinSoundness (language : Set Statement)
@@ -882,7 +883,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {Stmt Wit Salt : Type}
 
 /-- The typed protocol's security verifier is exactly the legacy basic-FS verifier. -/
-theorem InteractiveProtocol.Core.compileFiatShamir_toVerifier [VCVCompatible Salt]
+theorem InteractiveProtocol.Core.compileFiatShamir_toVerifier
     (IP : InteractiveProtocol.Core oSpec Stmt Wit pSpec) (sampleSalt : OracleComp oSpec Salt) :
     (IP.compileFiatShamir sampleSalt).toVerifier =
       IP.verifier.toReductionVerifier.compileFiatShamir := by

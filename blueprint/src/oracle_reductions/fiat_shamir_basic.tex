@@ -75,10 +75,11 @@ The verifier reconstructs the full IP transcript from the supplied prover messag
 \uses{constr:basic_fiat_shamir, def:completeness}
 If \(\IPSymbol\) has completeness error at most \(\epsilon\ge0\) for relation \(\Relation\), then
 \(\FiatShamir[\IPSymbol,\SaltLength]\) has completeness error at most \(\epsilon\) in the
-oracle distribution of \Cref{def:basic_fs_oracle_distribution}. The interactive and compiled
-experiments use the same ambient oracle handler and initial ambient-state distribution. The
-compiled prover draws the salt uniformly from the private-coin slot after the ambient and
-Fiat--Shamir challenge oracles. The perfect-completeness result holds for every fixed
+oracle distribution of \Cref{def:basic_fs_oracle_distribution}. The prover and verifier use
+the same lazy Fiat--Shamir random oracle, with an initially empty query cache. The interactive
+and compiled experiments use the same ambient oracle handler and initial ambient-state
+distribution. The compiled prover draws the salt uniformly from the private-coin slot after
+the ambient and Fiat--Shamir challenge oracles. Perfect completeness holds for every fixed
 verifier-message function shared by the prover and verifier.
 \end{theorem}
 

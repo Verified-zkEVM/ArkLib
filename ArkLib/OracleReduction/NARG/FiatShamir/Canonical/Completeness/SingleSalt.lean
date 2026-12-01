@@ -69,8 +69,6 @@ namespace CanonicalFS
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut Salt : Type}
 
-variable [VCVCompatible Salt]
-
 /-- Expose the honest public-salt execution before interpreting its oracle queries. -/
 theorem compileFiatShamir_run_option
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
@@ -194,7 +192,7 @@ private theorem deriveFullTranscript_emptySalt
 /-- With a pure empty salt, the compiled executions agree under the same ambient handler and
 the challenge handler with its keys relabelled. The result forgets the empty salt in the proof.
 The target monad can retain arbitrary state and all oracle effects. -/
-theorem emptySalt_run_eq [VCVCompatible U]
+theorem emptySalt_run_eq
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
     (Option.map (fun z => ((z.1.1 0).2, z.1.2, z.2))) <$>
       simulateQ ((base + withEmptySalt (U := U) challenge) +
@@ -224,7 +222,6 @@ section Stateful
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut Salt σ : Type}
-  [VCVCompatible Salt]
 
 /-- Condition the compiled run on a salt sampled independently of the ambient state. -/
 private theorem compileFiatShamir_run'_bind_salt {τ : Type}
@@ -332,6 +329,7 @@ theorem perfectCompleteness
 
 open FiatShamir
 
+/-- Sample a verifier-message oracle reply from its round’s uniform distribution. -/
 local instance : ∀ q : (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain,
     SampleableType ((srVerifierMessageOracle (StmtIn × Salt) pSpec).Range q) :=
   fun q => inferInstanceAs (SampleableType (pSpec.Challenge q.1))
@@ -400,7 +398,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn Salt σ : Type}
 
 /-- The typed and reduction-level compilers have the same completeness event. -/
-theorem InteractiveProtocol.Core.compileFiatShamir_completeness_iff [VCVCompatible Salt]
+theorem InteractiveProtocol.Core.compileFiatShamir_completeness_iff
     (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (sampleSalt : OracleComp oSpec Salt) (init : ProbComp σ)
     (impl : QueryImpl (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec)
@@ -457,8 +455,7 @@ section Reduction
 variable {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WitIn StmtOut WitOut Salt : Type}
 
 /-- Moving the private-coin oracle after verifier messages preserves reduction completeness. -/
-theorem compileFiatShamirUniform_completeness_iff
-    [VCVCompatible Salt] [SampleableType Salt]
+theorem compileFiatShamirUniform_completeness_iff [SampleableType Salt]
     (R : Reduction (app + unifSpec) StmtIn WitIn StmtOut WitOut pSpec)
     (init : ProbComp (σ × τ)) (impl : QueryImpl app (StateT σ ProbComp))
     (fsImpl : QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) (StateT τ ProbComp))

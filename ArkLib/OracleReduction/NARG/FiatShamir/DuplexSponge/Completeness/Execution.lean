@@ -86,14 +86,6 @@ private theorem run_bind_preserving {α β : Type} (mx : StateT σ ProbComp α)
     (g := fun _ => pure (y, s)) fun z hz => by
       rw [h s z hz]).trans (EvalDistEq.of_evalDist_eq (OracleComp.evalDist_bind_const _ _))
 
-private theorem remaining_step (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
-    (j : Fin n) (messages : pSpec.MessagesUpTo j.castSucc)
-    (sponge : CanonicalDuplexSponge U) (prvState : P.PrvState j.castSucc) :
-    remainingProverMessages P j.castSucc messages sponge prvState = (do
-      let result ← referenceRoundDSFS P j (pure (messages, sponge, prvState))
-      remainingProverMessages P j.succ result.1 result.2.1 result.2.2) := by
-  simp only [remainingProverMessages, Fin.reverseInduction_castSucc]
-
 private theorem remaining_send (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
     (j : Fin n) (hd : pSpec.dir j = .P_to_V) (messages : pSpec.MessagesUpTo j.castSucc)
     (sponge : CanonicalDuplexSponge U) (prvState : P.PrvState j.castSucc) :
@@ -103,7 +95,7 @@ private theorem remaining_send (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
           sponge.absorb ((Codec.instSerializeMessage ⟨j, hd⟩).serialize message).toList
         else pure sponge
       remainingProverMessages P j.succ (messages.concat hd message) sponge nextState) := by
-  rw [remaining_step]
+  rw [remainingProverMessages_step]
   simp only [referenceRoundDSFS, pure_bind]
   split
   · split <;> simp_all only [bind_assoc, pure_bind]
@@ -118,7 +110,7 @@ private theorem remaining_receive (P : Prover oSpec StmtIn WitIn Bool Unit pSpec
       let (message, sponge) ← sponge.squeeze (verifierMessageSize ⟨j, hd⟩)
       remainingProverMessages P j.succ (messages.extend hd) sponge
         (receive ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize message))) := by
-  rw [remaining_step]
+  rw [remainingProverMessages_step]
   simp only [referenceRoundDSFS, pure_bind]
   split
   · rename_i hp
@@ -522,8 +514,7 @@ end DuplexSpongeFS.CompletenessError
 
 section StatefulOracle
 
-variable {ι σ StmtIn WitIn U : Type} {oSpec : OracleSpec ι}
-  [SpongeUnit U] [SpongeSize U]
+variable {ι σ StmtIn WitIn U : Type} {oSpec : OracleSpec ι} [SpongeSize U]
 
 namespace DuplexSpongeFS.CompletenessError
 
@@ -594,6 +585,8 @@ theorem simulateQ_withStatefulOracle_swapRight {α : Type}
   rw [hApp, hCoins]
   exact simulateQ_swapRight app coins sponge oa
 
+variable [SpongeUnit U]
+
 /-- The trailing private-coin interface preserves completeness with the same error. -/
 theorem uniform_completeness_iff
     {n : ℕ} {pSpec : ProtocolSpec n} [Codec pSpec U]
@@ -623,10 +616,13 @@ theorem uniform_completeness_iff
 
 end TrailingCoins
 
+variable [SpongeUnit U]
+
 section UniformSalt
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} [Codec pSpec U] [VCVCompatible U]
 
+/-- Sample a salt vector uniformly at the specified length. -/
 noncomputable local instance saltSampler (δ : ℕ) : SampleableType (Vector U δ) :=
   SampleableType.ofFintype _
 

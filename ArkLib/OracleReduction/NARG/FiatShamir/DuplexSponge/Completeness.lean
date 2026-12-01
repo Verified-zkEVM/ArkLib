@@ -45,6 +45,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι σ StmtIn WitIn U : Type} {oSpec
   [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
   [VCVCompatible U] [VCVCompatible StmtIn]
 
+/-- Sample a salt vector uniformly at the specified length. -/
 noncomputable local instance dsfsCompletenessSaltSampler (saltLength : ℕ) :
     SampleableType (Vector U saltLength) :=
   SampleableType.ofFintype _
