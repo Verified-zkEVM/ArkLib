@@ -41,7 +41,7 @@ def oracle : StatefulOracle (world + challengeSpec plainSig tree) :=
     | .inr c => nomatch c⟩
 
 /-- The verifier accepts exactly when the prover sends heads. -/
-example : Pr{let obs ← experiment oracle (verifier.runWithCoins () prover)}[
+private theorem accept_half : Pr{let obs ← experiment oracle (verifier.runWithCoins () prover)}[
     obs.2.2.isSome] = 1 / 2 := by
   have law : (fun obs => obs.2.2.isSome) <$> experiment oracle (verifier.runWithCoins () prover) =
       ($ᵗ Bool : ProbComp Bool) := by
@@ -55,6 +55,22 @@ example : Pr{let obs ← experiment oracle (verifier.runWithCoins () prover)}[
   change 𝒟[($ᵗ Bool : ProbComp Bool)] {true} = 1 / 2
   rw [SampleableType.evalDist_uniformSample_singleton, one_div]
   simp
+
+section
+
+local instance : MeasurableSpace (Outcome plainSig tree (fun _ => Unit) (fun _ => Unit)) := ⊤
+
+/-- The tagged outcome law gives acceptance probability one half when the verifier uses the
+left inclusion of the Boolean service into the world. -/
+example : (verifier.classicalModel oracle (inferInstance : service ⊂ₒ world)).outcome ⟨(), prover⟩
+    {z | z.2.2.2.isSome} = 1 / 2 := by
+  simp only [Verifier.classicalModel, AdversaryModel.ofFamily]
+  refine (Measure.map_apply measurable_prodMk_left ?_).trans ?_
+  · exact measurable_snd (t := {obs : Outcome plainSig tree (fun _ => Unit) (fun _ => Unit) |
+      obs.2.2.isSome}) MeasurableSpace.measurableSet_top
+  · exact (prEvent_eq_evalDist _ _ measurable_from_top).symm.trans accept_half
+
+end
 
 /-- The verifier's service query appears in the world log. The prover's private draw leaves
 its own log empty. -/

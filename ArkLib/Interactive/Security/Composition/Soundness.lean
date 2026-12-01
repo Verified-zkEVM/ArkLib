@@ -958,7 +958,8 @@ private theorem append_soundness_of_standalone_run {s₁ : Protocol} {s₂ : Pat
   have hverdict := hreorder.prEvent_eq (fun v => ∃ u, v = some u ∧ output.language u)
   rw [prEvent_map, prEvent_map] at hverdict
   rw [hverdict, Verifier.boundaryDecidedRun, liftComp_bind, experiment, experiment_bind,
-    StatefulOracle.runGame_bind, runStage_prefixQueries]
+    StatefulOracle.runGame_bind, ← QueryImpl.simulateQ_routeWithCoins_liftComp,
+    runStage_prefixQueries]
   refine prEvent_bind_le_truth_invalid_uniform_ae _ _
     (fun b => ∃ t, b.1.2.2 = some t ∧ middle.language t)
     (fun b => ∀ t, b.1.2.2 = some t → middle.admissible t) _ ε₁ δ ε₂ ?_ ?_ ?_
@@ -971,7 +972,8 @@ private theorem append_soundness_of_standalone_run {s₁ : Protocol} {s₂ : Pat
     rcases b with ⟨⟨tr₁, next, mid⟩, state⟩
     dsimp only at hnot hadm ⊢
     simp only [liftComp_bind, liftComp_pure]
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixQueries]
+    rw [StatefulOracle.runStage_bind_pure, prEvent_map,
+      ← QueryImpl.simulateQ_routeWithCoins_liftComp, runStage_suffixQueries]
     erw [StatefulOracle.runStage_prod_ofStateless]
     cases mid with
     | none =>
@@ -1162,6 +1164,69 @@ private theorem liftWorld_append {s₁ : Protocol} {s₂ : Path s₁ → Protoco
   refine bind_congr fun v => ?_
   cases v <;> simp
 
+private theorem reassocRight_prefixQueries {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
+    {α : Type} (program : OracleComp ((unifSpec + ambient) + challengeSpec plainSig s₁) α) :
+    simulateQ QueryImpl.reassocRight (simulateQ (prefixQueries plainSig s₁ s₂) program) =
+      simulateQ (prefixQueries plainSig s₁ s₂).routeWithCoins
+        (simulateQ QueryImpl.reassocRight program) := by
+  rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
+  apply congrArg (simulateQ · program)
+  ext q
+  rcases q with (q | q) | c
+  · exact simulateQ_spec_query _ _
+  · simp only [QueryImpl.apply_compose, prefixQueries, QueryImpl.add_apply_inl,
+      QueryImpl.restrictLeft_apply, QueryImpl.id'_apply, QueryImpl.reassocRight,
+      simulateQ_spec_query]
+    rfl
+  · simp only [QueryImpl.apply_compose, QueryImpl.reassocRight,
+      simulateQ_spec_query, QueryImpl.routeWithCoins, QueryImpl.add_apply_inr,
+      QueryImpl.liftTarget_apply, prefixQueries]
+    let chal := challengeSpec plainSig (s₁.append s₂)
+    let whole := (unifSpec + ambient) + chal
+    let publicWorld := ambient + chal
+    let draw := (QueryImpl.id' whole).restrictRight
+    let publicDraw := (QueryImpl.id' publicWorld).restrictRight
+    change simulateQ QueryImpl.reassocRight (prefixDraw plainSig s₁ s₂ draw c) =
+      (liftM (prefixDraw plainSig s₁ s₂ publicDraw c) : OracleComp (unifSpec + publicWorld) _)
+    rw [← prefixDraw_comp plainSig (m := OracleComp whole)
+      (m' := OracleComp (unifSpec + publicWorld)) (fun x => simulateQ QueryImpl.reassocRight x)
+      s₁ s₂ draw c,
+      ← prefixDraw_comp plainSig (m := OracleComp publicWorld)
+        (m' := OracleComp (unifSpec + publicWorld)) (fun x => liftM x) s₁ s₂ publicDraw c]
+    congr 1
+
+private theorem reassocRight_suffixQueries {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
+    {α : Type} (p : Path s₁)
+    (program : OracleComp ((unifSpec + ambient) + challengeSpec plainSig (s₂ p)) α) :
+    simulateQ QueryImpl.reassocRight (simulateQ (suffixQueries plainSig s₁ s₂ p) program) =
+      simulateQ (suffixQueries plainSig s₁ s₂ p).routeWithCoins
+        (simulateQ QueryImpl.reassocRight program) := by
+  rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
+  apply congrArg (simulateQ · program)
+  ext q
+  rcases q with (q | q) | c
+  · exact simulateQ_spec_query _ _
+  · simp only [QueryImpl.apply_compose, suffixQueries, QueryImpl.add_apply_inl,
+      QueryImpl.restrictLeft_apply, QueryImpl.id'_apply, QueryImpl.reassocRight,
+      simulateQ_spec_query]
+    rfl
+  · simp only [QueryImpl.apply_compose, QueryImpl.reassocRight,
+      simulateQ_spec_query, QueryImpl.routeWithCoins, QueryImpl.add_apply_inr,
+      QueryImpl.liftTarget_apply, suffixQueries]
+    let chal := challengeSpec plainSig (s₁.append s₂)
+    let whole := (unifSpec + ambient) + chal
+    let publicWorld := ambient + chal
+    let draw := (QueryImpl.id' whole).restrictRight
+    let publicDraw := (QueryImpl.id' publicWorld).restrictRight
+    change simulateQ QueryImpl.reassocRight (suffixDraw plainSig s₁ s₂ draw p c) =
+      (liftM (suffixDraw plainSig s₁ s₂ publicDraw p c) : OracleComp (unifSpec + publicWorld) _)
+    rw [← suffixDraw_comp plainSig (m := OracleComp whole)
+      (m' := OracleComp (unifSpec + publicWorld)) (fun x => simulateQ QueryImpl.reassocRight x)
+      s₁ s₂ draw p c,
+      ← suffixDraw_comp plainSig (m := OracleComp publicWorld)
+        (m' := OracleComp (unifSpec + publicWorld)) (fun x => liftM x) s₁ s₂ publicDraw p c]
+    congr 1
+
 /-! ### Composition in the public soundness predicate
 
 The corollaries below state composition soundness with `Verifier.soundness`. The prefix premise
@@ -1214,31 +1279,47 @@ theorem Verifier.append_soundness_of_soundness {s₁ : Protocol} {s₂ : Path s�
     (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) input
       (output.const (Path (s₁.append s₂))) (ε₁ + δ + ε₂) := by
   rw [Verifier.soundness_iff_soundnessUsing] at hprefix ⊢
-  rw [liftWorld_append]
   intro Out stmt hadm hfalse prover
+  have horder := (hreorder stmt hadm hfalse Out prover).prEvent_eq
+    (fun v => ∃ u, v = some u ∧ output.language u)
+  rw [prEvent_map, prEvent_map] at horder
   dsimp only
-  rw [experiment_reassocRight]
-  have horder := hreorder stmt hadm hfalse Out prover
-  rw [(V₁.append V₂).runWithCoins_eq_reassocRight stmt prover (OracleSpec.SubSpec.identity _),
-    Verifier.liftWorld_self,
-    liftWorld_append] at horder
-  simp only [experiment_reassocRight] at horder
-  have hpromise := hadmissible stmt hadm hfalse _ (Focal.splitPrefix prover)
-  rw [V₁.runWithCoins_eq_reassocRight stmt (Focal.splitPrefix prover)
-    (OracleSpec.SubSpec.identity _),
-    Verifier.liftWorld_self,
-    experiment_reassocRight] at hpromise
-  refine append_soundness_of_standalone_run _ _ world.withCoins challenges middle output
-    stmt prover ε₁ δ ε₂ horder ?_ hpromise ?_
+  simp only [(V₁.append V₂).runWithCoins_eq_reassocRight, Verifier.liftWorld_self] at horder
+  change Pr{let obs ← (experiment (world.prod (.ofStateless challenges))
+    (simulateQ QueryImpl.reassocRight (((V₁.append V₂).liftWorld
+      (ambient := unifSpec + ambient) inferInstance).run stmt prover)))}[
+        ∃ u, obs.2.2 = some u ∧ output.language u] ≤ _
+  rw [horder, Verifier.boundaryDecidedRun, simulateQ_bind, reassocRight_prefixQueries,
+    experiment, experiment_bind, StatefulOracle.runGame_bind, runStage_prefixQueries]
+  refine prEvent_bind_le_truth_invalid_uniform_ae _ _
+    (fun b => ∃ t, b.1.2.2 = some t ∧ middle.language t)
+    (fun b => ∀ t, b.1.2.2 = some t → middle.admissible t) _ ε₁ δ ε₂ ?_ ?_ ?_
   · have h := hprefix _ stmt hadm hfalse (Focal.splitPrefix prover)
     dsimp only at h
-    rwa [experiment_reassocRight] at h
-  · intro p state Out' t hadm' hfalse' next
-    have h := hsuffix p state
-    rw [Verifier.soundness_iff_soundnessUsing] at h
-    have h' := h Out' t hadm' hfalse' next
-    dsimp only at h'
-    rwa [experiment_reassocRight] at h'
+    rw [StatefulOracle.experiment_eq_map_runStage, prEvent_map] at h
+    exact h
+  · have h := hadmissible stmt hadm hfalse _ (Focal.splitPrefix prover)
+    rw [V₁.runWithCoins_eq_reassocRight stmt (Focal.splitPrefix prover)
+      (OracleSpec.SubSpec.identity _), Verifier.liftWorld_self,
+      StatefulOracle.experiment_eq_map_runStage, prEvent_map] at h
+    refine (prEvent_mono _ _ _ fun b hb => ?_).trans h
+    simpa only [not_forall, exists_prop] using hb.2
+  · refine ae_of_all _ fun b hnot hadm' => ?_
+    rcases b with ⟨⟨tr₁, next, mid⟩, state⟩
+    dsimp only at hnot hadm' ⊢
+    simp only [simulateQ_bind, simulateQ_pure]
+    rw [StatefulOracle.runStage_bind_pure, prEvent_map, reassocRight_suffixQueries,
+      runStage_suffixQueries]
+    erw [StatefulOracle.runStage_prod_ofStateless]
+    cases mid with
+    | none =>
+      rw [Verifier.onAccept_run_none, simulateQ_map, experiment_map, prEvent_map]
+      simp
+    | some t =>
+      rw [Verifier.onAccept_run_some]
+      have h := hsuffix tr₁.path state.1
+      rw [Verifier.soundness_iff_soundnessUsing] at h
+      exact h _ t (hadm' t rfl) (fun hl => hnot ⟨t, rfl, hl⟩) next
 
 /-- An admissible input never leads the prefix verifier to accept an inadmissible intermediate
 statement when every intermediate statement its decision can accept is admissible. -/

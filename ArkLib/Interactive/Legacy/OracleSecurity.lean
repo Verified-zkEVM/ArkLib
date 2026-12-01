@@ -18,10 +18,10 @@ oracle notions are defined through the induced plain verifier `OracleVerifier.to
 The interaction-layer experiments order their slots as coins, world and challenges. The
 verifier's embedding uses the world slot and keeps access to the input and message oracles.
 
-* Every oracle experiment is a plain experiment: the run of the embedded oracle verifier
-  against an oracle-tree prover has the statistics of the run of the embedded plain verifier of
-  `V.toVerifier` against the transported prover (`experiment_embedOracleVerifier_run`). The
-  event "accepted in the output language" reads only the verdict, which the transport keeps.
+* For a coin-free prover, `experiment_embedOracleVerifier_run` relates the embedded oracle run
+  to the plain run of `V.toVerifier` with the transported prover. For a prover with private
+  coins, `evalDist_experiment_embedOracleVerifier_runWithCoins` gives the event correspondence
+  used by the soundness proof. Transport preserves the verifier's verdict.
 * `oracleCompleteness_iff` compares the embedded oracle verifier's completeness with the legacy
   predicate. `oracleSoundness_iff` compares its soundness with the coin-enabled legacy
   predicate. `oracleSoundness_of_legacy` transfers the original legacy soundness guarantee
