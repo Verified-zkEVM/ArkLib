@@ -195,7 +195,7 @@ theorem restoredExecution_knowledge_soundness_nonuniform [DecidableEq (Key S Sal
     (readOut : (stmt : S) → (tr : Transcript oracleSig (protocol rounds)) → W → Wout stmt tr)
     (adversary : OracleComp (oracleSpec S Salt rounds) (S × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (simulateQ randomOracle (restoredExecution rounds adversary)).run' ∅}[
+    Pr{let result ← (experiment (.cached _) (restoredExecution rounds adversary))}[
       admissible result.1 ∧
         validOutput result.1 result.2.1 (readOut result.1 result.2.1 result.2.2) ∧
         ¬ relIn result.1
@@ -238,13 +238,13 @@ theorem stateRestoration_knowledge_soundness_nonuniform
     (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (simulateQ randomOracle (verificationGame V adversary)).run' ∅}[
+    Pr{let result ← (experiment (.cached _) (verificationGame V adversary))}[
       admissible result.1 ∧
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
       ¬ relIn result.1
         (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
-  rw [verificationGame_eq, simulateQ_map, StateT.run'_map', prEvent_map]
+  rw [verificationGame_eq, experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
     (restoredExecution_knowledge_soundness_nonuniform F errors bounded readOut adversary Q
       queryBound)
@@ -269,13 +269,13 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (simulateQ randomOracle (closedVerificationGame V adversary)).run' ∅}[
+    Pr{let result ← (experiment (.cached _) (closedVerificationGame V adversary))}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1
         (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
-  rw [closedVerificationGame_eq, simulateQ_map, StateT.run'_map', prEvent_map]
+  rw [closedVerificationGame_eq, experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
     (restoredExecution_knowledge_soundness_nonuniform F errors bounded readOut adversary Q
       queryBound)
@@ -304,7 +304,7 @@ theorem stateRestoration_knowledge_soundness_nonuniform_privateCoins
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : ∀ c, IsTotalQueryBound (adversary c) Q) :
     Pr{let result ← (coins >>= fun c => OptionT.lift
-        ((simulateQ randomOracle (verificationGame V (adversary c))).run' ∅))}[
+        (experiment (.cached _) (verificationGame V (adversary c))))}[
       admissible result.1 ∧
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
       ¬ relIn result.1
@@ -336,7 +336,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : ∀ c, IsTotalQueryBound (adversary c) Q) :
     Pr{let result ← (coins >>= fun c => OptionT.lift
-        ((simulateQ randomOracle (closedVerificationGame V (adversary c))).run' ∅))}[
+        (experiment (.cached _) (closedVerificationGame V (adversary c))))}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1
@@ -522,7 +522,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (simulateQ randomOracle (closedVerificationGame V adversary)).run' ∅}[
+    Pr{let result ← (experiment (.cached _) (closedVerificationGame V adversary))}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1
@@ -567,7 +567,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
     (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (simulateQ randomOracle (closedVerificationGame V adversary)).run' ∅}[
+    Pr{let result ← (experiment (.cached _) (closedVerificationGame V adversary))}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1

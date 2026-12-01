@@ -33,7 +33,8 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 * **The extractor.** `E : I.Ext` for an `ExtractionInterface` `I` (`Security/Extractor.lean`).
   The interface fixes what an extractor may see, such as the transcript and the query logs, and
   gives the joint distribution `I.experiment E stmt adv` of the run's outcome and the
-  extractor's result, an `Option` witness.
+  extractor's result, an `Option` witness. The classical interface initializes the joint oracle
+  once and carries its state through the run and extraction.
 * **Inputs.** Every admissible input `stmt`, true or false. Admissibility is the input promise
   of `Security/Soundness.lean`.
 * **Same run.** `(I.experiment E stmt adv).map Prod.fst = M.outcome stmt adv`. The run inside

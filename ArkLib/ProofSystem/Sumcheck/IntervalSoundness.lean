@@ -120,42 +120,39 @@ theorem intervalVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R
 
 /-- The actual suffix run is sound with error `count * (deg / |R|)`, at every start. -/
 theorem intervalVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι σ : Type} (ambient : OracleSpec ι) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient)
     (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n D ambient start count finish.le).soundness init impl
-      (indexedDraw (R := R) (deg := deg) count)
+    (intervalVerifier R deg n D ambient start count finish.le).soundness
+      (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation D ⟨start, by omega⟩)
       (intervalOutputRelation D ⟨count + start, by omega⟩ count)
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   simpa only [nsmul_eq_mul] using
-    (OracleVerifier.soundness_of_rbrSoundness_uniform (init := init)
-      (intervalVerifier_rbrSoundness D ambient impl start count finish) (fun _ => le_rfl)
+    (OracleVerifier.soundness_of_rbrSoundness_uniform (world := world)
+      (intervalVerifier_rbrSoundness D ambient world.impl start count finish) (fun _ => le_rfl)
       (fun path => (card_challengeNodesOn_protocol count path).le))
 
 /-- A list domain keeps repetitions in the interaction-layer suffix verifier. -/
 theorem intervalVerifier_soundness_list [IsDomain R] [Fintype R] [SampleableType R]
-    (domain : List R) {ι σ : Type} (ambient : OracleSpec ι) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (domain : List R) {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient)
     (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n domain.get ambient start count finish.le).soundness init impl
-      (indexedDraw (R := R) (deg := deg) count)
+    (intervalVerifier R deg n domain.get ambient start count finish.le).soundness (world.prod
+      (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation domain.get ⟨start, by omega⟩)
       (intervalOutputRelation domain.get ⟨count + start, by omega⟩ count)
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  intervalVerifier_soundness domain.get ambient init impl start count finish
+  intervalVerifier_soundness domain.get ambient world start count finish
 
 /-- The injective-domain form is a specialization of interaction-layer indexed suffix soundness. -/
 theorem intervalVerifier_soundness_injective [IsDomain R] [Fintype R] [SampleableType R]
-    (embedding : Fin d ↪ R) {ι σ : Type} (ambient : OracleSpec ι) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (embedding : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient)
     (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n (⇑embedding) ambient start count finish.le).soundness init impl
-      (indexedDraw (R := R) (deg := deg) count)
+    (intervalVerifier R deg n (⇑embedding) ambient start count finish.le).soundness (world.prod
+      (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation (⇑embedding) ⟨start, by omega⟩)
       (intervalOutputRelation (⇑embedding) ⟨count + start, by omega⟩ count)
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  intervalVerifier_soundness (⇑embedding) ambient init impl start count finish
+  intervalVerifier_soundness (⇑embedding) ambient world start count finish
 
 
 /-- The full interaction-layer run is the interval from zero through all variables, after

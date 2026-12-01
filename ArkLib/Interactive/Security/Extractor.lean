@@ -184,7 +184,8 @@ theorem mem_support_extractionGame {ι : Type} {S : Type} {ambient : OracleSpec 
     exact ⟨hobs, (fun h => nomatch h), fun _ => ⟨proveLog, verifyLog, he⟩⟩
 
 /-- The straight-line interface over the classical model: extractors are
-`Extractor.StraightLine`, the experiment is `extractionGame` run with the classical model's oracle, and the cost is `0`.
+`Extractor.StraightLine`, the experiment is `extractionGame` run with the classical model's oracle,
+and the cost is `0`.
 
 The extractor shares the ambient state with the run. Knowledge soundness separately requires
 that the experiment keep the run's distribution, so an extractor cannot pass by losing
@@ -245,7 +246,8 @@ theorem classicalStraightLine_marginal {ι : Type} {S : Type} {ambient : OracleS
       𝒟[Interactive.experiment oracle (V.run stmt adv)]
   rw [← evalDist_map _ measurable_fst]
   refine EvalDistEq.evalDist_eq ?_
-  simp only [Interactive.experiment, StatefulOracle.runGame, StatefulOracle.runStage, _root_.map_bind]
+  simp only [Interactive.experiment, StatefulOracle.runGame, StatefulOracle.runStage,
+    _root_.map_bind]
   refine EvalDistEq.bind_right (m := ProbComp) _ fun st => ?_
   have hgame : Prod.fst <$> extractionGame V readOut E stmt adv =
       V.runWithLog stmt adv >>= fun y => (fun _ => y.1) <$> (match y.1.2.2 with
@@ -614,7 +616,8 @@ theorem classicalStraightLine_marginal (Witness : (S × inputs.Data) → Type)
       𝒟[Interactive.experiment oracle (V.run stmt.1 stmt.2 adv)]
   rw [← evalDist_map _ measurable_fst]
   refine EvalDistEq.evalDist_eq ?_
-  simp only [Interactive.experiment, StatefulOracle.runGame, StatefulOracle.runStage, _root_.map_bind]
+  simp only [Interactive.experiment, StatefulOracle.runGame, StatefulOracle.runStage,
+    _root_.map_bind]
   refine EvalDistEq.bind_right (m := ProbComp) _ fun st => ?_
   have hgame : Prod.fst <$> V.extractionGame readOut E stmt adv =
       V.runWithAmbientLog stmt.1 stmt.2 adv >>= fun y => (fun _ => y.1) <$> (match y.1.2.2 with

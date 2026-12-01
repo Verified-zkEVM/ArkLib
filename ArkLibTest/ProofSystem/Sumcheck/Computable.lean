@@ -83,13 +83,13 @@ example : Sumcheck.Interpreted.transportDraw (N := F⦃≤ 2⦄[X])
 /-- Perfect completeness of the computable Sumcheck with uniform challenges. -/
 example :
     letI : MeasurableSpace (Computable.HonestOutcome F 2 3) := ⊤
-    completeness ((Computable.verifier F 2 3 D₂ ambient).classicalModel init impl
-        (@challengeQueryImpl _ oracleSig (Computable.protocol F 2 3)
-          (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
+    completeness ((Computable.verifier F 2 3 D₂ ambient).classicalModel
+      ((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3))))
       (Computable.roundRelation F 2 3 D₂ 0)
       ((Computable.roundRelation F 2 3 D₂ (Fin.last 3)).const _)
       (Computable.judgement F 2 3 D₂) (fun x _ => Computable.honestProver D₂ x.1 x.2) 0 :=
-  Computable.perfectCompleteness D₂ ambient init impl _
+  Computable.perfectCompleteness D₂ ambient _
 
 /-- A supported run accepts a true output even before choosing any oracle distribution. -/
 example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Computable.Input F 2 3)
@@ -105,14 +105,14 @@ example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Comput
 example (Out : Transcript oracleSig (Computable.protocol F 2 3) → Type) :
     letI : MeasurableSpace (Computable.RunOutcome F 2 3 Out) := ⊤
     Interactive.soundness
-      ((Computable.verifier F 2 3 D₂ ambient).classicalModel (Out := Out) init impl
-        (@challengeQueryImpl _ oracleSig (Computable.protocol F 2 3)
-          (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
+      ((Computable.verifier F 2 3 D₂ ambient).classicalModel (Out := Out)
+        ((StatefulOracle.mk _ init impl).prod
+        (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3))))
       (Legacy.legacyLang (Computable.language F 2 3 D₂ 0))
       ((Legacy.legacyLang (Computable.language F 2 3 D₂ (Fin.last 3))).const _)
       (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
       ((∑ _ : (Sumcheck.Spec.pSpec F 2 3).ChallengeIdx, (2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
-  Computable.soundness F 2 3 D₂ ambient init impl Out
+  Computable.soundness F 2 3 D₂ ambient ⟨_, init, impl⟩ Out
 
 /-- Direct evaluation of the quadratic at the final challenge prefix. -/
 theorem quadratic_final_value : SumcheckRuntime.quadratic.eval ![4, 4] = 16 := by
@@ -207,15 +207,15 @@ true endpoint claim with probability at most `1/17`, for a prover whose private 
 depends on the challenge. -/
 theorem suffix_soundness_one_seventeenth {ι : Type} (ambient : OracleSpec ι) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    Pr{let obs ← (experiment init impl
-      (@challengeQueryImpl _ oracleSig (Computable.protocol SumcheckRuntime.F 1 1)
-        (Interpreted.challengeSampleable SumcheckRuntime.F _ _ 1))
+    Pr{let obs ← (experiment ((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (Interpreted.challengeSampleable SumcheckRuntime.F _ _ 1)))
       ((Computable.intervalVerifier zeroZero ambient 1 1 (by decide)).run shiftStart original
         (shiftProver ambient)))}[
         ∃ t, obs.2.2 = some t ∧
           indexedRelation zeroZero _ t.1
             (Computable.toPolynomial (t.2 ()).val (t.2 ()).property)] ≤ 1 / 17 := by
-  have h := Computable.interval_soundness zeroZero ambient init impl 1 1 rfl shiftStart original
+  have h := Computable.interval_soundness zeroZero ambient ⟨_, init, impl⟩
+    1 1 rfl shiftStart original
     (shiftProver ambient) shiftStart_false
   refine h.trans (le_of_eq ?_)
   rw [ZMod.card, Nat.cast_one, one_mul, Nat.cast_one, ENNReal.coe_div (by norm_num)]

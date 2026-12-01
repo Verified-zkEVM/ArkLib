@@ -883,48 +883,49 @@ theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Mo
 
 /-- Round-by-round soundness implies soundness for every initial state distribution. The error is
 the supremum, over shape paths, of the sum of the node errors along the path. -/
-theorem Verifier.soundness_of_rbrSoundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : ProbComp σ}
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
+theorem Verifier.soundness_of_rbrSoundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {world : StatefulOracle ambient}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn plainSig s path, ε c) := by
-  apply (V.soundness_iff_soundnessUsing init impl draw input output _).mpr
-  apply Verifier.soundnessUsing_of_rbrSoundness (freshChallengesAt_addLift impl draw)
+  apply (V.soundness_iff_soundnessUsing _ input output _).mpr
+  simp only [Verifier.soundnessUsing, experiment_prod_ofStateless]
+  apply Verifier.soundnessUsing_of_rbrSoundness (init := world.init)
+    (freshChallengesAt_addLift world.impl draw)
   simpa only [Verifier.rbrSoundness,
     Verifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language),
     QueryImpl.addLift_def,
     QueryImpl.add_apply_inl, QueryImpl.liftTarget_self] using h
 
 /-- Round-by-round soundness implies soundness with the sum of all node errors. -/
-theorem Verifier.soundness_of_rbrSoundness_tsum {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : ProbComp σ}
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
+theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {world : StatefulOracle ambient}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output (∑' c, ε c) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_tsum ε)
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output (∑' c, ε c) :=
+  fun Out stmt hadm hlang p =>
+    (soundness_of_rbrSoundness (world := world) h Out stmt hadm hlang p).trans
+      (iSup_sum_challengeNodesOn_le_tsum ε)
 
 /-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
 round-by-round soundness implies soundness with error `k • e`. -/
-theorem Verifier.soundness_of_rbrSoundness_uniform {ι σ : Type} {S : Type}
+theorem Verifier.soundness_of_rbrSoundness_uniform {ι : Type} {S : Type}
     {ambient : OracleSpec ι}
-    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : ProbComp σ}
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
+    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {world : StatefulOracle ambient}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞} {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrSoundness impl input output draw ε) (hε : ∀ c, ε c ≤ e)
+    (h : V.rbrSoundness world.impl input output draw ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
-    V.soundness init impl draw input output (k • e) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+    V.soundness (world.prod (.ofStateless draw)) input output (k • e) :=
+  fun Out stmt hadm hlang p =>
+    (soundness_of_rbrSoundness (world := world) h Out stmt hadm hlang p).trans
+      (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 end Plain
 
@@ -1122,11 +1123,10 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type 
 
 section OracleVerifier
 
-variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+variable {ι : Type} {S : Type} {ambient : OracleSpec ι}
   {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
   {outputs : Path s → OracleBundle}
-  {V : OracleVerifier ambient s S T inputs outputs} {init : ProbComp σ}
-  {impl : QueryImpl ambient (StateT σ ProbComp)}
+  {V : OracleVerifier ambient s S T inputs outputs} {world : StatefulOracle ambient}
   {input : PromiseRelation (S × inputs.Data)}
   {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
   {draw : QueryImpl (challengeSpec oracleSig s) ProbComp}
@@ -1137,11 +1137,13 @@ distribution. The error is the supremum, over shape paths, of the sum of the nod
 path. Acceptance is the verifier's decision on the input data and the run's oracle messages, with
 its output read through the verifier's output oracle map. -/
 theorem OracleVerifier.soundness_of_rbrSoundness
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn oracleSig s path, ε c) := by
-  apply (V.soundness_iff_soundnessUsing init impl draw input output _).mpr
-  apply OracleVerifier.soundnessUsing_of_rbrSoundness (freshChallengesAt_addLift impl draw)
+  apply (V.soundness_iff_soundnessUsing _ input output _).mpr
+  simp only [OracleVerifier.soundnessUsing, experiment_prod_ofStateless]
+  apply OracleVerifier.soundnessUsing_of_rbrSoundness (init := world.init)
+    (freshChallengesAt_addLift world.impl draw)
   simpa only [OracleVerifier.rbrSoundness,
     OracleVerifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language),
     QueryImpl.addLift_def,
@@ -1150,19 +1152,21 @@ theorem OracleVerifier.soundness_of_rbrSoundness
 /-- Round-by-round soundness of an oracle verifier implies its soundness with the sum of all node
 errors. -/
 theorem OracleVerifier.soundness_of_rbrSoundness_tsum
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output (∑' c, ε c) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_tsum ε)
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output (∑' c, ε c) :=
+  fun Out stmt hadm hlang p =>
+    (soundness_of_rbrSoundness (world := world) h Out stmt hadm hlang p).trans
+      (iSup_sum_challengeNodesOn_le_tsum ε)
 
 /-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
 round-by-round soundness of an oracle verifier implies its soundness with error `k • e`. -/
 theorem OracleVerifier.soundness_of_rbrSoundness_uniform {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrSoundness impl input output draw ε) (hε : ∀ c, ε c ≤ e)
+    (h : V.rbrSoundness world.impl input output draw ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleSig s path).card ≤ k) :
-    V.soundness init impl draw input output (k • e) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+    V.soundness (world.prod (.ofStateless draw)) input output (k • e) :=
+  fun Out stmt hadm hlang p =>
+    (soundness_of_rbrSoundness (world := world) h Out stmt hadm hlang p).trans
+      (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 end OracleVerifier
 

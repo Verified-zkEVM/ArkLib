@@ -116,19 +116,18 @@ theorem halfReduction_runOutcome (t : ℕ) (j : Fin (t + 1)) (h : 2 * j.val = t)
 
 /-- The first stage is perfectly complete from `quarterInput` to `halfInput`, for every start
 state and every challenge sampler. -/
-theorem quarterReduction_completeness {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl emptySpec (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec plainSig zero) ProbComp) :
-    quarterReduction.completeness init impl challenges quarterInput (halfInput.const (Path zero))
+theorem quarterReduction_completeness
+    (oracle : StatefulOracle (emptySpec + challengeSpec plainSig zero)) :
+    quarterReduction.completeness oracle quarterInput (halfInput.const (Path zero))
       (fun _ o => o.1) readMiddle (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainSig zero Handover (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 4 * i.val = n) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment init impl challenges (quarterReduction.runOutcome n i)] _
+  change 1 - 0 ≤ 𝒟[experiment oracle (quarterReduction.runOutcome n i)] _
   rw [quarterReduction_runOutcome n i h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ _ _ hobs
+    have hobs := support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     refine ⟨2 * i.val, rfl, rfl, ?_⟩
@@ -137,19 +136,18 @@ theorem quarterReduction_completeness {σ : Type} (init : ProbComp σ)
 
 /-- The second stage is perfectly complete from `halfInput` to `anyOutput`, for every start state
 and every challenge sampler. -/
-theorem halfReduction_completeness {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl emptySpec (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec plainSig zero) ProbComp) :
-    halfReduction.completeness init impl challenges halfInput (anyOutput.const (Path zero))
+theorem halfReduction_completeness
+    (oracle : StatefulOracle (emptySpec + challengeSpec plainSig zero)) :
+    halfReduction.completeness oracle halfInput (anyOutput.const (Path zero))
       (fun _ o => o) (fun _ _ _ => ()) (fun _ j => j) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun t j (h : 2 * j.val = t) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment init impl challenges (halfReduction.runOutcome t j)] _
+  change 1 - 0 ≤ 𝒟[experiment oracle (halfReduction.runOutcome t j)] _
   rw [halfReduction_runOutcome t j h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ _ _ hobs
+    have hobs := support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨t, rfl, rfl, trivial⟩
@@ -169,20 +167,21 @@ theorem readMiddle_glue (tr : Transcript plainSig zero) (t : ℕ) (w : Fin (t + 
 /-- Perfect completeness of the appended reduction, from the completeness of its two stages. -/
 theorem composed_completeness (challenges :
     QueryImpl (challengeSpec plainSig (zero.append zeroSuffix)) ProbComp) :
-    composed.completeness (pure ()) impl challenges quarterInput
+    composed.completeness ((StatefulOracle.mk _ (pure ()) impl).prod (.ofStateless challenges))
+      quarterInput
       (splitRelation fun _ => anyOutput.const (Path zero))
       (splitReadStatement fun _ _ o => o) (splitReadWitness _ fun _ _ _ _ => ())
       (fun _ i => i) 0 := by
   have h := Reduction.append_completeness_of_pure (s₁ := zero) (s₂ := zeroSuffix)
     (W := quarterInput.Witness) (T := fun _ => ℕ) (W₂ := fun _ t => Fin (t + 1))
     (U := fun _ _ => ℕ) (Out := fun _ _ => ℕ) (ε₁ := 0) (ε₂ := 0) quarterReduction
-      (fun _ => halfReduction) (pure ()) impl challenges quarterInput
+      (fun _ => halfReduction) ⟨_, pure (), impl⟩ challenges quarterInput
       (halfInput.const (Path zero)) (fun _ => anyOutput.const (Path zero)) readMiddle
       (fun _ _ o => o) (fun _ _ _ _ => ()) (fun _ i => i) (fun _ _ j => j)
       (fun n => quarterVerifier_decide_pure n)
       (fun tr t w _ => readMiddle_glue tr t w)
-      (quarterReduction_completeness _ _ _)
-      (fun _ _ => halfReduction_completeness _ _ _)
+      (quarterReduction_completeness _)
+      (fun _ _ => halfReduction_completeness _)
   rw [add_zero] at h
   exact h
 

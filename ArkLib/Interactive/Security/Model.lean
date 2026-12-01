@@ -8,6 +8,7 @@ module
 public import ArkLib.Interactive.Oracle.Verifier
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.SimSemantics.StateT.Measure
+public import VCVio.OracleComp.SimSemantics.StateT.StateProjection
 
 /-!
 # Adversary models and the classical experiment
@@ -19,7 +20,8 @@ statement and the output witness from an outcome. Rejection is an outcome with a
 missing mass remains missing mass.
 
 The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`) contains every
-prover. Its oracle answers both ambient and challenge queries and can update its state after either. The relation objects retain their explicit admissibility boundary.
+prover. Its oracle answers both ambient and challenge queries and can update its state after either.
+The relation objects retain their explicit admissibility boundary.
 
 ## How the pieces fit
 
@@ -173,12 +175,42 @@ theorem experiment_map {ι α β : Type} {spec : OracleSpec ι} (oracle : Statef
   simp only [experiment, StatefulOracle.runGame, StatefulOracle.runStage, simulateQ_map,
     StateT.run'_eq, StateT.run_map, Functor.map_map, _root_.map_bind]
 
-/-- The usual fresh challenge implementation, sampled separately from shared oracle state. -/
-@[simps]
+/-- The experiment's possible results are possible results of the program. -/
+theorem support_experiment_subset {ι α : Type} {spec : OracleSpec ι}
+    (oracle : StatefulOracle spec) (program : OracleComp spec α) :
+    support (experiment oracle program) ⊆ support program := by
+  intro x hx
+  simp only [experiment, StatefulOracle.runGame, mem_support_bind_iff] at hx
+  obtain ⟨state, -, hx⟩ := hx
+  exact support_simulateQ_run'_subset _ program state hx
+
+/-- A product with a stateless handler can discard its unit state at every query. -/
+theorem experiment_prod_ofStateless {ι κ α : Type} {spec : OracleSpec ι} {other : OracleSpec κ}
+    (world : StatefulOracle spec) (answers : QueryImpl other ProbComp)
+    (program : OracleComp (spec + other) α) :
+    experiment (world.prod (.ofStateless answers)) program =
+      world.init >>= fun state =>
+        (simulateQ (QueryImpl.addLift world.impl answers :
+          QueryImpl _ (StateT world.State ProbComp))
+          program).run' state := by
+  simp only [experiment, StatefulOracle.runGame, StatefulOracle.runStage, StatefulOracle.prod,
+    StatefulOracle.ofStateless, bind_assoc]
+  apply bind_congr
+  intro state
+  simp only [LawfulMonad.pure_bind]
+  apply run'_simulateQ_eq_of_query_map_eq _ _ Prod.fst _ program (state, PUnit.unit)
+  rintro (q | q) ⟨s, u⟩
+  · simp only [OracleSpec.add_apply_inl, QueryImpl.parallelStateT_apply, StateT.run_mk,
+      Functor.map_map, QueryImpl.addLift_def, QueryImpl.liftTarget_self, QueryImpl.add_apply_inl]
+    exact LawfulFunctor.id_map _
+  · simp [QueryImpl.parallelStateT, QueryImpl.addLift_def, QueryImpl.liftTarget, Functor.map_map]
+
+/-- The uniform handler used by `StatefulOracle.fresh`, specialized to protocol challenges. -/
+@[simps!]
 def challengeQueryImpl {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     (s : FreeM P PUnit) [∀ c, SampleableType (challengeSpec l s c)] :
-    QueryImpl (challengeSpec l s) ProbComp where
-  toFun c := $ᵗ (challengeSpec l s c)
+    QueryImpl (challengeSpec l s) ProbComp :=
+  uniformSampleImpl
 
 /-- The classical model of a verifier `V`: every prover of the protocol is an adversary, and the
 outcome distribution of a prover is that of `V.run` in `experiment`.

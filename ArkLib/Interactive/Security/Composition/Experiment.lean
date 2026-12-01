@@ -17,8 +17,6 @@ This file holds the tools they share.
 
 ## Main definitions
 
-* `experimentWithState`: run a program in the experiment and keep the ambient state it ends in.
-* `experimentResume`: run a program in the experiment from a given ambient state.
 * `prefixQueries l s₁ s₂`, `suffixQueries l s₁ s₂ p`: answer the queries of a standalone run of
   the prefix `s₁`, or of the suffix `s₂ p`, through the query interface of the appended protocol.
   Ambient queries pass through, and challenge queries go to the matching challenge node of the
@@ -26,14 +24,13 @@ This file holds the tools they share.
 
 ## Main statements
 
-* `experiment_bind`: the experiment of `first >>= next` runs `first`, keeps its ambient state,
-  and resumes `next` from that state.
-* `experimentWithState_simulateQ`, `experimentResume_simulateQ`: rewriting a program's queries
-  does not change its experiment when the rewritten queries mean the same.
-* `simulateQ_prefixQueries`, `simulateQ_suffixQueries`: under the appended experiment, the
-  routed queries mean the restricted challenge draws. With the two previous lemmas, a standalone
-  prefix or suffix run routed into the appended protocol has the law of the standalone run.
-* `simulateQ_inl_eq_liftComp`: routing ambient queries to the left summand is `liftComp`.
+* `experiment_bind` splits a stage into two stages that share the oracle state.
+* `StatefulOracle.runGame_bind` runs the continuation from the first stage's result and state.
+* `StatefulOracle.runStage_simulateQ` relates prior query rewriting to a routed oracle.
+* `runStage_prefixQueries` and `runStage_suffixQueries` identify a routed stage with its standalone
+  run when the ambient oracle and the stateless challenge handler form a product.
+* `simulateQ_inl_eq_liftComp` identifies routing ambient queries to the left summand with
+  `liftComp`.
 
 ## Implementation notes
 
@@ -52,74 +49,77 @@ open PFunctor FreeM OracleComp
 
 /-! ## The experiment split at a bind -/
 
-section experiment
+section stages
 
-variable {ι κ σ α β : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
+variable {ι κ α β : Type} {spec : OracleSpec ι} {other : OracleSpec κ}
 
-/-- Run a program in the experiment and keep the ambient state it ends in. -/
-def experimentWithState (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challengeQueryImpl : QueryImpl chal ProbComp) (program : OracleComp (ambient + chal) α) :
-    ProbComp (α × σ) := do
-  (simulateQ (QueryImpl.addLift impl challengeQueryImpl :
-    QueryImpl (ambient + chal) (StateT σ ProbComp)) program).run (← init)
+/-- Running two programs in sequence carries the oracle state from the first to the second. -/
+theorem experiment_bind (oracle : StatefulOracle spec) (first : OracleComp spec α)
+    (next : α → OracleComp spec β) :
+    oracle.runStage (first >>= next) =
+      (oracle.runStage first >>= fun x => oracle.runStage (next x)) :=
+  simulateQ_bind _ _ _
 
-/-- Resume a program in the experiment from a given ambient state. -/
-def experimentResume (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challengeQueryImpl : QueryImpl chal ProbComp) (state : σ)
-    (program : OracleComp (ambient + chal) β) : ProbComp β :=
-  (simulateQ (QueryImpl.addLift impl challengeQueryImpl :
-    QueryImpl (ambient + chal) (StateT σ ProbComp)) program).run' state
+/-- Run the continuation of a game from the result and state returned by its first step. -/
+theorem StatefulOracle.runGame_bind (oracle : StatefulOracle spec)
+    (first : StateT oracle.State ProbComp α) (next : α → StateT oracle.State ProbComp β) :
+    oracle.runGame (first >>= next) =
+      ((oracle.init >>= first.run) >>= fun x => (next x.1).run' x.2) := by
+  simp only [runGame, StateT.run'_eq, StateT.run_bind, _root_.map_bind, bind_assoc]
 
-/-- The experiment of `first >>= next` runs `first`, keeps its result and ambient state, and
-resumes `next` from that state. -/
-theorem experiment_bind (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challengeQueryImpl : QueryImpl chal ProbComp) (first : OracleComp (ambient + chal) α)
-    (next : α → OracleComp (ambient + chal) β) :
-    experiment init impl challengeQueryImpl (first >>= next) =
-      experimentWithState init impl challengeQueryImpl first >>= fun b =>
-        experimentResume impl challengeQueryImpl b.2 (next b.1) := by
-  simp only [experiment, experimentWithState, experimentResume, simulateQ_bind,
-    StateT.run'_eq, StateT.run_bind, bind_assoc, _root_.map_bind]
+/-- Project the result from a stage run that also returns its final oracle state. -/
+theorem StatefulOracle.experiment_eq_map_runStage (oracle : StatefulOracle spec)
+    (program : OracleComp spec α) :
+    experiment oracle program = Prod.fst <$> (oracle.init >>= (oracle.runStage program).run) := by
+  simp only [experiment, runGame, StateT.run'_eq, _root_.map_bind]
 
-end experiment
+/-- Run a mapped stage from a given state and map its result. -/
+theorem StatefulOracle.runStage_map (oracle : StatefulOracle spec) (f : α → β)
+    (program : OracleComp spec α) (state : oracle.State) :
+    (oracle.runStage (f <$> program)).run' state = f <$> (oracle.runStage program).run' state := by
+  simp only [runStage, simulateQ_map, StateT.run'_eq, StateT.run_map, Functor.map_map]
 
-/-! ## Rewriting the queries of a program -/
+/-- A stage followed by a pure return maps the result of that stage. -/
+theorem StatefulOracle.runStage_bind_pure (oracle : StatefulOracle spec) (f : α → β)
+    (program : OracleComp spec α) (state : oracle.State) :
+    (oracle.runStage (program >>= fun x => pure (f x))).run' state =
+      f <$> (oracle.runStage program).run' state := by
+  rw [show (program >>= fun x => pure (f x)) = f <$> program from
+    (map_eq_bind_pure_comp _ f program).symm]
+  exact oracle.runStage_map f program state
 
-section transfer
+/-- A stage starting at a product state with a stateless second component is the experiment
+whose ambient oracle starts at the first component. -/
+theorem StatefulOracle.runStage_prod_ofStateless (world : StatefulOracle spec)
+    (ch : QueryImpl other ProbComp) (program : OracleComp (spec + other) α)
+    (state : (world.prod (.ofStateless ch)).State) :
+    ((world.prod (.ofStateless ch)).runStage program).run' state =
+      experiment (({ world with init := pure state.1 }).prod (.ofStateless ch)) program := by
+  rcases state with ⟨state, ⟨⟩⟩
+  simp only [experiment, runGame, prod, ofStateless, LawfulMonad.pure_bind]
+  rfl
 
-variable {ι σ : Type} {ambient : OracleSpec ι}
-  {κ κ₁ : Type} {chal : OracleSpec κ} {chal₁ : OracleSpec κ₁} {α : Type}
+/-- Interpret a stage's queries in another interface and retain that oracle's state. -/
+def StatefulOracle.route (oracle : StatefulOracle spec)
+    (routing : QueryImpl other (OracleComp spec)) :
+    StatefulOracle other where
+  State := oracle.State
+  init := oracle.init
+  impl := ⟨fun q => oracle.runStage (routing q)⟩
 
-/-- An experiment over a program whose queries are rewritten keeps its law when the rewritten
-queries mean the same in both experiments. -/
-theorem experimentWithState_simulateQ (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) (ch : QueryImpl chal ProbComp)
-    (ch₁ : QueryImpl chal₁ ProbComp) (G : QueryImpl (ambient + chal₁) (OracleComp (ambient + chal)))
-    (hG : ∀ t, simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp)) (G t) =
-      (QueryImpl.addLift impl ch₁ : QueryImpl _ (StateT σ ProbComp)) t)
-    (x : OracleComp (ambient + chal₁) α) :
-    experimentWithState init impl ch (simulateQ G x) = experimentWithState init impl ch₁ x := by
-  simp only [experimentWithState, QueryImpl.simulateQ_simulateQ_eq_of_apply hG]
+/-- Routing queries before running a stage gives the same result and state as the routed oracle. -/
+theorem StatefulOracle.runStage_simulateQ (oracle : StatefulOracle spec)
+    (routing : QueryImpl other (OracleComp spec)) (program : OracleComp other α) :
+    oracle.runStage (simulateQ routing program) = (oracle.route routing).runStage program :=
+  QueryImpl.simulateQ_simulateQ_eq_of_apply (fun _ => rfl) program
 
-/-- Resuming a program whose queries are rewritten from a state is the experiment started in
-that state, when the rewritten queries mean the same in both experiments. -/
-theorem experimentResume_simulateQ
-    (impl : QueryImpl ambient (StateT σ ProbComp)) (ch : QueryImpl chal ProbComp)
-    (ch₁ : QueryImpl chal₁ ProbComp) (G : QueryImpl (ambient + chal₁) (OracleComp (ambient + chal)))
-    (hG : ∀ t, simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp)) (G t) =
-      (QueryImpl.addLift impl ch₁ : QueryImpl _ (StateT σ ProbComp)) t)
-    (state : σ) (x : OracleComp (ambient + chal₁) α) :
-    experimentResume impl ch state (simulateQ G x) = experiment (pure state) impl ch₁ x := by
-  simp only [experimentResume, experiment, QueryImpl.simulateQ_simulateQ_eq_of_apply hG]
-  exact (LawfulMonad.pure_bind _ _).symm
-
-end transfer
+end stages
 
 /-! ## Routing standalone queries into an appended protocol -/
 
 section routing
 
-variable {ι σ : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
+variable {ι α : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
 
 /-- Answer the queries of a standalone run of the prefix `s₁` through the query interface of the
 appended protocol. -/
@@ -146,44 +146,62 @@ def suffixQueries (l : PFunctor.Lens P rolePoly0) (s₁ : FreeM P Unit)
 variable {l : PFunctor.Lens P rolePoly0} {s₁ : FreeM P Unit} {s₂ : Path s₁ → FreeM P Unit}
 
 /-- The prefix queries of the appended interface mean the restricted challenge draws. -/
-theorem simulateQ_prefixQueries (impl : QueryImpl ambient (StateT σ ProbComp))
+theorem simulateQ_prefixQueries (world : StatefulOracle ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
     (t : (ambient + challengeSpec l s₁).Domain) :
-    simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp))
-      (prefixQueries l s₁ s₂ t) =
-      (QueryImpl.addLift impl ⟨prefixDraw l s₁ s₂ ch⟩ :
-        QueryImpl _ (StateT σ ProbComp)) t := by
+    (world.prod (.ofStateless ch)).runStage (prefixQueries l s₁ s₂ t) =
+      (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).impl t := by
   rcases t with q | c
-  · simp only [prefixQueries, QueryImpl.add_apply_inl, QueryImpl.restrictLeft,
-      QueryImpl.id'_apply, simulateQ_spec_query]
+  · simp only [StatefulOracle.runStage, prefixQueries, QueryImpl.add_apply_inl,
+      QueryImpl.restrictLeft, QueryImpl.id'_apply, simulateQ_spec_query]
     rfl
-  · simp only [prefixQueries, QueryImpl.add_apply_inr]
-    rw [← prefixDraw_comp l (m' := StateT σ ProbComp)
-      (fun x => simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp)) x)]
-    simp only [QueryImpl.restrictRight, QueryImpl.id'_apply, simulateQ_spec_query,
-      QueryImpl.addLift_def, QueryImpl.add_apply_inr,
-      QueryImpl.liftTarget_apply]
-    exact prefixDraw_comp l (fun x => liftM x) s₁ s₂ ch c
+  · simp only [StatefulOracle.runStage, prefixQueries, QueryImpl.add_apply_inr]
+    refine (prefixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+      (m' := StateT (world.State × PUnit) ProbComp)
+      (fun x => simulateQ (world.prod (.ofStateless ch)).impl x) s₁ s₂
+      (fun q => (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight q)
+      c).symm.trans ?_
+    simp only [QueryImpl.restrictRight, QueryImpl.id'_apply, simulateQ_spec_query]
+    exact prefixDraw_comp l (m := ProbComp) (m' := StateT (world.State × PUnit) ProbComp)
+      (fun x => StateT.mk fun (s, u) =>
+        Prod.map id (s, ·) <$> (liftM x : StateT PUnit ProbComp _).run u) s₁ s₂ ch c
 
 /-- The suffix queries of the appended interface mean the restricted challenge draws. -/
-theorem simulateQ_suffixQueries (impl : QueryImpl ambient (StateT σ ProbComp))
+theorem simulateQ_suffixQueries (world : StatefulOracle ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
     (t : (ambient + challengeSpec l (s₂ p)).Domain) :
-    simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp))
-      (suffixQueries l s₁ s₂ p t) =
-      (QueryImpl.addLift impl ⟨suffixDraw l s₁ s₂ ch p⟩ :
-        QueryImpl _ (StateT σ ProbComp)) t := by
+    (world.prod (.ofStateless ch)).runStage (suffixQueries l s₁ s₂ p t) =
+      (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).impl t := by
   rcases t with q | c
-  · simp only [suffixQueries, QueryImpl.add_apply_inl, QueryImpl.restrictLeft,
-      QueryImpl.id'_apply, simulateQ_spec_query]
+  · simp only [StatefulOracle.runStage, suffixQueries, QueryImpl.add_apply_inl,
+      QueryImpl.restrictLeft, QueryImpl.id'_apply, simulateQ_spec_query]
     rfl
-  · simp only [suffixQueries, QueryImpl.add_apply_inr]
-    rw [← suffixDraw_comp l (m' := StateT σ ProbComp)
-      (fun x => simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp)) x)]
-    simp only [QueryImpl.restrictRight, QueryImpl.id'_apply, simulateQ_spec_query,
-      QueryImpl.addLift_def, QueryImpl.add_apply_inr,
-      QueryImpl.liftTarget_apply]
-    exact suffixDraw_comp l (fun x => liftM x) s₁ s₂ ch p c
+  · simp only [StatefulOracle.runStage, suffixQueries, QueryImpl.add_apply_inr]
+    refine (suffixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+      (m' := StateT (world.State × PUnit) ProbComp)
+      (fun x => simulateQ (world.prod (.ofStateless ch)).impl x) s₁ s₂
+      (fun q => (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight q)
+      p c).symm.trans ?_
+    simp only [QueryImpl.restrictRight, QueryImpl.id'_apply, simulateQ_spec_query]
+    exact suffixDraw_comp l (m := ProbComp) (m' := StateT (world.State × PUnit) ProbComp)
+      (fun x => StateT.mk fun (s, u) =>
+        Prod.map id (s, ·) <$> (liftM x : StateT PUnit ProbComp _).run u) s₁ s₂ ch p c
+
+/-- The prefix stage under the appended oracle runs with the restricted challenge draws. -/
+theorem runStage_prefixQueries (world : StatefulOracle ambient)
+    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
+    (program : OracleComp (ambient + challengeSpec l s₁) α) :
+    (world.prod (.ofStateless ch)).runStage (simulateQ (prefixQueries l s₁ s₂) program) =
+      (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).runStage program :=
+  QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_prefixQueries world ch) program
+
+/-- The suffix stage under the appended oracle runs with the restricted challenge draws. -/
+theorem runStage_suffixQueries (world : StatefulOracle ambient)
+    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
+    (program : OracleComp (ambient + challengeSpec l (s₂ p)) α) :
+    (world.prod (.ofStateless ch)).runStage (simulateQ (suffixQueries l s₁ s₂ p) program) =
+      (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).runStage program :=
+  QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_suffixQueries world ch p) program
 
 /-- Sending ambient queries to the left summand is `liftComp`. This is `liftComp_def` with the
 lift written as a query to the left summand, the form that unfolding `prefixQueries` and
