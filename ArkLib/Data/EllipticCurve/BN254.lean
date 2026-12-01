@@ -6,7 +6,8 @@ Authors: Quang Dao
 module
 
 public import Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
-public import CompPoly.Fields.BN254
+public import CompPoly.Fields.PrattCertificate
+public import Mathlib.Algebra.Field.ZMod
 public import Mathlib.AlgebraicGeometry.EllipticCurve.NormalForms
 
 /-!
