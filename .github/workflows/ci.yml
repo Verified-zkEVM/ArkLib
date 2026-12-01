@@ -49,7 +49,7 @@ jobs:
       # The renderer installs leanblueprint with pip inside the TeX Live container, which cannot
       # see the runner's uv. Host-side Python in this job runs through uv as elsewhere.
       - name: Render blueprint PDF and HTML
-        uses: xu-cheng/texlive-action@f886de8159e5952a131848a5fa9c3196a2132b5d # v2
+        uses: xu-cheng/texlive-action@22c04326a5d855880f9d39bb955138bf11c6df80 # v3
         with:
           docker_image: ghcr.io/xu-cheng/texlive-full:20250401
           run: |
