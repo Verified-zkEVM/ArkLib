@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: ArkLib Contributors
 -/
 
-import ArkLib.Interactive.NonInteractive.Security
+import ArkLib.Interactive.NonInteractive.Composition
 
 /-! A zero-query prover breaks knowledge soundness of a proof that accepts a false statement. -/
 
@@ -72,5 +72,86 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
     have heq : ExtractionInterface.observation z = accepted := hz
     have hverdict : z.2.1.2.2 = some () := congrArg (fun o => o.2.2.2) heq
     exact ⟨trivial, ⟨(), hverdict, (), rfl, trivial⟩, fun _ _ => id⟩
+
+-- The middle promise has no admissible statements. Both soundness hypotheses hold at error zero.
+private def gap : PromiseRelation Unit where
+  Witness _ := Unit
+  rel _ _ := False
+  admissible _ := False
+  rel_admissible _ _ := id
+
+private theorem mass_empty {A : Type} [MeasurableSpace A] (μ : Measure A) : μ ∅ = 0 :=
+  measure_empty
+
+example (Q : ℕ) : NARG.Verifier.soundness verifier world counts input (.const gap Unit) Q 0 := by
+  intro Out adv
+  let : MeasurableSpace Unit := ⊤
+  let : MeasurableSpace (Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
+  have empty : ∀ t, ¬ gap.language t := fun _ ⟨_, h⟩ => h
+  simp only [PromiseRelation.const, empty, and_false, exists_false, Set.ofPred_false,
+    nonpos_iff_eq_zero]
+  exact mass_empty (A := Unit × Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) _
+
+example (Q : ℕ) : NARG.Verifier.soundness verifier world counts gap
+    (NARG.Verifier.proofOutput Unit) Q 0 := by
+  intro Out adv
+  let : MeasurableSpace Unit := ⊤
+  let : MeasurableSpace (Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
+  simp only [gap, false_and, Set.ofPred_false, nonpos_iff_eq_zero]
+  exact mass_empty (A := Unit × Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) _
+
+/-- Without compatible promises, two reductions of error zero can take an admissible false
+input to a true output with probability one. -/
+private theorem incompatible_promises :
+    ¬ NARG.Verifier.soundness (NARG.Verifier.seq verifier verifier) world counts input
+      (NARG.Verifier.proofOutput (Unit × Unit)) 0 0 := by
+  let adv : AdaptiveProver emptySpec Unit (Protocol.narg (Unit × Unit)) (fun _ => Unit) :=
+    ⟨Unit, pure ((), ()), fun _ _ => pure ⟨((), ()), pure ()⟩⟩
+  let obs := Outcome plainSig (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
+  let : MeasurableSpace Unit := ⊤
+  let : MeasurableSpace obs := ⊤
+  let point : Unit × obs := ((), ⟨⟨((), ()), ()⟩, (), some ()⟩)
+  let V := NARG.Verifier.seq verifier verifier
+  have run : experiment (world.prod (.fresh _)) (V.adaptiveRun adv) = pure point := by
+    rw [Interactive.Verifier.adaptiveRun_of_choose_eq_pure V adv () () rfl (SubSpec.identity _)]
+    rw [NARG.Verifier.runWithCoins_eq]
+    rfl
+  intro hs
+  have hb := hs (fun _ => Unit) ⟨adv, by simp [AdaptiveProver.nargProgram, adv]⟩
+  dsimp only [Interactive.Verifier.adaptiveModelOn] at hb
+  rw [run, evalDist_pure] at hb
+  have hmem : (1 : ℝ≥0∞) ≤ 0 := calc
+    1 = Measure.dirac point {point} := by simp
+    _ ≤ _ := measure_mono ?_
+    _ ≤ 0 := hb
+  · exact one_ne_zero (le_antisymm hmem zero_le)
+  · exact Set.singleton_subset_iff.mpr ⟨trivial, fun ⟨_, h⟩ => h, (), rfl, (), trivial⟩
+
+private def trueBit : PromiseRelation Bool := .ofRel (fun (b : Bool) (_ : Unit) => b = true)
+
+private def copyBit : NARG.Reduction emptySpec Bool (fun _ => Unit) Unit (fun _ => Bool)
+    (fun _ => Bool) where
+  prover stmt _ := pure ⟨(), pure stmt⟩
+  verifier.decide stmt _ _ := pure stmt
+
+private theorem copy_sound (Q : ℕ) :
+    NARG.Verifier.soundness copyBit.verifier world counts trueBit (.const trueBit Unit) Q 0 := by
+  apply NARG.Verifier.soundness_of_decide
+  intro stmt p t _ hf ht
+  change some t ∈ support (pure (some stmt) : OracleComp emptySpec _) at ht
+  rw [mem_support_pure_iff] at ht
+  obtain rfl := Option.some.inj ht
+  exact hf
+
+-- Both reductions copy their input bit. The first decision adds zero queries to the second budget.
+example (Q : ℕ) : NARG.Verifier.soundness
+    (NARG.Reduction.seq copyBit (fun _ b => ⟨b, ()⟩) copyBit).verifier
+    world counts trueBit (.const trueBit (Unit × Unit)) Q 0 := by
+  have h := NARG.Verifier.soundness_seq_of_admissible copyBit.verifier copyBit.verifier
+    trueBit trueBit (.const trueBit Unit) world counts Q 0 0 0
+    (copy_sound Q) (copy_sound (Q + 0)) (fun _ _ _ _ _ => trivial)
+    (fun _ _ => isQueryBoundP_pure ..)
+  rw [add_zero] at h
+  exact h
 
 end Interactive.Tests.NARGProof

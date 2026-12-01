@@ -818,6 +818,9 @@ public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.FiatShamir.Completeness
+public import ArkLib.Interactive.FiatShamir.Extractor
+public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
+public import ArkLib.Interactive.FiatShamir.Soundness
 public import ArkLib.Interactive.Legacy.Execution
 public import ArkLib.Interactive.Legacy.LiftContext
 public import ArkLib.Interactive.Legacy.OracleAppend
@@ -833,6 +836,8 @@ public import ArkLib.Interactive.Legacy.SpecAppend
 public import ArkLib.Interactive.Legacy.Verifier
 public import ArkLib.Interactive.LiftContext
 public import ArkLib.Interactive.NonInteractive.Basic
+public import ArkLib.Interactive.NonInteractive.Composition
+public import ArkLib.Interactive.NonInteractive.Logged
 public import ArkLib.Interactive.NonInteractive.Security
 public import ArkLib.Interactive.Oracle.Accepts
 public import ArkLib.Interactive.Oracle.Cost
