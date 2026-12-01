@@ -24,13 +24,13 @@ namespace Interactive
 open OracleComp OracleSpec
 
 /-- A stateful oracle with a programming step that the game can perform between stages.
-The handler answers programmed queries from the installed state and uses its base behavior
-for the other queries. -/
+Installing a program applies an update to the state that the oracle defines. The abstract
+interface says nothing about queries a program leaves alone. `cached` keeps them unchanged
+(`cached_impl_unprogrammed`). -/
 structure ProgrammableOracle {ι : Type} (spec : OracleSpec ι) extends StatefulOracle spec where
   /-- The proposed updates supported by the oracle. -/
   Program : Type
-  /-- Install the program in the current state. Return `none` if it conflicts with a fixed
-  answer or violates the oracle's consistency rules. -/
+  /-- Return the updated state, or `none` if the oracle declines the program. -/
   install : Program → State → Option State
 
 namespace ProgrammableOracle
@@ -52,7 +52,8 @@ theorem overlay_apply (program : AList spec.Range) (state : spec.QueryCache) (q 
 variable [∀ q, DecidableEq (spec.Range q)] [∀ q, SampleableType (spec.Range q)]
 
 /-- A lazy random oracle that installs a finite table of dependent answers. The table may
-contain a key that the cache already holds if both answers agree. -/
+contain a key that the cache already holds if both answers agree. A conflicting entry causes
+installation to fail. Queries outside the table keep their lazy-sampling behavior. -/
 def cached (spec : OracleSpec ι) [∀ q, DecidableEq (spec.Range q)]
     [∀ q, SampleableType (spec.Range q)] : ProgrammableOracle spec where
   toStatefulOracle := .cached spec
