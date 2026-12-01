@@ -49,17 +49,17 @@ instance : Codec !p[] UInt8 where
 instance : ∀ i, VCVCompatible ((!p[]).Challenge i) := fun i => i.1.elim0
 
 /-- Count draws, using their index to distinguish successive sampled salts. -/
-def saltImpl : QueryImpl spec (StateT Nat Id) := fun _ count =>
-  (Vector.replicate 2 (UInt8.ofNat count), count + 1)
+def saltImpl : QueryImpl spec (StateT Nat Id) where
+  toFun _ count := (Vector.replicate 2 (UInt8.ofNat count), count + 1)
 
-def verifierMessageImpl : QueryImpl (canonicalFSOracle Unit !p[] UInt8 2) (StateT Nat Id) :=
-  fun key => key.1.1.elim0
+def verifierMessageImpl : QueryImpl (canonicalFSOracle Unit !p[] UInt8 2) (StateT Nat Id) where
+  toFun key := key.1.1.elim0
 
 def canonicalImpl : QueryImpl (spec + canonicalFSOracle Unit !p[] UInt8 2) (StateT Nat Id) :=
   QueryImpl.addLift saltImpl verifierMessageImpl
 
-def spongeImpl : QueryImpl (duplexSpongeOracle Unit UInt8) (StateT Nat Id) :=
-  fun key => match key with
+def spongeImpl : QueryImpl (duplexSpongeOracle Unit UInt8) (StateT Nat Id) where
+  toFun
     | .inl _ => pure (Vector.replicate (SpongeSize.C UInt8) 0)
     | .inr (.inl state) => pure state
     | .inr (.inr state) => pure state
@@ -105,12 +105,12 @@ open OracleComp OracleSpec ProtocolSpec
 abbrev protocol : ProtocolSpec 1 := ⟨!v[.V_to_P], !v[Bool]⟩
 
 /-- Distinct salts address distinct challenge entries for the same original statement. -/
-def table : QueryImpl (srVerifierMessageOracle (Bool × Bool) protocol) Id :=
-  fun | ⟨⟨⟨0, _⟩, _⟩, ((_, salt), _)⟩ => salt
+def table : QueryImpl (srVerifierMessageOracle (Bool × Bool) protocol) Id where
+  toFun | ⟨⟨⟨0, _⟩, _⟩, ((_, salt), _)⟩ => salt
 
 def impl : QueryImpl []ₒ
-    (StateT (QueryImpl (srVerifierMessageOracle (Bool × Bool) protocol) Id) ProbComp) :=
-  fun q => nomatch q
+    (StateT (QueryImpl (srVerifierMessageOracle (Bool × Bool) protocol) Id) ProbComp) where
+  toFun q := nomatch q
 
 def challengeVerifier : Verifier []ₒ Bool Bool protocol where
   verify _ tr := pure (tr 0)

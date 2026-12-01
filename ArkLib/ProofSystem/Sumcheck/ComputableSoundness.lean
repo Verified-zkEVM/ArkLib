@@ -24,14 +24,14 @@ theorem indexedDraw_eq_interpreted [SampleableType R] (k : ℕ) :
     indexedDraw (R := R) (deg := deg) k =
       Interpreted.draw (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r) ($ᵗ R) k := by
   induction k with
-  | zero => funext ⟨node, _⟩; cases node
+  | zero => ext ⟨node, _⟩ : 1; cases node
   | succ k ih =>
-    funext ⟨node, h⟩
+    ext ⟨node, h⟩ : 1
     rcases node with ⟨⟩ | ⟨⟨⟩, node⟩
     · cases h
     · rcases node with ⟨⟩ | ⟨⟨⟩, node⟩
       · rfl
-      · exact congrFun ih ⟨node, h⟩
+      · exact QueryImpl.congr_fun ih ⟨node, h⟩
 
 omit [CommSemiring R] [DecidableEq R] in
 /-- Lifting the explicit challenge action lifts the whole fixed-shape draw family. -/
@@ -74,7 +74,7 @@ theorem interval_closed_execute [SampleableType R] (D : Fin d → R)
       QueryImpl.addLift (r := StateT σ ProbComp) impl
         (Interpreted.draw (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r)
           (liftM ($ᵗ R) : StateT σ ProbComp R) count) := by
-    funext q
+    ext q : 1
     rcases q with a | c
     · rfl
     · exact congrFun (interpretedDraw_lift
@@ -141,13 +141,14 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
   rw [executeExperiment_eq_intervalVerifier, prEvent_map]
   have h := ((intervalVerifier R deg n D ambient start count finish.le).soundness_iff_soundnessUsing
     init impl (indexedDraw (R := R) (deg := deg) count)
-      (intervalInputProblem D ⟨start, by omega⟩)
-      (intervalOutputProblem D ⟨count + start, by omega⟩ count) _).mp
+      (intervalInputRelation D ⟨start, by omega⟩)
+      (intervalOutputRelation D ⟨count + start, by omega⟩ count) _).mp
         (intervalVerifier_soundness D ambient init impl start count finish)
   have bound := h (fun _ => Out) (stmt, data) trivial
-    (by simpa [intervalInputProblem, Problem.language] using hfalse)
+    (by simpa [intervalInputRelation, PromiseRelation.language, Relation.language] using hfalse)
     (Interpreted.transportProver (Impl.Representation.toMessage R deg) count prover)
-  simp only [intervalOutputProblem, Problem.language, exists_const] at bound
+  simp only [intervalOutputRelation, PromiseRelation.language, Relation.language, exists_const]
+    at bound
   exact bound
 
 end Sumcheck.Computable

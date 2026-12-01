@@ -13,17 +13,21 @@ public import ArkLib.Interactive.Verifier
 # Reductions
 
 A reduction is the pair `(P, V)` of the papers: an honest prover and a verifier for the same
-protocol. An interactive proof is the special case whose verifier only accepts or rejects.
+protocol. On an input statement and a witness, the prover plays the protocol, and at its end the
+verifier rejects or outputs a new statement. An interactive proof is the special case whose verifier
+only accepts or rejects.
 
-A reduction of a plain protocol pairs an honest prover with a verifier. On an input statement and
-a witness, the prover plays the protocol and the verifier decides at its end. The prover's output
-`Out tr` and the verifier's output statement are kept separately.
+The prover's output `Out tr` and the verifier's output statement are kept apart. The reduction
+chooses the type `Out tr`, which usually holds the prover's own output statement and witness.
+Completeness (`ArkLib.Interactive.Security.Completeness`) reads these from it and asks that the
+prover's statement equal the verifier's.
 
-A proof is a reduction whose verifier only accepts or rejects and whose prover outputs nothing:
-`Proof` fixes both output types to `Unit`.
+## Main definitions
 
-`Readable.Reduction` pairs the readable prover and verifier, and `Readable.Reduction.equiv`
-identifies it with the library's `Reduction`.
+* `Reduction ambient s StmtIn WitIn StmtOut Out`: a reduction of the plain protocol `s`.
+* `Proof`: a reduction whose verifier only accepts or rejects and whose prover outputs nothing.
+* `Readable.Reduction`: the same pair, built from the readable prover and verifier.
+* `Readable.Reduction.equiv`: the two forms are equivalent.
 -/
 
 @[expose] public section
@@ -34,22 +38,26 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-- An honest reduction with separately retained prover and verifier outputs. The verifier's
-output statement type is indexed by the shape path.
+/-- A reduction of the plain protocol `s`: an honest prover and a verifier. On an input statement
+`stmt` and a witness of type `WitIn stmt`, the prover plays the protocol and outputs `Out tr` after
+the transcript `tr`. The verifier rejects or outputs a statement of type `StmtOut p` at the shape
+path `p`. The prover's output and the verifier's output statement are separate: completeness asks
+them to agree.
 
 `Readable.Reduction` gives the same pair with the readable prover and verifier, and
 `Readable.Reduction.equiv` identifies the two forms. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (s : Protocol)
-    (StmtIn : Type) (WitIn : Type) (StmtOut : Path s → Type)
+    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path s → Type)
     (Out : Transcript plainSig s → Type) where
-  /-- Honest focal strategy, including its action at the leaf. -/
-  prover : StmtIn → WitIn → Prover plainSig ambient s Out
-  /-- Passive final decision. -/
+  /-- The honest prover on an input statement and a witness. -/
+  prover : (stmt : StmtIn) → WitIn stmt → Prover plainSig ambient s Out
+  /-- The verifier. -/
   verifier : Verifier ambient s StmtIn StmtOut
 
 /-- A proof: a reduction whose verifier only accepts or rejects and whose prover outputs nothing.
 -/
-abbrev Proof {ι : Type} (ambient : OracleSpec ι) (s : Protocol) (StmtIn WitIn : Type) :=
+abbrev Proof {ι : Type} (ambient : OracleSpec ι) (s : Protocol) (StmtIn : Type)
+    (WitIn : StmtIn → Type) :=
   Reduction ambient s StmtIn WitIn (fun _ => Unit) (fun _ => Unit)
 
 namespace Readable
@@ -60,16 +68,16 @@ definition to read first.
 On an input statement and a witness, `prover` plays the protocol and outputs `Out tr` after the
 readable transcript `tr`. `verifier` decides at the end of the run. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (s : Protocol)
-    (StmtIn : Type) (WitIn : Type) (StmtOut : Path s → Type)
+    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path s → Type)
     (Out : Transcript s → Type) where
   /-- The honest prover on an input statement and a witness. -/
-  prover : StmtIn → WitIn → Prover ambient s Out
+  prover : (stmt : StmtIn) → WitIn stmt → Prover ambient s Out
   /-- The verifier. -/
   verifier : Verifier ambient s StmtIn StmtOut
 
 namespace Reduction
 
-variable {ι : Type} {ambient : OracleSpec ι} {s : Protocol} {StmtIn WitIn : Type}
+variable {ι : Type} {ambient : OracleSpec ι} {s : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type}
   {StmtOut : Path s → Type} {Out : Transcript s → Type}
 
 /-- The library form of a readable reduction. Its prover output is indexed by the library's

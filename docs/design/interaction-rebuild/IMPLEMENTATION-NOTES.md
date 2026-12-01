@@ -38,7 +38,7 @@ the agreement law would not imply.
 
 Record D7 attaches the adversary model to a verifier. The code's `AdversaryModel` is parameterized
 by input and observation types, with an input-indexed adversary class; `OutputJudgement` decodes
-the verdict and witness, and `StatementProblem` packages public context into the statement. The
+the verdict and witness, and a `PromiseRelation` takes the statement type directly. The
 generalization lets the same predicates serve plain and oracle verifiers and other models. A client
 claiming correspondence with the legacy layer must choose the actual verdict and decode the actual
 prover witness. Plain completeness and soundness have classical convenience predicates; oracle
@@ -163,7 +163,7 @@ universes of execution, reductions, oracle verifiers, composition and stage chai
 `OracleBundle : Type 1`, with its query indices, responses and data in `Type`, and removed the
 adapters that changed a query or response universe. That also retired the full-log limit below.
 Step 5 removed the universe parameters of the vocabulary: `OracleInterface` has its message,
-queries and responses in `Type`, and `ClaimFamily`, `Problem`, `Relation`, the positions, the
+queries and responses in `Type`, and `Relation`, `PromiseRelation`, the positions, the
 signatures and the protocols have none. Protocol leaves are `Unit`. Steps 6 and 7 removed the remaining
 pins in tests and clients and added the CI check `lake exe universe-rule`. The rest of this entry
 describes the current code. [`universe-policy.md`](../interaction-layer/universe-policy.md)
@@ -275,7 +275,8 @@ targets `outputs p`; `OracleVerifier.Output T outputs p := T p × (outputs p).Da
 claim of a run. In an append the composite's output at a path of `s₁.append s₂` is the suffix's
 output at the split path (`splitFamily` for statements, `OracleVerifier.splitOutputs` for
 bundles), so composed decisions return the suffix's output without a cast. `Outcome` takes the indexed family, and the security
-definitions take output problems over the path context (`PathProblem s T`), with acceptance
+definitions take output promise relations over the path context
+(`PromiseRelation.Family (Path s) T`), with acceptance
 predicates typed at the transcript's path (`validAcceptance impl stmt tr (event : T p → Prop)`).
 Constant families `fun _ => T` recover every earlier user; the legacy embedding and the sumcheck
 core use them, so their statements are unchanged. Record D6 is updated accordingly, and
@@ -995,3 +996,40 @@ family's interpreter. No attribute command changes another declaration's transpa
 **Disposition.** No ledger row changes status. P1 still permits challenge distributions that
 depend on earlier public moves and confines bundle queries to the final decision. P2 still
 prevents challenges and oracle messages from selecting shape. No statement or premise changes.
+
+## 27. Reduction composition and its completeness
+
+**Record.** D5 defines the composed verifier and states that security of composition is proved
+on the end-decided program, without assuming that decision queries commute with the suffix run.
+
+**Code.** `Reduction.append` and `OracleReduction.append` in
+[`Composition/Reduction.lean`](../../../ArkLib/Interactive/Composition/Reduction.lean) pair the
+composed verifier with `Prover.append`. The prefix prover hands over a statement, or a statement
+with its oracle data, and a witness whose type may depend on it. The composed prover casts the
+suffix prover's output to the split transcript (`splitOut.ofAppend`). The run laws
+`Reduction.append_runOutcome`, `OracleReduction.append_runOutcome` and
+`OracleReduction.append_runOutcome_eq_onAccept` are equalities of open oracle programs.
+
+[`Security/Composition/Completeness.lean`](../../../ArkLib/Interactive/Security/Composition/Completeness.lean)
+proves `Reduction.append_completeness` and `OracleReduction.append_completeness` with error
+`ε₁ + ε₂`. Both take two premises.
+
+- `hglue` says that on an honest prefix outcome the intermediate witness read from it converts
+  back to the handed-over witness. Without it, the suffix's completeness speaks about a different
+  suffix prover from the one in the composed run.
+- `hreorder` says that the experiment over the composed run has the same law as the experiment
+  over the boundary-decided run (`Reduction.appendBoundaryRun`,
+  `OracleReduction.appendBoundaryRun`). A counter oracle shows that the premise is needed. Let
+  the prefix verifier accept only when the counter reads 0, and let the suffix prover query the
+  counter once. Then the honest prefix decision rejects in the composed run. The `_of_pure`
+  corollaries discharge `hreorder` for a prefix decision without ambient queries, and the
+  `_of_stateless` corollaries for a stateless ambient implementation.
+
+The oracle theorem needs no premise on the output-map certificate. On an accepted run the
+certificate's output data equals the suffix output data (`OracleVerifier.append_outputOn`). The
+composed run therefore equals a run that outputs the suffix output data
+(`OracleReduction.append_runOutcome_eq_onAccept`).
+
+**Disposition.** Premise-required: `hreorder`, discharged in the two cases above.
+`ArkLibTest/Interactive/Reduction/AppendCompleteness.lean` composes two perfectly complete stages
+whose middle witness type depends on the middle statement.

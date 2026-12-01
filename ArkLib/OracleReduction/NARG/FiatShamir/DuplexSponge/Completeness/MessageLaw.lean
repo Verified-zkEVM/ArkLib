@@ -6,7 +6,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Security.Proofs.Execution
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ReferenceExecution
 public import VCVio.OracleComp.EvalDist.DiscreteTVDistBind
 public import VCVio.EvalDist.EvalDistEq
 
@@ -15,6 +15,18 @@ public import VCVio.EvalDist.EvalDistEq
 
 The comparison interprets ambient queries without shared mutable state and public sponge
 queries with a fixed realization. It compares message distributions, not oracle-query traces.
+
+## Main definitions
+
+* `DuplexSpongeFS.ProofExecution.remainingProverMessages` runs the reference continuation from a
+  given prefix and returns the completed prover message tuple.
+
+## Main results
+
+* `DuplexSpongeFS.ProofExecution.run_then_remainingProverMessages` splits the reference runner into
+  a prefix and continuation as an equality of oracle computations.
+* `DuplexSpongeFS.ProofExecution.proof_prover_messages` equates the salted payload probabilities for
+  the optimized and reference provers with the same salt sampler.
 -/
 
 @[expose] public section
@@ -42,7 +54,7 @@ def remainingProverMessages (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
   Fin.reverseInduction
     (last := fun messages _sponge _lastPrvState => pure messages)
     (cast := fun j next messages sponge prvState => do
-      let result ← P.referenceRoundDSFS j (pure (messages, sponge, prvState))
+      let result ← referenceRoundDSFS P j (pure (messages, sponge, prvState))
       next result.1 result.2.1 result.2.2) i
 
 omit [SpongeSize U] in
@@ -57,7 +69,7 @@ private theorem remainingProverMessages_step (P : Prover oSpec StmtIn WitIn Bool
     (j : Fin n) (messages : pSpec.MessagesUpTo j.castSucc)
     (sponge : CanonicalDuplexSponge U) (state : P.PrvState j.castSucc) :
     remainingProverMessages P j.castSucc messages sponge state = (do
-      let result ← P.referenceRoundDSFS j (pure (messages, sponge, state))
+      let result ← referenceRoundDSFS P j (pure (messages, sponge, state))
       remainingProverMessages P j.succ result.1 result.2.1 result.2.2) := by
   simp only [remainingProverMessages, Fin.reverseInduction_castSucc]
 
@@ -86,7 +98,7 @@ theorem remainingProverMessages_done (P : Prover oSpec StmtIn WitIn Bool Unit pS
       simp only [Fin.val_castSucc, Fin.val_succ] at *
       omega
     rw [remainingProverMessages_step]
-    simp only [Prover.referenceRoundDSFS, pure_bind]
+    simp only [referenceRoundDSFS, pure_bind]
     split
     · rename_i hp
       cases hd.symm.trans hp
@@ -134,7 +146,7 @@ theorem remainingProverMessages_sponge_irrel (P : Prover oSpec StmtIn WitIn Bool
         remainingProverMessages_done P a f _ _ _ _ hdone]
     | P_to_V =>
       rw [remainingProverMessages_step, remainingProverMessages_step]
-      simp only [Prover.referenceRoundDSFS, pure_bind]
+      simp only [referenceRoundDSFS, pure_bind]
       split
       · by_cases ha : HasLaterVerifierMessage pSpec j
         · simp only [ha, ↓reduceIte, simulateQ_bind, ScheduledExecution.interp_forward,
@@ -162,7 +174,7 @@ private theorem remainingProverMessages_proverMessage
         else pure sponge
       remainingProverMessages P j.succ (messages.concat hd message) sponge nextState) := by
   rw [remainingProverMessages_step]
-  simp only [Prover.referenceRoundDSFS, pure_bind]
+  simp only [referenceRoundDSFS, pure_bind]
   split
   · split <;> simp_all only [bind_assoc, pure_bind]
   · rename_i hv
@@ -177,7 +189,7 @@ private theorem remainingMessages_verifierMessage (P : Prover oSpec StmtIn WitIn
       remainingProverMessages P j.succ (messages.extend hd) sponge
         (receive ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize verifierMessage))) := by
   rw [remainingProverMessages_step]
-  simp only [Prover.referenceRoundDSFS, pure_bind]
+  simp only [referenceRoundDSFS, pure_bind]
   split
   · rename_i hp
     cases hd.symm.trans hp
@@ -276,16 +288,16 @@ theorem run_then_remainingProverMessages (P : Prover oSpec StmtIn WitIn Bool Uni
     {δ : ℕ} (salt : Vector U δ) (stmt : StmtIn) (initialPrvState : P.PrvState 0)
     (i : Fin (n + 1)) :
     (do
-      let result ← P.referenceRunDSFSSalted salt i stmt initialPrvState
+      let result ← referenceRunDSFSSalted P salt i stmt initialPrvState
       remainingProverMessages P i result.1 result.2.1 result.2.2) = (do
-      let result ← P.referenceRunDSFSSalted salt (Fin.last n) stmt initialPrvState
+      let result ← referenceRunDSFSSalted P salt (Fin.last n) stmt initialPrvState
       pure result.1) := by
   induction i using Fin.reverseInduction with
   | last => simp only [remainingProverMessages, Fin.reverseInduction_last]
   | cast j ih =>
     rw [← ih]
-    simp only [Prover.referenceRunDSFSSalted, Fin.induction_succ, remainingProverMessages_step,
-      Prover.referenceRoundDSFS, bind_assoc, pure_bind]
+    simp only [referenceRunDSFSSalted, Fin.induction_succ, remainingProverMessages_step,
+      referenceRoundDSFS, bind_assoc, pure_bind]
 
 /-- Message probabilities for the actual salted prover agree with the original full runner. -/
 theorem proof_prover_messages (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
@@ -299,7 +311,7 @@ theorem proof_prover_messages (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
         pure result.1))}[event x] =
     Pr{let x ← (simulateQ (ScheduledExecution.interp a f) (do
         let salt ← sampleSalt
-        let result ← P.referenceRunDSFSSalted salt (Fin.last n) stmt (P.input (stmt, wit))
+        let result ← referenceRunDSFSSalted P salt (Fin.last n) stmt (P.input (stmt, wit))
         pure (salt, result.1)))}[event x] := by
   simp only [Prover.duplexSpongeFiatShamir, Prover.generateDSFSPayload,
     bind_assoc, pure_bind, simulateQ_bind, simulateQ_pure,
@@ -312,13 +324,13 @@ theorem proof_prover_messages (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
   intro salt
   have hr := run_then_remainingProverMessages (U := U) P salt stmt (P.input (stmt, wit)) 0
   change _ = (do
-    let result ← P.referenceRunDSFSSalted salt (Fin.last n) stmt (P.input (stmt, wit))
+    let result ← referenceRunDSFSSalted P salt (Fin.last n) stmt (P.input (stmt, wit))
     pure result.1.toMessages) at hr
   have hr' := congrArg (fun program =>
     Pr{let messages ← simulateQ (ScheduledExecution.interp a f) program}[event (salt, messages)]) hr
   simp only [simulateQ_bind, simulateQ_map, prEvent_norm] at hr'
   rw [← hr']
-  simp only [Prover.referenceRunDSFSSalted, Fin.induction_zero, bind_assoc, pure_bind,
+  simp only [referenceRunDSFSSalted, Fin.induction_zero, bind_assoc, pure_bind,
     simulateQ_bind, simulateQ_pure, ScheduledExecution.interp_start, pure_bind]
   apply prEvent_bind_congr_observed
   intro sponge

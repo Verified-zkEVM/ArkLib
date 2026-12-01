@@ -247,7 +247,7 @@ def sentOracleMessageMap : {s : OracleProtocol} → {h k : PartialTranscript ora
   | s, _, _, .empty _ => by
     cases s <;> exact
       { f := fun _ => ()
-        impl := fun r => Empty.elim r
+        impl := ⟨fun r => Empty.elim r⟩
         law := fun _ r => Empty.elim r }
   | _, _, _, @Le.cons (.message _) next x h k tail =>
     sentOracleMessageMap (s := next x) (h := h) (k := k) tail

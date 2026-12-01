@@ -17,6 +17,24 @@ after the last verifier step. For proofs, an auxiliary observation reconstructs 
 sponge state, allowing the existing verifier reconstruction invariant to be reused. This
 observation is not executed by the prover or its output phase. Equalities hold after interpreting
 fixed public sponge functions, not as raw oracle traces.
+
+## Main definitions
+
+* `Prover.withTranscript` adds a record of the exchanged messages to the prover's private state.
+* `DuplexSpongeFS.ProofExecution.referenceRunDSFSSalted` runs a salted reference prefix.
+* `DuplexSpongeFS.ScheduledExecution.reconstructedRun` observes a proof-only reconstruction of the
+  sponge.
+* `runForwardVerifierWide` widens the verifier's forward-only sponge interface for use in games with
+  both permutation directions.
+
+## Main results
+
+* `Prover.withTranscript_runToRound` identifies the recorded transcript with the interactive
+  executor's transcript at every prefix.
+* `DuplexSpongeFS.ScheduledExecution.reconstructedRun_succ` gives the reconstructed step law after
+  interpreting fixed public sponge answers.
+* `Verifier.duplexSpongeFiatShamir_verify` identifies compiled verification with the widened
+  forward-only computation.
 -/
 
 @[expose] public section
@@ -68,7 +86,7 @@ end Prover
 
 open scoped DuplexSpongeFS
 
-section ReferenceExecution
+namespace DuplexSpongeFS.ProofExecution
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut U : Type} [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
@@ -76,7 +94,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
 /-- Execute one protocol step. Every verifier message is derived and delivered to the
 prover. A prover message is absorbed exactly when a later verifier step exists. These rules
 preserve the original private-state transitions for arbitrary protocol schedules. -/
-def Prover.referenceRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
+def referenceRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
     (previousRound : OracleComp (oSpec + duplexSpongeOracle StmtIn U)
       (pSpec.MessagesUpTo j.castSucc × CanonicalDuplexSponge U × P.PrvState j.castSucc)) :
     OracleComp (oSpec + duplexSpongeOracle StmtIn U)
@@ -97,8 +115,9 @@ def Prover.referenceRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpe
       receiveChallenge ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize verifierMessage))
 
 /-- Run the salted DSFS prover through a protocol prefix using schedule-directed guards. -/
-def Prover.referenceRunDSFSSalted {δ : Nat} (salt : Vector U δ) (i : Fin (n + 1)) (stmt : StmtIn)
-    (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (initialPrvState : P.PrvState 0) :
+def referenceRunDSFSSalted (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    {δ : Nat} (salt : Vector U δ) (i : Fin (n + 1)) (stmt : StmtIn)
+    (initialPrvState : P.PrvState 0) :
     OracleComp (oSpec + duplexSpongeOracle StmtIn U)
       (pSpec.MessagesUpTo i × CanonicalDuplexSponge U × P.PrvState i) :=
   Fin.induction
@@ -106,9 +125,11 @@ def Prover.referenceRunDSFSSalted {δ : Nat} (salt : Vector U δ) (i : Fin (n + 
       let initialSponge : CanonicalDuplexSponge U ← liftM (DuplexSponge.start stmt)
       let sponge ← initialSponge.absorb salt.toList
       return (default, sponge, initialPrvState))
-    (succ := Prover.referenceRoundDSFS P) i
+    (succ := referenceRoundDSFS P) i
 
-end ReferenceExecution
+end DuplexSpongeFS.ProofExecution
+
+open DuplexSpongeFS.ProofExecution (referenceRoundDSFS referenceRunDSFSSalted)
 
 namespace DuplexSpongeFS.ScheduledExecution
 
@@ -137,7 +158,7 @@ def reconstructedRun (P : Prover o SI WI SO WO p) {δ : Nat}
     (salt : Vector U δ) (i : Fin (n + 1)) (stmt : SI) (initialPrvState : P.PrvState 0) :
     OracleComp (o + duplexSpongeOracle SI U)
       (p.MessagesUpTo i × CanonicalDuplexSponge U × P.PrvState i) := do
-  let runResult ← P.referenceRunDSFSSalted salt i stmt initialPrvState
+  let runResult ← referenceRunDSFSSalted P salt i stmt initialPrvState
   let sponge ← restoreSponge i runResult.1 runResult.2.1
   return (runResult.1, sponge, runResult.2.2)
 
@@ -149,7 +170,7 @@ lemma reconstructedRun_zero (P : Prover o SI WI SO WO p) {δ : Nat}
       let sponge ← liftComp (sponge0.absorb salt.toList)
         (o + duplexSpongeOracle SI U) (h := dsfsForwardPermutationLift)
       return (default, sponge, initialPrvState)) := by
-  simp only [reconstructedRun, Prover.referenceRunDSFSSalted, Fin.induction_zero,
+  simp only [reconstructedRun, referenceRunDSFSSalted, Fin.induction_zero,
     restoreSponge, monadLift_pure, bind_assoc, pure_bind]
   rfl
 
@@ -239,7 +260,7 @@ local notation "Target" => m
 def interp (a : QueryImpl o Target)
     (f : QueryImpl (duplexSpongeOracle SI U) Id) :
     QueryImpl (o + duplexSpongeOracle SI U) Target :=
-  a + (fun q => pure (f q) : QueryImpl (duplexSpongeOracle SI U) Target)
+  a + (⟨fun q => pure (f q)⟩ : QueryImpl (duplexSpongeOracle SI U) Target)
 
 /-- Ambient computations retain their handler under the combined interpreter. -/
 lemma interp_liftComp_left (a : QueryImpl o Target)
@@ -250,14 +271,18 @@ lemma interp_liftComp_left (a : QueryImpl o Target)
   QueryImpl.simulateQ_add_liftComp_left _ _ _
 
 /-- Initialization is deterministic once the public hash function is fixed. -/
-lemma interp_start (a : QueryImpl o ProbComp)
+lemma interp_start (a : QueryImpl o Target)
     (f : QueryImpl (duplexSpongeOracle SI U) Id) (stmt : SI) :
     simulateQ (interp a f)
       (liftM (DuplexSponge.start stmt) :
         OracleComp (o + duplexSpongeOracle SI U) (CanonicalDuplexSponge U)) =
-      pure (evalWithAnswerFn (fun q => f (.inl q)) (DuplexSponge.start stmt)) := by
+      pure (evalWithAnswerFn ⟨fun q => f (.inl q)⟩ (DuplexSponge.start stmt)) := by
   simp only [DuplexSponge.start, monadLift_bind, monadLift_pure, simulateQ_bind,
     simulateQ_pure, evalWithAnswerFn_bind, evalWithAnswerFn_pure]
+  change (simulateQ (interp a f) ((o + duplexSpongeOracle SI U).query (.inr (.inl stmt))) >>= _) = _
+  rw [simulateQ_spec_query]
+  change ((pure (f (.inl stmt)) : Target _) >>= _) = _
+  rw [pure_bind]
   rfl
 
 /-- Fixed public permutation queries evaluate deterministically under `interp`. -/
@@ -266,7 +291,7 @@ lemma interp_forward (a : QueryImpl o Target)
     {α : Type} (oa : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) α) :
     simulateQ (interp a f)
       (liftM oa : OracleComp (o + duplexSpongeOracle SI U) α) =
-    pure (evalWithAnswerFn (fun q => f (.inr (.inl q))) oa) := by
+    pure (evalWithAnswerFn ⟨fun q => f (.inr (.inl q))⟩ oa) := by
   change simulateQ (interp a f)
     (liftComp oa (o + duplexSpongeOracle SI U) (h := dsfsForwardPermutationLift)) = _
   induction oa using OracleComp.inductionOn with
@@ -312,11 +337,11 @@ private lemma reconstruct_processRound (a : QueryImpl o Target)
           (o + duplexSpongeOracle SI U) (h := dsfsForwardPermutationLift)
         return ⟨messages.concat hDir msg, newSponge, nextPrvState⟩) =
     simulateQ (interp a f) (do
-      let runResult ← Prover.referenceRoundDSFS P j previousRound
+      let runResult ← referenceRoundDSFS P j previousRound
       let sponge ← liftComp (restoreSponge j.succ runResult.1 runResult.2.1)
         (o + duplexSpongeOracle SI U) (h := dsfsForwardPermutationLift)
       return (runResult.1, sponge, runResult.2.2)) := by
-  simp only [Prover.referenceRoundDSFS, liftComp_eq_liftM,
+  simp only [referenceRoundDSFS, liftComp_eq_liftM,
     simulateQ_bind, bind_assoc, pure_bind, interp_forward]
   apply bind_congr
   rintro ⟨messages, sponge, prvState⟩
@@ -366,8 +391,8 @@ lemma reconstructedRun_succ (a : QueryImpl o Target)
           (o + duplexSpongeOracle SI U) (h := dsfsForwardPermutationLift)
         return ⟨messages.concat hDir msg, newSponge, nextPrvState⟩) := by
   have h := (reconstruct_processRound a f P i
-    (P.referenceRunDSFSSalted salt i.castSucc stmt initialPrvState)).symm
-  simp only [reconstructedRun, Prover.referenceRunDSFSSalted, Fin.induction_succ] at h ⊢
+    (referenceRunDSFSSalted P salt i.castSucc stmt initialPrvState)).symm
+  simp only [reconstructedRun, referenceRunDSFSSalted, Fin.induction_succ] at h ⊢
   convert h using 1
   simp only [simulateQ_bind]
   apply bind_congr
@@ -418,14 +443,10 @@ theorem liftComp_dsfsForwardToFullLift {α : Type}
       liftComp oa (oSpec + duplexSpongeOracle StmtIn U) :=
   liftComp_inst_irrel (fun t => by rcases t with t | t | t <;> rfl) oa
 
-/-- **[CO25, Construction 4.4]** Run the narrow-spec salted forward verifier `𝒱^{h,p}`
+/-- **[CO25, Construction 4.3]** Run the narrow-spec salted forward verifier `𝒱^{h,p}`
 (`V.duplexSpongeFiatShamirForward δ`) on
 `(stmtIn, nargString : DSFSTypedNARGString pSpec U δ)`, then `liftComp` the resulting computation
 up to the wide spec `oSpec + duplexSpongeOracle StmtIn U`.
-
-Shared by:
-- `dsfsGame` / `hybridGame` (KeyLemma.lean — `Hyb_0` through `Hyb_3` skeleton);
-- `abortableTraceDist` (BadEvents.lean — §5.6).
 
 Encodes [CO25, Figure 4, line 3] at the type level: the narrow input spec
 `oSpec + duplexSpongeForwardOracle StmtIn U` exposes only `(h, p)`, while the wide output spec

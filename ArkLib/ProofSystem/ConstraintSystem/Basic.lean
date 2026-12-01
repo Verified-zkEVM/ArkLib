@@ -27,14 +27,15 @@ The goals are:
 
 ## Design notes
 
-- A constraint system bundles a promise-free `Interactive.Oracle.Problem`, using
-  `Interactive.Oracle.Relation` to require universally true admissibility.
-- The public context is `Index`; its claim is `Stmt i × OStmt i`. The two components
+- A constraint system bundles one `Interactive.Oracle.Relation` per index. A relation has no
+  promise on statements. `toPromiseRelation` gives it the trivial promise for the security
+  definitions.
+- The index is `Index`; at index `i` the statement is `Stmt i × OStmt i`. The two components
   distinguish in-the-clear data from committed/oracle data. Use `PUnit` for an absent
   oracle component, or a dependent function type for multiple oracle slots.
-- Witnesses belong to the underlying `Problem` and may depend on the entire claim.
-  `satisfies` abbreviates `Problem.rel`, and satisfiability is `Problem.language` for
-  the full claim, including the fixed oracle data.
+- Witnesses belong to the underlying `Relation` and may depend on the entire statement.
+  `satisfies` abbreviates `Relation.rel`, and satisfiability is `Relation.language` for
+  the full statement, including the fixed oracle data.
 - Morphisms are one-way (completeness-preserving). Soundness-reflecting variants
   (extractors, embeddings, isos) are future work.
 -/
@@ -43,31 +44,32 @@ The goals are:
 
 open Interactive.Oracle
 
-/-- A promise-free problem with public contexts and claims split into clear and oracle data. -/
+/-- An indexed relation whose statements are split into clear and oracle data. -/
 structure ConstraintSystem : Type 1 where
   /-- Public context parametrising the family (sizes, shape parameters, etc.). -/
   Index : Type
-  /-- In-the-clear component of each claim. -/
+  /-- In-the-clear component of each statement. -/
   Stmt : Index → Type
-  /-- Oracle component of each claim; use `PUnit` when absent. -/
+  /-- Oracle component of each statement; use `PUnit` when absent. -/
   OStmt : Index → Type
-  /-- The underlying promise-free problem on pairs of statement components. -/
-  toRelation : Relation ⟨fun i => Stmt i × OStmt i⟩
+  /-- The underlying relation at each index, on pairs of statement components. -/
+  toRelation : (i : Index) → Relation (Stmt i × OStmt i)
 
 namespace ConstraintSystem
 
 variable (C : ConstraintSystem)
 
-/-- The underlying problem, whose admissibility is universally true. -/
-abbrev toProblem := C.toRelation.val
+/-- The underlying relation with the trivial promise, as the security definitions take it. -/
+abbrev toPromiseRelation (i : C.Index) : PromiseRelation (C.Stmt i × C.OStmt i) :=
+  (C.toRelation i).toPromiseRelation
 
-/-- The underlying problem's witness family, specialized to the split claim. -/
+/-- The underlying relation's witness family, specialized to the split statement. -/
 abbrev Wit (i : C.Index) (s : C.Stmt i) (o : C.OStmt i) :=
-  C.toProblem.Witness i (s, o)
+  (C.toRelation i).Witness (s, o)
 
-/-- The underlying problem's relation, with the claim components supplied separately. -/
+/-- The underlying relation, with the statement components supplied separately. -/
 abbrev satisfies (i : C.Index) (s : C.Stmt i) (o : C.OStmt i) (w : C.Wit i s o) : Prop :=
-  C.toProblem.rel i (s, o) w
+  (C.toRelation i).rel (s, o) w
 
 /-- Build a constraint system from a plain indexed relation (no oracle statement slot). -/
 def ofRelation
@@ -76,7 +78,7 @@ def ofRelation
   Index := Idx
   Stmt := S
   OStmt := fun _ => PUnit
-  toRelation := Relation.ofPredicate (fun i _ => W i) (fun i c w => rel i c.1 w)
+  toRelation i := { Witness := fun _ => W i, rel := fun c w => rel i c.1 w }
 
 /-- Build a witness-free constraint system over the public and oracle statement components. -/
 def ofWitnessFree
@@ -85,7 +87,7 @@ def ofWitnessFree
   Index := Idx
   Stmt := S
   OStmt := O
-  toRelation := Relation.ofPredicate (fun _ _ => PUnit) (fun i c _ => rel i c.1 c.2)
+  toRelation i := { Witness := fun _ => PUnit, rel := fun c _ => rel i c.1 c.2 }
 
 end ConstraintSystem
 
@@ -123,7 +125,7 @@ structure Hom (C D : ConstraintSystem) where
     as well, which is needed e.g. when the index encodes a global shape and the statement
     fixes public inputs before committed data is computed. -/
   oStmt : (i : C.Index) → (s : C.Stmt i) → C.OStmt i → D.OStmt (index i)
-  /-- Map on claim-dependent witnesses, using both input statement components. -/
+  /-- Map on statement-dependent witnesses, using both input statement components. -/
   wit : (i : C.Index) → (s : C.Stmt i) → (o : C.OStmt i) →
     C.Wit i s o → D.Wit (index i) (stmt i s) (oStmt i s o)
   /-- Preservation property: valid instances map to valid instances. -/
@@ -161,10 +163,10 @@ theorem comp_assoc (h : Hom E F) (g : Hom D E) (f : Hom C D) :
 
 end Hom
 
-/-- Morphisms preserve membership in the underlying problem's language. -/
+/-- Morphisms preserve membership in the underlying relation's language. -/
 theorem Hom.isSatisfiable_map {C D : ConstraintSystem} (f : Hom C D)
-    {i : C.Index} {s : C.Stmt i} {o : C.OStmt i} (hs : C.toProblem.language i (s, o)) :
-    D.toProblem.language (f.index i) (f.stmt i s, f.oStmt i s o) := by
+    {i : C.Index} {s : C.Stmt i} {o : C.OStmt i} (hs : (C.toRelation i).language (s, o)) :
+    (D.toRelation (f.index i)).language (f.stmt i s, f.oStmt i s o) := by
   obtain ⟨w, h⟩ := hs
   exact ⟨f.wit i s o w, f.preserves i s o w h⟩
 
@@ -193,7 +195,7 @@ contract to the underlying satisfiability relation. -/
 structure BehavioralContract (C : ConstraintSystem) (i : C.Index) where
   /-- Precondition on the in-the-clear statement under which the contract applies. -/
   Assumptions : C.Stmt i → Prop
-  /-- High-level specification relating the full claim and its witness. -/
+  /-- High-level specification relating the full statement and its witness. -/
   Spec : (s : C.Stmt i) → (o : C.OStmt i) → C.Wit i s o → Prop
   /-- Soundness: if the assumptions hold and the underlying constraints are satisfied,
     the spec holds for the recovered witness. -/
@@ -209,7 +211,7 @@ variable {C : ConstraintSystem} {i : C.Index} (B : BehavioralContract C i)
 /-- Under the assumptions, the constraint system is satisfiable at `i` for every statement.
 This is the most immediately useful corollary of `completeness`. -/
 theorem isSatisfiable_of_assumptions {s : C.Stmt i} (hs : B.Assumptions s) :
-    ∃ o, C.toProblem.language i (s, o) := by
+    ∃ o, (C.toRelation i).language (s, o) := by
   obtain ⟨o, w, hsat, _⟩ := B.completeness s hs
   exact ⟨o, w, hsat⟩
 

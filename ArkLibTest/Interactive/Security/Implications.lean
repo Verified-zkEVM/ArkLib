@@ -42,7 +42,7 @@ example {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem S) (output : PathProblem s T)
+    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
     (ε : ChallengeNode plainSig s → ℝ≥0∞)
     (h : V.rbrSoundness impl input output draw ε) :
@@ -56,7 +56,7 @@ example {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem S) (output : PathProblem s T)
+    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k)
     (h : V.rbrSoundness impl input output draw fun _ => e) :
@@ -70,8 +70,8 @@ example {ι σ : Type} {I : Type} {S : Type}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem (S × (∀ i, A i)))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × (∀ i, A i)))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (ε : ChallengeNode oracleSig s → ℝ≥0∞)
     (h : V.rbrSoundness impl input output draw ε) :
@@ -87,8 +87,8 @@ example {ι σ : Type} {I : Type} {S : Type}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem (S × (∀ i, A i)))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × (∀ i, A i)))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn oracleSig s path).card ≤ k)
     (h : V.rbrSoundness impl input output draw fun _ => e) :
@@ -103,8 +103,8 @@ example {ι σ : Type} {S : Type}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (ε : ChallengeNode oracleSig s → ℝ≥0∞)
     (h : V.rbrSoundness impl input output draw ε) :
@@ -119,8 +119,8 @@ example {ι σ : Type} {I : Type} {S : Type}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem (S × (∀ i, A i)))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × (∀ i, A i)))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (ε : ℝ≥0∞) :
     V.soundness init impl draw input output ε ↔
       ∀ Out : Transcript oracleSig s → Type,
@@ -240,7 +240,7 @@ theorem coin_card (path : Path SecurityTests.coin) :
   rfl
 
 example (init : ProbComp Nat) :
-    coinVerifier.soundness init tick draw boolProblem anyOutput (1 / 2) := by
+    coinVerifier.soundness init tick draw boolRelation anyOutput (1 / 2) := by
   simpa only [one_nsmul] using
     Verifier.soundness_of_rbrSoundness_uniform (init := init) coin_rbrSoundness
       (fun _ => le_rfl) coin_card
@@ -259,7 +259,8 @@ abbrev twoChallenges : Protocol :=
 def isZero (x : Fin 4) : Bool := x == 0
 
 /-- Each of the two challenges is drawn uniformly from `Fin 4`. -/
-def drawTwo : QueryImpl (challengeSpec plainSig twoChallenges) ProbComp
+def drawTwo : QueryImpl (challengeSpec plainSig twoChallenges) ProbComp where
+  toFun
   | ⟨.inl _, _⟩ => (show ProbComp (Fin 4) from $ᵗ Fin 4)
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => (show ProbComp (Fin 4) from $ᵗ Fin 4)
   | ⟨.inr ⟨_, .inr ⟨_, i⟩⟩, _⟩ => i.elim
@@ -271,16 +272,14 @@ def twoVerifier : Verifier counter twoChallenges Bool (fun _ => Nat) where
     pure (if (stmt || isZero v.val.1 || isZero v.val.2.1) = true then some n else none)
 
 /-- Every natural-number claim at a two-challenge path is valid, with a unit witness. -/
-@[instance_reducible] def twoOutput : PathProblem twoChallenges (fun _ => Nat) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ _ _ := True
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def twoOutput (_ : Path twoChallenges) : PromiseRelation Nat where
+  Witness _ := Unit
+  rel _ _ := True
 
 /-- The two-challenge verifier accepts exactly a true statement or a zero challenge. -/
 theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript plainSig twoChallenges) :
     twoVerifier.validAcceptance tick stmt tr
-      (twoOutput.language tr.path) ↔
+      ((twoOutput tr.path).language) ↔
       (stmt || isZero tr.1 || isZero tr.2.1) = true := by
   rcases tr with ⟨x, y, ⟨⟩⟩
   have key : ∀ st, (simulateQ tick (twoVerifier.decide stmt _
@@ -289,14 +288,14 @@ theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript plainSig 
     fun _ => rfl
   simp only [Verifier.validAcceptance, key, evalDist_pure]
   by_cases hb : (stmt || isZero x || isZero y) = true
-  · simp [hb, Oracle.Problem.language, twoOutput]
+  · simp [hb, Oracle.PromiseRelation.language, Oracle.Relation.language, twoOutput]
   · simp [hb]
 
 /-- The state records whether the statement or a challenge drawn so far makes acceptance
 certain. -/
-def twoState : StateFunction plainSig twoChallenges Bool (boolProblem.admissible ())
-    (boolProblem.language ()) (fun stmt tr => twoVerifier.validAcceptance tick stmt tr
-      (twoOutput.language tr.path)) where
+def twoState : StateFunction plainSig twoChallenges Bool (boolRelation.admissible)
+    (boolRelation.language) (fun stmt tr => twoVerifier.validAcceptance tick stmt tr
+      ((twoOutput tr.path).language)) where
   toFun {_} sp history stmt := match sp, history with
     | .root _, _ => stmt = true
     | .down _ (.root _), history => (stmt || isZero history.1.1) = true
@@ -327,7 +326,7 @@ theorem uniform_zero : 𝒟[($ᵗ Fin 4 : ProbComp (Fin 4))] {0} = 1 / 4 := by
 
 /-- The two-challenge verifier is round-by-round sound with error one quarter at each node. -/
 theorem two_rbrSoundness :
-    twoVerifier.rbrSoundness tick boolProblem twoOutput drawTwo (fun _ => 1 / 4) := by
+    twoVerifier.rbrSoundness tick boolRelation twoOutput drawTwo (fun _ => 1 / 4) := by
   refine ⟨twoState, ?_⟩
   intro stmt _ _ a next sp h history
   cases sp with
@@ -363,7 +362,7 @@ theorem two_card (path : Path twoChallenges) :
   rfl
 
 example (init : ProbComp Nat) :
-    twoVerifier.soundness init tick drawTwo boolProblem twoOutput (2 • (1 / 4)) :=
+    twoVerifier.soundness init tick drawTwo boolRelation twoOutput (2 • (1 / 4)) :=
   Verifier.soundness_of_rbrSoundness_uniform two_rbrSoundness (fun _ => le_rfl) two_card
 
 -- Disposition S1/S2: the path bound recovers arbitrary finite rank-indexed sums.
@@ -406,7 +405,8 @@ theorem execution : runPrefixChallenges plainSig protocol prover draws =
   rfl
 
 /-- The ambient service answers with a uniform bit. -/
-def uniformBit : QueryImpl ambient ProbComp := fun _ => $ᵗ Bool
+def uniformBit : QueryImpl ambient ProbComp where
+  toFun _ := $ᵗ Bool
 
 /-- Whether two challenges are equal. -/
 def same (x y : Bool) : Bool := x == y
@@ -520,10 +520,11 @@ example {α : Type} (author : OptionT ProbComp α) {Result : α → Type}
 /-! ### A handler with missing probability mass -/
 
 /-- Each ambient call succeeds with probability one half, independently of the challenge. -/
-def optionalAmbient : QueryImpl counter (OptionT ProbComp) := fun _ =>
-  OptionT.mk do
-    let b ← ($ᵗ Bool : ProbComp Bool)
-    pure (if b then some 0 else none)
+def optionalAmbient : QueryImpl counter (OptionT ProbComp) where
+  toFun _ :=
+    OptionT.mk do
+      let b ← ($ᵗ Bool : ProbComp Bool)
+      pure (if b then some 0 else none)
 
 /-- Generic implication allows a target monad whose result universe is above its data. -/
 example {m : Type → Type 1} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
@@ -532,10 +533,10 @@ example {m : Type → Type 1} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
     {T : Path s → Type}
     (V : Verifier ambient s S T) (H : QueryImpl (ambient + challengeSpec plainSig s) m)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
-    (input : StatementProblem S) (output : PathProblem s T)
+    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (ε : ChallengeNode plainSig s → ℝ≥0∞) (fresh : FreshChallenges H draw)
-    (h : rbrSoundness plainSig s (input.admissible ()) (input.language ())
-      (V.validAcceptanceWith (fun q => H (.inl q)) (output.language)) draw ε) :
+    (h : rbrSoundness plainSig s (input.admissible) (input.language)
+      (V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ (fun p => (output p).language)) draw ε) :
     V.soundnessWith H input output (∑' c, ε c) :=
   Verifier.soundnessWith_of_rbrSoundness_tsum fresh h
 
@@ -557,9 +558,9 @@ def optionalVerifier : Verifier counter coin Bool (fun _ => Nat) where
 
 /-- The optional verifier has the same acceptance condition as the counter verifier. -/
 theorem optionalAcceptance (stmt : Bool) (tr : Transcript plainSig coin) :
-    optionalVerifier.validAcceptanceWith optionalAmbient anyOutput.language stmt tr ↔
+    optionalVerifier.validAcceptanceWith optionalAmbient (fun p => (anyOutput p).language) stmt tr ↔
       coinVerifier.validAcceptance tick stmt tr
-        (anyOutput.language tr.path) := by
+        ((anyOutput tr.path).language) := by
   classical
   rw [validAcceptance_iff (fun _ => ⟨(), trivial⟩)]
   rcases tr with ⟨x, ⟨⟩⟩
@@ -567,12 +568,13 @@ theorem optionalAcceptance (stmt : Bool) (tr : Transcript plainSig coin) :
       (toPlainView coin ⟨x, ⟨⟩⟩)).run =
         (pure (if (stmt || x) = true then some 0 else none) : OptionT ProbComp (Option Nat)) := rfl
   rw [Verifier.validAcceptanceWith, Verifier.validAcceptanceUsing, key, prEvent_pure]
-  cases stmt <;> cases x <;> simp [Oracle.Problem.language, anyOutput]
+  cases stmt <;> cases x <;>
+    simp [Oracle.PromiseRelation.language, Oracle.Relation.language, anyOutput]
 
 /-- The one-challenge certificate applies to the optional handler without a state encoding. -/
 theorem optional_rbrSoundness :
-    rbrSoundness plainSig coin (boolProblem.admissible ()) (boolProblem.language ())
-      (optionalVerifier.validAcceptanceWith optionalAmbient anyOutput.language) draw
+    rbrSoundness plainSig coin (boolRelation.admissible) (boolRelation.language)
+      (optionalVerifier.validAcceptanceWith optionalAmbient (fun p => (anyOutput p).language)) draw
       (fun _ => 1 / 2) := by
   obtain ⟨F, hF⟩ := coin_rbrSoundness
   refine ⟨{ toFun := F.toFun, root := F.root, send := F.send, leaf := ?_ }, hF⟩
@@ -581,7 +583,7 @@ theorem optional_rbrSoundness :
 
 /-- Generic soundness applies in `OptionT ProbComp`, where ambient queries lose mass. -/
 theorem optional_soundness :
-    optionalVerifier.soundnessWith optionalHandler boolProblem anyOutput (1 / 2) := by
+    optionalVerifier.soundnessWith optionalHandler boolRelation anyOutput (1 / 2) := by
   simpa only [one_nsmul] using
     Verifier.soundnessWith_of_rbrSoundness_uniform optionalHandler_fresh optional_rbrSoundness
       (fun _ => le_rfl) coin_card
@@ -600,7 +602,7 @@ theorem optional_counting_run (stmt : Bool) :
 /-- `optional_soundness` bounds the acceptance probability of that run on a false statement. -/
 theorem optional_counting_bound :
     Pr{let obs ← simulateQ optionalHandler (optionalVerifier.run false countingProver)}[
-      ∃ t, obs.2.2 = some t ∧ anyOutput.language (Transcript.path obs.1) t] ≤ 1 / 2 :=
+      ∃ t, obs.2.2 = some t ∧ (anyOutput (Transcript.path obs.1)).language t] ≤ 1 / 2 :=
   optional_soundness (fun _ => Nat) false trivial (fun ⟨_, h⟩ => Bool.false_ne_true h)
     countingProver
 
@@ -613,11 +615,11 @@ example {ι : Type} {I : Type} {S : Type}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
     (impl : QueryImpl ambient (OptionT ProbComp))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    (input : StatementProblem (S × (∀ i, A i)))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × (∀ i, A i)))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ChallengeNode oracleSig s → ℝ≥0∞)
-    (h : rbrSoundness oracleSig s (input.admissible ()) (input.language ())
-      (V.validAcceptanceWith impl (output.language)) draw ε) :
+    (h : rbrSoundness oracleSig s (input.admissible) (input.language)
+      (V.validAcceptanceWith impl (fun p => (output p).language)) draw ε) :
     V.soundnessWith
       (impl.addLift draw : QueryImpl (ambient + challengeSpec oracleSig s) (OptionT ProbComp))
       input output (∑' c, ε c) := by
@@ -645,7 +647,8 @@ namespace EmptyResponse
 abbrev ambient : OracleSpec Unit := Unit →ₒ Empty
 
 /-- Interpret every service request by failure. -/
-def handler : QueryImpl ambient (OptionT ProbComp) := fun _ => failure
+def handler : QueryImpl ambient (OptionT ProbComp) where
+  toFun _ := failure
 
 /-- One public sender move. -/
 def protocol : Protocol := .liftBind (.message Unit) (fun _ => .pure ⟨⟩)
@@ -666,11 +669,12 @@ theorem interpreted_action : simulateQ handler prover =
   simp [prover, handler, simulateQ_bind]
 
 /-- There are no challenge nodes in the one-message protocol. -/
-def noChallenges : QueryImpl (challengeSpec plainSig protocol) ProbComp := fun c => by
-  rcases c with ⟨node, h⟩
-  rcases node with root | ⟨_, node⟩
-  · cases h
-  · nomatch node
+def noChallenges : QueryImpl (challengeSpec plainSig protocol) ProbComp where
+  toFun c := by
+    rcases c with ⟨node, h⟩
+    rcases node with root | ⟨_, node⟩
+    · cases h
+    · nomatch node
 
 /-- The actual verifier run has no returned outcome, including returned rejection. -/
 theorem run_mass :

@@ -19,7 +19,7 @@ Its encodings are prefix-free: \(\NARGSerializer(t)\mathbin\Vert s=\NARGSerializ
 
 \paragraph{Lean correspondence.}
 The security proofs use the general reduction definitions below. The conversion to a reduction supplies a dummy terminal prover output, which NARG-string generation never executes, and embeds the verifier's Boolean decision without adding oracle queries. After these output conversions, the protocol execution and both transformations agree with their reduction formulations, including oracle queries. The security hypotheses are unchanged.
-\lean{InteractiveProtocol.toReduction_verdict, InteractiveProver.compileFiatShamir_eq_sendMessage, InteractiveVerifier.compileFiatShamir_eq_verify, InteractiveProver.duplexSpongeFiatShamir_sendMessage, InteractiveVerifier.duplexSpongeFiatShamir_verify}
+\lean{InteractiveProtocol.Core.toReduction_verdict, InteractiveProver.compileFiatShamir_eq_sendMessage, InteractiveVerifier.compileFiatShamir_eq_verify, InteractiveProver.duplexSpongeFiatShamir_sendMessage, InteractiveVerifier.duplexSpongeFiatShamir_verify}
 
 In the reduction formulation, the prover computes all prover messages at once, and the verifier reconstructs the verifier messages from oracle queries on the statement and the preceding prover messages.
 
@@ -136,8 +136,7 @@ reconstructs the full protocol transcript:
 
 For verifier-message rounds it queries the Fiat--Shamir oracle of
 \Cref{def:fiat_shamir_spec} with the statement and the prover messages up to that
-point; for prover-message rounds it uses the corresponding prover message. (A salt, when
-present, is carried in the statement.)
+point; for prover-message rounds it uses the corresponding prover message. The salt, when present, is carried in the proof and included in the oracle key.
 
 \begin{definition}[Fiat--Shamir Verifier Transformation]
     \label{def:verifier_fiat_shamir}

@@ -29,6 +29,7 @@ Default checks:
   - ./scripts/test-retiredsweep.sh and lake exe retiredsweep --require-empty
   - ./scripts/test-universe-rule.sh and lake exe universe-rule
   - ./scripts/check-imports.sh
+  - uv run --no-project --python 3.12 python ./scripts/check-kernel-bypass.py
   - ./scripts/test-build-timing-report.sh
   - uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
   - uv run --no-project --python 3.12 python ./scripts/test-pr-checks.py
@@ -162,6 +163,10 @@ done
 echo ""
 echo "# Checking umbrella imports"
 ./scripts/check-imports.sh
+
+echo ""
+echo "# Checking for kernel-check bypasses"
+uv run --no-project --python 3.12 python ./scripts/check-kernel-bypass.py
 
 echo ""
 echo "# Testing build timing report fixtures"

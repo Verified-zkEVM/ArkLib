@@ -45,6 +45,7 @@ first four statuses. The [port table](port-logged-execution.md) explains them.
 | 18 | The full-log runner returns only small bundle-query logs; ambient-log execution supports arbitrary bundle-query universes | retired: under record D2's universe policy, bundle-query indices lie in `Type`, and since step 4 of its migration `runWithLog` accepts every oracle verifier. Before the policy, VCVio had no logging interface that returns large query indices through the small computation monad, and `runWithAmbientLog` and `runWithAmbientQueriesByMove` were the workaround |
 | 26 | Full-prefix knowledge composition with independent witness carriers and measured root, step and leaf maps | equivalent; node-indexed bounds specialize full-prefix bounds, see the knowledge inventory below |
 | 21 | Round-by-round soundness implies soundness for lawful distribution monads, with prefix-indexed freshness | equivalent; see the soundness disposition record below |
+| 27 | Completeness of appended reductions and oracle reductions, with error `ε₁ + ε₂`, under a glue premise on the handed-over witness and a decision-order premise (`hreorder`) | premise-required; `hreorder` is discharged for a prefix decision without ambient queries and for a stateless ambient implementation |
 
 Record D2's [universe policy](../interaction-rebuild/D2-ownership-and-universes.md#universe-policy)
 supersedes the entry-18 rows. Its [migration](../interaction-rebuild/D2-ownership-and-universes.md#migration)

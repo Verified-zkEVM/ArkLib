@@ -28,8 +28,8 @@ example (h : Agrees V V') (stmt : S) (data : ∀ i, A i)
     V.run stmt data p = V'.run stmt data p := h.run_eq stmt data p
 
 example {σ : Type} (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem (S × (∀ i, A i)))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × (∀ i, A i)))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (ε : ChallengeNode oracleSig s → ENNReal) :
     V.rbrSoundness impl input output draw ε ↔ V'.rbrSoundness impl input output draw ε :=

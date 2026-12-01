@@ -56,7 +56,8 @@ def suffixVerifier : (p : Path prefixTree) → Verifier ambient (suffixTree p) B
   | ⟨true, ⟨⟩⟩ => ⟨fun _ q _ => pure (show Fin 3 from q.1).val⟩
 
 /-- The dependent two-stage reduction: the suffix prover is chosen by the prefix transcript. -/
-def composed : Reduction ambient composedTree Unit Bool (fun _ => Nat) (fun _ => Nat × Unit) where
+def composed :
+    Reduction ambient composedTree Unit (fun _ => Bool) (fun _ => Nat) (fun _ => Nat × Unit) where
   prover _ bit := Prover.append (prefixProver bit)
     (fun tr _ => pure (suffixProver (Transcript.path tr)))
   verifier := prefixVerifier.append suffixVerifier
@@ -64,9 +65,9 @@ def composed : Reduction ambient composedTree Unit Bool (fun _ => Nat) (fun _ =>
 /-- No challenges and no ambient queries: evaluate a run in `Option`. -/
 def evaluate {α : Type} (program : OracleComp (ambient + challengeSpec plainSig composedTree) α) :
     Option α :=
-  simulateQ (fun q => match q with
+  simulateQ (⟨fun q => match q with
     | .inl q => q.elim
-    | .inr c => nomatch c : QueryImpl (ambient + challengeSpec plainSig composedTree) Option)
+    | .inr c => nomatch c⟩ : QueryImpl (ambient + challengeSpec plainSig composedTree) Option)
     program
 
 /-- The path, the prover's statement and the verifier's verdict of one honest run. -/
@@ -122,7 +123,7 @@ abbrev observedTree : Protocol := prefixTree.append (fun _ => .pure ⟨⟩)
 
 /-- The suffix prover is built from the prefix prover's output; the suffix verifier receives the
 prefix verifier's decided statement. -/
-def disagreeing : Reduction ambient observedTree Unit Bool (fun _ => Bool)
+def disagreeing : Reduction ambient observedTree Unit (fun _ => Bool) (fun _ => Bool)
     (fun _ => Bool × Nat) where
   prover _ bit := Prover.append (disagreeingProver bit) (fun _ mid => pure (observingProver mid))
   verifier := disagreeingVerifier.append (fun _ => observingVerifier)

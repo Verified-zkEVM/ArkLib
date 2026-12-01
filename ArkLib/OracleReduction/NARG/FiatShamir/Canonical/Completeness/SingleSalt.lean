@@ -9,14 +9,15 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Completeness.Shar
 public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Construction
 public import ArkLib.OracleReduction.Security.Basic
 public import VCVio.OracleComp.SimSemantics.StateT.Measure
+public import VCVio.OracleComp.Coercions.SubSpec.Routing
+public import ArkLib.Security.PrivateCoins
 
 /-!
 # Single-salt Fiat–Shamir completeness proofs
 
 Conditioning on the sampled salt reduces the honest run to the shared context compiler.
 The fixed-oracle and random-oracle proofs use this execution law to establish completeness.
-The application results carry the random-oracle bound to the honest protocol API and
-its byte encoding.
+The typed and reduction-level compilers have the same completeness event.
 
 ## Main results
 
@@ -26,15 +27,18 @@ its byte encoding.
   erasing the empty salt from the keys and proof.
 * `CanonicalFS.perfectCompleteness` and `CanonicalFS.completeness_randomOracle` prove the
   fixed-oracle and lazy random-oracle bounds.
-* `CanonicalFS.compileFiatShamir_application_completeness` and
-  `CanonicalFS.compileFiatShamirBytes_completeness` prove the application bounds.
+* `InteractiveProtocol.Core.compileFiatShamir_completeness_iff` identifies the typed and
+  reduction-level completeness events.
+* `CanonicalFS.completeness_swapRight_uniform` transports completeness to the trailing
+  private-coin oracle.
 -/
 
 @[expose] public section
 
-section Execution
-
 open OracleComp OracleSpec ProtocolSpec
+open scoped NNReal ProbabilityTheory
+
+section Execution
 
 namespace ProtocolSpec
 
@@ -42,7 +46,7 @@ namespace ProtocolSpec
 def emptyChallengeImpl (Message : Type) (μ : Type → Type) :
     QueryImpl
       ([(⟨!v[.P_to_V], !v[Message]⟩ : ProtocolSpec 1).Challenge]ₒ'challengeOracleInterface) μ :=
-  fun q => isEmptyElim q.1
+  ⟨fun q => isEmptyElim q.1⟩
 
 /-- Lifting a random challenge handler adds no behavior to a one-message protocol. -/
 theorem addLift_challengeQueryImpl_eq_add_empty
@@ -53,7 +57,7 @@ theorem addLift_challengeQueryImpl_eq_add_empty
       (oSpec +
         [(⟨!v[.P_to_V], !v[Message]⟩ : ProtocolSpec 1).Challenge]ₒ'challengeOracleInterface) μ) =
       handler + emptyChallengeImpl Message μ := by
-  funext q
+  ext q : 1
   rcases q with q | q
   · rfl
   · exact isEmptyElim q.1
@@ -134,8 +138,8 @@ variable {U : Type} {μ : Type → Type} [Monad μ] [LawfulMonad μ]
 
 /-- Interpret a verifier-message query carrying an empty salt at its unsalted key. -/
 def withEmptySalt (handler : QueryImpl (fsVerifierMessageOracle StmtIn pSpec) μ) :
-    QueryImpl (canonicalFSOracle StmtIn pSpec U 0) μ :=
-  fun ⟨i, (stmt, _), messages⟩ => handler ⟨i, stmt, messages⟩
+    QueryImpl (canonicalFSOracle StmtIn pSpec U 0) μ where
+  toFun | ⟨i, (stmt, _), messages⟩ => handler ⟨i, stmt, messages⟩
 
 variable (base : QueryImpl oSpec μ) (challenge : QueryImpl (fsVerifierMessageOracle StmtIn pSpec) μ)
 
@@ -214,82 +218,107 @@ end CanonicalFS
 
 end Execution
 
-section FixedOracle
-
-open OracleComp OracleSpec ProtocolSpec
-
-variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
-  {StmtIn WitIn StmtOut WitOut Salt : Type}
-  [VCVCompatible Salt] [∀ i, SampleableType (pSpec.Challenge i)]
-
 namespace CanonicalFS
 
-private abbrev fixedImpl (impl : QueryImpl oSpec ProbComp)
-    (f : QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) Id) :
-    QueryImpl (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec) ProbComp :=
-  impl + (fun q => pure (f q) : QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) ProbComp)
+section Stateful
 
-/-- A sampled fixed table preserves perfect completeness with a stateless ambient handler. -/
-theorem perfectCompleteness {σ : Type}
-    (init : ProbComp σ) (impl : QueryImpl oSpec ProbComp)
+variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
+  {StmtIn WitIn StmtOut WitOut Salt σ : Type}
+  [VCVCompatible Salt]
+
+/-- Condition the compiled run on a salt sampled independently of the ambient state. -/
+private theorem compileFiatShamir_run'_bind_salt {τ : Type}
+    (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (challenge : QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) (StateT τ ProbComp))
+    (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (sampleSalt : OracleComp oSpec Salt) (saltLaw : ProbComp Salt)
+    (hSalt : ∀ s, (simulateQ impl sampleSalt).run s = (fun salt => (salt, s)) <$> saltLaw)
+    (stmt : StmtIn) (wit : WitIn) (s : σ) (t : τ) :
+    (Option.map (fun x => (x.1.2, x.2))) <$>
+      (simulateQ (((impl.addLift challenge : QueryImpl _ (StateT (σ × τ) ProbComp)).addLift
+          challengeQueryImpl) :
+        QueryImpl _ (StateT (σ × τ) ProbComp))
+        ((R.compileFiatShamir sampleSalt).run stmt wit).run).run' (s, t) =
+      saltLaw >>= fun salt =>
+        (Option.map (fun x => (x.1.2, x.2))) <$>
+          (simulateQ (((impl.addLift challenge : QueryImpl _ (StateT (σ × τ) ProbComp)).addLift
+          challengeQueryImpl) :
+            QueryImpl _ (StateT (σ × τ) ProbComp))
+            ((R.fiatShamirWithContext (fun x => (x, salt))).run stmt wit).run).run' (s, t) := by
+  have h := compileFiatShamir_outputs (impl.addLift challenge : QueryImpl _
+    (StateT (σ × τ) ProbComp)) R sampleSalt stmt wit
+  erw [addLift_challengeQueryImpl_eq_add_empty
+    (impl.addLift challenge : QueryImpl _ (StateT (σ × τ) ProbComp))
+    (FSSaltedNARGString pSpec Salt),
+    addLift_challengeQueryImpl_eq_add_empty
+      (impl.addLift challenge : QueryImpl _ (StateT (σ × τ) ProbComp)) pSpec.Messages]
+  have hr := congrArg (fun action => action.run' (s, t)) h
+  simp only [StateT.run'_eq, StateT.run_map, StateT.run_bind, map_bind, Functor.map_map] at hr
+  rw [liftComp_eq_liftM] at hr
+  erw [show (simulateQ (impl.addLift challenge : QueryImpl (oSpec +
+      fsVerifierMessageOracle (StmtIn × Salt) pSpec) (StateT (σ × τ) ProbComp))
+      (liftM sampleSalt)).run (s, t) =
+      (fun salt => (salt, s, t)) <$> saltLaw by
+    rw [simulateQ_addLift_run_left, hSalt, bind_map_left]
+    change (saltLaw >>= pure ∘ (fun salt => (salt, s, t))) = _
+    exact bind_pure_comp (m := ProbComp) (fun salt => (salt, s, t)) saltLaw] at hr
+  simpa only [bind_map_left, Function.comp_def, StateT.run'_eq, Functor.map_map] using hr
+
+variable [∀ i, SampleableType (pSpec.Challenge i)]
+
+/-- Stateful perfect completeness with an independent salt and a shared fixed challenge table. -/
+theorem perfectCompleteness
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (fsInit : ProbComp (QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (sampleSalt : OracleComp oSpec Salt)
+    (sampleSalt : OracleComp oSpec Salt) (saltLaw : ProbComp Salt)
+    (hSalt : ∀ s, (simulateQ impl sampleSalt).run s = (fun salt => (salt, s)) <$> saltLaw)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
-    (h : R.perfectCompleteness init (impl.liftTarget (StateT σ ProbComp)) relIn relOut) :
-    (R.compileFiatShamir sampleSalt).perfectCompleteness fsInit
-      ((impl.liftTarget (StateT (QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) Id)
-        ProbComp)).addLift fsChallengeQueryImpl') relIn relOut := by
+    (hComplete : R.perfectCompleteness init impl relIn relOut) :
+    (R.compileFiatShamir sampleSalt).perfectCompleteness (do return (← init, ← fsInit))
+      (impl.addLift fsChallengeQueryImpl') relIn relOut := by
   rw [Reduction.perfectCompleteness_eq_prob_one]
   intro stmt wit hin
   rw [OptionT.prEvent_mk_eq_one_iff]
-  intro x hx
-  simp only [mem_support_bind_iff, StateT.run'_eq, support_map, Set.mem_image] at hx
-  obtain ⟨f, _hf, z, hz, rfl⟩ := hx
-  rw [simulateQ_readOnly_run (fixed := fun table => fixedImpl impl table +
-    emptyChallengeImpl (FSSaltedNARGString pSpec Salt) ProbComp)] at hz
-  rotate_left
-  · intro q table
-    rcases q with (q | q) | q
-    · simp [fixedImpl, QueryImpl.addLift_def, QueryImpl.liftTarget]
-    · simp [fixedImpl, QueryImpl.addLift_def, QueryImpl.liftTarget, fsChallengeQueryImpl',
-        StateT.run]
-    · exact isEmptyElim q.1
-  obtain ⟨result, hresult, rfl⟩ := mem_support_map_peel _ _ hz
-  have hOutput : result.map (fun x => (x.1.2, x.2)) ∈ support
-      ((Option.map (fun x => (x.1.2, x.2))) <$>
-        simulateQ (fixedImpl impl f + emptyChallengeImpl (FSSaltedNARGString pSpec Salt) ProbComp)
-          ((R.compileFiatShamir sampleSalt).run stmt wit).run) := by
-    rw [support_map]
-    exact Set.mem_image_of_mem _ hresult
-  rw [compileFiatShamir_outputs] at hOutput
-  obtain ⟨salt, _hsalt, hOutput⟩ := mem_support_bind_peel _ _ hOutput
-  obtain ⟨coreResult, hCoreResult, hSame⟩ := mem_support_map_peel _ _ hOutput
-  have hCore := fiatShamirWithContext_perfectCompleteness init
-    (impl.liftTarget (StateT σ ProbComp)) relIn relOut R (fun x => (x, salt)) h f
+  intro result hresult
+  simp only [bind_assoc, pure_bind, mem_support_bind_iff] at hresult
+  obtain ⟨s, hs, f, _, hresult⟩ := hresult
+  have hout := Set.mem_image_of_mem (Option.map (fun x => (x.1.2, x.2))) hresult
+  rw [← support_map] at hout
+  have hsplit := compileFiatShamir_run'_bind_salt impl fsChallengeQueryImpl' R
+    sampleSalt saltLaw hSalt stmt wit s f
+  let handler : QueryImpl (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec)
+      (StateT (σ × QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp) :=
+    impl.addLift fsChallengeQueryImpl'
+  let project (x : ((⟨!v[.P_to_V], !v[FSSaltedNARGString pSpec Salt]⟩ :
+      ProtocolSpec 1).FullTranscript × StmtOut × WitOut) × StmtOut) := (x.1.2, x.2)
+  have hout' : Option.map project result ∈
+      support (Option.map project <$>
+        (simulateQ (handler + emptyChallengeImpl (FSSaltedNARGString pSpec Salt)
+          (StateT (σ × QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp))
+          ((R.compileFiatShamir sampleSalt).run stmt wit).run).run' (s, f)) := by
+    convert hout using 3
+    congr 3
+    ext q : 1
+    exact isEmptyElim q.1
+  erw [addLift_challengeQueryImpl_eq_add_empty handler (FSSaltedNARGString pSpec Salt),
+    addLift_challengeQueryImpl_eq_add_empty handler pSpec.Messages] at hsplit
+  erw [hsplit] at hout'
+  obtain ⟨salt, _, hout⟩ := mem_support_bind_peel _ _ hout'
+  obtain ⟨coreResult, hCoreResult, hSame⟩ := mem_support_map_peel _ _ hout
+  have hCore := fiatShamirWithContext_perfectCompleteness init impl relIn relOut R
+    (fun x => (x, salt)) hComplete f
   rw [Reduction.perfectCompleteness_eq_prob_one] at hCore
   have hGood := (OptionT.prEvent_mk_eq_one_iff _ _).mp (hCore stmt wit hin)
   obtain ⟨core, hSome, hRel, hAgree⟩ := hGood coreResult (by
-    simp only [bind_assoc, pure_bind, mem_support_bind_iff, StateT.run'_eq, support_map,
-      Set.mem_image]
-    obtain ⟨s, hs⟩ := support_nonempty init
-    refine ⟨s, hs, (coreResult, s, f), ?_, rfl⟩
-    rw [simulateQ_readOnly_run (fixed := fun state => fixedImpl impl state.2 +
-      emptyChallengeImpl pSpec.Messages ProbComp)]
-    rotate_left
-    · rintro q ⟨s, table⟩
-      rcases q with (q | q) | q
-      · change (liftM (liftM (impl q) : StateT σ ProbComp _) : StateT _ ProbComp _).run
-          (s, table) = (fun x => (x, s, table)) <$> impl q
-        rw [StateT.run_liftLeft, StateT.run_monadLift]
-        simp only [monadLift_self, bind_pure_comp, Functor.map_map]
-      · change (do
-          let a ← (pure (table q, table) : ProbComp _)
-          pure (a.1, s, a.2)) = (fun x => (x, s, table)) <$> pure (table q)
-        simp only [pure_bind, map_pure]
-      · exact isEmptyElim q.1
-    rw [support_map]
-    exact ⟨coreResult, hCoreResult, rfl⟩)
+    simp only [bind_assoc, pure_bind, mem_support_bind_iff]
+    refine ⟨s, hs, ?_⟩
+    convert hCoreResult using 1
+    congr 3
+    ext q : 1
+    rcases q with q | q
+    · rfl
+    · exact isEmptyElim q.1)
   rw [hSome] at hSame
   cases result with
   | none => simp at hSame
@@ -301,144 +330,85 @@ theorem perfectCompleteness {σ : Type}
     rw [← hOut, ← hVerdict]
     exact ⟨hRel, hAgree⟩
 
-end CanonicalFS
-
-end FixedOracle
-
-section RandomOracle
-
-open OracleComp OracleSpec ProtocolSpec
-open scoped NNReal ProbabilityTheory
-
-namespace CanonicalFS
-
-variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
-  {StmtIn WitIn StmtOut WitOut Salt : Type}
-
-variable [VCVCompatible Salt]
-
-variable [∀ i, SampleableType (pSpec.Challenge i)]
-  [DecidableEq (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
+open FiatShamir
 
 local instance : ∀ q : (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain,
     SampleableType ((srVerifierMessageOracle (StmtIn × Salt) pSpec).Range q) :=
   fun q => inferInstanceAs (SampleableType (pSpec.Challenge q.1))
 
-/-- Shared lazy random functions for the public-salt construction. -/
-def randomOracleImpl (impl : QueryImpl oSpec ProbComp) :
-    QueryImpl (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec)
-      (StateT (Unit × (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache) ProbComp) :=
-  FiatShamir.fsRandomOracleImpl (impl.liftTarget (StateT Unit ProbComp))
-
-/-- Conditioning on the salt preserves the initial empty random-oracle cache. -/
-theorem compileFiatShamir_randomOracle_split
-    (impl : QueryImpl oSpec ProbComp)
-    (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (sampleSalt : OracleComp oSpec Salt) (stmt : StmtIn) (wit : WitIn) :
-    (Option.map (fun x => (x.1.2, x.2))) <$>
-      ((simulateQ ((randomOracleImpl impl).addLift challengeQueryImpl : QueryImpl _
-        (StateT (Unit × (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache) ProbComp))
-        ((R.compileFiatShamir sampleSalt).run stmt wit).run).run' ((), ∅)) = (do
-      let salt ← simulateQ impl sampleSalt
-      (Option.map (fun x => (x.1.2, x.2))) <$>
-        ((simulateQ ((randomOracleImpl impl).addLift challengeQueryImpl : QueryImpl _
-          (StateT (Unit × (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache) ProbComp))
-          ((R.fiatShamirWithContext (fun x => (x, salt))).run stmt wit).run).run' ((), ∅))) := by
-  have hp := compileFiatShamir_outputs (randomOracleImpl impl) R sampleSalt stmt wit
-  simp only [addLift_challengeQueryImpl_eq_add_empty (randomOracleImpl impl)]
-  have he := congrArg (fun action => action.run' ((), ∅)) hp
-  simp only [StateT.run'_eq, StateT.run_map, StateT.run_bind, map_bind,
-    Functor.map_map] at he
-  rw [show (simulateQ (randomOracleImpl impl) (sampleSalt.liftComp _)).run ((), ∅) =
-      (fun salt => (salt, (), (∅ : (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache))) <$>
-        simulateQ impl sampleSalt by
-    change (simulateQ
-      ((impl.liftTarget (StateT Unit ProbComp)).addLift
-        (srVerifierMessageOracle (StmtIn × Salt) pSpec).randomOracle : QueryImpl _
-          (StateT (Unit × (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache) ProbComp))
-      (liftM sampleSalt)).run ((), ∅) = _
-    rw [simulateQ_addLift_run_left]
-    simp [simulateQ_liftTarget]] at he
-  simpa only [bind_map_left, Function.comp_def, StateT.run'_eq, Functor.map_map] using he
-
-/-- The public-salt compiler preserves the complete honest output distribution. -/
-theorem compileFiatShamir_randomOracle_outputs
-    (impl : QueryImpl oSpec ProbComp)
-    (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (sampleSalt : OracleComp oSpec Salt) (stmt : StmtIn) (wit : WitIn) :
-    (Option.map (fun x => (x.1.2, x.2))) <$>
-      ((simulateQ ((randomOracleImpl impl).addLift challengeQueryImpl : QueryImpl _
-        (StateT (Unit × (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache) ProbComp))
-        ((R.compileFiatShamir sampleSalt).run stmt wit).run).run' ((), ∅)) =ᵈ
-    (Option.map (fun x => (x.1.2, x.2))) <$>
-      ((simulateQ ((impl.liftTarget (StateT Unit ProbComp)).addLift challengeQueryImpl :
-        QueryImpl _ (StateT Unit ProbComp)) (R.run stmt wit).run).run' ()) := by
-  rw [compileFiatShamir_randomOracle_split]
-  let original := (Option.map (fun x => (x.1.2, x.2))) <$>
-    ((simulateQ ((impl.liftTarget (StateT Unit ProbComp)).addLift challengeQueryImpl :
-      QueryImpl _ (StateT Unit ProbComp)) (R.run stmt wit).run).run' ())
-  apply EvalDistEq.trans (my := (do let _ ← simulateQ impl sampleSalt; original))
-  · apply EvalDistEq.bind_right
-    intro salt
-    have h := R.fiatShamirWithContext_randomOracle_outputs
-      (impl.liftTarget (StateT Unit ProbComp)) (fun x => (x, salt)) stmt wit ()
-    simpa only [original, randomOracleImpl, StateT.run'_eq, Functor.map_map, Function.comp_def]
-      using h.map Prod.fst
-  · let : MeasurableSpace (Option ((StmtOut × WitOut) × StmtOut)) := ⊤
-    exact EvalDistEq.of_evalDist_eq (OracleComp.evalDist_bind_const _ _)
-
-end CanonicalFS
-
-/-- Transport interactive completeness along the honest random-oracle execution law. -/
-theorem CanonicalFS.completeness_randomOracle
-    {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
-    {StmtIn WitIn StmtOut WitOut Salt : Type} [VCVCompatible Salt]
-    [∀ i, SampleableType (pSpec.Challenge i)]
+/-- A lazy challenge cache preserves completeness under stateful ambient oracles. -/
+theorem completeness_randomOracle
     [DecidableEq (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
-    (impl : QueryImpl oSpec ProbComp)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (sampleSalt : OracleComp oSpec Salt)
+    (sampleSalt : OracleComp oSpec Salt) (saltLaw : ProbComp Salt)
+    (hSalt : ∀ s, (simulateQ impl sampleSalt).run s = (fun salt => (salt, s)) <$> saltLaw)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0)
-    (h : R.completeness (pure ()) (impl.liftTarget (StateT Unit ProbComp)) relIn relOut ε) :
+    (hComplete : R.completeness init impl relIn relOut ε) :
     (R.compileFiatShamir sampleSalt).completeness
-      (pure ((), (∅ : (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache)))
-      (CanonicalFS.randomOracleImpl (pSpec := pSpec) (StmtIn := StmtIn) (Salt := Salt) impl)
-      relIn relOut ε := by
+      (do return (← init, (∅ : (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache)))
+      (fsRandomOracleImpl impl) relIn relOut ε := by
   intro stmt wit hin
-  have hd := CanonicalFS.compileFiatShamir_randomOracle_outputs impl R sampleSalt stmt wit
-  have hp := hd.prEvent_eq (fun r => r.elim False (fun x =>
-    (x.2, x.1.2) ∈ relOut ∧ x.1.1 = x.2))
-  have hb := h stmt wit hin
-  simp only [OptionT.prEvent_mk, pure_bind] at hb ⊢
-  simp only [Functor.map_map, Option.elim_map, Function.comp_def] at hp
-  rw [← hp] at hb
-  convert hb using 1
+  have hd := EvalDistEq.bind_right init fun s => show
+    ((Option.map (fun x => (x.1.2, x.2))) <$>
+      ((simulateQ ((fsRandomOracleImpl impl).addLift challengeQueryImpl : QueryImpl _
+        (StateT (σ × (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache) ProbComp))
+        ((R.compileFiatShamir sampleSalt).run stmt wit).run).run' (s, ∅))) =ᵈ
+    ((Option.map (fun x => (x.1.2, x.2))) <$>
+      ((simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
+        (R.run stmt wit).run).run' s)) by
+      rw [show fsRandomOracleImpl (Context := StmtIn × Salt) (pSpec := pSpec) impl =
+          impl.addLift (srVerifierMessageOracle (StmtIn × Salt) pSpec).randomOracle from rfl,
+        compileFiatShamir_run'_bind_salt impl
+          (srVerifierMessageOracle (StmtIn × Salt) pSpec).randomOracle R sampleSalt saltLaw hSalt]
+      apply EvalDistEq.trans (my := saltLaw >>= fun _ =>
+        (Option.map (fun x => (x.1.2, x.2))) <$>
+          ((simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
+            (R.run stmt wit).run).run' s))
+      · apply EvalDistEq.bind_right
+        intro salt
+        have he := R.fiatShamirWithContext_randomOracle_outputs impl
+          (fun x => (x, salt)) stmt wit s
+        let handler : QueryImpl (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec)
+            (StateT (σ × (srVerifierMessageOracle (StmtIn × Salt) pSpec).QueryCache) ProbComp) :=
+          fsRandomOracleImpl impl
+        erw [addLift_challengeQueryImpl_eq_add_empty handler pSpec.Messages] at he ⊢
+        simpa only [StateT.run'_eq, Functor.map_map, Function.comp_def] using he.map Prod.fst
+      · let : MeasurableSpace (Option ((StmtOut × WitOut) × StmtOut)) := ⊤
+        exact EvalDistEq.of_evalDist_eq (OracleComp.evalDist_bind_const _ _)
+  have hp := hd.prEvent_eq (fun z => z.elim False (fun r =>
+    (r.2, r.1.2) ∈ relOut ∧ r.1.1 = r.2))
+  have hb := hComplete stmt wit hin
+  simp only [OptionT.prEvent_mk, bind_assoc, pure_bind, map_bind] at hb ⊢
+  simp only [map_bind, Functor.map_map, Option.elim_map, Function.comp_def] at hp ⊢
+  convert hb.trans hp.ge using 1
   apply congrArg prEvent
+  apply bind_congr
+  intro s
   congr 3
-  funext q
+  ext q : 1
   rcases q with q | q
   · rfl
   · exact isEmptyElim q.1
 
-end RandomOracle
+end Stateful
+end CanonicalFS
 
 section Application
 
-open OracleComp OracleSpec ProtocolSpec
-open scoped NNReal
-
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
-  {Statement Witness Salt U σ : Type}
+  {StmtIn WitIn Salt σ : Type}
 
-/-- The typed protocol compiler and compatibility compiler have the same completeness event. -/
-theorem InteractiveProtocol.compileFiatShamir_completeness_iff [VCVCompatible Salt]
-    (P : InteractiveProtocol oSpec Statement Witness pSpec)
+/-- The typed and reduction-level compilers have the same completeness event. -/
+theorem InteractiveProtocol.Core.compileFiatShamir_completeness_iff [VCVCompatible Salt]
+    (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (sampleSalt : OracleComp oSpec Salt) (init : ProbComp σ)
-    (impl : QueryImpl (oSpec + fsVerifierMessageOracle (Statement × Salt) pSpec)
+    (impl : QueryImpl (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec)
       (StateT σ ProbComp))
-    (relation : Set (Statement × Witness)) (ε : ℝ≥0) :
-    (P.toReduction.compileFiatShamir sampleSalt).completeness init impl relation acceptRejectRel ε ↔
-      (P.compileFiatShamir sampleSalt).completeness init impl relation ε := by
+    (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) :
+    (IP.toReduction.compileFiatShamir sampleSalt).completeness
+        init impl relation acceptRejectRel ε ↔
+      (IP.compileFiatShamir sampleSalt).completeness init impl relation ε := by
   simp only [Reduction.completeness, NonInteractiveArgument.completeness, OptionT.prEvent_eq_run]
   apply forall_congr'
   intro stmt
@@ -448,43 +418,96 @@ theorem InteractiveProtocol.compileFiatShamir_completeness_iff [VCVCompatible Sa
   intro _
   rw [CanonicalFS.compileFiatShamir_run_option]
   simp only [liftComp_eq_liftM, QueryImpl.simulateQ_addLift_liftM_left]
-  simp [InteractiveProtocol.toReduction,
+  simp [InteractiveProtocol.Core.toReduction,
     InteractiveProver.toReductionProver, InteractiveVerifier.toReductionVerifier,
-    NonInteractiveArgument.run, InteractiveProtocol.compileFiatShamir,
+    NonInteractiveArgument.run, InteractiveProtocol.Core.compileFiatShamir,
     InteractiveProver.compileFiatShamir, InteractiveVerifier.compileFiatShamir,
     acceptRejectRel, OptionT.lift, MessagesUpTo.toMessages]
 
-/-- The typed basic Fiat–Shamir argument preserves arbitrary interactive completeness error. -/
-theorem CanonicalFS.compileFiatShamir_application_completeness [VCVCompatible Salt]
-    [∀ i, SampleableType (pSpec.Challenge i)]
-    [DecidableEq (srVerifierMessageOracle (Statement × Salt) pSpec).Domain]
-    (P : InteractiveProtocol oSpec Statement Witness pSpec)
-    (impl : QueryImpl oSpec ProbComp) (sampleSalt : OracleComp oSpec Salt)
-    (relation : Set (Statement × Witness)) (ε : ℝ≥0)
-    (h : P.completeness (pure ()) (impl.liftTarget (StateT Unit ProbComp)) relation ε) :
-    (P.compileFiatShamir sampleSalt).completeness
-      (pure ((), (∅ : (srVerifierMessageOracle (Statement × Salt) pSpec).QueryCache)))
-      (CanonicalFS.randomOracleImpl (pSpec := pSpec) (StmtIn := Statement) (Salt := Salt) impl)
-      relation ε := by
-  apply (P.compileFiatShamir_completeness_iff sampleSalt _ _ relation ε).mp
-  exact CanonicalFS.completeness_randomOracle impl P.toReduction sampleSalt
-    relation acceptRejectRel ε ((P.toReduction_completeness_iff _ _ _ _).mpr h)
-
-/-- Canonical byte serialization adds no completeness error to basic Fiat–Shamir. -/
-theorem CanonicalFS.compileFiatShamirBytes_completeness [VCVCompatible U] (saltLength : ℕ)
-    [∀ i, SampleableType (pSpec.Challenge i)]
-    [DecidableEq (srVerifierMessageOracle (Statement × Vector U saltLength) pSpec).Domain]
-    (P : InteractiveProtocol oSpec Statement Witness pSpec)
-    (serializer : Serializer (FiatShamirNARGString pSpec U saltLength))
-    (impl : QueryImpl oSpec ProbComp) (sampleSalt : OracleComp oSpec (Vector U saltLength))
-    (relation : Set (Statement × Witness)) (ε : ℝ≥0)
-    (h : P.completeness (pure ()) (impl.liftTarget (StateT Unit ProbComp)) relation ε) :
-    (P.compileFiatShamirBytes saltLength serializer sampleSalt).completeness
-      (pure ((),
-        (∅ : (srVerifierMessageOracle (Statement × Vector U saltLength) pSpec).QueryCache)))
-      (CanonicalFS.randomOracleImpl (pSpec := pSpec) (StmtIn := Statement)
-        (Salt := Vector U saltLength) impl) relation ε := by
-  rw [InteractiveProtocol.compileFiatShamirBytes, NonInteractiveArgument.serialize_completeness_iff]
-  exact CanonicalFS.compileFiatShamir_application_completeness P impl sampleSalt relation ε h
-
 end Application
+
+section UniformRouting
+
+namespace CanonicalFS
+
+variable {ι κ σ τ α : Type} {app : OracleSpec ι} {fs : OracleSpec κ}
+
+/-- A routed ambient, private, or verifier-message query keeps its original interpretation. -/
+theorem simulateQ_swapRight_uniform_apply (appImpl : QueryImpl app (StateT σ ProbComp))
+    (fsImpl : QueryImpl fs (StateT τ ProbComp)) (q : ((app + unifSpec) + fs).Domain) :
+    simulateQ ((appImpl.addLift fsImpl :
+        QueryImpl (app + fs) (StateT (σ × τ) ProbComp)).withUniformCoins) (QueryImpl.swapRight q) =
+      (appImpl.withUniformCoins.addLift fsImpl :
+        QueryImpl ((app + unifSpec) + fs) (StateT (σ × τ) ProbComp)) q := by
+  rcases q with (q | q) | q <;>
+    simp only [QueryImpl.swapRight, simulateQ_HasQuery_query, QueryImpl.withUniformCoins,
+      QueryImpl.addLift_def, QueryImpl.liftTarget_self,
+      QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, QueryImpl.liftTarget_apply]
+  apply StateT.ext
+  rintro ⟨s, t⟩
+  let coin : ProbComp _ := liftM (unifSpec.query q)
+  change (liftM coin : StateT (σ × τ) ProbComp _).run (s, t) =
+    (liftM (liftM coin : StateT σ ProbComp _) : StateT (σ × τ) ProbComp _).run (s, t)
+  rw [StateT.run_liftLeft, StateT.run_monadLift]
+  change (do let a ← coin; pure (a, s, t)) = _
+  simp only [monadLift_self, bind_assoc, pure_bind]
+
+section Reduction
+
+variable {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WitIn StmtOut WitOut Salt : Type}
+
+/-- Moving the private-coin oracle after verifier messages preserves reduction completeness. -/
+theorem compileFiatShamirUniform_completeness_iff
+    [VCVCompatible Salt] [SampleableType Salt]
+    (R : Reduction (app + unifSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (init : ProbComp (σ × τ)) (impl : QueryImpl app (StateT σ ProbComp))
+    (fsImpl : QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) (StateT τ ProbComp))
+    (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
+    (R.compileFiatShamirUniform (Salt := Salt)).completeness init
+        (impl.addLift fsImpl : QueryImpl _ (StateT (σ × τ) ProbComp)).withUniformCoins
+        relIn relOut ε ↔
+      (R.compileFiatShamir (sampleUniformRight Salt)).completeness init
+        (impl.withUniformCoins.addLift fsImpl) relIn relOut ε := by
+  apply (R.compileFiatShamir (sampleUniformRight Salt)).mapOracles_completeness_iff
+  exact simulateQ_swapRight_uniform_apply impl fsImpl
+
+end Reduction
+
+/-- Moving the private-coin slot past the verifier-message oracle preserves both states. -/
+theorem simulateQ_swapRight_uniform (appImpl : QueryImpl app (StateT σ ProbComp))
+    (fsImpl : QueryImpl fs (StateT τ ProbComp))
+    (oa : OracleComp ((app + unifSpec) + fs) α) :
+    simulateQ ((appImpl.addLift fsImpl :
+      QueryImpl (app + fs) (StateT (σ × τ) ProbComp)).withUniformCoins) oa.swapRight =
+      simulateQ (appImpl.withUniformCoins.addLift fsImpl :
+        QueryImpl ((app + unifSpec) + fs) (StateT (σ × τ) ProbComp)) oa :=
+  QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_swapRight_uniform_apply appImpl fsImpl) oa
+
+/-- Routing the last oracle slots of both argument algorithms preserves completeness. -/
+theorem completeness_swapRight_uniform {StmtIn WitIn ProofString : Type}
+    (argument : NonInteractiveArgument ((app + unifSpec) + fs) StmtIn WitIn ProofString)
+    (appImpl : QueryImpl app (StateT σ ProbComp)) (fsImpl : QueryImpl fs (StateT τ ProbComp))
+    (init : ProbComp (σ × τ)) (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) :
+    ({ prover := fun stmt wit => (argument.prover stmt wit).swapRight
+       verifier := fun stmt proof => (argument.verifier stmt proof).swapRight } :
+      NonInteractiveArgument ((app + fs) + unifSpec) StmtIn WitIn ProofString).completeness
+      init ((appImpl.addLift fsImpl :
+        QueryImpl (app + fs) (StateT (σ × τ) ProbComp)).withUniformCoins) relation ε ↔
+    argument.completeness init (appImpl.withUniformCoins.addLift fsImpl) relation ε := by
+  simp only [NonInteractiveArgument.completeness]
+  apply forall_congr'
+  intro stmt
+  apply forall_congr'
+  intro wit
+  apply imp_congr_right
+  intro _
+  have hRun : (({ prover := fun stmt wit => (argument.prover stmt wit).swapRight
+                  verifier := fun stmt proof => (argument.verifier stmt proof).swapRight } :
+      NonInteractiveArgument ((app + fs) + unifSpec) StmtIn WitIn ProofString).run stmt wit) =
+      (argument.run stmt wit).swapRight := by
+    simp [NonInteractiveArgument.run, OracleComp.swapRight, simulateQ_bind]
+  rw [hRun, simulateQ_swapRight_uniform]
+
+end CanonicalFS
+
+end UniformRouting

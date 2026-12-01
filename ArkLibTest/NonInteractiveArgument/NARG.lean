@@ -20,7 +20,8 @@ open scoped NNReal ProbabilityTheory
 
 namespace NARGSecurityTest
 
-def emptyImpl {σ : Type} : QueryImpl []ₒ (StateT σ ProbComp) := fun q => nomatch q
+def emptyImpl {σ : Type} : QueryImpl []ₒ (StateT σ ProbComp) where
+  toFun q := nomatch q
 
 def coinProver : NARG.Prover []ₒ Unit Unit :=
   (do
@@ -82,7 +83,8 @@ def sampleOracle (securityParam instanceBound : ℕ) : ProbComp (Fin (instanceBo
 
 def oracleImpl (securityParam instanceBound : ℕ) :
     QueryImpl (publicSpec securityParam instanceBound)
-      (StateT (Fin (instanceBound + 1)) ProbComp) := fun _ => get
+      (StateT (Fin (instanceBound + 1)) ProbComp) where
+  toFun _ := get
 
 -- The NARG-string type also varies with both public parameters.
 def verifier (securityParam instanceBound : ℕ) :

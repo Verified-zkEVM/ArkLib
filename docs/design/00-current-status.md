@@ -130,6 +130,8 @@ core counterpart or records why it was retired.
 | Weighted cost of routed programs | `Oracle/Cost` | #1476 |
 | Completeness, soundness, round-by-round security and extraction interfaces | `Security/Model`, `Security/Completeness`, `Security/Soundness`, `Security/Extractor`, `Security/KnowledgeSoundness`, `Security/RoundByRound/Prefix`, `Security/RoundByRound/Soundness`, `Security/RoundByRound/KnowledgeSoundness` | #1473 |
 | Composition soundness | `Security/Composition/Soundness` | #1485 |
+| Reduction composition and its completeness | `Composition/Reduction`, `Security/Composition/Completeness` | this branch |
+| Composed stage chains and chain completeness | `Oracle/Accepts`, `StageChain/Composed`, `Security/Composition/ChainCompleteness` | this branch |
 | Round-by-round soundness implies soundness | `Security/Implications/RoundByRound` | #1486 |
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
 | State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
@@ -210,7 +212,11 @@ decision on routed data. `OracleVerifier.run_append` in `Oracle/Routing.lean` sp
 appended oracle verifier against an arbitrary prover into the two interactions and the two
 decisions. The statement is an equality of open oracle programs, so the order of ambient and
 challenge queries is preserved exactly. `StageChain` composes a finite chain of passive oracle
-verifiers whose statement types and oracle bundles may change at every stage.
+verifiers whose statement types and oracle bundles may change at every stage. `StageChain.Composed`
+bundles a chain with its compatibility evidence and the statement each stage accepts, and builds
+chains by `cons`, `lift`, `iterate` and `ofFinThen`. `Security/Composition/ChainCompleteness.lean`
+proves a chain complete from the completeness of each stage, by induction with
+`OracleReduction.append_completeness`.
 
 Every oracle verifier in the core is passive: its only moves before the final decision are
 challenge draws, and every bundle query happens in the final decision. The old layer allowed

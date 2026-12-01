@@ -393,6 +393,28 @@ apply to every retained history, including early rejection.
 `ArkLib/ProofSystem/Fri/Spec/MeasuredKnowledgeSoundness.lean` packages these theorems without
 changing the extraction algorithm or its soundness error.
 
+Final witness reconstruction runs the
+[`interpolateNodal` routine](../../ArkLib/ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean).
+It builds one nodal polynomial, then divides it synthetically by each linear factor and evaluates
+the quotient at that node by Horner's method. Below four nodes it calls the Lagrange-basis
+`interpolate`, which is cheaper there. Both branches return the same value, and its budget
+`nodalInterpolationProfileBound` is at most `interpolationProfileBound` in every coordinate.
+
+The
+[`extractorNodalProfileBound` budget](../../ArkLib/ProofSystem/Fri/Spec/Extraction/FullCost.lean)
+charges final interpolation by the nodal method, quadratically in the number of final nodes.
+`extractorProfileBound` charges it at the cubic Lagrange-basis cost. The two budgets share their
+initialization and scan terms, and `extractorNodalProfileBound` is at most `extractorProfileBound`
+in every coordinate. Take eight binary folds, terminal degree bound one and a domain of size
+`2^9`. Then `D = 256`, the rate is `1/2`, and the addition budgets are:
+
+| Stage | Lagrange-basis budget | Nodal budget |
+| --- | ---: | ---: |
+| Final interpolation | 17,169,152 | 327,936 |
+| Complete extractor | 17,267,968 | 426,752 |
+
+The FRI acceptance tests check these four values.
+
 Write `N = 2^n`, `r = k+1`, `b_i = 2^(s_i)`, and `D = (∏ b_i)d`. Existing bounds include
 
 ```text
@@ -401,11 +423,22 @@ inversions ≤ 1 + N Σ_i b_i(b_i − 1) + D(D − 1)
 add/sub, mul, eq ≤ fieldBudget n s d                  each listed category.
 ```
 
-Other coordinates, including explicit metadata ticks and local coefficient/cache accesses, have
-their existing `extractorProfileBound`. This is not a full machine-operation count. The [scope table](#proof-and-accounting-boundary)
-applies; in particular arbitrary retained domain/word functions need their own implementation
-costs. The [FRI audit](../kb/audits/fri-soundness.md#extraction-correctness-and-operation-profile)
-specializes this boundary.
+The `extractorProfileBound` vector also covers metadata ticks and reads of coefficients and
+caches. Under `D ≤ N`, the
+[domain-size envelope](../../ArkLib/ProofSystem/Fri/Spec/Extraction/DomainCost.lean) theorem
+`extractorProfileBound_le_domainEnvelope` bounds each coordinate of that vector by an explicit
+polynomial in `N` of degree at most four. The same polynomials bound `extractorNodalProfileBound`.
+The degree-four terms come from the scan. Each of its `N` positions may interpolate over a
+folding block of up to `N` nodes at cubic cost. The polynomials cover every schedule at once,
+so for a fixed schedule they can be far from tight. In the example above with `N = 2^9`, the
+addition envelope is 688,402,989,056, against 17,267,968 for `extractorProfileBound`.
+
+The budget charges only the declared instructions. View construction, handler work beyond each
+instruction's price, and local computation stay outside the budget. Retained domain and word
+functions therefore need their own implementation costs. The
+[accounting boundary](#proof-and-accounting-boundary) and the
+[FRI audit](../kb/audits/fri-soundness.md#extraction-correctness-and-operation-profile) give the
+full scope.
 
 ## Toy IOP integration
 

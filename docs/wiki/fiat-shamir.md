@@ -12,29 +12,32 @@ ideal-model security analysis.
 `ArkLib/OracleReduction/InteractiveProof/IP.lean` defines `InteractiveProver`, `InteractiveVerifier`, and
 `InteractiveProtocol`. The prover initializes its state and runs the rounds. The verifier
 consumes the original statement and full transcript and returns a Boolean decision.
+`InteractiveProtocol oSpec` takes the shared oracle specification and gives both algorithms
+access to private uniform draws. `InteractiveProtocol.Core` takes the full oracle specification
+for exact execution laws and compilers with supplied samplers.
 `NonInteractiveArgument/NARG.lean` defines the honest argument's function fields:
 
 - `prover : Statement → Witness → OracleComp oSpec NARGString`
 - `verifier : Statement → NARGString → OracleComp oSpec Bool`
 
-For applications, use `InteractiveProtocol.compileFiatShamir` from `Canonical/Construction.lean` or
-`InteractiveProtocol.duplexSpongeFiatShamir` from `DuplexSponge/Construction.lean`. Both return a
-`NonInteractiveArgument`; the `InteractiveProver` and `InteractiveVerifier` namespaces expose
-the individual algorithms. These algorithms return a NARG string and acceptance decision,
-without computing or returning a reduced statement or witness.
+For applications, use `InteractiveProtocol.compileFiatShamirUniform` from
+`Canonical/Construction.lean` or `InteractiveProtocol.duplexSpongeFiatShamirUniform` from
+`DuplexSponge/Construction.lean`. Both return a `NonInteractiveArgument.Randomized`. The
+`InteractiveProver` and `InteractiveVerifier` namespaces expose the individual algorithms
+for generating a NARG string and deciding acceptance.
 
 The established reduction-based constructors and security proofs remain available.
 `InteractiveProver.toReductionProver` adds a dummy terminal `(true, ())` output for that proof
 interface; NARG-string generation does not execute it. `InteractiveVerifier.toReductionVerifier`
 embeds the Boolean computation without adding queries, retaining rejection as `some false`.
-`InteractiveProtocol.toReduction` bundles these views. Its completeness equivalence is
-`InteractiveProtocol.toReduction_completeness_iff`. In the reverse direction,
+`InteractiveProtocol.Core.toReduction` bundles these views. Its completeness equivalence is
+`InteractiveProtocol.Core.toReduction_completeness_iff`. In the reverse direction,
 `Prover.toInteractiveProver` forgets terminal output and `Verifier.toInteractiveVerifier` maps
 an aborting Boolean verifier's abort to rejection.
 
-`InteractiveProtocol.run` delegates to the established round executor, preserving query order
-without executing a terminal prover output. `InteractiveProtocol.toReduction_verdict` proves
-that the compatibility execution is exactly `some` applied to this Boolean computation.
+`InteractiveProtocol.Core.run` delegates to the established round executor, preserving query order.
+`InteractiveProtocol.Core.toReduction_verdict` identifies the compatibility execution with `some`
+applied to this Boolean computation.
 The DSFS generator likewise delegates to the existing message algorithm, retaining its optimized
 termination and permutation query routing.
 
@@ -46,15 +49,15 @@ the compatibility compilers. They preserve oracle effects, not just returned val
 security theorems apply to the explicit compatibility views under their original hypotheses;
 changing the return interface does not remove sampling, codec, round-shape, or oracle assumptions.
 
-### Proof serialization
+### Canonical byte NARG strings
 
 `DSFSTypedNARGString pSpec U δ` is the typed NARG string: the salt paired with the
 prover messages, before byte serialization. `DSFSNARGString` is its public byte representation,
 `ByteArray`. Verifier messages are reconstructed and are not included in either representation.
-`InteractiveProtocol.duplexSpongeFiatShamir` works with the structured proof.
-`InteractiveProtocol.duplexSpongeFiatShamirBytes` takes a
-`Serializer (DSFSTypedNARGString pSpec U δ)`. Its prover serializes the proof, and its verifier
-parses the whole input and rejects failures before issuing any oracle query.
+The public `InteractiveProtocol.duplexSpongeFiatShamirBytesUniform` compiler takes a
+`Serializer (DSFSTypedNARGString pSpec U δ)` and draws the salt from private coins.
+Its prover serializes the typed NARG string; its verifier parses the whole input and rejects failure
+before issuing any oracle query. The `...Payload` algorithms expose the structured internal view.
 `Serializer` supplies byte serialization and parsing with correctness laws. `Codec` supplies
 protocol-message encoding into sponge units and decoding of sponge output into verifier messages.
 These are separate interfaces; an existing `Serde` instance without correctness laws is not
@@ -83,7 +86,7 @@ of malformed and trailing-byte inputs, and preservation of honest execution and 
 `NonInteractiveArgument/Serialization/Legacy.lean` transports adaptive soundness and knowledge soundness to
 byte inputs, preserving query budgets, query logs, and extractor oracle permissions.
 `NonInteractiveArgument/Serialization/Security.lean` exposes these transfers for decision-facing arguments;
-malformed inputs reject without queries and cannot increase the failure probability. Serialization-induced ambiguity is excluded;
+malformed inputs reject without queries. The security transfers assume the proof payload type is nonempty. Serialization-induced ambiguity is excluded;
 this does not assert general cryptographic non-malleability.
 
 ## Salt parameters
@@ -98,23 +101,30 @@ stateful unsalted completeness results and the single-salt statements, with shar
 in `Canonical/Completeness/Shared.lean`. `DuplexSponge/Completeness.lean` exposes DSFS
 completeness. Fork callers that previously passed a salt
 length to `fiatShamir` now use `fiatShamirSalted`, with unchanged argument order and wire format.
-At the `InteractiveProtocol` API, `compileFiatShamir` and `duplexSpongeFiatShamir` produce an
-argument with proof `(salt, proverMessages)`. `compileFiatShamirBytes` and `duplexSpongeFiatShamirBytes`
-take a `Serializer` and use `ByteArray` proofs. Malformed and trailing-byte inputs reject before
-oracle queries. `InteractiveProtocol.compileFiatShamirBytes_completeness` uses
-`NonInteractiveArgument.serialize_completeness_iff` to preserve the random-oracle completeness
-bound.
+At the `InteractiveProtocol` API, `compileFiatShamirUniform` and
+`duplexSpongeFiatShamirUniform` produce a proof with payload `(salt, proverMessages)`.
+Their byte counterparts accept a `Serializer` and reject malformed inputs before querying
+an oracle. Both compilers take `InteractiveProtocol oSpec StmtIn WitIn pSpec`. A core
+protocol over `oSpec` coerces to this type by embedding its queries into the shared slot.
+The result is a `NonInteractiveArgument.Randomized`. Both completeness predicates take the
+shared oracle handler and supply uniform private coins internally. The compiler routes the
+salt and the protocol's private draws
+through the final slot in `(oSpec + fsSpec) + unifSpec`, where `fsSpec` is the canonical
+challenge oracle or the duplex-sponge oracle.
+
 `fiatShamirSalted_completeness` preserves arbitrary completeness error with shared lazy uniform
-round functions, an initially empty cache, stateless ambient oracles, and any ambient-only salt
-sampler. The proof in `Canonical/Completeness/SingleSalt.lean` establishes equality of honest
-output distributions by conditioning on the salt and reusing the core random-oracle theorem.
-`fiatShamirSalted_perfectCompleteness` additionally permits arbitrary fixed-function distributions;
-that stronger oracle generality applies only to zero completeness error.
+round functions and an initially empty cache. When the statement, salt, and prover-message types
+have decidable equality, `ProtocolSpec.instDecidableEqSRChallengeDomain` supplies equality of the
+cache keys.
+`fiatShamirSalted_perfectCompleteness` takes a
+fixed verifier-message function `f`, which is shared by the prover and verifier.
+Both use the original initial ambient-state distribution and handler. The byte theorems
+infer the salt length from the serializer and preserve the guarantee for the typed payload.
 `ProtocolSpec.MessagesUpTo.completeMessages` converts an early prefix containing every prover
 message; upstream `MessagesUpTo.toMessages` converts the complete round prefix.
 
-Both salt-bearing transformations take a salt-length parameter and an ambient-only salt sampler.
-The sampler is invoked once per NARG string. Its result has type `Vector U saltLength` and is reused for all rounds.
+The generic salt-bearing compilers also accept a supplied ambient-only sampler.
+It runs once per NARG string and produces a salt of type `Vector U saltLength`.
 Canonical FS includes it in each random-oracle key; DSFS absorbs it once before the rounds.
 
 `FiatShamirNARGString pSpec U saltLength` packages salt metadata alongside `pSpec.Messages`.
@@ -128,7 +138,7 @@ The canonical compatibility entry points (CO25 Construction 3.17) live in
 `Canonical/Security/Soundness.lean` exposes soundness and knowledge soundness. Their proofs and
 helpers live in `Canonical/Security/Proofs/`.
 Its generic abstract-salt
-`compileFiatShamir` is an internal encoding adapter used by the DS-to-FS security bridge.
+`compileFiatShamir` accepts an abstract salt type as part of the challenge-oracle key.
 The state-restoration API takes the original verifier, input language or relation, and a separate
 salt type. An SR prover returns `((x, τ), messages)`; its moves query the existing
 `srVerifierMessageOracle (StmtIn × Salt) pSpec` interface. The product here is query context, not the
@@ -152,13 +162,22 @@ uniformity. Canonical perfect-completeness, soundness and knowledge-soundness en
 explicit salt-length parameters. DSFS preserves terminal-work omission and the forward-only
 honest verifier interface.
 
-`FiatShamir/Codec.lean` owns the message codec and salt encoding interfaces.
+`FiatShamir/Codec.lean` owns the message codec.
 `DuplexSponge/Sponge.lean` owns the ideal-oracle sponge state and operations, and
 `DuplexSponge/Construction.lean` owns the DSFS prover and verifier compilers.
-`DuplexSponge/Completeness.lean` owns the public perfect-completeness theorem. Its proof lives in
-`DuplexSponge/Completeness/Perfect.lean`.
-It preserves the zero-error guarantee for a stateless ambient handler and any ambient-only salt
-sampler.
+`DuplexSponge/Completeness.lean` exposes perfect completeness for the proof payload and its byte serialization. The canonical and duplex-sponge theorems use `IP` for the
+interactive protocol, `init : ProbComp σ` for the initial ambient state distribution, and
+`impl : QueryImpl oSpec (StateT σ ProbComp)` for the ambient handler. Reserve `P` for a prover
+and `R` for a reduction. Both DSFS results use `D_𝔖.sampleWithState init` to pair the ambient
+state with one sampled sponge realization and `D_𝔖.withStatefulOracle impl` to interpret their
+shared oracles. The premise `IP.PreservesTerminalState impl` requires that challenge handlers
+in rounds omitted by the compiled prover preserve the ambient state.
+
+`DuplexSponge/Completeness/ReferenceExecution.lean` runs the full reference protocol.
+`MessageLaw.lean` compares proof distributions, `Perfect.lean` establishes support
+inclusion for the reference run, and `Execution.lean` tracks the ambient state
+and proves the compiled argument perfectly complete. Serialization preserves
+the acceptance probability.
 
 The public-coin view is `Reduction.honestVerifierView impl prover stmt wit`; HVZK uses
 `Reduction.honestVerifierZeroKnowledge impl prover relation error`. Verifier messages are

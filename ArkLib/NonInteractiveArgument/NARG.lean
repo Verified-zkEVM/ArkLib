@@ -49,6 +49,11 @@ structure NonInteractiveArgument {ι : Type} (oSpec : OracleSpec ι)
   prover : Statement → Witness → OracleComp oSpec NARGString
   verifier : Statement → NARGString → OracleComp oSpec Bool
 
+/-- An argument over shared oracles `oSpec` with a final slot for private uniform draws. -/
+abbrev NonInteractiveArgument.Randomized {ι : Type} (oSpec : OracleSpec ι)
+    (Statement Witness NARGString : Type) :=
+  NonInteractiveArgument (oSpec + unifSpec) Statement Witness NARGString
+
 variable {ι : Type} {oSpec : OracleSpec ι} {Statement Witness NARGString : Type}
 
 /-- Generate a NARG string and verify it in the same oracle world. -/
@@ -65,6 +70,13 @@ def NonInteractiveArgument.completeness {σ : Type}
   ∀ stmt wit, (stmt, wit) ∈ relation →
     Pr{let accepted ← (simulateQ impl (argument.run stmt wit)).run' (← init)}[
       accepted = true] ≥ 1 - error
+
+/-- Argument completeness with uniform private draws and a handler for the shared oracles. -/
+abbrev NonInteractiveArgument.Randomized.completeness {σ : Type}
+    (argument : NonInteractiveArgument.Randomized oSpec Statement Witness NARGString)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (relation : Set (Statement × Witness)) (error : ℝ≥0) : Prop :=
+  NonInteractiveArgument.completeness argument init impl.withUniformCoins relation error
 
 end HonestArgument
 

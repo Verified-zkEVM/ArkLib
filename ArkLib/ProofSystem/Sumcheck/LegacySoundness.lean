@@ -50,8 +50,8 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
           ⊤
       soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init impl
           (challengeQueryImpl oracleSig (protocol R deg n)))
-        (langProblem (Spec.relationRound R n deg D 0).language)
-        (langProblem (Spec.relationRound R n deg D (Fin.last n)).language)
+        (legacyLang (Spec.relationRound R n deg D 0).language)
+        ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
@@ -71,10 +71,10 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
     (outputs := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) init impl
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
-    (langProblem (Spec.relationRound R n deg D 0).language)
-    (langProblem (Spec.relationRound R n deg D (Fin.last n)).language)
+    (legacyLang (Spec.relationRound R n deg D 0).language)
+    ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
     ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
-  have hproblem := OracleVerifier.langProblem_cast (protocol_eq R deg n)
+  have hproblem := OracleVerifier.legacyLang_cast (protocol_eq R deg n)
     (Spec.relationRound R n deg D (Fin.last n)).language
   rw [eqRec_eq_cast] at hproblem
   have hsource := hc.mpr (by simpa only [hproblem] using hs)
@@ -125,8 +125,8 @@ theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
           ⊤
       soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init impl
           (challengeQueryImpl oracleSig (protocol R deg n)))
-        (langProblem (Spec.relationRound R n deg D 0).language)
-        (langProblem (Spec.relationRound R n deg D (Fin.last n)).language)
+        (legacyLang (Spec.relationRound R n deg D 0).language)
+        ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
         ((n * ((deg : ℝ≥0) / Fintype.card R) : ℝ≥0) : ℝ≥0∞) := by
   have h := verifier_soundness_of_legacy R deg n D ambient init impl

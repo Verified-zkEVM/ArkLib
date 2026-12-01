@@ -20,6 +20,9 @@ statement lens does this: it adds two oracle maps to a statement lens.
 * **Output map.** It builds the outer output oracles from the outer inputs and the inner
   outputs.
 
+`OracleStatementLens.virtual` is the lens for a virtual oracle: its input map computes the inner
+oracles from the outer ones and the statement, and its output map passes the outer oracles on.
+
 Both maps see the outer input statement, and the output map also sees the shape path. Neither
 sees the verifier's view or the challenge values directly. The shape path records the prover's
 public messages, however, and a prover message may depend on earlier challenges. The output map
@@ -53,9 +56,9 @@ def OracleMap.pair {In : OracleBundle} {Mid : OracleBundle}
     {Out : OracleBundle} (h : OracleMap In Mid) (g : OracleMap In Out) :
     OracleMap In (Mid.sum Out) where
   f x := (h.f x, g.f x)
-  impl
+  impl := ⟨fun
     | .inl q => h.impl q
-    | .inr q => g.impl q
+    | .inr q => g.impl q⟩
   law x q := by
     cases q with
     | inl q => exact h.law x q
@@ -127,6 +130,17 @@ def toExtractorLens
   stmt := lens.toStatementLens
   witOutProj := witOutProj
   witInLift := witInLift
+
+/-- A lens whose input map is a statement-dependent oracle map `virt` (a virtual oracle). It keeps
+the outer input oracles as the outputs, and pairs the outer statement with the inner output
+statement. -/
+def virtual {s : OracleProtocol} {S Si : Type} {T : Path s → Type}
+    {Bo Bi : OracleBundle} {outsI : Path s → OracleBundle} (proj : S → Si)
+    (virt : S → OracleMap Bo Bi) :
+    OracleStatementLens s S Si (fun p => S × T p) T Bo Bi (fun _ => Bo) outsI where
+  stmt := ⟨proj, fun x _ t => (x, t)⟩
+  projOracle := virt
+  liftOracle _ _ := OracleMap.fst _ _
 
 end OracleStatementLens
 
@@ -302,10 +316,10 @@ theorem liftContext_soundness
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    {inputO : StatementProblem (OuterIn × inputsO.Data)}
-    {inputI : StatementProblem (InnerIn × inputsI.Data)}
-    {outputO : PathProblem s (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : PathProblem s (OracleVerifier.Output InnerOut outputsI)} {ε : ℝ≥0∞}
+    {inputO : PromiseRelation (OuterIn × inputsO.Data)}
+    {inputI : PromiseRelation (InnerIn × inputsI.Data)}
+    {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}
+    {outputI : PromiseRelation.Family (Path s) (OracleVerifier.Output InnerOut outputsI)} {ε : ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound inputO inputI outputO outputI V.Compatible)
     (h : V.soundness init impl challenges inputI outputI ε) :
     (V.liftContext lens).soundness init impl challenges inputO outputO ε := by
@@ -324,29 +338,30 @@ theorem liftContext_soundness
 
 /-- Oracle completeness lifts along a complete context lens on statements paired with their
 oracle data, at the same error. With `ε = 0` this is the transfer of perfect completeness. -/
-theorem liftContext_completeness {OuterWit : Type} {InnerWit : Type}
+theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
+    {InnerWit : InnerIn × inputsI.Data → Type}
     {OuterO InnerO : Transcript oracleSig s → Type}
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
-    (witLens : WitnessLens oracleSig s (OuterIn × inputsO.Data) OuterWit InnerWit OuterO InnerO)
+    (witLens : WitnessLens oracleSig s lens.toStatementLens.proj OuterWit InnerWit OuterO InnerO)
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
-    (prover : InnerIn × inputsI.Data → InnerWit → Prover oracleSig ambient s InnerO)
+    (prover : (stmt : InnerIn × inputsI.Data) → InnerWit stmt → Prover oracleSig ambient s InnerO)
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    {inputO : StatementProblem (OuterIn × inputsO.Data)}
-    {inputI : StatementProblem (InnerIn × inputsI.Data)}
-    {outputO : PathProblem s (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : PathProblem s (OracleVerifier.Output InnerOut outputsI)}
+    {inputO : PromiseRelation (OuterIn × inputsO.Data)}
+    {inputI : PromiseRelation (InnerIn × inputsI.Data)}
+    {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}
+    {outputI : PromiseRelation.Family (Path s) (OracleVerifier.Output InnerOut outputsI)}
     {readStatementO : ∀ tr, OuterO tr → OracleVerifier.Output OuterOut outputsO tr.path}
     {readStatementI : ∀ tr, InnerO tr → OracleVerifier.Output InnerOut outputsI tr.path}
     {readWitnessO :
       ∀ obs : Outcome oracleSig s OuterO (OracleVerifier.Output OuterOut outputsO), ∀ t,
-      obs.2.2 = some t → outputO.Witness (Transcript.path obs.1) t}
+      obs.2.2 = some t → (outputO (Transcript.path obs.1)).Witness t}
     {readWitnessI :
       ∀ obs : Outcome oracleSig s InnerO (OracleVerifier.Output InnerOut outputsI), ∀ t,
-      obs.2.2 = some t → outputI.Witness (Transcript.path obs.1) t}
-    {witnessO : ∀ stmt, inputO.Witness () stmt → OuterWit}
-    {witnessI : ∀ stmt, inputI.Witness () stmt → InnerWit} {ε : ℝ≥0∞}
+      obs.2.2 = some t → (outputI (Transcript.path obs.1)).Witness t}
+    {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
+    {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
     (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI witnessO
       witnessI (OutputJudgement.ofOutcome outputO readStatementO readWitnessO).honest
       (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest V.Compatible)
@@ -395,10 +410,10 @@ theorem liftContext_rbrSoundness
       outputsI)
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    {inputO : StatementProblem (OuterIn × inputsO.Data)}
-    {inputI : StatementProblem (InnerIn × inputsI.Data)}
-    {outputO : PathProblem s (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : PathProblem s (OracleVerifier.Output InnerOut outputsI)}
+    {inputO : PromiseRelation (OuterIn × inputsO.Data)}
+    {inputI : PromiseRelation (InnerIn × inputsI.Data)}
+    {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}
+    {outputI : PromiseRelation.Family (Path s) (OracleVerifier.Output InnerOut outputsI)}
     {draw : QueryImpl (challengeSpec oracleSig s) ProbComp}
     {ε : ChallengeNode oracleSig s → ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound inputO inputI outputO outputI V.Compatible)

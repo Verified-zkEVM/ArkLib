@@ -115,6 +115,10 @@ home_page/            site assets and assembled website root
   evaluation-query interface, shared by the specification and the computational handler.
 - `ArkLib/Data/`, `ArkLib/ToMathlib/`, and `ArkLib/ToCompPoly/` support the
   core with reusable definitions and lemmas.
+- ArkLib defines no concrete elliptic curves. For BN254 (Ethereum's alt_bn128), use
+  [EthLib](https://github.com/ethereum/EthLib): `EthLib/Cryptography/AltBn128` defines the
+  fields, the curve and the pairing, and `EthLib/Cryptography/Proofs/AltBn128` proves the base
+  field prime, the curve elliptic and the generator of prime order.
 - `ArkLib/Commitments/` and `ArkLib/ProofSystem/` build on top of those foundations.
 - When changing a protocol subtree, read the local subtree plus one layer of imports toward
   `Data/` or `OracleReduction/` before making architectural edits.
@@ -235,13 +239,16 @@ home_page/            site assets and assembled website root
   soundness with this extractor and the existing error. `Spec/MeasuredKnowledgeSoundness` adds
   the program's operation-count vector through `knowledgeSoundnessWithResources`.
   `Spec/Extraction/` owns the immutable access backend, generated domain points, driver, and
-  resource proofs; reusable measured
-  polynomial operations live in `ToCompPoly/Univariate/Arithmetic*.lean`. Raw coefficient-array
+  resource proofs. `Spec/Extraction/DomainCost.lean` bounds the extractor's count of each instruction kind
+  by a polynomial of degree at most four in the initial domain size. Reusable measured polynomial operations
+  live in `ToCompPoly/Univariate/Arithmetic*.lean`. Raw coefficient-array
   size facts come from `CompPoly.Univariate.Raw.Size`; canonical-polynomial bounds remain in
   `ToCompPoly/Univariate/Size.lean`. These size facts count stored coefficients, not execution cost.
   Compiled small cases run
   with `lake exe fri-extractor-runtime`; classic trust checks live in
   `ArkLibTest/ProofSystem/Fri/Extraction.lean`.
+  `ToCompPoly/Univariate/ArithmeticNodalInterpolation.lean` supplies the nodal interpolation
+  routine and per-kind budget for final witness reconstruction.
   `RoundConsistency.lean` connects local checks to word folding. Generic persistent-event
   state functions, adaptive accumulation, and the acceptance-to-soundness bridge live in
   `OracleReduction/Security/{BadEvents,Accumulation,Acceptance}.lean`. These proofs use that
@@ -257,9 +264,10 @@ home_page/            site assets and assembled website root
   `D_𝔖.sample` samples the hash function and permutation eagerly; `D_𝔖.answer` and
   `D_𝔖.withOracle` interpret that shared realization. This construction does not provide a lazy
   permutation backend. The reference protocol runner lives in
-  `DuplexSponge/Security/Proofs/Execution.lean`.
+  `DuplexSponge/Completeness/ReferenceExecution.lean`.
 - `InteractiveProof/IP.lean` owns `InteractiveProver`, `InteractiveVerifier`, and
-  `InteractiveProtocol`. `NonInteractiveArgument/NARG.lean` owns the honest prover and
+  `InteractiveProtocol`, with a private uniform-coin slot after the shared oracles.
+  `NonInteractiveArgument/NARG.lean` owns the honest prover and
   verifier interface. The compilers in `FiatShamir/Canonical/Construction.lean` and
   `FiatShamir/DuplexSponge/Construction.lean` expose NARG-string generation and Boolean
   verification as functions.
@@ -267,7 +275,7 @@ home_page/            site assets and assembled website root
   existing security machinery. Exact computation equalities connect the application compilers
   to those compatibility views without changing oracle effects. See
   [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
-- `FiatShamir/Codec.lean` owns message and salt encodings. `DuplexSponge/Sponge.lean` owns the
+- `FiatShamir/Codec.lean` owns the protocol-message codec. `DuplexSponge/Sponge.lean` owns the
   ideal-oracle sponge. `DuplexSponge/Construction.lean` separates full round execution from
   shared optimized execution and owns the length-parameterized prover and verifier compilers.
   `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
@@ -276,8 +284,13 @@ home_page/            site assets and assembled website root
   witnesses, relations, and interactive message types remain unchanged. Abstract `compileFiatShamir`
   supplies the generic salt adapter; state restoration carries the salt separately from the IP statement.
   The sampler cannot inspect application inputs, witness-bearing prover states, or the FS oracle.
-  Fresh uniform sampling is required by the ZK experiment; general completeness allows other
-  lossless ambient samplers. A zero-length salt has no encoded symbols and no wire-format marker.
+  The uniform-salt compilers take `InteractiveProtocol oSpec` and produce
+  `NonInteractiveArgument.Randomized (oSpec + fsSpec)`, where `fsSpec` is the canonical challenge
+  or duplex-sponge oracle. The completeness predicates supply uniform private coins internally.
+  The ambient handler threads its state through the prover and verifier. DSFS requires that
+  omitted trailing challenge handlers
+  preserve the ambient state. The ZK experiment uses fresh uniform sampling. A zero-length
+  salt has no encoded symbols and no wire-format marker.
   Use `pure #v[]` for a query-free zero-length sampler; arbitrary zero-length sampler computations
   can still make ambient queries, even though their return value is unique.
   The shared runner absorbs messages only when later verifier messages are needed for another
@@ -290,10 +303,12 @@ home_page/            site assets and assembled website root
   permutation queries to the forward slot; unrestricted inference can select the identically
   typed inverse slot. Keep explicit lifts when stating routing equations or crossing ambiguous
   oracle interfaces.
-  `DuplexSponge/Security/Proofs/Execution.lean` contains the full reference runner and
-  `Prover.withTranscript`. `DuplexSponge/Security/Proofs/MessageLaw.lean` compares the reference and
-  compiled NARG-string laws under stateless handlers. These execution results also support ZK.
-  `DuplexSponge/Completeness/Perfect.lean` uses them to prove acceptance for valid inputs.
+  `DuplexSponge/Completeness/ReferenceExecution.lean` contains the full reference runner and
+  `Prover.withTranscript`. `DuplexSponge/Completeness/MessageLaw.lean` compares the reference and
+  compiled proof distributions. `DuplexSponge/Completeness/Execution.lean` compares the optimized
+  and reference executions including the state passed to the verifier. `Perfect.lean`
+  gives transcript reconstruction and fixed-oracle support inclusion. The public
+  statements live in `DuplexSponge/Completeness.lean`.
   Generic one-message execution and stateless completeness lemmas live in
   `OracleReduction/Execution.lean` and `OracleReduction/Security/Basic.lean`; read-only handler
   simulation lives upstream in `VCVio/OracleComp/SimSemantics/StateT/Basic.lean`.
@@ -305,15 +320,13 @@ home_page/            site assets and assembled website root
   mixture and triangle bounds in `VCVio/EvalDist/DiscreteTVDist` and
   `VCVio/OracleComp/EvalDist/DiscreteTVDistBind`, finitely supported comparisons in
   `VCVio/EvalDist/FiniteSupport`, stateful handler laws in
-  `VCVio/OracleComp/SimSemantics/StateT/`, coordinatewise table bounds in
-  `VCVio/OracleComp/Constructions/SampleableType/Pi`, and uniform-preimage laws in
-  `VCVio/OracleComp/Constructions/UniformPreimage`. The codec uses the generic
+  `VCVio/OracleComp/SimSemantics/StateT/`, and uniform sampling in
+  `VCVio/OracleComp/Constructions/SampleableType`. The codec uses the generic
   `Deserialize.CloseToUniform`
   class from `Data/Classes/CloseToUniform.lean`. Its total-variation bridge lives in
   `FiatShamir/Codec.lean`.
 - The native random-table sampler is `OracleReduction.sampleRandomOracleTable` in
-  `OracleReduction/Security/OracleSampling.lean`. Generic list prefix/takeWhile lemmas belong in
-  `ToMathlib/List/Basic.lean`; DSFS clients import that owner instead of private copies.
+  `OracleReduction/Security/OracleSampling.lean`.
 - For Fiat–Shamir, `InteractiveProof/StateRestorationSoundness.lean` owns the legacy
   state-restoration prover types, experiments, and predicates. The `IP` namespace in the same
   module gives their ordinary public-coin specialization with an empty ambient oracle.

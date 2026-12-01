@@ -8,6 +8,8 @@ module
 public import ArkLib.OracleReduction.InteractiveProof.IP
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Defs
 public import ArkLib.NonInteractiveArgument.Serialization
+public import ArkLib.Security.PrivateCoins
+public import VCVio.OracleComp.Coercions.SubSpec.Routing
 
 /-!
 # The duplex-sponge Fiat–Shamir construction
@@ -20,9 +22,11 @@ the byte-facing argument compiler use the same payload and transcript routines.
 ## Main definitions
 
 * `Reduction.duplexSpongeFiatShamir` compiles a proof to a single-salt reduction.
-* `InteractiveProtocol.duplexSpongeFiatShamir` compiles a protocol with proof
+* `InteractiveProtocol.Core.duplexSpongeFiatShamir` compiles a protocol with proof
   `(salt, proverMessages)`.
-* `InteractiveProtocol.duplexSpongeFiatShamirBytes` compiles it with byte proofs.
+* `InteractiveProtocol.Core.duplexSpongeFiatShamirBytes` compiles it with byte proofs.
+* `InteractiveProtocol.duplexSpongeFiatShamirUniform` and
+  `InteractiveProtocol.duplexSpongeFiatShamirBytesUniform` draw salt from the final private slot.
 -/
 
 @[expose] public section
@@ -39,7 +43,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
 
 namespace ProtocolSpec.Messages
 
-/-- **[CO25, Construction 4.4]** Auxiliary function for deriving the transcript up to round `k` from
+/-- **[CO25, Construction 4.3]** Auxiliary function for deriving the transcript up to round `k` from
   the (full) prover messages, via querying the permutation oracle for the verifier messages.
 
   This is used to define `deriveTranscriptDSFS`. The body uses only permutation queries
@@ -176,7 +180,7 @@ transcript.
 
 section SaltedConstruction
 
-/-- **[CO25, Construction 4.4]** Derive the full transcript from prover messages after explicitly
+/-- **[CO25, Construction 4.3]** Derive the full transcript from prover messages after explicitly
 absorbing a public salt `τ`.
 
 This is the transcript path for the salted Construction 4.4 surface.
@@ -206,7 +210,7 @@ def verifyWithDerivedTranscript {m : Type → Type} [Monad m]
 
 end DuplexSpongeFS
 
-/-- **[CO25, Construction 4.4]** Narrow-typed salted DSFS verifier surface — [CO25, Figure 4,
+/-- **[CO25, Construction 4.3]** Narrow-typed salted DSFS verifier surface — [CO25, Figure 4,
 line 3] (`𝒱^{h,p}`) for the salted Construction 4.4 path.
 
 Lives at `oSpec + duplexSpongeForwardOracle StmtIn U`, omitting the inverse permutation slot
@@ -222,7 +226,7 @@ def Verifier.duplexSpongeFiatShamirForward (δ : Nat)
         let result ← (V.verify stmtIn transcript).run
         result.getM
 
-/-- **[CO25, Construction 4.4]** Embed the forward-only verifier in the shared oracle
+/-- **[CO25, Construction 4.3]** Embed the forward-only verifier in the shared oracle
 specification used by the prover and verifier. -/
 def Verifier.duplexSpongeFiatShamir (δ : Nat)
     (V : Verifier oSpec StmtIn StmtOut pSpec) :
@@ -243,7 +247,7 @@ def Prover.generateDSFSPayload (P : Prover oSpec StmtIn WitIn Bool Unit pSpec) {
   let messages ← P.runDSFS sponge initialPrvState
   pure (finish (salt, messages))
 
-/-- **[CO25, Construction 4.4]** — Argument prover for an interactive proof. The final output is an
+/-- **[CO25, Construction 4.3]** — Argument prover for an interactive proof. The final output is an
 accepting claim; only the verifier decides whether the NARG string is accepted. -/
 def Prover.duplexSpongeFiatShamir (δ : ℕ)
     (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
@@ -261,7 +265,7 @@ def Prover.duplexSpongeFiatShamir (δ : ℕ)
     | ⟨0, h⟩ => nomatch h
   output := fun _lastPrvState => pure (true, ())
 
-/-- **[CO25, Construction 4.4]** — Salted duplex-sponge transformation of an interactive proof.
+/-- **[CO25, Construction 4.3]** — Salted duplex-sponge transformation of an interactive proof.
 The prover omits terminal work; the verifier reconstructs the full transcript. -/
 def Reduction.duplexSpongeFiatShamir (δ : ℕ) (P : Proof oSpec StmtIn WitIn pSpec)
     (sampleSalt : OracleComp oSpec (Vector U δ)) :
@@ -274,8 +278,7 @@ namespace DuplexSpongeFS
 
 omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- Changing the honest prover's stopping behavior does not change the compiled verifier.
-The existing stateless soundness and knowledge-soundness theorems therefore apply to this
-verifier directly, with the accepting output language `{true}`. -/
+The accepting output language is `{true}`. -/
 @[simp] theorem salted_proof_verifier_eq (δ : ℕ) (P : Proof oSpec StmtIn WitIn pSpec)
     (sampleSalt : OracleComp oSpec (Vector U δ)) :
     (Reduction.duplexSpongeFiatShamir (U := U) δ P sampleSalt).verifier =
@@ -324,8 +327,8 @@ def InteractiveVerifier.duplexSpongeFiatShamir (δ : ℕ)
   (V.duplexSpongeFiatShamirForward δ stmt nargString).liftComp _
 
 /-- Compile an interactive protocol to a non-interactive argument with one public salt. -/
-def InteractiveProtocol.duplexSpongeFiatShamir (δ : ℕ)
-    (protocol : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+def InteractiveProtocol.Core.duplexSpongeFiatShamir (δ : ℕ)
+    (protocol : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (sampleSalt : OracleComp oSpec (Vector U δ)) :
     NonInteractiveArgument (oSpec + duplexSpongeOracle StmtIn U)
       StmtIn WitIn (DSFSTypedNARGString (pSpec := pSpec) (U := U) δ) where
@@ -368,8 +371,8 @@ def InteractiveVerifier.duplexSpongeFiatShamirBytesForward (δ : ℕ)
   serializer.verifyBytes (V.duplexSpongeFiatShamirForward δ stmt) bytes
 
 /-- Compile DSFS with a serialized proof using the supplied serializer. -/
-def InteractiveProtocol.duplexSpongeFiatShamirBytes (δ : ℕ)
-    (protocol : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+def InteractiveProtocol.Core.duplexSpongeFiatShamirBytes (δ : ℕ)
+    (protocol : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (serializer : Serializer (DSFSTypedNARGString pSpec U δ))
     (sampleSalt : OracleComp oSpec (Vector U δ)) :
     NonInteractiveArgument (oSpec + duplexSpongeOracle StmtIn U)
@@ -378,8 +381,8 @@ def InteractiveProtocol.duplexSpongeFiatShamirBytes (δ : ℕ)
 
 omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- Lifting the forward-only byte verifier gives the verifier of the serialized argument. -/
-theorem InteractiveProtocol.duplexSpongeFiatShamirBytesForward_lift (δ : ℕ)
-    (protocol : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+theorem InteractiveProtocol.Core.duplexSpongeFiatShamirBytesForward_lift (δ : ℕ)
+    (protocol : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (serializer : Serializer (DSFSTypedNARGString pSpec U δ))
     (sampleSalt : OracleComp oSpec (Vector U δ)) (stmt : StmtIn) (bytes : DSFSNARGString) :
     (protocol.verifier.duplexSpongeFiatShamirBytesForward δ serializer stmt bytes).liftComp
@@ -389,3 +392,23 @@ theorem InteractiveProtocol.duplexSpongeFiatShamirBytesForward_lift (δ : ℕ)
     simp [InteractiveVerifier.duplexSpongeFiatShamirBytesForward, duplexSpongeFiatShamirBytes,
       NonInteractiveArgument.serialize, Serializer.verifyBytes, duplexSpongeFiatShamir,
       InteractiveVerifier.duplexSpongeFiatShamir, h]
+
+/-- Compile an interactive protocol with a uniform private salt.
+The compiled interface places private coins after the ambient and public sponge oracles. -/
+def InteractiveProtocol.duplexSpongeFiatShamirUniform (saltLength : ℕ)
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+    [SampleableType (Vector U saltLength)] :
+    NonInteractiveArgument.Randomized (oSpec + duplexSpongeOracle StmtIn U)
+      StmtIn WitIn (DSFSTypedNARGString pSpec U saltLength) :=
+  let argument := IP.duplexSpongeFiatShamir saltLength (sampleUniformRight (Vector U saltLength))
+  { prover := fun stmt wit => (argument.prover stmt wit).swapRight
+    verifier := fun stmt proof => (argument.verifier stmt proof).swapRight }
+
+/-- Serialize the uniform-salt DSFS argument. -/
+def InteractiveProtocol.duplexSpongeFiatShamirBytesUniform (saltLength : ℕ)
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+    [SampleableType (Vector U saltLength)]
+    (serializer : Serializer (DSFSTypedNARGString pSpec U saltLength)) :
+    NonInteractiveArgument.Randomized (oSpec + duplexSpongeOracle StmtIn U)
+      StmtIn WitIn DSFSNARGString :=
+  (IP.duplexSpongeFiatShamirUniform saltLength).serialize serializer

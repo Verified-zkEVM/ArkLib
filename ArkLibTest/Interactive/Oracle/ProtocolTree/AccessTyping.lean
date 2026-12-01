@@ -154,7 +154,7 @@ example (hidden : Nat) : simulateQ (terminalBundle.answer
 example (visible hidden₁ hidden₂ : Nat) :
     oracleMessageImpl terminalTree ⟨(visible, hidden₁), ⟨⟩⟩ =
       oracleMessageImpl terminalTree ⟨(visible, hidden₂), ⟨⟩⟩ := by
-  funext q
+  ext q : 1
   rcases q with q | i
   · rfl
   · exact i.elim
@@ -194,7 +194,7 @@ example (Messages : Type) (interface : OracleInterface Messages)
     ⟨initial.A, OracleSpec.ofPFunctor initial,
       QueryImpl (OracleSpec.ofPFunctor initial) Id, id⟩
   let latest : OracleBundle :=
-    ⟨interface.Query, interface.spec, Messages, interface.answer⟩
+    ⟨interface.Query, interface.spec, Messages, fun x => ⟨interface.answer x⟩⟩
   (prior.sum latest).spec.toPFunctor
 
 /-- Extend a bundle with query carriers in `Type`. -/
@@ -204,7 +204,7 @@ example (Messages : Type) (interface : OracleInterface Messages)
     ⟨initial.A, OracleSpec.ofPFunctor initial,
       QueryImpl (OracleSpec.ofPFunctor initial) Id, id⟩
   let latest : OracleBundle :=
-    ⟨interface.Query, interface.spec, Messages, interface.answer⟩
+    ⟨interface.Query, interface.spec, Messages, fun x => ⟨interface.answer x⟩⟩
   (prior.sum latest).spec.toPFunctor
 
 end Interactive.AccessTypingTests

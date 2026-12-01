@@ -51,7 +51,8 @@ statement and witness, lifted by the legacy context lift. -/
 def ContextLens.ofLegacy
     (lens : Context.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut OuterWitIn OuterWitOut
       InnerWitIn InnerWitOut) :
-    ContextLens plainSig (protocol pSpec) OuterStmtIn InnerStmtIn OuterWitIn InnerWitIn
+    ContextLens plainSig (protocol pSpec) OuterStmtIn InnerStmtIn (fun _ => OuterWitIn)
+      (fun _ => InnerWitIn)
       (fun _ => OuterStmtOut) (fun _ => InnerStmtOut) (fun _ => OuterStmtOut × OuterWitOut)
       (fun _ => InnerStmtOut × InnerWitOut) where
   stmt := StatementLens.ofLegacy lens.stmt

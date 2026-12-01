@@ -635,7 +635,6 @@ public import ArkLib.Data.Domain.FftDomain.Mem
 public import ArkLib.Data.Domain.FftDomain.Ops
 public import ArkLib.Data.Domain.FftDomain.Subdomain
 public import ArkLib.Data.Domain.FftDomain.ToSubgroup
-public import ArkLib.Data.EllipticCurve.BN254
 public import ArkLib.Data.Equiv.FiberCycle
 public import ArkLib.Data.FieldTheory.BinaryAddSubgroup
 public import ArkLib.Data.FieldTheory.BinaryTrace
@@ -815,6 +814,7 @@ public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Interactive.Composition
+public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.Legacy.Execution
 public import ArkLib.Interactive.Legacy.LiftContext
@@ -830,6 +830,7 @@ public import ArkLib.Interactive.Legacy.Security
 public import ArkLib.Interactive.Legacy.SpecAppend
 public import ArkLib.Interactive.Legacy.Verifier
 public import ArkLib.Interactive.LiftContext
+public import ArkLib.Interactive.Oracle.Accepts
 public import ArkLib.Interactive.Oracle.Cost
 public import ArkLib.Interactive.Oracle.LiftContext
 public import ArkLib.Interactive.Oracle.LoggedExecution
@@ -849,6 +850,9 @@ public import ArkLib.Interactive.Reduction
 public import ArkLib.Interactive.Sampler
 public import ArkLib.Interactive.Security.Agreement
 public import ArkLib.Interactive.Security.Completeness
+public import ArkLib.Interactive.Security.Composition.ChainCompleteness
+public import ArkLib.Interactive.Security.Composition.Completeness
+public import ArkLib.Interactive.Security.Composition.Experiment
 public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
 public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
 public import ArkLib.Interactive.Security.Composition.Soundness
@@ -867,6 +871,7 @@ public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.StateRestoration.KnowledgeSoundness
 public import ArkLib.Interactive.Signature
 public import ArkLib.Interactive.StageChain
+public import ArkLib.Interactive.StageChain.Composed
 public import ArkLib.Interactive.Transcript
 public import ArkLib.Interactive.Verifier
 public import ArkLib.NonInteractiveArgument.NARG
@@ -923,12 +928,12 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Security.Soundnes
 public import ArkLib.OracleReduction.NARG.FiatShamir.Codec
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Execution
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.MessageLaw
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Perfect
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ReferenceExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Defs
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Security.Proofs.Execution
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Security.Proofs.MessageLaw
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
 public import ArkLib.OracleReduction.Prelude
 public import ArkLib.OracleReduction.ProtocolSpec.Basic
@@ -1057,6 +1062,7 @@ public import ArkLib.ProofSystem.Fri.Spec.Extraction.BlockArrays
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.Check
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.ClosedCost
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.Cost
+public import ArkLib.ProofSystem.Fri.Spec.Extraction.DomainCost
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.DriverCost
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.ExtractCost
 public import ArkLib.ProofSystem.Fri.Spec.Extraction.FullCost
@@ -1265,6 +1271,7 @@ public import ArkLib.ToCompPoly.Univariate.ArithmeticEvaluationBound
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolation
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolationBound
 public import ArkLib.ToCompPoly.Univariate.ArithmeticInterpolationCost
+public import ArkLib.ToCompPoly.Univariate.ArithmeticNodalInterpolation
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomial
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPolynomialCost
 public import ArkLib.ToCompPoly.Univariate.ArithmeticPower
@@ -1300,6 +1307,7 @@ public import ArkLib.ToMathlib.Combinatorics.QuadraticStaircase
 public import ArkLib.ToMathlib.Combinatorics.SetFamily.GenericZeroPattern
 public import ArkLib.ToMathlib.Combinatorics.SetFamily.IntersectingSubmodular
 public import ArkLib.ToMathlib.Control.MonadLift
+public import ArkLib.ToMathlib.Data.ENNReal.Operations
 public import ArkLib.ToMathlib.FieldTheory.Finite.Extension
 public import ArkLib.ToMathlib.FieldTheory.Finite.TracePolynomial
 public import ArkLib.ToMathlib.FieldTheory.Kummer
@@ -1330,6 +1338,7 @@ public import ArkLib.ToMathlib.LinearAlgebra.Submodule.Union
 public import ArkLib.ToMathlib.LinearAlgebra.TriangularInjective
 public import ArkLib.ToMathlib.List.Basic
 public import ArkLib.ToMathlib.Logic.HEq
+public import ArkLib.ToMathlib.Logic.SigmaCast
 public import ArkLib.ToMathlib.MeasureTheory.Integral.NatFloorCells
 public import ArkLib.ToMathlib.MeasureTheory.Integral.PositivePart
 public import ArkLib.ToMathlib.MvPolynomial.ClearedSubstitution

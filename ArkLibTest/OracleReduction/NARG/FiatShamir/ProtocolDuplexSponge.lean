@@ -7,7 +7,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
 import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Construction
 import VCVio.OracleComp.EvalDist.DiscreteTVDistBind
-import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Security.Proofs.Execution
+import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ReferenceExecution
 
 /-!
 # Protocol-facing duplex-sponge execution regressions
@@ -50,7 +50,7 @@ instance : Codec spec UInt8 where
 abbrev ambient : OracleSpec Unit := Unit →ₒ Vector UInt8 1
 
 /-- A valid witness echoes the verifier message; an invalid witness sends zero. -/
-def protocol : InteractiveProtocol ambient Unit Bool spec where
+def protocol : InteractiveProtocol.Core ambient Unit Bool spec where
   prover :=
     { PrvState := fun _ => Bool × Vector UInt8 1
       input := fun (_, invalid) => (invalid, #v[0])
@@ -92,8 +92,8 @@ def serializer := (Serializer.vector 2).ofEquiv payloadEquiv
 def basicArgument := protocol.compileFiatShamirBytes (U := UInt8) 1 serializer
   (query (spec := ambient) ())
 
-def basicImpl : QueryImpl (ambient + canonicalFSOracle Unit spec UInt8 1) Id :=
-  fun q => match q with
+def basicImpl : QueryImpl (ambient + canonicalFSOracle Unit spec UInt8 1) Id where
+  toFun
   | .inl _ => pure #v[7]
   | .inr _ => pure #v[8]
 
@@ -108,7 +108,7 @@ run_cmd do
     throwError "Basic FS accepted a forged response"
   for malformed in [ByteArray.empty, ByteArray.mk #[7], ByteArray.mk #[7, 8, 0]] do
     let counter : QueryImpl (ambient + canonicalFSOracle Unit spec UInt8 1)
-        (StateT Nat Id) := fun q count => pure (Id.run (basicImpl q), count + 1)
+        (StateT Nat Id) := ⟨fun q count => pure (Id.run (basicImpl q), count + 1)⟩
     let result := Id.run ((simulateQ counter (basicArgument.verifier () malformed)).run 0)
     unless result == (false, 0) do
       throwError "Malformed basic-FS bytes must reject before querying any oracle"
@@ -116,8 +116,8 @@ run_cmd do
 def argument := protocol.duplexSpongeFiatShamirBytes 1 serializer (ambient.query ())
 
 /-- The two permutation directions deliberately differ and are mutual inverses. -/
-def oracleImpl : QueryImpl (ambient + duplexSpongeOracle Unit UInt8) Id :=
-  fun key => match key with
+def oracleImpl : QueryImpl (ambient + duplexSpongeOracle Unit UInt8) Id where
+  toFun
     | .inl _ => pure #v[7]
     | .inr (.inl _) => pure (Vector.replicate (SpongeSize.C UInt8) 0)
     | .inr (.inr (.inl state)) => pure (state.map (· + 1))
@@ -139,9 +139,60 @@ run_cmd do
   if run (argument.verifier () (ByteArray.mk #[7, 0])) then
     throwError "DSFS accepted the forged NARG string"
 
+section UniformSalt
+
+open scoped QueryImpl
+
+local instance : SampleableType UInt8 :=
+  SampleableType.ofEquiv
+    (⟨UInt8.ofFin, UInt8.toFin, by intro i; simp, by intro u; simp⟩ : Fin 256 ≃ UInt8)
+
+-- Exercise the ambient coercion and route salt, prover coins, and verifier coins to the final slot.
+run_cmd do
+  let IP : InteractiveProtocol ambient Unit Bool spec := protocol
+  let randomized : InteractiveProtocol ambient Unit Bool spec :=
+    { IP with
+      prover.sendMessage := fun i state => do
+        let coin ← sampleUniformRight (Fin 3)
+        let (message, nextState) ← IP.prover.sendMessage i state
+        return (if coin == 2 then message else #v[0], nextState)
+      verifier.verify := fun stmt transcript => do
+        let coin ← sampleUniformRight (Fin 2)
+        return coin == 1 && (← IP.verifier.verify stmt transcript) }
+  let coins : QueryImpl unifSpec Id := ⟨fun q =>
+    if hq : q = 255 then
+      pure ⟨7, by change 7 < q + 1; rw [hq]; decide⟩
+    else pure (if q = 1 ∨ q = 2 then ⟨q, Nat.lt_succ_self q⟩ else ⟨0, Nat.zero_lt_succ _⟩)⟩
+  let canonical := randomized.compileFiatShamirBytesUniform 1 serializer
+  let dsfs := randomized.duplexSpongeFiatShamirBytesUniform 1 serializer
+  let canonicalBytes := Id.run (simulateQ (basicImpl + coins) (canonical.prover () false))
+  let dsfsBytes := Id.run (simulateQ (oracleImpl + coins) (dsfs.prover () false))
+  unless canonicalBytes == ByteArray.mk #[7, 8] && dsfsBytes == ByteArray.mk #[7, 8] do
+    throwError "Both provers must draw salt and private coins from the final slot"
+  unless Id.run (simulateQ (basicImpl + coins) (canonical.verifier () canonicalBytes)) &&
+      Id.run (simulateQ (oracleImpl + coins) (dsfs.verifier () dsfsBytes)) do
+    throwError "The uniform compilers must route both public queries and private verifier coins"
+  let proverZero : QueryImpl unifSpec Id := ⟨fun q =>
+    if q = 2 then pure ⟨0, Nat.zero_lt_succ _⟩ else coins q⟩
+  unless Id.run (simulateQ (basicImpl + proverZero) (canonical.prover () false)) ==
+        ByteArray.mk #[7, 0] &&
+      Id.run (simulateQ (oracleImpl + proverZero) (dsfs.prover () false)) ==
+        ByteArray.mk #[7, 0] do
+    throwError "Both provers must observe their private coin without changing the salt"
+  let zeroCoins : QueryImpl unifSpec Id := ⟨fun _ => pure ⟨0, Nat.zero_lt_succ _⟩⟩
+  let canonicalZero := Id.run (simulateQ (basicImpl + zeroCoins) (canonical.prover () false))
+  let dsfsZero := Id.run (simulateQ (oracleImpl + zeroCoins) (dsfs.prover () false))
+  unless canonicalZero == ByteArray.mk #[0, 0] && dsfsZero == ByteArray.mk #[0, 0] do
+    throwError "Both provers must observe the salt draw"
+  if Id.run (simulateQ (basicImpl + zeroCoins) (canonical.verifier () canonicalBytes)) ||
+      Id.run (simulateQ (oracleImpl + zeroCoins) (dsfs.verifier () dsfsBytes)) then
+    throwError "Both verifiers must observe the private coin answer"
+
+end UniformSalt
+
 /-- The forward interface has no inverse-permutation slot. -/
-def forwardImpl : QueryImpl (ambient + duplexSpongeForwardOracle Unit UInt8) Id :=
-  fun key => match key with
+def forwardImpl : QueryImpl (ambient + duplexSpongeForwardOracle Unit UInt8) Id where
+  toFun
     | .inl _ => pure #v[7]
     | .inr (.inl _) => pure (Vector.replicate (SpongeSize.C UInt8) 0)
     | .inr (.inr state) => pure (state.map (· + 1))
@@ -161,7 +212,7 @@ run_cmd do
 run_cmd do
   for bytes in [ByteArray.empty, ByteArray.mk #[7], ByteArray.mk #[7, 8, 0]] do
     let counter : QueryImpl (ambient + duplexSpongeOracle Unit UInt8) (StateT Nat Id) :=
-      fun q n => pure (Id.run (oracleImpl q), n + 1)
+      ⟨fun q n => pure (Id.run (oracleImpl q), n + 1)⟩
     let rejectedBeforeQuery := Id.run ((simulateQ counter
       (argument.verifier () bytes)).run 0)
     unless rejectedBeforeQuery == (false, 0) do
@@ -171,9 +222,9 @@ run_cmd do
 run_cmd do
   let result : spec.Transcript (Fin.last 2) ×
       (spec.Transcript (Fin.last 2) × (Bool × Vector UInt8 1)) :=
-    Id.run (simulateQ (fun q => match q with
+    Id.run (simulateQ ⟨fun q => match q with
       | .inl _ => pure #v[7]
-      | .inr _ => pure #v[8])
+      | .inr _ => pure #v[8]⟩
     (protocol.prover.toReductionProver.withTranscript.runToRound (Fin.last 2) () false))
   let sent : Vector UInt8 1 := result.1 ⟨1, by decide⟩
   let received : Vector UInt8 1 := result.1 ⟨0, by decide⟩

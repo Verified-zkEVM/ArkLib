@@ -100,7 +100,7 @@ example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbCom
     knowledgeSoundnessWith
         ((embedOracleVerifier sharedVerifier).classicalModel init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-        (relProblem relIn) (relProblem relOut) (oracleKnowledgeJudgement relOut)
+        (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
         ((embedOracleVerifier sharedVerifier).classicalStraightLine (fun _ => Nat) init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2))
         (liftOracleExtractor logExtractor) ε ↔
@@ -117,7 +117,7 @@ example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbCom
     knowledgeSoundness
         ((embedOracleVerifier sharedVerifier).classicalModel init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-        (relProblem relIn) (relProblem relOut) (oracleKnowledgeJudgement relOut)
+        (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
         ((embedOracleVerifier sharedVerifier).classicalStraightLine (fun _ => Nat) init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2)) ε ↔
       sharedVerifier.knowledgeSoundness init impl relIn relOut ε :=
@@ -147,13 +147,13 @@ def constChallenge (b : Bool) : (i : twoWay.ChallengeIdx) → twoWay.Challenge i
 /-- Shared answers `7` and constant challenges, on the oracle tree. -/
 def oracleAnswers (b : Bool) :
     QueryImpl (shared + challengeSpec oracleSig (oracleProtocol twoWay)) Id :=
-  QueryImpl.add (fun _ => (7 : Nat)) fun c =>
+  QueryImpl.add ⟨fun _ => (7 : Nat)⟩ ⟨fun c =>
     (oracleChallengeMove 0 3 (Nat.zero_add 3) c).symm
-      (constChallenge b (oracleChallengeRound 0 3 (Nat.zero_add 3) c))
+      (constChallenge b (oracleChallengeRound 0 3 (Nat.zero_add 3) c))⟩
 
 /-- Shared answers `7` and constant challenges, for the legacy challenge oracle. -/
 def legacyAnswers (b : Bool) : QueryImpl (shared + [twoWay.Challenge]ₒ) Id :=
-  QueryImpl.add (fun _ => (7 : Nat)) (fun q => constChallenge b q.1)
+  QueryImpl.add ⟨fun _ => (7 : Nat)⟩ ⟨fun q => constChallenge b q.1⟩
 
 /-- The verdict, the verifier's output oracles, and the extracted witness of an oracle
 extraction game. -/

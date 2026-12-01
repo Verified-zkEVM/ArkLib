@@ -38,17 +38,17 @@ def prover : InteractiveProver ambient Bool Bool verifierMessageResponse where
 def verifier : InteractiveVerifier ambient Bool verifierMessageResponse where
   verify := fun _ transcript => pure (transcript 0 == transcript 1)
 
-def protocol : InteractiveProtocol ambient Bool Bool verifierMessageResponse :=
+def protocol : InteractiveProtocol.Core ambient Bool Bool verifierMessageResponse :=
   ⟨prover, verifier⟩
 
 def compiled := protocol.compileFiatShamir (pure (#v[] : Vector Bool 0))
 
 /-- The statement selects the deterministic verifier message for this test oracle. -/
-def verifierMessageImpl : QueryImpl (canonicalFSOracle Bool verifierMessageResponse Bool 0) Id :=
-  fun query => pure query.2.1.1
+def verifierMessageImpl : QueryImpl (canonicalFSOracle Bool verifierMessageResponse Bool 0) Id where
+  toFun query := pure query.2.1.1
 
 def testImpl : QueryImpl (ambient + canonicalFSOracle Bool verifierMessageResponse Bool 0) Id :=
-  ((fun _ => pure false) : QueryImpl ambient Id) + verifierMessageImpl
+  (⟨fun _ => pure false⟩ : QueryImpl ambient Id) + verifierMessageImpl
 
 def run {α : Type}
     (comp : OracleComp (ambient + canonicalFSOracle Bool verifierMessageResponse Bool 0) α) : α :=
@@ -87,9 +87,9 @@ example (stmt witness : Bool) :
 example :
     let R : Reduction ambient Bool Bool Bool Bool verifierMessageResponse :=
       ⟨reductionProver, verifier.toReductionVerifier⟩
-    let base : QueryImpl ambient (StateT Nat Id) := fun _ count => (true, count + 1)
+    let base : QueryImpl ambient (StateT Nat Id) := ⟨fun _ count => (true, count + 1)⟩
     let challenge : QueryImpl (fsVerifierMessageOracle Bool verifierMessageResponse)
-        (StateT Nat Id) := fun q => pure q.2.1
+        (StateT Nat Id) := ⟨fun q => pure q.2.1⟩
     let handler := (base + CanonicalFS.withEmptySalt (U := Bool) challenge) +
       ProtocolSpec.emptyChallengeImpl (FiatShamirNARGString verifierMessageResponse Bool 0)
         (StateT Nat Id)

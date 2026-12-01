@@ -15,6 +15,7 @@ completeness and soundness with error `0` of the outer reduction come from the t
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec MeasureTheory
+open Interactive.Oracle
 open scoped ENNReal
 
 namespace Interactive.LiftContextTests
@@ -24,47 +25,47 @@ open Interaction
 abbrev zero : Protocol := .pure ⟨⟩
 
 /-- Even numbers, with the trivial witness. -/
-@[instance_reducible] def evenInput : StatementProblem ℕ where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ n _ := n % 2 = 0
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def evenInput : PromiseRelation ℕ where
+  Witness _ := Unit
+  rel n _ := n % 2 = 0
 
 /-- Tagged numbers whose number is even, with the trivial witness. -/
-@[instance_reducible] def taggedInput : StatementProblem (ℕ × Bool) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ x _ := x.1 % 2 = 0
-  rel_admissible _ _ _ _ := trivial
+@[instance_reducible] def taggedInput : PromiseRelation (ℕ × Bool) where
+  Witness _ := Unit
+  rel x _ := x.1 % 2 = 0
 
-abbrev evenOutput : PathProblem zero (fun _ => ℕ) := evenInput.toPathProblem zero
+abbrev evenOutput : PromiseRelation.Family (Path zero) (fun _ => ℕ) := evenInput.const (Path zero)
 
-abbrev taggedOutput : PathProblem zero (fun _ => ℕ × Bool) := taggedInput.toPathProblem zero
+abbrev taggedOutput : PromiseRelation.Family (Path zero) (fun _ => ℕ × Bool) :=
+  taggedInput.const (Path zero)
 
 /-- Accept an even number and return it. -/
 def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
   decide n _ _ := if n % 2 = 0 then pure n else failure
 
 /-- The honest prover returns its statement. -/
-def evenReduction : Reduction emptySpec zero ℕ Unit (fun _ => ℕ) (fun _ => ℕ) where
+def evenReduction : Reduction emptySpec zero ℕ (fun _ => Unit) (fun _ => ℕ) (fun _ => ℕ) where
   prover n _ := (pure n : OracleComp emptySpec ℕ)
   verifier := evenVerifier
 
 /-- Keep the tag beside the number. -/
-def tagLens : ContextLens plainSig zero (ℕ × Bool) ℕ Unit Unit (fun _ => ℕ × Bool) (fun _ => ℕ)
+def tagLens : ContextLens plainSig zero (ℕ × Bool) ℕ (fun _ => Unit) (fun _ => Unit)
+    (fun _ => ℕ × Bool) (fun _ => ℕ)
     (fun _ => ℕ × Bool) (fun _ => ℕ) where
   stmt := { proj := Prod.fst, lift x _ t := (t, x.2) }
   wit := { proj _ w := w, lift x _ _ o := (o, x.2) }
 
-def taggedReduction : Reduction emptySpec zero (ℕ × Bool) Unit (fun _ => ℕ × Bool)
+def taggedReduction : Reduction emptySpec zero (ℕ × Bool) (fun _ => Unit) (fun _ => ℕ × Bool)
     (fun _ => ℕ × Bool) :=
   evenReduction.liftContext tagLens
 
 def init : ProbComp Unit := pure ()
 
-def impl : QueryImpl emptySpec (StateT Unit ProbComp) := fun q => q.elim
+def impl : QueryImpl emptySpec (StateT Unit ProbComp) where
+  toFun q := q.elim
 
-def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp := fun c => c.val.elim
+def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp where
+  toFun c := c.val.elim
 
 /-! ### The inner reduction -/
 
@@ -74,8 +75,8 @@ theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
   simp only [Reduction.runOutcome, Verifier.run, TwoParty.Lens.run, Prover.simulate, evenReduction,
     evenVerifier, simulateQ_pure, h, ↓reduceIte, OptionT.run_pure, liftComp_eq_liftM,
     _root_.liftM_pure, LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
-  erw [Interaction.TwoParty.Lens.runWith_done]
-  simp only [Interaction.TwoParty.Lens.Schedule.seq, Displayed.pure_eq, sampler, samplerEnd,
+  rw [Interaction.TwoParty.Lens.runWith_pure]
+  simp only [Interaction.TwoParty.Lens.Schedule.seq, sampler, samplerEnd,
     LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind, Functor.map_map]
   rfl
 

@@ -162,15 +162,15 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript o
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (readOut : ∀ tr, Out tr → Wout tr)
-    (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
-    [mWit : ∀ stmt, MeasurableSpace (input.Witness () stmt)]
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
+    [mWit : ∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
     (ε : ℝ≥0∞) :
     knowledgeSoundness (V.classicalModel init impl draw) input output J
-        (V.classicalStraightLine (input.Witness ()) init impl draw readOut) ε ↔
+        (V.classicalStraightLine (input.Witness) init impl draw readOut) ε ↔
       knowledgeSoundness (V'.classicalModel init impl draw) input output J
-        (V'.classicalStraightLine (input.Witness ()) init impl draw readOut) ε := by
+        (V'.classicalStraightLine (input.Witness) init impl draw readOut) ε := by
   simp only [knowledgeSoundness, knowledgeSoundnessWith, OracleVerifier.classicalStraightLine,
     OracleVerifier.classicalModel, h.run_eq, h.extractionGame_eq]
 
@@ -179,8 +179,8 @@ theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s →
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (verdict : (obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) →
       Option (OracleVerifier.Output T outputs (Transcript.path obs.1)))
     (ε : ℝ≥0∞) :
@@ -195,10 +195,10 @@ theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s 
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
-    (honest : ∀ stmt, input.Witness () stmt → Prover oracleSig ambient s Out)
+    (honest : ∀ stmt, input.Witness stmt → Prover oracleSig ambient s Out)
     (ε : ℝ≥0∞) :
     completeness (V.classicalModel init impl draw) input output J honest ε ↔
       completeness (V'.classicalModel init impl draw) input output J honest ε := by
@@ -216,15 +216,15 @@ theorem Agrees.validAcceptance_eq (h : Agrees V V')
 
 /-- Agreeing verifiers are round-by-round sound together. -/
 theorem Agrees.rbrSoundness_iff (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (ε : ChallengeNode oracleSig s → ℝ≥0∞) :
     V.rbrSoundness impl input output draw ε ↔ V'.rbrSoundness impl input output draw ε := by
   have eq : (fun stmt tr => V.validAcceptance impl stmt tr
-      (output.language tr.path)) =
+      ((output tr.path).language)) =
       (fun stmt tr => V'.validAcceptance impl stmt tr
-        (output.language tr.path)) :=
+        ((output tr.path).language)) :=
     funext fun stmt => funext fun tr =>
       propext (h.validAcceptance_iff impl stmt tr _)
   unfold OracleVerifier.rbrSoundness
@@ -331,7 +331,8 @@ theorem prefixDraw_ofNodesView_cast {m : Type → Type vDraw} [Functor m] (e : s
     (draw : QueryImpl (challengeSpec oracleSig s') m) :
     @Eq (PrefixDraw viewSig m s)
       (fun {a next} => e ▸ (PrefixDraw.ofNodesView (s := s') draw (a := a) (next := next)))
-      (PrefixDraw.ofNodesView (s := s) (e ▸ draw)) := by
+      (PrefixDraw.ofNodesView (s := s)
+        (e ▸ draw : QueryImpl (challengeSpec oracleSig s) m)) := by
   subst e; rfl
 
 /-- Lifting a node-indexed error to full prefixes commutes with tree transport. -/
@@ -380,7 +381,7 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
 theorem queryImpl_eq_cast (e : s' = s) (f : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (g : QueryImpl (challengeSpec oracleSig s') ProbComp)
     (h : ∀ c c', HEq c c' → HEq (f c) (g c')) : f = e ▸ g := by
-  subst e; exact funext fun c => eq_of_heq (h c c HEq.rfl)
+  subst e; exact QueryImpl.ext fun c => eq_of_heq (h c c HEq.rfl)
 
 /-- Transporting a verifier and its challenge oracle along a tree equality preserves soundness,
 for every prover output family. -/
@@ -388,8 +389,8 @@ theorem soundness_cast (e : s' = s)
     (V : OracleVerifier ambient s' S (fun p => T (e ▸ p)) inputs (fun p => outputs (e ▸ p)))
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (draw : QueryImpl (challengeSpec oracleSig s') ProbComp)
-    (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) :
     (∀ Out : Transcript oracleSig s → Type,
       letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
@@ -400,7 +401,7 @@ theorem soundness_cast (e : s' = s)
         (fun p => OracleVerifier.Output T outputs (e ▸ p))) := ⊤
       Interactive.soundness (V.classicalModel (Out := Out) init impl draw) input
         (_root_.cast (by subst e; rfl) output :
-        PathProblem s' (fun p => OracleVerifier.Output T outputs (e ▸ p)))
+        PromiseRelation.Family (Path s') (fun p => OracleVerifier.Output T outputs (e ▸ p)))
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) := by
   subst e; exact Iff.rfl
 
@@ -409,13 +410,14 @@ round-by-round soundness. -/
 theorem rbrSoundness_cast (e : s' = s)
     (V : OracleVerifier ambient s' S (fun p => T (e ▸ p)) inputs (fun p => outputs (e ▸ p)))
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : StatementProblem (S × inputs.Data))
-    (output : PathProblem s (OracleVerifier.Output T outputs))
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s') ProbComp)
     (ε : ChallengeNode oracleSig s' → ℝ≥0∞) :
     (V.cast e).rbrSoundness impl input output (e ▸ draw) (e ▸ ε) ↔
       V.rbrSoundness impl input (_root_.cast (by subst e; rfl) output :
-        PathProblem s' (fun p => OracleVerifier.Output T outputs (e ▸ p))) draw ε := by
+        PromiseRelation.Family (Path s') (fun p => OracleVerifier.Output T outputs (e ▸ p)))
+      draw ε := by
   subst e; exact Iff.rfl
 
 /-- Transporting a verifier, its prefix-dependent challenge sampler and its error along a tree

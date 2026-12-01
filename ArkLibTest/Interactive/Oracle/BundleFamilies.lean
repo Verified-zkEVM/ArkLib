@@ -293,7 +293,7 @@ def viewBundle (answer : ∀ n, Realization n → (q : Query n) → Response n q
   Query := (x : Visible) × Query (name (select x))
   spec query := Response (name (select query.1)) query.2
   Data := (x : Index) → Realization (name x)
-  answer data query := answer _ (data (select query.1)) query.2
+  answer data := ⟨fun query => answer _ (data (select query.1)) query.2⟩
 
 /-- The whole named context is the identity view (R26). -/
 abbrev namedBundle (answer : ∀ n, Realization n → (q : Query n) → Response n q)
@@ -332,7 +332,7 @@ def viewVerifier {Response : (n : Name) → Query n → Type}
         (.pure ⟨⟩ : OracleProtocol) p).spec).query (.inr (.inl ⟨x, query⟩)))
   outputMap _ _ _ :=
     { f := fun _ x => x.elim
-      impl := fun query => query.1.elim
+      impl := ⟨fun query => query.1.elim⟩
       law := fun _ query => query.1.elim }
 
 /-- The R26 verifier is the identity-view specialization of the R27 verifier. -/

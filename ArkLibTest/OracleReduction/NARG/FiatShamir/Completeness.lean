@@ -27,7 +27,7 @@ instance : VCVCompatible Bool where
 abbrev spec : ProtocolSpec 1 := ⟨!v[.V_to_P], !v[Bool]⟩
 
 /-- A lossless prover that ignores the challenge. -/
-def prover : Prover []ₒ Unit Unit Unit Unit spec where
+def prover {ι : Type} {oSpec : OracleSpec ι} : Prover oSpec Unit Unit Unit Unit spec where
   PrvState := fun _ => Unit
   input := fun _ => ()
   sendMessage := fun i _ => by
@@ -45,11 +45,12 @@ def reduction : Reduction []ₒ Unit Unit Unit Unit spec where
   verifier := ⟨fun _ tr => if (show Bool from tr 0) = (default : Bool) then failure else pure ()⟩
 
 /-- There are no base queries or state effects. -/
-def impl : QueryImpl []ₒ (StateT Unit ProbComp) := fun q => nomatch q
+def impl : QueryImpl []ₒ (StateT Unit ProbComp) where
+  toFun q := nomatch q
 
 /-- The old initialization always answered with the default Boolean. -/
-def defaultTable : QueryImpl (srVerifierMessageOracle Unit spec) Id :=
-  fun ⟨⟨⟨0, _⟩, _⟩, _⟩ => (default : Bool)
+def defaultTable : QueryImpl (srVerifierMessageOracle Unit spec) Id where
+  toFun := fun ⟨⟨⟨0, _⟩, _⟩, _⟩ => (default : Bool)
 
 /-- The transcript of the single challenge round. -/
 def transcript (b : Bool) : spec.FullTranscript := fun | ⟨0, _⟩ => b
@@ -111,10 +112,25 @@ theorem old_completeness_claim_false :
   intro h
   exact fixed_default_not_complete (h reduction interactive_complete)
 
-/-- The decision-facing version accepts precisely the true challenge. -/
-def protocol : InteractiveProtocol []ₒ Unit Unit spec where
-  prover := prover.toInteractiveProver
-  verifier := ⟨fun _ tr => pure (tr 0)⟩
+private abbrev bitSpec : OracleSpec Unit := Unit →ₒ Bool
+
+/-- Each public query reads and toggles the shared bit. -/
+private def bitImpl : QueryImpl bitSpec (StateT Bool ProbComp) where
+  toFun _ := do
+    let bit ← get
+    set !bit
+    return bit
+
+private def publicBit : OracleComp (bitSpec + unifSpec) Bool :=
+  query (spec := bitSpec + unifSpec) (.inl ())
+
+/-- The prover toggles the bit. The verifier checks the updated bit and challenge. -/
+private def statefulProtocol : InteractiveProtocol bitSpec Unit Unit spec where
+  prover := { prover.toInteractiveProver with
+    receiveChallenge := fun _ _ => do
+      let _ ← publicBit
+      pure (fun _ => ()) }
+  verifier := ⟨fun _ tr => do return (← publicBit) && (tr 0 : Bool)⟩
 
 /-- With zero salt and no prover messages the honest byte string is empty. -/
 def emptyPayloadEquiv : FiatShamirNARGString spec UInt8 0 ≃ Vector UInt8 0 where
@@ -135,28 +151,32 @@ def emptyPayloadEquiv : FiatShamirNARGString spec UInt8 0 ≃ Vector UInt8 0 whe
 instance : VCVCompatible UInt8 where
   default := 0
 
-/-- Exercise the public byte theorem with a nontrivial error and the zero-salt boundary. -/
-example [DecidableEq (srVerifierMessageOracle (Unit × Vector UInt8 0) spec).Domain] :
-    (protocol.compileFiatShamirBytes 0 ((Serializer.vector 0).ofEquiv emptyPayloadEquiv)
-      (pure #v[])).completeness
-      (pure ((), (∅ : (srVerifierMessageOracle (Unit × Vector UInt8 0) spec).QueryCache)))
-      (CanonicalFS.randomOracleImpl (pSpec := spec) (StmtIn := Unit)
-        (Salt := Vector UInt8 0) (fun q => nomatch q : QueryImpl []ₒ ProbComp))
+noncomputable local instance : SampleableType (Vector UInt8 0) :=
+  SampleableType.ofFintype _
+
+local instance (i : spec.MessageIdx) : DecidableEq (spec.Message i) := by
+  obtain ⟨i, hi⟩ := i
+  simp [Fin.fin_one_eq_zero i] at hi
+
+/-- Exercise the byte theorem with shared state, a nonzero error, and the zero-salt boundary. -/
+example :
+    (statefulProtocol.compileFiatShamirBytesUniform 0
+      ((Serializer.vector 0).ofEquiv emptyPayloadEquiv)).completeness
+      (pure (false, ∅)) (FiatShamir.fsRandomOracleImpl bitImpl)
       Set.univ (1 / 2) := by
-  apply InteractiveProtocol.compileFiatShamirBytes_completeness
+  refine statefulProtocol.compileFiatShamirBytes_completeness (pure false) bitImpl
+    ((Serializer.vector 0).ofEquiv emptyPayloadEquiv) ?_
   intro stmt wit _
   have hr : (simulateQ
-      ((QueryImpl.liftTarget (StateT Unit ProbComp)
-        (fun q => nomatch q : QueryImpl []ₒ ProbComp)).addLift
-        challengeQueryImpl : QueryImpl _ (StateT Unit ProbComp))
-      (protocol.run stmt wit)).run' () = ($ᵗ Bool : ProbComp Bool) := by
+      (bitImpl.withUniformCoins.addLift challengeQueryImpl : QueryImpl _ (StateT Bool ProbComp))
+      (statefulProtocol.run stmt wit)).run' false = ($ᵗ Bool : ProbComp Bool) := by
     let : VerifierOnly spec := { verifier_first' := rfl }
-    unfold InteractiveProtocol.run
-    change (simulateQ (_ : QueryImpl _ (StateT Unit ProbComp)) (do
-      let (tr, _) ← protocol.prover.toReductionProver.run stmt wit
-      (protocol.verifier.verify stmt tr).liftComp _)).run' () = _
-    erw [Prover.run_of_verifier_first stmt wit protocol.prover.toReductionProver]
-    simp [protocol, prover, InteractiveProver.toReductionProver, Prover.toInteractiveProver]
+    unfold InteractiveProtocol.Core.run
+    change (simulateQ (_ : QueryImpl _ (StateT Bool ProbComp)) (do
+      let (tr, _) ← statefulProtocol.prover.toReductionProver.run stmt wit
+      (statefulProtocol.verifier.verify stmt tr).liftComp _)).run' false = _
+    erw [Prover.run_of_verifier_first stmt wit statefulProtocol.prover.toReductionProver]
+    simp [statefulProtocol, prover, InteractiveProver.toReductionProver, Prover.toInteractiveProver]
     rfl
   simp only [pure_bind]
   rw [hr]

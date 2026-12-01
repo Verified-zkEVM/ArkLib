@@ -13,6 +13,13 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Security.Soundnes
 # Canonical Fiat–Shamir
 
 This module exports the canonical construction and its security theorems.
+
+## Main modules
+
+* `Construction.lean` provides the reduction, typed argument, and byte argument compilers.
+* `Completeness.lean` states completeness for fixed verifier-message functions and for the
+  shared lazy random oracle.
+* `Security/Soundness.lean` states soundness and knowledge-soundness bounds.
 -/
 
 @[expose] public section

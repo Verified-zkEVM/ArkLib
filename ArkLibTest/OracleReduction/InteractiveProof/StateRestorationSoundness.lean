@@ -30,11 +30,13 @@ def randomizedSRExtractor : Extractor.StateRestoration []ₒ Unit (Fin 7) Unit
   else failure
 
 def emptySRImpl : QueryImpl ([]ₒ + srVerifierMessageOracle (Unit × Unit) (default : ProtocolSpec 0))
-    ProbComp := fun
+    ProbComp where
+  toFun
   | .inl q => nomatch q
   | .inr ⟨i, _⟩ => nomatch i.val
 
-def emptyImpl : QueryImpl []ₒ ProbComp := fun q => nomatch q
+def emptyImpl : QueryImpl []ₒ ProbComp where
+  toFun q := nomatch q
 
 namespace SRBudget
 
@@ -92,15 +94,17 @@ local instance : ∀ i, Inhabited (pSpec.Challenge i) := fun i => by
   exact inferInstanceAs (Inhabited (Fin 7))
 
 -- The final salt changes the reconstructed challenge. It is not passed to the IP verifier.
-def table : QueryImpl (srVerifierMessageOracle (Unit × Bool) pSpec) Id := fun q => by
-  obtain ⟨i, x, messages⟩ := q
-  have hi : i = ⟨0, rfl⟩ := Subtype.ext (Fin.eq_zero _)
-  subst i
-  change Fin 7
-  exact if x.2 then 5 else 2
+def table : QueryImpl (srVerifierMessageOracle (Unit × Bool) pSpec) Id where
+  toFun q := by
+    obtain ⟨i, x, messages⟩ := q
+    have hi : i = ⟨0, rfl⟩ := Subtype.ext (Fin.eq_zero _)
+    subst i
+    change Fin 7
+    exact if x.2 then 5 else 2
 
 def impl : QueryImpl ambient (StateT (QueryImpl (srVerifierMessageOracle (Unit × Bool) pSpec) Id)
-    ProbComp) := fun _ => pure 9
+    ProbComp) where
+  toFun _ := pure 9
 
 def verifier : Verifier ambient Unit ℕ pSpec where
   verify _ tr := do

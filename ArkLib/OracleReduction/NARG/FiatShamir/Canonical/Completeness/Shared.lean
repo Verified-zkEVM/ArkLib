@@ -14,8 +14,8 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 
 Fixed tables preserve perfect completeness and a shared lazy random oracle preserves the
 completeness bound. The proofs take the oracle context independently of the statement.
-Basic Fiat–Shamir uses the statement as context. For single-salt Fiat–Shamir, conditioning
-on the sampled salt lets the same proofs use `(statement, salt)` as context.
+Unsalted canonical Fiat–Shamir uses the statement as context. Conditioning on the salt
+uses `(statement, salt)` as the context for the single-salt construction.
 
 ## Main results
 
@@ -588,8 +588,8 @@ lemma Prover.processRoundFS_randomOracle
     rw [QueryImpl.simulateQ_addLift_liftM_left]
     apply EvalDistEq.bind_right
     rintro ⟨⟨msg, st'⟩, s'⟩
-    simp only [ChallengeIdx, Challenge, QueryImpl.addLift_def,
-      PFunctor.Handler.liftTarget_self, simulateQ_pure, StateT.run_pure, bind_pure_comp,
+    simp only [ChallengeIdx, Challenge, QueryImpl.addLift_def, simulateQ_pure,
+      StateT.run_pure, bind_pure_comp,
       map_pure, Transcript.toMessagesUpTo_concat_message,
       Transcript.challengeCache_concat_message]
     exact EvalDistEq.rfl
@@ -692,7 +692,7 @@ end Execution
 
 open FiatShamir
 
-section Security
+section Completeness
 
 omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
 
@@ -727,7 +727,7 @@ theorem fiatShamirWithContext_perfectCompleteness
   obtain ⟨y, hy, heq⟩ := R.fiatShamirWithContext_run_support impl oracleContext stmt wit s f z (by
     convert hz using 1
     congr 3
-    funext q
+    ext q : 1
     rcases q with q | q
     · rfl
     · exact isEmptyElim q.1)
@@ -779,11 +779,11 @@ theorem fiatShamirWithContext_completeness_randomOracle
   apply bind_congr
   intro s
   congr 3
-  funext q
+  ext q : 1
   rcases q with q | q
   · rfl
   · exact isEmptyElim q.1
 
 end
 
-end Security
+end Completeness

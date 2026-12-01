@@ -6,18 +6,26 @@ Authors: Quang Dao, Chung Thai Nguyen, Michele Orrù, Yuxi Zheng
 module
 
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
-import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Perfect
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Execution
 
 /-!
 # Completeness of duplex-sponge Fiat–Shamir
 
-Public completeness theorem for the salt-length-parameterized construction.
-The proof lives in `Completeness/Perfect.lean` and uses execution laws from `Security/Proofs/`.
+The structured and serialized arguments share the stateful ambient oracle handler of the interactive
+protocol. The source prover and verifier can draw from a separate uniform-coin slot. In the
+compiled interface that slot follows the public sponge oracle and also supplies the salt.
+`D_𝔖.sampleWithState` samples the public sponge realization independently of the ambient
+initialization. The hash table is sampled over the finite statement type.
+The optimized prover omits the terminal sponge work. The omitted challenge
+handlers must preserve the ambient state, as stated by
+`InteractiveProtocol.PreservesTerminalState`.
 
 ## Main results
 
-* `DuplexSpongeFS.duplex_sponge_fiat_shamir_perfect_completeness` proves perfect completeness with
-  a shared fixed sponge realization and a stateless ambient oracle.
+* `DuplexSpongeFS.duplex_sponge_fiat_shamir_perfect_completeness` preserves perfect completeness
+  for the proof payload.
+* `DuplexSpongeFS.duplex_sponge_fiat_shamir_bytes_perfect_completeness` gives the same guarantee
+  for serialized payloads.
 
 ## References
 
@@ -27,25 +35,49 @@ The proof lives in `Completeness/Perfect.lean` and uses execution laws from `Sec
 @[expose] public section
 
 open OracleComp OracleSpec ProtocolSpec
+open scoped NNReal
 
 namespace DuplexSpongeFS
 
-/-- **[CO25, Construction 4.4]** — Perfect completeness of DSFS for interactive proofs.
+open CompletenessError
 
-The ambient handler is stateless; the sampled public sponge realization is shared and fixed.
-The interactive premise uses its own initialization. The transformed prover returns `(true, ())`
-and omits terminal sponge operations. Any salt sampler over the ambient oracle is allowed. -/
+variable {n : ℕ} {pSpec : ProtocolSpec n} {ι σ StmtIn WitIn U : Type} {oSpec : OracleSpec ι}
+  [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
+  [VCVCompatible U] [VCVCompatible StmtIn]
+
+noncomputable local instance dsfsCompletenessSaltSampler (saltLength : ℕ) :
+    SampleableType (Vector U saltLength) :=
+  SampleableType.ofFintype _
+
+variable (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+  (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+  {relation : Set (StmtIn × WitIn)}
+
+section Perfect
+
+variable [∀ i, SampleableType (pSpec.Challenge i)]
+
+/-- **[CO25, Construction 4.3]** — Perfect completeness of the salted DSFS argument. -/
 theorem duplex_sponge_fiat_shamir_perfect_completeness
-    {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
-    {StmtIn WitIn U σ : Type} [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
-    [VCVCompatible StmtIn] [VCVCompatible U]
-    [∀ i, SampleableType (pSpec.Challenge i)]
-    (δ : ℕ) (init : ProbComp σ) (impl : QueryImpl oSpec ProbComp)
-    (P : Proof oSpec StmtIn WitIn pSpec) (sampleSalt : OracleComp oSpec (Vector U δ))
-    (relation : Set (StmtIn × WitIn))
-    (h : P.perfectCompleteness init (impl.liftTarget (StateT σ ProbComp)) relation) :
-    (P.duplexSpongeFiatShamir (U := U) δ sampleSalt).perfectCompleteness
-      (D_𝔖.sample StmtIn U) (D_𝔖.withOracle impl) relation acceptRejectRel :=
-  ProofExecution.perfectCompleteness δ init impl P sampleSalt relation h
+    (saltLength : ℕ)
+    (hTerminal : IP.PreservesTerminalState impl)
+    (hComplete : IP.completeness init impl relation 0) :
+    (IP.duplexSpongeFiatShamirUniform (U := U) saltLength).completeness
+      (D_𝔖.sampleWithState init) (D_𝔖.withStatefulOracle impl) relation 0 :=
+  statefulPerfectCompleteness saltLength IP init impl relation hTerminal hComplete
+
+/-- Serializing the typed DSFS argument preserves perfect completeness. -/
+theorem duplex_sponge_fiat_shamir_bytes_perfect_completeness
+    {saltLength : ℕ} (serializer : Serializer (DSFSTypedNARGString pSpec U saltLength))
+    (hTerminal : IP.PreservesTerminalState impl)
+    (hComplete : IP.completeness init impl relation 0) :
+    (IP.duplexSpongeFiatShamirBytesUniform saltLength serializer).completeness
+      (D_𝔖.sampleWithState init) (D_𝔖.withStatefulOracle impl) relation 0 := by
+  rw [InteractiveProtocol.duplexSpongeFiatShamirBytesUniform,
+    NonInteractiveArgument.Randomized.completeness,
+    NonInteractiveArgument.serialize_completeness_iff]
+  exact duplex_sponge_fiat_shamir_perfect_completeness IP init impl saltLength hTerminal hComplete
+
+end Perfect
 
 end DuplexSpongeFS

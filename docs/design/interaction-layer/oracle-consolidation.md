@@ -408,8 +408,8 @@ Two Lean 4 implementation details discovered during prototyping shape Design D's
    Id`.** Because `Id` is semireducible in Lean 4, typing the class field as `QueryImpl spec Id`
    puts `Id` in the expected return type of instance bodies and causes `Polynomial.eval` to fail
    `Semiring (Id ...)` synthesis ([`OracleConsolidation.lean:890-907`](https://github.com/Verified-zkEVM/ArkLib/blob/f4fe656d7393e135ff460cb43934f34facb832d1/docs/design/interaction-layer/prototypes/OracleConsolidation.lean#L890-L907)). Using `(q : Query) → spec q`
-   keeps `Polynomial.eval` elaborating cleanly while still unifying with `QueryImpl spec Id` by
-   `rfl` ([`OracleConsolidation.lean:71,200`](https://github.com/Verified-zkEVM/ArkLib/blob/f4fe656d7393e135ff460cb43934f34facb832d1/docs/design/interaction-layer/prototypes/OracleConsolidation.lean#L71)).
+   keeps `Polynomial.eval` elaborating cleanly, and `QueryImpl.mk` turns the field into a
+   `QueryImpl spec Id`.
 2. **`OracleBundle` keeps four flat fields rather than nesting `interface : OracleInterface Data`.**
    A two-field structure `{ Data : Type; interface : OracleInterface Data }` is `rfl`-equivalent to
    the four-field structure, but defining `B.Query := B.interface.Query` and `B.spec :=

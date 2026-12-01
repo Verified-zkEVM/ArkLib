@@ -59,9 +59,10 @@ def initialInput {G₁ G₂ : Type} {n : ℕ} (ck : Fin (n + 1) → G₁) (vk : 
     Message Unit (Group G₁ G₂) := ⟨(), groupInputs (List.ofFn ck) (List.ofFn vk)⟩
 
 /-- Coins are forwarded to `unifSpec`; no group elements are returned. -/
+@[simps]
 def oracle {G₁ G₂ : Type} :
-    QueryImpl (plainSpec (Group G₁ G₂) ℕ (fun k => Fin (k + 1))) ProbComp :=
-  fun q => do
+    QueryImpl (plainSpec (Group G₁ G₂) ℕ (fun k => Fin (k + 1))) ProbComp where
+  toFun q := do
     let r ← unifSpec.query q.data
     return ⟨r, groupInputs [] []⟩
 
@@ -71,7 +72,7 @@ variable {F G₁ G₂ D : Type} [Field F] [AddCommGroup G₁] [Module F G₁]
 /-- Execute the adversary with its original uniform coins. -/
 def run (A : Adversary F G₁ G₂ D) (ck : Fin (n + 1) → G₁) (vk : Fin 2 → G₂) :
     ProbComp (Output F G₁ G₂ D) :=
-  simulateQ (fun q => oracle q.value) (A.main (initialInput ck vk))
+  simulateQ (forgetExplanations oracle) (A.main (initialInput ck vk))
 
 /-- Every reachable output is explained over exactly the initial keys. -/
 theorem run_valid (A : Adversary F G₁ G₂ D) (ck : Fin (n + 1) → G₁) (vk : Fin 2 → G₂)
@@ -89,7 +90,8 @@ theorem run_valid (A : Adversary F G₁ G₂ D) (ck : Fin (n + 1) → G₁) (vk 
       change IsAlgebraic (Reply := fun k => Fin (k + 1)) (initialInput ck vk).groups
         (liftM ((explainedSpec F (Group G₁ G₂) ℕ (fun k => Fin (k + 1))).query q) >>= next) at h
       obtain ⟨_, hn⟩ := (isAlgebraic_query (Reply := fun k => Fin (k + 1)) _ q next).mp h
-      simp only [simulateQ_bind, simulateQ_spec_query, oracle, bind_assoc, pure_bind] at hout
+      simp only [simulateQ_bind, simulateQ_spec_query, forgetExplanations_apply, oracle_apply,
+        bind_assoc, pure_bind] at hout
       rw [mem_support_bind_iff] at hout
       obtain ⟨r, _, hr⟩ := hout
       apply ih _ ?_ hr

@@ -12,6 +12,19 @@ public import VCVio.OracleComp.SimSemantics.Append
 
 The ideal-model sponge for duplex-sponge Fiat–Shamir holds a permutation state and two cursors.
 Initialization uses a hash oracle, and absorb and squeeze use only the forward permutation oracle.
+
+## Main definitions
+
+* `DuplexSponge` stores the permutation state and the absorb and squeeze cursors.
+* `CanonicalDuplexSponge` uses a symbol vector as the permutation state.
+* `DuplexSponge.start` fills the capacity with the hash answer and zeros the rate.
+* `DuplexSponge.absorb` overwrites rate symbols and permutes at block boundaries.
+* `DuplexSponge.squeeze` reads rate symbols and permutes at block boundaries.
+
+## Main results
+
+* `CanonicalSpongeState.rate_capacity_recompose` reassembles a state from its two segments.
+* `DuplexSponge.absorb_append` equates absorbing a concatenation with two consecutive absorbs.
 -/
 
 @[expose] public section
@@ -20,18 +33,15 @@ open OracleSpec OracleComp
 
 namespace OracleSpec
 
-/-- The oracle specification for the forward permutation of a type `α`. Just a wrapper around
-`α →ₒ α` -/
+/-- The specification for forward permutation queries on `α`. -/
 @[reducible]
 def forwardPermutationOracle (α : Type*) : OracleSpec α := α →ₒ α
 
-/-- The oracle specification for the backward permutation of a type `α`. Just a wrapper around
-`α →ₒ α` -/
+/-- The specification for inverse permutation queries on `α`. -/
 @[reducible]
 def backwardPermutationOracle (α : Type*) : OracleSpec α := α →ₒ α
 
-/-- Oracle specification for an ideal permutation, which is the concatenation of the specifications
-  for the forward and backward directions. -/
+/-- The sum of forward and inverse permutation queries. -/
 @[reducible]
 def permutationOracle (α : Type*) : OracleSpec (α ⊕ α) :=
   forwardPermutationOracle α + backwardPermutationOracle α
@@ -39,7 +49,8 @@ def permutationOracle (α : Type*) : OracleSpec (α ⊕ α) :=
 /-- Interpret a fixed permutation in both oracle directions. -/
 @[reducible]
 def permutationOracleQueryImpl {α : Type} (p : Equiv.Perm α) :
-    QueryImpl (permutationOracle α) ProbComp
+    QueryImpl (permutationOracle α) ProbComp where
+  toFun
   | Sum.inl state => pure (p state)
   | Sum.inr state => pure (p.symm state)
 
@@ -61,7 +72,7 @@ class SpongeSize (U : Type) where
 
 attribute [instance] SpongeSize.neZero_R
 
-attribute [simp, grind] SpongeSize.R_lt_N
+attribute [simp, grind .] SpongeSize.R_lt_N
 
 namespace SpongeSize
 
@@ -75,13 +86,13 @@ instance : NeZero (C U) where
     have := sz.R_lt_N
     simp [C]; omega
 
-@[simp, grind] lemma R_le_N : sz.R ≤ sz.N := Nat.le_of_lt sz.R_lt_N
+@[simp, grind .] lemma R_le_N : sz.R ≤ sz.N := Nat.le_of_lt sz.R_lt_N
 
-@[simp, grind] lemma R_pos : 0 < sz.R := Nat.pos_of_neZero (R U)
+@[simp, grind .] lemma R_pos : 0 < sz.R := Nat.pos_of_neZero (R U)
 
-@[simp, grind] lemma C_pos : 0 < C U := by simp [C]
+@[simp, grind .] lemma C_pos : 0 < C U := by simp [C]
 
-@[simp, grind] lemma N_pos : 0 < sz.N := by have := sz.R_lt_N; simp; omega
+@[simp, grind .] lemma N_pos : 0 < sz.N := by have := sz.R_lt_N; simp; omega
 
 @[simp, grind =] lemma R_plus_C_eq_N : sz.R + C U = sz.N := by simp [C]
 
@@ -104,9 +115,9 @@ def modify (state : C) (f : Vector U (SpongeSize.N U) → Vector U (SpongeSize.N
 
 end SpongeState
 
-/-- The canonical permutation state: a vector of `N = R + C` units, i.e. the *permutation state*
-  `s ∈ Σ^{r+c}` of [CO25, §3]. The paper's *sponge state* `(s, i_A, i_S)` additionally carries
-  the absorb and squeeze cursors; see `DuplexSponge`. -/
+/-- **[CO25, §3]** The canonical permutation state: a vector of `N = R + C` units,
+written `s ∈ Σ^{r+c}` with rate `r` and capacity `c`. The paper's *sponge state*
+`(s, i_A, i_S)` additionally carries the absorb and squeeze cursors. See `DuplexSponge`. -/
 @[reducible]
 def CanonicalSpongeState (U : Type) [SpongeUnit U] [SpongeSize U] : Type :=
   Vector U (SpongeSize.N U)
@@ -204,13 +215,13 @@ instance : Zero (DuplexSponge U C) where
 
 /-- Supporting lemma for **[CO25, Construction 3.3]**: the squeeze position is below the state width
 `N`. -/
-@[simp, grind] lemma squeezePos_lt_N (sponge : DuplexSponge U C) :
+@[simp, grind .] lemma squeezePos_lt_N (sponge : DuplexSponge U C) :
     sponge.squeezePos < SpongeSize.N U :=
   lt_of_le_of_lt (Fin.is_le _) (SpongeSize.R_lt_N (U := U))
 
 /-- Supporting lemma for **[CO25, Construction 3.3]**: the absorb position is below the state width
 `N`. -/
-@[simp, grind] lemma absorbPos_lt_N (sponge : DuplexSponge U C) :
+@[simp, grind .] lemma absorbPos_lt_N (sponge : DuplexSponge U C) :
     sponge.absorbPos < SpongeSize.N U :=
   lt_of_le_of_lt (Fin.is_le _) (SpongeSize.R_lt_N (U := U))
 
@@ -229,7 +240,10 @@ def start {α : Type} (a : α) : OracleComp (α →ₒ Vector U (SpongeSize.C U)
 
 /-- **[CO25, Construction 3.3]** Absorb a list of symbols by overwriting the rate.
 Permute whenever the absorb cursor reaches the end of the rate. A nonempty absorb moves
-the squeeze cursor to the end of the rate and an empty absorb returns the original sponge. -/
+the squeeze cursor to the end of the rate and an empty absorb returns the original sponge.
+
+Empty input leaves the state unchanged. CO25 Construction 3.3 resets the squeeze index
+on empty input. -/
 def absorb (sponge : DuplexSponge U C) (ls : List U) :
     OracleComp (forwardPermutationOracle C) (DuplexSponge U C) :=
   match ls with

@@ -53,8 +53,8 @@ run_cmd checkMonomorphic [``Interactive.Protocol, ``Interactive.OracleProtocol,
     ``Interactive.OraclePoly, ``Interactive.plainSig, ``Interactive.oracleSig,
     ``Interactive.viewSig, ``Interactive.eraseOracle, ``Interactive.rolePoly0,
     ``OracleInterface, ``emptySpec0,
-    ``Interactive.OracleBundle, ``Interactive.Oracle.ClaimFamily,
-    ``Interactive.Oracle.Problem, ``Interactive.Oracle.Relation,
+    ``Interactive.OracleBundle,
+    ``Interactive.Oracle.PromiseRelation, ``Interactive.Oracle.Relation,
     ``Interactive.OracleVerifier, ``Interactive.Verifier]
 
 /-- A constant without arguments takes no universe annotation. -/
@@ -165,23 +165,21 @@ noncomputable def carrierModel : AdversaryModel Unit Bool where
 /-- The model's adversary universe is `1`, which Lean reads from `Adv`. -/
 example : (carrierModel.Adv () : Type 1) = CarrierAdversary := rfl
 
-/-- A statement problem whose language is empty. -/
-def emptyLanguage : StatementProblem Unit where
-  Witness _ _ := PEmpty
-  admissible _ _ := True
-  rel _ _ _ := False
-  rel_admissible _ _ _ h := h.elim
+/-- A promise relation whose language is empty. -/
+def emptyLanguage : PromiseRelation Unit where
+  Witness _ := PEmpty
+  rel _ _ := False
 
-/-- An output problem whose language is all of `Bool`. -/
-def anyBool : Problem (⟨fun _ : Unit => Bool⟩ : ClaimFamily Unit) where
-  Witness _ _ := Unit
-  admissible _ _ := True
-  rel _ _ _ := True
-  rel_admissible _ _ _ _ := trivial
+/-- An output relation whose language is all of `Bool`. -/
+def anyBool : PromiseRelation Bool where
+  Witness _ := Unit
+  rel _ _ := True
 
 /-- Soundness at the large model needs no universe annotation. Every outcome's mass is at most
 one. Soundness therefore holds with error one. -/
-example : soundness carrierModel emptyLanguage anyBool (fun _ => ()) (fun b => some b) 1 := by
+example :
+    soundness carrierModel emptyLanguage (anyBool.const Unit) (fun _ => ()) (fun b => some b)
+      1 := by
   intro _ _ _ a
   exact (MeasureTheory.measure_mono (Set.subset_univ _)).trans (carrierModel.mass_le_one _ a)
 
@@ -213,7 +211,7 @@ example {P : PFunctor.{1, 0}} (l : PFunctor.Lens P rolePoly0)
 example {m : Type → Type 1} [Monad m] [EvalDistSemantics m] {ι S : Type}
     {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type} (V : Verifier ambient s S T)
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainSig s) α → m α)
-    (input : StatementProblem S) (output : PathProblem s T) (ε : ℝ≥0∞) : Prop :=
+    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing run input output ε
 
 end LargeMonad
@@ -267,7 +265,8 @@ def runnable : OracleVerifier smallAmbient oracleDone Unit (fun _ => Nat) bigInp
     (OracleMap.fst _ _)
 
 /-- The ambient oracle answers `true`; the protocol has no challenges. -/
-def handler : QueryImpl (smallAmbient + challengeSpec oracleSig oracleDone) Id
+def handler : QueryImpl (smallAmbient + challengeSpec oracleSig oracleDone) Id where
+  toFun
   | .inl _ => true
   | .inr c => c.val.elim
 
@@ -304,7 +303,7 @@ def bigQueryOracles : OracleBundle :=
 def forwardQueries (p : Path oracleDone) :
     OracleMap (pathBundle typeQueryInputs oracleDone p) bigQueryOracles where
   f x _ := x.1 ()
-  impl _ := (OracleMap.fst typeQueryInputs (oracleMessageBundle oracleDone p)).impl ⟨(), ()⟩
+  impl.toFun _ := (OracleMap.fst typeQueryInputs (oracleMessageBundle oracleDone p)).impl ⟨(), ()⟩
   law _ _ := rfl
 
 /-- An oracle verifier with unit input queries and Boolean output queries, all at `Type`. -/
@@ -334,8 +333,8 @@ def typeQuerySuffix : OracleVerifier smallAmbient oracleDone Nat (fun _ => Nat)
         (.inr (.inl ⟨(), true⟩)))
   outputMap _ p _ :=
     { f := fun x _ => x.1 ()
-      impl := fun _ =>
-        (OracleMap.fst bigQueryOracles (oracleMessageBundle oracleDone p)).impl ⟨(), true⟩
+      impl := ⟨fun _ =>
+        (OracleMap.fst bigQueryOracles (oracleMessageBundle oracleDone p)).impl ⟨(), true⟩⟩
       law := fun _ _ => rfl }
 
 /-- The composite output map ignores the intermediate statement. Any certificate holds. -/

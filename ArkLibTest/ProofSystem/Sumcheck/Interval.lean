@@ -131,7 +131,7 @@ def initial : RoundStatement ℕ 3 1 := ⟨0, ![7]⟩
 
 /-- A deterministic one-round handler answers with `3` and never samples uniformly. -/
 def oneHandler : QueryImpl (ambient + challengeSpec oracleSig (protocol ℕ 0 1)) Id :=
-  QueryImpl.addLift (fun _ => (pure () : Id Unit)) (indexedRoundDraw (deg := 0) (pure 3 : Id ℕ))
+  QueryImpl.addLift ⟨fun _ => (pure () : Id Unit)⟩ (indexedRoundDraw (deg := 0) (pure 3 : Id ℕ))
 
 /-- The nonzero-start transcript accepts and appends its challenge to the earlier prefix. -/
 theorem nonzero_verdict :
@@ -203,8 +203,8 @@ example {R : Type} [CommSemiring R] [DecidableEq R] [IsDomain R] [Fintype R]
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n D a start count finish.le).soundness init impl
       (indexedDraw (R := R) (deg := deg) count)
-      (intervalInputProblem D ⟨start, by omega⟩)
-      (intervalOutputProblem D ⟨count + start, by omega⟩ count)
+      (intervalInputRelation D ⟨start, by omega⟩)
+      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
       ((count : ENNReal) * (((deg : NNReal) / Fintype.card R : NNReal) : ENNReal)) :=
   intervalVerifier_soundness D a init impl start count finish
 

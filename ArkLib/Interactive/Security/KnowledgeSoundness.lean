@@ -42,7 +42,7 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 * **Cost.** `I.cost E stmt adv ≤ budget`. The cost counts the extractor's calls back into the
   prover, not its running time. A straight-line extractor never reruns the prover and has cost
   `0`, the default budget.
-* **The event.** `J.valid z.1 ∧ ∀ wit ∈ z.2, ¬ input.rel () stmt wit`. The verifier accepts with
+* **The event.** `J.valid z.1 ∧ ∀ wit ∈ z.2, ¬ input.rel stmt wit`. The verifier accepts with
   a valid output (`OutputJudgement.valid`) and the extractor returns `none` or a wrong witness.
   A rejected run is never in the event.
 * **The bound.** The event has probability at most `ε`, as an outer measure for a general model.
@@ -86,25 +86,25 @@ open scoped ENNReal
 conditions hold: the extraction experiment keeps the run's distribution, `E` stays within
 `budget`, and the bad event has probability at most `ε`. In the bad event the verifier accepts
 a valid output and `E` finds no valid input witness. -/
-def knowledgeSoundnessWith {S Obs Ctx : Type} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
-    (M : AdversaryModel S Obs) (input : StatementProblem S) (output : Problem T)
-    [∀ stmt, MeasurableSpace (input.Witness () stmt)]
+def knowledgeSoundnessWith {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+    (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
+    [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement Obs output)
-    (I : ExtractionInterface M (input.Witness ())) (E : I.Ext) (ε : ℝ≥0∞)
+    (I : ExtractionInterface M (input.Witness)) (E : I.Ext) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
-  ∀ stmt, input.admissible () stmt → ∀ adv : M.Adv stmt,
+  ∀ stmt, input.admissible stmt → ∀ adv : M.Adv stmt,
     (I.experiment E stmt adv).map Prod.fst = M.outcome stmt adv ∧
     I.cost E stmt adv ≤ budget ∧
     I.experiment E stmt adv {z | J.valid z.1 ∧
-      ∀ wit ∈ z.2, ¬ input.rel () stmt wit} ≤ ε
+      ∀ wit ∈ z.2, ¬ input.rel stmt wit} ≤ ε
 
 /-- Knowledge soundness: some extractor of the interface `I` satisfies
 `knowledgeSoundnessWith`. The extractor is chosen before the input and the adversary. -/
-def knowledgeSoundness {S Obs Ctx : Type} {T : ClaimFamily Ctx} [MeasurableSpace Obs]
-    (M : AdversaryModel S Obs) (input : StatementProblem S) (output : Problem T)
-    [∀ stmt, MeasurableSpace (input.Witness () stmt)]
+def knowledgeSoundness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+    (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
+    [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement Obs output)
-    (I : ExtractionInterface M (input.Witness ())) (ε : ℝ≥0∞)
+    (I : ExtractionInterface M (input.Witness)) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
   ∃ E : I.Ext, knowledgeSoundnessWith M input output J I E ε budget
 

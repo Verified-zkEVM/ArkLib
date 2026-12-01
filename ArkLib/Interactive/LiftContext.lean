@@ -44,7 +44,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 open scoped ENNReal
 
 /-! ### Lenses -/
@@ -62,23 +62,24 @@ structure StatementLens {P : PFunctor.{uA, 0}} (s : FreeM P Unit)
 /-- Project an outer input witness to an inner one, and lift the inner prover's output on a
 completed transcript back to an outer one. -/
 structure WitnessLens {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
-    (s : FreeM P Unit) (OuterIn : Type) (OuterWit : Type) (InnerWit : Type)
+    (s : FreeM P Unit) {OuterIn InnerIn : Type} (projStmt : OuterIn → InnerIn)
+    (OuterWit : OuterIn → Type) (InnerWit : InnerIn → Type)
     (OuterOut : Transcript l s → Type) (InnerOut : Transcript l s → Type) where
-  /-- The inner input witness. -/
-  proj : OuterIn → OuterWit → InnerWit
+  /-- The inner input witness, for the projected inner statement. -/
+  proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)
   /-- The outer prover output from the outer input and the inner prover output. -/
-  lift : OuterIn → OuterWit → (tr : Transcript l s) → InnerOut tr → OuterOut tr
+  lift : (stmt : OuterIn) → OuterWit stmt → (tr : Transcript l s) → InnerOut tr → OuterOut tr
 
 /-- A statement lens and a witness lens over the same outer input statement. -/
 structure ContextLens {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     (s : FreeM P Unit) (OuterIn : Type) (InnerIn : Type)
-    (OuterWit : Type) (InnerWit : Type)
+    (OuterWit : OuterIn → Type) (InnerWit : InnerIn → Type)
     (OuterStmtOut InnerStmtOut : Path s → Type)
     (OuterOut InnerOut : Transcript l s → Type) where
   /-- The statement part. -/
   stmt : StatementLens s OuterIn InnerIn OuterStmtOut InnerStmtOut
   /-- The witness part. -/
-  wit : WitnessLens l s OuterIn OuterWit InnerWit OuterOut InnerOut
+  wit : WitnessLens l s stmt.proj OuterWit InnerWit OuterOut InnerOut
 
 /-- A statement lens with the maps that knowledge extraction runs backwards: an outer output
 witness projects to an inner one, and an inner input witness lifts to an outer one using the
@@ -102,11 +103,11 @@ structure ExtractorLens {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
 Every node slot is the inner prover's slot. -/
 def Prover.liftContext {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : FreeM P Unit}
-    {OuterIn : Type} {InnerIn : Type} {OuterWit : Type} {InnerWit : Type}
+    {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
     {OuterOut InnerOut : Transcript l s → Type}
-    (proj : OuterIn → InnerIn) (lens : WitnessLens l s OuterIn OuterWit InnerWit OuterOut InnerOut)
-    (prover : InnerIn → InnerWit → Prover l ambient s InnerOut)
-    (stmt : OuterIn) (wit : OuterWit) : Prover l ambient s OuterOut :=
+    (proj : OuterIn → InnerIn) (lens : WitnessLens l s proj OuterWit InnerWit OuterOut InnerOut)
+    (prover : (stmt : InnerIn) → InnerWit stmt → Prover l ambient s InnerOut)
+    (stmt : OuterIn) (wit : OuterWit stmt) : Prover l ambient s OuterOut :=
   Strategy.mapOutput (lens.lift stmt wit) (prover (proj stmt) (lens.proj stmt wit))
 
 /-- Decide with the inner verifier on the projected statement and lift an accepted output. -/
@@ -118,7 +119,7 @@ def Verifier.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : Proto
 
 /-- Lift both parties of a reduction along a context lens. -/
 def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : Protocol}
-    {OuterIn : Type} {InnerIn : Type} {OuterWit : Type} {InnerWit : Type}
+    {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
     {OuterStmtOut InnerStmtOut : Path s → Type}
     {OuterOut InnerOut : Transcript plainSig s → Type}
     (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
@@ -205,13 +206,13 @@ theorem Verifier.liftContext_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 /-- A lifted reduction's run is the inner run on the projected input, with the prover output
 mapped through the witness lens and an accepted output lifted. -/
 theorem Reduction.liftContext_runOutcome {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {s : Protocol} {OuterIn : Type} {InnerIn : Type} {OuterWit : Type}
-    {InnerWit : Type} {OuterStmtOut InnerStmtOut : Path s → Type}
+    {s : Protocol} {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type}
+    {InnerWit : InnerIn → Type} {OuterStmtOut InnerStmtOut : Path s → Type}
     {OuterOut InnerOut : Transcript plainSig s → Type}
     (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterOut InnerOut)
     (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerOut) (stmt : OuterIn)
-    (wit : OuterWit) :
+    (wit : OuterWit stmt) :
     (R.liftContext lens).runOutcome stmt wit =
       (fun obs => ⟨obs.1, lens.wit.lift stmt wit obs.1 obs.2.1,
           obs.2.2.map (lens.stmt.lift stmt obs.1.path)⟩) <$>
@@ -254,7 +255,7 @@ theorem Verifier.compatible_of_mem_support_simulateQ {ι σ : Type} {ambient : O
 section Conditions
 
 variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0} {s : FreeM P Unit}
-  {OuterIn : Type} {InnerIn : Type} {OuterWit : Type} {InnerWit : Type}
+  {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
   {OuterStmtOut InnerStmtOut : Path s → Type} {OuterOut InnerOut : Transcript l s → Type}
 
 /-- A statement lens preserves soundness: an admissible false outer input projects to an
@@ -262,16 +263,17 @@ admissible false inner input, and on such an input a compatible inner output who
 the outer output language is in the inner output language. -/
 structure StatementLens.IsSound
     (lens : StatementLens s OuterIn InnerIn OuterStmtOut InnerStmtOut)
-    (inputO : StatementProblem OuterIn) (inputI : StatementProblem InnerIn)
-    (outputO : PathProblem s OuterStmtOut) (outputI : PathProblem s InnerStmtOut)
+    (inputO : PromiseRelation OuterIn) (inputI : PromiseRelation InnerIn)
+    (outputO : PromiseRelation.Family (Path s) OuterStmtOut)
+    (outputI : PromiseRelation.Family (Path s) InnerStmtOut)
     (compat : InnerIn → (p : Path s) → InnerStmtOut p → Prop) : Prop where
   /-- Admissible false inputs project to admissible false inputs. -/
-  proj_sound : ∀ stmt, inputO.admissible () stmt → ¬ inputO.language () stmt →
-    inputI.admissible () (lens.proj stmt) ∧ ¬ inputI.language () (lens.proj stmt)
+  proj_sound : ∀ stmt, inputO.admissible stmt → ¬ inputO.language stmt →
+    inputI.admissible (lens.proj stmt) ∧ ¬ inputI.language (lens.proj stmt)
   /-- On an admissible false input, a compatible output with a true lift is true. -/
-  lift_sound : ∀ stmt p t, inputO.admissible () stmt → ¬ inputO.language () stmt →
-    compat (lens.proj stmt) p t → outputO.language p (lens.lift stmt p t) →
-    outputI.language p t
+  lift_sound : ∀ stmt p t, inputO.admissible stmt → ¬ inputO.language stmt →
+    compat (lens.proj stmt) p t → (outputO p).language (lens.lift stmt p t) →
+    (outputI p).language t
 
 /-- A context lens preserves completeness: a valid outer input projects to a valid inner input
 with the chosen honest witnesses, and a compatible honest inner outcome lifts to an honest outer
@@ -279,19 +281,19 @@ outcome. -/
 structure ContextLens.IsComplete
     (lens : ContextLens l s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterOut InnerOut)
-    (inputO : StatementProblem OuterIn) (inputI : StatementProblem InnerIn)
-    (witnessO : ∀ stmt, inputO.Witness () stmt → OuterWit)
-    (witnessI : ∀ stmt, inputI.Witness () stmt → InnerWit)
+    (inputO : PromiseRelation OuterIn) (inputI : PromiseRelation InnerIn)
+    (witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt)
+    (witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt)
     (honestO : ((tr : Transcript l s) × OuterOut tr × Option (OuterStmtOut tr.path)) → Prop)
     (honestI : ((tr : Transcript l s) × InnerOut tr × Option (InnerStmtOut tr.path)) → Prop)
     (compat : InnerIn → (p : Path s) → InnerStmtOut p → Prop) : Prop where
   /-- A valid outer input projects to a valid inner input whose honest witness is the
   projected witness. -/
-  proj_complete : ∀ stmt w, inputO.rel () stmt w →
-    ∃ w', inputI.rel () (lens.stmt.proj stmt) w' ∧
+  proj_complete : ∀ stmt w, inputO.rel stmt w →
+    ∃ w', inputI.rel (lens.stmt.proj stmt) w' ∧
       witnessI (lens.stmt.proj stmt) w' = lens.wit.proj stmt (witnessO stmt w)
   /-- A compatible honest inner outcome on a valid input lifts to an honest outer outcome. -/
-  lift_complete : ∀ stmt w, inputO.rel () stmt w →
+  lift_complete : ∀ stmt w, inputO.rel stmt w →
     ∀ (tr : Transcript l s) (o : InnerOut tr) (t : InnerStmtOut tr.path),
       compat (lens.stmt.proj stmt) tr.path t → honestI ⟨tr, o, some t⟩ →
       honestO ⟨tr, lens.wit.lift stmt (witnessO stmt w) tr o, some (lens.stmt.lift stmt tr.path t)⟩
@@ -491,8 +493,10 @@ theorem Verifier.liftContext_soundness
     (V : Verifier ambient s InnerIn InnerOut) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
-    {inputO : StatementProblem OuterIn} {inputI : StatementProblem InnerIn}
-    {outputO : PathProblem s OuterOut} {outputI : PathProblem s InnerOut} {ε : ℝ≥0∞}
+    {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
+    {outputO : PromiseRelation.Family (Path s) OuterOut}
+    {outputI : PromiseRelation.Family (Path s) InnerOut}
+    {ε : ℝ≥0∞}
     (hlens : lens.IsSound inputO inputI outputO outputI V.Compatible)
     (h : V.soundness init impl challenges inputI outputI ε) :
     (V.liftContext lens).soundness init impl challenges inputO outputO ε := by
@@ -511,23 +515,24 @@ theorem Verifier.liftContext_soundness
 
 /-- Completeness lifts along a complete context lens, at the same error. With `ε = 0` this is
 the transfer of perfect completeness. -/
-theorem Reduction.liftContext_completeness {OuterWit : Type} {InnerWit : Type}
+theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
     {OuterStmtOut InnerStmtOut : Path s → Type} {OuterO InnerO : Transcript plainSig s → Type}
     (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterO InnerO)
     (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerO) (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
-    {inputO : StatementProblem OuterIn} {inputI : StatementProblem InnerIn}
-    {outputO : PathProblem s OuterStmtOut} {outputI : PathProblem s InnerStmtOut}
+    {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
+    {outputO : PromiseRelation.Family (Path s) OuterStmtOut}
+    {outputI : PromiseRelation.Family (Path s) InnerStmtOut}
     {readStatementO : ∀ tr, OuterO tr → OuterStmtOut tr.path}
     {readStatementI : ∀ tr, InnerO tr → InnerStmtOut tr.path}
     {readWitnessO : ∀ obs : Outcome plainSig s OuterO OuterStmtOut, ∀ t,
-      obs.2.2 = some t → outputO.Witness (Transcript.path obs.1) t}
+      obs.2.2 = some t → (outputO (Transcript.path obs.1)).Witness t}
     {readWitnessI : ∀ obs : Outcome plainSig s InnerO InnerStmtOut, ∀ t,
-      obs.2.2 = some t → outputI.Witness (Transcript.path obs.1) t}
-    {witnessO : ∀ stmt, inputO.Witness () stmt → OuterWit}
-    {witnessI : ∀ stmt, inputI.Witness () stmt → InnerWit} {ε : ℝ≥0∞}
+      obs.2.2 = some t → (outputI (Transcript.path obs.1)).Witness t}
+    {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
+    {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
     (hlens : lens.IsComplete inputO inputI witnessO witnessI
       (OutputJudgement.ofOutcome outputO readStatementO readWitnessO).honest
       (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest
@@ -564,8 +569,9 @@ error. -/
 theorem Verifier.liftContext_rbrSoundness
     (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient s InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
-    {inputO : StatementProblem OuterIn} {inputI : StatementProblem InnerIn}
-    {outputO : PathProblem s OuterOut} {outputI : PathProblem s InnerOut}
+    {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
+    {outputO : PromiseRelation.Family (Path s) OuterOut}
+    {outputI : PromiseRelation.Family (Path s) InnerOut}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
     (hlens : lens.IsSound inputO inputI outputO outputI V.Compatible)

@@ -52,13 +52,13 @@ def twist : OracleMap dependent dependent where
   f x
     | false => !(show Bool from x false)
     | true => (show Fin 3 from x true) + 1
-  impl
+  impl := ⟨fun
     | ⟨false, _⟩ => do
       let bit : Bool ← liftM (dependent.spec.query ⟨false, ()⟩)
       pure (!bit)
     | ⟨true, _⟩ => do
       let value : Fin 3 ← liftM (dependent.spec.query ⟨true, ()⟩)
-      pure (value + 1)
+      pure (value + 1)⟩
   law x q := by
     rcases q with ⟨_ | _, _⟩ <;> rfl
 
@@ -109,7 +109,7 @@ def numbers : OracleBundle := OracleBundle.indexed numberSlot
 /-- Read the other oracle and add three. -/
 def shift : OracleMap numbers numbers where
   f x q := x (!q) + 3
-  impl q := do
+  impl.toFun q := do
     let a : Nat ← liftM (numbers.spec.query ⟨!q.1, ()⟩)
     pure (a + 3)
   law _ _ := rfl
@@ -117,7 +117,7 @@ def shift : OracleMap numbers numbers where
 /-- Double the answer of the same oracle. -/
 def double : OracleMap numbers numbers where
   f x q := x q * 2
-  impl q := do
+  impl.toFun q := do
     let a : Nat ← liftM (numbers.spec.query ⟨q.1, ()⟩)
     pure (a * 2)
   law _ _ := rfl
@@ -176,7 +176,7 @@ abbrev both := dependent.sum numbers
 /-- Query both components and return both answers. -/
 def tensor : OracleMap both (OracleBundle.of _ pairInterface) where
   f x := (x.1, x.2)
-  impl q := do
+  impl.toFun q := do
     let u : Carrier q.1 ← liftM (both.spec.query (.inl ⟨q.1, ()⟩))
     let v : Nat ← liftM (both.spec.query (.inr ⟨q.2, ()⟩))
     pure (u, v)

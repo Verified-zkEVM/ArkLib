@@ -21,7 +21,7 @@ Let \(\InstanceSpace,\SaltType\) be finite statement and salt spaces, and let th
        \qquad(i\in[\IPVerifierMessageCount]).
 \end{equation*}
 The \(i\)-th round oracle answers a query \((\Instance,\SaltString,\IPProverMessage_1,\ldots,\IPProverMessage_{m_i})\) with the corresponding value of \(\OracleFunction_i\). Repeating a query to the same round oracle returns the same answer. If no prover message precedes round \(i\), its oracle input consists only of the instance and salt. The paper uses \(\InstanceSpace=\Bits^{\le\InstanceSizeBound}\) and \(\SaltType=\Bits^{\SaltLength}\).
-\lean{OracleReduction.sampleFiatShamirChallengeTable, ProtocolSpec.D_IP_salted.sample, ProtocolSpec.fsVerifierMessageOracle}
+\lean{OracleReduction.sampleFiatShamirChallengeTable, ProtocolSpec.fsVerifierMessageOracle}
 \leanok
 \uses{def:fiat_shamir_spec}
 \end{definition}
@@ -57,26 +57,54 @@ including verifier positions after the last prover message. In
   (\IPVerifierMessage_i)_{i\in[\IPVerifierMessageCount]})\).
 \end{enumerate}
 The verifier reconstructs the full IP transcript from the supplied prover messages and these verifier messages, in their protocol order. This is the same reconstruction used in the single-salt state-restoration game. The byte-facing compiler serializes the typed NARG string as in \Cref{def:narg_serializer}.
-\lean{InteractiveProtocol.compileFiatShamir, InteractiveProtocol.compileFiatShamirBytes, Prover.compileFiatShamir, Verifier.compileFiatShamir, Reduction.compileFiatShamir, ProtocolSpec.Messages.deriveTranscriptFS, ProtocolSpec.Messages.deriveTranscriptSR, ProtocolSpec.MessagesUpTo.deriveTranscriptSRAux}
+\lean{InteractiveProtocol.Core.compileFiatShamir, InteractiveProtocol.Core.compileFiatShamirBytes,
+  InteractiveProtocol.compileFiatShamirUniform, InteractiveProtocol.compileFiatShamirBytesUniform, Prover.compileFiatShamir, Verifier.compileFiatShamir, Reduction.compileFiatShamir, ProtocolSpec.Messages.deriveTranscriptFS, ProtocolSpec.Messages.deriveTranscriptSR, ProtocolSpec.MessagesUpTo.deriveTranscriptSRAux}
 \leanok
 \uses{def:public_coin_ip_structure, def:basic_fs_oracle_distribution, def:ip_state_restoration_game, def:transcript}
 \end{construction}
 
 \begin{theorem}[Completeness of basic Fiat--Shamir]
 \label{thm:basic_fs_completeness}
-\lean{InteractiveProtocol.compileFiatShamirBytes_completeness, InteractiveProtocol.compileFiatShamir_completeness, fiatShamirSalted_completeness, canonicalFiatShamir_completeness_randomOracle, fiatShamir_completeness_randomOracle}
+\lean{InteractiveProtocol.compileFiatShamirBytes_perfectCompleteness,
+  InteractiveProtocol.compileFiatShamirBytes_completeness,
+  InteractiveProtocol.compileFiatShamir_completeness,
+  InteractiveProtocol.compileFiatShamir_perfectCompleteness,
+  fiatShamirSalted_completeness, canonicalFiatShamir_completeness_randomOracle,
+  fiatShamir_completeness_randomOracle}
 \leanok
 \uses{constr:basic_fiat_shamir, def:completeness}
-If \(\IPSymbol\) has completeness error at most \(\epsilon\ge0\) for relation \(\Relation\), then \(\FiatShamir[\IPSymbol,\SaltLength]\) has completeness error at most \(\epsilon\) in the oracle distribution of \Cref{def:basic_fs_oracle_distribution}. In particular, the transformation preserves perfect completeness.
+If \(\IPSymbol\) has completeness error at most \(\epsilon\ge0\) for relation \(\Relation\), then
+\(\FiatShamir[\IPSymbol,\SaltLength]\) has completeness error at most \(\epsilon\) in the
+oracle distribution of \Cref{def:basic_fs_oracle_distribution}. The interactive and compiled
+experiments use the same ambient oracle handler and initial ambient-state distribution. The
+compiled prover draws the salt uniformly from the private-coin slot after the ambient and
+Fiat--Shamir challenge oracles. The perfect-completeness result holds for every fixed
+verifier-message function shared by the prover and verifier.
 \end{theorem}
 
 \begin{proof}
 \uses{constr:basic_fiat_shamir}
-Fix \((\Instance,\WitnessValue)\in\Relation\) and condition on the sampled salt. During the argument prover's execution, the \(i\)-th verifier message is obtained from a round function that has not previously been queried. Its answer is therefore uniform in \(\IPVerifierMessageSpace{i}\), independently of the preceding transcript. Induction over the message schedule shows that the resulting transcript has the same distribution as an honest IP interaction. The argument verifier evaluates the same round functions at the same inputs, reconstructs this transcript, and applies the same decision predicate. Its acceptance probability is consequently at least \(1-\epsilon\).
+For the quantitative bound, fix \((\Instance,\WitnessValue)\in\Relation\) and condition on the
+sampled salt. During the argument prover's execution, the \(i\)-th verifier message is
+obtained from a round function that
+has not previously been queried. Its answer is therefore uniform in
+\(\IPVerifierMessageSpace{i}\), independently of the preceding transcript. Induction over the
+message schedule shows that the transcript and ambient state at the end of the prover's
+execution have the same joint distribution as in the honest IP interaction. The argument verifier
+evaluates the same round functions at the same inputs, reconstructs this transcript, and runs
+the interactive verifier from that ambient state. The acceptance probability is at least
+\(1-\epsilon\).
+
+For perfect completeness, fix the salt and the verifier-message functions. Each answer
+given by a fixed function occurs with positive probability when the interactive verifier
+samples the corresponding message uniformly. Every resulting transcript and verifier starting
+state are therefore in the support of the interactive execution. Perfect interactive
+completeness gives acceptance with probability one, which is preserved by averaging over
+the salt and functions.
 \leanok
 \end{proof}
 
-The following security statements allow public parameters \((\secpar,\InstanceSizeBound)\). Fix the relation \(\Relation\), the size function \(\InstanceSizeOf{\cdot}\), and an IP family indexed by these parameters. For each salt size \(s\), also fix the salt space and verifier message function distribution. The basic-FS argument uses salt size \(s(\secpar,\InstanceSizeBound)\) and the same distribution as its state-restoration premise. For these security statements, the distribution may be any joint distribution of round functions; the completeness theorem above uses the independent uniform distribution. All these families are fixed before the query budget and malicious prover are chosen. The salt is supplied separately from the IP statement, as in \Cref{def:ip_state_restoration_game}.
+The following security statements allow public parameters \((\secpar,\InstanceSizeBound)\). Fix the relation \(\Relation\), the size function \(\InstanceSizeOf{\cdot}\), and an IP family indexed by these parameters. For each salt size \(s\), also fix the salt space and verifier message function distribution. The basic-FS argument uses salt size \(s(\secpar,\InstanceSizeBound)\) and the same distribution as its state-restoration premise. For these security statements, the distribution may be any joint distribution of round functions; the quantitative completeness bound above uses the independent uniform distribution. All these families are fixed before the query budget and malicious prover are chosen. The salt is supplied separately from the IP statement, as in \Cref{def:ip_state_restoration_game}.
 
 \begin{theorem}[Basic Fiat--Shamir soundness {\cite[Theorem~3.18]{CO25}~\cite[Theorem~14.3.1]{ChiesaYogev2024}}]
 \label{thm:basic_fs_soundness}
@@ -126,7 +154,7 @@ The verifier log reconstructs the full IP transcript; the prover log is the SR m
 \leanok
 \end{definition}
 
-\begin{theorem}[Basic Fiat--Shamir knowledge soundness {\cite[Theorem~3.19]{CO25}~\cite[Theorem~14.4.1]{ChiesaYogev2024}}]
+\begin{theorem}[Straightline basic Fiat--Shamir knowledge soundness {\cite[Theorem~3.19]{CO25}~\cite[Theorem~14.4.1]{ChiesaYogev2024}}]
 \label{thm:fiat_shamir_straightline_knowledge_soundness}
 For each \(\secpar\), suppose that the IP family has straightline state-restoration knowledge-soundness error \(\IPSRKnowledgeSoundnessError(\secpar;s,\InstanceSizeBound,\SRMoveBound)\), witnessed by one SR extractor family for all salt sizes, instance-size bounds, and move budgets. Then the basic-FS argument has adaptive straightline knowledge-soundness error satisfying, for every \(\secpar,\InstanceSizeBound,\CountedQueryBound\),
 \begin{equation*}
@@ -141,13 +169,12 @@ and receives both public query logs. The paper's deterministic extractor receive
 prover's log as its only query log. The Lean statement gives a bound on error.
 \uses{constr:basic_fiat_shamir, def:adaptive_narg_knowledge_soundness, def:sr_knowledge_soundness, def:basic_fs_straightline_extractor}
 \leanok
-\lean{CanonicalFS.publicCoin_knowledge_soundness_withExtractor,
-  CanonicalFS.publicCoin_knowledge_soundness}
+\lean{CanonicalFS.publicCoin_knowledge_soundness_withExtractor}
 \end{theorem}
 
 \begin{proof}
 \uses{def:basic_fs_straightline_extractor, thm:basic_fs_soundness}
-Choose an SR extractor family from the premise and use \Cref{def:basic_fs_straightline_extractor} at salt size \(s(\secpar,\InstanceSizeBound)\). This defines one NARG extractor family for all public parameters and query budgets.
+Take the supplied SR extractor family and use \Cref{def:basic_fs_straightline_extractor} at salt size \(s(\secpar,\InstanceSizeBound)\). This defines one NARG extractor family for all public parameters and query budgets.
 
 Fix the parameters and a malicious argument prover, and construct the SR prover as in the soundness proof. Under the same coupling, \(\QueryLog_P\) is exactly its SR move--response trace, while \(\QueryLog_V\) recovers the verifier messages used by the SR game. Hence the SR extractor receives the same instance, salt, transcript, and move trace in both experiments. Coupling its randomness as well makes its returned witness (including \(\bot\)) and the verifier decision agree. Therefore the event
 \begin{equation*}

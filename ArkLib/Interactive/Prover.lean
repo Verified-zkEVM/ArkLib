@@ -12,34 +12,39 @@ public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 /-!
 # Provers
 
-A prover plays the prover's side of a protocol. At each of its own messages it computes the
-message to send. At each challenge it waits for the challenge and continues from it. At the end
-of the protocol it computes an output. Every step is an oracle computation, so the prover may
-query the oracles of `ambient` (for example a random oracle) along the way.
+A prover plays the prover's side of a protocol. At each of its own messages it computes the message
+to send. At each challenge it waits for the challenge and continues from it. At the end of the
+protocol it computes an output. Every step is an oracle computation, so the prover may query the
+oracles of `ambient` (for example a random oracle) along the way.
 
-## Plain protocols
+For a plain protocol the prover type unfolds as follows, by `rfl`:
 
-For a plain protocol the prover type unfolds as follows. Each line is a `rfl` theorem below.
+* at `done`, the prover computes its output, `OracleComp ambient (Out ⟨⟩)`;
+* at `message X rest`, it computes a message `x : X` together with its prover for `rest x`,
+  `OracleComp ambient ((x : X) × Prover … (rest x) …)`;
+* at `challenge C rest`, it computes how it answers every challenge, `OracleComp ambient ((c : C) →
+  Prover … rest …)`.
 
-* `Prover.done_eq`: at `done`, the prover computes its output,
-  `OracleComp ambient (Out ⟨⟩)`.
-* `Prover.message_eq`: at `message X rest`, the prover computes a message `x : X` together with
-  its prover for `rest x`, `OracleComp ambient ((x : X) × Prover … (rest x) …)`.
-* `Prover.challenge_eq`: at `challenge C rest`, the prover computes how it answers every
-  challenge, `OracleComp ambient ((c : C) → Prover … rest …)`.
+## Main definitions
 
-`Readable.Prover` writes the same type from scratch by recursion on the protocol, without
-PolyFun, and `Readable.prover_eq` proves that the two types are equal.
+* `Prover l ambient s Out`: a prover for the protocol `s` with output `Out tr` after the transcript
+  `tr`. The signature `l` makes it a plain prover (`plainSig`) or an oracle prover (`oracleSig`).
+* `Readable.Prover`: the plain prover defined from scratch, by recursion on the protocol.
+* `Prover.simulate impl p`: the prover `p` with its oracle queries answered by `impl`.
 
-## How the definition uses PolyFun
+## Main statements
+
+* `Prover.done_eq`, `Prover.message_eq`, `Prover.challenge_eq`: the three cases above.
+* `Readable.prover_eq`: the prover defined from scratch is the library's prover.
+* `Prover.simulate_simulate`: answering the queries twice is answering them once with the composed
+  implementation.
+
+## Implementation notes
 
 `Prover l ambient s Out` is PolyFun's focal strategy `Focal l (OracleComp ambient) s Out`. The
-signature lens `l` says who makes each move: with `plainSig` the prover sends messages and the
-verifier sends challenges. With `oracleSig` the prover also sends oracle messages, and the same
-definition gives the prover of an oracle protocol. At each node PolyFun's `Choice` gives the
-focal party a pair `(x : X) × next x` at its own moves and a function `(x : X) → next x` at the
-other party's moves. `Strategy` puts an effect, here an oracle computation, before every node and
-at the leaf.
+signature lens `l` says who makes each move. At each node PolyFun's `Choice` gives the focal party a
+pair `(x : X) × next x` at its own moves and a function `(x : X) → next x` at the other party's
+moves. `Strategy` puts an effect, here an oracle computation, before every node and at the leaf.
 -/
 
 @[expose] public section
@@ -52,10 +57,10 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-- A prover for the protocol `s`, whose moves are assigned by the signature lens `l`. Every
-step is an oracle computation in `ambient`. The prover cannot query the verifier's challenge
-service: challenges reach it only as moves of the protocol. After the full transcript `tr` the
-prover outputs a value of type `Out tr`.
+/-- A prover for the protocol `s`, whose moves are assigned by the signature lens `l`. Every step is
+an oracle computation in `ambient`. The challenges reach the prover only as moves of the protocol:
+it cannot query the challenge oracle. After the full transcript `tr` the prover outputs a value of
+type `Out tr`.
 
 For plain protocols, `Prover.done_eq`, `Prover.message_eq` and `Prover.challenge_eq` unfold this
 type case by case, and `Readable.Prover` gives a definition from scratch. -/
@@ -126,10 +131,11 @@ theorem prover_eq {ι : Type} (ambient : OracleSpec ι) :
 
 end Readable
 
-/-- Interpret each prover slot through an oracle handler, node by node and at the leaf.
+/-- The prover `p` with its `ambient` queries answered by `impl`: at every step it runs the step's
+oracle computation through `simulateQ impl`.
 
-The recursion is the generic strategy map at this homomorphism, written out so that its node and
-leaf equations are available to importing modules. -/
+This is PolyFun's map of strategies along `simulateQ impl`, written out so that its equations at a
+node and at the leaf unfold in other modules. -/
 def Prover.simulate {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m) : {s : FreeM P Unit} →
@@ -138,7 +144,7 @@ def Prover.simulate {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
   | .liftBind a _, _, p =>
     Choice.map .focal (owner l a) (fun _ next => Prover.simulate impl next) <$> simulateQ impl p
 
-/-- At a leaf, simulation interprets the prover's final action. -/
+/-- At the end of the protocol, `Prover.simulate` answers the queries of the output computation. -/
 theorem Prover.simulate_done {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m)
@@ -146,7 +152,8 @@ theorem Prover.simulate_done {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePol
     (p : Prover l ambient (Pure.pure (f := FreeM P) PUnit.unit) Out) :
     Prover.simulate impl p = (simulateQ impl p : m (Out ⟨⟩)) := rfl
 
-/-- At a node, simulation interprets the slot and simulates every continuation. -/
+/-- At a node, `Prover.simulate` answers the queries of the step and continues with
+`Prover.simulate` on each next prover. -/
 theorem Prover.simulate_node {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m) (a : P.A) (rest : P.B a → FreeM P Unit)
@@ -156,7 +163,8 @@ theorem Prover.simulate_node {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePol
       Choice.map .focal (owner l a) (fun _ next => Prover.simulate impl next) <$>
         simulateQ impl p := rfl
 
-/-- Simulation interprets a computation that constructs a prover, then simulates its moves. -/
+/-- Answering the queries of a prover built by an oracle computation `p` answers the queries of `p`,
+then those of the prover it returns. -/
 theorem Prover.simulate_joinSlot {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly0} {ι : Type}
     {ambient : OracleSpec ι} {m : Type → Type} [Monad m] [LawfulMonad m]
@@ -173,20 +181,21 @@ theorem Prover.simulate_joinSlot {P : PFunctor.{uA, 0}}
       rw [simulateQ_bind, _root_.map_bind, bind_map_left]
       rfl
 
-/-- Simulating a simulated prover composes the two handlers. -/
+/-- Answering the queries with `G` and then with `F` is answering them once with `G` followed by
+`F`. -/
 theorem Prover.simulate_simulate {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
     {κ κ' : Type} {spec : OracleSpec κ} {spec' : OracleSpec κ'}
     {n : Type → Type} [Monad n] [LawfulMonad n]
     (F : QueryImpl spec' n) (G : QueryImpl spec (OracleComp spec')) :
     (s : FreeM P Unit) → {Out : Transcript l s → Type} →
     (p : Prover l spec s Out) →
-    Prover.simulate F (Prover.simulate G p) = Prover.simulate (fun q => simulateQ F (G q)) p
+    Prover.simulate F (Prover.simulate G p) = Prover.simulate ⟨fun q => simulateQ F (G q)⟩ p
   | .pure _, _, p => by
     rw [Prover.simulate_done, Prover.simulate_done, Prover.simulate_done]
     exact QueryImpl.simulateQ_simulateQ_eq_of_apply (fun _ => rfl) p
   | .liftBind a rest, _, p => by
     rw [Prover.simulate_node, Prover.simulate_node, Prover.simulate_node, simulateQ_map,
-      Functor.map_map, QueryImpl.simulateQ_simulateQ_eq_of_apply (fun _ => rfl) p]
+      Functor.map_map, QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun _ => rfl) p]
     refine congrArg (· <$> _) (funext fun v => ?_)
     refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
     exact congrArg (fun f => Choice.map .focal (owner l a) f v)

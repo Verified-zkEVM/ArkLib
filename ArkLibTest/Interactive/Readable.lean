@@ -73,12 +73,13 @@ example (tr : Readable.Transcript round) :
   simp
 
 /-- A proof for `round`: the readable prover and verifier, with outputs `Unit`. -/
-def roundProof : Readable.Reduction []ₒ round Unit Unit (fun _ => Unit) (fun _ => Unit) where
+def roundProof :
+    Readable.Reduction []ₒ round Unit (fun _ => Unit) (fun _ => Unit) (fun _ => Unit) where
   prover _ _ := pure ⟨3, pure fun _ => pure ()⟩
   verifier := acceptOnTrue
 
 /-- The library form of the readable proof is a `Proof`. -/
-def roundProof' : Proof []ₒ round Unit Unit := roundProof.toReduction
+def roundProof' : Proof []ₒ round Unit (fun _ => Unit) := roundProof.toReduction
 
 /-- Converting to the library form and back returns the same proof. -/
 example : Readable.Reduction.equiv.symm roundProof' = roundProof :=
@@ -119,17 +120,17 @@ def acceptOnTrueOracle :
     Readable.OracleVerifier []ₒ oracleRound Unit (fun _ => Unit) OracleBundle.empty
       (fun _ => OracleBundle.empty) where
   decide _ v := if v.1 then pure () else failure
-  outputMap _ _ := { f := fun _ => (), impl := fun q => q.elim, law := fun _ q => q.elim }
+  outputMap _ _ := { f := fun _ => (), impl := ⟨fun q => q.elim⟩, law := fun _ q => q.elim }
 
 /-- An oracle proof for `oracleRound`: the readable oracle prover and oracle verifier. -/
 def oracleRoundProof :
-    Readable.OracleReduction []ₒ oracleRound Unit OracleBundle.empty Unit (fun _ => Unit)
+    Readable.OracleReduction []ₒ oracleRound Unit OracleBundle.empty (fun _ => Unit) (fun _ => Unit)
       (fun _ => OracleBundle.empty) (fun _ => Unit) where
   prover _ _ _ := sendDouble
   verifier := acceptOnTrueOracle
 
 /-- The library form of the readable oracle proof is an `OracleProof`. -/
-def oracleRoundProof' : OracleProof []ₒ oracleRound Unit OracleBundle.empty Unit :=
+def oracleRoundProof' : OracleProof []ₒ oracleRound Unit OracleBundle.empty (fun _ => Unit) :=
   oracleRoundProof.toOracleReduction
 
 end Interactive.Tests.Readable

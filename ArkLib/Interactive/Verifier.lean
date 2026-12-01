@@ -16,14 +16,23 @@ rejects as a function of `x` and the transcript. A reduction verifier outputs a 
 instead of accepting. ArkLib keeps only the final step in the verifier.
 
 A verifier of a plain protocol makes one decision, after the interaction has ended. It reads the
-input statement and the full transcript, may query the oracles of `ambient`, and then either
-rejects or outputs a statement. The challenges during the run come from a separate sampler
+input statement and the full transcript, may query the oracles of `ambient`, and then either rejects
+or outputs a statement. The challenges during the run come from a separate sampler
 (`ArkLib.Interactive.Sampler`), which draws them and does nothing else.
 
-`Readable.Verifier` states the decision on the readable transcript (`Readable.Transcript`). The
-library's `Verifier` splits the transcript into its shape path and the moves along that path, the
-form that PolyFun's composition and the oracle verifier share. `Readable.Verifier.equiv`
-identifies the two.
+## Main definitions
+
+* `Verifier ambient s StmtIn StmtOut`: a verifier of the plain protocol `s`, whose output statement
+  type `StmtOut p` may depend on the shape path `p` of the run.
+* `Verifier.onAccept`: run a verifier on an optional statement, rejecting `none`.
+* `Readable.Verifier`: the same verifier, stated on the readable transcript (`Readable.Transcript`).
+* `Readable.Verifier.equiv`: the two forms are equivalent.
+
+## Implementation notes
+
+The library's `Verifier` decides on the shape path and the transcript along it (`PlainView`) rather
+than on the transcript alone. The oracle verifier needs that form, since its view leaves out the
+oracle messages, and plain and oracle verifiers then compose the same way.
 -/
 
 @[expose] public section
@@ -34,17 +43,16 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-- A plain verifier's only operation is its final decision.
+/-- A verifier of the plain protocol `s`. It makes one decision, after the interaction: on the input
+statement and the transcript, it may query `ambient`, and it rejects or outputs a statement. The
+output statement type `StmtOut p` may depend on the shape path `p` of the run. A verifier with one
+output type `T` uses the constant family `fun _ => T`.
 
-The output statement type `StmtOut p` may depend on the public shape path `p` of the run. A
-verifier with one output type `T` uses the constant family `fun _ => T`.
-
-`Readable.Verifier` gives the same decision on the full transcript, and
-`Readable.Verifier.equiv` identifies the two forms.
--/
+`Readable.Verifier` gives the same decision on the full transcript, and `Readable.Verifier.equiv`
+identifies the two forms. -/
 structure Verifier {ι : Type} (ambient : OracleSpec.{0, 0} ι)
     (s : Protocol) (StmtIn : Type) (StmtOut : Path s → Type) where
-  /-- Decide from the public transcript after every interaction slot has run. -/
+  /-- The decision on the input statement, the shape path and the transcript along it. -/
   decide : StmtIn → (p : Path s) → PlainView s p → OptionT (OracleComp ambient) (StmtOut p)
 
 /-- Decide with a verifier on an accepted statement, and reject a rejected one. In a run, the

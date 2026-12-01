@@ -29,21 +29,6 @@ The independently sampled hash and round functions may be implemented by \defemp
 
 The underlying public-coin IP has no external oracle access. Probabilistic algorithms use private randomness. The transformed argument uses only the explicitly specified sponge or round oracles, and the query budgets below count calls to those public oracles.
 
-\begin{lemma}[Bias of map-and-back]
-\label{lem:dsfs_bias_map_and_back}
-\lean{OracleComp.UniformPreimage.sampleUniformPreimage, OracleComp.UniformPreimage.bind_sampleUniformPreimage_eq_uniform}
-Let \(A,B\) be nonempty finite sets and \(\CodecDecoder\colon B\to A\) a surjective function. On input \(a\in A\), let \(\CodecDecoder^{-1}\) sample uniformly from the nonempty fiber \(\{b\in B:\CodecDecoder(b)=a\}\); we also denote this sampler by \(\CodecDecoder^{-1}_{\mathsf{unif}}\). Sampling uniformly in \(B\), applying \(\CodecDecoder\), and resampling a uniform preimage gives the uniform distribution on \(B\) again~\cite[Lemma~3.2]{CO25}:
-\begin{equation*}
-\Delta(\Uniform(B),\CodecDecoder^{-1}\circ\CodecDecoder\circ\Uniform(B))=0.
-\end{equation*}
-\leanok
-\end{lemma}
-
-\begin{proof}
-For each \(x\in B\), let \(\bar{x}\DefineEqual\set{x'\in B:\CodecDecoder(x')=\CodecDecoder(x)}\) be its fiber. For \(x'\leftarrow\Uniform(B)\), the event \(\CodecDecoder(x')=\CodecDecoder(x)\) has probability \(\Cardinality{\bar{x}}/\Cardinality{B}\), and the sampler \(\CodecDecoder^{-1}(\CodecDecoder(x'))\) then chooses \(x\) from that fiber with probability \(1/\Cardinality{\bar{x}}\).  Hence the probability of outputting \(x\) after the map-and-back experiment is \(1/\Cardinality{B}\), exactly as for \(\Uniform(B)\).  Therefore the two distributions are equal and their statistical distance is \(0\).
-\leanok
-\end{proof}
-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsubsection{Duplex sponge in overwrite mode}
@@ -103,6 +88,9 @@ Both procedures leave the entire state unchanged on empty input. In contrast, th
 \lean{DuplexSponge.start, DuplexSponge.absorb, DuplexSponge.squeeze}
 \leanok
 \end{construction}
+
+Empty absorption returns the state unchanged. CO25 Construction 3.3 resets the
+squeeze index even on empty input.
 
 \subsubsection{Duplex Sponge Formalization Details}
 \label{sec:dsfs_duplex_formal_interface}

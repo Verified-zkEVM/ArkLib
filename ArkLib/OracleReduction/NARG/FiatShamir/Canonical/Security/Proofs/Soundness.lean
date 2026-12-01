@@ -58,7 +58,7 @@ private theorem normalizePrivateCoins_uniform {ι : Type} (spec : OracleSpec ι)
   suffices h : privateCoinsImpl (publicSpec := spec) (QueryImpl.id' unifSpec) =
       QueryImpl.id' (unifSpec + spec) by
     rw [h, simulateQ_id']
-  funext q
+  ext q : 1
   cases q <;> rfl
 
 variable [DecidableEq StmtIn]
@@ -246,7 +246,7 @@ private lemma logged_fsSaltedVerify {Salt : Type} [VCVCompatible Salt]
   rfl
 
 omit [VCVCompatible StmtIn] in
-/-- **FS↔SR KS crosswalk (the core of [CO25, Theorem 3.19])**: with the Construction-3.19
+/-- **FS↔SR KS crosswalk for the straightline case of [CO25, Theorem 3.19]**: with the
 delegating extractor, the coin-bearing NARG KS experiment for the single-salt FS
 verifier is the original-statement marginal of the coin-bearing SR-KS experiment for the induced
 SR prover — with the *same* SR extractor `E` receiving the same transcript and the same
@@ -443,8 +443,8 @@ false-acceptance probability equals that of the FS experiment. Apply SR soundnes
 The premise and conclusion use `IsQueryBoundP` with the same natural-number budget `t`.
 The selectors satisfy `srQueryBoundSelector q → queryBoundSelector q`: every query counted in the
 SR premise is also counted in the FS conclusion. For the paper-facing formulation, choose
-`srQueryBoundSelector = publicQuerySelector Verifier.StateRestoration.isSrChallengeMove` and
-`queryBoundSelector = nargPublicQuery`.
+`srQueryBoundSelector = publicQuerySelector Verifier.StateRestoration.isSrChallengeMove` and count
+every public query with `publicQuerySelector (fun _ => True)`.
 To count only queries for verifier messages, choose the move selector on both sides. Repackaging
 preserves queries exactly, so neither choice increases the budget or the soundness error.
 Adapted from **[snarg-book, Theorem 14.3.1]** to the single-salt construction. -/
@@ -517,13 +517,9 @@ theorem _root_.CanonicalFS.SoundnessProofs.transferSoundnessWithSampler
 
 omit [VCVCompatible StmtIn] [DecidableEq StmtIn]
   [∀ i, DecidableEq (pSpec.Message i)] in
-/-- **[CO25, Theorem 3.19]** — One SR extractor yields
-one NARG extractor for every natural-number query budget, with the same error function.
-The query selectors satisfy `srQueryBoundSelector q → queryBoundSelector q`, as in the
-soundness theorem.
-The NARG extractor interface permits randomness and both logs; it does not establish the
-deterministic, prover-trace-only contract of Definition 3.6.
-Adapted from the straightline case of **[snarg-book, Theorem 14.4.1]**. -/
+/-- Existential corollary of the straightline bound for a supplied extractor. In ArkLib,
+existential knowledge soundness with unbounded extractors is equivalent to relation
+soundness in the `NARG.Verifier` security games. -/
 theorem _root_.CanonicalFS.SoundnessProofs.transferKnowledgeSoundnessWithSampler
     {Salt : Type} [VCVCompatible Salt]
     {κ : Type} (privateSpec : OracleSpec κ) (privateImpl : QueryImpl privateSpec ProbComp)
@@ -604,7 +600,9 @@ theorem _root_.CanonicalFS.SoundnessProofs.transferSoundness
 
 omit [VCVCompatible StmtIn] [DecidableEq StmtIn]
   [∀ i, DecidableEq (pSpec.Message i)] in
-/-- Single-salt FS knowledge soundness with standard private randomness. -/
+/-- Existential corollary of the straightline bound for a supplied extractor. In ArkLib,
+existential knowledge soundness with unbounded extractors is equivalent to relation
+soundness in the `NARG.Verifier` security games. -/
 theorem _root_.CanonicalFS.SoundnessProofs.transferKnowledgeSoundness
     {Salt : Type} [VCVCompatible Salt]
     (V : Verifier oSpec StmtIn StmtOut pSpec)
@@ -673,8 +671,9 @@ theorem _root_.CanonicalFS.SoundnessProofs.saltLengthSoundness
 
 omit [VCVCompatible StmtIn] [DecidableEq StmtIn]
   [∀ i, DecidableEq (pSpec.Message i)] in
-/-- Knowledge soundness of canonical Fiat-Shamir for every salt length, including zero.
-The SR game carries salt separately from the original statement and input relation. -/
+/-- Existential corollary of the straightline bound for a supplied extractor. In ArkLib,
+existential knowledge soundness with unbounded extractors is equivalent to relation
+soundness in the `NARG.Verifier` security games. -/
 theorem _root_.CanonicalFS.SoundnessProofs.saltLengthKnowledgeSoundness
     {U : Type} [VCVCompatible U] (saltLength : ℕ)
     (V : Verifier oSpec StmtIn StmtOut pSpec)
@@ -846,8 +845,9 @@ theorem _root_.CanonicalFS.SoundnessProofs.publicCoinKnowledgeSoundnessWithExtra
       exact hGeneric Q hQ) P hBound
   simpa only [normalizePrivateCoins_uniform, publicCoinOracleImpl, publicCoinExtractor] using h
 
-/-- One ordinary state-restoration extractor family gives one canonical FS extractor family
-for all public security parameters, instance-size bounds, and query budgets. -/
+/-- Existential corollary of the straightline bound for a supplied extractor. In ArkLib,
+existential knowledge soundness with unbounded extractors is equivalent to relation
+soundness in the `NARG.Verifier` security games. -/
 theorem _root_.CanonicalFS.SoundnessProofs.publicCoinKnowledgeSoundness
     (relation : Set (Statement × Witness))
     (error : ℕ → ℕ → ℕ → ℕ → ENNReal)
@@ -882,8 +882,8 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {Stmt Wit Salt : Type}
 
 /-- The typed protocol's security verifier is exactly the legacy basic-FS verifier. -/
-theorem InteractiveProtocol.compileFiatShamir_toVerifier [VCVCompatible Salt]
-    (IP : InteractiveProtocol oSpec Stmt Wit pSpec) (sampleSalt : OracleComp oSpec Salt) :
+theorem InteractiveProtocol.Core.compileFiatShamir_toVerifier [VCVCompatible Salt]
+    (IP : InteractiveProtocol.Core oSpec Stmt Wit pSpec) (sampleSalt : OracleComp oSpec Salt) :
     (IP.compileFiatShamir sampleSalt).toVerifier =
       IP.verifier.toReductionVerifier.compileFiatShamir := by
   apply Verifier.ext
@@ -894,7 +894,7 @@ theorem InteractiveProtocol.compileFiatShamir_toVerifier [VCVCompatible Salt]
     fin_cases i
     rfl
   rw [hm]
-  simpa [NonInteractiveArgument.toVerifier, InteractiveProtocol.compileFiatShamir,
+  simpa [NonInteractiveArgument.toVerifier, InteractiveProtocol.Core.compileFiatShamir,
     OptionT.lift]
     using (IP.verifier.compileFiatShamir_eq_verify stmt (messages 0)).symm
 
