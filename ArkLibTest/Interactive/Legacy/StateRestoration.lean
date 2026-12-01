@@ -153,7 +153,7 @@ example :
     (embedSaltedVerifier Unit verifier).srKnowledgeSoundnessWith (Out := fun _ _ => Unit)
       srEmptyWorld (srCounts Unit Unit srExample) (legacyRel Set.univ)
       ((legacyRel IP.acceptRelation).const _) SROutcome.verdict
-      (fun _ _ _ _ => some ()) (fun _ _ _ => id)
+      (fun _ _ _ _ _ => some ()) (fun _ _ _ => id)
       (embedSRExtractor (plainSRExtractor extractor)) 1 0 := by
   apply srKnowledgeSoundnessWith_of_legacyPlain legacyTable legacyUniform
   exact legacyKnowledge

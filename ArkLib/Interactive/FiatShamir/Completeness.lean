@@ -29,9 +29,9 @@ namespace FiatShamir
 
 variable {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
 
-/-- Read the prover's claim from its interactive transcript and payload. -/
-def readStatement (read : ∀ tr, Out tr → T tr.path) {path : Path s}
-    (out : (view : PlainView s path) × Out view.1) : T path :=
+/-- Read the prover's optional claim from its interactive transcript and payload. -/
+def readStatement (read : ∀ tr, Out tr → Option (T tr.path)) {path : Path s}
+    (out : (view : PlainView s path) × Out view.1) : Option (T path) :=
   out.1.2 ▸ read out.1.1 out.2
 
 /-- Read the prover's witness for the accepted statement using the original outcome reader. -/
@@ -57,7 +57,7 @@ theorem Reduction.fiatShamir_completeness
     [∀ q, SampleableType (challengeSpec plainSig s q)]
     (R : Reduction ambient s S W T Out) (world : StatefulOracle ambient)
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
-    {readStatement : ∀ tr, Out tr → T tr.path}
+    {readStatement : ∀ tr, Out tr → Option (T tr.path)}
     {readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
       obs.2.2 = some t → Option ((output (Transcript.path obs.1)).Witness t)}
     {witness : ∀ stmt, input.Witness stmt → W stmt} {ε : ℝ≥0∞}

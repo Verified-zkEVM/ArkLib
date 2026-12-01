@@ -122,7 +122,7 @@ state and every challenge sampler. -/
 theorem quarterReduction_completeness
     (oracle : StatefulOracle (emptySpec + challengeSpec plainSig zero)) :
     quarterReduction.completeness oracle quarterInput (halfInput.const (Path zero))
-      (fun _ o => o.1) readMiddle (fun _ i => i) 0 := by
+      (fun _ o => some o.1) readMiddle (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainSig zero Handover (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 4 * i.val = n) => ?_⟩
   change 1 - 0 ≤ 𝒟[experiment oracle (quarterReduction.runOutcome n i)] _
@@ -141,7 +141,7 @@ and every challenge sampler. -/
 theorem halfReduction_completeness
     (oracle : StatefulOracle (emptySpec + challengeSpec plainSig zero)) :
     halfReduction.completeness oracle halfInput (anyOutput.const (Path zero))
-      (fun _ o => o) (fun _ _ _ => some ()) (fun _ j => j) 0 := by
+      (fun _ o => some o) (fun _ _ _ => some ()) (fun _ j => j) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun t j (h : 2 * j.val = t) => ?_⟩
   change 1 - 0 ≤ 𝒟[experiment oracle (halfReduction.runOutcome t j)] _
@@ -172,14 +172,14 @@ theorem composed_completeness (challenges :
     composed.completeness ((StatefulOracle.mk _ (pure ()) impl).prod (.ofStateless challenges))
       quarterInput
       (splitRelation fun _ => anyOutput.const (Path zero))
-      (splitReadStatement fun _ _ o => o) (splitReadWitness _ fun _ _ _ _ => some ())
+      (splitReadStatement fun _ _ o => some o) (splitReadWitness _ fun _ _ _ _ => some ())
       (fun _ i => i) 0 := by
   have h := Reduction.append_completeness_of_pure (s₁ := zero) (s₂ := zeroSuffix)
     (W := quarterInput.Witness) (T := fun _ => ℕ) (W₂ := fun _ t => Fin (t + 1))
     (U := fun _ _ => ℕ) (Out := fun _ _ => ℕ) (ε₁ := 0) (ε₂ := 0) quarterReduction
       (fun _ => halfReduction) ⟨_, pure (), impl⟩ challenges quarterInput
       (halfInput.const (Path zero)) (fun _ => anyOutput.const (Path zero)) readMiddle
-      (fun _ _ o => o) (fun _ _ _ _ => some ()) (fun _ i => i) (fun _ _ j => j)
+      (fun _ _ o => some o) (fun _ _ _ _ => some ()) (fun _ i => i) (fun _ _ j => j)
       (fun n => quarterVerifier_decide_pure n)
       (fun tr t w _ h _ => Option.some.inj (h.symm.trans (readMiddle_glue tr t w)))
       (quarterReduction_completeness _)

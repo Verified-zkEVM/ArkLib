@@ -296,7 +296,7 @@ example (init : ProbComp Nat) (Q : ℕ) :
       boolRelation anyOutput
       (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Option Nat) (fun _ => Nat) =>
         obs.verdict)
-      (fun _ _ _ out => out) (fun _ _ _ _ => ()) Q ((Q + 1) * (1 / 2)) := by
+      (fun _ _ _ _ out => out) (fun _ _ _ _ => ()) Q ((Q + 1) * (1 / 2)) := by
   have hrbr := coin_rbrKnowledgeSoundness
   rw [coin_draw_eq_uniform] at hrbr
   simpa only [Nat.cast_add, Nat.cast_one] using
@@ -305,8 +305,8 @@ example (init : ProbComp Nat) (Q : ℕ) :
       (counts := coinCounts) (Q := Q) (k := 1) (WitOut := fun _ _ => Unit)
       (statement := fun obs : SROutcome counter Bool SecurityTests.coin
         (fun _ _ => Option Nat) (fun _ => Nat) => obs.verdict)
-      (witness := fun _ _ _ out => out) (readOut := fun _ _ _ _ => ())
-      hrbr (fun _ _ w => w) (fun _ _ _ _ _ _ _ => trivial) (fun _ => trivial)
+      (witness := fun _ _ _ _ out => out) (readOut := fun _ _ _ _ => ())
+      hrbr (fun _ _ w => some w) (fun _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial)
       (fun _ => le_rfl) coin_card
 
 private def challengeVerdict : Verifier counter SecurityTests.coin Bool (fun _ => Bool) where
@@ -344,21 +344,21 @@ example (init : ProbComp Nat) (Q : ℕ) :
       unitRelation challengeOutput
       (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Unit) (fun _ => Bool) =>
         obs.verdict)
-      (fun _ _ _ _ => some ()) (fun _ _ _ _ => ()) Q 0 := by
+      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) Q 0 := by
   simpa only [mul_zero] using
     Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
       (world := ⟨_, init, tick⟩) (counts := coinCounts) (input := unitRelation)
       (output := challengeOutput) (Out := fun _ _ => Unit)
       (WitOut := fun _ _ => Unit) (Q := Q) (k := 1)
-      (statement := SROutcome.verdict) (witness := fun _ _ _ _ => some ())
+      (statement := SROutcome.verdict) (witness := fun _ _ _ _ _ => some ())
       (readOut := fun _ _ _ _ => ()) challengeVerdict_rbrKnowledgeSoundness
-      (fun _ _ w => w) (by
+      (fun _ _ w => some w) (by
         intro stmt tr t w _ h _
         obtain ⟨st, verdict, final, hrun, rfl⟩ :=
           (challengeVerdict.validAcceptance_iff_support tick stmt tr _).mp h
         change (some verdict, final) ∈ support (pure (some tr.1, st) : ProbComp _) at hrun
         rw [support_pure, Set.mem_singleton_iff] at hrun
-        exact Option.some.inj (congrArg Prod.fst hrun)) (fun _ => trivial)
+        exact ⟨(), rfl, Option.some.inj (congrArg Prod.fst hrun)⟩) (fun _ => trivial)
       (fun _ => le_rfl) coin_card
 
 /-! ### A two-challenge protocol

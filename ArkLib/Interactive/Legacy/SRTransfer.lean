@@ -103,7 +103,7 @@ variable {S W : Type} {s : Protocol} {Out : S → Path s → Type}
 
 local notation "Obs" => SROutcome []ₒ S s Out (fun _ => Bool)
 local notation "AcceptRelation" => PromiseRelation.const (legacyRel IP.acceptRelation) (Path s)
-local notation "witness" => (fun _ _ _ _ => some ())
+local notation "witness" => (fun _ _ _ _ _ => some ())
 local notation "readOut" => (fun _ _ _ => id)
 
 /-- State the native knowledge bound for a Boolean verifier as an extraction failure probability. -/
@@ -209,7 +209,8 @@ theorem srSoundness_of_legacy_unbounded
   srSoundness_of_legacy init hInit V langIn langOut Q ε (fun P _ => h P)
 
 /-- A fixed legacy IP extractor gives a fixed keyed extractor at the same budget and error.
-The translated extractor reads the same statement, salt, transcript and move log. -/
+The decoder returns the legacy unit output witness for every payload and completed view.
+The translated extractor reads the same statement, salt, completed transcript and move log. -/
 theorem srKnowledgeSoundnessWith_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : HasUniformTableLaw init)
@@ -220,7 +221,7 @@ theorem srKnowledgeSoundnessWith_of_legacy
         IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
       srEmptyWorld (srCounts S Salt pSpec) (legacyRel relation) AcceptRelation
-      SROutcome.verdict (fun _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
+      SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
   apply (srKnowledgeSoundnessWith_iff_program _ _ _ _ relation (embedSRExtractor E)).mpr
   intro adv hAdv
   rw [srKnowledgeFailure_eq_legacy init hInit]
@@ -236,7 +237,7 @@ theorem srKnowledgeSoundnessWith_of_legacyReduction
       init IP.emptyImpl relation IP.acceptRelation V E.toReduction legacyCounts Q ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
       srEmptyWorld (srCounts S Salt pSpec) (legacyRel relation) AcceptRelation
-      SROutcome.verdict (fun _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
+      SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
   apply srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q ε
   intro P hP
   apply h P.toReduction
@@ -255,7 +256,7 @@ theorem srKnowledgeSoundness_of_legacy
           IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundness (Out := Out)
       srEmptyWorld (srCounts S Salt pSpec) (legacyRel relation) AcceptRelation
-      SROutcome.verdict (fun _ _ _ _ => some ()) (fun _ _ _ => id) Q ε := by
+      SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) Q ε := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor E, srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q ε hE⟩
 
@@ -272,7 +273,7 @@ theorem srKnowledgeSoundness_uniform_of_legacy
     ∃ E : SRExtractor []ₒ S Tree (fun _ => W) (fun _ _ => Unit), ∀ Q,
       (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
         srEmptyWorld (srCounts S Salt pSpec) (legacyRel relation) AcceptRelation
-        SROutcome.verdict (fun _ _ _ _ => some ()) (fun _ _ _ => id) E Q (error Q) := by
+        SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) E Q (error Q) := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor E, fun Q =>
     srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q _ (hE Q)⟩

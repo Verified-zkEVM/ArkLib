@@ -542,8 +542,8 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterStmtOut}
     {outputI : PromiseRelation.Family (Path s) InnerStmtOut}
-    {readStatementO : ∀ tr, OuterO tr → OuterStmtOut tr.path}
-    {readStatementI : ∀ tr, InnerO tr → InnerStmtOut tr.path}
+    {readStatementO : ∀ tr, OuterO tr → Option (OuterStmtOut tr.path)}
+    {readStatementI : ∀ tr, InnerO tr → Option (InnerStmtOut tr.path)}
     {readWitnessO : ∀ obs : Outcome plainSig s OuterO OuterStmtOut, ∀ t,
       obs.2.2 = some t → Option ((outputO (Transcript.path obs.1)).Witness t)}
     {readWitnessI : ∀ obs : Outcome plainSig s InnerO InnerStmtOut, ∀ t,
@@ -551,9 +551,9 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
     {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
     (hlens : lens.IsComplete inputO inputI witnessO witnessI
-      (OutputJudgement.ofOutcome outputO (fun tr out => some (readStatementO tr out))
+      (OutputJudgement.ofOutcome outputO readStatementO
         readWitnessO).honest
-      (OutputJudgement.ofOutcome outputI (fun tr out => some (readStatementI tr out))
+      (OutputJudgement.ofOutcome outputI readStatementI
         readWitnessI).honest
       R.verifier.Compatible)
     (h : R.completeness oracle inputI outputI readStatementI readWitnessI

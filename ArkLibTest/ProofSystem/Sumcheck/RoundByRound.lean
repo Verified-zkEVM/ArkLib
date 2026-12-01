@@ -113,7 +113,8 @@ example :
           i))) := ⊤
     completeness (legacyRel (Spec.relationRound F 3 2 D₂ 0))
       ((legacyRel (Spec.relationRound F 3 2 D₂ (Fin.last 3))).const _)
-      (knowledgeJudgementOn (protocol F 2 3) (Spec.relationRound F 3 2 D₂ (Fin.last 3)))
+      (knowledgeOutputDecoderOn (protocol F 2 3)
+        (Spec.relationRound F 3 2 D₂ (Fin.last 3))).judgement
       (fun x w => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3)))
         (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2

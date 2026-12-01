@@ -98,8 +98,8 @@ prover's output witness is related to `x'` by `output`.
 
 * `oracle` specifies the initial state and answers both ambient and challenge queries.
   The experiment answers private coin queries uniformly and preserves the oracle state.
-* `readStatement tr out` is the prover's output statement after the transcript `tr`, read from its
-  output `out`. `readWitness` decodes an optional witness for the accepted statement.
+* `readStatement tr out` reads an optional claim from the prover's output `out` after transcript
+  `tr`. `readWitness` decodes an optional witness for the accepted statement.
 * `witness` converts an input witness for `stmt` to the prover's witness type `W stmt`. When the
   prover takes the relation's witness family, `W := input.Witness`, it is `fun _ w => w`.
 
@@ -109,13 +109,13 @@ abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient :
     (R : Reduction ambient s S W T Out)
     (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
-    (readStatement : ∀ tr, Out tr → T tr.path)
+    (readStatement : ∀ tr, Out tr → Option (T tr.path))
     (readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
       obs.2.2 = some t → Option ((output (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
   Interactive.completeness input output
-    (OutputJudgement.ofOutcome output (fun tr out => some (readStatement tr out)) readWitness)
+    (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => 𝒟[experiment oracle
       (R.runOutcome stmt (witness stmt w))])
     (fun _ _ => evalDist_apply_univ_le_one _) ε
@@ -135,13 +135,13 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
     (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
-    (readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path)
+    (readStatement : ∀ tr, Out tr → Option (OracleVerifier.Output T outputs tr.path))
     (readWitness : ∀ obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs), ∀ t,
       obs.2.2 = some t → Option ((output (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
   Interactive.completeness input output
-    (OutputJudgement.ofOutcome output (fun tr out => some (readStatement tr out)) readWitness)
+    (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => 𝒟[experiment oracle
       (R.runOutcome stmt.1 stmt.2 (witness stmt w))])
     (fun _ _ => evalDist_apply_univ_le_one _) ε
@@ -152,7 +152,7 @@ theorem Reduction.completeness_mono {ι : Type} {S : Type} {W : S → Type} {amb
     {R : Reduction ambient s S W T Out}
     {oracle : StatefulOracle (ambient + challengeSpec plainSig s)}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
-    {readStatement : ∀ tr, Out tr → T tr.path}
+    {readStatement : ∀ tr, Out tr → Option (T tr.path)}
     {readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
       obs.2.2 = some t → Option ((output (Transcript.path obs.1)).Witness t)}
     {witness : ∀ stmt, input.Witness stmt → W stmt} {ε ε' : ℝ≥0∞}
@@ -169,7 +169,7 @@ theorem OracleReduction.completeness_mono {ι : Type} {S : Type} {ambient : Orac
     {oracle : StatefulOracle (ambient + challengeSpec oracleSig s)}
     {input : PromiseRelation (S × inputs.Data)}
     {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
-    {readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path}
+    {readStatement : ∀ tr, Out tr → Option (OracleVerifier.Output T outputs tr.path)}
     {readWitness : ∀ obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs), ∀ t,
       obs.2.2 = some t → Option ((output (Transcript.path obs.1)).Witness t)}
     {witness : ∀ stmt, input.Witness stmt → W stmt} {ε ε' : ℝ≥0∞}

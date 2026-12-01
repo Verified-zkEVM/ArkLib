@@ -127,8 +127,8 @@ def output : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} 
 /-- Read the final claim from the chain prover's output. -/
 def readStatement : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} →
     {Win Wfin : Type} → (Ps : Provers c Win Wfin) →
-    ∀ tr, Ps.Out tr → OracleVerifier.Output c.Out c.outputs tr.path
-  | _, _, _, _, _, .nil _ => fun _ o => o.1
+    ∀ tr, Ps.Out tr → Option (OracleVerifier.Output c.Out c.outputs tr.path)
+  | _, _, _, _, _, .nil _ => fun _ o => some o.1
   | _, _, .cons _ _ _ rest, _, _, .cons _ _ _ next =>
     splitReadStatement (s₂ := fun p => (rest p).protocol) fun p => (next p).readStatement
 
@@ -211,7 +211,8 @@ def Complete (impl : QueryImpl ambient (StateT σ ProbComp)) :
     (∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp),
       (stage V P).completeness
         ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (PromiseRelation.ofRel rel)
-        (fun p => (next p).input) (fun _ o => o.1) (fun obs _ _ => some obs.2.1.2) (fun _ w => w)
+        (fun p => (next p).input) (fun _ o => some o.1)
+        (fun obs _ _ => some obs.2.1.2) (fun _ w => w)
         ε) ∧
     ∀ p, (next p).Complete impl
 
@@ -244,7 +245,8 @@ theorem complete_cons (impl : QueryImpl ambient (StateT σ ProbComp)) {S : Type}
     (hstage : ∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp),
       (stage V P).completeness
         ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (PromiseRelation.ofRel rel)
-        (fun p => (next p).input) (fun _ o => o.1) (fun obs _ _ => some obs.2.1.2) (fun _ w => w) ε)
+        (fun p => (next p).input) (fun _ o => some o.1)
+        (fun obs _ _ => some obs.2.1.2) (fun _ w => w) ε)
     (hnext : ∀ p, (next p).Complete impl) :
     (Provers.cons (V := V) (draw := draw) rel P ε next).Complete impl := by
   rw [Complete]

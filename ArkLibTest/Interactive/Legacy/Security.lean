@@ -25,7 +25,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
     (embedReduction counterReduction).completeness
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (legacyRel relIn)
-        ((legacyRel relOut).const _) (fun _ o => o.1)
+        ((legacyRel relOut).const _) (fun _ o => some o.1)
         Interactive.Extractor.OutputReader.ofPair (fun _ w => w) ε ↔
       counterReduction.completeness world.init world.impl relIn relOut ε :=
   completeness_iff world counterReduction relIn relOut ε
@@ -200,7 +200,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessage) ⟨stmt, cheatK⟩
-      {z | (legacyRel relIn).admissible z.1 ∧ (knowledgeJudgement relOut).valid z.2.1 ∧
+      {z | (legacyRel relIn).admissible z.1 ∧
+        (knowledgeOutputDecoder relOut).judgement.valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
   ((knowledgeSoundnessWith_iff world lastIfTrue relIn relOut firstMessage ε).mpr h
     ⟨stmt, cheatK⟩).2.2
@@ -221,7 +222,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩
-      {z | (legacyRel relIn).admissible z.1 ∧ (knowledgeJudgement relOut).valid z.2.1 ∧
+      {z | (legacyRel relIn).admissible z.1 ∧
+        (knowledgeOutputDecoder relOut).judgement.valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
   (knowledgeSoundnessWith_of_legacy world lastIfTrue h ⟨stmt, cheatK⟩).2.2
 
