@@ -11,6 +11,9 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.FreshQuery
 /-!
 # The state-restoration experiment
 
+`StateRestoration/Plain.lean` defines the game for plain protocols. A bridge between that game
+and this fixed-round oracle game is future work.
+
 State restoration models what a prover can do once the challenges come from a hash function, as
 in the Fiat–Shamir transform. The prover can query the hash at any partial transcript. It can
 therefore rewind the verifier to an earlier round and try a new message. The papers' theorem is

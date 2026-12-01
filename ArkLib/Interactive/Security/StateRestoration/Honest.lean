@@ -1,0 +1,174 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Security.StateRestoration.Plain
+
+/-!
+# Honest execution in the state-restoration game
+
+A prover can run the interaction against the keyed sampler and return its path. The
+state-restoration game then reads the same challenges from the cache before deciding.
+-/
+
+@[expose] public section
+
+namespace Interactive
+
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
+
+variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
+  {s : Protocol} {S : Type} {T : Path s → Type} {Out : S → Path s → Type}
+
+/-- Use the messages and output of a prover that plays the protocol on a fixed statement. -/
+def SRProver.ofProver (stmt : S)
+    (p : Prover plainSig (unifSpec + ambient) s (fun tr => Out stmt tr.path)) :
+    SRProver ambient S s Out :=
+  (fun z => ⟨stmt, (Transcript.path z.1), z.2.1⟩) <$>
+    keyRunByStatement stmt (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
+      (sampler plainSig s QueryImpl.challengeWithCoins))
+
+/-- Keep the input statement, transcript, prover output and verdict of a state-restoration run. -/
+def SROutcome.toOutcome (result : SROutcome ambient S s Out T) :
+    (stmt : S) × Outcome plainSig s (fun tr => Out stmt tr.path) T :=
+  ⟨result.stmt, result.view.1,
+    cast (congrArg (Out result.stmt) result.view.2.symm) result.proverOut,
+    cast (congrArg (fun path => Option (T path)) result.view.2.symm) result.verdict⟩
+
+private theorem simulateQ_withQueryLog_bind_fst {ι₀ ι₁ α β : Type}
+    {spec₀ : OracleSpec ι₀} {spec₁ : OracleSpec ι₁}
+    (impl : QueryImpl spec₀ (OracleComp spec₁)) (program : OracleComp spec₀ α)
+    (k : α → OracleComp spec₁ β) :
+    (simulateQ impl program.withQueryLog >>= fun z => k z.1) =
+      simulateQ impl program >>= k := by
+  have dropLog : Prod.fst <$> program.withQueryLog = program :=
+    loggingOracle.fst_map_run_simulateQ program
+  rw [← bind_map_left Prod.fst, ← simulateQ_map, dropLog]
+
+private theorem map_srGame_ofProver (V : Verifier verifierSpec s S T) (stmt : S)
+    (p : Prover plainSig (unifSpec + ambient) s (fun tr => Out stmt tr.path))
+    (embedding : verifierSpec ⊂ₒ ambient) :
+    SROutcome.toOutcome <$> srGame V (SRProver.ofProver stmt p) embedding = (do
+      let ⟨tr, out, _⟩ ← keyRunByStatement stmt
+        (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
+          (sampler plainSig s QueryImpl.challengeWithCoins))
+      let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Transcript.path tr))
+      let verdict ← simulateQ QueryImpl.verifierWithCoins
+        ((V.liftWorld embedding).decide stmt (Transcript.path tr) view).run
+      pure ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
+        cast (congrArg (fun path => Option (T path)) view.2.symm) verdict⟩) := by
+  let finish (z : (stmt : S) × (path : Path s) × Out stmt path) :
+      OracleComp (unifSpec + (ambient + keyedChallengeSpec S s))
+        ((stmt : S) × Outcome plainSig s (fun tr => Out stmt tr.path) T) := do
+    let view ← simulateQ QueryImpl.challengeWithCoins (complete z.1 z.2.1)
+    let decision := ((V.liftWorld embedding).decide z.1 z.2.1 view).run
+    let ⟨verdict, _⟩ ← simulateQ QueryImpl.verifierWithCoins decision.withQueryLog
+    pure ⟨z.1, view.1, cast (congrArg (Out z.1) view.2.symm) z.2.2,
+      cast (congrArg (fun path => Option (T path)) view.2.symm) verdict⟩
+  simp only [srGame, _root_.map_bind, LawfulApplicative.map_pure, SROutcome.toOutcome]
+  change ((SRProver.ofProver stmt p).withQueryLog >>= fun z => finish z.1) = _
+  have dropLog : ((SRProver.ofProver stmt p).withQueryLog >>= fun z => finish z.1) =
+      SRProver.ofProver stmt p >>= finish :=
+    loggingOracle.run_simulateQ_bind_fst (SRProver.ofProver stmt p) finish
+  erw [dropLog, SRProver.ofProver, bind_map_left]
+  apply bind_congr
+  rintro ⟨tr, out, ⟨⟩⟩
+  dsimp only
+  apply bind_congr
+  intro view
+  let decision := ((V.liftWorld embedding).decide stmt (Transcript.path tr) view).run
+  let pack (verdict : Option (T (Transcript.path tr))) :
+      (stmt : S) × Outcome plainSig s (fun tr => Out stmt tr.path) T :=
+    ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
+      cast (congrArg (fun path => Option (T path)) view.2.symm) verdict⟩
+  exact simulateQ_withQueryLog_bind_fst QueryImpl.verifierWithCoins decision
+    (fun v => pure (pack v))
+
+private theorem keyRunByStatement_verifierWithCoins {α : Type}
+    (stmt : S) (program : OracleComp ambient α) :
+    keyRunByStatement (s := s) stmt (simulateQ QueryImpl.verifierWithCoins program) =
+      simulateQ QueryImpl.verifierWithCoins program := by
+  unfold keyRunByStatement
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  intro q
+  let keyed : QueryImpl (ambient + challengeSpec plainSig s)
+      (OracleComp (ambient + keyedChallengeSpec S s)) :=
+    (QueryImpl.id' ambient).addLift (keyByStatement stmt)
+  let routed := keyed.routeWithCoins
+  exact simulateQ_spec_query routed (.inr (.inl q))
+
+private theorem keyRunByStatement_bind {α β : Type} (stmt : S)
+    (p : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α)
+    (k : α → OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) β) :
+    keyRunByStatement stmt (p >>= k) =
+      keyRunByStatement stmt p >>= fun a => keyRunByStatement stmt (k a) :=
+  simulateQ_bind _ _ _
+
+private theorem keyRunByStatement_pure {α : Type} (stmt : S) (x : α) :
+    keyRunByStatement (ambient := ambient) (s := s) stmt (pure x) = pure x :=
+  simulateQ_pure _ _
+
+private theorem runStage_bind {τ α β : Type} {spec : OracleSpec τ}
+    (oracle : StatefulOracle spec) (program : OracleComp (unifSpec + spec) α)
+    (k : α → OracleComp (unifSpec + spec) β) (state : oracle.State) :
+    (oracle.runStage (program >>= k)).run state =
+      (oracle.runStage program).run state >>= fun result =>
+        (oracle.runStage (k result.1)).run result.2 := by
+  simp only [StatefulOracle.runStage, simulateQ_bind, StateT.run_bind]
+
+section Cached
+
+variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
+  [∀ q, SampleableType (challengeSpec plainSig s q)]
+
+/-- Completing the messages of an interactive prover gives the same outcome and final state
+as its keyed cached run. The projection keeps the input and outcome and drops the two logs. -/
+theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec s S T)
+    (world : StatefulOracle ambient) (stmt : S)
+    (p : Prover plainSig (unifSpec + ambient) s (fun tr => Out stmt tr.path))
+    (state : world.State × (keyedChallengeSpec S s).QueryCache)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    ((world.prod (.cached _)).runStage
+      (SROutcome.toOutcome <$> srGame V (SRProver.ofProver stmt p) embedding)).run state =
+      ((world.prod (.cached _)).runStage
+        ((Sigma.mk stmt) <$> keyRunByStatement stmt (V.runWithCoins stmt p embedding))).run
+        state := by
+  rw [map_srGame_ofProver]
+  rw [Verifier.runWithCoins, keyRunByStatement_bind, _root_.map_bind]
+  erw [runStage_bind, runStage_bind]
+  apply bind_congr_of_forall_mem_support
+  rintro ⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩ hr
+  have hit := cache_hits_of_mem_support_keyed_run world stmt p state hr
+  dsimp only
+  erw [runStage_bind]
+  erw [world.runStage_complete, complete_cached stmt tr _ hit, LawfulApplicative.map_pure,
+    LawfulMonad.pure_bind]
+  erw [keyRunByStatement_bind, keyRunByStatement_verifierWithCoins]
+  simp only [keyRunByStatement_pure, _root_.map_bind, LawfulApplicative.map_pure]
+  rfl
+
+/-- State restoration on an interactive prover's messages has the law of the honest cached run
+with the input statement attached. -/
+theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec s S T)
+    (world : StatefulOracle ambient) (stmt : S)
+    (p : Prover plainSig (unifSpec + ambient) s (fun tr => Out stmt tr.path))
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    SROutcome.toOutcome <$> experiment (world.prod (.cached _))
+      (srGame V (SRProver.ofProver stmt p) embedding) =
+      (Sigma.mk stmt) <$>
+        experiment (world.prod (.cached _)) (V.runWithCoins stmt p embedding) := by
+  rw [← V.experiment_cached_keyRunByStatement world stmt p embedding,
+    ← experiment_map, ← experiment_map]
+  unfold experiment StatefulOracle.runGame
+  apply bind_congr
+  intro state
+  simp only [StateT.run'_eq, V.runStage_srGame_ofProver world stmt p state embedding]
+
+end Cached
+
+end Interactive

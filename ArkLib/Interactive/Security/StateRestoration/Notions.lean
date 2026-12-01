@@ -1,0 +1,183 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Security.StateRestoration.Plain
+public import ArkLib.Interactive.Security.Soundness
+public import ArkLib.Interactive.Security.KnowledgeSoundness
+public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+
+/-!
+# State-restoration soundness and knowledge soundness for plain protocols
+
+The adaptive model restricts the prover by its query budget. Completion and verification run
+after the prover, and extraction continues from the state left by verification.
+-/
+
+@[expose] public section
+
+namespace Interactive
+
+open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp Oracle MeasureTheory
+open scoped ENNReal
+
+variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type}
+  {Out WitOut : S → Path s → Type} {WitIn : S → Type}
+
+local notation "Obs" => SROutcome ambient S s Out T
+
+/-- Interpret the prover's output at the path and verdict of the actual SR run. -/
+def SROutcome.outputJudgement (output : PromiseRelation.Family (Path s) T)
+    (statement : (obs : Obs) → T obs.path)
+    (witness : (obs : Obs) → ∀ t, obs.verdict = some t → (output obs.path).Witness t) :
+    OutputJudgement Obs output where
+  context := SROutcome.path
+  verdict := SROutcome.verdict
+  proverStatement := statement
+  witness := witness
+
+/-- Extract on acceptance, using the cache and world that answered the prover and verifier. -/
+def srExtractionGame (V : Verifier ambient s S T)
+    {output : PromiseRelation.Family (Path s) T}
+    (witness : (obs : Obs) → ∀ t, obs.verdict = some t → (output obs.path).Witness t)
+    (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
+    (E : SRExtractor ambient S s WitIn WitOut) (adv : SRProver ambient S s Out) :
+    OracleComp (unifSpec + (ambient + keyedChallengeSpec S s))
+      ((stmt : S) × Obs × Option (WitIn stmt)) := do
+  let obs ← srGame V adv
+  let extracted ← match h : obs.verdict with
+    | none => pure none
+    | some t => (E.extract obs.stmt obs.path obs.view (readOut _ _ t (witness obs t h))
+        obs.adversaryLog obs.verifierLog).run
+  return ⟨obs.stmt, obs, extracted⟩
+
+variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
+  [∀ q, SampleableType (challengeSpec plainSig s q)]
+  (V : Verifier ambient s S T) (world : StatefulOracle ambient)
+  (counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
+
+/-- The adaptive SR model bounds only queries in the prover's own program. The experiment
+initializes the keyed cache once for the whole game. -/
+noncomputable def Verifier.srModel [MeasurableSpace S] [MeasurableSpace Obs] (queryBound : ℕ) :
+    AdversaryModel S Obs where
+  Adv := {adv : SRProver ambient S s Out // IsQueryBoundP adv counts queryBound}
+  outcome adv := 𝒟[experiment (world.prod (.cached _))
+    ((fun obs => (obs.stmt, obs)) <$> srGame V adv.val)]
+  mass_le_one _ := evalDist_apply_univ_le_one _
+
+/-- State-restoration soundness for reductions, following [ChiesaYogev2024, Definition 23.2.1]
+and [CO25, Definition 3.5]. The prover chooses the statement and the path. -/
+def Verifier.srSoundness (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
+    (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
+  ∀ Out : S → Path s → Type,
+    letI : MeasurableSpace S := ⊤
+    letI : MeasurableSpace (SROutcome ambient S s Out T) := ⊤
+    Interactive.soundness (V.srModel world counts (Out := Out) queryBound) input output
+      SROutcome.path SROutcome.verdict ε
+
+/-- The soundness bound still holds for fewer prover queries and a larger error. -/
+theorem Verifier.srSoundness_mono {input : PromiseRelation S}
+    {output : PromiseRelation.Family (Path s) T} {q q' : ℕ} {ε ε' : ℝ≥0∞}
+    (h : V.srSoundness world counts input output q ε) (hq : q' ≤ q) (hε : ε ≤ ε') :
+    V.srSoundness world counts input output q' ε' := by
+  intro Out adv
+  exact (h Out ⟨adv.val, adv.property.mono hq⟩).trans hε
+
+/-- The straight-line extraction interface shares the world's state and the keyed cache with the
+game. Its extractor makes zero reruns of the adversary. -/
+noncomputable def Verifier.srExtractionInterface [MeasurableSpace S] [MeasurableSpace Obs]
+    [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
+    {output : PromiseRelation.Family (Path s) T}
+    (witness : (obs : Obs) → ∀ t, obs.verdict = some t → (output obs.path).Witness t)
+    (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path) :
+    ExtractionInterface (V.srModel world counts (Out := Out) queryBound) WitIn where
+  Ext := SRExtractor ambient S s WitIn WitOut
+  experiment E adv := 𝒟[Interactive.experiment (world.prod (.cached _))
+    (srExtractionGame V witness readOut E adv.val)]
+  cost _ _ := 0
+
+/-- Discarding the extracted witness recovers the joint law of the input and the SR outcome. -/
+theorem Verifier.srExtractionInterface_marginal [MeasurableSpace S] [MeasurableSpace Obs]
+    [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
+    {output : PromiseRelation.Family (Path s) T}
+    (witness : (obs : Obs) → ∀ t, obs.verdict = some t → (output obs.path).Witness t)
+    (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
+    (E : SRExtractor ambient S s WitIn WitOut) (adv : (V.srModel world counts queryBound).Adv) :
+    ((V.srExtractionInterface world counts queryBound witness readOut).experiment E adv).map
+      ExtractionInterface.observation = (V.srModel world counts queryBound).outcome adv := by
+  unfold srExtractionInterface srModel
+  rw [← evalDist_map _ ExtractionInterface.measurable_observation]
+  apply EvalDistEq.evalDist_eq
+  simp only [experiment, StatefulOracle.runGame, StatefulOracle.runStage, srExtractionGame,
+    simulateQ_bind, simulateQ_map, StateT.run'_eq, StateT.run_bind,
+    StateT.run_map, _root_.map_bind, Functor.map_map]
+  apply EvalDistEq.bind_right
+  intro initial
+  rw [map_eq_bind_pure_comp]
+  apply EvalDistEq.bind_right
+  intro z
+  split
+  · simp [ExtractionInterface.observation]
+  · simp only [simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure,
+      _root_.map_bind, LawfulApplicative.map_pure, ExtractionInterface.observation]
+    rw [← map_eq_pure_bind]
+    exact EvalDistEq.map_const _ _
+
+/-- State-restoration knowledge soundness for a fixed extractor. On an admissible input, the bad
+event requires an accepted output with a valid witness and no valid extracted input witness. -/
+def Verifier.srKnowledgeSoundnessWith (input : PromiseRelation S)
+    (output : PromiseRelation.Family (Path s) T)
+    (statement : (obs : Obs) → T obs.path)
+    (witness : (obs : Obs) → ∀ t, obs.verdict = some t → (output obs.path).Witness t)
+    (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
+    (E : SRExtractor ambient S s input.Witness WitOut) (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
+  letI : MeasurableSpace S := ⊤
+  letI : MeasurableSpace Obs := ⊤
+  letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
+  knowledgeSoundnessWith (V.srModel world counts queryBound) input output
+    (SROutcome.outputJudgement output statement witness)
+    (V.srExtractionInterface world counts queryBound witness readOut) E ε
+
+/-- One extractor works against every prover within the budget, as in
+[ChiesaYogev2024, Definition 23.2.3] and [CO25, Definition 3.6]. -/
+def Verifier.srKnowledgeSoundness (input : PromiseRelation S)
+    (output : PromiseRelation.Family (Path s) T)
+    (statement : (obs : Obs) → T obs.path)
+    (witness : (obs : Obs) → ∀ t, obs.verdict = some t → (output obs.path).Witness t)
+    (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
+    (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
+  letI : MeasurableSpace S := ⊤
+  letI : MeasurableSpace Obs := ⊤
+  letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
+  knowledgeSoundness (V.srModel world counts queryBound) input output
+    (SROutcome.outputJudgement output statement witness)
+    (V.srExtractionInterface world counts queryBound witness readOut) ε
+
+variable {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
+  {statement : (obs : SROutcome ambient S s Out T) → T obs.path}
+  {witness : (obs : SROutcome ambient S s Out T) → ∀ t, obs.verdict = some t →
+    (output obs.path).Witness t}
+  {readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path}
+  {q q' : ℕ} {ε ε' : ℝ≥0∞}
+
+/-- The same extractor works for a smaller prover budget and a larger knowledge error. -/
+theorem Verifier.srKnowledgeSoundnessWith_mono {E : SRExtractor ambient S s input.Witness WitOut}
+    (h : V.srKnowledgeSoundnessWith world counts input output statement witness readOut E q ε)
+    (hq : q' ≤ q) (hε : ε ≤ ε') :
+    V.srKnowledgeSoundnessWith world counts input output statement witness readOut E q' ε' := by
+  intro adv
+  obtain ⟨hm, hc, hb⟩ := h ⟨adv.val, adv.property.mono hq⟩
+  exact ⟨hm, hc, hb.trans hε⟩
+
+/-- SR knowledge soundness persists when the prover budget decreases and the error increases. -/
+theorem Verifier.srKnowledgeSoundness_mono
+    (h : V.srKnowledgeSoundness world counts input output statement witness readOut q ε)
+    (hq : q' ≤ q) (hε : ε ≤ ε') :
+    V.srKnowledgeSoundness world counts input output statement witness readOut q' ε' := by
+  obtain ⟨E, hE⟩ := h
+  exact ⟨E, V.srKnowledgeSoundnessWith_mono world counts hE hq hε⟩
+
+end Interactive
