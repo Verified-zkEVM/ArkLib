@@ -128,6 +128,19 @@ theorem correctness [SampleableType α] (cache : (InductiveMerkleTree.spec α).Q
 /-! ### Collisions under a fixed hash function -/
 
 omit [DecidableEq α] in
+/-- If claims at the same leaf index always claim the same value, some leaf data agrees with
+every claim. The value `x₀` fills the leaves that no claim mentions. -/
+theorem exists_leafData_of_agree {L : ℕ} (x₀ : α) (claims : Fin L → SkeletonLeafIndex s × α)
+    (hagree : ∀ i j, (claims i).1 = (claims j).1 → (claims i).2 = (claims j).2) :
+    ∃ d : LeafData α s, ∀ i, d.get (claims i).1 = (claims i).2 := by
+  classical
+  refine ⟨LeafData.ofFun s fun idx =>
+    if hex : ∃ i, (claims i).1 = idx then (claims hex.choose).2 else x₀, fun i => ?_⟩
+  have hex : ∃ j, (claims j).1 = (claims i).1 := ⟨i, rfl⟩
+  rw [LeafData.get_ofFun, dite_eq_left_of_eq_true (eq_true hex)]
+  exact hagree _ _ hex.choose_spec
+
+omit [DecidableEq α] in
 /-- If every claim recomputes `root` and no leaf data agrees with all claimed values, the
 fixed hash function `h` has a collision. The conclusion gives a collision somewhere in
 `h`'s domain. -/
@@ -138,24 +151,19 @@ theorem exists_collision_of_accepts (h : α → α → α) {L : ℕ} (root : α)
     ∃ l₁ r₁ l₂ r₂, Collision h l₁ r₁ l₂ r₂ := by
   classical
   by_contra hcol
-  have hagree : ∀ i j, (claims i).1 = (claims j).1 → (claims i).2.1 = (claims j).2.1 := by
-    intro i j hij
-    by_contra hne
-    have hi := hacc i
-    have hj := hacc j
-    rcases hci : claims i with ⟨qi, xi, πi⟩
-    rcases hcj : claims j with ⟨qj, xj, πj⟩
-    rw [hci] at hi hij hne
-    rw [hcj] at hj hij hne
-    subst hij
-    obtain ⟨l₁, r₁, l₂, r₂, -, hc⟩ :=
-      getPutativeRootWithHash_binding_collision h qi πi πj xi xj hne (hi.trans hj.symm)
-    exact hcol ⟨l₁, r₁, l₂, r₂, hc⟩
-  refine hnc ⟨LeafData.ofFun s fun idx =>
-    if hex : ∃ i, (claims i).1 = idx then (claims hex.choose).2.1 else root, fun i => ?_⟩
-  have hex : ∃ j, (claims j).1 = (claims i).1 := ⟨i, rfl⟩
-  rw [LeafData.get_ofFun, dite_eq_left_of_eq_true (eq_true hex)]
-  exact hagree _ _ hex.choose_spec
+  refine hnc (exists_leafData_of_agree α s root (fun i => ((claims i).1, (claims i).2.1))
+    fun i j hij => ?_)
+  by_contra hne
+  have hi := hacc i
+  have hj := hacc j
+  rcases hci : claims i with ⟨qi, xi, πi⟩
+  rcases hcj : claims j with ⟨qj, xj, πj⟩
+  rw [hci] at hi hij hne
+  rw [hcj] at hj hij hne
+  subst hij
+  obtain ⟨l₁, r₁, l₂, r₂, -, hc⟩ :=
+    getPutativeRootWithHash_binding_collision h qi πi πj xi xj hne (hi.trans hj.symm)
+  exact hcol ⟨l₁, r₁, l₂, r₂, hc⟩
 
 /-- If the Merkle check under the fixed hash table `f` accepts every claim and no leaf data
 agrees with all claims, then `f` has a collision somewhere in its domain. -/
