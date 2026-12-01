@@ -63,12 +63,11 @@ theorem counter_pure : PureChallengeSlots counterProver
   | ⟨⟨1, _⟩, _⟩, _ => ⟨_, rfl⟩
   | ⟨⟨2, _⟩, h⟩, _ => nomatch h
 
-example (stmt wit : Nat) :
-    simulateQ ((⟨fun _ => pure 0⟩ : QueryImpl unifSpec (OracleComp ([]ₒ + [twoWay.Challenge]ₒ))) +
-      challengeReindex []ₒ twoWay)
+example (stmt wit : Nat) :=
+  show simulateQ (QueryImpl.add (spec₁ := unifSpec) _ (challengeReindex []ₒ twoWay))
         (finalize <$> (embedReduction counterReduction).runOutcome stmt wit) =
-      (counterReduction.run stmt wit).run :=
-  simulateQ_finalize_runOutcome counterReduction _ counter_pure stmt wit
+      (counterReduction.run stmt wit).run from
+    simulateQ_finalize_runOutcome counterReduction counter_pure stmt wit
 
 /-- The outputs of a run: the last message, the prover's output and the verifier's output. -/
 def outputs (r : LegacyResult twoWay Nat Nat) : Option (Nat × (Nat × Nat) × Nat) :=
@@ -142,12 +141,12 @@ example : terminalOutputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id)
 
 theorem terminal_pure : PureChallengeSlots terminalProver := fun i => i.1.elim0
 
-example (stmt wit : Nat) :
-    simulateQ (QueryImpl.add (spec₁ := unifSpec) ⟨fun _ => pure 0⟩
+example (stmt wit : Nat) :=
+  show simulateQ (QueryImpl.add (spec₁ := unifSpec) _
       (challengeReindex counterSpec (n := 0) !p[]))
         (finalize <$> (embedReduction terminalReduction).runOutcome stmt wit) =
-      (terminalReduction.run stmt wit).run :=
-  simulateQ_finalize_runOutcome terminalReduction _ terminal_pure stmt wit
+      (terminalReduction.run stmt wit).run from
+    simulateQ_finalize_runOutcome terminalReduction terminal_pure stmt wit
 
 /-! ### Every direction, with consecutive rounds of one owner -/
 

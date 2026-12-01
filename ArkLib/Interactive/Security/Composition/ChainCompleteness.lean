@@ -277,7 +277,7 @@ theorem nil_runOutcome {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.Da
     (stmt : S) (data : B.Data) (w : W) :
     ((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt data w =
       pure ⟨⟨⟩, ⟨(stmt, data), w⟩, some (stmt, data)⟩ := by
-  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideWith]
+  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
   simp only [TwoParty.Lens.run, Prover.simulate, reduction, prover, StageChain.protocol]
   erw [Interaction.TwoParty.Lens.runWith_pure (m := OracleComp
     (unifSpec + (ambient + challengeSpec oracleSig

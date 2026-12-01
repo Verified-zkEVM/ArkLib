@@ -30,42 +30,6 @@ variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n :
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
   (world : StatefulOracle ambient)
 
-private theorem seqCompose_liftOracles {m : ℕ} {S : Fin (m + 1) → Type}
-    {len : Fin m → ℕ} {specs : (i : Fin m) → ProtocolSpec (len i)}
-    (V : (i : Fin m) → _root_.Verifier ambient (S i.castSucc) (S i.succ) (specs i)) :
-    _root_.Verifier.seqCompose S (fun i => (V i).liftOracles
-        (targetSpec := unifSpec + ambient)) =
-      (_root_.Verifier.seqCompose S V).liftOracles (targetSpec := unifSpec + ambient) := by
-  induction m with
-  | zero => rfl
-  | succ m ih =>
-    rw [_root_.Verifier.seqCompose_succ, _root_.Verifier.seqCompose_succ, ih]
-    ext stmt tr
-    apply OptionT.ext
-    simp only [_root_.Verifier.append, _root_.Verifier.liftOracles, OptionT.run_bind,
-      OptionT.run_mk, Option.elimM, liftComp_bind]
-    apply bind_congr
-    intro r
-    cases r <;> simp [Option.elim]
-
-omit [SampleableType R] in
-private theorem oracleVerifier_toVerifier_liftOracles :
-    (Spec.oracleVerifier R deg D n (unifSpec + ambient)).toVerifier =
-      (Spec.oracleVerifier R deg D n ambient).toVerifier.liftOracles
-        (targetSpec := unifSpec + ambient) := by
-  simp only [Spec.oracleVerifier_toVerifier_eq_seqCompose,
-    _root_.OracleVerifier.seqCompose_toVerifier, Spec.SingleRound.oracleVerifier_eq_verifier]
-  rw [← seqCompose_liftOracles]
-  congr 1
-  funext i
-  rw [Spec.SingleRound.verifier_eq_unfolded, Spec.SingleRound.verifier_eq_unfolded]
-  ext ⟨stmt, data⟩ tr
-  apply OptionT.ext
-  rcases hq : tr 0 with ⟨p, hp⟩
-  simp only [Spec.SingleRound.Unfolded.verifier, _root_.Verifier.liftOracles,
-    OptionT.run_mk, hq, guard_eq]
-  split <;> rfl
-
 /-- Knowledge soundness of the compatibility `verifier`, with the error of the legacy Sumcheck:
 `deg / |R|` for each challenge. -/
 theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :

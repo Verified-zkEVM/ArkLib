@@ -720,8 +720,8 @@ theorem observeWith_focalFirst_eq (P : _root_.Prover oSpec StmtIn WitIn StmtOut 
 are pure, reindexing the challenges of the finalized interaction-layer execution gives the
 legacy execution. -/
 theorem simulateQ_finalize_runOutcome (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (coins : QueryImpl unifSpec (OracleComp (oSpec + [pSpec.Challenge]ₒ)))
-    (hP : PureChallengeSlots R.prover) (stmt : StmtIn) (wit : WitIn) :
+    (hP : PureChallengeSlots R.prover) (stmt : StmtIn) (wit : WitIn)
+    (coins : QueryImpl unifSpec (OracleComp (oSpec + [pSpec.Challenge]ₒ)) := ⟨fun _ => pure 0⟩) :
     simulateQ (coins + challengeReindex oSpec pSpec)
         (finalize <$> (embedReduction R).runOutcome stmt wit) =
       (R.run stmt wit).run := by

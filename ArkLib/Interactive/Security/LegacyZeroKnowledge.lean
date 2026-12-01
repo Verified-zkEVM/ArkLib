@@ -5,6 +5,7 @@ Authors: ArkLib Contributors
 -/
 module
 
+public import ArkLib.Interactive.Security.Composition.Experiment
 public import ArkLib.Interactive.Security.ZeroKnowledge
 public import ArkLib.Interactive.Legacy.Security
 public import ArkLib.OracleReduction.InteractiveProof.ZeroKnowledge
@@ -13,8 +14,9 @@ public import ArkLib.OracleReduction.Security.ChallengePresampling
 /-!
 # Honest-verifier views of embedded legacy protocols
 
-The legacy view samples the whole challenge tuple before running the prover. The tree draws
-each challenge at its node. Both executions give the same law for the public transcript.
+The ambient oracle uses a stateless handler in both executions. The legacy view samples the whole
+challenge tuple before running the prover. The tree draws each challenge at its node.
+Both executions give the same law for the public transcript.
 -/
 
 @[expose] public section
@@ -125,15 +127,8 @@ private theorem stateless_experiment {κ α : Type} {chal : OracleSpec κ}
     (x : OracleComp (ambient + chal) α) :
     experiment ((StatefulOracle.ofStateless impl).prod (.ofStateless ch)) (liftComp x _) =
       simulateQ (impl + ch) x := by
-  rw [experiment_prod_ofStateless]
-  have hl : (impl.liftTarget (StateT PUnit ProbComp)).addLift ch =
-      (impl + ch).liftTarget (StateT PUnit ProbComp) := by ext (q | q) <;> rfl
-  have h : StateT.run' (simulateQ ((impl.liftTarget (StateT PUnit ProbComp)).addLift ch) x)
-      PUnit.unit = simulateQ (impl + ch) x := by
-    rw [hl, simulateQ_liftTarget]
-    exact StateT.run'_lift' _ _
-  simp only [StatefulOracle.ofStateless, LawfulMonad.pure_bind]
-  exact h
+  erw [experiment_stateless_withCoins (pure (PUnit.unit : PUnit)) impl ch, LawfulMonad.pure_bind,
+    QueryImpl.simulateQ_add_liftComp_right]
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
   [∀ c, SampleableType (challengeSpec plainSig (protocol pSpec) c)]
@@ -159,7 +154,7 @@ private theorem fresh_reindex {α : Type} (world : StatefulOracle ambient)
 
 /-- Encode the public transcript of a legacy view at its own tree path. -/
 def encodeVerifierView (v : _root_.Reduction.IPVerifierView S pSpec) :
-    (p : Path (protocol pSpec)) × PlainView (protocol pSpec) p :=
+    HonestVerifierView (protocol pSpec) :=
   let tr := (transcriptEquiv pSpec).symm v.2
   ⟨Transcript.path tr, toPlainView _ tr⟩
 
@@ -178,7 +173,7 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     (p.simulate (QueryImpl.ofLift ambient (OracleComp spec)))
     (sampler plainSig s (QueryImpl.ofLift (challengeSpec plainSig s) (OracleComp spec)))
   let view (tr : Interactive.Transcript plainSig s) :=
-    (⟨Transcript.path tr, toPlainView s tr⟩ : (path : Path s) × PlainView s path)
+    (⟨Transcript.path tr, toPlainView s tr⟩ : HonestVerifierView s)
   have hl := liftComp_run_liftProver
     (QueryImpl.ofLift ambient (OracleComp spec))
     (QueryImpl.ofLift (challengeSpec plainSig s) (OracleComp spec))
