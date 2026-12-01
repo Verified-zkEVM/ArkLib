@@ -89,6 +89,52 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
   exact hs (fun _ => Bool) stmt trivial
     (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
 
+/-- The original legacy soundness predicate also bounds the coin-enabled interaction game. -/
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
+    (langIn langOut : Set Nat) (ε : ℝ≥0)
+    (h : lastIfTrue.soundness world.init world.impl langIn langOut ε)
+    (stmt : Nat) (hstmt : stmt ∉ langIn) :
+    letI : MeasurableSpace
+      (Outcome plainSig (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
+    𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+        ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
+      {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε := by
+  have hs := soundness_of_legacy world lastIfTrue h
+  rw [Interactive.Verifier.soundness_iff] at hs
+  exact hs (fun _ => Bool) stmt trivial
+    (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
+
+/-! The tape position persists through a challenge and into the output computation. The last
+message queries a coin range determined by the received challenge and an earlier coin. -/
+private def stagedCoins : _root_.Prover (unifSpec + []ₒ) Nat Nat Nat Nat twoWay where
+  PrvState _ := Nat
+  input sw := sw.1 + sw.2
+  sendMessage
+    | ⟨0, _⟩ => fun st => do
+      let draw ← (unifSpec + []ₒ).query (.inl 1)
+      pure (draw.val, st + draw.val)
+    | ⟨1, h⟩ => nomatch h
+    | ⟨2, _⟩ => fun st => do
+      let draw ← (unifSpec + []ₒ).query (.inl (st + 4))
+      pure (st + draw.val, st + draw.val)
+  receiveChallenge
+    | ⟨0, h⟩ => nomatch h
+    | ⟨1, _⟩ => fun st => do
+      let draw ← (unifSpec + []ₒ).query (.inl 1)
+      pure fun b => bif (show Bool from b) then st + draw.val else st
+    | ⟨2, h⟩ => nomatch h
+  output st := do
+    let draw ← (unifSpec + []ₒ).query (.inl st)
+    pure (st, draw.val)
+
+private def indexTape : OracleComp.CoinTape :=
+  fun k n => ⟨k % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩
+
+example :
+    let result := simulateQ (legacyAnswers true) ((stagedCoins.fixTape indexTape).run 0 0)
+    ((show Nat from result.1 0), (show Nat from result.1 2), result.2) = (0, 3, 3, 3) := by
+  decide
+
 /-- Interaction-layer soundness of the embedded verifier bounds a cheating legacy prover. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
     (langIn langOut : Set Nat) (ε : ℝ≥0)
@@ -157,6 +203,26 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
         ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
   ((knowledgeSoundnessWith_iff world lastIfTrue relIn relOut firstMessage ε).mpr h
     ⟨stmt, cheatK⟩).2.2
+
+private def firstMessageCoinFree : _root_.Extractor.Straightline []ₒ Nat Nat Nat twoWay :=
+  fun _ _ tr _ _ => pure (show Nat from tr 0)
+
+/-- A named coin-free extractor transfers together with its original legacy guarantee. -/
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
+    (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0)
+    (h : lastIfTrue.knowledgeSoundnessWith world.init world.impl relIn relOut
+      firstMessageCoinFree ε)
+    (stmt : Nat) :
+    letI : MeasurableSpace
+      (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
+    letI : MeasurableSpace Nat := ⊤
+    (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
+        (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+        (fun _ o => o.2)).experiment
+      (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩
+      {z | (legacyRel relIn).admissible z.1 ∧ (knowledgeJudgement relOut).valid z.2.1 ∧
+        ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
+  (knowledgeSoundnessWith_of_legacy world lastIfTrue h ⟨stmt, cheatK⟩).2.2
 
 /-- Interaction-layer knowledge soundness of `lastIfTrue`, embedded. -/
 def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))

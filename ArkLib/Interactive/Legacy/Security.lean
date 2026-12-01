@@ -17,22 +17,21 @@ public import ArkLib.OracleReduction.Security.Implications
 # Security transfers for embedded legacy reductions
 
 Legacy relations and languages become promise relations with the trivial promise. Under the
-reindexed legacy challenge implementation `plainChallengeImpl challengeQueryImpl`, the classical
-interaction-layer notions of the embedded reduction are equivalent to the corresponding legacy
-notions. The classical experiment orders its slots as coins, world and challenges, and the
-verifier's embedding uses the world slot.
+reindexed legacy challenge implementation `plainChallengeImpl challengeQueryImpl`, the
+classical experiment orders its slots as coins, world and challenges. The verifier's embedding
+uses the world slot.
 
 * Completeness: the embedded honest parties are judged by the honest-output judgement whose
   prover statement and witness are the honest prover's outputs. An accepted outcome is
   honest exactly when the legacy result is accepted with agreeing statements in the output
   relation.
-* Soundness: every interaction-layer prover is translated into a legacy prover with the same
-  output measure on verdicts, and every legacy prover embeds as an interaction-layer prover with
-  the same measure. The two notions are therefore equivalent.
-* Knowledge soundness: a legacy straight-line extractor, run on the decoded transcript, certifies
-  the classical straight-line notion of the embedded verifier exactly when it certifies the
-  legacy notion. Both games hand the extractor the shared-oracle part of the prover's log, so no
-  invariance premise on the extractor is needed.
+* `soundness_iff` compares the embedded verifier with the coin-enabled legacy soundness
+  predicate. `soundness_of_legacy` transfers the original legacy soundness guarantee at the same
+  error.
+* `knowledgeSoundnessWith_iff` and `knowledgeSoundness_iff` compare the embedded verifier with
+  the coin-enabled legacy knowledge-soundness predicates. Both games give the extractor the
+  public logs. `knowledgeSoundnessWith_of_legacy` and `knowledgeSoundness_of_legacy`
+  transfer original legacy guarantees, with the lifted extractor sampling no coins.
 * Round-by-round soundness and knowledge soundness: a full prefix of the plain tree corresponds
   to the legacy transcript prefix `legacyPrefix` it decodes to, and the challenge drawn at a
   node is the legacy challenge of its round. State functions transfer along this
@@ -326,9 +325,9 @@ theorem setOf_accept_eq {Out : Transcript plainSig (protocol pSpec) → Type} {W
   ext ⟨tr, out, v⟩
   cases v <;> simp [finalize]
 
-/-- **Soundness transfer.** The embedded verifier is sound against every interaction-layer
-prover, under the reindexed legacy challenge implementation, exactly when the legacy verifier is
-sound against legacy provers with private coins, with the same languages and error.
+/-- Under the reindexed legacy challenge implementation, soundness of the embedded verifier is
+equivalent to the coin-enabled legacy soundness predicate. The two predicates use the same
+languages and error. Use `soundness_of_legacy` to transfer the original legacy predicate.
 
 A legacy prover is embedded slot for slot. An interaction-layer prover is translated into a
 legacy prover by `translate`, after its outputs are replaced by a fixed statement and the trivial
@@ -398,6 +397,19 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (world : State
         Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top,
         setOf_accept_eq langOut (fun _ _ => ((t₀, ⟨⟩) : StmtOut × PUnit))]
 
+/-- Transfer an original legacy soundness guarantee to the embedded verifier against provers
+with private coins, at the same error. -/
+theorem soundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
+    (world : StatefulOracle oSpec) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
+    {langIn : Set StmtIn} {langOut : Set StmtOut} {ε : ℝ≥0}
+    (h : V.soundness world.init world.impl langIn langOut ε) :
+    (embedVerifier V).soundness
+      (world.prod (.ofStateless
+        (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
+      (legacyLang langIn) ((legacyLang langOut).const _) ε :=
+  (soundness_iff world V langIn langOut ε).mpr
+    (_root_.Verifier.soundness_withCoins world.init world.impl h)
+
 end Soundness
 
 /-! ### Knowledge soundness -/
@@ -405,40 +417,6 @@ end Soundness
 section Knowledge
 
 variable {StmtIn WitIn StmtOut WitOut Aux σ : Type}
-
-/-- Lifting a shared-oracle program into `OptionT` over a larger specification succeeds with
-its lifted result. -/
-theorem run_liftM_optionT {κ : Type} {chal : OracleSpec κ} {α : Type} (y : OracleComp oSpec α) :
-    (liftM y : OptionT (OracleComp (oSpec + chal)) α).run =
-      some <$> (liftM y : OracleComp (oSpec + chal) α) := by
-  simp only [liftM, monadLift, MonadLift.monadLift, OptionT.run_lift, OptionT.run_mk]
-  rw [simulateQ_bind]
-  simp only [simulateQ_pure]
-  rw [map_eq_bind_pure_comp]
-  rfl
-
-/-- **Legacy knowledge program.** The legacy knowledge game is the logged prover run followed by
-`knowledgeTail`. -/
-theorem legacy_exec_run (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
-    (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (stmtIn : StmtIn)
-    (aux : Aux) (prover : _root_.Prover oSpec StmtIn Aux StmtOut WitOut pSpec) :
-    (do
-      let ⟨⟨⟨transcript, ⟨_, witOut⟩⟩, stmtOut⟩, proveQueryLog, verifyQueryLog⟩
-        ← (_root_.Reduction.mk prover V).runWithLog stmtIn aux
-      let extractedWitIn? ←
-        liftM (E stmtIn witOut transcript proveQueryLog.fst verifyQueryLog).run
-      return (stmtIn, extractedWitIn?, stmtOut, witOut) :
-        OptionT (OracleComp (oSpec + [pSpec.Challenge]ₒ)) _).run =
-      ambientLogged (prover.run stmtIn aux) >>= knowledgeTail [pSpec.Challenge]ₒ V E stmtIn := by
-  simp only [ChallengeIdx, Challenge, _root_.Reduction.runWithLog, _root_.Prover.runWithLog,
-    loggingOracle_eq_id', _root_.Verifier.run, LawfulMonad.bind_pure_comp, bind_assoc,
-    bind_map_left, OptionT.run_bind, OptionT.run_monadLift, monadLift_self, OptionT.run_map,
-    Option.elimM_map, Option.elim_some, ambientLogged, knowledgeTail, liftComp_eq_liftM]
-  refine bind_congr fun a => ?_
-  simp only [Option.elimM, run_liftM_optionT, Functor.map_map, Option.map_some, bind_map_left,
-    Option.elim_some]
-  refine bind_congr fun r => ?_
-  rcases r with ⟨_ | so, vl⟩ <;> simp [Option.getM]
 
 /-- A legacy extractor reads the prover's full log only through its shared-oracle part, so it is
 invariant under moving challenge entries relative to shared-oracle entries. The transfer
@@ -585,13 +563,13 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
   cases v <;> simp [knowledgeJudgement, OutputJudgement.valid, OutputJudgement.ofOutcome,
     legacyRel, and_comm]
 
-/-- **Knowledge-soundness transfer.** A legacy straight-line extractor certifies knowledge
-soundness of the embedded verifier, in the classical straight-line interface under the reindexed
-legacy challenge implementation, exactly when it certifies legacy knowledge soundness, with the
-same relations and error.
+/-- Equivalence between the coin-enabled legacy knowledge-soundness predicate for a named
+extractor and the classical straight-line predicate for its embedding. The games use the same
+relations, error and legacy challenge distribution. Use `knowledgeSoundnessWith_of_legacy` to
+transfer a guarantee for a named extractor from the original legacy predicate.
 
-The extractor is lifted by decoding the transcript, and reads the same two shared-oracle logs:
-the prover's log with challenge queries removed, and the verifier's log. A legacy prover is
+The extractor decodes the transcript and reads the same two shared-oracle logs in both games.
+These logs omit private coins and challenges. A legacy prover is
 embedded slot for slot. An interaction-layer prover is translated into a legacy prover by
 `translate`, which keeps its outputs. The extractor receives the prover's output witness and
 returns an optional input witness. The output relation is judged on the verifier's statement
@@ -643,10 +621,11 @@ theorem knowledgeSoundnessWith_iff (world : StatefulOracle oSpec)
     rw [experiment_prod_ofStateless, embedProver_translate adv stmt] at hp
     exact le_of_eq_of_le hp.symm h'
 
-/-- **Existential knowledge-soundness transfer.** The embedded verifier has a straight-line
-extractor in the classical interface, under the reindexed legacy challenge implementation,
-exactly when the legacy verifier has a legacy straight-line extractor, with the same relations
-and error. Extractors correspond by decoding transcripts (`liftExtractor`, `lowerExtractor`). -/
+/-- Equivalence between the coin-enabled legacy knowledge-soundness predicate and the classical
+straight-line predicate for the embedded verifier. The games use the same relations, error and
+legacy challenge distribution. Extractors correspond by decoding transcripts
+(`liftExtractor`, `lowerExtractor`).
+Use `knowledgeSoundness_of_legacy` to transfer the original legacy predicate. -/
 theorem knowledgeSoundness_iff (world : StatefulOracle oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
@@ -672,131 +651,52 @@ theorem knowledgeSoundness_iff (world : StatefulOracle oSpec)
   · rintro ⟨E, h⟩
     exact ⟨liftExtractor E, (knowledgeSoundnessWith_iff world V relIn relOut E ε).mpr h⟩
 
-end Knowledge
+/-- Lift a named original legacy extractor and its knowledge-soundness guarantee to the embedded
+verifier at the same error. The extractor sees the public logs. -/
+theorem knowledgeSoundnessWith_of_legacy (world : StatefulOracle oSpec)
+    (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
+    {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
+    {E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec} {ε : ℝ≥0}
+    (h : V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε) :
+    letI : MeasurableSpace StmtIn := ⊤
+    letI : MeasurableSpace
+      (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+    letI : MeasurableSpace WitIn := ⊤
+    let oracle := world.prod (.ofStateless
+      (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    let interface := classicalStraightLine (Out := fun _ => StmtOut × WitOut)
+      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle (fun _ o => o.2)
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
+    knowledgeSoundnessWith _ (legacyRel relIn) ((legacyRel relOut).const _)
+      (knowledgeJudgement relOut) interface (liftExtractor E.withCoins) ε :=
+  (knowledgeSoundnessWith_iff world V relIn relOut E.withCoins ε).mpr
+    (_root_.Verifier.knowledgeSoundnessWith_withCoins world.init world.impl h)
 
-/-! ### Full prefixes as legacy transcript prefixes -/
+/-- Transfer an original legacy knowledge-soundness guarantee to the embedded verifier against
+provers with private coins, at the same error. -/
+theorem knowledgeSoundness_of_legacy (world : StatefulOracle oSpec)
+    (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
+    {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)} {ε : ℝ≥0}
+    (h : V.knowledgeSoundness world.init world.impl relIn relOut ε) :
+    letI : MeasurableSpace StmtIn := ⊤
+    letI : MeasurableSpace
+      (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+    letI : MeasurableSpace WitIn := ⊤
+    let oracle := world.prod (.ofStateless
+      (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    let interface := classicalStraightLine (Out := fun _ => StmtOut × WitOut)
+      (Wout := fun _ => WitOut) (fun _ : StmtIn => WitIn) (embedVerifier V) oracle (fun _ o => o.2)
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
+    knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
+      (knowledgeJudgement relOut) interface ε := by
+  obtain ⟨E, hE⟩ := h
+  exact ⟨liftExtractor E.withCoins, knowledgeSoundnessWith_of_legacy world V hE⟩
+
+end Knowledge
 
 namespace Layout
 
 variable (L : Layout pSpec)
-
-/-- The legacy transcript prefix of a full prefix of a layout's tree from round `k`, after the
-transcript `pre` of the rounds before `k`. Each recorded move is the legacy payload of its
-round. -/
-def prefixFrom : (k m : ℕ) → (h : k + m = n) → ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec →
-    {t : FreeM L.P Unit} → (sp : Cursor.Spine (L.tree k m h) t) →
-    PartialTranscriptAt L.l sp → (j : Fin (n + 1)) × ProtocolSpec.Transcript j pSpec
-  | k, 0, _, pre, _, .root _, _ => ⟨⟨k, by omega⟩, pre⟩
-  | k, _ + 1, _, pre, _, .root _, _ => ⟨⟨k, by omega⟩, pre⟩
-  | k, m + 1, _, pre, _, .down _ tail, hist =>
-    prefixFrom (k + 1) m (by omega)
-      (ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (L.move _ hist.1.1) pre) tail hist.2
-
-/-- A terminal full prefix is the decoded completed transcript. -/
-theorem prefixFrom_complete : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
-    (sp : Cursor.Spine (L.tree k m h) (.pure ⟨⟩)) → (hist : PartialTranscriptAt L.l sp) →
-    L.prefixFrom k m h pre sp hist =
-      ⟨Fin.last n, decodeFrom L.l L.pos L.move k m h pre (PartialTranscriptAt.complete L.l sp hist)⟩
-  | k, 0, h, pre, .root _, _ => by
-    change (⟨⟨k, by omega⟩, pre⟩ : (j : Fin (n + 1)) × ProtocolSpec.Transcript j pSpec) = _
-    refine Sigma.ext (Fin.ext (by simp; omega))
-      (ProtocolSpec.Transcript.heq_ext (by simp; omega) ?_)
-    intro i _ _
-    rfl
-  | k, m + 1, h, pre, .down _ tail, hist => by
-    obtain ⟨⟨x, hx⟩, rest⟩ := hist
-    subst hx
-    exact prefixFrom_complete (k + 1) m (by omega) _ tail rest
-
-/-- At the first node of the chain from round `k`, the challenge draw is the legacy draw of
-round `k`. -/
-theorem draw_root (src : (i : pSpec.ChallengeIdx) → ProbComp (pSpec.Challenge i))
-    (k m : ℕ) (h : k + (m + 1) = n) (hc : owner L.l (L.pos ⟨k, by omega⟩) = .receiver) :
-    (fun x => L.move _ x) <$> L.draw src k (m + 1) h ⟨.inl ⟨⟩, hc⟩ =
-      src ⟨⟨k, by omega⟩, (L.owner_iff _).mp hc⟩ := by
-  change (fun x => L.move _ x) <$> ((L.move ⟨k, by omega⟩).symm <$>
-    src ⟨⟨k, by omega⟩, (L.owner_iff _).mp hc⟩) = _
-  rw [Functor.map_map]
-  simp
-
-/-- One step of a full prefix ending at a node: the node is round `j`, the prefix is a legacy
-prefix `tr` before round `j`, and a move `x` extends it by the payload of `x`. At a challenge
-node, the node's legacy challenge index is `j`, and the node's draw is the legacy draw of round
-`j` up to the payload equivalence. -/
-theorem prefixFrom_step : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
-    {a : L.P.A} → {next : L.P.B a → FreeM L.P Unit} →
-    (sp : Cursor.Spine (L.tree k m h) (.liftBind a next)) →
-    (hist : PartialTranscriptAt L.l sp) →
-    ∃ (j : Fin n) (ha : a = L.pos j) (tr : ProtocolSpec.Transcript j.castSucc pSpec),
-      L.prefixFrom k m h pre sp hist = ⟨j.castSucc, tr⟩ ∧
-      (∀ x, L.prefixFrom k m h pre (sp.comp (.down (L.l.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc L.l sp hist x) =
-        ⟨j.succ, tr.concat (L.move j (cast (congrArg (Move L.l) ha) x))⟩) ∧
-      ∀ hc : owner L.l a = .receiver, ∃ hd : pSpec.dir j = .V_to_P,
-        L.challengeRound k m h (spineChallenge L.l sp hc) = ⟨j, hd⟩ ∧
-        ∀ src : (i : pSpec.ChallengeIdx) → ProbComp (pSpec.Challenge i),
-          (fun x => L.move j (cast (congrArg (Move L.l) ha)
-            (Eq.mp (congrArg (Move L.l) (spineNode_position sp)) x))) <$>
-              L.draw src k m h (spineChallenge L.l sp hc) = src ⟨j, hd⟩
-  | k, 1, h, pre, _, _, .root _, _ => ⟨⟨k, by omega⟩, rfl, pre, rfl, fun _ => rfl,
-      fun hc => ⟨(L.owner_iff _).mp hc, rfl, fun src => by exact L.draw_root src k 0 h hc⟩⟩
-  | k, _ + 2, h, pre, _, _, .root _, _ => ⟨⟨k, by omega⟩, rfl, pre, rfl, fun _ => rfl,
-      fun hc => ⟨(L.owner_iff _).mp hc, rfl, fun src => by exact L.draw_root src k _ h hc⟩⟩
-  | k, m + 1, h, pre, _, _, .down _ tail, hist =>
-    prefixFrom_step (k + 1) m (by omega) _ tail hist.2
-
-/-- The legacy transcript prefix of a full prefix of a layout's tree, with its round. -/
-def legacyPrefix {t : FreeM L.P Unit} (sp : Cursor.Spine L.protocol t)
-    (hist : PartialTranscriptAt L.l sp) : (j : Fin (n + 1)) × ProtocolSpec.Transcript j pSpec :=
-  L.prefixFrom 0 n (Nat.zero_add n) default sp hist
-
-/-- The empty full prefix is the empty legacy transcript. -/
-theorem legacyPrefix_root : L.legacyPrefix (.root _) ⟨⟩ = ⟨0, default⟩ := by
-  cases n <;> rfl
-
-theorem legacyPrefix_root_fst : (L.legacyPrefix (.root _) ⟨⟩).1 = 0 := by
-  rw [legacyPrefix_root]
-
-/-- A terminal full prefix is the decoded full transcript. -/
-theorem legacyPrefix_complete (sp : Cursor.Spine L.protocol (.pure ⟨⟩))
-    (hist : PartialTranscriptAt L.l sp) :
-    L.legacyPrefix sp hist = ⟨Fin.last n, L.decode (PartialTranscriptAt.complete L.l sp hist)⟩ :=
-  L.prefixFrom_complete 0 n _ default sp hist
-
-/-- A full prefix ending at a node is a legacy prefix before the last round. -/
-theorem legacyPrefix_val_lt {a : L.P.A} {next : L.P.B a → FreeM L.P Unit}
-    (sp : Cursor.Spine L.protocol (.liftBind a next)) (hist : PartialTranscriptAt L.l sp) :
-    (L.legacyPrefix sp hist).1.val < n := by
-  obtain ⟨j, -, tr, h1, -⟩ := L.prefixFrom_step 0 n _ default sp hist
-  unfold legacyPrefix
-  rw [h1]
-  exact j.isLt
-
-/-- One move advances the legacy round by one. -/
-theorem legacyPrefix_snoc_fst {a : L.P.A} {next : L.P.B a → FreeM L.P Unit}
-    (sp : Cursor.Spine L.protocol (.liftBind a next)) (hist : PartialTranscriptAt L.l sp)
-    (x : Move L.l a) :
-    (L.legacyPrefix (sp.comp (.down (L.l.toFunB a x) (.root _)))
-      (PartialTranscriptAt.snoc L.l sp hist x)).1 =
-        (⟨(L.legacyPrefix sp hist).1.val, L.legacyPrefix_val_lt sp hist⟩ : Fin n).succ := by
-  obtain ⟨j, rfl, tr, h1, h2, -⟩ := L.prefixFrom_step 0 n _ default sp hist
-  apply Fin.ext
-  simp only [Fin.val_succ]
-  unfold legacyPrefix
-  rw [h1, h2]
-  rfl
-
-/-- A terminal full prefix is not a legacy prefix before the last round. -/
-theorem legacyPrefix_complete_ne (sp : Cursor.Spine L.protocol (.pure ⟨⟩))
-    (hist : PartialTranscriptAt L.l sp) {j : Fin n}
-      {tr : ProtocolSpec.Transcript j.castSucc pSpec} :
-    L.legacyPrefix sp hist ≠ ⟨j.castSucc, tr⟩ := fun hpre => by
-  have := congrArg (fun p => p.1.val) hpre
-  rw [legacyPrefix_complete] at this
-  simp at this
-  omega
 
 /-- The challenge draw at a node under the reindexed legacy challenge implementation. -/
 theorem sampleAt_challengeImpl (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
@@ -825,17 +725,6 @@ theorem heq_snd_of_eq {p : (j : Fin (n + 1)) × ProtocolSpec.Transcript j pSpec}
     {tr : ProtocolSpec.Transcript j pSpec} (h : p = ⟨j, tr⟩) : HEq p.2 tr := by
   subst h
   rfl
-
-/-- The legacy transcript prefix of a full prefix of the plain tree. -/
-abbrev legacyPrefix {t : Protocol} (sp : Cursor.Spine (protocol pSpec) t)
-    (hist : PartialTranscriptAt plainSig sp) : (j : Fin (n + 1)) × ProtocolSpec.Transcript j
-      pSpec :=
-  (plainLayout pSpec).legacyPrefix sp hist
-
-/-- The empty full prefix of the plain tree is the empty legacy transcript. -/
-theorem legacyPrefix_root (pSpec : ProtocolSpec n) :
-    legacyPrefix (pSpec := pSpec) (.root _) ⟨⟩ = ⟨0, default⟩ :=
-  (plainLayout pSpec).legacyPrefix_root
 
 /-! ### Terminal acceptance -/
 
