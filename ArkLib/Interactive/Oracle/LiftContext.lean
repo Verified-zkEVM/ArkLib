@@ -20,6 +20,9 @@ statement lens does this: it adds two oracle maps to a statement lens.
 * **Output map.** It builds the outer output oracles from the outer inputs and the inner
   outputs.
 
+`OracleStatementLens.virtual` is the lens for a virtual oracle: its input map computes the inner
+oracles from the outer ones and the statement, and its output map passes the outer oracles on.
+
 Both maps see the outer input statement, and the output map also sees the shape path. Neither
 sees the verifier's view or the challenge values directly. The shape path records the prover's
 public messages, however, and a prover message may depend on earlier challenges. The output map
@@ -127,6 +130,17 @@ def toExtractorLens
   stmt := lens.toStatementLens
   witOutProj := witOutProj
   witInLift := witInLift
+
+/-- A lens whose input map is a statement-dependent oracle map `virt` (a virtual oracle). It keeps
+the outer input oracles as the outputs, and pairs the outer statement with the inner output
+statement. -/
+def virtual {s : OracleProtocol} {S Si : Type} {T : Path s → Type}
+    {Bo Bi : OracleBundle} {outsI : Path s → OracleBundle} (proj : S → Si)
+    (virt : S → OracleMap Bo Bi) :
+    OracleStatementLens s S Si (fun p => S × T p) T Bo Bi (fun _ => Bo) outsI where
+  stmt := ⟨proj, fun x _ t => (x, t)⟩
+  projOracle := virt
+  liftOracle _ _ := OracleMap.fst _ _
 
 end OracleStatementLens
 

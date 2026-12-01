@@ -6,6 +6,7 @@ Authors: Quang Dao
 
 import ArkLib.Commitments.FunctionalCommitment.Merkle
 import ArkLib.Commitments.Functional.KZG.FunctionalCommitment
+import ArkLib.Commitments.Functional.KZG.FunctionalCommitmentBounds
 
 /-!
 # Functional commitment checks
@@ -13,7 +14,8 @@ import ArkLib.Commitments.Functional.KZG.FunctionalCommitment
 These examples check that the KZG and Merkle functional commitments have the intended public
 parameters, commitments and opening proofs. The examples also check that a plain fixed-claim
 adversary converts to a one-message adversary and back, and that a fixed-data chooser gives
-the fixed-data correctness game.
+the fixed-data correctness game, and that the algebraic group model bound applies to the
+functional commitment adversary built from any algebraic adversary.
 -/
 
 open OracleComp OracleSpec Interactive Interaction FunctionalCommitment BinaryTree
@@ -37,6 +39,20 @@ example (q : F) : (KZG.functionalCommitment e g₁ g₂ n).openSpec q = oneMessa
 /-- The KZG answer to a query is the evaluation of the polynomial. -/
 example (c : Fin (n + 1) → F) (q : F) :
     (KZG.oracleInterface F n).answer c q = KZG.evaluate c q := rfl
+
+/-- The AGM bound applies to `KZG.ofAGM L M` for every algebraic adversary `M`, with no
+hypothesis on `M`. -/
+example [SampleableType F] [DecidableEq G₂] (he : e g₁ g₂ ≠ 0) {σ : Type} (init : ProbComp σ)
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
+    (chal : (KZG.functionalCommitment e g₁ g₂ n).ChallengeSampler) (L : ℕ)
+    (M : KZG.AGM.Adversary F G₁ G₂ (List (F × F))) (roots : CompPoly.CPolynomial F → List F)
+    (complete : ∀ p, p ≠ 0 → ∀ a, p.eval a = 0 → a ∈ roots p) :
+    (KZG.functionalCommitment e g₁ g₂ n).fixedClaimBindingAdvantage init impl chal L
+        (KZG.ofAGM L M) ≤
+      Pr{let b ← (PairingDLog.experiment g₁ g₂
+        (KZG.AGM.reduction (n := n) g₂ roots (KZG.padClaims L) M))}[b = true]
+        + 1 / (Fintype.card F : ENNReal) :=
+  KZG.fixedClaimBindingAdvantage_ofAGM_le_agm e g₁ g₂ he init impl chal M roots complete
 
 end KZG
 

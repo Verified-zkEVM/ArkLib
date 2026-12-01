@@ -176,6 +176,11 @@ check fails if any declaration depends on `sorryAx` or on an axiom beyond `prope
 `Lean.trustCompiler`, and the per-declaration `…._native.<tactic>.ax_<n>_<n>` axioms that
 `native_decide`-style tactics mint). There is no baseline or allowlist.
 
+The sweep cannot see a declaration added with `debug.skipKernelTC` set, or through the kernel's
+unchecked entry points: the kernel never checked it, and it depends on no axiom.
+`scripts/check-kernel-bypass.py`, which `validate.sh` runs, rejects those routes in every tracked
+Lean file. It reads source text, so it cannot see code that builds the option name at run time.
+
 A PR may be opened with unfinished proofs, but it must be `sorry`-free before it merges into
 `main`. A result whose proof is still open is tracked as an issue and merges once it is proved.
 

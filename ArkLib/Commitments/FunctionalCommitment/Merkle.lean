@@ -6,9 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
-public import VCVio.CryptoFoundations.MerkleTree.Inductive.Binding
 public import VCVio.CryptoFoundations.MerkleTree.Inductive.Completeness
-public import VCVio.OracleComp.SimSemantics.SimulateQ.FinMOfFn
 public import ToMathlib.Data.IndexedBinaryTree.Equiv
 
 /-!
@@ -28,16 +26,9 @@ committer keeps that whole tree, and the opening proof at `idx` is the authentic
 
 * `FunctionalCommitment.Merkle.correctness` gives adaptive correctness with error `0` from
   every starting cache of the lazy random oracle.
-* `FunctionalCommitment.Merkle.exists_collision_of_accepts` shows that a fixed hash function
-  has a collision if all claims recompute the same root and no leaf data agrees with all claims.
-* `FunctionalCommitment.Merkle.exists_collision_of_check` gives the same conclusion when the
-  Merkle check accepts every claim under a fixed hash table.
-* `FunctionalCommitment.Merkle.exists_collision_of_plainGame` gives the same conclusion when
-  the plain fixed-claim binding game can return `true` under a fixed hash table.
-
-The collision theorems give deterministic existence results about a fixed hash function. A
-security bound in the random oracle model will require bounding the probability of a collision
-among the queries the game actually makes.
+* `FunctionalCommitment.Merkle.exists_leafData_of_agree` builds leaf data that agrees with
+  every claim when claims at the same leaf index never disagree. A binding proof uses it to
+  turn a winning output into two claims that disagree at one leaf.
 
 ## References
 
@@ -125,7 +116,7 @@ theorem correctness [SampleableType α] (cache : (InductiveMerkleTree.spec α).Q
   rw [beq_iff_eq]
   exact functional_completeness idx d fun left right => f (left, right)
 
-/-! ### Collisions under a fixed hash function -/
+/-! ### Leaf data from consistent claims -/
 
 omit [DecidableEq α] in
 /-- If claims at the same leaf index always claim the same value, some leaf data agrees with
@@ -139,61 +130,5 @@ theorem exists_leafData_of_agree {L : ℕ} (x₀ : α) (claims : Fin L → Skele
   have hex : ∃ j, (claims j).1 = (claims i).1 := ⟨i, rfl⟩
   rw [LeafData.get_ofFun, dite_eq_left_of_eq_true (eq_true hex)]
   exact hagree _ _ hex.choose_spec
-
-omit [DecidableEq α] in
-/-- If every claim recomputes `root` and no leaf data agrees with all claimed values, the
-fixed hash function `h` has a collision. The conclusion gives a collision somewhere in
-`h`'s domain. -/
-theorem exists_collision_of_accepts (h : α → α → α) {L : ℕ} (root : α)
-    (claims : Fin L → (idx : SkeletonLeafIndex s) × α × List.Vector α idx.depth)
-    (hacc : ∀ i, getPutativeRootWithHash (claims i).1 (claims i).2.1 (claims i).2.2 h = root)
-    (hnc : ¬ ∃ d : LeafData α s, ∀ i, d.get (claims i).1 = (claims i).2.1) :
-    ∃ l₁ r₁ l₂ r₂, Collision h l₁ r₁ l₂ r₂ := by
-  classical
-  by_contra hcol
-  refine hnc (exists_leafData_of_agree α s root (fun i => ((claims i).1, (claims i).2.1))
-    fun i j hij => ?_)
-  by_contra hne
-  have hi := hacc i
-  have hj := hacc j
-  rcases hci : claims i with ⟨qi, xi, πi⟩
-  rcases hcj : claims j with ⟨qj, xj, πj⟩
-  rw [hci] at hi hij hne
-  rw [hcj] at hj hij hne
-  subst hij
-  obtain ⟨l₁, r₁, l₂, r₂, -, hc⟩ :=
-    getPutativeRootWithHash_binding_collision h qi πi πj xi xj hne (hi.trans hj.symm)
-  exact hcol ⟨l₁, r₁, l₂, r₂, hc⟩
-
-/-- If the Merkle check under the fixed hash table `f` accepts every claim and no leaf data
-agrees with all claims, then `f` has a collision somewhere in its domain. -/
-theorem exists_collision_of_check (f : QueryImpl (InductiveMerkleTree.spec α) Id) {L : ℕ}
-    (root : α) (claims : Fin L → (idx : SkeletonLeafIndex s) × α × List.Vector α idx.depth)
-    (hacc : ∀ i, simulateQ f (check α s ⟨⟩ root (claims i).1 (claims i).2.1 (claims i).2.2) = true)
-    (hnc : noConsistentData (I := leafInterface α s)
-      (fun i => ⟨(claims i).1, (claims i).2.1⟩) = true) :
-    ∃ l₁ r₁ l₂ r₂, Collision (fun l r => f (l, r)) l₁ r₁ l₂ r₂ := by
-  refine exists_collision_of_accepts α s _ root claims (fun i => ?_)
-    ((noConsistentData_eq_true_iff _).1 hnc)
-  have hi := hacc i
-  simp only [check, verifyProof, simulateQ_bind, simulateQ_getPutativeRoot, simulateQ_pure] at hi
-  exact beq_iff_eq.1 hi
-
-/-- If the plain fixed-claim binding game can return `true` under the fixed hash table `f`,
-then `f` has a collision somewhere in its domain. The probability of a collision among the
-game's actual queries remains a follow-up. -/
-theorem exists_collision_of_plainGame
-    (f : QueryImpl (InductiveMerkleTree.spec α) Id) {L : ℕ}
-    (B : PlainAdversary (InductiveMerkleTree.spec α) PUnit α
-      (I := leafInterface α s) (fun idx => List.Vector α idx.depth) L)
-    (hwin : true ∈ support (simulateQ (unifFwdAnswerImpl f)
-      (plainFixedClaimBindingGame (pure ⟨⟩) (check α s) L B))) :
-    ∃ l₁ r₁ l₂ r₂, Collision (fun l r => f (l, r)) l₁ r₁ l₂ r₂ := by
-  simp only [plainFixedClaimBindingGame, simulateQ_bind, simulateQ_pure, simulateQ_fin_mOfFn,
-    simulateQ_unifFwdAnswerImpl_liftComp, Fin.mOfFn_pure, LawfulMonad.pure_bind,
-    mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hwin
-  obtain ⟨out, -, hout⟩ := hwin
-  rw [eq_comm, Bool.and_eq_true, decide_eq_true_eq] at hout
-  exact exists_collision_of_check α s f out.1 out.2 hout.1 hout.2
 
 end FunctionalCommitment.Merkle
