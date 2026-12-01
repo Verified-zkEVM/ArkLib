@@ -272,6 +272,7 @@ structure FoldingParams (num_vars : ℕ) where
   num_sumcheck_rounds_pos : ∀ i ≤ num_whir_rounds, 0 < num_sumcheck_rounds i
   -- `Σ_{i = 0}^{M - 1} kᵢ ≤ m`
   sum_num_sumcheck_rounds_le : ∑ j : Fin (num_whir_rounds + 1), num_sumcheck_rounds j ≤ num_vars
+  num_queries : ℕ → ℕ
 
 namespace FoldingParams
 
@@ -287,7 +288,7 @@ end FoldingParams
 
 end FoldingParams
 
-noncomputable def ReductionRound
+noncomputable def reductionRound
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
   {log_order : ℕ}
@@ -295,7 +296,6 @@ noncomputable def ReductionRound
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (num_queries : ℕ)
   (round : Fin params.num_whir_rounds) :
   OracleReduction
     (oSpec    := oSpec)
@@ -305,15 +305,16 @@ noncomputable def ReductionRound
     (StmtOut  := StatementRound F num_vars params.num_sumcheck_rounds round.succ)
     (OStmtOut := OracleStatementRound domain params.num_sumcheck_rounds round.succ)
     (WitOut   := WitnessRound F num_vars params.num_sumcheck_rounds round.succ)
-    (pSpec    := pSpecDefeqViable domain num_vars params.num_sumcheck_rounds num_queries round
-                   (params.num_sumcheck_rounds_lt (round := round.castSucc))) :=
+    (pSpec    := pSpecDefeqViable domain num_vars params.num_sumcheck_rounds
+                  (params.num_queries round.1) round (params.num_sumcheck_rounds_lt
+                  (round := round.castSucc))) :=
   oracleReduction
     oSpec
     (subdomainRec domain params.num_sumcheck_rounds round)
     (numVarsRec num_vars params.num_sumcheck_rounds round)
     ⟨params.num_sumcheck_rounds round, params.num_sumcheck_rounds_lt (round := round.castSucc)⟩
     (by simpa [Fin.lt_def] using params.num_sumcheck_rounds_pos round round.isLt.le)
-    num_queries
+    (params.num_queries round.1)
 
 
 noncomputable def lastRound
@@ -409,13 +410,12 @@ noncomputable def reduction
   {log_order : ℕ}
   {num_vars : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars)
-  (num_queries : ℕ) :=
+  (params : FoldingParams num_vars) :=
   OracleReduction.seqCompose
     (Stmt  := StatementRound F num_vars params.num_sumcheck_rounds)
     (OStmt := OracleStatementRound domain params.num_sumcheck_rounds)
     (Wit   := WitnessRound F num_vars params.num_sumcheck_rounds)
-    (R     := ReductionRound oSpec domain params num_queries)
+    (R     := reductionRound oSpec domain params)
 
 noncomputable def reductionWithLastRound
   {OSpecIdx : Type}
@@ -424,10 +424,9 @@ noncomputable def reductionWithLastRound
   {log_order num_vars : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (num_queries : ℕ)
 :=
   OracleReduction.append
-    (reduction oSpec domain params num_queries)
+    (reduction oSpec domain params)
     (lastRound oSpec domain params)
 
 open MvPolynomial in
@@ -467,8 +466,7 @@ noncomputable def proverFinal
   {num_vars : ℕ}
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars)
-  (repetition_param : ℕ) :
+  (params : FoldingParams num_vars) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
@@ -495,7 +493,7 @@ noncomputable def proverFinal
       pSpecFinal
         F
         (remaining_vars - last_num_sumcheck_rounds)
-        repetition_param
+        (params.num_queries params.num_whir_rounds)
         last_num_sumcheck_rounds
         (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
     ) :=
@@ -549,8 +547,7 @@ noncomputable def verifierFinal
   {num_vars : ℕ}
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars)
-  (repetition_param : ℕ) :
+  (params : FoldingParams num_vars) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
@@ -574,7 +571,7 @@ noncomputable def verifierFinal
       pSpecFinal
         F
         (remaining_vars - last_num_sumcheck_rounds)
-        repetition_param
+        (params.num_queries params.num_whir_rounds)
         last_num_sumcheck_rounds
         (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)) where
   verify s challenges := do
@@ -586,8 +583,8 @@ noncomputable def verifierFinal
       (Sum.inr (Sum.inr ⟨⟨0, rfl⟩, ()⟩))
       (fun x => do return (.some x))
     let rs := challenges ⟨1, rfl⟩
-    let gs : Vector F repetition_param ←
-      (Vector.finRange repetition_param).mapM (fun ℓ => do
+    let gs : Vector F (params.num_queries params.num_whir_rounds) ←
+      (Vector.finRange (params.num_queries params.num_whir_rounds)).mapM (fun ℓ => do
         let ω := subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds
         let z := rs ℓ
         let subdomainSize := 2 ^ subdomainRec_aux
@@ -601,7 +598,7 @@ noncomputable def verifierFinal
             else pure 0
         return ProximityGap.iteratedFoldWord ω values.get k αs ((ω.subdomain k).log z))
     -- Decision phase - 3) a)
-    guard (∀ ℓ : Fin repetition_param,
+    guard (∀ ℓ : Fin (params.num_queries params.num_whir_rounds),
       MvPolynomial.eval (fun j => ((rs ℓ : F)) ^ (2 ^ j.val)) f_hat_M.val = gs.get ℓ)
     let w_hat_sum : F := ∑ b : Fin (remaining_vars - k) → Fin 2,
       let b : Fin (remaining_vars - k) → F := fun j => ((b j).val : F)
@@ -628,7 +625,6 @@ noncomputable def reductionFinal
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (repetition_param : ℕ)
 :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
@@ -655,12 +651,12 @@ noncomputable def reductionFinal
       pSpecFinal
         F
         (remaining_vars - last_num_sumcheck_rounds)
-        repetition_param
+        (params.num_queries params.num_whir_rounds)
         last_num_sumcheck_rounds
         (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds))
 where
-  prover := proverFinal oSpec domain params repetition_param
-  verifier := verifierFinal oSpec domain params repetition_param
+  prover := proverFinal oSpec domain params
+  verifier := verifierFinal oSpec domain params
 
 section
 
@@ -691,11 +687,10 @@ noncomputable def reductionFinalFull
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (repetition_param : ℕ)
 :=
   OracleReduction.append
-    (reductionWithLastRound oSpec domain params repetition_param)
-    (reductionFinal oSpec domain params repetition_param)
+    (reductionWithLastRound oSpec domain params)
+    (reductionFinal oSpec domain params)
 
 end
 

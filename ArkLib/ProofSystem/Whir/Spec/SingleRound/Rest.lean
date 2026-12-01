@@ -414,12 +414,8 @@ where
     let γ : F := state.γ
     let α_k : F := state.α ⟨num_sumcheck_rounds.val - 1, by grind⟩
     let h_hat_k := state.h_hat_k.val
-    let sum := (ys.mapIdx (fun idx y =>
-      let pow := (List.replicate (idx + 1) γ).prod
-      pow * y
-    )).sum
-    let newTarget := Polynomial.eval α_k h_hat_k + sum
     let zs := state.zs
+
     let αs_poly : Fin num_sumcheck_rounds → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
       fun i => MvPolynomial.C (state.α i)
     let w_hat_vars : Fin (num_vars + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
@@ -429,8 +425,6 @@ where
           then αs_poly ⟨x.val, h⟩
           else MvPolynomial.X (Fin.mk (x.val - num_sumcheck_rounds + 1) (by grind))
         )
-    let specialisedWeightPolynomial : F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-      MvPolynomial.eval₂ MvPolynomial.C w_hat_vars state.ω_hat.val
     let γ_poly : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := MvPolynomial.C γ
     let eq : Fin (num_queries + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)] := fun i =>
       ∏ (j : Fin (num_vars - num_sumcheck_rounds)), (
@@ -438,22 +432,26 @@ where
         let z := MvPolynomial.X j.succ
         b * z + (1 - b) * (1 - z)
       )
-    let sum : F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-      MvPolynomial.X 0 * ∑ (i : Fin (num_queries + 1)), γ_poly ^ (i.val + 1) * eq i
+
     let newWeightPolynomial : F⦃≤1⦄[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
-      ⟨specialisedWeightPolynomial + sum,
-        whirWeightPolynomial_mem_restrictDegree_one _ state.ω_hat.2 state.α zs γ⟩
-    let newCodeWord := state.g
-    let newCodeWordPolynomial := state.g_hat
+      ⟨
+        state.ω_hat.val.eval₂ MvPolynomial.C w_hat_vars +
+        MvPolynomial.X 0 * ∑ (i : Fin (num_queries + 1)), γ_poly ^ (i.val + 1) * eq i,
+        whirWeightPolynomial_mem_restrictDegree_one _ state.ω_hat.2 state.α zs γ
+      ⟩
+    let newTarget :=
+      h_hat_k.eval α_k + ∑ i, γ ^ (i.1 + 1) * ys.get i
+
     let statement := {
       target := newTarget
       weightPolynomial := newWeightPolynomial
     }
     let oracleStatement := fun idx => match idx with
-      | .CodeWord => newCodeWord
+      | .CodeWord => state.g
     let witness := {
       f_hat := state.g_hat
     }
+
     return ((statement, oracleStatement), witness)
 
 section SubdomainSqrt
