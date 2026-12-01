@@ -35,9 +35,7 @@ theorem Verifier.freshChallengeQueries_runWithCoins {ν : Type}
   apply (freshChallengeQueries_run p).bind
   rintro ⟨tr, out, ⟨⟩⟩ allowed
   apply FreshChallengeQueries.bind_left
-  · apply allQueriesSatisfy_simulateQ_nonChallenge
-    intro q
-    exact (allQueriesSatisfy_query_iff _ _).2 trivial
+  · exact allQueriesSatisfy_simulateQ_nonChallenge _ _ verifierQuery_nonChallenge
   intro verdict
   exact FreshChallengeQueries.pure allowed _
 
@@ -56,14 +54,12 @@ theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
   apply (freshChallengeQueries_run p).bind
   rintro ⟨tr, out, ⟨⟩⟩ allowed
   apply FreshChallengeQueries.bind_left
-  · apply allQueriesSatisfy_simulateQ_nonChallenge
-    rintro (q | q)
-    · exact (allQueriesSatisfy_query_iff _ _).2 trivial
-    · exact allQueriesSatisfy_pure _ _
+  · exact allQueriesSatisfy_simulateQ_nonChallenge _ _
+      (oracleVerifierQuery_nonChallenge _)
   intro verdict
   exact FreshChallengeQueries.pure allowed _
 
-/-- Caching the challenges preserves the outcome law of every run. -/
+/-- Starting the challenge cache empty gives the same outcome law as fresh uniform draws. -/
 theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : Protocol} {S : Type} {T : Path s → Type}
@@ -79,7 +75,7 @@ theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
   rw [StatefulOracle.experiment_cached_eq_fresh world _ (V.freshChallengeQueries_runWithCoins
     stmt p embedding)]
 
-/-- The classical model assigns the same joint law to every adversary with cached or fresh draws. -/
+/-- The classical models with an initially empty challenge cache and with fresh draws coincide. -/
 theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : Protocol} {S : Type} {T : Path s → Type}
@@ -100,7 +96,7 @@ theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
   funext stmt adv
   exact V.evalDist_experiment_cached_eq_fresh world stmt adv embedding
 
-/-- Caching the challenges preserves the outcome law of every run. -/
+/-- Starting the challenge cache empty gives the same outcome law as fresh uniform draws. -/
 theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
@@ -118,7 +114,7 @@ theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
   rw [StatefulOracle.experiment_cached_eq_fresh world _ (V.freshChallengeQueries_runWithCoins
     stmt data p embedding)]
 
-/-- The classical model assigns the same joint law to every adversary with cached or fresh draws. -/
+/-- The classical models with an initially empty challenge cache and with fresh draws coincide. -/
 theorem OracleVerifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}

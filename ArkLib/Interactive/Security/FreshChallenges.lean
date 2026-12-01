@@ -95,7 +95,7 @@ theorem allQueriesSatisfy_simulateQ_nonChallenge {τ : Type} {source : OracleSpe
     AllQueriesSatisfy (simulateQ impl program) IsNonChallengeQuery :=
   (allQueriesSatisfy_of_forall (fun _ => True.intro) program).simulateQ fun q _ => h q
 
-/-- The prover can query coins and the world throughout an interaction. -/
+/-- A routed prover query addresses the private coin or world slot. -/
 theorem proverQuery_nonChallenge (q : (unifSpec + spec).Domain) :
     AllQueriesSatisfy (QueryImpl.proverWithCoins (chal := chal) q) IsNonChallengeQuery := by
   rcases q with q | q
@@ -103,6 +103,22 @@ theorem proverQuery_nonChallenge (q : (unifSpec + spec).Domain) :
     exact (allQueriesSatisfy_query_iff _ _).2 trivial
   · change AllQueriesSatisfy (liftM ((unifSpec + (spec + chal)).query (.inr (.inl q)))) _
     exact (allQueriesSatisfy_query_iff _ _).2 trivial
+
+/-- A routed verifier query addresses the world slot. -/
+theorem verifierQuery_nonChallenge (q : spec.Domain) :
+    AllQueriesSatisfy (QueryImpl.verifierWithCoins (chal := chal) q) IsNonChallengeQuery :=
+  proverQuery_nonChallenge (.inr q)
+
+/-- An oracle verifier routes its world queries and reads its other answers directly. -/
+theorem oracleVerifierQuery_nonChallenge {τ : Type} {source : OracleSpec τ}
+    (answer : QueryImpl source Id) (q : (spec + source).Domain) :
+    AllQueriesSatisfy
+      ((QueryImpl.addLift (QueryImpl.verifierWithCoins (chal := chal)) answer :
+        QueryImpl (spec + source) (OracleComp (unifSpec + (spec + chal)))) q)
+      IsNonChallengeQuery := by
+  rcases q with q | q
+  · exact verifierQuery_nonChallenge q
+  · exact allQueriesSatisfy_pure _ _
 
 /-- A stage restricted to coin and world queries preserves the challenge cache. -/
 theorem StatefulOracle.cache_eq_of_mem_support_runStage_nonChallenge

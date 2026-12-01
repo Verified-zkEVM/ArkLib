@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.CachedChallenges
-import ArkLib.Interactive.Security.ChallengeReplay
+import ArkLib.Interactive.Security.OutcomeCache
 import ArkLibTest.Interactive.Security.Implications
 
 /-! Cached and fresh draws for the two-challenge verifier, and replay of two distinct answers. -/
@@ -53,5 +53,23 @@ example :
   · exact (QueryCache.cacheQuery_of_ne _ _ (show first ≠ second from fun h => by cases h)).trans
       (QueryCache.cacheQuery_self _ _ _)
   · exact QueryCache.cacheQuery_self _ _ _
+
+private def counterWorld : StatefulOracle counter := ⟨Nat, pure 0, tick⟩
+
+private def observeBoth : Prover plainSig (unifSpec + counter) twoChallenges (fun _ => Unit) :=
+  pure (fun _ => pure (fun _ => pure ()))
+
+/-- Run the two-challenge verifier from an empty cache. Replaying from its final cache
+returns the two recorded answers in order and preserves that cache. -/
+example :
+    let stage := ((counterWorld.prod (.cached coins)).runStage
+      (twoVerifier.runWithCoins true observeBoth)).run ((0 : Nat), (∅ : coins.QueryCache))
+    (stage >>= fun z => (replayChallenges twoChallenges z.1.1.path coins.randomOracle).run z.2.2) =
+      (stage >>= fun z => pure ([⟨first, z.1.1.1⟩, ⟨second, z.1.1.2.1⟩], z.2.2)) := by
+  dsimp only
+  apply OracleComp.bind_congr_of_forall_mem_support
+  intro z hz
+  exact twoVerifier.replayChallenges_of_mem_support_runWithCoins
+    counterWorld true observeBoth ((0 : Nat), (∅ : coins.QueryCache)) (SubSpec.identity counter) hz
 
 end Interactive.CachedChallengeTests
