@@ -11,20 +11,24 @@ public import ArkLib.Interactive.Oracle.Reassociation
 /-!
 # What an oracle verifier accepts
 
-`OracleVerifier.Accepts V` records the statement that the verifier `V` accepts as a function of
-the input statement, the view and the path data, together with a query program that computes it
-from the path bundle. Every statement that the decision can accept is that function's value. The
-record lets a later stage's output map read the earlier stage's accepted statement, which is what
-`OracleVerifier.OutputCompatibility.ofQueried` needs to compose two verifiers.
+This file records the statement that an oracle verifier accepts, so that a later stage's output
+map can read it. This is what composing two verifiers with statement-dependent output maps needs.
 
-`OracleMap.bind` runs a query program for a value and continues with the oracle map that the value
-selects. `ofQueried` uses it to build the composite output map: it computes the intermediate
-statement by queries routed through `prefixRoute`, then applies the suffix's output map at that
-statement. `OutputCompatibility.ofStatement` is the case where the intermediate statement needs no
-queries.
+## Main definitions
 
-`Accepts.claim` reads the record on a full transcript, and `Accepts.lift` transfers it along
-`OracleVerifier.liftContext`.
+* `OracleVerifier.Accepts V`: the statement that `V` accepts, as a function of the input and as a
+  query program on the path bundle, with the law that ties the two and a proof that every accepted
+  statement is that value.
+* `OracleVerifier.Accepts.claim`: the accepted claim on a full transcript.
+* `OracleVerifier.Accepts.lift`: transfer along `OracleVerifier.liftContext`.
+* `OracleMap.bind`: run a query program, then the oracle map that its value selects.
+* `OracleVerifier.OutputCompatibility.ofQueried`: the output-map certificate of an appended
+  verifier whose suffix output maps read the prefix's accepted statement.
+
+## Main statements
+
+* `OracleVerifier.Accepts.eq_claim`: every statement the decision accepts is `claim`.
+* `OracleMap.simulate_bind_route`: simulating `OracleMap.bind` through a route.
 -/
 
 @[expose] public section

@@ -121,35 +121,23 @@ def runBlocks (n : ℕ) (stmt : ℕ) (tr : Transcript oracleSig (blocks n).chain
   (simulateQ zeroCoin ((blocks n).verifier.decideOn stmt (fun i => i.elim) tr)).isSome
 
 -- From 10, challenges 3 and 4 and messages 13 and 17: both checks pass.
-/-- info: true -/
-#guard_msgs in
-#eval runSteps 2 10 ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), (17 : ℕ), ⟨⟩⟩ == some 17
+#guard runSteps 2 10 ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), (17 : ℕ), ⟨⟩⟩ == some 17
 
 -- The second message is wrong, so the composite rejects.
-/-- info: true -/
-#guard_msgs in
-#eval runSteps 2 10 ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), (18 : ℕ), ⟨⟩⟩ == none
+#guard runSteps 2 10 ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), (18 : ℕ), ⟨⟩⟩ == none
 
 -- The first message is wrong. The second check passes from the wrong message, but the composite
 -- still rejects.
-/-- info: true -/
-#guard_msgs in
-#eval runSteps 2 10 ⟨(3 : ℕ), (14 : ℕ), (4 : ℕ), (18 : ℕ), ⟨⟩⟩ == none
+#guard runSteps 2 10 ⟨(3 : ℕ), (14 : ℕ), (4 : ℕ), (18 : ℕ), ⟨⟩⟩ == none
 
 -- No stages: the chain accepts its input statement.
-/-- info: true -/
-#guard_msgs in
-#eval runSteps 0 10 ⟨⟩ == some 10
+#guard runSteps 0 10 ⟨⟩ == some 10
 
 -- Two blocks, four checks that pass.
-/-- info: true -/
-#guard_msgs in
-#eval runBlocks 2 1 ⟨(1 : ℕ), (2 : ℕ), (1 : ℕ), (3 : ℕ), (2 : ℕ), (5 : ℕ), (0 : ℕ), (5 : ℕ), ⟨⟩⟩
+#guard runBlocks 2 1 ⟨(1 : ℕ), (2 : ℕ), (1 : ℕ), (3 : ℕ), (2 : ℕ), (5 : ℕ), (0 : ℕ), (5 : ℕ), ⟨⟩⟩
 
 -- Two blocks, with the last check failing.
-/-- info: true -/
-#guard_msgs in
-#eval !runBlocks 2 1
+#guard !runBlocks 2 1
   ⟨(1 : ℕ), (2 : ℕ), (1 : ℕ), (3 : ℕ), (2 : ℕ), (5 : ℕ), (0 : ℕ), (6 : ℕ), ⟨⟩⟩
 
 /-! ## Statement-free boundaries -/
@@ -226,27 +214,19 @@ def lookupData : (pathBundle cells queriedLookups.chain.protocol lookupTranscrip
 
 -- Through `cons`, each boundary first recomputes the earlier stage's accepted statement, so one
 -- query to the output oracle makes three input queries.
-/-- info: true -/
-#guard_msgs in
-#eval queryCount lookupData
+#guard queryCount lookupData
   (queriedLookups.verifier.outputMap 0 lookupTranscript.path (toView _ lookupTranscript))
   ⟨⟨⟩, (0 : ℕ)⟩ == 3
 
 -- Through `consFree`, it makes one.
-/-- info: true -/
-#guard_msgs in
-#eval queryCount lookupData
+#guard queryCount lookupData
   (freeLookups.verifier.outputMap 0 lookupTranscript.path (toView _ lookupTranscript))
   ⟨⟨⟩, (0 : ℕ)⟩ == 1
 
 -- Both chains decide alike: the second lookup accepts the answer at index 3.
-/-- info: true -/
-#guard_msgs in
-#eval (simulateQ zeroCoin (queriedLookups.verifier.decideOn 0 (fun _ n => n + 100)
+#guard (simulateQ zeroCoin (queriedLookups.verifier.decideOn 0 (fun _ n => n + 100)
   ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩)).isSome
-/-- info: true -/
-#guard_msgs in
-#eval (simulateQ zeroCoin (freeLookups.verifier.decideOn 0 (fun _ n => n + 100)
+#guard (simulateQ zeroCoin (freeLookups.verifier.decideOn 0 (fun _ n => n + 100)
   ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩)).isSome
 
 /-! ## A lifted chain that keeps its input oracles -/
@@ -270,15 +250,11 @@ def lifted : StageChain.Composed coin ℕ cells :=
 
 -- From 10 with challenge 3, the lifted step accepts the message 13, and the lookup at index 4
 -- accepts.
-/-- info: true -/
-#guard_msgs in
-#eval (simulateQ zeroCoin (lifted.verifier.decideOn 10 (fun _ n => n + 100)
+#guard (simulateQ zeroCoin (lifted.verifier.decideOn 10 (fun _ n => n + 100)
   ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), ⟨⟩⟩)).isSome
 
 -- The message 14 is wrong, so the lifted step rejects and the composite rejects.
-/-- info: true -/
-#guard_msgs in
-#eval !(simulateQ zeroCoin (lifted.verifier.decideOn 10 (fun _ n => n + 100)
+#guard !(simulateQ zeroCoin (lifted.verifier.decideOn 10 (fun _ n => n + 100)
   ⟨(3 : ℕ), (14 : ℕ), (4 : ℕ), ⟨⟩⟩)).isSome
 
 /-! ## Completeness at symbolic length -/

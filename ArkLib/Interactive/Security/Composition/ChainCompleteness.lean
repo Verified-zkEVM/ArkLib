@@ -11,35 +11,33 @@ public import ArkLib.Interactive.Security.Composition.Completeness
 /-!
 # Completeness of stage chains
 
-This file proves completeness of a stage chain from the completeness of each stage, by induction
-on the chain with `OracleReduction.append_completeness` at every boundary. The errors add up
-along each path of stages.
+This file proves a stage chain complete from the completeness of each stage, by induction on the
+chain with `OracleReduction.append_completeness` at every boundary. The error is the first stage's
+error plus the largest error after it.
 
-`StageChain.Provers c Win Wfin` gives, parallel to the stages of the chain `c`, an honest prover
-for each stage, the relation that the stage starts from and the stage's completeness error. The
-witness types are constant at each boundary: a stage's prover takes a witness of type `Win` and
-hands over its output claim together with a witness of the next stage's type. The empty chain
-carries the final relation.
+## Main definitions
 
-`StageChain.Provers.reduction Ps e` is the chain as one oracle reduction: the provers composed
-with `Prover.append`, and the composed verifier `c.verifier e`. It is the nested
-`OracleReduction.append` of the stages (`reduction_cons`).
+* `StageChain.Provers c Win Wfin`: an honest prover, a starting relation and an error for each
+  stage of the chain `c`, with a constant witness type at each boundary.
+* `StageChain.Provers.reduction`: the chain as one oracle reduction.
+* `StageChain.Provers.error`: the error of the chain.
+* `StageChain.Provers.Complete`: every stage is complete from every start state.
+* `StageChain.Provers.Reorders`: the hypothesis `hreorder` of `OracleReduction.append_completeness`
+  at every boundary.
+* `StageChain.PureDecisions`: no stage decision makes an ambient query.
+* `StageChain.Provers.iterate`: provers for `StageChain.Composed.iterate` and
+  `StageChain.Composed.ofFinThen`, from one prover builder per segment.
 
-`StageChain.Provers.Complete` says that every stage is complete for its own relations, from every
-start state. `StageChain.Provers.Reorders` says that at every boundary, taking the prefix decision
-at the boundary does not change the distribution of the composed run, which is the hypothesis
-`hreorder` of `OracleReduction.append_completeness`. `StageChain.Provers.completeness` derives the
-completeness of the whole chain from both, with error `Ps.error`: the first stage's error plus the
-largest error of the stages after it.
+## Main statements
 
-The boundary lemmas behind `OracleReduction.append_completeness_of_stateless` and `_of_pure`
-discharge `Reorders` at every boundary. `completeness_of_stateless` covers an ambient
-implementation that keeps no state, and `completeness_of_pure` covers a chain whose stage
-decisions make no ambient query (`StageChain.PureDecisions`).
-
-`StageChain.Provers.iterate` gives provers for `StageChain.Composed.iterate` and
-`StageChain.Composed.ofFinThen` from one prover builder per segment, and
-`StageChain.Provers.iterate_induction` proves properties of them at symbolic length.
+* `StageChain.Provers.completeness`: a chain is complete with error `Ps.error` if it satisfies
+  `Complete` and `Reorders`.
+* `StageChain.Provers.completeness_of_stateless`, `StageChain.Provers.completeness_of_pure`: the
+  same, with `Reorders` discharged for a stateless ambient implementation or for `PureDecisions`.
+* `StageChain.Provers.reduction_cons`: the chain's reduction is the nested
+  `OracleReduction.append` of its stages.
+* `StageChain.Provers.iterate_induction`: induction over `iterate` at symbolic length.
+* `OracleReduction.completeness_mono`: completeness with a larger error.
 -/
 
 @[expose] public section

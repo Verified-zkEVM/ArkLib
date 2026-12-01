@@ -9,34 +9,33 @@ public import ArkLib.Interactive.StageChain
 public import ArkLib.Interactive.Oracle.Accepts
 
 /-!
-# Composed stage chains and stage iteration
+# Composed stage chains
 
-A `StageChain.Composed` is a `StageChain` together with its compatibility evidence and what its
-composed verifier accepts (`OracleVerifier.Accepts`). The constructors build all three at once, so
-a protocol written as a composed chain needs no hand-written compatibility certificate.
+This file bundles a `StageChain` with its compatibility evidence and the statement its verifier
+accepts, and builds such chains from stages, so that a protocol written as a chain needs no
+hand-written compatibility certificate.
 
-* `StageChain.Composed.nil` is the empty chain, which accepts its input statement.
-* `StageChain.Composed.cons` puts a first stage, given as a verifier with what it accepts, before a
-  composed chain at each of its paths. Its certificate is
-  `OracleVerifier.OutputCompatibility.ofQueried`, so the first stage's accepted statement may
-  depend on query answers, and the rest may read that statement in its output maps.
-* `StageChain.Composed.consFree` is the same chain with the certificate
-  `OutputCompatibility.ofStatementFree`, for stages whose output maps do not read the statement.
-  A query to the composite output oracles then makes one query, while `cons` first runs every
-  earlier stage's accepted-statement program.
-* `StageChain.Composed.lift` treats a composed chain as one stage, lifts it through an oracle
-  statement lens with `OracleVerifier.liftContext`, and continues with a composed chain at each
-  path. A lens whose input map reads the outer statement gives statement-dependent virtual
-  oracles (`OracleStatementLens.virtual`).
-* `StageChain.Composed.iterate n seg tail` puts `n` chain segments before `tail`. Segment `i`
-  turns a chain from boundary `i.succ` into a chain from boundary `i.castSucc`, so a segment may
-  itself be a chain of stages. `StageChain.Composed.ofFinThen` is the case where each segment is one
-  `UniformStage`.
+## Main definitions
 
-`StageChain.Composed.ofFinThen_Out` and `StageChain.Composed.ofFinThen_outputs` show that `n`
-uniform stages followed by a tail with a constant output type have that constant output type, at
-symbolic `n`.
-A lens that lifts an `ofFinThen` chain casts along these equations.
+* `StageChain.Composed`: a stage chain with its `Compatibility` and its `OracleVerifier.Accepts`.
+* `StageChain.Composed.nil`, `StageChain.Composed.cons`: the empty chain, and a first stage before
+  a composed chain at each of its paths. `cons` uses `OutputCompatibility.ofQueried`, so later
+  output maps may read the first stage's accepted statement.
+* `StageChain.Composed.consFree`: `cons` for stages whose output maps do not read the statement.
+  A query to its output oracles makes one query instead of rerunning every earlier
+  accepted-statement program.
+* `StageChain.Composed.lift`: a composed chain lifted through an oracle statement lens, followed
+  by a composed chain at each path.
+* `StageChain.Composed.iterate n seg tail`: `n` chain segments before `tail`.
+* `StageChain.UniformStage`, `StageChain.Composed.ofFinThen`: `iterate` where each segment is one
+  stage.
+* `OracleStatementLens.virtual`: a lens whose inner oracles may depend on the outer statement.
+
+## Main statements
+
+* `StageChain.Composed.iterate_zero`, `StageChain.Composed.iterate_succ`: unfolding `iterate`.
+* `StageChain.Composed.ofFinThen_Out`, `StageChain.Composed.ofFinThen_outputs`: `n` uniform
+  stages before a tail with a constant output type have that output type, at symbolic `n`.
 -/
 
 @[expose] public section
