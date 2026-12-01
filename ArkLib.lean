@@ -487,7 +487,9 @@ public import ArkLib.ProofSystem.Whir.Spec.Lenses.OracleStatement
 public import ArkLib.ProofSystem.Whir.Spec.Lenses.Statement
 public import ArkLib.ProofSystem.Whir.Spec.Lenses.Witness
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Composition
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Rest
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldProver
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldVerifier
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
 public import ArkLib.ProofSystem.Whir.Spec.Utils
 public import ArkLib.ToCompPoly.Multilinear.Basic

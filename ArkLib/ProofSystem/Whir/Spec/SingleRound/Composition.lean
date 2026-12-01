@@ -6,7 +6,8 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Rest
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldVerifier
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldProver
 
 @[expose]
 public section
@@ -32,6 +33,30 @@ instance
     i)
 := ProtocolSpec.instOracleInterfaceMessageAppend i
 
+noncomputable def restReduction
+  {ι : Type} (oSpec : OracleSpec ι)
+  {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
+  {log_order : ℕ}
+  (domain : Domain.SmoothCosetFftDomain log_order F)
+  (num_vars : ℕ)
+  (num_sumcheck_rounds : Fin (num_vars + 1))
+  (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
+  (num_queries : ℕ)
+: OracleReduction
+    oSpec
+    (StmtIn := (Statement F num_vars) ×
+      (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
+    )
+    (OStmtIn := (OracleStatementMid domain))
+    (WitIn := WitnessPreSumcheck F num_vars)
+    (StmtOut := (Statement F (num_vars - num_sumcheck_rounds)))
+    (OStmtOut := (OracleStatementPre (domain.subdomain num_sumcheck_rounds)))
+    (WitOut := WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
+    (pSpec := restPSpec domain num_sumcheck_rounds num_queries)
+where
+  prover := restProver oSpec domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds num_queries
+  verifier :=
+    restVerifier oSpec domain num_vars num_sumcheck_rounds num_queries
 
 noncomputable def oracleReduction
   {ι : Type} (oSpec : OracleSpec ι)
