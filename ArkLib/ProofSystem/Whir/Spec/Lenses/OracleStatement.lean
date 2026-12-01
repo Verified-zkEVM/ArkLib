@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Dom Henderson
+Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
@@ -13,50 +13,6 @@ public import ArkLib.ProofSystem.Whir.Spec.Lenses.Statement
 public section Public
 
 namespace Whir.Spec.OracleStatement
-
-open MvPolynomial in
-instance oracleInterfacePre
-  {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (idx : OracleIdxPre)
-: OracleInterface (OracleStatementPre domain idx) where
-  Query := match idx with
-      | .CodeWord => domain.toFinset
-  toOC.spec := fun _ => F
-  toOC.impl input := do
-    let oracle_statement ← read
-    match h : idx with
-      | .CodeWord =>
-        let point : domain.toFinset := cast (by {
-          rw! [h]
-          rfl
-        }) input
-        let codeword : domain.toFinset → F := cast (by {
-          rw! [h]
-          rfl
-        }) oracle_statement
-        return codeword point
-
-open Polynomial in
-instance oracleInterfaceMid
-  {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
-  (idx : OracleIdxMid)
-: OracleInterface (OracleStatementMid domain idx) where
-  Query := match idx with
-    | .CodeWord => (oracleInterfacePre domain .CodeWord).Query
-    | .SumcheckResult => F
-  toOC.spec := match idx with
-    | .CodeWord => (oracleInterfacePre domain .CodeWord).toOC.spec
-    | .SumcheckResult => F →ₒ F
-  toOC.impl input := match idx with
-    | .CodeWord => (oracleInterfacePre domain .CodeWord).toOC.impl input
-    | .SumcheckResult => do
-      let vals : F := input
-      let poly : F⦃≤2⦄[X] ← read
-      return Polynomial.eval vals poly
 
 noncomputable def sumcheckExecutableLens
   {F : Type} [Field F] [DecidableEq F]
@@ -88,8 +44,8 @@ where
     | .challenges => fun x => Fin.elim0 x
 
   simulateInput _ q := match q with
-    | ⟨⟨0, _⟩, data⟩ => Fin.elim0 data.1
-    | ⟨⟨1, _⟩, data⟩ => Fin.elim0 data
+    | ⟨.responsePoly, data⟩ => Fin.elim0 data.1
+    | ⟨.challenges, data⟩ => Fin.elim0 data
 
   simulateInput_eq := by
     intro _ _ q
@@ -108,19 +64,13 @@ where
   simulateOutput query :=
     let ⟨queryIdx, queryData⟩ := query
     let bindQuery := match queryIdx with
-      | .CodeWord => Sum.inl (Sigma.mk .CodeWord queryData)
-      | .SumcheckResult => Sum.inr (Sigma.mk .responsePoly (
+      | .CodeWord => Sum.inl ⟨.CodeWord, queryData⟩
+      | .SumcheckResult => Sum.inr ⟨.responsePoly, (
           ⟨num_sumcheck_rounds - 1, by grind⟩,
           queryData
-        ))
+        )⟩
     OracleComp.queryBind bindQuery (fun x => do
-      return (cast (by {
-        subst bindQuery
-        split
-        all_goals {
-          rfl
-        }
-      }) x)
+      return (cast (by fin_cases queryIdx <;> rfl) x)
     )
 
   simulateOutput_eq := by

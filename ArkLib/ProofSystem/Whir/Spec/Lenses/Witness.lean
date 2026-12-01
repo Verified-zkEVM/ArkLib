@@ -1,11 +1,12 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Dom Henderson
+Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
 public import ArkLib.ProofSystem.Whir.Spec.Data
+public import ArkLib.ProofSystem.Whir.Spec.Utils
 public import ArkLib.OracleReduction.LiftContext.Lens
 public import ArkLib.ProofSystem.Whir.Spec.Lenses.Statement
 
@@ -13,6 +14,39 @@ public import ArkLib.ProofSystem.Whir.Spec.Lenses.Statement
 public section Public
 
 namespace Whir.Spec.Witness
+
+open MvPolynomial in
+noncomputable def composePolynomials
+  {F : Type} [Field F]
+  {num_vars : ℕ}
+  (f : F⦃≤ 1⦄[X Fin num_vars])
+  (w : F⦃≤ 1⦄[X Fin (num_vars + 1)])
+:
+  F⦃≤2⦄[X Fin num_vars]
+:=
+  ⟨
+    MvPolynomial.eval₂ MvPolynomial.C (Fin.cases f.val MvPolynomial.X) w,
+    by exact Utils.composePolynomials_degree f w --defeq times out without the by exact
+  ⟩
+
+lemma eval_composePolynomials
+  {F : Type} [Field F]
+  {num_vars : ℕ}
+  {points : Fin num_vars → F}
+  {f}
+  {w}
+:
+  MvPolynomial.eval points (composePolynomials f w).val =
+  let f_val := MvPolynomial.eval points f.val
+  MvPolynomial.eval (Fin.cases f_val points) w.val
+:= by
+  unfold composePolynomials
+  simp only [MvPolynomial.eval_eval₂]
+  rw [MvPolynomial.map_mvPolynomial_eq_eval₂]
+  simp [
+    MvPolynomial.eval₂,
+    Fin.prod_univ_succ
+  ]
 
 noncomputable def sumcheckLens
   {F : Type} [Field F] [DecidableEq F]
@@ -24,7 +58,6 @@ noncomputable def sumcheckLens
   (OuterStmtIn := Statement F num_vars × ((idx : OracleIdxPre) → OracleStatementPre domain idx))
   (InnerStmtOut :=
     Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds ×
-    -- TODO potentially increase degree
     (∀ i, Sumcheck.Spec.OracleStatementRound F num_vars (deg := 2) num_sumcheck_rounds i)
   )
   (OuterWitIn := WitnessPreSumcheck F num_vars)

@@ -468,6 +468,7 @@ public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Structured
 public import ArkLib.ProofSystem.Sumcheck.Structured.Prismalinear
 public import ArkLib.ProofSystem.Sumcheck.Structured.SingleRound
+public import ArkLib.ProofSystem.Whir.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.Codegen
 public import ArkLib.ProofSystem.ToyProblem.ConstrainedCode
 public import ArkLib.ProofSystem.ToyProblem.Definitions

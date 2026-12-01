@@ -1,11 +1,15 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Dom Henderson
+Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
+module
 
-import ArkLib.ProofSystem.Whir.Spec.SingleRound
-import ArkLib.Data.CodingTheory.ProximityGap.Folding
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Composition
+public import ArkLib.Data.CodingTheory.ProximityGap.Folding
+
+@[expose]
+public section Public
 
 namespace Whir
 
@@ -26,11 +30,6 @@ def subdomainRec
   (round : ℕ) → Domain.SmoothCosetFftDomain (subdomainRec_aux log_order step round) F
   | 0         => domain
   | round + 1 => (subdomainRec domain step round).subdomain (step round)
-
--- def subdomainRec'
---   (domain : Domain.SmoothCosetFftDomain log_order F) (round : ℕ) (num_sumcheck_rounds : ℕ → ℕ) :
---     Domain.SmoothCosetFftDomain (subdomainRec_aux log_order (∑ i : Fin round, num_sumcheck_rounds i.1)) F
---   := subdomainRec domain (∑ i : Fin round, num_sumcheck_rounds i.1)
 
 @[simp, grind =]
 lemma subdomainRec_zero {domain : Domain.SmoothCosetFftDomain log_order F} :
@@ -64,7 +63,7 @@ lemma subdomainRec_heq_subdomain
 
 lemma subdomainRec_add {domain : Domain.SmoothCosetFftDomain log_order F} {a b : ℕ} :
     subdomainRec domain step (a + b) ≍
-    (subdomainRec (subdomainRec domain step a) step b) := by
+    (subdomainRec (subdomainRec domain step a) (fun x => step (x + a)) b) := by
   apply HEq.trans subdomainRec_heq_subdomain
   symm
   apply HEq.trans subdomainRec_heq_subdomain
@@ -73,6 +72,7 @@ lemma subdomainRec_add {domain : Domain.SmoothCosetFftDomain log_order F} {a b :
   congr
   · exact subdomainRec_aux_eq
   · exact subdomainRec_heq_subdomain
+  · grind
 
 def numVarsRec (num_vars : ℕ) (k : ℕ → ℕ) : ℕ → ℕ
   | 0         => num_vars
@@ -132,23 +132,6 @@ abbrev WitnessRound
   WitnessPreSumcheck F (numVarsRec num_vars num_sumcheck_rounds round.val)
 
 end Types
-
--- WisDom
--- TODO statementRound_succ
--- TODO take a look whether subdomain_subdomain_one / a general addition version can be proven without the less than hypothesis
--- alternatively, bring the hypothesis into StatementRound
--- NOTE, need to plan for the last round,
--- there is the case where num_vars is a multiple of num_sumcheck_rounds, then everything 'works' (reduces down to 0 vars)
--- still need to finalise
--- can restrict to that, or can handle a num_vars < num_sumcheck_rounds round separately
--- if this is the case, then ReductionRound may become a Fin.snoc
-
--- todo
--- oracleStatementRound non-recursive
--- witness round non-recursive
--- reductionround
--- reduction
--- figure out a way to make the reduction instance not break
 
 section DomRoundTypes
 
@@ -447,8 +430,6 @@ noncomputable def reductionWithLastRound
     (reduction oSpec domain params num_queries)
     (lastRound oSpec domain params)
 
---------------------
-
 open MvPolynomial in
 theorem eval₂_vappend_C_X_mem_restrictDegree_one {F : Type} [Field F] {n k m : ℕ}
     (h : n = k + m) (c : Fin k → MvPolynomial (Fin m) F) (hc : ∀ i, ∃ a, c i = C a)
@@ -456,7 +437,8 @@ theorem eval₂_vappend_C_X_mem_restrictDegree_one {F : Type} [Field F] {n k m :
     eval₂ C (fun i => Fin.vappend c (fun j : Fin m => MvPolynomial.X j) (Fin.cast h i)) p
       ∈ restrictDegree (Fin m) F 1 := by
   have key : ∀ (v : Fin m) (j : Fin (k + m)),
-      degreeOf v (Fin.vappend c (fun j : Fin m => MvPolynomial.X j) j) ≠ 0 → j = Fin.natAdd k v := by
+      degreeOf v (Fin.vappend c (fun j : Fin m => MvPolynomial.X j) j) ≠ 0 → j = Fin.natAdd k v
+:= by
     intro v j hj
     induction j using Fin.addCases with
     | left j =>
@@ -527,7 +509,8 @@ noncomputable def proverFinal
       (
         (StatementRound F num_vars params.num_sumcheck_rounds lastRound ×
           Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds) ×
-        (∀ j, OracleStatementMid (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds) j)
+        (∀ j, OracleStatementMid (
+          subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds) j)
       ) ×
       WitnessPreSumcheck F remaining_vars
 
@@ -539,7 +522,8 @@ noncomputable def proverFinal
         letI num_vars := (numVarsRec num_vars params.num_sumcheck_rounds lastRound.val)
         letI num_args := num_vars - params.num_sumcheck_rounds params.num_whir_rounds
         let challenges := MvPolynomial.C ∘ state.1.1.2.challenges
-        let args : Fin num_args → MvPolynomial (Fin num_args) F := fun (i : Fin num_args) ↦ MvPolynomial.X i
+        let args : Fin num_args → MvPolynomial (Fin num_args) F :=
+          fun (i : Fin num_args) ↦ MvPolynomial.X i
         let f_hat_applied := MvPolynomial.eval₂
           MvPolynomial.C
           (fun i =>
@@ -606,7 +590,9 @@ noncomputable def verifierFinal
       (Vector.finRange repetition_param).mapM (fun ℓ => do
         let ω := subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds
         let z := rs ℓ
-        let values ← (Vector.finRange (2 ^ subdomainRec_aux log_order params.num_sumcheck_rounds params.num_whir_rounds)).mapM
+        let subdomainSize := 2 ^ subdomainRec_aux
+          log_order params.num_sumcheck_rounds params.num_whir_rounds
+        let values ← (Vector.finRange subdomainSize).mapM
           fun i =>
             if ω i ^ 2 ^ k = z.1
             then OptionT.mk (OracleComp.queryBind
@@ -642,7 +628,6 @@ noncomputable def reductionFinal
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (num_queries : ℕ)
   (repetition_param : ℕ)
 :
   letI lastRound := Fin.last params.num_whir_rounds
@@ -687,19 +672,6 @@ variable {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
          {τ₁ : Fin m → Type}
          {τ₂ : Fin n → Type}
 
--- private instance theInstanceinstOracleInterfaceMessageAppend
---   [O₁ : ∀ i, OracleInterface (pSpec₁.Message i)]
---   [O₂ : ∀ i, OracleInterface (pSpec₂.Message i)] :
---   ∀ i, OracleInterface ((pSpec₁ ++ₚ pSpec₂).Message i) := by
---   dsimp [(·++ₚ·)] -- ProtocolSpec.append
---   change
---     (i : { i // (pSpec₁.dir ++ᵛ pSpec₂.dir) i = Direction.P_to_V }) →
---       OracleInterface ((pSpec₁.Type ++ᵛ pSpec₂.Type) ↑i)
---                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
---   we are matching `OracleInterface ((pSpec₁.Type ++ᵛ pSpec₂.Type) ↑i)`
---   we need to be matching `Fin.vappend`
---   sorry
-
 /--
 This should replace the old instance
 I just call it here with a different interface, so we should pilfer its body instead.
@@ -719,18 +691,18 @@ noncomputable def reductionFinalFull
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars)
-  (num_queries : ℕ)
   (repetition_param : ℕ)
 :=
   OracleReduction.append
-    (reductionWithLastRound oSpec domain params num_queries)
-    (reductionFinal oSpec domain params num_queries repetition_param)
+    (reductionWithLastRound oSpec domain params repetition_param)
+    (reductionFinal oSpec domain params repetition_param)
 
 end
 
-
-#print axioms reductionFinalFull -- No sorries :grin:
+-- #print axioms reductionFinalFull -- No sorries :grin:
 
 end Spec
 
 end Whir
+
+end Public
