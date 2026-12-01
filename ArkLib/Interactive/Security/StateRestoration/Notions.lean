@@ -146,7 +146,7 @@ def Verifier.srKnowledgeSoundnessWith (input : PromiseRelation S)
   letI : MeasurableSpace Obs := ⊤
   letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
   knowledgeSoundnessWith (V.srModel world counts queryBound) input output
-    (SROutcome.outputJudgement output statement witness)
+    (fun _ => SROutcome.outputJudgement output statement witness)
     (V.srExtractionInterface world counts queryBound witness readOut) E ε
 
 /-- One resource-unbounded extractor works against every prover at the supplied query budget.
@@ -167,7 +167,7 @@ def Verifier.srKnowledgeSoundness (input : PromiseRelation S)
   letI : MeasurableSpace Obs := ⊤
   letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
   knowledgeSoundness (V.srModel world counts queryBound) input output
-    (SROutcome.outputJudgement output statement witness)
+    (fun _ => SROutcome.outputJudgement output statement witness)
     (V.srExtractionInterface world counts queryBound witness readOut) ε
 
 variable {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}

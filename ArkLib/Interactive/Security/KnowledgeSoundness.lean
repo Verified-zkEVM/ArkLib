@@ -86,19 +86,20 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec Measu
 open scoped ENNReal
 
 /-- For each adversary, the extraction experiment with `E` preserves the joint law of the
-statement and outcome, and `E` stays within `budget`. The probability of an admissible
-statement, a valid output, and no valid extracted witness is at most `ε`. -/
+statement and outcome, and `E` stays within `budget`. The judgement `J` uses the statement
+chosen by the adversary. The probability of an admissible statement, a valid output, and
+no valid extracted witness is at most `ε`. -/
 def knowledgeSoundnessWith {S Obs Ctx : Type} {T : Ctx → Type}
     [MeasurableSpace S] [DiscreteMeasurableSpace S] [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
-    (J : OutputJudgement Obs output)
+    (J : S → OutputJudgement Obs output)
     (I : ExtractionInterface M (input.Witness)) (E : I.Ext) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
   ∀ adv : M.Adv,
     (I.experiment E adv).map ExtractionInterface.observation = M.outcome adv ∧
     I.cost E adv ≤ budget ∧
-    I.experiment E adv {z | input.admissible z.1 ∧ J.valid z.2.1 ∧
+    I.experiment E adv {z | input.admissible z.1 ∧ (J z.1).valid z.2.1 ∧
       ∀ wit ∈ z.2.2, ¬ input.rel z.1 wit} ≤ ε
 
 /-- One extractor from `I` must satisfy `knowledgeSoundnessWith` for every adversary,
@@ -107,7 +108,7 @@ def knowledgeSoundness {S Obs Ctx : Type} {T : Ctx → Type}
     [MeasurableSpace S] [DiscreteMeasurableSpace S] [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
-    (J : OutputJudgement Obs output)
+    (J : S → OutputJudgement Obs output)
     (I : ExtractionInterface M (input.Witness)) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
   ∃ E : I.Ext, knowledgeSoundnessWith M input output J I E ε budget
@@ -119,7 +120,7 @@ theorem knowledgeSoundnessWith_ofFamily_iff {S Obs Ctx : Type} {T : Ctx → Type
     {Adv : S → Type w} {outcome : (stmt : S) → Adv stmt → Measure Obs}
     {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1}
     {input : PromiseRelation S} {output : PromiseRelation.Family Ctx T}
-    [∀ stmt, MeasurableSpace (input.Witness stmt)] {J : OutputJudgement Obs output}
+    [∀ stmt, MeasurableSpace (input.Witness stmt)] {J : S → OutputJudgement Obs output}
     {Ext : Type w}
     {experiment : Ext → (stmt : S) → Adv stmt → Measure (Obs × Option (input.Witness stmt))}
     {cost : Ext → (stmt : S) → Adv stmt → ℝ≥0∞}
@@ -128,13 +129,13 @@ theorem knowledgeSoundnessWith_ofFamily_iff {S Obs Ctx : Type} {T : Ctx → Type
       (ExtractionInterface.ofFamily Ext experiment cost) E ε budget ↔
     ∀ stmt (adv : Adv stmt), (experiment E stmt adv).map Prod.fst = outcome stmt adv ∧
       cost E stmt adv ≤ budget ∧
-      (input.admissible stmt → experiment E stmt adv {z | J.valid z.1 ∧
+      (input.admissible stmt → experiment E stmt adv {z | (J stmt).valid z.1 ∧
         ∀ wit ∈ z.2, ¬ input.rel stmt wit} ≤ ε) := by
   have hevent (stmt : S) (adv : Adv stmt) :
       (experiment E stmt adv).map (Sigma.mk (β := fun s => Obs × Option (input.Witness s)) stmt)
-        {z | input.admissible z.1 ∧ J.valid z.2.1 ∧
+        {z | input.admissible z.1 ∧ (J z.1).valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ input.rel z.1 wit} ≤ ε ↔
-      (input.admissible stmt → experiment E stmt adv {z | J.valid z.1 ∧
+      (input.admissible stmt → experiment E stmt adv {z | (J stmt).valid z.1 ∧
         ∀ wit ∈ z.2, ¬ input.rel stmt wit} ≤ ε) := by
     rw [(ExtractionInterface.measurableEmbedding_sigmaMk stmt).map_apply]
     by_cases h : input.admissible stmt <;> simp [h]
@@ -170,7 +171,7 @@ abbrev Verifier.classicalKnowledgeSoundnessWith
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  Interactive.knowledgeSoundnessWith _ input output D.judgement
+  Interactive.knowledgeSoundnessWith _ input output (fun _ => D.judgement)
     (classicalStraightLine input.Witness V oracle D embedding lawful injective) E ε
 
 /-- Classical knowledge soundness with one straight-line extractor for every tagged prover.
@@ -189,7 +190,7 @@ abbrev Verifier.classicalKnowledgeSoundness
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  Interactive.knowledgeSoundness _ input output D.judgement
+  Interactive.knowledgeSoundness _ input output (fun _ => D.judgement)
     (classicalStraightLine input.Witness V oracle D embedding lawful injective) ε
 
 end ClassicalPlain
@@ -219,7 +220,7 @@ abbrev classicalKnowledgeSoundnessWith
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  Interactive.knowledgeSoundnessWith _ input output D.judgement
+  Interactive.knowledgeSoundnessWith _ input output (fun _ => D.judgement)
     (V.classicalStraightLine input.Witness oracle D embedding lawful injective) E ε
 
 /-- Classical knowledge soundness with one straight-line oracle extractor for every tagged
@@ -239,7 +240,7 @@ abbrev classicalKnowledgeSoundness
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  Interactive.knowledgeSoundness _ input output D.judgement
+  Interactive.knowledgeSoundness _ input output (fun _ => D.judgement)
     (V.classicalStraightLine input.Witness oracle D embedding lawful injective) ε
 
 end OracleVerifier

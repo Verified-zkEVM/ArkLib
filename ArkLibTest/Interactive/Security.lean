@@ -82,7 +82,8 @@ noncomputable def extraction : ExtractionInterface model (trueBit.Witness) where
   experiment _ b := Measure.dirac ⟨b, b, some ()⟩
   cost _ _ := 0
 
-example : knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement extraction () 0 := by
+example : knowledgeSoundnessWith model trueBit (trueBit.const Unit) (fun _ => judgement)
+    extraction () 0 := by
   intro b
   constructor
   · simp [extraction, model, ExtractionInterface.observation]
@@ -97,8 +98,8 @@ noncomputable def failedExtraction : ExtractionInterface model (trueBit.Witness)
   cost _ _ := 0
 
 example :
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement failedExtraction ()
-      0 := by
+    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) (fun _ => judgement)
+      failedExtraction () 0 := by
   intro h
   have bad := (h true).2.2
   simp [failedExtraction, OutputJudgement.valid, judgement, trueBit] at bad
@@ -110,8 +111,8 @@ noncomputable def deletedExtraction : ExtractionInterface model (trueBit.Witness
   cost _ _ := 0
 
 example :
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement deletedExtraction ()
-      0 := by
+    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) (fun _ => judgement)
+      deletedExtraction () 0 := by
   intro h
   have bad := congrArg (fun μ : Measure (Bool × Bool) => μ Set.univ) (h true).1
   simp [deletedExtraction, model] at bad
@@ -123,7 +124,7 @@ example :
       { Ext := Unit
         experiment := fun _ b => Measure.dirac ⟨!b, b, some ()⟩
         cost := fun _ _ => 0 }
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement I () 0 := by
+    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) (fun _ => judgement) I () 0 := by
   dsimp only
   intro h
   have bad := congrArg (fun μ : Measure (Bool × Bool) => μ {z | z.1 = true}) (h true).1
@@ -416,7 +417,7 @@ noncomputable def randomStatementExtraction :
 
 /-- The extractor fails precisely on the half of the runs with a false statement. -/
 example (ε : ℝ≥0∞) :
-    knowledgeSoundnessWith randomStatementModel trueBit (trueBit.const Unit) judgement
+    knowledgeSoundnessWith randomStatementModel trueBit (trueBit.const Unit) (fun _ => judgement)
       randomStatementExtraction () ε ↔ 1 / 2 ≤ ε := by
   simp only [knowledgeSoundnessWith, randomStatementModel, randomStatementExtraction, forall_const,
     zero_le, true_and]
@@ -862,7 +863,7 @@ example : coinVerifier.classicalKnowledgeSoundnessWith coinOracle coinInput anyO
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
-example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
+example : knowledgeSoundnessWith coinModel coinInput anyOutput (fun _ => coinJudgement)
     (classicalTranscriptOnly (ambient := counter) (Out := fun _ => Nat) coinInput.Witness
       coinVerifier coinOracle
       coinDecoder (OracleSpec.SubSpec.identity counter)

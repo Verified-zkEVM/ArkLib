@@ -126,18 +126,11 @@ theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec s S T)
         ((Sigma.mk stmt) <$> keyRunByStatement stmt (V.runWithCoins stmt p embedding))).run
         state := by
   rw [map_srGame_ofProver]
-  rw [Verifier.runWithCoins, keyRunByStatement_bind, _root_.map_bind]
-  erw [StatefulOracle.runStage_bind, StatefulOracle.runStage_bind]
-  apply bind_congr_of_forall_mem_support
-  rintro ⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩ hr
-  have hit := cache_hits_of_mem_support_keyed_run world stmt p state hr
-  dsimp only
-  erw [StatefulOracle.runStage_bind]
-  erw [world.runStage_complete (.cached _), complete_cached stmt tr _ hit,
-    LawfulApplicative.map_pure, LawfulMonad.pure_bind]
-  erw [keyRunByStatement_bind, keyRunByStatement_verifierWithCoins]
-  simp only [keyRunByStatement_pure, _root_.map_bind, LawfulApplicative.map_pure]
-  rfl
+  exact V.runStage_complete_then_decide
+    (α := (stmt' : S) × Outcome plainSig s (fun tr => Out stmt' tr.path) T) world stmt p state
+    (fun _ out view verdict =>
+      ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
+        cast (congrArg (fun path => Option (T path)) view.2.symm) verdict⟩) embedding
 
 /-- State restoration on an interactive prover's messages has the law of the honest cached run
 with the input statement attached. -/

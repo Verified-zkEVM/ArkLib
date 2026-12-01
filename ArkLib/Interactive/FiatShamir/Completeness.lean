@@ -75,11 +75,8 @@ theorem Reduction.fiatShamir_completeness
       (fun tr => FiatShamir.ProverOutput Out tr.path) (fun p => T (Protocol.narg.pathEquiv p))) := ⊤
   have hf : @Measurable _ _ ⊤ ⊤ (FiatShamir.ofOutcome (Out := Out) (T := T)) :=
     Measurable.of_discrete
-  rw [R.experiment_fiatShamir_cached world stmt (witness stmt wit),
+  rw [R.experiment_fiatShamir world stmt (witness stmt wit),
     evalDist_map _ hf, Measure.map_apply hf MeasurableSpace.measurableSet_top]
-  have hcache := R.verifier.evalDist_experiment_cached_eq_fresh world stmt
-    (R.prover stmt (witness stmt wit))
-  rw [Reduction.runOutcome, hcache]
   exact hbound
 
 end Interactive

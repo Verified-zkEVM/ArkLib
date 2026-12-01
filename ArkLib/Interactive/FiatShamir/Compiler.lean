@@ -109,11 +109,8 @@ theorem FiatShamir.complete_eq_of_mem_support_runProver
       state)) :
     ((world.prod (.cached _)).runStage
       (simulateQ QueryImpl.challengeWithCoins (complete stmt z.1.1.path))).run z.2 =
-      pure (toPlainView s z.1.1, z.2) := by
-  have hit := cache_hits_of_mem_support_keyed_run world stmt p state hz
-  erw [world.runStage_complete (.cached _), complete_cached stmt z.1.1 z.2.2 hit,
-    LawfulApplicative.map_pure]
-  rfl
+      pure (toPlainView s z.1.1, z.2) :=
+  world.runStage_complete_of_mem_support_keyed_run stmt p state hz
 
 private theorem runStage_fiatShamir_replay (V : Verifier ambient s S T)
     (world : StatefulOracle ambient) (stmt : S)
@@ -126,17 +123,10 @@ private theorem runStage_fiatShamir_replay (V : Verifier ambient s S T)
       pure (FiatShamir.ofOutcome ⟨tr, out, verdict⟩))).run state =
     ((world.prod (.cached _)).runStage
       (FiatShamir.ofOutcome <$> keyRunByStatement stmt (V.runWithCoins stmt p))).run state := by
-  rw [Verifier.runWithCoins, keyRunByStatement_bind, _root_.map_bind]
-  erw [StatefulOracle.runStage_bind, StatefulOracle.runStage_bind]
-  apply bind_congr_of_forall_mem_support
-  rintro ⟨⟨tr, out, ⟨⟩⟩, afterProver⟩ hz
-  dsimp only
-  erw [StatefulOracle.runStage_bind,
-    FiatShamir.complete_eq_of_mem_support_runProver world stmt p state hz,
-    LawfulMonad.pure_bind]
-  rw [keyRunByStatement_bind, V.liftWorld_self, keyRunByStatement_verifierWithCoins,
-    _root_.map_bind]
-  simp only [keyRunByStatement_pure, LawfulApplicative.map_pure]
+  have agreement := V.runStage_complete_then_decide world stmt p state
+    (fun tr out _ verdict => FiatShamir.ofOutcome ⟨tr, out, verdict⟩) (SubSpec.identity ambient)
+  erw [V.liftWorld_self] at agreement
+  exact agreement
 
 /-- The compiled honest experiment has the law of the source cached experiment, with the source
 outcome packaged as a one-message outcome. The keyed oracle starts with an empty cache. -/

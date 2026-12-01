@@ -17,7 +17,19 @@ reduction. The budget counts selected queries across those three steps. The veri
 straight-line extractor continue from the state left by the adversary.
 
 Soundness and knowledge soundness specialize the adaptive notions to the one-message protocol.
-They generalize [CO25, Definitions 3.5 and 3.6] to reductions with a proof-indexed output relation.
+For reductions, knowledge soundness requires a valid decoded output witness. For unit-output
+proofs, `Verifier.proofKnowledgeSoundness` requires extraction on every admissible acceptance.
+
+The existential notions choose one straight-line extractor for every query budget. Straight-line
+extraction costs zero reruns. The extractor can use arbitrary functions, private coins, world
+queries and the verifier's public log. A classical witness selector can therefore return a valid
+witness whenever one exists. With the canonical unit decoder, the unrestricted existential
+expresses soundness against the query-bounded adversary.
+
+[ChiesaYogev2024, Definition 7.1.5] bounds randomized extraction time and gives the extractor
+both public logs. [CO25, Definition 3.6] requires a deterministic polynomial-time extractor given
+the statement, proof and prover's public log. Claims with those resources require the corresponding
+restrictions on the same extractor across budgets.
 -/
 
 @[expose] public section
@@ -78,10 +90,12 @@ variable {Wout : Transcript plainSig (Protocol.narg ProofType) → Type}
 /-- Adaptive knowledge soundness with a fixed straight-line extractor and a query budget,
 generalizing [CO25, Definition 3.6] and [ChiesaYogev2024, Definition 7.1.5].
 On an admissible input, the bad event requires a valid decoded output and failed extraction.
+The decoder receives the statement chosen by the adversary.
 The extractor can query the shared world, use private coins and read both parties' public logs.
 The budget applies to the adversary's queries. -/
 def knowledgeSoundnessWith
-    (decoder : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) outputAtPath)
+    (decoder : StmtIn → Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout)
+      outputAtPath)
     (E : Extractor.StraightLine worldSpec (Protocol.narg ProofType) input.Witness Wout)
     (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace StmtIn := ⊤
@@ -92,11 +106,39 @@ def knowledgeSoundnessWith
     (fun adv : BoundedProver worldSpec StmtIn ProofType Out counts queryBound => adv.val)
     input outputAtPath decoder E ε
 
-/-- Adaptive knowledge soundness chooses one extractor for all provers within the query budget. -/
+/-- One straight-line extractor achieves the given error bound at every adversary query budget.
+The existential imposes no computational resource bound on the extractor. -/
 def knowledgeSoundness
-    (decoder : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) outputAtPath)
+    (decoder : StmtIn →
+      Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) outputAtPath)
+    (error : ℕ → ℝ≥0∞) : Prop :=
+  ∃ E, ∀ queryBound, knowledgeSoundnessWith V world counts input output queryBound decoder E
+    (error queryBound)
+
+/-- The unit output relation for a proof. Its only verdict has a canonical witness. -/
+abbrev proofOutput (ProofType : Type) : PromiseRelation.Family ProofType (fun _ => Unit) :=
+  PromiseRelation.const (.ofRel (fun (_ _ : Unit) => True)) ProofType
+
+/-- Knowledge soundness for a specified extractor on a unit-output verifier. Every
+admissible acceptance requires extraction, using the canonical unit witness for the verdict.
+See [CO25, Definition 3.6] and [ChiesaYogev2024, Definition 7.1.5]. -/
+def proofKnowledgeSoundnessWith
+    (V : NARG.Verifier worldSpec StmtIn ProofType (fun _ => Unit))
+    (world : StatefulOracle worldSpec) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
+    (input : PromiseRelation StmtIn) (queryBound : ℕ)
+    (E : Extractor.StraightLine worldSpec (Protocol.narg ProofType) input.Witness (fun _ => Unit))
     (ε : ℝ≥0∞) : Prop :=
-  ∃ E, knowledgeSoundnessWith V world counts input output queryBound decoder E ε
+  knowledgeSoundnessWith (Out := fun _ => Unit) V world counts input (proofOutput ProofType)
+    queryBound (fun _ => ⟨fun _ _ => some (), fun _ _ _ => some (), fun _ _ _ => ()⟩) E ε
+
+/-- One straight-line extractor meets the given error bound on unit-output proofs at every
+adversary query budget. The existential imposes no computational resource bound on the extractor. -/
+def proofKnowledgeSoundness
+    (V : NARG.Verifier worldSpec StmtIn ProofType (fun _ => Unit))
+    (world : StatefulOracle worldSpec) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
+    (input : PromiseRelation StmtIn) (error : ℕ → ℝ≥0∞) : Prop :=
+  ∃ E, ∀ queryBound, proofKnowledgeSoundnessWith V world counts input queryBound E
+    (error queryBound)
 
 end Verifier
 
