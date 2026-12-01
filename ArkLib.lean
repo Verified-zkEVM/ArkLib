@@ -702,6 +702,7 @@ public import ArkLib.Data.Misc.Basic
 public import ArkLib.Data.MvPolynomial.Degrees
 public import ArkLib.Data.MvPolynomial.EvalExcept
 public import ArkLib.Data.MvPolynomial.EvenAndOdd
+public import ArkLib.Data.MvPolynomial.Fingerprint
 public import ArkLib.Data.MvPolynomial.FrobeniusContraction
 public import ArkLib.Data.MvPolynomial.Hypercube
 public import ArkLib.Data.MvPolynomial.Interpolation
@@ -777,6 +778,7 @@ public import ArkLib.Data.Polynomial.FractionFieldResultant
 public import ArkLib.Data.Polynomial.FractionFieldRoots
 public import ArkLib.Data.Polynomial.FrobeniusContraction
 public import ArkLib.Data.Polynomial.GeneratorBatch
+public import ArkLib.Data.Polynomial.GrandProduct
 public import ArkLib.Data.Polynomial.Indicator
 public import ArkLib.Data.Polynomial.Interface
 public import ArkLib.Data.Polynomial.LogDerivative
