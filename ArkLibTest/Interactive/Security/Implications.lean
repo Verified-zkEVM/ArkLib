@@ -295,7 +295,7 @@ example (init : ProbComp Nat) (Q : ℕ) :
     coinVerifier.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
       boolRelation anyOutput
       (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Option Nat) (fun _ => Nat) =>
-        obs.verdict.getD 0)
+        obs.verdict)
       (fun _ _ _ out => out) (fun _ _ _ _ => ()) Q ((Q + 1) * (1 / 2)) := by
   have hrbr := coin_rbrKnowledgeSoundness
   rw [coin_draw_eq_uniform] at hrbr
@@ -304,7 +304,7 @@ example (init : ProbComp Nat) (Q : ℕ) :
       (V := coinVerifier) (world := ⟨_, init, tick⟩) (input := boolRelation) (output := anyOutput)
       (counts := coinCounts) (Q := Q) (k := 1) (WitOut := fun _ _ => Unit)
       (statement := fun obs : SROutcome counter Bool SecurityTests.coin
-        (fun _ _ => Option Nat) (fun _ => Nat) => obs.verdict.getD 0)
+        (fun _ _ => Option Nat) (fun _ => Nat) => obs.verdict)
       (witness := fun _ _ _ out => out) (readOut := fun _ _ _ _ => ())
       hrbr (fun _ _ w => w) (fun _ _ _ _ _ => trivial) (fun _ => trivial)
       (fun _ => le_rfl) coin_card

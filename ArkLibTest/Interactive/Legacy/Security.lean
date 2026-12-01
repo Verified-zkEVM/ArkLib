@@ -198,7 +198,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
     letI : MeasurableSpace Nat := ⊤
     (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        Interactive.Extractor.OutputReader.ofPair).experiment
+        (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessage) ⟨stmt, cheatK⟩
       {z | (legacyRel relIn).admissible z.1 ∧ (knowledgeJudgement relOut).valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
@@ -219,7 +219,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
     letI : MeasurableSpace Nat := ⊤
     (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        Interactive.Extractor.OutputReader.ofPair).experiment
+        (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩
       {z | (legacyRel relIn).admissible z.1 ∧ (knowledgeJudgement relOut).valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
@@ -233,11 +233,8 @@ def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
     (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
   letI : MeasurableSpace Nat := ⊤
   let oracle := world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))
-  let interface := classicalStraightLine (Out := fun _ => Nat × Nat) (Wout := fun _ => Nat)
-    (fun _ => Nat) (embedVerifier lastIfTrue) oracle Interactive.Extractor.OutputReader.ofPair
-    (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
-  knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
-    (knowledgeJudgement relOut) interface ε
+  (embedVerifier lastIfTrue).classicalKnowledgeSoundness oracle (legacyRel relIn)
+    ((legacyRel relOut).const _) (knowledgeOutputDecoder relOut) ε
 
 /-- Interaction-layer knowledge soundness of the embedded verifier gives legacy knowledge
 soundness, and conversely. -/

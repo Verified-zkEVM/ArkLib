@@ -28,7 +28,7 @@ private def decode (_ : Unit) (p : Path s) :
   | true, b => some b
 
 private def judgement :=
-  SROutcome.outputJudgement (ambient := emptySpec) output (fun _ => true) decode
+  SROutcome.outputJudgement (ambient := emptySpec) output (fun _ => some true) decode
 
 private def obs (t b : Bool) : SROutcome emptySpec Unit s (fun _ _ => Bool) (fun _ => Bool) :=
   ⟨(), (), ⟨(), rfl⟩, b, some t, [], []⟩
@@ -72,5 +72,78 @@ example : ¬ judgement.valid (obs true false) := by
   change some false = some w at hd
   obtain rfl := Option.some.inj hd
   contradiction
+
+namespace Branch
+
+private abbrev protocol : Protocol := .message Bool fun _ => .done
+
+private abbrev Target (path : Path protocol) := match (path.1 : Bool) with
+  | true => Unit
+  | false => Empty
+
+private def branchVerifier : Verifier emptySpec protocol Unit Target where
+  decide _ path _ := match path with
+    | ⟨true, _⟩ => pure ()
+    | ⟨false, _⟩ => failure
+
+private abbrev Payload (_ : Unit) (_ : Path protocol) := Unit
+
+private def choose (b : Bool) : SRProver emptySpec Unit protocol Payload :=
+  pure ⟨(), ⟨b, ()⟩, ()⟩
+
+private instance : IsEmpty (ChallengeNode plainSig protocol) := by
+  constructor
+  rintro ⟨node, h⟩
+  rcases node with ⟨⟩ | ⟨_, rest⟩
+  · contradiction
+  · nomatch rest
+
+private instance : DecidableEq (ChallengeNode plainSig protocol) := fun q => isEmptyElim q
+
+private instance (q : ChallengeNode plainSig protocol) :
+    SampleableType (challengeSpec plainSig protocol q) := isEmptyElim q
+
+private abbrev counts (_ : (unifSpec + (emptySpec + keyedChallengeSpec Unit protocol)).Domain) :=
+  True
+
+private abbrev Record := SROutcome emptySpec Unit protocol Payload Target
+
+private instance : MeasurableSpace Record := ⊤
+
+/-- Both provers submit a unit payload and make zero oracle queries. -/
+private def bounded (b : Bool) :
+    (branchVerifier.srModel (Out := Payload) world counts 0).Adv :=
+  ⟨choose b, isQueryBoundP_pure ..⟩
+
+private def branchOutput (p : Path protocol) : PromiseRelation (Target p) :=
+  .ofRel fun _ (_ : Unit) => True
+
+private def claim (obs : Record) : Option (Target obs.path) :=
+  match obs.path with
+  | ⟨true, _⟩ => some ()
+  | ⟨false, _⟩ => none
+
+private def branchDecode (_ : Unit) (p : Path protocol) (_ : Target p) (w : Payload () p) :
+    Option Unit := some w
+
+private def branchJudgement := SROutcome.outputJudgement branchOutput claim branchDecode
+
+private def observed (obs : Record) :=
+  (obs.verdict.isSome, (branchJudgement.proverStatement obs).isSome)
+
+example : observed <$>
+    srGame branchVerifier (bounded true).val = pure (true, true) := rfl
+
+example : observed <$>
+    srGame branchVerifier (bounded false).val = pure (false, false) := rfl
+
+example (E : SRExtractor emptySpec Unit protocol input.Witness Payload)
+    (h : branchVerifier.srKnowledgeSoundnessWith world counts input branchOutput claim
+      branchDecode (fun _ _ _ w => w) E 0 0) :
+    branchVerifier.srKnowledgeSoundness world counts input branchOutput claim branchDecode
+      (fun _ _ _ w => w) 0 0 :=
+  ⟨E, h⟩
+
+end Branch
 
 end Interactive.Tests.SRWitness

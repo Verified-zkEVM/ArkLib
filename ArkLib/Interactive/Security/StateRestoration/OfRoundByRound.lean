@@ -135,7 +135,7 @@ theorem Verifier.srSoundness_of_rbrSoundness_uniform
 variable {W : S → Transcript plainSig s → Type}
   {readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path}
   {relOut : (stmt : S) → (tr : Transcript plainSig s) → T tr.path → W stmt tr → Prop}
-  {statement : (obs : SROutcome ambient S s Out T) → T obs.path}
+  {statement : (obs : SROutcome ambient S s Out T) → Option (T obs.path)}
   {witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t)}
 
 local notation "KState" => KnowledgeStateFunction plainSig s S W input.Witness input.admissible

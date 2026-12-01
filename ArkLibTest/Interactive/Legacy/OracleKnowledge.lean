@@ -100,12 +100,9 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle sha
     letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
-    let interface := (embedOracleVerifier sharedVerifier).classicalStraightLine
-      (Out := fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (Wout := fun _ => Nat)
-      (fun _ => Nat) oracle Interactive.Extractor.OutputReader.ofPair
-      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
-    knowledgeSoundnessWith _ (legacyRel relIn) ((legacyRel relOut).const _)
-      (oracleKnowledgeJudgement relOut) interface (liftOracleExtractor logExtractor.withCoins) ε ↔
+    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundnessWith oracle (legacyRel relIn)
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn (oracleProtocol twoWay) relOut)
+      (liftOracleExtractor logExtractor.withCoins) ε ↔
       (sharedVerifier.toVerifier.liftOracles
         (targetSpec := unifSpec + shared)).knowledgeSoundnessWith
         world.init world.withCoins.impl
@@ -121,12 +118,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle sha
     letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
-    let interface := (embedOracleVerifier sharedVerifier).classicalStraightLine
-      (Out := fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (Wout := fun _ => Nat)
-      (fun _ => Nat) oracle Interactive.Extractor.OutputReader.ofPair
-      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
-    knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
-      (oracleKnowledgeJudgement relOut) interface ε ↔
+    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundness oracle (legacyRel relIn)
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn (oracleProtocol twoWay) relOut) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins shared (Nat × ∀ i, InStmt i) Nat Nat twoWay,
         (sharedVerifier.toVerifier.liftOracles
           (targetSpec := unifSpec + shared)).knowledgeSoundnessWith world.init world.withCoins.impl

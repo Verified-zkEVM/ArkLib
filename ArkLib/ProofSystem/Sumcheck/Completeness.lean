@@ -169,7 +169,7 @@ abbrev HonestOutcome :=
 def judgement :
     OutputJudgement (HonestOutcome R deg n)
       ((roundRelation R deg n D (Fin.last n)).const (Path (protocol R deg n))) :=
-  OutputJudgement.ofOutcome _ (fun _ out => out.1) fun obs _ _ => some obs.2.1.2
+  OutputJudgement.ofOutcome _ (fun _ out => some out.1) fun obs _ _ => some obs.2.1.2
 
 variable {R deg n} [DecidableEq R] [SampleableType R] {ι : Type} (ambient : OracleSpec ι)
 

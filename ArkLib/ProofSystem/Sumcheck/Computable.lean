@@ -574,7 +574,7 @@ def judgement :
       ((roundRelation R deg n D (Fin.last n)).const (Path (protocol R deg n))) :=
   { context := fun obs => Transcript.path obs.1
     verdict := fun obs => obs.2.2
-    proverStatement := fun obs => obs.2.1.1
+    proverStatement := fun obs => some obs.2.1.1
     witness := fun obs _ _ => some obs.2.1.2 }
 
 variable {R deg n} [SampleableType R] [Nontrivial R] {ι : Type} (ambient : OracleSpec ι)
@@ -622,9 +622,9 @@ theorem support_completeness (stmt : Spec.StatementRound R n 0)
   change Option.map _ obs.2.2 = some t at ht
   obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.mp ht
   have hvo : v = obs.2.1.1 := by
-    obtain ⟨h1, h2⟩ := Prod.ext_iff.mp hprov
+    obtain ⟨h1, h2⟩ := Prod.ext_iff.mp (Option.some.inj hprov)
     exact Prod.ext h1.symm (interpretInput_injective R deg n h2.symm)
-  exact ⟨v, hv, hvo.symm, (), rfl, hrel⟩
+  exact ⟨v, hv, congrArg some hvo.symm, (), rfl, hrel⟩
 
 /-- Perfect completeness of the computable Sumcheck.
 

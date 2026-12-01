@@ -29,14 +29,15 @@ variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → 
 
 local notation "Obs" => SROutcome ambient S s Out T
 
-/-- Interpret the prover's output at the path and verdict of the actual SR run. -/
+/-- On acceptance, read the prover's optional claim and decode its payload at the verifier's
+verdict. On rejection, the judgement records no claim. -/
 def SROutcome.outputJudgement (output : PromiseRelation.Family (Path s) T)
-    (statement : (obs : Obs) → T obs.path)
+    (statement : (obs : Obs) → Option (T obs.path))
     (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t)) :
     OutputJudgement Obs output where
   context := SROutcome.path
   verdict := SROutcome.verdict
-  proverStatement := statement
+  proverStatement obs := obs.verdict.bind fun _ => statement obs
   witness obs t _ := witness obs.stmt obs.path t obs.proverOut
 
 /-- Resume extraction when the verifier accepts and the payload decodes at its verdict. -/
@@ -137,7 +138,7 @@ The extractor is resource-unbounded. To state a guarantee uniform in the query b
 [CO25, Definition 3.14]. The papers also bound extraction time. -/
 def Verifier.srKnowledgeSoundnessWith (input : PromiseRelation S)
     (output : PromiseRelation.Family (Path s) T)
-    (statement : (obs : Obs) → T obs.path)
+    (statement : (obs : Obs) → Option (T obs.path))
     (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
     (E : SRExtractor ambient S s input.Witness WitOut) (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
@@ -158,7 +159,7 @@ before quantifying over query budgets. This existential permits a different extr
 budget. Use `srKnowledgeSoundnessWith` with a fixed extractor for a uniform bound. -/
 def Verifier.srKnowledgeSoundness (input : PromiseRelation S)
     (output : PromiseRelation.Family (Path s) T)
-    (statement : (obs : Obs) → T obs.path)
+    (statement : (obs : Obs) → Option (T obs.path))
     (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
@@ -170,7 +171,7 @@ def Verifier.srKnowledgeSoundness (input : PromiseRelation S)
     (V.srExtractionInterface world counts queryBound witness readOut) ε
 
 variable {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
-  {statement : (obs : SROutcome ambient S s Out T) → T obs.path}
+  {statement : (obs : SROutcome ambient S s Out T) → Option (T obs.path)}
   {witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t)}
   {readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path}
   {q q' : ℕ} {ε ε' : ℝ≥0∞}

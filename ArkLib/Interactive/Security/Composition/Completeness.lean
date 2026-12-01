@@ -131,12 +131,15 @@ variable (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U
 the suffix judgement. -/
 theorem splitJudgement_honest_iff
     (obs : Outcome l (s₁.append s₂) (splitOut Out) (splitFamily U)) :
-    (OutputJudgement.ofOutcome (splitRelation output) (splitReadStatement readStatement)
+    (OutputJudgement.ofOutcome (splitRelation output)
+        (fun tr out => some (splitReadStatement readStatement tr out))
         (splitReadWitness output readWitness)).honest obs ↔
-      (OutputJudgement.ofOutcome (output _) (readStatement _) (readWitness _)).honest
-        (suffixOutcome obs) :=
-  PromiseRelation.pairWitness_honest_iff (F := U) output (Transcript.split_paths_eq obs.1) obs.2.2
-    (readStatement _ _ obs.2.1) _
+      (OutputJudgement.ofOutcome (output _) (fun tr out => some (readStatement _ tr out))
+        (readWitness _)).honest
+        (suffixOutcome obs) := by
+  simp only [OutputJudgement.honest, OutputJudgement.ofOutcome, Option.some.injEq]
+  exact PromiseRelation.pairWitness_honest_iff (F := U) output
+    (Transcript.split_paths_eq obs.1) obs.2.2 (readStatement _ _ obs.2.1) _
 
 /-- The suffix honest event respects equal paths, transcripts, outputs and verdicts. -/
 theorem suffixHonest_congr {p p' : Path s₁} {tr : Transcript l (s₂ p)}
@@ -144,9 +147,11 @@ theorem suffixHonest_congr {p p' : Path s₁} {tr : Transcript l (s₂ p)}
     {v : Option (U p tr.path)} {v' : Option (U p' tr'.path)}
     (htr : (⟨p, tr⟩ : (p : Path s₁) × Transcript l (s₂ p)) = ⟨p', tr'⟩) (hout : HEq out out')
     (hv : HEq v v') :
-    (OutputJudgement.ofOutcome (output p) (readStatement p) (readWitness p)).honest
+    (OutputJudgement.ofOutcome (output p)
+        (fun tr out => some (readStatement p tr out)) (readWitness p)).honest
         ⟨tr, out, v⟩ ↔
-      (OutputJudgement.ofOutcome (output p') (readStatement p') (readWitness p')).honest
+      (OutputJudgement.ofOutcome (output p')
+        (fun tr out => some (readStatement p' tr out)) (readWitness p')).honest
         ⟨tr', out', v'⟩ := by
   cases htr
   cases hout
@@ -157,11 +162,13 @@ theorem suffixHonest_congr {p p' : Path s₁} {tr : Transcript l (s₂ p)}
 part. -/
 theorem splitJudgement_honest_append (tr₁ : Transcript l s₁)
     (tr₂ : Transcript l (s₂ tr₁.path)) (out : Out tr₁.path tr₂) (v : Option (U tr₁.path tr₂.path)) :
-    (OutputJudgement.ofOutcome (splitRelation output) (splitReadStatement readStatement)
+    (OutputJudgement.ofOutcome (splitRelation output)
+        (fun tr out => some (splitReadStatement readStatement tr out))
         (splitReadWitness output readWitness)).honest
         ⟨Transcript.append s₁ s₂ tr₁ tr₂, splitOut.ofAppend Out tr₁ tr₂ out,
           v.map (sigmaCast U (Transcript.paths_eq_split_append tr₁ tr₂))⟩ ↔
-      (OutputJudgement.ofOutcome (output tr₁.path) (readStatement tr₁.path)
+      (OutputJudgement.ofOutcome (output tr₁.path)
+        (fun tr out => some (readStatement tr₁.path tr out))
         (readWitness tr₁.path)).honest ⟨tr₂, out, v⟩ := by
   rw [splitJudgement_honest_iff]
   refine suffixHonest_congr output readStatement readWitness ?_
@@ -333,7 +340,7 @@ theorem Reduction.append_completeness
     stageQueries_prefixDraw, runStage_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
-      (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
+      (fun _ o => some o.1) readWitness₁).honest b.1) _ ?_ ?_)
   · let : MeasurableSpace (Outcome plainSig s₁ (fun tr => (t : T tr.path) × W₂ tr.path t) T) := ⊤
     have h := h₁.2 stmt w hrel
     change 1 - ε₁ ≤ 𝒟[experiment (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
@@ -342,9 +349,10 @@ theorem Reduction.append_completeness
       StatefulOracle.experiment_eq_map_runStage, prEvent_map] at h
     exact h
   · rintro ⟨⟨tr₁, ⟨t, w'⟩, verdict⟩, state⟩ hb
-    change ∃ t' : T (Transcript.path tr₁), ∃ hv : verdict = some t', t = t' ∧
+    change ∃ t' : T (Transcript.path tr₁), ∃ hv : verdict = some t', some t = some t' ∧
       ∃ decoded, readWitness₁ ⟨tr₁, ⟨t, w'⟩, verdict⟩ t' hv = some decoded ∧
         (mid (Transcript.path tr₁)).rel t' decoded at hb
+    simp only [Option.some.injEq] at hb
     obtain ⟨t', rfl, rfl, decoded, hread, hr⟩ := hb
     have hw := hglue tr₁ t w' decoded hread hr
     dsimp only
@@ -661,7 +669,7 @@ theorem OracleReduction.append_completeness
     stageQueries_prefixDraw, runStage_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
-      (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
+      (fun _ o => some o.1) readWitness₁).honest b.1) _ ?_ ?_)
   · let : MeasurableSpace (Outcome oracleSig s₁
       (fun tr => (c : OracleVerifier.Output T middle tr.path) × W₂ tr.path c)
       (OracleVerifier.Output T middle)) := ⊤
@@ -672,10 +680,12 @@ theorem OracleReduction.append_completeness
       StatefulOracle.experiment_eq_map_runStage, prEvent_map] at h
     exact h
   · rintro ⟨⟨tr₁, ⟨c, w'⟩, verdict⟩, state⟩ hb
-    change ∃ c' : OracleVerifier.Output T middle (Transcript.path tr₁), ∃ hv : verdict = some c',
-      c = c' ∧ ∃ decoded, readWitness₁ ⟨tr₁, ⟨c, w'⟩, verdict⟩ c' hv = some decoded ∧
+    change ∃ c' : OracleVerifier.Output T middle (Transcript.path tr₁),
+      ∃ hv : verdict = some c', some c = some c' ∧
+      ∃ decoded, readWitness₁ ⟨tr₁, ⟨c, w'⟩, verdict⟩ c' hv = some decoded ∧
         (mid (Transcript.path tr₁)).rel c' decoded
       at hb
+    simp only [Option.some.injEq] at hb
     obtain ⟨c', rfl, rfl, decoded, hread, hr⟩ := hb
     have hw := hglue tr₁ c w' decoded hread hr
     dsimp only
