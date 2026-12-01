@@ -306,7 +306,59 @@ example (init : ProbComp Nat) (Q : ℕ) :
       (statement := fun obs : SROutcome counter Bool SecurityTests.coin
         (fun _ _ => Option Nat) (fun _ => Nat) => obs.verdict)
       (witness := fun _ _ _ out => out) (readOut := fun _ _ _ _ => ())
-      hrbr (fun _ _ w => w) (fun _ _ _ _ _ => trivial) (fun _ => trivial)
+      hrbr (fun _ _ w => w) (fun _ _ _ _ _ _ _ => trivial) (fun _ => trivial)
+      (fun _ => le_rfl) coin_card
+
+private def challengeVerdict : Verifier counter SecurityTests.coin Bool (fun _ => Bool) where
+  decide _ _ view := pure view.val.1
+
+private def unitRelation : PromiseRelation Bool where
+  Witness _ := Unit
+  rel _ _ := True
+
+private def challengeOutput (_ : Path SecurityTests.coin) : PromiseRelation Bool := unitRelation
+
+private def challengeRel (_ : Bool) (tr : Transcript plainSig SecurityTests.coin)
+    (verdict : Bool) (_ : Unit) : Prop :=
+  verdict = tr.1
+
+private theorem challengeVerdict_rbrKnowledgeSoundness :
+    challengeVerdict.rbrKnowledgeSoundnessOfNodes tick unitRelation.admissible unitRelation.rel
+      challengeRel (challengeQueryImpl plainSig SecurityTests.coin) (fun _ => 0) := by
+  refine ⟨{
+    Witness := fun _ {_} _ _ => Unit
+    toFun := fun _ {_} _ _ _ => True
+    extractRoot := fun _ _ => ()
+    extractStep := fun _ {_ _} _ _ _ _ => ()
+    extractLeaf := fun _ _ _ _ => ()
+    root := fun _ _ _ _ => trivial
+    send := fun {_ _} _ _ _ _ _ _ _ => trivial
+    leaf := fun _ _ _ _ _ => trivial }, ?_⟩
+  intros
+  simp
+
+/-- The verdict is the Boolean challenge. The SR output relation accepts either Boolean, and the
+RBR output relation holds at the verdict supported by the completed transcript. -/
+example (init : ProbComp Nat) (Q : ℕ) :
+    challengeVerdict.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
+      unitRelation challengeOutput
+      (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Unit) (fun _ => Bool) =>
+        obs.verdict)
+      (fun _ _ _ _ => some ()) (fun _ _ _ _ => ()) Q 0 := by
+  simpa only [mul_zero] using
+    Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
+      (world := ⟨_, init, tick⟩) (counts := coinCounts) (input := unitRelation)
+      (output := challengeOutput) (Out := fun _ _ => Unit)
+      (WitOut := fun _ _ => Unit) (Q := Q) (k := 1)
+      (statement := SROutcome.verdict) (witness := fun _ _ _ _ => some ())
+      (readOut := fun _ _ _ _ => ()) challengeVerdict_rbrKnowledgeSoundness
+      (fun _ _ w => w) (by
+        intro stmt tr t w _ h _
+        obtain ⟨st, verdict, final, hrun, rfl⟩ :=
+          (challengeVerdict.validAcceptance_iff_support tick stmt tr _).mp h
+        change (some verdict, final) ∈ support (pure (some tr.1, st) : ProbComp _) at hrun
+        rw [support_pure, Set.mem_singleton_iff] at hrun
+        exact Option.some.inj (congrArg Prod.fst hrun)) (fun _ => trivial)
       (fun _ => le_rfl) coin_card
 
 /-! ### A two-challenge protocol

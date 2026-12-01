@@ -155,7 +155,8 @@ def KnowledgeStateFunction.srExtractor {Win : S → Type} {admissible : S → Pr
 private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainSig s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → W stmt tr)
-    (hrel : ∀ stmt tr t w, (output tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, input.admissible stmt →
+      V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
       relOut stmt tr t (decode stmt tr (readOut stmt tr.path t w)))
     (E : SRExtractor ambient S s input.Witness WitOut)
     (answer : (obs : Obs) → WitOut obs.stmt obs.path → Option (input.Witness obs.stmt))
@@ -218,7 +219,7 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     let payload := readOut stmt tr.path verdict w
     let decoded := decode stmt tr payload
     have hvalid : V.validAcceptance world.impl stmt tr (· = verdict) := accepts verdict rfl
-    have hout : relOut stmt tr verdict decoded := hrel stmt tr verdict _ related
+    have hout : relOut stmt tr verdict decoded := hrel stmt tr verdict _ ha hvalid related
     have hleaf : V.validAcceptance world.impl stmt tr (fun t => relOut stmt tr t decoded) := by
       obtain ⟨state, accepted, final, hv, heq⟩ := (V.validAcceptance_iff_support ..).mp hvalid
       exact (V.validAcceptance_iff_support ..).mpr ⟨state, accepted, final, hv,
@@ -237,7 +238,8 @@ as permitted by [ChiesaYogev2024, v1.2, Definition 13.2.3]. -/
 theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainSig s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → W stmt tr)
-    (hrel : ∀ stmt tr t w, (output tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, input.admissible stmt →
+      V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
       relOut stmt tr t (decode stmt tr (readOut stmt tr.path t w)))
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     V.srKnowledgeSoundnessWith (Out := Out) world counts input output statement witness readOut
@@ -255,7 +257,8 @@ This gives the prover-message case of [ChiesaYogev2024, v1.2, Construction 31.3.
 theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
     (F : KState) (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainSig s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → W stmt tr)
-    (hrel : ∀ stmt tr t w, (output tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, input.admissible stmt →
+      V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
       relOut stmt tr t (decode stmt tr (readOut stmt tr.path t w)))
     (f : (stmt : S) → Path s → Option (input.Witness stmt))
     (factors : ∀ stmt tr out, input.admissible stmt →
@@ -280,7 +283,8 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → W stmt tr)
-    (hrel : ∀ stmt tr t w, (output tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, input.admissible stmt →
+      V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
       relOut stmt tr t (decode stmt tr (readOut stmt tr.path t w)))
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srKnowledgeSoundness (Out := Out) world counts input output statement witness readOut
@@ -289,13 +293,14 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
   exact ⟨F.srExtractor decode,
     srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness F bounded decode hrel hcounts Q⟩
 
-/-- With at most `k` challenges on any path and error at most `e` per node, the extractor's
-failure probability is at most `(Q + k) * e`. -/
+/-- With at most `k` challenges on any path and error at most `e` per node, the SR knowledge
+error is at most `(Q + k) * e`. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → W stmt tr)
-    (hrel : ∀ stmt tr t w, (output tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, input.admissible stmt →
+      V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
       relOut stmt tr t (decode stmt tr (readOut stmt tr.path t w)))
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :

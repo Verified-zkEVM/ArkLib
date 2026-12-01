@@ -5,8 +5,8 @@ Authors: ArkLib Contributors
 -/
 module
 
-public import ArkLib.Interactive.Security.Model
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+public import ArkLib.Interactive.Security.StateRestoration.CachedBound
+public import VCVio.OracleComp.QueryTracking.RandomOracle.FreshAnswer
 
 /-! # Bad answers in a query cache -/
 
@@ -50,64 +50,23 @@ private theorem prEvent_runStage_le_badAnswer
     (hcounts : ∀ key, counts (.inr (.inr key)))
     (program : OracleComp (unifSpec + (ambient + keyed)) α) (Q : ℕ)
     (hQ : IsQueryBoundP program counts Q)
-    (st : world.State) (cache : keyed.QueryCache) (hgood : ¬ hasBadAnswer bad cache) :
-    Pr{let z ← ((world.prod (.cached keyed)).runStage program).run (st, cache)}[
+    (st : world.State) :
+    Pr{let z ← ((world.prod (.cached keyed)).runStage program).run (st, (∅ : keyed.QueryCache))}[
       hasBadAnswer bad z.2.2] ≤ Q * (⨆ key, ε key) := by
-  induction program using OracleComp.inductionOn generalizing Q st cache with
-  | pure a =>
-    change Pr{let z ← (pure (a, st, cache) : ProbComp _)}[hasBadAnswer bad z.2.2] ≤ _
-    simp [hgood]
-  | query_bind q next ih =>
-    rw [isQueryBoundP_query_bind_iff] at hQ
-    simp only [runStage, simulateQ_bind, simulateQ_spec_query]
-    have tail_le (x : (unifSpec + (ambient + keyed)) q) (st' : world.State)
-        (cache' : keyed.QueryCache) (hgood' : ¬ hasBadAnswer bad cache') :
-        Pr{let z ← ((world.prod (.cached keyed)).runStage (next x)).run (st', cache')}[
-          hasBadAnswer bad z.2.2] ≤ (if counts q then Q - 1 else Q : ℕ) * (⨆ key, ε key) :=
-      ih x _ (hQ.2 x) st' cache' hgood'
-    have htailQ : (if counts q then Q - 1 else Q : ℕ) ≤ Q := by split <;> omega
-    have hcost : (if counts q then Q - 1 else Q : ℕ) * (⨆ key, ε key) ≤
-        Q * (⨆ key, ε key) := by
-      gcongr
-    rcases q with n | q | key
-    · change Pr{let z ← ((fun x : Fin (n + 1) => (x, st, cache)) <$>
-          (liftM (unifSpec.query n) : ProbComp _)) >>= fun x =>
-          ((world.prod (.cached keyed)).runStage (next x.1)).run x.2}[
-          hasBadAnswer bad z.2.2] ≤ _
-      rw [bind_map_left]
-      exact prEvent_bind_le_of_forall_le _ _ _ fun x =>
-        (tail_le x st cache hgood).trans hcost
-    · change Pr{let z ← ((fun x : ambient q × world.State => (x.1, x.2, cache)) <$>
-          (world.impl q).run st) >>= fun x =>
-          ((world.prod (.cached keyed)).runStage (next x.1)).run x.2}[
-          hasBadAnswer bad z.2.2] ≤ _
-      rw [bind_map_left]
-      exact prEvent_bind_le_of_forall_le _ _ _ fun x =>
-        (tail_le x.1 x.2 cache hgood).trans hcost
-    · change Pr{let z ← ((fun x : keyed key × keyed.QueryCache => (x.1, st, x.2)) <$>
-          (keyed.randomOracle key).run cache) >>= fun x =>
-          ((world.prod (.cached keyed)).runStage (next x.1)).run x.2}[
-          hasBadAnswer bad z.2.2] ≤ _
-      rw [bind_map_left, randomOracle.run_eq]
-      cases hit : cache key with
-      | some x =>
-        rw [pure_bind]
-        exact (tail_le x st cache hgood).trans hcost
-      | none =>
-        rw [bind_assoc]
-        simp only [pure_bind]
-        have hfresh := prEvent_bind_le_prEvent_add ($ᵗ keyed key : ProbComp (keyed key))
-          (fun x => ((world.prod (.cached keyed)).runStage (next x)).run
-            (st, cache.cacheQuery key x))
-          (bad key) (fun z => hasBadAnswer bad z.2.2) fun x hx =>
-            tail_le x st (cache.cacheQuery key x)
-              (fun hb => hx ((hasBadAnswer_cacheQuery_iff hgood key x).mp hb))
-        refine hfresh.trans ((add_le_add ((hbad key).trans (le_iSup ε key)) le_rfl).trans ?_)
-        have hpos : 0 < Q := hQ.1.resolve_left (not_not_intro (hcounts key))
-        have hcast : Q = (Q - 1) + 1 := by omega
-        simp only [hcounts key, ite_true]
-        conv_rhs => rw [hcast]
-        rw [Nat.cast_add, Nat.cast_one, add_mul, one_mul, add_comm]
+  let cap := min (⨆ key, ε key) 1
+  have hcap : cap ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (min_le_right _ _)
+  have hfresh (key : D) (cache : keyed.QueryCache) (hgood : ¬ hasBadAnswer bad cache) :
+      Pr{let x ← ($ᵗ keyed key : ProbComp (keyed key))}[
+        hasBadAnswer bad (cache.cacheQuery key x)] ≤ cap := by
+    refine le_min ?_ (prEvent_le_one _)
+    exact (prEvent_mono_of_support _ _ _ fun x _ hx =>
+      (hasBadAnswer_cacheQuery_iff hgood key x).mp hx).trans
+      ((hbad key).trans (le_iSup ε key))
+  have h := prEvent_run_le_of_fresh_bound_of_isQueryBoundP (hasBadAnswer bad)
+    (by simp [hasBadAnswer]) cap hcap (fun key cache hgood _ => hfresh key cache hgood)
+    (inlineWorld world program st) (isQueryBoundP_inlineWorld world program st hcounts hQ)
+  erw [← run_inlineWorld world (.cached keyed) program st (∅ : keyed.QueryCache), prEvent_map]
+  exact h.trans (mul_le_mul_right (min_le_left _ _) _)
 
 /-- Bound the probability that the final cache contains a bad answer by `Q * ⨆ key, ε key`.
 The program makes at most `Q` keyed queries and starts with an empty cache.
@@ -128,8 +87,7 @@ theorem prEvent_finalCache_hasBadAnswer_le
   have h := prEvent_bind_le_of_forall_le world.init
     (fun st => ((world.prod (.cached keyed)).runStage program).run (st, (∅ : keyed.QueryCache)))
     (fun z => hasBadAnswer bad z.2.2) fun st =>
-      prEvent_runStage_le_badAnswer world bad ε hbad hcounts program Q hQ st ∅
-        (by simp [hasBadAnswer])
+      prEvent_runStage_le_badAnswer world bad ε hbad hcounts program Q hQ st
   simpa only [prod, cached, prEvent_norm, hasBadAnswer] using h
 
 end Interactive.StatefulOracle
