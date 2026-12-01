@@ -121,24 +121,27 @@ def runBlocks (n : ℕ) (stmt : ℕ) (tr : Transcript oracleSig (blocks n).chain
   (simulateQ zeroCoin ((blocks n).verifier.decideOn stmt (fun i => i.elim) tr)).isSome
 
 -- From 10, challenges 3 and 4 and messages 13 and 17: both checks pass.
-#guard runSteps 2 10 ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), (17 : ℕ), ⟨⟩⟩ == some 17
+example : (runSteps 2 10 ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), (17 : ℕ), ⟨⟩⟩ == some 17) = true := by decide
 
 -- The second message is wrong, so the composite rejects.
-#guard runSteps 2 10 ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), (18 : ℕ), ⟨⟩⟩ == none
+example : (runSteps 2 10 ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), (18 : ℕ), ⟨⟩⟩ == none) = true := by decide
 
 -- The first message is wrong. The second check passes from the wrong message, but the composite
 -- still rejects.
-#guard runSteps 2 10 ⟨(3 : ℕ), (14 : ℕ), (4 : ℕ), (18 : ℕ), ⟨⟩⟩ == none
+example : (runSteps 2 10 ⟨(3 : ℕ), (14 : ℕ), (4 : ℕ), (18 : ℕ), ⟨⟩⟩ == none) = true := by decide
 
 -- No stages: the chain accepts its input statement.
-#guard runSteps 0 10 ⟨⟩ == some 10
+example : (runSteps 0 10 ⟨⟩ == some 10) = true := by decide
 
 -- Two blocks, four checks that pass.
-#guard runBlocks 2 1 ⟨(1 : ℕ), (2 : ℕ), (1 : ℕ), (3 : ℕ), (2 : ℕ), (5 : ℕ), (0 : ℕ), (5 : ℕ), ⟨⟩⟩
+example : runBlocks 2 1
+    ⟨(1 : ℕ), (2 : ℕ), (1 : ℕ), (3 : ℕ), (2 : ℕ), (5 : ℕ), (0 : ℕ), (5 : ℕ), ⟨⟩⟩ = true := by
+  decide
 
 -- Two blocks, with the last check failing.
-#guard !runBlocks 2 1
-  ⟨(1 : ℕ), (2 : ℕ), (1 : ℕ), (3 : ℕ), (2 : ℕ), (5 : ℕ), (0 : ℕ), (6 : ℕ), ⟨⟩⟩
+example : (!runBlocks 2 1
+    ⟨(1 : ℕ), (2 : ℕ), (1 : ℕ), (3 : ℕ), (2 : ℕ), (5 : ℕ), (0 : ℕ), (6 : ℕ), ⟨⟩⟩) = true := by
+  decide
 
 /-! ## Statement-free boundaries -/
 
@@ -214,20 +217,20 @@ def lookupData : (pathBundle cells queriedLookups.chain.protocol lookupTranscrip
 
 -- Through `cons`, each boundary first recomputes the earlier stage's accepted statement, so one
 -- query to the output oracle makes three input queries.
-#guard queryCount lookupData
-  (queriedLookups.verifier.outputMap 0 lookupTranscript.path (toView _ lookupTranscript))
-  ⟨⟨⟩, (0 : ℕ)⟩ == 3
+example : (queryCount lookupData
+    (queriedLookups.verifier.outputMap 0 lookupTranscript.path (toView _ lookupTranscript))
+    ⟨⟨⟩, (0 : ℕ)⟩ == 3) = true := by decide
 
 -- Through `consFree`, it makes one.
-#guard queryCount lookupData
-  (freeLookups.verifier.outputMap 0 lookupTranscript.path (toView _ lookupTranscript))
-  ⟨⟨⟩, (0 : ℕ)⟩ == 1
+example : (queryCount lookupData
+    (freeLookups.verifier.outputMap 0 lookupTranscript.path (toView _ lookupTranscript))
+    ⟨⟨⟩, (0 : ℕ)⟩ == 1) = true := by decide
 
 -- Both chains decide alike: the second lookup accepts the answer at index 3.
-#guard (simulateQ zeroCoin (queriedLookups.verifier.decideOn 0 (fun _ n => n + 100)
-  ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩)).isSome
-#guard (simulateQ zeroCoin (freeLookups.verifier.decideOn 0 (fun _ n => n + 100)
-  ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩)).isSome
+example : ((simulateQ zeroCoin (queriedLookups.verifier.decideOn 0 (fun _ n => n + 100)
+    ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩)).isSome) = true := by decide
+example : ((simulateQ zeroCoin (freeLookups.verifier.decideOn 0 (fun _ n => n + 100)
+    ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩)).isSome) = true := by decide
 
 /-! ## A lifted chain that keeps its input oracles -/
 
@@ -250,12 +253,12 @@ def lifted : StageChain.Composed coin ℕ cells :=
 
 -- From 10 with challenge 3, the lifted step accepts the message 13, and the lookup at index 4
 -- accepts.
-#guard (simulateQ zeroCoin (lifted.verifier.decideOn 10 (fun _ n => n + 100)
-  ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), ⟨⟩⟩)).isSome
+example : ((simulateQ zeroCoin (lifted.verifier.decideOn 10 (fun _ n => n + 100)
+    ⟨(3 : ℕ), (13 : ℕ), (4 : ℕ), ⟨⟩⟩)).isSome) = true := by decide
 
 -- The message 14 is wrong, so the lifted step rejects and the composite rejects.
-#guard !(simulateQ zeroCoin (lifted.verifier.decideOn 10 (fun _ n => n + 100)
-  ⟨(3 : ℕ), (14 : ℕ), (4 : ℕ), ⟨⟩⟩)).isSome
+example : (!(simulateQ zeroCoin (lifted.verifier.decideOn 10 (fun _ n => n + 100)
+    ⟨(3 : ℕ), (14 : ℕ), (4 : ℕ), ⟨⟩⟩)).isSome) = true := by decide
 
 /-! ## Completeness at symbolic length -/
 
