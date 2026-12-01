@@ -188,7 +188,7 @@ theorem simulateQ_runWith_sampler {P : PFunctor.{uA, 0}}
       runWith order s (Prover.simulate F p)
         (sampler l s (fun c => simulateQ F (draw c)))
   | .pure ⟨⟩, _, p, _ => by
-    erw [runWith_done, runWith_done]
+    rw [runWith_pure, runWith_pure]
     cases order <;> simp only [Schedule.seq, simulateQ_bind, simulateQ_pure] <;> rfl
   | .liftBind a rest, _, p, draw => by
     rw [Interaction.TwoParty.Lens.runWith_node, Interaction.TwoParty.Lens.runWith_node]

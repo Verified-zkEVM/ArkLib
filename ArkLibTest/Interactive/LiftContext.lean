@@ -75,8 +75,8 @@ theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
   simp only [Reduction.runOutcome, Verifier.run, TwoParty.Lens.run, Prover.simulate, evenReduction,
     evenVerifier, simulateQ_pure, h, ↓reduceIte, OptionT.run_pure, liftComp_eq_liftM,
     _root_.liftM_pure, LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
-  erw [Interaction.TwoParty.Lens.runWith_done]
-  simp only [Interaction.TwoParty.Lens.Schedule.seq, Displayed.pure_eq, sampler, samplerEnd,
+  rw [Interaction.TwoParty.Lens.runWith_pure]
+  simp only [Interaction.TwoParty.Lens.Schedule.seq, sampler, samplerEnd,
     LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind, Functor.map_map]
   rfl
 

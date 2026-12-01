@@ -79,8 +79,8 @@ theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n)
   simp only [Reduction.runOutcome, Verifier.run, TwoParty.Lens.run, Prover.simulate,
     halfReduction, evenVerifier, simulateQ_pure, heven, ↓reduceIte, OptionT.run_pure,
     liftComp_eq_liftM, _root_.liftM_pure, LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
-  erw [Interaction.TwoParty.Lens.runWith_done]
-  simp only [Interaction.TwoParty.Lens.Schedule.seq, Displayed.pure_eq, sampler, samplerEnd,
+  rw [Interaction.TwoParty.Lens.runWith_pure]
+  simp only [Interaction.TwoParty.Lens.Schedule.seq, sampler, samplerEnd,
     LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind, Functor.map_map, h]
   rfl
 

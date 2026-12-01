@@ -356,7 +356,7 @@ theorem distEqFrom_runWith (impl : QueryImpl ambient (StateT σ ProbComp))
       (runWith .counterpartFirst s p (sampler plainSig s draw))
   | .pure ⟨⟩, _, p, _, _ => by
     refine DistEqFrom.of_eq ?_
-    erw [runWith_done, runWith_done]
+    rw [runWith_pure, runWith_pure]
     simp only [Schedule.seq]
     erw [LawfulMonad.pure_bind]
     refine bind_congr fun a => ?_
