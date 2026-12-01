@@ -95,30 +95,6 @@ private theorem map_srGame_ofProver (V : Verifier verifierSpec s S T) (stmt : S)
   exact simulateQ_withQueryLog_bind_fst QueryImpl.verifierWithCoins decision
     (fun v => pure (pack v))
 
-private theorem keyRunByStatement_verifierWithCoins {α : Type}
-    (stmt : S) (program : OracleComp ambient α) :
-    keyRunByStatement (s := s) stmt (simulateQ QueryImpl.verifierWithCoins program) =
-      simulateQ QueryImpl.verifierWithCoins program := by
-  unfold keyRunByStatement
-  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
-  intro q
-  let keyed : QueryImpl (ambient + challengeSpec plainSig s)
-      (OracleComp (ambient + keyedChallengeSpec S s)) :=
-    (QueryImpl.id' ambient).addLift (keyByStatement stmt)
-  let routed := keyed.routeWithCoins
-  exact simulateQ_spec_query routed (.inr (.inl q))
-
-private theorem keyRunByStatement_bind {α β : Type} (stmt : S)
-    (p : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α)
-    (k : α → OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) β) :
-    keyRunByStatement stmt (p >>= k) =
-      keyRunByStatement stmt p >>= fun a => keyRunByStatement stmt (k a) :=
-  simulateQ_bind _ _ _
-
-private theorem keyRunByStatement_pure {α : Type} (stmt : S) (x : α) :
-    keyRunByStatement (ambient := ambient) (s := s) stmt (pure x) = pure x :=
-  simulateQ_pure _ _
-
 private theorem runWithCoins_mapOutput {A B : Transcript plainSig s → Type}
     (V : Verifier verifierSpec s S T) (stmt : S) (f : ∀ tr, A tr → B tr)
     (p : Prover plainSig (unifSpec + ambient) s A) (embedding : verifierSpec ⊂ₒ ambient) :

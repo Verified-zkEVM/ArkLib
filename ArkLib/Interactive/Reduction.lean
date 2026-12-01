@@ -22,6 +22,13 @@ chooses the type `Out tr`, which usually holds the prover's own output statement
 Completeness (`ArkLib.Interactive.Security.Completeness`) reads these from it and asks that the
 prover's statement equal the verifier's.
 
+## Implementation notes
+
+The type `Proof` specifies the prover and verifier. Each soundness notion specifies its
+adversary class. The same pair gives a proof when sound against all classical provers and
+an argument when sound against provers with a query budget. Fiat–Shamir turns a public-coin
+proof into a non-interactive argument under the corresponding security hypotheses.
+
 ## Main definitions
 
 * `Reduction ambient s StmtIn WitIn StmtOut Out`: a reduction of the plain protocol `s`.
