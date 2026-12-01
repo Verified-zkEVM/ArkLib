@@ -111,7 +111,8 @@ The result is a `NonInteractiveArgument.Randomized`. Both completeness predicate
 shared oracle handler and supply uniform private coins internally. The compiler routes the
 salt and the protocol's private draws
 through the final slot in `(oSpec + fsSpec) + unifSpec`, where `fsSpec` is the canonical
-challenge oracle or the duplex-sponge oracle.
+challenge oracle or the duplex-sponge oracle. The salted completeness theorems use the
+caller's `SampleableType` instance for the salt.
 
 `fiatShamirSalted_completeness` preserves arbitrary completeness error with shared lazy uniform
 round functions and an initially empty cache. When the statement, salt, and prover-message types

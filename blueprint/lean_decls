@@ -303,8 +303,9 @@ ProtocolSpec.ChallengeTree
 ProtocolSpec.ChallengeTreeShape
 ProtocolSpec.Challenges
 ProtocolSpec.Codec
-ProtocolSpec.Codec.decode_isBiased
-ProtocolSpec.Codec.decodingBias
+ProtocolSpec.Codec.DecoderBias
+ProtocolSpec.Codec.DecoderBias.bound
+ProtocolSpec.Codec.DecoderBias.decode_isBiased
 ProtocolSpec.Codec.mk'
 ProtocolSpec.FullTranscript
 ProtocolSpec.FullTranscript.append

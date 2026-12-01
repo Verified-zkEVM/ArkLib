@@ -13,14 +13,16 @@ Let \(\IPSymbol=(\IPProver,\IPVerifier)\) be a public-coin IP with prover-messag
   \CodecDecoder_i:\Alphabet^{\IPVerifierMessageEncodedLength(i)}\twoheadrightarrow\IPVerifierMessageSpace{i}
     \quad(i\in \IPVerifierPositions).
 \end{equation*}
-Its decoding biases \(\DSFSCodecBias{i}(\secpar,\InstanceSizeBound)\ge0\) satisfy
+The decoder bias bounds \(\DSFSCodecBias{i}(\secpar,\InstanceSizeBound)\ge0\) satisfy
 \begin{equation*}
   \Delta\!\left(\CodecDecoder_i(\Uniform(\Alphabet^{\IPVerifierMessageEncodedLength(i)})),
                   \Uniform(\IPVerifierMessageSpace{i})\right)
        \le\DSFSCodecBias{i}(\secpar,\InstanceSizeBound)\qquad(i\in \IPVerifierPositions).
 \end{equation*}
 Thus encoding preserves prover messages, while decoding a uniform encoded verifier message is close to uniform in its message space. At a fixed \((\secpar,\InstanceSizeBound)\) we abbreviate \(\DSFSCodecBias{i}(\secpar,\InstanceSizeBound)\) to \(\DSFSCodecBias{i}\).
-\lean{ProtocolSpec.Codec, ProtocolSpec.HasProverMessageSize, ProtocolSpec.HasVerifierMessageSize, ProtocolSpec.Codec.mk', ProtocolSpec.Codec.decodingBias, ProtocolSpec.Codec.decode_isBiased}
+\lean{ProtocolSpec.Codec, ProtocolSpec.HasProverMessageSize, ProtocolSpec.HasVerifierMessageSize,
+  ProtocolSpec.Codec.mk', ProtocolSpec.Codec.DecoderBias,
+  ProtocolSpec.Codec.DecoderBias.bound, ProtocolSpec.Codec.DecoderBias.decode_isBiased}
 \leanok
 \uses{def:public_coin_ip_structure}
 \end{definition}

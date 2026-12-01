@@ -73,15 +73,6 @@ open FiatShamir
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut Salt U σ : Type}
 
-/-- Sample uniformly from the finite salt type. -/
-noncomputable local instance [VCVCompatible Salt] : SampleableType Salt :=
-  SampleableType.ofFintype _
-
-/-- Sample a salt vector uniformly at the specified length. -/
-noncomputable local instance vectorSaltSampler [VCVCompatible U] (saltLength : ℕ) :
-    SampleableType (Vector U saltLength) :=
-  SampleableType.ofFintype _
-
 private theorem run_sampleUniformRight (impl : QueryImpl oSpec (StateT σ ProbComp))
     (Salt : Type) [SampleableType Salt] (s : σ) :
     (simulateQ impl.withUniformCoins
@@ -111,7 +102,7 @@ variable (R : Reduction (oSpec + unifSpec) StmtIn WitIn StmtOut WitOut pSpec)
 
 /-- **[CO25, Construction 3.17]** Single-salt Fiat–Shamir with uniform private sampling
 preserves perfect completeness for each fixed verifier-message function. -/
-theorem canonicalFiatShamir_perfectCompleteness [VCVCompatible Salt]
+theorem canonicalFiatShamir_perfectCompleteness [SampleableType Salt]
     (f : QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) Id)
     (hComplete : R.perfectCompleteness init impl.withUniformCoins relIn relOut) :
     (R.compileFiatShamirUniform (Salt := Salt)).perfectCompleteness
@@ -126,7 +117,8 @@ theorem canonicalFiatShamir_perfectCompleteness [VCVCompatible Salt]
   simpa only [Reduction.perfectCompleteness, pure_bind] using h
 
 /-- Perfect completeness of canonical Fiat–Shamir for every salt length. -/
-theorem fiatShamirSalted_perfectCompleteness [VCVCompatible U] (saltLength : ℕ)
+theorem fiatShamirSalted_perfectCompleteness (saltLength : ℕ)
+    [SampleableType (Vector U saltLength)]
     (f : QueryImpl (canonicalFSOracle StmtIn pSpec U saltLength) Id)
     (hComplete : R.perfectCompleteness init impl.withUniformCoins relIn relOut) :
     (R.fiatShamirSaltedUniform (U := U) saltLength).perfectCompleteness
@@ -135,7 +127,7 @@ theorem fiatShamirSalted_perfectCompleteness [VCVCompatible U] (saltLength : ℕ
 
 /-- A uniformly sampled salt and a shared lazy challenge oracle preserve the interactive
 completeness bound while threading the ambient oracle's state. -/
-theorem canonicalFiatShamir_completeness_randomOracle [VCVCompatible Salt]
+theorem canonicalFiatShamir_completeness_randomOracle [SampleableType Salt]
     [DecidableEq (fsVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
     (hComplete : R.completeness init impl.withUniformCoins relIn relOut ε) :
     (R.compileFiatShamirUniform (Salt := Salt)).completeness
@@ -148,7 +140,8 @@ theorem canonicalFiatShamir_completeness_randomOracle [VCVCompatible Salt]
     hComplete
 
 /-- Canonical Fiat–Shamir preserves the completeness bound at every salt length. -/
-theorem fiatShamirSalted_completeness [VCVCompatible U] (saltLength : ℕ)
+theorem fiatShamirSalted_completeness (saltLength : ℕ)
+    [SampleableType (Vector U saltLength)]
     [DecidableEq (canonicalFSOracle StmtIn pSpec U saltLength).Domain]
     (hComplete : R.completeness init impl.withUniformCoins relIn relOut ε) :
     (R.fiatShamirSaltedUniform (U := U) saltLength).completeness
@@ -166,7 +159,7 @@ variable (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
 
 /-- The typed canonical Fiat–Shamir argument preserves perfect interactive completeness for
 a fixed verifier-message function. -/
-theorem InteractiveProtocol.compileFiatShamir_perfectCompleteness [VCVCompatible Salt]
+theorem InteractiveProtocol.compileFiatShamir_perfectCompleteness [SampleableType Salt]
     (f : QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) Id)
     (hComplete : IP.completeness init impl relation 0) :
     (IP.compileFiatShamirUniform (Salt := Salt)).completeness
@@ -185,7 +178,7 @@ theorem InteractiveProtocol.compileFiatShamir_perfectCompleteness [VCVCompatible
 
 /-- Serializing the canonical Fiat–Shamir proof preserves fixed-oracle perfect completeness. -/
 theorem InteractiveProtocol.compileFiatShamirBytes_perfectCompleteness
-    {saltLength : ℕ} [VCVCompatible U]
+    {saltLength : ℕ} [SampleableType (Vector U saltLength)]
     (serializer : Serializer (FiatShamirNARGString pSpec U saltLength))
     (f : QueryImpl (canonicalFSOracle StmtIn pSpec U saltLength) Id)
     (hComplete : IP.completeness init impl relation 0) :
@@ -197,7 +190,7 @@ theorem InteractiveProtocol.compileFiatShamirBytes_perfectCompleteness
   exact IP.compileFiatShamir_perfectCompleteness (Salt := Vector U saltLength) init impl f hComplete
 
 /-- The typed canonical Fiat–Shamir argument preserves the interactive completeness bound. -/
-theorem InteractiveProtocol.compileFiatShamir_completeness [VCVCompatible Salt]
+theorem InteractiveProtocol.compileFiatShamir_completeness [SampleableType Salt]
     [DecidableEq (fsVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
     (hComplete : IP.completeness init impl relation ε) :
     (IP.compileFiatShamirUniform (Salt := Salt)).completeness
@@ -214,7 +207,8 @@ theorem InteractiveProtocol.compileFiatShamir_completeness [VCVCompatible Salt]
     ((IP.toReduction_completeness_iff _ _ _ _).mpr hComplete)
 
 /-- Canonical byte serialization adds no completeness error to single-salt Fiat–Shamir. -/
-theorem InteractiveProtocol.compileFiatShamirBytes_completeness {saltLength : ℕ} [VCVCompatible U]
+theorem InteractiveProtocol.compileFiatShamirBytes_completeness
+    {saltLength : ℕ} [SampleableType (Vector U saltLength)]
     [DecidableEq (canonicalFSOracle StmtIn pSpec U saltLength).Domain]
     (serializer : Serializer (FiatShamirNARGString pSpec U saltLength))
     (hComplete : IP.completeness init impl relation ε) :

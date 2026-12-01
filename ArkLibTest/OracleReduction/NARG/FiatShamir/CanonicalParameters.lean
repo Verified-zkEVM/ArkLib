@@ -38,9 +38,7 @@ instance : Codec !p[] UInt8 where
   verifierMessageSize i := i.1.elim0
   encode i := i.1.elim0
   decode i := i.1.elim0
-  decodingBias i := i.1.elim0
   encode_injective i := i.1.elim0
-  decode_isBiased i := i.1.elim0
   decode_surjective i := i.1.elim0
 
 /-- Count draws, using their index to distinguish successive sampled salts. -/

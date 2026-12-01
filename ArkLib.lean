@@ -926,6 +926,7 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Construction
 public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Security.Proofs.Soundness
 public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Security.Soundness
 public import ArkLib.OracleReduction.NARG.FiatShamir.Codec
+public import ArkLib.OracleReduction.NARG.FiatShamir.DecoderBias
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Execution

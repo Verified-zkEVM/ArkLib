@@ -620,14 +620,10 @@ variable [SpongeUnit U]
 
 section UniformSalt
 
-variable {n : ℕ} {pSpec : ProtocolSpec n} [Codec pSpec U] [VCVCompatible U]
-
-/-- Sample a salt vector uniformly at the specified length. -/
-noncomputable local instance saltSampler (δ : ℕ) : SampleableType (Vector U δ) :=
-  SampleableType.ofFintype _
+variable {n : ℕ} {pSpec : ProtocolSpec n} [Codec pSpec U]
 
 /-- A private salt draw leaves the initial ambient state of the fixed-salt execution intact. -/
-theorem payload_run_split_private_salt (δ : ℕ)
+theorem payload_run_split_private_salt (δ : ℕ) [SampleableType (Vector U δ)]
     (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) (stmt : StmtIn) (wit : WitIn) (s : σ) :
@@ -653,7 +649,7 @@ theorem payload_run_split_private_salt (δ : ℕ)
     StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self, bind_pure_comp,
     bind_map_left, map_bind]
 
-variable [VCVCompatible StmtIn] [∀ i, SampleableType (pSpec.Challenge i)]
+variable [VCVCompatible U] [VCVCompatible StmtIn] [∀ i, SampleableType (pSpec.Challenge i)]
 
 /-- Check the recorded reference transcript in the ambient state left by the prover. -/
 def recordedAcceptance (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
@@ -665,7 +661,7 @@ def recordedAcceptance (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
   (simulateQ impl (IP.verifier.verify stmt z.1.2.2.1)).run' z.2
 
 /-- The optimized uniform-salt argument and the recorded reference have the same acceptance law. -/
-theorem uniform_payload_acceptance_eq_recorded (δ : ℕ)
+theorem uniform_payload_acceptance_eq_recorded (δ : ℕ) [SampleableType (Vector U δ)]
     (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (hTerminal : IP.prover.toProverRound.PreservesTerminalState
@@ -691,7 +687,7 @@ theorem uniform_payload_acceptance_eq_recorded (δ : ℕ)
   exact payload_acceptance_eq_recorded_with_state IP _ hTerminal _ stmt wit salt s
 
 /-- The uniform-salt compiler preserves perfect completeness with stateful ambient oracles. -/
-theorem statefulPerfectCompleteness (δ : ℕ)
+theorem statefulPerfectCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
     (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (relation : Set (StmtIn × WitIn))

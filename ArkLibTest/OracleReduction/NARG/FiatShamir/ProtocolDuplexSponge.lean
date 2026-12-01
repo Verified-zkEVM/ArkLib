@@ -27,22 +27,21 @@ instance : SpongeSize UInt8 where
 abbrev spec : ProtocolSpec 2 :=
   ⟨fun i => if i.val = 0 then .V_to_P else .P_to_V, fun _ => Vector UInt8 1⟩
 
-instance : Codec spec UInt8 where
-  proverMessageSize := fun _ => 1
-  verifierMessageSize := fun _ => 1
-  encode := fun _ x => x
-  encode_injective := fun _ => Function.injective_id
-  decode := fun _ x => x
-  decodingBias := fun _ => 0
-  decode_isBiased := by
-    intro i hEncoded hVerifierMessage
-    classical
-    refine le_of_eq (discreteTVDist.eq_zero_of_evalDistEq (.of_forall_prEvent_eq fun p => ?_))
-    erw [id_map', @SampleableType.prEvent_uniformSample _ hVerifierMessage
-      (inferInstanceAs (Fintype (Vector UInt8 1))) p _,
-      @SampleableType.prEvent_uniformSample (Vector UInt8 1) hEncoded _ p
-        (Classical.decPred _)]
-  decode_surjective := fun _ => Function.surjective_id
+section
+
+local instance (i : spec.MessageIdx) : Serialize (spec.Message i) (Vector UInt8 1) where
+  serialize := id
+
+local instance (i : spec.MessageIdx) : Serialize.IsInjective (spec.Message i) (Vector UInt8 1) where
+  serialize_inj := Function.injective_id
+
+local instance (i : spec.ChallengeIdx) : Deserialize (spec.Challenge i) (Vector UInt8 1) where
+  deserialize := id
+
+instance : Codec spec UInt8 :=
+  Codec.mk' spec UInt8 (fun _ => 1) (fun _ => 1) (fun _ => Function.surjective_id)
+
+end
 
 abbrev ambient : OracleSpec Unit := Unit →ₒ Vector UInt8 1
 

@@ -148,22 +148,18 @@ def emptyPayloadEquiv : FiatShamirNARGString spec UInt8 0 ≃ Vector UInt8 0 whe
       simp [spec, hz] at hi
   right_inv _ := rfl
 
-instance : VCVCompatible UInt8 where
-  default := 0
-
-noncomputable local instance : SampleableType (Vector UInt8 0) :=
-  SampleableType.ofFintype _
-
 local instance (i : spec.MessageIdx) : DecidableEq (spec.Message i) := by
   obtain ⟨i, hi⟩ := i
   simp [Fin.fin_one_eq_zero i] at hi
 
-/-- Exercise the byte theorem with shared state, a nonzero error, and the zero-salt boundary. -/
+private def compiledWithUniformSalt :=
+  statefulProtocol.compileFiatShamirBytesUniform 0
+    ((Serializer.vector 0).ofEquiv emptyPayloadEquiv)
+
+/-- Exercise the byte theorem on an executable compiler with shared state and zero-length salt. -/
 example :
-    (statefulProtocol.compileFiatShamirBytesUniform 0
-      ((Serializer.vector 0).ofEquiv emptyPayloadEquiv)).completeness
-      (pure (false, ∅)) (FiatShamir.fsRandomOracleImpl bitImpl)
-      Set.univ (1 / 2) := by
+    compiledWithUniformSalt.completeness (pure (false, ∅))
+      (FiatShamir.fsRandomOracleImpl bitImpl) Set.univ (1 / 2) := by
   refine statefulProtocol.compileFiatShamirBytes_completeness (pure false) bitImpl
     ((Serializer.vector 0).ofEquiv emptyPayloadEquiv) ?_
   intro stmt wit _

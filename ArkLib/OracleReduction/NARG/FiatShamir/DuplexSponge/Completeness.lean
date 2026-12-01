@@ -45,11 +45,6 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι σ StmtIn WitIn U : Type} {oSpec
   [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
   [VCVCompatible U] [VCVCompatible StmtIn]
 
-/-- Sample a salt vector uniformly at the specified length. -/
-noncomputable local instance dsfsCompletenessSaltSampler (saltLength : ℕ) :
-    SampleableType (Vector U saltLength) :=
-  SampleableType.ofFintype _
-
 variable (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
   (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
   {relation : Set (StmtIn × WitIn)}
@@ -61,7 +56,7 @@ variable [∀ i, SampleableType (pSpec.Challenge i)]
 /-- **[CO25, Construction 4.3]** — Perfect completeness of the salted DSFS argument.
 The ideal oracle samples a uniform hash function on the finite statement type. -/
 theorem duplex_sponge_fiat_shamir_perfect_completeness
-    (saltLength : ℕ)
+    (saltLength : ℕ) [SampleableType (Vector U saltLength)]
     (hTerminal : IP.PreservesTerminalState impl)
     (hComplete : IP.completeness init impl relation 0) :
     (IP.duplexSpongeFiatShamirUniform (U := U) saltLength).completeness
@@ -70,7 +65,8 @@ theorem duplex_sponge_fiat_shamir_perfect_completeness
 
 /-- Serializing the typed DSFS argument preserves perfect completeness. -/
 theorem duplex_sponge_fiat_shamir_bytes_perfect_completeness
-    {saltLength : ℕ} (serializer : Serializer (DSFSTypedNARGString pSpec U saltLength))
+    {saltLength : ℕ} [SampleableType (Vector U saltLength)]
+    (serializer : Serializer (DSFSTypedNARGString pSpec U saltLength))
     (hTerminal : IP.PreservesTerminalState impl)
     (hComplete : IP.completeness init impl relation 0) :
     (IP.duplexSpongeFiatShamirBytesUniform saltLength serializer).completeness
