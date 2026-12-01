@@ -17,7 +17,10 @@ leaves exactly the decision log of the source verifier.
 
 On acceptance, the one-message witness decoder receives the path, payload and accepted verdict
 at the chosen statement. These are the arguments of the SR witness decoder. The extractor
-receives the completed challenges from the verifier log.
+receives the completed challenges from the verifier log, as in the straight-line fragment of
+[ChiesaYogev2024, v1.2, Theorem 14.4.1]. This theorem abstracts from extraction time.
+[CO25, Theorem 3.19] uses the extractors of [CO25, Definitions 3.6 and 3.14], which read only
+the prover's trace alongside the statement and proof or final messages.
 -/
 
 @[expose] public section
@@ -264,7 +267,10 @@ private theorem toSR_sendPayload (a : SRProver ambient S s Payload) : (sendPaylo
   rfl
 
 /-- Adaptive Fiat–Shamir knowledge soundness with a fixed extractor is equivalent to SR knowledge
-soundness with its translation. The two judgements use the same decoded witness on acceptance. -/
+soundness with its translation. The two judgements use the same decoded witness on acceptance.
+For a trace-only function `f`, take `E` to be `FiatShamir.deterministicExtractor f`.
+Then `FiatShamir.toSR_deterministicExtractor` identifies its translation with
+`SRExtractor.ofDeterministic f`, giving trace-only extraction in both games. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (input : PromiseRelation S) (D : Decoder)
     (E : Extractor.StraightLine World compiled input.Witness Wout) (ε : ℝ≥0∞) :
     NARG.Verifier.knowledgeSoundnessWith V.fiatShamir (world.prod (.cached _))
