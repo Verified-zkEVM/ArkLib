@@ -100,6 +100,15 @@ lemma numVarsRec_const_eq {num_vars k round : ℕ} :
   rw [numVarsRec_eq]
   simp
 
+@[grind .]
+lemma lt_numVarsRec_add_one_of_sum {num_vars M : ℕ} {k : ℕ → ℕ} {i : Fin M}
+  (h : ∑ j : Fin M, k j ≤ num_vars) : k i < numVarsRec num_vars k i + 1 := by
+  rw [numVarsRec_eq, Fin.sum_univ_eq_sum_range k i]
+  rw [Fin.sum_univ_eq_sum_range k M] at h
+  have h_prefix : ∑ j ∈ Finset.range (i.val + 1), k j ≤ ∑ j ∈ Finset.range M, k j :=
+    Finset.sum_le_sum_of_subset (Finset.range_subset_range.mpr i.isLt)
+  rw [Finset.sum_range_succ] at h_prefix
+  omega
 end RecForDefeq
 
 section Types
@@ -132,93 +141,6 @@ abbrev WitnessRound
   WitnessPreSumcheck F (numVarsRec num_vars num_sumcheck_rounds round.val)
 
 end Types
-
--- section DomRoundTypes
-
--- abbrev StatementRoundDom
---   (F : Type) [Field F]
---   (num_vars : ℕ)
---   (num_sumcheck_rounds : ℕ)
---   {num_rounds : ℕ}
---   (round : Fin num_rounds)
--- :
---   Type
--- :=
---   Statement F (num_vars - round.val * num_sumcheck_rounds)
-
--- abbrev OracleStatementRoundDom
---   {F : Type} [Field F] [DecidableEq F]
---   {log_order : ℕ}
---   (domain : Domain.SmoothCosetFftDomain log_order F)
---   {num_rounds : ℕ}
---   (round : Fin num_rounds)
---   (idx : OracleIdxPre)
--- :
---   Type
--- :=
---   OracleStatementPre (domain.subdomain round.val) idx
-
--- abbrev WitnessRoundDom
---   (F : Type) [Field F]
---   (num_vars : ℕ)
---   (num_sumcheck_rounds : ℕ)
---   {num_rounds : ℕ}
---   (round : Fin num_rounds)
--- :
---   Type
--- :=
---   WitnessPreSumcheck F (num_vars - round.val * num_sumcheck_rounds)
-
--- variable
---   {F : Type} [Field F]
---   {log_order : ℕ}
---   {num_rounds num_vars : ℕ}
---   {domain : Domain.SmoothCosetFftDomain log_order F}
---   {round : Fin num_rounds}
---   {num_sumcheck_rounds : ℕ}
---   {idx : OracleIdxPre}
-
--- lemma statementRound_eq_dom :
---   StatementRound F num_vars (fun _ ↦ num_sumcheck_rounds) round =
---   StatementRoundDom F num_vars num_sumcheck_rounds round := by
---   unfold StatementRound StatementRoundDom
---   rw [numVarsRec_const_eq]
-
--- -- lemma oracleStatementRound_eq_dom [DecidableEq F] :
--- --   OracleStatementRound domain round idx =
--- --   OracleStatementRoundDom domain round idx := by
--- --   unfold OracleStatementRound OracleStatementRoundDom
--- --   rw! (castMode := .all) [subdomainRec_heq_subdomain, subdomainRec_aux_eq]
--- --   rfl
-
--- lemma witnessRound_eq_dom :
---   WitnessRound F num_vars (fun _ ↦ num_sumcheck_rounds) round =
---   WitnessRoundDom F num_vars num_sumcheck_rounds round := by
---   change WitnessPreSumcheck F (numVarsRec num_vars (fun _ ↦ num_sumcheck_rounds) round.val) = _
---   rw [numVarsRec_const_eq]
-
--- end DomRoundTypes
-
--- @[grind .]
--- lemma round_succ_mul_le
---   {num_vars : ℕ}
---   {num_sumcheck_rounds : Fin (num_vars + 1)}
---   {round : Fin (num_vars / num_sumcheck_rounds)}
---   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0) :
---   (round.val + 1) * num_sumcheck_rounds ≤ num_vars
--- := (Nat.le_div_iff_mul_le (by grind)).1 round.isLt
-
--- @[grind .]
--- lemma num_sumcheck_rounds_lt_remaining
---   {num_vars : ℕ}
---   {num_sumcheck_rounds : Fin (num_vars + 1)}
---   {round : Fin (num_vars / num_sumcheck_rounds)}
---   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
--- :
---   num_sumcheck_rounds.val < num_vars - round.val * num_sumcheck_rounds.val + 1
--- := by
---   have h := round_succ_mul_le (round := round) h_num_sumcheck_rounds
---   grind
 
 end Spec
 
