@@ -14,6 +14,7 @@ public import VCVio.OracleComp.QueryTracking.Birthday
 public import VCVio.OracleComp.QueryTracking.QueryBound.FinMOfFn
 public import VCVio.OracleComp.QueryTracking.QueryBound.Hazard
 public import VCVio.OracleComp.QueryTracking.RandomOracle.CachePartial
+public import VCVio.OracleComp.SimSemantics.SimulateQ.FinMOfFn
 
 /-!
 # Fixed-claim binding for Merkle trees
