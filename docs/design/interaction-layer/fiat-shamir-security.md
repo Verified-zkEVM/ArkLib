@@ -25,10 +25,10 @@ The proposal in brief:
 4. **Every notion is a reduction notion**, with an input promise relation and an output relation
    indexed by the shape path, as `soundness` and `knowledgeSoundness` on `main` already are. A
    proof is the reduction with unit output.
-5. **Adaptive notions are the definitions.** An adaptive adversary model lets the adversary pick the
-   input statement. A fixed-statement model becomes adaptive by tagging each adversary with its
-   statement, and the fixed-statement notions on `main` become the adaptive notions of the tagged
-   model. Every notion takes a query budget.
+5. **Adaptive notions are the definitions.** `AdversaryModel` becomes adaptive in place: the
+   adversary picks the input statement. A statement-indexed family is the special case in which
+   each adversary is tagged with its statement (`AdversaryModel.ofFamily`). Every notion takes a
+   query budget.
 6. **Fiat–Shamir** compiles a reduction of a plain protocol into a one-message reduction whose
    message is the shape path of a run. Its adaptive soundness in the random-oracle world equals SR
    soundness of the source reduction, after explicit adapters between the two adversary types.
@@ -213,26 +213,26 @@ def StatefulOracle.runStage (oracles : StatefulOracle (worldSpec + challengeOrac
 
 /-- Draw the initial state and run a game: adversary stages from `runStage`, and game-only
 steps such as reprogramming, which no adversary can call. -/
-def experiment (oracles : StatefulOracle (worldSpec + challengeOracleSpec))
+def StatefulOracle.runGame (oracles : StatefulOracle (worldSpec + challengeOracleSpec))
     (game : StateT oracles.State ProbComp Result) : ProbComp Result
 
 /-- The one-stage experiment. -/
-abbrev experiment₁ (oracles : StatefulOracle (worldSpec + challengeOracleSpec))
+def experiment (oracles : StatefulOracle (worldSpec + challengeOracleSpec))
     (program : OracleComp (unifSpec + (worldSpec + challengeOracleSpec)) Result) :
     ProbComp Result :=
-  experiment oracles (oracles.runStage program)
+  oracles.runGame (oracles.runStage program)
 ```
 
 The world and the challenges share one handler. Most games use `world.prod challenges`, whose
 world handler cannot read the challenge table. A handler that reads or updates the table is allowed,
 because the legacy SR game permits one, and its bridge needs it.
 
-Today's `experiment init impl challengeQueryImpl` is `experiment₁` with a world of state type `σ`,
-a challenge slot with unit state that answers by the supplied stateless handler, and a program that
-makes no coin queries. The supplied handler need not be uniform. The first PR keeps the old name as
-a definition in terms of the new one and proves the two equal. `Verifier.run` produces an
+Today's `experiment init impl challengeQueryImpl` is the case of a world with state type `σ`, a
+challenge slot with unit state that answers by the supplied stateless handler, and a program that
+makes no coin queries. The supplied handler need not be uniform. The change is made in place: the
+new `experiment` replaces the old one, and every caller passes one stateful oracle. `Verifier.run` produces an
 `OracleComp (worldSpec + challengeSpec plainSig protocol)`, which is the right summand of the
-program spec, so it lifts into `experiment₁` without reassociation.
+program spec, so it lifts into `experiment` without reassociation.
 
 **Cached equals fresh on an honest run.** Along one path the challenge nodes are distinct: the
 sampler's root key differs from the keys of the lifted children. A path induction proves this. With
@@ -243,8 +243,8 @@ run the same outcome distribution as the fresh one:
 theorem evalDist_experiment_cached_eq_fresh
     (verifier : Verifier worldSpec protocol StmtIn StmtOut) (stmt : StmtIn)
     (prover : Prover plainSig worldSpec protocol ProverOut) :
-    evalDist (experiment₁ (world.prod (.cached _)) (liftComp (verifier.run stmt prover) _)) =
-      evalDist (experiment₁ (world.prod (.fresh _)) (liftComp (verifier.run stmt prover) _))
+    evalDist (experiment (world.prod (.cached _)) (liftComp (verifier.run stmt prover) _)) =
+      evalDist (experiment (world.prod (.fresh _)) (liftComp (verifier.run stmt prover) _))
 ```
 
 Fiat–Shamir completeness also needs a **replay lemma**: after the honest prover has filled the
@@ -311,53 +311,58 @@ adversary's queries and the verifier's completion.
 
 ### Adversary models
 
-`AdversaryModel StmtIn Outcome` is abstract: `Adv stmt` is a type and `outcome stmt adv` a
-subprobability measure. The adaptive counterpart lets the adversary choose the statement:
+`AdversaryModel` on `main` is indexed by the statement: `Adv stmt` is a type and
+`outcome stmt adv` a subprobability measure. It becomes adaptive in place: an adversary chooses
+the statement, and the model gives the joint law of statement and outcome. A statement-indexed
+family is the special case in which each adversary is tagged with its statement:
 
 ```lean
 /-- Adversaries that choose the input statement, and the joint law of statement and outcome. -/
-structure AdaptiveModel (StmtIn Outcome : Type) [MeasurableSpace (StmtIn × Outcome)] where
+structure AdversaryModel (StmtIn Outcome : Type) [MeasurableSpace StmtIn]
+    [MeasurableSpace Outcome] where
   Adv : Type
   outcome : Adv → Measure (StmtIn × Outcome)
   mass_le_one : ∀ adv, outcome adv Set.univ ≤ 1
 
-/-- A fixed-statement model as an adaptive one: each adversary is tagged with its statement. -/
-def AdversaryModel.toAdaptive (model : AdversaryModel StmtIn Outcome) :
-    AdaptiveModel StmtIn Outcome where
-  Adv := (stmt : StmtIn) × model.Adv stmt
-  outcome := fun ⟨stmt, adv⟩ => (model.outcome stmt adv).map (fun obs => (stmt, obs))
+/-- A statement-indexed family as an adaptive model: each adversary is tagged with its
+statement. -/
+def AdversaryModel.ofFamily (Adv : StmtIn → Type) (outcome : (stmt : StmtIn) → Adv stmt → Measure Outcome)
+    (mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1) : AdversaryModel StmtIn Outcome where
+  Adv := (stmt : StmtIn) × Adv stmt
+  outcome := fun ⟨stmt, adv⟩ => (outcome stmt adv).map (fun obs => (stmt, obs))
 ```
 
-**Adaptive notions are the definitions.** Soundness is stated once, over an adaptive model:
+**Adaptive notions are the definitions.** Soundness is stated once:
 
 ```lean
-/-- Adaptive soundness: the adversary's chosen statement is admissible and false, and the
-verifier accepts an output in the output language, with probability at most `ε`. -/
-def adaptiveSoundness (model : AdaptiveModel StmtIn Outcome) (inputRelation : PromiseRelation StmtIn)
+/-- Soundness: the adversary's chosen statement is admissible and false, and the verifier
+accepts an output in the output language, with probability at most `ε`. -/
+def soundness (model : AdversaryModel StmtIn Outcome) (inputRelation : PromiseRelation StmtIn)
     (outputRelation : PromiseRelation.Family Ctx T) (context : Outcome → Ctx)
     (verdict : (obs : Outcome) → Option (T (context obs))) (ε : ℝ≥0∞) : Prop :=
   ∀ adv, model.outcome adv {⟨stmt, obs⟩ | inputRelation.admissible stmt ∧
     ¬ inputRelation.language stmt ∧
     ∃ t, verdict obs = some t ∧ (outputRelation (context obs)).language t} ≤ ε
 
-theorem soundness_iff_adaptiveSoundness_toAdaptive :
-    soundness model inputRelation outputRelation context verdict ε ↔
-      adaptiveSoundness model.toAdaptive inputRelation outputRelation context verdict ε
+/-- For a tagged family, soundness is the per-statement bound. -/
+theorem soundness_ofFamily_iff [MeasurableSingletonClass StmtIn] :
+    soundness (.ofFamily Adv outcome h) inputRelation outputRelation context verdict ε ↔
+      ∀ stmt, inputRelation.admissible stmt → ¬ inputRelation.language stmt →
+        ∀ adv : Adv stmt, outcome stmt adv
+          {obs | ∃ t, verdict obs = some t ∧ (outputRelation (context obs)).language t} ≤ ε
 ```
 
-PR 2 proves this equivalence and the one for knowledge soundness, then redefines `soundness` and
-`knowledgeSoundness` on `main` as the adaptive notions of the tagged model. The equivalence keeps the
-existing statements and proofs, including the admissibility promise, the output relation indexed by
-the path, and the extraction interface's joint law and cost. The discussion on #1491 proposed
-dropping the fixed-statement definitions. They stay, as abbreviations, because the composition
-theorems on `main` are stated for them.
+The tagging lemma needs measurable singletons on statements. For a coarse measurable space, the
+pushed-forward measure of a non-measurable event can exceed the per-statement outer measure, and
+the equivalence fails. The classical models are built with `ofFamily`, and the existing theorems
+about them go through the tagging lemmas with their proofs unchanged.
 
 Knowledge soundness uses an adaptive extraction interface: one named extractor, chosen before the
 adversary and the budget, and an experiment that gives the joint law of the statement, the outcome
 and the extracted witness:
 
 ```lean
-structure AdaptiveExtractionInterface (model : AdaptiveModel StmtIn Outcome)
+structure ExtractionInterface (model : AdversaryModel StmtIn Outcome)
     (Witness : StmtIn → Type) where
   Ext : Type
   experiment : Ext → model.Adv → Measure ((stmt : StmtIn) × Outcome × Option (Witness stmt))
@@ -387,13 +392,13 @@ function on each statement) and HVZK (every related statement and witness). The 
 SR and Fiat–Shamir bounds from them conclude adaptive notions, as the state-restoration game on
 `main` already does.
 
-**Query budgets.** A budget is a selector on the adversary's own queries and a bound `queryBound`.
-`QueryBudget.admits adversary` says that on every sequence of oracle answers, the chooser and the
-interaction together make at most `queryBound` selected queries. Verifier, completion, simulator
-and extractor queries are not counted against it; a theorem that needs their cost bounds it
-separately. For zero knowledge, one budget covers both stages of the distinguisher, for every proof
-the second stage might receive. Every notion takes a budget, and the unbounded notion is the budget
-that selects nothing. VCVio's query-bound predicates give the definition.
+**Query budgets.** A budget selects which of the adversary's own queries count and bounds their
+number. VCVio's `IsQueryBoundP adversary counts queryBound` says exactly this: on every sequence
+of oracle answers, at most `queryBound` queries satisfying `counts` are made. The notions use it
+directly, with no wrapper. The budget covers the chooser and the interaction together.
+Verifier, completion, simulator and extractor queries are not counted against it; a theorem that
+needs their cost bounds it separately. For zero knowledge, one budget covers both stages of the
+distinguisher, for every proof the second stage might receive.
 
 ### Reductions and their notions
 
@@ -406,7 +411,7 @@ acceptance.
 | Notion | Challenge mode | Input statement | Exists today |
 |---|---|---|---|
 | completeness | fresh | per statement | yes |
-| soundness, knowledge soundness | fresh | adaptive; fixed through `toAdaptive` | fixed only |
+| soundness, knowledge soundness | fresh | adaptive; fixed through `ofFamily` | fixed only |
 | round-by-round soundness and knowledge soundness | fresh | per statement | yes |
 | SR soundness, SR knowledge soundness | cached, keyed | adaptive | oracle round lists only |
 | HVZK | fresh | per statement | no |
@@ -426,7 +431,7 @@ prover, and an argument is sound against a bounded class of provers, for example
 in polynomial time or make at most `queryBound` oracle queries. In this layer the type is the
 syntax (an honest prover and a verifier that accepts or rejects) and the adversary class is a
 parameter of the notion. One `Proof` value is therefore an interactive proof under soundness with
-the classical model, and an interactive argument under soundness with a `QueryBudget`. Naming the
+the classical model, and an interactive argument under soundness with a a query budget (`IsQueryBoundP`). Naming the
 type `Argument` would put a security property into the syntax, and the same value would need two
 names.
 
@@ -477,8 +482,8 @@ def srGame (verifier : Verifier worldSpec protocol StmtIn StmtOut)
     OracleComp (unifSpec + (worldSpec + keyedChallengeSpec StmtIn protocol)) SROutcome
 ```
 
-SR soundness runs `srGame` in `experiment₁ (world.prod (.cached _))` and applies
-`adaptiveSoundness` with the output relation at the returned path.
+SR soundness runs `srGame` in `experiment (world.prod (.cached _))` and applies
+`soundness` with the output relation at the returned path.
 
 Knowledge soundness uses a straight-line extractor with coins. It reads the statement, the completed
 view, the prover's output witness (through the output judgement), and both logs, and it may query
@@ -500,7 +505,7 @@ and reads the statement, the proof and the adversary's trace. It is the special 
 coins, oracle access and the verifier's log. Each theorem states which of the two classes it covers.
 `Security/Extractor.lean`'s `Extractor.StraightLine` gains the coin slot in the same PR.
 
-**Round-by-round implies SR.** PR 3 also proves that round-by-round soundness and knowledge
+**Round-by-round implies SR.** PR C2 proves that round-by-round soundness and knowledge
 soundness of a plain protocol imply SR soundness and knowledge soundness, with error
 `(queryBound + k) * ε`, where `k` bounds the number of challenge nodes on a path. This is the step
 that gives SR hypotheses for composed protocols (see "Composition").
@@ -587,7 +592,7 @@ They hold for every plain protocol, with no condition on its shape.
 
 **Compose, then compile.** This is the main route, and the one spongefish takes: one sponge for the
 whole proof. Append the interactive reductions, get round-by-round soundness of the composition
-from the composition results on `main`, turn it into SR soundness with the PR 3 theorem, and apply
+from the composition results on `main`, turn it into SR soundness with the PR C2 theorem, and apply
 Fiat–Shamir or DSFS once. The appended protocol is a tree when the continuation depends on the
 first protocol's messages, which is one reason DSFS should cover trees. For DSFS, the codec of an
 appended protocol is the appended codec: block counts add along a path, path biases add, and the
@@ -654,7 +659,7 @@ the world needs a joint, history-conditional HVZK hypothesis, which this plan do
 
 The construction is defined for every plain `Protocol` with a codec. The security theorems are
 stated for every plain protocol whose codec meets the conditions below. The proof goes through a
-reconstruction lemma for the protocol's sponge schedule. Stage 7 proves it first for alternating
+reconstruction lemma for the protocol's sponge schedule. The DSFS PRs prove it first for alternating
 fixed-round schedules, which gives CO25's theorems, and then for tree schedules, which gives the
 tree theorems. The decision to target trees rests on the argument in "Why trees are plausible".
 That argument identifies the property the proof uses; the tree theorems are not proved until the
@@ -836,7 +841,7 @@ separate compiler theorem, not a free step:
 - **Nothing is dropped.** A message or challenge of a type with one element still absorbs or
   squeezes units in DSFS, so removing it would change the construction.
 
-Normalization preserves completeness and HVZK. Stage 7 proves the theorems for alternating
+Normalization preserves completeness and HVZK. The DSFS PRs prove the theorems for alternating
 protocols first and adds normalization after.
 
 ### Splitting off the decoders
@@ -849,7 +854,7 @@ decoder lemma compares the two SR games:
 
 ```lean
 theorem tvDist_srGame_decodeChallenges_le (codec : SpongeCodec SpongeUnit protocol)
-    (adversary : SRProver …) (hBudget : (QueryBudget.challengeQueries queryBound).admits adversary) :
+    (adversary : SRProver …) (hBudget : IsQueryBoundP adversary isChallengeQuery queryBound) :
     tvDist (srOutcome (verifier.decodeChallenges codec) adversary)
       (srOutcome verifier (adversary.decodeChallenges codec))
       ≤ queryBound * codec.maxBias + ⨆ path, codec.pathBias path
@@ -882,7 +887,7 @@ theorem dsfs_soundness [Fintype SpongeUnit] [Nonempty SpongeUnit]
     (srError : ℝ≥0∞)
     (hStateRestoration : (verifier.salted saltLength).srSoundness world inputRelation
       (outputRelation.salted saltLength) (.challengeQueries queryBound) srError) :
-    (verifier.dsfs codec saltLength).adaptiveSoundness (world.extend idealSponge) inputRelation
+    (verifier.dsfs codec saltLength).soundness (world.extend idealSponge) inputRelation
       (outputRelation.dsfs codec saltLength) (.spongeQueries queryBound)
       (srError + spongeError SpongeUnit capacity queryBound maxBlocks
         + queryBound * codec.maxBias + ⨆ path, codec.pathBias path)
@@ -892,7 +897,7 @@ theorem dsfs_knowledgeSoundness …
     (extractor : SRExtractor worldSpec StmtIn (protocol.salted saltLength) WitIn WitOut)
     (hStateRestoration : ∀ queryBound, (verifier.salted saltLength).srKnowledgeSoundness world
       inputRelation outputJudgement extractor (.challengeQueries queryBound) (srError queryBound)) :
-    ∀ queryBound, (verifier.dsfs codec saltLength).adaptiveKnowledgeSoundness
+    ∀ queryBound, (verifier.dsfs codec saltLength).knowledgeSoundness
       (world.extend idealSponge) inputRelation outputJudgement (extractor.dsfs codec saltLength)
       (.spongeQueries queryBound) (srError queryBound + …)
 
@@ -923,7 +928,7 @@ Here:
   substitutes the uniform bound `maxBlocks`.
 - `saltGuessError` and `programmedSqueezeError` are the two terms of CO25 Claim 7.6: the
   adversary guessing the salt, and its queries hitting a programmed squeeze block. The second counts
-  squeeze blocks only, bounded on each path. Their exact forms are copied from the paper in PR 7.5.
+  squeeze blocks only, bounded on each path. Their exact forms are copied from the paper in the DSFS zero-knowledge PR.
 - The decoder term of the zero-knowledge theorem is the sum along a path. The review of the previous
   revision reports that CO25's Theorem 7.1 displays the largest single-round bias while Claim 7.10
   proves the sum. The port uses the sum, which the hybrid argument supports, until this is checked
@@ -982,7 +987,7 @@ security of the echoed protocol needs its own argument.
 | `NonInteractiveArgument`, `NARG.Prover`, `NARG.Verifier`, `NARG.Extractor` | `Protocol.narg` and abbreviations |
 | `adaptiveNARGSoundness*`, `adaptiveNARGKnowledgeSoundness*` | adaptive notions on `Protocol.narg` |
 | `InteractiveProver`, `InteractiveVerifier`, `InteractiveProtocol` | `Prover`, `Verifier`, `Reduction` |
-| `AdaptiveProver`, `adaptiveSoundness*`, `adaptiveKnowledgeSoundness*` | `AdaptiveProver` and adaptive notions |
+| `AdaptiveProver`, `soundness*`, `knowledgeSoundness*` | `AdaptiveProver` and adaptive notions |
 | `Prover.StateRestoration.*`, `Extractor.StateRestoration`, `srSoundness*` | `SRProver`, `SRExtractor`, `srGame` |
 | `srVerifierMessageOracle (StmtIn × Salt)` | `keyedChallengeSpec StmtIn protocol` on the salted protocol |
 | `honestVerifierView`, `HonestVerifierSimulator`, `honestVerifierZeroKnowledge*` | HVZK |
@@ -995,49 +1000,48 @@ go with the rest of the legacy layer.
 
 ## Stacked PRs
 
-1. **Oracle slots.** `StatefulOracle`, `fresh`, `cached`, `prod`, `runStage`, `experiment` with
-   game-only steps, `experiment₁`, the old `experiment` as a special case, the cached-equals-fresh
-   and replay lemmas, role embeddings, and the logged runner that projects coins out of the logs.
-   Existing notions keep their statements.
-2. **Adversary models and budgets.** `AdaptiveModel`, `toAdaptive`, adaptive soundness and knowledge
-   soundness for reductions, `AdaptiveExtractionInterface`, the equivalences that turn the existing
-   notions into abbreviations, `AdaptiveProver` and the concrete model, `QueryBudget`, and the coin
-   slot in `Extractor.StraightLine`.
-3. **State restoration.** `keyedChallengeSpec`, `keyByStatement`, `complete`, `SRProver`,
-   `SROutcome`, `srGame`, `SRExtractor`, the SR notions, round-by-round implies SR for plain
-   protocols, and the bridge to the legacy single-salt game.
-4. **Non-interactive reductions and Fiat–Shamir.** `Protocol.narg`, `NARG.Verifier` with a
-   proof-indexed output, the legacy abbreviations, `Reduction.fiatShamir`, completeness, the
-   adapters, `fiatShamir_soundness_iff_sr`, `fiatShamir_knowledgeSoundness_iff_sr`, and sequential
-   composition of non-interactive reductions.
-5. **Round-list view.** `RoundSpec`, `RoundSpec.protocol`, the equivalence between shape paths and
-   message tuples (proved separately from `Legacy.transcriptEquiv`, which is about full
-   transcripts), the equivalence between challenge nodes and round prefixes, and the transport of
-   response types.
-6. **Zero knowledge.** HVZK can start after PR 1. `ProgrammableOracle` and non-interactive zero
-   knowledge need PR 2's budgets and PR 4's interface.
-7. **DSFS**, after the audit, in several PRs:
-   1. the sponge from #1552, `SpongeCodec`, `SpongeSchedule`, the walk, its completeness, and the
-      bridge to #1552's prover;
-   2. the decoder lemma on the joint law of the SR outcome;
-   3. the reconstruction lemma, the query-count bounds and the key lemma, first for alternating
-      fixed-round schedules;
-   4. the soundness and knowledge-soundness theorems with their fixed-round corollaries (which need
-      PR 5), and the byte-facing corollary;
-   5. the zero-knowledge theorem and its corollary (which need PR 6);
-   6. the reconstruction lemma for tree schedules, which turns the theorems of 7.4 and 7.5 into tree
-      theorems, and normalization.
-8. **Retirement.** Bridge lemmas from each legacy CO25 definition to its new home, then deprecation.
+The generic PRs change `ArkLib/Interactive` in place: no compatibility aliases, and every caller
+is updated in the same PR. They do not depend on this note and are reviewed and merged on their
+own. After the first two, they form one linear stack.
 
-PRs 1–4 are independent of DSFS and useful on their own. PR 5 and the HVZK part of PR 6 can start in
-parallel with PRs 2–4. Stage 7 needs PRs 1–4; only its zero-knowledge part needs PR 6, and only its
-corollaries need PR 5.
+| PR | Contents |
+|---|---|
+| A1 | `StatefulOracle`, `ofStateless`, `fresh`, `cached`, `prod`, `runStage`, `runGame`; `experiment` and the classical models take one stateful oracle for the ambient and challenge slots |
+| B1 | adaptive `AdversaryModel`, `ofFamily`, adaptive `ExtractionInterface`, soundness and knowledge soundness stated once, the tagging lemmas |
+| A2 | the coin slot first (`unifSpec + (worldSpec + challengeOracleSpec)`), role embeddings, logs without coin queries, coins in `Extractor.StraightLine` |
+| A3 | distinct challenge nodes along a path, cached equals fresh on an honest run, the replay lemma |
+| F1 | HVZK for reductions |
+| C1 | `keyedChallengeSpec`, `keyByStatement`, `complete`, `SRProver`, `SROutcome`, `srGame`, `SRExtractor`, the SR notions with `IsQueryBoundP` budgets, `AdaptiveProver` |
+| C2 | round-by-round soundness and knowledge soundness imply SR for plain protocols |
+| D1 | `Protocol.narg`, `NARG.Verifier` with a proof-indexed output, `Reduction.fiatShamir`, completeness |
+| D2 | the adapters, `fiatShamir_soundness_iff_sr`, `fiatShamir_knowledgeSoundness_iff_sr`, sequential composition of non-interactive reductions |
+| F2 | `ProgrammableOracle` and non-interactive zero knowledge |
+| C3 | the bridge to the legacy single-salt SR game |
+| E1 | the round-list view `RoundSpec` |
+
+A1 and B1 start in parallel from `main`. The rest follow in the order of the table.
+
+**DSFS** comes after the generic stack and the audit, in several PRs:
+
+1. the sponge from #1552, `SpongeCodec`, `SpongeSchedule`, the walk, its completeness, and the
+   bridge to #1552's prover;
+2. the decoder lemma on the joint law of the SR outcome;
+3. the reconstruction lemma, the query-count bounds and the key lemma, first for alternating
+   fixed-round schedules;
+4. the soundness and knowledge-soundness theorems with their fixed-round corollaries, and the
+   byte-facing corollary;
+5. the zero-knowledge theorem and its corollary;
+6. the reconstruction lemma for tree schedules, which turns the theorems of steps 4 and 5 into tree
+   theorems, and normalization.
+
+**Retirement** of the legacy CO25 definitions follows, with a bridge lemma from each to its new
+home.
 
 ## Decisions
 
 1. **Coins first,** as `unifSpec + (worldSpec + challengeOracleSpec)`, the sum #1491 merged.
-2. **Adaptive notions are the definitions.** The existing fixed-statement notions become the
-   adaptive notions of the tagged model. Completeness, round-by-round soundness and HVZK stay per
+2. **Adaptive notions are the definitions.** `AdversaryModel` is adaptive, and statement-indexed
+   families enter through `ofFamily`. Completeness, round-by-round soundness and HVZK stay per
    statement.
 3. **Every notion is a reduction notion**, with input and output promise relations; proofs are the
    unit-output case. Oracle reductions are out of scope until BCS.
