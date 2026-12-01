@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.Implications.RoundByRound
+import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 import ArkLibTest.Interactive.Security
 
 /-!
@@ -246,6 +247,66 @@ example (init : ProbComp Nat) :
   simpa only [one_nsmul] using
     Verifier.soundness_of_rbrSoundness_uniform (world := ⟨_, init, tick⟩) coin_rbrSoundness
       (fun _ => le_rfl) coin_card
+
+/-! ### State restoration for the coin protocol -/
+
+private local instance : DecidableEq (ChallengeNode plainSig SecurityTests.coin) := by
+  rintro ⟨(_ | ⟨_, tail⟩), _⟩ ⟨(_ | ⟨_, other⟩), _⟩
+  · exact isTrue rfl
+  · exact other.elim
+  · exact tail.elim
+  · exact tail.elim
+
+private local instance (c : ChallengeNode plainSig SecurityTests.coin) :
+    SampleableType (challengeSpec plainSig SecurityTests.coin c) :=
+  match c with
+  | ⟨.inl _, _⟩ => inferInstanceAs (SampleableType Bool)
+  | ⟨.inr ⟨_, tail⟩, _⟩ => tail.elim
+
+private theorem coin_draw_eq_uniform :
+    draw = uniformSampleImpl (spec := challengeSpec plainSig SecurityTests.coin) := by
+  apply QueryImpl.ext
+  rintro ⟨(_ | ⟨_, tail⟩), _⟩
+  · rfl
+  · exact tail.elim
+
+private def coinCounts :
+    ℕ ⊕ (Unit ⊕ (Bool × ChallengeNode plainSig SecurityTests.coin)) → Prop
+  | .inr (.inr _) => True
+  | _ => False
+
+private instance : DecidablePred coinCounts
+  | .inl _ | .inr (.inl _) => isFalse id
+  | .inr (.inr _) => isTrue trivial
+
+/-- For the coin protocol, the SR soundness error is at most `(Q + 1) / 2`. -/
+example (init : ProbComp Nat) (Q : ℕ) :
+    coinVerifier.srSoundness (StatefulOracle.mk _ init tick) coinCounts boolRelation anyOutput
+      Q ((Q + 1) * (1 / 2)) := by
+  have hrbr := coin_rbrSoundness
+  rw [coin_draw_eq_uniform] at hrbr
+  simpa only [Nat.cast_add, Nat.cast_one] using
+    Verifier.srSoundness_of_rbrSoundness_uniform (world := ⟨_, init, tick⟩)
+      (counts := coinCounts) (Q := Q) (k := 1) hrbr (fun _ => trivial)
+      (fun _ => le_rfl) coin_card
+
+/-- The coin protocol has SR knowledge error at most `(Q + 1) / 2`. -/
+example (init : ProbComp Nat) (Q : ℕ) :
+    coinVerifier.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
+      boolRelation anyOutput
+      (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Unit) (fun _ => Nat) =>
+        obs.verdict.getD 0)
+      (fun obs _ _ => obs.proverOut) (fun _ _ _ w => w) Q ((Q + 1) * (1 / 2)) := by
+  have hrbr := coin_rbrKnowledgeSoundness
+  rw [coin_draw_eq_uniform] at hrbr
+  simpa only [Nat.cast_add, Nat.cast_one] using
+    Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
+      (V := coinVerifier) (world := ⟨_, init, tick⟩) (input := boolRelation) (output := anyOutput)
+      (counts := coinCounts) (Q := Q) (k := 1) (WitOut := fun _ _ => Unit)
+      (statement := fun obs : SROutcome counter Bool SecurityTests.coin
+        (fun _ _ => Unit) (fun _ => Nat) => obs.verdict.getD 0)
+      (witness := fun obs _ _ => obs.proverOut) (readOut := fun _ _ _ w => w)
+      hrbr (fun _ _ _ _ _ => trivial) (fun _ => trivial) (fun _ => le_rfl) coin_card
 
 /-! ### A two-challenge protocol
 

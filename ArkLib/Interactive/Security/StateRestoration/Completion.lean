@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Security.StateRestoration.Keyed
+public import VCVio.OracleComp.QueryTracking.RandomOracle.CachePartial
 
 /-!
 # Completing a plain protocol path
@@ -165,6 +166,62 @@ def complete {S : Type} {s : Protocol} (stmt : S) (path : Path s) :
     OracleComp (keyedChallengeSpec S s) (PlainView s path) :=
   completeWith s path (keyByStatement stmt)
 
+private theorem completeWith_entries_of_some (s : Protocol) (path : Path s)
+    (draw : (q : ChallengeNode plainSig s) → Option (challengeSpec plainSig s q))
+    (view : PlainView s path) (h : completeWith s path draw = some view) :
+    ∀ e ∈ view.1.challengeEntries, draw e.1 = some e.2 := by
+  induction s using FreeM.rec with
+  | pure _ => intro e he; cases he
+  | liftBind a rest ih =>
+    obtain ⟨branch, path⟩ := path
+    cases a with
+    | message X =>
+      obtain ⟨tail, ht, rfl⟩ := Option.map_eq_some_iff.mp h
+      intro e he
+      obtain ⟨entry, hm, rfl⟩ := List.mem_map.mp he
+      exact ih branch path _ tail ht entry hm
+    | challenge C =>
+      cases branch
+      obtain ⟨x, hx, hm⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨tail, ht, rfl⟩ := Option.map_eq_some_iff.mp hm
+      intro e he
+      rcases List.mem_cons.mp he with rfl | he
+      · exact hx
+      · obtain ⟨entry, hm, rfl⟩ := List.mem_map.mp he
+        exact ih () path _ tail ht entry hm
+
+/-- Completion records each challenge answer at its keyed position in the final cache. -/
+theorem complete_cache_hits {S : Type} {s : Protocol} [DecidableEq S]
+    [DecidableEq (ChallengeNode plainSig s)] (stmt : S) (path : Path s)
+    (so : QueryImpl (keyedChallengeSpec S s) ProbComp)
+    (cache : (keyedChallengeSpec S s).QueryCache) (z)
+    (hz : z ∈ support ((simulateQ so.withCaching (complete stmt path)).run cache)) :
+    ∀ e ∈ z.1.1.challengeEntries, z.2 (stmt, e.1) = some e.2 := by
+  have hp := QueryImpl.simulateQ_toPartialImpl_snd_of_mem_support_run_simulateQ_withCaching
+    so _ hz
+  rw [complete, simulateQ_completeWith] at hp
+  simpa only [keyByStatement, simulateQ_spec_query, QueryCache.toPartialImpl_apply] using
+    completeWith_entries_of_some s path _ z.1 hp
+
+/-- Completion uses only the challenge oracle and preserves the world state. -/
+theorem StatefulOracle.runStage_completeWithOracle {ι S : Type} {s : Protocol}
+    {ambient : OracleSpec ι} (world : StatefulOracle ambient)
+    (challenges : StatefulOracle (keyedChallengeSpec S s))
+    (stmt : S) (path : Path s)
+    (state : world.State × challenges.State) :
+    ((world.prod challenges).runStage
+      (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run state =
+      (fun z => (z.1, state.1, z.2)) <$>
+        (simulateQ challenges.impl (complete stmt path)).run state.2 := by
+  let oracle := world.prod challenges
+  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
+  change (simulateQ impl (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run
+    state = _
+  rw [QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun q =>
+    simulateQ_spec_query impl (.inr (.inr q)))]
+  exact (map_run_simulateQ_eq_of_query_map_eq _ _ (Prod.mk state.1) (fun _ _ => rfl)
+    (complete stmt path) state.2).symm
+
 section Cache
 
 variable {S : Type} {s : Protocol} [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
@@ -191,15 +248,8 @@ theorem StatefulOracle.runStage_complete {ι : Type} {ambient : OracleSpec ι}
     ((world.prod (.cached _)).runStage
       (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run state =
       (fun z => (z.1, state.1, z.2)) <$>
-        (simulateQ (keyedChallengeSpec S s).randomOracle (complete stmt path)).run state.2 := by
-  let oracle := world.prod (.cached (keyedChallengeSpec S s))
-  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
-  change (simulateQ impl (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run
-    state = _
-  rw [QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun q =>
-    simulateQ_spec_query impl (.inr (.inr q)))]
-  exact (map_run_simulateQ_eq_of_query_map_eq _ _ (Prod.mk state.1) (fun _ _ => rfl)
-    (complete stmt path) state.2).symm
+        (simulateQ (keyedChallengeSpec S s).randomOracle (complete stmt path)).run state.2 :=
+  world.runStage_completeWithOracle (.cached _) stmt path state
 
 end Cache
 
