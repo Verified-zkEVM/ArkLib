@@ -23,7 +23,8 @@ A game is a program `OracleComp (unifSpec + ambient) Bool`. `runGame init impl` 
 stateful implementation `impl`, whose initial state `init` samples. This is the interpretation of
 `Interactive.experiment` with the private coins in the left summand. The state is shared by every
 phase of the game, so a random oracle answers the commit phase and the opening phase
-consistently.
+consistently. Without a shared oracle (`ambient = emptySpec0`), `runGame_emptySpec0` reduces a
+game to `init` followed by the program run on coins alone (`coinsImpl`).
 
 The verifier can query only `ambient` and cannot call the private-coin oracle. The games take a
 challenge sampler `chal` as a parameter. The paper notions assume uniform challenges, which
@@ -89,6 +90,38 @@ theorem support_runGame_subset {σ α : Type} (init : ProbComp σ)
   simp only [runGame, mem_support_bind_iff] at hx
   obtain ⟨s, -, hx⟩ := hx
   exact support_simulateQ_run'_subset _ program s hx
+
+/-! ### Games without a shared oracle -/
+
+/-- Interpret a program over `unifSpec + emptySpec0` in `ProbComp`: coin queries pass through,
+and the empty specification has no queries. -/
+def coinsImpl : QueryImpl (unifSpec + emptySpec0) ProbComp :=
+  QueryImpl.ofLift unifSpec ProbComp + (⟨fun t => PEmpty.elim t⟩ : QueryImpl emptySpec0 ProbComp)
+
+/-- Without a shared oracle, interpreting a program with `ambientImpl impl` from any state gives
+the program run on coins alone. -/
+theorem run'_simulateQ_ambientImpl_emptySpec0 {σ α : Type}
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
+    (program : OracleComp (unifSpec + emptySpec0) α) (s : σ) :
+    (simulateQ (ambientImpl impl) program).run' s = simulateQ coinsImpl program := by
+  induction program using OracleComp.inductionOn generalizing s with
+  | pure x => simp
+  | query_bind t k ih =>
+    rcases t with t | t
+    · simp only [ambientImpl, QueryImpl.ofLift_eq_id', add_apply_inl, simulateQ_bind,
+        simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, QueryImpl.add_apply_inl,
+        QueryImpl.liftTarget_apply, QueryImpl.id'_apply, LawfulFunctor.id_map,
+        StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self,
+        LawfulMonad.bind_pure_comp, bind_map_left, _root_.map_bind, coinsImpl]
+      exact bind_congr fun u => ih u s
+    · exact t.elim
+
+/-- Without a shared oracle, a game runs `init` and then the program on coins alone. -/
+theorem runGame_emptySpec0 {σ α : Type} (init : ProbComp σ)
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
+    (program : OracleComp (unifSpec + emptySpec0) α) :
+    runGame init impl program = init >>= fun _ => simulateQ coinsImpl program := by
+  simp only [runGame, run'_simulateQ_ambientImpl_emptySpec0]
 
 end Run
 
