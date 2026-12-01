@@ -83,6 +83,12 @@ abbrev Family (Ctx : Type) (T : Ctx → Type) : Type 1 := (ctx : Ctx) → Promis
 /-- The family that uses the promise relation `P` in every context. -/
 abbrev const (P : PromiseRelation S) (Ctx : Type) : Family Ctx (fun _ => S) := fun _ => P
 
+/-- The promise relation with witness type `W` at every statement, related by `rel`, and the
+trivial promise. -/
+abbrev ofRel {W : Type} (rel : S → W → Prop) : PromiseRelation S where
+  Witness _ := W
+  rel := rel
+
 /-- A witness reader for a value at the index `y`, built from a reader at an equal index `x`. -/
 def pairWitness {A : Type} {B : A → Type} {F : (a : A) → B a → Type}
     (R : (a : A) → (b : B a) → PromiseRelation (F a b)) {x y : (a : A) × B a} (h : x = y)
