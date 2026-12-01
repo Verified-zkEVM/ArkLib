@@ -699,7 +699,7 @@ noncomputable def reductionFinalFull
 
 end
 
--- #print axioms reductionFinalFull -- No sorries :grin:
+#print axioms reductionFinalFull
 
 end Spec
 

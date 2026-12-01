@@ -481,6 +481,12 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.ErasureDecoder
 public import ArkLib.ProofSystem.ToyProblem.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
+public import ArkLib.ProofSystem.Whir.Spec.Data
+public import ArkLib.ProofSystem.Whir.Spec.General
+public import ArkLib.ProofSystem.Whir.Spec.Lenses.OracleStatement
+public import ArkLib.ProofSystem.Whir.Spec.Lenses.Statement
+public import ArkLib.ProofSystem.Whir.Spec.Lenses.Witness
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
 public import ArkLib.ToCompPoly.Multivariate.Eval
