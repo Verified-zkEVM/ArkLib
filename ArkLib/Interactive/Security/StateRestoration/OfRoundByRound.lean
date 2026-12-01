@@ -234,9 +234,10 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
 
 /-- The general `SRExtractor` built from a locally bounded RBR knowledge state function satisfies
 SR knowledge soundness at every budget. The prover may choose any admissible statement after its
-queries. The partial decoder uses the completed transcript and the output witness supplied to the
-extractor, as permitted by [ChiesaYogev2024, v1.2, Definition 13.2.3]. It must return an RBR witness
-related to the supported verdict whenever the SR output witness is valid on an admissible input. -/
+queries. [ChiesaYogev2024, v1.2, Definition 13.2.3] gives the IP extractor the completed
+challenges, final messages, salts and move-response trace. ArkLib's reduction model also supplies
+the decoded output witness. On an admissible input with a valid SR output witness, the partial
+decoder must return an RBR witness related to the supported verdict. -/
 theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainSig s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))

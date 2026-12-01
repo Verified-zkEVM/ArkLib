@@ -215,6 +215,20 @@ private theorem game_eq (payload : Bool) :
   change Fin 2 at answer
   fin_cases answer <;> rfl
 
+private def returnBit : SRExtractor emptySpec Unit protocol (fun _ => Bool) Payload where
+  extract _ _ _ bit _ _ := OptionT.mk (pure (some bit))
+
+/-- With payload `false`, extraction returns the challenge from the same completion. -/
+example :
+    experiment (world.prod (.cached _))
+        (srExtractionGame accept (output := output) decode (fun _ _ _ bit => bit) returnBit
+          (prover false)) =
+      (fun b => ⟨(), obs false b, some b⟩) <$> ($ᵗ Bool : ProbComp Bool) := by
+  apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Σ _ : Unit, Record × Option Bool) 1)
+  funext answer
+  change Fin 2 at answer
+  fin_cases answer <;> rfl
+
 /-- The failing extractor incurs error one half on either zero-query prover. -/
 private theorem bad_probability (payload : Bool) :
     Pr{let z ← game (prover payload)}[bad z] = 1 / 2 := by
@@ -292,6 +306,11 @@ private theorem rbr :
     leaf := fun _ _ _ _ _ => trivial }, ?_⟩
   intros
   simp
+
+/-- On the rejecting view, the completed-view extractor returns no witness. -/
+example :
+    ((rbr.choose.srExtractor (ambient := emptySpec) (WitOut := fun _ _ => Unit) decodeRBR).extract
+      () _ (toPlainView protocol ⟨false, ()⟩) () [] []).run = pure none := rfl
 
 /-- A partial decoder handles the empty witness type on rejection and gives zero SR knowledge
 error at every budget. -/

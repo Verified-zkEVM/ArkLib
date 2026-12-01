@@ -19,8 +19,11 @@ On acceptance, the one-message witness decoder receives the path, payload and ac
 at the chosen statement. Its SR translation ignores the additional completed view. The extractor
 receives the completed challenges from the verifier log, as in the straight-line fragment of
 [ChiesaYogev2024, v1.2, Theorem 14.4.1]. This theorem abstracts from extraction time.
-[CO25, Theorem 3.19] uses the extractors of [CO25, Definitions 3.6 and 3.14], which read only
-the prover's trace alongside the statement and proof or final messages.
+In the straight-line case of [CO25, Theorem 3.19], the extractor reads the statement, the proof
+or final messages, and the prover's trace [CO25, Definitions 3.6 and 3.14]. The rewinding case
+also gives the extractor the verifier's challenges and black-box access to the prover.
+Use `SRExtractor.ofDeterministic` and `FiatShamir.deterministicExtractor` for the restricted
+straight-line inputs.
 -/
 
 @[expose] public section
