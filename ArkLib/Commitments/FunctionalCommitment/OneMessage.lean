@@ -49,7 +49,7 @@ and no data agrees with all claimed answers (`plainFixedClaimBindingGame`).
 
 @[expose] public section
 
-open OracleComp OracleSpec Interaction PFunctor FreeM
+open OracleComp OracleSpec Interactive Interaction PFunctor FreeM
 open scoped ENNReal
 
 namespace FunctionalCommitment

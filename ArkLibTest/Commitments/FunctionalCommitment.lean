@@ -16,7 +16,7 @@ adversary converts to a one-message adversary and back, and that a fixed-data ch
 the fixed-data correctness game.
 -/
 
-open OracleComp OracleSpec Interaction FunctionalCommitment BinaryTree
+open OracleComp OracleSpec Interactive Interaction FunctionalCommitment BinaryTree
 
 section KZG
 

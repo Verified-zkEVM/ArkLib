@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interaction.Execution
+public import ArkLib.Interactive.Execution
 
 /-!
 # Functional commitments on the interaction layer
@@ -30,7 +30,7 @@ them private coins and `ambient` is an oracle shared by every party, such as a r
 The verifier can query only `ambient` and cannot call the private-coin oracle. The security
 games take a challenge sampler as a parameter. The paper notions assume uniform challenges,
 which `FunctionalCommitment.ChallengeSampler.uniform` samples using
-`Interaction.challengeQueryImpl`. Group models restrict the adversary class of a security game.
+`Interactive.challengeQueryImpl`. Group models restrict the adversary class of a security game.
 
 `Verifier.liftAmbient` runs a verifier over `ambient` inside `unifSpec + ambient`.
 
@@ -47,7 +47,7 @@ one-message constructor is in `ArkLib.Commitments.FunctionalCommitment.OneMessag
 
 @[expose] public section
 
-open OracleComp OracleSpec Interaction
+open OracleComp OracleSpec Interactive Interaction
 
 /-- A functional commitment for data `Data` with query interface `I`, over the shared oracle
 `ambient`.
@@ -80,7 +80,7 @@ structure FunctionalCommitment {ι : Type} (ambient : OracleSpec.{0, 0} ι)
   /-- The opening verifier for the claim `(pp, cm, r)` at `q`. -/
   verifier : (q : I.Query) → Verifier ambient (openSpec q) (PP × Cm × I.spec q) (fun _ => PUnit)
 
-namespace Interaction
+namespace Interactive
 open PFunctor FreeM
 
 /-- Run a verifier over `ambient` inside `unifSpec + ambient`. The lifted verifier calls only
@@ -97,4 +97,4 @@ theorem Verifier.run_decide_liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0}
     (V.liftAmbient.decide stmt p v).run = liftComp (V.decide stmt p v).run (unifSpec + ambient) :=
   rfl
 
-end Interaction
+end Interactive

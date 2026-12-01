@@ -48,7 +48,7 @@ among the queries the game actually makes.
 
 @[expose] public section
 
-open OracleComp OracleSpec Interaction BinaryTree InductiveMerkleTree
+open OracleComp OracleSpec Interactive Interaction BinaryTree InductiveMerkleTree
 open scoped ENNReal
 
 namespace FunctionalCommitment.Merkle

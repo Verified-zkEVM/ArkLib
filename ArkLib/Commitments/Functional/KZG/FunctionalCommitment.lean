@@ -45,7 +45,7 @@ and generic group model bounds to this interface.
 
 @[expose] public section
 
-open OracleComp OracleSpec Interaction FunctionalCommitment
+open OracleComp OracleSpec Interactive Interaction FunctionalCommitment
 open scoped ENNReal
 
 namespace FunctionalCommitment
@@ -55,7 +55,7 @@ namespace FunctionalCommitment
 /-- Interpret a program over `unifSpec + emptySpec0` in `ProbComp`: coin queries pass through,
 and the empty specification has no queries. -/
 def coinsImpl : QueryImpl (unifSpec + emptySpec0) ProbComp :=
-  QueryImpl.ofLift unifSpec ProbComp + (fun t => PEmpty.elim t : QueryImpl emptySpec0 ProbComp)
+  QueryImpl.ofLift unifSpec ProbComp + (⟨fun t => PEmpty.elim t⟩ : QueryImpl emptySpec0 ProbComp)
 
 /-- Without a shared oracle, interpreting a program with `ambientImpl impl` from any state gives
 the program run on coins alone. -/
@@ -69,7 +69,7 @@ theorem run'_simulateQ_ambientImpl_emptySpec0 {σ α : Type}
     rcases t with t | t
     · simp only [ambientImpl, QueryImpl.ofLift_eq_id', add_apply_inl, simulateQ_bind,
         simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, QueryImpl.add_apply_inl,
-        PFunctor.Handler.liftTarget_apply, ofPFunctor_toPFunctor, QueryImpl.id'_apply, id_map,
+        QueryImpl.liftTarget_apply, QueryImpl.id'_apply, id_map,
         StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self, bind_pure_comp,
         bind_map_left, _root_.map_bind, coinsImpl]
       exact bind_congr fun u => ih u s
