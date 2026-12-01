@@ -45,7 +45,7 @@ form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`
 `completeness` states this over any `AdversaryModel` (`Security/Model.lean`), the interface that
 soundness shares, with `honest` choosing the honest prover from `(x, w)`.
 `Reduction.completeness` and `OracleReduction.completeness` plug in the classical model and the
-reduction's own prover.
+reduction's own prover. `completeness_mono` and its two specializations relax the error.
 
 ## References
 
@@ -81,6 +81,14 @@ def completeness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
   MeasurableSet {obs | J.honest obs} ∧
   ∀ stmt wit, input.rel stmt wit →
     1 - ε ≤ M.outcome stmt (honest stmt wit) {obs | J.honest obs}
+
+/-- Completeness with error `ε` implies completeness with any larger error. -/
+theorem completeness_mono {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+    {M : AdversaryModel S Obs} {input : PromiseRelation S} {output : PromiseRelation.Family Ctx T}
+    {J : OutputJudgement Obs output} {honest : ∀ stmt, input.Witness stmt → M.Adv stmt}
+    {ε ε' : ℝ≥0∞} (h : completeness M input output J honest ε) (hε : ε ≤ ε') :
+    completeness M input output J honest ε' :=
+  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
 
 /-- Completeness of a reduction `R` in the classical model, with error `ε`.
 
@@ -137,5 +145,39 @@ abbrev OracleReduction.completeness {ι σ : Type} {S : Type} {ambient : OracleS
   Interactive.completeness (R.verifier.classicalModel init impl challenges) input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => R.prover stmt.1 stmt.2 (witness stmt w)) ε
+
+/-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
+theorem Reduction.completeness_mono {ι σ : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
+    {R : Reduction ambient s S W T Out} {init : ProbComp σ}
+    {impl : QueryImpl ambient (StateT σ ProbComp)}
+    {challenges : QueryImpl (challengeSpec plainSig s) ProbComp}
+    {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
+    {readStatement : ∀ tr, Out tr → T tr.path}
+    {readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
+      obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t}
+    {witness : ∀ stmt, input.Witness stmt → W stmt} {ε ε' : ℝ≥0∞}
+    (h : R.completeness init impl challenges input output readStatement readWitness witness ε)
+    (hε : ε ≤ ε') :
+    R.completeness init impl challenges input output readStatement readWitness witness ε' :=
+  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
+
+/-- `OracleReduction.completeness` with error `ε` implies it with any larger error. -/
+theorem OracleReduction.completeness_mono {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle} {W : S × inputs.Data → Type}
+    {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
+    {R : OracleReduction ambient s S inputs W T outputs Out} {init : ProbComp σ}
+    {impl : QueryImpl ambient (StateT σ ProbComp)}
+    {challenges : QueryImpl (challengeSpec oracleSig s) ProbComp}
+    {input : PromiseRelation (S × inputs.Data)}
+    {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
+    {readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path}
+    {readWitness : ∀ obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs), ∀ t,
+      obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t}
+    {witness : ∀ stmt, input.Witness stmt → W stmt} {ε ε' : ℝ≥0∞}
+    (h : R.completeness init impl challenges input output readStatement readWitness witness ε)
+    (hε : ε ≤ ε') :
+    R.completeness init impl challenges input output readStatement readWitness witness ε' :=
+  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
 
 end Interactive

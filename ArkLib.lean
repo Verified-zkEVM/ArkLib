@@ -830,6 +830,7 @@ public import ArkLib.Interactive.Legacy.Security
 public import ArkLib.Interactive.Legacy.SpecAppend
 public import ArkLib.Interactive.Legacy.Verifier
 public import ArkLib.Interactive.LiftContext
+public import ArkLib.Interactive.Oracle.Accepts
 public import ArkLib.Interactive.Oracle.Cost
 public import ArkLib.Interactive.Oracle.LiftContext
 public import ArkLib.Interactive.Oracle.LoggedExecution
@@ -849,6 +850,7 @@ public import ArkLib.Interactive.Reduction
 public import ArkLib.Interactive.Sampler
 public import ArkLib.Interactive.Security.Agreement
 public import ArkLib.Interactive.Security.Completeness
+public import ArkLib.Interactive.Security.Composition.ChainCompleteness
 public import ArkLib.Interactive.Security.Composition.Completeness
 public import ArkLib.Interactive.Security.Composition.Experiment
 public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
@@ -869,6 +871,7 @@ public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.StateRestoration.KnowledgeSoundness
 public import ArkLib.Interactive.Signature
 public import ArkLib.Interactive.StageChain
+public import ArkLib.Interactive.StageChain.Composed
 public import ArkLib.Interactive.Transcript
 public import ArkLib.Interactive.Verifier
 public import ArkLib.NonInteractiveArgument.NARG
