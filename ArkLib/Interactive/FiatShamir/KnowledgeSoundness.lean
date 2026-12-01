@@ -250,22 +250,6 @@ private theorem marginal (input : PromiseRelation S) (D : Decoder)
     V.experiment_fiatShamir_outcome world adv.val]
   exact hm
 
-private def sendPayload (a : SRProver ambient S s Payload) :
-    AdaptiveProver World S compiled Out where
-  State := (p : Path s) × Out ⟨p, ()⟩
-  choose := (fun z => (z.1, z.2)) <$> a
-  prover _ z := pure ⟨z.1, pure z.2⟩
-
-omit [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-    [∀ q, SampleableType (challengeSpec plainSig s q)] in
-private theorem toSR_sendPayload (a : SRProver ambient S s Payload) : (sendPayload a).toSR = a := by
-  unfold AdaptiveProver.toSR AdaptiveProver.nargProgram sendPayload
-  rw [bind_map_left, _root_.map_bind]
-  conv_rhs => rw [← LawfulFunctor.id_map a, map_eq_pure_bind]
-  apply bind_congr
-  rintro ⟨stmt, p, out⟩
-  rfl
-
 /-- Adaptive Fiat–Shamir knowledge soundness with a fixed extractor is equivalent to SR knowledge
 soundness with its translation. The two judgements use the same decoded witness on acceptance.
 For a trace-only function `f`, take `E` to be `FiatShamir.deterministicExtractor f`.
@@ -283,14 +267,17 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (input : PromiseRelation S
   let : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
   constructor
   · intro h adv
-    let n := sendPayload (Out := Out) adv.val
+    let n := adv.val.toNARG (Out := Out) (fun _ _ => id)
     have hn : IsQueryBoundP n.nargProgram counts Q :=
-      (n.isQueryBoundP_toSR_iff counts Q).mp ((toSR_sendPayload adv.val).symm ▸ adv.property)
+      (SRProver.isQueryBoundP_toNARG_iff ..).mpr adv.property
     obtain ⟨_, _, bound⟩ := h ⟨n, hn⟩
     refine ⟨V.srExtractionInterface_marginal world counts Q _ _ E.toSR adv, le_rfl, ?_⟩
     have heq := bad_mass world V input D E n
-    dsimp only [n] at heq
-    rw [toSR_sendPayload] at heq
+    have roundTrip : n.toSR = adv.val := by
+      rw [AdaptiveProver.toSR, show n.nargProgram = _ from SRProver.nargProgram_toNARG ..,
+        Functor.map_map]
+      exact LawfulFunctor.id_map _
+    rw [roundTrip] at heq
     exact heq.ge.trans bound
   · intro h adv
     obtain ⟨_, _, bound⟩ := h

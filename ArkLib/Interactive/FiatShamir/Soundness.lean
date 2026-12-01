@@ -33,18 +33,18 @@ def AdaptiveProver.toSR (adv : AdaptiveProver World S (Protocol.narg (Path s)) O
     SRProver ambient S s (fun _ p => Out ⟨p, ()⟩) :=
   (fun z => ⟨z.1, z.2⟩) <$> adv.nargProgram
 
-/-- Choose the SR prover's statement, send its path, and return its statement-indexed payload. -/
-def SRProver.toNARG (adv : SRProver ambient S s Payload) :
-    AdaptiveProver World S (Protocol.narg (Path s))
-      (fun tr => (stmt : S) × Payload stmt tr.1) where
-  State := (stmt : S) × (path : Path s) × Payload stmt path
-  choose := (fun z => (z.1, z)) <$> adv
-  prover _ z := pure ⟨z.2.1, pure ⟨z.1, z.2.2⟩⟩
+/-- Choose the SR prover's statement, send its path, and pack its payload with a pure function. -/
+def SRProver.toNARG (adv : SRProver ambient S s Payload)
+    (pack : ∀ stmt p, Payload stmt p → Out ⟨p, ()⟩) :
+    AdaptiveProver World S (Protocol.narg (Path s)) Out where
+  State := (p : Path s) × Out ⟨p, ()⟩
+  choose := (fun z => (z.1, ⟨z.2.1, pack z.1 z.2.1 z.2.2⟩)) <$> adv
+  prover _ z := pure ⟨z.1, pure z.2⟩
 
 /-- The SR prover performs every query in the chooser. Its remaining two steps are pure. -/
-theorem SRProver.nargProgram_toNARG (adv : SRProver ambient S s Payload) :
-    adv.toNARG.nargProgram =
-      (fun z => (z.1, ⟨z.2.1, ⟨z.1, z.2.2⟩⟩)) <$> adv := by
+theorem SRProver.nargProgram_toNARG (adv : SRProver ambient S s Payload)
+    (pack : ∀ stmt p, Payload stmt p → Out ⟨p, ()⟩) :
+    (adv.toNARG pack).nargProgram = (fun z => (z.1, ⟨z.2.1, pack z.1 z.2.1 z.2.2⟩)) <$> adv := by
   unfold AdaptiveProver.nargProgram toNARG
   rw [bind_map_left]
   conv_rhs => rw [map_eq_pure_bind]
@@ -62,8 +62,9 @@ theorem AdaptiveProver.isQueryBoundP_toSR_iff
   isQueryBoundP_map_iff _ _ Q
 
 /-- Sending the SR path as the proof preserves the SR prover's budget. -/
-theorem SRProver.isQueryBoundP_toNARG_iff (adv : SRProver ambient S s Payload) :
-    IsQueryBoundP adv.toNARG.nargProgram counts Q ↔ IsQueryBoundP adv counts Q := by
+theorem SRProver.isQueryBoundP_toNARG_iff (adv : SRProver ambient S s Payload)
+    (pack : ∀ stmt p, Payload stmt p → Out ⟨p, ()⟩) :
+    IsQueryBoundP (adv.toNARG pack).nargProgram counts Q ↔ IsQueryBoundP adv counts Q := by
   rw [nargProgram_toNARG, isQueryBoundP_map_iff]
 
 variable {T : Path s → Type} (V : Verifier ambient s S T) {α : Type}
@@ -153,7 +154,9 @@ theorem Verifier.experiment_fiatShamir_toSR
 theorem Verifier.experiment_fiatShamir_toNARG (adv : SRProver ambient S s Payload)
     (f : S → (p : Path s) → Option (T p) → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.2) <$>
-      experiment ((world.prod (.cached _)).prod (.fresh _)) (V.fiatShamir.adaptiveRun adv.toNARG) =
+      experiment ((world.prod (.cached _)).prod (.fresh _))
+        (V.fiatShamir.adaptiveRun (adv.toNARG (Out := fun tr => (stmt : S) × Payload stmt tr.1)
+          (fun stmt _ out => ⟨stmt, out⟩))) =
     (fun obs => f obs.stmt obs.path obs.verdict) <$>
       experiment (world.prod (.cached _)) (srGame V adv) := by
   rw [map_nargGame V world _ (fun x p _ => f x p), ← experiment_map,
@@ -202,7 +205,9 @@ theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
     let Obs := Outcome plainSig (Protocol.narg (Path s))
       (fun tr => (stmt : S) × Payload stmt tr.1) (fun p => T (Protocol.narg.pathEquiv p))
     let : MeasurableSpace Obs := ⊤
-    have hn := hs _ ⟨adv.val.toNARG, (SRProver.isQueryBoundP_toNARG_iff ..).mpr adv.property⟩
+    let pack (stmt : S) (p : Path s) (out : Payload stmt p) : (x : S) × Payload x p := ⟨stmt, out⟩
+    have hn := hs _ ⟨adv.val.toNARG (Out := fun tr => (stmt : S) × Payload stmt tr.1) pack,
+      (SRProver.isQueryBoundP_toNARG_iff ..).mpr adv.property⟩
     refine Eq.trans_le ?_ hn
     apply Eq.symm
     dsimp only [Verifier.adaptiveModelOn, Verifier.srModel]

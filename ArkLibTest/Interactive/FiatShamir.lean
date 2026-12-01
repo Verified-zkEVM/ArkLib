@@ -104,9 +104,10 @@ run_cmd do
   let original := (fun obs => obs.verdict) <$> experiment keyedWorld
     (srGame reduction.verifier srAdversary)
   let compiled := (fun z => z.2.2.2) <$> experiment (keyedWorld.prod (.fresh _))
-    (reduction.verifier.fiatShamir.adaptiveRun srAdversary.toNARG)
+    (reduction.verifier.fiatShamir.adaptiveRun
+      (srAdversary.toNARG (Out := fun _ => Unit) (fun _ _ => id)))
   let roundTrip := (fun obs => obs.verdict) <$> experiment keyedWorld
-    (srGame reduction.verifier srAdversary.toNARG.toSR)
+    (srGame reduction.verifier (srAdversary.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)
   for game in [original, compiled, roundTrip] do
     let law := simulateQ FinRatPMF.finRatImpl game
     unless law.prob (some ()) == 1 / 2 && law.prob none == 1 / 2 do
@@ -160,7 +161,8 @@ run_cmd do
       compiledExtractor keyedAdversary)
   let roundTrip := experiment keyedWorld
     (srExtractionGame V (output := NARG.Verifier.proofOutput (Path protocol))
-      (fun _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR adv.toNARG.toSR)
+      (fun _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
+        (adv.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)
   let observe (p : Path protocol) (verdict : Option Unit) (w : Option (Bool × Bool)) :
       Bool × Bool × Option Unit × Option (Bool × Bool) :=
     (p.1, p.2.2.1, verdict, w)
