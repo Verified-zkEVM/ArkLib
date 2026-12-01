@@ -306,7 +306,8 @@ example (init : ProbComp Nat) (Q : ℕ) :
       (statement := fun obs : SROutcome counter Bool SecurityTests.coin
         (fun _ _ => Option Nat) (fun _ => Nat) => obs.verdict.getD 0)
       (witness := fun _ _ _ out => out) (readOut := fun _ _ _ _ => ())
-      hrbr (fun _ _ _ _ _ => trivial) (fun _ => trivial) (fun _ => le_rfl) coin_card
+      hrbr (fun _ _ w => w) (fun _ _ _ _ _ => trivial) (fun _ => trivial)
+      (fun _ => le_rfl) coin_card
 
 /-! ### A two-challenge protocol
 
@@ -428,6 +429,80 @@ example (init : ProbComp Nat) :
     twoVerifier.soundness ((StatefulOracle.mk _ init tick).prod (.ofStateless drawTwo))
       boolRelation twoOutput (2 • (1 / 4)) :=
   Verifier.soundness_of_rbrSoundness_uniform two_rbrSoundness (fun _ => le_rfl) two_card
+
+private local instance : DecidableEq (ChallengeNode plainSig twoChallenges) := by
+  rintro ⟨(_ | ⟨_, _ | ⟨_, tail⟩⟩), _⟩ ⟨(_ | ⟨_, _ | ⟨_, other⟩⟩), _⟩
+  · exact isTrue rfl
+  · exact isFalse (by intro h; cases h)
+  · exact other.elim
+  · exact isFalse (by intro h; cases h)
+  · exact isTrue rfl
+  · exact other.elim
+  · exact tail.elim
+  · exact tail.elim
+  · exact tail.elim
+
+private local instance (c : ChallengeNode plainSig twoChallenges) :
+    SampleableType (challengeSpec plainSig twoChallenges c) :=
+  match c with
+  | ⟨.inl _, _⟩ => inferInstanceAs (SampleableType (Fin 4))
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (SampleableType (Fin 4))
+  | ⟨.inr ⟨_, .inr ⟨_, tail⟩⟩, _⟩ => tail.elim
+
+private theorem drawTwo_eq_uniform :
+    drawTwo = challengeQueryImpl plainSig twoChallenges := by
+  apply QueryImpl.ext
+  rintro ⟨(_ | ⟨_, _ | ⟨_, tail⟩⟩), _⟩
+  · rfl
+  · rfl
+  · exact tail.elim
+
+private abbrev TwoSR := unifSpec + (counter + keyedChallengeSpec Bool twoChallenges)
+
+private def secondChallenge : ChallengeNode plainSig twoChallenges :=
+  ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
+
+/-- Query the second challenge and submit the path for completion. -/
+private def querySecond : SRProver counter Bool twoChallenges (fun _ _ => Fin 4) := do
+  let answer ← liftM (TwoSR.query (.inr (.inr (false, secondChallenge))))
+  return ⟨false, ⟨(), (), ()⟩, answer⟩
+
+private def twoCounts : TwoSR.Domain → Prop
+  | .inr (.inr _) => True
+  | _ => False
+
+private instance : DecidablePred twoCounts
+  | .inl _ | .inr (.inl _) => isFalse id
+  | .inr (.inr _) => isTrue trivial
+
+/-- The prover spends one query and leaves the first challenge to completion. -/
+private theorem querySecond_budget : IsQueryBoundP querySecond twoCounts 1 := by
+  unfold querySecond
+  rw [isQueryBoundP_query_bind_iff]
+  refine ⟨Or.inr Nat.one_pos, fun u => ?_⟩
+  apply isQueryBoundP_pure
+
+private theorem two_srSoundness (init : ProbComp Nat) :
+    twoVerifier.srSoundness (StatefulOracle.mk _ init tick) twoCounts boolRelation twoOutput
+      1 (3 / 4) := by
+  have hrbr := two_rbrSoundness
+  rw [drawTwo_eq_uniform] at hrbr
+  convert Verifier.srSoundness_of_rbrSoundness_uniform (world := ⟨_, init, tick⟩)
+    (counts := twoCounts) (Q := 1) (k := 2) hrbr (fun _ => trivial)
+    (fun _ => le_rfl) two_card using 1
+  norm_num [div_eq_mul_inv]
+
+/-- The SR bound for the out-of-order prover is `3 / 4`. -/
+example (init : ProbComp Nat) :
+    letI : MeasurableSpace Bool := ⊤
+    letI : MeasurableSpace (SROutcome counter Bool twoChallenges (fun _ _ => Fin 4)
+      (fun _ => Nat)) := ⊤
+    (twoVerifier.srModel (StatefulOracle.mk _ init tick) twoCounts
+        (Out := fun _ _ => Fin 4) 1).outcome
+        ⟨querySecond, querySecond_budget⟩
+        {z | boolRelation.admissible z.1 ∧ ¬ boolRelation.language z.1 ∧
+          ∃ t, z.2.verdict = some t ∧ (twoOutput z.2.path).language t} ≤ 3 / 4 :=
+  two_srSoundness init (fun _ _ => Fin 4) ⟨querySecond, querySecond_budget⟩
 
 -- Disposition S1/S2: the path bound recovers arbitrary finite rank-indexed sums.
 example {P : PFunctor.{1, 0}} {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}

@@ -81,42 +81,30 @@ private theorem charge_inlineWorld_le (world : StatefulOracle ambient)
       PFunctor.FreeM.Path.charge (keyedCost (keyed := keyed) error).queryCost _ p ≤
         PFunctor.FreeM.Path.charge
           (worldKeyedCost (ambient := ambient) (keyed := keyed) error).queryCost _ q := by
-  induction program using OracleComp.inductionOn generalizing st with
-  | pure a =>
-    change PFunctor.FreeM.Path (pure (a, st) : OracleComp (unifSpec + keyed) _) at p
-    cases p
-    exact ⟨⟨⟩, le_rfl⟩
-  | query_bind t k ih =>
-    generalize h : inlineWorld world (liftM ((unifSpec + (ambient + keyed)).query t) >>= k)
-      st = program at p ⊢
-    rw [inlineWorld_bind] at h
-    subst program
-    let first := inlineWorld (keyed := keyed) world
-      (liftM ((unifSpec + (ambient + keyed)).query t)) st
-    let next := fun v : (unifSpec + (ambient + keyed)) t × world.State =>
-      inlineWorld world (k v.1) v.2
-    have hcharge := PFunctor.FreeM.Path.charge_splitBind
-      (c := (keyedCost (keyed := keyed) error).queryCost) first next p
-    generalize PFunctor.FreeM.Path.splitBind first next p = ps at hcharge
-    obtain ⟨p₁, p₂⟩ := ps
-    have hstep : WorstCaseCostBound first (keyedCost error)
-        ((worldKeyedCost (ambient := ambient) (keyed := keyed) error).queryCost t) := by
-      simp only [first, inlineWorld, simulateQ_spec_query]
-      rcases t with n | w | t
-      · change WorstCaseCostBound
-          ((fun u : Fin (n + 1) => (u, st)) <$> liftM ((unifSpec + keyed).query (.inl n)))
-          (keyedCost error) 0
-        exact (worstCaseCostBound_map_iff _ _ _ _).mpr
-          (worstCaseCostBound_query (.inl n) (keyedCost error))
-      · exact cost_bound_liftCoins ((world.impl w).run st) error
-      · change WorstCaseCostBound
-          ((fun u : keyed t => (u, st)) <$> liftM ((unifSpec + keyed).query (.inr t)))
-          (keyedCost error) (error t)
-        exact (worstCaseCostBound_map_iff _ _ _ _).mpr
-          (worstCaseCostBound_query (.inr t) (keyedCost error))
-    let v := PFunctor.FreeM.output _ p₁
-    obtain ⟨q₂, htail⟩ := ih v.1 v.2 p₂
-    exact ⟨⟨v.1, q₂⟩, hcharge.trans_le (add_le_add (hstep p₁) htail)⟩
+  let c := (worldKeyedCost (ambient := ambient) (keyed := keyed) error).queryCost
+  let d := (keyedCost (keyed := keyed) error).queryCost
+  have hstep (t : (unifSpec + (ambient + keyed)).Domain) (state : world.State) :
+      WorstCaseCostBound (((inlineWorldImpl world) t).run state) (keyedCost error) (c t) := by
+    rcases t with n | w | t
+    · change WorstCaseCostBound
+        ((fun u : Fin (n + 1) => (u, state)) <$> liftM ((unifSpec + keyed).query (.inl n)))
+        (keyedCost error) 0
+      exact (worstCaseCostBound_map_iff _ _ _ _).mpr
+        (worstCaseCostBound_query (.inl n) (keyedCost error))
+    · exact cost_bound_liftCoins ((world.impl w).run state) error
+    · change WorstCaseCostBound
+        ((fun u : keyed t => (u, state)) <$> liftM ((unifSpec + keyed).query (.inr t)))
+        (keyedCost error) (error t)
+      exact (worstCaseCostBound_map_iff _ _ _ _).mpr
+        (worstCaseCostBound_query (.inr t) (keyedCost error))
+  obtain ⟨q, _, hq⟩ := PFunctor.FreeM.Path.exists_run_liftM_amortized
+    ((inlineWorldImpl world).toHandler) (fun _ => (0 : ℝ≥0∞)) (c := c) (d := d)
+    (fun t state path => by
+      rw [add_zero, zero_add]
+      exact hstep t state path)
+    program st p
+  rw [add_zero, zero_add] at hq
+  exact ⟨q, hq⟩
 
 private theorem run_inlineWorld (world : StatefulOracle ambient) (oracle : StatefulOracle keyed)
     (program : OracleComp (unifSpec + (ambient + keyed)) α)

@@ -157,8 +157,8 @@ theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec s S T)
   have hit := cache_hits_of_mem_support_keyed_run world stmt p state hr
   dsimp only
   erw [StatefulOracle.runStage_bind]
-  erw [world.runStage_complete, complete_cached stmt tr _ hit, LawfulApplicative.map_pure,
-    LawfulMonad.pure_bind]
+  erw [world.runStage_complete (.cached _), complete_cached stmt tr _ hit,
+    LawfulApplicative.map_pure, LawfulMonad.pure_bind]
   erw [keyRunByStatement_bind, keyRunByStatement_verifierWithCoins]
   simp only [keyRunByStatement_pure, _root_.map_bind, LawfulApplicative.map_pure]
   rfl

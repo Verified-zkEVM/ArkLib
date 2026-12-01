@@ -64,23 +64,23 @@ theorem OracleComp.IsQueryBoundP.worstCaseCostBound {ι α : Type} {spec : Oracl
     {Q : ℕ} (bounded : IsQueryBoundP program counts Q) {weight : ι → ENNReal} {cap : ENNReal}
     (hweight : ∀ q, weight q ≤ if counts q then cap else 0) :
     WorstCaseCostBound program ⟨weight⟩ (Q * cap) := by
-  induction program using OracleComp.inductionOn generalizing Q with
-  | pure value => simp
-  | query_bind key next ih =>
-    rw [isQueryBoundP_query_bind_iff] at bounded
-    apply (worstCaseCostBound_query_bind_iff _ _ _ _).mpr
-    intro answer result supported
-    have htail := (worstCaseCostBound_iff_support_bound ..).mp
-      (ih answer (bounded.2 answer)) result supported
-    refine (add_le_add (hweight key) htail).trans ?_
-    by_cases hk : counts key
-    · have hQ : Q = (Q - 1) + 1 := by
-        have := bounded.1.resolve_left (not_not_intro hk)
-        omega
-      simp only [hk, ite_true]
-      conv_rhs => rw [hQ]
-      rw [Nat.cast_add, Nat.cast_one, add_mul, one_mul, add_comm]
-    · simp [hk]
+  let scale : ℕ →+o ENNReal :=
+    { toFun := fun n => n * cap
+      map_zero' := by simp
+      map_add' := by
+        intro a b
+        simp [Nat.cast_add, add_mul]
+      monotone' := by
+        intro a b hab
+        exact mul_le_mul_left (Nat.cast_le.mpr hab) cap }
+  have scaled := ((isQueryBoundP_iff_isChargeBound counts program Q).mp bounded).map scale
+  have weighted := scaled.mono_charge (c' := weight) fun q => by
+    change weight q ≤ ((if counts q then 1 else 0 : ℕ) : ENNReal) * cap
+    by_cases h : counts q <;> simpa [h] using hweight q
+  intro path
+  have h := PFunctor.FreeM.Path.charge_le_of_isChargeBound weighted path
+  rw [map_zero, zero_add] at h
+  exact h
 
 namespace Interactive.StateRestoration
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle

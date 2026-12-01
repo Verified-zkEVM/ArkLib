@@ -204,7 +204,7 @@ theorem complete_cache_hits {S : Type} {s : Protocol} [DecidableEq S]
     completeWith_entries_of_some s path _ z.1 hp
 
 /-- Completion uses only the challenge oracle and preserves the world state. -/
-theorem StatefulOracle.runStage_completeWithOracle {ι S : Type} {s : Protocol}
+theorem StatefulOracle.runStage_complete {ι S : Type} {s : Protocol}
     {ambient : OracleSpec ι} (world : StatefulOracle ambient)
     (challenges : StatefulOracle (keyedChallengeSpec S s))
     (stmt : S) (path : Path s)
@@ -240,16 +240,6 @@ theorem complete_cached (stmt : S) (tr : Transcript plainSig s)
   simpa only [id_eq, LawfulFunctor.id_map] using
     replayChallenges_keyed (spec := keyedChallengeSpec S s) tr cache (fun q => (stmt, q))
       (fun _ => id) (fun e he => ⟨e.2, hit e he, rfl⟩)
-
-/-- Completion in the full experiment performs the same cache reads and preserves the world. -/
-theorem StatefulOracle.runStage_complete {ι : Type} {ambient : OracleSpec ι}
-    (world : StatefulOracle ambient) (stmt : S) (path : Path s)
-    (state : world.State × (keyedChallengeSpec S s).QueryCache) :
-    ((world.prod (.cached _)).runStage
-      (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run state =
-      (fun z => (z.1, state.1, z.2)) <$>
-        (simulateQ (keyedChallengeSpec S s).randomOracle (complete stmt path)).run state.2 :=
-  world.runStage_completeWithOracle (.cached _) stmt path state
 
 end Cache
 

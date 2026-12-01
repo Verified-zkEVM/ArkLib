@@ -133,8 +133,10 @@ theorem complete_of_mem_support_logged_prover {Out : S → Path s → Type}
       (log.mem_of_lookup?_eq_some key answer h)
   have replay := QueryCache.simulateQ_toPartialImpl_mono extendsLog
     (complete z.1.1.1 z.1.1.2.1) covered
-  rw [world.runStage_complete, QueryImpl.run_simulateQ_withCaching_eq_pure_of_toPartialImpl
-    uniformSampleImpl _ replay, LawfulApplicative.map_pure]
+  erw [world.runStage_complete (.cached _),
+    QueryImpl.run_simulateQ_withCaching_eq_pure_of_toPartialImpl
+      uniformSampleImpl _ replay, LawfulApplicative.map_pure]
+  rfl
 
 /-- Suppose the prover logged every challenge and answer in a view on its chosen path.
 Completion returns this view and preserves the final state of the prover stage. -/
@@ -157,7 +159,7 @@ theorem complete_of_challengeEntries_mem_log {Out : S → Path s → Type}
   change tr.path = path at hpath
   subst path
   dsimp only at covered ⊢
-  rw [world.runStage_complete, complete_cached stmt tr finalState.2
+  erw [world.runStage_complete (.cached _), complete_cached stmt tr finalState.2
     (fun e he => world.cache_eq_some_of_mem_challengeLog prover state hz (covered e he))]
   exact LawfulApplicative.map_pure _ _
 

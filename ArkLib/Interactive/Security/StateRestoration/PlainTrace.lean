@@ -71,7 +71,7 @@ theorem srGame_cache_hits_and_verdict [DecidableEq S] [DecidableEq (ChallengeNod
   obtain ⟨⟨⟨⟨stmt, path, out⟩, log⟩, st⟩, _, hz⟩ := hz
   erw [StatefulOracle.runStage_bind, mem_support_bind_iff] at hz
   obtain ⟨completed, hc, hz⟩ := hz
-  have frame := world.runStage_completeWithOracle
+  have frame := world.runStage_complete
     (⟨(keyedChallengeSpec S s).QueryCache, pure ∅, so.withCaching⟩ :
       StatefulOracle (keyedChallengeSpec S s)) stmt path st
   erw [frame, _root_.support_map] at hc
