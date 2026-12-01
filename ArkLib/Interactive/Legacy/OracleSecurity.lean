@@ -136,12 +136,13 @@ theorem oracleCompleteness_iff (init : ProbComp σ) (impl : QueryImpl oSpec (Sta
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-    Interactive.completeness ((embedOracleVerifier R.verifier).classicalModel init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-        (legacyRel relIn) ((legacyRel relOut).const _)
+    Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
         (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2))
-        (fun stmt wit => embedOracleProver R.prover stmt.1 stmt.2 wit) ε ↔
+        (fun stmt wit => 𝒟[experiment init impl
+          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
+          ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
+            (embedOracleProver R.prover stmt.1 stmt.2 wit))]) ε ↔
       R.completeness init impl relIn relOut ε := by
   refine Iff.trans ?_ (completeness_iff init impl R.toReduction relIn relOut ε)
   let : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
@@ -149,14 +150,13 @@ theorem oracleCompleteness_iff (init : ProbComp σ) (impl : QueryImpl oSpec (Sta
   let : MeasurableSpace (Outcome plainSig (protocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
   have hout : ∀ (stmt : StmtIn × (∀ i, OStmtIn i)) (wit : WitIn),
-      ((embedOracleVerifier R.verifier).classicalModel init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)).outcome stmt
-          (embedOracleProver R.prover stmt.1 stmt.2 wit)
+      𝒟[experiment init impl (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
+        ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
+          (embedOracleProver R.prover stmt.1 stmt.2 wit))]
         {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2)).honest obs} =
-      ((embedVerifier R.verifier.toVerifier).classicalModel init impl
-          (plainChallengeImpl ProtocolSpec.challengeQueryImpl)).outcome stmt
-          (embedProver R.prover stmt wit)
+      𝒟[experiment init impl (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+        ((embedVerifier R.verifier.toVerifier).run stmt (embedProver R.prover stmt wit))]
         {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2)).honest obs} := by
     intro stmt wit
@@ -191,6 +191,7 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (init : 
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : ℝ≥0) :
     (∀ Out : Transcript oracleSig (oracleProtocol pSpec) → Type,
+      letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
       letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec) Out
         (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
       Interactive.soundness ((embedOracleVerifier V).classicalModel (Out := Out) init impl
@@ -198,6 +199,10 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (init : 
         (legacyLang langIn) ((legacyLang langOut).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
       V.soundness init impl langIn langOut ε := by
+  change (embedOracleVerifier V).soundness init impl
+    (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
+    (legacyLang langIn) ((legacyLang langOut).const _) ε ↔ _
+  rw [Interactive.OracleVerifier.soundness_iff]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     have h' := h (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) stmt trivial
@@ -219,8 +224,9 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (init : 
   · intro h Out stmt _ hstmt adv
     refine le_of_eq_of_le (evalDist_experiment_embedOracleVerifier_run init impl _ V stmt.1
       stmt.2 adv _) ?_
-    exact ((soundness_iff init impl V.toVerifier langIn langOut ε).mpr h)
-      (fun tr => Out (toOraclePath 0 n (Nat.zero_add n) tr)) stmt trivial hstmt
+    have hs := (soundness_iff init impl V.toVerifier langIn langOut ε).mpr h
+    rw [Interactive.Verifier.soundness_iff] at hs
+    exact hs (fun tr => Out (toOraclePath 0 n (Nat.zero_add n) tr)) stmt trivial hstmt
       (toPlainFrom .focal 0 n (Nat.zero_add n) adv)
 
 end Soundness

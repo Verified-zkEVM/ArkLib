@@ -256,6 +256,7 @@ theorem oracleKnowledgeSoundnessWith_iff (init : ProbComp σ)
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
     (E : _root_.Extractor.Straightline oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec)
     (ε : ℝ≥0) :
+    letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
     letI : MeasurableSpace WitIn := ⊤
@@ -267,10 +268,13 @@ theorem oracleKnowledgeSoundnessWith_iff (init : ProbComp σ)
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2))
         (liftOracleExtractor E) ε ↔
       V.knowledgeSoundnessWith init impl relIn relOut E ε := by
+  let : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
   let : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
   let : MeasurableSpace WitIn := ⊤
   have hW : ∀ s : Set WitIn, MeasurableSet s := fun _ => MeasurableSpace.measurableSet_top
+  simp only [Interactive.OracleVerifier.classicalStraightLine,
+    Interactive.OracleVerifier.classicalModel, knowledgeSoundnessWith_ofFamily_iff]
   constructor
   · intro h Aux stmt aux P
     dsimp only
@@ -278,12 +282,12 @@ theorem oracleKnowledgeSoundnessWith_iff (init : ProbComp σ)
     exact le_of_eq_of_le (prEvent_legacy_oracleKnowledge init impl V E relIn relOut stmt.1 stmt.2
         aux P (embedOracleProver P stmt.1 stmt.2 aux)
         (toPlainFrom_embedOracleProver P stmt.1 stmt.2 aux) hW)
-      (h stmt trivial (embedOracleProver P stmt.1 stmt.2 aux)).2.2
-  · intro h stmt _ adv
+      ((h stmt (embedOracleProver P stmt.1 stmt.2 aux)).2.2 trivial)
+  · intro h stmt adv
     have hm := Interactive.OracleVerifier.classicalStraightLine_marginal (fun _ => WitIn)
       (embedOracleVerifier V) init impl (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun _ o => o.2) (liftOracleExtractor E) stmt adv
-    refine ⟨hm, le_rfl, ?_⟩
+    refine ⟨hm, le_rfl, fun _ => ?_⟩
     have h' := h PUnit stmt ⟨⟩ (translate (toPlainFrom .focal 0 n (Nat.zero_add n) adv))
     dsimp only at h'
     rw [legacy_exec_run] at h'
@@ -302,6 +306,7 @@ theorem oracleKnowledgeSoundness_iff (init : ProbComp σ)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0) :
+    letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
     letI : MeasurableSpace WitIn := ⊤
@@ -345,7 +350,8 @@ theorem knowledgeSoundness_cast (e : s' = s) (V : OracleVerifier ambient s' S (f
     (draw : QueryImpl (challengeSpec oracleSig s') ProbComp)
     (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
     (ε : ℝ≥0∞) :
-    (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
+    (letI : MeasurableSpace (S × (∀ i, A i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     letI : MeasurableSpace WIn := ⊤
     knowledgeSoundness ((e ▸ V).classicalModel init impl (e ▸ draw))
@@ -353,7 +359,8 @@ theorem knowledgeSoundness_cast (e : s' = s) (V : OracleVerifier ambient s' S (f
       ((e ▸ V).classicalStraightLine (fun _ => WIn) init impl (e ▸ draw)
         (fun _ (o : (T × (∀ j, B j)) × WOut) => o.2))
       ε) ↔
-    (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
+    (letI : MeasurableSpace (S × (∀ i, A i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     letI : MeasurableSpace WIn := ⊤
     knowledgeSoundness (V.classicalModel init impl draw)
@@ -374,14 +381,14 @@ theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ =
     (ε : ℝ≥0∞) :
     (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
-    completeness ((e ▸ V).classicalModel init impl (e ▸ draw))
-      (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s relOut)
-      (fun stmt wit => e ▸ honest stmt wit) ε) ↔
+    completeness (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s relOut)
+      (fun stmt wit => 𝒟[experiment init impl (e ▸ draw)
+        ((e ▸ V).run stmt.1 stmt.2 (e ▸ honest stmt wit))]) ε) ↔
     (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
-    completeness (V.classicalModel init impl draw)
-      (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s' relOut)
-        honest ε) := by
+    completeness (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s' relOut)
+      (fun stmt wit => 𝒟[experiment init impl draw
+        (V.run stmt.1 stmt.2 (honest stmt wit))]) ε) := by
   subst e; exact Iff.rfl
 
 end TreeTransport

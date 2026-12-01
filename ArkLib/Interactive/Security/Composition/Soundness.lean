@@ -921,7 +921,7 @@ prefix decision without ambient queries (`Verifier.append_soundness_of_standalon
 stateless ambient implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁`
 bounds the standalone prefix run accepting a true intermediate statement, `δ` bounds it
 accepting an inadmissible one, and every suffix verifier is sound with error `ε₂` from every
-ambient state. -/
+ambient state. The suffix models use the discrete measurable space on intermediate statements. -/
 theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {S : Type} {T U : Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
@@ -940,6 +940,7 @@ theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s
       (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+      letI : MeasurableSpace T := ⊤
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
       Interactive.soundness ((V₂ p).classicalModel (Out := Out) (pure state) impl
         ⟨suffixDraw plainSig s₁ s₂ challenges p⟩) middle (output.const Unit)
@@ -982,13 +983,13 @@ theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s
       simp
     | some t =>
       rw [Verifier.onAccept_run_some]
-      have h := hsuffix tr₁.path state
-        (fun tail => Out (Transcript.append s₁ s₂ tr₁ tail)) t (hadm t rfl)
-        (fun hl => hnot ⟨t, rfl, hl⟩) next
+      let : MeasurableSpace T := ⊤
       let : MeasurableSpace (Outcome plainSig (s₂ tr₁.path)
         (fun tail => Out (Transcript.append s₁ s₂ tr₁ tail)) (fun _ => U)) := ⊤
-      rw [prEvent_eq_evalDist _ _ (measurable_from_top)]
-      exact h
+      have h := hsuffix tr₁.path state (fun tail => Out (Transcript.append s₁ s₂ tr₁ tail))
+      rw [Verifier.classicalModel, soundness_ofFamily_iff] at h
+      rw [prEvent_eq_evalDist _ _ measurable_from_top]
+      exact h t (hadm t rfl) (fun hl => hnot ⟨t, rfl, hl⟩) next
 
 /-- Composition soundness from standalone suffix soundness, when taking the prefix decision at
 the boundary leaves the law of the whole observation unchanged. -/
@@ -1009,6 +1010,7 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {s₁ : Protocol}
       (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+      letI : MeasurableSpace T := ⊤
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
       Interactive.soundness ((V₂ p).classicalModel (Out := Out) (pure state) impl
         ⟨suffixDraw plainSig s₁ s₂ challenges p⟩) middle (output.const Unit)
@@ -1036,6 +1038,7 @@ theorem Verifier.append_soundness_of_standalone_of_pure {s₁ : Protocol}
       (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+      letI : MeasurableSpace T := ⊤
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
       Interactive.soundness ((V₂ p).classicalModel (Out := Out) (pure state) impl
         ⟨suffixDraw plainSig s₁ s₂ challenges p⟩) middle (output.const Unit)
@@ -1064,6 +1067,7 @@ theorem Verifier.append_soundness_of_standalone_of_stateless {s₁ : Protocol}
       ⟨prefixDraw plainSig s₁ s₂ challenges⟩ (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+      letI : MeasurableSpace T := ⊤
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
       Interactive.soundness ((V₂ p).classicalModel (Out := Out) (pure state)
         (g.liftTarget (StateT σ ProbComp))
@@ -1119,6 +1123,7 @@ theorem Verifier.append_soundness_of_soundness {s₁ : Protocol} {s₂ : Path s�
       ⟨suffixDraw plainSig s₁ s₂ challenges p⟩ middle (output.const (Path (s₂ p))) ε₂) :
     (V₁.append V₂).soundness init impl challenges input
       (output.const (Path (s₁.append s₂))) (ε₁ + δ + ε₂) := by
+  rw [Verifier.soundness_iff] at hprefix ⊢
   intro Out stmt hadm hfalse prover
   have hstandalone := Verifier.append_soundness_of_standalone V₁ V₂ init impl challenges middle
     output stmt prover ε₁ δ ε₂ (hreorder stmt hadm hfalse Out prover) (by
@@ -1128,7 +1133,12 @@ theorem Verifier.append_soundness_of_soundness {s₁ : Protocol} {s₂ : Path s�
         (fun _ => T)) := ⊤
       rw [prEvent_eq_evalDist _ _ measurable_from_top]
       exact h)
-    (hadmissible stmt hadm hfalse _ _) (fun p state Out' => hsuffix p state Out')
+    (hadmissible stmt hadm hfalse _ _) (by
+      intro p state Out'
+      let : MeasurableSpace T := ⊤
+      let : MeasurableSpace (Outcome plainSig (s₂ p) Out' (fun _ => U)) := ⊤
+      rw [Verifier.classicalModel, soundness_ofFamily_iff]
+      exact (Verifier.soundness_iff _ _ _ _ _ _ _).mp (hsuffix p state) Out')
   let : MeasurableSpace (Outcome plainSig (s₁.append s₂) Out (fun _ => U)) := ⊤
   rw [prEvent_eq_evalDist _ _ measurable_from_top] at hstandalone
   exact hstandalone

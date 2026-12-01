@@ -48,6 +48,7 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
       letI : MeasurableSpace (Outcome oracleSig (protocol R deg n) Out
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
+      letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
       soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init impl
           (challengeQueryImpl oracleSig (protocol R deg n)))
         (legacyLang (Spec.relationRound R n deg D 0).language)
@@ -55,6 +56,7 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
+  let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
   rw [challengeQueryImpl_eq_legacy]
   intro Out
@@ -123,6 +125,7 @@ theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
       letI : MeasurableSpace (Outcome oracleSig (protocol R deg n) Out
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
+      letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
       soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init impl
           (challengeQueryImpl oracleSig (protocol R deg n)))
         (legacyLang (Spec.relationRound R n deg D 0).language)

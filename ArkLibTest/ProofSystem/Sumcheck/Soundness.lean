@@ -96,8 +96,10 @@ theorem oneRound_soundness {Out : Transcript oracleSig (protocol R deg 1) → Ty
       (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   let : MeasurableSpace (Outcome oracleSig (protocol R deg 1) Out
       (fun _ => Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
-  have h := verifier_soundness_rounds_of_legacy R deg 1 D amb init impl Out (stmt, oStmt) trivial
-    (by simpa only [legacyLang_language] using hfalse) P
+  let : MeasurableSpace (Spec.StatementRound R 1 0 × ∀ i, Spec.OracleStatement R 1 deg i) := ⊤
+  have hs := verifier_soundness_rounds_of_legacy R deg 1 D amb init impl Out
+  rw [Interactive.OracleVerifier.classicalModel, soundness_ofFamily_iff] at hs
+  have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse) P
   rw [Nat.cast_one, one_mul] at h
   rw [← soundnessEvent_eq]
   exact h

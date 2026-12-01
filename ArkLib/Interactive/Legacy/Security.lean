@@ -325,6 +325,7 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (init : ProbCo
     (embedVerifier V).soundness init impl (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
         (legacyLang langIn) ((legacyLang langOut).const _) ε ↔
       V.soundness init impl langIn langOut ε := by
+  rw [Interactive.Verifier.soundness_iff]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     have h' := h (fun _ => StmtOut × WitOut) stmt trivial
@@ -356,7 +357,6 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (init : ProbCo
       rw [experiment_map, evalDist_map _ measurable_from_top,
         Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top,
         setOf_accept_eq langOut (fun _ _ => ((t₀, ⟨⟩) : StmtOut × PUnit))]
-      rfl
 
 end Soundness
 
@@ -565,6 +565,7 @@ theorem knowledgeSoundnessWith_iff (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (ε : ℝ≥0) :
+    letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace
       (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
     letI : MeasurableSpace WitIn := ⊤
@@ -576,18 +577,23 @@ theorem knowledgeSoundnessWith_iff (init : ProbComp σ)
           (plainChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2))
         (liftExtractor E) ε ↔
       V.knowledgeSoundnessWith init impl relIn relOut E ε := by
+  let : MeasurableSpace StmtIn := ⊤
   let : MeasurableSpace
     (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
   let : MeasurableSpace WitIn := ⊤
   have hW : ∀ s : Set WitIn, MeasurableSet s := fun _ => MeasurableSpace.measurableSet_top
+  simp only [classicalStraightLine, Interactive.Verifier.classicalModel,
+    knowledgeSoundnessWith_ofFamily_iff]
   constructor
   · intro h Aux stmt aux P
     dsimp only
     rw [legacy_exec_run]
     exact le_of_eq_of_le (prEvent_legacy_knowledge init impl V E relIn relOut stmt aux P hW)
-      (h stmt trivial (embedProver P stmt aux)).2.2
-  · intro h stmt _ adv
-    refine ⟨classicalStraightLine_marginal _ _ _ _ _ _ _ stmt adv, le_rfl, ?_⟩
+      ((h stmt (embedProver P stmt aux)).2.2 trivial)
+  · intro h stmt adv
+    refine ⟨classicalStraightLine_marginal (fun _ => WitIn) (embedVerifier V) init impl
+      (plainChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2)
+      (liftExtractor E) stmt adv, le_rfl, fun _ => ?_⟩
     have h' := h PUnit stmt ⟨⟩ (translate adv)
     dsimp only at h'
     rw [legacy_exec_run] at h'
@@ -602,6 +608,7 @@ and error. Extractors correspond by decoding transcripts (`liftExtractor`, `lowe
 theorem knowledgeSoundness_iff (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
+    letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace
       (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
     letI : MeasurableSpace WitIn := ⊤

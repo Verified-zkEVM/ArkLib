@@ -30,37 +30,31 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 
 ## From the paper to the Lean definition
 
-* **The extractor.** `E : I.Ext` for an `ExtractionInterface` `I` (`Security/Extractor.lean`).
-  The interface fixes what an extractor may see, such as the transcript and the query logs, and
-  gives the joint distribution `I.experiment E stmt adv` of the run's outcome and the
-  extractor's result, an `Option` witness.
-* **Inputs.** Every admissible input `stmt`, true or false. Admissibility is the input promise
-  of `Security/Soundness.lean`.
-* **Same run.** `(I.experiment E stmt adv).map Prod.fst = M.outcome stmt adv`. The run inside
-  the extraction experiment has the same distribution as the run alone. Without this an
-  extractor could lose the accepting runs it cannot explain.
-* **Cost.** `I.cost E stmt adv ≤ budget`. The cost counts the extractor's calls back into the
-  prover, not its running time. A straight-line extractor never reruns the prover and has cost
-  `0`, the default budget.
-* **The event.** `J.valid z.1 ∧ ∀ wit ∈ z.2, ¬ input.rel stmt wit`. The verifier accepts with
-  a valid output (`OutputJudgement.valid`) and the extractor returns `none` or a wrong witness.
-  A rejected run is never in the event.
-* **The bound.** The event has probability at most `ε`, as an outer measure for a general model.
-  The book's error `κ(x)` may depend on the input; here one `ε` bounds every admissible input.
+* **The extractor.** An `ExtractionInterface` `I` specifies what the extractor may see, such as
+  the transcript and query logs. For `E : I.Ext`, `I.experiment E adv` gives the joint law of
+  the statement chosen by the adversary, the run's outcome, and the optional extracted witness.
+* **Same run.** The extraction experiment's marginal on the statement and outcome equals
+  `M.outcome adv`. This condition prevents an extractor from dropping accepting runs when it
+  cannot find a valid witness.
+* **Cost.** The extractor may rerun the adversary up to `budget` times in expectation. A
+  straight-line extractor has cost `0`, the default budget.
+* **The bad event.** The adversary chooses an admissible statement, the verifier accepts with
+  a valid output (`OutputJudgement.valid`), and the extractor returns `none` or a wrong witness.
+  The outer measure of this event is at most `ε`.
 
-The quantifier order matches the book: `knowledgeSoundness` asks for one extractor, and
-`knowledgeSoundnessWith` states the conditions for every admissible input and adversary.
+The definitions are adaptive. `knowledgeSoundness` chooses one extractor before the adversary,
+and `knowledgeSoundnessWith` requires all three conditions for every adversary. The constructors
+`AdversaryModel.ofFamily` and `ExtractionInterface.ofFamily` give the fixed-statement case.
+`knowledgeSoundnessWith_ofFamily_iff` recovers the per-statement bound from those constructors.
 
-## What the classical interfaces do not bound
+## Running time of classical extractors
 
-The book's definitions also bound the extractor's running time `et`. The classical interfaces
-here do not. `Extractor.StraightLine` is any function, possibly noncomputable, and
-`classicalStraightLine` gives every extractor cost `0`. Such an extractor can ignore the
-transcript and return a valid input witness whenever one exists. On a false input it then
-always fails, and the event becomes the soundness event. With these interfaces, knowledge
-soundness is therefore a soundness bound with a fixed extractor, not a claim of efficient
-extraction. The legacy layer has the same collapse, which `Verifier.knowledgeSoundness`
-documents. Efficient extraction needs a separate resource bound on the same extractor.
+The book's definitions also bound the extractor's running time `et`.
+`Extractor.StraightLine` allows arbitrary functions, including noncomputable ones, and
+`classicalStraightLine` gives every extractor cost `0`. An extractor can ignore the
+transcript and return a valid input witness whenever one exists. For that extractor the bad
+event consists of valid outputs on admissible false statements. Efficient extraction needs a
+separate resource bound on the same extractor.
 `RoundByRound/MeasuredExtraction.lean` attaches stage programs and budgets to round-by-round
 extraction, with the limits its module doc lists.
 
@@ -82,30 +76,67 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
 open scoped ENNReal
 
-/-- The extractor `E` works for every admissible input `stmt` and adversary `adv`. Three
-conditions hold: the extraction experiment keeps the run's distribution, `E` stays within
-`budget`, and the bad event has probability at most `ε`. In the bad event the verifier accepts
-a valid output and `E` finds no valid input witness. -/
-def knowledgeSoundnessWith {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+/-- For each adversary, the extraction experiment with `E` preserves the joint law of the
+statement and outcome, and `E` stays within `budget`. The probability of an admissible
+statement, a valid output, and no valid extracted witness is at most `ε`. -/
+def knowledgeSoundnessWith {S Obs Ctx : Type} {T : Ctx → Type}
+    [MeasurableSpace S] [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement Obs output)
     (I : ExtractionInterface M (input.Witness)) (E : I.Ext) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
-  ∀ stmt, input.admissible stmt → ∀ adv : M.Adv stmt,
-    (I.experiment E stmt adv).map Prod.fst = M.outcome stmt adv ∧
-    I.cost E stmt adv ≤ budget ∧
-    I.experiment E stmt adv {z | J.valid z.1 ∧
-      ∀ wit ∈ z.2, ¬ input.rel stmt wit} ≤ ε
+  ∀ adv : M.Adv,
+    (I.experiment E adv).map ExtractionInterface.observation = M.outcome adv ∧
+    I.cost E adv ≤ budget ∧
+    I.experiment E adv {z | input.admissible z.1 ∧ J.valid z.2.1 ∧
+      ∀ wit ∈ z.2.2, ¬ input.rel z.1 wit} ≤ ε
 
-/-- Knowledge soundness: some extractor of the interface `I` satisfies
-`knowledgeSoundnessWith`. The extractor is chosen before the input and the adversary. -/
-def knowledgeSoundness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+/-- One extractor from `I` must satisfy `knowledgeSoundnessWith` for every adversary,
+including the statements each adversary chooses. -/
+def knowledgeSoundness {S Obs Ctx : Type} {T : Ctx → Type}
+    [MeasurableSpace S] [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement Obs output)
     (I : ExtractionInterface M (input.Witness)) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
   ∃ E : I.Ext, knowledgeSoundnessWith M input output J I E ε budget
+
+/-- In a tagged model, each extraction experiment must preserve its fixed-statement outcome
+law and satisfy the cost bound. The bad-event bound applies to each admissible statement. -/
+theorem knowledgeSoundnessWith_ofFamily_iff {S Obs Ctx : Type} {T : Ctx → Type}
+    [MeasurableSpace S] [MeasurableSpace Obs] [MeasurableSingletonClass S]
+    {Adv : S → Type w} {outcome : (stmt : S) → Adv stmt → Measure Obs}
+    {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1}
+    {input : PromiseRelation S} {output : PromiseRelation.Family Ctx T}
+    [∀ stmt, MeasurableSpace (input.Witness stmt)] {J : OutputJudgement Obs output}
+    {Ext : Type w}
+    {experiment : Ext → (stmt : S) → Adv stmt → Measure (Obs × Option (input.Witness stmt))}
+    {cost : Ext → (stmt : S) → Adv stmt → ℝ≥0∞}
+    {E : Ext} {ε budget : ℝ≥0∞} :
+    knowledgeSoundnessWith (AdversaryModel.ofFamily Adv outcome mass_le_one) input output J
+      (ExtractionInterface.ofFamily Ext experiment cost) E ε budget ↔
+    ∀ stmt (adv : Adv stmt), (experiment E stmt adv).map Prod.fst = outcome stmt adv ∧
+      cost E stmt adv ≤ budget ∧
+      (input.admissible stmt → experiment E stmt adv {z | J.valid z.1 ∧
+        ∀ wit ∈ z.2, ¬ input.rel stmt wit} ≤ ε) := by
+  have hevent (stmt : S) (adv : Adv stmt) :
+      (experiment E stmt adv).map (Sigma.mk (β := fun s => Obs × Option (input.Witness s)) stmt)
+        {z | input.admissible z.1 ∧ J.valid z.2.1 ∧
+        ∀ wit ∈ z.2.2, ¬ input.rel z.1 wit} ≤ ε ↔
+      (input.admissible stmt → experiment E stmt adv {z | J.valid z.1 ∧
+        ∀ wit ∈ z.2, ¬ input.rel stmt wit} ≤ ε) := by
+    rw [(ExtractionInterface.measurableEmbedding_sigmaMk stmt).map_apply]
+    by_cases h : input.admissible stmt <;> simp [h]
+  constructor
+  · intro h stmt adv
+    have H := h ⟨stmt, adv⟩
+    exact ⟨(ExtractionInterface.ofFamily_marginal_iff E stmt adv).mp H.1, H.2.1,
+      (hevent stmt adv).mp H.2.2⟩
+  · rintro h ⟨stmt, adv⟩
+    obtain ⟨hmarginal, hcost, hbad⟩ := h stmt adv
+    exact ⟨(ExtractionInterface.ofFamily_marginal_iff E stmt adv).mpr hmarginal, hcost,
+      (hevent stmt adv).mpr hbad⟩
 
 end Interactive

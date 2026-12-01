@@ -149,6 +149,7 @@ variable {σ : Type}
 
 /-- Agreeing verifiers have the same classical model. -/
 theorem Agrees.classicalModel_eq (h : Agrees V V') {Out : Transcript oracleSig s → Type}
+    [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -159,6 +160,7 @@ theorem Agrees.classicalModel_eq (h : Agrees V V') {Out : Transcript oracleSig s
 /-- Agreeing verifiers are knowledge sound together in the classical straight-line interface, for
 every family of output witnesses. -/
 theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript oracleSig s → Type}
+    [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (readOut : ∀ tr, Out tr → Wout tr)
@@ -171,11 +173,16 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript o
         (V.classicalStraightLine (input.Witness) init impl draw readOut) ε ↔
       knowledgeSoundness (V'.classicalModel init impl draw) input output J
         (V'.classicalStraightLine (input.Witness) init impl draw readOut) ε := by
-  simp only [knowledgeSoundness, knowledgeSoundnessWith, OracleVerifier.classicalStraightLine,
-    OracleVerifier.classicalModel, h.run_eq, h.extractionGame_eq]
+  unfold knowledgeSoundness
+  apply exists_congr
+  intro E
+  change Extractor.OracleStraightLine ambient s input.Witness Wout at E
+  simp only [OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel,
+    knowledgeSoundnessWith_ofFamily_iff, h.run_eq, h.extractionGame_eq]
 
 /-- Agreeing verifiers are sound together. -/
 theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
+    [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
@@ -200,9 +207,11 @@ theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s 
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
     (honest : ∀ stmt, input.Witness stmt → Prover oracleSig ambient s Out)
     (ε : ℝ≥0∞) :
-    completeness (V.classicalModel init impl draw) input output J honest ε ↔
-      completeness (V'.classicalModel init impl draw) input output J honest ε := by
-  simp only [completeness, OracleVerifier.classicalModel, h.run_eq]
+    completeness input output J
+      (fun stmt w => 𝒟[experiment init impl draw (V.run stmt.1 stmt.2 (honest stmt w))]) ε ↔
+    completeness input output J
+      (fun stmt w => 𝒟[experiment init impl draw (V'.run stmt.1 stmt.2 (honest stmt w))]) ε := by
+  simp only [h.run_eq]
 
 /-- Agreeing verifiers have the same valid-acceptance predicate. -/
 theorem Agrees.validAcceptance_eq (h : Agrees V V')
@@ -393,10 +402,12 @@ theorem soundness_cast (e : s' = s)
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) :
     (∀ Out : Transcript oracleSig s → Type,
+      letI : MeasurableSpace (S × inputs.Data) := ⊤
       letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
       Interactive.soundness ((V.cast e).classicalModel (Out := Out) init impl (e ▸ draw))
         input output (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
     (∀ Out : Transcript oracleSig s' → Type,
+      letI : MeasurableSpace (S × inputs.Data) := ⊤
       letI : MeasurableSpace (Outcome oracleSig s' Out
         (fun p => OracleVerifier.Output T outputs (e ▸ p))) := ⊤
       Interactive.soundness (V.classicalModel (Out := Out) init impl draw) input

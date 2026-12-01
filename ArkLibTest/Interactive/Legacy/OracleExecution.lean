@@ -212,6 +212,7 @@ example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbCom
     (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
     (h : sumVerifier.soundness init impl langIn langOut ε)
     (Out : Transcript oracleSig (oracleProtocol twoWay) → Type) :
+    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay) Out
       (fun _ => Nat × ∀ i, OutSum i)) := ⊤
     Interactive.soundness ((embedOracleVerifier sumVerifier).classicalModel (Out := Out) init impl

@@ -124,6 +124,7 @@ example {ι σ : Type} {I : Type} {S : Type}
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (ε : ℝ≥0∞) :
     V.soundness init impl draw input output ε ↔
       ∀ Out : Transcript oracleSig s → Type,
+        letI : MeasurableSpace (S × (∀ i, A i)) := ⊤
         letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
         soundness (V.classicalModel (Out := Out) init impl draw) input output
           (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=

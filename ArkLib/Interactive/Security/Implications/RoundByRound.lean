@@ -907,9 +907,11 @@ theorem Verifier.soundness_of_rbrSoundness_tsum {ι σ : Type} {S : Type} {ambie
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
     (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output (∑' c, ε c) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_tsum ε)
+    V.soundness init impl draw input output (∑' c, ε c) := by
+  have hs := soundness_of_rbrSoundness (init := init) h
+  rw [Verifier.soundness_iff] at hs ⊢
+  intro Out stmt hadm hlang p
+  exact (hs Out stmt hadm hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
 
 /-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
 round-by-round soundness implies soundness with error `k • e`. -/
@@ -922,9 +924,11 @@ theorem Verifier.soundness_of_rbrSoundness_uniform {ι σ : Type} {S : Type}
     {ε : ChallengeNode plainSig s → ℝ≥0∞} {e : ℝ≥0∞} {k : ℕ}
     (h : V.rbrSoundness impl input output draw ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
-    V.soundness init impl draw input output (k • e) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+    V.soundness init impl draw input output (k • e) := by
+  have hs := soundness_of_rbrSoundness (init := init) h
+  rw [Verifier.soundness_iff] at hs ⊢
+  intro Out stmt hadm hlang p
+  exact (hs Out stmt hadm hlang p).trans (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 end Plain
 
@@ -1151,18 +1155,22 @@ theorem OracleVerifier.soundness_of_rbrSoundness
 errors. -/
 theorem OracleVerifier.soundness_of_rbrSoundness_tsum
     (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output (∑' c, ε c) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_tsum ε)
+    V.soundness init impl draw input output (∑' c, ε c) := by
+  have hs := soundness_of_rbrSoundness (init := init) h
+  rw [OracleVerifier.soundness_iff] at hs ⊢
+  intro Out stmt hadm hlang p
+  exact (hs Out stmt hadm hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
 
 /-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
 round-by-round soundness of an oracle verifier implies its soundness with error `k • e`. -/
 theorem OracleVerifier.soundness_of_rbrSoundness_uniform {e : ℝ≥0∞} {k : ℕ}
     (h : V.rbrSoundness impl input output draw ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleSig s path).card ≤ k) :
-    V.soundness init impl draw input output (k • e) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+    V.soundness init impl draw input output (k • e) := by
+  have hs := soundness_of_rbrSoundness (init := init) h
+  rw [OracleVerifier.soundness_iff] at hs ⊢
+  intro Out stmt hadm hlang p
+  exact (hs Out stmt hadm hlang p).trans (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 end OracleVerifier
 

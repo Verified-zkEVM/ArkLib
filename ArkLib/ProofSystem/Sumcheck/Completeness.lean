@@ -183,9 +183,10 @@ theorem perfectCompleteness {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec oracleSig (protocol R deg n)) ProbComp) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    completeness ((verifier R deg n D ambient).classicalModel init impl challenges)
-      (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
-      (judgement R deg n D) (fun x _ => honestProver D x.1 x.2) 0 := by
+    completeness (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
+      (judgement R deg n D)
+      (fun x _ => 𝒟[experiment init impl challenges
+        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   let : MeasurableSpace (Fin n → R) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
@@ -206,11 +207,12 @@ theorem perfectCompleteness {σ : Type} (init : ProbComp σ)
 theorem perfectCompleteness_uniform {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp)) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    completeness ((verifier R deg n D ambient).classicalModel init impl
+    completeness (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
+      (judgement R deg n D)
+      (fun x _ => 𝒟[experiment init impl
         (@Interactive.challengeQueryImpl _ oracleSig (protocol R deg n)
-          (challengeSampleable R deg n)))
-      (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
-      (judgement R deg n D) (fun x _ => honestProver D x.1 x.2) 0 :=
+          (challengeSampleable R deg n))
+        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))]) 0 :=
   perfectCompleteness D ambient init impl _
 
 end Completeness

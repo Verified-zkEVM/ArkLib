@@ -156,14 +156,14 @@ structure CarrierAdversary : Type 1 where
   /-- The claim it outputs. -/
   claim : Carrier → Bool
 
-/-- Every statement is attacked by a carrier adversary; the outcome is its claim. -/
+/-- Each carrier adversary chooses the unit statement and returns its claim as the outcome. -/
 noncomputable def carrierModel : AdversaryModel Unit Bool where
-  Adv _ := CarrierAdversary
-  outcome _ a := MeasureTheory.Measure.dirac (a.claim a.state)
-  mass_le_one _ _ := by simp
+  Adv := CarrierAdversary
+  outcome a := MeasureTheory.Measure.dirac ((), a.claim a.state)
+  mass_le_one _ := by simp
 
 /-- The model's adversary universe is `1`, which Lean reads from `Adv`. -/
-example : (carrierModel.Adv () : Type 1) = CarrierAdversary := rfl
+example : (carrierModel.Adv : Type 1) = CarrierAdversary := rfl
 
 /-- A promise relation whose language is empty. -/
 def emptyLanguage : PromiseRelation Unit where
@@ -180,15 +180,14 @@ one. Soundness therefore holds with error one. -/
 example :
     soundness carrierModel emptyLanguage (anyBool.const Unit) (fun _ => ()) (fun b => some b)
       1 := by
-  intro _ _ _ a
-  exact (MeasureTheory.measure_mono (Set.subset_univ _)).trans (carrierModel.mass_le_one _ a)
+  intro a
+  exact (MeasureTheory.measure_mono (Set.subset_univ _)).trans (carrierModel.mass_le_one a)
 
 /-- The extraction interface of the large model has extractors in `Type 1`, with no annotation. -/
 noncomputable def carrierExtraction : ExtractionInterface carrierModel (fun _ => Unit) where
   Ext := CarrierAdversary → Unit
-  experiment ext _ a := (MeasureTheory.Measure.dirac (a.claim a.state)).map
-    fun b => (b, some (ext a))
-  cost _ _ _ := 0
+  experiment ext a := MeasureTheory.Measure.dirac ⟨(), a.claim a.state, some (ext a)⟩
+  cost _ _ := 0
 
 example : (carrierExtraction.Ext : Type 1) = (CarrierAdversary → Unit) := rfl
 

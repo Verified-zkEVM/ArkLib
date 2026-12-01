@@ -726,6 +726,7 @@ theorem append_soundness_of_pure_decide
       (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+      letI : MeasurableSpace T := ⊤
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
       Interactive.soundness ((V₂ p).classicalModel (Out := Out) (pure state) impl
         ⟨suffixDraw plainSig s₁ s₂ challenges p⟩) middle (output.const Unit)
@@ -752,6 +753,7 @@ theorem append_soundness_of_stateless
       ⟨prefixDraw plainSig s₁ s₂ challenges⟩ (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+      letI : MeasurableSpace T := ⊤
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
       Interactive.soundness ((V₂ p).classicalModel (Out := Out) (pure state)
         (g.liftTarget (StateT σ ProbComp))

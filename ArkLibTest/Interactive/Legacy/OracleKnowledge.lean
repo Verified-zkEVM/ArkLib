@@ -94,6 +94,7 @@ example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbCom
     (impl : QueryImpl shared (StateT σ ProbComp))
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
+    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay)
       (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
     letI : MeasurableSpace Nat := ⊤
@@ -111,6 +112,7 @@ example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbCom
     (impl : QueryImpl shared (StateT σ ProbComp))
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
+    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay)
       (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
     letI : MeasurableSpace Nat := ⊤

@@ -56,8 +56,10 @@ theorem false_claim_bound {Out : Transcript oracleSig (protocol F deg n) → Typ
       (n : ℝ≥0∞) * deg / Fintype.card F := by
   let : MeasurableSpace (Outcome oracleSig (protocol F deg n) Out
       (fun _ => Spec.StatementRound F n (Fin.last n) × (∀ i, Spec.OracleStatement F n deg i))) := ⊤
-  have h := verifier_soundness_rounds_of_legacy F deg n D amb init impl Out (stmt, oStmt) trivial
-    (by simpa only [legacyLang_language] using hfalse) P
+  let : MeasurableSpace (Spec.StatementRound F n 0 × ∀ i, Spec.OracleStatement F n deg i) := ⊤
+  have hs := verifier_soundness_rounds_of_legacy F deg n D amb init impl Out
+  rw [Interactive.OracleVerifier.classicalModel, soundness_ofFamily_iff] at hs
+  have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse) P
   erw [soundnessEvent_eq] at h
   refine h.trans (le_of_eq ?_)
   rw [ENNReal.coe_mul, ENNReal.coe_div (by simp), mul_div_assoc]
@@ -83,6 +85,7 @@ example :
         Unit) (fun _ => Spec.StatementRound F 2 (Fin.last 2) × (∀ i, Spec.OracleStatement F 2 1
           i))) := ⊤
     letI : MeasurableSpace Unit := ⊤
+    letI : MeasurableSpace (Spec.StatementRound F 2 0 × ∀ i, Spec.OracleStatement F 2 1 i) := ⊤
     knowledgeSoundness ((verifier F 1 2 D₂ ambient).classicalModel init impl
         (@challengeQueryImpl _ oracleSig (protocol F 1 2) (challengeSampleable F 1 2)))
       (legacyRel (Spec.relationRound F 2 1 D₂ 0))
@@ -104,12 +107,12 @@ example :
       (fun _ => (Spec.StatementRound F 3 (Fin.last 3) × (∀ i, Spec.OracleStatement F 3 2 i)) ×
         Unit) (fun _ => Spec.StatementRound F 3 (Fin.last 3) × (∀ i, Spec.OracleStatement F 3 2
           i))) := ⊤
-    completeness ((verifier F 2 3 D₂ ambient).classicalModel init impl
-        (@challengeQueryImpl _ oracleSig (protocol F 2 3) (challengeSampleable F 2 3)))
-      (legacyRel (Spec.relationRound F 3 2 D₂ 0))
+    completeness (legacyRel (Spec.relationRound F 3 2 D₂ 0))
       ((legacyRel (Spec.relationRound F 3 2 D₂ (Fin.last 3))).const _)
       (knowledgeJudgementOn (protocol F 2 3) (Spec.relationRound F 3 2 D₂ (Fin.last 3)))
-      (legacyProver F 2 3 D₂ ambient) 0 :=
+      (fun x w => 𝒟[experiment init impl
+        (@challengeQueryImpl _ oracleSig (protocol F 2 3) (challengeSampleable F 2 3))
+        ((verifier F 2 3 D₂ ambient).run x.1 x.2 (legacyProver F 2 3 D₂ ambient x w))]) 0 :=
   legacyProver_perfectCompleteness F 2 3 D₂ ambient init impl
 
 end Concrete

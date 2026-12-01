@@ -634,9 +634,10 @@ theorem perfectCompleteness {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (challenges : QueryImpl (challengeSpec oracleSig (protocol R deg n)) ProbComp) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    completeness ((verifier R deg n D ambient).classicalModel init impl challenges)
-      (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
-      (judgement R deg n D) (fun x _ => honestProver D x.1 x.2) 0 := by
+    completeness (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
+      (judgement R deg n D)
+      (fun x _ => 𝒟[experiment init impl challenges
+        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
   change 1 - 0 ≤ 𝒟[experiment init impl challenges
@@ -966,6 +967,7 @@ private output and original computational input. -/
 theorem soundness [Fintype R] [IsDomain R] :
     ∀ Out : Transcript oracleSig (protocol R deg n) → Type,
       letI : MeasurableSpace (RunOutcome R deg n Out) := ⊤
+      letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
       Interactive.soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init
           impl (challengeQueryImpl oracleSig (protocol R deg n)))
         (Legacy.legacyLang (language R deg n D 0))
@@ -975,6 +977,8 @@ theorem soundness [Fintype R] [IsDomain R] :
           ℝ≥0∞) := by
   intro Out
   let : MeasurableSpace (RunOutcome R deg n Out) := ⊤
+  let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
+  rw [OracleVerifier.classicalModel, soundness_ofFamily_iff]
   rintro ⟨stmt, data⟩ - hnot P
   have hfalse : ¬ indexedRelation (⇑D) 0 (RoundStatement.ofSpec stmt)
       (toPolynomial (data ()).val (data ()).property) := by
