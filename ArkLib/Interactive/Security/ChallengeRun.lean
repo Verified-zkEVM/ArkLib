@@ -1,0 +1,129 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Security.FreshChallenges
+
+/-!
+# Distinct challenge queries in a protocol run
+
+Only the sampler queries the challenge slot. After each move, its subsequent keys come from the
+chosen subtree. That subtree embeds into the original tree through the branch of the move. Its
+image excludes the root key.
+-/
+
+@[expose] public section
+
+universe uA
+
+namespace Interactive
+
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+
+variable {ι κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
+
+/-- Transport of a focal move to a known role commutes with mapping its continuations. -/
+private theorem cast_focal_map {m : Type → Type} [Functor m]
+    {X : Type} {A B : X → Type} {r r' : Interaction.TwoParty.Role}
+    (h : r = r') (f : ∀ x, A x → B x) (action : m (Choice .focal r X A)) :
+    cast (congrArg (fun role => m (Choice .focal role X B)) h)
+      (Choice.map .focal r f <$> action) =
+        Choice.map .focal r' f <$> cast (congrArg (fun role => m (Choice .focal role X A)) h)
+          action := by
+  cases h
+  rfl
+
+private theorem allQueriesSatisfy_cast_focal {X : Type} {A : X → Type}
+    {r r' : Interaction.TwoParty.Role} (h : r = r')
+    (action : OracleComp (unifSpec + (ambient + chal)) (Choice .focal r X A)) :
+    AllQueriesSatisfy (cast (congrArg (fun role =>
+      OracleComp (unifSpec + (ambient + chal)) (Choice .focal role X A)) h) action)
+      IsNonChallengeQuery ↔ AllQueriesSatisfy action IsNonChallengeQuery := by
+  cases h
+  rfl
+
+/-- A sampler run with injectively assigned challenge keys uses each available key at most once.
+The continuation may use queries to the coin and world slots. -/
+private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
+    (l : PFunctor.Lens P rolePoly0) (s : FreeM P Unit) {β : Type} :
+    ∀ {Out : Transcript l s → Type}
+      (p : Prover l (unifSpec + ambient) s Out)
+      (key : ChallengeNode l s → κ)
+      (decode : ∀ c, chal (key c) → challengeSpec l s c)
+      (allowed : Set κ) (_ : Function.Injective key) (_ : ∀ c, key c ∈ allowed)
+      (k : ((tr : Transcript l s) × Out tr × Unit) →
+        OracleComp (unifSpec + (ambient + chal)) β),
+      (∀ result available, FreshChallengeQueries available (k result)) →
+      FreshChallengeQueries allowed
+        (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
+          (sampler l s fun c => decode c <$> QueryImpl.challengeWithCoins (key c)) >>= k) := by
+  induction s using FreeM.rec with
+  | pure u =>
+    cases u
+    intro Out p key decode allowed _ _ k hk
+    rw [Interaction.TwoParty.Lens.run_pure, bind_assoc]
+    change FreshChallengeQueries allowed (simulateQ QueryImpl.proverWithCoins p >>= _)
+    apply FreshChallengeQueries.bind_left
+      (allQueriesSatisfy_simulateQ_nonChallenge _ _ proverQuery_nonChallenge)
+    intro out
+    change FreshChallengeQueries allowed (k ⟨⟨⟩, out, ()⟩)
+    exact hk _ _
+  | liftBind a next ih =>
+    intro Out p key decode allowed hkey hmem k hk
+    let liftChild (x : Move l a) (c : ChallengeNode l (next (l.toFunB a x))) :
+        ChallengeNode l (.liftBind a next) :=
+      ⟨.inr ⟨l.toFunB a x, c.val⟩, c.property⟩
+    have child_injective (x : Move l a) : Function.Injective (liftChild x) := by
+      intro c d h
+      apply Subtype.ext
+      have hv := Sum.inr.inj (congrArg Subtype.val h)
+      exact eq_of_heq (Sigma.mk.inj_iff.mp hv).2
+    rcases (show owner l a = .sender ∨ owner l a = .receiver by
+      cases owner l a <;> simp) with h | h
+    · rw [run_sampler_sender h, Prover.simulate_node, cast_focal_map h, bind_map_left]
+      apply FreshChallengeQueries.bind_left
+      · rw [allQueriesSatisfy_cast_focal h]
+        exact allQueriesSatisfy_simulateQ_nonChallenge _ _ proverQuery_nonChallenge
+      rintro ⟨x, p'⟩
+      exact ih (l.toFunB a x) p' (key ∘ liftChild x) (fun c => decode (liftChild x c))
+        allowed (hkey.comp (child_injective x)) (fun c => hmem (liftChild x c))
+        (fun result => k ⟨⟨x, result.1⟩, result.2.1, result.2.2⟩) (fun result A => hk _ A)
+    · rw [run_sampler_receiver h, Prover.simulate_node, cast_focal_map h, bind_map_left]
+      apply FreshChallengeQueries.bind_left
+      · rw [allQueriesSatisfy_cast_focal h]
+        exact allQueriesSatisfy_simulateQ_nonChallenge _ _ proverQuery_nonChallenge
+      intro f
+      let root : ChallengeNode l (.liftBind a next) := ⟨.inl ⟨⟩, h⟩
+      change FreshChallengeQueries allowed ((decode root <$> QueryImpl.challengeWithCoins
+        (key root)) >>= _)
+      rw [bind_map_left]
+      apply FreshChallengeQueries.challenge_bind (hmem root)
+      intro answer
+      -- Restrict the key assignment to the chosen child. Its image excludes the root.
+      let x := decode root answer
+      refine ih (l.toFunB a x) (f x) (key ∘ liftChild x) (fun c => decode (liftChild x c))
+        (allowed \ {key root}) (hkey.comp (child_injective x)) ?_
+        (fun result => k ⟨⟨x, result.1⟩, result.2.1, result.2.2⟩) (fun result A => hk _ A)
+      intro c
+      refine ⟨hmem (liftChild x c), ?_⟩
+      intro heq
+      have hnodes := congrArg Subtype.val (hkey (Set.mem_singleton_iff.mp heq))
+      change Sum.inr _ = Sum.inl _ at hnodes
+      exact nomatch hnodes
+
+/-- The sampler queries each challenge node at most once along an honest path. This applies to
+both plain and oracle protocols. The prover queries only the coin and world slots. -/
+theorem freshChallengeQueries_run {P : PFunctor.{uA, 0}}
+    {l : PFunctor.Lens P rolePoly0} {s : FreeM P Unit} {Out : Transcript l s → Type}
+    (p : Prover l (unifSpec + ambient) s Out) :
+    FreshChallengeQueries Set.univ
+      (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
+        (sampler l s QueryImpl.challengeWithCoins)) := by
+  simpa only [id_eq, LawfulFunctor.id_map, _root_.bind_pure] using
+    freshChallengeQueries_run_bind l s p id (fun _ => id) Set.univ
+      Function.injective_id (fun _ => trivial) pure (fun x A => FreshChallengeQueries.pure A x)
+
+end Interactive

@@ -849,6 +849,9 @@ public import ArkLib.Interactive.Prover
 public import ArkLib.Interactive.Reduction
 public import ArkLib.Interactive.Sampler
 public import ArkLib.Interactive.Security.Agreement
+public import ArkLib.Interactive.Security.CachedChallenges
+public import ArkLib.Interactive.Security.ChallengeReplay
+public import ArkLib.Interactive.Security.ChallengeRun
 public import ArkLib.Interactive.Security.Completeness
 public import ArkLib.Interactive.Security.Composition.ChainCompleteness
 public import ArkLib.Interactive.Security.Composition.Completeness
@@ -857,9 +860,11 @@ public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
 public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
 public import ArkLib.Interactive.Security.Composition.Soundness
 public import ArkLib.Interactive.Security.Extractor
+public import ArkLib.Interactive.Security.FreshChallenges
 public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import ArkLib.Interactive.Security.Model
+public import ArkLib.Interactive.Security.OutcomeCache
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
