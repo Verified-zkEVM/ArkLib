@@ -38,6 +38,10 @@ This is the salted game of [CO25, Definition 3.12] with salt sizes `δ = (δ₁,
 with a single salt before the first round. The duplex-sponge Fiat–Shamir transformation needs
 exactly this case.
 
+`Interactive/Security/StateRestoration/Plain.lean` defines the keyed plain game.
+`Interactive/Legacy/SRTransfer.lean` transfers single-salt public-coin guarantees for uniform
+challenge tables to the keyed game.
+
 Per-round salts, as in [ChiesaYogev2024, Definition 13.2.1] and general CO25, have no separate
 definition here. They are expressed by the unsalted game (`Salt := Unit`) on
 `ProtocolSpec.addSalt`, whose prover messages carry the round's salt, with a verifier that

@@ -15,6 +15,9 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 The adaptive model restricts the prover by its query budget. Completion and verification run
 after the prover, and extraction continues from the state left by verification.
+
+`Legacy/SRTransfer.lean` transfers legacy single-salt plain IP guarantees to these notions.
+The transfer preserves both the prover's query budget and the error.
 -/
 
 @[expose] public section

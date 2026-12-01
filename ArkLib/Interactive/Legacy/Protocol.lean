@@ -152,6 +152,10 @@ abbrev suffix (pSpec : ProtocolSpec n) (k m : ℕ) (h : k + m = n) : Protocol :=
 /-- The legacy protocol as a plain tree. -/
 abbrev protocol (pSpec : ProtocolSpec n) : Protocol := suffix pSpec 0 n (Nat.zero_add n)
 
+/-- The prover sends a single salt before the first legacy round. -/
+abbrev saltedProtocol (Salt : Type) (pSpec : ProtocolSpec n) : Protocol :=
+  Protocol.message Salt fun _ => protocol pSpec
+
 /-- Read the legacy transcript off a plain runtime path, after the prefix `pre`. -/
 abbrev decodePlainFrom (pSpec : ProtocolSpec n) (k m : ℕ) (h : k + m = n)
     (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)

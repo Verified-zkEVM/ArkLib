@@ -831,6 +831,17 @@ public import ArkLib.Interactive.Legacy.OracleSecurity
 public import ArkLib.Interactive.Legacy.Protocol
 public import ArkLib.Interactive.Legacy.Prover
 public import ArkLib.Interactive.Legacy.PureSlots
+public import ArkLib.Interactive.Legacy.SRBridge
+public import ArkLib.Interactive.Legacy.SRCompletion
+public import ArkLib.Interactive.Legacy.SRInverse
+public import ArkLib.Interactive.Legacy.SRKeys
+public import ArkLib.Interactive.Legacy.SRLegacyRun
+public import ArkLib.Interactive.Legacy.SRNativeRun
+public import ArkLib.Interactive.Legacy.SRPlainExtractor
+public import ArkLib.Interactive.Legacy.SRReverse
+public import ArkLib.Interactive.Legacy.SRRoute
+public import ArkLib.Interactive.Legacy.SRTable
+public import ArkLib.Interactive.Legacy.SRTransfer
 public import ArkLib.Interactive.Legacy.Security
 public import ArkLib.Interactive.Legacy.SpecAppend
 public import ArkLib.Interactive.Legacy.Verifier
