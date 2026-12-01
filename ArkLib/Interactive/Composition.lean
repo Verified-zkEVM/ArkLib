@@ -46,6 +46,15 @@ theorem project_split {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
     (Transcript.path_append s₁ s₂ z.1 z.2)
   simpa only [z, Transcript.append_split, Path.split_append] using h.symm
 
+/-- The paths of the two parts of a split transcript are the split of its path. This is
+`project_split` without its `let`, the form that rewriting needs. -/
+theorem Transcript.split_paths_eq {P : PFunctor.{uA, u}} {l : PFunctor.Lens P rolePoly.{u}}
+    {s₁ : FreeM P PUnit.{u + 1}} {s₂ : Path s₁ → FreeM P PUnit.{u + 1}}
+    (tr : Transcript l (s₁.append s₂)) :
+    (⟨(Transcript.split s₁ s₂ tr).1.path, (Transcript.split s₁ s₂ tr).2.path⟩ :
+      (p : Path s₁) × Path (s₂ p)) = Path.split s₁ s₂ tr.path :=
+  project_split l s₁ s₂ tr
+
 /-- Split views along the shape split. Only the view transcripts are transported. -/
 def TranscriptAt.split {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
     (s₁ : FreeM P PUnit.{u + 1}) (s₂ : Path s₁ → FreeM P PUnit.{u + 1})

@@ -7,13 +7,36 @@ module
 
 public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Security.Completeness
-public import ArkLib.Interactive.Security.Composition.Soundness
+public import ArkLib.Interactive.Security.Composition.Experiment
+public import ArkLib.ToMathlib.Data.ENNReal.Operations
 
 /-!
 # Completeness of appended reductions
 
 This file proves that an appended reduction `R₁.append R₂` is complete with error `ε₁ + ε₂` when
 `R₁` is complete with error `ε₁` and every `R₂ p` is complete with error `ε₂`.
+
+`R₁` is complete from the input relation to an intermediate relation family `mid`, and each
+`R₂ p` from `mid p` to an output relation family `output p`. The composition is complete from the
+input relation to `splitRelation output`, the suffix relation at the split path. The composed
+judgement reads the output statement and witness with the suffix's readers at the split
+transcript.
+
+## Proof outline
+
+1. Rewrite the composed run as the boundary run (`Reduction.appendBoundaryRun`), which takes the
+   prefix decision right after the prefix interaction. This is the hypothesis `hreorder`.
+2. Split the experiment of the boundary run at the boundary (`experiment_bind`). The first half
+   is the standalone run of `R₁`, with its challenges drawn from the prefix part of the appended
+   protocol (`simulateQ_prefixQueries`). Its honest event has probability at least `1 - ε₁`.
+3. After an honest prefix outcome, the second half is the standalone run of `R₂ p`, resumed from
+   whatever ambient state the prefix left (`simulateQ_suffixQueries`). This is why each `R₂ p`
+   must be complete from every start state. The hypothesis `hglue` says that the witness that
+   `R₂ p`'s completeness talks about is the one the prefix prover handed over. The suffix's honest
+   event then has probability at least `1 - ε₂`, and it is the composed honest event
+   (`splitJudgement_honest_append`).
+4. Both halves succeed with probability at least `(1 - ε₁) (1 - ε₂)`, which is at least
+   `1 - (ε₁ + ε₂)` (`ENNReal.one_sub_add_le_mul`).
 
 ## Main definitions
 
@@ -36,14 +59,16 @@ This file proves that an appended reduction `R₁.append R₂` is complete with 
   `OracleReduction.append_completeness_of_stateless`,
   `OracleReduction.append_perfectCompleteness`: the same for oracle reductions.
 * `splitJudgement_honest_append`: on an appended run, the composed honest event is the suffix's.
-* `ENNReal.one_sub_add_le_mul`: `1 - (ε₁ + ε₂) ≤ (1 - ε₁) (1 - ε₂)`, which is why errors add.
 
 ## Implementation notes
 
-A run of `R₁.append R₂` takes the prefix decision after both interactions, so that decision sees
-the ambient state after the suffix interaction. The hypothesis `hreorder` says this changes
-nothing. It can fail: a suffix prover that advances a stateful counter oracle can make the prefix
-decision reject.
+The hypothesis `hreorder` can fail. The prefix decision of a composed run sees the ambient state
+after the suffix interaction, and a suffix prover that advances a stateful counter oracle can make
+it reject.
+
+The oracle theorem needs no hypothesis on the certificate `compatible`. The boundary run outputs
+the suffix's output data, and on an accepted run the composed output data agrees with it
+(`OracleReduction.append_runOutcome_eq_onAccept`).
 -/
 
 @[expose] public section
@@ -61,47 +86,10 @@ open scoped ENNReal
 
 section judgement
 
-/-- A witness reader for a value at the index `y`, built from a reader at an equal index `x`. -/
-def pairWitness {A : Type} {B : A → Type} {F : (a : A) → B a → Type}
-    (R : (a : A) → (b : B a) → PromiseRelation (F a b)) {x y : (a : A) × B a} (h : x = y)
-    (v : Option (F y.1 y.2))
-    (read : ∀ t, v.map (sigmaCast F h.symm) = some t → (R x.1 x.2).Witness t) :
-    ∀ t, v = some t → (R y.1 y.2).Witness t := by
-  subst h
-  exact fun t ht => read t (by rw [ht]; rfl)
-
-/-- The honest event read through `pairWitness` is the honest event at the original index. -/
-theorem pairWitness_honest_iff {A : Type} {B : A → Type} {F : (a : A) → B a → Type}
-    (R : (a : A) → (b : B a) → PromiseRelation (F a b)) {x y : (a : A) × B a} (h : x = y)
-    (v : Option (F y.1 y.2)) (stmt : F x.1 x.2)
-    (read : ∀ t, v.map (sigmaCast F h.symm) = some t → (R x.1 x.2).Witness t) :
-    (∃ t, ∃ hv : v = some t, sigmaCast F h stmt = t ∧
-        (R y.1 y.2).rel t (pairWitness R h v read t hv)) ↔
-      (∃ t, ∃ hv : v.map (sigmaCast F h.symm) = some t, stmt = t ∧
-        (R x.1 x.2).rel t (read t hv)) := by
-  subst h
-  cases v with
-  | none => simp
-  | some a =>
-    constructor
-    · rintro ⟨t, hv, hs, hr⟩
-      cases hv
-      exact ⟨a, rfl, hs, hr⟩
-    · rintro ⟨t, hv, hs, hr⟩
-      cases hv
-      exact ⟨a, rfl, hs, hr⟩
-
 variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
   {s₁ : FreeM P Unit} {s₂ : Path s₁ → FreeM P Unit}
   {U : (p : Path s₁) → Path (s₂ p) → Type}
   {Out : (p : Path s₁) → Transcript l (s₂ p) → Type}
-
-/-- The paths of the split of a transcript are the split of its path. This restates
-`project_split` without its `let`. -/
-theorem Transcript.split_paths_eq (tr : Transcript l (s₁.append s₂)) :
-    (⟨(Transcript.split s₁ s₂ tr).1.path, (Transcript.split s₁ s₂ tr).2.path⟩ :
-      (p : Path s₁) × Path (s₂ p)) = Path.split s₁ s₂ tr.path :=
-  project_split l s₁ s₂ tr
 
 /-- The output relation of an appended protocol: the suffix relation at the split path. -/
 abbrev splitRelation (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p)) :
@@ -128,7 +116,7 @@ def splitReadWitness (output : (p : Path s₁) → PromiseRelation.Family (Path 
       obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
     (obs : Outcome l (s₁.append s₂) (splitOut Out) (splitFamily U)) (t : splitFamily U obs.1.path)
     (h : obs.2.2 = some t) : (splitRelation output obs.1.path).Witness t :=
-  pairWitness (F := U) output (Transcript.split_paths_eq obs.1) obs.2.2
+  PromiseRelation.pairWitness (F := U) output (Transcript.split_paths_eq obs.1) obs.2.2
     (fun t ht => readWitness _ (suffixOutcome obs) t ht) t h
 
 variable (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
@@ -144,7 +132,7 @@ theorem splitJudgement_honest_iff
         (splitReadWitness output readWitness)).honest obs ↔
       (OutputJudgement.ofOutcome (output _) (readStatement _) (readWitness _)).honest
         (suffixOutcome obs) :=
-  pairWitness_honest_iff (F := U) output (Transcript.split_paths_eq obs.1) obs.2.2
+  PromiseRelation.pairWitness_honest_iff (F := U) output (Transcript.split_paths_eq obs.1) obs.2.2
     (readStatement _ _ obs.2.1) _
 
 /-- The suffix honest event respects equal paths, transcripts, outputs and verdicts. -/
@@ -182,12 +170,6 @@ theorem splitJudgement_honest_append (tr₁ : Transcript l s₁)
 
 end judgement
 
-/-- Two completeness errors add: `1 - (ε₁ + ε₂) ≤ (1 - ε₁) (1 - ε₂)`. -/
-theorem ENNReal.one_sub_add_le_mul (ε₁ ε₂ : ℝ≥0∞) : 1 - (ε₁ + ε₂) ≤ (1 - ε₁) * (1 - ε₂) := by
-  have hfin : 1 - ε₁ ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top tsub_le_self
-  rw [ENNReal.mul_sub (fun _ _ => hfin), mul_one, tsub_add_eq_tsub_tsub]
-  exact tsub_le_tsub_left (mul_le_of_le_one_left' tsub_le_self) _
-
 /-! ## The prefix decision at the boundary -/
 
 section boundary
@@ -207,8 +189,8 @@ def Reduction.appendBoundaryRun
     (stmt : S) (w : W stmt) :
     OracleComp (ambient + challengeSpec plainSig (s₁.append s₂))
       (Outcome plainSig (s₁.append s₂) (splitOut Out) (splitFamily U)) := do
-  let o ← simulateQ (prefixQueries s₁ s₂) (R₁.runOutcome stmt w)
-  let r ← simulateQ (suffixQueries s₁ s₂ (Transcript.path o.1))
+  let o ← simulateQ (prefixQueries plainSig s₁ s₂) (R₁.runOutcome stmt w)
+  let r ← simulateQ (suffixQueries plainSig s₁ s₂ (Transcript.path o.1))
     ((R₂ (Transcript.path o.1)).verifier.onAccept.run o.2.2
       ((R₂ (Transcript.path o.1)).prover o.2.1.1 o.2.1.2))
   pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
@@ -502,82 +484,6 @@ end completeness
 
 /-! ## Oracle reductions -/
 
-section oracleQueries
-
-variable {ι σ : Type} {ambient : OracleSpec ι}
-
-/-- Answer the queries of a standalone prefix oracle run from the run interface of the appended
-oracle protocol. This is `prefixQueries` for oracle protocols. -/
-def oraclePrefixQueries (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol) :
-    QueryImpl (ambient + challengeSpec oracleSig s₁)
-      (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))) :=
-  (((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictLeft) :
-    QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))) +
-  QueryImpl.mk (prefixDraw (m := OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))
-    oracleSig s₁ s₂
-    ((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictRight))
-
-/-- Answer the queries of a standalone suffix oracle run from the run interface of the appended
-oracle protocol. This is `suffixQueries` for oracle protocols. -/
-def oracleSuffixQueries (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol) (p : Path s₁) :
-    QueryImpl (ambient + challengeSpec oracleSig (s₂ p))
-      (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))) :=
-  (((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictLeft) :
-    QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))) +
-  QueryImpl.mk (suffixDraw (m := OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))
-    oracleSig s₁ s₂
-    ((QueryImpl.id' (ambient + challengeSpec oracleSig (s₁.append s₂))).restrictRight) p)
-
-/-- The prefix queries of the appended oracle interface mean the restricted challenge draws. -/
-theorem simulateQ_oraclePrefixQueries {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol}
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (ch : QueryImpl (challengeSpec oracleSig (s₁.append s₂)) ProbComp)
-    (t : (ambient + challengeSpec oracleSig s₁).Domain) :
-    simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp))
-      (oraclePrefixQueries s₁ s₂ t) =
-      (QueryImpl.addLift impl ⟨prefixDraw oracleSig s₁ s₂ ch⟩ :
-        QueryImpl _ (StateT σ ProbComp)) t := by
-  rcases t with q | c
-  · simp only [oraclePrefixQueries, QueryImpl.add_apply_inl, QueryImpl.restrictLeft,
-      QueryImpl.id'_apply, simulateQ_spec_query]
-    rfl
-  · simp only [oraclePrefixQueries, QueryImpl.add_apply_inr]
-    rw [← prefixDraw_comp oracleSig (m' := StateT σ ProbComp)
-      (fun x => simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp)) x)]
-    simp only [QueryImpl.restrictRight, QueryImpl.id'_apply, simulateQ_spec_query,
-      QueryImpl.addLift_def, QueryImpl.add_apply_inr,
-      QueryImpl.liftTarget_apply]
-    exact prefixDraw_comp oracleSig (fun x => liftM x) s₁ s₂ ch c
-
-/-- The suffix queries of the appended oracle interface mean the restricted challenge draws. -/
-theorem simulateQ_oracleSuffixQueries {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol}
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (ch : QueryImpl (challengeSpec oracleSig (s₁.append s₂)) ProbComp) (p : Path s₁)
-    (t : (ambient + challengeSpec oracleSig (s₂ p)).Domain) :
-    simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp))
-      (oracleSuffixQueries s₁ s₂ p t) =
-      (QueryImpl.addLift impl ⟨suffixDraw oracleSig s₁ s₂ ch p⟩ :
-        QueryImpl _ (StateT σ ProbComp)) t := by
-  rcases t with q | c
-  · simp only [oracleSuffixQueries, QueryImpl.add_apply_inl, QueryImpl.restrictLeft,
-      QueryImpl.id'_apply, simulateQ_spec_query]
-    rfl
-  · simp only [oracleSuffixQueries, QueryImpl.add_apply_inr]
-    rw [← suffixDraw_comp oracleSig (m' := StateT σ ProbComp)
-      (fun x => simulateQ (QueryImpl.addLift impl ch : QueryImpl _ (StateT σ ProbComp)) x)]
-    simp only [QueryImpl.restrictRight, QueryImpl.id'_apply, simulateQ_spec_query,
-      QueryImpl.addLift_def, QueryImpl.add_apply_inr,
-      QueryImpl.liftTarget_apply]
-    exact suffixDraw_comp oracleSig (fun x => liftM x) s₁ s₂ ch p c
-
-/-- Sending ambient queries to the left summand is `liftComp`. -/
-theorem simulateQ_inl_eq_liftComp {κ : Type} {chal : OracleSpec κ} {α : Type}
-    (x : OracleComp ambient α) :
-    simulateQ (⟨fun q => liftM ((ambient + chal).query (.inl q))⟩ :
-      QueryImpl ambient (OracleComp (ambient + chal))) x = liftComp x (ambient + chal) := rfl
-
-end oracleQueries
-
 section oracleBoundary
 
 variable {ι σ : Type} {ambient : OracleSpec ι} {inputs : OracleBundle}
@@ -603,8 +509,8 @@ def OracleReduction.appendBoundaryRun
     OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))
       (Outcome oracleSig (s₁.append s₂) (splitOut Out)
         (splitFamily fun p q => OracleVerifier.Output (U p) (outputs p) q)) := do
-  let o ← simulateQ (oraclePrefixQueries s₁ s₂) (R₁.runOutcome stmt data w)
-  let r ← simulateQ (oracleSuffixQueries s₁ s₂ (Transcript.path o.1))
+  let o ← simulateQ (prefixQueries oracleSig s₁ s₂) (R₁.runOutcome stmt data w)
+  let r ← simulateQ (suffixQueries oracleSig s₁ s₂ (Transcript.path o.1))
     ((R₂ (Transcript.path o.1)).verifier.runOnAccept o.2.2
       ((R₂ (Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
   pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
@@ -642,7 +548,7 @@ theorem OracleReduction.appendBoundaryRun_eq
   simp only [OracleReduction.appendBoundaryRun, OracleReduction.runOutcome,
     OracleVerifier.run_eq_decideWith, OracleVerifier.runOnAccept, simulateQ_inl_eq_liftComp,
     simulateQ_bind, simulateQ_pure, bind_assoc]
-  unfold oraclePrefixQueries oracleSuffixQueries QueryImpl.restrictLeft QueryImpl.restrictRight
+  unfold prefixQueries suffixQueries QueryImpl.restrictLeft QueryImpl.restrictRight
   simp only [QueryImpl.id'_apply]
   rw [simulateQ_run_simulate_sampler]
   simp only [simulateQ_spec_query, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
@@ -785,7 +691,7 @@ theorem OracleReduction.append_completeness
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
     OracleReduction.appendBoundaryRun, experiment_bind,
     experimentWithState_simulateQ init impl challenges _ _
-      (simulateQ_oraclePrefixQueries impl challenges)]
+      (simulateQ_prefixQueries impl challenges)]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
       (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
@@ -812,7 +718,7 @@ theorem OracleReduction.append_completeness
         Functor.map_map]
     dsimp only
     rw [hres, prEvent_map, experimentResume_simulateQ impl challenges _ _
-      (simulateQ_oracleSuffixQueries impl challenges _), OracleVerifier.runOnAccept_some]
+      (simulateQ_suffixQueries impl challenges _), OracleVerifier.runOnAccept_some]
     have h := (h₂ (Transcript.path tr₁) state).2 c _ hr
     let : MeasurableSpace (Outcome oracleSig (s₂ (Transcript.path tr₁)) (Out _)
       (OracleVerifier.Output (U _) (outputs _))) := ⊤

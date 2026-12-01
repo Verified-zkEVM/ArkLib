@@ -11,6 +11,7 @@ public import ArkLib.Interactive.LiftContext
 public import ArkLib.Interactive.Oracle.Reassociation
 public import ArkLib.Interactive.Oracle.Reduction
 public import ArkLib.Interactive.Reduction
+public import ArkLib.ToMathlib.Logic.SigmaCast
 
 /-!
 # Sequential composition of reductions
@@ -18,12 +19,23 @@ public import ArkLib.Interactive.Reduction
 This file defines the sequential composition of a prefix reduction `R₁` with a family of suffix
 reductions `R₂ p`, one for each prefix path `p`, and states how the composed reduction runs.
 
+The prefix prover ends by handing over an intermediate statement `t` together with a witness
+`w : W₂ p t` for it, so the witness type may depend on the statement. The suffix prover
+`(R₂ p).prover t w` then continues the interaction. The composed verifier is the appended
+verifier: it decides as `R₁.verifier` on the prefix transcript and, if that accepts with some
+intermediate statement, as `(R₂ p).verifier` from that statement on the suffix transcript.
+
+A run of the composed reduction performs both interactions before any decision. The prefix
+decision is therefore made after the suffix interaction, and sees the ambient oracle state that
+the suffix interaction left. `Reduction.append_runOutcome` makes this order explicit, and the
+completeness theorems need a hypothesis that undoes it.
+
 ## Main definitions
 
 * `Reduction.append R₁ R₂`: run `R₁`, then `R₂ p` from the statement and witness that `R₁`'s
   prover hands over.
-* `OracleReduction.append R₁ R₂ compatible`: the same for oracle reductions, where `compatible`
-  certifies the output oracle data of the composed verifier.
+* `OracleReduction.append R₁ R₂ compatible`: the same for oracle reductions. Here the prefix
+  prover hands over a claim, a statement with its oracle data, and a witness for that claim.
 * `Proof.append`, `OracleProof.append`: the special cases with a proof as suffix.
 * `splitOut`: the prover output family of an appended protocol, and `splitOut.ofAppend`, the cast
   of a suffix output into it.
@@ -45,6 +57,13 @@ paths and transcripts of the run. On an appended transcript `Transcript.append s
 suffix types at `tr₂` agree with the composed types only up to `Transcript.split_append`, so the
 composed prover casts its output (`splitOut.ofAppend`).
 
+An oracle verifier's output oracles are given by an output map, which sees the input statement,
+the path and the view, but not the intermediate statement that the prefix accepted. The suffix's
+output map, in contrast, is indexed by that intermediate statement. The certificate `compatible`
+(`OracleVerifier.OutputCompatibility`) supplies one composite output map that agrees with the
+suffix's map on every intermediate statement the prefix can accept. The prefix decision may query
+ambient oracles, which an output map cannot, so the composite map cannot simply rerun it.
+
 Completeness of both compositions is in `ArkLib/Interactive/Security/Composition/Completeness.lean`.
 -/
 
@@ -58,29 +77,7 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-! ## Transport along split transcripts -/
-
-/-- Transport a value of a two-index family along an equality of index pairs. -/
-def sigmaCast {A : Type _} {B : A → Type _} (F : (a : A) → B a → Type _)
-    {x y : (a : A) × B a} (h : x = y) (v : F x.1 x.2) : F y.1 y.2 :=
-  cast (congrArg (fun z => F z.1 z.2) h) v
-
-/-- Along a reflexive equation, `sigmaCast` is the identity. -/
-@[simp] theorem sigmaCast_rfl {A : Type _} {B : A → Type _} (F : (a : A) → B a → Type _)
-    (x : (a : A) × B a) (v : F x.1 x.2) : sigmaCast F rfl v = v := rfl
-
-/-- A transported value is heterogeneously equal to the original value. -/
-theorem sigmaCast_heq {A : Type _} {B : A → Type _} (F : (a : A) → B a → Type _)
-    {x y : (a : A) × B a} (h : x = y) (v : F x.1 x.2) : HEq (sigmaCast F h v) v := by
-  subst h
-  rfl
-
-/-- Transporting an optional value is heterogeneously equal to the original value. -/
-theorem option_map_sigmaCast_heq {A : Type _} {B : A → Type _} (F : (a : A) → B a → Type _)
-    {x y : (a : A) × B a} (h : x = y) (v : Option (F x.1 x.2)) :
-    HEq (v.map (sigmaCast F h)) v := by
-  subst h
-  cases v <;> rfl
+/-! ## Split transcripts -/
 
 section split
 
@@ -252,13 +249,6 @@ theorem Reduction.append_runOutcome
 end reduction
 
 /-! ## Oracle decisions on an optional claim -/
-
-/-- Casting a pair along an equality of indices casts each component. -/
-theorem sigmaCast_prod {A : Type _} {B : A → Type _} (F G : (a : A) → B a → Type _)
-    {x y : (a : A) × B a} (h : x = y) (a : F x.1 x.2) (b : G x.1 x.2) :
-    sigmaCast (fun a b => F a b × G a b) h (a, b) = (sigmaCast F h a, sigmaCast G h b) := by
-  subst h
-  rfl
 
 section onAccept
 
