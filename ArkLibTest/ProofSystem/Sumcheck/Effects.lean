@@ -21,7 +21,7 @@ soundness error `2 / 17`.
 
 namespace Sumcheck.EffectsTest
 
-open Polynomial PFunctor Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec MeasureTheory Sumcheck.SoundnessTest
 open scoped ENNReal NNReal
 
@@ -63,11 +63,11 @@ theorem run_verifier_eq {Out : Transcript oracleSig (protocol R deg n) → Type}
             (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
               <$>
         Interaction.TwoParty.Lens.run (protocol R deg n)
-          (P.simulate fun q => liftM ((amb + challengeSpec oracleSig (protocol R deg n)).query
-            (.inl q)))
+          (P.simulate ⟨fun q => liftM ((amb + challengeSpec oracleSig (protocol R deg n)).query
+            (.inl q))⟩)
           (sampler oracleSig (protocol R deg n) fun c =>
             liftM ((amb + challengeSpec oracleSig (protocol R deg n)).query (.inr c))) := by
-  rw [Interaction.OracleVerifier.run_eq]
+  rw [Interactive.OracleVerifier.run_eq]
   rw [map_eq_bind_pure_comp]
   refine bind_congr fun x => ?_
   simp only [simulateQ_decide]
@@ -96,7 +96,7 @@ def affine {R : Type} [CommSemiring R] (a b : R) : R⦃≤ 1⦄[X] :=
   ⟨C a * X + C b, Polynomial.mem_degreeLE.mpr
     (degree_add_le_of_degree_le (degree_C_mul_X_le a) (degree_C_le.trans zero_le_one))⟩
 
--- Migration rows: Sumcheck Interaction/SourceRouting #1, #2.
+-- Migration rows: Sumcheck Interactive/SourceRouting #1, #2.
 
 /-- Evaluating an affine polynomial gives its affine expression. -/
 theorem eval_affine {R : Type} [CommSemiring R] (a b x : R) :
@@ -179,7 +179,7 @@ abbrev liftEvents : QueryImpl events (OracleComp Q) := (QueryImpl.id' Q).restric
 
 /-! ## The execution runs every effect in protocol order -/
 
--- Migration rows: Sumcheck Interaction/Protocol #1, #2.
+-- Migration rows: Sumcheck Interactive/Protocol #1, #2.
 
 /-- An ambient event inside the execution is the same event query. -/
 theorem simulate_event (i : Fin 4) : simulateQ liftEvents (event i) = eventE i := by
@@ -298,7 +298,8 @@ theorem range_eq (c : ChallengeNode oracleSig (protocol K 1 2)) :
 
 /-- A handler that records each query, writing `1` for a challenge: events answer `7, 3, 5, 11`
 and every challenge answers `3`. -/
-def record : QueryImpl Q (StateM (List ℕ))
+def record : QueryImpl Q (StateM (List ℕ)) where
+  toFun
   | .inl i => do modify (· ++ [i.val]); pure (![7, 3, 5, 11] i : K)
   | .inr c => do modify (· ++ [1]); pure (cast (range_eq c).symm (3 : K))
 
@@ -310,7 +311,7 @@ example : (simulateQ record ((fun obs => obs.2.2.map fun t => t.1.target) <$>
   rw [two_rounds]
   rfl
 
--- Migration row: Sumcheck Interaction/Protocol #5.
+-- Migration row: Sumcheck Interactive/Protocol #5.
 
 /-- Passing every round check does not certify the final relation: the recorded run above accepts
 the claim `⟨7, ![3, 3]⟩`, but the zero input polynomial is not `7` at the challenges `3, 3`. -/
@@ -321,7 +322,7 @@ theorem target_seven_not_final :
 
 /-! ## A bad first round followed by a good round -/
 
--- Migration rows: Sumcheck Interaction/Protocol #3, #4.
+-- Migration rows: Sumcheck Interactive/Protocol #3, #4.
 
 /-- On the false claim the first check fails, yet the execution still runs both rounds and every
 effect in protocol order, and the verdict rejects. The decision's own queries stop after the
@@ -503,7 +504,7 @@ example : (simulateQ record ((fun z => z.1.2.2.isSome) <$>
 
 /-! ## A sampled adaptive prover -/
 
--- Migration row: Sumcheck Interaction/Protocol #6.
+-- Migration row: Sumcheck Interactive/Protocol #6.
 
 /-- The last round of the sampled prover: the message `(a + b) * X + (a * r + 1)`, then one more
 sample. -/
@@ -538,7 +539,7 @@ example {σ : Type} (init : ProbComp σ) (impl : QueryImpl unifSpec (StateT σ P
 end
 
 run_cmd
-  for decl in [``Interaction.Prover.simulate_joinSlot,
+  for decl in [``Interactive.Prover.simulate_joinSlot,
       ``Sumcheck.EffectsTest.eval_affine, ``Sumcheck.EffectsTest.answer_affine,
       ``Sumcheck.EffectsTest.route_affine, ``Sumcheck.EffectsTest.run_verifier_eq,
       ``Sumcheck.EffectsTest.two_rounds, ``Sumcheck.EffectsTest.bad_first_rounds,

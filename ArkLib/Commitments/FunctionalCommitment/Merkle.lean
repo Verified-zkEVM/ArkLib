@@ -8,6 +8,7 @@ module
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
 public import VCVio.CryptoFoundations.MerkleTree.Inductive.Binding
 public import VCVio.CryptoFoundations.MerkleTree.Inductive.Completeness
+public import VCVio.OracleComp.SimSemantics.SimulateQ.FinMOfFn
 public import ToMathlib.Data.IndexedBinaryTree.Equiv
 
 /-!
@@ -48,7 +49,7 @@ probability that two distinct hash inputs queried during the game receive the sa
 
 @[expose] public section
 
-open OracleComp OracleSpec Interaction BinaryTree InductiveMerkleTree
+open OracleComp OracleSpec Interactive Interaction BinaryTree InductiveMerkleTree
 open scoped ENNReal
 
 namespace FunctionalCommitment.Merkle
@@ -127,6 +128,19 @@ theorem correctness [SampleableType α] (cache : (InductiveMerkleTree.spec α).Q
 /-! ### Collisions under a fixed hash function -/
 
 omit [DecidableEq α] in
+/-- If claims at the same leaf index always claim the same value, some leaf data agrees with
+every claim. The value `x₀` fills the leaves that no claim mentions. -/
+theorem exists_leafData_of_agree {L : ℕ} (x₀ : α) (claims : Fin L → SkeletonLeafIndex s × α)
+    (hagree : ∀ i j, (claims i).1 = (claims j).1 → (claims i).2 = (claims j).2) :
+    ∃ d : LeafData α s, ∀ i, d.get (claims i).1 = (claims i).2 := by
+  classical
+  refine ⟨LeafData.ofFun s fun idx =>
+    if hex : ∃ i, (claims i).1 = idx then (claims hex.choose).2 else x₀, fun i => ?_⟩
+  have hex : ∃ j, (claims j).1 = (claims i).1 := ⟨i, rfl⟩
+  rw [LeafData.get_ofFun, dite_eq_left_of_eq_true (eq_true hex)]
+  exact hagree _ _ hex.choose_spec
+
+omit [DecidableEq α] in
 /-- If every claim recomputes `root` and no leaf data agrees with all claimed values, the
 fixed hash function `h` has a collision. The conclusion gives a collision somewhere in
 `h`'s domain. -/
@@ -137,24 +151,19 @@ theorem exists_collision_of_accepts (h : α → α → α) {L : ℕ} (root : α)
     ∃ l₁ r₁ l₂ r₂, Collision h l₁ r₁ l₂ r₂ := by
   classical
   by_contra hcol
-  have hagree : ∀ i j, (claims i).1 = (claims j).1 → (claims i).2.1 = (claims j).2.1 := by
-    intro i j hij
-    by_contra hne
-    have hi := hacc i
-    have hj := hacc j
-    rcases hci : claims i with ⟨qi, xi, πi⟩
-    rcases hcj : claims j with ⟨qj, xj, πj⟩
-    rw [hci] at hi hij hne
-    rw [hcj] at hj hij hne
-    subst hij
-    obtain ⟨l₁, r₁, l₂, r₂, -, hc⟩ :=
-      getPutativeRootWithHash_binding_collision h qi πi πj xi xj hne (hi.trans hj.symm)
-    exact hcol ⟨l₁, r₁, l₂, r₂, hc⟩
-  refine hnc ⟨LeafData.ofFun s fun idx =>
-    if hex : ∃ i, (claims i).1 = idx then (claims hex.choose).2.1 else root, fun i => ?_⟩
-  have hex : ∃ j, (claims j).1 = (claims i).1 := ⟨i, rfl⟩
-  rw [LeafData.get_ofFun, dite_eq_left_of_eq_true (eq_true hex)]
-  exact hagree _ _ hex.choose_spec
+  refine hnc (exists_leafData_of_agree α s root (fun i => ((claims i).1, (claims i).2.1))
+    fun i j hij => ?_)
+  by_contra hne
+  have hi := hacc i
+  have hj := hacc j
+  rcases hci : claims i with ⟨qi, xi, πi⟩
+  rcases hcj : claims j with ⟨qj, xj, πj⟩
+  rw [hci] at hi hij hne
+  rw [hcj] at hj hij hne
+  subst hij
+  obtain ⟨l₁, r₁, l₂, r₂, -, hc⟩ :=
+    getPutativeRootWithHash_binding_collision h qi πi πj xi xj hne (hi.trans hj.symm)
+  exact hcol ⟨l₁, r₁, l₂, r₂, hc⟩
 
 /-- If the Merkle check under the fixed hash table `f` accepts every claim and no leaf data
 agrees with all claims, then `f` has a collision somewhere in its domain. -/
@@ -170,15 +179,6 @@ theorem exists_collision_of_check (f : QueryImpl (InductiveMerkleTree.spec α) I
   simp only [check, verifyProof, simulateQ_bind, simulateQ_getPutativeRoot, simulateQ_pure] at hi
   exact beq_iff_eq.1 hi
 
-/-- Simulating a sequence of computations runs the simulated computations in sequence. -/
-theorem simulateQ_mOfFn {ι' : Type} {spec' : OracleSpec ι'} {m : Type → Type} [Monad m]
-    [LawfulMonad m] (impl : QueryImpl spec' m) {β : Type} :
-    (L : ℕ) → (g : Fin L → OracleComp spec' β) →
-    simulateQ impl (Fin.mOfFn L g) = Fin.mOfFn L fun i => simulateQ impl (g i)
-  | 0, _ => by simp only [Fin.mOfFn_zero, simulateQ_pure]
-  | L + 1, g => by
-    simp only [Fin.mOfFn_succ, simulateQ_bind, simulateQ_pure, simulateQ_mOfFn impl L]
-
 /-- If the plain fixed-claim binding game can return `true` under the fixed hash table `f`,
 then `f` has a collision somewhere in its domain. The probability of a collision among the
 game's actual queries remains a follow-up. -/
@@ -189,7 +189,7 @@ theorem exists_collision_of_plainGame
     (hwin : true ∈ support (simulateQ (unifFwdAnswerImpl f)
       (plainFixedClaimBindingGame (pure ⟨⟩) (check α s) L B))) :
     ∃ l₁ r₁ l₂ r₂, Collision (fun l r => f (l, r)) l₁ r₁ l₂ r₂ := by
-  simp only [plainFixedClaimBindingGame, simulateQ_bind, simulateQ_pure, simulateQ_mOfFn,
+  simp only [plainFixedClaimBindingGame, simulateQ_bind, simulateQ_pure, simulateQ_fin_mOfFn,
     simulateQ_unifFwdAnswerImpl_liftComp, Fin.mOfFn_pure, LawfulMonad.pure_bind,
     mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hwin
   obtain ⟨out, -, hout⟩ := hwin

@@ -17,8 +17,8 @@ challenge handlers may depend on the reached statement and all previous challeng
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
-  Interaction.Oracle
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
+  Interactive.Oracle
   OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ}

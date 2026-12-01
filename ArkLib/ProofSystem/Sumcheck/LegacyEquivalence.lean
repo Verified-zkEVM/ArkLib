@@ -6,10 +6,10 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Completeness
-public import ArkLib.Interaction.Legacy.OracleAppend
-public import ArkLib.Interaction.Legacy.OracleKnowledge
-public import ArkLib.Interaction.Legacy.PureSlots
-public import ArkLib.Interaction.Security.Agreement
+public import ArkLib.Interactive.Legacy.OracleAppend
+public import ArkLib.Interactive.Legacy.OracleKnowledge
+public import ArkLib.Interactive.Legacy.PureSlots
+public import ArkLib.Interactive.Security.Agreement
 public import ArkLib.ProofSystem.Sumcheck.Indexed
 
 /-!
@@ -62,13 +62,13 @@ The main results are:
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
-  OracleComp OracleSpec ProtocolSpec Interaction.Legacy
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+  OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
-/-- Transporting a constant language problem changes only its context type. -/
-@[simp] theorem _root_.Interaction.OracleVerifier.langProblem_cast
+/-- Transporting the constant family of a legacy language changes only its context type. -/
+@[simp] theorem _root_.Interactive.OracleVerifier.legacyLang_cast
     {s s' : OracleProtocol} {T : Type} (e : s' = s) (L : Set T) :
-    (e ▸ (langProblem (Ctx := Path s') L)) = langProblem (Ctx := Path s) L := by
+    (e ▸ ((legacyLang L).const (Path s'))) = (legacyLang L).const (Path s) := by
   subst e
   rfl
 
@@ -284,7 +284,7 @@ private theorem simulateQ_heq_of_apply {κ : Type} {spec : OracleSpec κ} {X : T
     (g : QueryImpl spec (OracleComp (T x'))) (h : ∀ q, HEq (f q) (g q)) {α : Type}
     (oa : OracleComp spec α) : HEq (simulateQ f oa) (simulateQ g oa) := by
   subst hx
-  obtain rfl : f = g := funext fun q => eq_of_heq (h q)
+  obtain rfl : f = g := QueryImpl.ext fun q => eq_of_heq (h q)
   rfl
 
 end Simulate
@@ -299,11 +299,11 @@ private abbrev decisionSpec (x : Σ s : OracleProtocol, Path s) :=
   ambient + (pathBundle (Spec.polynomialFamily R n deg) x.1 x.2).spec
 
 /-- Lift path-oracle queries into the decision's query interface, on any oracle tree: the shared
-`Interaction.pathLift` at the polynomial input family, packaged over a sigma so that the
+`Interactive.pathLift` at the polynomial input family, packaged over a sigma so that the
 transport proof below can move along the tree. -/
 private def pathLift (x : Σ s : OracleProtocol, Path s) :
     QueryImpl (oracleMessageSpec x.1 x.2) (OracleComp (decisionSpec R deg n ambient x)) :=
-  Interaction.pathLift ambient (Spec.polynomialFamily R n deg) x.2
+  Interactive.pathLift ambient (Spec.polynomialFamily R n deg) x.2
 
 variable {R deg n ambient}
 
@@ -317,7 +317,7 @@ private theorem decisionImpl_message (p : Path (oracleProtocol (Spec.pSpec R deg
         (queryMsg (pSpec := Spec.pSpec R deg n) 0 _ _ p q.1 (Nat.zero_le _) q.2) := by
   change simulateQ _ (simulateQ _ _) = _
   refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun t => ?_) _
-  simp [pathLift, Interaction.pathLift]
+  simp [pathLift, Interactive.pathLift]
   rfl
 
 variable (R deg n ambient) [∀ t, Inhabited (ambient.Range t)]

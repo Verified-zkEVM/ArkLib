@@ -63,9 +63,9 @@ relation.
 | `Completeness` | Perfect completeness of the interaction-layer honest prover, proved directly, for every challenge implementation. |
 | `LegacyEquivalence` | The equivalence with the embedded legacy verifier, and the transport of every security notion along it. |
 | `LegacyCompleteness` | Perfect completeness of the embedded legacy honest prover, transferred. |
-| `Soundness` | Soundness, transferred, with error `∑ challenges, deg / |R|`, and its form `n * (deg / |R|)`. |
+| `Soundness` | Soundness, transferred, with error `∑ challenges, deg / \|R\|`, and its form `n * (deg / \|R\|)`. |
 | `Knowledge` | Straight-line knowledge soundness, transferred, with the same error. |
-| `RoundByRound` | Round-by-round soundness and knowledge soundness, transferred, with error `deg / |R|` at every challenge. |
+| `RoundByRound` | Round-by-round soundness and knowledge soundness, transferred, with error `deg / \|R\|` at every challenge. |
 | `Computable` | The executable instance at CompPoly messages and inputs: protocol, verifier, verdict reader and honest prover. The run correspondence `run_eq_interpret`, perfect completeness and soundness, transported. |
 | `Types` | Interaction layer round statements, polynomial oracle data and prefix/suffix coordinates. `roundSuffix` is the interaction layer's only suffix definition; `roundSuffix_eq_spec` shows it is the frozen `Spec.SingleRound.roundSuffix`. |
 | `SingleRound`, `MessageTree`, `Tree` | The oracle-message/challenge round, the fixed full-run tree at any message carrier with its uniform challenge sampler, and transcript prepending. `Tree.challengeSampleable` is the sampler at polynomial evaluation. Transcript access uses the `InterpretedPath` helpers. `Tree` owns the decision lift `decisionLift` and its answer law `simulateQ_decisionLift_monad`, which both verifiers use. |
@@ -111,7 +111,7 @@ their agreement points, whose uniform mass is at most `deg / |R|`.
 | Interaction-layer theorem | Exact scope |
 |---|---|
 | `indexed_round_soundness` | One false-to-true indexed round, including the sum check. |
-| `indexedVerifier_rbrSoundness` | Every full execution prefix, with local error `deg / |R|`. |
+| `indexedVerifier_rbrSoundness` | Every full execution prefix, with local error `deg / \|R\|`. |
 | `indexedVerifier_soundness`, `indexedVerifier_soundness_nsmul` | The actual full run, for every prover, with `n` times that error. |
 | `indexedVerifier_soundness_list` | `D = domain.get` for any list, retaining repetitions. |
 | `indexedVerifier_soundness_injective` | The same interaction-layer bound for an embedding. |
@@ -141,7 +141,7 @@ with `start + count`. This order makes the full endpoint `n + 0` definitionally 
 | `intervalVerifier_supportCompleteness`, `intervalVerifier_perfectCompleteness`, `intervalVerifier_measureCompleteness` | Every `start + count ≤ n`; every supported honest run accepts a true endpoint claim, including stateful challenge handlers. |
 | `intervalVerifier_adaptive_perfectCompleteness` | Explicit challenge callbacks from the current round and full statement, without a finite-sampling assumption. |
 | `intervalVerifier_evaluation` | For an honest prover and a true starting claim at `start + count = n`, the returned target is the original polynomial's evaluation at the complete prefix. |
-| `intervalVerifier_rbrSoundness`, `intervalVerifier_soundness` | Interaction-layer suffix soundness for `start + count = n` and fresh uniform challenges, with local error `deg / |R|` and total error `count * (deg / |R|)` on an accepted true output claim from a false input. `intervalVerifier_soundness_list` and `intervalVerifier_soundness_injective` are its corollaries. |
+| `intervalVerifier_rbrSoundness`, `intervalVerifier_soundness` | Interaction-layer suffix soundness for `start + count = n` and fresh uniform challenges, with local error `deg / \|R\|` and total error `count * (deg / \|R\|)` on an accepted true output claim from a false input. `intervalVerifier_soundness_list` and `intervalVerifier_soundness_injective` are its corollaries. |
 | `intervalVerifier_full_run` | Actual program equality with the parent's `indexedVerifier` at `start = 0`, `count = n`, for every prover and output family. |
 | `run_append_public_intervalVerifier` | Actual append of `intervalVerifier start 1` and `intervalVerifier (1 + start) count`, with explicit endpoint transport. |
 | `projectedInput_eq`, `simulateQ_projectedInput`, `projectedExecute_closed`, `projectedExecute_related` | Derived query behavior, arbitrary standalone programs, returned projected behavior and the final evaluation claim. |
@@ -222,12 +222,12 @@ The main results are:
   which `legacyProver_pureChallengeSlots` proves. That is the hypothesis of the program-equality
   exchange between challenge sampling and the prover's challenge step.
 
-`OracleVerifier.Agrees` in `ArkLib/Interaction/Security/Agreement.lean` collects what
+`OracleVerifier.Agrees` in `ArkLib/Interactive/Security/Agreement.lean` collects what
 decision agreement gives: equal runs and logged runs, and equal completeness, soundness, knowledge
 soundness and round-by-round forms. The `*_cast` lemmas there and in
-`Interaction/Legacy/OracleKnowledge.lean` carry each notion along `protocol_eq`. The chain and routing
-lemmas for appended legacy oracle specifications are in `Interaction/Legacy/OracleAppend.lean`, and the
-purity of challenge slots under appending is in `Interaction/Legacy/PureSlots.lean`.
+`Interactive/Legacy/OracleKnowledge.lean` carry each notion along `protocol_eq`. The chain and routing
+lemmas for appended legacy oracle specifications are in `Interactive/Legacy/OracleAppend.lean`, and the
+purity of challenge slots under appending is in `Interactive/Legacy/PureSlots.lean`.
 
 ## Compatibility security and completeness
 
@@ -549,11 +549,11 @@ effects. It does not claim equality with the frozen early-aborting program.
 
 ### Generic soundness implication
 
-These four source rows are in `ArkLibTest/Interaction/Oracle/Security/Soundness.lean`.
+These four source rows are in `ArkLibTest/Interactive/Oracle/Security/Soundness.lean`.
 The exact parent dispositions, including freshness and failure scope, are in
 [soundness-implication-disposition.md](soundness-implication-disposition.md).
 
-| Exact source | Exact target in `ArkLib/Interaction/Security/Implications.lean` | Status |
+| Exact source | Exact target in `ArkLib/Interactive/Security/Implications/RoundByRound.lean` | Status |
 |---|---|---|
 | #3, L57 `executeStrategies_soundness` | `OracleVerifier.soundness_of_rbrSoundness` | premise-required (P1/P2), row T3 of the parent disposition |
 | #4, L58 `executeStrategies_soundness_uniform` | `OracleVerifier.soundness_of_rbrSoundness_uniform` | premise-required (P1/P2), row T4 of the parent disposition |
@@ -577,7 +577,7 @@ security proofs do not use a legacy fold-to-sequential bridge.
 
 | Rows | Disposition |
 |---|---|
-| Virtual V1 (legacy output simulation as an oracle map) | Already covered on this base: `OracleMap.ofLegacySimulation` and `Legacy.simulateQ_ofLegacySimulation_impl`, instantiated at `ToyProblem.SimplifiedIOR.outputSimulation` in `ArkLibTest/Interaction/Legacy/OracleReduction.lean`. No duplicate lemma or fixture is added. |
+| Virtual V1 (legacy output simulation as an oracle map) | Already covered on this base: `OracleMap.ofLegacySimulation` and `Legacy.simulateQ_ofLegacySimulation_impl`, instantiated at `ToyProblem.SimplifiedIOR.outputSimulation` in `ArkLibTest/Interactive/Legacy/OracleReduction.lean`. No duplicate lemma or fixture is added. |
 | LegacyVerifier #1, #2 | Keep the legacy tests `input_relation_false`, `message_sum_passes`. |
 | LegacyVerifier #3, #4 (bridge versions through `decide_ambient_trace`) | `LegacyVerifierBridgeTest.answered_pair` and `sent_target` check both core and embedded decisions; the next target is the message's evaluation one. |
 | LegacyVerifier #5 (bridge version) | `LegacyVerifierBridgeTest.run_false_relation` checks the false output relation on each run's returned verdict, retaining input zero. |
@@ -600,8 +600,8 @@ above rather than adding independent security claims.
 |---|---|
 | `Spec/PolynomialInterface` | `Spec.polynomialFamily`. The deletion of the frozen Sumcheck layer removed the plain alias `Interaction.MultivariateRound.polynomialFamily`. Core and `Impl/Projection` clients use the neutral name. |
 | `LegacyProjection` | `messageFamily`, `projectionMap`, `projectionMap_f`, `simulateQ_projectionMap`: the univariate output interface and lawful projection. |
-| `Interaction/OracleVerifier` | `Interaction.pathLift`, `Interaction.simulateQ_pathLift`: the path-query lift of any decision, for any input family and protocol, and its interpretation law in any lawful monad. `decisionLift`, `foldLift` and their laws `simulateQ_decisionLift`, `simulateQ_decisionLift_monad`, `simulateQ_foldLift` are instances. `OracleVerifier.run_eq_decideWith` expresses a run through `decideWith` for any input bundle, at the protocol query universe of `OracleVerifier.run_eq`, using the shared owner lemma `OracleVerifier.simulateQ_decideWith` in reverse. |
-| `Interaction/Composition` | `Interaction.TranscriptAt.split_val`: the split of a transcript at a path carries the transcripts of `Transcript.split`. |
+| `Interactive/OracleVerifier` | `Interactive.pathLift`, `Interactive.simulateQ_pathLift`: the path-query lift of any decision, for any input family and protocol, and its interpretation law in any lawful monad. `decisionLift`, `foldLift` and their laws `simulateQ_decisionLift`, `simulateQ_decisionLift_monad`, `simulateQ_foldLift` are instances. `OracleVerifier.run_eq_decideWith` expresses a run through `decideWith` for any input bundle, at the protocol query universe of `OracleVerifier.run_eq`, using the shared owner lemma `OracleVerifier.simulateQ_decideWith` in reverse. |
+| `Interactive/Composition` | `Interactive.TranscriptAt.split_val`: the split of a transcript at a path carries the transcripts of `Transcript.split`. |
 | `Composition`, input route | `inputRoute`: the projection `OracleMap.fst` onto the input oracles. |
 | `Composition`, round | `checkRoute`, `roundChallenges`, `checkVerifier`, `roundChallenges_eq`, `decideWith_checkVerifier`, `checkVerdict`, `run_checkVerifier`: reuse the legacy per-round check, with no ambient queries in that check. |
 | `Composition`, append | `split_toView_round`, `appendHead`, `appendTail`, `prefixRoute_round`, `suffixRoute_round`, `decideWith_append_checkVerifier`, `run_append_checkVerifier`: specialize the Core append routing to one Sumcheck round. The generic routing of part D, commit 1 is not duplicated. |
@@ -642,7 +642,7 @@ message representation or original-oracle behavior quantified by the correspondi
 
 ## Agreement universes and parent limits
 
-`Interaction.OracleVerifier.Agrees` and every law in `Security/Agreement.lean` accept
+`Interactive.OracleVerifier.Agrees` and every law in `Security/Agreement.lean` accept
 path-dependent output statements `T p` and output oracle bundles `outputs p`. Outcomes and
 output problems use `OracleVerifier.Output T outputs`. The decision and output-map cast laws and
 ordinary runs take the ambient index, output indices, moves and responses in `Type`, as the
@@ -664,7 +664,7 @@ rewrites it to the view form with `rbrKnowledgeSoundnessOfNodes_iff`.
 | F7: path-dependent outputs throughout Agreement | equivalent | `Agrees`, all agreement consequences and every `*_cast` law reindex the statement and oracle families together. No constant-output replacement remains. |
 | 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundness_iff` and `rbrKnowledgeSoundness_cast` use the unchanged owner's argument shapes. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
 
-`ArkLibTest/Interaction/AgreementUniverses.lean` imports the public API. Its knowledge client
+`ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its knowledge client
 uses statement-dependent input witnesses and statement-and-transcript-dependent output witnesses.
 Output families depend on the shape path. Since step 2 of the
 [universe policy](../interaction-rebuild/D2-ownership-and-universes.md#migration) migration, the
@@ -674,8 +674,8 @@ The parent interfaces add no restriction beyond the policy's data in `Type`:
 
 | New API | Parent interface | Universes |
 |---|---|---|
-| `OracleVerifier.runWithLog_eq_of_decide_eq` | `OracleVerifier.runWithLog` in `Security/Knowledge.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
-| `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interaction/OracleVerifier.lean` | Ambient and output indices, output statements, oracle data and queries lie in `Type`. |
+| `OracleVerifier.runWithLog_eq_of_decide_eq` | `OracleVerifier.runWithLog` in `Security/Extractor.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
+| `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interactive/Oracle/Verifier.lean` | Ambient and output indices, output statements, oracle data and queries lie in `Type`. |
 | Extraction and classical security laws | `classicalModel`, `extractionGame`, `classicalStraightLine`, `validAcceptance` and the RBR wrappers | Probability computations return values in `Type`, including output statements, output indices and extracted witnesses. Adversaries keep the model's universe. |
 
 ## Production declaration inventory
@@ -765,15 +765,15 @@ positive probability of failure.
 
 | Exact source | Exact target | Status |
 |---|---|---|
-| `Interaction.Oracle.executeStrategiesCore_closed_eq_run` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:27` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Interactive.Oracle.executeStrategiesCore_closed_eq_run` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:27` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
 | `Sumcheck.Interaction.Native.midpointStatement`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:58` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.firstRoundFragment`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:65` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.remainingVerifier`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:91` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.composedVerifier`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:107` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.firstRound_closingImpl`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:123` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.firstRound_closingImpl_literal` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:131` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.onAppendedRuntime_native` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:142` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.splitPrefix_native` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:151` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.firstRound_closingImpl_literal` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:131` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.onAppendedRuntime_native` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:142` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.splitPrefix_native` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:151` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
 | `Sumcheck.Interaction.Native.exportedPrefixRun_firstRound`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:179` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.execute_appendExported_succ`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:232` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.execute_eq_appendExported`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:337` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
@@ -874,7 +874,7 @@ sum. These proofs do not call the compatibility security theorems.
 
 | Exact source | Exact target | Status |
 |---|---|---|
-| `Sumcheck.Interaction.SingleRound.<anonymous-instance>`, `ArkLib/ProofSystem/Sumcheck/Interaction/Legacy.lean:31` | `Interaction.Legacy.oracleChallengeImpl` | retired (local legacy challenge-interface override) |
+| `Sumcheck.Interaction.SingleRound.<anonymous-instance>`, `ArkLib/ProofSystem/Sumcheck/Interaction/Legacy.lean:31` | `Interactive.Legacy.oracleChallengeImpl` | retired (local legacy challenge-interface override) |
 | `Sumcheck.Interaction.SingleRound.legacy_output_iff`, `ArkLib/ProofSystem/Sumcheck/Interaction/Legacy.lean:35` | C/Indexed.lean: `Sumcheck.univariateData_eval` | equivalent |
 | `Sumcheck.Interaction.SingleRound.legacy_input_iff`, `ArkLib/ProofSystem/Sumcheck/Interaction/Legacy.lean:43` | C/IndexedDomain.lean: `Sumcheck.sum_domain_embedding`; C/Indexed.lean: `Sumcheck.univariateData_eval` | equivalent |
 | `Sumcheck.Interaction.SingleRound.legacyTranscript`, `ArkLib/ProofSystem/Sumcheck/Interaction/Legacy.lean:53` | C/LegacyEquivalence.lean: `Sumcheck.simpleLegacyTranscript` | equivalent |
@@ -999,46 +999,46 @@ sum. These proofs do not call the compatibility security theorems.
 
 | Exact source | Exact target | Status |
 |---|---|---|
-| `Sumcheck.Interaction.Native.CurrentClaim` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:38` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.PendingMessage` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:41` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.PrefixData` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:44` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.PrefixData.claim` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:45` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree transcript-observer record fields) |
-| `Sumcheck.Interaction.Native.PrefixData.pending` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:46` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree transcript-observer record fields) |
-| `Sumcheck.Interaction.Native.PrefixData.rank` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:47` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree transcript-observer record fields) |
-| `Sumcheck.Interaction.Native.PrefixData.step` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:48` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree transcript-observer record fields) |
-| `Sumcheck.Interaction.Native.TranscriptObserver` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:50` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.rootData` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:57` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.restrictObserver` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:62` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.prefixData` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:71` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.prefixData_root` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:75` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.prefixData_public` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:78` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.prefixData_oracle` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:85` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.restrictObserver_comp` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:92` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.prefixData_comp` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:109` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.transcriptObserver` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:117` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.observer_root_rank` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:132` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.observer_root_claim` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:137` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.CurrentClaim` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:38` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.PendingMessage` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:41` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.PrefixData` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:44` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.PrefixData.claim` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:45` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree transcript-observer record fields) |
+| `Sumcheck.Interaction.Native.PrefixData.pending` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:46` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree transcript-observer record fields) |
+| `Sumcheck.Interaction.Native.PrefixData.rank` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:47` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree transcript-observer record fields) |
+| `Sumcheck.Interaction.Native.PrefixData.step` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:48` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree transcript-observer record fields) |
+| `Sumcheck.Interaction.Native.TranscriptObserver` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:50` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.rootData` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:57` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.restrictObserver` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:62` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.prefixData` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:71` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.prefixData_root` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:75` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.prefixData_public` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:78` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.prefixData_oracle` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:85` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.restrictObserver_comp` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:92` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.prefixData_comp` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:109` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.transcriptObserver` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:117` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.observer_root_rank` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:132` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.observer_root_claim` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:137` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
 | `Sumcheck.Interaction.Native.nextChallenge`, `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:146` | C/IntervalSoundness.lean: `Sumcheck.intervalStateFunction; intervalVerifier_rbrSoundness; intervalVerifier_soundness` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.samplePending` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:151` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.modelOf` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:157` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.stateOf` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:164` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.rankOf` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:172` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.samplePending` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:151` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.modelOf` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:157` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.stateOf` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:164` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.rankOf` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:172` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
 | `Sumcheck.Interaction.Native.nextChallenge_local_soundness`, `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:176` | C/IntervalSoundness.lean: `Sumcheck.intervalStateFunction; intervalVerifier_rbrSoundness; intervalVerifier_soundness` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.transcriptObserver_prover` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:198` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.transcriptObserver_schedule` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:224` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.rootBound` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:257` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.LocalCertificate` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:264` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.localCertificate_restrict` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:273` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.localCertificate_root` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:289` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.localCertificate_bound` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:299` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.transcriptObserver_local` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:319` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.fresh_prependPublic` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:360` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.fresh_prependOracle` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:392` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.transcriptObserver_fresh` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:425` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.executeStrategies_succ` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:495` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.closeExecution` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:549` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.executeStrategies_terminal` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:559` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.execute_eq_closeExecution` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:635` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interaction.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.transcriptObserver_prover` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:198` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.transcriptObserver_schedule` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:224` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.rootBound` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:257` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.LocalCertificate` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:264` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.localCertificate_restrict` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:273` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.localCertificate_root` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:289` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.localCertificate_bound` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:299` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.transcriptObserver_local` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:319` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.fresh_prependPublic` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:360` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.fresh_prependOracle` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:392` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.transcriptObserver_fresh` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:425` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.executeStrategies_succ` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:495` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.closeExecution` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:549` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.executeStrategies_terminal` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:559` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
+| `Sumcheck.Interaction.Native.execute_eq_closeExecution` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:635` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
 | `Sumcheck.Interaction.Native.roundByRound_soundness`, `ArkLib/ProofSystem/Sumcheck/Interaction/RoundByRound.lean:659` | C/IntervalSoundness.lean: `Sumcheck.intervalStateFunction; intervalVerifier_rbrSoundness; intervalVerifier_soundness` | premise-required (P1, P2) |
 
 ### Production: Sequential
@@ -1063,7 +1063,7 @@ sum. These proofs do not call the compatibility security theorems.
 | `Sumcheck.Interaction.SingleRound.polynomialInterface`, `ArkLib/ProofSystem/Sumcheck/Interaction/SingleRound.lean:36` | `inferInstance : OracleInterface R⦃≤ deg⦄[X]`, used by C/SingleRound.lean: `Sumcheck.round` | equivalent |
 | `Sumcheck.Interaction.SingleRound.inputSpec`, `ArkLib/ProofSystem/Sumcheck/Interaction/SingleRound.lean:42` | C/Indexed.lean: `Sumcheck.univariateData_eval`; C/Types.lean: `Sumcheck.polynomialFamily` | equivalent |
 | `Sumcheck.Interaction.SingleRound.protocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/SingleRound.lean:45` | C/SingleRound.lean: `Sumcheck.round` | premise-required (P2) |
-| `Sumcheck.Interaction.SingleRound.access`, `ArkLib/ProofSystem/Sumcheck/Interaction/SingleRound.lean:50` | `Interaction.pathBundle` (input family and sent oracle messages) | equivalent |
+| `Sumcheck.Interaction.SingleRound.access`, `ArkLib/ProofSystem/Sumcheck/Interaction/SingleRound.lean:50` | `Interactive.pathBundle` (input family and sent oracle messages) | equivalent |
 | `Sumcheck.Interaction.SingleRound.sumQueries`, `ArkLib/ProofSystem/Sumcheck/Interaction/SingleRound.lean:56` | C/Indexed.lean: `Sumcheck.indexedDecision` | premise-required (P1) |
 | `Sumcheck.Interaction.SingleRound.terminal`, `ArkLib/ProofSystem/Sumcheck/Interaction/SingleRound.lean:65` | C/Indexed.lean: `Sumcheck.indexedVerifier` | premise-required (P1) |
 | `Sumcheck.Interaction.SingleRound.verifier`, `ArkLib/ProofSystem/Sumcheck/Interaction/SingleRound.lean:75` | C/Indexed.lean: `Sumcheck.indexedVerifier` | premise-required (P1) |

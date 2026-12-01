@@ -2,7 +2,7 @@
 
 The legacy layer lifts a reduction into a larger context with `liftContext`
 (`ArkLib/OracleReduction/LiftContext/`). The interaction layer now has the same operation in
-`ArkLib/Interaction/LiftContext.lean` and `ArkLib/Interaction/Oracle/LiftContext.lean`. This
+`ArkLib/Interactive/LiftContext.lean` and `ArkLib/Interactive/Oracle/LiftContext.lean`. This
 note records which legacy notions get a counterpart, how they fit the core's types, and which
 legacy pieces are retired.
 
@@ -20,8 +20,8 @@ The core's design principles stay as they are:
 | Legacy notion | Core counterpart | Shape |
 |---|---|---|
 | `Statement.Lens` | `StatementLens s OuterIn InnerIn OuterOut InnerOut` | `proj : OuterIn → InnerIn` and `lift : OuterIn → (p : Path s) → InnerOut p → OuterOut p` |
-| `Witness.Lens` | `WitnessLens l s OuterIn OuterWit InnerWit OuterOut InnerOut` | `proj : OuterIn → OuterWit → InnerWit` and `lift : OuterIn → OuterWit → (tr : Transcript l s) → InnerOut tr → OuterOut tr` |
-| `Context.Lens` | `ContextLens` | a statement lens and a witness lens |
+| `Witness.Lens` | `WitnessLens l s projStmt OuterWit InnerWit OuterOut InnerOut` | `proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)` and `lift : (stmt : OuterIn) → OuterWit stmt → (tr : Transcript l s) → InnerOut tr → OuterOut tr` |
+| `Context.Lens` | `ContextLens` | a statement lens `stmt` and a witness lens over `stmt.proj` |
 | `OracleStatement.ExecutableLens` | `OracleStatementLens` | a statement lens, `projOracle : OuterIn → OracleMap outerInputs innerInputs`, and `liftOracle : OuterIn → (p : Path s) → OracleMap (outerInputs.sum (outputs p)) (outerOutputs p)` |
 | `Witness.InvLens`, `Extractor.Lens` | `ExtractorLens` | a statement lens, `witOutProj` from outer to inner output witnesses, and `witInLift` from inner to outer input witnesses |
 
@@ -30,7 +30,7 @@ as the [universe policy](../interaction-rebuild/D2-ownership-and-universes.md#un
 requires. The lenses take a move functor whose moves lie in `Type`, as the core's verifiers and
 provers do.
 
-Three differences from the legacy shapes follow from the core's types.
+Four differences from the legacy shapes follow from the core's types.
 
 1. **The statement lift is indexed by the shape path.** Core output statements have type
    `StmtOut p`, which may depend on the public shape path `p` of the run. The lift therefore
@@ -40,7 +40,12 @@ Three differences from the legacy shapes follow from the core's types.
    and witness. The witness lens maps `InnerOut tr` to `OuterOut tr`. A legacy context lens
    gives a core witness lens whose output family is the constant pair type
    (`ContextLens.ofLegacy`).
-3. **Oracle lenses go through `OracleMap`.** The legacy executable lens has a materialization
+3. **Input witness types depend on the input statement.** A core reduction takes
+   `WitIn : StmtIn → Type`. The witness lens therefore takes the statement projection `projStmt`
+   as a parameter. It projects a witness for `stmt` to a witness for `projStmt stmt`. A context lens
+   uses its own statement projection, as `ExtractorLens.witInLift` does. A legacy context lens
+   gives constant witness families.
+4. **Oracle lenses go through `OracleMap`.** The legacy executable lens has a materialization
    function and a query simulation for each direction, together with laws that they agree. An
    `OracleMap` is exactly such a pair with its law, so the core lens stores two oracle maps.
    The input map routes the inner decision's input queries to outer input queries. The output
@@ -151,7 +156,7 @@ parameter, so the plain and oracle transfers share them.
 | `ExtractorLens.IsKnowledgeSound` | `proj_admissible`, `lift_knowledgeSound`: a valid inner input witness lifts to a valid outer one. `proj_knowledgeSound`: a compatible accepted outer output witness projects to a valid inner one, or every inner input witness lifts to a valid outer one. | round-by-round knowledge soundness |
 
 The round-by-round transfers are first proved for the generic predicates
-`Interaction.rbrSoundness` and `Interaction.rbrKnowledgeSoundness`, given a statement map and an
+`Interactive.rbrSoundness` and `Interactive.rbrKnowledgeSoundness`, given a statement map and an
 implication between the leaf acceptance predicates. The plain and oracle forms then supply that
 implication from `validAcceptance_iff_support` and the lens condition.
 
@@ -178,7 +183,7 @@ Both round-by-round transfers keep the inner draw and the inner error unchanged.
 
 ## Legacy correspondence
 
-`ArkLib/Interaction/Legacy/LiftContext.lean` relates the two layers for plain reductions.
+`ArkLib/Interactive/Legacy/LiftContext.lean` relates the two layers for plain reductions.
 `StatementLens.ofLegacy` and `ContextLens.ofLegacy` turn legacy lenses into core lenses with
 constant output families. Then:
 
@@ -194,11 +199,11 @@ then lifting on every run.
 
 ## Not covered
 
-- **Straight-line knowledge soundness.** The core's `Security/Knowledge.lean` has its own
+- **Straight-line knowledge soundness.** The core's `Security/KnowledgeSoundness.lean` has its own
   extraction interface. A transfer needs an extractor lens on that interface and is left for a
   follow-up.
 - **Oracle correspondence with legacy.** The oracle bridge in
-  `Interaction/Legacy/OracleReduction.lean` embeds oracle verifiers on the oracle tree with
+  `Interactive/Legacy/OracleReduction.lean` embeds oracle verifiers on the oracle tree with
   its own output-oracle representations. Relating `OracleVerifier.liftContext` to legacy
   `OracleVerifier.liftContext` needs an `OracleMap` from a legacy `ExecutableLens`, built with
   `OracleMap.ofLegacySimulation`, and a commuting lemma for the embedded decision's query

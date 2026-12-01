@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interaction.Composition
+public import ArkLib.Interactive.Composition
 public import ArkLib.ProofSystem.Sumcheck.Types
 
 /-!
@@ -25,7 +25,7 @@ the challenge only by choosing its pure continuation, as the legacy `receiveChal
 
 namespace Sumcheck
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
 
 variable (R : Type) [CommSemiring R] (deg : ℕ)
 

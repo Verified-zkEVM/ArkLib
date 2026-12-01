@@ -22,7 +22,7 @@ separately; legacy comparison clients use `LegacyProtocol`.
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 /-- The fixed Sumcheck tree over an arbitrary evaluation carrier. -/
 @[reducible]
 def protocolOn (R M : Type) (eval : M → R → R) (n : ℕ) : OracleProtocol :=

@@ -233,7 +233,7 @@ private def genericConstantForgery : Generic.Adversary F (List (F × F)) := fun 
 /-- info: 3 -/
 #guard_msgs in
 #eval Id.run (simulateQ
-  (fun k => (pure (⟨0, Nat.succ_pos k⟩ : Fin (k + 1)) : Id _))
+  ⟨fun k => (pure (⟨0, Nat.succ_pos k⟩ : Fin (k + 1)) : Id _)⟩
   (PairingDLog.Adversary.ofGeneric (q₁ := 0) (q₂ := 1) e
     (Generic.program 0 noisyRoots id genericConstantForgery) (committerKey 1 τ 0) vk))
 

@@ -8,7 +8,7 @@ import ArkLib.ProofSystem.Sumcheck.InterpretedExecution
 /-! # Executable interpreted messages and effect-preserving transport -/
 
 namespace Sumcheck.InterpretedTest
-open PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle OracleComp
+open PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle OracleComp
   OracleSpec Interpreted
 
 /-- A coefficient-pair message evaluated directly over the natural numbers. -/

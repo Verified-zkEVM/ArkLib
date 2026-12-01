@@ -28,7 +28,7 @@ as follows:
 
 * the domain is a map `D : Fin d → R`, so repeated points count with multiplicity;
 * the message type `R⦃≤ deg⦄[X]` enforces the degree bound, so the verifier makes no degree check;
-* the output relation `indexedOutputProblem` performs the final evaluation check;
+* the output relation `indexedOutputRelation` performs the final evaluation check;
 * the error denominator is the size of the uniformly sampled challenge type `R`, which is a finite
   commutative semiring with `IsDomain`.
 
@@ -45,8 +45,8 @@ attempted sum check, but not the error `n * (deg / |R|)`.
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
-  Interaction.Oracle OracleComp OracleSpec
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
+  Interactive.Oracle OracleComp OracleSpec
 open scoped ENNReal NNReal
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] [IsDomain R]
@@ -59,7 +59,7 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] [IsDomai
 theorem indexedVerifier_soundness_nsmul :
     (indexedVerifier R deg n D ambient).soundness init impl
       (indexedDraw (R := R) (deg := deg) n)
-      (indexedInputProblem D) (indexedOutputProblem (R := R) (deg := deg) (n := n))
+      (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
       (n • (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   simpa only [nsmul_eq_mul] using indexedVerifier_soundness D ambient init impl
 
@@ -68,7 +68,7 @@ point. -/
 theorem indexedVerifier_soundness_list (domain : List R) :
     (indexedVerifier R deg n domain.get ambient).soundness init impl
       (indexedDraw (R := R) (deg := deg) n)
-      (indexedInputProblem domain.get) (indexedOutputProblem (R := R) (deg := deg) (n := n))
+      (indexedInputRelation domain.get) (indexedOutputRelation (R := R) (deg := deg) (n := n))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness domain.get ambient init impl
 
@@ -76,7 +76,7 @@ theorem indexedVerifier_soundness_list (domain : List R) :
 theorem indexedVerifier_soundness_injective (embedding : Fin d ↪ R) :
     (indexedVerifier R deg n (⇑embedding) ambient).soundness init impl
       (indexedDraw (R := R) (deg := deg) n)
-      (indexedInputProblem (⇑embedding)) (indexedOutputProblem (R := R) (deg := deg) (n := n))
+      (indexedInputRelation (⇑embedding)) (indexedOutputRelation (R := R) (deg := deg) (n := n))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness (⇑embedding) ambient init impl
 
@@ -93,12 +93,13 @@ theorem indexedVerifier_run_soundness
         ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target] ≤
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   have h := ((indexedVerifier R deg n D ambient).soundness_iff_soundnessUsing init impl
-    (indexedDraw (R := R) (deg := deg) n) (indexedInputProblem D)
-    (indexedOutputProblem (R := R) (deg := deg) (n := n)) _).mp
+    (indexedDraw (R := R) (deg := deg) n) (indexedInputRelation D)
+    (indexedOutputRelation (R := R) (deg := deg) (n := n)) _).mp
       (indexedVerifier_soundness D ambient init impl)
   have bound := h Out (stmt, data) trivial
-    (by simpa [indexedInputProblem, Problem.language] using hfalse) prover
-  simpa [indexedOutputProblem, Problem.language] using bound
+    (by simpa [indexedInputRelation, PromiseRelation.language, Relation.language] using hfalse)
+    prover
+  simpa [indexedOutputRelation, PromiseRelation.language, Relation.language] using bound
 
 /-- Sample a possibly failing commitment before the fresh receiver challenge. -/
 def randomizedProver {ι : Type} (ambient : OracleSpec ι) {R : Type} [CommSemiring R]

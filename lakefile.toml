@@ -20,12 +20,12 @@ linter.style.header = false
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "621d01149403647811ed7b4a46998c15570e4650"
+rev = "d4558d430474ea3a02cce32b80f447b932564dc8"
 
 [[require]]
 name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "c72a765272497b4c52201be11be47af5718c7488"
+rev = "46a6c395945ff6db6b6cb4879d501cc3b7f7f5b3"
 
 [[lean_lib]]
 name = "ArkLibLintPlugin"
@@ -73,7 +73,7 @@ srcDir = "scripts"
 root = "RetiredProbabilitySweep"
 supportInterpreter = true
 
-# Universe rule of record D2 on `ArkLib.Interaction` and `ArkLib.Relation`, with the allowlist
+# Universe rule of record D2 on `ArkLib.Interactive` and `ArkLib.Relation`, with the allowlist
 # `scripts/universe_rule_allowlist.txt`; see scripts/UniverseRule.lean.
 [[lean_exe]]
 name = "universe-rule"
