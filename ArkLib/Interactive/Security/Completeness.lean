@@ -65,6 +65,7 @@ open scoped ENNReal
 
 /-- Completeness bounds the success probability of the honest run below by `1 - ε`.
 For every pair `(stmt, wit)` in the input relation, `honestOutcome stmt wit` gives the run's law.
+Each honest outcome law has total mass at most one.
 
 The judgement `J` reads the verifier's verdict, the prover's output statement and the prover's
 output witness. The event `J.honest` requires acceptance, agreement between the two output
@@ -73,7 +74,8 @@ of this event. -/
 def completeness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     (J : OutputJudgement Obs output)
-    (honestOutcome : ∀ stmt, input.Witness stmt → Measure Obs) (ε : ℝ≥0∞) : Prop :=
+    (honestOutcome : ∀ stmt, input.Witness stmt → Measure Obs)
+    (_mass_le_one : ∀ stmt wit, honestOutcome stmt wit Set.univ ≤ 1) (ε : ℝ≥0∞) : Prop :=
   MeasurableSet {obs | J.honest obs} ∧
   ∀ stmt wit, input.rel stmt wit → 1 - ε ≤ honestOutcome stmt wit {obs | J.honest obs}
 
@@ -82,8 +84,9 @@ theorem completeness_mono {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace
     {input : PromiseRelation S} {output : PromiseRelation.Family Ctx T}
     {J : OutputJudgement Obs output}
     {honestOutcome : ∀ stmt, input.Witness stmt → Measure Obs}
-    {ε ε' : ℝ≥0∞} (h : completeness input output J honestOutcome ε) (hε : ε ≤ ε') :
-    completeness input output J honestOutcome ε' :=
+    {mass_le_one : ∀ stmt wit, honestOutcome stmt wit Set.univ ≤ 1}
+    {ε ε' : ℝ≥0∞} (h : completeness input output J honestOutcome mass_le_one ε) (hε : ε ≤ ε') :
+    completeness input output J honestOutcome mass_le_one ε' :=
   ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
 
 /-- Completeness of a reduction `R` in the classical model, with error `ε`.
@@ -116,7 +119,8 @@ abbrev Reduction.completeness {ι σ : Type} {S : Type} {W : S → Type} {ambien
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => 𝒟[experiment init impl challenges
-      (R.verifier.run stmt (R.prover stmt (witness stmt w)))]) ε
+      (R.verifier.run stmt (R.prover stmt (witness stmt w)))])
+    (fun _ _ => evalDist_apply_univ_le_one _) ε
 
 /-- Completeness of an oracle reduction `R` in the classical model, with error `ε`. It is
 `Reduction.completeness` with two changes.
@@ -142,7 +146,8 @@ abbrev OracleReduction.completeness {ι σ : Type} {S : Type} {ambient : OracleS
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => 𝒟[experiment init impl challenges
-      (R.verifier.run stmt.1 stmt.2 (R.prover stmt.1 stmt.2 (witness stmt w)))]) ε
+      (R.verifier.run stmt.1 stmt.2 (R.prover stmt.1 stmt.2 (witness stmt w)))])
+    (fun _ _ => evalDist_apply_univ_le_one _) ε
 
 /-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
 theorem Reduction.completeness_mono {ι σ : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}

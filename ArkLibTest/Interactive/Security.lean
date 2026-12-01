@@ -46,13 +46,21 @@ noncomputable def model : AdversaryModel Bool Bool where
   outcome b := Measure.dirac (b, b)
   mass_le_one _ := by simp
 
-example : completeness trueBit (trueBit.const Unit) judgement (fun b _ => Measure.dirac b) 0 := by
+example :
+    completeness trueBit (trueBit.const Unit) judgement (fun b _ => Measure.dirac b)
+      (by intros; simp) 0 := by
   constructor
   · exact MeasurableSet.of_discrete
   intro b w h
   change b = true at h
   subst b
   simp [OutputJudgement.honest, judgement, trueBit]
+
+/-- Doubling the mass of the honest law violates the completeness mass premise. -/
+example : ¬ ∀ b, trueBit.Witness b → ((2 : ℝ≥0∞) • Measure.dirac b) Set.univ ≤ 1 := by
+  intro h
+  have hmass := h true ()
+  norm_num [smul_apply] at hmass
 
 example : soundness model trueBit (trueBit.const Unit) (fun _ => ()) some 0 := by
   intro b
@@ -120,6 +128,24 @@ example :
   intro h
   have bad := congrArg (fun μ : Measure (Bool × Bool) => μ {z | z.1 = true}) (h true).1
   simp [model, ExtractionInterface.observation] at bad
+
+/-- With the indiscrete statement σ-algebra, the joint marginal can agree even when the
+extraction experiment changes the statement from `false` to `true`. -/
+example :
+    letI : MeasurableSpace Bool := ⊥
+    (Measure.dirac (⟨true, (), some ()⟩ : Σ b, Unit × Option (trueBit.Witness b))).map
+      ExtractionInterface.observation = Measure.dirac (false, ()) := by
+  let : MeasurableSpace Bool := ⊥
+  rw [Measure.map_dirac' ExtractionInterface.measurable_observation]
+  ext s hs
+  have hf : Measurable (fun b : Bool => (b, ())) := measurable_prodMk_right
+  have hmem : (true, ()) ∈ s ↔ (false, ()) ∈ s := by
+    change true ∈ (fun b : Bool => (b, ())) ⁻¹' s ↔ false ∈ (fun b : Bool => (b, ())) ⁻¹' s
+    rcases MeasurableSpace.measurableSet_bot_iff.mp (hf hs) with h | h <;> simp [h]
+  simp only [ExtractionInterface.observation, Measure.dirac_apply' _ hs]
+  by_cases ht : (true, ()) ∈ s
+  · simp only [Set.indicator_of_mem ht, Set.indicator_of_mem (hmem.mp ht), Pi.one_apply]
+  · rw [Set.indicator_of_notMem ht, Set.indicator_of_notMem (ht ∘ hmem.mpr)]
 
 abbrev zero : Protocol := .pure ⟨⟩
 abbrev service : OracleSpec Nat := Nat →ₒ Nat
@@ -337,6 +363,44 @@ theorem uniform_singleton (b : Bool) : 𝒟[($ᵗ Bool : ProbComp Bool)] {b} = 1
   simp
 
 theorem uniform_true : 𝒟[($ᵗ Bool : ProbComp Bool)] {true} = 1 / 2 := uniform_singleton true
+
+/-- A single adversary samples a uniform Boolean statement and always returns `true`. -/
+noncomputable def randomStatementModel : AdversaryModel Bool Bool where
+  Adv := Unit
+  outcome _ := 𝒟[($ᵗ Bool : ProbComp Bool)].map fun b => (b, true)
+  mass_le_one _ := by
+    rw [Measure.map_apply Measurable.of_discrete MeasurableSet.univ, Set.preimage_univ]
+    exact evalDist_apply_univ_le_one _
+
+/-- The verifier accepts a false statement on half of the runs. -/
+example (ε : ℝ≥0∞) :
+    soundness randomStatementModel trueBit (trueBit.const Unit) (fun _ => ()) some ε ↔
+      1 / 2 ≤ ε := by
+  simp only [soundness, randomStatementModel, forall_const]
+  rw [Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete, ← uniform_singleton false]
+  refine Iff.of_eq (congrArg (fun event : Set Bool => 𝒟[($ᵗ Bool : ProbComp Bool)] event ≤ ε) ?_)
+  ext b
+  cases b <;> simp [PromiseRelation.language, Relation.language, trueBit]
+
+/-- The extraction experiment keeps the sampled statement and returns the unit witness. -/
+noncomputable def randomStatementExtraction :
+    ExtractionInterface randomStatementModel trueBit.Witness where
+  Ext := Unit
+  experiment _ _ := 𝒟[($ᵗ Bool : ProbComp Bool)].map fun b => ⟨b, true, some ()⟩
+  cost _ _ := 0
+
+/-- The extractor fails precisely on the half of the runs with a false statement. -/
+example (ε : ℝ≥0∞) :
+    knowledgeSoundnessWith randomStatementModel trueBit (trueBit.const Unit) judgement
+      randomStatementExtraction () ε ↔ 1 / 2 ≤ ε := by
+  simp only [knowledgeSoundnessWith, randomStatementModel, randomStatementExtraction, forall_const,
+    zero_le, true_and]
+  rw [Measure.map_map ExtractionInterface.measurable_observation Measurable.of_discrete]
+  simp only [Function.comp_def, ExtractionInterface.observation, eq_self, true_and]
+  rw [Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete, ← uniform_singleton false]
+  refine Iff.of_eq (congrArg (fun event : Set Bool => 𝒟[($ᵗ Bool : ProbComp Bool)] event ≤ ε) ?_)
+  ext b
+  cases b <;> simp [trueBit, OutputJudgement.valid, judgement]
 
 /-- A false statement becomes true exactly when the challenge is true. -/
 theorem coin_rbrSoundness :

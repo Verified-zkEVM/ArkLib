@@ -90,7 +90,7 @@ example :
         (@challengeQueryImpl _ oracleSig (Computable.protocol F 2 3)
           (Sumcheck.Interpreted.challengeSampleable F _ _ 3))
         ((Computable.verifier F 2 3 D₂ ambient).run x.1 x.2
-          (Computable.honestProver D₂ x.1 x.2))]) 0 :=
+          (Computable.honestProver D₂ x.1 x.2))]) (fun _ _ => evalDist_apply_univ_le_one _) 0 :=
   Computable.perfectCompleteness D₂ ambient init impl _
 
 /-- A supported run accepts a true output even before choosing any oracle distribution. -/

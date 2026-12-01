@@ -34,8 +34,8 @@ challenges.
 * **`extractionGame`** runs the verifier with logging (`Verifier.runWithLog`), then runs the
   extractor only if the verifier accepted.
 * **`classicalStraightLine`** and **`classicalTranscriptOnly`** use `ofFamily` with cost `0`.
-  `classicalStraightLine_marginal` shows that the fixed-statement experiment keeps the run's
-  distribution because the extractor runs after the outcome is fixed.
+  `classicalStraightLine_marginal_tagged` shows that the extraction experiment preserves the
+  model's joint law because the extractor runs after the statement and outcome are fixed.
 
 The `OracleVerifier` section repeats this for oracle verifiers. There the transcript includes the
 oracle messages, and the logs hold only ambient queries (`OracleVerifier.runWithAmbientLog`).
@@ -359,6 +359,39 @@ theorem classicalTranscriptOnly_marginal {ι σ : Type} {S : Type} {ambient : Or
       (extractionGame V readOut E.withLogs stmt adv)]).map Prod.fst =
         𝒟[Interactive.experiment init impl challenges (V.run stmt adv)] :=
   classicalStraightLine_marginal Witness V init impl challenges readOut E.withLogs stmt adv
+
+/-- The classical straight-line extraction experiment preserves the tagged adversary's joint
+law of the statement and outcome. -/
+theorem classicalStraightLine_marginal_tagged {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
+    (Witness : S → Type) [MeasurableSpace S] [MeasurableSingletonClass S]
+    [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
+    (V : Verifier ambient s S T) (init : ProbComp σ)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
+    (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.StraightLine ambient s Witness Wout)
+    (adv : (V.classicalModel (Out := Out) init impl challenges).Adv) :
+    ((classicalStraightLine Witness V init impl challenges readOut).experiment E adv).map
+      ExtractionInterface.observation = (V.classicalModel init impl challenges).outcome adv := by
+  rcases adv with ⟨stmt, p⟩
+  simpa only [classicalStraightLine, Verifier.classicalModel,
+    ExtractionInterface.ofFamily_marginal_iff] using
+    classicalStraightLine_marginal Witness V init impl challenges readOut E stmt p
+
+/-- The classical transcript-only extraction experiment preserves the tagged adversary's joint
+law of the statement and outcome. -/
+theorem classicalTranscriptOnly_marginal_tagged {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
+    (Witness : S → Type) [MeasurableSpace S] [MeasurableSingletonClass S]
+    [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
+    (V : Verifier ambient s S T) (init : ProbComp σ)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
+    (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.TranscriptOnly ambient s Witness Wout)
+    (adv : (V.classicalModel (Out := Out) init impl challenges).Adv) :
+    ((classicalTranscriptOnly Witness V init impl challenges readOut).experiment E adv).map
+      ExtractionInterface.observation = (V.classicalModel init impl challenges).outcome adv :=
+  classicalStraightLine_marginal_tagged Witness V init impl challenges readOut E.withLogs adv
 
 /-- Logging every query of a routed program, then keeping the ambient entries, is the same as
 logging only its ambient queries. Answers to the routed queries come from pure behaviors. -/
@@ -731,6 +764,38 @@ theorem classicalTranscriptOnly_marginal (Witness : (S × inputs.Data) → Type)
       (V.extractionGame readOut E.withLogs stmt adv)]).map Prod.fst =
         𝒟[Interactive.experiment init impl challenges (V.run stmt.1 stmt.2 adv)] :=
   V.classicalStraightLine_marginal Witness init impl challenges readOut E.withLogs stmt adv
+
+/-- The classical straight-line oracle extraction experiment preserves the tagged adversary's
+joint law of the statement, input oracle data, and outcome. -/
+theorem classicalStraightLine_marginal_tagged (Witness : (S × inputs.Data) → Type)
+    [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
+    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    [∀ stmt, MeasurableSpace (Witness stmt)]
+    (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
+    (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.OracleStraightLine ambient s Witness Wout)
+    (adv : (V.classicalModel (Out := Out) init impl challenges).Adv) :
+    ((V.classicalStraightLine Witness init impl challenges readOut).experiment E adv).map
+      ExtractionInterface.observation = (V.classicalModel init impl challenges).outcome adv := by
+  rcases adv with ⟨stmt, p⟩
+  simpa only [classicalStraightLine, classicalModel, ExtractionInterface.ofFamily_marginal_iff]
+    using V.classicalStraightLine_marginal Witness init impl challenges readOut E stmt p
+
+/-- The classical transcript-only oracle extraction experiment preserves the tagged adversary's
+joint law of the statement, input oracle data, and outcome. -/
+theorem classicalTranscriptOnly_marginal_tagged (Witness : (S × inputs.Data) → Type)
+    [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
+    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    [∀ stmt, MeasurableSpace (Witness stmt)]
+    (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
+    (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.OracleTranscriptOnly ambient s Witness Wout)
+    (adv : (V.classicalModel (Out := Out) init impl challenges).Adv) :
+    ((V.classicalTranscriptOnly Witness init impl challenges readOut).experiment E adv).map
+      ExtractionInterface.observation = (V.classicalModel init impl challenges).outcome adv :=
+  V.classicalStraightLine_marginal_tagged Witness init impl challenges readOut E.withLogs adv
 
 end OracleVerifier
 

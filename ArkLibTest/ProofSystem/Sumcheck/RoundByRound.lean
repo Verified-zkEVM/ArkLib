@@ -112,7 +112,8 @@ example :
       (knowledgeJudgementOn (protocol F 2 3) (Spec.relationRound F 3 2 D₂ (Fin.last 3)))
       (fun x w => 𝒟[experiment init impl
         (@challengeQueryImpl _ oracleSig (protocol F 2 3) (challengeSampleable F 2 3))
-        ((verifier F 2 3 D₂ ambient).run x.1 x.2 (legacyProver F 2 3 D₂ ambient x w))]) 0 :=
+        ((verifier F 2 3 D₂ ambient).run x.1 x.2 (legacyProver F 2 3 D₂ ambient x w))])
+      (fun _ _ => evalDist_apply_univ_le_one _) 0 :=
   legacyProver_perfectCompleteness F 2 3 D₂ ambient init impl
 
 end Concrete

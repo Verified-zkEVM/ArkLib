@@ -383,12 +383,14 @@ theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ =
       (fun _ => T × (∀ j, B j))) := ⊤
     completeness (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s relOut)
       (fun stmt wit => 𝒟[experiment init impl (e ▸ draw)
-        ((e ▸ V).run stmt.1 stmt.2 (e ▸ honest stmt wit))]) ε) ↔
+        ((e ▸ V).run stmt.1 stmt.2 (e ▸ honest stmt wit))])
+      (fun _ _ => evalDist_apply_univ_le_one _) ε) ↔
     (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     completeness (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s' relOut)
       (fun stmt wit => 𝒟[experiment init impl draw
-        (V.run stmt.1 stmt.2 (honest stmt wit))]) ε) := by
+        (V.run stmt.1 stmt.2 (honest stmt wit))])
+      (fun _ _ => evalDist_apply_univ_le_one _) ε) := by
   subst e; exact Iff.rfl
 
 end TreeTransport

@@ -36,7 +36,8 @@ example :
       (judgement F 2 3 D₂)
       (fun x _ => 𝒟[experiment init impl
         (@challengeQueryImpl _ oracleSig (protocol F 2 3) (challengeSampleable F 2 3))
-        ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2))]) 0 :=
+        ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2))])
+      (fun _ _ => evalDist_apply_univ_le_one _) 0 :=
   perfectCompleteness_uniform D₂ ambient init impl
 
 /-- On a satisfied claim the honest event has mass one in the uniform-challenge experiment. -/

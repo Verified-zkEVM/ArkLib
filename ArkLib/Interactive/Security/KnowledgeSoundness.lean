@@ -47,6 +47,13 @@ and `knowledgeSoundnessWith` requires all three conditions for every adversary. 
 `AdversaryModel.ofFamily` and `ExtractionInterface.ofFamily` give the fixed-statement case.
 `knowledgeSoundnessWith_ofFamily_iff` recovers the per-statement bound from those constructors.
 
+Knowledge soundness requires a discrete measurable space on statements. Since every statement
+set is measurable, the marginal equality preserves the probability that the chosen statement
+belongs to any given set. With the indiscrete space on two statements, the adversary could always
+choose one statement and the extractor could always record the other with the same marginal law.
+As in the fixed-statement definition, a coarse measurable space on outcomes can likewise make
+distinct outcomes indistinguishable to the marginal check.
+
 ## Running time of classical extractors
 
 The book's definitions also bound the extractor's running time `et`.
@@ -80,7 +87,7 @@ open scoped ENNReal
 statement and outcome, and `E` stays within `budget`. The probability of an admissible
 statement, a valid output, and no valid extracted witness is at most `ε`. -/
 def knowledgeSoundnessWith {S Obs Ctx : Type} {T : Ctx → Type}
-    [MeasurableSpace S] [MeasurableSpace Obs]
+    [MeasurableSpace S] [DiscreteMeasurableSpace S] [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement Obs output)
@@ -95,7 +102,7 @@ def knowledgeSoundnessWith {S Obs Ctx : Type} {T : Ctx → Type}
 /-- One extractor from `I` must satisfy `knowledgeSoundnessWith` for every adversary,
 including the statements each adversary chooses. -/
 def knowledgeSoundness {S Obs Ctx : Type} {T : Ctx → Type}
-    [MeasurableSpace S] [MeasurableSpace Obs]
+    [MeasurableSpace S] [DiscreteMeasurableSpace S] [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement Obs output)
@@ -106,7 +113,7 @@ def knowledgeSoundness {S Obs Ctx : Type} {T : Ctx → Type}
 /-- In a tagged model, each extraction experiment must preserve its fixed-statement outcome
 law and satisfy the cost bound. The bad-event bound applies to each admissible statement. -/
 theorem knowledgeSoundnessWith_ofFamily_iff {S Obs Ctx : Type} {T : Ctx → Type}
-    [MeasurableSpace S] [MeasurableSpace Obs] [MeasurableSingletonClass S]
+    [MeasurableSpace S] [DiscreteMeasurableSpace S] [MeasurableSpace Obs]
     {Adv : S → Type w} {outcome : (stmt : S) → Adv stmt → Measure Obs}
     {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1}
     {input : PromiseRelation S} {output : PromiseRelation.Family Ctx T}

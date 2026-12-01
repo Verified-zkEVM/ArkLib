@@ -142,7 +142,8 @@ theorem oracleCompleteness_iff (init : ProbComp σ) (impl : QueryImpl oSpec (Sta
         (fun stmt wit => 𝒟[experiment init impl
           (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
           ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
-            (embedOracleProver R.prover stmt.1 stmt.2 wit))]) ε ↔
+            (embedOracleProver R.prover stmt.1 stmt.2 wit))])
+        (fun _ _ => evalDist_apply_univ_le_one _) ε ↔
       R.completeness init impl relIn relOut ε := by
   refine Iff.trans ?_ (completeness_iff init impl R.toReduction relIn relOut ε)
   let : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)

@@ -149,7 +149,7 @@ variable {σ : Type}
 
 /-- Agreeing verifiers have the same classical model. -/
 theorem Agrees.classicalModel_eq (h : Agrees V V') {Out : Transcript oracleSig s → Type}
-    [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
+    [MeasurableSpace (S × inputs.Data)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -160,7 +160,7 @@ theorem Agrees.classicalModel_eq (h : Agrees V V') {Out : Transcript oracleSig s
 /-- Agreeing verifiers are knowledge sound together in the classical straight-line interface, for
 every family of output witnesses. -/
 theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript oracleSig s → Type}
-    [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
+    [MeasurableSpace (S × inputs.Data)] [DiscreteMeasurableSpace (S × inputs.Data)]
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (readOut : ∀ tr, Out tr → Wout tr)
@@ -182,7 +182,7 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript o
 
 /-- Agreeing verifiers are sound together. -/
 theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
-    [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
+    [MeasurableSpace (S × inputs.Data)]
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
@@ -208,9 +208,11 @@ theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s 
     (honest : ∀ stmt, input.Witness stmt → Prover oracleSig ambient s Out)
     (ε : ℝ≥0∞) :
     completeness input output J
-      (fun stmt w => 𝒟[experiment init impl draw (V.run stmt.1 stmt.2 (honest stmt w))]) ε ↔
+      (fun stmt w => 𝒟[experiment init impl draw (V.run stmt.1 stmt.2 (honest stmt w))])
+      (fun _ _ => evalDist_apply_univ_le_one _) ε ↔
     completeness input output J
-      (fun stmt w => 𝒟[experiment init impl draw (V'.run stmt.1 stmt.2 (honest stmt w))]) ε := by
+      (fun stmt w => 𝒟[experiment init impl draw (V'.run stmt.1 stmt.2 (honest stmt w))])
+      (fun _ _ => evalDist_apply_univ_le_one _) ε := by
   simp only [h.run_eq]
 
 /-- Agreeing verifiers have the same valid-acceptance predicate. -/

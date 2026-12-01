@@ -46,7 +46,7 @@ theorem legacyProver_perfectCompleteness :
       (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
       (fun x w => 𝒟[experiment init impl (challengeQueryImpl oracleSig (protocol R deg n))
         ((verifier R deg n D ambient).run x.1 x.2 (legacyProver R deg n D ambient x w))])
-      ((0 : ℝ≥0) : ℝ≥0∞) := by
+      (fun _ _ => evalDist_apply_univ_le_one _) ((0 : ℝ≥0) : ℝ≥0∞) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
   rw [challengeQueryImpl_eq_legacy]
   refine ((verifier_agrees R deg n D ambient).completeness_iff (mObs := ⊤) init impl _ _ _ _ _

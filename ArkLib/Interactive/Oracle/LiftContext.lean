@@ -413,13 +413,15 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
       Interactive.completeness inputI outputI
         (OutputJudgement.ofOutcome outputI readStatementI readWitnessI)
         (fun x w => 𝒟[experiment init impl challenges
-          (V.run x.1 x.2 (prover x (witnessI x w)))]) ε) :
+          (V.run x.1 x.2 (prover x (witnessI x w)))])
+        (fun _ _ => evalDist_apply_univ_le_one _) ε) :
     letI : MeasurableSpace (Outcome oracleSig s OuterO
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
     Interactive.completeness inputO outputO
       (OutputJudgement.ofOutcome outputO readStatementO readWitnessO)
       (fun x w => 𝒟[experiment init impl challenges ((V.liftContext lens).run x.1 x.2
-        (Prover.liftContext lens.toStatementLens.proj witLens prover x (witnessO x w)))]) ε := by
+        (Prover.liftContext lens.toStatementLens.proj witLens prover x (witnessO x w)))])
+      (fun _ _ => evalDist_apply_univ_le_one _) ε := by
   let : MeasurableSpace
       (Outcome oracleSig s OuterO (OracleVerifier.Output OuterOut outputsO)) := ⊤
   let : MeasurableSpace
