@@ -14,23 +14,31 @@ public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 # Challenge samplers
 
 In the papers a public-coin verifier does two things: during the run it sends fresh random
-challenges, and at the end it decides. Its challenges never depend on what it has seen. The
-library therefore splits the verifier in two. The sampler, defined here, plays the verifier's
-side during the run. The decision (`ArkLib.Interactive.Verifier`) reads the whole transcript at
-the end.
+challenges, and at the end it decides. Its challenges never depend on what it has seen. The library
+therefore splits the verifier in two. The sampler, defined here, plays the verifier's side during
+the run. The decision (`ArkLib.Interactive.Verifier`) reads the whole transcript at the end.
 
-* **What the sampler does.** At a challenge node it makes the draw, and at a prover message and
-  at the end of the protocol it does nothing. `sampler_message` and `sampler_challenge` state
-  this for plain protocols.
-* **The draws.** `sampler l s draw` takes one computation `draw c` per challenge node `c`. It
-  assumes nothing about them. `Verifier.run` (`Execution.lean`) uses challenge queries as the
-  draws, and an interpretation such as `experiment` later answers them with samples.
-* **Running.** `run_sampler_sender` and `run_sampler_receiver` unfold a run against the sampler
-  one node at a time.
-* **Public coin.** `publicCoinSampler` presents the same sampler as a PolyFun public-coin
-  counterpart, which shows each draw beside its continuation. Replaying it follows recorded
-  challenges without drawing. `toCounterpart_publicCoinSampler` and
-  `toCounterpart_publicCoinOracleSampler` show it is the same sampler.
+At a challenge node the sampler makes a draw, and at a prover message and at the end of the protocol
+it does nothing. `sampler l s draw` takes one computation `draw c` per challenge node `c` and
+assumes nothing about it. `Verifier.run` (`ArkLib.Interactive.Execution`) uses queries to the
+challenge oracle `challengeSpec` as the draws, and the security experiment answers those queries,
+for example with uniform samples. So the uniformity of the challenges is a property of the
+experiment, not of the sampler.
+
+## Main definitions
+
+* `sampler l s draw`: the sampler of the protocol `s` with the draws `draw`.
+* `samplerNode`: the sampler's step at one node.
+* `publicCoinSampler`: the sampler in PolyFun's public-coin form, which gives each draw next to the
+  rest of the sampler.
+
+## Main statements
+
+* `sampler_message`, `sampler_challenge`: the sampler at a prover message and at a challenge of a
+  plain protocol.
+* `run_sampler_sender`, `run_sampler_receiver`: a run against the sampler, one node at a time.
+* `toCounterpart_publicCoinSampler`, `toCounterpart_publicCoinOracleSampler`: the public-coin
+  sampler is `sampler`.
 -/
 
 @[expose] public section
@@ -43,7 +51,7 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-- Restrict a node-indexed draw family to a child subtree. -/
+/-- The draws of the subtree after the branch `b`, taken from the draws of the whole tree. -/
 def childDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} (a : P.A) (next : P.B a → FreeM P Unit)
     (draw : (c : ChallengeNode l (.liftBind a next)) →
@@ -51,16 +59,16 @@ def childDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     (c : ChallengeNode l (next b)) : m (challengeSpec l (next b) c) :=
   draw ⟨.inr ⟨b, c.val⟩, c.property⟩
 
-/-- The challenge draw at a receiver root, taken from the draw family at the root node. -/
+/-- The draw at the root of the tree, when the root is a challenge node. -/
 def rootDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} (a : P.A) (next : P.B a → FreeM P Unit)
     (draw : (c : ChallengeNode l (.liftBind a next)) →
       m (challengeSpec l (.liftBind a next) c)) (h : owner l a = .receiver) :
     m (Move l a) := draw ⟨.inl ⟨⟩, h⟩
 
-/-- The sampler's action at one node: it passes a sender move through and makes the challenge
-draw at a receiver move. The draw is any computation in `m`; the sampler assumes nothing about
-its distribution. -/
+/-- The sampler's step at one node. At a prover move (`sender`) it draws nothing and waits for the
+move. At a challenge (`receiver`) it runs `draw` and pairs the drawn value with the continuation. It
+assumes nothing about the distribution of `draw`. -/
 def samplerNode {m : Type → Type} [Applicative m] {X : Type} {A : X → Type} :
     (role : Interaction.TwoParty.Role) → (role = .receiver → m X) →
     ((x : X) → A x) → m (Choice .counterpart role X A)
@@ -89,7 +97,7 @@ private theorem cast_samplerNode_receiver {X : Type} {B : X → Type} {r : Inter
 
 end Nodes
 
-/-- Mapping the sampler's action at a node maps only its continuations. -/
+/-- Mapping over the continuations of `samplerNode` changes only the continuations. -/
 theorem samplerNode_map {m : Type → Type} [Applicative m] [LawfulApplicative m]
     {X : Type} {A B : X → Type} (role : Interaction.TwoParty.Role)
     (draw : role = .receiver → m X) (next : (x : X) → A x) (f : ∀ x, A x → B x) :
@@ -98,7 +106,7 @@ theorem samplerNode_map {m : Type → Type} [Applicative m] [LawfulApplicative m
   cases role <;> simp only [samplerNode, Choice.map, LawfulApplicative.map_pure,
     Functor.map_map]
 
-/-- Simulation interprets the challenge draw of the sampler's action at a node. -/
+/-- Answering the queries of `samplerNode` answers the queries of its draw. -/
 theorem simulateQ_samplerNode {ι : Type} {spec : OracleSpec ι}
     {n : Type → Type} [Monad n] [LawfulMonad n] {X : Type} {A : X → Type}
     (F : QueryImpl spec n) (role : Interaction.TwoParty.Role)
@@ -107,8 +115,8 @@ theorem simulateQ_samplerNode {ι : Type} {spec : OracleSpec ι}
       samplerNode role (fun h => simulateQ F (draw h)) next := by
   cases role <;> simp only [samplerNode, simulateQ_pure, simulateQ_map]
 
-/-- A sampler that returns a pure value at each leaf. Its challenge draws depend only on the
-indexed source node. -/
+/-- The sampler of `s` in PolyFun's `PureEnd` form, which does nothing at the leaf. `sampler` is
+this sampler as a strategy. -/
 def samplerEnd {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] :
     (s : FreeM P Unit) →
@@ -119,17 +127,17 @@ def samplerEnd {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     samplerNode (owner l a) (rootDraw l a next draw) (fun x =>
       samplerEnd l (next (l.toFunB a x)) (childDraw l a next draw (l.toFunB a x)))
 
-/-- The sampler of the protocol `s`: the verifier's side of a run before the decision. At each
+/-- The sampler of the protocol `s`: the verifier's side of a run, before the decision. At each
 challenge node `c` it runs `draw c`, and elsewhere it does nothing. The draws may be any
-computations. That challenges are uniform is a property of the interpretation that answers
-them, not an assumption of the sampler. -/
+computations. That challenges are uniform is a property of the experiment that answers them, not an
+assumption of the sampler. -/
 def sampler {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] (s : FreeM P Unit)
     (draw : (c : ChallengeNode l s) → m (challengeSpec l s c)) :
     Counterpart l m s (fun _ => Unit) := (samplerEnd l s draw).toStrategy
 
-/-- At a node, the sampler makes the node's challenge draw, if any, and attaches each child
-sampler to the move. -/
+/-- At a node, the sampler makes the node's draw if it is a challenge node, and continues with the
+sampler of the subtree that the move selects. -/
 theorem sampler_node {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] [LawfulApplicative m]
     (a : P.A) (next : P.B a → FreeM P Unit)
@@ -255,11 +263,9 @@ end Sampler
 
 end SamplerLaws
 
-/-- The sampler as a PolyFun public-coin counterpart, exposing each draw beside its continuation.
-
-Its conversion to an ordinary counterpart is the runner's sampler, and replaying it follows
-recorded challenges without executing any draw.
--/
+/-- The sampler in PolyFun's public-coin form, which gives each challenge draw next to the rest of
+the sampler rather than inside it. PolyFun can therefore replay a run on recorded challenges without
+drawing. `toCounterpart_publicCoinSampler` shows that it is `sampler`. -/
 def publicCoinSampler {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] :
     (s : FreeM P Unit) →
@@ -281,7 +287,7 @@ def publicCoinSampler {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
           m (Move l a) × ((x : Move l a) → PublicCoinCounterpart l m (next (l.toFunB a x))
             (fun _ => PUnit)))
 
-/-- The public-coin presentation converts to the plain runner's sampler. -/
+/-- For a plain protocol, the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMonad m]
     (s : Protocol) (draw : (c : ChallengeNode plainSig s) → m (challengeSpec plainSig s c)) :
     (publicCoinSampler plainSig s draw).toCounterpart = sampler plainSig s draw := by
@@ -307,7 +313,7 @@ theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMon
       funext x
       exact congrArg _ (congrArg _ (ih ⟨⟩ _))
 
-/-- The public-coin presentation converts to the oracle runner's sampler. -/
+/-- For an oracle protocol, the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinOracleSampler {m : Type → Type} [Monad m] [LawfulMonad m]
     (s : OracleProtocol)
     (draw : (c : ChallengeNode oracleSig s) → m (challengeSpec oracleSig s c)) :

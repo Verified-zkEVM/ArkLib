@@ -11,22 +11,39 @@ public import ArkLib.Interactive.Transcript
 # Plain protocols
 
 A plain protocol lists the moves of an interaction in order: prover messages and verifier
-challenges. `Protocol.done`, `Protocol.message` and `Protocol.challenge` build one, and the
-`Transcript.*_eq` theorems unfold its transcripts. Oracle protocols, which also have oracle
-messages, are in `ArkLib.Interactive.Oracle.Protocol`.
+challenges. Oracle protocols, which also have oracle messages, are in
+`ArkLib.Interactive.Oracle.Protocol`.
 
-In the papers a `k`-round public-coin protocol is a fixed list of message and challenge types.
-Here a protocol is a tree, and a prover message may choose the rest of the protocol. The number
-of rounds and the later message types may therefore depend on it. A challenge never changes the
-rest of the protocol. A protocol with a fixed list is the special case whose messages never
-branch.
+In the papers a `k`-round public-coin protocol is a fixed list of message and challenge types. Here
+a protocol is a tree, and a prover message may choose the rest of the protocol. The number of rounds
+and the later message types may therefore depend on it. A challenge never changes the rest of the
+protocol. A protocol with a fixed list is the special case whose messages never branch.
 
-A run has a shape path, which records only the prover's public messages and so fixes which
-branch was taken, and a transcript, which also records the challenges. The plain verifier sees
-the whole transcript (`PlainView`).
+A run has a *shape path*, which records only the prover's messages and so fixes which branch was
+taken, and a *transcript*, which also records the challenges. A plain verifier sees the whole
+transcript (`PlainView`).
 
-The file also defines the node indices of any protocol tree (`Node`, `ChallengeNode`). They are
-structural and never contain erased moves.
+The nodes of a protocol tree (`Node`) are reached from the root by branches alone, so they never
+record a challenge value. The challenge nodes index the queries of the challenge oracle
+`challengeSpec`, from which a run draws its challenges.
+
+## Main definitions
+
+* `Protocol`: a plain protocol, built with `Protocol.done`, `Protocol.message` and
+  `Protocol.challenge`.
+* `Readable.Transcript`: the transcripts of a plain protocol, defined by recursion on it.
+  `Readable.Transcript.equiv` identifies them with the library's `Transcript plainSig s`.
+* `PlainView s p`: what a plain verifier sees of a run with shape path `p`, namely its transcript.
+* `Node`, `ChallengeNode`: the nodes and the challenge nodes of a protocol tree.
+* `challengeSpec`: the challenge oracle of a protocol, with one query per challenge node.
+* `Node.appendEquiv`, `ChallengeNode.appendEquiv`: the nodes of an appended protocol are those of
+  the prefix and those of the suffix after each prefix path.
+
+## Main statements
+
+* `Transcript.done_eq`, `Transcript.message_eq`, `Transcript.challenge_eq`: the transcripts of the
+  three kinds of protocol, by `rfl`.
+* `plain_challenge_shape`: a challenge value does not change the shape path.
 -/
 
 @[expose] public section
@@ -175,37 +192,43 @@ end Transcript
 
 end Readable
 
-/-- All plain moves are visible, including the challenges erased from the shape: the transcripts
-at `plainSig` that follow the shape path `p`. -/
+/-- The plain verifier's view of a run with shape path `p`: a transcript of `s` whose shape path is
+`p`. A plain verifier sees every message and every challenge. -/
 def PlainView (s : Protocol) (p : Path s) : Type :=
   TranscriptAt plainSig s p
 
-/-- The full plain transcript with its shape certificate. -/
+/-- A transcript as a view at its own shape path. -/
 def toPlainView (s : Protocol) (tr : Transcript plainSig s) :
     PlainView s tr.path := ⟨tr, rfl⟩
 
-/-- A node occurrence selected by source branches, in the branch universe. -/
+/-- The nodes of a protocol tree. A node is the root or a node of the subtree after one branch of
+the root. Branches are the directions of the polynomial functor, so a challenge has one branch and a
+node records no challenge value. A finished protocol has no nodes. -/
 def Node {P : PFunctor.{uA, u}} : FreeM P PUnit.{u + 1} → Type u
   | .pure _ => PEmpty
   | .liftBind _ next => PUnit ⊕ ((b : _) × Node (next b))
 
-/-- The source position at a node occurrence. -/
+/-- The move at a node. -/
 def Node.position {P : PFunctor.{uA, u}} :
     (s : FreeM P PUnit.{u + 1}) → Node s → P.A
   | .pure _, n => n.elim
   | .liftBind a _, .inl _ => a
   | .liftBind _ next, .inr ⟨b, n⟩ => Node.position (next b) n
 
-/-- Challenge indices name receiver nodes using shape branches alone. -/
+/-- The challenge nodes of a protocol: the nodes whose move the receiver makes. In a plain or oracle
+protocol the receiver is the sampler that draws the challenges. -/
 abbrev ChallengeNode {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
     (s : FreeM P PUnit.{u + 1}) := {n : Node s // owner l (n.position s) = .receiver}
 
-/-- Each challenge query returns the move at its indexed receiver node. -/
+/-- The challenge oracle of a protocol. It has one query per challenge node, answered with a value
+of that challenge's type. A run draws each challenge by querying this oracle, and the security
+experiment decides how the queries are answered. -/
 def challengeSpec {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
     (s : FreeM P PUnit.{u + 1}) : OracleSpec (ChallengeNode l s) :=
   fun n => Move l (n.val.position s)
 
-/-- Split a node occurrence of an appended protocol into a prefix node or a suffix node. -/
+/-- Send a node of the appended protocol `s₁.append s₂` to the node of the prefix `s₁` it is, or
+else to a prefix path `p` and a node of the suffix `s₂ p`. -/
 def Node.appendSplit {P : PFunctor.{uA, u}} :
     (s₁ : FreeM P PUnit.{u + 1}) → (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) →
     Node (s₁.append s₂) → Node s₁ ⊕ (p : Path s₁) × Node (s₂ p)
@@ -216,7 +239,8 @@ def Node.appendSplit {P : PFunctor.{uA, u}} :
     | .inl m' => .inl (.inr ⟨b, m'⟩)
     | .inr ⟨p, m'⟩ => .inr ⟨⟨b, p⟩, m'⟩
 
-/-- Embed a prefix node or a suffix node into the appended protocol. -/
+/-- The inverse of `Node.appendSplit`: a node of the prefix, or a node of the suffix after a prefix
+path, as a node of the appended protocol. -/
 def Node.appendJoin {P : PFunctor.{uA, u}} :
     (s₁ : FreeM P PUnit.{u + 1}) → (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) →
     Node s₁ ⊕ (p : Path s₁) × Node (s₂ p) → Node (s₁.append s₂)
@@ -254,8 +278,8 @@ theorem Node.appendSplit_appendJoin {P : PFunctor.{uA, u}} :
     simp only [Node.appendJoin, Node.appendSplit,
       Node.appendSplit_appendJoin (next b) (fun p => s₂ ⟨b, p⟩) (.inr ⟨p, m⟩)]
 
-/-- Node occurrences of an appended protocol are those of the prefix and those of the suffix
-fibres. This is generic in the polynomial and is a candidate for PolyFun. -/
+/-- The nodes of an appended protocol are the nodes of the prefix and, for each prefix path `p`, the
+nodes of the suffix `s₂ p`. This holds for any polynomial functor and could move to PolyFun. -/
 def Node.appendEquiv {P : PFunctor.{uA, u}} (s₁ : FreeM P PUnit.{u + 1})
     (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) :
     Node (s₁.append s₂) ≃ Node s₁ ⊕ (p : Path s₁) × Node (s₂ p) where
@@ -264,7 +288,7 @@ def Node.appendEquiv {P : PFunctor.{uA, u}} (s₁ : FreeM P PUnit.{u + 1})
   left_inv := Node.appendJoin_appendSplit s₁ s₂
   right_inv := Node.appendSplit_appendJoin s₁ s₂
 
-/-- A split node has the position of the node it came from. -/
+/-- `Node.appendSplit` keeps the move at each node. -/
 theorem Node.position_appendSplit {P : PFunctor.{uA, u}} :
     (s₁ : FreeM P PUnit.{u + 1}) → (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) →
     (n : Node (s₁.append s₂)) →
@@ -277,15 +301,16 @@ theorem Node.position_appendSplit {P : PFunctor.{uA, u}} :
     simp only [Node.appendSplit]
     split <;> rename_i h <;> rw [h] at ih <;> exact ih
 
-/-- The node splitting preserves positions. -/
+/-- `Node.appendEquiv` keeps the move at each node. -/
 theorem Node.position_appendEquiv {P : PFunctor.{uA, u}} (s₁ : FreeM P PUnit.{u + 1})
     (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) (n : Node (s₁.append s₂)) :
     Node.position (s₁.append s₂) n = Sum.elim (Node.position s₁)
       (fun x => Node.position (s₂ x.1) x.2) (Node.appendEquiv s₁ s₂ n) :=
   Node.position_appendSplit s₁ s₂ n
 
-/-- Challenge nodes of an appended protocol are those of the prefix and those of the suffix
-fibres. This is generic in the polynomial and the lens and is a candidate for PolyFun. -/
+/-- The challenge nodes of an appended protocol are those of the prefix and, for each prefix path
+`p`, those of the suffix `s₂ p`. This holds for any polynomial functor and signature and could move
+to PolyFun. -/
 def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
     (s₁ : FreeM P PUnit.{u + 1}) (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) :
     ChallengeNode l (s₁.append s₂) ≃
@@ -301,7 +326,7 @@ def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePo
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }))
 
-/-- A challenge value changes the transcript but not the projected branch. -/
+/-- Two transcripts that differ only in the first challenge have the same shape path. -/
 theorem plain_challenge_shape (C : Type) (s : Protocol)
     (x y : C) (tr : Transcript plainSig s) :
     Transcript.path (l := plainSig) (s := (.liftBind (.challenge C) (fun _ => s))) ⟨x, tr⟩ =
