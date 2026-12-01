@@ -13,7 +13,7 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 # Shared Fiat–Shamir completeness proofs
 
 Fixed tables preserve perfect completeness and a shared lazy random oracle preserves the
-completeness bound. The proofs take the query context independently of the statement.
+completeness bound. The proofs take the challenge context independently of the statement.
 Unsalted canonical Fiat–Shamir uses the statement as context. Conditioning on the salt
 uses `(statement, salt)` as the context for the single-salt construction.
 
@@ -35,7 +35,7 @@ open scoped BigOperators
 variable {n : ℕ}
 
 variable {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
-  {StmtIn WitIn StmtOut WitOut QueryContext : Type}
+  {StmtIn WitIn StmtOut WitOut ChallengeContext : Type}
   [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
 
 section Execution
@@ -64,12 +64,12 @@ variable [samples : ∀ i, SampleableType (pSpec.Challenge i)]
 omit samples in
 /-- One FS round, interpreted with a fixed table, runs only the original base-oracle action. -/
 lemma Prover.processRoundFS_simulate (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (j : Fin n) (messages : pSpec.MessagesUpTo j.castSucc) (context : QueryContext)
+    (j : Fin n) (messages : pSpec.MessagesUpTo j.castSucc) (context : ChallengeContext)
     (st : P.PrvState j.castSucc) (s : σ)
-    (f : QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) :
+    (f : QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) :
     (simulateQ (impl.addLift fsChallengeQueryImpl' :
-      QueryImpl (oSpec + srVerifierMessageOracle QueryContext pSpec)
-        (StateT (σ × QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) ProbComp))
+      QueryImpl (oSpec + srVerifierMessageOracle ChallengeContext pSpec)
+        (StateT (σ × QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) ProbComp))
       (P.processRoundFS j (pure (messages, context, st)))).run (s, f) =
       (match h : pSpec.dir j with
       | .V_to_P => do
@@ -95,15 +95,15 @@ lemma Prover.processRoundFS_simulate (P : Prover oSpec StmtIn WitIn StmtOut WitO
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- Separate the previous FS rounds from the current round. -/
 lemma Prover.processRoundFS_bind (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (j : Fin n) (current : OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)
-      (pSpec.MessagesUpTo j.castSucc × QueryContext × P.PrvState j.castSucc)) :
+    (j : Fin n) (current : OracleComp (oSpec + fsVerifierMessageOracle ChallengeContext pSpec)
+      (pSpec.MessagesUpTo j.castSucc × ChallengeContext × P.PrvState j.castSucc)) :
     P.processRoundFS j current = current >>= fun x => P.processRoundFS j (pure x) := by
   simp [processRoundFS]
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- One-step unfolding of the FS prover run. -/
 lemma Prover.runToRoundFS_succ (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (j : Fin n) (context : QueryContext) (st : P.PrvState 0) :
+    (j : Fin n) (context : ChallengeContext) (st : P.PrvState 0) :
     P.runToRoundFS j.succ context st = P.processRoundFS j (P.runToRoundFS j.castSucc context st) :=
   Fin.induction_succ _ _ _
 
@@ -112,8 +112,8 @@ omit [∀ i, SampleableType (pSpec.Challenge i)] in
 answers without changing the simulation state. -/
 lemma simulateQ_deriveTranscriptSRAux {μ : Type → Type} [Monad μ] [LawfulMonad μ]
     {ρ : Type}
-    (handler : QueryImpl (oSpec + srVerifierMessageOracle QueryContext pSpec) (StateT ρ μ))
-    {k : Fin (n + 1)} (tr : pSpec.Transcript k) (context : QueryContext) (state : ρ)
+    (handler : QueryImpl (oSpec + srVerifierMessageOracle ChallengeContext pSpec) (StateT ρ μ))
+    {k : Fin (n + 1)} (tr : pSpec.Transcript k) (context : ChallengeContext) (state : ρ)
     (hit : ∀ (i : Fin k) (h : pSpec.dir (i.castLE (by omega)) = .V_to_P),
       (handler (.inr ⟨⟨i.castLE (by omega), h⟩, context,
         tr.toMessagesUpTo.take i.castSucc⟩)).run state = pure (tr i, state))
@@ -146,11 +146,11 @@ lemma simulateQ_deriveTranscriptSRAux {μ : Type → Type} [Monad μ] [LawfulMon
 
 omit samples in
 /-- Full verifier reconstruction replays the fixed table. -/
-lemma simulateQ_deriveTranscriptFS (messages : pSpec.Messages) (context : QueryContext)
-    (f : QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) (s : σ) :
+lemma simulateQ_deriveTranscriptFS (messages : pSpec.Messages) (context : ChallengeContext)
+    (f : QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) (s : σ) :
     (simulateQ (impl.addLift fsChallengeQueryImpl' :
-      QueryImpl (oSpec + srVerifierMessageOracle QueryContext pSpec)
-        (StateT (σ × QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) ProbComp))
+      QueryImpl (oSpec + srVerifierMessageOracle ChallengeContext pSpec)
+        (StateT (σ × QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) ProbComp))
       (messages.deriveTranscriptFS (oSpec := oSpec) context)).run (s, f) =
       pure (Messages.transcriptOfTable messages context f, s, f) := by
   let tr := MessagesUpTo.transcriptOfTable (k := Fin.last n) messages context f
@@ -161,8 +161,8 @@ lemma simulateQ_deriveTranscriptFS (messages : pSpec.Messages) (context : QueryC
     (impl.addLift fsChallengeQueryImpl') tr context (s, f) (j := Fin.last n)
   have hit (i : Fin (Fin.last n)) (h : pSpec.dir (i.castLE (by omega)) = .V_to_P) :
       ((impl.addLift fsChallengeQueryImpl' :
-        QueryImpl (oSpec + srVerifierMessageOracle QueryContext pSpec)
-          (StateT (σ × QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) ProbComp))
+        QueryImpl (oSpec + srVerifierMessageOracle ChallengeContext pSpec)
+          (StateT (σ × QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) ProbComp))
         (.inr ⟨⟨i.castLE (by omega), h⟩, context,
           tr.toMessagesUpTo.take i.castSucc⟩)).run (s, f) = pure (tr i, s, f) := by
     dsimp only [tr]
@@ -176,8 +176,8 @@ lemma simulateQ_deriveTranscriptFS (messages : pSpec.Messages) (context : QueryC
   have result := replay hit
   have eqRun := congrArg (fun msgs : pSpec.MessagesUpTo (Fin.last n) =>
     (simulateQ (impl.addLift fsChallengeQueryImpl' :
-      QueryImpl (oSpec + srVerifierMessageOracle QueryContext pSpec)
-        (StateT (σ × QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) ProbComp))
+      QueryImpl (oSpec + srVerifierMessageOracle ChallengeContext pSpec)
+        (StateT (σ × QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) ProbComp))
       (msgs.deriveTranscriptSRAux (oSpec := oSpec) context (Fin.last n)
         (Fin.last n))).run (s, f)) hm
   exact eqRun.symm.trans result
@@ -187,17 +187,17 @@ omit [∀ i, SampleableType (pSpec.Challenge i)] in
 before running the original verifier. No noninteractive challenge query is made. -/
 lemma Reduction.fiatShamirWithContext_run_option
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (mkQueryContext : StmtIn → QueryContext) (stmt : StmtIn) (wit : WitIn) :
-    ((R.fiatShamirWithContext mkQueryContext).run stmt wit).run = (do
-      let (messages, _, st) ← R.prover.runToRoundFS (Fin.last n) (mkQueryContext stmt)
+    (mkChallengeContext : StmtIn → ChallengeContext) (stmt : StmtIn) (wit : WitIn) :
+    ((R.fiatShamirWithContext mkChallengeContext).run stmt wit).run = (do
+      let (messages, _, st) ← R.prover.runToRoundFS (Fin.last n) (mkChallengeContext stmt)
         (R.prover.input (stmt, wit))
       let ctx ← liftM (R.prover.output st)
-      let tr ← messages.toMessages.deriveTranscriptFS (oSpec := oSpec) (mkQueryContext stmt)
+      let tr ← messages.toMessages.deriveTranscriptFS (oSpec := oSpec) (mkChallengeContext stmt)
       let vr ← liftM (R.verifier.verify stmt tr).run
       pure (vr.map (fun v => ((messages.toMessages.fsTranscript, ctx), v))) :
-        OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec) _).liftComp
-          (spec := oSpec + fsVerifierMessageOracle QueryContext pSpec)
-          ((oSpec + fsVerifierMessageOracle QueryContext pSpec) +
+        OracleComp (oSpec + fsVerifierMessageOracle ChallengeContext pSpec) _).liftComp
+          (spec := oSpec + fsVerifierMessageOracle ChallengeContext pSpec)
+          ((oSpec + fsVerifierMessageOracle ChallengeContext pSpec) +
             [(⟨!v[.P_to_V], !v[(i : pSpec.MessageIdx) → pSpec.Message i]⟩ :
               ProtocolSpec 1).Challenge]ₒ'challengeOracleInterface)
           (h := ⟨fun q => ⟨Sum.inl q.input, q.cont⟩⟩) := by
@@ -205,7 +205,7 @@ lemma Reduction.fiatShamirWithContext_run_option
       (⟨!v[.P_to_V], !v[(i : pSpec.MessageIdx) → pSpec.Message i]⟩ :
       ProtocolSpec 1) := { prover_first' := rfl }
   erw [Reduction.run_run_eq_bind,
-    Prover.run_of_prover_first stmt wit (R.prover.fiatShamirWithContext mkQueryContext)]
+    Prover.run_of_prover_first stmt wit (R.prover.fiatShamirWithContext mkChallengeContext)]
   simp only [Verifier.run, Reduction.fiatShamirWithContext, Prover.fiatShamirWithContext,
     Prover.compileFiatShamirWith, CanonicalFS.compileProof, Verifier.verifyFiatShamir,
     liftComp_eq_liftM, liftM_bind, liftM_pure, bind_assoc, pure_bind]
@@ -244,11 +244,11 @@ lemma Reduction.fiatShamir_run_option
 /-- Every fixed-table prover execution is supported by the interactive prover execution,
 with the same base-oracle state and the reconstructed transcript. -/
 lemma Prover.runToRoundFS_support (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (context : QueryContext) (stmt : StmtIn) (wit : WitIn) (s : σ)
-    (f : QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) (k : Fin (n + 1)) :
+    (context : ChallengeContext) (stmt : StmtIn) (wit : WitIn) (s : σ)
+    (f : QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) (k : Fin (n + 1)) :
     ∀ z ∈ support ((simulateQ (impl.addLift fsChallengeQueryImpl' :
-      QueryImpl (oSpec + srVerifierMessageOracle QueryContext pSpec)
-        (StateT (σ × QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) ProbComp))
+      QueryImpl (oSpec + srVerifierMessageOracle ChallengeContext pSpec)
+        (StateT (σ × QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) ProbComp))
       (P.runToRoundFS k context (P.input (stmt, wit)))).run (s, f)),
       z.1.2.1 = context ∧ z.2.2 = f ∧
       ((z.1.1.transcriptOfTable context f, z.1.2.2), z.2.1) ∈
@@ -306,18 +306,19 @@ lemma Prover.runToRoundFS_support (P : Prover oSpec StmtIn WitIn StmtOut WitOut 
 /-- Fixed-table FS execution preserves the output pair and verdict of some interactive branch. -/
 lemma Reduction.fiatShamirWithContext_run_support
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (mkQueryContext : StmtIn → QueryContext) (stmt : StmtIn) (wit : WitIn)
-    (s : σ) (f : QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) :
+    (mkChallengeContext : StmtIn → ChallengeContext) (stmt : StmtIn) (wit : WitIn)
+    (s : σ) (f : QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) :
     ∀ z ∈ support ((simulateQ
       ((impl.addLift fsChallengeQueryImpl' :
-        QueryImpl (oSpec + srVerifierMessageOracle QueryContext pSpec)
-          (StateT (σ × QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) ProbComp)).addLift
+        QueryImpl (oSpec + srVerifierMessageOracle ChallengeContext pSpec)
+          (StateT (σ × QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id)
+            ProbComp)).addLift
           (n := ProbComp)
-          (r := StateT (σ × QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) ProbComp)
+          (r := StateT (σ × QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) ProbComp)
           challengeQueryImpl :
         QueryImpl _
-          (StateT (σ × QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) ProbComp))
-      ((R.fiatShamirWithContext mkQueryContext).run stmt wit).run).run (s, f)),
+          (StateT (σ × QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) ProbComp))
+      ((R.fiatShamirWithContext mkChallengeContext).run stmt wit).run).run (s, f)),
     ∃ y ∈ support ((simulateQ (impl.addLift challengeQueryImpl :
         QueryImpl _ (StateT σ ProbComp)) (R.run stmt wit).run).run s),
       z.1.map (fun r => (r.1.2, r.2)) = y.1.map (fun r => (r.1.2, r.2)) := by
@@ -326,7 +327,7 @@ lemma Reduction.fiatShamirWithContext_run_support
     QueryImpl.simulateQ_addLift_liftM_left, simulateQ_bind, StateT.run_bind] at hz
   obtain ⟨⟨⟨messages, stmt', st⟩, s', f'⟩, hp, hz⟩ := mem_support_bind_peel _ _ hz
   obtain ⟨hstmt, hf, hOriginal⟩ :=
-    R.prover.runToRoundFS_support impl (mkQueryContext stmt) stmt wit s f _ _ hp
+    R.prover.runToRoundFS_support impl (mkChallengeContext stmt) stmt wit s f _ _ hp
   dsimp only at hstmt hf hOriginal hz
   subst stmt'
   subst f'
@@ -340,13 +341,13 @@ lemma Reduction.fiatShamirWithContext_run_support
   have hz' := eq_of_mem_support_pure _ hz
   subst z
   refine ⟨(vr.map (fun v =>
-    ((Messages.transcriptOfTable messages.toMessages (mkQueryContext stmt) f, ctx), v)), sOut),
+    ((Messages.transcriptOfTable messages.toMessages (mkChallengeContext stmt) f, ctx), v)), sOut),
     ?_, ?_⟩
   · rw [Reduction.run_run_eq_bind]
     simp only [Verifier.run, liftComp_eq_liftM, Prover.run, bind_assoc, pure_bind,
       simulateQ_bind, StateT.run_bind]
     apply (mem_support_bind_iff _ _ _).mpr
-    refine ⟨((Messages.transcriptOfTable messages.toMessages (mkQueryContext stmt) f, st), s'),
+    refine ⟨((Messages.transcriptOfTable messages.toMessages (mkChallengeContext stmt) f, st), s'),
       hOriginal, ?_⟩
     rw [QueryImpl.simulateQ_addLift_liftM_left]
     apply (mem_support_bind_iff _ _ _).mpr
@@ -361,19 +362,19 @@ section RandomOracle
 
 omit [∀ i, SampleableType (pSpec.Challenge i)]
 
-variable [DecidableEq (srVerifierMessageOracle QueryContext pSpec).Domain]
+variable [DecidableEq (srVerifierMessageOracle ChallengeContext pSpec).Domain]
 
 /-- The random-oracle key used at a challenge round in a transcript. -/
 abbrev ProtocolSpec.Transcript.challengeKey {k : Fin (n + 1)}
-    (tr : pSpec.Transcript k) (context : QueryContext) (j : pSpec.ChallengeIdx)
-    (h : j.1.val ≤ k.val) : (srVerifierMessageOracle QueryContext pSpec).Domain :=
+    (tr : pSpec.Transcript k) (context : ChallengeContext) (j : pSpec.ChallengeIdx)
+    (h : j.1.val ≤ k.val) : (srVerifierMessageOracle ChallengeContext pSpec).Domain :=
   ⟨j, context, tr.messagesBefore j.1 h⟩
 
 /-- The shared cache containing exactly the challenge queries recorded in a transcript.
 The decidable equality premise is needed for comparing context and message-prefix keys. -/
 def ProtocolSpec.Transcript.challengeCache {k : Fin (n + 1)}
-    (tr : pSpec.Transcript k) (context : QueryContext) :
-    (srVerifierMessageOracle QueryContext pSpec).QueryCache :=
+    (tr : pSpec.Transcript k) (context : ChallengeContext) :
+    (srVerifierMessageOracle ChallengeContext pSpec).QueryCache :=
   QueryCache.ofFn fun q =>
     if h : q.1.1.val < k.val then
       if q = tr.challengeKey context q.1 (Nat.le_of_lt h) then
@@ -383,14 +384,14 @@ def ProtocolSpec.Transcript.challengeCache {k : Fin (n + 1)}
 
 /-- No future round has an entry in the transcript's cache. -/
 lemma ProtocolSpec.Transcript.challengeCache_future {k : Fin (n + 1)}
-    (tr : pSpec.Transcript k) (context : QueryContext)
-    (q : (srVerifierMessageOracle QueryContext pSpec).Domain) (h : k.val ≤ q.1.1.val) :
+    (tr : pSpec.Transcript k) (context : ChallengeContext)
+    (q : (srVerifierMessageOracle ChallengeContext pSpec).Domain) (h : k.val ≤ q.1.1.val) :
     tr.challengeCache context q = none := by
   simp [challengeCache, Nat.not_lt_of_ge h]
 
 /-- Recorded challenge keys return their original answers. -/
 lemma ProtocolSpec.Transcript.challengeCache_hit {k : Fin (n + 1)}
-    (tr : pSpec.Transcript k) (context : QueryContext) (j : pSpec.ChallengeIdx)
+    (tr : pSpec.Transcript k) (context : ChallengeContext) (j : pSpec.ChallengeIdx)
     (h : j.1.val < k.val) :
     tr.challengeCache context (tr.challengeKey context j (Nat.le_of_lt h)) =
       some (tr ⟨j.1.val, h⟩) := by
@@ -399,15 +400,15 @@ lemma ProtocolSpec.Transcript.challengeCache_hit {k : Fin (n + 1)}
 
 /-- The empty transcript determines the empty cache. -/
 lemma ProtocolSpec.Transcript.challengeCache_zero (tr : pSpec.Transcript 0)
-    (context : QueryContext) : tr.challengeCache context = ∅ := by
+    (context : ChallengeContext) : tr.challengeCache context = ∅ := by
   apply QueryCache.ext
   intro q
   exact tr.challengeCache_future context q (Nat.zero_le _)
 
 /-- Adding a round leaves entries at every other round unchanged. -/
 lemma ProtocolSpec.Transcript.challengeCache_concat_of_ne {j : Fin n}
-    (tr : pSpec.Transcript j.castSucc) (x : pSpec.Type j) (context : QueryContext)
-    (q : (srVerifierMessageOracle QueryContext pSpec).Domain) (hne : q.1.1 ≠ j) :
+    (tr : pSpec.Transcript j.castSucc) (x : pSpec.Type j) (context : ChallengeContext)
+    (q : (srVerifierMessageOracle ChallengeContext pSpec).Domain) (hne : q.1.1 ≠ j) :
     (tr.concat x).challengeCache context q = tr.challengeCache context q := by
   by_cases hlt : q.1.1.val < j.val
   · have hs : q.1.1.val < j.succ.val := Nat.lt_trans hlt (Nat.lt_succ_self _)
@@ -433,7 +434,7 @@ lemma ProtocolSpec.Transcript.challengeCache_concat_of_ne {j : Fin n}
 
 /-- Appending a prover message leaves the challenge cache unchanged. -/
 lemma ProtocolSpec.Transcript.challengeCache_concat_message {j : Fin n}
-    (tr : pSpec.Transcript j.castSucc) (context : QueryContext) (h : pSpec.dir j = .P_to_V)
+    (tr : pSpec.Transcript j.castSucc) (context : ChallengeContext) (h : pSpec.dir j = .P_to_V)
     (x : pSpec.Message ⟨j, h⟩) :
     (tr.concat x).challengeCache context = tr.challengeCache context := by
   apply QueryCache.ext
@@ -446,7 +447,7 @@ lemma ProtocolSpec.Transcript.challengeCache_concat_message {j : Fin n}
 
 /-- At the appended round, the canonical key records the appended challenge. -/
 lemma ProtocolSpec.Transcript.challengeCache_concat_self {j : Fin n}
-    (tr : pSpec.Transcript j.castSucc) (context : QueryContext) (h : pSpec.dir j = .V_to_P)
+    (tr : pSpec.Transcript j.castSucc) (context : ChallengeContext) (h : pSpec.dir j = .V_to_P)
     (x : pSpec.Challenge ⟨j, h⟩) :
     (tr.concat x).challengeCache context (tr.challengeKey context ⟨j, h⟩ (Nat.le_refl _)) =
       some x := by
@@ -457,7 +458,7 @@ lemma ProtocolSpec.Transcript.challengeCache_concat_self {j : Fin n}
 
 /-- Appending a challenge adds exactly its fresh key to the cache. -/
 lemma ProtocolSpec.Transcript.challengeCache_concat_challenge {j : Fin n}
-    (tr : pSpec.Transcript j.castSucc) (context : QueryContext) (h : pSpec.dir j = .V_to_P)
+    (tr : pSpec.Transcript j.castSucc) (context : ChallengeContext) (h : pSpec.dir j = .V_to_P)
     (x : pSpec.Challenge ⟨j, h⟩) :
     (tr.concat x).challengeCache context =
       (tr.challengeCache context).cacheQuery
@@ -491,23 +492,25 @@ lemma ProtocolSpec.Transcript.challengeCache_concat_challenge {j : Fin n}
 include samples
 
 /-- Sample a verifier-message oracle reply from its round’s uniform distribution. -/
-local instance : ∀ q : (srVerifierMessageOracle QueryContext pSpec).Domain,
-    SampleableType ((srVerifierMessageOracle QueryContext pSpec).Range q) :=
+local instance : ∀ q : (srVerifierMessageOracle ChallengeContext pSpec).Domain,
+    SampleableType ((srVerifierMessageOracle ChallengeContext pSpec).Range q) :=
   fun q => inferInstanceAs (SampleableType (pSpec.Challenge q.1))
 
 /-- Shared base state and lazy challenge cache for honest FS execution. -/
-def FiatShamir.fsRandomOracleImpl : QueryImpl (oSpec + srVerifierMessageOracle QueryContext pSpec)
-    (StateT (σ × (srVerifierMessageOracle QueryContext pSpec).QueryCache) ProbComp) :=
-  impl.addLift (srVerifierMessageOracle QueryContext pSpec).randomOracle
+def FiatShamir.fsRandomOracleImpl :
+    QueryImpl (oSpec + srVerifierMessageOracle ChallengeContext pSpec)
+    (StateT (σ × (srVerifierMessageOracle ChallengeContext pSpec).QueryCache) ProbComp) :=
+  impl.addLift (srVerifierMessageOracle ChallengeContext pSpec).randomOracle
 
 open FiatShamir
 
 /-- Challenge queries operate on the shared cache and preserve the base state. -/
-lemma simulateQ_fsRandom_query (q : (srVerifierMessageOracle QueryContext pSpec).Domain) (s : σ)
-    (c : (srVerifierMessageOracle QueryContext pSpec).QueryCache) :
+lemma simulateQ_fsRandom_query (q : (srVerifierMessageOracle ChallengeContext pSpec).Domain) (s : σ)
+    (c : (srVerifierMessageOracle ChallengeContext pSpec).QueryCache) :
     (simulateQ (fsRandomOracleImpl impl)
-      (liftM ((oSpec + srVerifierMessageOracle QueryContext pSpec).query (.inr q)))).run (s, c) =
-      (do let (a, c') ← ((srVerifierMessageOracle QueryContext pSpec).randomOracle q).run c
+      (liftM ((oSpec + srVerifierMessageOracle ChallengeContext pSpec).query (.inr q)))).run
+        (s, c) =
+      (do let (a, c') ← ((srVerifierMessageOracle ChallengeContext pSpec).randomOracle q).run c
           pure (a, s, c')) := by
   rw [simulateQ_spec_query, fsRandomOracleImpl, QueryImpl.addLift_def,
     QueryImpl.add_apply_inr]
@@ -515,9 +518,9 @@ lemma simulateQ_fsRandom_query (q : (srVerifierMessageOracle QueryContext pSpec)
 
 /-- The next round has not been queried, so its answer is a fresh uniform sample. -/
 lemma simulateQ_fsRandom_fresh {j : Fin n} (tr : pSpec.Transcript j.castSucc)
-    (context : QueryContext) (hd : pSpec.dir j = .V_to_P) (s : σ) :
+    (context : ChallengeContext) (hd : pSpec.dir j = .V_to_P) (s : σ) :
     (simulateQ (fsRandomOracleImpl impl)
-      (liftM ((oSpec + srVerifierMessageOracle QueryContext pSpec).query
+      (liftM ((oSpec + srVerifierMessageOracle ChallengeContext pSpec).query
         (.inr ⟨⟨j, hd⟩, context, tr.toMessagesUpTo⟩)))).run
       (s, tr.challengeCache context) = (do
         let ch ← $ᵗ pSpec.Challenge ⟨j, hd⟩
@@ -531,7 +534,7 @@ lemma simulateQ_fsRandom_fresh {j : Fin n} (tr : pSpec.Transcript j.castSucc)
 /-- One honest FS round has the interactive distribution and records its challenge in the cache. -/
 lemma Prover.processRoundFS_randomOracle
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
-    (tr : pSpec.Transcript j.castSucc) (context : QueryContext)
+    (tr : pSpec.Transcript j.castSucc) (context : ChallengeContext)
     (st : P.PrvState j.castSucc) (s : σ) :
     (simulateQ (fsRandomOracleImpl impl)
       (P.processRoundFS j (pure (tr.toMessagesUpTo, context, st)))).run
@@ -551,7 +554,7 @@ lemma Prover.processRoundFS_randomOracle
     have hstep (recv : pSpec.Challenge ⟨j, hd⟩ → P.PrvState j.succ) (s' : σ) :
         (simulateQ (fsRandomOracleImpl impl) (do
           let ch : pSpec.Challenge ⟨j, hd⟩ ← liftM
-            ((oSpec + srVerifierMessageOracle QueryContext pSpec).query
+            ((oSpec + srVerifierMessageOracle ChallengeContext pSpec).query
               (.inr ⟨⟨j, hd⟩, context, tr.toMessagesUpTo⟩))
           pure (tr.toMessagesUpTo.extend hd, context, recv ch))).run
           (s', tr.challengeCache context) = (do
@@ -561,9 +564,9 @@ lemma Prover.processRoundFS_randomOracle
                 ⟨⟨j, hd⟩, context, tr.toMessagesUpTo⟩ ch)) := by
       have hb := congrArg (fun x => x.run (s', tr.challengeCache context))
         (simulateQ_bind (fsRandomOracleImpl impl)
-          (liftM ((oSpec + srVerifierMessageOracle QueryContext pSpec).query
+          (liftM ((oSpec + srVerifierMessageOracle ChallengeContext pSpec).query
             (.inr ⟨⟨j, hd⟩, context, tr.toMessagesUpTo⟩)) :
-              OracleComp (oSpec + srVerifierMessageOracle QueryContext pSpec)
+              OracleComp (oSpec + srVerifierMessageOracle ChallengeContext pSpec)
                 (pSpec.Challenge ⟨j, hd⟩))
           (fun ch => pure (tr.toMessagesUpTo.extend hd, context, recv ch)))
       refine hb.trans ?_
@@ -603,7 +606,7 @@ lemma Prover.processRoundFS_randomOracle
 in the shared cache and the arbitrary base-oracle state preserved. -/
 lemma Prover.runToRoundFS_randomOracle
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (context : QueryContext) (stmt : StmtIn) (wit : WitIn)
+    (context : ChallengeContext) (stmt : StmtIn) (wit : WitIn)
     (s : σ) (k : Fin (n + 1)) :
     (simulateQ (fsRandomOracleImpl impl)
       (P.runToRoundFS k context (P.input (stmt, wit)))).run (s, ∅) =ᵈ (do
@@ -630,9 +633,9 @@ lemma Prover.runToRoundFS_randomOracle
 
 /-- A previously recorded challenge is replayed without sampling or changing either state. -/
 lemma simulateQ_fsRandom_hit {k : Fin (n + 1)} (tr : pSpec.Transcript k)
-    (context : QueryContext) (j : pSpec.ChallengeIdx) (h : j.1.val < k.val) (s : σ) :
+    (context : ChallengeContext) (j : pSpec.ChallengeIdx) (h : j.1.val < k.val) (s : σ) :
     (simulateQ (fsRandomOracleImpl impl)
-      (liftM ((oSpec + srVerifierMessageOracle QueryContext pSpec).query
+      (liftM ((oSpec + srVerifierMessageOracle ChallengeContext pSpec).query
         (.inr (tr.challengeKey context j (Nat.le_of_lt h)))))).run
         (s, tr.challengeCache context) = pure (tr ⟨j.1.val, h⟩, s, tr.challengeCache context) := by
   rw [simulateQ_fsRandom_query, randomOracle.run_eq,
@@ -641,7 +644,7 @@ lemma simulateQ_fsRandom_hit {k : Fin (n + 1)} (tr : pSpec.Transcript k)
 
 /-- The transformed verifier reconstructs precisely the interactive transcript from the cache. -/
 lemma simulateQ_fsRandom_deriveTranscriptFS
-    (tr : pSpec.Transcript (Fin.last n)) (context : QueryContext) (s : σ) :
+    (tr : pSpec.Transcript (Fin.last n)) (context : ChallengeContext) (s : σ) :
     (simulateQ (fsRandomOracleImpl impl)
       (tr.toMessagesUpTo.toMessages.deriveTranscriptFS (oSpec := oSpec) context)).run
         (s, tr.challengeCache context) = pure (tr, s, tr.challengeCache context) := by
@@ -657,19 +660,21 @@ lemma simulateQ_fsRandom_deriveTranscriptFS
 The shared cache is internal; the verifier replays every challenge from it. -/
 lemma Reduction.fiatShamirWithContext_randomOracle_outputs
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (mkQueryContext : StmtIn → QueryContext) (stmt : StmtIn) (wit : WitIn)
+    (mkChallengeContext : StmtIn → ChallengeContext) (stmt : StmtIn) (wit : WitIn)
     (s : σ) :
     (fun z => (z.1.map (fun r => (r.1.2, r.2)), z.2.1)) <$>
       ((simulateQ ((fsRandomOracleImpl impl).addLift challengeQueryImpl :
-        QueryImpl _ (StateT (σ × (srVerifierMessageOracle QueryContext pSpec).QueryCache) ProbComp))
-        ((R.fiatShamirWithContext mkQueryContext).run stmt wit).run).run (s, ∅)) =ᵈ
+        QueryImpl _
+          (StateT (σ × (srVerifierMessageOracle ChallengeContext pSpec).QueryCache) ProbComp))
+        ((R.fiatShamirWithContext mkChallengeContext).run stmt wit).run).run (s, ∅)) =ᵈ
     (fun z => (z.1.map (fun r => (r.1.2, r.2)), z.2)) <$>
       ((simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
         (R.run stmt wit).run).run s) := by
   erw [Reduction.fiatShamirWithContext_run_option, liftComp_eq_liftM,
     QueryImpl.simulateQ_addLift_liftM_left, simulateQ_bind, StateT.run_bind]
   simp only [map_bind]
-  have hrun := R.prover.runToRoundFS_randomOracle impl (mkQueryContext stmt) stmt wit s (Fin.last n)
+  have hrun :=
+    R.prover.runToRoundFS_randomOracle impl (mkChallengeContext stmt) stmt wit s (Fin.last n)
   apply (hrun.bind_left _).trans
   simp only [bind_assoc, pure_bind]
   rw [Reduction.run_run_eq_bind]
@@ -713,10 +718,10 @@ branch; verifier reconstruction replays exactly that branch. -/
 theorem fiatShamirWithContext_perfectCompleteness
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (mkQueryContext : StmtIn → QueryContext)
+    (mkChallengeContext : StmtIn → ChallengeContext)
     (hR : R.perfectCompleteness init impl relIn relOut)
-    (f : QueryImpl (srVerifierMessageOracle QueryContext pSpec) Id) :
-    (R.fiatShamirWithContext mkQueryContext).perfectCompleteness (do return (← init, f))
+    (f : QueryImpl (srVerifierMessageOracle ChallengeContext pSpec) Id) :
+    (R.fiatShamirWithContext mkChallengeContext).perfectCompleteness (do return (← init, f))
       (impl.addLift fsChallengeQueryImpl') relIn relOut := by
   erw [Reduction.perfectCompleteness_eq_prob_one] at hR ⊢
   intro stmt wit hin
@@ -728,13 +733,14 @@ theorem fiatShamirWithContext_perfectCompleteness
   rw [StateT.run'_eq] at hresult
   obtain ⟨z, hz, hresult⟩ := mem_support_map_peel _ _ hresult
   subst result
-  obtain ⟨y, hy, heq⟩ := R.fiatShamirWithContext_run_support impl mkQueryContext stmt wit s f z (by
-    convert hz using 1
-    congr 3
-    ext q : 1
-    rcases q with q | q
-    · rfl
-    · exact isEmptyElim q.1)
+  obtain ⟨y, hy, heq⟩ :=
+    R.fiatShamirWithContext_run_support impl mkChallengeContext stmt wit s f z (by
+      convert hz using 1
+      congr 3
+      ext q : 1
+      rcases q with q | q
+      · rfl
+      · exact isEmptyElim q.1)
   have hyInit : y.1 ∈ support (do
       (simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
         (R.run stmt wit).run).run' (← init)) := by
@@ -761,17 +767,17 @@ transformed prover and verifier. The cache starts empty; distinct round indices 
 honest prover query fresh, and reconstruction replays the cached answers. Decidable equality
 of query keys suffices, with no finite statement, message, or base-state assumption. -/
 theorem fiatShamirWithContext_completeness_randomOracle
-    [DecidableEq (srVerifierMessageOracle QueryContext pSpec).Domain]
+    [DecidableEq (srVerifierMessageOracle ChallengeContext pSpec).Domain]
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (mkQueryContext : StmtIn → QueryContext) (ε : ℝ≥0)
+    (mkChallengeContext : StmtIn → ChallengeContext) (ε : ℝ≥0)
     (hR : R.completeness init impl relIn relOut ε) :
-    (R.fiatShamirWithContext mkQueryContext).completeness
-      (do return (← init, (∅ : (srVerifierMessageOracle QueryContext pSpec).QueryCache)))
+    (R.fiatShamirWithContext mkChallengeContext).completeness
+      (do return (← init, (∅ : (srVerifierMessageOracle ChallengeContext pSpec).QueryCache)))
       (fsRandomOracleImpl impl) relIn relOut ε := by
   intro stmt wit hin
   have hd := EvalDistEq.bind_right init fun s =>
-    R.fiatShamirWithContext_randomOracle_outputs impl mkQueryContext stmt wit s
+    R.fiatShamirWithContext_randomOracle_outputs impl mkChallengeContext stmt wit s
   have hp := hd.prEvent_eq (fun z => z.1.elim False (fun r =>
     (r.2, r.1.2) ∈ relOut ∧ r.1.1 = r.2))
   have h := hR stmt wit hin

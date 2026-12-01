@@ -107,98 +107,101 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut : Type}
   [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
 
-/-! ## Shared execution keyed by query context -/
+/-! ## Shared execution keyed by challenge context -/
 
-/-- Execute one Fiat–Shamir round, accumulating prover messages and retaining the query context. -/
+/-- Execute one Fiat–Shamir round, accumulating prover messages and retaining the
+challenge context. -/
 @[inline, specialize]
-def Prover.processRoundFS {QueryContext : Type} (j : Fin n)
+def Prover.processRoundFS {ChallengeContext : Type} (j : Fin n)
     (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (currentResult : OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)
-      (pSpec.MessagesUpTo j.castSucc × QueryContext × prover.PrvState j.castSucc)) :
-      OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)
-        (pSpec.MessagesUpTo j.succ × QueryContext × prover.PrvState j.succ) := do
-  let ⟨messages, queryContext, state⟩ ← currentResult
+    (currentResult : OracleComp (oSpec + fsVerifierMessageOracle ChallengeContext pSpec)
+      (pSpec.MessagesUpTo j.castSucc × ChallengeContext × prover.PrvState j.castSucc)) :
+      OracleComp (oSpec + fsVerifierMessageOracle ChallengeContext pSpec)
+        (pSpec.MessagesUpTo j.succ × ChallengeContext × prover.PrvState j.succ) := do
+  let ⟨messages, challengeContext, state⟩ ← currentResult
   match hDir : pSpec.dir j with
   | .V_to_P => do
     let f ← prover.receiveChallenge ⟨j, hDir⟩ state
-    let challenge ← query (spec := fsVerifierMessageOracle QueryContext pSpec)
-      ⟨⟨j, hDir⟩, ⟨queryContext, messages⟩⟩
-    return ⟨messages.extend hDir, queryContext, f challenge⟩
+    let challenge ← query (spec := fsVerifierMessageOracle ChallengeContext pSpec)
+      ⟨⟨j, hDir⟩, ⟨challengeContext, messages⟩⟩
+    return ⟨messages.extend hDir, challengeContext, f challenge⟩
   | .P_to_V => do
     let ⟨msg, newState⟩ ← prover.sendMessage ⟨j, hDir⟩ state
-    return ⟨messages.concat hDir msg, queryContext, newState⟩
+    return ⟨messages.concat hDir msg, challengeContext, newState⟩
 
-/-- Execute the first `i` rounds from an initialized prover state and a fixed query context. -/
+/-- Execute the first `i` rounds from an initialized prover state and a fixed challenge context. -/
 @[inline, specialize]
-def Prover.runToRoundFS {QueryContext : Type} (i : Fin (n + 1))
-    (queryContext : QueryContext) (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+def Prover.runToRoundFS {ChallengeContext : Type} (i : Fin (n + 1))
+    (challengeContext : ChallengeContext) (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (state : prover.PrvState 0) :
-        OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)
-          (pSpec.MessagesUpTo i × QueryContext × prover.PrvState i) :=
+        OracleComp (oSpec + fsVerifierMessageOracle ChallengeContext pSpec)
+          (pSpec.MessagesUpTo i × ChallengeContext × prover.PrvState i) :=
   Fin.induction
-    (pure ⟨default, queryContext, state⟩)
+    (pure ⟨default, challengeContext, state⟩)
     prover.processRoundFS
     i
 
-/-- Sample once, run the prover at the resulting query context, and package the messages.
+/-- Sample once, run the prover at the resulting challenge context, and package the messages.
 
-Each verifier-message query uses the challenge index, the fixed `QueryContext`, and the
-preceding prover messages. Unsalted Fiat–Shamir uses the statement `x` as the context.
-Single-salt Fiat–Shamir uses `(x, τ)`, where `τ` is the sampled salt. The corresponding
-state-restoration game uses the same verifier-message oracle. -/
+Each verifier-message query uses the challenge index, a value of type `ChallengeContext`,
+and the preceding prover messages. The context is fixed across the rounds of one transcript.
+Unsalted Fiat–Shamir uses the statement `x`. Single-salt Fiat–Shamir uses `(x, τ)`, where
+`τ` is the sampled salt. State restoration uses the same verifier-message oracle interface. -/
 @[inline, reducible]
-def CanonicalFS.compileProof {Input QueryContext Salt ProofMessage : Type}
+def CanonicalFS.compileProof {Input ChallengeContext Salt ProofMessage : Type}
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (sampleSalt : OracleComp oSpec Salt) (mkQueryContext : Input → Salt → QueryContext)
+    (sampleSalt : OracleComp oSpec Salt) (mkChallengeContext : Input → Salt → ChallengeContext)
     (pack : Salt → pSpec.Messages → ProofMessage) (input : Input) (state : P.PrvState 0) :
-    OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)
+    OracleComp (oSpec + fsVerifierMessageOracle ChallengeContext pSpec)
       (ProofMessage × P.PrvState (Fin.last n)) := do
   let salt ← sampleSalt
-  let ⟨messages, _, state⟩ ← P.runToRoundFS (Fin.last n) (mkQueryContext input salt) state
+  let ⟨messages, _, state⟩ ← P.runToRoundFS (Fin.last n) (mkChallengeContext input salt) state
   return ⟨pack salt messages.toMessages, state⟩
 
-/-- Compile a prover using the supplied initial input, query context, and proof format. -/
-def Prover.compileFiatShamirWith {Input QueryContext Salt ProofMessage : Type}
+/-- Compile a prover using the supplied initial input, challenge context, and proof format. -/
+def Prover.compileFiatShamirWith {Input ChallengeContext Salt ProofMessage : Type}
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (prepare : StmtIn → Input) (sampleSalt : OracleComp oSpec Salt)
-    (mkQueryContext : Input → Salt → QueryContext) (pack : Salt → pSpec.Messages → ProofMessage) :
-    NonInteractiveProver ProofMessage (oSpec + fsVerifierMessageOracle QueryContext pSpec)
+    (mkChallengeContext : Input → Salt → ChallengeContext)
+    (pack : Salt → pSpec.Messages → ProofMessage) :
+    NonInteractiveProver ProofMessage (oSpec + fsVerifierMessageOracle ChallengeContext pSpec)
       StmtIn WitIn StmtOut WitOut where
   PrvState := fun i => match i with
     | 0 => Input × P.PrvState 0
     | _ => P.PrvState (Fin.last n)
   input := fun ctx => ⟨prepare ctx.1, P.input ctx⟩
   sendMessage | ⟨0, _⟩ => fun ⟨input, state⟩ =>
-    CanonicalFS.compileProof P sampleSalt mkQueryContext pack input state
+    CanonicalFS.compileProof P sampleSalt mkChallengeContext pack input state
   receiveChallenge | ⟨0, h⟩ => nomatch h
   output := fun st => (P.output st).liftComp _
 
-/-- Compile with a deterministic query context and a proof containing just the prover messages. -/
-def Prover.fiatShamirWithContext {QueryContext : Type}
+/-- Compile with a deterministic challenge context and a proof of prover messages. -/
+def Prover.fiatShamirWithContext {ChallengeContext : Type}
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (mkQueryContext : StmtIn → QueryContext) :
-    NonInteractiveProver pSpec.Messages (oSpec + fsVerifierMessageOracle QueryContext pSpec)
+    (mkChallengeContext : StmtIn → ChallengeContext) :
+    NonInteractiveProver pSpec.Messages (oSpec + fsVerifierMessageOracle ChallengeContext pSpec)
       StmtIn WitIn StmtOut WitOut :=
-  P.compileFiatShamirWith mkQueryContext (pure ()) (fun queryContext _ => queryContext)
+  P.compileFiatShamirWith mkChallengeContext (pure ()) (fun challengeContext _ => challengeContext)
     (fun _ messages => messages)
 
-/-- Reconstruct the transcript at the query context, then verify the original statement. -/
-def Verifier.verifyFiatShamir {QueryContext : Type}
-    (V : Verifier oSpec StmtIn StmtOut pSpec) (stmt : StmtIn) (queryContext : QueryContext)
+/-- Reconstruct the transcript at the challenge context, then verify the original statement. -/
+def Verifier.verifyFiatShamir {ChallengeContext : Type}
+    (V : Verifier oSpec StmtIn StmtOut pSpec) (stmt : StmtIn) (challengeContext : ChallengeContext)
     (messages : pSpec.Messages) :
-    OptionT (OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)) StmtOut := do
-  let transcript ← messages.deriveTranscriptFS (oSpec := oSpec) queryContext
+    OptionT (OracleComp (oSpec + fsVerifierMessageOracle ChallengeContext pSpec)) StmtOut := do
+  let transcript ← messages.deriveTranscriptFS (oSpec := oSpec) challengeContext
   Option.getM (← (V.verify stmt transcript).run)
 
-/-- Compile a reduction with a supplied query context for each statement. -/
-def Reduction.fiatShamirWithContext {QueryContext : Type}
+/-- Compile a reduction with a supplied challenge context for each statement. -/
+def Reduction.fiatShamirWithContext {ChallengeContext : Type}
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (mkQueryContext : StmtIn → QueryContext) :
-    NonInteractiveReduction pSpec.Messages (oSpec + fsVerifierMessageOracle QueryContext pSpec)
+    (mkChallengeContext : StmtIn → ChallengeContext) :
+    NonInteractiveReduction pSpec.Messages (oSpec + fsVerifierMessageOracle ChallengeContext pSpec)
       StmtIn WitIn StmtOut WitOut where
-  prover := R.prover.fiatShamirWithContext mkQueryContext
+  prover := R.prover.fiatShamirWithContext mkChallengeContext
   verifier := {
-    verify := fun stmt proof => R.verifier.verifyFiatShamir stmt (mkQueryContext stmt) (proof 0) }
+    verify := fun stmt proof =>
+      R.verifier.verifyFiatShamir stmt (mkChallengeContext stmt) (proof 0) }
 
 /-! ## Unsalted Fiat–Shamir -/
 

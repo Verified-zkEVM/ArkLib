@@ -355,7 +355,7 @@ theorem completeness_randomOracle
     ((Option.map (fun x => (x.1.2, x.2))) <$>
       ((simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
         (R.run stmt wit).run).run' s)) by
-      rw [show fsRandomOracleImpl (QueryContext := StmtIn × Salt) (pSpec := pSpec) impl =
+      rw [show fsRandomOracleImpl (ChallengeContext := StmtIn × Salt) (pSpec := pSpec) impl =
           impl.addLift (srVerifierMessageOracle (StmtIn × Salt) pSpec).randomOracle from rfl,
         compileFiatShamir_run'_bind_salt impl
           (srVerifierMessageOracle (StmtIn × Salt) pSpec).randomOracle R sampleSalt saltLaw hSalt]
