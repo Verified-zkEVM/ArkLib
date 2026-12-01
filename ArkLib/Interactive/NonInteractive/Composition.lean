@@ -5,7 +5,7 @@ Authors: ArkLib Contributors
 -/
 module
 
-public import ArkLib.Interactive.NonInteractive.Security
+public import ArkLib.Interactive.NonInteractive.Logged
 public import ArkLib.Interactive.Security.Composition.Experiment
 
 /-!
@@ -89,18 +89,13 @@ private theorem trial_probability {P : Type} {T : P → Type} (V : Verifier ambi
   rw [← prEvent_eq_evalDist _ bad (measurableSet_setOfPred.mp hm)]
   refine (prEvent_map _ bad id).symm.trans ?_
   apply congrArg (fun p : ProbComp Prop => Pr{let b ← p}[b])
-  rw [LawfulFunctor.id_map, ← experiment_map,
-    ← Protocol.narg.experiment_prod (ProofType := P) world (.fresh _) PUnit.unit rfl]
+  rw [LawfulFunctor.id_map, NARG.adaptiveRun_eq,
+    Protocol.narg.experiment_prod world (.fresh _) PUnit.unit rfl, ← experiment_map]
   apply congrArg
-  unfold Interactive.Verifier.adaptiveRun trial messages AdaptiveProver.nargProgram
-  simp only [Verifier.runWithCoins_eq, _root_.map_bind, Functor.map_map, bind_assoc,
-    simulateQ_bind, simulateQ_map, bind_map_left]
+  rw [_root_.map_bind, trial, messages, bind_map_left]
   apply bind_congr
-  rintro ⟨stmt, state⟩
-  dsimp only
-  apply bind_congr
-  rintro ⟨p, finish⟩
-  simp only [simulateQ_bind, bind_assoc, simulateQ_pure, LawfulMonad.pure_bind, map_eq_pure_bind]
+  rintro ⟨stmt, p, out⟩
+  simp only [map_eq_pure_bind, bind_assoc, LawfulMonad.pure_bind]
   rfl
 
 private def ofMessages {P : Type} (a : OracleComp (unifSpec + ambient) (S × P)) :
@@ -192,7 +187,7 @@ private theorem seq_trial_eq (a : OracleComp (unifSpec + ambient) (S × P₁ × 
 private theorem pr_split {α : Type} (world : StatefulOracle ambient)
     (p : OracleComp (unifSpec + ambient) α)
     (f g k : α → OracleComp (unifSpec + ambient) Prop)
-    (h : ∀ x ∈ support p, ∀ st,
+    (h : ∀ x st, (x, st) ∈ support (world.init >>= (world.runStage p).run) →
       Pr{let b ← (world.runStage (f x)).run' st}[b] ≤
         Pr{let b ← (world.runStage (g x)).run' st}[b] +
         Pr{let b ← (world.runStage (k x)).run' st}[b]) :
@@ -201,16 +196,9 @@ private theorem pr_split {α : Type} (world : StatefulOracle ambient)
   simp only [experiment, experiment_bind, StatefulOracle.runGame_bind]
   let stage (f : α → OracleComp (unifSpec + ambient) Prop) (x : α × world.State) :=
     (world.runStage (f x.1)).run' x.2
-  suffices hh : ∀ x ∈ support (world.init >>= (world.runStage p).run),
-      prEvent (stage f x) ≤ prEvent (stage g x) + prEvent (stage k x) by
-    simpa only [LawfulFunctor.id_map] using prEvent_bind_le_add_of_forall_le_of_support
-      (world.init >>= (world.runStage p).run) (stage f) (stage g) (stage k) id id id
-        (by simpa only [LawfulFunctor.id_map] using hh)
-  rintro ⟨x, st⟩ hx
-  apply h x _ st
-  apply support_experiment_subset world p
-  rw [StatefulOracle.experiment_eq_map_runStage, _root_.support_map]
-  exact ⟨(x, st), hx, rfl⟩
+  simpa only [LawfulFunctor.id_map] using prEvent_bind_le_add_of_forall_le_of_support
+    (world.init >>= (world.runStage p).run) (stage f) (stage g) (stage k) id id id
+    (fun ⟨x, st⟩ hx => by simpa only [LawfulFunctor.id_map] using h x st hx)
 
 private theorem pr_stage_pure (world : StatefulOracle ambient) (st : world.State) (b : Prop) :
     (world.runStage (pure b)).run' st = pure b := by
@@ -221,7 +209,8 @@ private theorem seq_of_fallback (world : StatefulOracle ambient)
     (h₁ : Verifier.soundness V₁ world counts input (.const middle P₁) Q ε₁)
     (h₂ : Verifier.soundness V₂ world counts middle output (Q + B) ε₂)
     (hadm : ∀ stmt p m, input.admissible stmt →
-      some m ∈ support (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run →
+      ∀ st st', (some m, st') ∈ support ((simulateQ world.impl
+        (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run).run st) →
       middle.admissible m)
     (hcost : ∀ stmt p, IsQueryBoundP (liftComp
       (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run
@@ -255,19 +244,21 @@ private theorem seq_of_fallback (world : StatefulOracle ambient)
   rw [bind_map_left] at hsecond
   rw [seq_trial_eq]
   refine (pr_split world (runFirst V₁ a) _ first second ?_).trans (add_le_add hfirst hsecond)
-  rintro ⟨⟨stmt, p, q⟩, v⟩ hv st
+  rintro ⟨⟨stmt, p, q⟩, v⟩ st hv
   cases v with
   | none =>
     simp only [suffix, pr_stage_pure, prEvent_pure_prop, ite_false, zero_le]
   | some m =>
-    have hm : some m ∈ support (checkProof V₁ stmt p) := by
-      rw [runFirst, mem_support_bind_iff] at hv
-      obtain ⟨x, _, h⟩ := hv
-      rw [mem_support_bind_iff] at h
-      obtain ⟨v, hv, h⟩ := h
-      rw [mem_support_pure_iff] at h
-      cases h
-      exact hv
+    rw [mem_support_bind_iff] at hv
+    obtain ⟨init, _, hv⟩ := hv
+    rw [runFirst, StatefulOracle.runStage_bind, mem_support_bind_iff] at hv
+    obtain ⟨⟨x, before⟩, _, hv⟩ := hv
+    rw [StatefulOracle.runStage_bind, mem_support_bind_iff] at hv
+    obtain ⟨⟨v, after⟩, hdecision, hv⟩ := hv
+    change _ ∈ support (pure ((x, v), after) : ProbComp _) at hv
+    rw [mem_support_pure_iff] at hv
+    cases hv
+    rw [checkProof, StatefulOracle.runStage_liftComp] at hdecision
     by_cases hf : input.admissible stmt ∧ ¬ input.language stmt
     · by_cases ht : middle.language m
       · have hb₁ : badVerdict input (.const middle P₁) (stmt, p) (some m) :=
@@ -277,7 +268,7 @@ private theorem seq_of_fallback (world : StatefulOracle ambient)
             (stmt, p) (some m)))).run' st)
           rw [pr_stage_pure, prEvent_pure_prop]
           simp [hb₁]))
-      · have admissible := hadm stmt p m hf.1 ((mem_support_liftComp_iff _ _).mp hm)
+      · have admissible := hadm stmt p m hf.1 before st hdecision
         apply le_add_of_le_right
         simp only [suffix, second, next, Option.getD_some, StatefulOracle.runStage_map]
         exact prEvent_mono _ _ _ fun _ h => ⟨admissible, ht, h.2.2⟩
@@ -285,8 +276,8 @@ private theorem seq_of_fallback (world : StatefulOracle ambient)
       exact (prEvent_eq_zero_of_forall_not _ _ fun _ h => hf ⟨h.1, h.2.1⟩).le.trans zero_le
 
 /-- The soundness errors add when the first output relation and the second input promise are
-compatible. On an admissible input, every statement the first verifier accepts must satisfy the
-second input promise.
+compatible. On admissible inputs, every accepted middle statement must satisfy the second
+input promise. This condition uses the first decision interpreted from each shared world state.
 The adversary for the second verifier spends at most `Q` queries on the two proofs and at most
 `B` on the first decision. -/
 theorem Verifier.soundness_seq_of_admissible (world : StatefulOracle ambient)
@@ -294,7 +285,8 @@ theorem Verifier.soundness_seq_of_admissible (world : StatefulOracle ambient)
     (h₁ : Verifier.soundness V₁ world counts input (.const middle P₁) Q ε₁)
     (h₂ : Verifier.soundness V₂ world counts middle output (Q + B) ε₂)
     (hadm : ∀ stmt p m, input.admissible stmt →
-      some m ∈ support (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run →
+      ∀ st st', (some m, st') ∈ support ((simulateQ world.impl
+        (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run).run st) →
       middle.admissible m)
     (hcost : ∀ stmt p, IsQueryBoundP (liftComp
       (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run

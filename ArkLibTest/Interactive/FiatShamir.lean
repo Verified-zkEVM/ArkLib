@@ -4,8 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.FiatShamir.Compiler
-import ArkLib.Interactive.FiatShamir.Soundness
+import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 import VCVio.OracleComp.FinRatPMF
 
 /-! Execution tests for a two-round protocol whose last message echoes the public challenge. -/
@@ -111,5 +110,69 @@ run_cmd do
     let law := simulateQ FinRatPMF.finRatImpl game
     unless law.prob (some ()) == 1 / 2 && law.prob none == 1 / 2 do
       throwError "the translated verifier should accept exactly when the challenge is true"
+
+private abbrev keyedSpec := worldSpec + keyedChallengeSpec Unit protocol
+
+private def chooserNode : ChallengeNode plainSig protocol := ⟨.inr ⟨true, .inl ()⟩, rfl⟩
+
+-- The chooser sets the world bit and queries the challenge following the first message true.
+-- The proof starts with false, so completion draws a different challenge.
+private def keyedAdversary :
+    AdaptiveProver keyedSpec Unit (Protocol.narg (Path protocol)) (fun _ => Unit) where
+  State := Bool
+  choose := do
+    let spec := unifSpec + keyedSpec
+    let _ ← liftM (spec.query (.inr (.inl ())))
+    let _ ← liftM (spec.query (.inr (.inr ((), chooserNode))))
+    let coin : Fin 2 ← liftM (spec.query (.inl 1))
+    return ((), coin == 1)
+  prover _ last := pure ⟨⟨false, (), last, ()⟩, pure ()⟩
+
+private def extraction :
+    SRExtractor worldSpec Unit protocol (fun _ => Bool × Bool) (fun _ _ => Unit) where
+  extract _ _ view _ proverLog decisionLog := do
+    let some b := proverLog.snd.lookup? ((), chooserNode) | failure
+    let some true := decisionLog.lookup? () | failure
+    return (b, view.1.2.1)
+
+private def compiledExtractor :
+    Extractor.StraightLine (S := Unit) keyedSpec (Protocol.narg (Path protocol))
+      (fun _ => Bool × Bool) (fun _ => Unit) :=
+  extraction.toNARG
+
+private def decoder :
+    Extractor.OutputDecoder (s := Protocol.narg (Path protocol)) (l := plainSig)
+      (Out := fun _ => Unit) (Wout := fun _ => Unit)
+      (NARG.Verifier.proofOutput (Path protocol) ∘ Protocol.narg.pathEquiv) where
+  claim _ _ := some ()
+  witness _ _ _ := some ()
+  convert _ _ _ := ()
+
+run_cmd do
+  let V := reduction.verifier
+  let adv := keyedAdversary.toSR
+  let original := experiment keyedWorld
+    (srExtractionGame V (FiatShamir.srWitness (fun _ => decoder))
+      (FiatShamir.srReadOut (fun _ => decoder)) extraction adv)
+  let compiled := experiment (keyedWorld.prod (.fresh _))
+    (V.fiatShamir.adaptiveExtractionGame (fun _ => decoder.reader)
+      compiledExtractor keyedAdversary)
+  let roundTrip := experiment keyedWorld
+    (srExtractionGame V (output := NARG.Verifier.proofOutput (Path protocol))
+      (fun _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR adv.toNARG.toSR)
+  let observe (p : Path protocol) (verdict : Option Unit) (w : Option (Bool × Bool)) :
+      Bool × Bool × Option Unit × Option (Bool × Bool) :=
+    (p.1, p.2.2.1, verdict, w)
+  let originalOutcomes := (fun z => observe z.2.1.path z.2.1.verdict z.2.2) <$> original
+  let compiledOutcomes := (fun z => observe z.2.1.1.1 z.2.1.2.2 z.2.2) <$> compiled
+  let roundTripOutcomes := (fun z => observe z.2.1.path z.2.1.verdict z.2.2) <$> roundTrip
+  for game in [originalOutcomes, compiledOutcomes, roundTripOutcomes] do
+    let law := simulateQ FinRatPMF.finRatImpl game
+    for last in [false, true] do
+      unless law.prob (false, last, none, none) == 1 / 4 do
+        throwError "rejection should preserve the proof path and return no witness"
+      for choice in [false, true] do
+        unless law.prob (false, last, some (), some (choice, last)) == 1 / 8 do
+          throwError "extraction should recover the chooser's keyed answer and completion bit"
 
 end Interactive.Tests.FiatShamir

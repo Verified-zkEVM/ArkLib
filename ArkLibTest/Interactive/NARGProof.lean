@@ -149,9 +149,89 @@ example (Q : ℕ) : NARG.Verifier.soundness
     world counts trueBit (.const trueBit (Unit × Unit)) Q 0 := by
   have h := NARG.Verifier.soundness_seq_of_admissible copyBit.verifier copyBit.verifier
     trueBit trueBit (.const trueBit Unit) world counts Q 0 0 0
-    (copy_sound Q) (copy_sound (Q + 0)) (fun _ _ _ _ _ => trivial)
+    (copy_sound Q) (copy_sound (Q + 0)) (fun _ _ _ _ _ _ _ => trivial)
     (fun _ _ => isQueryBoundP_pure ..)
   rw [add_zero] at h
   exact h
+
+private abbrev bitSpec : OracleSpec Unit := fun _ => Bool
+
+private def cachedWorld : StatefulOracle bitSpec := .cached _
+
+private def middle : PromiseRelation Bool where
+  Witness _ := Unit
+  rel _ _ := False
+  admissible b := b = false
+  rel_admissible _ _ := False.elim
+
+private def readTwiceDecision : OracleComp bitSpec (Option Bool) := do
+  let a ← liftM (bitSpec.query ())
+  let b ← liftM (bitSpec.query ())
+  return some (a != b)
+
+private def readTwice : NARG.Verifier bitSpec Unit Unit (fun _ => Bool) where
+  decide _ _ _ := OptionT.mk readTwiceDecision
+
+private def rejectEqual : NARG.Verifier bitSpec Bool Unit (fun _ => Unit) where
+  decide b _ _ := if b then pure () else failure
+
+private abbrev countAll (_ : ℕ ⊕ Unit) : Prop := True
+
+/-- Raw support allows a disagreement between the two answers. -/
+example : some true ∈ support readTwiceDecision := by
+  rw [readTwiceDecision, mem_support_bind_iff]
+  refine ⟨false, by simp, ?_⟩
+  rw [mem_support_bind_iff]
+  exact ⟨true, by simp, by simp⟩
+
+/-- Starting from any cache, the second read returns the first answer. -/
+private theorem readTwice_compatible (m : Bool) (st st' : bitSpec.QueryCache)
+    (h : (some m, st') ∈ support ((simulateQ cachedWorld.impl readTwiceDecision).run st)) :
+    middle.admissible m := by
+  simp only [readTwiceDecision, simulateQ_bind, simulateQ_spec_query, simulateQ_pure] at h
+  change (some m, st') ∈ support (((uniformSampleImpl (spec := bitSpec)).withCaching ()).run st
+    >>= fun x => ((uniformSampleImpl (spec := bitSpec)).withCaching ()).run x.2
+      >>= fun y => pure (some (x.1 != y.1), y.2)) at h
+  rw [mem_support_bind_iff] at h
+  obtain ⟨⟨a, cache⟩, hread, h⟩ := h
+  have hcache : cache () = some a :=
+    QueryImpl.withCaching_run_caches uniformSampleImpl () st (a, cache) hread
+  change (some m, st') ∈ support (((uniformSampleImpl (spec := bitSpec)).withCaching ()).run cache
+    >>= fun z => pure (some (a != z.1), z.2)) at h
+  rw [QueryImpl.withCaching_run_some _ hcache, LawfulMonad.pure_bind, mem_support_pure_iff] at h
+  exact (Option.some.inj (Prod.mk.inj h).1).trans (by simp)
+
+private theorem readTwice_sound (Q : ℕ) :
+    NARG.Verifier.soundness readTwice cachedWorld countAll input (.const middle Unit) Q 0 := by
+  apply NARG.Verifier.soundness_of_decide
+  rintro _ _ t _ _ _ ⟨_, ht⟩
+  exact ht
+
+private theorem rejectEqual_sound (Q : ℕ) :
+    NARG.Verifier.soundness rejectEqual cachedWorld countAll middle
+      (NARG.Verifier.proofOutput Unit) Q 0 := by
+  apply NARG.Verifier.soundness_of_decide
+  rintro _ _ _ rfl _ h
+  change some () ∈ support (pure none : OracleComp bitSpec (Option Unit)) at h
+  simp at h
+
+private theorem readTwice_cost :
+    IsQueryBoundP (liftComp readTwiceDecision (unifSpec + bitSpec)) countAll 2 := by
+  change IsQueryBoundP
+    ((liftM ((unifSpec + bitSpec).query (.inr ())) : OracleComp (unifSpec + bitSpec) Bool)
+      >>= fun a => (liftM ((unifSpec + bitSpec).query (.inr ())) :
+        OracleComp (unifSpec + bitSpec) Bool) >>= fun b => pure (some (a != b))) countAll 2
+  simp [countAll]
+
+/-- The shared cache gives both reads the same answer and makes every output admissible. Its
+two reads add two queries to the second adversary's budget. -/
+example (Q : ℕ) :
+    NARG.Verifier.soundness (NARG.Verifier.seq readTwice rejectEqual) cachedWorld countAll input
+      (NARG.Verifier.proofOutput (Unit × Unit)) Q 0 := by
+  have h := NARG.Verifier.soundness_seq_of_admissible readTwice rejectEqual input middle
+    (NARG.Verifier.proofOutput Unit) cachedWorld countAll Q 2 0 0
+    (readTwice_sound Q) (rejectEqual_sound (Q + 2))
+    (fun _ _ m _ st st' hs => readTwice_compatible m st st' hs) (fun _ _ => readTwice_cost)
+  simpa only [add_zero] using h
 
 end Interactive.Tests.NARGProof

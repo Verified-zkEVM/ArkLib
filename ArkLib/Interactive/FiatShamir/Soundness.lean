@@ -6,7 +6,7 @@ Authors: ArkLib Contributors
 module
 
 public import ArkLib.Interactive.FiatShamir.Compiler
-public import ArkLib.Interactive.NonInteractive.Security
+public import ArkLib.Interactive.NonInteractive.Logged
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 
 /-!
@@ -107,19 +107,14 @@ private theorem map_nargGame (adv : AdaptiveProver World S (Protocol.narg (Path 
     experiment (world.prod (.cached _)) (do
       let z ← adv.nargProgram
       f z.1 z.2.1 z.2.2 <$> decidePath V z.1 z.2.1) := by
-  rw [← experiment_map]
-  unfold Verifier.adaptiveRun AdaptiveProver.nargProgram
-  simp only [NARG.Verifier.runWithCoins_eq, _root_.map_bind, Functor.map_map, bind_assoc,
-    liftComp_fiatShamir_decide, decidePath]
-  rw [← Protocol.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl]
+  rw [NARG.adaptiveRun_eq,
+    Protocol.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
+    ← experiment_map]
   apply congrArg
-  simp only [simulateQ_bind]
+  rw [_root_.map_bind]
   apply bind_congr
-  rintro ⟨stmt, st⟩
-  simp only [_root_.map_bind]
-  apply bind_congr
-  rintro ⟨path, finish⟩
-  simp only [simulateQ_bind, bind_assoc, simulateQ_pure, LawfulMonad.pure_bind, map_eq_pure_bind]
+  rintro ⟨stmt, path, out⟩
+  simp only [liftComp_fiatShamir_decide, decidePath, map_eq_pure_bind, bind_assoc]
   rfl
 
 /-- The compiled verifier returns the path and payload from the SR outcome. -/
@@ -184,7 +179,8 @@ private theorem measurable_soundEvent {A B : Type} [MeasurableSpace A] [Discrete
     (measurable_snd (MeasurableSet.of_discrete (s := {b | q b})))
 
 /-- Adaptive Fiat–Shamir and state-restoration soundness have the same error at each budget.
-Both games use the keyed challenge cache from the empty state. -/
+Both games use the keyed challenge cache from the empty state. See [ChiesaYogev2024, v1.2,
+Lemma 14.2.1 and Theorem 14.3.1] and [CO25, Theorem 3.18]. -/
 theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
     (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) :
     NARG.Verifier.soundness V.fiatShamir (world.prod (.cached _)) counts input output Q ε ↔

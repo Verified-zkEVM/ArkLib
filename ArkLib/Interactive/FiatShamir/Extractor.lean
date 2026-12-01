@@ -142,7 +142,9 @@ def Extractor.StraightLine.toSR
     E stmt ⟨path, ()⟩ out proverLog (FiatShamir.verifierLog stmt view decision)
 
 /-- Run a general SR extractor on the view recorded during completion. The adaptive extraction
-game prepends the chooser's public queries to the message and output queries in `proverLog`. -/
+game prepends the chooser's public queries to the message and output queries in `proverLog`.
+This translation fails if the verifier log lacks a completion entry, even for a deterministic
+SR extractor. -/
 def SRExtractor.toNARG [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
     (E : SRExtractor ambient S s Win (fun _ path => Wout ⟨path, ()⟩)) :
     Extractor.StraightLine World (Protocol.narg (Path s)) Win Wout :=

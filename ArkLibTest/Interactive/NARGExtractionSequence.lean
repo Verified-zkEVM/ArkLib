@@ -19,7 +19,9 @@ extractor before the first makes the first extractor fail.
 In the fresh-bit test both extractors are deterministic and make no queries. A valid middle
 witness must equal the first verifier's fresh bit. The prover commits its witness before that
 draw, while the second extractor receives the bit as its statement. The component errors are
-at most one half and zero, but the sequential extractor fails on every acceptance.
+at most one half and zero. The prescribed sequence fails even on a true input, where a constant
+extractor can succeed. With an admissible false input, every extractor fails and the composite
+has knowledge error one.
 -/
 
 namespace Interactive.Tests.NARGExtractionSequence
@@ -188,6 +190,10 @@ private def bits : StatefulOracle bitSpec where
   State := Unit
   init := pure ()
   impl := ⟨fun _ st => (fun b : Bool => (b, st)) <$> ($ᵗ Bool)⟩
+private abbrev falseInput : PromiseRelation Unit := .ofRel (fun (_ _ : Unit) => False)
+
+private abbrev countBit (_ : ℕ ⊕ Unit) : Prop := True
+
 private abbrev middle : PromiseRelation Bool := .ofRel (fun b w : Bool => b = w)
 
 private def first : NARG.Verifier bitSpec Unit Unit (fun _ => Bool) where
@@ -203,13 +209,13 @@ private def guessDecoder : Extractor.OutputDecoder (s := Protocol.narg Unit) (l 
   convert _ _ := id
 
 private def failFirst : Extractor.StraightLine bitSpec (Protocol.narg Unit)
-    R.Witness (fun _ => Bool) := fun _ _ _ _ _ => failure
+    falseInput.Witness (fun _ => Bool) := fun _ _ _ _ _ => failure
 
 private def returnBit : Extractor.StraightLine bitSpec (Protocol.narg Unit)
     middle.Witness (fun _ => Unit) := fun b _ _ _ _ => pure b
 
 private def seqExtract : Extractor.StraightLine bitSpec (Protocol.narg (Unit × Unit))
-    R.Witness (fun _ => Unit) := fun stmt tr w pl vl => do
+    falseInput.Witness (fun _ => Unit) := fun stmt tr w pl vl => do
   let some entry := vl.head? | failure
   let b ← returnBit entry.2 ⟨tr.1.2, ()⟩ w (pl ++ vl.take 1) (vl.drop 1)
   failFirst stmt ⟨tr.1.1, ()⟩ b pl (vl.take 1)
@@ -228,7 +234,7 @@ private theorem first_bound (adv : AdaptiveProver bitSpec Unit (Protocol.narg Un
   cases p
   let result (b : Bool) : (s : Unit) ×
       Outcome plainSig (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool) ×
-        Option (R.Witness s) := ⟨(), ⟨⟨(), ()⟩, guess, some b⟩, none⟩
+        Option (falseInput.Witness s) := ⟨(), ⟨⟨(), ()⟩, guess, some b⟩, none⟩
   let draw : OracleComp (unifSpec + bitSpec) Bool :=
     liftComp (liftM (bitSpec.query ()) : OracleComp bitSpec Bool) _
   change Pr{let z ← (bits.runStage (result <$> draw)).run' st}[
@@ -243,9 +249,185 @@ private theorem first_bound (adv : AdaptiveProver bitSpec Unit (Protocol.narg Un
   rw [hdraw]
   simpa [result] using (SampleableType.prEvent_uniformSample_eq_singleton guess).le
 
+private theorem extraction_observation {S P T Out Wout : Type} {Win : S → Type}
+    (verifier : NARG.Verifier bitSpec S P (fun _ => T))
+    (reader : S → Extractor.OutputReader (s := Protocol.narg P) (l := plainSig)
+      (T := fun _ => T) (Out := fun _ => Out) (Wout := fun _ => Wout))
+    (E : Extractor.StraightLine bitSpec (Protocol.narg P) Win (fun _ => Wout))
+    (adv : AdaptiveProver bitSpec S (Protocol.narg P) (fun _ => Out))
+    (hE : ∀ stmt tr wout pl vl, ∃ w, (E stmt tr wout pl vl).run = pure w) :
+    ExtractionInterface.observation <$>
+        experiment (bits.prod (.fresh _)) (verifier.adaptiveExtractionGame reader E adv) =
+      experiment (bits.prod (.fresh _)) (verifier.adaptiveRun adv) := by
+  rw [NARG.adaptiveExtractionGame_eq, NARG.adaptiveRun_eq,
+    Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl,
+    Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl, ← experiment_map]
+  congr 1
+  unfold NARG.extractionProgram
+  simp only [_root_.map_bind]
+  conv_rhs =>
+    rw [← loggingOracle.fst_map_run_simulateQ adv.nargProgram, bind_map_left]
+  apply bind_congr
+  rintro ⟨⟨stmt, p, out⟩, log⟩
+  let tr : Transcript plainSig (Protocol.narg P) := ⟨p, ()⟩
+  change _ = (liftComp (verifier.decide stmt tr.path (toPlainView _ tr)).run _ >>= _)
+  conv_rhs =>
+    rw [← loggingOracle.fst_map_run_simulateQ
+      (verifier.decide stmt tr.path (toPlainView _ tr)).run, liftComp_map, bind_map_left]
+  apply bind_congr
+  rintro ⟨(_ | t), decision⟩
+  · rfl
+  · change ExtractionInterface.observation <$>
+        ((reader stmt ⟨tr, out, some t⟩ t rfl).elim (pure none)
+          (fun w => (E stmt tr w log.publicQueries decision).run) >>= _) = _
+    cases reader stmt ⟨tr, out, some t⟩ t rfl with
+    | none => rfl
+    | some w =>
+      obtain ⟨wit, hwit⟩ := hE stmt tr w log.publicQueries decision
+      rw [Option.elim_some, hwit, LawfulMonad.pure_bind, LawfulApplicative.map_pure]
+      rfl
+
+private theorem first_knowledge (Q : ℕ) :
+    NARG.Verifier.knowledgeSoundnessWith first bits countBit falseInput
+      (.const middle Unit) Q (fun _ => guessDecoder) failFirst 2⁻¹ := by
+  intro bounded
+  let adv := bounded.val
+  let : MeasurableSpace Unit := ⊤
+  let : MeasurableSpace (Outcome plainSig (Protocol.narg Unit)
+    (fun _ => Bool) (fun _ => Bool)) := ⊤
+  let : ∀ s, MeasurableSpace (falseInput.Witness s) := fun _ => ⊤
+  refine ⟨?_, le_rfl, ?_⟩
+  · dsimp only [Verifier.adaptiveStraightLineOn, Verifier.adaptiveModelOn]
+    rw [← evalDist_map _ ExtractionInterface.measurable_observation]
+    exact congrArg _
+      (extraction_observation first (fun _ => guessDecoder.reader) failFirst adv
+        (fun _ _ _ _ _ => ⟨none, rfl⟩))
+  · dsimp only [Verifier.adaptiveStraightLineOn]
+    rw [NARG.adaptiveExtractionGame_eq,
+      Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
+    let event (z : (s : Unit) ×
+        Outcome plainSig (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool) ×
+          Option (falseInput.Witness s)) : Prop := z.2.1.2.2 = some z.2.1.2.1
+    have hevent : {z | falseInput.admissible z.1 ∧ guessDecoder.judgement.valid z.2.1 ∧
+        ∀ wit ∈ z.2.2, ¬ falseInput.rel z.1 wit} = {z | event z} := by
+      ext z
+      simp [event, Extractor.OutputDecoder.judgement, OutputJudgement.valid,
+        OutputJudgement.ofOutcome, guessDecoder, falseInput, middle, PromiseRelation.ofRel]
+    rw [hevent, ← prEvent_eq_evalDist _ event]
+    · exact first_bound adv
+    · apply measurableSet_setOfPred.mp
+      apply MeasurableSpace.measurableSet_iInf.mpr
+      intro stmt
+      let Obs := Outcome plainSig (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool)
+      exact measurable_fst (MeasurableSet.of_discrete (s := {obs : Obs |
+        obs.2.2 = some obs.2.1}))
+
+private theorem second_knowledge (Q : ℕ) :
+    NARG.Verifier.proofKnowledgeSoundnessWith second bits countBit middle Q returnBit 0 := by
+  intro bounded
+  let adv := bounded.val
+  let Obs := Outcome plainSig (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
+  let : MeasurableSpace Bool := ⊤
+  let : MeasurableSpace Obs := ⊤
+  let : ∀ b, MeasurableSpace (middle.Witness b) := fun _ => ⊤
+  let reader : Bool → Extractor.OutputReader (s := Protocol.narg Unit) (l := plainSig)
+      (Out := fun _ => Unit) (Wout := fun _ => Unit) (T := fun _ => Unit) :=
+    fun _ _ _ _ => some ()
+  refine ⟨?_, le_rfl, ?_⟩
+  · dsimp only [Verifier.adaptiveStraightLineOn, Verifier.adaptiveModelOn]
+    rw [← evalDist_map _ ExtractionInterface.measurable_observation]
+    exact congrArg _
+      (extraction_observation second reader returnBit adv (fun b _ _ _ _ => ⟨some b, rfl⟩))
+  · dsimp only [Verifier.adaptiveStraightLineOn]
+    rw [NARG.adaptiveExtractionGame_eq,
+      Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
+    let event (z : (b : Bool) × Obs × Option (middle.Witness b)) : Prop :=
+      ∀ w ∈ z.2.2, z.1 ≠ w
+    have hm : MeasurableSet {z | event z} := by
+      apply MeasurableSpace.measurableSet_iInf.mpr
+      intro b
+      exact measurable_snd (MeasurableSet.of_discrete (s :=
+        {o : Option (middle.Witness b) | ∀ w ∈ o, b ≠ w}))
+    refine le_trans (measure_mono ?_) (b := 𝒟[experiment bits
+      (NARG.extractionProgram second reader returnBit adv)] {z | event z}) ?_
+    · intro z hz
+      exact hz.2.2
+    · have h : Pr{let z ← experiment bits (NARG.extractionProgram second reader returnBit adv)}[
+          event z] = 0 := by
+        apply prEvent_eq_zero_of_forall_mem_support
+        intro z hz
+        have hs := support_experiment_subset bits _ hz
+        unfold NARG.extractionProgram at hs
+        rw [mem_support_bind_iff] at hs
+        obtain ⟨⟨⟨b, p, out⟩, log⟩, _, hs⟩ := hs
+        have hp : z = ⟨b, ⟨⟨p, ()⟩, out, some ()⟩, some b⟩ := by
+          change z ∈ support (pure ⟨b, ⟨⟨p, ()⟩, out, some ()⟩, some b⟩ :
+            OracleComp (unifSpec + bitSpec) _) at hs
+          rwa [mem_support_pure_iff] at hs
+        subst z
+        exact fun h => h b rfl rfl
+      rw [prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm)] at h
+      exact h.le
+
 private def fixedProver {S P W : Type} (s : S) (p : P) (w : W) :
     AdaptiveProver bitSpec S (Protocol.narg P) (fun _ => W) :=
   ⟨Unit, pure (s, ()), fun _ _ => pure ⟨p, pure w⟩⟩
+
+/-- The fresh-bit composite always accepts an admissible false input. Its knowledge error is
+one for every extractor. -/
+private theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
+    (E : Extractor.StraightLine bitSpec (Protocol.narg (Unit × Unit))
+      falseInput.Witness (fun _ => Unit)) :
+    ¬ NARG.Verifier.proofKnowledgeSoundnessWith (NARG.Verifier.seq first second)
+      bits countBit falseInput 0 E ε := by
+  let adv := fixedProver () ((), ()) ()
+  let Obs := Outcome plainSig (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
+  let : MeasurableSpace Unit := ⊤
+  let : MeasurableSpace Obs := ⊤
+  let : ∀ s, MeasurableSpace (falseInput.Witness s) := fun _ => ⊤
+  let accepted : Unit × Obs := ((), ⟨⟨((), ()), ()⟩, (), some ()⟩)
+  let V := NARG.Verifier.seq first second
+  intro h
+  have hadv : IsQueryBoundP adv.nargProgram countBit 0 := by
+    simp [adv, fixedProver, AdaptiveProver.nargProgram]
+  obtain ⟨hm, _, hb⟩ := h ⟨adv, hadv⟩
+  dsimp only [Verifier.adaptiveStraightLineOn, Verifier.adaptiveModelOn] at hm
+  have hs : MeasurableSet ({accepted} : Set (Unit × Obs)) := MeasurableSet.singleton _
+  have hmass := congrArg (fun μ : Measure (Unit × Obs) => μ {accepted}) hm
+  rw [Measure.map_apply ExtractionInterface.measurable_observation hs] at hmass
+  have hone : 𝒟[experiment (bits.prod (.fresh _)) (V.adaptiveRun adv)]
+      ({accepted} : Set (Unit × Obs)) = 1 := by
+    rw [← prEvent_eq_evalDist_singleton, NARG.adaptiveRun_eq,
+      Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
+    refine prEvent_eq_one_of_forall_mem_support _ _ fun z hz => ?_
+    have hz' := support_experiment_subset bits _ hz
+    change z ∈ support ((liftM ((unifSpec + bitSpec).query (.inr ())) :
+      OracleComp (unifSpec + bitSpec) Bool) >>= fun _ => pure accepted) at hz'
+    rw [mem_support_bind_iff] at hz'
+    obtain ⟨_, _, hz'⟩ := hz'
+    rwa [mem_support_pure_iff] at hz'
+  change _ = 𝒟[experiment (bits.prod (.fresh _)) (V.adaptiveRun adv)] {accepted} at hmass
+  rw [hone] at hmass
+  apply hε.not_ge
+  calc
+    1 = _ := hmass.symm
+    _ ≤ _ := measure_mono (fun z hz => by
+      have heq : ExtractionInterface.observation z = accepted := hz
+      have hv : z.2.1.2.2 = some () := congrArg (fun o => o.2.2.2) heq
+      exact ⟨trivial, ⟨(), hv, (), rfl, trivial⟩, fun _ _ => id⟩)
+    _ ≤ ε := hb
+
+example (Q : ℕ) :
+    NARG.Verifier.knowledgeSoundnessWith first bits countBit falseInput
+      (.const middle Unit) Q (fun _ => guessDecoder) failFirst 2⁻¹ ∧
+    NARG.Verifier.proofKnowledgeSoundnessWith second bits countBit middle Q returnBit 0 :=
+  ⟨first_knowledge Q, second_knowledge Q⟩
+
+example {ε : ℝ≥0∞} (hε : ε < 1) :
+    ¬ NARG.Verifier.proofKnowledgeSoundness (NARG.Verifier.seq first second)
+      bits countBit falseInput (fun _ => ε) := by
+  rintro ⟨extract, h⟩
+  exact composite_error hε extract (h 0)
 
 -- The second extractor always returns a valid witness. Sequential extraction always fails.
 run_cmd do
