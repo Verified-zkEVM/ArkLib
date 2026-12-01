@@ -8,6 +8,7 @@ module
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
 public import VCVio.CryptoFoundations.MerkleTree.Inductive.Binding
 public import VCVio.CryptoFoundations.MerkleTree.Inductive.Completeness
+public import VCVio.OracleComp.SimSemantics.SimulateQ.FinMOfFn
 public import ToMathlib.Data.IndexedBinaryTree.Equiv
 
 /-!
@@ -170,15 +171,6 @@ theorem exists_collision_of_check (f : QueryImpl (InductiveMerkleTree.spec α) I
   simp only [check, verifyProof, simulateQ_bind, simulateQ_getPutativeRoot, simulateQ_pure] at hi
   exact beq_iff_eq.1 hi
 
-/-- Simulating a sequence of computations runs the simulated computations in sequence. -/
-theorem simulateQ_mOfFn {ι' : Type} {spec' : OracleSpec ι'} {m : Type → Type} [Monad m]
-    [LawfulMonad m] (impl : QueryImpl spec' m) {β : Type} :
-    (L : ℕ) → (g : Fin L → OracleComp spec' β) →
-    simulateQ impl (Fin.mOfFn L g) = Fin.mOfFn L fun i => simulateQ impl (g i)
-  | 0, _ => by simp only [Fin.mOfFn_zero, simulateQ_pure]
-  | L + 1, g => by
-    simp only [Fin.mOfFn_succ, simulateQ_bind, simulateQ_pure, simulateQ_mOfFn impl L]
-
 /-- If the plain fixed-claim binding game can return `true` under the fixed hash table `f`,
 then `f` has a collision somewhere in its domain. The probability of a collision among the
 game's actual queries remains a follow-up. -/
@@ -189,7 +181,7 @@ theorem exists_collision_of_plainGame
     (hwin : true ∈ support (simulateQ (unifFwdAnswerImpl f)
       (plainFixedClaimBindingGame (pure ⟨⟩) (check α s) L B))) :
     ∃ l₁ r₁ l₂ r₂, Collision (fun l r => f (l, r)) l₁ r₁ l₂ r₂ := by
-  simp only [plainFixedClaimBindingGame, simulateQ_bind, simulateQ_pure, simulateQ_mOfFn,
+  simp only [plainFixedClaimBindingGame, simulateQ_bind, simulateQ_pure, simulateQ_fin_mOfFn,
     simulateQ_unifFwdAnswerImpl_liftComp, Fin.mOfFn_pure, LawfulMonad.pure_bind,
     mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hwin
   obtain ⟨out, -, hout⟩ := hwin
