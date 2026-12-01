@@ -41,7 +41,8 @@ def completeWith {m : Type → Type} [Monad m] :
     PlainView.prepend (a := .challenge C) value <$>
       completeWith (rest ()) path (childDraw plainSig (.challenge C) rest draw ())
 
-private theorem simulateQ_completeWith {ι : Type} {spec : OracleSpec ι}
+/-- Simulating completion interprets each challenge draw in the target monad. -/
+theorem simulateQ_completeWith {ι : Type} {spec : OracleSpec ι}
     {m : Type → Type} [Monad m] [LawfulMonad m]
     (impl : QueryImpl spec m) (s : Protocol) (path : Path s)
     (draw : (q : ChallengeNode plainSig s) → OracleComp spec (challengeSpec plainSig s q)) :

@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.FiatShamir.Compiler
-import ArkLib.Interactive.NonInteractive.Security
+import ArkLib.Interactive.FiatShamir.Soundness
 import VCVio.OracleComp.FinRatPMF
 
 /-! Execution tests for a protocol in which the prover's second message echoes the challenge
@@ -94,5 +94,23 @@ example : IsQueryBoundP adversary.nargProgram (fun q => q.isRight) 3 := by
 
 example : ¬ IsQueryBoundP adversary.nargProgram (fun q => q.isRight) 2 := by
   simp [AdaptiveProver.nargProgram, adversary, publicBit]
+
+-- The chooser sets the world bit. Verification must still see that bit after either translation.
+private def srAdversary : SRProver worldSpec Unit protocol (fun _ _ => Unit) := do
+  let spec := unifSpec + (worldSpec + keyedChallengeSpec Unit protocol)
+  let bit ← liftM (spec.query (.inr (.inl ())))
+  return ⟨(), ⟨bit, (), true, ()⟩, ()⟩
+
+run_cmd do
+  let original := (fun obs => obs.verdict) <$> experiment keyedWorld
+    (srGame reduction.verifier srAdversary)
+  let compiled := (fun z => z.2.2.2) <$> experiment (keyedWorld.prod (.fresh _))
+    (reduction.verifier.fiatShamir.adaptiveRun srAdversary.toNARG)
+  let roundTrip := (fun obs => obs.verdict) <$> experiment keyedWorld
+    (srGame reduction.verifier srAdversary.toNARG.toSR)
+  for game in [original, compiled, roundTrip] do
+    let law := simulateQ FinRatPMF.finRatImpl game
+    unless law.prob (some ()) == 1 / 2 && law.prob none == 1 / 2 do
+      throwError "the translated verifier should accept exactly when the challenge is true"
 
 end Interactive.Tests.FiatShamir

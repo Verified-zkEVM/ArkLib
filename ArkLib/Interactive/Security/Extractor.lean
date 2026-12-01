@@ -147,6 +147,14 @@ theorem ofFamily_marginal_iff {S Obs : Type} [MeasurableSpace S] [MeasurableSpac
 
 end ExtractionInterface
 
+/-- Mapping the result of a computation preserves its query log. -/
+theorem _root_.OracleComp.withQueryLog_map {κ A B : Type} {spec : OracleSpec κ} (f : A → B)
+    (p : OracleComp spec A) :
+    (f <$> p).withQueryLog = (fun z => (f z.1, z.2)) <$> p.withQueryLog := by
+  rw [map_eq_pure_bind, withQueryLog_bind]
+  simp only [withQueryLog_pure, LawfulMonad.pure_bind, Prod.map, id_eq, List.append_nil,
+    map_eq_pure_bind]
+
 /-- Log only the middle (world) slot of a program with leading coins and trailing challenges. -/
 def _root_.OracleComp.withWorldQueryLog {ι κ α : Type}
     {ambient : OracleSpec ι} {chal : OracleSpec κ}
