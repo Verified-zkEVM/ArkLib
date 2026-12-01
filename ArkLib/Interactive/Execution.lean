@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Security.PrivateCoins
 public import ArkLib.Interactive.Reduction
 public import VCVio.EvalDist.ProbabilityNotation
 public import VCVio.OracleComp.EvalDist
@@ -39,7 +40,7 @@ outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This
 
 * `Outcome`: the transcript, the prover's output and the verdict of a run.
 * `Verifier.run V stmt p`: the run of the verifier `V` against the prover `p`.
-* `Reduction.runOutcome R stmt wit`: the run against the honest prover `R.prover stmt wit`.
+* `Reduction.runOutcome R stmt wit` runs the honest prover with a leading private coin slot.
   `Reduction.run` keeps only the accepted results.
 * `FreshChallenges`, `FreshChallengesAt`: a query handler answers each challenge query with the
   distribution of a given draw, from every state. Security theorems that interpret the queries with
@@ -66,11 +67,78 @@ step before the sampler's.
 
 universe uA v
 
+namespace OracleSpec
+
+/-- The identity inclusion gives a verifier over the world spec its own queries. -/
+@[instance_reducible]
+def SubSpec.identity {ι : Type} (spec : OracleSpec ι) :
+    spec ⊂ₒ spec where
+  monadLift q := q
+  onQuery := id
+  onResponse _ := id
+  liftM_eq_lift := by rintro _ ⟨_, _⟩; rfl
+
+/-- The identity inclusion preserves the response to each query. -/
+theorem SubSpec.identity_lawful {ι : Type} (spec : OracleSpec ι) :
+    @LawfulSubSpec _ _ spec spec (SubSpec.identity spec) := by
+  let := SubSpec.identity spec
+  exact ⟨fun _ => Function.bijective_id⟩
+
+end OracleSpec
+
+namespace QueryImpl
+
+open OracleSpec OracleComp
+
+variable {ι κ ν : Type} {a : OracleSpec ι} {b : OracleSpec κ} {c : OracleSpec ν}
+
+/-- Reassociate three oracle slots while preserving each query and its response type. -/
+def reassocRight : QueryImpl ((a + b) + c) (OracleComp (a + (b + c))) where
+  toFun
+  | .inl (.inl q) => liftM ((a + (b + c)).query (.inl q))
+  | .inl (.inr q) => liftM ((a + (b + c)).query (.inr (.inl q)))
+  | .inr q => liftM ((a + (b + c)).query (.inr (.inr q)))
+
+/-- Reassociating the handlers with the slots preserves the interpreted computation. -/
+theorem simulateQ_reassocRight {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type}
+    (ha : QueryImpl a m) (hb : QueryImpl b m) (hc : QueryImpl c m)
+    (program : OracleComp ((a + b) + c) α) :
+    simulateQ (ha + (hb + hc)) (simulateQ reassocRight program) =
+      simulateQ ((ha + hb) + hc) program := by
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro ((q | q) | q)
+  · exact simulateQ_spec_query (ha + (hb + hc)) (.inl q)
+  · exact simulateQ_spec_query (ha + (hb + hc)) (.inr (.inl q))
+  · exact simulateQ_spec_query (ha + (hb + hc)) (.inr (.inr q))
+
+variable {ambient : OracleSpec ι} {chal : OracleSpec κ}
+
+/-- Apply a routing to the world queries of a stage, keeping its private coin queries. -/
+def routeWithCoins (routing : QueryImpl a (OracleComp b)) :
+    QueryImpl (unifSpec + a) (OracleComp (unifSpec + b)) :=
+  QueryImpl.ofLift unifSpec (OracleComp (unifSpec + b)) +
+    routing.liftTarget (OracleComp (unifSpec + b))
+
+/-- Route the prover's private coins and world queries to the first two slots. -/
+def proverWithCoins : QueryImpl (unifSpec + ambient)
+    (OracleComp (unifSpec + (ambient + chal))) :=
+  reassocRight.restrictLeft
+
+/-- Route challenge draws to the third slot. -/
+def challengeWithCoins : QueryImpl chal (OracleComp (unifSpec + (ambient + chal))) :=
+  reassocRight.restrictRight
+
+/-- Route a verifier's world queries to the second slot. -/
+def verifierWithCoins : QueryImpl ambient (OracleComp (unifSpec + (ambient + chal))) :=
+  proverWithCoins.restrictRight
+
+end QueryImpl
+
 namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-- The result of a run: the transcript `tr`, the prover's output `out : Out tr`, and the
 verifier's verdict, `some t` for an output statement `t : StmtOut tr.path` or `none` for
@@ -144,14 +212,49 @@ theorem Verifier.verdict_mem_support_run {ι : Type} {ambient : OracleSpec ι}
   obtain ⟨⟨tr, out, _⟩, -, verdict, hv, rfl⟩ := h
   simpa only [mem_support_liftComp_iff] using hv
 
+/-- Lift a verifier's decision into the world through its declared inclusion. -/
+def Verifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
+    {s : Protocol} {S : Type} {T : Path s → Type}
+    (V : Verifier verifierSpec s S T)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    Verifier ambient s S T :=
+  letI := embedding
+  ⟨fun stmt p view => OptionT.mk (liftComp (V.decide stmt p view).run ambient)⟩
+
+/-- The identity inclusion preserves the verifier. -/
+@[simp] theorem Verifier.liftWorld_self {ι : Type} {ambient : OracleSpec ι} {s : Protocol}
+    {S : Type} {T : Path s → Type} (V : Verifier ambient s S T) :
+    V.liftWorld (ambient := ambient) = V := by
+  cases V
+  unfold Verifier.liftWorld
+  congr
+  funext stmt p view
+  change liftComp _ ambient = _
+  exact liftComp_self _
+
+/-- Run a prover with private coins and embed the verifier's decision into the world.
+The run orders its slots as coins, world and challenges. -/
+def Verifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
+    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
+    (V : Verifier verifierSpec s S T) (stmt : S) (p : Prover plainSig (unifSpec + ambient) s Out)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) (Outcome plainSig s Out T) := do
+  let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
+    (sampler plainSig s QueryImpl.challengeWithCoins)
+  let verdict ← simulateQ QueryImpl.verifierWithCoins
+    ((V.liftWorld embedding).decide stmt (Transcript.path tr) (toPlainView s tr)).run
+  pure ⟨tr, out, verdict⟩
+
 /-- Run a reduction on the input statement `stmt` and witness `wit`: the verifier's run
 against the honest prover `R.prover stmt wit`. -/
 def Reduction.runOutcome {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {W : S → Type} {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
     (R : Reduction ambient s S W T Out) (stmt : S) (wit : W stmt) :
-    OracleComp (ambient + challengeSpec plainSig s) (Outcome plainSig s Out T) :=
-  R.verifier.run stmt (R.prover stmt wit)
+    OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) (Outcome plainSig s Out T) :=
+  R.verifier.runWithCoins stmt (R.prover stmt wit)
 
 /-- `Reduction.runOutcome` with rejection as failure of `OptionT`: an accepted run returns the
 transcript, the prover's output and the output statement. -/
@@ -159,7 +262,7 @@ def Reduction.run {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {W : S → Type} {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
     (R : Reduction ambient s S W T Out) (stmt : S) (wit : W stmt) :
-    OptionT (OracleComp (ambient + challengeSpec plainSig s))
+    OptionT (OracleComp (unifSpec + (ambient + challengeSpec plainSig s)))
       ((tr : Transcript plainSig s) × Out tr × T tr.path) :=
   OptionT.mk do
     let ⟨tr, out, verdict⟩ ← R.runOutcome stmt wit
@@ -289,5 +392,12 @@ theorem Verifier.onAccept_run_none {ι : Type} {ambient : OracleSpec ι}
   simp only [Verifier.run, Verifier.onAccept, map_eq_bind_pure_comp]
   refine bind_congr fun r => ?_
   simp
+
+/-- On an accepted statement the guarded private-coin run equals the original run. -/
+theorem Verifier.onAccept_runWithCoins_some {ι : Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Type} {U : Path s → Type} {Out : Transcript plainSig s → Type}
+    (V : Verifier ambient s T U) (t : T) (p : Prover plainSig (unifSpec + ambient) s Out) :
+    V.onAccept.runWithCoins (some t) p = V.runWithCoins t p := by
+  simp only [Verifier.runWithCoins, Verifier.liftWorld_self, Verifier.onAccept]
 
 end Interactive

@@ -90,8 +90,14 @@ example :
         (@StatefulOracle.fresh _ (challengeSpec oracleSig (Computable.protocol F 2 3))
           (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
         (liftComp ((Computable.verifier F 2 3 D₂ ambient).run x.1 x.2
-          (Computable.honestProver D₂ x.1 x.2)) _)]) (fun _ _ => evalDist_apply_univ_le_one _) 0 :=
-  Computable.perfectCompleteness D₂ ambient _
+          (Computable.honestProver D₂ x.1 x.2)) _)])
+      (fun _ _ => evalDist_apply_univ_le_one _) 0 := by
+  have hc := Computable.perfectCompleteness (deg := 2) (n := 3) D₂ ambient
+    ((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ (challengeSpec oracleSig (Computable.protocol F 2 3))
+        (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
+  simp only [OracleVerifier.runWithCoins_liftProver] at hc
+  exact hc
 
 /-- A supported run accepts a true output even before choosing any oracle distribution. -/
 example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Computable.Input F 2 3)

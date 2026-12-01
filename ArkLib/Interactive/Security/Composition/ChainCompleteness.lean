@@ -89,7 +89,8 @@ inductive StageChain.Provers :
       {rest : (p : Path s) → StageChain ambient (T p) (middle p)} {Win Wmid Wfin : Type}
       (rel : S × B.Data → Win → Prop)
       (prover : (stmt : S) → (data : B.Data) → Win →
-        OracleProver ambient s fun tr => (_ : OracleVerifier.Output T middle tr.path) × Wmid)
+        OracleProver (unifSpec + ambient) s fun tr =>
+        (_ : OracleVerifier.Output T middle tr.path) × Wmid)
       (ε : ℝ≥0∞) (next : (p : Path s) → Provers (rest p) Wmid Wfin) :
       Provers (.cons s V draw rest) Win Wfin
 
@@ -145,9 +146,9 @@ def readWitness : {S : Type} → {B : OracleBundle} → {c : StageChain ambient 
 witness that the stage hands over. This is the prover of `OracleReduction.append`. -/
 def prover : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} →
     {Win Wfin : Type} → (Ps : Provers c Win Wfin) →
-    (stmt : S) → (data : B.Data) → Win → OracleProver ambient c.protocol Ps.Out
+    (stmt : S) → (data : B.Data) → Win → OracleProver (unifSpec + ambient) c.protocol Ps.Out
   | _, _, _, _, _, .nil _, stmt, data, w =>
-    show OracleComp ambient _ from pure ⟨(stmt, data), w⟩
+    show OracleComp (unifSpec + ambient) _ from pure ⟨(stmt, data), w⟩
   | _, _, .cons _ _ _ rest, _, _, .cons _ P _ next, stmt, data, w =>
     Prover.append (s₂ := fun p => (rest p).protocol) (P stmt data w) fun tr mid =>
       pure (Strategy.mapOutput (fun tail => splitOut.ofAppend (fun p => (next p).Out) tr tail)
@@ -176,7 +177,8 @@ variable {S : Type} {B : OracleBundle} {s : OracleProtocol} {T : Path s → Type
 /-- The first stage of a chain as an oracle reduction: its prover and its verifier. -/
 abbrev stage (V : OracleVerifier ambient s S T B middle)
     (P : (stmt : S) → (data : B.Data) → Win →
-      OracleProver ambient s fun tr => (_ : OracleVerifier.Output T middle tr.path) × Wmid) :
+      OracleProver (unifSpec + ambient) s fun tr =>
+        (_ : OracleVerifier.Output T middle tr.path) × Wmid) :
     OracleReduction ambient s S B (fun _ => Win) T middle
       (fun tr => (_ : OracleVerifier.Output T middle tr.path) × Wmid) :=
   ⟨P, V⟩
@@ -185,7 +187,8 @@ abbrev stage (V : OracleVerifier ambient s S T B middle)
 reductions of the rest. -/
 theorem reduction_cons (rel : S × B.Data → Win → Prop)
     (P : (stmt : S) → (data : B.Data) → Win →
-      OracleProver ambient s fun tr => (_ : OracleVerifier.Output T middle tr.path) × Wmid)
+      OracleProver (unifSpec + ambient) s fun tr =>
+        (_ : OracleVerifier.Output T middle tr.path) × Wmid)
     (ε : ℝ≥0∞) (next : (p : Path s) → Provers (rest p) Wmid Wfin)
     (e : ∀ p, (rest p).Compatibility)
     (compatible : OracleVerifier.OutputCompatibility V fun p => (rest p).verifier (e p)) :
@@ -220,7 +223,8 @@ theorem error_cons {S : Type} {B : OracleBundle} {s : OracleProtocol} {T : Path 
     {rest : (p : Path s) → StageChain ambient (T p) (middle p)} {Win Wmid Wfin : Type}
     (rel : S × B.Data → Win → Prop)
     (P : (stmt : S) → (data : B.Data) → Win →
-      OracleProver ambient s fun tr => (_ : OracleVerifier.Output T middle tr.path) × Wmid)
+      OracleProver (unifSpec + ambient) s fun tr =>
+        (_ : OracleVerifier.Output T middle tr.path) × Wmid)
     (ε : ℝ≥0∞) (next : (p : Path s) → Provers (rest p) Wmid Wfin) :
     (Provers.cons (V := V) (draw := draw) rel P ε next).error = ε + ⨆ p, (next p).error := by
   rw [error]
@@ -234,7 +238,8 @@ theorem complete_cons (impl : QueryImpl ambient (StateT σ ProbComp)) {S : Type}
     {rest : (p : Path s) → StageChain ambient (T p) (middle p)} {Win Wmid Wfin : Type}
     (rel : S × B.Data → Win → Prop)
     (P : (stmt : S) → (data : B.Data) → Win →
-      OracleProver ambient s fun tr => (_ : OracleVerifier.Output T middle tr.path) × Wmid)
+      OracleProver (unifSpec + ambient) s fun tr =>
+        (_ : OracleVerifier.Output T middle tr.path) × Wmid)
     (ε : ℝ≥0∞) (next : (p : Path s) → Provers (rest p) Wmid Wfin)
     (hstage : ∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp),
       (stage V P).completeness
@@ -259,11 +264,11 @@ def Reorders (impl : QueryImpl ambient (StateT σ ProbComp)) :
         (challengeSpec oracleSig (s.append fun p => (rest p).protocol)) ProbComp)
       (stmt : _) (w : Win), rel stmt w →
       experiment ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges))
-          (liftComp (((stage V P).append (fun p => (next p).reduction (e.1 p)) e.2).runOutcome
-            stmt.1 stmt.2 w) _) =ᵈ
+          (((stage V P).append (fun p => (next p).reduction (e.1 p)) e.2).runOutcome
+            stmt.1 stmt.2 w) =ᵈ
         experiment ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges))
-          (liftComp ((stage V P).appendBoundaryRun (fun p => (next p).reduction (e.1 p))
-            stmt.1 stmt.2 w) _)) ∧
+          ((stage V P).appendBoundaryRun (fun p => (next p).reduction (e.1 p))
+            stmt.1 stmt.2 w)) ∧
     ∀ p, (next p).Reorders impl (e.1 p)
 
 /-- The chain of no stages runs to one outcome: the verifier accepts the input claim and the
@@ -272,10 +277,11 @@ theorem nil_runOutcome {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.Da
     (stmt : S) (data : B.Data) (w : W) :
     ((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt data w =
       pure ⟨⟨⟩, ⟨(stmt, data), w⟩, some (stmt, data)⟩ := by
-  rw [OracleReduction.runOutcome, OracleVerifier.run_eq]
+  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideWith]
   simp only [TwoParty.Lens.run, Prover.simulate, reduction, prover, StageChain.protocol]
   erw [Interaction.TwoParty.Lens.runWith_pure (m := OracleComp
-    (ambient + challengeSpec oracleSig (StageChain.nil (ambient := ambient) (S := S) B).protocol))]
+    (unifSpec + (ambient + challengeSpec oracleSig
+      (StageChain.nil (ambient := ambient) (S := S) B).protocol)))]
   rfl
 
 /-- The chain of no stages is complete with error `0`: it accepts its input claim, and the prover
@@ -293,9 +299,8 @@ theorem nil_completeness {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.
       (StageChain.nil (ambient := ambient) (S := S) B).outputs)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   change 1 - 0 ≤ 𝒟[experiment oracle
-    (liftComp
-      (((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt.1 stmt.2 w) _)] _
-  rw [nil_runOutcome rel stmt.1 stmt.2 w, liftComp_pure]
+    (((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt.1 stmt.2 w)] _
+  rw [nil_runOutcome rel stmt.1 stmt.2 w]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs

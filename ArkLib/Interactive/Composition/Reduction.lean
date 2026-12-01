@@ -209,25 +209,26 @@ theorem Reduction.append_runOutcome
     (R₁ : Reduction ambient s₁ S W T (fun tr => (t : T tr.path) × W₂ tr.path t))
     (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (T p) (W₂ p) (U p) (Out p))
     (stmt : S) (w : W stmt) :
-    let full := ambient + challengeSpec plainSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
+    let full := unifSpec + (ambient + challengeSpec plainSig (s₁.append s₂))
+    let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
     let draw : (c : ChallengeNode plainSig (s₁.append s₂)) →
         OracleComp full (challengeSpec plainSig (s₁.append s₂) c) :=
-      fun c => liftM (full.query (.inr c))
+      QueryImpl.challengeWithCoins
     (R₁.append R₂).runOutcome stmt w = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (R₁.prover stmt w))
         (sampler plainSig s₁ (prefixDraw plainSig s₁ s₂ draw))
       let r ← Interaction.TwoParty.Lens.run _
         (Prover.simulate toFull ((R₂ (Transcript.path o.1)).prover o.2.1.1 o.2.1.2))
         (sampler plainSig _ (suffixDraw plainSig s₁ s₂ draw (Transcript.path o.1)))
-      let mid ← liftComp (R₁.verifier.decide stmt (Transcript.path o.1)
-        (toPlainView s₁ o.1)).run full
-      let v ← liftComp ((R₂ (Transcript.path o.1)).verifier.onAccept.decide mid
-        (Transcript.path r.1) (toPlainView _ r.1)).run full
+      let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decide stmt (Transcript.path o.1)
+        (toPlainView s₁ o.1)).run
+      let v ← simulateQ QueryImpl.verifierWithCoins
+        ((R₂ (Transcript.path o.1)).verifier.onAccept.decide mid
+        (Transcript.path r.1) (toPlainView _ r.1)).run
       pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map (sigmaCast U (Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw
-  simp only [Reduction.runOutcome, Verifier.run, Reduction.append]
+  simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self, Reduction.append]
   rw [plainSampler_append_eq]
   rw [Prover.simulate_append]
   rw [run_appendSampler, bind_assoc]
@@ -241,7 +242,7 @@ theorem Reduction.append_runOutcome
   rcases r with ⟨tr₂, out, ⟨⟩⟩
   dsimp only
   rw [Verifier.append_decide_run_append]
-  simp only [OptionT.run_bind, Verifier.onAccept, Option.elimM, liftComp_bind, bind_assoc,
+  simp only [OptionT.run_bind, Verifier.onAccept, Option.elimM, simulateQ_bind, bind_assoc,
     map_eq_bind_pure_comp]
   refine bind_congr fun mid => ?_
   cases mid <;> simp
@@ -267,32 +268,40 @@ def OracleVerifier.decideOnAccept (V : OracleVerifier ambient s S T inputs outpu
   | none => pure none
   | some c => Option.map (fun t => (t, V.outputOn c.1 c.2 tr)) <$> V.decideOn c.1 c.2 tr
 
-/-- Run a prover against an oracle verifier on an optional input claim: the interaction, then
-`OracleVerifier.decideOnAccept`. On `some c` this is `V.run c.1 c.2`
-(`OracleVerifier.runOnAccept_some`). On `none` the prover still interacts and the run rejects.
-This is the oracle form of `Verifier.onAccept`. -/
+/-- The private-coin runner answers bundle queries from the path data before routing the
+decision's remaining queries to the world. -/
+theorem OracleVerifier.runWithCoins_eq_decideWith (V : OracleVerifier ambient s S T inputs outputs)
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    V.runWithCoins stmt data prover = (do
+      let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
+        (prover.simulate QueryImpl.proverWithCoins)
+        (sampler oracleSig s QueryImpl.challengeWithCoins)
+      let verdict ← simulateQ QueryImpl.verifierWithCoins (V.decideOn stmt data tr)
+      pure ⟨tr, out, verdict.map fun t => (t, V.outputOn stmt data tr)⟩) := by
+  rw [OracleVerifier.runWithCoins_eq V stmt data prover (OracleSpec.SubSpec.identity ambient),
+    OracleVerifier.liftWorld_self]
+  simp only [OracleVerifier.decideOn, OracleVerifier.simulateQ_decideWith, OracleVerifier.outputOn]
+
+/-- Run the suffix interaction after either prefix verdict. On acceptance the suffix verifier
+decides on the intermediate claim. On rejection the suffix verdict is also rejection. -/
 def OracleVerifier.runOnAccept (V : OracleVerifier ambient s S T inputs outputs)
-    (claim : Option (S × inputs.Data)) (prover : Prover oracleSig ambient s Out) :
-    OracleComp (ambient + challengeSpec oracleSig s)
+    (claim : Option (S × inputs.Data)) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    OracleComp (unifSpec + (ambient + challengeSpec oracleSig s))
       (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
-    (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩)
-    (sampler oracleSig s fun c => liftM ((ambient + challengeSpec oracleSig s).query (.inr c)))
-  let verdict ← simulateQ
-    (⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩ :
-      QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
-    (V.decideOnAccept claim tr)
+    (prover.simulate QueryImpl.proverWithCoins)
+        (sampler oracleSig s QueryImpl.challengeWithCoins)
+  let verdict ← simulateQ QueryImpl.verifierWithCoins (V.decideOnAccept claim tr)
   pure ⟨tr, out, verdict⟩
 
-/-- On an accepted claim, `OracleVerifier.runOnAccept` is the run from that claim. -/
+/-- On an accepted claim the suffix runs with its private coins. -/
 theorem OracleVerifier.runOnAccept_some (V : OracleVerifier ambient s S T inputs outputs)
-    (c : S × inputs.Data) (prover : Prover oracleSig ambient s Out) :
-    V.runOnAccept (some c) prover = V.run c.1 c.2 prover := by
-  rw [OracleVerifier.run_eq_decideWith, OracleVerifier.runOnAccept]
+    (c : S × inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    V.runOnAccept (some c) prover = V.runWithCoins c.1 c.2 prover := by
+  rw [OracleVerifier.runWithCoins_eq_decideWith, OracleVerifier.runOnAccept]
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
-  simp only [OracleVerifier.decideOnAccept, OracleVerifier.decideOn, OracleVerifier.outputOn,
-    simulateQ_map, bind_map_left]
+  simp only [OracleVerifier.decideOnAccept, simulateQ_map, bind_map_left]
 
 end onAccept
 
@@ -383,11 +392,11 @@ theorem OracleReduction.append_runOutcome
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun p => (R₂ p).verifier)
     (stmt : S) (data : inputs.Data) (w : W (stmt, data)) :
-    let full := ambient + challengeSpec oracleSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
+    let full := unifSpec + (ambient + challengeSpec oracleSig (s₁.append s₂))
+    let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
     let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
         OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
-      fun c => liftM (full.query (.inr c))
+      QueryImpl.challengeWithCoins
     (R₁.append R₂ compatible).runOutcome stmt data w = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (R₁.prover stmt data w))
         (sampler oracleSig s₁ (prefixDraw oracleSig s₁ s₂ draw))
@@ -395,14 +404,15 @@ theorem OracleReduction.append_runOutcome
         (Prover.simulate toFull
           ((R₂ (Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
         (sampler oracleSig _ (suffixDraw oracleSig s₁ s₂ draw (Transcript.path o.1)))
-      let v ← simulateQ toFull (OracleVerifier.appendDecideOn R₁.verifier
+      let v ← simulateQ QueryImpl.verifierWithCoins (OracleVerifier.appendDecideOn R₁.verifier
         (fun p => (R₂ p).verifier) stmt data o.1 r.1)
       pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map fun u => (sigmaCast U (Transcript.paths_eq_split_append o.1 r.1) u,
           (R₁.verifier.append (fun p => (R₂ p).verifier) compatible).outputOn stmt data
             (Transcript.append s₁ s₂ o.1 r.1))⟩) := by
   intro full toFull draw
-  simp only [OracleReduction.runOutcome, OracleVerifier.run_eq_decideWith, OracleReduction.append]
+  simp only [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideWith,
+    OracleReduction.append]
   rw [sampler_append_eq]
   rw [Prover.simulate_append]
   rw [run_appendSampler, bind_assoc]
@@ -417,7 +427,6 @@ theorem OracleReduction.append_runOutcome
   dsimp only
   have hd := OracleVerifier.append_decideOn_append R₁.verifier (fun p => (R₂ p).verifier)
     compatible stmt data tr₁ tr₂
-  simp only [OracleVerifier.decideOn] at hd
   rw [hd, simulateQ_map, map_eq_bind_pure_comp, bind_assoc]
   simp only [OracleVerifier.outputOn, Function.comp_apply, LawfulMonad.pure_bind, Option.map_map]
   rfl
@@ -435,11 +444,11 @@ theorem OracleReduction.append_runOutcome_eq_onAccept
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun p => (R₂ p).verifier)
     (stmt : S) (data : inputs.Data) (w : W (stmt, data)) :
-    let full := ambient + challengeSpec oracleSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
+    let full := unifSpec + (ambient + challengeSpec oracleSig (s₁.append s₂))
+    let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
     let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
         OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
-      fun c => liftM (full.query (.inr c))
+      QueryImpl.challengeWithCoins
     (R₁.append R₂ compatible).runOutcome stmt data w = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (R₁.prover stmt data w))
         (sampler oracleSig s₁ (prefixDraw oracleSig s₁ s₂ draw))
@@ -447,8 +456,9 @@ theorem OracleReduction.append_runOutcome_eq_onAccept
         (Prover.simulate toFull
           ((R₂ (Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
         (sampler oracleSig _ (suffixDraw oracleSig s₁ s₂ draw (Transcript.path o.1)))
-      let mid ← simulateQ toFull (R₁.verifier.decideOn stmt data o.1)
-      let v ← simulateQ toFull ((R₂ (Transcript.path o.1)).verifier.decideOnAccept
+      let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decideOn stmt data o.1)
+      let v ← simulateQ QueryImpl.verifierWithCoins
+        ((R₂ (Transcript.path o.1)).verifier.decideOnAccept
         (mid.map fun t => (t, R₁.verifier.outputOn stmt data o.1)) r.1)
       pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map (sigmaCast (fun p q => OracleVerifier.Output (U p) (outputs p) q)

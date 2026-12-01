@@ -164,6 +164,29 @@ theorem experiment_reassocRight (world : StatefulOracle spec)
   rw [experiment, StatefulOracle.runStage_reassocRight]
   rfl
 
+/-- If both oracle handlers are stateless, an experiment interprets all three slots directly
+after sampling the initial state. -/
+theorem experiment_stateless_withCoins {σ : Type} (init : ProbComp σ)
+    (g : QueryImpl spec ProbComp) (ch : QueryImpl other ProbComp)
+    (x : OracleComp (unifSpec + (spec + other)) α) :
+    experiment ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless ch)) x =
+      (init >>= fun _ => simulateQ (QueryImpl.id' unifSpec + (g + ch)) x) := by
+  let impl := QueryImpl.id' unifSpec + (g + ch)
+  let world := (StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless ch)
+  have heq : world.runStage x = simulateQ (impl.liftTarget (StateT (σ × PUnit) ProbComp)) x := by
+    unfold StatefulOracle.runStage
+    congr 1
+    ext q state
+    rcases state with ⟨st, ⟨⟩⟩
+    rcases q with q | q | q
+    · rfl
+    all_goals simp [world, impl, StatefulOracle.prod, StatefulOracle.ofStateless,
+      QueryImpl.parallelStateT, QueryImpl.liftTarget, Functor.map_map]
+    all_goals rfl
+  change world.runGame (world.runStage x) = _
+  rw [heq, simulateQ_liftTarget]
+  simp [StatefulOracle.runGame, world, impl, StatefulOracle.prod, StatefulOracle.ofStateless]
+
 end stages
 
 /-! ## Routing standalone queries into an appended protocol -/
@@ -260,6 +283,83 @@ theorem runStage_suffixQueries (world : StatefulOracle ambient)
   exact QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => by
     simpa only [StatefulOracle.runStage_liftComp] using simulateQ_suffixQueries world ch p q)
     program
+
+/-- Route private coins and world queries unchanged and use `draw` for each stage challenge. -/
+def stageQueries {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) :
+    QueryImpl (unifSpec + (ambient + ch)) (OracleComp (unifSpec + (ambient + full))) :=
+  QueryImpl.ofLift unifSpec (OracleComp (unifSpec + (ambient + full))) +
+    (QueryImpl.verifierWithCoins (ambient := ambient) (chal := full) + draw)
+
+/-- Routing a stage preserves the two interfaces accessible to the prover. -/
+theorem stageQueries_prover {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) :
+    (⟨fun q => simulateQ (stageQueries draw) (QueryImpl.proverWithCoins q)⟩ :
+      QueryImpl (unifSpec + ambient) _) = QueryImpl.proverWithCoins := by
+  ext q
+  rcases q with q | q
+  · exact simulateQ_spec_query (stageQueries draw) (.inl q)
+  · exact simulateQ_spec_query (stageQueries draw) (.inr (.inl q))
+
+/-- Routing a stage uses its prescribed challenge handler. -/
+theorem stageQueries_challenge {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) (c : κ) :
+    simulateQ (stageQueries draw) (QueryImpl.challengeWithCoins c) = draw c :=
+  simulateQ_spec_query (stageQueries draw) (.inr (.inr c))
+
+/-- A verifier's world queries are independent of the challenge routing. -/
+theorem stageQueries_verifier {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) (x : OracleComp ambient α) :
+    simulateQ (stageQueries draw) (simulateQ QueryImpl.verifierWithCoins x) =
+      simulateQ QueryImpl.verifierWithCoins x :=
+  QueryImpl.simulateQ_simulateQ_eq_of_apply
+    (fun q => simulateQ_spec_query (stageQueries draw) (.inr (.inl q))) x
+
+/-- Run the prefix with private coins and the restricted challenge draws. -/
+theorem runStage_prefixWithCoins (world : StatefulOracle ambient)
+    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
+    (program : OracleComp (unifSpec + (ambient + challengeSpec l s₁)) α) :
+    (world.prod (.ofStateless ch)).runStage
+        (simulateQ (stageQueries ⟨prefixDraw l s₁ s₂ QueryImpl.challengeWithCoins⟩) program) =
+      (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).runStage program := by
+  unfold StatefulOracle.runStage
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro (coin | worldQuery | c)
+  · exact simulateQ_spec_query (spec := unifSpec + (ambient + challengeSpec l (s₁.append s₂)))
+      _ (.inl coin)
+  · exact simulateQ_spec_query (spec := unifSpec + (ambient + challengeSpec l (s₁.append s₂)))
+      _ (.inr (.inl worldQuery))
+  · have h := simulateQ_prefixQueries (l := l) (s₁ := s₁) (s₂ := s₂) world ch (.inr c)
+    change (world.prod (.ofStateless ch)).runStage
+      (prefixDraw l s₁ s₂ QueryImpl.challengeWithCoins c) = _
+    refine Eq.trans ?_ h
+    apply congrArg (world.prod (.ofStateless ch)).runStage
+    exact prefixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+      (fun x => liftComp x (unifSpec + (ambient + challengeSpec l (s₁.append s₂)))) s₁ s₂
+      (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight c
+
+/-- Run the suffix with private coins and the restricted challenge draws. -/
+theorem runStage_suffixWithCoins (world : StatefulOracle ambient)
+    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
+    (program : OracleComp (unifSpec + (ambient + challengeSpec l (s₂ p))) α) :
+    (world.prod (.ofStateless ch)).runStage
+        (simulateQ (stageQueries ⟨suffixDraw l s₁ s₂ QueryImpl.challengeWithCoins p⟩) program) =
+      (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).runStage program := by
+  unfold StatefulOracle.runStage
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro (coin | worldQuery | c)
+  · exact simulateQ_spec_query (spec := unifSpec + (ambient + challengeSpec l (s₁.append s₂)))
+      _ (.inl coin)
+  · exact simulateQ_spec_query (spec := unifSpec + (ambient + challengeSpec l (s₁.append s₂)))
+      _ (.inr (.inl worldQuery))
+  · have h := simulateQ_suffixQueries (l := l) (s₁ := s₁) (s₂ := s₂) world ch p (.inr c)
+    change (world.prod (.ofStateless ch)).runStage
+      (suffixDraw l s₁ s₂ QueryImpl.challengeWithCoins p c) = _
+    refine Eq.trans ?_ h
+    apply congrArg (world.prod (.ofStateless ch)).runStage
+    exact suffixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+      (fun x => liftComp x (unifSpec + (ambient + challengeSpec l (s₁.append s₂)))) s₁ s₂
+      (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight p c
 
 /-- Sending ambient queries to the left summand is `liftComp`. This is `liftComp_def` with the
 lift written as a query to the left summand, the form that unfolding `prefixQueries` and

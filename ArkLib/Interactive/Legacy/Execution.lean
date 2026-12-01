@@ -588,6 +588,14 @@ theorem experiment_verifier_run_evalDistEq (world : StatefulOracle oSpec)
   exact experiment_prod_ofStateless_evalDistEq world chImpl chImpl
     ((distEqFrom_observeWith world.impl chImpl V stmt p).map f)
 
+/-- The embedded prover uses only the legacy oracle slot. Its run lifts the legacy-tree
+verifier's execution into the interface with private coins. -/
+theorem embedReduction_runOutcome (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (stmt : StmtIn) (wit : WitIn) :
+    (embedReduction R).runOutcome stmt wit =
+      liftComp ((embedVerifier R.verifier).run stmt (embedProver R.prover stmt wit)) _ :=
+  Verifier.runWithCoins_liftProver _ _ _
+
 /-- **Execution correspondence in distribution.** The finalized interaction-layer execution of
 the embedded reduction, with challenges drawn by the reindexed legacy challenge implementation,
 has the distribution of the legacy execution. -/
@@ -596,9 +604,9 @@ theorem experiment_finalize_runOutcome_evalDistEq (world : StatefulOracle oSpec)
     (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn)
     (wit : WitIn) :
     experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
-        (liftComp (finalize <$> (embedReduction R).runOutcome stmt wit) _) =ᵈ
+        (finalize <$> (embedReduction R).runOutcome stmt wit) =ᵈ
       experiment (world.prod (.ofStateless chImpl)) (liftComp (R.run stmt wit).run _) := by
-  rw [← finalize_observeWith_counterpartFirst]
+  rw [embedReduction_runOutcome, ← liftComp_map, ← finalize_observeWith_counterpartFirst]
   exact experiment_verifier_run_evalDistEq world chImpl _ stmt _ finalize
 
 /-- **Execution correspondence as measures.** For every measurable structure on the legacy
@@ -611,7 +619,7 @@ theorem evalDist_experiment_finalize_runOutcome
     (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn)
     (wit : WitIn) :
     𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
-        (liftComp (finalize <$> (embedReduction R).runOutcome stmt wit) _)] =
+        (finalize <$> (embedReduction R).runOutcome stmt wit)] =
       𝒟[experiment (world.prod (.ofStateless chImpl)) (liftComp (R.run stmt wit).run _)] :=
   (experiment_finalize_runOutcome_evalDistEq world chImpl R stmt wit).evalDist_eq
 
@@ -712,10 +720,13 @@ theorem observeWith_focalFirst_eq (P : _root_.Prover oSpec StmtIn WitIn StmtOut 
 are pure, reindexing the challenges of the finalized interaction-layer execution gives the
 legacy execution. -/
 theorem simulateQ_finalize_runOutcome (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (coins : QueryImpl unifSpec (OracleComp (oSpec + [pSpec.Challenge]ₒ)))
     (hP : PureChallengeSlots R.prover) (stmt : StmtIn) (wit : WitIn) :
-    simulateQ (challengeReindex oSpec pSpec) (finalize <$> (embedReduction R).runOutcome stmt wit) =
+    simulateQ (coins + challengeReindex oSpec pSpec)
+        (finalize <$> (embedReduction R).runOutcome stmt wit) =
       (R.run stmt wit).run := by
-  rw [simulateQ_map, Interactive.Reduction.runOutcome, simulateQ_verifier_run, ←
+  rw [embedReduction_runOutcome, ← liftComp_map, QueryImpl.simulateQ_add_liftComp_right,
+    simulateQ_map, simulateQ_verifier_run, ←
     finalize_observeWith_counterpartFirst]
   exact congrArg _ (observeWith_focalFirst_eq R.prover hP _ stmt wit)
 

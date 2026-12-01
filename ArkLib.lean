@@ -863,6 +863,7 @@ public import ArkLib.Interactive.Security.Extractor
 public import ArkLib.Interactive.Security.FreshChallenges
 public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.Security.KnowledgeSoundness
+public import ArkLib.Interactive.Security.LegacyZeroKnowledge
 public import ArkLib.Interactive.Security.Model
 public import ArkLib.Interactive.Security.OutcomeCache
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
@@ -874,6 +875,7 @@ public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.StateRestoration.Budget
 public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.StateRestoration.KnowledgeSoundness
+public import ArkLib.Interactive.Security.ZeroKnowledge
 public import ArkLib.Interactive.Signature
 public import ArkLib.Interactive.StageChain
 public import ArkLib.Interactive.StageChain.Composed

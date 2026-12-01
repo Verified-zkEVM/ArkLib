@@ -195,10 +195,11 @@ theorem oracleCompleteness_iff (world : StatefulOracle oSpec)
         (fun stmt wit => 𝒟[experiment
           (world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-          (liftComp ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
-            (embedOracleProver R.prover stmt.1 stmt.2 wit)) _)])
+          ((embedOracleVerifier R.verifier).runWithCoins stmt.1 stmt.2
+            (embedOracleProver R.prover stmt.1 stmt.2 wit).withCoins)])
         (fun _ _ => evalDist_apply_univ_le_one _) ε ↔
       R.completeness world.init world.impl relIn relOut ε := by
+  simp only [Interactive.OracleVerifier.runWithCoins_liftProver]
   refine Iff.trans ?_ (completeness_iff world R.toReduction relIn relOut ε)
   let : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
@@ -227,10 +228,13 @@ theorem oracleCompleteness_iff (world : StatefulOracle oSpec)
   constructor
   · rintro ⟨-, h⟩
     refine ⟨MeasurableSpace.measurableSet_top, fun stmt wit hrel => ?_⟩
-    exact (h stmt wit hrel).trans_eq (hout stmt wit)
+    apply (h stmt wit hrel).trans_eq
+    simpa only [embedReduction_runOutcome, _root_.OracleReduction.toReduction] using hout stmt wit
   · rintro ⟨-, h⟩
     refine ⟨MeasurableSpace.measurableSet_top, fun stmt wit hrel => ?_⟩
-    exact (h stmt wit hrel).trans_eq (hout stmt wit).symm
+    apply (h stmt wit hrel).trans_eq
+    simpa only [embedReduction_runOutcome, _root_.OracleReduction.toReduction] using
+      (hout stmt wit).symm
 
 end Completeness
 
@@ -273,7 +277,7 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (world :
       (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) p
     have hrun := prEvent_legacy_run world.withCoins ch ⟨P, V'⟩ stmt witIn
       (fun r => r.2 ∈ langOut)
-    rw [experiment_prod_ofStateless] at hrun
+    rw [experiment_prod_ofStateless, embedReduction_runOutcome] at hrun
     refine le_of_eq_of_le hrun ?_
     refine le_of_eq_of_le ?_ h'
     refine Eq.trans ?_ (evalDist_experiment_embedOracleVerifier_runWithCoins

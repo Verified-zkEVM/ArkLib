@@ -190,11 +190,13 @@ def Reduction.appendBoundaryRun
     (R₁ : Reduction ambient s₁ S W T (fun tr => (t : T tr.path) × W₂ tr.path t))
     (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (T p) (W₂ p) (U p) (Out p))
     (stmt : S) (w : W stmt) :
-    OracleComp (ambient + challengeSpec plainSig (s₁.append s₂))
+    OracleComp (unifSpec + (ambient + challengeSpec plainSig (s₁.append s₂)))
       (Outcome plainSig (s₁.append s₂) (splitOut Out) (splitFamily U)) := do
-  let o ← simulateQ (prefixQueries plainSig s₁ s₂) (R₁.runOutcome stmt w)
-  let r ← simulateQ (suffixQueries plainSig s₁ s₂ (Transcript.path o.1))
-    ((R₂ (Transcript.path o.1)).verifier.onAccept.run o.2.2
+  let o ← simulateQ (stageQueries ⟨prefixDraw plainSig s₁ s₂ QueryImpl.challengeWithCoins⟩)
+    (R₁.runOutcome stmt w)
+  let r ← simulateQ
+    (stageQueries ⟨suffixDraw plainSig s₁ s₂ QueryImpl.challengeWithCoins (Transcript.path o.1)⟩)
+    ((R₂ (Transcript.path o.1)).verifier.onAccept.runWithCoins o.2.2
       ((R₂ (Transcript.path o.1)).prover o.2.1.1 o.2.1.2))
   pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
     r.2.2.map (sigmaCast U (Transcript.paths_eq_split_append o.1 r.1))⟩
@@ -205,46 +207,31 @@ theorem Reduction.appendBoundaryRun_eq
     (R₁ : Reduction ambient s₁ S W T (fun tr => (t : T tr.path) × W₂ tr.path t))
     (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (T p) (W₂ p) (U p) (Out p))
     (stmt : S) (w : W stmt) :
-    let full := ambient + challengeSpec plainSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
+    let full := unifSpec + (ambient + challengeSpec plainSig (s₁.append s₂))
+    let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
     let draw : (c : ChallengeNode plainSig (s₁.append s₂)) →
         OracleComp full (challengeSpec plainSig (s₁.append s₂) c) :=
-      fun c => liftM (full.query (.inr c))
+      QueryImpl.challengeWithCoins
     R₁.appendBoundaryRun R₂ stmt w = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (R₁.prover stmt w))
         (sampler plainSig s₁ (prefixDraw plainSig s₁ s₂ draw))
-      let mid ← liftComp (R₁.verifier.decide stmt (Transcript.path o.1)
-        (toPlainView s₁ o.1)).run full
+      let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decide stmt (Transcript.path o.1)
+        (toPlainView s₁ o.1)).run
       let r ← Interaction.TwoParty.Lens.run _
         (Prover.simulate toFull ((R₂ (Transcript.path o.1)).prover o.2.1.1 o.2.1.2))
         (sampler plainSig _ (suffixDraw plainSig s₁ s₂ draw (Transcript.path o.1)))
-      let v ← liftComp ((R₂ (Transcript.path o.1)).verifier.onAccept.decide mid
-        (Transcript.path r.1) (toPlainView _ r.1)).run full
+      let v ← simulateQ QueryImpl.verifierWithCoins
+        ((R₂ (Transcript.path o.1)).verifier.onAccept.decide mid
+        (Transcript.path r.1) (toPlainView _ r.1)).run
       pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map (sigmaCast U (Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw
-  have routeAmbient (t : Protocol) :
-      QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainSig t)) =
-        ⟨fun q => liftM ((ambient + challengeSpec plainSig t).query (.inl q))⟩ := rfl
-  have routeChallenge (t : Protocol) :
-      QueryImpl.ofLift (challengeSpec plainSig t)
-          (OracleComp (ambient + challengeSpec plainSig t)) =
-        ⟨fun c => liftM ((ambient + challengeSpec plainSig t).query (.inr c))⟩ := rfl
-  simp only [Reduction.appendBoundaryRun, Reduction.runOutcome, Verifier.run, routeAmbient,
-    routeChallenge, simulateQ_bind, simulateQ_pure, bind_assoc]
-  unfold prefixQueries suffixQueries QueryImpl.restrictLeft QueryImpl.restrictRight
-  simp only [QueryImpl.id'_apply]
-  rw [simulateQ_run_simulate_sampler]
-  simp only [simulateQ_spec_query, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-    QueryImpl.simulateQ_add_liftComp_left]
-  refine bind_congr fun o => ?_
-  refine bind_congr fun mid => ?_
-  rw [LawfulMonad.pure_bind]
-  rw [simulateQ_run_simulate_sampler]
-  simp only [simulateQ_spec_query, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-  refine bind_congr fun r => ?_
-  refine bind_congr fun v => ?_
-  rw [LawfulMonad.pure_bind]
+  simp only [Reduction.appendBoundaryRun, Reduction.runOutcome, Verifier.runWithCoins,
+    Verifier.liftWorld_self,
+    simulateQ_bind, simulateQ_pure, bind_assoc, simulateQ_run_simulate_sampler,
+    stageQueries_prover, stageQueries_challenge, stageQueries_verifier,
+    LawfulMonad.pure_bind]
+  rfl
 
 /-- A prefix decision without ambient queries may be taken at the boundary: the two runs are
 equal. -/
@@ -257,7 +244,7 @@ theorem Reduction.appendBoundaryRun_eq_of_pure
   rw [Reduction.append_runOutcome, Reduction.appendBoundaryRun_eq]
   refine bind_congr fun o => ?_
   obtain ⟨r, hr⟩ := hpure (Transcript.path o.1) (toPlainView s₁ o.1)
-  rw [hr, liftComp_pure]
+  rw [hr, simulateQ_pure]
   rw [LawfulMonad.pure_bind]
   refine bind_congr fun x => ?_
   rw [LawfulMonad.pure_bind]
@@ -271,27 +258,14 @@ theorem Reduction.appendBoundaryRun_evalDistEq_of_stateless
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp) :
     experiment ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges))
-        (liftComp ((R₁.append R₂).runOutcome stmt w) _) =ᵈ
+        ((R₁.append R₂).runOutcome stmt w) =ᵈ
       experiment ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges))
-        (liftComp (R₁.appendBoundaryRun R₂ stmt w) _) := by
+        (R₁.appendBoundaryRun R₂ stmt w) := by
   rw [Reduction.append_runOutcome, Reduction.appendBoundaryRun_eq]
-  rw [experiment_prod_ofStateless, experiment_prod_ofStateless]
-  refine EvalDistEq.bind (EvalDistEq.refl _) fun _ => ?_
-  conv_lhs => rw [OracleComp.run'_simulateQ_bind]
-  conv_rhs => rw [OracleComp.run'_simulateQ_bind]
-  refine EvalDistEq.bind (EvalDistEq.refl _) fun b => ?_
-  simp only [simulateQ_bind, QueryImpl.addLift_def,
-    QueryImpl.simulateQ_add_liftComp_left, QueryImpl.liftTarget_self, simulateQ_liftTarget]
-  have hswap : ∀ {α β γ : Type} (Y : StateT σ ProbComp β) (A : ProbComp α)
-      (Z : β → α → StateT σ ProbComp γ) (state : σ),
-      (Y >>= fun r => (liftM A : StateT σ ProbComp α) >>= fun a => Z r a).run' state =ᵈ
-        ((liftM A : StateT σ ProbComp α) >>= fun a => Y >>= fun r => Z r a).run' state := by
-    intro α β γ Y A Z state
-    simp only [StateT.run'_eq, StateT.run_bind, liftM, monadLift, MonadLift.monadLift,
-      StateT.run_lift, bind_assoc]
-    exact (EvalDistEq.bind_bind_swap (Y.run state) A
-      (fun p a => (Z p.1 a).run p.2)).map Prod.fst
-  exact hswap _ _ _ _
+  simp only [experiment_stateless_withCoins, simulateQ_bind]
+  refine EvalDistEq.bind (.refl _) fun _ => ?_
+  refine EvalDistEq.bind (.refl _) fun _ => ?_
+  exact EvalDistEq.bind_bind_swap _ _ _
 
 end boundary
 
@@ -334,9 +308,9 @@ theorem Reduction.append_completeness
     (witness₂ : ∀ p t, (mid p).Witness t → W₂ p t) {ε₁ ε₂ : ℝ≥0∞}
     (hreorder : ∀ stmt w, input.rel stmt w →
       experiment (world.prod (.ofStateless challenges))
-        (liftComp ((R₁.append R₂).runOutcome stmt (witness stmt w)) _) =ᵈ
+        ((R₁.append R₂).runOutcome stmt (witness stmt w)) =ᵈ
         experiment (world.prod (.ofStateless challenges))
-          (liftComp (R₁.appendBoundaryRun R₂ stmt (witness stmt w)) _))
+          (R₁.appendBoundaryRun R₂ stmt (witness stmt w)))
     (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
       witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
     (h₁ : R₁.completeness
@@ -352,18 +326,18 @@ theorem Reduction.append_completeness
   let : MeasurableSpace (Outcome plainSig (s₁.append s₂) (splitOut Out) (splitFamily U)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   change 1 - (ε₁ + ε₂) ≤ 𝒟[experiment (world.prod (.ofStateless challenges))
-    (liftComp ((R₁.append R₂).runOutcome stmt (witness stmt w)) _)] _
+    ((R₁.append R₂).runOutcome stmt (witness stmt w))] _
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
-    Reduction.appendBoundaryRun, liftComp_bind, experiment, experiment_bind,
+    Reduction.appendBoundaryRun, experiment, experiment_bind,
     StatefulOracle.runGame_bind,
-    runStage_prefixQueries]
+    runStage_prefixWithCoins]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
       (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
   · let : MeasurableSpace (Outcome plainSig s₁ (fun tr => (t : T tr.path) × W₂ tr.path t) T) := ⊤
     have h := h₁.2 stmt w hrel
     change 1 - ε₁ ≤ 𝒟[experiment (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
-      (liftComp (R₁.runOutcome stmt (witness stmt w)) _)] _ at h
+      (R₁.runOutcome stmt (witness stmt w))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete,
       StatefulOracle.experiment_eq_map_runStage, prEvent_map] at h
     exact h
@@ -373,15 +347,14 @@ theorem Reduction.append_completeness
     obtain ⟨t', rfl, rfl, hr⟩ := hb
     have hw := hglue tr₁ t w' hr
     dsimp only
-    simp only [liftComp_bind, liftComp_pure]
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixQueries]
-    erw [StatefulOracle.runStage_prod_ofStateless, Verifier.onAccept_run_some]
+    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixWithCoins]
+    erw [StatefulOracle.runStage_prod_ofStateless, Verifier.onAccept_runWithCoins_some]
     have h := (h₂ (Transcript.path tr₁) state.1).2 t _ hr
     let : MeasurableSpace (Outcome plainSig (s₂ (Transcript.path tr₁)) (Out _) (U _)) := ⊤
     change 1 - ε₂ ≤ 𝒟[experiment
       (({ world with init := pure state.1 }).prod
         (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges (Transcript.path tr₁)⟩))
-      (liftComp ((R₂ (Transcript.path tr₁)).runOutcome t (witness₂ _ t _)) _)] _ at h
+      ((R₂ (Transcript.path tr₁)).runOutcome t (witness₂ _ t _))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete, hw] at h
     refine h.trans (le_of_eq (prEvent_congr _ _ _ fun r => ?_))
     rcases r with ⟨tr₂, out, v⟩
@@ -475,9 +448,9 @@ theorem Reduction.append_perfectCompleteness
     (witness₂ : ∀ p t, (mid p).Witness t → W₂ p t)
     (hreorder : ∀ stmt w, input.rel stmt w →
       experiment (world.prod (.ofStateless challenges))
-        (liftComp ((R₁.append R₂).runOutcome stmt (witness stmt w)) _) =ᵈ
+        ((R₁.append R₂).runOutcome stmt (witness stmt w)) =ᵈ
         experiment (world.prod (.ofStateless challenges))
-          (liftComp (R₁.appendBoundaryRun R₂ stmt (witness stmt w)) _))
+          (R₁.appendBoundaryRun R₂ stmt (witness stmt w)))
     (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
       witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
     (h₁ : R₁.completeness
@@ -518,11 +491,13 @@ def OracleReduction.appendBoundaryRun
     (R₂ : (p : Path s₁) →
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (stmt : S) (data : inputs.Data) (w : W (stmt, data)) :
-    OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))
+    OracleComp (unifSpec + (ambient + challengeSpec oracleSig (s₁.append s₂)))
       (Outcome oracleSig (s₁.append s₂) (splitOut Out)
         (splitFamily fun p q => OracleVerifier.Output (U p) (outputs p) q)) := do
-  let o ← simulateQ (prefixQueries oracleSig s₁ s₂) (R₁.runOutcome stmt data w)
-  let r ← simulateQ (suffixQueries oracleSig s₁ s₂ (Transcript.path o.1))
+  let o ← simulateQ (stageQueries ⟨prefixDraw oracleSig s₁ s₂ QueryImpl.challengeWithCoins⟩)
+    (R₁.runOutcome stmt data w)
+  let r ← simulateQ
+    (stageQueries ⟨suffixDraw oracleSig s₁ s₂ QueryImpl.challengeWithCoins (Transcript.path o.1)⟩)
     ((R₂ (Transcript.path o.1)).verifier.runOnAccept o.2.2
       ((R₂ (Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
   pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
@@ -538,41 +513,32 @@ theorem OracleReduction.appendBoundaryRun_eq
     (R₂ : (p : Path s₁) →
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (stmt : S) (data : inputs.Data) (w : W (stmt, data)) :
-    let full := ambient + challengeSpec oracleSig (s₁.append s₂)
-    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
+    let full := unifSpec + (ambient + challengeSpec oracleSig (s₁.append s₂))
+    let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
     let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
         OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
-      fun c => liftM (full.query (.inr c))
+      QueryImpl.challengeWithCoins
     R₁.appendBoundaryRun R₂ stmt data w = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (R₁.prover stmt data w))
         (sampler oracleSig s₁ (prefixDraw oracleSig s₁ s₂ draw))
-      let mid ← simulateQ toFull (R₁.verifier.decideOn stmt data o.1)
+      let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decideOn stmt data o.1)
       let r ← Interaction.TwoParty.Lens.run _
         (Prover.simulate toFull
           ((R₂ (Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
         (sampler oracleSig _ (suffixDraw oracleSig s₁ s₂ draw (Transcript.path o.1)))
-      let v ← simulateQ toFull ((R₂ (Transcript.path o.1)).verifier.decideOnAccept
+      let v ← simulateQ QueryImpl.verifierWithCoins
+        ((R₂ (Transcript.path o.1)).verifier.decideOnAccept
         (mid.map fun t => (t, R₁.verifier.outputOn stmt data o.1)) r.1)
       pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map (sigmaCast (fun p q => OracleVerifier.Output (U p) (outputs p) q)
           (Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw
   simp only [OracleReduction.appendBoundaryRun, OracleReduction.runOutcome,
-    OracleVerifier.run_eq_decideWith, OracleVerifier.runOnAccept, simulateQ_inl_eq_liftComp,
-    simulateQ_bind, simulateQ_pure, bind_assoc]
-  unfold prefixQueries suffixQueries QueryImpl.restrictLeft QueryImpl.restrictRight
-  simp only [QueryImpl.id'_apply]
-  rw [simulateQ_run_simulate_sampler]
-  simp only [simulateQ_spec_query, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-    QueryImpl.simulateQ_add_liftComp_left]
-  refine bind_congr fun o => ?_
-  refine bind_congr fun mid => ?_
-  rw [LawfulMonad.pure_bind]
-  rw [simulateQ_run_simulate_sampler]
-  simp only [simulateQ_spec_query, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-  refine bind_congr fun r => ?_
-  refine bind_congr fun v => ?_
-  rw [LawfulMonad.pure_bind]
+    OracleVerifier.runWithCoins_eq_decideWith, OracleVerifier.runOnAccept,
+    simulateQ_bind, simulateQ_pure, bind_assoc, simulateQ_run_simulate_sampler,
+    stageQueries_prover, stageQueries_challenge, stageQueries_verifier,
+    LawfulMonad.pure_bind]
+  rfl
 
 /-- An appended oracle run whose prefix decision makes no ambient query may take that decision
 at the boundary: the two runs are equal. -/
@@ -606,27 +572,14 @@ theorem OracleReduction.appendBoundaryRun_evalDistEq_of_stateless
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec oracleSig (s₁.append s₂)) ProbComp) :
     experiment ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges))
-        (liftComp ((R₁.append R₂ compatible).runOutcome stmt data w) _) =ᵈ
+        ((R₁.append R₂ compatible).runOutcome stmt data w) =ᵈ
       experiment ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges))
-        (liftComp (R₁.appendBoundaryRun R₂ stmt data w) _) := by
+        (R₁.appendBoundaryRun R₂ stmt data w) := by
   rw [OracleReduction.append_runOutcome_eq_onAccept, OracleReduction.appendBoundaryRun_eq]
-  rw [experiment_prod_ofStateless, experiment_prod_ofStateless]
-  refine EvalDistEq.bind (EvalDistEq.refl _) fun _ => ?_
-  conv_lhs => rw [OracleComp.run'_simulateQ_bind]
-  conv_rhs => rw [OracleComp.run'_simulateQ_bind]
-  refine EvalDistEq.bind (EvalDistEq.refl _) fun b => ?_
-  simp only [simulateQ_inl_eq_liftComp, simulateQ_bind, QueryImpl.addLift_def,
-    QueryImpl.simulateQ_add_liftComp_left, QueryImpl.liftTarget_self, simulateQ_liftTarget]
-  have hswap : ∀ {α β γ : Type} (Y : StateT σ ProbComp β) (A : ProbComp α)
-      (Z : β → α → StateT σ ProbComp γ) (state : σ),
-      (Y >>= fun r => (liftM A : StateT σ ProbComp α) >>= fun a => Z r a).run' state =ᵈ
-        ((liftM A : StateT σ ProbComp α) >>= fun a => Y >>= fun r => Z r a).run' state := by
-    intro α β γ Y A Z state
-    simp only [StateT.run'_eq, StateT.run_bind, liftM, monadLift, MonadLift.monadLift,
-      StateT.run_lift, bind_assoc]
-    exact (EvalDistEq.bind_bind_swap (Y.run state) A
-      (fun p a => (Z p.1 a).run p.2)).map Prod.fst
-  exact hswap _ _ _ _
+  simp only [experiment_stateless_withCoins, simulateQ_bind]
+  refine EvalDistEq.bind (.refl _) fun _ => ?_
+  refine EvalDistEq.bind (.refl _) fun _ => ?_
+  exact EvalDistEq.bind_bind_swap _ _ _
 
 end oracleBoundary
 
@@ -679,9 +632,9 @@ theorem OracleReduction.append_completeness
     (witness₂ : ∀ p c, (mid p).Witness c → W₂ p c) {ε₁ ε₂ : ℝ≥0∞}
     (hreorder : ∀ stmt w, input.rel stmt w →
       experiment (world.prod (.ofStateless challenges))
-          (liftComp ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w)) _) =ᵈ
+          ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w)) =ᵈ
         experiment (world.prod (.ofStateless challenges))
-          (liftComp (R₁.appendBoundaryRun R₂ stmt.1 stmt.2 (witness stmt w)) _))
+          (R₁.appendBoundaryRun R₂ stmt.1 stmt.2 (witness stmt w)))
     (hglue : ∀ tr c w, (mid (Transcript.path tr)).rel c
         (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
       witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)
@@ -700,11 +653,11 @@ theorem OracleReduction.append_completeness
     (splitFamily fun p q => OracleVerifier.Output (U p) (outputs p) q)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   change 1 - (ε₁ + ε₂) ≤ 𝒟[experiment (world.prod (.ofStateless challenges))
-    (liftComp ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w)) _)] _
+    ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w))] _
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
-    OracleReduction.appendBoundaryRun, liftComp_bind, experiment, experiment_bind,
+    OracleReduction.appendBoundaryRun, experiment, experiment_bind,
     StatefulOracle.runGame_bind,
-    runStage_prefixQueries]
+    runStage_prefixWithCoins]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
       (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
@@ -713,7 +666,7 @@ theorem OracleReduction.append_completeness
       (OracleVerifier.Output T middle)) := ⊤
     have h := h₁.2 stmt w hrel
     change 1 - ε₁ ≤ 𝒟[experiment (world.prod (.ofStateless ⟨prefixDraw oracleSig s₁ s₂ challenges⟩))
-      (liftComp (R₁.runOutcome stmt.1 stmt.2 (witness stmt w)) _)] _ at h
+      (R₁.runOutcome stmt.1 stmt.2 (witness stmt w))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete,
       StatefulOracle.experiment_eq_map_runStage, prEvent_map] at h
     exact h
@@ -724,8 +677,7 @@ theorem OracleReduction.append_completeness
     obtain ⟨c', rfl, rfl, hr⟩ := hb
     have hw := hglue tr₁ c w' hr
     dsimp only
-    simp only [liftComp_bind, liftComp_pure]
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixQueries]
+    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixWithCoins]
     erw [StatefulOracle.runStage_prod_ofStateless, OracleVerifier.runOnAccept_some]
     have h := (h₂ (Transcript.path tr₁) state.1).2 c _ hr
     let : MeasurableSpace (Outcome oracleSig (s₂ (Transcript.path tr₁)) (Out _)
@@ -733,7 +685,7 @@ theorem OracleReduction.append_completeness
     change 1 - ε₂ ≤ 𝒟[experiment
       (({ world with init := pure state.1 }).prod
         (.ofStateless ⟨suffixDraw oracleSig s₁ s₂ challenges (Transcript.path tr₁)⟩))
-      (liftComp ((R₂ (Transcript.path tr₁)).runOutcome c.1 c.2 (witness₂ _ c _)) _)] _ at h
+      ((R₂ (Transcript.path tr₁)).runOutcome c.1 c.2 (witness₂ _ c _))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete, hw] at h
     refine h.trans (le_of_eq (prEvent_congr _ _ _ fun r => ?_))
     rcases r with ⟨tr₂, out, v⟩
@@ -855,9 +807,9 @@ theorem OracleReduction.append_perfectCompleteness
     (witness₂ : ∀ p c, (mid p).Witness c → W₂ p c)
     (hreorder : ∀ stmt w, input.rel stmt w →
       experiment (world.prod (.ofStateless challenges))
-          (liftComp ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w)) _) =ᵈ
+          ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w)) =ᵈ
         experiment (world.prod (.ofStateless challenges))
-          (liftComp (R₁.appendBoundaryRun R₂ stmt.1 stmt.2 (witness stmt w)) _))
+          (R₁.appendBoundaryRun R₂ stmt.1 stmt.2 (witness stmt w)))
     (hglue : ∀ tr c w, (mid (Transcript.path tr)).rel c
         (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
       witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)

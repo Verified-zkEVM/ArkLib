@@ -135,7 +135,8 @@ theorem embedReduction_liftContext
     embedReduction (R.liftContext lens) =
       (embedReduction R).liftContext (ContextLens.ofLegacy lens) := by
   simp only [embedReduction, _root_.Reduction.liftContext, Interactive.Reduction.liftContext,
-    embedProver_liftContext, embedVerifier_liftContext]
+    embedProver_liftContext, embedVerifier_liftContext, Interactive.Prover.liftContext,
+    Interactive.Prover.withCoins, Interactive.Prover.simulate_mapOutput]
   rfl
 
 end Legacy

@@ -411,19 +411,19 @@ theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ =
     (oracle : StatefulOracle (ambient + challengeSpec oracleSig s'))
     (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
     (honest : ∀ (_ : S × ∀ i, A i) (_ : WIn),
-      Prover oracleSig ambient s' (fun _ => (T × (∀ j, B j)) × WOut))
+      Prover oracleSig (unifSpec + ambient) s' (fun _ => (T × (∀ j, B j)) × WOut))
     (ε : ℝ≥0∞) :
     (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     completeness (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s relOut)
       (fun stmt wit => 𝒟[experiment (e ▸ oracle)
-        (liftComp ((e ▸ V).run stmt.1 stmt.2 (e ▸ honest stmt wit)) _)])
+        ((e ▸ V).runWithCoins stmt.1 stmt.2 (e ▸ honest stmt wit))])
       (fun _ _ => evalDist_apply_univ_le_one _) ε) ↔
     (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     completeness (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s' relOut)
       (fun stmt wit => 𝒟[experiment oracle
-        (liftComp (V.run stmt.1 stmt.2 (honest stmt wit)) _)])
+        (V.runWithCoins stmt.1 stmt.2 (honest stmt wit))])
       (fun _ _ => evalDist_apply_univ_le_one _) ε) := by
   subst e; exact Iff.rfl
 
