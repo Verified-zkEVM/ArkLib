@@ -261,10 +261,9 @@ home_page/            site assets and assembled website root
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
 - `DuplexSponge/Defs.lean` defines the duplex sponge interface.
-  `D_𝔖.sample` samples the hash function and permutation eagerly; `D_𝔖.answer` and
-  `D_𝔖.withOracle` interpret that shared realization. This construction does not provide a lazy
-  permutation backend. The reference protocol runner lives in
-  `DuplexSponge/Completeness/ReferenceExecution.lean`.
+  `D_𝔖.sample` samples the hash function and permutation once.
+  `D_𝔖.withStatefulOracle` keeps that realization fixed while threading the ambient state.
+  The reference protocol runner lives in `DuplexSponge/Completeness/ReferenceExecution.lean`.
 - `InteractiveProof/IP.lean` owns `InteractiveProver`, `InteractiveVerifier`, and
   `InteractiveProtocol`, with a private uniform-coin slot after the shared oracles.
   `NonInteractiveArgument/NARG.lean` owns the honest prover and
@@ -276,8 +275,8 @@ home_page/            site assets and assembled website root
   to those compatibility views without changing oracle effects. See
   [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
 - `FiatShamir/Codec.lean` owns the protocol-message codec. `DuplexSponge/Sponge.lean` owns the
-  ideal-oracle sponge. `DuplexSponge/Construction.lean` separates full round execution from
-  shared optimized execution and owns the length-parameterized prover and verifier compilers.
+  ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the optimized round runner and the
+  length-parameterized prover and verifier compilers.
   `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
   uses the same salt for every round. The canonical FS transformation is `fiatShamirSalted δ sampleSalt`
   in `FiatShamir/Canonical/Construction.lean`. Salt is NARG metadata. Application statements,
@@ -287,9 +286,8 @@ home_page/            site assets and assembled website root
   The uniform-salt compilers take `InteractiveProtocol oSpec` and produce
   `NonInteractiveArgument.Randomized (oSpec + fsSpec)`, where `fsSpec` is the canonical challenge
   or duplex-sponge oracle. The completeness predicates supply uniform private coins internally.
-  The ambient handler threads its state through the prover and verifier. DSFS requires that
-  omitted trailing challenge handlers
-  preserve the ambient state. The ZK experiment uses fresh uniform sampling. A zero-length
+  DSFS perfect completeness requires that omitted trailing challenge handlers preserve the
+  ambient state. A zero-length
   salt has no encoded symbols and no wire-format marker.
   Use `pure #v[]` for a query-free zero-length sampler; arbitrary zero-length sampler computations
   can still make ambient queries, even though their return value is unique.
@@ -298,7 +296,7 @@ home_page/            site assets and assembled website root
   The reduction prover's terminal output is `(true, ())`.
   `Canonical/Security/Soundness.lean` exposes soundness and knowledge-soundness statements;
   their proofs live in `Canonical/Security/Proofs/Soundness.lean`.
-  DSFS soundness and zero knowledge are downstream work, not modules in this construction layer.
+  DSFS soundness, knowledge soundness, and zero knowledge are downstream work.
   Prefer inferred lifts in DSFS `do` blocks. `open scoped DuplexSpongeFS` pins honest
   permutation queries to the forward slot; unrestricted inference can select the identically
   typed inverse slot. Keep explicit lifts when stating routing equations or crossing ambiguous
@@ -313,9 +311,7 @@ home_page/            site assets and assembled website root
   `OracleReduction/Execution.lean` and `OracleReduction/Security/Basic.lean`; read-only handler
   simulation lives upstream in `VCVio/OracleComp/SimSemantics/StateT/Basic.lean`.
   Complete-prefix conversion lemmas belong beside `ProtocolSpec.MessagesUpTo.completeMessages`.
-  Proof comparisons observe executions directly; there is no second prover/reduction compiler.
-  These reference executions are proof support, not additional
-  canonical compilers.
+  The reference executions support the completeness proofs.
 - General DSFS probability and sampling infrastructure comes from VCV-io: `discreteTVDist` with
   mixture and triangle bounds in `VCVio/EvalDist/DiscreteTVDist` and
   `VCVio/OracleComp/EvalDist/DiscreteTVDistBind`, finitely supported comparisons in

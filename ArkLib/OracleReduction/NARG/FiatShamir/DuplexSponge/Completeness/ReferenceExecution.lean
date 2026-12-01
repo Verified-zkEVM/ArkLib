@@ -450,7 +450,7 @@ theorem liftComp_dsfsForwardToFullLift {α : Type}
 `(stmtIn, nargString : DSFSTypedNARGString pSpec U δ)`, then `liftComp` the resulting computation
 up to the wide spec `oSpec + duplexSpongeOracle StmtIn U`.
 
-Encodes [CO25, Figure 4, line 3] at the type level: the narrow input spec
+Matches the oracle interface of `𝒱^{h,p}` in Hyb₀, line 3 of Figure 4: the narrow input spec
 `oSpec + duplexSpongeForwardOracle StmtIn U` exposes only `(h, p)`, while the wide output spec
 `oSpec + duplexSpongeOracle StmtIn U` exposes `(h, p, p⁻¹)`. Because the body is just
 `liftComp`-ed from the narrow surface, no `p⁻¹` query ever appears in the resulting query log. -/

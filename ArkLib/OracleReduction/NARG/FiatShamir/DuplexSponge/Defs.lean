@@ -38,11 +38,9 @@ The prover and verifier are defined in `Construction.lean`.
 namespace OracleSpec
 
 /-- **[CO25, Definition 4.2]** The oracle specification for duplex-sponge Fiat–Shamir
-(Construction 4.3). Its distribution is the paper's `𝒟_𝔖` (`D_𝔖`). The index consists of
-`(h, p, p⁻¹)`, where:
-- `h : ByteArray → Vector U (SpongeSize.C U)`
-is the hash function (assumed to be random oracle)
-(Note: input could be different from `ByteArray`)
+(Construction 4.3). Its distribution is the paper's `𝒟_𝔖` (`D_𝔖`). It provides three query
+families `(h, p, p⁻¹)`, where:
+- `h : StartType → Vector U (SpongeSize.C U)` is the random function on statements
 - `p : Vector U (SpongeSize.N U) → Vector U (SpongeSize.N U)`
 is the forward direction of the random permutation
 - `p⁻¹ : Vector U (SpongeSize.N U) → Vector U (SpongeSize.N U)`
@@ -56,11 +54,10 @@ def duplexSpongeOracle (StartType : Type) (U : Type) [SpongeSize U] :
 /-- **[CO25, Definition 4.2]** Forward-only sub-spec of `duplexSpongeOracle`: only `h` and
 the permutation slot `p` are exposed. The backward slot `p⁻¹` is omitted.
 
-This is the type-level encoding of [CO25, Figure 4, line 3] — `𝒱^{h,p}` — the honest verifier in
-the DSFS hybrid experiment has no syntactic access to `p⁻¹`. Used as the typing surface of the
-verify helpers (`deriveTranscriptDSFS{,Salted}`) and a parallel narrow-typed verifier surface
-`Verifier.duplexSpongeFiatShamirForward`. The wide reduction surface
-`Reduction.duplexSpongeFiatShamir{,Salted}` keeps the full `duplexSpongeOracle` because
+This encodes the oracle access of the honest verifier in Construction 4.3, invoked as
+`𝒱^{h,p}` in Hyb₀, line 3 of Figure 4. It is used by `deriveTranscriptDSFS` and
+`Verifier.duplexSpongeFiatShamirForward`. The reduction `Reduction.duplexSpongeFiatShamir`
+keeps the full `duplexSpongeOracle` because
 `NonInteractiveReduction` requires uniform spec across prover and verifier.
 -/
 @[reducible]

@@ -42,6 +42,7 @@ security reductions.
 ## References
 
 * [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
+* [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 -/
 
 @[expose] public section
@@ -106,91 +107,98 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut : Type}
   [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
 
-/-! ## Shared execution keyed by oracle context -/
+/-! ## Shared execution keyed by query context -/
 
-/-- Execute one Fiat–Shamir round, accumulating prover messages and retaining the oracle context. -/
+/-- Execute one Fiat–Shamir round, accumulating prover messages and retaining the query context. -/
 @[inline, specialize]
-def Prover.processRoundFS {Context : Type} (j : Fin n)
+def Prover.processRoundFS {QueryContext : Type} (j : Fin n)
     (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (currentResult : OracleComp (oSpec + fsVerifierMessageOracle Context pSpec)
-      (pSpec.MessagesUpTo j.castSucc × Context × prover.PrvState j.castSucc)) :
-      OracleComp (oSpec + fsVerifierMessageOracle Context pSpec)
-        (pSpec.MessagesUpTo j.succ × Context × prover.PrvState j.succ) := do
-  let ⟨messages, context, state⟩ ← currentResult
+    (currentResult : OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)
+      (pSpec.MessagesUpTo j.castSucc × QueryContext × prover.PrvState j.castSucc)) :
+      OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)
+        (pSpec.MessagesUpTo j.succ × QueryContext × prover.PrvState j.succ) := do
+  let ⟨messages, queryContext, state⟩ ← currentResult
   match hDir : pSpec.dir j with
   | .V_to_P => do
     let f ← prover.receiveChallenge ⟨j, hDir⟩ state
-    let challenge ← query (spec := fsVerifierMessageOracle Context pSpec)
-      ⟨⟨j, hDir⟩, ⟨context, messages⟩⟩
-    return ⟨messages.extend hDir, context, f challenge⟩
+    let challenge ← query (spec := fsVerifierMessageOracle QueryContext pSpec)
+      ⟨⟨j, hDir⟩, ⟨queryContext, messages⟩⟩
+    return ⟨messages.extend hDir, queryContext, f challenge⟩
   | .P_to_V => do
     let ⟨msg, newState⟩ ← prover.sendMessage ⟨j, hDir⟩ state
-    return ⟨messages.concat hDir msg, context, newState⟩
+    return ⟨messages.concat hDir msg, queryContext, newState⟩
 
-/-- Execute the first `i` rounds from an initialized prover state and a fixed oracle context. -/
+/-- Execute the first `i` rounds from an initialized prover state and a fixed query context. -/
 @[inline, specialize]
-def Prover.runToRoundFS {Context : Type} (i : Fin (n + 1))
-    (context : Context) (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+def Prover.runToRoundFS {QueryContext : Type} (i : Fin (n + 1))
+    (queryContext : QueryContext) (prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (state : prover.PrvState 0) :
-        OracleComp (oSpec + fsVerifierMessageOracle Context pSpec)
-          (pSpec.MessagesUpTo i × Context × prover.PrvState i) :=
+        OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)
+          (pSpec.MessagesUpTo i × QueryContext × prover.PrvState i) :=
   Fin.induction
-    (pure ⟨default, context, state⟩)
+    (pure ⟨default, queryContext, state⟩)
     prover.processRoundFS
     i
 
-/-- Sample once, run the prover at the resulting oracle context, and package the messages. -/
+/-- Sample once, run the prover at the resulting query context, and package the messages.
+
+Each verifier-message query uses the challenge index, the fixed `QueryContext`, and the
+preceding prover messages. Unsalted Fiat–Shamir uses the statement `x` as the context.
+Single-salt Fiat–Shamir uses `(x, τ)`, where `τ` is the sampled salt. The corresponding
+state-restoration game uses the same verifier-message oracle. -/
 @[inline, reducible]
-def CanonicalFS.compileProof {Input Context Salt ProofMessage : Type}
+def CanonicalFS.compileProof {Input QueryContext Salt ProofMessage : Type}
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (sampleSalt : OracleComp oSpec Salt) (oracleContext : Input → Salt → Context)
+    (sampleSalt : OracleComp oSpec Salt) (mkQueryContext : Input → Salt → QueryContext)
     (pack : Salt → pSpec.Messages → ProofMessage) (input : Input) (state : P.PrvState 0) :
-    OracleComp (oSpec + fsVerifierMessageOracle Context pSpec)
+    OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)
       (ProofMessage × P.PrvState (Fin.last n)) := do
   let salt ← sampleSalt
-  let ⟨messages, _, state⟩ ← P.runToRoundFS (Fin.last n) (oracleContext input salt) state
+  let ⟨messages, _, state⟩ ← P.runToRoundFS (Fin.last n) (mkQueryContext input salt) state
   return ⟨pack salt messages.toMessages, state⟩
 
-/-- Compile a prover using the supplied initial input, oracle context, and proof format. -/
-def Prover.compileFiatShamirWith {Input Context Salt ProofMessage : Type}
+/-- Compile a prover using the supplied initial input, query context, and proof format. -/
+def Prover.compileFiatShamirWith {Input QueryContext Salt ProofMessage : Type}
     (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (prepare : StmtIn → Input) (sampleSalt : OracleComp oSpec Salt)
-    (oracleContext : Input → Salt → Context) (pack : Salt → pSpec.Messages → ProofMessage) :
-    NonInteractiveProver ProofMessage (oSpec + fsVerifierMessageOracle Context pSpec)
+    (mkQueryContext : Input → Salt → QueryContext) (pack : Salt → pSpec.Messages → ProofMessage) :
+    NonInteractiveProver ProofMessage (oSpec + fsVerifierMessageOracle QueryContext pSpec)
       StmtIn WitIn StmtOut WitOut where
   PrvState := fun i => match i with
     | 0 => Input × P.PrvState 0
     | _ => P.PrvState (Fin.last n)
   input := fun ctx => ⟨prepare ctx.1, P.input ctx⟩
   sendMessage | ⟨0, _⟩ => fun ⟨input, state⟩ =>
-    CanonicalFS.compileProof P sampleSalt oracleContext pack input state
+    CanonicalFS.compileProof P sampleSalt mkQueryContext pack input state
   receiveChallenge | ⟨0, h⟩ => nomatch h
   output := fun st => (P.output st).liftComp _
 
-/-- Compile with a deterministic oracle context and a proof containing just the prover messages. -/
-def Prover.fiatShamirWithContext {Context : Type}
-    (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (oracleContext : StmtIn → Context) :
-    NonInteractiveProver pSpec.Messages (oSpec + fsVerifierMessageOracle Context pSpec)
+/-- Compile with a deterministic query context and a proof containing just the prover messages. -/
+def Prover.fiatShamirWithContext {QueryContext : Type}
+    (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (mkQueryContext : StmtIn → QueryContext) :
+    NonInteractiveProver pSpec.Messages (oSpec + fsVerifierMessageOracle QueryContext pSpec)
       StmtIn WitIn StmtOut WitOut :=
-  P.compileFiatShamirWith oracleContext (pure ()) (fun context _ => context)
+  P.compileFiatShamirWith mkQueryContext (pure ()) (fun queryContext _ => queryContext)
     (fun _ messages => messages)
 
-/-- Reconstruct the transcript at the oracle context, then verify the original statement. -/
-def Verifier.verifyFiatShamir {Context : Type}
-    (V : Verifier oSpec StmtIn StmtOut pSpec) (stmt : StmtIn) (context : Context)
+/-- Reconstruct the transcript at the query context, then verify the original statement. -/
+def Verifier.verifyFiatShamir {QueryContext : Type}
+    (V : Verifier oSpec StmtIn StmtOut pSpec) (stmt : StmtIn) (queryContext : QueryContext)
     (messages : pSpec.Messages) :
-    OptionT (OracleComp (oSpec + fsVerifierMessageOracle Context pSpec)) StmtOut := do
-  let transcript ← messages.deriveTranscriptFS (oSpec := oSpec) context
+    OptionT (OracleComp (oSpec + fsVerifierMessageOracle QueryContext pSpec)) StmtOut := do
+  let transcript ← messages.deriveTranscriptFS (oSpec := oSpec) queryContext
   Option.getM (← (V.verify stmt transcript).run)
 
-/-- Compile a reduction with a supplied oracle context for each statement. -/
-def Reduction.fiatShamirWithContext {Context : Type}
-    (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) (oracleContext : StmtIn → Context) :
-    NonInteractiveReduction pSpec.Messages (oSpec + fsVerifierMessageOracle Context pSpec)
+/-- Compile a reduction with a supplied query context for each statement. -/
+def Reduction.fiatShamirWithContext {QueryContext : Type}
+    (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (mkQueryContext : StmtIn → QueryContext) :
+    NonInteractiveReduction pSpec.Messages (oSpec + fsVerifierMessageOracle QueryContext pSpec)
       StmtIn WitIn StmtOut WitOut where
-  prover := R.prover.fiatShamirWithContext oracleContext
+  prover := R.prover.fiatShamirWithContext mkQueryContext
   verifier := {
-    verify := fun stmt proof => R.verifier.verifyFiatShamir stmt (oracleContext stmt) (proof 0) }
+    verify := fun stmt proof => R.verifier.verifyFiatShamir stmt (mkQueryContext stmt) (proof 0) }
 
 /-! ## Unsalted Fiat–Shamir -/
 
@@ -225,7 +233,7 @@ underlying interactive prover with all FS queries keyed by the context `(stmtIn,
 and packages the salt together with the produced messages as the NARG string. The sampler
 cannot inspect the statement, witness-bearing prover state, or Fiat–Shamir table.
 
-Adapted from **[snarg-book, Construction 14.1.1]**, which salts every round; here a single salt
+Adapted from **[ChiesaYogev2024, Construction 14.1.1]**, which salts every round; here a single salt
 is sampled once and keys all rounds.
 -/
 def Prover.compileFiatShamir {Salt : Type}
@@ -250,7 +258,7 @@ surface).
 
 The verifier reads the salt `τ` and messages from the NARG string, then derives the transcript by
 querying the FS oracle keyed at the context `(stmtIn, τ)`.
-Adapted from **[snarg-book, Construction 14.1.1]** (single salt instead of per-round salts).
+Adapted from **[ChiesaYogev2024, Construction 14.1.1]** (single salt instead of per-round salts).
 -/
 def Verifier.compileFiatShamir {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec) :
@@ -261,7 +269,7 @@ def Verifier.compileFiatShamir {Salt : Type}
 /--
 Canonical Fiat-Shamir transformation for an (interactive) reduction ([CO25, Construction 3.17]),
 combining the salted prover and verifier surfaces.
-Adapted from **[snarg-book, Construction 14.1.1]** (single salt instead of per-round salts).
+Adapted from **[ChiesaYogev2024, Construction 14.1.1]** (single salt instead of per-round salts).
 -/
 def Reduction.compileFiatShamir {Salt : Type}
     (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)

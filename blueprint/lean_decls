@@ -87,6 +87,7 @@ CoreDefinitions.IsMCA
 CoreDefinitions.IsMCAGenerator
 CoreDefinitions.mcaError
 DSFSNARGString
+DSFSTypedNARGString
 DoNothing.oracleReduction
 DoNothing.oracleReduction_perfectCompleteness
 DoNothing.oracleVerifier_rbrKnowledgeSoundness
@@ -172,6 +173,7 @@ InteractiveProtocol.Core.compileFiatShamirBytes
 InteractiveProtocol.Core.duplexSpongeFiatShamir
 InteractiveProtocol.Core.duplexSpongeFiatShamirBytes
 InteractiveProtocol.Core.toReduction_verdict
+InteractiveProtocol.PreservesTerminalState
 InteractiveProtocol.compileFiatShamirBytesUniform
 InteractiveProtocol.compileFiatShamirBytes_completeness
 InteractiveProtocol.compileFiatShamirBytes_perfectCompleteness
@@ -248,7 +250,9 @@ OracleSpec
 OracleSpec.D_𝔖.answer
 OracleSpec.D_𝔖.answer_run
 OracleSpec.D_𝔖.sample
+OracleSpec.D_𝔖.sampleWithState
 OracleSpec.D_𝔖.sample_eq
+OracleSpec.D_𝔖.withStatefulOracle
 OracleSpec.QueryCache
 OracleSpec.cachingOracle
 OracleSpec.duplexSpongeForwardOracle

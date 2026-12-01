@@ -19,7 +19,7 @@ read-outs of that tuple.
 
 Given the statement and prover messages, `challengesOfLog_canonChalLog` recovers the challenges
 from the canonical derivation log. This reconstruction supports the Fiat-Shamir extraction
-argument in **[CO25, Theorem 3.19]**.
+argument for the straightline case of **[CO25, Theorem 3.19]**.
 Containing those entries in a larger log is not enough by itself, because lookup returns the
 first answer for a query and an earlier entry may answer the same query differently.
 `challengesOfLog_append_canonChalLog` recovers the challenges from a larger log

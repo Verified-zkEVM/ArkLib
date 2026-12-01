@@ -19,7 +19,7 @@ Its encodings are prefix-free: \(\NARGSerializer(t)\mathbin\Vert s=\NARGSerializ
 
 \paragraph{Lean correspondence.}
 The security proofs use the general reduction definitions below. The conversion to a reduction supplies a dummy terminal prover output, which NARG-string generation never executes, and embeds the verifier's Boolean decision without adding oracle queries. After these output conversions, the protocol execution and both transformations agree with their reduction formulations, including oracle queries. The security hypotheses are unchanged.
-\lean{InteractiveProtocol.Core.toReduction_verdict, InteractiveProver.compileFiatShamir_eq_sendMessage, InteractiveVerifier.compileFiatShamir_eq_verify, InteractiveProver.duplexSpongeFiatShamir_sendMessage, InteractiveVerifier.duplexSpongeFiatShamir_verify}
+The Lean correspondence lemmas are linked from \Cref{constr:basic_fiat_shamir,constr:dsfs_transformation}.
 
 In the reduction formulation, the prover computes all prover messages at once, and the verifier reconstructs the verifier messages from oracle queries on the statement and the preceding prover messages.
 
@@ -39,11 +39,11 @@ The key insight of the Fiat--Shamir transformation is to replace interactive ver
     prover message, but neither verifier messages nor future prover messages.
     The oracle specification is
     \begin{equation*}
-      \begin{gathered}
-        \mathsf{fsVerifierMessageOracle}\;\StmtIn\;\pSpec:
+      \begin{aligned}
+        &\mathsf{fsVerifierMessageOracle}\;\StmtIn\;\pSpec:
           \OracleSpec\!\left(\sum_{i:\pSpec.\ChallengeIdx}Q_i\right),\\
-        (i,q)\longmapsto\pSpec.\Challenge\;i.
-      \end{gathered}
+        &(i,q)\longmapsto\pSpec.\Challenge\;i.
+      \end{aligned}
     \end{equation*}
     The dependent index packages the verifier-message round and its query; the response
     has that round's verifier-message type. This specifies query and response types only.
@@ -162,24 +162,14 @@ point; for prover-message rounds it uses the corresponding prover message. The s
     \uses{def:transcript, def:fiat_shamir_spec, def:verifier}
 \end{definition}
 
-\subsection{Security Properties}\label{sec:fiat_shamir_security}
+\subsection{Completeness and Security}\label{sec:fiat_shamir_security}
 
-The Fiat--Shamir transformation preserves important security properties of the original interactive reduction, under appropriate assumptions about the random oracle.
-
-Completeness, with arbitrary error \(\epsilon\), is preserved as stated in \Cref{thm:basic_fs_completeness}.
-
-\begin{remark}[Additional Security Properties]
-    The remaining security properties require their own reductions. In particular:
-    \begin{itemize}
-        \item State-restoration knowledge soundness of the original reduction implies knowledge soundness of the Fiat--Shamir transformed reduction
-        \item Honest-verifier zero-knowledge of the original reduction implies zero-knowledge of the transformed reduction
-    \end{itemize}
-    These results require the random oracle model and careful handling of the oracle
-    programming needed for simulation and extraction. For the salted variant,
-    the state-restoration reductions for soundness and straightline knowledge soundness are
-    formalized in \Cref{thm:basic_fs_soundness} and
-    \Cref{thm:fiat_shamir_straightline_knowledge_soundness}.
-\end{remark}
+Canonical Fiat--Shamir preserves interactive completeness under the hypotheses of
+\Cref{thm:basic_fs_completeness}. State-restoration soundness and straightline knowledge
+soundness imply their adaptive NARG counterparts with the same error and query budget,
+as stated in \Cref{thm:basic_fs_soundness,thm:fiat_shamir_straightline_knowledge_soundness}.
+\Cref{sec:fiat_shamir_from_duplex_sponges} gives the duplex-sponge construction and proves
+its perfect completeness.
 
 \begin{remark}[Implementation Considerations]
     Our formalization models the "theoretical" version of Fiat--Shamir where the statement context and preceding prover-message prefix are hashed to derive each verifier message. In practice, more efficient variants use cryptographic sponges or other techniques to incrementally absorb transcript elements and squeeze out verifier messages. Our theoretical model provides the foundation for analyzing these practical variants.

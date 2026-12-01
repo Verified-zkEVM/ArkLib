@@ -45,9 +45,9 @@ The exact computation laws `InteractiveProver.compileFiatShamir_eq_sendMessage` 
 `InteractiveVerifier.compileFiatShamir_eq_verify`, and their DSFS counterparts
 `InteractiveProver.duplexSpongeFiatShamir_sendMessage` and
 `InteractiveVerifier.duplexSpongeFiatShamir_verify`, identify the application algorithms with
-the compatibility compilers. They preserve oracle effects, not just returned values. Existing
-security theorems apply to the explicit compatibility views under their original hypotheses;
-changing the return interface does not remove sampling, codec, round-shape, or oracle assumptions.
+the compatibility compilers, including their oracle effects. The canonical Fiat–Shamir
+security theorems use these compatibility views. The duplex-sponge results here establish perfect
+completeness for the structured and serialized arguments.
 
 ### Canonical byte NARG strings
 
@@ -57,7 +57,8 @@ prover messages, before byte serialization. `DSFSNARGString` is its public byte 
 The public `InteractiveProtocol.duplexSpongeFiatShamirBytesUniform` compiler takes a
 `Serializer (DSFSTypedNARGString pSpec U δ)` and draws the salt from private coins.
 Its prover serializes the typed NARG string; its verifier parses the whole input and rejects failure
-before issuing any oracle query. The `...Payload` algorithms expose the structured internal view.
+before issuing any oracle query. `InteractiveProtocol.duplexSpongeFiatShamirUniform` provides
+the same argument over the structured proof type.
 `Serializer` supplies byte serialization and parsing with correctness laws. `Codec` supplies
 protocol-message encoding into sponge units and decoding of sponge output into verifier messages.
 These are separate interfaces; an existing `Serde` instance without correctness laws is not
@@ -156,9 +157,8 @@ transformation that inserts salts into protocol messages; the SR game here uses 
 every verifier-message query.
 
 The sampler has type `OracleComp oSpec (Vector U saltLength)` and cannot inspect the statement,
-witness-bearing prover state, or public FS oracle. The ZK experiments instantiate it with fresh
-uniform private coins. Merely invoking an arbitrary ambient sampler once does not establish
-uniformity. Canonical perfect-completeness, soundness and knowledge-soundness entry points have
+witness-bearing prover state, or public FS oracle. The downstream DSFS zero-knowledge
+experiment requires a fresh uniform salt. Canonical perfect-completeness, soundness and knowledge-soundness entry points have
 explicit salt-length parameters. DSFS preserves terminal-work omission and the forward-only
 honest verifier interface.
 

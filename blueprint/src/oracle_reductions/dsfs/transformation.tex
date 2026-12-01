@@ -4,7 +4,7 @@
 \subsubsection{Codec and DSFS Formalization Details}
 \label{sec:dsfs_codec_dsfs_formal_interface}
 
-\begin{definition}[Codec {\cite[Definition~4.1]{CO25}}]
+\begin{definition}[Codec {\cite[adapted from Definition~4.1]{CO25}}]
 \label{def:dsfs_codec}
 Let \(\IPSymbol=(\IPProver,\IPVerifier)\) be a public-coin IP with prover-message positions \(\IPProverPositions\) and verifier-message positions \(\IPVerifierPositions\), and let \(\Alphabet\) be a finite alphabet. For each security parameter \(\secpar\) and instance-size bound \(\InstanceSizeBound\), the \defemph{codec} \(\DSFSCodec(\secpar,\InstanceSizeBound)=(\IPProverMessageEncodedLength,\IPVerifierMessageEncodedLength,\IPProverMessageEncoders,\IPVerifierMessageDecoders)\) specifies encoded lengths \(\IPProverMessageEncodedLength(i),\IPVerifierMessageEncodedLength(i)\), injective encoders and surjective decoders
 \begin{equation*}
@@ -27,7 +27,9 @@ Thus encoding preserves prover messages, while decoding a uniform encoded verifi
 
 \begin{remark}[Surjective decoders]
 \label{rem:dsfs_codec_comparison}
-Surjectivity permits uniform sampling from each decoder fiber; a statistical-distance bound alone does not imply it. Surjectivity is part of the paper's codec contract.
+Lean additionally requires decoder surjectivity so every verifier message has an encoded
+preimage. Definition~4.1 bounds the decoding bias. The preimage-sampling argument
+in~\cite[Section~5.8]{CO25} uses the surjectivity hypothesis of Lemma~3.2.
 \end{remark}
 
 \begin{definition}[Ideal permutation oracle distribution {\cite[Definition~4.2]{CO25}}]
@@ -48,11 +50,12 @@ Let \(\InstanceSpace,\Alphabet\) be finite nonempty statement and alphabet space
 \leanok
 \end{definition}
 
-\begin{construction}[Duplex-Sponge Fiat--Shamir]
+\begin{construction}[Duplex-Sponge Fiat--Shamir {\cite[Construction~4.3]{CO25}}]
 \label{constr:dsfs_transformation}
-\lean{ProtocolSpec.Messages.deriveTranscriptDSFSAux, ProtocolSpec.Messages.deriveTranscriptDSFS, InteractiveProver.duplexSpongeFiatShamir, InteractiveVerifier.duplexSpongeFiatShamirForward, InteractiveVerifier.duplexSpongeFiatShamir, InteractiveProtocol.Core.duplexSpongeFiatShamir, InteractiveVerifier.duplexSpongeFiatShamirBytesForward, InteractiveProtocol.Core.duplexSpongeFiatShamirBytes,
+\lean{InteractiveProver.duplexSpongeFiatShamir_sendMessage, InteractiveVerifier.duplexSpongeFiatShamir_verify,
+  ProtocolSpec.Messages.deriveTranscriptDSFSAux, ProtocolSpec.Messages.deriveTranscriptDSFS, InteractiveProver.duplexSpongeFiatShamir, InteractiveVerifier.duplexSpongeFiatShamirForward, InteractiveVerifier.duplexSpongeFiatShamir, InteractiveProtocol.Core.duplexSpongeFiatShamir, InteractiveVerifier.duplexSpongeFiatShamirBytesForward, InteractiveProtocol.Core.duplexSpongeFiatShamirBytes,
   InteractiveProtocol.duplexSpongeFiatShamirUniform,
-  InteractiveProtocol.duplexSpongeFiatShamirBytesUniform, DSFSNARGString, Prover.processRoundDSFS, Prover.runToRoundDSFS, Prover.runDSFS, Prover.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamirForward, Reduction.duplexSpongeFiatShamir, runForwardVerifierWide}
+  InteractiveProtocol.duplexSpongeFiatShamirBytesUniform, DSFSTypedNARGString, DSFSNARGString, Prover.processRoundDSFS, Prover.runToRoundDSFS, Prover.runDSFS, Prover.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamirForward, Reduction.duplexSpongeFiatShamir, runForwardVerifierWide}
 \leanok
 \uses{def:dsfs_codec, def:dsfs_oracle_distribution, constr:dsfs_duplex_sponge, def:public_coin_ip_structure}
 Given a public-coin IP \(\IPSymbol=(\IPProver,\IPVerifier)\) with \(\IPRoundComplexity\) rounds, each consisting of a prover message followed by a verifier message, a codec \(\DSFSCodec=(\IPProverMessageEncodedLength,\IPVerifierMessageEncodedLength,\IPProverMessageEncoders,\IPVerifierMessageDecoders)\) over \(\Alphabet\), and a nonnegative integer salt length \(\SaltLength\), define the duplex-sponge Fiat--Shamir argument \(\NARGSymbol:=\DSFSTransform\) as follows. The argument prover receives \((\Instance,\WitnessValue)\) and returns a NARG string \(\NARGString\); the argument verifier receives \((\Instance,\NARGString)\) and returns a decision bit. Both have query access to \((\SpongeHash,\SpongePermutation)\) sampled from \Cref{def:dsfs_oracle_distribution}; inverse queries are available to adversaries. In the paper construction, the underlying IP has no external oracle access, and messages and codec components are indexed by round. The Lean compiler also permits ambient oracles and general round schedules. The byte-facing argument serializes the NARG string below and rejects failed parses before making any oracle queries, as in \Cref{def:narg_serializer}.
@@ -111,7 +114,9 @@ Here \(\mathsf{aux}_i\) is the prover's private state after producing \(\IPProve
 \begin{theorem}[Perfect completeness of salted DSFS]
 \label{thm:dsfs_perfect_completeness}
 \lean{DuplexSpongeFS.duplex_sponge_fiat_shamir_perfect_completeness,
-  DuplexSpongeFS.duplex_sponge_fiat_shamir_bytes_perfect_completeness}
+  DuplexSpongeFS.duplex_sponge_fiat_shamir_bytes_perfect_completeness,
+  InteractiveProtocol.PreservesTerminalState, OracleSpec.D_𝔖.sampleWithState,
+  OracleSpec.D_𝔖.withStatefulOracle}
 \leanok
 \uses{constr:dsfs_transformation, def:completeness, def:narg_serializer}
 Let \(\IPSymbol\) be a public-coin IP with perfect completeness for \(\Relation\), let
@@ -152,9 +157,6 @@ payload. Serialization preserves the same acceptance probability.
 
 \begin{remark}[Byte-facing execution]
 \label{rem:dsfs_byte_execution}
-\lean{NonInteractiveArgument.serialize_run}
-\leanok
-\uses{constr:dsfs_transformation, def:narg_serializer}
-For the protocol-facing DSFS compiler, serialization and parsing preserve the honest execution
-of the argument.
+For the protocol-facing DSFS compiler, the serialization law of \Cref{def:narg_serializer}
+preserves honest execution of the argument in \Cref{constr:dsfs_transformation}.
 \end{remark}

@@ -3,7 +3,7 @@
 
 Lazy sampling tables and ordered query-answer logs are defined in \Cref{def:lazy_sampling_table} and~\Cref{def:oracle_run}, respectively.
 
-Several definitions in this section (most notably related to interactive proofs, non-interactive arguments, and the Fiat--Shamir transformation) are direct adaptations of definitions in \cite{ChiesaYogev2024}.
+The oracle notation below follows~\cite[Chapter~7]{ChiesaYogev2024}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -27,14 +27,15 @@ We denote \(\adv^{\OracleFunction}\) the fact that algorithm \(\adv\) has query 
 
 The independently sampled hash and round functions may be implemented by \defemph{lazy sampling} (\Cref{def:lazy_sampling_table}), starting from an empty lookup table. Query-answer traces separately record every call, including repeats. The ideal permutation and its inverse instead share a consistent partial bijection. A fresh forward query samples an unused output uniformly; a fresh inverse query samples an unused input uniformly. Repeated queries return the recorded answer.
 
-The underlying public-coin IP has no external oracle access. Probabilistic algorithms use private randomness. The transformed argument uses only the explicitly specified sponge or round oracles, and the query budgets below count calls to those public oracles.
+The paper treats a public-coin IP whose algorithms use private randomness and have no external oracle access. Its transformed argument uses the specified sponge or round oracles, and its query budgets count calls to those public oracles.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsubsection{Duplex sponge in overwrite mode}
 \label{sec:dsfs_duplex_sponge}
 
-We describe a duplex sponge (in overwrite mode) that is directly inspired from \cite{BertoniDPV12}. The setting is one where there are two random oracles:
+The duplex interface follows~\cite{BertoniDPV12}. The overwrite-mode construction
+of~\cite[Construction~3.3]{CO25} uses two oracles:
 \begin{itemize}
 \item a random function \(\SpongeHash\colon \InstanceSpace \to \SpongeCapacitySpace\), and
 \item a random permutation \(\SpongePermutation\colon \Alphabet^{\SpongePermutationWidth} \to \Alphabet^{\SpongePermutationWidth}\) (that we sometimes view as a function \(\SpongePermutation\colon \SpongeRateSpace \times \SpongeCapacitySpace \to \SpongeRateSpace \times \SpongeCapacitySpace\)).
@@ -69,7 +70,6 @@ Let \(\SpongeHash:\InstanceSpace\to\Alphabet^{\SpongeCapacity}\) be a hash, let 
   6.& \text{return }(\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex).
 \end{array}\right]
 \end{equation*}
-\label{item:dsfs_sponge_write_rate}
 In line~5, \(\SpongePermutationState[\SpongeAbsorbIndex]:=\chi_j\) replaces only that rate symbol.
 
 \emph{\(\SpongeSqueeze^\SpongePermutation((\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex),\ell)\)} reads \(\ell\) rate symbols and returns them with the updated state:
@@ -83,14 +83,12 @@ In line~5, \(\SpongePermutationState[\SpongeAbsorbIndex]:=\chi_j\) replaces only
   6.& \text{return }((\SpongeSqueezedSymbol_1,\ldots,\SpongeSqueezedSymbol_\ell),(\SpongePermutationState,\SpongeAbsorbIndex,\SpongeSqueezeIndex)).
 \end{array}\right]
 \end{equation*}
-Both procedures leave the entire state unchanged on empty input. In contrast, the paper's \(\SpongeAbsorb\) sets \(\SpongeSqueezeIndex:=\SpongeRate\) even on empty input.
+Both Lean procedures leave the entire state unchanged on empty input.
+In~\cite[Construction~3.3]{CO25}, empty absorption resets the squeeze index to \(\SpongeRate\).
 \uses{def:dsfs_duplex_state}
 \lean{DuplexSponge.start, DuplexSponge.absorb, DuplexSponge.squeeze}
 \leanok
 \end{construction}
-
-Empty absorption returns the state unchanged. CO25 Construction 3.3 resets the
-squeeze index even on empty input.
 
 \subsubsection{Duplex Sponge Formalization Details}
 \label{sec:dsfs_duplex_formal_interface}

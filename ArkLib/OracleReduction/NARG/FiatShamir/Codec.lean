@@ -13,8 +13,8 @@ public import VCVio.OracleComp.EvalDist.DiscreteTVDistFintype
 /-!
 # Duplex-sponge Fiat–Shamir codecs
 
-This module defines the message-length interfaces, the round-indexed codec, and the salt
-encoding shared with the canonical Fiat–Shamir oracle.
+This module defines the message-length interfaces and the round-indexed codec for
+encoding prover messages and decoding verifier messages.
 -/
 
 @[expose] public section
@@ -25,8 +25,8 @@ namespace ProtocolSpec
   message as a natural number (to be interpreted as a vector of units `U` of the given size for some
   sponge unit `U`).
 
-  `U`-independent so that size-only helpers (e.g. `numPermQueriesProverMessage`) stay free of the
-  unit parameter. `Codec pSpec U` extends this class. -/
+  `U`-independent so that size-only helpers stay free of the unit parameter.
+  `Codec pSpec U` extends this class. -/
 class HasProverMessageSize {n : ℕ} (pSpec : ProtocolSpec n) where
   /-- The number of sponge units in the encoded prover message. -/
   proverMessageSize : pSpec.MessageIdx → Nat
@@ -69,8 +69,9 @@ class Codec {n : ℕ} (pSpec : ProtocolSpec n) (U : Type)
       [SampleableType (Vector U (verifierMessageSize i))] [SampleableType (pSpec.Challenge i)],
       discreteTVDist ($ᵗ (pSpec.Challenge i)) (decode i <$> ($ᵗ (Vector U (verifierMessageSize i))))
         ≤ decodingBias i
-  /-- **[CO25, Definition 4.1]** For every `i`, `decode i` is surjective: every verifier message has
-    at least one encoded preimage. Required for the `ψ⁻¹` sampler in the Section 5.8 reduction. -/
+  /-- **[CO25, Lemma 3.2 and §5.8]** For every `i`, `decode i` is surjective: every verifier
+    message has at least one encoded preimage. Required for the `ψ⁻¹` sampler in the Section 5.8
+    reduction. -/
   decode_surjective : ∀ i, Function.Surjective (decode i)
 
 namespace Codec

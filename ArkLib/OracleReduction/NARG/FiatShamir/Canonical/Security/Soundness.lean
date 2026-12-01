@@ -18,10 +18,8 @@ The proofs are in `Canonical/Security/Proofs/Soundness.lean`.
 
 ## Main results
 
-* `canonicalFiatShamir_soundness` and `canonicalFiatShamir_knowledgeSoundness` give adaptive
-  soundness and knowledge soundness with uniform private coins.
-* `canonicalFiatShamir_soundness_withSampler` and
-  `canonicalFiatShamir_knowledgeSoundness_withSampler` allow a supplied private sampler.
+* `canonicalFiatShamir_soundness` gives adaptive soundness with uniform private coins.
+  `canonicalFiatShamir_soundness_withSampler` allows a supplied private sampler.
 * `CanonicalFS.canonicalFiatShamir_knowledgeSoundness_of_fixedExtractor` constructs an
   argument extractor from a supplied state-restoration extractor.
 * `CanonicalFS.publicCoin_soundness` and `CanonicalFS.publicCoin_knowledge_soundness_withExtractor`
@@ -32,6 +30,7 @@ The proofs are in `Canonical/Security/Proofs/Soundness.lean`.
 ## References
 
 * [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
+* [Chiesa, A. and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
 -/
 
 @[expose] public section
@@ -51,9 +50,10 @@ variable [DecidableEq StmtIn]
 
 omit [VCVCompatible StmtIn] in
 /-- Transport a supplied SR extractor, without choosing it after the query budget.
-The conclusion uses the NARG extractor interface documented above. Repackaging preserves all
-queries, and the selector implication transfers the same `IsQueryBoundP` budget.
-Adapted from the straightline case of **[snarg-book, Theorem 14.4.1]**. -/
+The constructed NARG extractor reconstructs the transcript from the verifier log.
+Repackaging preserves all queries, and the selector implication transfers the same
+`IsQueryBoundP` budget.
+Adapted from the straightline case of **[ChiesaYogev2024, Theorem 14.4.1]**. -/
 theorem canonicalFiatShamir_knowledgeSoundness_of_fixedExtractor
     {Salt : Type} [VCVCompatible Salt]
     {κ : Type} (privateSpec : OracleSpec κ) (privateImpl : QueryImpl privateSpec ProbComp)
@@ -93,11 +93,7 @@ section CanonicalSecurity
 
 open CanonicalFS
 
-variable [DecidableEq StmtIn]
-  [∀ i, DecidableEq (pSpec.Message i)]
-
-omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
-  [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)] in
+omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- **[CO25, Theorem 3.18]** Single-salt FS soundness from IP SR-soundness.
 
 If `V` has state-restoration soundness for `langIn` in the game with salt space `Salt`, with error
@@ -110,7 +106,7 @@ SR premise is also counted in the FS conclusion. For the paper-facing formulatio
 every public query with `publicQuerySelector (fun _ => True)`.
 To count only queries for verifier messages, choose the move selector on both sides. Repackaging
 preserves queries exactly, so neither choice increases the budget or the soundness error.
-Adapted from **[snarg-book, Theorem 14.3.1]** to the single-salt construction. -/
+Adapted from **[ChiesaYogev2024, Theorem 14.3.1]** to the single-salt construction. -/
 theorem canonicalFiatShamir_soundness_withSampler
     {Salt : Type}
     {κ : Type} (privateSpec : OracleSpec κ) (privateImpl : QueryImpl privateSpec ProbComp)
@@ -140,50 +136,7 @@ theorem canonicalFiatShamir_soundness_withSampler
     privateSpec privateImpl V langIn langOut fsInit fsImpl
     queryBoundSelector srQueryBoundSelector hCount t ε h_sr
 
-omit [VCVCompatible StmtIn] [DecidableEq StmtIn]
-  [∀ i, DecidableEq (pSpec.Message i)] in
-/-- Existential corollary of the straightline bound for a supplied extractor. In ArkLib,
-existential knowledge soundness with unbounded extractors is equivalent to relation
-soundness in the `NARG.Verifier` security games. -/
-theorem canonicalFiatShamir_knowledgeSoundness_withSampler
-    {Salt : Type} [VCVCompatible Salt]
-    {κ : Type} (privateSpec : OracleSpec κ) (privateImpl : QueryImpl privateSpec ProbComp)
-    (V : Verifier oSpec StmtIn StmtOut pSpec)
-    (relIn : Set (StmtIn × WitIn)) (langOut : Set StmtOut)
-    (fsInit : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
-    (fsImpl : QueryImpl oSpec
-      (StateT (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp))
-    (queryBoundSelector srQueryBoundSelector :
-      (privateSpec + (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec)).Domain → Prop)
-    [DecidablePred queryBoundSelector] [DecidablePred srQueryBoundSelector]
-    (hCount : ∀ q, srQueryBoundSelector q → queryBoundSelector q)
-    (ε : ℕ → ENNReal)
-    (hSR : ∃ E : Extractor.StateRestoration oSpec StmtIn WitIn Unit pSpec (Salt := Salt),
-      ∀ t, ∀ P : OracleComp (privateSpec + (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec))
-        ((StmtIn × Salt) × pSpec.Messages × Unit),
-        P.IsQueryBoundP srQueryBoundSelector t →
-        Verifier.StateRestoration.knowledgeSoundnessFailureProb (Salt := Salt)
-          fsInit fsImpl E
-          relIn {yu : StmtOut × Unit | yu.1 ∈ langOut}
-          V (normalizePrivateCoins privateImpl P) ≤ ε t) :
-    ∃ extractor : StmtIn → FSSaltedNARGString pSpec Salt →
-      QueryLog (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec) →
-      QueryLog (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec) →
-      OptionT (OracleComp (unifSpec + (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec)))
-        WitIn,
-      ∀ t, ∀ P : OracleComp (privateSpec + (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec))
-        (StmtIn × FSSaltedNARGString pSpec Salt), P.IsQueryBoundP queryBoundSelector t →
-        Pr{let out ← adaptiveNARGKnowledgeSoundnessExp fsInit
-            (fsImpl.addLift srChallengeQueryImpl')
-            (Verifier.compileFiatShamir (Salt := Salt) V).toNARG extractor
-            (normalizePrivateCoins privateImpl P)}[
-              nargKSFailEvent relIn langOut out] ≤ ε t :=
-  CanonicalFS.SoundnessProofs.transferKnowledgeSoundnessWithSampler
-    privateSpec privateImpl V relIn langOut fsInit fsImpl
-    queryBoundSelector srQueryBoundSelector hCount ε hSR
-
-omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
-  [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)] in
+omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- Single-salt FS soundness with standard private randomness. -/
 theorem canonicalFiatShamir_soundness
     {Salt : Type}
@@ -207,37 +160,7 @@ theorem canonicalFiatShamir_soundness
   CanonicalFS.SoundnessProofs.transferSoundness V langIn langOut fsInit fsImpl queryBoundSelector
     srQueryBoundSelector hCount t ε h_sr
 
-omit [VCVCompatible StmtIn] [DecidableEq StmtIn]
-  [∀ i, DecidableEq (pSpec.Message i)] in
-/-- Existential corollary of the straightline bound for a supplied extractor. In ArkLib,
-existential knowledge soundness with unbounded extractors is equivalent to relation
-soundness in the `NARG.Verifier` security games. -/
-theorem canonicalFiatShamir_knowledgeSoundness
-    {Salt : Type} [VCVCompatible Salt]
-    (V : Verifier oSpec StmtIn StmtOut pSpec)
-    (relIn : Set (StmtIn × WitIn)) (langOut : Set StmtOut)
-    (fsInit : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
-    (fsImpl : QueryImpl oSpec
-      (StateT (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp))
-    (queryBoundSelector :
-      (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec).Domain → Prop)
-    (srQueryBoundSelector : (oSpec + srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain → Prop)
-    [DecidablePred queryBoundSelector] [DecidablePred srQueryBoundSelector]
-    (hCount : ∀ q, srQueryBoundSelector q → queryBoundSelector q)
-    (ε : ℕ → ENNReal)
-    (hSR : Verifier.StateRestoration.knowledgeSoundnessQueryBounded (Salt := Salt)
-      fsInit fsImpl relIn
-      {yu : StmtOut × Unit | yu.1 ∈ langOut}
-      V srQueryBoundSelector ε) :
-    (Verifier.compileFiatShamir (Salt := Salt) V).toNARG.adaptiveNARGKnowledgeSoundnessQueryBounded
-      fsInit (fsImpl.addLift (srChallengeQueryImpl' (pSpec := pSpec)))
-      relIn langOut queryBoundSelector ε :=
-  CanonicalFS.SoundnessProofs.transferKnowledgeSoundness
-    V relIn langOut fsInit fsImpl queryBoundSelector
-    srQueryBoundSelector hCount ε hSR
-
-omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
-  [DecidableEq StmtIn] [∀ i, DecidableEq (pSpec.Message i)] in
+omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- Soundness of canonical Fiat-Shamir for every salt length, including zero.
 The SR game carries salt separately from the original statement and input relation. -/
 theorem fiatShamir_soundness
@@ -265,37 +188,6 @@ theorem fiatShamir_soundness
   CanonicalFS.SoundnessProofs.saltLengthSoundness
     saltLength V langIn langOut fsInit fsImpl queryBoundSelector
     srQueryBoundSelector hCount t ε h_sr
-
-omit [VCVCompatible StmtIn] [DecidableEq StmtIn]
-  [∀ i, DecidableEq (pSpec.Message i)] in
-/-- Existential corollary of the straightline bound for a supplied extractor. In ArkLib,
-existential knowledge soundness with unbounded extractors is equivalent to relation
-soundness in the `NARG.Verifier` security games. -/
-theorem fiatShamir_knowledgeSoundness
-    {U : Type} [VCVCompatible U] (saltLength : ℕ)
-    (V : Verifier oSpec StmtIn StmtOut pSpec)
-    (relIn : Set (StmtIn × WitIn)) (langOut : Set StmtOut)
-    (fsInit : ProbComp
-      (QueryImpl (srVerifierMessageOracle (StmtIn × Vector U saltLength) pSpec) Id))
-    (fsImpl : QueryImpl oSpec
-      (StateT (QueryImpl (srVerifierMessageOracle (StmtIn × Vector U saltLength) pSpec) Id)
-        ProbComp))
-    (queryBoundSelector :
-      (oSpec + fsVerifierMessageOracle (StmtIn × Vector U saltLength) pSpec).Domain → Prop)
-    (srQueryBoundSelector :
-      (oSpec + srVerifierMessageOracle (StmtIn × Vector U saltLength) pSpec).Domain → Prop)
-    [DecidablePred queryBoundSelector] [DecidablePred srQueryBoundSelector]
-    (hCount : ∀ q, srQueryBoundSelector q → queryBoundSelector q)
-    (ε : ℕ → ENNReal)
-    (hSR : Verifier.StateRestoration.knowledgeSoundnessQueryBounded (Salt := Vector U saltLength)
-      fsInit fsImpl relIn
-      {yu : StmtOut × Unit | yu.1 ∈ langOut}
-      V srQueryBoundSelector ε) :
-    (V.fiatShamirSalted (U := U) saltLength).toNARG.adaptiveNARGKnowledgeSoundnessQueryBounded
-      fsInit (fsImpl.addLift (srChallengeQueryImpl' (pSpec := pSpec)))
-      relIn langOut queryBoundSelector ε :=
-  CanonicalFS.SoundnessProofs.saltLengthKnowledgeSoundness saltLength V relIn langOut fsInit fsImpl
-    queryBoundSelector srQueryBoundSelector hCount ε hSR
 
 end CanonicalSecurity
 
@@ -358,24 +250,6 @@ theorem publicCoin_knowledge_soundness_withExtractor
           t (error sec (saltSize sec n) n t) :=
   CanonicalFS.SoundnessProofs.publicCoinKnowledgeSoundnessWithExtractor
     init V size saltSize relation error E hE
-
-/-- Existential corollary of the straightline bound for a supplied extractor. In ArkLib,
-existential knowledge soundness with unbounded extractors is equivalent to relation
-soundness in the `NARG.Verifier` security games. -/
-theorem publicCoin_knowledge_soundness (relation : Set (Statement × Witness))
-    (error : ℕ → ℕ → ℕ → ℕ → ENNReal)
-    (hSR : ∀ sec, IP.srKnowledgeSoundness (init sec) (fun _ n => V sec n)
-      relation size (error sec)) :
-    ∃ E : ∀ sec n, NARG.Extractor
-        ([]ₒ + fsVerifierMessageOracle (Statement × Salt sec (saltSize sec n) n) (pSpec sec n))
-        Statement Witness (FSSaltedNARGString (pSpec sec n) (Salt sec (saltSize sec n) n)),
-      ∀ sec n t,
-        ((_root_.Verifier.compileFiatShamir (Salt := Salt sec (saltSize sec n) n)
-          (V sec n)).restrictSize size n).toNARG
-          |>.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
-            (init sec (saltSize sec n) n) publicCoinOracleImpl relation {true} (E sec n)
-            (fun _ => True) t (error sec (saltSize sec n) n t) :=
-  CanonicalFS.SoundnessProofs.publicCoinKnowledgeSoundness init V size saltSize relation error hSR
 
 end Families
 

@@ -10,7 +10,7 @@ The security theorems allow the protocol and oracle distribution to depend on th
 \paragraph{Basic Fiat--Shamir Formalization Details}
 \label{sec:basic_fs_interface}
 
-\begin{definition}[Basic Fiat--Shamir oracle distribution]
+\begin{definition}[Basic Fiat--Shamir oracle distribution {\cite[Eq.~(4)]{CO25}}]
 \label{def:basic_fs_oracle_distribution}
 Let \(\InstanceSpace,\SaltType\) be finite statement and salt spaces, and let the message spaces of the public-coin IP be finite and nonempty. Number the verifier messages \(1,\ldots,\IPVerifierMessageCount\), and let \(m_i\) count the prover messages preceding verifier message \(i\). The basic-FS oracle distribution \(\FSOracleDistribution\) samples independently
 \begin{equation*}
@@ -56,8 +56,10 @@ including verifier positions after the last prover message. In
   (\IPProverMessage_j)_{j\in[\IPProverMessageCount]},
   (\IPVerifierMessage_i)_{i\in[\IPVerifierMessageCount]})\).
 \end{enumerate}
-The verifier reconstructs the full IP transcript from the supplied prover messages and these verifier messages, in their protocol order. This is the same reconstruction used in the single-salt state-restoration game. The byte-facing compiler serializes the typed NARG string as in \Cref{def:narg_serializer}.
-\lean{InteractiveProtocol.Core.compileFiatShamir, InteractiveProtocol.Core.compileFiatShamirBytes,
+The verifier reconstructs the full IP transcript from the supplied prover messages and these verifier messages, in their protocol order. This is the same reconstruction used in the single-salt state-restoration game. The byte-facing compiler serializes the NARG string as in \Cref{def:narg_serializer}.
+\lean{InteractiveProtocol.Core.toReduction_verdict,
+  InteractiveProver.compileFiatShamir_eq_sendMessage, InteractiveVerifier.compileFiatShamir_eq_verify,
+  InteractiveProtocol.Core.compileFiatShamir, InteractiveProtocol.Core.compileFiatShamirBytes,
   InteractiveProtocol.compileFiatShamirUniform, InteractiveProtocol.compileFiatShamirBytesUniform, Prover.compileFiatShamir, Verifier.compileFiatShamir, Reduction.compileFiatShamir, ProtocolSpec.Messages.deriveTranscriptFS, ProtocolSpec.Messages.deriveTranscriptSR, ProtocolSpec.MessagesUpTo.deriveTranscriptSRAux}
 \leanok
 \uses{def:public_coin_ip_structure, def:basic_fs_oracle_distribution, def:ip_state_restoration_game, def:transcript}
@@ -155,7 +157,7 @@ The verifier log reconstructs the full IP transcript; the prover log is the SR m
 \leanok
 \end{definition}
 
-\begin{theorem}[Straightline basic Fiat--Shamir knowledge soundness {\cite[Theorem~3.19]{CO25}~\cite[Theorem~14.4.1]{ChiesaYogev2024}}]
+\begin{theorem}[Straightline basic Fiat--Shamir knowledge soundness {\cite[Theorem~3.19, straightline case]{CO25}~\cite[Theorem~14.4.1, straightline case]{ChiesaYogev2024}}]
 \label{thm:fiat_shamir_straightline_knowledge_soundness}
 For each \(\secpar\), suppose that the IP family has straightline state-restoration knowledge-soundness error \(\IPSRKnowledgeSoundnessError(\secpar;s,\InstanceSizeBound,\SRMoveBound)\), witnessed by one SR extractor family for all salt sizes, instance-size bounds, and move budgets. Then the basic-FS argument has adaptive straightline knowledge-soundness error satisfying, for every \(\secpar,\InstanceSizeBound,\CountedQueryBound\),
 \begin{equation*}

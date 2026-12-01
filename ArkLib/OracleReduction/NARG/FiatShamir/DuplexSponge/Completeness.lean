@@ -15,7 +15,7 @@ The structured and serialized arguments share the stateful ambient oracle handle
 protocol. The source prover and verifier can draw from a separate uniform-coin slot. In the
 compiled interface that slot follows the public sponge oracle and also supplies the salt.
 `D_𝔖.sampleWithState` samples the public sponge realization independently of the ambient
-initialization. The hash table is sampled over the finite statement type.
+initialization.
 The optimized prover omits the terminal sponge work. The omitted challenge
 handlers must preserve the ambient state, as stated by
 `InteractiveProtocol.PreservesTerminalState`.
@@ -58,7 +58,8 @@ section Perfect
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 
-/-- **[CO25, Construction 4.3]** — Perfect completeness of the salted DSFS argument. -/
+/-- **[CO25, Construction 4.3]** — Perfect completeness of the salted DSFS argument.
+The ideal oracle samples a uniform hash function on the finite statement type. -/
 theorem duplex_sponge_fiat_shamir_perfect_completeness
     (saltLength : ℕ)
     (hTerminal : IP.PreservesTerminalState impl)

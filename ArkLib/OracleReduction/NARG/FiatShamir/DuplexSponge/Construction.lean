@@ -48,7 +48,7 @@ namespace ProtocolSpec.Messages
 
   This is used to define `deriveTranscriptDSFS`. The body uses only permutation queries
   (`squeeze`, `absorb`); the return type is the narrow `duplexSpongeForwardOracle`, encoding
-  [CO25, Figure 4, line 3] (`𝒱^{h,p}`) at the type level. -/
+  the oracle access of `𝒱^{h,p}` at the type level. -/
 def deriveTranscriptDSFSAux {ι : Type} {oSpec : OracleSpec ι} {StmtIn : Type}
     (sponge : CanonicalDuplexSponge U)
     (messages : pSpec.Messages) (i : Fin (n + 1)) :
@@ -181,10 +181,7 @@ transcript.
 section SaltedConstruction
 
 /-- **[CO25, Construction 4.3]** Derive the full transcript from prover messages after explicitly
-absorbing a public salt `τ`.
-
-This reconstructs the transcript for the salted compiler in CO25 Construction 4.3.
--/
+absorbing a public salt `τ`. -/
 def ProtocolSpec.Messages.deriveTranscriptDSFS {ι : Type} {oSpec : OracleSpec ι}
     {StmtIn : Type} {δ : Nat}
     (stmtIn : StmtIn) (salt : Vector U δ) (messages : pSpec.Messages) :
@@ -210,12 +207,10 @@ def verifyWithDerivedTranscript {m : Type → Type} [Monad m]
 
 end DuplexSpongeFS
 
-/-- **[CO25, Construction 4.3]** Narrow-typed salted DSFS verifier surface — [CO25, Figure 4,
-line 3] (`𝒱^{h,p}`) for the salted compiler in CO25 Construction 4.3.
+/-- **[CO25, Construction 4.3]** Salted DSFS verifier with forward-only sponge access.
 
 Lives at `oSpec + duplexSpongeForwardOracle StmtIn U`, omitting the inverse permutation slot
-`p⁻¹` at the type level. Used by the §5.8 hybrid security games to invoke the honest verifier
-without granting it syntactic access to `p⁻¹`. -/
+`p⁻¹` at the type level. This is the oracle interface of `𝒱^{h,p}` in Hyb₀, line 3 of Figure 4. -/
 def Verifier.duplexSpongeFiatShamirForward (δ : Nat)
     (V : Verifier oSpec StmtIn StmtOut pSpec) :
     NonInteractiveVerifier (DSFSTypedNARGString (pSpec := pSpec) (U := U) δ)
