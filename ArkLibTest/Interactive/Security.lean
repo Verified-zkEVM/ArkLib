@@ -37,7 +37,7 @@ instance : ∀ b, MeasurableSpace (trueBit.Witness b) := fun _ => ⊤
 def judgement : OutputJudgement Bool (trueBit.const Unit) where
   context _ := ()
   verdict b := some b
-  proverStatement b := b
+  proverStatement b := some b
   witness _ _ _ := some ()
 
 /-- Each adversary chooses a Boolean statement and returns it as the outcome. -/
@@ -780,16 +780,23 @@ instance : ∀ b, DiscreteMeasurableSpace (coinInput.Witness b) :=
 instance : ∀ b, Countable (coinInput.Witness b) := fun _ =>
   inferInstanceAs (Countable (Bool × Nat))
 
+/-- The payload is the claimed output and its witness. The extractor reads the same number. -/
+def coinDecoder : Extractor.OutputDecoder (l := plainSig) (Out := fun _ => Nat)
+    (Wout := fun _ => Nat) anyOutput where
+  claim _ n := some n
+  witness obs _ _ := some obs.2.1
+  convert _ _ n := n
+
 /-- The prover's numeric payload is the witness at any accepted statement. -/
 def coinReadWitness : Extractor.OutputReader (l := plainSig) (s := coin)
     (Out := fun _ => Nat) (Wout := fun _ => Nat) (T := fun _ => Nat) :=
-  fun obs _ _ => some obs.2.1
+  coinDecoder.reader
 
 /-- Judge a coin outcome against `anyOutput`: the prover's output is its claimed statement,
 and serves as its witness. -/
 def coinJudgement :
     OutputJudgement (Outcome plainSig coin (fun _ => Nat) (fun _ => Nat)) anyOutput :=
-  .ofOutcome anyOutput (fun _ n => n) coinReadWitness
+  coinDecoder.judgement
 
 /-- Reads the challenge from the transcript and the sizes of both participant logs. -/
 def coinLoggedExtractor :
@@ -843,13 +850,9 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness)
   exact hbad _ hn hacc
 
 /-- The logged extractor certifies classical knowledge soundness with zero error. -/
-example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
-    (classicalStraightLine (ambient := counter) (Out := fun _ => Nat) coinInput.Witness
-      coinVerifier coinOracle
-      coinReadWitness (OracleSpec.SubSpec.identity counter)
-      (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)
+example : coinVerifier.classicalKnowledgeSoundnessWith coinOracle coinInput anyOutput coinDecoder
     coinLoggedExtractor 0 := by
-  unfold coinModel Verifier.classicalModel classicalStraightLine
+  unfold Verifier.classicalKnowledgeSoundnessWith Verifier.classicalModel classicalStraightLine
   rw [knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
   exact ⟨classicalStraightLine_marginal coinInput.Witness coinVerifier coinOracle
@@ -862,7 +865,7 @@ example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
 example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
     (classicalTranscriptOnly (ambient := counter) (Out := fun _ => Nat) coinInput.Witness
       coinVerifier coinOracle
-      coinReadWitness (OracleSpec.SubSpec.identity counter)
+      coinDecoder (OracleSpec.SubSpec.identity counter)
       (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)
     coinTranscriptExtractor 0 := by
   unfold coinModel Verifier.classicalModel classicalTranscriptOnly

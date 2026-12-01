@@ -175,23 +175,26 @@ variable [∀ stmt, MeasurableSpace (Witness stmt)]
 uses the world state after the chooser, interaction and verification. -/
 noncomputable def adaptiveStraightLineOn {Adv : Type w}
     (world : StatefulOracle worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    {output : PromiseRelation.Family (Path s) T}
+    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     ExtractionInterface (V.adaptiveModelOn world prover embedding) Witness where
   Ext := ULift.{w} (Extractor.StraightLine worldSpec s Witness Wout)
   experiment E a := 𝒟[experiment (world.prod (.fresh _))
-    (V.adaptiveExtractionGame readOut E.down (prover a) embedding)]
+    (V.adaptiveExtractionGame D.reader E.down (prover a) embedding)]
   cost _ _ := 0
 
 /-- Straight-line extraction for all adaptive provers with fresh challenges. -/
 noncomputable def adaptiveStraightLine (world : StatefulOracle worldSpec)
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    {output : PromiseRelation.Family (Path s) T}
+    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     ExtractionInterface (V.adaptiveModel (Out := Out) world embedding) Witness :=
-  V.adaptiveStraightLineOn world id readOut embedding
+  V.adaptiveStraightLineOn world id D embedding
 
+omit [MeasurableSpace S] in
 /-- Against a tagged pure chooser, a straight-line extractor sees exactly the tagged classical
 joint law of the statement, outcome and extraction result. -/
 theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle worldSpec)
@@ -199,18 +202,42 @@ theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle world
     (E : Extractor.StraightLine worldSpec s Witness Wout)
     (adv : Σ _ : S, Prover plainSig (unifSpec + worldSpec) s Out)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    (lawful : @LawfulSubSpec _ _ verifierSpec worldSpec embedding := by
-      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
-    (injective : Function.Injective embedding.onQuery := by
-      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    (V.adaptiveStraightLineOn world AdaptiveProver.ofProver readOut embedding).experiment ⟨E⟩ adv =
-      (classicalStraightLine Witness V (world.prod (.fresh _)) readOut
-        embedding lawful injective).experiment E adv := by
-  simp only [adaptiveStraightLineOn, classicalStraightLine, ExtractionInterface.ofFamily]
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    𝒟[experiment (world.prod (.fresh _))
+      (V.adaptiveExtractionGame readOut E (AdaptiveProver.ofProver adv) embedding)] =
+      (𝒟[experiment (world.prod (.fresh _))
+        (extractionGame V readOut E adv.1 adv.2 embedding)]).map (Sigma.mk adv.1) := by
   rw [V.adaptiveExtractionGame_of_choose_eq_pure _ _ _ adv.1 () rfl embedding, experiment_map,
     evalDist_map _ (ExtractionInterface.measurableEmbedding_sigmaMk _).measurable]
   rfl
+
+/-- Knowledge soundness against the given class of adaptive provers and a fixed extractor.
+Validity and extraction use the same witness decoder. -/
+abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace S]
+    (world : StatefulOracle worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
+    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
+    [∀ stmt, MeasurableSpace (input.Witness stmt)]
+    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (E : Extractor.StraightLine worldSpec s input.Witness Wout) (ε : ℝ≥0∞)
+    (embedding : verifierSpec ⊂ₒ worldSpec := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    Prop :=
+  Interactive.knowledgeSoundnessWith _ input output D.judgement
+    (V.adaptiveStraightLineOn world prover D embedding) ⟨E⟩ ε
+
+/-- Knowledge soundness against the given class of adaptive provers with one extractor.
+Validity and extraction use the same witness decoder. -/
+abbrev adaptiveKnowledgeSoundness {Adv : Type w} [DiscreteMeasurableSpace S]
+    (world : StatefulOracle worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
+    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
+    [∀ stmt, MeasurableSpace (input.Witness stmt)]
+    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (ε : ℝ≥0∞)
+    (embedding : verifierSpec ⊂ₒ worldSpec := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    Prop :=
+  Interactive.knowledgeSoundness _ input output D.judgement
+    (V.adaptiveStraightLineOn world prover D embedding) ε
 
 /-- Knowledge soundness against tagged pure choosers is classical straight-line knowledge
 soundness at the given prover output type. Both notions choose an extractor before the prover. -/
@@ -218,8 +245,7 @@ theorem knowledgeSoundness_adaptiveStraightLineOn_ofProver_iff [DiscreteMeasurab
     (world : StatefulOracle worldSpec) (input : PromiseRelation S)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (output : PromiseRelation.Family (Path s) T)
-    (J : OutputJudgement (Outcome plainSig s Out T) output)
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
     (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -227,26 +253,25 @@ theorem knowledgeSoundness_adaptiveStraightLineOn_ofProver_iff [DiscreteMeasurab
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    Interactive.knowledgeSoundness _ input output J
-        (V.adaptiveStraightLineOn world AdaptiveProver.ofProver readOut embedding) ε ↔
-      Interactive.knowledgeSoundness _ input output J
-        (classicalStraightLine input.Witness V (world.prod (.fresh _)) readOut
-          embedding lawful injective) ε := by
+    V.adaptiveKnowledgeSoundness world AdaptiveProver.ofProver input output D ε embedding ↔
+      V.classicalKnowledgeSoundness (world.prod (.fresh _)) input output D ε
+        embedding lawful injective := by
   let adaptive := V.adaptiveStraightLineOn (Witness := input.Witness) world
-    AdaptiveProver.ofProver readOut embedding
-  let classical := classicalStraightLine input.Witness V (world.prod (.fresh _)) readOut
+    AdaptiveProver.ofProver D embedding
+  let classical := classicalStraightLine input.Witness V (world.prod (.fresh _)) D
     embedding lawful injective
   let Ext := Extractor.StraightLine worldSpec s input.Witness Wout
-  change (∃ E : ULift Ext, knowledgeSoundnessWith _ input output J adaptive E ε) ↔
-    (∃ E : Ext, knowledgeSoundnessWith _ input output J classical E ε)
+  change (∃ E : ULift Ext, knowledgeSoundnessWith _ input output D.judgement adaptive E ε) ↔
+    (∃ E : Ext, knowledgeSoundnessWith _ input output D.judgement classical E ε)
   rw [ULift.exists]
   apply exists_congr
   intro E
   unfold knowledgeSoundnessWith
   apply forall_congr'
   intro adv
-  dsimp only [adaptive, classical]
-  rw [V.adaptiveStraightLineOn_ofProver_experiment world readOut E adv embedding lawful injective]
+  dsimp only [adaptive, classical, adaptiveStraightLineOn, classicalStraightLine,
+    ExtractionInterface.ofFamily]
+  rw [V.adaptiveStraightLineOn_ofProver_experiment world D.reader E adv embedding]
   rw [V.adaptiveModelOn_ofProver_outcome world adv embedding]
   rfl
 

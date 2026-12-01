@@ -115,7 +115,7 @@ abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient :
     (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
   Interactive.completeness input output
-    (OutputJudgement.ofOutcome output readStatement readWitness)
+    (OutputJudgement.ofOutcome output (fun tr out => some (readStatement tr out)) readWitness)
     (fun stmt w => 𝒟[experiment oracle
       (R.runOutcome stmt (witness stmt w))])
     (fun _ _ => evalDist_apply_univ_le_one _) ε
@@ -141,7 +141,7 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
     (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
   Interactive.completeness input output
-    (OutputJudgement.ofOutcome output readStatement readWitness)
+    (OutputJudgement.ofOutcome output (fun tr out => some (readStatement tr out)) readWitness)
     (fun stmt w => 𝒟[experiment oracle
       (R.runOutcome stmt.1 stmt.2 (witness stmt w))])
     (fun _ _ => evalDist_apply_univ_le_one _) ε

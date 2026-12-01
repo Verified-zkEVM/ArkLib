@@ -268,6 +268,35 @@ def Extractor.OutputReader.ofPair {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P ro
     OutputReader (Out := fun tr => Claim tr × Wout tr) (Wout := Wout) (T := T) :=
   fun obs _ _ => some obs.2.1.2
 
+/-- Decode the prover's claim and its witness at an accepted verdict. The judgement uses the
+decoded witness directly. The extractor receives that witness in its declared representation. -/
+structure Extractor.OutputDecoder {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly}
+    {s : FreeM P PUnit} {Out Wout : Transcript l s → Type} {T : Path s → Type}
+    (output : PromiseRelation.Family (Path s) T) where
+  /-- Read the prover's claimed output statement, if present. -/
+  claim : ∀ tr, Out tr → Option (T tr.path)
+  /-- Decode the prover's witness for the statement accepted by the verifier. -/
+  witness : ∀ (obs : Outcome l s Out T) t, obs.2.2 = some t →
+    Option ((output obs.1.path).Witness t)
+  /-- Convert a decoded witness to the extractor's input type at the transcript. -/
+  convert : ∀ (tr : Transcript l s) t, (output tr.path).Witness t → Wout tr
+
+/-- Judge the verifier's outcome using the relation witness from the shared decoder. -/
+def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly}
+    {s : FreeM P PUnit} {Out Wout : Transcript l s → Type} {T : Path s → Type}
+    {output : PromiseRelation.Family (Path s) T}
+    (D : OutputDecoder (l := l) (Out := Out) (Wout := Wout) output) :
+    OutputJudgement (Outcome l s Out T) output :=
+  OutputJudgement.ofOutcome output D.claim D.witness
+
+/-- Read the same relation witness for extraction, applying the decoder's explicit conversion. -/
+def Extractor.OutputDecoder.reader {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly}
+    {s : FreeM P PUnit} {Out Wout : Transcript l s → Type} {T : Path s → Type}
+    {output : PromiseRelation.Family (Path s) T}
+    (D : OutputDecoder (l := l) (Out := Out) (Wout := Wout) output) :
+    OutputReader (l := l) (Out := Out) (Wout := Wout) (T := T) :=
+  fun obs t h => (D.witness obs t h).map (D.convert obs.1 t)
+
 /-- Run `V` with logging, then pass the decoded output witness and the logs to `E` on acceptance.
 The game returns `none` after rejection, if decoding returns no witness or if extraction fails. -/
 def extractionGame {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
@@ -358,7 +387,8 @@ noncomputable def classicalStraightLine {ι κ : Type} {S : Type} {ambient : Ora
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
     (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    {output : PromiseRelation.Family (Path s) T}
+    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -368,7 +398,7 @@ noncomputable def classicalStraightLine {ι κ : Type} {S : Type} {ambient : Ora
     ExtractionInterface (V.classicalModel (Out := Out) oracle embedding lawful injective) Witness :=
   ExtractionInterface.ofFamily (Extractor.StraightLine ambient s Witness Wout)
     (fun E stmt adv => 𝒟[Interactive.experiment oracle
-      (extractionGame V readOut E stmt adv embedding)]) (fun _ _ _ => 0)
+      (extractionGame V D.reader E stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- The tagged classical interface for straight-line extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
@@ -379,7 +409,8 @@ noncomputable def classicalTranscriptOnly {ι κ : Type} {S : Type} {ambient : O
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
     (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    {output : PromiseRelation.Family (Path s) T}
+    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -389,7 +420,7 @@ noncomputable def classicalTranscriptOnly {ι κ : Type} {S : Type} {ambient : O
     ExtractionInterface (V.classicalModel (Out := Out) oracle embedding lawful injective) Witness :=
   ExtractionInterface.ofFamily (Extractor.TranscriptOnly ambient s Witness Wout)
     (fun E stmt adv => 𝒟[Interactive.experiment oracle
-      (extractionGame V readOut E.withLogs stmt adv embedding)]) (fun _ _ _ => 0)
+      (extractionGame V D.reader E.withLogs stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- Once a stage has produced its result, discarding the output and final state of a later
 oracle program preserves the distribution of the first result. -/
@@ -476,7 +507,8 @@ theorem classicalStraightLine_marginal_tagged {ι κ : Type} {S : Type} {ambient
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
     (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    {output : PromiseRelation.Family (Path s) T}
+    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
     (E : Extractor.StraightLine ambient s Witness Wout)
     (adv : Σ _ : S, Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -485,14 +517,14 @@ theorem classicalStraightLine_marginal_tagged {ι κ : Type} {S : Type} {ambient
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ((classicalStraightLine Witness V oracle readOut embedding lawful injective).experiment
+    ((classicalStraightLine Witness V oracle D embedding lawful injective).experiment
       E adv).map
       ExtractionInterface.observation =
         (V.classicalModel oracle embedding lawful injective).outcome adv := by
   rcases adv with ⟨stmt, p⟩
   simpa only [classicalStraightLine, Verifier.classicalModel,
     ExtractionInterface.ofFamily_marginal_iff] using
-    classicalStraightLine_marginal Witness V oracle readOut E stmt p embedding
+    classicalStraightLine_marginal Witness V oracle D.reader E stmt p embedding
 
 /-- The classical transcript-only extraction experiment preserves the tagged adversary's joint
 law of the statement and outcome. -/
@@ -503,7 +535,8 @@ theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {S : Type} {ambie
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
     (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    {output : PromiseRelation.Family (Path s) T}
+    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
     (E : Extractor.TranscriptOnly ambient s Witness Wout)
     (adv : Σ _ : S, Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -512,11 +545,11 @@ theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {S : Type} {ambie
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ((classicalTranscriptOnly Witness V oracle readOut embedding lawful injective).experiment
+    ((classicalTranscriptOnly Witness V oracle D embedding lawful injective).experiment
       E adv).map
       ExtractionInterface.observation =
         (V.classicalModel oracle embedding lawful injective).outcome adv :=
-  classicalStraightLine_marginal_tagged Witness V oracle readOut E.withLogs adv
+  classicalStraightLine_marginal_tagged Witness V oracle D E.withLogs adv
     embedding lawful injective
 
 /-- Logging every query of a routed program, then keeping the ambient entries, is the same as
@@ -811,8 +844,8 @@ noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
     (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
-    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
-      (T := OracleVerifier.Output T outputs))
+    {output : PromiseRelation.Family (Path s) (Output T outputs)}
+    (D : Extractor.OutputDecoder (l := oracleSig) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -822,7 +855,7 @@ noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     ExtractionInterface (V.classicalModel (Out := Out) oracle embedding lawful injective) Witness :=
   ExtractionInterface.ofFamily (Extractor.OracleStraightLine ambient s Witness Wout)
     (fun E stmt adv => 𝒟[Interactive.experiment oracle
-      (V.extractionGame readOut E stmt adv embedding)]) (fun _ _ _ => 0)
+      (V.extractionGame D.reader E stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- The tagged classical oracle interface for straight-line extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type)
@@ -831,8 +864,8 @@ noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
     (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
-    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
-      (T := OracleVerifier.Output T outputs))
+    {output : PromiseRelation.Family (Path s) (Output T outputs)}
+    (D : Extractor.OutputDecoder (l := oracleSig) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -842,7 +875,7 @@ noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type
     ExtractionInterface (V.classicalModel (Out := Out) oracle embedding lawful injective) Witness :=
   ExtractionInterface.ofFamily (Extractor.OracleTranscriptOnly ambient s Witness Wout)
     (fun E stmt adv => 𝒟[Interactive.experiment oracle
-      (V.extractionGame readOut E.withLogs stmt adv embedding)]) (fun _ _ _ => 0)
+      (V.extractionGame D.reader E.withLogs stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- At a fixed statement and input oracle data, the classical straight-line oracle experiment
 gives the verifier's run as its outcome marginal. -/
@@ -913,8 +946,8 @@ theorem classicalStraightLine_marginal_tagged (Witness : (S × inputs.Data) → 
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
     (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
-    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
-      (T := OracleVerifier.Output T outputs))
+    {output : PromiseRelation.Family (Path s) (Output T outputs)}
+    (D : Extractor.OutputDecoder (l := oracleSig) (Out := Out) (Wout := Wout) output)
     (E : Extractor.OracleStraightLine ambient s Witness Wout)
     (adv : Σ _ : S × inputs.Data, Prover oracleSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -923,13 +956,13 @@ theorem classicalStraightLine_marginal_tagged (Witness : (S × inputs.Data) → 
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ((V.classicalStraightLine Witness oracle readOut embedding lawful injective).experiment
+    ((V.classicalStraightLine Witness oracle D embedding lawful injective).experiment
       E adv).map
       ExtractionInterface.observation =
         (V.classicalModel oracle embedding lawful injective).outcome adv := by
   rcases adv with ⟨stmt, p⟩
   simpa only [classicalStraightLine, classicalModel, ExtractionInterface.ofFamily_marginal_iff]
-    using V.classicalStraightLine_marginal Witness oracle readOut E stmt p embedding
+    using V.classicalStraightLine_marginal Witness oracle D.reader E stmt p embedding
 
 /-- The classical transcript-only oracle extraction experiment preserves the tagged adversary's
 joint law of the statement, input oracle data, and outcome. -/
@@ -939,8 +972,8 @@ theorem classicalTranscriptOnly_marginal_tagged (Witness : (S × inputs.Data) �
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
     (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
-    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
-      (T := OracleVerifier.Output T outputs))
+    {output : PromiseRelation.Family (Path s) (Output T outputs)}
+    (D : Extractor.OutputDecoder (l := oracleSig) (Out := Out) (Wout := Wout) output)
     (E : Extractor.OracleTranscriptOnly ambient s Witness Wout)
     (adv : Σ _ : S × inputs.Data, Prover oracleSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -949,11 +982,11 @@ theorem classicalTranscriptOnly_marginal_tagged (Witness : (S × inputs.Data) �
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ((V.classicalTranscriptOnly Witness oracle readOut embedding lawful injective).experiment
+    ((V.classicalTranscriptOnly Witness oracle D embedding lawful injective).experiment
       E adv).map
       ExtractionInterface.observation =
         (V.classicalModel oracle embedding lawful injective).outcome adv :=
-  V.classicalStraightLine_marginal_tagged Witness oracle readOut E.withLogs adv
+  V.classicalStraightLine_marginal_tagged Witness oracle D E.withLogs adv
     embedding lawful injective
 
 end OracleVerifier

@@ -109,16 +109,16 @@ theorem halfReduction_completeness :
 /-- The tag lens is complete. The projected witness is the same `Fin` value. -/
 theorem tagLens_isComplete :
     tagLens.IsComplete taggedInput halfInput (fun _ i => i) (fun _ i => i)
-      (OutputJudgement.ofOutcome (anyTaggedOutput.const (Path zero)) (fun _ o => o)
+      (OutputJudgement.ofOutcome (anyTaggedOutput.const (Path zero)) (fun _ o => some o)
         (fun _ _ _ => some ())).honest
-      (OutputJudgement.ofOutcome (anyOutput.const (Path zero)) (fun _ o => o)
+      (OutputJudgement.ofOutcome (anyOutput.const (Path zero)) (fun _ o => some o)
         (fun _ _ _ => some ())).honest
       halfReduction.verifier.Compatible where
   proj_complete _ i h := ⟨i, h, rfl⟩
   lift_complete x _ _ _ o t _ := by
     rintro ⟨t', ht', ho, -⟩
     cases ht'
-    exact ⟨(t, x.2), rfl, congrArg (·, x.2) ho, (), rfl, trivial⟩
+    exact ⟨(t, x.2), rfl, congrArg (Option.map (·, x.2)) ho, (), rfl, trivial⟩
 
 /-- Perfect completeness of the lifted reduction, from the inner one, with dependent witnesses on
 both sides. -/

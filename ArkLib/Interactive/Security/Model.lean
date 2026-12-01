@@ -88,7 +88,7 @@ The output statement's type `T ctx` may depend on a public context `ctx` read fr
 such as the shape path of the run. The family `P` gives the promise relation at each context.
 A judgement with one statement type uses `PromiseRelation.const`. The witness may depend on the
 context and the accepted statement. The reader returns `none` if the outcome supplies no witness
-at that statement. The judgement keeps the prover's output statement to express agreement.
+at that statement. The judgement also accepts an optional prover claim to express agreement.
 -/
 structure OutputJudgement (Obs : Type) {Ctx : Type} {T : Ctx → Type}
     (P : PromiseRelation.Family Ctx T) where
@@ -96,8 +96,8 @@ structure OutputJudgement (Obs : Type) {Ctx : Type} {T : Ctx → Type}
   context : Obs → Ctx
   /-- The verifier's verdict, a statement at the outcome's context, or `none` for rejection. -/
   verdict : (obs : Obs) → Option (T (context obs))
-  /-- The prover's claimed statement at the outcome's context. -/
-  proverStatement : (obs : Obs) → T (context obs)
+  /-- The prover's claimed statement at the outcome's context, if it supplies one. -/
+  proverStatement : (obs : Obs) → Option (T (context obs))
   /-- Decode the prover's witness for an accepted statement, if the outcome supplies one. -/
   witness : ∀ obs stmt, verdict obs = some stmt → Option ((P (context obs)).Witness stmt)
 
@@ -106,7 +106,7 @@ is the shape path of the outcome's transcript. -/
 def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}
     {Out : Transcript l s → Type} {T : Path s → Type} (output : PromiseRelation.Family (Path s) T)
-    (readStatement : ∀ tr, Out tr → T tr.path)
+    (readStatement : ∀ tr, Out tr → Option (T tr.path))
     (readWitness : ∀ obs : Outcome l s Out T, ∀ t,
       obs.2.2 = some t → Option ((output (Transcript.path obs.1)).Witness t)) :
     OutputJudgement (Outcome l s Out T) output where
@@ -127,7 +127,7 @@ at that statement. -/
 def OutputJudgement.honest {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelation.Family Ctx T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
-    J.proverStatement obs = stmt ∧
+    J.proverStatement obs = some stmt ∧
     ∃ wit, J.witness obs stmt h = some wit ∧ (P (J.context obs)).rel stmt wit
 
 /-- An oracle specifies how to initialize its state and answer queries. -/

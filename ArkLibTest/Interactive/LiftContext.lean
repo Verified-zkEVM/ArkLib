@@ -124,14 +124,14 @@ theorem tagLens_isSound :
 
 theorem tagLens_isComplete :
     tagLens.IsComplete taggedInput evenInput (fun _ w => w) (fun _ w => w)
-      (OutputJudgement.ofOutcome taggedOutput (fun _ o => o) (fun _ _ _ => some ())).honest
-      (OutputJudgement.ofOutcome evenOutput (fun _ o => o) (fun _ _ _ => some ())).honest
+      (OutputJudgement.ofOutcome taggedOutput (fun _ o => some o) (fun _ _ _ => some ())).honest
+      (OutputJudgement.ofOutcome evenOutput (fun _ o => some o) (fun _ _ _ => some ())).honest
       evenReduction.verifier.Compatible where
   proj_complete _ w h := ⟨w, h, rfl⟩
   lift_complete x _ _ _ o t _ := by
     rintro ⟨t', ht', ho, _, _, hrel⟩
     cases ht'
-    exact ⟨(t, x.2), rfl, congrArg (·, x.2) ho, (), rfl, hrel⟩
+    exact ⟨(t, x.2), rfl, congrArg (Option.map (·, x.2)) ho, (), rfl, hrel⟩
 
 /-- Perfect completeness of the lifted reduction, from the inner one. -/
 theorem taggedReduction_completeness :
