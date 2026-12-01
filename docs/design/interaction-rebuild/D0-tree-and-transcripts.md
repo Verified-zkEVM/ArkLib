@@ -32,7 +32,7 @@ Two transcript types are attached to a tree, both of which already exist in Poly
 
 ArkLib's core states everything over these types through `Interaction.Core.Transcript l s`, a
 reducible definition of `PathAlong l s`, and `tr.path`, which is `projectPathAlong l s tr`
-(`ArkLib/Interaction/Core/Transcript.lean`). `Transcript.append`, `Transcript.split` and
+(`ArkLib/Interactive/Core/Transcript.lean`). `Transcript.append`, `Transcript.split` and
 `Transcript.mapMoves` are the matching PolyFun operations with `l` implicit, and
 `TranscriptAt l s p` is the transcripts `tr` with `tr.path = p`. The later records use these
 names; the PolyFun declarations below keep their PolyFun names.

@@ -45,6 +45,7 @@ first four statuses. The [port table](port-logged-execution.md) explains them.
 | 18 | The full-log runner returns only small bundle-query logs; ambient-log execution supports arbitrary bundle-query universes | retired: under record D2's universe policy, bundle-query indices lie in `Type`, and since step 4 of its migration `runWithLog` accepts every oracle verifier. Before the policy, VCVio had no logging interface that returns large query indices through the small computation monad, and `runWithAmbientLog` and `runWithAmbientQueriesByMove` were the workaround |
 | 26 | Full-prefix knowledge composition with independent witness carriers and measured root, step and leaf maps | equivalent; node-indexed bounds specialize full-prefix bounds, see the knowledge inventory below |
 | 21 | Round-by-round soundness implies soundness for lawful distribution monads, with prefix-indexed freshness | equivalent; see the soundness disposition record below |
+| 27 | Completeness of appended reductions and oracle reductions, with error `ε₁ + ε₂`, under a glue premise on the handed-over witness and a decision-order premise (`hreorder`) | premise-required; `hreorder` is discharged for a prefix decision without ambient queries and for a stateless ambient implementation |
 
 Record D2's [universe policy](../interaction-rebuild/D2-ownership-and-universes.md#universe-policy)
 supersedes the entry-18 rows. Its [migration](../interaction-rebuild/D2-ownership-and-universes.md#migration)
@@ -52,7 +53,7 @@ is complete, and the rows describe the current code.
 
 The [oracle-bundle and oracle-node universe port table](port-bundle-universes.md) records
 the old-layer R26, R27 and decoration canaries closed by entry 18. The R26/R27 definitions occur
-once, in `ArkLibTest/Interaction/Oracle/BundleFamilies.lean`.
+once, in `ArkLibTest/Interactive/Oracle/BundleFamilies.lean`.
 
 ## Legacy embedding: entries 14–16
 
@@ -151,10 +152,10 @@ path data and output maps rather than a run.
 - `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map, and
   `legacyOutputMap` is defined through it.
 
-The test `ArkLibTest/Interaction/Legacy/OracleExecution.lean` runs the embedded oracle
+The test `ArkLibTest/Interactive/Legacy/OracleExecution.lean` runs the embedded oracle
 parties on accepting and rejecting challenges, with distinct prover and verifier outputs, for both
 legacy output-oracle representations. The test
-`ArkLibTest/Interaction/Legacy/OracleKnowledge.lean` instantiates the knowledge transfers for
+`ArkLibTest/Interactive/Legacy/OracleKnowledge.lean` instantiates the knowledge transfers for
 a decision that queries the shared oracle, the input oracle and a message, with an extractor that
 reads both shared-oracle logs. It runs the oracle extraction game and the legacy knowledge program
 to the same witness.

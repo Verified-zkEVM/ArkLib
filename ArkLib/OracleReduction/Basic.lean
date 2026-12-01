@@ -7,6 +7,7 @@ module
 
 public import ArkLib.OracleReduction.ProtocolSpec.SeqCompose
 public import VCVio.OracleComp.SimSemantics.Append
+public import ArkLib.Security.PrivateCoins
 
 /-!
 # Interactive (Oracle) Reductions
@@ -249,6 +250,14 @@ structure Verifier {ι : Type} (oSpec : OracleSpec ι)
     (StmtIn StmtOut : Type) {n : ℕ} (pSpec : ProtocolSpec n) where
   verify : StmtIn → FullTranscript pSpec → OptionT (OracleComp oSpec) StmtOut
 
+/-- Embed the verifier's queries into another oracle specification. -/
+def Verifier.liftOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    [MonadLiftT (OracleQuery oSpec) (OracleQuery targetSpec)]
+    {StmtIn StmtOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+    (V : Verifier oSpec StmtIn StmtOut pSpec) :
+    Verifier targetSpec StmtIn StmtOut pSpec where
+  verify x tr := OptionT.mk (liftComp (V.verify x tr).run targetSpec)
+
 /-- An **(oracle) prover** in an interactive **oracle** reduction is a prover in the non-oracle
       reduction whose input statement also consists of the underlying messages for the oracle
       statements -/
@@ -392,7 +401,7 @@ def simulateOutputQuery (challenges : pSpec.Challenges) :
       (OracleComp (oSpec + ([OStmtIn]ₒ + [pSpec.Message]ₒ))) :=
   match verifier.outputOracle with
     | Sum.inr simulation => simulation.simulateOutputQuery challenges
-    | Sum.inl output => fun q => match h : output.embed q.1 with
+    | Sum.inl output => ⟨fun q => match h : output.embed q.1 with
       | Sum.inl j => by
           have hType : OStmtOut q.1 = OStmtIn j := by
             simpa only [h] using output.hEq q.1
@@ -410,7 +419,7 @@ def simulateOutputQuery (challenges : pSpec.Challenges) :
           exact queryAlongHEq (Oₛₒ q.1) (Oₘ j) hType hi
             (fun t : (Oₘ j).Query =>
               ((QueryImpl.id' [pSpec.Message]ₒ).liftTarget
-                (OracleComp (oSpec + ([OStmtIn]ₒ + [pSpec.Message]ₒ)))) ⟨j, t⟩) q.2
+                (OracleComp (oSpec + ([OStmtIn]ₒ + [pSpec.Message]ₒ)))) ⟨j, t⟩) q.2⟩
 
 private theorem simulateQueryAlongHEq {A B : Type}
     (OA : OracleInterface A) (OB : OracleInterface B)
@@ -1056,3 +1065,12 @@ theorem Verifier.PureForm.isPure {V : Verifier oSpec StmtIn StmtOut pSpec} (P : 
 end IsPure
 
 end Classes
+
+namespace Verifier
+variable {ι : Type} {spec : OracleSpec ι} {Statement : Type} {rounds : ℕ}
+  {pSpec : ProtocolSpec rounds}
+/-- Guard the final Boolean decision by the statement-size bound, after the same execution. -/
+def restrictSize (V : Verifier spec Statement Bool pSpec) (size : Statement → ℕ)
+    (bound : ℕ) : Verifier spec Statement Bool pSpec where
+  verify x tr := (fun b => decide (size x ≤ bound) && b) <$> V.verify x tr
+end Verifier

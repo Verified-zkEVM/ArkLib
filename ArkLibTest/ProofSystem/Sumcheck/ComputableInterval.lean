@@ -9,7 +9,7 @@ import CompPoly.Multivariate.VarsDegrees
 /-! # Runtime evidence for computed interval messages -/
 
 namespace Sumcheck.ComputableIntervalTest
-open PFunctor FreeM Interaction Interaction.TwoParty.Lens OracleComp
+open PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
 
 /-- The computed zero polynomial has degree zero in every coordinate. -/
 theorem zero_degree (j : Fin 3) : (0 : CPoly.CMvPolynomial 3 ℕ).degreeOf j ≤ 0 := by

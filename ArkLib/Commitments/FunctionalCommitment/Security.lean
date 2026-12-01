@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Commitments.FunctionalCommitment.Basic
-public import ArkLib.Interaction.Security.Completeness
+public import ArkLib.Interactive.Security.Model
 public import ToMathlib.Control.Monad.Fold
 public import VCVio.OracleComp.SimSemantics.StateT.Basic
 
@@ -21,13 +21,14 @@ commitments. Both games give the public parameters to the chooser or adversary.
 A game is a program `OracleComp (unifSpec + ambient) Bool`. `runGame init impl` interprets it in
 `StateT σ ProbComp`: `unifSpec` queries pass through to `ProbComp` and `ambient` queries go to the
 stateful implementation `impl`, whose initial state `init` samples. This is the interpretation of
-`Interaction.experiment` with the private coins in the left summand. The state is shared by every
+`Interactive.experiment` with the private coins in the left summand. The state is shared by every
 phase of the game, so a random oracle answers the commit phase and the opening phase
-consistently.
+consistently. Without a shared oracle (`ambient = emptySpec0`), `runGame_emptySpec0` reduces a
+game to `init` followed by the program run on coins alone (`coinsImpl`).
 
 The verifier can query only `ambient` and cannot call the private-coin oracle. The games take a
 challenge sampler `chal` as a parameter. The paper notions assume uniform challenges, which
-`ChallengeSampler.uniform` draws using `Interaction.challengeQueryImpl`. The `interact` function
+`ChallengeSampler.uniform` draws using `Interactive.challengeQueryImpl`. The `interact` function
 runs the prover against `chal q` and returns the verifier's decision as a computation. The
 fixed-claim binding game runs all opening interactions before it runs the decisions.
 
@@ -61,7 +62,7 @@ commitment time, and the adversary wins if the verifier accepts an opening of `(
 
 @[expose] public section
 
-open OracleComp OracleSpec Interaction PFunctor FreeM
+open OracleComp OracleSpec Interactive Interaction PFunctor FreeM
 open scoped ENNReal
 
 namespace FunctionalCommitment
@@ -91,6 +92,38 @@ theorem support_runGame_subset {σ α : Type} (init : ProbComp σ)
   obtain ⟨s, -, hx⟩ := hx
   exact support_simulateQ_run'_subset _ program s hx
 
+/-! ### Games without a shared oracle -/
+
+/-- Interpret a program over `unifSpec + emptySpec0` in `ProbComp`: coin queries pass through,
+and the empty specification has no queries. -/
+def coinsImpl : QueryImpl (unifSpec + emptySpec0) ProbComp :=
+  QueryImpl.ofLift unifSpec ProbComp + (⟨fun t => PEmpty.elim t⟩ : QueryImpl emptySpec0 ProbComp)
+
+/-- Without a shared oracle, interpreting a program with `ambientImpl impl` from any state gives
+the program run on coins alone. -/
+theorem run'_simulateQ_ambientImpl_emptySpec0 {σ α : Type}
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
+    (program : OracleComp (unifSpec + emptySpec0) α) (s : σ) :
+    (simulateQ (ambientImpl impl) program).run' s = simulateQ coinsImpl program := by
+  induction program using OracleComp.inductionOn generalizing s with
+  | pure x => simp
+  | query_bind t k ih =>
+    rcases t with t | t
+    · simp only [ambientImpl, QueryImpl.ofLift_eq_id', add_apply_inl, simulateQ_bind,
+        simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, QueryImpl.add_apply_inl,
+        QueryImpl.liftTarget_apply, QueryImpl.id'_apply, LawfulFunctor.id_map,
+        StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self,
+        LawfulMonad.bind_pure_comp, bind_map_left, _root_.map_bind, coinsImpl]
+      exact bind_congr fun u => ih u s
+    · exact t.elim
+
+/-- Without a shared oracle, a game runs `init` and then the program on coins alone. -/
+theorem runGame_emptySpec0 {σ α : Type} (init : ProbComp σ)
+    (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
+    (program : OracleComp (unifSpec + emptySpec0) α) :
+    runGame init impl program = init >>= fun _ => simulateQ coinsImpl program := by
+  simp only [runGame, run'_simulateQ_ambientImpl_emptySpec0]
+
 end Run
 
 variable (FC : FunctionalCommitment ambient Data I)
@@ -99,11 +132,11 @@ variable (FC : FunctionalCommitment ambient Data I)
 abbrev ChallengeSampler :=
   (q : I.Query) → QueryImpl (challengeSpec plainSig (FC.openSpec q)) ProbComp
 
-/-- Sample fresh challenges with the uniform sampler from `Interaction.challengeQueryImpl`
+/-- Sample fresh challenges with the uniform sampler from `Interactive.challengeQueryImpl`
 for each opening protocol. -/
 def ChallengeSampler.uniform [∀ q c, SampleableType (challengeSpec plainSig (FC.openSpec q) c)] :
     FC.ChallengeSampler :=
-  fun q => Interaction.challengeQueryImpl plainSig (FC.openSpec q)
+  fun q => Interactive.challengeQueryImpl plainSig (FC.openSpec q)
 
 /-- Run the opening interaction for the query `q` and return the verifier's decision on
 `stmt` as a computation that has not run yet. The prover interacts with the sampler, whose

@@ -22,13 +22,14 @@ The CompPoly implementation uses the row pairing and recursion from `Folding`.
 namespace ReedSolomon.Computable
 
 open CompPoly
+open Fin (evens odds)
 
 variable {F : Type*} [Field F] [DecidableEq F]
 
 /-- Combine every even-odd pair with the same equal-degree challenge. -/
 def foldRoundPolynomials {m : ℕ} (c : F × F × F) (P : Fin (2 ^ (m + 1)) → CPolynomial F) :
     Fin (2 ^ m) → CPolynomial F :=
-  fun i ↦ equalDegreePolynomial c.1 c.2.1 c.2.2 (evenRows P i) (oddRows P i)
+  fun i ↦ equalDegreePolynomial c.1 c.2.1 c.2.2 (evens P i) (odds P i)
 
 /-- Polynomial conversion commutes with a single folding round. -/
 theorem toPoly_foldRoundPolynomials {m : ℕ} (c : F × F × F)
@@ -36,7 +37,8 @@ theorem toPoly_foldRoundPolynomials {m : ℕ} (c : F × F × F)
     CPolynomial.toPoly ∘ foldRoundPolynomials c P =
       ReedSolomon.foldRoundPolynomials c (CPolynomial.toPoly ∘ P) := by
   funext i
-  simp [foldRoundPolynomials, ReedSolomon.foldRoundPolynomials, evenRows, oddRows]
+  simp [foldRoundPolynomials, ReedSolomon.foldRoundPolynomials, evens, odds]
+  rfl
 
 /-- Fold `2^r` computable polynomials to one using the `r` shared challenges in order. -/
 def foldPolynomials (r : ℕ) (c : Fin r → F × F × F)

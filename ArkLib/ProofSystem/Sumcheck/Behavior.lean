@@ -21,8 +21,8 @@ of the four nonzero challenges.
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens
-  Interaction.Oracle OracleComp OracleSpec
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
+  Interactive.Oracle OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {n d deg : ℕ}
 
@@ -141,8 +141,8 @@ theorem behaviorIntervalVerifier_run_zero (D : Fin d → R) {ι : Type} (ambient
           Outcome oracleSig (protocol R deg 0) (fun _ => Out)
             (fun _ => RoundStatement R n ⟨0 + start, by omega⟩ ×
               (∀ _ : Unit, (Fin n → R) → R)))) <$>
-        simulateQ (fun q => liftM
-          ((ambient + challengeSpec oracleSig (protocol R deg 0)).query (.inl q))) prover := by
+        simulateQ ⟨fun q => liftM
+          ((ambient + challengeSpec oracleSig (protocol R deg 0)).query (.inl q))⟩ prover := by
   rw [behaviorIntervalVerifier_run, Interpreted.verifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (OutP := fun _ => Out) (OutC := fun _ => PUnit)

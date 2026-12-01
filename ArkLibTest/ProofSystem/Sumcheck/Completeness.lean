@@ -17,7 +17,8 @@ expected final target, challenge history and output oracle.
 
 namespace Sumcheck.CompletenessTest
 
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens OracleComp OracleSpec
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
+open OracleSpec
 open scoped ENNReal
 
 abbrev F := ZMod 5
@@ -33,7 +34,7 @@ example :
     letI : MeasurableSpace (HonestOutcome F 2 3) := ⊤
     completeness ((verifier F 2 3 D₂ ambient).classicalModel init impl
         (@challengeQueryImpl _ oracleSig (protocol F 2 3) (challengeSampleable F 2 3)))
-      (relationProblem F 2 3 D₂ 0) (relationProblem F 2 3 D₂ (Fin.last 3))
+      (roundRelation F 2 3 D₂ 0) ((roundRelation F 2 3 D₂ (Fin.last 3)).const _)
       (judgement F 2 3 D₂) (fun x _ => honestProver D₂ x.1 x.2) 0 :=
   perfectCompleteness_uniform D₂ ambient init impl
 
@@ -62,11 +63,11 @@ example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement 
 /-- The zero-polynomial claim with target zero satisfies the round-`0` relation, so the theorem
 is not vacuous on it. -/
 example (stmt : Spec.StatementRound F 2 0) (htarget : stmt.target = 0) :
-    (relationProblem F 1 2 D₂ 0).rel () (stmt, fun _ => 0) () := by
+    (roundRelation F 1 2 D₂ 0).rel (stmt, fun _ => 0) () := by
   obtain ⟨target, chs⟩ := stmt
   change target = 0 at htarget
   subst htarget
-  simp [relationProblem, Spec.relationRound]
+  simp [roundRelation, Spec.relationRound]
 
 /-! ## A concrete accepting run
 
@@ -100,7 +101,7 @@ theorem honestMessage_X_eval (c : F) :
   rw [MvPolynomial.eval_evalExcept, MvPolynomial.eval_X, Fin.insertNth_apply_same]
 
 /-- The claim `(stmtX, X₀)` lies in the round-`0` Sumcheck relation. -/
-theorem relation_X : (relationProblem F 1 1 D₂ 0).rel () (stmtX, fun _ => polyX) () := by
+theorem relation_X : (roundRelation F 1 1 D₂ 0).rel (stmtX, fun _ => polyX) () := by
   refine (Spec.SingleRound.projected_sum_iff_relationRound F 1 1 D₂ 0 stmtX polyX).1 ?_
   rw [Finset.sum_map_toList]
   change ∑ x ∈ Finset.univ.map D₂,

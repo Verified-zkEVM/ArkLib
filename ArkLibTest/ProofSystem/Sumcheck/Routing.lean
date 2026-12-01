@@ -30,7 +30,7 @@ The affine messages and their oracle answers, the source routing rows #1 and #2,
 -/
 
 namespace Sumcheck.RoutingTest
-open Polynomial PFunctor FreeM Interaction Interaction.TwoParty.Lens Interaction.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec Sumcheck.EffectsTest
 
 noncomputable section
@@ -114,7 +114,7 @@ abbrev firstBundle :=
 `r`. -/
 def exportMap (r : K) : OracleMap (firstBundle (K := K)) (Spec.polynomialFamily K 1 1) where
   f x _ := exportPoly r (x.1 ()) x.2.1
-  impl q := do
+  impl.toFun q := do
     let old : K ← (OracleMap.fst (Spec.polynomialFamily K 2 1)
       (oracleMessageBundle (round K 1) (roundPath K 1))).impl ⟨(), ![r, q.2 0]⟩
     let sent : K ← (OracleMap.snd (Spec.polynomialFamily K 2 1)
@@ -357,7 +357,7 @@ theorem secondVerdict (t c s : K) :
 
 /-! ## Scenarios -/
 
--- Migration rows: Sumcheck Interaction/SourceRouting #4–#7.
+-- Migration rows: Sumcheck Interactive/SourceRouting #4–#7.
 
 /-- The bivariate input `X₀ + X₁`, which sums to `4` over `{0, 1}²`. -/
 def input : Spec.OracleStatement K 2 1 () :=
@@ -441,7 +441,8 @@ def roundOf : ChallengeNode oracleSig (protocol K 1 2) → ℕ
 
 /-- A handler that records each query: the round of a challenge, and `i + 1` for event `i`. The
 challenges answer `2` and then `3`; events `2` and `3` answer `50` and `60`. -/
-def record : QueryImpl Q (StateM (List ℕ))
+def record : QueryImpl Q (StateM (List ℕ)) where
+  toFun
   | .inl i => do modify (· ++ [i.val + 1]); pure (if i = 2 then 50 else 60 : ℕ)
   | .inr c => do
       modify (· ++ [roundOf c])

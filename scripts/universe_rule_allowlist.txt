@@ -1,5 +1,5 @@
 # Allowlist for `lake exe universe-rule` (scripts/UniverseRule.lean), the universe rule of
-# record D2 on ArkLib.Interaction and ArkLib.Relation.
+# record D2 on ArkLib.Interactive and ArkLib.Relation.
 #
 # Each entry is a violation line, `module declaration universe`, then ` # ` and a reason.
 # The check fails when a violation is missing here and when an entry matches no violation. A
@@ -11,4 +11,4 @@
 # - `pending: <one line>`: a violation that a planned change removes, with that change named.
 
 # Policy exception
-ArkLib.Interaction.Security.Completeness Interaction.AdversaryModel w # adversary
+ArkLib.Interactive.Security.Model Interactive.AdversaryModel w # adversary

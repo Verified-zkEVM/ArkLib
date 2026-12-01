@@ -62,7 +62,7 @@ still erased from the shape path.
 ## Why
 
 The current interaction layer lets any move select the remaining protocol. The test
-`ArkLibTest/Interaction/CompositionExecution.lean` states this as its purpose: "A public
+`ArkLibTest/Interactive/CompositionExecution.lean` states this as its purpose: "A public
 challenge selects the suffix tree" (line 11). Its prefix is a single receiver node (line 22), and
 `suffixTree` returns different trees on the two challenge values (lines 30–32). Under the
 commitment that challenges never change shape, an ArkLib protocol of this form must be

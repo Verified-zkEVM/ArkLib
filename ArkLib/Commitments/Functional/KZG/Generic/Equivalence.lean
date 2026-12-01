@@ -96,8 +96,8 @@ theorem runGen_reductionProgram (n : ℕ) (roots : CPolynomial F → List F)
     Prod.fst <$> runGen (pairingReal e) (fun _ => id)
       (reductionProgram n roots claims p (Pairing.eraseValues st)) (Pairing.table st) =
     AGM.recoverFirst (n := n) g₂ vk roots claims <$>
-      simulateQ (fun q => withCoins (QueryImpl.ofLift unifSpec ProbComp)
-        sourceOracle q.value) (Pairing.explainProgram e p st) := by
+      simulateQ (forgetExplanations (withCoins (QueryImpl.ofLift unifSpec ProbComp)
+        sourceOracle)) (Pairing.explainProgram e p st) := by
   induction p using OracleComp.inductionOn generalizing st with
   | pure msg =>
       change Prod.fst <$> runGen (pairingReal e) (fun _ => id) (testRoots _) _ =
@@ -130,7 +130,7 @@ theorem runGen_reductionProgram (n : ℕ) (roots : CPolynomial F → List F)
             simulateQ _ (liftM ((explainedSpec F (AGM.Group G₁ G₂) (CoinQuery Empty)
               (CoinReply (fun _ => Unit))).query
               ⟨⟨.inr k, fun _ => []⟩, fun _ => []⟩) >>= _)
-        simp only [runGen_bind, simulateQ_bind, simulateQ_spec_query,
+        simp only [runGen_bind, simulateQ_bind, simulateQ_spec_query, forgetExplanations_apply,
           withCoins_apply_inr, map_bind, bind_assoc, pure_bind, receive_empty]
         change (do
           let a ← (liftM (unifSpec.query k) : ProbComp _)

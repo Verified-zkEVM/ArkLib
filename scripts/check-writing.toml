@@ -1,0 +1,17 @@
+# Settings for PolyFun's writing checker, which `scripts/check-writing.py` runs. PolyFun's
+# `scripts/check-writing.py` explains each key.
+
+vocabulary = "docs/wiki/writing-vocabulary.md"
+
+# Generated pages and dependencies hold no ArkLib prose.
+excluded_prefixes = ["docs/kb/_generated/", "home_page/docs/", ".lake/"]
+
+# The generated umbrella module contains only imports.
+excluded_files = ["ArkLib.lean"]
+
+# History words count in the wiki and the Lean sources.
+history_scope = '^(?:docs/wiki/|ArkLib/|ArkLibTest/)|\.lean$'
+
+# Agent instructions and skills are procedures, and so is a list item that starts with a checkbox.
+procedural_paths = ["AGENTS.md", "*/AGENTS.md", "docs/skills/*", "*/docs/skills/*"]
+procedural_checkbox_items = true

@@ -16,8 +16,8 @@ transferred soundness theorem: committed, randomized and adaptive provers on fal
 
 namespace Sumcheck.SoundnessTest
 
-open Polynomial PFunctor Interaction Interaction.TwoParty.Lens Interaction.Oracle
-  OracleComp OracleSpec ProtocolSpec MeasureTheory Interaction.Legacy
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+  OracleComp OracleSpec ProtocolSpec MeasureTheory Interactive.Legacy
   Sumcheck.SingleRoundTest
 open scoped ENNReal NNReal
 
@@ -36,11 +36,10 @@ theorem soundnessEvent_eq {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D
     {obs : Outcome oracleSig (protocol R deg n) Out
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) |
       ∃ t, obs.2.2 = some t ∧
-        (langProblem (Spec.relationRound R n deg D (Fin.last n)).language).language
-          (Transcript.path obs.1) t} =
+        (legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).language t} =
       accepted D := by
   ext obs
-  exact exists_congr fun t => and_congr_right fun _ => langProblem_language _ t
+  exact exists_congr fun t => and_congr_right fun _ => legacyLang_language _ t
 
 /-! ## Rejection -/
 
@@ -75,7 +74,7 @@ end Rejection
 
 /-! ## Universal one-round soundness -/
 
--- Migration rows: Sumcheck Interaction/Soundness #25–#28.
+-- Migration rows: Sumcheck Interactive/Soundness #25–#28.
 
 section Universal
 
@@ -98,7 +97,7 @@ theorem oneRound_soundness {Out : Transcript oracleSig (protocol R deg 1) → Ty
   let : MeasurableSpace (Outcome oracleSig (protocol R deg 1) Out
       (fun _ => Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
   have h := verifier_soundness_rounds_of_legacy R deg 1 D amb init impl Out (stmt, oStmt) trivial
-    (by simpa only [langProblem_language] using hfalse) P
+    (by simpa only [legacyLang_language] using hfalse) P
   rw [Nat.cast_one, one_mul] at h
   rw [← soundnessEvent_eq]
   exact h
@@ -137,7 +136,7 @@ end Universal
 
 /-! ## A cheating committed message over `ZMod 17` -/
 
--- Migration row: Sumcheck Interaction/Soundness #3.
+-- Migration row: Sumcheck Interactive/Soundness #3.
 
 /-- Seventeen is prime. -/
 instance : Fact (Nat.Prime 17) := ⟨by decide⟩
@@ -197,7 +196,7 @@ variable {Out : Type} (finish : F → Out) (c₀ : F)
 /-- The zero message. -/
 def msgZero (deg : ℕ) : F⦃≤ deg⦄[X] := ⟨0, Polynomial.mem_degreeLE.mpr (by simp)⟩
 
--- Migration rows: Sumcheck Interaction/Soundness #5, #15.
+-- Migration rows: Sumcheck Interactive/Soundness #5, #15.
 
 /-- A failed sum check rejects with probability one: the zero message on the false claim that
 the zero polynomial sums to one over `{0, 1}`. -/
@@ -213,7 +212,7 @@ theorem rejection_probability {σ : Type} (init : ProbComp σ)
     finish c₀ (claim 1) (fun _ => poly0 1) (by
     simp [msgZero, claim])
 
--- Migration rows: Sumcheck Interaction/Soundness #6, #16.
+-- Migration rows: Sumcheck Interactive/Soundness #6, #16.
 
 /-- Exactly the challenge zero repairs the false claim that the zero polynomial sums to one over
 `{0, 1}` with the message `X`: the final language is reached with probability exactly `1/5`. -/
@@ -250,7 +249,7 @@ theorem exact_repair_probability (impl : QueryImpl ambient (StateT Unit ProbComp
   rw [SampleableType.evalDist_uniformSample_eq_encard_div, Set.encard_singleton, ZMod.card]
   norm_num
 
--- Migration rows: Sumcheck Interaction/Soundness #12, #23.
+-- Migration rows: Sumcheck Interactive/Soundness #12, #23.
 
 /-- Over the empty domain every message sums to zero, so every message rejects the target one
 with probability one. -/
@@ -268,10 +267,10 @@ theorem empty_domain_rejection {σ : Type} (init : ProbComp σ)
     rw [Finset.univ_eq_empty, Finset.map_empty, Finset.sum_empty]
     exact (by decide : (0 : F) ≠ 1))
 
--- Migration rows: Sumcheck Interaction/Soundness #10, #21.
+-- Migration rows: Sumcheck Interactive/Soundness #10, #21.
 
 
--- Migration rows: Sumcheck Interaction/Soundness #7, #8, #9, #11.
+-- Migration rows: Sumcheck Interactive/Soundness #7, #8, #9, #11.
 
 /-- The degree-one message carrier excludes `X ^ 2`. -/
 theorem excludes_quadratic : (X ^ 2 : F[X]) ∉ Polynomial.degreeLE F 1 := by
@@ -304,10 +303,11 @@ theorem adaptive_hits (r : F) : (adaptive r).val.eval r = 0 := by
 
 open Classical in
 /-- The challenge implementation that answers the challenge of a one-round run with `r`. -/
-def fixedAt (r : F) : QueryImpl (challengeSpec oracleSig (protocol F 2 1)) ProbComp := fun c =>
-  if h : c = headNode 0 then
-    h ▸ (pure r : ProbComp ((challengeSpec oracleSig (protocol F 2 1)).Range (headNode 0)))
-  else @challengeQueryImpl _ oracleSig (protocol F 2 1) (challengeSampleable F 2 1) c
+def fixedAt (r : F) : QueryImpl (challengeSpec oracleSig (protocol F 2 1)) ProbComp where
+  toFun c :=
+    if h : c = headNode 0 then
+      h ▸ (pure r : ProbComp ((challengeSpec oracleSig (protocol F 2 1)).Range (headNode 0)))
+    else @challengeQueryImpl _ oracleSig (protocol F 2 1) (challengeSampleable F 2 1) c
 
 /-- If the challenge is sampled before the message, the adaptive message reaches the final
 language with probability one: the order of sampling matters. -/
@@ -358,7 +358,7 @@ end
 
 end Sumcheck.SoundnessTest
 
--- Migration rows: Sumcheck Interaction/Soundness #13, #14, #15, #16, #17–#23, #25–#28.
+-- Migration rows: Sumcheck Interactive/Soundness #13, #14, #15, #16, #17–#23, #25–#28.
 run_cmd do
   for decl in [``Sumcheck.SoundnessTest.oneRound_soundness,
       ``Sumcheck.SoundnessTest.committed_soundness,
@@ -381,7 +381,7 @@ run_cmd do
         throwError "unexpected axiom {ax} in {decl}"
 
 namespace Sumcheck.IndexedSoundnessTest
-open Polynomial MvPolynomial PFunctor FreeM Interaction Interaction.Oracle
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interactive.Oracle
   OracleComp OracleSpec
 open scoped ENNReal NNReal
 
@@ -392,7 +392,7 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] [Fintype R] [SampleableType
 /-- The interaction layer's headline includes every prover over an arbitrary indexed domain. -/
 example (D : Fin d → R) :
     (indexedVerifier R deg n D ambient).soundness init impl (indexedDraw (R := R) (deg := deg) n)
-      (indexedInputProblem D) (indexedOutputProblem (R := R) (deg := deg) (n := n))
+      (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness D ambient init impl
 
@@ -400,8 +400,8 @@ example (D : Fin d → R) :
 interaction layer. -/
 example (domain : List R) :
     (indexedVerifier R deg n domain.get ambient).soundness init impl
-      (indexedDraw (R := R) (deg := deg) n) (indexedInputProblem domain.get)
-      (indexedOutputProblem (R := R) (deg := deg) (n := n))
+      (indexedDraw (R := R) (deg := deg) n) (indexedInputRelation domain.get)
+      (indexedOutputRelation (R := R) (deg := deg) (n := n))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness_list ambient init impl domain
 

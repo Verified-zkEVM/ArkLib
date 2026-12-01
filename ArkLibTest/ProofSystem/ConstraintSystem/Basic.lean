@@ -7,13 +7,13 @@ import ArkLib.ProofSystem.ConstraintSystem.Basic
 
 /-! Acceptance checks for claim-dependent witnesses and executable morphism composition. -/
 
-open Interaction.Oracle ConstraintSystem
+open Interactive.Oracle ConstraintSystem
 
 private abbrev bounded : ConstraintSystem where
   Index := Unit
   Stmt := fun _ => Nat
   OStmt := fun _ => Nat
-  toRelation := Relation.ofPredicate (fun _ c => Fin (c.2 + 1)) (fun _ c w => w.val = c.1)
+  toRelation _ := { Witness := fun c => Fin (c.2 + 1), rel := fun c w => w.val = c.1 }
 
 private def shift : Hom bounded bounded where
   index := id
@@ -23,8 +23,8 @@ private def shift : Hom bounded bounded where
   preserves := fun _ _ _ _ h => congrArg Nat.succ h
 
 -- Oracle data is fixed by language membership, rather than existentially hidden.
-example : bounded.toProblem.language () (2, 3) := ⟨⟨2, by decide⟩, rfl⟩
-example : ¬ bounded.toProblem.language () (2, 0) := by
+example : (bounded.toPromiseRelation ()).language (2, 3) := ⟨⟨2, by decide⟩, rfl⟩
+example : ¬ (bounded.toPromiseRelation ()).language (2, 0) := by
   rintro ⟨w, hw⟩
   have h := w.isLt
   change w.val = 2 at hw
@@ -37,7 +37,7 @@ private def contract : BehavioralContract bounded () where
   soundness := fun _ _ _ _ h => h
   completeness := fun s _ => ⟨s, ⟨s, Nat.lt_succ_self s⟩, rfl, rfl⟩
 
-example (s : Nat) : ∃ o, bounded.toProblem.language () (s, o) :=
+example (s : Nat) : ∃ o, (bounded.toPromiseRelation ()).language (s, o) :=
   contract.isSatisfiable_of_assumptions trivial
 
 -- Dependent witnesses remain executable through nontrivial composition.
@@ -45,11 +45,15 @@ run_cmd do
   unless ((shift.comp shift).wit () 0 0 ⟨0, by decide⟩).val == 2 do
     throwError "composed witness map returned the wrong value"
 
-example : bounded.toProblem.language () (3, 4) :=
+example : (bounded.toPromiseRelation ()).language (3, 4) :=
   shift.isSatisfiable_map (s := 2) (o := 3) ⟨⟨2, by decide⟩, rfl⟩
 
-example : (ConstraintSystem.ofRelation (fun (_ : Unit) (s w : Nat) => s = w)).toProblem.language
-    () ((4 : Nat), PUnit.unit) := ⟨(4 : Nat), rfl⟩
+example : ((ConstraintSystem.ofRelation
+    (fun (_ : Unit) (s w : Nat) => s = w)).toPromiseRelation ()).language
+      ((4 : Nat), PUnit.unit) :=
+    ⟨(4 : Nat), rfl⟩
 
-example : (ConstraintSystem.ofWitnessFree (fun (_ : Unit) (s o : Nat) => s = o)).toProblem.language
-    () ((4 : Nat), (4 : Nat)) := ⟨PUnit.unit, rfl⟩
+example : ((ConstraintSystem.ofWitnessFree
+    (fun (_ : Unit) (s o : Nat) => s = o)).toPromiseRelation ()).language
+      ((4 : Nat), (4 : Nat)) :=
+    ⟨PUnit.unit, rfl⟩

@@ -74,7 +74,7 @@ needs more.
 ## Why
 
 The current interaction layer gives the verifier access that grows during the run. Its local
-syntax `localSyntax` (`ArkLib/Interaction/Oracle/Execution.lean:94`) types every node's
+syntax `localSyntax` (`ArkLib/Interactive/Oracle/Execution.lean:94`) types every node's
 computation against accumulated access, and an oracle node extends it with
 `Access.extend data.2.2 data.2.1` (line 105), defined with `extendImpl` in
 `Oracle/Access.lean:44,49`. This machinery, with its decorations, world segments and phased
@@ -167,5 +167,5 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   outputs form an indexed family of oracles passes `fun p => OracleBundle.ofIndexed (A p) (O p)`
   (this record first named `OracleFamily` and `OracleBundle.ofFamily`, which consolidation PR 5
   deleted). The test
-  `ArkLibTest/Interaction/Core/Oracle/DependentRouting.lean` ports the frozen example, with the
+  `ArkLibTest/Interactive/Core/Oracle/DependentRouting.lean` ports the frozen example, with the
   Boolean sent by the prover because a passive verifier sends no messages.
