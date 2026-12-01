@@ -187,7 +187,8 @@ theorem mem_support_extractionGame {ι : Type} {S : Type} {ambient : OracleSpec 
 `Extractor.StraightLine`, the experiment is `extractionGame` run with the classical model's oracle,
 and the cost is `0`.
 
-The extractor shares the ambient state with the run. Knowledge soundness separately requires
+The extractor can query only the ambient interface. It resumes from the joint oracle state
+left by the run, including updates made by challenge queries. Knowledge soundness requires
 that the experiment keep the run's distribution, so an extractor cannot pass by losing
 accepting runs (`classicalStraightLine_marginal`). -/
 noncomputable def classicalStraightLine {ι : Type} {S : Type} {ambient : OracleSpec ι}
@@ -574,7 +575,9 @@ def extractionGame (V : OracleVerifier ambient s S T inputs outputs)
 
 /-- `classicalStraightLine` for an oracle verifier: extractors are
 `Extractor.OracleStraightLine`, the experiment is `OracleVerifier.extractionGame` in the
-classical model, and the cost is `0`. -/
+classical model, and the cost is `0`. The extractor can query only the ambient interface.
+It resumes from the joint oracle state left by the run, including updates made by challenge
+queries. -/
 noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]

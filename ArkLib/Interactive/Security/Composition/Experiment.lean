@@ -26,7 +26,6 @@ This file holds the tools they share.
 
 * `experiment_bind` splits a stage into two stages that share the oracle state.
 * `StatefulOracle.runGame_bind` runs the continuation from the first stage's result and state.
-* `StatefulOracle.runStage_simulateQ` relates prior query rewriting to a routed oracle.
 * `runStage_prefixQueries` and `runStage_suffixQueries` identify a routed stage with its standalone
   run when the ambient oracle and the stateless challenge handler form a product.
 * `simulateQ_inl_eq_liftComp` identifies routing ambient queries to the left summand with
@@ -98,20 +97,6 @@ theorem StatefulOracle.runStage_prod_ofStateless (world : StatefulOracle spec)
   rcases state with ⟨state, ⟨⟩⟩
   simp only [experiment, runGame, prod, ofStateless, LawfulMonad.pure_bind]
   rfl
-
-/-- Interpret a stage's queries in another interface and retain that oracle's state. -/
-def StatefulOracle.route (oracle : StatefulOracle spec)
-    (routing : QueryImpl other (OracleComp spec)) :
-    StatefulOracle other where
-  State := oracle.State
-  init := oracle.init
-  impl := ⟨fun q => oracle.runStage (routing q)⟩
-
-/-- Routing queries before running a stage gives the same result and state as the routed oracle. -/
-theorem StatefulOracle.runStage_simulateQ (oracle : StatefulOracle spec)
-    (routing : QueryImpl other (OracleComp spec)) (program : OracleComp other α) :
-    oracle.runStage (simulateQ routing program) = (oracle.route routing).runStage program :=
-  QueryImpl.simulateQ_simulateQ_eq_of_apply (fun _ => rfl) program
 
 end stages
 

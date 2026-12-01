@@ -161,6 +161,20 @@ def runStage (oracle : StatefulOracle spec) (program : OracleComp spec α) :
 def runGame (oracle : StatefulOracle spec) (game : StateT oracle.State ProbComp α) : ProbComp α :=
   do game.run' (← oracle.init)
 
+/-- Interpret a stage's queries in another interface and retain that oracle's state. -/
+def route {other : OracleSpec κ} (oracle : StatefulOracle spec)
+    (routing : QueryImpl other (OracleComp spec)) :
+    StatefulOracle other where
+  State := oracle.State
+  init := oracle.init
+  impl := ⟨fun q => oracle.runStage (routing q)⟩
+
+/-- Routing queries before running a stage gives the same result and state as the routed oracle. -/
+theorem runStage_simulateQ {other : OracleSpec κ} (oracle : StatefulOracle spec)
+    (routing : QueryImpl other (OracleComp spec)) (program : OracleComp other α) :
+    oracle.runStage (simulateQ routing program) = (oracle.route routing).runStage program :=
+  QueryImpl.simulateQ_simulateQ_eq_of_apply (fun _ => rfl) program
+
 end StatefulOracle
 
 /-- Run a single adversary stage from a freshly initialized oracle state. -/
@@ -205,7 +219,8 @@ theorem experiment_prod_ofStateless {ι κ α : Type} {spec : OracleSpec ι} {ot
     exact LawfulFunctor.id_map _
   · simp [QueryImpl.parallelStateT, QueryImpl.addLift_def, QueryImpl.liftTarget, Functor.map_map]
 
-/-- The uniform handler used by `StatefulOracle.fresh`, specialized to protocol challenges. -/
+/-- Specialize `uniformSampleImpl` to protocol challenges. `StatefulOracle.fresh` uses the same
+uniform handler. -/
 @[simps!]
 def challengeQueryImpl {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     (s : FreeM P PUnit) [∀ c, SampleableType (challengeSpec l s c)] :
