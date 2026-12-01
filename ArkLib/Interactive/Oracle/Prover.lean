@@ -11,10 +11,10 @@ public import ArkLib.Interactive.Prover
 /-!
 # Oracle provers
 
-An oracle prover plays the prover's side of an oracle protocol. It computes its public messages
-and its oracle messages in the same way: the verifier can only query an oracle message, but the
-prover computes its whole value. The type unfolds as follows, and each line is a `rfl` theorem
-below.
+An oracle prover plays the prover's side of an oracle protocol, as the prover `P` of an IOP. It
+computes its public messages and its oracle messages in the same way: the verifier can only query
+an oracle message, but the prover computes its whole value. The type unfolds by the first move,
+and each case is a `rfl` theorem below.
 
 * `OracleProver.done_eq`: at `done`, the prover computes its output.
 * `OracleProver.message_eq`: at `message X rest`, it computes a message `x : X` together with
@@ -27,6 +27,17 @@ below.
 `OracleProver` is `Prover oracleSig`: the prover of `ArkLib.Interactive.Prover` at the oracle
 signature. `Readable.OracleProver` writes the same type from scratch, and
 `Readable.oracleProver_eq` proves that the two types are equal.
+
+## Main definitions
+
+* `OracleProver ambient s Out`: a prover for the oracle protocol `s` with output `Out`.
+* `Readable.OracleProver`: the same type, defined from scratch by recursion on the protocol.
+
+## Main statements
+
+* `OracleProver.done_eq`, `OracleProver.message_eq`, `OracleProver.oracle_eq`,
+  `OracleProver.challenge_eq`: the prover type at each kind of move.
+* `Readable.oracleProver_eq`: the readable prover type is the library's.
 -/
 
 @[expose] public section

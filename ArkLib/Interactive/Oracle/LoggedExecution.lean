@@ -12,24 +12,30 @@ public import VCVio.OracleComp.Runtime
 # Logged runs of oracle verifiers
 
 Knowledge soundness and the query bounds need the queries of a run, not only its result.
-`OracleVerifier.runWithLog` (`Security/Extractor.lean`) records the prover's ambient queries and
-every query of the decision before routing. The decision log holds ambient queries and queries to
-the input and message oracles, in order and with repeats. Forgetting both logs gives
-`OracleVerifier.run` exactly (`map_fst_runWithLog`).
+`OracleVerifier.runWithLog` (`ArkLib.Interactive.Security.Extractor`) records the prover's
+ambient queries and every query of the decision, as the decision makes it. The decision log
+holds ambient queries and queries to the input oracles and the oracle messages, in order and with
+repeats. Forgetting both logs gives `OracleVerifier.run` exactly (`map_fst_runWithLog`).
 
-This file shows that the logs stay harmless after the run is interpreted:
-
-* `simulateQ_runWithLog_erase`: under any interpretation in a lawful monad, forgetting the logs
-  still gives the interpreted `run`.
-* `runtime_runWithLog_erase`: a persistent `OracleRuntime` runs the logged run directly as
-  `runtime.run (V.runWithLog stmt data prover)`, and forgetting the logs and the trace gives the
-  ordinary stateful run.
-
-Logging after substitution, VCVio's `OracleComp.withQueryLog_simulateQ`, records the target
-queries each handler program makes, in order.
+This file shows that the logs still change nothing once the queries of the run are answered.
+When a handler answers a query by a program, VCVio's `OracleComp.withQueryLog_simulateQ` logs
+the queries of that program, in order.
 
 `decideCatching` runs only the decision, in a monad with labelled failures. It keeps the log of
 the queries answered before a failure. Rejection and failure therefore stay distinct.
+
+## Main definitions
+
+* `OracleVerifier.decideCatching`: the decision, run in a monad with labelled failures, together
+  with the log of the queries answered before a failure.
+
+## Main statements
+
+* `OracleVerifier.simulateQ_runWithLog_erase`: when the queries are answered in any lawful
+  monad, forgetting the logs of the logged run gives `run` with its queries answered.
+* `OracleVerifier.runtime_runWithLog_erase`: a persistent `OracleRuntime` runs the logged run
+  directly as `runtime.run (V.runWithLog stmt data prover)`, and forgetting the logs and the
+  trace gives the ordinary stateful run.
 -/
 
 @[expose] public section
@@ -50,7 +56,8 @@ variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {outputs : Path s → OracleBundle}
   {Out : Transcript oracleSig s → Type}
 
-/-- Interpreting a logged run in any lawful monad commutes with erasing both logs. -/
+/-- Answering the queries of the logged run in any lawful monad and then forgetting both logs gives
+`run` with its queries answered by the same handler. -/
 theorem simulateQ_runWithLog_erase {m : Type → Type v} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient s S T inputs outputs)
     (handler : QueryImpl (ambient + challengeSpec oracleSig s) m) (stmt : S)
@@ -59,9 +66,9 @@ theorem simulateQ_runWithLog_erase {m : Type → Type v} [Monad m] [LawfulMonad 
       simulateQ handler (V.run stmt data prover) := by
   rw [← simulateQ_map, map_fst_runWithLog]
 
-/-- Running the logged run in a persistent runtime and erasing the logs and the trace gives the
-ordinary stateful execution of the run. This composes VCVio's `runFrom_eraseTrace` with
-`map_fst_runWithLog`. -/
+/-- Running the logged run in a persistent runtime and forgetting the logs and the trace gives
+the ordinary stateful run: the runtime's setup, then the run with the runtime's handler. This
+combines VCVio's `OracleRuntime.runFrom_eraseTrace` with `map_fst_runWithLog`. -/
 theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
     (V : OracleVerifier ambient s S T inputs outputs)
     (runtime : OracleRuntime Import (ambient + challengeSpec oracleSig s)) (stmt : S)
@@ -94,9 +101,9 @@ transformer sits below the exception transformer. Rejection and failure therefor
 and both keep the completed query log. Each answer is prepended to the log, and the log is
 reversed once at the end, so it stays in query order at linear cost.
 
-The interpreter takes a path, a view and bundle data as arguments and does not run the
-interaction. No erasure law relates it to `runWithLog`. The erasure laws above cover the ordinary
-logged run only. -/
+`decideCatching` takes a path, a view and bundle data as arguments and does not run the
+interaction. No law relates it to `runWithLog`. The laws above cover the ordinary logged run
+only. -/
 def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
     (V : OracleVerifier ambient s S T inputs outputs)
     (handler : QueryImpl ambient (ExceptT ε m)) (stmt : S) (p : Path s)
