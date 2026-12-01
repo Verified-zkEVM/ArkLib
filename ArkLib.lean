@@ -468,7 +468,6 @@ public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Structured
 public import ArkLib.ProofSystem.Sumcheck.Structured.Prismalinear
 public import ArkLib.ProofSystem.Sumcheck.Structured.SingleRound
-public import ArkLib.ProofSystem.Whir.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.Codegen
 public import ArkLib.ProofSystem.ToyProblem.ConstrainedCode
 public import ArkLib.ProofSystem.ToyProblem.Definitions
@@ -483,10 +482,14 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
 public import ArkLib.ProofSystem.Whir.Spec.Data
 public import ArkLib.ProofSystem.Whir.Spec.General
+public import ArkLib.ProofSystem.Whir.Spec.Lenses.OracleContext
 public import ArkLib.ProofSystem.Whir.Spec.Lenses.OracleStatement
 public import ArkLib.ProofSystem.Whir.Spec.Lenses.Statement
 public import ArkLib.ProofSystem.Whir.Spec.Lenses.Witness
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Composition
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Rest
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
+public import ArkLib.ProofSystem.Whir.Spec.Utils
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
 public import ArkLib.ToCompPoly.Multivariate.Eval
