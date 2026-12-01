@@ -31,7 +31,8 @@ def fixedTable (keyed : OracleSpec D) [DecidableEq D] (g : ∀ t, keyed t) :
   init := pure ∅
   impl := ((QueryImpl.ofFn g).liftTarget ProbComp).withCaching
 
-private def inlineWorldImpl (world : StatefulOracle ambient) :
+/-- Handle world queries with private draws and forward the original coin and keyed queries. -/
+def inlineWorldImpl (world : StatefulOracle ambient) :
     QueryImpl (unifSpec + (ambient + keyed))
       (StateT world.State (OracleComp (unifSpec + keyed))) where
   toFun
@@ -41,10 +42,32 @@ private def inlineWorldImpl (world : StatefulOracle ambient) :
     | .inr (.inr q) => liftM (liftM ((unifSpec + keyed).query (.inr q)) :
         OracleComp (unifSpec + keyed) _)
 
-private def inlineWorld (world : StatefulOracle ambient)
+/-- Run world queries as private draws and thread the world state through the program. -/
+def inlineWorld (world : StatefulOracle ambient)
     (program : OracleComp (unifSpec + (ambient + keyed)) α) (st : world.State) :
     OracleComp (unifSpec + keyed) (α × world.State) :=
   (simulateQ (inlineWorldImpl world) program).run st
+
+/-- Inlining the world preserves a query bound that counts every keyed query. -/
+theorem isQueryBoundP_inlineWorld (world : StatefulOracle ambient)
+    (program : OracleComp (unifSpec + (ambient + keyed)) α) (st : world.State)
+    {counts : ℕ ⊕ (ι ⊕ D) → Prop} [DecidablePred counts]
+    (hcounts : ∀ key, counts (.inr (.inr key))) {Q : ℕ}
+    (hQ : IsQueryBoundP program counts Q) :
+    IsQueryBoundP (inlineWorld world program st) (fun t => t.isRight = true) Q := by
+  apply hQ.simulateQ_run_StateT_of_step (impl := inlineWorldImpl world) _ st
+  rintro (n | w | key) state
+  · change IsQueryBoundP
+      ((fun u : Fin (n + 1) => (u, state)) <$> liftM ((unifSpec + keyed).query (.inl n)))
+      _ _
+    simp
+  · change IsQueryBoundP (liftComp ((world.impl w).run state) (unifSpec + keyed)) _ _
+    rw [liftComp_eq_liftM]
+    exact (isQueryBoundP_liftM_isRight ((world.impl w).run state)).mono (Nat.zero_le _)
+  · change IsQueryBoundP
+      ((fun u : keyed key => (u, state)) <$> liftM ((unifSpec + keyed).query (.inr key)))
+      _ _
+    simp [hcounts key]
 
 private theorem inlineWorld_bind (world : StatefulOracle ambient)
     {β : Type} (program : OracleComp (unifSpec + (ambient + keyed)) α)
@@ -106,7 +129,9 @@ private theorem charge_inlineWorld_le (world : StatefulOracle ambient)
   rw [add_zero, zero_add] at hq
   exact ⟨q, hq⟩
 
-private theorem run_inlineWorld (world : StatefulOracle ambient) (oracle : StatefulOracle keyed)
+/-- Running the remaining queries after inlining the world has the same joint execution law
+as running the product oracle. -/
+theorem run_inlineWorld (world : StatefulOracle ambient) (oracle : StatefulOracle keyed)
     (program : OracleComp (unifSpec + (ambient + keyed)) α)
     (st : world.State) (cache : oracle.State) :
     (fun z : (α × world.State) × oracle.State => (z.1.1, z.1.2, z.2)) <$>
