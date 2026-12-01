@@ -81,12 +81,11 @@ private noncomputable instance : DecidableEq (ChallengeNode plainSig
 private def verifier : IP.Verifier Unit srExample :=
   ⟨fun _ _ => pure false⟩
 
-private noncomputable instance legacyTableSampler :
-    SampleableType (QueryImpl (srVerifierMessageOracle (Unit × Unit) srExample) Id) :=
-  OracleReduction.sampleableTypeFSChallengeOracle
-
 private noncomputable abbrev legacyTable :=
   OracleReduction.sampleFiatShamirChallengeTable (Unit × Unit) srExample
+
+private theorem legacyUniform : HasUniformTableLaw legacyTable :=
+  hasUniformTableLaw_selectElem OracleReduction.sampleableTypeFSChallengeOracle
 
 private theorem legacySoundness : _root_.Verifier.StateRestoration.soundnessQueryBounded
     legacyTable IP.emptyImpl ∅ {true} verifier
@@ -103,7 +102,7 @@ private theorem legacySoundness : _root_.Verifier.StateRestoration.soundnessQuer
 
 example : (embedSaltedVerifier Unit verifier).srSoundness srEmptyWorld
     (srCounts Unit Unit srExample) (legacyLang ∅) ((legacyLang {true}).const _) 1 0 :=
-  srSoundness_of_legacy legacyTable (EvalDistEq.refl _) verifier ∅ {true} 1 0 legacySoundness
+  srSoundness_of_legacy legacyTable legacyUniform verifier ∅ {true} 1 0 legacySoundness
 
 private def extractor :
     _root_.Extractor.StateRestoration []ₒ Unit Bool Unit srExample (Salt := Unit) :=
@@ -133,7 +132,7 @@ example (rel : Set (Unit × Unit)) (error : ℕ → ENNReal)
     (output := (legacyRel IP.acceptRelation).const _) (Out := fun _ => Unit)
     (Wout := fun _ => Unit) srEmptyWorld (embedSaltedVerifier Unit verifier)
     (srCounts Unit Unit srExample) (legacyRel rel) decoder error).mpr
-  exact srKnowledgeSoundness_uniform_of_legacy legacyTable (EvalDistEq.refl _) verifier rel error h
+  exact srKnowledgeSoundness_uniform_of_legacy legacyTable legacyUniform verifier rel error h
 
 private theorem legacyKnowledge :
     _root_.Verifier.StateRestoration.knowledgeSoundnessQueryBoundedWithExtractor
@@ -156,7 +155,7 @@ example :
       ((legacyRel IP.acceptRelation).const _) SROutcome.verdict
       (fun _ _ _ _ => some ()) (fun _ _ _ => id)
       (embedSRExtractor (plainSRExtractor extractor)) 1 0 := by
-  apply srKnowledgeSoundnessWith_of_legacyPlain legacyTable (EvalDistEq.refl _)
+  apply srKnowledgeSoundnessWith_of_legacyPlain legacyTable legacyUniform
   exact legacyKnowledge
 
 example : (raiseSRProver (lowerSRProver prover)).IsQueryBoundP
@@ -168,17 +167,17 @@ example : (raiseSRProver (lowerSRProver prover)).IsQueryBoundP
 example : _root_.Verifier.StateRestoration.soundnessQueryBounded
     legacyTable IP.emptyImpl ∅ {true} verifier
     (_root_.Verifier.StateRestoration.isSrChallengeMove (Salt := Unit)) 1 0 :=
-  srSoundness_to_legacy legacyTable (EvalDistEq.refl _) verifier ∅ {true} 1 0
-    (srSoundness_of_legacy legacyTable (EvalDistEq.refl _) verifier ∅ {true} 1 0 legacySoundness)
+  srSoundness_to_legacy legacyTable legacyUniform verifier ∅ {true} 1 0
+    (srSoundness_of_legacy legacyTable legacyUniform verifier ∅ {true} 1 0 legacySoundness)
 
 example : ∀ P : IP.SRProver Unit srExample (Salt := Unit),
     P.IsQueryBoundP (publicQuerySelector (_root_.Verifier.StateRestoration.isSrChallengeMove
       (pSpec := srExample) (StmtIn := Unit) (Salt := Unit) (oSpec := []ₒ))) 1 →
       IP.srKnowledgeSoundnessFailureProb legacyTable Set.univ verifier
         (plainSRExtractor extractor) P ≤ 0 :=
-  srKnowledgeSoundnessWith_to_legacy legacyTable (EvalDistEq.refl _) verifier Set.univ
+  srKnowledgeSoundnessWith_to_legacy legacyTable legacyUniform verifier Set.univ
     (plainSRExtractor extractor) 1 0 (srKnowledgeSoundnessWith_of_legacyPlain
-      legacyTable (EvalDistEq.refl _) verifier Set.univ extractor 1 0 legacyKnowledge)
+      legacyTable legacyUniform verifier Set.univ extractor 1 0 legacyKnowledge)
 
 /-- A Boolean challenge followed by a prover message with infinitely many possible values. -/
 private abbrev natResponseSpec : ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Nat]⟩
@@ -237,9 +236,6 @@ private def natTableEquiv : Bool ≃ QueryImpl NatLegacySpec Id where
     rw [Subsingleton.elim q natKey]
     exact (natAnswerEquiv natKey).apply_symm_apply _
 
-private instance natTableSampler : SampleableType (QueryImpl NatLegacySpec Id) :=
-  SampleableType.ofEquiv natTableEquiv
-
 private def natInitializer : ProbComp (QueryImpl NatLegacySpec Id) :=
   natTableEquiv <$> ($ᵗ Bool)
 
@@ -261,7 +257,8 @@ private theorem natLegacySoundness : _root_.Verifier.StateRestoration.soundnessQ
 
 example : (embedSaltedVerifier Unit natVerifier).srSoundness srEmptyWorld
     (srCounts Unit Unit natResponseSpec) (legacyLang ∅) ((legacyLang {true}).const _) 1 0 :=
-  srSoundness_of_legacy natInitializer (EvalDistEq.refl _) natVerifier ∅ {true} 1 0
+  srSoundness_of_legacy natInitializer
+    (hasUniformTableLaw_map natTableEquiv) natVerifier ∅ {true} 1 0
     natLegacySoundness
 
 end Interactive.Legacy.Tests

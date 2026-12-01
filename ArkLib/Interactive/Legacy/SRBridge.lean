@@ -95,7 +95,6 @@ private theorem srLegacyKnowledge_lower
 section Uniform
 
 variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
-  [tableSampler : SampleableType (QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id)]
   [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
   [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
 
@@ -103,19 +102,19 @@ variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
 The finiteness assumption applies to the challenge keys. -/
 theorem srExperiment_eq_legacyTable {α : Type}
     (init : ProbComp (QueryImpl L Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (p : OracleComp (unifSpec + (emptySpec.{0, 0} + K)) α) :
     experiment (srEmptyWorld.prod (.cached K)) p =ᵈ
       (init >>= fun table =>
         simulateQ (tableImpl table) p) := by
   let : Finite (K).Domain := Finite.of_equiv _ (srKeyEquiv S Salt pSpec).symm
-  exact (srExperiment_evalDistEq_eager (srKeyEquiv S Salt pSpec)
-    (srAnswerEquiv S Salt pSpec) p).trans (hInit.bind_left _).symm
+  exact srExperiment_evalDistEq_eager init hInit (srKeyEquiv S Salt pSpec)
+    (srAnswerEquiv S Salt pSpec) p
 
 /-- A keyed prover and its single-salt translation have the same false acceptance probability. -/
 theorem srSoundnessFailure_eq_legacy
     (init : ProbComp (QueryImpl L Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : _root_.Verifier []ₒ S T pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (langIn : Set S) (langOut : Set T) :
@@ -145,7 +144,7 @@ When verification returns `none`, the native game skips extraction. The legacy e
 runs, and the failure event is false in both games. -/
 theorem srKnowledgeFailure_eq_legacy
     (init : ProbComp (QueryImpl L Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : IP.Verifier S pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) :

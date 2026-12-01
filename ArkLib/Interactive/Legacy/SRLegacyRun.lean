@@ -8,7 +8,7 @@ module
 public import ArkLib.Interactive.Legacy.SRTable
 public import ArkLib.Interactive.Security.Extractor
 public import ArkLib.OracleReduction.InteractiveProof.StateRestorationSoundness
-public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Completeness.Shared
+public import ArkLib.OracleReduction.ProtocolSpec.DeriveTranscript
 public import ArkLib.OracleReduction.Composition.Sequential.NoAmbient
 
 /-!

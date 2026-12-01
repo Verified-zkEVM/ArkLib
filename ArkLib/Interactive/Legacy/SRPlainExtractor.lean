@@ -75,14 +75,13 @@ local notation "LegacyTableSpec" => srVerifierMessageOracle (S × Salt) pSpec
 
 variable {Out : S → Path (saltedProtocol Salt pSpec) → Type}
   [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
-  [tableSampler : SampleableType (QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id)]
   [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
   [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
 
 /-- Transfer a fixed legacy reduction extractor for a Boolean verifier and unit output witness. -/
 theorem srKnowledgeSoundnessWith_of_legacyPlain
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W))
     (E : _root_.Extractor.StateRestoration []ₒ S W Unit pSpec (Salt := Salt))
@@ -102,7 +101,7 @@ theorem srKnowledgeSoundnessWith_of_legacyPlain
 /-- One legacy reduction extractor for all budgets gives one keyed extractor for all budgets. -/
 theorem srKnowledgeSoundness_uniform_of_legacyPlain
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : init =ᵈ tableSampler.selectElem)
+    (hInit : HasUniformTableLaw init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (error : ℕ → ENNReal)
     (h : _root_.Verifier.StateRestoration.knowledgeSoundnessQueryBounded

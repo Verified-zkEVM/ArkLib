@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Construction
+public import ArkLib.OracleReduction.ProtocolSpec.DeriveTranscript
 public import ArkLib.OracleReduction.Security.RbrGame
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 
@@ -98,65 +99,6 @@ lemma Prover.runToRoundFS_succ (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSp
     (j : Fin n) (stmt : StmtIn) (st : P.PrvState 0) :
     P.runToRoundFS j.succ stmt st = P.processRoundFS j (P.runToRoundFS j.castSucc stmt st) :=
   Fin.induction_succ _ _ _
-
-omit [∀ i, SampleableType (pSpec.Challenge i)] in
-/-- Reconstruction replays a transcript whenever its challenge keys return the recorded
-answers without changing the simulation state. -/
-lemma simulateQ_deriveTranscriptSRAux {μ : Type → Type} [Monad μ] [LawfulMonad μ]
-    {ρ : Type} (handler : QueryImpl (oSpec + srVerifierMessageOracle StmtIn pSpec) (StateT ρ μ))
-    {k : Fin (n + 1)} (tr : pSpec.Transcript k) (stmt : StmtIn) (state : ρ)
-    (hit : ∀ (i : Fin k) (h : pSpec.dir (i.castLE (by omega)) = .V_to_P),
-      (handler (.inr ⟨⟨i.castLE (by omega), h⟩, stmt,
-        tr.toMessagesUpTo.take i.castSucc⟩)).run state = pure (tr i, state))
-    (j : Fin (k + 1)) :
-    (simulateQ handler (tr.toMessagesUpTo.deriveTranscriptSRAux stmt k j)).run state =
-      pure ((fun i : Fin j => tr (i.castLE (by omega))), state) := by
-  induction j using Fin.induction with
-  | zero =>
-    erw [MessagesUpTo.deriveTranscriptSRAux_zero, simulateQ_pure, StateT.run_pure]
-    congr 2
-    funext i
-    exact i.elim0
-  | succ j ih =>
-    erw [MessagesUpTo.deriveTranscriptSRAux_succ, simulateQ_bind, StateT.run_bind, ih,
-      pure_bind]
-    split <;> rename_i h
-    · erw [simulateQ_bind, StateT.run_bind, simulateQ_spec_query, hit j h,
-        pure_bind, simulateQ_pure, StateT.run_pure]
-      congr 2
-      funext i
-      refine Fin.lastCases ?_ (fun i => ?_) i
-      · exact Transcript.concat_last _ _
-      · exact Fin.snoc_castSucc ..
-    · erw [simulateQ_pure, StateT.run_pure]
-      congr 2
-      funext i
-      refine Fin.lastCases ?_ (fun i => ?_) i
-      · exact Transcript.concat_last _ _
-      · exact Fin.snoc_castSucc ..
-
-omit samples in
-/-- Reconstruction reads the prover messages and supplies each challenge from the table when
-the handler returns the corresponding entry and preserves the initial state. -/
-lemma simulateQ_deriveTranscriptSR_of_table {μ : Type → Type} [Monad μ] [LawfulMonad μ]
-    {ρ : Type} (handler : QueryImpl (oSpec + srVerifierMessageOracle StmtIn pSpec) (StateT ρ μ))
-    (messages : pSpec.Messages) (stmt : StmtIn)
-    (table : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) (state : ρ)
-    (hit : ∀ q, (handler (.inr q)).run state = pure (table q, state)) :
-    (simulateQ handler (messages.deriveTranscriptSR stmt)).run state =
-      pure (messages.transcriptOfTable stmt table, state) := by
-  let tr := MessagesUpTo.transcriptOfTable (k := Fin.last n) messages stmt table
-  have hm : tr.toMessagesUpTo = messages := by
-    funext i
-    exact MessagesUpTo.transcriptOfTable_message _ _ _ i.1 i.2
-  have replay := simulateQ_deriveTranscriptSRAux handler tr stmt state (j := Fin.last n)
-  rw [hm] at replay
-  apply replay
-  intro i h
-  rw [hit]
-  dsimp only [tr]
-  erw [MessagesUpTo.transcriptOfTable_challenge _ _ _ _ h]
-  rfl
 
 omit samples in
 /-- Full verifier reconstruction replays the fixed table. -/

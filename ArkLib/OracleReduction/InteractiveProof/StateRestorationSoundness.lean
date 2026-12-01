@@ -63,8 +63,6 @@ messages before a challenge occur in its key, so a final prover message can have
 
 `OracleReduction.sampleFiatShamirChallengeTable` constructs a uniform initializer from
 `Fintype` instances for the statement, salt, messages and challenges, with inhabited challenges.
-With `OracleReduction.sampleableTypeFSChallengeOracle` as the table's `SampleableType` instance,
-`EvalDistEq.refl _` proves the uniformity hypothesis for this initializer.
 
 ## References
 

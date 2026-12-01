@@ -87,15 +87,32 @@ private theorem simulateQ_transport_dropEmpty (table : QueryImpl spec Id)
   · exact q.elim
   · exact simulateQ_spec_query (unifFwdAnswerImpl table) (.inr q)
 
+/-- The initializer has uniform law on the full table with its discrete measurable structure. -/
+abbrev HasUniformTableLaw (init : ProbComp (QueryImpl legacy Id)) : Prop :=
+  let : MeasurableSpace (QueryImpl legacy Id) := ⊤
+  𝒟[init] = ProbabilityTheory.uniformOn Set.univ
+
+/-- The standard uniform sampler satisfies the initializer hypothesis. -/
+theorem hasUniformTableLaw_selectElem (sampler : SampleableType (QueryImpl legacy Id)) :
+    HasUniformTableLaw sampler.selectElem := by
+  let : MeasurableSpace (QueryImpl legacy Id) := ⊤
+  exact sampler.evalDist_selectElem_eq_uniform
+
+/-- Mapping a uniform draw bijectively onto the table type gives a uniform initializer. -/
+theorem hasUniformTableLaw_map {β : Type} [SampleableType β]
+    (e : β ≃ QueryImpl legacy Id) : HasUniformTableLaw (e <$> ($ᵗ β)) :=
+  hasUniformTableLaw_selectElem (SampleableType.ofEquiv e)
+
 /-- Compare lazy keyed sampling with an eager uniform table on the corresponding legacy keys.
 The empty-world experiments give every program the same law, including its private draws. -/
 theorem srExperiment_evalDistEq_eager [DecidableEq ι] [Finite ι]
-    [∀ q, SampleableType (spec.Range q)] [SampleableType (QueryImpl legacy Id)]
+    [∀ q, SampleableType (spec.Range q)]
+    (init : ProbComp (QueryImpl legacy Id)) (hInit : HasUniformTableLaw init)
     (key : spec.Domain ≃ legacy.Domain)
     (answer : ∀ q, spec.Range q ≃ legacy.Range (key q))
     (program : OracleComp (unifSpec + ([]ₒ + spec)) α) :
     experiment (srEmptyWorld.prod (.cached spec)) program =ᵈ
-      (($ᵗ (QueryImpl legacy Id)) >>= fun table =>
+      (init >>= fun table =>
         simulateQ (srFixedTableImpl (srTransportTable key answer table)) program) := by
   let : Fintype ι := Fintype.ofFinite ι
   let : ∀ q, Fintype (spec.Range q) := fun q => Fintype.ofFinite (spec.Range q)
@@ -110,9 +127,15 @@ theorem srExperiment_evalDistEq_eager [DecidableEq ι] [Finite ι]
     simp only [completeTable_empty, simulateQ_transport_dropEmpty]
   let run (g : (q : ι) → spec.Range q) :=
     simulateQ (srFixedTableImpl (QueryImpl.ofFn g)) program
-  have hLegacy : srTableEquiv key answer <$> ($ᵗ (QueryImpl legacy Id) : ProbComp _) =ᵈ
-      ($ᵗ ((q : ι) → spec.Range q) : ProbComp _) :=
-    SampleableType.map_uniformSample_evalDistEq_of_bijective (srTableEquiv key answer).bijective
+  let : MeasurableSpace (QueryImpl legacy Id) := ⊤
+  let : MeasurableSpace ((q : ι) → spec.Range q) := ⊤
+  have hLegacy : srTableEquiv key answer <$> init =ᵈ
+      ($ᵗ ((q : ι) → spec.Range q) : ProbComp _) := by
+    apply EvalDistEq.of_evalDist_eq
+    rw [evalDist_map_of_discrete, show 𝒟[init] = _ from hInit,
+      SampleableType.evalDist_uniformSample]
+    exact ProbabilityTheory.map_uniformOn_univ_of_bijective Measurable.of_discrete
+      (srTableEquiv key answer).bijective
   refine hEager.trans ?_
   have hLegacyBind := hLegacy.bind_left run
   rw [bind_map_left] at hLegacyBind
