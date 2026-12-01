@@ -34,10 +34,9 @@ form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`
   path `p` of the run, because the output statement type `T p` may depend on `p`.
 * **One run.** `Verifier.run` plays the prover against the verifier and returns an `Outcome`:
   the transcript, the prover's output and the verdict, where `none` is rejection.
-* **The probability.** `experiment` answers the run's ambient queries with `init` and `impl` and
-  its challenges with `challenges`, and `𝒟[...]` is the resulting distribution. The papers'
-  uniform challenges are the handler `challengeQueryImpl`. A failed run
-  has no mass, so it counts against completeness like a rejection.
+* **The probability.** The oracle answers ambient and challenge queries in the same state.
+  For independent uniform challenges, use `world.prod (.fresh _)`. The distribution of the run
+  is `𝒟[experiment oracle program]`. A failed run contributes no mass to the completeness event.
 * **The event.** `OutputJudgement.honest`: the verdict is `some x'`, the prover's output
   statement is `x'`, and the prover's output witness is related to `x'` by `output`.
 * **The bound.** `1 - ε ≤ Pr[event]` with `ε : ℝ≥0∞`, where subtraction stops at `0`.
@@ -96,20 +95,17 @@ prover `R.prover stmt (witness stmt w)` against `R.verifier`. With probability a
 the verifier accepts with some output statement `x'`, the prover outputs the same `x'`, and the
 prover's output witness is related to `x'` by `output`.
 
-* `init` and `impl` give the ambient oracle, for example a lazily sampled random oracle: `init`
-  draws the starting state and `impl` answers each query and updates the state.
-* `challenges` draws the challenges, usually uniformly (`challengeQueryImpl`).
+* `oracle` specifies the initial state and answers both ambient and challenge queries.
 * `readStatement tr out` is the prover's output statement after the transcript `tr`, read from its
   output `out`. `readWitness` reads the prover's output witness for an accepted statement.
 * `witness` converts an input witness for `stmt` to the prover's witness type `W stmt`. When the
   prover takes the relation's witness family, `W := input.Witness`, it is `fun _ w => w`.
 
 The output statement type `T p` depends on the shape path `p` of the run. -/
-abbrev Reduction.completeness {ι σ : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
+abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (R : Reduction ambient s S W T Out) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
+    (R : Reduction ambient s S W T Out)
+    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (readStatement : ∀ tr, Out tr → T tr.path)
     (readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
@@ -118,7 +114,7 @@ abbrev Reduction.completeness {ι σ : Type} {S : Type} {W : S → Type} {ambien
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
-    (fun stmt w => 𝒟[experiment init impl challenges
+    (fun stmt w => 𝒟[experiment oracle
       (R.verifier.run stmt (R.prover stmt (witness stmt w)))])
     (fun _ _ => evalDist_apply_univ_le_one _) ε
 
@@ -130,12 +126,11 @@ abbrev Reduction.completeness {ι σ : Type} {S : Type} {W : S → Type} {ambien
   `inputs`. The input relation `input` judges the pair.
 * An output claim is an `OracleVerifier.Output T outputs p`: the output statement together with
   the output oracle data. The output relation `output` judges that claim. -/
-abbrev OracleReduction.completeness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle} {W : S × inputs.Data → Type}
     {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
-    (R : OracleReduction ambient s S inputs W T outputs Out) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
+    (R : OracleReduction ambient s S inputs W T outputs Out)
+    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path)
@@ -145,42 +140,40 @@ abbrev OracleReduction.completeness {ι σ : Type} {S : Type} {ambient : OracleS
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
-    (fun stmt w => 𝒟[experiment init impl challenges
+    (fun stmt w => 𝒟[experiment oracle
       (R.verifier.run stmt.1 stmt.2 (R.prover stmt.1 stmt.2 (witness stmt w)))])
     (fun _ _ => evalDist_apply_univ_le_one _) ε
 
 /-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
-theorem Reduction.completeness_mono {ι σ : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
+theorem Reduction.completeness_mono {ι : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    {R : Reduction ambient s S W T Out} {init : ProbComp σ}
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
-    {challenges : QueryImpl (challengeSpec plainSig s) ProbComp}
+    {R : Reduction ambient s S W T Out}
+    {oracle : StatefulOracle (ambient + challengeSpec plainSig s)}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {readStatement : ∀ tr, Out tr → T tr.path}
     {readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
       obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t}
     {witness : ∀ stmt, input.Witness stmt → W stmt} {ε ε' : ℝ≥0∞}
-    (h : R.completeness init impl challenges input output readStatement readWitness witness ε)
+    (h : R.completeness oracle input output readStatement readWitness witness ε)
     (hε : ε ≤ ε') :
-    R.completeness init impl challenges input output readStatement readWitness witness ε' :=
+    R.completeness oracle input output readStatement readWitness witness ε' :=
   ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
 
 /-- `OracleReduction.completeness` with error `ε` implies it with any larger error. -/
-theorem OracleReduction.completeness_mono {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+theorem OracleReduction.completeness_mono {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle} {W : S × inputs.Data → Type}
     {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
-    {R : OracleReduction ambient s S inputs W T outputs Out} {init : ProbComp σ}
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
-    {challenges : QueryImpl (challengeSpec oracleSig s) ProbComp}
+    {R : OracleReduction ambient s S inputs W T outputs Out}
+    {oracle : StatefulOracle (ambient + challengeSpec oracleSig s)}
     {input : PromiseRelation (S × inputs.Data)}
     {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
     {readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path}
     {readWitness : ∀ obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs), ∀ t,
       obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t}
     {witness : ∀ stmt, input.Witness stmt → W stmt} {ε ε' : ℝ≥0∞}
-    (h : R.completeness init impl challenges input output readStatement readWitness witness ε)
+    (h : R.completeness oracle input output readStatement readWitness witness ε)
     (hε : ε ≤ ε') :
-    R.completeness init impl challenges input output readStatement readWitness witness ε' :=
+    R.completeness oracle input output readStatement readWitness witness ε' :=
   ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
 
 end Interactive

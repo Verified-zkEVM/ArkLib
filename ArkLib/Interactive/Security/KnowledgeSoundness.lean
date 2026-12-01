@@ -33,6 +33,8 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 * **The extractor.** An `ExtractionInterface` `I` specifies what the extractor may see, such as
   the transcript and query logs. For `E : I.Ext`, `I.experiment E adv` gives the joint law of
   the statement chosen by the adversary, the run's outcome, and the optional extracted witness.
+  The classical interface initializes the joint oracle once and carries its state through
+  both the run and extraction.
 * **Same run.** The extraction experiment's marginal on the statement and outcome equals
   `M.outcome adv`. This condition prevents an extractor from dropping accepting runs when it
   cannot find a valid witness.

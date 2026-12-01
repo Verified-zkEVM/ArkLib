@@ -91,14 +91,13 @@ theorem run_oneRound {Out : Type} (q : R⦃≤ deg⦄[X]) (finish : R → Out) (
 
 omit [DecidableEq R] [SampleableType R] in
 /-- In an experiment, drawing one challenge runs the challenge implementation once. -/
-theorem experiment_drawOne {σ α : Type} (init : ProbComp σ)
-    (impl : QueryImpl amb (StateT σ ProbComp))
+theorem experiment_drawOne {α : Type} (world : StatefulOracle amb)
     (ch : QueryImpl (challengeSpec oracleSig (protocol R deg 1)) ProbComp)
     (f : (Fin 1 → R) → α) :
-    experiment init impl ch
+    experiment (world.prod (.ofStateless ch))
         (f <$> drawChallenges 1 (fun c =>
           liftM ((amb + challengeSpec oracleSig (protocol R deg 1)).query (.inr c)))) =
-      init >>= fun _ => (fun c : R => f fun _ => c) <$> ch (headNode 0) := by
+      world.init >>= fun _ => (fun c : R => f fun _ => c) <$> ch (headNode 0) := by
   have hprog : f <$> drawChallenges 1 (fun c =>
       liftM ((amb + challengeSpec oracleSig (protocol R deg 1)).query (.inr c))) =
       (fun c : (amb + challengeSpec oracleSig (protocol R deg 1)).Range (.inr (headNode 0)) =>
@@ -114,7 +113,7 @@ theorem experiment_drawOne {σ α : Type} (init : ProbComp σ)
     funext j
     rw [Subsingleton.elim (α := Fin 1) j 0]
     rfl
-  rw [hprog, experiment]
+  rw [hprog, experiment_prod_ofStateless]
   refine bind_congr fun s => ?_
   rw [simulateQ_map, simulateQ_spec_query, StateT.run'_eq, StateT.run_map, Functor.map_map]
   simp only [QueryImpl.addLift, QueryImpl.add_apply_inr, QueryImpl.liftTarget_apply_run,
@@ -124,24 +123,23 @@ theorem experiment_drawOne {σ α : Type} (init : ProbComp σ)
 omit [SampleableType R] in
 /-- The outcome of a committed run on any event is the mass of the challenges whose outcome lies
 in it. -/
-theorem outcome_oneRound {Out σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl amb (StateT σ ProbComp))
+theorem outcome_oneRound {Out : Type} (world : StatefulOracle amb)
     (ch : QueryImpl (challengeSpec oracleSig (protocol R deg 1)) ProbComp)
     (q : R⦃≤ deg⦄[X]) (finish : R → Out) (c₀ : R)
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (E : Set (Outcome1 (R := R) (deg := deg) Out)) :
     letI : MeasurableSpace (Outcome1 (R := R) (deg := deg) Out) := ⊤
     letI : MeasurableSpace R := ⊤
-    𝒟[experiment init impl ch
+    𝒟[experiment (world.prod (.ofStateless ch))
         ((verifier R deg 1 D amb).run stmt oStmt (oneRound amb q finish c₀))] E =
-      𝒟[(init >>= fun _ => ch (headNode 0) : ProbComp R)]
+      𝒟[(world.init >>= fun _ => ch (headNode 0) : ProbComp R)]
         ((outcome1 amb D q finish stmt oStmt) ⁻¹' E) := by
   let : MeasurableSpace (Outcome1 (R := R) (deg := deg) Out) := ⊤
   let : MeasurableSpace R := ⊤
   rw [run_oneRound, experiment_drawOne]
-  rw [show (init >>= fun _ => (fun c : R => outcome1 amb D q finish stmt oStmt c) <$>
+  rw [show (world.init >>= fun _ => (fun c : R => outcome1 amb D q finish stmt oStmt c) <$>
       ch (headNode 0)) = outcome1 amb D q finish stmt oStmt <$>
-        (init >>= fun _ => ch (headNode 0) : ProbComp R) by
+        (world.init >>= fun _ => ch (headNode 0) : ProbComp R) by
     exact (_root_.map_bind _ _ _).symm]
   rw [evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]

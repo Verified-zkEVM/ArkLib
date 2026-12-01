@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Interval
-public import VCVio.OracleComp.EvalDist.Measure
+public import ArkLib.Interactive.Security.Model
 
 /-! # Completeness of arbitrary Sumcheck intervals
 
@@ -117,61 +117,53 @@ theorem intervalVerifier_honest_run {ι : Type} (ambient : OracleSpec ι)
   rw [(intervalVerdict_honest D p count _ h chals).1]
   rfl
 
-/-- Interpret the actual run with shared state for ambient effects and adaptive challenges. -/
-def intervalExperiment {ι σ α : Type} {spec : OracleSpec ι}
-    (init : ProbComp σ) (impl : QueryImpl spec (StateT σ ProbComp))
-    (program : OracleComp spec α) : ProbComp α := do
-  (simulateQ impl program).run' (← init)
+/-- Run an interval program with the supplied stateful oracle. -/
+def intervalExperiment {ι α : Type} {spec : OracleSpec ι} (oracle : StatefulOracle spec)
+    (program : OracleComp spec α) : ProbComp α :=
+  oracle.runGame (oracle.runStage program)
 
-/-- Interpreting a mapped program maps the resulting experiment. -/
-theorem intervalExperiment_map {ι σ α β : Type} {spec : OracleSpec ι}
-    (init : ProbComp σ) (impl : QueryImpl spec (StateT σ ProbComp))
+/-- Mapping the interval program maps the result of its experiment. -/
+theorem intervalExperiment_map {ι α β : Type} {spec : OracleSpec ι} (oracle : StatefulOracle spec)
     (f : α → β) (program : OracleComp spec α) :
-    intervalExperiment init impl (f <$> program) = f <$> intervalExperiment init impl program := by
-  simp only [intervalExperiment, simulateQ_map, StateT.run'_eq, StateT.run_map, Functor.map_map,
-    _root_.map_bind]
+    intervalExperiment oracle (f <$> program) = f <$> intervalExperiment oracle program :=
+  experiment_map oracle f program
 
 /-- Every supported actual honest interval run accepts a true endpoint claim. The handler may
 keep the reached statement in shared state and choose challenges from that entire history. -/
-theorem intervalVerifier_supportCompleteness {ι σ : Type} (ambient : OracleSpec ι)
-    (init : ProbComp σ)
+theorem intervalVerifier_supportCompleteness {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (impl : QueryImpl (ambient + challengeSpec oracleSig (protocol R deg count))
-      (StateT σ ProbComp))
+    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
-    ∀ result ∈ support (intervalExperiment init impl
+    ∀ result ∈ support (experiment oracle
       ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
         (intervalProver D p count (intervalInitial start count bound stmt)))),
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p := by
-  rw [intervalVerifier_honest_run D p ambient start count bound stmt h, intervalExperiment_map,
+  rw [intervalVerifier_honest_run D p ambient start count bound stmt h, experiment_map,
     MonadAttach.support_map]
   rintro result ⟨chals, _, rfl⟩
   exact ⟨_, rfl, (intervalVerdict_honest D p count _ h chals).2⟩
 
 /-- The actual honest interval run accepts a true endpoint claim with probability one. -/
-theorem intervalVerifier_perfectCompleteness {ι σ : Type} (ambient : OracleSpec ι)
-    (init : ProbComp σ)
+theorem intervalVerifier_perfectCompleteness {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (impl : QueryImpl (ambient + challengeSpec oracleSig (protocol R deg count))
-      (StateT σ ProbComp))
+    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
-    Pr{let result ← (intervalExperiment init impl
+    Pr{let result ← (experiment oracle
       ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
         (intervalProver D p count (intervalInitial start count bound stmt))))}[
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p] = 1 :=
   prEvent_eq_one_of_forall_mem_support _ _
-    (intervalVerifier_supportCompleteness D p ambient init start count bound impl stmt h)
+    (intervalVerifier_supportCompleteness D p ambient start count bound oracle stmt h)
 
 /-- At a suffix endpoint the accepted relation is evaluation at the full challenge prefix. -/
-theorem intervalVerifier_evaluation {ι σ : Type} (ambient : OracleSpec ι)
-    (init : ProbComp σ) (start count : ℕ) (finish : start + count = n)
-    (impl : QueryImpl (ambient + challengeSpec oracleSig (protocol R deg count))
-      (StateT σ ProbComp))
+theorem intervalVerifier_evaluation {ι : Type} (ambient : OracleSpec ι)
+    (start count : ℕ) (finish : start + count = n)
+    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
-    ∀ result ∈ support (intervalExperiment init impl
+    ∀ result ∈ support (experiment oracle
       ((intervalVerifier R deg n D ambient start count finish.le).run stmt (fun _ => p)
         (intervalProver D p count (intervalInitial start count finish.le stmt)))),
       ∃ t, result.2.2 = some (t, fun _ => p) ∧
@@ -179,50 +171,47 @@ theorem intervalVerifier_evaluation {ι σ : Type} (ambient : OracleSpec ι)
   have hn : n = count + start := by omega
   subst hn
   intro result hr
-  obtain ⟨t, ht, hrel⟩ := intervalVerifier_supportCompleteness D p ambient init start count
-    (by omega) impl stmt h result hr
+  obtain ⟨t, ht, hrel⟩ := intervalVerifier_supportCompleteness D p ambient start count
+    (by omega) oracle stmt h result hr
   exact ⟨t, ht, (indexedRelation_last D t p).mp hrel⟩
 
 /-- The measure of valid acceptance is one for every bounded honest interval. -/
-theorem intervalVerifier_measureCompleteness {ι σ : Type} (ambient : OracleSpec ι)
-    (init : ProbComp σ) (start count : ℕ) (bound : start + count ≤ n)
-    (impl : QueryImpl (ambient + challengeSpec oracleSig (protocol R deg count))
-      (StateT σ ProbComp))
+theorem intervalVerifier_measureCompleteness {ι : Type} (ambient : OracleSpec ι)
+    (start count : ℕ) (bound : start + count ≤ n)
+    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     𝒟[(fun result => ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p) <$>
-      intervalExperiment init impl
+      experiment oracle
         ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
           (intervalProver D p count (intervalInitial start count bound stmt)))] {True} = 1 := by
   rw [← prEvent_eq_evalDist_map]
-  exact intervalVerifier_perfectCompleteness D p ambient init start count bound impl stmt h
+  exact intervalVerifier_perfectCompleteness D p ambient start count bound oracle stmt h
 
 /-- Perfect completeness for any list domain retains every occurrence of every point. -/
 theorem intervalVerifier_perfectCompleteness_list (domain : List R)
-    {ι σ : Type} (ambient : OracleSpec ι) (init : ProbComp σ)
+    {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (impl : QueryImpl (ambient + challengeSpec oracleSig (protocol R deg count))
-      (StateT σ ProbComp))
+    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation domain.get _ stmt p) :
-    Pr{let result ← (intervalExperiment init impl
+    Pr{let result ← (experiment oracle
       ((intervalVerifier R deg n domain.get ambient start count bound).run stmt (fun _ => p)
         (intervalProver domain.get p count (intervalInitial start count bound stmt))))}[
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation domain.get _ t p] = 1 :=
-  intervalVerifier_perfectCompleteness domain.get p ambient init start count bound impl stmt h
+  intervalVerifier_perfectCompleteness domain.get p ambient start count bound oracle stmt h
 
 /-- The injective-domain completeness theorem specializes the indexed-domain theorem. -/
 theorem intervalVerifier_perfectCompleteness_injective (embedding : Fin d ↪ R)
-    {ι σ : Type} (ambient : OracleSpec ι) (init : ProbComp σ)
+    {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (impl : QueryImpl (ambient + challengeSpec oracleSig (protocol R deg count))
-      (StateT σ ProbComp))
+    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation (⇑embedding) _ stmt p) :
-    Pr{let result ← (intervalExperiment init impl
+    Pr{let result ← (experiment oracle
       ((intervalVerifier R deg n (⇑embedding) ambient start count bound).run stmt (fun _ => p)
         (intervalProver (⇑embedding) p count (intervalInitial start count bound stmt))))}[
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation (⇑embedding) _ t p] = 1 :=
-  intervalVerifier_perfectCompleteness (⇑embedding) p ambient init start count bound impl stmt h
+  intervalVerifier_perfectCompleteness (⇑embedding) p ambient start count bound oracle stmt h
 
 end Sumcheck

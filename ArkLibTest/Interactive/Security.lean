@@ -301,6 +301,21 @@ def tick : QueryImpl counter (StateT Nat ProbComp) where
     set (n + 1)
     pure n
 
+/-- The counter starts at zero and the challenge handler draws an independent coin. -/
+def coinOracle : StatefulOracle (counter + challengeSpec plainSig coin) :=
+  (StatefulOracle.mk _ (pure 0) tick).prod (.ofStateless draw)
+
+/-- Both interfaces increment one counter. A query to the second interface returns the
+number of queries that preceded it. -/
+private def sharedCounter : StatefulOracle (counter + counter) :=
+  ⟨Nat, pure 0, tick + tick⟩
+
+-- The second stage sees the update made by the first stage and the intervening game step.
+example : sharedCounter.runGame (do
+    let _ ← sharedCounter.runStage (liftM ((counter + counter).query (.inl ())))
+    modify (fun (n : Nat) => n + 2)
+    sharedCounter.runStage (liftM ((counter + counter).query (.inr ())))) = pure (3 : Nat) := rfl
+
 /-- Reads the counter, then accepts a true statement or a true challenge with that reading. -/
 def coinVerifier : Verifier counter coin Bool (fun _ => Nat) where
   decide stmt _ v := OptionT.mk do
@@ -676,7 +691,7 @@ def coinObs (stmt b : Bool) : Outcome plainSig coin (fun _ => Nat) (fun _ => Nat
   ⟨⟨b, ⟨⟩⟩, 1, if (stmt || b) = true then some 2 else none⟩
 
 theorem experiment_counting (stmt : Bool) :
-    experiment (pure 0) tick draw (coinVerifier.run stmt countingProver) =
+    experiment coinOracle (coinVerifier.run stmt countingProver) =
       (($ᵗ Bool : ProbComp Bool) >>= fun b => pure (coinObs stmt b)) := by
   rfl
 
@@ -693,7 +708,7 @@ instance : Countable (Transcript plainSig coin) :=
 
 /-- The classical model of the coin verifier, with fresh challenges and a shared counter. -/
 noncomputable abbrev coinModel :=
-  coinVerifier.classicalModel (Out := fun _ => Nat) (pure 0) tick draw
+  coinVerifier.classicalModel (Out := fun _ => Nat) coinOracle
 
 /-- The classical model pairs the counting prover's statement with the outcome from `coinObs`
 on a uniform challenge. -/
@@ -701,7 +716,7 @@ theorem outcome_counting (stmt : Bool)
     (S : Set (Bool × Outcome plainSig coin (fun _ => Nat) (fun _ => Nat))) :
     coinModel.outcome ⟨stmt, countingProver⟩ S =
       𝒟[($ᵗ Bool : ProbComp Bool)] ((fun b => (stmt, coinObs stmt b)) ⁻¹' S) := by
-  change (𝒟[experiment (pure 0) tick draw (coinVerifier.run stmt countingProver)]).map
+  change (𝒟[experiment coinOracle (coinVerifier.run stmt countingProver)]).map
     (Prod.mk stmt) S = _
   rw [(measurableEmbedding_prodMk_left stmt).map_apply, experiment_counting,
     LawfulMonad.bind_pure_comp, evalDist_map _ Measurable.of_discrete,
@@ -783,15 +798,15 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness)
     (hE : ∀ stmt tr out proveLog verifyLog, ∀ w ∈ support (E stmt tr out proveLog verifyLog).run,
       ∃ n, w = some ((tr.1 : Bool), n))
     (stmt : Bool) (adv : Prover plainSig counter coin (fun _ => Nat)) :
-    𝒟[experiment (pure 0) tick draw (extractionGame coinVerifier (fun _ n => n) E stmt adv)]
+    𝒟[experiment coinOracle (extractionGame coinVerifier (fun _ n => n) E stmt adv)]
       {z | coinJudgement.valid z.1 ∧ ∀ wit ∈ z.2, ¬ coinInput.rel stmt wit} = 0 := by
   refine evalDist.apply_eq_zero_of_disjoint_support _ (Set.to_countable _).measurableSet ?_
   rintro z hz ⟨⟨t, ht, -⟩, hbad⟩
   change z.1.2.2 = some t at ht
-  simp only [experiment, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
-  obtain ⟨_, rfl, hz⟩ := hz
+  have hprogram := support_experiment_subset coinOracle (extractionGame coinVerifier
+    (fun _ n => n) E stmt adv) hz
   obtain ⟨hrun, -, hext⟩ := mem_support_extractionGame coinVerifier (fun _ n => n) E stmt adv
-    (support_simulateQ_run'_subset _ _ _ hz)
+    hprogram
   have hacc := accepted_of_mem_support stmt adv hrun ht
   obtain ⟨proveLog, verifyLog, hw⟩ := hext (by rw [ht]; exact Option.some_ne_none t)
   obtain ⟨n, hn⟩ := hE _ _ _ _ _ _ hw
@@ -799,23 +814,23 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness)
 
 /-- The logged extractor certifies classical knowledge soundness with zero error. -/
 example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
-    (classicalStraightLine (coinInput.Witness) coinVerifier (pure 0) tick draw
+    (classicalStraightLine (coinInput.Witness) coinVerifier coinOracle
       (fun _ n => n)) coinLoggedExtractor 0 := by
   unfold coinModel Verifier.classicalModel classicalStraightLine
   rw [knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
-  exact ⟨classicalStraightLine_marginal _ _ _ _ _ _ _ _ _, le_refl _, fun _ =>
+  exact ⟨classicalStraightLine_marginal _ _ _ _ _ _ _, le_refl _, fun _ =>
     (bad_eq_zero coinLoggedExtractor
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
 example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
-    (classicalTranscriptOnly (coinInput.Witness) coinVerifier (pure 0) tick draw
+    (classicalTranscriptOnly (coinInput.Witness) coinVerifier coinOracle
       (fun _ n => n)) coinTranscriptExtractor 0 := by
   unfold coinModel Verifier.classicalModel classicalTranscriptOnly
   rw [knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
-  exact ⟨classicalTranscriptOnly_marginal _ _ _ _ _ _ _ _ _, le_refl _, fun _ =>
+  exact ⟨classicalTranscriptOnly_marginal _ _ _ _ _ _ _, le_refl _, fun _ =>
     (bad_eq_zero coinTranscriptExtractor.withLogs
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 

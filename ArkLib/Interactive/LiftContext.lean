@@ -436,16 +436,6 @@ end Generic
 
 /-! ### Probability lemmas -/
 
-/-- The experiment's possible results are possible results of the program. -/
-theorem support_experiment_subset {ι κ σ α : Type} {ambient : OracleSpec ι}
-    {chal : OracleSpec κ} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challengeQueryImpl : QueryImpl chal ProbComp) (program : OracleComp (ambient + chal) α) :
-    support (experiment init impl challengeQueryImpl program) ⊆ support program := by
-  intro x hx
-  simp only [experiment, mem_support_bind_iff] at hx
-  obtain ⟨state, -, hx⟩ := hx
-  exact support_simulateQ_run'_subset _ program state hx
-
 /-- An event of a mapped computation is bounded by an event of the computation that holds on
 every possible preimage result. -/
 theorem prEvent_map_le_of_support {α β : Type} (mx : ProbComp α) (f : α → β)
@@ -490,16 +480,15 @@ theorem Verifier.validAcceptance_liftContext
 /-- Soundness lifts along a sound statement lens, at the same error. -/
 theorem Verifier.liftContext_soundness
     (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
-    (V : Verifier ambient s InnerIn InnerOut) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
+    (V : Verifier ambient s InnerIn InnerOut)
+    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterOut}
     {outputI : PromiseRelation.Family (Path s) InnerOut}
     {ε : ℝ≥0∞}
     (hlens : lens.IsSound inputO inputI outputO outputI V.Compatible)
-    (h : V.soundness init impl challenges inputI outputI ε) :
-    (V.liftContext lens).soundness init impl challenges inputO outputO ε := by
+    (h : V.soundness oracle inputI outputI ε) :
+    (V.liftContext lens).soundness oracle inputO outputO ε := by
   rw [Verifier.soundness_iff_soundnessUsing] at h ⊢
   intro Out stmt hadm hlang p
   obtain ⟨hadmI, hlangI⟩ := hlens.proj_sound stmt hadm hlang
@@ -511,7 +500,7 @@ theorem Verifier.liftContext_soundness
   rintro ⟨t, ht, hout⟩
   obtain ⟨t', ht', rfl⟩ := Option.map_eq_some_iff.mp ht
   refine ⟨t', ht', hlens.lift_sound stmt _ t' hadm hlang ?_ hout⟩
-  exact V.compatible_of_mem_support_run _ p (support_experiment_subset _ _ _ _ hobs) ht'
+  exact V.compatible_of_mem_support_run _ p (support_experiment_subset _ _ hobs) ht'
 
 /-- Completeness lifts along a complete context lens, at the same error. With `ε = 0` this is
 the transfer of perfect completeness. -/
@@ -519,9 +508,8 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     {OuterStmtOut InnerStmtOut : Path s → Type} {OuterO InnerO : Transcript plainSig s → Type}
     (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterO InnerO)
-    (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerO) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
+    (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerO)
+    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterStmtOut}
     {outputI : PromiseRelation.Family (Path s) InnerStmtOut}
@@ -537,18 +525,18 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
       (OutputJudgement.ofOutcome outputO readStatementO readWitnessO).honest
       (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest
       R.verifier.Compatible)
-    (h : R.completeness init impl challenges inputI outputI readStatementI readWitnessI
+    (h : R.completeness oracle inputI outputI readStatementI readWitnessI
       witnessI ε) :
-    (R.liftContext lens).completeness init impl challenges inputO outputO readStatementO
+    (R.liftContext lens).completeness oracle inputO outputO readStatementO
       readWitnessO witnessO ε := by
   let : MeasurableSpace (Outcome plainSig s OuterO OuterStmtOut) := ⊤
   let : MeasurableSpace (Outcome plainSig s InnerO InnerStmtOut) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
   have hI := h.2 _ w' hrel'
-  change 1 - ε ≤ 𝒟[experiment init impl challenges
+  change 1 - ε ≤ 𝒟[experiment oracle
     ((R.liftContext lens).runOutcome stmt (witnessO stmt w))] _
-  change 1 - ε ≤ 𝒟[experiment init impl challenges
+  change 1 - ε ≤ 𝒟[experiment oracle
     (R.runOutcome (lens.stmt.proj stmt) (witnessI _ w'))] _ at hI
   rw [hw'] at hI
   rw [Reduction.liftContext_runOutcome, experiment_map]
@@ -561,7 +549,7 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     exact absurd ht (by simp [OutputJudgement.ofOutcome])
   | some t =>
     exact hlens.lift_complete stmt w hrel tr o t
-      (R.verifier.compatible_of_mem_support_run _ _ (support_experiment_subset _ _ _ _ hobs) rfl)
+      (R.verifier.compatible_of_mem_support_run _ _ (support_experiment_subset _ _ hobs) rfl)
       hhon
 
 /-- Round-by-round soundness lifts along a sound statement lens, with the same draw and

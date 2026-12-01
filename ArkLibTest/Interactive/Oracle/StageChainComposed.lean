@@ -316,23 +316,21 @@ theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) 
   rfl
 
 /-- The even stage is complete with error `0` from `isEven` to `isEven`. -/
-theorem even_completeness {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl coin (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig zero) ProbComp) :
-    (StageChain.Provers.stage evenVerifier evenProver).completeness init impl challenges
+theorem even_completeness (oracle : StatefulOracle (coin + challengeSpec oracleSig zero)) :
+    (StageChain.Provers.stage evenVerifier evenProver).completeness oracle
       (PromiseRelation.ofRel isEven) (fun _ => PromiseRelation.ofRel isEven) (fun _ o => o.1)
       (fun obs _ _ => obs.2.1.2) (fun _ w => w) 0 := by
   let : MeasurableSpace (Outcome oracleSig zero
     (fun tr => (_ : OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles) tr.path) × Unit)
     (OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles))) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w (h : stmt.1 % 2 = 0) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment init impl challenges
+  change 1 - 0 ≤ 𝒟[experiment oracle
     ((StageChain.Provers.stage evenVerifier evenProver).runOutcome stmt.1 stmt.2 w)] _
   rw [even_runOutcome stmt.1 stmt.2 h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ _ _ hobs
+    have hobs := support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨(stmt.1 + 2, stmt.2), rfl, rfl, show (stmt.1 + 2) % 2 = 0 by omega⟩
@@ -358,7 +356,7 @@ theorem evensProvers_spec {σ : Type} (impl : QueryImpl coin (StateT σ ProbComp
         fun _ => hc, rfl, ?_⟩
       · simp only [StageChain.Provers.input]
         rw [hrel]
-        exact even_completeness init impl challenges
+        exact even_completeness _
       · refine (StageChain.Provers.error_cons _ _ _ _).trans ?_
         simp [herr])
     (.nil noOracles) (.nil isEven) ⟨trivial, rfl, rfl⟩
@@ -367,8 +365,9 @@ theorem evensProvers_spec {σ : Type} (impl : QueryImpl coin (StateT σ ProbComp
 implementation and every challenge sampler. -/
 example (n : ℕ) {σ : Type} (init : ProbComp σ) (g : QueryImpl coin ProbComp)
     (challenges : QueryImpl (challengeSpec oracleSig (evens n).chain.protocol) ProbComp) :
-    ((evensProvers n).reduction (evens n).compatibility).completeness init
-      (g.liftTarget (StateT σ ProbComp)) challenges (PromiseRelation.ofRel isEven)
+    ((evensProvers n).reduction (evens n).compatibility).completeness
+      ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod (.ofStateless challenges))
+      (PromiseRelation.ofRel isEven)
       (evensProvers n).output (evensProvers n).readStatement (evensProvers n).readWitness
       (fun _ w => w) 0 := by
   obtain ⟨hc, hrel, herr⟩ := evensProvers_spec (g.liftTarget (StateT σ ProbComp)) n

@@ -67,6 +67,10 @@ def impl : QueryImpl emptySpec (StateT Unit ProbComp) where
 def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp where
   toFun c := c.val.elim
 
+/-- The empty ambient and challenge interfaces of the zero-round protocol. -/
+def zeroOracle : StatefulOracle (emptySpec + challengeSpec plainSig zero) :=
+  (StatefulOracle.mk _ init impl).prod (.ofStateless challenges)
+
 /-! ### The inner reduction -/
 
 theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
@@ -81,28 +85,28 @@ theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
   rfl
 
 theorem evenReduction_completeness :
-    evenReduction.completeness init impl challenges evenInput evenOutput (fun _ o => o)
+    evenReduction.completeness zeroOracle evenInput evenOutput (fun _ o => o)
       (fun _ _ _ => ()) (fun _ w => w) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n w (h : n % 2 = 0) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment init impl challenges (evenReduction.runOutcome n w)] _
+  change 1 - 0 ≤ 𝒟[experiment zeroOracle (evenReduction.runOutcome n w)] _
   rw [evenReduction_runOutcome n w h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ _ _ hobs
+    have hobs := support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨n, rfl, rfl, h⟩
 
 theorem evenVerifier_soundness :
-    evenVerifier.soundness init impl challenges evenInput evenOutput 0 := by
+    evenVerifier.soundness zeroOracle evenInput evenOutput 0 := by
   rw [Verifier.soundness_iff_soundnessUsing]
   intro Out n _ hlang p
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
   obtain ⟨v, hv⟩ :=
-    evenVerifier.compatible_of_mem_support_run n p (support_experiment_subset _ _ _ _ hobs) ht
+    evenVerifier.compatible_of_mem_support_run n p (support_experiment_subset _ _ hobs) ht
   have hodd : ¬ n % 2 = 0 := fun h => hlang ⟨(), h⟩
   simp [evenVerifier, hodd] at hv
 
@@ -126,15 +130,15 @@ theorem tagLens_isComplete :
 
 /-- Perfect completeness of the lifted reduction, from the inner one. -/
 theorem taggedReduction_completeness :
-    taggedReduction.completeness init impl challenges taggedInput taggedOutput (fun _ o => o)
+    taggedReduction.completeness zeroOracle taggedInput taggedOutput (fun _ o => o)
       (fun _ _ _ => ()) (fun _ w => w) 0 :=
-  Reduction.liftContext_completeness tagLens evenReduction init impl challenges
+  Reduction.liftContext_completeness tagLens evenReduction zeroOracle
     tagLens_isComplete evenReduction_completeness
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
 theorem taggedVerifier_soundness :
-    taggedReduction.verifier.soundness init impl challenges taggedInput taggedOutput 0 :=
-  Verifier.liftContext_soundness tagLens.stmt evenVerifier init impl challenges tagLens_isSound
+    taggedReduction.verifier.soundness zeroOracle taggedInput taggedOutput 0 :=
+  Verifier.liftContext_soundness tagLens.stmt evenVerifier zeroOracle tagLens_isSound
     evenVerifier_soundness
 
 /-- The lifted run is the inner run with the tag attached. -/
