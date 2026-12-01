@@ -7,7 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldCommon
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldPSpec
 
 @[expose]
 public section
@@ -147,7 +147,7 @@ noncomputable def restVerifier
           weightPolynomial :=
             ⟨
               w_hat',
-              whirWeightPolynomial_mem_restrictDegree_one _ whirStatement.weightPolynomial.2
+              Utils.whirWeightPolynomial_mem_restrictDegree_one _ whirStatement.weightPolynomial.2
                 αs (fun i j => zs i ^ 2 ^ j.val) γᵢ
             ⟩
         }

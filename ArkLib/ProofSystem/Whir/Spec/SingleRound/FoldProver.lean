@@ -7,7 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldCommon
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldPSpec
 
 @[expose]
 public section
@@ -292,7 +292,7 @@ where
     let α_k : F := state.α ⟨num_sumcheck_rounds.val - 1, by grind⟩
     let h_hat_k := state.h_hat_k.val
     let zs := state.zs
-    -- 
+    --
     let αs_poly : Fin num_sumcheck_rounds → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
       fun i => MvPolynomial.C (state.α i)
     -- (Z, ..α, ..X)
@@ -316,7 +316,7 @@ where
       ⟨
         state.ω_hat.val.eval₂ MvPolynomial.C w_hat_vars +
         MvPolynomial.X 0 * ∑ (i : Fin (num_queries + 1)), γ_poly ^ (i.val + 1) * eq i,
-        whirWeightPolynomial_mem_restrictDegree_one _ state.ω_hat.2 state.α zs γ
+        Utils.whirWeightPolynomial_mem_restrictDegree_one _ state.ω_hat.2 state.α zs γ
       ⟩
     let newTarget :=
       h_hat_k.eval α_k + ∑ i, γ ^ (i.1 + 1) * ys.get i
