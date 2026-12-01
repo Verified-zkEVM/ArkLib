@@ -13,8 +13,9 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 # Adaptive security of non-interactive reductions
 
 The adversary chooses the statement, sends one proof and produces any output payload for the
-reduction. The budget counts selected queries across those three steps. The verifier and
-straight-line extractor continue from the state left by the adversary.
+reduction. The budget counts selected queries across those three steps. The verifier starts from the
+adversary's final oracle state. The straight-line extractor starts from the verifier's final
+state, including any keyed cache entries that completion added.
 
 Soundness and knowledge soundness specialize the adaptive notions to the one-message protocol.
 For reductions, knowledge soundness requires a valid decoded output witness. For unit-output
