@@ -41,7 +41,7 @@ def legacyNARGHandler (state : Carrier × Option Program) : QueryImpl spec ProbC
   | none => base state.1
   | some p => programmed state.1 p
 
-/-- Embed a sampled legacy oracle and its total programming operation. -/
+/-- Embed a sampled legacy oracle. Installation accepts every program and selects its handler. -/
 abbrev legacyNARGWorld : ProgrammableOracle spec where
   State := Carrier × Option Program
   init := (fun r => (r, none)) <$> sampleOracle
@@ -134,15 +134,16 @@ theorem zeroKnowledgeWith_embedNARG
 /-- Legacy adaptive zero knowledge transfers to the embedded NARG with the same error. -/
 theorem zeroKnowledge_embedNARG
     (h : _root_.Reduction.adaptiveNARGZeroKnowledge publicSpec sample oracleImpl programImpl
-      prover rel size error) (l n budget : ℕ) {T : StringType l n → Type}
+      prover rel size error) (l n : ℕ) {T : StringType l n → Type}
     (V : NARG.Verifier (publicSpec l n) S (StringType l n) T) :
     NARG.zeroKnowledge (embedNARG (prover l n) V)
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))
       (.ofRel (fun x w => (x, w) ∈ rel ∧ size x ≤ n)) (fun _ w => w)
-      (publicQuerySelector (fun _ => True)) budget (error l n budget) := by
+      (publicQuerySelector (fun _ => True)) (error l n) := by
   obtain ⟨sim, hs⟩ := h
-  exact ⟨sim l n, zeroKnowledgeWith_embedNARG publicSpec sample oracleImpl programImpl prover rel
-    size error hs l n budget V⟩
+  refine ⟨sim l n, fun budget => ?_⟩
+  exact zeroKnowledgeWith_embedNARG publicSpec sample oracleImpl programImpl prover rel
+    size error hs l n budget V
 
 end Family
 

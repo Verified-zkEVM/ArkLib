@@ -29,8 +29,7 @@ for the other queries. -/
 structure ProgrammableOracle {ι : Type} (spec : OracleSpec ι) extends StatefulOracle spec where
   /-- The proposed updates supported by the oracle. -/
   Program : Type
-  /-- Install the program in the current state. Return `none` if it conflicts with a fixed
-  answer or violates the oracle's consistency rules. -/
+  /-- Return the updated state, or `none` if the oracle declines the program. -/
   install : Program → State → Option State
 
 namespace ProgrammableOracle
@@ -52,7 +51,8 @@ theorem overlay_apply (program : AList spec.Range) (state : spec.QueryCache) (q 
 variable [∀ q, DecidableEq (spec.Range q)] [∀ q, SampleableType (spec.Range q)]
 
 /-- A lazy random oracle that installs a finite table of dependent answers. The table may
-contain a key that the cache already holds if both answers agree. -/
+contain a key that the cache already holds if both answers agree. A conflicting entry causes
+installation to fail. -/
 def cached (spec : OracleSpec ι) [∀ q, DecidableEq (spec.Range q)]
     [∀ q, SampleableType (spec.Range q)] : ProgrammableOracle spec where
   toStatefulOracle := .cached spec

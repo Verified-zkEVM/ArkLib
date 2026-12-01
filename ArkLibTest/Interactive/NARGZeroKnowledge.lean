@@ -31,10 +31,10 @@ private def emptySimulator : NARG.ZKSimulator world Bool Bool :=
   fun _ => pure (true, (∅ : AList worldSpec.Range))
 
 /-- The proof is constant even though the prover's local payload is the witness. -/
-example (budget : ℕ) :
-    NARG.zeroKnowledge reduction world input (fun _ w => w) counts budget 0 := by
+example :
+    NARG.zeroKnowledge reduction world input (fun _ w => w) counts (fun _ => 0) := by
   refine ⟨emptySimulator, ?_⟩
-  intro Output adv _
+  intro budget Output adv _
   have install_empty (state : world.State) :
       world.install (∅ : AList worldSpec.Range) state = some state :=
     ProgrammableOracle.cached_install_empty state
