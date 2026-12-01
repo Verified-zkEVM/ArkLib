@@ -12,42 +12,38 @@ public import ArkLib.Interactive.Security.Composition.Soundness
 /-!
 # Completeness of appended reductions
 
-`Reduction.append_completeness` proves that `R₁.append R₂` is complete with error `ε₁ + ε₂`
-when `R₁` is complete with error `ε₁` and every `R₂ p` is complete with error `ε₂`.
+This file proves that an appended reduction `R₁.append R₂` is complete with error `ε₁ + ε₂` when
+`R₁` is complete with error `ε₁` and every `R₂ p` is complete with error `ε₂`.
 
-* **Relations.** `R₁` is complete from the input relation to an intermediate relation family
-  `mid`, and `R₂ p` from `mid p` to an output relation family `output p`. The composition is
-  complete from the input relation to `splitRelation output`, the suffix relation at the split
+## Main definitions
+
+* `splitRelation`: the output relation of an appended protocol, the suffix relation at the split
   path.
-* **Reading the outputs.** The composed judgement reads the prover's output statement and the
-  output witness with the suffix's readers, at the split transcript (`splitReadStatement`,
-  `splitReadWitness`). On an appended run this judgement holds exactly when the suffix's holds
-  (`splitJudgement_honest_append`).
-* **Glue.** The prefix prover hands over a statement `t` and a witness `w : W₂ p t`, and the
-  suffix prover starts from them. Completeness of `R₂ p` concerns the suffix prover on the witness
-  `witness₂ p t w'` built from an intermediate witness `w'` in `mid p`. The hypothesis `hglue`
-  says that on an honest prefix outcome these agree: the witness read from that outcome converts
-  back to the handed-over witness.
-* **Decision order.** A run of `R₁.append R₂` decides only after both interactions. The prefix
-  decision therefore sees the ambient state after the suffix interaction. `R₁`'s completeness speaks
-  about the prefix decision right after the prefix interaction. The hypothesis `hreorder` says
-  that taking the prefix decision at the boundary (`Reduction.appendBoundaryRun`) leaves the law
-  of the experiment unchanged. It holds when the prefix decision makes no ambient query
-  (`Reduction.append_completeness_of_pure`) and when the ambient implementation keeps no state
-  (`Reduction.append_completeness_of_stateless`). Without it the conclusion can fail: a suffix
-  prover that advances a stateful counter oracle can make the prefix decision reject.
+* `splitReadStatement`, `splitReadWitness`: the suffix's readers of the output statement and
+  witness, applied at the split transcript.
+* `Reduction.appendBoundaryRun`, `OracleReduction.appendBoundaryRun`: the composed run with the
+  prefix decision taken right after the prefix interaction.
 
-The errors add as in the legacy `Reduction.append_completeness`: the composed run is honest when
-both halves are, and `1 - (ε₁ + ε₂) ≤ (1 - ε₁) (1 - ε₂)`.
+## Main statements
 
-`OracleReduction.append_completeness` is the same theorem for oracle reductions, with the same
-error, glue and decision-order hypotheses. Claims carry their oracle data: `mid` judges an
-intermediate statement together with its oracle data, and `output p` judges a suffix output
-statement together with its output data. The oracle boundary run
-(`OracleReduction.appendBoundaryRun`) outputs the suffix output data of an accepted run. The
-composed run outputs the data given by the certificate `compatible`, which agrees with the
-suffix output data on accepted runs (`OracleReduction.append_runOutcome_eq_onAccept`). The
-theorem therefore needs no hypothesis on `compatible`.
+* `Reduction.append_completeness`: completeness of `R₁.append R₂`, from completeness of `R₁` and
+  of each `R₂ p` and the hypotheses `hglue` and `hreorder`.
+* `Reduction.append_completeness_of_pure`, `Reduction.append_completeness_of_stateless`: the same,
+  with `hreorder` discharged when the prefix decision makes no ambient query or when the ambient
+  implementation keeps no state.
+* `Reduction.append_perfectCompleteness`: perfect completeness composes.
+* `OracleReduction.append_completeness`, `OracleReduction.append_completeness_of_pure`,
+  `OracleReduction.append_completeness_of_stateless`,
+  `OracleReduction.append_perfectCompleteness`: the same for oracle reductions.
+* `splitJudgement_honest_append`: on an appended run, the composed honest event is the suffix's.
+* `ENNReal.one_sub_add_le_mul`: `1 - (ε₁ + ε₂) ≤ (1 - ε₁) (1 - ε₂)`, which is why errors add.
+
+## Implementation notes
+
+A run of `R₁.append R₂` takes the prefix decision after both interactions, so that decision sees
+the ambient state after the suffix interaction. The hypothesis `hreorder` says this changes
+nothing. It can fail: a suffix prover that advances a stateful counter oracle can make the prefix
+decision reject.
 -/
 
 @[expose] public section

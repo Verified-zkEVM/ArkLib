@@ -15,38 +15,37 @@ public import ArkLib.Interactive.Reduction
 /-!
 # Sequential composition of reductions
 
-`Reduction.append R₁ R₂` runs the reduction `R₁` on a prefix protocol `s₁` and then, at the
-prefix path `p`, the reduction `R₂ p` on the suffix protocol `s₂ p`.
+This file defines the sequential composition of a prefix reduction `R₁` with a family of suffix
+reductions `R₂ p`, one for each prefix path `p`, and states how the composed reduction runs.
 
-* **Verifier.** The composed verifier is `Verifier.append`: it decides as `R₁.verifier` on the
-  prefix transcript and, after acceptance, as `(R₂ p).verifier` on the suffix transcript, starting
-  from the accepted intermediate statement.
-* **Prover.** The prefix prover ends by handing over a pair `⟨t, w⟩` of an intermediate statement
-  `t : T p` and a witness `w : W₂ p t`, whose type may depend on `t`. The composed prover is
-  `Prover.append` of the prefix prover and the suffix prover `(R₂ p).prover t w`.
-* **Output types.** The intermediate statement type `T p`, the suffix output statement type
-  `U p q` and the suffix prover output `Out p tail` may all depend on the paths and transcripts
-  of the run. At a transcript of the appended protocol, the composed reduction outputs the suffix's
-  types at the split transcript (`splitFamily` for statements and `splitOut` for prover outputs).
-  On an appended transcript `Transcript.append s₁ s₂ tr₁ tr₂` these types agree with the suffix's
-  types at `tr₂` only up to the equation `Transcript.split_append`. The composed prover therefore
-  casts its output along it (`splitOut.ofAppend`).
+## Main definitions
 
-`Reduction.append_runOutcome` states the composed run: the prefix interaction, the suffix
-interaction against the handed-over suffix prover, the prefix decision, and the suffix decision
-after acceptance.
+* `Reduction.append R₁ R₂`: run `R₁`, then `R₂ p` from the statement and witness that `R₁`'s
+  prover hands over.
+* `OracleReduction.append R₁ R₂ compatible`: the same for oracle reductions, where `compatible`
+  certifies the output oracle data of the composed verifier.
+* `Proof.append`, `OracleProof.append`: the special cases with a proof as suffix.
+* `splitOut`: the prover output family of an appended protocol, and `splitOut.ofAppend`, the cast
+  of a suffix output into it.
+* `OracleVerifier.decideOnAccept`, `OracleVerifier.runOnAccept`: the suffix decision and run on
+  an optional claim, which is `none` when the prefix rejects.
 
-`OracleReduction.append R₁ R₂ compatible` is the same construction for oracle reductions. The
-prefix prover hands over a claim, an intermediate statement with its oracle data, and a witness
-for that claim. The verifier is `OracleVerifier.append` with the output-map certificate
-`compatible`. `OracleReduction.append_runOutcome` states the composed run with the composed
-decision and output data. `OracleReduction.append_runOutcome_eq_onAccept` restates it with the
-suffix decision taken on the accepted claim (`OracleVerifier.decideOnAccept`), where an accepted
-run outputs the suffix output data. `OracleVerifier.runOnAccept` is the oracle form of
-`Verifier.onAccept`.
+## Main statements
 
-The completeness of both compositions is in
-`ArkLib/Interactive/Security/Composition/Completeness.lean`.
+* `Reduction.append_runOutcome`: the composed run is the prefix interaction, the suffix
+  interaction, the prefix decision, and the suffix decision after acceptance.
+* `OracleReduction.append_runOutcome`: the same for oracle reductions.
+* `OracleReduction.append_runOutcome_eq_onAccept`: the oracle run with the suffix decision taken
+  on the accepted claim, which outputs the suffix output data.
+
+## Implementation notes
+
+The intermediate statement, the suffix output statement and the prover output may depend on the
+paths and transcripts of the run. On an appended transcript `Transcript.append s₁ s₂ tr₁ tr₂`, the
+suffix types at `tr₂` agree with the composed types only up to `Transcript.split_append`, so the
+composed prover casts its output (`splitOut.ofAppend`).
+
+Completeness of both compositions is in `ArkLib/Interactive/Security/Composition/Completeness.lean`.
 -/
 
 @[expose] public section
