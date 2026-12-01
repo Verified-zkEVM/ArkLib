@@ -71,34 +71,42 @@ theorem plainSRExtractor_toReduction
 
 section Uniform
 
+local notation "LegacyTableSpec" => srVerifierMessageOracle (S × Salt) pSpec
+
 variable {Out : S → Path (saltedProtocol Salt pSpec) → Type}
-  [Fintype S] [Fintype Salt] [∀ i, Fintype (pSpec.Message i)]
-  [∀ i, Fintype (pSpec.Challenge i)] [∀ i, Inhabited (pSpec.Challenge i)]
+  [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
+  [tableSampler : SampleableType (QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id)]
   [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
   [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
 
 /-- Transfer a fixed legacy reduction extractor for a Boolean verifier and unit output witness. -/
-theorem srKnowledgeSoundnessWith_of_legacyPlain (V : IP.Verifier S pSpec)
+theorem srKnowledgeSoundnessWith_of_legacyPlain
+    (init : ProbComp (QueryImpl LegacyTableSpec Id))
+    (hInit : init =ᵈ tableSampler.selectElem)
+    (V : IP.Verifier S pSpec)
     (relation : Set (S × W))
     (E : _root_.Extractor.StateRestoration []ₒ S W Unit pSpec (Salt := Salt))
     (Q : ℕ) (ε : ENNReal)
     (h : _root_.Verifier.StateRestoration.knowledgeSoundnessQueryBoundedWithExtractor
-      (OracleReduction.sampleFiatShamirChallengeTable (S × Salt) pSpec) IP.emptyImpl
+      init IP.emptyImpl
       relation IP.acceptRelation V E (_root_.Verifier.StateRestoration.isSrChallengeMove
         (Salt := Salt)) Q ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
       srEmptyWorld (srCounts S Salt pSpec) (legacyRel relation)
       ((legacyRel IP.acceptRelation).const _) SROutcome.verdict (fun _ _ _ _ => some ())
       (fun _ _ _ => id) (embedSRExtractor (plainSRExtractor E)) Q ε := by
-  apply srKnowledgeSoundnessWith_of_legacyReduction V relation (plainSRExtractor E) Q ε
+  apply srKnowledgeSoundnessWith_of_legacyReduction init hInit V relation (plainSRExtractor E) Q ε
   rw [plainSRExtractor_toReduction]
   exact h
 
 /-- One legacy reduction extractor for all budgets gives one keyed extractor for all budgets. -/
-theorem srKnowledgeSoundness_uniform_of_legacyPlain (V : IP.Verifier S pSpec)
+theorem srKnowledgeSoundness_uniform_of_legacyPlain
+    (init : ProbComp (QueryImpl LegacyTableSpec Id))
+    (hInit : init =ᵈ tableSampler.selectElem)
+    (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (error : ℕ → ENNReal)
     (h : _root_.Verifier.StateRestoration.knowledgeSoundnessQueryBounded
-      (OracleReduction.sampleFiatShamirChallengeTable (S × Salt) pSpec) IP.emptyImpl
+      init IP.emptyImpl
       relation IP.acceptRelation V (_root_.Verifier.StateRestoration.isSrChallengeMove
         (Salt := Salt)) error) :
     ∃ E : SRExtractor []ₒ S (saltedProtocol Salt pSpec) (fun _ => W) (fun _ _ => Unit), ∀ Q,
@@ -108,7 +116,7 @@ theorem srKnowledgeSoundness_uniform_of_legacyPlain (V : IP.Verifier S pSpec)
         (fun _ _ _ => id) E Q (error Q) := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor (plainSRExtractor E), fun Q =>
-    srKnowledgeSoundnessWith_of_legacyPlain V relation E Q _ (hE Q)⟩
+    srKnowledgeSoundnessWith_of_legacyPlain init hInit V relation E Q _ (hE Q)⟩
 
 end Uniform
 

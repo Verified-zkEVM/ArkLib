@@ -43,28 +43,12 @@ private theorem derive_fixed (messages : pSpec.Messages) (x : S × Salt)
     (hit : ∀ q, fixed (.inr q) = pure (table q)) :
     simulateQ fixed (messages.deriveTranscriptSR x) =
       pure (messages.transcriptOfTable x table) := by
-  let tr := MessagesUpTo.transcriptOfTable (k := Fin.last n) messages x table
-  have hm : tr.toMessagesUpTo = messages := by
-    funext i
-    exact MessagesUpTo.transcriptOfTable_message _ _ _ i.1 i.2
   let handler := fixed.liftTarget (StateT Unit ProbComp)
-  have replay := simulateQ_deriveTranscriptSRAux handler tr x () (j := Fin.last n)
-  have hits : ∀ (i : Fin (Fin.last n)) (h : pSpec.dir (i.castLE (by omega)) = .V_to_P),
-      (handler (.inr ⟨⟨i.castLE (by omega), h⟩, x,
-        tr.toMessagesUpTo.take i.castSucc⟩)).run () = pure (tr i, ()) := by
-    intro i h
-    change (do let z ← fixed (.inr _); pure (z, ())) = _
-    rw [hit, pure_bind]
-    dsimp only [tr]
-    erw [MessagesUpTo.transcriptOfTable_challenge _ _ _ _ h]
-    rw [hm]
-    rfl
-  have result := replay hits
-  rw [hm] at result
-  change (simulateQ handler (messages.deriveTranscriptSR x)).run () = pure (_, ()) at result
+  have result := simulateQ_deriveTranscriptSR_of_table handler messages x table () (fun q => by
+    change (do let z ← fixed (.inr q); pure (z, ())) = _
+    rw [hit, pure_bind])
   rw [simulateQ_liftTarget] at result
   have projected := congrArg (Functor.map Prod.fst) result
-  change _ = pure (show pSpec.FullTranscript from fun i => tr i)
   simpa [StateT.run_monadLift, Functor.map_map, Function.comp_def] using projected
 
 private abbrev LegacySpec (S Salt : Type) (pSpec : ProtocolSpec n) :=

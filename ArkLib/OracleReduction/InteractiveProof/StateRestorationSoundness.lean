@@ -56,13 +56,15 @@ The interaction layer (`Interactive.StateRestoration`) defines per-round salts d
 
 ## Eager sampling of the SR table
 
-The `init` argument samples the whole verifier-message table up front, as a function
-`QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id`. Sampling a uniform table eagerly
-requires a finite domain, so instantiations that sample it uniformly (and, in the same way, a
-random oracle on statements) assume a finite statement type. The uniform table sampler
-`OracleReduction.sampleFiatShamirChallengeTable` asks for `Fintype` statement, message, and
-challenge types.
-Lazy sampling of the table would remove that assumption.
+The `init` argument samples a deterministic verifier-message table of type
+`QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id`. The bridge to the keyed game
+takes any initializer with the uniform table law on a finite domain of challenge keys. Only
+messages before a challenge occur in its key, so a final prover message can have infinite type.
+
+`OracleReduction.sampleFiatShamirChallengeTable` constructs a uniform initializer from
+`Fintype` instances for the statement, salt, messages and challenges, with inhabited challenges.
+With `OracleReduction.sampleableTypeFSChallengeOracle` as the table's `SampleableType` instance,
+`EvalDistEq.refl _` proves the uniformity hypothesis for this initializer.
 
 ## References
 

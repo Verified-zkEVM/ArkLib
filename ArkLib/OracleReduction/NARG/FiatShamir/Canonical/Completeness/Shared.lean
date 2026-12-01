@@ -136,6 +136,29 @@ lemma simulateQ_deriveTranscriptSRAux {μ : Type → Type} [Monad μ] [LawfulMon
       · exact Fin.snoc_castSucc ..
 
 omit samples in
+/-- Reconstruction reads the prover messages and supplies each challenge from the table when
+the handler returns the corresponding entry and preserves the initial state. -/
+lemma simulateQ_deriveTranscriptSR_of_table {μ : Type → Type} [Monad μ] [LawfulMonad μ]
+    {ρ : Type} (handler : QueryImpl (oSpec + srVerifierMessageOracle StmtIn pSpec) (StateT ρ μ))
+    (messages : pSpec.Messages) (stmt : StmtIn)
+    (table : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) (state : ρ)
+    (hit : ∀ q, (handler (.inr q)).run state = pure (table q, state)) :
+    (simulateQ handler (messages.deriveTranscriptSR stmt)).run state =
+      pure (messages.transcriptOfTable stmt table, state) := by
+  let tr := MessagesUpTo.transcriptOfTable (k := Fin.last n) messages stmt table
+  have hm : tr.toMessagesUpTo = messages := by
+    funext i
+    exact MessagesUpTo.transcriptOfTable_message _ _ _ i.1 i.2
+  have replay := simulateQ_deriveTranscriptSRAux handler tr stmt state (j := Fin.last n)
+  rw [hm] at replay
+  apply replay
+  intro i h
+  rw [hit]
+  dsimp only [tr]
+  erw [MessagesUpTo.transcriptOfTable_challenge _ _ _ _ h]
+  rfl
+
+omit samples in
 /-- Full verifier reconstruction replays the fixed table. -/
 lemma simulateQ_deriveTranscriptFS (messages : pSpec.Messages) (stmt : StmtIn)
     (f : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) (s : σ) :
@@ -144,33 +167,10 @@ lemma simulateQ_deriveTranscriptFS (messages : pSpec.Messages) (stmt : StmtIn)
         (StateT (σ × QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) ProbComp))
       (messages.deriveTranscriptFS (oSpec := oSpec) stmt)).run (s, f) =
       pure (Messages.transcriptOfTable messages stmt f, s, f) := by
-  let tr := MessagesUpTo.transcriptOfTable (k := Fin.last n) messages stmt f
-  have hm : tr.toMessagesUpTo = messages := by
-    funext i
-    exact MessagesUpTo.transcriptOfTable_message _ _ _ i.1 i.2
-  have replay := simulateQ_deriveTranscriptSRAux (μ := ProbComp)
-    (impl.addLift fsChallengeQueryImpl') tr stmt (s, f) (j := Fin.last n)
-  have hit (i : Fin (Fin.last n)) (h : pSpec.dir (i.castLE (by omega)) = .V_to_P) :
-      ((impl.addLift fsChallengeQueryImpl' :
-        QueryImpl (oSpec + srVerifierMessageOracle StmtIn pSpec)
-          (StateT (σ × QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) ProbComp))
-        (.inr ⟨⟨i.castLE (by omega), h⟩, stmt,
-          tr.toMessagesUpTo.take i.castSucc⟩)).run (s, f) = pure (tr i, s, f) := by
-    dsimp only [tr]
-    erw [MessagesUpTo.transcriptOfTable_challenge _ _ _ _ h]
-    simp only [QueryImpl.addLift_def, QueryImpl.add_apply_inr]
-    change (do let y ← pure (f _, f); pure (y.1, s, y.2)) = _
-    simp only [pure_bind]
-    congr 2
-    congr 3
-    exact congrArg (MessagesUpTo.take i.castSucc) hm
-  have result := replay hit
-  have eqRun := congrArg (fun msgs : pSpec.MessagesUpTo (Fin.last n) =>
-    (simulateQ (impl.addLift fsChallengeQueryImpl' :
-      QueryImpl (oSpec + srVerifierMessageOracle StmtIn pSpec)
-        (StateT (σ × QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) ProbComp))
-      (msgs.deriveTranscriptSRAux (oSpec := oSpec) stmt (Fin.last n) (Fin.last n))).run (s, f)) hm
-  exact eqRun.symm.trans result
+  apply simulateQ_deriveTranscriptSR_of_table
+  intro q
+  change (do let y ← pure (f q, f); pure (y.1, s, y.2)) = _
+  simp
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- The transformed reduction executes the FS prover and reconstructs the same messages
