@@ -13,7 +13,7 @@ The examples check the empty chain and give an adversary that uses the first ope
 as the answer in its second claim.
 -/
 
-open OracleComp OracleSpec Interaction FunctionalCommitment PFunctor FreeM
+open OracleComp OracleSpec Interactive Interaction FunctionalCommitment PFunctor FreeM
 
 namespace FunctionalCommitmentJointTest
 

@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
-public import ArkLib.Interaction.Composition
+public import ArkLib.Interactive.Composition
 
 /-!
 # Function binding for functional commitments
@@ -18,7 +18,7 @@ the last opening, so its oracle calls cannot influence the prover's later claims
 
 @[expose] public section
 
-open OracleComp OracleSpec Interaction PFunctor FreeM
+open OracleComp OracleSpec Interactive Interaction PFunctor FreeM
 open scoped ENNReal
 
 namespace FunctionalCommitment
@@ -252,7 +252,7 @@ namespace JointBinding
 
 /-- The sampler has an empty domain at every query of a challenge-free scheme. -/
 def emptySampler (h : FC.NoOpeningChallenges) : FC.ChallengeSampler :=
-  fun q c => ((h q).false c).elim
+  fun q => ⟨fun c => ((h q).false c).elim⟩
 
 /-- The fixed adversary pairs each claim with the prover that replays its opening. -/
 def replayClaim (h : FC.NoOpeningChallenges) (o : Opening FC) : FC.Claim :=
@@ -276,7 +276,8 @@ theorem fixedClaimBindingGame_toFixedClaim (chal : FC.ChallengeSampler) (L : ℕ
     FC.fixedClaimBindingGame chal L (A.toFixedClaim h) =
       FC.functionBindingGame chal L A := by
   have hs : emptySampler FC h = chal := by
-    funext q c
+    funext q
+    ext c
     exact ((h q).false c).elim
   simp only [fixedClaimBindingGame, JointAdversary.toFixedClaim, hs, bind_assoc,
     LawfulMonad.pure_bind, functionBindingGame]
