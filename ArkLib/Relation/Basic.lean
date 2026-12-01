@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Relation.OracleInterface
+public import ArkLib.ToMathlib.Logic.SigmaCast
 
 /-!
 # Relations and promise relations
@@ -81,6 +82,36 @@ abbrev Family (Ctx : Type) (T : Ctx → Type) : Type 1 := (ctx : Ctx) → Promis
 
 /-- The family that uses the promise relation `P` in every context. -/
 abbrev const (P : PromiseRelation S) (Ctx : Type) : Family Ctx (fun _ => S) := fun _ => P
+
+/-- A witness reader for a value at the index `y`, built from a reader at an equal index `x`. -/
+def pairWitness {A : Type} {B : A → Type} {F : (a : A) → B a → Type}
+    (R : (a : A) → (b : B a) → PromiseRelation (F a b)) {x y : (a : A) × B a} (h : x = y)
+    (v : Option (F y.1 y.2))
+    (read : ∀ t, v.map (sigmaCast F h.symm) = some t → (R x.1 x.2).Witness t) :
+    ∀ t, v = some t → (R y.1 y.2).Witness t := by
+  subst h
+  exact fun t ht => read t (by rw [ht]; rfl)
+
+/-- The honest event read through `pairWitness` is the honest event at the original index. -/
+theorem pairWitness_honest_iff {A : Type} {B : A → Type} {F : (a : A) → B a → Type}
+    (R : (a : A) → (b : B a) → PromiseRelation (F a b)) {x y : (a : A) × B a} (h : x = y)
+    (v : Option (F y.1 y.2)) (stmt : F x.1 x.2)
+    (read : ∀ t, v.map (sigmaCast F h.symm) = some t → (R x.1 x.2).Witness t) :
+    (∃ t, ∃ hv : v = some t, sigmaCast F h stmt = t ∧
+        (R y.1 y.2).rel t (pairWitness R h v read t hv)) ↔
+      (∃ t, ∃ hv : v.map (sigmaCast F h.symm) = some t, stmt = t ∧
+        (R x.1 x.2).rel t (read t hv)) := by
+  subst h
+  cases v with
+  | none => simp
+  | some a =>
+    constructor
+    · rintro ⟨t, hv, hs, hr⟩
+      cases hv
+      exact ⟨a, rfl, hs, hr⟩
+    · rintro ⟨t, hv, hs, hr⟩
+      cases hv
+      exact ⟨a, rfl, hs, hr⟩
 
 end PromiseRelation
 
