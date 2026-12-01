@@ -355,7 +355,7 @@ theorem Reduction.append_completeness
     (liftComp ((R₁.append R₂).runOutcome stmt (witness stmt w)) _)] _
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
     Reduction.appendBoundaryRun, liftComp_bind, experiment, experiment_bind,
-    StatefulOracle.runGame_bind,
+    StatefulOracle.runGame_bind, ← QueryImpl.simulateQ_routeWithCoins_liftComp,
     runStage_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
@@ -374,7 +374,8 @@ theorem Reduction.append_completeness
     have hw := hglue tr₁ t w' hr
     dsimp only
     simp only [liftComp_bind, liftComp_pure]
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixQueries]
+    rw [StatefulOracle.runStage_bind_pure, prEvent_map,
+      ← QueryImpl.simulateQ_routeWithCoins_liftComp, runStage_suffixQueries]
     erw [StatefulOracle.runStage_prod_ofStateless, Verifier.onAccept_run_some]
     have h := (h₂ (Transcript.path tr₁) state.1).2 t _ hr
     let : MeasurableSpace (Outcome plainSig (s₂ (Transcript.path tr₁)) (Out _) (U _)) := ⊤
@@ -703,7 +704,7 @@ theorem OracleReduction.append_completeness
     (liftComp ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w)) _)] _
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
     OracleReduction.appendBoundaryRun, liftComp_bind, experiment, experiment_bind,
-    StatefulOracle.runGame_bind,
+    StatefulOracle.runGame_bind, ← QueryImpl.simulateQ_routeWithCoins_liftComp,
     runStage_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
@@ -725,7 +726,8 @@ theorem OracleReduction.append_completeness
     have hw := hglue tr₁ c w' hr
     dsimp only
     simp only [liftComp_bind, liftComp_pure]
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixQueries]
+    rw [StatefulOracle.runStage_bind_pure, prEvent_map,
+      ← QueryImpl.simulateQ_routeWithCoins_liftComp, runStage_suffixQueries]
     erw [StatefulOracle.runStage_prod_ofStateless, OracleVerifier.runOnAccept_some]
     have h := (h₂ (Transcript.path tr₁) state.1).2 c _ hr
     let : MeasurableSpace (Outcome oracleSig (s₂ (Transcript.path tr₁)) (Out _)
