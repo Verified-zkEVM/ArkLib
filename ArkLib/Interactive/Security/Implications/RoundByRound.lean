@@ -43,7 +43,8 @@ challenge has probability at most its error.
   any lawful monad with a probability semantics, and challenges that may read the prefix.
   `prEvent_runPrefixChallenges_soundness` adds a final step after the interaction. It assumes
   that positive probability of the final event implies the state function's acceptance event.
-  The verifier theorems prove that assumption from the verifier's decision.
+  The verifier theorems do not use either lemma: they apply `prEvent_run_state_le_of_local` to
+  the run with the verifier's decision as its continuation.
 
 At `oracleSig` the prefix contains the oracle messages, so a prefix-dependent challenge in the
 generic bound may read data that an oracle verifier sees only through queries in its decision.

@@ -64,7 +64,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
 open scoped ENNReal
 
 /-- Completeness over an adversary model `M`: on every input `stmt` with a witness `wit` in the
-input relation, the honest adversary `honestAdv stmt wit` produces an outcome in the event
+input relation, the honest adversary `honestProver stmt wit` produces an outcome in the event
 `J.honest` with probability at least `1 - ε`.
 
 * `M.outcome stmt adv` is the distribution of outcomes when the adversary `adv` runs on `stmt`.
@@ -77,17 +77,17 @@ input relation, the honest adversary `honestAdv stmt wit` produces an outcome in
 def AdversaryModel.completeness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     (J : OutputJudgement Obs output)
-    (honestAdv : ∀ stmt, input.Witness stmt → M.Adv stmt) (ε : ℝ≥0∞) : Prop :=
+    (honestProver : ∀ stmt, input.Witness stmt → M.Adv stmt) (ε : ℝ≥0∞) : Prop :=
   MeasurableSet {obs | J.honest obs} ∧
   ∀ stmt wit, input.rel stmt wit →
-    1 - ε ≤ M.outcome stmt (honestAdv stmt wit) {obs | J.honest obs}
+    1 - ε ≤ M.outcome stmt (honestProver stmt wit) {obs | J.honest obs}
 
 /-- Completeness with error `ε` implies completeness with any larger error. -/
 theorem AdversaryModel.completeness_mono {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     {M : AdversaryModel S Obs} {input : PromiseRelation S} {output : PromiseRelation.Family Ctx T}
-    {J : OutputJudgement Obs output} {honestAdv : ∀ stmt, input.Witness stmt → M.Adv stmt}
-    {ε ε' : ℝ≥0∞} (h : M.completeness input output J honestAdv ε) (hε : ε ≤ ε') :
-    M.completeness input output J honestAdv ε' :=
+    {J : OutputJudgement Obs output} {honestProver : ∀ stmt, input.Witness stmt → M.Adv stmt}
+    {ε ε' : ℝ≥0∞} (h : M.completeness input output J honestProver ε) (hε : ε ≤ ε') :
+    M.completeness input output J honestProver ε' :=
   ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
 
 /-- Completeness of a reduction `R` in the classical model, with error `ε`.
