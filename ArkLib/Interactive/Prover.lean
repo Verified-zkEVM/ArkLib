@@ -63,7 +63,8 @@ it cannot query the challenge oracle. After the full transcript `tr` the prover 
 type `Out tr`.
 
 For plain protocols, `Prover.done_eq`, `Prover.message_eq` and `Prover.challenge_eq` unfold this
-type case by case, and `Readable.Prover` gives a definition from scratch. -/
+type case by case. `Readable.prover_eq` proves it equal to `Readable.Prover`, which is written by
+recursion on the protocol. -/
 abbrev Prover {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     {ι : Type} (ambient : OracleSpec ι) (s : FreeM P Unit)
     (Out : Transcript l s → Type) := Focal l (OracleComp ambient) s Out
@@ -96,10 +97,9 @@ end Plain
 
 namespace Readable
 
-/-- The prover of a plain protocol, defined from scratch by recursion on the protocol. This is
-the definition to read first. After the readable transcript `tr` (`Readable.Transcript`) the
-prover outputs a value of type `Out tr`. `prover_eq` proves that it is the type
-`Interactive.Prover plainSig` used by the library.
+/-- The prover of a plain protocol, by recursion on the protocol. After the readable transcript
+`tr` (`Readable.Transcript`) the prover outputs a value of type `Out tr`. `prover_eq` proves that
+it is the type `Interactive.Prover plainSig` used by the library.
 
 * At `done` the prover computes its output.
 * At `message X rest` it computes a message `x : X` and its prover for `rest x`.
@@ -115,8 +115,8 @@ def Prover {ι : Type} (ambient : OracleSpec ι) :
   | .liftBind (.challenge C) rest, Out =>
     OracleComp ambient ((c : C) → Prover ambient (rest ()) (fun tr => Out ⟨c, tr⟩))
 
-/-- The prover defined from scratch is the library's prover. The library indexes the output by
-its own transcripts, which `Transcript.ofTranscript` converts. -/
+/-- The readable prover `Readable.Prover` is the library's `Interactive.Prover plainSig`. The
+library indexes the output by its own transcripts, which `Transcript.ofTranscript` converts. -/
 theorem prover_eq {ι : Type} (ambient : OracleSpec ι) :
     (s : Protocol) → (Out : Transcript s → Type) →
       Prover ambient s Out =

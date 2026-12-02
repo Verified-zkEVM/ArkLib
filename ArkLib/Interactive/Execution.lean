@@ -79,8 +79,7 @@ abbrev Outcome {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     (s : FreeM P Unit) (Out : Transcript l s → Type) (StmtOut : Path s → Type) :=
   (tr : Transcript l s) × Out tr × Option (StmtOut tr.path)
 
-/-- Run the verifier `V` on the input statement `stmt` against the prover `p`. This is the
-definition to read first.
+/-- Run the verifier `V` on the input statement `stmt` against the prover `p`.
 
 The prover plays the protocol against the sampler, which answers each challenge with a
 challenge query. Then `V.decide` reads the input statement and the transcript and returns the
@@ -99,9 +98,9 @@ def Verifier.run {ι : Type} {ambient : OracleSpec ι}
     (ambient + challengeSpec plainSig s)
   pure ⟨tr, out, verdict⟩
 
-/-- The handler `impl` answers every challenge query `c` with the distribution of `draw c`. Since
-the semantics of bind is lawful, this holds after every history of earlier queries. Ambient queries
-may lose probability mass, but a challenge query has exactly the mass of its draw. -/
+/-- `handler` answers every challenge query `c` with the distribution of `draw c`. Since the
+semantics of bind is lawful, this holds after every history of earlier queries. Ambient queries may
+lose probability mass, but a challenge query has exactly the mass of its draw. -/
 def FreshChallenges {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}

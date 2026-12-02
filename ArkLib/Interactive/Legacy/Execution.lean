@@ -32,6 +32,7 @@ def liftShared (oSpec : OracleSpec ι) (pSpec : ProtocolSpec n) :
     QueryImpl oSpec (OracleComp (oSpec + [pSpec.Challenge]ₒ)) :=
   (QueryImpl.id' (oSpec + [pSpec.Challenge]ₒ)).restrictLeft
 
+/-- Simulating a shared-oracle program with `liftShared` lifts it into the legacy ambient spec. -/
 theorem simulateQ_liftShared {α : Type} (x : OracleComp oSpec α) :
     simulateQ (liftShared oSpec pSpec) x = (liftM x : OracleComp (oSpec + [pSpec.Challenge]ₒ) α) :=
   rfl
@@ -48,6 +49,8 @@ def foldFrom {StmtIn WitIn StmtOut WitOut : Type}
       rw [this]) x)
   | k, m + 1, h, x => P.processRound ⟨k, by omega⟩ (pure x) >>= foldFrom P (k + 1) m (by omega)
 
+/-- The legacy run to the last round is the run to round `k` followed by `foldFrom` from round
+`k`. -/
 theorem runToRound_last_eq_bind {StmtIn WitIn StmtOut WitOut : Type}
     (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
     (m k : ℕ) → (h : k + m = n) →
@@ -69,6 +72,8 @@ section Node
 
 variable {StmtIn WitIn StmtOut WitOut : Type}
 
+/-- At a plain message node, the sampler's end returns, without effect, the sampler's end on the
+subtree chosen by the message. -/
 theorem samplerEnd_message {M : Type → Type} [Monad M] (T : Type)
     (rest : PlainPoly.B (plainPos .P_to_V T) → Protocol)
     (draw : (c : ChallengeNode plainSig (.liftBind (plainPos .P_to_V T) rest)) →
@@ -77,6 +82,8 @@ theorem samplerEnd_message {M : Type → Type} [Monad M] (T : Type)
       pure (fun x => samplerEnd plainSig (rest (plainSig.toFunB _ x))
         (fun c => draw ⟨.inr ⟨plainSig.toFunB _ x, c.val⟩, c.property⟩)) := rfl
 
+/-- At a plain challenge node, the sampler's end draws the challenge with `draw` and pairs it
+with the sampler's end on the subtree it chooses. -/
 theorem samplerEnd_challenge {M : Type → Type} [Monad M] (T : Type)
     (rest : PlainPoly.B (plainPos .V_to_P T) → Protocol)
     (draw : (c : ChallengeNode plainSig (.liftBind (plainPos .V_to_P T) rest)) →
@@ -86,8 +93,8 @@ theorem samplerEnd_challenge {M : Type → Type} [Monad M] (T : Type)
         (fun c => draw ⟨.inr ⟨plainSig.toFunB _ x, c.val⟩, c.property⟩)⟩) <$>
         draw ⟨.inl ⟨⟩, rfl⟩ := rfl
 
-/-- One counterpart-first exchange at round `j` is one legacy `processRound`. The direction is
-generic, so the lemma applies at the node `plainPos (pSpec.dir j) _` of the tree. -/
+/-- One counterpart-first exchange at round `j` is one legacy `processRound`. The lemma holds for
+every direction `D` and therefore applies at the node `plainPos (pSpec.dir j) _` of the tree. -/
 theorem step_counterpartFirst_roundSlot {β : Type}
     (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
     (D : Direction) (hD : pSpec.dir j = D)
@@ -133,6 +140,7 @@ theorem step_counterpartFirst_roundSlot {β : Type}
     exact hK _ _
 
 
+/-- With no rounds left, the sampler from round `k` returns `⟨⟩` without effect. -/
 theorem samplerFrom_zero {M : Type → Type} [Monad M]
     (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) (k : ℕ) (h : k + 0 = n) :
     samplerFrom src k 0 h = (pure ⟨⟩ : M PUnit) := rfl
@@ -235,6 +243,7 @@ def finalize
     LegacyResult pSpec StmtOut WitOut :=
   r.2.2.map fun t => ((decode pSpec r.1, r.2.1), t)
 
+/-- The legacy run to round `0` returns the empty transcript and the prover's input state. -/
 theorem runToRound_zero (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (stmt : StmtIn) (wit : WitIn) :
     P.runToRound 0 stmt wit = pure (default, P.input (stmt, wit)) := rfl
@@ -302,16 +311,21 @@ namespace DistEqFrom
 variable {impl : QueryImpl ambient (StateT σ ProbComp)} {chImpl : QueryImpl chal ProbComp}
   {α β γ : Type}
 
+/-- Every program agrees in distribution with itself. -/
 theorem refl (x : OracleComp (ambient + chal) α) : DistEqFrom impl chImpl x x :=
   fun _ => EvalDistEq.refl _
 
+/-- Equal programs agree in distribution. -/
 theorem of_eq {x y : OracleComp (ambient + chal) α} (h : x = y) : DistEqFrom impl chImpl x y :=
   h ▸ refl x
 
+/-- Agreement in distribution is transitive. -/
 theorem trans {x y z : OracleComp (ambient + chal) α} (h₁ : DistEqFrom impl chImpl x y)
     (h₂ : DistEqFrom impl chImpl y z) : DistEqFrom impl chImpl x z :=
   fun st => (h₁ st).trans (h₂ st)
 
+/-- Binding programs that agree in distribution to continuations that agree pointwise gives
+programs that agree in distribution. -/
 theorem bind {x y : OracleComp (ambient + chal) α} {f g : α → OracleComp (ambient + chal) β}
     (h : DistEqFrom impl chImpl x y) (hfg : ∀ a, DistEqFrom impl chImpl (f a) (g a)) :
     DistEqFrom impl chImpl (x >>= f) (y >>= g) := fun st => by
@@ -329,12 +343,14 @@ theorem swap {A : OracleComp (ambient + chal) α} {d : OracleComp (ambient + cha
 
 end DistEqFrom
 
+/-- Mapping a function over a stateless program keeps it stateless. -/
 theorem Stateless.map {impl : QueryImpl ambient (StateT σ ProbComp)}
     {chImpl : QueryImpl chal ProbComp} {β γ : Type} {d : OracleComp (ambient + chal) β}
     (h : Stateless impl chImpl d) (f : β → γ) : Stateless impl chImpl (f <$> d) := by
   obtain ⟨q, hq⟩ := h
   exact ⟨f <$> q, fun st => by simp only [simulateQ_map, StateT.run_map, hq, Functor.map_map]⟩
 
+/-- A query to the challenge summand is stateless: `chImpl` answers it. -/
 theorem stateless_query_inr (impl : QueryImpl ambient (StateT σ ProbComp))
     (chImpl : QueryImpl chal ProbComp) (t : chal.Domain) :
     Stateless impl chImpl (liftM (chal.query t) : OracleComp (ambient + chal) _) :=
@@ -453,6 +469,7 @@ abbrev plainChallengeImpl (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp) :
     QueryImpl (challengeSpec plainSig (protocol pSpec)) ProbComp :=
   (plainLayout pSpec).challengeImpl chImpl
 
+/-- A draw from the legacy challenge oracle is stateless. -/
 theorem stateless_challengeOracle {σ : Type} (impl : QueryImpl oSpec (StateT σ ProbComp))
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp) (i : pSpec.ChallengeIdx) :
     Stateless impl chImpl (challengeOracle oSpec pSpec i) :=
@@ -525,6 +542,7 @@ section Distribution
 variable {StmtIn WitIn StmtOut WitOut σ : Type}
   {StmtOutAt : Path (protocol pSpec) → Type}
 
+/-- Mapping a function over programs that agree in distribution keeps them in agreement. -/
 theorem DistEqFrom.map {κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
     {impl : QueryImpl ambient (StateT σ ProbComp)} {chImpl : QueryImpl chal ProbComp}
     {α β : Type} {x y : OracleComp (ambient + chal) α} (h : DistEqFrom impl chImpl x y)
@@ -686,9 +704,9 @@ theorem pureObservers_embedFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut Wi
       (fun _ st' => embedFrom P (k + 1) m (by omega) st') _ st
       (fun _ st' => pureObservers_embedFrom P hP src m (k + 1) (by omega) st')
 
-/-- **Schedule exchange as program equality.** When the honest prover's challenge slots are
-pure, the default and counterpart-first schedules of the embedded execution are the same
-program. -/
+/-- **Schedule exchange as program equality.** When the legacy prover `P` has pure challenge
+slots, the default focal-first schedule and the counterpart-first schedule of the embedded
+execution are the same program. -/
 theorem observeWith_focalFirst_eq (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (hP : PureChallengeSlots P) (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt)
     (stmt : StmtIn) (wit : WitIn) :
@@ -738,11 +756,14 @@ def ambientLogged {α : Type} (x : OracleComp (ambient + chal) α) :
     OracleComp (ambient + chal) (α × QueryLog ambient) :=
   (fun z => (z.1, z.2.fst)) <$> (simulateQ (QueryImpl.id' (ambient + chal)).withLogging x).run
 
+/-- A pure program has the empty shared-oracle log. -/
 theorem ambientLogged_pure {α : Type} (a : α) :
     ambientLogged (ambient := ambient) (chal := chal) (pure a) = pure (a, []) := by
   simp [ambientLogged]
   rfl
 
+/-- The shared-oracle log of a query followed by `k` starts with the query's entry when the query
+is to the shared oracle, and is the log of `k` otherwise. -/
 theorem ambientLogged_query_bind {α : Type} (t : (ambient + chal).Domain)
     (k : (ambient + chal).Range t → OracleComp (ambient + chal) α) :
     ambientLogged (liftM ((ambient + chal).query t) >>= k) =
@@ -793,10 +814,12 @@ variable {κ₁ κ₂ : Type} {spec₁ : OracleSpec κ₁} {spec₂ : OracleSpec
   {H₁ : QueryImpl spec₁ (StateT σ ProbComp)} {H₂ : QueryImpl spec₂ (StateT σ ProbComp)}
   {α β : Type}
 
+/-- Programs whose runs are equal from every state satisfy `RunEq`. -/
 theorem of_eq {x : OracleComp spec₁ α} {y : OracleComp spec₂ α}
     (h : ∀ st, (simulateQ H₁ x).run st = (simulateQ H₂ y).run st) : RunEq H₁ H₂ x y :=
   fun st => h st ▸ EvalDistEq.refl _
 
+/-- `RunEq` is preserved by binding to continuations that satisfy `RunEq` pointwise. -/
 theorem bind {x : OracleComp spec₁ α} {y : OracleComp spec₂ α}
     {f : α → OracleComp spec₁ β} {g : α → OracleComp spec₂ β}
     (h : RunEq H₁ H₂ x y) (hfg : ∀ a, RunEq H₁ H₂ (f a) (g a)) :
@@ -804,6 +827,7 @@ theorem bind {x : OracleComp spec₁ α} {y : OracleComp spec₂ α}
   simp only [simulateQ_bind, StateT.run_bind]
   exact (h st).bind fun p => hfg p.1 p.2
 
+/-- The same pure value satisfies `RunEq` under any two handlers. -/
 theorem pure (a : α) : RunEq H₁ H₂ (pure a : OracleComp spec₁ α) (pure a) :=
   of_eq fun _ => by simp
 
@@ -827,6 +851,8 @@ theorem simulateQ_expHandler_liftComp (impl : QueryImpl ambient (StateT σ ProbC
   QueryImpl.simulateQ_liftComp_left_eq_of_apply _ _
     (fun t => by simp [expHandler, QueryImpl.addLift_def]) y
 
+/-- A shared-oracle program lifted into two specs with different challenge oracles satisfies
+`RunEq` under handlers that share `impl`. -/
 theorem runEq_liftComp {κ₁ κ₂ : Type} {chal₁ : OracleSpec κ₁} {chal₂ : OracleSpec κ₂}
     (impl : QueryImpl ambient (StateT σ ProbComp)) (ch₁ : QueryImpl chal₁ ProbComp)
     (ch₂ : QueryImpl chal₂ ProbComp) {β : Type} (y : OracleComp ambient β) :

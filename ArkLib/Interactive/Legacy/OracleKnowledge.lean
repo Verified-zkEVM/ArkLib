@@ -69,6 +69,7 @@ def lowerOracleExtractor
   fun stmt w T pl vl => E stmt ((oracleTranscriptEquiv pSpec).symm T) w pl vl
 
 omit [∀ t, Inhabited (oSpec.Range t)] Oₛᵢ Oₛₒ in
+/-- Lifting the legacy view of an interaction-layer extractor recovers the extractor. -/
 @[simp] theorem liftOracleExtractor_lowerOracleExtractor
     (E : Interactive.Extractor.OracleStraightLine oSpec (oracleProtocol pSpec)
       (fun _ : StmtIn × (∀ i, OStmtIn i) => WitIn) (fun _ => WitOut)) :
@@ -371,19 +372,19 @@ theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ =
     (OracleBundle.ofIndexed A Oᵢ) (fun _ => OracleBundle.ofIndexed B Oₒ))
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s'))
     (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
-    (honest : ∀ (_ : S × ∀ i, A i) (_ : WIn),
+    (honestProver : ∀ (_ : S × ∀ i, A i) (_ : WIn),
       Prover oracleSig ambient s' (fun _ => (T × (∀ j, B j)) × WOut))
     (ε : ℝ≥0∞) :
     (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     ((e ▸ V).classicalModel (e ▸ oracle)).completeness
       (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s relOut)
-      (fun stmt wit => e ▸ honest stmt wit) ε) ↔
+      (fun stmt wit => e ▸ honestProver stmt wit) ε) ↔
     (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     (V.classicalModel oracle).completeness
       (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s' relOut)
-        honest ε) := by
+        honestProver ε) := by
   subst e; exact Iff.rfl
 
 end TreeTransport

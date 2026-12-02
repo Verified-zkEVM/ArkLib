@@ -60,8 +60,10 @@ open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
 
-/-- Combine prefix actions. The suffix family is selected by the full first transcript;
-errors use this same combinator with a constant result family. -/
+/-- Combine a prefix draw on `s₁` and a family of prefix draws on the suffixes into a prefix
+draw on `s₁.append s₂`. The full first transcript selects the suffix draw. With the constant
+result family `fun _ => ℝ≥0∞` the same function combines prefix errors
+(`combinePrefixError_ofNodes`). -/
 def combinePrefixDraw {m : Type → Type v} :
     (s₁ : FreeM P Unit) → (s₂ : Path s₁ → FreeM P Unit) →
     PrefixDraw l m s₁ →
@@ -232,7 +234,9 @@ variable {l}
 
 variable {S : Type}
 
-/-- Witness types along the composite. -/
+/-- The witness types of the composite at each cursor of `s₁.append s₂`: the prefix types `W₁`
+at cursors in the prefix, and the suffix types `W₂ tr₁` at cursors in the suffix after the
+prefix transcript `tr₁`. -/
 def appendWitness : {s₁ : FreeM P Unit} → {s₂ : Path s₁ → FreeM P Unit} →
     (W₁ : ∀ (_stmt : S) {t} (sp : Cursor.Spine s₁ t), PartialTranscriptAt l sp → Type) →
     (W₂ : (tr₁ : Transcript l s₁) →
@@ -634,9 +638,9 @@ theorem extractFrom_append_down {a : P.A} {cont : P.B a → FreeM P Unit}
       (extractFrom_append_down F₁ F₂ seam stmt x (sp.comp _)
         (PartialTranscriptAt.snoc l sp history y) tr w e e')
 
-/-- Direct-family form of `extractFrom_append_down`: an output witness of the composite's
-completed transcript below the first move is passed unchanged to the restricted composite's
-extraction, and transported by `PartialTranscriptAt.completeWith_down` on the left. -/
+/-- `extractFrom_append_down` for an output witness typed at the restricted composite's
+completed transcript: the restricted composite's extraction receives the witness unchanged, and
+`PartialTranscriptAt.completeWith_down` transports it for the composite's extraction. -/
 theorem extractFrom_append_down_family {a : P.A} {cont : P.B a → FreeM P Unit}
     {s₂ : Path (FreeM.liftBind a cont) → FreeM P Unit}
     {Wmid : S → Transcript l (FreeM.liftBind a cont) → Type}

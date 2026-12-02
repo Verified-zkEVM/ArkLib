@@ -197,10 +197,11 @@ def OracleVerifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDist
     (tr : Transcript oracleSig s) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) langOut stmt tr
 
-/-- Soundness of a plain verifier against every prover. This is the definition to read first.
+/-- Soundness of a plain verifier against every prover: `AdversaryModel.soundness` for the
+classical model `V.classicalModel oracle`, for every prover output type `Out`.
 
-The oracle answers ambient and challenge queries. The adversary is any prover, with any output
-type `Out` and any private state. The output language is judged at the shape path of the run. -/
+The oracle answers ambient and challenge queries. The adversary is any prover, with any private
+state. The output language is judged at the shape path of the run. -/
 abbrev Verifier.soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T)

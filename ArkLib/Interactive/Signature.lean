@@ -133,18 +133,23 @@ def eraseOracle : FreeM.PathAlong.MoveMap oracleSig viewSig where
     | .oracle _ _, _ => ⟨⟩
   branch a _ := by cases a <;> rfl
 
+/-- In a plain protocol the prover sends each message. -/
 @[simp] theorem owner_plain_message (X : Type) :
     owner plainSig (.message X) = .sender := rfl
 
+/-- In a plain protocol the receiver sends each challenge. -/
 @[simp] theorem owner_plain_challenge (C : Type) :
     owner plainSig (.challenge C) = .receiver := rfl
 
+/-- In an oracle protocol the prover sends each ordinary message. -/
 @[simp] theorem owner_oracle_message (X : Type) :
     owner oracleSig (.message X) = .sender := rfl
 
+/-- In an oracle protocol the receiver sends each challenge. -/
 @[simp] theorem owner_oracle_challenge (C : Type) :
     owner oracleSig (.challenge C) = .receiver := rfl
 
+/-- In an oracle protocol the prover sends each oracle message. -/
 @[simp] theorem owner_oracle_payload (X : Type) (I : OracleInterface X) :
     owner oracleSig (.oracle X I) = .sender := rfl
 

@@ -118,8 +118,8 @@ abbrev OracleVerifier.Output {s : OracleProtocol} (T : Path s → Type)
 
 namespace Readable
 
-/-- The oracle verifier of an oracle protocol, stated on the readable view. This is the definition
-to read first.
+/-- The oracle verifier of an oracle protocol, on the readable view. `OracleVerifier.equiv`
+identifies it with the library's `Interactive.OracleVerifier`.
 
 After the interaction, `decide` reads the input statement and the view `v` of the run
 (`Readable.ViewTranscript`), which leaves out the oracle messages. It may query `ambient`, the
@@ -313,11 +313,13 @@ def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
     trace, decisionTrace⟩
 
 /-- Run the oracle verifier `V` on the input statement `stmt` and input oracle data `data`
-against `prover`. This is the definition to read first.
+against `prover`.
 
 The prover plays against the sampler. The decision then reads the view of the transcript, and
 its queries to the input oracles and the oracle messages are answered from `data` and the
-transcript. An accepted run returns the output statement with the data of its output oracles. -/
+transcript. An accepted run returns the output statement with the data of its output oracles.
+The run is `OracleVerifier.executeWith` with no traces, and `OracleVerifier.run_eq` and
+`OracleVerifier.run_eq_decideWith` unfold it. -/
 def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}

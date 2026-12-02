@@ -142,8 +142,9 @@ out entirely, where the library's view records the marker `()`. -/
 
 namespace Readable
 
-/-- The full transcript of a run of the oracle protocol `s`, defined from scratch. This is the
-definition to read first.
+/-- The full transcript of a run of an oracle protocol, by recursion on the protocol.
+`OracleTranscript.equiv` identifies it with the library's full transcript
+`Interactive.Transcript oracleSig`.
 
 * At `done` the transcript is empty.
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
@@ -158,8 +159,10 @@ def OracleTranscript : OracleProtocol → Type
   | .liftBind (.oracle X _) rest => (_ : X) × OracleTranscript (rest ())
   | .liftBind (.challenge C) rest => (_ : C) × OracleTranscript (rest ())
 
-/-- The verifier's view of a run of the oracle protocol `s`, defined from scratch. It is the
+/-- The verifier's view of a run of an oracle protocol, by recursion on the protocol. It is the
 full transcript without the oracle messages, which the verifier can only query.
+`ViewTranscript.equiv` identifies it with the library's view `Interactive.Transcript viewSig`,
+which records the marker `()` at each oracle message.
 
 * At `done` the view is empty.
 * At `message X rest` it is a message `x : X` followed by a view of `rest x`.

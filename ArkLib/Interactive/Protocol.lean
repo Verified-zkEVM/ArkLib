@@ -129,8 +129,8 @@ annotation there. `Readable.Transcript.equiv` identifies the two types. -/
 
 namespace Readable
 
-/-- The transcript of a run of the plain protocol `s`, defined from scratch. This is the
-definition to read first.
+/-- The transcript of a run of the plain protocol `s`, defined by recursion on `s`.
+`Readable.Transcript.equiv` identifies it with the library's `Transcript plainSig s`.
 
 * At `done` the transcript is empty.
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
@@ -157,6 +157,7 @@ def ofTranscript : {s : Protocol} → Interactive.Transcript plainSig s → Tran
   | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, ofTranscript tr⟩
 
+/-- Converting a readable transcript to the library form and back returns it. -/
 @[simp]
 theorem ofTranscript_toTranscript : {s : Protocol} → (tr : Transcript s) →
     ofTranscript (toTranscript tr) = tr
@@ -164,6 +165,7 @@ theorem ofTranscript_toTranscript : {s : Protocol} → (tr : Transcript s) →
   | Protocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (ofTranscript_toTranscript tr)
 
+/-- Converting a library transcript to the readable form and back returns it. -/
 @[simp]
 theorem toTranscript_ofTranscript : {s : Protocol} → (tr : Interactive.Transcript plainSig s) →
     toTranscript (ofTranscript tr) = tr
