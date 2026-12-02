@@ -108,8 +108,7 @@ theorem toLog_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outp
       V.runWithLog stmt data prover :=
   (V.runWithQueriesByMove_toLog stmt data prover).trans (by
     rw [V.runWithLog_eq]
-    simp only [OracleComp.withWorldQueryLog, bind_map_left]
-    rfl)
+    simp only [OracleComp.withWorldQueryLog, bind_map_left])
 
 /-- Forgetting all the queries of `runWithQueriesByMove` gives `runWithCoins`. -/
 theorem map_fst_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
@@ -191,8 +190,7 @@ theorem toLog_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inpu
       V.runWithAmbientLog stmt data prover :=
   (V.runWithAmbientQueriesByMove_toLog stmt data prover).trans (by
     rw [V.runWithAmbientLog_eq]
-    simp only [OracleComp.withWorldQueryLog, bind_map_left]
-    rfl)
+    simp only [OracleComp.withWorldQueryLog, bind_map_left])
 
 /-- Forgetting all the queries of `runWithAmbientQueriesByMove` gives `runWithCoins`. -/
 theorem map_fst_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)

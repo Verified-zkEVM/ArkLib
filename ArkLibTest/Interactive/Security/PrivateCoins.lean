@@ -34,16 +34,16 @@ def verifier : Verifier service tree Unit (fun _ => Unit) where
     guard (enabled && p.1)
     pure ()
 
-def oracle : StatefulOracle (world + challengeSpec plainSig tree) :=
+def oracle : StatefulOracle unifSpec (world + challengeSpec plainSig tree) :=
   .ofStateless ⟨fun
     | .inl (.inl _) => pure true
     | .inl (.inr n) => pure n
     | .inr c => nomatch c⟩
 
 /-- The verifier accepts exactly when the prover sends heads. -/
-private theorem accept_half : Pr{let obs ← experiment oracle (verifier.runWithCoins () prover)}[
+private theorem accept_half : Pr{let obs ← oracle.experiment (verifier.runWithCoins () prover)}[
     obs.2.2.isSome] = 1 / 2 := by
-  have law : (fun obs => obs.2.2.isSome) <$> experiment oracle (verifier.runWithCoins () prover) =
+  have law : (fun obs => obs.2.2.isSome) <$> oracle.experiment (verifier.runWithCoins () prover) =
       ($ᵗ Bool : ProbComp Bool) := by
     apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Bool) 1)
     funext answer
@@ -75,7 +75,7 @@ end
 /-- The verifier's service query appears in the world log. The prover's private draw leaves
 its own log empty. -/
 example : (fun z => (z.2.1, z.2.2)) <$>
-    experiment oracle ((verifier.liftWorld (ambient := world)).runWithLog () prover) =
+    oracle.experiment ((verifier.liftWorld (ambient := world)).runWithLog () prover) =
       (fun _ : Bool => (([], [⟨Sum.inl (), true⟩]) : QueryLog world × QueryLog world)) <$>
         ($ᵗ Bool : ProbComp Bool) := by
   apply congrArg (OracleComp.queryBind (spec := unifSpec) 1)

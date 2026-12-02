@@ -46,8 +46,9 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
   `OracleVerifier.rbrSoundness` take it to be `validAcceptance` (`Security/Soundness.lean`) with
   the output language, so condition 3 says the verifier cannot accept with a true output claim.
 
-Unlike `soundness`, there is no adversary model: the bound holds at every partial transcript,
-so it holds against every prover.
+The bound holds at every partial transcript, so it holds against every prover without an
+adversary model. `AdversaryModel.soundness` bounds the probability of the bad event over a
+full run.
 
 ## References
 

@@ -91,7 +91,7 @@ def five : ∀ i, InStmt i := fun _ => (5 : Nat)
 
 /-! ### The transfers -/
 
-example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle shared)
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
@@ -104,15 +104,19 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle sha
       (Out := fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (Wout := fun _ => Nat)
       (fun _ => Nat) oracle (fun _ o => o.2)
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
-    knowledgeSoundnessWith _ (legacyRel relIn) ((legacyRel relOut).const _)
+    ((embedOracleVerifier sharedVerifier).classicalModel
+      (Out := fun _ => (Nat × (∀ i, OutCopy i)) × Nat) oracle
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _)
+      Function.injective_id).knowledgeSoundnessWith
+      (legacyRel relIn) ((legacyRel relOut).const _)
       (oracleKnowledgeJudgement relOut) interface (liftOracleExtractor logExtractor.withCoins) ε ↔
       (sharedVerifier.toVerifier.liftOracles
         (targetSpec := unifSpec + shared)).knowledgeSoundnessWith
-        world.init world.withCoins.impl
+        world.init world.withImports.impl
         relIn relOut (combinedExtractor logExtractor.withCoins) ε :=
   oracleKnowledgeSoundnessWith_iff world sharedVerifier relIn relOut logExtractor.withCoins ε
 
-example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle shared)
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
@@ -125,11 +129,16 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle sha
       (Out := fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (Wout := fun _ => Nat)
       (fun _ => Nat) oracle (fun _ o => o.2)
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
-    knowledgeSoundness _ (legacyRel relIn) ((legacyRel relOut).const _)
+    ((embedOracleVerifier sharedVerifier).classicalModel
+      (Out := fun _ => (Nat × (∀ i, OutCopy i)) × Nat) oracle
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _)
+      Function.injective_id).knowledgeSoundness
+      (legacyRel relIn) ((legacyRel relOut).const _)
       (oracleKnowledgeJudgement relOut) interface ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins shared (Nat × ∀ i, InStmt i) Nat Nat twoWay,
         (sharedVerifier.toVerifier.liftOracles
-          (targetSpec := unifSpec + shared)).knowledgeSoundnessWith world.init world.withCoins.impl
+          (targetSpec := unifSpec + shared)).knowledgeSoundnessWith
+          world.init world.withImports.impl
           relIn relOut (combinedExtractor E) ε :=
   oracleKnowledgeSoundness_iff world sharedVerifier relIn relOut ε
 

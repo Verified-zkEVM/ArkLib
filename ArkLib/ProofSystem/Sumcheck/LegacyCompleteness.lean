@@ -32,7 +32,7 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle ambient)
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Perfect completeness of the embedded legacy honest Sumcheck prover against the
 interaction-layer Sumcheck verifier, with uniformly sampled challenges. -/
@@ -41,13 +41,13 @@ theorem legacyProver_perfectCompleteness :
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
         Unit) (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
           i))) := ⊤
-    completeness (legacyRel (Spec.relationRound R n deg D 0))
+    Interactive.completeness (legacyRel (Spec.relationRound R n deg D 0))
       ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
       (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
-      (fun x w => 𝒟[experiment
-        (world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n))))
+      (fun x w => 𝒟[
+      (world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n)))).experiment
         ((verifier R deg n D ambient).run x.1 x.2 (legacyProver R deg n D ambient x w))])
-      (fun _ _ => evalDist_apply_univ_le_one _) ((0 : ℝ≥0) : ℝ≥0∞) := by
+      ((0 : ℝ≥0) : ℝ≥0∞) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
   rw [challengeQueryImpl_eq_legacy]
   refine ((verifier_agrees R deg n D ambient).completeness_iff (mObs := ⊤) _ _ _ _ _
