@@ -51,7 +51,7 @@ open scoped ENNReal NNReal
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] [IsDomain R]
   [Fintype R] {deg n d : ℕ} (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle ambient)
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Soundness of `indexedVerifier` against every prover, with the error written as one
 `deg / |R|` per round. `indexedVerifier_soundness` states the same bound as

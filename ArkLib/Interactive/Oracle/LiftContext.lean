@@ -355,7 +355,7 @@ theorem liftContext_soundness
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     {inputO : PromiseRelation (OuterIn × inputsO.Data)}
     {inputI : PromiseRelation (InnerIn × inputsI.Data)}
     {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}
@@ -388,7 +388,7 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     (witLens : WitnessLens oracleSig s lens.toStatementLens.proj OuterWit InnerWit OuterO InnerO)
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
     (prover : (stmt : InnerIn × inputsI.Data) → InnerWit stmt → Prover oracleSig ambient s InnerO)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     {inputO : PromiseRelation (OuterIn × inputsO.Data)}
     {inputI : PromiseRelation (InnerIn × inputsI.Data)}
     {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}

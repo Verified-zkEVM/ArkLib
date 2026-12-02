@@ -866,7 +866,7 @@ variable {σ : Type}
 oracle verifier, in the experiment with the reindexed legacy challenge implementation, is the
 same statistic of the plain run of the legacy verifier read as a plain verifier, against the
 transported prover. -/
-theorem experiment_embedOracleVerifier_run (world : StatefulOracle oSpec)
+theorem experiment_embedOracleVerifier_run (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
@@ -900,7 +900,7 @@ theorem distEqFrom_oracleObserveWith (impl : QueryImpl oSpec (StateT σ ProbComp
 /-- **Oracle outcome transfer.** For every prover, the oracle outcome under the
 reindexed challenge implementation has the distribution of the counterpart-first oracle
 outcome. -/
-theorem experiment_oracleVerifier_run_evalDistEq (world : StatefulOracle oSpec)
+theorem experiment_oracleVerifier_run_evalDistEq (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
@@ -921,7 +921,7 @@ the embedded oracle verifier against the embedded oracle prover, with challenges
 reindexed legacy challenge implementation, has the distribution of the legacy oracle reduction's
 execution. -/
 theorem experiment_oracleFinalize_run_evalDistEq {WitIn WitOut : Type}
-    (world : StatefulOracle oSpec)
+    (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :
@@ -935,7 +935,7 @@ theorem experiment_oracleFinalize_run_evalDistEq {WitIn WitOut : Type}
 /-- **Execution correspondence for oracle reductions as measures.** -/
 theorem evalDist_experiment_oracleFinalize_run {WitIn WitOut : Type}
     [MeasurableSpace (LegacyResult pSpec (StmtOut × (∀ i, OStmtOut i)) WitOut)]
-    (world : StatefulOracle oSpec)
+    (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :

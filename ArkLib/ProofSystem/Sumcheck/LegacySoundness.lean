@@ -38,7 +38,7 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle ambient)
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Soundness of the compatibility `verifier`, transferred from the legacy verifier: a statement
 outside the round-`0` language is accepted into the final language with probability at most

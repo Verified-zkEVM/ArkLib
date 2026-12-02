@@ -481,7 +481,7 @@ theorem Verifier.validAcceptance_liftContext
 theorem Verifier.liftContext_soundness
     (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient s InnerIn InnerOut)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterOut}
     {outputI : PromiseRelation.Family (Path s) InnerOut}
@@ -509,7 +509,7 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterO InnerO)
     (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerO)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterStmtOut}
     {outputI : PromiseRelation.Family (Path s) InnerStmtOut}

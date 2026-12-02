@@ -106,7 +106,7 @@ The output statement type `T p` depends on the shape path `p` of the run. -/
 abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     (R : Reduction ambient s S W T Out)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (readStatement : ∀ tr, Out tr → T tr.path)
     (readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
@@ -129,7 +129,7 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle} {W : S × inputs.Data → Type}
     {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
     (R : OracleReduction ambient s S inputs W T outputs Out)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path)
@@ -145,7 +145,7 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
 theorem Reduction.completeness_mono {ι : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     {R : Reduction ambient s S W T Out}
-    {oracle : StatefulOracle (ambient + challengeSpec plainSig s)}
+    {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s)}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {readStatement : ∀ tr, Out tr → T tr.path}
     {readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
@@ -161,7 +161,7 @@ theorem OracleReduction.completeness_mono {ι : Type} {S : Type} {ambient : Orac
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle} {W : S × inputs.Data → Type}
     {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
     {R : OracleReduction ambient s S inputs W T outputs Out}
-    {oracle : StatefulOracle (ambient + challengeSpec oracleSig s)}
+    {oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s)}
     {input : PromiseRelation (S × inputs.Data)}
     {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
     {readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path}

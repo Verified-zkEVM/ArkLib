@@ -105,7 +105,7 @@ theorem prEvent_mk_finalize
 
 /-- An event of the legacy run, read through `OptionT`, has the interaction-layer measure of
 the event "accepted, and the legacy event holds" on the embedded reduction's outcome. -/
-theorem prEvent_legacy_run {StmtIn WitIn : Type} (world : StatefulOracle oSpec)
+theorem prEvent_legacy_run {StmtIn WitIn : Type} (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn)
     (q : (FullTranscript pSpec × StmtOut × WitOut) × StmtOut → Prop) :
@@ -129,7 +129,7 @@ variable {StmtIn WitIn StmtOut WitOut σ : Type} [∀ i, SampleableType (pSpec.C
 /-- **Completeness transfer.** The embedded reduction is complete for the honest-output
 judgement, under the reindexed legacy challenge implementation, exactly when the legacy
 reduction is complete, with the same relations and error. -/
-theorem completeness_iff (world : StatefulOracle oSpec)
+theorem completeness_iff (world : StatefulOracle unifSpec oSpec)
     (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
     (embedReduction R).completeness
@@ -327,7 +327,8 @@ sound against every legacy prover, with the same languages and error.
 A legacy prover is embedded slot for slot. An interaction-layer prover is translated into a
 legacy prover by `translate`, after its outputs are replaced by a fixed statement and the trivial
 witness; when `StmtOut` is empty, no verdict is accepted and the bound holds trivially. -/
-theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (world : StatefulOracle oSpec)
+theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
+    (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langIn : Set StmtIn)
     (langOut : Set StmtOut) (ε : ℝ≥0) :
     (embedVerifier V).soundness
@@ -520,7 +521,7 @@ variable [∀ i, SampleableType (pSpec.Challenge i)]
 
 /-- The legacy knowledge event, read through `OptionT`, has the interaction-layer measure of the
 knowledge bad event on the embedded prover's extraction game. -/
-theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle oSpec)
+theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (stmt : StmtIn) (aux : Aux)
@@ -576,7 +577,7 @@ embedded slot for slot. An interaction-layer prover is translated into a legacy 
 `translate`, which keeps its outputs. The extractor receives the prover's output witness and
 returns an optional input witness. The output relation is judged on the verifier's statement
 with the prover's output witness. -/
-theorem knowledgeSoundnessWith_iff (world : StatefulOracle oSpec)
+theorem knowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (ε : ℝ≥0) :
@@ -616,7 +617,7 @@ theorem knowledgeSoundnessWith_iff (world : StatefulOracle oSpec)
 extractor in the classical interface, under the reindexed legacy challenge implementation,
 exactly when the legacy verifier has a legacy straight-line extractor, with the same relations
 and error. Extractors correspond by decoding transcripts (`liftExtractor`, `lowerExtractor`). -/
-theorem knowledgeSoundness_iff (world : StatefulOracle oSpec)
+theorem knowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace

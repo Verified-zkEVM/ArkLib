@@ -121,7 +121,7 @@ theorem intervalVerifier_honest_run {ι : Type} (ambient : OracleSpec ι)
 keep the reached statement in shared state and choose challenges from that entire history. -/
 theorem intervalVerifier_supportCompleteness {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     ∀ result ∈ support (experiment oracle
@@ -136,7 +136,7 @@ theorem intervalVerifier_supportCompleteness {ι : Type} (ambient : OracleSpec �
 /-- The actual honest interval run accepts a true endpoint claim with probability one. -/
 theorem intervalVerifier_perfectCompleteness {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     Pr{let result ← (experiment oracle
@@ -149,7 +149,7 @@ theorem intervalVerifier_perfectCompleteness {ι : Type} (ambient : OracleSpec �
 /-- At a suffix endpoint the accepted relation is evaluation at the full challenge prefix. -/
 theorem intervalVerifier_evaluation {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (finish : start + count = n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     ∀ result ∈ support (experiment oracle
@@ -167,7 +167,7 @@ theorem intervalVerifier_evaluation {ι : Type} (ambient : OracleSpec ι)
 /-- The measure of valid acceptance is one for every bounded honest interval. -/
 theorem intervalVerifier_measureCompleteness {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     𝒟[(fun result => ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p) <$>
@@ -181,7 +181,7 @@ theorem intervalVerifier_measureCompleteness {ι : Type} (ambient : OracleSpec �
 theorem intervalVerifier_perfectCompleteness_list (domain : List R)
     {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation domain.get _ stmt p) :
     Pr{let result ← (experiment oracle
@@ -194,7 +194,7 @@ theorem intervalVerifier_perfectCompleteness_list (domain : List R)
 theorem intervalVerifier_perfectCompleteness_injective (embedding : Fin d ↪ R)
     {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation (⇑embedding) _ stmt p) :
     Pr{let result ← (experiment oracle

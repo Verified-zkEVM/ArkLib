@@ -131,7 +131,7 @@ def mapOutcome (f : M → M') (k : ℕ) {Out : Transcript oracleSig (protocolOn 
 /-- An experiment on a renamed program is the experiment on the original program with the
 transported challenge implementation. -/
 theorem experiment_renameQueries {ι α : Type} {ambient : OracleSpec ι} (k : ℕ)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleSig (protocolOn R M' eval' k)) ProbComp)
     (program : OracleComp (ambient + challengeSpec oracleSig (protocolOn R M eval k)) α) :
     experiment (world.prod (.ofStateless challenges))
@@ -627,7 +627,7 @@ For every joint oracle, the verifier accepts the computational honest prover wit
 one on any input whose interpretation lies in the round-`0` relation. The accepted statement
 equals the prover's output statement and lies in the final relation. -/
 theorem perfectCompleteness
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg n))) :
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     completeness ((verifier R deg n D ambient).classicalModel oracle)
       (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
@@ -743,7 +743,7 @@ theorem interval_support_completeness (start count : ℕ) (bound : start + count
 the challenges may depend on the shared state and on earlier answers. -/
 theorem interval_perfectCompleteness
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     (htrue : indexedRelation D _ stmt (toPolynomial (data ()).val (data ()).property)) :
     Pr{let obs ← (experiment oracle
@@ -760,7 +760,7 @@ theorem interval_perfectCompleteness
 /-- The measure of valid honest interval acceptance is one for every bounded endpoint. -/
 theorem interval_measureCompleteness
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     (htrue : indexedRelation D _ stmt (toPolynomial (data ()).val (data ()).property)) :
     𝒟[(fun obs => ∃ t, obs.2.2 = some (t, data) ∧
@@ -781,7 +781,7 @@ per-round agreement bound with the final evaluation check of [Thaler2023], Propo
 proof transports `execute_soundness` through `interval_run_eq_interpret`, mapping the private
 output to a sigma pair with its transcript. -/
 theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     {Out : Transcript oracleSig (protocol R deg count) → Type}
@@ -828,7 +828,7 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
 /-- A list domain retains every repeated point. -/
 theorem interval_perfectCompleteness_list (domain : List R)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     (htrue : indexedRelation domain.get _ stmt (toPolynomial (data ()).val (data ()).property)) :
     Pr{let obs ← (experiment oracle
@@ -842,7 +842,7 @@ theorem interval_perfectCompleteness_list (domain : List R)
 /-- An injective domain specializes the indexed result. -/
 theorem interval_perfectCompleteness_injective (embedding : Fin d ↪ R)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     (htrue : indexedRelation (⇑embedding) _ stmt (toPolynomial (data ()).val (data ()).property)) :
     Pr{let obs ← (experiment oracle
@@ -856,7 +856,7 @@ theorem interval_perfectCompleteness_injective (embedding : Fin d ↪ R)
 omit [Nontrivial R] in
 /-- A list domain retains every repeated point. -/
 theorem interval_soundness_list (domain : List R) [SampleableType R] [Fintype R] [IsDomain R]
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     {Out : Transcript oracleSig (protocol R deg count) → Type}
@@ -874,7 +874,7 @@ omit [Nontrivial R] in
 /-- An injective domain specializes the indexed result. -/
 theorem interval_soundness_injective (embedding : Fin d ↪ R)
     [SampleableType R] [Fintype R] [IsDomain R]
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     {Out : Transcript oracleSig (protocol R deg count) → Type}
@@ -942,7 +942,7 @@ def language (i : Fin (n + 1)) : Set (Spec.StatementRound R n i × ∀ _ : Unit,
   {x | (x.1, interpretInput R deg n x.2) ∈ (Spec.relationRound R n deg D i).language}
 
 variable [SampleableType R] {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle ambient)
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Soundness of the computable Sumcheck verifier: a statement outside the round-`0` language is
 accepted into the final language with probability at most `deg / |R|` per challenge, for every

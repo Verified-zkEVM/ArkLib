@@ -90,7 +90,7 @@ section Experiments
 /-- **Oracle outcomes are plain outcomes.** The measure of an event on the oracle outcome of
 the embedded oracle verifier is the measure of its preimage on the plain outcome of the
 induced legacy verifier, against the transported prover. -/
-theorem evalDist_experiment_embedOracleVerifier_run (world : StatefulOracle oSpec)
+theorem evalDist_experiment_embedOracleVerifier_run (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
@@ -130,7 +130,7 @@ variable {WitIn WitOut : Type} [∀ i, SampleableType (pSpec.Challenge i)]
 /-- **Completeness transfer for oracle reductions.** The embedded oracle reduction is complete
 for the honest-output judgement, under the reindexed legacy challenge implementation, exactly
 when the legacy oracle reduction is complete, with the same relations and error. -/
-theorem oracleCompleteness_iff (world : StatefulOracle oSpec)
+theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
     (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (relIn : Set ((StmtIn × (∀ i, OStmtIn i)) × WitIn))
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut)) (ε : ℝ≥0) :
@@ -187,7 +187,8 @@ legacy oracle verifier is sound, with the same languages and error.
 An oracle-tree prover is transported to the plain tree, where the plain transfer
 `soundness_iff` applies; a legacy prover embeds as an oracle-tree prover whose transport is its
 plain embedding. -/
-theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (world : StatefulOracle oSpec)
+theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
+    (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : ℝ≥0) :

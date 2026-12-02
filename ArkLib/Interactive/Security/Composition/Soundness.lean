@@ -476,23 +476,24 @@ so this covers `Verifier.append`. -/
 theorem Verifier.append_soundness_weighted_ae {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {S : Type} {T : Path (s₁.append s₂) → Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
     (V : Verifier ambient (s₁.append s₂) S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig (s₁.append s₂))) (stmt : S)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig (s₁.append s₂))) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out)
     (Exceptional : RunBoundary plainSig ambient s₁ s₂ Out × oracle.State → Prop)
     (Success : Outcome plainSig (s₁.append s₂) Out T → Prop)
     (error : RunBoundary plainSig ambient s₁ s₂ Out × oracle.State → ℝ≥0∞)
     (hsuffix : letI : MeasurableSpace (RunBoundary plainSig ambient s₁ s₂ Out × oracle.State) := ⊤
-      ∀ᵐ b ∂𝒟[oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run],
+      ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ Exceptional b →
-          Pr{let obs ← (oracle.runStage (V.suffixRun stmt b.1)).run' b.2}[Success obs] ≤
+          Pr{let obs ← (simulateQ oracle.impl (V.suffixRun stmt b.1)).run' b.2}[Success obs] ≤
             error b) :
     letI : MeasurableSpace (RunBoundary plainSig ambient s₁ s₂ Out × oracle.State) := ⊤
     Pr{let obs ← experiment oracle (V.run stmt prover)}[Success obs] ≤
-      Pr{let b ← (oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run)}[Exceptional b] +
+      Pr{let b ← (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[
+        Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b
-          ∂𝒟[oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run] := by
+          ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run] := by
   let : MeasurableSpace (RunBoundary plainSig ambient s₁ s₂ Out × oracle.State) := ⊤
-  rw [V.run_eq_bind, experiment, experiment_bind, StatefulOracle.runGame_bind]
+  rw [V.run_eq_bind, experiment, simulateQ_bind, runGame_bind]
   exact prEvent_bind_le_prEvent_add_lintegral_ae _ _ Exceptional Success error hsuffix
 
 /-- The probability that a plain run on an appended protocol succeeds is at most
@@ -504,21 +505,21 @@ returned prover continuation and makes the end decision.
 theorem Verifier.append_soundness {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {S : Type} {T : Path (s₁.append s₂) → Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
     (V : Verifier ambient (s₁.append s₂) S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig (s₁.append s₂))) (stmt : S)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig (s₁.append s₂))) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out)
     (Good Admissible : RunBoundary plainSig ambient s₁ s₂ Out × oracle.State → Prop)
     (Success : Outcome plainSig (s₁.append s₂) Out T → Prop) (ε₁ δ ε₂ : ℝ≥0∞)
     (hprefix : Pr{let b ←
-        (oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run)}[Good b] ≤ ε₁)
+        (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[Good b] ≤ ε₁)
     (hadmissible : Pr{let b ←
-        (oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run)}[¬ Admissible b] ≤ δ)
+        (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[¬ Admissible b] ≤ δ)
     (hsuffix : letI : MeasurableSpace (RunBoundary plainSig ambient s₁ s₂ Out × oracle.State) := ⊤
-      ∀ᵐ b ∂𝒟[oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run],
+      ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ Good b → Admissible b →
-          Pr{let obs ← (oracle.runStage (V.suffixRun stmt b.1)).run' b.2}[Success obs] ≤ ε₂) :
+          Pr{let obs ← (simulateQ oracle.impl (V.suffixRun stmt b.1)).run' b.2}[Success obs] ≤ ε₂) :
     Pr{let obs ← experiment oracle (V.run stmt prover)}[Success obs] ≤
       ε₁ + δ + ε₂ := by
-  rw [V.run_eq_bind, experiment, experiment_bind, StatefulOracle.runGame_bind]
+  rw [V.run_eq_bind, experiment, simulateQ_bind, runGame_bind]
   exact prEvent_bind_le_truth_invalid_uniform_ae _ _ Good Admissible Success ε₁ δ ε₂ hprefix
     ((prEvent_mono _ _ _ fun _ h => h.2).trans hadmissible) hsuffix
 
@@ -535,25 +536,27 @@ theorem OracleVerifier.append_soundness_weighted_ae {s₁ : OracleProtocol}
     {T : Path (s₁.append s₂) → Type}
     {Out : Transcript oracleSig (s₁.append s₂) → Type}
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (s₁.append s₂))) (stmt : S)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (s₁.append s₂))) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
     (TruthMid Admissible : RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State → Prop)
     (Success : Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
     (error : RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State → ℝ≥0∞) (εtruth εinvalid : ℝ≥0∞)
     (htruth : Pr{let b ←
-        (oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run)}[TruthMid b] ≤ εtruth)
+        (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[TruthMid b] ≤
+          εtruth)
     (hinvalid : Pr{let b ← (oracle.init >>=
-        (oracle.runStage (appendPrefixRun prover)).run)}[¬ TruthMid b ∧ ¬ Admissible b] ≤ εinvalid)
+        (simulateQ oracle.impl (appendPrefixRun prover)).run)}[¬ TruthMid b ∧ ¬ Admissible b] ≤
+          εinvalid)
     (hsuffix : letI : MeasurableSpace (RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State) := ⊤
-      ∀ᵐ b ∂𝒟[oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run],
+      ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ TruthMid b → Admissible b →
-          Pr{let obs ← (oracle.runStage (V.suffixRun stmt data b.1)).run' b.2}[Success obs] ≤
+          Pr{let obs ← (simulateQ oracle.impl (V.suffixRun stmt data b.1)).run' b.2}[Success obs] ≤
             error b) :
     letI : MeasurableSpace (RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State) := ⊤
     Pr{let obs ← experiment oracle (V.run stmt data prover)}[Success obs] ≤
       εtruth + εinvalid + ∫⁻ b in {b | ¬ TruthMid b ∧ Admissible b}, error b
-        ∂𝒟[oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run] := by
-  rw [V.run_eq_bind, experiment, experiment_bind, StatefulOracle.runGame_bind]
+        ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run] := by
+  rw [V.run_eq_bind, experiment, simulateQ_bind, runGame_bind]
   exact prEvent_bind_le_truth_invalid_ae _ _ TruthMid Admissible Success error εtruth εinvalid
     htruth hinvalid hsuffix
 
@@ -568,22 +571,25 @@ theorem OracleVerifier.append_soundness_ae {s₁ : OracleProtocol}
     {T : Path (s₁.append s₂) → Type}
     {Out : Transcript oracleSig (s₁.append s₂) → Type}
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (s₁.append s₂))) (stmt : S)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (s₁.append s₂))) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
     (TruthMid Admissible : RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State → Prop)
     (Success : Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
     (εtruth εinvalid ε : ℝ≥0∞)
     (htruth : Pr{let b ←
-        (oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run)}[TruthMid b] ≤ εtruth)
+        (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[TruthMid b] ≤
+          εtruth)
     (hinvalid : Pr{let b ← (oracle.init >>=
-        (oracle.runStage (appendPrefixRun prover)).run)}[¬ TruthMid b ∧ ¬ Admissible b] ≤ εinvalid)
+        (simulateQ oracle.impl (appendPrefixRun prover)).run)}[¬ TruthMid b ∧ ¬ Admissible b] ≤
+          εinvalid)
     (hsuffix : letI : MeasurableSpace (RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State) := ⊤
-      ∀ᵐ b ∂𝒟[oracle.init >>= (oracle.runStage (appendPrefixRun prover)).run],
+      ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ TruthMid b → Admissible b →
-          Pr{let obs ← (oracle.runStage (V.suffixRun stmt data b.1)).run' b.2}[Success obs] ≤ ε) :
+          Pr{let obs ← (simulateQ oracle.impl (V.suffixRun stmt data b.1)).run' b.2}[Success obs] ≤
+            ε) :
     Pr{let obs ← experiment oracle (V.run stmt data prover)}[Success obs] ≤
       εtruth + εinvalid + ε := by
-  rw [V.run_eq_bind, experiment, experiment_bind, StatefulOracle.runGame_bind]
+  rw [V.run_eq_bind, experiment, simulateQ_bind, runGame_bind]
   exact prEvent_bind_le_truth_invalid_uniform_ae _ _ TruthMid Admissible Success εtruth
     εinvalid ε htruth hinvalid hsuffix
 
@@ -631,7 +637,7 @@ theorem OracleVerifier.append_soundness_runtime {s₁ : OracleProtocol}
     {T : Path (s₁.append s₂) → Type}
     {Out : Transcript oracleSig (s₁.append s₂) → Type} {κ : Type} {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : _root_.StatefulOracle imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
+    (runtime : StatefulOracle imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
     (Exceptional : StatefulOracle.RunResult runtime
@@ -663,7 +669,7 @@ theorem Verifier.append_soundness_runtime {s₁ : Protocol} {s₂ : Path s₁ �
     {Out : Transcript plainSig (s₁.append s₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : _root_.StatefulOracle imports (ambient + challengeSpec plainSig (s₁.append s₂)))
+    (runtime : StatefulOracle imports (ambient + challengeSpec plainSig (s₁.append s₂)))
     (V : Verifier ambient (s₁.append s₂) S T) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out)
     (Exceptional : StatefulOracle.RunResult runtime
@@ -695,7 +701,7 @@ theorem OracleVerifier.append_soundness_runtime_ae {s₁ : OracleProtocol}
     {T : Path (s₁.append s₂) → Type}
     {Out : Transcript oracleSig (s₁.append s₂) → Type} {κ : Type} {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : _root_.StatefulOracle imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
+    (runtime : StatefulOracle imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
     (Exceptional : StatefulOracle.RunResult runtime
@@ -724,7 +730,7 @@ theorem Verifier.append_soundness_runtime_ae {s₁ : Protocol} {s₂ : Path s₁
     {Out : Transcript plainSig (s₁.append s₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : _root_.StatefulOracle imports (ambient + challengeSpec plainSig (s₁.append s₂)))
+    (runtime : StatefulOracle imports (ambient + challengeSpec plainSig (s₁.append s₂)))
     (V : Verifier ambient (s₁.append s₂) S T) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out)
     (Exceptional : StatefulOracle.RunResult runtime
@@ -934,7 +940,7 @@ theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s
     {S : Type} {T U : Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
@@ -962,21 +968,22 @@ theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s
       ∃ u, obs.2.2 = some u ∧ output.language u] ≤ ε₁ + δ + ε₂ := by
   have hverdict := hreorder.prEvent_eq (fun v => ∃ u, v = some u ∧ output.language u)
   rw [prEvent_map, prEvent_map] at hverdict
-  rw [hverdict, Verifier.boundaryDecidedRun, experiment, experiment_bind,
-    StatefulOracle.runGame_bind, runStage_prefixQueries]
+  rw [hverdict, Verifier.boundaryDecidedRun, experiment, simulateQ_bind,
+    runGame_bind, simulateQ_simulateQ_prefixQueries]
   refine prEvent_bind_le_truth_invalid_uniform_ae _ _
     (fun b => ∃ t, b.1.2.2 = some t ∧ middle.language t)
     (fun b => ∀ t, b.1.2.2 = some t → middle.admissible t) _ ε₁ δ ε₂ ?_ ?_ ?_
-  · rw [StatefulOracle.experiment_eq_map_runStage, prEvent_map] at hprefix
+  · rw [experiment_eq_map_run, prEvent_map] at hprefix
     exact hprefix
-  · rw [StatefulOracle.experiment_eq_map_runStage, prEvent_map] at hadmissible
+  · rw [experiment_eq_map_run, prEvent_map] at hadmissible
     refine (prEvent_mono _ _ _ fun b h => ?_).trans hadmissible
     simpa only [not_forall, exists_prop] using h.2
   · refine ae_of_all _ fun b hnot hadm => ?_
     rcases b with ⟨⟨tr₁, next, mid⟩, state⟩
     dsimp only at hnot hadm ⊢
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixQueries]
-    erw [StatefulOracle.runStage_prod_ofStateless]
+    rw [LawfulMonad.bind_pure_comp, simulateQ_map, StateT.run'_map', prEvent_map,
+      simulateQ_simulateQ_suffixQueries]
+    erw [run'_simulateQ_prod_ofStateless]
     cases mid with
     | none =>
       rw [Verifier.onAccept_run_none, experiment_map, prEvent_map]
@@ -998,7 +1005,7 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {s₁ : Protocol}
     {Out : Transcript plainSig (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
@@ -1033,7 +1040,7 @@ theorem Verifier.append_soundness_of_standalone_of_pure {s₁ : Protocol}
     {Out : Transcript plainSig (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
@@ -1117,7 +1124,7 @@ theorem Verifier.append_soundness_of_soundness {s₁ : Protocol} {s₂ : Path s�
     {S : Type} {T U : Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (middle : PromiseRelation T) (output : PromiseRelation U)
     (ε₁ δ ε₂ : ℝ≥0∞)
@@ -1159,7 +1166,7 @@ theorem Verifier.append_soundness_of_soundness {s₁ : Protocol} {s₂ : Path s�
 statement when every intermediate statement its decision can accept is admissible. -/
 theorem Verifier.prEvent_inadmissible_eq_zero {s : Protocol} {S : Type} {T : Type}
     {Out : Transcript plainSig s → Type} (V : Verifier ambient s S (fun _ => T))
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (middle : PromiseRelation T) (stmt : S) (prover : Prover plainSig ambient s Out)
     (haccept : ∀ p v t, some t ∈ support (V.decide stmt p v).run → middle.admissible t) :
     Pr{let o ← experiment oracle (V.run stmt prover)}[
@@ -1180,7 +1187,7 @@ theorem Verifier.append_soundness_of_soundness_of_admissible {s₁ : Protocol}
     {s₂ : Path s₁ → Protocol} {S : Type} {T U : Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (middle : PromiseRelation T) (output : PromiseRelation U)
     (ε₁ ε₂ : ℝ≥0∞)
@@ -1215,7 +1222,7 @@ theorem Verifier.append_soundness_of_soundness_of_pure {s₁ : Protocol}
     {s₂ : Path s₁ → Protocol} {S : Type} {T U : Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (middle : PromiseRelation T) (output : PromiseRelation U)
     (ε₁ δ ε₂ : ℝ≥0∞)

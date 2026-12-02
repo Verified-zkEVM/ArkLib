@@ -71,7 +71,7 @@ the ordinary stateful run: the runtime's setup, then the run with the runtime's 
 combines VCVio's `StatefulOracle.runFrom_eraseTrace` with `map_fst_runWithLog`. -/
 theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (runtime : _root_.StatefulOracle Import (ambient + challengeSpec oracleSig s)) (stmt : S)
+    (runtime : StatefulOracle Import (ambient + challengeSpec oracleSig s)) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     (fun result => (result.output.1, result.state)) <$>
         runtime.run (V.runWithLog stmt data prover) =

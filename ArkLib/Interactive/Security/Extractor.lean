@@ -196,7 +196,7 @@ noncomputable def classicalStraightLine {ι : Type} {S : Type} {ambient : Oracle
       (Witness : S → Type)
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier ambient s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr) :
     ExtractionInterface (V.classicalModel (Out := Out) oracle) Witness where
   Ext := Extractor.StraightLine ambient s Witness Wout
@@ -210,7 +210,7 @@ noncomputable def classicalTranscriptOnly {ι : Type} {S : Type} {ambient : Orac
       (Witness : S → Type)
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier ambient s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr) :
     ExtractionInterface (V.classicalModel (Out := Out) oracle) Witness where
   Ext := Extractor.TranscriptOnly ambient s Witness Wout
@@ -237,7 +237,7 @@ theorem classicalStraightLine_marginal {ι : Type} {S : Type} {ambient : OracleS
       (Witness : S → Type)
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier ambient s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.StraightLine ambient s Witness Wout)
     (stmt : S) (adv : Prover plainSig ambient s Out) :
     ((classicalStraightLine Witness V oracle readOut).experiment E stmt adv).map
@@ -247,8 +247,7 @@ theorem classicalStraightLine_marginal {ι : Type} {S : Type} {ambient : OracleS
       𝒟[Interactive.experiment oracle (V.run stmt adv)]
   rw [← evalDist_map _ measurable_fst]
   refine EvalDistEq.evalDist_eq ?_
-  simp only [Interactive.experiment, StatefulOracle.runGame, StatefulOracle.runStage,
-    _root_.map_bind]
+  simp only [Interactive.experiment, StatefulOracle.runGame, _root_.map_bind]
   refine EvalDistEq.bind_right (m := ProbComp) _ fun st => ?_
   have hgame : Prod.fst <$> extractionGame V readOut E stmt adv =
       V.runWithLog stmt adv >>= fun y => (fun _ => y.1) <$> (match y.1.2.2 with
@@ -275,7 +274,7 @@ theorem classicalTranscriptOnly_marginal {ι : Type} {S : Type} {ambient : Oracl
       (Witness : S → Type)
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier ambient s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.TranscriptOnly ambient s Witness Wout)
     (stmt : S) (adv : Prover plainSig ambient s Out) :
     ((classicalTranscriptOnly Witness V oracle readOut).experiment E stmt adv).map
@@ -582,7 +581,7 @@ noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr) :
     ExtractionInterface (V.classicalModel (Out := Out) oracle) Witness where
   Ext := Extractor.OracleStraightLine ambient s Witness Wout
@@ -595,7 +594,7 @@ noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr) :
     ExtractionInterface (V.classicalModel (Out := Out) oracle) Witness where
   Ext := Extractor.OracleTranscriptOnly ambient s Witness Wout
@@ -609,7 +608,7 @@ theorem classicalStraightLine_marginal (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.OracleStraightLine ambient s Witness Wout)
     (stmt : S × inputs.Data) (adv : Prover oracleSig ambient s Out) :
     ((V.classicalStraightLine Witness oracle readOut).experiment E stmt adv).map
@@ -619,8 +618,7 @@ theorem classicalStraightLine_marginal (Witness : (S × inputs.Data) → Type)
       𝒟[Interactive.experiment oracle (V.run stmt.1 stmt.2 adv)]
   rw [← evalDist_map _ measurable_fst]
   refine EvalDistEq.evalDist_eq ?_
-  simp only [Interactive.experiment, StatefulOracle.runGame, StatefulOracle.runStage,
-    _root_.map_bind]
+  simp only [Interactive.experiment, StatefulOracle.runGame, _root_.map_bind]
   refine EvalDistEq.bind_right (m := ProbComp) _ fun st => ?_
   have hgame : Prod.fst <$> V.extractionGame readOut E stmt adv =
       V.runWithAmbientLog stmt.1 stmt.2 adv >>= fun y => (fun _ => y.1) <$> (match y.1.2.2 with
@@ -647,7 +645,7 @@ theorem classicalTranscriptOnly_marginal (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.OracleTranscriptOnly ambient s Witness Wout)
     (stmt : S × inputs.Data) (adv : Prover oracleSig ambient s Out) :
     ((V.classicalTranscriptOnly Witness oracle readOut).experiment E stmt adv).map

@@ -150,7 +150,7 @@ variable {σ : Type}
 /-- Agreeing verifiers have the same classical model. -/
 theorem Agrees.classicalModel_eq (h : Agrees V V') {Out : Transcript oracleSig s → Type}
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s)) :
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s)) :
     V.classicalModel (Out := Out) oracle = V'.classicalModel oracle := by
   simp only [OracleVerifier.classicalModel, h.run_eq]
 
@@ -158,7 +158,7 @@ theorem Agrees.classicalModel_eq (h : Agrees V V') {Out : Transcript oracleSig s
 every family of output witnesses. -/
 theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript oracleSig s → Type}
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr)
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
@@ -175,7 +175,7 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript o
 /-- Agreeing verifiers are sound together. -/
 theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (verdict : (obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) →
@@ -190,7 +190,7 @@ theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s →
 /-- Agreeing verifiers are complete together, for the same honest prover. -/
 theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
@@ -383,7 +383,7 @@ theorem queryImpl_eq_cast (e : s' = s) (f : QueryImpl (challengeSpec oracleSig s
 for every prover output family. -/
 theorem soundness_cast (e : s' = s)
     (V : OracleVerifier ambient s' S (fun p => T (e ▸ p)) inputs (fun p => outputs (e ▸ p)))
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s'))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s'))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) :

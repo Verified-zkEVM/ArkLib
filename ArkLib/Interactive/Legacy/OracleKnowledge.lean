@@ -182,7 +182,7 @@ variable [∀ i, SampleableType (pSpec.Challenge i)]
 interaction-layer measure of the knowledge bad event on the extraction game of any oracle-tree
 prover whose transport is the legacy prover's plain embedding. -/
 theorem prEvent_legacy_oracleKnowledge [MeasurableSpace WitIn] {Aux : Type}
-    (world : StatefulOracle oSpec)
+    (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (E : _root_.Extractor.Straightline oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
@@ -250,7 +250,7 @@ logs: the prover's log without challenge entries, and the decision's log without
 message entries. A rejected run yields no witness, and an explicit extraction failure stays in the
 bad event. A legacy prover is embedded on the oracle tree. An oracle-tree prover is transported to
 the plain tree and translated into a legacy prover, which keeps its outputs. -/
-theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle oSpec)
+theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
@@ -301,7 +301,7 @@ verifier has a straight-line extractor in the classical oracle interface, under 
 legacy challenge implementation, exactly when the legacy oracle verifier has a legacy
 straight-line extractor, with the same relations and error. Extractors correspond through the
 oracle transcript equivalence (`liftOracleExtractor`, `lowerOracleExtractor`). -/
-theorem oracleKnowledgeSoundness_iff (world : StatefulOracle oSpec)
+theorem oracleKnowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0) :
@@ -345,7 +345,7 @@ abbrev knowledgeJudgementOn (s : OracleProtocol) (relOut : Set ((T × ∀ j, B j
 soundness for legacy relations. -/
 theorem knowledgeSoundness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ => T)
     (OracleBundle.ofIndexed A Oᵢ) (fun _ => OracleBundle.ofIndexed B Oₒ))
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s'))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s'))
     (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
     (ε : ℝ≥0∞) :
     (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
@@ -369,7 +369,7 @@ theorem knowledgeSoundness_cast (e : s' = s) (V : OracleVerifier ambient s' S (f
 preserves completeness for legacy relations. -/
 theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ => T)
     (OracleBundle.ofIndexed A Oᵢ) (fun _ => OracleBundle.ofIndexed B Oₒ))
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s'))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s'))
     (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
     (honest : ∀ (_ : S × ∀ i, A i) (_ : WIn),
       Prover oracleSig ambient s' (fun _ => (T × (∀ j, B j)) × WOut))
