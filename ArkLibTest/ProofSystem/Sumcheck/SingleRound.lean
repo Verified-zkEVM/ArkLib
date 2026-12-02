@@ -91,7 +91,7 @@ theorem run_oneRound {Out : Type} (q : R⦃≤ deg⦄[X]) (finish : R → Out) (
 
 omit [DecidableEq R] [SampleableType R] in
 /-- In an experiment, drawing one challenge runs the challenge implementation once. -/
-theorem experiment_drawOne {α : Type} (world : StatefulOracle amb)
+theorem experiment_drawOne {α : Type} (world : StatefulOracle unifSpec amb)
     (ch : QueryImpl (challengeSpec oracleSig (protocol R deg 1)) ProbComp)
     (f : (Fin 1 → R) → α) :
     experiment (world.prod (.ofStateless ch))
@@ -123,7 +123,7 @@ theorem experiment_drawOne {α : Type} (world : StatefulOracle amb)
 omit [SampleableType R] in
 /-- The outcome of a committed run on any event is the mass of the challenges whose outcome lies
 in it. -/
-theorem outcome_oneRound {Out : Type} (world : StatefulOracle amb)
+theorem outcome_oneRound {Out : Type} (world : StatefulOracle unifSpec amb)
     (ch : QueryImpl (challengeSpec oracleSig (protocol R deg 1)) ProbComp)
     (q : R⦃≤ deg⦄[X]) (finish : R → Out) (c₀ : R)
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)

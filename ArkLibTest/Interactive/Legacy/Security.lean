@@ -20,7 +20,7 @@ open Interactive.Legacy.ExecutionTests
 
 /-! ### Completeness -/
 
-example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (relIn : Set (Nat × Nat)) (relOut : Set (Nat × Nat)) (ε : ℝ≥0) :
     (embedReduction counterReduction).completeness
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
@@ -66,7 +66,7 @@ example : cheatOutputs (simulateQ (legacyAnswers false)
 
 /-- Legacy soundness of `lastIfTrue` bounds the acceptance probability of the cheating
 interaction-layer prover, through the soundness transfer. -/
-example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (langIn langOut : Set Nat) (ε : ℝ≥0)
     (h : lastIfTrue.soundness world.init world.impl langIn langOut ε)
     (stmt : Nat) (hstmt : stmt ∉ langIn) :
@@ -81,7 +81,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
     (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
 
 /-- Interaction-layer soundness of the embedded verifier bounds a cheating legacy prover. -/
-example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (langIn langOut : Set Nat) (ε : ℝ≥0)
     (h : (embedVerifier lastIfTrue).soundness
       (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
@@ -131,7 +131,7 @@ example : liftExtractor (lowerExtractor (liftExtractor firstMessage)) =
 
 /-- Legacy knowledge soundness of `lastIfTrue` with `firstMessage` bounds the knowledge bad
 event of the cheating interaction-layer prover, through the knowledge-soundness transfer. -/
-example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0)
     (h : lastIfTrue.knowledgeSoundnessWith world.init world.impl relIn relOut firstMessage ε)
     (stmt : Nat) :
@@ -149,14 +149,14 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []�
 
 /-- Interaction-layer knowledge soundness of `lastIfTrue`, embedded. -/
 def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
-    (world : StatefulOracle []ₒ) (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0) : Prop :=
+    (world : StatefulOracle unifSpec []ₒ) (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0) : Prop :=
   letI := samples
   letI : MeasurableSpace
     (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
   letI : MeasurableSpace Nat := ⊤
-  knowledgeSoundness
-    ((embedVerifier lastIfTrue).classicalModel
-      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
+  ((embedVerifier lastIfTrue).classicalModel
+    (world.prod
+      (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))).knowledgeSoundness
     (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)
     (classicalStraightLine (fun _ => Nat) (embedVerifier lastIfTrue)
       (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))

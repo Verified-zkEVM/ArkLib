@@ -51,7 +51,7 @@ theorem interpretedDraw_lift {M : Type} {evaluate : M → R → R}
 
 /-- The closed mathematical executor is the actual interval experiment with transcript erased. -/
 theorem interval_closed_execute [SampleableType R] (D : Fin d → R)
-    {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient)
+    {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
     (prover : Prover oracleSig ambient (protocol R deg count) (fun _ => Out)) :
@@ -91,7 +91,7 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] {deg n d
 
 /-- Run the interpreted-message executor with shared ambient state and fresh uniform coins. -/
 noncomputable def executeExperiment (D : Fin d → R) {ι Out : Type} (ambient : OracleSpec ι)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
     (prover : Prover oracleSig ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
@@ -104,7 +104,7 @@ noncomputable def executeExperiment (D : Fin d → R) {ι Out : Type} (ambient :
 
 /-- Interpreting every computational message preserves the actual closed interval experiment. -/
 theorem executeExperiment_eq_intervalVerifier [BEq R] [LawfulBEq R] (D : Fin d → R)
-    {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient)
+    {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
     (prover : Prover oracleSig ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
@@ -129,7 +129,7 @@ theorem executeExperiment_eq_intervalVerifier [BEq R] [LawfulBEq R] (D : Fin d �
 provers. The original oracle data, all prover effects and private continuations are retained by
 the bridge. -/
 theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fin d → R)
-    {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient)
+    {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
     (prover : Prover oracleSig ambient (Interpreted.protocol R (Impl.Representation.Message R deg)

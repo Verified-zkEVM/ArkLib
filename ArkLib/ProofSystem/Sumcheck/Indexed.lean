@@ -465,7 +465,7 @@ false input claim, the actual run returns a claim satisfying the final evaluatio
 at most this probability. The quantification includes every ambient-effectful prover and every
 prover output family. -/
 theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient) :
+    {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient) :
     (indexedVerifier R deg n D ambient).soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
       (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))

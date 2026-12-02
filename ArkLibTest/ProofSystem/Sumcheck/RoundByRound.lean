@@ -58,7 +58,7 @@ theorem false_claim_bound {Out : Transcript oracleSig (protocol F deg n) → Typ
       (fun _ => Spec.StatementRound F n (Fin.last n) × (∀ i, Spec.OracleStatement F n deg i))) := ⊤
   let : MeasurableSpace (Spec.StatementRound F n 0 × ∀ i, Spec.OracleStatement F n deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy F deg n D amb ⟨_, init, impl⟩ Out
-  rw [Interactive.OracleVerifier.classicalModel, soundness_ofFamily_iff] at hs
+  rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
   have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse) P
   erw [soundnessEvent_eq] at h
   refine h.trans (le_of_eq ?_)
@@ -86,9 +86,9 @@ example :
           i))) := ⊤
     letI : MeasurableSpace Unit := ⊤
     letI : MeasurableSpace (Spec.StatementRound F 2 0 × ∀ i, Spec.OracleStatement F 2 1 i) := ⊤
-    knowledgeSoundness ((verifier F 1 2 D₂ ambient).classicalModel
+    ((verifier F 1 2 D₂ ambient).classicalModel
       ((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2))))
+      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2)))).knowledgeSoundness
       (legacyRel (Spec.relationRound F 2 1 D₂ 0))
       ((legacyRel (Spec.relationRound F 2 1 D₂ (Fin.last 2))).const _)
       (knowledgeJudgementOn (protocol F 1 2) (Spec.relationRound F 2 1 D₂ (Fin.last 2)))
@@ -108,7 +108,7 @@ example :
       (fun _ => (Spec.StatementRound F 3 (Fin.last 3) × (∀ i, Spec.OracleStatement F 3 2 i)) ×
         Unit) (fun _ => Spec.StatementRound F 3 (Fin.last 3) × (∀ i, Spec.OracleStatement F 3 2
           i))) := ⊤
-    completeness (legacyRel (Spec.relationRound F 3 2 D₂ 0))
+    AdversaryModel.completeness (legacyRel (Spec.relationRound F 3 2 D₂ 0))
       ((legacyRel (Spec.relationRound F 3 2 D₂ (Fin.last 3))).const _)
       (knowledgeJudgementOn (protocol F 2 3) (Spec.relationRound F 3 2 D₂ (Fin.last 3)))
       (fun x w => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod

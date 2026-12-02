@@ -151,7 +151,7 @@ variable {σ : Type}
 theorem Agrees.classicalModel_eq (h : Agrees V V') {Out : Transcript oracleSig s → Type}
     [MeasurableSpace (S × inputs.Data)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s)) :
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s)) :
     V.classicalModel (Out := Out) oracle = V'.classicalModel oracle := by
   simp only [OracleVerifier.classicalModel, h.run_eq]
 
@@ -160,53 +160,53 @@ every family of output witnesses. -/
 theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript oracleSig s → Type}
     [MeasurableSpace (S × inputs.Data)] [DiscreteMeasurableSpace (S × inputs.Data)]
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr)
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     [mWit : ∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
     (ε : ℝ≥0∞) :
-    knowledgeSoundness (V.classicalModel oracle) input output J
+    (V.classicalModel oracle).knowledgeSoundness input output J
         (V.classicalStraightLine (input.Witness) oracle readOut) ε ↔
-      knowledgeSoundness (V'.classicalModel oracle) input output J
+      (V'.classicalModel oracle).knowledgeSoundness input output J
         (V'.classicalStraightLine (input.Witness) oracle readOut) ε := by
-  unfold knowledgeSoundness
+  unfold AdversaryModel.knowledgeSoundness
   apply exists_congr
   intro E
   change Extractor.OracleStraightLine ambient s input.Witness Wout at E
   simp only [OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel,
-    knowledgeSoundnessWith_ofFamily_iff, h.run_eq, h.extractionGame_eq]
+    AdversaryModel.knowledgeSoundnessWith_ofFamily_iff, h.run_eq, h.extractionGame_eq]
 
 /-- Agreeing verifiers are sound together. -/
 theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
     [MeasurableSpace (S × inputs.Data)]
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (verdict : (obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) →
       Option (OracleVerifier.Output T outputs (Transcript.path obs.1)))
     (ε : ℝ≥0∞) :
-    Interactive.soundness (V.classicalModel oracle) input output
+    (V.classicalModel oracle).soundness input output
         (fun obs => Transcript.path obs.1) verdict ε ↔
-      Interactive.soundness (V'.classicalModel oracle) input output
+      (V'.classicalModel oracle).soundness input output
         (fun obs => Transcript.path obs.1) verdict ε := by
   rw [h.classicalModel_eq]
 
 /-- Agreeing verifiers are complete together, for the same honest prover. -/
 theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
     (honest : ∀ stmt, input.Witness stmt → Prover oracleSig ambient s Out)
     (ε : ℝ≥0∞) :
-    completeness input output J
+    AdversaryModel.completeness input output J
       (fun stmt w => 𝒟[experiment oracle (V.run stmt.1 stmt.2 (honest stmt w))])
       (fun _ _ => evalDist_apply_univ_le_one _) ε ↔
-    completeness input output J
+    AdversaryModel.completeness input output J
       (fun stmt w => 𝒟[experiment oracle (V'.run stmt.1 stmt.2 (honest stmt w))])
       (fun _ _ => evalDist_apply_univ_le_one _) ε := by
   simp only [h.run_eq]
@@ -394,20 +394,20 @@ theorem queryImpl_eq_cast (e : s' = s) (f : QueryImpl (challengeSpec oracleSig s
 for every prover output family. -/
 theorem soundness_cast (e : s' = s)
     (V : OracleVerifier ambient s' S (fun p => T (e ▸ p)) inputs (fun p => outputs (e ▸ p)))
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s'))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s'))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) :
     (∀ Out : Transcript oracleSig s → Type,
       letI : MeasurableSpace (S × inputs.Data) := ⊤
       letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-      Interactive.soundness ((V.cast e).classicalModel (Out := Out) (e ▸ oracle))
+      ((V.cast e).classicalModel (Out := Out) (e ▸ oracle)).soundness
         input output (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
     (∀ Out : Transcript oracleSig s' → Type,
       letI : MeasurableSpace (S × inputs.Data) := ⊤
       letI : MeasurableSpace (Outcome oracleSig s' Out
         (fun p => OracleVerifier.Output T outputs (e ▸ p))) := ⊤
-      Interactive.soundness (V.classicalModel (Out := Out) oracle) input
+      (V.classicalModel (Out := Out) oracle).soundness input
         (_root_.cast (by subst e; rfl) output :
         PromiseRelation.Family (Path s') (fun p => OracleVerifier.Output T outputs (e ▸ p)))
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) := by

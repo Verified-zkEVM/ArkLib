@@ -20,11 +20,12 @@ challenge has probability at most its error.
 
 ## The main results
 
-* `Verifier.soundness_of_rbrSoundness` and `OracleVerifier.soundness_of_rbrSoundness` conclude
-  `soundness` from `rbrSoundness`. The error is `⨆ path, ∑ c ∈ challengeNodesOn sig s path, ε c`,
-  where `sig` is `plainSig` for a plain verifier and `oracleSig` for an oracle verifier. A
-  protocol may branch on the prover's messages. The sum therefore runs over the challenge nodes
-  of one shape path, and the bound takes the worst path.
+* `Verifier.soundness_of_rbrSoundness` proves `Verifier.soundness` for plain verifiers.
+  `OracleVerifier.soundness_of_rbrSoundness` proves `OracleVerifier.soundness` for oracle
+  verifiers. The error is `⨆ path, ∑ c ∈ challengeNodesOn sig s path, ε c`, where `sig` is
+  `plainSig` for a plain verifier and `oracleSig` for an oracle verifier. A protocol may
+  branch on the prover's messages. The sum therefore runs over the challenge nodes of one
+  shape path, and the bound takes the worst path.
 * The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
 * The `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness` forms state the same
@@ -884,7 +885,8 @@ theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Mo
 /-- Round-by-round soundness implies soundness for every initial state distribution. The error is
 the supremum, over shape paths, of the sum of the node errors along the path. -/
 theorem Verifier.soundness_of_rbrSoundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {world : StatefulOracle ambient}
+    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T}
+    {world : StatefulOracle unifSpec ambient}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
@@ -902,7 +904,8 @@ theorem Verifier.soundness_of_rbrSoundness {ι : Type} {S : Type} {ambient : Ora
 
 /-- Round-by-round soundness implies soundness with the sum of all node errors. -/
 theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {S : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {world : StatefulOracle ambient}
+    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T}
+    {world : StatefulOracle unifSpec ambient}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
@@ -917,7 +920,8 @@ theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {S : Type} {ambient 
 round-by-round soundness implies soundness with error `k • e`. -/
 theorem Verifier.soundness_of_rbrSoundness_uniform {ι : Type} {S : Type}
     {ambient : OracleSpec ι}
-    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {world : StatefulOracle ambient}
+    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T}
+    {world : StatefulOracle unifSpec ambient}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞} {e : ℝ≥0∞} {k : ℕ}
@@ -1128,7 +1132,7 @@ section OracleVerifier
 variable {ι : Type} {S : Type} {ambient : OracleSpec ι}
   {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
   {outputs : Path s → OracleBundle}
-  {V : OracleVerifier ambient s S T inputs outputs} {world : StatefulOracle ambient}
+  {V : OracleVerifier ambient s S T inputs outputs} {world : StatefulOracle unifSpec ambient}
   {input : PromiseRelation (S × inputs.Data)}
   {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
   {draw : QueryImpl (challengeSpec oracleSig s) ProbComp}

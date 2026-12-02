@@ -7,9 +7,7 @@ module
 
 public import ArkLib.Interactive.Oracle.Verifier
 public import Mathlib.MeasureTheory.MeasurableSpace.Prod
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
-public import VCVio.OracleComp.SimSemantics.StateT.Measure
-public import VCVio.OracleComp.SimSemantics.StateT.StateProjection
+public import VCVio.OracleComp.StatefulOracle.Stages
 
 /-!
 # Adversary models and the classical experiment
@@ -32,10 +30,11 @@ holds of the result. Here each part has its own definition.
 * `Verifier.run` (in `Execution.lean`) is one run. It returns an `Outcome`: the transcript, the
   prover's output and the verdict, where `none` is rejection. The run is a program that still
   makes queries to the ambient oracle and the challenge oracle.
-* `experiment` draws the initial state of a `StatefulOracle` and runs the program as one stage.
-  To sample independent public challenges, use `world.prod (.fresh _)` with the ambient
-  oracle `world`. To share state across several stages, compose them in `StateT` and pass the
-  resulting game to `StatefulOracle.runGame`. The distribution of the result is `𝒟[...]`.
+* `experiment` draws the initial state of a VCVio `StatefulOracle unifSpec spec` and runs the
+  program as one stage, `simulateQ oracle.impl program`. To sample independent public
+  challenges, use `world.prod (.fresh _)` with the ambient oracle `world`. To share state across
+  several stages, compose the stages in `StateT` and pass the resulting game to
+  `StatefulOracle.runGame`. The distribution of the result is `𝒟[...]`.
 * In an adaptive `AdversaryModel`, the adversary chooses the input statement. Soundness and
   knowledge soundness bound events in its joint law with the outcome. `AdversaryModel.ofFamily`
   gives the fixed-statement case. The classical models tag each prover with its input and run
@@ -127,83 +126,32 @@ def OutputJudgement.honest {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelat
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
     J.proverStatement obs = stmt ∧ (P (J.context obs)).rel stmt (J.witness obs stmt h)
 
-/-- An oracle specifies how to initialize its state and answer queries. -/
-structure StatefulOracle {ι : Type} (spec : OracleSpec ι) where
-  /-- The state shared by all queries. -/
-  State : Type
-  /-- The distribution of the initial state. -/
-  init : ProbComp State
-  /-- Answer a query and update the state. -/
-  impl : QueryImpl spec (StateT State ProbComp)
+/-- Run a single adversary stage from a freshly initialized oracle state.
 
-namespace StatefulOracle
-
-variable {ι κ α : Type} {spec : OracleSpec ι}
-
-/-- Lift a stateless query handler to an oracle with unit state. -/
-def ofStateless (impl : QueryImpl spec ProbComp) : StatefulOracle spec where
-  State := PUnit
-  init := pure ⟨⟩
-  impl := impl.liftTarget _
-
-/-- Sample an independent uniform answer to each query. -/
-def fresh (spec : OracleSpec ι) [∀ i, SampleableType (spec.Range i)] : StatefulOracle spec :=
-  ofStateless uniformSampleImpl
-
-/-- Sample a uniform answer on the first query to each key and cache it for later queries. -/
-def cached (spec : OracleSpec ι) [DecidableEq ι] [∀ i, SampleableType (spec.Range i)] :
-    StatefulOracle spec where
-  State := spec.QueryCache
-  init := pure ∅
-  impl := spec.randomOracle
-
-/-- Run two independent oracles side by side, routing each query to its summand. -/
-def prod {other : OracleSpec κ} (a : StatefulOracle spec) (b : StatefulOracle other) :
-    StatefulOracle (spec + other) where
-  State := a.State × b.State
-  init := do return (← a.init, ← b.init)
-  impl := a.impl.parallelStateT b.impl
-
-/-- Run one adversary stage from the current oracle state. -/
-def runStage (oracle : StatefulOracle spec) (program : OracleComp spec α) :
-    StateT oracle.State ProbComp α :=
-  simulateQ oracle.impl program
-
-/-- Draw the initial state once and return the result of the game. -/
-def runGame (oracle : StatefulOracle spec) (game : StateT oracle.State ProbComp α) : ProbComp α :=
-  do game.run' (← oracle.init)
-
-/-- Interpret a stage's queries in another interface and retain that oracle's state. -/
-def route {other : OracleSpec κ} (oracle : StatefulOracle spec)
-    (routing : QueryImpl other (OracleComp spec)) :
-    StatefulOracle other where
-  State := oracle.State
-  init := oracle.init
-  impl := ⟨fun q => oracle.runStage (routing q)⟩
-
-/-- Routing queries before running a stage gives the same result and state as the routed oracle. -/
-theorem runStage_simulateQ {other : OracleSpec κ} (oracle : StatefulOracle spec)
-    (routing : QueryImpl other (OracleComp spec)) (program : OracleComp other α) :
-    oracle.runStage (simulateQ routing program) = (oracle.route routing).runStage program :=
-  QueryImpl.simulateQ_simulateQ_eq_of_apply (fun _ => rfl) program
-
-end StatefulOracle
-
-/-- Run a single adversary stage from a freshly initialized oracle state. -/
-def experiment {ι α : Type} {spec : OracleSpec ι} (oracle : StatefulOracle spec)
+The program queries only the interface `spec` that the oracle exposes. The oracle draws its
+initial state and its answers with uniform coins (`unifSpec`). VCVio's
+`StatefulOracle.experiment` also lets the program query those coins; `experiment_eq_liftComp`
+relates the two. -/
+def experiment {ι α : Type} {spec : OracleSpec ι} (oracle : StatefulOracle unifSpec spec)
     (program : OracleComp spec α) : ProbComp α :=
-  oracle.runGame (oracle.runStage program)
+  oracle.runGame (simulateQ oracle.impl program)
+
+/-- The single-interface experiment is VCVio's experiment of the program lifted past the coins. -/
+theorem experiment_eq_liftComp {ι α : Type} {spec : OracleSpec ι}
+    (oracle : StatefulOracle unifSpec spec) (program : OracleComp spec α) :
+    experiment oracle program = oracle.experiment (liftComp program (unifSpec + spec)) :=
+  (StatefulOracle.experiment_liftComp oracle program).symm
 
 /-- Running a mapped program in the experiment maps the experiment's result. -/
-theorem experiment_map {ι α β : Type} {spec : OracleSpec ι} (oracle : StatefulOracle spec)
-    (f : α → β) (program : OracleComp spec α) :
+theorem experiment_map {ι α β : Type} {spec : OracleSpec ι}
+    (oracle : StatefulOracle unifSpec spec) (f : α → β) (program : OracleComp spec α) :
     experiment oracle (f <$> program) = f <$> experiment oracle program := by
-  simp only [experiment, StatefulOracle.runGame, StatefulOracle.runStage, simulateQ_map,
-    StateT.run'_eq, StateT.run_map, Functor.map_map, _root_.map_bind]
+  simp only [experiment, StatefulOracle.runGame, simulateQ_map, StateT.run'_eq, StateT.run_map,
+    Functor.map_map, _root_.map_bind]
 
 /-- The experiment's possible results are possible results of the program. -/
 theorem support_experiment_subset {ι α : Type} {spec : OracleSpec ι}
-    (oracle : StatefulOracle spec) (program : OracleComp spec α) :
+    (oracle : StatefulOracle unifSpec spec) (program : OracleComp spec α) :
     support (experiment oracle program) ⊆ support program := by
   intro x hx
   simp only [experiment, StatefulOracle.runGame, mem_support_bind_iff] at hx
@@ -212,24 +160,15 @@ theorem support_experiment_subset {ι α : Type} {spec : OracleSpec ι}
 
 /-- A product with a stateless handler can discard its unit state at every query. -/
 theorem experiment_prod_ofStateless {ι κ α : Type} {spec : OracleSpec ι} {other : OracleSpec κ}
-    (world : StatefulOracle spec) (answers : QueryImpl other ProbComp)
+    (world : StatefulOracle unifSpec spec) (answers : QueryImpl other ProbComp)
     (program : OracleComp (spec + other) α) :
     experiment (world.prod (.ofStateless answers)) program =
       world.init >>= fun state =>
         (simulateQ (QueryImpl.addLift world.impl answers :
           QueryImpl _ (StateT world.State ProbComp))
-          program).run' state := by
-  simp only [experiment, StatefulOracle.runGame, StatefulOracle.runStage, StatefulOracle.prod,
-    StatefulOracle.ofStateless, bind_assoc]
-  apply bind_congr
-  intro state
-  simp only [LawfulMonad.pure_bind]
-  apply run'_simulateQ_eq_of_query_map_eq _ _ Prod.fst _ program (state, PUnit.unit)
-  rintro (q | q) ⟨s, u⟩
-  · simp only [OracleSpec.add_apply_inl, QueryImpl.parallelStateT_apply, StateT.run_mk,
-      Functor.map_map, QueryImpl.addLift_def, QueryImpl.liftTarget_self, QueryImpl.add_apply_inl]
-    exact LawfulFunctor.id_map _
-  · simp [QueryImpl.parallelStateT, QueryImpl.addLift_def, QueryImpl.liftTarget, Functor.map_map]
+          program).run' state :=
+  (StatefulOracle.experiment_liftComp _ program).symm.trans
+    (StatefulOracle.experiment_prod_ofStateless world answers program)
 
 /-- Specialize `uniformSampleImpl` to protocol challenges. `StatefulOracle.fresh` uses the same
 uniform handler. -/
@@ -248,7 +187,7 @@ noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
     (V : Verifier ambient s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s)) :
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s)) :
     AdversaryModel S (Outcome plainSig s Out T) :=
   .ofFamily (fun _ => Prover plainSig ambient s Out)
     (fun stmt adv => 𝒟[experiment oracle (V.run stmt adv)])
@@ -267,7 +206,7 @@ noncomputable def OracleVerifier.classicalModel {ι : Type}
     [MeasurableSpace (S × inputs.Data)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s)) :
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s)) :
     AdversaryModel (S × inputs.Data)
       (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) :=
   .ofFamily (fun _ => Prover oracleSig ambient s Out)

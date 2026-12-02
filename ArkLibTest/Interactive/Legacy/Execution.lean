@@ -187,14 +187,14 @@ example (stmt : Nat) :
 
 /-- The distributional correspondence, for any stateful shared oracle and challenge
 implementation, and the output measures in any measurable structure. -/
-example (world : StatefulOracle counterSpec)
+example (world : StatefulOracle unifSpec counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
     experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
         (finalize <$> (embedReduction mixedReduction).runOutcome stmt ()) =ᵈ
       experiment (world.prod (.ofStateless chImpl)) (mixedReduction.run stmt ()).run :=
   experiment_finalize_runOutcome_evalDistEq world chImpl mixedReduction stmt ()
 
-example [MeasurableSpace (LegacyResult mixed Nat Nat)] (world : StatefulOracle counterSpec)
+example [MeasurableSpace (LegacyResult mixed Nat Nat)] (world : StatefulOracle unifSpec counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
     𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
         (finalize <$> (embedReduction mixedReduction).runOutcome stmt ())] =

@@ -47,7 +47,7 @@ noncomputable def model : AdversaryModel Bool Bool where
   mass_le_one _ := by simp
 
 example :
-    completeness trueBit (trueBit.const Unit) judgement (fun b _ => Measure.dirac b)
+    AdversaryModel.completeness trueBit (trueBit.const Unit) judgement (fun b _ => Measure.dirac b)
       (by intros; simp) 0 := by
   constructor
   · exact MeasurableSet.of_discrete
@@ -62,7 +62,7 @@ example : ¬ ∀ b, trueBit.Witness b → ((2 : ℝ≥0∞) • Measure.dirac b)
   have hmass := h true ()
   norm_num [smul_apply] at hmass
 
-example : soundness model trueBit (trueBit.const Unit) (fun _ => ()) some 0 := by
+example : model.soundness trueBit (trueBit.const Unit) (fun _ => ()) some 0 := by
   intro b
   cases b <;> simp [model, PromiseRelation.language, Relation.language, trueBit]
 
@@ -82,7 +82,7 @@ noncomputable def extraction : ExtractionInterface model (trueBit.Witness) where
   experiment _ b := Measure.dirac ⟨b, b, some ()⟩
   cost _ _ := 0
 
-example : knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement extraction () 0 := by
+example : model.knowledgeSoundnessWith trueBit (trueBit.const Unit) judgement extraction () 0 := by
   intro b
   constructor
   · simp [extraction, model, ExtractionInterface.observation]
@@ -97,7 +97,7 @@ noncomputable def failedExtraction : ExtractionInterface model (trueBit.Witness)
   cost _ _ := 0
 
 example :
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement failedExtraction ()
+    ¬ model.knowledgeSoundnessWith trueBit (trueBit.const Unit) judgement failedExtraction ()
       0 := by
   intro h
   have bad := (h true).2.2
@@ -110,7 +110,7 @@ noncomputable def deletedExtraction : ExtractionInterface model (trueBit.Witness
   cost _ _ := 0
 
 example :
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement deletedExtraction ()
+    ¬ model.knowledgeSoundnessWith trueBit (trueBit.const Unit) judgement deletedExtraction ()
       0 := by
   intro h
   have bad := congrArg (fun μ : Measure (Bool × Bool) => μ Set.univ) (h true).1
@@ -123,7 +123,7 @@ example :
       { Ext := Unit
         experiment := fun _ b => Measure.dirac ⟨!b, b, some ()⟩
         cost := fun _ _ => 0 }
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement I () 0 := by
+    ¬ model.knowledgeSoundnessWith trueBit (trueBit.const Unit) judgement I () 0 := by
   dsimp only
   intro h
   have bad := congrArg (fun μ : Measure (Bool × Bool) => μ {z | z.1 = true}) (h true).1
@@ -302,19 +302,20 @@ def tick : QueryImpl counter (StateT Nat ProbComp) where
     pure n
 
 /-- The counter starts at zero and the challenge handler draws an independent coin. -/
-def coinOracle : StatefulOracle (counter + challengeSpec plainSig coin) :=
+def coinOracle : StatefulOracle unifSpec (counter + challengeSpec plainSig coin) :=
   (StatefulOracle.mk _ (pure 0) tick).prod (.ofStateless draw)
 
 /-- Both interfaces increment one counter. A query to the second interface returns the
 number of queries that preceded it. -/
-private def sharedCounter : StatefulOracle (counter + counter) :=
+private def sharedCounter : StatefulOracle unifSpec (counter + counter) :=
   ⟨Nat, pure 0, tick + tick⟩
 
 -- The second stage sees the update made by the first stage and the intervening game step.
 example : sharedCounter.runGame (do
-    let _ ← sharedCounter.runStage (liftM ((counter + counter).query (.inl ())))
+    let _ ← simulateQ sharedCounter.impl (liftM ((counter + counter).query (.inl ())))
     modify (fun (n : Nat) => n + 2)
-    sharedCounter.runStage (liftM ((counter + counter).query (.inr ())))) = pure (3 : Nat) := rfl
+    simulateQ sharedCounter.impl (liftM ((counter + counter).query (.inr ())))) =
+      pure (3 : Nat) := rfl
 
 /-- Reads the counter, then accepts a true statement or a true challenge with that reading. -/
 def coinVerifier : Verifier counter coin Bool (fun _ => Nat) where
@@ -389,9 +390,9 @@ noncomputable def randomStatementModel : AdversaryModel Bool Bool where
 
 /-- The verifier accepts a false statement on half of the runs. -/
 example (ε : ℝ≥0∞) :
-    soundness randomStatementModel trueBit (trueBit.const Unit) (fun _ => ()) some ε ↔
+    randomStatementModel.soundness trueBit (trueBit.const Unit) (fun _ => ()) some ε ↔
       1 / 2 ≤ ε := by
-  simp only [soundness, randomStatementModel, forall_const]
+  simp only [AdversaryModel.soundness, randomStatementModel, forall_const]
   rw [Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete, ← uniform_singleton false]
   refine Iff.of_eq (congrArg (fun event : Set Bool => 𝒟[($ᵗ Bool : ProbComp Bool)] event ≤ ε) ?_)
   ext b
@@ -406,10 +407,10 @@ noncomputable def randomStatementExtraction :
 
 /-- The extractor fails precisely on the half of the runs with a false statement. -/
 example (ε : ℝ≥0∞) :
-    knowledgeSoundnessWith randomStatementModel trueBit (trueBit.const Unit) judgement
+    randomStatementModel.knowledgeSoundnessWith trueBit (trueBit.const Unit) judgement
       randomStatementExtraction () ε ↔ 1 / 2 ≤ ε := by
-  simp only [knowledgeSoundnessWith, randomStatementModel, randomStatementExtraction, forall_const,
-    zero_le, true_and]
+  simp only [AdversaryModel.knowledgeSoundnessWith, randomStatementModel, randomStatementExtraction,
+    forall_const, zero_le, true_and]
   rw [Measure.map_map ExtractionInterface.measurable_observation Measurable.of_discrete]
   simp only [Function.comp_def, ExtractionInterface.observation, eq_self, true_and]
   rw [Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete, ← uniform_singleton false]
@@ -813,22 +814,22 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness)
   exact hbad _ hn hacc
 
 /-- The logged extractor certifies classical knowledge soundness with zero error. -/
-example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
+example : coinModel.knowledgeSoundnessWith coinInput anyOutput coinJudgement
     (classicalStraightLine (coinInput.Witness) coinVerifier coinOracle
       (fun _ n => n)) coinLoggedExtractor 0 := by
   unfold coinModel Verifier.classicalModel classicalStraightLine
-  rw [knowledgeSoundnessWith_ofFamily_iff]
+  rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
   exact ⟨classicalStraightLine_marginal _ _ _ _ _ _ _, le_refl _, fun _ =>
     (bad_eq_zero coinLoggedExtractor
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
-example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
+example : coinModel.knowledgeSoundnessWith coinInput anyOutput coinJudgement
     (classicalTranscriptOnly (coinInput.Witness) coinVerifier coinOracle
       (fun _ n => n)) coinTranscriptExtractor 0 := by
   unfold coinModel Verifier.classicalModel classicalTranscriptOnly
-  rw [knowledgeSoundnessWith_ofFamily_iff]
+  rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
   intro stmt adv
   exact ⟨classicalTranscriptOnly_marginal _ _ _ _ _ _ _, le_refl _, fun _ =>
     (bad_eq_zero coinTranscriptExtractor.withLogs
@@ -865,8 +866,8 @@ run_cmd do
 end Interactive.SecurityTests
 
 run_cmd do
-  for decl in [``Interactive.completeness, ``Interactive.soundness,
-      ``Interactive.knowledgeSoundnessWith, ``Interactive.classicalStraightLine,
+  for decl in [``Interactive.AdversaryModel.completeness, ``Interactive.AdversaryModel.soundness,
+      ``Interactive.AdversaryModel.knowledgeSoundnessWith, ``Interactive.classicalStraightLine,
       ``Interactive.classicalTranscriptOnly, ``Interactive.Verifier.runWithLog_fst,
       ``Interactive.OracleVerifier.classicalStraightLine, ``Interactive.rbrSoundness,
       ``Interactive.rbrKnowledgeSoundness, ``Interactive.Verifier.verdict_mem_support_run,

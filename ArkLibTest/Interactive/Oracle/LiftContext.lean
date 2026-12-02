@@ -171,7 +171,7 @@ abbrev Output : Path protocol → Type :=
 
 /-- The inner verifier never accepts an input whose oracle answers `false` at `true`. -/
 theorem innerVerifier_soundness
-    (oracle : StatefulOracle (noAmbient + challengeSpec oracleSig protocol)) :
+    (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleSig protocol)) :
     innerVerifier.soundness oracle innerInput outputRelation 0 := by
   rw [OracleVerifier.soundness_iff_soundnessUsing]
   intro Out stmt _ hlang prover
@@ -200,7 +200,7 @@ theorem lens_isSound :
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
 theorem outerVerifier_soundness
-    (oracle : StatefulOracle (noAmbient + challengeSpec oracleSig protocol)) :
+    (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleSig protocol)) :
     outerVerifier.soundness oracle outerInput outputRelation 0 :=
   OracleVerifier.liftContext_soundness lens innerVerifier oracle lens_isSound
     (innerVerifier_soundness oracle)

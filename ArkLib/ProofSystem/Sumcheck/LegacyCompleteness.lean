@@ -32,7 +32,7 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle ambient)
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Perfect completeness of the embedded legacy honest Sumcheck prover against the
 interaction-layer Sumcheck verifier, with uniformly sampled challenges. -/
@@ -41,7 +41,7 @@ theorem legacyProver_perfectCompleteness :
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
         Unit) (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
           i))) := ⊤
-    completeness (legacyRel (Spec.relationRound R n deg D 0))
+    AdversaryModel.completeness (legacyRel (Spec.relationRound R n deg D 0))
       ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
       (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
       (fun x w => 𝒟[experiment

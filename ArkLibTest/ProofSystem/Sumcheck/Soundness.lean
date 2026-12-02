@@ -46,7 +46,7 @@ theorem soundnessEvent_eq {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D
 section Rejection
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] {deg : ℕ} {d : ℕ}
-  (D : Fin d ↪ R) {ι : Type} (amb : OracleSpec ι) (world : StatefulOracle amb)
+  (D : Fin d ↪ R) {ι : Type} (amb : OracleSpec ι) (world : StatefulOracle unifSpec amb)
 
 omit [SampleableType R] in
 /-- A committed message whose sum over the domain misses the target is rejected with probability
@@ -98,7 +98,7 @@ theorem oneRound_soundness {Out : Transcript oracleSig (protocol R deg 1) → Ty
       (fun _ => Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
   let : MeasurableSpace (Spec.StatementRound R 1 0 × ∀ i, Spec.OracleStatement R 1 deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy R deg 1 D amb ⟨_, init, impl⟩ Out
-  rw [Interactive.OracleVerifier.classicalModel, soundness_ofFamily_iff] at hs
+  rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
   have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse) P
   rw [Nat.cast_one, one_mul] at h
   rw [← soundnessEvent_eq]

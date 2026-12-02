@@ -26,14 +26,15 @@ transcript.
 
 1. Rewrite the composed run as the boundary run (`Reduction.appendBoundaryRun`), which takes the
    prefix decision right after the prefix interaction. This is the hypothesis `hreorder`.
-2. Split the boundary run into two stages (`experiment_bind`). The oracle routes the first
+2. Split the boundary run into two stages (`simulateQ_bind`). The oracle routes the first
    stage's challenge queries to the prefix nodes of the appended protocol
-   (`runStage_prefixQueries`). The honest event for this stage has probability at least `1 - ε₁`.
+   (`simulateQ_simulateQ_prefixQueries`). The honest event for this stage has probability at
+   least `1 - ε₁`.
 3. The second stage runs `R₂ p` from the ambient state that the prefix left
-   (`runStage_suffixQueries`). The challenge handler has unit state, so each `R₂ p` must be
-   complete from every ambient start state. The hypothesis `hglue` says that the witness that
-   `R₂ p`'s completeness talks about is the one the prefix prover handed over. The suffix's honest
-   event then has probability at least `1 - ε₂`, and it is the composed honest event
+   (`simulateQ_simulateQ_suffixQueries`). The challenge handler has unit state, so each `R₂ p`
+   must be complete from every ambient start state. The hypothesis `hglue` says that the witness
+   that `R₂ p`'s completeness talks about is the one the prefix prover handed over. The suffix's
+   honest event then has probability at least `1 - ε₂`, and it is the composed honest event
    (`splitJudgement_honest_append`).
 4. Both halves succeed with probability at least `(1 - ε₁) (1 - ε₂)`, which is at least
    `1 - (ε₁ + ε₂)` (`ENNReal.one_sub_add_le_mul`).
@@ -318,7 +319,7 @@ Two hypotheses connect the halves.
 theorem Reduction.append_completeness
     (R₁ : Reduction ambient s₁ S W T (fun tr => (t : T tr.path) × W₂ tr.path t))
     (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (T p) (W₂ p) (U p) (Out p))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (mid : PromiseRelation.Family (Path s₁) T)
     (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
@@ -351,8 +352,8 @@ theorem Reduction.append_completeness
   change 1 - (ε₁ + ε₂) ≤ 𝒟[experiment (world.prod (.ofStateless challenges))
     ((R₁.append R₂).runOutcome stmt (witness stmt w))] _
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
-    Reduction.appendBoundaryRun, experiment, experiment_bind, StatefulOracle.runGame_bind,
-    runStage_prefixQueries]
+    Reduction.appendBoundaryRun, experiment, simulateQ_bind, runGame_bind,
+    simulateQ_simulateQ_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
       (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
@@ -361,7 +362,7 @@ theorem Reduction.append_completeness
     change 1 - ε₁ ≤ 𝒟[experiment (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
       (R₁.runOutcome stmt (witness stmt w))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete,
-      StatefulOracle.experiment_eq_map_runStage, prEvent_map] at h
+      experiment_eq_map_run, prEvent_map] at h
     exact h
   · rintro ⟨⟨tr₁, ⟨t, w'⟩, verdict⟩, state⟩ hb
     change ∃ t' : T (Transcript.path tr₁), ∃ hv : verdict = some t', t = t' ∧
@@ -369,8 +370,9 @@ theorem Reduction.append_completeness
     obtain ⟨t', rfl, rfl, hr⟩ := hb
     have hw := hglue tr₁ t w' hr
     dsimp only
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixQueries]
-    erw [StatefulOracle.runStage_prod_ofStateless, Verifier.onAccept_run_some]
+    rw [LawfulMonad.bind_pure_comp, simulateQ_map, StateT.run'_map', prEvent_map,
+      simulateQ_simulateQ_suffixQueries]
+    erw [run'_simulateQ_prod_ofStateless, Verifier.onAccept_run_some]
     have h := (h₂ (Transcript.path tr₁) state.1).2 t _ hr
     let : MeasurableSpace (Outcome plainSig (s₂ (Transcript.path tr₁)) (Out _) (U _)) := ⊤
     change 1 - ε₂ ≤ 𝒟[experiment
@@ -386,7 +388,7 @@ theorem Reduction.append_completeness
 theorem Reduction.append_completeness_of_pure
     (R₁ : Reduction ambient s₁ S W T (fun tr => (t : T tr.path) × W₂ tr.path t))
     (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (T p) (W₂ p) (U p) (Out p))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (mid : PromiseRelation.Family (Path s₁) T)
     (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
@@ -457,7 +459,7 @@ a perfectly complete one, under the same glue and decision-order hypotheses as
 theorem Reduction.append_perfectCompleteness
     (R₁ : Reduction ambient s₁ S W T (fun tr => (t : T tr.path) × W₂ tr.path t))
     (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (T p) (W₂ p) (U p) (Out p))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (mid : PromiseRelation.Family (Path s₁) T)
     (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
@@ -656,7 +658,7 @@ theorem OracleReduction.append_completeness
     (R₂ : (p : Path s₁) →
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun p => (R₂ p).verifier)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleSig (s₁.append s₂)) ProbComp)
     (input : PromiseRelation (S × inputs.Data))
     (mid : PromiseRelation.Family (Path s₁) (OracleVerifier.Output T middle))
@@ -697,8 +699,8 @@ theorem OracleReduction.append_completeness
   change 1 - (ε₁ + ε₂) ≤ 𝒟[experiment (world.prod (.ofStateless challenges))
     ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w))] _
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
-    OracleReduction.appendBoundaryRun, experiment, experiment_bind, StatefulOracle.runGame_bind,
-    runStage_prefixQueries]
+    OracleReduction.appendBoundaryRun, experiment, simulateQ_bind, runGame_bind,
+    simulateQ_simulateQ_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
       (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
@@ -709,7 +711,7 @@ theorem OracleReduction.append_completeness
     change 1 - ε₁ ≤ 𝒟[experiment (world.prod (.ofStateless ⟨prefixDraw oracleSig s₁ s₂ challenges⟩))
       (R₁.runOutcome stmt.1 stmt.2 (witness stmt w))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete,
-      StatefulOracle.experiment_eq_map_runStage, prEvent_map] at h
+      experiment_eq_map_run, prEvent_map] at h
     exact h
   · rintro ⟨⟨tr₁, ⟨c, w'⟩, verdict⟩, state⟩ hb
     change ∃ c' : OracleVerifier.Output T middle (Transcript.path tr₁), ∃ hv : verdict = some c',
@@ -718,8 +720,9 @@ theorem OracleReduction.append_completeness
     obtain ⟨c', rfl, rfl, hr⟩ := hb
     have hw := hglue tr₁ c w' hr
     dsimp only
-    rw [StatefulOracle.runStage_bind_pure, prEvent_map, runStage_suffixQueries]
-    erw [StatefulOracle.runStage_prod_ofStateless, OracleVerifier.runOnAccept_some]
+    rw [LawfulMonad.bind_pure_comp, simulateQ_map, StateT.run'_map', prEvent_map,
+      simulateQ_simulateQ_suffixQueries]
+    erw [run'_simulateQ_prod_ofStateless, OracleVerifier.runOnAccept_some]
     have h := (h₂ (Transcript.path tr₁) state.1).2 c _ hr
     let : MeasurableSpace (Outcome oracleSig (s₂ (Transcript.path tr₁)) (Out _)
       (OracleVerifier.Output (U _) (outputs _))) := ⊤
@@ -740,7 +743,7 @@ theorem OracleReduction.append_completeness_of_pure
     (R₂ : (p : Path s₁) →
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun p => (R₂ p).verifier)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleSig (s₁.append s₂)) ProbComp)
     (input : PromiseRelation (S × inputs.Data))
     (mid : PromiseRelation.Family (Path s₁) (OracleVerifier.Output T middle))
@@ -830,7 +833,7 @@ theorem OracleReduction.append_perfectCompleteness
     (R₂ : (p : Path s₁) →
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun p => (R₂ p).verifier)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleSig (s₁.append s₂)) ProbComp)
     (input : PromiseRelation (S × inputs.Data))
     (mid : PromiseRelation.Family (Path s₁) (OracleVerifier.Output T middle))

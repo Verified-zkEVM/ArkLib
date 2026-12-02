@@ -32,8 +32,8 @@ variable {ι : Type} (ambient : OracleSpec ι) {σ : Type} (init : ProbComp σ)
 /-- Three rounds of degree two over `ZMod 5` with uniform challenges. -/
 example :
     letI : MeasurableSpace (HonestOutcome F 2 3) := ⊤
-    completeness (roundRelation F 2 3 D₂ 0) ((roundRelation F 2 3 D₂ (Fin.last 3)).const _)
-      (judgement F 2 3 D₂)
+    AdversaryModel.completeness (roundRelation F 2 3 D₂ 0)
+      ((roundRelation F 2 3 D₂ (Fin.last 3)).const _) (judgement F 2 3 D₂)
       (fun x _ => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3)))
         ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2))])

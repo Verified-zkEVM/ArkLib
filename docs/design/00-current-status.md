@@ -91,7 +91,7 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | Probabilistic responders and wired machines | available | reuse `ProbResponder`, oracle strategies, and machine runs |
 | Strict oracle-PPT certificates | available | reuse ranked resources and `HandlerCertificate` |
 | Shared-ROM Merkle extraction | available | adapt the primitive theorem; do not restate its game in ArkLib |
-| Runner-produced resumable execution artifact | available | `OracleRuntime`, `RunResult`, `run`, `resume`, `GeneratedBy` in `VCVio.OracleComp.Runtime`; used by `executeWithRuntime` |
+| Runner-produced resumable execution artifact | available | `StatefulOracle`, `StatefulOracle.RunResult`, `run`, `resume`, `GeneratedBy` in `VCVio.OracleComp.StatefulOracle.Basic`; used by `executeWithRuntime` |
 | Certified query-trace transducer specialization | **missing** | waits on the generic PolyFun transducer |
 | General conditioning/dynamic-programming facade | not needed so far | the interaction-layer state-restoration proofs use the cached `randomOracle`, `IsTotalQueryBound` and its cost-distribution lemmas directly; add a facade only for a client that needs it |
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
@@ -229,7 +229,7 @@ memory and effects. The uniform bounds (`Verifier.append_soundness`,
 `OracleVerifier.append_soundness_ae`) are `ε₁ + δ + ε₂`: `ε₁` bounds reaching a good boundary,
 `δ` bounds reaching an inadmissible one, and `ε₂` bounds the resumed run from almost every other
 boundary. The weighted bounds integrate the suffix error over the actual boundary distribution.
-The runtime results transport a bound on the resumed success to a persistent `OracleRuntime`.
+The runtime results transport a bound on the resumed success to a persistent `StatefulOracle`.
 These bounds concern unconditioned successful-output mass; they need neither losslessness nor
 commuting effects.
 

@@ -120,7 +120,7 @@ theorem intervalVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R
 
 /-- The actual suffix run is sound with error `count * (deg / |R|)`, at every start. -/
 theorem intervalVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient)
+    {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n D ambient start count finish.le).soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
@@ -134,7 +134,7 @@ theorem intervalVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
 
 /-- A list domain keeps repetitions in the interaction-layer suffix verifier. -/
 theorem intervalVerifier_soundness_list [IsDomain R] [Fintype R] [SampleableType R]
-    (domain : List R) {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient)
+    (domain : List R) {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n domain.get ambient start count finish.le).soundness (world.prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
@@ -145,7 +145,8 @@ theorem intervalVerifier_soundness_list [IsDomain R] [Fintype R] [SampleableType
 
 /-- The injective-domain form is a specialization of interaction-layer indexed suffix soundness. -/
 theorem intervalVerifier_soundness_injective [IsDomain R] [Fintype R] [SampleableType R]
-    (embedding : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle ambient)
+    (embedding : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
+    (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n (⇑embedding) ambient start count finish.le).soundness (world.prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) count)))

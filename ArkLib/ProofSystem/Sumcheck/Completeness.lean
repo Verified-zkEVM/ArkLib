@@ -180,10 +180,10 @@ For every joint oracle, the verifier accepts an honest prover on an input in the
 relation with probability one. The accepted statement equals the prover's output statement
 and lies in the final relation. -/
 theorem perfectCompleteness
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg n))) :
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    completeness (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
-      (judgement R deg n D)
+    AdversaryModel.completeness (roundRelation R deg n D 0)
+      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
       (fun x _ => 𝒟[experiment oracle
         ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))])
       (fun _ _ => evalDist_apply_univ_le_one _) 0 := by
@@ -204,10 +204,10 @@ theorem perfectCompleteness
   exact congrArg some (Prod.ext rfl hout.symm)
 
 /-- Perfect completeness of the interaction-layer Sumcheck with uniformly sampled challenges. -/
-theorem perfectCompleteness_uniform (world : StatefulOracle ambient) :
+theorem perfectCompleteness_uniform (world : StatefulOracle unifSpec ambient) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    completeness (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
-      (judgement R deg n D)
+    AdversaryModel.completeness (roundRelation R deg n D 0)
+      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
       (fun x _ => 𝒟[experiment
         (world.prod (@StatefulOracle.fresh _ _ (challengeSampleable R deg n)))
         ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))])

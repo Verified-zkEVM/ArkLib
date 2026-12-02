@@ -28,7 +28,7 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle ambient)
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Knowledge soundness of the compatibility `verifier`, with the error of the legacy Sumcheck:
 `deg / |R|` for each challenge. -/
@@ -39,8 +39,9 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
           i))) := ⊤
     letI : MeasurableSpace Unit := ⊤
     letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
-    knowledgeSoundness ((verifier R deg n D ambient).classicalModel
-      (world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n)))))
+    ((verifier R deg n D ambient).classicalModel
+      (world.prod
+        (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n))))).knowledgeSoundness
       (legacyRel (Spec.relationRound R n deg D 0))
       ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
       (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))

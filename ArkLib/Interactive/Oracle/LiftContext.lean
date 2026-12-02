@@ -355,7 +355,7 @@ theorem liftContext_soundness
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     {inputO : PromiseRelation (OuterIn × inputsO.Data)}
     {inputI : PromiseRelation (InnerIn × inputsI.Data)}
     {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}
@@ -388,7 +388,7 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     (witLens : WitnessLens oracleSig s lens.toStatementLens.proj OuterWit InnerWit OuterO InnerO)
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
     (prover : (stmt : InnerIn × inputsI.Data) → InnerWit stmt → Prover oracleSig ambient s InnerO)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     {inputO : PromiseRelation (OuterIn × inputsO.Data)}
     {inputI : PromiseRelation (InnerIn × inputsI.Data)}
     {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}
@@ -408,14 +408,14 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
       (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest V.Compatible)
     (h : letI : MeasurableSpace (Outcome oracleSig s InnerO
           (OracleVerifier.Output InnerOut outputsI)) := ⊤
-      Interactive.completeness inputI outputI
+      AdversaryModel.completeness inputI outputI
         (OutputJudgement.ofOutcome outputI readStatementI readWitnessI)
         (fun x w => 𝒟[experiment oracle
           (V.run x.1 x.2 (prover x (witnessI x w)))])
         (fun _ _ => evalDist_apply_univ_le_one _) ε) :
     letI : MeasurableSpace (Outcome oracleSig s OuterO
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
-    Interactive.completeness inputO outputO
+    AdversaryModel.completeness inputO outputO
       (OutputJudgement.ofOutcome outputO readStatementO readWitnessO)
       (fun x w => 𝒟[experiment oracle ((V.liftContext lens).run x.1 x.2
         (Prover.liftContext lens.toStatementLens.proj witLens prover x (witnessO x w)))])
