@@ -143,7 +143,8 @@ noncomputable def foldVerifier
           target :=
             sumcheckStatement.target +
             γᵢ * yᵢ₀ +
-            ∑ j : Fin num_queries, γᵢ ^ (j.1 + 1) * gMapShiftpoints.get j
+            ∑ j : Fin num_queries, γᵢ ^ (j.1 + 2) * gMapShiftpoints.get j
+            --                          ^^^^^^^^ `γᵢ` from the previous summand holds `^1`
           weightPolynomial :=
             ⟨
               w_hat',
