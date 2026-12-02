@@ -22,8 +22,8 @@ challenges.
 * **`ExtractionInterface`** defines extraction for an adaptive adversary model. Knowledge
   soundness chooses one extractor from `Ext` before quantifying over adversaries. For each
   adversary, `experiment` gives the joint law of its chosen statement, the run's outcome, and
-  the extractor's optional witness for that statement. The field `cost` gives the expected
-  number of times the extractor reruns the adversary.
+  the extractor's optional witness for that statement. The field `cost` is the cost of running
+  an extractor against an adversary; the interface decides what it counts.
 * **`ExtractionInterface.ofFamily`** takes a fixed-statement experiment and tags its results
   with the adversary's statement.
 * **`Extractor.StraightLine`** is a classical straight-line extractor. After an accepting run it
@@ -60,7 +60,14 @@ structure ExtractionInterface {S Obs : Type} [MeasurableSpace S] [MeasurableSpac
   Ext : Type w
   /-- The joint law of the chosen statement, the outcome, and the extraction result. -/
   experiment : Ext → M.Adv → Measure (Σ stmt, Obs × Option (Witness stmt))
-  /-- The expected number of times the extractor reruns the adversary. -/
+  /-- The cost of running an extractor against an adversary. What the cost counts depends on the
+  interface: for example, the expected number of times the extractor reruns the adversary, the
+  expected number of oracle queries the extractor makes, or the expected number of instructions
+  its program executes. `AdversaryModel.knowledgeSoundnessWith` bounds this cost by a budget.
+
+  Nothing in the structure relates `cost` to `experiment`. A bound on `cost` therefore constrains
+  the extractor only when the interface defines `cost` from the extractor's program, for example
+  through a cost model on its oracle queries. -/
   cost : Ext → M.Adv → ℝ≥0∞
 
 namespace ExtractionInterface
