@@ -15,21 +15,18 @@ public import VCVio.OracleComp.StatefulOracle.Basic
 /-!
 # Composition soundness
 
-This file cites no paper for this statement. Informally: run `V₁` and then `V₂` on its output
-statement. Suppose `V₁` is sound from `L_in` to `L_mid` with error `ε₁`, and `V₂` is sound from
-`L_mid` to `L_out` with error `ε₂`. Then the composed verifier is sound from `L_in` to `L_out`
-with error `ε₁ + ε₂`. A false input reaches either a true intermediate statement, with
-probability at most `ε₁`, or a false one. From a false one, `V₂` accepts a true output with
-probability at most `ε₂`.
+The composed verifier runs `V₁` from `L_in` to `L_mid` and feeds its accepted output to `V₂`,
+which runs from `L_mid` to `L_out`. On a false input, `ε₁` bounds the chance that `V₁` accepts
+a true intermediate statement. From an admissible false intermediate statement, `ε₂` bounds
+the chance that `V₂` accepts a true output, uniformly in the state left by the prefix.
 
 In a classical experiment the slots are coins, world, then challenges. The verifier's embedding
 sends its queries to the world.
 
 ## The main result
 
-`Verifier.append_soundness_of_soundness` states this for `V₁.append V₂`
-(`ArkLib/Interactive/Composition.lean`), with error `ε₁ + δ + ε₂`. It has two premises beyond
-the paper's:
+`Verifier.append_soundness_of_soundness` bounds `V₁.append V₂` by `ε₁ + δ + ε₂` with two
+additional conditions.
 
 * **`δ`** bounds the probability that `V₁` accepts an intermediate statement outside the
   promise of `middle`, where `V₂`'s soundness says nothing. `δ = 0` when every statement `V₁`
@@ -165,9 +162,10 @@ theorem run_appendFlat_soundness_weighted_ae
     (by simpa only [bind_assoc, LawfulMonad.pure_bind, prEvent_norm] using hsuffix)
   simpa only [bind_assoc, LawfulMonad.pure_bind, prEvent_norm] using h
 
-/-- The weighted bound needs suffix security only at structurally reachable boundaries of this
-whole prover's prefix, including the actual returned continuation. Unlike the
-almost-everywhere form, this premise also covers supported boundaries of zero mass. -/
+/-- The weighted bound of `run_appendFlat_soundness_weighted_ae`, with the suffix premise
+required at every boundary in the support of this whole prover's prefix run, including the
+actual returned continuation. Unlike the premise of `run_appendFlat_soundness_weighted_ae`, this
+premise also covers supported boundaries of zero mass. -/
 theorem run_appendFlat_soundness_weighted_of_support
     [MonadAttach m] [WeaklyLawfulMonadAttach m]
     (error : AppendBoundary l m s₁ s₂ OutP MidC → ℝ≥0∞)
@@ -188,8 +186,10 @@ theorem run_appendFlat_soundness_weighted_of_support
   apply run_appendFlat_soundness_weighted_ae prover counterpart₁ counterpart₂ Exceptional Success
   exact evalDist.ae_of_forall_mem_support _ _ MeasurableSet.of_discrete hsuffix
 
-/-- A fixed whole prover needs a prefix bound only for its own prefix, and a uniform suffix
-bound only almost everywhere under that prefix's actual boundary distribution. -/
+/-- For a fixed whole prover, the composed counterpart succeeds with probability at most
+`ε₁ + ε₂`. The premises: this prover's prefix run reaches `Exceptional` with probability at most
+`ε₁`, and from almost every boundary outside `Exceptional` under that run's distribution, the
+suffix succeeds with probability at most `ε₂`. -/
 theorem run_appendFlat_soundness_ae (ε₁ ε₂ : ℝ≥0∞)
     (hprefix : Pr{let b ← (Interaction.TwoParty.Lens.run s₁ (Focal.splitPrefix prover)
       counterpart₁.toStrategy)}[Exceptional b] ≤ ε₁)
@@ -209,7 +209,10 @@ theorem run_appendFlat_soundness_ae (ε₁ ε₂ : ℝ≥0∞)
   exact mul_le_of_le_one_right' ((measure_mono (Set.subset_univ _)).trans
     (evalDist_apply_univ_le_one _))
 
-/-- A fixed whole prover needs uniform suffix security only at reachable boundaries. -/
+/-- For a fixed whole prover, the composed counterpart succeeds with probability at most
+`ε₁ + ε₂`. The premises: this prover's prefix run reaches `Exceptional` with probability at most
+`ε₁`, and from every boundary outside `Exceptional` in the support of that run, the suffix
+succeeds with probability at most `ε₂`. -/
 theorem run_appendFlat_soundness_of_support
     [MonadAttach m] [WeaklyLawfulMonadAttach m] (ε₁ ε₂ : ℝ≥0∞)
     (hprefix : Pr{let b ← (Interaction.TwoParty.Lens.run s₁ (Focal.splitPrefix prover)
@@ -228,8 +231,10 @@ theorem run_appendFlat_soundness_of_support
     ε₁ ε₂ hprefix
   exact evalDist.ae_of_forall_mem_support _ _ MeasurableSet.of_discrete hsuffix
 
-/-- A fixed whole prover needs a prefix bound only for its own prefix; the suffix bound covers
-every boundary outside `Exceptional`. -/
+/-- For a fixed whole prover, the composed counterpart succeeds with probability at most
+`ε₁ + ε₂`. The premises: this prover's prefix run reaches `Exceptional` with probability at most
+`ε₁`, and from every boundary outside `Exceptional`, the suffix succeeds with probability at most
+`ε₂`. -/
 theorem run_appendFlat_soundness_fixed (ε₁ ε₂ : ℝ≥0∞)
     (hprefix : Pr{let b ← (Interaction.TwoParty.Lens.run s₁ (Focal.splitPrefix prover)
       counterpart₁.toStrategy)}[Exceptional b] ≤ ε₁)
@@ -564,9 +569,9 @@ theorem OracleVerifier.append_soundness_weighted_ae {s₁ : OracleProtocol}
     htruth hinvalid hsuffix
 
 /-- With a uniform suffix error, an oracle run on an appended protocol succeeds with probability
-at most `εtruth + εinvalid + ε`, the oracle form of `ε₁ + δ + ε₂` with `εinvalid` for
-inadmissible midpoints. The suffix premise bounds the actual run resumed from almost every false
-admissible boundary, including the end decision. Oracle verifiers have no standalone form. -/
+at most `εtruth + εinvalid + ε`. This is the bound `ε₁ + δ + ε₂` of `Verifier.append_soundness`
+for oracle verifiers, with `εinvalid` for inadmissible midpoints. The suffix premise bounds the
+actual run resumed from almost every false admissible boundary, including the end decision. -/
 theorem OracleVerifier.append_soundness_ae {s₁ : OracleProtocol}
     {s₂ : Path s₁ → OracleProtocol}
     {inputs : OracleBundle}
@@ -992,15 +997,17 @@ private theorem append_soundness_of_standalone_run {s₁ : Protocol} {s₂ : Pat
       rw [Verifier.onAccept_run_some]
       exact hsuffix tr₁.path state.1 _ t (hadm t rfl) (fun hl => hnot ⟨t, rfl, hl⟩) next
 
-/-- Composition soundness from the suffix verifier's standalone soundness. The one hypothesis
-`hreorder` states that taking the prefix decision at the boundary leaves the law of the final
-verdict unchanged; the transcript and the prover output may change in law. A full-observation
-equality implies it (`Verifier.append_soundness_of_standalone_of_evalDistEq`), and so do a
-prefix decision without ambient queries (`Verifier.append_soundness_of_standalone_of_pure`) and a
-stateless ambient implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁`
-bounds the standalone prefix run accepting a true intermediate statement, `δ` bounds it
-accepting an inadmissible one, and every suffix verifier is sound with error `ε₂` from every
-ambient state. The suffix models use the discrete measurable space on intermediate statements. -/
+/-- The appended run accepts a true output with probability at most `ε₁ + δ + ε₂`.
+The hypothesis `hreorder` states that taking the prefix decision at the boundary leaves the law
+of the final verdict unchanged. The transcript and prover output may change in law.
+A full-observation equality implies `hreorder`
+(`Verifier.append_soundness_of_standalone_of_evalDistEq`), and so do a prefix decision without
+ambient queries (`Verifier.append_soundness_of_standalone_of_pure`) and a stateless ambient
+implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁` bounds the standalone
+prefix run accepting a true intermediate statement, `δ` bounds it accepting an inadmissible one, and
+every suffix verifier is sound with error `ε₂` from every ambient state, even against a prover
+with private coins. The suffix models use the discrete measurable space on intermediate
+statements. -/
 theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {S : Type} {T U : Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
@@ -1243,15 +1250,16 @@ state. The reordering and inadmissibility premises range over admissible false i
 and all provers. The constant family `PromiseRelation.const` judges every path the same way.
 -/
 
-/-- Composition soundness in the public soundness predicate: if `V₁` is sound with error `ε₁` for
+/-- Composition soundness for `Verifier.soundness`: if `V₁` is sound with error `ε₁` for
 the intermediate relation, accepts an inadmissible intermediate statement with probability at most
 `δ`, and every `V₂ p` is sound with error `ε₂` from every ambient state, then `V₁.append V₂` is
 sound with error `ε₁ + δ + ε₂`. The reordering premise `hreorder` states that taking the prefix
 decision at the boundary leaves the law of the final verdict unchanged, for every admissible
-false input and every prover. It can fail: the passive run takes the prefix decision after the
-suffix interaction, which can change shared ambient state. The pure-prefix and stateless forms
-discharge it (`Verifier.append_soundness_of_soundness_of_pure`,
-`Verifier.append_soundness_of_soundness_of_stateless`). -/
+false input and every prover. It can fail: the run of `V₁.append V₂` takes the prefix decision
+after the suffix interaction, which can change shared ambient state.
+`Verifier.append_soundness_of_soundness_of_pure` and
+`Verifier.append_soundness_of_soundness_of_stateless` discharge it when the prefix decision makes
+no ambient query or the ambient implementation keeps no state. -/
 theorem Verifier.append_soundness_of_soundness {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {S : Type} {T U : Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
@@ -1393,8 +1401,8 @@ theorem Verifier.append_soundness_of_soundness_of_admissible {s₁ : Protocol}
           exact (mem_support_liftComp_iff _ _).mp ht))).le) hsuffix
   rwa [add_zero] at h
 
-/-- With a prefix decision that makes no ambient query, composition soundness in the public
-predicate holds at `ε₁ + δ + ε₂` without a reordering premise. -/
+/-- With a prefix decision that makes no ambient query, composition soundness for
+`Verifier.soundness` holds at `ε₁ + δ + ε₂` without a reordering premise. -/
 theorem Verifier.append_soundness_of_soundness_of_pure {s₁ : Protocol}
     {s₂ : Path s₁ → Protocol} {S : Type} {T U : Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
@@ -1432,7 +1440,7 @@ theorem Verifier.append_soundness_of_soundness_of_pure {s₁ : Protocol}
         rw [Verifier.boundaryDecidedRun_eq_of_pure _ _ stmt prover hpure'])
     hprefix hadmissible hsuffix
 
-/-- Under a stateless ambient implementation, composition soundness in the public predicate
+/-- Under a stateless ambient implementation, composition soundness for `Verifier.soundness`
 holds at `ε₁ + δ + ε₂` for any prefix verifier, without a reordering premise. -/
 theorem Verifier.append_soundness_of_soundness_of_stateless {s₁ : Protocol}
     {s₂ : Path s₁ → Protocol} {S : Type} {T U : Type}

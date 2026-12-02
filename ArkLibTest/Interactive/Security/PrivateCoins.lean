@@ -20,20 +20,26 @@ open scoped ENNReal
 
 namespace Interactive.PrivateCoinTests
 
+/-- The protocol that sends one Boolean message and terminates. -/
 abbrev tree : Protocol := .liftBind (.message Bool) fun _ => .pure ⟨⟩
+/-- The verifier's service, with one query and a Boolean response. -/
 abbrev service : OracleSpec Unit := Unit →ₒ Bool
+/-- The world bundles the Boolean service with a natural-number oracle. -/
 abbrev world : OracleSpec (Unit ⊕ Nat) := service + (Nat →ₒ Nat)
 
+/-- The prover sends a uniform private Boolean and returns unit. -/
 def prover : Prover plainSig (unifSpec + world) tree (fun _ => Unit) := do
   let b ← samplePrivateUniform Bool
   pure ⟨b, pure ()⟩
 
+/-- The verifier accepts when the service is enabled and the prover sends true. -/
 def verifier : Verifier service tree Unit (fun _ => Unit) where
   decide _ p _ := do
     let enabled ← liftM (service.query ())
     guard (enabled && p.1)
     pure ()
 
+/-- The stateless world enables the service and echoes natural-number queries. -/
 def oracle : StatefulOracle unifSpec (world + challengeSpec plainSig tree) :=
   .ofStateless ⟨fun
     | .inl (.inl _) => pure true

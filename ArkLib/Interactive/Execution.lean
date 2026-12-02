@@ -18,16 +18,14 @@ In the papers, a reduction runs on `(x, w)` as follows. The prover `P(x, w)` and
 exchange messages, and the verifier's messages are fresh random challenges. At the end the verifier
 outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This file defines that run.
 
-* **The run.** `Verifier.run V stmt p` runs the prover `p` against the sampler
-  (`ArkLib.Interactive.Sampler`), which draws each challenge, and then calls `V.decide` on the
-  transcript. The prover does not need to be honest: any `Prover` works, which is what the security
-  notions quantify over.
+* **The run.** `Verifier.run V stmt p` runs any prover `p` against `sampler`, which issues each
+  challenge query. It then calls `V.decide` on the transcript.
 * **The challenges.** The run does not sample. It returns an `OracleComp` whose queries go to
   `ambient + challengeSpec plainSig s`: the ambient oracles (a random oracle, say) and one challenge
-  query per challenge node of the protocol. `StatefulOracle.experiment`
-  answers the challenge queries with a handler that it takes as an argument. With the uniform
-  handler `challengeQueryImpl`, which draws each challenge with `$ᵗ`, the run is the paper's
-  public-coin run. The security notions hold relative to whatever handler they are given.
+  query per challenge node of the protocol. `StatefulOracle.experiment` uses the supplied
+  stateful oracle to answer both kinds of queries. With `challengeQueryImpl` as the challenge
+  handler, the experiment draws each challenge with `$ᵗ`. The security notions are relative to
+  the chosen handler.
 * **The result.** An `Outcome` is a triple `⟨tr, out, verdict⟩`: the transcript, the prover's output
   `out : Out tr`, and the verdict, `some t` for an output statement `t` or `none` for rejection. The
   transcript and the prover output are kept on rejection.
@@ -79,8 +77,7 @@ abbrev Outcome {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     (s : FreeM P Unit) (Out : Transcript l s → Type) (StmtOut : Path s → Type) :=
   (tr : Transcript l s) × Out tr × Option (StmtOut tr.path)
 
-/-- Run the verifier `V` on the input statement `stmt` against the prover `p`. This is the
-definition to read first.
+/-- Run the verifier `V` on the input statement `stmt` against the prover `p`.
 
 The prover plays the protocol against the sampler, which answers each challenge with a
 challenge query. Then `V.decide` reads the input statement and the transcript and returns the
@@ -99,9 +96,9 @@ def Verifier.run {ι : Type} {ambient : OracleSpec ι}
     (ambient + challengeSpec plainSig s)
   pure ⟨tr, out, verdict⟩
 
-/-- The handler `impl` answers every challenge query `c` with the distribution of `draw c`. Since
-the semantics of bind is lawful, this holds after every history of earlier queries. Ambient queries
-may lose probability mass, but a challenge query has exactly the mass of its draw. -/
+/-- `handler` answers every challenge query `c` with the distribution of `draw c`. Since the
+semantics of bind is lawful, this holds after every history of earlier queries. Ambient queries may
+lose probability mass, but a challenge query has exactly the mass of its draw. -/
 def FreshChallenges {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}

@@ -25,9 +25,9 @@ uses the world slot. This file holds the tools the two proofs share.
 
 ## Main statements
 
-* `runGame_bind` runs the continuation of a game from the first stage's result and state. A
-  stage is `simulateQ oracle.withImports.impl program`. Use `simulateQ_bind` to split it into
-  two stages that share the oracle state.
+* `runGame_bind` runs the continuation of a game from the first stage's result
+  and state. For a stage interpreted by `oracle.withImports.impl`, `simulateQ_bind` expresses
+  the stage's bind as successive simulations in the same state transformer.
 * `simulateQ_simulateQ_prefixQueries` and `simulateQ_simulateQ_suffixQueries` identify a routed
   stage with its standalone run when the ambient oracle and the stateless challenge handler form
   a product.
@@ -113,7 +113,9 @@ def suffixQueries (l : PFunctor.Lens P rolePoly0) (s₁ : FreeM P Unit)
 
 variable {l : PFunctor.Lens P rolePoly0} {s₁ : FreeM P Unit} {s₂ : Path s₁ → FreeM P Unit}
 
-/-- The prefix queries of the appended interface mean the restricted challenge draws. -/
+/-- Under `world` and the stateless challenge handler `ch`, answering a query through
+`prefixQueries` equals answering it under `world` and the restricted handler
+`prefixDraw l s₁ s₂ ch`. -/
 theorem simulateQ_prefixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
     (t : (ambient + challengeSpec l s₁).Domain) :
@@ -134,7 +136,9 @@ theorem simulateQ_prefixQueries (world : StatefulOracle unifSpec ambient)
       (fun x => StateT.mk fun (s, u) =>
         Prod.map id (s, ·) <$> (liftM x : StateT PUnit ProbComp _).run u) s₁ s₂ ch c
 
-/-- The suffix queries of the appended interface mean the restricted challenge draws. -/
+/-- Under `world` and the stateless challenge handler `ch`, answering a query through
+`suffixQueries` equals answering it under `world` and the restricted handler
+`suffixDraw l s₁ s₂ ch p`. -/
 theorem simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
     (t : (ambient + challengeSpec l (s₂ p)).Domain) :
@@ -155,8 +159,9 @@ theorem simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
       (fun x => StateT.mk fun (s, u) =>
         Prod.map id (s, ·) <$> (liftM x : StateT PUnit ProbComp _).run u) s₁ s₂ ch p c
 
-/-- The prefix stage under the appended oracle runs with the restricted challenge draws and
-the same private coin handler. -/
+/-- Running a prefix program through `prefixQueries` under `world` and the challenge handler
+`ch` equals running it directly under `world` and the restricted handler
+`prefixDraw l s₁ s₂ ch`. Both runs use the same private coin handler. -/
 theorem simulateQ_simulateQ_prefixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
     (program : OracleComp (unifSpec + (ambient + challengeSpec l s₁)) α) :
@@ -169,8 +174,9 @@ theorem simulateQ_simulateQ_prefixQueries (world : StatefulOracle unifSpec ambie
   · exact (QueryImpl.simulateQ_add_liftComp_right _ _ _).trans
       (simulateQ_prefixQueries world ch q)
 
-/-- The suffix stage under the appended oracle runs with the restricted challenge draws and
-the same private coin handler. -/
+/-- Running a suffix program through `suffixQueries` under `world` and the challenge handler
+`ch` equals running it directly under `world` and the restricted handler
+`suffixDraw l s₁ s₂ ch p`. Both runs use the same private coin handler. -/
 theorem simulateQ_simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
     (program : OracleComp (unifSpec + (ambient + challengeSpec l (s₂ p))) α) :

@@ -41,9 +41,8 @@ a handler answers the queries in any lawful monad.
 
 ## Implementation notes
 
-These laws mention `runWithLog`, which `ArkLib.Interactive.Security.Extractor` defines. Both
-runners are instances of `OracleVerifier.executeWith`. The laws therefore combine
-`runWithQueriesByMove_toLog` with `runWithLog_eq`.
+Both runners use `OracleVerifier.executeWith`. The laws compare their traces after concatenating
+the move logs and keeping the world entries.
 -/
 
 @[expose] public section

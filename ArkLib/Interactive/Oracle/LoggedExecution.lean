@@ -14,10 +14,9 @@ public import VCVio.OracleComp.StatefulOracle.Basic
 The run's oracle slots are private coins, world queries and challenges, in that order. The
 verifier accesses the world through its oracle embedding.
 
-`OracleVerifier.runWithLog` (`ArkLib.Interactive.Security.Extractor`) records the prover's
-ambient queries and every query of the decision, as the decision makes it. The decision log
-holds ambient queries and queries to the input oracles and the oracle messages, in order and with
-repeats. The prover's ambient log excludes coin queries. Forgetting both logs gives
+`OracleVerifier.runWithLog` records the prover's world queries and every decision query in order.
+The decision log holds world, input oracle and message oracle queries, with repeats.
+Forgetting both logs gives
 `OracleVerifier.runWithCoins` (`map_fst_runWithLog`).
 
 This file shows that the logs still change nothing once the queries of the run are answered.
@@ -103,11 +102,11 @@ variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
 an answer before a failure. The failing query has no answer and adds no log entry. The state
 transformer sits below the exception transformer. Rejection and failure therefore stay distinct,
 and both keep the completed query log. Each answer is prepended to the log, and the log is
-reversed once at the end, so it stays in query order at linear cost.
+reversed once at the end. The log is therefore in query order, at linear cost.
 
 `decideCatching` takes a path, a view and bundle data as arguments and does not run the
-interaction. No law relates it to `runWithLog`. The laws above cover the ordinary logged run
-only. -/
+interaction. No law relates it to `runWithLog`. The laws `simulateQ_runWithLog_erase` and
+`runtime_runWithLog_erase` cover the ordinary logged run only. -/
 def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
     (V : OracleVerifier ambient s S T inputs outputs)
     (handler : QueryImpl ambient (ExceptT ε m)) (stmt : S) (p : Path s)

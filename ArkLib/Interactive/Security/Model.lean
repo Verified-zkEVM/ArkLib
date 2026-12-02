@@ -30,9 +30,9 @@ The relation objects retain their explicit admissibility boundary.
 A security game in a paper says: run the prover against the verifier, then ask whether some event
 holds of the result. Here each part has its own definition.
 
-* `Verifier.run` (in `Execution.lean`) is one run. It returns an `Outcome`: the transcript, the
-  prover's output and the verdict, where `none` is rejection. The run is a program that still
-  makes queries to the ambient oracle and the challenge oracle.
+* `Verifier.runWithCoins` produces an `Outcome` containing the transcript, prover output and
+  verdict, with `none` for rejection. Its queries go to the private coin, world and challenge
+  slots.
 * `StatefulOracle.experiment` draws the initial state and runs one stage with
   `simulateQ oracle.withImports.impl program`. To sample independent public challenges, use
   `world.prod (.fresh _)` with the ambient oracle `world`. To share state across several
@@ -47,8 +47,6 @@ holds of the result. Here each part has its own definition.
   `OutputJudgement.valid` is the acceptance event that knowledge soundness asks the extractor to
   explain.
 
-`Security/Completeness.lean` walks through how the paper definition of completeness becomes these
-arguments.
 -/
 
 @[expose] public section
@@ -66,7 +64,7 @@ def SubSpec.identity {ι : Type} (spec : OracleSpec ι) :
   onResponse _ := id
   liftM_eq_lift := by rintro _ ⟨_, _⟩; rfl
 
-/-- The identity inclusion preserves the response to each query. -/
+/-- The identity inclusion maps the response type of each query bijectively to itself. -/
 theorem SubSpec.identity_lawful {ι : Type} (spec : OracleSpec ι) :
     @LawfulSubSpec _ _ spec spec (SubSpec.identity spec) := by
   let := SubSpec.identity spec
@@ -163,8 +161,8 @@ def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
   witness := readWitness
 
 /-- The verifier accepts with an output statement `stmt`, and `stmt` with the outcome's output
-witness is in the relation `P`. Knowledge soundness (`KnowledgeSoundness.lean`) bounds the
-probability that this event holds while the extractor finds no valid input witness. -/
+witness is in the relation `P`. `AdversaryModel.knowledgeSoundness` bounds the probability that
+this event holds while the extractor finds no valid input witness. -/
 def OutputJudgement.valid {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelation.Family Ctx T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt, (P (J.context obs)).rel stmt (J.witness obs stmt h)
@@ -330,7 +328,9 @@ def OracleVerifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι}
         (QueryImpl.verifierWithCoins (ambient := ambient) (chal := challengeSpec oracleSig s))
         ((pathBundle inputs s path).answer pathData)) (V'.decide stmt path view).run)
 
-/-- The run first interacts with the prover, then interprets the verifier's decision. -/
+/-- `OracleVerifier.runWithCoins` runs the prover against the sampler, then answers the decision's
+world queries through the verifier's embedding and its bundle queries from the run's data.
+An accepted verdict includes the output oracle data computed by `outputMap`. -/
 theorem OracleVerifier.runWithCoins_eq {ι κ : Type} {verifierSpec : OracleSpec ι}
     {ambient : OracleSpec κ} {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
@@ -405,7 +405,8 @@ theorem Verifier.runWithCoins_eq_reassocRight {ι κ : Type}
   exact (QueryImpl.simulateQ_liftComp_right_eq_of_apply _
     QueryImpl.verifierWithCoins (fun _ => rfl) _).symm
 
-/-- Lifting the oracle verifier and reassociating the resulting run preserves its output. -/
+/-- The full `OracleVerifier.runWithCoins` program equals the run of the verifier lifted through
+`embedding` and then past the coin slot, with its queries reassociated. -/
 theorem OracleVerifier.runWithCoins_eq_reassocRight {ι κ : Type}
     {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
@@ -531,7 +532,8 @@ theorem OracleVerifier.runWithCoins_liftProver {ι : Type} {ambient : OracleSpec
     change simulateQ _ (pure answer) = pure answer
     rw [simulateQ_pure]
 
-/-- The experiment has the original outcome law when the prover uses only world queries. -/
+/-- For a prover that uses only world queries, the coin-slot experiment equals the game that
+interprets `V.run` with `oracle.impl` from the same initial state distribution. -/
 theorem Verifier.experiment_runWithCoins_liftProver {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     (V : Verifier ambient s S T) (stmt : S) (p : Prover plainSig ambient s Out)
@@ -541,7 +543,8 @@ theorem Verifier.experiment_runWithCoins_liftProver {ι : Type} {ambient : Oracl
       oracle.runGame (simulateQ oracle.impl (V.run stmt p)) := by
   rw [V.runWithCoins_liftProver, StatefulOracle.experiment_liftComp]
 
-/-- The experiment has the original oracle outcome law for a prover using only world queries. -/
+/-- For an oracle prover that uses only world queries, the coin-slot experiment equals the
+game that interprets `V.run` with `oracle.impl` from the same initial state distribution. -/
 theorem OracleVerifier.experiment_runWithCoins_liftProver {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
@@ -554,9 +557,13 @@ theorem OracleVerifier.experiment_runWithCoins_liftProver {ι : Type} {ambient :
       oracle.runGame (simulateQ oracle.impl (V.run stmt data p)) := by
   rw [V.runWithCoins_liftProver, StatefulOracle.experiment_liftComp]
 
-/-- The classical model tags every prover with its input statement. The prover can use uniform
-private coins and the world. The verifier reaches the world through a lawful inclusion with an
-distinct world query for every query in its spec. -/
+/-- The classical model of a verifier `V`: every prover of the protocol with uniform private
+coins and world queries is an adversary for a fixed input statement. The model tags each prover
+with that statement and takes its outcome distribution from `V.runWithCoins` in
+`StatefulOracle.experiment`.
+
+The verifier reaches the world through a lawful inclusion that sends distinct queries to
+distinct world queries. -/
 noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     {κ : Type} {verifierSpec : OracleSpec κ}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
@@ -574,7 +581,10 @@ noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     (fun stmt adv => 𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)])
     (fun _ _ => evalDist_apply_univ_le_one _)
 
-/-- The classical oracle model tags every prover with its statement and input oracle data.
+/-- The classical model of an oracle verifier `V`: every prover of the protocol with uniform
+private coins and world queries is an adversary for a fixed input, a statement paired with the
+input oracle data. The model tags each prover with that input and takes its outcome distribution
+from `V.runWithCoins` in `StatefulOracle.experiment`.
 
 The verifier reaches the world through a lawful inclusion that sends distinct queries to distinct
 world queries. It obtains the input oracle data through its declared query interface. -/
