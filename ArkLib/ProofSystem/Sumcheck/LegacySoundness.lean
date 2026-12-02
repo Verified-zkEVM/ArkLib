@@ -38,7 +38,7 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-  {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Soundness of the compatibility `verifier`, transferred from the legacy verifier: a statement
 outside the round-`0` language is accepted into the final language with probability at most
@@ -48,29 +48,30 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
       letI : MeasurableSpace (Outcome oracleSig (protocol R deg n) Out
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
-      soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init impl
-          (challengeQueryImpl oracleSig (protocol R deg n)))
+      ((verifier R deg n D ambient).classicalModel (Out := Out)
+        (world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n))))).soundness
         (legacyLang (Spec.relationRound R n deg D 0).language)
         ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
-  let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
+  let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
   rw [challengeQueryImpl_eq_legacy]
   intro Out
-  refine ((verifier_agrees R deg n D ambient).soundness_iff (mObs := ⊤) init impl _ _ _ _ _).mpr ?_
+  refine ((verifier_agrees R deg n D ambient).soundness_iff (mObs := ⊤) _ _ _ _ _).mpr ?_
   revert Out
-  have hs := (oracleSoundness_iff init impl (Spec.oracleVerifier R deg D n ambient) _ _ _).mpr
+  have hs := (oracleSoundness_iff world (Spec.oracleVerifier R deg D n ambient) _ _ _).mpr
     (OracleVerifier.soundness_of_rbrSoundness_of_guarded
       (Spec.oracleVerifierGuardedForm R deg D n ambient)
-      (_root_.Verifier.rbrSoundness_of_rbrKnowledgeSoundness (init := init) (impl := impl)
+      (_root_.Verifier.rbrSoundness_of_rbrKnowledgeSoundness (init := world.init)
+        (impl := world.impl)
         (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient)))
   have hc := OracleVerifier.soundness_cast
     (T := fun _ => Spec.StatementRound R n (Fin.last n))
     (inputs := family (Spec.OracleStatement R n deg))
     (outputs := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
-    (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) init impl
-    (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
+    (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
+    (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
     (legacyLang (Spec.relationRound R n deg D 0).language)
     ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
     ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
@@ -83,6 +84,7 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
     (outputs := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
   rw [hcast] at hsource
+  simp only [statefulOracle_prod_cast] at hsource
   dsimp only [legacyVerifier]
   convert hsource using 1
 
@@ -123,13 +125,13 @@ theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
       letI : MeasurableSpace (Outcome oracleSig (protocol R deg n) Out
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
-      soundness ((verifier R deg n D ambient).classicalModel (Out := Out) init impl
-          (challengeQueryImpl oracleSig (protocol R deg n)))
+      ((verifier R deg n D ambient).classicalModel (Out := Out)
+        (world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n))))).soundness
         (legacyLang (Spec.relationRound R n deg D 0).language)
         ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
         ((n * ((deg : ℝ≥0) / Fintype.card R) : ℝ≥0) : ℝ≥0∞) := by
-  have h := verifier_soundness_of_legacy R deg n D ambient init impl
+  have h := verifier_soundness_of_legacy R deg n D ambient world
   rwa [Finset.sum_const, Finset.card_univ, card_challengeIdx, nsmul_eq_mul] at h
 
 end Sumcheck

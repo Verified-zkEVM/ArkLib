@@ -715,24 +715,29 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {s₁ : Protocol} {s₂ : Path
 theorem append_soundness_of_pure_decide
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
     (hpure : ∀ p v, ∃ r, (V₁.decide stmt p v).run = pure r)
-    (hprefix : Pr{let o ← (experiment init impl ⟨prefixDraw plainSig s₁ s₂ challenges⟩
+    (hprefix : Pr{let o ← (experiment
+      (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
       (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧ middle.language t] ≤ ε₁)
-    (hadmissible : Pr{let o ← (experiment init impl ⟨prefixDraw plainSig s₁ s₂ challenges⟩
+    (hadmissible : Pr{let o ← (experiment
+      (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
       (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
-      Interactive.soundness ((V₂ p).classicalModel (Out := Out) (pure state) impl
-        ⟨suffixDraw plainSig s₁ s₂ challenges p⟩) middle (output.const Unit)
+      ((V₂ p).classicalModel (Out := Out)
+        (({world with init := pure state}).prod
+          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+        middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ← (experiment init impl challenges ((V₁.append V₂).run stmt prover))}[
+    Pr{let obs ← (experiment (world.prod (.ofStateless challenges))
+      ((V₁.append V₂).run stmt prover))}[
       ∃ u, obs.2.2 = some u ∧ output.language u] ≤ ε₁ + δ + ε₂ :=
-  Verifier.append_soundness_of_standalone V₁ V₂ init impl challenges middle output stmt prover
+  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middle output stmt prover
     ε₁ δ ε₂ (Verifier.boundaryDecidedRun_eq_of_pure V₁ V₂ stmt prover hpure ▸ .refl _) hprefix
     hadmissible hsuffix
 
@@ -745,22 +750,30 @@ theorem append_soundness_of_stateless
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
-    (hprefix : Pr{let o ← (experiment init (g.liftTarget (StateT σ ProbComp))
-      ⟨prefixDraw plainSig s₁ s₂ challenges⟩ (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
+    (hprefix : Pr{let o ← (experiment
+      ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
+        (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
+      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
         o.2.2 = some t ∧ middle.language t] ≤ ε₁)
-    (hadmissible : Pr{let o ← (experiment init (g.liftTarget (StateT σ ProbComp))
-      ⟨prefixDraw plainSig s₁ s₂ challenges⟩ (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
+    (hadmissible : Pr{let o ← (experiment
+      ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
+        (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
+      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
-      Interactive.soundness ((V₂ p).classicalModel (Out := Out) (pure state)
-        (g.liftTarget (StateT σ ProbComp))
-        ⟨suffixDraw plainSig s₁ s₂ challenges p⟩) middle (output.const Unit)
+      ((V₂ p).classicalModel (Out := Out)
+        ((StatefulOracle.mk _ (pure state) (g.liftTarget (StateT σ ProbComp))).prod
+          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+        middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ← (experiment init (g.liftTarget (StateT σ ProbComp)) challenges
+    Pr{let obs ← (experiment
+      ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
+        (.ofStateless challenges))
       ((V₁.append V₂).run stmt prover))}[∃ u, obs.2.2 = some u ∧ output.language u] ≤
         ε₁ + δ + ε₂ :=
-  Verifier.append_soundness_of_standalone V₁ V₂ init _ challenges middle output stmt prover
+  Verifier.append_soundness_of_standalone V₁ V₂ ⟨_, init, g.liftTarget (StateT σ ProbComp)⟩
+    challenges middle output stmt prover
     ε₁ δ ε₂ ((Verifier.boundaryDecidedRun_evalDistEq_of_stateless V₁ V₂ stmt prover init g
       challenges).map _) hprefix hadmissible hsuffix
 

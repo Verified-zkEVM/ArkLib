@@ -90,8 +90,8 @@ section Experiments
 /-- **Oracle outcomes are plain outcomes.** The measure of an event on the oracle outcome of
 the embedded oracle verifier is the measure of its preimage on the plain outcome of the
 induced legacy verifier, against the transported prover. -/
-theorem evalDist_experiment_embedOracleVerifier_run (init : ProbComp σ)
-    (impl : QueryImpl oSpec (StateT σ ProbComp)) (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
+theorem evalDist_experiment_embedOracleVerifier_run (world : StatefulOracle unifSpec oSpec)
+    (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
     (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out)
@@ -102,9 +102,9 @@ theorem evalDist_experiment_embedOracleVerifier_run (init : ProbComp σ)
     letI : MeasurableSpace (Outcome plainSig (protocol pSpec)
       (fun tr => Out (toOraclePath 0 n (Nat.zero_add n) tr))
       (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-    𝒟[experiment init impl (oracleChallengeImpl chImpl)
+    𝒟[experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
         ((embedOracleVerifier V).run stmt oStmt p)] E =
-      𝒟[experiment init impl (plainChallengeImpl chImpl)
+      𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
         ((embedVerifier V.toVerifier).run (stmt, oStmt)
           (toPlainFrom .focal 0 n (Nat.zero_add n) p))] (toOracleOutcome ⁻¹' E) := by
   let : MeasurableSpace
@@ -112,7 +112,7 @@ theorem evalDist_experiment_embedOracleVerifier_run (init : ProbComp σ)
   let : MeasurableSpace (Outcome plainSig (protocol pSpec)
     (fun tr => Out (toOraclePath 0 n (Nat.zero_add n) tr))
     (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-  have h := experiment_embedOracleVerifier_run init impl chImpl V stmt oStmt p id
+  have h := experiment_embedOracleVerifier_run world chImpl V stmt oStmt p id
   have h0 : id <$> (embedOracleVerifier V).run stmt oStmt p =
       (embedOracleVerifier V).run stmt oStmt p := LawfulFunctor.id_map _
   rw [Function.id_comp, h0] at h
@@ -130,37 +130,40 @@ variable {WitIn WitOut : Type} [∀ i, SampleableType (pSpec.Challenge i)]
 /-- **Completeness transfer for oracle reductions.** The embedded oracle reduction is complete
 for the honest-output judgement, under the reindexed legacy challenge implementation, exactly
 when the legacy oracle reduction is complete, with the same relations and error. -/
-theorem oracleCompleteness_iff (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
     (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (relIn : Set ((StmtIn × (∀ i, OStmtIn i)) × WitIn))
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-    Interactive.completeness ((embedOracleVerifier R.verifier).classicalModel init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
+    ((embedOracleVerifier R.verifier).classicalModel
+      (world.prod
+        (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).completeness
         (legacyRel relIn) ((legacyRel relOut).const _)
         (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2))
         (fun stmt wit => embedOracleProver R.prover stmt.1 stmt.2 wit) ε ↔
-      R.completeness init impl relIn relOut ε := by
-  refine Iff.trans ?_ (completeness_iff init impl R.toReduction relIn relOut ε)
+      R.completeness world.init world.impl relIn relOut ε := by
+  refine Iff.trans ?_ (completeness_iff world R.toReduction relIn relOut ε)
   let : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
   let : MeasurableSpace (Outcome plainSig (protocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
   have hout : ∀ (stmt : StmtIn × (∀ i, OStmtIn i)) (wit : WitIn),
-      ((embedOracleVerifier R.verifier).classicalModel init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)).outcome stmt
+      ((embedOracleVerifier R.verifier).classicalModel
+          (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).outcome
+        stmt
           (embedOracleProver R.prover stmt.1 stmt.2 wit)
         {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2)).honest obs} =
-      ((embedVerifier R.verifier.toVerifier).classicalModel init impl
-          (plainChallengeImpl ProtocolSpec.challengeQueryImpl)).outcome stmt
+      ((embedVerifier R.verifier.toVerifier).classicalModel
+          (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))).outcome
+        stmt
           (embedProver R.prover stmt wit)
         {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2)).honest obs} := by
     intro stmt wit
-    refine (evalDist_experiment_embedOracleVerifier_run init impl _ R.verifier stmt.1 stmt.2
+    refine (evalDist_experiment_embedOracleVerifier_run world _ R.verifier stmt.1 stmt.2
       _ _).trans ?_
     rw [toPlainFrom_embedOracleProver]
     rfl
@@ -185,41 +188,43 @@ legacy oracle verifier is sound, with the same languages and error.
 An oracle-tree prover is transported to the plain tree, where the plain transfer
 `soundness_iff` applies; a legacy prover embeds as an oracle-tree prover whose transport is its
 plain embedding. -/
-theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)] (init : ProbComp σ)
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
+theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
+    (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : ℝ≥0) :
     (∀ Out : Transcript oracleSig (oracleProtocol pSpec) → Type,
       letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec) Out
         (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-      Interactive.soundness ((embedOracleVerifier V).classicalModel (Out := Out) init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
+      ((embedOracleVerifier V).classicalModel (Out := Out)
+        (world.prod
+          (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
         (legacyLang langIn) ((legacyLang langOut).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
-      V.soundness init impl langIn langOut ε := by
+      V.soundness world.init world.impl langIn langOut ε := by
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     have h' := h (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) stmt trivial
       (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl))
       (embedOracleProver P stmt.1 stmt.2 witIn)
-    refine le_of_eq_of_le
-      (prEvent_legacy_run init impl ProtocolSpec.challengeQueryImpl ⟨P, V.toVerifier⟩ stmt
-        witIn _) ?_
+    have hrun := prEvent_legacy_run world ProtocolSpec.challengeQueryImpl ⟨P, V.toVerifier⟩
+      stmt witIn (fun r => r.2 ∈ langOut)
+    rw [experiment_prod_ofStateless] at hrun
+    refine le_of_eq_of_le hrun ?_
     refine le_of_eq_of_le ?_ h'
-    refine Eq.trans ?_ (evalDist_experiment_embedOracleVerifier_run init impl _ V stmt.1 stmt.2
+    refine Eq.trans ?_ (evalDist_experiment_embedOracleVerifier_run world _ V stmt.1 stmt.2
       _ _).symm
     rw [toPlainFrom_embedOracleProver]
     let : MeasurableSpace (Outcome plainSig (protocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-    exact congrArg (fun S => 𝒟[experiment init impl
-      (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+    exact congrArg (fun S => 𝒟[experiment
+      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
       ((embedVerifier V.toVerifier).run stmt (embedProver P stmt witIn))] S)
       (setOf_accept_eq langOut (fun _ o => o)).symm
   · intro h Out stmt _ hstmt adv
-    refine le_of_eq_of_le (evalDist_experiment_embedOracleVerifier_run init impl _ V stmt.1
+    refine le_of_eq_of_le (evalDist_experiment_embedOracleVerifier_run world _ V stmt.1
       stmt.2 adv _) ?_
-    exact ((soundness_iff init impl V.toVerifier langIn langOut ε).mpr h)
+    exact ((soundness_iff world V.toVerifier langIn langOut ε).mpr h)
       (fun tr => Out (toOraclePath 0 n (Nat.zero_add n) tr)) stmt trivial hstmt
       (toPlainFrom .focal 0 n (Nat.zero_add n) adv)
 

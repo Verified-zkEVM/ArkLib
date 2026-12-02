@@ -201,12 +201,13 @@ example {R : Type} [CommSemiring R] [DecidableEq R] [IsDomain R] [Fintype R]
     [SampleableType R] {n deg d : ℕ} (D : Fin d → R) {ι σ : Type} (a : OracleSpec ι)
     (init : ProbComp σ) (impl : QueryImpl a (StateT σ ProbComp))
     (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n D a start count finish.le).soundness init impl
-      (indexedDraw (R := R) (deg := deg) count)
+    (intervalVerifier R deg n D a start count finish.le).soundness
+      ((StatefulOracle.mk _ init impl).prod (.ofStateless
+      (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation D ⟨start, by omega⟩)
       (intervalOutputRelation D ⟨count + start, by omega⟩ count)
       ((count : ENNReal) * (((deg : NNReal) / Fintype.card R : NNReal) : ENNReal)) :=
-  intervalVerifier_soundness D a init impl start count finish
+  intervalVerifier_soundness D a ⟨_, init, impl⟩ start count finish
 
 end
 

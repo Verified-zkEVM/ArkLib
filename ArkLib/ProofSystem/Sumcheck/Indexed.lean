@@ -465,15 +465,14 @@ false input claim, the actual run returns a claim satisfying the final evaluatio
 at most this probability. The quantification includes every ambient-effectful prover and every
 prover output family. -/
 theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι σ : Type} (ambient : OracleSpec ι) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    (indexedVerifier R deg n D ambient).soundness init impl
-      (indexedDraw (R := R) (deg := deg) n)
+    {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient) :
+    (indexedVerifier R deg n D ambient).soundness
+      (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
       (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   simpa only [nsmul_eq_mul] using
-    (OracleVerifier.soundness_of_rbrSoundness_uniform (init := init)
-      (indexedVerifier_rbrSoundness D ambient impl) (fun _ => le_rfl)
+    (OracleVerifier.soundness_of_rbrSoundness_uniform (world := world)
+      (indexedVerifier_rbrSoundness D ambient world.impl) (fun _ => le_rfl)
       (fun path => (card_challengeNodesOn_protocol n path).le))
 
 /-- Commit a polynomial before drawing the one-round challenge. -/

@@ -187,19 +187,18 @@ example (stmt : Nat) :
 
 /-- The distributional correspondence, for any stateful shared oracle and challenge
 implementation, and the output measures in any measurable structure. -/
-example {σ : Type} (init : ProbComp σ) (impl : QueryImpl counterSpec (StateT σ ProbComp))
+example (world : StatefulOracle unifSpec counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
-    experiment init impl (plainChallengeImpl chImpl)
+    experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
         (finalize <$> (embedReduction mixedReduction).runOutcome stmt ()) =ᵈ
-      experiment init impl chImpl (mixedReduction.run stmt ()).run :=
-  experiment_finalize_runOutcome_evalDistEq init impl chImpl mixedReduction stmt ()
+      experiment (world.prod (.ofStateless chImpl)) (mixedReduction.run stmt ()).run :=
+  experiment_finalize_runOutcome_evalDistEq world chImpl mixedReduction stmt ()
 
-example {σ : Type} [MeasurableSpace (LegacyResult mixed Nat Nat)] (init : ProbComp σ)
-    (impl : QueryImpl counterSpec (StateT σ ProbComp))
+example [MeasurableSpace (LegacyResult mixed Nat Nat)] (world : StatefulOracle unifSpec counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
-    𝒟[experiment init impl (plainChallengeImpl chImpl)
+    𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
         (finalize <$> (embedReduction mixedReduction).runOutcome stmt ())] =
-      𝒟[experiment init impl chImpl (mixedReduction.run stmt ()).run] :=
-  evalDist_experiment_finalize_runOutcome init impl chImpl mixedReduction stmt ()
+      𝒟[experiment (world.prod (.ofStateless chImpl)) (mixedReduction.run stmt ()).run] :=
+  evalDist_experiment_finalize_runOutcome world chImpl mixedReduction stmt ()
 
 end Interactive.Legacy.ExecutionTests
