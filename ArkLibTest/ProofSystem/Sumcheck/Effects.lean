@@ -548,8 +548,8 @@ theorem initial_false :
 example {σ : Type} (init : ProbComp σ) (impl : QueryImpl unifSpec (StateT σ ProbComp)) :
     letI : MeasurableSpace (Outcome oracleSig (protocol K 1 2) (fun _ => Unit)
       (fun _ => Spec.StatementRound K 2 (Fin.last 2) × (∀ i, Spec.OracleStatement K 2 1 i))) := ⊤
-    𝒟[experiment ((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable K 1 2)))
+    𝒟[((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (challengeSampleable K 1 2))).experiment
         (liftComp ((verifier K 1 2 D₀ unifSpec).run initial (fun _ => original) sampledAdaptive)
           _)]
         (accepted D₀) ≤ 2 / 17 := by

@@ -133,15 +133,16 @@ def mapOutcome (f : M → M') (k : ℕ) {Out : Transcript oracleSig (protocolOn 
 /-- An experiment on a renamed program is the experiment on the original program with the
 transported challenge implementation. -/
 theorem experiment_renameQueries {ι α : Type} {ambient : OracleSpec ι} (k : ℕ)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleSig (protocolOn R M' eval' k)) ProbComp)
     (program : OracleComp (ambient + challengeSpec oracleSig (protocolOn R M eval k)) α) :
-    experiment (world.prod (.ofStateless challenges))
+    (world.prod (.ofStateless challenges)).experiment
       (liftComp (simulateQ (renameQueries (M' := M') (eval' := eval') ambient k) program) _) =
-      experiment (world.prod
-        (.ofStateless ⟨Interpreted.transportDraw (M := M) (evaluate := eval) k challenges⟩))
+      (world.prod
+        (.ofStateless ⟨Interpreted.transportDraw (M := M) (evaluate := eval) k
+        challenges⟩)).experiment
         (liftComp program _) := by
-  simp only [experiment_prod_ofStateless]
+  simp only [StatefulOracle.experiment_prod_ofStateless]
   refine bind_congr fun st => congrArg (StateT.run' · st) ?_
   refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun t => ?_) program
   rcases t with q | c
@@ -631,16 +632,15 @@ For every joint oracle, the verifier accepts the computational honest prover wit
 one on any input whose interpretation lies in the round-`0` relation. The accepted statement
 equals the prover's output statement and lies in the final relation. -/
 theorem perfectCompleteness
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg n))) :
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    completeness (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
-      (judgement R deg n D)
-      (fun x _ => 𝒟[experiment oracle
-        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))])
-      (fun _ _ => evalDist_apply_univ_le_one _) 0 := by
+    Interactive.completeness (roundRelation R deg n D 0)
+      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
+      (fun x _ => 𝒟[oracle.experiment
+        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment oracle
+  change 1 - 0 ≤ 𝒟[oracle.experiment
     ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))] _
   rw [tsub_zero]
   apply le_of_eq
@@ -648,7 +648,8 @@ theorem perfectCompleteness
   apply (OracleComp.evalDist_apply_setOf_eq_one_iff_forall_mem_support _ _).mpr
   intro obs hobs
   exact support_completeness D ambient x.1 x.2 hx obs
-    (mem_support_of_mem_support_liftComp _ _ _ (support_experiment_subset oracle _ hobs))
+    (mem_support_of_mem_support_liftComp _ _ _
+      (StatefulOracle.support_experiment_subset oracle _ hobs))
 
 end Completeness
 
@@ -749,10 +750,10 @@ theorem interval_support_completeness (start count : ℕ) (bound : start + count
 the challenges may depend on the shared state and on earlier answers. -/
 theorem interval_perfectCompleteness
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     (htrue : indexedRelation D _ stmt (toPolynomial (data ()).val (data ()).property)) :
-    Pr{let obs ← (experiment oracle
+    Pr{let obs ← (oracle.experiment
       ((intervalVerifier D ambient start count bound).run stmt data
         (intervalHonestProver D (data ()).val (data ()).property count
           (intervalInitial start count bound stmt))))}[
@@ -761,17 +762,18 @@ theorem interval_perfectCompleteness
   apply prEvent_eq_one_of_forall_mem_support
   intro obs hobs
   exact interval_support_completeness D ambient start count bound stmt data htrue obs
-    (mem_support_of_mem_support_liftComp _ _ _ (support_experiment_subset oracle _ hobs))
+    (mem_support_of_mem_support_liftComp _ _ _
+      (StatefulOracle.support_experiment_subset oracle _ hobs))
 
 /-- The measure of valid honest interval acceptance is one for every bounded endpoint. -/
 theorem interval_measureCompleteness
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     (htrue : indexedRelation D _ stmt (toPolynomial (data ()).val (data ()).property)) :
     𝒟[(fun obs => ∃ t, obs.2.2 = some (t, data) ∧
       indexedRelation D _ t (toPolynomial (data ()).val (data ()).property)) <$>
-      experiment oracle ((intervalVerifier D ambient start count bound).run stmt data
+      oracle.experiment ((intervalVerifier D ambient start count bound).run stmt data
         (intervalHonestProver D (data ()).val (data ()).property count
           (intervalInitial start count bound stmt)))] {True} = 1 := by
   rw [← prEvent_eq_evalDist_map]
@@ -787,14 +789,14 @@ per-round agreement bound with the final evaluation check of [Thaler2023], Propo
 proof transports `execute_soundness` through `interval_run_eq_interpret`, mapping the private
 output to a sigma pair with its transcript. -/
 theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     {Out : Transcript oracleSig (protocol R deg count) → Type}
     (P : Prover oracleSig ambient (protocol R deg count) Out)
     (hfalse : ¬ indexedRelation D _ stmt (toPolynomial (data ()).val (data ()).property)) :
-    Pr{let obs ← (experiment (world.prod (.ofStateless
-      (challengeQueryImpl oracleSig (protocol R deg count))))
+    Pr{let obs ← ((world.prod (.ofStateless
+      (challengeQueryImpl oracleSig (protocol R deg count)))).experiment
       ((intervalVerifier D ambient start count finish.le).run stmt data P))}[
         ∃ t, obs.2.2 = some t ∧
           indexedRelation D _ t.1 (toPolynomial (t.2 ()).val (t.2 ()).property)] ≤
@@ -821,7 +823,7 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
     (mapOutcome (toMessage R deg) count (Out' := Out') (fun tr o => ⟨tr, o⟩)
       (interpretInput R deg n) <$>
         (intervalVerifier D ambient start count finish.le).run stmt data P)
-  rw [← liftComp_eq_liftM, he, hch, liftComp_map, experiment_map, prEvent_map] at hb
+  rw [← liftComp_eq_liftM, he, hch, liftComp_map, StatefulOracle.experiment_map, prEvent_map] at hb
   refine le_trans (prEvent_mono _ _ _ fun obs hobs => ?_) hb
   obtain ⟨v, hv, hrel⟩ := hobs
   refine ⟨(v.1, interpretInput R deg n v.2), ?_, ?_⟩
@@ -834,10 +836,10 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
 /-- A list domain retains every repeated point. -/
 theorem interval_perfectCompleteness_list (domain : List R)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     (htrue : indexedRelation domain.get _ stmt (toPolynomial (data ()).val (data ()).property)) :
-    Pr{let obs ← (experiment oracle
+    Pr{let obs ← (oracle.experiment
       ((intervalVerifier domain.get ambient start count bound).run stmt data
         (intervalHonestProver domain.get (data ()).val (data ()).property count
           (intervalInitial start count bound stmt))))}[
@@ -848,10 +850,10 @@ theorem interval_perfectCompleteness_list (domain : List R)
 /-- An injective domain specializes the indexed result. -/
 theorem interval_perfectCompleteness_injective (embedding : Fin d ↪ R)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     (htrue : indexedRelation (⇑embedding) _ stmt (toPolynomial (data ()).val (data ()).property)) :
-    Pr{let obs ← (experiment oracle
+    Pr{let obs ← (oracle.experiment
       ((intervalVerifier (⇑embedding) ambient start count bound).run stmt data
         (intervalHonestProver (⇑embedding) (data ()).val (data ()).property count
           (intervalInitial start count bound stmt))))}[
@@ -862,14 +864,14 @@ theorem interval_perfectCompleteness_injective (embedding : Fin d ↪ R)
 omit [Nontrivial R] in
 /-- A list domain retains every repeated point. -/
 theorem interval_soundness_list (domain : List R) [SampleableType R] [Fintype R] [IsDomain R]
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     {Out : Transcript oracleSig (protocol R deg count) → Type}
     (P : Prover oracleSig ambient (protocol R deg count) Out)
     (hfalse : ¬ indexedRelation domain.get _ stmt (toPolynomial (data ()).val (data ()).property)) :
-    Pr{let obs ← (experiment (world.prod (.ofStateless
-      (challengeQueryImpl oracleSig (protocol R deg count))))
+    Pr{let obs ← ((world.prod (.ofStateless
+      (challengeQueryImpl oracleSig (protocol R deg count)))).experiment
       ((intervalVerifier domain.get ambient start count finish.le).run stmt data P))}[
         ∃ t, obs.2.2 = some t ∧
           indexedRelation domain.get _ t.1 (toPolynomial (t.2 ()).val (t.2 ()).property)] ≤
@@ -880,15 +882,15 @@ omit [Nontrivial R] in
 /-- An injective domain specializes the indexed result. -/
 theorem interval_soundness_injective (embedding : Fin d ↪ R)
     [SampleableType R] [Fintype R] [IsDomain R]
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
     {Out : Transcript oracleSig (protocol R deg count) → Type}
     (P : Prover oracleSig ambient (protocol R deg count) Out)
     (hfalse : ¬ indexedRelation (⇑embedding) _ stmt
       (toPolynomial (data ()).val (data ()).property)) :
-    Pr{let obs ← (experiment (world.prod (.ofStateless
-      (challengeQueryImpl oracleSig (protocol R deg count))))
+    Pr{let obs ← ((world.prod (.ofStateless
+      (challengeQueryImpl oracleSig (protocol R deg count)))).experiment
       ((intervalVerifier (⇑embedding) ambient start count finish.le).run stmt data P))}[
         ∃ t, obs.2.2 = some t ∧
           indexedRelation (⇑embedding) _ t.1 (toPolynomial (t.2 ()).val (t.2 ()).property)] ≤
@@ -973,7 +975,7 @@ def language (i : Fin (n + 1)) : Set (Spec.StatementRound R n i × ∀ _ : Unit,
   {x | (x.1, interpretInput R deg n x.2) ∈ (Spec.relationRound R n deg D i).language}
 
 variable [SampleableType R] {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle ambient)
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Soundness of the computable Sumcheck verifier: a statement outside the round-`0` language is
 accepted into the final language with probability at most `deg / |R|` per challenge, for every
@@ -984,8 +986,8 @@ theorem soundness [Fintype R] [IsDomain R] :
     ∀ Out : Transcript oracleSig (protocol R deg n) → Type,
       letI : MeasurableSpace (RunOutcome R deg n Out) := ⊤
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
-      Interactive.soundness ((verifier R deg n D ambient).classicalModel (Out := Out) (world.prod
-        (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n)))))
+      ((verifier R deg n D ambient).classicalModel (Out := Out) (world.prod
+        (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n))))).soundness
         (Legacy.legacyLang (language R deg n D 0))
         ((Legacy.legacyLang (language R deg n D (Fin.last n))).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
@@ -994,7 +996,7 @@ theorem soundness [Fintype R] [IsDomain R] :
   intro Out
   let : MeasurableSpace (RunOutcome R deg n Out) := ⊤
   let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
-  rw [OracleVerifier.classicalModel, soundness_ofFamily_iff]
+  rw [OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff]
   rintro ⟨stmt, data⟩ - hnot P
   have hfalse : ¬ indexedRelation (⇑D) 0 (RoundStatement.ofSpec stmt)
       (toPolynomial (data ()).val (data ()).property) := by
@@ -1004,12 +1006,13 @@ theorem soundness [Fintype R] [IsDomain R] :
     change (stmt, interpretInput R deg n data) ∈ (Spec.relationRound R n deg D 0).language
     apply (Set.mem_language_iff _ _).mpr
     exact ⟨(), (indexedRelation_embedding D 0 stmt _).mp h⟩
-  have hC := interval_soundness (⇑D) (unifSpec + ambient) world.withCoins 0 n (by omega)
+  have hC := interval_soundness (⇑D) (unifSpec + ambient) world.withImports 0 n (by omega)
     (RoundStatement.ofSpec stmt) data P hfalse
   rw [← full_run_interval D (unifSpec + ambient) stmt data P, ← liftComp_eq_liftM,
-    liftComp_map, experiment_map, prEvent_map] at hC
+    liftComp_map, StatefulOracle.experiment_map, prEvent_map] at hC
   rw [OracleVerifier.runWithCoins_eq_reassocRight _ stmt data P (SubSpec.identity ambient),
-    OracleVerifier.liftWorld_self, run_liftWorld_coins, experiment_reassocRight]
+    OracleVerifier.liftWorld_self, run_liftWorld_coins, ← OracleComp.reassocRight,
+    StatefulOracle.experiment_reassocRight]
   have herror : (n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) =
       ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx,
         (deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by

@@ -24,7 +24,7 @@ outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This
   notions quantify over.
 * **The challenges.** The run does not sample. It returns an `OracleComp` whose queries go to
   `ambient + challengeSpec plainSig s`: the ambient oracles (a random oracle, say) and one challenge
-  query per challenge node of the protocol. `experiment` (`ArkLib.Interactive.Security.Model`)
+  query per challenge node of the protocol. `StatefulOracle.experiment`
   answers the challenge queries with a handler that it takes as an argument. With the uniform
   handler `challengeQueryImpl`, which draws each challenge with `$ᵗ`, the run is the paper's
   public-coin run. The security notions hold relative to whatever handler they are given.

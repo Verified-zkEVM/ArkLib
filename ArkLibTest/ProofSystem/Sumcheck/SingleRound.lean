@@ -91,10 +91,10 @@ theorem run_oneRound {Out : Type} (q : R⦃≤ deg⦄[X]) (finish : R → Out) (
 
 omit [DecidableEq R] [SampleableType R] in
 /-- In an experiment, drawing one challenge runs the challenge implementation once. -/
-theorem experiment_drawOne {α : Type} (world : StatefulOracle amb)
+theorem experiment_drawOne {α : Type} (world : StatefulOracle unifSpec amb)
     (ch : QueryImpl (challengeSpec oracleSig (protocol R deg 1)) ProbComp)
     (f : (Fin 1 → R) → α) :
-    experiment (world.prod (.ofStateless ch))
+    (world.prod (.ofStateless ch)).experiment
         (liftComp (f <$> drawChallenges
           (m := OracleComp (amb + challengeSpec oracleSig (protocol R deg 1))) 1 (fun c =>
             liftM ((amb + challengeSpec oracleSig (protocol R deg 1)).query (.inr c)))) _) =
@@ -114,7 +114,7 @@ theorem experiment_drawOne {α : Type} (world : StatefulOracle amb)
     funext j
     rw [Subsingleton.elim (α := Fin 1) j 0]
     rfl
-  rw [hprog, experiment_prod_ofStateless]
+  rw [hprog, StatefulOracle.experiment_prod_ofStateless]
   refine bind_congr fun s => ?_
   rw [simulateQ_map, simulateQ_spec_query, StateT.run'_eq, StateT.run_map, Functor.map_map]
   simp only [QueryImpl.addLift, QueryImpl.add_apply_inr, QueryImpl.liftTarget_apply_run,
@@ -124,14 +124,14 @@ theorem experiment_drawOne {α : Type} (world : StatefulOracle amb)
 omit [SampleableType R] in
 /-- The outcome of a committed run on any event is the mass of the challenges whose outcome lies
 in it. -/
-theorem outcome_oneRound {Out : Type} (world : StatefulOracle amb)
+theorem outcome_oneRound {Out : Type} (world : StatefulOracle unifSpec amb)
     (ch : QueryImpl (challengeSpec oracleSig (protocol R deg 1)) ProbComp)
     (q : R⦃≤ deg⦄[X]) (finish : R → Out) (c₀ : R)
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (E : Set (Outcome1 (R := R) (deg := deg) Out)) :
     letI : MeasurableSpace (Outcome1 (R := R) (deg := deg) Out) := ⊤
     letI : MeasurableSpace R := ⊤
-    𝒟[experiment (world.prod (.ofStateless ch))
+    𝒟[(world.prod (.ofStateless ch)).experiment
         (liftComp ((verifier R deg 1 D amb).run stmt oStmt (oneRound amb q finish c₀)) _)] E =
       𝒟[(world.init >>= fun _ => ch (headNode 0) : ProbComp R)]
         ((outcome1 amb D q finish stmt oStmt) ⁻¹' E) := by
