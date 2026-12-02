@@ -83,21 +83,19 @@ example : Sumcheck.Interpreted.transportDraw (N := F⦃≤ 2⦄[X])
 /-- Perfect completeness of the computable Sumcheck with uniform challenges. -/
 example :
     letI : MeasurableSpace (Computable.HonestOutcome F 2 3) := ⊤
-    completeness (Computable.roundRelation F 2 3 D₂ 0)
+    Interactive.completeness (Computable.roundRelation F 2 3 D₂ 0)
       ((Computable.roundRelation F 2 3 D₂ (Fin.last 3)).const _)
       (Computable.judgement F 2 3 D₂)
-      (fun x _ => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
+      (fun x _ => 𝒟[((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ (challengeSpec oracleSig (Computable.protocol F 2 3))
-          (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
+          (Sumcheck.Interpreted.challengeSampleable F _ _ 3))).experiment
         (liftComp ((Computable.verifier F 2 3 D₂ ambient).run x.1 x.2
-          (Computable.honestProver D₂ x.1 x.2)) _)])
-      (fun _ _ => evalDist_apply_univ_le_one _) 0 := by
-  have hc := Computable.perfectCompleteness (deg := 2) (n := 3) D₂ ambient
-    ((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ (challengeSpec oracleSig (Computable.protocol F 2 3))
-        (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
-  simp only [OracleVerifier.runWithCoins_liftProver] at hc
-  exact hc
+          (Computable.honestProver D₂ x.1 x.2)) _)]) 0 := by
+  simpa only [OracleVerifier.runWithCoins_liftProver] using
+    (Computable.perfectCompleteness (deg := 2) (n := 3) D₂ ambient
+      ((StatefulOracle.mk _ init impl).prod
+        (@StatefulOracle.fresh _ (challengeSpec oracleSig (Computable.protocol F 2 3))
+          (Sumcheck.Interpreted.challengeSampleable F _ _ 3))))
 
 /-- A supported run accepts a true output even before choosing any oracle distribution. -/
 example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Computable.Input F 2 3)
@@ -113,10 +111,9 @@ example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Comput
 example (Out : Transcript oracleSig (Computable.protocol F 2 3) → Type) :
     letI : MeasurableSpace (Computable.RunOutcome F 2 3 Out) := ⊤
     letI : MeasurableSpace (Spec.StatementRound F 3 0 × ∀ _ : Unit, Computable.Input F 2 3) := ⊤
-    Interactive.soundness
-      ((Computable.verifier F 2 3 D₂ ambient).classicalModel (Out := Out)
-        ((StatefulOracle.mk _ init impl).prod
-        (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3))))
+    ((Computable.verifier F 2 3 D₂ ambient).classicalModel (Out := Out)
+      ((StatefulOracle.mk _ init impl).prod
+        (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))).soundness
       (Legacy.legacyLang (Computable.language F 2 3 D₂ 0))
       ((Legacy.legacyLang (Computable.language F 2 3 D₂ (Fin.last 3))).const _)
       (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
@@ -216,10 +213,10 @@ true endpoint claim with probability at most `1/17`, for a prover whose private 
 depends on the challenge. -/
 theorem suffix_soundness_one_seventeenth {ι : Type} (ambient : OracleSpec ι) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    Pr{let obs ← (experiment ((StatefulOracle.mk _ init impl).prod
+    Pr{let obs ← (((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _
         (challengeSpec oracleSig (Computable.protocol SumcheckRuntime.F 1 1))
-        (Interpreted.challengeSampleable SumcheckRuntime.F _ _ 1)))
+        (Interpreted.challengeSampleable SumcheckRuntime.F _ _ 1))).experiment
       (liftComp ((Computable.intervalVerifier zeroZero ambient 1 1 (by decide)).run
         shiftStart original (shiftProver ambient)) _))}[
         ∃ t, obs.2.2 = some t ∧

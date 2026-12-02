@@ -58,14 +58,15 @@ theorem viewProgram_bind_decide (stmt : S) (wit : W stmt) :
   simp only [viewProgram, runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
     bind_map_left, _root_.map_bind, LawfulApplicative.map_pure]
 
-variable [∀ c, SampleableType (challengeSpec plainSig s c)] (world : StatefulOracle ambient)
+variable [∀ c, SampleableType (challengeSpec plainSig s c)]
+  (world : StatefulOracle unifSpec ambient)
 
 /-- The honest verifier's view in [CO25, Definition 7.2]. Fresh challenges and private prover
 coins are uniform. The prover's terminal computation takes effect, and the experiment returns
 only the transcript marginal, before the verifier decides. See `viewProgram_bind_decide` for the
 program equality that preserves correlation with the world. -/
 def honestVerifierView (stmt : S) (wit : W stmt) : ProbComp (HonestVerifierView s) :=
-  experiment (world.prod (.fresh _)) (R.viewProgram stmt wit)
+  (world.prod (.fresh _)).experiment (R.viewProgram stmt wit)
 
 /-- Statistical honest-verifier zero knowledge with a supplied simulator
 for the distance condition of [CO25, §7.1, Definition 7.3] and

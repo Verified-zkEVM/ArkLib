@@ -28,7 +28,7 @@ instance (c : ChallengeNode plainSig tree) : SampleableType (challengeSpec plain
 
 def emptyHandler : QueryImpl emptySpec ProbComp := ⟨fun q => nomatch q⟩
 
-def world : StatefulOracle emptySpec := .ofStateless emptyHandler
+def world : StatefulOracle unifSpec emptySpec := .ofStateless emptyHandler
 
 def rejecting : Verifier emptySpec tree Unit (fun _ => Unit) where
   decide _ _ _ := failure
@@ -71,7 +71,8 @@ private theorem viewLaw {s : Protocol} [∀ c, SampleableType (challengeSpec pla
     P.honestVerifierView world stmt w =
       simulateQ (handler s) (P.viewProgram stmt w) := by
   unfold Reduction.honestVerifierView world StatefulOracle.fresh
-  erw [experiment_stateless_withCoins (pure (PUnit.unit : PUnit)) _ _, LawfulMonad.pure_bind]
+  erw [StatefulOracle.experiment_stateless_withImports (pure (PUnit.unit : PUnit)) _ _,
+    LawfulMonad.pure_bind]
 
 /-- Any prover draw with the uniform bit law gives the same view as sampling the message. -/
 private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)

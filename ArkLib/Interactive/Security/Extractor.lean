@@ -329,7 +329,7 @@ noncomputable def classicalStraightLine {ι κ : Type} {S : Type} {ambient : Ora
     [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -339,7 +339,7 @@ noncomputable def classicalStraightLine {ι κ : Type} {S : Type} {ambient : Ora
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     ExtractionInterface (V.classicalModel (Out := Out) oracle embedding lawful injective) Witness :=
   ExtractionInterface.ofFamily (Extractor.StraightLine ambient s Witness Wout)
-    (fun E stmt adv => 𝒟[Interactive.experiment oracle
+    (fun E stmt adv => 𝒟[oracle.experiment
       (extractionGame V readOut E stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- The tagged classical interface for straight-line extractors that ignore the logs. -/
@@ -350,7 +350,7 @@ noncomputable def classicalTranscriptOnly {ι κ : Type} {S : Type} {ambient : O
     [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -360,7 +360,7 @@ noncomputable def classicalTranscriptOnly {ι κ : Type} {S : Type} {ambient : O
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     ExtractionInterface (V.classicalModel (Out := Out) oracle embedding lawful injective) Witness :=
   ExtractionInterface.ofFamily (Extractor.TranscriptOnly ambient s Witness Wout)
-    (fun E stmt adv => 𝒟[Interactive.experiment oracle
+    (fun E stmt adv => 𝒟[oracle.experiment
       (extractionGame V readOut E.withLogs stmt adv embedding)]) (fun _ _ _ => 0)
 
 private theorem run'_bind_map_const {ι σ α β γ : Type} {spec : OracleSpec ι}
@@ -382,17 +382,16 @@ theorem classicalStraightLine_marginal {ι κ : Type} {S : Type} {ambient : Orac
     (Witness : S → Type)
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.StraightLine ambient s Witness Wout)
     (stmt : S) (adv : Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    (𝒟[Interactive.experiment oracle (extractionGame V readOut E stmt adv embedding)]).map
-      Prod.fst = 𝒟[Interactive.experiment oracle (V.runWithCoins stmt adv embedding)] := by
+    (𝒟[oracle.experiment (extractionGame V readOut E stmt adv embedding)]).map
+      Prod.fst = 𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)] := by
   rw [← evalDist_map _ measurable_fst]
   refine EvalDistEq.evalDist_eq ?_
-  simp only [Interactive.experiment, StatefulOracle.runGame, StatefulOracle.runStage,
-    _root_.map_bind]
+  simp only [StatefulOracle.experiment, StatefulOracle.runGame, _root_.map_bind]
   refine EvalDistEq.bind_right (m := ProbComp) _ fun st => ?_
   have hgame : Prod.fst <$> extractionGame V readOut E stmt adv embedding =
       (V.liftWorld embedding).runWithLog stmt adv >>= fun y =>
@@ -426,14 +425,14 @@ theorem classicalTranscriptOnly_marginal {ι κ : Type} {S : Type} {ambient : Or
     (Witness : S → Type)
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.TranscriptOnly ambient s Witness Wout)
     (stmt : S) (adv : Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    (𝒟[Interactive.experiment oracle
+    (𝒟[oracle.experiment
       (extractionGame V readOut E.withLogs stmt adv embedding)]).map Prod.fst =
-        𝒟[Interactive.experiment oracle (V.runWithCoins stmt adv embedding)] :=
+        𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)] :=
   classicalStraightLine_marginal Witness V oracle readOut E.withLogs stmt adv embedding
 
 /-- The classical straight-line extraction experiment preserves the tagged adversary's joint
@@ -444,7 +443,7 @@ theorem classicalStraightLine_marginal_tagged {ι κ : Type} {S : Type} {ambient
     (Witness : S → Type) [MeasurableSpace S] [MeasurableSingletonClass S]
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.StraightLine ambient s Witness Wout)
     (adv : Σ _ : S, Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -470,7 +469,7 @@ theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {S : Type} {ambie
     (Witness : S → Type) [MeasurableSpace S] [MeasurableSingletonClass S]
     [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.TranscriptOnly ambient s Witness Wout)
     (adv : Σ _ : S, Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -777,7 +776,7 @@ noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -787,7 +786,7 @@ noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     ExtractionInterface (V.classicalModel (Out := Out) oracle embedding lawful injective) Witness :=
   ExtractionInterface.ofFamily (Extractor.OracleStraightLine ambient s Witness Wout)
-    (fun E stmt adv => 𝒟[Interactive.experiment oracle
+    (fun E stmt adv => 𝒟[oracle.experiment
       (V.extractionGame readOut E stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- The tagged classical oracle interface for straight-line extractors that ignore the logs. -/
@@ -796,7 +795,7 @@ noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -806,7 +805,7 @@ noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     ExtractionInterface (V.classicalModel (Out := Out) oracle embedding lawful injective) Witness :=
   ExtractionInterface.ofFamily (Extractor.OracleTranscriptOnly ambient s Witness Wout)
-    (fun E stmt adv => 𝒟[Interactive.experiment oracle
+    (fun E stmt adv => 𝒟[oracle.experiment
       (V.extractionGame readOut E.withLogs stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- At a fixed statement and input oracle data, the classical straight-line oracle experiment
@@ -815,17 +814,16 @@ theorem classicalStraightLine_marginal (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.OracleStraightLine ambient s Witness Wout)
     (stmt : S × inputs.Data) (adv : Prover oracleSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    (𝒟[Interactive.experiment oracle (V.extractionGame readOut E stmt adv embedding)]).map
-      Prod.fst = 𝒟[Interactive.experiment oracle (V.runWithCoins stmt.1 stmt.2 adv embedding)] := by
+    (𝒟[oracle.experiment (V.extractionGame readOut E stmt adv embedding)]).map
+      Prod.fst = 𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 adv embedding)] := by
   rw [← evalDist_map _ measurable_fst]
   refine EvalDistEq.evalDist_eq ?_
-  simp only [Interactive.experiment, StatefulOracle.runGame, StatefulOracle.runStage,
-    _root_.map_bind]
+  simp only [StatefulOracle.experiment, StatefulOracle.runGame, _root_.map_bind]
   refine EvalDistEq.bind_right (m := ProbComp) _ fun st => ?_
   have hgame : Prod.fst <$> V.extractionGame readOut E stmt adv embedding =
       (V.liftWorld embedding).runWithAmbientLog stmt.1 stmt.2 adv >>= fun y =>
@@ -857,14 +855,14 @@ theorem classicalTranscriptOnly_marginal (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.OracleTranscriptOnly ambient s Witness Wout)
     (stmt : S × inputs.Data) (adv : Prover oracleSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    (𝒟[Interactive.experiment oracle
+    (𝒟[oracle.experiment
       (V.extractionGame readOut E.withLogs stmt adv embedding)]).map Prod.fst =
-        𝒟[Interactive.experiment oracle (V.runWithCoins stmt.1 stmt.2 adv embedding)] :=
+        𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 adv embedding)] :=
   V.classicalStraightLine_marginal Witness oracle readOut E.withLogs stmt adv embedding
 
 /-- The classical straight-line oracle extraction experiment preserves the tagged adversary's
@@ -874,7 +872,7 @@ theorem classicalStraightLine_marginal_tagged (Witness : (S × inputs.Data) → 
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.OracleStraightLine ambient s Witness Wout)
     (adv : Σ _ : S × inputs.Data, Prover oracleSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -898,7 +896,7 @@ theorem classicalTranscriptOnly_marginal_tagged (Witness : (S × inputs.Data) �
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (readOut : ∀ tr, Out tr → Wout tr) (E : Extractor.OracleTranscriptOnly ambient s Witness Wout)
     (adv : Σ _ : S × inputs.Data, Prover oracleSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by

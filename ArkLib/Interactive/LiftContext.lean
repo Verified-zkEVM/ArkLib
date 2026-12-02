@@ -505,7 +505,7 @@ theorem Verifier.Compatible.of_liftWorld_coins
 theorem Verifier.liftContext_soundness
     (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient s InnerIn InnerOut)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterOut}
     {outputI : PromiseRelation.Family (Path s) InnerOut}
@@ -519,13 +519,13 @@ theorem Verifier.liftContext_soundness
   refine le_trans ?_ (h Out (lens.proj stmt) hadmI hlangI p)
   rw [Verifier.liftContext_liftWorld_coins, Verifier.liftContext_run]
   dsimp only
-  rw [simulateQ_map, experiment_map]
+  rw [OracleComp.reassocRight, simulateQ_map, StatefulOracle.experiment_map]
   refine prEvent_map_le_of_support _ _ _ _ fun obs hobs => ?_
   rintro ⟨t, ht, hout⟩
   obtain ⟨t', ht', rfl⟩ := Option.map_eq_some_iff.mp ht
   refine ⟨t', ht', hlens.lift_sound stmt _ t' hadm hlang ?_ hout⟩
   let V' := V.liftWorld (ambient := unifSpec + ambient)
-  have hstage := support_experiment_subset oracle
+  have hstage := StatefulOracle.support_experiment_subset oracle
     (simulateQ QueryImpl.reassocRight (V'.run (lens.proj stmt) p)) hobs
   have hrun := support_simulateQ_subset QueryImpl.reassocRight (V'.run (lens.proj stmt) p) hstage
   have hc := V'.compatible_of_mem_support_run (lens.proj stmt) p hrun ht'
@@ -538,7 +538,7 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterO InnerO)
     (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerO)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterStmtOut}
     {outputI : PromiseRelation.Family (Path s) InnerStmtOut}
@@ -563,12 +563,12 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
   have hI := h.2 _ w' hrel'
-  change 1 - ε ≤ 𝒟[experiment oracle
+  change 1 - ε ≤ 𝒟[oracle.experiment
     ((R.liftContext lens).runOutcome stmt (witnessO stmt w))] _
-  change 1 - ε ≤ 𝒟[experiment oracle
+  change 1 - ε ≤ 𝒟[oracle.experiment
     (R.runOutcome (lens.stmt.proj stmt) (witnessI _ w'))] _ at hI
   rw [hw'] at hI
-  rw [Reduction.liftContext_runOutcome, experiment_map]
+  rw [Reduction.liftContext_runOutcome, StatefulOracle.experiment_map]
   rw [← prEvent_eq_evalDist_of_discrete] at hI ⊢
   refine le_trans hI (prEvent_le_map_of_support _ _ _ _ fun obs hobs hhon => ?_)
   obtain ⟨tr, o, verdict⟩ := obs
@@ -578,7 +578,7 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     exact absurd ht (by simp [OutputJudgement.ofOutcome])
   | some t =>
     refine hlens.lift_complete stmt w hrel tr o t ?_ hhon
-    have hs := support_experiment_subset _ _ hobs
+    have hs := StatefulOracle.support_experiment_subset _ _ hobs
     rw [Reduction.runOutcome, R.verifier.runWithCoins_eq_reassocRight _ _
       (OracleSpec.SubSpec.identity ambient), Verifier.liftWorld_self] at hs
     exact Verifier.Compatible.of_liftWorld_coins

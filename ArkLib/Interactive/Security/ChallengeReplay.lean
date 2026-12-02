@@ -275,13 +275,14 @@ variable {ι κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
   [DecidableEq κ] [∀ q, SampleableType (chal.Range q)]
 
 /-- A computation routed through the prover's coin and world slots preserves the challenge cache. -/
-theorem StatefulOracle.runStage_proverWithCoins_cache_eq
-    (world : StatefulOracle ambient) {α : Type} (program : OracleComp (unifSpec + ambient) α)
+theorem simulateQ_proverWithCoins_cache_eq
+    (world : StatefulOracle unifSpec ambient) {α : Type}
+    (program : OracleComp (unifSpec + ambient) α)
     (st : world.State × chal.QueryCache) {z : α × (world.State × chal.QueryCache)}
-    (hz : z ∈ support (((world.prod (.cached chal)).runStage
+    (hz : z ∈ support ((simulateQ (world.prod (.cached chal)).withImports.impl
       (simulateQ QueryImpl.proverWithCoins program)).run st)) :
     z.2.2 = st.2 := by
-  exact world.cache_eq_of_mem_support_runStage_nonChallenge
+  exact world.cache_eq_of_mem_support_run_nonKey
     (allQueriesSatisfy_simulateQ_nonChallenge _ program proverQuery_nonChallenge) st hz
 
 end CachedInteraction
@@ -293,27 +294,25 @@ variable {ι : Type} {ambient : OracleSpec ι} {s : FreeM P Unit}
 
 /-- An interaction with the cached handler writes exactly the challenges recorded in its transcript.
 From the empty cache, the final cache contains precisely those entries. -/
-theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle ambient)
+theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle unifSpec ambient)
     {Out : Transcript l s → Type} (p : Prover l (unifSpec + ambient) s Out)
     (st : world.State × (challengeSpec l s).QueryCache)
     {z : ((tr : Transcript l s) × Out tr × Unit) ×
       (world.State × (challengeSpec l s).QueryCache)}
-    (hz : z ∈ support (((world.prod (.cached (challengeSpec l s))).runStage
+    (hz : z ∈ support ((simulateQ (world.prod (.cached (challengeSpec l s))).withImports.impl
       (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
         (sampler l s QueryImpl.challengeWithCoins))).run st)) :
     z.2.2 = z.1.1.challengeEntries.foldl (fun c e => c.cacheQuery e.1 e.2) st.2 := by
-  unfold StatefulOracle.runStage at hz
   rw [simulateQ_run_simulate_sampler] at hz
   let oracle := world.prod (.cached (challengeSpec l s))
-  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
+  let impl := oracle.withImports.impl
   change z ∈ support ((Interaction.TwoParty.Lens.run s
     (p.simulate ⟨fun q => simulateQ impl (QueryImpl.proverWithCoins q)⟩)
     (sampler l s fun q => simulateQ impl (QueryImpl.challengeWithCoins q))).run st) at hz
   refine cache_eq_foldl_of_mem_support_run _ ?_ s p _ (fun q value c => c.cacheQuery q value)
     ?_ st z hz
   · intro α program state outcome ho
-    apply StatefulOracle.runStage_proverWithCoins_cache_eq world program state
-    unfold StatefulOracle.runStage
+    apply simulateQ_proverWithCoins_cache_eq world program state
     rw [QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun _ => rfl)]
     exact ho
   · intro q state outcome ho
@@ -328,12 +327,12 @@ theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle ambient)
 
 /-- Replaying the path of a cached interaction reads its recorded challenges and returns the
 same cache. The result applies to plain protocols and oracle protocols. -/
-theorem replayChallenges_of_mem_support_cached_run (world : StatefulOracle ambient)
+theorem replayChallenges_of_mem_support_cached_run (world : StatefulOracle unifSpec ambient)
     {Out : Transcript l s → Type} (p : Prover l (unifSpec + ambient) s Out)
     (st : world.State × (challengeSpec l s).QueryCache)
     {z : ((tr : Transcript l s) × Out tr × Unit) ×
       (world.State × (challengeSpec l s).QueryCache)}
-    (hz : z ∈ support (((world.prod (.cached (challengeSpec l s))).runStage
+    (hz : z ∈ support ((simulateQ (world.prod (.cached (challengeSpec l s))).withImports.impl
       (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
         (sampler l s QueryImpl.challengeWithCoins))).run st)) :
     (replayChallenges s z.1.1.path (challengeSpec l s).randomOracle).run z.2.2 =

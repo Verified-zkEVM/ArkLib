@@ -52,15 +52,15 @@ theorem false_claim_bound {Out : Transcript oracleSig (protocol F deg n) → Typ
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound F n deg D 0).language) :
     letI : MeasurableSpace (Outcome oracleSig (protocol F deg n) Out
       (fun _ => Spec.StatementRound F n (Fin.last n) × (∀ i, Spec.OracleStatement F n deg i))) := ⊤
-    𝒟[experiment ((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F deg n)))
+    𝒟[((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (challengeSampleable F deg n))).experiment
         (liftComp ((verifier F deg n D amb).run stmt oStmt P) _)] (accepted D) ≤
       (n : ℝ≥0∞) * deg / Fintype.card F := by
   let : MeasurableSpace (Outcome oracleSig (protocol F deg n) Out
       (fun _ => Spec.StatementRound F n (Fin.last n) × (∀ i, Spec.OracleStatement F n deg i))) := ⊤
   let : MeasurableSpace (Spec.StatementRound F n 0 × ∀ i, Spec.OracleStatement F n deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy F deg n D amb ⟨_, init, impl⟩ Out
-  rw [Interactive.OracleVerifier.classicalModel, soundness_ofFamily_iff] at hs
+  rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
   have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse)
     (liftFixtureProver P)
   simp only [liftFixtureProver, Interactive.OracleVerifier.runWithCoins_liftProver] at h
@@ -97,7 +97,12 @@ example :
         (∀ i, Spec.OracleStatement F 2 1 i)) × Unit) (Wout := fun _ => Unit)
       (fun _ => Unit) oracle (fun _ o => o.2)
       (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
-    knowledgeSoundness _ (legacyRel (Spec.relationRound F 2 1 D₂ 0))
+    ((verifier F 1 2 D₂ ambient).classicalModel
+      (Out := fun _ => (Spec.StatementRound F 2 (Fin.last 2) ×
+      (∀ i, Spec.OracleStatement F 2 1 i)) × Unit) oracle
+      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _)
+      Function.injective_id).knowledgeSoundness
+      (legacyRel (Spec.relationRound F 2 1 D₂ 0))
       ((legacyRel (Spec.relationRound F 2 1 D₂ (Fin.last 2))).const _)
       (knowledgeJudgementOn (protocol F 1 2) (Spec.relationRound F 2 1 D₂ (Fin.last 2)))
       interface
@@ -116,17 +121,15 @@ example :
       (fun _ => (Spec.StatementRound F 3 (Fin.last 3) × (∀ i, Spec.OracleStatement F 3 2 i)) ×
         Unit) (fun _ => Spec.StatementRound F 3 (Fin.last 3) × (∀ i, Spec.OracleStatement F 3 2
           i))) := ⊤
-    completeness (legacyRel (Spec.relationRound F 3 2 D₂ 0))
+    Interactive.completeness (legacyRel (Spec.relationRound F 3 2 D₂ 0))
       ((legacyRel (Spec.relationRound F 3 2 D₂ (Fin.last 3))).const _)
       (knowledgeJudgementOn (protocol F 2 3) (Spec.relationRound F 3 2 D₂ (Fin.last 3)))
-      (fun x w => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
-        (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3)))
+      (fun x w => 𝒟[((StatefulOracle.mk _ init impl).prod
+        (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3))).experiment
         (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2
-          (legacyProver F 2 3 D₂ ambient x w)) _)])
-      (fun _ _ => evalDist_apply_univ_le_one _) 0 := by
-  have hc := legacyProver_perfectCompleteness F 2 3 D₂ ambient ⟨_, init, impl⟩
-  simp only [OracleVerifier.runWithCoins_liftProver] at hc
-  exact hc
+          (legacyProver F 2 3 D₂ ambient x w)) _)]) 0 := by
+  simpa only [OracleVerifier.runWithCoins_liftProver] using
+    legacyProver_perfectCompleteness F 2 3 D₂ ambient ⟨_, init, impl⟩
 
 end Concrete
 

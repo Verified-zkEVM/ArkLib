@@ -121,24 +121,15 @@ private theorem presampled_view [∀ i, Fintype (pSpec.Challenge i)]
   · simp only [map_eq_bind_pure_comp, bind_assoc, Function.comp_apply, LawfulMonad.pure_bind]
     rfl
 
-/-- Stateless ambient and challenge handlers interpret the two query slots directly. -/
-private theorem stateless_experiment {κ α : Type} {chal : OracleSpec κ}
-    (impl : QueryImpl ambient ProbComp) (ch : QueryImpl chal ProbComp)
-    (x : OracleComp (ambient + chal) α) :
-    experiment ((StatefulOracle.ofStateless impl).prod (.ofStateless ch)) (liftComp x _) =
-      simulateQ (impl + ch) x := by
-  erw [experiment_stateless_withCoins (pure (PUnit.unit : PUnit)) impl ch, LawfulMonad.pure_bind,
-    QueryImpl.simulateQ_add_liftComp_right]
-
 variable [∀ i, SampleableType (pSpec.Challenge i)]
   [∀ c, SampleableType (challengeSpec plainSig (protocol pSpec) c)]
 
 /-- Reindexing a uniform legacy challenge preserves its law at each tree node. -/
-private theorem fresh_reindex {α : Type} (world : StatefulOracle ambient)
+private theorem fresh_reindex {α : Type} (world : StatefulOracle unifSpec ambient)
     (x : OracleComp (ambient + challengeSpec plainSig (protocol pSpec)) α) :
-    experiment (world.prod (.fresh (challengeSpec plainSig (protocol pSpec)))) (liftComp x _) =ᵈ
-      experiment (world.prod (.ofStateless
-        (plainChallengeImpl (pSpec := pSpec) ProtocolSpec.challengeQueryImpl)))
+    (world.prod (.fresh (challengeSpec plainSig (protocol pSpec)))).experiment (liftComp x _) =ᵈ
+      (world.prod (.ofStateless
+        (plainChallengeImpl (pSpec := pSpec) ProtocolSpec.challengeQueryImpl))).experiment
         (liftComp x _) := by
   apply experiment_prod_ofStateless_evalDistEq
   intro st
@@ -178,12 +169,12 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     (QueryImpl.ofLift ambient (OracleComp spec))
     (QueryImpl.ofLift (challengeSpec plainSig s) (OracleComp spec))
     (fun _ => rfl) (fun _ => rfl) p
-  change experiment (world.prod (.fresh (challengeSpec plainSig s)))
+  change (world.prod (.fresh (challengeSpec plainSig s))).experiment
     ((fun r => view r.1) <$> Interaction.TwoParty.Lens.run s
       (p.withCoins.simulate QueryImpl.proverWithCoins)
       (sampler plainSig s QueryImpl.challengeWithCoins)) =ᵈ _
   rw [← hl, ← liftComp_map]
-  change experiment (world.prod (.fresh _)) (liftComp ((fun r => view r.1) <$> core) _) =ᵈ _
+  change (world.prod (.fresh _)).experiment (liftComp ((fun r => view r.1) <$> core) _) =ᵈ _
   refine (fresh_reindex world _).trans ?_
   rw [experiment_challengeReindex, simulateQ_map]
   dsimp only [core]
@@ -195,7 +186,7 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
       (stateless_challengeOracle world.impl ch _).map _
   refine (experiment_prod_ofStateless_evalDistEq world ch ch
     (exch.map (fun r => view r.1))).trans ?_
-  rw [stateless_experiment]
+  rw [StatefulOracle.experiment_prod_ofStateless_ofStateless]
   have hd := decode_runWith_counterpartFirst R.prover stmt wit
   change (fun r => (decode pSpec r.1, r.2.1)) <$> legacyRun .counterpartFirst = _ at hd
   let recover (z : pSpec.FullTranscript × T × U) := encodeVerifierView (stmt, z.1)

@@ -9,6 +9,7 @@ public import ArkLib.Security.PrivateCoins
 public import ArkLib.Interactive.Reduction
 public import VCVio.EvalDist.ProbabilityNotation
 public import VCVio.OracleComp.EvalDist
+public import VCVio.OracleComp.Coercions.SubSpec.Routing
 public import ToMathlib.Control.StateT
 public import PolyFun.Interaction.TwoParty.Lens.Compose
 
@@ -25,7 +26,7 @@ outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This
   notions quantify over.
 * **The challenges.** The run does not sample. It returns an `OracleComp` whose queries go to
   `ambient + challengeSpec plainSig s`: the ambient oracles (a random oracle, say) and one challenge
-  query per challenge node of the protocol. `experiment` (`ArkLib.Interactive.Security.Model`)
+  query per challenge node of the protocol. `StatefulOracle.experiment`
   answers the challenge queries with a handler that it takes as an argument. With the uniform
   handler `challengeQueryImpl`, which draws each challenge with `$ᵗ`, the run is the paper's
   public-coin run. The security notions hold relative to whatever handler they are given.
@@ -90,28 +91,8 @@ namespace QueryImpl
 
 open OracleSpec OracleComp
 
-variable {ι κ ν : Type} {a : OracleSpec ι} {b : OracleSpec κ} {c : OracleSpec ν}
-
-/-- Reassociate three oracle slots while preserving each query and its response type. -/
-def reassocRight : QueryImpl ((a + b) + c) (OracleComp (a + (b + c))) where
-  toFun
-  | .inl (.inl q) => liftM ((a + (b + c)).query (.inl q))
-  | .inl (.inr q) => liftM ((a + (b + c)).query (.inr (.inl q)))
-  | .inr q => liftM ((a + (b + c)).query (.inr (.inr q)))
-
-/-- Reassociating the handlers with the slots preserves the interpreted computation. -/
-theorem simulateQ_reassocRight {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type}
-    (ha : QueryImpl a m) (hb : QueryImpl b m) (hc : QueryImpl c m)
-    (program : OracleComp ((a + b) + c) α) :
-    simulateQ (ha + (hb + hc)) (simulateQ reassocRight program) =
-      simulateQ ((ha + hb) + hc) program := by
-  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
-  rintro ((q | q) | q)
-  · exact simulateQ_spec_query (ha + (hb + hc)) (.inl q)
-  · exact simulateQ_spec_query (ha + (hb + hc)) (.inr (.inl q))
-  · exact simulateQ_spec_query (ha + (hb + hc)) (.inr (.inr q))
-
-variable {ambient : OracleSpec ι} {chal : OracleSpec κ}
+variable {ι κ : Type} {a : OracleSpec ι} {b : OracleSpec κ}
+  {ambient : OracleSpec ι} {chal : OracleSpec κ}
 
 /-- Apply a routing to the world queries of a stage, keeping its private coin queries. -/
 def routeWithCoins (routing : QueryImpl a (OracleComp b)) :

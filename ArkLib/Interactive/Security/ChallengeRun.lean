@@ -22,6 +22,7 @@ universe uA
 namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open StatefulOracle (keySlot)
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
 
@@ -41,7 +42,7 @@ private theorem allQueriesSatisfy_cast_focal {X : Type} {A : X → Type}
     (action : OracleComp (unifSpec + (ambient + chal)) (Choice .focal r X A)) :
     AllQueriesSatisfy (cast (congrArg (fun role =>
       OracleComp (unifSpec + (ambient + chal)) (Choice .focal role X A)) h) action)
-      IsNonChallengeQuery ↔ AllQueriesSatisfy action IsNonChallengeQuery := by
+      (keySlot · = none) ↔ AllQueriesSatisfy action (keySlot · = none) := by
   cases h
   rfl
 
@@ -56,8 +57,8 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
       (allowed : Set κ) (_ : Function.Injective key) (_ : ∀ c, key c ∈ allowed)
       (k : ((tr : Transcript l s) × Out tr × Unit) →
         OracleComp (unifSpec + (ambient + chal)) β),
-      (∀ result available, FreshChallengeQueries available (k result)) →
-      FreshChallengeQueries allowed
+      (∀ result available, FreshKeyQueries keySlot available (k result)) →
+      FreshKeyQueries keySlot allowed
         (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
           (sampler l s fun c => decode c <$> QueryImpl.challengeWithCoins (key c)) >>= k) := by
   induction s using FreeM.rec with
@@ -65,11 +66,11 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
     cases u
     intro Out p key decode allowed _ _ k hk
     rw [Interaction.TwoParty.Lens.run_pure, bind_assoc]
-    change FreshChallengeQueries allowed (simulateQ QueryImpl.proverWithCoins p >>= _)
-    apply FreshChallengeQueries.bind_left
+    change FreshKeyQueries keySlot allowed (simulateQ QueryImpl.proverWithCoins p >>= _)
+    apply FreshKeyQueries.bind_left
       (allQueriesSatisfy_simulateQ_nonChallenge _ _ proverQuery_nonChallenge)
     intro out
-    change FreshChallengeQueries allowed (k ⟨⟨⟩, out, ()⟩)
+    change FreshKeyQueries keySlot allowed (k ⟨⟨⟩, out, ()⟩)
     exact hk _ _
   | liftBind a next ih =>
     intro Out p key decode allowed hkey hmem k hk
@@ -77,7 +78,7 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
     rcases (show owner l a = .sender ∨ owner l a = .receiver by
       cases owner l a <;> simp) with h | h
     · rw [run_sampler_sender h, Prover.simulate_node, cast_focal_map h, bind_map_left]
-      apply FreshChallengeQueries.bind_left
+      apply FreshKeyQueries.bind_left
       · rw [allQueriesSatisfy_cast_focal h]
         exact allQueriesSatisfy_simulateQ_nonChallenge _ _ proverQuery_nonChallenge
       rintro ⟨x, p'⟩
@@ -85,15 +86,15 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
         allowed (hkey.comp (child x).injective) (fun c => hmem (child x c))
         (fun result => k ⟨⟨x, result.1⟩, result.2.1, result.2.2⟩) (fun result A => hk _ A)
     · rw [run_sampler_receiver h, Prover.simulate_node, cast_focal_map h, bind_map_left]
-      apply FreshChallengeQueries.bind_left
+      apply FreshKeyQueries.bind_left
       · rw [allQueriesSatisfy_cast_focal h]
         exact allQueriesSatisfy_simulateQ_nonChallenge _ _ proverQuery_nonChallenge
       intro f
       let root : ChallengeNode l (.liftBind a next) := ⟨.inl ⟨⟩, h⟩
-      change FreshChallengeQueries allowed ((decode root <$> QueryImpl.challengeWithCoins
+      change FreshKeyQueries keySlot allowed ((decode root <$> QueryImpl.challengeWithCoins
         (key root)) >>= _)
       rw [bind_map_left]
-      apply FreshChallengeQueries.challenge_bind (hmem root)
+      apply FreshKeyQueries.key_bind (key := keySlot) (q := .inr (.inr (key root))) rfl (hmem root)
       intro answer
       -- Restrict the key assignment to the chosen child. Its image excludes the root.
       let x := decode root answer
@@ -112,19 +113,19 @@ theorem freshChallengeQueries_run_keyed {P : PFunctor.{uA, 0}}
     (p : Prover l (unifSpec + ambient) s Out)
     (key : ChallengeNode l s → κ) (decode : ∀ c, chal (key c) → challengeSpec l s c)
     (available : Set κ) (injective : Function.Injective key) (mem : ∀ c, key c ∈ available) :
-    FreshChallengeQueries available
+    FreshKeyQueries keySlot available
       (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
         (sampler l s fun c => decode c <$> QueryImpl.challengeWithCoins (key c))) := by
   simpa only [_root_.bind_pure] using
     freshChallengeQueries_run_bind l s p key decode available injective mem pure
-      (fun x A => FreshChallengeQueries.pure A x)
+      (fun x A => FreshKeyQueries.pure keySlot A x)
 
 /-- The sampler queries each challenge node at most once in a run. This applies to both plain
 and oracle protocols. The prover queries only the coin and world slots. -/
 theorem freshChallengeQueries_run {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly0} {s : FreeM P Unit} {Out : Transcript l s → Type}
     (p : Prover l (unifSpec + ambient) s Out) :
-    FreshChallengeQueries Set.univ
+    FreshKeyQueries keySlot Set.univ
       (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
         (sampler l s QueryImpl.challengeWithCoins)) := by
   simpa only [id_eq, LawfulFunctor.id_map] using
