@@ -496,7 +496,9 @@ public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldPSpec
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldProver
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldVerifier
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.LiftContextOutput
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Utils
 public import ArkLib.ProofSystem.Whir.Spec.Utils
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
