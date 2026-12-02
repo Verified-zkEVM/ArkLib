@@ -6,7 +6,7 @@ Authors: Quang Dao
 
 import ArkLib.Interactive.Oracle.LoggedExecution
 import ArkLib.Interactive.Oracle.Routing
-import VCVio.OracleComp.Runtime
+import VCVio.OracleComp.StatefulOracle.Basic
 
 /-! # The hidden-bit runtime fixture
 
@@ -114,12 +114,12 @@ def bitChallenges : QueryImpl (challengeSpec oracleSig bitCombined) Id where
 /-- Setup samples the hidden bit; each ambient request increments the count. Challenges leave
 the state alone. -/
 abbrev bitRuntime :
-    OracleRuntime coinSpec (bitAmbient + challengeSpec oracleSig bitCombined) where
+    _root_.StatefulOracle coinSpec (bitAmbient + challengeSpec oracleSig bitCombined) where
   State := Bool × Nat
-  setup := do
+  init := do
     let hidden : Bool ← liftM (coinSpec.query ())
     pure (hidden, 0)
-  handler := ⟨fun
+  impl := ⟨fun
     | .inl request => fun state =>
       pure (if request then state.1 else false, (state.1, state.2 + 1))
     | .inr c => fun state => pure (bitChallenges c, state)⟩

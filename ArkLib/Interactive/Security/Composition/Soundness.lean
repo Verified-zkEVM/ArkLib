@@ -10,7 +10,7 @@ public import ArkLib.Interactive.Security.Composition.Experiment
 public import ArkLib.Interactive.Security.Soundness
 public import VCVio.EvalDist.ProbabilityBounds
 public import VCVio.EvalDist.Monad.Disagreement.Measure
-public import VCVio.OracleComp.Runtime
+public import VCVio.OracleComp.StatefulOracle.Basic
 
 /-!
 # Composition soundness
@@ -46,8 +46,8 @@ the paper's:
   is the prefix transcript, the prover's suffix strategy and the ambient state.
 * The `_weighted_ae` forms let the suffix error depend on the boundary and integrate it over the
   boundary distribution.
-* The `_runtime` forms state the bound for a persistent `OracleRuntime`, through VCVio's
-  `OracleRuntime.run_bind_success_le` (`_ae`: `run_bind_success_le_ae`).
+* The `_runtime` forms state the bound for a persistent `StatefulOracle`, through VCVio's
+  `StatefulOracle.run_bind_success_le` (`_ae`: `run_bind_success_le_ae`).
 
 ## The seam theorems
 
@@ -631,19 +631,22 @@ theorem OracleVerifier.append_soundness_runtime {s₁ : OracleProtocol}
     {T : Path (s₁.append s₂) → Type}
     {Out : Transcript oracleSig (s₁.append s₂) → Type} {κ : Type} {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : OracleRuntime imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
+    (runtime : _root_.StatefulOracle imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
-    (Exceptional : RunResult runtime (RunBoundary oracleSig ambient s₁ s₂ Out) → Prop)
+    (Exceptional : StatefulOracle.RunResult runtime
+        (RunBoundary oracleSig ambient s₁ s₂ Out) → Prop)
     (Success : Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
-    (error : RunResult runtime (RunBoundary oracleSig ambient s₁ s₂ Out) → ℝ≥0∞)
-    (hsuffix : letI : MeasurableSpace (RunResult runtime
+    (error : StatefulOracle.RunResult runtime
+        (RunBoundary oracleSig ambient s₁ s₂ Out) → ℝ≥0∞)
+    (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
         (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
       (∫⁻ b in {b | ¬ Exceptional b},
         Pr{let result ← runtime.resume b (V.suffixRun stmt data)}[Success result.output]
           ∂𝒟[runtime.run (appendPrefixRun prover)]) ≤
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)]) :
-    letI : MeasurableSpace (RunResult runtime (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
+    letI : MeasurableSpace (StatefulOracle.RunResult runtime
+      (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
     Pr{let result ← runtime.run (V.run stmt data prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by
@@ -660,19 +663,22 @@ theorem Verifier.append_soundness_runtime {s₁ : Protocol} {s₂ : Path s₁ �
     {Out : Transcript plainSig (s₁.append s₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : OracleRuntime imports (ambient + challengeSpec plainSig (s₁.append s₂)))
+    (runtime : _root_.StatefulOracle imports (ambient + challengeSpec plainSig (s₁.append s₂)))
     (V : Verifier ambient (s₁.append s₂) S T) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out)
-    (Exceptional : RunResult runtime (RunBoundary plainSig ambient s₁ s₂ Out) → Prop)
+    (Exceptional : StatefulOracle.RunResult runtime
+        (RunBoundary plainSig ambient s₁ s₂ Out) → Prop)
     (Success : Outcome plainSig (s₁.append s₂) Out T → Prop)
-    (error : RunResult runtime (RunBoundary plainSig ambient s₁ s₂ Out) → ℝ≥0∞)
-    (hsuffix : letI : MeasurableSpace (RunResult runtime
+    (error : StatefulOracle.RunResult runtime
+        (RunBoundary plainSig ambient s₁ s₂ Out) → ℝ≥0∞)
+    (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
         (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
       (∫⁻ b in {b | ¬ Exceptional b},
         Pr{let result ← runtime.resume b (V.suffixRun stmt)}[Success result.output]
           ∂𝒟[runtime.run (appendPrefixRun prover)]) ≤
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)]) :
-    letI : MeasurableSpace (RunResult runtime (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
+    letI : MeasurableSpace (StatefulOracle.RunResult runtime
+      (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
     Pr{let result ← runtime.run (V.run stmt prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by
@@ -689,18 +695,21 @@ theorem OracleVerifier.append_soundness_runtime_ae {s₁ : OracleProtocol}
     {T : Path (s₁.append s₂) → Type}
     {Out : Transcript oracleSig (s₁.append s₂) → Type} {κ : Type} {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : OracleRuntime imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
+    (runtime : _root_.StatefulOracle imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
-    (Exceptional : RunResult runtime (RunBoundary oracleSig ambient s₁ s₂ Out) → Prop)
+    (Exceptional : StatefulOracle.RunResult runtime
+        (RunBoundary oracleSig ambient s₁ s₂ Out) → Prop)
     (Success : Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
-    (error : RunResult runtime (RunBoundary oracleSig ambient s₁ s₂ Out) → ℝ≥0∞)
-    (hsuffix : letI : MeasurableSpace (RunResult runtime
+    (error : StatefulOracle.RunResult runtime
+        (RunBoundary oracleSig ambient s₁ s₂ Out) → ℝ≥0∞)
+    (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
         (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
       ∀ᵐ b ∂𝒟[runtime.run (appendPrefixRun prover)], ¬ Exceptional b →
         Pr{let result ← runtime.resume b (V.suffixRun stmt data)}[Success result.output] ≤
           error b) :
-    letI : MeasurableSpace (RunResult runtime (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
+    letI : MeasurableSpace (StatefulOracle.RunResult runtime
+      (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
     Pr{let result ← runtime.run (V.run stmt data prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by
@@ -715,18 +724,21 @@ theorem Verifier.append_soundness_runtime_ae {s₁ : Protocol} {s₂ : Path s₁
     {Out : Transcript plainSig (s₁.append s₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : OracleRuntime imports (ambient + challengeSpec plainSig (s₁.append s₂)))
+    (runtime : _root_.StatefulOracle imports (ambient + challengeSpec plainSig (s₁.append s₂)))
     (V : Verifier ambient (s₁.append s₂) S T) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out)
-    (Exceptional : RunResult runtime (RunBoundary plainSig ambient s₁ s₂ Out) → Prop)
+    (Exceptional : StatefulOracle.RunResult runtime
+        (RunBoundary plainSig ambient s₁ s₂ Out) → Prop)
     (Success : Outcome plainSig (s₁.append s₂) Out T → Prop)
-    (error : RunResult runtime (RunBoundary plainSig ambient s₁ s₂ Out) → ℝ≥0∞)
-    (hsuffix : letI : MeasurableSpace (RunResult runtime
+    (error : StatefulOracle.RunResult runtime
+        (RunBoundary plainSig ambient s₁ s₂ Out) → ℝ≥0∞)
+    (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
         (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
       ∀ᵐ b ∂𝒟[runtime.run (appendPrefixRun prover)], ¬ Exceptional b →
         Pr{let result ← runtime.resume b (V.suffixRun stmt)}[Success result.output] ≤
           error b) :
-    letI : MeasurableSpace (RunResult runtime (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
+    letI : MeasurableSpace (StatefulOracle.RunResult runtime
+      (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
     Pr{let result ← runtime.run (V.run stmt prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by

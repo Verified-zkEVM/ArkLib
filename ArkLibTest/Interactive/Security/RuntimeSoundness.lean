@@ -74,7 +74,7 @@ abbrev prefixRun (prover : Prover oracleSig bitAmbient bitCombined (fun _ => Nat
 /-- At a fixed hidden state the guess prover's run answers `(guess, hidden)`. -/
 theorem guess_answers (guess hidden : Bool) (secret : Nat) :
     (fun result => Answer result.1.1) <$>
-      bitRuntime.handler.runState (hidden, 0)
+      bitRuntime.impl.runState (hidden, 0)
         (bitVerifier.run () falseData (guessProver guess secret)).withQueryLog =
     pure (some (guess, hidden)) := by
   cases guess <;> cases hidden <;> kernel_rfl
@@ -82,7 +82,7 @@ theorem guess_answers (guess hidden : Bool) (secret : Nat) :
 -- RuntimeSoundness row 1 (`native_success_eq_split`), restated: the split at the prefix
 -- interaction boundary, `OracleVerifier.run_eq_bind`, in any runtime.
 /-- Success of a run equals success of its prefix interaction followed by the rest of the run. -/
-theorem success_eq_split (world : OracleRuntime coinSpec bitFull)
+theorem success_eq_split (world : _root_.StatefulOracle coinSpec bitFull)
     (prover : Prover oracleSig bitAmbient bitCombined (fun _ => Nat)) :
     Pr{let result ← world.run (bitVerifier.run () falseData prover)}[Success result.output] =
       Pr{let result ← world.run (appendPrefixRun (s₂ := fun _ => bitSecond) prover >>=
@@ -108,7 +108,7 @@ theorem run_guess_answers (guess : Bool) (secret : Nat) :
     (fun result => Answer result.output) <$>
       bitRuntime.run (bitVerifier.run () falseData (guessProver guess secret)) =
     (fun hidden => some (guess, hidden)) <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
-  rw [OracleRuntime.run_eq, map_bind]
+  rw [StatefulOracle.run_eq, map_bind]
   simp only [bitRuntime, bind_assoc, pure_bind]
   simp_rw [runFrom_guess_answers]
   rfl
@@ -134,9 +134,10 @@ theorem guess_success (guess : Bool) (secret : Nat) :
     rfl
 
 /-- Run results carry the discrete measurable space. -/
-local instance : MeasurableSpace (RunResult bitRuntime Boundary) := ⊤
+local instance : MeasurableSpace (StatefulOracle.RunResult bitRuntime Boundary) := ⊤
 /-- The discrete measurable space on run results. -/
-local instance : DiscreteMeasurableSpace (RunResult bitRuntime Boundary) := ⟨fun _ => trivial⟩
+local instance : DiscreteMeasurableSpace (StatefulOracle.RunResult bitRuntime Boundary) :=
+  ⟨fun _ => trivial⟩
 
 -- RuntimeSoundness row 6 (`average_success`), restated: the boundary is the prefix interaction
 -- result with the runtime state and trace.
@@ -163,7 +164,7 @@ theorem guess_average_whole_run (guess : Bool) (secret : Nat) :
 /-- At a fixed hidden state the informed prover's run answers `(hidden, hidden)`. -/
 theorem informed_answers (hidden : Bool) (secret : Nat) :
     (fun result => Answer result.1.1) <$>
-      bitRuntime.handler.runState (hidden, 0)
+      bitRuntime.impl.runState (hidden, 0)
         (bitVerifier.run () falseData (informedProver secret)).withQueryLog =
     pure (some (hidden, hidden)) := by
   cases hidden <;> kernel_rfl
@@ -187,7 +188,7 @@ theorem run_informed_answers (secret : Nat) :
     (fun result => Answer result.output) <$>
       bitRuntime.run (bitVerifier.run () falseData (informedProver secret)) =
     (fun hidden => some (hidden, hidden)) <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
-  rw [OracleRuntime.run_eq, map_bind]
+  rw [StatefulOracle.run_eq, map_bind]
   simp only [bitRuntime, bind_assoc, pure_bind]
   simp_rw [runFrom_informed_answers]
   rfl
@@ -209,11 +210,11 @@ theorem informed_success (secret : Nat) :
 -- RuntimeSoundness row 13 (`informed_half_premise_fails`), restated.
 /-- The averaged half-error premise fails for reveal-before-commit. -/
 theorem informed_half_premise_fails (secret : Nat) :
-    ¬ ((∫⁻ b in {_b : RunResult bitRuntime Boundary | ¬ False},
+    ¬ ((∫⁻ b in {_b : StatefulOracle.RunResult bitRuntime Boundary | ¬ False},
       Pr{let result ← bitRuntime.resume b (bitVerifier.suffixRun () falseData)}[
         Success result.output]
         ∂𝒟[bitRuntime.run (prefixRun (informedProver secret))]) ≤
-    ∫⁻ _b in {_b : RunResult bitRuntime Boundary | ¬ False}, (2 : ℝ≥0∞)⁻¹
+    ∫⁻ _b in {_b : StatefulOracle.RunResult bitRuntime Boundary | ¬ False}, (2 : ℝ≥0∞)⁻¹
       ∂𝒟[bitRuntime.run (prefixRun (informedProver secret))]) := by
   simp only [not_false_eq_true, Set.ofPred_true, Measure.restrict_univ]
   rw [← average_success, informed_success, lintegral_const,
@@ -226,7 +227,7 @@ theorem informed_half_premise_fails (secret : Nat) :
 /-- The guess run's boundary has state `(hidden, 0)` and only the challenge in its trace. -/
 theorem prefix_history (guess hidden : Bool) (secret : Nat) :
     (fun result => (result.2, result.1.2)) <$>
-      bitRuntime.handler.runState (hidden, 0)
+      bitRuntime.impl.runState (hidden, 0)
         (appendPrefixRun (s₂ := fun _ => bitSecond) (guessProver guess secret)).withQueryLog =
     pure ((hidden, 0), ([⟨challengeEntry, ()⟩] : QueryLog bitFull)) := by
   kernel_rfl
@@ -238,7 +239,7 @@ theorem prefix_history (guess hidden : Bool) (secret : Nat) :
 /-- The informed run's boundary has state `(hidden, 1)` and trace `[challenge, true ↦ hidden]`. -/
 theorem informed_prefix_history (hidden : Bool) (secret : Nat) :
     (fun result => (result.2, result.1.2)) <$>
-      bitRuntime.handler.runState (hidden, 0)
+      bitRuntime.impl.runState (hidden, 0)
         (appendPrefixRun (s₂ := fun _ => bitSecond) (informedProver secret)).withQueryLog =
     pure ((hidden, 1),
       ([⟨challengeEntry, ()⟩, ⟨.inl true, hidden⟩] : QueryLog bitFull)) := by
@@ -249,7 +250,7 @@ theorem informed_prefix_history (hidden : Bool) (secret : Nat) :
 /-- The whole guess run ends in state `(hidden, 2)`. -/
 theorem final_history (guess hidden : Bool) (secret : Nat) :
     (fun result => (result.2, result.1.2)) <$>
-      bitRuntime.handler.runState (hidden, 0)
+      bitRuntime.impl.runState (hidden, 0)
         (bitVerifier.run () falseData (guessProver guess secret)).withQueryLog =
     pure ((hidden, 2),
       ([⟨challengeEntry, ()⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] : QueryLog bitFull)) := by
@@ -261,7 +262,7 @@ theorem final_history (guess hidden : Bool) (secret : Nat) :
 /-- The whole informed run ends in state `(hidden, 3)`. -/
 theorem informed_final_history (hidden : Bool) (secret : Nat) :
     (fun result => (result.2, result.1.2)) <$>
-      bitRuntime.handler.runState (hidden, 0)
+      bitRuntime.impl.runState (hidden, 0)
         (bitVerifier.run () falseData (informedProver secret)).withQueryLog =
     pure ((hidden, 3), ([⟨challengeEntry, ()⟩, ⟨.inl true, hidden⟩, ⟨.inl false, false⟩,
       ⟨.inl true, hidden⟩] : QueryLog bitFull)) := by
@@ -272,7 +273,7 @@ theorem informed_final_history (hidden : Bool) (secret : Nat) :
 theorem run_history {A : Type} (program : OracleComp bitFull A)
     (history : Bool → (Bool × Nat) × QueryLog bitFull)
     (observed : ∀ hidden, (fun result => (result.2, result.1.2)) <$>
-      bitRuntime.handler.runState (hidden, 0) program.withQueryLog = pure (history hidden)) :
+      bitRuntime.impl.runState (hidden, 0) program.withQueryLog = pure (history hidden)) :
     (fun result => (result.state, result.trace)) <$> bitRuntime.run program =
     history <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
   have fromState hidden : (fun result => (result.state, result.trace)) <$>
@@ -282,7 +283,7 @@ theorem run_history {A : Type} (program : OracleComp bitFull A)
     calc
       _ = _ := by simpa only [Functor.map_map] using same
       _ = _ := observed hidden
-  rw [OracleRuntime.run_eq, map_bind]
+  rw [StatefulOracle.run_eq, map_bind]
   simp only [bitRuntime, bind_assoc, pure_bind]
   simp_rw [fromState]
   rfl
@@ -320,12 +321,12 @@ theorem resumed_guess_answers (guess hidden : Bool) (secret : Nat) :
 /-- From every possible boundary of a guess run's prefix, the resumed suffix answers
 `(guess, hidden)` for the boundary's hidden bit. -/
 theorem boundary_resumed_answers (guess : Bool) (secret : Nat)
-    (b : RunResult bitRuntime Boundary)
+    (b : StatefulOracle.RunResult bitRuntime Boundary)
     (hb : b ∈ support (bitRuntime.run (prefixRun (guessProver guess secret)))) :
     (fun result => Answer result.output) <$>
       bitRuntime.resume b (bitVerifier.suffixRun () falseData) =
     pure (some (guess, b.state.1)) := by
-  rw [OracleRuntime.run_eq, mem_support_bind_iff] at hb
+  rw [StatefulOracle.run_eq, mem_support_bind_iff] at hb
   obtain ⟨state, hstate, hb⟩ := hb
   simp only [bitRuntime, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hstate
   obtain ⟨hidden, -, rfl⟩ := hstate
@@ -340,7 +341,8 @@ theorem boundary_resumed_answers (guess : Bool) (secret : Nat)
 
 /-- From every possible boundary of a guess run's prefix, the resumed suffix succeeds surely if
 the guess matches the boundary's hidden bit, and never otherwise. -/
-theorem resumed_guess_success (guess : Bool) (secret : Nat) (b : RunResult bitRuntime Boundary)
+theorem resumed_guess_success (guess : Bool) (secret : Nat)
+    (b : StatefulOracle.RunResult bitRuntime Boundary)
     (hb : b ∈ support (bitRuntime.run (prefixRun (guessProver guess secret)))) :
     Pr{let result ← bitRuntime.resume b (bitVerifier.suffixRun () falseData)}[
       Success result.output] = if guess = b.state.1 then 1 else 0 := by
@@ -380,7 +382,7 @@ theorem guess_match_probability (guess : Bool) (secret : Nat) :
 theorem guess_match_integral (guess : Bool) (secret : Nat) :
     ∫⁻ b, (if guess = b.state.1 then (1 : ℝ≥0∞) else 0)
       ∂𝒟[bitRuntime.run (prefixRun (guessProver guess secret))] = 2⁻¹ := by
-  have indicator : (fun b : RunResult bitRuntime Boundary =>
+  have indicator : (fun b : StatefulOracle.RunResult bitRuntime Boundary =>
       if guess = b.state.1 then (1 : ℝ≥0∞) else 0) = {b | guess = b.state.1}.indicator 1 := by
     funext b
     simp only [Set.indicator, Set.mem_ofPred_eq, Pi.one_apply]
@@ -390,11 +392,11 @@ theorem guess_match_integral (guess : Bool) (secret : Nat) :
 /-- The averaged half-error premise holds for a fixed guess. The proof evaluates the resumed
 suffix at each boundary of the actual prefix run and integrates over the hidden bit. -/
 theorem guess_integrated (guess : Bool) (secret : Nat) :
-    (∫⁻ b in {_b : RunResult bitRuntime Boundary | ¬ False},
+    (∫⁻ b in {_b : StatefulOracle.RunResult bitRuntime Boundary | ¬ False},
       Pr{let result ← bitRuntime.resume b (bitVerifier.suffixRun () falseData)}[
         Success result.output]
         ∂𝒟[bitRuntime.run (prefixRun (guessProver guess secret))]) ≤
-    ∫⁻ _b in {_b : RunResult bitRuntime Boundary | ¬ False}, (2 : ℝ≥0∞)⁻¹
+    ∫⁻ _b in {_b : StatefulOracle.RunResult bitRuntime Boundary | ¬ False}, (2 : ℝ≥0∞)⁻¹
       ∂𝒟[bitRuntime.run (prefixRun (guessProver guess secret))] := by
   simp only [not_false_eq_true, Set.ofPred_true, Measure.restrict_univ]
   rw [lintegral_congr_ae (ae_evalDist_of_forall_mem_support _ fun b hb =>
@@ -456,8 +458,8 @@ example (secret : Nat) :
   run_history _ _ (fun hidden => informed_final_history hidden secret)
 
 /-- The runtime with a fixed hidden bit; only setup changes, never the prover. -/
-abbrev fixedRuntime (hidden : Bool) : OracleRuntime coinSpec bitFull :=
-  { bitRuntime with setup := pure (hidden, 0) }
+abbrev fixedRuntime (hidden : Bool) : _root_.StatefulOracle coinSpec bitFull :=
+  { bitRuntime with init := pure (hidden, 0) }
 
 -- RuntimeSoundness row 21 (`fixed_guess_success`), restated.
 /-- At a fixed hidden bit, a fixed guess succeeds surely or never. -/
@@ -465,7 +467,7 @@ theorem fixed_guess_success (guess hidden : Bool) (secret : Nat) :
     Pr{let result ← ((fixedRuntime hidden).run
       (bitVerifier.run () falseData (guessProver guess secret)))}[Success result.output] =
       if guess = hidden then 1 else 0 := by
-  rw [OracleRuntime.run_eq]
+  rw [StatefulOracle.run_eq]
   simp only [fixedRuntime, pure_bind]
   have observed := (fixedRuntime hidden).runFrom_observe (hidden, 0)
     (bitVerifier.run () falseData (guessProver guess secret))
