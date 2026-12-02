@@ -126,7 +126,7 @@ noncomputable def foldVerifier
           Fin.cases z0 (shiftPoints ·)
         let γ_poly : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := MvPolynomial.C γᵢ
         let eq
-          : Fin (num_queries + 1 ) → F[X Fin (num_vars - num_sumcheck_rounds + 1)]
+          : Fin (num_queries + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)]
         := fun i =>
           ∏ (j : Fin (num_vars - num_sumcheck_rounds)), (
             let b := (MvPolynomial.C ((zs i)^(2^j.val)))

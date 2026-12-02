@@ -152,24 +152,6 @@ section
 
 open ProtocolSpec
 
--- REVIEW: do we need this?
--- variable {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
---          {dir₁ : Fin m → Direction}
---          {dir₂ : Fin n → Direction}
---          {τ₁ : Fin m → Type}
---          {τ₂ : Fin n → Type}
-
--- /--
--- This should replace the old instance
--- I just call it here with a different interface, so we should pilfer its body instead.
--- -/
--- local instance
---   [O₁ : ∀ i : MessageIdx ⟨dir₁, τ₁⟩, OracleInterface (τ₁ i.1)]
---   [O₂ : ∀ i : MessageIdx ⟨dir₂, τ₂⟩, OracleInterface (τ₂ i.1)]
---   {i : ProtocolSpec.MessageIdx ⟨Fin.vappend dir₁ dir₂, Fin.vappend τ₁ τ₂⟩} :
---   OracleInterface (Fin.vappend τ₁ τ₂ i.1) :=
---   ProtocolSpec.instOracleInterfaceMessageAppend (pSpec₁ := ⟨dir₁, τ₁⟩) (pSpec₂ := ⟨dir₂, τ₂⟩) _
-
 noncomputable def reductionFinalFull
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
@@ -185,7 +167,7 @@ noncomputable def reductionFinalFull
 
 end
 
--- #print axioms reductionFinalFull
+#print axioms reductionFinalFull -- TODO(remove as the last thing WE EVER DO)
 
 end Spec
 
