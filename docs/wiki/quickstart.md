@@ -397,7 +397,9 @@ uv tool install --python 3.12 leanblueprint
 
 - [`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
   runs the timing-enabled main build on PRs, merge groups, pushes to `main`, and a nightly
-  schedule. It builds incrementally from the latest `main` build (see
+  schedule. Scheduled and manually dispatched runs replay the built `ArkLib` root with
+  `lake env leanchecker --fresh ArkLib` and report its result and elapsed time in the job summary.
+  The workflow builds incrementally from the latest `main` build (see
   [Build Cache](#build-cache)), times the library build, the native build, and the
   `./scripts/validate.sh` path, runs the
   source trust inventory plus axiom-sweep fixture matrix and library regression baseline
