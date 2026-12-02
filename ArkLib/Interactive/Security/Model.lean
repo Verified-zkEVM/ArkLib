@@ -112,8 +112,8 @@ def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
   witness := readWitness
 
 /-- The verifier accepts with an output statement `stmt`, and `stmt` with the outcome's output
-witness is in the relation `P`. Knowledge soundness (`KnowledgeSoundness.lean`) bounds the
-probability that this event holds while the extractor finds no valid input witness. -/
+witness is in the relation `P`. `AdversaryModel.knowledgeSoundness` bounds the probability that
+this event holds while the extractor finds no valid input witness. -/
 def OutputJudgement.valid {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelation.Family Ctx T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt, (P (J.context obs)).rel stmt (J.witness obs stmt h)
@@ -158,7 +158,9 @@ theorem support_experiment_subset {ι α : Type} {spec : OracleSpec ι}
   obtain ⟨state, -, hx⟩ := hx
   exact support_simulateQ_run'_subset _ program state hx
 
-/-- A product with a stateless handler can discard its unit state at every query. -/
+/-- The experiment of `world` paired with a stateless handler `answers` draws `world`'s initial
+state and runs the program with `world.impl` on the left queries and `answers` on the right ones.
+The unit state of the stateless handler disappears. -/
 theorem experiment_prod_ofStateless {ι κ α : Type} {spec : OracleSpec ι} {other : OracleSpec κ}
     (world : StatefulOracle unifSpec spec) (answers : QueryImpl other ProbComp)
     (program : OracleComp (spec + other) α) :
@@ -178,8 +180,9 @@ def challengeQueryImpl {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     QueryImpl (challengeSpec l s) ProbComp :=
   uniformSampleImpl
 
-/-- The classical model tags every prover with its input statement. The outcome follows the law
-of `V.run` in `experiment` on that statement.
+/-- The classical model of a verifier `V`: every prover of the protocol is an adversary for a
+fixed input statement, and the model tags each prover with that statement. The outcome
+distribution of a prover is that of `V.run` in `experiment` on its statement.
 
 A prover here may query the ambient oracle. It has no other randomness unless `ambient` provides
 one, for example a coin oracle. -/
@@ -193,9 +196,12 @@ noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     (fun stmt adv => 𝒟[experiment oracle (V.run stmt adv)])
     (fun _ _ => evalDist_apply_univ_le_one _)
 
-/-- The classical oracle model tags every prover with its statement and input oracle data.
+/-- The classical model of an oracle verifier `V`: every prover of the protocol is an adversary
+for a fixed input, a statement paired with the input oracle data, and the model tags each prover
+with that input. The outcome distribution of a prover is that of `V.run` in `experiment`.
 
-The verifier itself obtains that data only through its declared query interface.
+The run receives the input oracle data, but the verifier reads it only through its declared query
+interface.
 -/
 noncomputable def OracleVerifier.classicalModel {ι : Type}
     {ambient : OracleSpec ι}

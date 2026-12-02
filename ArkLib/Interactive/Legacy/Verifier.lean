@@ -32,11 +32,13 @@ def embedVerifier (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) :
     Interactive.Verifier oSpec (protocol pSpec) StmtIn (fun _ => StmtOut) where
   decide stmt _ view := V.verify stmt (decode pSpec view.val)
 
+/-- The embedded verifier's decision is legacy `verify` on the decoded transcript. -/
 @[simp] theorem embedVerifier_decide (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (stmt : StmtIn) (p : Path (protocol pSpec)) (view : PlainView (protocol pSpec) p) :
     (embedVerifier V).decide stmt p view = V.verify stmt (decode pSpec view.val) := rfl
 
-/-- The embedded reduction. -/
+/-- The legacy reduction `R` on the plain tree: the embedded `R.prover` paired with the embedded
+`R.verifier`. -/
 def embedReduction (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) :
     Interactive.Reduction oSpec (protocol pSpec) StmtIn (fun _ => WitIn) (fun _ => StmtOut)
       (fun _ => StmtOut × WitOut) where

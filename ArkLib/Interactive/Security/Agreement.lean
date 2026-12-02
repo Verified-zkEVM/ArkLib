@@ -106,8 +106,8 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol
 
 /-- Verifiers whose decisions on every completed run are the same program, and whose output data
 agree, have equal logged runs: the same outcome, prover log and decision log before
-routing. `OracleVerifier.runWithLog` in `Security/Extractor.lean` requires small input
-indices and input queries because its full decision log is a run output. -/
+routing. `OracleVerifier.runWithLog` requires small input indices and input queries because its
+full decision log is a run output. -/
 theorem runWithLog_eq_of_decide_eq {s : OracleProtocol}
     {T : Path s → Type} {outputs : Path s → OracleBundle}
     {inputs : OracleBundle}
@@ -194,19 +194,19 @@ theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s →
         (fun obs => Transcript.path obs.1) verdict ε := by
   rw [h.classicalModel_eq]
 
-/-- Agreeing verifiers are complete together, for the same honest prover. -/
+/-- Agreeing verifiers are complete together, for the same honest prover family `honestProver`. -/
 theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
-    (honest : ∀ stmt, input.Witness stmt → Prover oracleSig ambient s Out)
+    (honestProver : ∀ stmt, input.Witness stmt → Prover oracleSig ambient s Out)
     (ε : ℝ≥0∞) :
     Interactive.completeness input output J
-      (fun stmt w => 𝒟[experiment oracle (V.run stmt.1 stmt.2 (honest stmt w))]) ε ↔
+      (fun stmt w => 𝒟[experiment oracle (V.run stmt.1 stmt.2 (honestProver stmt w))]) ε ↔
     Interactive.completeness input output J
-      (fun stmt w => 𝒟[experiment oracle (V'.run stmt.1 stmt.2 (honest stmt w))]) ε := by
+      (fun stmt w => 𝒟[experiment oracle (V'.run stmt.1 stmt.2 (honestProver stmt w))]) ε := by
   simp only [h.run_eq]
 
 /-- Agreeing verifiers have the same valid-acceptance predicate. -/

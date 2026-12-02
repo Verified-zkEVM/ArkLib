@@ -217,12 +217,15 @@ def iterate : (n : ℕ) → {S : Fin (n + 1) → Type} → {B : Fin (n + 1) → 
   | n + 1, S, B, seg, tail =>
     seg 0 (iterate n (S := S ∘ Fin.succ) (B := B ∘ Fin.succ) (fun i => seg i.succ) tail)
 
+/-- Zero segments followed by `tail` is `tail`. -/
 @[simp] theorem iterate_zero {S : Fin 1 → Type} {B : Fin 1 → OracleBundle}
     (seg : (i : Fin 0) → StageChain.Composed ambient (S i.succ) (B i.succ) →
       StageChain.Composed ambient (S i.castSucc) (B i.castSucc))
     (tail : StageChain.Composed ambient (S (Fin.last 0)) (B (Fin.last 0))) :
     iterate 0 seg tail = tail := rfl
 
+/-- `n + 1` segments followed by `tail` is segment `0` applied to the remaining `n` segments,
+reindexed by `Fin.succ`, followed by `tail`. -/
 theorem iterate_succ (n : ℕ) {S : Fin (n + 2) → Type} {B : Fin (n + 2) → OracleBundle}
     (seg : (i : Fin (n + 1)) → StageChain.Composed ambient (S i.succ) (B i.succ) →
       StageChain.Composed ambient (S i.castSucc) (B i.castSucc))
@@ -275,11 +278,14 @@ abbrev ofFinThen (n : ℕ) {S : Fin (n + 1) → Type} {B : Fin (n + 1) → Oracl
     StageChain.Composed ambient (S 0) (B 0) :=
   iterate n (fun i => (st i).seg) tail
 
+/-- Zero uniform stages followed by `tail` is `tail`. -/
 theorem ofFinThen_zero {S : Fin 1 → Type} {B : Fin 1 → OracleBundle}
     (st : (i : Fin 0) → StageChain.UniformStage ambient S B i)
     (tail : StageChain.Composed ambient (S (Fin.last 0)) (B (Fin.last 0))) :
     ofFinThen 0 st tail = tail := rfl
 
+/-- `n + 1` uniform stages followed by `tail` is stage `0` as a segment, followed by the
+remaining `n` stages, shifted to the families reindexed by `Fin.succ`, and then `tail`. -/
 theorem ofFinThen_succ (n : ℕ) {S : Fin (n + 2) → Type} {B : Fin (n + 2) → OracleBundle}
     (st : (i : Fin (n + 1)) → StageChain.UniformStage ambient S B i)
     (tail : StageChain.Composed ambient (S (Fin.last (n + 1))) (B (Fin.last (n + 1)))) :

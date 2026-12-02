@@ -185,8 +185,8 @@ theorem run_mapMovesWith [LawfulMonad m] [LawfulMonad n] [LawfulMonad k]
 end Strategies
 
 /-- Map each entry of a list-valued writer to a list, and concatenate the results. This is a monad
-morphism. PolyFun's `WriterT.mapOutputHom` would need a `[Monoid M]` instance, and Lean does not
-find `Monoid (List _)` with these imports, so this file keeps its own version. -/
+morphism. PolyFun's `WriterT.mapOutputHom` needs a `[Monoid M]` instance, and Lean does not find
+`Monoid (List _)` with these imports. `writerMap` needs no such instance. -/
 def writerMap {m : Type u → Type u} [Monad m] [LawfulMonad m] {A B : Type u}
     (f : A → List B) : WriterT (List A) m →ᵐ WriterT (List B) m where
   toFun _ p := WriterT.mk ((fun r => (r.1, r.2.flatMap f)) <$> p.run)

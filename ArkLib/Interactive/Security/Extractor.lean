@@ -442,9 +442,10 @@ namespace OracleVerifier
 /-- Execute an oracle verifier, logging the prover's ambient queries and every query of the
 decision before routing: ambient queries and queries to the input and message oracles.
 
-The decision log records input queries, so it is returned by the run. Like `run` and
-`runWithQueriesByMove`, it executes through `executeWith`, and it logs the interaction and the
-decision directly with `withLogging`. -/
+The decision log includes queries to the input oracles and to the message oracles of the
+transcript's shape path. Its type therefore depends on that path, and the result pairs the outcome
+with the logs as a dependent pair. Like `run` and `runWithQueriesByMove`, it executes through
+`executeWith`, and it logs the interaction and the decision with `withLogging`. -/
 def runWithLog {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
@@ -469,7 +470,10 @@ def runWithLog {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProto
       ((pathBundle inputs s p).answer pathData)).withLogging
       (V.decide stmt p view).run).run)
 
-/-- The full logged specialization retains the original interaction and decision equations. -/
+/-- `OracleVerifier.runWithLog` written out: run the interaction with every query logged, then
+run the decision with ambient queries forwarded and input and message queries answered from the
+data, logging every decision query. The result is the outcome, the ambient part of the
+interaction log and the decision log. -/
 theorem runWithLog_eq {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
@@ -495,8 +499,10 @@ theorem runWithLog_eq {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Orac
   simp only [runWithLog, executeWith, bind_map_left]
   rfl
 
-/-- The ambient part of the decision log is the log of an ambient-only logger, which the oracle
-extraction interfaces receive; `map_runWithLog_eq_runWithAmbientLog` names the right side. -/
+/-- Restricting the decision log of `OracleVerifier.runWithLog` to its ambient entries gives the
+run that logs only the decision's ambient queries, written out. The oracle extraction interfaces
+receive that log. `map_runWithLog_eq_runWithAmbientLog` states the same equation with the right
+side written as `runWithAmbientLog`. -/
 theorem runWithLog_fst {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
@@ -522,7 +528,7 @@ theorem runWithLog_fst {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Ora
   rw [← map_run_withLogging_addLift_fst, bind_map_left]
   simp
 
-/-- Forgetting both logs preserves the entire oracle run. -/
+/-- Dropping both logs from `OracleVerifier.runWithLog` gives `OracleVerifier.run`. -/
 theorem map_fst_runWithLog {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol}
     {T : Path s → Type} {inputs : OracleBundle}
@@ -579,7 +585,9 @@ def runWithAmbientLog {ι : Type} {S : Type} {ambient : OracleSpec ι}
         QueryImpl _ (WriterT (QueryLog ambient) (OracleComp full)))
       (V.decide stmt p view).run).run)
 
-/-- The ambient logged specialization retains the original interaction and decision equation. -/
+/-- `OracleVerifier.runWithAmbientLog` written out: run the interaction with every query logged,
+then run the decision with input and message queries answered from the data and only its
+ambient queries logged. The result is the outcome and the ambient parts of both logs. -/
 theorem runWithAmbientLog_eq {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
@@ -616,7 +624,7 @@ theorem map_runWithLog_eq_runWithAmbientLog {ι : Type} {S : Type} {ambient : Or
   rw [runWithAmbientLog_eq]
   exact V.runWithLog_fst stmt data prover
 
-/-- Forgetting both ambient logs preserves the entire oracle run. -/
+/-- Dropping both logs from `OracleVerifier.runWithAmbientLog` gives `OracleVerifier.run`. -/
 theorem map_fst_runWithAmbientLog {ι : Type} {S : Type}
     {ambient : OracleSpec ι} {s : OracleProtocol} {T : Path s → Type}
     {inputs : OracleBundle}

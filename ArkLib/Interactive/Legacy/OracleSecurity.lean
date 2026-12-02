@@ -244,9 +244,8 @@ variable {WitIn WitOut : Type} [∀ i, SampleableType (pSpec.Challenge i)]
 /-- **Round-by-round soundness of an oracle verifier, legacy to interaction layer.** A legacy
 round-by-round sound oracle verifier embeds as a round-by-round sound oracle verifier on the
 oracle tree, under the reindexed legacy challenge implementation, with the legacy error of each
-challenge node's round. The hypothesis `hcert` plays the role it plays in
-`embedVerifier_rbrSoundness`: every legacy state function of `V.toVerifier` has an all-state
-terminal certificate. -/
+challenge node's round. The hypothesis `hcert` gives every legacy state function of
+`V.toVerifier` an all-state terminal certificate. -/
 theorem embedOracleVerifier_rbrSoundness (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
@@ -261,8 +260,10 @@ theorem embedOracleVerifier_rbrSoundness (init : ProbComp σ)
   (oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
     hcert h
 
-/-- **Round-by-round soundness of an oracle verifier, interaction layer to legacy**, for every
-`init`. -/
+/-- **Round-by-round soundness of an oracle verifier, interaction layer to legacy.** If the
+embedded oracle verifier is round-by-round sound under the reindexed legacy challenge
+implementation, with the legacy error of each node's round, then the legacy oracle verifier is
+round-by-round sound, for every `init`. -/
 theorem rbrSoundness_of_embedOracleVerifier (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
@@ -299,8 +300,10 @@ theorem embedOracleVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
   (oracleLayout pSpec).rbrKnowledgeSoundness_of_legacy (oracleAcceptanceAgrees impl V) relIn
     relOut ε hcert h
 
-/-- **Round-by-round knowledge soundness of an oracle verifier, interaction layer to legacy**,
-with a chosen extractor; see `Layout.legacy_rbrKnowledgeSoundness`. -/
+/-- **Round-by-round knowledge soundness of an oracle verifier, interaction layer to legacy.** If
+the embedded oracle verifier is round-by-round knowledge sound, then the legacy oracle verifier is
+round-by-round knowledge sound, for every `init`, with a classically chosen extractor. This
+direction needs an inhabited input witness type. -/
 theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty WitIn] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)

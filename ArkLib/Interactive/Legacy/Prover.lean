@@ -48,8 +48,8 @@ theorem dir_eq_of_owner_sender : {d : Direction} → {T : Type} →
 
 /-- A legacy protocol laid out as a chain of interaction-layer nodes, one per round: round `j`
 is the node `pos j`, its runtime moves are the legacy payloads of the round, and it belongs to
-the receiver exactly when the round is a challenge round. The plain and oracle trees are the two
-layouts used here. -/
+the receiver exactly when the round is a challenge round. `plainLayout` and `oracleLayout` are the
+two instances. -/
 structure Layout (pSpec : ProtocolSpec n) where
   /-- The node polynomial. -/
   P : PFunctor.{1, 0}
@@ -181,7 +181,7 @@ def embedFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) :
     Choice.map .focal _ (fun _ st' => embedFrom P (k + 1) m (by omega) st') <$>
       roundSlot P ⟨k, by omega⟩ (pSpec.dir ⟨k, by omega⟩) rfl st
 
-/-- The embedded honest prover. -/
+/-- The legacy prover `P` on input `(stmt, wit)`, embedded as a prover on the plain tree. -/
 def embedProver (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn)
     (wit : WitIn) :
     Interactive.Prover plainSig oSpec (protocol pSpec) (fun _ => StmtOut × WitOut) :=
