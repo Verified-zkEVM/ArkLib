@@ -228,7 +228,8 @@ theorem programAlong_budget_le_nsmul (stages : MeasuredStages F ω) {stepBound :
     (stages.programAlong stmt tr).budget ≤ (completeSpine l tr).length • stepBound := by
   simpa using programAlong_budget_le stages h stmt tr
 
-/-- Every execution path of the composed program satisfies the stage-bound budget. -/
+/-- Under stage bounds, every execution path of the composed program costs at most the leaf
+bound, plus the step bound for each move, plus the root bound. -/
 theorem programAlong_costAtMost (stages : MeasuredStages F ω) {rootBound stepBound leafBound : ω}
     (h : stages.BudgetAtMost rootBound stepBound leafBound) (stmt : S) (tr : Transcript l s) :
     (stages.programAlong stmt tr).program.CostAtMost
@@ -251,14 +252,14 @@ end KnowledgeStateFunction
 /-- A knowledge state function with a budgeted program for every extraction stage, charging
 natural-number counts indexed by the finite type `Kind`.
 
-This structure alone does not bound extraction time. Every knowledge state function has the
-zero-instruction stages `MeasuredStages.zero`. For example, ordinary round-by-round soundness of
-the input relation's language gives a node-indexed certificate, assuming a default input witness
-at each statement and that valid output witnesses imply the acceptance predicate; its root map
-uses classical choice, and with zero stages it is a measured certificate whose declared
+This structure alone does not bound extraction time, because every knowledge state function has
+the zero-instruction stages `MeasuredStages.zero`. For example, round-by-round soundness for the
+language of the input relation gives a knowledge state function with node-indexed draws and
+errors, provided each statement has a default input witness and valid output witnesses imply the
+acceptance predicate. Its root map uses classical choice, and with the zero stages its declared
 instruction cost is zero on every transcript. An operation-count result names the stage programs
-and the price of each instruction. Stage selection, uncharged host computations and carrier
-conversions stay outside that cost. -/
+and the price of each instruction. Stage selection, uncharged host computations and conversions
+between witness types stay outside that cost. -/
 structure MeasuredKnowledgeStateFunction (Kind : Type) [Finite Kind] (l : PFunctor.Lens P rolePoly)
     (s : FreeM P Unit) (S : Type) (W : S → Transcript l s → Type) (Win : S → Type)
     (admissible : S → Prop) (relIn : (stmt : S) → Win stmt → Prop)
@@ -301,7 +302,8 @@ structure ProtocolBudgetAtMost [AddCommMonoid ω] [Preorder ω] (stages : Measur
   leaf : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) (history : PartialTranscriptAt oracleSig sp),
     (stages.leaf stmt sp history).budget ≤ leafBound
 
-/-- A common step bound gives equal message and challenge bounds. -/
+/-- Stage bounds with one step bound give the bounds by node kind, with that step bound for
+messages and challenges alike. -/
 theorem BudgetAtMost.protocolBudgetAtMost [AddCommMonoid ω] [Preorder ω]
     {stages : MeasuredStages F ω} {rootBound stepBound' leafBound : ω}
     (h : stages.BudgetAtMost rootBound stepBound' leafBound) (stmt : S) :

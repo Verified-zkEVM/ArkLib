@@ -163,8 +163,8 @@ def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
   witness := readWitness
 
 /-- The verifier accepts with an output statement `stmt`, and `stmt` with the outcome's output
-witness is in the relation `P`. Knowledge soundness (`KnowledgeSoundness.lean`) bounds the
-probability that this event holds while the extractor finds no valid input witness. -/
+witness is in the relation `P`. `AdversaryModel.knowledgeSoundness` bounds the probability that
+this event holds while the extractor finds no valid input witness. -/
 def OutputJudgement.valid {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelation.Family Ctx T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt, (P (J.context obs)).rel stmt (J.witness obs stmt h)
@@ -554,9 +554,13 @@ theorem OracleVerifier.experiment_runWithCoins_liftProver {ι : Type} {ambient :
       oracle.runGame (simulateQ oracle.impl (V.run stmt data p)) := by
   rw [V.runWithCoins_liftProver, StatefulOracle.experiment_liftComp]
 
-/-- The classical model tags every prover with its input statement. The prover can use uniform
-private coins and the world. The verifier reaches the world through a lawful inclusion with an
-distinct world query for every query in its spec. -/
+/-- The classical model of a verifier `V`: every prover of the protocol with uniform private
+coins and world queries is an adversary for a fixed input statement. The model tags each prover
+with that statement and takes its outcome distribution from `V.runWithCoins` in
+`StatefulOracle.experiment`.
+
+The verifier reaches the world through a lawful inclusion that sends distinct queries to
+distinct world queries. -/
 noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     {κ : Type} {verifierSpec : OracleSpec κ}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
@@ -574,7 +578,10 @@ noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     (fun stmt adv => 𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)])
     (fun _ _ => evalDist_apply_univ_le_one _)
 
-/-- The classical oracle model tags every prover with its statement and input oracle data.
+/-- The classical model of an oracle verifier `V`: every prover of the protocol with uniform
+private coins and world queries is an adversary for a fixed input, a statement paired with the
+input oracle data. The model tags each prover with that input and takes its outcome distribution
+from `V.runWithCoins` in `StatefulOracle.experiment`.
 
 The verifier reaches the world through a lawful inclusion that sends distinct queries to distinct
 world queries. It obtains the input oracle data through its declared query interface. -/

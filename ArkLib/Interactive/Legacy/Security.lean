@@ -80,6 +80,7 @@ abbrev legacyLang {S : Type} (lang : Set S) : PromiseRelation S where
   Witness _ := Unit
   rel s _ := s ∈ lang
 
+/-- A statement is in the language of `legacyLang lang` exactly when it is in `lang`. -/
 @[simp] theorem legacyLang_language {S : Type} (lang : Set S) (s : S) :
     (legacyLang lang).language s ↔ s ∈ lang :=
   ⟨fun ⟨_, h⟩ => h, fun h => ⟨⟨⟩, h⟩⟩
@@ -263,6 +264,8 @@ def translate {StmtIn StmtOut WitOut : Type}
 
 variable {StmtIn StmtOut WitOut : Type}
 
+/-- The round slot of the translated prover, in the state with remaining strategy `q`, is the
+first slot of `q`. -/
 theorem roundSlot_translate
     (p : Interactive.Prover plainSig oSpec (protocol pSpec) (fun _ => StmtOut × WitOut))
     (j : Fin n) (D : Direction) (hD : pSpec.dir j = D) (m : ℕ) (h : j.1 + (m + 1) = n)
@@ -419,9 +422,9 @@ section Knowledge
 
 variable {StmtIn WitIn StmtOut WitOut Aux σ : Type}
 
-/-- A legacy extractor reads the prover's full log only through its shared-oracle part, so it is
-invariant under moving challenge entries relative to shared-oracle entries. The transfer
-therefore needs no invariance premise. -/
+/-- A legacy extractor reads the prover's full log only through its shared-oracle part. It is
+therefore invariant under moving challenge entries relative to shared-oracle entries, and the
+knowledge-soundness transfer needs no invariance premise. -/
 theorem challengeMoveInvariant_extractor {κ : Type} {chal : OracleSpec κ}
     (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (stmt : StmtIn)
     (w : WitOut) (tr : FullTranscript pSpec) (verifyLog : QueryLog oSpec) :
@@ -442,6 +445,7 @@ def lowerExtractor
     _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec :=
   fun stmt w tr pl vl => E stmt ((transcriptEquiv pSpec).symm tr) w pl vl
 
+/-- Lifting the legacy view of an interaction-layer extractor recovers the extractor. -/
 @[simp] theorem liftExtractor_lowerExtractor
     (E : Interactive.Extractor.StraightLine oSpec (protocol pSpec) (fun _ : StmtIn => WitIn)
       (fun _ => WitOut)) :
@@ -709,7 +713,8 @@ namespace Layout
 
 variable (L : Layout pSpec)
 
-/-- The challenge draw at a node under the reindexed legacy challenge implementation. -/
+/-- Under the reindexed legacy challenge implementation, the challenge draw at a node is the
+layout's draw from `chImpl` at the node's challenge, cast to the node's move type. -/
 theorem sampleAt_challengeImpl (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     {a : L.P.A} {next : L.P.B a → FreeM L.P Unit}
     (sp : Cursor.Spine L.protocol (.liftBind a next)) (hc : owner L.l a = .receiver) :
@@ -732,6 +737,8 @@ theorem extractMid_heq {StmtIn WitIn WitOut : Type} {WitMid : Fin (n + 1) → Ty
   obtain rfl := eq_of_heq hw
   rfl
 
+/-- If a dependent pair equals `⟨j, tr⟩`, then its second component is heterogeneously equal to
+`tr`. -/
 theorem heq_snd_of_eq {p : (j : Fin (n + 1)) × ProtocolSpec.Transcript j pSpec} {j : Fin (n + 1)}
     {tr : ProtocolSpec.Transcript j pSpec} (h : p = ⟨j, tr⟩) : HEq p.2 tr := by
   subst h
@@ -746,8 +753,8 @@ variable {StmtIn StmtOut σ : Type}
 /-- An acceptance predicate on the completed runs of a layout's tree agrees with the legacy
 verifier when, for every output predicate, it holds exactly when some ambient state gives a
 possible accepted output of legacy `verify` on the decoded transcript satisfying the
-predicate. The plain verifier's and the oracle verifier's valid acceptance both agree with their
-legacy verifiers. -/
+predicate. The valid acceptance of the embedded plain verifier and of the embedded oracle verifier
+agree with their legacy verifiers (`validAcceptance_embed_iff`, `oracleAcceptanceAgrees`). -/
 def Layout.AcceptanceAgrees (L : Layout pSpec) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (acc : (StmtOut → Prop) → StmtIn → Transcript L.l L.protocol → Prop) : Prop :=
@@ -1137,7 +1144,8 @@ theorem embedExtractStep_congr {relIn : Set (StmtIn × WitIn)} {relOut : Set (St
 /-- The interaction-layer knowledge state function of a legacy knowledge state function: the
 witness at a full prefix is the legacy intermediate witness at its legacy transcript prefix, and
 extraction is the legacy extractor's, at the constant output witness family `fun _ _ => WitOut`.
-The all-state terminal certificate `hK` plays the role that `hS` plays in `embedStateFunction`. -/
+The all-state terminal certificate `hK` covers every ambient state in the terminal obligation,
+where the legacy terminal field covers only states drawn by `init`. -/
 def embedKnowledgeStateFunction (hacc : L.AcceptanceAgrees impl V acc)
     {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)}
     {E : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec WitMid}
@@ -1334,8 +1342,8 @@ theorem rbrSoundness_iff (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ
 knowledge sound verifier embeds as a round-by-round knowledge sound verifier under the
 reindexed legacy challenge implementation, with the legacy error of each challenge node's round.
 The supplied extraction functions are kept, reindexed by legacy transcript prefixes. The
-hypothesis `hcert` plays the role it plays in `embedVerifier_rbrSoundness`, for knowledge state
-functions. -/
+hypothesis `hcert` gives every legacy knowledge state function an all-state terminal
+certificate. -/
 theorem embedVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
@@ -1354,7 +1362,8 @@ theorem embedVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
 
 /-- **Round-by-round knowledge soundness, interaction layer to legacy.** If the embedded
 verifier is round-by-round knowledge sound, then the legacy verifier is round-by-round knowledge
-sound, with a chosen extractor; see `Layout.legacy_rbrKnowledgeSoundness`. -/
+sound, for every `init`, with a classically chosen extractor. This direction needs an inhabited
+input witness type. -/
 theorem rbrKnowledgeSoundness_of_embedVerifier [Nonempty WitIn] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))

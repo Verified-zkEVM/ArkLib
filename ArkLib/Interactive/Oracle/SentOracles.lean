@@ -534,8 +534,9 @@ def availableData {ι : Type} {spec : OracleSpec ι} {s : OracleProtocol}
     (entry.availableContext inputs).Data :=
   (input, PartialTranscript.sentOracleMessages entry.before)
 
-/-- Include an earlier entry's available bundle in that of a later entry whose partial
-transcript continues the earlier one. -/
+/-- The oracle map from the bundle available at the later entry `later` to the bundle available
+at `entry`, when the partial transcript of `later` continues that of `entry`. It is
+`PartialTranscript.availableMap` at the two partial transcripts. -/
 def availableMap {ι : Type} {spec : OracleSpec ι} {s : OracleProtocol}
     (entry later : QueriesAt spec s) (inputs : OracleBundle)
     (e : PartialTranscript.Le entry.before later.before) :

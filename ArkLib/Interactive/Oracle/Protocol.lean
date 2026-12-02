@@ -37,7 +37,7 @@ oracle message. The `*_eq` theorems below unfold both case by case, and all of t
 * `View s p`: the verifier's views of a run of `s` along the shape path `p`.
 * `toView s tr`: the verifier's view of the full transcript `tr`.
 * `Readable.OracleTranscript`, `Readable.ViewTranscript`: the full transcript and the verifier's
-  view, defined from scratch by recursion on the protocol.
+  view, written by recursion on the protocol.
 
 ## Main statements
 
@@ -136,14 +136,15 @@ end OracleProtocol
 /-! ### Readable transcripts
 
 `Readable.OracleTranscript s` and `Readable.ViewTranscript s` write the full transcript and the
-verifier's view from scratch, by recursion on the protocol. They store each move as a value of
+verifier's view by recursion on the protocol. They store each move as a value of
 its own type, as `Readable.Transcript` does for plain protocols. The view leaves an oracle message
 out entirely, where the library's view records the marker `()`. -/
 
 namespace Readable
 
-/-- The full transcript of a run of the oracle protocol `s`, defined from scratch. This is the
-definition to read first.
+/-- The full transcript of a run of an oracle protocol, by recursion on the protocol.
+`OracleTranscript.equiv` identifies it with the library's full transcript
+`Interactive.Transcript oracleSig`.
 
 * At `done` the transcript is empty.
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
@@ -158,8 +159,10 @@ def OracleTranscript : OracleProtocol → Type
   | .liftBind (.oracle X _) rest => (_ : X) × OracleTranscript (rest ())
   | .liftBind (.challenge C) rest => (_ : C) × OracleTranscript (rest ())
 
-/-- The verifier's view of a run of the oracle protocol `s`, defined from scratch. It is the
+/-- The verifier's view of a run of an oracle protocol, by recursion on the protocol. It is the
 full transcript without the oracle messages, which the verifier can only query.
+`ViewTranscript.equiv` identifies it with the library's view `Interactive.Transcript viewSig`,
+which records the marker `()` at each oracle message.
 
 * At `done` the view is empty.
 * At `message X rest` it is a message `x : X` followed by a view of `rest x`.

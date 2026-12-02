@@ -48,7 +48,7 @@ def dropAmbient [∀ t, Inhabited (oSpec.Range t)] :
   QueryImpl.add ⟨fun _ => pure default⟩ (QueryImpl.id' spec)
 
 /-- If a computation simulates to `pure x` while its shared-oracle queries are passed through,
-then it reaches no shared-oracle query, so dropping them leaves the value `x`. -/
+then it reaches no shared-oracle query, and dropping those queries leaves the value `x`. -/
 theorem simulateQ_dropAmbient_of_eq_pure [∀ t, Inhabited (oSpec.Range t)]
     (g : QueryImpl spec Id) {α : Type} (oa : OracleComp (oSpec + spec) α) (x : α)
     (h : simulateQ (QueryImpl.addLift (QueryImpl.id oSpec) g :
@@ -81,8 +81,8 @@ theorem exists_supportedAnswer (init : ProbComp σ) (impl : QueryImpl oSpec (Sta
   exact ⟨a, st, hst, st', ha⟩
 
 /-- An answer to each shared-oracle query that the interpreter `impl` gives from a supported
-initial state of `init`. It inhabits the answer types, as `dropAmbient` needs, so a security
-statement about an interpreter needs no separate inhabitance assumption. -/
+initial state of `init`. It inhabits the answer types that `dropAmbient` needs. A security
+statement about an interpreter therefore needs no separate inhabitance assumption. -/
 noncomputable def supportedAnswer (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (t : oSpec.Domain) : oSpec.Range t :=
   Classical.choose (exists_supportedAnswer init impl t)
@@ -199,7 +199,7 @@ def liftRight (a b : OracleBundle) : QueryImpl b.spec (OracleComp (a.sum b).spec
   (OracleMap.snd a b).impl
 
 omit Oₘ in
-/-- A message round other than a challenge round `j` lies after `j`. -/
+/-- A message round `i` at or after a challenge round `j` lies strictly after `j`. -/
 theorem lt_of_challenge {j : Fin n} (hd : pSpec.dir j = .V_to_P) (i : pSpec.MessageIdx)
     (hi : j.val ≤ i.1.val) : j.val < i.1.val := by
   refine Nat.lt_of_le_of_ne hi fun h => ?_
@@ -235,6 +235,8 @@ def queryMsgNode (j : Fin n) (rest : OracleProtocol)
     else simulateQ (liftRight _ _) (recur p i (by omega) q)
   | .V_to_P, hd, ⟨_, p⟩, i, hi, q => recur p i (lt_of_challenge hd i hi) q
 
+/-- If `query` answers like `read` on the rest of the path, then `queryMsgNode` answers like
+`readMsgNode` at the node of round `j`. -/
 theorem queryMsgNode_law (j : Fin n) (rest : OracleProtocol)
     (read : (p : Path rest) → (oracleMessageBundle rest p).Data → (i : pSpec.MessageIdx) →
       j.val < i.1.val → pSpec.Message i)
@@ -276,6 +278,8 @@ def queryMsg : (k m : ℕ) → (h : k + m = n) → (p : Path (oracleSuffix pSpec
     queryMsgNode ⟨k, by omega⟩ (oracleSuffix pSpec (k + 1) m (by omega))
       (fun p i hi q => queryMsg (k + 1) m (by omega) p i hi q) _ rfl p i hi q
 
+/-- On the oracle data of a path from round `k`, the answer to `queryMsg` is the legacy answer on
+the message that `readMsg` reads. -/
 theorem queryMsg_law : (k m : ℕ) → (h : k + m = n) → (p : Path (oracleSuffix pSpec k m h)) →
     (x : (oracleMessageBundle _ p).Data) → (i : pSpec.MessageIdx) → (hi : k ≤ i.1.val) →
     (q : (Oₘ i).Query) →
