@@ -128,8 +128,9 @@ example :
         (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3))).experiment
         (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2
           (legacyProver F 2 3 D₂ ambient x w)) _)]) 0 := by
-  simpa only [OracleVerifier.runWithCoins_liftProver] using
-    legacyProver_perfectCompleteness F 2 3 D₂ ambient ⟨_, init, impl⟩
+  have hc := legacyProver_perfectCompleteness F 2 3 D₂ ambient ⟨_, init, impl⟩
+  simp only [OracleVerifier.runWithCoins_liftProver] at hc
+  exact hc
 
 end Concrete
 
