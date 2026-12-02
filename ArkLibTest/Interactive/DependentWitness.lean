@@ -73,7 +73,7 @@ def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp := ⟨fun c => c.val.elim⟩
 
 /-- The empty ambient and challenge interfaces of the zero-round protocol. -/
-def zeroOracle : StatefulOracle (emptySpec + challengeSpec plainSig zero) :=
+def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zero) :=
   (StatefulOracle.mk _ init impl).prod (.ofStateless challenges)
 
 theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n) :

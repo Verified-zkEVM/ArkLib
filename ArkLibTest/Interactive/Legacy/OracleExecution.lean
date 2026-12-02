@@ -127,7 +127,7 @@ example (stmt wit : Nat) (oStmt : ∀ i, InStmt i) :
   simulateQ_oracleFinalize_run copyReduction (counter_pure _ _) stmt oStmt wit
 
 /-- The distributional form, for any stateful shared oracle and challenge implementation. -/
-example (world : StatefulOracle []ₒ)
+example (world : StatefulOracle unifSpec []ₒ)
     (chImpl : QueryImpl [twoWay.Challenge]ₒ ProbComp) (stmt wit : Nat) :
     experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
         (oracleFinalize <$> (embedOracleVerifier sumVerifier).run stmt five
@@ -207,7 +207,7 @@ example : copyOutputs (simulateQ (legacyAnswers true) (copyReduction.run 2 five 
 
 /-! ### Security transfers on the oracle tree -/
 
-example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle []ₒ)
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
     (h : sumVerifier.soundness world.init world.impl langIn langOut ε)
     (Out : Transcript oracleSig (oracleProtocol twoWay) → Type) :

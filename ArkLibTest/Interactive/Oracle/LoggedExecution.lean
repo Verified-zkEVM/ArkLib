@@ -49,7 +49,7 @@ def logger {s : OracleProtocol} (draw : QueryImpl (challengeSpec oracleSig s) Id
 are answered with `draw` and leave the count alone. -/
 abbrev counter {s : OracleProtocol} (start : Nat)
     (draw : QueryImpl (challengeSpec oracleSig s) Id) :
-    _root_.StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
       (ambient + challengeSpec oracleSig s) where
   State := Nat
   init := pure start
@@ -327,7 +327,7 @@ def unitVerifier :
 
 /-- A persistent counter starts at 7 and increments on each unit-response ambient request. -/
 abbrev unitCounter :
-    _root_.StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
       (unitAmbient + challengeSpec oracleSig pairSend) where
   State := Nat
   init := pure 7
@@ -509,7 +509,7 @@ def mixedChallenges : QueryImpl (challengeSpec oracleSig mixed) Id where
 /-- A runtime whose state appends the digit `tag + 1` for each ambient query, answering with the
 tag. -/
 abbrev digits (draw : QueryImpl (challengeSpec oracleSig mixed) Id) :
-    _root_.StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
       (ambient + challengeSpec oracleSig mixed) where
   State := Nat
   init := pure 1

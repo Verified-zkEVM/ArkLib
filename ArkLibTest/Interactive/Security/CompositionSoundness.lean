@@ -715,7 +715,7 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {s₁ : Protocol} {s₂ : Path
 theorem append_soundness_of_pure_decide
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)

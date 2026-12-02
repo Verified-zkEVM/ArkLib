@@ -41,7 +41,7 @@ open Interactive.SecurityTests
 example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
     (ε : ChallengeNode plainSig s → ℝ≥0∞)
@@ -55,7 +55,7 @@ example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
 example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k)
@@ -69,7 +69,7 @@ example {ι : Type} {I : Type} {S : Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
@@ -86,7 +86,7 @@ example {ι : Type} {I : Type} {S : Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
@@ -102,7 +102,7 @@ example {ι : Type} {S : Type}
     {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
@@ -118,7 +118,7 @@ example {ι : Type} {I : Type} {S : Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) :

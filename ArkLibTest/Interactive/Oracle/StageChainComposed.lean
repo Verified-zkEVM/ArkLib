@@ -316,7 +316,7 @@ theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) 
   rfl
 
 /-- The even stage is complete with error `0` from `isEven` to `isEven`. -/
-theorem even_completeness (oracle : StatefulOracle (coin + challengeSpec oracleSig zero)) :
+theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpec oracleSig zero)) :
     (StageChain.Provers.stage evenVerifier evenProver).completeness oracle
       (PromiseRelation.ofRel isEven) (fun _ => PromiseRelation.ofRel isEven) (fun _ o => o.1)
       (fun obs _ _ => obs.2.1.2) (fun _ w => w) 0 := by

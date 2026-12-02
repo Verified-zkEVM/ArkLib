@@ -82,7 +82,7 @@ theorem guess_answers (guess hidden : Bool) (secret : Nat) :
 -- RuntimeSoundness row 1 (`native_success_eq_split`), restated: the split at the prefix
 -- interaction boundary, `OracleVerifier.run_eq_bind`, in any runtime.
 /-- Success of a run equals success of its prefix interaction followed by the rest of the run. -/
-theorem success_eq_split (world : _root_.StatefulOracle coinSpec bitFull)
+theorem success_eq_split (world : StatefulOracle coinSpec bitFull)
     (prover : Prover oracleSig bitAmbient bitCombined (fun _ => Nat)) :
     Pr{let result ← world.run (bitVerifier.run () falseData prover)}[Success result.output] =
       Pr{let result ← world.run (appendPrefixRun (s₂ := fun _ => bitSecond) prover >>=
@@ -458,7 +458,7 @@ example (secret : Nat) :
   run_history _ _ (fun hidden => informed_final_history hidden secret)
 
 /-- The runtime with a fixed hidden bit; only setup changes, never the prover. -/
-abbrev fixedRuntime (hidden : Bool) : _root_.StatefulOracle coinSpec bitFull :=
+abbrev fixedRuntime (hidden : Bool) : StatefulOracle coinSpec bitFull :=
   { bitRuntime with init := pure (hidden, 0) }
 
 -- RuntimeSoundness row 21 (`fixed_guess_success`), restated.

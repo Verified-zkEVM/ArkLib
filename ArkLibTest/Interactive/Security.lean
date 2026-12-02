@@ -254,19 +254,20 @@ def tick : QueryImpl counter (StateT Nat ProbComp) where
     pure n
 
 /-- The counter starts at zero and the challenge handler draws an independent coin. -/
-def coinOracle : StatefulOracle (counter + challengeSpec plainSig coin) :=
+def coinOracle : StatefulOracle unifSpec (counter + challengeSpec plainSig coin) :=
   (StatefulOracle.mk _ (pure 0) tick).prod (.ofStateless draw)
 
 /-- Both interfaces increment one counter. A query to the second interface returns the
 number of queries that preceded it. -/
-private def sharedCounter : StatefulOracle (counter + counter) :=
+private def sharedCounter : StatefulOracle unifSpec (counter + counter) :=
   ⟨Nat, pure 0, tick + tick⟩
 
 -- The second stage sees the update made by the first stage and the intervening game step.
 example : sharedCounter.runGame (do
-    let _ ← sharedCounter.runStage (liftM ((counter + counter).query (.inl ())))
+    let _ ← simulateQ sharedCounter.impl (liftM ((counter + counter).query (.inl ())))
     modify (fun (n : Nat) => n + 2)
-    sharedCounter.runStage (liftM ((counter + counter).query (.inr ())))) = pure (3 : Nat) := rfl
+    simulateQ sharedCounter.impl (liftM ((counter + counter).query (.inr ())))) =
+      pure (3 : Nat) := rfl
 
 /-- Reads the counter, then accepts a true statement or a true challenge with that reading. -/
 def coinVerifier : Verifier counter coin Bool (fun _ => Nat) where

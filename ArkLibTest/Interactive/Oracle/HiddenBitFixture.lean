@@ -114,7 +114,7 @@ def bitChallenges : QueryImpl (challengeSpec oracleSig bitCombined) Id where
 /-- Setup samples the hidden bit; each ambient request increments the count. Challenges leave
 the state alone. -/
 abbrev bitRuntime :
-    _root_.StatefulOracle coinSpec (bitAmbient + challengeSpec oracleSig bitCombined) where
+    StatefulOracle coinSpec (bitAmbient + challengeSpec oracleSig bitCombined) where
   State := Bool × Nat
   init := do
     let hidden : Bool ← liftM (coinSpec.query ())

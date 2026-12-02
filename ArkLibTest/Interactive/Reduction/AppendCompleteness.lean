@@ -117,7 +117,7 @@ theorem halfReduction_runOutcome (t : ℕ) (j : Fin (t + 1)) (h : 2 * j.val = t)
 /-- The first stage is perfectly complete from `quarterInput` to `halfInput`, for every start
 state and every challenge sampler. -/
 theorem quarterReduction_completeness
-    (oracle : StatefulOracle (emptySpec + challengeSpec plainSig zero)) :
+    (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zero)) :
     quarterReduction.completeness oracle quarterInput (halfInput.const (Path zero))
       (fun _ o => o.1) readMiddle (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainSig zero Handover (fun _ => ℕ)) := ⊤
@@ -137,7 +137,7 @@ theorem quarterReduction_completeness
 /-- The second stage is perfectly complete from `halfInput` to `anyOutput`, for every start state
 and every challenge sampler. -/
 theorem halfReduction_completeness
-    (oracle : StatefulOracle (emptySpec + challengeSpec plainSig zero)) :
+    (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zero)) :
     halfReduction.completeness oracle halfInput (anyOutput.const (Path zero))
       (fun _ o => o) (fun _ _ _ => ()) (fun _ j => j) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤

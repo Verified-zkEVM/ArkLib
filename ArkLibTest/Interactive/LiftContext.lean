@@ -68,7 +68,7 @@ def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp where
   toFun c := c.val.elim
 
 /-- The empty ambient and challenge interfaces of the zero-round protocol. -/
-def zeroOracle : StatefulOracle (emptySpec + challengeSpec plainSig zero) :=
+def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zero) :=
   (StatefulOracle.mk _ init impl).prod (.ofStateless challenges)
 
 /-! ### The inner reduction -/

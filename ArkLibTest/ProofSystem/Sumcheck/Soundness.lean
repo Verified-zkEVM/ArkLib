@@ -46,7 +46,7 @@ theorem soundnessEvent_eq {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D
 section Rejection
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] {deg : ℕ} {d : ℕ}
-  (D : Fin d ↪ R) {ι : Type} (amb : OracleSpec ι) (world : StatefulOracle amb)
+  (D : Fin d ↪ R) {ι : Type} (amb : OracleSpec ι) (world : StatefulOracle unifSpec amb)
 
 omit [SampleableType R] in
 /-- A committed message whose sum over the domain misses the target is rejected with probability

@@ -198,7 +198,7 @@ theorem routed_suffix_budget (p : Path bitCombined) (v : View bitCombined p) :
 
 -- RuntimeQueryBounds 11: the runtime setup samples the hidden bit once.
 /-- Runtime setup makes exactly one coin query and costs at most one. -/
-theorem setup_budget : WorstCaseCostBound bitRuntime.setup importCost 1 :=
+theorem setup_budget : WorstCaseCostBound bitRuntime.init importCost 1 :=
   WorstCaseCostBound.bind (A := 1) (B := 0) (worstCaseCostBound_query () importCost)
     fun _ => (worstCaseCostBound_pure _ _ _).mpr le_rfl
 
