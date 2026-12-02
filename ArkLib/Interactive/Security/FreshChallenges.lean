@@ -24,8 +24,8 @@ open StatefulOracle (keySlot)
 
 variable {ι κ α : Type} {spec : OracleSpec ι} {chal : OracleSpec κ}
 
-/-- A handler that issues only coin and world queries produces a simulation with the same
-restriction. -/
+/-- If each handler invocation queries only the coin and world slots, the simulated program
+also queries only those slots. -/
 theorem allQueriesSatisfy_simulateQ_nonChallenge {τ : Type} {source : OracleSpec τ}
     (impl : QueryImpl source (OracleComp (unifSpec + (spec + chal))))
     (program : OracleComp source α) (h : ∀ q, AllQueriesSatisfy (impl q) (keySlot · = none)) :
@@ -46,7 +46,8 @@ theorem verifierQuery_nonChallenge (q : spec.Domain) :
     AllQueriesSatisfy (QueryImpl.verifierWithCoins (chal := chal) q) (keySlot · = none) :=
   proverQuery_nonChallenge (.inr q)
 
-/-- An oracle verifier routes its world queries and reads its other answers directly. -/
+/-- The oracle verifier's combined handler forwards world queries and answers protocol oracle
+queries directly. Every query it issues goes to the world slot. -/
 theorem oracleVerifierQuery_nonChallenge {τ : Type} {source : OracleSpec τ}
     (answer : QueryImpl source Id) (q : (spec + source).Domain) :
     AllQueriesSatisfy

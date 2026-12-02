@@ -61,7 +61,8 @@ theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
   intro verdict
   exact allQueriesSatisfy_pure _ _
 
-/-- Starting the challenge cache empty gives the same outcome law as fresh uniform draws. -/
+/-- For a plain verifier's coin-aware run, an initially empty challenge cache gives the same
+outcome law as fresh uniform draws in the same world. -/
 theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : Protocol} {S : Type} {T : Path s → Type}
@@ -77,7 +78,8 @@ theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
   rw [StatefulOracle.experiment_cached_eq_fresh world _ (V.freshChallengeQueries_runWithCoins
     stmt p embedding)]
 
-/-- The classical models with an initially empty challenge cache and with fresh draws coincide. -/
+/-- A plain verifier has the same classical model with an initially empty challenge cache
+as with fresh uniform challenge draws in the same world. -/
 theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : Protocol} {S : Type} {T : Path s → Type}
@@ -98,7 +100,8 @@ theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
   funext stmt adv
   exact V.evalDist_experiment_cached_eq_fresh world stmt adv embedding
 
-/-- Starting the challenge cache empty gives the same outcome law as fresh uniform draws. -/
+/-- For an oracle verifier's coin-aware run, an initially empty challenge cache gives the same
+outcome law as fresh uniform draws in the same world. -/
 theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
@@ -116,7 +119,8 @@ theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
   rw [StatefulOracle.experiment_cached_eq_fresh world _ (V.freshChallengeQueries_runWithCoins
     stmt data p embedding)]
 
-/-- The classical models with an initially empty challenge cache and with fresh draws coincide. -/
+/-- An oracle verifier has the same classical model with an initially empty challenge cache
+as with fresh uniform challenge draws in the same world. -/
 theorem OracleVerifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}

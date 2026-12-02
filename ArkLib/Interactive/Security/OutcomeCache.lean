@@ -22,8 +22,9 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle Orac
 
 variable {ι : Type} {ambient : OracleSpec ι}
 
-/-- The final cache of a plain verifier run is the initial cache with the transcript's
-challenge entries recorded. Starting with the empty cache gives precisely those entries. -/
+/-- For every outcome in the support of a plain verifier run with cached challenges, the final
+cache is the initial cache updated with the transcript's challenge entries. An initially empty
+cache ends with exactly those entries. -/
 theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
@@ -51,8 +52,9 @@ theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
       verifierQuery_nonChallenge) afterInteraction hdecision
   exact hcache.trans hinteractionCache
 
-/-- The final cache of an oracle verifier run is the initial cache with the transcript's
-challenge entries recorded. Starting with the empty cache gives precisely those entries. -/
+/-- For every outcome in the support of an oracle verifier run with cached challenges, the final
+cache is the initial cache updated with the transcript's challenge entries. An initially empty
+cache ends with exactly those entries. -/
 theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
