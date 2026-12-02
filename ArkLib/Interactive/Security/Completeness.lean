@@ -41,10 +41,11 @@ form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`
   statement is `x'`, and the prover's output witness is related to `x'` by `output`.
 * **The bound.** `1 - ε ≤ Pr[event]` with `ε : ℝ≥0∞`, where subtraction stops at `0`.
 
-`completeness` states this over any `AdversaryModel` (`Security/Model.lean`), the interface that
-soundness shares, with `honest` choosing the honest prover from `(x, w)`.
+`AdversaryModel.completeness` states this over any `AdversaryModel` (`Security/Model.lean`), the
+interface that soundness shares, with `honest` choosing the honest prover from `(x, w)`.
 `Reduction.completeness` and `OracleReduction.completeness` plug in the classical model and the
-reduction's own prover. `completeness_mono` and its two specializations relax the error.
+reduction's own prover. `AdversaryModel.completeness_mono` and its two specializations relax
+the error.
 
 ## References
 
@@ -73,7 +74,7 @@ input relation, the honest adversary `honest stmt wit` produces an outcome in th
 * The first conjunct asks the event to be measurable. This is an extra regularity condition.
   Without it the probability is still defined, as the outer measure of the event. A lower bound
   on an outer measure is weaker, though, than a lower bound on a probability. -/
-def completeness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+def AdversaryModel.completeness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     (J : OutputJudgement Obs output)
     (honest : ∀ stmt, input.Witness stmt → M.Adv stmt) (ε : ℝ≥0∞) : Prop :=
@@ -82,11 +83,11 @@ def completeness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     1 - ε ≤ M.outcome stmt (honest stmt wit) {obs | J.honest obs}
 
 /-- Completeness with error `ε` implies completeness with any larger error. -/
-theorem completeness_mono {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+theorem AdversaryModel.completeness_mono {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     {M : AdversaryModel S Obs} {input : PromiseRelation S} {output : PromiseRelation.Family Ctx T}
     {J : OutputJudgement Obs output} {honest : ∀ stmt, input.Witness stmt → M.Adv stmt}
-    {ε ε' : ℝ≥0∞} (h : completeness M input output J honest ε) (hε : ε ≤ ε') :
-    completeness M input output J honest ε' :=
+    {ε ε' : ℝ≥0∞} (h : M.completeness input output J honest ε) (hε : ε ≤ ε') :
+    M.completeness input output J honest ε' :=
   ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
 
 /-- Completeness of a reduction `R` in the classical model, with error `ε`.
@@ -113,7 +114,7 @@ abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient :
       obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t)
     (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
-  Interactive.completeness (R.verifier.classicalModel oracle) input output
+  (R.verifier.classicalModel oracle).completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => R.prover stmt (witness stmt w)) ε
 
@@ -137,7 +138,7 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
       obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t)
     (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-  Interactive.completeness (R.verifier.classicalModel oracle) input output
+  (R.verifier.classicalModel oracle).completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => R.prover stmt.1 stmt.2 (witness stmt w)) ε
 

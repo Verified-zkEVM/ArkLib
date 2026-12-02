@@ -41,8 +41,8 @@ theorem legacyProver_perfectCompleteness :
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
         Unit) (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
           i))) := ⊤
-    completeness ((verifier R deg n D ambient).classicalModel
-      (world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n)))))
+    ((verifier R deg n D ambient).classicalModel
+      (world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n))))).completeness
       (legacyRel (Spec.relationRound R n deg D 0))
       ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
       (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))

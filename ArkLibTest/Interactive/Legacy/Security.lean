@@ -152,7 +152,7 @@ def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
   letI : MeasurableSpace
     (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
   letI : MeasurableSpace Nat := ⊤
-  knowledgeSoundness
+  AdversaryModel.knowledgeSoundness
     ((embedVerifier lastIfTrue).classicalModel
       (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
     (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)

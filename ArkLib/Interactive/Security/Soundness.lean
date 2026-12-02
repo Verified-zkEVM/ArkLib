@@ -43,7 +43,7 @@ states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Sec
   of the event. The event therefore need not be measurable. The book's error `ε(x)` may depend
   on the input; here one `ε` bounds every admissible false input.
 
-`soundness` states this over any adversary model. `Verifier.soundness` and
+`AdversaryModel.soundness` states this over any adversary model. `Verifier.soundness` and
 `OracleVerifier.soundness` plug in the classical model. `soundnessUsing` and `soundnessWith`
 state the same bound for another interpretation of the oracle queries, and
 `soundness_iff_soundnessUsing` shows the two forms agree for the classical one.
@@ -70,7 +70,7 @@ adversary `adv`, the probability that the run accepts with a true output claim i
 `verdict obs` is the verifier's output claim in the outcome `obs`, or `none` on rejection. Its
 type may depend on a public part of the outcome, `context obs`, such as the shape path of the
 run. The output language is judged at that context. -/
-def soundness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+def AdversaryModel.soundness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     (context : Obs → Ctx) (verdict : (obs : Obs) → Option (T (context obs)))
     (ε : ℝ≥0∞) : Prop :=
@@ -208,7 +208,7 @@ abbrev Verifier.soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) : Prop :=
   ∀ Out : Transcript plainSig s → Type,
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
-  Interactive.soundness (V.classicalModel (Out := Out) oracle) input output
+  (V.classicalModel (Out := Out) oracle).soundness input output
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
 /-- `Verifier.soundness` is `Verifier.soundnessUsing` with the classical `experiment`. -/
@@ -219,7 +219,7 @@ theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {S : Type} {ambient : 
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) :
     V.soundness oracle input output ε ↔
       V.soundnessUsing (experiment oracle) input output ε := by
-  unfold Verifier.soundness Verifier.soundnessUsing Interactive.soundness
+  unfold Verifier.soundness Verifier.soundnessUsing AdversaryModel.soundness
   apply forall_congr'
   intro Out
   let : MeasurableSpace (Outcome plainSig s Out T) := ⊤
@@ -247,7 +247,7 @@ abbrev OracleVerifier.soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     (ε : ℝ≥0∞) : Prop :=
   ∀ Out : Transcript oracleSig s → Type,
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-  Interactive.soundness (V.classicalModel (Out := Out) oracle) input output
+  (V.classicalModel (Out := Out) oracle).soundness input output
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
 /-- `OracleVerifier.soundness` is `OracleVerifier.soundnessUsing` with the classical
@@ -262,7 +262,7 @@ theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {S : Type}
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)) (ε : ℝ≥0∞) :
     V.soundness oracle input output ε ↔
       V.soundnessUsing (experiment oracle) input output ε := by
-  unfold OracleVerifier.soundness OracleVerifier.soundnessUsing Interactive.soundness
+  unfold OracleVerifier.soundness OracleVerifier.soundnessUsing AdversaryModel.soundness
   apply forall_congr'
   intro Out
   let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤

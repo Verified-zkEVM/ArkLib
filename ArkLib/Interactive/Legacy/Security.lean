@@ -584,7 +584,7 @@ theorem knowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
     letI : MeasurableSpace
       (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
     letI : MeasurableSpace WitIn := ⊤
-    knowledgeSoundnessWith
+    AdversaryModel.knowledgeSoundnessWith
         ((embedVerifier V).classicalModel
           (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
         (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)
@@ -623,7 +623,7 @@ theorem knowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
     letI : MeasurableSpace
       (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
     letI : MeasurableSpace WitIn := ⊤
-    knowledgeSoundness
+    AdversaryModel.knowledgeSoundness
         ((embedVerifier V).classicalModel
           (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
         (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)

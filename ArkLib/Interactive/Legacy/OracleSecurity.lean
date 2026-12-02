@@ -136,8 +136,9 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-    Interactive.completeness ((embedOracleVerifier R.verifier).classicalModel
-      (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))))
+    ((embedOracleVerifier R.verifier).classicalModel
+      (world.prod
+        (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).completeness
         (legacyRel relIn) ((legacyRel relOut).const _)
         (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2))
@@ -195,8 +196,9 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (∀ Out : Transcript oracleSig (oracleProtocol pSpec) → Type,
       letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec) Out
         (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-      Interactive.soundness ((embedOracleVerifier V).classicalModel (Out := Out)
-          (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))))
+      ((embedOracleVerifier V).classicalModel (Out := Out)
+        (world.prod
+          (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
         (legacyLang langIn) ((legacyLang langOut).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
       V.soundness world.init world.impl langIn langOut ε := by

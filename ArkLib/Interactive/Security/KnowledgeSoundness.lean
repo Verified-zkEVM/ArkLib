@@ -49,8 +49,9 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 * **The bound.** The event has probability at most `ε`, as an outer measure for a general model.
   The book's error `κ(x)` may depend on the input; here one `ε` bounds every admissible input.
 
-The quantifier order matches the book: `knowledgeSoundness` asks for one extractor, and
-`knowledgeSoundnessWith` states the conditions for every admissible input and adversary.
+The quantifier order matches the book. `AdversaryModel.knowledgeSoundness` asks for one
+extractor. `AdversaryModel.knowledgeSoundnessWith` states the conditions for every admissible
+input and adversary.
 
 ## What the classical interfaces do not bound
 
@@ -87,7 +88,7 @@ open scoped ENNReal
 conditions hold: the extraction experiment keeps the run's distribution, `E` stays within
 `budget`, and the bad event has probability at most `ε`. In the bad event the verifier accepts
 a valid output and `E` finds no valid input witness. -/
-def knowledgeSoundnessWith {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+def AdversaryModel.knowledgeSoundnessWith {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement Obs output)
@@ -100,13 +101,14 @@ def knowledgeSoundnessWith {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpac
       ∀ wit ∈ z.2, ¬ input.rel stmt wit} ≤ ε
 
 /-- Knowledge soundness: some extractor of the interface `I` satisfies
-`knowledgeSoundnessWith`. The extractor is chosen before the input and the adversary. -/
-def knowledgeSoundness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+`AdversaryModel.knowledgeSoundnessWith`. The extractor is chosen before the input and the
+adversary. -/
+def AdversaryModel.knowledgeSoundness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement Obs output)
     (I : ExtractionInterface M (input.Witness)) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
-  ∃ E : I.Ext, knowledgeSoundnessWith M input output J I E ε budget
+  ∃ E : I.Ext, M.knowledgeSoundnessWith input output J I E ε budget
 
 end Interactive

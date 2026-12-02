@@ -958,10 +958,9 @@ theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
-      Interactive.soundness
-        ((V₂ p).classicalModel (Out := Out)
+      ((V₂ p).classicalModel (Out := Out)
           (({ world with init := pure state }).prod
-            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩)))
+            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ←
         (experiment (world.prod (.ofStateless challenges)) ((V₁.append V₂).run stmt prover))}[
@@ -1022,10 +1021,9 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {s₁ : Protocol}
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
-      Interactive.soundness
-        ((V₂ p).classicalModel (Out := Out)
+      ((V₂ p).classicalModel (Out := Out)
           (({ world with init := pure state }).prod
-            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩)))
+            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ←
         (experiment (world.prod (.ofStateless challenges)) ((V₁.append V₂).run stmt prover))}[
@@ -1054,10 +1052,9 @@ theorem Verifier.append_soundness_of_standalone_of_pure {s₁ : Protocol}
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
-      Interactive.soundness
-        ((V₂ p).classicalModel (Out := Out)
+      ((V₂ p).classicalModel (Out := Out)
           (({ world with init := pure state }).prod
-            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩)))
+            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ←
         (experiment (world.prod (.ofStateless challenges)) ((V₁.append V₂).run stmt prover))}[
@@ -1089,9 +1086,10 @@ theorem Verifier.append_soundness_of_standalone_of_stateless {s₁ : Protocol}
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
-      Interactive.soundness ((V₂ p).classicalModel (Out := Out)
+      ((V₂ p).classicalModel (Out := Out)
         ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
-          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))) middle (output.const Unit)
+          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+        middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ←
         (experiment ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges))

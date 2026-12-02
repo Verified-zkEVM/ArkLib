@@ -729,9 +729,9 @@ theorem append_soundness_of_pure_decide
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
-      Interactive.soundness ((V₂ p).classicalModel (Out := Out)
+      ((V₂ p).classicalModel (Out := Out)
         (({world with init := pure state}).prod
-          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩)))
+          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ← (experiment (world.prod (.ofStateless challenges))
@@ -762,9 +762,10 @@ theorem append_soundness_of_stateless
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
-      Interactive.soundness ((V₂ p).classicalModel (Out := Out)
+      ((V₂ p).classicalModel (Out := Out)
         ((StatefulOracle.mk _ (pure state) (g.liftTarget (StateT σ ProbComp))).prod
-          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))) middle (output.const Unit)
+          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+        middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ← (experiment
       ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod

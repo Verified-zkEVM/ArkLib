@@ -629,7 +629,7 @@ equals the prover's output statement and lies in the final relation. -/
 theorem perfectCompleteness
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    completeness ((verifier R deg n D ambient).classicalModel oracle)
+    ((verifier R deg n D ambient).classicalModel oracle).completeness
       (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
       (judgement R deg n D) (fun x _ => honestProver D x.1 x.2) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
@@ -952,8 +952,8 @@ private output and original computational input. -/
 theorem soundness [Fintype R] [IsDomain R] :
     ∀ Out : Transcript oracleSig (protocol R deg n) → Type,
       letI : MeasurableSpace (RunOutcome R deg n Out) := ⊤
-      Interactive.soundness ((verifier R deg n D ambient).classicalModel (Out := Out) (world.prod
-        (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n)))))
+      ((verifier R deg n D ambient).classicalModel (Out := Out) (world.prod
+        (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n))))).soundness
         (Legacy.legacyLang (language R deg n D 0))
         ((Legacy.legacyLang (language R deg n D (Fin.last n))).const _)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)

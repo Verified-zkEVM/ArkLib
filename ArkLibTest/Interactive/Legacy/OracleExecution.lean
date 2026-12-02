@@ -213,8 +213,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (Out : Transcript oracleSig (oracleProtocol twoWay) → Type) :
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay) Out
       (fun _ => Nat × ∀ i, OutSum i)) := ⊤
-    Interactive.soundness ((embedOracleVerifier sumVerifier).classicalModel (Out := Out)
-      (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))))
+    ((embedOracleVerifier sumVerifier).classicalModel (Out := Out)
+      (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
       (legacyLang langIn) ((legacyLang langOut).const _)
       (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
   (oracleSoundness_iff world sumVerifier langIn langOut ε).mpr h Out

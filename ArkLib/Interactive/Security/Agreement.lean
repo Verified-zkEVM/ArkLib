@@ -165,12 +165,13 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript o
     [mWit : ∀ stmt, MeasurableSpace (input.Witness stmt)]
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
     (ε : ℝ≥0∞) :
-    knowledgeSoundness (V.classicalModel oracle) input output J
+    (V.classicalModel oracle).knowledgeSoundness input output J
         (V.classicalStraightLine (input.Witness) oracle readOut) ε ↔
-      knowledgeSoundness (V'.classicalModel oracle) input output J
+      (V'.classicalModel oracle).knowledgeSoundness input output J
         (V'.classicalStraightLine (input.Witness) oracle readOut) ε := by
-  simp only [knowledgeSoundness, knowledgeSoundnessWith, OracleVerifier.classicalStraightLine,
-    OracleVerifier.classicalModel, h.run_eq, h.extractionGame_eq]
+  simp only [AdversaryModel.knowledgeSoundness, AdversaryModel.knowledgeSoundnessWith,
+    OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel, h.run_eq,
+    h.extractionGame_eq]
 
 /-- Agreeing verifiers are sound together. -/
 theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
@@ -181,9 +182,9 @@ theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s →
     (verdict : (obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) →
       Option (OracleVerifier.Output T outputs (Transcript.path obs.1)))
     (ε : ℝ≥0∞) :
-    Interactive.soundness (V.classicalModel oracle) input output
+    (V.classicalModel oracle).soundness input output
         (fun obs => Transcript.path obs.1) verdict ε ↔
-      Interactive.soundness (V'.classicalModel oracle) input output
+      (V'.classicalModel oracle).soundness input output
         (fun obs => Transcript.path obs.1) verdict ε := by
   rw [h.classicalModel_eq]
 
@@ -196,9 +197,9 @@ theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s 
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
     (honest : ∀ stmt, input.Witness stmt → Prover oracleSig ambient s Out)
     (ε : ℝ≥0∞) :
-    completeness (V.classicalModel oracle) input output J honest ε ↔
-      completeness (V'.classicalModel oracle) input output J honest ε := by
-  simp only [completeness, OracleVerifier.classicalModel, h.run_eq]
+    (V.classicalModel oracle).completeness input output J honest ε ↔
+      (V'.classicalModel oracle).completeness input output J honest ε := by
+  simp only [AdversaryModel.completeness, OracleVerifier.classicalModel, h.run_eq]
 
 /-- Agreeing verifiers have the same valid-acceptance predicate. -/
 theorem Agrees.validAcceptance_eq (h : Agrees V V')
@@ -389,12 +390,12 @@ theorem soundness_cast (e : s' = s)
     (ε : ℝ≥0∞) :
     (∀ Out : Transcript oracleSig s → Type,
       letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-      Interactive.soundness ((V.cast e).classicalModel (Out := Out) (e ▸ oracle))
+      ((V.cast e).classicalModel (Out := Out) (e ▸ oracle)).soundness
         input output (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
     (∀ Out : Transcript oracleSig s' → Type,
       letI : MeasurableSpace (Outcome oracleSig s' Out
         (fun p => OracleVerifier.Output T outputs (e ▸ p))) := ⊤
-      Interactive.soundness (V.classicalModel (Out := Out) oracle) input
+      (V.classicalModel (Out := Out) oracle).soundness input
         (_root_.cast (by subst e; rfl) output :
         PromiseRelation.Family (Path s') (fun p => OracleVerifier.Output T outputs (e ▸ p)))
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) := by

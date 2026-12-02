@@ -20,11 +20,12 @@ challenge has probability at most its error.
 
 ## The main results
 
-* `Verifier.soundness_of_rbrSoundness` and `OracleVerifier.soundness_of_rbrSoundness` conclude
-  `soundness` from `rbrSoundness`. The error is `⨆ path, ∑ c ∈ challengeNodesOn sig s path, ε c`,
-  where `sig` is `plainSig` for a plain verifier and `oracleSig` for an oracle verifier. A
-  protocol may branch on the prover's messages. The sum therefore runs over the challenge nodes
-  of one shape path, and the bound takes the worst path.
+* `Verifier.soundness_of_rbrSoundness` proves `Verifier.soundness` for plain verifiers.
+  `OracleVerifier.soundness_of_rbrSoundness` proves `OracleVerifier.soundness` for oracle
+  verifiers. The error is `⨆ path, ∑ c ∈ challengeNodesOn sig s path, ε c`, where `sig` is
+  `plainSig` for a plain verifier and `oracleSig` for an oracle verifier. A protocol may
+  branch on the prover's messages. The sum therefore runs over the challenge nodes of one
+  shape path, and the bound takes the worst path.
 * The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
 * The `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness` forms state the same

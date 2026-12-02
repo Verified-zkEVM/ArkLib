@@ -125,7 +125,7 @@ example {ι : Type} {I : Type} {S : Type}
     V.soundness oracle input output ε ↔
       ∀ Out : Transcript oracleSig s → Type,
         letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-        soundness (V.classicalModel (Out := Out) oracle) input output
+        (V.classicalModel (Out := Out) oracle).soundness input output
           (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
   Iff.rfl
 

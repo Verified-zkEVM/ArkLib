@@ -45,7 +45,7 @@ noncomputable def model : AdversaryModel Bool Bool where
   outcome b _ := Measure.dirac b
   mass_le_one _ _ := by simp
 
-example : completeness model trueBit (trueBit.const Unit) judgement (fun _ _ => ()) 0 := by
+example : model.completeness trueBit (trueBit.const Unit) judgement (fun _ _ => ()) 0 := by
   constructor
   · exact MeasurableSet.of_discrete
   intro b w h
@@ -53,7 +53,7 @@ example : completeness model trueBit (trueBit.const Unit) judgement (fun _ _ => 
   subst b
   simp [model, OutputJudgement.honest, judgement, trueBit]
 
-example : soundness model trueBit (trueBit.const Unit) (fun _ => ()) some 0 := by
+example : model.soundness trueBit (trueBit.const Unit) (fun _ => ()) some 0 := by
   intro b _ h a
   have hb : b ≠ true := by
     intro hb
@@ -65,7 +65,7 @@ noncomputable def extraction : ExtractionInterface model (trueBit.Witness) where
   experiment _ b _ := Measure.dirac (b, some ())
   cost _ _ _ := 0
 
-example : knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement extraction () 0 := by
+example : model.knowledgeSoundnessWith trueBit (trueBit.const Unit) judgement extraction () 0 := by
   intro b _ a
   constructor
   · simp [extraction, model]
@@ -80,7 +80,7 @@ noncomputable def failedExtraction : ExtractionInterface model (trueBit.Witness)
   cost _ _ _ := 0
 
 example :
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement failedExtraction ()
+    ¬ model.knowledgeSoundnessWith trueBit (trueBit.const Unit) judgement failedExtraction ()
       0 := by
   intro h
   have bad := (h true trivial ()).2.2
@@ -93,7 +93,7 @@ noncomputable def deletedExtraction : ExtractionInterface model (trueBit.Witness
   cost _ _ _ := 0
 
 example :
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement deletedExtraction ()
+    ¬ model.knowledgeSoundnessWith trueBit (trueBit.const Unit) judgement deletedExtraction ()
       0 := by
   intro h
   have bad := congrArg (fun μ : Measure Bool => μ Set.univ) (h true trivial ()).1
@@ -724,7 +724,7 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness)
   exact hbad _ hn hacc
 
 /-- The logged extractor certifies classical knowledge soundness with zero error. -/
-example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
+example : coinModel.knowledgeSoundnessWith coinInput anyOutput coinJudgement
     (classicalStraightLine (coinInput.Witness) coinVerifier coinOracle
       (fun _ n => n)) coinLoggedExtractor 0 := fun stmt _ adv =>
   ⟨classicalStraightLine_marginal _ _ _ _ _ _ _, le_refl _,
@@ -732,7 +732,7 @@ example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
-example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
+example : coinModel.knowledgeSoundnessWith coinInput anyOutput coinJudgement
     (classicalTranscriptOnly (coinInput.Witness) coinVerifier coinOracle
       (fun _ n => n)) coinTranscriptExtractor 0 := fun stmt _ adv =>
   ⟨classicalTranscriptOnly_marginal _ _ _ _ _ _ _, le_refl _,
@@ -770,8 +770,8 @@ run_cmd do
 end Interactive.SecurityTests
 
 run_cmd do
-  for decl in [``Interactive.completeness, ``Interactive.soundness,
-      ``Interactive.knowledgeSoundnessWith, ``Interactive.classicalStraightLine,
+  for decl in [``Interactive.AdversaryModel.completeness, ``Interactive.AdversaryModel.soundness,
+      ``Interactive.AdversaryModel.knowledgeSoundnessWith, ``Interactive.classicalStraightLine,
       ``Interactive.classicalTranscriptOnly, ``Interactive.Verifier.runWithLog_fst,
       ``Interactive.OracleVerifier.classicalStraightLine, ``Interactive.rbrSoundness,
       ``Interactive.rbrKnowledgeSoundness, ``Interactive.Verifier.verdict_mem_support_run,

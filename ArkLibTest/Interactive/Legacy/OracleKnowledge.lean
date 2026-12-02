@@ -96,7 +96,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay)
       (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    knowledgeSoundnessWith
+    AdversaryModel.knowledgeSoundnessWith
         ((embedOracleVerifier sharedVerifier).classicalModel
           (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))))
         (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
@@ -113,7 +113,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay)
       (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    knowledgeSoundness
+    AdversaryModel.knowledgeSoundness
         ((embedOracleVerifier sharedVerifier).classicalModel
           (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))))
         (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
