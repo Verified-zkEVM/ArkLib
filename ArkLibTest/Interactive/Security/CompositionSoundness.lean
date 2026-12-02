@@ -728,6 +728,7 @@ theorem append_soundness_of_pure_decide
       (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+      letI : MeasurableSpace T := ⊤
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
       ((V₂ p).classicalModel (Out := Out)
         (({world with init := pure state}).prod
@@ -761,6 +762,7 @@ theorem append_soundness_of_stateless
       (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+      letI : MeasurableSpace T := ⊤
       letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
       ((V₂ p).classicalModel (Out := Out)
         ((StatefulOracle.mk _ (pure state) (g.liftTarget (StateT σ ProbComp))).prod

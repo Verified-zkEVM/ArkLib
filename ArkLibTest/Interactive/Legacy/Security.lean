@@ -74,8 +74,10 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       (Outcome plainSig (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
     𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         ((embedVerifier lastIfTrue).run stmt cheat)]
-      {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε :=
-  (soundness_iff world lastIfTrue langIn langOut ε).mpr h (fun _ => Bool) stmt trivial
+      {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε := by
+  have hs := (soundness_iff world lastIfTrue langIn langOut ε).mpr h
+  rw [Interactive.Verifier.soundness_iff] at hs
+  exact hs (fun _ => Bool) stmt trivial
     (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
 
 /-- Interaction-layer soundness of the embedded verifier bounds a cheating legacy prover. -/
@@ -139,11 +141,11 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (fun _ o => o.2)).experiment
-      (liftExtractor firstMessage) stmt cheatK
-      {z | (knowledgeJudgement relOut).valid z.1 ∧
-        ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel stmt wit} ≤ ε :=
+      (liftExtractor firstMessage) ⟨stmt, cheatK⟩
+      {z | (legacyRel relIn).admissible z.1 ∧ (knowledgeJudgement relOut).valid z.2.1 ∧
+        ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
   ((knowledgeSoundnessWith_iff world lastIfTrue relIn relOut firstMessage ε).mpr h
-    stmt trivial cheatK).2.2
+    ⟨stmt, cheatK⟩).2.2
 
 /-- Interaction-layer knowledge soundness of `lastIfTrue`, embedded. -/
 def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
@@ -152,9 +154,9 @@ def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
   letI : MeasurableSpace
     (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
   letI : MeasurableSpace Nat := ⊤
-  AdversaryModel.knowledgeSoundness
-    ((embedVerifier lastIfTrue).classicalModel
-      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
+  ((embedVerifier lastIfTrue).classicalModel
+    (world.prod
+      (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))).knowledgeSoundness
     (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)
     (classicalStraightLine (fun _ => Nat) (embedVerifier lastIfTrue)
       (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))

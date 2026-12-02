@@ -6,16 +6,17 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Oracle.Verifier
+public import Mathlib.MeasureTheory.MeasurableSpace.Prod
 public import VCVio.OracleComp.StatefulOracle.Stages
 
 /-!
 # Adversary models and the classical experiment
 
 The security notions of the interaction layer share one interface. An adversary model
-(`AdversaryModel`) supplies a class of adversaries and the subprobability law of each completed
-outcome. An output judgement (`OutputJudgement`) reads the verifier's verdict, the prover's claimed
-statement and the output witness from an outcome. Rejection is an outcome with a negative verdict;
-missing mass remains missing mass.
+(`AdversaryModel`) supplies a class of adversaries and the joint subprobability law of the input
+statement and the completed outcome. An output judgement (`OutputJudgement`) reads the verifier's
+verdict, the prover's claimed statement and the output witness from an outcome. A rejected run
+returns a negative verdict. A failed run contributes no mass.
 
 The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`) contains every
 prover. Its oracle answers both ambient and challenge queries and can update its state after either.
@@ -34,8 +35,10 @@ holds of the result. Here each part has its own definition.
   challenges, use `world.prod (.fresh _)` with the ambient oracle `world`. To share state across
   several stages, compose the stages in `StateT` and pass the resulting game to
   `StatefulOracle.runGame`. The distribution of the result is `𝒟[...]`.
-* `AdversaryModel` collects the provers that a notion talks about and the outcome distribution
-  of each. The classical model has every prover, and its distribution is that of `experiment`.
+* In an adaptive `AdversaryModel`, the adversary chooses the input statement. Soundness and
+  knowledge soundness bound events in its joint law with the outcome. `AdversaryModel.ofFamily`
+  gives the fixed-statement case. The classical models tag each prover with its input and run
+  `experiment` on that input.
 * `OutputJudgement` names the event. It reads the verdict, the prover's output statement and the
   output witness from an outcome. `OutputJudgement.honest` is the completeness event, and
   `OutputJudgement.valid` is the acceptance event that knowledge soundness asks the extractor to
@@ -56,15 +59,24 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
 open scoped ENNReal
 
-/-- An adversary class and the outcome distribution it induces on each input.
+/-- Adversaries that choose the input statement, with the joint law of statement and outcome. -/
+structure AdversaryModel (S Obs : Type) [MeasurableSpace S] [MeasurableSpace Obs] where
+  /-- The adversaries in the model. -/
+  Adv : Type w
+  /-- The joint law of the chosen statement and the completed outcome. -/
+  outcome : Adv → Measure (S × Obs)
+  /-- Failed runs may leave the joint law with total mass below one. -/
+  mass_le_one : ∀ adv, outcome adv Set.univ ≤ 1
 
-`Adv stmt` is the type of adversaries on the input statement `stmt`; for the classical model it
-is every prover. `outcome stmt adv` is the distribution of outcomes when `adv` runs on `stmt`. It
-is a subprobability measure (`mass_le_one`): a run that fails contributes no mass. -/
-structure AdversaryModel (S Obs : Type) [MeasurableSpace Obs] where
-  Adv : S → Type w
-  outcome : (stmt : S) → Adv stmt → Measure Obs
-  mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1
+/-- Tag each fixed-statement adversary and each outcome of its run with its input statement. -/
+noncomputable def AdversaryModel.ofFamily {S Obs : Type} [MeasurableSpace S] [MeasurableSpace Obs]
+    (Adv : S → Type w) (outcome : (stmt : S) → Adv stmt → Measure Obs)
+    (mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1) : AdversaryModel S Obs where
+  Adv := (stmt : S) × Adv stmt
+  outcome adv := (outcome adv.1 adv.2).map (Prod.mk adv.1)
+  mass_le_one adv := by
+    simpa only [Measure.map_apply measurable_prodMk_left MeasurableSet.univ, Set.preimage_univ]
+      using mass_le_one adv.1 adv.2
 
 /-- The accepted statement and witness used to judge a completed outcome.
 
@@ -166,22 +178,22 @@ def challengeQueryImpl {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     QueryImpl (challengeSpec l s) ProbComp :=
   uniformSampleImpl
 
-/-- The classical model of a verifier `V`: every prover of the protocol is an adversary, and the
-outcome distribution of a prover is that of `V.run` in `experiment`.
+/-- The classical model tags every prover with its input statement. The outcome follows the law
+of `V.run` in `experiment` on that statement.
 
 A prover here may query the ambient oracle. It has no other randomness unless `ambient` provides
 one, for example a coin oracle. -/
 noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    [MeasurableSpace (Outcome plainSig s Out T)]
+    [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
     (V : Verifier ambient s S T)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s)) :
-    AdversaryModel S (Outcome plainSig s Out T) where
-  Adv _ := Prover plainSig ambient s Out
-  outcome stmt adv := 𝒟[experiment oracle (V.run stmt adv)]
-  mass_le_one _ _ := evalDist_apply_univ_le_one _
+    AdversaryModel S (Outcome plainSig s Out T) :=
+  .ofFamily (fun _ => Prover plainSig ambient s Out)
+    (fun stmt adv => 𝒟[experiment oracle (V.run stmt adv)])
+    (fun _ _ => evalDist_apply_univ_le_one _)
 
-/-- The classical oracle model also supplies the input oracle data to the run.
+/-- The classical oracle model tags every prover with its statement and input oracle data.
 
 The verifier itself obtains that data only through its declared query interface.
 -/
@@ -191,13 +203,14 @@ noncomputable def OracleVerifier.classicalModel {ι : Type}
     {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
+    [MeasurableSpace (S × inputs.Data)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (V : OracleVerifier ambient s S T inputs outputs)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s)) :
     AdversaryModel (S × inputs.Data)
-      (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) where
-  Adv _ := Prover oracleSig ambient s Out
-  outcome stmt adv := 𝒟[experiment oracle (V.run stmt.1 stmt.2 adv)]
-  mass_le_one _ _ := evalDist_apply_univ_le_one _
+      (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) :=
+  .ofFamily (fun _ => Prover oracleSig ambient s Out)
+    (fun stmt adv => 𝒟[experiment oracle (V.run stmt.1 stmt.2 adv)])
+    (fun _ _ => evalDist_apply_univ_le_one _)
 
 end Interactive
