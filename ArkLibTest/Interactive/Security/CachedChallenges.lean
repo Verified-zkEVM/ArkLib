@@ -25,11 +25,11 @@ private local instance : ∀ q, SampleableType (coins q)
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (SampleableType (Fin 4))
   | ⟨.inr ⟨_, .inr ⟨_, q⟩⟩, _⟩ => q.elim
 
-example (world : StatefulOracle counter) (stmt : Bool)
+example (world : StatefulOracle unifSpec counter) (stmt : Bool)
     (p : Prover plainSig (unifSpec + counter) twoChallenges (fun _ => Unit))
     [MeasurableSpace (Outcome plainSig twoChallenges (fun _ => Unit) (fun _ => Nat))] :
-    𝒟[experiment (world.prod (.cached coins)) (twoVerifier.runWithCoins stmt p)] =
-      𝒟[experiment (world.prod (.fresh coins)) (twoVerifier.runWithCoins stmt p)] :=
+    𝒟[(world.prod (.cached coins)).experiment (twoVerifier.runWithCoins stmt p)] =
+      𝒟[(world.prod (.fresh coins)).experiment (twoVerifier.runWithCoins stmt p)] :=
   twoVerifier.evalDist_experiment_cached_eq_fresh (Out := fun _ => Unit) world stmt p
     (SubSpec.identity counter)
 
@@ -54,7 +54,7 @@ example :
       (QueryCache.cacheQuery_self _ _ _)
   · exact QueryCache.cacheQuery_self _ _ _
 
-private def counterWorld : StatefulOracle counter := ⟨Nat, pure 0, tick⟩
+private def counterWorld : StatefulOracle unifSpec counter := ⟨Nat, pure 0, tick⟩
 
 private def observeBoth : Prover plainSig (unifSpec + counter) twoChallenges (fun _ => Unit) :=
   pure (fun _ => pure (fun _ => pure ()))
@@ -62,7 +62,7 @@ private def observeBoth : Prover plainSig (unifSpec + counter) twoChallenges (fu
 /-- Run the two-challenge verifier from an empty cache. Replaying from its final cache
 returns the two recorded answers in order and preserves that cache. -/
 example :
-    let stage := ((counterWorld.prod (.cached coins)).runStage
+    let stage := (simulateQ (counterWorld.prod (.cached coins)).withImports.impl
       (twoVerifier.runWithCoins true observeBoth)).run ((0 : Nat), (∅ : coins.QueryCache))
     (stage >>= fun z => (replayChallenges twoChallenges z.1.1.path coins.randomOracle).run z.2.2) =
       (stage >>= fun z => pure ([⟨first, z.1.1.1⟩, ⟨second, z.1.1.2.1⟩], z.2.2)) := by
