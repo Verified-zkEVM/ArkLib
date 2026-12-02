@@ -47,8 +47,8 @@ noncomputable def model : AdversaryModel Bool Bool where
   mass_le_one _ := by simp
 
 example :
-    AdversaryModel.completeness trueBit (trueBit.const Unit) judgement (fun b _ => Measure.dirac b)
-      (by intros; simp) 0 := by
+    Interactive.completeness trueBit (trueBit.const Unit) judgement
+      (fun b _ => Measure.dirac b) 0 := by
   constructor
   · exact MeasurableSet.of_discrete
   intro b w h
@@ -56,7 +56,7 @@ example :
   subst b
   simp [OutputJudgement.honest, judgement, trueBit]
 
-/-- Doubling the mass of the honest law violates the completeness mass premise. -/
+/-- Doubling a point mass gives a measure with total mass greater than one. -/
 example : ¬ ∀ b, trueBit.Witness b → ((2 : ℝ≥0∞) • Measure.dirac b) Set.univ ≤ 1 := by
   intro h
   have hmass := h true ()
@@ -866,7 +866,7 @@ run_cmd do
 end Interactive.SecurityTests
 
 run_cmd do
-  for decl in [``Interactive.AdversaryModel.completeness, ``Interactive.AdversaryModel.soundness,
+  for decl in [``Interactive.completeness, ``Interactive.AdversaryModel.soundness,
       ``Interactive.AdversaryModel.knowledgeSoundnessWith, ``Interactive.classicalStraightLine,
       ``Interactive.classicalTranscriptOnly, ``Interactive.Verifier.runWithLog_fst,
       ``Interactive.OracleVerifier.classicalStraightLine, ``Interactive.rbrSoundness,

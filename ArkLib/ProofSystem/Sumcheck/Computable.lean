@@ -629,11 +629,10 @@ equals the prover's output statement and lies in the final relation. -/
 theorem perfectCompleteness
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    AdversaryModel.completeness (roundRelation R deg n D 0)
+    Interactive.completeness (roundRelation R deg n D 0)
       ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
       (fun x _ => 𝒟[experiment oracle
-        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))])
-      (fun _ _ => evalDist_apply_univ_le_one _) 0 := by
+        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
   change 1 - 0 ≤ 𝒟[experiment oracle

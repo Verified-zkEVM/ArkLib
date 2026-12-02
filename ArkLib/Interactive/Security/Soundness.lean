@@ -10,25 +10,49 @@ public import ArkLib.Interactive.Security.Model
 /-!
 # Soundness
 
-An adaptive adversary chooses the input statement. `AdversaryModel.soundness` bounds the
-probability that the statement is admissible and false and the verifier accepts a true output
-claim. The model gives the joint law of the statement and the outcome. The event uses its outer
-measure, so verdicts and languages need no measurability assumptions.
+Soundness bounds the probability that a prover convinces the verifier of a false statement.
+[ChiesaYogev2024] (Definitions 13.1.2 and 23.1.2) defines soundness for a proof of a relation
+`R`. For every `x ∉ L(R)` and every malicious prover `P*`, the proof must satisfy
+`Pr[⟨P*, V(x)⟩ = 1] ≤ ε(x)`. The Lean definition generalizes this to reductions. A verifier `V`
+is sound for languages `L_in`, `L_out` with error `ε` if the following bound holds for every
+`x ∉ L_in` and every prover `P*`.
+```text
+Pr[ V accepts with an output statement x' ∈ L_out ]  ≤  ε.
+```
+For a proof, `L_out` contains every output, and the event is just "V accepts". The legacy layer
+states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Security/Basic.lean`.
 
-## Fixed statements and classical provers
+## From the paper to the Lean definition
 
-[ChiesaYogev2024] (Definitions 13.1.2 and 23.1.2) fixes a false input and bounds the probability
-that any prover convinces the verifier. For a reduction, acceptance must produce a claim in
-the output language at the public context of the run. A rejected or failed run contributes
-zero mass to this event.
+* **Languages.** `input : PromiseRelation S` is a promise relation, and
+  `output : PromiseRelation.Family Ctx T` gives a promise relation for each context
+  (`Relation/Basic.lean`). The predicates `input.language stmt` and `(output ctx).language t`
+  assert that a witness exists for the corresponding statement.
+* **Admissibility.** `input.admissible stmt` is a promise on the input, such as a degree bound.
+  Admissible false statements are the NO instances of the promise problem. Coercing a `Relation`
+  to a promise relation gives the trivial promise and recovers the paper's input condition.
+* **The provers.** The adversary chooses the input statement. For an `AdversaryModel` `M`
+  (`Security/Model.lean`), `M.Adv` is the type of adversaries, and `M.outcome adv` is the joint
+  law of the chosen statement and the outcome. The classical model uses `AdversaryModel.ofFamily`
+  to tag each prover strategy with its fixed input. The prover can use private state. The
+  verifier-level definitions quantify over every prover output type.
+* **The challenges.** The supplied oracle answers both ambient and challenge queries. The
+  public-coin verifier can use `world.prod (.fresh _)` to sample independent uniform challenges.
+* **The event.** For a pair `z` of the chosen statement and the outcome, the event requires
+  `input.admissible z.1 ∧ ¬ input.language z.1` and
+  `∃ t, verdict z.2 = some t ∧ (output (context z.2)).language t`. Rejection gives verdict `none`,
+  and a failed run contributes no mass.
+* **The bound.** `M.outcome adv event ≤ ε` bounds the event's outer measure. The event need not
+  be measurable. The book allows `ε(x)` to depend on the input. Lean uses a single `ε` for every
+  admissible false input.
 
-`AdversaryModel.ofFamily` tags each prover with its fixed input. When statement singletons are
-measurable, `AdversaryModel.soundness_ofFamily_iff` recovers the per-statement bound.
-`Verifier.soundness` and `OracleVerifier.soundness` use this construction for every prover output
-type. Their stateful oracle answers both ambient and challenge queries. Use
-`world.prod (.fresh _)` for independent uniform challenges. `soundnessUsing` and `soundnessWith`
-interpret the verifier's queries in another monad. `soundness_iff_soundnessUsing` shows how the
-classical case specializes the monadic bound.
+`AdversaryModel.soundness` states the bound for any adversary model. `Verifier.soundness` and
+`OracleVerifier.soundness` use the classical model. `soundnessUsing` and `soundnessWith` state
+the same bound with another interpretation of oracle queries. `soundness_iff_soundnessUsing`
+shows that the two forms agree for the classical interpretation.
+`AdversaryModel.soundness_ofFamily_iff` recovers the per-statement bound for a family when
+statement singletons are measurable. `Verifier.soundness_iff` and `OracleVerifier.soundness_iff`
+recover the per-statement bound for their classical models.
 
 The file ends with `validAcceptance`, the event "the verifier may accept this completed
 transcript with a valid output". The round-by-round notions use it at the leaves.

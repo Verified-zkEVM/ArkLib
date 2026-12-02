@@ -41,10 +41,10 @@ form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`
   statement is `x'`, and the prover's output witness is related to `x'` by `output`.
 * **The bound.** `1 - ε ≤ Pr[event]` with `ε : ℝ≥0∞`, where subtraction stops at `0`.
 
-`AdversaryModel.completeness` takes the law of the honest run for each fixed input statement and
-witness. `Reduction.completeness` and `OracleReduction.completeness` obtain that law by running
-the reduction's honest prover in the classical experiment. `AdversaryModel.completeness_mono`
-and its two specializations relax the error.
+`completeness` takes the honest run's law for each input statement and witness.
+`Reduction.completeness` and `OracleReduction.completeness` obtain that law by running
+the reduction's honest prover in the classical experiment. `completeness_mono` and its
+two specializations relax the error.
 
 ## References
 
@@ -64,29 +64,26 @@ open scoped ENNReal
 
 /-- Completeness bounds the success probability of the honest run below by `1 - ε`.
 For every pair `(stmt, wit)` in the input relation, `honestOutcome stmt wit` gives the run's law.
-Each honest outcome law has total mass at most one.
 
 The judgement `J` reads the verifier's verdict, the prover's output statement and the prover's
 output witness. The event `J.honest` requires acceptance, agreement between the two output
 statements, and membership in the output relation. The first conjunct requires measurability
 of this event. -/
-def AdversaryModel.completeness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+def completeness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     (J : OutputJudgement Obs output)
     (honestOutcome : ∀ stmt, input.Witness stmt → Measure Obs)
-    (_mass_le_one : ∀ stmt wit, honestOutcome stmt wit Set.univ ≤ 1) (ε : ℝ≥0∞) : Prop :=
+    (ε : ℝ≥0∞) : Prop :=
   MeasurableSet {obs | J.honest obs} ∧
   ∀ stmt wit, input.rel stmt wit → 1 - ε ≤ honestOutcome stmt wit {obs | J.honest obs}
 
 /-- Completeness for the same honest outcome laws also holds with any larger error. -/
-theorem AdversaryModel.completeness_mono {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+theorem completeness_mono {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     {input : PromiseRelation S} {output : PromiseRelation.Family Ctx T}
     {J : OutputJudgement Obs output}
     {honestOutcome : ∀ stmt, input.Witness stmt → Measure Obs}
-    {mass_le_one : ∀ stmt wit, honestOutcome stmt wit Set.univ ≤ 1}
-    {ε ε' : ℝ≥0∞} (h : AdversaryModel.completeness input output J honestOutcome mass_le_one ε)
-    (hε : ε ≤ ε') :
-    AdversaryModel.completeness input output J honestOutcome mass_le_one ε' :=
+    {ε ε' : ℝ≥0∞} (h : completeness input output J honestOutcome ε) (hε : ε ≤ ε') :
+    completeness input output J honestOutcome ε' :=
   ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
 
 /-- Completeness of a reduction `R` in the classical model, with error `ε`.
@@ -113,11 +110,10 @@ abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient :
       obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t)
     (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
-  AdversaryModel.completeness input output
+  Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => 𝒟[experiment oracle
-      (R.verifier.run stmt (R.prover stmt (witness stmt w)))])
-    (fun _ _ => evalDist_apply_univ_le_one _) ε
+      (R.verifier.run stmt (R.prover stmt (witness stmt w)))]) ε
 
 /-- Completeness of an oracle reduction `R` in the classical model, with error `ε`. It is
 `Reduction.completeness` with two changes.
@@ -139,11 +135,10 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
       obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t)
     (witness : ∀ stmt, input.Witness stmt → W stmt) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-  AdversaryModel.completeness input output
+  Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => 𝒟[experiment oracle
-      (R.verifier.run stmt.1 stmt.2 (R.prover stmt.1 stmt.2 (witness stmt w)))])
-    (fun _ _ => evalDist_apply_univ_le_one _) ε
+      (R.verifier.run stmt.1 stmt.2 (R.prover stmt.1 stmt.2 (witness stmt w)))]) ε
 
 /-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
 theorem Reduction.completeness_mono {ι : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}

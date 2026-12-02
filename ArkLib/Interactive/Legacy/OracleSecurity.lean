@@ -136,14 +136,13 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-    AdversaryModel.completeness (legacyRel relIn) ((legacyRel relOut).const _)
+    Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
         (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
           (fun obs _ _ => obs.2.1.2))
         (fun stmt wit => 𝒟[experiment
           (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
           ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
-            (embedOracleProver R.prover stmt.1 stmt.2 wit))])
-        (fun _ _ => evalDist_apply_univ_le_one _) ε ↔
+            (embedOracleProver R.prover stmt.1 stmt.2 wit))]) ε ↔
       R.completeness world.init world.impl relIn relOut ε := by
   refine Iff.trans ?_ (completeness_iff world R.toReduction relIn relOut ε)
   let : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)

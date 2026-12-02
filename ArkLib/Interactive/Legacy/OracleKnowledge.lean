@@ -384,18 +384,16 @@ theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ =
     (ε : ℝ≥0∞) :
     (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
-    AdversaryModel.completeness (legacyRel relIn) ((legacyRel relOut).const _)
+    Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
       (knowledgeJudgementOn s relOut)
       (fun stmt wit => 𝒟[experiment (e ▸ oracle)
-        ((e ▸ V).run stmt.1 stmt.2 (e ▸ honest stmt wit))])
-      (fun _ _ => evalDist_apply_univ_le_one _) ε) ↔
+        ((e ▸ V).run stmt.1 stmt.2 (e ▸ honest stmt wit))]) ε) ↔
     (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
-    AdversaryModel.completeness (legacyRel relIn) ((legacyRel relOut).const _)
+    Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
       (knowledgeJudgementOn s' relOut)
       (fun stmt wit => 𝒟[experiment oracle
-        (V.run stmt.1 stmt.2 (honest stmt wit))])
-      (fun _ _ => evalDist_apply_univ_le_one _) ε) := by
+        (V.run stmt.1 stmt.2 (honest stmt wit))]) ε) := by
   subst e; exact Iff.rfl
 
 end TreeTransport

@@ -83,13 +83,13 @@ example : Sumcheck.Interpreted.transportDraw (N := F⦃≤ 2⦄[X])
 /-- Perfect completeness of the computable Sumcheck with uniform challenges. -/
 example :
     letI : MeasurableSpace (Computable.HonestOutcome F 2 3) := ⊤
-    AdversaryModel.completeness (Computable.roundRelation F 2 3 D₂ 0)
+    Interactive.completeness (Computable.roundRelation F 2 3 D₂ 0)
       ((Computable.roundRelation F 2 3 D₂ (Fin.last 3)).const _)
       (Computable.judgement F 2 3 D₂)
       (fun x _ => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
         ((Computable.verifier F 2 3 D₂ ambient).run x.1 x.2
-          (Computable.honestProver D₂ x.1 x.2))]) (fun _ _ => evalDist_apply_univ_le_one _) 0 :=
+          (Computable.honestProver D₂ x.1 x.2))]) 0 :=
   Computable.perfectCompleteness D₂ ambient _
 
 /-- A supported run accepts a true output even before choosing any oracle distribution. -/
