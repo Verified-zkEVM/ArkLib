@@ -57,25 +57,6 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Bas
 open OracleComp OracleSpec ProtocolSpec
 open scoped NNReal
 
-namespace CWSSStructure
-
-/-- The canonical coordinate-wise structure on a **challenge-free** protocol
-  (`IsEmpty pSpec.ChallengeIdx`): every field is the empty eliminator, since there are no challenge
-  rounds to describe. `coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx` proves CWSS for
-  *any* `D` on such a protocol, but the binary-append composition theorem
-  (`Verifier.append_coordinateWiseSpecialSoundWith`) needs a *concrete* structure for the zero-round
-  left factor (a `ReduceClaim`/`CheckClaim` head); this is that structure. -/
-def ofIsEmpty {n : ℕ} {pSpec : ProtocolSpec n} [IsEmpty pSpec.ChallengeIdx] :
-    CWSSStructure pSpec where
-  coordIndex := fun i => isEmptyElim i
-  alphabet := fun i => isEmptyElim i
-  decompose := fun i => isEmptyElim i
-  soundnessParam := fun i => isEmptyElim i
-  arity := fun i => isEmptyElim i
-  arity_eq := funext fun i => isEmptyElim i
-
-end CWSSStructure
-
 namespace ProtocolSpec.ChallengeTree
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {arity : pSpec.ChallengeIdx → ℕ}
@@ -137,7 +118,7 @@ theorem treeSpecialSoundWith_of_isEmpty_challengeIdx [IsEmpty pSpec.ChallengeIdx
   tree's unique transcript witnesses CWSS. Any coordinate-wise structure `D` works, since
   `IsStructured` is vacuous with no challenge rounds. -/
 theorem coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx [IsEmpty pSpec.ChallengeIdx]
-    (D : CWSSStructure pSpec) (V : Verifier oSpec StmtIn StmtOut pSpec)
+    (D : BlockCWSSStructure pSpec) (V : Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (e : StmtIn → FullTranscript pSpec → WitIn)
     (h : ∀ stmtIn tr,
@@ -166,7 +147,7 @@ variable {ι : Type} {oSpec : OracleSpec ι}
   on the combined `(StmtIn × ∀ i, OStmtIn i)` statement: the transcript-level extractor `e` on the
   tree's unique transcript witnesses CWSS, witnessing-agnostically. -/
 theorem coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx [IsEmpty pSpec.ChallengeIdx]
-    (D : CWSSStructure pSpec)
+    (D : BlockCWSSStructure pSpec)
     (V : OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
