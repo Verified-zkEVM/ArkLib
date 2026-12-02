@@ -38,6 +38,7 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
         Unit) (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
           i))) := ⊤
     letI : MeasurableSpace Unit := ⊤
+    letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
     ((verifier R deg n D ambient).classicalModel
       (world.prod
         (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n))))).knowledgeSoundness
@@ -50,6 +51,7 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
           (∀ i, Spec.OracleStatement R n deg i)) × Unit) => o.2))
       ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
         ℝ≥0∞) := by
+  let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
   rw [challengeQueryImpl_eq_legacy]
   refine ((verifier_agrees R deg n D ambient).knowledgeSoundness_iff (mObs := ⊤)

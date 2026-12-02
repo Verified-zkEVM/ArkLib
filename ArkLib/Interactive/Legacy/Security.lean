@@ -338,6 +338,7 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
       (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
       (legacyLang langIn) ((legacyLang langOut).const _) ε ↔
       V.soundness world.init world.impl langIn langOut ε := by
+  rw [Interactive.Verifier.soundness_iff]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     have h' := h (fun _ => StmtOut × WitOut) stmt trivial
@@ -374,7 +375,6 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
       rw [experiment_map, evalDist_map _ measurable_from_top,
         Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top,
         setOf_accept_eq langOut (fun _ _ => ((t₀, ⟨⟩) : StmtOut × PUnit))]
-      rfl
 
 end Soundness
 
@@ -585,31 +585,37 @@ theorem knowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (ε : ℝ≥0) :
+    letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace
       (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
     letI : MeasurableSpace WitIn := ⊤
-    AdversaryModel.knowledgeSoundnessWith
-        ((embedVerifier V).classicalModel
-          (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
+    ((embedVerifier V).classicalModel
+      (world.prod
+        (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))).knowledgeSoundnessWith
         (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)
         (classicalStraightLine (fun _ => WitIn) (embedVerifier V)
           (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
           (fun _ o => o.2))
         (liftExtractor E) ε ↔
       V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε := by
+  let : MeasurableSpace StmtIn := ⊤
   let : MeasurableSpace
     (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
   let : MeasurableSpace WitIn := ⊤
   have hW : ∀ s : Set WitIn, MeasurableSet s := fun _ => MeasurableSpace.measurableSet_top
+  simp only [classicalStraightLine, Interactive.Verifier.classicalModel,
+    AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
   constructor
   · intro h Aux stmt aux P
     dsimp only
     rw [legacy_exec_run]
     have hp := prEvent_legacy_knowledge world V E relIn relOut stmt aux P hW
     rw [experiment_prod_ofStateless] at hp
-    exact le_of_eq_of_le hp (h stmt trivial (embedProver P stmt aux)).2.2
-  · intro h stmt _ adv
-    refine ⟨classicalStraightLine_marginal _ _ _ _ _ stmt adv, le_rfl, ?_⟩
+    exact le_of_eq_of_le hp ((h stmt (embedProver P stmt aux)).2.2 trivial)
+  · intro h stmt adv
+    refine ⟨classicalStraightLine_marginal (fun _ => WitIn) (embedVerifier V)
+      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+      (fun _ o => o.2) (liftExtractor E) stmt adv, le_rfl, fun _ => ?_⟩
     have h' := h PUnit stmt ⟨⟩ (translate adv)
     dsimp only at h'
     rw [legacy_exec_run] at h'
@@ -624,12 +630,13 @@ and error. Extractors correspond by decoding transcripts (`liftExtractor`, `lowe
 theorem knowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
+    letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace
       (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
     letI : MeasurableSpace WitIn := ⊤
-    AdversaryModel.knowledgeSoundness
-        ((embedVerifier V).classicalModel
-          (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))))
+    ((embedVerifier V).classicalModel
+      (world.prod
+        (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))).knowledgeSoundness
         (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgement relOut)
         (classicalStraightLine (fun _ => WitIn) (embedVerifier V)
           (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
