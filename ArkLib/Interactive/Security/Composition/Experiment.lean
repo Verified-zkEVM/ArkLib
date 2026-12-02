@@ -25,9 +25,9 @@ uses the world slot. This file holds the tools the two proofs share.
 
 ## Main statements
 
-* `runGame_bind` runs the continuation of a game from the first stage's result and state. A
-  stage is `simulateQ oracle.withImports.impl program`. Use `simulateQ_bind` to split it into
-  two stages that share the oracle state.
+* `runGame_bind` runs the continuation of a game from the first stage's result
+  and state. For a stage interpreted by `oracle.withImports.impl`, `simulateQ_bind` expresses
+  the stage's bind as successive simulations in the same state transformer.
 * `simulateQ_simulateQ_prefixQueries` and `simulateQ_simulateQ_suffixQueries` identify a routed
   stage with its standalone run when the ambient oracle and the stateless challenge handler form
   a product.

@@ -11,20 +11,17 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 /-!
 # The queries of an oracle verifier run, by move
 
-The logged run (`OracleVerifier.runWithLog`) gives two logs: the ambient queries made during the
-interaction, and the decision's queries. Some statements need to know where in the run each query
-happened, for example to know which oracles had been sent by then. This file records the queries
-of a run move by move. So far only `ArkLib.Interactive.Oracle.SentOracles` and the tests build on
-it.
+`OracleVerifier.runWithLog` returns separate logs of the interaction's world queries and the
+decision's queries. `OracleVerifier.runWithQueriesByMove` also records where in the interaction
+each query occurred, so the log identifies the oracle messages available at that point.
 
 A run of an oracle protocol is a sequence of moves: prover messages, challenge draws and oracle
 messages. The log has one entry per participant action, not per move. The prover and the sampler
 each act at every move and once more at the leaf, where the prover computes its output. These
 leaf actions get entries too. The verifier makes its queries once, in its decision after the
-last move, and the decision is one more entry. A separate prover setup is not a move either. For
-that reason an entry of the log is named for what it holds: the queries that one querier made at
-one partial transcript (`PartialTranscript oracleSig s`, from `ArkLib.Interactive.Transcript`),
-which holds the moves already made, including challenges and oracle messages.
+last move, and the decision is one more entry. A separate prover setup gets its own entry.
+Each entry pairs one querier's queries with the `PartialTranscript oracleSig s` recording the
+moves so far, including challenges and oracle messages.
 
 The run uses the coins, world and challenge slots in that order. The verifier's embedding
 routes its declared ambient queries to the world. Each action keeps the order and multiplicity
@@ -293,7 +290,7 @@ theorem concatQueries_fst {ι κ : Type} {a : OracleSpec ι} {b : OracleSpec κ}
     simpa only [concatQueries, List.map_cons, List.flatMap_cons, QueryLog.fst_append] using
       congrArg (entry.queries.fst ++ ·) ih
 
-/-- Keep the public queries of an entry. -/
+/-- Keep the entry's partial transcript, querier and public query log. -/
 def QueriesAt.publicQueries {ι : Type} {spec : OracleSpec ι} {s : OracleProtocol}
     (entry : QueriesAt (unifSpec + spec) s) : QueriesAt spec s :=
   ⟨entry.before, entry.querier, entry.queries.publicQueries⟩

@@ -15,21 +15,18 @@ public import VCVio.OracleComp.StatefulOracle.Basic
 /-!
 # Composition soundness
 
-This file cites no paper for this statement. Informally: run `V₁` and then `V₂` on its output
-statement. Suppose `V₁` is sound from `L_in` to `L_mid` with error `ε₁`, and `V₂` is sound from
-`L_mid` to `L_out` with error `ε₂`. Then the composed verifier is sound from `L_in` to `L_out`
-with error `ε₁ + ε₂`. A false input reaches either a true intermediate statement, with
-probability at most `ε₁`, or a false one. From a false one, `V₂` accepts a true output with
-probability at most `ε₂`.
+The composed verifier runs `V₁` from `L_in` to `L_mid` and feeds its accepted output to `V₂`,
+which runs from `L_mid` to `L_out`. On a false input, `ε₁` bounds the chance that `V₁` accepts
+a true intermediate statement. From an admissible false intermediate statement, `ε₂` bounds
+the chance that `V₂` accepts a true output, uniformly in the state left by the prefix.
 
 In a classical experiment the slots are coins, world, then challenges. The verifier's embedding
 sends its queries to the world.
 
 ## The main result
 
-`Verifier.append_soundness_of_soundness` states this for `V₁.append V₂`
-(`ArkLib/Interactive/Composition.lean`), with error `ε₁ + δ + ε₂`. It has two premises beyond
-the paper's:
+`Verifier.append_soundness_of_soundness` bounds `V₁.append V₂` by `ε₁ + δ + ε₂` with two
+additional conditions.
 
 * **`δ`** bounds the probability that `V₁` accepts an intermediate statement outside the
   promise of `middle`, where `V₂`'s soundness says nothing. `δ = 0` when every statement `V₁`
@@ -1000,10 +997,10 @@ private theorem append_soundness_of_standalone_run {s₁ : Protocol} {s₂ : Pat
       rw [Verifier.onAccept_run_some]
       exact hsuffix tr₁.path state.1 _ t (hadm t rfl) (fun hl => hnot ⟨t, rfl, hl⟩) next
 
-/-- Composition soundness from the suffix verifier's standalone soundness. Besides the prefix bounds
-and the suffix soundness, the hypothesis `hreorder` states that taking the prefix decision at the
-boundary leaves the law of the final verdict unchanged; the transcript and the prover output may
-change in law. A full-observation equality implies it
+/-- The appended run accepts a true output with probability at most `ε₁ + δ + ε₂`.
+The hypothesis `hreorder` states that taking the prefix decision at the boundary leaves the law
+of the final verdict unchanged. The transcript and prover output may change in law.
+A full-observation equality implies `hreorder`
 (`Verifier.append_soundness_of_standalone_of_evalDistEq`), and so do a prefix decision without
 ambient queries (`Verifier.append_soundness_of_standalone_of_pure`) and a stateless ambient
 implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁` bounds the standalone

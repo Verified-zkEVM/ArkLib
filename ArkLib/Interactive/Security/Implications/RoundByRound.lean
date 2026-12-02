@@ -30,8 +30,8 @@ Each such challenge has probability at most its error.
   shape path, and the bound takes the worst path.
 * The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
-* The `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness` forms state the same
-  bound for other interpretations of the oracle queries (`Security/Soundness.lean`).
+* The `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness` forms give the bound
+  under interpretations that preserve the prescribed challenge distributions.
 
 ## The proof
 

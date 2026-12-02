@@ -813,7 +813,9 @@ theorem oracleObserveWith_embed (order : Schedule)
       (fun _ => StmtOut × (∀ i, OStmtOut i))))
     toOracleOutcome).symm
 
-/-- The transport to the plain tree preserves oracle runs with coin-using provers. -/
+/-- The embedded oracle verifier's run against a prover with private coins equals the embedded
+plain verifier's run against `toPlainFrom` of that prover, with the outcome mapped by
+`toOracleOutcome`. The equality holds for either schedule. -/
 theorem oracleObserveWith_embed_coins (order : Schedule)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}

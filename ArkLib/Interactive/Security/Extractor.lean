@@ -12,10 +12,9 @@ import Mathlib.MeasureTheory.MeasurableSpace.Prod
 /-!
 # Extractors
 
-An extractor is the program that knowledge soundness (`Security/KnowledgeSoundness.lean`)
-requires. The extractor looks at an accepting run and outputs a witness for the input. A
-straight-line extractor sees the run once. A rewinding extractor may rerun the prover with fresh
-challenges.
+Knowledge soundness requires an extractor that can obtain an input witness from an accepting
+run. A straight-line extractor sees the run once. A rewinding extractor may rerun the prover
+with fresh challenges.
 
 The game uses a leading uniform coin slot, followed by the world and challenge slots.
 Provers and extractors can query the first two slots. A verifier reaches the world through its
@@ -42,8 +41,8 @@ also records reads of input and message oracles. Its ambient projection contains
   `classicalStraightLine_marginal_tagged` shows that the extraction experiment preserves the
   model's joint law because the extractor runs after the statement and outcome are fixed.
 
-The `OracleVerifier` section repeats this for oracle verifiers. There the transcript includes the
-oracle messages, and the logs hold only ambient queries (`OracleVerifier.runWithAmbientLog`).
+For an oracle verifier, straight-line extraction receives the full transcript including oracle
+messages. `OracleVerifier.runWithAmbientLog` supplies the prover's and verifier's world logs.
 -/
 @[expose] public section
 
@@ -328,7 +327,7 @@ theorem mem_support_extractionGame {ι κ : Type} {S : Type} {ambient : OracleSp
 /-- The tagged interface for classical straight-line extraction. Each adversary selects
 a fixed statement. The experiment runs `extractionGame` with the classical model's oracle.
 The extractor resumes from the joint oracle state, including updates from challenge queries.
-It can draw private coins, query the world and has cost `0`. -/
+It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def classicalStraightLine {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
     {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
@@ -609,9 +608,8 @@ theorem runWithLog_publicQueries (V : OracleVerifier ambient s S T inputs output
   simp only [runWithLog_eq, OracleComp.withWorldQueryLog_eq, bind_map_left]
 
 /-- Restricting the decision log of `OracleVerifier.runWithLog` to its world entries gives the
-coin-slot run that logs only the decision's world queries. The oracle extraction interfaces
-receive that log. `map_runWithLog_eq_runWithAmbientLog` equates the same log projection with
-`runWithAmbientLog`. -/
+run that logs only the decision's world queries. The outcome and the interaction log stay the
+same. -/
 theorem runWithLog_fst (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
@@ -789,7 +787,7 @@ def extractionGame (V : OracleVerifier verifierSpec s S T inputs outputs)
 /-- The tagged interface for classical oracle straight-line extraction. The experiment runs
 `OracleVerifier.extractionGame` with the adversary's statement and input oracle data.
 The extractor resumes from the joint oracle state, including updates from challenge queries.
-It can draw private coins, query the world and has cost `0`. -/
+It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (S × inputs.Data)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]

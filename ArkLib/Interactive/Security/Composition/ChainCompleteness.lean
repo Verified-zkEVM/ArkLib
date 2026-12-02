@@ -56,9 +56,8 @@ another, and the composed bound must hold on every path.
 Each stage must be complete from every start state, since it runs from whatever ambient state the
 earlier stages left.
 
-The witness type is fixed at each boundary: a stage's prover takes a witness of type `Win` and
-hands over one of type `Wmid` for every path. Stages whose output witness type depends on the
-path or on the intermediate statement are not covered yet.
+The witness types at each boundary are fixed. A stage's prover takes a witness of type
+`Win` and hands over one of type `Wmid` for every path and intermediate statement.
 -/
 
 @[expose] public section

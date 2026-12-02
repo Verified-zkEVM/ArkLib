@@ -329,8 +329,7 @@ theorem setOf_accept_eq {Out : Transcript plainSig (protocol pSpec) → Type} {W
   cases v <;> simp [finalize]
 
 /-- Under the reindexed legacy challenge implementation, soundness of the embedded verifier is
-equivalent to the coin-enabled legacy soundness predicate. The two predicates use the same
-languages and error. Use `soundness_of_legacy` to transfer the original legacy predicate.
+equivalent to coin-enabled legacy soundness for the same languages and error.
 
 A legacy prover is embedded slot for slot. An interaction-layer prover is translated into a
 legacy prover by `translate`, after its outputs are replaced by a fixed statement and the trivial
@@ -568,8 +567,7 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
 
 /-- Equivalence between the coin-enabled legacy knowledge-soundness predicate for a named
 extractor and the classical straight-line predicate for its embedding. The games use the same
-relations, error and legacy challenge distribution. Use `knowledgeSoundnessWith_of_legacy` to
-transfer a guarantee for a named extractor from the original legacy predicate.
+relations, error and legacy challenge distribution.
 
 The extractor decodes the transcript and reads the same two shared-oracle logs in both games.
 These logs omit private coins and challenges. A legacy prover is
@@ -630,8 +628,7 @@ theorem knowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
 /-- Equivalence between the coin-enabled legacy knowledge-soundness predicate and the classical
 straight-line predicate for the embedded verifier. The games use the same relations, error and
 legacy challenge distribution. Extractors correspond by decoding transcripts
-(`liftExtractor`, `lowerExtractor`).
-Use `knowledgeSoundness_of_legacy` to transfer the original legacy predicate. -/
+(`liftExtractor`, `lowerExtractor`). -/
 theorem knowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :

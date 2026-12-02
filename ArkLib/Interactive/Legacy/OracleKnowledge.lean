@@ -264,15 +264,14 @@ theorem prEvent_legacy_oracleKnowledge [MeasurableSpace WitIn] {Aux : Type}
 
 /-- **Knowledge-soundness transfer for oracle verifiers.** A legacy straight-line extractor
 certifies knowledge soundness of the embedded oracle verifier, in the classical straight-line
-oracle interface under the reindexed legacy challenge implementation, exactly when
-the coin-enabled legacy knowledge-soundness predicate holds, with the same relations and error.
-Use `oracleKnowledgeSoundnessWith_of_legacy` to transfer a proof for the original legacy predicate.
+oracle interface under the reindexed legacy challenge implementation, exactly when the
+coin-enabled legacy knowledge-soundness predicate holds with the same relations and error.
 
-The extractor is lifted by decoding the oracle transcript, and reads the same two shared-oracle
-logs: the prover's log without challenge entries, and the decision's log without input-oracle and
-message entries. A rejected run yields no witness, and an explicit extraction failure stays in the
-bad event. A legacy prover is embedded on the oracle tree. An oracle-tree prover is transported to
-the plain tree and translated into a legacy prover, which keeps its outputs. -/
+The lifted extractor decodes the oracle transcript and reads the prover's and verifier's world
+logs. A rejected run yields no witness. On an accepting run, extraction failure stays in the
+bad event whenever the output relation holds. A legacy prover embeds on the oracle tree. An
+oracle-tree prover transports to the plain tree and translates to a legacy prover with the
+same outputs. -/
 theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
@@ -335,8 +334,7 @@ theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
 verifier has a straight-line extractor in the classical oracle interface, under the reindexed
 legacy challenge implementation, exactly when the coin-enabled legacy predicate holds.
 Extractors correspond through the oracle transcript equivalence (`liftOracleExtractor`,
-`lowerOracleExtractor`), with the same relations and error. Use
-`oracleKnowledgeSoundness_of_legacy` to transfer the original legacy predicate. -/
+`lowerOracleExtractor`), with the same relations and error. -/
 theorem oracleKnowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))

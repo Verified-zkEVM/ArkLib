@@ -766,7 +766,8 @@ def ambientLogged {α : Type} (x : OracleComp (ambient + chal) α) :
     OracleComp (ambient + chal) (α × QueryLog ambient) :=
   (fun z => (z.1, z.2.fst)) <$> (simulateQ (QueryImpl.id' (ambient + chal)).withLogging x).run
 
-/-- Write the world log of the reassociated run as the public projection of the legacy log. -/
+/-- The world log of a reassociated program equals the legacy shared-oracle log with its
+private coin entries removed. -/
 theorem withWorldQueryLog_reassocRight {α : Type}
     (x : OracleComp ((unifSpec + ambient) + chal) α) :
     (simulateQ QueryImpl.reassocRight x).withWorldQueryLog =
@@ -821,10 +822,10 @@ section KnowledgeTail
 variable {StmtIn StmtOut WitIn WitOut : Type}
   {n : ℕ} {pSpec : ProtocolSpec n} {oSpec : OracleSpec ι}
 
-/-- The verifier and extractor phase of the legacy knowledge game, after the logged prover run:
-run the logged verifier, and on acceptance run the extractor on the decoded transcript, the
-prover's output witness and the two shared-oracle logs. Both layers' games end with this phase,
-over their own challenge oracles. -/
+/-- Finish a logged legacy knowledge game. Run the verifier on the supplied legacy transcript.
+On acceptance, run the extractor on the input statement, transcript, output witness and both
+shared-oracle logs. The result contains the input statement, optional extracted witness,
+accepted output statement and prover's output witness. Rejection returns `none`. -/
 def knowledgeTail {κ : Type} (chal : OracleSpec κ)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (stmt : StmtIn)
@@ -877,7 +878,8 @@ theorem legacy_exec_run (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
   refine bind_congr fun r => ?_
   rcases r with ⟨_ | so, vl⟩ <;> simp [Option.getM]
 
-/-- Reassociate the legacy verification and extraction phase and project the public logs. -/
+/-- Reassociating `knowledgeTail` with `combinedExtractor E` gives the logged verifier decision
+followed, on acceptance, by `E` on the public prover log and the verifier's world log. -/
 theorem simulateQ_reassocRight_knowledgeTail {κ : Type} {chal : OracleSpec κ}
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec)
@@ -908,8 +910,9 @@ theorem simulateQ_reassocRight_knowledgeTail {κ : Type} {chal : OracleSpec κ}
     exact congrArg (fun x => x >>= _) (simulateQ_reassocRight_liftComp
       (ambient := oSpec) (chal := chal) (E stmt z.1.2.2 z.1.1 z.2.publicQueries vl).run)
 
-/-- After projecting the prover's log, verification and extraction with a lifted coin-free
-extractor have the same stateful computation as the original legacy game. -/
+/-- The stateful interpretation of the coin-enabled `knowledgeTail` with a lifted coin-free
+extractor equals the interpretation of the original tail on the public part of the prover's
+log. Both tails use the same world and challenge handlers. -/
 private theorem simulateQ_knowledgeTail_withCoins {σ κ : Type} {chal : OracleSpec κ}
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (chImpl : QueryImpl chal ProbComp)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
@@ -1158,7 +1161,7 @@ variable {κ α β σ : Type} {spec : OracleSpec ι} {chal : OracleSpec κ}
 
 local notation "Double" => unifSpec + unifSpec
 
-/-- Use the public randomness slot for every draw of the initialized world or the continuation. -/
+/-- Lift a probabilistic computation so that all its draws use the public randomness slot. -/
 private def worldDraw {γ : Type} (d : ProbComp γ) : OracleComp Double γ :=
   letI := @OracleQuery.subSpec_add_right _ _ unifSpec unifSpec
   liftComp d Double
@@ -1176,8 +1179,8 @@ private theorem fixed_worldDraw {γ : Type} (t : CoinTape) (d : ProbComp γ) :
     simulateQ (fixed t) (worldDraw d) = liftM d := by
   rw [worldDraw, fixed, QueryImpl.simulateQ_add_liftComp_right, simulateQ_liftTarget, simulateQ_id']
 
-/-- Expose all the randomness used in a legacy run. The left slot supplies private draws.
-The world, challenges and final observation draw from the right slot. -/
+/-- Interpret a legacy program from a given state, routing the prover's private draws to the
+left slot and draws made by the world, challenge handler and continuation to the right slot. -/
 private def coinTree (handler : QueryImpl (spec + chal) (StateT σ ProbComp))
     (finish : α → σ → ProbComp β) (x : OracleComp ((unifSpec + spec) + chal) α) :
     σ → OracleComp Double β :=
@@ -1245,9 +1248,10 @@ private theorem fixed_coinTree (impl : QueryImpl spec (StateT σ ProbComp))
         QueryImpl.id', QueryImpl.id, StateT.run'_eq, bind_assoc, bind_map_left, expHandler] using
         (bind_congr (x := ch c) fun u => ih u s pos)
 
-/-- For any observation of the transcript, prover output, public log and final world state,
-a prover with a fixed private tape attains at least the given prover's event probability.
-The continuation may itself use fresh randomness. -/
+/-- For each terminal event, some coin-free prover attains at least the given prover's event
+probability under the same world and challenge handlers. The event is tested on the result of
+a possibly randomized continuation that receives the transcript, prover output and public log,
+and starts from the final world state. -/
 theorem _root_.Prover.exists_coinFree_runWithLog_le
     {S W T U : Type} [∀ i, SampleableType (pSpec.Challenge i)]
     (P : _root_.Prover (unifSpec + oSpec) S W T U pSpec)
@@ -1366,9 +1370,10 @@ theorem _root_.Verifier.soundness_withCoins
   rw [prEvent_soundness_logged] at hBound
   exact hP₀.trans hBound
 
-/-- Legacy knowledge soundness for a fixed extractor bounds the same bad event when provers use
-adaptive private coins. The lifted extractor reads the public logs. Its failure still counts as
-a bad outcome on an accepting run that satisfies the output relation. -/
+/-- Legacy knowledge soundness for a fixed extractor gives the same error bound against
+provers with adaptive private coins. The lifted extractor reads the public logs. The event
+requires an accepting run satisfying the output relation and no extracted witness that
+satisfies the input relation. -/
 theorem _root_.Verifier.knowledgeSoundnessWith_withCoins
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     {V : _root_.Verifier oSpec StmtIn StmtOut pSpec}

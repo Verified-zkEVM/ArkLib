@@ -17,7 +17,7 @@ Two oracle verifiers may be written differently but decide the same way. This fi
 such verifiers satisfy the same security notions, so a proof can replace a verifier by a simpler
 one that agrees with it.
 
-Classical runs order the coin, world and challenge slots in that order. The verifier accesses
+Classical runs put the coin slot before the world and challenge slots. The verifier accesses
 the world through its oracle embedding. Here both verifiers have the world spec, so they use
 the identity embedding.
 

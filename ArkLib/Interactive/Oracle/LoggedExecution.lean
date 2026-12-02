@@ -14,10 +14,9 @@ public import VCVio.OracleComp.StatefulOracle.Basic
 The run's oracle slots are private coins, world queries and challenges, in that order. The
 verifier accesses the world through its oracle embedding.
 
-`OracleVerifier.runWithLog` (`ArkLib.Interactive.Security.Extractor`) records the prover's
-ambient queries and every query of the decision, as the decision makes it. The decision log
-holds ambient queries and queries to the input oracles and the oracle messages, in order and with
-repeats. The prover's ambient log excludes coin queries. Forgetting both logs gives
+`OracleVerifier.runWithLog` records the prover's world queries and every decision query in order.
+The decision log holds world, input oracle and message oracle queries, with repeats.
+Forgetting both logs gives
 `OracleVerifier.runWithCoins` (`map_fst_runWithLog`).
 
 This file shows that the logs still change nothing once the queries of the run are answered.

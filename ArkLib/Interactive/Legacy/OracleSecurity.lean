@@ -123,7 +123,9 @@ theorem evalDist_experiment_embedOracleVerifier_run (world : StatefulOracle unif
   rw [h, liftComp_map, StatefulOracle.experiment_map, evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
 
-/-- Transporting a prover with private coins preserves its outcome distribution. -/
+/-- The experiment with the embedded oracle verifier and a prover with private coins equals
+the experiment with the induced plain verifier and transported prover, mapped by
+`toOracleOutcome`. Both challenge handlers interpret the same legacy draws. -/
 theorem experiment_embedOracleVerifier_runWithCoins (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
@@ -146,7 +148,8 @@ theorem experiment_embedOracleVerifier_runWithCoins (world : StatefulOracle unif
   erw [simulateQ_oracleVerifier_run, oracleObserveWith_embed_coins, simulateQ_verifier_run]
   rfl
 
-/-- Oracle acceptance events have the same probabilities on the transported plain run. -/
+/-- An event on the embedded oracle outcome has the same probability as its preimage under
+`toOracleOutcome` in the experiment with the induced plain verifier and transported prover. -/
 theorem evalDist_experiment_embedOracleVerifier_runWithCoins (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
@@ -239,12 +242,10 @@ section Soundness
 
 /-- Soundness of the embedded oracle verifier against oracle-tree provers is equivalent to the
 coin-enabled legacy soundness predicate. The games use the same languages, error and legacy
-challenge distribution. Use `oracleSoundness_of_legacy` to transfer the original legacy
-predicate.
+challenge distribution.
 
-An oracle-tree prover is transported to the plain tree, where the plain transfer
-`soundness_iff` applies; a legacy prover embeds as an oracle-tree prover whose transport is its
-plain embedding. -/
+An oracle-tree prover is transported to the plain tree. Transporting the oracle embedding of a
+legacy prover gives its plain embedding. -/
 theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)

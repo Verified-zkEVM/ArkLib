@@ -104,8 +104,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
   exact hs (fun _ => Bool) stmt trivial
     (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
 
-/-! The tape position persists through a challenge and into the output computation. The last
-message queries a coin range determined by the received challenge and an earlier coin. -/
+/-- A test prover that draws private coins in both message rounds, while preparing the challenge
+continuation, and at output. The final message's sample space depends on the accumulated state. -/
 private def stagedCoins : _root_.Prover (unifSpec + []ₒ) Nat Nat Nat Nat twoWay where
   PrvState _ := Nat
   input sw := sw.1 + sw.2

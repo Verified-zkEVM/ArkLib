@@ -26,7 +26,7 @@ output oracles (`outputMap`). The output oracles are implemented from the input 
 oracle messages on the path alone, without `ambient`.
 
 The oracles that a decision may query depend on the shape path of the run: `pathBundle` joins
-the input oracles with the oracle messages on the path (`ArkLib.Interactive.Oracle.Message`).
+the input oracles with the oracle messages on the path.
 An output oracle is one `OracleMap`: concrete data, an implementation of its queries, and the law
 that the two agree.
 
@@ -35,10 +35,9 @@ that the two agree.
 `Readable.OracleVerifier.equiv` identifies it with the library's `OracleVerifier`, which splits
 the view into its shape path and the moves along that path.
 
-`OracleVerifier.run V stmt data prover` is the oracle form of `Verifier.run`
-(`ArkLib.Interactive.Execution`). The prover plays against the sampler. Then the decision runs on
-the view, and its queries to the input oracles and the oracle messages are answered from `data`
-and the messages in the transcript. On acceptance, the output is the output statement together
+`OracleVerifier.run V stmt data prover` plays the prover against the sampler. The decision then
+runs on the view. Its input oracle queries are answered from `data` and its message oracle
+queries from the transcript. On acceptance, the output is the output statement together
 with the data of the output oracles.
 
 ## Main definitions

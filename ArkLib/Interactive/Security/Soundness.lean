@@ -108,8 +108,7 @@ probability semantics.
 
 For every prover output type `Out`, every admissible false `stmt` and every prover `p`, the run
 `V.run stmt p` accepts with an output in the language with probability at most `ε`. A run that
-fails in `m` adds no mass to this event. `Verifier.soundness` is the case where `run` is the
-classical `StatefulOracle.experiment`. -/
+fails in `m` adds no mass to this event. -/
 def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
@@ -257,8 +256,9 @@ theorem Verifier.soundness_iff {ι : Type} {S : Type} {ambient : OracleSpec ι}
   let : MeasurableSpace S := ⊤
   exact AdversaryModel.soundness_ofFamily_iff
 
-/-- `Verifier.soundness` is `Verifier.soundnessUsing` with the classical
-`StatefulOracle.experiment`. -/
+/-- Classical soundness is equivalent to `soundnessUsing` for the verifier lifted past the
+private coin slot, when the interpretation reassociates the run's queries before evaluating
+the classical experiment. -/
 theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T)
@@ -331,8 +331,9 @@ theorem OracleVerifier.soundness_iff {ι : Type} {S : Type}
   let : MeasurableSpace (S × inputs.Data) := ⊤
   exact AdversaryModel.soundness_ofFamily_iff
 
-/-- `OracleVerifier.soundness` is `OracleVerifier.soundnessUsing` with the classical
-`StatefulOracle.experiment`. -/
+/-- Classical soundness is equivalent to `soundnessUsing` for the verifier lifted past the
+private coin slot, when the interpretation reassociates the run's queries before evaluating
+the classical experiment. -/
 theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {S : Type}
     {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
