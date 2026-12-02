@@ -491,10 +491,11 @@ theorem eval₂_vappend_C_X_mem_restrictDegree_one {F : Type} [Field F] {n k m :
     (h : n = k + m) (c : Fin k → MvPolynomial (Fin m) F) (hc : ∀ i, ∃ a, c i = C a)
     (p : MvPolynomial (Fin n) F) (hp : p ∈ restrictDegree (Fin n) F 1) :
     eval₂ C (fun i => Fin.vappend c (fun j : Fin m => MvPolynomial.X j) (Fin.cast h i)) p
-      ∈ restrictDegree (Fin m) F 1 := by
+      ∈ restrictDegree (Fin m) F 1
+:= by
   have key : ∀ (v : Fin m) (j : Fin (k + m)),
       degreeOf v (Fin.vappend c (fun j : Fin m => MvPolynomial.X j) j) ≠ 0 → j = Fin.natAdd k v
-:= by
+  := by
     intro v j hj
     induction j using Fin.addCases with
     | left j =>

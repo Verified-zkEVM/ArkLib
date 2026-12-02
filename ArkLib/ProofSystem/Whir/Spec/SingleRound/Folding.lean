@@ -5,7 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
 
 @[expose]
 public section

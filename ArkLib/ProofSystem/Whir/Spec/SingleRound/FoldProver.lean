@@ -5,7 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldPSpec
 
@@ -96,8 +96,85 @@ where
   y : F
   zs : Fin (num_queries + 1) → Fin (num_vars - num_sumcheck_rounds) → F
 
+
+-- TODO generalise and move
 open MvPolynomial in
-noncomputable def restProver
+lemma g_hat_degree {F : Type} [inst : Field F] {log_order : ℕ}
+  (domain : Domain.SmoothCosetFftDomain log_order F)
+  {num_vars : ℕ}
+  (num_sumcheck_rounds : Fin (num_vars + 1))
+  (state : ProverStateRound0 domain (↑num_sumcheck_rounds) num_vars)
+:
+  let alpha := state.α;
+  let f_hat := state.f_hat;
+  f_hat.val.eval₂ C (fun (v : Fin num_vars) ↦
+    if h : v.val < num_sumcheck_rounds.val
+    then C (alpha ⟨↑v, h⟩)
+    else X ⟨↑v - ↑num_sumcheck_rounds, by grind⟩
+  ) ∈
+    F⦃≤ 1⦄[X Fin (num_vars - ↑num_sumcheck_rounds)]
+:= by
+  rw [MvPolynomial.mem_restrictDegree_iff_degreeOf_le]
+  intros i
+  have h := state.f_hat.2
+  unfold MvPolynomial.eval₂
+  rw [MvPolynomial.degreeOf_le_iff]
+  simp only [dite_pow, MvPolynomial.mem_support_iff, AddMonoidAlgebra.coeff_finsuppSum,
+    Finsupp.sum_apply, coeff_C_mul, ne_eq]
+  intros m h'
+  rw [sum_def] at h'
+  rcases Finset.exists_ne_zero_of_sum_ne_zero h' with ⟨m', m'_in, h'⟩
+  simp only [ne_eq, mul_eq_zero, not_or] at h'
+  obtain ⟨m'_is_f_hat_coeff, h'⟩ := h'
+  simp only [Finsupp.prod] at h'
+  have :
+    (∏ x ∈ m'.support,
+      if h : ↑x < num_sumcheck_rounds.1
+      then C (state.α ⟨↑x, h⟩) ^ m' x
+      else
+        (X (⟨x.1 - num_sumcheck_rounds.1, by grind⟩ :
+          Fin (num_vars - num_sumcheck_rounds.1)) :
+          F[X Fin (num_vars - num_sumcheck_rounds.1)]) ^ m' x) =
+        MvPolynomial.monomial
+          (∑ x ∈ m'.support,
+            if h : ↑x < num_sumcheck_rounds.1 then 0
+            else Finsupp.single
+              (⟨x.1 - num_sumcheck_rounds.1, by grind⟩ :
+                Fin (num_vars - num_sumcheck_rounds.1)) (m' x))
+          (∏ x ∈ m'.support,
+            if h : ↑x < num_sumcheck_rounds.1 then state.α ⟨↑x, h⟩ ^ m' x else 1) := by
+    rw [monomial_sum_prod]
+    refine Finset.prod_congr rfl fun x _ => ?_
+    split_ifs
+    · rw [← C_pow, C_apply]
+    · rw [MvPolynomial.X_pow_eq_monomial]
+  rw [this, coeff_monomial] at h'
+  split_ifs at h' with h''
+  · rw [← h'', Finsupp.finsetSum_apply]
+    rw [Finset.sum_eq_single ⟨i.1 + num_sumcheck_rounds.1, by omega⟩]
+    · simp only [add_lt_iff_neg_right, not_lt_zero, ↓reduceDIte, add_tsub_cancel_right,
+      Fin.eta, Finsupp.single_eq_same, ge_iff_le]
+      apply (mem_restrictDegree _ _ _).mp h m' m'_in
+    · intro x _ h''
+      split
+      · rfl
+      · rw [Finsupp.single_apply]
+        split_ifs with hi
+        · exfalso
+          apply h''
+          ext
+          simp only [Fin.ext_iff] at hi
+          simp only
+          omega
+        · rfl
+    · intro h''
+      rw [Finsupp.notMem_support_iff.mp h'']
+      simp
+  · simp at h'
+
+
+open MvPolynomial in
+noncomputable def foldProver
   {ι : Type} (oSpec : OracleSpec ι)
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {log_order : ℕ}
@@ -115,7 +192,7 @@ noncomputable def restProver
     (Statement F (num_vars - num_sumcheck_rounds))
     (OracleStatementPre (Domain.CosetFftDomain.subdomain domain num_sumcheck_rounds.1))
     (WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
-    (restPSpec domain num_sumcheck_rounds num_queries)
+    (foldPSpec domain num_sumcheck_rounds num_queries)
 where
   PrvState (round : Fin 5) := match round with
     | 0 => ProverStateRound0 domain num_sumcheck_rounds num_vars
@@ -142,79 +219,16 @@ where
                          -- challenges from sumcheck
       let f_hat := state.f_hat
       let g_hat_val : F[X Fin (num_vars - ↑num_sumcheck_rounds)] :=
-        MvPolynomial.eval₂
+        f_hat.val.eval₂
           MvPolynomial.C
           (fun v ↦
             if h : v.val < num_sumcheck_rounds.val
             then MvPolynomial.C (alpha ⟨v.val, h⟩)
             else MvPolynomial.X ⟨v.val - num_sumcheck_rounds, by grind⟩
           )
-          f_hat.1
-      let g_hat  :=
-        ⟨
-          g_hat_val,
-          by
-            rw [MvPolynomial.mem_restrictDegree_iff_degreeOf_le]
-            dsimp [g_hat_val]
-            intros i
-            have h := f_hat.2
-            unfold MvPolynomial.eval₂
-            rw [MvPolynomial.degreeOf_le_iff]
-            simp only [dite_pow, MvPolynomial.mem_support_iff, AddMonoidAlgebra.coeff_finsuppSum,
-              Finsupp.sum_apply, coeff_C_mul, ne_eq]
-            intros m h'
-            rw [sum_def] at h'
-            rcases Finset.exists_ne_zero_of_sum_ne_zero h' with ⟨m', m'_in, h'⟩
-            simp only [ne_eq, mul_eq_zero, not_or] at h'
-            obtain ⟨m'_is_f_hat_coeff, h'⟩ := h'
-            simp only [Finsupp.prod] at h'
-            have :
-              (∏ x ∈ m'.support,
-                if h : ↑x < num_sumcheck_rounds.1
-                then C (alpha ⟨↑x, h⟩) ^ m' x
-                else
-                  (X (⟨x.1 - num_sumcheck_rounds.1, by grind⟩ :
-                    Fin (num_vars - num_sumcheck_rounds.1)) :
-                    F[X Fin (num_vars - num_sumcheck_rounds.1)]) ^ m' x) =
-                  MvPolynomial.monomial
-                    (∑ x ∈ m'.support,
-                      if h : ↑x < num_sumcheck_rounds.1 then 0
-                      else Finsupp.single
-                        (⟨x.1 - num_sumcheck_rounds.1, by grind⟩ :
-                          Fin (num_vars - num_sumcheck_rounds.1)) (m' x))
-                    (∏ x ∈ m'.support,
-                      if h : ↑x < num_sumcheck_rounds.1 then alpha ⟨↑x, h⟩ ^ m' x else 1) := by
-              rw [monomial_sum_prod]
-              refine Finset.prod_congr rfl fun x _ => ?_
-              split_ifs
-              · rw [← C_pow, C_apply]
-              · rw [MvPolynomial.X_pow_eq_monomial]
-            rw [this, coeff_monomial] at h'
-            split_ifs at h' with h''
-            · rw [← h'', Finsupp.finsetSum_apply]
-              rw [Finset.sum_eq_single ⟨i.1 + num_sumcheck_rounds.1, by omega⟩]
-              · simp only [add_lt_iff_neg_right, not_lt_zero, ↓reduceDIte, add_tsub_cancel_right,
-                Fin.eta, Finsupp.single_eq_same, ge_iff_le]
-                apply (mem_restrictDegree _ _ _).mp h m' m'_in
-              · intro x _ h''
-                split
-                · rfl
-                · rw [Finsupp.single_apply]
-                  split_ifs with hi
-                  · exfalso
-                    apply h''
-                    ext
-                    simp only [Fin.ext_iff] at hi
-                    simp only
-                    omega
-                  · rfl
-              · intro h''
-                rw [Finsupp.notMem_support_iff.mp h'']
-                simp
-            · simp at h'
-        ⟩
+      let g_hat := ⟨g_hat_val, g_hat_degree domain num_sumcheck_rounds state⟩
       let g : domain.subdomain num_sumcheck_rounds.1 → F := fun x =>
-        MvPolynomial.eval (fun i ↦ (x : F) ^ (2 ^ i.1)) g_hat.1
+        g_hat.val.eval (fun i ↦ (x : F) ^ (2 ^ i.1))
       let msg := g
       let newState := {
         α := state.α

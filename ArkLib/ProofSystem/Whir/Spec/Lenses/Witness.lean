@@ -25,7 +25,7 @@ noncomputable def composePolynomials
   F⦃≤2⦄[X Fin num_vars]
 :=
   ⟨
-    MvPolynomial.eval₂ MvPolynomial.C (Fin.cases f.val MvPolynomial.X) w,
+    w.val.eval₂ MvPolynomial.C (Fin.cases f.val MvPolynomial.X),
     by exact Utils.composePolynomials_degree f w --defeq times out without the by exact
   ⟩
 
@@ -36,9 +36,9 @@ lemma eval_composePolynomials
   {f}
   {w}
 :
-  MvPolynomial.eval points (composePolynomials f w).val =
-  let f_val := MvPolynomial.eval points f.val
-  MvPolynomial.eval (Fin.cases f_val points) w.val
+  (composePolynomials f w).val.eval points =
+  let f_val := f.val.eval points
+  w.val.eval (Fin.cases f_val points)
 := by
   unfold composePolynomials
   simp only [MvPolynomial.eval_eval₂]

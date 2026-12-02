@@ -126,20 +126,15 @@ noncomputable def reductionFinal
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
     ⟨params.num_sumcheck_rounds params.num_whir_rounds,
       params.num_sumcheck_rounds_lt (round := lastRound)⟩
+  letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+  let whirStatement := StatementRound F num_vars params.num_sumcheck_rounds lastRound
+  let sumcheckStatement := Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds
   OracleReduction
     (oSpec := oSpec)
-    (StmtIn :=
-      StatementRound F num_vars params.num_sumcheck_rounds lastRound ×
-      Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
-    (OStmtIn :=
-      OracleStatementMid
-        (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds))
-    (StmtOut :=
-      StatementRound F num_vars params.num_sumcheck_rounds lastRound ×
-      Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
-    (OStmtOut :=
-      OracleStatementMid
-        (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds))
+    (StmtIn := whirStatement × sumcheckStatement)
+    (OStmtIn := OracleStatementMid domainRound)
+    (StmtOut := whirStatement × sumcheckStatement)
+    (OStmtOut := OracleStatementMid domainRound)
     (WitIn := WitnessPreSumcheck F remaining_vars)
     (WitOut := WitnessPreSumcheck F remaining_vars)
     (pSpec :=
@@ -148,7 +143,7 @@ noncomputable def reductionFinal
         (remaining_vars - last_num_sumcheck_rounds)
         (params.num_queries params.num_whir_rounds)
         last_num_sumcheck_rounds
-        (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds))
+        domainRound)
 where
   prover := proverFinal oSpec domain params
   verifier := verifierFinal oSpec domain params
@@ -157,13 +152,13 @@ section
 
 open ProtocolSpec
 
-variable {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
-         {dir₁ : Fin m → Direction}
-         {dir₂ : Fin n → Direction}
-         {τ₁ : Fin m → Type}
-         {τ₂ : Fin n → Type}
-
 -- REVIEW: do we need this?
+-- variable {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
+--          {dir₁ : Fin m → Direction}
+--          {dir₂ : Fin n → Direction}
+--          {τ₁ : Fin m → Type}
+--          {τ₂ : Fin n → Type}
+
 -- /--
 -- This should replace the old instance
 -- I just call it here with a different interface, so we should pilfer its body instead.

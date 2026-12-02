@@ -29,27 +29,22 @@ noncomputable def verifierFinal
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
     ⟨params.num_sumcheck_rounds params.num_whir_rounds,
       params.num_sumcheck_rounds_lt (round := lastRound)⟩
+  letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+  letI whirStatement := StatementRound F num_vars params.num_sumcheck_rounds lastRound
+  letI sumcheckStatement := Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds
   OracleVerifier
     (oSpec := oSpec)
-    (StmtIn :=
-      StatementRound F num_vars params.num_sumcheck_rounds lastRound ×
-      Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
-    (OStmtIn :=
-      OracleStatementMid
-        (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds))
-    (StmtOut :=
-      StatementRound F num_vars params.num_sumcheck_rounds lastRound ×
-      Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
-    (OStmtOut :=
-      OracleStatementMid
-        (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds))
+    (StmtIn := whirStatement × sumcheckStatement)
+    (OStmtIn := OracleStatementMid domainRound)
+    (StmtOut := whirStatement × sumcheckStatement)
+    (OStmtOut := OracleStatementMid domainRound)
     (pSpec :=
       pSpecFinal
         F
         (remaining_vars - last_num_sumcheck_rounds)
         (params.num_queries params.num_whir_rounds)
         last_num_sumcheck_rounds
-        (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)) where
+        domainRound) where
   verify s challenges := do
     let remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
     let k := params.num_sumcheck_rounds params.num_whir_rounds
@@ -75,15 +70,14 @@ noncomputable def verifierFinal
         return ProximityGap.iteratedFoldWord ω values.get k αs ((ω.subdomain k).log z))
     -- Decision phase - 3) a)
     guard (∀ ℓ : Fin (params.num_queries params.num_whir_rounds),
-      MvPolynomial.eval (fun j => ((rs ℓ : F)) ^ (2 ^ j.val)) f_hat_M.val = gs.get ℓ)
+      f_hat_M.val.eval (fun j => ((rs ℓ : F)) ^ (2 ^ j.val)) = gs.get ℓ)
     let w_hat_sum : F := ∑ b : Fin (remaining_vars - k) → Fin 2,
       let b : Fin (remaining_vars - k) → F := fun j => ((b j).val : F)
-      MvPolynomial.eval
-        (Fin.cases (MvPolynomial.eval b f_hat_M.val) (fun v : Fin remaining_vars =>
+      s.1.weightPolynomial.val.eval
+        (Fin.cases (f_hat_M.val.eval b) (fun v : Fin remaining_vars =>
           if h : v.val < k
           then αs ⟨v.val, h⟩
           else b ⟨v.val - k, by omega⟩))
-        s.1.weightPolynomial.val
     -- Decision phase - 3) c)
     guard (w_hat_sum = s.2.target)
     return s

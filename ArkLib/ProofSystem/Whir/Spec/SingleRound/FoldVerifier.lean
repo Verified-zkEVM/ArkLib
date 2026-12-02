@@ -5,7 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldPSpec
 
@@ -31,7 +31,7 @@ abbrev Oracle
   OracleComp (
     oSpec +
     ([OracleStatementMid domain]ₒ +
-    [(restPSpec domain num_sumcheck_rounds num_queries).Message]ₒ)
+    [(foldPSpec domain num_sumcheck_rounds num_queries).Message]ₒ)
   )
 
 namespace Oracle
@@ -46,26 +46,26 @@ def sumcheckResult (x : F) : Oracle oSpec domain num_sumcheck_rounds num_queries
 
 /-- `yᵢ,₀` -/
 def outOfDomainAnswer : Oracle oSpec domain num_sumcheck_rounds num_queries F :=
-  OracleComp.queryBind (Sum.inr (Sum.inr ⟨restPSpec.outOfDomainAnswer, ()⟩)) pure
+  OracleComp.queryBind (Sum.inr (Sum.inr ⟨foldPSpec.outOfDomainAnswer, ()⟩)) pure
 
 end Oracle
 
 namespace Challenges
 
-def shiftQueries (challenges : (restPSpec domain num_sumcheck_rounds num_queries).Challenges) :
+def shiftQueries (challenges : (foldPSpec domain num_sumcheck_rounds num_queries).Challenges) :
   Fin num_queries → domain.subdomain num_sumcheck_rounds :=
-  (challenges restPSpec.shiftQueriesAndCombinationRandomness).1
+  (challenges foldPSpec.shiftQueriesAndCombinationRandomness).1
 
 def combinationRandomness
-  (challenges : (restPSpec domain num_sumcheck_rounds num_queries).Challenges) : F :=
-  (challenges restPSpec.shiftQueriesAndCombinationRandomness).2
+  (challenges : (foldPSpec domain num_sumcheck_rounds num_queries).Challenges) : F :=
+  (challenges foldPSpec.shiftQueriesAndCombinationRandomness).2
 
 end Challenges
 
 end Accessors
 
 open Polynomial MvPolynomial in
-noncomputable def restVerifier
+noncomputable def foldVerifier
   {OSpecIdx : Type} (oSpec : OracleSpec OSpecIdx)
   {F : Type} [Field F] [DecidableEq F] [SampleableType F]
   {log_order : ℕ}
@@ -80,7 +80,7 @@ noncomputable def restVerifier
     (OracleStatementMid domain)
     (Statement F (num_vars - num_sumcheck_rounds))
     (OracleStatementPre (Domain.CosetFftDomain.subdomain domain num_sumcheck_rounds.1))
-    (restPSpec domain num_sumcheck_rounds num_queries) :=
+    (foldPSpec domain num_sumcheck_rounds num_queries) :=
     letI Pythia := Oracle oSpec domain num_sumcheck_rounds num_queries
     {
       verify statement challenges :=
@@ -121,7 +121,7 @@ noncomputable def restVerifier
           )
         let w_hat : F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
           MvPolynomial.eval₂ MvPolynomial.C w_hat_vars whirStatement.weightPolynomial.val
-        let z0 := challenges restPSpec.outOfDomainSample
+        let z0 := challenges foldPSpec.outOfDomainSample
         let zs : Fin (num_queries + 1) → F :=
           Fin.cases z0 (shiftPoints ·)
         let γ_poly : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := MvPolynomial.C γᵢ

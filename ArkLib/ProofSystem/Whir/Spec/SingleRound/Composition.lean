@@ -5,7 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldVerifier
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldProver
 
@@ -26,14 +26,14 @@ instance
   (num_queries : ℕ)
   (i :
     (Sumcheck.Spec.pSpec F 2 ↑num_sumcheck_rounds ++ₚ
-      restPSpec domain num_sumcheck_rounds num_queries).MessageIdx)
+      foldPSpec domain num_sumcheck_rounds num_queries).MessageIdx)
 : OracleInterface
     ((Sumcheck.Spec.pSpec F 2 ↑num_sumcheck_rounds ++ₚ
-      restPSpec domain num_sumcheck_rounds num_queries).Message
+      foldPSpec domain num_sumcheck_rounds num_queries).Message
     i)
 := ProtocolSpec.instOracleInterfaceMessageAppend i
 
-noncomputable def restReduction
+noncomputable def foldReduction
   {ι : Type} (oSpec : OracleSpec ι)
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {log_order : ℕ}
@@ -52,11 +52,11 @@ noncomputable def restReduction
     (StmtOut := (Statement F (num_vars - num_sumcheck_rounds)))
     (OStmtOut := (OracleStatementPre (domain.subdomain num_sumcheck_rounds)))
     (WitOut := WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
-    (pSpec := restPSpec domain num_sumcheck_rounds num_queries)
+    (pSpec := foldPSpec domain num_sumcheck_rounds num_queries)
 where
-  prover := restProver oSpec domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds num_queries
+  prover := foldProver oSpec domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds num_queries
   verifier :=
-    restVerifier oSpec domain num_vars num_sumcheck_rounds num_queries
+    foldVerifier oSpec domain num_vars num_sumcheck_rounds num_queries
 
 noncomputable def oracleReduction
   {ι : Type} (oSpec : OracleSpec ι)
@@ -77,11 +77,11 @@ noncomputable def oracleReduction
     (WitOut := WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
     (pSpec :=
       Sumcheck.Spec.pSpec F (deg := 2) num_sumcheck_rounds ++ₚ
-      restPSpec domain num_sumcheck_rounds num_queries
+      foldPSpec domain num_sumcheck_rounds num_queries
     )
 := OracleReduction.append
   (sumcheckReduction oSpec domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds)
-  (restReduction oSpec domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds num_queries)
+  (foldReduction oSpec domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds num_queries)
 
 end Spec
 

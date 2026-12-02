@@ -29,11 +29,10 @@ abbrev pSpecDefeqViable
   (num_queries : ℕ)
   (round : ℕ)
   (h : num_sumcheck_rounds round < numVarsRec num_vars num_sumcheck_rounds round + 1) :=
-  let r : Fin (numVarsRec num_vars num_sumcheck_rounds round + 1) :=
-    ⟨num_sumcheck_rounds round, h⟩
+  letI numVarsRound := numVarsRec num_vars num_sumcheck_rounds round
+  let r : Fin (numVarsRound + 1) := ⟨num_sumcheck_rounds round, h⟩
   Sumcheck.Spec.pSpec F (deg := 2) r ++ₚ
-  restPSpec (subdomainRec domain num_sumcheck_rounds round) r num_queries
-
+  foldPSpec (subdomainRec domain num_sumcheck_rounds round) r num_queries
 
 end RecSpec
 
