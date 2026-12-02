@@ -121,7 +121,7 @@ theorem Transcript.challenge_eq (C : Type) (rest : Protocol) :
 
 /-! ### Readable transcripts
 
-`Readable.Transcript s` writes the transcripts of a plain protocol from scratch, by recursion on
+`Readable.Transcript s` writes the transcripts of a plain protocol by recursion on
 the protocol. A move of type `X` is stored as a value of `X` itself. The library's
 `Transcript plainSig s` gives the same move PolyFun's type `Move plainSig (.message X)`. Lean
 unfolds that type to `X` only on demand, so a numeral or an `if` on a challenge bit needs a type

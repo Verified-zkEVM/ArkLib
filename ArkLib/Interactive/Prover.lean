@@ -29,13 +29,13 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
 
 * `Prover l ambient s Out`: a prover for the protocol `s` with output `Out tr` after the transcript
   `tr`. The signature `l` makes it a plain prover (`plainSig`) or an oracle prover (`oracleSig`).
-* `Readable.Prover`: the plain prover defined from scratch, by recursion on the protocol.
+* `Readable.Prover`: the plain prover, written by recursion on the protocol.
 * `Prover.simulate impl p`: the prover `p` with its oracle queries answered by `impl`.
 
 ## Main statements
 
 * `Prover.done_eq`, `Prover.message_eq`, `Prover.challenge_eq`: the three cases above.
-* `Readable.prover_eq`: the prover defined from scratch is the library's prover.
+* `Readable.prover_eq`: `Readable.Prover` is the library's prover.
 * `Prover.simulate_simulate`: answering the queries twice is answering them once with the composed
   implementation.
 

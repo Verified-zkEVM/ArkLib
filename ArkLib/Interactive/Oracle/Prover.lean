@@ -25,13 +25,13 @@ and each case is a `rfl` theorem below.
   challenge.
 
 `OracleProver` is `Prover oracleSig`: the prover of `ArkLib.Interactive.Prover` at the oracle
-signature. `Readable.OracleProver` writes the same type from scratch, and
+signature. `Readable.OracleProver` writes the same type by recursion on the protocol, and
 `Readable.oracleProver_eq` proves that the two types are equal.
 
 ## Main definitions
 
 * `OracleProver ambient s Out`: a prover for the oracle protocol `s` with output `Out`.
-* `Readable.OracleProver`: the same type, defined from scratch by recursion on the protocol.
+* `Readable.OracleProver`: the same type, written by recursion on the protocol.
 
 ## Main statements
 
