@@ -131,7 +131,7 @@ private theorem extraction_eq (V : Verifier ambient s S T) (D : Decoder)
       rfl
 
 variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)] (world : StatefulOracle ambient)
+  [∀ q, SampleableType (challengeSpec plainSig s q)] (world : StatefulOracle unifSpec ambient)
   (V : Verifier ambient s S T)
 
 /-- The joint Fiat–Shamir experiment projects the SR outcome to the proof, payload and verdict.
@@ -139,14 +139,14 @@ The projection preserves the chosen statement and the extracted witness. -/
 theorem Verifier.experiment_fiatShamir_extraction (D : Decoder)
     (E : Extractor.StraightLine World compiled Win Wout)
     (adv : AdaptiveProver World S compiled Out) :
-    experiment ((world.prod (.cached _)).prod (.fresh _))
+    ((world.prod (.cached _)).prod (.fresh _)).experiment
         (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv) =
       (fun z => ⟨z.1, SROutcome.nargOutcome z.2.1, z.2.2⟩) <$>
-        experiment (world.prod (.cached _))
+        (world.prod (.cached _)).experiment
           (srExtractionGame V (FiatShamir.srWitness D) (FiatShamir.srReadOut D)
             E.toSR adv.toSR) := by
   rw [NARG.adaptiveExtractionGame_eq, Protocol.narg.experiment_prod _ (.fresh _) PUnit.unit rfl,
-    extraction_eq, experiment_map]
+    extraction_eq, StatefulOracle.experiment_map]
 
 local notation "NObs" => Outcome plainSig compiled Out (fun p => T (Protocol.narg.pathEquiv p))
 
@@ -193,10 +193,10 @@ private theorem bad_mass (input : PromiseRelation S) (D : Decoder)
     letI : MeasurableSpace Obs := ⊤
     letI : MeasurableSpace NObs := ⊤
     letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-    𝒟[experiment ((world.prod (.cached _)).prod (.fresh _))
+    𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
       (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv)]
         {z | bad input (fun x => (D x).judgement.valid) z} =
-    𝒟[experiment (world.prod (.cached _))
+    𝒟[(world.prod (.cached _)).experiment
       (srExtractionGame V (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E.toSR adv.toSR)]
         {z | bad input (fun _ =>
           (SROutcome.outputJudgement output (FiatShamir.srClaim D)
@@ -209,7 +209,7 @@ private theorem bad_mass (input : PromiseRelation S) (D : Decoder)
     V.experiment_fiatShamir_extraction world D E adv, prEvent_map]
   apply prEvent_congr_of_support
   intro z hz
-  have hz' := support_experiment_subset _ _ hz
+  have hz' := StatefulOracle.support_experiment_subset _ _ hz
   rw [srExtractionGame, mem_support_bind_iff] at hz'
   obtain ⟨o, _, hz'⟩ := hz'
   rw [_root_.support_map] at hz'
@@ -225,10 +225,10 @@ private theorem marginal (input : PromiseRelation S) (D : Decoder)
     letI : MeasurableSpace S := ⊤
     letI : MeasurableSpace NObs := ⊤
     letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-    𝒟[experiment ((world.prod (.cached _)).prod (.fresh _))
+    𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
       (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv.val)].map
       ExtractionInterface.observation =
-      𝒟[experiment ((world.prod (.cached _)).prod (.fresh _))
+      𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
         (V.fiatShamir.adaptiveRun adv.val)] := by
   let : MeasurableSpace S := ⊤
   let : MeasurableSpace Obs := ⊤
@@ -238,7 +238,8 @@ private theorem marginal (input : PromiseRelation S) (D : Decoder)
   have h := V.srExtractionInterface_marginal world counts Q (FiatShamir.srWitness D)
     (FiatShamir.srReadOut D) E.toSR ⟨a, (adv.val.isQueryBoundP_toSR_iff ..).mpr adv.property⟩
   dsimp only [Verifier.srExtractionInterface, Verifier.srModel] at h
-  rw [← evalDist_map _ ExtractionInterface.measurable_observation, experiment_map] at h
+  rw [← evalDist_map _ ExtractionInterface.measurable_observation,
+    StatefulOracle.experiment_map] at h
   let project (z : S × Obs) := (z.1, z.2.nargOutcome)
   have hp : Measurable project :=
     measurable_fst.prodMk
