@@ -395,8 +395,6 @@ jobs:
       API_DOCS_CACHE_PATHS: |
         docbuild/.lake/build/api-docs.db*
         docbuild/.lake/build/doc-data
-        !docbuild/.lake/build/doc-data/*.docs_built*
-        !docbuild/.lake/build/doc-data/*.docsHeader_built*
         .lake/packages/doc-gen4/.lake/build
         .lake/packages/leansqlite/.lake/build
         .lake/packages/Cli/.lake/build
@@ -480,8 +478,7 @@ jobs:
       # database and the markers they produced, and rolls forward with every run like the build
       # cache. It is restored after `lake update Arklib` has cloned doc-gen4 into `.lake/packages`.
       # HTML is not cached: the single HTML pass (about 3 minutes) reruns whenever any module
-      # changes, and a fresh output directory keeps pages of deleted modules out of the site. The
-      # HTML completion markers are left out of the cache for the same reason.
+      # changes, and a fresh output directory keeps pages of deleted modules out of the site.
       - name: Restore API documentation cache
         id: api-docs-cache
         uses: actions/cache/restore@v6
@@ -491,6 +488,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-arklib-docs-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-
             ${{ runner.os }}-arklib-docs-
+
+      # The HTML completion markers live in `doc-data/` next to the module markers. The cache action
+      # matches a listed directory as a whole, so `!` exclusions inside it have no effect. Delete
+      # the markers instead, so the HTML pass always runs and renders into the empty `doc/`.
+      - name: Drop cached HTML completion markers
+        run: |
+          rm -f docbuild/.lake/build/doc-data/*.docs_built* \
+                docbuild/.lake/build/doc-data/*.docsHeader_built*
 
       # Reuse the existing project build for API documentation. `ArkLibBlueprint` is not a default
       # target, so its pages are built separately; the abstract declaration links need them. Both
@@ -507,9 +512,9 @@ jobs:
           mkdir -p ../home_page/docs
           cp -a .lake/build/doc/. ../home_page/docs/
 
-      # The cache leaves out doc-gen4's HTML completion markers by file name. If a doc-gen4 bump
-      # renames them, a cached marker could make a run that changes no module skip the HTML pass and
-      # publish an incomplete site. Fail here instead.
+      # The previous step deletes doc-gen4's HTML completion markers by file name. If a doc-gen4
+      # bump renames them, a cached marker could make a run that changes no module skip the HTML
+      # pass and publish an incomplete site. Fail here instead.
       - name: Check generated API documentation
         run: |
           missing=0
