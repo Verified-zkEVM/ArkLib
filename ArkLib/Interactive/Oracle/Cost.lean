@@ -56,8 +56,7 @@ queries charged by `targetCost`, costs at most the `sourceCost` of that output q
 As with `WorstCaseCostBound` itself, the bound covers completed paths only. A query with an empty
 response type ends no completed path, so the bound says nothing about its cost.
 
-The indices, responses and cost type lie in `Type`, following ArkLib's universe policy. The
-module docstring has the details. -/
+The indices, responses and cost type lie in `Type`, following ArkLib's universe policy. -/
 theorem OracleMap.withAmbient_worstCaseCost {ι α ω : Type} {ambient : OracleSpec ι}
     {In : OracleBundle} {Out : OracleBundle}
     [AddCommMonoid ω] [Preorder ω] [IsOrderedAddMonoid ω]

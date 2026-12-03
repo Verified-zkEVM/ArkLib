@@ -9,6 +9,7 @@ public import ArkLib.Security.PrivateCoins
 public import ArkLib.Interactive.Reduction
 public import VCVio.EvalDist.ProbabilityNotation
 public import VCVio.OracleComp.EvalDist
+public import VCVio.OracleComp.Coercions.SubSpec.Routing
 public import ToMathlib.Control.StateT
 public import PolyFun.Interaction.TwoParty.Lens.Compose
 
@@ -19,16 +20,14 @@ In the papers, a reduction runs on `(x, w)` as follows. The prover `P(x, w)` and
 exchange messages, and the verifier's messages are fresh random challenges. At the end the verifier
 outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This file defines that run.
 
-* **The run.** `Verifier.run V stmt p` runs the prover `p` against the sampler
-  (`ArkLib.Interactive.Sampler`), which draws each challenge, and then calls `V.decide` on the
-  transcript. The prover does not need to be honest: any `Prover` works, which is what the security
-  notions quantify over.
+* **The run.** `Verifier.run V stmt p` runs any prover `p` against `sampler`, which issues each
+  challenge query. It then calls `V.decide` on the transcript.
 * **The challenges.** The run does not sample. It returns an `OracleComp` whose queries go to
   `ambient + challengeSpec plainSig s`: the ambient oracles (a random oracle, say) and one challenge
-  query per challenge node of the protocol. `experiment` (`ArkLib.Interactive.Security.Model`)
-  answers the challenge queries with a handler that it takes as an argument. With the uniform
-  handler `challengeQueryImpl`, which draws each challenge with `$ᵗ`, the run is the paper's
-  public-coin run. The security notions hold relative to whatever handler they are given.
+  query per challenge node of the protocol. `StatefulOracle.experiment` uses the supplied
+  stateful oracle to answer both kinds of queries. With `challengeQueryImpl` as the challenge
+  handler, the experiment draws each challenge with `$ᵗ`. The security notions are relative to
+  the chosen handler.
 * **The result.** An `Outcome` is a triple `⟨tr, out, verdict⟩`: the transcript, the prover's output
   `out : Out tr`, and the verdict, `some t` for an output statement `t` or `none` for rejection. The
   transcript and the prover output are kept on rejection.
@@ -41,7 +40,8 @@ outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This
 * `Outcome`: the transcript, the prover's output and the verdict of a run.
 * `Verifier.run V stmt p`: the run of the verifier `V` against the prover `p`.
 * `Reduction.runOutcome R stmt wit` runs the honest prover with a leading private coin slot.
-  `Reduction.run` keeps only the accepted results.
+  `Reduction.run` returns the transcript, prover output and accepted output statement in
+  `OptionT`, with rejection as failure.
 * `FreshChallenges`, `FreshChallengesAt`: a query handler answers each challenge query with the
   distribution of a given draw, from every state. Security theorems that interpret the queries with
   an arbitrary handler take this as a hypothesis.
@@ -78,7 +78,7 @@ def SubSpec.identity {ι : Type} (spec : OracleSpec ι) :
   onResponse _ := id
   liftM_eq_lift := by rintro _ ⟨_, _⟩; rfl
 
-/-- The identity inclusion preserves the response to each query. -/
+/-- The identity inclusion maps the response type of each query bijectively to itself. -/
 theorem SubSpec.identity_lawful {ι : Type} (spec : OracleSpec ι) :
     @LawfulSubSpec _ _ spec spec (SubSpec.identity spec) := by
   let := SubSpec.identity spec
@@ -90,28 +90,8 @@ namespace QueryImpl
 
 open OracleSpec OracleComp
 
-variable {ι κ ν : Type} {a : OracleSpec ι} {b : OracleSpec κ} {c : OracleSpec ν}
-
-/-- Reassociate three oracle slots while preserving each query and its response type. -/
-def reassocRight : QueryImpl ((a + b) + c) (OracleComp (a + (b + c))) where
-  toFun
-  | .inl (.inl q) => liftM ((a + (b + c)).query (.inl q))
-  | .inl (.inr q) => liftM ((a + (b + c)).query (.inr (.inl q)))
-  | .inr q => liftM ((a + (b + c)).query (.inr (.inr q)))
-
-/-- Reassociating the handlers with the slots preserves the interpreted computation. -/
-theorem simulateQ_reassocRight {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type}
-    (ha : QueryImpl a m) (hb : QueryImpl b m) (hc : QueryImpl c m)
-    (program : OracleComp ((a + b) + c) α) :
-    simulateQ (ha + (hb + hc)) (simulateQ reassocRight program) =
-      simulateQ ((ha + hb) + hc) program := by
-  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
-  rintro ((q | q) | q)
-  · exact simulateQ_spec_query (ha + (hb + hc)) (.inl q)
-  · exact simulateQ_spec_query (ha + (hb + hc)) (.inr (.inl q))
-  · exact simulateQ_spec_query (ha + (hb + hc)) (.inr (.inr q))
-
-variable {ambient : OracleSpec ι} {chal : OracleSpec κ}
+variable {ι κ : Type} {a : OracleSpec ι} {b : OracleSpec κ}
+  {ambient : OracleSpec ι} {chal : OracleSpec κ}
 
 /-- Apply a routing to the world queries of a stage, keeping its private coin queries. -/
 def routeWithCoins (routing : QueryImpl a (OracleComp b)) :
@@ -147,8 +127,7 @@ abbrev Outcome {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     (s : FreeM P Unit) (Out : Transcript l s → Type) (StmtOut : Path s → Type) :=
   (tr : Transcript l s) × Out tr × Option (StmtOut tr.path)
 
-/-- Run the verifier `V` on the input statement `stmt` against the prover `p`. This is the
-definition to read first.
+/-- Run the verifier `V` on the input statement `stmt` against the prover `p`.
 
 The prover plays the protocol against the sampler, which answers each challenge with a
 challenge query. Then `V.decide` reads the input statement and the transcript and returns the
@@ -167,9 +146,9 @@ def Verifier.run {ι : Type} {ambient : OracleSpec ι}
     (ambient + challengeSpec plainSig s)
   pure ⟨tr, out, verdict⟩
 
-/-- The handler `impl` answers every challenge query `c` with the distribution of `draw c`. Since
-the semantics of bind is lawful, this holds after every history of earlier queries. Ambient queries
-may lose probability mass, but a challenge query has exactly the mass of its draw. -/
+/-- `handler` answers every challenge query `c` with the distribution of `draw c`. Since the
+semantics of bind is lawful, this holds after every history of earlier queries. Ambient queries may
+lose probability mass, but a challenge query has exactly the mass of its draw. -/
 def FreshChallenges {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}
@@ -393,7 +372,8 @@ theorem Verifier.onAccept_run_none {ι : Type} {ambient : OracleSpec ι}
   refine bind_congr fun r => ?_
   simp
 
-/-- On an accepted statement the guarded private-coin run equals the original run. -/
+/-- Running `V.onAccept` with private coins on `some t` equals running `V` with private coins
+on `t` and the same prover. -/
 theorem Verifier.onAccept_runWithCoins_some {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Type} {U : Path s → Type} {Out : Transcript plainSig s → Type}
     (V : Verifier ambient s T U) (t : T) (p : Prover plainSig (unifSpec + ambient) s Out) :

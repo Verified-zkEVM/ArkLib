@@ -23,20 +23,22 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 variable {ι κ S α : Type} {ambient : OracleSpec ι} {keyed : OracleSpec κ} {s : Protocol}
   {Out : S → Path s → Type} {T : Path s → Type}
 
-private theorem runStage_verifier (world : StatefulOracle ambient)
-    (challenges : StatefulOracle keyed) (program : OracleComp ambient α)
+private theorem runStage_verifier (world : StatefulOracle unifSpec ambient)
+    (challenges : StatefulOracle unifSpec keyed) (program : OracleComp ambient α)
     (state : world.State × challenges.State) :
-    ((world.prod challenges).runStage (simulateQ QueryImpl.verifierWithCoins program)).run state =
+    (simulateQ (world.prod challenges).withImports.impl
+      (simulateQ QueryImpl.verifierWithCoins program)).run state =
       (fun z => (z.1, z.2, state.2)) <$> (simulateQ world.impl program).run state.1 := by
   let oracle := world.prod challenges
-  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
+  let impl := oracle.withImports.impl
   change (simulateQ impl (simulateQ QueryImpl.verifierWithCoins program)).run state = _
   rw [QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun q =>
     simulateQ_spec_query impl (.inr (.inl q)))]
   exact (map_run_simulateQ_eq_of_query_map_eq _ _ (fun w => (w, state.2))
     (fun _ _ => rfl) program state.1).symm
 
-private theorem supported_verdict (V : Verifier ambient s S T) (world : StatefulOracle ambient)
+private theorem supported_verdict (V : Verifier ambient s S T)
+    (world : StatefulOracle unifSpec ambient)
     (stmt : S) (path : Path s) (view : PlainView s path) (state : world.State)
     (z : (Option (T path) × QueryLog ambient) × world.State)
     (hz : z ∈ support ((simulateQ world.impl (V.decide stmt path view).run.withQueryLog).run state))
@@ -54,30 +56,32 @@ private theorem supported_verdict (V : Verifier ambient s S T) (world : Stateful
     loggingOracle.fst_map_run_simulateQ p
   rwa [erase, ht] at hm
 
-/-- Each completed transcript entry is present in the final cache. Every observed accepting
-verdict lies in the support of the verifier's decision from some world state. -/
+/-- In a supported state-restoration run, the final cache contains every challenge answer
+in the completed transcript under its key for the chosen statement. Every accepting verdict
+lies in the support of the verifier's decision on that transcript from some world state. -/
 theorem srGame_cache_hits_and_verdict [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-    (V : Verifier ambient s S T) (world : StatefulOracle ambient)
+    (V : Verifier ambient s S T) (world : StatefulOracle unifSpec ambient)
     (so : QueryImpl (keyedChallengeSpec S s) ProbComp) (adv : SRProver ambient S s Out)
     (state : world.State × (keyedChallengeSpec S s).QueryCache)
     (z : SROutcome ambient S s Out T × world.State × (keyedChallengeSpec S s).QueryCache)
-    (hz : z ∈ support (((world.prod (⟨(keyedChallengeSpec S s).QueryCache, pure ∅, so.withCaching⟩ :
-      StatefulOracle (keyedChallengeSpec S s))).runStage
+    (hz : z ∈ support ((simulateQ (world.prod
+      (⟨(keyedChallengeSpec S s).QueryCache, pure ∅, so.withCaching⟩ :
+        StatefulOracle unifSpec (keyedChallengeSpec S s))).withImports.impl
       (srGame V adv)).run state)) :
     (∀ e ∈ z.1.view.1.challengeEntries, z.2.2 (z.1.stmt, e.1) = some e.2) ∧
     ∀ t, z.1.verdict = some t → V.validAcceptance world.impl z.1.stmt z.1.view.1
       (· = cast (congrArg T z.1.view.2.symm) t) := by
-  erw [srGame, Verifier.liftWorld_self, StatefulOracle.runStage_bind, mem_support_bind_iff] at hz
+  erw [srGame, Verifier.liftWorld_self, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨⟨stmt, path, out⟩, log⟩, st⟩, _, hz⟩ := hz
-  erw [StatefulOracle.runStage_bind, mem_support_bind_iff] at hz
+  erw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨completed, hc, hz⟩ := hz
-  have frame := world.runStage_complete
+  have frame := StatefulOracle.runStage_complete world
     (⟨(keyedChallengeSpec S s).QueryCache, pure ∅, so.withCaching⟩ :
-      StatefulOracle (keyedChallengeSpec S s)) stmt path st
+      StatefulOracle unifSpec (keyedChallengeSpec S s)) stmt path st
   erw [frame, _root_.support_map] at hc
   obtain ⟨⟨view, cache⟩, hcache, rfl⟩ := hc
   dsimp only at hz
-  erw [StatefulOracle.runStage_bind, mem_support_bind_iff] at hz
+  erw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨verified, hv, hz⟩ := hz
   erw [runStage_verifier, _root_.support_map] at hv
   obtain ⟨⟨⟨verdict, verifyLog⟩, final⟩, hv, rfl⟩ := hv

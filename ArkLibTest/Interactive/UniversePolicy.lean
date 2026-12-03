@@ -178,7 +178,7 @@ def anyBool : PromiseRelation Bool where
 /-- Soundness at the large model needs no universe annotation. Every outcome's mass is at most
 one. Soundness therefore holds with error one. -/
 example :
-    soundness carrierModel emptyLanguage (anyBool.const Unit) (fun _ => ()) (fun b => some b)
+    carrierModel.soundness emptyLanguage (anyBool.const Unit) (fun _ => ()) (fun b => some b)
       1 := by
   intro a
   exact (MeasureTheory.measure_mono (Set.subset_univ _)).trans (carrierModel.mass_le_one a)

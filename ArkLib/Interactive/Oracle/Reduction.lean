@@ -102,8 +102,8 @@ def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {s : OracleProtoco
 
 namespace Readable
 
-/-- An oracle reduction, built from the readable oracle prover and oracle verifier. This is the
-definition to read first.
+/-- An oracle reduction, built from the readable oracle prover and oracle verifier.
+`OracleReduction.equiv` identifies it with the library's `Interactive.OracleReduction`.
 
 On an input statement, the input oracle data and a witness, `prover` plays the protocol and
 outputs `Out tr` after the readable full transcript `tr`. `verifier` decides at the end of the

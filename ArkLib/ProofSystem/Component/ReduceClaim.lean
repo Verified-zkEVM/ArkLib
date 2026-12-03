@@ -194,8 +194,8 @@ the downstream reduction supplies, rather than being *invented* by inverting `re
 statement. `ReduceClaim` is therefore an **open** link: it
 declines (`none`) exactly when its witnessing declines, rather than fabricating junk. -/
 def treeExtractor (mapWitInv : StmtIn → WitOut → WitIn)
-    (D : CWSSStructure (!p[] : ProtocolSpec 0)) :
-    Extractor.TreeBased StmtIn WitIn WitOut !p[] (CWSSStructure.toShape D).arity :=
+    (D : BlockCWSSStructure (!p[] : ProtocolSpec 0)) :
+    Extractor.TreeBased StmtIn WitIn WitOut !p[] D.toShape.arity :=
   fun stmtIn tree o => (o tree.onlyPath).map (mapWitInv stmtIn)
 
 /-- **Coordinate-wise special soundness of `ReduceClaim`, named form.** The verifier is pure with
@@ -208,7 +208,7 @@ named `treeExtractor` returns that witness pulled back, in `relIn`. Holds for an
 This is **real** extraction: the returned witness is `mapWitInv stmtIn` of the witness supplied at
 the leaf, not a choice-selected stand-in. -/
 theorem verifier_coordinateWiseSpecialSoundWith
-    (D : CWSSStructure (!p[] : ProtocolSpec 0))
+    (D : BlockCWSSStructure (!p[] : ProtocolSpec 0))
     (hRel : ∀ stmtIn witOut,
       (mapStmt stmtIn, witOut) ∈ relOut → (stmtIn, mapWitInv stmtIn witOut) ∈ relIn) :
     Verifier.coordinateWiseSpecialSoundWith init impl D relIn relOut
@@ -406,9 +406,9 @@ single leaf's output witness back along `mapWitInv`. Computable and `Classical.c
 As for the non-oracle engine, the tree carries no information of its own, so the output witness
 arrives on the leaf witnessing rather than being invented by inverting `relOut`. -/
 def oracleTreeExtractor (mapWitInv : StmtIn × (∀ i, OStmtIn i) → WitOut → WitIn)
-    (D : CWSSStructure (!p[] : ProtocolSpec 0)) :
+    (D : BlockCWSSStructure (!p[] : ProtocolSpec 0)) :
     Extractor.TreeBased (StmtIn × (∀ i, OStmtIn i)) WitIn WitOut !p[]
-      (CWSSStructure.toShape D).arity :=
+      D.toShape.arity :=
   fun s tree o => (o tree.onlyPath).map (mapWitInv s)
 
 /-- **Coordinate-wise special soundness of the `ReduceClaim` oracle reduction, named form.** As
@@ -417,7 +417,7 @@ through `LeafWitnesses.isValid_iff_pure` at its verdict `mapStmt ⊗ mapOStmt`, 
 witness — pulled back by `mapWitInv` — lands in `relIn` by the compatibility `hRel` (identical to
 the RBR knowledge soundness hypothesis). At the named `oracleTreeExtractor`. -/
 theorem oracleVerifier_coordinateWiseSpecialSoundWith
-    (D : CWSSStructure (!p[] : ProtocolSpec 0))
+    (D : BlockCWSSStructure (!p[] : ProtocolSpec 0))
     (hRel : ∀ stmtIn oStmtIn witOut,
       ((mapStmt stmtIn, mapOStmt embedIdx hEq oStmtIn), witOut) ∈ relOut →
       ((stmtIn, oStmtIn), mapWitInv (stmtIn, oStmtIn) witOut) ∈ relIn) :
