@@ -262,7 +262,6 @@ theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
   have hit := cache_hits_of_mem_support_keyed_run world stmt p state hz
   erw [StatefulOracle.runStage_complete world (.cached _), complete_cached stmt z.1.1 z.2.2 hit,
     LawfulApplicative.map_pure]
-  rfl
 
 /-- Completing the prover's path from the statement-keyed cache before deciding gives the same
 `pack` result and final state as deciding from the prover's transcript. -/

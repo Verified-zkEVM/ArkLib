@@ -66,7 +66,6 @@ theorem Protocol.narg.experiment_prod {ι ProofType α : Type} {worldSpec : Orac
     change (do let state ← world.init; let aux ← challenges.init; pure (state, aux)) = _
     rw [hinit]
     simp only [LawfulMonad.pure_bind]
-    rfl
   unfold StatefulOracle.experiment StatefulOracle.runGame
   rw [initProd, bind_assoc]
   refine bind_congr fun state => ?_
@@ -77,11 +76,16 @@ theorem Protocol.narg.experiment_prod {ι ProofType α : Type} {worldSpec : Orac
       program (state, initial)
   rintro (q | q) ⟨st, cache⟩ <;>
     simp only [QueryImpl.apply_compose, QueryImpl.proverWithCoins, QueryImpl.restrictLeft_apply,
-      QueryImpl.reassocRight, simulateQ_spec_query]
+      QueryImpl.reassocRight]
   · change Prod.map id Prod.fst <$> ((fun a => (a, (st, cache))) <$>
       (liftM (unifSpec.query q) : ProbComp _)) = _
     simp [Functor.map_map, QueryImpl.liftTarget_apply, StateT.liftM_def]
-  · change Prod.map id Prod.fst <$> (Prod.map id (·, cache) <$>
+  · let spec := unifSpec + (worldSpec + challengeSpec plainSig (Protocol.narg ProofType))
+    let impl := (world.prod challenges).withImports.impl
+    change (Prod.map id Prod.fst <$>
+      (simulateQ impl (liftM (spec.query (.inr (.inl q))))).run (st, cache)) = _
+    rw [simulateQ_spec_query impl (.inr (.inl q))]
+    change Prod.map id Prod.fst <$> (Prod.map id (·, cache) <$>
       (world.impl q).run st) = (world.impl q).run st
     rw [Functor.map_map]
     exact LawfulFunctor.id_map _

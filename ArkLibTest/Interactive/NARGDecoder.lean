@@ -125,8 +125,8 @@ example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fu
     𝒟[oracle.experiment program] {z | input.admissible z.1 ∧ (decoder z.1).judgement.valid z.2.1 ∧
       ∀ wit ∈ z.2.2, ¬ input.rel z.1 wit} ≤ 0
   refine ⟨?_, le_rfl, ?_⟩
-  · rw [← evalDist_map _ ExtractionInterface.measurable_observation, ← StatefulOracle.experiment_map,
-      observation_adaptiveExtractionGame]
+  · rw [← evalDist_map _ ExtractionInterface.measurable_observation,
+      ← StatefulOracle.experiment_map, observation_adaptiveExtractionGame]
   · apply le_of_eq
     refine evalDist.apply_eq_zero_of_disjoint_support (oracle.experiment program)
       MeasurableSet.of_discrete ?_
