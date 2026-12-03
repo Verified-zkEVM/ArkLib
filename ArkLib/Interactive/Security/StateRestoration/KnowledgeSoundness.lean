@@ -11,9 +11,6 @@ public import ArkLib.Interactive.Security.RoundByRound.Extraction
 /-!
 # Knowledge soundness in the state-restoration experiment
 
-`StateRestoration/Plain.lean` defines the game for plain protocols. A bridge between that game
-and this fixed-round oracle game is future work.
-
 The theorem: take a knowledge state function `F` whose bad-challenge probability is at most
 `error` at every round under uniform challenges, that is, round-by-round knowledge soundness
 (`LocallyBoundedOfNodes`). In the state-restoration experiment (`StateRestoration/Game.lean`), an

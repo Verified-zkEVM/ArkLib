@@ -170,8 +170,8 @@ section Cache
 variable {S : Type} {s : Protocol} [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
   [∀ q, SampleableType (challengeSpec plainSig s q)]
 
-/-- If the challenge cache already contains the transcript's answers, completion returns that
-transcript and leaves every cache entry unchanged. -/
+/-- If the cache contains the transcript's challenge answers at the keys for `stmt`, completion
+returns the transcript as a view on its path and leaves the cache unchanged. -/
 theorem complete_cached (stmt : S) (tr : Transcript plainSig s)
     (cache : (keyedChallengeSpec S s).QueryCache)
     (hit : ∀ e ∈ tr.challengeEntries, cache (stmt, e.1) = some e.2) :
@@ -184,7 +184,8 @@ theorem complete_cached (stmt : S) (tr : Transcript plainSig s)
     replayChallenges_keyed (spec := keyedChallengeSpec S s) tr cache (fun q => (stmt, q))
       (fun _ => id) (fun e he => ⟨e.2, hit e he, rfl⟩)
 
-/-- Completion in the full experiment performs the same cache reads and preserves the world. -/
+/-- Completing a path against the world oracle and keyed cache gives the view and final cache
+of a run against the keyed cache alone. The world state stays fixed. -/
 theorem StatefulOracle.runStage_complete {ι : Type} {ambient : OracleSpec ι}
     (world : StatefulOracle unifSpec ambient) (stmt : S) (path : Path s)
     (state : world.State × (keyedChallengeSpec S s).QueryCache) :

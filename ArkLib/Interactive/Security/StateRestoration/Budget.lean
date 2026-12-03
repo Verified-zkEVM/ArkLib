@@ -12,9 +12,6 @@ public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 /-!
 # Per-round errors in the state-restoration experiment
 
-`StateRestoration/Plain.lean` defines the game for plain protocols. A bridge between that game
-and this fixed-round oracle game is future work.
-
 `StateRestoration/KnowledgeSoundness.lean` uses one error for every round and proves the bound
 `(Q + rounds.length) * error`. This file allows a different error per round and proves the bound
 `Q * max + sum`, where `max` is the largest round error and `sum` the sum of the round errors. An

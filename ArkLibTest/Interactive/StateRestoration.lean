@@ -71,7 +71,7 @@ run_cmd do
   unless witness == some false do
     throwError "the deterministic extractor should see the prover's nonempty log"
 
-/-- Changing the first message lets the prover try distinct keys at the first challenge. -/
+/-- A Boolean prover message selects a branch with two Boolean challenges. -/
 private def branching : Protocol := .message Bool fun _ => twoChallenges
 
 private def firstAfter (msg : Bool) : ChallengeNode plainSig branching :=

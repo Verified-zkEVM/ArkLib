@@ -75,7 +75,8 @@ private def payload (tr : Transcript plainSig echo) : Type :=
 private def dependentProver : Prover plainSig (unifSpec + emptySpec) echo payload :=
   pure fun challenge => pure ⟨challenge, pure ⟨0, by cases challenge <;> decide⟩⟩
 
-/-- The honest agreement also retains an output whose type depends on the challenge. -/
+/-- State restoration and the cached interactive run preserve the same challenge-dependent
+payload with its completed view. -/
 example :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
       (srGame verifier.toVerifier (SRProver.ofTranscriptProver true dependentProver)) =

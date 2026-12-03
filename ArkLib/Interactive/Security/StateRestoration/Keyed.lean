@@ -39,7 +39,7 @@ def keyByStatement (stmt : S) :
     QueryImpl (challengeSpec plainSig s) (OracleComp (keyedChallengeSpec S s)) :=
   ⟨fun q => liftM ((keyedChallengeSpec S s).query (stmt, q))⟩
 
-/-- Route the challenges of a run through `keyByStatement`, retaining its coin and world slots. -/
+/-- Add `stmt` to each challenge query in a run and pass through private coin and world queries. -/
 def keyRunByStatement (stmt : S)
     (program : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec S s)) α :=
@@ -62,7 +62,8 @@ theorem keyRunByStatement_run {Out : Transcript plainSig s → Type}
   · rfl
   · rfl
 
-/-- With a fresh challenge oracle, adding a fixed statement to each key preserves the stage. -/
+/-- With fresh challenges, adding a fixed statement to each key gives the same stateful
+computation as running the original program. -/
 theorem StatefulOracle.runStage_fresh_keyRunByStatement
     [∀ q, SampleableType (challengeSpec plainSig s q)]
     (world : StatefulOracle unifSpec ambient) (stmt : S)
@@ -223,7 +224,8 @@ theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
   rw [V.experiment_cached_keyRunByStatement world stmt p embedding]
   exact world.experiment_cached_eq_fresh _ (V.freshChallengeQueries_runWithCoins stmt p embedding)
 
-/-- After an interaction with the keyed cache, each recorded challenge is a hit at its key. -/
+/-- In every supported result of a keyed run, the final cache contains each transcript
+challenge answer at the key formed by the input statement and the challenge node. -/
 theorem cache_hits_of_mem_support_keyed_run (world : StatefulOracle unifSpec ambient)
     {Out : Transcript plainSig s → Type} (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)

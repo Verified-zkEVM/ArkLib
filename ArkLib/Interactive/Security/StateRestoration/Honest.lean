@@ -164,8 +164,8 @@ theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec s S T)
   simp only [keyRunByStatement_pure, _root_.map_bind, LawfulApplicative.map_pure]
   rfl
 
-/-- State restoration on an interactive prover's messages has the law of the honest cached run
-with the input statement attached. -/
+/-- Running state restoration on the messages of an interactive prover gives the same joint
+law of statement and outcome as running that prover with cached challenges at the fixed input. -/
 theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec s S T)
     (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s (fun tr => Out stmt tr.path))
@@ -182,8 +182,8 @@ theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec s S T)
   intro state
   simp only [StateT.run'_eq, V.runStage_srGame_ofProver world stmt p state embedding]
 
-/-- The completed view, transcript-indexed prover output and verdict agree with the ordinary
-cached run. The payload retains the transcript that determines the type of the output. -/
+/-- For a prover with transcript-dependent output, the state-restoration experiment has the law
+of the ordinary cached run with the fixed input and completed view attached to its result. -/
 theorem Verifier.experiment_srGame_ofTranscriptProver {Payload : Transcript plainSig s → Type}
     (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Payload)

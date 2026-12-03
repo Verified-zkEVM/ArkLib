@@ -107,7 +107,7 @@ variable [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
   [∀ q, SampleableType (challengeSpec plainSig s q)]
 
 /-- The adaptive model on an indexed class of provers. The chooser and the interaction share the
-world oracle, and the verifier samples each challenge independently. -/
+world state. The challenge oracle samples each challenge independently. -/
 noncomputable def adaptiveModelOn {Adv : Type w}
     (world : StatefulOracle unifSpec worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
@@ -136,9 +136,8 @@ private theorem adaptiveModelOn_ofProver_outcome (world : StatefulOracle unifSpe
     evalDist_map _ measurable_prodMk_left]
   rfl
 
-/-- Restricting the adaptive model to tagged provers with pure choosers recovers
-`Verifier.classicalModel`, which tags the fixed-statement experiments via `AdversaryModel.ofFamily`.
--/
+/-- The adaptive model restricted to tagged provers that choose their input purely equals
+the classical model with the same world oracle and fresh challenges. -/
 theorem adaptiveModelOn_ofProver_eq_classicalModel (world : StatefulOracle unifSpec worldSpec)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -196,8 +195,8 @@ noncomputable def adaptiveStraightLine (world : StatefulOracle unifSpec worldSpe
   V.adaptiveStraightLineOn world id D embedding
 
 omit [MeasurableSpace S] in
-/-- Against a tagged pure chooser, a straight-line extractor sees exactly the tagged classical
-joint law of the statement, outcome and extraction result. -/
+/-- For a tagged prover that chooses its input purely, the joint law of the statement, outcome
+and extraction result equals the classical extraction law tagged with that statement. -/
 theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle unifSpec worldSpec)
     (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine worldSpec s Witness Wout)

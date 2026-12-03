@@ -95,7 +95,7 @@ the verifier accepts with some output statement `x'`, the prover outputs the sam
 prover's output witness is related to `x'` by `output`.
 
 * `oracle` specifies the initial state and answers both ambient and challenge queries.
-  The experiment answers private coin queries uniformly and preserves the oracle state.
+  Answering a private coin query uses a uniform draw and leaves the oracle state unchanged.
 * `readStatement tr out` is the prover's output statement after the transcript `tr`, read from its
   output `out`. `readWitness` decodes an optional witness for the accepted statement.
 * `witness` converts an input witness for `stmt` to the prover's witness type `W stmt`. When the

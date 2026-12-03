@@ -262,8 +262,8 @@ def TranscriptOnly.withLogs {ι : Type} {S : Type} {ambient : OracleSpec ι} {s 
 
 end Extractor
 
-/-- Decode the prover's optional witness at the accepted verdict. A dependent witness can be
-paired with that verdict when the extractor needs its index. -/
+/-- An output witness reader takes the outcome, the accepted statement and its acceptance proof.
+It returns an optional witness in the extractor's input type at the outcome's transcript. -/
 abbrev Extractor.OutputReader {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly}
     {s : FreeM P PUnit} {Out Wout : Transcript l s → Type} {T : Path s → Type} :=
   ∀ (obs : Outcome l s Out T) t, obs.2.2 = some t → Option (Wout obs.1)
@@ -274,8 +274,8 @@ def Extractor.OutputReader.ofPair {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P ro
     OutputReader (Out := fun tr => Claim tr × Wout tr) (Wout := Wout) (T := T) :=
   fun obs _ _ => some obs.2.1.2
 
-/-- Decode the prover's claim and its witness at an accepted verdict. The judgement uses the
-decoded witness directly. The extractor receives that witness in its declared representation. -/
+/-- A decoder reads an optional prover claim and an optional relation witness for the statement
+the verifier accepts. It converts a decoded witness to the extractor's input type. -/
 structure Extractor.OutputDecoder {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly}
     {s : FreeM P PUnit} {Out Wout : Transcript l s → Type} {T : Path s → Type}
     (output : PromiseRelation.Family (Path s) T) where
@@ -287,7 +287,8 @@ structure Extractor.OutputDecoder {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P ro
   /-- Convert a decoded witness to the extractor's input type at the transcript. -/
   convert : ∀ (tr : Transcript l s) t, (output tr.path).Witness t → Wout tr
 
-/-- Judge the verifier's outcome using the relation witness from the shared decoder. -/
+/-- Build an outcome judgement from the verifier verdict and the decoder's claim and relation
+witness readers. -/
 def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly}
     {s : FreeM P PUnit} {Out Wout : Transcript l s → Type} {T : Path s → Type}
     {output : PromiseRelation.Family (Path s) T}
@@ -295,7 +296,8 @@ def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {l : PFunctor.Lens 
     OutputJudgement (Outcome l s Out T) output :=
   OutputJudgement.ofOutcome output D.claim D.witness
 
-/-- Read the same relation witness for extraction, applying the decoder's explicit conversion. -/
+/-- Decode a relation witness for the accepted statement and convert it to the extractor's
+input type if decoding succeeds. -/
 def Extractor.OutputDecoder.reader {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly}
     {s : FreeM P PUnit} {Out Wout : Transcript l s → Type} {T : Path s → Type}
     {output : PromiseRelation.Family (Path s) T}
@@ -303,8 +305,9 @@ def Extractor.OutputDecoder.reader {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P r
     OutputReader (l := l) (Out := Out) (Wout := Wout) (T := T) :=
   fun obs t h => (D.witness obs t h).map (D.convert obs.1 t)
 
-/-- Run `V` with logging, then pass the decoded output witness and the logs to `E` on acceptance.
-The game returns `none` after rejection, if decoding returns no witness or if extraction fails. -/
+/-- Run `V` with logging and return the outcome with the optional input witness. After acceptance
+and successful decoding, give `E` the transcript, decoded output witness and both world query logs.
+The input witness is `none` if the verifier rejects, decoding fails or extraction fails. -/
 def extractionGame {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ} {s : Protocol}
     {T : Path s → Type}

@@ -76,7 +76,7 @@ private theorem adaptive_bad_mass :
   rw [extract_adaptive, evalDist_pure]
   exact Measure.dirac_apply_of_mem ⟨trivial, valid_observed, by simp⟩
 
-/-- The exact witness validated by the judgement reaches the extractor, which returns `none`. -/
+/-- The fixed extractor fails zero-error adaptive knowledge soundness on the valid payload. -/
 example :
     ¬ verifier.adaptiveKnowledgeSoundnessWith world id input output decoder extractor 0 := by
   intro h
@@ -86,7 +86,8 @@ example :
     bad ≤ 0 at hbad
   simp only [adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
 
-/-- The tagged classical predicate counts the same failed extraction. -/
+/-- The fixed extractor also fails zero-error classical knowledge soundness on the valid
+payload of the tagged prover. -/
 example :
     ¬ verifier.classicalKnowledgeSoundnessWith oracle input output decoder extractor 0 := by
   intro h

@@ -33,7 +33,7 @@ private def judgement :=
 private def obs (t b : Bool) : SROutcome emptySpec Unit s (fun _ _ => Bool) (fun _ => Bool) :=
   ⟨(), (), ⟨(), rfl⟩, b, some t, [], []⟩
 
-/-- Even on a fabricated acceptance of false, decoding requires no element of the empty fiber. -/
+/-- Decoding returns `none` when the verifier accepts a statement with an empty witness type. -/
 example : judgement.witness (obs false true) false rfl = none := rfl
 
 private def prover (b : Bool) : SRProver emptySpec Unit s (fun _ _ => Bool) :=
@@ -57,14 +57,15 @@ private def game (b : Bool) :=
 
 private theorem game_eq (b : Bool) : game b = pure ⟨(), obs true b, none⟩ := rfl
 
-/-- The verifier always accepts. A failing extractor incurs error one on the valid payload. -/
+/-- The bad event has probability one when the verifier accepts a valid payload and the
+extractor returns no witness. -/
 example : Pr{let z ← game true}[input.admissible z.1 ∧ judgement.valid z.2.1 ∧
     ∀ w ∈ z.2.2, ¬input.rel z.1 w] = 1 := by
   classical
   rw [game_eq, prEvent_pure]
   exact ite_eq_left ⟨trivial, ⟨true, rfl, true, rfl, rfl⟩, fun _ h => nomatch h⟩
 
-/-- With the opposite payload, the decoded output witness fails the relation. -/
+/-- The false payload decodes to a witness that fails the relation at the accepted statement. -/
 example : ¬ judgement.valid (obs true false) := by
   rintro ⟨t, h, w, hd, hw⟩
   change some true = some t at h
@@ -110,7 +111,7 @@ private abbrev Record := SROutcome emptySpec Unit protocol Payload Target
 
 private instance : MeasurableSpace Record := ⊤
 
-/-- Both provers submit a unit payload and make zero oracle queries. -/
+/-- The prover for branch `b` submits a unit payload and makes zero oracle queries. -/
 private def bounded (b : Bool) :
     (branchVerifier.srModel (Out := Payload) world counts 0).Adv :=
   ⟨choose b, isQueryBoundP_pure ..⟩

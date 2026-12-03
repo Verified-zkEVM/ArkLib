@@ -17,7 +17,7 @@ The security notions of the interaction layer share one interface. An adversary 
 (`AdversaryModel`) supplies a class of adversaries and the joint subprobability law of the input
 statement and the completed outcome. An output judgement (`OutputJudgement`) reads the verifier's
 verdict, the prover's claimed statement and an optional output witness from an outcome. A rejected
-run returns a negative verdict. A failed run contributes no mass.
+run has verdict `none`. A failed run contributes no mass.
 
 The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`) contains every
 prover with private coins. The slots are coins, world, and challenges in that order.
@@ -79,14 +79,9 @@ noncomputable def AdversaryModel.ofFamily {S Obs : Type} [MeasurableSpace S] [Me
     simpa only [Measure.map_apply measurable_prodMk_left MeasurableSet.univ, Set.preimage_univ]
       using mass_le_one adv.1 adv.2
 
-/-- The accepted statement and witness used to judge a completed outcome.
-
-The output statement's type `T ctx` may depend on a public context `ctx` read from the outcome,
-such as the shape path of the run. The family `P` gives the promise relation at each context.
-A judgement with one statement type uses `PromiseRelation.const`. The witness may depend on the
-context and the accepted statement. The reader returns `none` if the outcome supplies no witness
-at that statement. The judgement also accepts an optional prover claim to express agreement.
--/
+/-- Read the verifier verdict, optional prover claim and optional relation witness from an
+outcome. The public context `ctx` selects the statement type `T ctx` and relation `P ctx`.
+The witness type may depend on both the context and the statement the verifier accepts. -/
 structure OutputJudgement (Obs : Type) {Ctx : Type} {T : Ctx → Type}
     (P : PromiseRelation.Family Ctx T) where
   /-- The public context of an outcome, which selects its statement type. -/
