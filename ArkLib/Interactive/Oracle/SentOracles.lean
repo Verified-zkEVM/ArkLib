@@ -25,10 +25,9 @@ name does not depend on later moves. When a longer partial transcript continues 
 includes the shorter one's sent oracle messages, and it keeps their node names and their query
 behavior.
 
-`ArkLib.Interactive.Oracle.Message` names the oracle messages of a completed path with
-`OracleMessageIndex`, `OracleMessage`, `oracleMessageBundle` and `oracleMessages`. A partial
-transcript has the same data for the messages sent so far. This file therefore uses the same
-stems with a `Sent` prefix: `SentOracleMessageIndex`, `SentOracleMessage`,
+`OracleMessageIndex`, `OracleMessage`, `oracleMessageBundle` and `oracleMessages` describe the
+oracle messages of a completed path. A partial transcript has the same data for the messages
+sent so far: `SentOracleMessageIndex`, `SentOracleMessage`,
 `sentOracleMessageBundle` and `sentOracleMessages`. They depend on a partial transcript instead
 of a path. As for a path, the bundle adds each sent oracle message on the left of the bundle of
 the later ones. `SentOracleMessageIndex.ofQuery` names the sent oracle message that a bundle
@@ -66,14 +65,9 @@ with the sent oracle messages of the same transcript.
 
 ## Implementation notes
 
-The verifier queries oracles only in its final decision. The tests therefore use only the basic
-pieces, such as `IsSent`, `SentOracleMessageIndex.node_lift` and `sentOracleMessageMap_query`.
-The general routing and inclusion laws (`availableMap`, `liftQuery_index`, `liftQuery_response`,
-`oracleMessagesToSent`, `toPathBundle`, `firstMovesLe`, `QueriesAt.availableData`,
-`isSent_at_decision` and `runWithAmbientQueriesByMove_before_le`) have no caller yet. They are
-kept for later clients that query sent oracles before the end of a run, such as a round-by-round
-extractor that reads the oracles sent so far, or a verifier or sampler with oracle access before
-its final decision.
+The verifier queries oracles only in its final decision. The routing and inclusion laws also
+describe the oracles available to a participant that queries a partial transcript before the
+decision.
 -/
 
 @[expose] public section
@@ -534,8 +528,9 @@ def availableData {ι : Type} {spec : OracleSpec ι} {s : OracleProtocol}
     (entry.availableContext inputs).Data :=
   (input, PartialTranscript.sentOracleMessages entry.before)
 
-/-- Include an earlier entry's available bundle in that of a later entry whose partial
-transcript continues the earlier one. -/
+/-- The oracle map from the bundle available at the later entry `later` to the bundle available
+at `entry`, when the partial transcript of `later` continues that of `entry`. It is
+`PartialTranscript.availableMap` at the two partial transcripts. -/
 def availableMap {ι : Type} {spec : OracleSpec ι} {s : OracleProtocol}
     (entry later : QueriesAt spec s) (inputs : OracleBundle)
     (e : PartialTranscript.Le entry.before later.before) :

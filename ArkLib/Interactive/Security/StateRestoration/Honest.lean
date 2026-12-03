@@ -115,14 +115,14 @@ variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
 /-- Completing the messages of an interactive prover gives the same outcome and final state
 as its keyed cached run. The projection keeps the input and outcome and drops the two logs. -/
 theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec s S T)
-    (world : StatefulOracle ambient) (stmt : S)
+    (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s (fun tr => Out stmt tr.path))
     (state : world.State × (keyedChallengeSpec S s).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    ((world.prod (.cached _)).runStage
+    (simulateQ (world.prod (.cached _)).withImports.impl
       (SROutcome.toOutcome <$> srGame V (SRProver.ofProver stmt p) embedding)).run state =
-      ((world.prod (.cached _)).runStage
+      (simulateQ (world.prod (.cached _)).withImports.impl
         ((Sigma.mk stmt) <$> keyRunByStatement stmt (V.runWithCoins stmt p embedding))).run
         state := by
   rw [map_srGame_ofProver]
@@ -132,41 +132,41 @@ theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec s S T)
       ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
         cast (congrArg (fun path => Option (T path)) view.2.symm) verdict⟩) embedding
 
-/-- State restoration on an interactive prover's messages has the law of the honest cached run
-with the input statement attached. -/
+/-- Running state restoration on the messages of an interactive prover gives the same joint
+law of statement and outcome as running that prover with cached challenges at the fixed input. -/
 theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec s S T)
-    (world : StatefulOracle ambient) (stmt : S)
+    (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s (fun tr => Out stmt tr.path))
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    SROutcome.toOutcome <$> experiment (world.prod (.cached _))
+    SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
       (srGame V (SRProver.ofProver stmt p) embedding) =
       (Sigma.mk stmt) <$>
-        experiment (world.prod (.cached _)) (V.runWithCoins stmt p embedding) := by
+        (world.prod (.cached _)).experiment (V.runWithCoins stmt p embedding) := by
   rw [← V.experiment_cached_keyRunByStatement world stmt p embedding,
-    ← experiment_map, ← experiment_map]
-  unfold experiment StatefulOracle.runGame
+    ← StatefulOracle.experiment_map, ← StatefulOracle.experiment_map]
+  unfold StatefulOracle.experiment StatefulOracle.runGame
   apply bind_congr
   intro state
   simp only [StateT.run'_eq, V.runStage_srGame_ofProver world stmt p state embedding]
 
-/-- The completed view, transcript-indexed prover output and verdict agree with the ordinary
-cached run. The payload retains the transcript that determines the type of the output. -/
+/-- For a prover with transcript-dependent output, the state-restoration experiment has the law
+of the ordinary cached run with the fixed input and completed view attached to its result. -/
 theorem Verifier.experiment_srGame_ofTranscriptProver {Payload : Transcript plainSig s → Type}
-    (V : Verifier verifierSpec s S T) (world : StatefulOracle ambient) (stmt : S)
+    (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Payload)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    SROutcome.toOutcome <$> experiment (world.prod (.cached _))
+    SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
       (srGame V (SRProver.ofTranscriptProver stmt p) embedding) =
       (fun obs : Outcome plainSig s Payload T =>
         ⟨stmt, obs.1, ⟨toPlainView s obs.1, obs.2.1⟩, obs.2.2⟩) <$>
-        experiment (world.prod (.cached _)) (V.runWithCoins stmt p embedding) := by
+        (world.prod (.cached _)).experiment (V.runWithCoins stmt p embedding) := by
   unfold SRProver.ofTranscriptProver
   have agreement := V.experiment_srGame_ofProver
     (Out := fun _ path => (view : PlainView s path) × Payload view.1) world stmt
     (Strategy.mapOutput (fun tr out => ⟨toPlainView s tr, out⟩) p) embedding
-  erw [agreement, runWithCoins_mapOutput, experiment_map, Functor.map_map]
+  erw [agreement, runWithCoins_mapOutput, StatefulOracle.experiment_map, Functor.map_map]
   rfl
 
 end Cached

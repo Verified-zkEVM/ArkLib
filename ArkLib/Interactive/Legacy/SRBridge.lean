@@ -33,7 +33,7 @@ local notation "L" => srVerifierMessageOracle (S × Salt) pSpec
 local notation "tableImpl" => fun table : QueryImpl L Id => srFixedTableImpl
   (srTransportTable (srKeyEquiv S Salt pSpec) (srAnswerEquiv S Salt pSpec) table)
 
-/-- Read the salt and the sequence of legacy prover messages from the selected path. -/
+/-- Return the input statement, the salt and the legacy prover messages encoded by the path. -/
 def srLegacyOutput (a : (stmt : S) × (path : Path (saltedProtocol Salt pSpec)) × Out stmt path) :
     (S × Salt) × pSpec.Messages :=
   ((a.1, a.2.1.1), srPathMessages pSpec a.2.1.2)
@@ -51,7 +51,8 @@ theorem lowerSRProver_bound (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) 
   rw [lowerSRProver, isQueryBoundP_map_iff]
   exact srLegacyRoute_queryBound adv h
 
-/-- With a fixed challenge table, translating a prover preserves its statement and messages. -/
+/-- Under a fixed challenge table, the translated prover returns the same statement, salt
+and prover messages as the keyed prover run against the corresponding table. -/
 theorem simulate_lowerSRProver (table : QueryImpl L Id)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out) :
     simulateQ (srFixedTableImpl table) (lowerSRProver adv) =
@@ -98,27 +99,28 @@ variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
   [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
   [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
 
-/-- The lazy salted experiment agrees with a legacy initializer with the uniform table law.
-The finiteness assumption applies to the challenge keys. -/
+/-- With finitely many challenge keys, the empty-world salted experiment with lazy challenge
+sampling has the same law as the program run against a uniformly sampled legacy table. -/
 theorem srExperiment_eq_legacyTable {α : Type}
     (init : ProbComp (QueryImpl L Id))
     (hInit : HasUniformTableLaw init)
     (p : OracleComp (unifSpec + (emptySpec.{0, 0} + K)) α) :
-    experiment (srEmptyWorld.prod (.cached K)) p =ᵈ
+    (srEmptyWorld.prod (.cached K)).experiment p =ᵈ
       (init >>= fun table =>
         simulateQ (tableImpl table) p) := by
   let : Finite (K).Domain := Finite.of_equiv _ (srKeyEquiv S Salt pSpec).symm
   exact srExperiment_evalDistEq_eager init hInit (srKeyEquiv S Salt pSpec)
     (srAnswerEquiv S Salt pSpec) p
 
-/-- A keyed prover and its single-salt translation have the same false acceptance probability. -/
+/-- With a uniform challenge table, a keyed prover and its single-salt translation have the
+same probability of an input outside `langIn` and an accepted output in `langOut`. -/
 theorem srSoundnessFailure_eq_legacy
     (init : ProbComp (QueryImpl L Id))
     (hInit : HasUniformTableLaw init)
     (V : _root_.Verifier []ₒ S T pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (langIn : Set S) (langOut : Set T) :
-    Pr{let obs ← (experiment (srEmptyWorld.prod (.cached K))
+    Pr{let obs ← ((srEmptyWorld.prod (.cached K)).experiment
       (srGame (embedSaltedVerifier Salt V) adv))}[
         _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
           (obs.stmt, obs.verdict)] =
@@ -127,7 +129,7 @@ theorem srSoundnessFailure_eq_legacy
   let project (obs : SROutcome []ₒ S (saltedProtocol Salt pSpec) Out (fun _ => T)) :=
     (obs.stmt, obs.verdict)
   let event := _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
-  rw [← prEvent_map _ project event, ← experiment_map,
+  rw [← prEvent_map _ project event, ← StatefulOracle.experiment_map,
     (srExperiment_eq_legacyTable init hInit _).prEvent_eq,
     _root_.Verifier.StateRestoration.soundnessFailureProb,
     srLegacySoundnessExperiment]
@@ -148,7 +150,7 @@ theorem srKnowledgeFailure_eq_legacy
     (V : IP.Verifier S pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) :
-    Pr{let z ← (experiment (srEmptyWorld.prod (.cached K))
+    Pr{let z ← ((srEmptyWorld.prod (.cached K)).experiment
       (srExtractionGame (embedSaltedVerifier Salt V)
         (output := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ => some ())
         (fun _ _ _ => id) (embedSRExtractor E) adv))}[

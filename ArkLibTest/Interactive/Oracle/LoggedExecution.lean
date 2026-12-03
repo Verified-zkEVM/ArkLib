@@ -8,7 +8,7 @@ import ArkLib.Interactive.Oracle.LoggedExecution
 import ArkLib.Interactive.Oracle.SentOracles
 import ArkLib.Interactive.Oracle.Routing
 import ArkLibTest.Interactive.Oracle.DependentRouting
-import VCVio.OracleComp.Runtime
+import VCVio.OracleComp.StatefulOracle.Basic
 import ArkLibTest.Interactive.Support
 import ArkLibTest.Interactive.Oracle.HiddenBitFixture
 
@@ -25,10 +25,10 @@ namespace Interactive.LoggedExecutionTests
 
 /-- Extend a test runtime with a deterministic handler for its unused coin slot. -/
 abbrev withFixtureRuntimeCoins {ι κ : Type} {imports : OracleSpec ι} {spec : OracleSpec κ}
-    (runtime : OracleRuntime imports spec) : OracleRuntime imports (unifSpec + spec) where
+    (runtime : StatefulOracle imports spec) : StatefulOracle imports (unifSpec + spec) where
   State := runtime.State
-  setup := runtime.setup
-  handler := withFixtureCoins runtime.handler
+  init := runtime.init
+  impl := withFixtureCoins runtime.impl
 
 /-- Ambient queries carry tags. Loggers answer a tag with itself; counters answer with the
 updated count. -/
@@ -56,10 +56,11 @@ def logger {s : OracleProtocol} (draw : QueryImpl (challengeSpec oracleSig s) Id
 are answered with `draw` and leave the count alone. -/
 abbrev counter {s : OracleProtocol} (start : Nat)
     (draw : QueryImpl (challengeSpec oracleSig s) Id) :
-    OracleRuntime []ₒ (ambient + challengeSpec oracleSig s) where
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+      (ambient + challengeSpec oracleSig s) where
   State := Nat
-  setup := pure start
-  handler := ⟨fun
+  init := pure start
+  impl := ⟨fun
     | .inl _ => do
       let count ← get
       set (count + 1)
@@ -339,10 +340,12 @@ def unitVerifier :
     exact closeMap
 
 /-- A persistent counter starts at 7 and increments on each unit-response ambient request. -/
-abbrev unitCounter : OracleRuntime []ₒ (unitAmbient + challengeSpec oracleSig pairSend) where
+abbrev unitCounter :
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+      (unitAmbient + challengeSpec oracleSig pairSend) where
   State := Nat
-  setup := pure 7
-  handler := ⟨fun
+  init := pure 7
+  impl := ⟨fun
     | .inl _ => do
       modify (· + 1)
       pure ()
@@ -525,10 +528,11 @@ def mixedChallenges : QueryImpl (challengeSpec oracleSig mixed) Id where
 /-- A runtime whose state appends the digit `tag + 1` for each ambient query, answering with the
 tag. -/
 abbrev digits (draw : QueryImpl (challengeSpec oracleSig mixed) Id) :
-    OracleRuntime []ₒ (ambient + challengeSpec oracleSig mixed) where
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+      (ambient + challengeSpec oracleSig mixed) where
   State := Nat
-  setup := pure 1
-  handler := ⟨fun
+  init := pure 1
+  impl := ⟨fun
     | .inl n => do modify (· * 10 + n + 1); pure n
     | .inr c => pure (draw c)⟩
 
@@ -893,8 +897,8 @@ example (guess : Bool) (secret : Nat) :
     (fun result => (result.output.1, result.state)) <$>
         (withFixtureRuntimeCoins bitRuntime).run
         (bitVerifier.runWithLog () falseData (liftFixtureProver (guessProver guess secret))) =
-      bitRuntime.setup >>= fun state =>
-        (withFixtureRuntimeCoins bitRuntime).handler.runState state
+      bitRuntime.init >>= fun state =>
+        (withFixtureRuntimeCoins bitRuntime).impl.runState state
           (bitVerifier.runWithCoins () falseData (liftFixtureProver (guessProver guess secret))) :=
   OracleVerifier.runtime_runWithLog_erase bitVerifier (withFixtureRuntimeCoins bitRuntime) ()
     falseData (liftFixtureProver (guessProver guess secret))

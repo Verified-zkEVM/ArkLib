@@ -167,7 +167,8 @@ def complete {S : Type} {s : Protocol} (stmt : S) (path : Path s) :
     OracleComp (keyedChallengeSpec S s) (PlainView s path) :=
   completeWith s path (keyByStatement stmt)
 
-/-- Partial completion returns a view exactly when every challenge in the view matches its draw. -/
+/-- Partial completion returns a given view exactly when each of its challenge entries has
+a defined draw with the same value. -/
 theorem completeWith_eq_some_iff (s : Protocol) (path : Path s)
     (draw : (q : ChallengeNode plainSig s) → Option (challengeSpec plainSig s q))
     (view : PlainView s path) :
@@ -214,7 +215,8 @@ theorem completeWith_eq_some_iff (s : Protocol) (path : Path s)
         rw [ih _ _ tail (fun e he => hits _ (List.mem_cons_of_mem _ (List.mem_map_of_mem he)))]
         rfl
 
-/-- Completion records each challenge answer at its keyed position in the final cache. -/
+/-- Every challenge answer in a supported completion result is stored in the final cache
+under the key for `stmt` and that challenge node. -/
 theorem complete_cache_hits {S : Type} {s : Protocol} [DecidableEq S]
     [DecidableEq (ChallengeNode plainSig s)] (stmt : S) (path : Path s)
     (so : QueryImpl (keyedChallengeSpec S s) ProbComp)
@@ -227,18 +229,19 @@ theorem complete_cache_hits {S : Type} {s : Protocol} [DecidableEq S]
   simpa only [keyByStatement, simulateQ_spec_query, QueryCache.toPartialImpl_apply] using
     (completeWith_eq_some_iff s path _ z.1).mp hp
 
-/-- Completion uses only the challenge oracle and preserves the world state. -/
+/-- Completing a path against the world and challenge oracles gives the view and final
+challenge state of a run against the challenge oracle alone. The world state stays fixed. -/
 theorem StatefulOracle.runStage_complete {ι S : Type} {s : Protocol}
-    {ambient : OracleSpec ι} (world : StatefulOracle ambient)
-    (challenges : StatefulOracle (keyedChallengeSpec S s))
+    {ambient : OracleSpec ι} (world : StatefulOracle unifSpec ambient)
+    (challenges : StatefulOracle unifSpec (keyedChallengeSpec S s))
     (stmt : S) (path : Path s)
     (state : world.State × challenges.State) :
-    ((world.prod challenges).runStage
+    (simulateQ (world.prod challenges).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run state =
       (fun z => (z.1, state.1, z.2)) <$>
         (simulateQ challenges.impl (complete stmt path)).run state.2 := by
   let oracle := world.prod challenges
-  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
+  let impl := oracle.withImports.impl
   change (simulateQ impl (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run
     state = _
   rw [QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun q =>
@@ -251,8 +254,8 @@ section Cache
 variable {S : Type} {s : Protocol} [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
   [∀ q, SampleableType (challengeSpec plainSig s q)]
 
-/-- If the challenge cache already contains the transcript's answers, completion returns that
-transcript and leaves every cache entry unchanged. -/
+/-- If the cache contains the transcript's challenge answers at the keys for `stmt`, completion
+returns the transcript as a view on its path and leaves the cache unchanged. -/
 theorem complete_cached (stmt : S) (tr : Transcript plainSig s)
     (cache : (keyedChallengeSpec S s).QueryCache)
     (hit : ∀ e ∈ tr.challengeEntries, cache (stmt, e.1) = some e.2) :
@@ -269,35 +272,34 @@ theorem complete_cached (stmt : S) (tr : Transcript plainSig s)
 and preserves the world state and challenge cache. -/
 theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
     {ι : Type} {ambient : OracleSpec ι} {Out : Transcript plainSig s → Type}
-    (world : StatefulOracle ambient) (stmt : S)
+    (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (state : world.State × (keyedChallengeSpec S s).QueryCache)
     {z : ((tr : Transcript plainSig s) × Out tr × Unit) ×
       (world.State × (keyedChallengeSpec S s).QueryCache)}
-    (hz : z ∈ support (((world.prod (.cached _)).runStage
+    (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (keyRunByStatement stmt (Interaction.TwoParty.Lens.run s
         (p.simulate QueryImpl.proverWithCoins)
         (sampler plainSig s QueryImpl.challengeWithCoins)))).run state)) :
-    ((world.prod (.cached _)).runStage
+    (simulateQ (world.prod (.cached _)).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete stmt z.1.1.path))).run z.2 =
       pure (toPlainView s z.1.1, z.2) := by
   have hit := cache_hits_of_mem_support_keyed_run world stmt p state hz
-  erw [world.runStage_complete (.cached _), complete_cached stmt z.1.1 z.2.2 hit,
+  erw [StatefulOracle.runStage_complete world (.cached _), complete_cached stmt z.1.1 z.2.2 hit,
     LawfulApplicative.map_pure]
-  rfl
 
-/-- In the keyed cached experiment, completing the prover's path before deciding preserves the
-outcome and final state. The function `pack` selects which parts of the outcome to retain. -/
+/-- Completing the prover's path from the statement-keyed cache before deciding gives the same
+`pack` result and final state as deciding from the prover's transcript. -/
 theorem Verifier.runStage_complete_then_decide
     {ι κ α : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
     {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier verifierSpec s S T) (world : StatefulOracle ambient) (stmt : S)
+    (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (state : world.State × (keyedChallengeSpec S s).QueryCache)
     (pack : ∀ tr, Out tr → PlainView s tr.path → Option (T tr.path) → α)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    ((world.prod (.cached _)).runStage (do
+    (simulateQ (world.prod (.cached _)).withImports.impl (do
       let ⟨tr, out, _⟩ ← keyRunByStatement stmt (Interaction.TwoParty.Lens.run s
         (p.simulate QueryImpl.proverWithCoins)
         (sampler plainSig s QueryImpl.challengeWithCoins))
@@ -305,17 +307,18 @@ theorem Verifier.runStage_complete_then_decide
       let verdict ← simulateQ QueryImpl.verifierWithCoins
         ((V.liftWorld embedding).decide stmt (Transcript.path tr) view).run
       pure (pack tr out view verdict))).run state =
-    ((world.prod (.cached _)).runStage
+    (simulateQ (world.prod (.cached _)).withImports.impl
       ((fun obs : Outcome plainSig s Out T =>
         pack obs.1 obs.2.1 (toPlainView s obs.1) obs.2.2) <$>
           keyRunByStatement stmt (V.runWithCoins stmt p embedding))).run state := by
   rw [Verifier.runWithCoins, keyRunByStatement_bind, _root_.map_bind]
-  erw [StatefulOracle.runStage_bind, StatefulOracle.runStage_bind]
+  erw [simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind]
   apply bind_congr_of_forall_mem_support
   rintro ⟨⟨tr, out, ⟨⟩⟩, afterProver⟩ hz
   dsimp only
-  erw [StatefulOracle.runStage_bind,
-    world.runStage_complete_of_mem_support_keyed_run stmt p state hz, LawfulMonad.pure_bind]
+  erw [simulateQ_bind, StateT.run_bind,
+    StatefulOracle.runStage_complete_of_mem_support_keyed_run world stmt p state hz,
+    LawfulMonad.pure_bind]
   erw [keyRunByStatement_bind, keyRunByStatement_verifierWithCoins]
   simp only [keyRunByStatement_pure, _root_.map_bind, LawfulApplicative.map_pure]
 

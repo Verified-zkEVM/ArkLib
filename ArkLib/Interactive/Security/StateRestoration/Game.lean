@@ -11,9 +11,6 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.FreshQuery
 /-!
 # The state-restoration experiment
 
-`StateRestoration/Plain.lean` defines the game for plain protocols. A bridge between that game
-and this fixed-round oracle game is future work.
-
 State restoration models what a prover can do once the challenges come from a hash function, as
 in the Fiat–Shamir transform. The prover can query the hash at any partial transcript. It can
 therefore rewind the verifier to an earlier round and try a new message. The papers' theorem is
@@ -673,8 +670,8 @@ variable {rounds : List Round} {I : Type} {S : Type} {A : I → Type}
   {T : Path (protocol rounds) → Type} {Oᵢ : ∀ i, OracleInterface (A i)}
   {outputs : Path (protocol rounds) → OracleBundle}
 
-/-- Running the scripted prover with the passive verifier, every challenge read from a transcript
-that carries the prover's messages, returns that transcript and the closed verdict on it. -/
+/-- Running `V` against the scripted prover, with every challenge read from a transcript that
+carries the prover's messages, returns that transcript and the closed verdict on it. -/
 theorem run_scriptedProver (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
     (stmt : S × (∀ i, A i)) (messages : Messages Salt rounds)
     (tr : Transcript oracleSig (protocol rounds)) (carried : MatchesMessages rounds messages tr) :
@@ -700,7 +697,7 @@ variable {rounds : List Round} {I S : Type} {A : I → Type}
   {T : Path (protocol rounds) → Type} {Oᵢ : ∀ i, OracleInterface (A i)}
   {outputs : Path (protocol rounds) → OracleBundle}
 
-/-- Every supported completion can be replayed by the actual parties with its recorded
+/-- Every supported completion can be replayed by `V` and the scripted prover with its recorded
 challenges, returning the completed transcript and its closed verdict. -/
 theorem run_scriptedProver_of_mem_support
     (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
@@ -729,7 +726,9 @@ theorem closedVerificationGame_eval_run
   rw [closedVerificationGame_eval]
   exact run_scriptedProver V _ _ _ (completedPath_matchesMessages rounds _ _ table)
 
-/-- The plain game's transcript and decision are those of the same run. -/
+/-- Against every answer table, running `V` against the scripted prover of the adversary's
+selection, with every challenge read from the game's completed transcript, returns the
+transcript and the verdict of `verificationGame`. -/
 theorem verificationGame_eval_run
     (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
     (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)

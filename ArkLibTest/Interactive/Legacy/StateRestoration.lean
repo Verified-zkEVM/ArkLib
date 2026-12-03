@@ -14,7 +14,7 @@ namespace Interactive.Legacy.Tests
 open OracleComp OracleSpec ProtocolSpec PFunctor.FreeM
 open scoped ENNReal
 
-/-- A proof with a single Boolean challenge after the salt. -/
+/-- A one-round protocol in which the verifier sends a Boolean challenge. -/
 abbrev srExample : ProtocolSpec 1 := ⟨!v[.V_to_P], !v[Bool]⟩
 
 private instance : ∀ i, Fintype (srExample.Message i) := fun i => by
@@ -118,7 +118,8 @@ private def decoder (_ : Unit) : Extractor.OutputDecoder
   witness _ _ _ := some ()
   convert _ _ := id
 
-/-- A single legacy extractor also supplies the uniform SR premise of the Fiat–Shamir theorem. -/
+/-- One legacy extractor with a bound at every budget gives Fiat–Shamir knowledge soundness
+with the same error function. -/
 example (rel : Set (Unit × Unit)) (error : ℕ → ENNReal)
     (h : ∃ E : IP.SRExtractor Unit Unit srExample (Salt := Unit),
       ∀ Q (P : IP.SRProver Unit srExample (Salt := Unit)),

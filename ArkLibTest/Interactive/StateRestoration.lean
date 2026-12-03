@@ -71,7 +71,7 @@ run_cmd do
   unless witness == some false do
     throwError "the deterministic extractor should see the prover's nonempty log"
 
-/-- Changing the first message lets the prover try distinct keys at the first challenge. -/
+/-- A Boolean prover message selects a branch with two Boolean challenges. -/
 private def branching : Protocol := .message Bool fun _ => twoChallenges
 
 private def firstAfter (msg : Bool) : ChallengeNode plainSig branching :=
@@ -110,9 +110,9 @@ private def branchVerifier : Verifier emptySpec branching Unit (fun _ => Bool) w
 
 -- The two keys give independent draws. Completion reuses the answer at the selected key.
 run_cmd do
-  let world : StatefulOracle emptySpec := .ofStateless ⟨fun q => nomatch q⟩
+  let world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
   let pairs := (fun obs => (obs.verdict, obs.proverOut)) <$>
-    experiment (world.prod (.cached _)) (srGame branchVerifier choosePath)
+    (world.prod (.cached _)).experiment (srGame branchVerifier choosePath)
   let distribution := simulateQ FinRatPMF.finRatImpl pairs
   unless distribution.prob (some true, true) == 3 / 4 &&
       distribution.prob (some false, false) == 1 / 4 do
