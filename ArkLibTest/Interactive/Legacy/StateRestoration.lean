@@ -84,8 +84,8 @@ private def verifier : IP.Verifier Unit srExample :=
 private noncomputable abbrev legacyTable :=
   OracleReduction.sampleFiatShamirChallengeTable (Unit × Unit) srExample
 
-private theorem legacyUniform : HasUniformTableLaw legacyTable :=
-  hasUniformTableLaw_selectElem OracleReduction.sampleableTypeFSChallengeOracle
+private theorem legacyUniform : SamplesRandomFunction legacyTable :=
+  samplesRandomFunction_selectElem OracleReduction.sampleableTypeFSChallengeOracle
 
 private theorem legacySoundness : _root_.Verifier.StateRestoration.soundnessQueryBounded
     legacyTable IP.emptyImpl ∅ {true} verifier
@@ -259,7 +259,7 @@ private theorem natLegacySoundness : _root_.Verifier.StateRestoration.soundnessQ
 example : (embedSaltedVerifier Unit natVerifier).srSoundness srEmptyWorld
     (srCounts Unit Unit natResponseSpec) (legacyLang ∅) ((legacyLang {true}).const _) 1 0 :=
   srSoundness_of_legacy natInitializer
-    (hasUniformTableLaw_map natTableEquiv) natVerifier ∅ {true} 1 0
+    (samplesRandomFunction_map natTableEquiv) natVerifier ∅ {true} 1 0
     natLegacySoundness
 
 end Interactive.Legacy.Tests

@@ -67,7 +67,7 @@ def stepMessage {p : Path stepProtocol} (v : View stepProtocol p) : ℕ := v.val
 def stepAccepts (B : OracleBundle) : OracleVerifier.Accepts (stepVerifier B) where
   out _ _ v _ := stepMessage v
   outQ _ _ v := pure (stepMessage v)
-  law _ _ _ _ := rfl
+  simulateQ_outQ _ _ _ _ := rfl
   accepted stmt p v data t h := by
     simp only [OracleVerifier.decideWith, stepVerifier, OptionT.run_mk, simulateQ_pure] at h
     split at h
@@ -179,7 +179,7 @@ compute. -/
 def lookupAccepts (S : Type) : OracleVerifier.Accepts (lookupVerifier S) where
   out _ _ v data := data.1 ⟨⟩ (lookupIndex v)
   outQ _ p v := liftM ((pathBundle cells lookupProtocol p).spec.query (.inl ⟨⟨⟩, lookupIndex v⟩))
-  law _ _ _ _ := rfl
+  simulateQ_outQ _ _ _ _ := rfl
   accepted _ _ _ _ t h := by
     simp only [OracleVerifier.decideWith, lookupVerifier, OptionT.run_mk] at h
     exact Option.some.inj (eq_of_mem_support_pure _ h)
@@ -279,7 +279,7 @@ def evenVerifier : OracleVerifier coin zero ℕ (fun _ => ℕ) noOracles (fun _ 
 def evenAccepts : OracleVerifier.Accepts evenVerifier where
   out stmt _ _ _ := stmt + 2
   outQ stmt _ _ := pure (stmt + 2)
-  law _ _ _ _ := rfl
+  simulateQ_outQ _ _ _ _ := rfl
   accepted stmt p v data t h := by
     simp only [OracleVerifier.decideWith, evenVerifier, OptionT.run_mk, simulateQ_pure] at h
     split at h

@@ -231,7 +231,7 @@ theorem restored_bad_trace
   rw [heval] at bad
   obtain ⟨hadm, hvalid, hfail⟩ := bad
   obtain ⟨key, hkey, hb⟩ := exists_badChallenge_of_extraction_failure F z messages table
-    (readOut z _ w) hvalid (fun holds => hfail (F.root z hadm _ holds))
+    (readOut z _ w) hvalid (fun holds => hfail (F.emptyTranscript z hadm _ holds))
   have hb := BadChallengeOnCompletion.mem_badChallenge F z messages table (readOut z _ w)
     key hkey hb
   have hz := completionKeys_input rounds z messages key hkey
@@ -303,7 +303,7 @@ theorem stateRestoration_knowledge_soundness [DecidableEq (Key (S × (∀ i, A i
       relIn validOutput)
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
-    (outputLaw : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
+    (fullTranscript : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
       validOutput stmt tr (readOut stmt tr w))
     (error : ENNReal)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds error))
@@ -321,7 +321,7 @@ theorem stateRestoration_knowledge_soundness [DecidableEq (Key (S × (∀ i, A i
   refine le_trans (prEvent_mono _ _ _ ?_)
     (restoredExecution_knowledge_soundness F error bounded readOut adversary Q queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨t, ht, hrel⟩, hfail⟩
-  exact ⟨hadm, outputLaw stmt tr t w ht hrel, hfail⟩
+  exact ⟨hadm, fullTranscript stmt tr t w ht hrel, hfail⟩
 
 /-- State-restoration knowledge soundness with the accepted statement's output oracle data. The
 output relation reads the closed claim: the accepted statement together with the data of its
@@ -337,7 +337,7 @@ theorem stateRestoration_oracle_knowledge_soundness
       relIn validOutput)
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
-    (outputLaw : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
+    (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
       relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
     (error : ENNReal)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds error))
@@ -356,7 +356,7 @@ theorem stateRestoration_oracle_knowledge_soundness
   refine le_trans (prEvent_mono _ _ _ ?_)
     (restoredExecution_knowledge_soundness F error bounded readOut adversary Q queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨claim, hc, hrel⟩, hfail⟩
-  exact ⟨hadm, outputLaw stmt tr claim w hc hrel, hfail⟩
+  exact ⟨hadm, fullTranscript stmt tr claim w hc hrel, hfail⟩
 
 /-- State-restoration knowledge soundness averaged over the adversary's private coins, which may
 fail. Every fixed-coin adversary has the same query bound `Q` and may adapt to all oracle answers.
@@ -371,7 +371,7 @@ theorem stateRestoration_knowledge_soundness_privateCoins
       relIn validOutput)
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
-    (outputLaw : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
+    (fullTranscript : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
       validOutput stmt tr (readOut stmt tr w))
     (error : ENNReal)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds error))
@@ -389,7 +389,7 @@ theorem stateRestoration_knowledge_soundness_privateCoins
   apply prEvent_bind_le_of_forall_le
   intro c
   rw [OptionT.prEvent_lift]
-  exact stateRestoration_knowledge_soundness V relOut F readOut outputLaw error bounded
+  exact stateRestoration_knowledge_soundness V relOut F readOut fullTranscript error bounded
     (adversary c) Q (queryBound c)
 
 /-- The private-coins form of `stateRestoration_oracle_knowledge_soundness`. Coin failure
@@ -404,7 +404,7 @@ theorem stateRestoration_oracle_knowledge_soundness_privateCoins
       relIn validOutput)
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
-    (outputLaw : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
+    (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
       relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
     (error : ENNReal)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds error))
@@ -423,7 +423,7 @@ theorem stateRestoration_oracle_knowledge_soundness_privateCoins
   apply prEvent_bind_le_of_forall_le
   intro c
   rw [OptionT.prEvent_lift]
-  exact stateRestoration_oracle_knowledge_soundness V relOut F readOut outputLaw error
+  exact stateRestoration_oracle_knowledge_soundness V relOut F readOut fullTranscript error
     bounded (adversary c) Q (queryBound c)
 
 end Games

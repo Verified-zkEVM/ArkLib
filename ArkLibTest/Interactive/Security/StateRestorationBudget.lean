@@ -252,8 +252,8 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
           | root => exact w
           | down _ tail => cases tail
   extractLeaf _ _ _ w := w
-  root _ _ _ h := h
-  send sp _ _ h _ _ hw := by
+  emptyTranscript _ _ _ h := h
+  proverMove sp _ _ h _ _ hw := by
     cases sp with
     | root => exact hw.elim
     | down _ tail =>
@@ -266,7 +266,7 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
           cases tail with
           | root => cases h
           | down _ tail => cases tail
-  leaf sp history _ _ hvalid := by
+  fullTranscript sp history _ _ hvalid := by
     cases sp with
     | down _ tail =>
       cases tail with
@@ -291,7 +291,8 @@ abbrev lateMoves (m₁ c₁ m₂ : Fin 8) :
   ⟨⟨m₁, rfl⟩, ⟨⟨c₁, rfl⟩, ⟨⟨m₂, rfl⟩, ⟨⟩⟩⟩⟩
 
 -- Row 1 (StateRestorationBudget L91, preserving).
-/-- The send law at both messages, the only prover moves. No witness is known after the first
+/-- The prover-move condition at both messages, the only prover moves. No witness is known after
+the first
 message; at the second message the state after the message implies the state before it on the
 extracted witness. -/
 theorem preserving :
@@ -376,19 +377,20 @@ theorem bounded : knowledge.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps
           exact sixteenth
         | down _ tail => cases tail
 
--- Row 3 (StateRestorationBudget L176, inputLaw).
-/-- The root state is the input relation. -/
-theorem inputLaw (z : Stmt) (w : Nat) : knowledge.toFun z (.root _) ⟨⟩ w ↔ Rin z w := Iff.rfl
+-- Row 3 (StateRestorationBudget L176, emptyTranscript_iff).
+/-- The empty-transcript condition identifies the state with the input relation. -/
+theorem emptyTranscript_iff (z : Stmt) (w : Nat) : knowledge.toFun z (.root _) ⟨⟩ w ↔ Rin z w :=
+    Iff.rfl
 
 /-- The oracle output relation: the witness is at most the output oracle's data. -/
 def oracleRout (_ : Stmt) (_ : Transcript oracleRoles (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat) : Prop :=
   w ≤ (claim.2 ⟨⟩).val
 
--- Row 5 (StateRestorationBudget L198, outputLaw).
+-- Row 5 (StateRestorationBudget L198, fullTranscript_iff).
 /-- On every transcript, the leaf state on the leaf witness is an accepted closed claim
 related to the witness. -/
-theorem outputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
+theorem fullTranscript_iff (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔
       ∃ claim, closedVerdict verifier z tr = some claim ∧ oracleRout z tr claim w := by
@@ -403,11 +405,11 @@ theorem outputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w 
   · simp [accepted]
 
 /-- An accepted closed claim related to the witness is a valid output. -/
-theorem closedOutputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict verifier z tr = some claim)
     (related : oracleRout z tr claim w) : valid z tr w := by
-  have known := (outputLaw z tr w).mpr ⟨claim, accepted, related⟩
+  have known := (fullTranscript_iff z tr w).mpr ⟨claim, accepted, related⟩
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
   exact known
 
@@ -442,7 +444,8 @@ theorem actual_nonuniform_game_bound :
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 7 / 16 := by
   have general := stateRestoration_oracle_knowledge_soundness_nonuniform verifier oracleRout
-    knowledge (fun _ _ w => w) closedOutputLaw errors bounded adversary 2 queryBound
+    knowledge (fun _ _ w => w) fullTranscript_of_closedAccepted errors bounded adversary 2
+      queryBound
   rwa [budget_value] at general
 
 /-- A private coin chooses between the two-query adversary and a selection with no queries. -/
@@ -466,7 +469,8 @@ example (coins : OptionT ProbComp Bool) :
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 7 / 16 := by
   have general := stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins verifier
-    oracleRout knowledge (fun _ _ w => w) closedOutputLaw errors bounded coins coinAdversary 2
+    oracleRout knowledge (fun _ _ w => w) fullTranscript_of_closedAccepted errors bounded coins
+      coinAdversary 2
     coinAdversary_queryBound
   rwa [budget_value] at general
 
@@ -698,7 +702,8 @@ example :
       (∀ w, (measured.stages.programAlong z tr).program.run w = measured.extractAlong z tr w) ∧
       (measured.stages.programAlong z tr).program.CostAtMost 2 :=
   MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform verifier
-    oracleRout measured (fun _ _ w => w) closedOutputLaw errors bounded (fun _ => 0) (fun _ => 1)
+    oracleRout measured (fun _ _ w => w) fullTranscript_of_closedAccepted errors bounded
+      (fun _ => 0) (fun _ => 1)
     (fun _ => 0) (fun _ => 0) (fun z _ => stages_protocolBudgetAtMost z) adversary 2 queryBound
 
 -- Row 32 (StateRestorationBudget L502): the same state function has the closed-game bound `7/16`
@@ -746,7 +751,8 @@ theorem converted_game_bound :
       (convertedProgram z tr).program.CostAtMost 3 := by
   have h := measured.stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
     verifier shiftedRout (fun _ _ w => w + 1) (fun _ _ => plusOne)
-    (fun z tr claim w => closedOutputLaw z tr claim (w + 1)) errors bounded (fun _ => 1)
+    (fun z tr claim w => fullTranscript_of_closedAccepted z tr claim (w + 1)) errors bounded
+      (fun _ => 1)
     (fun _ => 0) (fun _ => 1) (fun _ => 0) (fun _ => 0) (fun _ _ _ => le_rfl)
     (fun z _ => stages_protocolBudgetAtMost z) adversary 2 queryBound
   rw [budget_value] at h
@@ -868,7 +874,8 @@ def relation (b : Bool) (_ : Stmt) (_ : Transcript oracleRoles (protocol rounds)
   w ≤ (claim.2 ⟨⟩).val
 
 /-- The selected suffix has exactly the leaf-state equivalence of the frozen game. -/
-theorem outputLaw (b : Bool) (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
+theorem fullTranscript_iff (b : Bool) (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+    (w : Nat) :
     valid z tr w ↔ ∃ claim, closedVerdict (suffixVerifier b) z tr = some claim ∧
       relation b z tr claim w := by
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
@@ -884,12 +891,12 @@ theorem outputLaw (b : Bool) (z : Stmt) (tr : Transcript oracleRoles (protocol r
   · simp [accepted]
 
 /-- The accepted selected claim supplies the leaf state used in the error theorem. -/
-theorem closedOutputLaw (b : Bool) (z : Stmt)
+theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
     (tr : Transcript oracleRoles (protocol rounds))
     (claim : SelectedValue b × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict (suffixVerifier b) z tr = some claim)
     (related : relation b z tr claim w) : valid z tr w :=
-  (outputLaw b z tr w).mpr ⟨claim, accepted, related⟩
+  (fullTranscript_iff b z tr w).mpr ⟨claim, accepted, related⟩
 
 /-- Restore the original adversary and evaluate the full dependent verifier after the selector. -/
 def game (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
@@ -905,7 +912,8 @@ theorem actual_nonuniform_game_bound (b : Bool) :
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 7 / 16 := by
   have h := StateRestoration.stateRestoration_oracle_knowledge_soundness_nonuniform
-    (suffixVerifier b) (relation b) knowledge (fun _ _ w => w) (closedOutputLaw b)
+    (suffixVerifier b) (relation b) knowledge (fun _ _ w => w)
+      (fullTranscript_of_selectedClosedAccepted b)
     errors bounded adversary 2 queryBound
   erw [closedVerificationGame_eq, liftCompRight, liftComp_map,
     StatefulOracle.experiment_map, prEvent_map] at h
@@ -1015,8 +1023,9 @@ theorem measured_game_bound (b : Bool) :
       (∀ w, (measured.stages.programAlong z tr).program.run w = measured.extractAlong z tr w) ∧
       (measured.stages.programAlong z tr).program.CostAtMost 2 := by
   have h := MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform
-    (suffixVerifier b) (relation b) measured (fun _ _ w => w) (closedOutputLaw b)
-    errors bounded (fun _ => 0) (fun _ => 1) (fun _ => 0) (fun _ => 0)
+    (suffixVerifier b) (relation b) measured (fun _ _ w => w)
+    (fullTranscript_of_selectedClosedAccepted b) errors bounded
+    (fun _ => 0) (fun _ => 1) (fun _ => 0) (fun _ => 0)
     (fun z _ => stages_protocolBudgetAtMost z) adversary 2 queryBound
   constructor
   · have hp := h.1
@@ -1069,7 +1078,7 @@ open Interactive.MeasuredKnowledgeStateFunction in
 run_cmd do
   for decl in [``KnowledgeStateFunction.MeasuredStages.programAlong_budget_le_protocol_zero,
       ``Interactive.StateRestorationBudgetTests.PublicSelection.observation,
-      ``Interactive.StateRestorationBudgetTests.PublicSelection.outputLaw,
+      ``Interactive.StateRestorationBudgetTests.PublicSelection.fullTranscript_iff,
       ``Interactive.StateRestorationBudgetTests.PublicSelection.actual_nonuniform_game_bound,
       ``Interactive.StateRestorationBudgetTests.PublicSelection.run_selectedProver,
       ``Interactive.StateRestorationBudgetTests.PublicSelection.game_eval_run,

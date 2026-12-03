@@ -238,7 +238,7 @@ theorem state_or_badChallengeFrom (stmt : S) : {t : FreeM P Unit} →
     validOutput stmt (PartialTranscriptAt.completeWith l sp history tr) w →
     F.toFun stmt sp history (F.extractFrom stmt sp history tr w) ∨
       F.BadChallengeFrom stmt sp history tr w
-  | .pure _, sp, history, _, w, hv => Or.inl (F.leaf sp history stmt w hv)
+  | .pure _, sp, history, _, w, hv => Or.inl (F.fullTranscript sp history stmt w hv)
   | .liftBind a _, sp, history, ⟨x, tr⟩, w, hv => by
     classical
     obtain good | bad := state_or_badChallengeFrom stmt _
@@ -246,7 +246,7 @@ theorem state_or_badChallengeFrom (stmt : S) : {t : FreeM P Unit} →
     · by_cases before : F.toFun stmt sp history (F.extractFrom stmt sp history ⟨x, tr⟩ w)
       · exact Or.inl before
       · cases ho : owner l a with
-        | sender => exact Or.inl (F.send sp history stmt ho x _ good)
+        | sender => exact Or.inl (F.proverMove sp history stmt ho x _ good)
         | receiver => exact Or.inr (Or.inl ⟨ho, before, good⟩)
     · exact Or.inr (Or.inr bad)
 
@@ -276,7 +276,7 @@ theorem extraction_failure_implies_badChallengeAlong (stmt : S) (tr : Transcript
     (w : W stmt tr) (hadm : admissible stmt) (hv : validOutput stmt tr w)
     (hf : ¬ relIn stmt (F.extractAlong stmt tr w)) : F.BadChallengeAlong stmt tr w :=
   F.extraction_failure_implies_badChallengeAlong_of_root stmt tr w hv
-    (fun good => hf (F.root stmt hadm _ good))
+    (fun good => hf (F.emptyTranscript stmt hadm _ good))
 
 /-! ### Local errors -/
 
@@ -320,9 +320,9 @@ def child {a : P.A} {next : P.B a → FreeM P Unit} {S : Type} {Win : S → Type
   extractRoot _ w := w
   extractStep stmt {_ _} sp history := F.extractStep stmt (.down _ sp) ⟨⟨x, rfl⟩, history⟩
   extractLeaf stmt sp history := F.extractLeaf stmt (.down _ sp) ⟨⟨x, rfl⟩, history⟩
-  root _ h := h.elim
-  send sp history := F.send (.down _ sp) ⟨⟨x, rfl⟩, history⟩
-  leaf sp history := F.leaf (.down _ sp) ⟨⟨x, rfl⟩, history⟩
+  emptyTranscript _ h := h.elim
+  proverMove sp history := F.proverMove (.down _ sp) ⟨⟨x, rfl⟩, history⟩
+  fullTranscript sp history := F.fullTranscript (.down _ sp) ⟨⟨x, rfl⟩, history⟩
 
 /-- Backward extraction below a first move is the extraction of the restricted state function.
 The output witness is transported to the completed transcript of either side. -/

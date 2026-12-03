@@ -38,11 +38,12 @@ A valid output therefore yields a valid input witness unless some challenge was 
   * `extractStep` is the extractor `E`, from a witness after one move to a witness before it.
     `extractLeaf` maps an output witness to a leaf witness, and `extractRoot` maps a root witness
     to an input witness.
-  * `root` is the "only if" half of condition 1, for admissible inputs: a true root state
+  * `emptyTranscript` is the "only if" half of condition 1, for admissible inputs: a true root state
     extracts a valid input witness.
-  * `send` is condition 2, read forwards: a true state after a prover move is true before it,
+  * `proverMove` is condition 2, read forwards: a true state after a prover move is true before it,
     at the witness that `extractStep` gives.
-  * `leaf` is the "if" half of condition 3, through `extractLeaf`: a valid output witness `w`
+  * `fullTranscript` is the "if" half of condition 3, through `extractLeaf`: a valid output witness
+    `w`
     makes the leaf state true at `extractLeaf w`. The output witness and the leaf witness may
     have different types. The state is applied to `extractLeaf w`, not to `w`.
 * **`rbrKnowledgeSoundness`** asks for one such function with the bound of Definition 4.2 at
@@ -71,7 +72,8 @@ needs every draw to be a fresh uniform sample. No definition here assumes that.
 ## Differences from the papers
 
 * **Endpoints.** The papers state conditions 1 and 3 as equivalences on one witness type. Here
-  `root` and `leaf` are the single directions that extraction uses, and they pass through the
+  `emptyTranscript` and `fullTranscript` are the single directions that extraction uses, and they
+  pass through the
   maps `extractRoot` and `extractLeaf` between separate witness types.
 * **The proximity bound.** The definition has no `δ`. A family of relations indexed by `δ` gives
   one instance per `δ`, and each instance chooses its own state function. This gives a family
@@ -122,7 +124,8 @@ variable {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
 transcript, with maps that carry witnesses backwards from the leaf to the root.
 
 Each witness type may depend on the input statement and on the history so far, oracle messages
-included. The output witness type `W stmt tr` may depend on the complete transcript. The `root`
+included. The output witness type `W stmt tr` may depend on the complete transcript. The
+`emptyTranscript`
 obligation applies only to admissible inputs. -/
 structure KnowledgeStateFunction (s : FreeM P Unit) (S : Type)
     (W : S → Transcript l s → Type) (Win : S → Type) (admissible : S → Prop)
@@ -143,17 +146,17 @@ structure KnowledgeStateFunction (s : FreeM P Unit) (S : Type)
   /-- A leaf witness from an output witness. -/
   extractLeaf : ∀ (stmt : S) (sp : Cursor.Spine s (.pure ⟨⟩)) (history : PartialTranscriptAt l sp),
     W stmt (PartialTranscriptAt.complete l sp history) → Witness stmt sp history
-  /-- A true root state extracts a valid input witness. -/
-  root : ∀ stmt, admissible stmt → ∀ wit,
+  /-- Empty-transcript condition. A true state extracts a valid input witness. -/
+  emptyTranscript : ∀ stmt, admissible stmt → ∀ wit,
     toFun stmt (.root s) ⟨⟩ wit → relIn stmt (extractRoot stmt wit)
   /-- A true state after a prover move is true before it at the extracted witness. -/
-  send : ∀ {a next} (sp : Cursor.Spine s (.liftBind a next)) history stmt,
+  proverMove : ∀ {a next} (sp : Cursor.Spine s (.liftBind a next)) history stmt,
     owner l a = .sender → ∀ x wit,
       toFun stmt (sp.comp (.down (l.toFunB a x) (.root _)))
         (PartialTranscriptAt.snoc l sp history x) wit →
       toFun stmt sp history (extractStep stmt sp history x wit)
-  /-- A valid output witness gives a true state at the leaf. -/
-  leaf : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) history stmt wit,
+  /-- Full-transcript condition. A valid output witness gives a true state. -/
+  fullTranscript : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) history stmt wit,
     validOutput stmt (PartialTranscriptAt.complete l sp history) wit →
       toFun stmt sp history (extractLeaf stmt sp history wit)
 

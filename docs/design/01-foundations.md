@@ -170,7 +170,7 @@ Implemented: VCVio's `StatefulOracle` and `StatefulOracle.RunResult`
 (`VCVio.OracleComp.StatefulOracle.Basic`) pair the output, final state and ordered surface query
 log; `StatefulOracle.resume` continues from the final state and appends the log. A persistent runtime executes the interaction core's logged run directly as
 `runtime.run (V.runWithLog stmt data prover)`. `simulateQ_toLog_runWithQueriesByMove` in
-`ArkLib/Interactive/Oracle/QueriesByMoveLaws.lean` proves that interpreting the run's queries
+`ArkLib/Interactive/Oracle/QueriesByMoveLemmas.lean` proves that interpreting the run's queries
 by move commutes with forgetting them to the full query logs, for every interpreter, stateful
 runtimes included. The deleted old layer had separate runtime and phased runners.
 

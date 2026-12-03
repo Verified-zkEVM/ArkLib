@@ -250,7 +250,7 @@ theorem stateRestoration_knowledge_soundness_nonuniform
       relIn validOutput)
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
-    (outputLaw : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
+    (fullTranscript : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
       validOutput stmt tr (readOut stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
@@ -269,7 +269,7 @@ theorem stateRestoration_knowledge_soundness_nonuniform
     (restoredExecution_knowledge_soundness_nonuniform F errors bounded readOut adversary Q
       queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨t, ht, hrel⟩, hfail⟩
-  exact ⟨hadm, outputLaw stmt tr t w ht hrel, hfail⟩
+  exact ⟨hadm, fullTranscript stmt tr t w ht hrel, hfail⟩
 
 /-- State-restoration knowledge soundness of `V` with output oracle data and per-round errors,
 in the closed verification game. Take any adversary with at most `Q` queries. The probability that
@@ -285,7 +285,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
       relIn validOutput)
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
-    (outputLaw : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
+    (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
       relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
@@ -305,7 +305,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     (restoredExecution_knowledge_soundness_nonuniform F errors bounded readOut adversary Q
       queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨claim, hc, hrel⟩, hfail⟩
-  exact ⟨hadm, outputLaw stmt tr claim w hc hrel, hfail⟩
+  exact ⟨hadm, fullTranscript stmt tr claim w hc hrel, hfail⟩
 
 /-- State-restoration knowledge soundness with per-round errors, averaged over the adversary's
 private coins. The coin sampler may fail; failed coins contribute missing mass. Every fixed-coin
@@ -320,7 +320,7 @@ theorem stateRestoration_knowledge_soundness_nonuniform_privateCoins
       (S × (∀ i, A i)) Wout Win admissible relIn validOutput)
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
-    (outputLaw : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
+    (fullTranscript : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
       validOutput stmt tr (readOut stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
@@ -338,7 +338,7 @@ theorem stateRestoration_knowledge_soundness_nonuniform_privateCoins
   apply prEvent_bind_le_of_forall_le
   intro c
   rw [OptionT.prEvent_lift]
-  exact stateRestoration_knowledge_soundness_nonuniform V relOut F readOut outputLaw errors
+  exact stateRestoration_knowledge_soundness_nonuniform V relOut F readOut fullTranscript errors
     bounded (adversary c) Q (queryBound c)
 
 /-- The private-coins form of `stateRestoration_oracle_knowledge_soundness_nonuniform`. The coin
@@ -352,7 +352,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins
       (S × (∀ i, A i)) Wout Win admissible relIn validOutput)
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
-    (outputLaw : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
+    (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
       relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
@@ -371,7 +371,8 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins
   apply prEvent_bind_le_of_forall_le
   intro c
   rw [OptionT.prEvent_lift]
-  exact stateRestoration_oracle_knowledge_soundness_nonuniform V relOut F readOut outputLaw errors
+  exact stateRestoration_oracle_knowledge_soundness_nonuniform V relOut F readOut fullTranscript
+    errors
     bounded (adversary c) Q (queryBound c)
 
 end Games
@@ -540,7 +541,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
       Win admissible relIn validOutput)
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
-    (outputLaw : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
+    (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
       relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : M.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
@@ -562,7 +563,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
       (M.stages.programAlong z tr).program.CostAtMost
         (leafBound z + rounds.length • (messageBound z + challengeBound z) + rootBound z) :=
   ⟨StateRestoration.stateRestoration_oracle_knowledge_soundness_nonuniform V relOut
-      M.toKnowledgeStateFunction readOut outputLaw errors bounded adversary Q queryBound,
+      M.toKnowledgeStateFunction readOut fullTranscript errors bounded adversary Q queryBound,
     fun z hz tr => ⟨M.stages.run_programAlong z tr,
       KnowledgeStateFunction.MeasuredStages.programAlong_costAtMost_protocol M.stages
         (budget z hz) tr⟩⟩
@@ -585,7 +586,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
     (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
       Wout stmt tr)
     (readOutProgram : ∀ stmt tr, BudgetedProgram (readOut stmt tr) (Kind → ℕ))
-    (outputLaw : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
+    (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
       relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : M.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
@@ -609,12 +610,13 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
       (M.extractionProgram readOutProgram z tr).program.CostAtMost
         (readOutBound z +
           (leafBound z + rounds.length • (messageBound z + challengeBound z) + rootBound z)) := by
-  obtain ⟨bound, laws⟩ := stateRestoration_oracle_knowledge_soundness_nonuniform V relOut M
-    readOut outputLaw errors bounded rootBound messageBound challengeBound leafBound budget
+  obtain ⟨bound, extractionBounds⟩ := stateRestoration_oracle_knowledge_soundness_nonuniform V
+    relOut M
+    readOut fullTranscript errors bounded rootBound messageBound challengeBound leafBound budget
     adversary Q queryBound
   refine ⟨?_, fun z hz tr => ⟨run_extractionProgram M readOutProgram z tr, ?_⟩⟩
   · simpa only [run_extractionProgram] using bound
-  · exact MeasuredProgram.CostAtMost.comp (laws z hz tr).2
+  · exact MeasuredProgram.CostAtMost.comp (extractionBounds z hz tr).2
       ((readOutProgram z tr).costAtMost.mono (readOutBudget z hz tr))
 
 end Interactive.MeasuredKnowledgeStateFunction

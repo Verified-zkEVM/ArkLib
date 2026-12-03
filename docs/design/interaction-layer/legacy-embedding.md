@@ -344,11 +344,11 @@ because `classicalStraightLine_marginal` gives marginal preservation for every e
 `embedVerifier_rbrSoundness`, `embedVerifier_rbrKnowledgeSoundness`, `rbrSoundness_iff`,
 `rbrKnowledgeSoundness_iff`, their oracle forms and the `Layout` transfers assume an all-state
 terminal certificate (`StateTerminalCertificate`, `KnowledgeTerminalCertificate`). The terminal
-obligation of an interaction-layer state function, `leaf`, refutes `validAcceptance`. That
+obligation of an interaction-layer state function, `fullTranscript`, refutes `validAcceptance`. That
 predicate holds when the verifier can accept *from some ambient state*. The legacy terminal
 obligation, `toFun_full`, bounds the acceptance probability from a fresh state drawn by `init`.
 A legacy state function therefore says nothing about states that `init` cannot produce, and the
-leaf obligation needs them covered. The certificate is the legacy terminal field restated for
+full-transcript condition needs them covered. The certificate is the legacy terminal field restated for
 every ambient state; the core terminal obligation is unchanged.
 
 The certificate holds when `init` can produce every ambient state (`of_support_init`), when the

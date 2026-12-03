@@ -103,7 +103,7 @@ and the composite accepts and returns the zero oracle.
 ## 10. Root obligations of state functions are guarded by the input promise
 
 Record D7 sketches `toFun_root : ∀ stmt, toFun stmt root ⟨⟩ → stmt ∈ langIn` with no promise.
-In the code both `StateFunction.root` and `KnowledgeStateFunction.root` assume
+In the code both `StateFunction.emptyTranscript` and `KnowledgeStateFunction.emptyTranscript` assume
 `admissible stmt`, and `KnowledgeStateFunction` takes the promise as a parameter. The error
 obligations already quantify only over admissible inputs, and terminal knowledge soundness is also
 promise-restricted. Without the guard, a zero-round protocol with promise `b = true` and
@@ -431,7 +431,7 @@ entries; excluded by P1 for the intermediate verifier actions that P1 excludes.*
 `TwoParty.Lens.run` remains the only recursive executor. `OracleVerifier.executeWith` runs the
 interaction, the final decision and the output closing in sequence. The ordinary runner, the
 queries by move and the ambient queries by move all specialize it, and the ordinary runner's
-universes stay as wide as before. `Oracle/QueriesByMoveLaws.lean` supplies the erasure and
+universes stay as wide as before. `Oracle/QueriesByMoveLemmas.lean` supplies the erasure and
 interpreter laws. Each executed participant action records an entry (`QueriesAt`): the actual
 earlier moves (the partial transcript, `PartialTranscript` in `Interactive/Transcript.lean`), the querier
 and the ordered query/answer log. The querier comes from the participant action that the entry
@@ -980,7 +980,7 @@ The parent's `Execution.verifier_outputMap` only stated equality to `fst`; this 
 The Sumcheck `Routing` test already uses identity restrictions and projection handlers throughout
 its export map. `OracleVerifier.runWithLog` and `runWithAmbientLog` use the same identity
 restrictions as the queries-by-move runners. They log directly through `executeWith`.
-`Oracle/QueriesByMoveLaws` proves agreement after erasing the move boundaries.
+`Oracle/QueriesByMoveLemmas` proves agreement after erasing the move boundaries.
 
 **Transparency.** The Core layers and their tests carry no local transparency overrides.
 Imported replication and transcript path definitions retain their definition-site transparency;

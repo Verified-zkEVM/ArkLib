@@ -77,9 +77,9 @@ def natState (s : Protocol) (step : ∀ {a next}, Cursor.Spine s (.liftBind a ne
   extractRoot _ w := w
   extractStep _ {_ _} sp _ _ w := step sp w
   extractLeaf _ _ _ w := w
-  root _ _ _ _ := trivial
-  send _ _ _ _ _ _ _ := trivial
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ _ _ _ := trivial
+  proverMove _ _ _ _ _ _ _ := trivial
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- Adds one unless skipped. -/
 def countMap : Bool → Nat → Nat
@@ -283,9 +283,9 @@ def endpointState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) 
   extractRoot _ w := w + 1
   extractStep _ {_ _} sp := nomatch sp
   extractLeaf _ _ _ w := w + w
-  root _ _ _ _ := trivial
-  send sp := nomatch sp
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ _ _ _ := trivial
+  proverMove sp := nomatch sp
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- Both endpoints request one addition. -/
 def endpointStages : endpointState.MeasuredStages Nat where

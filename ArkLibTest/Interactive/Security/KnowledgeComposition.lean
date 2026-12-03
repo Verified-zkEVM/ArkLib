@@ -332,8 +332,8 @@ def firstState : KnowledgeStateFunction oracleRoles firstProtocol Stmt (fun _ =>
         | down _ tail =>
           cases tail
           exact w
-  root _ _ _ h := h
-  send sp _ _ ho _ _ h := by
+  emptyTranscript _ _ _ h := h
+  proverMove sp _ _ ho _ _ h := by
     cases sp with
     | root => exact h
     | down _ tail =>
@@ -343,7 +343,7 @@ def firstState : KnowledgeStateFunction oracleRoles firstProtocol Stmt (fun _ =>
         cases tail with
         | root => exact h
         | down _ tail => cases tail
-  leaf sp history stmt _ h := by
+  fullTranscript sp history stmt _ h := by
     cases sp with
     | down _ tail =>
       cases tail with
@@ -381,9 +381,9 @@ def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
         | down _ tail =>
           cases tail
           exact w
-      root _ _ _ h := h
-      send _ _ _ _ _ _ h := h
-      leaf sp history stmt _ h := by
+      emptyTranscript _ _ _ h := h
+      proverMove _ _ _ _ _ _ h := h
+      fullTranscript sp history stmt _ h := by
         cases sp with
         | down _ tail =>
           cases tail
@@ -406,9 +406,9 @@ def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
         | down _ tail =>
           cases tail
           exact w
-      root _ _ _ h := h
-      send _ _ _ _ _ _ h := h
-      leaf sp history stmt _ h := by
+      emptyTranscript _ _ _ h := h
+      proverMove _ _ _ _ _ _ h := h
+      fullTranscript sp history stmt _ h := by
         cases sp with
         | down _ tail =>
           cases tail
@@ -663,9 +663,9 @@ def suffixState (tr₁ : Transcript oracleRoles firstProtocol) :
         | down _ tail =>
           cases tail
           exact w
-      root _ _ _ h := h
-      send _ _ _ _ _ _ h := h
-      leaf _ _ _ _ h := h
+      emptyTranscript _ _ _ h := h
+      proverMove _ _ _ _ _ _ h := h
+      fullTranscript _ _ _ _ h := h
     }
   · exact {
       Witness _ {_} sp _ := match sp with
@@ -682,9 +682,9 @@ def suffixState (tr₁ : Transcript oracleRoles firstProtocol) :
         | down _ tail =>
           cases tail
           exact w
-      root _ _ _ h := h
-      send _ _ _ _ _ _ h := h
-      leaf _ _ _ _ h := h
+      emptyTranscript _ _ _ h := h
+      proverMove _ _ _ _ _ _ h := h
+      fullTranscript _ _ _ _ h := h
     }
 
 -- Disposition KC-135.
@@ -728,9 +728,9 @@ def indexedCertificate : KnowledgeStateFunction plainRoles indexedProtocol Nat
   extractRoot _ w := w
   extractStep _ {_ _} sp := nomatch sp
   extractLeaf _ _ _ w := w
-  root _ _ _ _ := trivial
-  send sp := nomatch sp
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ _ _ _ := trivial
+  proverMove sp := nomatch sp
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- The standalone verifier theorem quantifies statement-indexed input and output witnesses. -/
 theorem indexed_standalone : Verifier.rbrKnowledgeSoundnessOfNodes indexedVerifier impl
@@ -796,9 +796,9 @@ def challengeCertificate : KnowledgeStateFunction plainRoles challengeProtocol U
     | down _ tail =>
       cases tail
       exact w
-  root _ _ _ _ := trivial
-  send _ _ _ _ _ _ _ := trivial
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ _ _ _ := trivial
+  proverMove _ _ _ _ _ _ _ := trivial
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- The challenge verifier is round-by-round knowledge sound with error zero. -/
 theorem challenge_standalone :
@@ -908,9 +908,9 @@ def emptyState : KnowledgeStateFunction plainRoles
     | root => exact Empty.elim x
     | down _ tail => cases tail
   extractLeaf _ _ _ w := w
-  root _ _ _ h := h
-  send _ _ _ _ _ _ h := h
-  leaf _ _ _ w _ := w.elim
+  emptyTranscript _ _ _ h := h
+  proverMove _ _ _ _ _ _ h := h
+  fullTranscript _ _ _ w _ := w.elim
 
 end Interactive.KnowledgeCompositionTests
 

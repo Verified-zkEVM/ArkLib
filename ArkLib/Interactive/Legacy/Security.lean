@@ -916,16 +916,16 @@ def embedStateFunction (hacc : L.AcceptanceAgrees impl V acc) {langIn : Set Stmt
     StateFunction L.l L.protocol StmtIn ((legacyLang langIn).admissible)
       ((legacyLang langIn).language) (acc ((legacyLang langOut).language)) where
   toFun sp hist stmt := Sigma.uncurry (fun j tr => S.toFun j stmt tr) (L.legacyPrefix sp hist)
-  root stmt _ hS := by
+  emptyTranscript stmt _ hS := by
     rw [legacyPrefix_root] at hS
     exact (legacyLang_language _ _).mpr (S.toFun_empty stmt hS)
-  send sp hist stmt hown hnot x := by
+  proverMove sp hist stmt hown hnot x := by
     obtain ⟨j, rfl, tr, h1, h2, -⟩ := L.prefixFrom_step 0 n _ default sp hist
     unfold legacyPrefix at hnot ⊢
     rw [h1] at hnot
     rw [h2]
     exact S.toFun_next j (L.dir_eq_of_sender hown) stmt tr hnot _
-  leaf sp hist stmt hnot := by
+  fullTranscript sp hist stmt hnot := by
     rw [legacyPrefix_complete] at hnot
     rw [hacc]
     rintro ⟨st, t, ht, hp⟩
@@ -941,7 +941,8 @@ def legacyStateFunction (hacc : L.AcceptanceAgrees impl V acc) {langIn : Set Stm
   toFun j stmt tr := ∀ (t : FreeM L.P Unit) (sp : Cursor.Spine L.protocol t)
     (hist : PartialTranscriptAt L.l sp), L.legacyPrefix sp hist = ⟨j, tr⟩ → F.toFun sp hist stmt
   toFun_empty stmt h :=
-    (legacyLang_language _ _).mp (F.root stmt trivial (h _ (.root _) ⟨⟩ L.legacyPrefix_root))
+    (legacyLang_language _ _).mp (F.emptyTranscript stmt trivial (h _ (.root _)
+      ⟨⟩ L.legacyPrefix_root))
   toFun_next m hdir stmt tr hnot msg hyp := by
     refine hnot fun t sp hist hpre => by_contra fun hF => ?_
     rcases t with ⟨⟨⟩⟩ | ⟨a, next⟩
@@ -952,7 +953,7 @@ def legacyStateFunction (hacc : L.AcceptanceAgrees impl V acc) {langIn : Set Stm
       obtain ⟨hj, htr⟩ := Sigma.mk.inj_iff.mp hpre
       obtain rfl : j = m := Fin.castSucc_injective _ hj
       obtain rfl := eq_of_heq htr
-      refine F.send sp hist stmt (L.owner_eq_sender hdir) hF ((L.move j).symm msg)
+      refine F.proverMove sp hist stmt (L.owner_eq_sender hdir) hF ((L.move j).symm msg)
         (hyp _ _ _ ?_)
       unfold legacyPrefix
       rw [h2]
@@ -963,7 +964,7 @@ def legacyStateFunction (hacc : L.AcceptanceAgrees impl V acc) {langIn : Set Stm
     rcases u with ⟨⟨⟩⟩ | ⟨a, next⟩
     · rw [legacyPrefix_complete] at hpre
       obtain ⟨-, htr⟩ := Sigma.mk.inj_iff.mp hpre
-      refine F.leaf sp hist stmt hF ((hacc _ stmt _).mpr
+      refine F.fullTranscript sp hist stmt hF ((hacc _ stmt _).mpr
         ⟨st, t, ?_, (legacyLang_language _ _).mpr hp⟩)
       rw [eq_of_heq htr]
       exact ht
@@ -1139,13 +1140,13 @@ def embedKnowledgeStateFunction (hacc : L.AcceptanceAgrees impl V acc)
   extractLeaf stmt sp hist wo :=
     cast (congrArg WitMid (congrArg Sigma.fst (L.legacyPrefix_complete sp hist)).symm)
       (E.extractOut stmt (L.decode (PartialTranscriptAt.complete L.l sp hist)) wo)
-  root stmt _ wit h := K.toFun_empty stmt _ ((K.toFun_congr L.legacyPrefix_root_fst stmt
+  emptyTranscript stmt _ wit h := K.toFun_empty stmt _ ((K.toFun_congr L.legacyPrefix_root_fst stmt
     (heq_snd_of_eq L.legacyPrefix_root) (cast_heq _ _).symm).mp h)
-  send sp hist stmt hown x wit h := by
+  proverMove sp hist stmt hown x wit h := by
     obtain ⟨j, rfl, tr, h1, h2, -⟩ := L.prefixFrom_step 0 n _ default sp hist
     have hc := L.embedExtractStep_congr K j sp hist tr h1 h2 stmt x wit
     exact hc.2.mpr (K.toFun_next j (L.dir_eq_of_sender hown) stmt tr _ _ (hc.1.mp h))
-  leaf sp hist stmt wo hvalid := by
+  fullTranscript sp hist stmt wo hvalid := by
     obtain ⟨st, t, ht, hp⟩ := (hacc _ stmt _).mp hvalid
     exact (K.toFun_congr (congrArg Sigma.fst (L.legacyPrefix_complete sp hist)).symm stmt
       (heq_snd_of_eq (L.legacyPrefix_complete sp hist)).symm (cast_heq _ _).symm).mp
@@ -1164,13 +1165,14 @@ def languageStateFunction (hacc : L.AcceptanceAgrees impl V acc) {relIn : Set (S
       ((legacyLang relIn.language).admissible) ((legacyLang relIn.language).language)
       (acc ((legacyLang relOut.language).language)) where
   toFun sp hist stmt := ∃ w, F.toFun stmt sp hist w
-  root stmt _ := fun ⟨w, hw⟩ => (legacyLang_language _ _).mpr
-    ((Set.mem_language_iff _ _).mpr ⟨_, F.root stmt trivial w hw⟩)
-  send sp hist stmt hown hnot x := fun ⟨w, hw⟩ => hnot ⟨_, F.send sp hist stmt hown x w hw⟩
-  leaf sp hist stmt hnot hacc' := by
+  emptyTranscript stmt _ := fun ⟨w, hw⟩ => (legacyLang_language _ _).mpr
+    ((Set.mem_language_iff _ _).mpr ⟨_, F.emptyTranscript stmt trivial w hw⟩)
+  proverMove sp hist stmt hown hnot x := fun ⟨w, hw⟩ => hnot ⟨_, F.proverMove sp hist stmt hown x w
+    hw⟩
+  fullTranscript sp hist stmt hnot hacc' := by
     obtain ⟨st, t, ht, hl⟩ := (hacc _ stmt _).mp hacc'
     obtain ⟨wo, hwo⟩ := (Set.mem_language_iff _ _).mp ((legacyLang_language _ _).mp hl)
-    exact hnot ⟨_, F.leaf sp hist stmt wo ((hacc _ stmt _).mpr ⟨st, t, ht, hwo⟩)⟩
+    exact hnot ⟨_, F.fullTranscript sp hist stmt wo ((hacc _ stmt _).mpr ⟨st, t, ht, hwo⟩)⟩
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 

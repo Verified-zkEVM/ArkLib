@@ -580,7 +580,7 @@ theorem simulateQ_decisionImpl {m : Type → Type} [Monad m] [LawfulMonad m]
       rw [QueryImpl.simulateQ_simulateQ_eq_of_apply
         (impl := ((pathBundle (family OStmtIn) (oracleProtocol pSpec) p).answer r).liftTarget m)
           (fun t => QueryImpl.simulateQ_add_query_right _ _ t),
-        simulateQ_liftTarget, pathBundleImpl_law]
+        simulateQ_liftTarget, simulateQ_pathBundleImpl_eq]
       change pure _ = simulateQ amb (pure _)
       rw [simulateQ_pure]
   rw [QueryImpl.simulateQ_simulateQ_eq_mk_of_apply key x]

@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Oracle.QueriesByMoveLaws
+public import ArkLib.Interactive.Oracle.QueriesByMoveLemmas
 public import ArkLib.Interactive.Oracle.Routing
 
 /-!

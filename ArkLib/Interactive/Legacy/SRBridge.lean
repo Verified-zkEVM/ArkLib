@@ -103,7 +103,7 @@ variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
 sampling has the same law as the program run against a uniformly sampled legacy table. -/
 theorem srExperiment_eq_legacyTable {α : Type}
     (init : ProbComp (QueryImpl L Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (p : OracleComp (unifSpec + (emptySpec.{0, 0} + K)) α) :
     (srEmptyWorld.prod (.cached K)).experiment p =ᵈ
       (init >>= fun table =>
@@ -116,7 +116,7 @@ theorem srExperiment_eq_legacyTable {α : Type}
 same probability of an input outside `langIn` and an accepted output in `langOut`. -/
 theorem srSoundnessFailure_eq_legacy
     (init : ProbComp (QueryImpl L Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : _root_.Verifier []ₒ S T pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (langIn : Set S) (langOut : Set T) :
@@ -146,7 +146,7 @@ When verification returns `none`, the native game skips extraction. The legacy e
 runs, and the failure event is false in both games. -/
 theorem srKnowledgeFailure_eq_legacy
     (init : ProbComp (QueryImpl L Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : IP.Verifier S pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) :

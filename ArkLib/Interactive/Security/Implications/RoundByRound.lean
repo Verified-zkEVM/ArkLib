@@ -153,8 +153,9 @@ theorem StateFunction.escapeAlong {s : FreeM P Unit} {S : Type}
     (hacc : accepts stmt tr) :
     EscapeAlong l s (fun sp history => F.toFun sp history stmt) tr :=
   escapeAlong_of_accepts l s (fun sp history => F.toFun sp history stmt) (accepts stmt)
-    (fun sp history hown hG x => F.send sp history stmt hown hG x)
-    (fun sp history hG => F.leaf sp history stmt hG) (fun h => hlang (F.root stmt hadm h)) tr hacc
+    (fun sp history hown hG x => F.proverMove sp history stmt hown hG x)
+    (fun sp history hG => F.fullTranscript sp history stmt hG) (fun h => hlang (F.emptyTranscript
+      stmt hadm h)) tr hacc
 
 /-- A receiver node reached by a structural cursor, with the full moves before it. -/
 structure ReceiverPrefix (s : FreeM P Unit) where

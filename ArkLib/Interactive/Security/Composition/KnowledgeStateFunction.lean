@@ -425,7 +425,7 @@ theorem appendToFun_root :
       ∃ w₁, appendExtractRoot F₁ F₂ stmt w = F₁.extractRoot stmt w₁ ∧
         F₁.toFun stmt (.root _) ⟨⟩ w₁
   | .pure _, _, _, _, _, _, _, _, _, _, _, F₁, _, seam, stmt, w, h =>
-    ⟨_, rfl, F₁.leaf _ _ stmt _ (seam ⟨⟩ stmt w h)⟩
+    ⟨_, rfl, F₁.fullTranscript _ _ stmt _ (seam ⟨⟩ stmt w h)⟩
   | .liftBind _ _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, w, h => ⟨w, rfl, h⟩
 
 /-- The composite state is preserved backwards across sender moves. -/
@@ -453,7 +453,7 @@ theorem appendToFun_send :
         (PartialTranscriptAt.snoc l sp history y) stmt w →
       appendToFun F₁ F₂ sp history stmt (appendExtractStep F₁ F₂ sp history stmt y w)
   | .pure _, _, _, _, _, _, _, _, _, _, _, _, F₂, _, _, _, sp, history, stmt, ho, y, w, h =>
-    (F₂ ⟨⟩).send sp history stmt ho y w h
+    (F₂ ⟨⟩).proverMove sp history stmt ho y w h
   | .liftBind a _, s₂, Wmid, W, _, _, _, validMid, admissible₂, relMid, validOutput, F₁, F₂,
       seam, _, _, .root _, _, stmt, ho, y, w, h => by
     obtain ⟨w₁, he, h₁⟩ := appendToFun_root (s₂ := fun p => s₂ ⟨l.toFunB a y, p⟩)
@@ -464,7 +464,7 @@ theorem appendToFun_send :
           (F₁.child y) (fun tr => F₂ ⟨y, tr⟩) (fun tr => seam ⟨y, tr⟩) stmt w h
     replace he : _ = w₁ := he
     subst he
-    exact F₁.send (.root _) ⟨⟩ stmt ho y _ h₁
+    exact F₁.proverMove (.root _) ⟨⟩ stmt ho y _ h₁
   | .liftBind a _, s₂, Wmid, W, _, _, _, validMid, admissible₂, relMid, validOutput, F₁, F₂,
       seam, _, _, .down _ tail, history, stmt, ho, y, w, h => by
     rcases history with ⟨⟨x, rfl⟩, history⟩
@@ -497,7 +497,7 @@ theorem appendToFun_leaf :
       validOutput stmt (PartialTranscriptAt.complete l sp history) w →
       appendToFun F₁ F₂ sp history stmt (appendExtractLeaf F₁ F₂ sp history stmt w)
   | .pure _, _, _, _, _, _, _, _, _, _, _, _, F₂, _, sp, history, stmt, w, h =>
-    (F₂ ⟨⟩).leaf sp history stmt w h
+    (F₂ ⟨⟩).fullTranscript sp history stmt w h
   | .liftBind a _, s₂, Wmid, W, _, _, _, validMid, admissible₂, relMid, validOutput, F₁, F₂, seam,
       .down _ tail, history, stmt, w, h => by
     rcases history with ⟨⟨x, rfl⟩, history⟩
@@ -537,11 +537,11 @@ def append (F₁ : KnowledgeStateFunction l s₁ S Wmid Win admissible relIn val
   extractRoot := appendExtractRoot F₁ F₂
   extractStep stmt {_ _} sp history := appendExtractStep F₁ F₂ sp history stmt
   extractLeaf stmt sp history := appendExtractLeaf F₁ F₂ sp history stmt
-  root stmt hadm w h := by
+  emptyTranscript stmt hadm w h := by
     obtain ⟨w₁, he, h₁⟩ := appendToFun_root F₁ F₂ seam stmt w h
-    exact he ▸ F₁.root stmt hadm w₁ h₁
-  send := appendToFun_send F₁ F₂ seam
-  leaf := appendToFun_leaf F₁ F₂ seam
+    exact he ▸ F₁.emptyTranscript stmt hadm w₁ h₁
+  proverMove := appendToFun_send F₁ F₂ seam
+  fullTranscript := appendToFun_leaf F₁ F₂ seam
 
 /-- A composite root state comes from a prefix root state with the same input extraction. -/
 theorem root_append

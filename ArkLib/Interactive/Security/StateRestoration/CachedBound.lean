@@ -132,8 +132,10 @@ private theorem charge_inlineWorld_le (world : StatefulOracle unifSpec ambient)
   rw [add_zero, zero_add] at hq
   exact ⟨q, hq⟩
 
-/-- Running the inlined program against the keyed oracle gives the same law as running the
-original program against the product oracle. The law includes the result and both final states. -/
+/-- Running the inlined program against the keyed oracle gives the same eraseLog_eq_run as running
+the
+original program against the product oracle. The equality includes the result and both final
+states. -/
 theorem run_inlineWorld (world : StatefulOracle unifSpec ambient)
     (oracle : StatefulOracle unifSpec keyed)
     (program : OracleComp (unifSpec + (ambient + keyed)) α)
@@ -346,7 +348,8 @@ theorem prEvent_cached_le_of_bad_queries (world : StatefulOracle unifSpec ambien
       z ∈ support ((simulateQ (world.prod (fixedTable keyed g)).withImports.impl program).run
         (st, (∅ : keyed.QueryCache))) → event z.1 → ∃ t, z.2.2 t ≠ none ∧ bad t g) :
     Pr{let z ← (world.prod (.cached keyed)).experiment program}[event z] ≤ B := by
-  have law (oracle : StatefulOracle unifSpec keyed) (st : world.State) (cache : oracle.State) :
+  have eraseLog_eq_run (oracle : StatefulOracle unifSpec keyed) (st : world.State)
+    (cache : oracle.State) :
       (fun z : ((α × world.State) × QueryLog keyed) × oracle.State =>
         (z.1.1.1, z.1.1.2, z.2)) <$>
         (((simulateQ (unifSpec.passthrough + oracle.impl.withLogging)
@@ -359,15 +362,15 @@ theorem prEvent_cached_le_of_bad_queries (world : StatefulOracle unifSpec ambien
   simp only [bind_assoc, pure_bind]
   apply prEvent_bind_le_of_forall_le
   intro st
-  have hlaw := law (.cached keyed) st (∅ : keyed.QueryCache)
+  have eraseLog_cached_eq_run := eraseLog_eq_run (.cached keyed) st (∅ : keyed.QueryCache)
   change _ <$> randomOracleLoggedRun (inlineWorld world program st) =
     (simulateQ (world.prod (.cached keyed)).withImports.impl program).run
-      (st, (∅ : keyed.QueryCache)) at hlaw
-  erw [StateT.run'_eq, ← hlaw, Functor.map_map, prEvent_map]
+      (st, (∅ : keyed.QueryCache)) at eraseLog_cached_eq_run
+  erw [StateT.run'_eq, ← eraseLog_cached_eq_run, Functor.map_map, prEvent_map]
   refine (prEvent_randomOracle_le_expectedFreshQueryCharge (inlineWorld world program st)
     (event ∘ Prod.fst) bad error ?_ hbad).trans ?_
   · intro g z hz he
-    have hfix := law (fixedTable keyed g) st (∅ : keyed.QueryCache)
+    have hfix := eraseLog_eq_run (fixedTable keyed g) st (∅ : keyed.QueryCache)
     change _ <$> fixedTableLoggedRun (inlineWorld world program st) g ∅ =
       (simulateQ (world.prod (fixedTable keyed g)).withImports.impl program).run
         (st, (∅ : keyed.QueryCache)) at hfix

@@ -47,7 +47,8 @@ and a proof that every statement the decision of `V` can accept is that value.
 
 `Accepts` keeps the accepted statement in two forms. With the function `out`, the field
 `accepted` names the accepted statement without running a program. The query program `outQ` is
-what an output map can run. The field `law` says that the two agree, so the agreement condition
+what an output map can run. The equation `simulateQ_outQ` relates the two forms. The agreement
+condition
 of `OutputCompatibility.ofQueried` holds by rewriting with `accepted`.
 -/
 
@@ -87,7 +88,8 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 /-- An `OutputCompatibility` of `V₁` and `V₂` from an intermediate statement that a query program
 computes from the prefix's oracles. The composed output map runs the program `midQ`, with its
 queries answered through `prefixRoute`, and applies the suffix's output map at the resulting
-statement, with its queries answered through `suffixRoute`. The hypothesis `law` says that `midQ`
+statement, with its queries answered through `suffixRoute`. The hypothesis `simulateQ_midQ` says
+that `midQ`
 computes `mid`, and `accepted` says that every statement the prefix decision can accept is `mid`.
 `OutputCompatibility.ofStatement` is the case of a program without queries. -/
 def OutputCompatibility.ofQueried {inputs : OracleBundle} {s₁ : OracleProtocol}
@@ -100,7 +102,8 @@ def OutputCompatibility.ofQueried {inputs : OracleBundle} {s₁ : OracleProtocol
       OracleComp (pathBundle inputs s₁ (Path.split s₁ s₂ p).1).spec (T (Path.split s₁ s₂ p).1))
     (mid : S → (p : Path (s₁.append s₂)) → View (s₁.append s₂) p →
       (pathBundle inputs s₁ (Path.split s₁ s₂ p).1).Data → T (Path.split s₁ s₂ p).1)
-    (law : ∀ stmt p v data, simulateQ ((pathBundle inputs s₁ (Path.split s₁ s₂ p).1).answer data)
+    (simulateQ_midQ : ∀ stmt p v data, simulateQ ((pathBundle inputs s₁ (Path.split s₁ s₂
+      p).1).answer data)
       (midQ stmt p v) = mid stmt p v data)
     (accepted : ∀ stmt p v data t,
       some t ∈ support (V₁.decideWith stmt (Path.split s₁ s₂ p).1 (View.split s₁ s₂ p v).1
@@ -110,7 +113,7 @@ def OutputCompatibility.ofQueried {inputs : OracleBundle} {s₁ : OracleProtocol
   outputMap stmt p v :=
     OracleMap.bind (simulateQ (prefixRoute (inputs := inputs) p).impl (midQ stmt p v))
       (fun data => mid stmt p v ((prefixRoute (inputs := inputs) p).f data))
-      (fun data => ((prefixRoute p).simulate_eq data _).trans (law _ _ _ _))
+      (fun data => ((prefixRoute p).simulate_eq data _).trans (simulateQ_midQ _ _ _ _))
       fun m => ((V₂ (Path.split s₁ s₂ p).1).outputMap m (Path.split s₁ s₂ p).2
         (View.split s₁ s₂ p v).2).comp (suffixRoute V₁ stmt p v)
   agrees stmt p v data t h := by
@@ -119,7 +122,8 @@ def OutputCompatibility.ofQueried {inputs : OracleBundle} {s₁ : OracleProtocol
 
 /-- **What a verifier accepts.** The accepted statement `out` as a function of the input
 statement, the shape path, the view and the path data; the query program `outQ` that computes it
-from the path bundle (`law`); and the fact that every statement the decision can accept is `out`
+from the path bundle (`simulateQ_outQ`); and the fact that every statement the decision can accept
+is `out`
 (`accepted`). -/
 structure Accepts {s : OracleProtocol} {S : Type} {T : Path s → Type} {B : OracleBundle}
     {outs : Path s → OracleBundle} (V : OracleVerifier ambient s S T B outs) : Type where
@@ -128,7 +132,7 @@ structure Accepts {s : OracleProtocol} {S : Type} {T : Path s → Type} {B : Ora
   /-- A query program that computes the accepted statement from the path bundle. -/
   outQ : S → (p : Path s) → View s p → OracleComp (pathBundle B s p).spec (T p)
   /-- Answering `outQ` from the path data gives `out`. -/
-  law : ∀ stmt p v data,
+  simulateQ_outQ : ∀ stmt p v data,
     simulateQ ((pathBundle B s p).answer data) (outQ stmt p v) = out stmt p v data
   /-- Every statement the decision can accept is `out`. -/
   accepted : ∀ stmt p v data t,
@@ -146,7 +150,7 @@ def ofDecide {V V' : OracleVerifier ambient s S T B outs} (h : V'.decideWith = V
     (acc : Accepts V) : Accepts V' where
   out := acc.out
   outQ := acc.outQ
-  law := acc.law
+  simulateQ_outQ := acc.simulateQ_outQ
   accepted stmt p v data t ht := acc.accepted stmt p v data t (h ▸ ht)
 
 /-- The output a verifier claims on a full transcript: the accepted statement `acc.out` on the
@@ -171,8 +175,8 @@ def lift {Si : Type} {Ti : Path s → Type} {Bi : OracleBundle} {outsI : Path s 
     lens.stmt.lift stmt p (accI.out (lens.stmt.proj stmt) p v ((lens.inputRoute stmt p).f data))
   outQ stmt p v := lens.stmt.lift stmt p <$>
     simulateQ (lens.inputRoute stmt p).impl (accI.outQ (lens.stmt.proj stmt) p v)
-  law stmt p v data := by
-    rw [simulateQ_map, OracleMap.simulate_eq, accI.law]
+  simulateQ_outQ stmt p v data := by
+    rw [simulateQ_map, OracleMap.simulate_eq, accI.simulateQ_outQ]
     rfl
   accepted stmt p v data t h := by
     rw [liftContext_decideWith, _root_.support_map] at h

@@ -89,16 +89,16 @@ noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     count (some (intervalInitial start count (by omega) stmt.1 :
       IndexedClaim R (count + start) count)) sp history
-  root stmt _ h := by
+  emptyTranscript stmt _ h := by
     refine ⟨(), ?_⟩
     change indexedRelation D _ stmt.1 (stmt.2 ())
     cases count with
     | zero => simpa [foldPrefix, indexedGood, intervalInitial] using h
     | succ count =>
       simpa [foldPrefix, indexedGood, intervalInitial] using h
-  send sp history stmt howner hfalse x := by
+  proverMove sp history stmt howner hfalse x := by
     rwa [foldPrefix_send _ _ _ _ _ _ howner x]
-  leaf sp history stmt hfalse hacc := by
+  fullTranscript sp history stmt hfalse hacc := by
     obtain ⟨t, ht, hrel⟩ := interval_validAcceptance D impl start count (by omega) stmt _ hacc
     exact hfalse ((foldPrefix_indexed_leaf D (stmt.2 ()) count _ sp history).mpr
       ⟨t, ht, (indexedRelation_last D t (stmt.2 ())).mp hrel⟩)

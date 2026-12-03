@@ -67,7 +67,8 @@ private abbrev proverHandler (s : Protocol) [∀ c, SampleableType (challengeSpe
     QueryImpl (unifSpec + emptySpec) ProbComp :=
   ⟨fun q => simulateQ (handler s) (QueryImpl.proverWithCoins q)⟩
 
-private theorem privateBitLaw (s : Protocol) [∀ c, SampleableType (challengeSpec plainRoles s c)] :
+private theorem simulateQ_samplePrivateUniform_evalDist_eq (s : Protocol) [∀ c, SampleableType
+    (challengeSpec plainRoles s c)] :
     simulateQ (proverHandler s) (samplePrivateUniform Bool) =ᵈ ($ᵗ Bool) := by
   unfold samplePrivateUniform
   rw [QueryImpl.simulateQ_simulateQ_eq_of_apply (impl := QueryImpl.id' unifSpec), simulateQ_id']
@@ -78,7 +79,8 @@ private theorem privateBitLaw (s : Protocol) [∀ c, SampleableType (challengeSp
 
 /-- With the empty world, the honest-verifier experiment is direct simulation of the
 view program with `handler s`. -/
-private theorem viewLaw {s : Protocol} [∀ c, SampleableType (challengeSpec plainRoles s c)]
+private theorem honestVerifierView_eq_simulateQ {s : Protocol} [∀ c, SampleableType (challengeSpec
+    plainRoles s c)]
     (P : Proof emptySpec s Unit (fun _ => Bool)) (stmt : Unit) (w : Bool) :
     P.honestVerifierView world stmt w =
       simulateQ (handler s) (P.viewProgram stmt w) := by
@@ -95,7 +97,8 @@ private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
   intro stmt w _
   suffices h : (sendBit draw).honestVerifierView world stmt w =ᵈ messageView <$> ($ᵗ Bool) by
     rw [discreteTVDist.eq_zero_of_evalDistEq h, ENNReal.ofReal_zero]
-  rw [viewLaw, Reduction.viewProgram, simulateQ_map, simulateQ_run_simulate_sampler]
+  rw [honestVerifierView_eq_simulateQ, Reduction.viewProgram, simulateQ_map,
+    simulateQ_run_simulate_sampler]
   rw [run_node, sampler_message]
   simp only [tree, sendBit, Prover.simulate, simulateQ_bind, simulateQ_pure,
     run_pure, owner, plainRoles, step, Schedule.seq, Choice.map,
@@ -108,7 +111,7 @@ private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
 /-- Sampling a uniform bit simulates the private-coin prover's view with zero error. -/
 example : coinProof.hvzkWith world input (fun _ w => w)
     (fun _ => messageView <$> ($ᵗ Bool)) (fun _ => 0) :=
-  sendBit_hvzkWith _ (privateBitLaw tree)
+  sendBit_hvzkWith _ (simulateQ_samplePrivateUniform_evalDist_eq tree)
 
 /-- A simulator that always sends false needs error at least one on the true witness. -/
 example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzkWith world input (fun _ w => w)
@@ -177,7 +180,8 @@ example : xorProof.hvzkWith world input (fun _ w => w)
   intro stmt w _
   apply le_of_eq
   rw [discreteTVDist.eq_zero_of_evalDistEq _, ENNReal.ofReal_zero]
-  rw [viewLaw, Reduction.viewProgram, simulateQ_map, simulateQ_run_simulate_sampler]
+  rw [honestVerifierView_eq_simulateQ, Reduction.viewProgram, simulateQ_map,
+    simulateQ_run_simulate_sampler]
   rw [run_node, sampler_message]
   simp only [↓run_node (l := plainRoles) (.challenge Bool), ↓run_node (l := plainRoles)
     (.message Bool),
@@ -185,7 +189,7 @@ example : xorProof.hvzkWith world input (fun _ w => w)
   simp only [xorProof, Prover.simulate, simulateQ_bind, simulateQ_pure, owner, plainRoles, step,
     Schedule.seq, Choice.map, bind_assoc, LawfulMonad.pure_bind, _root_.map_bind,
     LawfulApplicative.map_pure]
-  apply EvalDistEq.bind (privateBitLaw xorTree)
+  apply EvalDistEq.bind (simulateQ_samplePrivateUniform_evalDist_eq xorTree)
   intro r
   exact .refl _
 

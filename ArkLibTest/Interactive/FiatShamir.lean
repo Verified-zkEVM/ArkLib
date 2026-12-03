@@ -60,8 +60,8 @@ private def keyedWorld := world.prod (.cached (keyedChallengeSpec Unit protocol)
 run_cmd do
   let outcomes := (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ())
   let observed := (fun obs => ((show Bool from obs.1.1.1), obs.2.2)) <$> outcomes
-  let law := simulateQ FinRatPMF.finRatImpl observed
-  unless law.prob (false, some ()) == 1 / 2 && law.prob (true, some ()) == 1 / 2 do
+  let dist := simulateQ FinRatPMF.finRatImpl observed
+  unless dist.prob (false, some ()) == 1 / 2 && dist.prob (true, some ()) == 1 / 2 do
     throwError "the compiler should preserve the fair first message and accept both branches"
 
 private def rejecting : Proof worldSpec protocol Unit (fun _ => Unit) :=
@@ -109,8 +109,8 @@ run_cmd do
   let roundTrip := (fun obs => obs.verdict) <$> keyedWorld.experiment
     (srGame reduction.verifier (srAdversary.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)
   for game in [original, compiled, roundTrip] do
-    let law := simulateQ FinRatPMF.finRatImpl game
-    unless law.prob (some ()) == 1 / 2 && law.prob none == 1 / 2 do
+    let dist := simulateQ FinRatPMF.finRatImpl game
+    unless dist.prob (some ()) == 1 / 2 && dist.prob none == 1 / 2 do
       throwError "the translated verifier should accept exactly when the challenge is true"
 
 private abbrev keyedSpec := worldSpec + keyedChallengeSpec Unit protocol
@@ -170,12 +170,12 @@ run_cmd do
   let compiledOutcomes := (fun z => observe z.2.1.1.1 z.2.1.2.2 z.2.2) <$> compiled
   let roundTripOutcomes := (fun z => observe z.2.1.path z.2.1.verdict z.2.2) <$> roundTrip
   for game in [originalOutcomes, compiledOutcomes, roundTripOutcomes] do
-    let law := simulateQ FinRatPMF.finRatImpl game
+    let dist := simulateQ FinRatPMF.finRatImpl game
     for last in [false, true] do
-      unless law.prob (false, last, none, none) == 1 / 4 do
+      unless dist.prob (false, last, none, none) == 1 / 4 do
         throwError "rejection should preserve the proof path and return no witness"
       for choice in [false, true] do
-        unless law.prob (false, last, some (), some (choice, last)) == 1 / 8 do
+        unless dist.prob (false, last, some (), some (choice, last)) == 1 / 8 do
           throwError "extraction should recover the chooser's keyed answer and completion bit"
 
 end Interactive.Tests.FiatShamir

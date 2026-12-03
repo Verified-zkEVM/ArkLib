@@ -237,12 +237,12 @@ def queryMsgNode (j : Fin n) (rest : OracleProtocol)
 
 /-- If `query` answers like `read` on the rest of the path, then `queryMsgNode` answers like
 `readMsgNode` at the node of round `j`. -/
-theorem queryMsgNode_law (j : Fin n) (rest : OracleProtocol)
+theorem simulateQ_queryMsgNode_eq (j : Fin n) (rest : OracleProtocol)
     (read : (p : Path rest) → (oracleMessageBundle rest p).Data → (i : pSpec.MessageIdx) →
       j.val < i.1.val → pSpec.Message i)
     (query : (p : Path rest) → (i : pSpec.MessageIdx) → j.val < i.1.val →
       (q : (Oₘ i).Query) → OracleComp (oracleMessageSpec rest p) ((Oₘ i).Response q))
-    (law : ∀ p x i hi q, simulateQ ((oracleMessageBundle rest p).answer x)
+    (simulateQ_query_eq : ∀ p x i hi q, simulateQ ((oracleMessageBundle rest p).answer x)
       (query p i hi q) = (Oₘ i).answer (read p x i hi) q) :
     ∀ (d : Direction) (hd : pSpec.dir j = d) p x i hi q,
       simulateQ ((oracleMessageBundle _ p).answer x)
@@ -258,8 +258,8 @@ theorem queryMsgNode_law (j : Fin n) (rest : OracleProtocol)
     · simp only [queryMsgNode, readMsgNode, hij, ↓reduceDIte]
       exact (QueryImpl.simulateQ_simulateQ_eq_of_apply
         (impl := (oracleMessageBundle rest p).answer x.2)
-        (fun _ => rfl) _).trans (law p _ i _ q)
-  | .V_to_P, hd, ⟨_, p⟩, x, i, hi, q => law p x i _ q
+        (fun _ => rfl) _).trans (simulateQ_query_eq p _ i _ q)
+  | .V_to_P, hd, ⟨_, p⟩, x, i, hi, q => simulateQ_query_eq p x i _ q
 
 /-- Read message `i` from the oracle data of a path through the tree from round `k`. -/
 def readMsg : (k m : ℕ) → (h : k + m = n) → (p : Path (oracleSuffix pSpec k m h)) →
@@ -280,15 +280,16 @@ def queryMsg : (k m : ℕ) → (h : k + m = n) → (p : Path (oracleSuffix pSpec
 
 /-- On the oracle data of a path from round `k`, the answer to `queryMsg` is the legacy answer on
 the message that `readMsg` reads. -/
-theorem queryMsg_law : (k m : ℕ) → (h : k + m = n) → (p : Path (oracleSuffix pSpec k m h)) →
+theorem simulateQ_queryMsg_eq : (k m : ℕ) → (h : k + m = n) → (p : Path (oracleSuffix pSpec k m h))
+    →
     (x : (oracleMessageBundle _ p).Data) → (i : pSpec.MessageIdx) → (hi : k ≤ i.1.val) →
     (q : (Oₘ i).Query) →
     simulateQ ((oracleMessageBundle _ p).answer x) (queryMsg k m h p i hi q) =
       (Oₘ i).answer (readMsg k m h p x i hi) q
   | k, 0, h, _, _, i, hi, _ => absurd i.1.isLt (by omega)
   | k, m + 1, h, p, x, i, hi, q =>
-    queryMsgNode_law ⟨k, by omega⟩ (oracleSuffix pSpec (k + 1) m (by omega)) _ _
-      (fun p x i hi q => queryMsg_law (k + 1) m (by omega) p x i hi q) _ rfl p x i hi q
+    simulateQ_queryMsgNode_eq ⟨k, by omega⟩ (oracleSuffix pSpec (k + 1) m (by omega)) _ _
+      (fun p x i hi q => simulateQ_queryMsg_eq (k + 1) m (by omega) p x i hi q) _ rfl p x i hi q
 
 /-- The legacy messages held by the oracle data of a completed path. -/
 def pathMessages (p : Path (oracleProtocol pSpec)) (x : (oracleMessageBundle _ p).Data) :
@@ -316,7 +317,7 @@ def pathBundleImpl (p : Path (oracleProtocol pSpec)) :
       (queryMsg 0 n _ p q.1 (Nat.zero_le _) q.2)⟩
 
 /-- Routing answers each legacy query from the statement data and the path's messages. -/
-theorem pathBundleImpl_law (p : Path (oracleProtocol pSpec))
+theorem simulateQ_pathBundleImpl_eq (p : Path (oracleProtocol pSpec))
     (r : (pathBundle (family OStmtIn) (oracleProtocol pSpec) p).Data)
     (q : ([OStmtIn]ₒ + [pSpec.Message]ₒ).Domain) :
     simulateQ ((pathBundle (family OStmtIn) (oracleProtocol pSpec) p).answer r)
@@ -327,7 +328,7 @@ theorem pathBundleImpl_law (p : Path (oracleProtocol pSpec))
   · rfl
   · exact (QueryImpl.simulateQ_simulateQ_eq_of_apply
       (impl := (oracleMessageBundle _ p).answer r.2)
-      (fun _ => rfl) _).trans (queryMsg_law 0 n _ p _ q.1 _ q.2)
+      (fun _ => rfl) _).trans (simulateQ_queryMsg_eq 0 n _ p _ q.1 _ q.2)
 
 /-- Route all legacy decision queries, passing shared-oracle queries through. -/
 def decisionImpl (p : Path (oracleProtocol pSpec)) :
@@ -352,7 +353,7 @@ def _root_.Interactive.OracleMap.ofLegacySimulation [∀ t, Inhabited (oSpec.Ran
   impl.toFun q :=
     simulateQ (pathBundleImpl p) (simulateQ dropAmbient (S.simulateOutputQuery challenges q))
   law r q := by
-    rw [QueryImpl.simulateQ_simulateQ_eq_of_apply (pathBundleImpl_law p r)]
+    rw [QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_pathBundleImpl_eq p r)]
     exact simulateQ_dropAmbient_of_eq_pure _ _ _
       (S.simulateOutputQuery_eq challenges _ _ q)
 

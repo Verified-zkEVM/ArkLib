@@ -248,9 +248,9 @@ def draw : QueryImpl (challengeSpec plainRoles coin) ProbComp where
 def state : StateFunction plainRoles coin Bool (fun _ => True) (· = true)
     (fun stmt _ => stmt = true) where
   toFun _ _ stmt := stmt = true
-  root _ _ h := h
-  send _ _ _ _ h _ := h
-  leaf _ _ _ h := h
+  emptyTranscript _ _ h := h
+  proverMove _ _ _ _ h _ := h
+  fullTranscript _ _ _ h := h
 
 example : rbrSoundness plainRoles coin (fun _ => True) (· = true)
     (fun stmt _ => stmt = true) draw (fun _ => 0) := by
@@ -267,9 +267,9 @@ def knowledgeState : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Uni
   extractRoot _ _ := ()
   extractStep _ {_ _} _ _ _ _ := ()
   extractLeaf _ _ _ _ := ()
-  root _ _ _ h := h
-  send _ _ _ _ _ _ h := h
-  leaf _ _ _ _ h := h
+  emptyTranscript _ _ _ h := h
+  proverMove _ _ _ _ _ _ h := h
+  fullTranscript _ _ _ _ h := h
 
 example : rbrKnowledgeSoundnessOfNodes plainRoles coin (fun _ => True)
     (fun stmt (_ : Unit) => stmt = true) (fun stmt _ (_ : Unit) => stmt = true)
@@ -288,9 +288,9 @@ def promisedState : KnowledgeStateFunction plainRoles zero Bool (fun _ _ => Unit
   extractRoot _ _ := ()
   extractStep _ {_ _} _ _ _ _ := ()
   extractLeaf _ _ _ _ := ()
-  root _ h _ _ := h
-  send sp _ _ _ := nomatch sp
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ h _ _ := h
+  proverMove sp _ _ _ := nomatch sp
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- The promise excludes `false`, so its accepted runs need no witness. -/
 example (err : ChallengeNode plainRoles zero → ℝ≥0∞) :
@@ -367,12 +367,12 @@ def coinState : StateFunction plainRoles coin Bool (boolRelation.admissible)
   toFun {_} sp history stmt := match sp, history with
     | .root _, _ => stmt = true
     | .down _ _, history => (stmt || (history.1.1 : Bool)) = true
-  root _ _ h := ⟨(), h⟩
-  send sp _ _ h := by
+  emptyTranscript _ _ h := ⟨(), h⟩
+  proverMove sp _ _ h := by
     cases sp with
     | root => exact nomatch h
     | down _ tail => cases tail
-  leaf sp history stmt h := by
+  fullTranscript sp history stmt h := by
     cases sp with
     | down _ tail =>
       cases tail
@@ -453,11 +453,12 @@ theorem coin_not_rbrSoundness (ε : ChallengeNode plainRoles coin → ℝ≥0∞
     ¬ coinVerifier.rbrSoundness tick boolRelation anyOutput draw ε := by
   rintro ⟨F, hF⟩
   have hroot : ¬ F.toFun (.root coin) ⟨⟩ false := fun h => by
-    obtain ⟨_, h⟩ := F.root false trivial h
+    obtain ⟨_, h⟩ := F.emptyTranscript false trivial h
     exact Bool.false_ne_true h
   have hleaf : F.toFun (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false := by
     by_contra hc
-    exact F.leaf _ _ false hc ((validAcceptance_iff (fun _ => ⟨(0 : Nat), trivial⟩) _ _).2 rfl)
+    exact F.fullTranscript _ _ false hc ((validAcceptance_iff (fun _ => ⟨(0 : Nat), trivial⟩)
+      _ _).2 rfl)
   have bound := hF false trivial (fun ⟨_, h⟩ => Bool.false_ne_true h) _ _ (.root coin) rfl ⟨⟩
   erw [sampleAt_root] at bound
   refine absurd (lt_of_le_of_lt ?_ hε) (lt_irrefl _)
@@ -491,12 +492,12 @@ def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit
     | down _ tail =>
       cases tail
       exact ⟨history.1.1, rfl⟩
-  root _ _ _ h := h
-  send sp _ _ h := by
+  emptyTranscript _ _ _ h := h
+  proverMove sp _ _ h := by
     cases sp with
     | root => exact nomatch h
     | down _ tail => cases tail
-  leaf sp history stmt _ h := by
+  fullTranscript sp history stmt _ h := by
     cases sp with
     | down _ tail =>
       cases tail
@@ -530,8 +531,8 @@ theorem coin_not_rbrKnowledgeSoundness (ε : ChallengeNode plainRoles coin → �
       (fun _ _ (_ : Nat) (_ : Unit) => True) draw ε := by
   rintro ⟨F, hF⟩
   have hroot : ∀ w, ¬ F.toFun false (.root coin) ⟨⟩ w := fun w h =>
-    Bool.false_ne_true (F.root false trivial w h)
-  have hleaf := F.leaf (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false ()
+    Bool.false_ne_true (F.emptyTranscript false trivial w h)
+  have hleaf := F.fullTranscript (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false ()
     ((validAcceptance_iff (fun _ => trivial) _ _).2 rfl)
   have bound := hF false trivial _ _ (.root coin) rfl ⟨⟩
   let : MeasurableSpace (Interaction.TwoParty.Lens.Move plainRoles (.challenge Bool)) := ⊤
@@ -602,15 +603,15 @@ def payloadKnowledge : KnowledgeStateFunction plainRoles payloadMsg Nat (fun _ =
     | down _ tail =>
       cases tail
       exact w
-  root _ _ _ h := h
-  send sp _ _ _ x w h := by
+  emptyTranscript _ _ _ h := h
+  proverMove sp _ _ _ x w h := by
     cases sp with
     | root =>
       change (show Nat from x) = _ at h
       subst h
       exact Nat.le_of_lt_succ w.isLt
     | down _ tail => cases tail
-  leaf sp history stmt _ h := by
+  fullTranscript sp history stmt _ h := by
     cases sp with
     | down _ tail =>
       cases tail

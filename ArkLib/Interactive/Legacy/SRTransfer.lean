@@ -187,7 +187,7 @@ local notation "AcceptRelation" => PromiseRelation.const (legacyRel IP.acceptRel
 Each keyed query costs one legacy move, and both games have the same error. -/
 theorem srSoundness_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : _root_.Verifier []ₒ S T pSpec)
     (langIn : Set S) (langOut : Set T) (Q : ℕ) (ε : ENNReal)
     (h : _root_.Verifier.StateRestoration.soundnessQueryBounded
@@ -202,7 +202,7 @@ theorem srSoundness_of_legacy
 /-- An unbounded legacy SR soundness bound applies at every keyed query budget. -/
 theorem srSoundness_of_legacy_unbounded
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : _root_.Verifier []ₒ S T pSpec)
     (langIn : Set S) (langOut : Set T) (ε : ENNReal)
     (h : _root_.Verifier.StateRestoration.soundness
@@ -217,7 +217,7 @@ decoder always returns the unit witness. The embedded extractor reads the statem
 completed transcript and move log. -/
 theorem srKnowledgeSoundnessWith_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) (Q : ℕ) (ε : ENNReal)
     (h : ∀ P : IP.SRProver S pSpec (Salt := Salt),
@@ -236,7 +236,7 @@ implies keyed knowledge soundness with the embedded `E` at the same budget and e
 uniform challenge sampling. -/
 theorem srKnowledgeSoundnessWith_of_legacyReduction
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) (Q : ℕ) (ε : ENNReal)
     (h : _root_.Verifier.StateRestoration.knowledgeSoundnessQueryBoundedWithExtractor
@@ -253,7 +253,7 @@ theorem srKnowledgeSoundnessWith_of_legacyReduction
 and error. The extractor translation is independent of the prover and budget. -/
 theorem srKnowledgeSoundness_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (Q : ℕ) (ε : ENNReal)
     (h : ∃ E : IP.SRExtractor S W pSpec (Salt := Salt),
@@ -270,7 +270,7 @@ theorem srKnowledgeSoundness_of_legacy
 achieves those bounds under uniform challenge sampling. -/
 theorem srKnowledgeSoundness_uniform_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (error : ℕ → ENNReal)
     (h : ∃ E : IP.SRExtractor S W pSpec (Salt := Salt),

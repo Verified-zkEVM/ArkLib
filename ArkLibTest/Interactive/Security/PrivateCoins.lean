@@ -49,14 +49,15 @@ def oracle : StatefulOracle unifSpec (world + challengeSpec plainRoles tree) :=
 /-- The verifier accepts exactly when the prover sends heads. -/
 private theorem accept_half : Pr{let obs ← oracle.experiment (verifier.runWithCoins () prover)}[
     obs.2.2.isSome] = 1 / 2 := by
-  have law : (fun obs => obs.2.2.isSome) <$> oracle.experiment (verifier.runWithCoins () prover) =
+  have map_isSome_eq : (fun obs => obs.2.2.isSome) <$> oracle.experiment (verifier.runWithCoins ()
+    prover) =
       ($ᵗ Bool : ProbComp Bool) := by
     apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Bool) 1)
     funext answer
     change Fin 2 at answer
     fin_cases answer <;> rfl
   suffices Pr{let b ← ($ᵗ Bool : ProbComp Bool)}[b = true] = 1 / 2 by
-    rwa [← law, prEvent_map] at this
+    rwa [← map_isSome_eq, prEvent_map] at this
   rw [prEvent_eq_evalDist_of_discrete]
   change 𝒟[($ᵗ Bool : ProbComp Bool)] {true} = 1 / 2
   rw [SampleableType.evalDist_uniformSample_singleton, one_div]

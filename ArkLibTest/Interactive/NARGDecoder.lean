@@ -79,7 +79,7 @@ example (stmt : Bool) :
       pure ⟨stmt, observed, if stmt then some () else none⟩ := by
   cases stmt <;> rfl
 
-private abbrev Obs := Outcome plainRoles protocol (fun _ => Unit) (fun _ => Unit)
+private abbrev RunOutcome := Outcome plainRoles protocol (fun _ => Unit) (fun _ => Unit)
 
 private theorem observation_adaptiveExtractionGame
     (adv : AdaptiveProver emptySpec Bool protocol (fun _ => Unit)) :
@@ -105,12 +105,12 @@ example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fu
     (fun _ => .ofRel fun (_ _ : Unit) => True) budget decoder extract 0 := by
   rintro ⟨adv, _⟩
   let _ : MeasurableSpace Bool := ⊤
-  let _ : MeasurableSpace Obs := ⊤
-  let _ : DiscreteMeasurableSpace Obs := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
-  let _ : Countable Obs :=
+  let _ : MeasurableSpace RunOutcome := ⊤
+  let _ : DiscreteMeasurableSpace RunOutcome := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
+  let _ : Countable RunOutcome :=
     inferInstanceAs (Countable ((_ : (_ : Unit) × Unit) × Unit × Option Unit))
   let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  let _ : DiscreteMeasurableSpace (Σ stmt, Obs × Option (input.Witness stmt)) := ⟨fun s => by
+  let _ : DiscreteMeasurableSpace (Σ stmt, RunOutcome × Option (input.Witness stmt)) := ⟨fun s => by
     rw [Sigma.instMeasurableSpace, MeasurableSpace.measurableSet_iInf]
     intro stmt
     let _ : Countable (input.Witness stmt) := inferInstanceAs (Countable Unit)

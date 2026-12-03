@@ -331,9 +331,9 @@ private theorem challengeVerdict_rbrKnowledgeSoundness :
     extractRoot := fun _ _ => ()
     extractStep := fun _ {_ _} _ _ _ _ => ()
     extractLeaf := fun _ _ _ _ => ()
-    root := fun _ _ _ _ => trivial
-    send := fun {_ _} _ _ _ _ _ _ _ => trivial
-    leaf := fun _ _ _ _ _ => trivial }, ?_⟩
+    emptyTranscript := fun _ _ _ _ => trivial
+    proverMove := fun {_ _} _ _ _ _ _ _ _ => trivial
+    fullTranscript := fun _ _ _ _ _ => trivial }, ?_⟩
   intros
   simp
 
@@ -418,15 +418,15 @@ def twoState : StateFunction plainRoles twoChallenges Bool (boolRelation.admissi
     | .down _ (.root _), history => (stmt || isZero history.1.1) = true
     | .down _ (.down _ _), history => (stmt || isZero history.1.1 ||
       isZero history.2.1.1) = true
-  root _ _ h := ⟨(), h⟩
-  send sp _ _ h := by
+  emptyTranscript _ _ h := ⟨(), h⟩
+  proverMove sp _ _ h := by
     cases sp with
     | root => exact nomatch h
     | down _ tail =>
       cases tail with
       | root => exact nomatch h
       | down _ tail => cases tail
-  leaf sp history stmt h := by
+  fullTranscript sp history stmt h := by
     cases sp with
     | down _ tail =>
       cases tail with
@@ -616,15 +616,15 @@ def state : StateFunction plainRoles protocol Bool (fun _ => True) (· = true)
     | .root _, _ => stmt = true
     | .down _ (.root _), _ => stmt = true
     | .down _ (.down _ _), history => (stmt || same history.1.1 history.2.1.1) = true
-  root _ _ h := h
-  send sp _ _ h := by
+  emptyTranscript _ _ h := h
+  proverMove sp _ _ h := by
     cases sp with
     | root => exact nomatch h
     | down _ tail =>
       cases tail with
       | root => exact nomatch h
       | down _ tail => cases tail
-  leaf sp history stmt h := by
+  fullTranscript sp history stmt h := by
     cases sp with
     | down _ tail =>
       cases tail with
@@ -771,9 +771,13 @@ theorem optional_rbrSoundness :
       (optionalVerifier.validAcceptanceWith optionalAmbient (fun p => (anyOutput p).language)) draw
       (fun _ => 1 / 2) := by
   obtain ⟨F, hF⟩ := coin_rbrSoundness
-  refine ⟨{ toFun := F.toFun, root := F.root, send := F.send, leaf := ?_ }, hF⟩
+  refine ⟨{
+    toFun := F.toFun
+    emptyTranscript := F.emptyTranscript
+    proverMove := F.proverMove
+    fullTranscript := ?_ }, hF⟩
   intro sp history stmt hfalse hacc
-  exact F.leaf sp history stmt hfalse ((optionalAcceptance _ _).mp hacc)
+  exact F.fullTranscript sp history stmt hfalse ((optionalAcceptance _ _).mp hacc)
 
 /-- Generic soundness applies in `OptionT ProbComp`, where ambient queries lose mass. -/
 theorem optional_soundness :

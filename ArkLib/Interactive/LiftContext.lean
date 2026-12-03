@@ -334,16 +334,16 @@ def StateFunction.liftContext {admO langO : SO → Prop} {admI langI : SI → Pr
     (hacc : ∀ x tr, admO x → ¬ langO x → accO x tr → accI (proj x) tr)
     (F : StateFunction l s SI admI langI accI) : StateFunction l s SO admO langO accO where
   toFun sp history x := admO x → ¬ langO x → F.toFun sp history (proj x)
-  root x hadm h := by
+  emptyTranscript x hadm h := by
     by_contra hlang
     obtain ⟨hadmI, hlangI⟩ := hproj x hadm hlang
-    exact hlangI (F.root (proj x) hadmI (h hadm hlang))
-  send sp history x ho h m := by
+    exact hlangI (F.emptyTranscript (proj x) hadmI (h hadm hlang))
+  proverMove sp history x ho h m := by
     simp only [not_imp] at h ⊢
-    exact ⟨h.1, h.2.1, F.send sp history (proj x) ho h.2.2 m⟩
-  leaf sp history x h hacc' := by
+    exact ⟨h.1, h.2.1, F.proverMove sp history (proj x) ho h.2.2 m⟩
+  fullTranscript sp history x h hacc' := by
     simp only [not_imp] at h
-    exact F.leaf sp history (proj x) h.2.2 (hacc x _ h.1 h.2.1 hacc')
+    exact F.fullTranscript sp history (proj x) h.2.2 (hacc x _ h.1 h.2.1 hacc')
 
 /-- Pull the knowledge state function `F` back along an extractor lens's maps. The pulled-back
 intermediate witness carries a completed transcript and an outer output witness beside the
@@ -370,10 +370,11 @@ def KnowledgeStateFunction.liftContext {WO : SO → Transcript l s → Type}
   extractStep x _ _ sp history m w := (w.1, F.extractStep (proj x) sp history m w.2)
   extractLeaf x sp history wo :=
     (⟨_, wo⟩, F.extractLeaf (proj x) sp history (witOutProj x _ wo))
-  root x ha w h := h.elim
-    (fun hF => hlift x ha _ _ _ (F.root (proj x) (hadm x ha) w.2 hF)) (fun hs => hs _)
-  send sp history x ho m w h := h.imp (F.send sp history (proj x) ho m w.2) id
-  leaf sp history x wo h := (hvalid x _ wo h).imp (F.leaf sp history (proj x) _) id
+  emptyTranscript x ha w h := h.elim
+    (fun hF => hlift x ha _ _ _ (F.emptyTranscript (proj x) (hadm x ha) w.2 hF)) (fun hs => hs _)
+  proverMove sp history x ho m w h := h.imp (F.proverMove sp history (proj x) ho m w.2) id
+  fullTranscript sp history x wo h := (hvalid x _ wo h).imp (F.fullTranscript sp history (proj x)
+    _) id
 
 /-- Round-by-round soundness pulls back along a statement map that sends admissible false
 statements to admissible false statements, when acceptance on such a statement implies

@@ -92,7 +92,7 @@ def nil {S : Type} (B : OracleBundle) : StageChain.Composed ambient S B where
   accepts :=
     { out stmt _ _ _ := stmt
       outQ stmt _ _ := pure stmt
-      law _ _ _ _ := rfl
+      simulateQ_outQ _ _ _ _ := rfl
       accepted stmt p v data t h := by
         erw [StageChain.decideWith_nil] at h
         exact Option.some.inj (eq_of_mem_support_pure _ h) }
@@ -113,7 +113,7 @@ def cons {S : Type} {B : OracleBundle} (s : OracleProtocol) {T : Path s → Type
     OracleVerifier.OutputCompatibility.ofQueried _ _
       (fun stmt p v => acc.outQ stmt _ (View.split _ _ p v).1)
       (fun stmt p v => acc.out stmt _ (View.split _ _ p v).1)
-      (fun _ _ _ _ => acc.law _ _ _ _) fun _ _ _ _ _ h => acc.accepted _ _ _ _ _ h⟩
+      (fun _ _ _ _ => acc.simulateQ_outQ _ _ _ _) fun _ _ _ _ _ h => acc.accepted _ _ _ _ _ h⟩
   accepts :=
     { out stmt p v data :=
         (rest (Path.split s _ p).1).out
@@ -129,9 +129,9 @@ def cons {S : Type} {B : OracleBundle} (s : OracleProtocol) {T : Path s → Type
         simulateQ
           (OracleVerifier.suffixRoute (s₂ := fun p => (rest p).chain.protocol) V stmt p v).impl
           ((rest _).accepts.outQ m _ (View.split _ _ p v).2)
-      law stmt p v data := (OracleMap.simulate_bind_route _ _ data _ _).trans (by
-        rw [acc.law]
-        exact (rest _).accepts.law _ _ _ _)
+      simulateQ_outQ stmt p v data := (OracleMap.simulate_bind_route _ _ data _ _).trans (by
+        rw [acc.simulateQ_outQ]
+        exact (rest _).accepts.simulateQ_outQ _ _ _ _)
       accepted stmt p v data t h := by
         erw [StageChain.verifier_cons, OracleVerifier.append_decideWith, mem_support_bind_iff] at h
         obtain ⟨r, hr, h⟩ := h

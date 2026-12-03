@@ -182,7 +182,7 @@ def OutputCompatibility.ofStatementFree (V₁ : OracleVerifier ambient s₁ S T 
     simp only [appendOutputMap, suffixRoute, h₁, h₂]
     rfl
 
-section DecisionLaws
+section DecisionLemmas
 
 variable (V₁ : OracleVerifier ambient s₁ S T inputs middle)
   (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
@@ -254,7 +254,7 @@ theorem append_decideWith_accepts_of_almostSurely [ambient.AnswerMeasure]
   obtain ⟨mid, rfl, hmid⟩ := hr
   exact hrest mid hmid
 
-end DecisionLaws
+end DecisionLemmas
 
 end OracleVerifier
 
@@ -420,7 +420,7 @@ theorem StatementFree.outputMap_eq {S : Type} {inputs : OracleBundle}
     (stmt : S) : (c.verifier m.compatibility).outputMap stmt = StatementFree.map c m :=
   (StatementFree.certify c m).2 stmt
 
-section Laws
+section CompositionLemmas
 
 variable {S : Type} {inputs : OracleBundle}
   (s : OracleProtocol) {T : Path s → Type} {middle : Path s → OracleBundle}
@@ -468,7 +468,7 @@ theorem decideWith_cons_of_reject (stmt : S) (p : Path (s.append fun p => (rest 
     ((cons s V draw₁ rest).verifier ⟨e, compatible⟩).decideWith stmt p v data = pure none :=
   OracleVerifier.append_decideWith_of_reject V _ compatible stmt p v data h
 
-end Laws
+end CompositionLemmas
 
 /-- With no stages, the composed decision accepts the input statement. -/
 @[simp] theorem decideWith_nil {S : Type} (inputs : OracleBundle)

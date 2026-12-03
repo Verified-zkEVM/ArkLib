@@ -425,15 +425,15 @@ noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
         ((indexedOutputRelation (R := R) (deg := deg) (n := n) tr.path).language)) where
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     n (some (IndexedClaim.initial stmt.1)) sp history
-  root stmt _ h := by
+  emptyTranscript stmt _ h := by
     refine ⟨(), ?_⟩
     change indexedRelation D 0 stmt.1 (stmt.2 ())
     cases n with
     | zero => simpa [foldPrefix, indexedGood, IndexedClaim.initial] using h
     | succ n => simpa [foldPrefix, indexedGood, IndexedClaim.initial] using h
-  send sp history stmt howner hfalse x := by
+  proverMove sp history stmt howner hfalse x := by
     rwa [foldPrefix_send _ _ _ _ _ _ howner x]
-  leaf sp history stmt hfalse hacc :=
+  fullTranscript sp history stmt hfalse hacc :=
     hfalse ((foldPrefix_indexed_leaf D (stmt.2 ()) n _ sp history).mpr
       (indexed_validAcceptance D impl stmt _ hacc))
 

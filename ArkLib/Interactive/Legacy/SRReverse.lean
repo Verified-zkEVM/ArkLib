@@ -74,7 +74,7 @@ local notation "AcceptRelation" => PromiseRelation.const (legacyRel IP.acceptRel
 /-- Keyed SR soundness implies legacy single-salt SR soundness at the same budget and error. -/
 theorem srSoundness_to_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : _root_.Verifier []ₒ S T pSpec)
     (langIn : Set S) (langOut : Set T) (Q : ℕ) (ε : ENNReal)
     (h : (embedSaltedVerifier Salt V).srSoundness srEmptyWorld (srCounts S Salt pSpec)
@@ -90,7 +90,7 @@ theorem srSoundness_to_legacy
 Both games have the same budget and error. -/
 theorem srKnowledgeSoundnessWith_to_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) (Q : ℕ) (ε : ENNReal)
     (h : (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := fun _ _ => Unit)
@@ -147,7 +147,7 @@ error. As both notions allow unbounded extraction, a fixed legacy extractor can 
 from the statement alone whenever one exists. -/
 theorem srKnowledgeSoundness_to_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (Q : ℕ) (ε : ENNReal)
     (h : (embedSaltedVerifier Salt V).srKnowledgeSoundness (Out := Payload)

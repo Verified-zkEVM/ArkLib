@@ -59,8 +59,8 @@ private def tableEquiv : Bool ≃ QueryImpl LegacySpec Id where
 
 private def init : ProbComp (QueryImpl LegacySpec Id) := tableFor <$> ($ᵗ Bool)
 
-private theorem init_uniform : HasUniformTableLaw init :=
-  hasUniformTableLaw_map tableEquiv
+private theorem init_uniform : SamplesRandomFunction init :=
+  samplesRandomFunction_map tableEquiv
 
 private abbrev Tree := saltedProtocol Unit replaySpec
 private abbrev NativeSpec := keyedChallengeSpec Unit Tree

@@ -70,9 +70,9 @@ def guard (F : KnowledgeStateFunction l s S W Win admissible relIn validOutput) 
   extractRoot := F.extractRoot
   extractStep := F.extractStep
   extractLeaf := F.extractLeaf
-  root stmt hadm w h := F.root stmt hadm w (h hadm)
-  send sp history stmt ho x w h hadm := F.send sp history stmt ho x w (h hadm)
-  leaf sp history stmt w h hadm := F.leaf sp history stmt w (h hadm)
+  emptyTranscript stmt hadm w h := F.emptyTranscript stmt hadm w (h hadm)
+  proverMove sp history stmt ho x w h hadm := F.proverMove sp history stmt ho x w (h hadm)
+  fullTranscript sp history stmt w h hadm := F.fullTranscript sp history stmt w (h hadm)
 
 /-- Conjoin a statement predicate to all states and to the extracted input relation.
 The output obligation supplies the same predicate at every leaf cursor. -/
@@ -88,10 +88,10 @@ def condition (F : KnowledgeStateFunction l s S W Win admissible relIn validOutp
   extractRoot := F.extractRoot
   extractStep := F.extractStep
   extractLeaf := F.extractLeaf
-  root stmt ha w h := ⟨h.1, F.root stmt ha w h.2⟩
-  send sp history stmt ho x w h := ⟨h.1, F.send sp history stmt ho x w h.2⟩
-  leaf sp history stmt w h :=
-    ⟨(hout stmt _ w h).1, F.leaf sp history stmt w (hout stmt _ w h).2⟩
+  emptyTranscript stmt ha w h := ⟨h.1, F.emptyTranscript stmt ha w h.2⟩
+  proverMove sp history stmt ho x w h := ⟨h.1, F.proverMove sp history stmt ho x w h.2⟩
+  fullTranscript sp history stmt w h :=
+    ⟨(hout stmt _ w h).1, F.fullTranscript sp history stmt w (hout stmt _ w h).2⟩
 
 /-- Pull back statements and output witnesses, and map the extracted input witnesses. -/
 def comap {S' : Type} {Win' : S' → Type} {W' : S' → Transcript l s → Type}
@@ -108,9 +108,9 @@ def comap {S' : Type} {Win' : S' → Type} {W' : S' → Transcript l s → Type}
   extractRoot stmt w := inputMap stmt (F.extractRoot (f stmt) w)
   extractStep stmt := F.extractStep (f stmt)
   extractLeaf stmt sp history w := F.extractLeaf (f stmt) sp history (outputMap stmt _ w)
-  root stmt h w hw := ⟨_, F.root (f stmt) h w hw, rfl⟩
-  send sp history stmt := F.send sp history (f stmt)
-  leaf sp history stmt w h := F.leaf sp history (f stmt) _ (hout stmt _ w h)
+  emptyTranscript stmt h w hw := ⟨_, F.emptyTranscript (f stmt) h w hw, rfl⟩
+  proverMove sp history stmt := F.proverMove sp history (f stmt)
+  fullTranscript sp history stmt w h := F.fullTranscript sp history (f stmt) _ (hout stmt _ w h)
 
 end restrict
 
@@ -261,7 +261,7 @@ theorem rbrKnowledgeSoundness_append_prefix {admissible₂ : Transcript l s₁ �
   choose F₂ hF₂ using h₂
   exact ⟨KnowledgeStateFunction.append F₁.guard F₂
       (fun tr₁ stmt w h hadm' => glue tr₁ stmt _ hadm'
-        ((F₂ tr₁).root stmt (hadm tr₁ stmt hadm') w h)),
+        ((F₂ tr₁).emptyTranscript stmt (hadm tr₁ stmt hadm') w h)),
     KnowledgeStateFunction.LocallyBounded.append _
       (fun stmt h => KnowledgeStateFunction.BoundedAt.guard (hF₁ stmt h) h) hF₂ hadm⟩
 

@@ -47,9 +47,9 @@ def addState : KnowledgeStateFunction plainRoles oneRound Unit (fun _ => OutWitn
     | down _ tail =>
       cases tail
       exact w
-  root _ _ _ _ := trivial
-  send _ _ _ _ _ _ _ := trivial
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ _ _ _ := trivial
+  proverMove _ _ _ _ _ _ _ := trivial
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- The single step program requests one addition; the root and leaf maps are uncharged. -/
 def addStages : addState.MeasuredStages Nat where
@@ -89,9 +89,9 @@ def emptyState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Uni
   extractRoot _ w := w
   extractStep _ {_ _} sp _ _ _ := nomatch sp
   extractLeaf _ _ _ w := w
-  root _ _ _ h := h
-  send sp _ _ _ _ _ _ := nomatch sp
-  leaf _ _ _ w _ := w.elim
+  emptyTranscript _ _ _ h := h
+  proverMove sp _ _ _ _ _ _ := nomatch sp
+  fullTranscript _ _ _ w _ := w.elim
 
 -- Disposition ME-094.
 /-- The empty protocol with no witnesses has a zero-budget extraction program. -/
@@ -114,9 +114,9 @@ def indexedState : KnowledgeStateFunction plainRoles oneRound Nat (fun n _ => Fi
   extractRoot _ w := w
   extractStep _ {_ _} _ _ _ w := w
   extractLeaf _ _ _ w := w
-  root _ _ _ _ := trivial
-  send _ _ _ _ _ _ _ := trivial
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ _ _ _ := trivial
+  proverMove _ _ _ _ _ _ _ := trivial
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- Measured extraction retains the statement-indexed input and output carrier without encoding. -/
 example (n : Nat) (tr : Transcript plainRoles oneRound) (w : Fin (n + 1)) :

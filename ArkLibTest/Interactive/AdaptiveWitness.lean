@@ -99,14 +99,15 @@ example :
   change (𝒟[oracle.experiment
     (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map (Sigma.mk tagged.1)
     bad ≤ 0 at hbad
-  have law := verifier.adaptiveStraightLineOn_ofProver_experiment world (fun _ => decoder.reader)
+  have experiment_eq := verifier.adaptiveStraightLineOn_ofProver_experiment world
+    (fun _ => decoder.reader)
     extractor tagged (SubSpec.identity empty)
   change 𝒟[oracle.experiment
     (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
         (AdaptiveProver.ofProver tagged))] =
     (𝒟[oracle.experiment
       (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map
-      (Sigma.mk tagged.1) at law
-  simp only [← law, adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
+      (Sigma.mk tagged.1) at experiment_eq
+  simp only [← experiment_eq, adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
 
 end Interactive.AdaptiveWitnessTests

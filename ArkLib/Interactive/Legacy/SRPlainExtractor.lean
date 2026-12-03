@@ -83,7 +83,7 @@ variable {Out : S → Path (saltedProtocol Salt pSpec) → Type}
 a keyed extractor with the same query budget and error under uniform challenge sampling. -/
 theorem srKnowledgeSoundnessWith_of_legacyPlain
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W))
     (E : _root_.Extractor.StateRestoration []ₒ S W Unit pSpec (Salt := Salt))
@@ -103,7 +103,7 @@ theorem srKnowledgeSoundnessWith_of_legacyPlain
 /-- One legacy reduction extractor for all budgets gives one keyed extractor for all budgets. -/
 theorem srKnowledgeSoundness_uniform_of_legacyPlain
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
-    (hInit : HasUniformTableLaw init)
+    (hInit : SamplesRandomFunction init)
     (V : IP.Verifier S pSpec)
     (relation : Set (S × W)) (error : ℕ → ENNReal)
     (h : _root_.Verifier.StateRestoration.knowledgeSoundnessQueryBounded

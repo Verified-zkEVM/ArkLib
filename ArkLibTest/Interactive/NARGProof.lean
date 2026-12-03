@@ -31,9 +31,9 @@ private def adversary : AdaptiveProver emptySpec Unit (Protocol.narg Unit) (fun 
 private def bounded : NARG.BoundedProver emptySpec Unit Unit (fun _ => Unit) counts 0 :=
   ⟨adversary, by simp [AdaptiveProver.nargProgram, adversary]⟩
 
-private abbrev Obs := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
+private abbrev RunOutcome := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
 
-private def accepted : Unit × Obs := ((), ⟨⟨(), ()⟩, (), some ()⟩)
+private def accepted : Unit × RunOutcome := ((), ⟨⟨(), ()⟩, (), some ()⟩)
 
 private theorem adaptive_run :
     (world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary) = pure accepted := by
@@ -50,18 +50,18 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
     Interactive.Verifier.adaptiveKnowledgeSoundnessWith AdversaryModel.knowledgeSoundnessWith at h
   obtain ⟨hmarginal, -, hbad⟩ := h bounded
   let _ : MeasurableSpace Unit := ⊤
-  let _ : MeasurableSpace Obs := ⊤
+  let _ : MeasurableSpace RunOutcome := ⊤
   let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  have hsingle : MeasurableSet ({accepted} : Set (Unit × Obs)) :=
+  have hsingle : MeasurableSet ({accepted} : Set (Unit × RunOutcome)) :=
     MeasurableSet.singleton _
-  have hm := congrArg (fun m : Measure (Unit × Obs) => m {accepted}) hmarginal
+  have hm := congrArg (fun m : Measure (Unit × RunOutcome) => m {accepted}) hmarginal
   rw [Measure.map_apply ExtractionInterface.measurable_observation hsingle] at hm
   have hone : 𝒟[(world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary)]
-      ({accepted} : Set (Unit × Obs)) = 1 := by
+      ({accepted} : Set (Unit × RunOutcome)) = 1 := by
     rw [adaptive_run, evalDist_pure, Measure.dirac_apply' _ hsingle]
     simp
   change _ = 𝒟[(world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary)]
-    ({accepted} : Set (Unit × Obs)) at hm
+    ({accepted} : Set (Unit × RunOutcome)) at hm
   rw [hone] at hm
   have hle : (1 : ℝ≥0∞) ≤ 0 := calc
     1 = _ := hm.symm

@@ -303,9 +303,9 @@ private theorem rbr :
     extractRoot := fun _ _ => ()
     extractStep := fun _ {_ _} _ _ _ _ => ()
     extractLeaf := fun _ _ _ _ => ()
-    root := fun _ _ _ _ => trivial
-    send := fun {_ _} _ _ _ _ _ _ _ => trivial
-    leaf := fun _ _ _ _ _ => trivial }, ?_⟩
+    emptyTranscript := fun _ _ _ _ => trivial
+    proverMove := fun {_ _} _ _ _ _ _ _ _ => trivial
+    fullTranscript := fun _ _ _ _ _ => trivial }, ?_⟩
   intros
   simp
 

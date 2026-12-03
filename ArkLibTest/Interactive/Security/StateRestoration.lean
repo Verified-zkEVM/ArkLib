@@ -283,15 +283,15 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
       | root => exact w
       | down _ tail => cases tail
   extractLeaf _ _ _ w := w
-  root _ _ _ h := h
-  send sp _ _ h x w hw := by
+  emptyTranscript _ _ _ h := h
+  proverMove sp _ _ h x w hw := by
     cases sp with
     | root => exact hw.elim
     | down _ tail =>
       cases tail with
       | root => cases h
       | down _ tail => cases tail
-  leaf sp history _ _ hvalid := by
+  fullTranscript sp history _ _ hvalid := by
     cases sp with
     | down _ tail =>
       cases tail with
@@ -300,20 +300,22 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
         rcases history with ⟨⟨m, ⟨⟩⟩, ⟨⟨c, ⟨⟩⟩, ⟨⟩⟩⟩
         exact hvalid
 
--- Row 1 (StateRestoration L87, inputLaw).
-/-- The root state is the input relation. -/
-theorem inputLaw (z : Stmt) (w : Nat) : knowledge.toFun z (.root _) ⟨⟩ w ↔ Rin z w := Iff.rfl
+-- Row 1 (StateRestoration L87, emptyTranscript_iff).
+/-- The empty-transcript condition identifies the state with the input relation. -/
+theorem emptyTranscript_iff (z : Stmt) (w : Nat) : knowledge.toFun z (.root _) ⟨⟩ w ↔ Rin z w :=
+    Iff.rfl
 
--- Row 2 (StateRestoration L89, outputLaw).
+-- Row 2 (StateRestoration L89, fullTranscript_iff).
 /-- The leaf state on the leaf witness is the valid-output relation, on every transcript. -/
-theorem outputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
+theorem fullTranscript_iff (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔ valid z tr w := by
   rcases tr with ⟨m, ⟨c, ⟨⟩⟩⟩
   rfl
 
 -- Row 3 (StateRestoration L96, preserving).
-/-- The send law at the message, the only prover move. No witness is known after the message, so
+/-- The prover-move condition at the message, the only prover move. No witness is known after the
+message, so
 preservation is vacuous there. -/
 theorem preserving (z : Stmt) (m : Fin 8) (w : Nat) :
     ¬ knowledge.toFun z (.down ⟨⟩ (.root _)) ⟨⟨m, rfl⟩, ⟨⟩⟩ w := id
@@ -391,7 +393,8 @@ def Rout (_ : Stmt) (_ : Transcript oracleRoles (protocol rounds)) (t : Fin 8) (
   w ≤ t.val
 
 /-- An accepted statement related to the witness is a valid output. -/
-theorem plainOutputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (t : Fin 8)
+theorem fullTranscript_of_accepted (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+    (t : Fin 8)
     (w : Nat) (accepted : verdict verifier z tr = some t) (related : Rout z tr t w) :
     valid z tr w := by
   rcases tr with ⟨m, ⟨c, ⟨⟩⟩⟩
@@ -408,7 +411,7 @@ theorem actual_game_bound :
       True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout knowledge (fun _ _ w => w)
-    plainOutputLaw (1 / 2) bounded adversary 0 trivial
+    fullTranscript_of_accepted (1 / 2) bounded adversary 0 trivial
   simpa [rounds] using general
 
 /-- The oracle output relation: the witness is at most the output oracle's data. -/
@@ -416,9 +419,10 @@ def oracleRout (_ : Stmt) (_ : Transcript oracleRoles (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat) : Prop :=
   w ≤ (claim.2 ⟨⟩).val
 
--- Row 15 (StateRestoration L223, oracleOutputLaw).
+-- Row 15 (StateRestoration L223, fullTranscript_closedAccepted_iff).
 /-- The leaf state on the leaf witness is an accepted closed claim related to the witness. -/
-theorem oracleOutputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
+theorem fullTranscript_closedAccepted_iff (z : Stmt) (tr : Transcript oracleRoles
+    (protocol rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔
       ∃ claim, closedVerdict verifier z tr = some claim ∧ oracleRout z tr claim w := by
@@ -430,11 +434,12 @@ theorem oracleOutputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds
     simp [oracleRout]
 
 /-- An accepted closed claim related to the witness is a valid output. -/
-theorem closedOutputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict verifier z tr = some claim)
     (related : oracleRout z tr claim w) : valid z tr w :=
-  (outputLaw z tr w).mp ((oracleOutputLaw z tr w).mpr ⟨claim, accepted, related⟩)
+  (fullTranscript_iff z tr w).mp ((fullTranscript_closedAccepted_iff z tr w).mpr ⟨claim, accepted,
+    related⟩)
 
 -- Row 16 (StateRestoration L245, actual_oracle_game_bound).
 /-- The closed game has knowledge error at most `1/2`. -/
@@ -445,7 +450,7 @@ theorem actual_oracle_game_bound :
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_oracle_knowledge_soundness verifier oracleRout knowledge
-    (fun _ _ w => w) closedOutputLaw (1 / 2) bounded adversary 0 trivial
+    (fun _ _ w => w) fullTranscript_of_closedAccepted (1 / 2) bounded adversary 0 trivial
   simpa [rounds] using general
 
 -- Row 20 (StateRestoration L274, actual_coin_oracle_game_bound).
@@ -458,7 +463,7 @@ theorem actual_coin_oracle_game_bound :
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_oracle_knowledge_soundness_privateCoins verifier oracleRout
-    knowledge (fun _ _ w => w) closedOutputLaw (1 / 2) bounded
+    knowledge (fun _ _ w => w) fullTranscript_of_closedAccepted (1 / 2) bounded
     (OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool) coinAdversary 0
     (fun coin => by cases coin <;> trivial)
   simpa [rounds] using general
@@ -471,7 +476,8 @@ example :
       True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness_privateCoins verifier Rout knowledge
-    (fun _ _ w => w) plainOutputLaw (1 / 2) bounded (OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool)
+    (fun _ _ w => w) fullTranscript_of_accepted (1 / 2) bounded (OptionT.lift ($ᵗ Bool)
+      : OptionT ProbComp Bool)
     coinAdversary 0 (fun coin => by cases coin <;> trivial)
   simpa [rounds] using general
 
@@ -498,10 +504,10 @@ def knowledgeFin : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
   extractRoot := knowledge.extractRoot
   extractStep := knowledge.extractStep
   extractLeaf _ _ _ w := w.val
-  root := knowledge.root
-  send := knowledge.send
-  leaf sp history z w hvalid :=
-    knowledge.leaf sp history z w.val ⟨hvalid, Nat.lt_succ_iff.mp w.isLt⟩
+  emptyTranscript := knowledge.emptyTranscript
+  proverMove := knowledge.proverMove
+  fullTranscript sp history z w hvalid :=
+    knowledge.fullTranscript sp history z w.val ⟨hvalid, Nat.lt_succ_iff.mp w.isLt⟩
 
 /-- `knowledgeFin` has the same bad challenges as `knowledge`, so the same local bound. -/
 theorem boundedFin :
@@ -529,10 +535,11 @@ example (table : Table Stmt Unit rounds) (htrue : table key = true) :
 
 /-- Every accepted statement related to a number is a valid indexed output of the clamped
 number. -/
-theorem finOutputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (t : Fin 8)
+theorem fullTranscript_of_accepted_fin (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+    (t : Fin 8)
     (w : Nat) (accepted : verdict verifier z tr = some t) (related : Rout z tr t w) :
     validFin z tr (clampOut z tr w) :=
-  (plainOutputLaw z tr t w accepted related).1
+  (fullTranscript_of_accepted z tr t w accepted related).1
 
 -- The plain game bound with the indexed output witness, read from the adversary's number.
 example :
@@ -542,7 +549,7 @@ example :
       ¬ Rin result.1 (knowledgeFin.extractAlong result.1 result.2.1
         (clampOut result.1 result.2.1 result.2.2.2))] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout knowledgeFin clampOut
-    finOutputLaw (1 / 2) boundedFin adversary 0 trivial
+    fullTranscript_of_accepted_fin (1 / 2) boundedFin adversary 0 trivial
   simpa [rounds] using general
 
 /-! ### Statement-indexed witness carriers -/
@@ -565,9 +572,9 @@ def indexedKnowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
   extractRoot _ w := w
   extractStep z {_ _} sp history x w := (knowledge.extractStep z sp history x w.1, w.2)
   extractLeaf _ _ _ w := w
-  root _ _ _ h := h
-  send sp history z h x w hw := knowledge.send sp history z h x w.1 hw
-  leaf sp history z w hv := knowledge.leaf sp history z w.1 hv
+  emptyTranscript _ _ _ h := h
+  proverMove sp history z h x w hw := knowledge.proverMove sp history z h x w.1 hw
+  fullTranscript sp history z w hv := knowledge.fullTranscript sp history z w.1 hv
 
 /-- The statement-indexed state function has the same bad-challenge events. -/
 theorem indexedBadChallenge_eq (z : Stmt) {a : OraclePos}
@@ -593,9 +600,11 @@ def indexedReadOut (z : Stmt) (_ : Transcript oracleRoles (protocol rounds))
     (w : Nat) : IndexedWitness z := (w, ⟨0, Nat.zero_lt_succ _⟩)
 
 /-- The accepted verdict provides a valid statement-indexed output witness. -/
-theorem indexedOutputLaw (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (t : Fin 8)
+theorem fullTranscript_of_accepted_indexed (z : Stmt) (tr : Transcript oracleRoles
+    (protocol rounds)) (t : Fin 8)
     (w : Nat) (accepted : verdict verifier z tr = some t) (related : Rout z tr t w) :
-    indexedValid z tr (indexedReadOut z tr w) := plainOutputLaw z tr t w accepted related
+    indexedValid z tr (indexedReadOut z tr w) := fullTranscript_of_accepted z tr t w accepted
+      related
 
 /-- The restoration bound returns witnesses in the selected statement's own carrier. -/
 theorem indexed_game_bound :
@@ -605,7 +614,7 @@ theorem indexed_game_bound :
       ¬ indexedRin result.1 (indexedKnowledge.extractAlong result.1 result.2.1
         (indexedReadOut result.1 result.2.1 result.2.2.2))] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout indexedKnowledge
-    indexedReadOut indexedOutputLaw (1 / 2) indexedBounded adversary 0 trivial
+    indexedReadOut fullTranscript_of_accepted_indexed (1 / 2) indexedBounded adversary 0 trivial
   simpa [rounds] using general
 
 /-- Indexed extraction preserves the input-dependent index while adding the message. -/
@@ -828,13 +837,13 @@ def selectedRelation (b : Bool) (_ : Stmt) (_ : Transcript oracleRoles (protocol
   w ≤ (claim.2 ⟨⟩).val
 
 /-- The original leaf-state equivalence holds in both authored finite carriers. -/
-theorem selectedOracleOutputLaw (b : Bool) (z : Stmt)
+theorem fullTranscript_selectedClosedAccepted_iff (b : Bool) (z : Stmt)
     (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔
       ∃ claim, closedVerdict (oracleSuffixVerifier b) z tr = some claim ∧
         selectedRelation b z tr claim w := by
-  erw [outputLaw]
+  erw [fullTranscript_iff]
   rcases tr with ⟨m, ⟨c, ⟨⟩⟩⟩
   have obs : closedVerdict (oracleSuffixVerifier b) z (path m c) =
       if (show Bool from c) then some (selectedClaim b m) else none := by
@@ -844,12 +853,13 @@ theorem selectedOracleOutputLaw (b : Bool) (z : Stmt)
     simp [valid, selectedRelation, selectedClaim, selectedMessage]
 
 /-- An accepted selected claim satisfies the original leaf knowledge state. -/
-theorem selectedOutputLaw (b : Bool) (z : Stmt)
+theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
     (tr : Transcript oracleRoles (protocol rounds))
     (claim : SelectedValue b × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict (oracleSuffixVerifier b) z tr = some claim)
     (related : selectedRelation b z tr claim w) : valid z tr w :=
-  (outputLaw z tr w).mp ((selectedOracleOutputLaw b z tr w).mpr ⟨claim, accepted, related⟩)
+  (fullTranscript_iff z tr w).mp ((fullTranscript_selectedClosedAccepted_iff b z tr w).mpr ⟨claim,
+    accepted, related⟩)
 
 /-- A restoration game with the authored selector retained in the returned public transcript. -/
 def selectedClosedGame (b : Bool)
@@ -871,7 +881,8 @@ theorem selectedGame_bound (b : Bool)
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤
       (Q + rounds.length) * (1 / 2) := by
   have h := stateRestoration_oracle_knowledge_soundness (oracleSuffixVerifier b)
-    (selectedRelation b) knowledge (fun _ _ w => w) (selectedOutputLaw b) (1 / 2) bounded adv Q hQ
+    (selectedRelation b) knowledge (fun _ _ w => w) (fullTranscript_of_selectedClosedAccepted b)
+      (1 / 2) bounded adv Q hQ
   erw [closedVerificationGame_eq, liftCompRight, liftComp_map,
     StatefulOracle.experiment_map, prEvent_map] at h
   erw [selectedClosedGame, liftCompRight, liftComp_map, StatefulOracle.experiment_map, prEvent_map]
@@ -902,7 +913,7 @@ def selectedPlainRelation (b : Bool) (_ : Stmt) (tr : Transcript oracleRoles (pr
   (show Bool from tr.2.1) = true ∧ w ≤ selectedValue b out
 
 /-- The always-returning plain verifier satisfies the original leaf-state relation. -/
-theorem selectedPlainOutputLaw (b : Bool) (z : Stmt)
+theorem fullTranscript_of_selectedAccepted (b : Bool) (z : Stmt)
     (tr : Transcript oracleRoles (protocol rounds)) (out : SelectedValue b) (w : Nat)
     (accepted : verdict (plainSuffixVerifier b) z tr = some out)
     (related : selectedPlainRelation b z tr out w) : valid z tr w := by
@@ -940,16 +951,16 @@ theorem selected_actual_game_bound (b : Bool) :
   rintro ⟨z, tr, w⟩ ⟨ha, ⟨out, accepted, hc, related⟩, failure⟩
   have accepted' : verdict (plainSuffixVerifier b) z tr = some out :=
     (plainVerdict_prepend b z tr).symm.trans accepted
-  exact ⟨ha, selectedPlainOutputLaw b z tr out w accepted' ⟨hc, related⟩, failure⟩
+  exact ⟨ha, fullTranscript_of_selectedAccepted b z tr out w accepted' ⟨hc, related⟩, failure⟩
 
 /-- The plain frozen output-state equivalence holds at every authored branch and transcript. -/
-theorem selectedPlainOutputLaw_iff (b : Bool) (z : Stmt)
+theorem fullTranscript_selectedAccepted_iff (b : Bool) (z : Stmt)
     (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔
       ∃ out, verdict (plainSuffixVerifier b) z tr = some out ∧
         selectedPlainRelation b z tr out w := by
-  erw [outputLaw]
+  erw [fullTranscript_iff]
   rcases tr with ⟨m, ⟨c, ⟨⟩⟩⟩
   have obs : verdict (plainSuffixVerifier b) z (path m c) =
       some (selectedMessage b m) := by cases b <;> rfl
@@ -1086,8 +1097,8 @@ run_cmd do
       ``Interactive.StateRestorationTests.selectedScriptedRun_eq,
       ``Interactive.StateRestorationTests.replayResult_eq,
       ``Interactive.StateRestorationTests.oracleReplayResult_eq,
-      ``Interactive.StateRestorationTests.selectedOracleOutputLaw,
-      ``Interactive.StateRestorationTests.selectedPlainOutputLaw_iff,
+      ``Interactive.StateRestorationTests.fullTranscript_selectedClosedAccepted_iff,
+      ``Interactive.StateRestorationTests.fullTranscript_selectedAccepted_iff,
       ``Interactive.StateRestorationTests.selected_fresh,
       ``Interactive.StateRestorationTests.selectedGame_bound,
       ``Interactive.StateRestorationTests.selected_actual_game_bound,

@@ -69,11 +69,11 @@ example : ¬ readProgrammed.HasQueryBound counts 2 := by
   simp [NARG.ZKDistinguisher.HasQueryBound, readProgrammed, counts]
 
 run_cmd do
-  let law (key : Bool) := simulateQ FinRatPMF.finRatImpl
+  let dist (key : Bool) := simulateQ FinRatPMF.finRatImpl
     (NARG.zkSimExp world (programmedSimulator key) readProgrammed)
-  unless (law true).prob (some true) == 1 do
+  unless (dist true).prob (some true) == 1 do
     throwError "the distinguisher should see both the earlier answer and the programmed entry"
-  unless (law false).prob none == 1 / 2 do
+  unless (dist false).prob none == 1 / 2 do
     throwError "programming should fail when the earlier answer at that key was false"
 
 end Interactive.Tests.NARGZeroKnowledge

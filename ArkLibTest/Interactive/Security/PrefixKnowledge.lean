@@ -46,15 +46,15 @@ def certificate : KnowledgeStateFunction plainRoles twoBits Unit (fun _ _ => Uni
   extractRoot _ := id
   extractStep _ {_ _} _ _ _ := id
   extractLeaf _ _ _ := id
-  root _ _ _ := False.elim
-  send sp _ _ ho := by
+  emptyTranscript _ _ _ := False.elim
+  proverMove sp _ _ ho := by
     cases sp with
     | root => cases ho
     | down _ tail =>
       cases tail with
       | root => cases ho
       | down _ tail => cases tail
-  leaf sp history _ _ h := by
+  fullTranscript sp history _ _ h := by
     cases sp with
     | down _ tail =>
       cases tail with

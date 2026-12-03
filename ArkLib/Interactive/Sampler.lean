@@ -174,7 +174,7 @@ theorem sampler_challenge {M : Type → Type} [Monad M] [LawfulFunctor M] (C : T
   erw [Functor.map_map]
   rfl
 
-section SamplerLaws
+section SamplerLemmas
 
 variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
 
@@ -262,7 +262,7 @@ theorem run_sampler_receiver [LawfulMonad m] {β : Type} {a : P.A}
 
 end Sampler
 
-end SamplerLaws
+end SamplerLemmas
 
 /-- The sampler in PolyFun's public-coin form, which gives each challenge draw next to the rest of
 the sampler rather than inside it. PolyFun can therefore replay a run on recorded challenges without

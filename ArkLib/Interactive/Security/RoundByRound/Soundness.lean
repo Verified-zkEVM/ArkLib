@@ -32,10 +32,13 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
   partial transcript at it is `history : PartialTranscriptAt l sp` (`RoundByRound/Prefix.lean`).
 * **The state function.** `StateFunction.toFun sp history stmt` is `State(x, τ)`. Its three
   fields are the three obligations, stated for every input:
-  * `root`: an admissible input whose state at the root is true is in the language.
-  * `send`: a false state stays false after any prover message. In the paper this is folded into
+  * The empty-transcript condition (`emptyTranscript`): an admissible input whose state at the root
+    is true is in the language.
+  * The prover-move condition (`proverMove`): a false state stays false after any prover message.
+    In the paper this is folded into
     condition 2, where the prover's message comes before the challenge.
-  * `leaf`: at a complete transcript with a false state, the verifier does not accept.
+  * The full-transcript condition (`fullTranscript`): at a complete transcript with a false state,
+    the verifier does not accept.
 * **The bound.** `rbrSoundness` asks for one state function that meets condition 2 at every
   receiver cursor and history, for every false input. The challenge `x` is drawn by `sampleAt`
   from the handler `draw`, and the error is `ε` of that challenge node. The paper assumes a
@@ -75,15 +78,15 @@ structure StateFunction (s : FreeM P Unit) (S : Type)
     (admissible language : S → Prop) (accepts : S → Transcript l s → Prop) where
   /-- `State(x, τ)` at the cursor `sp` with partial transcript `τ`. -/
   toFun : ∀ {t}, (sp : Cursor.Spine s t) → PartialTranscriptAt l sp → S → Prop
-  /-- An admissible input with a true state at the root is in the language. -/
-  root : ∀ stmt, admissible stmt → toFun (.root s) ⟨⟩ stmt → language stmt
+  /-- Empty-transcript condition. An admissible input with a true state is in the language. -/
+  emptyTranscript : ∀ stmt, admissible stmt → toFun (.root s) ⟨⟩ stmt → language stmt
   /-- A prover message keeps a false state false. -/
-  send : ∀ {a next} (sp : Cursor.Spine s (.liftBind a next)) history stmt,
+  proverMove : ∀ {a next} (sp : Cursor.Spine s (.liftBind a next)) history stmt,
     owner l a = .sender → ¬ toFun sp history stmt → ∀ x,
       ¬ toFun (sp.comp (.down (l.toFunB a x) (.root _)))
         (PartialTranscriptAt.snoc l sp history x) stmt
   /-- The verifier does not accept a complete transcript with a false state. -/
-  leaf : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) history stmt,
+  fullTranscript : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) history stmt,
     ¬ toFun sp history stmt → ¬ accepts stmt (PartialTranscriptAt.complete l sp history)
 
 /-- Round-by-round soundness for any role assignment `l`. Some state function `F` satisfies the

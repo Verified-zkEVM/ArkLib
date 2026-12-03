@@ -93,26 +93,26 @@ private theorem simulateQ_transport_dropEmpty (table : QueryImpl spec Id)
   · exact simulateQ_spec_query (unifFwdAnswerImpl table) (.inr q)
 
 /-- The initializer has uniform law on the full table with its discrete measurable structure. -/
-abbrev HasUniformTableLaw (init : ProbComp (QueryImpl legacy Id)) : Prop :=
+abbrev SamplesRandomFunction (init : ProbComp (QueryImpl legacy Id)) : Prop :=
   let : MeasurableSpace (QueryImpl legacy Id) := ⊤
   𝒟[init] = ProbabilityTheory.uniformOn Set.univ
 
 /-- A draw from a `SampleableType` on the table type has the uniform table law. -/
-theorem hasUniformTableLaw_selectElem (sampler : SampleableType (QueryImpl legacy Id)) :
-    HasUniformTableLaw sampler.selectElem := by
+theorem samplesRandomFunction_selectElem (sampler : SampleableType (QueryImpl legacy Id)) :
+    SamplesRandomFunction sampler.selectElem := by
   let : MeasurableSpace (QueryImpl legacy Id) := ⊤
   exact sampler.evalDist_selectElem_eq_uniform
 
 /-- Mapping a uniform draw bijectively onto the table type gives a uniform initializer. -/
-theorem hasUniformTableLaw_map {β : Type} [SampleableType β]
-    (e : β ≃ QueryImpl legacy Id) : HasUniformTableLaw (e <$> ($ᵗ β)) :=
-  hasUniformTableLaw_selectElem (SampleableType.ofEquiv e)
+theorem samplesRandomFunction_map {β : Type} [SampleableType β]
+    (e : β ≃ QueryImpl legacy Id) : SamplesRandomFunction (e <$> ($ᵗ β)) :=
+  samplesRandomFunction_selectElem (SampleableType.ofEquiv e)
 
 /-- With finitely many keys, the lazy cache and a uniformly sampled legacy table give the
 same law for every program in the empty world. Both experiments preserve private draws. -/
 theorem srExperiment_evalDistEq_eager [DecidableEq ι] [Finite ι]
     [∀ q, SampleableType (spec.Range q)]
-    (init : ProbComp (QueryImpl legacy Id)) (hInit : HasUniformTableLaw init)
+    (init : ProbComp (QueryImpl legacy Id)) (hInit : SamplesRandomFunction init)
     (key : spec.Domain ≃ legacy.Domain)
     (answer : ∀ q, spec.Range q ≃ legacy.Range (key q))
     (program : OracleComp (unifSpec + ([]ₒ + spec)) α) :

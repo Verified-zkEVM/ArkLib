@@ -64,20 +64,20 @@ private abbrev decoder (P : Type) (stmt : Unit) :
       (Wout := fun _ => Unit) (NARG.Verifier.proofOutput P ∘ Protocol.narg.pathEquiv) :=
   ⟨fun _ _ => some stmt, fun _ _ _ => some (), fun _ _ _ => ()⟩
 
-private abbrev Obs (P : Type) :=
+private abbrev RunOutcome (P : Type) :=
   Outcome plainRoles (Protocol.narg P) (fun _ => Unit) (fun _ => Unit)
 
 private abbrev Chosen (P : Type) := Unit × (_ : P) × Unit
 
-private def accepted {P : Type} (x : Chosen P) : Unit × Obs P :=
+private def accepted {P : Type} (x : Chosen P) : Unit × RunOutcome P :=
   (x.1, ⟨⟨x.2.1, ()⟩, x.2.2, some ()⟩)
 
 private def result {P : Type} (w : Option Unit) (x : Chosen P) :
-    (stmt : Unit) × Obs P × Option (R.Witness stmt) := ⟨x.1, (accepted x).2, w⟩
+    (stmt : Unit) × RunOutcome P × Option (R.Witness stmt) := ⟨x.1, (accepted x).2, w⟩
 
 private def afterProver {P : Type} (v : NARG.Verifier spec Unit P (fun _ => Unit))
     (e : Ext P) (x : Chosen P) (pl : QueryLog spec) :
-    OracleComp (unifSpec + spec) ((stmt : Unit) × Obs P × Option (R.Witness stmt)) := do
+    OracleComp (unifSpec + spec) ((stmt : Unit) × RunOutcome P × Option (R.Witness stmt)) := do
   let tr : Transcript plainRoles (Protocol.narg P) := ⟨x.2.1, ()⟩
   let (verdict, vl) ← liftComp (v.decide x.1 tr.path (toPlainView _ tr)).run.withQueryLog
     (unifSpec + spec)
@@ -123,7 +123,7 @@ private theorem component (e : Ext Unit)
     NARG.Verifier.proofKnowledgeSoundnessWith V world counts R Q e 0 := by
   intro adv
   let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (Obs Unit) := ⊤
+  let : MeasurableSpace (RunOutcome Unit) := ⊤
   let : ∀ s, MeasurableSpace (R.Witness s) := fun _ => ⊤
   let a := adv.val
   have hrun : (world.prod (.fresh _)).experiment (V.adaptiveRun a) =
@@ -141,12 +141,12 @@ private theorem component (e : Ext Unit)
   · dsimp only [Verifier.adaptiveStraightLineOn]
     erw [hj]
     let valid := (decoder Unit ()).judgement.valid
-    let event (z : (stmt : Unit) × Obs Unit × Option (R.Witness stmt)) :=
+    let event (z : (stmt : Unit) × RunOutcome Unit × Option (R.Witness stmt)) :=
       R.admissible z.1 ∧ valid z.2.1 ∧ ∀ wit ∈ z.2.2, ¬ R.rel z.1 wit
     have hm : MeasurableSet {z | event z} := by
       apply MeasurableSpace.measurableSet_iInf.mpr
       intro stmt
-      change MeasurableSet {z : Obs Unit × Option (R.Witness stmt) |
+      change MeasurableSet {z : RunOutcome Unit × Option (R.Witness stmt) |
         True ∧ valid z.1 ∧ ∀ wit ∈ z.2, ¬ R.rel stmt wit}
       simp only [true_and]
       exact (measurable_fst (MeasurableSet.of_discrete (s := {o | valid o}))).inter
@@ -175,7 +175,7 @@ private theorem sharedRegister_sequence_fails :
   intro hs
   obtain ⟨_, _, hb⟩ := hs ⟨a, by simp [AdaptiveProver.nargProgram, a]⟩
   dsimp only [Verifier.adaptiveStraightLineOn] at hb
-  let : MeasurableSpace (Obs (Unit × Unit)) := ⊤
+  let : MeasurableSpace (RunOutcome (Unit × Unit)) := ⊤
   let : ∀ s, MeasurableSpace (R.Witness s) := fun _ => ⊤
   erw [hj, evalDist_pure] at hb
   have impossible : (1 : ℝ≥0∞) ≤ 0 := calc

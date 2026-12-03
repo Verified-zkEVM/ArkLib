@@ -111,8 +111,8 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
   toFun {_} sp history _ := match sp, history with
     | .down _ (.down _ (.down _ (.down _ _))), hist => hist.2.2.2.1.1 = (0 : Fin 4)
     | _, _ => False
-  root _ _ h := h.elim
-  send sp _ _ h := by
+  emptyTranscript _ _ h := h.elim
+  proverMove sp _ _ h := by
     cases sp with
     | root => exact fun _ _ => id
     | down _ tail =>
@@ -125,7 +125,7 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
           cases tail with
           | root => contradiction
           | down _ tail => cases tail
-  leaf sp hist stmt h := by
+  fullTranscript sp hist stmt h := by
     cases sp with | down _ sp =>
       cases sp with | down _ sp =>
         cases sp with | down _ sp =>
