@@ -143,6 +143,23 @@ where
       return answer
     | ⟨3, h⟩ => nomatch h
 
+/-- The challenges of `foldPSpec` are sampled uniformly: the out-of-domain point from `F`, and the
+shift queries and combination randomness from `Fin (2 ^ (log_order - k))` and `F`. -/
+instance
+    {F : Type} [Field F] [DecidableEq F] [SampleableType F]
+    {log_order : ℕ}
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    {num_vars : ℕ}
+    (num_sumcheck_rounds : Fin (num_vars + 1))
+    (num_queries : ℕ) :
+    ∀ idx, SampleableType ((foldPSpec domain num_sumcheck_rounds num_queries).Challenge idx)
+  | ⟨0, h⟩ => nomatch h
+  | ⟨1, _⟩ => (inferInstance : SampleableType F)
+  | ⟨2, h⟩ => nomatch h
+  | ⟨3, _⟩ =>
+    (inferInstance :
+      SampleableType ((Fin num_queries → Fin (2 ^ (log_order - num_sumcheck_rounds))) × F))
+
 end Spec
 
 end Whir

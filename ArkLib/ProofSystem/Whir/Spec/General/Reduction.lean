@@ -150,6 +150,52 @@ section
 
 open ProtocolSpec
 
+/-- The protocol specification of the full WHIR oracle reduction: the WHIR rounds, the last
+sumcheck, and the final step. -/
+abbrev pSpecFull
+    {F : Type} [Field F] [DecidableEq F]
+    {log_order : ℕ}
+    {num_vars : ℕ}
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (deg : ℕ)
+    (params : FoldingParams num_vars) :=
+  letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
+  letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
+    ⟨params.num_sumcheck_rounds params.num_whir_rounds,
+      params.num_sumcheck_rounds_lt (round := Fin.last _)⟩
+  (ProtocolSpec.seqCompose fun round : Fin params.num_whir_rounds ↦
+    pSpecDefeqViable domain num_vars deg params.num_sumcheck_rounds
+      (params.num_queries round.1) round
+      (params.num_sumcheck_rounds_lt (round := round.castSucc))) ++ₚ
+  Sumcheck.Spec.pSpec F (2 * deg) last_num_sumcheck_rounds ++ₚ
+  pSpecFinal
+    F
+    (remaining_vars - last_num_sumcheck_rounds)
+    (params.num_queries params.num_whir_rounds)
+    last_num_sumcheck_rounds
+    (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+
+-- TODO why do these need declaring manually?
+instance
+    {F : Type} [Field F] [DecidableEq F]
+    {log_order : ℕ}
+    {num_vars : ℕ}
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (deg : ℕ)
+    (params : FoldingParams num_vars) :
+    ∀ i, OracleInterface ((pSpecFull domain deg params).Message i) :=
+  instOracleInterfaceMessageAppend
+
+instance
+    {F : Type} [Field F] [DecidableEq F] [SampleableType F]
+    {log_order : ℕ}
+    {num_vars : ℕ}
+    (domain : Domain.SmoothCosetFftDomain log_order F)
+    (deg : ℕ)
+    (params : FoldingParams num_vars) :
+    ∀ i, SampleableType ((pSpecFull domain deg params).Challenge i) :=
+  instSampleableTypeChallengeAppend
+
 noncomputable def reductionFinalFull
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
@@ -157,7 +203,26 @@ noncomputable def reductionFinalFull
   {num_vars deg : ℕ} [NeZero deg]
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars) :=
+  (params : FoldingParams num_vars) :
+  letI lastRound := Fin.last params.num_whir_rounds
+  letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
+  letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
+    ⟨params.num_sumcheck_rounds params.num_whir_rounds,
+      params.num_sumcheck_rounds_lt (round := lastRound)⟩
+  letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
+  OracleReduction
+    (oSpec := oSpec)
+    (StmtIn := StatementRound F num_vars deg params.num_sumcheck_rounds
+      (0 : Fin (params.num_whir_rounds + 1)))
+    (OStmtIn := OracleStatementRound domain params.num_sumcheck_rounds
+      (0 : Fin (params.num_whir_rounds + 1)))
+    (WitIn := WitnessRound F num_vars params.num_sumcheck_rounds
+      (0 : Fin (params.num_whir_rounds + 1)))
+    (StmtOut := StatementRound F num_vars deg params.num_sumcheck_rounds lastRound ×
+      Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds)
+    (OStmtOut := OracleStatementMid domainRound deg)
+    (WitOut := WitnessPreSumcheck F remaining_vars)
+    (pSpec := pSpecFull domain deg params) :=
   OracleReduction.append
     (reductionWithLastRound (deg := deg) oSpec domain params)
     (reductionFinal (deg := deg) oSpec domain params)

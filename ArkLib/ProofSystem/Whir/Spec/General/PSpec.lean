@@ -71,6 +71,19 @@ instance {F} [Field F] [DecidableEq F] {num_vars} {repetition_param log_order : 
                   final_folding_parameter domain).Message j)
   | _ => OracleInterface.instDefault
 
+/-- The final queries of `pSpecFinal` are sampled uniformly from
+`Fin (2 ^ (log_order - final_folding_parameter))`. -/
+instance {F} [Field F] [DecidableEq F] {num_vars} {repetition_param log_order : ℕ}
+    {final_folding_parameter : ℕ}
+    {domain : Domain.SmoothCosetFftDomain log_order F} :
+    ∀ j,
+      SampleableType
+        ((pSpecFinal F num_vars repetition_param final_folding_parameter domain).Challenge j)
+  | ⟨0, h⟩ => nomatch h
+  | ⟨1, _⟩ =>
+    (inferInstance :
+      SampleableType (Fin repetition_param → Fin (2 ^ (log_order - final_folding_parameter))))
+
 end EndingSpec
 
 end Spec
