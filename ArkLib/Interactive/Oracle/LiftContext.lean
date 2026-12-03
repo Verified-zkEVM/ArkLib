@@ -410,7 +410,8 @@ theorem liftContext_soundness
   have hc := V'.compatible_of_mem_support_run _ _ p hrun ht'
   exact Compatible.of_liftWorld_coins (V := V) hc
 
-/-- Lifting the statement and the prover output maps the outcome of the private-coin run. -/
+/-- The private-coin run with a lifted context maps the inner run on the projected statement
+and oracle data. It applies `f` to the prover output and the statement lens to accepted verdicts. -/
 private theorem liftContext_runWithCoins_mapOutput {A B : Transcript oracleSig s → Type}
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
@@ -425,7 +426,8 @@ private theorem liftContext_runWithCoins_mapOutput {A B : Transcript oracleSig s
   simp only [liftWorld_self, liftContext_liftWorld_run, run_mapOutput, Functor.map_map,
     simulateQ_map]
 
-/-- Every accepted verdict of a private-coin run is compatible with the verifier. -/
+/-- Each accepting outcome in the support of `runWithCoins` has a verdict compatible with
+the verifier at the input statement, oracle data and transcript path. -/
 private theorem compatible_of_mem_support_runWithCoins {Out : Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI) (stmt : InnerIn)
     (data : inputsI.Data) (p : Prover oracleSig (unifSpec + ambient) s Out)

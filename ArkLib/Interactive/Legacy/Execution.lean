@@ -609,8 +609,8 @@ theorem experiment_verifier_run_evalDistEq (world : StatefulOracle unifSpec oSpe
   exact experiment_prod_ofStateless_evalDistEq world chImpl chImpl
     ((distEqFrom_observeWith world.impl chImpl V stmt p).map f)
 
-/-- The embedded prover uses only the legacy oracle slot. Its run lifts the legacy-tree
-verifier's execution into the interface with private coins. -/
+/-- The outcome program of the embedded reduction is the run of the embedded verifier against
+the embedded prover, lifted past the private coin slot. -/
 theorem embedReduction_runOutcome (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (stmt : StmtIn) (wit : WitIn) :
     (embedReduction R).runOutcome stmt wit =

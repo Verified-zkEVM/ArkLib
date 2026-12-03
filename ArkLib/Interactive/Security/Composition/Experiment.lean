@@ -196,7 +196,8 @@ def stageQueries {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
   QueryImpl.ofLift unifSpec (OracleComp (unifSpec + (ambient + full))) +
     (QueryImpl.verifierWithCoins (ambient := ambient) (chal := full) + draw)
 
-/-- Routing a stage preserves the two interfaces accessible to the prover. -/
+/-- Composing `proverWithCoins` with `stageQueries draw` sends private coin and world queries
+to their corresponding slots in the target interface. -/
 theorem stageQueries_prover {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
     (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) :
     (⟨fun q => simulateQ (stageQueries draw) (QueryImpl.proverWithCoins q)⟩ :
@@ -206,13 +207,14 @@ theorem stageQueries_prover {κ ν : Type} {ch : OracleSpec κ} {full : OracleSp
   · exact simulateQ_spec_query (stageQueries draw) (.inl q)
   · exact simulateQ_spec_query (stageQueries draw) (.inr (.inl q))
 
-/-- Routing a stage uses its prescribed challenge handler. -/
+/-- Routing a stage challenge query `c` with `stageQueries draw` returns `draw c`. -/
 theorem stageQueries_challenge {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
     (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) (c : κ) :
     simulateQ (stageQueries draw) (QueryImpl.challengeWithCoins c) = draw c :=
   simulateQ_spec_query (stageQueries draw) (.inr (.inr c))
 
-/-- A verifier's world queries are independent of the challenge routing. -/
+/-- Routing a verifier's world computation through `stageQueries draw` equals lifting it
+directly into the target world slot. -/
 theorem stageQueries_verifier {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
     (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) (x : OracleComp ambient α) :
     simulateQ (stageQueries draw) (simulateQ QueryImpl.verifierWithCoins x) =
@@ -220,7 +222,8 @@ theorem stageQueries_verifier {κ ν : Type} {ch : OracleSpec κ} {full : Oracle
   QueryImpl.simulateQ_simulateQ_eq_of_apply
     (fun q => simulateQ_spec_query (stageQueries draw) (.inr (.inl q))) x
 
-/-- Routing the prefix draws through the appended protocol preserves private coins. -/
+/-- Routing a prefix stage with the appended protocol's challenge queries gives `prefixQueries`
+extended to preserve private coin queries. -/
 theorem stageQueries_prefixDraw :
     stageQueries (ambient := ambient) ⟨prefixDraw l s₁ s₂ QueryImpl.challengeWithCoins⟩ =
       (prefixQueries l s₁ s₂).routeWithCoins := by
@@ -231,7 +234,8 @@ theorem stageQueries_prefixDraw :
       (fun x => liftComp x (unifSpec + (ambient + challengeSpec l (s₁.append s₂)))) s₁ s₂
       (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight c
 
-/-- Routing the suffix draws through the appended protocol preserves private coins. -/
+/-- At prefix path `p`, routing a suffix stage with the appended protocol's challenge queries
+gives `suffixQueries` extended to preserve private coin queries. -/
 theorem stageQueries_suffixDraw (p : Path s₁) :
     stageQueries (ambient := ambient) ⟨suffixDraw l s₁ s₂ QueryImpl.challengeWithCoins p⟩ =
       (suffixQueries l s₁ s₂ p).routeWithCoins := by

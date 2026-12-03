@@ -40,7 +40,8 @@ outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This
 * `Outcome`: the transcript, the prover's output and the verdict of a run.
 * `Verifier.run V stmt p`: the run of the verifier `V` against the prover `p`.
 * `Reduction.runOutcome R stmt wit` runs the honest prover with a leading private coin slot.
-  `Reduction.run` keeps only the accepted results.
+  `Reduction.run` returns the transcript, prover output and accepted output statement in
+  `OptionT`, with rejection as failure.
 * `FreshChallenges`, `FreshChallengesAt`: a query handler answers each challenge query with the
   distribution of a given draw, from every state. Security theorems that interpret the queries with
   an arbitrary handler take this as a hypothesis.
@@ -371,7 +372,8 @@ theorem Verifier.onAccept_run_none {ι : Type} {ambient : OracleSpec ι}
   refine bind_congr fun r => ?_
   simp
 
-/-- On an accepted statement the guarded private-coin run equals the original run. -/
+/-- Running `V.onAccept` with private coins on `some t` equals running `V` with private coins
+on `t` and the same prover. -/
 theorem Verifier.onAccept_runWithCoins_some {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Type} {U : Path s → Type} {Out : Transcript plainSig s → Type}
     (V : Verifier ambient s T U) (t : T) (p : Prover plainSig (unifSpec + ambient) s Out) :

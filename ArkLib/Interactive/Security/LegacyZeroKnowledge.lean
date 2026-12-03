@@ -16,7 +16,8 @@ public import ArkLib.OracleReduction.Security.ChallengePresampling
 
 The ambient oracle uses a stateless handler in both executions. The legacy view samples the whole
 challenge tuple before running the prover. The tree draws each challenge at its node.
-Both executions give the same law for the public transcript.
+Both executions give the same law for the public transcript, after encoding the legacy
+transcript on the tree.
 -/
 
 @[expose] public section
@@ -29,7 +30,8 @@ open scoped ENNReal ProbabilityTheory
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {ambient : OracleSpec ι}
   {S W T U : Type}
 
-/-- Each challenge recorded by the prover comes from the fixed tuple. -/
+/-- In every reachable prover state at round `k`, the transcript records the prescribed value
+from `c` for each challenge before round `k`. -/
 private theorem fixed_transcript (P : _root_.Prover ambient S W T U pSpec)
     (stmt : S) (wit : W) (c : pSpec.Challenges) (k : Fin (n + 1))
     (z : pSpec.Transcript k × P.PrvState k)
@@ -63,7 +65,8 @@ private theorem fixed_transcript (P : _root_.Prover ambient S W T U pSpec)
       · have hlt := Nat.lt_of_le_of_ne (Nat.le_of_lt_succ hq) he
         exact (Transcript.concat_apply_lt _ _ _ hlt hq).trans (ih prev hp hlt)
 
-/-- The legacy view with presampled challenges records the complete transcript. -/
+/-- With challenges fixed to `c`, applying `f` to the transcript assembled from the prover's
+messages and `c` gives the same computation as applying `f` to the final-round transcript. -/
 private theorem fixed_view (impl : QueryImpl ambient ProbComp)
     (P : _root_.Prover ambient S W T U pSpec) (stmt : S) (wit : W) (c : pSpec.Challenges)
     {β : Type} (f : pSpec.FullTranscript → β) :
@@ -149,7 +152,8 @@ def encodeVerifierView (v : _root_.Reduction.IPVerifierView S pSpec) :
   let tr := (transcriptEquiv pSpec).symm v.2
   ⟨Transcript.path tr, toPlainView _ tr⟩
 
-/-- The pre-decision view of an embedded prover, with the legacy view encoded on the tree. -/
+/-- Under the stateless ambient handler `impl`, the embedded reduction's honest-verifier view
+has the same distribution as the encoded legacy view. -/
 theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     [∀ i, Inhabited (pSpec.Challenge i)] (impl : QueryImpl ambient ProbComp)
     (R : _root_.Reduction ambient S W T U pSpec) (stmt : S) (wit : W) :
@@ -206,8 +210,9 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     (simulateQ (impl + ch) (liftM (R.prover.output z.2)))
     (pure (encodeVerifierView (stmt, z.1)) : ProbComp _)
 
-/-- Statistical HVZK transfers from the legacy prover to its embedding. Dropping the simulator's
-statement field and encoding its transcript can only decrease total variation distance. -/
+/-- If `sim` achieves legacy statistical honest-verifier zero knowledge with error `error`
+under `impl`, encoding its output with `encodeVerifierView` achieves the same bound for the
+embedded reduction. -/
 theorem hvzkWith_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     [∀ i, Inhabited (pSpec.Challenge i)] (impl : QueryImpl ambient ProbComp)
     (R : _root_.Reduction ambient S W T U pSpec)
