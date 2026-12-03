@@ -1185,7 +1185,6 @@ public import ArkLib.ProofSystem.Sumcheck.DomainEquivalence
 public import ArkLib.ProofSystem.Sumcheck.Execution
 public import ArkLib.ProofSystem.Sumcheck.Fold
 public import ArkLib.ProofSystem.Sumcheck.FoldComposition
-public import ArkLib.ProofSystem.Sumcheck.Impl.Basic
 public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
 public import ArkLib.ProofSystem.Sumcheck.Impl.OracleProver
 public import ArkLib.ProofSystem.Sumcheck.Impl.Projection
