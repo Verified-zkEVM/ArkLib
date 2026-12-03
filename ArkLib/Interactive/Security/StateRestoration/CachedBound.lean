@@ -11,8 +11,9 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.ExpectedFreshQueryInfi
 /-!
 # Bad answers from a cached oracle
 
-The simulation handles prover coins and world queries as private draws interleaved with keyed
-queries. A weighted resampling bound then applies to the keyed cache.
+The probability of a bad cached execution is bounded by the worst-case charge of its keyed
+queries when each key's charge bounds its bad-answer probability under uniform resampling.
+Prover coins and world queries carry zero charge.
 -/
 
 @[expose] public section
@@ -24,14 +25,15 @@ open scoped ENNReal
 
 variable {ι D α : Type} {ambient : OracleSpec ι} {keyed : OracleSpec D}
 
-/-- Use a fixed answer table on cache misses. -/
+/-- A keyed oracle that starts with an empty cache and uses `g` to answer cache misses. -/
 def fixedTable (keyed : OracleSpec D) [DecidableEq D] (g : ∀ t, keyed t) :
     StatefulOracle unifSpec keyed where
   State := keyed.QueryCache
   init := pure ∅
   impl := ((QueryImpl.ofFn g).liftTarget ProbComp).withCaching
 
-/-- Handle world queries with private draws and forward the original coin and keyed queries. -/
+/-- Interpret world queries with the world's handler and state. Forward the original
+coin and keyed queries while preserving the world state. -/
 def inlineWorldImpl (world : StatefulOracle unifSpec ambient) :
     QueryImpl (unifSpec + (ambient + keyed))
       (StateT world.State (OracleComp (unifSpec + keyed))) where
@@ -48,7 +50,8 @@ def inlineWorld (world : StatefulOracle unifSpec ambient)
     OracleComp (unifSpec + keyed) (α × world.State) :=
   (simulateQ (inlineWorldImpl world) program).run st
 
-/-- Inlining the world preserves a query bound that counts every keyed query. -/
+/-- If the original program makes at most `Q` counted queries and the count includes every
+keyed query, the inlined program makes at most `Q` keyed queries. -/
 theorem isQueryBoundP_inlineWorld (world : StatefulOracle unifSpec ambient)
     (program : OracleComp (unifSpec + (ambient + keyed)) α) (st : world.State)
     {counts : ℕ ⊕ (ι ⊕ D) → Prop} [DecidablePred counts]
@@ -129,8 +132,8 @@ private theorem charge_inlineWorld_le (world : StatefulOracle unifSpec ambient)
   rw [add_zero, zero_add] at hq
   exact ⟨q, hq⟩
 
-/-- Running the remaining queries after inlining the world has the same joint execution law
-as running the product oracle. -/
+/-- Running the inlined program against the keyed oracle gives the same law as running the
+original program against the product oracle. The law includes the result and both final states. -/
 theorem run_inlineWorld (world : StatefulOracle unifSpec ambient)
     (oracle : StatefulOracle unifSpec keyed)
     (program : OracleComp (unifSpec + (ambient + keyed)) α)
@@ -328,9 +331,10 @@ private theorem expectedFreshQueryCharge_le
     obtain ⟨p, hp⟩ := charge_randomOracleLoggedRun_le program error ∅ z hz
     exact hp.trans (hbound p)
 
-/-- Bound a cached experiment by the total weight of its keyed queries. For each fixed table,
-each execution satisfying the event must exhibit a bad key in the final cache. The proof
-resamples one cell at a time with all other cells fixed. Coin and world queries carry no weight. -/
+/-- An event in a cached experiment has probability at most the worst-case charge `B`.
+In each fixed-table execution of the event, the final cache must contain a bad key.
+The charge of a key bounds the probability that it is bad under uniform resampling with all
+other answers fixed. Coin and world queries carry zero charge. -/
 theorem prEvent_cached_le_of_bad_queries (world : StatefulOracle unifSpec ambient)
     (program : OracleComp (unifSpec + (ambient + keyed)) α) (error : D → ℝ≥0∞)
     (B : ℝ≥0∞)

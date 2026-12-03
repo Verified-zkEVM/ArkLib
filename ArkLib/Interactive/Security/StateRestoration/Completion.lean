@@ -190,7 +190,8 @@ private theorem completeWith_entries_of_some (s : Protocol) (path : Path s)
       · obtain ⟨entry, hm, rfl⟩ := List.mem_map.mp he
         exact ih () path _ tail ht entry hm
 
-/-- Completion records each challenge answer at its keyed position in the final cache. -/
+/-- Every challenge answer in a supported completion result is stored in the final cache
+under the key for `stmt` and that challenge node. -/
 theorem complete_cache_hits {S : Type} {s : Protocol} [DecidableEq S]
     [DecidableEq (ChallengeNode plainSig s)] (stmt : S) (path : Path s)
     (so : QueryImpl (keyedChallengeSpec S s) ProbComp)

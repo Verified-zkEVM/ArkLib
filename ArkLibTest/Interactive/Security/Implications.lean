@@ -337,8 +337,9 @@ private theorem challengeVerdict_rbrKnowledgeSoundness :
   intros
   simp
 
-/-- The verdict is the Boolean challenge. The SR output relation accepts either Boolean, and the
-RBR output relation holds at the verdict supported by the completed transcript. -/
+/-- The coin verifier that returns its Boolean challenge has zero SR knowledge error.
+The SR output relation permits either Boolean, while the RBR relation requires the verdict to
+equal the challenge in the completed transcript. -/
 example (init : ProbComp Nat) (Q : ℕ) :
     challengeVerdict.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
       unitRelation challengeOutput
@@ -514,7 +515,8 @@ private abbrev TwoSR := unifSpec + (counter + keyedChallengeSpec Bool twoChallen
 private def secondChallenge : ChallengeNode plainSig twoChallenges :=
   ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
 
-/-- Query the second challenge and submit the path for completion. -/
+/-- A prover that queries the second challenge at input `false` and returns its answer
+with the path left for completion. -/
 private def querySecond : SRProver counter Bool twoChallenges (fun _ _ => Fin 4) := do
   let answer ← liftM (TwoSR.query (.inr (.inr (false, secondChallenge))))
   return ⟨false, ⟨(), (), ()⟩, answer⟩
@@ -527,7 +529,7 @@ private instance : DecidablePred twoCounts
   | .inl _ | .inr (.inl _) => isFalse id
   | .inr (.inr _) => isTrue trivial
 
-/-- The prover spends one query and leaves the first challenge to completion. -/
+/-- The prover that queries the second challenge stays within a one-query budget. -/
 private theorem querySecond_budget : IsQueryBoundP querySecond twoCounts 1 := by
   unfold querySecond
   rw [isQueryBoundP_query_bind_iff]
@@ -544,7 +546,8 @@ private theorem two_srSoundness (init : ProbComp Nat) :
     (fun _ => le_rfl) two_card using 1
   norm_num [div_eq_mul_inv]
 
-/-- The SR bound for the out-of-order prover is `3 / 4`. -/
+/-- When the prover queries the second challenge first, the probability of accepting a
+valid output for an admissible false input is at most `3 / 4`. -/
 example (init : ProbComp Nat) :
     letI : MeasurableSpace Bool := ⊤
     letI : MeasurableSpace (SROutcome counter Bool twoChallenges (fun _ _ => Fin 4)

@@ -54,8 +54,8 @@ correspondence.
 
 open OracleComp OracleSpec
 
-/-- A predicate-targeted query bound controls the total charge when counted queries cost at
-most `cap` and all other queries are free. -/
+/-- A program that makes at most `Q` counted queries has worst-case cost at most `Q * cap`
+when each counted query costs at most `cap` and every other query is free. -/
 theorem OracleComp.IsQueryBoundP.worstCaseCostBound {ι α : Type} {spec : OracleSpec ι}
     {program : OracleComp spec α} {counts : ι → Prop} [DecidablePred counts]
     {Q : ℕ} (bounded : IsQueryBoundP program counts Q) {weight : ι → ENNReal} {cap : ENNReal}

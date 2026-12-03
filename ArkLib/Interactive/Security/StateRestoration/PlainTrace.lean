@@ -56,8 +56,9 @@ private theorem supported_verdict (V : Verifier ambient s S T)
     loggingOracle.fst_map_run_simulateQ p
   rwa [erase, ht] at hm
 
-/-- Each completed transcript entry is present in the final cache. Every observed accepting
-verdict lies in the support of the verifier's decision from some world state. -/
+/-- In a supported state-restoration run, the final cache contains every challenge answer
+in the completed transcript under its key for the chosen statement. Every accepting verdict
+lies in the support of the verifier's decision on that transcript from some world state. -/
 theorem srGame_cache_hits_and_verdict [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
     (V : Verifier ambient s S T) (world : StatefulOracle unifSpec ambient)
     (so : QueryImpl (keyedChallengeSpec S s) ProbComp) (adv : SRProver ambient S s Out)

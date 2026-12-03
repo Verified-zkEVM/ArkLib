@@ -222,14 +222,15 @@ namespace StateFunction
 
 variable {admissible language : S → Prop} {accepts : S → Transcript plainSig s → Prop}
 
-/-- The answer at a key for an admissible false statement turns the state from false to true
-at the prefix reconstructed from the table. -/
+/-- Holds when the key's statement is admissible and false and the table's answer
+changes the state from false to true at that key's challenge prefix. -/
 @[no_expose] def badPlainKey (F : StateFunction plainSig s S admissible language accepts)
     (key : S × ChallengeNode plainSig s) (table : PlainTable S s) : Prop :=
   admissible key.1 ∧ ¬ language key.1 ∧
     badPlainEntry (fun stmt => flipTest (fun sp history => F.toFun sp history stmt)) key table
 
-/-- Resampling one answer costs at most its node error for every background table. -/
+/-- The probability that a key is bad after uniform resampling is at most its node
+error, with all other table entries fixed. -/
 theorem badPlainKey_resample_bound
     [DecidableEq (S × ChallengeNode plainSig s)] [∀ q, SampleableType (challengeSpec plainSig s q)]
     {F : StateFunction plainSig s S admissible language accepts}
@@ -291,15 +292,16 @@ private theorem badChallengeAlong_toPrefixTest
     · exact Or.inl ⟨h, _, hprev, hnext⟩
     · exact Or.inr (ih (plainSig.toFunB a x) (F.child x) tr w h)
 
-/-- The answer at a key for an admissible statement is a bad challenge for the knowledge
-state function at the prefix reconstructed from the table. -/
+/-- Holds when the key's statement is admissible and the table's answer belongs to the
+knowledge state function's bad challenge set at that key's challenge prefix. -/
 @[no_expose] def badPlainKey
     (F : KnowledgeStateFunction plainSig s S W Win admissible relIn validOutput)
     (key : S × ChallengeNode plainSig s) (table : PlainTable S s) : Prop :=
   admissible key.1 ∧
     badPlainEntry (fun stmt {_ _} sp history x => x ∈ F.badChallenge sp history stmt) key table
 
-/-- Resampling one answer costs at most its node error for every background table. -/
+/-- The probability that a key is bad for the knowledge state function after uniform
+resampling is at most its node error, with all other table entries fixed. -/
 theorem badPlainKey_resample_bound
     [DecidableEq (S × ChallengeNode plainSig s)] [∀ q, SampleableType (challengeSpec plainSig s q)]
     {F : KnowledgeStateFunction plainSig s S W Win admissible relIn validOutput}
@@ -317,8 +319,9 @@ theorem badPlainKey_resample_bound
     exact bounded key.1 ha a next sp h history
   · simp [badPlainKey, ha]
 
-/-- Failure of extraction on an admissible transcript with a valid output identifies a bad
-answer in every table that agrees with the transcript's challenge entries. -/
+/-- If backward extraction gives an invalid input witness for an admissible statement
+with a valid output witness, every table that agrees with the transcript has a bad key
+among those transcript entries. -/
 theorem exists_badPlainKey
     (F : KnowledgeStateFunction plainSig s S W Win admissible relIn validOutput)
     {stmt : S} {tr : Transcript plainSig s} (table : PlainTable S s)
