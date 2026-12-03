@@ -14,8 +14,8 @@ public import ArkLib.Security.PrivateCoins
 The unsalted and single-salt constructions support a stateful ambient oracle.
 A fixed verifier-message function preserves perfect completeness. A shared lazy random oracle
 preserves the interactive completeness bound. The single-salt construction samples its salt
-privately and uniformly without changing the ambient state. Its private-coin oracle is the
-last oracle slot of the compiled argument.
+privately and uniformly without changing the ambient state. The compiled argument uses
+`unifSpec + (oSpec + fsSpec)` for private draws, ambient queries, and Fiat–Shamir challenges.
 
 ## Main results
 

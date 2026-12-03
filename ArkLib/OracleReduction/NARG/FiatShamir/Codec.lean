@@ -65,10 +65,12 @@ namespace Codec
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {U : Type}
 
+/-- Use the codec’s round encoder to serialize a prover message. -/
 instance (priority := high) instSerializeMessage [c : Codec pSpec U] (i : pSpec.MessageIdx) :
     Serialize (pSpec.Message i) (Vector U (proverMessageSize i)) where
   serialize := c.encode i
 
+/-- Use the codec’s round decoder to deserialize a verifier challenge. -/
 instance (priority := high) instDeserializeChallenge [c : Codec pSpec U] (i : pSpec.ChallengeIdx) :
     Deserialize (pSpec.Challenge i) (Vector U (verifierMessageSize i)) where
   deserialize := c.decode i

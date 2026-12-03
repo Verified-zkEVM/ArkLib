@@ -750,15 +750,16 @@ theorem InteractiveProtocol.Core.compileFiatShamir_toVerifier
     using (IP.verifier.compileFiatShamir_eq_verify stmt (messages 0)).symm
 
 /-- Reassociating the compiled verifier's oracle interface preserves its public-query embedding. -/
-theorem CanonicalFS.SoundnessProofs.liftPublicVerification
-    {Context α : Type} (context : Context) (messages : pSpec.Messages)
+private theorem assocRight_verifyWithTranscript
+    {ChallengeContext α : Type} (challengeContext : ChallengeContext) (messages : pSpec.Messages)
     (verify : pSpec.FullTranscript → OracleComp oSpec α) :
-    ((messages.deriveTranscriptSR (oSpec := unifSpec + oSpec) context) >>= fun tr =>
-      liftCompLeft (extraSpec := fsVerifierMessageOracle Context pSpec)
+    ((messages.deriveTranscriptSR (oSpec := unifSpec + oSpec) challengeContext) >>= fun tr =>
+      liftCompLeft (extraSpec := fsVerifierMessageOracle ChallengeContext pSpec)
         (liftCompRight (extraSpec := unifSpec) (verify tr))).assocRight =
     liftCompRight (extraSpec := unifSpec)
-      ((messages.deriveTranscriptSR (oSpec := oSpec) context) >>= fun tr =>
-        liftCompLeft (extraSpec := fsVerifierMessageOracle Context pSpec) (verify tr)) := by
+      ((messages.deriveTranscriptSR (oSpec := oSpec) challengeContext) >>= fun tr =>
+        liftCompLeft (extraSpec := fsVerifierMessageOracle ChallengeContext pSpec)
+          (verify tr)) := by
   rw [OracleComp.assocRight, liftCompRight, simulateQ_bind, liftComp_bind]
   congr 1
   · rw [liftComp_def]
@@ -784,7 +785,7 @@ theorem CanonicalFS.SoundnessProofs.uniformReductionVerifier [SampleableType Sal
   rw [hV, CanonicalFS.fsSaltedVerify_eq_deriveTranscriptSR,
     CanonicalFS.fsSaltedVerify_eq_deriveTranscriptSR]
   simpa only [Verifier.liftOracles, OptionT.run_mk, liftCompRight, liftCompLeft] using
-    CanonicalFS.SoundnessProofs.liftPublicVerification (stmt, (proof 0).1) (proof 0).2
+    assocRight_verifyWithTranscript (stmt, (proof 0).1) (proof 0).2
       (fun tr => (V.verify stmt tr).run)
 
 /-- The uniform application compiler lifts a verifier that only uses the public oracles. -/
@@ -799,6 +800,6 @@ theorem CanonicalFS.SoundnessProofs.uniformProtocolVerifier [SampleableType Salt
     InteractiveProtocol.Core.compileFiatShamir, InteractiveVerifier.compileFiatShamir, hV,
     ProtocolSpec.Messages.deriveTranscriptFS]
   simpa only [liftCompLeft] using
-    CanonicalFS.SoundnessProofs.liftPublicVerification (stmt, proof.1) proof.2 (V.verify stmt)
+    assocRight_verifyWithTranscript (stmt, proof.1) proof.2 (V.verify stmt)
 
 end ProtocolVerifier

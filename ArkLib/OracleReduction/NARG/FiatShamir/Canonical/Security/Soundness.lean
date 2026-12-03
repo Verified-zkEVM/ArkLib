@@ -144,9 +144,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- Single-salt FS soundness with standard private randomness.
 
 For a uniform ROM on a finite verifier-message query domain, initialize with a uniformly
-sampled table. For an infinite domain, a size-bounded instantiation can sample a table
-uniformly on a finite subset containing every relevant query key and extend it by fixed
-answers elsewhere. The state-restoration premise must use that same table law. -/
+sampled table. See `CanonicalFS.publicCoin_soundness` for size-bounded domains. -/
 theorem canonicalFiatShamir_soundness
     {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec)
@@ -275,7 +273,12 @@ variable {Statement Witness : Type}
 omit [∀ sec s n, VCVCompatible (Salt sec s n)]
   [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)] in
 /-- Canonical Fiat--Shamir soundness with the full public parameters and size-restricted
-state-restoration premise. The reduction preserves the error and public-query budget. -/
+state-restoration premise. The reduction preserves the error and public-query budget.
+
+For an infinite statement type, one table law samples independent uniform answers on a finite
+set of keys and fixes answers elsewhere. Both games use this same law. To identify it with a
+uniform random oracle, every reachable query, including the adversary’s own queries, must lie
+in that set. The size check on the final statement alone does not enforce this. -/
 theorem publicCoin_soundness (language : Set Statement)
     (error : ℕ → ℕ → ℕ → ℕ → ENNReal)
     (hSR : ∀ sec, IP.srSoundness (init sec) (fun _ n => V sec n)

@@ -80,8 +80,8 @@ If \(\IPSymbol\) has completeness error at most \(\epsilon\ge0\) for relation \(
 oracle distribution of \Cref{def:basic_fs_oracle_distribution}. The prover and verifier use
 the same lazy Fiat--Shamir random oracle, with an initially empty query cache. The interactive
 and compiled experiments use the same ambient oracle handler and initial ambient-state
-distribution. The compiled prover draws the salt uniformly from the private-coin slot after
-the ambient and Fiat--Shamir challenge oracles. Perfect completeness holds for every fixed
+distribution. The compiled prover draws the salt uniformly from the leading private-coin slot,
+followed by the ambient and Fiat--Shamir challenge oracles. Perfect completeness holds for every fixed
 verifier-message function shared by the prover and verifier.
 \end{theorem}
 

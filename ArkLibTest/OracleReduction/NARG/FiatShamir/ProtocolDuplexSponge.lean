@@ -184,16 +184,23 @@ run_cmd do
       Id.run (simulateQ (zeroCoins + oracleImpl) (dsfs.verifier () dsfsBytes)) then
     throwError "Both verifiers must observe the private coin answer"
 
-/-- The last message in the regression protocol is a prover message, so no state law for
-omitted challenges is needed to apply fixed-realization completeness. -/
-example [∀ i, SampleableType (spec.Challenge i)]
-    (impl : QueryImpl ambient (StateT Bool ProbComp))
-    (f : QueryImpl (duplexSpongeOracle Unit UInt8) Id)
-    (h : protocol.completeness (pure false) impl Set.univ 0) :
+/-- The honest witness echoes every challenge, so the compiled verifier accepts for every
+fixed sponge realization. The final prover message discharges the terminal-state condition. -/
+example (impl : QueryImpl ambient (StateT Bool ProbComp))
+    (f : QueryImpl (duplexSpongeOracle Unit UInt8) Id) :
     (protocol.duplexSpongeFiatShamir 1 (pure #v[7])).completeness (pure false)
-      (DuplexSpongeFS.ScheduledExecution.interp impl f) Set.univ 0 :=
-  DuplexSpongeFS.payload_perfectCompleteness_fixed protocol (pure false) impl f #v[7] Set.univ
-    (.of_lastIsProverMessage _ _ rfl) h
+      (DuplexSpongeFS.ScheduledExecution.interp impl f) {p | p.2 = false} 0 := by
+  apply DuplexSpongeFS.payload_perfectCompleteness_fixed protocol (pure false) impl f #v[7] _
+    (.of_lastIsProverMessage _ _ rfl)
+  rintro ⟨⟩ wit (rfl : wit = false)
+  have hRun : protocol.run () false = (do
+      let _ ← spec.getChallenge ⟨0, rfl⟩
+      pure true) := by
+    change (do
+      let c ← liftM (spec.getChallenge ⟨0, rfl⟩)
+      pure (c == c) : OracleComp (ambient + [spec.Challenge]ₒ'challengeOracleInterface) Bool) = _
+    simp
+  simp [hRun, StateT.run'_eq]
 
 end UniformSalt
 

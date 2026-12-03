@@ -119,7 +119,7 @@ Let \(\IPSymbol\) be a public-coin IP with perfect completeness for \(\Relation\
 \(\DSFSCodec\) be a codec for \(\IPSymbol\), and let \(\SaltLength\) be a nonnegative integer.
 The interactive and compiled experiments use the same stateful ambient oracle handler and
 initial ambient-state distribution. The compiled prover draws the salt uniformly from the
-private-coin slot after the ambient and duplex-sponge oracles. Assume that the interactive
+leading private-coin slot, followed by the ambient and duplex-sponge oracles. Assume that the interactive
 prover's challenge handlers for any trailing verifier rounds omitted by the compiled prover
 preserve the ambient state. Then the
 argument \(\NARGSymbol=\DSFSTransform\) of \Cref{constr:dsfs_transformation} and its

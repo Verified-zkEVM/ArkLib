@@ -266,7 +266,7 @@ home_page/            site assets and assembled website root
   the ambient state.
   The reference protocol runner lives in `DuplexSponge/Completeness/ReferenceExecution.lean`.
 - `InteractiveProof/IP.lean` owns `InteractiveProver`, `InteractiveVerifier`, and
-  `InteractiveProtocol`, with a private uniform-coin slot after the shared oracles.
+  `InteractiveProtocol`, with a private uniform-coin slot before the shared oracles.
   `NonInteractiveArgument/NARG.lean` owns the honest prover and
   verifier interface. The compilers in `FiatShamir/Canonical/Construction.lean` and
   `FiatShamir/DuplexSponge/Construction.lean` expose NARG-string generation and Boolean

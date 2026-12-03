@@ -12,8 +12,8 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.E
 # Completeness of duplex-sponge Fiat–Shamir
 
 The structured and serialized arguments share the stateful ambient oracle handler of the interactive
-protocol. The source prover and verifier can draw from a separate uniform-coin slot. In the
-compiled interface that slot follows the public sponge oracle and also supplies the salt.
+protocol. The leading slot supplies private uniform draws to both parties, including the prover’s
+salt. The ambient and public sponge oracles follow it in the compiled interface.
 `DuplexSpongeOracleFamily.sampleWithState` samples the public sponge realization independently
 of the ambient initialization.
 The optimized prover omits the terminal sponge work. The omitted challenge
