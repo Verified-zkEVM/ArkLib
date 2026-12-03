@@ -123,8 +123,8 @@ variable (B : Block) [∀ u, Fintype (B.Alphabet u)]
 the divisions of `Block.error` in `ℚ≥0` are the divisions in `ℝ≥0∞` of
 `OracleComp.isFinder_blockFinder`. An admissible block has nonempty alphabets
 (`Block.Admissible.nonempty`). An empty alphabet at a coordinate whose threshold is at least `2`
-makes the two differ: `ℚ≥0` divides by zero to `0` and `ℝ≥0∞` to `⊤`. With a threshold of `0` or
-`1` the coordinate's term is `0` on both sides. -/
+makes the two differ. A positive numerator divided by zero gives `0` in `ℚ≥0` and `⊤` in
+`ℝ≥0∞`. With a threshold of `0` or `1` the coordinate's term is `0` on both sides. -/
 theorem coe_error (hne : ∀ u, Nonempty (B.Alphabet u)) :
     ((B.error : ℝ≥0) : ℝ≥0∞) =
       ∑ u, ((B.threshold u - 1 : ℕ) : ℝ≥0∞) / (Fintype.card (B.Alphabet u) : ℝ≥0∞) := by
