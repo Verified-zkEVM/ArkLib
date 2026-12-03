@@ -14,6 +14,8 @@ public import ArkLib.Interactive.Security.Composition.Completeness
 This file proves a stage chain complete from the completeness of each stage, by induction on the
 chain with `OracleReduction.append_completeness` at every boundary.
 
+The experiment uses coins, world, then challenges. Each verifier's embedding uses the world slot.
+
 A chain's reduction is the nested append of its stages, so the induction step is one application
 of `OracleReduction.append_completeness`: the first stage is the prefix and the rest of the chain
 at each prefix path is the suffix. The step needs the two hypotheses of that theorem at every
@@ -54,9 +56,8 @@ another, and the composed bound must hold on every path.
 Each stage must be complete from every start state, since it runs from whatever ambient state the
 earlier stages left.
 
-The witness type is fixed at each boundary: a stage's prover takes a witness of type `Win` and
-hands over one of type `Wmid` for every path. Stages whose output witness type depends on the
-path or on the intermediate statement are not covered yet.
+The witness types at each boundary are fixed. A stage's prover takes a witness of type
+`Win` and hands over one of type `Wmid` for every path and intermediate statement.
 -/
 
 @[expose] public section
@@ -256,12 +257,12 @@ def Reorders (impl : QueryImpl ambient (StateT σ ProbComp)) :
       (challenges : QueryImpl
         (challengeSpec oracleSig (s.append fun p => (rest p).protocol)) ProbComp)
       (stmt : _) (w : Win), rel stmt w →
-      experiment ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges))
-          (((stage V P).append (fun p => (next p).reduction (e.1 p)) e.2).runOutcome
-            stmt.1 stmt.2 w) =ᵈ
-        experiment ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges))
-          ((stage V P).appendBoundaryRun (fun p => (next p).reduction (e.1 p)) stmt.1 stmt.2
-            w)) ∧
+      ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)).experiment
+          (liftComp (((stage V P).append (fun p => (next p).reduction (e.1 p)) e.2).runOutcome
+            stmt.1 stmt.2 w) _) =ᵈ
+        ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)).experiment
+          (liftComp ((stage V P).appendBoundaryRun (fun p => (next p).reduction (e.1 p))
+            stmt.1 stmt.2 w) _)) ∧
     ∀ p, (next p).Reorders impl (e.1 p)
 
 /-- The chain of no stages runs to one outcome: the verifier accepts the input claim and the
@@ -290,13 +291,14 @@ theorem nil_completeness {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.
     (OracleVerifier.Output (StageChain.nil (ambient := ambient) (S := S) B).Out
       (StageChain.nil (ambient := ambient) (S := S) B).outputs)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment oracle
-    (((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt.1 stmt.2 w)] _
-  rw [nil_runOutcome rel stmt.1 stmt.2 w]
+  change 1 - 0 ≤ 𝒟[oracle.experiment
+    (liftComp
+      (((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt.1 stmt.2 w) _)] _
+  rw [nil_runOutcome rel stmt.1 stmt.2 w, liftComp_pure]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ hobs
+    have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨(stmt.1, stmt.2), rfl, rfl, hrel⟩

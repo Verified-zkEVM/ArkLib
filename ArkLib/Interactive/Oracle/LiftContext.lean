@@ -349,6 +349,34 @@ theorem validAcceptance_liftContext
   · rintro ⟨state, t, final, hmem, ht⟩
     exact ⟨state, _, final, ⟨⟨some t, final⟩, hmem, rfl, rfl⟩, ht⟩
 
+/-- The statement lens acts on the same run after embedding the verifier beside coins. -/
+private theorem liftContext_liftWorld_run {Out : Transcript oracleSig s → Type}
+    (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
+      outputsI)
+    (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI) (stmt : OuterIn)
+    (data : inputsO.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    ((V.liftContext lens).liftWorld (ambient := unifSpec + ambient)).run stmt data prover =
+      (fun obs => ⟨obs.1, obs.2.1,
+          obs.2.2.map (lens.toStatementLens.lift (stmt, data) obs.1.path)⟩) <$>
+        (V.liftWorld (ambient := unifSpec + ambient)).run (lens.stmt.proj stmt)
+          ((lens.projOracle stmt).f data) prover := by
+  rw [run_eq_decideWith, run_eq_decideWith]
+  simp only [decideWith_liftWorld_coins, liftContext_decideWith, liftComp_map, simulateQ_map]
+  simp only [map_eq_bind_pure_comp, bind_assoc]
+  refine bind_congr fun r => ?_
+  obtain ⟨tr, out, ⟨⟩⟩ := r
+  refine bind_congr fun o => ?_
+  cases o <;> rfl
+
+/-- A verdict reachable through the world embedding is compatible with the original verifier. -/
+theorem Compatible.of_liftWorld_coins
+    {V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI} {stmt path t}
+    (h : (V.liftWorld (ambient := unifSpec + ambient)).Compatible stmt path t) :
+    V.Compatible stmt path t := by
+  obtain ⟨view, msgs, hv, hd⟩ := h
+  rw [decideWith_liftWorld_coins] at hv
+  exact ⟨view, msgs, mem_support_of_mem_support_liftComp _ _ _ hv, hd⟩
+
 /-- If `V` is sound with error `ε` and the statement lens on statements with oracle data is sound
 for `V.Compatible`, the lifted verifier is sound with the same error. -/
 theorem liftContext_soundness
@@ -367,14 +395,20 @@ theorem liftContext_soundness
   intro Out stmt hadm hlang p
   obtain ⟨hadmI, hlangI⟩ := hlens.proj_sound stmt hadm hlang
   refine le_trans ?_ (h Out (lens.toStatementLens.proj stmt) hadmI hlangI p)
-  rw [liftContext_run]
+  rw [liftContext_liftWorld_run]
   dsimp only
-  rw [experiment_map]
+  rw [OracleComp.reassocRight, simulateQ_map, StatefulOracle.experiment_map]
   refine prEvent_map_le_of_support _ _ _ _ fun obs hobs => ?_
   rintro ⟨t, ht, hout⟩
   obtain ⟨t', ht', rfl⟩ := Option.map_eq_some_iff.mp ht
   refine ⟨t', ht', hlens.lift_sound stmt _ t' hadm hlang ?_ hout⟩
-  exact V.compatible_of_mem_support_run _ _ p (support_experiment_subset _ _ hobs) ht'
+  let V' := V.liftWorld (ambient := unifSpec + ambient)
+  let inner := V'.run (lens.stmt.proj stmt.1) ((lens.projOracle stmt.1).f stmt.2) p
+  have hstage := StatefulOracle.support_experiment_subset oracle
+    (simulateQ QueryImpl.reassocRight inner) hobs
+  have hrun := support_simulateQ_subset QueryImpl.reassocRight inner hstage
+  have hc := V'.compatible_of_mem_support_run _ _ p hrun ht'
+  exact Compatible.of_liftWorld_coins (V := V) hc
 
 /-- If `V` with the given honest prover is complete with error `ε` and the context lens on
 statements with oracle data is complete for `V.Compatible`, the lifted verifier with the lifted
@@ -410,14 +444,14 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
           (OracleVerifier.Output InnerOut outputsI)) := ⊤
       Interactive.completeness inputI outputI
         (OutputJudgement.ofOutcome outputI readStatementI readWitnessI)
-        (fun x w => 𝒟[experiment oracle
-          (V.run x.1 x.2 (prover x (witnessI x w)))]) ε) :
+        (fun x w => 𝒟[oracle.experiment
+          (liftComp (V.run x.1 x.2 (prover x (witnessI x w))) _)]) ε) :
     letI : MeasurableSpace (Outcome oracleSig s OuterO
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
     Interactive.completeness inputO outputO
       (OutputJudgement.ofOutcome outputO readStatementO readWitnessO)
-      (fun x w => 𝒟[experiment oracle ((V.liftContext lens).run x.1 x.2
-        (Prover.liftContext lens.toStatementLens.proj witLens prover x (witnessO x w)))]) ε := by
+      (fun x w => 𝒟[oracle.experiment (liftComp ((V.liftContext lens).run x.1 x.2
+        (Prover.liftContext lens.toStatementLens.proj witLens prover x (witnessO x w))) _)]) ε := by
   let : MeasurableSpace
       (Outcome oracleSig s OuterO (OracleVerifier.Output OuterOut outputsO)) := ⊤
   let : MeasurableSpace
@@ -425,15 +459,15 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
   have hI := h.2 _ w' hrel'
-  change 1 - ε ≤ 𝒟[experiment oracle
-    ((V.liftContext lens).run stmt.1 stmt.2
+  change 1 - ε ≤ 𝒟[oracle.experiment
+    (liftComp ((V.liftContext lens).run stmt.1 stmt.2
       (Strategy.mapOutput (witLens.lift stmt (witnessO stmt w))
-        (prover (lens.toStatementLens.proj stmt) (witLens.proj stmt (witnessO stmt w)))))] _
-  change 1 - ε ≤ 𝒟[experiment oracle
-    (V.run (lens.toStatementLens.proj stmt).1 (lens.toStatementLens.proj stmt).2
-      (prover (lens.toStatementLens.proj stmt) (witnessI _ w')))] _ at hI
+        (prover (lens.toStatementLens.proj stmt) (witLens.proj stmt (witnessO stmt w))))) _)] _
+  change 1 - ε ≤ 𝒟[oracle.experiment
+    (liftComp (V.run (lens.toStatementLens.proj stmt).1 (lens.toStatementLens.proj stmt).2
+      (prover (lens.toStatementLens.proj stmt) (witnessI _ w'))) _)] _ at hI
   rw [hw'] at hI
-  rw [liftContext_run, run_mapOutput, Functor.map_map, experiment_map]
+  rw [liftContext_run, run_mapOutput, Functor.map_map, liftComp_map, StatefulOracle.experiment_map]
   rw [← prEvent_eq_evalDist_of_discrete] at hI ⊢
   refine le_trans hI (prEvent_le_map_of_support _ _ _ _ fun obs hobs hhon => ?_)
   obtain ⟨tr, o, verdict⟩ := obs
@@ -443,7 +477,10 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     exact absurd ht (by simp [OutputJudgement.ofOutcome])
   | some t =>
     exact hlens.lift_complete stmt w hrel tr o t
-      (V.compatible_of_mem_support_run _ _ _ (support_experiment_subset _ _ hobs) rfl) hhon
+      (V.compatible_of_mem_support_run _ _ _
+        (mem_support_of_mem_support_liftComp _ _ _
+          (StatefulOracle.support_experiment_subset _ _ hobs)) rfl)
+      hhon
 
 /-- If `V` is round-by-round sound with error `ε` and the statement lens on statements with oracle
 data is sound for `V.Compatible`, the lifted verifier is round-by-round sound with the same draw

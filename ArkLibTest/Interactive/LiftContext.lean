@@ -89,12 +89,12 @@ theorem evenReduction_completeness :
       (fun _ _ _ => ()) (fun _ w => w) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n w (h : n % 2 = 0) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment zeroOracle (evenReduction.runOutcome n w)] _
-  rw [evenReduction_runOutcome n w h]
+  change 1 - 0 ≤ 𝒟[zeroOracle.experiment (liftComp (evenReduction.runOutcome n w) _)] _
+  rw [evenReduction_runOutcome n w h, liftComp_pure]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ hobs
+    have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨n, rfl, rfl, h⟩
@@ -105,8 +105,11 @@ theorem evenVerifier_soundness :
   intro Out n _ hlang p
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
-  obtain ⟨v, hv⟩ :=
-    evenVerifier.compatible_of_mem_support_run n p (support_experiment_subset _ _ hobs) ht
+  let verifier := evenVerifier.liftWorld (ambient := unifSpec + ([]ₒ : OracleSpec PEmpty))
+  have hstage := StatefulOracle.support_experiment_subset zeroOracle
+    (simulateQ QueryImpl.reassocRight (verifier.run n p)) hobs
+  have hrun := support_simulateQ_subset QueryImpl.reassocRight (verifier.run n p) hstage
+  obtain ⟨v, hv⟩ := (verifier.compatible_of_mem_support_run n p hrun ht).of_liftWorld_coins
   have hodd : ¬ n % 2 = 0 := fun h => hlang ⟨(), h⟩
   simp [evenVerifier, hodd] at hv
 

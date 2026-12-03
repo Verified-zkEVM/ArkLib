@@ -283,8 +283,8 @@ open Interactive.HiddenSendRunTests
 -- rebuild design notes.
 /-- The prover's ambient log of the logged run. -/
 def proverLog (payload hidden : Nat) (bit : Bool) : QueryLog HiddenSendRunTests.ambient :=
-  ((simulateQ (logger bit) ((verifier true).runWithLog () noData
-    (prover payload hidden))).run []).1.2.1
+  ((simulateQ (TestFixtures.withFixtureCoins (logger bit)) ((verifier true).runWithLog () noData
+    (TestFixtures.liftFixtureProver (prover payload hidden)))).run []).1.2.1
 
 -- PhasedRun 3, restated: per-move profiles are removed, and the query profile is
 -- `QueryLog.countQ`. For every oracle message, private output and challenge, the prover's ambient

@@ -720,12 +720,13 @@ theorem append_soundness_of_pure_decide
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
     (hpure : ∀ p v, ∃ r, (V₁.decide stmt p v).run = pure r)
-    (hprefix : Pr{let o ← (experiment
-      (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
-      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧ middle.language t] ≤ ε₁)
-    (hadmissible : Pr{let o ← (experiment
-      (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
-      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t, o.2.2 = some t ∧
+    (hprefix : Pr{let o ←
+      ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+      (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
+        o.2.2 = some t ∧ middle.language t] ≤ ε₁)
+    (hadmissible : Pr{let o ←
+      ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+      (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
@@ -735,8 +736,8 @@ theorem append_soundness_of_pure_decide
           (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ← (experiment (world.prod (.ofStateless challenges))
-      ((V₁.append V₂).run stmt prover))}[
+    Pr{let obs ← ((world.prod (.ofStateless challenges)).experiment
+      (liftComp ((V₁.append V₂).run stmt prover) _))}[
       ∃ u, obs.2.2 = some u ∧ output.language u] ≤ ε₁ + δ + ε₂ :=
   Verifier.append_soundness_of_standalone V₁ V₂ world challenges middle output stmt prover
     ε₁ δ ε₂ (Verifier.boundaryDecidedRun_eq_of_pure V₁ V₂ stmt prover hpure ▸ .refl _) hprefix
@@ -751,15 +752,13 @@ theorem append_soundness_of_stateless
     (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
     (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
-    (hprefix : Pr{let o ← (experiment
-      ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
-        (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
-      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
+    (hprefix : Pr{let o ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
+        (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+      (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         o.2.2 = some t ∧ middle.language t] ≤ ε₁)
-    (hadmissible : Pr{let o ← (experiment
-      ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
-        (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
-      (V₁.run stmt (Focal.splitPrefix prover)))}[∃ t,
+    (hadmissible : Pr{let o ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
+        (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+      (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
@@ -769,10 +768,9 @@ theorem append_soundness_of_stateless
           (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ← (experiment
-      ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
-        (.ofStateless challenges))
-      ((V₁.append V₂).run stmt prover))}[∃ u, obs.2.2 = some u ∧ output.language u] ≤
+    Pr{let obs ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
+        (.ofStateless challenges)).experiment
+      (liftComp ((V₁.append V₂).run stmt prover) _))}[∃ u, obs.2.2 = some u ∧ output.language u] ≤
         ε₁ + δ + ε₂ :=
   Verifier.append_soundness_of_standalone V₁ V₂ ⟨_, init, g.liftTarget (StateT σ ProbComp)⟩
     challenges middle output stmt prover

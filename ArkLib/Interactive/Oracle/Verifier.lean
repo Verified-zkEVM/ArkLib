@@ -26,7 +26,7 @@ output oracles (`outputMap`). The output oracles are implemented from the input 
 oracle messages on the path alone, without `ambient`.
 
 The oracles that a decision may query depend on the shape path of the run: `pathBundle` joins
-the input oracles with the oracle messages on the path (`ArkLib.Interactive.Oracle.Message`).
+the input oracles with the oracle messages on the path.
 An output oracle is one `OracleMap`: concrete data, an implementation of its queries, and the law
 that the two agree.
 
@@ -35,10 +35,9 @@ that the two agree.
 `Readable.OracleVerifier.equiv` identifies it with the library's `OracleVerifier`, which splits
 the view into its shape path and the moves along that path.
 
-`OracleVerifier.run V stmt data prover` is the oracle form of `Verifier.run`
-(`ArkLib.Interactive.Execution`). The prover plays against the sampler. Then the decision runs on
-the view, and its queries to the input oracles and the oracle messages are answered from `data`
-and the messages in the transcript. On acceptance, the output is the output statement together
+`OracleVerifier.run V stmt data prover` plays the prover against the sampler. The decision then
+runs on the view. Its input oracle queries are answered from `data` and its message oracle
+queries from the transcript. On acceptance, the output is the output statement together
 with the data of the output oracles.
 
 ## Main definitions
@@ -68,9 +67,9 @@ with the data of the output oracles.
 ## Implementation notes
 
 `OracleVerifier.executeWith` takes an interpretation of the interaction and one of the decision,
-each of which may also return a trace. `run` uses the plain interpretations, and the logged runs
-(`OracleVerifier.runWithLog`, `OracleVerifier.runWithQueriesByMove`) use logging ones. All of
-them therefore run the interaction and the decision in the same way.
+each of which may also return a trace. The interpretations choose the monad of the run.
+Classical games put private coins first, then the world and challenges. They embed the verifier's
+ambient queries into the world. Both the plain and logged runners use `executeWith`.
 -/
 
 @[expose] public section
@@ -293,16 +292,14 @@ Reading the oracle messages directly would bypass the decision's queries. -/
 def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type} {m : Type → Type} [Monad m]
+    {Out : Transcript oracleSig s → Type} {m m' : Type → Type} [Monad m] [Monad m']
     {ITrace : Type} {DTrace : Path s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (interpret : {A : Type} → m A →
-      OracleComp (ambient + challengeSpec oracleSig s) (A × ITrace))
+    (interpret : {A : Type} → m A → m' (A × ITrace))
     (prover : Focal oracleSig m s Out) (coins : Counterpart oracleSig m s (fun _ => PUnit))
     (decision : (p : Path s) → View s p → (pathBundle inputs s p).Data →
-      OracleComp (ambient + challengeSpec oracleSig s) (Option (T p) × DTrace p)) :
-    OracleComp (ambient + challengeSpec oracleSig s)
-      ((obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) ×
+      m' (Option (T p) × DTrace p)) :
+    m' ((obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) ×
         ITrace × DTrace (Transcript.path obs.1)) := do
   let ⟨⟨tr, out, _⟩, trace⟩ ← interpret (Interaction.TwoParty.Lens.run s prover coins)
   let p := Transcript.path tr

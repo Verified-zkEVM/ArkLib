@@ -233,8 +233,8 @@ example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPat
 /-- Private output, verdict and every raw decision query of the composed logged run. -/
 def loggedSummary (a b : Nat) :
     Nat × Option Nat × QueryLog (ambient + rawBundle.spec) :=
-  let result := simulateQ tagHandler
-    (composed.runWithLog () noData (prover a b))
+  let result := simulateQ (TestFixtures.withFixtureCoins tagHandler)
+    (composed.runWithLog () noData (TestFixtures.liftFixtureProver (prover a b)))
   (result.1.2.1, result.1.2.2.map Prod.fst, result.2.2)
 
 /-- One exported query expands into two separately recorded prefix reads, then the suffix read.
@@ -255,7 +255,8 @@ example : loggedSummary 1 2 =
 /-- The composed verifier's queries by move for the same tag-answering execution. -/
 def composedQueriesByMove (a b : Nat) :
     OracleVerifier.QueriesByMove composed (fun _ => Nat) :=
-  simulateQ tagHandler (composed.runWithQueriesByMove () noData (prover a b))
+  simulateQ (TestFixtures.withFixtureCoins tagHandler)
+    (composed.runWithQueriesByMove () noData (TestFixtures.liftFixtureProver (prover a b)))
 
 /-- The queries-by-move result records the same raw decision queries as the logged run: two reads
 of the prefix oracle, then one read of the suffix oracle. -/

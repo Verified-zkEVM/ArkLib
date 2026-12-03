@@ -108,8 +108,7 @@ probability semantics.
 
 For every prover output type `Out`, every admissible false `stmt` and every prover `p`, the run
 `V.run stmt p` accepts with an output in the language with probability at most `ε`. A run that
-fails in `m` adds no mass to this event. `Verifier.soundness` is the case where `run` is the
-classical `experiment`. -/
+fails in `m` adds no mass to this event. -/
 def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
@@ -224,8 +223,8 @@ def OracleVerifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDist
 /-- Soundness of a plain verifier against every prover: `AdversaryModel.soundness` for the
 classical model `V.classicalModel oracle`, for every prover output type `Out`.
 
-The oracle answers ambient and challenge queries. The adversary is any prover, with any private
-state. The output language is judged at the shape path of the run. -/
+The oracle answers world and challenge queries. Every prover can also draw uniform private
+coins. The output language is judged at the shape path of the run. -/
 abbrev Verifier.soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T)
@@ -247,8 +246,8 @@ theorem Verifier.soundness_iff {ι : Type} {S : Type} {ambient : OracleSpec ι}
       ∀ (Out : Transcript plainSig s → Type),
         letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
         ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-          ∀ p : Prover plainSig ambient s Out,
-            𝒟[experiment oracle (V.run stmt p)]
+          ∀ p : Prover plainSig (unifSpec + ambient) s Out,
+            𝒟[oracle.experiment (V.runWithCoins stmt p)]
               {obs | ∃ t, obs.2.2 = some t ∧ (output (Transcript.path obs.1)).language t} ≤ ε := by
   unfold Verifier.soundness
   apply forall_congr'
@@ -257,20 +256,40 @@ theorem Verifier.soundness_iff {ι : Type} {S : Type} {ambient : OracleSpec ι}
   let : MeasurableSpace S := ⊤
   exact AdversaryModel.soundness_ofFamily_iff
 
-/-- `Verifier.soundness` is `Verifier.soundnessUsing` with the classical `experiment`. -/
+/-- Classical soundness is equivalent to `soundnessUsing` for the verifier lifted past the
+private coin slot, when the interpretation reassociates the run's queries before evaluating
+the classical experiment. -/
 theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) :
     V.soundness oracle input output ε ↔
-      V.soundnessUsing (experiment oracle) input output ε := by
+      (V.liftWorld (ambient := unifSpec + ambient) inferInstance).soundnessUsing
+        (fun program => oracle.experiment program.reassocRight)
+        input output ε := by
   rw [Verifier.soundness_iff]
   unfold Verifier.soundnessUsing
   apply forall_congr'
   intro Out
   let : MeasurableSpace (Outcome plainSig s Out T) := ⊤
-  simp only [prEvent_eq_evalDist_of_discrete]
+  simp only [prEvent_eq_evalDist_of_discrete, Verifier.runWithCoins_eq_reassocRight,
+    Verifier.liftWorld_self, OracleComp.reassocRight]
+
+/-- Classical soundness bounds each prover that uses only the world oracle. -/
+theorem Verifier.soundnessUsing_of_soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Path s → Type}
+    (V : Verifier ambient s S T)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞)
+    (h : V.soundness oracle input output ε) :
+    V.soundnessUsing (fun program => oracle.experiment (liftComp program _)) input output ε := by
+  intro Out stmt hadm hfalse p
+  let : MeasurableSpace (Outcome plainSig s Out T) := ⊤
+  rw [prEvent_eq_evalDist_of_discrete]
+  have bound := (V.soundness_iff oracle input output ε).mp h Out stmt hadm hfalse
+    (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))
+  rwa [V.runWithCoins_liftProver] at bound
 
 /-- Soundness of an oracle verifier against every prover. The input is a pair `(x, d)` of a
 statement and the data of the input oracles, and the output claim includes the data of the
@@ -302,8 +321,8 @@ theorem OracleVerifier.soundness_iff {ι : Type} {S : Type}
       ∀ (Out : Transcript oracleSig s → Type),
         letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
         ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-          ∀ p : Prover oracleSig ambient s Out,
-            𝒟[experiment oracle (V.run stmt.1 stmt.2 p)]
+          ∀ p : Prover oracleSig (unifSpec + ambient) s Out,
+            𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 p)]
               {obs | ∃ t, obs.2.2 = some t ∧ (output (Transcript.path obs.1)).language t} ≤ ε := by
   unfold OracleVerifier.soundness
   apply forall_congr'
@@ -312,8 +331,9 @@ theorem OracleVerifier.soundness_iff {ι : Type} {S : Type}
   let : MeasurableSpace (S × inputs.Data) := ⊤
   exact AdversaryModel.soundness_ofFamily_iff
 
-/-- `OracleVerifier.soundness` is `OracleVerifier.soundnessUsing` with the classical
-`experiment`. -/
+/-- Classical soundness is equivalent to `soundnessUsing` for the verifier lifted past the
+private coin slot, when the interpretation reassociates the run's queries before evaluating
+the classical experiment. -/
 theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {S : Type}
     {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
@@ -323,13 +343,34 @@ theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {S : Type}
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)) (ε : ℝ≥0∞) :
     V.soundness oracle input output ε ↔
-      V.soundnessUsing (experiment oracle) input output ε := by
+      (V.liftWorld (ambient := unifSpec + ambient) inferInstance).soundnessUsing
+        (fun program => oracle.experiment program.reassocRight)
+        input output ε := by
   rw [OracleVerifier.soundness_iff]
   unfold OracleVerifier.soundnessUsing
   apply forall_congr'
   intro Out
   let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-  simp only [prEvent_eq_evalDist_of_discrete]
+  simp only [prEvent_eq_evalDist_of_discrete, OracleVerifier.runWithCoins_eq_reassocRight,
+    OracleVerifier.liftWorld_self, OracleComp.reassocRight]
+
+/-- Classical soundness bounds each prover that uses only the world oracle. -/
+theorem OracleVerifier.soundnessUsing_of_soundness {ι : Type} {S : Type}
+    {ambient : OracleSpec ι}
+    {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
+    {outputs : Path s → OracleBundle}
+    (V : OracleVerifier ambient s S T inputs outputs)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)) (ε : ℝ≥0∞)
+    (h : V.soundness oracle input output ε) :
+    V.soundnessUsing (fun program => oracle.experiment (liftComp program _)) input output ε := by
+  intro Out stmt hadm hfalse p
+  let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
+  rw [prEvent_eq_evalDist_of_discrete]
+  have bound := (V.soundness_iff oracle input output ε).mp h Out stmt hadm hfalse
+    (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))
+  rwa [V.runWithCoins_liftProver] at bound
 
 /-! ### Valid acceptance at a completed transcript
 
@@ -337,7 +378,7 @@ Round-by-round soundness looks at a completed transcript and asks whether the ve
 accept it with a valid output. `Verifier.validAcceptance` and `OracleVerifier.validAcceptance`
 state this event when the ambient oracles keep a state of type `σ`. -/
 
-open Interaction Interaction.TwoParty.Lens MeasureTheory
+open OracleSpec Interaction Interaction.TwoParty.Lens MeasureTheory
 
 /-- The verifier may accept the completed transcript `tr` with an output satisfying `event`.
 

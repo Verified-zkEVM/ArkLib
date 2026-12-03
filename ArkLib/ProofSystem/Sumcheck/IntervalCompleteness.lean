@@ -124,12 +124,12 @@ theorem intervalVerifier_supportCompleteness {ι : Type} (ambient : OracleSpec �
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
-    ∀ result ∈ support (experiment oracle
+    ∀ result ∈ support (oracle.experiment
       ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
         (intervalProver D p count (intervalInitial start count bound stmt)))),
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p := by
-  rw [intervalVerifier_honest_run D p ambient start count bound stmt h, experiment_map,
-    MonadAttach.support_map]
+  rw [intervalVerifier_honest_run D p ambient start count bound stmt h,
+    ← liftComp_eq_liftM, liftComp_map, StatefulOracle.experiment_map, MonadAttach.support_map]
   rintro result ⟨chals, _, rfl⟩
   exact ⟨_, rfl, (intervalVerdict_honest D p count _ h chals).2⟩
 
@@ -139,7 +139,7 @@ theorem intervalVerifier_perfectCompleteness {ι : Type} (ambient : OracleSpec �
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
-    Pr{let result ← (experiment oracle
+    Pr{let result ← (oracle.experiment
       ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
         (intervalProver D p count (intervalInitial start count bound stmt))))}[
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p] = 1 :=
@@ -152,7 +152,7 @@ theorem intervalVerifier_evaluation {ι : Type} (ambient : OracleSpec ι)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
-    ∀ result ∈ support (experiment oracle
+    ∀ result ∈ support (oracle.experiment
       ((intervalVerifier R deg n D ambient start count finish.le).run stmt (fun _ => p)
         (intervalProver D p count (intervalInitial start count finish.le stmt)))),
       ∃ t, result.2.2 = some (t, fun _ => p) ∧
@@ -171,7 +171,7 @@ theorem intervalVerifier_measureCompleteness {ι : Type} (ambient : OracleSpec �
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     𝒟[(fun result => ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p) <$>
-      experiment oracle
+      oracle.experiment
         ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
           (intervalProver D p count (intervalInitial start count bound stmt)))] {True} = 1 := by
   rw [← prEvent_eq_evalDist_map]
@@ -184,7 +184,7 @@ theorem intervalVerifier_perfectCompleteness_list (domain : List R)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation domain.get _ stmt p) :
-    Pr{let result ← (experiment oracle
+    Pr{let result ← (oracle.experiment
       ((intervalVerifier R deg n domain.get ambient start count bound).run stmt (fun _ => p)
         (intervalProver domain.get p count (intervalInitial start count bound stmt))))}[
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation domain.get _ t p] = 1 :=
@@ -197,7 +197,7 @@ theorem intervalVerifier_perfectCompleteness_injective (embedding : Fin d ↪ R)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation (⇑embedding) _ stmt p) :
-    Pr{let result ← (experiment oracle
+    Pr{let result ← (oracle.experiment
       ((intervalVerifier R deg n (⇑embedding) ambient start count bound).run stmt (fun _ => p)
         (intervalProver (⇑embedding) p count (intervalInitial start count bound stmt))))}[
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation (⇑embedding) _ t p] = 1 :=

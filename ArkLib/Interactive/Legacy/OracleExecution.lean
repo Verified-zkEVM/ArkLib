@@ -12,7 +12,9 @@ public import ArkLib.Interactive.Legacy.Execution
 
 The oracle tree and the plain tree of a legacy protocol have the same rounds, owners and runtime
 moves; they differ only in how a prover message is recorded. This file relates runs of the
-embedded oracle verifier on the oracle tree to legacy oracle reduction runs.
+embedded oracle verifier on the oracle tree to legacy oracle reduction runs. Experiments
+order the oracle slots as coins, world and challenges. Verifier embeddings route
+world queries while preserving access to the input and message oracles.
 
 * Transport. `toPlainFrom` sends an oracle-tree strategy of either participant to the plain
   tree. The runner commutes with it (`runWith_toPlainFrom`), as do `Prover.simulate`, the
@@ -811,6 +813,46 @@ theorem oracleObserveWith_embed (order : Schedule)
       (fun _ => StmtOut × (∀ i, OStmtOut i))))
     toOracleOutcome).symm
 
+/-- The embedded oracle verifier's run against a prover with private coins equals the embedded
+plain verifier's run against `toPlainFrom` of that prover, with the outcome mapped by
+`toOracleOutcome`. The equality holds for either schedule. -/
+theorem oracleObserveWith_embed_coins (order : Schedule)
+    (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
+    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleSig (unifSpec + oSpec) (oracleProtocol pSpec) Out) :
+    oracleObserveWith order ((embedOracleVerifier V).liftWorld (ambient := unifSpec + oSpec))
+        stmt oStmt p =
+      toOracleOutcome <$> observeWith order
+        ((embedVerifier V.toVerifier).liftWorld (ambient := unifSpec + oSpec)) (stmt, oStmt)
+        (toPlainFrom .focal 0 n (Nat.zero_add n) p) := by
+  rw [oracleObserveWith, runWith_oracleLegacySampler, observeWith, bind_map_left]
+  refine Eq.trans ?_ (map_bind (m := OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ))
+    _ _ _).symm
+  refine bind_congr fun r => ?_
+  dsimp only
+  let tr := toOraclePath 0 n (Nat.zero_add n) r.1
+  have hdec := Interactive.OracleVerifier.simulateQ_decideWith
+    ((embedOracleVerifier V).liftWorld (ambient := unifSpec + oSpec))
+    (liftShared (unifSpec + oSpec) pSpec) stmt tr.path (toView _ tr) (oStmt, oracleMessages _ tr)
+  refine (congrArg (fun x => x >>= _) hdec.symm).trans ?_
+  erw [Interactive.OracleVerifier.decideWith_liftWorld_coins, liftComp_def,
+    ← QueryImpl.simulateQ_compose, Interactive.OracleVerifier.simulateQ_decideWith,
+    simulateQ_embedOracleVerifier_decide]
+  simp only [Interactive.OracleVerifier.liftWorld]
+  erw [embedOracleVerifier_outputMap_f V stmt oStmt tr]
+  change _ = toOracleOutcome <$> (simulateQ (liftShared (unifSpec + oSpec) pSpec)
+    (liftComp (Option.map _ <$> simulateQ _ _) (unifSpec + oSpec)) >>= _)
+  simp only [tr, oracleDecode_toOraclePath]
+  simp only [liftComp_def, simulateQ_map, QueryImpl.simulateQ_compose]
+  exact (map_bind_map_pure (m := OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ))
+    (_ : OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ) (Option StmtOut))
+    (Option.map fun s => (s, V.materializeOutput (decode pSpec r.1).challenges oStmt
+      (decode pSpec r.1).messages))
+    (fun v => (⟨r.1, r.2.1, v⟩ : Outcome plainSig (protocol pSpec)
+      (fun tr => Out (toOraclePath 0 n (Nat.zero_add n) tr))
+      (fun _ => StmtOut × (∀ i, OStmtOut i))))
+    toOracleOutcome).symm
+
 omit [∀ t, Inhabited (oSpec.Range t)] Oₛᵢ Oₛₒ in
 /-- The transported embedded oracle prover is the embedded plain prover of the same legacy
 prover, started on the input statement paired with its oracle data. -/
@@ -896,16 +938,16 @@ theorem experiment_embedOracleVerifier_run (world : StatefulOracle unifSpec oSpe
     (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) {β : Type}
     (f : Outcome oracleSig (oracleProtocol pSpec) Out
       (fun _ => StmtOut × (∀ i, OStmtOut i)) → β) :
-    experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
-        (f <$> (embedOracleVerifier V).run stmt oStmt p) =
-      experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
-        ((f ∘ toOracleOutcome) <$>
+    (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
+        (liftComp (f <$> (embedOracleVerifier V).run stmt oStmt p) _) =
+      (world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
+        (liftComp ((f ∘ toOracleOutcome) <$>
           (embedVerifier V.toVerifier).run (stmt, oStmt)
-            (toPlainFrom .focal 0 n (Nat.zero_add n) p)) := by
+            (toPlainFrom .focal 0 n (Nat.zero_add n) p)) _) := by
   rw [Layout.experiment_challengeReindex, experiment_challengeReindex, simulateQ_map,
     simulateQ_map]
   erw [simulateQ_embedOracleVerifier_run]
-  exact congrArg (experiment (world.prod (.ofStateless chImpl)))
+  exact congrArg (fun p => (world.prod (.ofStateless chImpl)).experiment (liftComp p _))
     (comp_map (f := OracleComp (oSpec + [pSpec.Challenge]ₒ)) toOracleOutcome f _).symm
 
 /-- The two schedules of the oracle outcome of the embedded oracle verifier have the same
@@ -930,10 +972,11 @@ theorem experiment_oracleVerifier_run_evalDistEq (world : StatefulOracle unifSpe
     (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) {β : Type}
     (f : Outcome oracleSig (oracleProtocol pSpec) Out
       (fun _ => StmtOut × (∀ i, OStmtOut i)) → β) :
-    experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
-        (f <$> (embedOracleVerifier V).run stmt oStmt p) =ᵈ
-      experiment (world.prod (.ofStateless chImpl))
-        (f <$> oracleObserveWith .counterpartFirst (embedOracleVerifier V) stmt oStmt p) := by
+    (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
+        (liftComp (f <$> (embedOracleVerifier V).run stmt oStmt p) _) =ᵈ
+      (world.prod (.ofStateless chImpl)).experiment
+        (liftComp
+          (f <$> oracleObserveWith .counterpartFirst (embedOracleVerifier V) stmt oStmt p) _) := by
   rw [oracleChallengeImpl, Layout.experiment_challengeReindex, simulateQ_map,
     simulateQ_oracleVerifier_run]
   exact experiment_prod_ofStateless_evalDistEq world chImpl chImpl
@@ -948,10 +991,10 @@ theorem experiment_oracleFinalize_run_evalDistEq {WitIn WitOut : Type}
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :
-    experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
-        (oracleFinalize <$> (embedOracleVerifier R.verifier).run stmt oStmt
-          (embedOracleProver R.prover stmt oStmt wit)) =ᵈ
-      experiment (world.prod (.ofStateless chImpl)) (R.run stmt oStmt wit).run := by
+    (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
+        (liftComp (oracleFinalize <$> (embedOracleVerifier R.verifier).run stmt oStmt
+          (embedOracleProver R.prover stmt oStmt wit)) _) =ᵈ
+      (world.prod (.ofStateless chImpl)).experiment (liftComp (R.run stmt oStmt wit).run _) := by
   rw [← oracleFinalize_observeWith_counterpartFirst]
   exact experiment_oracleVerifier_run_evalDistEq world chImpl _ stmt oStmt _ oracleFinalize
 
@@ -964,10 +1007,10 @@ theorem evalDist_experiment_oracleFinalize_run {WitIn WitOut : Type}
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :
-    𝒟[experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
-        (oracleFinalize <$> (embedOracleVerifier R.verifier).run stmt oStmt
-          (embedOracleProver R.prover stmt oStmt wit))] =
-      𝒟[experiment (world.prod (.ofStateless chImpl)) (R.run stmt oStmt wit).run] :=
+    𝒟[(world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
+        (liftComp (oracleFinalize <$> (embedOracleVerifier R.verifier).run stmt oStmt
+          (embedOracleProver R.prover stmt oStmt wit)) _)] =
+      𝒟[(world.prod (.ofStateless chImpl)).experiment (liftComp (R.run stmt oStmt wit).run _)] :=
   (experiment_oracleFinalize_run_evalDistEq world chImpl R stmt oStmt wit).evalDist_eq
 
 end Embedded

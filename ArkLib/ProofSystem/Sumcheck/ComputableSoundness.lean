@@ -55,14 +55,15 @@ theorem interval_closed_execute [SampleableType R] (D : Fin d → R)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
     (prover : Prover oracleSig ambient (protocol R deg count) (fun _ => Out)) :
-    (fun obs => (obs.2.1, obs.2.2)) <$> experiment
-      (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
+    (fun obs => (obs.2.1, obs.2.2)) <$>
+      (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count))).experiment
       ((intervalVerifier R deg n D ambient start count bound).run stmt data prover) =
       world.runGame (Interpreted.execute (liftM ($ᵗ R) : StateT world.State ProbComp R)
         (intervalCheck D) IntervalClaim.finish count (intervalInitial start count bound stmt) data
         (Prover.simulate world.impl prover)) := by
-  rw [← experiment_map, intervalVerifier_run]
-  rw [experiment_prod_ofStateless, indexedDraw_eq_interpreted, StatefulOracle.runGame]
+  rw [← liftComp_eq_liftM, ← StatefulOracle.experiment_map, ← liftComp_map, intervalVerifier_run]
+  rw [StatefulOracle.experiment_prod_ofStateless, indexedDraw_eq_interpreted,
+    StatefulOracle.runGame]
   have h := Interpreted.execute_eq_verifier
     (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r) ambient
       (polynomialFamily R n deg) world.impl
@@ -80,6 +81,7 @@ theorem interval_closed_execute [SampleableType R] (D : Fin d → R)
     · exact congrFun (interpretedDraw_lift
         (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r) ($ᵗ R) count) c
   rw [hh, h]
+  rfl
 
 end Sumcheck
 
@@ -110,8 +112,8 @@ theorem executeExperiment_eq_intervalVerifier [BEq R] [LawfulBEq R] (D : Fin d �
     (prover : Prover oracleSig ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
       (Impl.Representation.evaluate R deg) count) (fun _ => Out)) :
     executeExperiment D ambient world start count bound stmt data prover =
-      (fun obs => (obs.2.1, obs.2.2)) <$> experiment
-        (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
+      (fun obs => (obs.2.1, obs.2.2)) <$>
+      (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count))).experiment
         ((intervalVerifier R deg n D ambient start count bound).run stmt data
           (Interpreted.transportProver (Impl.Representation.toMessage R deg) count prover)) := by
   rw [interval_closed_execute]
@@ -139,10 +141,10 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
       ∃ t, result.2 = some t ∧ indexedRelation D _ t.1 (t.2 ())] ≤
         ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   rw [executeExperiment_eq_intervalVerifier, prEvent_map]
-  have h := ((intervalVerifier R deg n D ambient start count finish.le).soundness_iff_soundnessUsing
+  have h := ((intervalVerifier R deg n D ambient start count finish.le).soundnessUsing_of_soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count) _).mp
+      (intervalOutputRelation D ⟨count + start, by omega⟩ count) _)
         (intervalVerifier_soundness D ambient world start count finish)
   have bound := h (fun _ => Out) (stmt, data) trivial
     (by simpa [intervalInputRelation, PromiseRelation.language, Relation.language] using hfalse)

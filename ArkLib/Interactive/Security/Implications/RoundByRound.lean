@@ -8,15 +8,17 @@ module
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.Soundness
+public import ArkLib.Interactive.Security.Composition.Experiment
 public import VCVio.EvalDist.ProbabilityBounds
 
 /-!
 # Round-by-round soundness implies soundness
 
 The paper statement is: if `V` is round-by-round sound with errors `ε_i`, it is sound with error
-`∑ ε_i`. The proof is a union bound. On a false input the state starts false, and the verifier
-accepts only at a true state, so some challenge turned the state from false to true. Each such
-challenge has probability at most its error.
+`∑ ε_i`. The proof is a union bound. Classical runs use coins, world and challenges in that order.
+A verifier reaches the world through its embedding. On a false input the state starts false.
+Every accepting run ends at a true state, so some challenge turned the state from false to true.
+Each such challenge has probability at most its error.
 
 ## The main results
 
@@ -28,8 +30,8 @@ challenge has probability at most its error.
   shape path, and the bound takes the worst path.
 * The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
-* The `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness` forms state the same
-  bound for other interpretations of the oracle queries (`Security/Soundness.lean`).
+* The `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness` forms give the bound
+  under interpretations that preserve the prescribed challenge distributions.
 
 ## The proof
 
@@ -920,13 +922,29 @@ theorem Verifier.soundness_of_rbrSoundness {ι : Type} {S : Type} {ambient : Ora
     V.soundness (world.prod (.ofStateless draw)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn plainSig s path, ε c) := by
   apply (V.soundness_iff_soundnessUsing _ input output _).mpr
-  simp only [Verifier.soundnessUsing, experiment_prod_ofStateless]
+  simp only [Verifier.soundnessUsing,
+    StatefulOracle.experiment_reassocRight, StatefulOracle.experiment_prod_ofStateless]
   apply Verifier.soundnessUsing_of_rbrSoundness (init := world.init)
-    (freshChallengesAt_addLift world.impl draw)
+    (freshChallengesAt_addLift world.withImports.impl draw)
+  have hacc (stmt : S) (tr : Transcript plainSig s) :
+      (∃ st : world.withImports.State,
+        (V.liftWorld (ambient := unifSpec + ambient)).validAcceptanceUsing world.withImports.impl
+          (fun x => x.run' st) (fun p => (output p).language) stmt tr) ↔
+      (∃ st : world.State, V.validAcceptanceUsing world.impl
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr) := by
+    refine exists_congr fun st => ?_
+    unfold Verifier.validAcceptanceUsing
+    change 0 < Pr{let v ← (simulateQ world.withImports.impl
+      (liftComp (V.decide stmt tr.path (toPlainView s tr)).run _)).run' st}[_] ↔ _
+    simp only [StatefulOracle.withImports, QueryImpl.passthrough_add,
+      QueryImpl.simulateQ_add_liftComp_right]
+  have ambientHandler : (⟨fun q => world.withImports.impl q⟩ :
+      QueryImpl (unifSpec + ambient) (StateT world.State ProbComp)) = world.withImports.impl := rfl
+  simp only [QueryImpl.addLift_def, QueryImpl.add_apply_inl, QueryImpl.liftTarget_self,
+    ambientHandler, hacc]
   simpa only [Verifier.rbrSoundness,
-    Verifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language),
-    QueryImpl.addLift_def,
-    QueryImpl.add_apply_inl, QueryImpl.liftTarget_self] using h
+    Verifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language)]
+    using h
 
 /-- Round-by-round soundness implies soundness with the sum of all node errors. -/
 theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {S : Type} {ambient : OracleSpec ι}
@@ -1183,13 +1201,49 @@ theorem OracleVerifier.soundness_of_rbrSoundness
     V.soundness (world.prod (.ofStateless draw)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn oracleSig s path, ε c) := by
   apply (V.soundness_iff_soundnessUsing _ input output _).mpr
-  simp only [OracleVerifier.soundnessUsing, experiment_prod_ofStateless]
+  simp only [OracleVerifier.soundnessUsing,
+    StatefulOracle.experiment_reassocRight, StatefulOracle.experiment_prod_ofStateless]
   apply OracleVerifier.soundnessUsing_of_rbrSoundness (init := world.init)
-    (freshChallengesAt_addLift world.impl draw)
+    (freshChallengesAt_addLift world.withImports.impl draw)
+  have hacc (stmt : S × inputs.Data) (tr : Transcript oracleSig s) :
+      (∃ st : world.withImports.State,
+        (V.liftWorld (ambient := unifSpec + ambient)).validAcceptanceUsing world.withImports.impl
+          (fun x => x.run' st) (fun p => (output p).language) stmt tr) ↔
+      (∃ st : world.State, V.validAcceptanceUsing world.impl
+        (fun x => x.run' st) (fun p => (output p).language) stmt tr) := by
+    refine exists_congr fun st => ?_
+    unfold OracleVerifier.validAcceptanceUsing
+    let path := tr.path
+    let view := toView s tr
+    let data : (pathBundle inputs s path).Data := (stmt.2, oracleMessages s tr)
+    let V' := V.liftWorld (ambient := unifSpec + ambient)
+    have hsim :
+        simulateQ (r := StateT world.State ProbComp)
+          (world.withImports.impl.addLift ((pathBundle inputs s path).answer data))
+          (V'.decide stmt.1 path view).run =
+        simulateQ (r := StateT world.State ProbComp)
+          (world.impl.addLift ((pathBundle inputs s path).answer data))
+          (V.decide stmt.1 path view).run := by
+      calc
+        _ = simulateQ world.withImports.impl (V'.decideWith stmt.1 path view data) :=
+          (V'.simulateQ_decideWith world.withImports.impl stmt.1 path view data).symm
+        _ = simulateQ world.impl (V.decideWith stmt.1 path view data) := by
+          dsimp only [V']
+          simp only [OracleVerifier.decideWith_liftWorld_coins,
+            QueryImpl.passthrough_add, QueryImpl.simulateQ_add_liftComp_right]
+        _ = _ := V.simulateQ_decideWith world.impl stmt.1 path view data
+    change 0 < Pr{let v ← (StateT.run'
+      (simulateQ (world.withImports.impl.addLift ((pathBundle inputs s path).answer data))
+        (V'.decide stmt.1 path view).run) st)}[_] ↔ _
+    rw [hsim]
+    rfl
+  have ambientHandler : (⟨fun q => world.withImports.impl q⟩ :
+      QueryImpl (unifSpec + ambient) (StateT world.State ProbComp)) = world.withImports.impl := rfl
+  simp only [QueryImpl.addLift_def, QueryImpl.add_apply_inl, QueryImpl.liftTarget_self,
+    ambientHandler, hacc]
   simpa only [OracleVerifier.rbrSoundness,
-    OracleVerifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language),
-    QueryImpl.addLift_def,
-    QueryImpl.add_apply_inl, QueryImpl.liftTarget_self] using h
+    OracleVerifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language)]
+    using h
 
 /-- Round-by-round soundness of an oracle verifier implies its soundness with the sum of all node
 errors. -/

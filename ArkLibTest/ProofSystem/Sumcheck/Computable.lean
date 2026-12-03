@@ -86,10 +86,11 @@ example :
     Interactive.completeness (Computable.roundRelation F 2 3 D₂ 0)
       ((Computable.roundRelation F 2 3 D₂ (Fin.last 3)).const _)
       (Computable.judgement F 2 3 D₂)
-      (fun x _ => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
-        (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))
-        ((Computable.verifier F 2 3 D₂ ambient).run x.1 x.2
-          (Computable.honestProver D₂ x.1 x.2))]) 0 :=
+      (fun x _ => 𝒟[((StatefulOracle.mk _ init impl).prod
+        (@StatefulOracle.fresh _ (challengeSpec oracleSig (Computable.protocol F 2 3))
+          (Sumcheck.Interpreted.challengeSampleable F _ _ 3))).experiment
+        (liftComp ((Computable.verifier F 2 3 D₂ ambient).run x.1 x.2
+          (Computable.honestProver D₂ x.1 x.2)) _)]) 0 :=
   Computable.perfectCompleteness D₂ ambient _
 
 /-- A supported run accepts a true output even before choosing any oracle distribution. -/
@@ -208,10 +209,12 @@ true endpoint claim with probability at most `1/17`, for a prover whose private 
 depends on the challenge. -/
 theorem suffix_soundness_one_seventeenth {ι : Type} (ambient : OracleSpec ι) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    Pr{let obs ← (experiment ((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (Interpreted.challengeSampleable SumcheckRuntime.F _ _ 1)))
-      ((Computable.intervalVerifier zeroZero ambient 1 1 (by decide)).run shiftStart original
-        (shiftProver ambient)))}[
+    Pr{let obs ← (((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _
+        (challengeSpec oracleSig (Computable.protocol SumcheckRuntime.F 1 1))
+        (Interpreted.challengeSampleable SumcheckRuntime.F _ _ 1))).experiment
+      (liftComp ((Computable.intervalVerifier zeroZero ambient 1 1 (by decide)).run
+        shiftStart original (shiftProver ambient)) _))}[
         ∃ t, obs.2.2 = some t ∧
           indexedRelation zeroZero _ t.1
             (Computable.toPolynomial (t.2 ()).val (t.2 ()).property)] ≤ 1 / 17 := by

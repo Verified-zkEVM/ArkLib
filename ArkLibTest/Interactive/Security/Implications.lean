@@ -442,8 +442,8 @@ def state : StateFunction plainSig protocol Bool (fun _ => True) (· = true)
         rcases history with ⟨⟨x, _⟩, ⟨y, _⟩, ⟨⟩⟩
         exact h
 
-/-- On the adaptive experiment, `prEvent_runPrefixChallenges_soundness` with zero node errors
-shows that a false statement is never accepted: the second draw always differs from the first. -/
+/-- The adaptive experiment accepts the false statement with probability zero. The second
+challenge always differs from the first. -/
 theorem soundness :
     Pr{let y ← simulateQ uniformBit (runPrefixChallenges plainSig protocol prover draws >>=
       fun r => pure (agree false r.1))}[y = true] = 0 := by

@@ -24,6 +24,7 @@ namespace Sumcheck.EffectsTest
 open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec MeasureTheory Sumcheck.SoundnessTest
 open scoped ENNReal NNReal
+open Interactive.TestFixtures
 
 /-! ## Support -/
 
@@ -472,34 +473,54 @@ theorem mem_support_adaptive {x} (hx : x ∈ support (simulateQ (QueryImpl.id' Q
 /-- On the false claim the logged execution runs every effect of the adaptive prover, rejects, and
 its decision log holds exactly the queries of the first round's check. -/
 theorem runWithLog_wrong :
-    (verifier K 1 2 D₀ events).runWithLog wrong (fun _ => original) adaptive = (do
-      let x ← (simulateQ (QueryImpl.id' Q).withLogging
-        (Interaction.TwoParty.Lens.run (protocol K 1 2) (Prover.simulate liftEvents adaptive)
-          (sampler oracleSig (protocol K 1 2) drawE))).run
-      let y ← (simulateQ (checkHandler liftEvents (fun _ => original) x.1.1).withLogging
+    (verifier K 1 2 D₀ events).runWithLog wrong (fun _ => original)
+      (liftFixtureProver adaptive) = (do
+      let x ← OracleComp.withWorldQueryLog
+        (Interaction.TwoParty.Lens.run (protocol K 1 2)
+          (Prover.simulate QueryImpl.proverWithCoins (liftFixtureProver adaptive))
+          (sampler oracleSig (protocol K 1 2) QueryImpl.challengeWithCoins))
+      let y ← (simulateQ
+        (checkHandler QueryImpl.verifierWithCoins (fun _ => original) x.1.1).withLogging
         (firstCheck D₀ wrong x.1.1)).run
-      pure ⟨⟨x.1.1, x.1.2.1, none⟩, x.2.fst, y.2⟩) := by
+      pure ⟨⟨x.1.1, x.1.2.1, none⟩, x.2, y.2⟩) := by
   rw [OracleVerifier.runWithLog_eq]
   refine bind_congr_of_forall_mem_support _ fun x hx => ?_
-  obtain ⟨a, r, tail, htr⟩ := mem_support_adaptive hx
+  have hFirst : x.1 ∈ support
+      (Prod.fst <$> (simulateQ (QueryImpl.id' Q).withLogging
+        (Interaction.TwoParty.Lens.run (protocol K 1 2) (Prover.simulate liftEvents adaptive)
+          (sampler oracleSig (protocol K 1 2) drawE))).run) := by
+    have hPublic := (show x.1 ∈ support (Prod.fst <$> OracleComp.withWorldQueryLog _) from
+      by rw [support_map]; exact ⟨x, hx, rfl⟩)
+    rw [fst_map_withWorldQueryLog, liftFixtureProver, ← liftComp_run_liftProver liftEvents drawE
+      (fun _ => rfl) (fun _ => rfl) adaptive, mem_support_liftComp_iff] at hPublic
+    rwa [QueryImpl.fst_map_run_withLogging, simulateQ_id']
+  rw [support_map] at hFirst
+  obtain ⟨z, hz, hz'⟩ := hFirst
+  obtain ⟨a, r, tail, htr⟩ := mem_support_adaptive hz
+  rw [hz'] at htr
   obtain ⟨⟨tr, out, c⟩, log⟩ := x
   obtain rfl : tr = _ := htr
   dsimp only
-  erw [decide_log_badFirst D₀ liftEvents wrong (fun _ => original) (affine a 1) r tail (by
+  erw [decide_log_badFirst D₀ QueryImpl.verifierWithCoins wrong (fun _ => original)
+    (affine a 1) r tail (by
     change ∑ x ∈ Finset.univ.map D₀, (affine a 1).val.eval x ≠ 2
     simpa [affine] using (by decide : (1 : K) ≠ 2))]
   simp only [bind_map_left, Option.map_none]
 
 /-- Forgetting the logs, the logged execution on the false claim records the order
 `[0, 1, 2, 1, 3]`: both rounds still run. -/
-example : (simulateQ record ((fun z => z.1.2.2.isSome) <$>
-    (verifier K 1 2 D₀ events).runWithLog wrong (fun _ => original) adaptive)).run [] =
-      (false, [0, 1, 2, 1, 3]) := by
+example : (simulateQ (withFixtureCoins record) ((fun z => z.1.2.2.isSome) <$>
+    (verifier K 1 2 D₀ events).runWithLog wrong (fun _ => original)
+      (liftFixtureProver adaptive))).run [] = (false, [0, 1, 2, 1, 3]) := by
   rw [show ((fun z => z.1.2.2.isSome) <$>
-      (verifier K 1 2 D₀ events).runWithLog wrong (fun _ => original) adaptive) =
+      (verifier K 1 2 D₀ events).runWithLog wrong (fun _ => original)
+        (liftFixtureProver adaptive)) =
     (fun obs => obs.2.2.isSome) <$> (Sigma.fst <$>
-      (verifier K 1 2 D₀ events).runWithLog wrong (fun _ => original) adaptive) by
-    rw [Functor.map_map], OracleVerifier.map_fst_runWithLog, bad_first_rounds]
+      (verifier K 1 2 D₀ events).runWithLog wrong (fun _ => original)
+        (liftFixtureProver adaptive)) by rw [Functor.map_map],
+    OracleVerifier.map_fst_runWithLog, liftFixtureProver,
+    OracleVerifier.runWithCoins_liftProver, simulateQ_map, withFixtureCoins,
+    QueryImpl.simulateQ_add_liftComp_right, bad_first_rounds]
   rfl
 
 /-! ## A sampled adaptive prover -/
@@ -527,9 +548,10 @@ theorem initial_false :
 example {σ : Type} (init : ProbComp σ) (impl : QueryImpl unifSpec (StateT σ ProbComp)) :
     letI : MeasurableSpace (Outcome oracleSig (protocol K 1 2) (fun _ => Unit)
       (fun _ => Spec.StatementRound K 2 (Fin.last 2) × (∀ i, Spec.OracleStatement K 2 1 i))) := ⊤
-    𝒟[experiment ((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable K 1 2)))
-        ((verifier K 1 2 D₀ unifSpec).run initial (fun _ => original) sampledAdaptive)]
+    𝒟[((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (challengeSampleable K 1 2))).experiment
+        (liftComp ((verifier K 1 2 D₀ unifSpec).run initial (fun _ => original) sampledAdaptive)
+          _)]
         (accepted D₀) ≤ 2 / 17 := by
   refine (RoundByRoundTest.false_claim_bound K 2 1 D₀ unifSpec init impl sampledAdaptive initial
     (fun _ => original) initial_false).trans (le_of_eq ?_)

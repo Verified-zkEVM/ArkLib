@@ -13,7 +13,8 @@ public import ArkLib.Interactive.Security.Model
 
 The composition theorems for soundness and completeness both cut a run of an appended protocol
 at the boundary between the prefix and the suffix, and compare each half with a standalone run.
-This file holds the tools they share.
+Both stages use the slot order coins, world, then challenges. The verifier's oracle embedding
+uses the world slot. This file holds the tools the two proofs share.
 
 ## Main definitions
 
@@ -24,9 +25,9 @@ This file holds the tools they share.
 
 ## Main statements
 
-* `runGame_bind` runs the continuation of a game from the first stage's result and state. A
-  stage is `simulateQ oracle.impl program`, so `simulateQ_bind` splits it into two stages that
-  share the oracle state.
+* `runGame_bind` runs the continuation of a game from the first stage's result
+  and state. For a stage interpreted by `oracle.withImports.impl`, `simulateQ_bind` expresses
+  the stage's bind as successive simulations in the same state transformer.
 * `simulateQ_simulateQ_prefixQueries` and `simulateQ_simulateQ_suffixQueries` identify a routed
   stage with its standalone run when the ambient oracle and the stateless challenge handler form
   a product.
@@ -46,7 +47,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM OracleComp
+open PFunctor FreeM OracleComp OracleSpec
 
 /-! ## The experiment split at a bind -/
 
@@ -61,26 +62,28 @@ theorem runGame_bind (oracle : StatefulOracle unifSpec spec)
       ((oracle.init >>= first.run) >>= fun x => (next x.1).run' x.2) := by
   simp only [StatefulOracle.runGame, StateT.run'_eq, StateT.run_bind, _root_.map_bind, bind_assoc]
 
-/-- Project the result from a stage run that also returns its final oracle state. -/
-theorem experiment_eq_map_run (oracle : StatefulOracle unifSpec spec)
-    (program : OracleComp spec α) :
-    experiment oracle program =
-      Prod.fst <$> (oracle.init >>= (simulateQ oracle.impl program).run) := by
-  simp only [experiment, StatefulOracle.runGame, StateT.run'_eq, _root_.map_bind]
-
 /-- A stage starting at a product state with a stateless second component is the experiment
 whose ambient oracle starts at the first component. -/
 theorem run'_simulateQ_prod_ofStateless (world : StatefulOracle unifSpec spec)
-    (ch : QueryImpl other ProbComp) (program : OracleComp (spec + other) α)
+    (ch : QueryImpl other ProbComp) (program : OracleComp (unifSpec + (spec + other)) α)
     (state : (world.prod (.ofStateless ch)).State) :
-    (simulateQ (world.prod (.ofStateless ch)).impl program).run' state =
-      experiment (({ world with init := pure state.1 }).prod (.ofStateless ch)) program := by
+    (simulateQ (world.prod (.ofStateless ch)).withImports.impl program).run' state =
+      (({ world with init := pure state.1 }).prod (.ofStateless ch)).experiment program := by
   rcases state with ⟨state, ⟨⟩⟩
-  simp only [experiment, StatefulOracle.runGame, LawfulMonad.pure_bind]
+  simp only [StatefulOracle.experiment, StatefulOracle.runGame, StatefulOracle.prod,
+    StatefulOracle.ofStateless, StatefulOracle.ofHandler, LawfulMonad.pure_bind]
 
 end stages
 
 /-! ## Routing standalone queries into an appended protocol -/
+
+/-- Routing a lifted coin-free program gives the lift of the routed program. -/
+theorem _root_.QueryImpl.simulateQ_routeWithCoins_liftComp {ι κ α : Type} {a : OracleSpec ι}
+    {b : OracleSpec κ} (routing : QueryImpl a (OracleComp b)) (program : OracleComp a α) :
+    simulateQ routing.routeWithCoins (liftComp program (unifSpec + a)) =
+      liftComp (simulateQ routing program) (unifSpec + b) := by
+  rw [QueryImpl.routeWithCoins, QueryImpl.simulateQ_add_liftComp_right, simulateQ_liftTarget]
+  rfl
 
 section routing
 
@@ -158,23 +161,33 @@ theorem simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
 
 /-- Running a prefix program through `prefixQueries` under `world` and the challenge handler
 `ch` equals running it directly under `world` and the restricted handler
-`prefixDraw l s₁ s₂ ch`. -/
+`prefixDraw l s₁ s₂ ch`. Both runs use the same private coin handler. -/
 theorem simulateQ_simulateQ_prefixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
-    (program : OracleComp (ambient + challengeSpec l s₁) α) :
-    simulateQ (world.prod (.ofStateless ch)).impl (simulateQ (prefixQueries l s₁ s₂) program) =
-      simulateQ (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).impl program :=
-  QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_prefixQueries world ch) program
+    (program : OracleComp (unifSpec + (ambient + challengeSpec l s₁)) α) :
+    simulateQ (world.prod (.ofStateless ch)).withImports.impl
+        (simulateQ (prefixQueries l s₁ s₂).routeWithCoins program) =
+      simulateQ (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).withImports.impl program := by
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro (q | q)
+  · exact simulateQ_spec_query (world.prod (.ofStateless ch)).withImports.impl (.inl q)
+  · exact (QueryImpl.simulateQ_add_liftComp_right _ _ _).trans
+      (simulateQ_prefixQueries world ch q)
 
 /-- Running a suffix program through `suffixQueries` under `world` and the challenge handler
 `ch` equals running it directly under `world` and the restricted handler
-`suffixDraw l s₁ s₂ ch p`. -/
+`suffixDraw l s₁ s₂ ch p`. Both runs use the same private coin handler. -/
 theorem simulateQ_simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
-    (program : OracleComp (ambient + challengeSpec l (s₂ p)) α) :
-    simulateQ (world.prod (.ofStateless ch)).impl (simulateQ (suffixQueries l s₁ s₂ p) program) =
-      simulateQ (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).impl program :=
-  QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_suffixQueries world ch p) program
+    (program : OracleComp (unifSpec + (ambient + challengeSpec l (s₂ p))) α) :
+    simulateQ (world.prod (.ofStateless ch)).withImports.impl
+        (simulateQ (suffixQueries l s₁ s₂ p).routeWithCoins program) =
+      simulateQ (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).withImports.impl program := by
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro (q | q)
+  · exact simulateQ_spec_query (world.prod (.ofStateless ch)).withImports.impl (.inl q)
+  · exact (QueryImpl.simulateQ_add_liftComp_right _ _ _).trans
+      (simulateQ_suffixQueries world ch p q)
 
 /-- Sending ambient queries to the left summand is `liftComp`. This is `liftComp_def` with the
 lift written as a query to the left summand, the form that unfolding `prefixQueries` and

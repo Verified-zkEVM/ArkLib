@@ -24,8 +24,8 @@ Pr[ V accepts with output statement x',
     (x', w') ∈ R_out ]  ≥  1 - ε.
 ```
 
-For a proof with `ε = 0` this is the book's definition. The legacy layer states the reduction
-form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`.
+For a proof with `ε = 0` this is the book's definition. The legacy layer also defines
+`Reduction.completeness` for reductions.
 
 ## From the paper to the Lean definition
 
@@ -36,7 +36,7 @@ form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`
   the transcript, the prover's output and the verdict, where `none` is rejection.
 * **The probability.** The oracle answers ambient and challenge queries in the same state.
   For independent uniform challenges, use `world.prod (.fresh _)`. The distribution of the run
-  is `𝒟[experiment oracle program]`. A failed run contributes no mass to the completeness event.
+  is `𝒟[oracle.experiment program]`. A failed run contributes no mass to the completeness event.
 * **The event.** `OutputJudgement.honest`: the verdict is `some x'`, the prover's output
   statement is `x'`, and the prover's output witness is related to `x'` by `output`.
 * **The bound.** `1 - ε ≤ Pr[event]` with `ε : ℝ≥0∞`, where subtraction stops at `0`.
@@ -112,7 +112,7 @@ abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient :
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
-    (fun stmt w => 𝒟[experiment oracle
+    (fun stmt w => 𝒟[oracle.experiment
       (R.verifier.run stmt (R.prover stmt (witness stmt w)))]) ε
 
 /-- Completeness of an oracle reduction `R` in the classical model, with error `ε`. It is
@@ -137,7 +137,7 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
-    (fun stmt w => 𝒟[experiment oracle
+    (fun stmt w => 𝒟[oracle.experiment
       (R.verifier.run stmt.1 stmt.2 (R.prover stmt.1 stmt.2 (witness stmt w)))]) ε
 
 /-- `Reduction.completeness` with error `ε` implies it with any larger error. -/

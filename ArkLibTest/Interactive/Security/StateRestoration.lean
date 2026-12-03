@@ -249,7 +249,8 @@ def coinAdversary (coin : Bool) :
 
 -- Row 21 (StateRestoration L291): coins that fail give the game probability 0.
 example : Pr{let _result ← ((failure : OptionT ProbComp Bool) >>= fun coin => OptionT.lift
-    (experiment (.cached _) (closedVerificationGame verifier (coinAdversary coin))))}[
+    ((StatefulOracle.cached _).experiment
+      (closedVerificationGame verifier (coinAdversary coin)).liftCompRight))}[
       True] = 0 := by
   simp [failure_bind]
 
@@ -402,7 +403,8 @@ theorem plainOutputLaw (z : Stmt) (tr : Transcript oracleSig (protocol rounds)) 
 -- Row 8 (StateRestoration L156, actual_game_bound).
 /-- The plain game has knowledge error at most `1/2` for an adversary without queries. -/
 theorem actual_game_bound :
-    Pr{let result ← (experiment (.cached _) (verificationGame verifier adversary))}[
+    Pr{let result ← ((StatefulOracle.cached _).experiment
+      (verificationGame verifier adversary).liftCompRight)}[
       True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout knowledge (fun _ _ w => w)
@@ -437,7 +439,8 @@ theorem closedOutputLaw (z : Stmt) (tr : Transcript oracleSig (protocol rounds))
 -- Row 16 (StateRestoration L245, actual_oracle_game_bound).
 /-- The closed game has knowledge error at most `1/2`. -/
 theorem actual_oracle_game_bound :
-    Pr{let result ← (experiment (.cached _) (closedVerificationGame verifier adversary))}[
+    Pr{let result ← ((StatefulOracle.cached _).experiment
+        (closedVerificationGame verifier adversary).liftCompRight)}[
       True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
@@ -449,8 +452,8 @@ theorem actual_oracle_game_bound :
 /-- The same bound with uniform private coins choosing between two adversaries. -/
 theorem actual_coin_oracle_game_bound :
     Pr{let result ← ((OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool) >>= fun coin =>
-      OptionT.lift (experiment (.cached _)
-        (closedVerificationGame verifier (coinAdversary coin))))}[
+      OptionT.lift ((StatefulOracle.cached _).experiment
+        (closedVerificationGame verifier (coinAdversary coin)).liftCompRight))}[
       True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
@@ -463,7 +466,8 @@ theorem actual_coin_oracle_game_bound :
 -- The plain private-coins form.
 example :
     Pr{let result ← ((OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool) >>= fun coin =>
-      OptionT.lift (experiment (.cached _) (verificationGame verifier (coinAdversary coin))))}[
+      OptionT.lift ((StatefulOracle.cached _).experiment
+          (verificationGame verifier (coinAdversary coin)).liftCompRight))}[
       True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness_privateCoins verifier Rout knowledge
@@ -532,7 +536,8 @@ theorem finOutputLaw (z : Stmt) (tr : Transcript oracleSig (protocol rounds)) (t
 
 -- The plain game bound with the indexed output witness, read from the adversary's number.
 example :
-    Pr{let result ← (experiment (.cached _) (verificationGame verifier adversary))}[
+    Pr{let result ← ((StatefulOracle.cached _).experiment
+      (verificationGame verifier adversary).liftCompRight)}[
       True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ Rin result.1 (knowledgeFin.extractAlong result.1 result.2.1
         (clampOut result.1 result.2.1 result.2.2.2))] ≤ 1 / 2 := by
@@ -594,7 +599,8 @@ theorem indexedOutputLaw (z : Stmt) (tr : Transcript oracleSig (protocol rounds)
 
 /-- The restoration bound returns witnesses in the selected statement's own carrier. -/
 theorem indexed_game_bound :
-    Pr{let result ← (experiment (.cached _) (verificationGame verifier adversary))}[
+    Pr{let result ← ((StatefulOracle.cached _).experiment
+      (verificationGame verifier adversary).liftCompRight)}[
       True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ indexedRin result.1 (indexedKnowledge.extractAlong result.1 result.2.1
         (indexedReadOut result.1 result.2.1 result.2.2.2))] ≤ 1 / 2 := by
@@ -858,15 +864,16 @@ def selectedClosedGame (b : Bool)
 theorem selectedGame_bound (b : Bool)
     (adv : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit rounds × Nat))
     (Q : Nat) (hQ : IsTotalQueryBound adv Q) :
-    Pr{let r ← (experiment (.cached _) (selectedClosedGame b adv))}[
+    Pr{let r ← ((StatefulOracle.cached _).experiment (selectedClosedGame b adv).liftCompRight)}[
       True ∧ (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤
       (Q + rounds.length) * (1 / 2) := by
   have h := stateRestoration_oracle_knowledge_soundness (oracleSuffixVerifier b)
     (selectedRelation b) knowledge (fun _ _ w => w) (selectedOutputLaw b) (1 / 2) bounded adv Q hQ
-  erw [closedVerificationGame_eq, experiment_map, prEvent_map] at h
-  erw [selectedClosedGame, experiment_map, prEvent_map]
+  erw [closedVerificationGame_eq, liftCompRight, liftComp_map,
+    StatefulOracle.experiment_map, prEvent_map] at h
+  erw [selectedClosedGame, liftCompRight, liftComp_map, StatefulOracle.experiment_map, prEvent_map]
   simp only [selectedRelation] at h
   apply le_trans (le_of_eq ?_) h
   congr 1
@@ -911,12 +918,13 @@ def selectedPlainGame (b : Bool)
 
 /-- The frozen plain-game bound holds in each selected output carrier. -/
 theorem selected_actual_game_bound (b : Bool) :
-    Pr{let r ← (experiment (.cached _) (selectedPlainGame b adversary))}[
+    Pr{let r ← ((StatefulOracle.cached _).experiment
+      (selectedPlainGame b adversary).liftCompRight)}[
       True ∧ (∃ out, r.2.2.1 = some out ∧ (show Bool from r.2.1.2.2.1) = true ∧
         r.2.2.2 ≤ selectedValue r.2.1.1 out) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 1 / 2 := by
   let experiment : ProbComp (Stmt × Transcript oracleSig (protocol rounds) × Nat) :=
-    (experiment (.cached _) (restoredExecution rounds adversary))
+    ((StatefulOracle.cached _).experiment (restoredExecution rounds adversary).liftCompRight)
   let bad : Stmt × Transcript oracleSig (protocol rounds) × Nat → Prop := fun r =>
     True ∧ valid r.1 r.2.1 r.2.2 ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1 r.2.2)
@@ -926,7 +934,7 @@ theorem selected_actual_game_bound (b : Bool) :
   have coefficient : ((0 : Nat) + rounds.length) * (1 / 2 : ENNReal) = 1 / 2 := by
     norm_num [rounds]
   have h0 : Pr{let r ← experiment}[bad r] ≤ 1 / 2 := h.trans_eq coefficient
-  erw [selectedPlainGame, experiment_map, prEvent_map]
+  erw [selectedPlainGame, liftCompRight, liftComp_map, StatefulOracle.experiment_map, prEvent_map]
   refine le_trans (prEvent_mono experiment _ bad ?_) h0
   rintro ⟨z, tr, w⟩ ⟨ha, ⟨out, accepted, hc, related⟩, failure⟩
   have accepted' : verdict (plainSuffixVerifier b) z tr = some out :=
@@ -978,7 +986,8 @@ theorem selected_fresh (_z : Nat) (b : Bool) (m : Fin 8) :
 
 /-- The frozen zero-query closed-game row holds in both authored branches. -/
 theorem selected_actual_oracle_game_bound (b : Bool) :
-    Pr{let r ← (experiment (.cached _) (selectedClosedGame b adversary))}[
+    Pr{let r ← ((StatefulOracle.cached _).experiment
+      (selectedClosedGame b adversary).liftCompRight)}[
       True ∧ (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 1 / 2 := by
@@ -987,7 +996,8 @@ theorem selected_actual_oracle_game_bound (b : Bool) :
 /-- Both uniformly coin-selected adversaries retain the dependent-output bound. -/
 theorem selected_actual_coin_game_bound (b : Bool) :
     Pr{let r ← ((OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool) >>= fun coin =>
-      OptionT.lift (experiment (.cached _) (selectedClosedGame b (coinAdversary coin))))}[
+      OptionT.lift ((StatefulOracle.cached _).experiment
+          (selectedClosedGame b (coinAdversary coin)).liftCompRight))}[
       True ∧ (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 1 / 2 := by
@@ -1000,7 +1010,8 @@ theorem selected_actual_coin_game_bound (b : Bool) :
 /-- Failed private coins give zero mass for the dependent-output game as well. -/
 example (b : Bool) :
     Pr{let _r ← ((failure : OptionT ProbComp Bool) >>= fun coin => OptionT.lift
-      (experiment (.cached _) (selectedClosedGame b (coinAdversary coin))))}[True] =
+      ((StatefulOracle.cached _).experiment
+        (selectedClosedGame b (coinAdversary coin)).liftCompRight))}[True] =
     0 := by
   simp [failure_bind]
 

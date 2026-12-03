@@ -19,9 +19,16 @@ the final state and the ordered surface trace of queries and answers. A composed
 raw input and message queries that its routes make. -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
-  OracleComp OracleSpec
+  OracleComp OracleSpec Interactive.TestFixtures
 
 namespace Interactive.LoggedExecutionTests
+
+/-- Extend a test runtime with a deterministic handler for its unused coin slot. -/
+abbrev withFixtureRuntimeCoins {ι κ : Type} {imports : OracleSpec ι} {spec : OracleSpec κ}
+    (runtime : StatefulOracle imports spec) : StatefulOracle imports (unifSpec + spec) where
+  State := runtime.State
+  init := runtime.init
+  impl := withFixtureCoins runtime.impl
 
 /-- Ambient queries carry tags. Loggers answer a tag with itself; counters answer with the
 updated count. -/
@@ -132,8 +139,9 @@ def describePair (p : FreeM.Path pairSend) :
 
 /-- The logged run under the tag logger. -/
 def observed (accept : Bool) (old message hidden : Nat) (setup : List Nat) :=
-  (simulateQ (logger pairChallenges)
-    ((pairVerifier accept).runWithLog () (fun _ => old) (pairProver setup message hidden))).run []
+  (simulateQ (withFixtureCoins (logger pairChallenges))
+    ((pairVerifier accept).runWithLog () (fun _ => old)
+      (liftFixtureProver (pairProver setup message hidden)))).run []
 
 /-- Private output, claim with output data, decision log and ambient history of a logged run. -/
 def summary (accept : Bool) (old message hidden : Nat) (setup : List Nat) :
@@ -147,8 +155,12 @@ example (accept : Bool) (old message hidden : Nat) (setup : List Nat) :
     (observed accept old message hidden setup).2 =
       ((simulateQ (logger pairChallenges) ((pairVerifier accept).run () (fun _ => old)
         (pairProver setup message hidden))).run []).2 := by
-  rw [observed, ← OracleVerifier.map_fst_runWithLog, simulateQ_map]
-  rfl
+  have h := OracleVerifier.simulateQ_runWithLog_erase (pairVerifier accept)
+    (withFixtureCoins (logger pairChallenges)) () (fun _ => old)
+    (liftFixtureProver (pairProver setup message hidden))
+  simp only [liftFixtureProver, withFixtureCoins, OracleVerifier.runWithCoins_liftProver,
+    QueryImpl.simulateQ_add_liftComp_right] at h
+  exact congrArg (fun action => (action.run []).2) h
 
 example (hidden : Nat) : (observed true 7 11 hidden []).2 = [0, 1, 2] := rfl
 
@@ -297,9 +309,11 @@ run_cmd do
 private output remains arbitrary and is retained by the logged outcome. -/
 example (hidden : Nat) :
     (fun result => (result.output.1.2.1, result.state, result.trace)) <$>
-      (counter 7 pairChallenges).run
-        ((pairVerifier true).runWithLog () (fun _ => 7) (pairProver [] 11 hidden)) =
-    pure (hidden, 10, [⟨.inl 0, (8 : Nat)⟩, ⟨.inl 1, (9 : Nat)⟩, ⟨.inl 2, (10 : Nat)⟩]) := by
+      (withFixtureRuntimeCoins (counter 7 pairChallenges)).run
+        ((pairVerifier true).runWithLog () (fun _ => 7)
+          (liftFixtureProver (pairProver [] 11 hidden))) =
+    pure (hidden, 10,
+      QueryLog.inr [⟨.inl 0, (8 : Nat)⟩, ⟨.inl 1, (9 : Nat)⟩, ⟨.inl 2, (10 : Nat)⟩]) := by
   rw [OracleVerifier.runWithLog_eq]
   rfl
 
@@ -341,18 +355,21 @@ abbrev unitCounter :
 in chronological order. -/
 theorem unit_runtime_trace (hidden : Nat) :
     (fun result => (result.output.1.2.1, result.state, result.trace)) <$>
-      unitCounter.run (unitVerifier.runWithLog () seven (unitProver hidden)) =
-    pure (hidden, 10, [⟨.inl 0, ()⟩, ⟨.inl 1, ()⟩, ⟨.inl 2, ()⟩]) := by
+      (withFixtureRuntimeCoins unitCounter).run
+        (unitVerifier.runWithLog () seven (liftFixtureProver (unitProver hidden))) =
+    pure (hidden, 10, (QueryLog.inr [⟨.inl 0, ()⟩, ⟨.inl 1, ()⟩, ⟨.inl 2, ()⟩])) := by
   rw [OracleVerifier.runWithLog_eq]
   rfl
 
 run_cmd do
   for hidden in [0, 42] do
-    let result := runImport (unitCounter.run (unitVerifier.runWithLog () seven (unitProver hidden)))
+    let result := runImport ((withFixtureRuntimeCoins unitCounter).run
+      (unitVerifier.runWithLog () seven (liftFixtureProver (unitProver hidden))))
     unless result.output.1.2.1 == hidden && (show Nat from result.state) == 10 do
       throwError "the unit-response runtime lost the private output or final state"
-    unless result.trace.fst.map (fun e => (e.1, show Unit from e.2)) ==
-        [(0, ()), (1, ()), (2, ())] do
+    unless result.trace.length == 3 &&
+        result.trace.publicQueries.fst.map (fun e => (e.1, show Unit from e.2)) ==
+          [(0, ()), (1, ()), (2, ())] do
       throwError "the unit-response runtime changed its requests or answers"
 
 /-! ## Two scalar sends from counter answers -/
@@ -421,8 +438,9 @@ def constantProver : Prover oracleSig ambient sendTwice (fun _ => Unit) :=
 
 /-! The final decision queries the first send, input, and second send twice, in that order.
 This does not assert a source query between the sends. -/
-example : describeTwice _ ((simulateQ (logger twiceChallenges)
-    ((twiceVerifier readAll).runWithLog () seven constantProver)).run []).1.2.2 =
+example : describeTwice _ ((simulateQ (withFixtureCoins (logger twiceChallenges))
+    ((twiceVerifier readAll).runWithLog () seven (liftFixtureProver constantProver))).run
+      []).1.2.2 =
     [("first", 11), ("input", 7), ("second", 19), ("second", 19)] := rfl
 
 /-- A private output whose type depends on the first message actually sent. -/
@@ -447,23 +465,24 @@ def readBoth : Decision := do
 def counterSummary (setup : List Nat) :=
   (fun result => (result.output.1.2.2.map (·.1), result.output.1.2.1.val,
       describeTwice _ result.output.2.2, result.state, result.trace)) <$>
-    (counter 0 twiceChallenges).run
-      ((twiceVerifier readBoth).runWithLog () seven (counterProver setup))
+    (withFixtureRuntimeCoins (counter 0 twiceChallenges)).run
+      ((twiceVerifier readBoth).runWithLog () seven (liftFixtureProver (counterProver setup)))
 
 /-! Setup and two sends share one persistent counter. The sends are its actual answers, and
 the private output type depends on the first send. Omitting setup removes exactly one request. -/
 example : counterSummary [0] = pure (some [2, 3], 0, [("first", 2), ("second", 3)], 3,
-    [⟨.inl 0, (1 : Nat)⟩, ⟨.inl 1, (2 : Nat)⟩, ⟨.inl 2, (3 : Nat)⟩]) := rfl
+    QueryLog.inr [⟨.inl 0, (1 : Nat)⟩, ⟨.inl 1, (2 : Nat)⟩, ⟨.inl 2, (3 : Nat)⟩]) := rfl
 
 example : counterSummary [] = pure (some [1, 2], 0, [("first", 1), ("second", 2)], 2,
-    [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩]) := rfl
+    (QueryLog.inr [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩])) := rfl
 
 -- Executable samples: the sends are the counter's answers, as the trace shows.
 run_cmd do
   let (claim, out, log, state, trace) := runImport (counterSummary [0])
   unless claim == some [2, 3] && out == 0 && log == [("first", 2), ("second", 3)] && state == 3 do
     throwError "the counter execution is wrong"
-  unless trace.fst.map (fun e => (e.1, show Nat from e.2)) == [(0, 1), (1, 2), (2, 3)] do
+  unless trace.length == 3 &&
+      trace.publicQueries.fst.map (fun e => (e.1, show Nat from e.2)) == [(0, 1), (1, 2), (2, 3)] do
     throwError "the counter trace is wrong"
 
 /-! ## A public message, a challenge and an oracle send -/
@@ -520,10 +539,10 @@ abbrev digits (draw : QueryImpl (challengeSpec oracleSig mixed) Id) :
 /-! Additional passive scheduling coverage. The produced trace distinguishes the challenge
 from ambient requests, and the state records the order of all ambient effects. -/
 run_cmd do
-  let result := runImport ((digits mixedChallenges).run
-    (mixedVerifier.runWithLog () seven mixedProver))
-  unless result.trace.fst.map (·.1) == [9, 9, 1, 4, 5, 2, 3, 6, 7] do
-    throwError "the surface trace is wrong: {result.trace.fst.map (·.1)}"
+  let result := runImport ((withFixtureRuntimeCoins (digits mixedChallenges)).run
+    (mixedVerifier.runWithLog () seven (liftFixtureProver mixedProver)))
+  unless result.trace.publicQueries.fst.map (·.1) == [9, 9, 1, 4, 5, 2, 3, 6, 7] do
+    throwError "the surface trace is wrong: {result.trace.publicQueries.fst.map (·.1)}"
   unless result.trace.length == 10 do throwError "the challenge draw is missing from the trace"
   unless (show Nat from result.state) == 2102563478 do
     throwError "the runtime state is wrong: {(show Nat from result.state)}"
@@ -560,7 +579,8 @@ def moveSummary :=
     (result.output.2.1.map (·.1), result.output.2.2.fst.map (·.1),
       tr.1, tr.2.1, tr.2.2.1, result.output.1.2.1,
       result.output.1.2.2.map (·.1), result.state)) <$>
-    (digits mixedChallenges).run (moveVerifier.runWithLog () seven moveProver)
+    (withFixtureRuntimeCoins (digits mixedChallenges)).run
+      (moveVerifier.runWithLog () seven (liftFixtureProver moveProver))
 
 /-- The prover's and the verifier's logs keep the multiplicity of setup queries and all actions.
 The transcript keeps both public directions and the final oracle message. The accumulator shows the
@@ -615,8 +635,8 @@ receive continuation and the final decision. Tags 5 and 2 both come from that on
 also checks the private output and the final answer. -/
 theorem full_schedule (hidden : Nat) :
     (fun z => (z.1.1.2.1, z.1.1.2.2.map (·.1), z.2))
-      ((simulateQ scheduleHandler (scheduleVerifier.runWithLog () seven
-        (scheduleProver hidden))).run []) =
+      ((simulateQ (withFixtureCoins scheduleHandler) (scheduleVerifier.runWithLog () seven
+        (liftFixtureProver (scheduleProver hidden)))).run []) =
       ((777, hidden), some 37, [0, 1, 5, 2, 4, 3]) := by
   kernel_rfl
 
@@ -723,13 +743,14 @@ def appendSummary
     (out : Nat) :=
   (fun result => (result.output.1.2.1, result.output.1.2.2.map (fun r => (r.1, r.2 ())),
       describeAppend _ result.output.2.2, result.state, result.trace)) <$>
-    (counter 0 appendChallenges).run ((composed V).runWithLog () seven (appendProver out))
+    (withFixtureRuntimeCoins (counter 0 appendChallenges)).run
+      ((composed V).runWithLog () seven (liftFixtureProver (appendProver out)))
 
 /-! The composite decision reads the exported input and prefix message, followed by the
 suffix message. The returned data is the export of those same bundles. -/
 example (secret : Nat) : appendSummary (prefixVerifier (pure 0) sumExport) secret =
     pure (secret, some (10, 8), [("tag", 3), ("input", 7), ("prefix", 1), ("suffix", 2)], 3,
-      [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩, ⟨.inl 3, (3 : Nat)⟩]) := by
+      (QueryLog.inr [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩, ⟨.inl 3, (3 : Nat)⟩])) := by
   kernel_rfl
 
 /-! Additional QueryBounds execution coverage: the input is a slot of an indexed bundle.
@@ -739,7 +760,7 @@ export query reads the prefix message again. The log keeps the repeat:
 -/
 example : appendSummary (prefixVerifier readPrefix messageExport) 3 =
     pure (3, some (4, 1), [("prefix", 1), ("tag", 3), ("prefix", 1), ("suffix", 2)], 3,
-      [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩, ⟨.inl 3, (3 : Nat)⟩]) := rfl
+      (QueryLog.inr [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩, ⟨.inl 3, (3 : Nat)⟩])) := rfl
 
 -- Executable samples of the composed rows.
 run_cmd do
@@ -784,21 +805,25 @@ open Interactive.HiddenBitFixture
 /-! The logged guessing run retains the actual ambient history and charge, with the
 challenge recorded separately in the full surface trace. -/
 example (guess : Bool) (secret : Nat) :
-    (fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>
-      bitRuntime.run (bitVerifier.runWithLog () falseData (guessProver guess secret)) =
+    (fun result => (result.state, result.trace, bitCharge result.trace.publicQueries.fst)) <$>
+      (withFixtureRuntimeCoins bitRuntime).run
+        (bitVerifier.runWithLog () falseData (liftFixtureProver (guessProver guess secret))) =
     (fun hidden => ((hidden, 2),
-      ([⟨challengeEntry, ()⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] : QueryLog bitFull), 4))
+      (QueryLog.inr ([⟨challengeEntry, ()⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] :
+        QueryLog bitFull)), 4))
       <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
   kernel_rfl
 
 /-! The informed prover reveals the hidden bit at the seam, before the final decisions.
 Its actual ordered history has charge 7 and is not a dummy-before-reveal history. -/
 example (secret : Nat) :
-    (fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>
-      bitRuntime.run (bitVerifier.runWithLog () falseData (informedProver secret)) =
+    (fun result => (result.state, result.trace, bitCharge result.trace.publicQueries.fst)) <$>
+      (withFixtureRuntimeCoins bitRuntime).run
+        (bitVerifier.runWithLog () falseData (liftFixtureProver (informedProver secret))) =
     (fun hidden => ((hidden, 3),
-      ([⟨challengeEntry, ()⟩, ⟨.inl true, hidden⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] :
-        QueryLog bitFull), 7)) <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
+      (QueryLog.inr ([⟨challengeEntry, ()⟩, ⟨.inl true, hidden⟩, ⟨.inl false, false⟩,
+        ⟨.inl true, hidden⟩] : QueryLog bitFull)), 7))
+      <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
   kernel_rfl
 
 /-- Ambient requests of the composed run, as full-surface queries. -/
@@ -859,22 +884,24 @@ example (guess : Bool) (secret : Nat) :
 
 /-- Erasure commutes with handlers whose lawful target monad has a larger universe. -/
 example {m : Type → Type 1} [Monad m] [LawfulMonad m]
-    (handler : QueryImpl bitFull m) (guess : Bool) (secret : Nat) :
+    (handler : QueryImpl (unifSpec + bitFull) m) (guess : Bool) (secret : Nat) :
     Sigma.fst <$> simulateQ handler
-        (bitVerifier.runWithLog () falseData (guessProver guess secret)) =
-      simulateQ handler (bitVerifier.run () falseData (guessProver guess secret)) :=
+        (bitVerifier.runWithLog () falseData (liftFixtureProver (guessProver guess secret))) =
+      simulateQ handler (bitVerifier.runWithCoins () falseData
+        (liftFixtureProver (guessProver guess secret))) :=
   OracleVerifier.simulateQ_runWithLog_erase bitVerifier handler () falseData
-    (guessProver guess secret)
+    (liftFixtureProver (guessProver guess secret))
 
 /-- The hidden-bit runtime satisfies logged-run erasure for every guess and secret. -/
 example (guess : Bool) (secret : Nat) :
     (fun result => (result.output.1, result.state)) <$>
-        bitRuntime.run (bitVerifier.runWithLog () falseData (guessProver guess secret)) =
+        (withFixtureRuntimeCoins bitRuntime).run
+        (bitVerifier.runWithLog () falseData (liftFixtureProver (guessProver guess secret))) =
       bitRuntime.init >>= fun state =>
-        bitRuntime.impl.runState state
-          (bitVerifier.run () falseData (guessProver guess secret)) :=
-  OracleVerifier.runtime_runWithLog_erase bitVerifier bitRuntime () falseData
-    (guessProver guess secret)
+        (withFixtureRuntimeCoins bitRuntime).impl.runState state
+          (bitVerifier.runWithCoins () falseData (liftFixtureProver (guessProver guess secret))) :=
+  OracleVerifier.runtime_runWithLog_erase bitVerifier (withFixtureRuntimeCoins bitRuntime) ()
+    falseData (liftFixtureProver (guessProver guess secret))
 
 end Interactive.LoggedExecutionTests
 
@@ -902,7 +929,8 @@ namespace Interactive.DependentRoutingTests
 /-- Observe the logged run with the statement and output oracle selected by its public Boolean.
 The dependent claim is read through that selected oracle interface. -/
 def loggedObserved (input : Nat) : Bool × Nat × Option (Nat × Nat) :=
-  let obs := (simulateQ noQueries (composite.runWithLog () (fun _ => input) (prover input))).1
+  let obs := (simulateQ (withFixtureCoins noQueries)
+    (composite.runWithLog () (fun _ => input) (liftFixtureProver (prover input)))).1
   ((Transcript.path obs.1).1, obs.2.1,
     obs.2.2.map (readClaim (Transcript.path obs.1)))
 
@@ -914,10 +942,10 @@ example : loggedObserved 7 = (false, 29, some (7, 7)) := rfl
 
 /-- Erasing a logged run retains the dependent outcome for every input. -/
 example (input : Nat) : loggedObserved input = observed input := by
-  have h := OracleVerifier.simulateQ_runWithLog_erase composite noQueries ()
-    (fun _ => input) (prover input)
-  change (simulateQ noQueries (composite.runWithLog () (fun _ => input) (prover input))).1 =
-    simulateQ noQueries (composite.run () (fun _ => input) (prover input)) at h
+  have h := OracleVerifier.simulateQ_runWithLog_erase composite (withFixtureCoins noQueries) ()
+    (fun _ => input) (liftFixtureProver (prover input))
+  simp only [liftFixtureProver, withFixtureCoins, OracleVerifier.runWithCoins_liftProver,
+    QueryImpl.simulateQ_add_liftComp_right] at h
   dsimp only [loggedObserved, observed]
   exact congrArg (fun (obs : Outcome oracleSig combined (fun _ => Nat)
     (OracleVerifier.Output finalStmt fun p => finalFamily p)) =>
@@ -935,10 +963,10 @@ example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {outputs : FreeM.Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type} {m : Type → Type v} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (handler : QueryImpl (ambient + challengeSpec oracleSig s) m) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
+    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleSig s)) m) (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     Sigma.fst <$> simulateQ handler (V.runWithLog stmt data prover) =
-      simulateQ handler (V.run stmt data prover) :=
+      simulateQ handler (V.runWithCoins stmt data prover) :=
   OracleVerifier.simulateQ_runWithLog_erase V handler stmt data prover
 
 namespace Interactive.LoggedExecutionTests
@@ -949,7 +977,8 @@ def queriesByMoveSummary :=
     (result.output.withDecision.map (fun entry =>
       (entry.before.length, entry.role, entry.queries.map (·.1))),
       result.output.outcome.2.1, result.output.outcome.2.2.map (·.1), result.state)) <$>
-    (digits mixedChallenges).run (moveVerifier.runWithQueriesByMove () seven moveProver)
+    (withFixtureRuntimeCoins (digits mixedChallenges)).run
+      (moveVerifier.runWithQueriesByMove () seven (liftFixtureProver moveProver))
 
 /-- The passive schedule keeps every move boundary and gives the decision its own entry. -/
 theorem queries_by_move_contract : queriesByMoveSummary = pure
@@ -968,8 +997,8 @@ def answerTags {s : OracleProtocol} (draw : QueryImpl (challengeSpec oracleSig s
 /-- The queries by move keep the public challenges that were drawn and the hidden oracle messages
 that were sent. -/
 def actualQueriesByMove : OracleVerifier.QueriesByMove moveVerifier (fun _ => Nat) :=
-  simulateQ (answerTags mixedChallenges)
-  (moveVerifier.runWithQueriesByMove () seven moveProver)
+  simulateQ (withFixtureCoins (answerTags mixedChallenges))
+  (moveVerifier.runWithQueriesByMove () seven (liftFixtureProver moveProver))
 
 /-- The partial transcript of an entry shows the sampled bit and the concrete sent oracle
 message. -/
@@ -981,7 +1010,8 @@ theorem actual_partial_transcripts :
   constructor <;> kernel_rfl
 
 /-- An explicit setup keeps its own entry in front of the same sends and the final output. -/
-def moveSetup : OracleComp ambient (Prover oracleSig ambient mixed (fun _ => Nat)) := do
+def moveSetup : OracleComp (unifSpec + ambient)
+    (Prover oracleSig (unifSpec + ambient) mixed (fun _ => Nat)) := do
   let _ ← liftM (ambient.query 9)
   let _ ← liftM (ambient.query 9)
   pure (do
@@ -994,7 +1024,7 @@ def moveSetup : OracleComp ambient (Prover oracleSig ambient mixed (fun _ => Nat
 
 /-- Execute the explicitly separate setup and interaction in the same ambient world. -/
 def setupQueriesByMove : OracleVerifier.QueriesByMove moveVerifier (fun _ => Nat) :=
-  simulateQ (answerTags mixedChallenges)
+  simulateQ (withFixtureCoins (answerTags mixedChallenges))
   (moveVerifier.runWithProverSetup () seven moveSetup)
 
 /-- The setup entry and the first send entry stay separate, and both start from the empty partial
@@ -1030,8 +1060,8 @@ theorem moved_query_same_run :
 
 /-- Aggregate logs cannot tell which move made the query. -/
 theorem moved_query_same_log :
-    fixedVerifier.runWithLog () seven (moveQuery true) =
-      fixedVerifier.runWithLog () seven (moveQuery false) := by
+    fixedVerifier.runWithLog () seven (liftFixtureProver (moveQuery true)) =
+      fixedVerifier.runWithLog () seven (liftFixtureProver (moveQuery false)) := by
   kernel_rfl
 
 /-- The fixed-message protocol has no receiver nodes. -/
@@ -1043,7 +1073,8 @@ def fixedDraw : QueryImpl (challengeSpec oracleSig fixedMessage) Id where
 /-- Log the entries of a run that answers each query with its tag; this protocol has no challenge
 nodes. -/
 def movedQueryByMove (early : Bool) : OracleVerifier.QueriesByMove fixedVerifier (fun _ => Nat) :=
-  simulateQ (answerTags fixedDraw) (fixedVerifier.runWithQueriesByMove () seven (moveQuery early))
+  simulateQ (withFixtureCoins (answerTags fixedDraw))
+    (fixedVerifier.runWithQueriesByMove () seven (liftFixtureProver (moveQuery early)))
 
 /-- The entries that make queries have different partial transcripts, although all aggregate
 outcomes coincide. -/
@@ -1084,8 +1115,8 @@ def twoOracleDraw : QueryImpl (challengeSpec oracleSig twoOracles) Id where
 
 /-- Run the strategies once to obtain the queries by move and their raw source log. -/
 def twoOracleQueriesByMove : OracleVerifier.QueriesByMove twoOracleVerifier (fun _ => Nat) :=
-  simulateQ (answerTags twoOracleDraw)
-  (twoOracleVerifier.runWithQueriesByMove () seven twoOracleProver)
+  simulateQ (withFixtureCoins (answerTags twoOracleDraw))
+  (twoOracleVerifier.runWithQueriesByMove () seven (liftFixtureProver twoOracleProver))
 
 /-- The first prover move of the second protocol gives the passive join entry. -/
 def joinEntry : QueriesAt ambient twoOracles := twoOracleQueriesByMove.withDecision[2]'(by decide)
@@ -1168,9 +1199,9 @@ theorem queries_by_move_source_log_contract :
 /-- Forgetting the move boundaries gives the existing logged execution, including its raw source
 queries. -/
 example : OracleVerifier.QueriesByMove.toLog <$>
-    twoOracleVerifier.runWithQueriesByMove () seven twoOracleProver =
-    twoOracleVerifier.runWithLog () seven twoOracleProver :=
-  twoOracleVerifier.toLog_runWithQueriesByMove () seven twoOracleProver
+    twoOracleVerifier.runWithQueriesByMove () seven (liftFixtureProver twoOracleProver) =
+    twoOracleVerifier.runWithLog () seven (liftFixtureProver twoOracleProver) :=
+  twoOracleVerifier.toLog_runWithQueriesByMove () seven (liftFixtureProver twoOracleProver)
 
 end Interactive.LoggedExecutionTests
 
@@ -1181,6 +1212,6 @@ example {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {outputs : FreeM.Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (prover : Prover oracleSig ambient s Out) :
+    (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     OracleVerifier.AmbientQueriesByMove.outcome <$> V.runWithAmbientQueriesByMove stmt data prover =
-      V.run stmt data prover := V.map_fst_runWithAmbientQueriesByMove stmt data prover
+      V.runWithCoins stmt data prover := V.map_fst_runWithAmbientQueriesByMove stmt data prover

@@ -24,8 +24,8 @@ soundness.
 The legacy Sumcheck states round-by-round knowledge soundness; round-by-round soundness follows by
 `Verifier.rbrSoundness_of_rbrKnowledgeSoundness`, and soundness by the guarded implication
 `OracleVerifier.soundness_of_rbrSoundness_of_guarded`, all in the legacy layer. The result is
-then transferred through the equivalence of `LegacyEquivalence` and `oracleSoundness_iff`, with
-no loss. Challenges are sampled uniformly. Since the legacy specification has one challenge per
+then transferred through `oracleSoundness_of_legacy` and `LegacyEquivalence` at the same
+error. Challenges are sampled uniformly. Since the legacy specification has one challenge per
 round, the error is `n * (deg / |R|)`.
 -/
 
@@ -62,8 +62,8 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
   intro Out
   refine ((verifier_agrees R deg n D ambient).soundness_iff (mObs := ⊤) _ _ _ _ _).mpr ?_
   revert Out
-  have hs := (oracleSoundness_iff world (Spec.oracleVerifier R deg D n ambient) _ _ _).mpr
-    (OracleVerifier.soundness_of_rbrSoundness_of_guarded
+  have hs := oracleSoundness_of_legacy world (Spec.oracleVerifier R deg D n ambient)
+    (_root_.OracleVerifier.soundness_of_rbrSoundness_of_guarded
       (Spec.oracleVerifierGuardedForm R deg D n ambient)
       (_root_.Verifier.rbrSoundness_of_rbrKnowledgeSoundness (init := world.init)
         (impl := world.impl)

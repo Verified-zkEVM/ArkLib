@@ -11,11 +11,13 @@ public import VCVio.OracleComp.StatefulOracle.Basic
 /-!
 # Logged runs of oracle verifiers
 
-Knowledge soundness and the query bounds need the queries of a run, not only its result.
-`OracleVerifier.runWithLog` (`ArkLib.Interactive.Security.Extractor`) records the prover's
-ambient queries and every query of the decision, as the decision makes it. The decision log
-holds ambient queries and queries to the input oracles and the oracle messages, in order and with
-repeats. Forgetting both logs gives `OracleVerifier.run` exactly (`map_fst_runWithLog`).
+The run's oracle slots are private coins, world queries and challenges, in that order. The
+verifier accesses the world through its oracle embedding.
+
+`OracleVerifier.runWithLog` records the prover's world queries and every decision query in order.
+The decision log holds world, input oracle and message oracle queries, with repeats.
+Forgetting both logs gives
+`OracleVerifier.runWithCoins` (`map_fst_runWithLog`).
 
 This file shows that the logs still change nothing once the queries of the run are answered.
 When a handler answers a query by a program, VCVio's `OracleComp.withQueryLog_simulateQ` logs
@@ -32,7 +34,7 @@ the queries answered before a failure. Rejection and failure therefore stay dist
 ## Main statements
 
 * `OracleVerifier.simulateQ_runWithLog_erase`: when the queries are answered in any lawful
-  monad, forgetting the logs of the logged run gives `run` with its queries answered.
+  monad, forgetting the logs of the logged run gives `runWithCoins` with its queries answered.
 * `OracleVerifier.runtime_runWithLog_erase`: a persistent `StatefulOracle` runs the logged run
   directly as `runtime.run (V.runWithLog stmt data prover)`, and forgetting the logs and the
   trace gives the ordinary stateful run.
@@ -57,13 +59,13 @@ variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {Out : Transcript oracleSig s → Type}
 
 /-- Answering the queries of the logged run in any lawful monad and then forgetting both logs gives
-`run` with its queries answered by the same handler. -/
+`runWithCoins` with its queries answered by the same handler. -/
 theorem simulateQ_runWithLog_erase {m : Type → Type v} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (handler : QueryImpl (ambient + challengeSpec oracleSig s) m) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
+    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleSig s)) m) (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     Sigma.fst <$> simulateQ handler (V.runWithLog stmt data prover) =
-      simulateQ handler (V.run stmt data prover) := by
+      simulateQ handler (V.runWithCoins stmt data prover) := by
   rw [← simulateQ_map, map_fst_runWithLog]
 
 /-- Running the logged run in a persistent runtime and forgetting the logs and the trace gives
@@ -71,11 +73,12 @@ the ordinary stateful run: the runtime's setup, then the run with the runtime's 
 combines VCVio's `StatefulOracle.runFrom_eraseTrace` with `map_fst_runWithLog`. -/
 theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (runtime : StatefulOracle Import (ambient + challengeSpec oracleSig s)) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
+    (runtime : StatefulOracle Import (unifSpec + (ambient + challengeSpec oracleSig s))) (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     (fun result => (result.output.1, result.state)) <$>
         runtime.run (V.runWithLog stmt data prover) =
-      runtime.init >>= fun state => runtime.impl.runState state (V.run stmt data prover) := by
+      runtime.init >>= fun state =>
+        runtime.impl.runState state (V.runWithCoins stmt data prover) := by
   rw [StatefulOracle.run_eq, _root_.map_bind]
   refine bind_congr fun state => ?_
   have erased := runtime.runFrom_eraseTrace state (V.runWithLog stmt data prover)

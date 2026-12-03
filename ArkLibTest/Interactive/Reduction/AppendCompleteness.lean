@@ -122,13 +122,14 @@ theorem quarterReduction_completeness
       (fun _ o => o.1) readMiddle (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainSig zero Handover (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 4 * i.val = n) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment oracle (quarterReduction.runOutcome n i)] _
+  change 1 - 0 ≤ 𝒟[oracle.experiment (quarterReduction.runOutcome n i)] _
   rw [quarterReduction_runOutcome n i h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ hobs
-    simp only [support_pure, Set.mem_singleton_iff] at hobs
+    have hobs := StatefulOracle.support_experiment_subset _ _ hobs
+    simp only [← OracleComp.liftComp_eq_liftM, OracleComp.liftComp_pure,
+      support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     refine ⟨2 * i.val, rfl, rfl, ?_⟩
     change 2 * ((i.val % (2 * i.val + 1))) = 2 * i.val
@@ -142,13 +143,14 @@ theorem halfReduction_completeness
       (fun _ o => o) (fun _ _ _ => ()) (fun _ j => j) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun t j (h : 2 * j.val = t) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment oracle (halfReduction.runOutcome t j)] _
+  change 1 - 0 ≤ 𝒟[oracle.experiment (halfReduction.runOutcome t j)] _
   rw [halfReduction_runOutcome t j h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ hobs
-    simp only [support_pure, Set.mem_singleton_iff] at hobs
+    have hobs := StatefulOracle.support_experiment_subset _ _ hobs
+    simp only [← OracleComp.liftComp_eq_liftM, OracleComp.liftComp_pure,
+      support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨t, rfl, rfl, trivial⟩
 

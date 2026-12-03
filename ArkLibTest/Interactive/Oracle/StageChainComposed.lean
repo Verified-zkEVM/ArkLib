@@ -324,14 +324,15 @@ theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpe
     (fun tr => (_ : OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles) tr.path) × Unit)
     (OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles))) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w (h : stmt.1 % 2 = 0) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment oracle
+  change 1 - 0 ≤ 𝒟[oracle.experiment
     ((StageChain.Provers.stage evenVerifier evenProver).runOutcome stmt.1 stmt.2 w)] _
   rw [even_runOutcome stmt.1 stmt.2 h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ hobs
-    simp only [support_pure, Set.mem_singleton_iff] at hobs
+    have hobs := StatefulOracle.support_experiment_subset _ _ hobs
+    simp only [← OracleComp.liftComp_eq_liftM, OracleComp.liftComp_pure,
+      support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨(stmt.1 + 2, stmt.2), rfl, rfl, show (stmt.1 + 2) % 2 = 0 by omega⟩
 

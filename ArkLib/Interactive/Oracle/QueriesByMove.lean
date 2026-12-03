@@ -5,31 +5,29 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Oracle.Verifier
+public import ArkLib.Interactive.Security.Model
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 
 /-!
 # The queries of an oracle verifier run, by move
 
-The logged run (`OracleVerifier.runWithLog`) gives two logs: the ambient queries made during the
-interaction, and the decision's queries. Some statements need to know where in the run each query
-happened, for example to know which oracles had been sent by then. This file records the queries
-of a run move by move. So far only `ArkLib.Interactive.Oracle.SentOracles` and the tests build on
-it.
+`OracleVerifier.runWithLog` returns separate logs of the interaction's world queries and the
+decision's queries. `OracleVerifier.runWithQueriesByMove` also records where in the interaction
+each query occurred, so the log identifies the oracle messages available at that point.
 
 A run of an oracle protocol is a sequence of moves: prover messages, challenge draws and oracle
 messages. The log has one entry per participant action, not per move. The prover and the sampler
 each act at every move and once more at the leaf, where the prover computes its output. These
 leaf actions get entries too. The verifier makes its queries once, in its decision after the
-last move, and the decision is one more entry. A separate prover setup is not a move either. For
-that reason an entry of the log is named for what it holds: the queries that one querier made at
-one partial transcript (`PartialTranscript oracleSig s`, from `ArkLib.Interactive.Transcript`),
-which holds the moves already made, including challenges and oracle messages.
+last move, and the decision is one more entry. A separate prover setup gets its own entry.
+Each entry pairs one querier's queries with the `PartialTranscript oracleSig s` recording the
+moves so far, including challenges and oracle messages.
 
-Each action logs its own queries, so the log keeps their order and multiplicity. The entries of
-the moves record queries to `ambient` and to the challenge oracles. The decision's queries are
-kept apart. Forgetting the entries (`QueriesByMove.toLog`) gives the two logs of
-`OracleVerifier.runWithLog`: the ambient queries of the prover and the sampler, and the
+The run uses the coins, world and challenge slots in that order. The verifier's embedding
+routes its declared ambient queries to the world. Each action keeps the order and multiplicity
+of its public queries. The move entries record queries to `ambient` and the challenge oracles.
+The decision has a separate log. Forgetting the entries (`QueriesByMove.toLog`) gives the two
+logs of `OracleVerifier.runWithLog`: the ambient queries of the prover and the sampler, and the
 decision's log. It keeps only the `ambient` part of the entries of the moves and drops the queries
 to the challenge oracles.
 
@@ -292,6 +290,23 @@ theorem concatQueries_fst {ι κ : Type} {a : OracleSpec ι} {b : OracleSpec κ}
     simpa only [concatQueries, List.map_cons, List.flatMap_cons, QueryLog.fst_append] using
       congrArg (entry.queries.fst ++ ·) ih
 
+/-- Keep the entry's partial transcript, querier and public query log. -/
+def QueriesAt.publicQueries {ι : Type} {spec : OracleSpec ι} {s : OracleProtocol}
+    (entry : QueriesAt (unifSpec + spec) s) : QueriesAt spec s :=
+  ⟨entry.before, entry.querier, entry.queries.publicQueries⟩
+
+/-- Projecting private coins out of each entry preserves the order of public queries. -/
+theorem concatQueries_publicQueries {ι : Type} {spec : OracleSpec ι} {s : OracleProtocol}
+    (entries : List (QueriesAt (unifSpec + spec) s)) :
+    concatQueries (entries.map QueriesAt.publicQueries) =
+      (concatQueries entries).publicQueries := by
+  induction entries with
+  | nil => rfl
+  | cons entry rest ih =>
+    simpa only [concatQueries, List.map_cons, List.flatMap_cons, QueryLog.snd_append,
+      QueriesAt.publicQueries, QueryLog.publicQueries] using
+      congrArg (entry.queries.publicQueries ++ ·) ih
+
 /-! ### The queries of a verifier run by move -/
 
 namespace OracleVerifier
@@ -391,54 +406,53 @@ end QueriesByMove
 then log the verifier's decision. The decision's log has both its bundle queries and its
 ambient queries. -/
 def runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
-    OracleComp (ambient + challengeSpec oracleSig s) (QueriesByMove V Out) :=
-  let full := ambient + challengeSpec oracleSig s
+    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    OracleComp (unifSpec + (ambient + challengeSpec oracleSig s)) (QueriesByMove V Out) :=
+  let full := unifSpec + (ambient + challengeSpec oracleSig s)
   (fun r => ⟨r.1, r.2.1, r.2.2⟩) <$> V.executeWith stmt data
-    (ITrace := List (QueriesAt full s))
+    (ITrace := List (QueriesAt (ambient + challengeSpec oracleSig s) s))
     (DTrace := fun p => QueryLog (ambient + (pathBundle inputs s p).spec))
-    (fun action => action.run)
+    (fun action => (fun r => (r.1, r.2.map QueriesAt.publicQueries)) <$> action.run)
     (MoveInstrumentation.mapMovesWith
       (C := fun t => PartialTranscript oracleSig t → PartialTranscript oracleSig s)
       (@logMove _ full s) (@embedAfterMove s) id .focal
-      (prover.simulate ((QueryImpl.id' full).restrictLeft)))
+      (prover.simulate QueryImpl.proverWithCoins))
     (MoveInstrumentation.mapMovesWith
       (C := fun t => PartialTranscript oracleSig t → PartialTranscript oracleSig s)
       (@logMove _ full s) (@embedAfterMove s) id .counterpart
-      (sampler oracleSig s ((QueryImpl.id' full).restrictRight)))
+      (sampler oracleSig s QueryImpl.challengeWithCoins))
     (fun p view pathData => (simulateQ (QueryImpl.addLift
-      (((QueryImpl.id' full).restrictLeft) : QueryImpl ambient (OracleComp full))
+      (QueryImpl.verifierWithCoins : QueryImpl ambient (OracleComp full))
       ((pathBundle inputs s p).answer pathData)).withLogging
       (V.decide stmt p view).run).run)
 
 /-- Forgetting the entries gives the run with the queries of the interaction logged, followed by
 the decision with all its queries logged. -/
 theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
+    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     QueriesByMove.toLog <$> V.runWithQueriesByMove stmt data prover = (do
-  let full := ambient + challengeSpec oracleSig s
+  let full := unifSpec + (ambient + challengeSpec oracleSig s)
   let ⟨⟨tr, out, _⟩, proveLog⟩ ← (simulateQ (QueryImpl.id' full).withLogging
     (Interaction.TwoParty.Lens.run s
-      (prover.simulate ⟨fun q => liftM (full.query (.inl q))⟩)
-      (sampler oracleSig s (fun c => liftM (full.query (.inr c)))))).run
+      (prover.simulate QueryImpl.proverWithCoins)
+      (sampler oracleSig s QueryImpl.challengeWithCoins))).run
   let p := Transcript.path tr
   let view := toView s tr
   let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
   let handler : QueryImpl (ambient + (pathBundle inputs s p).spec)
       (OracleComp full) := QueryImpl.addLift
-    (⟨fun q => liftM (full.query (.inl q))⟩ : QueryImpl ambient (OracleComp full))
+    (QueryImpl.verifierWithCoins : QueryImpl ambient (OracleComp full))
     ((pathBundle inputs s p).answer pathData)
   let ⟨verdict, verifyLog⟩ ← (simulateQ handler.withLogging (V.decide stmt p view).run).run
   pure ⟨⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt p view).f pathData)⟩,
-    proveLog.fst, verifyLog⟩) := by
-  simp only [runWithQueriesByMove, executeWith, Functor.map_map, _root_.map_bind]
-  have id_logging {α : Type} (p : OracleComp (ambient + challengeSpec oracleSig s) α) :
-      (simulateQ (QueryImpl.id' (ambient + challengeSpec oracleSig s)).withLogging p).run =
+    proveLog.publicQueries.fst, verifyLog⟩) := by
+  simp only [runWithQueriesByMove, executeWith, Functor.map_map, _root_.map_bind, bind_map_left]
+  have id_logging {α : Type} (p : OracleComp (unifSpec + (ambient + challengeSpec oracleSig s)) α) :
+      (simulateQ (QueryImpl.id' _).withLogging p).run =
         p.withQueryLog := rfl
   rw [id_logging, ← runLoggingMoves_log, bind_map_left]
   refine bind_congr fun r => ?_
-  simp [QueriesByMove.toLog]
-  rfl
+  simp only [QueriesByMove.toLog, LawfulApplicative.map_pure, concatQueries_publicQueries]
 
 /-! ### Ambient queries by move -/
 
@@ -507,20 +521,22 @@ end AmbientQueriesByMove
 /-- Run the verifier as `runWithQueriesByMove` does, with the same entries for the moves, but log
 only the ambient queries of the final decision. -/
 def runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
-    OracleComp (ambient + challengeSpec oracleSig s) (AmbientQueriesByMove V Out) :=
-  let full := ambient + challengeSpec oracleSig s
-  let toFull : QueryImpl ambient (OracleComp full) := (QueryImpl.id' full).restrictLeft
+    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    OracleComp (unifSpec + (ambient + challengeSpec oracleSig s)) (AmbientQueriesByMove V Out) :=
+  let full := unifSpec + (ambient + challengeSpec oracleSig s)
+  let toFull : QueryImpl ambient (OracleComp full) := QueryImpl.verifierWithCoins
   (fun r => ⟨r.1, r.2.1, r.2.2⟩) <$> V.executeWith stmt data
-    (ITrace := List (QueriesAt full s)) (DTrace := fun _ => QueryLog ambient)
-    (fun action => action.run)
+    (ITrace := List (QueriesAt (ambient + challengeSpec oracleSig s) s))
+    (DTrace := fun _ => QueryLog ambient)
+    (fun action => (fun r => (r.1, r.2.map QueriesAt.publicQueries)) <$> action.run)
     (MoveInstrumentation.mapMovesWith
       (C := fun t => PartialTranscript oracleSig t → PartialTranscript oracleSig s)
-      (@logMove _ full s) (@embedAfterMove s) id .focal (prover.simulate toFull))
+      (@logMove _ full s) (@embedAfterMove s) id .focal
+      (prover.simulate QueryImpl.proverWithCoins))
     (MoveInstrumentation.mapMovesWith
       (C := fun t => PartialTranscript oracleSig t → PartialTranscript oracleSig s)
       (@logMove _ full s) (@embedAfterMove s) id .counterpart
-      (sampler oracleSig s ((QueryImpl.id' full).restrictRight)))
+      (sampler oracleSig s QueryImpl.challengeWithCoins))
     (fun p view pathData => (simulateQ
       (QueryImpl.addLift toFull.withLogging ((pathBundle inputs s p).answer pathData) :
         QueryImpl _ (WriterT (QueryLog ambient) (OracleComp full)))
@@ -529,12 +545,13 @@ def runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs
 /-- Forgetting the entries gives the run with the queries of the interaction logged, followed by
 the decision with its ambient queries logged. -/
 theorem runWithAmbientQueriesByMove_toLog (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     AmbientQueriesByMove.toLog <$> V.runWithAmbientQueriesByMove stmt data prover = (
-      let full := ambient + challengeSpec oracleSig s
-      let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
-      (simulateQ (QueryImpl.id' full).withLogging (TwoParty.Lens.run s (prover.simulate toFull)
-        (sampler oracleSig s (fun c => liftM (full.query (.inr c)))))).run >>= fun x =>
+      let full := unifSpec + (ambient + challengeSpec oracleSig s)
+      let toFull : QueryImpl ambient (OracleComp full) := QueryImpl.verifierWithCoins
+      (simulateQ (QueryImpl.id' full).withLogging (TwoParty.Lens.run s
+        (prover.simulate QueryImpl.proverWithCoins)
+        (sampler oracleSig s QueryImpl.challengeWithCoins))).run >>= fun x =>
       let tr := x.1.1
       let p := Transcript.path tr
       let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
@@ -543,16 +560,15 @@ theorem runWithAmbientQueriesByMove_toLog (V : OracleVerifier ambient s S T inpu
             QueryImpl _ (WriterT (QueryLog ambient) (OracleComp full)))
         (V.decide stmt p (toView s tr)).run).run >>= fun y =>
       pure (⟨tr, x.1.2.1, y.1.map fun t => (t, (V.outputMap stmt p (toView s tr)).f pathData)⟩,
-        x.2.fst, y.2)) := by
+        x.2.publicQueries.fst, y.2)) := by
   simp only [runWithAmbientQueriesByMove, executeWith, Functor.map_map,
-    _root_.map_bind]
-  have id_logging {α : Type} (p : OracleComp (ambient + challengeSpec oracleSig s) α) :
-      (simulateQ (QueryImpl.id' (ambient + challengeSpec oracleSig s)).withLogging p).run =
+    _root_.map_bind, bind_map_left]
+  have id_logging {α : Type} (p : OracleComp (unifSpec + (ambient + challengeSpec oracleSig s)) α) :
+      (simulateQ (QueryImpl.id' _).withLogging p).run =
         p.withQueryLog := rfl
   rw [id_logging, ← runLoggingMoves_log, bind_map_left]
   refine bind_congr fun r => ?_
-  simp [AmbientQueriesByMove.toLog]
-  rfl
+  simp only [AmbientQueriesByMove.toLog, LawfulApplicative.map_pure, concatQueries_publicQueries]
 
 end AmbientQueriesByMove
 

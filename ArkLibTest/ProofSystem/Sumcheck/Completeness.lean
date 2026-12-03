@@ -34,18 +34,18 @@ example :
     letI : MeasurableSpace (HonestOutcome F 2 3) := ⊤
     Interactive.completeness (roundRelation F 2 3 D₂ 0)
       ((roundRelation F 2 3 D₂ (Fin.last 3)).const _) (judgement F 2 3 D₂)
-      (fun x _ => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
-        (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3)))
-        ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2))]) 0 :=
+      (fun x _ => 𝒟[((StatefulOracle.mk _ init impl).prod
+        (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3))).experiment
+        (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2)) _)]) 0 :=
   perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩
 
 /-- On a satisfied claim the honest event has mass one in the uniform-challenge experiment. -/
 example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i)
     (h : ((stmt, oStmt), ()) ∈ Spec.relationRound F 2 1 D₂ 0) :
     letI : MeasurableSpace (HonestOutcome F 1 2) := ⊤
-    1 ≤ 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2)))
-      ((verifier F 1 2 D₂ ambient).run stmt oStmt (honestProver D₂ stmt oStmt))]
+    1 ≤ 𝒟[((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2))).experiment
+      (liftComp ((verifier F 1 2 D₂ ambient).run stmt oStmt (honestProver D₂ stmt oStmt)) _)]
         {obs | (judgement F 1 2 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 2) := ⊤
   exact le_of_eq_of_le (tsub_zero 1).symm
@@ -154,10 +154,10 @@ theorem run_honest_X :
 the uniform-challenge experiment. -/
 example :
     letI : MeasurableSpace (HonestOutcome F 1 1) := ⊤
-    1 ≤ 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 1)))
-      ((verifier F 1 1 D₂ ambient).run stmtX (fun _ => polyX)
-        (honestProver D₂ stmtX fun _ => polyX))]
+    1 ≤ 𝒟[((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 1))).experiment
+      (liftComp ((verifier F 1 1 D₂ ambient).run stmtX (fun _ => polyX)
+        (honestProver D₂ stmtX fun _ => polyX)) _)]
         {obs | (judgement F 1 1 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 1) := ⊤
   exact le_of_eq_of_le (tsub_zero 1).symm
