@@ -42,7 +42,7 @@ open Interactive.SecurityTests
 example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
     (ε : ChallengeNode plainSig s → ℝ≥0∞)
@@ -56,7 +56,7 @@ example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
 example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k)
@@ -70,7 +70,7 @@ example {ι : Type} {I : Type} {S : Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
@@ -87,7 +87,7 @@ example {ι : Type} {I : Type} {S : Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
@@ -103,7 +103,7 @@ example {ι : Type} {S : Type}
     {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
@@ -119,7 +119,7 @@ example {ι : Type} {I : Type} {S : Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) :
@@ -127,7 +127,7 @@ example {ι : Type} {I : Type} {S : Type}
       ∀ Out : Transcript oracleSig s → Type,
         letI : MeasurableSpace (S × (∀ i, A i)) := ⊤
         letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-        soundness (V.classicalModel (Out := Out) oracle) input output
+        (V.classicalModel (Out := Out) oracle).soundness input output
           (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
   Iff.rfl
 
@@ -630,8 +630,8 @@ def state : StateFunction plainSig protocol Bool (fun _ => True) (· = true)
         rcases history with ⟨⟨x, _⟩, ⟨y, _⟩, ⟨⟩⟩
         exact h
 
-/-- On the adaptive experiment, `prEvent_runPrefixChallenges_soundness` with zero node errors
-shows that a false statement is never accepted: the second draw always differs from the first. -/
+/-- The adaptive experiment accepts the false statement with probability zero. The second
+challenge always differs from the first. -/
 theorem soundness :
     Pr{let y ← simulateQ uniformBit (runPrefixChallenges plainSig protocol prover draws >>=
       fun r => pure (agree false r.1))}[y = true] = 0 := by

@@ -51,7 +51,7 @@ open scoped ENNReal NNReal
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] [IsDomain R]
   [Fintype R] {deg n d : ℕ} (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle ambient)
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Soundness of `indexedVerifier` against every prover, with the error written as one
 `deg / |R|` per round. `indexedVerifier_soundness` states the same bound as
@@ -88,7 +88,7 @@ theorem indexedVerifier_run_soundness
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
     (hfalse : ¬ indexedRelation D 0 stmt (data ()))
     (prover : Prover oracleSig ambient (protocol R deg n) Out) :
-    Pr{let obs ← (experiment (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
+    Pr{let obs ← ((world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n))).experiment
       ((indexedVerifier R deg n D ambient).run stmt data prover))}[
         ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target] ≤
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
@@ -112,7 +112,7 @@ theorem indexedVerifier_committed_soundness {Out : Type}
     (msg : R⦃≤ deg⦄[X]) (finish : R → Out)
     (stmt : RoundStatement R 1 0) (data : ∀ i, PolynomialData R 1 deg i)
     (hfalse : ¬ indexedRelation D 0 stmt (data ())) :
-    Pr{let obs ← (experiment (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) 1)))
+    Pr{let obs ← ((world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) 1))).experiment
       ((indexedVerifier R deg 1 D ambient).run stmt data (committedProver ambient msg finish)))}[
         ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target] ≤
       (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
@@ -126,7 +126,7 @@ theorem indexedVerifier_randomized_soundness {Out : Type}
     (commit : OracleComp ambient (R⦃≤ deg⦄[X]))
     (finish : R → Out) (stmt : RoundStatement R 1 0) (data : ∀ i, PolynomialData R 1 deg i)
     (hfalse : ¬ indexedRelation D 0 stmt (data ())) :
-    Pr{let obs ← (experiment (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) 1)))
+    Pr{let obs ← ((world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) 1))).experiment
       ((indexedVerifier R deg 1 D ambient).run stmt data
         (randomizedProver ambient commit finish)))}[
         ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target] ≤
@@ -143,7 +143,7 @@ theorem indexedVerifier_committed_measureSoundness {Out : Type}
     (hfalse : ¬ indexedRelation D 0 stmt (data ())) :
     letI : MeasurableSpace (Outcome oracleSig (protocol R deg 1) (fun _ => Out)
       (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i))) := ⊤
-    𝒟[experiment (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) 1)))
+    𝒟[(world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) 1))).experiment
       ((indexedVerifier R deg 1 D ambient).run stmt data (committedProver ambient msg finish))]
       {obs | ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target} ≤
         (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
@@ -160,7 +160,7 @@ theorem indexedVerifier_randomized_measureSoundness {Out : Type}
     (hfalse : ¬ indexedRelation D 0 stmt (data ())) :
     letI : MeasurableSpace (Outcome oracleSig (protocol R deg 1) (fun _ => Out)
       (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i))) := ⊤
-    𝒟[experiment (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) 1)))
+    𝒟[(world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) 1))).experiment
       ((indexedVerifier R deg 1 D ambient).run stmt data
         (randomizedProver ambient commit finish))]
       {obs | ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target} ≤

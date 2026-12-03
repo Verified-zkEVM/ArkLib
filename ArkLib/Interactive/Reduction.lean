@@ -62,8 +62,8 @@ abbrev Proof {ι : Type} (ambient : OracleSpec ι) (s : Protocol) (StmtIn : Type
 
 namespace Readable
 
-/-- A reduction of a plain protocol, built from the readable prover and verifier. This is the
-definition to read first.
+/-- A reduction of a plain protocol, built from the readable prover and verifier.
+`Readable.Reduction.equiv` identifies it with the library's `Interactive.Reduction`.
 
 On an input statement and a witness, `prover` plays the protocol and outputs `Out tr` after the
 readable transcript `tr`. `verifier` decides at the end of the run. -/

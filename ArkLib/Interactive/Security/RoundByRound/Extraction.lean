@@ -132,7 +132,8 @@ variable {l} {s : FreeM P Unit} {S : Type} {Win : S → Type}
 
 /-! ### Backward extraction along a transcript -/
 
-/-- Backward extraction determined solely by the prefix carriers and the step and leaf maps. -/
+/-- Backward extraction from an output witness to the witness at a cursor, built only from a
+witness family `Witness` and the maps `stepMap` and `leafMap`. -/
 def extractFromMaps
     (Witness : ∀ (_stmt : S) {t : FreeM P Unit} (sp : Cursor.Spine s t),
       PartialTranscriptAt l sp → Type)
@@ -185,8 +186,9 @@ def leafWitness (stmt : S) (tr : Transcript l s) (w : W stmt tr) :
     F.Witness stmt (completeSpine l tr) (completeMoves l tr) :=
   F.extractLeaf stmt _ _ (cast (congrArg (W stmt) (complete_completeMoves l tr).symm) w)
 
-/-- A receiver transition on the remaining transcript that fails backwards preservation for
-exactly the witness extracted from the supplied output witness. -/
+/-- Some challenge on the remaining transcript is bad for the extracted witnesses: `state` is
+true after it and false before it, both at the witnesses that `extractFromMaps` computes from the
+given output witness. -/
 def badChallengeFromMaps
     (Witness : ∀ (_stmt : S) {t : FreeM P Unit} (sp : Cursor.Spine s t),
       PartialTranscriptAt l sp → Type)
@@ -213,14 +215,17 @@ def badChallengeFromMaps
     badChallengeFromMaps Witness state stepMap leafMap stmt _
       (PartialTranscriptAt.snoc l sp history x) tr w
 
-/-- A bad receiver transition computed from the certificate's states and extraction maps. -/
+/-- `badChallengeFromMaps` for the state and maps of `F`: some challenge on the remaining
+transcript has a true state after it and a false state before it, at the witnesses that
+`F.extractFrom` computes from the output witness. -/
 def BadChallengeFrom (stmt : S) : {t : FreeM P Unit} →
     (sp : Cursor.Spine s t) → (history : PartialTranscriptAt l sp) → (tr : Transcript l t) →
     W stmt (PartialTranscriptAt.completeWith l sp history tr) → Prop :=
   badChallengeFromMaps F.Witness F.toFun F.extractStep F.extractLeaf stmt
 
-/-- A bad receiver transition along a completed transcript, retaining the suffix extraction
-of the supplied output witness at that transition. -/
+/-- `BadChallengeFrom` at the root: some challenge along the completed transcript `tr` has a true
+state after it and a false state before it, at the witnesses extracted backwards from the output
+witness `w`. -/
 def BadChallengeAlong (stmt : S) (tr : Transcript l s) (w : W stmt tr) : Prop :=
   F.BadChallengeFrom stmt (.root s) ⟨⟩ tr
     (cast (congrArg (W stmt) (PartialTranscriptAt.completeWith_root l tr).symm) w)
@@ -340,9 +345,9 @@ theorem extractFrom_child {a : P.A} {next : P.B a → FreeM P Unit} {Win : S →
     congrArg ((F.child x).extractStep stmt sp history y)
       (extractFrom_child F stmt x (sp.comp _) (PartialTranscriptAt.snoc l sp history y) tr w e e')
 
-/-- Direct-family form of `extractFrom_child`: an output witness of the restricted state function's
-completed transcript is passed unchanged to the restricted extraction, and transported by
-`PartialTranscriptAt.completeWith_down` on the left. -/
+/-- `extractFrom_child` with the output witness typed at the restricted state function's
+completed transcript. The restricted extraction receives it unchanged, and the left side
+transports it along `PartialTranscriptAt.completeWith_down`. -/
 theorem extractFrom_child_family {a : P.A}
     {next : P.B a → FreeM P Unit} {Win : S → Type}
     {W : S → Transcript l (.liftBind a next) → Type} {admissible : S → Prop}
@@ -441,12 +446,12 @@ def LocallyBounded (draw : PrefixDraw l ProbComp s)
     (ε : PrefixError l s) : Prop :=
   ∀ stmt, admissible stmt → F.BoundedAt draw ε stmt
 
-/-- Node-indexed bounds are the specialization ignoring the full prefix history. -/
+/-- `BoundedAt` for a node-indexed draw and error, which ignore the history. -/
 abbrev BoundedAtOfNodes (draw : QueryImpl (challengeSpec l s) ProbComp)
     (ε : ChallengeNode l s → ℝ≥0∞) (stmt : S) : Prop :=
   F.BoundedAt (PrefixDraw.ofNodes l draw) (PrefixError.ofNodes l ε) stmt
 
-/-- Node-indexed local boundedness uses the same prefix certificate. -/
+/-- `LocallyBounded` for a node-indexed draw and error, which ignore the history. -/
 abbrev LocallyBoundedOfNodes (draw : QueryImpl (challengeSpec l s) ProbComp)
     (ε : ChallengeNode l s → ℝ≥0∞) : Prop :=
   F.LocallyBounded (PrefixDraw.ofNodes l draw) (PrefixError.ofNodes l ε)
@@ -471,8 +476,8 @@ namespace KnowledgeStateFunction
 
 variable {l} {S : Type}
 
-/-- A bound survives restriction below a first move by prepending that actual move to both
-the draw history and the error history. -/
+/-- The restricted state function `F.child x` keeps the bound of `F`, with the move `x`
+prepended to the histories that the draw and the error read. -/
 theorem BoundedAt.child {a : P.A} {next : P.B a → FreeM P Unit} {Win : S → Type}
     {W : S → Transcript l (.liftBind a next) → Type} {admissible : S → Prop}
       {relIn : (stmt : S) →

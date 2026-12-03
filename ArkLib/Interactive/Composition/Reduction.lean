@@ -268,8 +268,8 @@ def OracleVerifier.decideOnAccept (V : OracleVerifier ambient s S T inputs outpu
   | none => pure none
   | some c => Option.map (fun t => (t, V.outputOn c.1 c.2 tr)) <$> V.decideOn c.1 c.2 tr
 
-/-- The private-coin runner answers bundle queries from the path data before routing the
-decision's remaining queries to the world. -/
+/-- The private-coin run equals the prover and sampler interaction followed by `decideOn` on
+the resulting transcript. An accepted verdict pairs the output statement with `outputOn`. -/
 theorem OracleVerifier.runWithCoins_eq_decideOn (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     V.runWithCoins stmt data prover = (do
@@ -282,8 +282,9 @@ theorem OracleVerifier.runWithCoins_eq_decideOn (V : OracleVerifier ambient s S 
     OracleVerifier.liftWorld_self]
   simp only [OracleVerifier.decideOn, OracleVerifier.simulateQ_decideWith, OracleVerifier.outputOn]
 
-/-- Run the suffix interaction after either prefix verdict. On acceptance the suffix verifier
-decides on the intermediate claim. On rejection the suffix verdict is also rejection. -/
+/-- Run the prover with private coins on an optional input claim. If the claim supplies a
+statement and input oracle data, the verifier decides on that input and the transcript.
+With no claim, the prover still interacts and the verifier rejects. -/
 def OracleVerifier.runOnAccept (V : OracleVerifier ambient s S T inputs outputs)
     (claim : Option (S × inputs.Data)) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     OracleComp (unifSpec + (ambient + challengeSpec oracleSig s))
@@ -294,7 +295,7 @@ def OracleVerifier.runOnAccept (V : OracleVerifier ambient s S T inputs outputs)
   let verdict ← simulateQ QueryImpl.verifierWithCoins (V.decideOnAccept claim tr)
   pure ⟨tr, out, verdict⟩
 
-/-- On an accepted claim the suffix runs with its private coins. -/
+/-- With a supplied claim, `runOnAccept` equals `runWithCoins` on its statement and oracle data. -/
 theorem OracleVerifier.runOnAccept_some (V : OracleVerifier ambient s S T inputs outputs)
     (c : S × inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     V.runOnAccept (some c) prover = V.runWithCoins c.1 c.2 prover := by

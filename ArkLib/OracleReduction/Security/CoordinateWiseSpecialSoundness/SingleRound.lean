@@ -366,19 +366,13 @@ theorem sib_coordEq [DecidableEq C] {ℓ K : ℕ} (challenges : Fin K → (Fin �
     unfold central; rw [dite_eq_left hstar]; exact Fin.find_spec hstar
   unfold sib; rw [dite_eq_left (hc i)]; exact Fin.find_spec (hc i)
 
-/-- `CoordEq` is symmetric (orientation bridge: `sib_coordEq` is oriented center-first, the
-extraction's difference challenge `c̄ᵢ := c_{sib,i} − c_{central,i}` is oriented sibling-first). -/
-theorem coordEq_symm {S : Type*} {ℓ : ℕ} {i : Fin ℓ} {x y : Fin ℓ → S}
-    (h : CoordEq i x y) : CoordEq i y x :=
-  ⟨h.1.symm, fun j hj => (h.2 j hj).symm⟩
-
 /-- Sibling-first pointwise disagreement at coordinate `i`: with a ring-valued alphabet,
 `sub_ne_zero_of_ne` turns this into `challenges (sib …) i - challenges (central …) i ≠ 0` —
 the nonzeroness of the extracted difference challenge `c̄ᵢ`. -/
 theorem sib_coordEq_ne [DecidableEq C] {ℓ K : ℕ} (challenges : Fin K → (Fin ℓ → C))
     [Inhabited (Fin K)] (hstar : ∃ e, StarAt challenges e) (i : Fin ℓ) :
     challenges (sib challenges i) i ≠ challenges (central challenges) i :=
-  (coordEq_symm (sib_coordEq challenges hstar i)).1
+  (Function.DiffersOnlyAt.symm (sib_coordEq challenges hstar i)).1
 
 /-! ## Pure-acceptance bridge and extractor -/
 
@@ -523,8 +517,9 @@ theorem coordinateWiseSpecialSoundWith_of_mkWitness
       (∃ e, StarAt fam e) →
       (stmtIn, mkWitness stmtIn v fam resp) ∈ relIn) :
     Verifier.coordinateWiseSpecialSoundWith init impl
-      (foldStructure (CarrierCom := CarrierCom) (C := C) (r := r)) relIn relOut V
+      (foldStructure (CarrierCom := CarrierCom) (C := C) (r := r)).toBlock relIn relOut V
       (treeExtractor mkWitness) := by
+  refine (Verifier.coordinateWiseSpecialSoundWith_toBlock_iff init impl _ relIn relOut V _).mpr ?_
   intro stmtIn tree hStruct _
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (foldStructure_arity (CarrierCom := CarrierCom) (C := C) (r := r)).symm
@@ -578,10 +573,12 @@ theorem coordinateWiseSpecialSoundWithEscape_of_mkWitness
       (∃ e, StarAt fam e) →
       escLocal stmtIn v fam resp ∨ (stmtIn, mkWitness stmtIn v fam resp) ∈ relIn) :
     Verifier.coordinateWiseSpecialSoundWithEscape init impl
-      (foldStructure (CarrierCom := CarrierCom) (C := C) (r := r))
+      (foldStructure (CarrierCom := CarrierCom) (C := C) (r := r)).toBlock
       (escEvent relOut escLocal) relIn relOut V
       (treeExtractor mkWitness) := by
   classical
+  refine (Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff init impl _ _ relIn relOut V
+    _).mpr ?_
   intro stmtIn tree hStruct _
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (foldStructure_arity (CarrierCom := CarrierCom) (C := C) (r := r)).symm

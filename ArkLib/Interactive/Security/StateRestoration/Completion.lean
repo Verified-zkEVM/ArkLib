@@ -203,18 +203,19 @@ theorem complete_cache_hits {S : Type} {s : Protocol} [DecidableEq S]
   simpa only [keyByStatement, simulateQ_spec_query, QueryCache.toPartialImpl_apply] using
     completeWith_entries_of_some s path _ z.1 hp
 
-/-- Completion uses only the challenge oracle and preserves the world state. -/
+/-- Completing a path against the world and challenge oracles gives the view and final
+challenge state of a run against the challenge oracle alone. The world state stays fixed. -/
 theorem StatefulOracle.runStage_complete {ι S : Type} {s : Protocol}
-    {ambient : OracleSpec ι} (world : StatefulOracle ambient)
-    (challenges : StatefulOracle (keyedChallengeSpec S s))
+    {ambient : OracleSpec ι} (world : StatefulOracle unifSpec ambient)
+    (challenges : StatefulOracle unifSpec (keyedChallengeSpec S s))
     (stmt : S) (path : Path s)
     (state : world.State × challenges.State) :
-    ((world.prod challenges).runStage
+    (simulateQ (world.prod challenges).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run state =
       (fun z => (z.1, state.1, z.2)) <$>
         (simulateQ challenges.impl (complete stmt path)).run state.2 := by
   let oracle := world.prod challenges
-  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
+  let impl := oracle.withImports.impl
   change (simulateQ impl (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run
     state = _
   rw [QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun q =>
@@ -227,8 +228,8 @@ section Cache
 variable {S : Type} {s : Protocol} [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
   [∀ q, SampleableType (challengeSpec plainSig s q)]
 
-/-- If the challenge cache already contains the transcript's answers, completion returns that
-transcript and leaves every cache entry unchanged. -/
+/-- If the cache contains the transcript's challenge answers at the keys for `stmt`, completion
+returns the transcript as a view on its path and leaves the cache unchanged. -/
 theorem complete_cached (stmt : S) (tr : Transcript plainSig s)
     (cache : (keyedChallengeSpec S s).QueryCache)
     (hit : ∀ e ∈ tr.challengeEntries, cache (stmt, e.1) = some e.2) :
