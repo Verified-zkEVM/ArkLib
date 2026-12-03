@@ -45,8 +45,8 @@ def stepProtocol : OracleProtocol :=
   .liftBind (.challenge ℕ) fun _ => .liftBind (.message ℕ) fun _ => .pure ⟨⟩
 
 /-- The step stage's challenge is one coin flip. -/
-def stepDraw : (c : ChallengeNode oracleSig stepProtocol) →
-    OracleComp coin (challengeSpec oracleSig stepProtocol c)
+def stepDraw : (c : ChallengeNode oracleRoles stepProtocol) →
+    OracleComp coin (challengeSpec oracleRoles stepProtocol c)
   | ⟨.inl _, _⟩ => liftM (coin.query ())
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
@@ -61,14 +61,14 @@ def stepVerifier (B : OracleBundle) :
   outputMap _ _ _ := OracleMap.fst _ _
 
 /-- The message of a step view. -/
-def stepMessage {p : Path stepProtocol} (v : View stepProtocol p) : ℕ := v.val.2.1
+def stepMessage {path : Path stepProtocol} (v : View stepProtocol path) : ℕ := v.val.2.1
 
 /-- The step decision accepts only its message. -/
 def stepAccepts (B : OracleBundle) : OracleVerifier.Accepts (stepVerifier B) where
   out _ _ v _ := stepMessage v
   outQ _ _ v := pure (stepMessage v)
-  law _ _ _ _ := rfl
-  accepted stmt p v data t h := by
+  simulateQ_outQ _ _ _ _ := rfl
+  accepted stmt path v data t h := by
     simp only [OracleVerifier.decideWith, stepVerifier, OptionT.run_mk, simulateQ_pure] at h
     split at h
     · exact Option.some.inj (eq_of_mem_support_pure _ h)
@@ -82,7 +82,7 @@ def step {n : ℕ} (i : Fin n) : StageChain.UniformStage coin (fun _ => ℕ) (fu
 
 /-- `n` step stages. -/
 def steps (n : ℕ) : StageChain.Composed coin ℕ noOracles :=
-  StageChain.Composed.ofFinThen n (S := fun _ => ℕ) (B := fun _ => noOracles) step
+  StageChain.Composed.ofFinThen n (StmtIn := fun _ => ℕ) (B := fun _ => noOracles) step
     (.nil noOracles)
 
 /-- Two step stages, then `t`. -/
@@ -92,7 +92,7 @@ def block (t : StageChain.Composed coin ℕ noOracles) : StageChain.Composed coi
 
 /-- `n` blocks of two step stages. -/
 def blocks (n : ℕ) : StageChain.Composed coin ℕ noOracles :=
-  StageChain.Composed.iterate n (S := fun _ => ℕ) (B := fun _ => noOracles) (fun _ => block)
+  StageChain.Composed.iterate n (StmtIn := fun _ => ℕ) (B := fun _ => noOracles) (fun _ => block)
     (.nil noOracles)
 
 /-- Two step stages are two blocks of one stage each. -/
@@ -106,18 +106,18 @@ example : (blocks 1).chain.protocol = (steps 2).chain.protocol := rfl
 def zeroCoin : QueryImpl coin Id := ⟨fun _ => (0 : ℕ)⟩
 
 /-- The accepted statement of `steps n` has type `ℕ` at every path. -/
-theorem steps_Out (n : ℕ) (p : Path (steps n).chain.protocol) : (steps n).chain.Out p = ℕ :=
-  StageChain.Composed.ofFinThen_Out n (S := fun _ => ℕ) (B := fun _ => noOracles) step _
-    (fun _ => rfl) p
+theorem steps_Out (n : ℕ) (path : Path (steps n).chain.protocol) : (steps n).chain.Out path = ℕ :=
+  StageChain.Composed.ofFinThen_Out n (StmtIn := fun _ => ℕ) (B := fun _ => noOracles) step _
+    (fun _ => rfl) path
 
 /-- The composed decision of `steps n` on a transcript, from the statement `stmt`. -/
-def runSteps (n : ℕ) (stmt : ℕ) (tr : Transcript oracleSig (steps n).chain.protocol) :
+def runSteps (n : ℕ) (stmt : ℕ) (tr : Transcript oracleRoles (steps n).chain.protocol) :
     Option ℕ :=
   (simulateQ zeroCoin ((steps n).verifier.decideOn stmt (fun i => i.elim) tr)).map
     (cast (steps_Out n tr.path))
 
 /-- The composed decision of `blocks n` on a transcript. -/
-def runBlocks (n : ℕ) (stmt : ℕ) (tr : Transcript oracleSig (blocks n).chain.protocol) : Bool :=
+def runBlocks (n : ℕ) (stmt : ℕ) (tr : Transcript oracleRoles (blocks n).chain.protocol) : Bool :=
   (simulateQ zeroCoin ((blocks n).verifier.decideOn stmt (fun i => i.elim) tr)).isSome
 
 -- From 10, challenges 3 and 4 and messages 13 and 17: both checks pass.
@@ -156,30 +156,31 @@ abbrev cellSlot (_ : PUnit) : OracleBundle :=
 def lookupProtocol : OracleProtocol := .liftBind (.message ℕ) fun _ => .pure ⟨⟩
 
 /-- The index of a lookup view. -/
-def lookupIndex {p : Path lookupProtocol} (v : View lookupProtocol p) : ℕ := v.val.1
+def lookupIndex {path : Path lookupProtocol} (v : View lookupProtocol path) : ℕ := v.val.1
 
 /-- Read the input oracle at the index the prover sent, accept the answer, and forward the
 inputs. -/
-def lookupVerifier (S : Type) :
-    OracleVerifier coin lookupProtocol S (fun _ => ℕ) cells (fun _ => cells) where
-  decide _ p v := OptionT.mk do
-    let y : ℕ ← liftM ((coin + (pathBundle cells lookupProtocol p).spec).query
+def lookupVerifier (StmtIn : Type) :
+    OracleVerifier coin lookupProtocol StmtIn (fun _ => ℕ) cells (fun _ => cells) where
+  decide _ path v := OptionT.mk do
+    let y : ℕ ← liftM ((coin + (pathBundle cells lookupProtocol path).spec).query
       (.inr (.inl ⟨⟨⟩, lookupIndex v⟩)))
     pure (some y)
   outputMap _ _ _ := OracleMap.fst _ _
 
 /-- The lookup protocol has no challenges. -/
-def lookupDraw : (c : ChallengeNode oracleSig lookupProtocol) →
-    OracleComp coin (challengeSpec oracleSig lookupProtocol c)
+def lookupDraw : (c : ChallengeNode oracleRoles lookupProtocol) →
+    OracleComp coin (challengeSpec oracleRoles lookupProtocol c)
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
 
 /-- The lookup decision accepts the oracle's answer at the index, which takes one query to
 compute. -/
-def lookupAccepts (S : Type) : OracleVerifier.Accepts (lookupVerifier S) where
+def lookupAccepts (StmtIn : Type) : OracleVerifier.Accepts (lookupVerifier StmtIn) where
   out _ _ v data := data.1 ⟨⟩ (lookupIndex v)
-  outQ _ p v := liftM ((pathBundle cells lookupProtocol p).spec.query (.inl ⟨⟨⟩, lookupIndex v⟩))
-  law _ _ _ _ := rfl
+  outQ _ path v := liftM ((pathBundle cells lookupProtocol path).spec.query (.inl ⟨⟨⟩,
+    lookupIndex v⟩))
+  simulateQ_outQ _ _ _ _ := rfl
   accepted _ _ _ _ t h := by
     simp only [OracleVerifier.decideWith, lookupVerifier, OptionT.run_mk] at h
     exact Option.some.inj (eq_of_mem_support_pure _ h)
@@ -208,7 +209,7 @@ def queryCount {B : OracleBundle} (data : B.Data) (m : OracleMap B cells)
   ((simulateQ count (m.impl q)).run 0).2
 
 /-- The transcript with indices 2 and 3. -/
-def lookupTranscript : Transcript oracleSig queriedLookups.chain.protocol :=
+def lookupTranscript : Transcript oracleRoles queriedLookups.chain.protocol :=
   ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩
 
 /-- The input oracle answers `n + 100`. -/
@@ -241,14 +242,14 @@ def innerStep : StageChain.Composed coin ℕ cells :=
 /-- The lens answers the inner inputs with the outer ones, keeps the outer inputs as the outputs,
 and pairs the outer statement with the inner output statement. -/
 def keepLens : OracleStatementLens innerStep.chain.protocol ℕ ℕ
-    (fun p => ℕ × innerStep.chain.Out p) innerStep.chain.Out cells cells (fun _ => cells)
+    (fun path => ℕ × innerStep.chain.Out path) innerStep.chain.Out cells cells (fun _ => cells)
     innerStep.chain.outputs :=
   OracleStatementLens.virtual id fun _ => OracleMap.id cells
 
 /-- The lifted step, then a lookup into the kept oracle. -/
 def lifted : StageChain.Composed coin ℕ cells :=
-  innerStep.lift keepLens fun p =>
-    .cons lookupProtocol (lookupVerifier (ℕ × innerStep.chain.Out p)) lookupDraw
+  innerStep.lift keepLens fun path =>
+    .cons lookupProtocol (lookupVerifier (ℕ × innerStep.chain.Out path)) lookupDraw
       (lookupAccepts _) fun _ => .nil cells
 
 -- From 10 with challenge 3, the lifted step accepts the message 13, and the lookup at index 4
@@ -266,8 +267,8 @@ example : (!(simulateQ zeroCoin (lifted.verifier.decideOn 10 (fun _ n => n + 100
 abbrev zero : OracleProtocol := .pure ⟨⟩
 
 /-- The empty protocol has no challenges. -/
-def zeroDraw : (c : ChallengeNode oracleSig zero) →
-    OracleComp coin (challengeSpec oracleSig zero c) :=
+def zeroDraw : (c : ChallengeNode oracleRoles zero) →
+    OracleComp coin (challengeSpec oracleRoles zero c) :=
   fun c => c.val.elim
 
 /-- Accept an even statement `n` with the output `n + 2`, and forward the inputs. -/
@@ -279,8 +280,8 @@ def evenVerifier : OracleVerifier coin zero ℕ (fun _ => ℕ) noOracles (fun _ 
 def evenAccepts : OracleVerifier.Accepts evenVerifier where
   out stmt _ _ _ := stmt + 2
   outQ stmt _ _ := pure (stmt + 2)
-  law _ _ _ _ := rfl
-  accepted stmt p v data t h := by
+  simulateQ_outQ _ _ _ _ := rfl
+  accepted stmt path v data t h := by
     simp only [OracleVerifier.decideWith, evenVerifier, OptionT.run_mk, simulateQ_pure] at h
     split at h
     · exact Option.some.inj (eq_of_mem_support_pure _ h)
@@ -292,7 +293,7 @@ def even {n : ℕ} (i : Fin n) : StageChain.UniformStage coin (fun _ => ℕ) (fu
 
 /-- `n` even stages. -/
 def evens (n : ℕ) : StageChain.Composed coin ℕ noOracles :=
-  StageChain.Composed.ofFinThen n (S := fun _ => ℕ) (B := fun _ => noOracles) even
+  StageChain.Composed.ofFinThen n (StmtIn := fun _ => ℕ) (B := fun _ => noOracles) even
     (.nil noOracles)
 
 /-- The relation at every boundary: the statement is even. The witness carries nothing. -/
@@ -311,17 +312,18 @@ theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) 
   rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
   simp only [TwoParty.Lens.run, Prover.simulate]
   erw [Interaction.TwoParty.Lens.runWith_pure
-    (m := OracleComp (unifSpec + (coin + challengeSpec oracleSig zero)))]
+    (m := OracleComp (unifSpec + (coin + challengeSpec oracleRoles zero)))]
   simp only [OracleVerifier.decideOn, OracleVerifier.decideWith, evenVerifier, h, ↓reduceIte,
     OptionT.run_mk, simulateQ_pure]
   rfl
 
 /-- The even stage is complete with error `0` from `isEven` to `isEven`. -/
-theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpec oracleSig zero)) :
+theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpec oracleRoles
+    zero)) :
     (StageChain.Provers.stage evenVerifier evenProver).completeness oracle
       (PromiseRelation.ofRel isEven) (fun _ => PromiseRelation.ofRel isEven) (fun _ o => some o.1)
       (fun obs _ _ => some obs.2.1.2) (fun _ w => w) 0 := by
-  let : MeasurableSpace (Outcome oracleSig zero
+  let : MeasurableSpace (Outcome oracleRoles zero
     (fun tr => (_ : OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles) tr.path) × Unit)
     (OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles))) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w (h : stmt.1 % 2 = 0) => ?_⟩
@@ -365,7 +367,7 @@ theorem evensProvers_spec {σ : Type} (impl : QueryImpl coin (StateT σ ProbComp
 /-- Perfect completeness of `n` even stages, at symbolic `n`, for a stateless ambient
 implementation and every challenge sampler. -/
 example (n : ℕ) {σ : Type} (init : ProbComp σ) (g : QueryImpl coin ProbComp)
-    (challenges : QueryImpl (challengeSpec oracleSig (evens n).chain.protocol) ProbComp) :
+    (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocol) ProbComp) :
     ((evensProvers n).reduction (evens n).compatibility).completeness
       ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod (.ofStateless challenges))
       (PromiseRelation.ofRel isEven)

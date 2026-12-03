@@ -31,9 +31,9 @@ private def adversary : AdaptiveProver emptySpec Unit (Protocol.narg Unit) (fun 
 private def bounded : NARG.BoundedProver emptySpec Unit Unit (fun _ => Unit) counts 0 :=
   ⟨adversary, by simp [AdaptiveProver.nargProgram, adversary]⟩
 
-private abbrev Obs := Outcome plainSig (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
+private abbrev RunOutcome := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
 
-private def accepted : Unit × Obs := ((), ⟨⟨(), ()⟩, (), some ()⟩)
+private def accepted : Unit × RunOutcome := ((), ⟨⟨(), ()⟩, (), some ()⟩)
 
 private theorem adaptive_run :
     (world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary) = pure accepted := by
@@ -50,18 +50,18 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
     Interactive.Verifier.adaptiveKnowledgeSoundnessWith AdversaryModel.knowledgeSoundnessWith at h
   obtain ⟨hmarginal, -, hbad⟩ := h bounded
   let _ : MeasurableSpace Unit := ⊤
-  let _ : MeasurableSpace Obs := ⊤
+  let _ : MeasurableSpace RunOutcome := ⊤
   let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  have hsingle : MeasurableSet ({accepted} : Set (Unit × Obs)) :=
+  have hsingle : MeasurableSet ({accepted} : Set (Unit × RunOutcome)) :=
     MeasurableSet.singleton _
-  have hm := congrArg (fun m : Measure (Unit × Obs) => m {accepted}) hmarginal
+  have hm := congrArg (fun m : Measure (Unit × RunOutcome) => m {accepted}) hmarginal
   rw [Measure.map_apply ExtractionInterface.measurable_observation hsingle] at hm
   have hone : 𝒟[(world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary)]
-      ({accepted} : Set (Unit × Obs)) = 1 := by
+      ({accepted} : Set (Unit × RunOutcome)) = 1 := by
     rw [adaptive_run, evalDist_pure, Measure.dirac_apply' _ hsingle]
     simp
   change _ = 𝒟[(world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary)]
-    ({accepted} : Set (Unit × Obs)) at hm
+    ({accepted} : Set (Unit × RunOutcome)) at hm
   rw [hone] at hm
   have hle : (1 : ℝ≥0∞) ≤ 0 := calc
     1 = _ := hm.symm
@@ -84,21 +84,21 @@ private theorem mass_empty {A : Type} [MeasurableSpace A] (μ : Measure A) : μ 
   measure_empty
 
 example (Q : ℕ) : NARG.Verifier.soundness verifier world counts input (.const gap Unit) Q 0 := by
-  intro Out adv
+  intro ProverOut adv
   let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Unit)) := ⊤
   have empty : ∀ t, ¬ gap.language t := fun _ ⟨_, h⟩ => h
   simp only [PromiseRelation.const, empty, and_false, exists_false, Set.ofPred_false,
     nonpos_iff_eq_zero]
-  exact mass_empty (A := Unit × Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) _
+  exact mass_empty (A := Unit × Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Unit)) _
 
 example (Q : ℕ) : NARG.Verifier.soundness verifier world counts gap
     (NARG.Verifier.proofOutput Unit) Q 0 := by
-  intro Out adv
+  intro ProverOut adv
   let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Unit)) := ⊤
   simp only [gap, false_and, Set.ofPred_false, nonpos_iff_eq_zero]
-  exact mass_empty (A := Unit × Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) _
+  exact mass_empty (A := Unit × Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Unit)) _
 
 /-- Without compatible promises, two reductions of error zero can take an admissible false
 input to a true output with probability one. -/
@@ -107,7 +107,7 @@ private theorem incompatible_promises :
       (NARG.Verifier.proofOutput (Unit × Unit)) 0 0 := by
   let adv : AdaptiveProver emptySpec Unit (Protocol.narg (Unit × Unit)) (fun _ => Unit) :=
     ⟨Unit, pure ((), ()), fun _ _ => pure ⟨((), ()), pure ()⟩⟩
-  let obs := Outcome plainSig (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
+  let obs := Outcome plainRoles (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
   let : MeasurableSpace Unit := ⊤
   let : MeasurableSpace obs := ⊤
   let point : Unit × obs := ((), ⟨⟨((), ()), ()⟩, (), some ()⟩)

@@ -28,8 +28,8 @@ queries are not answered. It therefore keeps the order of those queries exactly.
 
 ## Main definitions
 
-* `SplitOracleMessages s₁ s₂`: a path of each part of an appended protocol, with data for the
-  oracle messages on each.
+* `SplitOracleMessages protocol₁ protocol₂`: a path of each part of an appended protocol, with data
+  for the oracle messages on each.
 
 ## Main statements
 
@@ -49,76 +49,83 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 
-/-- A path of each part of the appended protocol `s₁.append s₂`, with data for the oracle messages
-on each of the two paths. -/
-abbrev SplitOracleMessages (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol) :=
-  (z : (p : Path s₁) × Path (s₂ p)) ×
-    ((oracleMessageBundle s₁ z.1).sum (oracleMessageBundle (s₂ z.1) z.2)).Data
+/-- A path of each part of the appended protocol `protocol₁.append protocol₂`, with data for the
+oracle messages on each of the two paths. -/
+abbrev SplitOracleMessages (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ →
+    OracleProtocol) :=
+  (z : (path' : Path protocol₁) × Path (protocol₂ path')) ×
+    ((oracleMessageBundle protocol₁ z.1).sum (oracleMessageBundle (protocol₂ z.1) z.2)).Data
 
-/-- On the append of two paths `p₁` and `p₂`, `splitOracleMessages` splits the path into `p₁` and
-`p₂`, and it splits the oracle messages as `oracleMessageBundle_split` does. -/
-theorem splitOracleMessages_append : (s₁ : OracleProtocol) →
-    (s₂ : Path s₁ → OracleProtocol) → (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
-    (x : (oracleMessageBundle (s₁.append s₂) (Path.append s₁ s₂ p₁ p₂)).Data) →
-    (⟨Path.split s₁ s₂ (Path.append s₁ s₂ p₁ p₂),
-      (splitOracleMessages s₁ s₂ (Path.append s₁ s₂ p₁ p₂)).f x⟩ : SplitOracleMessages s₁ s₂) =
-      ⟨⟨p₁, p₂⟩, (oracleMessageBundle_split s₁ s₂ p₁ p₂).f x⟩
+/-- On the append of two paths `path₁` and `path₂`, `splitOracleMessages` splits the path into
+`path₁` and `path₂`, and it splits the oracle messages as `oracleMessageBundle_split` does. -/
+theorem splitOracleMessages_append : (protocol₁ : OracleProtocol) →
+    (protocol₂ : Path protocol₁ → OracleProtocol) → (path₁ : Path protocol₁) → (path₂ : Path
+      (protocol₂ path₁)) →
+    (x : (oracleMessageBundle (protocol₁.append protocol₂) (Path.append protocol₁ protocol₂ path₁
+      path₂)).Data) →
+    (⟨Path.split protocol₁ protocol₂ (Path.append protocol₁ protocol₂ path₁ path₂),
+      (splitOracleMessages protocol₁ protocol₂ (Path.append protocol₁ protocol₂ path₁ path₂)).f
+        x⟩ : SplitOracleMessages protocol₁ protocol₂) =
+      ⟨⟨path₁, path₂⟩, (oracleMessageBundle_split protocol₁ protocol₂ path₁ path₂).f x⟩
   | .pure _, _, ⟨⟩, _, _ => rfl
-  | .liftBind (.message X) next, s₂, ⟨b, p₁⟩, p₂, x =>
-    congrArg (fun z : SplitOracleMessages (next b) (fun p => s₂ ⟨b, p⟩) =>
-      (⟨⟨⟨b, z.1.1⟩, z.1.2⟩, z.2⟩ : SplitOracleMessages (.liftBind (.message X) next) s₂))
-      (splitOracleMessages_append (next b) (fun p => s₂ ⟨b, p⟩) p₁ p₂ x)
-  | .liftBind (.challenge X) next, s₂, ⟨b, p₁⟩, p₂, x =>
-    congrArg (fun z : SplitOracleMessages (next b) (fun p => s₂ ⟨b, p⟩) =>
-      (⟨⟨⟨b, z.1.1⟩, z.1.2⟩, z.2⟩ : SplitOracleMessages (.liftBind (.challenge X) next) s₂))
-      (splitOracleMessages_append (next b) (fun p => s₂ ⟨b, p⟩) p₁ p₂ x)
-  | .liftBind (.oracle X I) next, s₂, ⟨b, p₁⟩, p₂, x =>
-    congrArg (fun z : SplitOracleMessages (next b) (fun p => s₂ ⟨b, p⟩) =>
+  | .liftBind (.message X) next, protocol₂, ⟨b, path₁⟩, path₂, x =>
+    congrArg (fun z : SplitOracleMessages (next b) (fun path' => protocol₂ ⟨b, path'⟩) =>
+      (⟨⟨⟨b, z.1.1⟩, z.1.2⟩, z.2⟩ : SplitOracleMessages (.liftBind (.message X) next) protocol₂))
+      (splitOracleMessages_append (next b) (fun path' => protocol₂ ⟨b, path'⟩) path₁ path₂ x)
+  | .liftBind (.challenge X) next, protocol₂, ⟨b, path₁⟩, path₂, x =>
+    congrArg (fun z : SplitOracleMessages (next b) (fun path' => protocol₂ ⟨b, path'⟩) =>
+      (⟨⟨⟨b, z.1.1⟩, z.1.2⟩, z.2⟩ : SplitOracleMessages (.liftBind (.challenge X) next) protocol₂))
+      (splitOracleMessages_append (next b) (fun path' => protocol₂ ⟨b, path'⟩) path₁ path₂ x)
+  | .liftBind (.oracle X I) next, protocol₂, ⟨b, path₁⟩, path₂, x =>
+    congrArg (fun z : SplitOracleMessages (next b) (fun path' => protocol₂ ⟨b, path'⟩) =>
       (⟨⟨⟨b, z.1.1⟩, z.1.2⟩, ((x.1, z.2.1), z.2.2)⟩ :
-        SplitOracleMessages (.liftBind (.oracle X I) next) s₂))
-      (splitOracleMessages_append (next b) (fun p => s₂ ⟨b, p⟩) p₁ p₂ x.2)
+        SplitOracleMessages (.liftBind (.oracle X I) next) protocol₂))
+      (splitOracleMessages_append (next b) (fun path' => protocol₂ ⟨b, path'⟩) path₁ path₂ x.2)
 
 /-- Splitting the path and the oracle messages of an appended transcript gives the paths and the
 oracle messages of its two parts. -/
-theorem splitOracleMessages_oracleMessages (s₁ : OracleProtocol)
-    (s₂ : Path s₁ → OracleProtocol)
-    (tr₁ : Transcript oracleSig s₁)
-    (tr₂ : Transcript oracleSig (s₂ tr₁.path)) :
-    (⟨Path.split s₁ s₂
-        (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂)),
-      (splitOracleMessages s₁ s₂
-        (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂))).f
-        (oracleMessages _ (Transcript.append s₁ s₂ tr₁ tr₂))⟩ : SplitOracleMessages s₁ s₂) =
-      ⟨⟨tr₁.path, tr₂.path⟩, (oracleMessages s₁ tr₁, oracleMessages _ tr₂)⟩ := by
-  have h := congrArg (fun d : PathWithOracleMessages (s₁.append s₂) =>
-      (⟨Path.split s₁ s₂ d.1, (splitOracleMessages s₁ s₂ d.1).f d.2⟩ : SplitOracleMessages s₁ s₂))
-    (oracleMessages_append s₁ s₂ tr₁ tr₂)
-  refine h.trans ((splitOracleMessages_append s₁ s₂ _ _ _).trans ?_)
+theorem splitOracleMessages_oracleMessages (protocol₁ : OracleProtocol)
+    (protocol₂ : Path protocol₁ → OracleProtocol)
+    (tr₁ : Transcript oracleRoles protocol₁)
+    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
+    (⟨Path.split protocol₁ protocol₂
+        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂)),
+      (splitOracleMessages protocol₁ protocol₂
+        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
+        (oracleMessages _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ : SplitOracleMessages
+          protocol₁ protocol₂) =
+      ⟨⟨tr₁.path, tr₂.path⟩, (oracleMessages protocol₁ tr₁, oracleMessages _ tr₂)⟩ := by
+  have h := congrArg (fun d : PathWithOracleMessages (protocol₁.append protocol₂) =>
+      (⟨Path.split protocol₁ protocol₂ d.1, (splitOracleMessages protocol₁ protocol₂ d.1).f d.2⟩ :
+        SplitOracleMessages protocol₁ protocol₂))
+    (oracleMessages_append protocol₁ protocol₂ tr₁ tr₂)
+  refine h.trans ((splitOracleMessages_append protocol₁ protocol₂ _ _ _).trans ?_)
   rw [oracleMessageBundle_split_append]
 
 namespace OracleVerifier
 variable {ι : Type} {ambient : OracleSpec ι}
-  {inputs : OracleBundle}
-  {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol} {S : Type}
-  {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-  {middle : Path s₁ → OracleBundle}
-  {outputs : (p₁ : Path s₁) → Path (s₂ p₁) → OracleBundle}
+  {inputOracles : OracleBundle}
+  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+  {StmtOut : Path protocol₁ → Type} {U : (path' : Path protocol₁) → Path (protocol₂ path') → Type}
+  {middle : Path protocol₁ → OracleBundle}
+  {outputOracles : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleBundle}
 
 /-- In an appended run, the oracle data that `prefixRoute` computes for the prefix decision is the
 input data and the oracle messages of the prefix transcript `tr₁`, at the path of `tr₁`. -/
-theorem prefixRoute_oracleMessages (data : inputs.Data) (tr₁ : Transcript oracleSig s₁)
-    (tr₂ : Transcript oracleSig (s₂ tr₁.path)) :
-    (⟨(Path.split s₁ s₂
-        (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂))).1,
-      (prefixRoute (inputs := inputs)
-        (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂))).f
-        (data, oracleMessages _ (Transcript.append s₁ s₂ tr₁ tr₂))⟩ :
-      (p : Path s₁) × (pathBundle inputs s₁ p).Data) =
-      ⟨tr₁.path, (data, oracleMessages s₁ tr₁)⟩ := by
-  have h := congrArg (fun z : SplitOracleMessages s₁ s₂ =>
+theorem prefixRoute_oracleMessages (data : inputOracles.Data) (tr₁ : Transcript oracleRoles
+    protocol₁)
+    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
+    (⟨(Path.split protocol₁ protocol₂
+        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1,
+      (prefixRoute (inputOracles := inputOracles)
+        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
+        (data, oracleMessages _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ :
+      (path : Path protocol₁) × (pathBundle inputOracles protocol₁ path).Data) =
+      ⟨tr₁.path, (data, oracleMessages protocol₁ tr₁)⟩ := by
+  have h := congrArg (fun z : SplitOracleMessages protocol₁ protocol₂ =>
       (⟨z.1.1, (data, z.2.1)⟩ :
-        (p : Path s₁) × (pathBundle inputs s₁ p).Data))
-    (splitOracleMessages_oracleMessages s₁ s₂ tr₁ tr₂)
+        (path : Path protocol₁) × (pathBundle inputOracles protocol₁ path).Data))
+    (splitOracleMessages_oracleMessages protocol₁ protocol₂ tr₁ tr₂)
   refine Eq.trans ?_ h
   refine Sigma.ext rfl (heq_of_eq ?_)
   rfl
@@ -129,39 +136,44 @@ decision on the data that `prefixRoute` computes. Only if the prefix accepts, th
 follows, on the data that `suffixRoute` computes. The output data is the composed output map on
 the inputs and all oracle messages of the same run. Ambient and challenge queries keep their
 order. Intermediate and final statements and oracle bundles may depend on the paths. -/
-theorem run_append (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-    (compatible : OutputCompatibility V₁ V₂) (stmt : S) (data : inputs.Data)
-    {Out : Transcript oracleSig (s₁.append s₂) → Type}
-    (prover : Prover oracleSig ambient (s₁.append s₂) Out) :
-    let full := ambient + challengeSpec oracleSig (s₁.append s₂)
+theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
+      (middle path) (outputOracles path))
+    (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
+    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+    (prover : Prover oracleRoles ambient (protocol₁.append protocol₂) ProverOut) :
+    let full := ambient + challengeSpec oracleRoles (protocol₁.append protocol₂)
     let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
-    let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
-        OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
+    let draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →
+        OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
       fun c => liftM (full.query (.inr c))
     (V₁.append V₂ compatible).run stmt data prover = (do
-      let ⟨tr₁, next, _⟩ ← TwoParty.Lens.run s₁ (Focal.splitPrefix (prover.simulate toFull))
-        (sampler oracleSig s₁ (prefixDraw oracleSig s₁ s₂ draw))
+      let ⟨tr₁, next, _⟩ ← TwoParty.Lens.run protocol₁ (Focal.splitPrefix (prover.simulate toFull))
+        (sampler oracleRoles protocol₁ (prefixDraw oracleRoles protocol₁ protocol₂ draw))
       let ⟨tr₂, out, _⟩ ← Interaction.TwoParty.Lens.run _ next
-        (sampler oracleSig _ (suffixDraw oracleSig s₁ s₂ draw (Transcript.path tr₁)))
-      let tr := Transcript.append s₁ s₂ tr₁ tr₂
-      let p := tr.path
+        (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw (Transcript.path
+          tr₁)))
+      let tr := Transcript.append protocol₁ protocol₂ tr₁ tr₂
+      let path := tr.path
       let v := toView _ tr
       let pathData := (data, oracleMessages _ tr)
       let mid ← simulateQ (QueryImpl.addLift toFull
-          ((pathBundle inputs s₁ (Path.split s₁ s₂ p).1).answer
-            ((prefixRoute (inputs := inputs) p).f pathData)))
-        (V₁.decide stmt (Path.split s₁ s₂ p).1 (View.split s₁ s₂ p v).1).run
+          ((pathBundle inputOracles protocol₁ (Path.split protocol₁ protocol₂ path).1).answer
+            ((prefixRoute (inputOracles := inputOracles) path).f pathData)))
+        (V₁.decide stmt (Path.split protocol₁ protocol₂ path).1 (View.split protocol₁ protocol₂
+          path v).1).run
       match mid with
       | none => pure ⟨tr, out, none⟩
       | some mid => do
         let verdict ← simulateQ (QueryImpl.addLift toFull
-            ((pathBundle (middle (Path.split s₁ s₂ p).1)
-              _ (Path.split s₁ s₂ p).2).answer
-              ((suffixRoute V₁ stmt p v).f pathData)))
-          ((V₂ (Path.split s₁ s₂ p).1).decide mid (Path.split s₁ s₂ p).2
-            (View.split s₁ s₂ p v).2).run
-        pure ⟨tr, out, verdict.map fun u => (u, (compatible.outputMap stmt p v).f pathData)⟩) := by
+            ((pathBundle (middle (Path.split protocol₁ protocol₂ path).1)
+              _ (Path.split protocol₁ protocol₂ path).2).answer
+              ((suffixRoute V₁ stmt path v).f pathData)))
+          ((V₂ (Path.split protocol₁ protocol₂ path).1).decide mid (Path.split protocol₁ protocol₂
+            path).2
+            (View.split protocol₁ protocol₂ path v).2).run
+        pure ⟨tr, out,
+          verdict.map fun u => (u, (compatible.outputMap stmt path v).f pathData)⟩) := by
   intro full toFull draw
   simp only [OracleVerifier.run_eq]
   rw [sampler_append_eq, run_splitSampler]
@@ -173,18 +185,18 @@ theorem run_append (V₁ : OracleVerifier ambient s₁ S T inputs middle)
   refine (pure_bind _ _).trans ?_
   simp only [append, OptionT.run_mk, simulateQ_bind, bind_assoc]
   erw [OracleMap.simulate_withAmbient_addLift toFull
-    (prefixRoute (inputs := inputs)
-      (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂)))
-    (data, oracleMessages _ (Transcript.append s₁ s₂ tr₁ tr₂))]
+    (prefixRoute (inputOracles := inputOracles)
+      (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂)))
+    (data, oracleMessages _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂))]
   refine bind_congr fun mid => ?_
   cases mid with
   | none => simp
   | some mid =>
     erw [OracleMap.simulate_withAmbient_addLift toFull
       (suffixRoute V₁ stmt
-        (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂))
-        (toView _ (Transcript.append s₁ s₂ tr₁ tr₂)))
-      (data, oracleMessages _ (Transcript.append s₁ s₂ tr₁ tr₂))]
+        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂))
+        (toView _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂)))
+      (data, oracleMessages _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂))]
 
 end OracleVerifier
 end Interactive

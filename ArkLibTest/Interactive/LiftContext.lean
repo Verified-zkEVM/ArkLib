@@ -49,7 +49,7 @@ def evenReduction : Reduction emptySpec zero ℕ (fun _ => Unit) (fun _ => ℕ) 
   verifier := evenVerifier
 
 /-- Keep the tag beside the number. -/
-def tagLens : ContextLens plainSig zero (ℕ × Bool) ℕ (fun _ => Unit) (fun _ => Unit)
+def tagLens : ContextLens plainRoles zero (ℕ × Bool) ℕ (fun _ => Unit) (fun _ => Unit)
     (fun _ => ℕ × Bool) (fun _ => ℕ)
     (fun _ => ℕ × Bool) (fun _ => ℕ) where
   stmt := { proj := Prod.fst, lift x _ t := (t, x.2) }
@@ -64,11 +64,11 @@ def init : ProbComp Unit := pure ()
 def impl : QueryImpl emptySpec (StateT Unit ProbComp) where
   toFun q := q.elim
 
-def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp where
+def challenges : QueryImpl (challengeSpec plainRoles zero) ProbComp where
   toFun c := c.val.elim
 
 /-- The empty ambient and challenge interfaces of the zero-round protocol. -/
-def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zero) :=
+def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero) :=
   (StatefulOracle.mk _ init impl).prod (.ofStateless challenges)
 
 /-! ### The inner reduction -/
@@ -76,7 +76,7 @@ def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zer
 theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
     evenReduction.runOutcome n w =
       (pure ⟨⟨⟩, n, some n⟩ :
-        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
     TwoParty.Lens.run, Prover.simulate, evenReduction,
     evenVerifier, simulateQ_pure, h, ↓reduceIte, OptionT.run_pure, LawfulMonad.bind_pure_comp,
@@ -89,7 +89,7 @@ theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
 theorem evenReduction_completeness :
     evenReduction.completeness zeroOracle evenInput evenOutput (fun _ o => some o)
       (fun _ _ _ => some ()) (fun _ w => w) 0 := by
-  let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n w (h : n % 2 = 0) => ?_⟩
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (evenReduction.runOutcome n w)] _
   rw [evenReduction_runOutcome n w h]
@@ -104,7 +104,7 @@ theorem evenReduction_completeness :
 theorem evenVerifier_soundness :
     evenVerifier.soundness zeroOracle evenInput evenOutput 0 := by
   rw [Verifier.soundness_iff_soundnessUsing]
-  intro Out n _ hlang p
+  intro ProverOut n _ hlang p
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
   let verifier := evenVerifier.liftWorld (ambient := unifSpec + ([]ₒ : OracleSpec PEmpty))
@@ -150,7 +150,7 @@ theorem taggedVerifier_soundness :
 example (n : ℕ) (b : Bool) (h : n % 2 = 0) :
     taggedReduction.runOutcome (n, b) () =
       (pure ⟨⟨⟩, (n, b), some (n, b)⟩ :
-        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   rw [taggedReduction, Reduction.liftContext_runOutcome]
   change _ <$> evenReduction.runOutcome n () = _
   rw [evenReduction_runOutcome n () h]

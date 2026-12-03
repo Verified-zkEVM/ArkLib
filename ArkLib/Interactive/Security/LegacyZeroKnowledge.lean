@@ -16,7 +16,7 @@ public import ArkLib.OracleReduction.Security.ChallengePresampling
 
 The ambient oracle uses a stateless handler in both executions. The legacy view samples the whole
 challenge tuple before running the prover. The tree draws each challenge at its node.
-Both executions give the same law for the public transcript, after encoding the legacy
+Both executions give the same distribution for the public transcript, after encoding the legacy
 transcript on the tree.
 -/
 
@@ -28,12 +28,12 @@ open OracleComp OracleSpec ProtocolSpec PFunctor FreeM Interaction.TwoParty.Lens
 open scoped ENNReal ProbabilityTheory
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {ambient : OracleSpec ι}
-  {S W T U : Type}
+  {StmtIn W T U : Type}
 
 /-- In every reachable prover state at round `k`, the transcript records the prescribed value
 from `c` for each challenge before round `k`. -/
-private theorem fixed_transcript (P : _root_.Prover ambient S W T U pSpec)
-    (stmt : S) (wit : W) (c : pSpec.Challenges) (k : Fin (n + 1))
+private theorem fixed_transcript (P : _root_.Prover ambient StmtIn W T U pSpec)
+    (stmt : StmtIn) (wit : W) (c : pSpec.Challenges) (k : Fin (n + 1))
     (z : pSpec.Transcript k × P.PrvState k)
     (hz : z ∈ support (simulateQ (fixedChallengeImpl c) (P.runToRound k stmt wit)))
     (q : pSpec.ChallengeIdx) (hq : q.1.val < k.val) :
@@ -68,7 +68,7 @@ private theorem fixed_transcript (P : _root_.Prover ambient S W T U pSpec)
 /-- With challenges fixed to `c`, applying `f` to the transcript assembled from the prover's
 messages and `c` gives the same computation as applying `f` to the final-round transcript. -/
 private theorem fixed_view (impl : QueryImpl ambient ProbComp)
-    (P : _root_.Prover ambient S W T U pSpec) (stmt : S) (wit : W) (c : pSpec.Challenges)
+    (P : _root_.Prover ambient StmtIn W T U pSpec) (stmt : StmtIn) (wit : W) (c : pSpec.Challenges)
     {β : Type} (f : pSpec.FullTranscript → β) :
     (do let m ← _root_.Reduction.runProverWithChallenges impl P stmt wit c
         pure (f (FullTranscript.ofMessagesChallenges m c))) =
@@ -95,13 +95,13 @@ private theorem fixed_view (impl : QueryImpl ambient ProbComp)
     ((FullTranscript.equivMessagesChallenges (pSpec := pSpec)).left_inv z.1)
 
 /-- For an oracle specified by a stateless handler, drawing challenges as the prover requests
-them gives the legacy view law. -/
+them gives the legacy view distribution. -/
 private theorem presampled_view [∀ i, Fintype (pSpec.Challenge i)]
     [∀ i, Inhabited (pSpec.Challenge i)] [∀ i, SampleableType (pSpec.Challenge i)]
-    (impl : QueryImpl ambient ProbComp) (P : _root_.Prover ambient S W T U pSpec)
-    (stmt : S) (wit : W) :
+    (impl : QueryImpl ambient ProbComp) (P : _root_.Prover ambient StmtIn W T U pSpec)
+    (stmt : StmtIn) (wit : W) :
     _root_.Reduction.honestVerifierView impl P stmt wit =ᵈ
-      (fun z => ((stmt, z.1) : _root_.Reduction.IPVerifierView S pSpec)) <$>
+      (fun z => ((stmt, z.1) : _root_.Reduction.IPVerifierView StmtIn pSpec)) <$>
         simulateQ (impl + ProtocolSpec.challengeQueryImpl)
           (P.runToRound (Fin.last n) stmt wit) := by
   let : Nonempty pSpec.Challenges := ⟨fun _ => default⟩
@@ -114,7 +114,7 @@ private theorem presampled_view [∀ i, Fintype (pSpec.Challenge i)]
     ext (q | q) <;> rfl
   rw [liftEq, simulateQ_liftTarget] at hp
   simp only [simulateQ_liftTarget, StateT.run_monadLift, monadLift_self] at hp
-  have hh := hp.map (fun z => ((stmt, z.1.1) : _root_.Reduction.IPVerifierView S pSpec))
+  have hh := hp.map (fun z => ((stmt, z.1.1) : _root_.Reduction.IPVerifierView StmtIn pSpec))
   convert hh using 1
   · unfold _root_.Reduction.honestVerifierView
     simp only [_root_.map_bind, LawfulApplicative.map_pure]
@@ -125,12 +125,12 @@ private theorem presampled_view [∀ i, Fintype (pSpec.Challenge i)]
     rfl
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
-  [∀ c, SampleableType (challengeSpec plainSig (protocol pSpec) c)]
+  [∀ c, SampleableType (challengeSpec plainRoles (protocol pSpec) c)]
 
-/-- Reindexing a uniform legacy challenge preserves its law at each tree node. -/
+/-- Reindexing a uniform legacy challenge preserves its distribution at each tree node. -/
 private theorem fresh_reindex {α : Type} (world : StatefulOracle unifSpec ambient)
-    (x : OracleComp (ambient + challengeSpec plainSig (protocol pSpec)) α) :
-    (world.prod (.fresh (challengeSpec plainSig (protocol pSpec)))).experiment (liftComp x _) =ᵈ
+    (x : OracleComp (ambient + challengeSpec plainRoles (protocol pSpec)) α) :
+    (world.prod (.fresh (challengeSpec plainRoles (protocol pSpec)))).experiment (liftComp x _) =ᵈ
       (world.prod (.ofStateless
         (plainChallengeImpl (pSpec := pSpec) ProtocolSpec.challengeQueryImpl))).experiment
         (liftComp x _) := by
@@ -147,7 +147,7 @@ private theorem fresh_reindex {α : Type} (world : StatefulOracle unifSpec ambie
     exact h.symm
 
 /-- Encode the public transcript of a legacy view at its own tree path. -/
-def encodeVerifierView (v : _root_.Reduction.IPVerifierView S pSpec) :
+def encodeVerifierView (v : _root_.Reduction.IPVerifierView StmtIn pSpec) :
     HonestVerifierView (protocol pSpec) :=
   let tr := (transcriptEquiv pSpec).symm v.2
   ⟨Transcript.path tr, toPlainView _ tr⟩
@@ -156,34 +156,35 @@ def encodeVerifierView (v : _root_.Reduction.IPVerifierView S pSpec) :
 has the same distribution as the encoded legacy view. -/
 theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     [∀ i, Inhabited (pSpec.Challenge i)] (impl : QueryImpl ambient ProbComp)
-    (R : _root_.Reduction ambient S W T U pSpec) (stmt : S) (wit : W) :
+    (R : _root_.Reduction ambient StmtIn W T U pSpec) (stmt : StmtIn) (wit : W) :
     (embedReduction R).honestVerifierView (.ofStateless impl) stmt wit =ᵈ
       encodeVerifierView <$> _root_.Reduction.honestVerifierView impl R.prover stmt wit := by
-  let s := protocol pSpec
+  let protocol' := protocol pSpec
   let p := embedProver R.prover stmt wit
   let world := StatefulOracle.ofStateless impl
   let ch := ProtocolSpec.challengeQueryImpl (pSpec := pSpec)
-  let spec := ambient + challengeSpec plainSig s
-  let core := Interaction.TwoParty.Lens.run s
+  let spec := ambient + challengeSpec plainRoles protocol'
+  let core := Interaction.TwoParty.Lens.run protocol'
     (p.simulate (QueryImpl.ofLift ambient (OracleComp spec)))
-    (sampler plainSig s (QueryImpl.ofLift (challengeSpec plainSig s) (OracleComp spec)))
-  let view (tr : Interactive.Transcript plainSig s) :=
-    (⟨Transcript.path tr, toPlainView s tr⟩ : HonestVerifierView s)
+    (sampler plainRoles protocol' (QueryImpl.ofLift (challengeSpec plainRoles protocol')
+      (OracleComp spec)))
+  let view (tr : Interactive.Transcript plainRoles protocol') :=
+    (⟨Transcript.path tr, toPlainView protocol' tr⟩ : HonestVerifierView protocol')
   have hl := liftComp_run_liftProver
     (QueryImpl.ofLift ambient (OracleComp spec))
-    (QueryImpl.ofLift (challengeSpec plainSig s) (OracleComp spec))
+    (QueryImpl.ofLift (challengeSpec plainRoles protocol') (OracleComp spec))
     (fun _ => rfl) (fun _ => rfl) p
-  change (world.prod (.fresh (challengeSpec plainSig s))).experiment
-    ((fun r => view r.1) <$> Interaction.TwoParty.Lens.run s
+  change (world.prod (.fresh (challengeSpec plainRoles protocol'))).experiment
+    ((fun r => view r.1) <$> Interaction.TwoParty.Lens.run protocol'
       (p.withCoins.simulate QueryImpl.proverWithCoins)
-      (sampler plainSig s QueryImpl.challengeWithCoins)) =ᵈ _
+      (sampler plainRoles protocol' QueryImpl.challengeWithCoins)) =ᵈ _
   rw [← hl, ← liftComp_map]
   change (world.prod (.fresh _)).experiment (liftComp ((fun r => view r.1) <$> core) _) =ᵈ _
   refine (fresh_reindex world _).trans ?_
   rw [experiment_challengeReindex, simulateQ_map]
   dsimp only [core]
   erw [simulateQ_challengeReindex_run p]
-  let legacyRun order := runWith order s (p.simulate (liftShared ambient pSpec))
+  let legacyRun order := runWith order protocol' (p.simulate (liftShared ambient pSpec))
     (legacySampler pSpec (challengeOracle ambient pSpec))
   have exch : DistEqFrom world.impl ch (legacyRun .focalFirst) (legacyRun .counterpartFirst) :=
     distEqFrom_runWith world.impl ch _ _ _ fun _ =>
@@ -215,9 +216,9 @@ under `impl`, encoding its output with `encodeVerifierView` achieves the same bo
 embedded reduction. -/
 theorem hvzkWith_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     [∀ i, Inhabited (pSpec.Challenge i)] (impl : QueryImpl ambient ProbComp)
-    (R : _root_.Reduction ambient S W T U pSpec)
-    (sim : _root_.Reduction.HonestVerifierSimulator S pSpec) (rel : Set (S × W))
-    (error : S → ℝ≥0∞)
+    (R : _root_.Reduction ambient StmtIn W T U pSpec)
+    (sim : _root_.Reduction.HonestVerifierSimulator StmtIn pSpec) (rel : Set (StmtIn × W))
+    (error : StmtIn → ℝ≥0∞)
     (h : _root_.Reduction.honestVerifierZeroKnowledgeWithSimulator impl R.prover sim rel error) :
     (embedReduction R).hvzkWith (.ofStateless impl) (legacyRel rel) (fun _ w => w)
       (fun stmt => encodeVerifierView <$> sim stmt) error := by

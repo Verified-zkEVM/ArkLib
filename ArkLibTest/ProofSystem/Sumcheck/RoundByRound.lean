@@ -40,23 +40,23 @@ variable (F : Type) [Field F] [Fintype F] [DecidableEq F] [SampleableType F] (n 
 example : (verifier F deg n D amb).rbrSoundness impl
     (legacyLang (Spec.relationRound F n deg D 0).language)
     ((legacyLang (Spec.relationRound F n deg D (Fin.last n)).language).const _)
-    (@challengeQueryImpl _ oracleSig (protocol F deg n) (challengeSampleable F deg n))
+    (@challengeQueryImpl _ oracleRoles (protocol F deg n) (challengeSampleable F deg n))
     (fun _ => (((deg : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) :=
   verifier_rbrSoundness F deg n D amb init impl
 
 /-- Every prover, with any output, makes a false claim reach the final language with probability
 at most `n * deg / |F|`. -/
-theorem false_claim_bound {Out : Transcript oracleSig (protocol F deg n) → Type}
-    (P : Prover oracleSig amb (protocol F deg n) Out)
+theorem false_claim_bound {Out : Transcript oracleRoles (protocol F deg n) → Type}
+    (P : Prover oracleRoles amb (protocol F deg n) Out)
     (stmt : Spec.StatementRound F n 0) (oStmt : ∀ i, Spec.OracleStatement F n deg i)
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound F n deg D 0).language) :
-    letI : MeasurableSpace (Outcome oracleSig (protocol F deg n) Out
+    letI : MeasurableSpace (Outcome oracleRoles (protocol F deg n) Out
       (fun _ => Spec.StatementRound F n (Fin.last n) × (∀ i, Spec.OracleStatement F n deg i))) := ⊤
     𝒟[((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable F deg n))).experiment
         (liftComp ((verifier F deg n D amb).run stmt oStmt P) _)] (accepted D) ≤
       (n : ℝ≥0∞) * deg / Fintype.card F := by
-  let : MeasurableSpace (Outcome oracleSig (protocol F deg n) Out
+  let : MeasurableSpace (Outcome oracleRoles (protocol F deg n) Out
       (fun _ => Spec.StatementRound F n (Fin.last n) × (∀ i, Spec.OracleStatement F n deg i))) := ⊤
   let : MeasurableSpace (Spec.StatementRound F n 0 × ∀ i, Spec.OracleStatement F n deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy F deg n D amb ⟨_, init, impl⟩ Out
@@ -84,7 +84,7 @@ variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ P
 
 /-- Two rounds of degree one over `ZMod 5` are knowledge sound with error `2/5`. -/
 example :
-    letI : MeasurableSpace (Outcome oracleSig (protocol F 1 2)
+    letI : MeasurableSpace (Outcome oracleRoles (protocol F 1 2)
       (fun _ => (Spec.StatementRound F 2 (Fin.last 2) × (∀ i, Spec.OracleStatement F 2 1 i)) ×
         Unit) (fun _ => Spec.StatementRound F 2 (Fin.last 2) × (∀ i, Spec.OracleStatement F 2 1
           i))) := ⊤
@@ -107,7 +107,7 @@ example :
 
 /-- The embedded legacy prover is perfectly complete for three rounds of degree two. -/
 example :
-    letI : MeasurableSpace (Outcome oracleSig (protocol F 2 3)
+    letI : MeasurableSpace (Outcome oracleRoles (protocol F 2 3)
       (fun _ => (Spec.StatementRound F 3 (Fin.last 3) × (∀ i, Spec.OracleStatement F 3 2 i)) ×
         Unit) (fun _ => Spec.StatementRound F 3 (Fin.last 3) × (∀ i, Spec.OracleStatement F 3 2
           i))) := ⊤

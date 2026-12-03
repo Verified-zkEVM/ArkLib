@@ -49,11 +49,11 @@ def srPathMessages (pSpec : ProtocolSpec n) (path : Path (protocol pSpec)) :
 /-- If every challenge draw is pure, completion is the pure computation of the view built
 from those challenge answers and the prover messages in the path. -/
 theorem completeWith_pure {M : Type → Type} [Monad M] [LawfulMonad M]
-    (s : Protocol) (path : Path s)
-    (draw : (c : ChallengeNode plainSig s) → challengeSpec plainSig s c) :
-    completeWith (m := M) s path (fun q => pure (draw q)) =
-      pure (completeWith (m := Id) s path draw) := by
-  induction s using FreeM.rec with
+    (protocol : Protocol) (path : Path protocol)
+    (draw : (c : ChallengeNode plainRoles protocol) → challengeSpec plainRoles protocol c) :
+    completeWith (m := M) protocol path (fun q => pure (draw q)) =
+      pure (completeWith (m := Id) protocol path draw) := by
+  induction protocol using FreeM.rec with
   | pure _ =>
     cases path
     rfl
@@ -62,23 +62,23 @@ theorem completeWith_pure {M : Type → Type} [Monad M] [LawfulMonad M]
     cases a with
     | message X =>
       rw [completeWith, completeWith]
-      erw [ih b path (childDraw (m := Id) plainSig (.message X) rest draw b)]
+      erw [ih b path (childDraw (m := Id) plainRoles (.message X) rest draw b)]
       exact LawfulApplicative.map_pure _ _
     | challenge C =>
       cases b
       rw [completeWith, completeWith]
-      change (pure (rootDraw (m := Id) plainSig (.challenge C) rest draw rfl) >>= _) = _
+      change (pure (rootDraw (m := Id) plainRoles (.challenge C) rest draw rfl) >>= _) = _
       rw [LawfulMonad.pure_bind]
-      erw [ih () path (childDraw (m := Id) plainSig (.challenge C) rest draw ())]
+      erw [ih () path (childDraw (m := Id) plainRoles (.challenge C) rest draw ())]
       exact LawfulApplicative.map_pure _ _
 
 private theorem completeRound_tail {T : Type} (d : Direction) (tail : Protocol)
     (path : Path (.liftBind (plainPos d T) fun _ => tail))
-    (draw : (c : ChallengeNode plainSig (.liftBind (plainPos d T) fun _ => tail)) →
-      challengeSpec plainSig (.liftBind (plainPos d T) fun _ => tail) c) :
+    (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos d T) fun _ => tail)) →
+      challengeSpec plainRoles (.liftBind (plainPos d T) fun _ => tail) c) :
     (completeWith (m := Id) (.liftBind (plainPos d T) fun _ => tail) path draw).val.2 =
       (completeWith (m := Id) tail path.2
-        (childDraw (m := Id) plainSig (plainPos d T) _ draw path.1)).val := by
+        (childDraw (m := Id) plainRoles (plainPos d T) _ draw path.1)).val := by
   cases d <;> obtain ⟨b, path⟩ := path
   · rfl
   · cases b
@@ -86,11 +86,11 @@ private theorem completeRound_tail {T : Type} (d : Direction) (tail : Protocol)
 
 private theorem completeRound_challenge {T : Type} (d : Direction) (tail : Protocol)
     (path : Path (.liftBind (plainPos d T) fun _ => tail))
-    (draw : (c : ChallengeNode plainSig (.liftBind (plainPos d T) fun _ => tail)) →
-      challengeSpec plainSig (.liftBind (plainPos d T) fun _ => tail) c)
-    (hown : owner plainSig (plainPos d T) = .receiver) :
+    (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos d T) fun _ => tail)) →
+      challengeSpec plainRoles (.liftBind (plainPos d T) fun _ => tail) c)
+    (hown : owner plainRoles (plainPos d T) = .receiver) :
     (completeWith (m := Id) (.liftBind (plainPos d T) fun _ => tail) path draw).val.1 =
-      rootDraw (m := Id) plainSig (plainPos d T) _ draw hown := by
+      rootDraw (m := Id) plainRoles (plainPos d T) _ draw hown := by
   cases d
   · nomatch hown
   · obtain ⟨⟨⟩, path⟩ := path
@@ -100,9 +100,9 @@ private theorem transcriptOfTable_branchMessage {X : Type}
     (table : QueryImpl (srVerifierMessageOracle X pSpec) Id) (x : X) (j : Fin n)
     (d : Direction) (hd : pSpec.dir j = d) (pre : pSpec.MessagesUpTo j.castSucc)
     (branch : PlainPoly.B (plainPos d (pSpec.«Type» j)))
-    (move : Move plainSig (plainPos d (pSpec.«Type» j)))
-    (hb : plainSig.toFunB _ move = branch)
-    (hc : ∀ hown : owner plainSig (plainPos d (pSpec.«Type» j)) = .receiver,
+    (move : Move plainRoles (plainPos d (pSpec.«Type» j)))
+    (hb : plainRoles.toFunB _ move = branch)
+    (hc : ∀ hown : owner plainRoles (plainPos d (pSpec.«Type» j)) = .receiver,
       plainMoveEquiv d (pSpec.«Type» j) move =
         table ⟨⟨j, hd.trans (dir_eq_of_owner hown)⟩, x, pre⟩) :
     (pre.transcriptOfTable x table).concat (plainMoveEquiv d (pSpec.«Type» j) move) =
@@ -150,15 +150,15 @@ private theorem srPrefixStep_eq_branchMessage (j : Fin n)
     dsimp only [srPrefixStep]
     erw [Fin.lastCases_castSucc]
 
-private def drawSRTableFrom {S Salt : Type}
-    (table : QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id) (x : S × Salt)
+private def drawSRTableFrom {StmtIn Salt : Type}
+    (table : QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) (x : StmtIn × Salt)
     (k m : ℕ) (h : k + m = n) (pre : pSpec.MessagesUpTo ⟨k, by omega⟩)
-    (c : ChallengeNode plainSig (suffix pSpec k m h)) :
-    challengeSpec plainSig (suffix pSpec k m h) c :=
+    (c : ChallengeNode plainRoles (suffix pSpec k m h)) :
+    challengeSpec plainRoles (suffix pSpec k m h) c :=
   (challengeMove k m h c).symm (table (toLegacyKeyFrom x k m h pre c))
 
-private theorem decodePlainFrom_completeTable {S Salt : Type}
-    (table : QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id) (x : S × Salt) :
+private theorem decodePlainFrom_completeTable {StmtIn Salt : Type}
+    (table : QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) (x : StmtIn × Salt) :
     (k m : ℕ) → (h : k + m = n) → (pre : pSpec.MessagesUpTo ⟨k, by omega⟩) →
     (path : Path (suffix pSpec k m h)) →
     decodePlainFrom pSpec k m h (pre.transcriptOfTable x table)
@@ -183,7 +183,7 @@ private theorem decodePlainFrom_completeTable {S Salt : Type}
         (completeWith (m := Id) (.liftBind (plainRound pSpec j) fun _ => tail)
           path draw).val.1 = _
       rw [completeRound_challenge (pSpec.dir j) tail path draw hown]
-      let c : ChallengeNode plainSig (suffix pSpec k (m + 1) h) := ⟨.inl ⟨⟩, hown⟩
+      let c : ChallengeNode plainRoles (suffix pSpec k (m + 1) h) := ⟨.inl ⟨⟩, hown⟩
       exact (challengeMove k (m + 1) h c).apply_symm_apply (table (toLegacyKeyFrom x
         k (m + 1) h pre c))
     change decodePlainFrom pSpec (k + 1) m _
@@ -199,18 +199,18 @@ private theorem decodePlainFrom_completeTable {S Salt : Type}
 
 /-- Completion followed by legacy decoding returns the transcript of the selected messages
 under the same table. -/
-theorem decode_completeWith_srTable {S Salt : Type} {M : Type → Type} [Monad M] [LawfulMonad M]
-    (table : QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id) (stmt : S)
+theorem decode_completeWith_srTable {StmtIn Salt : Type} {M : Type → Type} [Monad M] [LawfulMonad M]
+    (table : QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) (stmt : StmtIn)
     (path : Path (saltedProtocol Salt pSpec)) :
     (fun view => decode pSpec view.val.2) <$>
       completeWith (m := M) (saltedProtocol Salt pSpec) path (fun c =>
-        pure ((srAnswerEquiv S Salt pSpec (stmt, c)).symm (table (srKeyEquiv S Salt pSpec
+        pure ((srAnswerEquiv StmtIn Salt pSpec (stmt, c)).symm (table (srKeyEquiv StmtIn Salt pSpec
           (stmt, c))))) = pure ((srPathMessages pSpec path.2).transcriptOfTable (stmt, path.1)
             table) := by
   obtain ⟨salt, path⟩ := path
   rw [completeWith_pure, LawfulApplicative.map_pure]
   congr 1
-  let draw (c : ChallengeNode plainSig (protocol pSpec)) :=
+  let draw (c : ChallengeNode plainRoles (protocol pSpec)) :=
     drawSRTableFrom table (stmt, salt) 0 n (Nat.zero_add n) (default : pSpec.MessagesUpTo 0) c
   change decode pSpec (completeWith (m := Id) (protocol pSpec) path draw).val = _
   rw [decode_eq]

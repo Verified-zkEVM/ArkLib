@@ -23,7 +23,7 @@ example : (rounds.pathEquiv path).1 0 = true := rfl
 example : (rounds.pathEquiv path).1 1 = (2 : Fin 3) := rfl
 example : (rounds.pathEquiv path).2 = () := rfl
 
-private def transcript : Transcript plainSig rounds.protocol :=
+private def transcript : Transcript plainRoles rounds.protocol :=
   ⟨true, (3 : Fin 4), (2 : Fin 3), (1 : Fin 4), ()⟩
 
 example : (rounds.transcriptEquiv transcript).1 0 = (true, 3) := rfl
@@ -31,8 +31,9 @@ example : (rounds.transcriptEquiv transcript).1 1 = ((2 : Fin 3), 1) := rfl
 example : (rounds.transcriptEquiv transcript).2 = () := rfl
 example : transcript.path = path := rfl
 
-example (p : Path rounds.protocol) : (challengeNodesOn plainSig rounds.protocol p).card = 2 :=
-  rounds.card_challengeNodesOn p
+example (path : Path rounds.protocol) : (challengeNodesOn plainRoles rounds.protocol path).card =
+    2 :=
+  rounds.card_challengeNodesOn path
 
 private abbrev schnorrShape : Interactive.RoundSpec 1 where
   Message _ := Bool
@@ -41,7 +42,7 @@ private abbrev schnorrShape : Interactive.RoundSpec 1 where
 
 private def schnorrPath : Path schnorrShape.protocol := ⟨true, (), (4 : Fin 5), ()⟩
 
-private def schnorrTranscript : Transcript plainSig schnorrShape.protocol :=
+private def schnorrTranscript : Transcript plainRoles schnorrShape.protocol :=
   ⟨true, (3 : Fin 4), (4 : Fin 5), ()⟩
 
 example : (schnorrShape.pathEquiv schnorrPath).1 0 = true := rfl
@@ -49,17 +50,17 @@ example : (schnorrShape.pathEquiv schnorrPath).2 = (4 : Fin 5) := rfl
 example : (schnorrShape.transcriptEquiv schnorrTranscript).1 0 = (true, 3) := rfl
 example : (schnorrShape.transcriptEquiv schnorrTranscript).2 = (4 : Fin 5) := rfl
 example : schnorrTranscript.path = schnorrPath := rfl
-example : (challengeNodesOn plainSig schnorrShape.protocol schnorrPath).card = 1 :=
+example : (challengeNodesOn plainRoles schnorrShape.protocol schnorrPath).card = 1 :=
   schnorrShape.card_challengeNodesOn schnorrPath
 
 private instance (i : Fin 2) : DecidableEq (rounds.Message i) :=
   Fin.cases (inferInstanceAs (DecidableEq Bool))
     (fun _ => inferInstanceAs (DecidableEq (Fin 3))) i
 
-private def firstChallenge (m : Bool) : ChallengeNode plainSig rounds.protocol :=
+private def firstChallenge (m : Bool) : ChallengeNode plainRoles rounds.protocol :=
   ⟨.inr ⟨m, .inl ()⟩, rfl⟩
 
-private def secondChallenge (m : Bool) (x : Fin 3) : ChallengeNode plainSig rounds.protocol :=
+private def secondChallenge (m : Bool) (x : Fin 3) : ChallengeNode plainRoles rounds.protocol :=
   ⟨.inr ⟨m, .inr ⟨(), .inr ⟨x, .inl ()⟩⟩⟩, rfl⟩
 
 run_cmd do
@@ -106,14 +107,14 @@ private def verifier : Verifier []ₒ rounds.protocol Unit (fun _ => Fin 4) wher
   decide _ _ view := pure view.1.2.2.2.1
 
 private def state (world : StatefulOracle unifSpec []ₒ) :
-    StateFunction plainSig rounds.protocol Unit input.admissible input.language
+    StateFunction plainRoles rounds.protocol Unit input.admissible input.language
       (fun stmt tr => verifier.validAcceptance world.impl stmt tr (output tr.path).language) where
-  toFun {_} sp history _ := match sp, history with
+  toFun {_} pathPrefix history _ := match pathPrefix, history with
     | .down _ (.down _ (.down _ (.down _ _))), hist => hist.2.2.2.1.1 = (0 : Fin 4)
     | _, _ => False
-  root _ _ h := h.elim
-  send sp _ _ h := by
-    cases sp with
+  emptyTranscript _ _ h := h.elim
+  proverMove pathPrefix _ _ h := by
+    cases pathPrefix with
     | root => exact fun _ _ => id
     | down _ tail =>
       cases tail with
@@ -125,12 +126,12 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
           cases tail with
           | root => contradiction
           | down _ tail => cases tail
-  leaf sp hist stmt h := by
-    cases sp with | down _ sp =>
-      cases sp with | down _ sp =>
-        cases sp with | down _ sp =>
-          cases sp with | down _ sp =>
-            cases sp
+  fullTranscript pathPrefix hist stmt h := by
+    cases pathPrefix with | down _ pathPrefix =>
+      cases pathPrefix with | down _ pathPrefix =>
+        cases pathPrefix with | down _ pathPrefix =>
+          cases pathPrefix with | down _ pathPrefix =>
+            cases pathPrefix
             rcases hist with ⟨⟨m, hm⟩, ⟨x, hx⟩, ⟨m', hm'⟩, ⟨y, hy⟩, ⟨⟩⟩
             subst_vars
             rintro accept
@@ -140,23 +141,23 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
             exact h ((Option.some.inj (congrArg Prod.fst ht)).symm.trans hz)
 
 private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
-    verifier.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol)
+    verifier.rbrSoundness world.impl input output (challengeQueryImpl plainRoles rounds.protocol)
       (fun _ => 1 / 4) := by
   refine ⟨state world, ?_⟩
-  intro stmt _ _ a next sp h hist
-  cases sp with
+  intro stmt _ _ a next pathPrefix h hist
+  cases pathPrefix with
   | root => contradiction
-  | down _ sp =>
-    cases sp with
+  | down _ pathPrefix =>
+    cases pathPrefix with
     | root =>
       change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))]
         (Set.ofPred fun _ : Fin 4 => ¬ False ∧ False) ≤ _
       simp
-    | down _ sp =>
-      cases sp with
+    | down _ pathPrefix =>
+      cases pathPrefix with
       | root => contradiction
-      | down _ sp =>
-        cases sp with
+      | down _ pathPrefix =>
+        cases pathPrefix with
         | root =>
           change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))] _ ≤ _
           rw [LawfulFunctor.id_map]
@@ -168,7 +169,7 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
             _ = _ := by
               rw [SampleableType.evalDist_uniformSample_singleton, Fintype.card_fin, one_div]
               rfl
-        | down _ sp => cases sp
+        | down _ pathPrefix => cases pathPrefix
 
 -- One adversarial query and two challenge nodes on the completion path give an SR error of at
 -- most three quarters.

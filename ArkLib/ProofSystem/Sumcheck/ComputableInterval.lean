@@ -34,7 +34,7 @@ def intervalHonestNext (k : ℕ) (st : IntervalClaim R n stop (k + 1))
 
 /-- Send computed projections and store each actual challenge in the continuation. -/
 def intervalHonestProver {m : Type → Type} [Monad m] (k : ℕ) (st : IntervalClaim R n stop k) :
-    Focal oracleSig m (Interpreted.protocol R (Impl.Representation.Message R deg)
+    Focal oracleRoles m (Interpreted.protocol R (Impl.Representation.Message R deg)
       (Impl.Representation.evaluate R deg) k) (fun _ => RoundStatement R n stop) :=
   foldRounds (intervalHonestMessage D poly hpoly) intervalHonestNext IntervalClaim.finish k st
 

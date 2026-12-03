@@ -18,7 +18,8 @@ private abbrev input : PromiseRelation Bool := .ofRel fun stmt (_ : Unit) => stm
 private abbrev output (_ : Path protocol) : PromiseRelation Unit := .ofRel fun _ (_ : Unit) => True
 
 private def decoder (stmt : Bool) :
-    Extractor.OutputDecoder (l := plainSig) (Out := fun _ => Unit) (Wout := fun _ => Unit)
+    Extractor.OutputDecoder (roles := plainRoles) (ProverOut := fun _ => Unit) (WitOut := fun _ =>
+      Unit)
       output where
   claim _ _ := some ()
   witness _ _ _ := if stmt then some () else none
@@ -34,7 +35,7 @@ private def adversary (stmt : Bool) :
 example (stmt : Bool) : IsQueryBoundP (adversary stmt).nargProgram (fun _ => True) 0 :=
   isQueryBoundP_pure ..
 
-private def observed : Outcome plainSig protocol (fun _ => Unit) (fun _ => Unit) :=
+private def observed : Outcome plainRoles protocol (fun _ => Unit) (fun _ => Unit) :=
   ⟨⟨(), ()⟩, (), some ()⟩
 
 private theorem valid_iff (stmt : Bool) :
@@ -57,7 +58,7 @@ example : ¬ NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True)
   intro h
   have bound := (h ⟨adversary true, isQueryBoundP_pure ..⟩).2.2
   let _ : MeasurableSpace Bool := ⊤
-  let _ : MeasurableSpace (Outcome plainSig protocol (fun _ => Unit) (fun _ => Unit)) := ⊤
+  let _ : MeasurableSpace (Outcome plainRoles protocol (fun _ => Unit) (fun _ => Unit)) := ⊤
   let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
   let game := (world.prod (.fresh _)).experiment
     (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) failExtract (adversary true))
@@ -79,7 +80,7 @@ example (stmt : Bool) :
       pure ⟨stmt, observed, if stmt then some () else none⟩ := by
   cases stmt <;> rfl
 
-private abbrev Obs := Outcome plainSig protocol (fun _ => Unit) (fun _ => Unit)
+private abbrev RunOutcome := Outcome plainRoles protocol (fun _ => Unit) (fun _ => Unit)
 
 private theorem observation_adaptiveExtractionGame
     (adv : AdaptiveProver emptySpec Bool protocol (fun _ => Unit)) :
@@ -105,19 +106,19 @@ example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fu
     (fun _ => .ofRel fun (_ _ : Unit) => True) budget decoder extract 0 := by
   rintro ⟨adv, _⟩
   let _ : MeasurableSpace Bool := ⊤
-  let _ : MeasurableSpace Obs := ⊤
-  let _ : DiscreteMeasurableSpace Obs := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
-  let _ : Countable Obs :=
+  let _ : MeasurableSpace RunOutcome := ⊤
+  let _ : DiscreteMeasurableSpace RunOutcome := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
+  let _ : Countable RunOutcome :=
     inferInstanceAs (Countable ((_ : (_ : Unit) × Unit) × Unit × Option Unit))
   let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  let _ : DiscreteMeasurableSpace (Σ stmt, Obs × Option (input.Witness stmt)) := ⟨fun s => by
+  let _ : DiscreteMeasurableSpace (Σ stmt, RunOutcome × Option (input.Witness stmt)) := ⟨fun s => by
     rw [Sigma.instMeasurableSpace, MeasurableSpace.measurableSet_iInf]
     intro stmt
     let _ : Countable (input.Witness stmt) := inferInstanceAs (Countable Unit)
     let _ : MeasurableSingletonClass (input.Witness stmt) :=
       ⟨fun _ => MeasurableSpace.measurableSet_top⟩
     exact MeasurableSet.of_discrete (s := Sigma.mk stmt ⁻¹' s)⟩
-  let oracle := world.prod (.fresh (challengeSpec plainSig protocol))
+  let oracle := world.prod (.fresh (challengeSpec plainRoles protocol))
   let program := verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).reader) extract adv
   change (𝒟[oracle.experiment program]).map ExtractionInterface.observation =
       𝒟[oracle.experiment (verifier.adaptiveRun adv)] ∧

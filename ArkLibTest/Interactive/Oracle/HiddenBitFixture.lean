@@ -48,12 +48,12 @@ abbrev firstBundle := pathBundle bits bitFirst ⟨⟨⟩, ⟨⟩⟩
 
 /-- The prefix decision makes the dummy request; the prefix exports its input. -/
 def bitPrefix : OracleVerifier bitAmbient bitFirst Unit (fun _ => Unit) bits (fun _ => bits) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
       let _ ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
       pure ()
-  outputMap _ p _ := OracleMap.fst _ _
+  outputMap _ path _ := OracleMap.fst _ _
 
 /-- The bundle of the suffix decision after `guess`. -/
 abbrev secondBundle (guess : Bool) := pathBundle bits bitSecond ⟨guess, ⟨⟩⟩
@@ -68,23 +68,23 @@ def xorMap (guess : Bool) : OracleMap (secondBundle guess) bits where
 
 /-- The suffix decision reads the pad, reveals the hidden bit and claims `hidden ^^ pad`. -/
 def bitSuffix : OracleVerifier bitAmbient bitSecond Unit (fun _ => Bool) bits (fun _ => bits) where
-  decide _ p _ := by
-    rcases p with ⟨guess, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨guess, ⟨⟩⟩
     exact do
       let pad : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query
         (.inr (.inl ⟨(), ()⟩)))
       let hidden : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query (.inl true))
       pure (hidden ^^ pad)
-  outputMap _ p _ := by
-    rcases p with ⟨guess, ⟨⟩⟩
+  outputMap _ path _ := by
+    rcases path with ⟨guess, ⟨⟩⟩
     exact xorMap guess
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
 def bitCompatible : OracleVerifier.OutputCompatibility bitPrefix (fun _ => bitSuffix) where
-  outputMap stmt p v :=
-    (bitSuffix.outputMap () (Path.split bitFirst (fun _ => bitSecond) p).2
-      (View.split bitFirst (fun _ => bitSecond) p v).2).comp
-        (OracleVerifier.suffixRoute bitPrefix stmt p v)
+  outputMap stmt path v :=
+    (bitSuffix.outputMap () (Path.split bitFirst (fun _ => bitSecond) path).2
+      (View.split bitFirst (fun _ => bitSecond) path v).2).comp
+        (OracleVerifier.suffixRoute bitPrefix stmt path v)
   agrees _ _ _ _ _ _ := rfl
 
 /-- The composed hidden-bit verifier. -/
@@ -92,20 +92,20 @@ def bitVerifier := bitPrefix.append (fun _ => bitSuffix) bitCompatible
 
 /-- A prover that commits to `guess` without querying, keeping `secret` as private output. -/
 def guessProver (guess : Bool) (secret : Nat) :
-    Prover oracleSig bitAmbient bitCombined (fun _ => Nat) :=
+    Prover oracleRoles bitAmbient bitCombined (fun _ => Nat) :=
   Prover.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
     (fun _ memory => pure (pure ⟨guess, pure memory⟩))
 
 /-- A prover that reveals the hidden bit in the seam slot, between the challenge and its guess,
 and sends it. -/
-def informedProver (secret : Nat) : Prover oracleSig bitAmbient bitCombined (fun _ => Nat) :=
+def informedProver (secret : Nat) : Prover oracleRoles bitAmbient bitCombined (fun _ => Nat) :=
   Prover.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
     (fun _ memory => do
       let hidden : Bool ← liftM (bitAmbient.query true)
       pure (pure ⟨hidden, pure memory⟩))
 
 /-- The challenge is `()`. -/
-def bitChallenges : QueryImpl (challengeSpec oracleSig bitCombined) Id where
+def bitChallenges : QueryImpl (challengeSpec oracleRoles bitCombined) Id where
   toFun
   | ⟨.inl _, _⟩ => pure ()
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
@@ -114,7 +114,7 @@ def bitChallenges : QueryImpl (challengeSpec oracleSig bitCombined) Id where
 /-- Setup samples the hidden bit; each ambient request increments the count. Challenges leave
 the state alone. -/
 abbrev bitRuntime :
-    StatefulOracle coinSpec (bitAmbient + challengeSpec oracleSig bitCombined) where
+    StatefulOracle coinSpec (bitAmbient + challengeSpec oracleRoles bitCombined) where
   State := Bool × Nat
   init := do
     let hidden : Bool ← liftM (coinSpec.query ())
@@ -129,7 +129,7 @@ def bitCharge (history : QueryLog bitAmbient) : Nat :=
   (history.map fun entry => if entry.1 then 3 else 1).sum
 
 /-- The full query and challenge surface of the hidden-bit runtime. -/
-abbrev bitFull := bitAmbient + challengeSpec oracleSig bitCombined
+abbrev bitFull := bitAmbient + challengeSpec oracleRoles bitCombined
 
 /-- The challenge query in the surface trace. -/
 def challengeEntry : bitFull.Domain := .inr ⟨.inl ⟨⟩, rfl⟩

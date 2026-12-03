@@ -53,17 +53,19 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec
 namespace OracleVerifier
 
 section Logged
-variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
-  {T : Path s → Type} {inputs : OracleBundle}
-  {outputs : Path s → OracleBundle}
-  {Out : Transcript oracleSig s → Type}
+variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
+  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
+  {outputOracles : Path protocol → OracleBundle}
+  {ProverOut : Transcript oracleRoles protocol → Type}
 
 /-- Answering the queries of the logged run in any lawful monad and then forgetting both logs gives
 `runWithCoins` with its queries answered by the same handler. -/
 theorem simulateQ_runWithLog_erase {m : Type → Type v} [Monad m] [LawfulMonad m]
-    (V : OracleVerifier ambient s S T inputs outputs)
-    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleSig s)) m) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleRoles protocol)) m)
+      (stmt : StmtIn)
+    (data : inputOracles.Data) (prover : Prover oracleRoles (unifSpec + ambient)
+      protocol ProverOut) :
     Sigma.fst <$> simulateQ handler (V.runWithLog stmt data prover) =
       simulateQ handler (V.runWithCoins stmt data prover) := by
   rw [← simulateQ_map, map_fst_runWithLog]
@@ -72,9 +74,11 @@ theorem simulateQ_runWithLog_erase {m : Type → Type v} [Monad m] [LawfulMonad 
 the ordinary stateful run: the runtime's setup, then the run with the runtime's handler. This
 combines VCVio's `StatefulOracle.runFrom_eraseTrace` with `map_fst_runWithLog`. -/
 theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
-    (V : OracleVerifier ambient s S T inputs outputs)
-    (runtime : StatefulOracle Import (unifSpec + (ambient + challengeSpec oracleSig s))) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (runtime : StatefulOracle Import (unifSpec + (ambient + challengeSpec oracleRoles protocol)))
+      (stmt : StmtIn)
+    (data : inputOracles.Data) (prover : Prover oracleRoles (unifSpec + ambient)
+      protocol ProverOut) :
     (fun result => (result.output.1, result.state)) <$>
         runtime.run (V.runWithLog stmt data prover) =
       runtime.init >>= fun state =>
@@ -94,9 +98,9 @@ theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
 
 end Logged
 
-variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
-  {T : Path s → Type} {inputs : OracleBundle}
-  {outputs : Path s → OracleBundle}
+variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
+  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
+  {outputOracles : Path protocol → OracleBundle}
 
 /-- Run the verifier's decision in a monad with labelled failures, and log every query that got
 an answer before a failure. The failing query has no answer and adds no log entry. The state
@@ -105,16 +109,17 @@ and both keep the completed query log. Each answer is prepended to the log, and 
 reversed once at the end. The log is therefore in query order, at linear cost.
 
 `decideCatching` takes a path, a view and bundle data as arguments and does not run the
-interaction. No law relates it to `runWithLog`. The laws `simulateQ_runWithLog_erase` and
-`runtime_runWithLog_erase` cover the ordinary logged run only. -/
+interaction. The lemmas `simulateQ_runWithLog_erase` and `runtime_runWithLog_erase` cover
+the ordinary logged run only. -/
 def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
-    (V : OracleVerifier ambient s S T inputs outputs)
-    (handler : QueryImpl ambient (ExceptT ε m)) (stmt : S) (p : Path s)
-    (view : View s p) (data : (pathBundle inputs s p).Data) :
-    m (Except ε (Option (T p)) × QueryLog (ambient + (pathBundle inputs s p).spec)) :=
-  let spec := ambient + (pathBundle inputs s p).spec
+    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (handler : QueryImpl ambient (ExceptT ε m)) (stmt : StmtIn) (path : Path protocol)
+    (view : View protocol path) (data : (pathBundle inputOracles protocol path).Data) :
+    m (Except ε (Option (StmtOut path)) × QueryLog (ambient + (pathBundle inputOracles protocol
+      path).spec)) :=
+  let spec := ambient + (pathBundle inputOracles protocol path).spec
   let answer : QueryImpl spec (ExceptT ε m) :=
-    QueryImpl.addLift handler ((pathBundle inputs s p).answer data)
+    QueryImpl.addLift handler ((pathBundle inputOracles protocol path).answer data)
   let logged : QueryImpl spec (ExceptT ε (StateT (QueryLog spec) m)) := ⟨fun q =>
     ExceptT.mk do
       let result ← liftM (answer q).run
@@ -123,7 +128,7 @@ def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
       | .ok a =>
         modify (⟨q, a⟩ :: ·)
         pure (.ok a)⟩
-  (fun r => (r.1, r.2.reverse)) <$> ((simulateQ logged (V.decide stmt p view).run).run).run []
+  (fun r => (r.1, r.2.reverse)) <$> ((simulateQ logged (V.decide stmt path view).run).run).run []
 
 end OracleVerifier
 end Interactive

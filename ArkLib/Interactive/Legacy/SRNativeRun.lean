@@ -25,38 +25,42 @@ namespace Interactive.Legacy
 
 open PFunctor.FreeM OracleComp OracleSpec ProtocolSpec
 
-variable {S T W Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn T W Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
 
 local notation "Tree" => saltedProtocol Salt pSpec
-local notation "LegacySpec" => srVerifierMessageOracle (S × Salt) pSpec
-local notation "NativeSpec" => keyedChallengeSpec S Tree
+local notation "LegacySpec" => srVerifierMessageOracle (StmtIn × Salt) pSpec
+local notation "NativeSpec" => keyedChallengeSpec StmtIn Tree
 
 private abbrev nativeFixed (table : QueryImpl LegacySpec Id) :
     QueryImpl (unifSpec + (emptySpec.{0, 0} + NativeSpec)) ProbComp :=
-  srFixedTableImpl (srTransportTable (srKeyEquiv S Salt pSpec) (srAnswerEquiv S Salt pSpec) table)
+  srFixedTableImpl (srTransportTable (srKeyEquiv StmtIn Salt pSpec) (srAnswerEquiv StmtIn Salt
+    pSpec) table)
 
-private def fixedView (table : QueryImpl LegacySpec Id) (stmt : S) (path : Path Tree) :
+private def fixedView (table : QueryImpl LegacySpec Id) (stmt : StmtIn) (path : Path Tree) :
     PlainView Tree path :=
   completeWith (m := Id) Tree path (fun c =>
-    (srAnswerEquiv S Salt pSpec (stmt, c)).symm (table (srKeyEquiv S Salt pSpec (stmt, c))))
+    (srAnswerEquiv StmtIn Salt pSpec (stmt, c)).symm (table (srKeyEquiv StmtIn Salt pSpec (stmt,
+      c))))
 
-private theorem fixedView_decode (table : QueryImpl LegacySpec Id) (stmt : S) (path : Path Tree) :
+private theorem fixedView_decode (table : QueryImpl LegacySpec Id) (stmt : StmtIn)
+    (path : Path Tree) :
     decode pSpec (fixedView table stmt path).val.2 =
       (srPathMessages pSpec path.2).transcriptOfTable (stmt, path.1) table :=
   decode_completeWith_srTable (M := Id) table stmt path
 
 private theorem simulate_nativeCompletion (table : QueryImpl LegacySpec Id)
-    (stmt : S) (path : Path Tree) :
+    (stmt : StmtIn) (path : Path Tree) :
     simulateQ (nativeFixed table) (simulateQ QueryImpl.challengeWithCoins (complete stmt path)) =
       pure (fixedView table stmt path) := by
   rw [complete, simulateQ_completeWith, simulateQ_completeWith]
   trans completeWith (m := ProbComp) Tree path (fun c =>
-    pure ((srAnswerEquiv S Salt pSpec (stmt, c)).symm (table (srKeyEquiv S Salt pSpec (stmt, c)))))
+    pure ((srAnswerEquiv StmtIn Salt pSpec (stmt, c)).symm (table (srKeyEquiv StmtIn Salt pSpec
+      (stmt, c)))))
   · rfl
   · exact completeWith_pure _ _ _
 
-private theorem simulate_nativeVerify (V : _root_.Verifier emptySpec.{0, 0} S T pSpec)
-    (table : QueryImpl LegacySpec Id) (stmt : S) (path : Path Tree) :
+private theorem simulate_nativeVerify (V : _root_.Verifier emptySpec.{0, 0} StmtIn T pSpec)
+    (table : QueryImpl LegacySpec Id) (stmt : StmtIn) (path : Path Tree) :
     simulateQ (nativeFixed table)
       (simulateQ QueryImpl.verifierWithCoins ((embedSaltedVerifier Salt V).decide stmt path
         (fixedView table stmt path)).run.withQueryLog) =
@@ -68,9 +72,9 @@ private theorem simulate_nativeVerify (V : _root_.Verifier emptySpec.{0, 0} S T 
     simulateQ_pure, simulateQ_pure]
   rfl
 
-private theorem srNativeRun {Out : S → Path (saltedProtocol Salt pSpec) → Type}
-    (V : _root_.Verifier emptySpec.{0, 0} S T pSpec)
-    (table : QueryImpl LegacySpec Id) (adv : SRProver emptySpec.{0, 0} S Tree Out) :
+private theorem srNativeRun {Out : StmtIn → Path (saltedProtocol Salt pSpec) → Type}
+    (V : _root_.Verifier emptySpec.{0, 0} StmtIn T pSpec)
+    (table : QueryImpl LegacySpec Id) (adv : SRProver emptySpec.{0, 0} StmtIn Tree Out) :
     simulateQ (nativeFixed table) (srGame (embedSaltedVerifier Salt V) adv) = (do
       let z ← simulateQ (nativeFixed table) adv.withQueryLog
       let stmt := z.1.1
@@ -87,14 +91,15 @@ private theorem srNativeRun {Out : S → Path (saltedProtocol Salt pSpec) → Ty
 
 /-- Under a fixed table, the salted native verifier returns the legacy verdict on the
 reconstructed transcript. -/
-theorem srNativeSoundnessRun {Out : S → Path (saltedProtocol Salt pSpec) → Type}
-    (V : _root_.Verifier emptySpec.{0, 0} S T pSpec)
-    (table : QueryImpl LegacySpec Id) (adv : SRProver emptySpec.{0, 0} S Tree Out) :
+theorem srNativeSoundnessRun {Out : StmtIn → Path (saltedProtocol Salt pSpec) → Type}
+    (V : _root_.Verifier emptySpec.{0, 0} StmtIn T pSpec)
+    (table : QueryImpl LegacySpec Id) (adv : SRProver emptySpec.{0, 0} StmtIn Tree Out) :
     simulateQ (srFixedTableImpl
-      (srTransportTable (srKeyEquiv S Salt pSpec) (srAnswerEquiv S Salt pSpec) table))
+      (srTransportTable (srKeyEquiv StmtIn Salt pSpec) (srAnswerEquiv StmtIn Salt pSpec) table))
       ((fun obs => (obs.stmt, obs.verdict)) <$> srGame (embedSaltedVerifier Salt V) adv) = (do
       let result ← simulateQ (srFixedTableImpl
-        (srTransportTable (srKeyEquiv S Salt pSpec) (srAnswerEquiv S Salt pSpec) table)) adv
+        (srTransportTable (srKeyEquiv StmtIn Salt pSpec) (srAnswerEquiv StmtIn Salt pSpec) table))
+          adv
       let stmt := result.1
       let path := result.2.1
       let tr := (srPathMessages pSpec path.2).transcriptOfTable (stmt, path.1) table
@@ -110,10 +115,10 @@ theorem srNativeSoundnessRun {Out : S → Path (saltedProtocol Salt pSpec) → T
   exact LawfulApplicative.map_pure _ _
 
 /-- Run the legacy extractor on the salt, decoded transcript and relabelled prover log. -/
-def embedSRExtractor (E : IP.SRExtractor S W pSpec (Salt := Salt)) :
-    SRExtractor emptySpec.{0, 0} S Tree (fun _ => W) (fun _ _ => Unit) where
+def embedSRExtractor (E : IP.SRExtractor StmtIn W pSpec (Salt := Salt)) :
+    SRExtractor emptySpec.{0, 0} StmtIn Tree (fun _ => W) (fun _ _ => Unit) where
   extract stmt path view _ log _ := OptionT.mk (liftComp
-    (E stmt path.1 (decode pSpec view.val.2) (srTranslateLog S Salt pSpec log.snd)).run _)
+    (E stmt path.1 (decode pSpec view.val.2) (srTranslateLog StmtIn Salt pSpec log.snd)).run _)
 
 private theorem simulate_nativeCoins {A : Type}
     (table : QueryImpl LegacySpec Id) (program : ProbComp A) :
@@ -129,24 +134,24 @@ private theorem simulate_nativeCoins {A : Type}
 
 /-- The native extraction failure event under a fixed table uses the legacy verdict and the
 translated extractor's answer. The event is false when the verifier returns no verdict. -/
-theorem srNativeKnowledgeRun {Out : S → Path (saltedProtocol Salt pSpec) → Type}
-    (relation : Set (S × W)) (V : IP.Verifier S pSpec)
-    (E : IP.SRExtractor S W pSpec (Salt := Salt)) (table : QueryImpl LegacySpec Id)
-    (adv : SRProver emptySpec.{0, 0} S Tree Out) :
+theorem srNativeKnowledgeRun {Out : StmtIn → Path (saltedProtocol Salt pSpec) → Type}
+    (relation : Set (StmtIn × W)) (V : IP.Verifier StmtIn pSpec)
+    (E : IP.SRExtractor StmtIn W pSpec (Salt := Salt)) (table : QueryImpl LegacySpec Id)
+    (adv : SRProver emptySpec.{0, 0} StmtIn Tree Out) :
     Pr{let z ← (simulateQ (srFixedTableImpl
-      (srTransportTable (srKeyEquiv S Salt pSpec) (srAnswerEquiv S Salt pSpec) table))
+      (srTransportTable (srKeyEquiv StmtIn Salt pSpec) (srAnswerEquiv StmtIn Salt pSpec) table))
       (srExtractionGame (embedSaltedVerifier Salt V)
-        (output := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ _ => some ())
+        (outputRelation := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ _ => some ())
         (fun _ _ _ => id) (embedSRExtractor E) adv))}[
       relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())] =
     Pr{let z ← (do
       let result ← simulateQ (srFixedTableImpl
-        (srTransportTable (srKeyEquiv S Salt pSpec) (srAnswerEquiv S Salt pSpec) table))
+        (srTransportTable (srKeyEquiv StmtIn Salt pSpec) (srAnswerEquiv StmtIn Salt pSpec) table))
         adv.withQueryLog
       let stmt := result.1.1
       let path := result.1.2.1
       let tr := (srPathMessages pSpec path.2).transcriptOfTable (stmt, path.1) table
-      let log := srTranslateLog S Salt pSpec result.2.publicQueries.snd
+      let log := srTranslateLog StmtIn Salt pSpec result.2.publicQueries.snd
       let w ← (E stmt path.1 tr log).run
       pure (stmt, w, (V.verify stmt tr).run.runEmpty, ()))}[
       relationKSFailEvent relation IP.acceptRelation z] := by

@@ -77,14 +77,14 @@ def initState (stmt : Spec.StatementRound R n 0) (oStmt : ∀ i, Spec.OracleStat
 /-- The honest Sumcheck prover. Every move is `pure` and the output is pure. -/
 noncomputable def honestProver {m : Type → Type} [Monad m]
     (stmt : Spec.StatementRound R n 0) (oStmt : ∀ i, Spec.OracleStatement R n deg i) :
-    Focal oracleSig m (protocol R deg n) (fun _ => HonestOutput R deg n) :=
+    Focal oracleRoles m (protocol R deg n) (fun _ => HonestOutput R deg n) :=
   foldRounds (honestMessage D) (fun k st _ => nextState (honestMessage D) k st) finishState n
     (initState stmt oStmt)
 
 /-- The honest transcript on the given challenges. -/
 noncomputable def honestTranscript (stmt : Spec.StatementRound R n 0)
     (oStmt : ∀ i, Spec.OracleStatement R n deg i) (chals : Fin n → R) :
-    Transcript oracleSig (protocol R deg n) :=
+    Transcript oracleRoles (protocol R deg n) :=
   foldTranscript (honestMessage D) (nextState (honestMessage D)) n (initState stmt oStmt) chals
 
 /-- The honest prover output on the given challenges. -/
@@ -96,9 +96,10 @@ noncomputable def honestOutput (stmt : Spec.StatementRound R n 0)
 output. -/
 theorem run_honestProver {m : Type → Type} [Monad m] [LawfulMonad m]
     (stmt : Spec.StatementRound R n 0) (oStmt : ∀ i, Spec.OracleStatement R n deg i)
-    (draw : (c : ChallengeNode oracleSig (protocol R deg n)) → m (challengeSpec oracleSig _ c)) :
+    (draw : (c : ChallengeNode oracleRoles (protocol R deg n)) →
+      m (challengeSpec oracleRoles _ c)) :
     Interaction.TwoParty.Lens.run (protocol R deg n) (honestProver D stmt oStmt)
-        (sampler oracleSig (protocol R deg n) draw) =
+        (sampler oracleRoles (protocol R deg n) draw) =
       (fun chals => ⟨honestTranscript D stmt oStmt chals, honestOutput D stmt oStmt chals, ⟨⟩⟩) <$>
         drawChallenges n draw :=
   run_foldRounds _ _ _ n _ draw

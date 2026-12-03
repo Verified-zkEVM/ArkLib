@@ -16,15 +16,16 @@ state a condition at every point of a run. In the papers that point is a partial
 `τ`, the moves so far. This file gives the Lean form.
 
 * **Position.** A protocol may branch on the prover's messages, so a point of the run is a cursor
-  `sp : Cursor.Spine s t`, a path from the root of the protocol `s` to a subtree `t`.
-* **Partial transcript.** `PartialTranscriptAt l sp` is the list of moves along `sp`, oracle
-  messages included. `snoc` adds one move, and `complete` turns a partial transcript at a leaf
-  into a `Transcript`.
+  `pathPrefix : Cursor.Spine protocol t`, a path from the root of the protocol `protocol` to a
+  subtree `t`.
+* **Partial transcript.** `PartialTranscriptAt roles pathPrefix` is the list of moves along
+  `pathPrefix`, oracle messages included. `snoc` adds one move, and `complete` turns a partial
+  transcript at a leaf into a `Transcript`.
 * **Challenges.** `sampleAt` draws the challenge at a receiver cursor from a node-indexed draw.
   A `PrefixDraw` may instead read the whole history before the challenge, and a `PrefixError`
   gives an error per cursor and history. `PrefixDraw.ofNodes` and `PrefixError.ofNodes` are the
   history-free special cases.
-* **Oracle verifiers.** `PrefixDraw.ofView` turns a draw over `viewSig` into one that reads
+* **Oracle verifiers.** `PrefixDraw.ofView` turns a draw over `viewRoles` into one that reads
   only the verifier's view of the history, in which each oracle message is a marker.
 * **Running.** `runPrefixChallenges` runs a prover against a prefix draw.
 
@@ -48,29 +49,30 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
 open scoped ENNReal
 
-variable {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
-/-- The partial transcript at a round position `sp`: the full moves made so far along the cursor,
-including the oracle messages the verifier's view erases. -/
+/-- The partial transcript at a round position `pathPrefix`: the full moves made so far along the
+cursor, including the oracle messages the verifier's view erases. -/
 @[implicit_reducible]
-def PartialTranscriptAt : {s t : FreeM P Unit} → Cursor.Spine s t → Type
+def PartialTranscriptAt : {protocol t : FreeM P Unit} → Cursor.Spine protocol t → Type
   | _, _, .root _ => PUnit
   | _, _, .down (a := a) b tail =>
-    {x : Move l a // l.toFunB a x = b} × PartialTranscriptAt tail
+    {x : Move roles a // roles.toFunB a x = b} × PartialTranscriptAt tail
 
 /-- Extend a full prefix by one move using cursor composition. -/
 def PartialTranscriptAt.snoc {a : P.A} {next : P.B a → FreeM P Unit} :
-    {s : FreeM P Unit} → (sp : Cursor.Spine s (.liftBind a next)) →
-    PartialTranscriptAt l sp → (x : Move l a) →
-    PartialTranscriptAt l (sp.comp (.down (l.toFunB a x) (.root _)))
+    {protocol : FreeM P Unit} → (pathPrefix : Cursor.Spine protocol (.liftBind a next)) →
+    PartialTranscriptAt roles pathPrefix → (x : Move roles a) →
+    PartialTranscriptAt roles (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
   | _, .root _, _, x => ⟨⟨x, rfl⟩, ⟨⟩⟩
   | _, .down b tail, history, x => by
     rcases history with ⟨⟨y, h⟩, rest⟩
     exact ⟨⟨y, h⟩, PartialTranscriptAt.snoc tail rest x⟩
 
 /-- A full prefix at a leaf is a completed transcript. -/
-def PartialTranscriptAt.complete : {s : FreeM P Unit} →
-    (sp : Cursor.Spine s (.pure PUnit.unit)) → PartialTranscriptAt l sp → Transcript l s
+def PartialTranscriptAt.complete : {protocol : FreeM P Unit} →
+    (pathPrefix : Cursor.Spine protocol (.pure PUnit.unit)) → PartialTranscriptAt roles pathPrefix
+      → Transcript roles protocol
   | _, .root _, _ => ⟨⟩
   | _, .down b tail, history => by
     rcases history with ⟨⟨x, h⟩, rest⟩
@@ -80,108 +82,117 @@ def PartialTranscriptAt.complete : {s : FreeM P Unit} →
 def PartialTranscriptAt.downCases {a : P.A} {next : P.B a → FreeM P Unit}
     {t : FreeM P Unit}
     {motive : (b : P.B a) → (tail : Cursor.Spine (next b) t) →
-      PartialTranscriptAt l (.down b tail) → Sort*}
-    (h : ∀ x tail history, motive (l.toFunB a x) tail ⟨⟨x, rfl⟩, history⟩)
-    (b : P.B a) (tail : Cursor.Spine (next b) t) (history : PartialTranscriptAt l (.down b tail)) :
+      PartialTranscriptAt roles (.down b tail) → Sort*}
+    (h : ∀ x tail history, motive (roles.toFunB a x) tail ⟨⟨x, rfl⟩, history⟩)
+    (b : P.B a) (tail : Cursor.Spine (next b) t) (history : PartialTranscriptAt roles
+      (.down b tail)) :
     motive b tail history := by
   rcases history with ⟨⟨x, rfl⟩, history⟩
   exact h x tail history
 
-/-- Present every move of a full prefix through a move map into another signature lens, at the
+/-- Present every move of a full prefix through a move map into another role assignment, at the
 same cursor. Each move keeps its source branch, so the cursor is unchanged.
 
 This is the prefix counterpart of `Transcript.mapMoves`. It belongs next to PolyFun's cursor and
 move-map operations (`PolyFun.PFunctor.Free.Cursor` and `PolyFun.PFunctor.Free.Path.MapMoves`)
 and should move there with them. -/
-def PartialTranscriptAt.mapMoves {l' : PFunctor.Lens P rolePoly0}
-    (g : PathAlong.MoveMap l l') :
-    {s t : FreeM P Unit} → (sp : Cursor.Spine s t) →
-    PartialTranscriptAt l sp → PartialTranscriptAt l' sp
+def PartialTranscriptAt.mapMoves {roles' : PFunctor.Lens P rolePoly0}
+    (g : PathAlong.MoveMap roles roles') :
+    {protocol t : FreeM P Unit} → (pathPrefix : Cursor.Spine protocol t) →
+    PartialTranscriptAt roles pathPrefix → PartialTranscriptAt roles' pathPrefix
   | _, _, .root _, _ => ⟨⟩
   | _, _, .down (a := a) _ tail, history =>
     (⟨⟨g.map a history.1.1, (g.branch a history.1.1).trans history.1.2⟩,
       PartialTranscriptAt.mapMoves g tail history.2⟩ :
-      {y : Move l' a // l'.toFunB a y = _} × PartialTranscriptAt l' tail)
+      {y : Move roles' a // roles'.toFunB a y = _} × PartialTranscriptAt roles' tail)
 
 /-- The structural node reached by a cursor ending at an interaction node. -/
 def spineNode {a : P.A} {next : P.B a → FreeM P Unit} :
-    {s : FreeM P Unit} → Cursor.Spine s (.liftBind a next) → Node s
+    {protocol : FreeM P Unit} → Cursor.Spine protocol (.liftBind a next) → Node protocol
   | _, .root _ => .inl ⟨⟩
   | _, .down b tail => .inr ⟨b, spineNode tail⟩
 
 /-- Node lookup preserves the position at the end of the cursor. -/
 theorem spineNode_position {a : P.A} {next : P.B a → FreeM P Unit} :
-    {s : FreeM P Unit} → (sp : Cursor.Spine s (.liftBind a next)) →
-    Node.position _ (spineNode sp) = a
+    {protocol : FreeM P Unit} → (pathPrefix : Cursor.Spine protocol (.liftBind a next)) →
+    Node.position _ (spineNode pathPrefix) = a
   | _, .root _ => rfl
   | _, .down _ tail => spineNode_position tail
 
 /-- A receiver cursor identifies its challenge without using any full runtime move. -/
-def spineChallenge {s : FreeM P Unit} {a : P.A} {next : P.B a → FreeM P Unit}
-    (sp : Cursor.Spine s (.liftBind a next)) (h : owner l a = .receiver) : ChallengeNode l s :=
-  ⟨spineNode sp, (congrArg (owner l) (spineNode_position sp)).trans h⟩
+def spineChallenge {protocol : FreeM P Unit} {a : P.A} {next : P.B a → FreeM P Unit}
+    (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver) :
+      ChallengeNode roles protocol :=
+  ⟨spineNode pathPrefix, (congrArg (owner roles) (spineNode_position pathPrefix)).trans h⟩
 
-/-- Draw the challenge at the receiver cursor `sp` from the node-indexed draw `draw`. The draw
-does not see the history. -/
-def sampleAt {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
-    {s : FreeM P Unit} {a : P.A} {next : P.B a → FreeM P Unit}
-    (draw : QueryImpl (challengeSpec l s) ProbComp)
-    (sp : Cursor.Spine s (.liftBind a next)) (h : owner l a = .receiver) : ProbComp (Move l a) :=
-  (fun x => Eq.mp (congrArg (Move l) (spineNode_position sp)) x) <$>
-    draw (spineChallenge l sp h)
+/-- Draw the challenge at the receiver cursor `pathPrefix` from the node-indexed draw `draw`. The
+draw does not see the history. -/
+def sampleAt {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+    {protocol : FreeM P Unit} {a : P.A} {next : P.B a → FreeM P Unit}
+    (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
+    (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver) :
+      ProbComp (Move roles a) :=
+  (fun x => Eq.mp (congrArg (Move roles) (spineNode_position pathPrefix)) x) <$>
+    draw (spineChallenge roles pathPrefix h)
 
 /-- A challenge action at each receiver prefix, with access to all earlier moves.
 
-The history is the full prefix at the signature `l`. At `oracleSig` it contains every oracle
-message in full, so a draw can read oracle messages that a passive oracle verifier reaches only
-through bundle queries in its final decision. State functions, `prefixSampler` and extraction
-use this full history. An oracle-verifier API that exposes a prefix draw should index it
-by the `viewSig` prefix, or require it to factor through that view. -/
-abbrev PrefixDraw (m : Type → Type vDraw) (s : FreeM P Unit) :=
-  ∀ {a next}, (sp : Cursor.Spine s (.liftBind a next)) → owner l a = .receiver →
-    PartialTranscriptAt l sp → m (Move l a)
+The history is the full prefix at the role assignment `roles`. At `oracleRoles` it contains every
+oracle message in full, so a draw can read oracle messages that a passive oracle verifier reaches
+only through bundle queries in its final decision. State functions, `prefixSampler` and extraction
+use this full history. An oracle-verifier API that exposes a prefix draw should index it by the
+`viewRoles` prefix, or require it to factor through that view. -/
+abbrev PrefixDraw (m : Type → Type vDraw) (protocol : FreeM P Unit) :=
+  ∀ {a next}, (pathPrefix : Cursor.Spine protocol (.liftBind a next)) → owner roles a = .receiver →
+    PartialTranscriptAt roles pathPrefix → m (Move roles a)
 
 /-- A local error at the same receiver prefix and history as its draw. -/
-abbrev PrefixError (s : FreeM P Unit) := PrefixDraw l (fun _ => ℝ≥0∞) s
+abbrev PrefixError (protocol : FreeM P Unit) := PrefixDraw roles (fun _ => ℝ≥0∞) protocol
 
 /-- The prefix error that reads only the challenge node of the cursor and ignores the history. -/
-def PrefixError.ofNodes {s : FreeM P Unit}
-    (ε : ChallengeNode l s → ℝ≥0∞) : PrefixError l s :=
-  fun sp h _ => ε (spineChallenge l sp h)
+def PrefixError.ofNodes {protocol : FreeM P Unit}
+    (ε : ChallengeNode roles protocol → ℝ≥0∞) : PrefixError roles protocol :=
+  fun pathPrefix h _ => ε (spineChallenge roles pathPrefix h)
 
 /-- Challenge programs that may read the entire full prefix, including the oracle messages that
 the verifier's view erases, and may query the oracles of `spec`. -/
 abbrev PrefixChallengePrograms {ι : Type} (spec : OracleSpec.{0, 0} ι)
-    (s : FreeM P Unit) := PrefixDraw l (OracleComp spec) s
+    (protocol : FreeM P Unit) := PrefixDraw roles (OracleComp spec) protocol
 
 /-- Draw at one receiver prefix using its complete history. -/
-abbrev prefixSampleAt {m : Type → Type vDraw} {s : FreeM P Unit}
-    (draw : PrefixDraw l m s) {a next} (sp : Cursor.Spine s (.liftBind a next))
-    (h : owner l a = .receiver) (history : PartialTranscriptAt l sp) : m (Move l a) :=
-  draw sp h history
+abbrev prefixSampleAt {m : Type → Type vDraw} {protocol : FreeM P Unit}
+    (draw : PrefixDraw roles m protocol) {a next} (pathPrefix : Cursor.Spine protocol
+      (.liftBind a next))
+    (h : owner roles a = .receiver) (history : PartialTranscriptAt roles pathPrefix) : m
+      (Move roles a) :=
+  draw pathPrefix h history
 
 /-- A node-indexed draw is the prefix draw that ignores the full history. -/
-def PrefixDraw.ofNodes {m : Type → Type vDraw} [Functor m] {s : FreeM P Unit}
-    (draw : (c : ChallengeNode l s) → m (challengeSpec l s c)) : PrefixDraw l m s :=
-  fun sp h _ => (fun x => Eq.mp (congrArg (Move l) (spineNode_position sp)) x) <$>
-    draw (spineChallenge l sp h)
+def PrefixDraw.ofNodes {m : Type → Type vDraw} [Functor m] {protocol : FreeM P Unit}
+    (draw : (c : ChallengeNode roles protocol) → m (challengeSpec roles protocol c)) : PrefixDraw
+      roles m protocol :=
+  fun pathPrefix h _ => (fun x => Eq.mp (congrArg (Move roles) (spineNode_position pathPrefix)) x)
+    <$>
+    draw (spineChallenge roles pathPrefix h)
 
 /-- Ignoring history recovers node-indexed sampling at the same receiver cursor. -/
-theorem prefixSampleAt_ofNodes {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
-    {s : FreeM P Unit} (draw : QueryImpl (challengeSpec l s) ProbComp)
-    {a next} (sp : Cursor.Spine s (.liftBind a next)) (h : owner l a = .receiver)
-    (history : PartialTranscriptAt l sp) :
-    prefixSampleAt l (PrefixDraw.ofNodes l draw) sp h history = sampleAt l draw sp h := rfl
+theorem prefixSampleAt_ofNodes {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+    {protocol : FreeM P Unit} (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
+    {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
+    (history : PartialTranscriptAt roles pathPrefix) :
+    prefixSampleAt roles (PrefixDraw.ofNodes roles draw) pathPrefix h history = sampleAt roles draw
+      pathPrefix h := rfl
 
 section View
 
-/-- The view signature gives every oracle position the owner it has in the oracle signature. -/
-@[simp] theorem owner_viewSig (a : OraclePos) : owner viewSig a = owner oracleSig a := by
+/-- The view role assignment gives every oracle position the owner it has in the oracle role
+assignment. -/
+@[simp] theorem owner_viewRoles (a : OraclePos) : owner viewRoles a = owner oracleRoles a := by
   cases a <;> rfl
 
 /-- At a receiver position, the verifier's view records the whole move. -/
-theorem move_viewSig_of_receiver {a : OraclePos} (h : owner oracleSig a = .receiver) :
-    Move viewSig a = Move oracleSig a := by
+theorem move_viewRoles_of_receiver {a : OraclePos} (h : owner oracleRoles a = .receiver) :
+    Move viewRoles a = Move oracleRoles a := by
   cases a with
   | challenge => rfl
   | message => nomatch h
@@ -192,37 +203,39 @@ passes through `eraseOracle` before the draw receives it, so two histories that 
 oracle messages give the same draw. A view draw may still read earlier public messages and
 challenges, and an effectful draw may still use its ambient handler; this restriction says nothing
 about the challenge distribution. -/
-def PrefixDraw.ofView {m : Type → Type vDraw} {s : OracleProtocol}
-    (draw : PrefixDraw viewSig m s) : PrefixDraw oracleSig m s :=
-  fun sp h history => cast (congrArg m (move_viewSig_of_receiver h))
-    (draw sp ((owner_viewSig _).trans h) (PartialTranscriptAt.mapMoves oracleSig eraseOracle sp
+def PrefixDraw.ofView {m : Type → Type vDraw} {protocol : OracleProtocol}
+    (draw : PrefixDraw viewRoles m protocol) : PrefixDraw oracleRoles m protocol :=
+  fun pathPrefix h history => cast (congrArg m (move_viewRoles_of_receiver h))
+    (draw pathPrefix ((owner_viewRoles _).trans h) (PartialTranscriptAt.mapMoves oracleRoles
+      eraseOracle pathPrefix
       history))
 
 /-- The draw at an oracle prefix is the view draw at the erased prefix. -/
-theorem prefixSampleAt_ofView {m : Type → Type vDraw} {s : OracleProtocol}
-    (draw : PrefixDraw viewSig m s) {a next} (sp : Cursor.Spine s (.liftBind a next))
-    (h : owner oracleSig a = .receiver) (history : PartialTranscriptAt oracleSig sp) :
-    prefixSampleAt oracleSig (PrefixDraw.ofView draw) sp h history =
-      cast (congrArg m (move_viewSig_of_receiver h))
-        (draw sp ((owner_viewSig _).trans h)
-          (PartialTranscriptAt.mapMoves oracleSig eraseOracle sp history)) := rfl
+theorem prefixSampleAt_ofView {m : Type → Type vDraw} {protocol : OracleProtocol}
+    (draw : PrefixDraw viewRoles m protocol) {a next} (pathPrefix : Cursor.Spine protocol
+      (.liftBind a next))
+    (h : owner oracleRoles a = .receiver) (history : PartialTranscriptAt oracleRoles pathPrefix) :
+    prefixSampleAt oracleRoles (PrefixDraw.ofView draw) pathPrefix h history =
+      cast (congrArg m (move_viewRoles_of_receiver h))
+        (draw pathPrefix ((owner_viewRoles _).trans h)
+          (PartialTranscriptAt.mapMoves oracleRoles eraseOracle pathPrefix history)) := rfl
 
 /-- A node-indexed oracle draw as a view draw. It ignores the history. -/
-def PrefixDraw.ofNodesView {m : Type → Type vDraw} [Functor m] {s : OracleProtocol}
-    (draw : (c : ChallengeNode oracleSig s) → m (challengeSpec oracleSig s c)) :
-    PrefixDraw viewSig m s :=
-  fun sp h _ => cast (congrArg m (move_viewSig_of_receiver
-      ((owner_viewSig _).symm.trans h)).symm)
-    ((fun x => Eq.mp (congrArg (Move oracleSig) (spineNode_position sp)) x) <$>
-      draw (spineChallenge oracleSig sp ((owner_viewSig _).symm.trans h)))
+def PrefixDraw.ofNodesView {m : Type → Type vDraw} [Functor m] {protocol : OracleProtocol}
+    (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) :
+    PrefixDraw viewRoles m protocol :=
+  fun pathPrefix h _ => cast (congrArg m (move_viewRoles_of_receiver
+      ((owner_viewRoles _).symm.trans h)).symm)
+    ((fun x => Eq.mp (congrArg (Move oracleRoles) (spineNode_position pathPrefix)) x) <$>
+      draw (spineChallenge oracleRoles pathPrefix ((owner_viewRoles _).symm.trans h)))
 
 /-- A node-indexed oracle draw factors through the verifier's view. -/
 theorem PrefixDraw.ofView_ofNodesView {m : Type → Type vDraw} [Functor m]
-    {s : OracleProtocol}
-    (draw : (c : ChallengeNode oracleSig s) → m (challengeSpec oracleSig s c)) :
-    (PrefixDraw.ofView (PrefixDraw.ofNodesView draw) : PrefixDraw oracleSig m s) =
-      (fun {a next} => PrefixDraw.ofNodes oracleSig draw (a := a) (next := next)) := by
-  funext a next sp h history
+    {protocol : OracleProtocol}
+    (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) :
+    (PrefixDraw.ofView (PrefixDraw.ofNodesView draw) : PrefixDraw oracleRoles m protocol) =
+      (fun {a next} => PrefixDraw.ofNodes oracleRoles draw (a := a) (next := next)) := by
+  funext a next pathPrefix h history
   simp only [PrefixDraw.ofView, PrefixDraw.ofNodesView, PrefixDraw.ofNodes, cast_cast, cast_eq]
 
 end View
@@ -230,47 +243,51 @@ end View
 /-- The passive counterpart whose next draw can depend on the full prefix. It passes each
 actual sender move, an oracle message included, to the later draws. -/
 def prefixSampler {m : Type → Type} [Monad m] :
-    (s : FreeM P Unit) → PrefixDraw l m s →
-    Counterpart l m s (fun _ => Unit)
+    (protocol : FreeM P Unit) → PrefixDraw roles m protocol →
+    Counterpart roles m protocol (fun _ => Unit)
   | .pure _, _ => pure ⟨⟩
   | .liftBind a next, d =>
-    samplerNode (owner l a) (fun h => d (.root _) h ⟨⟩) (fun x =>
-      prefixSampler (next (l.toFunB a x))
-        (fun sp h history => d (.down (l.toFunB a x) sp) h ⟨⟨x, rfl⟩, history⟩))
+    samplerNode (owner roles a) (fun h => d (.root _) h ⟨⟩) (fun x =>
+      prefixSampler (next (roles.toFunB a x))
+        (fun pathPrefix h history => d (.down (roles.toFunB a x) pathPrefix) h ⟨⟨x, rfl⟩, history⟩))
 
 private theorem cast_prefixSampler {m : Type → Type} [Monad m]
     {a : P.A} {next : P.B a → FreeM P Unit} {r : Interaction.TwoParty.Role}
-    (h : owner l a = r) (d : PrefixDraw l m (.liftBind a next)) :
-    cast (congrArg (fun r => m (Choice .counterpart r (Move l a)
-      (fun x => Counterpart l m (next (l.toFunB a x)) (fun _ => Unit)))) h)
-      (prefixSampler l (.liftBind a next) d) =
+    (h : owner roles a = r) (d : PrefixDraw roles m (.liftBind a next)) :
+    cast (congrArg (fun r => m (Choice .counterpart r (Move roles a)
+      (fun x => Counterpart roles m (next (roles.toFunB a x)) (fun _ => Unit)))) h)
+      (prefixSampler roles (.liftBind a next) d) =
     samplerNode r (fun hr => d (.root _) (h.trans hr) ⟨⟩) (fun x =>
-      prefixSampler l (next (l.toFunB a x))
-        (fun sp h history => d (.down (l.toFunB a x) sp) h ⟨⟨x, rfl⟩, history⟩)) := by
+      prefixSampler roles (next (roles.toFunB a x))
+        (fun pathPrefix h history => d (.down (roles.toFunB a x) pathPrefix) h ⟨⟨x, rfl⟩,
+          history⟩)) := by
   cases h
   rfl
 
 /-- Execute a focal strategy with passive challenges selected from its full prefix. -/
 def runPrefixChallenges {ι : Type} {spec : OracleSpec.{0, 0} ι}
-    (s : FreeM P Unit) {Out : Transcript l s → Type}
-    (p : Focal l (OracleComp spec) s Out) (d : PrefixChallengePrograms l spec s) :
-    OracleComp spec ((tr : Transcript l s) × Out tr × Unit) :=
-  Interaction.TwoParty.Lens.run s p (prefixSampler l s d)
+    (protocol : FreeM P Unit) {ProverOut : Transcript roles protocol → Type}
+    (p : Focal roles (OracleComp spec) protocol ProverOut) (d : PrefixChallengePrograms roles spec
+      protocol) :
+    OracleComp spec ((tr : Transcript roles protocol) × ProverOut tr × Unit) :=
+  Interaction.TwoParty.Lens.run protocol p (prefixSampler roles protocol d)
 
 /-- `runPrefixChallenges` is `Interaction.TwoParty.Lens.run` against the passive counterpart
 `prefixSampler`. It does not restart or replay the focal strategy. -/
 theorem runPrefixChallenges_eq_run {ι : Type} {spec : OracleSpec.{0, 0} ι}
-    (s : FreeM P Unit) :
-    ∀ {Out : Transcript l s → Type} (p : Focal l (OracleComp spec) s Out)
-      (d : PrefixChallengePrograms l spec s),
-      runPrefixChallenges l s p d = Interaction.TwoParty.Lens.run s p (prefixSampler l s d) :=
+    (protocol : FreeM P Unit) :
+    ∀ {ProverOut : Transcript roles protocol → Type} (p : Focal roles (OracleComp spec)
+      protocol ProverOut)
+      (d : PrefixChallengePrograms roles spec protocol),
+      runPrefixChallenges roles protocol p d = Interaction.TwoParty.Lens.run protocol p
+        (prefixSampler roles protocol d) :=
   fun _ _ => rfl
 
 /-- At a leaf, the focal strategy's output action runs before the sampler's pure final action. -/
 theorem runPrefixChallenges_done {ι : Type} {spec : OracleSpec.{0, 0} ι}
-    {Out : Transcript l (.pure PUnit.unit) → Type} (p : OracleComp spec (Out ⟨⟩))
-    (d : PrefixChallengePrograms l spec (.pure PUnit.unit)) :
-    runPrefixChallenges l (.pure PUnit.unit) p d = (do
+    {ProverOut : Transcript roles (.pure PUnit.unit) → Type} (p : OracleComp spec (ProverOut ⟨⟩))
+    (d : PrefixChallengePrograms roles spec (.pure PUnit.unit)) :
+    runPrefixChallenges roles (.pure PUnit.unit) p d = (do
       let out ← p
       pure ⟨⟨⟩, out, ⟨⟩⟩) := by
   simp only [runPrefixChallenges, prefixSampler, FreeM.pure_eq_pure, run_done,
@@ -280,17 +297,18 @@ theorem runPrefixChallenges_done {ι : Type} {spec : OracleSpec.{0, 0} ι}
 it. -/
 theorem runPrefixChallenges_sender {ι : Type} {spec : OracleSpec.{0, 0} ι}
     {a : P.A} {next : P.B a → FreeM P Unit}
-    {Out : Transcript l (.liftBind a next) → Type} (h : owner l a = .sender)
-    (p : Focal l (OracleComp spec) (.liftBind a next) Out)
-    (d : PrefixChallengePrograms l spec (.liftBind a next)) :
-    runPrefixChallenges l (.liftBind a next) p d = (do
-      let v ← cast (congrArg (fun r => OracleComp spec (Choice .focal r (Move l a)
-        (fun x => Focal l (OracleComp spec) (next (l.toFunB a x))
-          (fun tr => Out ⟨x, tr⟩)))) h) p
-      let r ← runPrefixChallenges l (next (l.toFunB a v.1)) v.2
-        (fun sp h history => d (.down (l.toFunB a v.1) sp) h ⟨⟨v.1, rfl⟩, history⟩)
+    {ProverOut : Transcript roles (.liftBind a next) → Type} (h : owner roles a = .sender)
+    (p : Focal roles (OracleComp spec) (.liftBind a next) ProverOut)
+    (d : PrefixChallengePrograms roles spec (.liftBind a next)) :
+    runPrefixChallenges roles (.liftBind a next) p d = (do
+      let v ← cast (congrArg (fun r => OracleComp spec (Choice .focal r (Move roles a)
+        (fun x => Focal roles (OracleComp spec) (next (roles.toFunB a x))
+          (fun tr => ProverOut ⟨x, tr⟩)))) h) p
+      let r ← runPrefixChallenges roles (next (roles.toFunB a v.1)) v.2
+        (fun pathPrefix h history => d (.down (roles.toFunB a v.1) pathPrefix) h ⟨⟨v.1, rfl⟩,
+          history⟩)
       pure ⟨⟨v.1, r.1⟩, r.2.1, r.2.2⟩) := by
-  rw [runPrefixChallenges, run_node, step_sender (owner l a) h, cast_prefixSampler l h]
+  rw [runPrefixChallenges, run_node, step_sender (owner roles a) h, cast_prefixSampler roles h]
   simp only [samplerNode, LawfulMonad.pure_bind]
   rfl
 
@@ -298,18 +316,18 @@ theorem runPrefixChallenges_sender {ι : Type} {spec : OracleSpec.{0, 0} ι}
 history-selected challenge is drawn. -/
 theorem runPrefixChallenges_receiver {ι : Type} {spec : OracleSpec.{0, 0} ι}
     {a : P.A} {next : P.B a → FreeM P Unit}
-    {Out : Transcript l (.liftBind a next) → Type} (h : owner l a = .receiver)
-    (p : Focal l (OracleComp spec) (.liftBind a next) Out)
-    (d : PrefixChallengePrograms l spec (.liftBind a next)) :
-    runPrefixChallenges l (.liftBind a next) p d = (do
-      let f ← cast (congrArg (fun r => OracleComp spec (Choice .focal r (Move l a)
-        (fun x => Focal l (OracleComp spec) (next (l.toFunB a x))
-          (fun tr => Out ⟨x, tr⟩)))) h) p
+    {ProverOut : Transcript roles (.liftBind a next) → Type} (h : owner roles a = .receiver)
+    (p : Focal roles (OracleComp spec) (.liftBind a next) ProverOut)
+    (d : PrefixChallengePrograms roles spec (.liftBind a next)) :
+    runPrefixChallenges roles (.liftBind a next) p d = (do
+      let f ← cast (congrArg (fun r => OracleComp spec (Choice .focal r (Move roles a)
+        (fun x => Focal roles (OracleComp spec) (next (roles.toFunB a x))
+          (fun tr => ProverOut ⟨x, tr⟩)))) h) p
       let x ← d (.root _) h ⟨⟩
-      let r ← runPrefixChallenges l (next (l.toFunB a x)) (f x)
-        (fun sp h history => d (.down (l.toFunB a x) sp) h ⟨⟨x, rfl⟩, history⟩)
+      let r ← runPrefixChallenges roles (next (roles.toFunB a x)) (f x)
+        (fun pathPrefix h history => d (.down (roles.toFunB a x) pathPrefix) h ⟨⟨x, rfl⟩, history⟩)
       pure ⟨⟨x, r.1⟩, r.2.1, r.2.2⟩) := by
-  rw [runPrefixChallenges, run_node, step_receiver (owner l a) h, cast_prefixSampler l h]
+  rw [runPrefixChallenges, run_node, step_receiver (owner roles a) h, cast_prefixSampler roles h]
   simp only [samplerNode, bind_map_left]
   rfl
 

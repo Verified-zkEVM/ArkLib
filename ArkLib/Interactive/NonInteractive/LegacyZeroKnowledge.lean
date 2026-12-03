@@ -22,13 +22,13 @@ namespace Interactive.Legacy
 open Oracle OracleComp OracleSpec
 open scoped ENNReal ProbabilityTheory
 
-variable {ι S W Proof Output Carrier Program : Type} {spec : OracleSpec ι}
+variable {ι StmtIn W Proof Output Carrier Program : Type} {spec : OracleSpec ι}
 
 /-- Build a reduction with the supplied verifier and a one-message prover that sends the legacy
 proof and returns `Unit`. The verifier's output statement type can depend on the proof. -/
-def embedNARG {T : Proof → Type} (prover : _root_.Reduction.NARGZKProver spec S W Proof)
-    (verifier : NARG.Verifier spec S Proof T) :
-    NARG.Reduction spec S (fun _ => W) Proof T (fun _ => Unit) where
+def embedNARG {StmtOut : Proof → Type} (prover : _root_.Reduction.NARGZKProver spec StmtIn W Proof)
+    (verifier : NARG.Verifier spec StmtIn Proof StmtOut) :
+    NARG.Reduction spec StmtIn (fun _ => W) Proof StmtOut (fun _ => Unit) where
   prover x w := (fun p => ⟨p, pure ()⟩) <$> prover x w
   verifier := verifier
 
@@ -62,13 +62,13 @@ private theorem runStage_legacyNARGWorld {α : Type}
     legacyNARGHandler base programmed st)
   rintro (q | q) st <;> rfl
 
-variable {valid : S → W → Prop}
+variable {valid : StmtIn → W → Prop}
 
 /-- Adapt the chosen statement and witness to the legacy valid-pair type and wrap the
 distinguisher's output in `some`. -/
 private def legacyAdversary
     (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output) :
-    _root_.Reduction.NARGZKAdversary spec S W Proof (Option Output) valid where
+    _root_.Reduction.NARGZKAdversary spec StmtIn W Proof (Option Output) valid where
   State := adv.State
   choose := (fun c => (⟨(c.1.1, c.1.2.val), c.1.2.property⟩, c.2)) <$> adv.choose
   distinguish state proof := some <$> adv.distinguish state proof
@@ -86,8 +86,9 @@ private theorem legacyAdversary_bound
     simpa only [legacyAdversary, bind_map_left, ← _root_.map_bind, isQueryBoundP_map_iff]
       using h.2 p
 
-private theorem zkRealExp_embedNARG {T : Proof → Type}
-    (P : _root_.Reduction.NARGZKProver spec S W Proof) (V : NARG.Verifier spec S Proof T)
+private theorem zkRealExp_embedNARG {StmtOut : Proof → Type}
+    (P : _root_.Reduction.NARGZKProver spec StmtIn W Proof) (V : NARG.Verifier spec StmtIn Proof
+      StmtOut)
     (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output) :
     NARG.zkRealExp (embedNARG P V) (legacyNARGWorld sampleOracle base programmed).toStatefulOracle
       (fun _ w => w) adv =
@@ -99,7 +100,7 @@ private theorem zkRealExp_embedNARG {T : Proof → Type}
   simp [legacyNARGHandler]
 
 private theorem zkSimExp_embedNARG
-    (sim : _root_.Reduction.NARGZKSimulator spec S Proof Program)
+    (sim : _root_.Reduction.NARGZKSimulator spec StmtIn Proof Program)
     (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output) :
     NARG.zkSimExp (legacyNARGWorld sampleOracle base programmed) sim adv =
     _root_.Reduction.adaptiveNARGZKSimExp sampleOracle base programmed sim
@@ -116,18 +117,19 @@ variable {Index Realization StringType Patch : ℕ → ℕ → Type}
   (sample : ∀ l n, ProbComp (Realization l n))
   (oracleImpl : ∀ l n, Realization l n → QueryImpl (publicSpec l n) ProbComp)
   (programImpl : ∀ l n, Realization l n → Patch l n → QueryImpl (publicSpec l n) ProbComp)
-  (prover : ∀ l n, _root_.Reduction.NARGZKProver (publicSpec l n) S W (StringType l n))
-  (rel : Set (S × W)) (size : S → ℕ) (error : ℕ → ℕ → ℕ → ℝ≥0∞)
+  (prover : ∀ l n, _root_.Reduction.NARGZKProver (publicSpec l n) StmtIn W (StringType l n))
+  (rel : Set (StmtIn × W)) (size : StmtIn → ℕ) (error : ℕ → ℕ → ℕ → ℝ≥0∞)
 
 /-- At parameter `l` and size limit `n`, a supplied legacy simulator achieves the same error
 bound for the embedded NARG. The budget counts all public queries across both distinguisher
 stages. The chosen input pair must satisfy the legacy relation and size limit. -/
 theorem zeroKnowledgeWith_embedNARG
-    {sim : ∀ l n, _root_.Reduction.NARGZKSimulator (publicSpec l n) S (StringType l n) (Patch l n)}
+    {sim : ∀ l n, _root_.Reduction.NARGZKSimulator (publicSpec l n) StmtIn (StringType l n)
+      (Patch l n)}
     (h : _root_.Reduction.adaptiveNARGZeroKnowledgeWithSimulator publicSpec sample oracleImpl
       programImpl prover rel size sim error)
-    (l n budget : ℕ) {T : StringType l n → Type}
-    (V : NARG.Verifier (publicSpec l n) S (StringType l n) T) :
+    (l n budget : ℕ) {StmtOut : StringType l n → Type}
+    (V : NARG.Verifier (publicSpec l n) StmtIn (StringType l n) StmtOut) :
     NARG.zeroKnowledgeWith (embedNARG (prover l n) V)
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))
       (.ofRel (fun x w => (x, w) ∈ rel ∧ size x ≤ n)) (fun _ w => w)
@@ -142,8 +144,8 @@ the embedded NARG has one simulator that achieves the same error bound at every 
 budget. -/
 theorem zeroKnowledge_embedNARG
     (h : _root_.Reduction.adaptiveNARGZeroKnowledge publicSpec sample oracleImpl programImpl
-      prover rel size error) (l n : ℕ) {T : StringType l n → Type}
-    (V : NARG.Verifier (publicSpec l n) S (StringType l n) T) :
+      prover rel size error) (l n : ℕ) {StmtOut : StringType l n → Type}
+    (V : NARG.Verifier (publicSpec l n) StmtIn (StringType l n) StmtOut) :
     NARG.zeroKnowledge (embedNARG (prover l n) V)
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))
       (.ofRel (fun x w => (x, w) ∈ rel ∧ size x ≤ n)) (fun _ w => w)

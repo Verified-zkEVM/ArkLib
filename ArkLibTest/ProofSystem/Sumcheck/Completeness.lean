@@ -143,7 +143,7 @@ theorem run_honest_X :
         ((⟨chals 0, fun _ => chals 0⟩, fun _ => polyX), ()),
         some (⟨chals 0, fun _ => chals 0⟩, fun _ => polyX)⟩ : HonestOutcome F 1 1)) <$>
         drawChallenges 1 (fun c =>
-          liftM ((ambient + challengeSpec oracleSig (protocol F 1 1)).query (.inr c))) := by
+          liftM ((ambient + challengeSpec oracleRoles (protocol F 1 1)).query (.inr c))) := by
   rw [run_verifier_honestProver]
   refine congrArg (· <$> _) (funext fun chals => ?_)
   have hc : chals = fun _ => chals 0 := funext fun j => by rw [Subsingleton.elim j 0]

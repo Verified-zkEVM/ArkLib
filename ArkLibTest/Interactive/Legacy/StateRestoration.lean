@@ -41,10 +41,10 @@ private instance : ∀ i, SampleableType (srExample.Challenge i) := fun i => by
   exact inferInstanceAs (SampleableType Bool)
 
 private instance :
-    ∀ node, SampleableType (challengeSpec plainSig (saltedProtocol Unit srExample) node) :=
+    ∀ node, SampleableType (challengeSpec plainRoles (saltedProtocol Unit srExample) node) :=
   srChallengeSampleable Unit srExample
 
-private def challenge : ChallengeNode plainSig (saltedProtocol Unit srExample) :=
+private def challenge : ChallengeNode plainRoles (saltedProtocol Unit srExample) :=
   ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
 
 private abbrev ExampleSpec := unifSpec + ([]ₒ + keyedChallengeSpec Unit
@@ -75,7 +75,7 @@ example : (lowerSRProver prover).IsQueryBoundP
   apply lowerSRProver_bound
   simpa only [prover, isQueryBoundP_map_iff] using bounded
 
-private noncomputable instance : DecidableEq (ChallengeNode plainSig
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles
     (saltedProtocol Unit srExample)) := Classical.decEq _
 
 private def verifier : IP.Verifier Unit srExample :=
@@ -84,8 +84,8 @@ private def verifier : IP.Verifier Unit srExample :=
 private noncomputable abbrev legacyTable :=
   OracleReduction.sampleFiatShamirChallengeTable (Unit × Unit) srExample
 
-private theorem legacyUniform : HasUniformTableLaw legacyTable :=
-  hasUniformTableLaw_selectElem OracleReduction.sampleableTypeFSChallengeOracle
+private theorem legacyUniform : SamplesRandomFunction legacyTable :=
+  samplesRandomFunction_selectElem OracleReduction.sampleableTypeFSChallengeOracle
 
 private theorem legacySoundness : _root_.Verifier.StateRestoration.soundnessQueryBounded
     legacyTable IP.emptyImpl ∅ {true} verifier
@@ -111,8 +111,8 @@ private def extractor :
 private abbrev saltedTree := saltedProtocol Unit srExample
 
 private def decoder (_ : Unit) : Extractor.OutputDecoder
-    (l := plainSig) (s := Protocol.narg (Path saltedTree))
-    (Out := fun _ => Unit) (Wout := fun _ => Unit)
+    (roles := plainRoles) (protocol := Protocol.narg (Path saltedTree))
+    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
     ((legacyRel IP.acceptRelation).const _) where
   claim _ _ := some true
   witness _ _ _ := some ()
@@ -129,9 +129,9 @@ example (rel : Set (Unit × Unit)) (error : ℕ → ENNReal)
     NARG.Verifier.knowledgeSoundness (embedSaltedVerifier Unit verifier).fiatShamir
       (srEmptyWorld.prod (.cached _)) (srCounts Unit Unit srExample)
       (legacyRel rel) ((legacyRel IP.acceptRelation).const _) decoder error := by
-  apply (Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (s := saltedTree)
-    (output := (legacyRel IP.acceptRelation).const _) (Out := fun _ => Unit)
-    (Wout := fun _ => Unit) srEmptyWorld (embedSaltedVerifier Unit verifier)
+  apply (Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (protocol := saltedTree)
+    (outputRelation := (legacyRel IP.acceptRelation).const _) (ProverOut := fun _ => Unit)
+    (WitOut := fun _ => Unit) srEmptyWorld (embedSaltedVerifier Unit verifier)
     (srCounts Unit Unit srExample) (legacyRel rel) decoder error).mpr
   exact srKnowledgeSoundness_uniform_of_legacy legacyTable legacyUniform verifier rel error h
 
@@ -197,10 +197,10 @@ private instance : ∀ i, SampleableType (natResponseSpec.Challenge i) := fun i 
   exact inferInstanceAs (SampleableType Bool)
 
 private instance :
-    ∀ node, SampleableType (challengeSpec plainSig (saltedProtocol Unit natResponseSpec) node) :=
+    ∀ node, SampleableType (challengeSpec plainRoles (saltedProtocol Unit natResponseSpec) node) :=
   srChallengeSampleable Unit natResponseSpec
 
-private noncomputable instance : DecidableEq (ChallengeNode plainSig
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles
     (saltedProtocol Unit natResponseSpec)) := Classical.decEq _
 
 private abbrev NatLegacySpec := srVerifierMessageOracle (Unit × Unit) natResponseSpec
@@ -259,7 +259,7 @@ private theorem natLegacySoundness : _root_.Verifier.StateRestoration.soundnessQ
 example : (embedSaltedVerifier Unit natVerifier).srSoundness srEmptyWorld
     (srCounts Unit Unit natResponseSpec) (legacyLang ∅) ((legacyLang {true}).const _) 1 0 :=
   srSoundness_of_legacy natInitializer
-    (hasUniformTableLaw_map natTableEquiv) natVerifier ∅ {true} 1 0
+    (samplesRandomFunction_map natTableEquiv) natVerifier ∅ {true} 1 0
     natLegacySoundness
 
 end Interactive.Legacy.Tests

@@ -18,10 +18,10 @@ uses the world slot. This file holds the tools the two proofs share.
 
 ## Main definitions
 
-* `prefixQueries l s₁ s₂`, `suffixQueries l s₁ s₂ p`: answer the queries of a standalone run of
-  the prefix `s₁`, or of the suffix `s₂ p`, through the query interface of the appended protocol.
-  Ambient queries pass through, and challenge queries go to the matching challenge node of the
-  appended protocol (`prefixDraw`, `suffixDraw`).
+* `prefixQueries roles protocol₁ protocol₂`, `suffixQueries roles protocol₁ protocol₂ path`: answer
+  the queries of a standalone run of the prefix `protocol₁`, or of the suffix `protocol₂ path`,
+  through the query interface of the appended protocol. Ambient queries pass through, and challenge
+  queries go to the matching challenge node of the appended protocol (`prefixDraw`, `suffixDraw`).
 
 ## Main statements
 
@@ -36,7 +36,8 @@ uses the world slot. This file holds the tools the two proofs share.
 
 ## Implementation notes
 
-The query routing is stated for any lens `l`, so `plainSig` and `oracleSig` protocols share it.
+The query routing is stated for any lens `roles`, so `plainRoles` and `oracleRoles` protocols share
+it.
 -/
 
 @[expose] public section
@@ -89,85 +90,97 @@ section routing
 
 variable {ι α : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
 
-/-- Answer the queries of a standalone run of the prefix `s₁` through the query interface of the
-appended protocol. -/
-def prefixQueries (l : PFunctor.Lens P rolePoly0) (s₁ : FreeM P Unit)
-    (s₂ : Path s₁ → FreeM P Unit) :
-    QueryImpl (ambient + challengeSpec l s₁)
-      (OracleComp (ambient + challengeSpec l (s₁.append s₂))) :=
-  (((QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictLeft) :
-    QueryImpl ambient (OracleComp (ambient + challengeSpec l (s₁.append s₂)))) +
-  QueryImpl.mk (prefixDraw (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
-    l s₁ s₂ ((QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight))
-
-/-- Answer the queries of a standalone run of the suffix `s₂ p` through the query interface of
+/-- Answer the queries of a standalone run of the prefix `protocol₁` through the query interface of
 the appended protocol. -/
-def suffixQueries (l : PFunctor.Lens P rolePoly0) (s₁ : FreeM P Unit)
-    (s₂ : Path s₁ → FreeM P Unit) (p : Path s₁) :
-    QueryImpl (ambient + challengeSpec l (s₂ p))
-      (OracleComp (ambient + challengeSpec l (s₁.append s₂))) :=
-  (((QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictLeft) :
-    QueryImpl ambient (OracleComp (ambient + challengeSpec l (s₁.append s₂)))) +
-  QueryImpl.mk (suffixDraw (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
-    l s₁ s₂ ((QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight) p)
+def prefixQueries (roles : PFunctor.Lens P rolePoly0) (protocol₁ : FreeM P Unit)
+    (protocol₂ : Path protocol₁ → FreeM P Unit) :
+    QueryImpl (ambient + challengeSpec roles protocol₁)
+      (OracleComp (ambient + challengeSpec roles (protocol₁.append protocol₂))) :=
+  (((QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append protocol₂))).restrictLeft) :
+    QueryImpl ambient (OracleComp (ambient + challengeSpec roles (protocol₁.append protocol₂)))) +
+  QueryImpl.mk (prefixDraw (m := OracleComp (ambient + challengeSpec roles (protocol₁.append
+    protocol₂)))
+    roles protocol₁ protocol₂ ((QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append
+      protocol₂))).restrictRight))
 
-variable {l : PFunctor.Lens P rolePoly0} {s₁ : FreeM P Unit} {s₂ : Path s₁ → FreeM P Unit}
+/-- Answer the queries of a standalone run of the suffix `protocol₂ path` through the query
+interface of the appended protocol. -/
+def suffixQueries (roles : PFunctor.Lens P rolePoly0) (protocol₁ : FreeM P Unit)
+    (protocol₂ : Path protocol₁ → FreeM P Unit) (path : Path protocol₁) :
+    QueryImpl (ambient + challengeSpec roles (protocol₂ path))
+      (OracleComp (ambient + challengeSpec roles (protocol₁.append protocol₂))) :=
+  (((QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append protocol₂))).restrictLeft) :
+    QueryImpl ambient (OracleComp (ambient + challengeSpec roles (protocol₁.append protocol₂)))) +
+  QueryImpl.mk (suffixDraw (m := OracleComp (ambient + challengeSpec roles (protocol₁.append
+    protocol₂)))
+    roles protocol₁ protocol₂ ((QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append
+      protocol₂))).restrictRight) path)
+
+variable {roles : PFunctor.Lens P rolePoly0} {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁
+    → FreeM P Unit}
 
 /-- Under `world` and the stateless challenge handler `ch`, answering a query through
 `prefixQueries` equals answering it under `world` and the restricted handler
-`prefixDraw l s₁ s₂ ch`. -/
+`prefixDraw roles protocol₁ protocol₂ ch`. -/
 theorem simulateQ_prefixQueries (world : StatefulOracle unifSpec ambient)
-    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
-    (t : (ambient + challengeSpec l s₁).Domain) :
-    simulateQ (world.prod (.ofStateless ch)).impl (prefixQueries l s₁ s₂ t) =
-      (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).impl t := by
+    (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
+    (t : (ambient + challengeSpec roles protocol₁).Domain) :
+    simulateQ (world.prod (.ofStateless ch)).impl (prefixQueries roles protocol₁ protocol₂ t) =
+      (world.prod (.ofStateless ⟨prefixDraw roles protocol₁ protocol₂ ch⟩)).impl t := by
   rcases t with q | c
   · simp only [prefixQueries, QueryImpl.add_apply_inl,
       QueryImpl.restrictLeft, QueryImpl.id'_apply, simulateQ_spec_query]
     rfl
   · simp only [prefixQueries, QueryImpl.add_apply_inr]
-    refine (prefixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+    refine (prefixDraw_comp roles (m := OracleComp (ambient + challengeSpec roles (protocol₁.append
+      protocol₂)))
       (m' := StateT (world.State × PUnit) ProbComp)
-      (fun x => simulateQ (world.prod (.ofStateless ch)).impl x) s₁ s₂
-      (fun q => (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight q)
+      (fun x => simulateQ (world.prod (.ofStateless ch)).impl x) protocol₁ protocol₂
+      (fun q => (QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append
+        protocol₂))).restrictRight q)
       c).symm.trans ?_
     simp only [QueryImpl.restrictRight, QueryImpl.id'_apply, simulateQ_spec_query]
-    exact prefixDraw_comp l (m := ProbComp) (m' := StateT (world.State × PUnit) ProbComp)
+    exact prefixDraw_comp roles (m := ProbComp) (m' := StateT (world.State × PUnit) ProbComp)
       (fun x => StateT.mk fun (s, u) =>
-        Prod.map id (s, ·) <$> (liftM x : StateT PUnit ProbComp _).run u) s₁ s₂ ch c
+        Prod.map id (s, ·) <$> (liftM x : StateT PUnit ProbComp _).run u) protocol₁ protocol₂ ch c
 
 /-- Under `world` and the stateless challenge handler `ch`, answering a query through
 `suffixQueries` equals answering it under `world` and the restricted handler
-`suffixDraw l s₁ s₂ ch p`. -/
+`suffixDraw roles protocol₁ protocol₂ ch path`. -/
 theorem simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
-    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
-    (t : (ambient + challengeSpec l (s₂ p)).Domain) :
-    simulateQ (world.prod (.ofStateless ch)).impl (suffixQueries l s₁ s₂ p t) =
-      (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).impl t := by
+    (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
+      (path : Path protocol₁)
+    (t : (ambient + challengeSpec roles (protocol₂ path)).Domain) :
+    simulateQ (world.prod (.ofStateless ch)).impl (suffixQueries roles protocol₁ protocol₂ path t) =
+      (world.prod (.ofStateless ⟨suffixDraw roles protocol₁ protocol₂ ch path⟩)).impl t := by
   rcases t with q | c
   · simp only [suffixQueries, QueryImpl.add_apply_inl,
       QueryImpl.restrictLeft, QueryImpl.id'_apply, simulateQ_spec_query]
     rfl
   · simp only [suffixQueries, QueryImpl.add_apply_inr]
-    refine (suffixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+    refine (suffixDraw_comp roles (m := OracleComp (ambient + challengeSpec roles (protocol₁.append
+      protocol₂)))
       (m' := StateT (world.State × PUnit) ProbComp)
-      (fun x => simulateQ (world.prod (.ofStateless ch)).impl x) s₁ s₂
-      (fun q => (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight q)
-      p c).symm.trans ?_
+      (fun x => simulateQ (world.prod (.ofStateless ch)).impl x) protocol₁ protocol₂
+      (fun q => (QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append
+        protocol₂))).restrictRight q)
+      path c).symm.trans ?_
     simp only [QueryImpl.restrictRight, QueryImpl.id'_apply, simulateQ_spec_query]
-    exact suffixDraw_comp l (m := ProbComp) (m' := StateT (world.State × PUnit) ProbComp)
+    exact suffixDraw_comp roles (m := ProbComp) (m' := StateT (world.State × PUnit) ProbComp)
       (fun x => StateT.mk fun (s, u) =>
-        Prod.map id (s, ·) <$> (liftM x : StateT PUnit ProbComp _).run u) s₁ s₂ ch p c
+        Prod.map id (s, ·) <$> (liftM x : StateT PUnit ProbComp _).run u) protocol₁ protocol₂ ch
+          path c
 
 /-- Running a prefix program through `prefixQueries` under `world` and the challenge handler
 `ch` equals running it directly under `world` and the restricted handler
-`prefixDraw l s₁ s₂ ch`. Both runs use the same private coin handler. -/
+`prefixDraw roles protocol₁ protocol₂ ch`. Both runs use the same private coin handler. -/
 theorem simulateQ_simulateQ_prefixQueries (world : StatefulOracle unifSpec ambient)
-    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp)
-    (program : OracleComp (unifSpec + (ambient + challengeSpec l s₁)) α) :
+    (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
+    (program : OracleComp (unifSpec + (ambient + challengeSpec roles protocol₁)) α) :
     simulateQ (world.prod (.ofStateless ch)).withImports.impl
-        (simulateQ (prefixQueries l s₁ s₂).routeWithCoins program) =
-      simulateQ (world.prod (.ofStateless ⟨prefixDraw l s₁ s₂ ch⟩)).withImports.impl program := by
+        (simulateQ (prefixQueries roles protocol₁ protocol₂).routeWithCoins program) =
+      simulateQ (world.prod (.ofStateless ⟨prefixDraw roles protocol₁ protocol₂
+        ch⟩)).withImports.impl program := by
   apply QueryImpl.simulateQ_simulateQ_eq_of_apply
   rintro (q | q)
   · exact simulateQ_spec_query (world.prod (.ofStateless ch)).withImports.impl (.inl q)
@@ -176,18 +189,20 @@ theorem simulateQ_simulateQ_prefixQueries (world : StatefulOracle unifSpec ambie
 
 /-- Running a suffix program through `suffixQueries` under `world` and the challenge handler
 `ch` equals running it directly under `world` and the restricted handler
-`suffixDraw l s₁ s₂ ch p`. Both runs use the same private coin handler. -/
+`suffixDraw roles protocol₁ protocol₂ ch path`. Both runs use the same private coin handler. -/
 theorem simulateQ_simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
-    (ch : QueryImpl (challengeSpec l (s₁.append s₂)) ProbComp) (p : Path s₁)
-    (program : OracleComp (unifSpec + (ambient + challengeSpec l (s₂ p))) α) :
+    (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
+      (path : Path protocol₁)
+    (program : OracleComp (unifSpec + (ambient + challengeSpec roles (protocol₂ path))) α) :
     simulateQ (world.prod (.ofStateless ch)).withImports.impl
-        (simulateQ (suffixQueries l s₁ s₂ p).routeWithCoins program) =
-      simulateQ (world.prod (.ofStateless ⟨suffixDraw l s₁ s₂ ch p⟩)).withImports.impl program := by
+        (simulateQ (suffixQueries roles protocol₁ protocol₂ path).routeWithCoins program) =
+      simulateQ (world.prod (.ofStateless ⟨suffixDraw roles protocol₁ protocol₂ ch
+        path⟩)).withImports.impl program := by
   apply QueryImpl.simulateQ_simulateQ_eq_of_apply
   rintro (q | q)
   · exact simulateQ_spec_query (world.prod (.ofStateless ch)).withImports.impl (.inl q)
   · exact (QueryImpl.simulateQ_add_liftComp_right _ _ _).trans
-      (simulateQ_suffixQueries world ch p q)
+      (simulateQ_suffixQueries world ch path q)
 
 /-- Route private coins and world queries unchanged and use `draw` for each stage challenge. -/
 def stageQueries {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
@@ -225,26 +240,33 @@ theorem stageQueries_verifier {κ ν : Type} {ch : OracleSpec κ} {full : Oracle
 /-- Routing a prefix stage with the appended protocol's challenge queries gives `prefixQueries`
 extended to preserve private coin queries. -/
 theorem stageQueries_prefixDraw :
-    stageQueries (ambient := ambient) ⟨prefixDraw l s₁ s₂ QueryImpl.challengeWithCoins⟩ =
-      (prefixQueries l s₁ s₂).routeWithCoins := by
+    stageQueries (ambient := ambient) ⟨prefixDraw roles protocol₁ protocol₂
+      QueryImpl.challengeWithCoins⟩ =
+      (prefixQueries roles protocol₁ protocol₂).routeWithCoins := by
   ext (coin | q | c)
   · rfl
   · rfl
-  · exact prefixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
-      (fun x => liftComp x (unifSpec + (ambient + challengeSpec l (s₁.append s₂)))) s₁ s₂
-      (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight c
+  · exact prefixDraw_comp roles (m := OracleComp (ambient + challengeSpec roles (protocol₁.append
+    protocol₂)))
+      (fun x => liftComp x (unifSpec + (ambient + challengeSpec roles (protocol₁.append
+        protocol₂)))) protocol₁ protocol₂
+      (QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append protocol₂))).restrictRight c
 
-/-- At prefix path `p`, routing a suffix stage with the appended protocol's challenge queries
+/-- At prefix path `path`, routing a suffix stage with the appended protocol's challenge queries
 gives `suffixQueries` extended to preserve private coin queries. -/
-theorem stageQueries_suffixDraw (p : Path s₁) :
-    stageQueries (ambient := ambient) ⟨suffixDraw l s₁ s₂ QueryImpl.challengeWithCoins p⟩ =
-      (suffixQueries l s₁ s₂ p).routeWithCoins := by
+theorem stageQueries_suffixDraw (path : Path protocol₁) :
+    stageQueries (ambient := ambient) ⟨suffixDraw roles protocol₁ protocol₂
+      QueryImpl.challengeWithCoins path⟩ =
+      (suffixQueries roles protocol₁ protocol₂ path).routeWithCoins := by
   ext (coin | q | c)
   · rfl
   · rfl
-  · exact suffixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
-      (fun x => liftComp x (unifSpec + (ambient + challengeSpec l (s₁.append s₂)))) s₁ s₂
-      (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight p c
+  · exact suffixDraw_comp roles (m := OracleComp (ambient + challengeSpec roles (protocol₁.append
+    protocol₂)))
+      (fun x => liftComp x (unifSpec + (ambient + challengeSpec roles (protocol₁.append
+        protocol₂)))) protocol₁ protocol₂
+      (QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append protocol₂))).restrictRight
+        path c
 
 /-- Sending ambient queries to the left summand is `liftComp`. This is `liftComp_def` with the
 lift written as a query to the left summand, the form that unfolding `prefixQueries` and

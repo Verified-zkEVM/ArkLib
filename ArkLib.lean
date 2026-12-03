@@ -862,7 +862,7 @@ public import ArkLib.Interactive.Oracle.Message
 public import ArkLib.Interactive.Oracle.Protocol
 public import ArkLib.Interactive.Oracle.Prover
 public import ArkLib.Interactive.Oracle.QueriesByMove
-public import ArkLib.Interactive.Oracle.QueriesByMoveLaws
+public import ArkLib.Interactive.Oracle.QueriesByMoveLemmas
 public import ArkLib.Interactive.Oracle.Reassociation
 public import ArkLib.Interactive.Oracle.Reduction
 public import ArkLib.Interactive.Oracle.Routing

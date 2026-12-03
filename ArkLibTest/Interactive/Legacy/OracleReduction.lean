@@ -61,7 +61,7 @@ def sumVerifier : _root_.OracleVerifier []ₒ Unit InStmt Unit OutSum msgChal wh
     simulateOutputQuery_eq _ _ _ _ := rfl }
 
 /-- A run: message `4`, challenge `9`. -/
-def msgChalRun : Transcript oracleSig (oracleProtocol msgChal) := ⟨(4 : Nat), ⟨(9 : Nat), ⟨⟩⟩⟩
+def msgChalRun : Transcript oracleRoles (oracleProtocol msgChal) := ⟨(4 : Nat), ⟨(9 : Nat), ⟨⟩⟩⟩
 
 /-- The shape path of the run. -/
 abbrev msgChalPath : Path (oracleProtocol msgChal) :=
@@ -106,18 +106,19 @@ example (stmt : Unit) (view : View (oracleProtocol msgChal) msgChalPath) :
 `simulateOutputQuery` does under `simOracle2`. -/
 example {ι F A : Type} [Fintype ι] [Field F] [AddCommGroup A] [Module F A]
     (challenges : (ToyProblem.SimplifiedIOR.pSpec (F := F)).Challenges)
-    (p : Path (oracleProtocol (ToyProblem.SimplifiedIOR.pSpec (F := F))))
+    (path : Path (oracleProtocol (ToyProblem.SimplifiedIOR.pSpec (F := F))))
     (r : (pathBundle (family (ToyProblem.Spec.OracleStatement ι A))
-      (oracleProtocol (ToyProblem.SimplifiedIOR.pSpec (F := F))) p).Data)
+      (oracleProtocol (ToyProblem.SimplifiedIOR.pSpec (F := F))) path).Data)
     (q : [ToyProblem.SimplifiedIOR.OutputOracleStatement ι A]ₒ.Domain) :
     (pure (simulateQ
-        ((pathBundle (family (ToyProblem.Spec.OracleStatement ι A)) _ p).answer r)
-        ((OracleMap.ofLegacySimulation ToyProblem.SimplifiedIOR.outputSimulation challenges p).impl
+        ((pathBundle (family (ToyProblem.Spec.OracleStatement ι A)) _ path).answer r)
+        ((OracleMap.ofLegacySimulation ToyProblem.SimplifiedIOR.outputSimulation challenges
+          path).impl
           q)) : OracleComp []ₒ _) =
       simulateQ (OracleInterface.simOracle2 (T₁ := ToyProblem.Spec.OracleStatement ι A)
-        (T₂ := (ToyProblem.SimplifiedIOR.pSpec (F := F)).Message) []ₒ r.1 (pathMessages p r.2))
+        (T₂ := (ToyProblem.SimplifiedIOR.pSpec (F := F)).Message) []ₒ r.1 (pathMessages path r.2))
         (ToyProblem.SimplifiedIOR.outputSimulation.simulateOutputQuery challenges q) :=
-  simulateQ_ofLegacySimulation_impl _ challenges p r q
+  simulateQ_ofLegacySimulation_impl _ challenges path r q
 
 /-- The embedded verifier's output map is the one built from its output semantics. -/
 example (challenges : msgChal.Challenges) :

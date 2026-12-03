@@ -28,19 +28,19 @@ abbrev service : OracleSpec Unit := Unit →ₒ Bool
 abbrev world : OracleSpec (Unit ⊕ Nat) := service + (Nat →ₒ Nat)
 
 /-- The prover sends a uniform private Boolean and returns unit. -/
-def prover : Prover plainSig (unifSpec + world) tree (fun _ => Unit) := do
+def prover : Prover plainRoles (unifSpec + world) tree (fun _ => Unit) := do
   let b ← samplePrivateUniform Bool
   pure ⟨b, pure ()⟩
 
 /-- The verifier accepts when the service is enabled and the prover sends true. -/
 def verifier : Verifier service tree Unit (fun _ => Unit) where
-  decide _ p _ := do
+  decide _ path _ := do
     let enabled ← liftM (service.query ())
-    guard (enabled && p.1)
+    guard (enabled && path.1)
     pure ()
 
 /-- The stateless world enables the service and echoes natural-number queries. -/
-def oracle : StatefulOracle unifSpec (world + challengeSpec plainSig tree) :=
+def oracle : StatefulOracle unifSpec (world + challengeSpec plainRoles tree) :=
   .ofStateless ⟨fun
     | .inl (.inl _) => pure true
     | .inl (.inr n) => pure n
@@ -49,14 +49,15 @@ def oracle : StatefulOracle unifSpec (world + challengeSpec plainSig tree) :=
 /-- The verifier accepts exactly when the prover sends heads. -/
 private theorem accept_half : Pr{let obs ← oracle.experiment (verifier.runWithCoins () prover)}[
     obs.2.2.isSome] = 1 / 2 := by
-  have law : (fun obs => obs.2.2.isSome) <$> oracle.experiment (verifier.runWithCoins () prover) =
+  have map_isSome_eq : (fun obs => obs.2.2.isSome) <$> oracle.experiment (verifier.runWithCoins ()
+    prover) =
       ($ᵗ Bool : ProbComp Bool) := by
     apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Bool) 1)
     funext answer
     change Fin 2 at answer
     fin_cases answer <;> rfl
   suffices Pr{let b ← ($ᵗ Bool : ProbComp Bool)}[b = true] = 1 / 2 by
-    rwa [← law, prEvent_map] at this
+    rwa [← map_isSome_eq, prEvent_map] at this
   rw [prEvent_eq_evalDist_of_discrete]
   change 𝒟[($ᵗ Bool : ProbComp Bool)] {true} = 1 / 2
   rw [SampleableType.evalDist_uniformSample_singleton, one_div]
@@ -64,15 +65,15 @@ private theorem accept_half : Pr{let obs ← oracle.experiment (verifier.runWith
 
 section
 
-local instance : MeasurableSpace (Outcome plainSig tree (fun _ => Unit) (fun _ => Unit)) := ⊤
+local instance : MeasurableSpace (Outcome plainRoles tree (fun _ => Unit) (fun _ => Unit)) := ⊤
 
-/-- The tagged outcome law gives acceptance probability one half when the verifier uses the
-left inclusion of the Boolean service into the world. -/
+/-- The tagged outcome distribution gives acceptance probability one half when the verifier uses
+the left inclusion of the Boolean service into the world. -/
 example : (verifier.classicalModel oracle (inferInstance : service ⊂ₒ world)).outcome ⟨(), prover⟩
     {z | z.2.2.2.isSome} = 1 / 2 := by
   simp only [Verifier.classicalModel, AdversaryModel.ofFamily]
   refine (Measure.map_apply measurable_prodMk_left ?_).trans ?_
-  · exact measurable_snd (t := {obs : Outcome plainSig tree (fun _ => Unit) (fun _ => Unit) |
+  · exact measurable_snd (t := {obs : Outcome plainRoles tree (fun _ => Unit) (fun _ => Unit) |
       obs.2.2.isSome}) MeasurableSpace.measurableSet_top
   · exact (prEvent_eq_evalDist _ _ measurable_from_top).symm.trans accept_half
 

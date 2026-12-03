@@ -43,25 +43,26 @@ private def readCell (wit : Bool) : NARG.ZKDistinguisher cellSpec input Unit Boo
 private theorem readCell_bound (wit : Bool) : (readCell wit).HasQueryBound counts 1 := by
   simp [NARG.ZKDistinguisher.HasQueryBound, readCell, counts]
 
-private theorem realLaw (wit : Bool) :
+private theorem realExp_eq (wit : Bool) :
     NARG.zkRealExp reduction world.toStatefulOracle (fun _ w => w) (readCell wit) =
       pure (some wit) := by
   rfl
 
-private theorem simLaw (simulator : NARG.ZKSimulator world Unit Unit) :
+private theorem simExp_eq (simulator : NARG.ZKSimulator world Unit Unit) :
     NARG.zkSimExp world simulator (readCell true) =
       NARG.zkSimExp world simulator (readCell false) := by
   rfl
 
 /-- Every simulator has zero-knowledge error at least `1 / 2` at query budget one. The two
-distinguishers read their respective witnesses in the real game and have the same simulated law. -/
+distinguishers read their respective witnesses in the real game and have the same simulated
+distribution. -/
 example (simulator : NARG.ZKSimulator world Unit Unit) (ε : ℝ≥0∞)
     (h : NARG.zeroKnowledgeWith reduction world input (fun _ w => w) counts 1 simulator ε) :
     1 / 2 ≤ ε := by
   have hfalse := h Bool (readCell false) (readCell_bound false)
   have htrue := h Bool (readCell true) (readCell_bound true)
-  rw [realLaw] at hfalse
-  rw [realLaw, simLaw] at htrue
+  rw [realExp_eq] at hfalse
+  rw [realExp_eq, simExp_eq] at htrue
   let sim := NARG.zkSimExp world simulator (readCell false)
   have ht := discreteTVDist.triangle (pure (some false) : ProbComp _) sim (pure (some true))
   rw [discreteTVDist.comm sim (pure (some true)),

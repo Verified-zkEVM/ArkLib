@@ -27,14 +27,14 @@ example (msg₁ msg₂ : F⦃≤ 1⦄[X]) (c₁ c₂ : F) :
       Transcript.path (roundTranscript msg₂ c₂) := rfl
 
 /-- Any two runs, whatever their messages and challenge histories, have the same shape path. -/
-example (tr₁ tr₂ : Transcript oracleSig (protocol F 1 3)) :
+example (tr₁ tr₂ : Transcript oracleRoles (protocol F 1 3)) :
     tr₁.path =
       tr₂.path := by
   rw [project_eq_shape, project_eq_shape]
 
 /-- The challenge carrier at every round is the field, whatever was drawn before. -/
-example (k : ℕ) (draw : (c : ChallengeNode oracleSig (protocol F 1 (k + 1))) →
-    Id (challengeSpec oracleSig _ c)) :
+example (k : ℕ) (draw : (c : ChallengeNode oracleRoles (protocol F 1 (k + 1))) →
+    Id (challengeSpec oracleRoles _ c)) :
     (draw (headNode k) : F) = draw (headNode k) := rfl
 
 /-- The view of a transcript keeps the challenge and forgets the message. -/
@@ -57,9 +57,9 @@ example {d : ℕ} (D : Fin d ↪ F) (stmt : Spec.StatementRound F 0 0)
 /-- With zero rounds the honest run draws nothing. -/
 example {d : ℕ} (D : Fin d ↪ F) (stmt : Spec.StatementRound F 0 0)
     (oStmt : ∀ i, Spec.OracleStatement F 0 1 i)
-    (draw : (c : ChallengeNode oracleSig (protocol F 1 0)) → Id (challengeSpec oracleSig _ c)) :
+    (draw : (c : ChallengeNode oracleRoles (protocol F 1 0)) → Id (challengeSpec oracleRoles _ c)) :
     Interaction.TwoParty.Lens.run (protocol F 1 0) (honestProver D stmt oStmt)
-        (sampler oracleSig (protocol F 1 0) draw) =
+        (sampler oracleRoles (protocol F 1 0) draw) =
       (pure ⟨⟨⟩, finishState (initState stmt oStmt), ⟨⟩⟩ : Id _) :=
   run_honestProver D stmt oStmt draw
 
@@ -84,11 +84,11 @@ example {d : ℕ} (D : Fin d ↪ F) (n : ℕ) (stmt : Spec.StatementRound F (n +
 
 /-- One round records the honest message and the drawn challenge. -/
 example (msg : F⦃≤ 1⦄[X])
-    (draw : (c : ChallengeNode oracleSig (round F 1)) → Id (challengeSpec oracleSig _ c))
+    (draw : (c : ChallengeNode oracleRoles (round F 1)) → Id (challengeSpec oracleRoles _ c))
     (h : draw roundChallengeNode = (3 : F)) :
     Interaction.TwoParty.Lens.run (round F 1)
         (roundProver (Out := fun _ => F) msg fun chal => chal + 1)
-        (sampler oracleSig (round F 1) draw) =
+        (sampler oracleRoles (round F 1) draw) =
       (pure ⟨roundTranscript msg 3, (4 : F), ⟨⟩⟩ : Id _) := by
   rw [run_roundProver, h]
   rfl

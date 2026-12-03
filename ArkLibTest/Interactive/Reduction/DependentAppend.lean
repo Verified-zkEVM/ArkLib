@@ -35,24 +35,25 @@ abbrev composedTree : Protocol := prefixTree.append suffixTree
 
 /-- The prefix prover sends its witness bit and keeps it as statement, with no private witness. -/
 def prefixProver (bit : Bool) :
-    Prover plainSig (unifSpec + ambient) prefixTree (fun _ => Bool × Unit) :=
+    Prover plainRoles (unifSpec + ambient) prefixTree (fun _ => Bool × Unit) :=
   pure ⟨bit, pure (bit, ())⟩
 
 /-- The prefix verifier forwards the sent bit as its intermediate statement. -/
 def prefixVerifier : Verifier ambient prefixTree Unit (fun _ => Bool) where
-  decide _ p _ := pure p.1
+  decide _ path _ := pure path.1
 
 /-- The suffix prover emits a branch-specific message and claims the statement 0 or 2.
 
 The explicit dependent match is the canary: the two branches cannot be replaced by one constant
 continuation because their move types differ. -/
-def suffixProver : (p : Path prefixTree) →
-    Prover plainSig (unifSpec + ambient) (suffixTree p) (fun _ => Nat × Unit)
+def suffixProver : (path : Path prefixTree) →
+    Prover plainRoles (unifSpec + ambient) (suffixTree path) (fun _ => Nat × Unit)
   | ⟨false, ⟨⟩⟩ => pure ⟨false, pure (0, ())⟩
   | ⟨true, ⟨⟩⟩ => pure ⟨(2 : Fin 3), pure (2, ())⟩
 
 /-- The suffix verifier turns its branch-specific message into a natural-number statement. -/
-def suffixVerifier : (p : Path prefixTree) → Verifier ambient (suffixTree p) Bool (fun _ => Nat)
+def suffixVerifier : (path : Path prefixTree) → Verifier ambient (suffixTree path) Bool
+    (fun _ => Nat)
   | ⟨false, ⟨⟩⟩ => ⟨fun _ q _ => pure (if (show Bool from q.1) then 1 else 0)⟩
   | ⟨true, ⟨⟩⟩ => ⟨fun _ q _ => pure (show Fin 3 from q.1).val⟩
 
@@ -65,11 +66,11 @@ def composed :
 
 /-- Run the coin-free fixture in `Option`. Any private draw makes the run fail. -/
 def evaluate {α : Type}
-    (program : OracleComp (unifSpec + (ambient + challengeSpec plainSig composedTree)) α) :
+    (program : OracleComp (unifSpec + (ambient + challengeSpec plainRoles composedTree)) α) :
     Option α :=
   simulateQ ((⟨fun _ => none⟩ : QueryImpl unifSpec Option) + (⟨fun q => match q with
     | .inl q => q.elim
-    | .inr c => nomatch c⟩ : QueryImpl (ambient + challengeSpec plainSig composedTree) Option))
+    | .inr c => nomatch c⟩ : QueryImpl (ambient + challengeSpec plainRoles composedTree) Option))
     program
 
 /-- The path, the prover's statement and the verifier's verdict of one honest run. -/
@@ -106,7 +107,7 @@ even when the two statements disagree. -/
 
 /-- The prefix prover claims `true` with private witness 7. -/
 def disagreeingProver (bit : Bool) :
-    Prover plainSig (unifSpec + ambient) prefixTree (fun _ => Bool × Nat) :=
+    Prover plainRoles (unifSpec + ambient) prefixTree (fun _ => Bool × Nat) :=
   pure ⟨bit, pure (true, 7)⟩
 
 /-- The prefix verifier decides `false`, whatever is sent. -/
@@ -115,7 +116,7 @@ def disagreeingVerifier : Verifier ambient prefixTree Unit (fun _ => Bool) where
 
 /-- A terminal suffix exposing the statement and witness it actually received. -/
 def observingProver (mid : Bool × Nat) :
-    Prover plainSig (unifSpec + ambient) (.pure ⟨⟩) (fun _ => Bool × Nat) :=
+    Prover plainRoles (unifSpec + ambient) (.pure ⟨⟩) (fun _ => Bool × Nat) :=
   pure (mid.1, mid.2 + 1)
 
 /-- A terminal suffix decision that returns the statement it received. -/

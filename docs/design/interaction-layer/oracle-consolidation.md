@@ -140,7 +140,7 @@ The inventory shows a sharp split between the two layers of ArkLib:
   `OracleInterface` on `OraclePos.oracle`; `OracleVerifier.lean`, `Composition.lean`, and
   `StageChain.lean` carry 107 hits of `OracleFamily`, 85 of `OracleBundle`, and 94 of `OracleMap`.
 - **`ArkLib/Interactive/Oracle/` (8 files):** `BundleOps.lean` and `Cost.lean` use `OracleBundle`
-  only; `LoggedExecution.lean`, `QueriesByMove.lean`, `QueriesByMoveLaws.lean`,
+  only; `LoggedExecution.lean`, `QueriesByMove.lean`, `QueriesByMoveLemmas.lean`,
   `Reassociation.lean`, `Routing.lean`, and `SentOracles.lean` mix `OracleBundle` inputs with
   `OracleFamily` outputs and `oracleMessageFamily`.
 - **`ArkLib/Interactive/Security/` (10 files):** `Agreement.lean`, `Completeness.lean`,
@@ -823,7 +823,7 @@ land in the order 2, 3, 4, 5, then 1 as part of step 5.
      update `Composition.lean` (`splitOutputs`, `OutputCompatibility`, `append`), `StageChain.lean`
      (`comapInputs`, `mapOutputs`, `StageChain`), `Oracle/Routing.lean`,
      `Oracle/Reassociation.lean`, `Oracle/LoggedExecution.lean`, `Oracle/QueriesByMove.lean`,
-     `Oracle/QueriesByMoveLaws.lean`, all 10 `Interactive/Security/` files,
+     `Oracle/QueriesByMoveLemmas.lean`, all 10 `Interactive/Security/` files,
      `Interactive/Legacy/OracleReduction.lean` / `OracleExecution.lean` / `OracleKnowledge.lean`,
      `Sumcheck/`, and tests. Existing `OracleFamily` callers temporarily pass `(outputs p :
      OracleBundle)` via the still-present `CoeOut`.

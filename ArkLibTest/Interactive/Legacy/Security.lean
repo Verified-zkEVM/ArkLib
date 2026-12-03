@@ -35,7 +35,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 /-- A cheating prover written directly in the interaction layer: it sends `42`, answers the
 challenge `true` with `7`, and claims an unrelated output `true`. It is not the embedding of any
 honest legacy prover. -/
-def cheat : Interactive.Prover plainSig (unifSpec + []ₒ) (protocol twoWay) (fun _ => Bool) :=
+def cheat : Interactive.Prover plainRoles (unifSpec + []ₒ) (protocol twoWay) (fun _ => Bool) :=
   pure ⟨(42 : Nat), pure fun (b : Bool) => pure ⟨(bif b then 7 else 0 : Nat), pure true⟩⟩
 
 /-- The legacy prover translated from the cheating prover, after its outputs are replaced by
@@ -81,7 +81,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       world.init world.withImports.impl langIn langOut ε)
     (stmt : Nat) (hstmt : stmt ∉ langIn) :
     letI : MeasurableSpace
-      (Outcome plainSig (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
+      (Outcome plainRoles (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
     𝒟[(world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))).experiment
         ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
       {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε := by
@@ -96,7 +96,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (h : lastIfTrue.soundness world.init world.impl langIn langOut ε)
     (stmt : Nat) (hstmt : stmt ∉ langIn) :
     letI : MeasurableSpace
-      (Outcome plainSig (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
+      (Outcome plainRoles (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
     𝒟[(world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))).experiment
         ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
       {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε := by
@@ -150,7 +150,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 
 /-- A cheating prover with outputs: it sends `42`, answers the challenge `true` with `7`, and
 outputs the statement `0` with the witness `5`. -/
-def cheatK : Interactive.Prover plainSig (unifSpec + []ₒ) (protocol twoWay) (fun _ => Nat × Nat) :=
+def cheatK :
+    Interactive.Prover plainRoles (unifSpec + []ₒ) (protocol twoWay) (fun _ => Nat × Nat) :=
   pure ⟨(42 : Nat), pure fun (b : Bool) =>
     pure ⟨(bif b then 7 else 0 : Nat), pure ((0, 5) : Nat × Nat)⟩⟩
 
@@ -163,7 +164,7 @@ def firstMessage : _root_.Extractor.StraightlineWithCoins []ₒ Nat Nat Nat twoW
   fun _ _ tr _ _ => pure (show Nat from tr 0)
 
 def extractionOutputs
-    (z : Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat) ×
+    (z : Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat) ×
       Option Nat) :
     Option Nat × Option Nat :=
   (z.1.2.2, z.2)
@@ -194,9 +195,10 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       world.init world.withImports.impl relIn relOut (combinedExtractor firstMessage) ε)
     (stmt : Nat) :
     letI : MeasurableSpace
-      (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
+      (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
+    (classicalStraightLine (ProverOut := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier
+      lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessage) ⟨stmt, cheatK⟩
@@ -216,9 +218,10 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       firstMessageCoinFree ε)
     (stmt : Nat) :
     letI : MeasurableSpace
-      (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
+      (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
+    (classicalStraightLine (ProverOut := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier
+      lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩
@@ -232,7 +235,7 @@ def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
     (world : StatefulOracle unifSpec []ₒ) (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0) : Prop :=
   letI := samples
   letI : MeasurableSpace
-    (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
+    (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
   letI : MeasurableSpace Nat := ⊤
   let oracle := world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))
   (embedVerifier lastIfTrue).classicalKnowledgeSoundness oracle (legacyRel relIn)
@@ -253,7 +256,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
 
 /-- The full prefix after the first message `42`. -/
 def afterFirst :=
-  PartialTranscriptAt.snoc plainSig (Cursor.Spine.root (protocol twoWay)) PUnit.unit (42 : Nat)
+  PartialTranscriptAt.snoc plainRoles (Cursor.Spine.root (protocol twoWay)) PUnit.unit (42 : Nat)
 
 /-- After the first message `42`, the legacy prefix is at round `1` and records `42`. -/
 example : (legacyPrefix _ afterFirst).1 = 1 ∧

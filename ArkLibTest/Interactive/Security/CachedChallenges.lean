@@ -15,9 +15,9 @@ open Interactive.ImplicationsTests Interactive.SecurityTests
 
 namespace Interactive.CachedChallengeTests
 
-private abbrev coins := challengeSpec plainSig twoChallenges
+private abbrev coins := challengeSpec plainRoles twoChallenges
 
-private noncomputable local instance : DecidableEq (ChallengeNode plainSig twoChallenges) :=
+private noncomputable local instance : DecidableEq (ChallengeNode plainRoles twoChallenges) :=
   Classical.decEq _
 
 private local instance : ∀ q, SampleableType (coins q)
@@ -26,18 +26,18 @@ private local instance : ∀ q, SampleableType (coins q)
   | ⟨.inr ⟨_, .inr ⟨_, q⟩⟩, _⟩ => q.elim
 
 example (world : StatefulOracle unifSpec counter) (stmt : Bool)
-    (p : Prover plainSig (unifSpec + counter) twoChallenges (fun _ => Unit))
-    [MeasurableSpace (Outcome plainSig twoChallenges (fun _ => Unit) (fun _ => Nat))] :
+    (p : Prover plainRoles (unifSpec + counter) twoChallenges (fun _ => Unit))
+    [MeasurableSpace (Outcome plainRoles twoChallenges (fun _ => Unit) (fun _ => Nat))] :
     𝒟[(world.prod (.cached coins)).experiment (twoVerifier.runWithCoins stmt p)] =
       𝒟[(world.prod (.fresh coins)).experiment (twoVerifier.runWithCoins stmt p)] :=
-  twoVerifier.evalDist_experiment_cached_eq_fresh (Out := fun _ => Unit) world stmt p
+  twoVerifier.evalDist_experiment_cached_eq_fresh (ProverOut := fun _ => Unit) world stmt p
     (SubSpec.identity counter)
 
-private abbrev first : ChallengeNode plainSig twoChallenges := ⟨.inl (), rfl⟩
+private abbrev first : ChallengeNode plainRoles twoChallenges := ⟨.inl (), rfl⟩
 
-private abbrev second : ChallengeNode plainSig twoChallenges := ⟨.inr ⟨(), .inl ()⟩, rfl⟩
+private abbrev second : ChallengeNode plainRoles twoChallenges := ⟨.inr ⟨(), .inl ()⟩, rfl⟩
 
-private def transcript : Transcript plainSig twoChallenges := ⟨(1 : Fin 4), (3 : Fin 4), ()⟩
+private def transcript : Transcript plainRoles twoChallenges := ⟨(1 : Fin 4), (3 : Fin 4), ()⟩
 
 private noncomputable def table : coins.QueryCache :=
   ((∅ : coins.QueryCache).cacheQuery first (1 : Fin 4)).cacheQuery second (3 : Fin 4)
@@ -56,7 +56,7 @@ example :
 
 private def counterWorld : StatefulOracle unifSpec counter := ⟨Nat, pure 0, tick⟩
 
-private def observeBoth : Prover plainSig (unifSpec + counter) twoChallenges (fun _ => Unit) :=
+private def observeBoth : Prover plainRoles (unifSpec + counter) twoChallenges (fun _ => Unit) :=
   pure (fun _ => pure (fun _ => pure ()))
 
 /-- Run the two-challenge verifier from an empty cache. Replaying from its final cache

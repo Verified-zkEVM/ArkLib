@@ -15,9 +15,9 @@ open PFunctor FreeM OracleSpec OracleComp
 
 private abbrev echo : Protocol := .challenge Bool (.message Bool fun _ => .done)
 
-private def root : ChallengeNode plainSig echo := ⟨.inl ⟨⟩, rfl⟩
+private def root : ChallengeNode plainRoles echo := ⟨.inl ⟨⟩, rfl⟩
 
-private theorem eq_root (q : ChallengeNode plainSig echo) : q = root := by
+private theorem eq_root (q : ChallengeNode plainRoles echo) : q = root := by
   apply Subtype.ext
   obtain ⟨node, h⟩ := q
   rcases node with ⟨⟩ | ⟨⟨⟩, node⟩
@@ -26,17 +26,17 @@ private theorem eq_root (q : ChallengeNode plainSig echo) : q = root := by
     · contradiction
     · nomatch node
 
-private instance : DecidableEq (ChallengeNode plainSig echo) :=
+private instance : DecidableEq (ChallengeNode plainRoles echo) :=
   fun q q' => isTrue ((eq_root q).trans (eq_root q').symm)
 
-private instance (q : ChallengeNode plainSig echo) :
-    SampleableType (challengeSpec plainSig echo q) := by
+private instance (q : ChallengeNode plainRoles echo) :
+    SampleableType (challengeSpec plainRoles echo q) := by
   rw [eq_root q]
   exact (inferInstance : SampleableType Bool)
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
-private def prover : Prover plainSig (unifSpec + emptySpec) echo (fun _ => Bool) :=
+private def prover : Prover plainRoles (unifSpec + emptySpec) echo (fun _ => Bool) :=
   pure fun challenge => pure ⟨challenge, pure challenge⟩
 
 private def verifier : Readable.Verifier emptySpec echo Bool (fun _ => Bool) where
@@ -53,7 +53,7 @@ example :
     (Out := fun _ _ => Bool) world true prover
   exact agreement
 
-private def transcript : Transcript plainSig echo := ⟨true, true, ()⟩
+private def transcript : Transcript plainRoles echo := ⟨true, true, ()⟩
 
 private def cache : (keyedChallengeSpec Bool echo).QueryCache :=
   (∅ : (keyedChallengeSpec Bool echo).QueryCache).cacheQuery (true, root) true
@@ -69,10 +69,10 @@ example :
   obtain rfl := List.mem_singleton.mp h
   exact QueryCache.cacheQuery_self _ _ _
 
-private def payload (tr : Transcript plainSig echo) : Type :=
+private def payload (tr : Transcript plainRoles echo) : Type :=
   Fin (if (show Bool from tr.1) then 2 else 1)
 
-private def dependentProver : Prover plainSig (unifSpec + emptySpec) echo payload :=
+private def dependentProver : Prover plainRoles (unifSpec + emptySpec) echo payload :=
   pure fun challenge => pure ⟨challenge, pure ⟨0, by cases challenge <;> decide⟩⟩
 
 /-- State restoration and the cached interactive run preserve the same challenge-dependent
@@ -80,7 +80,7 @@ payload with its completed view. -/
 example :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
       (srGame verifier.toVerifier (SRProver.ofTranscriptProver true dependentProver)) =
-      (fun obs : Outcome plainSig echo payload (fun _ => Bool) =>
+      (fun obs : Outcome plainRoles echo payload (fun _ => Bool) =>
         ⟨true, obs.1, ⟨toPlainView echo obs.1, obs.2.1⟩, obs.2.2⟩) <$>
         (world.prod (.cached _)).experiment
           (verifier.toVerifier.runWithCoins true dependentProver) := by

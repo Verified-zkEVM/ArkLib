@@ -27,7 +27,7 @@ example : protocol (n := 0) !p[] = .pure ⟨⟩ := rfl
 example (tr : FullTranscript (n := 0) !p[]) : (transcriptEquiv !p[]).symm tr = ⟨⟩ := rfl
 
 /-- A runtime path through the mixed tree. -/
-def mixedPath : Transcript plainSig (protocol mixed) :=
+def mixedPath : Transcript plainRoles (protocol mixed) :=
   ⟨(3 : Nat), ⟨true, ⟨false, ⟨(7 : Nat), ⟨(), ⟨⟩⟩⟩⟩⟩⟩
 
 example : decode mixed mixedPath 0 = (3 : Nat) := rfl
@@ -41,12 +41,12 @@ example : (transcriptEquiv mixed).symm (decode mixed mixedPath) = mixedPath := r
 
 /-- Challenge values are recorded in the transcript without changing the shape path. -/
 example : mixedPath.path =
-    Transcript.path (l := plainSig) (s := (protocol mixed))
+    Transcript.path (roles := plainRoles) (s := (protocol mixed))
       ⟨(3 : Nat), ⟨true, ⟨true, ⟨(0 : Nat), ⟨(), ⟨⟩⟩⟩⟩⟩⟩ := rfl
 
 /-- Only challenge rounds are receiver nodes. -/
-example : owner plainSig (plainRound mixed 1) = .sender := rfl
-example : owner plainSig (plainRound mixed 2) = .receiver := rfl
+example : owner plainRoles (plainRound mixed 1) = .sender := rfl
+example : owner plainRoles (plainRound mixed 2) = .receiver := rfl
 
 /-- A legacy message oracle interface for the oracle tree. -/
 instance mixedOracles : ∀ i, OracleInterface (mixed.Message i) := fun _ =>

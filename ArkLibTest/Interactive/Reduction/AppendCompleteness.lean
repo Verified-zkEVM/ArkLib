@@ -52,7 +52,7 @@ abbrev zeroSuffix : Path zero → Protocol := fun _ => zero
 
 /-- The prover output of the first stage: an intermediate statement `t` and a witness for it,
 whose type depends on `t`. -/
-abbrev Handover : Transcript plainSig zero → Type := fun _ => (t : ℕ) × Fin (t + 1)
+abbrev Handover : Transcript plainRoles zero → Type := fun _ => (t : ℕ) × Fin (t + 1)
 
 /-- Accept a multiple of 4 and output its half. -/
 def quarterVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
@@ -84,14 +84,15 @@ def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 
 /-- Read the witness handed over by the first stage, at the accepted statement. On an honest
 outcome the two statements agree and the reader returns the handed-over witness. -/
-def readMiddle (obs : Outcome plainSig zero Handover (fun _ => ℕ)) (t : ℕ) (_ : obs.2.2 = some t) :
+def readMiddle (obs : Outcome plainRoles zero Handover (fun _ => ℕ))
+    (t : ℕ) (_ : obs.2.2 = some t) :
     Option (Fin (t + 1)) :=
   if h : obs.2.1.1 = t then some (h ▸ obs.2.1.2) else none
 
 theorem quarterReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 4 * i.val = n) :
     quarterReduction.runOutcome n i =
       (pure ⟨⟨⟩, ⟨2 * i.val, ⟨i.val, by omega⟩⟩, some (2 * i.val)⟩ :
-        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   have hmod : n % 4 = 0 := by omega
   have hhalf : n / 2 = 2 * i.val := by omega
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
@@ -106,7 +107,7 @@ theorem quarterReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 4 * i.val =
 theorem halfReduction_runOutcome (t : ℕ) (j : Fin (t + 1)) (h : 2 * j.val = t) :
     halfReduction.runOutcome t j =
       (pure ⟨⟨⟩, t, some t⟩ :
-        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   have heven : t % 2 = 0 := by omega
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
     TwoParty.Lens.run, Prover.simulate,
@@ -120,10 +121,10 @@ theorem halfReduction_runOutcome (t : ℕ) (j : Fin (t + 1)) (h : 2 * j.val = t)
 /-- The first stage is perfectly complete from `quarterInput` to `halfInput`, for every start
 state and every challenge sampler. -/
 theorem quarterReduction_completeness
-    (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zero)) :
+    (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero)) :
     quarterReduction.completeness oracle quarterInput (halfInput.const (Path zero))
       (fun _ o => some o.1) readMiddle (fun _ i => i) 0 := by
-  let : MeasurableSpace (Outcome plainSig zero Handover (fun _ => ℕ)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles zero Handover (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 4 * i.val = n) => ?_⟩
   change 1 - 0 ≤ 𝒟[oracle.experiment (quarterReduction.runOutcome n i)] _
   rw [quarterReduction_runOutcome n i h]
@@ -139,10 +140,10 @@ theorem quarterReduction_completeness
 /-- The second stage is perfectly complete from `halfInput` to `anyOutput`, for every start state
 and every challenge sampler. -/
 theorem halfReduction_completeness
-    (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zero)) :
+    (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero)) :
     halfReduction.completeness oracle halfInput (anyOutput.const (Path zero))
       (fun _ o => some o) (fun _ _ _ => some ()) (fun _ j => j) 0 := by
-  let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun t j (h : 2 * j.val = t) => ?_⟩
   change 1 - 0 ≤ 𝒟[oracle.experiment (halfReduction.runOutcome t j)] _
   rw [halfReduction_runOutcome t j h]
@@ -155,27 +156,27 @@ theorem halfReduction_completeness
     exact ⟨t, rfl, rfl, (), rfl, trivial⟩
 
 /-- The first stage decides without ambient queries. -/
-theorem quarterVerifier_decide_pure (n : ℕ) (p : Path zero) (v : PlainView zero p) :
-    ∃ r, (quarterVerifier.decide n p v).run = pure r := by
+theorem quarterVerifier_decide_pure (n : ℕ) (path : Path zero) (v : PlainView zero path) :
+    ∃ r, (quarterVerifier.decide n path v).run = pure r := by
   refine ⟨if n % 4 = 0 then some (n / 2) else none, ?_⟩
   change (if n % 4 = 0 then pure (n / 2) else failure : OptionT (OracleComp emptySpec) ℕ).run = _
   split <;> rfl
 
 /-- On an honest prefix outcome, reading the middle witness returns the handed-over one. -/
-theorem readMiddle_glue (tr : Transcript plainSig zero) (t : ℕ) (w : Fin (t + 1)) :
+theorem readMiddle_glue (tr : Transcript plainRoles zero) (t : ℕ) (w : Fin (t + 1)) :
     readMiddle ⟨tr, ⟨t, w⟩, some t⟩ t rfl = some w := by
   simp [readMiddle]
 
 /-- Perfect completeness of the appended reduction, from the completeness of its two stages. -/
 theorem composed_completeness (challenges :
-    QueryImpl (challengeSpec plainSig (zero.append zeroSuffix)) ProbComp) :
+    QueryImpl (challengeSpec plainRoles (zero.append zeroSuffix)) ProbComp) :
     composed.completeness ((StatefulOracle.mk _ (pure ()) impl).prod (.ofStateless challenges))
       quarterInput
       (splitRelation fun _ => anyOutput.const (Path zero))
       (splitReadStatement fun _ _ o => some o) (splitReadWitness _ fun _ _ _ _ => some ())
       (fun _ i => i) 0 := by
-  have h := Reduction.append_completeness_of_pure (s₁ := zero) (s₂ := zeroSuffix)
-    (W := quarterInput.Witness) (T := fun _ => ℕ) (W₂ := fun _ t => Fin (t + 1))
+  have h := Reduction.append_completeness_of_pure (protocol₁ := zero) (protocol₂ := zeroSuffix)
+    (WitIn := quarterInput.Witness) (StmtOut := fun _ => ℕ) (W₂ := fun _ t => Fin (t + 1))
     (U := fun _ _ => ℕ) (Out := fun _ _ => ℕ) (ε₁ := 0) (ε₂ := 0) quarterReduction
       (fun _ => halfReduction) ⟨_, pure (), impl⟩ challenges quarterInput
       (halfInput.const (Path zero)) (fun _ => anyOutput.const (Path zero)) readMiddle

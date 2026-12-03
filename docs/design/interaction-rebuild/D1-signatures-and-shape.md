@@ -23,14 +23,14 @@ inductive PlainPos : Type (u+1)
 def PlainPoly : PFunctor.{u+1, u} :=
   ⟨PlainPos, fun | .message X => X | .challenge _ => PUnit⟩
 
-def plainSig : Lens PlainPoly rolePoly.{u} where
+def plainRoles : Lens PlainPoly rolePoly.{u} where
   toFunA | .message X => (.sender, X) | .challenge C => (.receiver, C)
   toFunB | .message _ => id           | .challenge _ => fun _ => ⟨⟩
 
 inductive OraclePos : Type (u+1)
   | message (X : Type u) | challenge (C : Type u) | oracle (X : Type u) -- interface: see open point
 
-def oracleSig : Lens OraclePoly rolePoly.{u}   -- as above; `oracle X ↦ (.sender, X)`, branch `PUnit`
+def oracleRoles : Lens OraclePoly rolePoly.{u}   -- as above; `oracle X ↦ (.sender, X)`, branch `PUnit`
 ```
 
 The *shape restriction* follows from the branch types. A challenge or an oracle payload has a
@@ -43,7 +43,7 @@ The *shape restriction* follows from the branch types. A challenge or an oracle 
 -- Two full transcripts that differ only in challenges and oracle payloads have the same shape
 -- path, and therefore the same suffix tree.
 theorem path_eq_of_publicMessages_eq
-    (tr tr' : Transcript plainSig s) (h : publicMessages tr = publicMessages tr') :
+    (tr tr' : Transcript plainRoles s) (h : publicMessages tr = publicMessages tr') :
     tr.path = tr'.path
 ```
 

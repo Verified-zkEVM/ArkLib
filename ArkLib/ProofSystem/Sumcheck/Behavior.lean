@@ -89,8 +89,8 @@ data retained, without assuming that those answers have a polynomial realization
 theorem behaviorIntervalVerifier_run (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (evaluate : (Fin n → R) → R)
-    {Out : Transcript oracleSig (protocol R deg count) → Type}
-    (prover : Prover oracleSig ambient (protocol R deg count) Out) :
+    {Out : Transcript oracleRoles (protocol R deg count) → Type}
+    (prover : Prover oracleRoles ambient (protocol R deg count) Out) :
     (behaviorIntervalVerifier (deg := deg) D ambient start count bound).run stmt
       (fun _ => evaluate) prover =
       (foldVerifier R deg ambient (evaluationFamily R (Fin n → R))
@@ -108,19 +108,19 @@ theorem behaviorIntervalVerifier_run_one (D : Fin d → R) {ι : Type} (ambient 
       (fun r => (⟨roundTranscript msg r, finish r,
         (intervalVerdict D 1 (intervalInitial start 1 bound stmt) (roundTranscript msg r)).map
           (fun t => (t, fun _ => evaluate))⟩ :
-          Outcome oracleSig (protocol R deg 1) (fun _ => Out)
+          Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
             (fun _ => RoundStatement R n ⟨1 + start, by omega⟩ ×
               (∀ _ : Unit, (Fin n → R) → R)))) <$>
-        (liftM ((ambient + challengeSpec oracleSig (protocol R deg 1)).query
+        (liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query
           (.inr (roundChallengeNode (R := R) (deg := deg))))) := by
   rw [behaviorIntervalVerifier_run, Interpreted.verifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (round R deg)
-      (roundProver msg finish) (sampler oracleSig (round R deg) (fun c =>
-        liftM ((ambient + challengeSpec oracleSig (protocol R deg 1)).query (.inr c))))
+      (roundProver msg finish) (sampler oracleRoles (round R deg) (fun c =>
+        liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query (.inr c))))
     pure (⟨tr, out, (intervalVerdict D 1 (intervalInitial start 1 bound stmt) tr).map
       (fun t => (t, fun _ => evaluate))⟩ :
-          Outcome oracleSig (protocol R deg 1) (fun _ => Out)
+          Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
         (fun _ => RoundStatement R n ⟨1 + start, by omega⟩ ×
           (∀ _ : Unit, (Fin n → R) → R)))) = _
   rw [run_roundProver]
@@ -135,20 +135,20 @@ theorem behaviorIntervalVerifier_run_zero (D : Fin d → R) {ι : Type} (ambient
     (stmt : RoundStatement R n ⟨start, by omega⟩) (evaluate : (Fin n → R) → R)
     {Out : Type} (prover : OracleComp ambient Out) :
     (behaviorIntervalVerifier (deg := deg) D ambient start 0 bound).run
-      (Out := fun _ => Out) stmt (fun _ => evaluate) prover =
+      (ProverOut := fun _ => Out) stmt (fun _ => evaluate) prover =
       (fun out => (⟨PUnit.unit, out,
         some ((intervalInitial start 0 bound stmt).finish, fun _ => evaluate)⟩ :
-          Outcome oracleSig (protocol R deg 0) (fun _ => Out)
+          Outcome oracleRoles (protocol R deg 0) (fun _ => Out)
             (fun _ => RoundStatement R n ⟨0 + start, by omega⟩ ×
               (∀ _ : Unit, (Fin n → R) → R)))) <$>
         simulateQ ⟨fun q => liftM
-          ((ambient + challengeSpec oracleSig (protocol R deg 0)).query (.inl q))⟩ prover := by
+          ((ambient + challengeSpec oracleRoles (protocol R deg 0)).query (.inl q))⟩ prover := by
   rw [behaviorIntervalVerifier_run, Interpreted.verifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (OutP := fun _ => Out) (OutC := fun _ => PUnit)
       (.pure PUnit.unit) (simulateQ _ prover) (pure PUnit.unit)
     pure (⟨tr, out, some ((intervalInitial start 0 bound stmt).finish, fun _ => evaluate)⟩ :
-      Outcome oracleSig (protocol R deg 0) (fun _ => Out)
+      Outcome oracleRoles (protocol R deg 0) (fun _ => Out)
         (fun _ => RoundStatement R n ⟨0 + start, by omega⟩ ×
           (∀ _ : Unit, (Fin n → R) → R)))) = _
   erw [run_done]

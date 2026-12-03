@@ -17,14 +17,14 @@ open PFunctor FreeM OracleSpec OracleComp
 private abbrev protocol : Protocol :=
   .message Bool fun _ => .challenge Bool (.message Bool fun _ => .done)
 
-private instance : DecidableEq (ChallengeNode plainSig protocol) := by
+private instance : DecidableEq (ChallengeNode plainRoles protocol) := by
   letI : DecidableEq (Node protocol) := inferInstanceAs
     (DecidableEq (PUnit ⊕ ((m : Bool) ×
       (PUnit ⊕ ((_ : Unit) × (PUnit ⊕ ((_ : Bool) × PEmpty)))))))
   infer_instance
 
-private instance (q : ChallengeNode plainSig protocol) :
-    SampleableType (challengeSpec plainSig protocol q) := by
+private instance (q : ChallengeNode plainRoles protocol) :
+    SampleableType (challengeSpec plainRoles protocol q) := by
   obtain ⟨(_ | ⟨_, _ | ⟨_, _ | ⟨_, impossible⟩⟩⟩), h⟩ := q
   · contradiction
   · exact (inferInstance : SampleableType Bool)
@@ -60,8 +60,8 @@ private def keyedWorld := world.prod (.cached (keyedChallengeSpec Unit protocol)
 run_cmd do
   let outcomes := (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ())
   let observed := (fun obs => ((show Bool from obs.1.1.1), obs.2.2)) <$> outcomes
-  let law := simulateQ FinRatPMF.finRatImpl observed
-  unless law.prob (false, some ()) == 1 / 2 && law.prob (true, some ()) == 1 / 2 do
+  let dist := simulateQ FinRatPMF.finRatImpl observed
+  unless dist.prob (false, some ()) == 1 / 2 && dist.prob (true, some ()) == 1 / 2 do
     throwError "the compiler should preserve the fair first message and accept both branches"
 
 private def rejecting : Proof worldSpec protocol Unit (fun _ => Unit) :=
@@ -105,17 +105,18 @@ run_cmd do
     (srGame reduction.verifier srAdversary)
   let compiled := (fun z => z.2.2.2) <$> (keyedWorld.prod (.fresh _)).experiment
     (reduction.verifier.fiatShamir.adaptiveRun
-      (srAdversary.toNARG (Out := fun _ => Unit) (fun _ _ => id)))
+      (srAdversary.toNARG (ProverOut := fun _ => Unit) (fun _ _ => id)))
   let roundTrip := (fun obs => obs.verdict) <$> keyedWorld.experiment
-    (srGame reduction.verifier (srAdversary.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)
+    (srGame reduction.verifier (srAdversary.toNARG (ProverOut := fun _ => Unit)
+      (fun _ _ => id)).toSR)
   for game in [original, compiled, roundTrip] do
-    let law := simulateQ FinRatPMF.finRatImpl game
-    unless law.prob (some ()) == 1 / 2 && law.prob none == 1 / 2 do
+    let dist := simulateQ FinRatPMF.finRatImpl game
+    unless dist.prob (some ()) == 1 / 2 && dist.prob none == 1 / 2 do
       throwError "the translated verifier should accept exactly when the challenge is true"
 
 private abbrev keyedSpec := worldSpec + keyedChallengeSpec Unit protocol
 
-private def chooserNode : ChallengeNode plainSig protocol := ⟨.inr ⟨true, .inl ()⟩, rfl⟩
+private def chooserNode : ChallengeNode plainRoles protocol := ⟨.inr ⟨true, .inl ()⟩, rfl⟩
 
 -- The chooser sets the world bit and queries the challenge on the true branch.
 -- The proof starts on the false branch, where completion queries a different challenge key.
@@ -138,13 +139,13 @@ private def extraction :
     return (b, view.1.2.1)
 
 private def compiledExtractor :
-    Extractor.StraightLine (S := Unit) keyedSpec (Protocol.narg (Path protocol))
+    Extractor.StraightLine (StmtIn := Unit) keyedSpec (Protocol.narg (Path protocol))
       (fun _ => Bool × Bool) (fun _ => Unit) :=
   extraction.toNARG
 
 private def decoder :
-    Extractor.OutputDecoder (s := Protocol.narg (Path protocol)) (l := plainSig)
-      (Out := fun _ => Unit) (Wout := fun _ => Unit)
+    Extractor.OutputDecoder (protocol := Protocol.narg (Path protocol)) (roles := plainRoles)
+      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
       (NARG.Verifier.proofOutput (Path protocol) ∘ Protocol.narg.pathEquiv) where
   claim _ _ := some ()
   witness _ _ _ := some ()
@@ -160,22 +161,22 @@ run_cmd do
     (V.fiatShamir.adaptiveExtractionGame (fun _ => decoder.reader)
       compiledExtractor keyedAdversary)
   let roundTrip := keyedWorld.experiment
-    (srExtractionGame V (output := NARG.Verifier.proofOutput (Path protocol))
+    (srExtractionGame V (outputRelation := NARG.Verifier.proofOutput (Path protocol))
       (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
-        (adv.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)
-  let observe (p : Path protocol) (verdict : Option Unit) (w : Option (Bool × Bool)) :
+        (adv.toNARG (ProverOut := fun _ => Unit) (fun _ _ => id)).toSR)
+  let observe (path : Path protocol) (verdict : Option Unit) (w : Option (Bool × Bool)) :
       Bool × Bool × Option Unit × Option (Bool × Bool) :=
-    (p.1, p.2.2.1, verdict, w)
+    (path.1, path.2.2.1, verdict, w)
   let originalOutcomes := (fun z => observe z.2.1.path z.2.1.verdict z.2.2) <$> original
   let compiledOutcomes := (fun z => observe z.2.1.1.1 z.2.1.2.2 z.2.2) <$> compiled
   let roundTripOutcomes := (fun z => observe z.2.1.path z.2.1.verdict z.2.2) <$> roundTrip
   for game in [originalOutcomes, compiledOutcomes, roundTripOutcomes] do
-    let law := simulateQ FinRatPMF.finRatImpl game
+    let dist := simulateQ FinRatPMF.finRatImpl game
     for last in [false, true] do
-      unless law.prob (false, last, none, none) == 1 / 4 do
+      unless dist.prob (false, last, none, none) == 1 / 4 do
         throwError "rejection should preserve the proof path and return no witness"
       for choice in [false, true] do
-        unless law.prob (false, last, some (), some (choice, last)) == 1 / 8 do
+        unless dist.prob (false, last, some (), some (choice, last)) == 1 / 8 do
           throwError "extraction should recover the chooser's keyed answer and completion bit"
 
 end Interactive.Tests.FiatShamir

@@ -126,7 +126,7 @@ core counterpart or records why it was retired.
 | Provers, passive verifiers and plain execution | `Reduction`, `Execution`, `OracleVerifier` | #1473 |
 | Sequential composition | `Composition` | #1473 |
 | Finite heterogeneous stage chains | `StageChain` | #1477 |
-| Logged execution, queries by move, routing and sent oracle messages | `Oracle/LoggedExecution`, `Oracle/QueriesByMove`, `Oracle/QueriesByMoveLaws`, `Oracle/Routing`, `Oracle/SentOracles` | #1475, #1567 |
+| Logged execution, queries by move, routing and sent oracle messages | `Oracle/LoggedExecution`, `Oracle/QueriesByMove`, `Oracle/QueriesByMoveLemmas`, `Oracle/Routing`, `Oracle/SentOracles` | #1475, #1567 |
 | Weighted cost of routed programs | `Oracle/Cost` | #1476 |
 | Completeness, soundness, round-by-round security and extraction interfaces | `Security/Model`, `Security/Completeness`, `Security/Soundness`, `Security/Extractor`, `Security/KnowledgeSoundness`, `Security/RoundByRound/Prefix`, `Security/RoundByRound/Soundness`, `Security/RoundByRound/KnowledgeSoundness` | #1473 |
 | Composition soundness | `Security/Composition/Soundness` | #1485 |
@@ -236,7 +236,7 @@ commuting effects.
 **Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records the
 prover's ambient queries and every query of the decision, and forgetting both logs gives
 `OracleVerifier.run` exactly. `Oracle/QueriesByMove.lean` records the queries of a run move by
-move, and `Oracle/QueriesByMoveLaws.lean` proves that erasing the entries gives the aggregate logs.
+move, and `Oracle/QueriesByMoveLemmas.lean` proves that erasing the entries gives the aggregate logs.
 `OracleMap.withAmbient_worstCaseCost` in `Oracle/Cost.lean` transfers a weighted cost bound through
 an oracle map with VCVio's `WorstCaseCostBound.simulateQ`. The full-log runner and the cost lemma
 keep some indices in `Type`; ArkLib accepts both restrictions as upstream limits, which the

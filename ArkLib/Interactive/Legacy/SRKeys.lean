@@ -78,7 +78,7 @@ def srPrefixEquiv (pSpec : ProtocolSpec n) (j : Fin n) :
 /-- The messages before a challenge node, accumulated from the supplied prefix. -/
 def srMessagesFrom : (k m : ℕ) → (h : k + m = n) →
     pSpec.MessagesUpTo ⟨k, by omega⟩ →
-    (c : ChallengeNode plainSig (suffix pSpec k m h)) →
+    (c : ChallengeNode plainRoles (suffix pSpec k m h)) →
     pSpec.MessagesUpTo (challengeRound k m h c).1.castSucc
   | _, 0, _, _, c => c.val.elim
   | _k, _m + 1, _, pre, ⟨.inl _, _⟩ => pre
@@ -86,14 +86,14 @@ def srMessagesFrom : (k m : ℕ) → (h : k + m = n) →
     srMessagesFrom (k + 1) m (by omega) (srPrefixStep pSpec ⟨k, by omega⟩ pre x) ⟨c, hc⟩
 
 /-- Build the legacy key for a node of the suffix after a given prefix. -/
-def toLegacyKeyFrom {S Salt : Type} (ctx : S × Salt) (k m : ℕ) (h : k + m = n)
+def toLegacyKeyFrom {StmtIn Salt : Type} (ctx : StmtIn × Salt) (k m : ℕ) (h : k + m = n)
     (pre : pSpec.MessagesUpTo ⟨k, by omega⟩)
-    (c : ChallengeNode plainSig (suffix pSpec k m h)) :
-    (srVerifierMessageOracle (S × Salt) pSpec).Domain :=
+    (c : ChallengeNode plainRoles (suffix pSpec k m h)) :
+    (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain :=
   ⟨challengeRound k m h c, ctx, srMessagesFrom k m h pre c⟩
 
 private theorem srRound_le : (k m : ℕ) → (h : k + m = n) →
-    (c : ChallengeNode plainSig (suffix pSpec k m h)) → k ≤ (challengeRound k m h c).val.val
+    (c : ChallengeNode plainRoles (suffix pSpec k m h)) → k ≤ (challengeRound k m h c).val.val
   | _, 0, _, c => c.val.elim
   | _, _ + 1, _, ⟨.inl _, _⟩ => Nat.le_refl _
   | k, m + 1, _, ⟨.inr ⟨_, c⟩, hc⟩ => Nat.le_of_succ_le (srRound_le (k + 1) m _ ⟨c, hc⟩)
@@ -105,7 +105,7 @@ private def srPrefixRestrict (k : ℕ) (i : Fin (n + 1)) (h : k ≤ i.val)
 /-- Recover a challenge node in a suffix and the messages before the suffix. -/
 @[no_expose] def srNodeFrom : (k m : ℕ) → (h : k + m = n) →
     (i : pSpec.ChallengeIdx) → k ≤ i.val.val → pSpec.MessagesUpTo i.val.castSucc →
-    pSpec.MessagesUpTo ⟨k, by omega⟩ × ChallengeNode plainSig (suffix pSpec k m h)
+    pSpec.MessagesUpTo ⟨k, by omega⟩ × ChallengeNode plainRoles (suffix pSpec k m h)
   | k, 0, _, i, hi, _ => False.elim (by have := i.val.isLt; omega)
   | k, m + 1, _, i, hi, pre =>
     if he : k = i.val.val then
@@ -119,20 +119,20 @@ private def srPrefixRestrict (k : ℕ) (i : Fin (n + 1)) (h : k ≤ i.val)
 
 private theorem srNodeFrom_round_messages : (k m : ℕ) → (h : k + m = n) →
     (pre : pSpec.MessagesUpTo ⟨k, by omega⟩) →
-    (c : ChallengeNode plainSig (suffix pSpec k m h)) →
+    (c : ChallengeNode plainRoles (suffix pSpec k m h)) →
     srNodeFrom k m h (challengeRound k m h c) (srRound_le k m h c)
       (srMessagesFrom k m h pre c) = (pre, c)
   | _, 0, _, _, c => c.val.elim
   | k, m + 1, h, pre, ⟨.inl u, hc⟩ => by
     cases u
-    let node : ChallengeNode plainSig (suffix pSpec k (m + 1) h) := ⟨.inl ⟨⟩, hc⟩
+    let node : ChallengeNode plainRoles (suffix pSpec k (m + 1) h) := ⟨.inl ⟨⟩, hc⟩
     let i := challengeRound k (m + 1) h node
     have hi : k = i.val.val := rfl
     change srNodeFrom k (m + 1) h i (srRound_le k (m + 1) h node) pre = _
     erw [srNodeFrom.eq_2, dite_eq_left hi]
     rfl
   | k, m + 1, h, pre, ⟨.inr ⟨x, c⟩, hc⟩ => by
-    let child : ChallengeNode plainSig (suffix pSpec (k + 1) m (by omega)) := ⟨c, hc⟩
+    let child : ChallengeNode plainRoles (suffix pSpec (k + 1) m (by omega)) := ⟨c, hc⟩
     let j := challengeRound (k + 1) m (by omega) child
     have hj : k ≠ j.val.val := Nat.ne_of_lt (srRound_le (k + 1) m (by omega) child)
     change srNodeFrom k (m + 1) h j _ (srMessagesFrom (k + 1) m (by omega)
@@ -146,7 +146,7 @@ private theorem srNodeFrom_round_messages : (k m : ℕ) → (h : k + m = n) →
     rfl
 
 private def srLabelFrom (k m : ℕ) (h : k + m = n)
-    (pair : pSpec.MessagesUpTo ⟨k, by omega⟩ × ChallengeNode plainSig (suffix pSpec k m h)) :
+    (pair : pSpec.MessagesUpTo ⟨k, by omega⟩ × ChallengeNode plainRoles (suffix pSpec k m h)) :
     (i : pSpec.ChallengeIdx) × pSpec.MessagesUpTo i.val.castSucc :=
   ⟨challengeRound k m h pair.2, srMessagesFrom k m h pair.1 pair.2⟩
 
@@ -179,8 +179,8 @@ private theorem srLabelFrom_node : (k m : ℕ) → (h : k + m = n) →
 
 /-- A challenge node of the salted tree consists of a salt and an embedded challenge node. -/
 def saltNodeEquiv (Salt : Type) (pSpec : ProtocolSpec n) :
-    ChallengeNode plainSig (saltedProtocol Salt pSpec) ≃
-      Salt × ChallengeNode plainSig (protocol pSpec) where
+    ChallengeNode plainRoles (saltedProtocol Salt pSpec) ≃
+      Salt × ChallengeNode plainRoles (protocol pSpec) where
   toFun
     | ⟨.inl _, impossible⟩ => nomatch impossible
     | ⟨.inr ⟨salt, node⟩, h⟩ => (salt, ⟨node, h⟩)
@@ -191,9 +191,9 @@ def saltNodeEquiv (Salt : Type) (pSpec : ProtocolSpec n) :
   right_inv _ := rfl
 
 /-- Relabel a salted, statement-keyed challenge as a legacy round, context and message prefix. -/
-def srKeyEquiv (S Salt : Type) (pSpec : ProtocolSpec n) :
-    (keyedChallengeSpec S (saltedProtocol Salt pSpec)).Domain ≃
-      (srVerifierMessageOracle (S × Salt) pSpec).Domain where
+def srKeyEquiv (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
+    (keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)).Domain ≃
+      (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain where
   toFun q :=
     let pair := saltNodeEquiv Salt pSpec q.2
     toLegacyKeyFrom (q.1, pair.1) 0 n (Nat.zero_add n) (fun i => i.val.elim0) pair.2
@@ -215,7 +215,7 @@ def srKeyEquiv (S Salt : Type) (pSpec : ProtocolSpec n) :
       funext i
       exact i.val.elim0
     let mkKey : ((c : pSpec.ChallengeIdx) × pSpec.MessagesUpTo c.val.castSucc) →
-        (srVerifierMessageOracle (S × Salt) pSpec).Domain :=
+        (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain :=
       fun p => ⟨p.1, (stmt, salt), p.2⟩
     change mkKey (srLabelFrom 0 n (Nat.zero_add n) (fun i => i.val.elim0, pair.2)) =
       mkKey ⟨i, pre⟩
@@ -223,18 +223,19 @@ def srKeyEquiv (S Salt : Type) (pSpec : ProtocolSpec n) :
     exact congrArg mkKey (srLabelFrom_node 0 n (Nat.zero_add n) i (Nat.zero_le _) pre)
 
 /-- The answer at a salted node is the legacy challenge at the relabelled round. -/
-def srAnswerEquiv (S Salt : Type) (pSpec : ProtocolSpec n)
-    (q : (keyedChallengeSpec S (saltedProtocol Salt pSpec)).Domain) :
-    (keyedChallengeSpec S (saltedProtocol Salt pSpec)).Range q ≃
-      (srVerifierMessageOracle (S × Salt) pSpec).Range (srKeyEquiv S Salt pSpec q) :=
+def srAnswerEquiv (StmtIn Salt : Type) (pSpec : ProtocolSpec n)
+    (q : (keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)).Domain) :
+    (keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)).Range q ≃
+      (srVerifierMessageOracle (StmtIn × Salt) pSpec).Range (srKeyEquiv StmtIn Salt pSpec q) :=
   match q with
   | ⟨_, ⟨.inl _, impossible⟩⟩ => nomatch impossible
   | ⟨_, ⟨.inr ⟨_, node⟩, h⟩⟩ => challengeMove 0 n (Nat.zero_add n) ⟨node, h⟩
 
 /-- Translate a node beneath the salt using the original round chain and the empty prefix. -/
-theorem srKeyEquiv_apply_child (S Salt : Type) (pSpec : ProtocolSpec n) (stmt : S) (salt : Salt)
-    (node : ChallengeNode plainSig (protocol pSpec)) :
-    srKeyEquiv S Salt pSpec (stmt, ChallengeNode.child (P := PlainPoly) (l := plainSig)
+theorem srKeyEquiv_apply_child (StmtIn Salt : Type) (pSpec : ProtocolSpec n) (stmt : StmtIn)
+    (salt : Salt)
+    (node : ChallengeNode plainRoles (protocol pSpec)) :
+    srKeyEquiv StmtIn Salt pSpec (stmt, ChallengeNode.child (P := PlainPoly) (roles := plainRoles)
       (a := .message Salt) (next := fun _ => protocol pSpec) salt node) =
       toLegacyKeyFrom (stmt, salt) 0 n (Nat.zero_add n) (fun i => i.val.elim0) node := by
   cases node

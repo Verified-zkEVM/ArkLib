@@ -22,7 +22,7 @@ example : round = .liftBind (.message ℕ) (fun _ => .liftBind (.challenge Bool)
   rfl
 
 /-- A transcript of `round` is a number and a bit. -/
-example : Transcript plainSig round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
+example : Transcript plainRoles round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
 
 /-- The readable transcript is the same type, built from scratch. -/
 example : Readable.Transcript round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
@@ -31,13 +31,14 @@ example : Readable.Transcript round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
 example (tr : Readable.Transcript round) : Bool := tr.2.1
 
 /-- Converting a readable transcript to the library form keeps its moves. -/
-example : (Readable.Transcript.toTranscript (s := round) ⟨3, true, ()⟩) = ⟨(3 : ℕ), true, ()⟩ :=
+example : (Readable.Transcript.toTranscript (protocol := round) ⟨3, true, ()⟩) = ⟨(3 : ℕ), true,
+    ()⟩ :=
   rfl
 
 /-- A prover for `round` that sends `3` and outputs the challenge it received, typed with the
 library's `Prover`. The numeral needs its type: Lean sees the message type as PolyFun's
-`Move plainSig (.message ℕ)`, which instance search does not unfold to `ℕ`. -/
-def sendThree : Prover plainSig []ₒ round (fun _ => Bool) :=
+`Move plainRoles (.message ℕ)`, which instance search does not unfold to `ℕ`. -/
+def sendThree : Prover plainRoles []ₒ round (fun _ => Bool) :=
   pure ⟨(3 : ℕ), pure fun b => pure b⟩
 
 /-- The same prover typed with the definition from scratch. Here the message type is `ℕ`
@@ -46,7 +47,7 @@ def sendThree' : Readable.Prover []ₒ round (fun _ => Bool) :=
   pure ⟨3, pure fun b => pure b⟩
 
 /-- The two provers are the same term. -/
-example : (sendThree' : Prover plainSig []ₒ round (fun _ => Bool)) = sendThree := rfl
+example : (sendThree' : Prover plainRoles []ₒ round (fun _ => Bool)) = sendThree := rfl
 
 /-- `Readable.prover_eq` transports a readable prover to the library's type. -/
 example : cast (Readable.prover_eq []ₒ round (fun _ => Bool)) sendThree' = sendThree := rfl
@@ -92,10 +93,10 @@ def oracleRound : OracleProtocol :=
   .oracle (ℕ → ℕ) OracleInterface.instFunction (.challenge Bool .done)
 
 /-- The full transcript records the function and the bit. -/
-example : Transcript oracleSig oracleRound = ((_ : ℕ → ℕ) × (_ : Bool) × Unit) := rfl
+example : Transcript oracleRoles oracleRound = ((_ : ℕ → ℕ) × (_ : Bool) × Unit) := rfl
 
 /-- The verifier's view records only a marker for the oracle message. -/
-example : Transcript viewSig oracleRound = ((_ : Unit) × (_ : Bool) × Unit) := rfl
+example : Transcript viewRoles oracleRound = ((_ : Unit) × (_ : Bool) × Unit) := rfl
 
 /-- The readable full transcript records the function and the bit. -/
 example : Readable.OracleTranscript oracleRound = ((_ : ℕ → ℕ) × (_ : Bool) × Unit) := rfl

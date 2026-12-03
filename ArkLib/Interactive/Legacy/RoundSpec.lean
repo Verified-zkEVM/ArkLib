@@ -109,7 +109,7 @@ theorem saltedProtocol_toRoundSpec (Salt : Type) (n : ℕ) (hasFinal : Bool)
     (hFinal : ∀ h : hasFinal = true, pSpec.dir ⟨2 * n, by simp [h]⟩ = .P_to_V) :
     saltedProtocol Salt pSpec =
       Protocol.message Salt (fun _ => (toRoundSpec n hasFinal pSpec).protocol) :=
-  congrArg (fun s => Protocol.message Salt fun _ => s)
+  congrArg (fun protocol => Protocol.message Salt fun _ => protocol)
     (protocol_toRoundSpec n hasFinal pSpec hMessage hChallenge hFinal)
 
 end Interactive.Legacy

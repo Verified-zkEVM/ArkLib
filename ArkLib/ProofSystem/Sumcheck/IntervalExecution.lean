@@ -25,18 +25,18 @@ theorem intervalVerifier_run_one {ι : Type} (ambient : OracleSpec ι)
       (committedProver ambient msg finish) =
       (fun r => (⟨roundTranscript msg r, finish r,
         (intervalVerdict D 1 (intervalInitial start 1 bound stmt) (roundTranscript msg r)).map
-          (fun t => (t, data))⟩ : Outcome oracleSig (protocol R deg 1) (fun _ => Out)
+          (fun t => (t, data))⟩ : Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
             (fun _ => RoundStatement R n ⟨1 + start, by omega⟩ ×
               (∀ i, PolynomialData R n deg i)))) <$>
-        (liftM ((ambient + challengeSpec oracleSig (protocol R deg 1)).query
+        (liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query
           (.inr (roundChallengeNode (R := R) (deg := deg))))) := by
   rw [intervalVerifier_run, Interpreted.verifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (round R deg)
-      (roundProver msg finish) (sampler oracleSig (round R deg) (fun c =>
-        liftM ((ambient + challengeSpec oracleSig (protocol R deg 1)).query (.inr c))))
+      (roundProver msg finish) (sampler oracleRoles (round R deg) (fun c =>
+        liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query (.inr c))))
     pure (⟨tr, out, (intervalVerdict D 1 (intervalInitial start 1 bound stmt) tr).map
-      (fun t => (t, data))⟩ : Outcome oracleSig (protocol R deg 1) (fun _ => Out)
+      (fun t => (t, data))⟩ : Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
         (fun _ => RoundStatement R n ⟨1 + start, by omega⟩ ×
           (∀ i, PolynomialData R n deg i)))) = _
   rw [run_roundProver]
@@ -50,21 +50,22 @@ theorem intervalVerifier_run_zero {ι : Type} (ambient : OracleSpec ι)
     (start : ℕ) (bound : start + 0 ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     {Out : Type} (prover : OracleComp ambient Out) :
-    (intervalVerifier R deg n D ambient start 0 bound).run (Out := fun _ => Out) stmt data prover =
+    (intervalVerifier R deg n D ambient start 0 bound).run (ProverOut := fun _ => Out)
+      stmt data prover =
       (fun out => (⟨PUnit.unit, out,
         some ((intervalInitial start 0 bound stmt).finish, data)⟩ :
-          Outcome oracleSig (protocol R deg 0) (fun _ => Out)
+          Outcome oracleRoles (protocol R deg 0) (fun _ => Out)
             (fun _ => RoundStatement R n ⟨0 + start, by omega⟩ ×
               (∀ i, PolynomialData R n deg i)))) <$>
         simulateQ ⟨fun q => liftM
-          ((ambient + challengeSpec oracleSig (protocol R deg 0)).query (.inl q))⟩ prover := by
+          ((ambient + challengeSpec oracleRoles (protocol R deg 0)).query (.inl q))⟩ prover := by
   rw [intervalVerifier_run, Interpreted.verifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (OutP := fun _ => Out) (OutC := fun _ => PUnit)
       (.pure PUnit.unit)
       (simulateQ _ prover) (pure PUnit.unit)
     pure (⟨tr, out, some ((intervalInitial start 0 bound stmt).finish, data)⟩ :
-      Outcome oracleSig (protocol R deg 0) (fun _ => Out)
+      Outcome oracleRoles (protocol R deg 0) (fun _ => Out)
         (fun _ => RoundStatement R n ⟨0 + start, by omega⟩ ×
           (∀ i, PolynomialData R n deg i)))) = _
   erw [run_done]
