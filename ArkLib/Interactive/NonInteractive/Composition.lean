@@ -36,8 +36,9 @@ def Verifier.seq (V₁ : Verifier ambient S P₁ (fun _ => M)) (V₂ : Verifier 
     let middle ← V₁.decide stmt ⟨a, ()⟩ (toPlainView (Protocol.narg P₁) ⟨a, ()⟩)
     V₂.decide middle ⟨b, ()⟩ (toPlainView (Protocol.narg P₂) ⟨b, ()⟩)
 
-/-- Run the second prover on the middle statement and witness supplied by the first prover.
-The verifier obtains its middle statement from the first decision. -/
+/-- Compose two reductions into a single proof pair. The prover obtains the middle statement
+and witness by applying `middle` to the first prover's output. The verifier uses the first
+decision's accepted statement to check the second proof. -/
 def Reduction.seq (R₁ : Reduction ambient S W P₁ (fun _ => M) Out₁)
     (middle : ∀ tr, Out₁ tr → (m : M) × U m) (R₂ : Reduction ambient M U P₂ T Out₂) :
     Reduction ambient S W (P₁ × P₂) (fun p => T p.2) (fun tr => Out₂ ⟨tr.1.2, ()⟩) where
@@ -131,8 +132,8 @@ private theorem soundness_iff_trials {P : Type} {T : P → Type} (V : Verifier a
     exact (trial_probability V world input output a.val).le.trans
       (h _ ((isQueryBoundP_map_iff _ _ _).mpr a.property))
 
-/-- If every accepted output on an admissible false input is false, every adaptive prover has
-soundness error zero. -/
+/-- The verifier has soundness error zero at every query budget if, on every admissible false
+input and every proof, each accepted statement in the decision's oracle support is false. -/
 theorem Verifier.soundness_of_decide {P : Type} {T : P → Type} (V : Verifier ambient S P T)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
     (input : PromiseRelation S) (output : PromiseRelation.Family P T) (Q : ℕ)

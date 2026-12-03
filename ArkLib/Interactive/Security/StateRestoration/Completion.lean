@@ -167,7 +167,8 @@ def complete {S : Type} {s : Protocol} (stmt : S) (path : Path s) :
     OracleComp (keyedChallengeSpec S s) (PlainView s path) :=
   completeWith s path (keyByStatement stmt)
 
-/-- Partial completion returns a view exactly when every challenge in the view matches its draw. -/
+/-- Partial completion returns a given view exactly when each of its challenge entries has
+a defined draw with the same value. -/
 theorem completeWith_eq_some_iff (s : Protocol) (path : Path s)
     (draw : (q : ChallengeNode plainSig s) → Option (challengeSpec plainSig s q))
     (view : PlainView s path) :

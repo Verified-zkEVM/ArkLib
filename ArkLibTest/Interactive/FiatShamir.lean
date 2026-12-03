@@ -94,7 +94,7 @@ example : IsQueryBoundP adversary.nargProgram (fun q => q.isRight) 3 := by
 example : ¬ IsQueryBoundP adversary.nargProgram (fun q => q.isRight) 2 := by
   simp [AdaptiveProver.nargProgram, adversary, publicBit]
 
--- The chooser sets the world bit. Verification must still see that bit after either translation.
+-- The SR prover sets the world bit. The verifier must read the updated bit in every game.
 private def srAdversary : SRProver worldSpec Unit protocol (fun _ _ => Unit) := do
   let spec := unifSpec + (worldSpec + keyedChallengeSpec Unit protocol)
   let bit ← liftM (spec.query (.inr (.inl ())))
@@ -117,8 +117,8 @@ private abbrev keyedSpec := worldSpec + keyedChallengeSpec Unit protocol
 
 private def chooserNode : ChallengeNode plainSig protocol := ⟨.inr ⟨true, .inl ()⟩, rfl⟩
 
--- The chooser sets the world bit and queries the challenge following the first message true.
--- The proof starts with false, so completion draws a different challenge.
+-- The chooser sets the world bit and queries the challenge on the true branch.
+-- The proof starts on the false branch, where completion queries a different challenge key.
 private def keyedAdversary :
     AdaptiveProver keyedSpec Unit (Protocol.narg (Path protocol)) (fun _ => Unit) where
   State := Bool

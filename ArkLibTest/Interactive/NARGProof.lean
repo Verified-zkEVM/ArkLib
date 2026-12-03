@@ -184,7 +184,7 @@ example : some true ∈ support readTwiceDecision := by
   rw [mem_support_bind_iff]
   exact ⟨true, by simp, by simp⟩
 
-/-- Starting from any cache, the second read returns the first answer. -/
+/-- From any initial cache, the two reads agree and the resulting middle statement is admissible. -/
 private theorem readTwice_compatible (m : Bool) (st st' : bitSpec.QueryCache)
     (h : (some m, st') ∈ support ((simulateQ cachedWorld.impl readTwiceDecision).run st)) :
     middle.admissible m := by
