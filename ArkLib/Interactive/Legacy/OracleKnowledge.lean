@@ -32,8 +32,8 @@ The legacy comparison gives the prover and extractor access to the same uniform 
   Both extractor interfaces receive world logs.
 * Along an equality of oracle trees, transporting a verifier, its challenge oracle and its honest
   prover preserves knowledge soundness and completeness for legacy relations
-  (`knowledgeSoundness_cast`, `completeness_cast`). On either tree, `knowledgeOutputDecoderOn`
-  supplies the output judgement.
+  (`knowledgeSoundness_cast`, `completeness_cast`). On each tree the output judgement reads
+  the verdict from the verifier and the claim and witness from the prover's output.
 -/
 
 @[expose] public section

@@ -5,7 +5,7 @@ Authors: ArkLib Contributors
 -/
 import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 
-/-! Regression tests for partial decoding and witness decoding from completed challenges. -/
+/-! State-restoration tests for witness decoding that can fail or use completed challenges. -/
 
 namespace Interactive.Tests.SRWitness
 
@@ -230,7 +230,8 @@ example :
   change Fin 2 at answer
   fin_cases answer <;> rfl
 
-/-- The failing extractor incurs error one half on either zero-query prover. -/
+/-- For either payload, the verifier accepts with a valid decoded witness and extraction fails
+with probability one half. -/
 private theorem bad_probability (payload : Bool) :
     Pr{let z ← game (prover payload)}[bad z] = 1 / 2 := by
   rw [game_eq, prEvent_map]
@@ -313,8 +314,8 @@ example :
     ((rbr.choose.srExtractor (ambient := emptySpec) (WitOut := fun _ _ => Unit) decodeRBR).extract
       () _ (toPlainView protocol ⟨false, ()⟩) () [] []).run = pure none := rfl
 
-/-- A partial decoder handles the empty witness type on rejection and gives zero SR knowledge
-error at every budget. -/
+/-- The verifier that accepts only challenge `true` has zero SR knowledge error at every budget
+with a decoder that succeeds at challenge `true`. -/
 example (Q : ℕ) :
     acceptTrue.srKnowledgeSoundness (Out := fun _ _ => Unit) world counts unitRelation
       (fun _ => unitRelation) SROutcome.verdict (fun _ _ _ _ w => some w)

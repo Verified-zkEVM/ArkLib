@@ -29,8 +29,8 @@ variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → 
 
 local notation "Obs" => SROutcome ambient S s Out T
 
-/-- On acceptance, read the prover's optional claim and decode its payload using the completed
-view and the verifier's verdict. On rejection, the judgement records no claim. -/
+/-- Read the prover's optional claim on acceptance. The judgement decodes the output witness
+from the chosen statement, path, completed view, accepted verdict and prover payload. -/
 def SROutcome.outputJudgement (output : PromiseRelation.Family (Path s) T)
     (statement : (obs : Obs) → Option (T obs.path))
     (witness : ∀ stmt path, PlainView s path → ∀ t,
@@ -41,7 +41,9 @@ def SROutcome.outputJudgement (output : PromiseRelation.Family (Path s) T)
   proverStatement obs := obs.verdict.bind fun _ => statement obs
   witness obs t _ := witness obs.stmt obs.path obs.view t obs.proverOut
 
-/-- Resume extraction when the verifier accepts and the payload decodes using the completed view. -/
+/-- Run the extractor on the decoded output witness, the completed view and both query logs.
+Return `none` if the verifier rejects or the payload fails to decode at the completed view and
+accepted verdict. -/
 def SROutcome.extractWith (obs : Obs) {output : PromiseRelation.Family (Path s) T}
     (witness : ∀ stmt path, PlainView s path → ∀ t,
       Out stmt path → Option ((output path).Witness t))

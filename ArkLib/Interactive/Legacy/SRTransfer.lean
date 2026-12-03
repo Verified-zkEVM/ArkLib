@@ -211,9 +211,10 @@ theorem srSoundness_of_legacy_unbounded
       (legacyLang langIn) ((legacyLang langOut).const _) Q ε :=
   srSoundness_of_legacy init hInit V langIn langOut Q ε (fun P _ => h P)
 
-/-- A fixed legacy IP extractor gives a fixed keyed extractor at the same budget and error.
-The decoder returns the legacy unit output witness for every payload and completed view.
-The translated extractor reads the same statement, salt, completed transcript and move log. -/
+/-- Under uniform challenge sampling, a fixed legacy IP extractor with error at most `ε` for
+provers within budget `Q` gives a fixed keyed extractor with the same guarantee. The output
+decoder always returns the unit witness. The embedded extractor reads the statement, salt,
+completed transcript and move log. -/
 theorem srKnowledgeSoundnessWith_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : HasUniformTableLaw init)

@@ -15,11 +15,10 @@ public import ArkLib.Interactive.NonInteractive.Logged
 The verifier's completion queries determine its view. Removing those queries from its log
 leaves exactly the decision log of the source verifier.
 
-On acceptance, the compiled and SR witness decoders receive the same statement, path, payload
-and verdict. The SR decoder also receives the completed view, which the translated decoder
-ignores. The Fiat–Shamir extractor can reconstruct the completed view from the verifier log,
-as in the straight-line fragment of [ChiesaYogev2024, v1.2, Theorem 14.4.1]. The equivalence
-concerns the probability of valid acceptance with failed extraction.
+On acceptance, the translated SR decoder uses the one-message decoder on the statement, path,
+payload and verdict. The Fiat–Shamir extractor can reconstruct the completed view from the
+verifier log, as in the straight-line fragment of [ChiesaYogev2024, v1.2, Theorem 14.4.1].
+The equivalence concerns the probability of valid acceptance with failed extraction.
 The extractors in [CO25, Theorem 3.19]
 read the statement, the prover's trace and the proof or final messages
 ([CO25, Definitions 3.6 and 3.14]) in the straight-line case. The rewinding case also gives

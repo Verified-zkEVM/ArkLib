@@ -29,8 +29,8 @@ namespace FiatShamir
 
 variable {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
 
-/-- Read the prover's optional claim from its retained transcript and payload, and transport the claim to
-the proof path. -/
+/-- Read the prover's optional claim from its retained transcript and payload. Transport the
+result to the proof path. -/
 def readStatement (read : ∀ tr, Out tr → Option (T tr.path)) {path : Path s}
     (out : (view : PlainView s path) × Out view.1) : Option (T path) :=
   out.1.2 ▸ read out.1.1 out.2
