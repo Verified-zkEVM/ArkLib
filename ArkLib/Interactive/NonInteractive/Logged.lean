@@ -73,7 +73,9 @@ namespace NARG
 local notation "protocol" => Protocol.narg P
 local notation "Obs" => Outcome plainSig protocol Out (fun p => T (Protocol.narg.pathEquiv p))
 
-/-- Log the flattened prover and verifier, then extract at the accepted verdict. -/
+/-- Run and log the flattened prover and the verifier's decision. If the verifier accepts and
+the output reader returns a witness, pass that witness and the public query logs to the extractor.
+Return the statement, outcome and optional extracted witness. -/
 def extractionProgram (V : NARG.Verifier world S P T)
     (reader : S → Extractor.OutputReader (s := protocol) (Out := Out) (Wout := Wout)
       (T := fun p => T (Protocol.narg.pathEquiv p)))
@@ -102,7 +104,8 @@ private theorem nargProgram_eq (adv : AdaptiveProver world S protocol Out) :
   rintro ⟨proof, finish⟩
   simp only [_root_.map_bind, LawfulApplicative.map_pure]
 
-/-- The adaptive extraction game has the flattened program's public logs and extraction result. -/
+/-- The one-message adaptive extraction game equals the flattened program with its private
+coin and world queries routed to the game's interface. -/
 theorem adaptiveExtractionGame_eq (V : NARG.Verifier world S P T)
     (reader : S → Extractor.OutputReader (s := protocol) (Out := Out) (Wout := Wout)
       (T := fun p => T (Protocol.narg.pathEquiv p)))

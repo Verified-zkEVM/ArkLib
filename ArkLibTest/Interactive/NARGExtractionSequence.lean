@@ -14,8 +14,8 @@ import VCVio.OracleComp.FinRatPMF
 
 Both decisions set a register to true. The first extractor reads the register and the second
 clears it. Each extractor succeeds immediately after its own decision. Running the second
-extractor before the first makes the first extractor fail. Both relations are always true,
-so a constant extractor succeeds on the composite.
+extractor before the first makes the first extractor fail. The composite admits a constant
+extractor because its input relation is always true.
 
 In the fresh-bit test both extractors are deterministic and make no queries. A valid middle
 witness must equal the first verifier's fresh bit. The prover commits its witness before that
@@ -161,8 +161,8 @@ example (Q : ℕ) : NARG.Verifier.proofKnowledgeSoundnessWith V world counts R Q
 example (Q : ℕ) : NARG.Verifier.proofKnowledgeSoundnessWith V world counts R Q clearBit 0 :=
   component clearBit (fun _ _ _ => rfl) Q
 
-/-- A zero-query adversary defeats the proposed extractor sequence. A constant extractor succeeds
-on this composite because both witness relations are always true. -/
+/-- A zero-query adversary refutes the zero-error knowledge bound for `extractBoth` on the
+shared-register composite. -/
 private theorem sharedRegister_sequence_fails :
     ¬ NARG.Verifier.proofKnowledgeSoundnessWith (NARG.Verifier.seq V V) world counts
       R 0 extractBoth 0 := by
@@ -223,8 +223,8 @@ private def seqExtract : Extractor.StraightLine bitSpec (Protocol.narg (Unit × 
   let b ← returnBit entry.2 ⟨tr.1.2, ()⟩ w (pl ++ vl.take 1) (vl.drop 1)
   failFirst stmt ⟨tr.1.1, ()⟩ b pl (vl.take 1)
 
-/-- Every adversary commits its output witness before the fresh decision bit. Its chance of
-supplying a valid middle witness is at most one half, even when the extractor always fails. -/
+/-- In the first extraction game, the prover supplies its output witness before the decision
+draws a fresh bit. The probability that the witness matches the accepted bit is at most one half. -/
 private theorem first_bound (adv : AdaptiveProver bitSpec Unit (Protocol.narg Unit)
     (fun _ => Bool)) :
     Pr{let z ← bits.experiment (NARG.extractionProgram first (fun _ => guessDecoder.reader)
@@ -376,8 +376,8 @@ private def fixedProver {S P W : Type} (s : S) (p : P) (w : W) :
     AdaptiveProver bitSpec S (Protocol.narg P) (fun _ => W) :=
   ⟨Unit, pure (s, ()), fun _ _ => pure ⟨p, pure w⟩⟩
 
-/-- The fresh-bit composite always accepts an admissible false input. Its knowledge error is
-one for every extractor. -/
+/-- No extractor gives the fresh-bit composite knowledge soundness with error below one, even
+against zero-query adversaries. -/
 private theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
     (E : Extractor.StraightLine bitSpec (Protocol.narg (Unit × Unit))
       falseInput.Witness (fun _ => Unit)) :
@@ -432,7 +432,8 @@ example {ε : ℝ≥0∞} (hε : ε < 1) :
   rintro ⟨extract, h⟩
   exact composite_error hε extract (h 0)
 
--- The second extractor always returns a valid witness. Sequential extraction always fails.
+-- The second extractor returns the middle statement as its witness. The composite verifier
+-- accepts, and the sequential extractor returns no witness.
 run_cmd do
   for b in [true, false] do
     let game := NARG.extractionProgram second (fun _ _ _ _ => some ()) returnBit

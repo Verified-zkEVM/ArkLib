@@ -41,7 +41,8 @@ def SRProver.toNARG (adv : SRProver ambient S s Payload)
   choose := (fun z => (z.1, ⟨z.2.1, pack z.1 z.2.1 z.2.2⟩)) <$> adv
   prover _ z := pure ⟨z.1, pure z.2⟩
 
-/-- The SR prover performs every query in the chooser. Its remaining two steps are pure. -/
+/-- The translated one-message prover's flattened program runs the SR prover and repackages its
+result. All queries occur in the chooser. -/
 theorem SRProver.nargProgram_toNARG (adv : SRProver ambient S s Payload)
     (pack : ∀ stmt p, Payload stmt p → Out ⟨p, ()⟩) :
     (adv.toNARG pack).nargProgram = (fun z => (z.1, ⟨z.2.1, pack z.1 z.2.1 z.2.2⟩)) <$> adv := by
@@ -118,7 +119,7 @@ private theorem map_nargGame (adv : AdaptiveProver World S (Protocol.narg (Path 
   simp only [liftComp_fiatShamir_decide, decidePath, map_eq_pure_bind, bind_assoc]
   rfl
 
-/-- The compiled verifier returns the path and payload from the SR outcome. -/
+/-- Package the path, payload and verdict of an SR outcome as a one-message outcome. -/
 def SROutcome.nargOutcome (obs : SROutcome ambient S s (fun _ p => Out ⟨p, ()⟩) T) :
     Outcome plainSig (Protocol.narg (Path s)) Out (fun p => T (Protocol.narg.pathEquiv p)) :=
   ⟨⟨obs.path, ()⟩, obs.proverOut, obs.verdict⟩
@@ -181,9 +182,9 @@ private theorem measurable_soundEvent {A B : Type} [MeasurableSpace A] [Discrete
   (measurable_fst (MeasurableSet.of_discrete (s := {a | p a}))).inter
     (measurable_snd (MeasurableSet.of_discrete (s := {b | q b})))
 
-/-- Adaptive Fiat–Shamir and state-restoration soundness have the same error at each budget.
-Both games use the keyed challenge cache from the empty state. See [ChiesaYogev2024, v1.2,
-Lemma 14.2.1 and Theorem 14.3.1] and [CO25, Theorem 3.18]. -/
+/-- Adaptive Fiat–Shamir soundness and adaptive state-restoration soundness hold at the same
+bounds on queries and error. Both games start with an empty statement-keyed challenge cache
+([ChiesaYogev2024, v1.2, Lemma 14.2.1 and Theorem 14.3.1] and [CO25, Theorem 3.18]). -/
 theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
     (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) :
     NARG.Verifier.soundness V.fiatShamir (world.prod (.cached _)) counts input output Q ε ↔
@@ -231,8 +232,9 @@ theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
     rw [StatefulOracle.experiment_map, Functor.map_map]
     exact V.experiment_fiatShamir_toSR world adv.val bad
 
-/-- Uniform round error and a path with at most `k` challenges give Fiat–Shamir error
-`(Q + k) * e` by the state-restoration bound of [ChiesaYogev2024, v1.2, Theorem 31.2.1]. -/
+/-- Round-by-round soundness gives Fiat–Shamir error `(Q + k) * e` at budget `Q` when all keyed
+challenge queries count, each round has error at most `e`, and every path has at most `k`
+challenges ([ChiesaYogev2024, v1.2, Theorem 31.2.1]). -/
 theorem Verifier.fiatShamir_soundness_of_rbrSoundness {input : PromiseRelation S}
     {output : PromiseRelation.Family (Path s) T} {ε : ChallengeNode plainSig s → ℝ≥0∞}
     {k : ℕ} {e : ℝ≥0∞}

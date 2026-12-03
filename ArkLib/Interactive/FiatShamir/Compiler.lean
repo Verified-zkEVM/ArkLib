@@ -70,7 +70,8 @@ def FiatShamir.ofOutcome (obs : Outcome plainSig s Out T) :
       (fun p => T (Protocol.narg.pathEquiv p)) :=
   ⟨⟨obs.1.path, ()⟩, ⟨toPlainView s obs.1, obs.2.1⟩, obs.2.2⟩
 
-/-- Lifting the compiled decision runs completion and then the source decision. -/
+/-- The lifted Fiat–Shamir decision completes the proof path with statement-keyed challenges,
+then runs the source verifier's decision on that view. -/
 theorem liftComp_fiatShamir_decide (V : Verifier ambient s S T) (stmt : S)
     (path : Path (Protocol.narg (Path s))) (view : PlainView (Protocol.narg (Path s)) path) :
     liftComp (V.fiatShamir.decide stmt path view).run
