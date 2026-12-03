@@ -91,7 +91,8 @@ section StateRestoration
 
 variable {Out WitOut : S → Path rounds.protocol → Type}
   {statement : (obs : SROutcome ambient S rounds.protocol Out T) → Option (T obs.path)}
-  {witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t)}
+  {witness : ∀ stmt path, PlainView rounds.protocol path → ∀ t,
+    Out stmt path → Option ((output path).Witness t)}
   {readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path}
 
 /-- Round-by-round knowledge soundness with per-round errors gives state-restoration knowledge
@@ -102,10 +103,11 @@ witness. Its running time is unrestricted. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig rounds.protocol) (rounds.roundEps ε))
-    (decode : ∀ stmt tr, WitOut stmt tr.path → W stmt tr)
+    (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
-      relOut stmt tr t (decode stmt tr (readOut stmt tr.path t w)))
+      ∃ d, decode stmt tr (readOut stmt tr.path t w) = some d ∧
+        relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srKnowledgeSoundness (Out := Out) world counts input output statement witness readOut Q
       (Q * (⨆ i, ε i) + ∑ i, ε i) :=
@@ -120,10 +122,11 @@ valid acceptances of admissible inputs. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds_uniform
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig rounds.protocol) εNode)
-    (decode : ∀ stmt tr, WitOut stmt tr.path → W stmt tr)
+    (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
-      relOut stmt tr t (decode stmt tr (readOut stmt tr.path t w)))
+      ∃ d, decode stmt tr (readOut stmt tr.path t w) = some d ∧
+        relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, εNode c ≤ e) :
     V.srKnowledgeSoundness (Out := Out) world counts input output statement witness readOut
       Q ((Q + n : ℕ) * e) :=
@@ -145,10 +148,12 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds
       (fun p => output (Protocol.narg.pathEquiv p)))
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig rounds.protocol) (rounds.roundEps ε))
-    (decode : ∀ stmt (tr : Transcript plainSig rounds.protocol), Wout ⟨tr.path, ()⟩ → W stmt tr)
+    (decode : ∀ stmt (tr : Transcript plainSig rounds.protocol),
+      Wout ⟨tr.path, ()⟩ → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
-      relOut stmt tr t (decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w)))
+      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+        relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _)) counts input output D
       (fun q => q * (⨆ i, ε i) + ∑ i, ε i) := by
@@ -170,10 +175,12 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds_u
       (fun p => output (Protocol.narg.pathEquiv p)))
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig rounds.protocol) εNode)
-    (decode : ∀ stmt (tr : Transcript plainSig rounds.protocol), Wout ⟨tr.path, ()⟩ → W stmt tr)
+    (decode : ∀ stmt (tr : Transcript plainSig rounds.protocol),
+      Wout ⟨tr.path, ()⟩ → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
-      relOut stmt tr t (decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w)))
+      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+        relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, εNode c ≤ e) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _)) counts input output D
       (fun q => (q + n : ℕ) * e) :=

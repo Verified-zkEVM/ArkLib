@@ -93,7 +93,7 @@ theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n)
 /-- Perfect completeness with the identity converter: the prover's witness is the relation's. -/
 theorem halfReduction_completeness :
     halfReduction.completeness zeroOracle halfInput (anyOutput.const (Path zero))
-      (fun _ o => o) (fun _ _ _ => some ()) (fun _ i => i) 0 := by
+      (fun _ o => some o) (fun _ _ _ => some ()) (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 2 * i.val = n) => ?_⟩
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (halfReduction.runOutcome n i)] _
@@ -124,7 +124,8 @@ theorem tagLens_isComplete :
 both sides. -/
 theorem taggedReduction_completeness :
     taggedReduction.completeness zeroOracle taggedInput
-      (anyTaggedOutput.const (Path zero)) (fun _ o => o) (fun _ _ _ => some ()) (fun _ i => i) 0 :=
+      (anyTaggedOutput.const (Path zero)) (fun _ o => some o)
+      (fun _ _ _ => some ()) (fun _ i => i) 0 :=
   Reduction.liftContext_completeness tagLens halfReduction zeroOracle
     tagLens_isComplete halfReduction_completeness
 

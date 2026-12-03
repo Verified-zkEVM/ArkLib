@@ -15,13 +15,14 @@ public import ArkLib.Interactive.NonInteractive.Logged
 The verifier's completion queries determine its view. Removing those queries from its log
 leaves exactly the decision log of the source verifier.
 
-On acceptance, the compiled and SR witness decoders receive the same statement, path, payload
-and verdict. The Fiat–Shamir extractor can reconstruct the completed view from the verifier log,
-as in the straight-line fragment of [ChiesaYogev2024, v1.2, Theorem 14.4.1]. The equivalence
-concerns the probability of valid acceptance with failed extraction.
+On acceptance, the translated SR decoder uses the one-message decoder on the statement, path,
+payload and verdict. The Fiat–Shamir extractor can reconstruct the completed view from the
+verifier log, as in the straight-line fragment of [ChiesaYogev2024, v1.2, Theorem 14.4.1].
+The equivalence concerns the probability of valid acceptance with failed extraction.
 The extractors in [CO25, Theorem 3.19]
 read the statement, the prover's trace and the proof or final messages
-([CO25, Definitions 3.6 and 3.14]).
+([CO25, Definitions 3.6 and 3.14]) in the straight-line case. The rewinding case also gives
+the extractor the verifier's challenges and black-box access to the prover.
 -/
 
 @[expose] public section
@@ -94,7 +95,8 @@ local notation "Payload" => fun (_ : S) (p : Path s) => Out (Sigma.mk p ())
 local notation "Obs" => SROutcome ambient S s Payload T
 
 /-- Decode an SR payload using the one-message decoder at its accepted verdict. -/
-def FiatShamir.srWitness (D : Decoder) (stmt : S) (p : Path s) (t : T p) (out : Out ⟨p, ()⟩) :
+def FiatShamir.srWitness (D : Decoder) (stmt : S) (p : Path s) (_view : PlainView s p)
+    (t : T p) (out : Out ⟨p, ()⟩) :
     Option ((output p).Witness t) :=
   (D stmt).witness ⟨⟨p, ()⟩, out, some t⟩ t rfl
 
@@ -315,10 +317,11 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
     {ε : ChallengeNode plainSig s → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig s) ε)
-    (decode : ∀ stmt (tr : Transcript plainSig s), Wout ⟨tr.path, ()⟩ → W stmt tr)
+    (decode : ∀ stmt (tr : Transcript plainSig s), Wout ⟨tr.path, ()⟩ → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
-      relOut stmt tr t (decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w)))
+      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+        relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _)) counts input output D

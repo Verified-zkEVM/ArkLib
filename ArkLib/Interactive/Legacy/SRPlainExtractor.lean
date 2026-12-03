@@ -94,7 +94,7 @@ theorem srKnowledgeSoundnessWith_of_legacyPlain
         (Salt := Salt)) Q ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
       srEmptyWorld (srCounts S Salt pSpec) (legacyRel relation)
-      ((legacyRel IP.acceptRelation).const _) SROutcome.verdict (fun _ _ _ _ => some ())
+      ((legacyRel IP.acceptRelation).const _) SROutcome.verdict (fun _ _ _ _ _ => some ())
       (fun _ _ _ => id) (embedSRExtractor (plainSRExtractor E)) Q ε := by
   apply srKnowledgeSoundnessWith_of_legacyReduction init hInit V relation (plainSRExtractor E) Q ε
   rw [plainSRExtractor_toReduction]
@@ -113,7 +113,7 @@ theorem srKnowledgeSoundness_uniform_of_legacyPlain
     ∃ E : SRExtractor []ₒ S (saltedProtocol Salt pSpec) (fun _ => W) (fun _ _ => Unit), ∀ Q,
       (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
         srEmptyWorld (srCounts S Salt pSpec) (legacyRel relation)
-        ((legacyRel IP.acceptRelation).const _) SROutcome.verdict (fun _ _ _ _ => some ())
+        ((legacyRel IP.acceptRelation).const _) SROutcome.verdict (fun _ _ _ _ _ => some ())
         (fun _ _ _ => id) E Q (error Q) := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor (plainSRExtractor E), fun Q =>

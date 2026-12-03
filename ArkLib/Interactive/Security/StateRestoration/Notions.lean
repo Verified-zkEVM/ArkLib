@@ -29,31 +29,36 @@ variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → 
 
 local notation "Obs" => SROutcome ambient S s Out T
 
-/-- On acceptance, read the prover's optional claim and decode its payload at the verifier's
-verdict. On rejection, the judgement records no claim. -/
+/-- Read the prover's optional claim on acceptance. The judgement decodes the output witness
+from the chosen statement, path, completed view, accepted verdict and prover payload. -/
 def SROutcome.outputJudgement (output : PromiseRelation.Family (Path s) T)
     (statement : (obs : Obs) → Option (T obs.path))
-    (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t)) :
+    (witness : ∀ stmt path, PlainView s path → ∀ t,
+      Out stmt path → Option ((output path).Witness t)) :
     OutputJudgement Obs output where
   context := SROutcome.path
   verdict := SROutcome.verdict
   proverStatement obs := obs.verdict.bind fun _ => statement obs
-  witness obs t _ := witness obs.stmt obs.path t obs.proverOut
+  witness obs t _ := witness obs.stmt obs.path obs.view t obs.proverOut
 
-/-- Resume extraction when the verifier accepts and the payload decodes at its verdict. -/
+/-- Run the extractor on the decoded output witness, the completed view and both query logs.
+Return `none` if the verifier rejects or the payload fails to decode at the completed view and
+accepted verdict. -/
 def SROutcome.extractWith (obs : Obs) {output : PromiseRelation.Family (Path s) T}
-    (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
+    (witness : ∀ stmt path, PlainView s path → ∀ t,
+      Out stmt path → Option ((output path).Witness t))
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
     (E : SRExtractor ambient S s WitIn WitOut) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec S s)) (Option (WitIn obs.stmt)) := do
   let some t := obs.verdict | return none
-  let some w := witness obs.stmt obs.path t obs.proverOut | return none
+  let some w := witness obs.stmt obs.path obs.view t obs.proverOut | return none
   (E.extract obs.stmt obs.path obs.view (readOut _ _ t w) obs.adversaryLog obs.verifierLog).run
 
 /-- Extract from the decoded prover payload using the cache and world left by verification. -/
 def srExtractionGame (V : Verifier ambient s S T)
     {output : PromiseRelation.Family (Path s) T}
-    (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
+    (witness : ∀ stmt path, PlainView s path → ∀ t,
+      Out stmt path → Option ((output path).Witness t))
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
     (E : SRExtractor ambient S s WitIn WitOut) (adv : SRProver ambient S s Out) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec S s))
@@ -66,7 +71,8 @@ and in the experiment without extraction. -/
 theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient s S T)
     (oracle : StatefulOracle unifSpec (ambient + keyedChallengeSpec S s))
     {output : PromiseRelation.Family (Path s) T}
-    (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
+    (witness : ∀ stmt path, PlainView s path → ∀ t,
+      Out stmt path → Option ((output path).Witness t))
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
     (E : SRExtractor ambient S s WitIn WitOut) (adv : SRProver ambient S s Out)
     (project : S → Obs → α) :
@@ -122,7 +128,8 @@ game. Its extractor makes zero reruns of the adversary. -/
 noncomputable def Verifier.srExtractionInterface [MeasurableSpace S] [MeasurableSpace Obs]
     [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
     {output : PromiseRelation.Family (Path s) T}
-    (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
+    (witness : ∀ stmt path, PlainView s path → ∀ t,
+      Out stmt path → Option ((output path).Witness t))
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path) :
     ExtractionInterface (V.srModel world counts (Out := Out) queryBound) WitIn where
   Ext := SRExtractor ambient S s WitIn WitOut
@@ -134,7 +141,8 @@ noncomputable def Verifier.srExtractionInterface [MeasurableSpace S] [Measurable
 theorem Verifier.srExtractionInterface_marginal [MeasurableSpace S] [MeasurableSpace Obs]
     [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
     {output : PromiseRelation.Family (Path s) T}
-    (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
+    (witness : ∀ stmt path, PlainView s path → ∀ t,
+      Out stmt path → Option ((output path).Witness t))
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
     (E : SRExtractor ambient S s WitIn WitOut) (adv : (V.srModel world counts queryBound).Adv) :
     ((V.srExtractionInterface world counts queryBound witness readOut).experiment E adv).map
@@ -152,7 +160,8 @@ places no time bound on `E`. -/
 def Verifier.srKnowledgeSoundnessWith (input : PromiseRelation S)
     (output : PromiseRelation.Family (Path s) T)
     (statement : (obs : Obs) → Option (T obs.path))
-    (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
+    (witness : ∀ stmt path, PlainView s path → ∀ t,
+      Out stmt path → Option ((output path).Witness t))
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
     (E : SRExtractor ambient S s input.Witness WitOut) (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace S := ⊤
@@ -170,7 +179,8 @@ a different extractor at each budget. -/
 def Verifier.srKnowledgeSoundness (input : PromiseRelation S)
     (output : PromiseRelation.Family (Path s) T)
     (statement : (obs : Obs) → Option (T obs.path))
-    (witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t))
+    (witness : ∀ stmt path, PlainView s path → ∀ t,
+      Out stmt path → Option ((output path).Witness t))
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace S := ⊤
@@ -182,7 +192,8 @@ def Verifier.srKnowledgeSoundness (input : PromiseRelation S)
 
 variable {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
   {statement : (obs : SROutcome ambient S s Out T) → Option (T obs.path)}
-  {witness : ∀ stmt path t, Out stmt path → Option ((output path).Witness t)}
+  {witness : ∀ stmt path, PlainView s path → ∀ t,
+      Out stmt path → Option ((output path).Witness t)}
   {readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path}
   {q q' : ℕ} {ε ε' : ℝ≥0∞}
 

@@ -140,7 +140,7 @@ theorem completeness_iff (world : StatefulOracle unifSpec oSpec)
     (embedReduction R).completeness
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      (legacyRel relIn) ((legacyRel relOut).const _) (fun _ o => o.1)
+      (legacyRel relIn) ((legacyRel relOut).const _) (fun _ o => some o.1)
       Interactive.Extractor.OutputReader.ofPair
       (fun _ w => w) ε ↔
       R.completeness world.init world.impl relIn relOut ε := by
@@ -512,14 +512,6 @@ def knowledgeOutputDecoder (relOut : Set (StmtOut × WitOut)) :
   witness := Interactive.Extractor.OutputReader.ofPair
   convert _ _ := id
 
-/-- The output judgement of a legacy relation: the verifier's verdict with the prover's output
-witness. -/
-def knowledgeJudgement (relOut : Set (StmtOut × WitOut)) :
-    OutputJudgement
-      (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut))
-      ((legacyRel relOut).const (Path (protocol pSpec))) :=
-  (knowledgeOutputDecoder relOut).judgement
-
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 
 /-- The legacy knowledge event, read through `OptionT`, has the interaction-layer measure of the
@@ -541,7 +533,7 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
           (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (extractionGame (embedVerifier V) Interactive.Extractor.OutputReader.ofPair
           (liftExtractor E) stmt (embedProver P stmt aux))]
-        {z | (knowledgeJudgement relOut).valid z.1 ∧
+        {z | (knowledgeOutputDecoder relOut).judgement.valid z.1 ∧
           ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel stmt wit} := by
   let : MeasurableSpace
     (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
@@ -561,9 +553,9 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
           (V.liftOracles (targetSpec := unifSpec + oSpec)) (combinedExtractor E) stmt))
   have hmeas : MeasurableSet {z : Outcome plainSig (protocol pSpec)
       (fun _ => StmtOut × WitOut) (fun _ => StmtOut) × Option WitIn |
-      (knowledgeJudgement relOut).valid z.1 ∧
+      (knowledgeOutputDecoder relOut).judgement.valid z.1 ∧
         ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel stmt wit} :=
-    show MeasurableSet (Prod.fst ⁻¹' {obs | (knowledgeJudgement relOut).valid obs} ∩
+    show MeasurableSet (Prod.fst ⁻¹' {obs | (knowledgeOutputDecoder relOut).judgement.valid obs} ∩
       Prod.snd ⁻¹' {o : Option WitIn | ∀ wit ∈ o, ¬ (legacyRel relIn).rel stmt wit}) from
     (measurable_fst MeasurableSpace.measurableSet_top).inter
       (measurable_snd (Option.measurableSet_option_iff.mpr (hW _)))
@@ -572,7 +564,7 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
   congr 1
   congr 1
   funext ⟨⟨tr, out, v⟩, ex⟩
-  cases v <;> simp [knowledgeJudgement, knowledgeOutputDecoder,
+  cases v <;> simp [knowledgeOutputDecoder,
     Interactive.Extractor.OutputDecoder.judgement, OutputJudgement.valid, OutputJudgement.ofOutcome,
     legacyRel, Interactive.Extractor.OutputReader.ofPair, and_comm]
 

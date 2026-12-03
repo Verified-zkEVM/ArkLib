@@ -3,13 +3,14 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: ArkLib Contributors
 -/
-import ArkLib.Interactive.Security.StateRestoration.Notions
+import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 
-/-! Regression tests for partial decoding of a state-restoration prover's payload. -/
+/-! State-restoration tests for witness decoding that can fail or use completed challenges. -/
 
 namespace Interactive.Tests.SRWitness
 
-open PFunctor FreeM OracleComp OracleSpec Oracle
+open PFunctor FreeM OracleComp OracleSpec Oracle MeasureTheory
+open scoped ENNReal
 
 private abbrev s := Protocol.done
 
@@ -22,7 +23,7 @@ private abbrev output (_ : Path s) : PromiseRelation Bool where
     | true, b => b = true
     | false, e => nomatch e
 
-private def decode (_ : Unit) (p : Path s) :
+private def decode (_ : Unit) (p : Path s) (_ : PlainView s p) :
     (t : Bool) → Bool → Option ((output p).Witness t)
   | false, _ => none
   | true, b => some b
@@ -124,8 +125,8 @@ private def claim (obs : Record) : Option (Target obs.path) :=
   | ⟨true, _⟩ => some ()
   | ⟨false, _⟩ => none
 
-private def branchDecode (_ : Unit) (p : Path protocol) (_ : Target p) (w : Payload () p) :
-    Option Unit := some w
+private def branchDecode (_ : Unit) (p : Path protocol) (_ : PlainView protocol p) (_ : Target p)
+    (w : Payload () p) : Option Unit := some w
 
 private def branchJudgement := SROutcome.outputJudgement branchOutput claim branchDecode
 
@@ -146,5 +147,196 @@ example (E : SRExtractor emptySpec Unit protocol input.Witness Payload)
   ⟨E, h⟩
 
 end Branch
+
+namespace Coin
+
+private abbrev protocol : Protocol := .challenge Bool .done
+
+private instance : DecidableEq (ChallengeNode plainSig protocol) := by
+  rintro ⟨(_ | ⟨_, tail⟩), _⟩ ⟨(_ | ⟨_, other⟩), _⟩
+  · exact isTrue rfl
+  · exact other.elim
+  · exact tail.elim
+  · exact tail.elim
+
+private instance (q : ChallengeNode plainSig protocol) :
+    SampleableType (challengeSpec plainSig protocol q) :=
+  match q with
+  | ⟨.inl _, _⟩ => inferInstanceAs (SampleableType Bool)
+  | ⟨.inr ⟨_, tail⟩, _⟩ => tail.elim
+
+private abbrev counts (_ : (unifSpec + (emptySpec + keyedChallengeSpec Unit protocol)).Domain) :=
+  True
+
+private abbrev Payload (_ : Unit) (_ : Path protocol) := Bool
+
+private abbrev Record := SROutcome emptySpec Unit protocol Payload (fun _ => Unit)
+
+private def accept : Verifier emptySpec protocol Unit (fun _ => Unit) where
+  decide _ _ _ := pure ()
+
+private def output (_ : Path protocol) : PromiseRelation Unit :=
+  .ofRel fun _ (b : Bool) => b = true
+
+private def decode (_ : Unit) (p : Path protocol) (view : PlainView protocol p) (_ : Unit)
+    (payload : Bool) : Option Bool :=
+  some (Bool.xor payload view.val.1)
+
+private def judgement := SROutcome.outputJudgement output (SROutcome.verdict : Record → _) decode
+
+private def obs (payload challenge : Bool) : Record :=
+  ⟨(), ⟨(), ()⟩, toPlainView protocol ⟨challenge, ()⟩, payload, some (), [], []⟩
+
+/-- For either payload, exactly one completed challenge decodes to a valid witness. -/
+private theorem valid_iff (payload challenge : Bool) :
+    judgement.valid (obs payload challenge) ↔ challenge = !payload := by
+  cases payload <;> cases challenge <;>
+    simp [judgement, OutputJudgement.valid, SROutcome.outputJudgement, obs, decode, output] <;> rfl
+
+private def prover (payload : Bool) : SRProver emptySpec Unit protocol Payload :=
+  pure ⟨(), ⟨(), ()⟩, payload⟩
+
+private def failExtract :
+    SRExtractor emptySpec Unit protocol input.Witness (fun _ _ => Unit) :=
+  .ofDeterministic fun _ _ _ => none
+
+private abbrev Result := Σ stmt : Unit, Record × Option (input.Witness stmt)
+
+private def game (adv : SRProver emptySpec Unit protocol Payload) : ProbComp Result :=
+  (world.prod (.cached _)).experiment
+    (srExtractionGame accept (output := output) decode (fun _ _ _ _ => ()) failExtract adv)
+
+private def bad (z : Result) : Prop :=
+  input.admissible z.1 ∧ judgement.valid z.2.1 ∧ ∀ w ∈ z.2.2, ¬input.rel z.1 w
+
+private theorem game_eq (payload : Bool) :
+    game (prover payload) = (fun b => ⟨(), obs payload b, none⟩) <$> ($ᵗ Bool : ProbComp Bool) := by
+  apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Result) 1)
+  funext answer
+  change Fin 2 at answer
+  fin_cases answer <;> rfl
+
+private def returnBit : SRExtractor emptySpec Unit protocol (fun _ => Bool) Payload where
+  extract _ _ _ bit _ _ := OptionT.mk (pure (some bit))
+
+/-- With payload `false`, extraction returns the challenge from the same completion. -/
+example :
+    (world.prod (.cached _)).experiment
+        (srExtractionGame accept (output := output) decode (fun _ _ _ bit => bit) returnBit
+          (prover false)) =
+      (fun b => ⟨(), obs false b, some b⟩) <$> ($ᵗ Bool : ProbComp Bool) := by
+  apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Σ _ : Unit, Record × Option Bool) 1)
+  funext answer
+  change Fin 2 at answer
+  fin_cases answer <;> rfl
+
+/-- For either payload, the verifier accepts with a valid decoded witness and extraction fails
+with probability one half. -/
+private theorem bad_probability (payload : Bool) :
+    Pr{let z ← game (prover payload)}[bad z] = 1 / 2 := by
+  rw [game_eq, prEvent_map]
+  rw [prEvent_congr _ _ (fun b => b = !payload) (fun b => by
+    simpa [bad] using valid_iff payload b)]
+  rw [SampleableType.prEvent_uniformSample_eq_singleton, one_div]
+  simp
+
+/-- At budget zero, one half is the sharp SR knowledge error for the failing extractor. -/
+example (ε : ℝ≥0∞) :
+    accept.srKnowledgeSoundnessWith world counts input output (SROutcome.verdict : Record → _)
+      decode (fun _ _ _ _ => ()) failExtract 0 ε ↔ 1 / 2 ≤ ε := by
+  let : MeasurableSpace Unit := ⊤
+  let : MeasurableSpace Record := ⊤
+  let : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
+  have hbad : MeasurableSet {z | bad z} := by
+    apply MeasurableSpace.measurableSet_iInf.mpr
+    intro stmt
+    change MeasurableSet {z : Record × Option (input.Witness stmt) |
+      input.admissible stmt ∧ judgement.valid z.1 ∧ ∀ w ∈ z.2, ¬input.rel stmt w}
+    simp only [Option.mem_def, not_false_eq_true, implies_true, and_true, true_and,
+      measurableSet_setOfPred]
+    exact (Measurable.of_discrete : Measurable judgement.valid).comp measurable_fst
+  have hmeasure (adv : SRProver emptySpec Unit protocol Payload) :
+      𝒟[game adv] {z | bad z} = Pr{let z ← game adv}[bad z] :=
+    (prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp hbad)).symm
+  constructor
+  · intro h
+    have hb := (h ⟨prover false, isQueryBoundP_pure ..⟩).2.2
+    change 𝒟[game (prover false)] {z | bad z} ≤ ε at hb
+    rwa [hmeasure, bad_probability] at hb
+  · intro hε adv
+    refine ⟨accept.srExtractionInterface_marginal world counts 0 (output := output) decode
+      (fun _ _ _ _ => ()) failExtract adv, le_rfl, ?_⟩
+    change 𝒟[game adv.val] {z | bad z} ≤ ε
+    rw [hmeasure]
+    obtain ⟨adv, hbound⟩ := adv
+    induction adv using OracleComp.inductionOn with
+    | pure result =>
+      obtain ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩, payload⟩ := result
+      exact (bad_probability payload).le.trans hε
+    | query_bind q next _ =>
+      have hq := ((isQueryBoundP_query_bind_iff counts q next 0).mp hbound).1
+      exact hq.elim (fun h => (h trivial).elim) (fun h => (Nat.lt_irrefl 0 h).elim)
+
+private def challenge (tr : Transcript plainSig protocol) : Bool := tr.1
+
+private def acceptTrue : Verifier emptySpec protocol Unit (fun _ => Unit) where
+  decide _ _ view := OptionT.mk (pure (if challenge view.val = true then some () else none))
+
+private abbrev Witness (_ : Unit) (tr : Transcript plainSig protocol) :=
+  { _u : Unit // challenge tr = true }
+
+private def decodeRBR (stmt : Unit) (tr : Transcript plainSig protocol) (_ : Unit) :
+    Option (Witness stmt tr) :=
+  if h : challenge tr = true then some ⟨(), h⟩ else none
+
+private abbrev unitRelation : PromiseRelation Unit := .ofRel fun _ (_ : Unit) => True
+
+private def relOut (stmt : Unit) (tr : Transcript plainSig protocol) (_ : Unit)
+    (_ : Witness stmt tr) : Prop := True
+
+private theorem rbr :
+    acceptTrue.rbrKnowledgeSoundnessOfNodes world.impl unitRelation.admissible unitRelation.rel
+      relOut (challengeQueryImpl plainSig protocol) (fun _ => 0) := by
+  refine ⟨{
+    Witness := fun _ {_} _ _ => Unit
+    toFun := fun _ {_} _ _ _ => True
+    extractRoot := fun _ _ => ()
+    extractStep := fun _ {_ _} _ _ _ _ => ()
+    extractLeaf := fun _ _ _ _ => ()
+    root := fun _ _ _ _ => trivial
+    send := fun {_ _} _ _ _ _ _ _ _ => trivial
+    leaf := fun _ _ _ _ _ => trivial }, ?_⟩
+  intros
+  simp
+
+/-- On the rejecting view, the completed-view extractor returns no witness. -/
+example :
+    ((rbr.choose.srExtractor (ambient := emptySpec) (WitOut := fun _ _ => Unit) decodeRBR).extract
+      () _ (toPlainView protocol ⟨false, ()⟩) () [] []).run = pure none := rfl
+
+/-- The verifier that accepts only challenge `true` has zero SR knowledge error at every budget
+with a decoder that succeeds at challenge `true`. -/
+example (Q : ℕ) :
+    acceptTrue.srKnowledgeSoundness (Out := fun _ _ => Unit) world counts unitRelation
+      (fun _ => unitRelation) SROutcome.verdict (fun _ _ _ _ w => some w)
+      (fun _ _ _ w => w) Q 0 := by
+  simpa using Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
+    (world := world) (counts := counts) (input := unitRelation)
+    (output := fun _ => unitRelation) (Out := fun _ _ => Unit)
+    (WitOut := fun _ _ => Unit) (Q := Q) (statement := SROutcome.verdict)
+    (witness := fun _ _ _ _ w => some w) (readOut := fun _ _ _ w => w) rbr decodeRBR
+    (by
+      intro stmt tr t w _ h _
+      obtain ⟨st, verdict, final, hrun, rfl⟩ :=
+        (acceptTrue.validAcceptance_iff_support world.impl stmt tr _).mp h
+      change (some verdict, final) ∈ support
+        (pure ((if challenge tr = true then some () else none), st) : ProbComp _) at hrun
+      rw [support_pure, Set.mem_singleton_iff] at hrun
+      cases hb : challenge tr with
+      | false => simp [hb] at hrun
+      | true => exact ⟨⟨(), hb⟩, by simp [decodeRBR, hb], trivial⟩)
+    (fun _ => trivial)
+
+end Coin
 
 end Interactive.Tests.SRWitness

@@ -161,7 +161,7 @@ run_cmd do
       compiledExtractor keyedAdversary)
   let roundTrip := keyedWorld.experiment
     (srExtractionGame V (output := NARG.Verifier.proofOutput (Path protocol))
-      (fun _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
+      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
         (adv.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)
   let observe (p : Path protocol) (verdict : Option Unit) (w : Option (Bool × Bool)) :
       Bool × Bool × Option Unit × Option (Bool × Bool) :=

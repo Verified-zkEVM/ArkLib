@@ -456,8 +456,8 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     {inputI : PromiseRelation (InnerIn × inputsI.Data)}
     {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}
     {outputI : PromiseRelation.Family (Path s) (OracleVerifier.Output InnerOut outputsI)}
-    {readStatementO : ∀ tr, OuterO tr → OracleVerifier.Output OuterOut outputsO tr.path}
-    {readStatementI : ∀ tr, InnerO tr → OracleVerifier.Output InnerOut outputsI tr.path}
+    {readStatementO : ∀ tr, OuterO tr → Option (OracleVerifier.Output OuterOut outputsO tr.path)}
+    {readStatementI : ∀ tr, InnerO tr → Option (OracleVerifier.Output InnerOut outputsI tr.path)}
     {readWitnessO :
       ∀ obs : Outcome oracleSig s OuterO (OracleVerifier.Output OuterOut outputsO), ∀ t,
       obs.2.2 = some t → Option ((outputO (Transcript.path obs.1)).Witness t)}
@@ -467,21 +467,21 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
     {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
     (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI witnessO witnessI
-      (OutputJudgement.ofOutcome outputO (fun tr out => some (readStatementO tr out))
+      (OutputJudgement.ofOutcome outputO readStatementO
         readWitnessO).honest
-      (OutputJudgement.ofOutcome outputI (fun tr out => some (readStatementI tr out))
+      (OutputJudgement.ofOutcome outputI readStatementI
         readWitnessI).honest V.Compatible)
     (h : letI : MeasurableSpace (Outcome oracleSig s InnerO
           (OracleVerifier.Output InnerOut outputsI)) := ⊤
       Interactive.completeness inputI outputI
-        (OutputJudgement.ofOutcome outputI (fun tr out => some (readStatementI tr out))
+        (OutputJudgement.ofOutcome outputI readStatementI
           readWitnessI)
         (fun x w => 𝒟[oracle.experiment
           (V.runWithCoins x.1 x.2 (prover x (witnessI x w)))]) ε) :
     letI : MeasurableSpace (Outcome oracleSig s OuterO
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
     Interactive.completeness inputO outputO
-      (OutputJudgement.ofOutcome outputO (fun tr out => some (readStatementO tr out))
+      (OutputJudgement.ofOutcome outputO readStatementO
         readWitnessO)
       (fun x w => 𝒟[oracle.experiment ((V.liftContext lens).runWithCoins x.1 x.2
         (Prover.liftContext lens.toStatementLens.proj witLens prover x (witnessO x w)))]) ε := by

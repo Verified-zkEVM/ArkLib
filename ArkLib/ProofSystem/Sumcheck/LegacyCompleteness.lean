@@ -43,7 +43,8 @@ theorem legacyProver_perfectCompleteness :
           i))) := ⊤
     Interactive.completeness (legacyRel (Spec.relationRound R n deg D 0))
       ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
-      (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
+      (knowledgeOutputDecoderOn (protocol R deg n)
+        (Spec.relationRound R n deg D (Fin.last n))).judgement
       (fun x w => 𝒟[
         (world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n)))).experiment
           ((verifier R deg n D ambient).runWithCoins x.1 x.2

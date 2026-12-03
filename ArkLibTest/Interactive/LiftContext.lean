@@ -87,7 +87,7 @@ theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
   rfl
 
 theorem evenReduction_completeness :
-    evenReduction.completeness zeroOracle evenInput evenOutput (fun _ o => o)
+    evenReduction.completeness zeroOracle evenInput evenOutput (fun _ o => some o)
       (fun _ _ _ => some ()) (fun _ w => w) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n w (h : n % 2 = 0) => ?_⟩
@@ -135,7 +135,7 @@ theorem tagLens_isComplete :
 
 /-- Perfect completeness of the lifted reduction, from the inner one. -/
 theorem taggedReduction_completeness :
-    taggedReduction.completeness zeroOracle taggedInput taggedOutput (fun _ o => o)
+    taggedReduction.completeness zeroOracle taggedInput taggedOutput (fun _ o => some o)
       (fun _ _ _ => some ()) (fun _ w => w) 0 :=
   Reduction.liftContext_completeness tagLens evenReduction zeroOracle
     tagLens_isComplete evenReduction_completeness

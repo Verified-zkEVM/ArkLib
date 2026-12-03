@@ -32,8 +32,8 @@ The legacy comparison gives the prover and extractor access to the same uniform 
   Both extractor interfaces receive world logs.
 * Along an equality of oracle trees, transporting a verifier, its challenge oracle and its honest
   prover preserves knowledge soundness and completeness for legacy relations
-  (`knowledgeSoundness_cast`, `completeness_cast`), with the output judgement
-  `knowledgeJudgementOn` read on either tree.
+  (`knowledgeSoundness_cast`, `completeness_cast`). On each tree the output judgement reads
+  the verdict from the verifier and the claim and witness from the prover's output.
 -/
 
 @[expose] public section
@@ -193,14 +193,6 @@ def knowledgeOutputDecoderOn {J T WOut : Type} {B : J → Type}
   witness := Interactive.Extractor.OutputReader.ofPair
   convert _ _ := id
 
-/-- The output judgement of a legacy relation on the oracle tree: the verifier's output statement
-and output oracle data, with the prover's output witness. -/
-def oracleKnowledgeJudgement (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) :
-    OutputJudgement (Outcome oracleSig (oracleProtocol pSpec)
-      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i)))
-      ((legacyRel relOut).const (Path (oracleProtocol pSpec))) :=
-  (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut).judgement
-
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 
 /-- The legacy knowledge event of a legacy prover, read through `OptionT`, has the
@@ -232,7 +224,7 @@ theorem prEvent_legacy_oracleKnowledge [MeasurableSpace WitIn] {Aux : Type}
       𝒟[(world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))).experiment
         ((embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
           (liftOracleExtractor E) (stmt, oStmt) adv)]
-        {z | (oracleKnowledgeJudgement relOut).valid z.1 ∧
+        {z | (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut).judgement.valid z.1 ∧
           ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel (stmt, oStmt) wit} := by
   let : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
@@ -259,9 +251,10 @@ theorem prEvent_legacy_oracleKnowledge [MeasurableSpace WitIn] {Aux : Type}
   have hmeas : MeasurableSet {z : Outcome oracleSig (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i)) ×
         Option WitIn |
-      (oracleKnowledgeJudgement relOut).valid z.1 ∧
+      (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut).judgement.valid z.1 ∧
         ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel (stmt, oStmt) wit} :=
-    show MeasurableSet (Prod.fst ⁻¹' {obs | (oracleKnowledgeJudgement relOut).valid obs} ∩
+    show MeasurableSet (Prod.fst ⁻¹'
+      {obs | (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut).judgement.valid obs} ∩
       Prod.snd ⁻¹' {o : Option WitIn | ∀ wit ∈ o, ¬ (legacyRel relIn).rel (stmt, oStmt) wit})
       from (measurable_fst MeasurableSpace.measurableSet_top).inter
         (measurable_snd (Option.measurableSet_option_iff.mpr (hW _)))
@@ -270,7 +263,7 @@ theorem prEvent_legacy_oracleKnowledge [MeasurableSpace WitIn] {Aux : Type}
   congr 1
   congr 1
   funext ⟨⟨tr, out, v⟩, ex⟩
-  cases v <;> simp [oracleKnowledgeJudgement, knowledgeOutputDecoderOn,
+  cases v <;> simp [knowledgeOutputDecoderOn,
     Interactive.Extractor.OutputDecoder.judgement, OutputJudgement.valid, OutputJudgement.ofOutcome,
     legacyRel, Interactive.Extractor.OutputReader.ofPair, and_comm]
 
@@ -412,14 +405,6 @@ variable {κ J T WIn WOut : Type} {S : Type} {I : Type}
   {ambient : OracleSpec κ} {s s' : OracleProtocol} {A : I → Type} {B : J → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)} {Oₒ : ∀ j, OracleInterface (B j)}
 
-/-- The output judgement of a legacy relation on any oracle tree: the output statement and its
-output witness are read from the prover's output, and the verdict from the verifier's output.
-On the oracle tree of a legacy specification it is `oracleKnowledgeJudgement`. -/
-abbrev knowledgeJudgementOn (s : OracleProtocol) (relOut : Set ((T × ∀ j, B j) × WOut)) :
-    OutputJudgement (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) ((legacyRel relOut).const (Path s)) :=
-  (knowledgeOutputDecoderOn s relOut).judgement
-
 /-- Transporting a verifier and its joint oracle along a tree equality preserves knowledge
 soundness for legacy relations. -/
 theorem knowledgeSoundness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ => T)
@@ -453,13 +438,13 @@ theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ =
     (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
-      (knowledgeJudgementOn s relOut)
+      (knowledgeOutputDecoderOn s relOut).judgement
       (fun stmt wit => 𝒟[(e ▸ oracle).experiment
         ((e ▸ V).runWithCoins stmt.1 stmt.2 (e ▸ honestProver stmt wit))]) ε) ↔
     (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
-      (knowledgeJudgementOn s' relOut)
+      (knowledgeOutputDecoderOn s' relOut).judgement
       (fun stmt wit => 𝒟[oracle.experiment
         (V.runWithCoins stmt.1 stmt.2 (honestProver stmt wit))]) ε) := by
   subst e; exact Iff.rfl
