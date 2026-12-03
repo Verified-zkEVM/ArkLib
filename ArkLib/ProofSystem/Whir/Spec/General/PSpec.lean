@@ -49,14 +49,12 @@ abbrev pSpecFinal
          {log_order : ℕ}
          (repetition_param : ℕ)
          (final_folding_parameter : ℕ)
-         (domain : Domain.SmoothCosetFftDomain log_order F) : ProtocolSpec 2 :=
+         (_domain : Domain.SmoothCosetFftDomain log_order F) : ProtocolSpec 2 :=
   ⟨
     !v[.P_to_V, .V_to_P],
     !v[
       F⦃≤1⦄[X Fin num_vars],
-      Fin repetition_param → domain.subdomain final_folding_parameter
-      -- L_{M-1}^{2^{k_{M-1}}}
-      --         _____________ this does this bit, so we need to pass `L_{M-1}`
+      Fin repetition_param → Fin (2 ^ (log_order - final_folding_parameter))
     ]
   ⟩
 

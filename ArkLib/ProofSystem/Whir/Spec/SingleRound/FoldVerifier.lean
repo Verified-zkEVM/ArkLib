@@ -54,7 +54,7 @@ end Oracle
 namespace Challenges
 
 def shiftQueries (challenges : (foldPSpec domain num_sumcheck_rounds num_queries).Challenges) :
-  Fin num_queries → domain.subdomain num_sumcheck_rounds :=
+  Fin num_queries → Fin (2 ^ (log_order - num_sumcheck_rounds)) :=
   (challenges foldPSpec.shiftQueriesAndCombinationRandomness).1
 
 def combinationRandomness
@@ -90,19 +90,20 @@ noncomputable def foldVerifier
         2. Check main loop: For i = 1, ..., M - 1:
       -/
       let (whirStatement, sumcheckStatement) := statement
-      let f_sub_i_sub_one : domain → Pythia _ := Oracle.codeWord
+      let f_sub_i_sub_one : Fin (2 ^ log_order) → Pythia _ := fun i ↦
+        Oracle.codeWord ⟨domain i, Domain.CosetFftDomain.mem_toFinset_self⟩
       /-
         a) Let gᵢ₋₁ := Fold(fᵢ₋₁, αᵢ₋₁).
       -/
       let g :=
         foldAtPointRec
+          domain -- Lᵢ₋₁
           f_sub_i_sub_one -- fᵢ₋₁
-          num_sumcheck_rounds -- k
           sumcheckStatement.challenges -- αᵢ₋₁
 
       /-
         b) ... appropriate locations.
-        NB: Technically, the appropriate locations are `fx ← f x` and `f (-x)` in `foldAtPoint`.
+        NB: Technically, the appropriate locations are `f i` and `f (i + half)` in `foldAtPoint`.
       -/
       let shiftPoints := Challenges.shiftQueries challenges
       do
@@ -125,7 +126,7 @@ noncomputable def foldVerifier
           MvPolynomial.eval₂ MvPolynomial.C w_hat_vars whirStatement.weightPolynomial.val
         let z0 := challenges foldPSpec.outOfDomainSample
         let zs : Fin (num_queries + 1) → F :=
-          Fin.cases z0 (shiftPoints ·)
+          Fin.cases z0 (domain.subdomain num_sumcheck_rounds ∘ shiftPoints)
         let γ_poly : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := MvPolynomial.C γᵢ
         let eq
           : Fin (num_queries + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)]

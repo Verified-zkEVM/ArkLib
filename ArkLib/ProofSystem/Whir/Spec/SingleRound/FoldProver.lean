@@ -286,7 +286,8 @@ where
     | ⟨3, h⟩ => do
       return fun challenge => (
         let zs := challenge.1
-        let zs := Fin.cases state.z0 (fun i e ↦ (zs i) ^ (2 ^ e.1))
+        let zs := Fin.cases state.z0
+          (fun i e ↦ (domain.subdomain num_sumcheck_rounds (zs i)) ^ (2 ^ e.1))
         let γ := challenge.2
         let newState := {
           α := state.α

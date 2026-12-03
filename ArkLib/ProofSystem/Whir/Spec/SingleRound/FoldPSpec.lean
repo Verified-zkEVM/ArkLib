@@ -50,9 +50,9 @@ def shiftQueriesAndCombinationRandomness
     (num_sumcheck_rounds : ℕ)
     (num_queries : ℕ) --t
     {n}
-    (domain : Domain.SmoothCosetFftDomain n F) -- L
+    (_domain : Domain.SmoothCosetFftDomain n F) -- L
 : ProtocolSpec 1 :=
-    let Zs := (Fin num_queries → (domain.subdomain num_sumcheck_rounds).toFinset)
+    let Zs := (Fin num_queries → Fin (2 ^ (n - num_sumcheck_rounds)))
 ⟨
     !v[.V_to_P],
     !v[Zs × F]

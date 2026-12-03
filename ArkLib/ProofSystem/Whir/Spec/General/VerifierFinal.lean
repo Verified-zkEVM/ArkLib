@@ -55,23 +55,18 @@ noncomputable def verifierFinal
       (Sum.inr (Sum.inr ⟨⟨0, rfl⟩, ()⟩))
       (fun x => do return (.some x))
     let rs := challenges ⟨1, rfl⟩
+    let ω := subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds
     let gs : Vector F (params.num_queries params.num_whir_rounds) ←
-      (Vector.finRange (params.num_queries params.num_whir_rounds)).mapM (fun ℓ => do
-        let ω := subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds
-        let z := rs ℓ
-        let subdomainSize := 2 ^ subdomainRec_aux
-          log_order params.num_sumcheck_rounds params.num_whir_rounds
-        let values ← (Vector.finRange subdomainSize).mapM
-          fun i =>
-            if ω i ^ 2 ^ k = z.1
-            then OptionT.mk (OracleComp.queryBind
-              (Sum.inr (Sum.inl ⟨.CodeWord, ⟨ω i, Domain.CosetFftDomain.mem_toFinset_self⟩⟩))
-              (fun y => pure (some y)))
-            else pure 0
-        return ProximityGap.iteratedFoldWord ω values.get k αs ((ω.subdomain k).log z))
+      (Vector.finRange (params.num_queries params.num_whir_rounds)).mapM (fun ℓ =>
+        foldAtPointRec
+          ω
+          (fun i => OptionT.mk (OracleComp.queryBind
+            (Sum.inr (Sum.inl ⟨.CodeWord, ⟨ω i, Domain.CosetFftDomain.mem_toFinset_self⟩⟩))
+            (fun y => pure (some y))))
+          αs (rs ℓ))
     -- Decision phase - 3) a)
     guard (∀ ℓ : Fin (params.num_queries params.num_whir_rounds),
-      f_hat_M.val.eval (fun j => ((rs ℓ : F)) ^ (2 ^ j.val)) = gs.get ℓ)
+      f_hat_M.val.eval (fun j => (ω.subdomain k (rs ℓ)) ^ (2 ^ j.val)) = gs.get ℓ)
     let w_hat_sum : F := ∑ b : Fin (remaining_vars - k) → Fin 2,
       let b : Fin (remaining_vars - k) → F := fun j => ((b j).val : F)
       s.1.weightPolynomial.val.eval

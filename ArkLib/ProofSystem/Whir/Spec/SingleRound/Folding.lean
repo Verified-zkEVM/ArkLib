@@ -14,95 +14,75 @@ namespace Whir
 
 namespace Spec
 
-section SubdomainSqrt
+section Fold
 
-variable {F : Type} [Field F] [DecidableEq F]
-  {log_order : ℕ} [NeZero log_order]
-  {domain : Domain.SmoothCosetFftDomain log_order F}
+variable {F : Type} [Field F]
+  {log_order : ℕ}
   {m : Type → Type} [Monad m]
 
-@[grind =]
-theorem mem_subdomain_one_iff_exists_sq {x : F} :
-  x ∈ (domain.subdomain 1).toFinset ↔ ∃ y : domain, y.1 * y.1 = x := by
-  open Domain CosetFftDomainClass in
-  rw [CosetFftDomain.mem_toFinset_iff_mem]
-  constructor
-  · intro hx
-    obtain ⟨y, hy, rfl⟩ :=
-      root_exists (ω := domain) (i := 0) (j := 1) NeZero.one_le (by simpa using hx)
-    exact ⟨⟨y, CosetFftDomain.mem_toFinset_iff_mem.2 (mem_subdomain_0_iff_mem.1 hy)⟩, by ring⟩
-  · rintro ⟨⟨y, hy⟩, rfl⟩
-    simpa [← pow_two] using pow_mem_subdomain_of_mem_subdomain_0 (ω := domain) (i := 1)
-      NeZero.one_le (mem_subdomain_0_iff_mem.2 (CosetFftDomain.mem_toFinset_iff_mem.1 hy))
-
-noncomputable def subdomainSqrt
-  (z : domain.subdomain 1) : domain := (mem_subdomain_one_iff_exists_sq.1 z.2).choose
-
-namespace IKnowWhatIamDoing
-
-scoped prefix:max "√" => subdomainSqrt
-
-scoped instance (priority := low) instNegDomain : Neg domain where
-  neg x :=
-    ⟨
-      -x.1,
-      Domain.CosetFftDomain.mem_toFinset_iff_mem.2
-        (Domain.CosetFftDomainClass.neg_mem_domain_of_mem
-          (Domain.CosetFftDomain.mem_toFinset_iff_mem.1 x.2))
-    ⟩
-
-@[simp, grind _=_]
-lemma neg_domain_val {x : domain} : (-x).1 = -x.1 := rfl
-
-end IKnowWhatIamDoing
-
-open IKnowWhatIamDoing in
-omit [NeZero log_order] in
-/--
-Paper's `Fold`.
-The `domain` has a square root of `z`, so I noncomputably choose the one I want,
-because I am evil 😈.
-
-Junk value `0` when `log_order = 0`, where `domain` has a single point and no square roots.
--/
-noncomputable def foldAtPoint
-  (f : domain → m F) -- codeword
-  (α : F) -- challenge
-  (z : domain.subdomain 1) -- evaluation_point
-  : m F :=
-  if h : log_order = 0 then pure 0 else
-  haveI : NeZero log_order := ⟨h⟩
-  do
-  let x   : domain := √z
-  let fx  : F      ← f x
-  let fy  : F      ← f (-x)
-  let lhs : F      := (fx + fy) / 2
-  let rhs : F      := α * ((fx - fy) / (2 * x))
+def foldAtPoint
+  (domain : Domain.SmoothCosetFftDomain log_order F)
+  (f : Fin (2 ^ log_order) → m F)
+  (α : F)
+  (j : Fin (2 ^ (log_order - 1)))
+  : m F := do
+  let i     : Fin (2 ^ log_order) := j.castLE (Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _))
+  let half  : Fin (2 ^ log_order) :=
+    ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+  let x     : F := domain i
+  let fx    : F ← f i
+  let fmx : F ← f (i + half)
+  let lhs   : F := (fx + fmx) / 2
+  let rhs   : F := α * ((fx - fmx) / (2 * x))
   return lhs + rhs
 
-omit [NeZero log_order] in
-/--
-Paper's hidden recursive `Fold`. Who's evil 😈 now...
+/-- The index `i + half` read by `foldAtPoint` is the point `−x`. -/
+lemma apply_add_half_eq_neg
+  (domain : Domain.SmoothCosetFftDomain log_order F)
+  (h : log_order ≠ 0)
+  (i : Fin (2 ^ log_order)) :
+  domain (i + ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩) =
+    -domain i := by
+  open Domain in
+  set half : Fin (2 ^ log_order) :=
+    ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+  have h_val : half.val = 2 ^ (log_order - 1) :=
+    Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by norm_num) (by omega))
+  have h_add : half + half = 0 := by
+    ext
+    simp only [Fin.val_add, h_val]
+    rw [← two_mul, ← pow_succ', Nat.sub_add_cancel (by omega)]
+    simp
+  have h_sq : domain.toFftDomain half * domain.toFftDomain half = 1 := by
+    rw [← FftDomainClass.apply_add_eq_mul, h_add, FftDomainClass.apply_zero_eq_one]
+  have h_ne : domain.toFftDomain half ≠ 1 := by
+    intro h_one
+    have h_zero := CosetFftDomainClass.injective domain.toFftDomain
+      (h_one.trans FftDomainClass.apply_zero_eq_one.symm)
+    rw [Fin.ext_iff, h_val] at h_zero
+    simp at h_zero
+  have h_neg : domain.toFftDomain half = -1 :=
+    (mul_self_eq_one_iff.mp h_sq).resolve_left h_ne
+  rw [CosetFftDomainClass.eval_toFftDomain, CosetFftDomain.apply_zero] at h_neg
+  rw [CosetFftDomain.apply_add_eq_inv_mul_mul, Units.val_inv_eq_inv_val]
+  linear_combination (domain i) * h_neg
 
-> For k ≤ m and α=(α1,...,αk) ∈ Fk we define Fold(f,α): L(2k) → F to equal Fold(f,α) := fk
-> where fk is defined recursively as follows: f0 := f, and fi := Fold(fi−1,αi).
-> For a set S ⊆ FL we sometimes denote Fold(S,α) := {Fold(f,α) | f ∈ S}.
--/
-noncomputable def foldAtPointRec
-  (f : domain → m F) -- codeword
-  (k : ℕ) -- folding_factor
-  (α : Fin k → F) -- challenges
-  (z : domain.subdomain k) -- evaluation_point
-  : m F :=
+def foldAtPointRec
+  (domain : Domain.SmoothCosetFftDomain log_order F)
+  (f : Fin (2 ^ log_order) → m F)
+  {k : ℕ}
+  (α : Fin k → F)
+  : Fin (2 ^ (log_order - k)) → m F :=
   match k with
-  | 0 => f ⟨z.1, by simpa using z.2⟩
-  | k + 1 =>
+  | 0 => f
+  | k + 1 => fun j ↦
     foldAtPoint
-      (foldAtPointRec f k (Fin.init α))
+      (domain.subdomain k)
+      (foldAtPointRec domain f (Fin.init α))
       (α (Fin.last k))
-      ⟨z.1, by simp⟩
+      (j.cast (by rw [Nat.sub_sub]))
 
-end SubdomainSqrt
+end Fold
 
 end Spec
 
