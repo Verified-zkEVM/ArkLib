@@ -24,8 +24,8 @@ Pr[ V accepts with output statement x',
     (x', w') ∈ R_out ]  ≥  1 - ε.
 ```
 
-For a proof with `ε = 0` this is the book's definition. The legacy layer states the reduction
-form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`.
+For a proof with `ε = 0` this is the book's definition. The legacy layer also defines
+`Reduction.completeness` for reductions.
 
 ## From the paper to the Lean definition
 
@@ -37,15 +37,15 @@ form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`
   rejection.
 * **The probability.** The oracle answers ambient and challenge queries in the same state.
   For independent uniform challenges, use `world.prod (.fresh _)`. The distribution of the run
-  is `𝒟[experiment oracle program]`. A failed run contributes no mass to the completeness event.
+  is `𝒟[oracle.experiment program]`. A failed run contributes no mass to the completeness event.
 * **The event.** `OutputJudgement.honest`: the verdict is `some x'`, the prover's output
   statement is `x'`, and the prover's output witness is related to `x'` by `output`.
 * **The bound.** `1 - ε ≤ Pr[event]` with `ε : ℝ≥0∞`, where subtraction stops at `0`.
 
-`completeness` takes the law of the honest run for each fixed input statement and witness.
-`Reduction.completeness` and `OracleReduction.completeness` obtain that law by running the
-reduction's honest prover in the classical experiment. `completeness_mono` and its two
-specializations relax the error.
+`completeness` takes the honest run's law for each input statement and witness.
+`Reduction.completeness` and `OracleReduction.completeness` obtain that law by running
+the reduction's honest prover in the classical experiment. `completeness_mono` and its
+two specializations relax the error.
 
 ## References
 
@@ -65,7 +65,6 @@ open scoped ENNReal
 
 /-- Completeness bounds the success probability of the honest run below by `1 - ε`.
 For every pair `(stmt, wit)` in the input relation, `honestOutcome stmt wit` gives the run's law.
-Each honest outcome law has total mass at most one.
 
 The judgement `J` reads the verifier's verdict, the prover's output statement and the prover's
 output witness. The event `J.honest` requires acceptance, agreement between the two output
@@ -75,7 +74,7 @@ def completeness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
     (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     (J : OutputJudgement Obs output)
     (honestOutcome : ∀ stmt, input.Witness stmt → Measure Obs)
-    (_mass_le_one : ∀ stmt wit, honestOutcome stmt wit Set.univ ≤ 1) (ε : ℝ≥0∞) : Prop :=
+    (ε : ℝ≥0∞) : Prop :=
   MeasurableSet {obs | J.honest obs} ∧
   ∀ stmt wit, input.rel stmt wit → 1 - ε ≤ honestOutcome stmt wit {obs | J.honest obs}
 
@@ -84,9 +83,8 @@ theorem completeness_mono {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace
     {input : PromiseRelation S} {output : PromiseRelation.Family Ctx T}
     {J : OutputJudgement Obs output}
     {honestOutcome : ∀ stmt, input.Witness stmt → Measure Obs}
-    {mass_le_one : ∀ stmt wit, honestOutcome stmt wit Set.univ ≤ 1}
-    {ε ε' : ℝ≥0∞} (h : completeness input output J honestOutcome mass_le_one ε) (hε : ε ≤ ε') :
-    completeness input output J honestOutcome mass_le_one ε' :=
+    {ε ε' : ℝ≥0∞} (h : completeness input output J honestOutcome ε) (hε : ε ≤ ε') :
+    completeness input output J honestOutcome ε' :=
   ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
 
 /-- Completeness of a reduction `R` in the classical model, with error `ε`.
@@ -97,7 +95,7 @@ the verifier accepts with some output statement `x'`, the prover outputs the sam
 prover's output witness is related to `x'` by `output`.
 
 * `oracle` specifies the initial state and answers both ambient and challenge queries.
-  The experiment answers private coin queries uniformly and preserves the oracle state.
+  Answering a private coin query uses a uniform draw and leaves the oracle state unchanged.
 * `readStatement tr out` is the prover's output statement after the transcript `tr`, read from its
   output `out`. `readWitness` decodes an optional witness for the accepted statement.
 * `witness` converts an input witness for `stmt` to the prover's witness type `W stmt`. When the
@@ -107,7 +105,7 @@ The output statement type `T p` depends on the shape path `p` of the run. -/
 abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     (R : Reduction ambient s S W T Out)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (readStatement : ∀ tr, Out tr → T tr.path)
     (readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
@@ -116,9 +114,8 @@ abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient :
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output (fun tr out => some (readStatement tr out)) readWitness)
-    (fun stmt w => 𝒟[experiment oracle
-      (R.runOutcome stmt (witness stmt w))])
-    (fun _ _ => evalDist_apply_univ_le_one _) ε
+    (fun stmt w => 𝒟[oracle.experiment
+      (R.runOutcome stmt (witness stmt w))]) ε
 
 /-- Completeness of an oracle reduction `R` in the classical model, with error `ε`. It is
 `Reduction.completeness` with two changes.
@@ -132,7 +129,7 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle} {W : S × inputs.Data → Type}
     {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
     (R : OracleReduction ambient s S inputs W T outputs Out)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path)
@@ -142,15 +139,14 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output (fun tr out => some (readStatement tr out)) readWitness)
-    (fun stmt w => 𝒟[experiment oracle
-      (R.runOutcome stmt.1 stmt.2 (witness stmt w))])
-    (fun _ _ => evalDist_apply_univ_le_one _) ε
+    (fun stmt w => 𝒟[oracle.experiment
+      (R.runOutcome stmt.1 stmt.2 (witness stmt w))]) ε
 
 /-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
 theorem Reduction.completeness_mono {ι : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     {R : Reduction ambient s S W T Out}
-    {oracle : StatefulOracle (ambient + challengeSpec plainSig s)}
+    {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s)}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {readStatement : ∀ tr, Out tr → T tr.path}
     {readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
@@ -166,7 +162,7 @@ theorem OracleReduction.completeness_mono {ι : Type} {S : Type} {ambient : Orac
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle} {W : S × inputs.Data → Type}
     {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
     {R : OracleReduction ambient s S inputs W T outputs Out}
-    {oracle : StatefulOracle (ambient + challengeSpec oracleSig s)}
+    {oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s)}
     {input : PromiseRelation (S × inputs.Data)}
     {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
     {readStatement : ∀ tr, Out tr → OracleVerifier.Output T outputs tr.path}

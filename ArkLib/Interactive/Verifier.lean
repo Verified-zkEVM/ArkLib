@@ -67,7 +67,8 @@ def Verifier.onAccept {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 
 namespace Readable
 
-/-- The verifier of a plain protocol, stated directly. This is the definition to read first.
+/-- The verifier of a plain protocol, as a decision on the readable transcript.
+`Readable.Verifier.equiv` identifies it with the library's `Interactive.Verifier`.
 
 After the interaction, the verifier reads the input statement `stmt` and the readable transcript
 `tr` (`Readable.Transcript`). It may query the oracles of `ambient`, and it either rejects

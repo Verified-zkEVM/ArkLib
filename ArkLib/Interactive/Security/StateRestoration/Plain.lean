@@ -65,14 +65,10 @@ def srGame (V : Verifier verifierSpec s S T) (adv : SRProver ambient S s Out)
     ((V.liftWorld embedding).decide stmt path view).run.withQueryLog
   return ⟨stmt, path, view, out, verdict, queries.publicQueries, verifyLog⟩
 
-/-- A straight-line extractor can draw private coins and query the world and challenge cache
-after verification. It receives the completed challenges, both public logs and the decoded
-output witness. The interface places no bound on time or queries. Classical choice can therefore
-select an input witness from the statement alone whenever one exists.
-
-[ChiesaYogev2024, Definition 13.2.3] allows randomized extraction with the challenges and
-specifies an extraction time. [CO25, Definition 3.14] requires a deterministic polynomial-time
-extractor with the final prover messages and the move trace. -/
+/-- A straight-line extractor takes the statement, selected path, completed view, decoded
+output witness and both public query logs. It may draw private coins and query the world and
+keyed challenge cache before returning an optional input witness. The interface places no bound
+on time or queries. -/
 structure SRExtractor {ι : Type} (worldSpec : OracleSpec ι) (StmtIn : Type) (protocol : Protocol)
     (WitIn : StmtIn → Type) (WitOut : StmtIn → Path protocol → Type) where
   /-- Extract an optional input witness from the completed run. -/
@@ -83,10 +79,8 @@ structure SRExtractor {ι : Type} (worldSpec : OracleSpec ι) (StmtIn : Type) (p
 
 variable {WitIn : S → Type} {WitOut : S → Path s → Type}
 
-/-- Restrict extraction to a pure function of the statement, final prover messages and adversary
-trace. This models the inputs of [CO25, Definition 3.14] for IPs and Definition 3.6 for NARGs.
-The function makes no oracle queries and receives no output witness, verifier log or separate
-completed challenges. Its running time is unrestricted. CO25 also requires polynomial time. -/
+/-- Build a query-free extractor from a pure function of the input statement, selected path
+and prover's public query log. The function returns an optional input witness. -/
 def SRExtractor.ofDeterministic
     (f : (stmt : S) → Path s → QueryLog (ambient + keyedChallengeSpec S s) →
       Option (WitIn stmt)) : SRExtractor ambient S s WitIn WitOut where

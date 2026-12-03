@@ -46,8 +46,9 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
   `OracleVerifier.rbrSoundness` take it to be `validAcceptance` (`Security/Soundness.lean`) with
   the output language, so condition 3 says the verifier cannot accept with a true output claim.
 
-Unlike `soundness`, there is no adversary model: the bound holds at every partial transcript,
-so it holds against every prover.
+The bound holds at every partial transcript, so it holds against every prover without an
+adversary model. `AdversaryModel.soundness` bounds the probability of the bad event over a
+full run.
 
 ## References
 
@@ -103,7 +104,8 @@ def rbrSoundness {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
         F.toFun (sp.comp (.down (l.toFunB a x) (.root _)))
           (PartialTranscriptAt.snoc l sp history x) stmt} ≤ ε (spineChallenge l sp h)
 
-/-- Round-by-round soundness of a plain verifier. This is the definition to read first.
+/-- Round-by-round soundness of a plain verifier: `Interactive.rbrSoundness` for `plainSig`, with
+the admissibility and language of `input`.
 
 The leaf event is `V.validAcceptance`: from some ambient state, the verifier accepts the
 completed transcript with an output in the language at its shape path. `draw` draws the

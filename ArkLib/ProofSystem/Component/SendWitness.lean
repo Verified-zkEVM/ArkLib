@@ -28,7 +28,7 @@ sends the (entire) witness to the verifier. There are two variants:
 ## Security
 
 The verifier of each variant is **pure** (`Verifier.IsPure` / `OracleVerifier.toVerifier.IsPure`)
-and has no challenge rounds, so it is **coordinate-wise special sound** for any `CWSSStructure`
+and has no challenge rounds, so it is **coordinate-wise special sound** for any `BlockCWSSStructure`
 (`verifier_coordinateWiseSpecialSoundWith` and, for the oracle variant,
 `SendSingleWitness.oracleVerifier_coordinateWiseSpecialSoundWith`), via the no-challenge bridge
 `Verifier.coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx`. The named extractor reads the
@@ -134,7 +134,7 @@ and holds for *any* coordinate-wise structure `D`.
 The extractor is **witnessing-agnostic** — the witness is in the tree, so it never consults its
 leaf witnessing. That is precisely what makes `SendWitness` a *closing* factor: a chain ending in
 it runs as a computable function of `(stmtIn, tree)` alone. -/
-theorem verifier_coordinateWiseSpecialSoundWith (D : CWSSStructure (pSpec Witness)) :
+theorem verifier_coordinateWiseSpecialSoundWith (D : BlockCWSSStructure (pSpec Witness)) :
     Verifier.coordinateWiseSpecialSoundWith init impl D relIn (toRelOut relIn)
       (verifier oSpec Statement Witness)
       (fun _ tree _ => some (tree.onlyPath.fullTranscript 0)) := by
@@ -508,7 +508,7 @@ with output `⟨stmt, oStmtOut⟩` (where `oStmtOut` exposes the old oracle stat
 the message), acceptance into `(toORelOut oRelIn).language` unfolds to exactly
 `⟨⟨stmt, oStmt⟩, tr 0⟩ ∈ oRelIn`. Holds for *any* coordinate-wise structure `D`. -/
 theorem oracleVerifier_coordinateWiseSpecialSoundWith
-    (D : CWSSStructure (oraclePSpec Witness)) :
+    (D : BlockCWSSStructure (oraclePSpec Witness)) :
     (oracleVerifier oSpec Statement OStatement Witness).coordinateWiseSpecialSoundWith init
       impl
       D oRelIn (toORelOut oRelIn)

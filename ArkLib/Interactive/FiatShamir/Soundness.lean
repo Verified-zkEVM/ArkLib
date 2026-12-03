@@ -41,7 +41,8 @@ def SRProver.toNARG (adv : SRProver ambient S s Payload)
   choose := (fun z => (z.1, ⟨z.2.1, pack z.1 z.2.1 z.2.2⟩)) <$> adv
   prover _ z := pure ⟨z.1, pure z.2⟩
 
-/-- The SR prover performs every query in the chooser. Its remaining two steps are pure. -/
+/-- The translated one-message prover's flattened program runs the SR prover and repackages its
+result. All queries occur in the chooser. -/
 theorem SRProver.nargProgram_toNARG (adv : SRProver ambient S s Payload)
     (pack : ∀ stmt p, Payload stmt p → Out ⟨p, ()⟩) :
     (adv.toNARG pack).nargProgram = (fun z => (z.1, ⟨z.2.1, pack z.1 z.2.1 z.2.2⟩)) <$> adv := by
@@ -99,18 +100,18 @@ private theorem map_srGame (adv : SRProver ambient S s Payload)
   conv_rhs => rw [← erase, simulateQ_map, Functor.map_map, map_eq_pure_bind]
 
 variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)] (world : StatefulOracle ambient)
+  [∀ q, SampleableType (challengeSpec plainSig s q)] (world : StatefulOracle unifSpec ambient)
 
 private theorem map_nargGame (adv : AdaptiveProver World S (Protocol.narg (Path s)) Out)
     (f : S → (p : Path s) → Out ⟨p, ()⟩ → Option (T p) → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.1 z.2.2.2) <$>
-      experiment ((world.prod (.cached _)).prod (.fresh _)) (V.fiatShamir.adaptiveRun adv) =
-    experiment (world.prod (.cached _)) (do
+      ((world.prod (.cached _)).prod (.fresh _)).experiment (V.fiatShamir.adaptiveRun adv) =
+    (world.prod (.cached _)).experiment (do
       let z ← adv.nargProgram
       f z.1 z.2.1 z.2.2 <$> decidePath V z.1 z.2.1) := by
   rw [NARG.adaptiveRun_eq,
     Protocol.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
-    ← experiment_map]
+    ← StatefulOracle.experiment_map]
   apply congrArg
   rw [_root_.map_bind]
   apply bind_congr
@@ -118,7 +119,7 @@ private theorem map_nargGame (adv : AdaptiveProver World S (Protocol.narg (Path 
   simp only [liftComp_fiatShamir_decide, decidePath, map_eq_pure_bind, bind_assoc]
   rfl
 
-/-- The compiled verifier returns the path and payload from the SR outcome. -/
+/-- Package the path, payload and verdict of an SR outcome as a one-message outcome. -/
 def SROutcome.nargOutcome (obs : SROutcome ambient S s (fun _ p => Out ⟨p, ()⟩) T) :
     Outcome plainSig (Protocol.narg (Path s)) Out (fun p => T (Protocol.narg.pathEquiv p)) :=
   ⟨⟨obs.path, ()⟩, obs.proverOut, obs.verdict⟩
@@ -126,16 +127,16 @@ def SROutcome.nargOutcome (obs : SROutcome ambient S s (fun _ p => Out ⟨p, ()�
 /-- Projecting the SR game to its compiled outcome preserves the entire adaptive outcome law. -/
 theorem Verifier.experiment_fiatShamir_outcome
     (adv : AdaptiveProver World S (Protocol.narg (Path s)) Out) :
-    experiment ((world.prod (.cached _)).prod (.fresh _)) (V.fiatShamir.adaptiveRun adv) =
+    ((world.prod (.cached _)).prod (.fresh _)).experiment (V.fiatShamir.adaptiveRun adv) =
       (fun obs => (obs.stmt, obs.nargOutcome)) <$>
-        experiment (world.prod (.cached _)) (srGame V adv.toSR) := by
+        (world.prod (.cached _)).experiment (srGame V adv.toSR) := by
   let pack (stmt : S) (p : Path s) (out : Out ⟨p, ()⟩) (v : Option (T p)) :=
     (stmt, (⟨⟨p, ()⟩, out, v⟩ : Outcome plainSig (Protocol.narg (Path s)) Out
       (fun p => T (Protocol.narg.pathEquiv p))))
   have h := map_nargGame V world adv pack
   change id <$> _ = _ at h
   rw [LawfulFunctor.id_map] at h
-  erw [h, ← experiment_map, map_srGame V adv.toSR (fun x p o v => pack x p o v),
+  erw [h, ← StatefulOracle.experiment_map, map_srGame V adv.toSR (fun x p o v => pack x p o v),
     AdaptiveProver.toSR, bind_map_left]
 
 /-- The compiled and SR experiments agree on every observation of the chosen statement,
@@ -144,22 +145,22 @@ theorem Verifier.experiment_fiatShamir_toSR
     (adv : AdaptiveProver World S (Protocol.narg (Path s)) Out)
     (f : S → (p : Path s) → Option (T p) → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.2) <$>
-      experiment ((world.prod (.cached _)).prod (.fresh _)) (V.fiatShamir.adaptiveRun adv) =
+      ((world.prod (.cached _)).prod (.fresh _)).experiment (V.fiatShamir.adaptiveRun adv) =
     (fun obs => f obs.stmt obs.path obs.verdict) <$>
-      experiment (world.prod (.cached _)) (srGame V adv.toSR) := by
-  rw [map_nargGame V world _ (fun x p _ => f x p), ← experiment_map,
+      (world.prod (.cached _)).experiment (srGame V adv.toSR) := by
+  rw [map_nargGame V world _ (fun x p _ => f x p), ← StatefulOracle.experiment_map,
     map_srGame V _ (fun x p _ => f x p), AdaptiveProver.toSR, bind_map_left]
 
 /-- Sending the SR path as a proof preserves the interpreted law of statement, path and verdict. -/
 theorem Verifier.experiment_fiatShamir_toNARG (adv : SRProver ambient S s Payload)
     (f : S → (p : Path s) → Option (T p) → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.2) <$>
-      experiment ((world.prod (.cached _)).prod (.fresh _))
+      ((world.prod (.cached _)).prod (.fresh _)).experiment
         (V.fiatShamir.adaptiveRun (adv.toNARG (Out := fun tr => (stmt : S) × Payload stmt tr.1)
           (fun stmt _ out => ⟨stmt, out⟩))) =
     (fun obs => f obs.stmt obs.path obs.verdict) <$>
-      experiment (world.prod (.cached _)) (srGame V adv) := by
-  rw [map_nargGame V world _ (fun x p _ => f x p), ← experiment_map,
+      (world.prod (.cached _)).experiment (srGame V adv) := by
+  rw [map_nargGame V world _ (fun x p _ => f x p), ← StatefulOracle.experiment_map,
     map_srGame V _ (fun x p _ => f x p), SRProver.nargProgram_toNARG, bind_map_left]
 
 open MeasureTheory
@@ -181,9 +182,9 @@ private theorem measurable_soundEvent {A B : Type} [MeasurableSpace A] [Discrete
   (measurable_fst (MeasurableSet.of_discrete (s := {a | p a}))).inter
     (measurable_snd (MeasurableSet.of_discrete (s := {b | q b})))
 
-/-- Adaptive Fiat–Shamir and state-restoration soundness have the same error at each budget.
-Both games use the keyed challenge cache from the empty state. See [ChiesaYogev2024, v1.2,
-Lemma 14.2.1 and Theorem 14.3.1] and [CO25, Theorem 3.18]. -/
+/-- Adaptive Fiat–Shamir soundness and adaptive state-restoration soundness hold at the same
+bounds on queries and error. Both games start with an empty statement-keyed challenge cache
+([ChiesaYogev2024, v1.2, Lemma 14.2.1 and Theorem 14.3.1] and [CO25, Theorem 3.18]). -/
 theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
     (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) :
     NARG.Verifier.soundness V.fiatShamir (world.prod (.cached _)) counts input output Q ε ↔
@@ -214,7 +215,7 @@ theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
     apply mass_eq_of_events
     · exact measurableEvent (A := Obs) (fun a => Protocol.narg.pathEquiv a.1.path) (fun a => a.2.2)
     · exact measurableEvent SROutcome.path SROutcome.verdict
-    rw [experiment_map, Functor.map_map]
+    rw [StatefulOracle.experiment_map, Functor.map_map]
     exact V.experiment_fiatShamir_toNARG world adv.val bad
   · intro hs Out adv
     let : MeasurableSpace S := ⊤
@@ -228,11 +229,12 @@ theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
     apply mass_eq_of_events
     · exact measurableEvent (A := Obs) (fun a => Protocol.narg.pathEquiv a.1.path) (fun a => a.2.2)
     · exact measurableEvent SROutcome.path SROutcome.verdict
-    rw [experiment_map, Functor.map_map]
+    rw [StatefulOracle.experiment_map, Functor.map_map]
     exact V.experiment_fiatShamir_toSR world adv.val bad
 
-/-- Uniform round error and a path with at most `k` challenges give Fiat–Shamir error
-`(Q + k) * e` by the state-restoration bound of [ChiesaYogev2024, v1.2, Theorem 31.2.1]. -/
+/-- Round-by-round soundness gives Fiat–Shamir error `(Q + k) * e` at budget `Q` when all keyed
+challenge queries count, each round has error at most `e`, and every path has at most `k`
+challenges ([ChiesaYogev2024, v1.2, Theorem 31.2.1]). -/
 theorem Verifier.fiatShamir_soundness_of_rbrSoundness {input : PromiseRelation S}
     {output : PromiseRelation.Family (Path s) T} {ε : ChallengeNode plainSig s → ℝ≥0∞}
     {k : ℕ} {e : ℝ≥0∞}

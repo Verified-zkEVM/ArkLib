@@ -58,8 +58,9 @@ private theorem complete_cost
   completeWith_cost _ s path _ ε fun c =>
     worstCaseCostBound_query (spec := keyedChallengeSpec S s) (stmt, c) _
 
-/-- Bound the prover's query cost by its budget times the supremum of the node errors.
-Completion adds the sum of the node errors along the chosen path. -/
+/-- The game's worst-case query cost is bounded by the prover's query budget times the
+supremum of the node errors plus the supremum of their sums along completion paths.
+Coin and world queries carry zero charge. -/
 theorem srGame_worstCaseCostBound (V : Verifier ambient s S T) (adv : SRProver ambient S s Out)
     {counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → Prop} [DecidablePred counts]
     (hcounts : ∀ key, counts (.inr (.inr key))) {Q : ℕ} (hadv : IsQueryBoundP adv counts Q)

@@ -89,7 +89,7 @@ theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient s S T)
 
 variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
   [∀ q, SampleableType (challengeSpec plainSig s q)]
-  (V : Verifier ambient s S T) (world : StatefulOracle ambient)
+  (V : Verifier ambient s S T) (world : StatefulOracle unifSpec ambient)
   (counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
 
 /-- The adaptive SR model bounds only queries in the prover's own program. The experiment
@@ -97,18 +97,19 @@ initializes the keyed cache once for the whole game. -/
 noncomputable def Verifier.srModel [MeasurableSpace S] [MeasurableSpace Obs] (queryBound : ℕ) :
     AdversaryModel S Obs where
   Adv := {adv : SRProver ambient S s Out // IsQueryBoundP adv counts queryBound}
-  outcome adv := 𝒟[experiment (world.prod (.cached _))
+  outcome adv := 𝒟[(world.prod (.cached _)).experiment
     ((fun obs => (obs.stmt, obs)) <$> srGame V adv.val)]
   mass_le_one _ := evalDist_apply_univ_le_one _
 
-/-- State-restoration soundness for reductions, following [ChiesaYogev2024, v1.2, Definition 13.2.2]
-and [CO25, Definition 3.13]. The prover chooses the statement and the path. -/
+/-- For every prover output family and every state-restoration prover within `queryBound`, the
+probability that the prover chooses an admissible false input and the verifier accepts a true
+output is at most `ε`. The prover chooses both the input statement and the path. -/
 def Verifier.srSoundness (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   ∀ Out : S → Path s → Type,
     letI : MeasurableSpace S := ⊤
     letI : MeasurableSpace (SROutcome ambient S s Out T) := ⊤
-    Interactive.soundness (V.srModel world counts (Out := Out) queryBound) input output
+    AdversaryModel.soundness (V.srModel world counts (Out := Out) queryBound) input output
       SROutcome.path SROutcome.verdict ε
 
 /-- The soundness bound still holds for fewer prover queries and a larger error. -/
@@ -128,7 +129,7 @@ noncomputable def Verifier.srExtractionInterface [MeasurableSpace S] [Measurable
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path) :
     ExtractionInterface (V.srModel world counts (Out := Out) queryBound) WitIn where
   Ext := SRExtractor ambient S s WitIn WitOut
-  experiment E adv := 𝒟[Interactive.experiment (world.prod (.cached _))
+  experiment E adv := 𝒟[(world.prod (.cached _)).experiment
     (srExtractionGame V witness readOut E adv.val)]
   cost _ _ := 0
 
@@ -147,11 +148,10 @@ theorem Verifier.srExtractionInterface_marginal [MeasurableSpace S] [MeasurableS
   rw [experiment_map]
   exact (srExtractionGame_marginal V _ witness readOut E adv.val Prod.mk).evalDist_eq
 
-/-- State-restoration knowledge soundness for a fixed extractor. On an admissible input, the bad
-event requires a valid decoded output witness and no valid extracted input witness.
-The extractor is resource-unbounded. To state a guarantee uniform in the query budget, fix
-`E` and then quantify over budgets, as in [ChiesaYogev2024, Definition 13.2.3] and
-[CO25, Definition 3.14]. The papers also bound extraction time. -/
+/-- For every state-restoration prover within `queryBound`, extraction with `E` must preserve the
+joint law of the statement and outcome. The probability of an admissible input, an accepted
+output with a valid decoded witness and no valid extracted witness is at most `ε`. The definition
+places no time bound on `E`. -/
 def Verifier.srKnowledgeSoundnessWith (input : PromiseRelation S)
     (output : PromiseRelation.Family (Path s) T)
     (statement : (obs : Obs) → Option (T obs.path))
@@ -161,18 +161,15 @@ def Verifier.srKnowledgeSoundnessWith (input : PromiseRelation S)
   letI : MeasurableSpace S := ⊤
   letI : MeasurableSpace Obs := ⊤
   letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  knowledgeSoundnessWith (V.srModel world counts queryBound) input output
+  AdversaryModel.knowledgeSoundnessWith (V.srModel world counts queryBound) input output
     (fun _ => SROutcome.outputJudgement output statement witness)
     (V.srExtractionInterface world counts queryBound witness readOut) E ε
 
-/-- One resource-unbounded extractor works against every prover at the supplied query budget.
-Classical choice can select a valid witness on every true input, leaving only admissible false
-inputs in the bad event for that extractor. For proofs with a valid output witness on every
-acceptance, this gives the ordinary SR soundness event.
-
-[ChiesaYogev2024, Definition 13.2.3] and [CO25, Definition 3.14] choose a time-bounded extractor
-before quantifying over query budgets. This existential permits a different extractor at each
-budget. Use `srKnowledgeSoundnessWith` with a fixed extractor for a uniform bound. -/
+/-- At the supplied query budget, there is one straight-line extractor that works for every
+prover. Its extraction experiment preserves the joint law of statement and outcome. The
+probability of an admissible input, an accepted output with a valid decoded witness and no valid
+extracted witness is at most `ε`. The definition places no time bound on the extractor and permits
+a different extractor at each budget. -/
 def Verifier.srKnowledgeSoundness (input : PromiseRelation S)
     (output : PromiseRelation.Family (Path s) T)
     (statement : (obs : Obs) → Option (T obs.path))
@@ -182,7 +179,7 @@ def Verifier.srKnowledgeSoundness (input : PromiseRelation S)
   letI : MeasurableSpace S := ⊤
   letI : MeasurableSpace Obs := ⊤
   letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  knowledgeSoundness (V.srModel world counts queryBound) input output
+  AdversaryModel.knowledgeSoundness (V.srModel world counts queryBound) input output
     (fun _ => SROutcome.outputJudgement output statement witness)
     (V.srExtractionInterface world counts queryBound witness readOut) ε
 

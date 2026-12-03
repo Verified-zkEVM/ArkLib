@@ -134,8 +134,8 @@ def sampleAt {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
 
 The history is the full prefix at the signature `l`. At `oracleSig` it contains every oracle
 message in full, so a draw can read oracle messages that a passive oracle verifier reaches only
-through bundle queries in its final decision. State functions, the generic counterpart and
-extraction use this full history. An oracle-verifier API that exposes a prefix draw should index it
+through bundle queries in its final decision. State functions, `prefixSampler` and extraction
+use this full history. An oracle-verifier API that exposes a prefix draw should index it
 by the `viewSig` prefix, or require it to factor through that view. -/
 abbrev PrefixDraw (m : Type → Type vDraw) (s : FreeM P Unit) :=
   ∀ {a next}, (sp : Cursor.Spine s (.liftBind a next)) → owner l a = .receiver →
@@ -144,13 +144,13 @@ abbrev PrefixDraw (m : Type → Type vDraw) (s : FreeM P Unit) :=
 /-- A local error at the same receiver prefix and history as its draw. -/
 abbrev PrefixError (s : FreeM P Unit) := PrefixDraw l (fun _ => ℝ≥0∞) s
 
-/-- Errors indexed only by structural nodes ignore the full prefix history. -/
+/-- The prefix error that reads only the challenge node of the cursor and ignores the history. -/
 def PrefixError.ofNodes {s : FreeM P Unit}
     (ε : ChallengeNode l s → ℝ≥0∞) : PrefixError l s :=
   fun sp h _ => ε (spineChallenge l sp h)
 
-/-- Challenge programs may depend on the entire full prefix, including erased challenges and
-oracle messages, and may issue queries to the supplied specification `spec`. -/
+/-- Challenge programs that may read the entire full prefix, including the oracle messages that
+the verifier's view erases, and may query the oracles of `spec`. -/
 abbrev PrefixChallengePrograms {ι : Type} (spec : OracleSpec.{0, 0} ι)
     (s : FreeM P Unit) := PrefixDraw l (OracleComp spec) s
 
@@ -257,8 +257,8 @@ def runPrefixChallenges {ι : Type} {spec : OracleSpec.{0, 0} ι}
     OracleComp spec ((tr : Transcript l s) × Out tr × Unit) :=
   Interaction.TwoParty.Lens.run s p (prefixSampler l s d)
 
-/-- Prefix-dependent execution is the ordinary focal-first Core runner with its passive
-counterpart. It does not restart or replay the focal strategy. -/
+/-- `runPrefixChallenges` is `Interaction.TwoParty.Lens.run` against the passive counterpart
+`prefixSampler`. It does not restart or replay the focal strategy. -/
 theorem runPrefixChallenges_eq_run {ι : Type} {spec : OracleSpec.{0, 0} ι}
     (s : FreeM P Unit) :
     ∀ {Out : Transcript l s → Type} (p : Focal l (OracleComp spec) s Out)
