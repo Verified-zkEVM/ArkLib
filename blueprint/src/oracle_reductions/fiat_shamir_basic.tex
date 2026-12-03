@@ -107,7 +107,7 @@ the salt and functions.
 \leanok
 \end{proof}
 
-The following security statements allow public parameters \((\secpar,\InstanceSizeBound)\). Fix the relation \(\Relation\), the size function \(\InstanceSizeOf{\cdot}\), and an IP family indexed by these parameters. For each salt size \(s\), also fix the salt space and verifier message function distribution. The basic-FS argument uses salt size \(s(\secpar,\InstanceSizeBound)\) and the same distribution as its state-restoration premise. For these security statements, the distribution may be any joint distribution of round functions; the quantitative completeness bound above uses the independent uniform distribution. All these families are fixed before the query budget and malicious prover are chosen. The salt is supplied separately from the IP statement, as in \Cref{def:ip_state_restoration_game}.
+The following security statements allow public parameters \((\secpar,\InstanceSizeBound)\). Fix the relation \(\Relation\), the size function \(\InstanceSizeOf{\cdot}\), and an IP family indexed by these parameters. For each salt size \(s\), also fix the salt space and verifier message function distribution. The basic-FS argument uses salt size \(s(\secpar,\InstanceSizeBound)\) and the same distribution as its state-restoration premise. For these security statements, the distribution may be any joint distribution of round functions; the quantitative completeness bound above uses the independent uniform distribution. All these families are fixed before the query budget and malicious prover are chosen. In Lean, fix the security parameter first and apply the soundness and knowledge-soundness theorems at salt size $s(\secpar,\InstanceSizeBound)$, instance-size bound $\InstanceSizeBound$, and query budget $\CountedQueryBound$. The salt is supplied separately from the IP statement, as in \Cref{def:ip_state_restoration_game}.
 
 \begin{theorem}[Basic Fiat--Shamir soundness {\cite[Theorem~3.18]{CO25}~\cite[Theorem~14.3.1]{ChiesaYogev2024}}]
 \label{thm:basic_fs_soundness}
@@ -116,7 +116,7 @@ For each \(\secpar\), suppose that the IP family has state-restoration soundness
   \NARGSoundnessError(\secpar,\InstanceSizeBound,\CountedQueryBound)
     \le\IPSRSoundnessError(\secpar;s(\secpar,\InstanceSizeBound),\InstanceSizeBound,\CountedQueryBound).
 \end{equation*}
-\lean{CanonicalFS.publicCoin_soundness}
+\lean{CanonicalFS.soundness_of_srSoundness}
 \leanok
 \uses{constr:basic_fiat_shamir, def:ip_state_restoration_soundness, def:narg_adaptive_soundness}
 \end{theorem}
@@ -172,7 +172,7 @@ and receives both public query logs. The paper's deterministic extractor receive
 prover's log as its only query log. The Lean statement gives a bound on error.
 \uses{constr:basic_fiat_shamir, def:adaptive_narg_knowledge_soundness, def:sr_knowledge_soundness, def:basic_fs_straightline_extractor}
 \leanok
-\lean{CanonicalFS.publicCoin_knowledge_soundness_withExtractor}
+\lean{CanonicalFS.knowledgeSoundness_of_srKnowledgeSoundnessWithExtractor}
 \end{theorem}
 
 \begin{proof}

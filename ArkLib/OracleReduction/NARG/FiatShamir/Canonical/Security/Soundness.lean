@@ -25,9 +25,9 @@ The proofs are in `Canonical/Security/Proofs/Soundness.lean`.
   the verifier queries public oracles.
 * `CanonicalFS.canonicalFiatShamir_knowledgeSoundness_of_fixedExtractor` constructs an
   argument extractor from a supplied state-restoration extractor.
-* `CanonicalFS.publicCoin_soundness` and `CanonicalFS.publicCoin_knowledge_soundness_withExtractor`
-  specialize the results to size-restricted public-coin families.
-* `CanonicalFS.publicCoin_bytes_soundness` and
+* `CanonicalFS.soundness_of_srSoundness` specializes soundness to a size-restricted public-coin IP.
+  `CanonicalFS.knowledgeSoundness_of_srKnowledgeSoundnessWithExtractor` uses its supplied extractor.
+* `CanonicalFS.bytes_soundness_of_srSoundness` and
   `InteractiveProtocol.Core.compileFiatShamirBytes_soundnessQueryBounded` preserve the
   canonical bound for byte proofs.
 
@@ -144,7 +144,7 @@ omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- Single-salt FS soundness with standard private randomness.
 
 For a uniform ROM on a finite verifier-message query domain, initialize with a uniformly
-sampled table. See `CanonicalFS.publicCoin_soundness` for size-bounded domains. -/
+sampled table. See `CanonicalFS.soundness_of_srSoundness` for size-bounded domains. -/
 theorem canonicalFiatShamir_soundness
     {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec)
@@ -261,83 +261,58 @@ namespace CanonicalFS
 
 section Families
 
-variable {Statement Witness : Type}
-  {rounds : ℕ → ℕ → ℕ} {pSpec : ∀ sec n, ProtocolSpec (rounds sec n)}
-  {Salt : ℕ → ℕ → ℕ → Type} [∀ sec s n, VCVCompatible (Salt sec s n)]
-  [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)]
-  (init : ∀ sec s n, ProbComp
-    (QueryImpl (srVerifierMessageOracle (Statement × Salt sec s n) (pSpec sec n)) Id))
-  (V : ∀ sec n, IP.Verifier Statement (pSpec sec n))
-  (size : Statement → ℕ) (saltSize : ℕ → ℕ → ℕ)
+variable {Statement Witness : Type} {rounds : ℕ → ℕ} {pSpec : ∀ n, ProtocolSpec (rounds n)}
+  {Salt : ℕ → ℕ → Type}
+  {init : ∀ s n, ProbComp
+    (QueryImpl (srVerifierMessageOracle (Statement × Salt s n) (pSpec n)) Id)}
+  {V : ∀ n, IP.Verifier Statement (pSpec n)} {size : Statement → ℕ}
+  {language : Set Statement} {ε : ℕ → ℕ → ℕ → ENNReal}
 
-omit [∀ sec s n, VCVCompatible (Salt sec s n)]
-  [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)] in
-/-- Canonical Fiat--Shamir soundness with the full public parameters and size-restricted
-state-restoration premise. The reduction preserves the error and public-query budget.
+/-- Canonical Fiat–Shamir preserves the state-restoration soundness bound at salt size `s`,
+statement-size bound `n`, and public-query budget `t`.
 
 For an infinite statement type, one table law samples independent uniform answers on a finite
 set of keys and fixes answers elsewhere. Both games use this same law. To identify it with a
 uniform random oracle, every reachable query, including the adversary’s own queries, must lie
 in that set. The size check on the final statement alone does not enforce this. -/
-theorem publicCoin_soundness (language : Set Statement)
-    (error : ℕ → ℕ → ℕ → ℕ → ENNReal)
-    (hSR : ∀ sec, IP.srSoundness (init sec) (fun _ n => V sec n)
-      language size (error sec)) :
-    ∀ sec n t,
-      ((_root_.Verifier.compileFiatShamir (Salt := Salt sec (saltSize sec n) n)
-        (V sec n)).restrictSize size n).toNARG.adaptiveNARGSoundnessQueryBounded
-          (init sec (saltSize sec n) n) publicCoinOracleImpl language {true} (fun _ => True)
-          t (error sec (saltSize sec n) n t) :=
-  CanonicalFS.SoundnessProofs.publicCoinSoundness init V size saltSize language error hSR
+theorem soundness_of_srSoundness
+    (hSR : IP.srSoundness init (fun _ => V) language size ε) (s n t : ℕ) :
+    let Vfs := (V n).compileFiatShamir (Salt := Salt s n)
+    (Vfs.restrictSize size n).toNARG.adaptiveNARGSoundnessQueryBounded
+      (init s n) publicCoinOracleImpl language {true} (fun _ => True) t (ε s n t) :=
+  SoundnessProofs.publicCoinSoundness hSR s n t
 
-omit [∀ sec s n, VCVCompatible (Salt sec s n)]
-  [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)] in
 /-- Serialization preserves the public-coin soundness bound with the same size restriction
 and query budget. A byte string that fails to parse is rejected. -/
-theorem publicCoin_bytes_soundness (language : Set Statement)
-    (error : ℕ → ℕ → ℕ → ℕ → ENNReal)
-    (serializer : ∀ sec n,
-      Serializer (FSSaltedNARGString (pSpec sec n) (Salt sec (saltSize sec n) n)))
-    [∀ sec n, Nonempty (FSSaltedNARGString (pSpec sec n) (Salt sec (saltSize sec n) n))]
-    (hSR : ∀ sec, IP.srSoundness (init sec) (fun _ n => V sec n)
-      language size (error sec)) :
-    ∀ sec n t,
-      let Vfs := ((_root_.Verifier.compileFiatShamir (Salt := Salt sec (saltSize sec n) n)
-        (V sec n)).restrictSize size n)
-      (NARGSerialization.verifier (serializer sec n) Vfs (some false)).toNARG
-        |>.adaptiveNARGSoundnessQueryBounded
-          (init sec (saltSize sec n) n) publicCoinOracleImpl language {true} (fun _ => True)
-          t (error sec (saltSize sec n) n t) := by
-  intro sec n t
+theorem bytes_soundness_of_srSoundness
+    (hSR : IP.srSoundness init (fun _ => V) language size ε) (s n t : ℕ)
+    (serializer : Serializer (FSSaltedNARGString (pSpec n) (Salt s n)))
+    [Nonempty (FSSaltedNARGString (pSpec n) (Salt s n))] :
+    let Vfs := ((V n).compileFiatShamir (Salt := Salt s n)).restrictSize size n
+    (NARGSerialization.verifier serializer Vfs (some false)).toNARG
+      |>.adaptiveNARGSoundnessQueryBounded
+        (init s n) publicCoinOracleImpl language {true} (fun _ => True) t (ε s n t) := by
   dsimp only
-  apply NARGSerialization.soundnessQueryBounded (serializer sec n)
-    (Classical.choice (inferInstance :
-      Nonempty (FSSaltedNARGString (pSpec sec n) (Salt sec (saltSize sec n) n))))
+  apply NARGSerialization.soundnessQueryBounded serializer (Classical.choice inferInstance)
   · simp
-  · exact publicCoin_soundness init V size saltSize language error hSR sec n t
+  · exact soundness_of_srSoundness hSR s n t
 
 /-- Adapted from the straightline case of **[CO25, Theorem 3.19]**.
 
-The canonical FS extractor constructed from a supplied state-restoration extractor family
-satisfies the adaptive knowledge-soundness bound for every parameter and query budget.
+For salt size `s` and statement-size bound `n`, the FS extractor constructed from `E s n`
+satisfies the adaptive knowledge-soundness bound for every query budget `t`.
 The ArkLib extractor interface permits private randomness and access to the verifier log. -/
-theorem publicCoin_knowledge_soundness_withExtractor
-    [DecidableEq Statement] [∀ sec n i, DecidableEq ((pSpec sec n).Message i)]
-    (relation : Set (Statement × Witness))
-    (error : ℕ → ℕ → ℕ → ℕ → ENNReal)
-    (E : ∀ sec s n, IP.SRExtractor Statement Witness (pSpec sec n)
-      (Salt := Salt sec s n))
-    (hE : ∀ sec, IP.srKnowledgeSoundnessWithExtractor
-      (init sec) (fun _ n => V sec n) relation size (E sec) (error sec)) :
-    ∀ sec n t,
-      ((_root_.Verifier.compileFiatShamir (Salt := Salt sec (saltSize sec n) n)
-        (V sec n)).restrictSize size n).toNARG
-          |>.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
-          (init sec (saltSize sec n) n) publicCoinOracleImpl relation {true}
-          (publicCoinExtractor (E sec (saltSize sec n) n)) (fun _ => True)
-          t (error sec (saltSize sec n) n t) :=
-  CanonicalFS.SoundnessProofs.publicCoinKnowledgeSoundnessWithExtractor
-    init V size saltSize relation error E hE
+theorem knowledgeSoundness_of_srKnowledgeSoundnessWithExtractor
+    {relation : Set (Statement × Witness)}
+    {E : ∀ s n, IP.SRExtractor Statement Witness (pSpec n) (Salt := Salt s n)}
+    (hE : IP.srKnowledgeSoundnessWithExtractor init (fun _ => V) relation size E ε)
+    (s n t : ℕ) [VCVCompatible (Salt s n)] [∀ i, VCVCompatible ((pSpec n).Challenge i)]
+    [DecidableEq Statement] [∀ i, DecidableEq ((pSpec n).Message i)] :
+    let Vfs := (V n).compileFiatShamir (Salt := Salt s n)
+    (Vfs.restrictSize size n).toNARG.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
+      (init s n) publicCoinOracleImpl relation {true} (publicCoinExtractor (E s n))
+      (fun _ => True) t (ε s n t) :=
+  SoundnessProofs.publicCoinKnowledgeSoundnessWithExtractor hE s n t
 
 end Families
 

@@ -644,75 +644,57 @@ private theorem compileFiatShamir_restrictSize {n : ℕ} {pSpec : ProtocolSpec n
 
 section Families
 
-variable {Statement Witness : Type}
-  {rounds : ℕ → ℕ → ℕ} {pSpec : ∀ sec n, ProtocolSpec (rounds sec n)}
-  {Salt : ℕ → ℕ → ℕ → Type} [∀ sec s n, VCVCompatible (Salt sec s n)]
-  [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)]
-  (init : ∀ sec s n, ProbComp
-    (QueryImpl (srVerifierMessageOracle (Statement × Salt sec s n) (pSpec sec n)) Id))
-  (V : ∀ sec n, IP.Verifier Statement (pSpec sec n))
-  (size : Statement → ℕ) (saltSize : ℕ → ℕ → ℕ)
+variable {Statement Witness : Type} {rounds : ℕ → ℕ} {pSpec : ∀ n, ProtocolSpec (rounds n)}
+  {Salt : ℕ → ℕ → Type}
+  {init : ∀ s n, ProbComp
+    (QueryImpl (srVerifierMessageOracle (Statement × Salt s n) (pSpec n)) Id)}
+  {V : ∀ n, IP.Verifier Statement (pSpec n)} {size : Statement → ℕ}
+  {language : Set Statement} {ε : ℕ → ℕ → ℕ → ENNReal}
 
-omit [∀ sec s n, VCVCompatible (Salt sec s n)]
-  [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)] in
-/-- Canonical Fiat--Shamir soundness with the full public parameters and size-restricted
-state-restoration premise. The reduction preserves the error and public-query budget. -/
-theorem _root_.CanonicalFS.SoundnessProofs.publicCoinSoundness (language : Set Statement)
-    (error : ℕ → ℕ → ℕ → ℕ → ENNReal)
-    (hSR : ∀ sec, IP.srSoundness (init sec) (fun _ n => V sec n)
-      language size (error sec)) :
-    ∀ sec n t,
-      ((_root_.Verifier.compileFiatShamir (Salt := Salt sec (saltSize sec n) n)
-        (V sec n)).restrictSize size n).toNARG.adaptiveNARGSoundnessQueryBounded
-          (init sec (saltSize sec n) n) publicCoinOracleImpl language {true} (fun _ => True)
-          t (error sec (saltSize sec n) n t) := by
+/-- Apply the SR bound at salt size `s` to the verifier restricted to statements of size at most
+`n`. Every public FS query counts as one SR move. -/
+theorem _root_.CanonicalFS.SoundnessProofs.publicCoinSoundness
+    (hSR : IP.srSoundness init (fun _ => V) language size ε) (s n t : ℕ) :
+    let Vfs := (V n).compileFiatShamir (Salt := Salt s n)
+    (Vfs.restrictSize size n).toNARG.adaptiveNARGSoundnessQueryBounded
+      (init s n) publicCoinOracleImpl language {true} (fun _ => True) t (ε s n t) := by
   classical
-  intro sec n t
+  dsimp only
   rw [← compileFiatShamir_restrictSize]
-  have h := CanonicalFS.SoundnessProofs.transferSoundness
-    ((V sec n).restrictSize size n) language {true}
-    (init sec (saltSize sec n) n) IP.emptyImpl
-    (_root_.Verifier.StateRestoration.isSrChallengeMove (Salt := Salt sec (saltSize sec n) n))
-    (_root_.Verifier.StateRestoration.isSrChallengeMove (Salt := Salt sec (saltSize sec n) n))
-    (fun _ h => h) t (error sec (saltSize sec n) n t) (hSR sec (saltSize sec n) n t)
+  have h := SoundnessProofs.transferSoundness ((V n).restrictSize size n) language {true}
+    (init s n) IP.emptyImpl
+    (_root_.Verifier.StateRestoration.isSrChallengeMove (Salt := Salt s n))
+    (_root_.Verifier.StateRestoration.isSrChallengeMove (Salt := Salt s n))
+    (fun _ h => h) t (ε s n t) (hSR s n t)
   simpa only [publicCoinOracleImpl, publicCoinQuerySelector] using h
 
-/-- The canonical FS extractor constructed from a supplied state-restoration extractor family
-satisfies the adaptive knowledge-soundness bound for every parameter and query budget. -/
+/-- Use the supplied SR extractor at `s, n` for every adversary and query budget. -/
 theorem _root_.CanonicalFS.SoundnessProofs.publicCoinKnowledgeSoundnessWithExtractor
-    [DecidableEq Statement] [∀ sec n i, DecidableEq ((pSpec sec n).Message i)]
-    (relation : Set (Statement × Witness))
-    (error : ℕ → ℕ → ℕ → ℕ → ENNReal)
-    (E : ∀ sec s n, IP.SRExtractor Statement Witness (pSpec sec n)
-      (Salt := Salt sec s n))
-    (hE : ∀ sec, IP.srKnowledgeSoundnessWithExtractor
-      (init sec) (fun _ n => V sec n) relation size (E sec) (error sec)) :
-    ∀ sec n t,
-      ((_root_.Verifier.compileFiatShamir (Salt := Salt sec (saltSize sec n) n)
-        (V sec n)).restrictSize size n).toNARG
-          |>.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
-          (init sec (saltSize sec n) n) publicCoinOracleImpl relation {true}
-          (publicCoinExtractor (E sec (saltSize sec n) n)) (fun _ => True)
-          t (error sec (saltSize sec n) n t) := by
+    {relation : Set (Statement × Witness)}
+    {E : ∀ s n, IP.SRExtractor Statement Witness (pSpec n) (Salt := Salt s n)}
+    (hE : IP.srKnowledgeSoundnessWithExtractor init (fun _ => V) relation size E ε)
+    (s n t : ℕ) [VCVCompatible (Salt s n)] [∀ i, VCVCompatible ((pSpec n).Challenge i)]
+    [DecidableEq Statement] [∀ i, DecidableEq ((pSpec n).Message i)] :
+    let Vfs := (V n).compileFiatShamir (Salt := Salt s n)
+    (Vfs.restrictSize size n).toNARG.adaptiveNARGKnowledgeSoundnessQueryBoundedWithExtractor
+      (init s n) publicCoinOracleImpl relation {true} (publicCoinExtractor (E s n))
+      (fun _ => True) t (ε s n t) := by
   classical
-  intro sec n t
+  dsimp only
   rw [← compileFiatShamir_restrictSize]
   intro P hP
   have hGeneric := IP.srKnowledgeSoundnessQueryBoundedWithExtractor_to_generic
-    (init sec (saltSize sec n) n) relation ((V sec n).restrictSize size n)
-    (E sec (saltSize sec n) n) t (error sec (saltSize sec n) n t) (hE sec (saltSize sec n) n t)
-  have hBound : P.IsQueryBoundP (publicQuerySelector
-      (_root_.Verifier.StateRestoration.isSrChallengeMove
-        (Salt := Salt sec (saltSize sec n) n) (oSpec := []ₒ))) t := by
+    (init s n) relation ((V n).restrictSize size n) (E s n) t (ε s n t) (hE s n t)
+  have hBound : P.IsQueryBoundP
+      (publicQuerySelector (_root_.Verifier.StateRestoration.isSrChallengeMove
+        (Salt := Salt s n) (oSpec := []ₒ))) t := by
     simpa only [publicCoinQuerySelector] using hP
-  have h := CanonicalFS.SoundnessProofs.transferFixedExtractor
-    unifSpec (QueryImpl.id' unifSpec) ((V sec n).restrictSize size n) relation {true}
-    (init sec (saltSize sec n) n) IP.emptyImpl (E sec (saltSize sec n) n).toReduction
-    (publicQuerySelector (_root_.Verifier.StateRestoration.isSrChallengeMove
-      (Salt := Salt sec (saltSize sec n) n)))
-    (publicQuerySelector (_root_.Verifier.StateRestoration.isSrChallengeMove
-      (Salt := Salt sec (saltSize sec n) n)))
-    (fun _ h => h) t (error sec (saltSize sec n) n t)
+  have h := SoundnessProofs.transferFixedExtractor
+    unifSpec (QueryImpl.id' unifSpec) ((V n).restrictSize size n) relation {true}
+    (init s n) IP.emptyImpl (E s n).toReduction
+    (publicQuerySelector (_root_.Verifier.StateRestoration.isSrChallengeMove (Salt := Salt s n)))
+    (publicQuerySelector (_root_.Verifier.StateRestoration.isSrChallengeMove (Salt := Salt s n)))
+    (fun _ h => h) t (ε s n t)
     (by
       intro Q hQ
       rw [normalizePrivateCoins_uniform]
