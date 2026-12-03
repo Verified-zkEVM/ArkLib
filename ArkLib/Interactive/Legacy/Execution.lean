@@ -36,6 +36,7 @@ def liftShared (oSpec : OracleSpec ι) (pSpec : ProtocolSpec n) :
     QueryImpl oSpec (OracleComp (oSpec + [pSpec.Challenge]ₒ)) :=
   (QueryImpl.id' (oSpec + [pSpec.Challenge]ₒ)).restrictLeft
 
+/-- Simulating a shared-oracle program with `liftShared` lifts it into the legacy ambient spec. -/
 theorem simulateQ_liftShared {α : Type} (x : OracleComp oSpec α) :
     simulateQ (liftShared oSpec pSpec) x = (liftM x : OracleComp (oSpec + [pSpec.Challenge]ₒ) α) :=
   rfl
@@ -52,6 +53,8 @@ def foldFrom {StmtIn WitIn StmtOut WitOut : Type}
       rw [this]) x)
   | k, m + 1, h, x => P.processRound ⟨k, by omega⟩ (pure x) >>= foldFrom P (k + 1) m (by omega)
 
+/-- The legacy run to the last round is the run to round `k` followed by `foldFrom` from round
+`k`. -/
 theorem runToRound_last_eq_bind {StmtIn WitIn StmtOut WitOut : Type}
     (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
     (m k : ℕ) → (h : k + m = n) →
@@ -73,6 +76,8 @@ section Node
 
 variable {StmtIn WitIn StmtOut WitOut : Type}
 
+/-- At a plain message node, the sampler's end returns, without effect, the sampler's end on the
+subtree chosen by the message. -/
 theorem samplerEnd_message {M : Type → Type} [Monad M] (T : Type)
     (rest : PlainPoly.B (plainPos .P_to_V T) → Protocol)
     (draw : (c : ChallengeNode plainSig (.liftBind (plainPos .P_to_V T) rest)) →
@@ -81,6 +86,8 @@ theorem samplerEnd_message {M : Type → Type} [Monad M] (T : Type)
       pure (fun x => samplerEnd plainSig (rest (plainSig.toFunB _ x))
         (fun c => draw ⟨.inr ⟨plainSig.toFunB _ x, c.val⟩, c.property⟩)) := rfl
 
+/-- At a plain challenge node, the sampler's end draws the challenge with `draw` and pairs it
+with the sampler's end on the subtree it chooses. -/
 theorem samplerEnd_challenge {M : Type → Type} [Monad M] (T : Type)
     (rest : PlainPoly.B (plainPos .V_to_P T) → Protocol)
     (draw : (c : ChallengeNode plainSig (.liftBind (plainPos .V_to_P T) rest)) →
@@ -90,8 +97,8 @@ theorem samplerEnd_challenge {M : Type → Type} [Monad M] (T : Type)
         (fun c => draw ⟨.inr ⟨plainSig.toFunB _ x, c.val⟩, c.property⟩)⟩) <$>
         draw ⟨.inl ⟨⟩, rfl⟩ := rfl
 
-/-- One counterpart-first exchange at round `j` is one legacy `processRound`. The direction is
-generic, so the lemma applies at the node `plainPos (pSpec.dir j) _` of the tree. -/
+/-- One counterpart-first exchange at round `j` is one legacy `processRound`. The lemma holds for
+every direction `D` and therefore applies at the node `plainPos (pSpec.dir j) _` of the tree. -/
 theorem step_counterpartFirst_roundSlot {β : Type}
     (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
     (D : Direction) (hD : pSpec.dir j = D)
@@ -137,6 +144,7 @@ theorem step_counterpartFirst_roundSlot {β : Type}
     exact hK _ _
 
 
+/-- With no rounds left, the sampler from round `k` returns `⟨⟩` without effect. -/
 theorem samplerFrom_zero {M : Type → Type} [Monad M]
     (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) (k : ℕ) (h : k + 0 = n) :
     samplerFrom src k 0 h = (pure ⟨⟩ : M PUnit) := rfl
@@ -239,6 +247,7 @@ def finalize
     LegacyResult pSpec StmtOut WitOut :=
   r.2.2.map fun t => ((decode pSpec r.1, r.2.1), t)
 
+/-- The legacy run to round `0` returns the empty transcript and the prover's input state. -/
 theorem runToRound_zero (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (stmt : StmtIn) (wit : WitIn) :
     P.runToRound 0 stmt wit = pure (default, P.input (stmt, wit)) := rfl
@@ -306,16 +315,21 @@ namespace DistEqFrom
 variable {impl : QueryImpl ambient (StateT σ ProbComp)} {chImpl : QueryImpl chal ProbComp}
   {α β γ : Type}
 
+/-- Every program agrees in distribution with itself. -/
 theorem refl (x : OracleComp (ambient + chal) α) : DistEqFrom impl chImpl x x :=
   fun _ => EvalDistEq.refl _
 
+/-- Equal programs agree in distribution. -/
 theorem of_eq {x y : OracleComp (ambient + chal) α} (h : x = y) : DistEqFrom impl chImpl x y :=
   h ▸ refl x
 
+/-- Agreement in distribution is transitive. -/
 theorem trans {x y z : OracleComp (ambient + chal) α} (h₁ : DistEqFrom impl chImpl x y)
     (h₂ : DistEqFrom impl chImpl y z) : DistEqFrom impl chImpl x z :=
   fun st => (h₁ st).trans (h₂ st)
 
+/-- Binding programs that agree in distribution to continuations that agree pointwise gives
+programs that agree in distribution. -/
 theorem bind {x y : OracleComp (ambient + chal) α} {f g : α → OracleComp (ambient + chal) β}
     (h : DistEqFrom impl chImpl x y) (hfg : ∀ a, DistEqFrom impl chImpl (f a) (g a)) :
     DistEqFrom impl chImpl (x >>= f) (y >>= g) := fun st => by
@@ -333,12 +347,14 @@ theorem swap {A : OracleComp (ambient + chal) α} {d : OracleComp (ambient + cha
 
 end DistEqFrom
 
+/-- Mapping a function over a stateless program keeps it stateless. -/
 theorem Stateless.map {impl : QueryImpl ambient (StateT σ ProbComp)}
     {chImpl : QueryImpl chal ProbComp} {β γ : Type} {d : OracleComp (ambient + chal) β}
     (h : Stateless impl chImpl d) (f : β → γ) : Stateless impl chImpl (f <$> d) := by
   obtain ⟨q, hq⟩ := h
   exact ⟨f <$> q, fun st => by simp only [simulateQ_map, StateT.run_map, hq, Functor.map_map]⟩
 
+/-- A query to the challenge summand is stateless: `chImpl` answers it. -/
 theorem stateless_query_inr (impl : QueryImpl ambient (StateT σ ProbComp))
     (chImpl : QueryImpl chal ProbComp) (t : chal.Domain) :
     Stateless impl chImpl (liftM (chal.query t) : OracleComp (ambient + chal) _) :=
@@ -457,6 +473,7 @@ abbrev plainChallengeImpl (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp) :
     QueryImpl (challengeSpec plainSig (protocol pSpec)) ProbComp :=
   (plainLayout pSpec).challengeImpl chImpl
 
+/-- A draw from the legacy challenge oracle is stateless. -/
 theorem stateless_challengeOracle {σ : Type} (impl : QueryImpl oSpec (StateT σ ProbComp))
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp) (i : pSpec.ChallengeIdx) :
     Stateless impl chImpl (challengeOracle oSpec pSpec i) :=
@@ -491,13 +508,13 @@ theorem Layout.simulateQ_expHandler_challengeReindex (L : Layout pSpec) {σ : Ty
 /-- Reindexing the challenges moves the experiment from a layout's challenge oracle to the legacy
 challenge oracle. -/
 theorem Layout.experiment_challengeReindex (L : Layout pSpec) {α : Type}
-    (world : StatefulOracle oSpec)
+    (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (x : OracleComp (oSpec + challengeSpec L.l L.protocol) α) :
-    experiment (world.prod (.ofStateless (L.challengeImpl chImpl))) (liftComp x _) =
-      experiment (world.prod (.ofStateless chImpl))
+    (world.prod (.ofStateless (L.challengeImpl chImpl))).experiment (liftComp x _) =
+      (world.prod (.ofStateless chImpl)).experiment
         (liftComp (simulateQ (L.challengeReindex oSpec) x) _) := by
-  simp only [experiment_prod_ofStateless]
+  simp only [StatefulOracle.experiment_prod_ofStateless]
   exact bind_congr fun st =>
     congrArg (fun y => StateT.run' y st)
       (L.simulateQ_expHandler_challengeReindex world.impl chImpl x)
@@ -514,11 +531,11 @@ theorem simulateQ_expHandler_challengeReindex {σ : Type}
 
 /-- Reindexing the challenges moves the experiment from the plain tree's challenge oracle to
 the legacy challenge oracle. -/
-theorem experiment_challengeReindex {α : Type} (world : StatefulOracle oSpec)
+theorem experiment_challengeReindex {α : Type} (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (x : OracleComp (oSpec + challengeSpec plainSig (protocol pSpec)) α) :
-    experiment (world.prod (.ofStateless (plainChallengeImpl chImpl))) (liftComp x _) =
-      experiment (world.prod (.ofStateless chImpl))
+    (world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment (liftComp x _) =
+      (world.prod (.ofStateless chImpl)).experiment
         (liftComp (simulateQ (challengeReindex oSpec pSpec) x) _) :=
   (plainLayout pSpec).experiment_challengeReindex world chImpl x
 
@@ -531,6 +548,7 @@ section Distribution
 variable {StmtIn WitIn StmtOut WitOut σ : Type}
   {StmtOutAt : Path (protocol pSpec) → Type}
 
+/-- Mapping a function over programs that agree in distribution keeps them in agreement. -/
 theorem DistEqFrom.map {κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
     {impl : QueryImpl ambient (StateT σ ProbComp)} {chImpl : QueryImpl chal ProbComp}
     {α β : Type} {x y : OracleComp (ambient + chal) α} (h : DistEqFrom impl chImpl x y)
@@ -539,25 +557,28 @@ theorem DistEqFrom.map {κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec 
   exact h.bind fun _ => DistEqFrom.refl _
 
 /-- Experiments agree in distribution if the stage runs agree from every initial state. -/
-theorem experiment_evalDistEq {α : Type} {spec : OracleSpec ι} (oracle : StatefulOracle spec)
+theorem experiment_evalDistEq {α : Type} {spec : OracleSpec ι}
+    (oracle : StatefulOracle unifSpec spec)
     {x y : OracleComp (unifSpec + spec) α}
-    (h : ∀ state, (oracle.runStage x).run state =ᵈ (oracle.runStage y).run state) :
-    experiment oracle x =ᵈ experiment oracle y := by
-  simp only [experiment, StatefulOracle.runGame, StateT.run'_eq]
+    (h : ∀ state, (simulateQ oracle.withImports.impl x).run state =ᵈ
+      (simulateQ oracle.withImports.impl y).run state) :
+    oracle.experiment x =ᵈ oracle.experiment y := by
+  simp only [StatefulOracle.experiment, StatefulOracle.runGame, StateT.run'_eq]
   exact EvalDistEq.bind (EvalDistEq.refl _) fun state => (h state).map Prod.fst
 
 /-- For stateless challenges, agreement in distribution of the output and ambient state
 suffices for the two product experiments to agree. -/
 theorem experiment_prod_ofStateless_evalDistEq {κ₁ κ₂ α : Type}
     {ambient : OracleSpec ι} {chal₁ : OracleSpec κ₁} {chal₂ : OracleSpec κ₂}
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (ch₁ : QueryImpl chal₁ ProbComp) (ch₂ : QueryImpl chal₂ ProbComp)
     {x : OracleComp (ambient + chal₁) α} {y : OracleComp (ambient + chal₂) α}
     (h : ∀ state, (simulateQ (expHandler world.impl ch₁) x).run state =ᵈ
       (simulateQ (expHandler world.impl ch₂) y).run state) :
-    experiment (world.prod (.ofStateless ch₁)) (liftComp x _) =ᵈ
-      experiment (world.prod (.ofStateless ch₂)) (liftComp y _) := by
-  simp only [experiment_prod_ofStateless, StateT.run'_eq]
+    (world.prod (.ofStateless ch₁)).experiment (liftComp x _) =ᵈ
+      (world.prod (.ofStateless ch₂)).experiment (liftComp y _) := by
+  simp only [StatefulOracle.experiment_prod_ofStateless]
+  simp only [StatefulOracle.runGame, StateT.run'_eq]
   exact EvalDistEq.bind (EvalDistEq.refl _) fun state => (h state).map Prod.fst
 
 /-- The two schedules of the legacy outcome agree in distribution, for every prover. -/
@@ -574,22 +595,22 @@ theorem distEqFrom_observeWith (impl : QueryImpl oSpec (StateT σ ProbComp))
 /-- **Outcome transfer.** For every prover, the interaction-layer outcome under the
 reindexed challenge implementation has the distribution of the legacy-indexed outcome under
 the counterpart-first schedule. -/
-theorem experiment_verifier_run_evalDistEq (world : StatefulOracle oSpec)
+theorem experiment_verifier_run_evalDistEq (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt) (stmt : StmtIn)
     {Out : Transcript plainSig (protocol pSpec) → Type}
     (p : Interactive.Prover plainSig oSpec (protocol pSpec) Out) {β : Type}
     (f : Outcome plainSig (protocol pSpec) Out StmtOutAt → β) :
-    experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
+    (world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
       (liftComp (f <$> V.run stmt p) _) =ᵈ
-      experiment (world.prod (.ofStateless chImpl))
+      (world.prod (.ofStateless chImpl)).experiment
         (liftComp (f <$> observeWith .counterpartFirst V stmt p) _) := by
   rw [experiment_challengeReindex, simulateQ_map, simulateQ_verifier_run]
   exact experiment_prod_ofStateless_evalDistEq world chImpl chImpl
     ((distEqFrom_observeWith world.impl chImpl V stmt p).map f)
 
-/-- The embedded prover uses only the legacy oracle slot. Its run lifts the legacy-tree
-verifier's execution into the interface with private coins. -/
+/-- The outcome program of the embedded reduction is the run of the embedded verifier against
+the embedded prover, lifted past the private coin slot. -/
 theorem embedReduction_runOutcome (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (stmt : StmtIn) (wit : WitIn) :
     (embedReduction R).runOutcome stmt wit =
@@ -599,13 +620,13 @@ theorem embedReduction_runOutcome (R : _root_.Reduction oSpec StmtIn WitIn StmtO
 /-- **Execution correspondence in distribution.** The finalized interaction-layer execution of
 the embedded reduction, with challenges drawn by the reindexed legacy challenge implementation,
 has the distribution of the legacy execution. -/
-theorem experiment_finalize_runOutcome_evalDistEq (world : StatefulOracle oSpec)
+theorem experiment_finalize_runOutcome_evalDistEq (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn)
     (wit : WitIn) :
-    experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
+    (world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
         (finalize <$> (embedReduction R).runOutcome stmt wit) =ᵈ
-      experiment (world.prod (.ofStateless chImpl)) (liftComp (R.run stmt wit).run _) := by
+      (world.prod (.ofStateless chImpl)).experiment (liftComp (R.run stmt wit).run _) := by
   rw [embedReduction_runOutcome, ← liftComp_map, ← finalize_observeWith_counterpartFirst]
   exact experiment_verifier_run_evalDistEq world chImpl _ stmt _ finalize
 
@@ -614,13 +635,13 @@ result, the two output measures agree. Both experiments are `ProbComp`s, whose a
 is the global uniform one; `none` is an outcome of the result type, not missing mass. -/
 theorem evalDist_experiment_finalize_runOutcome
     [MeasurableSpace (LegacyResult pSpec StmtOut WitOut)]
-    (world : StatefulOracle oSpec)
+    (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn)
     (wit : WitIn) :
-    𝒟[experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
+    𝒟[(world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
         (finalize <$> (embedReduction R).runOutcome stmt wit)] =
-      𝒟[experiment (world.prod (.ofStateless chImpl)) (liftComp (R.run stmt wit).run _)] :=
+      𝒟[(world.prod (.ofStateless chImpl)).experiment (liftComp (R.run stmt wit).run _)] :=
   (experiment_finalize_runOutcome_evalDistEq world chImpl R stmt wit).evalDist_eq
 
 end Distribution
@@ -701,9 +722,9 @@ theorem pureObservers_embedFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut Wi
       (fun _ st' => embedFrom P (k + 1) m (by omega) st') _ st
       (fun _ st' => pureObservers_embedFrom P hP src m (k + 1) (by omega) st')
 
-/-- **Schedule exchange as program equality.** When the honest prover's challenge slots are
-pure, the default and counterpart-first schedules of the embedded execution are the same
-program. -/
+/-- **Schedule exchange as program equality.** When the legacy prover `P` has pure challenge
+slots, the default focal-first schedule and the counterpart-first schedule of the embedded
+execution are the same program. -/
 theorem observeWith_focalFirst_eq (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (hP : PureChallengeSlots P) (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt)
     (stmt : StmtIn) (wit : WitIn) :
@@ -756,7 +777,8 @@ def ambientLogged {α : Type} (x : OracleComp (ambient + chal) α) :
     OracleComp (ambient + chal) (α × QueryLog ambient) :=
   (fun z => (z.1, z.2.fst)) <$> (simulateQ (QueryImpl.id' (ambient + chal)).withLogging x).run
 
-/-- Write the world log of the reassociated run as the public projection of the legacy log. -/
+/-- The world log of a reassociated program equals the legacy shared-oracle log with its
+private coin entries removed. -/
 theorem withWorldQueryLog_reassocRight {α : Type}
     (x : OracleComp ((unifSpec + ambient) + chal) α) :
     (simulateQ QueryImpl.reassocRight x).withWorldQueryLog =
@@ -768,7 +790,7 @@ theorem withWorldQueryLog_reassocRight {α : Type}
     (by intros; simp only [QueryLog.publicQueries, QueryLog.fst_append, QueryLog.snd_append])
     (by intros; simp only [QueryLog.publicQueries, QueryLog.fst_append, QueryLog.snd_append])
   rintro ((q | q) | q) <;>
-    simp [QueryImpl.reassocRight, withQueryLog_query, QueryLog.publicQueries,
+    simp [withQueryLog_query, QueryLog.publicQueries,
       QueryLog.fst, QueryLog.snd]
 
 /-- Reassociating the slots agrees with lifting a program that uses coins and world queries. -/
@@ -811,10 +833,10 @@ section KnowledgeTail
 variable {StmtIn StmtOut WitIn WitOut : Type}
   {n : ℕ} {pSpec : ProtocolSpec n} {oSpec : OracleSpec ι}
 
-/-- The verifier and extractor phase of the legacy knowledge game, after the logged prover run:
-run the logged verifier, and on acceptance run the extractor on the decoded transcript, the
-prover's output witness and the two shared-oracle logs. Both layers' games end with this phase,
-over their own challenge oracles. -/
+/-- Finish a logged legacy knowledge game. Run the verifier on the supplied legacy transcript.
+On acceptance, run the extractor on the input statement, transcript, output witness and both
+shared-oracle logs. The result contains the input statement, optional extracted witness,
+accepted output statement and prover's output witness. Rejection returns `none`. -/
 def knowledgeTail {κ : Type} (chal : OracleSpec κ)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (E : _root_.Extractor.Straightline oSpec StmtIn WitIn WitOut pSpec) (stmt : StmtIn)
@@ -867,7 +889,8 @@ theorem legacy_exec_run (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
   refine bind_congr fun r => ?_
   rcases r with ⟨_ | so, vl⟩ <;> simp [Option.getM]
 
-/-- Reassociate the legacy verification and extraction phase and project the public logs. -/
+/-- Reassociating `knowledgeTail` with `combinedExtractor E` gives the logged verifier decision
+followed, on acceptance, by `E` on the public prover log and the verifier's world log. -/
 theorem simulateQ_reassocRight_knowledgeTail {κ : Type} {chal : OracleSpec κ}
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec)
@@ -898,8 +921,9 @@ theorem simulateQ_reassocRight_knowledgeTail {κ : Type} {chal : OracleSpec κ}
     exact congrArg (fun x => x >>= _) (simulateQ_reassocRight_liftComp
       (ambient := oSpec) (chal := chal) (E stmt z.1.2.2 z.1.1 z.2.publicQueries vl).run)
 
-/-- After projecting the prover's log, verification and extraction with a lifted coin-free
-extractor have the same stateful computation as the original legacy game. -/
+/-- The stateful interpretation of the coin-enabled `knowledgeTail` with a lifted coin-free
+extractor equals the interpretation of the original tail on the public part of the prover's
+log. Both tails use the same world and challenge handlers. -/
 private theorem simulateQ_knowledgeTail_withCoins {σ κ : Type} {chal : OracleSpec κ}
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (chImpl : QueryImpl chal ProbComp)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
@@ -926,11 +950,14 @@ private theorem simulateQ_knowledgeTail_withCoins {σ κ : Type} {chal : OracleS
 
 end KnowledgeTail
 
+/-- A pure program has the empty shared-oracle log. -/
 theorem ambientLogged_pure {α : Type} (a : α) :
     ambientLogged (ambient := ambient) (chal := chal) (pure a) = pure (a, []) := by
   simp [ambientLogged]
   rfl
 
+/-- The shared-oracle log of a query followed by `k` starts with the query's entry when the query
+is to the shared oracle, and is the log of `k` otherwise. -/
 theorem ambientLogged_query_bind {α : Type} (t : (ambient + chal).Domain)
     (k : (ambient + chal).Range t → OracleComp (ambient + chal) α) :
     ambientLogged (liftM ((ambient + chal).query t) >>= k) =
@@ -981,10 +1008,12 @@ variable {κ₁ κ₂ : Type} {spec₁ : OracleSpec κ₁} {spec₂ : OracleSpec
   {H₁ : QueryImpl spec₁ (StateT σ ProbComp)} {H₂ : QueryImpl spec₂ (StateT σ ProbComp)}
   {α β : Type}
 
+/-- Programs whose runs are equal from every state satisfy `RunEq`. -/
 theorem of_eq {x : OracleComp spec₁ α} {y : OracleComp spec₂ α}
     (h : ∀ st, (simulateQ H₁ x).run st = (simulateQ H₂ y).run st) : RunEq H₁ H₂ x y :=
   fun st => h st ▸ EvalDistEq.refl _
 
+/-- `RunEq` is preserved by binding to continuations that satisfy `RunEq` pointwise. -/
 theorem bind {x : OracleComp spec₁ α} {y : OracleComp spec₂ α}
     {f : α → OracleComp spec₁ β} {g : α → OracleComp spec₂ β}
     (h : RunEq H₁ H₂ x y) (hfg : ∀ a, RunEq H₁ H₂ (f a) (g a)) :
@@ -992,6 +1021,7 @@ theorem bind {x : OracleComp spec₁ α} {y : OracleComp spec₂ α}
   simp only [simulateQ_bind, StateT.run_bind]
   exact (h st).bind fun p => hfg p.1 p.2
 
+/-- The same pure value satisfies `RunEq` under any two handlers. -/
 theorem pure (a : α) : RunEq H₁ H₂ (pure a : OracleComp spec₁ α) (pure a) :=
   of_eq fun _ => by simp
 
@@ -1000,13 +1030,13 @@ end RunEq
 /-- Experiments with a common initial state distribution agree if the handlers induce the
 same distribution of output and final state from every state. -/
 theorem experiment_evalDistEq_of_runEq {κ₁ κ₂ α : Type}
-    {spec₁ : OracleSpec κ₁} {spec₂ : OracleSpec κ₂} (oracle : StatefulOracle spec₁)
+    {spec₁ : OracleSpec κ₁} {spec₂ : OracleSpec κ₂} (oracle : StatefulOracle unifSpec spec₁)
     (impl : QueryImpl spec₂ (StateT oracle.State ProbComp))
     {x : OracleComp spec₁ α} {y : OracleComp spec₂ α}
     (h : RunEq oracle.impl impl x y) :
-    experiment oracle (liftComp x _) =ᵈ
-      experiment ⟨oracle.State, oracle.init, impl⟩ (liftComp y _) := by
-  simp only [experiment_liftComp, StatefulOracle.runGame, StateT.run'_eq]
+    oracle.experiment (liftComp x _) =ᵈ
+      (StatefulOracle.mk oracle.State oracle.init impl).experiment (liftComp y _) := by
+  simp only [StatefulOracle.experiment_liftComp, StatefulOracle.runGame, StateT.run'_eq]
   exact EvalDistEq.bind (EvalDistEq.refl _) fun state => (h state).map Prod.fst
 
 /-- A lifted shared-oracle program sees only the shared-state implementation. -/
@@ -1016,6 +1046,8 @@ theorem simulateQ_expHandler_liftComp (impl : QueryImpl ambient (StateT σ ProbC
   QueryImpl.simulateQ_liftComp_left_eq_of_apply _ _
     (fun t => by simp [expHandler, QueryImpl.addLift_def]) y
 
+/-- A shared-oracle program lifted into two specs with different challenge oracles satisfies
+`RunEq` under handlers that share `impl`. -/
 theorem runEq_liftComp {κ₁ κ₂ : Type} {chal₁ : OracleSpec κ₁} {chal₂ : OracleSpec κ₂}
     (impl : QueryImpl ambient (StateT σ ProbComp)) (ch₁ : QueryImpl chal₁ ProbComp)
     (ch₂ : QueryImpl chal₂ ProbComp) {β : Type} (y : OracleComp ambient β) :
@@ -1140,7 +1172,7 @@ variable {κ α β σ : Type} {spec : OracleSpec ι} {chal : OracleSpec κ}
 
 local notation "Double" => unifSpec + unifSpec
 
-/-- Use the public randomness slot for every draw of the initialized world or the continuation. -/
+/-- Lift a probabilistic computation so that all its draws use the public randomness slot. -/
 private def worldDraw {γ : Type} (d : ProbComp γ) : OracleComp Double γ :=
   letI := @OracleQuery.subSpec_add_right _ _ unifSpec unifSpec
   liftComp d Double
@@ -1158,8 +1190,8 @@ private theorem fixed_worldDraw {γ : Type} (t : CoinTape) (d : ProbComp γ) :
     simulateQ (fixed t) (worldDraw d) = liftM d := by
   rw [worldDraw, fixed, QueryImpl.simulateQ_add_liftComp_right, simulateQ_liftTarget, simulateQ_id']
 
-/-- Expose all the randomness used in a legacy run. The left slot supplies private draws.
-The world, challenges and final observation draw from the right slot. -/
+/-- Interpret a legacy program from a given state, routing the prover's private draws to the
+left slot and draws made by the world, challenge handler and continuation to the right slot. -/
 private def coinTree (handler : QueryImpl (spec + chal) (StateT σ ProbComp))
     (finish : α → σ → ProbComp β) (x : OracleComp ((unifSpec + spec) + chal) α) :
     σ → OracleComp Double β :=
@@ -1227,9 +1259,10 @@ private theorem fixed_coinTree (impl : QueryImpl spec (StateT σ ProbComp))
         QueryImpl.id', QueryImpl.id, StateT.run'_eq, bind_assoc, bind_map_left, expHandler] using
         (bind_congr (x := ch c) fun u => ih u s pos)
 
-/-- For any observation of the transcript, prover output, public log and final world state,
-a prover with a fixed private tape attains at least the given prover's event probability.
-The continuation may itself use fresh randomness. -/
+/-- For each terminal event, some coin-free prover attains at least the given prover's event
+probability under the same world and challenge handlers. The event is tested on the result of
+a possibly randomized continuation that receives the transcript, prover output and public log,
+and starts from the final world state. -/
 theorem _root_.Prover.exists_coinFree_runWithLog_le
     {S W T U : Type} [∀ i, SampleableType (pSpec.Challenge i)]
     (P : _root_.Prover (unifSpec + oSpec) S W T U pSpec)
@@ -1348,9 +1381,10 @@ theorem _root_.Verifier.soundness_withCoins
   rw [prEvent_soundness_logged] at hBound
   exact hP₀.trans hBound
 
-/-- Legacy knowledge soundness for a fixed extractor bounds the same bad event when provers use
-adaptive private coins. The lifted extractor reads the public logs. Its failure still counts as
-a bad outcome on an accepting run that satisfies the output relation. -/
+/-- Legacy knowledge soundness for a fixed extractor gives the same error bound against
+provers with adaptive private coins. The lifted extractor reads the public logs. The event
+requires an accepting run satisfying the output relation and no extracted witness that
+satisfies the input relation. -/
 theorem _root_.Verifier.knowledgeSoundnessWith_withCoins
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     {V : _root_.Verifier oSpec StmtIn StmtOut pSpec}

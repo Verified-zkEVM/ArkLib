@@ -41,9 +41,12 @@ def chain {P : PFunctor.{1, 0}} (pos : Fin n → P.A) :
   | _, 0, _ => .pure ⟨⟩
   | k, m + 1, h => .liftBind (pos ⟨k, by omega⟩) (fun _ => chain pos (k + 1) m (by omega))
 
+/-- With no rounds left, the chain is the finished tree. -/
 @[simp] theorem chain_zero {P : PFunctor.{1, 0}} (pos : Fin n → P.A) (k : ℕ) (h : k + 0 = n) :
     chain pos k 0 h = .pure ⟨⟩ := rfl
 
+/-- With `m + 1` rounds left, the chain is the node for round `k` followed by the chain from
+round `k + 1`. -/
 theorem chain_succ {P : PFunctor.{1, 0}} (pos : Fin n → P.A) (k m : ℕ) (h : k + (m + 1) = n) :
     chain pos k (m + 1) h =
       .liftBind (pos ⟨k, by omega⟩) (fun _ => chain pos (k + 1) m (by omega)) := rfl
@@ -135,9 +138,11 @@ def plainMoveEquiv : (d : Direction) → (T : Type) → Move plainSig (plainPos 
   | .P_to_V, T => Equiv.refl T
   | .V_to_P, T => Equiv.refl T
 
+/-- The sender owns a plain round with direction `P_to_V`. -/
 @[simp] theorem owner_plainPos_P_to_V (T : Type) :
     owner plainSig (plainPos .P_to_V T) = .sender := rfl
 
+/-- The receiver owns a plain round with direction `V_to_P`. -/
 @[simp] theorem owner_plainPos_V_to_P (T : Type) :
     owner plainSig (plainPos .V_to_P T) = .receiver := rfl
 
@@ -169,6 +174,8 @@ abbrev decode (pSpec : ProtocolSpec n) (tr : Transcript plainSig (protocol pSpec
     FullTranscript pSpec :=
   transcriptEquiv pSpec tr
 
+/-- `decode` reads the transcript with `decodePlainFrom` from round `0`, after the empty
+prefix. -/
 theorem decode_eq (pSpec : ProtocolSpec n) (tr : Transcript plainSig (protocol pSpec)) :
     decode pSpec tr = decodePlainFrom pSpec 0 n _ default tr := rfl
 

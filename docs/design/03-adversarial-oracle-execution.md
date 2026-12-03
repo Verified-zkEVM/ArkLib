@@ -19,7 +19,7 @@ below still apply; the old module names record how the old layer met them.
 
 ## 1. Worlds
 
-A world Γ is a VCVio `OracleRuntime`: a stateful query handler with an explicit initialization
+A world Γ is a VCVio `StatefulOracle`: a stateful query handler with an explicit initialization
 computation. Initialization happens once, and all parties and phases use the same persistent state
 in execution order. Δ resources are read-only and per-reduction; Γ is shared and never closed into
 a claim. Source sums and disjoint unions of named contexts do not duplicate the world. A product
@@ -33,7 +33,7 @@ rules specified by each theorem. Relations which themselves query the model rand
 outside the present scope. Common theorems may use a trivial runtime; each theorem involving a
 nontrivial world names its runtime family explicitly.
 
-The existing VCVio `OracleRuntime.runFrom_bind` and `run_bind` laws sequence programs while
+The existing VCVio `StatefulOracle.runFrom_bind` and `run_bind` laws sequence programs while
 retaining final state and concatenating query logs. `resume` continues from a previous result
 without repeating initialization. These laws supply ordinary world sequencing. A general
 operational-machine prefix-concatenation API is needed only if a concrete client cannot use that
@@ -54,7 +54,7 @@ The old layer had these run layers:
 | `LoggedRun` | Core run and verifier source-query answers in order | `LoggedRun.lean` |
 | `TerminalRun` | Logged result with explicit accept, reject, or fault, and the same input behavior | `TerminalRun.lean` |
 | `PhasedRun` | Input behavior, setup log, source observations, and world-query regions at concrete action boundaries | `PhasedRun.lean` |
-| VCVio `RunResult` | Runner output, residual world state, and ordered surface-query log | `VCVio.OracleComp.Runtime` |
+| VCVio `StatefulOracle.RunResult` | Runner output, residual world state, and ordered surface-query log | `VCVio.OracleComp.StatefulOracle.Basic` |
 
 `executeStrategiesCore` executes ordinary prover and restricted verifier strategies directly.
 `executeStrategiesLoggedRun` pairs that execution with its source log.

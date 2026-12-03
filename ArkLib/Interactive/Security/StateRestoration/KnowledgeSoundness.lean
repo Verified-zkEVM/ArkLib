@@ -110,8 +110,9 @@ theorem badChallengeAlong_completion {Salt : Type} :
         List.mem_cons_of_mem _ (List.mem_map.mpr ⟨key, hkey, rfl⟩), rfl, rfl, hb⟩
 
 /-- Extraction failure on a valid completed transcript identifies a completion key together with
-the failing transition on the actual suffix-extracted witness. The arbitrary-protocol extraction
-result is `KnowledgeStateFunction.extraction_failure_implies_badChallengeAlong`. -/
+the failing transition on the actual suffix-extracted witness.
+`KnowledgeStateFunction.extraction_failure_implies_badChallengeAlong` states the corresponding
+result for any protocol. -/
 theorem exists_badChallenge_of_extraction_failure {Salt : Type} {rounds : List Round}
     {Wout : S → Transcript oracleSig (protocol rounds) → Type}
     {validOutput : (stmt : S) → (tr : Transcript oracleSig (protocol rounds)) →
@@ -131,8 +132,9 @@ theorem exists_badChallenge_of_extraction_failure {Salt : Type} {rounds : List R
   badChallengeAlong_completion F z messages table w
     (F.extraction_failure_implies_badChallengeAlong_of_root z _ w valid failure)
 
-/-- Forgetting the named suffix witness of a bad completion key gives the bad-challenge event
-used by the local probability bound. -/
+/-- The answer at a bad completion key lies in `F.badChallenge` at the key's spine and history,
+the event that `F.LocallyBoundedOfNodes` bounds. The statement forgets the suffix witness that
+`BadChallengeOnCompletion` names. -/
 theorem BadChallengeOnCompletion.mem_badChallenge {Salt : Type} :
     {rounds : List Round} → {Wout : S → Transcript oracleSig (protocol rounds) → Type} →
     {Win : S → Type} → {admissible : S → Prop} →
@@ -260,13 +262,14 @@ theorem restoredExecution_knowledge_soundness [DecidableEq (Key S Salt rounds)]
     (readOut : (stmt : S) → (tr : Transcript oracleSig (protocol rounds)) → W → Wout stmt tr)
     (adversary : OracleComp (oracleSpec S Salt rounds) (S × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (experiment (.cached _) (restoredExecution rounds adversary).liftCompRight)}[
+    Pr{let result ← ((StatefulOracle.cached _).experiment
+      (restoredExecution rounds adversary).liftCompRight)}[
       admissible result.1 ∧
         validOutput result.1 result.2.1 (readOut result.1 result.2.1 result.2.2) ∧
         ¬ relIn result.1
           (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2))] ≤
       (Q + rounds.length) * error := by
-  rw [liftCompRight, experiment_liftComp, ← Nat.cast_add]
+  rw [liftCompRight, StatefulOracle.experiment_liftComp, ← Nat.cast_add]
   exact prEvent_randomOracle_le_of_bad_queries _ (Q + rounds.length)
     (restoredExecution_queryBound rounds adversary Q queryBound) _ (badKey F) error
     (badKey_resample_bound bounded) (restored_bad_trace F readOut adversary)
@@ -309,13 +312,14 @@ theorem stateRestoration_knowledge_soundness [DecidableEq (Key (S × (∀ i, A i
     (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (experiment (.cached _) (verificationGame V adversary).liftCompRight)}[
+    Pr{let result ← ((StatefulOracle.cached _).experiment
+      (verificationGame V adversary).liftCompRight)}[
       admissible result.1 ∧
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
       ¬ relIn result.1
         (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
       (Q + rounds.length) * error := by
-  rw [verificationGame_eq, liftCompRight, liftComp_map, experiment_map, prEvent_map]
+  rw [verificationGame_eq, liftCompRight, liftComp_map, StatefulOracle.experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
     (restoredExecution_knowledge_soundness F error bounded readOut adversary Q queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨t, ht, hrel⟩, hfail⟩
@@ -323,7 +327,8 @@ theorem stateRestoration_knowledge_soundness [DecidableEq (Key (S × (∀ i, A i
 
 /-- State-restoration knowledge soundness with the accepted statement's output oracle data. The
 output relation reads the closed claim: the accepted statement together with the data of its
-output oracles, computed from the same transcript. -/
+output oracles, computed from the same transcript. The bound is `(Q + rounds.length) * error`, as
+in `stateRestoration_knowledge_soundness`. -/
 theorem stateRestoration_oracle_knowledge_soundness
     [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
@@ -341,20 +346,23 @@ theorem stateRestoration_oracle_knowledge_soundness
     (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
-    Pr{let result ← (experiment (.cached _) (closedVerificationGame V adversary).liftCompRight)}[
+    Pr{let result ← ((StatefulOracle.cached _).experiment
+      (closedVerificationGame V adversary).liftCompRight)}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1
         (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
       (Q + rounds.length) * error := by
-  rw [closedVerificationGame_eq, liftCompRight, liftComp_map, experiment_map, prEvent_map]
+  rw [closedVerificationGame_eq, liftCompRight, liftComp_map,
+    StatefulOracle.experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
     (restoredExecution_knowledge_soundness F error bounded readOut adversary Q queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨claim, hc, hrel⟩, hfail⟩
   exact ⟨hadm, outputLaw stmt tr claim w hc hrel, hfail⟩
 
 /-- State-restoration knowledge soundness averaged over the adversary's private coins, which may
-fail. Every fixed-coin adversary has the same query bound and may adapt to all oracle answers. -/
+fail. Every fixed-coin adversary has the same query bound `Q` and may adapt to all oracle answers.
+The bound is `(Q + rounds.length) * error`, as in `stateRestoration_knowledge_soundness`. -/
 theorem stateRestoration_knowledge_soundness_privateCoins
     [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
@@ -374,7 +382,7 @@ theorem stateRestoration_knowledge_soundness_privateCoins
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : ∀ c, IsTotalQueryBound (adversary c) Q) :
     Pr{let result ← (coins >>= fun c => OptionT.lift
-        (experiment (.cached _) (verificationGame V (adversary c)).liftCompRight))}[
+        ((StatefulOracle.cached _).experiment (verificationGame V (adversary c)).liftCompRight))}[
       admissible result.1 ∧
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
       ¬ relIn result.1
@@ -407,7 +415,8 @@ theorem stateRestoration_oracle_knowledge_soundness_privateCoins
       ((S × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : ∀ c, IsTotalQueryBound (adversary c) Q) :
     Pr{let result ← (coins >>= fun c => OptionT.lift
-        (experiment (.cached _) (closedVerificationGame V (adversary c)).liftCompRight))}[
+        ((StatefulOracle.cached _).experiment
+          (closedVerificationGame V (adversary c)).liftCompRight))}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1

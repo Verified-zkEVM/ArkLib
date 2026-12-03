@@ -551,15 +551,15 @@ def rlinPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp
       (PolyVec (Rq Φ) (rlinCols innerRows messageDigits innerDigits zDigits m r))
       (!p[] : ProtocolSpec 0) where
   verifier := ReduceClaim.verifier oSpec (rlinStmt (zDigits := zDigits) Φ pp base ω γ)
-  struct := CWSSStructure.ofIsEmpty
+  struct := BlockCWSSStructure.ofIsEmpty
   relIn := relOut (zDigits := zDigits) Φ pp base ω γ
   relOut := relRlin Φ
   isPure := rlinVerifierPureForm Φ pp base ω γ
-  extractor := ReduceClaim.treeExtractor (fun _ w => unstack Φ w) CWSSStructure.ofIsEmpty
+  extractor := ReduceClaim.treeExtractor (fun _ w => unstack Φ w) BlockCWSSStructure.ofIsEmpty
   isCWSS := ReduceClaim.verifier_coordinateWiseSpecialSoundWith
     (relIn := relOut (zDigits := zDigits) Φ pp base ω γ)
     (relOut := relRlin Φ)
-    (mapWitInv := fun _ w => unstack Φ w) (D := CWSSStructure.ofIsEmpty)
+    (mapWitInv := fun _ w => unstack Φ w) (D := BlockCWSSStructure.ofIsEmpty)
     (fun X w h => mem_relOut_of_relRlin Φ pp base ω γ X w h)
 
 end Rlin

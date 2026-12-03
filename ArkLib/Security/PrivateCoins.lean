@@ -485,7 +485,8 @@ private theorem tapeRun_addTapeRow_succ (row : (n : ℕ) → Fin (n + 1)) (tail 
       exact ih (tail k n) (k + 1)
     · simp only [tapeRun_public, ih]
 
-/-- The tape supplies enough positions and sufficiently large sample spaces along every branch. -/
+/-- Every branch makes at most `depth` private draws, each with a `unifSpec` query index below
+`width`. Public draws leave both bounds available to every continuation. -/
 private inductive FitsTape : ℕ → ℕ → OracleComp (unifSpec + unifSpec) α → Prop
   | pure (width depth : ℕ) (a : α) : FitsTape width depth (pure a)
   | coin {width depth n : ℕ} (next : Fin (n + 1) → OracleComp (unifSpec + unifSpec) α) :

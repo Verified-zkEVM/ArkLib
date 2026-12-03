@@ -56,9 +56,8 @@ another, and the composed bound must hold on every path.
 Each stage must be complete from every start state, since it runs from whatever ambient state the
 earlier stages left.
 
-The witness type is fixed at each boundary: a stage's prover takes a witness of type `Win` and
-hands over one of type `Wmid` for every path. Stages whose output witness type depends on the
-path or on the intermediate statement are not covered yet.
+The witness types at each boundary are fixed. A stage's prover takes a witness of type
+`Win` and hands over one of type `Wmid` for every path and intermediate statement.
 -/
 
 @[expose] public section
@@ -263,10 +262,10 @@ def Reorders (impl : QueryImpl ambient (StateT σ ProbComp)) :
       (challenges : QueryImpl
         (challengeSpec oracleSig (s.append fun p => (rest p).protocol)) ProbComp)
       (stmt : _) (w : Win), rel stmt w →
-      experiment ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges))
+      ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)).experiment
           (((stage V P).append (fun p => (next p).reduction (e.1 p)) e.2).runOutcome
             stmt.1 stmt.2 w) =ᵈ
-        experiment ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges))
+        ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)).experiment
           ((stage V P).appendBoundaryRun (fun p => (next p).reduction (e.1 p))
             stmt.1 stmt.2 w)) ∧
     ∀ p, (next p).Reorders impl (e.1 p)
@@ -287,7 +286,7 @@ theorem nil_runOutcome {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.Da
 /-- The chain of no stages is complete with error `0`: it accepts its input claim, and the prover
 hands over the input witness. -/
 theorem nil_completeness {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.Data → W → Prop)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig
       (StageChain.nil (ambient := ambient) (S := S) B).protocol)) :
     ((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).completeness oracle
       (Provers.nil (ambient := ambient) rel).input (Provers.nil (ambient := ambient) rel).output
@@ -298,13 +297,13 @@ theorem nil_completeness {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.
     (OracleVerifier.Output (StageChain.nil (ambient := ambient) (S := S) B).Out
       (StageChain.nil (ambient := ambient) (S := S) B).outputs)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment oracle
+  change 1 - 0 ≤ 𝒟[oracle.experiment
     (((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt.1 stmt.2 w)] _
   rw [nil_runOutcome rel stmt.1 stmt.2 w]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ hobs
+    have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨(stmt.1, stmt.2), rfl, rfl, w, rfl, hrel⟩
@@ -314,7 +313,7 @@ any boundary, the chain reduction is complete from the chain's first relation to
 relation, with error `Ps.error`. -/
 theorem completeness {S : Type} {B : OracleBundle}
     {c : StageChain ambient S B} {Win Wfin : Type} (Ps : Provers c Win Wfin) :
-    ∀ (world : StatefulOracle ambient) (e : c.Compatibility),
+    ∀ (world : StatefulOracle unifSpec ambient) (e : c.Compatibility),
       Ps.Complete world.impl → Ps.Reorders world.impl e →
       ∀ (challenges : QueryImpl (challengeSpec oracleSig c.protocol) ProbComp),
         (Ps.reduction e).completeness (world.prod (.ofStateless challenges))
@@ -382,7 +381,9 @@ theorem reorders_of_pure (impl : QueryImpl ambient (StateT σ ProbComp)) {S : Ty
     rw [OracleReduction.appendBoundaryRun_eq_of_pure (stage V P)
       (fun p => (next p).reduction (e.1 p)) e.2 stmt.1 stmt.2 w (h.1 stmt.1)]
 
-/-- **Chain completeness with a stateless ambient implementation.** -/
+/-- **Chain completeness with a stateless ambient implementation.** If every stage is complete
+under the ambient implementation `g`, the chain reduction is complete with error `Ps.error`. The
+decision-order condition holds by `reorders_of_stateless`. -/
 theorem completeness_of_stateless (g : QueryImpl ambient ProbComp) {S : Type} {B : OracleBundle}
     {c : StageChain ambient S B} {Win Wfin : Type} (Ps : Provers c Win Wfin)
     (e : c.Compatibility) (hc : Ps.Complete (g.liftTarget (StateT σ ProbComp)))
@@ -392,8 +393,10 @@ theorem completeness_of_stateless (g : QueryImpl ambient ProbComp) {S : Type} {B
       Ps.output Ps.readStatement Ps.readWitness (fun _ w => w) Ps.error :=
   completeness Ps ⟨σ, init, g.liftTarget _⟩ e hc (reorders_of_stateless g Ps e) challenges
 
-/-- **Chain completeness when no stage decision makes an ambient query.** -/
-theorem completeness_of_pure (world : StatefulOracle ambient) {S : Type}
+/-- **Chain completeness when no stage decision makes an ambient query.** If every stage is
+complete under `world` and every stage decision is pure, the chain reduction is complete with
+error `Ps.error`. The decision-order condition holds by `reorders_of_pure`. -/
+theorem completeness_of_pure (world : StatefulOracle unifSpec ambient) {S : Type}
     {B : OracleBundle} {c : StageChain ambient S B} {Win Wfin : Type} (Ps : Provers c Win Wfin)
     (e : c.Compatibility) (hpure : c.PureDecisions) (hc : Ps.Complete world.impl)
     (challenges : QueryImpl (challengeSpec oracleSig c.protocol) ProbComp) :

@@ -268,7 +268,7 @@ polynomial-level `relPolyEval`. The witness type is unchanged (`QuadEvalWitness`
 pull-back is the identity. -/
 theorem bridge_coordinateWiseSpecialSoundWith {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (D : CWSSStructure (!p[] : ProtocolSpec 0))
+    (D : BlockCWSSStructure (!p[] : ProtocolSpec 0))
     (pp : Hachi.PublicParamsD Φ innerRows (2 ^ m) messageDigits outerRows (2 ^ r) innerDigits
       dRows) (base : ZMod q) (βSq γ κ : ℕ) :
     Verifier.coordinateWiseSpecialSoundWith init impl D
@@ -302,12 +302,12 @@ def bridgePackage {σ : Type}
       (QuadEvalWitness Φ innerRows (2 ^ m) messageDigits (2 ^ r) innerDigits)
       (!p[] : ProtocolSpec 0) where
   verifier := bridgeVerifier (oSpec := oSpec) Φ
-  struct := CWSSStructure.ofIsEmpty
+  struct := BlockCWSSStructure.ofIsEmpty
   relIn := relPolyEval Φ pp base βSq γ κ
   relOut := relIn Φ pp base βSq γ κ
   isPure := bridgeVerifierPureForm Φ
-  extractor := ReduceClaim.treeExtractor (fun _ w => w) CWSSStructure.ofIsEmpty
-  isCWSS := bridge_coordinateWiseSpecialSoundWith Φ init impl CWSSStructure.ofIsEmpty pp base
+  extractor := ReduceClaim.treeExtractor (fun _ w => w) BlockCWSSStructure.ofIsEmpty
+  isCWSS := bridge_coordinateWiseSpecialSoundWith Φ init impl BlockCWSSStructure.ofIsEmpty pp base
     βSq γ κ
 
 /-! ## Completeness: the honest direction of the bridge -/

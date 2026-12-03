@@ -196,7 +196,8 @@ theorem heq_path_liftBind {a a' : OraclePos} {t t' : OracleProtocol} (ha : a = a
   cases eq_of_heq h
   exact HEq.rfl
 
-/-- A query to the oracle message at the root of an oracle node, at corresponding nodes. -/
+/-- Corresponding queries to the root messages of corresponding oracle nodes are heterogeneously
+equal programs. -/
 theorem heq_query_root {X X' : Type} {I : OracleInterface X} {I' : OracleInterface X'}
     (hX : X = X') (hI : HEq I I') {t t' : OracleProtocol} (ht : t = t') {r : Path t}
     {r' : Path t'} (hr : HEq r r') {q : I.Query} {q' : I'.Query} (hq : HEq q q') :
@@ -223,7 +224,8 @@ theorem response_eq {X X' : Type} {I : OracleInterface X} {I' : OracleInterface 
   cases eq_of_heq hq
   rfl
 
-/-- Queries past the root of an oracle node, at corresponding nodes. -/
+/-- Heterogeneously equal programs on the rests of corresponding oracle nodes stay
+heterogeneously equal when lifted past the nodes' root messages. -/
 theorem heq_simulateQ_liftRight {X X' : Type} {I : OracleInterface X}
     {I' : OracleInterface X'} (hX : X = X') (hI : HEq I I') {t t' : OracleProtocol}
     (ht : t = t') {r : Path t} {r' : Path t'} (hr : HEq r r') {α α' : Type} (hα : α = α')

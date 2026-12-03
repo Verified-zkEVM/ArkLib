@@ -111,7 +111,7 @@ theorem traceHeadReduction_perfectCompleteness {ι σ : Type} (oSpec : OracleSpe
 /-- The live consumer uses zero-challenge CWSS at the weak-opening relation. -/
 theorem coordinate_wise_special_soundness {ι σ : Type} (oSpec : OracleSpec ι)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp)) :
-    Verifier.coordinateWiseSpecialSoundWith init impl CWSSStructure.ofIsEmpty
+    Verifier.coordinateWiseSpecialSoundWith init impl BlockCWSSStructure.ofIsEmpty
       (TraceHead.relScalarEval 1 0 hk h2 pp 2 6 1 1) (relPolyEval Φ pp 2 6 1 1)
       (traceHeadVerifier (oSpec := oSpec) 1 0 hk) (traceHeadExtractor 1 0) :=
   traceHeadVerifier_coordinateWiseSpecialSoundWith 1 0 hk h2 init impl pp 2 6 1 1

@@ -292,15 +292,15 @@ def batchPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbCom
       (LiftStatement Φ K.TCom F n μ) (LiftedWitness Φ μ n)
       (!p[] : ProtocolSpec 0) where
   verifier := ReduceClaim.verifier oSpec id
-  struct := CWSSStructure.ofIsEmpty
+  struct := BlockCWSSStructure.ofIsEmpty
   relIn := relLift Φ bound bDig K φF
   relOut := relBatched Φ m₀ m₁ bound bDig K φF b
   isPure := batchVerifierPureForm Φ bound bDig K
-  extractor := ReduceClaim.treeExtractor (fun _ w => w) CWSSStructure.ofIsEmpty
+  extractor := ReduceClaim.treeExtractor (fun _ w => w) BlockCWSSStructure.ofIsEmpty
   isCWSS := ReduceClaim.verifier_coordinateWiseSpecialSoundWith
     (relIn := relLift Φ bound bDig K φF)
     (relOut := relBatched Φ m₀ m₁ bound bDig K φF b)
-    (mapWitInv := fun _ w => w) (D := CWSSStructure.ofIsEmpty)
+    (mapWitInv := fun _ w => w) (D := BlockCWSSStructure.ofIsEmpty)
     (fun stmtIn witOut h =>
       mem_relLift_of_relBatched Φ m₀ m₁ bound bDig K φF b hb hn hd hμn hbound hdig
         stmtIn witOut h)

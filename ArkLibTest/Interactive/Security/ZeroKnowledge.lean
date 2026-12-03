@@ -20,19 +20,27 @@ open scoped ENNReal ProbabilityTheory
 
 namespace Interactive.ZeroKnowledgeTests
 
+/-- A protocol where the prover sends one bit and the interaction ends. -/
 abbrev tree : Protocol := .liftBind (.message Bool) fun _ => .pure ⟨⟩
+
+/-- The relation accepts either Boolean witness for the sole input statement. -/
 abbrev input := Oracle.PromiseRelation.ofRel (fun (_ : Unit) (_ : Bool) => True)
 
+/-- The one-message protocol has no challenge nodes. -/
 instance (c : ChallengeNode plainSig tree) : SampleableType (challengeSpec plainSig tree c) :=
   nomatch c
 
+/-- A probabilistic handler for the empty ambient oracle spec. -/
 def emptyHandler : QueryImpl emptySpec ProbComp := ⟨fun q => nomatch q⟩
 
-def world : StatefulOracle emptySpec := .ofStateless emptyHandler
+/-- The stateless world with no ambient oracle queries. -/
+def world : StatefulOracle unifSpec emptySpec := .ofStateless emptyHandler
 
+/-- A verifier that rejects after receiving the prover's bit. -/
 def rejecting : Verifier emptySpec tree Unit (fun _ => Unit) where
   decide _ _ _ := failure
 
+/-- The prover executes `draw` and sends the resulting bit. The verifier rejects. -/
 def sendBit (draw : OracleComp (unifSpec + emptySpec) Bool) :
     Proof emptySpec tree Unit (fun _ => Bool) where
   prover _ _ := do
@@ -40,12 +48,15 @@ def sendBit (draw : OracleComp (unifSpec + emptySpec) Bool) :
     pure ⟨bit, pure ()⟩
   verifier := rejecting
 
+/-- The prover sends a uniform private bit. The verifier rejects. -/
 def coinProof := sendBit (samplePrivateUniform Bool)
 
+/-- The prover sends its witness bit. The verifier rejects. -/
 def revealingProof : Proof emptySpec tree Unit (fun _ => Bool) where
   prover _ bit := pure ⟨bit, pure ()⟩
   verifier := rejecting
 
+/-- The honest-verifier view whose sole message is `bit`. -/
 def messageView (bit : Bool) : HonestVerifierView tree :=
   ⟨⟨bit, ⟨⟩⟩, toPlainView tree ⟨bit, ⟨⟩⟩⟩
 
@@ -65,15 +76,18 @@ private theorem privateBitLaw (s : Protocol) [∀ c, SampleableType (challengeSp
   rw [simulateQ_spec_query]
   exact simulateQ_spec_query (handler s) (.inl q)
 
-/-- In this empty world the two handlers answer private coins and fresh challenges directly. -/
+/-- With the empty world, the honest-verifier experiment is direct simulation of the
+view program with `handler s`. -/
 private theorem viewLaw {s : Protocol} [∀ c, SampleableType (challengeSpec plainSig s c)]
     (P : Proof emptySpec s Unit (fun _ => Bool)) (stmt : Unit) (w : Bool) :
     P.honestVerifierView world stmt w =
       simulateQ (handler s) (P.viewProgram stmt w) := by
   unfold Reduction.honestVerifierView world StatefulOracle.fresh
-  erw [experiment_stateless_withCoins (pure (PUnit.unit : PUnit)) _ _, LawfulMonad.pure_bind]
+  erw [StatefulOracle.experiment_stateless_withImports (pure (PUnit.unit : PUnit)) _ _,
+    LawfulMonad.pure_bind]
 
-/-- Any prover draw with the uniform bit law gives the same view as sampling the message. -/
+/-- A prover draw with the uniform bit law gives zero-error simulation by sampling the
+message uniformly. -/
 private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
     (hdraw : simulateQ (proverHandler tree) draw =ᵈ ($ᵗ Bool)) :
     (sendBit draw).hvzkWith world input (fun _ w => w)
@@ -91,6 +105,7 @@ private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
   simpa only [LawfulMonad.pure_bind, map_eq_bind_pure_comp, Function.comp_def] using
     hdraw.map messageView
 
+/-- Sampling a uniform bit simulates the private-coin prover's view with zero error. -/
 example : coinProof.hvzkWith world input (fun _ w => w)
     (fun _ => messageView <$> ($ᵗ Bool)) (fun _ => 0) :=
   sendBit_hvzkWith _ (privateBitLaw tree)
@@ -119,11 +134,12 @@ example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzk world input (fun _ w
   exact (ENNReal.div_le_iff (by norm_num) (by norm_num)).mpr
     (by simpa only [mul_two] using he.trans (add_le_add (bound false) (bound true)))
 
-/-- False statements can have an empty witness type. -/
+/-- The statement `true` has one related witness and `false` has an empty witness type. -/
 def dependentInput : Oracle.PromiseRelation Bool where
   Witness b := if b then Unit else Empty
   rel _ _ := True
 
+/-- Every proof with this dependent witness family has a simulator with zero error. -/
 example (P : Proof emptySpec tree Bool dependentInput.Witness) :
     P.hvzk world dependentInput (fun _ w => w) (fun _ => 0) := by
   apply Reduction.hvzk_of_uniqueWitness (fun _ => pure (messageView false))
@@ -132,19 +148,24 @@ example (P : Proof emptySpec tree Bool dependentInput.Witness) :
   · exact Subsingleton.elim (α := Empty) u v
   · exact Subsingleton.elim (α := Unit) u v
 
+/-- A bit message, a bit challenge, and a final bit message. -/
 abbrev xorTree : Protocol := .liftBind (.message Bool) fun _ =>
   .liftBind (.challenge Bool) fun _ => .liftBind (.message Bool) fun _ => .pure ⟨⟩
 
+/-- The sole challenge in `xorTree` can be sampled as a Boolean. -/
 instance (c : ChallengeNode plainSig xorTree) : SampleableType (challengeSpec plainSig xorTree c) :=
   match c with
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (SampleableType Bool)
 
+/-- The prover sends a private uniform bit and replies with its XOR with the challenge.
+The verifier rejects after the reply. -/
 def xorProof : Proof emptySpec xorTree Unit (fun _ => Bool) where
   prover _ _ := do
     let r ← samplePrivateUniform Bool
     pure ⟨r, pure (fun c => pure ⟨r ^^ c, pure ()⟩)⟩
   verifier.decide _ _ _ := failure
 
+/-- The honest-verifier view with first message `r`, challenge `c`, and reply `r ^^ c`. -/
 def xorView (r c : Bool) : HonestVerifierView xorTree :=
   let tr : Transcript plainSig xorTree := ⟨r, c, r ^^ c, ⟨⟩⟩
   ⟨tr.path, toPlainView xorTree tr⟩
