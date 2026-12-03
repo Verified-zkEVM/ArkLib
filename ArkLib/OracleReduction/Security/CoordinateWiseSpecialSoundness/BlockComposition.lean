@@ -49,9 +49,9 @@ namespace BlockCWSSStructure
 
 variable {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
 
-/-- The component identification selected by a sum tag, as in `CWSSStructure.appendDecomposeSum`:
-the matcher branches mention only the bound index, and the boundary cast is applied once, in
-`append`. -/
+/-- Select the decomposition of the left factor for `Sum.inl` and of the right factor for
+`Sum.inr`, at the index carried by the tag. In its `decompose` field, `append` casts the selected
+equivalence to the challenge and layout point types of the appended round. -/
 def appendDecomposeSum (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂) :
     (s : pSpec₁.ChallengeIdx ⊕ pSpec₂.ChallengeIdx) →
       s.elim (fun i₁ => pSpec₁.Challenge i₁ ≃ (D₁.layout i₁).Point)
