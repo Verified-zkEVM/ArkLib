@@ -99,16 +99,17 @@ build. Rendering or declaration failures block the build check on PRs and merge 
 The renderer installs `leanblueprint` with pip inside the TeX Live container, where the
 runner's uv is not available. It is the only CI step that does not run Python through uv.
 
-On trusted main pushes and manual runs, the build job generates API documentation from that same
-Lean build in `docbuild/`, building `ArkLib:docs` then `ArkLibBlueprint:docs` one after the other,
-as the local preview does; both facets update shared indexes. A cache keeps doc-gen4's own
+On trusted main pushes and manual runs, a separate `docs` job starts after `build`, restores the
+Lean build that `build` saved, and generates API documentation in `docbuild/`. It builds
+`ArkLib:docs` then `ArkLibBlueprint:docs` one after the other, as the local preview does; both
+facets update shared indexes. The required `build` check does not wait for it. A cache keeps doc-gen4's own
 package builds together with its documentation database and module markers, and rolls forward
 with each run. Rebuilding doc-gen4 on a fresh runner can change the executable's hash, which
 makes every module's documentation stale, Mathlib's included. With the cache, a push regenerates
 documentation only for the modules it changed and their dependents. HTML is not cached and is
 rendered fresh on every run.
 
-The read-only build assembles the rendered blueprint and API pages under `home_page/` and
+The read-only `docs` job assembles the rendered blueprint and API pages under `home_page/` and
 uploads the site. A separate Pages-privileged job deploys it only after a successful main push.
 PR-head jobs receive neither Pages nor OIDC write permission.
 
