@@ -323,8 +323,9 @@ section Generic
 variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0} {s : FreeM P Unit}
   {SO : Type} {SI : Type}
 
-/-- Pull a state function back along a statement map. The new state is true on a statement
-outside the admissible false region, and otherwise is the old state at the mapped statement. -/
+/-- Pull the state function `F` back along the statement map `proj`. The pulled-back state is true
+on a statement outside the admissible false region, and otherwise is the state of `F` at the mapped
+statement. -/
 def StateFunction.liftContext {admO langO : SO → Prop} {admI langI : SI → Prop}
     {accO : SO → Transcript l s → Prop} {accI : SI → Transcript l s → Prop}
     (proj : SO → SI)
@@ -343,10 +344,10 @@ def StateFunction.liftContext {admO langO : SO → Prop} {admI langI : SI → Pr
     simp only [not_imp] at h
     exact F.leaf sp history (proj x) h.2.2 (hacc x _ h.1 h.2.1 hacc')
 
-/-- Pull a knowledge state function back along an extractor lens's maps. The new intermediate
-witness carries a completed transcript and an outer output witness beside the old intermediate
-witness. The new state is the old state, or the shortcut that every inner input witness lifts
-to a valid outer one. -/
+/-- Pull the knowledge state function `F` back along an extractor lens's maps. The pulled-back
+intermediate witness carries a completed transcript and an outer output witness beside the
+intermediate witness of `F`. The pulled-back state holds when the state of `F` holds, or when every
+inner input witness lifts to a valid outer one. -/
 def KnowledgeStateFunction.liftContext {WO : SO → Transcript l s → Type}
     {WI : SI → Transcript l s → Type} {WinO : SO → Type} {WinI : SI → Type}
     {admO : SO → Prop} {admI : SI → Prop}

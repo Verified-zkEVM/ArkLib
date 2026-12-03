@@ -46,8 +46,9 @@ private theorem allQueriesSatisfy_cast_focal {X : Type} {A : X → Type}
   cases h
   rfl
 
-/-- A sampler run with injectively assigned challenge keys uses each available key at most once.
-The continuation may use queries to the coin and world slots. -/
+/-- With distinct available keys assigned to the challenge nodes, a run uses each challenge key
+at most once. This property extends to a continuation whose challenge queries are fresh for
+every result and remaining key set. -/
 private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
     (l : PFunctor.Lens P rolePoly0) (s : FreeM P Unit) {β : Type} :
     ∀ {Out : Transcript l s → Type}
@@ -106,8 +107,9 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
       exact ChallengeNode.child_ne_root (l.toFunB a x) c h
         (hkey (Set.mem_singleton_iff.mp heq))
 
-/-- A sampler run that assigns distinct available keys to its challenge nodes queries each key
-at most once. The prover's private coin and world queries preserve the set of available keys. -/
+/-- A run with distinct available keys assigned to its challenge nodes queries only available
+challenge keys and uses each at most once. The prover's private coin and world queries preserve
+the set of available keys. -/
 theorem freshChallengeQueries_run_keyed {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly0} {s : FreeM P Unit} {Out : Transcript l s → Type}
     (p : Prover l (unifSpec + ambient) s Out)
@@ -120,8 +122,8 @@ theorem freshChallengeQueries_run_keyed {P : PFunctor.{uA, 0}}
     freshChallengeQueries_run_bind l s p key decode available injective mem pure
       (fun x A => FreshKeyQueries.pure keySlot A x)
 
-/-- The sampler queries each challenge node at most once in a run. This applies to both plain
-and oracle protocols. The prover queries only the coin and world slots. -/
+/-- With challenge nodes as keys, the sampler queries each challenge node at most once in a run.
+The prover queries only the coin and world slots. -/
 theorem freshChallengeQueries_run {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly0} {s : FreeM P Unit} {Out : Transcript l s → Type}
     (p : Prover l (unifSpec + ambient) s Out) :

@@ -38,8 +38,8 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 * **Same run.** The extraction experiment's marginal on the statement and outcome equals
   `M.outcome adv`. This condition prevents an extractor from dropping accepting runs when it
   cannot find a valid witness.
-* **Cost.** The extractor may rerun the adversary up to `budget` times in expectation. A
-  straight-line extractor has cost `0`, the default budget.
+* **Cost.** The extractor's cost, as its interface counts it, is at most `budget`.
+  Straight-line interfaces have cost `0`, which is also the default budget.
 * **The bad event.** The adversary chooses an admissible statement, the verifier accepts with
   a valid output (`OutputJudgement.valid`), and the extractor returns `none` or a wrong witness.
   The outer measure of this event is at most `ε`.

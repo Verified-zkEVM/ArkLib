@@ -123,7 +123,9 @@ theorem evalDist_experiment_embedOracleVerifier_run (world : StatefulOracle unif
   rw [h, liftComp_map, StatefulOracle.experiment_map, evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
 
-/-- Transporting a prover with private coins preserves its outcome distribution. -/
+/-- The experiment with the embedded oracle verifier and a prover with private coins equals
+the experiment with the induced plain verifier and transported prover, mapped by
+`toOracleOutcome`. Both challenge handlers interpret the same legacy draws. -/
 theorem experiment_embedOracleVerifier_runWithCoins (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
@@ -146,7 +148,8 @@ theorem experiment_embedOracleVerifier_runWithCoins (world : StatefulOracle unif
   erw [simulateQ_oracleVerifier_run, oracleObserveWith_embed_coins, simulateQ_verifier_run]
   rfl
 
-/-- Oracle acceptance events have the same probabilities on the transported plain run. -/
+/-- An event on the embedded oracle outcome has the same probability as its preimage under
+`toOracleOutcome` in the experiment with the induced plain verifier and transported prover. -/
 theorem evalDist_experiment_embedOracleVerifier_runWithCoins (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
@@ -243,12 +246,10 @@ section Soundness
 
 /-- Soundness of the embedded oracle verifier against oracle-tree provers is equivalent to the
 coin-enabled legacy soundness predicate. The games use the same languages, error and legacy
-challenge distribution. Use `oracleSoundness_of_legacy` to transfer the original legacy
-predicate.
+challenge distribution.
 
-An oracle-tree prover is transported to the plain tree, where the plain transfer
-`soundness_iff` applies; a legacy prover embeds as an oracle-tree prover whose transport is its
-plain embedding. -/
+An oracle-tree prover is transported to the plain tree. Transporting the oracle embedding of a
+legacy prover gives its plain embedding. -/
 theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
@@ -329,9 +330,8 @@ variable {WitIn WitOut : Type} [∀ i, SampleableType (pSpec.Challenge i)]
 /-- **Round-by-round soundness of an oracle verifier, legacy to interaction layer.** A legacy
 round-by-round sound oracle verifier embeds as a round-by-round sound oracle verifier on the
 oracle tree, under the reindexed legacy challenge implementation, with the legacy error of each
-challenge node's round. The hypothesis `hcert` plays the role it plays in
-`embedVerifier_rbrSoundness`: every legacy state function of `V.toVerifier` has an all-state
-terminal certificate. -/
+challenge node's round. The hypothesis `hcert` gives every legacy state function of
+`V.toVerifier` an all-state terminal certificate. -/
 theorem embedOracleVerifier_rbrSoundness (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
@@ -346,8 +346,10 @@ theorem embedOracleVerifier_rbrSoundness (init : ProbComp σ)
   (oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
     hcert h
 
-/-- **Round-by-round soundness of an oracle verifier, interaction layer to legacy**, for every
-`init`. -/
+/-- **Round-by-round soundness of an oracle verifier, interaction layer to legacy.** If the
+embedded oracle verifier is round-by-round sound under the reindexed legacy challenge
+implementation, with the legacy error of each node's round, then the legacy oracle verifier is
+round-by-round sound, for every `init`. -/
 theorem rbrSoundness_of_embedOracleVerifier (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
@@ -384,8 +386,10 @@ theorem embedOracleVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
   (oracleLayout pSpec).rbrKnowledgeSoundness_of_legacy (oracleAcceptanceAgrees impl V) relIn
     relOut ε hcert h
 
-/-- **Round-by-round knowledge soundness of an oracle verifier, interaction layer to legacy**,
-with a chosen extractor; see `Layout.legacy_rbrKnowledgeSoundness`. -/
+/-- **Round-by-round knowledge soundness of an oracle verifier, interaction layer to legacy.** If
+the embedded oracle verifier is round-by-round knowledge sound, then the legacy oracle verifier is
+round-by-round knowledge sound, for every `init`, with a classically chosen extractor. This
+direction needs an inhabited input witness type. -/
 theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty WitIn] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)

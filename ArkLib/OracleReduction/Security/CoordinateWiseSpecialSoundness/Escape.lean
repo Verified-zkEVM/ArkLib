@@ -84,19 +84,19 @@ structure EscapeCWSSPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT
   /-- The package's verifier. -/
   verifier : Verifier oSpec StmtIn StmtOut pSpec
   /-- The coordinate-wise structure the verifier is special sound for. -/
-  struct : CWSSStructure pSpec
+  struct : BlockCWSSStructure pSpec
   /-- The input relation. -/
   relIn : Set (StmtIn × WitIn)
   /-- The output relation. -/
   relOut : Set (StmtOut × WitOut)
   /-- The **escape event**: the cryptographic failure this package's extraction may exhibit
   instead of a witness. A trusted spec — see `ChallengeTree.EscapeEvent`. -/
-  esc : ChallengeTree.EscapeEvent StmtIn pSpec (CWSSStructure.toShape struct).arity
+  esc : ChallengeTree.EscapeEvent StmtIn pSpec struct.toShape.arity
   /-- The verifier is pure, **with its verdict function as data**: composition reads that function
   both for the composed extractor and for the composed escape event. -/
   isPure : verifier.PureForm
   /-- The package's named extraction algorithm. -/
-  extractor : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape struct).arity
+  extractor : Extractor.TreeBased StmtIn WitIn WitOut pSpec struct.toShape.arity
   /-- The certificate: on every structured accepting tree, either the tree exhibits the escape
   event `esc`, or `extractor` succeeds on every valid leaf witnessing. -/
   isCWSS : Verifier.coordinateWiseSpecialSoundWithEscape init impl struct esc
@@ -109,17 +109,17 @@ structure EscapeGCWSSPackage (init : ProbComp σ) (impl : QueryImpl oSpec (State
   /-- The package's verifier (which may reject at runtime). -/
   verifier : Verifier oSpec StmtIn StmtOut pSpec
   /-- The coordinate-wise structure the verifier is special sound for. -/
-  struct : CWSSStructure pSpec
+  struct : BlockCWSSStructure pSpec
   /-- The input relation. -/
   relIn : Set (StmtIn × WitIn)
   /-- The output relation. -/
   relOut : Set (StmtOut × WitOut)
   /-- The **escape event**: a trusted spec (see `ChallengeTree.EscapeEvent`). -/
-  esc : ChallengeTree.EscapeEvent StmtIn pSpec (CWSSStructure.toShape struct).arity
+  esc : ChallengeTree.EscapeEvent StmtIn pSpec struct.toShape.arity
   /-- The verifier is guarded, **with its check and verdict map as data**. -/
   isGuarded : verifier.GuardedForm
   /-- The package's named extraction algorithm. -/
-  extractor : Extractor.TreeBased StmtIn WitIn WitOut pSpec (CWSSStructure.toShape struct).arity
+  extractor : Extractor.TreeBased StmtIn WitIn WitOut pSpec struct.toShape.arity
   /-- The certificate: on every structured accepting tree, either the tree exhibits the escape
   event `esc`, or `extractor` succeeds on every valid leaf witnessing. -/
   isCWSS : Verifier.coordinateWiseSpecialSoundWithEscape init impl struct esc
@@ -212,7 +212,7 @@ def EscapeCWSSPackage.append
 `L₁.isGuarded.out`, which `IsGuardedWith` leaves unconstrained on rejected prefixes — harmless,
 since escape events must be honest at *all* `(stmt, tree)` pairs. The certificate is
 `Verifier.append_coordinateWiseSpecialSoundWithEscape_of_guardedLeft`, its positivity hypothesis
-discharged by `CWSSStructure.toShape_arity_pos`. -/
+discharged by `BlockCWSSStructure.toShape_arity_pos`. -/
 def EscapeGCWSSPackage.append
     (L₁ : EscapeGCWSSPackage init impl StmtA WitA StmtB WitB pSpec₁)
     (L₂ : EscapeGCWSSPackage init impl StmtB WitB StmtC WitC pSpec₂)
@@ -231,7 +231,7 @@ def EscapeGCWSSPackage.append
     exact Verifier.append_coordinateWiseSpecialSoundWithEscape_of_guardedLeft init impl
       L₁.verifier L₂.verifier L₁.struct L₂.struct
       L₁.isGuarded.check L₁.isGuarded.out L₁.isGuarded.verify_eq
-      (CWSSStructure.toShape_arity_pos L₂.struct)
+      L₂.struct.toShape_arity_pos
       L₁.esc L₂.esc L₁.extractor L₂.extractor L₁.isCWSS h₂
 
 /-- **Pure escape-free ▷ pure escape-aware.** Lifts the left factor. -/

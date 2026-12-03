@@ -24,8 +24,7 @@ whose evaluation queries are answered by Horner evaluation, and at CompPoly mult
 
 * `Computable.protocol`, `Computable.verifier` and `Computable.observe` are the executable
   protocol, verifier and verdict reader. `Computable.honestProver` computes each round message
-  with `Sumcheck.Impl.Computable.projectedMessage`. Everything a runtime evaluates is computable;
-  `scripts/SumcheckRuntime.lean` runs them.
+  with `Sumcheck.Impl.Computable.projectedMessage`.
 * `run_eq_interpret` relates the run over any carrier `M` to the run at the polynomial carrier:
   after renaming the challenge queries (`renameQueries`) and mapping the outcome, it is the
   run of the interpreted prover `Interpreted.transportFocal f n g P`, whose messages are read

@@ -12,10 +12,9 @@ import Mathlib.MeasureTheory.MeasurableSpace.Prod
 /-!
 # Extractors
 
-An extractor is the program that knowledge soundness (`Security/KnowledgeSoundness.lean`)
-requires. The extractor looks at an accepting run and outputs a witness for the input. A
-straight-line extractor sees the run once. A rewinding extractor may rerun the prover with fresh
-challenges.
+Knowledge soundness requires an extractor that can obtain an input witness from an accepting
+run. A straight-line extractor sees the run once. A rewinding extractor may rerun the prover
+with fresh challenges.
 
 The game uses a leading uniform coin slot, followed by the world and challenge slots.
 Provers and extractors can query the first two slots. A verifier reaches the world through its
@@ -27,8 +26,8 @@ also records reads of input and message oracles. Its ambient projection contains
 * **`ExtractionInterface`** defines extraction for an adaptive adversary model. Knowledge
   soundness chooses one extractor from `Ext` before quantifying over adversaries. For each
   adversary, `experiment` gives the joint law of its chosen statement, the run's outcome, and
-  the extractor's optional witness for that statement. The field `cost` gives the expected
-  number of times the extractor reruns the adversary.
+  the extractor's optional witness for that statement. The field `cost` is the cost of running
+  an extractor against an adversary; the interface decides what it counts.
 * **`ExtractionInterface.ofFamily`** takes a fixed-statement experiment and tags its results
   with the adversary's statement.
 * **`Extractor.StraightLine`** is a classical straight-line extractor. After an accepting run it
@@ -42,8 +41,8 @@ also records reads of input and message oracles. Its ambient projection contains
   `classicalStraightLine_marginal_tagged` shows that the extraction experiment preserves the
   model's joint law because the extractor runs after the statement and outcome are fixed.
 
-The `OracleVerifier` section repeats this for oracle verifiers. There the transcript includes the
-oracle messages, and the logs hold only ambient queries (`OracleVerifier.runWithAmbientLog`).
+For an oracle verifier, straight-line extraction receives the full transcript including oracle
+messages. `OracleVerifier.runWithAmbientLog` supplies the prover's and verifier's world logs.
 -/
 @[expose] public section
 
@@ -65,7 +64,14 @@ structure ExtractionInterface {S Obs : Type} [MeasurableSpace S] [MeasurableSpac
   Ext : Type w
   /-- The joint law of the chosen statement, the outcome, and the extraction result. -/
   experiment : Ext → M.Adv → Measure (Σ stmt, Obs × Option (Witness stmt))
-  /-- The expected number of times the extractor reruns the adversary. -/
+  /-- The cost of running an extractor against an adversary. What the cost counts depends on the
+  interface: for example, the expected number of times the extractor reruns the adversary, the
+  expected number of oracle queries the extractor makes, or the expected number of instructions
+  its program executes. `AdversaryModel.knowledgeSoundnessWith` bounds this cost by a budget.
+
+  Nothing in the structure relates `cost` to `experiment`. A bound on `cost` therefore constrains
+  the extractor only when the interface defines `cost` from the extractor's program, for example
+  through a cost model on its oracle queries. -/
   cost : Ext → M.Adv → ℝ≥0∞
 
 namespace ExtractionInterface
@@ -321,7 +327,7 @@ theorem mem_support_extractionGame {ι κ : Type} {S : Type} {ambient : OracleSp
 /-- The tagged interface for classical straight-line extraction. Each adversary selects
 a fixed statement. The experiment runs `extractionGame` with the classical model's oracle.
 The extractor resumes from the joint oracle state, including updates from challenge queries.
-It can draw private coins, query the world and has cost `0`. -/
+It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def classicalStraightLine {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
     {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
@@ -537,9 +543,13 @@ variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
 
 local notation "Full" => unifSpec + (ambient + challengeSpec oracleSig s)
 
-/-- Execute an oracle verifier against a prover with private coins. The first log holds the
-prover's world queries. The decision log holds the verifier's world queries and its reads of the
-input and message oracles. -/
+/-- Execute an oracle verifier against a prover with private coins. The interaction log holds
+the prover's world queries. The decision log records every decision query before routing,
+including world queries and reads of the input and message oracles.
+
+The type of the decision log depends on the transcript's shape path, so the result pairs the
+outcome with the logs as a dependent pair. `executeWith` traces the interaction with
+`withWorldQueryLog` and the decision with `withLogging`. -/
 def runWithLog (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
     (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     OracleComp Full
@@ -556,8 +566,10 @@ def runWithLog (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (dat
       ((pathBundle inputs s p).answer pathData)).withLogging
       (V.decide stmt p view).run).run)
 
-/-- The interaction log is the world projection of the query log. The decision log records the
-decision's own queries as its bundle handler answers them. -/
+/-- `OracleVerifier.runWithLog` runs the interaction with private coins and keeps the world
+queries in its log. It then runs the decision with world queries forwarded and input and
+message queries answered from the data, logging every decision query. The result is the
+outcome, the interaction's world log and the full decision log. -/
 theorem runWithLog_eq (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     V.runWithLog stmt data prover = (do
@@ -595,7 +607,9 @@ theorem runWithLog_publicQueries (V : OracleVerifier ambient s S T inputs output
     queries.publicQueries.fst, verifyLog⟩) := by
   simp only [runWithLog_eq, OracleComp.withWorldQueryLog_eq, bind_map_left]
 
-/-- Projecting the decision log onto the world gives the same log as tracing those queries alone. -/
+/-- Restricting the decision log of `OracleVerifier.runWithLog` to its world entries gives the
+run that logs only the decision's world queries. The outcome and the interaction log stay the
+same. -/
 theorem runWithLog_fst (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
@@ -617,7 +631,7 @@ theorem runWithLog_fst (V : OracleVerifier ambient s S T inputs outputs) (stmt :
   rw [← map_run_withLogging_addLift_fst, bind_map_left]
   simp
 
-/-- Forgetting both logs preserves the entire oracle run. -/
+/-- Dropping both logs from `OracleVerifier.runWithLog` gives `OracleVerifier.runWithCoins`. -/
 theorem map_fst_runWithLog (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     Sigma.fst <$> V.runWithLog stmt data prover = V.runWithCoins stmt data prover := by
@@ -654,7 +668,9 @@ def runWithAmbientLog (V : OracleVerifier ambient s S T inputs outputs) (stmt : 
         QueryImpl _ (WriterT (QueryLog ambient) (OracleComp Full)))
       (V.decide stmt p view).run).run)
 
-/-- The interaction and decision phases of a run that records world queries. -/
+/-- `OracleVerifier.runWithAmbientLog` runs the interaction with private coins and logs its
+world queries, then runs the decision with input and message queries answered from the data and
+only its world queries logged. The result is the outcome and the world logs of both phases. -/
 theorem runWithAmbientLog_eq (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     V.runWithAmbientLog stmt data prover = (
@@ -702,7 +718,8 @@ theorem map_runWithLog_eq_runWithAmbientLog (V : OracleVerifier ambient s S T in
   rw [runWithAmbientLog_eq]
   exact V.runWithLog_fst stmt data prover
 
-/-- Forgetting both world logs preserves the entire oracle run. -/
+/-- Dropping both logs from `OracleVerifier.runWithAmbientLog` gives
+`OracleVerifier.runWithCoins`. -/
 theorem map_fst_runWithAmbientLog (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
     Prod.fst <$> V.runWithAmbientLog stmt data prover = V.runWithCoins stmt data prover := by
@@ -770,7 +787,7 @@ def extractionGame (V : OracleVerifier verifierSpec s S T inputs outputs)
 /-- The tagged interface for classical oracle straight-line extraction. The experiment runs
 `OracleVerifier.extractionGame` with the adversary's statement and input oracle data.
 The extractor resumes from the joint oracle state, including updates from challenge queries.
-It can draw private coins, query the world and has cost `0`. -/
+It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (S × inputs.Data)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]

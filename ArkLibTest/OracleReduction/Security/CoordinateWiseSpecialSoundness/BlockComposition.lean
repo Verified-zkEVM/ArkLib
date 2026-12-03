@@ -17,11 +17,8 @@ coordinate over `ZMod 5` and a second over `ZMod 3`, thresholds `(3, 2)`, the fl
 `Dflat.append Dnested` has two challenge rounds. `nodeOk_inl_iff` and `nodeOk_inr_iff` read its node
 predicate at each round as the tree condition of the flat and of the nested layout, by definitional
 unfolding of the append. They fail if the append gives a round the other factor's layout, or reads
-its challenges through anything but the factor's own identification. On concrete challenges:
-
-* at the first round it accepts the star of the flat block and rejects a family with a repeated
-  member;
-* at the second round it accepts the nested tree and rejects the collapsed and the acausal family.
+its challenges through anything but the factor's own identification. The tree conditions of the two
+layouts on concrete families are checked in the structure test.
 
 Swapping the factors swaps the arities. The leaf count `4 * 6 = 24` is evaluated.
 -/
@@ -69,37 +66,6 @@ theorem nodeOk_inr_iff (c : Fin 6 → nestedLayout.Point) :
   refine Function.hfunext rfl fun j j' hj => ?_
   cases hj
   exact heq_of_eq ((Layout.nestedEquiv 2 alph k).apply_symm_apply _)
-
-/-- The first round accepts the star of the flat block. -/
-example : D.nodeOk (ChallengeIdx.inl r) (leftChallenges star) := by
-  rw [nodeOk_inl_iff]
-  unfold Layout.IsTree
-  decide +kernel
-
-/-- The first round rejects a family with a repeated member. -/
-example :
-    ¬ D.nodeOk (ChallengeIdx.inl r) (leftChallenges ![vec 0 0, vec 1 0, vec 1 0, vec 0 1]) := by
-  rw [nodeOk_inl_iff]
-  unfold Layout.IsTree
-  decide +kernel
-
-/-- The second round accepts the nested tree. -/
-example : D.nodeOk (ChallengeIdx.inr r) (rightChallenges nestedTree) := by
-  rw [nodeOk_inr_iff]
-  unfold Layout.IsTree
-  decide +kernel
-
-/-- The second round rejects the family that repeats a label below a prefix. -/
-example : ¬ D.nodeOk (ChallengeIdx.inr r) (rightChallenges collapsedTree) := by
-  rw [nodeOk_inr_iff]
-  unfold Layout.IsTree
-  decide +kernel
-
-/-- The second round rejects the family that fails only causality. -/
-example : ¬ D.nodeOk (ChallengeIdx.inr r) (rightChallenges acausalTree) := by
-  rw [nodeOk_inr_iff]
-  unfold Layout.IsTree
-  decide +kernel
 
 /-- info: 24 -/
 #guard_msgs in

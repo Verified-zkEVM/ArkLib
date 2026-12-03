@@ -11,8 +11,9 @@ public import ArkLib.Interactive.Security.FreshChallenges
 # Replaying cached challenges
 
 A transcript records one answer at each challenge node on its path. An interaction with a cached
-challenge oracle records the same entries in the cache. The replay traversal queries just those
-nodes and leaves the challenge cache unchanged.
+challenge oracle stores those entries in its final cache. Replay queries the challenge nodes on
+the supplied path in order. When the cache holds the transcript's answers, replay returns them
+and preserves the cache.
 -/
 
 @[expose] public section
@@ -25,7 +26,7 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
 
-/-- Lift a challenge and its answer from one branch to the whole protocol. -/
+/-- Embed a branch's challenge node into the whole protocol and retain its answer. -/
 def ChallengeNode.liftEntry {a : P.A} {next : P.B a → FreeM P Unit} (b : P.B a)
     (e : (q : ChallengeNode l (next b)) × challengeSpec l (next b) q) :
     (q : ChallengeNode l (.liftBind a next)) × challengeSpec l (.liftBind a next) q :=
@@ -67,7 +68,8 @@ theorem Transcript.challengeEntries_nodup {s : FreeM P Unit} (tr : Transcript l 
       exact ChallengeNode.child_ne_root b e.1 root he
     · exact tailDistinct
 
-/-- Draw the challenges at the receiver nodes on a given shape path, in sampler order. -/
+/-- Query the supplied handler at each challenge node on the given path.
+Return the nodes paired with their answers in path order. -/
 def replayChallenges {m : Type → Type v} [Monad m] :
     (s : FreeM P Unit) → Path s →
     ((q : ChallengeNode l s) → m (challengeSpec l s q)) →
@@ -292,8 +294,9 @@ section CachedRun
 variable {ι : Type} {ambient : OracleSpec ι} {s : FreeM P Unit}
   [DecidableEq (ChallengeNode l s)] [∀ q, SampleableType (challengeSpec l s q)]
 
-/-- An interaction with the cached handler writes exactly the challenges recorded in its transcript.
-From the empty cache, the final cache contains precisely those entries. -/
+/-- For every outcome in the support of a cached interaction, the final cache is the initial
+cache updated with the transcript's challenge entries. Entries outside the transcript are
+preserved. -/
 theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle unifSpec ambient)
     {Out : Transcript l s → Type} (p : Prover l (unifSpec + ambient) s Out)
     (st : world.State × (challengeSpec l s).QueryCache)
@@ -325,8 +328,8 @@ theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle unifSpec ambi
     obtain ⟨x, hx, rfl⟩ := ho
     exact QueryImpl.withCaching_run_eq_cacheQuery uniformSampleImpl hx
 
-/-- Replaying the path of a cached interaction reads its recorded challenges and returns the
-same cache. The result applies to plain protocols and oracle protocols. -/
+/-- For every outcome in the support of a cached interaction, replaying its path from the final
+cache returns the transcript's challenge entries in order and preserves the cache. -/
 theorem replayChallenges_of_mem_support_cached_run (world : StatefulOracle unifSpec ambient)
     {Out : Transcript l s → Type} (p : Prover l (unifSpec + ambient) s Out)
     (st : world.State × (challengeSpec l s).QueryCache)

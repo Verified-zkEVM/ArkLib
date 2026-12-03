@@ -24,8 +24,8 @@ Pr[ V accepts with output statement x',
     (x', w') ∈ R_out ]  ≥  1 - ε.
 ```
 
-For a proof with `ε = 0` this is the book's definition. The legacy layer states the reduction
-form as `Reduction.completeness` in `ArkLib/OracleReduction/Security/Basic.lean`.
+For a proof with `ε = 0` this is the book's definition. The legacy layer also defines
+`Reduction.completeness` for reductions.
 
 ## From the paper to the Lean definition
 

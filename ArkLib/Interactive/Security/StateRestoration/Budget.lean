@@ -222,7 +222,10 @@ variable {rounds : List Round} {I S Salt W : Type} {A : I → Type}
   {validOutput : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleSig (protocol rounds)) →
     Wout stmt tr → Prop}
 
-/-- State-restoration knowledge soundness of a verifier with per-round errors. -/
+/-- State-restoration knowledge soundness of `V` with per-round errors: for every adversary with
+at most `Q` queries, the probability that the selected input is admissible, `V` accepts with an
+output that `relOut` relates to the adversary's witness, and extraction fails is at most
+`Q * max_j errors j + ∑ j, errors j`. -/
 theorem stateRestoration_knowledge_soundness_nonuniform
     [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
@@ -254,7 +257,10 @@ theorem stateRestoration_knowledge_soundness_nonuniform
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨t, ht, hrel⟩, hfail⟩
   exact ⟨hadm, outputLaw stmt tr t w ht hrel, hfail⟩
 
-/-- State-restoration knowledge soundness with output oracle data and per-round errors. -/
+/-- State-restoration knowledge soundness of `V` with output oracle data and per-round errors,
+in the closed verification game. Take any adversary with at most `Q` queries. The probability that
+the selected input is admissible, `V` accepts with an output claim that `relOut` relates to the
+adversary's witness, and extraction fails is at most `Q * max_j errors j + ∑ j, errors j`. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
@@ -413,7 +419,8 @@ theorem programAlong_budget_le_protocol {rounds : List Round}
       leafBound + rounds.length • (messageBound + challengeBound) + rootBound :=
   add_le_add (programFrom_budget_le_rounds stages h rounds (.root _) ⟨⟩ tr) h.root
 
-/-- Zero root and leaf budgets recover the bound that counts only the two stages per round. -/
+/-- With zero root and leaf bounds, the budget along a transcript of `protocol rounds` is at most
+`rounds.length` times the sum of the message and challenge bounds. -/
 theorem programAlong_budget_le_protocol_zero {rounds : List Round}
     {Wout : S → Transcript oracleSig (protocol rounds) → Type}
     {valid : (stmt : S) → (tr : Transcript oracleSig (protocol rounds)) → Wout stmt tr → Prop}
@@ -545,14 +552,14 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
       KnowledgeStateFunction.MeasuredStages.programAlong_costAtMost_protocol M.stages
         (budget z hz) tr⟩⟩
 
-/-- The full extractor contract. A budgeted program realizes `readOut` at every statement and
-transcript, and `extractionProgram` runs it before the stage programs. The failure event runs
-this composite program on the adversary's witness, so the knowledge error
-`Q * max_j errors j + ∑ j, errors j` bounds failure of the program whose cost is bounded. For every
-admissible input and transcript the composite program returns the extracted input witness at the
-converted witness, and every execution path costs at most the conversion bound plus the protocol
-budget. All bounds are per statement; the statement, the transcript and the programs are
-supplied. -/
+/-- Per-round state-restoration knowledge soundness that also charges `readOut`. A budgeted program
+realizes `readOut` at every statement and transcript, and `extractionProgram` runs it before the
+stage programs. The failure event runs this composite program on the adversary's witness. The
+knowledge error `Q * max_j errors j + ∑ j, errors j` therefore bounds failure of the program whose
+cost is bounded. For every admissible input and transcript the composite program returns the
+extracted input witness at the converted witness, and every execution path costs at most the
+conversion bound plus the protocol budget. All bounds are per statement; the statement, the
+transcript and the programs are supplied. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
     [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)

@@ -17,7 +17,7 @@ Two oracle verifiers may be written differently but decide the same way. This fi
 such verifiers satisfy the same security notions, so a proof can replace a verifier by a simpler
 one that agrees with it.
 
-Classical runs order the coin, world and challenge slots in that order. The verifier accesses
+Classical runs put the coin slot before the world and challenge slots. The verifier accesses
 the world through its oracle embedding. Here both verifiers have the world spec, so they use
 the identity embedding.
 
@@ -118,9 +118,9 @@ variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol
   {V V' : OracleVerifier ambient s S T inputs outputs}
 
 /-- Verifiers whose decisions on every completed run are the same program, and whose output data
-agree, have equal logged runs: the same outcome, prover log and decision log before
-routing. `OracleVerifier.runWithLog` in `Security/Extractor.lean` requires small input
-indices and input queries because its full decision log is a run output. -/
+agree, have equal runs against the same prover with private coins. They return the same outcome,
+prover world log and decision log before routing. Returning the full decision log in
+`OracleVerifier.runWithLog` requires small input indices and query types. -/
 theorem runWithLog_eq_of_decide_eq {s : OracleProtocol}
     {T : Path s → Type} {outputs : Path s → OracleBundle}
     {inputs : OracleBundle}
@@ -213,19 +213,19 @@ theorem Agrees.soundness_iff (h : Agrees V V') {Out : Transcript oracleSig s →
         (fun obs => Transcript.path obs.1) verdict ε := by
   rw [h.classicalModel_eq]
 
-/-- Agreeing verifiers are complete together, for the same honest prover. -/
+/-- Agreeing verifiers are complete together, for the same honest prover family `honestProver`. -/
 theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s → Type}
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
-    (honest : ∀ stmt, input.Witness stmt → Prover oracleSig (unifSpec + ambient) s Out)
+    (honestProver : ∀ stmt, input.Witness stmt → Prover oracleSig (unifSpec + ambient) s Out)
     (ε : ℝ≥0∞) :
     completeness input output J
-      (fun stmt w => 𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 (honest stmt w))]) ε ↔
+      (fun stmt w => 𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 (honestProver stmt w))]) ε ↔
     completeness input output J
-      (fun stmt w => 𝒟[oracle.experiment (V'.runWithCoins stmt.1 stmt.2 (honest stmt w))]) ε := by
+      (fun stmt w => 𝒟[oracle.experiment (V'.runWithCoins stmt.1 stmt.2 (honestProver stmt w))]) ε := by
   simp only [h.runWithCoins_eq]
 
 /-- Agreeing verifiers have the same valid-acceptance predicate. -/
