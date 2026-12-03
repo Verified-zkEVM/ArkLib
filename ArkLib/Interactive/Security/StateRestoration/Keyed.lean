@@ -65,13 +65,12 @@ theorem keyRunByStatement_run {Out : Transcript plainSig s → Type}
 /-- With a fresh challenge oracle, adding a fixed statement to each key preserves the stage. -/
 theorem StatefulOracle.runStage_fresh_keyRunByStatement
     [∀ q, SampleableType (challengeSpec plainSig s q)]
-    (world : StatefulOracle ambient) (stmt : S)
+    (world : StatefulOracle unifSpec ambient) (stmt : S)
     (program : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α) :
-    (world.prod (.fresh _)).runStage (keyRunByStatement stmt program) =
-      (world.prod (.fresh _)).runStage program := by
+    simulateQ (world.prod (.fresh _)).withImports.impl (keyRunByStatement stmt program) =
+      simulateQ (world.prod (.fresh _)).withImports.impl program := by
   unfold keyRunByStatement
-  rw [StatefulOracle.runStage_simulateQ]
-  unfold StatefulOracle.runStage
+  rw [simulateQ_withImports_route]
   congr 1
   apply QueryImpl.ext
   intro q
@@ -91,15 +90,14 @@ theorem Verifier.experiment_fresh_keyRunByStatement
     [∀ q, SampleableType (challengeSpec plainSig s q)]
     {ν : Type} {verifierSpec : OracleSpec ν}
     {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier verifierSpec s S T) (world : StatefulOracle ambient) (stmt : S)
+    (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    experiment (world.prod (.fresh _)) (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
-      experiment (world.prod (.fresh _)) (V.runWithCoins stmt p embedding) := by
-  unfold experiment StatefulOracle.runGame
-  rw [world.runStage_fresh_keyRunByStatement]
-  rfl
+    (world.prod (.fresh _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
+      (world.prod (.fresh _)).experiment (V.runWithCoins stmt p embedding) := by
+  unfold StatefulOracle.experiment StatefulOracle.runGame
+  rw [StatefulOracle.runStage_fresh_keyRunByStatement world]
 
 /-- The part of the keyed challenge cache for a fixed input statement. -/
 def statementCache (stmt : S) (cache : (keyedChallengeSpec S s).QueryCache) :
@@ -130,15 +128,16 @@ variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
 /-- At a fixed statement, the keyed cache has the same transitions as the unkeyed cache.
 The projection keeps the world state and the entries for that statement. -/
 theorem StatefulOracle.runStage_cached_keyRunByStatement
-    (world : StatefulOracle ambient) (stmt : S)
+    (world : StatefulOracle unifSpec ambient) (stmt : S)
     (program : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α)
     (state : world.State × (keyedChallengeSpec S s).QueryCache) :
     (fun result => (result.1, result.2.1, statementCache stmt result.2.2)) <$>
-      ((world.prod (.cached _)).runStage (keyRunByStatement stmt program)).run state =
-      ((world.prod (.cached _)).runStage program).run (state.1, statementCache stmt state.2) := by
+      (simulateQ (world.prod (.cached _)).withImports.impl
+        (keyRunByStatement stmt program)).run state =
+      (simulateQ (world.prod (.cached _)).withImports.impl program).run
+        (state.1, statementCache stmt state.2) := by
   unfold keyRunByStatement
-  rw [StatefulOracle.runStage_simulateQ]
-  unfold StatefulOracle.runStage
+  rw [simulateQ_withImports_route]
   let proj (st : world.State × (keyedChallengeSpec S s).QueryCache) :=
     (st.1, statementCache stmt st.2)
   refine map_run_simulateQ_eq_of_query_map_eq _ _ proj ?_ program state
@@ -184,23 +183,24 @@ theorem StatefulOracle.runStage_cached_keyRunByStatement
 theorem Verifier.experiment_cached_keyRunByStatement
     {ν : Type} {verifierSpec : OracleSpec ν}
     {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier verifierSpec s S T) (world : StatefulOracle ambient) (stmt : S)
+    (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    experiment (world.prod (.cached _)) (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
-      experiment (world.prod (.cached _)) (V.runWithCoins stmt p embedding) := by
-  simp only [experiment, StatefulOracle.runGame, StatefulOracle.prod, StatefulOracle.cached,
-    bind_assoc, LawfulMonad.pure_bind]
+    (world.prod (.cached _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
+      (world.prod (.cached _)).experiment (V.runWithCoins stmt p embedding) := by
+  simp only [StatefulOracle.experiment, StatefulOracle.runGame, StatefulOracle.prod,
+    StatefulOracle.cached, StatefulOracle.ofHandler, bind_assoc, LawfulMonad.pure_bind]
   apply bind_congr
   intro st
-  change ((world.prod (.cached _)).runStage
+  change (simulateQ (world.prod (.cached _)).withImports.impl
     (keyRunByStatement stmt (V.runWithCoins stmt p embedding))).run'
       (st, (∅ : (keyedChallengeSpec S s).QueryCache)) =
-      ((world.prod (.cached _)).runStage (V.runWithCoins stmt p embedding)).run'
+      (simulateQ (world.prod (.cached _)).withImports.impl (V.runWithCoins stmt p embedding)).run'
         (st, (∅ : (challengeSpec plainSig s).QueryCache))
   have eq := congrArg (fun run => Prod.fst <$> run)
-    (world.runStage_cached_keyRunByStatement stmt (V.runWithCoins stmt p embedding) (st, ∅))
+    (StatefulOracle.runStage_cached_keyRunByStatement world stmt
+      (V.runWithCoins stmt p embedding) (st, ∅))
   have empty : statementCache stmt (∅ : (keyedChallengeSpec S s).QueryCache) = ∅ := by
     apply QueryCache.ext
     intro q
@@ -214,23 +214,23 @@ challenges. The sampler visits each challenge node at most once. -/
 theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
     {ν : Type} {verifierSpec : OracleSpec ν}
     {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier verifierSpec s S T) (world : StatefulOracle ambient) (stmt : S)
+    (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    experiment (world.prod (.cached _)) (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
-      experiment (world.prod (.fresh _)) (V.runWithCoins stmt p embedding) := by
+    (world.prod (.cached _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
+      (world.prod (.fresh _)).experiment (V.runWithCoins stmt p embedding) := by
   rw [V.experiment_cached_keyRunByStatement world stmt p embedding]
   exact world.experiment_cached_eq_fresh _ (V.freshChallengeQueries_runWithCoins stmt p embedding)
 
 /-- After an interaction with the keyed cache, each recorded challenge is a hit at its key. -/
-theorem cache_hits_of_mem_support_keyed_run (world : StatefulOracle ambient)
+theorem cache_hits_of_mem_support_keyed_run (world : StatefulOracle unifSpec ambient)
     {Out : Transcript plainSig s → Type} (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (st : world.State × (keyedChallengeSpec S s).QueryCache)
     {z : ((tr : Transcript plainSig s) × Out tr × Unit) ×
       (world.State × (keyedChallengeSpec S s).QueryCache)}
-    (hz : z ∈ support (((world.prod (.cached _)).runStage
+    (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (keyRunByStatement stmt (Interaction.TwoParty.Lens.run s
         (p.simulate QueryImpl.proverWithCoins)
         (sampler plainSig s QueryImpl.challengeWithCoins)))).run st)) :
@@ -238,9 +238,9 @@ theorem cache_hits_of_mem_support_keyed_run (world : StatefulOracle ambient)
   let program := Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
     (sampler plainSig s QueryImpl.challengeWithCoins)
   have hproj : (z.1, z.2.1, statementCache stmt z.2.2) ∈
-      support (((world.prod (.cached _)).runStage program).run
+      support ((simulateQ (world.prod (.cached _)).withImports.impl program).run
         (st.1, statementCache stmt st.2)) := by
-    rw [← world.runStage_cached_keyRunByStatement stmt program st]
+    rw [← StatefulOracle.runStage_cached_keyRunByStatement world stmt program st]
     erw [_root_.support_map]
     exact ⟨z, hz, rfl⟩
   have hcache := cache_eq_of_mem_support_cached_run world p

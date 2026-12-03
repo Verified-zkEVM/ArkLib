@@ -186,14 +186,14 @@ theorem complete_cached (stmt : S) (tr : Transcript plainSig s)
 
 /-- Completion in the full experiment performs the same cache reads and preserves the world. -/
 theorem StatefulOracle.runStage_complete {ι : Type} {ambient : OracleSpec ι}
-    (world : StatefulOracle ambient) (stmt : S) (path : Path s)
+    (world : StatefulOracle unifSpec ambient) (stmt : S) (path : Path s)
     (state : world.State × (keyedChallengeSpec S s).QueryCache) :
-    ((world.prod (.cached _)).runStage
+    (simulateQ (world.prod (.cached _)).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run state =
       (fun z => (z.1, state.1, z.2)) <$>
         (simulateQ (keyedChallengeSpec S s).randomOracle (complete stmt path)).run state.2 := by
   let oracle := world.prod (.cached (keyedChallengeSpec S s))
-  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
+  let impl := oracle.withImports.impl
   change (simulateQ impl (simulateQ QueryImpl.challengeWithCoins (complete stmt path))).run
     state = _
   rw [QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun q =>

@@ -34,7 +34,7 @@ private instance (q : ChallengeNode plainSig echo) :
   rw [eq_root q]
   exact (inferInstance : SampleableType Bool)
 
-private def world : StatefulOracle emptySpec := .ofStateless ⟨fun q => nomatch q⟩
+private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
 private def prover : Prover plainSig (unifSpec + emptySpec) echo (fun _ => Bool) :=
   pure fun challenge => pure ⟨challenge, pure challenge⟩
@@ -44,10 +44,10 @@ private def verifier : Readable.Verifier emptySpec echo Bool (fun _ => Bool) whe
 
 /-- Replaying the messages before verification gives the same result as the interactive run. -/
 example :
-    SROutcome.toOutcome <$> experiment (world.prod (.cached _))
+    SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
       (srGame verifier.toVerifier
         (SRProver.ofProver (Out := fun _ _ => Bool) true prover)) =
-      (Sigma.mk true) <$> experiment (world.prod (.cached _))
+      (Sigma.mk true) <$> (world.prod (.cached _)).experiment
         (verifier.toVerifier.runWithCoins true prover) := by
   have agreement := verifier.toVerifier.experiment_srGame_ofProver
     (Out := fun _ _ => Bool) world true prover
@@ -77,11 +77,11 @@ private def dependentProver : Prover plainSig (unifSpec + emptySpec) echo payloa
 
 /-- The honest agreement also retains an output whose type depends on the challenge. -/
 example :
-    SROutcome.toOutcome <$> experiment (world.prod (.cached _))
+    SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
       (srGame verifier.toVerifier (SRProver.ofTranscriptProver true dependentProver)) =
       (fun obs : Outcome plainSig echo payload (fun _ => Bool) =>
         ⟨true, obs.1, ⟨toPlainView echo obs.1, obs.2.1⟩, obs.2.2⟩) <$>
-        experiment (world.prod (.cached _))
+        (world.prod (.cached _)).experiment
           (verifier.toVerifier.runWithCoins true dependentProver) := by
   have agreement := verifier.toVerifier.experiment_srGame_ofTranscriptProver
     world true dependentProver

@@ -42,7 +42,7 @@ private def prover (b : Bool) : SRProver emptySpec Unit s (fun _ _ => Bool) :=
 private def failExtract : SRExtractor emptySpec Unit s (fun _ => Unit) (fun _ _ => Unit) :=
   .ofDeterministic fun _ _ _ => none
 
-private def world : StatefulOracle emptySpec := .ofStateless ⟨fun q => nomatch q⟩
+private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
 private instance (q : ChallengeNode plainSig s) : SampleableType (challengeSpec plainSig s q) :=
   nomatch q.val
@@ -52,7 +52,7 @@ private instance : DecidableEq (ChallengeNode plainSig s) := fun q => nomatch q.
 private abbrev input : PromiseRelation Unit := .ofRel fun _ (_ : Unit) => False
 
 private def game (b : Bool) :=
-  experiment (world.prod (.cached _))
+  (world.prod (.cached _)).experiment
     (srExtractionGame verifier decode (fun _ _ _ _ => ()) failExtract (prover b))
 
 private theorem game_eq (b : Bool) : game b = pure ⟨(), obs true b, none⟩ := rfl

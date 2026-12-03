@@ -63,7 +63,7 @@ def srExtractionGame (V : Verifier ambient s S T)
 
 variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
   [∀ q, SampleableType (challengeSpec plainSig s q)]
-  (V : Verifier ambient s S T) (world : StatefulOracle ambient)
+  (V : Verifier ambient s S T) (world : StatefulOracle unifSpec ambient)
   (counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
 
 /-- The adaptive SR model bounds only queries in the prover's own program. The experiment
@@ -71,7 +71,7 @@ initializes the keyed cache once for the whole game. -/
 noncomputable def Verifier.srModel [MeasurableSpace S] [MeasurableSpace Obs] (queryBound : ℕ) :
     AdversaryModel S Obs where
   Adv := {adv : SRProver ambient S s Out // IsQueryBoundP adv counts queryBound}
-  outcome adv := 𝒟[experiment (world.prod (.cached _))
+  outcome adv := 𝒟[(world.prod (.cached _)).experiment
     ((fun obs => (obs.stmt, obs)) <$> srGame V adv.val)]
   mass_le_one _ := evalDist_apply_univ_le_one _
 
@@ -82,7 +82,7 @@ def Verifier.srSoundness (input : PromiseRelation S) (output : PromiseRelation.F
   ∀ Out : S → Path s → Type,
     letI : MeasurableSpace S := ⊤
     letI : MeasurableSpace (SROutcome ambient S s Out T) := ⊤
-    Interactive.soundness (V.srModel world counts (Out := Out) queryBound) input output
+    AdversaryModel.soundness (V.srModel world counts (Out := Out) queryBound) input output
       SROutcome.path SROutcome.verdict ε
 
 /-- The soundness bound still holds for fewer prover queries and a larger error. -/
@@ -102,7 +102,7 @@ noncomputable def Verifier.srExtractionInterface [MeasurableSpace S] [Measurable
     (readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path) :
     ExtractionInterface (V.srModel world counts (Out := Out) queryBound) WitIn where
   Ext := SRExtractor ambient S s WitIn WitOut
-  experiment E adv := 𝒟[Interactive.experiment (world.prod (.cached _))
+  experiment E adv := 𝒟[(world.prod (.cached _)).experiment
     (srExtractionGame V witness readOut E adv.val)]
   cost _ _ := 0
 
@@ -117,15 +117,15 @@ theorem Verifier.srExtractionInterface_marginal [MeasurableSpace S] [MeasurableS
       ExtractionInterface.observation = (V.srModel world counts queryBound).outcome adv := by
   unfold srExtractionInterface srModel
   rw [← evalDist_map _ ExtractionInterface.measurable_observation]
-  rw [← experiment_map]
+  rw [← StatefulOracle.experiment_map]
   apply EvalDistEq.evalDist_eq
-  simp only [srExtractionGame, _root_.map_bind, Functor.map_map, experiment,
+  simp only [srExtractionGame, _root_.map_bind, Functor.map_map, StatefulOracle.experiment,
     StatefulOracle.runGame]
   apply EvalDistEq.bind_right
   intro initial
   let oracle := world.prod (.cached (keyedChallengeSpec S s))
-  let impl := (QueryImpl.id' unifSpec).liftTarget (StateT oracle.State ProbComp) + oracle.impl
-  dsimp only [ExtractionInterface.observation, StatefulOracle.runStage]
+  let impl := oracle.withImports.impl
+  dsimp only [ExtractionInterface.observation]
   have marginal := run'_bind_map_const (β := fun obs : Obs => Option (WitIn obs.stmt)) impl
       (srGame V adv.val) (fun obs => obs.extractWith witness readOut E)
       (fun obs => (obs.stmt, obs)) initial
@@ -145,7 +145,7 @@ def Verifier.srKnowledgeSoundnessWith (input : PromiseRelation S)
   letI : MeasurableSpace S := ⊤
   letI : MeasurableSpace Obs := ⊤
   letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  knowledgeSoundnessWith (V.srModel world counts queryBound) input output
+  AdversaryModel.knowledgeSoundnessWith (V.srModel world counts queryBound) input output
     (SROutcome.outputJudgement output statement witness)
     (V.srExtractionInterface world counts queryBound witness readOut) E ε
 
@@ -166,7 +166,7 @@ def Verifier.srKnowledgeSoundness (input : PromiseRelation S)
   letI : MeasurableSpace S := ⊤
   letI : MeasurableSpace Obs := ⊤
   letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  knowledgeSoundness (V.srModel world counts queryBound) input output
+  AdversaryModel.knowledgeSoundness (V.srModel world counts queryBound) input output
     (SROutcome.outputJudgement output statement witness)
     (V.srExtractionInterface world counts queryBound witness readOut) ε
 

@@ -159,7 +159,7 @@ variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
 use the same witness decoder. -/
 abbrev Verifier.classicalKnowledgeSoundnessWith
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
@@ -171,14 +171,14 @@ abbrev Verifier.classicalKnowledgeSoundnessWith
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  Interactive.knowledgeSoundnessWith _ input output D.judgement
+  AdversaryModel.knowledgeSoundnessWith _ input output D.judgement
     (classicalStraightLine input.Witness V oracle D embedding lawful injective) E ε
 
 /-- Classical knowledge soundness with one straight-line extractor for every tagged prover.
 Validity and extraction use the same witness decoder. -/
 abbrev Verifier.classicalKnowledgeSoundness
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
@@ -190,7 +190,7 @@ abbrev Verifier.classicalKnowledgeSoundness
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  Interactive.knowledgeSoundness _ input output D.judgement
+  AdversaryModel.knowledgeSoundness _ input output D.judgement
     (classicalStraightLine input.Witness V oracle D embedding lawful injective) ε
 
 end ClassicalPlain
@@ -207,7 +207,7 @@ variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
 extraction use the same witness decoder. -/
 abbrev classicalKnowledgeSoundnessWith
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (Output T outputs))
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
@@ -220,14 +220,14 @@ abbrev classicalKnowledgeSoundnessWith
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  Interactive.knowledgeSoundnessWith _ input output D.judgement
+  AdversaryModel.knowledgeSoundnessWith _ input output D.judgement
     (V.classicalStraightLine input.Witness oracle D embedding lawful injective) E ε
 
 /-- Classical knowledge soundness with one straight-line oracle extractor for every tagged
 prover. Validity and extraction use the same witness decoder. -/
 abbrev classicalKnowledgeSoundness
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (Output T outputs))
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
@@ -240,7 +240,7 @@ abbrev classicalKnowledgeSoundness
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  Interactive.knowledgeSoundness _ input output D.judgement
+  AdversaryModel.knowledgeSoundness _ input output D.judgement
     (V.classicalStraightLine input.Witness oracle D embedding lawful injective) ε
 
 end OracleVerifier

@@ -550,7 +550,8 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
       ((fun z => z.1.2.2.map fun t => (stmt, z.2, t, z.1.2.1.2)) <$>
         extractionGame (embedVerifier V) Interactive.Extractor.OutputReader.ofPair
           (liftExtractor E) stmt (embedProver P stmt aux)) =ᵈ
-      (world.withImports.prod (.ofStateless (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))).experiment
+      (world.withImports.prod
+        (.ofStateless (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))).experiment
         (liftComp (ambientLogged (P.run stmt aux) >>= knowledgeTail [pSpec.Challenge]ₒ
           (V.liftOracles (targetSpec := unifSpec + oSpec)) (combinedExtractor E) stmt) _) := by
     rw [extractionGame_embed, ← OracleComp.reassocRight, StatefulOracle.experiment_reassocRight]
