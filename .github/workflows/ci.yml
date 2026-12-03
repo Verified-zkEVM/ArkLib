@@ -471,14 +471,14 @@ jobs:
         run: MATHLIB_NO_CACHE_ON_UPDATE=1 lake update Arklib
 
       # doc-gen4 records each module's documentation in `api-docs.db` and writes a marker under
-      # `doc-data/` whose trace includes the hash of the doc-gen4 executable. A fresh runner rebuilds
-      # that executable, and the rebuilt binary apparently does not always hash the same: every marker,
-      # Mathlib's included, went stale on about two of three main pushes and regeneration took
-      # about 40 minutes. This cache therefore keeps the doc-gen4 package builds together with the
-      # database and the markers they produced, and rolls forward with every run like the build
-      # cache. It is restored after `lake update Arklib` has cloned doc-gen4 into `.lake/packages`.
-      # HTML is not cached: the single HTML pass (about 3 minutes) reruns whenever any module
-      # changes, and a fresh output directory keeps pages of deleted modules out of the site.
+      # `doc-data/` whose trace includes the hash of the doc-gen4 executable. A fresh runner
+      # rebuilds that executable, and the rebuilt binary apparently does not always hash the same:
+      # every marker, Mathlib's included, went stale on about two of three main pushes and
+      # regeneration took about 40 minutes. This cache therefore keeps the doc-gen4 package builds
+      # together with the database and the markers they produced, and rolls forward with every run
+      # like the build cache. It is restored after `lake update Arklib` has cloned doc-gen4 into
+      # `.lake/packages`. HTML is not cached: the single HTML pass (about 3 minutes) runs on every
+      # run, into a fresh output directory, which keeps pages of deleted modules out of the site.
       - name: Restore API documentation cache
         id: api-docs-cache
         uses: actions/cache/restore@v6
