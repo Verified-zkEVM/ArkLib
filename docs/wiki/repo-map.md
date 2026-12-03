@@ -885,14 +885,16 @@ home_page/            site assets and assembled website root
   content-bearing statement; the extractor is an explicit parameter) and its existential closure `Verifier.coordinateWiseSpecialSound` (plumbing;
   it loses the algorithm, so advertised protocol statements use the named form) — plus their
   escape-threaded twins `…WithEscape` / `…Escape` and the lossless lift
-  `coordinateWiseSpecialSoundWith.withEscape`; `Composition`
-  proves binary append preservation for structures with layouts (`BlockCWSSStructure.append`)
-  via the generic transcript-tree split, in all forms (the composed extractor is the left
-  factor's on the prefix tree, the composed event is `ChallengeTree.EscapeEvent.append`), and hosts
-  the two directions of the pure-verifier acceptance bridge (`pure_accepting_of_mem` /
-  `mem_of_pure_accepting`); `NoChallenge` supplies the empty-challenge base case. **Composition is
-  binary only** — there is no n-ary CWSS `seqCompose`; chains are built by recursion over the binary
-  append (`▷`), which keeps the composed extractor a nameable function. All CWSS packages
+  `coordinateWiseSpecialSoundWith.withEscape`. The binary append wrappers in `Composition` cover
+  the two named-extractor forms, `coordinateWiseSpecialSoundWith` and
+  `coordinateWiseSpecialSoundWithEscape`, using `BlockCWSSStructure.append` and the generic
+  transcript-tree split. The composed extractor runs the left extractor on the prefix tree with
+  a witnessing function that calls the right extractor on the suffix selected by each prefix leaf.
+  The escape-threaded wrapper combines the events with `ChallengeTree.EscapeEvent.append`.
+  `Composition` also proves the two directions of the pure-verifier acceptance bridge
+  (`pure_accepting_of_mem` / `mem_of_pure_accepting`). `NoChallenge` supplies the empty-challenge
+  base case. **Composition is binary only.** Chains use repeated binary append (`▷`), which keeps
+  the composed extractor a nameable function. All CWSS packages
   (`CWSSPackage` and its guarded / escape-aware variants) carry their extraction algorithm as an
   explicit `extractor` field, with the `isCWSS` certificate stated at it — so a composed chain
   exposes an actual end-to-end extractor (`chain.extractor`). `BlockCWSSStructure.ofIsEmpty`, in
