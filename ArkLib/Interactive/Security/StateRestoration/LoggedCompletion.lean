@@ -162,7 +162,8 @@ theorem complete_of_challengeEntries_mem_log {Out : S → Path s → Type}
   dsimp only at covered ⊢
   rw [StatefulOracle.runStage_complete world,
     complete_cached stmt tr finalState.2
-    (fun e he => StatefulOracle.cache_eq_some_of_mem_challengeLog world prover state hz (covered e he))]
+      (fun e he =>
+        StatefulOracle.cache_eq_some_of_mem_challengeLog world prover state hz (covered e he))]
   exact LawfulApplicative.map_pure _ _
 
 end Interactive
