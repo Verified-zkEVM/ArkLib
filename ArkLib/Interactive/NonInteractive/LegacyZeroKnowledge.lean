@@ -24,8 +24,8 @@ open scoped ENNReal ProbabilityTheory
 
 variable {ι S W Proof Output Carrier Program : Type} {spec : OracleSpec ι}
 
-/-- Embed the proof-producing function of a legacy NARG as a one-message prover.
-The verifier can have any output type indexed by the proof. -/
+/-- Build a reduction with the supplied verifier and a one-message prover that sends the legacy
+proof and returns `Unit`. The verifier's output statement type can depend on the proof. -/
 def embedNARG {T : Proof → Type} (prover : _root_.Reduction.NARGZKProver spec S W Proof)
     (verifier : NARG.Verifier spec S Proof T) :
     NARG.Reduction spec S (fun _ => W) Proof T (fun _ => Unit) where
@@ -35,13 +35,15 @@ def embedNARG {T : Proof → Type} (prover : _root_.Reduction.NARGZKProver spec 
 variable (sampleOracle : ProbComp Carrier) (base : Carrier → QueryImpl spec ProbComp)
   (programmed : Carrier → Program → QueryImpl spec ProbComp)
 
-/-- The legacy handler uses the original realization until the game installs a program. -/
+/-- Use the base handler for the saved realization when the state has no installed program.
+When the state holds a program, use its handler for that same realization. -/
 def legacyNARGHandler (state : Carrier × Option Program) : QueryImpl spec ProbComp :=
   match state.2 with
   | none => base state.1
   | some p => programmed state.1 p
 
-/-- Embed a sampled legacy oracle. Installation accepts every program and selects its handler. -/
+/-- Sample a legacy oracle realization once and retain it through all queries and installations.
+Installation accepts every program and selects its handler. -/
 abbrev legacyNARGWorld : ProgrammableOracle spec where
   State := Carrier × Option Program
   init := (fun r => (r, none)) <$> sampleOracle
@@ -62,7 +64,8 @@ private theorem runStage_legacyNARGWorld {α : Type}
 
 variable {valid : S → W → Prop}
 
-/-- Present the dependent statement and witness as the valid pair used by the legacy games. -/
+/-- Adapt the chosen statement and witness to the legacy valid-pair type and wrap the
+distinguisher's output in `some`. -/
 private def legacyAdversary
     (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output) :
     _root_.Reduction.NARGZKAdversary spec S W Proof (Option Output) valid where
@@ -116,8 +119,9 @@ variable {Index Realization StringType Patch : ℕ → ℕ → Type}
   (prover : ∀ l n, _root_.Reduction.NARGZKProver (publicSpec l n) S W (StringType l n))
   (rel : Set (S × W)) (size : S → ℕ) (error : ℕ → ℕ → ℕ → ℝ≥0∞)
 
-/-- A legacy simulator achieves the same error for the embedded NARG at every parameter, size
-limit and budget. The budget counts all public queries across both distinguisher stages. -/
+/-- At parameter `l` and size limit `n`, a supplied legacy simulator achieves the same error
+bound for the embedded NARG. The budget counts all public queries across both distinguisher
+stages. The chosen input pair must satisfy the legacy relation and size limit. -/
 theorem zeroKnowledgeWith_embedNARG
     {sim : ∀ l n, _root_.Reduction.NARGZKSimulator (publicSpec l n) S (StringType l n) (Patch l n)}
     (h : _root_.Reduction.adaptiveNARGZeroKnowledgeWithSimulator publicSpec sample oracleImpl
@@ -133,7 +137,9 @@ theorem zeroKnowledgeWith_embedNARG
   exact h l n budget (Option Output) (legacyAdversary adv)
     (legacyAdversary_bound adv (fun _ => True) hbound)
 
-/-- Legacy adaptive zero knowledge transfers to the embedded NARG with the same error. -/
+/-- If the legacy NARG has adaptive zero knowledge, then at parameter `l` and size limit `n`
+the embedded NARG has one simulator that achieves the same error bound at every public query
+budget. -/
 theorem zeroKnowledge_embedNARG
     (h : _root_.Reduction.adaptiveNARGZeroKnowledge publicSpec sample oracleImpl programImpl
       prover rel size error) (l n : ℕ) {T : StringType l n → Type}
