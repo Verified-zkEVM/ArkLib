@@ -15,6 +15,10 @@ defaultTargets = ["BlueprintDecls"]
 name = "Arklib"
 path = ".."
 
+# Bump with `lean-toolchain`. CI caches doc-gen4's build output by path (`API_DOCS_CACHE_PATHS` in
+# `.github/workflows/ci.yml`). When bumping, check those paths and the HTML-marker exclusions
+# against this doc-gen4 version's lakefile and against the paths that
+# leanprover-community/docgen-action caches in `src/index.js`.
 [[require]]
 scope = "leanprover"
 name = "doc-gen4"

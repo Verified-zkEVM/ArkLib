@@ -507,6 +507,20 @@ jobs:
           mkdir -p ../home_page/docs
           cp -a .lake/build/doc/. ../home_page/docs/
 
+      # The cache leaves out doc-gen4's HTML completion markers by file name. If a doc-gen4 bump
+      # renames them, a cached marker could make a run that changes no module skip the HTML pass and
+      # publish an incomplete site. Fail here instead.
+      - name: Check generated API documentation
+        run: |
+          missing=0
+          for page in index.html ArkLib.html ArkLibBlueprint.html; do
+            if [ ! -s "home_page/docs/$page" ]; then
+              echo "::error::API documentation is missing home_page/docs/$page"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
       # A manual run on a branch saves into that branch's cache scope, which `main` and pull
       # requests never read.
       - name: Save API documentation cache

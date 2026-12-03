@@ -27,8 +27,8 @@ exact resolved revision of every package, so read it, not this page, for the cur
 Dependency updates normally use CompPoly and doc-gen4 release/patch tags matching ArkLib's Lean
 toolchain, and an exact VCVio commit reachable from upstream `main`. doc-gen4 is pinned in
 `docbuild/lakefile.toml`; bump it with `lean-toolchain` (`check-docs-integrity.py` checks that the
-two match). `docbuild/` commits no toolchain file of its own: `lake update Arklib` writes a
-git-ignored copy, as the docs CI action expects. An
+two match), and check the CI docs cache paths noted beside that pin. `docbuild/` commits no
+toolchain file of its own: `lake update Arklib` writes a git-ignored copy. An
 unreleased CompPoly fix may use a documented exception in the dependency PR body: state why the
 matching release is insufficient, link the upstream change, and identify the actual merged commit
 used. Preserve this rationale when rebasing or rewriting that PR; the manifest alone does not
