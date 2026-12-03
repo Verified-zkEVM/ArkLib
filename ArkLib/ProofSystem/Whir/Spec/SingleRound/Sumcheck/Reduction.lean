@@ -7,6 +7,8 @@ module
 
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.LiftContextOutput
 
+/-! # WHIR: sumcheck phase of a round -/
+
 @[expose]
 public section
 
@@ -22,8 +24,8 @@ noncomputable def sumcheckReduction
   (num_vars : ℕ)
   {deg : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
-: OracleReduction
+  (h_num_sumcheck_rounds : num_sumcheck_rounds > 0) :
+  OracleReduction
     oSpec
     (StmtIn := Statement F num_vars deg)
     (OStmtIn := OracleStatementPre domain)
@@ -33,8 +35,8 @@ noncomputable def sumcheckReduction
     )
     (OStmtOut := OracleStatementMid domain deg)
     (WitOut := WitnessPreSumcheck F num_vars)
-    (Sumcheck.Spec.pSpec F (deg := 2 * deg) num_sumcheck_rounds)
-:= (
+    (Sumcheck.Spec.pSpec F (deg := 2 * deg) num_sumcheck_rounds) :=
+  (
   Sumcheck.Spec.partialOracleReduction
     (R := F)
     (deg := 2 * deg)

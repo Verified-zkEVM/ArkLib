@@ -5,9 +5,10 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
+public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Whir.Spec.Data
-public import ArkLib.OracleReduction.LiftContext.Lens
-public import ArkLib.ProofSystem.Whir.Spec.Lenses.Statement
+
+/-! # WHIR: oracle statement lens into sumcheck -/
 
 @[expose]
 public section Public
@@ -21,8 +22,8 @@ noncomputable def sumcheckExecutableLens
   (num_vars : ℕ)
   {deg : ℕ}
   (num_sumcheck_rounds : (Fin (num_vars + 1)))
-  (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
-: OracleStatement.ExecutableLens
+  (h_num_sumcheck_rounds : num_sumcheck_rounds > 0) :
+  OracleStatement.ExecutableLens
   (OuterStmtIn := Statement F num_vars deg)
   (InnerStmtIn := Sumcheck.Spec.StatementRound F num_vars 0)
   (InnerStmtOut := Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)

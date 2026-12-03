@@ -5,11 +5,11 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.Data.CodingTheory.ReedSolomon.Constrained
-public import ArkLib.ProofSystem.Fri.Spec.SingleRound
-public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
-public import ArkLib.ProofSystem.Sumcheck.Spec.General
+public import ArkLib.OracleReduction.ProtocolSpec.SeqCompose
+public import Mathlib.RingTheory.Henselian
+public import Mathlib.RingTheory.RegularLocalRing.Defs
 
+/-! # WHIR: auxiliary lemmas -/
 
 @[expose]
 public section Public
@@ -18,17 +18,15 @@ namespace Whir.Spec.Utils
 
 open MvPolynomial in
 lemma composePolynomials_degree
-  {F : Type} [Field F]
+    {F : Type} [Field F]
   {num_vars deg : ℕ}
   (f : F⦃≤ 1⦄[X Fin num_vars])
-  (w : F⦃≤ deg⦄[X Fin (num_vars + 1)])
-:
+  (w : F⦃≤ deg⦄[X Fin (num_vars + 1)]) :
   MvPolynomial.eval₂
     MvPolynomial.C
     (Fin.cases f.val MvPolynomial.X)
     w
-  ∈ F⦃≤ 2 * deg⦄[X Fin num_vars]
-:= by
+  ∈ F⦃≤ 2 * deg⦄[X Fin num_vars] := by
   rw [mem_restrictDegree_iff_degreeOf_le]
   intro v
   rw [eval₂_eq']
@@ -51,14 +49,13 @@ lemma composePolynomials_degree
 
 universe u v w in
 theorem _root_.Fin.fflatten₂_eq_splitSum
-  {A : Sort u} {B : Sort v}
+    {A : Sort u} {B : Sort v}
   {F : A → B → Sort w}
   {m : ℕ} {n : Fin m → ℕ}
   {α : (i : Fin m) → (j : Fin (n i)) → A}
   {β : (i : Fin m) → (j : Fin (n i)) → B}
   {v : (i : Fin m) → (j : Fin (n i)) → F (α i j) (β i j)}
-  {k : Fin (Fin.vsum n)}
-:
+  {k : Fin (Fin.vsum n)} :
   Fin.fflatten₂ v k =
   cast (by {
     congr
@@ -66,8 +63,7 @@ theorem _root_.Fin.fflatten₂_eq_splitSum
       conv_rhs=>rw! (castMode := .all) [←Fin.embedSum_splitSum k]
       rw [Fin.vflatten_embedSum]
     }
-  }) (v k.splitSum.fst k.splitSum.snd)
-:= by
+  }) (v k.splitSum.fst k.splitSum.snd) := by
   conv_lhs =>
     rw! (castMode := .all) [←Fin.embedSum_splitSum k]
   rw [Fin.fflatten₂_embedSum]
@@ -75,25 +71,22 @@ theorem _root_.Fin.fflatten₂_eq_splitSum
 
 universe u v w in
 theorem _root_.Fin.fflatten₂_heq_splitSum
-  {A : Sort u} {B : Sort v}
+    {A : Sort u} {B : Sort v}
   {F : A → B → Sort w}
   {m : ℕ} {n : Fin m → ℕ}
   {α : (i : Fin m) → (j : Fin (n i)) → A}
   {β : (i : Fin m) → (j : Fin (n i)) → B}
   {v : (i : Fin m) → (j : Fin (n i)) → F (α i j) (β i j)}
-  {k : Fin (Fin.vsum n)}
-:
+  {k : Fin (Fin.vsum n)} :
   Fin.fflatten₂ v k ≍
-  (v k.splitSum.fst k.splitSum.snd)
-:= by
+  (v k.splitSum.fst k.splitSum.snd) := by
   simp [Fin.fflatten₂_eq_splitSum]
 
 theorem _root_.ProtocolSpec.seqCompose_message_eq
-  {m : ℕ}
+    {m : ℕ}
   {n : Fin m → ℕ}
   {pSpec : ∀ i, ProtocolSpec (n i)}
-  (i : (ProtocolSpec.seqCompose pSpec).MessageIdx)
-:
+  (i : (ProtocolSpec.seqCompose pSpec).MessageIdx) :
   (ProtocolSpec.seqCompose pSpec).Message i =
   (pSpec (ProtocolSpec.seqComposeMessageIdxToSigma i).1).Message
     (ProtocolSpec.seqComposeMessageIdxToSigma i).2 := by
@@ -128,11 +121,9 @@ if they're in a small abstract context without any detail.
 Composition preserves oracle interfaces of messages.
 -/
 @[simp, grind =]
-theorem seqCompose_message_inst
-:
-  ProtocolSpec.instOracleInterfaceMessageSeqCompose (sigmaMessageIdxToSeqCompose i j) ≍
-  inst i j
-:= by
+theorem seqCompose_message_inst :
+    ProtocolSpec.instOracleInterfaceMessageSeqCompose (sigmaMessageIdxToSeqCompose i j) ≍
+  inst i j := by
   cbv
   simp only [Fin.fflatten₂_embedSum]
   exact dcongr_heq (by simp) (by simp) (fun _ _ => cast_heq _ _)
@@ -142,10 +133,8 @@ omit inst in
 Composition preserves types of messages.
 -/
 @[simp, grind =]
-theorem seqCompose_message_type
-:
-  (seqCompose pSpec).Message (sigmaMessageIdxToSeqCompose i j) = (pSpec i).Message j
-:= by
+theorem seqCompose_message_type :
+    (seqCompose pSpec).Message (sigmaMessageIdxToSeqCompose i j) = (pSpec i).Message j := by
   simp [sigmaMessageIdxToSeqCompose]
 
 open ProtocolSpec in
@@ -153,38 +142,33 @@ open ProtocolSpec in
 Composition preserves types of queries.
 -/
 @[simp]
-theorem seqCompose_query_eq
-:
-  OracleInterface.Query ((seqCompose pSpec).Message (sigmaMessageIdxToSeqCompose i j)) =
-  OracleInterface.Query ((pSpec i).Message j)
-:= by
+theorem seqCompose_query_eq :
+    OracleInterface.Query ((seqCompose pSpec).Message (sigmaMessageIdxToSeqCompose i j)) =
+  OracleInterface.Query ((pSpec i).Message j) := by
   grind
 
 end EqualByParts
 
 lemma snd_heq_inr
-  {pSpecLength1 pSpecLength2}
+    {pSpecLength1 pSpecLength2}
   {pSpec1 : ProtocolSpec pSpecLength1}
   {pSpec2 : ProtocolSpec pSpecLength2}
   (challenges : (pSpec1 ++ₚ pSpec2).Challenges)
-  (idx)
-:
+  (idx) :
   challenges.snd idx ≍
-  challenges (ProtocolSpec.ChallengeIdx.inr idx)
-:= by
+  challenges (ProtocolSpec.ChallengeIdx.inr idx) := by
   apply heq_of_eq_cast
   rfl
 
 lemma snd_eq_cast_inr
-  {pSpecLength1 pSpecLength2}
+    {pSpecLength1 pSpecLength2}
   {pSpec1 : ProtocolSpec pSpecLength1}
   {pSpec2 : ProtocolSpec pSpecLength2}
   (challenges : (pSpec1 ++ₚ pSpec2).Challenges)
-  (idx)
-:
+  (idx) :
   challenges.snd idx =
-  cast (ProtocolSpec.challenge_append_inr idx) (challenges (ProtocolSpec.ChallengeIdx.inr idx))
-:= by
+  cast (ProtocolSpec.challenge_append_inr idx)
+    (challenges (ProtocolSpec.ChallengeIdx.inr idx)) := by
   rfl
 
 section ByPartsAgain
@@ -206,20 +190,18 @@ variable {α β : Type}
 Response congruence.
 -/
 @[grind .]
-theorem response_congr (h₁ : α = β) (h₂ : Oracle₁ ≍ Oracle₂) (h₃ : query₁ ≍ query₂)
-:
-  Oracle₁.Response query₁ = Oracle₂.Response query₂
-:= by grind
+theorem response_congr (h₁ : α = β) (h₂ : Oracle₁ ≍ Oracle₂) (h₃ : query₁ ≍ query₂) :
+    Oracle₁.Response query₁ = Oracle₂.Response query₂ :=
+  by grind
 
 /--
 Answer congruence.
 -/
 @[grind .]
 theorem answer_congr (h₁ : α = β) (h₂ : Oracle₁ ≍ Oracle₂)
-                     (h₃ : message₁ ≍ message₂) (h₄ : query₁ ≍ query₂)
-:
-  Oracle₁.answer message₁ query₁ ≍ Oracle₂.answer message₂ query₂
-:= by grind
+    (h₃ : message₁ ≍ message₂) (h₄ : query₁ ≍ query₂) :
+  Oracle₁.answer message₁ query₁ ≍ Oracle₂.answer message₂ query₂ :=
+  by grind
 
 end ByPartsAgain
 
@@ -416,11 +398,10 @@ theorem eval₂_vappend_C_X_mem_restrictDegree_one {F : Type} [Field F] {n k m :
     (h : n = k + m) (c : Fin k → MvPolynomial (Fin m) F) (hc : ∀ i, ∃ a, c i = C a)
     (p : MvPolynomial (Fin n) F) (hp : p ∈ restrictDegree (Fin n) F 1) :
     eval₂ C (fun i => Fin.vappend c (fun j : Fin m => MvPolynomial.X j) (Fin.cast h i)) p
-      ∈ restrictDegree (Fin m) F 1
-:= by
+      ∈ restrictDegree (Fin m) F 1 := by
   have key : ∀ (v : Fin m) (j : Fin (k + m)),
-      degreeOf v (Fin.vappend c (fun j : Fin m => MvPolynomial.X j) j) ≠ 0 → j = Fin.natAdd k v
-  := by
+      degreeOf v (Fin.vappend c (fun j : Fin m => MvPolynomial.X j) j) ≠ 0 →
+        j = Fin.natAdd k v := by
     intro v j hj
     induction j using Fin.addCases with
     | left j =>

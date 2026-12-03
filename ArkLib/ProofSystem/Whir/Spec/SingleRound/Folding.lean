@@ -5,7 +5,9 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
+public import ArkLib.Data.Domain.CosetFftDomain.Subdomain
+
+/-! # WHIR: folding -/
 
 @[expose]
 public section
@@ -21,11 +23,11 @@ variable {F : Type} [Field F]
   {m : Type → Type} [Monad m]
 
 def foldAtPoint
-  (domain : Domain.SmoothCosetFftDomain log_order F)
+    (domain : Domain.SmoothCosetFftDomain log_order F)
   (f : Fin (2 ^ log_order) → m F)
   (α : F)
-  (j : Fin (2 ^ (log_order - 1)))
-  : m F := do
+  (j : Fin (2 ^ (log_order - 1))) :
+  m F := do
   let i     : Fin (2 ^ log_order) := j.castLE (Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _))
   let half  : Fin (2 ^ log_order) :=
     ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
@@ -38,7 +40,7 @@ def foldAtPoint
 
 /-- The index `i + half` read by `foldAtPoint` is the point `−x`. -/
 lemma apply_add_half_eq_neg
-  (domain : Domain.SmoothCosetFftDomain log_order F)
+    (domain : Domain.SmoothCosetFftDomain log_order F)
   (h : log_order ≠ 0)
   (i : Fin (2 ^ log_order)) :
   domain (i + ⟨2 ^ (log_order - 1) % 2 ^ log_order, Nat.mod_lt _ (Nat.two_pow_pos _)⟩) =
@@ -68,11 +70,11 @@ lemma apply_add_half_eq_neg
   linear_combination (domain i) * h_neg
 
 def foldAtPointRec
-  (domain : Domain.SmoothCosetFftDomain log_order F)
+    (domain : Domain.SmoothCosetFftDomain log_order F)
   (f : Fin (2 ^ log_order) → m F)
   {k : ℕ}
-  (α : Fin k → F)
-  : Fin (2 ^ (log_order - k)) → m F :=
+  (α : Fin k → F) :
+  Fin (2 ^ (log_order - k)) → m F :=
   match k with
   | 0 => f
   | k + 1 => fun j ↦

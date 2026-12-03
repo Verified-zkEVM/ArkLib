@@ -5,9 +5,12 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
+public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
+public import ArkLib.ProofSystem.Whir.Spec.Data
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldPSpec
+public import ArkLib.ProofSystem.Whir.Spec.Utils
+
+/-! # WHIR: prover of the fold phase -/
 
 @[expose]
 public section
@@ -105,11 +108,10 @@ where
 -- TODO generalise and move
 open MvPolynomial in
 lemma g_hat_degree {F : Type} [inst : Field F] {log_order : ℕ}
-  (domain : Domain.SmoothCosetFftDomain log_order F)
+    (domain : Domain.SmoothCosetFftDomain log_order F)
   {num_vars deg : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (state : ProverStateRound0 domain (↑num_sumcheck_rounds) num_vars deg)
-:
+  (state : ProverStateRound0 domain (↑num_sumcheck_rounds) num_vars deg) :
   let alpha := state.α;
   let f_hat := state.f_hat;
   f_hat.val.eval₂ C (fun (v : Fin num_vars) ↦
@@ -117,8 +119,7 @@ lemma g_hat_degree {F : Type} [inst : Field F] {log_order : ℕ}
     then C (alpha ⟨↑v, h⟩)
     else X ⟨↑v - ↑num_sumcheck_rounds, by grind⟩
   ) ∈
-    F⦃≤ 1⦄[X Fin (num_vars - ↑num_sumcheck_rounds)]
-:= by
+    F⦃≤ 1⦄[X Fin (num_vars - ↑num_sumcheck_rounds)] := by
   rw [MvPolynomial.mem_restrictDegree_iff_degreeOf_le]
   intros i
   have h := state.f_hat.2
@@ -188,8 +189,7 @@ noncomputable def foldProver
   {deg : ℕ} [NeZero deg]
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
-  (num_queries : ℕ)
-:
+  (num_queries : ℕ) :
   OracleProver
     oSpec
     (Statement F num_vars deg × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)

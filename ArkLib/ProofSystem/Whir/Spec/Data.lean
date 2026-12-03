@@ -6,9 +6,9 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.Data.CodingTheory.ReedSolomon.Constrained
-public import ArkLib.ProofSystem.Fri.Spec.SingleRound
-public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
-public import ArkLib.ProofSystem.Sumcheck.Spec.General
+public import ArkLib.OracleReduction.OracleInterface
+
+/-! # WHIR: statements, oracle statements and witnesses -/
 
 @[expose]
 public section Public
@@ -38,12 +38,12 @@ abbrev OracleIdxPre.CodeWord : OracleIdxPre := 0
 
 @[reducible]
 def OracleStatementPre
-  {F : Type} [Field F] [DecidableEq F]
+    {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (idx : OracleIdxPre)
-: Type
-:= match idx with
+  (idx : OracleIdxPre) :
+  Type :=
+  match idx with
   | .CodeWord => domain.toFinset → F
 
 open MvPolynomial in
@@ -51,8 +51,8 @@ instance oracleInterfacePre
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (idx : OracleIdxPre)
-: OracleInterface (OracleStatementPre domain idx) where
+  (idx : OracleIdxPre) :
+  OracleInterface (OracleStatementPre domain idx) where
   Query := match idx with
       | .CodeWord => domain.toFinset
   toOC.spec := fun _ => F
@@ -82,13 +82,13 @@ abbrev OracleIdxMid.SumcheckResult : OracleIdxMid := 1
 open Polynomial in
 @[reducible]
 def OracleStatementMid
-  {F : Type} [Field F] [DecidableEq F]
+    {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (deg : ℕ)
-  (idx : OracleIdxMid)
-: Type
-:= match idx with
+  (idx : OracleIdxMid) :
+  Type :=
+  match idx with
     -- f
   | .CodeWord => OracleStatementPre domain .CodeWord
     -- h_k
@@ -100,8 +100,8 @@ instance oracleInterfaceMid
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (deg : ℕ)
-  (idx : OracleIdxMid)
-: OracleInterface (OracleStatementMid domain deg idx) where
+  (idx : OracleIdxMid) :
+  OracleInterface (OracleStatementMid domain deg idx) where
   Query := match idx with
     | .CodeWord => (oracleInterfacePre domain .CodeWord).Query
     | .SumcheckResult => F
@@ -138,8 +138,8 @@ variable {F : Type} [Field F]
   {num_vars deg : ℕ}
 
 abbrev num_weight_poly_vars
-  (_statement : Statement F num_vars deg)
-: ℕ :=
+  (_statement : Statement F num_vars deg) :
+  ℕ :=
   num_vars + 1
 
 end Statement
@@ -154,8 +154,8 @@ abbrev code {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   {num_vars deg : ℕ}
-  (statement : Statement F num_vars deg)
-: Set (Fin (2^log_order) → F) :=
+  (statement : Statement F num_vars deg) :
+  Set (Fin (2^log_order) → F) :=
   ReedSolomon.constrainedCode
     domain
     num_vars

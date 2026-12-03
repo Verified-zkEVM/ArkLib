@@ -9,6 +9,8 @@ public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldVerifier
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldProver
 
+/-! # WHIR: a single round -/
+
 @[expose]
 public section
 
@@ -26,12 +28,12 @@ instance
   (num_queries : ℕ)
   (i :
     (Sumcheck.Spec.pSpec F (2 * deg) ↑num_sumcheck_rounds ++ₚ
-      foldPSpec domain num_sumcheck_rounds num_queries).MessageIdx)
-: OracleInterface
+      foldPSpec domain num_sumcheck_rounds num_queries).MessageIdx) :
+  OracleInterface
     ((Sumcheck.Spec.pSpec F (2 * deg) ↑num_sumcheck_rounds ++ₚ
       foldPSpec domain num_sumcheck_rounds num_queries).Message
-    i)
-:= ProtocolSpec.instOracleInterfaceMessageAppend i
+    i) :=
+  ProtocolSpec.instOracleInterfaceMessageAppend i
 
 noncomputable def foldReduction
   {ι : Type} (oSpec : OracleSpec ι)
@@ -42,8 +44,8 @@ noncomputable def foldReduction
   {deg : ℕ} [NeZero deg]
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
-  (num_queries : ℕ)
-: OracleReduction
+  (num_queries : ℕ) :
+  OracleReduction
     oSpec
     (StmtIn := (Statement F num_vars deg) ×
       (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
@@ -68,8 +70,8 @@ noncomputable def oracleReduction
   {deg : ℕ} [NeZero deg]
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
-  (num_queries : ℕ)
-: OracleReduction
+  (num_queries : ℕ) :
+  OracleReduction
     oSpec
     (StmtIn := Statement F num_vars deg)
     (OStmtIn := OracleStatementPre domain)
@@ -80,8 +82,8 @@ noncomputable def oracleReduction
     (pSpec :=
       Sumcheck.Spec.pSpec F (deg := 2 * deg) num_sumcheck_rounds ++ₚ
       foldPSpec domain num_sumcheck_rounds num_queries
-    )
-:= OracleReduction.append
+    ) :=
+  OracleReduction.append
   (sumcheckReduction oSpec domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds)
   (foldReduction oSpec domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds num_queries)
 

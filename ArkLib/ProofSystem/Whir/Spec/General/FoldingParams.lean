@@ -6,7 +6,8 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 module
 
 public import ArkLib.ProofSystem.Whir.Spec.General.RoundTypes
-public import ArkLib.ProofSystem.Whir.Spec.General.PSpec
+
+/-! # WHIR: folding parameters -/
 
 @[expose]
 public section Public
@@ -32,7 +33,7 @@ variable {num_vars : ℕ}
 
 @[grind .]
 lemma num_sumcheck_rounds_lt
-  {params : FoldingParams num_vars} {round : Fin (params.num_whir_rounds + 1)} :
+    {params : FoldingParams num_vars} {round : Fin (params.num_whir_rounds + 1)} :
   params.num_sumcheck_rounds round < numVarsRec num_vars params.num_sumcheck_rounds round + 1 :=
   lt_numVarsRec_add_one_of_sum params.sum_num_sumcheck_rounds_le
 

@@ -5,11 +5,11 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.General.RoundTypes
-public import ArkLib.ProofSystem.Whir.Spec.General.PSpec
-public import ArkLib.ProofSystem.Whir.Spec.General.FoldingParams
 public import ArkLib.ProofSystem.Whir.Spec.General.ProverFinal
 public import ArkLib.ProofSystem.Whir.Spec.General.VerifierFinal
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Composition
+
+/-! # WHIR: the full oracle reduction -/
 
 @[expose]
 public section Public
@@ -106,8 +106,7 @@ noncomputable def reductionWithLastRound
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {log_order num_vars deg : ℕ} [NeZero deg]
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars)
-:=
+  (params : FoldingParams num_vars) :=
   OracleReduction.append
     (reduction (deg := deg) oSpec domain params)
     (lastRound (deg := deg) oSpec domain params)
@@ -119,8 +118,7 @@ noncomputable def reductionFinal
   {num_vars deg : ℕ}
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars)
-:
+  (params : FoldingParams num_vars) :
   letI lastRound := Fin.last params.num_whir_rounds
   letI remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
   letI last_num_sumcheck_rounds : Fin (remaining_vars + 1) :=
@@ -159,8 +157,7 @@ noncomputable def reductionFinalFull
   {num_vars deg : ℕ} [NeZero deg]
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (params : FoldingParams num_vars)
-:=
+  (params : FoldingParams num_vars) :=
   OracleReduction.append
     (reductionWithLastRound (deg := deg) oSpec domain params)
     (reductionFinal (deg := deg) oSpec domain params)

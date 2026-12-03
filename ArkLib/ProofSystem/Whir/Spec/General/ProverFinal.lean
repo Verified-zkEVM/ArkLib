@@ -5,9 +5,11 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.General.RoundTypes
-public import ArkLib.ProofSystem.Whir.Spec.General.PSpec
 public import ArkLib.ProofSystem.Whir.Spec.General.FoldingParams
+public import ArkLib.ProofSystem.Whir.Spec.General.PSpec
+public import ArkLib.ProofSystem.Whir.Spec.Utils
+
+/-! # WHIR: prover of the final step -/
 
 @[expose]
 public section Public

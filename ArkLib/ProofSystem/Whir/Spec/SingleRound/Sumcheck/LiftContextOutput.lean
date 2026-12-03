@@ -5,15 +5,10 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.Data.CodingTheory.ReedSolomon.Constrained
-public import ArkLib.ProofSystem.Fri.Spec.SingleRound
-public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
-public import ArkLib.ProofSystem.Sumcheck.Spec.General
-public import ArkLib.ProofSystem.Whir.Spec.Data
 public import ArkLib.ProofSystem.Whir.Spec.Lenses.OracleContext
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Utils
 
-public import Mathlib.Tactic
+/-! # WHIR: output oracles of the lifted sumcheck verifier -/
 
 @[expose]
 public section
@@ -25,15 +20,15 @@ namespace Spec
 section Composition
 
 def output
-  {ι : Type} (oSpec : OracleSpec ι)
+    {ι : Type} (oSpec : OracleSpec ι)
   {F : Type} [Field F] [DecidableEq F] [SampleableType F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
   {deg : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
-: OracleVerifier.LiftContextOutput
+  (h_num_sumcheck_rounds : num_sumcheck_rounds > 0) :
+  OracleVerifier.LiftContextOutput
   (OracleContext.sumcheckLens domain num_vars num_sumcheck_rounds h_num_sumcheck_rounds).stmt
   (
     Sumcheck.Spec.partialOracleVerifier
@@ -106,8 +101,8 @@ where
               clear this
               set lhs_fun := fun h' ↦ {
                 Query := F
-                toOC := _
-                : OracleInterface _
+                toOC := _ :
+                OracleInterface _
               }
               set lhs_fun_cast := cast _ lhs_fun
               set rhs_fun := fun x ↦ oracleInterfaceMid domain deg _

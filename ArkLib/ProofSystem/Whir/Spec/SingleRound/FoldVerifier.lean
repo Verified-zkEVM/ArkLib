@@ -5,9 +5,13 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Reduction
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
+public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
+public import ArkLib.ProofSystem.Whir.Spec.Data
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.FoldPSpec
+public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Folding
+public import ArkLib.ProofSystem.Whir.Spec.Utils
+
+/-! # WHIR: verifier of the fold phase -/
 
 @[expose]
 public section
@@ -54,11 +58,11 @@ end Oracle
 namespace Challenges
 
 def shiftQueries (challenges : (foldPSpec domain num_sumcheck_rounds num_queries).Challenges) :
-  Fin num_queries → Fin (2 ^ (log_order - num_sumcheck_rounds)) :=
+    Fin num_queries → Fin (2 ^ (log_order - num_sumcheck_rounds)) :=
   (challenges foldPSpec.shiftQueriesAndCombinationRandomness).1
 
 def combinationRandomness
-  (challenges : (foldPSpec domain num_sumcheck_rounds num_queries).Challenges) : F :=
+    (challenges : (foldPSpec domain num_sumcheck_rounds num_queries).Challenges) : F :=
   (challenges foldPSpec.shiftQueriesAndCombinationRandomness).2
 
 end Challenges
@@ -74,8 +78,7 @@ noncomputable def foldVerifier
   (num_vars : ℕ)
   {deg : ℕ} [NeZero deg]
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (num_queries : ℕ)
-:
+  (num_queries : ℕ) :
   OracleVerifier
     oSpec
     (Statement F num_vars deg × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
@@ -128,9 +131,9 @@ noncomputable def foldVerifier
         let zs : Fin (num_queries + 1) → F :=
           Fin.cases z0 (domain.subdomain num_sumcheck_rounds ∘ shiftPoints)
         let γ_poly : F[X Fin (num_vars - num_sumcheck_rounds + 1)] := MvPolynomial.C γᵢ
-        let eq
-          : Fin (num_queries + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)]
-        := fun i =>
+        let eq :
+          Fin (num_queries + 1) → F[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
+        fun i =>
           ∏ (j : Fin (num_vars - num_sumcheck_rounds)), (
             let b := (MvPolynomial.C ((zs i)^(2^j.val)))
             let z := (MvPolynomial.X j.succ)
