@@ -32,7 +32,7 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp 
 open scoped ENNReal
 
 variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type}
-  {V : Verifier ambient s S T} {world : StatefulOracle ambient}
+  {V : Verifier ambient s S T} {world : StatefulOracle unifSpec ambient}
   {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
   {Out WitOut : S → Path s → Type}
   {ε : ChallengeNode plainSig s → ℝ≥0∞} {Q k : ℕ} {e : ℝ≥0∞}
@@ -55,16 +55,17 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient S s Out)
       (∀ t, obs.verdict = some t → V.validAcceptance world.impl obs.stmt obs.view.1
         (· = cast (congrArg T obs.view.2.symm) t)) →
       event obs → ∃ entry ∈ obs.view.1.challengeEntries, bad (obs.stmt, entry.1) table) :
-    Pr{let obs ← experiment (world.prod (.cached _)) (srGame V adv)}[event obs] ≤ bound := by
+    Pr{let obs ← (world.prod (.cached _)).experiment (srGame V adv)}[event obs] ≤ bound := by
   let p : OracleComp (unifSpec + (ambient + keyedChallengeSpec S s)) Obs := srGame V adv
   let error : S × ChallengeNode plainSig s → ℝ≥0∞ := fun key => ε key.2
   let costModel : CostModel (unifSpec + (ambient + keyedChallengeSpec S s)) ℝ≥0∞ :=
     ⟨srQueryWeight ε⟩
   have hcost : WorstCaseCostBound p costModel bound := srGame_worstCaseCostBound V adv hcounts hq ε
-  refine world.prEvent_cached_le_of_bad_queries
-    (keyed := keyedChallengeSpec S s) p error bound hcost event bad hbad ?_
+  refine StatefulOracle.prEvent_cached_le_of_bad_queries
+    (keyed := keyedChallengeSpec S s) world p error bound hcost event bad hbad ?_
   intro st table z hz he
-  have agrees := world.fixedTable_agrees (keyed := keyedChallengeSpec S s) table p st z hz
+  have agrees := StatefulOracle.fixedTable_agrees (keyed := keyedChallengeSpec S s)
+    world table p st z hz
   let so : QueryImpl (keyedChallengeSpec S s) ProbComp := (QueryImpl.ofFn table).liftTarget ProbComp
   obtain ⟨hits, accepts⟩ := srGame_cache_hits_and_verdict V world so adv (st, ∅) z hz
   obtain ⟨entry, hm, hb⟩ := htrace z.1 table (fun a ha => agrees (hits a ha)) accepts he
@@ -99,7 +100,7 @@ theorem Verifier.srSoundness_of_rbrSoundness
     (measurable_fst (MeasurableSet.of_discrete (s := {x | input.admissible x}))).inter
       ((measurable_fst (MeasurableSet.of_discrete (s := {x | ¬ input.language x}))).inter
         (measurable_snd (MeasurableSet.of_discrete (s := {x | accepts x}))))
-  let game := experiment (world.prod (.cached _)) (srGame V adv.val)
+  let game := (world.prod (.cached _)).experiment (srGame V adv.val)
   let tag (obs : SROutcome ambient S s Out T) := (obs.stmt, obs)
   have hb : Pr{let obs ← game}[event (tag obs)] ≤ bound := by
     apply srGame_prEvent_le_of_bad_entries (V := V) (world := world) adv.val hcounts adv.property
@@ -110,7 +111,7 @@ theorem Verifier.srSoundness_of_rbrSoundness
   have hprob := (prEvent_map game tag event).le.trans hb
   rw [prEvent_eq_evalDist (tag <$> game) event (measurableSet_setOfPred.mp hm)] at hprob
   dsimp only [game] at hprob
-  rw [← experiment_map] at hprob
+  rw [← StatefulOracle.experiment_map] at hprob
   exact hprob
 
 omit [DecidableEq (ChallengeNode plainSig s)] [∀ q, SampleableType (challengeSpec plainSig s q)] in
@@ -203,9 +204,10 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     | none => simp [result, hv]
     | some t =>
       cases hw : witness obs.stmt obs.path t obs.proverOut <;> simp [result, hv, hw, hrun]
-  change 𝒟[experiment _ (srExtractionGame V witness readOut E adv.val)] {z | event z} ≤ bound
-  rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm), runEq, experiment_map,
-    prEvent_map]
+  change 𝒟[(world.prod (.cached _)).experiment
+    (srExtractionGame V witness readOut E adv.val)] {z | event z} ≤ bound
+  rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm), runEq,
+    StatefulOracle.experiment_map, prEvent_map]
   apply srGame_prEvent_le_of_bad_entries adv.val hcounts adv.property _ F.badPlainKey
     (KnowledgeStateFunction.badPlainKey_resample_bound bounded)
   rintro ⟨stmt, path, ⟨tr, rfl⟩, out, verdict, queries, checked⟩ table hit accepts failure
