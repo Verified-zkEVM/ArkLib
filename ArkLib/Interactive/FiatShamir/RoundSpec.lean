@@ -33,7 +33,7 @@ open scoped ENNReal BigOperators
 variable {n : ℕ} {rounds : RoundSpec n} {ι S : Type} {ambient : OracleSpec ι}
 
 variable {T : Path rounds.protocol → Type} {V : Verifier ambient rounds.protocol S T}
-  {world : StatefulOracle ambient}
+  {world : StatefulOracle unifSpec ambient}
   {input : PromiseRelation S} {output : PromiseRelation.Family (Path rounds.protocol) T}
   {counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig rounds.protocol)) → Prop} [DecidablePred counts]
   [DecidableEq S] [DecidableEq (ChallengeNode plainSig rounds.protocol)]
