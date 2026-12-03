@@ -62,7 +62,7 @@ noncomputable def indexedNext {k : ℕ} (st : Option (IndexedClaim R n (k + 1)))
 /-- The verdict obtained by checking every round of a completed transcript: the interval verdict
 to the last round, after a possible earlier rejection. -/
 noncomputable def indexedVerdict (k : ℕ) (st : Option (IndexedClaim R n k))
-    (tr : Transcript oracleSig (protocol R deg k)) : Option (RoundStatement R n (Fin.last n)) :=
+    (tr : Transcript oracleRoles (protocol R deg k)) : Option (RoundStatement R n (Fin.last n)) :=
   st.bind fun st => intervalVerdict D k st tr
 
 /-- Query the sent messages through the interval checks, after a possible earlier rejection. -/
@@ -84,12 +84,12 @@ def indexedVerifier (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ)
 
 /-- A rejected prefix stays rejected through every remaining round. -/
 @[simp] theorem indexedVerdict_none : ∀ (k : ℕ)
-    (tr : Transcript oracleSig (protocol R deg k)), indexedVerdict (n := n) D k none tr = none :=
+    (tr : Transcript oracleRoles (protocol R deg k)), indexedVerdict (n := n) D k none tr = none :=
   fun _ _ => rfl
 
 /-- One more round applies the public update to the head message and challenge. -/
 theorem indexedVerdict_succ (k : ℕ) (st : Option (IndexedClaim R n (k + 1)))
-    (tr : Transcript oracleSig (protocol R deg (k + 1))) :
+    (tr : Transcript oracleRoles (protocol R deg (k + 1))) :
     indexedVerdict D (k + 1) st tr = indexedVerdict D k
       (indexedNext D st (Interpreted.message tr) (Interpreted.challenge tr))
       (Interpreted.tail tr) := by
@@ -104,7 +104,7 @@ theorem indexedVerdict_succ (k : ℕ) (st : Option (IndexedClaim R n (k + 1)))
 
 /-- Answering the indexed decision from a transcript computes the indexed verdict. -/
 theorem simulateQ_indexedDecision (k : ℕ) (st : Option (IndexedClaim R n k))
-    (tr : Transcript oracleSig (protocol R deg k)) :
+    (tr : Transcript oracleRoles (protocol R deg k)) :
     simulateQ (oracleMessageImpl (protocol R deg k) tr)
       (indexedDecision D k st _ (toView _ tr)) = indexedVerdict D k st tr := by
   cases st with
@@ -144,7 +144,7 @@ variable {State : ℕ → Type}
 
 /-- The current truth predicate after interpreting every completed round in a full prefix. -/
 def foldPrefix : (k : ℕ) → State k → {t : OracleProtocol} →
-    (sp : Cursor.Spine (protocol R deg k) t) → PartialTranscriptAt oracleSig sp → Prop
+    (sp : Cursor.Spine (protocol R deg k) t) → PartialTranscriptAt oracleRoles sp → Prop
   | 0, st, _, sp, _ => by
       change Cursor.Spine (P := OraclePoly) (.pure PUnit.unit) _ at sp
       cases sp
@@ -166,11 +166,12 @@ omit [DecidableEq R] in
 theorem foldPrefix_send : ∀ (k : ℕ) (st : State k) {a : OraclePos}
     {rest : OraclePoly.B a → OracleProtocol} (sp : Cursor.Spine (protocol R deg k) (.liftBind a
       rest))
-    (history : PartialTranscriptAt oracleSig sp) (_h : owner oracleSig a = .sender)
-    (x : Move oracleSig a),
+    (history : PartialTranscriptAt oracleRoles sp) (_h : owner oracleRoles a = .sender)
+    (x : Move oracleRoles a),
     foldPrefix Good next k st
-      (sp.comp (.down (oracleSig.toFunB a x) (.root _)))
-      (PartialTranscriptAt.snoc oracleSig sp history x) = foldPrefix Good next k st sp history := by
+      (sp.comp (.down (oracleRoles.toFunB a x) (.root _)))
+      (PartialTranscriptAt.snoc oracleRoles sp history x) =
+        foldPrefix Good next k st sp history := by
   intro k
   induction k with
   | zero => intro st a rest sp; cases sp
@@ -208,9 +209,9 @@ theorem indexedGood_zero (p : R⦃≤ deg⦄[X Fin n]) (st : Option (IndexedClai
 theorem foldPrefix_indexed_leaf (p : R⦃≤ deg⦄[X Fin n]) :
     ∀ (k : ℕ) (st : Option (IndexedClaim R n k))
       (sp : Cursor.Spine (protocol R deg k) (.pure PUnit.unit))
-      (history : PartialTranscriptAt oracleSig sp),
+      (history : PartialTranscriptAt oracleRoles sp),
     foldPrefix (indexedGood D p) (fun _ => indexedNext D) k st sp history ↔
-      ∃ t, indexedVerdict D k st (PartialTranscriptAt.complete oracleSig sp history) = some t ∧
+      ∃ t, indexedVerdict D k st (PartialTranscriptAt.complete oracleRoles sp history) = some t ∧
         p.val.eval t.challenges = t.target := by
   intro k
   induction k with
@@ -259,18 +260,18 @@ theorem indexedGood_flip_le [IsDomain R] [Fintype R] [SampleableType R]
 
 /-- Uniform challenges for the indexed verifier use the protocol's canonical sampler. -/
 def indexedDraw [SampleableType R] (k : ℕ) :
-    QueryImpl (challengeSpec oracleSig (protocol R deg k)) ProbComp :=
-  @challengeQueryImpl _ oracleSig (protocol R deg k) (challengeSampleable R deg k)
+    QueryImpl (challengeSpec oracleRoles (protocol R deg k)) ProbComp :=
+  @challengeQueryImpl _ oracleRoles (protocol R deg k) (challengeSampleable R deg k)
 
 omit [DecidableEq R] in
 /-- Sampling at a receiver in the remaining rounds is independent of earlier shape nodes. -/
 theorem indexed_sampleAt_tail [SampleableType R] {k : ℕ} {a : OraclePos}
     {rest : OraclePoly.B a → OracleProtocol}
     (sp : Cursor.Spine (protocol R deg k) (.liftBind a rest))
-    (h : owner oracleSig a = .receiver) :
-    sampleAt oracleSig (indexedDraw (R := R) (deg := deg) (k + 1))
+    (h : owner oracleRoles a = .receiver) :
+    sampleAt oracleRoles (indexedDraw (R := R) (deg := deg) (k + 1))
         (.down ⟨⟩ (.down ⟨⟩ sp)) h =
-      sampleAt oracleSig (indexedDraw (R := R) (deg := deg) k) sp h := rfl
+      sampleAt oracleRoles (indexedDraw (R := R) (deg := deg) k) sp h := rfl
 
 /-- Every receiver prefix satisfies the indexed Sumcheck flip bound. -/
 theorem foldPrefix_indexed_flip_le [IsDomain R] [Fintype R] [SampleableType R]
@@ -278,13 +279,13 @@ theorem foldPrefix_indexed_flip_le [IsDomain R] [Fintype R] [SampleableType R]
     ∀ (k : ℕ) (st : Option (IndexedClaim R n k)) {a : OraclePos}
       {rest : OraclePoly.B a → OracleProtocol}
       (sp : Cursor.Spine (protocol R deg k) (.liftBind a rest))
-      (h : owner oracleSig a = .receiver) (history : PartialTranscriptAt oracleSig sp),
-      letI : MeasurableSpace (Move oracleSig a) := ⊤
-      𝒟[sampleAt oracleSig (indexedDraw (R := R) (deg := deg) k) sp h]
+      (h : owner oracleRoles a = .receiver) (history : PartialTranscriptAt oracleRoles sp),
+      letI : MeasurableSpace (Move oracleRoles a) := ⊤
+      𝒟[sampleAt oracleRoles (indexedDraw (R := R) (deg := deg) k) sp h]
         {x | ¬ foldPrefix (indexedGood D p) (fun _ => indexedNext D) k st sp history ∧
           foldPrefix (indexedGood D p) (fun _ => indexedNext D) k st
-            (sp.comp (.down (oracleSig.toFunB a x) (.root _)))
-            (PartialTranscriptAt.snoc oracleSig sp history x)} ≤
+            (sp.comp (.down (oracleRoles.toFunB a x) (.root _)))
+            (PartialTranscriptAt.snoc oracleRoles sp history x)} ≤
           (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   intro k
   induction k with
@@ -297,12 +298,12 @@ theorem foldPrefix_indexed_flip_le [IsDomain R] [Fintype R] [SampleableType R]
       cases b
       cases tail with
       | root =>
-        have hs : sampleAt oracleSig
+        have hs : sampleAt oracleRoles
             (indexedDraw (R := R) (deg := deg) (k + 1))
             (.down ⟨⟩ (.root _)) h = ($ᵗ R) := by
           exact LawfulFunctor.id_map _
         rw [hs]
-        let : MeasurableSpace (Move oracleSig (.challenge R)) := ⊤
+        let : MeasurableSpace (Move oracleRoles (.challenge R)) := ⊤
         rw [← prEvent_eq_evalDist_of_discrete]
         change Pr{let x ← $ᵗ R}[¬ indexedGood D p (k + 1) st ∧
           foldPrefix (indexedGood D p) (fun _ => indexedNext D) k
@@ -319,7 +320,7 @@ theorem foldPrefix_indexed_flip_le [IsDomain R] [Fintype R] [SampleableType R]
 theorem simulateQ_indexedVerifier_decide {ι : Type} {ambient : OracleSpec ι}
     {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m)
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
-    (tr : Transcript oracleSig (protocol R deg n)) :
+    (tr : Transcript oracleRoles (protocol R deg n)) :
     simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily R n deg) (protocol R deg n)
       tr.path).answer (data, oracleMessages _ tr)))
       ((indexedVerifier R deg n D ambient).decide stmt _ (toView _ tr)).run =
@@ -332,14 +333,14 @@ theorem simulateQ_indexedVerifier_decide {ι : Type} {ambient : OracleSpec ι}
 messages. -/
 theorem indexedVerifier_run {ι : Type} (ambient : OracleSpec ι)
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
-    {Out : Transcript oracleSig (protocol R deg n) → Type}
-    (prover : Prover oracleSig ambient (protocol R deg n) Out) :
+    {Out : Transcript oracleRoles (protocol R deg n) → Type}
+    (prover : Prover oracleRoles ambient (protocol R deg n) Out) :
     (indexedVerifier R deg n D ambient).run stmt data prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (protocol R deg n)
         (prover.simulate ⟨fun q =>
-          liftM ((ambient + challengeSpec oracleSig (protocol R deg n)).query (.inl q))⟩)
-        (sampler oracleSig (protocol R deg n) (fun c =>
-          liftM ((ambient + challengeSpec oracleSig (protocol R deg n)).query (.inr c))))
+          liftM ((ambient + challengeSpec oracleRoles (protocol R deg n)).query (.inl q))⟩)
+        (sampler oracleRoles (protocol R deg n) (fun c =>
+          liftM ((ambient + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))))
       pure ⟨tr, out, (indexedVerdict D n (some (IndexedClaim.initial stmt)) tr).map
         (fun t => (t, data))⟩) := by
   rw [OracleVerifier.run_eq]
@@ -360,7 +361,7 @@ def indexedSumQueries {k : ℕ} (domain : List R) (p : Path (protocol R deg (k +
 omit [DecidableEq R] in
 /-- Interpreting the scalar sum fragment computes the list sum, without equality decisions. -/
 theorem simulateQ_indexedSumQueries {k : ℕ} (domain : List R)
-    (tr : Transcript oracleSig (protocol R deg (k + 1))) :
+    (tr : Transcript oracleRoles (protocol R deg (k + 1))) :
     simulateQ (oracleMessageImpl (protocol R deg (k + 1)) tr)
       (indexedSumQueries domain tr.path) =
       (domain.map (fun x => (Interpreted.message tr).val.eval x)).sum := by
@@ -375,7 +376,7 @@ theorem simulateQ_indexedSumQueries {k : ℕ} (domain : List R)
 omit [DecidableEq R] in
 /-- The scalar sum fragment has the same pure interpretation in every lawful target monad. -/
 theorem simulateQ_indexedSumQueries_monad {k : ℕ} (domain : List R)
-    (tr : Transcript oracleSig (protocol R deg (k + 1)))
+    (tr : Transcript oracleRoles (protocol R deg (k + 1)))
     {m : Type → Type} [Monad m] [LawfulMonad m] :
     simulateQ ((oracleMessageImpl (protocol R deg (k + 1)) tr).liftTarget m)
       (indexedSumQueries domain tr.path) =
@@ -399,7 +400,7 @@ def indexedOutputRelation (_ : Path (protocol R deg n)) :
 theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
-    (tr : Transcript oracleSig (protocol R deg n)) :
+    (tr : Transcript oracleRoles (protocol R deg n)) :
     (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
         ((indexedOutputRelation (R := R) (deg := deg) (n := n) tr.path).language) →
       ∃ t, indexedVerdict D n (some (IndexedClaim.initial stmt.1)) tr = some t ∧
@@ -417,22 +418,22 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
 /-- The indexed verifier's soundness state follows the current remaining-sum claim. -/
 noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
     (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    StateFunction oracleSig (protocol R deg n)
+    StateFunction oracleRoles (protocol R deg n)
       (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
       ((indexedInputRelation D).admissible) ((indexedInputRelation D).language)
       (fun stmt tr => (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
         ((indexedOutputRelation (R := R) (deg := deg) (n := n) tr.path).language)) where
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     n (some (IndexedClaim.initial stmt.1)) sp history
-  root stmt _ h := by
+  emptyTranscript stmt _ h := by
     refine ⟨(), ?_⟩
     change indexedRelation D 0 stmt.1 (stmt.2 ())
     cases n with
     | zero => simpa [foldPrefix, indexedGood, IndexedClaim.initial] using h
     | succ n => simpa [foldPrefix, indexedGood, IndexedClaim.initial] using h
-  send sp history stmt howner hfalse x := by
+  proverMove sp history stmt howner hfalse x := by
     rwa [foldPrefix_send _ _ _ _ _ _ howner x]
-  leaf sp history stmt hfalse hacc :=
+  fullTranscript sp history stmt hfalse hacc :=
     hfalse ((foldPrefix_indexed_leaf D (stmt.2 ()) n _ sp history).mpr
       (indexed_validAcceptance D impl stmt _ hacc))
 
@@ -449,13 +450,13 @@ theorem indexedVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
 omit [DecidableEq R] in
 /-- Every full Sumcheck path encounters exactly one challenge per round. -/
 theorem card_challengeNodesOn_protocol : ∀ (k : ℕ) (path : Path (protocol R deg k)),
-    (challengeNodesOn oracleSig (protocol R deg k) path).card = k := by
+    (challengeNodesOn oracleRoles (protocol R deg k) path).card = k := by
   intro k
   induction k with
   | zero => intro path; rfl
   | succ k ih =>
     rintro ⟨⟨⟩, ⟨⟨⟩, path⟩⟩
-    simp only [challengeNodesOn, owner, oracleSig]
+    simp only [challengeNodesOn, owner, oracleRoles]
     refine (Finset.card_map _).trans ?_
     refine (Finset.card_cons _).trans ?_
     exact congrArg (· + 1) ((Finset.card_map _).trans (ih path))
@@ -465,27 +466,26 @@ false input claim, the actual run returns a claim satisfying the final evaluatio
 at most this probability. The quantification includes every ambient-effectful prover and every
 prover output family. -/
 theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι σ : Type} (ambient : OracleSpec ι) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    (indexedVerifier R deg n D ambient).soundness init impl
-      (indexedDraw (R := R) (deg := deg) n)
+    {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient) :
+    (indexedVerifier R deg n D ambient).soundness
+      (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
       (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   simpa only [nsmul_eq_mul] using
-    (OracleVerifier.soundness_of_rbrSoundness_uniform (init := init)
-      (indexedVerifier_rbrSoundness D ambient impl) (fun _ => le_rfl)
+    (OracleVerifier.soundness_of_rbrSoundness_uniform (world := world)
+      (indexedVerifier_rbrSoundness D ambient world.impl) (fun _ => le_rfl)
       (fun path => (card_challengeNodesOn_protocol n path).le))
 
 /-- Commit a polynomial before drawing the one-round challenge. -/
 def committedProver {ι : Type} (ambient : OracleSpec ι) {R : Type} [CommSemiring R]
     {deg : ℕ} {Out : Type} (msg : R⦃≤ deg⦄[X]) (finish : R → Out) :
-    Prover oracleSig ambient (protocol R deg 1) (fun _ => Out) :=
+    Prover oracleRoles ambient (protocol R deg 1) (fun _ => Out) :=
   pure ⟨msg, pure fun r => pure (finish r)⟩
 
 /-- The complete one-round outcome, retaining the original input polynomial data. -/
 noncomputable def indexedRoundResult (data : ∀ i, PolynomialData R 1 deg i)
     (msg : R⦃≤ deg⦄[X]) (target r : R) :
-    Outcome oracleSig (protocol R deg 1) (fun _ => R × R)
+    Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
       (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)) :=
   ⟨roundTranscript msg r, (msg.val.eval r, r),
     if (∑ a : Fin d, msg.val.eval (D a)) = target then
@@ -498,17 +498,17 @@ theorem indexedVerifier_run_one {ι : Type} (ambient : OracleSpec ι)
     (indexedVerifier R deg 1 D ambient).run ⟨target, Fin.elim0⟩ data
       (committedProver ambient msg (fun r => (msg.val.eval r, r))) =
       indexedRoundResult D data msg target <$>
-        (liftM ((ambient + challengeSpec oracleSig (protocol R deg 1)).query
+        (liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query
           (.inr (roundChallengeNode (R := R) (deg := deg))))) := by
   rw [indexedVerifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (round R deg)
       (roundProver msg (fun r => (msg.val.eval r, r)))
-      (sampler oracleSig (round R deg) (fun c =>
-        liftM ((ambient + challengeSpec oracleSig (protocol R deg 1)).query (.inr c))))
+      (sampler oracleRoles (round R deg) (fun c =>
+        liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query (.inr c))))
     pure (⟨tr, out, (indexedVerdict D 1
       (some (IndexedClaim.initial ⟨target, Fin.elim0⟩)) tr).map
-      (fun t => (t, data))⟩ : Outcome oracleSig (protocol R deg 1)
+      (fun t => (t, data))⟩ : Outcome oracleRoles (protocol R deg 1)
         (fun _ => R × R) (fun _ => RoundStatement R 1 (Fin.last 1) ×
           (∀ i, PolynomialData R 1 deg i)))) = _
   rw [run_roundProver]
@@ -526,7 +526,7 @@ theorem indexedVerifier_run_one {ι : Type} (ambient : OracleSpec ι)
 /-- Answer the unique one-round challenge with a supplied computation. -/
 @[simps -isSimp]
 def indexedRoundDraw {m : Type → Type} (challenge : m R) :
-    QueryImpl (challengeSpec oracleSig (protocol R deg 1)) m where
+    QueryImpl (challengeSpec oracleRoles (protocol R deg 1)) m where
   toFun := by
     rintro ⟨pos, h⟩
     rcases pos with ⟨⟩ | ⟨⟨⟩, pos⟩
@@ -539,7 +539,7 @@ def indexedRoundDraw {m : Type → Type} (challenge : m R) :
 noncomputable def indexedExecute {ι : Type} (ambient : OracleSpec ι) {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m) (challenge : m R)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target : R) :
-    m (Outcome oracleSig (protocol R deg 1) (fun _ => R × R)
+    m (Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
       (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i))) :=
   simulateQ (QueryImpl.addLift (r := m) impl (indexedRoundDraw (deg := deg) challenge))
     ((indexedVerifier R deg 1 D ambient).run ⟨target, Fin.elim0⟩ data
@@ -665,7 +665,7 @@ theorem indexedExecute_honest_support {ι : Type} (ambient : OracleSpec ι)
     (impl : QueryImpl ambient ProbComp) (challenge : ProbComp R)
     (data : ∀ i, PolynomialData R 1 deg i) (target : R)
     (h : indexedRelation D 0 ⟨target, Fin.elim0⟩ (data ()))
-    (obs : Outcome oracleSig (protocol R deg 1) (fun _ => R × R)
+    (obs : Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
       (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)))
     (ho : obs ∈ support (indexedExecute D ambient impl challenge data
       (indexedHonestMessage D data) target)) :
@@ -799,7 +799,7 @@ theorem indexedExecute_univariate_support {ι : Type} (ambient : OracleSpec ι)
     (impl : QueryImpl ambient ProbComp) (challenge : ProbComp R)
     (domain : List R) (p : R⦃≤ deg⦄[X]) (target : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target)
-    (obs : Outcome oracleSig (protocol R deg 1) (fun _ => R × R)
+    (obs : Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
       (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)))
     (ho : obs ∈ support (indexedExecute domain.get ambient impl challenge
       (fun _ => univariateData p) p target)) :

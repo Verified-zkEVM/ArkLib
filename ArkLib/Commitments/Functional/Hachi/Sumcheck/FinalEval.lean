@@ -176,7 +176,7 @@ def finalEvalExtractor
     (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig)) :
     Extractor.TreeBased (NestedRoundStatement Φ K.TCom F n μ m₀ m₁ m₀) (LiftedWitness Φ μ n)
       (LiftedWitness Φ μ n) (pSpecFinalEval F)
-      (CWSSStructure.toShape (CWSSStructure.ofIsEmpty
+      (BlockCWSSStructure.toShape (BlockCWSSStructure.ofIsEmpty
         (pSpec := pSpecFinalEval F))).arity :=
   fun _ tree o => o tree.onlyPath
 
@@ -195,7 +195,7 @@ theorem finalEval_coordinateWiseSpecialSoundWith
     (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
     (φF : ZMod q →+* F) :
     Verifier.coordinateWiseSpecialSoundWith init impl
-      CWSSStructure.ofIsEmpty
+      BlockCWSSStructure.ofIsEmpty
       (nestedRoundRel Φ m₀ m₁ bound bDig K φF b m₀)
       (relWEvalClaim Φ m₀ bound bDig b K φF)
       (finalEvalVerifier (oSpec := oSpec) Φ m₀ m₁ bound b (TCom := K.TCom) φF)
@@ -396,7 +396,7 @@ def finalEvalPackage (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ Pro
       (WEvalStatement K.TCom F m₀) (LiftedWitness Φ μ n)
       (pSpecFinalEval F) where
   verifier := finalEvalVerifier (oSpec := oSpec) Φ m₀ m₁ bound b (TCom := K.TCom) φF
-  struct := CWSSStructure.ofIsEmpty
+  struct := BlockCWSSStructure.ofIsEmpty
   relIn := nestedRoundRel Φ m₀ m₁ bound bDig K φF b m₀
   relOut := relWEvalClaim Φ m₀ bound bDig b K φF
   isGuarded := finalEvalVerifierGuardedForm Φ m₀ m₁ bound b φF

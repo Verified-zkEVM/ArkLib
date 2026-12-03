@@ -37,72 +37,121 @@ instance : ∀ b, MeasurableSpace (trueBit.Witness b) := fun _ => ⊤
 def judgement : OutputJudgement Bool (trueBit.const Unit) where
   context _ := ()
   verdict b := some b
-  proverStatement b := b
-  witness _ _ _ := ()
+  proverStatement b := some b
+  witness _ _ _ := some ()
 
+/-- Each adversary chooses a Boolean statement and returns it as the outcome. -/
 noncomputable def model : AdversaryModel Bool Bool where
-  Adv _ := Unit
-  outcome b _ := Measure.dirac b
-  mass_le_one _ _ := by simp
+  Adv := Bool
+  outcome b := Measure.dirac (b, b)
+  mass_le_one _ := by simp
 
-example : completeness model trueBit (trueBit.const Unit) judgement (fun _ _ => ()) 0 := by
+example :
+    Interactive.completeness trueBit (trueBit.const Unit) judgement
+      (fun b _ => Measure.dirac b) 0 := by
   constructor
   · exact MeasurableSet.of_discrete
   intro b w h
   change b = true at h
   subst b
-  simp [model, OutputJudgement.honest, judgement, trueBit]
+  simp [OutputJudgement.honest, judgement, trueBit]
 
-example : soundness model trueBit (trueBit.const Unit) (fun _ => ()) some 0 := by
-  intro b _ h a
-  have hb : b ≠ true := by
-    intro hb
-    exact h ⟨(), hb⟩
-  simp [model, PromiseRelation.language, Relation.language, trueBit, hb]
+/-- Doubling a point mass gives a measure with total mass greater than one. -/
+example : ¬ ∀ b, trueBit.Witness b → ((2 : ℝ≥0∞) • Measure.dirac b) Set.univ ≤ 1 := by
+  intro h
+  have hmass := h true ()
+  norm_num [smul_apply] at hmass
 
+example : model.soundness trueBit (trueBit.const Unit) (fun _ => ()) some 0 := by
+  intro b
+  cases b <;> simp [model, PromiseRelation.language, Relation.language, trueBit]
+
+/-- Every set of extraction results for the Boolean relation is measurable. -/
+local instance : DiscreteMeasurableSpace (Σ b, Bool × Option (trueBit.Witness b)) :=
+  ⟨fun s => by
+    rw [Sigma.instMeasurableSpace, MeasurableSpace.measurableSet_iInf]
+    intro b
+    let : Countable (trueBit.Witness b) := inferInstanceAs (Countable Unit)
+    let : MeasurableSingletonClass (trueBit.Witness b) :=
+      ⟨fun _ => MeasurableSpace.measurableSet_top⟩
+    exact MeasurableSet.of_discrete (s := Sigma.mk b ⁻¹' s)⟩
+
+/-- The extractor returns the unit witness with the adversary's statement and outcome. -/
 noncomputable def extraction : ExtractionInterface model (trueBit.Witness) where
   Ext := Unit
-  experiment _ b _ := Measure.dirac (b, some ())
-  cost _ _ _ := 0
+  experiment _ b := Measure.dirac ⟨b, b, some ()⟩
+  cost _ _ := 0
 
-example : knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement extraction () 0 := by
-  intro b _ a
+example : model.knowledgeSoundnessWith trueBit (trueBit.const Unit) (fun _ => judgement)
+    extraction () 0 := by
+  intro b
   constructor
-  · simp [extraction, model]
+  · simp [extraction, model, ExtractionInterface.observation]
   constructor
   · exact le_refl 0
-  · simp [extraction, OutputJudgement.valid, judgement, trueBit]
+  · cases b <;> simp [extraction, OutputJudgement.valid, judgement, trueBit]
 
 /-- An extractor that returns no witness fails on the valid accepted input. -/
 noncomputable def failedExtraction : ExtractionInterface model (trueBit.Witness) where
   Ext := Unit
-  experiment _ b _ := Measure.dirac (b, none)
-  cost _ _ _ := 0
+  experiment _ b := Measure.dirac ⟨b, b, none⟩
+  cost _ _ := 0
 
 example :
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement failedExtraction ()
-      0 := by
+    ¬ model.knowledgeSoundnessWith trueBit (trueBit.const Unit) (fun _ => judgement)
+      failedExtraction () 0 := by
   intro h
-  have bad := (h true trivial ()).2.2
+  have bad := (h true).2.2
   simp [failedExtraction, OutputJudgement.valid, judgement, trueBit] at bad
 
 /-- Deleting the experiment's entire mass cannot satisfy outcome preservation. -/
 noncomputable def deletedExtraction : ExtractionInterface model (trueBit.Witness) where
   Ext := Unit
-  experiment _ _ _ := 0
-  cost _ _ _ := 0
+  experiment _ _ := 0
+  cost _ _ := 0
 
 example :
-    ¬ knowledgeSoundnessWith model trueBit (trueBit.const Unit) judgement deletedExtraction ()
-      0 := by
+    ¬ model.knowledgeSoundnessWith trueBit (trueBit.const Unit) (fun _ => judgement)
+      deletedExtraction () 0 := by
   intro h
-  have bad := congrArg (fun μ : Measure Bool => μ Set.univ) (h true trivial ()).1
+  have bad := congrArg (fun μ : Measure (Bool × Bool) => μ Set.univ) (h true).1
   simp [deletedExtraction, model] at bad
+
+/-- Changing the recorded statement violates the marginal requirement even with the same
+outcome. -/
+example :
+    let I : ExtractionInterface model trueBit.Witness :=
+      { Ext := Unit
+        experiment := fun _ b => Measure.dirac ⟨!b, b, some ()⟩
+        cost := fun _ _ => 0 }
+    ¬ model.knowledgeSoundnessWith trueBit (trueBit.const Unit) (fun _ => judgement) I () 0 := by
+  dsimp only
+  intro h
+  have bad := congrArg (fun μ : Measure (Bool × Bool) => μ {z | z.1 = true}) (h true).1
+  simp [model, ExtractionInterface.observation] at bad
+
+/-- With the indiscrete statement σ-algebra, the joint marginal can agree even when the
+extraction experiment changes the statement from `false` to `true`. -/
+example :
+    letI : MeasurableSpace Bool := ⊥
+    (Measure.dirac (⟨true, (), some ()⟩ : Σ b, Unit × Option (trueBit.Witness b))).map
+      ExtractionInterface.observation = Measure.dirac (false, ()) := by
+  let : MeasurableSpace Bool := ⊥
+  rw [Measure.map_dirac' ExtractionInterface.measurable_observation]
+  ext s hs
+  have hf : Measurable (fun b : Bool => (b, ())) := measurable_prodMk_right
+  have hmem : (true, ()) ∈ s ↔ (false, ()) ∈ s := by
+    change true ∈ (fun b : Bool => (b, ())) ⁻¹' s ↔ false ∈ (fun b : Bool => (b, ())) ⁻¹' s
+    rcases MeasurableSpace.measurableSet_bot_iff.mp (hf hs) with h | h <;> simp [h]
+  simp only [ExtractionInterface.observation, Measure.dirac_apply' _ hs]
+  by_cases ht : (true, ()) ∈ s
+  · simp only [Set.indicator_of_mem ht, Set.indicator_of_mem (hmem.mp ht), Pi.one_apply]
+  · rw [Set.indicator_of_notMem ht, Set.indicator_of_notMem (ht ∘ hmem.mpr)]
 
 abbrev zero : Protocol := .pure ⟨⟩
 abbrev service : OracleSpec Nat := Nat →ₒ Nat
 
-def loggedProver : Prover plainSig service zero (fun _ => Nat) := do
+def loggedProver : Prover plainRoles (unifSpec + service) zero (fun _ => Nat) := do
   let _ ← liftM (service.query 5)
   pure 7
 
@@ -117,21 +166,30 @@ def loggedExtractor : Extractor.StraightLine service zero (fun _ : Unit => Nat) 
     let n ← liftM (service.query 9)
     pure (out + proverLog.length + verifierLog.length + n)
 
-def logHandler : QueryImpl (service + challengeSpec plainSig zero) (StateM (List Nat)) where
+def logHandler :
+    QueryImpl (unifSpec + (service + challengeSpec plainRoles zero)) (StateM (List Nat)) where
   toFun
-  | .inl n => do
+  | .inl n => pure (0 : Fin (n + 1))
+  | .inr (.inl n) => do
     modify (· ++ [n])
     pure n
-  | .inr c => c.val.elim
+  | .inr (.inr c) => c.val.elim
 
 run_cmd do
   let ((obs, extracted), trace) := (simulateQ logHandler
-    (extractionGame loggedVerifier (fun _ n => n) loggedExtractor () loggedProver)).run []
+    (extractionGame loggedVerifier (fun obs _ _ => some obs.2.1)
+      loggedExtractor () loggedProver)).run []
   unless trace == [5, 6, 9] do throwError "logged extraction reordered stateful effects"
   unless obs.2.2 == some 6 && extracted == some 18 do
     throwError "logged extraction lost the output witness or participant logs"
+  let ((obs, extracted), trace) := (simulateQ logHandler
+    (extractionGame loggedVerifier (fun _ _ _ => none)
+      loggedExtractor () loggedProver)).run []
+  unless obs.2.2 == some 6 && extracted.isNone && trace == [5, 6] do
+    throwError "the extraction game ran the extractor without a decoded witness"
 
-/-- A terminal state changed by the prover must still be covered by the leaf obligation. -/
+/-- A terminal state changed by the prover must still be covered by the full-transcript condition.
+-/
 def readState : Verifier service zero Unit (fun _ => Bool) where
   decide _ _ _ := do
     let n ← liftM (service.query 0)
@@ -148,22 +206,24 @@ example : readState.validAcceptance stateImpl () ⟨⟩ (· = true) := by
 
 open Interactive.OracleTests
 
-def oracleProver : Prover oracleSig OracleSpec.emptySpec tree (fun _ => Nat) :=
+def oracleProver : Prover oracleRoles (unifSpec + OracleSpec.emptySpec) tree (fun _ => Nat) :=
   pure ⟨fun n => n + 5, pure 7⟩
 
 def oracleExtractor : Extractor.OracleStraightLine OracleSpec.emptySpec tree
     (fun _ : Unit × emptyFamily.Data => Nat) (fun _ => Nat) :=
   fun _ _ out proveLog verifyLog => pure (out + proveLog.length + verifyLog.length)
 
-def oracleHandler : QueryImpl (OracleSpec.emptySpec + challengeSpec oracleSig tree) Id where
+def oracleHandler :
+    QueryImpl (unifSpec + (OracleSpec.emptySpec + challengeSpec oracleRoles tree)) Id where
   toFun
-  | .inl i => i.elim
-  | .inr ⟨.inl _, h⟩ => nomatch h
-  | .inr ⟨.inr ⟨_, i⟩, _⟩ => i.elim
+  | .inl n => pure (0 : Fin (n + 1))
+  | .inr (.inl i) => i.elim
+  | .inr (.inr ⟨.inl _, h⟩) => nomatch h
+  | .inr (.inr ⟨.inr ⟨_, i⟩, _⟩) => i.elim
 
 run_cmd do
   let (obs, extracted) := simulateQ oracleHandler
-    (queryDecision.extractionGame (fun _ n => n) oracleExtractor
+    (queryDecision.extractionGame (fun obs _ _ => some obs.2.1) oracleExtractor
       ((), fun i => i.elim) oracleProver)
   unless extracted == some 7 do throwError "oracle bundle queries polluted ambient logs"
   match obs.2.2 with
@@ -181,26 +241,26 @@ run_cmd do
 
 abbrev coin : Protocol := .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩)
 
-def draw : QueryImpl (challengeSpec plainSig coin) ProbComp where
+def draw : QueryImpl (challengeSpec plainRoles coin) ProbComp where
   toFun
   | ⟨.inl _, _⟩ => (show ProbComp Bool from $ᵗ Bool)
   | ⟨.inr ⟨_, i⟩, _⟩ => i.elim
 
-def state : StateFunction plainSig coin Bool (fun _ => True) (· = true)
+def state : StateFunction plainRoles coin Bool (fun _ => True) (· = true)
     (fun stmt _ => stmt = true) where
   toFun _ _ stmt := stmt = true
-  root _ _ h := h
-  send _ _ _ _ h _ := h
-  leaf _ _ _ h := h
+  emptyTranscript _ _ h := h
+  proverMove _ _ _ _ h _ := h
+  fullTranscript _ _ _ h := h
 
-example : rbrSoundness plainSig coin (fun _ => True) (· = true)
+example : rbrSoundness plainRoles coin (fun _ => True) (· = true)
     (fun stmt _ => stmt = true) draw (fun _ => 0) := by
   refine ⟨state, ?_⟩
-  intro stmt _ _ a next sp h history
+  intro stmt _ _ a next pathPrefix h history
   simp [state]
 
 /-- Knowledge of a true Boolean statement is preserved at every prefix. -/
-def knowledgeState : KnowledgeStateFunction plainSig coin Bool (fun _ _ => Unit) (fun _ => Unit)
+def knowledgeState : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit) (fun _ => Unit)
     (fun _ => True)
     (fun stmt _ => stmt = true) (fun stmt _ _ => stmt = true) where
   Witness _ {_} _ _ := Unit
@@ -208,19 +268,20 @@ def knowledgeState : KnowledgeStateFunction plainSig coin Bool (fun _ _ => Unit)
   extractRoot _ _ := ()
   extractStep _ {_ _} _ _ _ _ := ()
   extractLeaf _ _ _ _ := ()
-  root _ _ _ h := h
-  send _ _ _ _ _ _ h := h
-  leaf _ _ _ _ h := h
+  emptyTranscript _ _ _ h := h
+  proverMove _ _ _ _ _ _ h := h
+  fullTranscript _ _ _ _ h := h
 
-example : rbrKnowledgeSoundnessOfNodes plainSig coin (fun _ => True)
+example : rbrKnowledgeSoundnessOfNodes plainRoles coin (fun _ => True)
     (fun stmt (_ : Unit) => stmt = true) (fun stmt _ (_ : Unit) => stmt = true)
     draw (fun _ => 0) := by
   refine ⟨knowledgeState, ?_⟩
-  intro stmt _ a next sp h history
+  intro stmt _ a next pathPrefix h history
   simp [knowledgeState]
 
 /-- On zero rounds the promise `b = true` makes extraction immediate, while every input accepts. -/
-def promisedState : KnowledgeStateFunction plainSig zero Bool (fun _ _ => Unit) (fun _ => Unit) (· =
+def promisedState : KnowledgeStateFunction plainRoles zero Bool (fun _ _ => Unit) (fun _ => Unit)
+    (· =
     true)
     (fun b _ => b = true) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Unit
@@ -228,15 +289,15 @@ def promisedState : KnowledgeStateFunction plainSig zero Bool (fun _ _ => Unit) 
   extractRoot _ _ := ()
   extractStep _ {_ _} _ _ _ _ := ()
   extractLeaf _ _ _ _ := ()
-  root _ h _ _ := h
-  send sp _ _ _ := nomatch sp
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ h _ _ := h
+  proverMove pathPrefix _ _ _ := nomatch pathPrefix
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- The promise excludes `false`, so its accepted runs need no witness. -/
-example (err : ChallengeNode plainSig zero → ℝ≥0∞) :
-    rbrKnowledgeSoundnessOfNodes plainSig zero (· = true) (fun b (_ : Unit) => b = true)
+example (err : ChallengeNode plainRoles zero → ℝ≥0∞) :
+    rbrKnowledgeSoundnessOfNodes plainRoles zero (· = true) (fun b (_ : Unit) => b = true)
       (fun (_ : Bool) _ (_ : Unit) => True) ⟨fun c => c.val.elim⟩ err :=
-  ⟨promisedState, fun _ _ _ _ sp => nomatch sp⟩
+  ⟨promisedState, fun _ _ _ _ pathPrefix => nomatch pathPrefix⟩
 
 /-! ### A classical one-challenge protocol
 
@@ -253,14 +314,30 @@ def tick : QueryImpl counter (StateT Nat ProbComp) where
     set (n + 1)
     pure n
 
+/-- The counter starts at zero and the challenge handler draws an independent coin. -/
+def coinOracle : StatefulOracle unifSpec (counter + challengeSpec plainRoles coin) :=
+  (StatefulOracle.mk _ (pure 0) tick).prod (.ofStateless draw)
+
+/-- Both interfaces increment one counter. A query to the second interface returns the
+number of queries that preceded it. -/
+private def sharedCounter : StatefulOracle unifSpec (counter + counter) :=
+  ⟨Nat, pure 0, tick + tick⟩
+
+-- The second stage sees the update made by the first stage and the intervening game step.
+example : sharedCounter.runGame (do
+    let _ ← simulateQ sharedCounter.impl (liftM ((counter + counter).query (.inl ())))
+    modify (fun (n : Nat) => n + 2)
+    simulateQ sharedCounter.impl (liftM ((counter + counter).query (.inr ())))) =
+      pure (3 : Nat) := rfl
+
 /-- Reads the counter, then accepts a true statement or a true challenge with that reading. -/
 def coinVerifier : Verifier counter coin Bool (fun _ => Nat) where
   decide stmt _ v := OptionT.mk do
     let n ← liftM (counter.query ())
     pure (if (stmt || v.val.1) = true then some n else none)
 
-theorem decide_run' (stmt : Bool) (p) (v) (st : Nat) :
-    (simulateQ tick (coinVerifier.decide stmt p v).run).run' st =
+theorem decide_run' (stmt : Bool) (path) (v) (st : Nat) :
+    (simulateQ tick (coinVerifier.decide stmt path v).run).run' st =
       pure (if (stmt || v.val.1) = true then some st else none) := by
   rfl
 
@@ -269,11 +346,11 @@ theorem decide_run' (stmt : Bool) (p) (v) (st : Nat) :
   rel b _ := b = true
 
 @[instance_reducible] def anyOutput (_ : Path coin) : PromiseRelation Nat where
-  Witness _ := Unit
+  Witness _ := Nat
   rel _ _ := True
 
 theorem validAcceptance_iff {langOut : Nat → Prop} (hl : ∀ t, langOut t) (stmt : Bool)
-    (tr : Transcript plainSig coin) :
+    (tr : Transcript plainRoles coin) :
     coinVerifier.validAcceptance tick stmt tr langOut ↔
       (stmt || (tr.1 : Bool)) = true := by
   rcases tr with ⟨x, ⟨⟩⟩
@@ -285,29 +362,29 @@ theorem validAcceptance_iff {langOut : Nat → Prop} (hl : ∀ t, langOut t) (st
   cases stmt <;> cases x <;> simp [hl]
 
 /-- The state is true at the root of a true statement and at a leaf with a true challenge. -/
-def coinState : StateFunction plainSig coin Bool (boolRelation.admissible)
+def coinState : StateFunction plainRoles coin Bool (boolRelation.admissible)
     (boolRelation.language) (fun stmt tr => coinVerifier.validAcceptance tick stmt tr
       ((anyOutput tr.path).language)) where
-  toFun {_} sp history stmt := match sp, history with
+  toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
     | .down _ _, history => (stmt || (history.1.1 : Bool)) = true
-  root _ _ h := ⟨(), h⟩
-  send sp _ _ h := by
-    cases sp with
+  emptyTranscript _ _ h := ⟨(), h⟩
+  proverMove pathPrefix _ _ h := by
+    cases pathPrefix with
     | root => exact nomatch h
     | down _ tail => cases tail
-  leaf sp history stmt h := by
-    cases sp with
+  fullTranscript pathPrefix history stmt h := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
-      rw [validAcceptance_iff (fun _ => ⟨(), trivial⟩)]
+      rw [validAcceptance_iff (fun _ => ⟨(0 : Nat), trivial⟩)]
       exact h
 
 /-- The only challenge node of the protocol. -/
-def onlyChallenge : ChallengeNode plainSig coin := ⟨.inl ⟨⟩, rfl⟩
+def onlyChallenge : ChallengeNode plainRoles coin := ⟨.inl ⟨⟩, rfl⟩
 
-theorem sampleAt_root (h) : sampleAt plainSig draw (.root coin) h = ($ᵗ Bool : ProbComp Bool) :=
+theorem sampleAt_root (h) : sampleAt plainRoles draw (.root coin) h = ($ᵗ Bool : ProbComp Bool) :=
   LawfulFunctor.id_map _
 
 theorem uniform_singleton (b : Bool) : 𝒟[($ᵗ Bool : ProbComp Bool)] {b} = 1 / 2 := by
@@ -316,12 +393,50 @@ theorem uniform_singleton (b : Bool) : 𝒟[($ᵗ Bool : ProbComp Bool)] {b} = 1
 
 theorem uniform_true : 𝒟[($ᵗ Bool : ProbComp Bool)] {true} = 1 / 2 := uniform_singleton true
 
+/-- A single adversary samples a uniform Boolean statement and always returns `true`. -/
+noncomputable def randomStatementModel : AdversaryModel Bool Bool where
+  Adv := Unit
+  outcome _ := 𝒟[($ᵗ Bool : ProbComp Bool)].map fun b => (b, true)
+  mass_le_one _ := by
+    rw [Measure.map_apply Measurable.of_discrete MeasurableSet.univ, Set.preimage_univ]
+    exact evalDist_apply_univ_le_one _
+
+/-- The verifier accepts a false statement on half of the runs. -/
+example (ε : ℝ≥0∞) :
+    randomStatementModel.soundness trueBit (trueBit.const Unit) (fun _ => ()) some ε ↔
+      1 / 2 ≤ ε := by
+  simp only [AdversaryModel.soundness, randomStatementModel, forall_const]
+  rw [Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete, ← uniform_singleton false]
+  refine Iff.of_eq (congrArg (fun event : Set Bool => 𝒟[($ᵗ Bool : ProbComp Bool)] event ≤ ε) ?_)
+  ext b
+  cases b <;> simp [PromiseRelation.language, Relation.language, trueBit]
+
+/-- The extraction experiment keeps the sampled statement and returns the unit witness. -/
+noncomputable def randomStatementExtraction :
+    ExtractionInterface randomStatementModel trueBit.Witness where
+  Ext := Unit
+  experiment _ _ := 𝒟[($ᵗ Bool : ProbComp Bool)].map fun b => ⟨b, true, some ()⟩
+  cost _ _ := 0
+
+/-- The extractor fails precisely on the half of the runs with a false statement. -/
+example (ε : ℝ≥0∞) :
+    randomStatementModel.knowledgeSoundnessWith trueBit (trueBit.const Unit) (fun _ => judgement)
+      randomStatementExtraction () ε ↔ 1 / 2 ≤ ε := by
+  simp only [AdversaryModel.knowledgeSoundnessWith, randomStatementModel, randomStatementExtraction,
+    forall_const, zero_le, true_and]
+  rw [Measure.map_map ExtractionInterface.measurable_observation Measurable.of_discrete]
+  simp only [Function.comp_def, ExtractionInterface.observation, eq_self, true_and]
+  rw [Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete, ← uniform_singleton false]
+  refine Iff.of_eq (congrArg (fun event : Set Bool => 𝒟[($ᵗ Bool : ProbComp Bool)] event ≤ ε) ?_)
+  ext b
+  cases b <;> simp [trueBit, OutputJudgement.valid, judgement]
+
 /-- A false statement becomes true exactly when the challenge is true. -/
 theorem coin_rbrSoundness :
     coinVerifier.rbrSoundness tick boolRelation anyOutput draw (fun _ => 1 / 2) := by
   refine ⟨coinState, ?_⟩
-  intro stmt _ _ a next sp h history
-  cases sp with
+  intro stmt _ _ a next pathPrefix h history
+  cases pathPrefix with
   | down _ tail => cases tail
   | root =>
     rw [sampleAt_root, ← uniform_true]
@@ -334,16 +449,17 @@ theorem coin_rbrSoundness :
     · exact absurd rfl hstmt
 
 /-- No state function achieves an error below one half. -/
-theorem coin_not_rbrSoundness (ε : ChallengeNode plainSig coin → ℝ≥0∞)
+theorem coin_not_rbrSoundness (ε : ChallengeNode plainRoles coin → ℝ≥0∞)
     (hε : ε onlyChallenge < 1 / 2) :
     ¬ coinVerifier.rbrSoundness tick boolRelation anyOutput draw ε := by
   rintro ⟨F, hF⟩
   have hroot : ¬ F.toFun (.root coin) ⟨⟩ false := fun h => by
-    obtain ⟨_, h⟩ := F.root false trivial h
+    obtain ⟨_, h⟩ := F.emptyTranscript false trivial h
     exact Bool.false_ne_true h
   have hleaf : F.toFun (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false := by
     by_contra hc
-    exact F.leaf _ _ false hc ((validAcceptance_iff (fun _ => ⟨(), trivial⟩) _ _).2 rfl)
+    exact F.fullTranscript _ _ false hc ((validAcceptance_iff (fun _ => ⟨(0 : Nat), trivial⟩)
+      _ _).2 rfl)
   have bound := hF false trivial (fun ⟨_, h⟩ => Bool.false_ne_true h) _ _ (.root coin) rfl ⟨⟩
   erw [sampleAt_root] at bound
   refine absurd (lt_of_le_of_lt ?_ hε) (lt_irrefl _)
@@ -356,33 +472,34 @@ theorem coin_not_rbrSoundness (ε : ChallengeNode plainSig coin → ℝ≥0∞)
 
 /-- The knowledge state tracks the soundness state; its leaf witness records the challenge read
 from the transcript. -/
-def coinKnowledge : KnowledgeStateFunction plainSig coin Bool (fun _ _ => Unit) (fun _ => Unit) (fun
+def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit) (fun _ => Unit)
+    (fun
     _ => True)
     (fun b _ => b = true) (fun stmt tr (_ : Unit) =>
       coinVerifier.validAcceptance tick stmt tr (fun _ => True)) where
-  Witness _ {_} sp history := match sp, history with
+  Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Unit
     | .down _ _, history => {b : Bool // b = history.1.1}
-  toFun stmt {_} sp history _ := match sp, history with
+  toFun stmt {_} pathPrefix history _ := match pathPrefix, history with
     | .root _, _ => stmt = true
     | .down _ _, history => (stmt || (history.1.1 : Bool)) = true
   extractRoot _ _ := ()
-  extractStep _ {_ _} sp _ _ _ := by
-    cases sp with
+  extractStep _ {_ _} pathPrefix _ _ _ := by
+    cases pathPrefix with
     | root => exact ()
     | down _ tail => cases tail
-  extractLeaf _ sp history _ := by
-    cases sp with
+  extractLeaf _ pathPrefix history _ := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       exact ⟨history.1.1, rfl⟩
-  root _ _ _ h := h
-  send sp _ _ h := by
-    cases sp with
+  emptyTranscript _ _ _ h := h
+  proverMove pathPrefix _ _ h := by
+    cases pathPrefix with
     | root => exact nomatch h
     | down _ tail => cases tail
-  leaf sp history stmt _ h := by
-    cases sp with
+  fullTranscript pathPrefix history stmt _ h := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
@@ -394,8 +511,8 @@ theorem coin_rbrKnowledgeSoundness :
       (fun b (_ : Unit) => b = true)
       (fun _ _ (_ : Nat) (_ : Unit) => True) draw (fun _ => 1 / 2) := by
   refine ⟨coinKnowledge, ?_⟩
-  intro stmt _ a next sp h history
-  cases sp with
+  intro stmt _ a next pathPrefix h history
+  cases pathPrefix with
   | down _ tail => cases tail
   | root =>
     rw [prefixSampleAt_ofNodes, sampleAt_root, ← uniform_true]
@@ -408,19 +525,19 @@ theorem coin_rbrKnowledgeSoundness :
     · exact absurd rfl hstmt
 
 /-- No knowledge state function achieves an error below one half. -/
-theorem coin_not_rbrKnowledgeSoundness (ε : ChallengeNode plainSig coin → ℝ≥0∞)
+theorem coin_not_rbrKnowledgeSoundness (ε : ChallengeNode plainRoles coin → ℝ≥0∞)
     (hε : ε onlyChallenge < 1 / 2) :
     ¬ Verifier.rbrKnowledgeSoundnessOfNodes coinVerifier tick (fun _ => True)
       (fun b (_ : Unit) => b = true)
       (fun _ _ (_ : Nat) (_ : Unit) => True) draw ε := by
   rintro ⟨F, hF⟩
   have hroot : ∀ w, ¬ F.toFun false (.root coin) ⟨⟩ w := fun w h =>
-    Bool.false_ne_true (F.root false trivial w h)
-  have hleaf := F.leaf (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false ()
+    Bool.false_ne_true (F.emptyTranscript false trivial w h)
+  have hleaf := F.fullTranscript (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false ()
     ((validAcceptance_iff (fun _ => trivial) _ _).2 rfl)
   have bound := hF false trivial _ _ (.root coin) rfl ⟨⟩
-  let : MeasurableSpace (Interaction.TwoParty.Lens.Move plainSig (.challenge Bool)) := ⊤
-  change 𝒟[sampleAt plainSig draw (.root coin) rfl] _ ≤ ε onlyChallenge at bound
+  let : MeasurableSpace (Interaction.TwoParty.Lens.Move plainRoles (.challenge Bool)) := ⊤
+  change 𝒟[sampleAt plainRoles draw (.root coin) rfl] _ ≤ ε onlyChallenge at bound
   erw [sampleAt_root] at bound
   refine absurd (lt_of_le_of_lt ?_ hε) (lt_irrefl _)
   refine le_trans ?_ bound
@@ -443,10 +560,10 @@ contract.
 abbrev payloadMsg : Protocol := .liftBind (.message Nat) (fun _ => .pure ⟨⟩)
 
 /-- The payload of a completed transcript. -/
-def payloadOf (tr : Transcript plainSig payloadMsg) : Nat := tr.1
+def payloadOf (tr : Transcript plainRoles payloadMsg) : Nat := tr.1
 
 /-- The output witness carrier: an index bounded by the payload. -/
-abbrev BoundedIndex (tr : Transcript plainSig payloadMsg) : Type := Fin (payloadOf tr + 1)
+abbrev BoundedIndex (tr : Transcript plainRoles payloadMsg) : Type := Fin (payloadOf tr + 1)
 
 /-- Accepts when the payload equals the statement, and outputs the payload. -/
 def payloadVerifier : Verifier counter payloadMsg Nat (fun _ => Nat) where
@@ -454,7 +571,7 @@ def payloadVerifier : Verifier counter payloadMsg Nat (fun _ => Nat) where
     (pure (if payloadOf v.val = stmt then some (payloadOf v.val) else none))
 
 theorem payload_validAcceptance_iff {langOut : Nat → Prop} (stmt : Nat)
-    (tr : Transcript plainSig payloadMsg) :
+    (tr : Transcript plainRoles payloadMsg) :
     payloadVerifier.validAcceptance tick stmt tr langOut ↔ payloadOf tr = stmt ∧ langOut stmt := by
   rcases tr with ⟨x, ⟨⟩⟩
   have key : ∀ st, (simulateQ tick (payloadVerifier.decide stmt _
@@ -466,49 +583,50 @@ theorem payload_validAcceptance_iff {langOut : Nat → Prop} (stmt : Nat)
 
 /-- The root witness is the input witness; at the leaf it is the output witness `Fin (payload + 1)`
 itself, so leaf extraction is the identity. -/
-def payloadKnowledge : KnowledgeStateFunction plainSig payloadMsg Nat (fun _ => BoundedIndex) (fun _
+def payloadKnowledge : KnowledgeStateFunction plainRoles payloadMsg Nat (fun _ => BoundedIndex)
+    (fun _
     => Nat)
     (fun _ => True) (fun stmt w => w ≤ stmt) (fun stmt tr (_ : BoundedIndex tr) =>
       payloadVerifier.validAcceptance tick stmt tr (fun _ => True)) where
-  Witness _ {_} sp history := match sp, history with
+  Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Nat
     | .down _ _, history => Fin ((show Nat from history.1.1) + 1)
-  toFun stmt {_} sp history w := match sp, history, w with
+  toFun stmt {_} pathPrefix history w := match pathPrefix, history, w with
     | .root _, _, w => w ≤ stmt
     | .down _ _, history, _ => (show Nat from history.1.1) = stmt
   extractRoot _ w := w
-  extractStep _ {_ _} sp _ _ w := by
-    cases sp with
+  extractStep _ {_ _} pathPrefix _ _ w := by
+    cases pathPrefix with
     | root => exact Fin.val w
     | down _ tail => cases tail
-  extractLeaf _ sp history w := by
-    cases sp with
+  extractLeaf _ pathPrefix history w := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       exact w
-  root _ _ _ h := h
-  send sp _ _ _ x w h := by
-    cases sp with
+  emptyTranscript _ _ _ h := h
+  proverMove pathPrefix _ _ _ x w h := by
+    cases pathPrefix with
     | root =>
       change (show Nat from x) = _ at h
       subst h
       exact Nat.le_of_lt_succ w.isLt
     | down _ tail => cases tail
-  leaf sp history stmt _ h := by
-    cases sp with
+  fullTranscript pathPrefix history stmt _ h := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
       exact ((payload_validAcceptance_iff _ _).1 h).1
 
 /-- The move sending payload `n`. -/
-def sendPayload (n : Nat) : Interaction.TwoParty.Lens.Move plainSig (.message Nat) := n
+def sendPayload (n : Nat) : Interaction.TwoParty.Lens.Move plainRoles (.message Nat) := n
 
 /-- The complete cursor of the run sending payload `n`. -/
 def payloadLeaf (n : Nat) : Cursor.Spine payloadMsg (.pure ⟨⟩) := .down (sendPayload n) (.root _)
 
 /-- The full prefix of the run sending payload `n`. -/
-def payloadHistory (n : Nat) : PartialTranscriptAt plainSig (payloadLeaf n) :=
+def payloadHistory (n : Nat) : PartialTranscriptAt plainRoles (payloadLeaf n) :=
   ⟨⟨sendPayload n, rfl⟩, ⟨⟩⟩
 
 /-- Backwards extraction from the output witness `5 : Fin 8` at payload `7` returns `5`. -/
@@ -525,13 +643,13 @@ example (w : Fin 8) :
 /-- The payload protocol has no challenge, so its knowledge state function has error zero under
 every challenge implementation. -/
 theorem payload_rbrKnowledgeSoundness
-    (draw : QueryImpl (challengeSpec plainSig payloadMsg) ProbComp) :
+    (draw : QueryImpl (challengeSpec plainRoles payloadMsg) ProbComp) :
     Verifier.rbrKnowledgeSoundnessOfNodes payloadVerifier tick (fun _ => True)
       (fun stmt (w : Nat) => w ≤ stmt)
       (fun _ tr (_ : Nat) (_ : BoundedIndex tr) => True) draw (fun _ => 0) := by
   refine ⟨payloadKnowledge, ?_⟩
-  intro _ _ a next sp h _
-  cases sp with
+  intro _ _ a next pathPrefix h _
+  cases pathPrefix with
   | root => exact nomatch h
   | down _ tail => cases tail
 
@@ -546,12 +664,13 @@ theorem payloadKnowledge_extract (n : Nat) (w : Fin (n + 1)) :
 /-! ### A transcript-dependent output witness in straight-line extraction
 
 The prover sends `n` and outputs an index `w : Fin (n + 1)`. The game reads that output with the
-identity `readOut` into the carrier `BoundedIndex`, and the extractor receives it at its own
+identity `readWitness` into the carrier `BoundedIndex`, and the extractor receives it at its own
 transcript.
 -/
 
 /-- Sends `n` and outputs the index `w`, whose type depends on the message. -/
-def payloadProver (n : Nat) (w : Fin (n + 1)) : Prover plainSig counter payloadMsg BoundedIndex :=
+def payloadProver (n : Nat) (w : Fin (n + 1)) :
+    Prover plainRoles (unifSpec + counter) payloadMsg BoundedIndex :=
   pure ⟨sendPayload n, pure w⟩
 
 /-- Returns the value of the transcript-indexed output witness. -/
@@ -560,67 +679,76 @@ def payloadExtractor :
   fun _ _ w _ _ => pure w.val
 
 /-- Answers every ambient query with zero; the payload protocol has no challenge. -/
-def payloadHandler : QueryImpl (counter + challengeSpec plainSig payloadMsg) Id where
+def payloadHandler : QueryImpl (unifSpec + (counter + challengeSpec plainRoles payloadMsg)) Id where
   toFun
-  | .inl _ => (0 : Nat)
-  | .inr ⟨.inl _, h⟩ => nomatch h
-  | .inr ⟨.inr ⟨_, i⟩, _⟩ => i.elim
+  | .inl n => pure (0 : Fin (n + 1))
+  | .inr (.inl _) => (0 : Nat)
+  | .inr (.inr ⟨.inl _, h⟩) => nomatch h
+  | .inr (.inr ⟨.inr ⟨_, i⟩, _⟩) => i.elim
 
 /-- On the accepting run with payload `7`, the extractor receives every prover output
 `w : Fin 8` itself and returns its value. -/
 theorem payload_extractionGame (w : Fin 8) :
-    simulateQ payloadHandler (extractionGame payloadVerifier (fun _ w => w) payloadExtractor 7
-      (payloadProver 7 w)) = ((⟨⟨sendPayload 7, ⟨⟩⟩, w, some 7⟩, some w.val) :
-        Outcome plainSig payloadMsg BoundedIndex (fun _ => Nat) × Option Nat) :=
+    simulateQ payloadHandler (extractionGame payloadVerifier (fun obs _ _ => some obs.2.1)
+      payloadExtractor 7 (payloadProver 7 w)) = ((⟨⟨sendPayload 7, ⟨⟩⟩, w, some 7⟩, some w.val) :
+        Outcome plainRoles payloadMsg BoundedIndex (fun _ => Nat) × Option Nat) :=
   rfl
 
 run_cmd do
   let (obs, extracted) := simulateQ payloadHandler
-    (extractionGame payloadVerifier (fun _ w => w) payloadExtractor 7 (payloadProver 7 5))
+    (extractionGame payloadVerifier (fun obs _ _ => some obs.2.1)
+      payloadExtractor 7 (payloadProver 7 5))
   unless obs.2.2 == some 7 && extracted == some 5 do
     throwError "the accepting payload run lost the dependent output witness"
 
 /-- Reads the counter before the challenge and again after it, and outputs the second reading. -/
-def countingProver : Prover plainSig counter coin (fun _ => Nat) := do
+def countingProver : Prover plainRoles counter coin (fun _ => Nat) := do
   let _ ← liftM (counter.query ())
   pure fun _ => liftM (counter.query ())
 
+private def countingProverWithCoins : Prover plainRoles (unifSpec + counter) coin (fun _ => Nat) :=
+  countingProver.simulate (QueryImpl.ofLift counter (OracleComp (unifSpec + counter)))
+
 /-- The outcome of a run with challenge `b`. -/
-def coinObs (stmt b : Bool) : Outcome plainSig coin (fun _ => Nat) (fun _ => Nat) :=
+def coinObs (stmt b : Bool) : Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat) :=
   ⟨⟨b, ⟨⟩⟩, 1, if (stmt || b) = true then some 2 else none⟩
 
 theorem experiment_counting (stmt : Bool) :
-    experiment (pure 0) tick draw (coinVerifier.run stmt countingProver) =
+    coinOracle.experiment (liftComp (coinVerifier.run stmt countingProver) _) =
       (($ᵗ Bool : ProbComp Bool) >>= fun b => pure (coinObs stmt b)) := by
   rfl
 
 /-- Every set of outcomes of the coin protocol is measurable. -/
-instance : MeasurableSpace (Outcome plainSig coin (fun _ => Nat) (fun _ => Nat)) := ⊤
+instance : MeasurableSpace (Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat)) := ⊤
 
 /-- The outcomes of the coin protocol form a discrete measurable space. -/
-instance : DiscreteMeasurableSpace (Outcome plainSig coin (fun _ => Nat) (fun _ => Nat)) :=
+instance : DiscreteMeasurableSpace (Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat)) :=
   ⟨fun _ => MeasurableSpace.measurableSet_top⟩
 
-instance : Countable (Transcript plainSig coin) :=
+instance : Countable (Transcript plainRoles coin) :=
   Function.Injective.countable (β := Bool) (f := fun tr => tr.1) fun
     | ⟨_, ⟨⟩⟩, ⟨_, ⟨⟩⟩, rfl => rfl
 
 /-- The classical model of the coin verifier, with fresh challenges and a shared counter. -/
 noncomputable abbrev coinModel :=
-  coinVerifier.classicalModel (Out := fun _ => Nat) (pure 0) tick draw
+  coinVerifier.classicalModel (ProverOut := fun _ => Nat) coinOracle
 
-/-- The outcome of the counting prover is the uniform challenge bit mapped through `coinObs`. -/
+/-- The classical model pairs the counting prover's statement with the outcome from `coinObs`
+on a uniform challenge. -/
 theorem outcome_counting (stmt : Bool)
-    (S : Set (Outcome plainSig coin (fun _ => Nat) (fun _ => Nat))) :
-    coinModel.outcome stmt countingProver S =
-      𝒟[($ᵗ Bool : ProbComp Bool)] (coinObs stmt ⁻¹' S) := by
-  change 𝒟[experiment (pure 0) tick draw (coinVerifier.run stmt countingProver)] S = _
-  rw [experiment_counting, LawfulMonad.bind_pure_comp, evalDist_map _ Measurable.of_discrete,
+    (S : Set (Bool × Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat))) :
+    coinModel.outcome ⟨stmt, countingProverWithCoins⟩ S =
+      𝒟[($ᵗ Bool : ProbComp Bool)] ((fun b => (stmt, coinObs stmt b)) ⁻¹' S) := by
+  dsimp only [coinModel, Verifier.classicalModel, AdversaryModel.ofFamily]
+  rw [(measurableEmbedding_prodMk_left stmt).map_apply, countingProverWithCoins,
+    Verifier.runWithCoins_liftProver, experiment_counting,
+    LawfulMonad.bind_pure_comp, evalDist_map _ Measurable.of_discrete,
     Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete]
+  rfl
 
 /-- On a false statement, half of the mass is a returned rejection. -/
-example : coinModel.outcome false countingProver
-    {obs | obs.2.2 = none} = 1 / 2 := by
+example : coinModel.outcome ⟨false, countingProverWithCoins⟩
+    {z | z.2.2.2 = none} = 1 / 2 := by
   rw [outcome_counting, ← uniform_singleton false]
   congr 1
   ext b
@@ -629,8 +757,8 @@ example : coinModel.outcome false countingProver
   · exact iff_of_false (fun h => Option.some_ne_none _ h) Bool.noConfusion
 
 /-- The other half accepts, after the prover's two readings and the verifier's third. -/
-example : coinModel.outcome false countingProver
-    {obs | obs.2.2 = some 2} = 1 / 2 := by
+example : coinModel.outcome ⟨false, countingProverWithCoins⟩
+    {z | z.2.2.2 = some 2} = 1 / 2 := by
   rw [outcome_counting, ← uniform_true]
   congr 1
   ext b
@@ -641,7 +769,7 @@ example : coinModel.outcome false countingProver
   · exact iff_of_true rfl rfl
 
 /-- No mass is missing: rejection is an outcome of the run. -/
-example : coinModel.outcome false countingProver
+example : coinModel.outcome ⟨false, countingProverWithCoins⟩
     Set.univ = 1 := by
   rw [outcome_counting, Set.preimage_univ]
   simp
@@ -659,11 +787,23 @@ instance : ∀ b, DiscreteMeasurableSpace (coinInput.Witness b) :=
 instance : ∀ b, Countable (coinInput.Witness b) := fun _ =>
   inferInstanceAs (Countable (Bool × Nat))
 
+/-- The payload is the claimed output and its witness. The extractor reads the same number. -/
+def coinDecoder : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := fun _ => Nat)
+    (WitOut := fun _ => Nat) anyOutput where
+  claim _ n := some n
+  witness obs _ _ := some obs.2.1
+  convert _ _ n := n
+
+/-- The prover's numeric payload is the witness at any accepted statement. -/
+def coinReadWitness : Extractor.OutputReader (roles := plainRoles) (protocol := coin)
+    (ProverOut := fun _ => Nat) (WitOut := fun _ => Nat) (StmtOut := fun _ => Nat) :=
+  coinDecoder.reader
+
 /-- Judge a coin outcome against `anyOutput`: the prover's output is its claimed statement,
-and every accepted claim has the unit witness. -/
+and serves as its witness. -/
 def coinJudgement :
-    OutputJudgement (Outcome plainSig coin (fun _ => Nat) (fun _ => Nat)) anyOutput :=
-  .ofOutcome anyOutput (fun _ n => n) (fun _ _ _ => ())
+    OutputJudgement (Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat)) anyOutput :=
+  coinDecoder.judgement
 
 /-- Reads the challenge from the transcript and the sizes of both participant logs. -/
 def coinLoggedExtractor :
@@ -676,69 +816,93 @@ def coinTranscriptExtractor :
   fun _ tr out => pure (tr.1, out)
 
 theorem accepted_of_mem_support (stmt : Bool)
-    (adv : Prover plainSig counter coin (fun _ => Nat))
-    {obs : Outcome plainSig coin (fun _ => Nat) (fun _ => Nat)}
-    (h : obs ∈ support (coinVerifier.run stmt adv))
+    (adv : Prover plainRoles (unifSpec + counter) coin (fun _ => Nat))
+    {obs : Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat)}
+    (h : obs ∈ support (coinVerifier.runWithCoins (ambient := counter) stmt adv))
     {t : Nat} (ht : obs.2.2 = some t) : (stmt || (obs.1.1 : Bool)) = true := by
-  have hv := Verifier.verdict_mem_support_run coinVerifier stmt adv h
+  rw [coinVerifier.runWithCoins_eq_reassocRight stmt adv (OracleSpec.SubSpec.identity counter),
+    Verifier.liftWorld_self] at h
+  have hv := Verifier.verdict_mem_support_run _ stmt adv (support_simulateQ_subset _ _ h)
+  have hv := mem_support_of_mem_support_liftComp (unifSpec + counter)
+    (coinVerifier.decide stmt _ _).run _ hv
   rw [ht] at hv
   change some t ∈ support ((liftM (counter.query ()) : OracleComp counter Nat) >>= fun n =>
     pure (if (stmt || (obs.1.1 : Bool)) = true then some n else none)) at hv
   by_contra hc
   simp [hc] at hv
 
-/-- An extractor that returns the transcript's challenge bit never misses a witness. -/
+/-- An extractor that returns the transcript's challenge bit never misses a witness in the
+fixed-statement extraction game. -/
 theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness) (fun _ => Nat))
     (hE : ∀ stmt tr out proveLog verifyLog, ∀ w ∈ support (E stmt tr out proveLog verifyLog).run,
       ∃ n, w = some ((tr.1 : Bool), n))
-    (stmt : Bool) (adv : Prover plainSig counter coin (fun _ => Nat)) :
-    (classicalStraightLine (coinInput.Witness) coinVerifier (pure 0) tick draw
-      (fun _ n => n)).experiment E stmt adv
+    (stmt : Bool) (adv : Prover plainRoles (unifSpec + counter) coin (fun _ => Nat)) :
+    𝒟[coinOracle.experiment (extractionGame
+      (ambient := counter) (ProverOut := fun _ => Nat) coinVerifier
+      coinReadWitness E stmt adv (OracleSpec.SubSpec.identity counter))]
       {z | coinJudgement.valid z.1 ∧ ∀ wit ∈ z.2, ¬ coinInput.rel stmt wit} = 0 := by
   refine evalDist.apply_eq_zero_of_disjoint_support _ (Set.to_countable _).measurableSet ?_
-  rintro z hz ⟨⟨t, ht, -⟩, hbad⟩
+  rintro z hz ⟨⟨t, ht, out, hout, -⟩, hbad⟩
   change z.1.2.2 = some t at ht
-  simp only [experiment, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
-  obtain ⟨_, rfl, hz⟩ := hz
-  obtain ⟨hrun, -, hext⟩ := mem_support_extractionGame coinVerifier (fun _ n => n) E stmt adv
-    (support_simulateQ_run'_subset _ _ _ hz)
+  have hprogram := StatefulOracle.support_experiment_subset coinOracle (extractionGame
+    (ambient := counter) (ProverOut := fun _ => Nat) coinVerifier
+    coinReadWitness E stmt adv (OracleSpec.SubSpec.identity counter)) hz
+  obtain ⟨hrun, -, hext⟩ := mem_support_extractionGame
+    (ambient := counter) (ProverOut := fun _ => Nat) coinVerifier
+    coinReadWitness E stmt adv
+    (OracleSpec.SubSpec.identity counter) hprogram
   have hacc := accepted_of_mem_support stmt adv hrun ht
-  obtain ⟨proveLog, verifyLog, hw⟩ := hext (by rw [ht]; exact Option.some_ne_none t)
+  obtain ⟨proveLog, verifyLog, hw⟩ := (hext t ht).2 out hout
   obtain ⟨n, hn⟩ := hE _ _ _ _ _ _ hw
   exact hbad _ hn hacc
 
 /-- The logged extractor certifies classical knowledge soundness with zero error. -/
-example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
-    (classicalStraightLine (coinInput.Witness) coinVerifier (pure 0) tick draw
-      (fun _ n => n)) coinLoggedExtractor 0 := fun stmt _ adv =>
-  ⟨classicalStraightLine_marginal _ _ _ _ _ _ _ _ _, le_refl _,
+example : coinVerifier.classicalKnowledgeSoundnessWith coinOracle coinInput anyOutput coinDecoder
+    coinLoggedExtractor 0 := by
+  unfold Verifier.classicalKnowledgeSoundnessWith Verifier.classicalModel classicalStraightLine
+  rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  intro stmt adv
+  exact ⟨classicalStraightLine_marginal coinInput.Witness coinVerifier coinOracle
+    coinReadWitness coinLoggedExtractor stmt adv (OracleSpec.SubSpec.identity counter),
+    le_refl _, fun _ =>
     (bad_eq_zero coinLoggedExtractor
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
-example : knowledgeSoundnessWith coinModel coinInput anyOutput coinJudgement
-    (classicalTranscriptOnly (coinInput.Witness) coinVerifier (pure 0) tick draw
-      (fun _ n => n)) coinTranscriptExtractor 0 := fun stmt _ adv =>
-  ⟨classicalTranscriptOnly_marginal _ _ _ _ _ _ _ _ _, le_refl _,
+example : coinModel.knowledgeSoundnessWith coinInput anyOutput (fun _ => coinJudgement)
+    (classicalTranscriptOnly (ambient := counter) (ProverOut := fun _ => Nat) coinInput.Witness
+      coinVerifier coinOracle
+      coinDecoder (OracleSpec.SubSpec.identity counter)
+      (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)
+    coinTranscriptExtractor 0 := by
+  unfold coinModel Verifier.classicalModel classicalTranscriptOnly
+  rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  intro stmt adv
+  exact ⟨classicalTranscriptOnly_marginal coinInput.Witness coinVerifier coinOracle
+    coinReadWitness coinTranscriptExtractor stmt adv (OracleSpec.SubSpec.identity counter),
+    le_refl _, fun _ =>
     (bad_eq_zero coinTranscriptExtractor.withLogs
       (fun _ _ _ _ _ _ hw => ⟨_, OracleComp.eq_of_mem_support_pure _ hw⟩) stmt adv).le⟩
 
 /-- Records ambient queries and challenges in order, answering every challenge with `b`. -/
 def traceHandler (b : Bool) :
-    QueryImpl (counter + challengeSpec plainSig coin) (StateM (List String × Nat)) where
+    QueryImpl (unifSpec + (counter + challengeSpec plainRoles coin))
+      (StateM (List String × Nat)) where
   toFun
-  | .inl _ => do
+  | .inl n => pure (0 : Fin (n + 1))
+  | .inr (.inl _) => do
     let (trace, n) ← get
     set (trace ++ ["ambient"], n + 1)
     pure n
-  | .inr ⟨.inl _, _⟩ => (show StateM _ Bool from do
+  | .inr (.inr ⟨.inl _, _⟩) => (show StateM _ Bool from do
     modify fun (trace, n) => (trace ++ ["challenge"], n)
     pure b)
-  | .inr ⟨.inr ⟨_, i⟩, _⟩ => i.elim
+  | .inr (.inr ⟨.inr ⟨_, i⟩, _⟩) => i.elim
 
 run_cmd do
   let ((obs, extracted), trace, _) := (simulateQ (traceHandler true)
-    (extractionGame coinVerifier (fun _ n => n) coinLoggedExtractor false countingProver)).run
+    (extractionGame coinVerifier coinReadWitness coinLoggedExtractor false
+      countingProverWithCoins)).run
       ([], 0)
   unless trace == ["ambient", "challenge", "ambient", "ambient"] do
     throwError "the challenge was not drawn between the prover's two ambient queries"
@@ -746,7 +910,8 @@ run_cmd do
       extracted.map (fun (w : Bool × Nat) => w) == some (true, 3) do
     throwError "the accepting branch lost the shared state or a participant log"
   let ((obs, extracted), _) := (simulateQ (traceHandler false)
-    (extractionGame coinVerifier (fun _ n => n) coinLoggedExtractor false countingProver)).run
+    (extractionGame coinVerifier coinReadWitness coinLoggedExtractor false
+      countingProverWithCoins)).run
       ([], 0)
   unless obs.2.2 == none && extracted.isNone do
     throwError "the rejecting branch accepted or extracted"
@@ -754,8 +919,8 @@ run_cmd do
 end Interactive.SecurityTests
 
 run_cmd do
-  for decl in [``Interactive.completeness, ``Interactive.soundness,
-      ``Interactive.knowledgeSoundnessWith, ``Interactive.classicalStraightLine,
+  for decl in [``Interactive.completeness, ``Interactive.AdversaryModel.soundness,
+      ``Interactive.AdversaryModel.knowledgeSoundnessWith, ``Interactive.classicalStraightLine,
       ``Interactive.classicalTranscriptOnly, ``Interactive.Verifier.runWithLog_fst,
       ``Interactive.OracleVerifier.classicalStraightLine, ``Interactive.rbrSoundness,
       ``Interactive.rbrKnowledgeSoundness, ``Interactive.Verifier.verdict_mem_support_run,

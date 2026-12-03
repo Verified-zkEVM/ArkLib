@@ -11,6 +11,7 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 public import VCVio.OracleComp.QueryTracking.QueryLog
 public import VCVio.OracleComp.SimSemantics.OptionT.Basic
+import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
 # Private coins and public-query interfaces
@@ -470,5 +471,192 @@ theorem snd_withQueryLog_mergeLeft (p : OracleComp (c + ((c + a) + b)) α) :
   intro q
   rcases q with q | (q | q) | q <;>
     simp [QueryImpl.mergeLeft, withQueryLog_query, QueryLog.eraseLeft, QueryLog.snd]
+
+end OracleComp
+
+/-! ## Fixing an adaptive sequence of private draws -/
+
+namespace OracleComp
+
+/-- An answer for each draw position and each requested uniform sample space. -/
+abbrev CoinTape := ℕ → (n : ℕ) → Fin (n + 1)
+
+/-- Read the tape at the current position and advance it by one private draw. -/
+def fixTape {m : Type → Type} [Monad m] (tape : CoinTape) :
+    QueryImpl unifSpec (StateT ℕ m) :=
+  ⟨fun n k => pure (tape k n, k + 1)⟩
+
+section Tape
+
+variable {α : Type}
+
+private def bothUniform : QueryImpl (unifSpec + unifSpec) ProbComp :=
+  QueryImpl.id' unifSpec + QueryImpl.id' unifSpec
+
+private def tapeRun (tape : CoinTape) (program : OracleComp (unifSpec + unifSpec) α) (k : ℕ) :
+    ProbComp α :=
+  (simulateQ (r := StateT ℕ ProbComp)
+    (fixTape (m := ProbComp) tape + (QueryImpl.id' unifSpec).liftTarget (StateT ℕ ProbComp))
+    program).run' k
+
+private theorem tapeRun_coin (tape : CoinTape) (n : ℕ)
+    (next : Fin (n + 1) → OracleComp (unifSpec + unifSpec) α) (k : ℕ) :
+    tapeRun tape ((unifSpec + unifSpec).query (.inl n) >>= next) k =
+      tapeRun tape (next (tape k n)) (k + 1) := by
+  have hquery : ((fixTape (m := ProbComp) tape) n).run k = pure (tape k n, k + 1) := rfl
+  simp only [tapeRun, simulateQ_bind, simulateQ_spec_query, QueryImpl.add_apply_inl,
+    StateT.run'_eq, StateT.run_bind, hquery, pure_bind]
+
+private theorem tapeRun_public (tape : CoinTape) (n : ℕ)
+    (next : Fin (n + 1) → OracleComp (unifSpec + unifSpec) α) (k : ℕ) :
+    tapeRun tape ((unifSpec + unifSpec).query (.inr n) >>= next) k =
+      (liftM (unifSpec.query n) : ProbComp (Fin (n + 1))) >>= fun a => tapeRun tape (next a) k := by
+  simp [tapeRun, StateT.run'_eq, StateT.run_bind, QueryImpl.id',
+    _root_.map_bind, bind_map_left]
+
+private def addTapeRow (row : (n : ℕ) → Fin (n + 1)) (tail : CoinTape) : CoinTape
+  | 0 => row
+  | k + 1 => tail k
+
+private theorem tapeRun_addTapeRow_succ (row : (n : ℕ) → Fin (n + 1)) (tail : CoinTape)
+    (program : OracleComp (unifSpec + unifSpec) α) (k : ℕ) :
+    tapeRun (addTapeRow row tail) program (k + 1) = tapeRun tail program k := by
+  induction program using OracleComp.inductionOn generalizing k with
+  | pure a => simp [tapeRun, StateT.run'_eq]
+  | query_bind q next ih =>
+    rcases q with n | n
+    · rw [tapeRun_coin, tapeRun_coin]
+      exact ih (tail k n) (k + 1)
+    · simp only [tapeRun_public, ih]
+
+/-- Every branch makes at most `depth` private draws, each with a `unifSpec` query index below
+`width`. Public draws leave both bounds available to every continuation. -/
+private inductive FitsTape : ℕ → ℕ → OracleComp (unifSpec + unifSpec) α → Prop
+  | pure (width depth : ℕ) (a : α) : FitsTape width depth (pure a)
+  | coin {width depth n : ℕ} (next : Fin (n + 1) → OracleComp (unifSpec + unifSpec) α) :
+      n < width → (∀ a, FitsTape width depth (next a)) →
+        FitsTape width (depth + 1) ((unifSpec + unifSpec).query (.inl n) >>= next)
+  | query {width depth n : ℕ} (next : Fin (n + 1) → OracleComp (unifSpec + unifSpec) α) :
+      (∀ a, FitsTape width depth (next a)) →
+        FitsTape width depth ((unifSpec + unifSpec).query (.inr n) >>= next)
+
+private theorem FitsTape.mono {width depth w d : ℕ}
+    {p : OracleComp (unifSpec + unifSpec) α} (h : FitsTape width depth p)
+    (hw : width ≤ w) (hd : depth ≤ d) : FitsTape w d p := by
+  induction h generalizing w d with
+  | pure _ a => exact .pure w d a
+  | coin next hn _ ih =>
+    obtain _ | d := d
+    · omega
+    · exact .coin next (hn.trans_le hw) fun a => ih a hw (Nat.le_of_succ_le_succ hd)
+  | query next _ ih => exact .query next fun a => ih a hw hd
+
+private theorem exists_fitsTape (p : OracleComp (unifSpec + unifSpec) α) :
+    ∃ width depth, FitsTape width depth p := by
+  induction p using OracleComp.inductionOn with
+  | pure a => exact ⟨0, 0, .pure 0 0 a⟩
+  | query_bind q next ih =>
+    rcases q with n | n
+    · change ∀ a : Fin (n + 1), ∃ width depth, FitsTape width depth (next a) at ih
+      choose widths depths hf using ih
+      let w := Finset.univ.sup widths
+      let d := Finset.univ.sup depths
+      exact ⟨max w (n + 1), d + 1, .coin next (Nat.lt_of_lt_of_le (Nat.lt_succ_self _)
+        (le_max_right _ _)) fun a => (hf a).mono
+          ((Finset.le_sup (f := widths) (Finset.mem_univ a)).trans (le_max_left _ _))
+          (Finset.le_sup (f := depths) (Finset.mem_univ a))⟩
+    · change ∀ a : Fin (n + 1), ∃ width depth, FitsTape width depth (next a) at ih
+      choose widths depths hf using ih
+      exact ⟨Finset.univ.sup widths, Finset.univ.sup depths, .query next fun a =>
+        (hf a).mono (Finset.le_sup (Finset.mem_univ a)) (Finset.le_sup (Finset.mem_univ a))⟩
+
+private abbrev CoinRow (width : ℕ) := (n : Fin width) → Fin (n.val + 1)
+
+private def extendCoinRow {width : ℕ} (row : CoinRow width) (n : ℕ) : Fin (n + 1) :=
+  if hn : n < width then row ⟨n, hn⟩ else 0
+
+private noncomputable def drawTape (width : ℕ) : ℕ → ProbComp CoinTape
+  | 0 => pure fun _ _ => 0
+  | depth + 1 => do
+    let row ← $ᵗ (CoinRow width)
+    let tail ← drawTape width depth
+    pure (addTapeRow (extendCoinRow row) tail)
+
+private theorem evalDistEq_extendCoinRow {width n : ℕ} (hn : n < width) :
+    ((fun row : CoinRow width => extendCoinRow row n) <$> ($ᵗ (CoinRow width))) =ᵈ
+      (liftM (unifSpec.query n) : ProbComp (Fin (n + 1))) := by
+  classical
+  let i : Fin width := ⟨n, hn⟩
+  let Rest := (j : {j : Fin width // j ≠ i}) → Fin (j.val.val + 1)
+  let split : CoinRow width ≃ Fin (n + 1) × Rest :=
+    Equiv.piSplitAt i (fun j : Fin width => Fin (j.val + 1))
+  have he := (SampleableType.map_uniformSample_evalDistEq_of_bijective split.bijective).map Prod.fst
+  let σ : ProbComp (Fin (n + 1) × Rest) := $ᵗ (Fin (n + 1) × Rest)
+  calc
+    _ =ᵈ Prod.fst <$> σ := by
+      have hproj : (fun row : CoinRow width => (split row).1) = fun row => extendCoinRow row n := by
+        funext row
+        simp only [extendCoinRow, dite_eq_left hn]
+        rfl
+      simpa only [σ, Functor.map_map, hproj] using he
+    _ =ᵈ _ := by
+      apply EvalDistEq.of_forall_prEvent_eq
+      intro p
+      rw [prEvent_map]
+      exact SampleableType.prEvent_uniformSample_fst (β := Rest) p
+
+private theorem FitsTape.evalDistEq_draw {width depth : ℕ}
+    {program : OracleComp (unifSpec + unifSpec) α} (h : FitsTape width depth program) :
+    (drawTape width depth >>= fun tape => tapeRun tape program 0) =ᵈ
+      simulateQ bothUniform program := by
+  induction h with
+  | pure depth a =>
+    apply EvalDistEq.of_forall_prEvent_eq
+    intro event
+    simp only [map_bind, tapeRun, simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure]
+    rw [prEvent_bind_const]
+  | @coin depth n next hn _ ih =>
+    simp only [drawTape, bind_assoc, pure_bind, tapeRun_coin, addTapeRow,
+      tapeRun_addTapeRow_succ, simulateQ_bind, simulateQ_spec_query, bothUniform,
+      QueryImpl.add_apply_inl]
+    change ($ᵗ (CoinRow width) >>= fun row => drawTape width depth >>= fun tail =>
+      tapeRun tail (next (extendCoinRow row n)) 0) =ᵈ _
+    have ha := (evalDistEq_extendCoinRow hn).bind_left fun a =>
+      drawTape width depth >>= fun tail => tapeRun tail (next a) 0
+    simp only [bind_map_left] at ha
+    exact ha.trans (EvalDistEq.bind_right _ ih)
+  | @query depth n next _ ih =>
+    simp only [tapeRun_public, simulateQ_bind, simulateQ_spec_query, bothUniform,
+      QueryImpl.add_apply_inr]
+    exact (EvalDistEq.bind_bind_swap (drawTape width depth) (liftM (unifSpec.query n))
+      fun tape a => tapeRun tape (next a) 0).trans (EvalDistEq.bind_right _ ih)
+
+/-- Some fixed tape attains at least the original probability of a terminal event.
+The first slot draws private coins and the second slot carries all other randomness. Only the
+private slot consumes tape positions, so programs can draw coins between public samples and
+choose the size of the sample space adaptively. -/
+theorem exists_tape_prEvent_le (program : OracleComp (unifSpec + unifSpec) α) (event : α → Prop) :
+    ∃ tape : CoinTape,
+      Pr{let x ← simulateQ (QueryImpl.id' unifSpec + QueryImpl.id' unifSpec) program}[event x] ≤
+        Pr{let x ← (simulateQ (r := StateT ℕ ProbComp)
+          (fixTape (m := ProbComp) tape + (QueryImpl.id' unifSpec).liftTarget (StateT ℕ ProbComp))
+          program).run' 0}[event x] := by
+  classical
+  obtain ⟨width, depth, hfit⟩ := exists_fitsTape program
+  let draw := drawTape width depth
+  let tapes := (support_finite draw).toFinset
+  have hnonempty : tapes.Nonempty := by
+    obtain ⟨tape, htape⟩ := support_nonempty draw
+    exact ⟨tape, (Set.Finite.mem_toFinset _).mpr htape⟩
+  obtain ⟨tape, _, hmax⟩ := Finset.exists_max_image tapes
+    (fun tape => Pr{let x ← tapeRun tape program 0}[event x]) hnonempty
+  refine ⟨tape, ?_⟩
+  change Pr{let x ← simulateQ bothUniform program}[event x] ≤
+    Pr{let x ← tapeRun tape program 0}[event x]
+  rw [← hfit.evalDistEq_draw.prEvent_eq event]
+  exact prEvent_bind_le_of_forall_le_of_support draw _ event fun t ht =>
+    hmax t ((Set.Finite.mem_toFinset _).mpr ht)
+
+end Tape
 
 end OracleComp

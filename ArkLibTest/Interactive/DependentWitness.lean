@@ -52,12 +52,12 @@ def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
 
 /-- The honest prover doubles its witness. Its input witness type is the relation's. -/
 def halfReduction : Reduction emptySpec zero ℕ halfInput.Witness (fun _ => ℕ) (fun _ => ℕ) where
-  prover _ i := (pure (2 * i.val) : OracleComp emptySpec ℕ)
+  prover _ i := (pure (2 * i.val) : OracleComp (unifSpec + emptySpec) ℕ)
   verifier := evenVerifier
 
 /-- Keep the tag beside the number. The witness projection is the identity on
 `Fin (x.1 + 1)`, which is the inner witness type at the projected statement `x.1`. -/
-def tagLens : ContextLens plainSig zero (ℕ × Bool) ℕ taggedInput.Witness halfInput.Witness
+def tagLens : ContextLens plainRoles zero (ℕ × Bool) ℕ taggedInput.Witness halfInput.Witness
     (fun _ => ℕ × Bool) (fun _ => ℕ) (fun _ => ℕ × Bool) (fun _ => ℕ) where
   stmt := { proj := Prod.fst, lift x _ t := (t, x.2) }
   wit := { proj _ i := i, lift x _ _ o := (o, x.2) }
@@ -70,15 +70,21 @@ def init : ProbComp Unit := pure ()
 
 def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 
-def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp := ⟨fun c => c.val.elim⟩
+def challenges : QueryImpl (challengeSpec plainRoles zero) ProbComp := ⟨fun c => c.val.elim⟩
+
+/-- The empty ambient and challenge interfaces of the zero-round protocol. -/
+def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero) :=
+  (StatefulOracle.mk _ init impl).prod (.ofStateless challenges)
 
 theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n) :
     halfReduction.runOutcome n i =
-      (pure ⟨⟨⟩, n, some n⟩ : OracleComp (emptySpec + challengeSpec plainSig zero) _) := by
+      (pure ⟨⟨⟩, n, some n⟩ :
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   have heven : n % 2 = 0 := by omega
-  simp only [Reduction.runOutcome, Verifier.run, TwoParty.Lens.run, Prover.simulate,
+  simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
+    TwoParty.Lens.run, Prover.simulate,
     halfReduction, evenVerifier, simulateQ_pure, heven, ↓reduceIte, OptionT.run_pure,
-    liftComp_eq_liftM, _root_.liftM_pure, LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
+    LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]
   simp only [Interaction.TwoParty.Lens.Schedule.seq, sampler, samplerEnd,
     LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind, Functor.map_map, h]
@@ -86,40 +92,41 @@ theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n)
 
 /-- Perfect completeness with the identity converter: the prover's witness is the relation's. -/
 theorem halfReduction_completeness :
-    halfReduction.completeness init impl challenges halfInput (anyOutput.const (Path zero))
-      (fun _ o => o) (fun _ _ _ => ()) (fun _ i => i) 0 := by
-  let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
+    halfReduction.completeness zeroOracle halfInput (anyOutput.const (Path zero))
+      (fun _ o => some o) (fun _ _ _ => some ()) (fun _ i => i) 0 := by
+  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 2 * i.val = n) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment init impl challenges (halfReduction.runOutcome n i)] _
+  change 1 - 0 ≤ 𝒟[zeroOracle.experiment (halfReduction.runOutcome n i)] _
   rw [halfReduction_runOutcome n i h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ _ _ hobs
+    have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact ⟨n, rfl, rfl, trivial⟩
+    exact ⟨n, rfl, rfl, (), rfl, trivial⟩
 
 /-- The tag lens is complete. The projected witness is the same `Fin` value. -/
 theorem tagLens_isComplete :
     tagLens.IsComplete taggedInput halfInput (fun _ i => i) (fun _ i => i)
-      (OutputJudgement.ofOutcome (anyTaggedOutput.const (Path zero)) (fun _ o => o)
-        (fun _ _ _ => ())).honest
-      (OutputJudgement.ofOutcome (anyOutput.const (Path zero)) (fun _ o => o)
-        (fun _ _ _ => ())).honest
+      (OutputJudgement.ofOutcome (anyTaggedOutput.const (Path zero)) (fun _ o => some o)
+        (fun _ _ _ => some ())).honest
+      (OutputJudgement.ofOutcome (anyOutput.const (Path zero)) (fun _ o => some o)
+        (fun _ _ _ => some ())).honest
       halfReduction.verifier.Compatible where
   proj_complete _ i h := ⟨i, h, rfl⟩
   lift_complete x _ _ _ o t _ := by
     rintro ⟨t', ht', ho, -⟩
     cases ht'
-    exact ⟨(t, x.2), rfl, congrArg (·, x.2) ho, trivial⟩
+    exact ⟨(t, x.2), rfl, congrArg (Option.map (·, x.2)) ho, (), rfl, trivial⟩
 
 /-- Perfect completeness of the lifted reduction, from the inner one, with dependent witnesses on
 both sides. -/
 theorem taggedReduction_completeness :
-    taggedReduction.completeness init impl challenges taggedInput
-      (anyTaggedOutput.const (Path zero)) (fun _ o => o) (fun _ _ _ => ()) (fun _ i => i) 0 :=
-  Reduction.liftContext_completeness tagLens halfReduction init impl challenges
+    taggedReduction.completeness zeroOracle taggedInput
+      (anyTaggedOutput.const (Path zero)) (fun _ o => some o)
+      (fun _ _ _ => some ()) (fun _ i => i) 0 :=
+  Reduction.liftContext_completeness tagLens halfReduction zeroOracle
     tagLens_isComplete halfReduction_completeness
 
 end Interactive.DependentWitnessTests

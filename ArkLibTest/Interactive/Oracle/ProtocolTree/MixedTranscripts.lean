@@ -24,13 +24,14 @@ abbrev UniversePosition := OraclePos
 /-- Oracle protocols, in `Type 1`. -/
 abbrev UniverseTypeTree := OracleProtocol
 
--- MixedExample 3, restated: structural branch paths are paths `Path s`.
+-- MixedExample 3, restated: structural branch paths are paths `Path protocol`.
 /-- Branch paths of an oracle protocol. -/
-abbrev UniverseBranchPath (s : OracleProtocol) := Path s
+abbrev UniverseBranchPath (protocol' : OracleProtocol) := Path protocol'
 
--- MixedExample 4, restated: execution paths are full transcripts `Transcript oracleSig s`.
+-- MixedExample 4, restated: execution paths are full transcripts
+-- `Transcript oracleRoles protocol`.
 /-- Full transcripts of an oracle protocol. -/
-abbrev UniverseExecutionPath (s : OracleProtocol) := Transcript oracleSig s
+abbrev UniverseExecutionPath (protocol : OracleProtocol) := Transcript oracleRoles protocol
 
 end UniverseCanary
 
@@ -42,13 +43,13 @@ def mixedTree : OracleProtocol :=
     | true => .liftBind (.oracle (Fin 3) OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
 
 /-- The `false` branch with oracle message `false`. -/
-def falsePayload : Transcript oracleSig mixedTree := ⟨false, false, ⟨⟩⟩
+def falsePayload : Transcript oracleRoles mixedTree := ⟨false, false, ⟨⟩⟩
 
 /-- The `false` branch with oracle message `true`. -/
-def truePayload : Transcript oracleSig mixedTree := ⟨false, true, ⟨⟩⟩
+def truePayload : Transcript oracleRoles mixedTree := ⟨false, true, ⟨⟩⟩
 
 /-- The `true` branch with oracle message `2 : Fin 3`. -/
-def finPayload : Transcript oracleSig mixedTree := ⟨true, (2 : Fin 3), ⟨⟩⟩
+def finPayload : Transcript oracleRoles mixedTree := ⟨true, (2 : Fin 3), ⟨⟩⟩
 
 -- MixedExample 5, restated: the execution path is the full transcript.
 /-- Distinct oracle messages stay distinct in the full transcript. -/
@@ -56,7 +57,7 @@ example : falsePayload ≠ truePayload := by
   intro h
   cases h
 
--- MixedExample 6, restated: `toBranchPath` is `projectPathAlong oracleSig`.
+-- MixedExample 6, restated: `toBranchPath` is `projectPathAlong oracleRoles`.
 /-- Oracle messages on the same public branch have the same path. -/
 example : falsePayload.path =
     truePayload.path := rfl

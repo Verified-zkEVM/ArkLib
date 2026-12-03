@@ -36,12 +36,12 @@ private theorem pure_of_heq {X Y : Type} (hXY : X = Y) {x : OracleComp oSpec Y} 
   subst hXY; exact ⟨f, eq_of_heq h⟩
 
 variable {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
-  {S₁ W₁ S₂ W₂ S₃ W₃ : Type}
+  {StmtIn₁ W₁ StmtIn₂ W₂ StmtIn₃ W₃ : Type}
 
 /-- Appending legacy provers keeps every challenge slot `pure` when the first prover's output is
 pure. -/
-theorem pureChallengeSlots_append (P₁ : _root_.Prover oSpec S₁ W₁ S₂ W₂ pSpec₁)
-    (P₂ : _root_.Prover oSpec S₂ W₂ S₃ W₃ pSpec₂) [h : P₁.OutputIsPure]
+theorem pureChallengeSlots_append (P₁ : _root_.Prover oSpec StmtIn₁ W₁ StmtIn₂ W₂ pSpec₁)
+    (P₂ : _root_.Prover oSpec StmtIn₂ W₂ StmtIn₃ W₃ pSpec₂) [h : P₁.OutputIsPure]
     (h₁ : PureChallengeSlots P₁) (h₂ : PureChallengeSlots P₂) :
     PureChallengeSlots (P₁.append P₂) := by
   rintro ⟨i, hDir⟩ st
@@ -110,8 +110,8 @@ theorem pureChallengeSlots_append (P₁ : _root_.Prover oSpec S₁ W₁ S₂ W�
     exact eq_of_heq ((heq_dcast _ _).trans ((cast_heq _ _).trans (cast_heq _ _).symm))
 
 /-- The identity prover has no challenge slots. -/
-theorem pureChallengeSlots_id {S W : Type} :
-    PureChallengeSlots (_root_.Prover.id : _root_.Prover oSpec S W S W !p[]) :=
+theorem pureChallengeSlots_id {StmtIn W : Type} :
+    PureChallengeSlots (_root_.Prover.id : _root_.Prover oSpec StmtIn W StmtIn W !p[]) :=
   fun i => Fin.elim0 i.1
 
 /-- Lifting a legacy prover to an outer context keeps its challenge slots `pure`. -/

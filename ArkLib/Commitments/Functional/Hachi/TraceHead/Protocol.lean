@@ -301,7 +301,7 @@ def traceHeadExtractor : Extractor.TreeBased
     (QuadEvalWitness (powTwoCyclotomic (R := ZMod q) α)
       innerRows (2 ^ m) messageDigits (2 ^ r) innerDigits)
     (pSpecTraceHead (q := q) α)
-    (CWSSStructure.ofIsEmpty (pSpec := pSpecTraceHead (q := q) α)).toShape.arity :=
+    (BlockCWSSStructure.ofIsEmpty (pSpec := pSpecTraceHead (q := q) α)).toShape.arity :=
   fun _ tree leaves => leaves tree.onlyPath
 
 /--
@@ -319,7 +319,7 @@ theorem traceHeadVerifier_coordinateWiseSpecialSoundWith_of_output {σ : Type}
       QuadEvalWitness (powTwoCyclotomic (R := ZMod q) α)
         innerRows (2 ^ m) messageDigits (2 ^ r) innerDigits)}
     (h : ∀ s Y w, check α κ hk s Y = true → (output α κ s Y, w) ∈ relOut' → (s, w) ∈ relIn') :
-    Verifier.coordinateWiseSpecialSoundWith init impl CWSSStructure.ofIsEmpty relIn' relOut'
+    Verifier.coordinateWiseSpecialSoundWith init impl BlockCWSSStructure.ofIsEmpty relIn' relOut'
       (traceHeadVerifier (oSpec := oSpec) α κ hk) (traceHeadExtractor α κ) := by
   intro s tree _ hAcc leaves hvalid
   obtain ⟨w, hw, out, hout, hrel⟩ := hvalid tree.onlyPath
@@ -344,7 +344,7 @@ theorem traceHeadVerifier_coordinateWiseSpecialSoundWith {σ : Type}
     (pp : PublicParamsD (powTwoCyclotomic (R := ZMod q) α)
       innerRows (2 ^ m) messageDigits outerRows (2 ^ r) innerDigits dRows)
     (base : ZMod q) (βSq γ bound : ℕ) :
-    Verifier.coordinateWiseSpecialSoundWith init impl CWSSStructure.ofIsEmpty
+    Verifier.coordinateWiseSpecialSoundWith init impl BlockCWSSStructure.ofIsEmpty
       (relScalarEval α κ hk h2 pp base βSq γ bound)
       (relPolyEval (powTwoCyclotomic (R := ZMod q) α) pp base βSq γ bound)
       (traceHeadVerifier (oSpec := oSpec) α κ hk) (traceHeadExtractor α κ) :=
@@ -367,7 +367,7 @@ def traceHeadPackage {σ : Type} (init : ProbComp σ) (impl : QueryImpl oSpec (S
       (QuadEvalWitness (powTwoCyclotomic (R := ZMod q) α)
         innerRows (2 ^ m) messageDigits (2 ^ r) innerDigits) (pSpecTraceHead (q := q) α) where
   verifier := traceHeadVerifier α κ hk
-  struct := CWSSStructure.ofIsEmpty
+  struct := BlockCWSSStructure.ofIsEmpty
   relIn := relScalarEval α κ hk h2 pp base βSq γ bound
   relOut := relPolyEval (powTwoCyclotomic (R := ZMod q) α) pp base βSq γ bound
   isGuarded := traceHeadGuardedForm α κ hk

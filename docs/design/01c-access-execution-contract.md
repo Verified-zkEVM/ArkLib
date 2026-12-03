@@ -43,7 +43,7 @@ a non-faithful interface must not silently become a projection to its underlying
 Signature extension uses disjoint query slots. Equal query/response types do not make two
 resources identical. The access layer's sum tags only route queries; stable identity, sharing,
 aliasing, and ideal guarantees belonged to `NamedContext` and `OracleModel` in the deleted
-`Oracle/Resource`; the core retires both and reads ownership from the signature.
+`Oracle/Resource`; the core retires both and reads ownership from the role assignment.
 
 ### Required access tests
 

@@ -43,7 +43,7 @@ A result that the parent already proves is linked directly instead of being copi
 | <a id="p2"></a>[2][fp2] | State, queriers, order | excluded by P1: P1 excludes verifier actions 2 and 3 before the challenge and action 6 at reception. The [queries_by_move_contract][p-step-log] test keeps all tags, passive groups and state. [actual_partial_transcripts][p-prefixes] keeps the moves of the partial transcripts. |
 | <a id="p3"></a>[3][fp3] | Setup count | ported: [setup_queries_by_move_contract][p-setup-step] records a separate setup entry with both query 9 entries. |
 | <a id="p4"></a>[4][fp4] | Final oracle message | ported: [run][p-accept], [lookup][p-payload], [actual_partial_transcripts][p-prefixes]. |
-| <a id="p5"></a>[5][fp5] | Closing, log, groups | excluded by P1: P1 excludes reception effect 1 as a separate verifier group. The [closure/log][p-close] and [decision outcomes][p-decision] tests keep the outputs and histories of the run. [log erasure and setup/log laws][laws-api] keep the remaining groups and closing. |
+| <a id="p5"></a>[5][fp5] | Closing, log, groups | excluded by P1: P1 excludes reception effect 1 as a separate verifier group. The [closure/log][p-close] and [decision outcomes][p-decision] tests keep the outputs and histories of the run. [log erasure and setup/log laws][lemmas-api] keep the remaining groups and closing. |
 | <a id="p6"></a>[6][fp6] | Explicit rejection | ported: [decision outcomes][p-decision]. |
 | <a id="p7"></a>[7][fp7] | Fault 17, not rejection | removed: the old verifier returned `.fault 17` itself. A core verdict is an `Option`, so a verifier cannot return a fault. [answerAll_rejects][p-total] shows that mode 1 returns `.ok none` when the handler answers every request. |
 
@@ -65,7 +65,7 @@ Row 5 keeps input 7, accepted target 11, materialized answer 18, the sent-answer
 ambient history `[9, 0, 1, 2]`. P1 moves reception effect 1 into the final decision together with
 effect 2. The remaining observations by move are ported through `toLog_runWithQueriesByMove`,
 `map_fst_runWithQueriesByMove` and `simulateQ_toLog_runWithQueriesByMove` in
-[QueriesByMoveLaws][laws-api]. The
+[QueriesByMoveLemmas][lemmas-api]. The
 closing audits at L201 and L202 have those same exact targets in the
 [parent port table][parent-phase-audits].
 
@@ -128,7 +128,7 @@ message. [Completed-path lookup][x-sent] checks that oracle message for every la
 | <a id="q13"></a>[13][fq13] | Sent oracles and cost | ported: [routed_available_and_cost][q-available-cost] applies the decision entry's permission to the routed program and proves its structural cost bound of five. [composed_decisionQueries][q-decision-queries] checks the actual ordered queries of the same queries-by-move result. |
 | <a id="q14"></a>[14][fq14] | Node-name inclusion | ported: [joinEntry_node][q-join-node]; `availableMap_node`, `liftQuery_node` and `sentOracleMessageMap_query` in [SentOracles][sent-api] keep node names, query arguments and routing. |
 | <a id="q15"></a>[15][fq15] | Join exclusion | ported: [joinEntry_isSent][q-join-sent] excludes the future oracle regardless of budget; [exclusion][q-future] proves the typed program law. |
-| <a id="q16"></a>[16][fq16] | Queries by move | ported: [queries_by_move_source_log_contract][q-step-source] and `simulateQ_toLog_runWithQueriesByMove` in [QueriesByMoveLaws][laws-api]. |
+| <a id="q16"></a>[16][fq16] | Queries by move | ported: [queries_by_move_source_log_contract][q-step-source] and `simulateQ_toLog_runWithQueriesByMove` in [QueriesByMoveLemmas][lemmas-api]. |
 | <a id="q17"></a>[17][fq17] | Four is insufficient | ported: [cost-five path][c-lower]. |
 
 Rows 5 and 8 use `composed.runWithLog`. For every `a` and `b`, the doubled export records two
@@ -299,13 +299,13 @@ The true future is a constant-continuation `.challenge Bool`, while the false fu
 `.message (Fin 2)`. Each cursor crosses its branch's oracle marker. The test checks each future's
 position and actor separately, and the [future positions are distinct][d-distinct]. The sender is
 the actor at both oracle nodes. The root remains a prover-authored message: only public messages
-select branches in [oracleSig][oracle-signature]. A choice by the receiver that changes the
+select branches in [oracleRoles][oracle-signature]. A choice by the receiver that changes the
 next oracle type is therefore not represented by this fixture. Row 4 records that change of
 authoring model instead of calling the sender test a port of the receiver test.
 
 Rows 1, 8–9 and 13 used separate role and oracle decorations and restricted those stored objects.
 They also converted to a second runtime tree with a second role assignment. Oracle positions now carry
-their interfaces, the signature fixes the actor, and the runtime follows that signature on the same
+their interfaces, the role assignment fixes the actor, and the runtime follows that role assignment on the same
 tree. The identities for restricting interfaces and converting runtime roles have no such objects
 in Core to apply to. The linked cursor types also select the complete corresponding oracle
 subtree, including its future, but they are not equations between removed decorations.
@@ -340,7 +340,7 @@ universe parameters, and these tests check the same constructions in `Type`.
 | [9][fm9] | Complete runtime message | ported: [full transcript][m-runtime]. |
 
 The branch selector is re-authored as a prover message, and row 9 no longer converts to a second
-generic runtime tree. `PathAlong oracleSig` is already the full transcript. The new test checks the
+generic runtime tree. `PathAlong oracleRoles` is already the full transcript. The new test checks the
 complete transcript, including the public branch and oracle message. The separate
 [oracle message lookup][m-payload] and [view-erasure test][m-view] also keep the observable boundary. The
 position canary alone does not establish independent oracle-query universes, and DecorationExample
@@ -350,13 +350,13 @@ row 2 now checks that separate contract.
 
 The merged parent supplies the queries-by-move and sent-oracle interfaces that earlier versions of
 this table listed as missing. [QueriesByMove][step-api] produces entries with their partial
-transcripts, queriers and query groups. [QueriesByMoveLaws][laws-api] supplies closing, ordinary erasure and the correspondence
+transcripts, queriers and query groups. [QueriesByMoveLemmas][lemmas-api] supplies closing, ordinary erasure and the correspondence
 with the log. [SentOracles][sent-api] supplies node names, the proof that an oracle was sent and
 inclusion, together with query routing. The [parent port table][parent-port-table] and the tables
 above identify their exact assertion targets. P1 excludes intermediate verifier effects, not the
 produced prover moves.
 
-Since step 5 of the D2 migration, `OraclePos`, `OraclePoly`, `oracleSig`, `viewSig` and
+Since step 5 of the D2 migration, `OraclePos`, `OraclePoly`, `oracleRoles`, `viewRoles` and
 `OracleProtocol` have no universe parameters: oracle payloads and their queries lie in `Type`. The
 oracle message bundle `oracleMessageBundle` and `pathBundle` take an `OracleProtocol`, and
 `OracleBundle` keeps its queries, responses and data in `Type`. The earlier node-universe and
@@ -588,7 +588,7 @@ without them. No added local or global `attribute [...]` transparency command an
 [parent-port-table]: port-logged-execution.md
 [parent-phase-audits]: port-logged-execution.md#phasedrunlean
 
-[laws-api]: ../../../ArkLib/Interactive/Oracle/QueriesByMoveLaws.lean
+[lemmas-api]: ../../../ArkLib/Interactive/Oracle/QueriesByMoveLemmas.lean
 [step-api]: ../../../ArkLib/Interactive/Oracle/QueriesByMove.lean
 [sent-api]: ../../../ArkLib/Interactive/Oracle/SentOracles.lean
 [p-step-log]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/LoggedExecution.lean#L945

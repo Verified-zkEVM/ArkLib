@@ -22,8 +22,8 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ}
 
 omit [DecidableEq R] in
 /-- Every challenge node of the fixed Sumcheck tree has coefficient type `R`. -/
-theorem protocol_challengeRange : ∀ (k : ℕ) (c : ChallengeNode oracleSig (protocol R deg k)),
-    challengeSpec oracleSig (protocol R deg k) c = R
+theorem protocol_challengeRange : ∀ (k : ℕ) (c : ChallengeNode oracleRoles (protocol R deg k)),
+    challengeSpec oracleRoles (protocol R deg k) c = R
   | 0, ⟨node, _⟩ => nomatch node
   | _ + 1, ⟨.inl _, h⟩ => nomatch h
   | _ + 1, ⟨.inr ⟨_, .inl _⟩, _⟩ => rfl
@@ -40,7 +40,7 @@ stores it, so the next challenge callback receives that claim. -/
 noncomputable def intervalAdaptiveDraw (D : Fin d → R) (p : R⦃≤ deg⦄[X Fin n])
     {stop : Fin (n + 1)} (count : ℕ)
     (challenges : (i : Fin n) → RoundStatement R n i.castSucc → ProbComp R) :
-    QueryImpl (challengeSpec oracleSig (protocol R deg count))
+    QueryImpl (challengeSpec oracleRoles (protocol R deg count))
       (StateT (IntervalMemory R n stop) ProbComp) where
   toFun c memory :=
     match memory with
@@ -58,14 +58,15 @@ theorem intervalVerifier_adaptive_perfectCompleteness (D : Fin d → R)
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (challenges : (i : Fin n) → RoundStatement R n i.castSucc → ProbComp R)
     (h : indexedRelation D _ stmt p) :
-    Pr{let result ← (intervalExperiment
-      (pure (⟨count, intervalInitial start count bound stmt⟩ :
-        IntervalMemory R n ⟨count + start, by omega⟩))
-      (QueryImpl.addLift impl
-        (intervalAdaptiveDraw (stop := ⟨count + start, by omega⟩) D p count challenges))
-      ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
-        (intervalProver D p count (intervalInitial start count bound stmt))))}[
+    let oracle : StatefulOracle unifSpec
+        (ambient + challengeSpec oracleRoles (protocol R deg count)) :=
+      ⟨IntervalMemory R n ⟨count + start, by omega⟩,
+        pure ⟨count, intervalInitial start count bound stmt⟩,
+        impl + intervalAdaptiveDraw (stop := ⟨count + start, by omega⟩) D p count challenges⟩
+    Pr{let result ← (oracle.experiment
+      (liftComp ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
+        (intervalProver D p count (intervalInitial start count bound stmt))) _))}[
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p] = 1 :=
-  intervalVerifier_perfectCompleteness D p ambient _ start count bound _ stmt h
+  intervalVerifier_perfectCompleteness D p ambient start count bound _ stmt h
 
 end Sumcheck

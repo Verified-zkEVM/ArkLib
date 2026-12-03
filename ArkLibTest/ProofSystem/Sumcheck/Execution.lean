@@ -26,8 +26,8 @@ variable {ι : Type} (ambient : OracleSpec ι)
 /-- The verifier's challenge requests in an execution: one query to the challenge oracle per
 challenge node. They are uniform when interpreted with `challengeQueryImpl`. -/
 abbrev drawOf (n : ℕ) :=
-  fun c : ChallengeNode oracleSig (protocol F 1 n) =>
-    (QueryImpl.id' (ambient + challengeSpec oracleSig (protocol F 1 n))).restrictRight c
+  fun c : ChallengeNode oracleRoles (protocol F 1 n) =>
+    (QueryImpl.id' (ambient + challengeSpec oracleRoles (protocol F 1 n))).restrictRight c
 
 /-! ## A bad round followed by good rounds -/
 
@@ -40,7 +40,7 @@ noncomputable def badFirst {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X]) :
 /-- The prover that sends `bad` first and honest messages afterwards. -/
 noncomputable def badFirstProver {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
     (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i) :
-    Prover oracleSig ambient (protocol F 1 2) (fun _ => HonestOutput F 1 2) :=
+    Prover oracleRoles ambient (protocol F 1 2) (fun _ => HonestOutput F 1 2) :=
   foldRounds (badFirst D bad) (fun k st _ => nextState (badFirst D bad) k st) finishState 2
     (initState stmt oStmt)
 
@@ -53,7 +53,7 @@ theorem run_badFirstProver {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
       (fun chals => (⟨foldTranscript (badFirst D bad) (nextState (badFirst D bad)) 2
           (initState stmt oStmt) chals,
         finishState (foldState (nextState (badFirst D bad)) 2 (initState stmt oStmt) chals),
-        none⟩ : Outcome oracleSig (protocol F 1 2) (fun _ => HonestOutput F 1 2)
+        none⟩ : Outcome oracleRoles (protocol F 1 2) (fun _ => HonestOutput F 1 2)
           (fun _ => Spec.StatementRound F 2 (Fin.last 2) × ∀ i, Spec.OracleStatement F 2 1 i))) <$>
         drawChallenges 2 (drawOf ambient 2) := by
   rw [badFirstProver, run_verifier_foldRounds]
@@ -68,7 +68,7 @@ theorem run_badFirstProver {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
 /-- The run records both rounds of the bad prover, with the drawn challenges in order. -/
 example {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X]) (stmt : Spec.StatementRound F 2 0)
     (oStmt : ∀ i, Spec.OracleStatement F 2 1 i) (chals : Fin 2 → F) :
-    let tr : Transcript oracleSig (protocol F 1 2) :=
+    let tr : Transcript oracleRoles (protocol F 1 2) :=
       foldTranscript (badFirst D bad) (nextState (badFirst D bad)) 2 (initState stmt oStmt) chals
     Interpreted.message tr = bad ∧ Interpreted.challenge tr = chals 0 ∧
       Interpreted.message (Interpreted.tail tr) =
@@ -89,7 +89,7 @@ example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement 
       (fun chals => (⟨foldTranscript (badFirst D₂ one) (nextState (badFirst D₂ one)) 2
           (initState stmt oStmt) chals,
         finishState (foldState (nextState (badFirst D₂ one)) 2 (initState stmt oStmt) chals),
-        none⟩ : Outcome oracleSig (protocol F 1 2) (fun _ => HonestOutput F 1 2)
+        none⟩ : Outcome oracleRoles (protocol F 1 2) (fun _ => HonestOutput F 1 2)
           (fun _ => Spec.StatementRound F 2 (Fin.last 2) × ∀ i, Spec.OracleStatement F 2 1 i))) <$>
         drawChallenges 2 (drawOf ambient 2) := by
   refine run_badFirstProver ambient _ _ stmt oStmt ?_
@@ -134,7 +134,7 @@ theorem run_honest_one {d : ℕ} (D : Fin d ↪ F) (stmt : Spec.StatementRound F
       (fun chals => (⟨honestTranscript D stmt oStmt chals, honestOutput D stmt oStmt chals,
         some (⟨(honestMessage D 0 (initState stmt oStmt)).val.eval (chals 0),
           Fin.snoc stmt.challenges (chals 0)⟩, oStmt)⟩ :
-          Outcome oracleSig (protocol F 1 1) (fun _ => HonestOutput F 1 1)
+          Outcome oracleRoles (protocol F 1 1) (fun _ => HonestOutput F 1 1)
             (fun _ =>
               Spec.StatementRound F 1 (Fin.last 1) × ∀ i, Spec.OracleStatement F 1 1 i))) <$>
         drawChallenges 1 (drawOf ambient 1) := by
@@ -149,7 +149,7 @@ theorem run_honest_one {d : ℕ} (D : Fin d ↪ F) (stmt : Spec.StatementRound F
 /-! ## Shape independence -/
 
 /-- The verifier view of any two runs differs only in the challenges it records. -/
-example (tr₁ tr₂ : Transcript oracleSig (protocol F 1 2))
+example (tr₁ tr₂ : Transcript oracleRoles (protocol F 1 2))
     (h : transcriptChallenges 2 tr₁ = transcriptChallenges 2 tr₂) :
     viewChallenges (toView (protocol F 1 2) tr₁) =
       viewChallenges (toView (protocol F 1 2) tr₂) := by
@@ -160,7 +160,7 @@ example (tr₁ tr₂ : Transcript oracleSig (protocol F 1 2))
   rw [h₁, h₂, h]
 
 /-- The decoded challenges are those recorded in the view, whatever the messages. -/
-example (tr : Transcript oracleSig (protocol F 1 3)) :
+example (tr : Transcript oracleRoles (protocol F 1 3)) :
     (decodeTranscript 3 tr).challenges = viewChallenges (toView (protocol F 1 3) tr) :=
   (viewChallenges_toView 3 tr).symm
 

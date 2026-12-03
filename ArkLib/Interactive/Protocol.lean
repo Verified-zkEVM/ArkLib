@@ -32,8 +32,9 @@ record a challenge value. The challenge nodes index the queries of the challenge
 * `Protocol`: a plain protocol, built with `Protocol.done`, `Protocol.message` and
   `Protocol.challenge`.
 * `Readable.Transcript`: the transcripts of a plain protocol, defined by recursion on it.
-  `Readable.Transcript.equiv` identifies them with the library's `Transcript plainSig s`.
-* `PlainView s p`: what a plain verifier sees of a run with shape path `p`, namely its transcript.
+  `Readable.Transcript.equiv` identifies them with the library's `Transcript plainRoles protocol`.
+* `PlainView protocol path`: what a plain verifier sees of a run with shape path `path`, namely its
+  transcript.
 * `Node`, `ChallengeNode`: the nodes and the challenge nodes of a protocol tree.
 * `challengeSpec`: the challenge oracle of a protocol, with one query per challenge node.
 * `Node.appendEquiv`, `ChallengeNode.appendEquiv`: the nodes of an appended protocol are those of
@@ -106,31 +107,31 @@ end Protocol
 A transcript of a plain protocol lists its moves in order. The three equations below are `rfl`. -/
 
 /-- The transcript of `done` is empty. -/
-theorem Transcript.done_eq : Transcript plainSig Protocol.done = Unit := rfl
+theorem Transcript.done_eq : Transcript plainRoles Protocol.done = Unit := rfl
 
 /-- A transcript of `message X rest` is a message `x : X` followed by a transcript of `rest x`. -/
 theorem Transcript.message_eq (X : Type) (rest : X → Protocol) :
-    Transcript plainSig (Protocol.message X rest) = ((x : X) × Transcript plainSig (rest x)) :=
+    Transcript plainRoles (Protocol.message X rest) = ((x : X) × Transcript plainRoles (rest x)) :=
   rfl
 
 /-- A transcript of `challenge C rest` is a challenge `c : C` followed by a transcript of
 `rest`. -/
 theorem Transcript.challenge_eq (C : Type) (rest : Protocol) :
-    Transcript plainSig (Protocol.challenge C rest) = ((_ : C) × Transcript plainSig rest) :=
+    Transcript plainRoles (Protocol.challenge C rest) = ((_ : C) × Transcript plainRoles rest) :=
   rfl
 
 /-! ### Readable transcripts
 
-`Readable.Transcript s` writes the transcripts of a plain protocol from scratch, by recursion on
-the protocol. A move of type `X` is stored as a value of `X` itself. The library's
-`Transcript plainSig s` gives the same move PolyFun's type `Move plainSig (.message X)`. Lean
-unfolds that type to `X` only on demand, so a numeral or an `if` on a challenge bit needs a type
-annotation there. `Readable.Transcript.equiv` identifies the two types. -/
+`Readable.Transcript protocol` writes the transcripts of a plain protocol by recursion on the
+protocol. A move of type `X` is stored as a value of `X` itself. The library's
+`Transcript plainRoles protocol` gives the same move PolyFun's type `Move plainRoles (.message X)`.
+Lean unfolds that type to `X` only on demand, so a numeral or an `if` on a challenge bit needs a
+type annotation there. `Readable.Transcript.equiv` identifies the two types. -/
 
 namespace Readable
 
-/-- The transcript of a run of the plain protocol `s`, defined from scratch. This is the
-definition to read first.
+/-- The transcript of a run of the plain protocol `protocol`, defined by recursion on `protocol`.
+`Readable.Transcript.equiv` identifies it with the library's `Transcript plainRoles protocol`.
 
 * At `done` the transcript is empty.
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
@@ -146,33 +147,39 @@ def Transcript : Protocol → Type
 namespace Transcript
 
 /-- The library form of a readable transcript. Both forms list the same moves. -/
-def toTranscript : {s : Protocol} → Transcript s → Interactive.Transcript plainSig s
+def toTranscript : {protocol : Protocol} → Transcript protocol → Interactive.Transcript plainRoles
+    protocol
   | Protocol.done, _ => ⟨⟩
   | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, toTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, toTranscript tr⟩
 
 /-- The readable form of a library transcript. -/
-def ofTranscript : {s : Protocol} → Interactive.Transcript plainSig s → Transcript s
+def ofTranscript : {protocol : Protocol} → Interactive.Transcript plainRoles protocol → Transcript
+    protocol
   | Protocol.done, _ => ⟨⟩
   | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, ofTranscript tr⟩
 
+/-- Converting a readable transcript to the library form and back returns it. -/
 @[simp]
-theorem ofTranscript_toTranscript : {s : Protocol} → (tr : Transcript s) →
+theorem ofTranscript_toTranscript : {protocol : Protocol} → (tr : Transcript protocol) →
     ofTranscript (toTranscript tr) = tr
   | Protocol.done, ⟨⟩ => rfl
   | Protocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (ofTranscript_toTranscript tr)
 
+/-- Converting a library transcript to the readable form and back returns it. -/
 @[simp]
-theorem toTranscript_ofTranscript : {s : Protocol} → (tr : Interactive.Transcript plainSig s) →
+theorem toTranscript_ofTranscript : {protocol : Protocol} → (tr : Interactive.Transcript plainRoles
+    protocol) →
     toTranscript (ofTranscript tr) = tr
   | Protocol.done, ⟨⟩ => rfl
   | Protocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (toTranscript_ofTranscript tr)
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (toTranscript_ofTranscript tr)
 
 /-- The readable transcripts are the library's transcripts. -/
-def equiv {s : Protocol} : Transcript s ≃ Interactive.Transcript plainSig s where
+def equiv {protocol : Protocol} : Transcript protocol ≃ Interactive.Transcript plainRoles
+    protocol where
   toFun := toTranscript
   invFun := ofTranscript
   left_inv := ofTranscript_toTranscript
@@ -180,11 +187,11 @@ def equiv {s : Protocol} : Transcript s ≃ Interactive.Transcript plainSig s wh
 
 /-- The shape path of a readable transcript: the prover's messages, without the challenges. -/
 @[reducible]
-def path {s : Protocol} (tr : Transcript s) : Path s := (toTranscript tr).path
+def path {protocol : Protocol} (tr : Transcript protocol) : Path protocol := (toTranscript tr).path
 
 /-- Converting a library transcript to the readable form keeps its shape path. -/
 @[simp]
-theorem path_ofTranscript {s : Protocol} (tr : Interactive.Transcript plainSig s) :
+theorem path_ofTranscript {protocol : Protocol} (tr : Interactive.Transcript plainRoles protocol) :
     (ofTranscript tr).path = tr.path :=
   congrArg Interactive.Transcript.path (toTranscript_ofTranscript tr)
 
@@ -192,14 +199,14 @@ end Transcript
 
 end Readable
 
-/-- The plain verifier's view of a run with shape path `p`: a transcript of `s` whose shape path is
-`p`. A plain verifier sees every message and every challenge. -/
-def PlainView (s : Protocol) (p : Path s) : Type :=
-  TranscriptAt plainSig s p
+/-- The plain verifier's view of a run with shape path `path`: a transcript of `protocol` whose
+shape path is `path`. A plain verifier sees every message and every challenge. -/
+def PlainView (protocol : Protocol) (path' : Path protocol) : Type :=
+  TranscriptAt plainRoles protocol path'
 
 /-- A transcript as a view at its own shape path. -/
-def toPlainView (s : Protocol) (tr : Transcript plainSig s) :
-    PlainView s tr.path := ⟨tr, rfl⟩
+def toPlainView (protocol' : Protocol) (tr : Transcript plainRoles protocol') :
+    PlainView protocol' tr.path := ⟨tr, rfl⟩
 
 /-- The nodes of a protocol tree. A node is the root or a node of the subtree after one branch of
 the root. Branches are the directions of the polynomial functor, so a challenge has one branch and a
@@ -210,116 +217,145 @@ def Node {P : PFunctor.{uA, u}} : FreeM P PUnit.{u + 1} → Type u
 
 /-- The move at a node. -/
 def Node.position {P : PFunctor.{uA, u}} :
-    (s : FreeM P PUnit.{u + 1}) → Node s → P.A
+    (protocol' : FreeM P PUnit.{u + 1}) → Node protocol' → P.A
   | .pure _, n => n.elim
   | .liftBind a _, .inl _ => a
   | .liftBind _ next, .inr ⟨b, n⟩ => Node.position (next b) n
 
 /-- The challenge nodes of a protocol: the nodes whose move the receiver makes. In a plain or oracle
 protocol the receiver is the sampler that draws the challenges. -/
-abbrev ChallengeNode {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
-    (s : FreeM P PUnit.{u + 1}) := {n : Node s // owner l (n.position s) = .receiver}
+abbrev ChallengeNode {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
+    (protocol' : FreeM P PUnit.{u + 1}) := {n : Node protocol' // owner roles
+      (n.position protocol') = .receiver}
+
+/-- Embed the challenge nodes of the subtree after branch `b` into the full protocol. -/
+def ChallengeNode.child {P : PFunctor.{uA, u}} {roles : PFunctor.Lens P rolePoly.{u}}
+    {a : P.A} {next : P.B a → FreeM P PUnit.{u + 1}} (b : P.B a) :
+    ChallengeNode roles (next b) ↪ ChallengeNode roles (.liftBind a next) where
+  toFun c := ⟨.inr ⟨b, c.val⟩, c.property⟩
+  inj' := by
+    intro c d h
+    apply Subtype.ext
+    exact eq_of_heq (Sigma.mk.inj_iff.mp (Sum.inr.inj (congrArg Subtype.val h))).2
+
+/-- A challenge node in a child subtree differs from the root challenge node. -/
+theorem ChallengeNode.child_ne_root {P : PFunctor.{uA, u}} {roles : PFunctor.Lens P rolePoly.{u}}
+    {a : P.A} {next : P.B a → FreeM P PUnit.{u + 1}}
+    (b : P.B a) (c : ChallengeNode roles (next b)) (h : owner roles a = .receiver) :
+    ChallengeNode.child b c ≠ ⟨.inl ⟨⟩, h⟩ := by
+  intro heq
+  have hnodes := congrArg Subtype.val heq
+  change Sum.inr _ = Sum.inl _ at hnodes
+  exact nomatch hnodes
 
 /-- The challenge oracle of a protocol. It has one query per challenge node, answered with a value
 of that challenge's type. A run draws each challenge by querying this oracle, and the security
 experiment decides how the queries are answered. -/
-def challengeSpec {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
-    (s : FreeM P PUnit.{u + 1}) : OracleSpec (ChallengeNode l s) :=
-  fun n => Move l (n.val.position s)
+def challengeSpec {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
+    (protocol' : FreeM P PUnit.{u + 1}) : OracleSpec (ChallengeNode roles protocol') :=
+  fun n => Move roles (n.val.position protocol')
 
-/-- Send a node of the appended protocol `s₁.append s₂` to the node of the prefix `s₁` it is, or
-else to a prefix path `p` and a node of the suffix `s₂ p`. -/
+/-- Send a node of the appended protocol `protocol₁.append protocol₂` to the node of the prefix
+`protocol₁` it is, or else to a prefix path `path` and a node of the suffix `protocol₂ path`. -/
 def Node.appendSplit {P : PFunctor.{uA, u}} :
-    (s₁ : FreeM P PUnit.{u + 1}) → (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) →
-    Node (s₁.append s₂) → Node s₁ ⊕ (p : Path s₁) × Node (s₂ p)
+    (protocol₁ : FreeM P PUnit.{u + 1}) → (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) →
+    Node (protocol₁.append protocol₂) → Node protocol₁ ⊕ (path' : Path protocol₁) × Node
+      (protocol₂ path')
   | .pure _, _, n => .inr ⟨⟨⟩, n⟩
   | .liftBind _ _, _, .inl u => .inl (.inl u)
-  | .liftBind _ next, s₂, .inr ⟨b, m⟩ =>
-    match Node.appendSplit (next b) (fun p => s₂ ⟨b, p⟩) m with
+  | .liftBind _ next, protocol₂, .inr ⟨b, m⟩ =>
+    match Node.appendSplit (next b) (fun path' => protocol₂ ⟨b, path'⟩) m with
     | .inl m' => .inl (.inr ⟨b, m'⟩)
-    | .inr ⟨p, m'⟩ => .inr ⟨⟨b, p⟩, m'⟩
+    | .inr ⟨path', m'⟩ => .inr ⟨⟨b, path'⟩, m'⟩
 
 /-- The inverse of `Node.appendSplit`: a node of the prefix, or a node of the suffix after a prefix
 path, as a node of the appended protocol. -/
 def Node.appendJoin {P : PFunctor.{uA, u}} :
-    (s₁ : FreeM P PUnit.{u + 1}) → (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) →
-    Node s₁ ⊕ (p : Path s₁) × Node (s₂ p) → Node (s₁.append s₂)
+    (protocol₁ : FreeM P PUnit.{u + 1}) → (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) →
+    Node protocol₁ ⊕ (path : Path protocol₁) × Node (protocol₂ path) → Node (protocol₁.append
+      protocol₂)
   | .pure _, _, .inl n => nomatch n
   | .pure _, _, .inr ⟨⟨⟩, n⟩ => n
   | .liftBind _ _, _, .inl (.inl u) => .inl u
-  | .liftBind _ next, s₂, .inl (.inr ⟨b, m⟩) =>
-    .inr ⟨b, Node.appendJoin (next b) (fun p => s₂ ⟨b, p⟩) (.inl m)⟩
-  | .liftBind _ next, s₂, .inr ⟨⟨b, p⟩, m⟩ =>
-    .inr ⟨b, Node.appendJoin (next b) (fun p => s₂ ⟨b, p⟩) (.inr ⟨p, m⟩)⟩
+  | .liftBind _ next, protocol₂, .inl (.inr ⟨b, m⟩) =>
+    .inr ⟨b, Node.appendJoin (next b) (fun path => protocol₂ ⟨b, path⟩) (.inl m)⟩
+  | .liftBind _ next, protocol₂, .inr ⟨⟨b, path⟩, m⟩ =>
+    .inr ⟨b, Node.appendJoin (next b) (fun path => protocol₂ ⟨b, path⟩) (.inr ⟨path, m⟩)⟩
 
 /-- Joining a split node returns it. -/
 theorem Node.appendJoin_appendSplit {P : PFunctor.{uA, u}} :
-    (s₁ : FreeM P PUnit.{u + 1}) → (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) →
-    (n : Node (s₁.append s₂)) → Node.appendJoin s₁ s₂ (Node.appendSplit s₁ s₂ n) = n
+    (protocol₁ : FreeM P PUnit.{u + 1}) → (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) →
+    (n : Node (protocol₁.append protocol₂)) → Node.appendJoin protocol₁ protocol₂ (Node.appendSplit
+      protocol₁ protocol₂ n) = n
   | .pure _, _, _ => rfl
   | .liftBind _ _, _, .inl _ => rfl
-  | .liftBind _ next, s₂, .inr ⟨b, m⟩ => by
-    have ih := Node.appendJoin_appendSplit (next b) (fun p => s₂ ⟨b, p⟩) m
+  | .liftBind _ next, protocol₂, .inr ⟨b, m⟩ => by
+    have ih := Node.appendJoin_appendSplit (next b) (fun path => protocol₂ ⟨b, path⟩) m
     simp only [Node.appendSplit]
     split <;> rename_i h <;> rw [h] at ih <;> simp only [Node.appendJoin, ih] <;> rfl
 
 /-- Splitting a joined node returns it. -/
 theorem Node.appendSplit_appendJoin {P : PFunctor.{uA, u}} :
-    (s₁ : FreeM P PUnit.{u + 1}) → (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) →
-    (x : Node s₁ ⊕ (p : Path s₁) × Node (s₂ p)) →
-      Node.appendSplit s₁ s₂ (Node.appendJoin s₁ s₂ x) = x
+    (protocol₁ : FreeM P PUnit.{u + 1}) → (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) →
+    (x : Node protocol₁ ⊕ (path' : Path protocol₁) × Node (protocol₂ path')) →
+      Node.appendSplit protocol₁ protocol₂ (Node.appendJoin protocol₁ protocol₂ x) = x
   | .pure _, _, .inl n => nomatch n
   | .pure _, _, .inr ⟨⟨⟩, _⟩ => rfl
   | .liftBind _ _, _, .inl (.inl _) => rfl
-  | .liftBind _ next, s₂, .inl (.inr ⟨b, m⟩) => by
+  | .liftBind _ next, protocol₂, .inl (.inr ⟨b, m⟩) => by
     simp only [Node.appendJoin, Node.appendSplit,
-      Node.appendSplit_appendJoin (next b) (fun p => s₂ ⟨b, p⟩) (.inl m)]
-  | .liftBind _ next, s₂, .inr ⟨⟨b, p⟩, m⟩ => by
+      Node.appendSplit_appendJoin (next b) (fun path' => protocol₂ ⟨b, path'⟩) (.inl m)]
+  | .liftBind _ next, protocol₂, .inr ⟨⟨b, path'⟩, m⟩ => by
     simp only [Node.appendJoin, Node.appendSplit,
-      Node.appendSplit_appendJoin (next b) (fun p => s₂ ⟨b, p⟩) (.inr ⟨p, m⟩)]
+      Node.appendSplit_appendJoin (next b) (fun path' => protocol₂ ⟨b, path'⟩) (.inr ⟨path', m⟩)]
 
-/-- The nodes of an appended protocol are the nodes of the prefix and, for each prefix path `p`, the
-nodes of the suffix `s₂ p`. This holds for any polynomial functor and could move to PolyFun. -/
-def Node.appendEquiv {P : PFunctor.{uA, u}} (s₁ : FreeM P PUnit.{u + 1})
-    (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) :
-    Node (s₁.append s₂) ≃ Node s₁ ⊕ (p : Path s₁) × Node (s₂ p) where
-  toFun := Node.appendSplit s₁ s₂
-  invFun := Node.appendJoin s₁ s₂
-  left_inv := Node.appendJoin_appendSplit s₁ s₂
-  right_inv := Node.appendSplit_appendJoin s₁ s₂
+/-- The nodes of an appended protocol are the nodes of the prefix and, for each prefix path `path`,
+the nodes of the suffix `protocol₂ path`. This holds for any polynomial functor and could move to
+PolyFun. -/
+def Node.appendEquiv {P : PFunctor.{uA, u}} (protocol₁ : FreeM P PUnit.{u + 1})
+    (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) :
+    Node (protocol₁.append protocol₂) ≃ Node protocol₁ ⊕ (path : Path protocol₁) × Node
+      (protocol₂ path) where
+  toFun := Node.appendSplit protocol₁ protocol₂
+  invFun := Node.appendJoin protocol₁ protocol₂
+  left_inv := Node.appendJoin_appendSplit protocol₁ protocol₂
+  right_inv := Node.appendSplit_appendJoin protocol₁ protocol₂
 
 /-- `Node.appendSplit` keeps the move at each node. -/
 theorem Node.position_appendSplit {P : PFunctor.{uA, u}} :
-    (s₁ : FreeM P PUnit.{u + 1}) → (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) →
-    (n : Node (s₁.append s₂)) →
-    Node.position (s₁.append s₂) n = Sum.elim (Node.position s₁)
-      (fun x => Node.position (s₂ x.1) x.2) (Node.appendSplit s₁ s₂ n)
+    (protocol₁ : FreeM P PUnit.{u + 1}) → (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) →
+    (n : Node (protocol₁.append protocol₂)) →
+    Node.position (protocol₁.append protocol₂) n = Sum.elim (Node.position protocol₁)
+      (fun x => Node.position (protocol₂ x.1) x.2) (Node.appendSplit protocol₁ protocol₂ n)
   | .pure _, _, _ => rfl
   | .liftBind _ _, _, .inl _ => rfl
-  | .liftBind _ next, s₂, .inr ⟨b, m⟩ => by
-    have ih := Node.position_appendSplit (next b) (fun p => s₂ ⟨b, p⟩) m
+  | .liftBind _ next, protocol₂, .inr ⟨b, m⟩ => by
+    have ih := Node.position_appendSplit (next b) (fun path => protocol₂ ⟨b, path⟩) m
     simp only [Node.appendSplit]
     split <;> rename_i h <;> rw [h] at ih <;> exact ih
 
 /-- `Node.appendEquiv` keeps the move at each node. -/
-theorem Node.position_appendEquiv {P : PFunctor.{uA, u}} (s₁ : FreeM P PUnit.{u + 1})
-    (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) (n : Node (s₁.append s₂)) :
-    Node.position (s₁.append s₂) n = Sum.elim (Node.position s₁)
-      (fun x => Node.position (s₂ x.1) x.2) (Node.appendEquiv s₁ s₂ n) :=
-  Node.position_appendSplit s₁ s₂ n
+theorem Node.position_appendEquiv {P : PFunctor.{uA, u}} (protocol₁ : FreeM P PUnit.{u + 1})
+    (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) (n : Node (protocol₁.append protocol₂)) :
+    Node.position (protocol₁.append protocol₂) n = Sum.elim (Node.position protocol₁)
+      (fun x => Node.position (protocol₂ x.1) x.2) (Node.appendEquiv protocol₁ protocol₂ n) :=
+  Node.position_appendSplit protocol₁ protocol₂ n
 
 /-- The challenge nodes of an appended protocol are those of the prefix and, for each prefix path
-`p`, those of the suffix `s₂ p`. This holds for any polynomial functor and signature and could move
-to PolyFun. -/
-def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
-    (s₁ : FreeM P PUnit.{u + 1}) (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) :
-    ChallengeNode l (s₁.append s₂) ≃
-      ChallengeNode l s₁ ⊕ (p : Path s₁) × ChallengeNode l (s₂ p) :=
-  (Equiv.subtypeEquiv (q := Sum.elim (fun m : Node s₁ => owner l (m.position s₁) = .receiver)
-      (fun x : (p : Path s₁) × Node (s₂ p) => owner l (x.2.position (s₂ x.1)) = .receiver))
-    (Node.appendEquiv s₁ s₂) fun n => by
+`path`, those of the suffix `protocol₂ path`. This holds for any polynomial functor and role
+assignment and could move to PolyFun. -/
+def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
+    (protocol₁ : FreeM P PUnit.{u + 1}) (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) :
+    ChallengeNode roles (protocol₁.append protocol₂) ≃
+      ChallengeNode roles protocol₁ ⊕ (path' : Path protocol₁) × ChallengeNode roles
+        (protocol₂ path') :=
+  (Equiv.subtypeEquiv (q := Sum.elim (fun m : Node protocol₁ => owner roles (m.position protocol₁)
+    = .receiver)
+      (fun x : (path' : Path protocol₁) × Node (protocol₂ path') => owner roles (x.2.position
+        (protocol₂ x.1)) = .receiver))
+    (Node.appendEquiv protocol₁ protocol₂) fun n => by
       rw [Node.position_appendEquiv]
-      rcases Node.appendEquiv s₁ s₂ n with m | x <;> rfl).trans
+      rcases Node.appendEquiv protocol₁ protocol₂ n with m | x <;> rfl).trans
   (Equiv.subtypeSum.trans (Equiv.sumCongr (Equiv.refl _)
     { toFun := fun x => ⟨x.1.1, x.1.2, x.2⟩
       invFun := fun x => ⟨⟨x.1, x.2.1⟩, x.2.2⟩
@@ -327,9 +363,12 @@ def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePo
       right_inv := fun _ => rfl }))
 
 /-- Two transcripts that differ only in the first challenge have the same shape path. -/
-theorem plain_challenge_shape (C : Type) (s : Protocol)
-    (x y : C) (tr : Transcript plainSig s) :
-    Transcript.path (l := plainSig) (s := (.liftBind (.challenge C) (fun _ => s))) ⟨x, tr⟩ =
-      Transcript.path (l := plainSig) (s := (.liftBind (.challenge C) (fun _ => s))) ⟨y, tr⟩ := rfl
+theorem plain_challenge_shape (C : Type) (protocol : Protocol)
+    (x y : C) (tr : Transcript plainRoles protocol) :
+    Transcript.path (roles := plainRoles) (s := (.liftBind (.challenge C) (fun _ => protocol))) ⟨x,
+      tr⟩ =
+      Transcript.path (roles := plainRoles) (s := (.liftBind (.challenge C) (fun _ => protocol)))
+        ⟨y,
+        tr⟩ := rfl
 
 end Interactive

@@ -91,7 +91,7 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | Probabilistic responders and wired machines | available | reuse `ProbResponder`, oracle strategies, and machine runs |
 | Strict oracle-PPT certificates | available | reuse ranked resources and `HandlerCertificate` |
 | Shared-ROM Merkle extraction | available | adapt the primitive theorem; do not restate its game in ArkLib |
-| Runner-produced resumable execution artifact | available | `OracleRuntime`, `RunResult`, `run`, `resume`, `GeneratedBy` in `VCVio.OracleComp.Runtime`; used by `executeWithRuntime` |
+| Runner-produced resumable execution artifact | available | `StatefulOracle`, `StatefulOracle.RunResult`, `run`, `resume`, `GeneratedBy` in `VCVio.OracleComp.StatefulOracle.Basic`; used by `executeWithRuntime` |
 | Certified query-trace transducer specialization | **missing** | waits on the generic PolyFun transducer |
 | General conditioning/dynamic-programming facade | not needed so far | the interaction-layer state-restoration proofs use the cached `randomOracle`, `IsTotalQueryBound` and its cost-distribution lemmas directly; add a facade only for a client that needs it |
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
@@ -126,7 +126,7 @@ core counterpart or records why it was retired.
 | Provers, passive verifiers and plain execution | `Reduction`, `Execution`, `OracleVerifier` | #1473 |
 | Sequential composition | `Composition` | #1473 |
 | Finite heterogeneous stage chains | `StageChain` | #1477 |
-| Logged execution, queries by move, routing and sent oracle messages | `Oracle/LoggedExecution`, `Oracle/QueriesByMove`, `Oracle/QueriesByMoveLaws`, `Oracle/Routing`, `Oracle/SentOracles` | #1475, #1567 |
+| Logged execution, queries by move, routing and sent oracle messages | `Oracle/LoggedExecution`, `Oracle/QueriesByMove`, `Oracle/QueriesByMoveLemmas`, `Oracle/Routing`, `Oracle/SentOracles` | #1475, #1567 |
 | Weighted cost of routed programs | `Oracle/Cost` | #1476 |
 | Completeness, soundness, round-by-round security and extraction interfaces | `Security/Model`, `Security/Completeness`, `Security/Soundness`, `Security/Extractor`, `Security/KnowledgeSoundness`, `Security/RoundByRound/Prefix`, `Security/RoundByRound/Soundness`, `Security/RoundByRound/KnowledgeSoundness` | #1473 |
 | Composition soundness | `Security/Composition/Soundness` | #1485 |
@@ -229,14 +229,14 @@ memory and effects. The uniform bounds (`Verifier.append_soundness`,
 `OracleVerifier.append_soundness_ae`) are `ε₁ + δ + ε₂`: `ε₁` bounds reaching a good boundary,
 `δ` bounds reaching an inadmissible one, and `ε₂` bounds the resumed run from almost every other
 boundary. The weighted bounds integrate the suffix error over the actual boundary distribution.
-The runtime results transport a bound on the resumed success to a persistent `OracleRuntime`.
+The runtime results transport a bound on the resumed success to a persistent `StatefulOracle`.
 These bounds concern unconditioned successful-output mass; they need neither losslessness nor
 commuting effects.
 
 **Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records the
 prover's ambient queries and every query of the decision, and forgetting both logs gives
 `OracleVerifier.run` exactly. `Oracle/QueriesByMove.lean` records the queries of a run move by
-move, and `Oracle/QueriesByMoveLaws.lean` proves that erasing the entries gives the aggregate logs.
+move, and `Oracle/QueriesByMoveLemmas.lean` proves that erasing the entries gives the aggregate logs.
 `OracleMap.withAmbient_worstCaseCost` in `Oracle/Cost.lean` transfers a weighted cost bound through
 an oracle map with VCVio's `WorstCaseCostBound.simulateQ`. The full-log runner and the cost lemma
 keep some indices in `Type`; ArkLib accepts both restrictions as upstream limits, which the
