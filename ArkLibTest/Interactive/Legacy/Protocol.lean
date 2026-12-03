@@ -35,6 +35,8 @@ example : decode mixed mixedPath 1 = true := rfl
 example : decode mixed mixedPath 2 = false := rfl
 example : decode mixed mixedPath 3 = (7 : Nat) := rfl
 
+example : saltedProtocol Unit mixed = Protocol.message Unit (fun _ => protocol mixed) := rfl
+
 example : (transcriptEquiv mixed).symm (decode mixed mixedPath) = mixedPath := rfl
 
 /-- Challenge values are recorded in the transcript without changing the shape path. -/
