@@ -203,7 +203,7 @@ private def failExtract :
 private abbrev Result := Σ stmt : Unit, Record × Option (input.Witness stmt)
 
 private def game (adv : SRProver emptySpec Unit protocol Payload) : ProbComp Result :=
-  experiment (world.prod (.cached _))
+  (world.prod (.cached _)).experiment
     (srExtractionGame accept (output := output) decode (fun _ _ _ _ => ()) failExtract adv)
 
 private def bad (z : Result) : Prop :=
@@ -221,7 +221,7 @@ private def returnBit : SRExtractor emptySpec Unit protocol (fun _ => Bool) Payl
 
 /-- With payload `false`, extraction returns the challenge from the same completion. -/
 example :
-    experiment (world.prod (.cached _))
+    (world.prod (.cached _)).experiment
         (srExtractionGame accept (output := output) decode (fun _ _ _ bit => bit) returnBit
           (prover false)) =
       (fun b => ⟨(), obs false b, some b⟩) <$> ($ᵗ Bool : ProbComp Bool) := by
