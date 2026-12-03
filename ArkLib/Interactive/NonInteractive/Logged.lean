@@ -58,7 +58,7 @@ private theorem proverLog {κ : Type} {chal : OracleSpec κ} (p : OracleComp (un
     (by intros; apply QueryLog.snd_append)
     (by intros; simp only [QueryLog.publicQueries, QueryLog.snd_append, QueryLog.fst_append])
   rintro (q | q) <;>
-    simp [QueryImpl.proverWithCoins, QueryImpl.restrictLeft_apply, QueryImpl.reassocRight,
+    simp [QueryImpl.proverWithCoins, QueryImpl.restrictLeft_apply,
       withQueryLog_query, QueryLog.publicQueries, QueryLog.fst, QueryLog.snd]
 
 private theorem logged_decision {κ : Type} {chal : OracleSpec κ} (p : OracleComp world α) :

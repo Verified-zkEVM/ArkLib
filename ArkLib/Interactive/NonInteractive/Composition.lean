@@ -67,16 +67,16 @@ private def messages {P : Type} {Out : Transcript plainSig (Protocol.narg P) →
   (fun z => (z.1, z.2.1)) <$> a.nargProgram
 
 private theorem trial_probability {P : Type} {T : P → Type} (V : Verifier ambient S P T)
-    (world : StatefulOracle ambient) (input : PromiseRelation S)
+    (world : StatefulOracle unifSpec ambient) (input : PromiseRelation S)
     (output : PromiseRelation.Family P T)
     {Out : Transcript plainSig (Protocol.narg P) → Type}
     (a : AdaptiveProver ambient S (Protocol.narg P) Out) :
     letI : MeasurableSpace S := ⊤
     letI : MeasurableSpace (Outcome plainSig (Protocol.narg P) Out
       (fun p => T (Protocol.narg.pathEquiv p))) := ⊤
-    𝒟[experiment (world.prod (.fresh _)) (V.adaptiveRun a)]
+    𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun a)]
       {z | badVerdict input output (z.1, z.2.1.1) z.2.2.2} =
-      Pr{let b ← experiment world (trial V input output (messages a))}[b] := by
+      Pr{let b ← world.experiment (trial V input output (messages a))}[b] := by
   let Obs := Outcome plainSig (Protocol.narg P) Out (fun p => T (Protocol.narg.pathEquiv p))
   let : MeasurableSpace S := ⊤
   let : MeasurableSpace Obs := ⊤
@@ -90,7 +90,7 @@ private theorem trial_probability {P : Type} {T : P → Type} (V : Verifier ambi
   refine (prEvent_map _ bad id).symm.trans ?_
   apply congrArg (fun p : ProbComp Prop => Pr{let b ← p}[b])
   rw [LawfulFunctor.id_map, NARG.adaptiveRun_eq,
-    Protocol.narg.experiment_prod world (.fresh _) PUnit.unit rfl, ← experiment_map]
+    Protocol.narg.experiment_prod world (.fresh _) PUnit.unit rfl, ← StatefulOracle.experiment_map]
   apply congrArg
   rw [_root_.map_bind, trial, messages, bind_map_left]
   apply bind_congr
@@ -114,11 +114,11 @@ private theorem messages_ofMessages {P : Type} (a : OracleComp (unifSpec + ambie
   rfl
 
 private theorem soundness_iff_trials {P : Type} {T : P → Type} (V : Verifier ambient S P T)
-    (world : StatefulOracle ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
+    (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
     (input : PromiseRelation S) (output : PromiseRelation.Family P T) (Q : ℕ) (ε : ℝ≥0∞) :
     Verifier.soundness V world counts input output Q ε ↔
       ∀ a, IsQueryBoundP a counts Q →
-        Pr{let b ← experiment world (trial V input output a)}[b] ≤ ε := by
+        Pr{let b ← world.experiment (trial V input output a)}[b] ≤ ε := by
   constructor
   · intro h a ha
     have heq := messages_ofMessages a
@@ -134,18 +134,18 @@ private theorem soundness_iff_trials {P : Type} {T : P → Type} (V : Verifier a
 /-- If every accepted output on an admissible false input is false, every adaptive prover has
 soundness error zero. -/
 theorem Verifier.soundness_of_decide {P : Type} {T : P → Type} (V : Verifier ambient S P T)
-    (world : StatefulOracle ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
+    (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
     (input : PromiseRelation S) (output : PromiseRelation.Family P T) (Q : ℕ)
     (h : ∀ stmt p t, input.admissible stmt → ¬ input.language stmt →
       some t ∈ support (V.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P) ⟨p, ()⟩)).run →
       ¬ (output p).language t) : Verifier.soundness V world counts input output Q 0 := by
   apply (soundness_iff_trials ..).mpr
   intro a _
-  suffices zero : Pr{let b ← experiment world (trial V input output a)}[id b] = 0 from
+  suffices zero : Pr{let b ← world.experiment (trial V input output a)}[id b] = 0 from
     (show prEvent _ = 0 by simpa only [LawfulFunctor.id_map] using zero).le
   apply prEvent_eq_zero_of_forall_mem_support
   intro b hb
-  have hp := support_experiment_subset _ _ hb
+  have hp := StatefulOracle.support_experiment_subset _ _ hb
   rw [trial, mem_support_bind_iff] at hp
   obtain ⟨x, _, hp⟩ := hp
   rw [_root_.support_map] at hp
@@ -184,27 +184,23 @@ private theorem seq_trial_eq (a : OracleComp (unifSpec + ambient) (S × P₁ × 
     simp [badVerdict]
   · rfl
 
-private theorem pr_split {α : Type} (world : StatefulOracle ambient)
+private theorem pr_split {α : Type} (world : StatefulOracle unifSpec ambient)
     (p : OracleComp (unifSpec + ambient) α)
     (f g k : α → OracleComp (unifSpec + ambient) Prop)
-    (h : ∀ x st, (x, st) ∈ support (world.init >>= (world.runStage p).run) →
-      Pr{let b ← (world.runStage (f x)).run' st}[b] ≤
-        Pr{let b ← (world.runStage (g x)).run' st}[b] +
-        Pr{let b ← (world.runStage (k x)).run' st}[b]) :
-    Pr{let b ← experiment world (p >>= f)}[b] ≤
-      Pr{let b ← experiment world (p >>= g)}[b] + Pr{let b ← experiment world (p >>= k)}[b] := by
-  simp only [experiment, experiment_bind, StatefulOracle.runGame_bind]
-  let stage (f : α → OracleComp (unifSpec + ambient) Prop) (x : α × world.State) :=
-    (world.runStage (f x.1)).run' x.2
-  simpa only [LawfulFunctor.id_map] using prEvent_bind_le_add_of_forall_le_of_support
-    (world.init >>= (world.runStage p).run) (stage f) (stage g) (stage k) id id id
-    (fun ⟨x, st⟩ hx => by simpa only [LawfulFunctor.id_map] using h x st hx)
+    (h : ∀ x st, (x, st) ∈ support (world.experimentWithState p) →
+      Pr{let b ← world.withImports.impl.run st (f x)}[b] ≤
+        Pr{let b ← world.withImports.impl.run st (g x)}[b] +
+        Pr{let b ← world.withImports.impl.run st (k x)}[b]) :
+    Pr{let b ← world.experiment (p >>= f)}[b] ≤
+      Pr{let b ← world.experiment (p >>= g)}[b] + Pr{let b ← world.experiment (p >>= k)}[b] :=
+  world.prEvent_experiment_bind_le_add p f g k h
 
-private theorem pr_stage_pure (world : StatefulOracle ambient) (st : world.State) (b : Prop) :
-    (world.runStage (pure b)).run' st = pure b := by
-  simp [StatefulOracle.runStage, StateT.run'_eq]
+private theorem pr_stage_pure (world : StatefulOracle unifSpec ambient) (st : world.State)
+    (b : Prop) :
+    world.withImports.impl.run st (pure b) = pure b :=
+  QueryImpl.Stateful.run_pure _ _ _
 
-private theorem seq_of_fallback (world : StatefulOracle ambient)
+private theorem seq_of_fallback (world : StatefulOracle unifSpec ambient)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (Q B : ℕ) (ε₁ ε₂ : ℝ≥0∞) (fallback : M)
     (h₁ : Verifier.soundness V₁ world counts input (.const middle P₁) Q ε₁)
     (h₂ : Verifier.soundness V₂ world counts middle output (Q + B) ε₂)
@@ -240,39 +236,44 @@ private theorem seq_of_fallback (world : StatefulOracle ambient)
     simp only [trial, runFirst, first, proj, bind_assoc, LawfulMonad.pure_bind,
       map_eq_pure_bind]
   rw [eq₁] at hfirst
-  change Pr{let b ← experiment world ((next <$> runFirst V₁ a) >>= _)}[b] ≤ ε₂ at hsecond
+  change Pr{let b ← world.experiment ((next <$> runFirst V₁ a) >>= _)}[b] ≤ ε₂ at hsecond
   rw [bind_map_left] at hsecond
   rw [seq_trial_eq]
   refine (pr_split world (runFirst V₁ a) _ first second ?_).trans (add_le_add hfirst hsecond)
   rintro ⟨⟨stmt, p, q⟩, v⟩ st hv
   cases v with
   | none =>
-    simp only [suffix, pr_stage_pure, prEvent_pure_prop, ite_false, zero_le]
+    simp only [suffix, QueryImpl.Stateful.run_pure, prEvent_pure_prop, ite_false, zero_le]
   | some m =>
-    rw [mem_support_bind_iff] at hv
+    rw [StatefulOracle.experimentWithState, mem_support_bind_iff] at hv
     obtain ⟨init, _, hv⟩ := hv
-    rw [runFirst, StatefulOracle.runStage_bind, mem_support_bind_iff] at hv
+    rw [runFirst, QueryImpl.Stateful.runState_bind, mem_support_bind_iff] at hv
     obtain ⟨⟨x, before⟩, _, hv⟩ := hv
-    rw [StatefulOracle.runStage_bind, mem_support_bind_iff] at hv
+    change _ ∈ support (world.withImports.impl.runState before (_ >>= _)) at hv
+    rw [QueryImpl.Stateful.runState_bind, mem_support_bind_iff] at hv
     obtain ⟨⟨v, after⟩, hdecision, hv⟩ := hv
     change _ ∈ support (pure ((x, v), after) : ProbComp _) at hv
     rw [mem_support_pure_iff] at hv
     cases hv
-    rw [checkProof, StatefulOracle.runStage_liftComp] at hdecision
+    rw [checkProof] at hdecision
+    change _ ∈ support ((simulateQ (unifSpec.passthrough + world.impl) (liftComp _ _)).run before)
+      at hdecision
+    simp only [QueryImpl.passthrough_add, QueryImpl.simulateQ_add_liftComp_right] at hdecision
     by_cases hf : input.admissible stmt ∧ ¬ input.language stmt
     · by_cases ht : middle.language m
       · have hb₁ : badVerdict input (.const middle P₁) (stmt, p) (some m) :=
           ⟨hf.1, hf.2, m, rfl, ht⟩
         exact (prEvent_le_one _).trans (le_add_of_le_left (by
-          change 1 ≤ prEvent ((world.runStage (pure (badVerdict input (.const middle P₁)
-            (stmt, p) (some m)))).run' st)
+          change 1 ≤ prEvent (world.withImports.impl.run st (pure (badVerdict input
+            (.const middle P₁) (stmt, p) (some m))))
           rw [pr_stage_pure, prEvent_pure_prop]
           simp [hb₁]))
       · have admissible := hadm stmt p m hf.1 before st hdecision
         apply le_add_of_le_right
-        simp only [suffix, second, next, Option.getD_some, StatefulOracle.runStage_map]
+        simp only [suffix, second, next, Option.getD_some, QueryImpl.Stateful.run,
+          simulateQ_map, StateT.run'_map']
         exact prEvent_mono _ _ _ fun _ h => ⟨admissible, ht, h.2.2⟩
-    · simp only [suffix, StatefulOracle.runStage_map]
+    · simp only [suffix, QueryImpl.Stateful.run, simulateQ_map, StateT.run'_map']
       exact (prEvent_eq_zero_of_forall_not _ _ fun _ h => hf ⟨h.1, h.2.1⟩).le.trans zero_le
 
 /-- The soundness errors add when the first output relation and the second input promise are
@@ -280,7 +281,7 @@ compatible. On admissible inputs, every accepted middle statement must satisfy t
 input promise. This condition uses the first decision interpreted from each shared world state.
 The adversary for the second verifier spends at most `Q` queries on the two proofs and at most
 `B` on the first decision. -/
-theorem Verifier.soundness_seq_of_admissible (world : StatefulOracle ambient)
+theorem Verifier.soundness_seq_of_admissible (world : StatefulOracle unifSpec ambient)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (Q B : ℕ) (ε₁ ε₂ : ℝ≥0∞)
     (h₁ : Verifier.soundness V₁ world counts input (.const middle P₁) Q ε₁)
     (h₂ : Verifier.soundness V₂ world counts middle output (Q + B) ε₂)

@@ -112,7 +112,7 @@ private theorem incompatible_promises :
   let : MeasurableSpace obs := ⊤
   let point : Unit × obs := ((), ⟨⟨((), ()), ()⟩, (), some ()⟩)
   let V := NARG.Verifier.seq verifier verifier
-  have run : experiment (world.prod (.fresh _)) (V.adaptiveRun adv) = pure point := by
+  have run : (world.prod (.fresh _)).experiment (V.adaptiveRun adv) = pure point := by
     rw [Interactive.Verifier.adaptiveRun_of_choose_eq_pure V adv () () rfl (SubSpec.identity _)]
     rw [NARG.Verifier.runWithCoins_eq]
     rfl
@@ -156,7 +156,7 @@ example (Q : ℕ) : NARG.Verifier.soundness
 
 private abbrev bitSpec : OracleSpec Unit := fun _ => Bool
 
-private def cachedWorld : StatefulOracle bitSpec := .cached _
+private def cachedWorld : StatefulOracle unifSpec bitSpec := .cached _
 
 private def middle : PromiseRelation Bool where
   Witness _ := Unit

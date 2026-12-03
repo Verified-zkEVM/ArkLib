@@ -101,12 +101,12 @@ private def srAdversary : SRProver worldSpec Unit protocol (fun _ _ => Unit) := 
   return ⟨(), ⟨bit, (), true, ()⟩, ()⟩
 
 run_cmd do
-  let original := (fun obs => obs.verdict) <$> experiment keyedWorld
+  let original := (fun obs => obs.verdict) <$> keyedWorld.experiment
     (srGame reduction.verifier srAdversary)
-  let compiled := (fun z => z.2.2.2) <$> experiment (keyedWorld.prod (.fresh _))
+  let compiled := (fun z => z.2.2.2) <$> (keyedWorld.prod (.fresh _)).experiment
     (reduction.verifier.fiatShamir.adaptiveRun
       (srAdversary.toNARG (Out := fun _ => Unit) (fun _ _ => id)))
-  let roundTrip := (fun obs => obs.verdict) <$> experiment keyedWorld
+  let roundTrip := (fun obs => obs.verdict) <$> keyedWorld.experiment
     (srGame reduction.verifier (srAdversary.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)
   for game in [original, compiled, roundTrip] do
     let law := simulateQ FinRatPMF.finRatImpl game
@@ -153,13 +153,13 @@ private def decoder :
 run_cmd do
   let V := reduction.verifier
   let adv := keyedAdversary.toSR
-  let original := experiment keyedWorld
+  let original := keyedWorld.experiment
     (srExtractionGame V (FiatShamir.srWitness (fun _ => decoder))
       (FiatShamir.srReadOut (fun _ => decoder)) extraction adv)
-  let compiled := experiment (keyedWorld.prod (.fresh _))
+  let compiled := (keyedWorld.prod (.fresh _)).experiment
     (V.fiatShamir.adaptiveExtractionGame (fun _ => decoder.reader)
       compiledExtractor keyedAdversary)
-  let roundTrip := experiment keyedWorld
+  let roundTrip := keyedWorld.experiment
     (srExtractionGame V (output := NARG.Verifier.proofOutput (Path protocol))
       (fun _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
         (adv.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)
