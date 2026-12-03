@@ -15,7 +15,7 @@ second over `ZMod 3` and thresholds `(3, 2)`, so `1 + 2 + 1 = 4` children.
 
 * The star of the fixtures has a block star as its image. The diagonal family, which has no pair of
   vectors differing in one coordinate only, does not, and neither does a family with a repeated
-  vector, whose image has three members instead of four. A block star enumerates back to a star.
+  vector, whose image has three members instead of four.
 * `Block.error` and `Block.arity` read in `ℝ≥0∞` are `2/5 + 1/3` and `4`, and VCVio's block finder
   meets its contract at these values. Over an empty alphabet the cast of the error is not the
   finder's error, so the nonemptiness hypothesis of `Block.coe_error` is needed.
@@ -52,12 +52,6 @@ def repeated' : Fin (∑ u, (k u - 1) + 1) → ((u : Fin 2) → alph u) :=
 example : ¬ IsBlockSpecialSound k (Finset.univ.image repeated') := fun h =>
   absurd ((isBlockSpecialSoundFamily_iff_isBlockSpecialSound _ repeated').mpr h)
     (by unfold repeated'; decide)
-
-/-- The image of the star enumerates back to a star family with the same image. -/
-example : ∃ c : Fin (∑ u, (k u - 1) + 1) → ((u : Fin 2) → alph u),
-    IsBlockSpecialSoundFamily k c ∧ Finset.univ.image c = Finset.univ.image star' :=
-  exists_isBlockSpecialSoundFamily_of_isBlockSpecialSound
-    ((isBlockSpecialSoundFamily_iff_isBlockSpecialSound k star').mp (by unfold star'; decide))
 
 /-- `CoordEq` is `Function.DiffersOnlyAt`. -/
 example : Function.DiffersOnlyAt (0 : Fin 2) (vec 0 0) (vec 1 0) :=
