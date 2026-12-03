@@ -52,6 +52,33 @@ correspondence.
 -/
 @[expose] public section
 
+open OracleComp OracleSpec
+
+/-- A program that makes at most `Q` counted queries has worst-case cost at most `Q * cap`
+when each counted query costs at most `cap` and every other query is free. -/
+theorem OracleComp.IsQueryBoundP.worstCaseCostBound {ι α : Type} {spec : OracleSpec ι}
+    {program : OracleComp spec α} {counts : ι → Prop} [DecidablePred counts]
+    {Q : ℕ} (bounded : IsQueryBoundP program counts Q) {weight : ι → ENNReal} {cap : ENNReal}
+    (hweight : ∀ q, weight q ≤ if counts q then cap else 0) :
+    WorstCaseCostBound program ⟨weight⟩ (Q * cap) := by
+  let scale : ℕ →+o ENNReal :=
+    { toFun := fun n => n * cap
+      map_zero' := by simp
+      map_add' := by
+        intro a b
+        simp [Nat.cast_add, add_mul]
+      monotone' := by
+        intro a b hab
+        exact mul_le_mul_left (Nat.cast_le.mpr hab) cap }
+  have scaled := ((isQueryBoundP_iff_isChargeBound counts program Q).mp bounded).map scale
+  have weighted := scaled.mono_charge (c' := weight) fun q => by
+    change weight q ≤ ((if counts q then 1 else 0 : ℕ) : ENNReal) * cap
+    by_cases h : counts q <;> simpa [h] using hweight q
+  intro path
+  have h := PFunctor.FreeM.Path.charge_le_of_isChargeBound weighted path
+  rw [map_zero, zero_add] at h
+  exact h
+
 namespace Interactive.StateRestoration
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
 
@@ -106,22 +133,9 @@ theorem queryBound_round_cost {Input Salt A : Type} {rounds : List Round}
     (errors : RoundErrors rounds) (program : OracleComp (oracleSpec Input Salt rounds) A)
     (Q : Nat) (bounded : IsTotalQueryBound program Q) :
     WorstCaseCostBound program (⟨keyError errors⟩ :
-      CostModel (oracleSpec Input Salt rounds) ENNReal) (Q * Finset.univ.sup errors) := by
-  induction program using OracleComp.inductionOn generalizing Q with
-  | pure value => simp
-  | query_bind key next ih =>
-      rw [isTotalQueryBound_query_bind_iff] at bounded
-      apply (worstCaseCostBound_query_bind_iff _ _ _ _).mpr
-      intro response result supported
-      have tail := (worstCaseCostBound_iff_support_bound ..).1 (ih _ _ (bounded.2 _)) _ supported
-      calc
-        keyError errors key + Multiplicative.toAdd result.2 ≤
-            Finset.univ.sup errors + (Q - 1 : Nat) * Finset.univ.sup errors :=
-          add_le_add (keyError_le_max errors key) tail
-        _ = Q * Finset.univ.sup errors := by
-          have hQ : Q = (Q - 1) + 1 := by omega
-          conv_rhs => rw [hQ]
-          rw [Nat.cast_add, Nat.cast_one, add_mul, one_mul, add_comm]
+      CostModel (oracleSpec Input Salt rounds) ENNReal) (Q * Finset.univ.sup errors) :=
+  ((isQueryBoundP_true_iff program Q).mpr bounded).worstCaseCostBound
+    (fun key => keyError_le_max errors key)
 
 /-- Routing keys of the remaining rounds preserves a worst-case charge bound. The handler issues
 one query at the charge of the routed key, so VCVio's `WorstCaseCostBound.simulateQ` transfers the

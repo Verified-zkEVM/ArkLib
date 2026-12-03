@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.Implications.RoundByRound
+import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 import ArkLibTest.Interactive.Security
 
 /-!
@@ -247,6 +248,120 @@ example (init : ProbComp Nat) :
     Verifier.soundness_of_rbrSoundness_uniform (world := ⟨_, init, tick⟩) coin_rbrSoundness
       (fun _ => le_rfl) coin_card
 
+/-! ### State restoration for the coin protocol -/
+
+private local instance : DecidableEq (ChallengeNode plainSig SecurityTests.coin) := by
+  rintro ⟨(_ | ⟨_, tail⟩), _⟩ ⟨(_ | ⟨_, other⟩), _⟩
+  · exact isTrue rfl
+  · exact other.elim
+  · exact tail.elim
+  · exact tail.elim
+
+private local instance (c : ChallengeNode plainSig SecurityTests.coin) :
+    SampleableType (challengeSpec plainSig SecurityTests.coin c) :=
+  match c with
+  | ⟨.inl _, _⟩ => inferInstanceAs (SampleableType Bool)
+  | ⟨.inr ⟨_, tail⟩, _⟩ => tail.elim
+
+private theorem coin_draw_eq_uniform :
+    draw = uniformSampleImpl (spec := challengeSpec plainSig SecurityTests.coin) := by
+  apply QueryImpl.ext
+  rintro ⟨(_ | ⟨_, tail⟩), _⟩
+  · rfl
+  · exact tail.elim
+
+private def coinCounts :
+    ℕ ⊕ (Unit ⊕ (Bool × ChallengeNode plainSig SecurityTests.coin)) → Prop
+  | .inr (.inr _) => True
+  | _ => False
+
+private instance : DecidablePred coinCounts
+  | .inl _ | .inr (.inl _) => isFalse id
+  | .inr (.inr _) => isTrue trivial
+
+/-- For the coin protocol, the SR soundness error is at most `(Q + 1) / 2`. -/
+example (init : ProbComp Nat) (Q : ℕ) :
+    coinVerifier.srSoundness (StatefulOracle.mk _ init tick) coinCounts boolRelation anyOutput
+      Q ((Q + 1) * (1 / 2)) := by
+  have hrbr := coin_rbrSoundness
+  rw [coin_draw_eq_uniform] at hrbr
+  simpa only [Nat.cast_add, Nat.cast_one] using
+    Verifier.srSoundness_of_rbrSoundness_uniform (world := ⟨_, init, tick⟩)
+      (counts := coinCounts) (Q := Q) (k := 1) hrbr (fun _ => trivial)
+      (fun _ => le_rfl) coin_card
+
+/-- The coin protocol has SR knowledge error at most `(Q + 1) / 2`. -/
+example (init : ProbComp Nat) (Q : ℕ) :
+    coinVerifier.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
+      boolRelation anyOutput
+      (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Option Nat) (fun _ => Nat) =>
+        obs.verdict)
+      (fun _ _ _ out => out) (fun _ _ _ _ => ()) Q ((Q + 1) * (1 / 2)) := by
+  have hrbr := coin_rbrKnowledgeSoundness
+  rw [coin_draw_eq_uniform] at hrbr
+  simpa only [Nat.cast_add, Nat.cast_one] using
+    Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
+      (V := coinVerifier) (world := ⟨_, init, tick⟩) (input := boolRelation) (output := anyOutput)
+      (counts := coinCounts) (Q := Q) (k := 1) (WitOut := fun _ _ => Unit)
+      (statement := fun obs : SROutcome counter Bool SecurityTests.coin
+        (fun _ _ => Option Nat) (fun _ => Nat) => obs.verdict)
+      (witness := fun _ _ _ out => out) (readOut := fun _ _ _ _ => ())
+      hrbr (fun _ _ w => w) (fun _ _ _ _ _ _ _ => trivial) (fun _ => trivial)
+      (fun _ => le_rfl) coin_card
+
+private def challengeVerdict : Verifier counter SecurityTests.coin Bool (fun _ => Bool) where
+  decide _ _ view := pure view.val.1
+
+private def unitRelation : PromiseRelation Bool where
+  Witness _ := Unit
+  rel _ _ := True
+
+private def challengeOutput (_ : Path SecurityTests.coin) : PromiseRelation Bool := unitRelation
+
+private def challengeRel (_ : Bool) (tr : Transcript plainSig SecurityTests.coin)
+    (verdict : Bool) (_ : Unit) : Prop :=
+  verdict = tr.1
+
+private theorem challengeVerdict_rbrKnowledgeSoundness :
+    challengeVerdict.rbrKnowledgeSoundnessOfNodes tick unitRelation.admissible unitRelation.rel
+      challengeRel (challengeQueryImpl plainSig SecurityTests.coin) (fun _ => 0) := by
+  refine ⟨{
+    Witness := fun _ {_} _ _ => Unit
+    toFun := fun _ {_} _ _ _ => True
+    extractRoot := fun _ _ => ()
+    extractStep := fun _ {_ _} _ _ _ _ => ()
+    extractLeaf := fun _ _ _ _ => ()
+    root := fun _ _ _ _ => trivial
+    send := fun {_ _} _ _ _ _ _ _ _ => trivial
+    leaf := fun _ _ _ _ _ => trivial }, ?_⟩
+  intros
+  simp
+
+/-- The coin verifier that returns its Boolean challenge has zero SR knowledge error.
+The SR output relation permits either Boolean, while the RBR relation requires the verdict to
+equal the challenge in the completed transcript. -/
+example (init : ProbComp Nat) (Q : ℕ) :
+    challengeVerdict.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
+      unitRelation challengeOutput
+      (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Unit) (fun _ => Bool) =>
+        obs.verdict)
+      (fun _ _ _ _ => some ()) (fun _ _ _ _ => ()) Q 0 := by
+  simpa only [mul_zero] using
+    Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
+      (world := ⟨_, init, tick⟩) (counts := coinCounts) (input := unitRelation)
+      (output := challengeOutput) (Out := fun _ _ => Unit)
+      (WitOut := fun _ _ => Unit) (Q := Q) (k := 1)
+      (statement := SROutcome.verdict) (witness := fun _ _ _ _ => some ())
+      (readOut := fun _ _ _ _ => ()) challengeVerdict_rbrKnowledgeSoundness
+      (fun _ _ w => w) (by
+        intro stmt tr t w _ h _
+        obtain ⟨st, verdict, final, hrun, rfl⟩ :=
+          (challengeVerdict.validAcceptance_iff_support tick stmt tr _).mp h
+        change (some verdict, final) ∈ support (pure (some tr.1, st) : ProbComp _) at hrun
+        rw [support_pure, Set.mem_singleton_iff] at hrun
+        exact Option.some.inj (congrArg Prod.fst hrun)) (fun _ => trivial)
+      (fun _ => le_rfl) coin_card
+
 /-! ### A two-challenge protocol
 
 The verifier accepts a true statement, or a zero among two uniform challenges in `Fin 4`. Each
@@ -367,6 +482,82 @@ example (init : ProbComp Nat) :
     twoVerifier.soundness ((StatefulOracle.mk _ init tick).prod (.ofStateless drawTwo))
       boolRelation twoOutput (2 • (1 / 4)) :=
   Verifier.soundness_of_rbrSoundness_uniform two_rbrSoundness (fun _ => le_rfl) two_card
+
+private local instance : DecidableEq (ChallengeNode plainSig twoChallenges) := by
+  rintro ⟨(_ | ⟨_, _ | ⟨_, tail⟩⟩), _⟩ ⟨(_ | ⟨_, _ | ⟨_, other⟩⟩), _⟩
+  · exact isTrue rfl
+  · exact isFalse (by intro h; cases h)
+  · exact other.elim
+  · exact isFalse (by intro h; cases h)
+  · exact isTrue rfl
+  · exact other.elim
+  · exact tail.elim
+  · exact tail.elim
+  · exact tail.elim
+
+private local instance (c : ChallengeNode plainSig twoChallenges) :
+    SampleableType (challengeSpec plainSig twoChallenges c) :=
+  match c with
+  | ⟨.inl _, _⟩ => inferInstanceAs (SampleableType (Fin 4))
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (SampleableType (Fin 4))
+  | ⟨.inr ⟨_, .inr ⟨_, tail⟩⟩, _⟩ => tail.elim
+
+private theorem drawTwo_eq_uniform :
+    drawTwo = challengeQueryImpl plainSig twoChallenges := by
+  apply QueryImpl.ext
+  rintro ⟨(_ | ⟨_, _ | ⟨_, tail⟩⟩), _⟩
+  · rfl
+  · rfl
+  · exact tail.elim
+
+private abbrev TwoSR := unifSpec + (counter + keyedChallengeSpec Bool twoChallenges)
+
+private def secondChallenge : ChallengeNode plainSig twoChallenges :=
+  ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
+
+/-- A prover that queries the second challenge at input `false` and returns its answer
+with the path left for completion. -/
+private def querySecond : SRProver counter Bool twoChallenges (fun _ _ => Fin 4) := do
+  let answer ← liftM (TwoSR.query (.inr (.inr (false, secondChallenge))))
+  return ⟨false, ⟨(), (), ()⟩, answer⟩
+
+private def twoCounts : TwoSR.Domain → Prop
+  | .inr (.inr _) => True
+  | _ => False
+
+private instance : DecidablePred twoCounts
+  | .inl _ | .inr (.inl _) => isFalse id
+  | .inr (.inr _) => isTrue trivial
+
+/-- The prover that queries the second challenge stays within a one-query budget. -/
+private theorem querySecond_budget : IsQueryBoundP querySecond twoCounts 1 := by
+  unfold querySecond
+  rw [isQueryBoundP_query_bind_iff]
+  refine ⟨Or.inr Nat.one_pos, fun u => ?_⟩
+  apply isQueryBoundP_pure
+
+private theorem two_srSoundness (init : ProbComp Nat) :
+    twoVerifier.srSoundness (StatefulOracle.mk _ init tick) twoCounts boolRelation twoOutput
+      1 (3 / 4) := by
+  have hrbr := two_rbrSoundness
+  rw [drawTwo_eq_uniform] at hrbr
+  convert Verifier.srSoundness_of_rbrSoundness_uniform (world := ⟨_, init, tick⟩)
+    (counts := twoCounts) (Q := 1) (k := 2) hrbr (fun _ => trivial)
+    (fun _ => le_rfl) two_card using 1
+  norm_num [div_eq_mul_inv]
+
+/-- When the prover queries the second challenge first, the probability of accepting a
+valid output for an admissible false input is at most `3 / 4`. -/
+example (init : ProbComp Nat) :
+    letI : MeasurableSpace Bool := ⊤
+    letI : MeasurableSpace (SROutcome counter Bool twoChallenges (fun _ _ => Fin 4)
+      (fun _ => Nat)) := ⊤
+    (twoVerifier.srModel (StatefulOracle.mk _ init tick) twoCounts
+        (Out := fun _ _ => Fin 4) 1).outcome
+        ⟨querySecond, querySecond_budget⟩
+        {z | boolRelation.admissible z.1 ∧ ¬ boolRelation.language z.1 ∧
+          ∃ t, z.2.verdict = some t ∧ (twoOutput z.2.path).language t} ≤ 3 / 4 :=
+  two_srSoundness init (fun _ _ => Fin 4) ⟨querySecond, querySecond_budget⟩
 
 -- Disposition S1/S2: the path bound recovers arbitrary finite rank-indexed sums.
 example {P : PFunctor.{1, 0}} {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}

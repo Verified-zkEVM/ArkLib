@@ -277,7 +277,7 @@ section Run
 variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
 
 /-- The node errors along a path through a sender node are those of the subpath. -/
-private theorem sum_challengeNodesOn_sender {a : P.A} {next : P.B a → FreeM P Unit}
+theorem sum_challengeNodesOn_sender {a : P.A} {next : P.B a → FreeM P Unit}
     (h : owner l a = .sender) (ε : ChallengeNode l (.liftBind a next) → ℝ≥0∞) (b : P.B a)
     (path : Path (next b)) :
     ∑ c ∈ challengeNodesOn l (.liftBind a next) ⟨b, path⟩, ε c =
@@ -290,7 +290,7 @@ private theorem sum_challengeNodesOn_sender {a : P.A} {next : P.B a → FreeM P 
 
 /-- The node errors along a path through a receiver node are the node's error plus those of
 the subpath. -/
-private theorem sum_challengeNodesOn_receiver {a : P.A} {next : P.B a → FreeM P Unit}
+theorem sum_challengeNodesOn_receiver {a : P.A} {next : P.B a → FreeM P Unit}
     (h : owner l a = .receiver) (ε : ChallengeNode l (.liftBind a next) → ℝ≥0∞) (b : P.B a)
     (path : Path (next b)) :
     ∑ c ∈ challengeNodesOn l (.liftBind a next) ⟨b, path⟩, ε c =

@@ -134,7 +134,7 @@ theorem complete_of_mem_support_logged_prover {Out : S → Path s → Type}
       (log.mem_of_lookup?_eq_some key answer h)
   have replay := QueryCache.simulateQ_toPartialImpl_mono extendsLog
     (complete z.1.1.1 z.1.1.2.1) covered
-  rw [StatefulOracle.runStage_complete world,
+  rw [StatefulOracle.runStage_complete world (.cached _),
     QueryImpl.run_simulateQ_withCaching_eq_pure_of_toPartialImpl uniformSampleImpl _ replay,
     LawfulApplicative.map_pure]
 
@@ -160,7 +160,7 @@ theorem complete_of_challengeEntries_mem_log {Out : S → Path s → Type}
   change tr.path = path at hpath
   subst path
   dsimp only at covered ⊢
-  rw [StatefulOracle.runStage_complete world,
+  rw [StatefulOracle.runStage_complete world (.cached _),
     complete_cached stmt tr finalState.2
       (fun e he =>
         StatefulOracle.cache_eq_some_of_mem_challengeLog world prover state hz (covered e he))]
