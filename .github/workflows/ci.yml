@@ -489,13 +489,17 @@ jobs:
             ${{ runner.os }}-arklib-docs-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-
             ${{ runner.os }}-arklib-docs-
 
-      # The HTML completion markers live in `doc-data/` next to the module markers. The cache action
-      # matches a listed directory as a whole, so `!` exclusions inside it have no effect. Delete
-      # the markers instead, so the HTML pass always runs and renders into the empty `doc/`.
-      - name: Drop cached HTML completion markers
+      # `doc-data/` holds the module markers, but also outputs of steps that write into the uncached
+      # `doc/`: the HTML completion markers, and `references.json` from the bibliography pass,
+      # which also writes `doc/references.bib`. The cache action matches a listed directory as a
+      # whole, so `!` exclusions inside it have no effect. Delete those outputs instead, so the
+      # steps rerun and fill the empty `doc/`. The bibliography pass takes seconds, and its trace
+      # is the hash of `references.json`, so rerunning it leaves the module docs up to date.
+      - name: Drop cached outputs of HTML steps
         run: |
           rm -f docbuild/.lake/build/doc-data/*.docs_built* \
-                docbuild/.lake/build/doc-data/*.docsHeader_built*
+                docbuild/.lake/build/doc-data/*.docsHeader_built* \
+                docbuild/.lake/build/doc-data/references.json
 
       # Reuse the existing project build for API documentation. `ArkLibBlueprint` is not a default
       # target, so its pages are built separately; the abstract declaration links need them. Both
@@ -512,9 +516,9 @@ jobs:
           mkdir -p ../home_page/docs
           cp -a .lake/build/doc/. ../home_page/docs/
 
-      # The previous step deletes doc-gen4's HTML completion markers by file name. If a doc-gen4
-      # bump renames them, a cached marker could make a run that changes no module skip the HTML
-      # pass and publish an incomplete site. Fail here instead.
+      # "Drop cached outputs of HTML steps" deletes those outputs by file name. If a doc-gen4 bump
+      # renames them, a cached output could make a run that changes no module skip an HTML step and
+      # publish an incomplete site. Fail here instead.
       - name: Check generated API documentation
         run: |
           missing=0

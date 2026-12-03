@@ -16,8 +16,8 @@ name = "Arklib"
 path = ".."
 
 # Bump with `lean-toolchain`. CI caches doc-gen4's build output by path (`API_DOCS_CACHE_PATHS` in
-# `.github/workflows/ci.yml`) and deletes its HTML completion markers by name. When bumping, check
-# those paths and names against this doc-gen4 version's lakefile and against the paths that
+# `.github/workflows/ci.yml`) and deletes by name the cached outputs of steps that write HTML. When
+# bumping, check those paths and names against this doc-gen4 version's lakefile and the paths that
 # leanprover-community/docgen-action caches in `src/index.js`.
 [[require]]
 scope = "leanprover"
