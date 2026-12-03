@@ -5,8 +5,8 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
+public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Whir.Spec.Data
-public import ArkLib.OracleReduction.LiftContext.Lens
 
 @[expose]
 public section Public

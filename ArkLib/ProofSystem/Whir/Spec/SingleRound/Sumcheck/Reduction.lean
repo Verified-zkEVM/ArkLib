@@ -5,16 +5,7 @@ Authors: Dom Henderson, František Silváši, Julian Sutherland
 -/
 module
 
-public import ArkLib.Data.CodingTheory.ReedSolomon.Constrained
-public import ArkLib.ProofSystem.Fri.Spec.SingleRound
-public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
-public import ArkLib.ProofSystem.Sumcheck.Spec.General
-public import ArkLib.ProofSystem.Whir.Spec.Data
-public import ArkLib.ProofSystem.Whir.Spec.Lenses.OracleContext
-public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.Utils
 public import ArkLib.ProofSystem.Whir.Spec.SingleRound.Sumcheck.LiftContextOutput
-
-public import Mathlib.Tactic
 
 @[expose]
 public section
