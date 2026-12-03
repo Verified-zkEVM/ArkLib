@@ -223,9 +223,11 @@ theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s 
     (honestProver : ∀ stmt, input.Witness stmt → Prover oracleSig (unifSpec + ambient) s Out)
     (ε : ℝ≥0∞) :
     completeness input output J
-      (fun stmt w => 𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 (honestProver stmt w))]) ε ↔
+      (fun stmt w => 𝒟[oracle.experiment
+        (V.runWithCoins stmt.1 stmt.2 (honestProver stmt w))]) ε ↔
     completeness input output J
-      (fun stmt w => 𝒟[oracle.experiment (V'.runWithCoins stmt.1 stmt.2 (honestProver stmt w))]) ε := by
+      (fun stmt w => 𝒟[oracle.experiment
+        (V'.runWithCoins stmt.1 stmt.2 (honestProver stmt w))]) ε := by
   simp only [h.runWithCoins_eq]
 
 /-- Agreeing verifiers have the same valid-acceptance predicate. -/
