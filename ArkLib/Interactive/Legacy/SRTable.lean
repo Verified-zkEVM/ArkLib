@@ -25,7 +25,7 @@ open OracleComp OracleSpec MeasureTheory
 variable {ι κ α : Type} {spec : OracleSpec ι} {legacy : OracleSpec κ}
 
 /-- An empty ambient world with a pure initial state and uniform draws as imports. -/
-def srEmptyWorld : StatefulOracle unifSpec []ₒ :=
+def srEmptyWorld : StatefulOracle unifSpec emptySpec.{0, 0} :=
   .empty
 
 /-- Read a legacy table at the corresponding key and decode the answer. -/
