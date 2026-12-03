@@ -356,9 +356,6 @@ them. The alias namespace then goes too. Two docs also name the alias:
 [sumcheck.md](sumcheck.md) line 597 and
 [`docs/wiki/interaction-naming.md`](../../wiki/interaction-naming.md) line 198.
 
-The docstring of `ArkLib/ProofSystem/Sumcheck/Impl/Basic.lean`, lines 20–21, names
-`Sumcheck.Interaction.Computable` and `ComputableCompleteness` and needs new targets.
-
 ### Blueprint
 
 - `blueprint/lean_decls` has 18 old-layer entries: lines 138–153 (16
