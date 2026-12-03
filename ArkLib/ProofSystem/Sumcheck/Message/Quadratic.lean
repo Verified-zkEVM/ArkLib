@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.Sumcheck.Message.Basic
+public import CompPoly.Data.MvPolynomial.Notation
 public import Mathlib.Tactic.ComputeDegree
 public import Mathlib.Tactic.Ring
 
@@ -16,13 +16,13 @@ Here a quadratic is a polynomial of degree at most 2.
 
 Its message is its value at zero and its coefficient of `X ^ 2`.
 
-The running claim determines the linear coefficient.
+Decoding requires the running claim to recover the linear coefficient.
+The Interactive core's claim-free `(M, eval)` carrier evaluates messages without that claim.
+This module keeps the algebra for a future claim-dependent carrier.
 
 Decoding is a bijection onto the quadratics whose Boolean sum is the claim.
 
 ## Scope
-
-Decoding enforces the Boolean sum, so acceptance is unconditional.
 
 No division or restriction on the characteristic is needed.
 
@@ -47,19 +47,15 @@ noncomputable def quadratic (c : R) (m : R × R) : R⦃≤ 2⦄[X] :=
       apply Polynomial.natDegree_le_iff_degree_le.mp
       compute_degree⟩
 
-/-- Evaluate the compressed message directly in the ring; decoding enforces acceptance. -/
-def quadraticOps : MessageOps R (R × R) where
-  evaluate c m r := m.1 + (c - 2 * m.1 - m.2) * r + m.2 * r ^ 2
-  accept _ _ := true
-
-/-- The decoded quadratic has Boolean sum equal to the running claim. -/
-noncomputable def quadraticModel [DecidableEq R] [Nontrivial R] :
-    MessageModel ({0, 1} : Finset R) (quadraticOps (R := R)) 2 where
-  interpret := quadratic
-  evaluate_eq _ _ _ := by simp [quadraticOps, quadratic]
-  accept_iff c m := by simp [quadraticOps, quadratic]; ring
+/-- Evaluate a compressed message directly in the ring using the running claim. -/
+def quadraticEval (c : R) (m : R × R) (r : R) : R :=
+  m.1 + (c - 2 * m.1 - m.2) * r + m.2 * r ^ 2
 
 variable (c : R) (m : R × R)
+
+/-- Direct evaluation agrees with evaluation of the decoded polynomial. -/
+theorem eval_quadratic (r : R) : (quadratic c m).val.eval r = quadraticEval c m r := by
+  simp [quadratic, quadraticEval]
 
 /-- The decoded quadratic takes the first message entry at zero. -/
 @[simp] theorem eval_zero_quadratic : (quadratic c m).val.eval 0 = m.1 := by
