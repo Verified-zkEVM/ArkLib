@@ -26,7 +26,7 @@ local instance : MeasurableSpace Obs := ⊤
 local instance (q : ChallengeNode plainSig zero) : SampleableType (challengeSpec plainSig zero q) :=
   q.val.elim
 
-private def world : StatefulOracle empty :=
+private def world : StatefulOracle unifSpec empty :=
   .ofStateless ⟨fun q => q.elim⟩
 
 private def verifier : Verifier empty zero Unit (fun _ => Unit) where
@@ -61,7 +61,7 @@ private theorem valid_observed : decoder.judgement.valid observed :=
   ⟨(), rfl, false, rfl, rfl⟩
 
 private theorem extract_adaptive :
-    experiment oracle (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
+    oracle.experiment (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
       (AdaptiveProver.ofProver tagged)) = pure ⟨(), observed, none⟩ :=
   rfl
 
@@ -70,39 +70,40 @@ private def bad : Set (Σ stmt, Obs × Option (input.Witness stmt)) :=
     ∀ w ∈ z.2.2, ¬ input.rel z.1 w}
 
 private theorem adaptive_bad_mass :
-    𝒟[experiment oracle
+    𝒟[oracle.experiment
       (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
         (AdaptiveProver.ofProver tagged))]
       bad = 1 := by
   rw [extract_adaptive, evalDist_pure]
   exact Measure.dirac_apply_of_mem ⟨trivial, valid_observed, by simp⟩
 
-/-- The exact witness validated by the judgement reaches the extractor, which returns `none`. -/
+/-- The fixed extractor fails zero-error adaptive knowledge soundness on the valid payload. -/
 example :
     ¬ verifier.adaptiveKnowledgeSoundnessWith world id input output (fun _ => decoder)
       extractor 0 := by
   intro h
   have hbad := (h (AdaptiveProver.ofProver tagged)).2.2
-  change 𝒟[experiment oracle
+  change 𝒟[oracle.experiment
     (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
         (AdaptiveProver.ofProver tagged))]
     bad ≤ 0 at hbad
   simp only [adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
 
-/-- The tagged classical predicate counts the same failed extraction. -/
+/-- The fixed extractor also fails zero-error classical knowledge soundness on the valid
+payload of the tagged prover. -/
 example :
     ¬ verifier.classicalKnowledgeSoundnessWith oracle input output decoder extractor 0 := by
   intro h
   have hbad := (h tagged).2.2
-  change (𝒟[experiment oracle
+  change (𝒟[oracle.experiment
     (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map (Sigma.mk tagged.1)
     bad ≤ 0 at hbad
   have law := verifier.adaptiveStraightLineOn_ofProver_experiment world (fun _ => decoder.reader)
     extractor tagged (SubSpec.identity empty)
-  change 𝒟[experiment oracle
+  change 𝒟[oracle.experiment
     (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
         (AdaptiveProver.ofProver tagged))] =
-    (𝒟[experiment oracle
+    (𝒟[oracle.experiment
       (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map
       (Sigma.mk tagged.1) at law
   simp only [← law, adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad

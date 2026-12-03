@@ -283,7 +283,7 @@ forces the input into `relIn`. Holds for any coordinate-wise structure `D`.
 The extractor is **witnessing-agnostic** — it never consults its leaf witnessing — which is the
 shape of a *closing* factor of a chain. -/
 theorem oracleVerifier_coordinateWiseSpecialSoundWith
-    (D : CWSSStructure (!p[] : ProtocolSpec 0)) :
+    (D : BlockCWSSStructure (!p[] : ProtocolSpec 0)) :
     (oracleVerifier oSpec Statement OStatement).coordinateWiseSpecialSoundWith init impl D
       relIn
       (oracleRelOut P relIn)

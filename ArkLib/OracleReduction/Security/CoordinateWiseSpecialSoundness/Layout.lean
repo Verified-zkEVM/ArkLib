@@ -5,8 +5,9 @@ Authors: aryaethn, Quang Dao
 -/
 module
 
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Basic
+public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Combinatorics
 public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
 public import Mathlib.Data.NNRat.Defs
 
 /-!

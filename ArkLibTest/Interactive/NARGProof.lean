@@ -16,7 +16,7 @@ open scoped ENNReal
 private def input : PromiseRelation Unit :=
   .ofRel (fun (_ _ : Unit) => False)
 
-private def world : StatefulOracle emptySpec := .ofStateless ⟨fun q => nomatch q⟩
+private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
 private def verifier : NARG.Verifier emptySpec Unit Unit (fun _ => Unit) where
   decide _ _ _ := pure ()
@@ -36,7 +36,7 @@ private abbrev Obs := Outcome plainSig (Protocol.narg Unit) (fun _ => Unit) (fun
 private def accepted : Unit × Obs := ((), ⟨⟨(), ()⟩, (), some ()⟩)
 
 private theorem adaptive_run :
-    experiment (world.prod (.fresh _)) (verifier.adaptiveRun adversary) = pure accepted := by
+    (world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary) = pure accepted := by
   rw [Interactive.Verifier.adaptiveRun_of_choose_eq_pure verifier adversary () () rfl
     (SubSpec.identity _)]
   unfold adversary
@@ -47,7 +47,7 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
   rintro ⟨E, hE⟩
   have h := hE 0
   unfold NARG.Verifier.proofKnowledgeSoundnessWith NARG.Verifier.knowledgeSoundnessWith
-    Interactive.Verifier.adaptiveKnowledgeSoundnessWith Interactive.knowledgeSoundnessWith at h
+    Interactive.Verifier.adaptiveKnowledgeSoundnessWith AdversaryModel.knowledgeSoundnessWith at h
   obtain ⟨hmarginal, -, hbad⟩ := h bounded
   let _ : MeasurableSpace Unit := ⊤
   let _ : MeasurableSpace Obs := ⊤
@@ -56,11 +56,11 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
     MeasurableSet.singleton _
   have hm := congrArg (fun m : Measure (Unit × Obs) => m {accepted}) hmarginal
   rw [Measure.map_apply ExtractionInterface.measurable_observation hsingle] at hm
-  have hone : 𝒟[experiment (world.prod (.fresh _)) (verifier.adaptiveRun adversary)]
+  have hone : 𝒟[(world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary)]
       ({accepted} : Set (Unit × Obs)) = 1 := by
     rw [adaptive_run, evalDist_pure, Measure.dirac_apply' _ hsingle]
     simp
-  change _ = 𝒟[experiment (world.prod (.fresh _)) (verifier.adaptiveRun adversary)]
+  change _ = 𝒟[(world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary)]
     ({accepted} : Set (Unit × Obs)) at hm
   rw [hone] at hm
   have hle : (1 : ℝ≥0∞) ≤ 0 := calc
@@ -112,7 +112,7 @@ private theorem incompatible_promises :
   let : MeasurableSpace obs := ⊤
   let point : Unit × obs := ((), ⟨⟨((), ()), ()⟩, (), some ()⟩)
   let V := NARG.Verifier.seq verifier verifier
-  have run : experiment (world.prod (.fresh _)) (V.adaptiveRun adv) = pure point := by
+  have run : (world.prod (.fresh _)).experiment (V.adaptiveRun adv) = pure point := by
     rw [Interactive.Verifier.adaptiveRun_of_choose_eq_pure V adv () () rfl (SubSpec.identity _)]
     rw [NARG.Verifier.runWithCoins_eq]
     rfl
@@ -156,7 +156,7 @@ example (Q : ℕ) : NARG.Verifier.soundness
 
 private abbrev bitSpec : OracleSpec Unit := fun _ => Bool
 
-private def cachedWorld : StatefulOracle bitSpec := .cached _
+private def cachedWorld : StatefulOracle unifSpec bitSpec := .cached _
 
 private def middle : PromiseRelation Bool where
   Witness _ := Unit
@@ -184,7 +184,7 @@ example : some true ∈ support readTwiceDecision := by
   rw [mem_support_bind_iff]
   exact ⟨true, by simp, by simp⟩
 
-/-- Starting from any cache, the second read returns the first answer. -/
+/-- From any initial cache, the two reads agree and the resulting middle statement is admissible. -/
 private theorem readTwice_compatible (m : Bool) (st st' : bitSpec.QueryCache)
     (h : (some m, st') ∈ support ((simulateQ cachedWorld.impl readTwiceDecision).run st)) :
     middle.admissible m := by

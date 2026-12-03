@@ -27,9 +27,9 @@ or rejects, has no output oracles, and whose prover outputs nothing (`OracleProo
 
 ## Implementation notes
 
-`OracleProof` specifies the syntax of an IOP. The soundness notion specifies the adversary
-class. As with `Proof`, soundness against all classical provers gives a proof, and soundness
-under a query budget gives an argument. Fiat–Shamir turns public-coin proofs into arguments.
+`OracleProof` specifies the prover and verifier of an IOP. The soundness game determines
+which provers it quantifies over. A query-bounded game gives an argument guarantee at the
+specified budget.
 
 ## Main definitions
 
@@ -102,8 +102,8 @@ def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {s : OracleProtoco
 
 namespace Readable
 
-/-- An oracle reduction, built from the readable oracle prover and oracle verifier. This is the
-definition to read first.
+/-- An oracle reduction, built from the readable oracle prover and oracle verifier.
+`OracleReduction.equiv` identifies it with the library's `Interactive.OracleReduction`.
 
 On an input statement, the input oracle data and a witness, `prover` plays the protocol and
 outputs `Out tr` after the readable full transcript `tr`. `verifier` decides at the end of the
