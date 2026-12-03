@@ -7,7 +7,8 @@ Authors: Quang Dao
 import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 import VCVio.OracleComp.FinRatPMF
 
-/-! Execution tests for a two-round protocol whose last message echoes the public challenge. -/
+/-! Execution tests for a protocol in which the prover's second message echoes the challenge
+when its first world query returns `false`. -/
 
 namespace Interactive.Tests.FiatShamir
 
@@ -33,7 +34,7 @@ private instance (q : ChallengeNode plainSig protocol) :
 private abbrev worldSpec : OracleSpec Unit := fun _ => Bool
 
 -- The prover sees false on its first query. The verifier sees true on its next query.
-private def world : StatefulOracle worldSpec where
+private def world : StatefulOracle unifSpec worldSpec where
   State := Bool
   init := pure false
   impl := ⟨fun _ => fun seen => pure (seen, true)⟩
@@ -49,15 +50,15 @@ private def reduction : Proof worldSpec protocol Unit (fun _ => Unit) where
 
 run_cmd do
   let verdicts := (fun obs => obs.2.2) <$>
-    experiment (world.prod (.fresh _)) (reduction.runOutcome () ())
+    (world.prod (.fresh _)).experiment (reduction.runOutcome () ())
   unless (simulateQ FinRatPMF.finRatImpl verdicts).prob (some ()) == 1 do
     throwError "the source verifier should accept every honest transcript"
 
 private def keyedWorld := world.prod (.cached (keyedChallengeSpec Unit protocol))
 
--- Check both private-coin branches and the verdict after the verifier replays the challenge.
+-- Both first messages occur with probability one half, and the verifier accepts both.
 run_cmd do
-  let outcomes := experiment (keyedWorld.prod (.fresh _)) (reduction.fiatShamir.runOutcome () ())
+  let outcomes := (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ())
   let observed := (fun obs => ((show Bool from obs.1.1.1), obs.2.2)) <$> outcomes
   let law := simulateQ FinRatPMF.finRatImpl observed
   unless law.prob (false, some ()) == 1 / 2 && law.prob (true, some ()) == 1 / 2 do
@@ -67,18 +68,18 @@ private def rejecting : Proof worldSpec protocol Unit (fun _ => Unit) :=
   { reduction with verifier := ⟨fun _ _ _ => failure⟩ }
 
 run_cmd do
-  let verdicts := (fun obs => obs.2.2) <$> experiment (keyedWorld.prod (.cached _))
+  let verdicts := (fun obs => obs.2.2) <$> (keyedWorld.prod (.cached _)).experiment
     (rejecting.fiatShamir.runOutcome () ())
   unless (simulateQ FinRatPMF.finRatImpl verdicts).prob none == 1 do
     throwError "the compiler should retain rejection as an outcome"
 
 example :
-    experiment (keyedWorld.prod (.cached _)) (reduction.fiatShamir.runOutcome () ()) =
-      experiment (keyedWorld.prod (.fresh _)) (reduction.fiatShamir.runOutcome () ()) :=
+    (keyedWorld.prod (.cached _)).experiment (reduction.fiatShamir.runOutcome () ()) =
+      (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ()) :=
   Protocol.narg.experiment_cached_eq_fresh (ProofType := Path protocol) keyedWorld
     (reduction.fiatShamir.runOutcome () ())
 
--- The chooser, the proof and the final payload each use one public query.
+-- The adversary makes one public query in each of statement choice, proof and payload generation.
 private abbrev publicBit : OracleComp (unifSpec + worldSpec) Bool :=
   liftM ((unifSpec + worldSpec).query (.inr ()))
 

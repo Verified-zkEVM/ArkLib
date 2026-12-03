@@ -12,6 +12,7 @@ public import VCVio.EvalDist.DiscreteTVDist
 # Statistical honest-verifier zero knowledge
 
 The honest experiment returns the path and public transcript before the verifier decides.
+The verifier's decision can also depend on the world state left by the prover.
 The simulator samples a view from the input statement alone.
 -/
 
@@ -25,10 +26,8 @@ open scoped ENNReal ProbabilityTheory
 /-- The shape path and public transcript of an interaction on a fixed statement. -/
 abbrev HonestVerifierView (s : Protocol) := (p : Path s) × PlainView s p
 
-/-- An unrestricted simulator samples a view from the statement alone. The statistical-distance
-condition of [CO25, §7.1, Definition 7.3] and [ChiesaYogev2024, Definitions 13.1.6–13.1.7] uses
-one simulator for all related inputs. The papers also require probabilistic polynomial time,
-which needs a separate efficiency proof. -/
+/-- A simulator samples an honest-verifier view from the input statement alone. Its type
+places no running-time bound on the probabilistic computation. -/
 abbrev HonestVerifierSimulator (S : Type) (s : Protocol) := S → ProbComp (HonestVerifierView s)
 
 namespace Reduction
@@ -45,10 +44,9 @@ def viewProgram (stmt : S) (wit : W stmt) :
     Interaction.TwoParty.Lens.run s ((R.prover stmt wit).simulate QueryImpl.proverWithCoins)
       (sampler plainSig s QueryImpl.challengeWithCoins)
 
-/-- Running the decision after the view gives the path and verdict of the full run. This equality
-of programs holds before interpretation. The decision sees the world state left by the prover,
-including its terminal computation. A bound on the transcript marginal alone gives no verdict
-bound for a decision that reads the shared world. -/
+/-- Running the verifier's decision after `viewProgram` is the same oracle program as running
+the full reduction and keeping its path and verdict. Both execute the prover's terminal
+computation before running the decision in the resulting world state. -/
 theorem viewProgram_bind_decide (stmt : S) (wit : W stmt) :
     (do
       let ⟨p, view⟩ ← R.viewProgram stmt wit
@@ -58,35 +56,28 @@ theorem viewProgram_bind_decide (stmt : S) (wit : W stmt) :
   simp only [viewProgram, runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
     bind_map_left, _root_.map_bind, LawfulApplicative.map_pure]
 
-variable [∀ c, SampleableType (challengeSpec plainSig s c)] (world : StatefulOracle ambient)
+variable [∀ c, SampleableType (challengeSpec plainSig s c)]
+  (world : StatefulOracle unifSpec ambient)
 
-/-- The honest verifier's view in [CO25, Definition 7.2]. Fresh challenges and private prover
-coins are uniform. The prover's terminal computation takes effect, and the experiment returns
-only the transcript marginal, before the verifier decides. See `viewProgram_bind_decide` for the
-program equality that preserves correlation with the world. -/
+/-- Sample the honest verifier's path and public transcript before its decision, as in
+[CO25, Definition 7.2]. The experiment initializes `world`, draws fresh uniform challenges and
+private coins, and executes the prover's terminal computation before returning the view. -/
 def honestVerifierView (stmt : S) (wit : W stmt) : ProbComp (HonestVerifierView s) :=
-  experiment (world.prod (.fresh _)) (R.viewProgram stmt wit)
+  (world.prod (.fresh _)).experiment (R.viewProgram stmt wit)
 
-/-- Statistical honest-verifier zero knowledge with a supplied simulator
-for the distance condition of [CO25, §7.1, Definition 7.3] and
-[ChiesaYogev2024, Definitions 13.1.6–13.1.7]. The simulator is unrestricted. The papers require
-one probabilistic polynomial-time simulator. Applying their notion needs a separate efficiency
-proof. Downstream theorems should take an explicit simulator and its `hvzkWith` guarantee.
-
-Each statement starts with a freshly initialized world. For provers with shared oracle access
-the bound is per statement.
-A joint bound conditional on an earlier observer's history requires a separate definition. -/
+/-- For each related statement `stmt` and witness `w`, the total variation distance between
+the honest verifier's view and `simulator stmt` is at most `error stmt`. Each honest experiment
+starts with a freshly initialized world. The distance condition of [CO25, §7.1, Definition 7.3]
+and [ChiesaYogev2024, Definitions 13.1.6–13.1.7] applies here to an unrestricted simulator. -/
 def hvzkWith (input : PromiseRelation S) (witness : ∀ stmt, input.Witness stmt → W stmt)
     (simulator : HonestVerifierSimulator S s) (error : S → ℝ≥0∞) : Prop :=
   ∀ stmt w, input.rel stmt w →
     ENNReal.ofReal (discreteTVDist (R.honestVerifierView world stmt (witness stmt w))
       (simulator stmt)) ≤ error stmt
 
-/-- A reduction is statistically honest-verifier zero knowledge if a simulator achieves the
-stated error on every related input. This is the distance condition of [CO25, §7.1] and
-[ChiesaYogev2024, Definitions 13.1.6–13.1.7] with an unrestricted simulator. To recover the
-papers' notion, prove that one such simulator runs in probabilistic polynomial time. Downstream
-theorems should take the simulator and its `hvzkWith` guarantee explicitly. -/
+/-- Statistical honest-verifier zero knowledge means one unrestricted simulator achieves
+the stated error on every related statement and witness. The simulator receives only the
+statement. -/
 def hvzk (input : PromiseRelation S) (witness : ∀ stmt, input.Witness stmt → W stmt)
     (error : S → ℝ≥0∞) : Prop :=
   ∃ simulator, R.hvzkWith world input witness simulator error
@@ -99,8 +90,8 @@ theorem hvzkWith_mono {simulator : HonestVerifierSimulator S s} {ε δ : S → �
     R.hvzkWith world input witness simulator δ :=
   fun stmt w hw => (h stmt w hw).trans (hle stmt)
 
-/-- If all related witnesses give the same view law, classical choice supplies a perfect
-simulator. The simulator uses `fallback` outside the language. -/
+/-- If each statement has the same view law for all of its related witnesses, there exists a
+simulator with zero error. The simulator may use `fallback` for statements outside the language. -/
 theorem hvzk_of_witness_independent (fallback : HonestVerifierSimulator S s)
     (h : ∀ stmt u v, input.rel stmt u → input.rel stmt v →
       R.honestVerifierView world stmt (witness stmt u) =ᵈ
@@ -116,8 +107,8 @@ theorem hvzk_of_witness_independent (fallback : HonestVerifierSimulator S s)
     ENNReal.ofReal_zero]
     using (le_refl (0 : ℝ≥0∞))
 
-/-- If each true statement has a unique related witness, every reduction admits a classical
-simulator with zero error. -/
+/-- If each statement has at most one related witness, the reduction admits a simulator with
+zero error. -/
 theorem hvzk_of_uniqueWitness (fallback : HonestVerifierSimulator S s)
     (h : ∀ stmt u v, input.rel stmt u → input.rel stmt v → u = v) :
     R.hvzk world input witness (fun _ => 0) := by
@@ -125,8 +116,8 @@ theorem hvzk_of_uniqueWitness (fallback : HonestVerifierSimulator S s)
   intro stmt u v hu hv
   rw [h stmt u v hu hv]
 
-/-- The supremum of the stated errors over related statements of size at most `n`, or zero if
-there are no such statements. The supremum is noncomputable. -/
+/-- The supremum of `error stmt` over statements in `input.language` with size at most `n`,
+equal to zero when there are no such statements. The supremum is noncomputable. -/
 noncomputable def honestVerifierErrorEnvelope (input : PromiseRelation S) (size : S → ℕ)
     (error : S → ℝ≥0∞) (n : ℕ) : ℝ≥0∞ :=
   ⨆ (stmt : S) (_ : input.language stmt) (_ : size stmt ≤ n), error stmt

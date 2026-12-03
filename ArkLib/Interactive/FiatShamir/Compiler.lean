@@ -30,8 +30,8 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol}
   {W : S → Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
 
-/-- Run the source prover, using statement-keyed challenges and the original coin and world
-slots. -/
+/-- Run the source prover with challenges keyed by the input statement and preceding prover
+messages. Route the prover's private coins and world queries to their original oracles. -/
 def FiatShamir.runProver (stmt : S) (p : Prover plainSig (unifSpec + ambient) s Out) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec S s))
       ((tr : Transcript plainSig s) × Out tr × Unit) :=
@@ -43,8 +43,8 @@ abbrev FiatShamir.ProverOutput {s : Protocol} (Out : Transcript plainSig s → T
     (path : Path (Protocol.narg (Path s))) :=
   (view : PlainView s (Protocol.narg.pathEquiv path)) × Out view.1
 
-/-- Complete the proof's path for this statement and run the source decision. Rejection from the
-source decision gives rejection of the proof. -/
+/-- Reconstruct the interactive transcript from the proof path and statement-keyed challenges.
+Return the source verifier's verdict on that transcript. -/
 def Verifier.fiatShamir (V : Verifier ambient s S T) :
     NARG.Verifier (ambient + keyedChallengeSpec S s) S (Path s) T where
   decide stmt proof _ := OptionT.mk do
@@ -101,45 +101,46 @@ variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
 /-- At every support point of the compiled prover's local run, completion returns the prover's
 transcript view. It preserves the world state and challenge cache. -/
 theorem FiatShamir.complete_eq_of_mem_support_runProver
-    (world : StatefulOracle ambient) (stmt : S)
+    (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (state : world.State × (keyedChallengeSpec S s).QueryCache)
     {z : ((tr : Transcript plainSig s) × Out tr × Unit) ×
       (world.State × (keyedChallengeSpec S s).QueryCache)}
-    (hz : z ∈ support (((world.prod (.cached _)).runStage (FiatShamir.runProver stmt p)).run
-      state)) :
-    ((world.prod (.cached _)).runStage
+    (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
+      (FiatShamir.runProver stmt p)).run state)) :
+    (simulateQ (world.prod (.cached _)).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete stmt z.1.1.path))).run z.2 =
       pure (toPlainView s z.1.1, z.2) :=
-  world.runStage_complete_of_mem_support_keyed_run stmt p state hz
+  StatefulOracle.runStage_complete_of_mem_support_keyed_run world stmt p state hz
 
 private theorem runStage_fiatShamir_replay (V : Verifier ambient s S T)
-    (world : StatefulOracle ambient) (stmt : S)
+    (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (state : world.State × (keyedChallengeSpec S s).QueryCache) :
-    ((world.prod (.cached _)).runStage (do
+    (simulateQ (world.prod (.cached _)).withImports.impl (do
       let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt p
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt tr.path)
       let verdict ← simulateQ QueryImpl.verifierWithCoins (V.decide stmt tr.path view).run
       pure (FiatShamir.ofOutcome ⟨tr, out, verdict⟩))).run state =
-    ((world.prod (.cached _)).runStage
+    (simulateQ (world.prod (.cached _)).withImports.impl
       (FiatShamir.ofOutcome <$> keyRunByStatement stmt (V.runWithCoins stmt p))).run state := by
   have agreement := V.runStage_complete_then_decide world stmt p state
     (fun tr out _ verdict => FiatShamir.ofOutcome ⟨tr, out, verdict⟩) (SubSpec.identity ambient)
   erw [V.liftWorld_self] at agreement
   exact agreement
 
-/-- The compiled honest experiment has the law of the source cached experiment, with the source
-outcome packaged as a one-message outcome. The keyed oracle starts with an empty cache. -/
+/-- The compiled honest experiment with an empty statement-keyed cache has the same law as the
+source experiment with an empty challenge cache after encoding its outcome with
+`FiatShamir.ofOutcome`. -/
 theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient s S W T Out)
-    (world : StatefulOracle ambient) (stmt : S) (wit : W stmt) :
-    experiment ((world.prod (.cached (keyedChallengeSpec S s))).prod (.fresh _))
+    (world : StatefulOracle unifSpec ambient) (stmt : S) (wit : W stmt) :
+    ((world.prod (.cached (keyedChallengeSpec S s))).prod (.fresh _)).experiment
       (R.fiatShamir.runOutcome stmt wit) =
-      FiatShamir.ofOutcome <$> experiment (world.prod (.cached _)) (R.runOutcome stmt wit) := by
+      FiatShamir.ofOutcome <$> (world.prod (.cached _)).experiment (R.runOutcome stmt wit) := by
   let p := R.prover stmt wit
   let keyed := world.prod (.cached (keyedChallengeSpec S s))
   calc
-    _ = experiment keyed (do
+    _ = keyed.experiment (do
         let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt p
         let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt tr.path)
         let verdict ← simulateQ QueryImpl.verifierWithCoins
@@ -147,7 +148,7 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient s S W T Ou
         pure (FiatShamir.ofOutcome ⟨tr, out, verdict⟩)) := by
       rw [Reduction.runOutcome, NARG.Verifier.runWithCoins_eq,
         Protocol.narg.experiment_prod keyed (.fresh _) PUnit.unit rfl]
-      apply congrArg (experiment keyed)
+      apply congrArg keyed.experiment
       simp only [Reduction.fiatShamir, bind_assoc]
       apply bind_congr
       rintro ⟨tr, out, ⟨⟩⟩
@@ -156,9 +157,9 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient s S W T Ou
       erw [LawfulMonad.pure_bind, liftComp_fiatShamir_decide, bind_assoc]
       rfl
     _ = FiatShamir.ofOutcome <$>
-        experiment keyed (keyRunByStatement stmt (R.runOutcome stmt wit)) := by
-      rw [← experiment_map]
-      unfold experiment StatefulOracle.runGame
+        keyed.experiment (keyRunByStatement stmt (R.runOutcome stmt wit)) := by
+      rw [← StatefulOracle.experiment_map]
+      unfold StatefulOracle.experiment StatefulOracle.runGame
       apply bind_congr
       intro state
       simp only [StateT.run'_eq]
@@ -172,15 +173,15 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient s S W T Ou
 /-- The compiled honest experiment with an empty keyed cache has the law of the source
 experiment with fresh challenges, after packaging the outcome. -/
 theorem Reduction.experiment_fiatShamir (R : Reduction ambient s S W T Out)
-    (world : StatefulOracle ambient) (stmt : S) (wit : W stmt) :
-    experiment ((world.prod (.cached (keyedChallengeSpec S s))).prod (.fresh _))
+    (world : StatefulOracle unifSpec ambient) (stmt : S) (wit : W stmt) :
+    ((world.prod (.cached (keyedChallengeSpec S s))).prod (.fresh _)).experiment
       (R.fiatShamir.runOutcome stmt wit) =
-      FiatShamir.ofOutcome <$> experiment (world.prod (.fresh _)) (R.runOutcome stmt wit) := by
+      FiatShamir.ofOutcome <$> (world.prod (.fresh _)).experiment (R.runOutcome stmt wit) := by
   rw [R.experiment_fiatShamir_cached world stmt wit]
   have fresh := Verifier.freshChallengeQueries_runWithCoins (ambient := ambient)
     R.verifier stmt (R.prover stmt wit) (SubSpec.identity ambient)
   exact congrArg (fun run : ProbComp (Outcome plainSig s Out T) => FiatShamir.ofOutcome <$> run)
-    (world.experiment_cached_eq_fresh (R.runOutcome stmt wit) fresh)
+    (StatefulOracle.experiment_cached_eq_fresh world (R.runOutcome stmt wit) fresh)
 
 end Cached
 
