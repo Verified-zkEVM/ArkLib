@@ -46,7 +46,7 @@ private theorem valid_iff (stmt : Bool) :
     · intro h; cases h
   · exact iff_of_true ⟨(), rfl, (), rfl, trivial⟩ rfl
 
-private def world : StatefulOracle emptySpec := .ofStateless ⟨fun q => nomatch q⟩
+private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
 private def failExtract : Extractor.StraightLine emptySpec protocol input.Witness (fun _ => Unit) :=
   fun _ _ _ _ _ => failure
@@ -59,7 +59,7 @@ example : ¬ NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True)
   let _ : MeasurableSpace Bool := ⊤
   let _ : MeasurableSpace (Outcome plainSig protocol (fun _ => Unit) (fun _ => Unit)) := ⊤
   let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  let game := experiment (world.prod (.fresh _))
+  let game := (world.prod (.fresh _)).experiment
     (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) failExtract (adversary true))
   change 𝒟[game] {z | input.admissible z.1 ∧ (decoder z.1).judgement.valid z.2.1 ∧
     ∀ w ∈ z.2.2, ¬ input.rel z.1 w} ≤ 0 at bound
@@ -74,7 +74,7 @@ private def extract : Extractor.StraightLine emptySpec protocol input.Witness (f
 /-- Both statements give the same proof, payload and accepting verdict. The extraction game
 returns a witness exactly when the chooser supplies the true statement. -/
 example (stmt : Bool) :
-    experiment (world.prod (.fresh _))
+    (world.prod (.fresh _)).experiment
       (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) extract (adversary stmt)) =
       pure ⟨stmt, observed, if stmt then some () else none⟩ := by
   cases stmt <;> rfl
@@ -119,19 +119,19 @@ example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fu
     exact MeasurableSet.of_discrete (s := Sigma.mk stmt ⁻¹' s)⟩
   let oracle := world.prod (.fresh (challengeSpec plainSig protocol))
   let program := verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).reader) extract adv
-  change (𝒟[experiment oracle program]).map ExtractionInterface.observation =
-      𝒟[experiment oracle (verifier.adaptiveRun adv)] ∧
+  change (𝒟[oracle.experiment program]).map ExtractionInterface.observation =
+      𝒟[oracle.experiment (verifier.adaptiveRun adv)] ∧
     (0 : ENNReal) ≤ 0 ∧
-    𝒟[experiment oracle program] {z | input.admissible z.1 ∧ (decoder z.1).judgement.valid z.2.1 ∧
+    𝒟[oracle.experiment program] {z | input.admissible z.1 ∧ (decoder z.1).judgement.valid z.2.1 ∧
       ∀ wit ∈ z.2.2, ¬ input.rel z.1 wit} ≤ 0
   refine ⟨?_, le_rfl, ?_⟩
-  · rw [← evalDist_map _ ExtractionInterface.measurable_observation, ← experiment_map,
+  · rw [← evalDist_map _ ExtractionInterface.measurable_observation, ← StatefulOracle.experiment_map,
       observation_adaptiveExtractionGame]
   · apply le_of_eq
-    refine evalDist.apply_eq_zero_of_disjoint_support (experiment oracle program)
+    refine evalDist.apply_eq_zero_of_disjoint_support (oracle.experiment program)
       MeasurableSet.of_discrete ?_
     intro z hz
-    have hprogram := support_experiment_subset oracle program hz
+    have hprogram := oracle.support_experiment_subset program hz
     unfold program Verifier.adaptiveExtractionGame at hprogram
     obtain ⟨⟨⟨stmt, state⟩, log⟩, -, htagged⟩ := mem_support_bind_peel _ _ hprogram
     obtain ⟨result, hresult, rfl⟩ := mem_support_map_peel (Sigma.mk stmt) _ htagged

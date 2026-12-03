@@ -54,12 +54,12 @@ instance Protocol.narg.sampleableChallenge {ProofType : Type}
 /-- Adding an unused challenge oracle with a deterministic initial state preserves the experiment
 of a program that queries only the private coins and the world oracle. -/
 theorem Protocol.narg.experiment_prod {ι ProofType α : Type} {worldSpec : OracleSpec ι}
-    (world : StatefulOracle worldSpec)
-    (challenges : StatefulOracle (challengeSpec plainSig (Protocol.narg ProofType)))
+    (world : StatefulOracle unifSpec worldSpec)
+    (challenges : StatefulOracle unifSpec (challengeSpec plainSig (Protocol.narg ProofType)))
     (initial : challenges.State) (hinit : challenges.init = pure initial)
     (program : OracleComp (unifSpec + worldSpec) α) :
-    experiment (world.prod challenges) (simulateQ QueryImpl.proverWithCoins program) =
-      experiment world program := by
+    (world.prod challenges).experiment (simulateQ QueryImpl.proverWithCoins program) =
+      world.experiment program := by
   have initProd : (world.prod challenges).init = (do
       let state ← world.init
       pure (state, initial)) := by
@@ -67,11 +67,10 @@ theorem Protocol.narg.experiment_prod {ι ProofType α : Type} {worldSpec : Orac
     rw [hinit]
     simp only [LawfulMonad.pure_bind]
     rfl
-  unfold experiment StatefulOracle.runGame
+  unfold StatefulOracle.experiment StatefulOracle.runGame
   rw [initProd, bind_assoc]
   refine bind_congr fun state => ?_
   erw [LawfulMonad.pure_bind]
-  unfold StatefulOracle.runStage
   rw [← QueryImpl.simulateQ_compose]
   refine run'_simulateQ_eq_of_query_map_eq (m := ProbComp)
     (σ₁ := world.State × challenges.State) (σ₂ := world.State) _ _ Prod.fst ?_
@@ -90,9 +89,9 @@ theorem Protocol.narg.experiment_prod {ι ProofType α : Type} {worldSpec : Orac
 /-- The cached and fresh modes agree on every program in the one-message protocol's interface.
 Programs in this interface have no challenge keys to query. -/
 theorem Protocol.narg.experiment_cached_eq_fresh
-    {ι ProofType α : Type} {worldSpec : OracleSpec ι} (world : StatefulOracle worldSpec)
+    {ι ProofType α : Type} {worldSpec : OracleSpec ι} (world : StatefulOracle unifSpec worldSpec)
     (program : OracleComp (unifSpec + (worldSpec + challengeSpec plainSig (narg ProofType))) α) :
-    experiment (world.prod (.cached _)) program = experiment (world.prod (.fresh _)) program := by
+    (world.prod (.cached _)).experiment program = (world.prod (.fresh _)).experiment program := by
   let erase : QueryImpl (unifSpec + (worldSpec + challengeSpec plainSig (narg ProofType)))
       (OracleComp (unifSpec + worldSpec)) :=
     ⟨fun
@@ -167,10 +166,10 @@ theorem Verifier.runWithCoins_eq (V : Verifier worldSpec StmtIn ProofType StmtOu
 
 /-- A one-message run has the same law with cached and fresh challenge oracles. -/
 theorem Verifier.experiment_cached_eq_fresh (V : Verifier worldSpec StmtIn ProofType StmtOut)
-    (world : StatefulOracle worldSpec) (stmt : StmtIn)
+    (world : StatefulOracle unifSpec worldSpec) (stmt : StmtIn)
     (p : Prover plainSig (unifSpec + worldSpec) (Protocol.narg ProofType) Out) :
-    experiment (world.prod (.cached _)) (V.runWithCoins stmt p) =
-      experiment (world.prod (.fresh _)) (V.runWithCoins stmt p) :=
+    (world.prod (.cached _)).experiment (V.runWithCoins stmt p) =
+      (world.prod (.fresh _)).experiment (V.runWithCoins stmt p) :=
   Protocol.narg.experiment_cached_eq_fresh world _
 
 end NARG

@@ -65,7 +65,7 @@ abbrev BoundedProver (worldSpec : OracleSpec ι) (StmtIn ProofType : Type)
 namespace Verifier
 
 variable {StmtOut : ProofType → Type}
-  (V : NARG.Verifier worldSpec StmtIn ProofType StmtOut) (world : StatefulOracle worldSpec)
+  (V : NARG.Verifier worldSpec StmtIn ProofType StmtOut) (world : StatefulOracle unifSpec worldSpec)
   (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
   (input : PromiseRelation StmtIn) (output : PromiseRelation.Family ProofType StmtOut)
   (queryBound : ℕ)
@@ -79,7 +79,7 @@ def soundness (ε : ℝ≥0∞) : Prop :=
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace (Outcome plainSig (Protocol.narg ProofType) Out
       (fun path => StmtOut (Protocol.narg.pathEquiv path))) := ⊤
-    Interactive.soundness
+    AdversaryModel.soundness
       (V.adaptiveModelOn world (fun adv : BoundedProver worldSpec StmtIn ProofType
         Out counts queryBound => adv.val))
       input outputAtPath (fun obs => obs.1.path) (fun obs => obs.2.2) ε
@@ -123,7 +123,7 @@ valid input witness is at most `ε`. The decoder supplies the canonical unit wit
 accepting verdict. -/
 def proofKnowledgeSoundnessWith
     (V : NARG.Verifier worldSpec StmtIn ProofType (fun _ => Unit))
-    (world : StatefulOracle worldSpec) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
+    (world : StatefulOracle unifSpec worldSpec) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
     (input : PromiseRelation StmtIn) (queryBound : ℕ)
     (E : Extractor.StraightLine worldSpec (Protocol.narg ProofType) input.Witness (fun _ => Unit))
     (ε : ℝ≥0∞) : Prop :=
@@ -134,7 +134,7 @@ def proofKnowledgeSoundnessWith
 adversary query budget. The existential imposes no computational resource bound on the extractor. -/
 def proofKnowledgeSoundness
     (V : NARG.Verifier worldSpec StmtIn ProofType (fun _ => Unit))
-    (world : StatefulOracle worldSpec) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
+    (world : StatefulOracle unifSpec worldSpec) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
     (input : PromiseRelation StmtIn) (error : ℕ → ℝ≥0∞) : Prop :=
   ∃ E, ∀ queryBound, proofKnowledgeSoundnessWith V world counts input queryBound E
     (error queryBound)

@@ -267,9 +267,10 @@ theorem knowledgeSoundness_adaptiveStraightLineOn_ofProver_iff [DiscreteMeasurab
   let classical := classicalStraightLine input.Witness V (world.prod (.fresh _)) D
     embedding lawful injective
   let Ext := Extractor.StraightLine worldSpec s input.Witness Wout
-  change (∃ E : ULift Ext, AdversaryModel.knowledgeSoundnessWith _ input output (fun _ => D.judgement)
-      adaptive E ε) ↔
-    (∃ E : Ext, AdversaryModel.knowledgeSoundnessWith _ input output (fun _ => D.judgement) classical E ε)
+  change (∃ E : ULift Ext,
+      AdversaryModel.knowledgeSoundnessWith _ input output (fun _ => D.judgement) adaptive E ε) ↔
+    (∃ E : Ext,
+      AdversaryModel.knowledgeSoundnessWith _ input output (fun _ => D.judgement) classical E ε)
   rw [ULift.exists]
   apply exists_congr
   intro E

@@ -57,7 +57,7 @@ theorem Reduction.fiatShamir_completeness
     {T : Path s → Type} {Out : Transcript plainSig s → Type}
     [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
     [∀ q, SampleableType (challengeSpec plainSig s q)]
-    (R : Reduction ambient s S W T Out) (world : StatefulOracle ambient)
+    (R : Reduction ambient s S W T Out) (world : StatefulOracle unifSpec ambient)
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {readStatement : ∀ tr, Out tr → T tr.path}
     {readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
