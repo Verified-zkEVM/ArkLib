@@ -50,7 +50,8 @@ private theorem snd_inr_eq {ι : Type} {spec : OracleSpec ι}
     · exact q.elim
     · exact congrArg (⟨.inr q, a⟩ :: ·) ih
 
-/-- Read a reduction extractor with an empty ambient interface as an IP extractor. -/
+/-- Run an empty-world reduction extractor as an IP extractor, using the unit output witness,
+the challenge log and an empty verifier log. -/
 @[no_expose] def plainSRExtractor
     (E : _root_.Extractor.StateRestoration []ₒ S W Unit pSpec (Salt := Salt)) :
     IP.SRExtractor S W pSpec (Salt := Salt) :=
@@ -78,7 +79,8 @@ variable {Out : S → Path (saltedProtocol Salt pSpec) → Type}
   [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
   [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
 
-/-- Transfer a fixed legacy reduction extractor for a Boolean verifier and unit output witness. -/
+/-- A fixed legacy reduction extractor for a Boolean verifier with unit output witness gives
+a keyed extractor with the same query budget and error under uniform challenge sampling. -/
 theorem srKnowledgeSoundnessWith_of_legacyPlain
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : HasUniformTableLaw init)

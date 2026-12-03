@@ -46,7 +46,7 @@ private theorem lookup_of_mem_nodup {κ : Type} {spec : OracleSpec κ} [Decidabl
     · have different : a.1 ≠ e.1 := fun h => fresh (h ▸ List.mem_map_of_mem he)
       simpa [different] using ih rest he
 
-/-- Reading the completion entries in the compiled verifier log returns the original view. -/
+/-- Completing a path from the verifier log reconstructed for a view returns that same view. -/
 theorem FiatShamir.completeFromLog_verifierLog [DecidableEq S]
     [DecidableEq (ChallengeNode plainSig s)] (stmt : S) {path : Path s}
     (view : PlainView s path) (decision : QueryLog ambient) :
@@ -110,18 +110,17 @@ theorem FiatShamir.withQueryLog_complete (stmt : S) (path : Path s) :
   intro q
   rw [keyByStatement, withQueryLog_query, map_eq_pure_bind]
 
-/-- Run a general NARG extractor on the reconstructed verifier log. The SR prover log includes
-all queries made while choosing the statement. -/
+/-- Turn a Fiat–Shamir extractor into an SR extractor by reconstructing the compiled verifier's
+log from the completed view and the SR decision log. Pass the SR prover log unchanged. -/
 def Extractor.StraightLine.toSR
     (E : Extractor.StraightLine World (Protocol.narg (Path s)) Win Wout) :
     SRExtractor ambient S s Win (fun _ path => Wout ⟨path, ()⟩) where
   extract stmt path view out proverLog decision :=
     E stmt ⟨path, ()⟩ out proverLog (FiatShamir.verifierLog stmt view decision)
 
-/-- Run a general SR extractor on the view recorded during completion. The adaptive extraction
-game prepends the chooser's public queries to the message and output queries in `proverLog`.
-This translation fails if the verifier log lacks a completion entry, even for a deterministic
-SR extractor. -/
+/-- Turn an SR extractor into a Fiat–Shamir extractor by reconstructing the view from the
+completion entries in the verifier log. Pass the prover log and the world portion of the verifier
+log to the SR extractor. Extraction fails when a completion entry is missing. -/
 def SRExtractor.toNARG [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
     (E : SRExtractor ambient S s Win (fun _ path => Wout ⟨path, ()⟩)) :
     Extractor.StraightLine World (Protocol.narg (Path s)) Win Wout :=
@@ -130,8 +129,8 @@ def SRExtractor.toNARG [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
     | none => failure
     | some view => E.extract stmt path view out proverLog verifyLog.fst
 
-/-- The deterministic extractor of [CO25, Definition 3.14] uses just the statement, path and
-prover log in either game. It makes no queries and needs no completion log. -/
+/-- Build a deterministic Fiat–Shamir extractor from a function of the statement, proof path
+and prover log. The extractor makes no queries ([CO25, Definition 3.14]). -/
 def FiatShamir.deterministicExtractor
     (f : (stmt : S) → Path s → QueryLog World → Option (Win stmt)) :
     Extractor.StraightLine World (Protocol.narg (Path s)) Win Wout :=
@@ -142,7 +141,7 @@ theorem FiatShamir.toSR_deterministicExtractor
     (f : (stmt : S) → Path s → QueryLog World → Option (Win stmt)) :
     (deterministicExtractor (Wout := Wout) f).toSR = SRExtractor.ofDeterministic f := rfl
 
-/-- A general SR extractor receives the same view, logs and witness after a round trip. -/
+/-- Translating an SR extractor to Fiat–Shamir and back gives the original SR extractor. -/
 theorem SRExtractor.toSR_toNARG [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
     (E : SRExtractor ambient S s Win (fun _ path => Wout ⟨path, ()⟩)) :
     E.toNARG.toSR = E := by

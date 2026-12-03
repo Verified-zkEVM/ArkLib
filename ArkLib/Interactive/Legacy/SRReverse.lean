@@ -50,11 +50,11 @@ private theorem srExtraction_verdict_marginal {s : Protocol}
     (E : SRExtractor []ₒ S s (fun _ => W) (fun _ _ => Unit))
     (adv : SRProver []ₒ S s (fun _ _ => Unit)) :
     let world := srEmptyWorld.prod (StatefulOracle.cached (keyedChallengeSpec S s))
-    (fun z => (z.1, z.2.1.verdict)) <$> experiment world
+    (fun z => (z.1, z.2.1.verdict)) <$> world.experiment
         (srExtractionGame V
           (output := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ _ => some ())
           (fun _ _ _ => id) E adv) =ᵈ
-      (fun obs => (obs.stmt, obs.verdict)) <$> experiment world (srGame V adv) := by
+      (fun obs => (obs.stmt, obs.verdict)) <$> world.experiment (srGame V adv) := by
   exact srExtractionGame_marginal V _ (output := (legacyRel IP.acceptRelation).const _)
     (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) E adv (fun stmt obs => (stmt, obs.verdict))
 

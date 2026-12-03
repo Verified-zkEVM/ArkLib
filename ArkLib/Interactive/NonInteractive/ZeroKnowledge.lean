@@ -13,9 +13,9 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 /-!
 # Adaptive zero knowledge for non-interactive reductions
 
-Both stages of the distinguisher share a world and a query budget. The honest prover sends a
-proof. The simulator uses the same interface and supplies a proof and a program. The simulated
-game installs that program before the second stage starts.
+Both stages of the distinguisher share a world and a budget for selected queries. The real game
+uses the honest prover to produce the proof. The simulated game runs the simulator on the chosen
+statement and attempts to install its program before the second stage starts.
 
 [CO25, Definition 7.4] compares the output laws in total variation. At fixed public parameters,
 one simulator must meet the stated error bound at every query budget. The paper's polynomial-time
@@ -45,8 +45,8 @@ structure ZKDistinguisher (worldSpec : OracleSpec ι) (input : PromiseRelation S
 
 variable {input : PromiseRelation StmtIn}
 
-/-- One budget covers the combined queries of both stages for every possible proof. The chooser
-must also fit the budget when the proof type is empty. -/
+/-- The chooser fits the budget for queries selected by `counts`. For each possible proof,
+the chooser and second stage together also fit that budget. -/
 def ZKDistinguisher.HasQueryBound (adv : ZKDistinguisher worldSpec input ProofType Output)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (queryBound : ℕ) : Prop :=
   IsQueryBoundP adv.choose counts queryBound ∧
@@ -67,8 +67,8 @@ abbrev ZKSimulator (world : ProgrammableOracle worldSpec) (StmtIn ProofType : Ty
 variable {W : StmtIn → Type} {StmtOut : ProofType → Type}
   {Out : Transcript plainSig (Protocol.narg ProofType) → Type}
 
-/-- Run the honest prover to completion and return its proof. The second stage can observe the
-terminal computation's effects on the world. Its return value stays private. -/
+/-- Run the honest prover, execute its terminal computation for its effects on the shared world,
+and return only the proof. -/
 def zkProofProgram (R : NARG.Reduction worldSpec StmtIn W ProofType StmtOut Out)
     (stmt : StmtIn) (wit : W stmt) : OracleComp (unifSpec + worldSpec) ProofType := do
   let ⟨proof, finish⟩ ← R.prover stmt wit
@@ -78,12 +78,12 @@ def zkProofProgram (R : NARG.Reduction worldSpec StmtIn W ProofType StmtOut Out)
 /-- The real experiment returns the distinguisher's output tagged with `some`. The chooser,
 honest proof generation, and second stage use the same stateful oracle. -/
 def zkRealExp (R : NARG.Reduction worldSpec StmtIn W ProofType StmtOut Out)
-    (world : StatefulOracle worldSpec) (witness : ∀ stmt, input.Witness stmt → W stmt)
+    (world : StatefulOracle unifSpec worldSpec) (witness : ∀ stmt, input.Witness stmt → W stmt)
     (adv : ZKDistinguisher worldSpec input ProofType Output) : ProbComp (Option Output) :=
   world.runGame do
-    let ⟨⟨stmt, wit⟩, aux⟩ ← world.runStage adv.choose
-    let proof ← world.runStage (zkProofProgram R stmt (witness stmt wit.val))
-    return some (← world.runStage (adv.distinguish aux proof))
+    let ⟨⟨stmt, wit⟩, aux⟩ ← simulateQ world.withImports.impl adv.choose
+    let proof ← simulateQ world.withImports.impl (zkProofProgram R stmt (witness stmt wit.val))
+    return some (← simulateQ world.withImports.impl (adv.distinguish aux proof))
 
 /-- The simulated experiment runs the chooser and simulator against the same stateful oracle.
 Installation uses the state after the simulator's queries and consumes no queries. If the oracle
@@ -93,24 +93,22 @@ def zkSimExp (world : ProgrammableOracle worldSpec) (simulator : ZKSimulator wor
     (adv : ZKDistinguisher worldSpec input ProofType Output) : ProbComp (Option Output) :=
   let base := world.toStatefulOracle
   base.runGame do
-    let (choice, aux) ← base.runStage adv.choose
-    let (proof, program) ← base.runStage (simulator choice.1)
+    let (choice, aux) ← simulateQ base.withImports.impl adv.choose
+    let (proof, program) ← simulateQ base.withImports.impl (simulator choice.1)
     match world.install program (← get) with
     | none => return none
     | some state =>
       set state
-      return some (← base.runStage (adv.distinguish aux proof))
+      return some (← simulateQ base.withImports.impl (adv.distinguish aux proof))
 
 variable (R : NARG.Reduction worldSpec StmtIn W ProofType StmtOut Out)
   (world : ProgrammableOracle worldSpec) (input : PromiseRelation StmtIn)
   (witness : ∀ stmt, input.Witness stmt → W stmt)
   (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (queryBound : ℕ)
 
-/-- The supplied simulator achieves the adaptive zero-knowledge error `ε` of
-[CO25, Definition 7.4] at the given budget. As in that definition, the bound concerns the
-total variation distance between the two output laws. The simulated law includes a distinct
-outcome for installation failure. A proof for a world that can reject a program must bound
-the probability of this outcome. -/
+/-- For every distinguisher within `queryBound` for the queries selected by `counts`, the
+total variation distance between the real and simulated output laws is at most `ε`. The
+simulated law includes `none` for installation failure. -/
 def zeroKnowledgeWith (simulator : ZKSimulator world StmtIn ProofType) (ε : ℝ≥0∞) : Prop :=
   ∀ (Output : Type) (adv : ZKDistinguisher worldSpec input ProofType Output),
     adv.HasQueryBound counts queryBound →

@@ -42,7 +42,7 @@ open Interactive.SecurityTests
 example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
     (ε : ChallengeNode plainSig s → ℝ≥0∞)
@@ -56,7 +56,7 @@ example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
 example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k)
@@ -70,7 +70,7 @@ example {ι : Type} {I : Type} {S : Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
@@ -87,7 +87,7 @@ example {ι : Type} {I : Type} {S : Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
@@ -103,7 +103,7 @@ example {ι : Type} {S : Type}
     {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
@@ -119,7 +119,7 @@ example {ι : Type} {I : Type} {S : Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
-    (oracle : StatefulOracle (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) :
@@ -127,7 +127,7 @@ example {ι : Type} {I : Type} {S : Type}
       ∀ Out : Transcript oracleSig s → Type,
         letI : MeasurableSpace (S × (∀ i, A i)) := ⊤
         letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-        soundness (V.classicalModel (Out := Out) oracle) input output
+        (V.classicalModel (Out := Out) oracle).soundness input output
           (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
   Iff.rfl
 
@@ -337,8 +337,9 @@ private theorem challengeVerdict_rbrKnowledgeSoundness :
   intros
   simp
 
-/-- The verdict is the Boolean challenge. The SR output relation accepts either Boolean, and the
-RBR output relation holds at the verdict supported by the completed transcript. -/
+/-- The coin verifier that returns its Boolean challenge has zero SR knowledge error.
+The SR output relation permits either Boolean, while the RBR relation requires the verdict to
+equal the challenge in the completed transcript. -/
 example (init : ProbComp Nat) (Q : ℕ) :
     challengeVerdict.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
       unitRelation challengeOutput
@@ -514,7 +515,8 @@ private abbrev TwoSR := unifSpec + (counter + keyedChallengeSpec Bool twoChallen
 private def secondChallenge : ChallengeNode plainSig twoChallenges :=
   ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
 
-/-- Query the second challenge and submit the path for completion. -/
+/-- A prover that queries the second challenge at input `false` and returns its answer
+with the path left for completion. -/
 private def querySecond : SRProver counter Bool twoChallenges (fun _ _ => Fin 4) := do
   let answer ← liftM (TwoSR.query (.inr (.inr (false, secondChallenge))))
   return ⟨false, ⟨(), (), ()⟩, answer⟩
@@ -527,7 +529,7 @@ private instance : DecidablePred twoCounts
   | .inl _ | .inr (.inl _) => isFalse id
   | .inr (.inr _) => isTrue trivial
 
-/-- The prover spends one query and leaves the first challenge to completion. -/
+/-- The prover that queries the second challenge stays within a one-query budget. -/
 private theorem querySecond_budget : IsQueryBoundP querySecond twoCounts 1 := by
   unfold querySecond
   rw [isQueryBoundP_query_bind_iff]
@@ -544,7 +546,8 @@ private theorem two_srSoundness (init : ProbComp Nat) :
     (fun _ => le_rfl) two_card using 1
   norm_num [div_eq_mul_inv]
 
-/-- The SR bound for the out-of-order prover is `3 / 4`. -/
+/-- When the prover queries the second challenge first, the probability of accepting a
+valid output for an admissible false input is at most `3 / 4`. -/
 example (init : ProbComp Nat) :
     letI : MeasurableSpace Bool := ⊤
     letI : MeasurableSpace (SROutcome counter Bool twoChallenges (fun _ _ => Fin 4)
@@ -630,8 +633,8 @@ def state : StateFunction plainSig protocol Bool (fun _ => True) (· = true)
         rcases history with ⟨⟨x, _⟩, ⟨y, _⟩, ⟨⟩⟩
         exact h
 
-/-- On the adaptive experiment, `prEvent_runPrefixChallenges_soundness` with zero node errors
-shows that a false statement is never accepted: the second draw always differs from the first. -/
+/-- The adaptive experiment accepts the false statement with probability zero. The second
+challenge always differs from the first. -/
 theorem soundness :
     Pr{let y ← simulateQ uniformBit (runPrefixChallenges plainSig protocol prover draws >>=
       fun r => pure (agree false r.1))}[y = true] = 0 := by

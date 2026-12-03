@@ -46,7 +46,8 @@ def srPathMessages (pSpec : ProtocolSpec n) (path : Path (protocol pSpec)) :
     pSpec.Messages :=
   srPathMessagesFrom pSpec 0 n (Nat.zero_add n) default path
 
-/-- Completion with deterministic draws returns a pure view. -/
+/-- If every challenge draw is pure, completion is the pure computation of the view built
+from those challenge answers and the prover messages in the path. -/
 theorem completeWith_pure {M : Type → Type} [Monad M] [LawfulMonad M]
     (s : Protocol) (path : Path s)
     (draw : (c : ChallengeNode plainSig s) → challengeSpec plainSig s c) :

@@ -24,10 +24,9 @@ prover's statement equal the verifier's.
 
 ## Implementation notes
 
-The type `Proof` specifies the prover and verifier. Each soundness notion specifies its
-adversary class. The same pair gives a proof when sound against all classical provers and
-an argument when sound against provers with a query budget. Fiat–Shamir turns a public-coin
-proof into a non-interactive argument under the corresponding security hypotheses.
+The type `Proof` specifies the prover and verifier. A soundness guarantee for this pair
+depends on the adversary class. A game restricted to provers within a query budget gives
+an argument guarantee at that budget.
 
 ## Main definitions
 
@@ -69,8 +68,8 @@ abbrev Proof {ι : Type} (ambient : OracleSpec ι) (s : Protocol) (StmtIn : Type
 
 namespace Readable
 
-/-- A reduction of a plain protocol, built from the readable prover and verifier. This is the
-definition to read first.
+/-- A reduction of a plain protocol, built from the readable prover and verifier.
+`Readable.Reduction.equiv` identifies it with the library's `Interactive.Reduction`.
 
 On an input statement and a witness, `prover` plays the protocol and outputs `Out tr` after the
 readable transcript `tr`. `verifier` decides at the end of the run. -/

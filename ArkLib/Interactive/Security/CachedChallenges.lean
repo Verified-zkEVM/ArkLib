@@ -20,6 +20,8 @@ namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
 
+open StatefulOracle (keySlot)
+
 variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- The plain verifier's coin-aware run queries each challenge node at most once. -/
@@ -30,14 +32,14 @@ theorem Verifier.freshChallengeQueries_runWithCoins {ν : Type}
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    FreshChallengeQueries Set.univ (V.runWithCoins stmt p embedding) := by
+    FreshKeyQueries keySlot Set.univ (V.runWithCoins stmt p embedding) := by
   unfold Verifier.runWithCoins
-  apply (freshChallengeQueries_run p).bind
-  rintro ⟨tr, out, ⟨⟩⟩ allowed
-  apply FreshChallengeQueries.bind_left
+  apply (freshChallengeQueries_run p).bind_right
+  rintro ⟨tr, out, ⟨⟩⟩
+  apply allQueriesSatisfy_bind
   · exact allQueriesSatisfy_simulateQ_nonChallenge _ _ verifierQuery_nonChallenge
   intro verdict
-  exact FreshChallengeQueries.pure allowed _
+  exact allQueriesSatisfy_pure _ _
 
 /-- The oracle verifier's coin-aware run queries each challenge node at most once. -/
 theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
@@ -49,40 +51,42 @@ theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
     (p : Prover oracleSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    FreshChallengeQueries Set.univ (V.runWithCoins stmt data p embedding) := by
+    FreshKeyQueries keySlot Set.univ (V.runWithCoins stmt data p embedding) := by
   rw [OracleVerifier.runWithCoins_eq V stmt data p embedding]
-  apply (freshChallengeQueries_run p).bind
-  rintro ⟨tr, out, ⟨⟩⟩ allowed
-  apply FreshChallengeQueries.bind_left
+  apply (freshChallengeQueries_run p).bind_right
+  rintro ⟨tr, out, ⟨⟩⟩
+  apply allQueriesSatisfy_bind
   · exact allQueriesSatisfy_simulateQ_nonChallenge _ _
       (oracleVerifierQuery_nonChallenge _)
   intro verdict
-  exact FreshChallengeQueries.pure allowed _
+  exact allQueriesSatisfy_pure _ _
 
-/-- Starting the challenge cache empty gives the same outcome law as fresh uniform draws. -/
+/-- For a plain verifier's coin-aware run, an initially empty challenge cache gives the same
+outcome law as fresh uniform draws in the same world. -/
 theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : Protocol} {S : Type} {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
     [DecidableEq (ChallengeNode plainSig s)] [∀ c, SampleableType (challengeSpec plainSig s c)]
     [MeasurableSpace (Outcome plainSig s Out T)]
-    (V : Verifier verifierSpec s S T) (world : StatefulOracle ambient) (stmt : S)
+    (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
     (p : Prover plainSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    𝒟[experiment (world.prod (.cached _)) (V.runWithCoins stmt p embedding)] =
-      𝒟[experiment (world.prod (.fresh _)) (V.runWithCoins stmt p embedding)] := by
+    𝒟[(world.prod (.cached _)).experiment (V.runWithCoins stmt p embedding)] =
+      𝒟[(world.prod (.fresh _)).experiment (V.runWithCoins stmt p embedding)] := by
   rw [StatefulOracle.experiment_cached_eq_fresh world _ (V.freshChallengeQueries_runWithCoins
     stmt p embedding)]
 
-/-- The classical models with an initially empty challenge cache and with fresh draws coincide. -/
+/-- A plain verifier has the same classical model with an initially empty challenge cache
+as with fresh uniform challenge draws in the same world. -/
 theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : Protocol} {S : Type} {T : Path s → Type}
     {Out : Transcript plainSig s → Type}
     [DecidableEq (ChallengeNode plainSig s)] [∀ c, SampleableType (challengeSpec plainSig s c)]
     [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
-    (V : Verifier verifierSpec s S T) (world : StatefulOracle ambient)
+    (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -96,7 +100,8 @@ theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
   funext stmt adv
   exact V.evalDist_experiment_cached_eq_fresh world stmt adv embedding
 
-/-- Starting the challenge cache empty gives the same outcome law as fresh uniform draws. -/
+/-- For an oracle verifier's coin-aware run, an initially empty challenge cache gives the same
+outcome law as fresh uniform draws in the same world. -/
 theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
@@ -104,17 +109,18 @@ theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {Out : Transcript oracleSig s → Type}
     [DecidableEq (ChallengeNode oracleSig s)] [∀ c, SampleableType (challengeSpec oracleSig s c)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle ambient)
+    (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle unifSpec ambient)
     (stmt : S) (data : inputs.Data)
     (p : Prover oracleSig (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    𝒟[experiment (world.prod (.cached _)) (V.runWithCoins stmt data p embedding)] =
-      𝒟[experiment (world.prod (.fresh _)) (V.runWithCoins stmt data p embedding)] := by
+    𝒟[(world.prod (.cached _)).experiment (V.runWithCoins stmt data p embedding)] =
+      𝒟[(world.prod (.fresh _)).experiment (V.runWithCoins stmt data p embedding)] := by
   rw [StatefulOracle.experiment_cached_eq_fresh world _ (V.freshChallengeQueries_runWithCoins
     stmt data p embedding)]
 
-/-- The classical models with an initially empty challenge cache and with fresh draws coincide. -/
+/-- An oracle verifier has the same classical model with an initially empty challenge cache
+as with fresh uniform challenge draws in the same world. -/
 theorem OracleVerifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
@@ -123,7 +129,7 @@ theorem OracleVerifier.classicalModel_cached_eq_fresh {ν : Type}
     [DecidableEq (ChallengeNode oracleSig s)] [∀ c, SampleableType (challengeSpec oracleSig s c)]
     [MeasurableSpace (S × inputs.Data)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle ambient)
+    (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle unifSpec ambient)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by

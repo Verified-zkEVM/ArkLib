@@ -6,6 +6,7 @@ Authors: Tobias Rothmann
 module
 
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Basic
+public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockComposition
 public import ArkLib.OracleReduction.Composition.Sequential.Append
 public import VCVio.OracleComp.SimSemantics.StateT.Measure
 
@@ -18,9 +19,9 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
   keeps the composed extractor a nameable function rather than a transport across an `n`-ary shape
   identity. CWSS composition is factored through the generic `ChallengeTreeShape` API:
 
-  * `CWSSStructure.append` transports intrinsic CWSS data across protocol append.
-  * `CWSSStructure.toShape_append` identifies the CWSS shape of an appended structure with the
-    generic appended tree shape.
+  * `BlockCWSSStructure.append` (`BlockComposition.lean`) appends structures with layouts across
+    protocol append, and `BlockCWSSStructure.toShape_append` identifies the shape of an appended
+    structure with the generic appended tree shape.
   * `Verifier.pure_accepting_of_mem` / `Verifier.mem_of_pure_accepting` — the two directions of
     the pure-verifier acceptance bridge, used to certify prefix leaves' verdicts (and reused by
     the zero-round `ProofSystem/Component` reductions).
@@ -43,189 +44,6 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
 
 open OracleComp OracleSpec ProtocolSpec
 open scoped NNReal ProbabilityTheory
-
-universe u v
-
-/-- Heterogeneous congruence for `Equiv` application: two heterogeneously-equal equivalences (over
-equal domains and codomains) send heterogeneously-equal arguments to heterogeneously-equal
-results. This is the single cast-commutation fact underlying `CWSSStructure.toShape_append`. -/
-theorem heq_equiv_apply {A A' : Type u} {B B' : Type v} (hA : A = A') (hB : B = B')
-    {e₁ : A ≃ B} {e₂ : A' ≃ B'}
-    (he : HEq e₁ e₂) {a : A} {a' : A'} (ha : HEq a a') : HEq (e₁ a) (e₂ a') := by
-  subst hA; subst hB
-  exact heq_of_eq (by rw [eq_of_heq he, eq_of_heq ha])
-
-namespace CWSSStructure
-
-variable {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
-
-/-- The component coordinate decomposition selected by a sum tag. This gives `append`'s `decompose`
-field a **clean** (equation-free) case split: the matcher branches mention only the bound index, so
-the matcher reduces by rewriting its scrutinee with `ChallengeIdx.sumEquiv_symm_inl/inr`. The
-boundary cast relating the appended challenge type to the component one is then applied once,
-outside the matcher (in `append.decompose`). -/
-def appendDecomposeSum (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂) :
-    (s : pSpec₁.ChallengeIdx ⊕ pSpec₂.ChallengeIdx) →
-      s.elim (fun i₁ => pSpec₁.Challenge i₁ ≃ (Fin (D₁.coordIndex i₁).val → D₁.alphabet i₁))
-        (fun i₂ => pSpec₂.Challenge i₂ ≃ (Fin (D₂.coordIndex i₂).val → D₂.alphabet i₂))
-  | Sum.inl i₁ => D₁.decompose i₁
-  | Sum.inr i₂ => D₂.decompose i₂
-
-/-- Binary append of coordinate-wise special-soundness structures.
-
-On left challenge rounds this is `D₁`; on right challenge rounds this is `D₂`. -/
-def append (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂) :
-    CWSSStructure (pSpec₁ ++ₚ pSpec₂) where
-  coordIndex := fun i =>
-    match ChallengeIdx.sumEquiv.symm i with
-    | Sum.inl i₁ => D₁.coordIndex i₁
-    | Sum.inr i₂ => D₂.coordIndex i₂
-  alphabet := fun i =>
-    match ChallengeIdx.sumEquiv.symm i with
-    | Sum.inl i₁ => D₁.alphabet i₁
-    | Sum.inr i₂ => D₂.alphabet i₂
-  decompose := fun i => cast (by
-      rcases h : ChallengeIdx.sumEquiv.symm i with i₁ | i₂
-      · have hi : i = ChallengeIdx.inl i₁ := by
-          have hi' : i = ChallengeIdx.sumEquiv (Sum.inl i₁) :=
-            (Equiv.symm_apply_eq ChallengeIdx.sumEquiv).mp h
-          simpa [ChallengeIdx.sumEquiv_apply] using hi'
-        subst i
-        simp [ProtocolSpec.append, ChallengeIdx.inl]
-      · have hi : i = ChallengeIdx.inr i₂ := by
-          have hi' : i = ChallengeIdx.sumEquiv (Sum.inr i₂) :=
-            (Equiv.symm_apply_eq ChallengeIdx.sumEquiv).mp h
-          simpa [ChallengeIdx.sumEquiv_apply] using hi'
-        subst i
-        simp [ProtocolSpec.append, ChallengeIdx.inr])
-    (appendDecomposeSum D₁ D₂ (ChallengeIdx.sumEquiv.symm i))
-  soundnessParam := fun i =>
-    match ChallengeIdx.sumEquiv.symm i with
-    | Sum.inl i₁ => D₁.soundnessParam i₁
-    | Sum.inr i₂ => D₂.soundnessParam i₂
-  arity := ChallengeTree.appendArity D₁.arity D₂.arity
-  arity_eq := by
-    funext i
-    rcases h : ChallengeIdx.sumEquiv.symm i with i₁ | i₂
-    · simpa [ChallengeTree.appendArity, h] using congrFun D₁.arity_eq i₁
-    · simpa [ChallengeTree.appendArity, h] using congrFun D₂.arity_eq i₂
-
-/-- The arity of an appended CWSS structure is the generic appended arity. -/
-theorem append_arity (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂) :
-    (append D₁ D₂).arity = ChallengeTree.appendArity D₁.arity D₂.arity := rfl
-
-section AppendChar
-
-variable (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
-
-/-- The appended structure's coordinate index at a left index is the left component's. -/
-@[simp] theorem append_coordIndex_inl (i₁ : pSpec₁.ChallengeIdx) :
-    (append D₁ D₂).coordIndex (ChallengeIdx.inl i₁) = D₁.coordIndex i₁ := by
-  simp only [append, ChallengeIdx.sumEquiv_symm_inl]
-
-/-- The appended structure's coordinate index at a right index is the right component's. -/
-@[simp] theorem append_coordIndex_inr (i₂ : pSpec₂.ChallengeIdx) :
-    (append D₁ D₂).coordIndex (ChallengeIdx.inr i₂) = D₂.coordIndex i₂ := by
-  simp only [append, ChallengeIdx.sumEquiv_symm_inr]
-
-/-- The appended structure's alphabet at a left index is the left component's. -/
-@[simp] theorem append_alphabet_inl (i₁ : pSpec₁.ChallengeIdx) :
-    (append D₁ D₂).alphabet (ChallengeIdx.inl i₁) = D₁.alphabet i₁ := by
-  simp only [append, ChallengeIdx.sumEquiv_symm_inl]
-
-/-- The appended structure's alphabet at a right index is the right component's. -/
-@[simp] theorem append_alphabet_inr (i₂ : pSpec₂.ChallengeIdx) :
-    (append D₁ D₂).alphabet (ChallengeIdx.inr i₂) = D₂.alphabet i₂ := by
-  simp only [append, ChallengeIdx.sumEquiv_symm_inr]
-
-/-- The appended structure's soundness parameter at a left index is the left component's. -/
-@[simp] theorem append_soundnessParam_inl (i₁ : pSpec₁.ChallengeIdx) :
-    (append D₁ D₂).soundnessParam (ChallengeIdx.inl i₁) = D₁.soundnessParam i₁ := by
-  simp only [append, ChallengeIdx.sumEquiv_symm_inl]
-
-/-- The appended structure's soundness parameter at a right index is the right component's. -/
-@[simp] theorem append_soundnessParam_inr (i₂ : pSpec₂.ChallengeIdx) :
-    (append D₁ D₂).soundnessParam (ChallengeIdx.inr i₂) = D₂.soundnessParam i₂ := by
-  simp only [append, ChallengeIdx.sumEquiv_symm_inr]
-
-/-- The appended `decompose` at a left index is the left component's `decompose`, up to the boundary
-type cast (stated as `HEq` since domain and codomain types differ propositionally). -/
-theorem append_decompose_heqL {i : (pSpec₁ ++ₚ pSpec₂).ChallengeIdx} {i₁ : pSpec₁.ChallengeIdx}
-    (h : ChallengeIdx.sumEquiv.symm i = Sum.inl i₁) :
-    HEq ((append D₁ D₂).decompose i) (D₁.decompose i₁) := by
-  simp only [append]
-  refine (cast_heq _ _).trans ?_
-  rw [h]
-  exact HEq.rfl
-
-/-- The appended `decompose` at a left index is the left component's `decompose`, up to cast. -/
-theorem append_decompose_inl (i₁ : pSpec₁.ChallengeIdx) :
-    HEq ((append D₁ D₂).decompose (ChallengeIdx.inl i₁)) (D₁.decompose i₁) :=
-  append_decompose_heqL D₁ D₂ (ChallengeIdx.sumEquiv_symm_inl i₁)
-
-theorem append_decompose_heqR {i : (pSpec₁ ++ₚ pSpec₂).ChallengeIdx} {i₂ : pSpec₂.ChallengeIdx}
-    (h : ChallengeIdx.sumEquiv.symm i = Sum.inr i₂) :
-    HEq ((append D₁ D₂).decompose i) (D₂.decompose i₂) := by
-  simp only [append]
-  refine (cast_heq _ _).trans ?_
-  rw [h]
-  exact HEq.rfl
-
-/-- The appended `decompose` at a right index is the right component's `decompose`, up to cast. -/
-theorem append_decompose_inr (i₂ : pSpec₂.ChallengeIdx) :
-    HEq ((append D₁ D₂).decompose (ChallengeIdx.inr i₂)) (D₂.decompose i₂) :=
-  append_decompose_heqR D₁ D₂ (ChallengeIdx.sumEquiv_symm_inr i₂)
-
-end AppendChar
-
-/-- The shape induced by appended CWSS data is the generic append of the component shapes. -/
-theorem toShape_append (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂) :
-    CWSSStructure.toShape (append D₁ D₂) =
-      (CWSSStructure.toShape D₁).append (CWSSStructure.toShape D₂) := by
-  refine ChallengeTreeShape.ext rfl (heq_of_eq ?_)
-  funext i challenges
-  simp only [CWSSStructure.toShape, ChallengeTreeShape.append]
-  split
-  · rename_i i₁ heq
-    obtain rfl : i = ChallengeIdx.inl i₁ := by
-      have := (Equiv.symm_apply_eq ChallengeIdx.sumEquiv).mp heq
-      simpa [ChallengeIdx.sumEquiv_apply] using this
-    have hell : (append D₁ D₂).ell (ChallengeIdx.inl i₁) = D₁.ell i₁ :=
-      congrArg Subtype.val (append_coordIndex_inl D₁ D₂ i₁)
-    have hk : (append D₁ D₂).k (ChallengeIdx.inl i₁) = D₁.k i₁ :=
-      congrArg Subtype.val (append_soundnessParam_inl D₁ D₂ i₁)
-    have halpha : (append D₁ D₂).alphabet (ChallengeIdx.inl i₁) = D₁.alphabet i₁ :=
-      append_alphabet_inl D₁ D₂ i₁
-    unfold CWSSStructure.nodeOk
-    congr 1
-    refine Function.hfunext (by rw [hell, hk]) (fun j j' hj => ?_)
-    refine heq_equiv_apply (by simp [ProtocolSpec.append, ChallengeIdx.inl])
-      (by rw [append_coordIndex_inl, append_alphabet_inl])
-      (append_decompose_inl D₁ D₂ i₁) ?_
-    refine HEq.trans (heq_of_eq (congrArg challenges (Fin.ext ?_))) (cast_heq _ _).symm
-    change j.val = j'.val
-    exact (Fin.heq_ext_iff (by rw [hell, hk])).mp hj
-  · rename_i i₂ heq
-    obtain rfl : i = ChallengeIdx.inr i₂ := by
-      have := (Equiv.symm_apply_eq ChallengeIdx.sumEquiv).mp heq
-      simpa [ChallengeIdx.sumEquiv_apply] using this
-    have hell : (append D₁ D₂).ell (ChallengeIdx.inr i₂) = D₂.ell i₂ :=
-      congrArg Subtype.val (append_coordIndex_inr D₁ D₂ i₂)
-    have hk : (append D₁ D₂).k (ChallengeIdx.inr i₂) = D₂.k i₂ :=
-      congrArg Subtype.val (append_soundnessParam_inr D₁ D₂ i₂)
-    have halpha : (append D₁ D₂).alphabet (ChallengeIdx.inr i₂) = D₂.alphabet i₂ :=
-      append_alphabet_inr D₁ D₂ i₂
-    unfold CWSSStructure.nodeOk
-    congr 1
-    refine Function.hfunext (by rw [hell, hk]) (fun j j' hj => ?_)
-    refine heq_equiv_apply (by simp [ProtocolSpec.append, ChallengeIdx.inr])
-      (by rw [append_coordIndex_inr, append_alphabet_inr])
-      (append_decompose_inr D₁ D₂ i₂) ?_
-    refine HEq.trans (heq_of_eq (congrArg challenges (Fin.ext ?_))) (cast_heq _ _).symm
-    change j.val = j'.val
-    exact (Fin.heq_ext_iff (by rw [hell, hk])).mp hj
-
-end CWSSStructure
 
 namespace Verifier
 
@@ -499,48 +317,48 @@ theorem append_treeSpecialSoundWithEscape
 omit [∀ i, SampleableType (pSpec₂.Challenge i)] [∀ i, SampleableType (pSpec₁.Challenge i)] in
 /-- **Preservation of CWSS under binary verifier append** at the witness-only extractor: the
 CWSS-shape wrapper of `append_treeSpecialSoundWith`. The shape transport across
-`CWSSStructure.toShape_append` is `treeSpecialSoundWith_congr`; the two shapes' arities are
+`BlockCWSSStructure.toShape_append` is `treeSpecialSoundWith_congr`; the two shapes' arities are
 definitionally equal, so the extractor crosses by `HEq.rfl`. -/
 theorem append_coordinateWiseSpecialSoundWith
     (V₁ : Verifier oSpec Stmt₁ Stmt₂ pSpec₁)
     (V₂ : Verifier oSpec Stmt₂ Stmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
     (verify₁ : Stmt₁ → pSpec₁.FullTranscript → Stmt₂)
     (hV₁ : ∀ stmt tr, V₁.verify stmt tr = pure (verify₁ stmt tr))
-    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ (CWSSStructure.toShape D₁).arity)
-    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ (CWSSStructure.toShape D₂).arity)
+    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ D₁.toShape.arity)
+    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ D₂.toShape.arity)
     (h₁ : coordinateWiseSpecialSoundWith init impl D₁ rel₁ rel₂ V₁ E₁)
     (h₂ : coordinateWiseSpecialSoundWith init impl D₂ rel₂ rel₃ V₂ E₂) :
       coordinateWiseSpecialSoundWith init impl
-        (CWSSStructure.append D₁ D₂) rel₁ rel₃ (V₁.append V₂)
+        (BlockCWSSStructure.append D₁ D₂) rel₁ rel₃ (V₁.append V₂)
         (Extractor.TreeBased.append verify₁ E₁ E₂) :=
-  treeSpecialSoundWith_congr init impl (CWSSStructure.toShape_append D₁ D₂).symm HEq.rfl
+  treeSpecialSoundWith_congr init impl (BlockCWSSStructure.toShape_append D₁ D₂).symm HEq.rfl
     (append_treeSpecialSoundWith init impl V₁ V₂
-      (CWSSStructure.toShape D₁) (CWSSStructure.toShape D₂) verify₁ hV₁ E₁ E₂ h₁ h₂)
+      D₁.toShape D₂.toShape verify₁ hV₁ E₁ E₂ h₁ h₂)
 
 omit [∀ i, SampleableType (pSpec₂.Challenge i)] [∀ i, SampleableType (pSpec₁.Challenge i)] in
 /-- **Escape-threaded preservation of CWSS under binary verifier append** at the witness-only
 extractor: the CWSS-shape wrapper of `append_treeSpecialSoundWithEscape`. Both the extractor and the
-event cross the shape equality `CWSSStructure.toShape_append` by `HEq.rfl`. -/
+event cross the shape equality `BlockCWSSStructure.toShape_append` by `HEq.rfl`. -/
 theorem append_coordinateWiseSpecialSoundWithEscape
     (V₁ : Verifier oSpec Stmt₁ Stmt₂ pSpec₁)
     (V₂ : Verifier oSpec Stmt₂ Stmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
-    (esc₁ : ChallengeTree.EscapeEvent Stmt₁ pSpec₁ (CWSSStructure.toShape D₁).arity)
-    (esc₂ : ChallengeTree.EscapeEvent Stmt₂ pSpec₂ (CWSSStructure.toShape D₂).arity)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
+    (esc₁ : ChallengeTree.EscapeEvent Stmt₁ pSpec₁ D₁.toShape.arity)
+    (esc₂ : ChallengeTree.EscapeEvent Stmt₂ pSpec₂ D₂.toShape.arity)
     (verify₁ : Stmt₁ → pSpec₁.FullTranscript → Stmt₂)
     (hV₁ : ∀ stmt tr, V₁.verify stmt tr = pure (verify₁ stmt tr))
-    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ (CWSSStructure.toShape D₁).arity)
-    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ (CWSSStructure.toShape D₂).arity)
+    (E₁ : Extractor.TreeBased Stmt₁ Wit₁ Wit₂ pSpec₁ D₁.toShape.arity)
+    (E₂ : Extractor.TreeBased Stmt₂ Wit₂ Wit₃ pSpec₂ D₂.toShape.arity)
     (h₁ : coordinateWiseSpecialSoundWithEscape init impl D₁ esc₁ rel₁ rel₂ V₁ E₁)
     (h₂ : coordinateWiseSpecialSoundWithEscape init impl D₂ esc₂ rel₂ rel₃ V₂ E₂) :
-      coordinateWiseSpecialSoundWithEscape init impl (CWSSStructure.append D₁ D₂)
+      coordinateWiseSpecialSoundWithEscape init impl (BlockCWSSStructure.append D₁ D₂)
         (esc₁.append esc₂ verify₁) rel₁ rel₃ (V₁.append V₂)
         (Extractor.TreeBased.append verify₁ E₁ E₂) :=
-  treeSpecialSoundWithEscape_congr init impl (CWSSStructure.toShape_append D₁ D₂).symm
+  treeSpecialSoundWithEscape_congr init impl (BlockCWSSStructure.toShape_append D₁ D₂).symm
     HEq.rfl HEq.rfl
     (append_treeSpecialSoundWithEscape init impl V₁ V₂
-      (CWSSStructure.toShape D₁) (CWSSStructure.toShape D₂) esc₁ esc₂ verify₁ hV₁ E₁ E₂ h₁ h₂)
+      D₁.toShape D₂.toShape esc₁ esc₂ verify₁ hV₁ E₁ E₂ h₁ h₂)
 
 end Verifier
 
@@ -572,18 +390,18 @@ extractor is `Extractor.TreeBased.append` at the left verifier's verdict map. -/
 theorem append_coordinateWiseSpecialSoundWith
     (V₁ : OracleVerifier oSpec Stmt₁ OStmt₁ Stmt₂ OStmt₂ pSpec₁)
     (V₂ : OracleVerifier oSpec Stmt₂ OStmt₂ Stmt₃ OStmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
     (verify₁ :
       (Stmt₁ × ∀ i, OStmt₁ i) → pSpec₁.FullTranscript → (Stmt₂ × ∀ i, OStmt₂ i))
     (hV₁ : ∀ stmt tr, V₁.toVerifier.verify stmt tr = pure (verify₁ stmt tr))
     (E₁ : Extractor.TreeBased (Stmt₁ × ∀ i, OStmt₁ i) Wit₁ Wit₂ pSpec₁
-      (CWSSStructure.toShape D₁).arity)
+      D₁.toShape.arity)
     (E₂ : Extractor.TreeBased (Stmt₂ × ∀ i, OStmt₂ i) Wit₂ Wit₃ pSpec₂
-      (CWSSStructure.toShape D₂).arity)
+      D₂.toShape.arity)
     (h₁ : V₁.coordinateWiseSpecialSoundWith init impl D₁ rel₁ rel₂ E₁)
     (h₂ : V₂.coordinateWiseSpecialSoundWith init impl D₂ rel₂ rel₃ E₂) :
       (V₁.append V₂).coordinateWiseSpecialSoundWith init impl
-        (CWSSStructure.append D₁ D₂) rel₁ rel₃
+        (BlockCWSSStructure.append D₁ D₂) rel₁ rel₃
         (Extractor.TreeBased.append verify₁ E₁ E₂) := by
   unfold OracleVerifier.coordinateWiseSpecialSoundWith at h₁ h₂ ⊢
   rw [append_toVerifier]
@@ -597,22 +415,22 @@ extractor: the composed extractor is `Extractor.TreeBased.append` and the compos
 theorem append_coordinateWiseSpecialSoundWithEscape
     (V₁ : OracleVerifier oSpec Stmt₁ OStmt₁ Stmt₂ OStmt₂ pSpec₁)
     (V₂ : OracleVerifier oSpec Stmt₂ OStmt₂ Stmt₃ OStmt₃ pSpec₂)
-    (D₁ : CWSSStructure pSpec₁) (D₂ : CWSSStructure pSpec₂)
+    (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂)
     (esc₁ : ChallengeTree.EscapeEvent (Stmt₁ × ∀ i, OStmt₁ i) pSpec₁
-      (CWSSStructure.toShape D₁).arity)
+      D₁.toShape.arity)
     (esc₂ : ChallengeTree.EscapeEvent (Stmt₂ × ∀ i, OStmt₂ i) pSpec₂
-      (CWSSStructure.toShape D₂).arity)
+      D₂.toShape.arity)
     (verify₁ :
       (Stmt₁ × ∀ i, OStmt₁ i) → pSpec₁.FullTranscript → (Stmt₂ × ∀ i, OStmt₂ i))
     (hV₁ : ∀ stmt tr, V₁.toVerifier.verify stmt tr = pure (verify₁ stmt tr))
     (E₁ : Extractor.TreeBased (Stmt₁ × ∀ i, OStmt₁ i) Wit₁ Wit₂ pSpec₁
-      (CWSSStructure.toShape D₁).arity)
+      D₁.toShape.arity)
     (E₂ : Extractor.TreeBased (Stmt₂ × ∀ i, OStmt₂ i) Wit₂ Wit₃ pSpec₂
-      (CWSSStructure.toShape D₂).arity)
+      D₂.toShape.arity)
     (h₁ : V₁.coordinateWiseSpecialSoundWithEscape init impl D₁ esc₁ rel₁ rel₂ E₁)
     (h₂ : V₂.coordinateWiseSpecialSoundWithEscape init impl D₂ esc₂ rel₂ rel₃ E₂) :
       (V₁.append V₂).coordinateWiseSpecialSoundWithEscape init impl
-        (CWSSStructure.append D₁ D₂) (esc₁.append esc₂ verify₁) rel₁ rel₃
+        (BlockCWSSStructure.append D₁ D₂) (esc₁.append esc₂ verify₁) rel₁ rel₃
         (Extractor.TreeBased.append verify₁ E₁ E₂) := by
   unfold OracleVerifier.coordinateWiseSpecialSoundWithEscape at h₁ h₂ ⊢
   rw [append_toVerifier]

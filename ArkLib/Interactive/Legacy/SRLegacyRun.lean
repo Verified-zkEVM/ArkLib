@@ -77,7 +77,8 @@ private theorem simulate_derive (table : QueryImpl (LegacySpec S Salt pSpec) Id)
   erw [simulateQ_add_liftComp_sum_right]
   exact derive_fixed messages x table _ (fun _ => rfl)
 
-/-- Under a fixed table, reconstruction and the plain verifier are deterministic. -/
+/-- The legacy soundness experiment samples a table, runs the prover with that table and
+returns the statement and verifier verdict on the transcript reconstructed from the same table. -/
 theorem srLegacySoundnessExperiment
     (init : ProbComp (QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id))
     (V : _root_.Verifier emptySpec.{0, 0} S T pSpec)
@@ -111,8 +112,9 @@ private theorem verify_fixed (V : IP.Verifier S pSpec)
   simp [_root_.Verifier.run]
   rfl
 
-/-- The ordinary SR extractor receives the prover's move log and the full transcript obtained
-from the same fixed table. -/
+/-- The legacy knowledge experiment runs the prover, reconstructs its transcript from the
+sampled table and gives the transcript and prover's move log to the extractor. The result
+contains the input statement, optional extracted witness, verifier verdict and unit output. -/
 theorem srLegacyKnowledgeExperiment {W : Type}
     (init : ProbComp (QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id))
     (V : IP.Verifier S pSpec) (E : IP.SRExtractor S W pSpec (Salt := Salt))

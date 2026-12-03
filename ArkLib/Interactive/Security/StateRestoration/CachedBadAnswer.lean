@@ -43,7 +43,7 @@ private theorem hasBadAnswer_cacheQuery_iff
 variable [∀ key, SampleableType (keyed key)]
 
 private theorem prEvent_runStage_le_badAnswer
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (bad : (key : D) → keyed key → Prop) (ε : D → ℝ≥0∞)
     (hbad : ∀ key, Pr{let x ← ($ᵗ keyed key : ProbComp (keyed key))}[bad key x] ≤ ε key)
     {counts : ℕ ⊕ (ι ⊕ D) → Prop} [DecidablePred counts]
@@ -51,7 +51,8 @@ private theorem prEvent_runStage_le_badAnswer
     (program : OracleComp (unifSpec + (ambient + keyed)) α) (Q : ℕ)
     (hQ : IsQueryBoundP program counts Q)
     (st : world.State) :
-    Pr{let z ← ((world.prod (.cached keyed)).runStage program).run (st, (∅ : keyed.QueryCache))}[
+    Pr{let z ← ((simulateQ (world.prod (.cached keyed)).withImports.impl program).run
+      (st, (∅ : keyed.QueryCache)))}[
       hasBadAnswer bad z.2.2] ≤ Q * (⨆ key, ε key) := by
   let cap := min (⨆ key, ε key) 1
   have hcap : cap ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (min_le_right _ _)
@@ -72,7 +73,7 @@ private theorem prEvent_runStage_le_badAnswer
 The program makes at most `Q` keyed queries and starts with an empty cache.
 The error `ε key` bounds the probability of a bad uniform answer at that key. -/
 theorem prEvent_finalCache_hasBadAnswer_le
-    (world : StatefulOracle ambient)
+    (world : StatefulOracle unifSpec ambient)
     (bad : (key : D) → keyed key → Prop) (ε : D → ℝ≥0∞)
     (hbad : ∀ key, Pr{let x ← ($ᵗ keyed key : ProbComp (keyed key))}[bad key x] ≤ ε key)
     {counts : ℕ ⊕ (ι ⊕ D) → Prop} [DecidablePred counts]
@@ -81,13 +82,14 @@ theorem prEvent_finalCache_hasBadAnswer_le
     (hQ : IsQueryBoundP program counts Q) :
     Pr{let z ← do
       let st ← (world.prod (.cached keyed)).init
-      ((world.prod (.cached keyed)).runStage program).run st}[
+      (simulateQ (world.prod (.cached keyed)).withImports.impl program).run st}[
         ∃ key answer, (show keyed.QueryCache from z.2.2) key = some answer ∧ bad key answer] ≤
       Q * (⨆ key, ε key) := by
   have h := prEvent_bind_le_of_forall_le world.init
-    (fun st => ((world.prod (.cached keyed)).runStage program).run (st, (∅ : keyed.QueryCache)))
+    (fun st => (simulateQ (world.prod (.cached keyed)).withImports.impl program).run
+      (st, (∅ : keyed.QueryCache)))
     (fun z => hasBadAnswer bad z.2.2) fun st =>
       prEvent_runStage_le_badAnswer world bad ε hbad hcounts program Q hQ st
-  simpa only [prod, cached, prEvent_norm, hasBadAnswer] using h
+  simpa only [StatefulOracle.prod, StatefulOracle.cached, prEvent_norm, hasBadAnswer] using h
 
 end Interactive.StatefulOracle

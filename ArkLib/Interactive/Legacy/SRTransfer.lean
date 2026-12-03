@@ -47,22 +47,23 @@ variable {S T W : Type} {s : Protocol} {Out : S → Path s → Type}
   (counts : ℕ ⊕ (PEmpty ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
   (Q : ℕ) (ε : ENNReal)
 
-/-- State the native soundness bound as a probability on the untagged program result. -/
+/-- Empty-world keyed soundness at `Q` is equivalent to bounding the soundness failure
+probability by `ε` for every prover output family and every prover within `Q`. -/
 theorem srSoundness_iff_program (langIn : Set S) (langOut : Set T) :
     V.srSoundness srEmptyWorld counts (legacyLang langIn) ((legacyLang langOut).const _) Q ε ↔
       ∀ (Out : S → Path s → Type) (adv : SRProver []ₒ S s Out), IsQueryBoundP adv counts Q →
-        Pr{let obs ← experiment (srEmptyWorld.prod (.cached _)) (srGame V adv)}[
+        Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
           _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
             (obs.stmt, obs.verdict)] ≤ ε := by
   let : MeasurableSpace S := ⊤
   let : ∀ (Out : S → Path s → Type), MeasurableSpace (SROutcome []ₒ S s Out (fun _ => T)) :=
     fun _ => ⊤
   have same (Out : S → Path s → Type) (adv : SRProver []ₒ S s Out) :
-      let p := experiment (srEmptyWorld.prod (.cached _))
+      let p := (srEmptyWorld.prod (.cached _)).experiment
         ((fun (obs : SROutcome []ₒ S s Out (fun _ => T)) => (obs.stmt, obs)) <$> srGame V adv)
       𝒟[p] {z | (legacyLang langIn).admissible z.1 ∧ ¬ (legacyLang langIn).language z.1 ∧
           ∃ t, z.2.verdict = some t ∧ (legacyLang langOut).language t} =
-        Pr{let obs ← experiment (srEmptyWorld.prod (.cached _)) (srGame V adv)}[
+        Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
           _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
             (obs.stmt, obs.verdict)] := by
     let event (z : S × SROutcome []ₒ S s Out (fun _ => T)) :=
@@ -78,7 +79,7 @@ theorem srSoundness_iff_program (langIn : Set S) (langOut : Set T) :
                 ∃ t, x.verdict = some t ∧ (legacyLang langOut).language t}))))
     dsimp only
     rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm),
-      experiment_map, prEvent_map]
+      StatefulOracle.experiment_map, prEvent_map]
     apply prEvent_congr
     rintro ⟨stmt, path, view, out, verdict, ap, vp⟩
     cases verdict <;>
@@ -106,13 +107,15 @@ local notation "AcceptRelation" => PromiseRelation.const (legacyRel IP.acceptRel
 local notation "witness" => (fun _ _ _ _ _ => some ())
 local notation "readOut" => (fun _ _ _ => id)
 
-/-- State the native knowledge bound for a Boolean verifier as an extraction failure probability. -/
+/-- For an empty-world Boolean verifier with unit output witness, keyed knowledge soundness
+with `E` at `Q` is equivalent to bounding the extraction failure probability by `ε` for
+every prover within `Q`. -/
 theorem srKnowledgeSoundnessWith_iff_program
     (relation : Set (S × W)) (E : SRExtractor []ₒ S s (fun _ => W) (fun _ _ => Unit)) :
     V.srKnowledgeSoundnessWith (Out := Out) srEmptyWorld counts (legacyRel relation)
       AcceptRelation SROutcome.verdict witness readOut E Q ε ↔
       ∀ adv : SRProver []ₒ S s Out, IsQueryBoundP adv counts Q →
-        Pr{let z ← (experiment (srEmptyWorld.prod (.cached _))
+        Pr{let z ← ((srEmptyWorld.prod (.cached _)).experiment
           (srExtractionGame V (output := AcceptRelation) witness readOut E adv))}[
             relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())]
             ≤ ε := by
@@ -122,7 +125,7 @@ theorem srKnowledgeSoundnessWith_iff_program
   have same (adv : SRProver []ₒ S s Out) :
       let J : OutputJudgement Obs AcceptRelation :=
         SROutcome.outputJudgement AcceptRelation SROutcome.verdict witness
-      let p := experiment (srEmptyWorld.prod (.cached _))
+      let p := (srEmptyWorld.prod (.cached _)).experiment
         (srExtractionGame V (output := AcceptRelation) witness readOut E adv)
       𝒟[p] {z | (legacyRel relation).admissible z.1 ∧ J.valid z.2.1 ∧
           ∀ wit ∈ z.2.2, ¬ (legacyRel relation).rel z.1 wit} =
@@ -227,7 +230,9 @@ theorem srKnowledgeSoundnessWith_of_legacy
   rw [srKnowledgeFailure_eq_legacy init hInit]
   exact h (lowerSRProver adv) (lowerSRProver_bound adv hAdv)
 
-/-- Transfer a legacy reduction guarantee specialized to the IP extractor and output relation. -/
+/-- A legacy reduction bound for the IP acceptance relation and the reduction form of `E`
+implies keyed knowledge soundness with the embedded `E` at the same budget and error under
+uniform challenge sampling. -/
 theorem srKnowledgeSoundnessWith_of_legacyReduction
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : HasUniformTableLaw init)
@@ -260,7 +265,8 @@ theorem srKnowledgeSoundness_of_legacy
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor E, srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q ε hE⟩
 
-/-- Translate one legacy IP extractor for all budgets, preserving the error function. -/
+/-- If one legacy IP extractor achieves `error Q` at every budget `Q`, one keyed extractor
+achieves those bounds under uniform challenge sampling. -/
 theorem srKnowledgeSoundness_uniform_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : HasUniformTableLaw init)

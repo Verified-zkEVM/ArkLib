@@ -73,7 +73,7 @@ def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp := ⟨fun c => c.val.elim⟩
 
 /-- The empty ambient and challenge interfaces of the zero-round protocol. -/
-def zeroOracle : StatefulOracle (emptySpec + challengeSpec plainSig zero) :=
+def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zero) :=
   (StatefulOracle.mk _ init impl).prod (.ofStateless challenges)
 
 theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n) :
@@ -96,12 +96,12 @@ theorem halfReduction_completeness :
       (fun _ o => some o) (fun _ _ _ => some ()) (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 2 * i.val = n) => ?_⟩
-  change 1 - 0 ≤ 𝒟[experiment zeroOracle (halfReduction.runOutcome n i)] _
+  change 1 - 0 ≤ 𝒟[zeroOracle.experiment (halfReduction.runOutcome n i)] _
   rw [halfReduction_runOutcome n i h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
-    have hobs := support_experiment_subset _ _ hobs
+    have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨n, rfl, rfl, (), rfl, trivial⟩

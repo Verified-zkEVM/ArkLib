@@ -24,9 +24,9 @@ open OracleComp OracleSpec MeasureTheory
 
 variable {ι κ α : Type} {spec : OracleSpec ι} {legacy : OracleSpec κ}
 
-/-- An empty world with no setup effects. -/
-def srEmptyWorld : StatefulOracle []ₒ :=
-  .ofStateless ⟨fun q => nomatch q⟩
+/-- An empty ambient world with a pure initial state and uniform draws as imports. -/
+def srEmptyWorld : StatefulOracle unifSpec emptySpec.{0, 0} :=
+  .empty
 
 /-- Read a legacy table at the corresponding key and decode the answer. -/
 def srTransportTable (key : spec.Domain ≃ legacy.Domain)
@@ -55,23 +55,28 @@ private def dropEmpty :
 
 private theorem experiment_eq_rom [DecidableEq ι] [∀ q, SampleableType (spec.Range q)]
     (program : OracleComp (unifSpec + ([]ₒ + spec)) α) :
-    experiment (srEmptyWorld.prod (.cached spec)) program =
+    (srEmptyWorld.prod (.cached spec)).experiment program =
       (simulateQ spec.romImpl (simulateQ dropEmpty program)).run' ∅ := by
-  unfold experiment StatefulOracle.runGame
-  simp only [StatefulOracle.prod, srEmptyWorld, StatefulOracle.ofStateless, StatefulOracle.cached,
-    pure_bind]
+  unfold StatefulOracle.experiment StatefulOracle.runGame
+  simp only [StatefulOracle.prod, srEmptyWorld, StatefulOracle.empty, StatefulOracle.ofStateless,
+    StatefulOracle.cached, StatefulOracle.ofHandler, pure_bind]
+  let handler : QueryImpl (unifSpec + ([]ₒ + spec))
+      (StateT (PUnit × spec.QueryCache) ProbComp) :=
+    (QueryImpl.id' unifSpec).liftTarget (StateT (PUnit × spec.QueryCache) ProbComp) +
+      (QueryImpl.Stateful.ofStateless (QueryImpl.empty : QueryImpl []ₒ ProbComp)).parallelStateT
+        spec.randomOracle
+  change (simulateQ handler program).run' (PUnit.unit, ∅) = _
   let base : QueryImpl (unifSpec + ([]ₒ + spec)) (StateT spec.QueryCache ProbComp) :=
     ⟨fun
       | .inl q => spec.romImpl (.inl q)
       | .inr (.inl q) => nomatch q
       | .inr (.inr q) => spec.romImpl (.inr q)⟩
   rw [QueryImpl.simulateQ_simulateQ_eq_of_apply (impl := base)]
-  · unfold StatefulOracle.runStage
-    apply run'_simulateQ_eq_of_query_map_eq _ base Prod.snd
+  · apply run'_simulateQ_eq_of_query_map_eq _ base Prod.snd
     rintro (q | q | q) ⟨st, cache⟩
-    · simp [base, unifFwdImpl, QueryImpl.liftTarget, Prod.map]
+    · simp [handler, base, unifFwdImpl, QueryImpl.liftTarget, Prod.map]
     · exact q.elim
-    · simp [base, OracleSpec.romImpl, QueryImpl.parallelStateT_apply, Prod.map]
+    · simp [handler, base, OracleSpec.romImpl, QueryImpl.parallelStateT_apply, Prod.map]
   · rintro (q | q | q)
     · exact simulateQ_spec_query spec.romImpl (.inl q)
     · exact q.elim
@@ -92,7 +97,7 @@ abbrev HasUniformTableLaw (init : ProbComp (QueryImpl legacy Id)) : Prop :=
   let : MeasurableSpace (QueryImpl legacy Id) := ⊤
   𝒟[init] = ProbabilityTheory.uniformOn Set.univ
 
-/-- The standard uniform sampler satisfies the initializer hypothesis. -/
+/-- A draw from a `SampleableType` on the table type has the uniform table law. -/
 theorem hasUniformTableLaw_selectElem (sampler : SampleableType (QueryImpl legacy Id)) :
     HasUniformTableLaw sampler.selectElem := by
   let : MeasurableSpace (QueryImpl legacy Id) := ⊤
@@ -103,15 +108,15 @@ theorem hasUniformTableLaw_map {β : Type} [SampleableType β]
     (e : β ≃ QueryImpl legacy Id) : HasUniformTableLaw (e <$> ($ᵗ β)) :=
   hasUniformTableLaw_selectElem (SampleableType.ofEquiv e)
 
-/-- Compare lazy keyed sampling with an eager uniform table on the corresponding legacy keys.
-The empty-world experiments give every program the same law, including its private draws. -/
+/-- With finitely many keys, the lazy cache and a uniformly sampled legacy table give the
+same law for every program in the empty world. Both experiments preserve private draws. -/
 theorem srExperiment_evalDistEq_eager [DecidableEq ι] [Finite ι]
     [∀ q, SampleableType (spec.Range q)]
     (init : ProbComp (QueryImpl legacy Id)) (hInit : HasUniformTableLaw init)
     (key : spec.Domain ≃ legacy.Domain)
     (answer : ∀ q, spec.Range q ≃ legacy.Range (key q))
     (program : OracleComp (unifSpec + ([]ₒ + spec)) α) :
-    experiment (srEmptyWorld.prod (.cached spec)) program =ᵈ
+    (srEmptyWorld.prod (.cached spec)).experiment program =ᵈ
       (init >>= fun table =>
         simulateQ (srFixedTableImpl (srTransportTable key answer table)) program) := by
   let : Fintype ι := Fintype.ofFinite ι
@@ -119,7 +124,7 @@ theorem srExperiment_evalDistEq_eager [DecidableEq ι] [Finite ι]
   let : Nonempty ((q : ι) → spec.Range q) := ⟨fun q => Classical.arbitrary (spec.Range q)⟩
   let : SampleableType ((q : ι) → spec.Range q) := SampleableType.ofFintype _
   let : MeasurableSpace α := ⊤
-  have hEager : experiment (srEmptyWorld.prod (.cached spec)) program =ᵈ
+  have hEager : (srEmptyWorld.prod (.cached spec)).experiment program =ᵈ
       ($ᵗ ((q : ι) → spec.Range q) >>= fun g =>
         simulateQ (srFixedTableImpl (QueryImpl.ofFn g)) program) := by
     apply EvalDistEq.of_evalDist_eq

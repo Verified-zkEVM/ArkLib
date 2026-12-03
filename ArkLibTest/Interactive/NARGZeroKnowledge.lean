@@ -30,7 +30,8 @@ private def reduction : NARG.Reduction worldSpec Bool input.Witness Bool
 private def emptySimulator : NARG.ZKSimulator world Bool Bool :=
   fun _ => pure (true, (∅ : AList worldSpec.Range))
 
-/-- The proof is constant even though the prover's local payload is the witness. -/
+/-- A simulator that returns the same constant proof and the empty oracle program achieves zero
+distinguishing error. The prover returns the witness locally. -/
 example :
     NARG.zeroKnowledge reduction world input (fun _ w => w) counts (fun _ => 0) := by
   refine ⟨emptySimulator, ?_⟩
@@ -41,8 +42,7 @@ example :
   have heq : NARG.zkRealExp reduction world.toStatefulOracle (fun _ w => w) adv =
       NARG.zkSimExp world emptySimulator adv := by
     simp [NARG.zkRealExp, NARG.zkSimExp, NARG.zkProofProgram, reduction, emptySimulator,
-      StatefulOracle.runStage, StatefulOracle.runGame, StateT.run'_eq, StateT.run_bind,
-      install_empty]
+      StatefulOracle.runGame, StateT.run'_eq, StateT.run_bind, install_empty]
   rw [heq]
   simp
 

@@ -7,7 +7,8 @@ Authors: Quang Dao
 import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 import VCVio.OracleComp.FinRatPMF
 
-/-! Execution tests for a two-round protocol whose last message echoes the public challenge. -/
+/-! Execution tests for a protocol in which the prover's second message echoes the challenge
+when its first world query returns `false`. -/
 
 namespace Interactive.Tests.FiatShamir
 
@@ -33,7 +34,7 @@ private instance (q : ChallengeNode plainSig protocol) :
 private abbrev worldSpec : OracleSpec Unit := fun _ => Bool
 
 -- The prover sees false on its first query. The verifier sees true on its next query.
-private def world : StatefulOracle worldSpec where
+private def world : StatefulOracle unifSpec worldSpec where
   State := Bool
   init := pure false
   impl := ⟨fun _ => fun seen => pure (seen, true)⟩
@@ -49,15 +50,15 @@ private def reduction : Proof worldSpec protocol Unit (fun _ => Unit) where
 
 run_cmd do
   let verdicts := (fun obs => obs.2.2) <$>
-    experiment (world.prod (.fresh _)) (reduction.runOutcome () ())
+    (world.prod (.fresh _)).experiment (reduction.runOutcome () ())
   unless (simulateQ FinRatPMF.finRatImpl verdicts).prob (some ()) == 1 do
     throwError "the source verifier should accept every honest transcript"
 
 private def keyedWorld := world.prod (.cached (keyedChallengeSpec Unit protocol))
 
--- Check both private-coin branches and the verdict after the verifier replays the challenge.
+-- Both first messages occur with probability one half, and the verifier accepts both.
 run_cmd do
-  let outcomes := experiment (keyedWorld.prod (.fresh _)) (reduction.fiatShamir.runOutcome () ())
+  let outcomes := (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ())
   let observed := (fun obs => ((show Bool from obs.1.1.1), obs.2.2)) <$> outcomes
   let law := simulateQ FinRatPMF.finRatImpl observed
   unless law.prob (false, some ()) == 1 / 2 && law.prob (true, some ()) == 1 / 2 do
@@ -67,18 +68,18 @@ private def rejecting : Proof worldSpec protocol Unit (fun _ => Unit) :=
   { reduction with verifier := ⟨fun _ _ _ => failure⟩ }
 
 run_cmd do
-  let verdicts := (fun obs => obs.2.2) <$> experiment (keyedWorld.prod (.cached _))
+  let verdicts := (fun obs => obs.2.2) <$> (keyedWorld.prod (.cached _)).experiment
     (rejecting.fiatShamir.runOutcome () ())
   unless (simulateQ FinRatPMF.finRatImpl verdicts).prob none == 1 do
     throwError "the compiler should retain rejection as an outcome"
 
 example :
-    experiment (keyedWorld.prod (.cached _)) (reduction.fiatShamir.runOutcome () ()) =
-      experiment (keyedWorld.prod (.fresh _)) (reduction.fiatShamir.runOutcome () ()) :=
+    (keyedWorld.prod (.cached _)).experiment (reduction.fiatShamir.runOutcome () ()) =
+      (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ()) :=
   Protocol.narg.experiment_cached_eq_fresh (ProofType := Path protocol) keyedWorld
     (reduction.fiatShamir.runOutcome () ())
 
--- The chooser, the proof and the final payload each use one public query.
+-- The adversary makes one public query in each of statement choice, proof and payload generation.
 private abbrev publicBit : OracleComp (unifSpec + worldSpec) Bool :=
   liftM ((unifSpec + worldSpec).query (.inr ()))
 
@@ -93,19 +94,19 @@ example : IsQueryBoundP adversary.nargProgram (fun q => q.isRight) 3 := by
 example : ¬ IsQueryBoundP adversary.nargProgram (fun q => q.isRight) 2 := by
   simp [AdaptiveProver.nargProgram, adversary, publicBit]
 
--- The chooser sets the world bit. Verification must still see that bit after either translation.
+-- The SR prover sets the world bit. The verifier must read the updated bit in every game.
 private def srAdversary : SRProver worldSpec Unit protocol (fun _ _ => Unit) := do
   let spec := unifSpec + (worldSpec + keyedChallengeSpec Unit protocol)
   let bit ← liftM (spec.query (.inr (.inl ())))
   return ⟨(), ⟨bit, (), true, ()⟩, ()⟩
 
 run_cmd do
-  let original := (fun obs => obs.verdict) <$> experiment keyedWorld
+  let original := (fun obs => obs.verdict) <$> keyedWorld.experiment
     (srGame reduction.verifier srAdversary)
-  let compiled := (fun z => z.2.2.2) <$> experiment (keyedWorld.prod (.fresh _))
+  let compiled := (fun z => z.2.2.2) <$> (keyedWorld.prod (.fresh _)).experiment
     (reduction.verifier.fiatShamir.adaptiveRun
       (srAdversary.toNARG (Out := fun _ => Unit) (fun _ _ => id)))
-  let roundTrip := (fun obs => obs.verdict) <$> experiment keyedWorld
+  let roundTrip := (fun obs => obs.verdict) <$> keyedWorld.experiment
     (srGame reduction.verifier (srAdversary.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)
   for game in [original, compiled, roundTrip] do
     let law := simulateQ FinRatPMF.finRatImpl game
@@ -116,8 +117,8 @@ private abbrev keyedSpec := worldSpec + keyedChallengeSpec Unit protocol
 
 private def chooserNode : ChallengeNode plainSig protocol := ⟨.inr ⟨true, .inl ()⟩, rfl⟩
 
--- The chooser sets the world bit and queries the challenge following the first message true.
--- The proof starts with false, so completion draws a different challenge.
+-- The chooser sets the world bit and queries the challenge on the true branch.
+-- The proof starts on the false branch, where completion queries a different challenge key.
 private def keyedAdversary :
     AdaptiveProver keyedSpec Unit (Protocol.narg (Path protocol)) (fun _ => Unit) where
   State := Bool
@@ -152,13 +153,13 @@ private def decoder :
 run_cmd do
   let V := reduction.verifier
   let adv := keyedAdversary.toSR
-  let original := experiment keyedWorld
+  let original := keyedWorld.experiment
     (srExtractionGame V (FiatShamir.srWitness (fun _ => decoder))
       (FiatShamir.srReadOut (fun _ => decoder)) extraction adv)
-  let compiled := experiment (keyedWorld.prod (.fresh _))
+  let compiled := (keyedWorld.prod (.fresh _)).experiment
     (V.fiatShamir.adaptiveExtractionGame (fun _ => decoder.reader)
       compiledExtractor keyedAdversary)
-  let roundTrip := experiment keyedWorld
+  let roundTrip := keyedWorld.experiment
     (srExtractionGame V (output := NARG.Verifier.proofOutput (Path protocol))
       (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
         (adv.toNARG (Out := fun _ => Unit) (fun _ _ => id)).toSR)

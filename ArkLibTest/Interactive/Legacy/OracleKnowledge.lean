@@ -91,7 +91,7 @@ def five : ∀ i, InStmt i := fun _ => (5 : Nat)
 
 /-! ### The transfers -/
 
-example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle shared)
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
@@ -105,11 +105,11 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle sha
       (liftOracleExtractor logExtractor.withCoins) ε ↔
       (sharedVerifier.toVerifier.liftOracles
         (targetSpec := unifSpec + shared)).knowledgeSoundnessWith
-        world.init world.withCoins.impl
+        world.init world.withImports.impl
         relIn relOut (combinedExtractor logExtractor.withCoins) ε :=
   oracleKnowledgeSoundnessWith_iff world sharedVerifier relIn relOut logExtractor.withCoins ε
 
-example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle shared)
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
@@ -122,7 +122,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle sha
       ((legacyRel relOut).const _) (knowledgeOutputDecoderOn (oracleProtocol twoWay) relOut) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins shared (Nat × ∀ i, InStmt i) Nat Nat twoWay,
         (sharedVerifier.toVerifier.liftOracles
-          (targetSpec := unifSpec + shared)).knowledgeSoundnessWith world.init world.withCoins.impl
+          (targetSpec := unifSpec + shared)).knowledgeSoundnessWith
+          world.init world.withImports.impl
           relIn relOut (combinedExtractor E) ε :=
   oracleKnowledgeSoundness_iff world sharedVerifier relIn relOut ε
 

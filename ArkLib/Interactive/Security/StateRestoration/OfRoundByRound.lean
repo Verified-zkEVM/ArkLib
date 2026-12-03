@@ -18,10 +18,13 @@ For the IP state-restoration games of [ChiesaYogev2024, v1.2, Definitions 13.2.1
 A challenge key identifies the input and the preceding prover messages. The answer table
 supplies the preceding challenges. Resampling the key leaves that history unchanged.
 
-The resulting bound extends the round-by-round argument of [CCHLRRW19] to restoration.
-The tree bound adds the supremum of the completion path sums to `Q` times the largest node error.
-For `k` fixed rounds with node errors at most `e`, the loss is `(Q + k) * e`.
-This matches [ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`.
+The error bound adds the supremum of the completion path sums to `Q` times the supremum of
+the node errors. With at most `k` challenges per path and node errors at most `e`, the error
+is at most `(Q + k) * e`. The fixed-round case gives the bounds of
+[ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The round-by-round
+argument used here is from [CCHLRRW19]. When backward extraction depends only on the statement
+and prover messages, the deterministic extractor has the prover-message form of
+[ChiesaYogev2024, v1.2, Construction 31.3.2].
 -/
 
 @[expose] public section
@@ -32,7 +35,7 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp 
 open scoped ENNReal
 
 variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type}
-  {V : Verifier ambient s S T} {world : StatefulOracle ambient}
+  {V : Verifier ambient s S T} {world : StatefulOracle unifSpec ambient}
   {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
   {Out WitOut : S → Path s → Type}
   {ε : ChallengeNode plainSig s → ℝ≥0∞} {Q k : ℕ} {e : ℝ≥0∞}
@@ -43,8 +46,10 @@ variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → 
 local notation "Obs" => SROutcome ambient S s Out T
 local notation "bound" => Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainSig s path, ε c
 
-/-- Suppose each occurrence of a game event identifies a bad challenge in the completed
-transcript. The node resampling bounds then bound the probability of the event. -/
+/-- An event in the state-restoration game has probability at most `Q` times the supremum
+of the node errors plus the supremum of their sums along completion paths. In each supported
+fixed-table run satisfying the event, the completed transcript must contain a bad challenge.
+The corresponding node error bounds its bad-answer probability under uniform resampling. -/
 theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient S s Out)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hq : IsQueryBoundP adv counts Q)
     (event : Obs → Prop) (bad : S × ChallengeNode plainSig s → PlainTable S s → Prop)
@@ -55,16 +60,17 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient S s Out)
       (∀ t, obs.verdict = some t → V.validAcceptance world.impl obs.stmt obs.view.1
         (· = cast (congrArg T obs.view.2.symm) t)) →
       event obs → ∃ entry ∈ obs.view.1.challengeEntries, bad (obs.stmt, entry.1) table) :
-    Pr{let obs ← experiment (world.prod (.cached _)) (srGame V adv)}[event obs] ≤ bound := by
+    Pr{let obs ← (world.prod (.cached _)).experiment (srGame V adv)}[event obs] ≤ bound := by
   let p : OracleComp (unifSpec + (ambient + keyedChallengeSpec S s)) Obs := srGame V adv
   let error : S × ChallengeNode plainSig s → ℝ≥0∞ := fun key => ε key.2
   let costModel : CostModel (unifSpec + (ambient + keyedChallengeSpec S s)) ℝ≥0∞ :=
     ⟨srQueryWeight ε⟩
   have hcost : WorstCaseCostBound p costModel bound := srGame_worstCaseCostBound V adv hcounts hq ε
-  refine world.prEvent_cached_le_of_bad_queries
-    (keyed := keyedChallengeSpec S s) p error bound hcost event bad hbad ?_
+  refine StatefulOracle.prEvent_cached_le_of_bad_queries
+    (keyed := keyedChallengeSpec S s) world p error bound hcost event bad hbad ?_
   intro st table z hz he
-  have agrees := world.fixedTable_agrees (keyed := keyedChallengeSpec S s) table p st z hz
+  have agrees := StatefulOracle.fixedTable_agrees (keyed := keyedChallengeSpec S s)
+    world table p st z hz
   let so : QueryImpl (keyedChallengeSpec S s) ProbComp := (QueryImpl.ofFn table).liftTarget ProbComp
   obtain ⟨hits, accepts⟩ := srGame_cache_hits_and_verdict V world so adv (st, ∅) z hz
   obtain ⟨entry, hm, hb⟩ := htrace z.1 table (fun a ha => agrees (hits a ha)) accepts he
@@ -80,9 +86,10 @@ private theorem validAcceptance_of_verdict {stmt : S} {path : Path s} (view : Pl
   obtain ⟨st, t', final, hv, rfl⟩ := (V.validAcceptance_iff_support ..).mp h
   exact (V.validAcceptance_iff_support ..).mpr ⟨st, _, final, hv, ht⟩
 
-/-- Round-by-round soundness implies IP state-restoration soundness
-([ChiesaYogev2024, v1.2, Theorem 31.2.1], [CCHLRRW19]). The node errors hold uniformly over
-admissible false statements, including the statement the prover chooses after querying the cache. -/
+/-- A round-by-round sound verifier has state-restoration soundness error at most `Q` times
+the supremum of the node errors plus the supremum of their sums along completion paths.
+The budget `Q` counts every keyed query. The prover may choose its input after querying
+the cache. -/
 theorem Verifier.srSoundness_of_rbrSoundness
     (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig s) ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
@@ -99,7 +106,7 @@ theorem Verifier.srSoundness_of_rbrSoundness
     (measurable_fst (MeasurableSet.of_discrete (s := {x | input.admissible x}))).inter
       ((measurable_fst (MeasurableSet.of_discrete (s := {x | ¬ input.language x}))).inter
         (measurable_snd (MeasurableSet.of_discrete (s := {x | accepts x}))))
-  let game := experiment (world.prod (.cached _)) (srGame V adv.val)
+  let game := (world.prod (.cached _)).experiment (srGame V adv.val)
   let tag (obs : SROutcome ambient S s Out T) := (obs.stmt, obs)
   have hb : Pr{let obs ← game}[event (tag obs)] ≤ bound := by
     apply srGame_prEvent_le_of_bad_entries (V := V) (world := world) adv.val hcounts adv.property
@@ -110,11 +117,12 @@ theorem Verifier.srSoundness_of_rbrSoundness
   have hprob := (prEvent_map game tag event).le.trans hb
   rw [prEvent_eq_evalDist (tag <$> game) event (measurableSet_setOfPred.mp hm)] at hprob
   dsimp only [game] at hprob
-  rw [← experiment_map] at hprob
+  rw [← StatefulOracle.experiment_map] at hprob
   exact hprob
 
 omit [DecidableEq (ChallengeNode plainSig s)] [∀ q, SampleableType (challengeSpec plainSig s q)] in
-/-- Uniform bounds on node error and path length give the uniform SR error. -/
+/-- If each node error is at most `e` and at most `k` challenge nodes lie on each path,
+the state-restoration tree bound is at most `(Q + k) * e`. -/
 theorem srError_le_uniform (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
     bound ≤ (Q + k : ℕ) * e := by
@@ -142,9 +150,9 @@ local notation "KState" => KnowledgeStateFunction plainSig s S W input.Witness i
   input.rel (fun stmt tr wit =>
     V.validAcceptance world.impl stmt tr (fun t => relOut stmt tr t wit))
 
-/-- The completed-view SR extractor decodes its output witness at the full transcript. On success
-it runs `extractAlong` backwards to the root. On failure it returns `none`. The extractor makes no
-queries, ignores both logs, and depends only on the knowledge state function and decoder. -/
+/-- Decode the output witness at the completed transcript and extract the input witness
+backwards along that transcript. The extractor uses the completed view and the decoded witness
+without querying either oracle or reading either log. -/
 def KnowledgeStateFunction.srExtractor {Win : S → Type} {admissible : S → Prop}
     {relIn : ∀ stmt, Win stmt → Prop} {validOutput : ∀ stmt tr, W stmt tr → Prop}
     (F : KnowledgeStateFunction plainSig s S W Win admissible relIn validOutput)
@@ -204,9 +212,10 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     | none => simp [result, hv]
     | some t =>
       cases hw : witness obs.stmt obs.path obs.view t obs.proverOut <;> simp [result, hv, hw, hrun]
-  change 𝒟[experiment _ (srExtractionGame V witness readOut E adv.val)] {z | event z} ≤ bound
-  rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm), runEq, experiment_map,
-    prEvent_map]
+  change 𝒟[(world.prod (.cached _)).experiment
+    (srExtractionGame V witness readOut E adv.val)] {z | event z} ≤ bound
+  rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm), runEq,
+    StatefulOracle.experiment_map, prEvent_map]
   apply srGame_prEvent_le_of_bad_entries adv.val hcounts adv.property _ F.badPlainKey
     (KnowledgeStateFunction.badPlainKey_resample_bound bounded)
   rintro ⟨stmt, path, ⟨tr, rfl⟩, out, verdict, queries, checked⟩ table hit accepts failure
@@ -232,12 +241,10 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     simp only [Option.bind_some, hw]
     exact agree obs payload decoded ha hd hleaf
 
-/-- The general `SRExtractor` built from a locally bounded RBR knowledge state function satisfies
-SR knowledge soundness at every budget. The prover may choose any admissible statement after its
-queries. [ChiesaYogev2024, v1.2, Definition 13.2.3] gives the IP extractor the completed
-challenges, final messages, salts and move-response trace. ArkLib's reduction model also supplies
-the decoded output witness. On an admissible input with a valid SR output witness, the partial
-decoder must return an RBR witness related to the supported verdict. -/
+/-- The completed-view extractor for a locally bounded knowledge state function certifies
+state-restoration knowledge soundness at every budget `Q`. The error bound is `Q` times the
+supremum of the node errors plus the supremum of their sums along completion paths. The decoder
+must preserve the output relation on supported valid acceptances of admissible inputs. -/
 theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainSig s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
@@ -257,11 +264,10 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
   intro hd _
   simp only [hd, Option.map_some]
 
-/-- If backward extraction on valid outputs factors through the statement and prover messages,
-the trace-only deterministic extractor can use that function at every budget. The factoring
-identity applies on admissible inputs when decoding succeeds and the decoded witness is valid
-for a supported acceptance.
-This gives the prover-message case of [ChiesaYogev2024, v1.2, Construction 31.3.2]. -/
+/-- If backward extraction on supported valid acceptances of admissible inputs agrees
+with `f` on the statement and prover messages, the deterministic extractor using `f`
+certifies state-restoration knowledge soundness. At each budget `Q`, the error bound is
+`Q` times the supremum of the node errors plus the supremum of their sums along completion paths. -/
 theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
     (F : KState) (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainSig s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
@@ -284,9 +290,10 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
   intro hd hv
   exact factors stmt tr out w ha hd hv
 
-/-- Node-indexed round-by-round knowledge soundness implies SR knowledge soundness with the
-completed-view extractor, following [ChiesaYogev2024, v1.2, Theorem 31.3.1]. The partial decoder
-can use the challenges to construct a witness whose type depends on the completed transcript. -/
+/-- A round-by-round knowledge-sound verifier has a completed-view extractor for
+state-restoration knowledge soundness when the decoder preserves the output relation on
+supported valid acceptances. At budget `Q`, its error bound is `Q` times the supremum of
+the node errors plus the supremum of their sums along completion paths. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig s) ε)

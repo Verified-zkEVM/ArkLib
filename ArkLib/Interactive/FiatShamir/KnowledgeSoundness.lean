@@ -15,15 +15,15 @@ public import ArkLib.Interactive.NonInteractive.Logged
 The verifier's completion queries determine its view. Removing those queries from its log
 leaves exactly the decision log of the source verifier.
 
-On acceptance, the one-message witness decoder receives the path, payload and accepted verdict
-at the chosen statement. Its SR translation ignores the additional completed view. The extractor
-receives the completed challenges from the verifier log, as in the straight-line fragment of
-[ChiesaYogev2024, v1.2, Theorem 14.4.1]. This theorem abstracts from extraction time.
-In the straight-line case of [CO25, Theorem 3.19], the extractor reads the statement, the proof
-or final messages, and the prover's trace [CO25, Definitions 3.6 and 3.14]. The rewinding case
-also gives the extractor the verifier's challenges and black-box access to the prover.
-Use `SRExtractor.ofDeterministic` and `FiatShamir.deterministicExtractor` for the restricted
-straight-line inputs.
+On acceptance, the compiled and SR witness decoders receive the same statement, path, payload
+and verdict. The SR decoder also receives the completed view, which the translated decoder
+ignores. The Fiat–Shamir extractor can reconstruct the completed view from the verifier log,
+as in the straight-line fragment of [ChiesaYogev2024, v1.2, Theorem 14.4.1]. The equivalence
+concerns the probability of valid acceptance with failed extraction.
+The extractors in [CO25, Theorem 3.19]
+read the statement, the prover's trace and the proof or final messages
+([CO25, Definitions 3.6 and 3.14]) in the straight-line case. The rewinding case also gives
+the extractor the verifier's challenges and black-box access to the prover.
 -/
 
 @[expose] public section
@@ -101,7 +101,8 @@ def FiatShamir.srWitness (D : Decoder) (stmt : S) (p : Path s) (_view : PlainVie
     Option ((output p).Witness t) :=
   (D stmt).witness ⟨⟨p, ()⟩, out, some t⟩ t rfl
 
-/-- Convert the decoded witness for the SR extractor using the compiled decoder. -/
+/-- Convert a witness for the accepted SR output statement into the compiled extractor's
+output-witness type for the same path. -/
 def FiatShamir.srReadOut (D : Decoder) (stmt : S) (p : Path s) (t : T p)
     (w : (output p).Witness t) :=
   (D stmt).convert ⟨p, ()⟩ t w
@@ -135,7 +136,7 @@ private theorem extraction_eq (V : Verifier ambient s S T) (D : Decoder)
       rfl
 
 variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)] (world : StatefulOracle ambient)
+  [∀ q, SampleableType (challengeSpec plainSig s q)] (world : StatefulOracle unifSpec ambient)
   (V : Verifier ambient s S T)
 
 /-- The joint Fiat–Shamir experiment projects the SR outcome to the proof, payload and verdict.
@@ -143,14 +144,14 @@ The projection preserves the chosen statement and the extracted witness. -/
 theorem Verifier.experiment_fiatShamir_extraction (D : Decoder)
     (E : Extractor.StraightLine World compiled Win Wout)
     (adv : AdaptiveProver World S compiled Out) :
-    experiment ((world.prod (.cached _)).prod (.fresh _))
+    ((world.prod (.cached _)).prod (.fresh _)).experiment
         (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv) =
       (fun z => ⟨z.1, SROutcome.nargOutcome z.2.1, z.2.2⟩) <$>
-        experiment (world.prod (.cached _))
+        (world.prod (.cached _)).experiment
           (srExtractionGame V (FiatShamir.srWitness D) (FiatShamir.srReadOut D)
             E.toSR adv.toSR) := by
   rw [NARG.adaptiveExtractionGame_eq, Protocol.narg.experiment_prod _ (.fresh _) PUnit.unit rfl,
-    extraction_eq, experiment_map]
+    extraction_eq, StatefulOracle.experiment_map]
 
 local notation "NObs" => Outcome plainSig compiled Out (fun p => T (Protocol.narg.pathEquiv p))
 
@@ -197,10 +198,10 @@ private theorem bad_mass (input : PromiseRelation S) (D : Decoder)
     letI : MeasurableSpace Obs := ⊤
     letI : MeasurableSpace NObs := ⊤
     letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-    𝒟[experiment ((world.prod (.cached _)).prod (.fresh _))
+    𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
       (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv)]
         {z | bad input (fun x => (D x).judgement.valid) z} =
-    𝒟[experiment (world.prod (.cached _))
+    𝒟[(world.prod (.cached _)).experiment
       (srExtractionGame V (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E.toSR adv.toSR)]
         {z | bad input (fun _ =>
           (SROutcome.outputJudgement output (FiatShamir.srClaim D)
@@ -213,7 +214,7 @@ private theorem bad_mass (input : PromiseRelation S) (D : Decoder)
     V.experiment_fiatShamir_extraction world D E adv, prEvent_map]
   apply prEvent_congr_of_support
   intro z hz
-  have hz' := support_experiment_subset _ _ hz
+  have hz' := StatefulOracle.support_experiment_subset _ _ hz
   rw [srExtractionGame, mem_support_bind_iff] at hz'
   obtain ⟨o, _, hz'⟩ := hz'
   rw [_root_.support_map] at hz'
@@ -229,10 +230,10 @@ private theorem marginal (input : PromiseRelation S) (D : Decoder)
     letI : MeasurableSpace S := ⊤
     letI : MeasurableSpace NObs := ⊤
     letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-    𝒟[experiment ((world.prod (.cached _)).prod (.fresh _))
+    𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
       (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv.val)].map
       ExtractionInterface.observation =
-      𝒟[experiment ((world.prod (.cached _)).prod (.fresh _))
+      𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
         (V.fiatShamir.adaptiveRun adv.val)] := by
   let : MeasurableSpace S := ⊤
   let : MeasurableSpace Obs := ⊤
@@ -242,7 +243,8 @@ private theorem marginal (input : PromiseRelation S) (D : Decoder)
   have h := V.srExtractionInterface_marginal world counts Q (FiatShamir.srWitness D)
     (FiatShamir.srReadOut D) E.toSR ⟨a, (adv.val.isQueryBoundP_toSR_iff ..).mpr adv.property⟩
   dsimp only [Verifier.srExtractionInterface, Verifier.srModel] at h
-  rw [← evalDist_map _ ExtractionInterface.measurable_observation, experiment_map] at h
+  rw [← evalDist_map _ ExtractionInterface.measurable_observation,
+    StatefulOracle.experiment_map] at h
   let project (z : S × Obs) := (z.1, z.2.nargOutcome)
   have hp : Measurable project :=
     measurable_fst.prodMk
@@ -254,11 +256,9 @@ private theorem marginal (input : PromiseRelation S) (D : Decoder)
     V.experiment_fiatShamir_outcome world adv.val]
   exact hm
 
-/-- Adaptive Fiat–Shamir knowledge soundness with a fixed extractor is equivalent to SR knowledge
-soundness with its translation. The two judgements use the same decoded witness on acceptance.
-For a trace-only function `f`, take `E` to be `FiatShamir.deterministicExtractor f`.
-Then `FiatShamir.toSR_deterministicExtractor` identifies its translation with
-`SRExtractor.ofDeterministic f`, giving trace-only extraction in both games. -/
+/-- At budget `Q` and error `ε`, adaptive Fiat–Shamir knowledge soundness for extractor `E` is
+equivalent to adaptive SR knowledge soundness for its translation. The two judgements use the same
+decoded witness on acceptance. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (input : PromiseRelation S) (D : Decoder)
     (E : Extractor.StraightLine World compiled input.Witness Wout) (ε : ℝ≥0∞) :
     NARG.Verifier.knowledgeSoundnessWith V.fiatShamir (world.prod (.cached _))
@@ -289,8 +289,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (input : PromiseRelation S
     exact ⟨marginal world V counts Q input D E adv, le_rfl,
       (bad_mass world V input D E adv.val).le.trans bound⟩
 
-/-- One NARG extractor works for every budget exactly when one SR extractor works for every
-budget with the same witness decoder and error function. -/
+/-- The compiled verifier has one extractor that meets the error bound at every budget exactly
+when the SR verifier has one extractor that meets the same bounds using the translated decoder. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (input : PromiseRelation S)
     (D : Decoder) (error : ℕ → ℝ≥0∞) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _))
@@ -307,8 +307,10 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (input : PromiseRe
     rw [SRExtractor.toSR_toNARG]
     exact h q
 
-/-- One translated extractor works at every query budget with error `(Q + k) * e`.
-The completed-view extractor comes from the round-by-round knowledge state function
+/-- Round-by-round knowledge soundness gives one Fiat–Shamir extractor with error
+`(Q + k) * e` at every budget `Q` when all keyed challenge queries count, each round has error
+at most `e`, and every path has at most `k` challenges. On admissible inputs with valid acceptance,
+every valid compiled output witness must decode to a valid source output witness
 ([ChiesaYogev2024, v1.2, Theorem 31.3.1]). -/
 theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
     {input : PromiseRelation S} (D : Decoder) {W : S → Transcript plainSig s → Type}

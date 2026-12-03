@@ -100,11 +100,12 @@ private def output (_ : Path rounds.protocol) : PromiseRelation (Fin 4) where
   Witness _ := Unit
   rel t _ := t = 0
 
--- The verifier returns the second challenge. A false statement succeeds exactly when it is zero.
+-- The verifier returns the second challenge. A false statement succeeds exactly when that
+-- challenge is zero.
 private def verifier : Verifier []ₒ rounds.protocol Unit (fun _ => Fin 4) where
   decide _ _ view := pure view.1.2.2.2.1
 
-private def state (world : StatefulOracle []ₒ) :
+private def state (world : StatefulOracle unifSpec []ₒ) :
     StateFunction plainSig rounds.protocol Unit input.admissible input.language
       (fun stmt tr => verifier.validAcceptance world.impl stmt tr (output tr.path).language) where
   toFun {_} sp history _ := match sp, history with
@@ -138,7 +139,7 @@ private def state (world : StatefulOracle []ₒ) :
             rw [support_pure, Set.mem_singleton_iff] at ht
             exact h ((Option.some.inj (congrArg Prod.fst ht)).symm.trans hz)
 
-private theorem rbr (world : StatefulOracle []ₒ) :
+private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
     verifier.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol)
       (fun _ => 1 / 4) := by
   refine ⟨state world, ?_⟩
@@ -169,8 +170,9 @@ private theorem rbr (world : StatefulOracle []ₒ) :
               rfl
         | down _ sp => cases sp
 
--- One adversarial query and two completion queries give an SR error of at most three quarters.
-example (world : StatefulOracle []ₒ) :
+-- One adversarial query and two challenge nodes on the completion path give an SR error of at
+-- most three quarters.
+example (world : StatefulOracle unifSpec []ₒ) :
     verifier.srSoundness world (fun _ => True) input output 1 (3 / 4) := by
   convert Verifier.srSoundness_of_rbrSoundness_rounds_uniform (rounds := rounds)
     (world := world) (counts := fun _ => True) (Q := 1) (rbr world)

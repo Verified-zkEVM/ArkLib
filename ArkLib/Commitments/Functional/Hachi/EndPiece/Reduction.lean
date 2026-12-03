@@ -184,7 +184,7 @@ def endPieceExtractor
     (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig)) :
     Extractor.TreeBased (WEvalStatement K.TCom F m₀) (LiftedWitness Φ μ n) Unit
       (pSpecEndPiece (LiftedWitness Φ μ n))
-      (CWSSStructure.toShape (CWSSStructure.ofIsEmpty
+      (BlockCWSSStructure.toShape (BlockCWSSStructure.ofIsEmpty
         (pSpec := pSpecEndPiece (LiftedWitness Φ μ n)))).arity :=
   fun stmtIn tree _ => some (endPieceWitness Φ m₀ stmtIn tree.onlyPath.fullTranscript)
 
@@ -202,13 +202,13 @@ theorem endPiece_coordinateWiseSpecialSoundWith
     (K : LiftCom (LiftedWitness Φ μ n) (liftShort Φ bound bDig))
     [BEq K.TCom] [LawfulBEq K.TCom] (φF : ZMod q →+* F) :
     Verifier.coordinateWiseSpecialSoundWith init impl
-      CWSSStructure.ofIsEmpty
+      BlockCWSSStructure.ofIsEmpty
       (relWEvalClaim Φ m₀ bound bDig b K φF)
       (Set.univ : Set (Unit × Unit))
       (endPieceVerifier (oSpec := oSpec) Φ m₀ bound bDig b K φF)
       (endPieceExtractor Φ m₀ bound bDig K) := by
   refine Verifier.coordinateWiseSpecialSoundWith_of_isEmpty_challengeIdx init impl
-    CWSSStructure.ofIsEmpty _ _ _ (endPieceWitness Φ m₀) ?_
+    BlockCWSSStructure.ofIsEmpty _ _ _ (endPieceWitness Φ m₀) ?_
   intro stmtIn tr hAcc
   have hcheck : endPieceCheck Φ m₀ bound bDig b K φF stmtIn (tr 0) = true := by
     by_contra hc
@@ -346,7 +346,7 @@ def endPiece (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
       Unit Unit
       (pSpecEndPiece (LiftedWitness Φ μ n)) where
   verifier := endPieceVerifier (oSpec := oSpec) Φ m₀ bound bDig b K φF
-  struct := CWSSStructure.ofIsEmpty
+  struct := BlockCWSSStructure.ofIsEmpty
   relIn := relWEvalClaim Φ m₀ bound bDig b K φF
   relOut := Set.univ
   isGuarded := endPieceVerifierGuardedForm Φ m₀ bound bDig b K φF

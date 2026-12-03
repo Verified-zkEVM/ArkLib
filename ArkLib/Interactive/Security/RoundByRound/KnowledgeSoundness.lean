@@ -190,7 +190,8 @@ abbrev rbrKnowledgeSoundnessOfNodes {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P 
   rbrKnowledgeSoundness l s admissible relIn validOutput
     (PrefixDraw.ofNodes l draw) (PrefixError.ofNodes l ε)
 
-/-- Round-by-round knowledge soundness of a plain verifier. This is the definition to read first.
+/-- Round-by-round knowledge soundness of a plain verifier: `Interactive.rbrKnowledgeSoundness`
+for `plainSig`.
 
 A valid output at a complete transcript `tr` is an output witness `wit : W stmt tr` such that
 the verifier may accept `tr` (`V.validAcceptance`) with an output statement `t` satisfying
@@ -259,7 +260,8 @@ abbrev rbrKnowledgeSoundnessOfNodes {Win : (S × inputs.Data) → Type}
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit))
     (PrefixDraw.ofNodes oracleSig draw) (PrefixError.ofNodes oracleSig ε)
 
-/-- The node-indexed form is `rbrKnowledgeSoundness` with the node draw seen as a view draw. -/
+/-- `OracleVerifier.rbrKnowledgeSoundnessOfNodes` is `OracleVerifier.rbrKnowledgeSoundness` with
+the node draw read as a view draw (`PrefixDraw.ofNodesView`). -/
 theorem rbrKnowledgeSoundnessOfNodes_iff {Win : (S × inputs.Data) → Type}
     {W : (S × inputs.Data) → Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs)
