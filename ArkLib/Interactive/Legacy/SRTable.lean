@@ -60,6 +60,12 @@ private theorem experiment_eq_rom [DecidableEq ι] [∀ q, SampleableType (spec.
   unfold StatefulOracle.experiment StatefulOracle.runGame
   simp only [StatefulOracle.prod, srEmptyWorld, StatefulOracle.empty, StatefulOracle.ofStateless,
     StatefulOracle.cached, StatefulOracle.ofHandler, pure_bind]
+  let handler : QueryImpl (unifSpec + ([]ₒ + spec))
+      (StateT (PUnit × spec.QueryCache) ProbComp) :=
+    (QueryImpl.id' unifSpec).liftTarget (StateT (PUnit × spec.QueryCache) ProbComp) +
+      (QueryImpl.Stateful.ofStateless (QueryImpl.empty : QueryImpl []ₒ ProbComp)).parallelStateT
+        spec.randomOracle
+  change (simulateQ handler program).run' (PUnit.unit, ∅) = _
   let base : QueryImpl (unifSpec + ([]ₒ + spec)) (StateT spec.QueryCache ProbComp) :=
     ⟨fun
       | .inl q => spec.romImpl (.inl q)
@@ -68,9 +74,9 @@ private theorem experiment_eq_rom [DecidableEq ι] [∀ q, SampleableType (spec.
   rw [QueryImpl.simulateQ_simulateQ_eq_of_apply (impl := base)]
   · apply run'_simulateQ_eq_of_query_map_eq _ base Prod.snd
     rintro (q | q | q) ⟨st, cache⟩
-    · simp [base, OracleSpec.passthrough, unifFwdImpl, QueryImpl.liftTarget, Prod.map]
+    · simp [handler, base, unifFwdImpl, QueryImpl.liftTarget, Prod.map]
     · exact q.elim
-    · simp [base, OracleSpec.romImpl, QueryImpl.parallelStateT_apply, Prod.map]
+    · simp [handler, base, OracleSpec.romImpl, QueryImpl.parallelStateT_apply, Prod.map]
   · rintro (q | q | q)
     · exact simulateQ_spec_query spec.romImpl (.inl q)
     · exact q.elim
