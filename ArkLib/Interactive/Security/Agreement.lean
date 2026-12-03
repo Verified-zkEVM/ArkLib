@@ -149,7 +149,9 @@ theorem Agrees.validAcceptance_iff (h : Agrees V V')
 /-- Agreeing verifiers have equal extraction games, for every extractor, prover and family of
 output witnesses. -/
 theorem Agrees.extractionGame_eq (h : Agrees V V') {Out Wout : Transcript oracleSig s → Type}
-    {Witness : (S × inputs.Data) → Type} (readOut : ∀ tr, Out tr → Wout tr)
+    {Witness : (S × inputs.Data) → Type}
+    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
+      (T := OracleVerifier.Output T outputs))
     (E : Extractor.OracleStraightLine ambient s Witness Wout)
     (stmt : S × inputs.Data) (p : Prover oracleSig (unifSpec + ambient) s Out) :
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
@@ -174,23 +176,14 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {Out Wout : Transcript o
     [MeasurableSpace (S × inputs.Data)] [DiscreteMeasurableSpace (S × inputs.Data)]
     [mObs : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
-    (readOut : ∀ tr, Out tr → Wout tr)
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     [mWit : ∀ stmt, MeasurableSpace (input.Witness stmt)]
-    (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
+    (D : Extractor.OutputDecoder (l := oracleSig) (Out := Out) (Wout := Wout) output)
     (ε : ℝ≥0∞) :
-    (V.classicalModel (Out := Out) oracle (OracleSpec.SubSpec.identity ambient)
-          (OracleSpec.SubSpec.identity_lawful ambient) Function.injective_id).knowledgeSoundness
-        input output J
-        (V.classicalStraightLine input.Witness oracle readOut (OracleSpec.SubSpec.identity ambient)
-          (OracleSpec.SubSpec.identity_lawful ambient) Function.injective_id) ε ↔
-      (V'.classicalModel (Out := Out) oracle (OracleSpec.SubSpec.identity ambient)
-          (OracleSpec.SubSpec.identity_lawful ambient) Function.injective_id).knowledgeSoundness
-        input output J
-        (V'.classicalStraightLine input.Witness oracle readOut (OracleSpec.SubSpec.identity ambient)
-          (OracleSpec.SubSpec.identity_lawful ambient) Function.injective_id) ε := by
-  unfold AdversaryModel.knowledgeSoundness
+    V.classicalKnowledgeSoundness oracle input output D ε ↔
+      V'.classicalKnowledgeSoundness oracle input output D ε := by
+  unfold OracleVerifier.classicalKnowledgeSoundness AdversaryModel.knowledgeSoundness
   apply exists_congr
   intro E
   change Extractor.OracleStraightLine ambient s input.Witness Wout at E

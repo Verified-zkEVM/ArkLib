@@ -88,7 +88,7 @@ theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
 
 theorem evenReduction_completeness :
     evenReduction.completeness zeroOracle evenInput evenOutput (fun _ o => o)
-      (fun _ _ _ => ()) (fun _ w => w) 0 := by
+      (fun _ _ _ => some ()) (fun _ w => w) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n w (h : n % 2 = 0) => ?_⟩
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (evenReduction.runOutcome n w)] _
@@ -99,7 +99,7 @@ theorem evenReduction_completeness :
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact ⟨n, rfl, rfl, h⟩
+    exact ⟨n, rfl, rfl, (), rfl, h⟩
 
 theorem evenVerifier_soundness :
     evenVerifier.soundness zeroOracle evenInput evenOutput 0 := by
@@ -124,19 +124,19 @@ theorem tagLens_isSound :
 
 theorem tagLens_isComplete :
     tagLens.IsComplete taggedInput evenInput (fun _ w => w) (fun _ w => w)
-      (OutputJudgement.ofOutcome taggedOutput (fun _ o => o) (fun _ _ _ => ())).honest
-      (OutputJudgement.ofOutcome evenOutput (fun _ o => o) (fun _ _ _ => ())).honest
+      (OutputJudgement.ofOutcome taggedOutput (fun _ o => some o) (fun _ _ _ => some ())).honest
+      (OutputJudgement.ofOutcome evenOutput (fun _ o => some o) (fun _ _ _ => some ())).honest
       evenReduction.verifier.Compatible where
   proj_complete _ w h := ⟨w, h, rfl⟩
   lift_complete x _ _ _ o t _ := by
-    rintro ⟨t', ht', ho, hrel⟩
+    rintro ⟨t', ht', ho, _, _, hrel⟩
     cases ht'
-    exact ⟨(t, x.2), rfl, congrArg (·, x.2) ho, hrel⟩
+    exact ⟨(t, x.2), rfl, congrArg (Option.map (·, x.2)) ho, (), rfl, hrel⟩
 
 /-- Perfect completeness of the lifted reduction, from the inner one. -/
 theorem taggedReduction_completeness :
     taggedReduction.completeness zeroOracle taggedInput taggedOutput (fun _ o => o)
-      (fun _ _ _ => ()) (fun _ w => w) 0 :=
+      (fun _ _ _ => some ()) (fun _ w => w) 0 :=
   Reduction.liftContext_completeness tagLens evenReduction zeroOracle
     tagLens_isComplete evenReduction_completeness
 

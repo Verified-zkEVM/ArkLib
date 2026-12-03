@@ -16,8 +16,8 @@ public import VCVio.OracleComp.StatefulOracle.Stages
 The security notions of the interaction layer share one interface. An adversary model
 (`AdversaryModel`) supplies a class of adversaries and the joint subprobability law of the input
 statement and the completed outcome. An output judgement (`OutputJudgement`) reads the verifier's
-verdict, the prover's claimed statement and the output witness from an outcome. A rejected run
-returns a negative verdict. A failed run contributes no mass.
+verdict, the prover's claimed statement and an optional output witness from an outcome. A rejected
+run has verdict `none`. A failed run contributes no mass.
 
 The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`) contains every
 prover with private coins. The slots are coins, world, and challenges in that order.
@@ -79,33 +79,28 @@ noncomputable def AdversaryModel.ofFamily {S Obs : Type} [MeasurableSpace S] [Me
     simpa only [Measure.map_apply measurable_prodMk_left MeasurableSet.univ, Set.preimage_univ]
       using mass_le_one adv.1 adv.2
 
-/-- The accepted statement and witness used to judge a completed outcome.
-
-The output statement's type `T ctx` may depend on a public context `ctx` read from the outcome,
-such as the shape path of the run. The family `P` gives the promise relation at each context.
-A judgement with one statement type uses `PromiseRelation.const`. The witness may depend on the
-context and the accepted statement. A rejected outcome need not supply one. The judgement keeps the
-prover's own output statement separately, to state honest output agreement.
--/
+/-- Read the verifier verdict, optional prover claim and optional relation witness from an
+outcome. The public context `ctx` selects the statement type `T ctx` and relation `P ctx`.
+The witness type may depend on both the context and the statement the verifier accepts. -/
 structure OutputJudgement (Obs : Type) {Ctx : Type} {T : Ctx → Type}
     (P : PromiseRelation.Family Ctx T) where
   /-- The public context of an outcome, which selects its statement type. -/
   context : Obs → Ctx
   /-- The verifier's verdict, a statement at the outcome's context, or `none` for rejection. -/
   verdict : (obs : Obs) → Option (T (context obs))
-  /-- The prover's claimed statement at the outcome's context. -/
-  proverStatement : (obs : Obs) → T (context obs)
-  /-- The witness judged against an accepted statement. -/
-  witness : ∀ obs stmt, verdict obs = some stmt → (P (context obs)).Witness stmt
+  /-- The prover's claimed statement at the outcome's context, if it supplies one. -/
+  proverStatement : (obs : Obs) → Option (T (context obs))
+  /-- Decode the prover's witness for an accepted statement, if the outcome supplies one. -/
+  witness : ∀ obs stmt, verdict obs = some stmt → Option ((P (context obs)).Witness stmt)
 
 /-- Judge an actual outcome using its verifier verdict and decoded prover output. The context
 is the shape path of the outcome's transcript. -/
 def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}
     {Out : Transcript l s → Type} {T : Path s → Type} (output : PromiseRelation.Family (Path s) T)
-    (readStatement : ∀ tr, Out tr → T tr.path)
+    (readStatement : ∀ tr, Out tr → Option (T tr.path))
     (readWitness : ∀ obs : Outcome l s Out T, ∀ t,
-      obs.2.2 = some t → (output (Transcript.path obs.1)).Witness t) :
+      obs.2.2 = some t → Option ((output (Transcript.path obs.1)).Witness t)) :
     OutputJudgement (Outcome l s Out T) output where
   context obs := Transcript.path obs.1
   verdict obs := obs.2.2
@@ -117,15 +112,16 @@ witness is in the relation `P`. `AdversaryModel.knowledgeSoundness` bounds the p
 this event holds while the extractor finds no valid input witness. -/
 def OutputJudgement.valid {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelation.Family Ctx T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
-  ∃ stmt, ∃ h : J.verdict obs = some stmt, (P (J.context obs)).rel stmt (J.witness obs stmt h)
+  ∃ stmt, ∃ h : J.verdict obs = some stmt,
+    ∃ wit, J.witness obs stmt h = some wit ∧ (P (J.context obs)).rel stmt wit
 
-/-- The completeness event: the verifier accepts with an output statement `stmt`, the prover's
-own output statement is also `stmt`, and `stmt` with the output witness is in the relation `P`.
--/
+/-- The verifier accepts the prover's claimed statement, and the decoded witness satisfies `P`
+at that statement. -/
 def OutputJudgement.honest {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelation.Family Ctx T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
-    J.proverStatement obs = stmt ∧ (P (J.context obs)).rel stmt (J.witness obs stmt h)
+    J.proverStatement obs = some stmt ∧
+    ∃ wit, J.witness obs stmt h = some wit ∧ (P (J.context obs)).rel stmt wit
 
 section stages
 

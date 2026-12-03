@@ -196,8 +196,8 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
     Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
-        (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
-          (fun obs _ _ => obs.2.1.2))
+        (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
+          Interactive.Extractor.OutputReader.ofPair)
         (fun stmt wit => 𝒟[(world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
           ((embedOracleVerifier R.verifier).runWithCoins stmt.1 stmt.2
@@ -214,14 +214,14 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
           (embedOracleProver R.prover stmt.1 stmt.2 wit)) _)]
-        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
-          (fun obs _ _ => obs.2.1.2)).honest obs} =
+        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
+          Interactive.Extractor.OutputReader.ofPair).honest obs} =
       𝒟[(world.prod (.ofStateless
           (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedVerifier R.verifier.toVerifier).run stmt
           (embedProver R.prover stmt wit)) _)]
-        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
-          (fun obs _ _ => obs.2.1.2)).honest obs} := by
+        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
+          Interactive.Extractor.OutputReader.ofPair).honest obs} := by
     intro stmt wit
     refine (evalDist_experiment_embedOracleVerifier_run world _ R.verifier stmt.1 stmt.2
       _ _).trans ?_

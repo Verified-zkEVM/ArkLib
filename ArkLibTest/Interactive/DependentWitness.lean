@@ -93,7 +93,7 @@ theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n)
 /-- Perfect completeness with the identity converter: the prover's witness is the relation's. -/
 theorem halfReduction_completeness :
     halfReduction.completeness zeroOracle halfInput (anyOutput.const (Path zero))
-      (fun _ o => o) (fun _ _ _ => ()) (fun _ i => i) 0 := by
+      (fun _ o => o) (fun _ _ _ => some ()) (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 2 * i.val = n) => ?_⟩
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (halfReduction.runOutcome n i)] _
@@ -104,27 +104,27 @@ theorem halfReduction_completeness :
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact ⟨n, rfl, rfl, trivial⟩
+    exact ⟨n, rfl, rfl, (), rfl, trivial⟩
 
 /-- The tag lens is complete. The projected witness is the same `Fin` value. -/
 theorem tagLens_isComplete :
     tagLens.IsComplete taggedInput halfInput (fun _ i => i) (fun _ i => i)
-      (OutputJudgement.ofOutcome (anyTaggedOutput.const (Path zero)) (fun _ o => o)
-        (fun _ _ _ => ())).honest
-      (OutputJudgement.ofOutcome (anyOutput.const (Path zero)) (fun _ o => o)
-        (fun _ _ _ => ())).honest
+      (OutputJudgement.ofOutcome (anyTaggedOutput.const (Path zero)) (fun _ o => some o)
+        (fun _ _ _ => some ())).honest
+      (OutputJudgement.ofOutcome (anyOutput.const (Path zero)) (fun _ o => some o)
+        (fun _ _ _ => some ())).honest
       halfReduction.verifier.Compatible where
   proj_complete _ i h := ⟨i, h, rfl⟩
   lift_complete x _ _ _ o t _ := by
     rintro ⟨t', ht', ho, -⟩
     cases ht'
-    exact ⟨(t, x.2), rfl, congrArg (·, x.2) ho, trivial⟩
+    exact ⟨(t, x.2), rfl, congrArg (Option.map (·, x.2)) ho, (), rfl, trivial⟩
 
 /-- Perfect completeness of the lifted reduction, from the inner one, with dependent witnesses on
 both sides. -/
 theorem taggedReduction_completeness :
     taggedReduction.completeness zeroOracle taggedInput
-      (anyTaggedOutput.const (Path zero)) (fun _ o => o) (fun _ _ _ => ()) (fun _ i => i) 0 :=
+      (anyTaggedOutput.const (Path zero)) (fun _ o => o) (fun _ _ _ => some ()) (fun _ i => i) 0 :=
   Reduction.liftContext_completeness tagLens halfReduction zeroOracle
     tagLens_isComplete halfReduction_completeness
 

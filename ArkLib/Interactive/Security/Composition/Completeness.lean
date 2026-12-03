@@ -117,27 +117,30 @@ def splitReadStatement (readStatement : ∀ p tr, Out p tr → U p tr.path)
 outcome. -/
 def splitReadWitness (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
     (readWitness : ∀ p, ∀ obs : Outcome l (s₂ p) (Out p) (U p), ∀ t,
-      obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+      obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
     (obs : Outcome l (s₁.append s₂) (splitOut Out) (splitFamily U)) (t : splitFamily U obs.1.path)
-    (h : obs.2.2 = some t) : (splitRelation output obs.1.path).Witness t :=
+    (h : obs.2.2 = some t) : Option ((splitRelation output obs.1.path).Witness t) :=
   PromiseRelation.pairWitness (F := U) output (Transcript.split_paths_eq obs.1) obs.2.2
     (fun t ht => readWitness _ (suffixOutcome obs) t ht) t h
 
 variable (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
   (readStatement : ∀ p tr, Out p tr → U p tr.path)
   (readWitness : ∀ p, ∀ obs : Outcome l (s₂ p) (Out p) (U p), ∀ t,
-    obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+    obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
 
 /-- An outcome of an appended protocol is honest exactly when its suffix outcome is honest for
 the suffix judgement. -/
 theorem splitJudgement_honest_iff
     (obs : Outcome l (s₁.append s₂) (splitOut Out) (splitFamily U)) :
-    (OutputJudgement.ofOutcome (splitRelation output) (splitReadStatement readStatement)
+    (OutputJudgement.ofOutcome (splitRelation output)
+        (fun tr out => some (splitReadStatement readStatement tr out))
         (splitReadWitness output readWitness)).honest obs ↔
-      (OutputJudgement.ofOutcome (output _) (readStatement _) (readWitness _)).honest
-        (suffixOutcome obs) :=
-  PromiseRelation.pairWitness_honest_iff (F := U) output (Transcript.split_paths_eq obs.1) obs.2.2
-    (readStatement _ _ obs.2.1) _
+      (OutputJudgement.ofOutcome (output _) (fun tr out => some (readStatement _ tr out))
+        (readWitness _)).honest
+        (suffixOutcome obs) := by
+  simp only [OutputJudgement.honest, OutputJudgement.ofOutcome, Option.some.injEq]
+  exact PromiseRelation.pairWitness_honest_iff (F := U) output
+    (Transcript.split_paths_eq obs.1) obs.2.2 (readStatement _ _ obs.2.1) _
 
 /-- The suffix honest event respects equal paths, transcripts, outputs and verdicts. -/
 theorem suffixHonest_congr {p p' : Path s₁} {tr : Transcript l (s₂ p)}
@@ -145,9 +148,11 @@ theorem suffixHonest_congr {p p' : Path s₁} {tr : Transcript l (s₂ p)}
     {v : Option (U p tr.path)} {v' : Option (U p' tr'.path)}
     (htr : (⟨p, tr⟩ : (p : Path s₁) × Transcript l (s₂ p)) = ⟨p', tr'⟩) (hout : HEq out out')
     (hv : HEq v v') :
-    (OutputJudgement.ofOutcome (output p) (readStatement p) (readWitness p)).honest
+    (OutputJudgement.ofOutcome (output p)
+        (fun tr out => some (readStatement p tr out)) (readWitness p)).honest
         ⟨tr, out, v⟩ ↔
-      (OutputJudgement.ofOutcome (output p') (readStatement p') (readWitness p')).honest
+      (OutputJudgement.ofOutcome (output p')
+        (fun tr out => some (readStatement p' tr out)) (readWitness p')).honest
         ⟨tr', out', v'⟩ := by
   cases htr
   cases hout
@@ -158,11 +163,13 @@ theorem suffixHonest_congr {p p' : Path s₁} {tr : Transcript l (s₂ p)}
 part. -/
 theorem splitJudgement_honest_append (tr₁ : Transcript l s₁)
     (tr₂ : Transcript l (s₂ tr₁.path)) (out : Out tr₁.path tr₂) (v : Option (U tr₁.path tr₂.path)) :
-    (OutputJudgement.ofOutcome (splitRelation output) (splitReadStatement readStatement)
+    (OutputJudgement.ofOutcome (splitRelation output)
+        (fun tr out => some (splitReadStatement readStatement tr out))
         (splitReadWitness output readWitness)).honest
         ⟨Transcript.append s₁ s₂ tr₁ tr₂, splitOut.ofAppend Out tr₁ tr₂ out,
           v.map (sigmaCast U (Transcript.paths_eq_split_append tr₁ tr₂))⟩ ↔
-      (OutputJudgement.ofOutcome (output tr₁.path) (readStatement tr₁.path)
+      (OutputJudgement.ofOutcome (output tr₁.path)
+        (fun tr out => some (readStatement tr₁.path tr out))
         (readWitness tr₁.path)).honest ⟨tr₂, out, v⟩ := by
   rw [splitJudgement_honest_iff]
   refine suffixHonest_congr output readStatement readWitness ?_
@@ -301,10 +308,10 @@ theorem Reduction.append_completeness
     (input : PromiseRelation S) (mid : PromiseRelation.Family (Path s₁) T)
     (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
     (readWitness₁ : ∀ obs : Outcome plainSig s₁ (fun tr => (t : T tr.path) × W₂ tr.path t) T,
-      ∀ t, obs.2.2 = some t → (mid (Transcript.path obs.1)).Witness t)
+      ∀ t, obs.2.2 = some t → Option ((mid (Transcript.path obs.1)).Witness t))
     (readStatement : ∀ p tr, Out p tr → U p tr.path)
     (readWitness : ∀ p, ∀ obs : Outcome plainSig (s₂ p) (Out p) (U p), ∀ t,
-      obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+      obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt)
     (witness₂ : ∀ p t, (mid p).Witness t → W₂ p t) {ε₁ ε₂ : ℝ≥0∞}
     (hreorder : ∀ stmt w, input.rel stmt w →
@@ -312,8 +319,8 @@ theorem Reduction.append_completeness
         ((R₁.append R₂).runOutcome stmt (witness stmt w)) =ᵈ
         (world.prod (.ofStateless challenges)).experiment
           (R₁.appendBoundaryRun R₂ stmt (witness stmt w)))
-    (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
-      witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
+    (hglue : ∀ tr t w decoded, readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl = some decoded →
+      (mid (Transcript.path tr)).rel t decoded → witness₂ _ t decoded = w)
     (h₁ : R₁.completeness
       (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)) input mid
       (fun _ o => o.1) readWitness₁ witness ε₁)
@@ -333,7 +340,7 @@ theorem Reduction.append_completeness
     stageQueries_prefixDraw, simulateQ_simulateQ_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
-      (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
+      (fun _ o => some o.1) readWitness₁).honest b.1) _ ?_ ?_)
   · let : MeasurableSpace (Outcome plainSig s₁ (fun tr => (t : T tr.path) × W₂ tr.path t) T) := ⊤
     have h := h₁.2 stmt w hrel
     change 1 - ε₁ ≤ 𝒟[(world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
@@ -342,10 +349,12 @@ theorem Reduction.append_completeness
       StatefulOracle.experiment_eq_map_experimentWithState, prEvent_map] at h
     exact h
   · rintro ⟨⟨tr₁, ⟨t, w'⟩, verdict⟩, state⟩ hb
-    change ∃ t' : T (Transcript.path tr₁), ∃ hv : verdict = some t', t = t' ∧
-      (mid (Transcript.path tr₁)).rel t' (readWitness₁ ⟨tr₁, ⟨t, w'⟩, verdict⟩ t' hv) at hb
-    obtain ⟨t', rfl, rfl, hr⟩ := hb
-    have hw := hglue tr₁ t w' hr
+    change ∃ t' : T (Transcript.path tr₁), ∃ hv : verdict = some t', some t = some t' ∧
+      ∃ decoded, readWitness₁ ⟨tr₁, ⟨t, w'⟩, verdict⟩ t' hv = some decoded ∧
+        (mid (Transcript.path tr₁)).rel t' decoded at hb
+    simp only [Option.some.injEq] at hb
+    obtain ⟨t', rfl, rfl, decoded, hread, hr⟩ := hb
+    have hw := hglue tr₁ t w' decoded hread hr
     dsimp only
     rw [LawfulMonad.bind_pure_comp, simulateQ_map, StateT.run'_map', prEvent_map,
       stageQueries_suffixDraw, simulateQ_simulateQ_suffixQueries]
@@ -369,15 +378,15 @@ theorem Reduction.append_completeness_of_pure
     (input : PromiseRelation S) (mid : PromiseRelation.Family (Path s₁) T)
     (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
     (readWitness₁ : ∀ obs : Outcome plainSig s₁ (fun tr => (t : T tr.path) × W₂ tr.path t) T,
-      ∀ t, obs.2.2 = some t → (mid (Transcript.path obs.1)).Witness t)
+      ∀ t, obs.2.2 = some t → Option ((mid (Transcript.path obs.1)).Witness t))
     (readStatement : ∀ p tr, Out p tr → U p tr.path)
     (readWitness : ∀ p, ∀ obs : Outcome plainSig (s₂ p) (Out p) (U p), ∀ t,
-      obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+      obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt)
     (witness₂ : ∀ p t, (mid p).Witness t → W₂ p t) {ε₁ ε₂ : ℝ≥0∞}
     (hpure : ∀ stmt p v, ∃ r, (R₁.verifier.decide stmt p v).run = pure r)
-    (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
-      witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
+    (hglue : ∀ tr t w decoded, readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl = some decoded →
+      (mid (Transcript.path tr)).rel t decoded → witness₂ _ t decoded = w)
     (h₁ : R₁.completeness
       (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)) input mid
       (fun _ o => o.1) readWitness₁ witness ε₁)
@@ -402,14 +411,14 @@ theorem Reduction.append_completeness_of_stateless
     (input : PromiseRelation S) (mid : PromiseRelation.Family (Path s₁) T)
     (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
     (readWitness₁ : ∀ obs : Outcome plainSig s₁ (fun tr => (t : T tr.path) × W₂ tr.path t) T,
-      ∀ t, obs.2.2 = some t → (mid (Transcript.path obs.1)).Witness t)
+      ∀ t, obs.2.2 = some t → Option ((mid (Transcript.path obs.1)).Witness t))
     (readStatement : ∀ p tr, Out p tr → U p tr.path)
     (readWitness : ∀ p, ∀ obs : Outcome plainSig (s₂ p) (Out p) (U p), ∀ t,
-      obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+      obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt)
     (witness₂ : ∀ p t, (mid p).Witness t → W₂ p t) {ε₁ ε₂ : ℝ≥0∞}
-    (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
-      witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
+    (hglue : ∀ tr t w decoded, readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl = some decoded →
+      (mid (Transcript.path tr)).rel t decoded → witness₂ _ t decoded = w)
     (h₁ : R₁.completeness
       ((StatefulOracle.mk σ init (g.liftTarget _)).prod
         (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)) input mid (fun _ o => o.1)
@@ -440,10 +449,10 @@ theorem Reduction.append_perfectCompleteness
     (input : PromiseRelation S) (mid : PromiseRelation.Family (Path s₁) T)
     (output : (p : Path s₁) → PromiseRelation.Family (Path (s₂ p)) (U p))
     (readWitness₁ : ∀ obs : Outcome plainSig s₁ (fun tr => (t : T tr.path) × W₂ tr.path t) T,
-      ∀ t, obs.2.2 = some t → (mid (Transcript.path obs.1)).Witness t)
+      ∀ t, obs.2.2 = some t → Option ((mid (Transcript.path obs.1)).Witness t))
     (readStatement : ∀ p tr, Out p tr → U p tr.path)
     (readWitness : ∀ p, ∀ obs : Outcome plainSig (s₂ p) (Out p) (U p), ∀ t,
-      obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+      obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt)
     (witness₂ : ∀ p t, (mid p).Witness t → W₂ p t)
     (hreorder : ∀ stmt w, input.rel stmt w →
@@ -451,8 +460,8 @@ theorem Reduction.append_perfectCompleteness
         ((R₁.append R₂).runOutcome stmt (witness stmt w)) =ᵈ
         (world.prod (.ofStateless challenges)).experiment
           (R₁.appendBoundaryRun R₂ stmt (witness stmt w)))
-    (hglue : ∀ tr t w, (mid (Transcript.path tr)).rel t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) →
-      witness₂ _ t (readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl) = w)
+    (hglue : ∀ tr t w decoded, readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl = some decoded →
+      (mid (Transcript.path tr)).rel t decoded → witness₂ _ t decoded = w)
     (h₁ : R₁.completeness
       (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)) input mid
       (fun _ o => o.1) readWitness₁ witness 0)
@@ -623,11 +632,11 @@ theorem OracleReduction.append_completeness
     (readWitness₁ : ∀ obs : Outcome oracleSig s₁
         (fun tr => (c : OracleVerifier.Output T middle tr.path) × W₂ tr.path c)
         (OracleVerifier.Output T middle),
-      ∀ c, obs.2.2 = some c → (mid (Transcript.path obs.1)).Witness c)
+      ∀ c, obs.2.2 = some c → Option ((mid (Transcript.path obs.1)).Witness c))
     (readStatement : ∀ p tr, Out p tr → OracleVerifier.Output (U p) (outputs p) tr.path)
     (readWitness : ∀ p, ∀ obs : Outcome oracleSig (s₂ p) (Out p)
         (OracleVerifier.Output (U p) (outputs p)), ∀ t,
-      obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+      obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt)
     (witness₂ : ∀ p c, (mid p).Witness c → W₂ p c) {ε₁ ε₂ : ℝ≥0∞}
     (hreorder : ∀ stmt w, input.rel stmt w →
@@ -635,9 +644,8 @@ theorem OracleReduction.append_completeness
           ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w)) =ᵈ
         (world.prod (.ofStateless challenges)).experiment
           (R₁.appendBoundaryRun R₂ stmt.1 stmt.2 (witness stmt w)))
-    (hglue : ∀ tr c w, (mid (Transcript.path tr)).rel c
-        (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
-      witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)
+    (hglue : ∀ tr c w decoded, readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl = some decoded →
+      (mid (Transcript.path tr)).rel c decoded → witness₂ _ c decoded = w)
     (h₁ : R₁.completeness
       (world.prod (.ofStateless ⟨prefixDraw oracleSig s₁ s₂ challenges⟩)) input mid
       (fun _ o => o.1) readWitness₁ witness ε₁)
@@ -659,7 +667,7 @@ theorem OracleReduction.append_completeness
     stageQueries_prefixDraw, simulateQ_simulateQ_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _ (fun b => (OutputJudgement.ofOutcome mid
-      (fun _ o => o.1) readWitness₁).honest b.1) _ ?_ ?_)
+      (fun _ o => some o.1) readWitness₁).honest b.1) _ ?_ ?_)
   · let : MeasurableSpace (Outcome oracleSig s₁
       (fun tr => (c : OracleVerifier.Output T middle tr.path) × W₂ tr.path c)
       (OracleVerifier.Output T middle)) := ⊤
@@ -670,11 +678,14 @@ theorem OracleReduction.append_completeness
       StatefulOracle.experiment_eq_map_experimentWithState, prEvent_map] at h
     exact h
   · rintro ⟨⟨tr₁, ⟨c, w'⟩, verdict⟩, state⟩ hb
-    change ∃ c' : OracleVerifier.Output T middle (Transcript.path tr₁), ∃ hv : verdict = some c',
-      c = c' ∧ (mid (Transcript.path tr₁)).rel c' (readWitness₁ ⟨tr₁, ⟨c, w'⟩, verdict⟩ c' hv)
+    change ∃ c' : OracleVerifier.Output T middle (Transcript.path tr₁),
+      ∃ hv : verdict = some c', some c = some c' ∧
+      ∃ decoded, readWitness₁ ⟨tr₁, ⟨c, w'⟩, verdict⟩ c' hv = some decoded ∧
+        (mid (Transcript.path tr₁)).rel c' decoded
       at hb
-    obtain ⟨c', rfl, rfl, hr⟩ := hb
-    have hw := hglue tr₁ c w' hr
+    simp only [Option.some.injEq] at hb
+    obtain ⟨c', rfl, rfl, decoded, hread, hr⟩ := hb
+    have hw := hglue tr₁ c w' decoded hread hr
     dsimp only
     rw [LawfulMonad.bind_pure_comp, simulateQ_map, StateT.run'_map', prEvent_map,
       stageQueries_suffixDraw, simulateQ_simulateQ_suffixQueries]
@@ -707,17 +718,16 @@ theorem OracleReduction.append_completeness_of_pure
     (readWitness₁ : ∀ obs : Outcome oracleSig s₁
         (fun tr => (c : OracleVerifier.Output T middle tr.path) × W₂ tr.path c)
         (OracleVerifier.Output T middle),
-      ∀ c, obs.2.2 = some c → (mid (Transcript.path obs.1)).Witness c)
+      ∀ c, obs.2.2 = some c → Option ((mid (Transcript.path obs.1)).Witness c))
     (readStatement : ∀ p tr, Out p tr → OracleVerifier.Output (U p) (outputs p) tr.path)
     (readWitness : ∀ p, ∀ obs : Outcome oracleSig (s₂ p) (Out p)
         (OracleVerifier.Output (U p) (outputs p)), ∀ t,
-      obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+      obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt)
     (witness₂ : ∀ p c, (mid p).Witness c → W₂ p c) {ε₁ ε₂ : ℝ≥0∞}
     (hpure : ∀ stmt p v d, ∃ r, R₁.verifier.decideWith stmt p v d = pure r)
-    (hglue : ∀ tr c w, (mid (Transcript.path tr)).rel c
-        (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
-      witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)
+    (hglue : ∀ tr c w decoded, readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl = some decoded →
+      (mid (Transcript.path tr)).rel c decoded → witness₂ _ c decoded = w)
     (h₁ : R₁.completeness
       (world.prod (.ofStateless ⟨prefixDraw oracleSig s₁ s₂ challenges⟩)) input mid
       (fun _ o => o.1) readWitness₁ witness ε₁)
@@ -751,16 +761,15 @@ theorem OracleReduction.append_completeness_of_stateless
     (readWitness₁ : ∀ obs : Outcome oracleSig s₁
         (fun tr => (c : OracleVerifier.Output T middle tr.path) × W₂ tr.path c)
         (OracleVerifier.Output T middle),
-      ∀ c, obs.2.2 = some c → (mid (Transcript.path obs.1)).Witness c)
+      ∀ c, obs.2.2 = some c → Option ((mid (Transcript.path obs.1)).Witness c))
     (readStatement : ∀ p tr, Out p tr → OracleVerifier.Output (U p) (outputs p) tr.path)
     (readWitness : ∀ p, ∀ obs : Outcome oracleSig (s₂ p) (Out p)
         (OracleVerifier.Output (U p) (outputs p)), ∀ t,
-      obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+      obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt)
     (witness₂ : ∀ p c, (mid p).Witness c → W₂ p c) {ε₁ ε₂ : ℝ≥0∞}
-    (hglue : ∀ tr c w, (mid (Transcript.path tr)).rel c
-        (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
-      witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)
+    (hglue : ∀ tr c w decoded, readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl = some decoded →
+      (mid (Transcript.path tr)).rel c decoded → witness₂ _ c decoded = w)
     (h₁ : R₁.completeness
       ((StatefulOracle.mk σ init (g.liftTarget _)).prod
         (.ofStateless ⟨prefixDraw oracleSig s₁ s₂ challenges⟩)) input mid (fun _ o => o.1)
@@ -797,11 +806,11 @@ theorem OracleReduction.append_perfectCompleteness
     (readWitness₁ : ∀ obs : Outcome oracleSig s₁
         (fun tr => (c : OracleVerifier.Output T middle tr.path) × W₂ tr.path c)
         (OracleVerifier.Output T middle),
-      ∀ c, obs.2.2 = some c → (mid (Transcript.path obs.1)).Witness c)
+      ∀ c, obs.2.2 = some c → Option ((mid (Transcript.path obs.1)).Witness c))
     (readStatement : ∀ p tr, Out p tr → OracleVerifier.Output (U p) (outputs p) tr.path)
     (readWitness : ∀ p, ∀ obs : Outcome oracleSig (s₂ p) (Out p)
         (OracleVerifier.Output (U p) (outputs p)), ∀ t,
-      obs.2.2 = some t → (output p (Transcript.path obs.1)).Witness t)
+      obs.2.2 = some t → Option ((output p (Transcript.path obs.1)).Witness t))
     (witness : ∀ stmt, input.Witness stmt → W stmt)
     (witness₂ : ∀ p c, (mid p).Witness c → W₂ p c)
     (hreorder : ∀ stmt w, input.rel stmt w →
@@ -809,9 +818,8 @@ theorem OracleReduction.append_perfectCompleteness
           ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w)) =ᵈ
         (world.prod (.ofStateless challenges)).experiment
           (R₁.appendBoundaryRun R₂ stmt.1 stmt.2 (witness stmt w)))
-    (hglue : ∀ tr c w, (mid (Transcript.path tr)).rel c
-        (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) →
-      witness₂ _ c (readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl) = w)
+    (hglue : ∀ tr c w decoded, readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl = some decoded →
+      (mid (Transcript.path tr)).rel c decoded → witness₂ _ c decoded = w)
     (h₁ : R₁.completeness
       (world.prod (.ofStateless ⟨prefixDraw oracleSig s₁ s₂ challenges⟩)) input mid
       (fun _ o => o.1) readWitness₁ witness 0)

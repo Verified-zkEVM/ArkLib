@@ -565,7 +565,7 @@ theorem optionalAcceptance (stmt : Bool) (tr : Transcript plainSig coin) :
       coinVerifier.validAcceptance tick stmt tr
         ((anyOutput tr.path).language) := by
   classical
-  rw [validAcceptance_iff (fun _ => ⟨(), trivial⟩)]
+  rw [validAcceptance_iff (fun _ => ⟨(0 : Nat), trivial⟩)]
   rcases tr with ⟨x, ⟨⟩⟩
   have key : simulateQ optionalAmbient (optionalVerifier.decide stmt _
       (toPlainView coin ⟨x, ⟨⟩⟩)).run =

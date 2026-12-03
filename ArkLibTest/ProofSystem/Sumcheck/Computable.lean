@@ -104,7 +104,8 @@ example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Comput
     (hs : obs ∈ support ((Computable.verifier F 2 3 D₂ ambient).run stmt data
       (Computable.honestProver D₂ stmt data))) :
     ∃ t, obs.2.2 = some t ∧ (Computable.roundRelation F 2 3 D₂ (Fin.last 3)).rel t () := by
-  obtain ⟨t, ht, -, hrel⟩ := Computable.support_completeness D₂ ambient stmt data htrue obs hs
+  obtain ⟨t, ht, -, ⟨⟩, -, hrel⟩ :=
+    Computable.support_completeness D₂ ambient stmt data htrue obs hs
   exact ⟨t, ht, hrel⟩
 
 /-- Soundness of the computable Sumcheck with uniform challenges, for every prover output. -/

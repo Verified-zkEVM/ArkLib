@@ -872,9 +872,16 @@ public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 public import ArkLib.Interactive.Security.RoundByRound.Prefix
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
 public import ArkLib.Interactive.Security.Soundness
+public import ArkLib.Interactive.Security.StateRestoration.Adaptive
 public import ArkLib.Interactive.Security.StateRestoration.Budget
+public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Game
+public import ArkLib.Interactive.Security.StateRestoration.Honest
+public import ArkLib.Interactive.Security.StateRestoration.Keyed
 public import ArkLib.Interactive.Security.StateRestoration.KnowledgeSoundness
+public import ArkLib.Interactive.Security.StateRestoration.LoggedCompletion
+public import ArkLib.Interactive.Security.StateRestoration.Notions
+public import ArkLib.Interactive.Security.StateRestoration.Plain
 public import ArkLib.Interactive.Security.ZeroKnowledge
 public import ArkLib.Interactive.Signature
 public import ArkLib.Interactive.StageChain

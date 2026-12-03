@@ -40,27 +40,17 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
     letI : MeasurableSpace Unit := ⊤
     letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
     let oracle := world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n)))
-    let interface := (verifier R deg n D ambient).classicalStraightLine
-      (Out := fun _ => (Spec.StatementRound R n (Fin.last n) ×
-        (∀ i, Spec.OracleStatement R n deg i)) × Unit) (Wout := fun _ => Unit)
-      (fun _ => Unit) oracle (fun _ o => o.2)
-      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
-    ((verifier R deg n D ambient).classicalModel
-      (Out := fun _ => (Spec.StatementRound R n (Fin.last n) ×
-      (∀ i, Spec.OracleStatement R n deg i)) × Unit) oracle
-      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _)
-      Function.injective_id).knowledgeSoundness
+    (verifier R deg n D ambient).classicalKnowledgeSoundness oracle
       (legacyRel (Spec.relationRound R n deg D 0))
       ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
-      (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
-      interface
+      (knowledgeOutputDecoderOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
       ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
         ℝ≥0∞) := by
   let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
   rw [challengeQueryImpl_eq_legacy]
   refine ((verifier_agrees R deg n D ambient).knowledgeSoundness_iff (mObs := ⊤)
-    (mWit := fun _ => (⊤ : MeasurableSpace Unit)) _ _
+    (mWit := fun _ => (⊤ : MeasurableSpace Unit)) _
     (legacyRel (Spec.relationRound R n deg D 0)) _ _ _).mpr ?_
   have h := oracleKnowledgeSoundness_of_legacy world (Spec.oracleVerifier R deg D n ambient) _ _ _
     (Spec.oracleVerifier_knowledgeSoundness R deg D n ambient

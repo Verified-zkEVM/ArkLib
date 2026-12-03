@@ -25,7 +25,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (embedReduction counterReduction).completeness
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (legacyRel relIn)
-        ((legacyRel relOut).const _) (fun _ o => o.1) (fun obs _ _ => obs.2.1.2) (fun _ w => w) ε ↔
+        ((legacyRel relOut).const _) (fun _ o => o.1)
+        Interactive.Extractor.OutputReader.ofPair (fun _ w => w) ε ↔
       counterReduction.completeness world.init world.impl relIn relOut ε :=
   completeness_iff world counterReduction relIn relOut ε
 
@@ -170,14 +171,14 @@ def extractionOutputs
 /-- In the interaction-layer extraction game, the lifted extractor reads the first message off
 the decoded transcript after acceptance. -/
 example : extractionOutputs (simulateQ (coinAnswers + coreAnswers true)
-    (extractionGame (embedVerifier lastIfTrue) (fun _ o => o.2) (liftExtractor firstMessage) 2
-      cheatK)) = (some 9, some 42) := by
+    (extractionGame (embedVerifier lastIfTrue) Interactive.Extractor.OutputReader.ofPair
+      (liftExtractor firstMessage) 2 cheatK)) = (some 9, some 42) := by
   decide
 
 /-- After rejection, the extractor does not run. -/
 example : extractionOutputs (simulateQ (coinAnswers + coreAnswers false)
-    (extractionGame (embedVerifier lastIfTrue) (fun _ o => o.2) (liftExtractor firstMessage) 2
-      cheatK)) = (none, none) := by
+    (extractionGame (embedVerifier lastIfTrue) Interactive.Extractor.OutputReader.ofPair
+      (liftExtractor firstMessage) 2 cheatK)) = (none, none) := by
   decide
 
 /-- Lowering and lifting an extractor gives it back. -/
@@ -197,7 +198,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace Nat := ⊤
     (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        (fun _ o => o.2)).experiment
+        (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessage) ⟨stmt, cheatK⟩
       {z | (legacyRel relIn).admissible z.1 ∧ (knowledgeJudgement relOut).valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
@@ -218,7 +219,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace Nat := ⊤
     (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        (fun _ o => o.2)).experiment
+        (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩
       {z | (legacyRel relIn).admissible z.1 ∧ (knowledgeJudgement relOut).valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
@@ -232,14 +233,8 @@ def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
     (Outcome plainSig (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
   letI : MeasurableSpace Nat := ⊤
   let oracle := world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))
-  let interface := classicalStraightLine (Out := fun _ => Nat × Nat) (Wout := fun _ => Nat)
-    (fun _ => Nat) (embedVerifier lastIfTrue) oracle (fun _ o => o.2)
-    (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
-  ((embedVerifier lastIfTrue).classicalModel (Out := fun _ => Nat × Nat) oracle
-      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _)
-      Function.injective_id).knowledgeSoundness
-      (legacyRel relIn) ((legacyRel relOut).const _)
-    (knowledgeJudgement relOut) interface ε
+  (embedVerifier lastIfTrue).classicalKnowledgeSoundness oracle (legacyRel relIn)
+    ((legacyRel relOut).const _) (knowledgeOutputDecoder relOut) ε
 
 /-- Interaction-layer knowledge soundness of the embedded verifier gives legacy knowledge
 soundness, and conversely. -/

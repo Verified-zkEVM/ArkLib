@@ -92,20 +92,10 @@ example :
     letI : MeasurableSpace (Spec.StatementRound F 2 0 × ∀ i, Spec.OracleStatement F 2 1 i) := ⊤
     let oracle := (StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2))
-    let interface := (verifier F 1 2 D₂ ambient).classicalStraightLine
-      (Out := fun _ => (Spec.StatementRound F 2 (Fin.last 2) ×
-        (∀ i, Spec.OracleStatement F 2 1 i)) × Unit) (Wout := fun _ => Unit)
-      (fun _ => Unit) oracle (fun _ o => o.2)
-      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _) Function.injective_id
-    ((verifier F 1 2 D₂ ambient).classicalModel
-      (Out := fun _ => (Spec.StatementRound F 2 (Fin.last 2) ×
-      (∀ i, Spec.OracleStatement F 2 1 i)) × Unit) oracle
-      (OracleSpec.SubSpec.identity _) (OracleSpec.SubSpec.identity_lawful _)
-      Function.injective_id).knowledgeSoundness
+    (verifier F 1 2 D₂ ambient).classicalKnowledgeSoundness oracle
       (legacyRel (Spec.relationRound F 2 1 D₂ 0))
       ((legacyRel (Spec.relationRound F 2 1 D₂ (Fin.last 2))).const _)
-      (knowledgeJudgementOn (protocol F 1 2) (Spec.relationRound F 2 1 D₂ (Fin.last 2)))
-      interface
+      (knowledgeOutputDecoderOn (protocol F 1 2) (Spec.relationRound F 2 1 D₂ (Fin.last 2)))
       (2 / 5) := by
   have h := verifier_knowledgeSoundness F 1 2 D₂ ambient ⟨_, init, impl⟩
   rw [Finset.sum_const, Finset.card_univ, card_challengeIdx, ZMod.card] at h

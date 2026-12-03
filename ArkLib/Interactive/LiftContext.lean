@@ -546,14 +546,16 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     {readStatementO : ∀ tr, OuterO tr → OuterStmtOut tr.path}
     {readStatementI : ∀ tr, InnerO tr → InnerStmtOut tr.path}
     {readWitnessO : ∀ obs : Outcome plainSig s OuterO OuterStmtOut, ∀ t,
-      obs.2.2 = some t → (outputO (Transcript.path obs.1)).Witness t}
+      obs.2.2 = some t → Option ((outputO (Transcript.path obs.1)).Witness t)}
     {readWitnessI : ∀ obs : Outcome plainSig s InnerO InnerStmtOut, ∀ t,
-      obs.2.2 = some t → (outputI (Transcript.path obs.1)).Witness t}
+      obs.2.2 = some t → Option ((outputI (Transcript.path obs.1)).Witness t)}
     {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
     {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
     (hlens : lens.IsComplete inputO inputI witnessO witnessI
-      (OutputJudgement.ofOutcome outputO readStatementO readWitnessO).honest
-      (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest
+      (OutputJudgement.ofOutcome outputO (fun tr out => some (readStatementO tr out))
+        readWitnessO).honest
+      (OutputJudgement.ofOutcome outputI (fun tr out => some (readStatementI tr out))
+        readWitnessI).honest
       R.verifier.Compatible)
     (h : R.completeness oracle inputI outputI readStatementI readWitnessI
       witnessI ε) :
