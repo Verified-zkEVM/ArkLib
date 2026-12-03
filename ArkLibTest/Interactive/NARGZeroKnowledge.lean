@@ -41,8 +41,7 @@ example :
   have heq : NARG.zkRealExp reduction world.toStatefulOracle (fun _ w => w) adv =
       NARG.zkSimExp world emptySimulator adv := by
     simp [NARG.zkRealExp, NARG.zkSimExp, NARG.zkProofProgram, reduction, emptySimulator,
-      StatefulOracle.runStage, StatefulOracle.runGame, StateT.run'_eq, StateT.run_bind,
-      install_empty]
+      StatefulOracle.runGame, StateT.run'_eq, StateT.run_bind, install_empty]
   rw [heq]
   simp
 
