@@ -28,8 +28,8 @@ queries are not answered. It therefore keeps the order of those queries exactly.
 
 ## Main definitions
 
-* `SplitOracleMessages s₁ s₂`: a path of each part of an appended protocol, with data for the
-  oracle messages on each.
+* `SplitOracleMessages protocol₁ protocol₂`: a path of each part of an appended protocol, with data
+  for the oracle messages on each.
 
 ## Main statements
 
@@ -49,15 +49,15 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 
-/-- A path of each part of the appended protocol `s₁.append s₂`, with data for the oracle messages
-on each of the two paths. -/
+/-- A path of each part of the appended protocol `protocol₁.append protocol₂`, with data for the
+oracle messages on each of the two paths. -/
 abbrev SplitOracleMessages (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ →
     OracleProtocol) :=
   (z : (path' : Path protocol₁) × Path (protocol₂ path')) ×
     ((oracleMessageBundle protocol₁ z.1).sum (oracleMessageBundle (protocol₂ z.1) z.2)).Data
 
-/-- On the append of two paths `p₁` and `p₂`, `splitOracleMessages` splits the path into `p₁` and
-`p₂`, and it splits the oracle messages as `oracleMessageBundle_split` does. -/
+/-- On the append of two paths `path₁` and `path₂`, `splitOracleMessages` splits the path into
+`path₁` and `path₂`, and it splits the oracle messages as `oracleMessageBundle_split` does. -/
 theorem splitOracleMessages_append : (protocol₁ : OracleProtocol) →
     (protocol₂ : Path protocol₁ → OracleProtocol) → (path₁ : Path protocol₁) → (path₂ : Path
       (protocol₂ path₁)) →
@@ -172,8 +172,8 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
           ((V₂ (Path.split protocol₁ protocol₂ path).1).decide mid (Path.split protocol₁ protocol₂
             path).2
             (View.split protocol₁ protocol₂ path v).2).run
-        pure ⟨tr, out, verdict.map fun u => (u, (compatible.outputMap stmt path v).f pathData)⟩) :=
-          by
+        pure ⟨tr, out,
+          verdict.map fun u => (u, (compatible.outputMap stmt path v).f pathData)⟩) := by
   intro full toFull draw
   simp only [OracleVerifier.run_eq]
   rw [sampler_append_eq, run_splitSampler]

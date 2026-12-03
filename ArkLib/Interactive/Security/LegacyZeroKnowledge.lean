@@ -16,7 +16,7 @@ public import ArkLib.OracleReduction.Security.ChallengePresampling
 
 The ambient oracle uses a stateless handler in both executions. The legacy view samples the whole
 challenge tuple before running the prover. The tree draws each challenge at its node.
-Both executions give the same law for the public transcript, after encoding the legacy
+Both executions give the same distribution for the public transcript, after encoding the legacy
 transcript on the tree.
 -/
 
@@ -95,7 +95,7 @@ private theorem fixed_view (impl : QueryImpl ambient ProbComp)
     ((FullTranscript.equivMessagesChallenges (pSpec := pSpec)).left_inv z.1)
 
 /-- For an oracle specified by a stateless handler, drawing challenges as the prover requests
-them gives the legacy view law. -/
+them gives the legacy view distribution. -/
 private theorem presampled_view [∀ i, Fintype (pSpec.Challenge i)]
     [∀ i, Inhabited (pSpec.Challenge i)] [∀ i, SampleableType (pSpec.Challenge i)]
     (impl : QueryImpl ambient ProbComp) (P : _root_.Prover ambient StmtIn W T U pSpec)
@@ -127,7 +127,7 @@ private theorem presampled_view [∀ i, Fintype (pSpec.Challenge i)]
 variable [∀ i, SampleableType (pSpec.Challenge i)]
   [∀ c, SampleableType (challengeSpec plainRoles (protocol pSpec) c)]
 
-/-- Reindexing a uniform legacy challenge preserves its law at each tree node. -/
+/-- Reindexing a uniform legacy challenge preserves its distribution at each tree node. -/
 private theorem fresh_reindex {α : Type} (world : StatefulOracle unifSpec ambient)
     (x : OracleComp (ambient + challengeSpec plainRoles (protocol pSpec)) α) :
     (world.prod (.fresh (challengeSpec plainRoles (protocol pSpec)))).experiment (liftComp x _) =ᵈ

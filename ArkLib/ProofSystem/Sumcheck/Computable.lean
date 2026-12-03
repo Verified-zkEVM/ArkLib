@@ -423,8 +423,8 @@ abbrev RunOutcome (Out : Transcript oracleRoles (protocol R deg n) → Type) :=
 variable {R deg n} in
 /-- Read a run's verdict: the accepted statement, and the output oracle evaluated at the accepted
 challenges, computed from the CompPoly data. -/
-def observe {Out : Transcript oracleRoles (protocol R deg n) → Type} (obs : RunOutcome R deg n Out)
-    :
+def observe {Out : Transcript oracleRoles (protocol R deg n) → Type}
+    (obs : RunOutcome R deg n Out) :
     Option (Spec.StatementRound R n (Fin.last n) × R) :=
   obs.2.2.map fun v => (v.1, (v.2 ()).val.eval v.1.challenges)
 

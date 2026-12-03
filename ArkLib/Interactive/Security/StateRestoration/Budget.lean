@@ -34,10 +34,10 @@ each round once, which costs `sum`.
 
 `MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform` bounds the
 stage programs (`RoundByRound/MeasuredExtraction.lean`) along the completed transcript, on the
-witness that `readOut` has already converted, and does not charge `readOut`.
-`MeasuredKnowledgeStateFunction.extractionProgram` runs a program for `readOut` before the stage
-programs, and `stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` charges both.
-Budgets are per statement and count declared stage instructions only.
+witness that `readWitness` has already converted, and does not charge `readWitness`.
+`MeasuredKnowledgeStateFunction.extractionProgram` runs a program for `readWitness` before the
+stage programs, and `stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` charges
+both. Budgets are per statement and count declared stage instructions only.
 
 ## References
 
@@ -402,7 +402,7 @@ variable {protocol' : OracleProtocol} {StmtIn : Type} {WitIn : StmtIn → Type}
 
 variable [AddCommMonoid ω] [PartialOrder ω] [IsOrderedAddMonoid ω]
 
-/-- Under a per-node-kind bound, the budget from a cursor whose remaining protocol' is `rounds` is
+/-- Under a per-node-kind bound, the budget from a cursor whose remaining protocol is `rounds` is
 at most the leaf bound plus, for each remaining round, the message and challenge bounds. -/
 theorem programFrom_budget_le_rounds (stages : MeasuredStages F ω) {stmt : StmtIn}
     {rootBound messageBound challengeBound leafBound : ω}
@@ -490,7 +490,7 @@ variable {Kind : Type} [Finite Kind] {protocol : OracleProtocol} {StmtIn : Type}
   {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles protocol) → WitOut stmt tr → Prop}
 
 /-- The full extraction program at a statement and completed transcript: a program realizing the
-conversion `readOut` of the adversary's witness, then the stage programs along the transcript.
+conversion `readWitness` of the adversary's witness, then the stage programs along the transcript.
 Its budget is the conversion budget plus the stage budgets (`extractionProgram_budget`). -/
 def extractionProgram
     (M : MeasuredKnowledgeStateFunction Kind oracleRoles protocol StmtIn WitOut WitIn admissible
@@ -540,15 +540,15 @@ closed verification game has knowledge error at most `Q * max_j errors j + ∑ j
 for every admissible input and transcript the composed stage program returns the extracted input
 witness and costs at most the protocol budget on every execution path.
 
-The measured budget begins after `readOut`. The failure event applies `M.extractAlong` to
-`readOut stmt tr w`, and the realization equality lets the event use the stage program
-`M.stages.programAlong stmt tr` on that converted witness. `readOut` is an arbitrary function of
-the input, the completed transcript and the adversary's witness, and this theorem does not charge
-it. The budget also assumes that the statement, the transcript and the stage programs are
+The measured budget begins after `readWitness`. The failure event applies `M.extractAlong` to
+`readWitness stmt tr w`, and the realization equality lets the event use the stage program
+`M.stages.programAlong stmt tr` on that converted witness. `readWitness` is an arbitrary function
+of the input, the completed transcript and the adversary's witness, and this theorem does not
+charge it. The budget also assumes that the statement, the transcript and the stage programs are
 supplied. The bounds `rootBound`, `messageBound`, `challengeBound` and `leafBound` are per
 statement, so the theorem gives a uniform size-based budget only if the caller bounds them
 separately. `stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` also charges a
-program realizing `readOut`. -/
+program realizing `readWitness`. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
@@ -587,14 +587,14 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
       KnowledgeStateFunction.MeasuredStages.programAlong_costAtMost_protocol M.stages
         (budget z hz) tr⟩⟩
 
-/-- Per-round state-restoration knowledge soundness that also charges `readOut`. A budgeted program
-realizes `readOut` at every statement and transcript, and `extractionProgram` runs it before the
-stage programs. The failure event runs this composite program on the adversary's witness. The
-knowledge error `Q * max_j errors j + ∑ j, errors j` therefore bounds failure of the program whose
-cost is bounded. For every admissible input and transcript the composite program returns the
-extracted input witness at the converted witness, and every execution path costs at most the
-conversion bound plus the protocol budget. All bounds are per statement; the statement, the
-transcript and the programs are supplied. -/
+/-- Per-round state-restoration knowledge soundness that also charges `readWitness`. A budgeted
+program realizes `readWitness` at every statement and transcript, and `extractionProgram` runs it
+before the stage programs. The failure event runs this composite program on the adversary's
+witness. The knowledge error `Q * max_j errors j + ∑ j, errors j` therefore bounds failure of the
+program whose cost is bounded. For every admissible input and transcript the composite program
+returns the extracted input witness at the converted witness, and every execution path costs at
+most the conversion bound plus the protocol budget. All bounds are per statement; the statement,
+the transcript and the programs are supplied. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)

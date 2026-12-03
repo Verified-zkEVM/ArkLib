@@ -21,16 +21,18 @@ A transcript determines the *shape path* of the run: the branch of the protocol 
 followed. Only prover messages choose a branch, so the path omits challenges and oracle messages.
 
 The transcript of an appended protocol `s₁.append s₂` is a transcript of `s₁` followed by a
-transcript of the suffix `s₂ p` that its path `p` selects (`Transcript.append`, `Transcript.split`).
+transcript of the suffix `s₂ path` that its path `path` selects (`Transcript.append`,
+`Transcript.split`).
 
 A `PartialTranscript` records the moves of a run up to some point. The point may be the leaf:
 `PartialTranscript.ofTranscript` embeds the completed transcripts.
 
 ## Main definitions
 
-* `Transcript l s`: the transcripts of the protocol `s`, recorded by the role assignment `l`.
+* `Transcript roles s`: the transcripts of the protocol `s`, recorded by the role assignment
+  `roles`.
 * `Transcript.path`: the shape path of a transcript.
-* `TranscriptAt l s p`: the transcripts whose shape path is `p`.
+* `TranscriptAt roles s path`: the transcripts whose shape path is `path`.
 * `Transcript.append`, `Transcript.split`: join and split the transcripts of an appended protocol.
 * `Transcript.mapMoves`: record the same moves through another role assignment.
 * `PartialTranscript`: the moves of a run up to some point.
@@ -43,9 +45,10 @@ A `PartialTranscript` records the moves of a run up to some point. The point may
 
 ## Implementation notes
 
-`Transcript l s` is PolyFun's `PathAlong l s`, kept reducible as VCVio does for `OracleComp` over
-`FreeM`. Statements in the core use the names in this file. `ofPathAlong` and `toPathAlong` are the
-boundary for generic PolyFun constructions, which should use them instead of unfolding.
+`Transcript roles s` is PolyFun's `PathAlong roles s`, kept reducible as VCVio does for
+`OracleComp` over `FreeM`. Statements in the core use the names in this file. `ofPathAlong` and
+`toPathAlong` are the boundary for generic PolyFun constructions, which should use them instead of
+unfolding.
 -/
 
 @[expose] public section
@@ -61,7 +64,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens
 variable {P : PFunctor.{uA, u}} {α : Type v} {β : Type w}
 
 /-- The transcript of a run of the protocol `s`: every move in order, presented by the
-role assignment `l`. -/
+role assignment `roles`. -/
 @[reducible]
 def Transcript (roles : PFunctor.Lens P rolePoly.{u}) (s : FreeM P α) : Type u :=
   PathAlong roles s
@@ -135,12 +138,12 @@ theorem path_mapMoves {roles' : PFunctor.Lens P rolePoly.{u}} (g : PathAlong.Mov
 
 end Transcript
 
-/-- The transcripts of `s` whose shape path is `p`. -/
+/-- The transcripts of `s` whose shape path is `path`. -/
 abbrev TranscriptAt (roles : PFunctor.Lens P rolePoly.{u}) (s : FreeM P α) (path : Path s) :=
   {tr : Transcript roles s // tr.path = path}
 
 /-- A transcript that may stop before the leaf: the moves already made along the protocol `s`,
-presented by the role assignment `l`. The value itself chooses where it stops. In contrast,
+presented by the role assignment `roles`. The value itself chooses where it stops. In contrast,
 `PartialTranscriptAt` in `Security/RoundByRound/Prefix.lean` stores the moves along a fixed cursor
 given in its type. -/
 def PartialTranscript (roles : PFunctor.Lens P rolePoly.{u}) : (s : FreeM P α) → Type u

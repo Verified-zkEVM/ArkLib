@@ -19,7 +19,7 @@ oracles of `ambient` (for example a random oracle) along the way.
 
 For a plain protocol the prover type unfolds as follows, by `rfl`:
 
-* at `done`, the prover computes its output, `OracleComp ambient (Out ⟨⟩)`;
+* at `done`, the prover computes its output, `OracleComp ambient (ProverOut ⟨⟩)`;
 * at `message X rest`, it computes a message `x : X` together with its prover for `rest x`,
   `OracleComp ambient ((x : X) × Prover … (rest x) …)`;
 * at `challenge C rest`, it computes how it answers every challenge, `OracleComp ambient ((c : C) →
@@ -27,9 +27,9 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
 
 ## Main definitions
 
-* `Prover l ambient s Out`: a prover for the protocol `s` with output `Out tr` after the transcript
-  `tr`. The role assignment `l` makes it a plain prover (`plainRoles`) or an oracle prover
-  (`oracleRoles`).
+* `Prover roles ambient protocol ProverOut`: a prover for the protocol `protocol` with output
+  `ProverOut tr` after the transcript `tr`. The role assignment `roles` makes it a plain prover
+  (`plainRoles`) or an oracle prover (`oracleRoles`).
 * `Readable.Prover`: the plain prover, written by recursion on the protocol.
 * `Prover.simulate impl p`: the prover `p` with its oracle queries answered by `impl`.
 
@@ -42,11 +42,11 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
 
 ## Implementation notes
 
-`Prover l ambient s Out` is PolyFun's focal strategy `Focal l (OracleComp ambient) s Out`. The
-role assignment `l` says who makes each move. At each node PolyFun's `Choice` gives the focal party
-a
-pair `(x : X) × next x` at its own moves and a function `(x : X) → next x` at the other party's
-moves. `Strategy` puts an effect, here an oracle computation, before every node and at the leaf.
+`Prover roles ambient protocol ProverOut` is PolyFun's focal strategy
+`Focal roles (OracleComp ambient) protocol ProverOut`. The role assignment `roles` says who makes
+each move. At each node PolyFun's `Choice` gives the focal party a pair `(x : X) × next x` at its
+own moves and a function `(x : X) → next x` at the other party's moves. `Strategy` puts an effect,
+here an oracle computation, before every node and at the leaf.
 -/
 
 @[expose] public section
@@ -59,11 +59,10 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-- A prover for the protocol `s`, whose moves are assigned by the role assignment `l`. Every step
-is
-an oracle computation in `ambient`. The challenges reach the prover only as moves of the protocol:
-it cannot query the challenge oracle. After the full transcript `tr` the prover outputs a value of
-type `Out tr`.
+/-- A prover for the protocol `protocol`, whose moves are assigned by the role assignment `roles`.
+Every step is an oracle computation in `ambient`. The challenges reach the prover only as moves of
+the protocol: it cannot query the challenge oracle. After the full transcript `tr` the prover
+outputs a value of type `ProverOut tr`.
 
 For plain protocols, `Prover.done_eq`, `Prover.message_eq` and `Prover.challenge_eq` unfold this
 type case by case. `Readable.prover_eq` proves it equal to `Readable.Prover`, which is written by
@@ -103,8 +102,8 @@ end Plain
 namespace Readable
 
 /-- The prover of a plain protocol, by recursion on the protocol. After the readable transcript
-`tr` (`Readable.Transcript`) the prover outputs a value of type `Out tr`. `prover_eq` proves that
-it is the type `Interactive.Prover plainRoles` used by the library.
+`tr` (`Readable.Transcript`) the prover outputs a value of type `ProverOut tr`. `prover_eq` proves
+that it is the type `Interactive.Prover plainRoles` used by the library.
 
 * At `done` the prover computes its output.
 * At `message X rest` it computes a message `x : X` and its prover for `rest x`.

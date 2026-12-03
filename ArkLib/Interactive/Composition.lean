@@ -11,27 +11,29 @@ public import PolyFun.Interaction.TwoParty.Lens.Compose
 /-!
 # Sequential composition of protocol parties
 
-Let `s₁` be a protocol and, for each path `p` of `s₁`, let `s₂ p` be a protocol. The appended
-protocol `s₁.append s₂` runs `s₁` and then the protocol `s₂ p` chosen by the path `p` that `s₁`
-took. This file appends the parties of the two parts: the provers, the samplers and the verifiers.
+Let `protocol₁` be a protocol and, for each path `path` of `protocol₁`, let `protocol₂ path` be a
+protocol. The appended protocol `protocol₁.append protocol₂` runs `protocol₁` and then the protocol
+`protocol₂ path` chosen by the path `path` that `protocol₁` took. This file appends the parties of
+the two parts: the provers, the samplers and the verifiers.
 `ArkLib.Interactive.Composition.Reduction` puts them together into `Reduction.append`, and
 `ArkLib.Interactive.Security.Composition` proves that completeness and soundness compose.
 
-* **Transcripts.** `Transcript.split` cuts a transcript of `s₁.append s₂` into a transcript of `s₁`
-  and a transcript of the suffix. `TranscriptAt.split` does the same for a transcript at a given
-  path, such as a verifier's view, and `PlainView.split` and `View.split` are its cases for the two
-  kinds of verifier.
-* **Provers.** `Prover.append p f` runs the prover `p` on `s₁`. When `p` finishes, the effectful
-  function `f` computes the suffix prover from the prefix transcript and the prefix output.
-* **Samplers.** `appendSampler` draws the challenges of `s₁`, then those of the suffix chosen by the
-  prefix path. A family of challenge draws for `s₁.append s₂` is the same as one for `s₁` together
-  with one for each suffix: `prefixDraw` and `suffixDraw` restrict a family to the two parts, and
-  `combineDraw` puts two families together. Hence the sampler of the appended protocol is the append
-  of the two samplers.
+* **Transcripts.** `Transcript.split` cuts a transcript of `protocol₁.append protocol₂` into a
+  transcript of `protocol₁` and a transcript of the suffix. `TranscriptAt.split` does the same for
+  a transcript at a given path, such as a verifier's view, and `PlainView.split` and `View.split`
+  are its cases for the two kinds of verifier.
+* **Provers.** `Prover.append p f` runs the prover `p` on `protocol₁`. When `p` finishes, the
+  effectful function `f` computes the suffix prover from the prefix transcript and the prefix
+  output.
+* **Samplers.** `appendSampler` draws the challenges of `protocol₁`, then those of the suffix
+  chosen by the prefix path. A family of challenge draws for `protocol₁.append protocol₂` is the
+  same as one for `protocol₁` together with one for each suffix: `prefixDraw` and `suffixDraw`
+  restrict a family to the two parts, and `combineDraw` puts two families together. Hence the
+  sampler of the appended protocol is the append of the two samplers.
 * **Plain verifiers.** `Verifier.append V₁ V₂` decides once the whole interaction has finished. It
-  runs `V₁.decide` on the prefix view. If `V₁` accepts with an intermediate statement `mid`, it runs
-  the decision of `V₂ p₁` from `mid` on the suffix view, and otherwise it rejects without running
-  the second decision.
+  runs `V₁.decide` on the prefix view. If `V₁` accepts with an intermediate statement `mid`, it
+  runs the decision of `V₂ path₁` from `mid` on the suffix view, and otherwise it rejects without
+  running the second decision.
 * **Oracle verifiers.** `OracleVerifier.append` runs the same two decisions, but these decisions
   query oracles. The prefix decision queries the input oracles and the prefix messages
   (`prefixRoute`). The input oracles of the suffix decision are the output oracles of `V₁`, so its
@@ -45,8 +47,8 @@ took. This file appends the parties of the two parts: the provers, the samplers 
 
 * `TranscriptAt.split`, `PlainView.split`, `View.split`: split a transcript at a path of the
   appended protocol.
-* `Prover.append`: run a prover on `s₁`, then the suffix prover it computes.
-* `appendSampler`: the sampler of `s₁` followed by the sampler of the suffix.
+* `Prover.append`: run a prover on `protocol₁`, then the suffix prover it computes.
+* `appendSampler`: the sampler of `protocol₁` followed by the sampler of the suffix.
 * `prefixDraw`, `suffixDraw`, `combineDraw`: restrict and combine families of challenge draws.
 * `Verifier.append`: the prefix decision followed, on acceptance, by the suffix decision.
 * `OracleVerifier.prefixRoute`, `OracleVerifier.suffixRoute`: where the oracle queries of the two
@@ -98,8 +100,8 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 -- `project_split` and `TranscriptAt.split` are generic in the polynomial and the lens; they are
 -- candidates for PolyFun's path ledger, with `View.split` and `PlainView.split` remaining here.
 
-/-- Splitting a transcript of `s₁.append s₂` and taking the paths of the two parts gives the split
-of its path. -/
+/-- Splitting a transcript of `protocol₁.append protocol₂` and taking the paths of the two parts
+gives the split of its path. -/
 theorem project_split {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
     (protocol₁ : FreeM P PUnit.{u + 1}) (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1})
     (tr : Transcript roles (protocol₁.append protocol₂)) :
@@ -122,9 +124,9 @@ theorem Transcript.split_paths_eq {P : PFunctor.{uA, u}} {roles : PFunctor.Lens 
       (path' : Path protocol₁) × Path (protocol₂ path')) = Path.split protocol₁ protocol₂ tr.path :=
   project_split roles protocol₁ protocol₂ tr
 
-/-- Split a transcript at a path `p` of `s₁.append s₂` into transcripts at the two parts of
-`Path.split s₁ s₂ p`. The transcripts are those of `Transcript.split`, transported along
-`project_split`. -/
+/-- Split a transcript at a path `path` of `protocol₁.append protocol₂` into transcripts at the two
+parts of `Path.split protocol₁ protocol₂ path`. The transcripts are those of `Transcript.split`,
+transported along `project_split`. -/
 def TranscriptAt.split {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
     (protocol₁ : FreeM P PUnit.{u + 1}) (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1})
     (path' : Path (protocol₁.append protocol₂)) (v : TranscriptAt roles (protocol₁.append
@@ -231,12 +233,13 @@ abbrev splitFamily {P : PFunctor.{uA, u}} {protocol₁ : FreeM P PUnit.{u + 1}}
     (path' : Path (protocol₁.append protocol₂)) : Type uV :=
   U (Path.split protocol₁ protocol₂ path').1 (Path.split protocol₁ protocol₂ path').2
 
-/-- The plain verifier of `s₁.append s₂`. It decides once the whole interaction has finished: it
-runs `V₁` on the prefix view and, if `V₁` accepts with an intermediate statement `mid`, runs `V₂ p₁`
-from `mid` on the suffix view. If `V₁` rejects, the composed verifier rejects without running `V₂`.
+/-- The plain verifier of `protocol₁.append protocol₂`. It decides once the whole interaction has
+finished: it runs `V₁` on the prefix view and, if `V₁` accepts with an intermediate statement
+`mid`, runs `V₂ path₁` from `mid` on the suffix view. If `V₁` rejects, the composed verifier
+rejects without running `V₂`.
 
-The intermediate statement type `T p₁` may depend on the prefix path `p₁`. The output at a path of
-the appended protocol is the output of `V₂` at the split path (`splitFamily`). -/
+The intermediate statement type `StmtOut path₁` may depend on the prefix path `path₁`. The output
+at a path of the appended protocol is the output of `V₂` at the split path (`splitFamily`). -/
 def Verifier.append {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut : Path
       protocol₁ → Type}
@@ -267,8 +270,8 @@ theorem Verifier.append_decide {ι : Type} {ambient : OracleSpec.{0, 0} ι}
         path).2
         (PlainView.split protocol₁ protocol₂ path v).2) := rfl
 
-/-- On the view of an appended transcript `Transcript.append s₁ s₂ tr₁ tr₂`, the decision of
-`Verifier.append` runs `V₁` on the view of `tr₁` and `V₂` on the view of `tr₂`. -/
+/-- On the view of an appended transcript `Transcript.append protocol₁ protocol₂ tr₁ tr₂`, the
+decision of `Verifier.append` runs `V₁` on the view of `tr₁` and `V₂` on the view of `tr₂`. -/
 theorem Verifier.append_decide_transcript {ι : Type}
     {ambient : OracleSpec.{0, 0} ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type}
@@ -352,13 +355,14 @@ theorem Verifier.support_append {ι : Type} {σ : Type} {ambient : OracleSpec ι
 
 /-! ### Appending provers and samplers -/
 
-/-- The prover of `s₁.append s₂`. `Prover.append p f` runs `p` on `s₁`. When `p` finishes with
-transcript `tr` and output `mid`, it runs `f tr mid`, which computes the suffix prover, and then
-runs that prover on `s₂ tr.path`. This is PolyFun's `Focal.compFlat`. -/
+/-- The prover of `protocol₁.append protocol₂`. `Prover.append p f` runs `p` on `protocol₁`. When
+`p` finishes with transcript `tr` and output `mid`, it runs `f tr mid`, which computes the suffix
+prover, and then runs that prover on `protocol₂ tr.path`. This is PolyFun's `Focal.compFlat`. -/
 abbrev Prover.append := @Focal.compFlat
 
-/-- The sampler of `s₁.append s₂`: it answers the challenges of `s₁` with `draw₁`, then those of the
-suffix `s₂ p` with `draw₂ p`, where `p` is the prefix path. -/
+/-- The sampler of `protocol₁.append protocol₂`: it answers the challenges of `protocol₁` with
+`draw₁`, then those of the suffix `protocol₂ path` with `draw₂ path`, where `path` is the prefix
+path. -/
 def appendSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {m : Type → Type} [Monad m]
     (protocol₁ : FreeM P Unit) (protocol₂ : Path protocol₁ → FreeM P Unit)
@@ -369,10 +373,10 @@ def appendSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
   Counterpart.appendFlat (samplerEnd roles protocol₁ draw₁)
     (fun tr _ => sampler roles _ (draw₂ (Transcript.path tr)))
 
-/-- Combine a family of challenge draws for `s₁` and, for each prefix path, one for the suffix, into
-a family for `s₁.append s₂`. A challenge node of the appended protocol is either a challenge node of
-`s₁` or a challenge node of one suffix. `combineDraw` is the inverse of the pair `prefixDraw`,
-`suffixDraw`. -/
+/-- Combine a family of challenge draws for `protocol₁` and, for each prefix path, one for the
+suffix, into a family for `protocol₁.append protocol₂`. A challenge node of the appended protocol
+is either a challenge node of `protocol₁` or a challenge node of one suffix. `combineDraw` is the
+inverse of the pair `prefixDraw`, `suffixDraw`. -/
 def combineDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} :
     (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
@@ -388,7 +392,8 @@ def combineDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
       (fun c => draw₁ ⟨.inr ⟨b, c.val⟩, c.property⟩)
       (fun path => draw₂ ⟨b, path⟩) ⟨c, h⟩
 
-/-- Restrict a family of challenge draws for `s₁.append s₂` to the challenge nodes of `s₁`. -/
+/-- Restrict a family of challenge draws for `protocol₁.append protocol₂` to the challenge nodes of
+`protocol₁`. -/
 def prefixDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} :
     (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
@@ -401,8 +406,8 @@ def prefixDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     prefixDraw roles (next b) (fun path' => protocol₂ ⟨b, path'⟩)
       (fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩) ⟨c, h⟩
 
-/-- Restrict a family of challenge draws for `s₁.append s₂` to the challenge nodes of the suffix `s₂
-p`, for a prefix path `p`. -/
+/-- Restrict a family of challenge draws for `protocol₁.append protocol₂` to the challenge nodes of
+the suffix `protocol₂ path`, for a prefix path `path`. -/
 def suffixDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} :
     (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
@@ -612,10 +617,10 @@ theorem run_appendSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePo
         pure ⟨Transcript.append protocol₁ protocol₂ tr tail, out, terminal⟩) :=
   run_compFlat_appendFlat p f (samplerEnd roles protocol₁ draw₁) _
 
-/-- Running any prover `p` of `s₁.append s₂` against `appendSampler` runs its prefix part
-`Focal.splitPrefix p` against the prefix sampler, which returns the suffix prover, and then runs
-that prover against the suffix sampler. The suffix prover keeps whatever state `p` carried over from
-the prefix. -/
+/-- Running any prover `p` of `protocol₁.append protocol₂` against `appendSampler` runs its prefix
+part `Focal.splitPrefix p` against the prefix sampler, which returns the suffix prover, and then
+runs that prover against the suffix sampler. The suffix prover keeps whatever state `p` carried
+over from the prefix. -/
 theorem run_splitSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {m : Type → Type} [Monad m] [LawfulMonad m]
     {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
@@ -635,8 +640,8 @@ theorem run_splitSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePol
 
 /-! ### Routing oracle queries -/
 
-/-- Split the oracle messages along a path of `s₁.append s₂` into those of the prefix path and those
-of the suffix path. -/
+/-- Split the oracle messages along a path of `protocol₁.append protocol₂` into those of the prefix
+path and those of the suffix path. -/
 def splitOracleMessages : (protocol₁ : OracleProtocol) → (protocol₂ : Path protocol₁ →
     OracleProtocol) →
     (path : Path (protocol₁.append protocol₂)) →
@@ -714,8 +719,8 @@ variable {ι : Type} {ambient : OracleSpec ι}
   {middle : Path protocol₁ → OracleBundle}
   {outputOracles : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleBundle}
 
-/-- Split the oracles along a path of `s₁.append s₂`, which are the input oracles and the messages,
-into those along the prefix path and the suffix messages. -/
+/-- Split the oracles along a path of `protocol₁.append protocol₂`, which are the input oracles and
+the messages, into those along the prefix path and the suffix messages. -/
 def splitPathBundle (path : Path (protocol₁.append protocol₂)) :
     OracleMap (pathBundle inputOracles (protocol₁.append protocol₂) path)
       ((pathBundle inputOracles protocol₁ (Path.split protocol₁ protocol₂ path).1).sum
@@ -802,10 +807,10 @@ def OutputCompatibility.ofStatement (V₁ : OracleVerifier ambient protocol₁ S
     rw [accepted stmt path' v data t h]
     rfl
 
-/-- The oracle verifier of `s₁.append s₂`. Its decision runs the decision of `V₁` with its oracle
-queries sent through `prefixRoute` and, if `V₁` accepts with an intermediate statement `mid`, the
-decision of `V₂ p₁` from `mid` with its oracle queries sent through `suffixRoute`. Its output map is
-the one in `compatible`.
+/-- The oracle verifier of `protocol₁.append protocol₂`. Its decision runs the decision of `V₁`
+with its oracle queries sent through `prefixRoute` and, if `V₁` accepts with an intermediate
+statement `mid`, the decision of `V₂ path₁` from `mid` with its oracle queries sent through
+`suffixRoute`. Its output map is the one in `compatible`.
 
 The output statement and the output oracles at a path of the appended protocol are those of the
 suffix at the split path. -/

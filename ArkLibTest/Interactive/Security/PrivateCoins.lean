@@ -67,8 +67,8 @@ section
 
 local instance : MeasurableSpace (Outcome plainRoles tree (fun _ => Unit) (fun _ => Unit)) := ⊤
 
-/-- The tagged outcome law gives acceptance probability one half when the verifier uses the
-left inclusion of the Boolean service into the world. -/
+/-- The tagged outcome distribution gives acceptance probability one half when the verifier uses
+the left inclusion of the Boolean service into the world. -/
 example : (verifier.classicalModel oracle (inferInstance : service ⊂ₒ world)).outcome ⟨(), prover⟩
     {z | z.2.2.2.isSome} = 1 / 2 := by
   simp only [Verifier.classicalModel, AdversaryModel.ofFamily]

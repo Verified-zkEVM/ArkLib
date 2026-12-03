@@ -17,11 +17,11 @@ each query occurred, so the log identifies the oracle messages available at that
 
 A run of an oracle protocol is a sequence of moves: prover messages, challenge draws and oracle
 messages. The log has one entry per participant action, not per move. The prover and the sampler
-each act at every move and once more at the leaf, where the prover computes its output. These
-leaf actions get entries too. The verifier makes its queries once, in its decision after the
-last move, and the decision is one more entry. A separate prover setup gets its own entry.
-Each entry pairs one querier's queries with the `PartialTranscript oracleRoles s` recording the
-moves so far, including challenges and oracle messages.
+each act at every move and once more at the leaf, where the prover computes its output. These leaf
+actions get entries too. The verifier makes its queries once, in its decision after the last move,
+and the decision is one more entry. A separate prover setup gets its own entry. Each entry pairs
+one querier's queries with the `PartialTranscript oracleRoles protocol` recording the moves so far,
+including challenges and oracle messages.
 
 The run uses the coins, world and challenge slots in that order. The verifier's embedding
 routes its declared ambient queries to the world. Each action keeps the order and multiplicity
@@ -34,12 +34,12 @@ to the challenge oracles.
 ## Main definitions
 
 * `Querier`: who made the queries of an entry: the prover, the sampler or the decision.
-* `QueriesAt spec s`: one entry: a partial transcript, the querier that made queries there, and
-  its queries.
+* `QueriesAt spec protocol`: one entry: a partial transcript, the querier that made queries there,
+  and its queries.
 * `MoveInstrumentation.mapMovesWith`: wrap each action of a strategy, for example so that it logs
   an entry. The runner `Interaction.TwoParty.Lens.run` still performs every move.
 * `runLoggingMoves`: run two strategies and log an entry for each action.
-* `OracleVerifier.QueriesByMove V Out`: the queries of a whole run of `V`, by move, with the
+* `OracleVerifier.QueriesByMove V ProverOut`: the queries of a whole run of `V`, by move, with the
   outcome and the decision's queries.
 * `OracleVerifier.runWithQueriesByMove`: the run of `V` that produces them.
 * `OracleVerifier.AmbientQueriesByMove`, `OracleVerifier.runWithAmbientQueriesByMove`: the same,
@@ -134,8 +134,8 @@ variable {P : PFunctor.{uA, u}} {roles : PFunctor.Lens P rolePoly.{u}}
   {C : FreeM P PUnit.{u + 1} → Type vC}
 
 /-- Wrap every action of a strategy with `action`, at each node and at the leaf. Each action also
-receives an environment `C s`, which `descend` updates along each move. The result is again a
-strategy: the runner `Interaction.TwoParty.Lens.run` still performs every exchange. -/
+receives an environment `C protocol`, which `descend` updates along each move. The result is again
+a strategy: the runner `Interaction.TwoParty.Lens.run` still performs every exchange. -/
 def mapMovesWith
     (action : {protocol : FreeM P PUnit.{u + 1}} → {A : Type u} →
       C protocol → Participant.{u} → m A → n A)
@@ -154,7 +154,7 @@ def mapMovesWith
 applied to the run of the wrapped strategies is `G` applied to the run of the original ones. It
 suffices that applying `F` to each wrapped action agrees with applying `G` to the unwrapped
 action. The polynomial, the lens, the environment and all three monads are arbitrary. PolyFun
-does not state this law, and with it a logged run needs no runner of its own. -/
+does not state this lemma, and with it a logged run needs no runner of its own. -/
 theorem run_mapMovesWith [LawfulMonad m] [LawfulMonad n] [LawfulMonad k]
     (F : n →ᵐ k) (G : m →ᵐ k)
     (action : {protocol : FreeM P PUnit.{u + 1}} → {A : Type u} →
@@ -223,8 +223,8 @@ def logMove {ι : Type} {spec : OracleSpec ι} {root protocol' : OracleProtocol}
 protocol, the embedding for the child reached by the move `x`: put `x` in front, then embed. -/
 def embedAfterMove {root : OracleProtocol} (a : OraclePos)
     (next : OraclePoly.B a → OracleProtocol) (x : Move oracleRoles a)
-    (embed : PartialTranscript oracleRoles (.liftBind a next) → PartialTranscript oracleRoles root)
-      :
+    (embed : PartialTranscript oracleRoles (.liftBind a next) →
+      PartialTranscript oracleRoles root) :
     PartialTranscript oracleRoles (next (oracleRoles.toFunB a x)) →
       PartialTranscript oracleRoles root :=
   fun tail => embed (.cons x tail)

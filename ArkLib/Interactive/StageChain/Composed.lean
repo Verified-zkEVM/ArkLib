@@ -48,9 +48,10 @@ of every earlier stage, since each boundary recomputes its intermediate statemen
 uses `OutputCompatibility.ofStatementFree` instead, and a query then costs one query. Use it for
 stages whose output maps ignore the statement.
 
-`iterate` indexes statements and bundles by the `n + 1` boundaries, as `S : Fin (n + 1) → Type`.
-Segment `i` turns a chain from boundary `i.succ` into a chain from boundary `i.castSucc`, so the
-chain is built from the tail backwards, and a segment may itself be several stages.
+`iterate` indexes statements and bundles by the `n + 1` boundaries, as
+`StmtIn : Fin (n + 1) → Type`. Segment `i` turns a chain from boundary `i.succ` into a chain from
+boundary `i.castSucc`, so the chain is built from the tail backwards, and a segment may itself be
+several stages.
 
 The output type of `ofFinThen n st tail` is not definitionally the tail's at symbolic `n`. A lens
 that lifts such a chain casts along `ofFinThen_Out` and `ofFinThen_outputs`.
@@ -254,8 +255,8 @@ theorem iterate_succ (n : ℕ) {StmtIn : Fin (n + 2) → Type} {B : Fin (n + 2) 
 
 end StageChain.Composed
 
-/-- Stage `i` of `n` uniform stages: a protocol with a verifier from `S i.castSucc` and
-`B i.castSucc` to `S i.succ` and `B i.succ` at every path, its challenge draws, and what the
+/-- Stage `i` of `n` uniform stages: a protocol with a verifier from `StmtIn i.castSucc` and
+`B i.castSucc` to `StmtIn i.succ` and `B i.succ` at every path, its challenge draws, and what the
 verifier accepts. -/
 structure StageChain.UniformStage {n : ℕ} (ambient : OracleSpec.{0, 0} ι) (StmtIn : Fin (n + 1)
     → Type)
@@ -312,8 +313,8 @@ theorem ofFinThen_succ (n : ℕ) {StmtIn : Fin (n + 2) → Type} {B : Fin (n + 2
     ofFinThen (n + 1) st tail = (st 0).seg (ofFinThen n (fun i => (st i.succ).shift) tail) :=
   rfl
 
-/-- **Output type of `ofFinThen`.** When the tail's output statement type is `S (Fin.last n)` at
-every path, so is the output statement type of `n` uniform stages followed by the tail, at
+/-- **Output type of `ofFinThen`.** When the tail's output statement type is `StmtIn (Fin.last n)`
+at every path, so is the output statement type of `n` uniform stages followed by the tail, at
 symbolic `n`. -/
 theorem ofFinThen_Out : (n : ℕ) → {StmtIn : Fin (n + 1) → Type} →
     {B : Fin (n + 1) → OracleBundle} → (st : (i : Fin n) → StageChain.UniformStage ambient StmtIn B

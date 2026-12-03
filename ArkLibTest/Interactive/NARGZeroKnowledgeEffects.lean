@@ -54,7 +54,8 @@ private theorem simExp_eq (simulator : NARG.ZKSimulator world Unit Unit) :
   rfl
 
 /-- Every simulator has zero-knowledge error at least `1 / 2` at query budget one. The two
-distinguishers read their respective witnesses in the real game and have the same simulated law. -/
+distinguishers read their respective witnesses in the real game and have the same simulated
+distribution. -/
 example (simulator : NARG.ZKSimulator world Unit Unit) (ε : ℝ≥0∞)
     (h : NARG.zeroKnowledgeWith reduction world input (fun _ w => w) counts 1 simulator ε) :
     1 / 2 ≤ ε := by

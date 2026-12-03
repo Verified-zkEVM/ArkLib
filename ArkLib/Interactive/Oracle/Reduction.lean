@@ -107,10 +107,10 @@ namespace Readable
 /-- An oracle reduction, built from the readable oracle prover and oracle verifier.
 `OracleReduction.equiv` identifies it with the library's `Interactive.OracleReduction`.
 
-On an input statement, the input oracle data and a witness, `prover` plays the protocol and
-outputs `Out tr` after the readable full transcript `tr`. `verifier` decides at the end of the
-run. Its decision may query `ambient`, the input oracles and the oracle messages, and its output
-oracles are implemented from the input oracles and the oracle messages. -/
+On an input statement, the input oracle data and a witness, `prover` plays the protocol and outputs
+`ProverOut tr` after the readable full transcript `tr`. `verifier` decides at the end of the run.
+Its decision may query `ambient`, the input oracles and the oracle messages, and its output oracles
+are implemented from the input oracles and the oracle messages. -/
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (protocol : OracleProtocol)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : StmtIn × inputOracles.Data → Type)
     (StmtOut : Path protocol → Type) (outputOracles : Path protocol → OracleBundle)

@@ -64,7 +64,7 @@ theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
   exact allQueriesSatisfy_pure _ _
 
 /-- For a plain verifier's coin-aware run, an initially empty challenge cache gives the same
-outcome law as fresh uniform draws in the same world. -/
+outcome distribution as fresh uniform draws in the same world. -/
 theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
@@ -106,7 +106,7 @@ theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
   exact V.evalDist_experiment_cached_eq_fresh world stmt adv embedding
 
 /-- For an oracle verifier's coin-aware run, an initially empty challenge cache gives the same
-outcome law as fresh uniform draws in the same world. -/
+outcome distribution as fresh uniform draws in the same world. -/
 theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}

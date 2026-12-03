@@ -115,14 +115,14 @@ theorem Protocol.narg.experiment_cached_eq_fresh
 
 namespace NARG
 
-/-- A non-interactive verifier over `worldSpec`. Its output statement type may depend on the
+/-- A non-interactive verifier over `ambient`. Its output statement type may depend on the
 proof it receives. -/
 abbrev Verifier {ι : Type} (ambient : OracleSpec ι) (StmtIn ProofType : Type)
     (StmtOut : ProofType → Type) :=
   Interactive.Verifier ambient (Protocol.narg ProofType) StmtIn
     (fun path => StmtOut (Protocol.narg.pathEquiv path))
 
-/-- A reduction in which the honest prover uses private coins and `worldSpec` to send one proof.
+/-- A reduction in which the honest prover uses private coins and `ambient` to send one proof.
 The verifier's output statement and the prover's local output may depend on the proof. A unit
 output statement makes the verifier's verdict an accept-or-reject decision. -/
 abbrev Reduction {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
@@ -170,7 +170,7 @@ theorem Verifier.runWithCoins_eq (V : Verifier ambient StmtIn ProofType StmtOut)
   exact (QueryImpl.simulateQ_liftComp_right_eq_of_apply
     QueryImpl.proverWithCoins QueryImpl.verifierWithCoins (fun _ => rfl) _).symm
 
-/-- A one-message run has the same law with cached and fresh challenge oracles. -/
+/-- A one-message run has the same distribution with cached and fresh challenge oracles. -/
 theorem Verifier.experiment_cached_eq_fresh (V : Verifier ambient StmtIn ProofType StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
     (p : Prover plainRoles (unifSpec + ambient) (Protocol.narg ProofType) ProverOut) :

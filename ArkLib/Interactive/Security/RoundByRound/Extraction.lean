@@ -30,7 +30,7 @@ Measured extraction, state restoration and composition build on these operations
   backward extraction computes from that output witness.
   `extraction_failure_implies_badChallengeAlong` shows that if extraction fails on a valid
   output, some challenge on the transcript was bad in this sense.
-* `badChallenge sp history stmt` is a set of challenges at one prefix. It has no completed
+* `badChallenge pathPrefix history stmt` is a set of challenges at one prefix. It has no completed
   transcript and no output witness. A challenge is in it when some later witness, not
   necessarily the extracted one, makes the state true after the challenge. The state before the
   challenge must be false at the earlier witness that `extractStep` computes from it.
@@ -325,8 +325,8 @@ variable {StmtIn : Type}
 
 /-! ### Restriction below a first move -/
 
-/-- The state function below a first move. Its input witnesses are the witnesses after that
-move, and `extractRoot` is the identity. Its admissibility is `False`. Its root obligation is
+/-- The state function below a first move. Its input witnesses are the witnesses after that move,
+and `extractRoot` is the identity. Its admissibility is `False`. Its empty-transcript condition is
 therefore vacuous. The other fields are the original ones, reindexed below the move. -/
 def child {a : P.A} {next : P.B a → FreeM P Unit} {StmtIn : Type} {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript roles (.liftBind a next) → Type} {admissible : StmtIn → Prop}

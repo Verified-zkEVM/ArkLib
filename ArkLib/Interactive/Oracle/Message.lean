@@ -16,27 +16,28 @@ In an IOP the verifier's decision may query every oracle message the prover sent
 messages exist depends on the run, since public messages may change the rest of the protocol.
 This file collects them for one shape path.
 
-The oracle messages of a run are the values the prover sent at the oracle nodes on its shape
-path. `oracleMessageBundle s p` collects their types and query interfaces into one oracle bundle,
-and `oracleMessages s tr` reads their values off a full transcript. The verifier queries this
-bundle and never reads the values (`ArkLib.Interactive.Oracle.Verifier`).
+The oracle messages of a run are the values the prover sent at the oracle nodes on its shape path.
+`oracleMessageBundle protocol path` collects their types and query interfaces into one oracle
+bundle, and `oracleMessages protocol tr` reads their values off a full transcript. The verifier
+queries this bundle and never reads the values (`ArkLib.Interactive.Oracle.Verifier`).
 
-On an appended protocol `s₁.append s₂`, the oracle messages of a path are those of its prefix
-path followed by those of its suffix path. Two oracle maps convert between the bundle of the
-appended path and the bundles of its two parts, and the remaining statements show that the two
+On an appended protocol `protocol₁.append protocol₂`, the oracle messages of a path are those of
+its prefix path followed by those of its suffix path. Two oracle maps convert between the bundle of
+the appended path and the bundles of its two parts, and the remaining statements show that the two
 maps are inverse and agree with the oracle messages of an appended transcript.
 
 ## Main definitions
 
-* `OracleMessageIndex s p`, `OracleMessage s p`: the oracle nodes on the path `p`, and the type of
-  the message sent at each.
-* `oracleMessageBundle s p`: the oracle messages on `p` as one oracle bundle, with query
-  specification `oracleMessageSpec s p`.
-* `oracleMessages s tr`: the oracle messages of the full transcript `tr`.
-* `oracleMessageImpl s tr`: the answers to queries to the oracle messages, read off `tr`.
+* `OracleMessageIndex protocol path`, `OracleMessage protocol path`: the oracle nodes on the path
+  `path`, and the type of the message sent at each.
+* `oracleMessageBundle protocol path`: the oracle messages on `path` as one oracle bundle, with
+  query specification `oracleMessageSpec protocol path`.
+* `oracleMessages protocol tr`: the oracle messages of the full transcript `tr`.
+* `oracleMessageImpl protocol tr`: the answers to queries to the oracle messages, read off `tr`.
 * `oracleMessageBundle_append`, `oracleMessageBundle_split`: the oracle maps between the bundle
   of an appended path and the bundles of its two parts.
-* `PathWithOracleMessages s`: a path of `s` together with data for its oracle messages.
+* `PathWithOracleMessages protocol`: a path of `protocol` together with data for its oracle
+  messages.
 
 ## Main statements
 

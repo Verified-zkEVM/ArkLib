@@ -24,11 +24,12 @@ abbrev UniversePosition := OraclePos
 /-- Oracle protocols, in `Type 1`. -/
 abbrev UniverseTypeTree := OracleProtocol
 
--- MixedExample 3, restated: structural branch paths are paths `Path s`.
+-- MixedExample 3, restated: structural branch paths are paths `Path protocol`.
 /-- Branch paths of an oracle protocol. -/
 abbrev UniverseBranchPath (protocol' : OracleProtocol) := Path protocol'
 
--- MixedExample 4, restated: execution paths are full transcripts `Transcript oracleRoles s`.
+-- MixedExample 4, restated: execution paths are full transcripts
+-- `Transcript oracleRoles protocol`.
 /-- Full transcripts of an oracle protocol. -/
 abbrev UniverseExecutionPath (protocol : OracleProtocol) := Transcript oracleRoles protocol
 

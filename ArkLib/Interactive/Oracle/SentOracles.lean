@@ -65,7 +65,7 @@ with the sent oracle messages of the same transcript.
 
 ## Implementation notes
 
-The verifier queries oracles only in its final decision. The routing and inclusion laws also
+The verifier queries oracles only in its final decision. The routing and inclusion lemmas also
 describe the oracles available to a participant that queries a partial transcript before the
 decision.
 -/
@@ -397,8 +397,8 @@ theorem toPathBundle_data (inputOracles : OracleBundle) (input : inputOracles.Da
 
 /-! ### Appended runs -/
 
-/-- The partial transcript of the appended protocol `s₁.append s₂` at the end of the first part: it
-holds every move of `tr₁` and no move of the second protocol. -/
+/-- The partial transcript of the appended protocol `protocol₁.append protocol₂` at the end of the
+first part: it holds every move of `tr₁` and no move of the second protocol. -/
 def firstMoves : (protocol₁ : OracleProtocol) →
     (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : Transcript oracleRoles protocol₁) →
     PartialTranscript oracleRoles (protocol₁.append protocol₂)

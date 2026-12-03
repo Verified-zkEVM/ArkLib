@@ -70,8 +70,8 @@ def srExtractionGame (V : Verifier ambient protocol StmtIn StmtOut)
   let obs ← srGame V adv
   (fun w => ⟨obs.stmt, obs, w⟩) <$> obs.extractWith witness readWitness E
 
-/-- Every function of the statement and outcome has the same law in the extraction experiment
-and in the experiment without extraction. -/
+/-- Every function of the statement and outcome has the same distribution in the extraction
+experiment and in the experiment without extraction. -/
 theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + keyedChallengeSpec StmtIn protocol))
     {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
@@ -146,7 +146,8 @@ noncomputable def Verifier.srExtractionInterface [MeasurableSpace StmtIn] [Measu
     (srExtractionGame V witness readWitness E adv.val)]
   cost _ _ := 0
 
-/-- Discarding the extracted witness recovers the joint law of the input and the SR outcome. -/
+/-- Discarding the extracted witness recovers the joint distribution of the input and the SR
+outcome. -/
 theorem Verifier.srExtractionInterface_marginal [MeasurableSpace StmtIn] [MeasurableSpace
     RunOutcome]
     [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
@@ -165,9 +166,9 @@ theorem Verifier.srExtractionInterface_marginal [MeasurableSpace StmtIn] [Measur
   exact (srExtractionGame_marginal V _ witness readWitness E adv.val Prod.mk).evalDist_eq
 
 /-- For every state-restoration prover within `queryBound`, extraction with `E` must preserve the
-joint law of the statement and outcome. The probability of an admissible input, an accepted
-output with a valid decoded witness and no valid extracted witness is at most `ε`. The definition
-places no time bound on `E`. -/
+joint distribution of the statement and outcome. The probability of an admissible input, an
+accepted output with a valid decoded witness and no valid extracted witness is at most `ε`. The
+definition places no time bound on `E`. -/
 def Verifier.srKnowledgeSoundnessWith (inputRelation : PromiseRelation StmtIn)
     (outputRelation : PromiseRelation.Family (Path protocol) StmtOut)
     (statement : (obs : RunOutcome) → Option (StmtOut obs.path))
@@ -185,7 +186,7 @@ def Verifier.srKnowledgeSoundnessWith (inputRelation : PromiseRelation StmtIn)
     (V.srExtractionInterface world counts queryBound witness readWitness) E ε
 
 /-- At the supplied query budget, there is one straight-line extractor that works for every
-prover. Its extraction experiment preserves the joint law of statement and outcome. The
+prover. Its extraction experiment preserves the joint distribution of statement and outcome. The
 probability of an admissible input, an accepted output with a valid decoded witness and no valid
 extracted witness is at most `ε`. The definition places no time bound on the extractor and permits
 a different extractor at each budget. -/

@@ -17,13 +17,13 @@ The experiment reserves the first slot for coins, then uses the world and challe
 The verifier's embedding sends its queries to the world.
 
 This file proves that an appended reduction `R₁.append R₂` is complete with error `ε₁ + ε₂` when
-`R₁` is complete with error `ε₁` and every `R₂ p` is complete with error `ε₂`.
+`R₁` is complete with error `ε₁` and every `R₂ path` is complete with error `ε₂`.
 
 `R₁` is complete from the input relation to an intermediate relation family `mid`, and each
-`R₂ p` from `mid p` to an output relation family `output p`. The composition is complete from the
-input relation to `splitRelation output`, the suffix relation at the split path. The composed
-judgement reads the output statement and witness with the suffix's readers at the split
-transcript.
+`R₂ path` from `mid path` to an output relation family `outputRelation path`. The composition is
+complete from the input relation to `splitRelation outputRelation`, the suffix relation at the
+split path. The composed judgement reads the output statement and witness with the suffix's readers
+at the split transcript.
 
 ## Proof outline
 
@@ -33,10 +33,10 @@ transcript.
    stage's challenge queries to the prefix nodes of the appended protocol
    (`simulateQ_simulateQ_prefixQueries`). The honest event for this stage has probability at
    least `1 - ε₁`.
-3. The second stage runs `R₂ p` from the ambient state that the prefix left
-   (`simulateQ_simulateQ_suffixQueries`). The challenge handler has unit state, so each `R₂ p`
+3. The second stage runs `R₂ path` from the ambient state that the prefix left
+   (`simulateQ_simulateQ_suffixQueries`). The challenge handler has unit state, so each `R₂ path`
    must be complete from every ambient start state. The hypothesis `hglue` says that the witness
-   that `R₂ p`'s completeness talks about is the one the prefix prover handed over. The suffix's
+   that `R₂ path`'s completeness talks about is the one the prefix prover handed over. The suffix's
    honest event then has probability at least `1 - ε₂`, and it is the composed honest event
    (`splitJudgement_honest_append`).
 4. Both halves succeed with probability at least `(1 - ε₁) (1 - ε₂)`, which is at least
@@ -54,7 +54,7 @@ transcript.
 ## Main statements
 
 * `Reduction.append_completeness`: completeness of `R₁.append R₂`, from completeness of `R₁` and
-  of each `R₂ p` and the hypotheses `hglue` and `hreorder`.
+  of each `R₂ path` and the hypotheses `hglue` and `hreorder`.
 * `Reduction.append_completeness_of_pure`, `Reduction.append_completeness_of_stateless`: the same,
   with `hreorder` discharged when the prefix decision makes no ambient query or when the ambient
   implementation keeps no state.
@@ -202,7 +202,7 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol} {prot
   {Out : (path : Path protocol₁) → Transcript plainRoles (protocol₂ path) → Type}
 
 /-- The run of `R₁.append R₂` with the prefix decision taken at the boundary: the standalone run
-of `R₁`, then the standalone run of `(R₂ p).verifier.onAccept` on the prefix verdict against the
+of `R₁`, then the standalone run of `(R₂ path).verifier.onAccept` on the prefix verdict against the
 handed-over suffix prover. After a rejected prefix the suffix still interacts and then rejects.
 Queries go to the run interface of the appended protocol. -/
 def Reduction.appendBoundaryRun
@@ -310,18 +310,18 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol} {prot
   {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
   {Out : (path : Path protocol₁) → Transcript plainRoles (protocol₂ path) → Type}
 
-/-- Completeness of an appended reduction. `R₁` is complete from `input` to the intermediate
-relation `mid` with error `ε₁`, where the prover's output statement is the statement it hands
-over. Every `R₂ p` is complete from `mid p` to `output p` with error `ε₂`, from every ambient
-state. Then `R₁.append R₂` is complete from `input` to `splitRelation output` with error
-`ε₁ + ε₂`.
+/-- Completeness of an appended reduction. `R₁` is complete from `inputRelation` to the
+intermediate relation `mid` with error `ε₁`, where the prover's output statement is the statement
+it hands over. Every `R₂ path` is complete from `mid path` to `outputRelation path` with error
+`ε₂`, from every ambient state. Then `R₁.append R₂` is complete from `inputRelation` to
+`splitRelation outputRelation` with error `ε₁ + ε₂`.
 
 Two hypotheses connect the halves.
 
 * `hglue`: on an honest prefix outcome, which hands over `⟨t, w⟩` and is accepted with `t`, the
   intermediate witness read from it converts back to `w` under `witness₂`. The suffix prover in
-  the composed run is then the one that `R₂ p`'s completeness covers.
-* `hreorder`: taking the prefix decision at the boundary leaves the law of the experiment
+  the composed run is then the one that `R₂ path`'s completeness covers.
+* `hreorder`: taking the prefix decision at the boundary leaves the distribution of the experiment
   unchanged. `Reduction.append_completeness_of_pure` and
   `Reduction.append_completeness_of_stateless` discharge it. -/
 theorem Reduction.append_completeness
@@ -537,7 +537,7 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {inputOracles : OracleBundle}
   {Out : (path' : Path protocol₁) → Transcript oracleRoles (protocol₂ path') → Type}
 
 /-- The run of an appended oracle reduction with the prefix decision taken at the boundary: the
-standalone run of `R₁`, then the standalone run of `(R₂ p).verifier.runOnAccept` on the prefix
+standalone run of `R₁`, then the standalone run of `(R₂ path).verifier.runOnAccept` on the prefix
 verdict against the handed-over suffix prover. The output claim of an accepted run is the suffix
 output claim, transported to the split path. Queries go to the run interface of the appended
 protocol. -/
@@ -662,12 +662,13 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {inputOracles : OracleBundle}
 /-- Completeness of an appended oracle reduction, with error `ε₁ + ε₂`. This is
 `Reduction.append_completeness` for oracle reductions. Claims carry their oracle data: the prefix
 prover hands over a claim `c`, an intermediate statement with its oracle data, and a witness
-`w : W₂ p c`. The relation `mid` judges claims, and `output p` judges the suffix output claims.
+`w : W₂ path c`. The relation `mid` judges claims, and `outputRelation path` judges the suffix
+output claims.
 
 * `hglue`: on an honest prefix outcome, which hands over `⟨c, w⟩` and is accepted with `c`, the
   intermediate witness read from it converts back to `w` under `witness₂`.
 * `hreorder`: taking the prefix decision at the boundary
-  (`OracleReduction.appendBoundaryRun`) leaves the law of the experiment unchanged.
+  (`OracleReduction.appendBoundaryRun`) leaves the distribution of the experiment unchanged.
   `OracleReduction.append_completeness_of_pure` and
   `OracleReduction.append_completeness_of_stateless` discharge it.
 

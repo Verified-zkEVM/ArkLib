@@ -358,7 +358,7 @@ def typeQueryCompatible :
 /-- Oracle append with unit input, Boolean middle and unit output query types. -/
 def typeQueryAppend := typeQueryVerifier.append (fun _ => typeQuerySuffix) typeQueryCompatible
 
-/-- The oracle routing law with distinct query carriers at stage boundaries. -/
+/-- The oracle routing lemma with distinct query carriers at stage boundaries. -/
 theorem typeQueryAppend_decideWith (stmt : Unit)
     (path : Path (oracleDone.append (fun _ => oracleDone)))
     (v : View (oracleDone.append (fun _ => oracleDone)) path)

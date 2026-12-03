@@ -9,7 +9,7 @@ public import ArkLib.Interactive.Oracle.LoggedExecution
 public import ArkLib.Interactive.Oracle.QueriesByMove
 
 /-!
-# Laws of the queries by move
+# Lemmas of the queries by move
 
 The run's oracle slots are private coins, world queries and challenges, in that order. The
 verifier accesses the world through its oracle embedding. `runWithQueriesByMove` records
@@ -17,7 +17,7 @@ the partial transcript, querier and public queries for each participant action, 
 leaf. The decision's queries form a separate log. Forgetting the entries and the queries to the
 challenge oracles (`QueriesByMove.toLog`) gives `runWithLog`, with its separate
 prover and decision logs. Forgetting all logs gives `runWithCoins`. The same holds for the
-ambient queries by move and for a run with a separate prover setup entry. The laws also hold when
+ambient queries by move and for a run with a separate prover setup entry. The lemmas also hold when
 a handler answers the queries in any lawful monad.
 
 ## Main definitions
@@ -36,12 +36,12 @@ a handler answers the queries in any lawful monad.
 * `OracleVerifier.toLog_runWithProverSetup`, `OracleVerifier.map_fst_runWithProverSetup`: the
   same for a run with a prover setup.
 * `OracleVerifier.simulateQ_toLog_runWithQueriesByMove`,
-  `OracleVerifier.simulateQ_toLog_runWithAmbientQueriesByMove`: the laws still hold when the
+  `OracleVerifier.simulateQ_toLog_runWithAmbientQueriesByMove`: the lemmas still hold when the
   queries are answered in any lawful monad.
 
 ## Implementation notes
 
-Both runners use `OracleVerifier.executeWith`. The laws compare their traces after concatenating
+Both runners use `OracleVerifier.executeWith`. The lemmas compare their traces after concatenating
 the move logs and keeping the world entries.
 -/
 

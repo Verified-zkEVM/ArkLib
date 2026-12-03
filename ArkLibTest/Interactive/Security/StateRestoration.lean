@@ -476,8 +476,8 @@ example :
       True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness_privateCoins verifier Rout knowledge
-    (fun _ _ w => w) fullTranscript_of_accepted (1 / 2) bounded (OptionT.lift ($ᵗ Bool)
-      : OptionT ProbComp Bool)
+    (fun _ _ w => w) fullTranscript_of_accepted (1 / 2) bounded (OptionT.lift ($ᵗ Bool) :
+      OptionT ProbComp Bool)
     coinAdversary 0 (fun coin => by cases coin <;> trivial)
   simpa [rounds] using general
 
@@ -1076,7 +1076,7 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {valid : (stmt : StmtIn) → (tr : Transcript roles (.liftBind a next)) → W stmt tr → Prop}
 
-/-- The shared first-move law applies to any move functor through an ordinary import. -/
+/-- The shared first-move lemma applies to any move functor through an ordinary import. -/
 example (F : KnowledgeStateFunction roles (.liftBind a next)
     StmtIn W WitIn admissible relIn valid) (stmt : StmtIn) (x : Move roles a)
     (tr : Transcript roles (next (roles.toFunB a x))) (w : W stmt ⟨x, tr⟩) :

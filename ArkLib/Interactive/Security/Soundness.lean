@@ -24,24 +24,25 @@ states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Sec
 
 ## From the paper to the Lean definition
 
-* **Languages.** `input : PromiseRelation S` is a promise relation, and
-  `output : PromiseRelation.Family Ctx T` gives a promise relation for each context
-  (`Relation/Basic.lean`). The predicates `input.language stmt` and `(output ctx).language t`
-  assert that a witness exists for the corresponding statement.
-* **Admissibility.** `input.admissible stmt` is a promise on the input, such as a degree bound.
-  Admissible false statements are the NO instances of the promise problem. Coercing a `Relation`
-  to a promise relation gives the trivial promise and recovers the paper's input condition.
+* **Languages.** `inputRelation : PromiseRelation StmtIn` is a promise relation, and
+  `outputRelation : PromiseRelation.Family Ctx StmtOut` gives a promise relation for each context
+  (`Relation/Basic.lean`). The predicates `inputRelation.language stmt` and
+  `(outputRelation ctx).language t` assert that a witness exists for the corresponding statement.
+* **Admissibility.** `inputRelation.admissible stmt` is a promise on the input, such as a degree
+  bound. Admissible false statements are the NO instances of the promise problem. Coercing a
+  `Relation` to a promise relation gives the trivial promise and recovers the paper's input
+  condition.
 * **The provers.** The adversary chooses the input statement. For an `AdversaryModel` `M`
   (`Security/Model.lean`), `M.Adv` is the type of adversaries, and `M.outcome adv` is the joint
-  law of the chosen statement and the outcome. The classical model uses `AdversaryModel.ofFamily`
-  to tag each prover strategy with its fixed input. The prover can use private state. The
-  verifier-level definitions quantify over every prover output type.
+  distribution of the chosen statement and the outcome. The classical model uses
+  `AdversaryModel.ofFamily` to tag each prover strategy with its fixed input. The prover can use
+  private state. The verifier-level definitions quantify over every prover output type.
 * **The challenges.** The supplied oracle answers both ambient and challenge queries. The
   public-coin verifier can use `world.prod (.fresh _)` to sample independent uniform challenges.
 * **The event.** For a pair `z` of the chosen statement and the outcome, the event requires
-  `input.admissible z.1 ∧ ¬ input.language z.1` and
-  `∃ t, verdict z.2 = some t ∧ (output (context z.2)).language t`. Rejection gives verdict `none`,
-  and a failed run contributes no mass.
+  `inputRelation.admissible z.1 ∧ ¬ inputRelation.language z.1` and
+  `∃ t, verdict z.2 = some t ∧ (outputRelation (context z.2)).language t`. Rejection gives verdict
+  `none`, and a failed run contributes no mass.
 * **The bound.** `M.outcome adv event ≤ ε` bounds the event's outer measure. The event need not
   be measurable. The book allows `ε(x)` to depend on the input. Lean uses a single `ε` for every
   admissible false input.
@@ -109,8 +110,8 @@ theorem AdversaryModel.soundness_ofFamily_iff {StmtIn Outcome Context : Type} {S
 /-- Soundness of a plain verifier, with the run interpreted by `run` in any monad `m` that has a
 probability semantics.
 
-For every prover output type `Out`, every admissible false `stmt` and every prover `p`, the run
-`V.run stmt p` accepts with an output in the language with probability at most `ε`. A run that
+For every prover output type `Out`, every admissible false `stmt` and every prover `path`, the run
+`V.run stmt path` accepts with an output in the language with probability at most `ε`. A run that
 fails in `m` adds no mass to this event. -/
 def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
@@ -160,10 +161,10 @@ def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemant
   V.validAcceptanceUsing impl (fun x => x) langOut stmt tr
 
 /-- `Verifier.soundnessUsing` for an oracle verifier. Two things change. The input is a pair
-`(x, d)` of a statement and the data of the input oracles, so `input` is a promise relation
-on `S × inputs.Data`. The output claim is the verifier's output statement together with the data
-of its output oracles, read from the verifier's output map. An indexed family of input oracles
-enters as `OracleBundle.ofIndexed A O`. -/
+`(x, d)` of a statement and the data of the input oracles, so `inputRelation` is a promise relation
+on `StmtIn × inputOracles.Data`. The output claim is the verifier's output statement together with
+the data of its output oracles, read from the verifier's output map. An indexed family of input
+oracles enters as `OracleBundle.ofIndexed A O`. -/
 def OracleVerifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
     {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
@@ -246,7 +247,8 @@ abbrev Verifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
   (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputRelation outputRelation
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
-/-- Classical soundness bounds the outcome law separately for every admissible false input. -/
+/-- Classical soundness bounds the outcome distribution separately for every admissible false
+input. -/
 theorem Verifier.soundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : Protocol} {StmtOut : Path protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
@@ -326,7 +328,8 @@ abbrev OracleVerifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpe
   (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputRelation outputRelation
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
-/-- Classical soundness bounds the outcome law separately for every admissible false input. -/
+/-- Classical soundness bounds the outcome distribution separately for every admissible false
+input. -/
 theorem OracleVerifier.soundness_iff {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}

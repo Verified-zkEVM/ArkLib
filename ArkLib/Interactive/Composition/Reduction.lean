@@ -17,13 +17,13 @@ public import ArkLib.ToMathlib.Logic.SigmaCast
 # Sequential composition of reductions
 
 This file defines the sequential composition of a prefix reduction `R₁` with a family of suffix
-reductions `R₂ p`, one for each prefix path `p`, and states how the composed reduction runs.
+reductions `R₂ path`, one for each prefix path `path`, and states how the composed reduction runs.
 
 The prefix prover ends by handing over an intermediate statement `t` together with a witness
-`w : W₂ p t` for it, so the witness type may depend on the statement. The suffix prover
-`(R₂ p).prover t w` then continues the interaction. The composed verifier is the appended
+`w : W₂ path t` for it, so the witness type may depend on the statement. The suffix prover
+`(R₂ path).prover t w` then continues the interaction. The composed verifier is the appended
 verifier: it decides as `R₁.verifier` on the prefix transcript and, if that accepts with some
-intermediate statement, as `(R₂ p).verifier` from that statement on the suffix transcript.
+intermediate statement, as `(R₂ path).verifier` from that statement on the suffix transcript.
 
 A run of the composed reduction performs both interactions before any decision. The prefix
 decision is therefore made after the suffix interaction, and sees the ambient oracle state that
@@ -32,7 +32,7 @@ completeness theorems need a hypothesis that undoes it.
 
 ## Main definitions
 
-* `Reduction.append R₁ R₂`: run `R₁`, then `R₂ p` from the statement and witness that `R₁`'s
+* `Reduction.append R₁ R₂`: run `R₁`, then `R₂ path` from the statement and witness that `R₁`'s
   prover hands over.
 * `OracleReduction.append R₁ R₂ compatible`: the same for oracle reductions. Here the prefix
   prover hands over a claim, a statement with its oracle data, and a witness for that claim.
@@ -53,9 +53,10 @@ completeness theorems need a hypothesis that undoes it.
 ## Implementation notes
 
 The intermediate statement, the suffix output statement and the prover output may depend on the
-paths and transcripts of the run. On an appended transcript `Transcript.append s₁ s₂ tr₁ tr₂`, the
-suffix types at `tr₂` agree with the composed types only up to `Transcript.split_append`, so the
-composed prover casts its output (`splitOut.ofAppend`).
+paths and transcripts of the run. On an appended transcript
+`Transcript.append protocol₁ protocol₂ tr₁ tr₂`, the suffix types at `tr₂` agree with the composed
+types only up to `Transcript.split_append`, so the composed prover casts its output
+(`splitOut.ofAppend`).
 
 An oracle verifier's output oracles are given by an output map, which sees the input statement,
 the path and the view, but not the intermediate statement that the prefix accepted. The suffix's
@@ -166,11 +167,11 @@ variable {ι : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol} {protoco
   {Out : (path' : Path protocol₁) → Transcript plainRoles (protocol₂ path') → Type}
 
 /-- Sequential composition of reductions. The prefix reduction `R₁` ends with its prover handing
-over an intermediate statement `t` and a witness for it. At the prefix path `p`, the suffix
-reduction `R₂ p` continues from that statement and witness.
+over an intermediate statement `t` and a witness for it. At the prefix path `path`, the suffix
+reduction `R₂ path` continues from that statement and witness.
 
 The verifier is `Verifier.append`. The prover is `Prover.append` of the prefix prover and the
-suffix prover `(R₂ p).prover t w`, with its output cast into `splitOut Out`. -/
+suffix prover `(R₂ path).prover t w`, with its output cast into `splitOut ProverOut`. -/
 def Reduction.append
     (R₁ : Reduction ambient protocol₁ StmtIn WitIn StmtOut (fun tr => (t : StmtOut tr.path)
       × W₂ tr.path t))
@@ -346,11 +347,11 @@ variable {ι : Type} {ambient : OracleSpec ι} {inputOracles : OracleBundle}
 
 /-- Sequential composition of oracle reductions. The prefix reduction `R₁` ends with its prover
 handing over an intermediate claim `c`, a statement with its oracle data, and a witness for it.
-At the prefix path `p`, the suffix reduction `R₂ p` continues from that claim and witness.
+At the prefix path `path`, the suffix reduction `R₂ path` continues from that claim and witness.
 
-The verifier is `OracleVerifier.append` with the output-map certificate `compatible`. The prover
-is `Prover.append` of the prefix prover and the suffix prover `(R₂ p).prover c.1 c.2 w`, with its
-output cast into `splitOut Out`. -/
+The verifier is `OracleVerifier.append` with the output-map certificate `compatible`. The prover is
+`Prover.append` of the prefix prover and the suffix prover `(R₂ path).prover c.1 c.2 w`, with its
+output cast into `splitOut ProverOut`. -/
 def OracleReduction.append
     (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtOut middle
       (fun tr => (c : OracleVerifier.Output StmtOut middle tr.path) × W₂ tr.path c))

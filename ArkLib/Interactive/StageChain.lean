@@ -20,14 +20,14 @@ A prover can choose its messages after seeing a challenge, so a challenge can st
 choice of a later stage through the prover. The statement types and oracle bundles at the stage
 boundaries may all differ, and may depend on the same paths.
 
-The structural restrictions on a stage are these: every bundle query happens in the final
-decision, and each challenge comes from a draw program indexed by the challenge node,
-`(c : ChallengeNode oracleRoles s) → OracleComp ambient _`. A draw program reads neither the input
-oracles nor the oracle messages. The types do not make the challenges public-coin. A draw runs in
-`OracleComp ambient`, the interface the prover also uses, so under a stateful interpretation of
-`ambient` a draw can return a value that the prover wrote. A client that needs public-coin
-challenges, for example uniformly random verifier messages, states that as a separate condition on
-the draws and on the interpretation of `ambient`.
+The structural restrictions on a stage are these: every bundle query happens in the final decision,
+and each challenge comes from a draw program indexed by the challenge node,
+`(c : ChallengeNode oracleRoles protocol) → OracleComp ambient _`. A draw program reads neither the
+input oracles nor the oracle messages. The types do not make the challenges public-coin. A draw
+runs in `OracleComp ambient`, the interface the prover also uses, so under a stateful
+interpretation of `ambient` a draw can return a value that the prover wrote. A client that needs
+public-coin challenges, for example uniformly random verifier messages, states that as a separate
+condition on the draws and on the interpretation of `ambient`.
 
 The composed execution runs the interactions of all stages, then folds the decisions. Each
 stage's decision receives the statement that the previous decision accepted, and a rejection makes
@@ -54,10 +54,10 @@ constructors. The inductive type then does not refer to the verifier computed fr
 
 Every oracle bundle of a chain has its queries, responses and data in `Type`.
 
-The invariant laws `StageChain.decideWith_accepts_of_deterministic`,
+The invariant lemmas `StageChain.decideWith_accepts_of_deterministic`,
 `StageChain.decideWith_accepts_of_onSupport` and `StageChain.decideWith_accepts_of_almostSurely`
-derive a property of the composed decision from one hypothesis per stage boundary. They concern
-the fold of the decisions after all interactions. The almost-sure law reads probabilities from the
+derive a property of the composed decision from one hypothesis per stage boundary. They concern the
+fold of the decisions after all interactions. The almost-sure lemma reads probabilities from the
 `OracleSpec.AnswerMeasure` instance on `ambient`, which is a chosen measure on the ambient answers.
 -/
 
@@ -291,17 +291,16 @@ end OracleVerifier
 
 /-! ## Chains of stages -/
 
-/-- The plan of a finite chain of passive oracle verifiers from the input statement type `S` and
-the input oracle bundle `inputs`.
+/-- The plan of a finite chain of passive oracle verifiers from the input statement type `StmtIn`
+and the input oracle bundle `inputOracles`.
 
-`nil` is the empty chain. `cons s V draw rest` runs the protocol `s`, whose challenges are answered
-by `draw`, and then, at each path `p` of `s`, the chain `rest p`. The verifier `V` accepts a
-statement of type `T p` with the oracle bundle `middle p`, which are the inputs of `rest p`.
-The draw is any program over `ambient` indexed by the challenge node. Public-coin sampling is not
-part of this type; a client that needs it states it separately.
-Statement types lie in `Type`, and every oracle bundle of
-the chain has its queries in `Type`. `StageChain.Compatibility` gives the evidence that
-composes the verifiers. -/
+`nil` is the empty chain. `cons protocol V draw rest` runs the protocol `protocol`, whose
+challenges are answered by `draw`, and then, at each path `path` of `protocol`, the chain
+`rest path`. The verifier `V` accepts a statement of type `StmtOut path` with the oracle bundle
+`middle path`, which are the inputs of `rest path`. The draw is any program over `ambient` indexed
+by the challenge node. Public-coin sampling is not part of this type; a client that needs it states
+it separately. Statement types lie in `Type`, and every oracle bundle of the chain has its queries
+in `Type`. `StageChain.Compatibility` gives the evidence that composes the verifiers. -/
 inductive StageChain {ι : Type} (ambient : OracleSpec ι) :
     (StmtIn : Type) → OracleBundle → Type 1 where
   /-- No stages. -/
@@ -618,7 +617,7 @@ def AcceptsOnSupport {StmtIn : Type} {inputOracles : OracleBundle} :
       ∃ mid, r = some mid ∧ b.1 path mid) ∧
     ∀ path, (rest path).AcceptsOnSupport (b.1 path) (b.2 path)
 
-/-- The deterministic chain law. Suppose every stage decision deterministically accepts a
+/-- The deterministic chain lemma. Suppose every stage decision deterministically accepts a
 statement satisfying its boundary predicate. The composed decision folds the stage decisions after
 all interactions. It then deterministically accepts a statement satisfying the final predicate. -/
 theorem decideWith_accepts_of_deterministic {StmtIn : Type} {inputOracles : OracleBundle} :
@@ -645,7 +644,7 @@ theorem decideWith_accepts_of_deterministic {StmtIn : Type} {inputOracles : Orac
     exact ⟨out, OracleVerifier.append_decideWith_of_accept V _ e.2 stmt path v data mid out
       hmid hout, hfinal⟩
 
-/-- The support chain law. Suppose every possible result of every stage decision is an accepted
+/-- The support chain lemma. Suppose every possible result of every stage decision is an accepted
 statement satisfying its boundary predicate. The composed decision is the fold of the stage
 decisions after all interactions. Then every possible result of the composed decision is an
 accepted statement satisfying the final predicate. -/
@@ -672,7 +671,7 @@ theorem decideWith_accepts_of_onSupport {StmtIn : Type} {inputOracles : OracleBu
           (View.split protocol _ path v).2
         ((OracleVerifier.suffixRoute V stmt path v).f data)
 
-/-- An event on a type with a discrete measurable structure, which the almost-sure chain law
+/-- An event on a type with a discrete measurable structure, which the almost-sure chain lemma
 carries at every stage boundary. -/
 structure DiscreteEvent (α : Type) where
   /-- The measurable structure. -/
@@ -695,15 +694,15 @@ def AcceptsAlmostSurely [ambient.AnswerMeasure] {StmtIn : Type} {inputOracles : 
       𝒟[V.decideWith stmt path v data] {r | ∃ mid, r = some mid ∧ (b.1 path).holds mid} = 1) ∧
     ∀ path, (rest path).AcceptsAlmostSurely (b.1 path).holds (b.2 path)
 
-/-- The almost-sure chain law. Suppose every stage decision accepts a statement in its boundary
+/-- The almost-sure chain lemma. Suppose every stage decision accepts a statement in its boundary
 event almost surely. Then the composed decision, the fold of the stage decisions after all
 interactions, accepts a statement in the final event almost surely. The boundary events carry the
 discrete measurable structures, and the entry event `pre` gives the structure of the input
 statement type.
 
 Probabilities are taken under the `OracleSpec.AnswerMeasure` instance on `ambient`: each ambient
-query is answered independently from the measure that instance chooses for it. The law can hold
-when the support law fails, because a rejection can lie in the structural support of a decision
+query is answered independently from the measure that instance chooses for it. The lemma can hold
+when the support lemma fails, because a rejection can lie in the structural support of a decision
 and still have probability zero under the chosen measure. It describes a stateless ambient
 interpretation. A persistent runtime with private state needs its own compatibility statement or
 invariant relating it to the chosen measure. -/
@@ -1049,7 +1048,7 @@ theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} :
             X.2.2.2.2 X.2.1) hX).symm
 
 
-/-- The suffix that runs the chain `k p` at each leaf path `p` of `c`. -/
+/-- The suffix that runs the chain `k path` at each leaf path `path` of `c`. -/
 def Suffix.ofFun {StmtIn : Type} {inputOracles : OracleBundle} :
     (c : StageChain ambient StmtIn inputOracles) →
       ((path' : Path c.protocol) → StageChain ambient (c.Out path') (c.outputs path')) → c.Suffix

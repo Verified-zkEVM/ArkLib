@@ -133,7 +133,7 @@ def toStatementLens
   proj x := (lens.stmt.proj x.1, (lens.projOracle x.1).f x.2)
   lift x path' o := (lens.stmt.lift x.1 path' o.1, (lens.liftOracle x.1 path').f (x.2, o.2))
 
-/-- The oracle map that answers the queries of an inner decision at the path `p` from the outer
+/-- The oracle map that answers the queries of an inner decision at the path `path` from the outer
 oracles: queries to the inner input oracles go through the input map, and queries to the oracle
 messages stay as they are. -/
 def inputRoute
@@ -206,7 +206,7 @@ def liftContext
       ((V.outputMap (lens.stmt.proj stmt) path v).comp (lens.inputRoute stmt path)))
 
 /-- With its oracle queries answered from `data`, the lifted decision is the decision of `V` on the
-inner data `(lens.inputRoute stmt p).f data`, with an accepted statement lifted. -/
+inner data `(lens.inputRoute stmt path).f data`, with an accepted statement lifted. -/
 theorem liftContext_decideWith
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
@@ -425,8 +425,7 @@ private theorem liftContext_runWithCoins_mapOutput {A B : Transcript oracleRoles
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI) (stmt : OuterIn)
     (data : inputsO.Data) (p : Prover oracleRoles (unifSpec + ambient) protocol A) (f : ∀ tr,
-      A tr → B tr)
-      :
+      A tr → B tr) :
     (V.liftContext lens).runWithCoins stmt data (Strategy.mapOutput f p) =
       (fun obs => ⟨obs.1, f obs.1 obs.2.1,
         obs.2.2.map (lens.toStatementLens.lift (stmt, data) obs.1.path)⟩) <$>

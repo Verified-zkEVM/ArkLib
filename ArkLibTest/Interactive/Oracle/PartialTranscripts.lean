@@ -9,8 +9,8 @@ import ArkLib.Interactive.Security.RoundByRound.Soundness
 import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 
 /-! Partial transcripts. A partial transcript is a structural cursor spine decorated with full
-moves, `PartialTranscriptAt oracleRoles sp`. Hidden oracle messages stay in it, while the spine
-records only branch choices. The type of oracle indices depends on the completed path. -/
+moves, `PartialTranscriptAt oracleRoles pathPrefix`. Hidden oracle messages stay in it, while the
+spine records only branch choices. The type of oracle indices depends on the completed path. -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
 

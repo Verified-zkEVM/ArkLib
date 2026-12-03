@@ -14,10 +14,10 @@ public import VCVio.OracleComp.StatefulOracle.Stages
 # Adversary models and the classical experiment
 
 The security notions of the interaction layer share one interface. An adversary model
-(`AdversaryModel`) supplies a class of adversaries and the joint subprobability law of the input
-statement and the completed outcome. An output judgement (`OutputJudgement`) reads the verifier's
-verdict, the prover's claimed statement and an optional output witness from an outcome. A rejected
-run has verdict `none`. A failed run contributes no mass.
+(`AdversaryModel`) supplies a class of adversaries and the joint subprobability distribution of the
+input statement and the completed outcome. An output judgement (`OutputJudgement`) reads the
+verifier's verdict, the prover's claimed statement and an optional output witness from an outcome.
+A rejected run has verdict `none`. A failed run contributes no mass.
 
 The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`) contains every
 prover with private coins. The slots are coins, world, and challenges in that order.
@@ -39,9 +39,9 @@ holds of the result. Here each part has its own definition.
   stages, compose them in `StateT` and pass the game to `StatefulOracle.runGame`. The
   distribution of the result is `𝒟[...]`.
 * In an adaptive `AdversaryModel`, the adversary chooses the input statement. Soundness and
-  knowledge soundness bound events in its joint law with the outcome. `AdversaryModel.ofFamily`
-  gives the fixed-statement case. The classical models tag each prover with its input and run
-  `StatefulOracle.experiment` on that input.
+  knowledge soundness bound events in its joint distribution with the outcome.
+  `AdversaryModel.ofFamily` gives the fixed-statement case. The classical models tag each prover
+  with its input and run `StatefulOracle.experiment` on that input.
 * `OutputJudgement` names the event. It reads the verdict, the prover's output statement and the
   output witness from an outcome. `OutputJudgement.honest` is the completeness event, and
   `OutputJudgement.valid` is the acceptance event that knowledge soundness asks the extractor to
@@ -60,14 +60,15 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
 open scoped ENNReal
 
-/-- Adversaries that choose the input statement, with the joint law of statement and outcome. -/
+/-- Adversaries that choose the input statement, with the joint distribution of statement and
+outcome. -/
 structure AdversaryModel (StmtIn Outcome : Type) [MeasurableSpace StmtIn] [MeasurableSpace
     Outcome] where
   /-- The adversaries in the model. -/
   Adv : Type w
-  /-- The joint law of the chosen statement and the completed outcome. -/
+  /-- The joint distribution of the chosen statement and the completed outcome. -/
   outcome : Adv → Measure (StmtIn × Outcome)
-  /-- Failed runs may leave the joint law with total mass below one. -/
+  /-- Failed runs may leave the joint distribution with total mass below one. -/
   mass_le_one : ∀ adv, outcome adv Set.univ ≤ 1
 
 /-- Tag each fixed-statement adversary and each outcome of its run with its input statement. -/
@@ -82,7 +83,7 @@ noncomputable def AdversaryModel.ofFamily {StmtIn Outcome : Type} [MeasurableSpa
       using mass_le_one adv.1 adv.2
 
 /-- Read the verifier verdict, optional prover claim and optional relation witness from an
-outcome. The public context `ctx` selects the statement type `T ctx` and relation `P ctx`.
+outcome. The public context `ctx` selects the statement type `StmtOut ctx` and relation `P ctx`.
 The witness type may depend on both the context and the statement the verifier accepts. -/
 structure OutputJudgement (Outcome : Type) {Context : Type} {StmtOut : Context → Type}
     (P : PromiseRelation.Family Context StmtOut) where
@@ -132,7 +133,7 @@ section stages
 
 variable {ι κ α : Type} {spec : OracleSpec ι}
 
-/-- A private sample has the uniform law and leaves the oracle state unchanged. -/
+/-- A private sample has the uniform distribution and leaves the oracle state unchanged. -/
 theorem simulateQ_withImports_samplePrivateUniform (oracle : StatefulOracle unifSpec spec)
     (β : Type) [SampleableType β] (state : oracle.State) :
     (simulateQ oracle.withImports.impl (samplePrivateUniform β)).run state =

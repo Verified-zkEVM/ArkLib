@@ -188,7 +188,8 @@ run_cmd do
   unless obs.2.2 == some 6 && extracted.isNone && trace == [5, 6] do
     throwError "the extraction game ran the extractor without a decoded witness"
 
-/-- A terminal state changed by the prover must still be covered by the leaf obligation. -/
+/-- A terminal state changed by the prover must still be covered by the full-transcript condition.
+-/
 def readState : Verifier service zero Unit (fun _ => Bool) where
   decide _ _ _ := do
     let n ← liftM (service.query 0)
@@ -663,7 +664,7 @@ theorem payloadKnowledge_extract (n : Nat) (w : Fin (n + 1)) :
 /-! ### A transcript-dependent output witness in straight-line extraction
 
 The prover sends `n` and outputs an index `w : Fin (n + 1)`. The game reads that output with the
-identity `readOut` into the carrier `BoundedIndex`, and the extractor receives it at its own
+identity `readWitness` into the carrier `BoundedIndex`, and the extractor receives it at its own
 transcript.
 -/
 

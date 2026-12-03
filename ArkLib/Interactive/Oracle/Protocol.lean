@@ -34,8 +34,8 @@ oracle message. The `*_eq` theorems below unfold both case by case, and all of t
 
 * `OracleProtocol`: an oracle protocol, built with `OracleProtocol.done`,
   `OracleProtocol.message`, `OracleProtocol.oracle` and `OracleProtocol.challenge`.
-* `View s p`: the verifier's views of a run of `s` along the shape path `p`.
-* `toView s tr`: the verifier's view of the full transcript `tr`.
+* `View protocol path`: the verifier's views of a run of `protocol` along the shape path `path`.
+* `toView protocol tr`: the verifier's view of the full transcript `tr`.
 * `Readable.OracleTranscript`, `Readable.ViewTranscript`: the full transcript and the verifier's
   view, written by recursion on the protocol.
 
@@ -113,8 +113,9 @@ theorem transcript_challenge_eq (C : Type) (rest : OracleProtocol) :
 
 /-! ### The verifier's view
 
-`View s p` below is the set of view transcripts (`Transcript viewRoles s`) that follow the shape
-path `p`. A view transcript is a full transcript with `()` in place of each oracle message. -/
+`View protocol path` below is the set of view transcripts (`Transcript viewRoles protocol`) that
+follow the shape path `path`. A view transcript is a full transcript with `()` in place of each
+oracle message. -/
 
 /-- The view of `done` is empty. -/
 theorem viewTranscript_done_eq : Transcript viewRoles done = Unit := rfl
@@ -135,8 +136,8 @@ end OracleProtocol
 
 /-! ### Readable transcripts
 
-`Readable.OracleTranscript s` and `Readable.ViewTranscript s` write the full transcript and the
-verifier's view by recursion on the protocol. They store each move as a value of
+`Readable.OracleTranscript protocol` and `Readable.ViewTranscript protocol` write the full
+transcript and the verifier's view by recursion on the protocol. They store each move as a value of
 its own type, as `Readable.Transcript` does for plain protocols. The view leaves an oracle message
 out entirely, where the library's view records the marker `()`. -/
 
@@ -287,9 +288,9 @@ end ViewTranscript
 
 end Readable
 
-/-- The oracle verifier's views of a run along the shape path `p`: the view transcripts
-(`Transcript viewRoles s`) whose shape path is `p`. A view transcript is a full transcript with the
-marker `()` in place of each oracle message. -/
+/-- The oracle verifier's views of a run along the shape path `path`: the view transcripts
+(`Transcript viewRoles protocol`) whose shape path is `path`. A view transcript is a full
+transcript with the marker `()` in place of each oracle message. -/
 @[reducible]
 def View (protocol : OracleProtocol) (path' : Path protocol) : Type :=
   TranscriptAt viewRoles protocol path'

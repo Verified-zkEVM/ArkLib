@@ -24,7 +24,7 @@ Each such challenge has probability at most its error.
 
 * `Verifier.soundness_of_rbrSoundness` proves `Verifier.soundness` for plain verifiers.
   `OracleVerifier.soundness_of_rbrSoundness` proves `OracleVerifier.soundness` for oracle
-  verifiers. The error is `⨆ path, ∑ c ∈ challengeNodesOn sig s path, ε c`, where `sig` is
+  verifiers. The error is `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, where `sig` is
   `plainRoles` for a plain verifier and `oracleRoles` for an oracle verifier. A protocol may
   branch on the prover's messages. The sum therefore runs over the challenge nodes of one
   shape path, and the bound takes the worst path.
@@ -58,7 +58,7 @@ soundness of a public-coin IOP by a local flip condition and bound its soundness
 of the round errors. Chiesa, Manohar and Spooner [CMS19, Definition 8.4] state the local condition
 at each fixed prefix. The bound here charges only the challenge nodes on a shape path and takes the
 supremum over paths, so different public branches may contain different challenges. Each draw may
-follow any prescribed law, and the run may lose mass in a subprobability monad. With a
+follow any prescribed distribution, and the run may lose mass in a subprobability monad. With a
 rank-indexed error, `iSup_sum_challengeNodesOn_le_rank_sum` recovers the classical finite sum when
 the ranks are distinct along each path and lie in a fixed range.
 
@@ -358,7 +358,7 @@ def challengeActionAt {m : Type → Type v} [Monad m] {ι : Type} {spec : Oracle
 
 /-- If the interpreted challenge programs `d` give every event the probability it has under
 `draw`, at every node and state, then `challengeActionAt H d` gives every event the probability
-it has under `sampleAt l draw`. -/
+it has under `sampleAt roles draw`. -/
 theorem challengeActionAt_marginals {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ : Type} {spec : OracleSpec ι} {t : FreeM P PUnit}
@@ -616,8 +616,8 @@ variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
 
 /-- A run against prefix-dependent challenge programs (`runPrefixChallenges`) gives `ev`
 probability at most the supremum, over shape paths, of the summed node errors. The hypotheses are
-that each program `d sp h history` flips the state at its own history with probability at most
-the node error, and that `k` gives `ev` probability zero without an escape. The monad may lose
+that each program `d pathPrefix h history` flips the state at its own history with probability at
+most the node error, and that `k` gives `ev` probability zero without an escape. The monad may lose
 probability mass. -/
 theorem prEvent_runPrefixChallenges_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m] {ι β : Type} {spec : OracleSpec ι}
@@ -779,9 +779,9 @@ section Plain
 
 /-- Soundness when the queries are answered by a stateful implementation `H`, starting from an
 initial state drawn from `init`. The local bound must hold from every ambient state `st`, and the
-leaf condition asks for acceptance from some ambient state. The conclusion bounds the cheating
-probability for every initial distribution by the worst-path sum of the node errors; `run'`
-discards the final state. -/
+full-transcript condition asks for acceptance from some ambient state. The conclusion bounds the
+cheating probability for every initial distribution by the worst-path sum of the node errors;
+`run'` discards the final state. -/
 theorem Verifier.soundnessUsing_of_localSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
@@ -1049,9 +1049,9 @@ end Plain
 
 /-- Soundness when the queries are answered by a stateful implementation `H`, starting from an
 initial state drawn from `init`. The local bound must hold from every ambient state `st`, and the
-leaf condition asks for acceptance from some ambient state. The conclusion bounds the cheating
-probability for every initial distribution by the worst-path sum of the node errors; `run'`
-discards the final state. -/
+full-transcript condition asks for acceptance from some ambient state. The conclusion bounds the
+cheating probability for every initial distribution by the worst-path sum of the node errors;
+`run'` discards the final state. -/
 theorem OracleVerifier.soundnessUsing_of_localSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]

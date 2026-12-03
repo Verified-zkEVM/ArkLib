@@ -328,13 +328,13 @@ run_cmd do
 
 namespace Interactive.DependentRoutingTests
 
-/-- The zero branch of the split-run law retains the unit statement and scalar oracle. -/
+/-- The zero branch of the split-run lemma retains the unit statement and scalar oracle. -/
 example : observed 0 = (true, 13, some (0, 0)) := by
   unfold observed composite
   rw [OracleVerifier.run_append]
   rfl
 
-/-- The nonzero branch of the split-run law retains the natural statement and pair oracle. -/
+/-- The nonzero branch of the split-run lemma retains the natural statement and pair oracle. -/
 example : observed 7 = (false, 29, some (7, 7)) := by
   unfold observed composite
   rw [OracleVerifier.run_append]

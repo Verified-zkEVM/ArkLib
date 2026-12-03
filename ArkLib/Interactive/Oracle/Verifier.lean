@@ -25,10 +25,9 @@ reads the values of the oracles. It then either rejects or outputs a statement, 
 output oracles (`outputMap`). The output oracles are implemented from the input oracles and the
 oracle messages on the path alone, without `ambient`.
 
-The oracles that a decision may query depend on the shape path of the run: `pathBundle` joins
-the input oracles with the oracle messages on the path.
-An output oracle is one `OracleMap`: concrete data, an implementation of its queries, and the law
-that the two agree.
+The oracles that a decision may query depend on the shape path of the run: `pathBundle` joins the
+input oracles with the oracle messages on the path. An output oracle is one `OracleMap`: concrete
+data, an implementation of its queries, and the equation that the two agree.
 
 `Readable.OracleVerifier` states the decision and the output map on the readable view
 (`Readable.ViewTranscript`), which leaves out the oracle messages.
@@ -42,10 +41,12 @@ with the data of the output oracles.
 
 ## Main definitions
 
-* `pathBundle inputs s p`: the input oracles and the oracle messages on the path `p`.
-* `OracleVerifier ambient s S T inputs outputs`: an oracle verifier, with its decision `decide`
-  and its output oracles `outputMap`.
-* `OracleVerifier.Output T outputs p`: an output statement with the data of its output oracles.
+* `pathBundle inputOracles protocol path`: the input oracles and the oracle messages on the path
+  `path`.
+* `OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles`: an oracle verifier,
+  with its decision `decide` and its output oracles `outputMap`.
+* `OracleVerifier.Output StmtOut outputOracles path`: an output statement with the data of its
+  output oracles.
 * `Readable.OracleVerifier`: the same verifier, stated on the readable view.
 * `Readable.OracleVerifier.equiv`: the two forms are equivalent.
 * `OracleVerifier.decideWith`: the decision with its queries to the input oracles and the oracle
@@ -83,18 +84,18 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 
 
-/-- The oracles that a decision at the shape path `p` may query: the input oracles `inputs`,
-followed by the oracle messages on `p`. -/
+/-- The oracles that a decision at the shape path `path` may query: the input oracles
+`inputOracles`, followed by the oracle messages on `path`. -/
 abbrev pathBundle (inputOracles : OracleBundle)
     (protocol' : OracleProtocol) (path' : Path protocol') : OracleBundle :=
   inputOracles.sum (oracleMessageBundle protocol' path')
 
-/-- An oracle verifier of the oracle protocol `s`. It acts only after the interaction: its
+/-- An oracle verifier of the oracle protocol `protocol`. It acts only after the interaction: its
 decision may query `ambient`, the input oracles and the oracle messages of the run, and it rejects
 or outputs a statement. Its output oracles are computed from the input oracles and the oracle
-messages. The output statement type `T p` and the output oracle bundle `outputs p` are indexed by
-the shape path `p` of the run, so a public message may change both. A verifier with one output
-type and bundle uses constant functions of the path.
+messages. The output statement type `StmtOut path` and the output oracle bundle
+`outputOracles path` are indexed by the shape path `path` of the run, so a public message may
+change both. A verifier with one output type and bundle uses constant functions of the path.
 
 `Readable.OracleVerifier` gives the same verifier on the full view, and
 `Readable.OracleVerifier.equiv` identifies the two forms. -/
@@ -122,9 +123,10 @@ identifies it with the library's `Interactive.OracleVerifier`.
 
 After the interaction, `decide` reads the input statement and the view `v` of the run
 (`Readable.ViewTranscript`), which leaves out the oracle messages. It may query `ambient`, the
-input oracles `inputs` and the oracle messages on the shape path `v.path`, and it either rejects
-or outputs a statement of type `T v.path`. `outputMap` gives the output oracles `outputs v.path`,
-implemented from the input oracles and the oracle messages on the path, without `ambient`. -/
+input oracles `inputOracles` and the oracle messages on the shape path `v.path`, and it either
+rejects or outputs a statement of type `StmtOut v.path`. `outputMap` gives the output oracles
+`outputOracles v.path`, implemented from the input oracles and the oracle messages on the path,
+without `ambient`. -/
 structure OracleVerifier {ι : Type} (ambient : OracleSpec ι)
     (protocol : OracleProtocol) (StmtIn : Type) (StmtOut : Path protocol → Type)
     (inputOracles : OracleBundle) (outputOracles : Path protocol → OracleBundle) where
@@ -218,10 +220,10 @@ end Readable
 
 /-! ### Answering the decision's oracle queries -/
 
-/-- Send each query to an oracle message on the path `p` to the same query in the query interface
-of a decision at `p`, which also has the ambient oracles and the input oracles. The compiler
-inlines it (`macro_inline`), which keeps the input bundle out of the compiled code: the bundle
-only fixes the query interface. -/
+/-- Send each query to an oracle message on the path `path` to the same query in the query
+interface of a decision at `path`, which also has the ambient oracles and the input oracles. The
+compiler inlines it (`macro_inline`), which keeps the input bundle out of the compiled code: the
+bundle only fixes the query interface. -/
 @[macro_inline, simps]
 def pathLift {ι : Type} (ambient : OracleSpec ι)
     (inputOracles : OracleBundle) {protocol : OracleProtocol} (path : Path protocol) :
@@ -297,9 +299,10 @@ interaction of `prover` and `coins` once through `interpret`, then runs `decisio
 transcript's view and oracle data, and computes the output oracles from the same transcript.
 `OracleVerifier.run` and the logged runs are instances.
 
-The `decision` callback receives the raw bundle data of the path. An interpreter must use that
-data only to answer the decision's queries, for example through `(pathBundle inputs s p).answer`.
-Reading the oracle messages directly would bypass the decision's queries. -/
+The `decision` callback receives the raw bundle data of the path. An interpreter must use that data
+only to answer the decision's queries, for example through
+`(pathBundle inputOracles protocol path).answer`. Reading the oracle messages directly would bypass
+the decision's queries. -/
 def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
     {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}

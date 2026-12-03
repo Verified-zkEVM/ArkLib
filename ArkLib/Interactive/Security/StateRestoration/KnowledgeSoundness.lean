@@ -206,7 +206,7 @@ theorem badKey_resample_bound [DecidableEq (Key StmtIn Salt rounds)]
 
 /-- On every answer table, a run of the restored execution whose output is valid and whose
 extraction fails queries a bad key. The adversary's witness is read at the completed transcript by
-`readOut`. -/
+`readWitness`. -/
 theorem restored_bad_trace
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       StmtIn WitOut WitIn admissible relIn validOutput)
@@ -291,7 +291,7 @@ variable {rounds : List Round} {I StmtIn Salt W : Type} {A : I → Type}
     WitOut stmt tr → Prop}
 
 /-- State-restoration knowledge soundness of a verifier. The knowledge state function's output
-witnesses are indexed by the transcript, and `readOut` reads the adversary's witness at the
+witnesses are indexed by the transcript, and `readWitness` reads the adversary's witness at the
 completed transcript. The output relation may read the transcript; every accepted statement it
 relates to a witness is a valid output of the knowledge state function at the read witness. For
 every adversary with at most `Q` queries, the probability that the selected input is admissible,

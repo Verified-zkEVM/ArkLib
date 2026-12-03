@@ -18,17 +18,17 @@ view. `decideOn` runs the decision and answers its bundle queries from the input
 transcript's oracle messages. `outputOn` applies the data function `outputMap.f` to the same
 input data and oracle messages, which gives the output data directly.
 
-* **Two verifiers.** On an appended run `Transcript.append s₁ s₂ tr₁ tr₂`, the verifier
-  `V₁.append V₂ c` decides as `V₁` on `tr₁` and then, only after acceptance, as `V₂` on `tr₂`
-  (`OracleVerifier.append_decideOn`). The suffix decision starts from the accepted intermediate
-  statement and the prefix output data. Once the prefix decision accepts, the output data is the
-  suffix output data (`OracleVerifier.append_outputOn`).
+* **Two verifiers.** On an appended run `Transcript.append protocol₁ protocol₂ tr₁ tr₂`, the
+  verifier `V₁.append V₂ c` decides as `V₁` on `tr₁` and then, only after acceptance, as `V₂` on
+  `tr₂` (`OracleVerifier.append_decideOn`). The suffix decision starts from the accepted
+  intermediate statement and the prefix output data. Once the prefix decision accepts, the output
+  data is the suffix output data (`OracleVerifier.append_outputOn`).
 * **Three verifiers.** `OracleVerifier.append_append_decideOn` and
   `OracleVerifier.append_append_outputOn` reassociate the append of three verifiers. The left
   association runs on `append (append tr₁ tr₂) tr₃`, the right association on
   `append tr₁ (append tr₂ tr₃')`, and `Transcript.append_append_heq` relates the two transcripts.
   The two associations have different protocols, and their paths and statement types agree only
-  propositionally. Each law is therefore an `HEq` between the two sides.
+  propositionally. Each lemma therefore states an `HEq` between the two sides.
 
 ## Main definitions
 
@@ -51,11 +51,11 @@ input data and oracle messages, which gives the output data directly.
 
 ## Implementation notes
 
-The laws are stated on runs, not as an equation of verifiers, for two reasons. First, the output
+The lemmas compare runs of the verifiers for two reasons. First, the output
 map of an appended verifier is the output map of its `OutputCompatibility`, and that map agrees
 with the composite of the two output maps only on accepted intermediate statements. The output
 compatibilities of the two associations are independent, and the two verifiers can differ off
-the accepted runs. Second, a client rewrites a decision or output data on a run, which these laws
+the accepted runs. Second, a client rewrites a decision or output data on a run, which these lemmas
 state directly.
 -/
 

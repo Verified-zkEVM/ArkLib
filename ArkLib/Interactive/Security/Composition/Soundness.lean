@@ -51,7 +51,7 @@ additional conditions.
 ## The seam theorems
 
 The first section works for any counterpart, not only a verifier. A prover on the composed
-protocol splits at the seam into a prover on `s₁` that returns its suffix strategy, private
+protocol splits at the seam into a prover on `protocol₁` that returns its suffix strategy, private
 memory included (`run_appendFlat_splitPrefix`). The `run_appendFlat_soundness*` theorems bound
 the composed success by an exceptional event at the boundary plus the suffix error averaged
 over the boundary distribution. `Verifier.run_eq_bind` and `OracleVerifier.run_eq_bind` write a
@@ -386,8 +386,8 @@ def OracleVerifier.suffixRun {protocol₁ : OracleProtocol} {protocol₂ : Path 
   let resources := (data, oracleMessages _ tr)
   let verdict ← simulateQ (QueryImpl.addLift
       ((QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
-        protocol₂))))
-        : QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
+        protocol₂)))) :
+        QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
           protocol₂))))
       ((pathBundle inputOracles _ path).answer resources))
     (V.decide stmt path view).run
@@ -1015,17 +1015,17 @@ private theorem append_soundness_of_standalone_run {protocol₁ : Protocol} {pro
       rw [Verifier.onAccept_run_some]
       exact hsuffix tr₁.path state.1 _ t (hadm t rfl) (fun hl => hnot ⟨t, rfl, hl⟩) next
 
-/-- The appended run accepts a true output with probability at most `ε₁ + δ + ε₂`.
-The hypothesis `hreorder` states that taking the prefix decision at the boundary leaves the law
-of the final verdict unchanged. The transcript and prover output may change in law.
-A full-observation equality implies `hreorder`
+/-- The appended run accepts a true output with probability at most `ε₁ + δ + ε₂`. The hypothesis
+`hreorder` states that taking the prefix decision at the boundary leaves the distribution of the
+final verdict unchanged. The transcript and prover output may have a different distribution. A
+full-observation equality implies `hreorder`
 (`Verifier.append_soundness_of_standalone_of_evalDistEq`), and so do a prefix decision without
 ambient queries (`Verifier.append_soundness_of_standalone_of_pure`) and a stateless ambient
 implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁` bounds the standalone
-prefix run accepting a true intermediate statement, `δ` bounds it accepting an inadmissible one, and
-every suffix verifier is sound with error `ε₂` from every ambient state, even against a prover
-with private coins. The suffix models use the discrete measurable space on intermediate
-statements. -/
+prefix run accepting a true intermediate statement, `δ` bounds it accepting an inadmissible one,
+and every suffix verifier is sound with error `ε₂` from every ambient state, even against a prover
+with private coins. The suffix models use the discrete measurable space on intermediate statements.
+-/
 theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protocol₂ : Path protocol₁
     → Protocol}
     {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript plainRoles (protocol₁.append
@@ -1068,7 +1068,7 @@ theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protoc
   simpa only [Verifier.runWithCoins_liftProver] using hnext
 
 /-- Composition soundness from standalone suffix soundness, when taking the prefix decision at
-the boundary leaves the law of the whole observation unchanged. -/
+the boundary leaves the distribution of the whole observation unchanged. -/
 theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : Protocol}
     {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type}
@@ -1264,13 +1264,13 @@ state. The reordering and inadmissibility premises range over admissible false i
 and all provers. The constant family `PromiseRelation.const` judges every path the same way.
 -/
 
-/-- Composition soundness for `Verifier.soundness`: if `V₁` is sound with error `ε₁` for
-the intermediate relation, accepts an inadmissible intermediate statement with probability at most
-`δ`, and every `V₂ p` is sound with error `ε₂` from every ambient state, then `V₁.append V₂` is
-sound with error `ε₁ + δ + ε₂`. The reordering premise `hreorder` states that taking the prefix
-decision at the boundary leaves the law of the final verdict unchanged, for every admissible
-false input and every prover. It can fail: the run of `V₁.append V₂` takes the prefix decision
-after the suffix interaction, which can change shared ambient state.
+/-- Composition soundness for `Verifier.soundness`: if `V₁` is sound with error `ε₁` for the
+intermediate relation, accepts an inadmissible intermediate statement with probability at most `δ`,
+and every `V₂ path` is sound with error `ε₂` from every ambient state, then `V₁.append V₂` is sound
+with error `ε₁ + δ + ε₂`. The reordering premise `hreorder` states that taking the prefix decision
+at the boundary leaves the distribution of the final verdict unchanged, for every admissible false
+input and every prover. It can fail: the run of `V₁.append V₂` takes the prefix decision after the
+suffix interaction, which can change shared ambient state.
 `Verifier.append_soundness_of_soundness_of_pure` and
 `Verifier.append_soundness_of_soundness_of_stateless` discharge it when the prefix decision makes
 no ambient query or the ambient implementation keeps no state. -/

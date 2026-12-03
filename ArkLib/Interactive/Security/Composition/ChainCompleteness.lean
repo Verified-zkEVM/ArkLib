@@ -244,8 +244,8 @@ theorem error_cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol
       OracleProver (unifSpec + ambient) protocol fun tr =>
         (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid)
     (ε : ℝ≥0∞) (next : (path' : Path protocol) → Provers (rest path') Wmid Wfin) :
-    (Provers.cons (V := V) (draw := draw) rel P ε next).error = ε + ⨆ path', (next path').error :=
-      by
+    (Provers.cons (V := V) (draw := draw) rel P ε next).error =
+      ε + ⨆ path', (next path').error := by
   rw [error]
 
 /-- A chain with a first stage is complete when the stage is complete from every start state

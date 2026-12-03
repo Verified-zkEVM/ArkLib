@@ -150,8 +150,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 
 /-- A cheating prover with outputs: it sends `42`, answers the challenge `true` with `7`, and
 outputs the statement `0` with the witness `5`. -/
-def cheatK : Interactive.Prover plainRoles (unifSpec + []ₒ) (protocol twoWay) (fun _ => Nat × Nat)
-    :=
+def cheatK :
+    Interactive.Prover plainRoles (unifSpec + []ₒ) (protocol twoWay) (fun _ => Nat × Nat) :=
   pure ⟨(42 : Nat), pure fun (b : Bool) =>
     pure ⟨(bif b then 7 else 0 : Nat), pure ((0, 5) : Nat × Nat)⟩⟩
 

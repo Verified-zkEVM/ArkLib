@@ -22,8 +22,8 @@ or outputs a statement. The challenges during the run come from a separate sampl
 
 ## Main definitions
 
-* `Verifier ambient s StmtIn StmtOut`: a verifier of the plain protocol `s`, whose output statement
-  type `StmtOut p` may depend on the shape path `p` of the run.
+* `Verifier ambient protocol StmtIn StmtOut`: a verifier of the plain protocol `protocol`, whose
+  output statement type `StmtOut path` may depend on the shape path `path` of the run.
 * `Verifier.onAccept`: run a verifier on an optional statement, rejecting `none`.
 * `Readable.Verifier`: the same verifier, stated on the readable transcript (`Readable.Transcript`).
 * `Readable.Verifier.equiv`: the two forms are equivalent.
@@ -43,10 +43,10 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-- A verifier of the plain protocol `s`. It makes one decision, after the interaction: on the input
-statement and the transcript, it may query `ambient`, and it rejects or outputs a statement. The
-output statement type `StmtOut p` may depend on the shape path `p` of the run. A verifier with one
-output type `T` uses the constant family `fun _ => T`.
+/-- A verifier of the plain protocol `protocol`. It makes one decision, after the interaction: on
+the input statement and the transcript, it may query `ambient`, and it rejects or outputs a
+statement. The output statement type `StmtOut path` may depend on the shape path `path` of the run.
+A verifier with one output type `T` uses the constant family `fun _ => T`.
 
 `Readable.Verifier` gives the same decision on the full transcript, and `Readable.Verifier.equiv`
 identifies the two forms. -/

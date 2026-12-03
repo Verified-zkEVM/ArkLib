@@ -17,9 +17,9 @@ Both stages of the distinguisher share a world and a budget for selected queries
 uses the honest prover to produce the proof. The simulated game runs the simulator on the chosen
 statement and attempts to install its program before the second stage starts.
 
-[CO25, Definition 7.4] compares the output laws in total variation. At fixed public parameters,
-one simulator must meet the stated error bound at every query budget. The paper's polynomial-time
-requirement on the simulator needs a separate efficiency proof.
+[CO25, Definition 7.4] compares the output distributions in total variation. At fixed public
+parameters, one simulator must meet the stated error bound at every query budget. The paper's
+polynomial-time requirement on the simulator needs a separate efficiency proof.
 -/
 
 @[expose] public section
@@ -109,8 +109,8 @@ variable (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut ProverOut)
   (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (queryBound : ℕ)
 
 /-- For every distinguisher within `queryBound` for the queries selected by `counts`, the
-total variation distance between the real and simulated output laws is at most `ε`. The
-simulated law includes `none` for installation failure. -/
+total variation distance between the real and simulated output distributions is at most `ε`. The
+simulated distribution includes `none` for installation failure. -/
 def zeroKnowledgeWith (simulator : ZKSimulator world StmtIn ProofType) (ε : ℝ≥0∞) : Prop :=
   ∀ (Output : Type) (adv : ZKDistinguisher ambient inputRelation ProofType Output),
     adv.HasQueryBound counts queryBound →

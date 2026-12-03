@@ -137,7 +137,8 @@ example (r : Bool) :
   cases x <;> rfl
 
 /-- A routed query of the lifted output oracle at `true`, answered from the outer input data and
-the oracle message, agrees with the materialized output oracle at `true` (the `OracleMap` law). -/
+the oracle message, agrees with the materialized output oracle at `true` (the `OracleMap`
+equation). -/
 example (r : Bool) :
     simulateQ ((pathBundle fnPair protocol path).answer (outerData, message))
         ((outerVerifier.outputMap true path (view r)).impl ⟨⟨⟩, true⟩) =

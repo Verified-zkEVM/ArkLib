@@ -20,7 +20,7 @@ open Interactive.Oracle
 open scoped ENNReal
 
 
--- These ordinary imports expose both classical specialization laws for each verifier form.
+-- These ordinary imports expose both classical specialization lemmas for each verifier form.
 #check Verifier.soundness_iff_soundnessUsing
 #check OracleVerifier.soundness_iff_soundnessUsing
 #check Verifier.validAcceptance_iff_validAcceptanceUsing

@@ -96,8 +96,8 @@ noncomputable def honestOutput (stmt : Spec.StatementRound R n 0)
 output. -/
 theorem run_honestProver {m : Type → Type} [Monad m] [LawfulMonad m]
     (stmt : Spec.StatementRound R n 0) (oStmt : ∀ i, Spec.OracleStatement R n deg i)
-    (draw : (c : ChallengeNode oracleRoles (protocol R deg n)) → m (challengeSpec oracleRoles _ c))
-      :
+    (draw : (c : ChallengeNode oracleRoles (protocol R deg n)) →
+      m (challengeSpec oracleRoles _ c)) :
     Interaction.TwoParty.Lens.run (protocol R deg n) (honestProver D stmt oStmt)
         (sampler oracleRoles (protocol R deg n) draw) =
       (fun chals => ⟨honestTranscript D stmt oStmt chals, honestOutput D stmt oStmt chals, ⟨⟩⟩) <$>

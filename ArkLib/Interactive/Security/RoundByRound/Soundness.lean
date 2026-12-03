@@ -27,10 +27,11 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
 
 ## From the paper to the Lean definition
 
-* **Partial transcripts.** A protocol may branch on the prover's messages, so the Lean
-  definition indexes positions by a cursor `sp : Cursor.Spine s t` into the protocol `s`, and a
-  partial transcript at it is `history : PartialTranscriptAt l sp` (`RoundByRound/Prefix.lean`).
-* **The state function.** `StateFunction.toFun sp history stmt` is `State(x, τ)`. Its three
+* **Partial transcripts.** A protocol may branch on the prover's messages, so the Lean definition
+  indexes positions by a cursor `pathPrefix : Cursor.Spine protocol t` into the protocol
+  `protocol`, and a partial transcript at it is `history : PartialTranscriptAt roles pathPrefix`
+  (`RoundByRound/Prefix.lean`).
+* **The state function.** `StateFunction.toFun pathPrefix history stmt` is `State(x, τ)`. Its three
   fields are the three obligations, stated for every input:
   * The empty-transcript condition (`emptyTranscript`): an admissible input whose state at the root
     is true is in the language.
@@ -77,7 +78,7 @@ the three obligations of round-by-round soundness. The challenge obligation is i
 structure StateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     (admissible language : StmtIn → Prop) (accepts : StmtIn → Transcript roles protocol →
       Prop) where
-  /-- `State(x, τ)` at the cursor `sp` with partial transcript `τ`. -/
+  /-- `State(x, τ)` at the cursor `pathPrefix` with partial transcript `τ`. -/
   toFun : ∀ {t}, (pathPrefix : Cursor.Spine protocol t) → PartialTranscriptAt roles pathPrefix →
     StmtIn → Prop
   /-- Empty-transcript condition. An admissible input with a true state is in the language. -/
@@ -92,10 +93,10 @@ structure StateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     ¬ toFun pathPrefix history stmt → ¬ accepts stmt (PartialTranscriptAt.complete roles pathPrefix
       history)
 
-/-- Round-by-round soundness for any role assignment `l`. Some state function `F` satisfies the
-challenge bound. Take an admissible false input, a receiver cursor `sp` and a history at it.
-Then the challenge drawn from `draw` turns a false `F` true with probability at most
-`ε (spineChallenge l sp h)`. -/
+/-- Round-by-round soundness for any role assignment `roles`. Some state function `F` satisfies the
+challenge bound. Take an admissible false input, a receiver cursor `pathPrefix` and a history at
+it. Then the challenge drawn from `draw` turns a false `F` true with probability at most
+`ε (spineChallenge roles pathPrefix h)`. -/
 def rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} (protocol : FreeM P Unit)
     (admissible language : StmtIn → Prop) (accepts : StmtIn → Transcript roles protocol → Prop)

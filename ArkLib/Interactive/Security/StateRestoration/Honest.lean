@@ -138,7 +138,8 @@ theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec protocol' S
         cast (congrArg (fun path => Option (StmtOut path)) view.2.symm) verdict⟩) embedding
 
 /-- Running state restoration on the messages of an interactive prover gives the same joint
-law of statement and outcome as running that prover with cached challenges at the fixed input. -/
+distribution of statement and outcome as running that prover with cached challenges at the fixed
+input. -/
 theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec protocol' StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
     (p : Prover plainRoles (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
@@ -155,8 +156,9 @@ theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec protocol'
   intro state
   simp only [StateT.run'_eq, V.runStage_srGame_ofProver world stmt p state embedding]
 
-/-- For a prover with transcript-dependent output, the state-restoration experiment has the law
-of the ordinary cached run with the fixed input and completed view attached to its result. -/
+/-- For a prover with transcript-dependent output, the state-restoration experiment has the
+distribution of the ordinary cached run with the fixed input and completed view attached to its
+result. -/
 theorem Verifier.experiment_srGame_ofTranscriptProver {Payload : Transcript plainRoles protocol' →
     Type}
     (V : Verifier verifierSpec protocol' StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)

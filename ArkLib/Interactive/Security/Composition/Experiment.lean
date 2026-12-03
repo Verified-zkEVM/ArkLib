@@ -18,10 +18,10 @@ uses the world slot. This file holds the tools the two proofs share.
 
 ## Main definitions
 
-* `prefixQueries l s₁ s₂`, `suffixQueries l s₁ s₂ p`: answer the queries of a standalone run of
-  the prefix `s₁`, or of the suffix `s₂ p`, through the query interface of the appended protocol.
-  Ambient queries pass through, and challenge queries go to the matching challenge node of the
-  appended protocol (`prefixDraw`, `suffixDraw`).
+* `prefixQueries roles protocol₁ protocol₂`, `suffixQueries roles protocol₁ protocol₂ path`: answer
+  the queries of a standalone run of the prefix `protocol₁`, or of the suffix `protocol₂ path`,
+  through the query interface of the appended protocol. Ambient queries pass through, and challenge
+  queries go to the matching challenge node of the appended protocol (`prefixDraw`, `suffixDraw`).
 
 ## Main statements
 
@@ -36,7 +36,8 @@ uses the world slot. This file holds the tools the two proofs share.
 
 ## Implementation notes
 
-The query routing is stated for any lens `l`, so `plainRoles` and `oracleRoles` protocols share it.
+The query routing is stated for any lens `roles`, so `plainRoles` and `oracleRoles` protocols share
+it.
 -/
 
 @[expose] public section
@@ -89,8 +90,8 @@ section routing
 
 variable {ι α : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
 
-/-- Answer the queries of a standalone run of the prefix `s₁` through the query interface of the
-appended protocol. -/
+/-- Answer the queries of a standalone run of the prefix `protocol₁` through the query interface of
+the appended protocol. -/
 def prefixQueries (roles : PFunctor.Lens P rolePoly0) (protocol₁ : FreeM P Unit)
     (protocol₂ : Path protocol₁ → FreeM P Unit) :
     QueryImpl (ambient + challengeSpec roles protocol₁)
@@ -102,8 +103,8 @@ def prefixQueries (roles : PFunctor.Lens P rolePoly0) (protocol₁ : FreeM P Uni
     roles protocol₁ protocol₂ ((QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append
       protocol₂))).restrictRight))
 
-/-- Answer the queries of a standalone run of the suffix `s₂ p` through the query interface of
-the appended protocol. -/
+/-- Answer the queries of a standalone run of the suffix `protocol₂ path` through the query
+interface of the appended protocol. -/
 def suffixQueries (roles : PFunctor.Lens P rolePoly0) (protocol₁ : FreeM P Unit)
     (protocol₂ : Path protocol₁ → FreeM P Unit) (path : Path protocol₁) :
     QueryImpl (ambient + challengeSpec roles (protocol₂ path))
@@ -120,7 +121,7 @@ variable {roles : PFunctor.Lens P rolePoly0} {protocol₁ : FreeM P Unit} {proto
 
 /-- Under `world` and the stateless challenge handler `ch`, answering a query through
 `prefixQueries` equals answering it under `world` and the restricted handler
-`prefixDraw l s₁ s₂ ch`. -/
+`prefixDraw roles protocol₁ protocol₂ ch`. -/
 theorem simulateQ_prefixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
     (t : (ambient + challengeSpec roles protocol₁).Domain) :
@@ -145,7 +146,7 @@ theorem simulateQ_prefixQueries (world : StatefulOracle unifSpec ambient)
 
 /-- Under `world` and the stateless challenge handler `ch`, answering a query through
 `suffixQueries` equals answering it under `world` and the restricted handler
-`suffixDraw l s₁ s₂ ch p`. -/
+`suffixDraw roles protocol₁ protocol₂ ch path`. -/
 theorem simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
       (path : Path protocol₁)
@@ -172,7 +173,7 @@ theorem simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
 
 /-- Running a prefix program through `prefixQueries` under `world` and the challenge handler
 `ch` equals running it directly under `world` and the restricted handler
-`prefixDraw l s₁ s₂ ch`. Both runs use the same private coin handler. -/
+`prefixDraw roles protocol₁ protocol₂ ch`. Both runs use the same private coin handler. -/
 theorem simulateQ_simulateQ_prefixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
     (program : OracleComp (unifSpec + (ambient + challengeSpec roles protocol₁)) α) :
@@ -188,7 +189,7 @@ theorem simulateQ_simulateQ_prefixQueries (world : StatefulOracle unifSpec ambie
 
 /-- Running a suffix program through `suffixQueries` under `world` and the challenge handler
 `ch` equals running it directly under `world` and the restricted handler
-`suffixDraw l s₁ s₂ ch p`. Both runs use the same private coin handler. -/
+`suffixDraw roles protocol₁ protocol₂ ch path`. Both runs use the same private coin handler. -/
 theorem simulateQ_simulateQ_suffixQueries (world : StatefulOracle unifSpec ambient)
     (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
       (path : Path protocol₁)
@@ -251,7 +252,7 @@ theorem stageQueries_prefixDraw :
         protocol₂)))) protocol₁ protocol₂
       (QueryImpl.id' (ambient + challengeSpec roles (protocol₁.append protocol₂))).restrictRight c
 
-/-- At prefix path `p`, routing a suffix stage with the appended protocol's challenge queries
+/-- At prefix path `path`, routing a suffix stage with the appended protocol's challenge queries
 gives `suffixQueries` extended to preserve private coin queries. -/
 theorem stageQueries_suffixDraw (path : Path protocol₁) :
     stageQueries (ambient := ambient) ⟨suffixDraw roles protocol₁ protocol₂

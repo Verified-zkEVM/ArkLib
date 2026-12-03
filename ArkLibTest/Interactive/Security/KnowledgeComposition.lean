@@ -231,7 +231,7 @@ example (choice : Bool) : (fun z => (payload z.1.1, bit z.1.2.1, z.2.1)) <$>
       (pure (7, true, 7) : ProbComp (Nat × Bool × Nat)) := rfl
 
 -- Disposition KC-234.
-/-- The suffix run under `sampler oracleRoles _ (secondDraw p)` returns the suffix message. -/
+/-- The suffix run under `sampler oracleRoles _ (secondDraw path)` returns the suffix message. -/
 example (path : Path firstProtocol) : (fun z => (secondMessage path.2.2.1 z.1, z.2.1)) <$>
     Interaction.TwoParty.Lens.run (suffix path) (secondProbProver path.2.2.1)
       (sampler oracleRoles (suffix path) (secondDraw path)) =
@@ -258,8 +258,8 @@ def impl : QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp) where
   toFun i := i.elim
 
 /-- The prefix accepts with a true claim exactly when the challenge is true. -/
-theorem firstVerifier_validAcceptance_iff (stmt : Stmt) (tr : Transcript oracleRoles firstProtocol)
-    :
+theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
+    (tr : Transcript oracleRoles firstProtocol) :
     firstVerifier.validAcceptance impl stmt tr (fun z => z.1 = true) ↔ bit tr.2.1 = true := by
   rcases tr with ⟨n, b, choice, ⟨⟩⟩
   let : MeasurableSpace (Option Bool) := ⊤
@@ -291,8 +291,8 @@ abbrev validMid (stmt : Stmt) (tr : Transcript oracleRoles firstProtocol) (_ : M
   firstVerifier.validAcceptance impl stmt tr (fun z => z.1 = true)
 
 /-- The composite valid output: acceptance with a true claim. -/
-abbrev validOutput (stmt : Stmt) (tr : Transcript oracleRoles combined) (_ : OutWitness tr)
-    : Prop :=
+abbrev validOutput (stmt : Stmt) (tr : Transcript oracleRoles combined)
+    (_ : OutWitness tr) : Prop :=
   composed.validAcceptance impl stmt tr (fun z => z.1 = true)
 
 /-- The suffix input relation: the prefix challenge was true. -/
@@ -888,7 +888,7 @@ def largeCounterHandler : QueryImpl counterSpec (StateT Nat (OracleComp largeSpe
     set (n + 1)
     pure n
 
-/-- The decision-fold law permits an independently larger target monad universe. -/
+/-- The decision-fold lemma permits an independently larger target monad universe. -/
 example : ((simulateQ largeCounterHandler
     ((counterFirst.append (fun _ => counterSecond)).decide () ⟨⟩
       (toPlainView (indexedProtocol.append (fun _ => indexedProtocol)) ⟨⟩)).run).run 0) =

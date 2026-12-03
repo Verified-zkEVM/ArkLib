@@ -23,11 +23,11 @@ also records reads of input and message oracles. Its ambient projection contains
 
 ## Extraction interfaces and experiments
 
-* **`ExtractionInterface`** defines extraction for an adaptive adversary model. Knowledge
-  soundness chooses one extractor from `Ext` before quantifying over adversaries. For each
-  adversary, `experiment` gives the joint law of its chosen statement, the run's outcome, and
-  the extractor's optional witness for that statement. The field `cost` is the cost of running
-  an extractor against an adversary; the interface decides what it counts.
+* **`ExtractionInterface`** defines extraction for an adaptive adversary model. Knowledge soundness
+  chooses one extractor from `Ext` before quantifying over adversaries. For each adversary,
+  `experiment` gives the joint distribution of its chosen statement, the run's outcome, and the
+  extractor's optional witness for that statement. The field `cost` is the cost of running an
+  extractor against an adversary; the interface decides what it counts.
 * **`ExtractionInterface.ofFamily`** takes a fixed-statement experiment and tags its results
   with the adversary's statement.
 * **`Extractor.StraightLine`** reads the input statement, the transcript and the decoded output
@@ -38,7 +38,7 @@ also records reads of input and message oracles. Its ambient projection contains
   it decodes the prover's witness and passes it to the extractor when decoding succeeds.
 * **`classicalStraightLine`** and **`classicalTranscriptOnly`** use `ofFamily` with cost `0`.
   `classicalStraightLine_marginal_tagged` shows that the extraction experiment preserves the
-  model's joint law because the extractor runs after the statement and outcome are fixed.
+  model's joint distribution because the extractor runs after the statement and outcome are fixed.
 
 For an oracle verifier, straight-line extraction receives the full transcript including oracle
 messages. `OracleVerifier.runWithAmbientLog` supplies the prover's and verifier's world logs.
@@ -62,7 +62,7 @@ structure ExtractionInterface {StmtIn Outcome : Type} [MeasurableSpace StmtIn] [
     [∀ stmt, MeasurableSpace (WitIn stmt)] where
   /-- The type of extractors from which knowledge soundness chooses before the adversary. -/
   Ext : Type w
-  /-- The joint law of the chosen statement, the outcome, and the extraction result. -/
+  /-- The joint distribution of the chosen statement, the outcome, and the extraction result. -/
   experiment : Ext → M.Adv → Measure (Σ stmt, Outcome × Option (WitIn stmt))
   /-- The cost of running an extractor against an adversary. What the cost counts depends on the
   interface: for example, the expected number of times the extractor reruns the adversary, the
@@ -127,7 +127,7 @@ noncomputable def ofFamily {StmtIn Outcome : Type} [MeasurableSpace StmtIn] [Mea
   cost E adv := cost E adv.1 adv.2
 
 /-- For a tagged adversary, the joint marginal agrees with the model exactly when the
-fixed-statement marginal agrees with the original outcome law. -/
+fixed-statement marginal agrees with the original outcome distribution. -/
 theorem ofFamily_marginal_iff {StmtIn Outcome : Type} [MeasurableSpace StmtIn] [MeasurableSpace
     Outcome]
     [MeasurableSingletonClass StmtIn] {WitIn : StmtIn → Type} [∀ stmt, MeasurableSpace (WitIn stmt)]
@@ -198,8 +198,7 @@ def Verifier.runWithLog {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {p
     {StmtOut : Path protocol → Type}
     {ProverOut : Transcript plainRoles protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : Prover plainRoles
-      (unifSpec + ambient) protocol ProverOut)
-      :
+      (unifSpec + ambient) protocol ProverOut) :
     OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
       (Outcome plainRoles protocol ProverOut StmtOut × QueryLog ambient × QueryLog ambient) := do
   let ⟨⟨tr, out, _⟩, proveLog⟩ ← OracleComp.withWorldQueryLog
@@ -217,8 +216,7 @@ theorem Verifier.runWithLog_eq {ι : Type} {StmtIn : Type} {ambient : OracleSpec
     Protocol}
     {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : Prover plainRoles
-      (unifSpec + ambient) protocol ProverOut)
-      :
+      (unifSpec + ambient) protocol ProverOut) :
     V.runWithLog stmt prover = (do
       let ⟨⟨tr, out, _⟩, queries⟩ ← (Interaction.TwoParty.Lens.run protocol
         (prover.simulate QueryImpl.proverWithCoins)
@@ -241,8 +239,7 @@ theorem Verifier.runWithLog_fst {ι : Type} {StmtIn : Type} {ambient : OracleSpe
     {StmtOut : Path protocol → Type}
     {ProverOut : Transcript plainRoles protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : Prover plainRoles
-      (unifSpec + ambient) protocol ProverOut)
-      :
+      (unifSpec + ambient) protocol ProverOut) :
     Prod.fst <$> V.runWithLog stmt prover = V.runWithCoins stmt prover := by
   simp only [runWithLog, runWithCoins, liftWorld_self, _root_.map_bind,
     LawfulApplicative.map_pure]
@@ -259,7 +256,7 @@ theorem Verifier.runWithLog_fst {ι : Type} {StmtIn : Type} {ambient : OracleSpe
 namespace Extractor
 
 /-- A straight-line extractor. It receives the input statement, the transcript `tr`, the
-prover's output witness of type `Wout tr`, the prover's query log and the verifier's query log.
+prover's output witness of type `WitOut tr`, the prover's query log and the verifier's query log.
 It can draw private coins, query the world and return failure. It receives only the data from
 the completed run. -/
 abbrev StraightLine {ι : Type} {StmtIn : Type} (ambient : OracleSpec ι) (protocol : Protocol)
@@ -269,7 +266,7 @@ abbrev StraightLine {ι : Type} {StmtIn : Type} (ambient : OracleSpec ι) (proto
     OptionT (OracleComp (unifSpec + ambient)) (WitIn stmt)
 
 /-- A straight-line extractor that does not see the query logs: it receives the input
-statement, the transcript `tr` and the prover's output witness of type `Wout tr`. -/
+statement, the transcript `tr` and the prover's output witness of type `WitOut tr`. -/
 abbrev TranscriptOnly {ι : Type} {StmtIn : Type} (ambient : OracleSpec ι) (protocol : Protocol)
     (WitIn : StmtIn → Type) (WitOut : Transcript plainRoles protocol → Type) :=
   (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → WitOut tr →
@@ -552,7 +549,7 @@ theorem classicalTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient
   classicalStraightLine_marginal WitIn V oracle readOut E.withLogs stmt adv embedding
 
 /-- The classical straight-line extraction experiment preserves the tagged adversary's joint
-law of the statement and outcome. -/
+distribution of the statement and outcome. -/
 theorem classicalStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
     {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut : Transcript
@@ -583,7 +580,7 @@ theorem classicalStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type} {am
     classicalStraightLine_marginal WitIn V oracle D.reader E stmt p embedding
 
 /-- The classical transcript-only extraction experiment preserves the tagged adversary's joint
-law of the statement and outcome. -/
+distribution of the statement and outcome. -/
 theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec
     ι}
     {verifierSpec : OracleSpec κ}
@@ -1057,7 +1054,7 @@ theorem classicalTranscriptOnly_marginal (WitIn : (StmtIn × inputOracles.Data) 
   V.classicalStraightLine_marginal WitIn oracle readOut E.withLogs stmt adv embedding
 
 /-- The classical straight-line oracle extraction experiment preserves the tagged adversary's
-joint law of the statement, input oracle data, and outcome. -/
+joint distribution of the statement, input oracle data, and outcome. -/
 theorem classicalStraightLine_marginal_tagged (WitIn : (StmtIn × inputOracles.Data) → Type)
     [MeasurableSpace (StmtIn × inputOracles.Data)] [MeasurableSingletonClass
       (StmtIn × inputOracles.Data)]
@@ -1087,7 +1084,7 @@ theorem classicalStraightLine_marginal_tagged (WitIn : (StmtIn × inputOracles.D
     using V.classicalStraightLine_marginal WitIn oracle D.reader E stmt p embedding
 
 /-- The classical transcript-only oracle extraction experiment preserves the tagged adversary's
-joint law of the statement, input oracle data, and outcome. -/
+joint distribution of the statement, input oracle data, and outcome. -/
 theorem classicalTranscriptOnly_marginal_tagged (WitIn : (StmtIn × inputOracles.Data) → Type)
     [MeasurableSpace (StmtIn × inputOracles.Data)] [MeasurableSingletonClass
       (StmtIn × inputOracles.Data)]

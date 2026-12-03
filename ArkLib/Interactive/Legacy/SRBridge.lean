@@ -101,7 +101,7 @@ variable [Finite (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
   [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol Salt pSpec) q)]
 
 /-- With finitely many challenge keys, the empty-world salted experiment with lazy challenge
-sampling has the same law as the program run against a uniformly sampled legacy table. -/
+sampling has the same distribution as the program run against a uniformly sampled legacy table. -/
 theorem srExperiment_eq_legacyTable {α : Type}
     (init : ProbComp (QueryImpl L Id))
     (hInit : SamplesRandomFunction init)

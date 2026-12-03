@@ -170,8 +170,8 @@ theorem foldPrefix_send : ∀ (k : ℕ) (st : State k) {a : OraclePos}
     (x : Move oracleRoles a),
     foldPrefix Good next k st
       (sp.comp (.down (oracleRoles.toFunB a x) (.root _)))
-      (PartialTranscriptAt.snoc oracleRoles sp history x) = foldPrefix Good next k st sp history :=
-        by
+      (PartialTranscriptAt.snoc oracleRoles sp history x) =
+        foldPrefix Good next k st sp history := by
   intro k
   induction k with
   | zero => intro st a rest sp; cases sp

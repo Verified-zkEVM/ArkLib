@@ -25,8 +25,8 @@ and a proof that every statement the decision of `V` can accept is that value.
 ## Main definitions
 
 * `OracleVerifier.Accepts V`: the accepted statement as a value `out` and as a query program
-  `outQ`, with the law that answering `outQ` from the data gives `out`, and the proof that every
-  accepted statement is `out`.
+  `outQ`, with the equation stating that answering `outQ` from the data gives `out`, and the proof
+  that every accepted statement is `out`.
 * `OracleVerifier.Accepts.ofDecide`: transfer to a verifier with the same decision.
 * `OracleVerifier.Accepts.claim`: the accepted statement and the output data on a full
   transcript.

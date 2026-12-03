@@ -84,8 +84,8 @@ def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 
 /-- Read the witness handed over by the first stage, at the accepted statement. On an honest
 outcome the two statements agree and the reader returns the handed-over witness. -/
-def readMiddle (obs : Outcome plainRoles zero Handover (fun _ => ℕ)) (t : ℕ) (_ : obs.2.2 = some t)
-    :
+def readMiddle (obs : Outcome plainRoles zero Handover (fun _ => ℕ))
+    (t : ℕ) (_ : obs.2.2 = some t) :
     Option (Fin (t + 1)) :=
   if h : obs.2.1.1 = t then some (h ▸ obs.2.1.2) else none
 

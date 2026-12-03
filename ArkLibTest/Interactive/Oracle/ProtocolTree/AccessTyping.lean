@@ -7,9 +7,9 @@ Authors: Quang Dao
 import ArkLib.Interactive.Oracle.Verifier
 import PolyFun.PFunctor.Free.Cursor
 
-/-! Oracle access as typing. A decision on a completed path queries the input family and the
-oracle messages of that path, `pathBundle inputs s p`. A public bit selects message types. An
-oracle exists only on paths that cross its send. Input oracles and oracle messages with the same
+/-! Oracle access as typing. A decision on a completed path queries the input family and the oracle
+messages of that path, `pathBundle inputOracles protocol path`. A public bit selects message types.
+An oracle exists only on paths that cross its send. Input oracles and oracle messages with the same
 signature stay distinct, and a non-faithful interface hides representation data. -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle OracleComp OracleSpec

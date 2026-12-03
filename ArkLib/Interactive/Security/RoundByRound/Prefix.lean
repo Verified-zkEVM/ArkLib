@@ -16,10 +16,11 @@ state a condition at every point of a run. In the papers that point is a partial
 `τ`, the moves so far. This file gives the Lean form.
 
 * **Position.** A protocol may branch on the prover's messages, so a point of the run is a cursor
-  `sp : Cursor.Spine s t`, a path from the root of the protocol `s` to a subtree `t`.
-* **Partial transcript.** `PartialTranscriptAt l sp` is the list of moves along `sp`, oracle
-  messages included. `snoc` adds one move, and `complete` turns a partial transcript at a leaf
-  into a `Transcript`.
+  `pathPrefix : Cursor.Spine protocol t`, a path from the root of the protocol `protocol` to a
+  subtree `t`.
+* **Partial transcript.** `PartialTranscriptAt roles pathPrefix` is the list of moves along
+  `pathPrefix`, oracle messages included. `snoc` adds one move, and `complete` turns a partial
+  transcript at a leaf into a `Transcript`.
 * **Challenges.** `sampleAt` draws the challenge at a receiver cursor from a node-indexed draw.
   A `PrefixDraw` may instead read the whole history before the challenge, and a `PrefixError`
   gives an error per cursor and history. `PrefixDraw.ofNodes` and `PrefixError.ofNodes` are the
@@ -50,8 +51,8 @@ open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
-/-- The partial transcript at a round position `sp`: the full moves made so far along the cursor,
-including the oracle messages the verifier's view erases. -/
+/-- The partial transcript at a round position `pathPrefix`: the full moves made so far along the
+cursor, including the oracle messages the verifier's view erases. -/
 @[implicit_reducible]
 def PartialTranscriptAt : {protocol t : FreeM P Unit} → Cursor.Spine protocol t → Type
   | _, _, .root _ => PUnit
@@ -124,8 +125,8 @@ def spineChallenge {protocol : FreeM P Unit} {a : P.A} {next : P.B a → FreeM P
       ChallengeNode roles protocol :=
   ⟨spineNode pathPrefix, (congrArg (owner roles) (spineNode_position pathPrefix)).trans h⟩
 
-/-- Draw the challenge at the receiver cursor `sp` from the node-indexed draw `draw`. The draw
-does not see the history. -/
+/-- Draw the challenge at the receiver cursor `pathPrefix` from the node-indexed draw `draw`. The
+draw does not see the history. -/
 def sampleAt {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {protocol : FreeM P Unit} {a : P.A} {next : P.B a → FreeM P Unit}
     (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
@@ -136,11 +137,11 @@ def sampleAt {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
 
 /-- A challenge action at each receiver prefix, with access to all earlier moves.
 
-The history is the full prefix at the role assignment `l`. At `oracleRoles` it contains every oracle
-message in full, so a draw can read oracle messages that a passive oracle verifier reaches only
-through bundle queries in its final decision. State functions, `prefixSampler` and extraction
-use this full history. An oracle-verifier API that exposes a prefix draw should index it
-by the `viewRoles` prefix, or require it to factor through that view. -/
+The history is the full prefix at the role assignment `roles`. At `oracleRoles` it contains every
+oracle message in full, so a draw can read oracle messages that a passive oracle verifier reaches
+only through bundle queries in its final decision. State functions, `prefixSampler` and extraction
+use this full history. An oracle-verifier API that exposes a prefix draw should index it by the
+`viewRoles` prefix, or require it to factor through that view. -/
 abbrev PrefixDraw (m : Type → Type vDraw) (protocol : FreeM P Unit) :=
   ∀ {a next}, (pathPrefix : Cursor.Spine protocol (.liftBind a next)) → owner roles a = .receiver →
     PartialTranscriptAt roles pathPrefix → m (Move roles a)

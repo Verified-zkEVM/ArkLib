@@ -97,8 +97,9 @@ theorem hvzkWith_mono {simulator : HonestVerifierSimulator StmtIn protocol} {ε 
     R.hvzkWith world inputRelation witness simulator δ :=
   fun stmt w hw => (h stmt w hw).trans (hle stmt)
 
-/-- If each statement has the same view law for all of its related witnesses, there exists a
-simulator with zero error. The simulator may use `fallback` for statements outside the language. -/
+/-- If each statement has the same view distribution for all of its related witnesses, there exists
+a simulator with zero error. The simulator may use `fallback` for statements outside the language.
+-/
 theorem hvzk_of_witness_independent (fallback : HonestVerifierSimulator StmtIn protocol)
     (h : ∀ stmt u v, inputRelation.rel stmt u → inputRelation.rel stmt v →
       R.honestVerifierView world stmt (witness stmt u) =ᵈ
@@ -123,7 +124,7 @@ theorem hvzk_of_uniqueWitness (fallback : HonestVerifierSimulator StmtIn protoco
   intro stmt u v hu hv
   rw [h stmt u v hu hv]
 
-/-- The supremum of `error stmt` over statements in `input.language` with size at most `n`,
+/-- The supremum of `error stmt` over statements in `inputRelation.language` with size at most `n`,
 equal to zero when there are no such statements. The supremum is noncomputable. -/
 noncomputable def honestVerifierErrorEnvelope (inputRelation : PromiseRelation StmtIn)
     (size : StmtIn → ℕ)

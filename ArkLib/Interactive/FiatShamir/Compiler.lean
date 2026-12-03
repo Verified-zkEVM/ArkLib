@@ -138,8 +138,8 @@ private theorem runStage_fiatShamir_replay (V : Verifier ambient protocol StmtIn
   erw [V.liftWorld_self] at agreement
   exact agreement
 
-/-- The compiled honest experiment with an empty statement-keyed cache has the same law as the
-source experiment with an empty challenge cache after encoding its outcome with
+/-- The compiled honest experiment with an empty statement-keyed cache has the same distribution as
+the source experiment with an empty challenge cache after encoding its outcome with
 `FiatShamir.ofOutcome`. -/
 theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient protocol StmtIn WitIn StmtOut
     ProverOut)
@@ -182,7 +182,7 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient protocol S
         (Verifier.experiment_cached_keyRunByStatement (ambient := ambient) (verifierSpec := ambient)
           R.verifier world stmt p (SubSpec.identity ambient))
 
-/-- The compiled honest experiment with an empty keyed cache has the law of the source
+/-- The compiled honest experiment with an empty keyed cache has the distribution of the source
 experiment with fresh challenges, after packaging the outcome. -/
 theorem Reduction.experiment_fiatShamir (R : Reduction ambient protocol StmtIn WitIn StmtOut
     ProverOut)

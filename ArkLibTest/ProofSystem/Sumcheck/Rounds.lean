@@ -36,8 +36,8 @@ theorem relationLast_iff_eval (p : Spec.OracleStatement R n deg ()) (t : R) (ch 
 
 /-- Drawing two challenges queries the two challenge nodes in round order. -/
 theorem drawChallenges_two {m : Type → Type} [Monad m] [LawfulMonad m]
-    (draw : (c : ChallengeNode oracleRoles (protocol R deg 2)) → m (challengeSpec oracleRoles _ c))
-      :
+    (draw : (c : ChallengeNode oracleRoles (protocol R deg 2)) →
+      m (challengeSpec oracleRoles _ c)) :
     drawChallenges 2 draw = (do
       let c₀ : R ← draw (headNode 1)
       let c₁ : R ← tailDraw draw (headNode 0)
@@ -51,8 +51,8 @@ theorem drawChallenges_two {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- Drawing three challenges queries the three challenge nodes in round order. -/
 theorem drawChallenges_three {m : Type → Type} [Monad m] [LawfulMonad m]
-    (draw : (c : ChallengeNode oracleRoles (protocol R deg 3)) → m (challengeSpec oracleRoles _ c))
-      :
+    (draw : (c : ChallengeNode oracleRoles (protocol R deg 3)) →
+      m (challengeSpec oracleRoles _ c)) :
     drawChallenges 3 draw = (do
       let c₀ : R ← draw (headNode 2)
       let c₁ : R ← tailDraw draw (headNode 1)

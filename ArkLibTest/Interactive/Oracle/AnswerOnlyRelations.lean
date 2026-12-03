@@ -109,7 +109,7 @@ example (impl : QueryImpl tagged.spec Id) (q : tagged.spec.Domain) :
   simp only [repeated, identity, OracleMap.reindex, simulateQ_bind]
   rfl
 
--- Through the maps' laws, routing any program through either map agrees with answering from the
+-- Through the maps' lemmas, routing any program through either map agrees with answering from the
 -- same materialized data.
 example (x : tagged.Data) {α : Type} (program : OracleComp tagged.spec α) :
     simulateQ (tagged.answer x) (simulateQ repeated.impl program) =
@@ -134,7 +134,7 @@ example {In : OracleBundle} (view : OracleMap In tagged)
 -- ClaimExample 5, restated: the old-layer row shows that the relation cannot distinguish
 -- derivations with equal statements and equal semantics. Take two maps whose simulated answers
 -- agree on all input data. They give claims with the same language membership, because by their
--- laws the materialized outputs have the same behavior.
+-- lemmas the materialized outputs have the same behavior.
 example {In : OracleBundle} (a b : OracleMap In tagged)
     (ho : ∀ x q, simulateQ (In.answer x) (a.impl q) =
       simulateQ (In.answer x) (b.impl q))

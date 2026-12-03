@@ -26,12 +26,12 @@ the decisions 1, 3 and 6. A rejecting first decision skips the later decisions 3
 of the later interactions.
 
 The chains above have output maps that do not read their input statements, which
-`StageChain.StatementFree` records. A later section composes stages whose output maps read the input
-statement, with the general compatibility certificates. Another composes stages whose oracle
+`StageChain.StatementFree` records. A later section composes stages whose output maps read the
+input statement, with the general compatibility certificates. Another composes stages whose oracle
 families have distinct query interfaces at `Type`. Another derives a property of a three-stage
 decision from one hypothesis per stage boundary. The section on message selection composes two
-stages in which a message of the first selects the second. The last section applies the
-almost-sure law to a decision that queries an ambient `Bool`, under a chosen answer measure.
+stages in which a message of the first selects the second. The last section applies the almost-sure
+lemma to a decision that queries an ambient `Bool`, under a chosen answer measure.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
@@ -96,7 +96,8 @@ def responseProver (memory : Nat × Nat) :
   liftM (ambient.query 4)
   pure fun (challenge : Nat) => pure ⟨challenge + 1, pure (memory.1, memory.2, challenge)⟩
 
-/-- A prover of `s` followed by the empty chain's protocol, which returns the prover's output. -/
+/-- A prover of `protocol` followed by the empty chain's protocol, which returns the prover's
+output. -/
 def close {protocol : OracleProtocol} {Out : Type} (prover : Prover oracleRoles ambient protocol
     (fun _ => Out)) :
     Prover oracleRoles ambient (protocol.append fun _ => (.pure ⟨⟩ : OracleProtocol))
@@ -646,7 +647,7 @@ def wideNarrowSummary (answer : Nat) : Option (Bool × Bool) :=
 example : wideNarrowSummary 4 = some (true, true) := rfl
 example : wideNarrowSummary 7 = some (false, false) := rfl
 
-/-! ## A chain law from one hypothesis per boundary
+/-! ## A chain lemma from one hypothesis per boundary
 
 Three stages: the first adds its message to a `Nat` statement, the second pairs the statement with
 its message, and the third, without interaction, adds the pair. The predicate at each boundary
@@ -740,7 +741,7 @@ theorem sumStages_support (stmt : Nat) (h : 1 ≤ stmt) (a b : Nat)
 
 A one-stage chain whose decision queries an ambient `Bool` and rejects on `false`. Under the answer
 measure `alwaysTrue`, which answers every ambient query with `true`, the composed decision accepts
-with probability one by `StageChain.decideWith_accepts_of_almostSurely`. The support law does not
+with probability one by `StageChain.decideWith_accepts_of_almostSurely`. The support lemma does not
 apply to the same chain: every ambient answer is possible, so the rejection `none` is a possible
 result of the stage decision and of the composed decision. `alwaysTrue` answers each query
 independently and keeps no state. A persistent runtime with private state is not described by it,
@@ -823,7 +824,7 @@ theorem coinStages_almostSurely (path : Path coinStages.protocol) (v : View _ pa
 
 end AlwaysTrue
 
-/-- The support law's hypothesis fails for the coin stage: rejection is a possible result. -/
+/-- The support lemma's hypothesis fails for the coin stage: rejection is a possible result. -/
 theorem coinStages_not_acceptsOnSupport (b : coinStages.Boundaries (· → Prop)) :
     ¬ coinStages.AcceptsOnSupport (fun _ => True) b := fun h => by
   obtain ⟨_, h, _⟩ := h.1 () trivial ⟨⟩ ⟨⟨⟩, rfl⟩ (fun _ => 3, ()) none
@@ -929,7 +930,7 @@ example : (simulateQ logger (((stages true).verifier (stagesMaps true).compatibi
 example : (simulateQ logger ((splitVerifier true).decideOn () (fun _ => 7)
     (Transcript.append _ _ (twoRun 7) (thirdRun 11)))).run [] = (none, [1, 3, 6]) := rfl
 
-/-! The concatenation, the split laws and the reassociation laws use only the permitted kernel
+/-! The concatenation, the split lemmas and the reassociation lemmas use only the permitted kernel
 axioms. -/
 run_cmd do
   for decl in [``Interactive.StageChain.then,

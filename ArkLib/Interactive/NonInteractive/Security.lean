@@ -88,10 +88,10 @@ def soundness (ε : ℝ≥0∞) : Prop :=
 
 variable {WitOut : Transcript plainRoles (Protocol.narg ProofType) → Type}
 
-/-- For each adaptive prover within the query budget, `E` preserves the joint law of the statement
-and outcome. The probability of an admissible input, a valid output witness decoded for that
-statement and no valid extracted input witness is at most `ε`. The extractor can use private coins,
-query the shared world and read both parties' public logs. -/
+/-- For each adaptive prover within the query budget, `E` preserves the joint distribution of the
+statement and outcome. The probability of an admissible input, a valid output witness decoded for
+that statement and no valid extracted input witness is at most `ε`. The extractor can use private
+coins, query the shared world and read both parties' public logs. -/
 def knowledgeSoundnessWith
     (decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut)
@@ -122,10 +122,10 @@ every proof. -/
 abbrev proofOutput (ProofType : Type) : PromiseRelation.Family ProofType (fun _ => Unit) :=
   PromiseRelation.const (.ofRel (fun (_ _ : Unit) => True)) ProofType
 
-/-- For each adaptive prover within the query budget, `E` preserves the joint law of the statement
-and outcome. The probability that the verifier accepts an admissible input and `E` returns no
-valid input witness is at most `ε`. The decoder supplies the canonical unit witness for every
-accepting verdict. -/
+/-- For each adaptive prover within the query budget, `E` preserves the joint distribution of the
+statement and outcome. The probability that the verifier accepts an admissible input and `E`
+returns no valid input witness is at most `ε`. The decoder supplies the canonical unit witness for
+every accepting verdict. -/
 def proofKnowledgeSoundnessWith
     (V : NARG.Verifier ambient StmtIn ProofType (fun _ => Unit))
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]

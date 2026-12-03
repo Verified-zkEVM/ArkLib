@@ -9,7 +9,7 @@ import ArkLib.Interactive.Security.ZeroKnowledge
 import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
-# Honest-verifier view laws
+# Honest-verifier view distributions
 
 The examples compare a private bit with a disclosed witness and simulate an XOR reply to a
 fresh challenge. The verifiers reject after the public view is complete.
@@ -93,7 +93,7 @@ private theorem honestVerifierView_eq_simulateQ {protocol : Protocol} [∀ c, Sa
   erw [StatefulOracle.experiment_stateless_withImports (pure (PUnit.unit : PUnit)) _ _,
     LawfulMonad.pure_bind]
 
-/-- A prover draw with the uniform bit law gives zero-error simulation by sampling the
+/-- A prover draw with a uniform bit distribution gives zero-error simulation by sampling the
 message uniformly. -/
 private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
     (hdraw : simulateQ (proverHandler tree) draw =ᵈ ($ᵗ Bool)) :

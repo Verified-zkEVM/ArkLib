@@ -21,7 +21,7 @@ statement back. Its witness part does the same for the prover's input witness an
 * `Prover.liftContext` runs the inner prover on the projected input and maps its output. It
   changes no node slot.
 * `Verifier.liftContext_run` and `Reduction.liftContext_runOutcome` state that a lifted run is a
-  post-map of the inner run on the projected input. The verifier law holds for every prover.
+  post-map of the inner run on the projected input. The verifier lemma holds for every prover.
 
 Lens conditions are `Prop`-valued structures passed explicitly. Each is guarded by a
 compatibility predicate on inner output statements, `Verifier.Compatible` for plain
@@ -134,7 +134,7 @@ def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol
   prover := Prover.liftContext lens.stmt.proj lens.wit R.prover
   verifier := R.verifier.liftContext lens.stmt
 
-/-! ### Run laws -/
+/-! ### Run lemmas -/
 
 /-- Simulating a prover commutes with mapping its output. -/
 theorem Prover.simulate_mapOutput {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}

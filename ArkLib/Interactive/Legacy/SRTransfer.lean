@@ -14,7 +14,7 @@ public import ArkLib.Interactive.Legacy.Security
 The plain protocol tree records earlier prover messages and the salt in each challenge node.
 Earlier challenge answers appear in the transcript. The correspondence of keys preserves the
 prover's move budget and the failure probability. Each transfer assumes a finite challenge key
-type and a legacy initializer with the uniform table law.
+type and a legacy initializer with the uniform distribution on tables.
 -/
 
 @[expose] public section

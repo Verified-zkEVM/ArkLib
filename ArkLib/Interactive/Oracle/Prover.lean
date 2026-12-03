@@ -30,7 +30,8 @@ role assignment. `Readable.OracleProver` writes the same type by recursion on th
 
 ## Main definitions
 
-* `OracleProver ambient s Out`: a prover for the oracle protocol `s` with output `Out`.
+* `OracleProver ambient protocol ProverOut`: a prover for the oracle protocol `protocol` with
+  output `ProverOut`.
 * `Readable.OracleProver`: the same type, written by recursion on the protocol.
 
 ## Main statements
@@ -48,9 +49,9 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-- A prover for the oracle protocol `s`. Every step is an oracle computation in `ambient`, and
-after the full transcript `tr` the prover outputs a value of type `Out tr`. This is `Prover` at
-the oracle role assignment `oracleRoles`. `Readable.oracleProver_eq` proves it equal to
+/-- A prover for the oracle protocol `protocol`. Every step is an oracle computation in `ambient`,
+and after the full transcript `tr` the prover outputs a value of type `ProverOut tr`. This is
+`Prover` at the oracle role assignment `oracleRoles`. `Readable.oracleProver_eq` proves it equal to
 `Readable.OracleProver`, which is written by recursion on the protocol. -/
 abbrev OracleProver {ι : Type} (ambient : OracleSpec ι) (protocol : OracleProtocol)
     (ProverOut : Transcript oracleRoles protocol → Type) : Type :=
@@ -93,7 +94,7 @@ end OracleProver
 namespace Readable
 
 /-- The prover of an oracle protocol, by recursion on the protocol. After the readable full
-transcript `tr` (`Readable.OracleTranscript`) the prover outputs a value of type `Out tr`.
+transcript `tr` (`Readable.OracleTranscript`) the prover outputs a value of type `ProverOut tr`.
 `oracleProver_eq` proves that it is the library's `Interactive.OracleProver`.
 
 * At `done` the prover computes its output.

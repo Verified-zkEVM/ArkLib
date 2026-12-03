@@ -55,7 +55,8 @@ def readAll : OracleComp pathData.spec (Nat × Nat × Nat) := do
   return (old, first, last)
 
 -- RunSourcesExample RS1, restated: the old-layer closing handler becomes the bundle of the
--- completed run, `pathBundle inputs tree p` answered from the input data and the oracle messages
+-- completed run, `pathBundle inputs tree path` answered from the input data and the oracle
+-- messages
 -- of the same transcript. The old-layer public `Bool` is a prover message, and the old-layer
 -- behaviour-only input `fun _ => 7` is input data 7. Holds for every hidden value.
 example (hidden : Nat) :
@@ -221,9 +222,10 @@ theorem payloads_combined (branch : Bool) (hidden : Nat) :
   eq_of_heq (Sigma.mk.inj (oracleMessages_append firstTree secondTree (firstPath branch hidden)
     (secondPath branch hidden))).2
 
--- RunSourcesExample RS10, restated: the old-layer append query law for closing handlers becomes the
+-- RunSourcesExample RS10, restated: the old-layer append query lemma for closing handlers becomes
+-- the
 -- appended run's bundle answering the component program through `oracleMessageBundle_split`. The
--- proof uses the oracle map law (`OracleMap.simulate_eq`), the append law for oracle messages
+-- proof uses the oracle map lemma (`OracleMap.simulate_eq`), the append lemma for oracle messages
 -- (`oracleMessages_append`) and `oracleMessageBundle_split_append`, then RS9. Holds for every
 -- branch and hidden value.
 example (branch : Bool) (hidden : Nat) :
@@ -268,7 +270,7 @@ abbrev receiverSuffix : Path receiverPrefix → FreeM rolePoly0 Unit
 /-- The protocol whose receiver bit selects the suffix shape. -/
 abbrev receiverCombined := receiverPrefix.append receiverSuffix
 
--- RunSourcesExample RS5: the generic position append law preserves the owner at every node.
+-- RunSourcesExample RS5: the generic position append lemma preserves the owner at every node.
 /-- Appended ownership is the ownership of the corresponding prefix or suffix position. -/
 example (node : Node receiverCombined) :
     owner (PFunctor.Lens.id rolePoly) (node.position receiverCombined) =

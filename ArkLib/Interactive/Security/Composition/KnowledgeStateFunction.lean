@@ -60,9 +60,9 @@ open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
-/-- Combine a prefix draw on `s₁` and a family of prefix draws on the suffixes into a prefix
-draw on `s₁.append s₂`. The full first transcript selects the suffix draw. With the constant
-result family `fun _ => ℝ≥0∞` the same function combines prefix errors
+/-- Combine a prefix draw on `protocol₁` and a family of prefix draws on the suffixes into a prefix
+draw on `protocol₁.append protocol₂`. The full first transcript selects the suffix draw. With the
+constant result family `fun _ => ℝ≥0∞` the same function combines prefix errors
 (`combinePrefixError_ofNodes`). -/
 def combinePrefixDraw {m : Type → Type v} :
     (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
@@ -242,9 +242,9 @@ variable {roles}
 
 variable {StmtIn : Type}
 
-/-- The witness types of the composite at each cursor of `s₁.append s₂`: the prefix types `W₁`
-at cursors in the prefix, and the suffix types `W₂ tr₁` at cursors in the suffix after the
-prefix transcript `tr₁`. -/
+/-- The witness types of the composite at each cursor of `protocol₁.append protocol₂`: the prefix
+types `W₁` at cursors in the prefix, and the suffix types `W₂ tr₁` at cursors in the suffix after
+the prefix transcript `tr₁`. -/
 def appendWitness : {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     (W₁ : ∀ (_stmt : StmtIn) {t} (pathPrefix : Cursor.Spine protocol₁ t), PartialTranscriptAt roles
       pathPrefix → Type) →

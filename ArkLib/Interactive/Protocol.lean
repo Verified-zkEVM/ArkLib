@@ -32,8 +32,9 @@ record a challenge value. The challenge nodes index the queries of the challenge
 * `Protocol`: a plain protocol, built with `Protocol.done`, `Protocol.message` and
   `Protocol.challenge`.
 * `Readable.Transcript`: the transcripts of a plain protocol, defined by recursion on it.
-  `Readable.Transcript.equiv` identifies them with the library's `Transcript plainRoles s`.
-* `PlainView s p`: what a plain verifier sees of a run with shape path `p`, namely its transcript.
+  `Readable.Transcript.equiv` identifies them with the library's `Transcript plainRoles protocol`.
+* `PlainView protocol path`: what a plain verifier sees of a run with shape path `path`, namely its
+  transcript.
 * `Node`, `ChallengeNode`: the nodes and the challenge nodes of a protocol tree.
 * `challengeSpec`: the challenge oracle of a protocol, with one query per challenge node.
 * `Node.appendEquiv`, `ChallengeNode.appendEquiv`: the nodes of an appended protocol are those of
@@ -121,16 +122,16 @@ theorem Transcript.challenge_eq (C : Type) (rest : Protocol) :
 
 /-! ### Readable transcripts
 
-`Readable.Transcript s` writes the transcripts of a plain protocol by recursion on
-the protocol. A move of type `X` is stored as a value of `X` itself. The library's
-`Transcript plainRoles s` gives the same move PolyFun's type `Move plainRoles (.message X)`. Lean
-unfolds that type to `X` only on demand, so a numeral or an `if` on a challenge bit needs a type
-annotation there. `Readable.Transcript.equiv` identifies the two types. -/
+`Readable.Transcript protocol` writes the transcripts of a plain protocol by recursion on the
+protocol. A move of type `X` is stored as a value of `X` itself. The library's
+`Transcript plainRoles protocol` gives the same move PolyFun's type `Move plainRoles (.message X)`.
+Lean unfolds that type to `X` only on demand, so a numeral or an `if` on a challenge bit needs a
+type annotation there. `Readable.Transcript.equiv` identifies the two types. -/
 
 namespace Readable
 
-/-- The transcript of a run of the plain protocol `s`, defined by recursion on `s`.
-`Readable.Transcript.equiv` identifies it with the library's `Transcript plainRoles s`.
+/-- The transcript of a run of the plain protocol `protocol`, defined by recursion on `protocol`.
+`Readable.Transcript.equiv` identifies it with the library's `Transcript plainRoles protocol`.
 
 * At `done` the transcript is empty.
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
@@ -198,8 +199,8 @@ end Transcript
 
 end Readable
 
-/-- The plain verifier's view of a run with shape path `p`: a transcript of `s` whose shape path is
-`p`. A plain verifier sees every message and every challenge. -/
+/-- The plain verifier's view of a run with shape path `path`: a transcript of `protocol` whose
+shape path is `path`. A plain verifier sees every message and every challenge. -/
 def PlainView (protocol : Protocol) (path' : Path protocol) : Type :=
   TranscriptAt plainRoles protocol path'
 
@@ -254,8 +255,8 @@ def challengeSpec {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
     (protocol' : FreeM P PUnit.{u + 1}) : OracleSpec (ChallengeNode roles protocol') :=
   fun n => Move roles (n.val.position protocol')
 
-/-- Send a node of the appended protocol `s₁.append s₂` to the node of the prefix `s₁` it is, or
-else to a prefix path `p` and a node of the suffix `s₂ p`. -/
+/-- Send a node of the appended protocol `protocol₁.append protocol₂` to the node of the prefix
+`protocol₁` it is, or else to a prefix path `path` and a node of the suffix `protocol₂ path`. -/
 def Node.appendSplit {P : PFunctor.{uA, u}} :
     (protocol₁ : FreeM P PUnit.{u + 1}) → (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) →
     Node (protocol₁.append protocol₂) → Node protocol₁ ⊕ (path' : Path protocol₁) × Node
@@ -308,8 +309,9 @@ theorem Node.appendSplit_appendJoin {P : PFunctor.{uA, u}} :
     simp only [Node.appendJoin, Node.appendSplit,
       Node.appendSplit_appendJoin (next b) (fun path' => protocol₂ ⟨b, path'⟩) (.inr ⟨path', m⟩)]
 
-/-- The nodes of an appended protocol are the nodes of the prefix and, for each prefix path `p`, the
-nodes of the suffix `s₂ p`. This holds for any polynomial functor and could move to PolyFun. -/
+/-- The nodes of an appended protocol are the nodes of the prefix and, for each prefix path `path`,
+the nodes of the suffix `protocol₂ path`. This holds for any polynomial functor and could move to
+PolyFun. -/
 def Node.appendEquiv {P : PFunctor.{uA, u}} (protocol₁ : FreeM P PUnit.{u + 1})
     (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) :
     Node (protocol₁.append protocol₂) ≃ Node protocol₁ ⊕ (path : Path protocol₁) × Node
@@ -340,9 +342,8 @@ theorem Node.position_appendEquiv {P : PFunctor.{uA, u}} (protocol₁ : FreeM P 
   Node.position_appendSplit protocol₁ protocol₂ n
 
 /-- The challenge nodes of an appended protocol are those of the prefix and, for each prefix path
-`p`, those of the suffix `s₂ p`. This holds for any polynomial functor and role assignment and
-could move
-to PolyFun. -/
+`path`, those of the suffix `protocol₂ path`. This holds for any polynomial functor and role
+assignment and could move to PolyFun. -/
 def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
     (protocol₁ : FreeM P PUnit.{u + 1}) (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}) :
     ChallengeNode roles (protocol₁.append protocol₂) ≃

@@ -307,8 +307,7 @@ variable {WitIn : StmtIn → Type} {W : StmtIn → Transcript plainRoles protoco
 private theorem badChallengeAlong_toPrefixTest
     (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn validOutput)
     (stmt : StmtIn) (tr : Transcript plainRoles protocol) (w : W stmt tr)
-      (bad : F.BadChallengeAlong stmt tr w)
-      :
+      (bad : F.BadChallengeAlong stmt tr w) :
     PrefixTest.Along protocol (fun pathPrefix history x => x ∈ F.badChallenge pathPrefix history
       stmt) tr := by
   induction protocol using FreeM.rec generalizing WitIn admissible with

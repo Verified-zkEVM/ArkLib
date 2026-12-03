@@ -30,11 +30,11 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 
 ## From the paper to the Lean definition
 
-* **The extractor.** An `ExtractionInterface` `I` specifies what the extractor may see, such as
-  the transcript and query logs. For `E : I.Ext`, `I.experiment E adv` gives the joint law of
-  the statement chosen by the adversary, the run's outcome, and the optional extracted witness.
-  The classical interface initializes the joint oracle once and carries its state through
-  both the run and extraction.
+* **The extractor.** An `ExtractionInterface` `I` specifies what the extractor may see, such as the
+  transcript and query logs. For `E : I.Ext`, `I.experiment E adv` gives the joint distribution of
+  the statement chosen by the adversary, the run's outcome, and the optional extracted witness. The
+  classical interface initializes the joint oracle once and carries its state through both the run
+  and extraction.
 * **Same run.** The extraction experiment's marginal on the statement and outcome equals
   `M.outcome adv`. This condition prevents an extractor from dropping accepting runs when it
   cannot find a valid witness.
@@ -50,12 +50,12 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 `AdversaryModel.knowledgeSoundnessWith_ofFamily_iff` recovers the per-statement bound from these
 constructors.
 
-Knowledge soundness requires a discrete measurable space on statements. Since every statement
-set is measurable, the marginal equality preserves the probability that the chosen statement
-belongs to any given set. With the indiscrete space on two statements, the adversary could always
-choose one statement and the extractor could always record the other with the same marginal law.
-As in the fixed-statement definition, a coarse measurable space on outcomes can likewise make
-distinct outcomes indistinguishable to the marginal check.
+Knowledge soundness requires a discrete measurable space on statements. Since every statement set
+is measurable, the marginal equality preserves the probability that the chosen statement belongs to
+any given set. With the indiscrete space on two statements, the adversary could always choose one
+statement and the extractor could always record the other with the same marginal distribution. As
+in the fixed-statement definition, a coarse measurable space on outcomes can likewise make distinct
+outcomes indistinguishable to the marginal check.
 
 ## Running time of classical extractors
 
@@ -86,7 +86,7 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
 open scoped ENNReal
 
-/-- For each adversary, the extraction experiment with `E` preserves the joint law of the
+/-- For each adversary, the extraction experiment with `E` preserves the joint distribution of the
 statement and outcome, and `E` stays within `budget`. The probability of an admissible
 statement, a valid output, and no valid extracted witness is at most `ε`. -/
 def AdversaryModel.knowledgeSoundnessWith {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
@@ -116,7 +116,8 @@ def AdversaryModel.knowledgeSoundness {StmtIn Outcome Context : Type} {StmtOut :
   ∃ E : I.Ext, M.knowledgeSoundnessWith inputRelation outputRelation J I E ε budget
 
 /-- In a tagged model, each extraction experiment must preserve its fixed-statement outcome
-law and satisfy the cost bound. The bad-event bound applies to each admissible statement. -/
+distribution and satisfy the cost bound. The bad-event bound applies to each admissible statement.
+-/
 theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff {StmtIn Outcome Context : Type}
     {StmtOut : Context → Type}
     [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn] [MeasurableSpace Outcome]

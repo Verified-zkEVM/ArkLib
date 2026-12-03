@@ -33,8 +33,8 @@ A valid output therefore yields a valid input witness unless some challenge was 
 ## From the paper to the Lean definition
 
 * **`KnowledgeStateFunction`** holds the state and the backward maps:
-  * `Witness stmt sp history` is the type of intermediate witnesses at a partial transcript, and
-    `toFun` is `KState`.
+  * `Witness stmt pathPrefix history` is the type of intermediate witnesses at a partial
+    transcript, and `toFun` is `KState`.
   * `extractStep` is the extractor `E`, from a witness after one move to a witness before it.
     `extractLeaf` maps an output witness to a leaf witness, and `extractRoot` maps a root witness
     to an input witness.
@@ -43,14 +43,13 @@ A valid output therefore yields a valid input witness unless some challenge was 
   * `proverMove` is condition 2, read forwards: a true state after a prover move is true before it,
     at the witness that `extractStep` gives.
   * `fullTranscript` is the "if" half of condition 3, through `extractLeaf`: a valid output witness
-    `w`
-    makes the leaf state true at `extractLeaf w`. The output witness and the leaf witness may
+    `w` makes the leaf state true at `extractLeaf w`. The output witness and the leaf witness may
     have different types. The state is applied to `extractLeaf w`, not to `w`.
 * **`rbrKnowledgeSoundness`** asks for one such function with the bound of Definition 4.2 at
   every receiver cursor, for every admissible input. As in Definition 4.2, the existential over
   the later witness is inside the event on the challenge.
 * **Draws.** The challenge at a cursor is drawn by `draw : PrefixDraw`, which may read the
-  history before it, and the error `ε sp h history` may depend on the history too. The
+  history before it, and the error `ε pathPrefix h history` may depend on the history too. The
   `OfNodes` forms are the special case where both depend only on the challenge node. The papers
   draw uniform challenges. The definition here holds relative to the given `draw`, and the
   uniform case is the one to compare with the papers.
@@ -73,22 +72,21 @@ needs every draw to be a fresh uniform sample. No definition here assumes that.
 
 * **Endpoints.** The papers state conditions 1 and 3 as equivalences on one witness type. Here
   `emptyTranscript` and `fullTranscript` are the single directions that extraction uses, and they
-  pass through the
-  maps `extractRoot` and `extractLeaf` between separate witness types.
+  pass through the maps `extractRoot` and `extractLeaf` between separate witness types.
 * **The proximity bound.** The definition has no `δ`. A family of relations indexed by `δ` gives
   one instance per `δ`, and each instance chooses its own state function. This gives a family
   `F_δ`, not the single state function and extractor for every `δ` that Definition 4.2 asks
   for. Putting `δ` into the statement instead gives one function, but then its maps may read
   `δ`. No theorem here relates either encoding to Definition 4.2.
 * **The error.** In Definition 4.2 the error `ε_i(x, δ)` may depend on the input. Here the error
-  `ε sp h history` depends on the partial transcript but takes no statement (`PrefixError`).
-  One bound must therefore hold for every admissible statement.
+  `ε pathPrefix h history` depends on the partial transcript but takes no statement
+  (`PrefixError`). One bound must therefore hold for every admissible statement.
 * **Prover moves.** The step map may change the witness across prover moves as well as across
   challenges. In condition 2 the witness stays the same.
 * **Candidate witnesses.** The maps are total. Whenever an output witness exists, extraction
   must produce an input witness, even for an inadmissible input, a rejected transcript or an
   invalid output witness. The witness types therefore hold candidate witnesses and may need a
-  dummy value. For example, a protocol with no moves, `Win _ := Empty` and `W _ _ := Unit` has
+  dummy value. For example, a protocol with no moves, `WitIn _ := Empty` and `W _ _ := Unit` has
   no knowledge state function at all, since `extractRoot (extractLeaf ())` would be an element
   of `Empty`. Empty candidate types would need extraction maps that can fail.
 * **Extraction time.** The papers bound the extractor's time. The maps here are total functions
@@ -125,8 +123,7 @@ transcript, with maps that carry witnesses backwards from the leaf to the root.
 
 Each witness type may depend on the input statement and on the history so far, oracle messages
 included. The output witness type `W stmt tr` may depend on the complete transcript. The
-`emptyTranscript`
-obligation applies only to admissible inputs. -/
+empty-transcript condition applies only to admissible inputs. -/
 structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     (W : StmtIn → Transcript roles protocol → Type) (WitIn : StmtIn → Type) (admissible : StmtIn →
       Prop)
@@ -164,10 +161,10 @@ structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     validOutput stmt (PartialTranscriptAt.complete roles pathPrefix history) wit →
       toFun stmt pathPrefix history (extractLeaf stmt pathPrefix history wit)
 
-/-- Round-by-round knowledge soundness for any role assignment `l`. Some knowledge state
-function `F` satisfies: for every admissible input, every receiver cursor `sp` and every history
-at it, the challenge `x` is bad with probability at most `ε sp h history`. A challenge is bad if
-some witness `wit` makes `F` true after `x` while `F` is false before `x` at
+/-- Round-by-round knowledge soundness for any role assignment `l`. Some knowledge state function
+`F` satisfies: for every admissible input, every receiver cursor `pathPrefix` and every history at
+it, the challenge `x` is bad with probability at most `ε pathPrefix h history`. A challenge is bad
+if some witness `wit` makes `F` true after `x` while `F` is false before `x` at
 `F.extractStep … wit`. -/
 def rbrKnowledgeSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} {WitIn : StmtIn → Type} (protocol : FreeM P Unit)

@@ -116,7 +116,7 @@ theorem StatefulOracle.runStage_fresh_keyRunByStatement
         keyed.impl (.inr (stmt, q))
     exact simulateQ_spec_query _ _
 
-/-- Keying an interactive run by its statement preserves its law with fresh challenges. -/
+/-- Keying an interactive run by its statement preserves its distribution with fresh challenges. -/
 theorem Verifier.experiment_fresh_keyRunByStatement
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     {ν : Type} {verifierSpec : OracleSpec ν}
@@ -216,7 +216,8 @@ theorem StatefulOracle.runStage_cached_keyRunByStatement
         pure (x, st, (statementCache stmt cache).cacheQuery q x)
       rw [statementCache_cacheQuery]
 
-/-- In the empty-cache experiment, keying an interactive run by its statement preserves its law. -/
+/-- In the empty-cache experiment, keying an interactive run by its statement preserves its
+distribution. -/
 theorem Verifier.experiment_cached_keyRunByStatement
     {ν : Type} {verifierSpec : OracleSpec ν}
     {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles protocol → Type}
@@ -247,8 +248,8 @@ theorem Verifier.experiment_cached_keyRunByStatement
   simp only [Functor.map_map, empty] at eq
   exact eq
 
-/-- A run with the initially empty keyed cache has the law of an interactive run with fresh
-challenges. The sampler visits each challenge node at most once. -/
+/-- A run with the initially empty keyed cache has the distribution of an interactive run with
+fresh challenges. The sampler visits each challenge node at most once. -/
 theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
     {ν : Type} {verifierSpec : OracleSpec ν}
     {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles protocol → Type}

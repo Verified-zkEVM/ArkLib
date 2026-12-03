@@ -908,8 +908,8 @@ example (guess : Bool) (secret : Nat) :
 
 end Interactive.LoggedExecutionTests
 
-/-! The erasure laws, runtime erasure, recoverable final decision, logging after substitution
-and the laws of the queries by move and sent oracles use only the permitted kernel axioms. -/
+/-! The erasure lemmas, runtime erasure, recoverable final decision, logging after substitution
+and the lemmas of the queries by move and sent oracles use only the permitted kernel axioms. -/
 run_cmd do
   for decl in [``Interactive.OracleVerifier.runWithLog_fst,
       ``Interactive.OracleVerifier.map_fst_runWithLog,
@@ -1013,8 +1013,8 @@ theorem actual_partial_transcripts :
     (actualQueriesByMove.withDecision[4]'(by decide)).before =
       (some ⟨true, some ⟨true, none⟩⟩ : PartialTranscript oracleRoles mixed) ∧
     actualQueriesByMove.decision.before =
-      (some ⟨true, some ⟨true, some ⟨(17 : Nat), none⟩⟩⟩ : PartialTranscript oracleRoles mixed) :=
-        by
+      (some ⟨true, some ⟨true, some ⟨(17 : Nat), none⟩⟩⟩ :
+        PartialTranscript oracleRoles mixed) := by
   constructor <;> kernel_rfl
 
 /-- An explicit setup keeps its own entry in front of the same sends and the final output. -/

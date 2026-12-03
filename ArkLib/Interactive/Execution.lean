@@ -23,15 +23,15 @@ outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This
 * **The run.** `Verifier.run V stmt p` runs any prover `p` against `sampler`, which issues each
   challenge query. It then calls `V.decide` on the transcript.
 * **The challenges.** The run does not sample. It returns an `OracleComp` whose queries go to
-  `ambient + challengeSpec plainRoles s`: the ambient oracles (a random oracle, say) and one
+  `ambient + challengeSpec plainRoles protocol`: the ambient oracles (a random oracle, say) and one
   challenge
   query per challenge node of the protocol. `StatefulOracle.experiment` uses the supplied
   stateful oracle to answer both kinds of queries. With `challengeQueryImpl` as the challenge
   handler, the experiment draws each challenge with `$ᵗ`. The security notions are relative to
   the chosen handler.
-* **The result.** An `Outcome` is a triple `⟨tr, out, verdict⟩`: the transcript, the prover's output
-  `out : Out tr`, and the verdict, `some t` for an output statement `t` or `none` for rejection. The
-  transcript and the prover output are kept on rejection.
+* **The result.** An `Outcome` is a triple `⟨tr, out, verdict⟩`: the transcript, the prover's
+  output `out : ProverOut tr`, and the verdict, `some t` for an output statement `t` or `none` for
+  rejection. The transcript and the prover output are kept on rejection.
 * **Failure.** An interpretation of the ambient queries may also fail or lose probability mass. A
   failed run has no outcome at all. This is different from rejection, which is the outcome with
   `verdict = none`.
@@ -121,7 +121,7 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
-/-- The result of a run: the transcript `tr`, the prover's output `out : Out tr`, and the
+/-- The result of a run: the transcript `tr`, the prover's output `out : ProverOut tr`, and the
 verifier's verdict, `some t` for an output statement `t : StmtOut tr.path` or `none` for
 rejection. The output statement type may depend on the shape path of the transcript. -/
 abbrev Outcome {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
@@ -134,7 +134,7 @@ abbrev Outcome {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 The prover plays the protocol against the sampler, which answers each challenge with a
 challenge query. Then `V.decide` reads the input statement and the transcript and returns the
 verdict. The prover's queries go to `ambient` and the challenge draws to
-`challengeSpec plainRoles s`. -/
+`challengeSpec plainRoles protocol`. -/
 def Verifier.run {ι : Type} {ambient : OracleSpec ι}
     {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
       plainRoles protocol → Type}
@@ -232,8 +232,7 @@ def Verifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol)) (Outcome plainRoles
-      protocol ProverOut StmtOut)
-      := do
+      protocol ProverOut StmtOut) := do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol (p.simulate QueryImpl.proverWithCoins)
     (sampler plainRoles protocol QueryImpl.challengeWithCoins)
   let verdict ← simulateQ QueryImpl.verifierWithCoins

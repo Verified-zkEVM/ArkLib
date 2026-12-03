@@ -20,15 +20,15 @@ an oracle payload with its legacy query interface. This file embeds its two part
   queries to input statement oracles and to prover messages become queries to the oracle family
   of the completed path.
 * The output map has the legacy materialization as its data map `f`. Its query implementation is
-  legacy `simulateOutputQuery`, which covers both legacy output representations. Its law is
-  legacy `simulateOutputQuery_eq`.
+  legacy `simulateOutputQuery`, which covers both legacy output representations. Its agreement
+  equation is legacy `simulateOutputQuery_eq`.
 
 The output query implementation of the interaction layer cannot query the shared oracles. Legacy
-`simulateOutputQuery` is typed with access to them, but its law shows that no reachable query
-uses them. `dropAmbient` removes those queries by answering them with a default value, so the
-embedding assumes inhabited answer types of the shared oracles. A security statement comes with
-an interpreter of the shared oracles, and `supportedAnswer` reads an answer off that interpreter,
-so such statements need no separate inhabitance assumption.
+`simulateOutputQuery` is typed with access to them, but its agreement equation shows that no
+reachable query uses them. `dropAmbient` removes those queries by answering them with a default
+value, so the embedding assumes inhabited answer types of the shared oracles. A security statement
+comes with an interpreter of the shared oracles, and `supportedAnswer` reads an answer off that
+interpreter, so such statements need no separate inhabitance assumption.
 -/
 
 @[expose] public section

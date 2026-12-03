@@ -131,7 +131,8 @@ def SROutcome.nargOutcome (obs : SROutcome ambient StmtIn protocol (fun _ path =
       (Protocol.narg.pathEquiv path)) :=
   ⟨⟨obs.path, ()⟩, obs.proverOut, obs.verdict⟩
 
-/-- Projecting the SR game to its compiled outcome preserves the entire adaptive outcome law. -/
+/-- Projecting the SR game to its compiled outcome preserves the entire adaptive outcome
+distribution. -/
 theorem Verifier.experiment_fiatShamir_outcome
     (adv : AdaptiveProver World StmtIn (Protocol.narg (Path protocol)) ProverOut) :
     ((world.prod (.cached _)).prod (.fresh _)).experiment (V.fiatShamir.adaptiveRun adv) =
@@ -160,7 +161,8 @@ theorem Verifier.experiment_fiatShamir_toSR
   rw [map_nargGame V world _ (fun x path' _ => f x path'), ← StatefulOracle.experiment_map,
     map_srGame V _ (fun x path' _ => f x path'), AdaptiveProver.toSR, bind_map_left]
 
-/-- Sending the SR path as a proof preserves the interpreted law of statement, path and verdict. -/
+/-- Sending the SR path as a proof preserves the interpreted distribution of statement, path and
+verdict. -/
 theorem Verifier.experiment_fiatShamir_toNARG (adv : SRProver ambient StmtIn protocol Payload)
     (f : StmtIn → (path : Path protocol) → Option (StmtOut path) → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.2) <$>

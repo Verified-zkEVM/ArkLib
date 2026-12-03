@@ -514,7 +514,7 @@ example (hidden : Nat) : (observedPublic hidden).1.2.2.map Prod.fst = some 59 :=
 
 end Interactive.PassiveExecutionTests.Append
 
--- ExecutionExample 16 and 18: the oracle execution and composition laws stay axiom-clean.
+-- ExecutionExample 16 and 18: the oracle execution and composition lemmas stay axiom-clean.
 run_cmd do
   for decl in [``Interactive.OracleVerifier.run, ``Interactive.Reduction.run,
       ``Interactive.OracleVerifier.run_append, ``Interactive.run_splitSampler,

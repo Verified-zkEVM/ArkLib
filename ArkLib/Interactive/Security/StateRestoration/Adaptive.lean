@@ -206,8 +206,9 @@ noncomputable def adaptiveStraightLine (world : StatefulOracle unifSpec ambient)
   V.adaptiveStraightLineOn world id D embedding
 
 omit [MeasurableSpace StmtIn] in
-/-- For a tagged prover that chooses its input purely, the joint law of the statement, outcome
-and extraction result equals the classical extraction law tagged with that statement. -/
+/-- For a tagged prover that chooses its input purely, the joint distribution of the statement,
+outcome and extraction result equals the classical extraction distribution tagged with that
+statement. -/
 theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle unifSpec ambient)
     (readWitness : StmtIn → Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (StmtOut := StmtOut))
@@ -224,10 +225,10 @@ theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle unifS
     evalDist_map _ (ExtractionInterface.measurableEmbedding_sigmaMk _).measurable]
   rfl
 
-/-- A fixed straight-line extractor preserves the joint law of statement and outcome for the given
-class of adaptive provers. The probability of an admissible statement, a valid decoded output
-witness and no valid extracted input witness is at most `ε`. Both the validity judgement and the
-extraction game select the decoder at the chosen statement. -/
+/-- A fixed straight-line extractor preserves the joint distribution of statement and outcome for
+the given class of adaptive provers. The probability of an admissible statement, a valid decoded
+output witness and no valid extracted input witness is at most `ε`. Both the validity judgement and
+the extraction game select the decoder at the chosen statement. -/
 abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace StmtIn]
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
@@ -245,8 +246,8 @@ abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace St
     (V.adaptiveStraightLineOn world prover D embedding) ⟨E⟩ ε
 
 /-- One straight-line extractor achieves error at most `ε` for every prover in the given adaptive
-class, preserving the joint law of statement and outcome. Both the validity judgement and the
-extraction game select the decoder at the chosen statement. -/
+class, preserving the joint distribution of statement and outcome. Both the validity judgement and
+the extraction game select the decoder at the chosen statement. -/
 abbrev adaptiveKnowledgeSoundness {Adv : Type w} [DiscreteMeasurableSpace StmtIn]
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)

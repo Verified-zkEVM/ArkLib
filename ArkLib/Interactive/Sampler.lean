@@ -18,16 +18,16 @@ challenges, and at the end it decides. Its challenges never depend on what it ha
 therefore splits the verifier in two. The sampler, defined here, plays the verifier's side during
 the run. The decision (`ArkLib.Interactive.Verifier`) reads the whole transcript at the end.
 
-At a challenge node the sampler makes a draw, and at a prover message and at the end of the protocol
-it does nothing. `sampler l s draw` takes one computation `draw c` per challenge node `c` and
-assumes nothing about it. `Verifier.run` (`ArkLib.Interactive.Execution`) uses queries to the
-challenge oracle `challengeSpec` as the draws, and the security experiment answers those queries,
-for example with uniform samples. So the uniformity of the challenges is a property of the
-experiment, not of the sampler.
+At a challenge node the sampler makes a draw, and at a prover message and at the end of the
+protocol it does nothing. `sampler roles protocol draw` takes one computation `draw c` per
+challenge node `c` and assumes nothing about it. `Verifier.run` (`ArkLib.Interactive.Execution`)
+uses queries to the challenge oracle `challengeSpec` as the draws, and the security experiment
+answers those queries, for example with uniform samples. So the uniformity of the challenges is a
+property of the experiment, not of the sampler.
 
 ## Main definitions
 
-* `sampler l s draw`: the sampler of the protocol `s` with the draws `draw`.
+* `sampler roles protocol draw`: the sampler of the protocol `protocol` with the draws `draw`.
 * `samplerNode`: the sampler's step at one node.
 * `publicCoinSampler`: the sampler in PolyFun's public-coin form, which gives each draw next to the
   rest of the sampler.
@@ -115,8 +115,8 @@ theorem simulateQ_samplerNode {ι : Type} {spec : OracleSpec ι}
       samplerNode role (fun h => simulateQ F (draw h)) next := by
   cases role <;> simp only [samplerNode, simulateQ_pure, simulateQ_map]
 
-/-- The sampler of `s` in PolyFun's `PureEnd` form, which does nothing at the leaf. `sampler` is
-this sampler as a strategy. -/
+/-- The sampler of `protocol` in PolyFun's `PureEnd` form, which does nothing at the leaf.
+`sampler` is this sampler as a strategy. -/
 def samplerEnd {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] :
     (protocol' : FreeM P Unit) →
@@ -127,8 +127,8 @@ def samplerEnd {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     samplerNode (owner roles a) (rootDraw roles a next draw) (fun x =>
       samplerEnd roles (next (roles.toFunB a x)) (childDraw roles a next draw (roles.toFunB a x)))
 
-/-- The sampler of the protocol `s`: the verifier's side of a run, before the decision. At each
-challenge node `c` it runs `draw c`, and elsewhere it does nothing. The draws may be any
+/-- The sampler of the protocol `protocol`: the verifier's side of a run, before the decision. At
+each challenge node `c` it runs `draw c`, and elsewhere it does nothing. The draws may be any
 computations. That challenges are uniform is a property of the experiment that answers them, not an
 assumption of the sampler. -/
 def sampler {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
@@ -157,8 +157,8 @@ theorem sampler_message {M : Type → Type} [Monad M] [LawfulApplicative M] (X :
     (draw : (c : ChallengeNode plainRoles (.liftBind (PlainPos.message X) rest)) →
       M (challengeSpec plainRoles (.liftBind (PlainPos.message X) rest) c)) :
     sampler plainRoles (.liftBind (PlainPos.message X) rest) draw =
-      pure (fun x => sampler plainRoles (rest x) (fun c => draw ⟨.inr ⟨x, c.val⟩, c.property⟩)) :=
-        by
+      pure (fun x =>
+        sampler plainRoles (rest x) (fun c => draw ⟨.inr ⟨x, c.val⟩, c.property⟩)) := by
   change Choice.map .counterpart .sender _ <$> pure _ = _
   erw [LawfulApplicative.map_pure]
   rfl
