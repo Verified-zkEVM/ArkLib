@@ -23,11 +23,12 @@ structure ProverStateRound0
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_sumcheck_rounds : ℕ)
   (num_vars : ℕ)
+  (deg : ℕ)
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
-  h_hat_k : F⦃≤ 2⦄[X]
-  ω_hat : F⦃≤ 1⦄[X Fin (num_vars + 1)]
+  h_hat_k : F⦃≤ 2 * deg⦄[X]
+  ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
 
 open Polynomial MvPolynomial in
 structure ProverStateRound1
@@ -36,13 +37,14 @@ structure ProverStateRound1
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_sumcheck_rounds : ℕ)
   (num_vars : ℕ)
+  (deg : ℕ)
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
   g : (domain.subdomain num_sumcheck_rounds) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
-  ω_hat : F⦃≤ 1⦄[X Fin (num_vars + 1)]
-  h_hat_k : F⦃≤ 2⦄[X]
+  ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
+  h_hat_k : F⦃≤ 2 * deg⦄[X]
 
 open Polynomial MvPolynomial in
 structure ProverStateRound2
@@ -51,13 +53,14 @@ structure ProverStateRound2
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_sumcheck_rounds : ℕ)
   (num_vars : ℕ)
+  (deg : ℕ)
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
   g : (domain.subdomain num_sumcheck_rounds) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
-  h_hat_k : F⦃≤ 2⦄[X]
-  ω_hat : F⦃≤ 1⦄[X Fin (num_vars + 1)]
+  h_hat_k : F⦃≤ 2 * deg⦄[X]
+  ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
   z0 : Fin (num_vars - num_sumcheck_rounds) → F
 
 open Polynomial MvPolynomial in
@@ -67,13 +70,14 @@ structure ProverStateRound3
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_sumcheck_rounds : ℕ)
   (num_vars : ℕ)
+  (deg : ℕ)
 where
   α : Fin num_sumcheck_rounds → F
   f_hat : F⦃≤ 1⦄[X Fin num_vars]
   g : (domain.subdomain num_sumcheck_rounds) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
-  h_hat_k : F⦃≤ 2⦄[X]
-  ω_hat : F⦃≤ 1⦄[X Fin (num_vars + 1)]
+  h_hat_k : F⦃≤ 2 * deg⦄[X]
+  ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
   y : F
   z0 : Fin (num_vars - num_sumcheck_rounds) → F
 
@@ -84,6 +88,7 @@ structure ProverStateRound4
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_sumcheck_rounds : ℕ)
   (num_vars : ℕ)
+  (deg : ℕ)
   (num_queries : ℕ)
 where
   α : Fin num_sumcheck_rounds → F
@@ -91,8 +96,8 @@ where
   g : (domain.subdomain num_sumcheck_rounds) → F
   g_hat : F⦃≤ 1⦄[X Fin (num_vars - num_sumcheck_rounds)]
   γ : F
-  h_hat_k : F⦃≤ 2⦄[X]
-  ω_hat : F⦃≤ 1⦄[X Fin (num_vars + 1)]
+  h_hat_k : F⦃≤ 2 * deg⦄[X]
+  ω_hat : F⦃≤ deg⦄[X Fin (num_vars + 1)]
   y : F
   zs : Fin (num_queries + 1) → Fin (num_vars - num_sumcheck_rounds) → F
 
@@ -101,9 +106,9 @@ where
 open MvPolynomial in
 lemma g_hat_degree {F : Type} [inst : Field F] {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  {num_vars : ℕ}
+  {num_vars deg : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1))
-  (state : ProverStateRound0 domain (↑num_sumcheck_rounds) num_vars)
+  (state : ProverStateRound0 domain (↑num_sumcheck_rounds) num_vars deg)
 :
   let alpha := state.α;
   let f_hat := state.f_hat;
@@ -180,26 +185,27 @@ noncomputable def foldProver
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
+  {deg : ℕ} [NeZero deg]
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
   (num_queries : ℕ)
 :
   OracleProver
     oSpec
-    (Statement F num_vars × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
-    (OracleStatementMid domain)
+    (Statement F num_vars deg × Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
+    (OracleStatementMid domain deg)
     (WitnessPreSumcheck F num_vars)
-    (Statement F (num_vars - num_sumcheck_rounds))
+    (Statement F (num_vars - num_sumcheck_rounds) deg)
     (OracleStatementPre (Domain.CosetFftDomain.subdomain domain num_sumcheck_rounds.1))
     (WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
     (foldPSpec domain num_sumcheck_rounds num_queries)
 where
   PrvState (round : Fin 5) := match round with
-    | 0 => ProverStateRound0 domain num_sumcheck_rounds num_vars
-    | 1 => ProverStateRound1 domain num_sumcheck_rounds num_vars
-    | 2 => ProverStateRound2 domain num_sumcheck_rounds num_vars
-    | 3 => ProverStateRound3 domain num_sumcheck_rounds num_vars
-    | 4 => ProverStateRound4 domain num_sumcheck_rounds num_vars num_queries
+    | 0 => ProverStateRound0 domain num_sumcheck_rounds num_vars deg
+    | 1 => ProverStateRound1 domain num_sumcheck_rounds num_vars deg
+    | 2 => ProverStateRound2 domain num_sumcheck_rounds num_vars deg
+    | 3 => ProverStateRound3 domain num_sumcheck_rounds num_vars deg
+    | 4 => ProverStateRound4 domain num_sumcheck_rounds num_vars deg num_queries
 
   input ins :=
     let whir_statement := ins.1.1.1
@@ -327,11 +333,11 @@ where
         b * z + (1 - b) * (1 - z)
       )
     --
-    let newWeightPolynomial : F⦃≤1⦄[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
+    let newWeightPolynomial : F⦃≤ deg⦄[X Fin (num_vars - num_sumcheck_rounds + 1)] :=
       ⟨
         state.ω_hat.val.eval₂ MvPolynomial.C w_hat_vars +
         MvPolynomial.X 0 * ∑ (i : Fin (num_queries + 1)), γ_poly ^ (i.val + 1) * eq i,
-        Utils.whirWeightPolynomial_mem_restrictDegree_one _ state.ω_hat.2 state.α zs γ
+        Utils.whirWeightPolynomial_mem_restrictDegree _ state.ω_hat.2 state.α zs γ
       ⟩
     let newTarget :=
       h_hat_k.eval α_k + ∑ i, γ ^ (i.1 + 1) * ys.get i

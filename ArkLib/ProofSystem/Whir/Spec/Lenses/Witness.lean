@@ -18,23 +18,24 @@ namespace Whir.Spec.Witness
 open MvPolynomial in
 noncomputable def composePolynomials
   {F : Type} [Field F]
-  {num_vars : ℕ}
+  {num_vars deg : ℕ}
   (f : F⦃≤ 1⦄[X Fin num_vars])
-  (w : F⦃≤ 1⦄[X Fin (num_vars + 1)])
+  (w : F⦃≤ deg⦄[X Fin (num_vars + 1)])
 :
-  F⦃≤2⦄[X Fin num_vars]
+  F⦃≤ 2 * deg⦄[X Fin num_vars]
 :=
   ⟨
     w.val.eval₂ MvPolynomial.C (Fin.cases f.val MvPolynomial.X),
     by exact Utils.composePolynomials_degree f w --defeq times out without the by exact
   ⟩
 
+open MvPolynomial in
 lemma eval_composePolynomials
   {F : Type} [Field F]
-  {num_vars : ℕ}
+  {num_vars deg : ℕ}
   {points : Fin num_vars → F}
   {f}
-  {w}
+  {w : F⦃≤ deg⦄[X Fin (num_vars + 1)]}
 :
   (composePolynomials f w).val.eval points =
   let f_val := f.val.eval points
@@ -53,16 +54,17 @@ noncomputable def sumcheckLens
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
+  {deg : ℕ}
   (num_sumcheck_rounds : (Fin (num_vars + 1)))
 : Witness.Lens
-  (OuterStmtIn := Statement F num_vars × ((idx : OracleIdxPre) → OracleStatementPre domain idx))
+  (OuterStmtIn := Statement F num_vars deg × ((idx : OracleIdxPre) → OracleStatementPre domain idx))
   (InnerStmtOut :=
     Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds ×
-    (∀ i, Sumcheck.Spec.OracleStatementRound F num_vars (deg := 2) num_sumcheck_rounds i)
+    (∀ i, Sumcheck.Spec.OracleStatementRound F num_vars (deg := 2 * deg) num_sumcheck_rounds i)
   )
   (OuterWitIn := WitnessPreSumcheck F num_vars)
-  (InnerWitIn := Sumcheck.Spec.WitnessPoly F num_vars 2)
-  (InnerWitOut := Sumcheck.Spec.WitnessPoly F num_vars 2)
+  (InnerWitIn := Sumcheck.Spec.WitnessPoly F num_vars (2 * deg))
+  (InnerWitOut := Sumcheck.Spec.WitnessPoly F num_vars (2 * deg))
   (OuterWitOut := WitnessPreSumcheck F num_vars)
 where
   toFunA outerIns := composePolynomials outerIns.2.f_hat outerIns.1.1.weightPolynomial

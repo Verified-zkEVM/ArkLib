@@ -29,22 +29,23 @@ at flat index `2 * (num_sumcheck_rounds - 1)` of the composed sum-check protocol
 def sumcheckResultIdx
   (F : Type) [Field F]
   {num_vars : ℕ}
+  (deg : ℕ)
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
-: (Sumcheck.Spec.pSpec F (deg := 2) num_sumcheck_rounds).MessageIdx :=
+: (Sumcheck.Spec.pSpec F (deg := 2 * deg) num_sumcheck_rounds).MessageIdx :=
   ProtocolSpec.sigmaMessageIdxToSeqCompose
     ⟨num_sumcheck_rounds.val - 1, by grind⟩
-    (⟨0, rfl⟩ : (Sumcheck.Spec.SingleRound.pSpec F 2).MessageIdx)
+    (⟨0, rfl⟩ : (Sumcheck.Spec.SingleRound.pSpec F (2 * deg)).MessageIdx)
 
 lemma sumcheckResultMessageType
   (F) [Field F]
-  {num_vars : ℕ}
+  {num_vars deg : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
 :
   OracleInterface.Query
-    ((Sumcheck.Spec.pSpec F 2 ↑num_sumcheck_rounds).Message
-      (sumcheckResultIdx F num_sumcheck_rounds h_num_sumcheck_rounds)) =
+    ((Sumcheck.Spec.pSpec F (2 * deg) ↑num_sumcheck_rounds).Message
+      (sumcheckResultIdx F deg num_sumcheck_rounds h_num_sumcheck_rounds)) =
   F
 :=
   Utils.seqCompose_query_eq
@@ -105,28 +106,29 @@ lemma answer_cast
   (log_order : ℕ)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
+  {deg : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
-  (messages : (i : (Sumcheck.Spec.pSpec F 2 ↑num_sumcheck_rounds).MessageIdx) →
-    (Sumcheck.Spec.pSpec F 2 ↑num_sumcheck_rounds).Message i)
+  (messages : (i : (Sumcheck.Spec.pSpec F (2 * deg) ↑num_sumcheck_rounds).MessageIdx) →
+    (Sumcheck.Spec.pSpec F (2 * deg) ↑num_sumcheck_rounds).Message i)
   (queryData : F)
-  (h : (Sumcheck.Spec.pSpec F 2 ↑num_sumcheck_rounds).Message
-      (sumcheckResultIdx F num_sumcheck_rounds h_num_sumcheck_rounds) =
-    OracleStatementMid domain OracleIdxMid.SumcheckResult)
+  (h : (Sumcheck.Spec.pSpec F (2 * deg) ↑num_sumcheck_rounds).Message
+      (sumcheckResultIdx F deg num_sumcheck_rounds h_num_sumcheck_rounds) =
+    OracleStatementMid domain deg OracleIdxMid.SumcheckResult)
 :
   @OracleInterface.answer
-    (OracleStatementMid domain OracleIdxMid.SumcheckResult)
-    (oracleInterfaceMid domain OracleIdxMid.SumcheckResult)
-    (cast h (messages (sumcheckResultIdx F num_sumcheck_rounds h_num_sumcheck_rounds)))
+    (OracleStatementMid domain deg OracleIdxMid.SumcheckResult)
+    (oracleInterfaceMid domain deg OracleIdxMid.SumcheckResult)
+    (cast h (messages (sumcheckResultIdx F deg num_sumcheck_rounds h_num_sumcheck_rounds)))
     queryData =
   cast
     -- `by exact` is on purpose
     (by exact Utils.response_congr h Utils.seqCompose_message_inst (cast_heq _ _))
     (@OracleInterface.answer
-    ((Sumcheck.Spec.pSpec F 2 ↑num_sumcheck_rounds).Message
-      (sumcheckResultIdx F num_sumcheck_rounds h_num_sumcheck_rounds))
+    ((Sumcheck.Spec.pSpec F (2 * deg) ↑num_sumcheck_rounds).Message
+      (sumcheckResultIdx F deg num_sumcheck_rounds h_num_sumcheck_rounds))
     _
-    (messages (sumcheckResultIdx F num_sumcheck_rounds h_num_sumcheck_rounds))
+    (messages (sumcheckResultIdx F deg num_sumcheck_rounds h_num_sumcheck_rounds))
     (cast (by {
       symm
       convert sumcheckResultMessageType _ _ _

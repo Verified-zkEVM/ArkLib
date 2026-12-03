@@ -29,23 +29,24 @@ noncomputable def sumcheckReduction
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
+  {deg : ℕ}
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
 : OracleReduction
     oSpec
-    (StmtIn := Statement F num_vars)
+    (StmtIn := Statement F num_vars deg)
     (OStmtIn := OracleStatementPre domain)
     (WitIn := WitnessPreSumcheck F num_vars)
-    (StmtOut := (Statement F num_vars) ×
+    (StmtOut := (Statement F num_vars deg) ×
       (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
     )
-    (OStmtOut := OracleStatementMid domain)
+    (OStmtOut := OracleStatementMid domain deg)
     (WitOut := WitnessPreSumcheck F num_vars)
-    (Sumcheck.Spec.pSpec F (deg := 2) num_sumcheck_rounds)
+    (Sumcheck.Spec.pSpec F (deg := 2 * deg) num_sumcheck_rounds)
 := (
   Sumcheck.Spec.partialOracleReduction
     (R := F)
-    (deg := 2)
+    (deg := 2 * deg)
     (m := 2)
     (booleanDomain F)
     (n := num_vars)

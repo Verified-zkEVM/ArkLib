@@ -22,9 +22,10 @@ open MvPolynomial
 structure Statement
   (F : Type) [Field F]
   (num_vars : ℕ) -- m
+  (deg : ℕ)
 where
   target : F
-  weightPolynomial : F⦃≤1⦄[X Fin (num_vars + 1)] -- TODO generalise to higher degree
+  weightPolynomial : F⦃≤ deg⦄[X Fin (num_vars + 1)]
 
 
 section Oracles
@@ -84,21 +85,23 @@ def OracleStatementMid
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  (deg : ℕ)
   (idx : OracleIdxMid)
 : Type
 := match idx with
     -- f
   | .CodeWord => OracleStatementPre domain .CodeWord
     -- h_k
-  | .SumcheckResult => F⦃≤ 2⦄[X]
+  | .SumcheckResult => F⦃≤ 2 * deg⦄[X]
 
 open Polynomial in
 instance oracleInterfaceMid
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
+  (deg : ℕ)
   (idx : OracleIdxMid)
-: OracleInterface (OracleStatementMid domain idx) where
+: OracleInterface (OracleStatementMid domain deg idx) where
   Query := match idx with
     | .CodeWord => (oracleInterfacePre domain .CodeWord).Query
     | .SumcheckResult => F
@@ -109,7 +112,7 @@ instance oracleInterfaceMid
     | .CodeWord => (oracleInterfacePre domain .CodeWord).toOC.impl input
     | .SumcheckResult => do
       let vals : F := input
-      let poly : F⦃≤2⦄[X] ← read
+      let poly : F⦃≤ 2 * deg⦄[X] ← read
       return Polynomial.eval vals poly
 
 end OraclesMid
@@ -132,10 +135,10 @@ section Helpers
 namespace Statement
 
 variable {F : Type} [Field F]
-  {num_vars : ℕ}
+  {num_vars deg : ℕ}
 
 abbrev num_weight_poly_vars
-  (_statement : Statement F num_vars)
+  (_statement : Statement F num_vars deg)
 : ℕ :=
   num_vars + 1
 
@@ -150,8 +153,8 @@ def booleanDomain (F : Type) [Field F] : Fin 2 ↪ F :=
 abbrev code {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  {num_vars : ℕ}
-  (statement : Statement F num_vars)
+  {num_vars deg : ℕ}
+  (statement : Statement F num_vars deg)
 : Set (Fin (2^log_order) → F) :=
   ReedSolomon.constrainedCode
     domain

@@ -19,111 +19,35 @@ namespace Whir.Spec.Utils
 open MvPolynomial in
 lemma composePolynomials_degree
   {F : Type} [Field F]
-  {num_vars : ℕ}
+  {num_vars deg : ℕ}
   (f : F⦃≤ 1⦄[X Fin num_vars])
-  (w : F⦃≤ 1⦄[X Fin (num_vars + 1)])
+  (w : F⦃≤ deg⦄[X Fin (num_vars + 1)])
 :
   MvPolynomial.eval₂
     MvPolynomial.C
     (Fin.cases f.val MvPolynomial.X)
     w
-  ∈ F⦃≤2⦄[X Fin num_vars]
+  ∈ F⦃≤ 2 * deg⦄[X Fin num_vars]
 := by
-  rw [mem_restrictDegree]
-  intros s h i
-  simp only [eval₂_eq', MvPolynomial.mem_support_iff, AddMonoidAlgebra.coeff_sum,
-    Finsupp.coe_finsetSum, Finset.sum_apply, coeff_C_mul, ne_eq] at h
-  have h : ∃ x ∈ w.1.support,
-    w.1.coeff x *
-    (∏ i, ((Fin.cases f.val MvPolynomial.X i) : F[X Fin num_vars]) ^ x i).coeff s ≠ 0 :=
-    Finset.exists_ne_zero_of_sum_ne_zero h
-  rcases h with ⟨x, ⟨x_in, h⟩⟩
-  simp only [ne_eq, mul_eq_zero, not_or] at h
-  have x_le : ∀ i, x i ≤ 1 := by
-        have bla := w.2
-        rw [mem_restrictDegree] at bla
-        exact bla x x_in
-  have : x 0 = 0 ∨ x 0 = 1 := by grind
-  rcases this with x_eq | x_eq
-  · have : ∀ i, s i = x i.succ := by
-      intros i
-      have h := h.2
-      have :
-          MvPolynomial.monomial
-            ⟨
-              (x.1 \ {0}).image
-                (fun n ↦
-                  ⟨n.1 - 1, by rcases num_vars <;> [(exfalso; exact Fin.elim0 i); omega]⟩
-                ),
-              fun (i : Fin num_vars) ↦ x i.succ,
-              by
-                intros a
-                simp only [Finset.mem_image, Finset.mem_sdiff, Finsupp.mem_support_iff, ne_eq,
-                  Finset.mem_singleton]
-                apply Iff.intro
-                · rintro ⟨a', h'⟩
-                  rw [←h'.2]
-                  grind
-                · intros h
-                  exists a.succ
-                  simpa using h
-            ⟩ (1 : F) = ∏ i, X i ^ x i.succ := by
-        simp [MvPolynomial.monomial_eq]
-      simp only [Fin.prod_univ_succ, Fin.cases_zero, x_eq, pow_zero, Fin.cases_succ,
-        one_mul] at h
-      rw [←this] at h
-      simp only [coeff_monomial, ite_eq_right_iff, one_ne_zero, imp_false,
-        Decidable.not_not] at h
-      rw [←h]
-      simp
-    rw [this]
-    grind
-  · have h := h.2
-    simp only [
-      Fin.prod_univ_succ, Fin.cases_zero, x_eq, pow_one, Fin.cases_succ, MvPolynomial.coeff_mul
-    ] at h
-    have h := Finset.exists_ne_zero_of_sum_ne_zero h
-    rcases h with ⟨⟨s₀, s₁⟩, hₛ, h⟩
-    simp at hₛ
-    simp only [← hₛ, Finsupp.coe_add, Pi.add_apply, ge_iff_le]
-    simp only [ne_eq, mul_eq_zero, not_or] at h
-    have : s₀ i ≤ 1 := by
-      have bla := f.2
-      rw [mem_restrictDegree] at bla
-      specialize bla s₀
-      apply bla
-      simpa using h.1
-    have : s₁ i ≤ 1 := by
-      have : s₁ i = x i.succ := by
-        have h := h.2
-        have :
-            MvPolynomial.monomial
-              ⟨
-                (x.1 \ {0}).image
-                  (fun n ↦
-                    ⟨n.1 - 1, by rcases num_vars <;> [(exfalso; exact Fin.elim0 i); omega]⟩
-                  ),
-                fun (i : Fin num_vars) ↦ x i.succ,
-                by
-                  intros a
-                  simp only [Finset.mem_image, Finset.mem_sdiff, Finsupp.mem_support_iff, ne_eq,
-                    Finset.mem_singleton]
-                  apply Iff.intro
-                  · rintro ⟨a', h'⟩
-                    rw [←h'.2]
-                    grind
-                  · intros h
-                    exists a.succ
-                    simpa using h
-              ⟩ (1 : F) = ∏ i, X i ^ x i.succ := by
-          simp [MvPolynomial.monomial_eq]
-        rw [←this] at h
-        simp only [coeff_monomial, ite_eq_right_iff, one_ne_zero, imp_false,
-          Decidable.not_not] at h
-        rw [←h]
-        simp
-      grind
-    linarith
+  rw [mem_restrictDegree_iff_degreeOf_le]
+  intro v
+  rw [eval₂_eq']
+  refine (degreeOf_sum_le v _ _).trans (Finset.sup_le fun d hd => ?_)
+  refine (degreeOf_C_mul_le _ v _).trans ?_
+  have hd : ∀ i, d i ≤ deg := (mem_restrictDegree _ _ _).mp w.2 d hd
+  have hf : degreeOf v f.val ≤ 1 := (mem_restrictDegree_iff_degreeOf_le _ _).mp f.2 v
+  refine (degreeOf_prod_le v _ _).trans ?_
+  rw [Fin.sum_univ_succ]
+  simp only [Fin.cases_zero, Fin.cases_succ]
+  have h₀ : degreeOf v (f.val ^ d 0) ≤ deg :=
+    (degreeOf_pow_le _ _ _).trans (by nlinarith [hd 0])
+  have hₛ :
+      ∑ i : Fin num_vars, degreeOf v (X i ^ d i.succ : MvPolynomial (Fin num_vars) F) ≤ deg :=
+    calc _ ≤ ∑ i : Fin num_vars, d i.succ * (if v = i then 1 else 0) :=
+          Finset.sum_le_sum fun i _ => (degreeOf_pow_le _ _ _).trans (by rw [degreeOf_X])
+      _ = d v.succ := by simp
+      _ ≤ deg := hd _
+  omega
 
 universe u v w in
 theorem _root_.Fin.fflatten₂_eq_splitSum
@@ -355,13 +279,13 @@ section WeightPolynomialDegree
 
 open MvPolynomial
 
-/-- A product of polynomials of degree at most one in `v`, at most one of which involves `v`,
-has degree at most one in `v`. -/
-private theorem degreeOf_prod_le_one_of_unique {σ ι F : Type} [CommRing F]
+/-- A product of polynomials of degree at most `n` in `v`, at most one of which involves `v`,
+has degree at most `n` in `v`. -/
+private theorem degreeOf_prod_le_of_unique {σ ι F : Type} [CommRing F] {n : ℕ}
     (v : σ) (s : Finset ι) (f : ι → MvPolynomial σ F)
-    (hf : ∀ i ∈ s, degreeOf v (f i) ≤ 1)
+    (hf : ∀ i ∈ s, degreeOf v (f i) ≤ n)
     (huniq : ∀ i ∈ s, ∀ j ∈ s, degreeOf v (f i) ≠ 0 → degreeOf v (f j) ≠ 0 → i = j) :
-    degreeOf v (∏ i ∈ s, f i) ≤ 1 := by
+    degreeOf v (∏ i ∈ s, f i) ≤ n := by
   refine (degreeOf_prod_le v s f).trans ?_
   by_cases h : ∃ i ∈ s, degreeOf v (f i) ≠ 0
   · obtain ⟨i, hi, hne⟩ := h
@@ -373,23 +297,23 @@ private theorem degreeOf_prod_le_one_of_unique {σ ι F : Type} [CommRing F]
     simp [Finset.sum_eq_zero h]
 
 /-- Substituting polynomials of degree at most one in each variable, no two of which share a
-variable, into a polynomial of degree at most one in each variable gives a polynomial of degree
-at most one in each variable. -/
-theorem eval₂_C_mem_restrictDegree_one {σ τ F : Type} [CommRing F]
-    (p : MvPolynomial σ F) (hp : p ∈ restrictDegree σ F 1)
+variable, into a polynomial of degree at most `n` in each variable gives a polynomial of degree
+at most `n` in each variable. -/
+theorem eval₂_C_mem_restrictDegree {σ τ F : Type} [CommRing F] {n : ℕ}
+    (p : MvPolynomial σ F) (hp : p ∈ restrictDegree σ F n)
     (φ : σ → MvPolynomial τ F)
     (hφ : ∀ i v, degreeOf v (φ i) ≤ 1)
     (huniq : ∀ v i j, degreeOf v (φ i) ≠ 0 → degreeOf v (φ j) ≠ 0 → i = j) :
-    eval₂ C φ p ∈ restrictDegree τ F 1 := by
+    eval₂ C φ p ∈ restrictDegree τ F n := by
   rw [mem_restrictDegree_iff_degreeOf_le]
   intro v
   rw [eval₂_eq]
   refine (degreeOf_sum_le v _ _).trans (Finset.sup_le fun d hd => ?_)
   refine (degreeOf_C_mul_le _ v _).trans ?_
-  have hd1 : ∀ i, d i ≤ 1 := (mem_restrictDegree _ _ _).mp hp d hd
+  have hd1 : ∀ i, d i ≤ n := (mem_restrictDegree _ _ _).mp hp d hd
   have hpow : ∀ i, degreeOf v (φ i ^ d i) ≤ d i * degreeOf v (φ i) :=
     fun i => degreeOf_pow_le v (φ i) (d i)
-  refine degreeOf_prod_le_one_of_unique v _ _ (fun i _ => ?_) (fun i _ j _ hi hj => ?_)
+  refine degreeOf_prod_le_of_unique v _ _ (fun i _ => ?_) (fun i _ j _ hi hj => ?_)
   · exact (hpow i).trans (by nlinarith [hd1 i, hφ i v])
   · refine huniq v i j (fun h => hi ?_) (fun h => hj ?_)
     · exact Nat.le_zero.mp (by simpa [h] using hpow i)
@@ -410,10 +334,10 @@ private theorem degreeOf_eqFactor_le {n : ℕ} {F : Type} [Field F]
   rw [degreeOf_X]
 
 /-- The weight polynomial produced by the WHIR prover,
-`ŵ(Z, α, X) + Z · ∑ᵢ γ^(i+1) · eq(zᵢ, X)`, is multilinear. -/
-theorem whirWeightPolynomial_mem_restrictDegree_one {F : Type} [Field F]
-    {n k q : ℕ}
-    (ω : MvPolynomial (Fin (n + 1)) F) (hω : ω ∈ restrictDegree (Fin (n + 1)) F 1)
+`ŵ(Z, α, X) + Z · ∑ᵢ γ^(i+1) · eq(zᵢ, X)`, has the same individual degree bound as `ŵ`. -/
+theorem whirWeightPolynomial_mem_restrictDegree {F : Type} [Field F]
+    {n k q deg : ℕ} [NeZero deg]
+    (ω : MvPolynomial (Fin (n + 1)) F) (hω : ω ∈ restrictDegree (Fin (n + 1)) F deg)
     (α : Fin k → F) (zs : Fin (q + 1) → Fin (n - k) → F) (γ : F) :
     eval₂ C
         (Fin.cases (X 0) (fun (x : Fin n) => if h : x.val < k
@@ -422,9 +346,9 @@ theorem whirWeightPolynomial_mem_restrictDegree_one {F : Type} [Field F]
           Fin (n + 1) → MvPolynomial (Fin (n - k + 1)) F) ω +
       X 0 * ∑ i : Fin (q + 1), C γ ^ (i.val + 1) *
         ∏ j : Fin (n - k), (C (zs i j) * X j.succ + (1 - C (zs i j)) * (1 - X j.succ))
-      ∈ restrictDegree (Fin (n - k + 1)) F 1 := by
+      ∈ restrictDegree (Fin (n - k + 1)) F deg := by
   refine Submodule.add_mem _ ?_ ?_
-  · refine eval₂_C_mem_restrictDegree_one ω hω _ ?_ ?_
+  · refine eval₂_C_mem_restrictDegree ω hω _ ?_ ?_
     · intro i v
       refine Fin.cases ?_ (fun x => ?_) i
       · simp only [Fin.cases_zero, degreeOf_X]; split <;> omega
@@ -468,7 +392,7 @@ theorem whirWeightPolynomial_mem_restrictDegree_one {F : Type} [Field F]
         have hne : v ≠ j.succ := by rw [hv]; exact (Fin.succ_ne_zero j).symm
         simp only [hne, ↓reduceIte] at this
         omega
-      · refine degreeOf_prod_le_one_of_unique v _ _ (fun j _ => ?_) (fun j _ j' _ h h' => ?_)
+      · refine degreeOf_prod_le_of_unique v _ _ (fun j _ => ?_) (fun j _ j' _ h h' => ?_)
         · exact (degreeOf_eqFactor_le _ _ v).trans (by split <;> omega)
         · have a := degreeOf_eqFactor_le (zs i j) j.succ v
           have b := degreeOf_eqFactor_le (zs i j') j'.succ v
@@ -482,6 +406,7 @@ theorem whirWeightPolynomial_mem_restrictDegree_one {F : Type} [Field F]
       exact (degreeOf_C_mul_le _ v _).trans (heq i)
     refine (degreeOf_mul_le v _ _).trans ?_
     rw [degreeOf_X]
+    have := NeZero.one_le (n := deg)
     split_ifs at hsum ⊢ <;> omega
 
 end WeightPolynomialDegree
@@ -506,7 +431,7 @@ theorem eval₂_vappend_C_X_mem_restrictDegree_one {F : Type} [Field F] {n k m :
       split_ifs at hj with hvj
       · rw [hvj]
       · exact absurd rfl hj
-  refine eval₂_C_mem_restrictDegree_one p hp _ (fun i v => ?_) (fun v i j hi hj => ?_)
+  refine eval₂_C_mem_restrictDegree p hp _ (fun i v => ?_) (fun v i j hi hj => ?_)
   · generalize Fin.cast h i = j
     induction j using Fin.addCases with
     | left j =>

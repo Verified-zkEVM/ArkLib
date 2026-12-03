@@ -20,7 +20,7 @@ noncomputable def proverFinal
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
   {log_order : ℕ}
-  {num_vars : ℕ}
+  {num_vars deg : ℕ}
   (oSpec : OracleSpec OSpecIdx)
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (params : FoldingParams num_vars) :
@@ -30,15 +30,15 @@ noncomputable def proverFinal
     ⟨params.num_sumcheck_rounds params.num_whir_rounds,
       params.num_sumcheck_rounds_lt (round := lastRound)⟩
   letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
-  letI whirStatement := StatementRound F num_vars params.num_sumcheck_rounds lastRound
+  letI whirStatement := StatementRound F num_vars deg params.num_sumcheck_rounds lastRound
   letI sumcheckStatement := Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds
   OracleProver
     (oSpec := oSpec)
     (StmtIn := whirStatement × sumcheckStatement)
-    (OStmtIn := OracleStatementMid domainRound)
+    (OStmtIn := OracleStatementMid domainRound deg)
     (WitIn := WitnessPreSumcheck F remaining_vars)
     (StmtOut := whirStatement × sumcheckStatement)
-    (OStmtOut := OracleStatementMid domainRound)
+    (OStmtOut := OracleStatementMid domainRound deg)
     (WitOut := WitnessPreSumcheck F remaining_vars)
     (pSpec :=
       pSpecFinal
@@ -54,13 +54,13 @@ noncomputable def proverFinal
       ⟨params.num_sumcheck_rounds params.num_whir_rounds,
         params.num_sumcheck_rounds_lt (round := lastRound)⟩
     letI domainRound := (subdomainRec domain params.num_sumcheck_rounds params.num_whir_rounds)
-    letI whirStatement := StatementRound F num_vars params.num_sumcheck_rounds lastRound
+    letI whirStatement := StatementRound F num_vars deg params.num_sumcheck_rounds lastRound
     letI sumcheckStatement := Sumcheck.Spec.StatementRound F remaining_vars last_num_sumcheck_rounds
     {
     PrvState := fun _ ↦
       (
         (whirStatement × sumcheckStatement) ×
-        (∀ j, OracleStatementMid domainRound j)
+        (∀ j, OracleStatementMid domainRound deg j)
       ) ×
       WitnessPreSumcheck F remaining_vars
 

@@ -21,14 +21,14 @@ instance
   {F : Type} [Field F] [DecidableEq F]
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
-  (num_vars : ℕ)
+  (num_vars deg : ℕ)
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (num_queries : ℕ)
   (i :
-    (Sumcheck.Spec.pSpec F 2 ↑num_sumcheck_rounds ++ₚ
+    (Sumcheck.Spec.pSpec F (2 * deg) ↑num_sumcheck_rounds ++ₚ
       foldPSpec domain num_sumcheck_rounds num_queries).MessageIdx)
 : OracleInterface
-    ((Sumcheck.Spec.pSpec F 2 ↑num_sumcheck_rounds ++ₚ
+    ((Sumcheck.Spec.pSpec F (2 * deg) ↑num_sumcheck_rounds ++ₚ
       foldPSpec domain num_sumcheck_rounds num_queries).Message
     i)
 := ProtocolSpec.instOracleInterfaceMessageAppend i
@@ -39,17 +39,18 @@ noncomputable def foldReduction
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
+  {deg : ℕ} [NeZero deg]
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
   (num_queries : ℕ)
 : OracleReduction
     oSpec
-    (StmtIn := (Statement F num_vars) ×
+    (StmtIn := (Statement F num_vars deg) ×
       (Sumcheck.Spec.StatementRound F num_vars num_sumcheck_rounds)
     )
-    (OStmtIn := (OracleStatementMid domain))
+    (OStmtIn := (OracleStatementMid domain deg))
     (WitIn := WitnessPreSumcheck F num_vars)
-    (StmtOut := (Statement F (num_vars - num_sumcheck_rounds)))
+    (StmtOut := (Statement F (num_vars - num_sumcheck_rounds) deg))
     (OStmtOut := (OracleStatementPre (domain.subdomain num_sumcheck_rounds)))
     (WitOut := WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
     (pSpec := foldPSpec domain num_sumcheck_rounds num_queries)
@@ -64,19 +65,20 @@ noncomputable def oracleReduction
   {log_order : ℕ}
   (domain : Domain.SmoothCosetFftDomain log_order F)
   (num_vars : ℕ)
+  {deg : ℕ} [NeZero deg]
   (num_sumcheck_rounds : Fin (num_vars + 1))
   (h_num_sumcheck_rounds : num_sumcheck_rounds > 0)
   (num_queries : ℕ)
 : OracleReduction
     oSpec
-    (StmtIn := Statement F num_vars)
+    (StmtIn := Statement F num_vars deg)
     (OStmtIn := OracleStatementPre domain)
     (WitIn := WitnessPreSumcheck F num_vars)
-    (StmtOut := Statement F (num_vars - num_sumcheck_rounds))
+    (StmtOut := Statement F (num_vars - num_sumcheck_rounds) deg)
     (OStmtOut := OracleStatementPre (domain.subdomain num_sumcheck_rounds))
     (WitOut := WitnessPreSumcheck F (num_vars - num_sumcheck_rounds))
     (pSpec :=
-      Sumcheck.Spec.pSpec F (deg := 2) num_sumcheck_rounds ++ₚ
+      Sumcheck.Spec.pSpec F (deg := 2 * deg) num_sumcheck_rounds ++ₚ
       foldPSpec domain num_sumcheck_rounds num_queries
     )
 := OracleReduction.append

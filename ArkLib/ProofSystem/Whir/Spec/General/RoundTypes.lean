@@ -120,10 +120,10 @@ variable
 
 abbrev StatementRound
   (F : Type) [Field F]
-  (num_vars : ℕ)
+  (num_vars deg : ℕ)
   (num_sumcheck_rounds : ℕ → ℕ)
   (round : Fin num_rounds) : Type :=
-  Statement F (numVarsRec num_vars num_sumcheck_rounds round.val)
+  Statement F (numVarsRec num_vars num_sumcheck_rounds round.val) deg
 
 abbrev OracleStatementRound
   [DecidableEq F]
