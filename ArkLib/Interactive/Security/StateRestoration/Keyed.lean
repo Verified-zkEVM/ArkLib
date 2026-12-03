@@ -46,6 +46,33 @@ def keyRunByStatement (stmt : S)
   simulateQ ((QueryImpl.addLift (QueryImpl.id' ambient) (keyByStatement stmt)).routeWithCoins)
     program
 
+/-- Statement keying passes the verifier's world queries through unchanged. -/
+theorem keyRunByStatement_verifierWithCoins {α : Type}
+    (stmt : S) (program : OracleComp ambient α) :
+    keyRunByStatement (s := s) stmt (simulateQ QueryImpl.verifierWithCoins program) =
+      simulateQ QueryImpl.verifierWithCoins program := by
+  unfold keyRunByStatement
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  intro q
+  let keyed : QueryImpl (ambient + challengeSpec plainSig s)
+      (OracleComp (ambient + keyedChallengeSpec S s)) :=
+    (QueryImpl.id' ambient).addLift (keyByStatement stmt)
+  let routed := keyed.routeWithCoins
+  exact simulateQ_spec_query routed (.inr (.inl q))
+
+/-- Keying a sequence of computations keys each stage. -/
+theorem keyRunByStatement_bind {α β : Type} (stmt : S)
+    (p : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α)
+    (k : α → OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) β) :
+    keyRunByStatement stmt (p >>= k) =
+      keyRunByStatement stmt p >>= fun a => keyRunByStatement stmt (k a) :=
+  simulateQ_bind _ _ _
+
+/-- Keying a pure computation leaves its result unchanged. -/
+theorem keyRunByStatement_pure {α : Type} (stmt : S) (x : α) :
+    keyRunByStatement (ambient := ambient) (s := s) stmt (pure x) = pure x :=
+  simulateQ_pure _ _
+
 /-- Keying a prover's interaction changes the sampler's queries to statement-keyed queries. -/
 theorem keyRunByStatement_run {Out : Transcript plainSig s → Type}
     (stmt : S) (p : Prover plainSig (unifSpec + ambient) s Out) :

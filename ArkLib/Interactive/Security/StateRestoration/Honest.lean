@@ -95,30 +95,6 @@ private theorem map_srGame_ofProver (V : Verifier verifierSpec s S T) (stmt : S)
   exact simulateQ_withQueryLog_bind_fst QueryImpl.verifierWithCoins decision
     (fun v => pure (pack v))
 
-private theorem keyRunByStatement_verifierWithCoins {α : Type}
-    (stmt : S) (program : OracleComp ambient α) :
-    keyRunByStatement (s := s) stmt (simulateQ QueryImpl.verifierWithCoins program) =
-      simulateQ QueryImpl.verifierWithCoins program := by
-  unfold keyRunByStatement
-  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
-  intro q
-  let keyed : QueryImpl (ambient + challengeSpec plainSig s)
-      (OracleComp (ambient + keyedChallengeSpec S s)) :=
-    (QueryImpl.id' ambient).addLift (keyByStatement stmt)
-  let routed := keyed.routeWithCoins
-  exact simulateQ_spec_query routed (.inr (.inl q))
-
-private theorem keyRunByStatement_bind {α β : Type} (stmt : S)
-    (p : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α)
-    (k : α → OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) β) :
-    keyRunByStatement stmt (p >>= k) =
-      keyRunByStatement stmt p >>= fun a => keyRunByStatement stmt (k a) :=
-  simulateQ_bind _ _ _
-
-private theorem keyRunByStatement_pure {α : Type} (stmt : S) (x : α) :
-    keyRunByStatement (ambient := ambient) (s := s) stmt (pure x) = pure x :=
-  simulateQ_pure _ _
-
 private theorem runWithCoins_mapOutput {A B : Transcript plainSig s → Type}
     (V : Verifier verifierSpec s S T) (stmt : S) (f : ∀ tr, A tr → B tr)
     (p : Prover plainSig (unifSpec + ambient) s A) (embedding : verifierSpec ⊂ₒ ambient) :
@@ -150,19 +126,11 @@ theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec s S T)
         ((Sigma.mk stmt) <$> keyRunByStatement stmt (V.runWithCoins stmt p embedding))).run
         state := by
   rw [map_srGame_ofProver]
-  rw [Verifier.runWithCoins, keyRunByStatement_bind, _root_.map_bind]
-  erw [simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind]
-  apply bind_congr_of_forall_mem_support
-  rintro ⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩ hr
-  have hit := cache_hits_of_mem_support_keyed_run world stmt p state hr
-  dsimp only
-  erw [simulateQ_bind, StateT.run_bind]
-  erw [StatefulOracle.runStage_complete world (.cached _),
-    complete_cached stmt tr _ hit, LawfulApplicative.map_pure,
-    LawfulMonad.pure_bind]
-  erw [keyRunByStatement_bind, keyRunByStatement_verifierWithCoins]
-  simp only [keyRunByStatement_pure, _root_.map_bind, LawfulApplicative.map_pure]
-  rfl
+  exact V.runStage_complete_then_decide
+    (α := (stmt' : S) × Outcome plainSig s (fun tr => Out stmt' tr.path) T) world stmt p state
+    (fun _ out view verdict =>
+      ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
+        cast (congrArg (fun path => Option (T path)) view.2.symm) verdict⟩) embedding
 
 /-- Running state restoration on the messages of an interactive prover gives the same joint
 law of statement and outcome as running that prover with cached challenges at the fixed input. -/

@@ -22,6 +22,12 @@ chooses the type `Out tr`, which usually holds the prover's own output statement
 Completeness (`ArkLib.Interactive.Security.Completeness`) reads these from it and asks that the
 prover's statement equal the verifier's.
 
+## Implementation notes
+
+The type `Proof` specifies the prover and verifier. A soundness guarantee for this pair
+depends on the adversary class. A game restricted to provers within a query budget gives
+an argument guarantee at that budget.
+
 ## Main definitions
 
 * `Reduction ambient s StmtIn WitIn StmtOut Out`: a reduction of the plain protocol `s`.

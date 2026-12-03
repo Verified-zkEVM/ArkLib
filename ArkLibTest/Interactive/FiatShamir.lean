@@ -1,0 +1,98 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+
+import ArkLib.Interactive.FiatShamir.Compiler
+import ArkLib.Interactive.NonInteractive.Security
+import VCVio.OracleComp.FinRatPMF
+
+/-! Execution tests for a protocol in which the prover's second message echoes the challenge
+when its first world query returns `false`. -/
+
+namespace Interactive.Tests.FiatShamir
+
+open PFunctor FreeM OracleSpec OracleComp
+
+private abbrev protocol : Protocol :=
+  .message Bool fun _ => .challenge Bool (.message Bool fun _ => .done)
+
+private instance : DecidableEq (ChallengeNode plainSig protocol) := by
+  letI : DecidableEq (Node protocol) := inferInstanceAs
+    (DecidableEq (PUnit ⊕ ((m : Bool) ×
+      (PUnit ⊕ ((_ : Unit) × (PUnit ⊕ ((_ : Bool) × PEmpty)))))))
+  infer_instance
+
+private instance (q : ChallengeNode plainSig protocol) :
+    SampleableType (challengeSpec plainSig protocol q) := by
+  obtain ⟨(_ | ⟨_, _ | ⟨_, _ | ⟨_, impossible⟩⟩⟩), h⟩ := q
+  · contradiction
+  · exact (inferInstance : SampleableType Bool)
+  · contradiction
+  · nomatch impossible
+
+private abbrev worldSpec : OracleSpec Unit := fun _ => Bool
+
+-- The prover sees false on its first query. The verifier sees true on its next query.
+private def world : StatefulOracle unifSpec worldSpec where
+  State := Bool
+  init := pure false
+  impl := ⟨fun _ => fun seen => pure (seen, true)⟩
+
+private def reduction : Proof worldSpec protocol Unit (fun _ => Unit) where
+  prover _ _ := do
+    let coin : Fin 2 ← liftM ((unifSpec + worldSpec).query (.inl 1))
+    let seen : Bool ← liftM ((unifSpec + worldSpec).query (.inr ()))
+    return ⟨coin == 1, pure fun c => pure ⟨if seen then !c else c, pure ()⟩⟩
+  verifier.decide _ _ view := do
+    let seen : Bool ← liftM (worldSpec.query ())
+    if seen && ((show Bool from view.1.2.1) == view.1.2.2.1) then pure () else failure
+
+run_cmd do
+  let verdicts := (fun obs => obs.2.2) <$>
+    (world.prod (.fresh _)).experiment (reduction.runOutcome () ())
+  unless (simulateQ FinRatPMF.finRatImpl verdicts).prob (some ()) == 1 do
+    throwError "the source verifier should accept every honest transcript"
+
+private def keyedWorld := world.prod (.cached (keyedChallengeSpec Unit protocol))
+
+-- Both first messages occur with probability one half, and the verifier accepts both.
+run_cmd do
+  let outcomes := (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ())
+  let observed := (fun obs => ((show Bool from obs.1.1.1), obs.2.2)) <$> outcomes
+  let law := simulateQ FinRatPMF.finRatImpl observed
+  unless law.prob (false, some ()) == 1 / 2 && law.prob (true, some ()) == 1 / 2 do
+    throwError "the compiler should preserve the fair first message and accept both branches"
+
+private def rejecting : Proof worldSpec protocol Unit (fun _ => Unit) :=
+  { reduction with verifier := ⟨fun _ _ _ => failure⟩ }
+
+run_cmd do
+  let verdicts := (fun obs => obs.2.2) <$> (keyedWorld.prod (.cached _)).experiment
+    (rejecting.fiatShamir.runOutcome () ())
+  unless (simulateQ FinRatPMF.finRatImpl verdicts).prob none == 1 do
+    throwError "the compiler should retain rejection as an outcome"
+
+example :
+    (keyedWorld.prod (.cached _)).experiment (reduction.fiatShamir.runOutcome () ()) =
+      (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ()) :=
+  Protocol.narg.experiment_cached_eq_fresh (ProofType := Path protocol) keyedWorld
+    (reduction.fiatShamir.runOutcome () ())
+
+-- The adversary makes one public query in each of statement choice, proof and payload generation.
+private abbrev publicBit : OracleComp (unifSpec + worldSpec) Bool :=
+  liftM ((unifSpec + worldSpec).query (.inr ()))
+
+private def adversary : AdaptiveProver worldSpec Bool (Protocol.narg Bool) (fun _ => Bool) where
+  State := Unit
+  choose := do return (← publicBit, ())
+  prover _ _ := do return ⟨← publicBit, publicBit⟩
+
+example : IsQueryBoundP adversary.nargProgram (fun q => q.isRight) 3 := by
+  simp [AdaptiveProver.nargProgram, adversary, publicBit]
+
+example : ¬ IsQueryBoundP adversary.nargProgram (fun q => q.isRight) 2 := by
+  simp [AdaptiveProver.nargProgram, adversary, publicBit]
+
+end Interactive.Tests.FiatShamir

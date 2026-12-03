@@ -25,6 +25,12 @@ computation. The names match `Reduction.runOutcome` and `Reduction.run`
 An oracle proof, the reduction form of an IOP, is an oracle reduction whose verifier only accepts
 or rejects, has no output oracles, and whose prover outputs nothing (`OracleProof`).
 
+## Implementation notes
+
+`OracleProof` specifies the prover and verifier of an IOP. The soundness game determines
+which provers it quantifies over. A query-bounded game gives an argument guarantee at the
+specified budget.
+
 ## Main definitions
 
 * `OracleReduction`: an honest oracle prover paired with an oracle verifier.
