@@ -24,10 +24,9 @@ prover's statement equal the verifier's.
 
 ## Implementation notes
 
-The type `Proof` specifies the prover and verifier. Each soundness notion specifies its
-adversary class. The same pair gives a proof when sound against all classical provers and
-an argument when sound against provers with a query budget. Fiat–Shamir turns a public-coin
-proof into a non-interactive argument under the corresponding security hypotheses.
+The type `Proof` specifies the prover and verifier. A soundness guarantee for this pair
+depends on the adversary class. A game restricted to provers within a query budget gives
+an argument guarantee at that budget.
 
 ## Main definitions
 

@@ -30,8 +30,8 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol}
   {W : S → Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
 
-/-- Run the source prover, using statement-keyed challenges and the original coin and world
-slots. -/
+/-- Run the source prover with challenges keyed by the input statement and preceding prover
+messages. Route the prover's private coins and world queries to their original oracles. -/
 def FiatShamir.runProver (stmt : S) (p : Prover plainSig (unifSpec + ambient) s Out) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec S s))
       ((tr : Transcript plainSig s) × Out tr × Unit) :=
@@ -43,8 +43,8 @@ abbrev FiatShamir.ProverOutput {s : Protocol} (Out : Transcript plainSig s → T
     (path : Path (Protocol.narg (Path s))) :=
   (view : PlainView s (Protocol.narg.pathEquiv path)) × Out view.1
 
-/-- Complete the proof's path for this statement and run the source decision. Rejection from the
-source decision gives rejection of the proof. -/
+/-- Reconstruct the interactive transcript from the proof path and statement-keyed challenges.
+Return the source verifier's verdict on that transcript. -/
 def Verifier.fiatShamir (V : Verifier ambient s S T) :
     NARG.Verifier (ambient + keyedChallengeSpec S s) S (Path s) T where
   decide stmt proof _ := OptionT.mk do
@@ -128,8 +128,9 @@ private theorem runStage_fiatShamir_replay (V : Verifier ambient s S T)
   erw [V.liftWorld_self] at agreement
   exact agreement
 
-/-- The compiled honest experiment has the law of the source cached experiment, with the source
-outcome packaged as a one-message outcome. The keyed oracle starts with an empty cache. -/
+/-- The compiled honest experiment with an empty statement-keyed cache has the same law as the
+source experiment with an empty challenge cache after encoding its outcome with
+`FiatShamir.ofOutcome`. -/
 theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient s S W T Out)
     (world : StatefulOracle ambient) (stmt : S) (wit : W stmt) :
     experiment ((world.prod (.cached (keyedChallengeSpec S s))).prod (.fresh _))

@@ -264,8 +264,8 @@ theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
     LawfulApplicative.map_pure]
   rfl
 
-/-- In the keyed cached experiment, completing the prover's path before deciding preserves the
-outcome and final state. The function `pack` selects which parts of the outcome to retain. -/
+/-- Completing the prover's path from the statement-keyed cache before deciding gives the same
+`pack` result and final state as deciding from the prover's transcript. -/
 theorem Verifier.runStage_complete_then_decide
     {ι κ α : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
     {T : Path s → Type} {Out : Transcript plainSig s → Type}

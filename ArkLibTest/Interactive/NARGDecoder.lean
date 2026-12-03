@@ -71,8 +71,8 @@ example : ¬ NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True)
 private def extract : Extractor.StraightLine emptySpec protocol input.Witness (fun _ => Unit) :=
   fun _ _ _ _ _ => pure ()
 
-/-- The chooser supplies the statement to the reader. Both provers send the same proof and
-payload, and both verdicts accept. Only the true statement reaches the extractor. -/
+/-- Both statements give the same proof, payload and accepting verdict. The extraction game
+returns a witness exactly when the chooser supplies the true statement. -/
 example (stmt : Bool) :
     experiment (world.prod (.fresh _))
       (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) extract (adversary stmt)) =
@@ -99,8 +99,8 @@ private theorem observation_adaptiveExtractionGame
   rcases obs with ⟨tr, out, verdict⟩
   cases stmt <;> cases verdict <;> rfl
 
-/-- The statement-dependent decoder satisfies the public reduction predicate with one extractor
-at every query budget. The same proof on the false statement supplies no output witness. -/
+/-- The fixed extractor gives zero knowledge-soundness error at every query budget. The decoder
+supplies no valid output witness on the false statement. -/
 example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True) input
     (fun _ => .ofRel fun (_ _ : Unit) => True) budget decoder extract 0 := by
   rintro ⟨adv, _⟩

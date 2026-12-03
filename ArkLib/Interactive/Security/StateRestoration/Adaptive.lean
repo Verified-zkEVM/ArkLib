@@ -72,9 +72,9 @@ theorem adaptiveRun_of_choose_eq_pure (adv : AdaptiveProver worldSpec S s Out)
   simp only [adaptiveRun, h, simulateQ_pure]
   rfl
 
-/-- Choose, run and extract in one experiment. The reader decodes the output witness at the
-chosen statement. The extractor sees the chooser's world queries before those of the interaction.
--/
+/-- Run the adversary's chooser, the interaction and extraction. The game selects the output
+reader at the chosen statement and prepends the chooser's world-query log to the prover's log
+for the extractor. -/
 def adaptiveExtractionGame
     (readOut : S → Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine worldSpec s Witness Wout) (adv : AdaptiveProver worldSpec S s Out)
@@ -213,8 +213,10 @@ theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle unifS
     evalDist_map _ (ExtractionInterface.measurableEmbedding_sigmaMk _).measurable]
   rfl
 
-/-- Knowledge soundness against the given class of adaptive provers and a fixed extractor.
-Validity and extraction use the same witness decoder at the chosen statement. -/
+/-- A fixed straight-line extractor preserves the joint law of statement and outcome for the given
+class of adaptive provers. The probability of an admissible statement, a valid decoded output
+witness and no valid extracted input witness is at most `ε`. Both the validity judgement and the
+extraction game select the decoder at the chosen statement. -/
 abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace S]
     (world : StatefulOracle unifSpec worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
@@ -227,8 +229,9 @@ abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace S]
   AdversaryModel.knowledgeSoundnessWith _ input output (fun stmt => (D stmt).judgement)
     (V.adaptiveStraightLineOn world prover D embedding) ⟨E⟩ ε
 
-/-- Knowledge soundness against the given class of adaptive provers with one extractor.
-Validity and extraction use the same witness decoder at the chosen statement. -/
+/-- One straight-line extractor achieves error at most `ε` for every prover in the given adaptive
+class, preserving the joint law of statement and outcome. Both the validity judgement and the
+extraction game select the decoder at the chosen statement. -/
 abbrev adaptiveKnowledgeSoundness {Adv : Type w} [DiscreteMeasurableSpace S]
     (world : StatefulOracle unifSpec worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)

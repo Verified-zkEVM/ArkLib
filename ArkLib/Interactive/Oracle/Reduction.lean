@@ -27,9 +27,9 @@ or rejects, has no output oracles, and whose prover outputs nothing (`OracleProo
 
 ## Implementation notes
 
-`OracleProof` specifies the syntax of an IOP. The soundness notion specifies the adversary
-class. As with `Proof`, soundness against all classical provers gives a proof, and soundness
-under a query budget gives an argument. Fiat–Shamir turns public-coin proofs into arguments.
+`OracleProof` specifies the prover and verifier of an IOP. The soundness game determines
+which provers it quantifies over. A query-bounded game gives an argument guarantee at the
+specified budget.
 
 ## Main definitions
 

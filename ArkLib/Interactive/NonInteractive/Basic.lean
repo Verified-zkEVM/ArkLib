@@ -11,8 +11,8 @@ public import ArkLib.Interactive.Security.Model
 # Non-interactive reductions
 
 The prover sends one proof and the verifier decides after receiving it. The verifier's output
-type can depend on the proof. With unit output, the verifier only accepts or rejects, as in the
-non-interactive arguments of [CO25, Section 3.4] and [ChiesaYogev2024, Section 7.1].
+type can depend on the proof. With a unit output statement, the verifier only accepts or rejects,
+as in the non-interactive arguments of [CO25, Section 3.4] and [ChiesaYogev2024, Section 7.1].
 -/
 
 @[expose] public section
@@ -25,7 +25,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
 @[reducible]
 def Protocol.narg (ProofType : Type) : Protocol := .message ProofType fun _ => .done
 
-/-- A shape path in the one-message protocol is determined by the proof it carries. -/
+/-- Identify a path of the one-message protocol with the proof it carries. -/
 def Protocol.narg.pathEquiv {ProofType : Type} : Path (Protocol.narg ProofType) ≃ ProofType where
   toFun path := path.1
   invFun proof := ⟨proof, ()⟩
@@ -39,19 +39,20 @@ instance Protocol.narg.isEmpty_challengeNode {ProofType : Type} :
     | ⟨.inl _, h⟩ => nomatch h
     | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
 
-/-- Equality on the empty challenge index needs no equality test on the proof type. -/
+/-- Challenge-node equality is decidable because the one-message protocol has no challenge nodes. -/
 instance Protocol.narg.decidableEq_challengeNode {ProofType : Type} :
     DecidableEq (ChallengeNode plainSig (Protocol.narg ProofType)) :=
   fun q => isEmptyElim q
 
-/-- The one-message sampler needs no sampling assumptions on the proof type. -/
+/-- Each challenge type of the one-message protocol is sampleable because there are no challenge
+nodes. -/
 instance Protocol.narg.sampleableChallenge {ProofType : Type}
     (q : ChallengeNode plainSig (Protocol.narg ProofType)) :
     SampleableType (challengeSpec plainSig (Protocol.narg ProofType) q) :=
   isEmptyElim q
 
-/-- If a program uses only coins and the world, a challenge slot with a pure initial state
-can be dropped from its experiment. -/
+/-- Adding an unused challenge oracle with a deterministic initial state preserves the experiment
+of a program that queries only the private coins and the world oracle. -/
 theorem Protocol.narg.experiment_prod {ι ProofType α : Type} {worldSpec : OracleSpec ι}
     (world : StatefulOracle worldSpec)
     (challenges : StatefulOracle (challengeSpec plainSig (Protocol.narg ProofType)))
@@ -118,8 +119,9 @@ abbrev Verifier {ι : Type} (worldSpec : OracleSpec ι) (StmtIn ProofType : Type
   Interactive.Verifier worldSpec (Protocol.narg ProofType) StmtIn
     (fun path => StmtOut (Protocol.narg.pathEquiv path))
 
-/-- A non-interactive reduction with an honest prover using private coins and `worldSpec`.
-The case `StmtOut := fun _ => Unit` gives the syntax of a non-interactive argument. -/
+/-- A reduction in which the honest prover uses private coins and `worldSpec` to send one proof.
+The verifier's output statement and the prover's local output may depend on the proof. A unit
+output statement makes the verifier's verdict an accept-or-reject decision. -/
 abbrev Reduction {ι : Type} (worldSpec : OracleSpec ι) (StmtIn : Type)
     (WitIn : StmtIn → Type) (ProofType : Type) (StmtOut : ProofType → Type)
     (Out : Transcript plainSig (Protocol.narg ProofType) → Type) :=
@@ -163,7 +165,7 @@ theorem Verifier.runWithCoins_eq (V : Verifier worldSpec StmtIn ProofType StmtOu
   exact (QueryImpl.simulateQ_liftComp_right_eq_of_apply
     QueryImpl.proverWithCoins QueryImpl.verifierWithCoins (fun _ => rfl) _).symm
 
-/-- The one-message run has the same experiment with either challenge mode. -/
+/-- A one-message run has the same law with cached and fresh challenge oracles. -/
 theorem Verifier.experiment_cached_eq_fresh (V : Verifier worldSpec StmtIn ProofType StmtOut)
     (world : StatefulOracle worldSpec) (stmt : StmtIn)
     (p : Prover plainSig (unifSpec + worldSpec) (Protocol.narg ProofType) Out) :

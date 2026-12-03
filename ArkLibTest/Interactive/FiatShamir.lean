@@ -8,7 +8,8 @@ import ArkLib.Interactive.FiatShamir.Compiler
 import ArkLib.Interactive.NonInteractive.Security
 import VCVio.OracleComp.FinRatPMF
 
-/-! Execution tests for a two-round protocol whose last message echoes the public challenge. -/
+/-! Execution tests for a protocol in which the prover's second message echoes the challenge
+when its first world query returns `false`. -/
 
 namespace Interactive.Tests.FiatShamir
 
@@ -56,7 +57,7 @@ run_cmd do
 
 private def keyedWorld := world.prod (.cached (keyedChallengeSpec Unit protocol))
 
--- Check both private-coin branches and the verdict after the verifier replays the challenge.
+-- Both first messages occur with probability one half, and the verifier accepts both.
 run_cmd do
   let outcomes := experiment (keyedWorld.prod (.fresh _)) (reduction.fiatShamir.runOutcome () ())
   let observed := (fun obs => ((show Bool from obs.1.1.1), obs.2.2)) <$> outcomes
@@ -79,7 +80,7 @@ example :
   Protocol.narg.experiment_cached_eq_fresh (ProofType := Path protocol) keyedWorld
     (reduction.fiatShamir.runOutcome () ())
 
--- The chooser, the proof and the final payload each use one public query.
+-- The adversary makes one public query in each of statement choice, proof and payload generation.
 private abbrev publicBit : OracleComp (unifSpec + worldSpec) Bool :=
   liftM ((unifSpec + worldSpec).query (.inr ()))
 

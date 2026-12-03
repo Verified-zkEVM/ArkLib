@@ -46,7 +46,7 @@ def keyRunByStatement (stmt : S)
   simulateQ ((QueryImpl.addLift (QueryImpl.id' ambient) (keyByStatement stmt)).routeWithCoins)
     program
 
-/-- Keying changes only challenge queries, leaving the verifier's world queries in place. -/
+/-- Statement keying passes the verifier's world queries through unchanged. -/
 theorem keyRunByStatement_verifierWithCoins {α : Type}
     (stmt : S) (program : OracleComp ambient α) :
     keyRunByStatement (s := s) stmt (simulateQ QueryImpl.verifierWithCoins program) =

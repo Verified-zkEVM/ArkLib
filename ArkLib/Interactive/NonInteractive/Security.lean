@@ -23,7 +23,7 @@ proofs, `Verifier.proofKnowledgeSoundness` requires extraction on every admissib
 
 The existential notions choose one straight-line extractor for every query budget. Straight-line
 extraction costs zero reruns. The extractor can use arbitrary functions, private coins, world
-queries and the verifier's public log. A classical witness selector can therefore return a valid
+queries and both parties' public logs. A classical witness selector can therefore return a valid
 witness whenever one exists. With the canonical unit decoder, the unrestricted existential
 expresses soundness against the query-bounded adversary.
 
@@ -72,10 +72,8 @@ variable {StmtOut : ProofType → Type}
 
 local notation "outputAtPath" => (fun path => output (Protocol.narg.pathEquiv path))
 
-/-- Adaptive soundness with a query budget, generalizing [CO25, Definition 3.5] and
-[ChiesaYogev2024, Definition 7.1.4].
-The verifier accepts an admissible false input and outputs a true claim with probability
-at most `ε`. -/
+/-- For every adaptive prover within the query budget, the probability that the verifier accepts
+an admissible false input and outputs a true claim is at most `ε`. -/
 def soundness (ε : ℝ≥0∞) : Prop :=
   ∀ Out : Transcript plainSig (Protocol.narg ProofType) → Type,
     letI : MeasurableSpace StmtIn := ⊤
@@ -88,12 +86,10 @@ def soundness (ε : ℝ≥0∞) : Prop :=
 
 variable {Wout : Transcript plainSig (Protocol.narg ProofType) → Type}
 
-/-- Adaptive knowledge soundness with a fixed straight-line extractor and a query budget,
-generalizing [CO25, Definition 3.6] and [ChiesaYogev2024, Definition 7.1.5].
-On an admissible input, the bad event requires a valid decoded output and failed extraction.
-The decoder receives the statement chosen by the adversary.
-The extractor can query the shared world, use private coins and read both parties' public logs.
-The budget applies to the adversary's queries. -/
+/-- For each adaptive prover within the query budget, `E` preserves the joint law of the statement
+and outcome. The probability of an admissible input, a valid output witness decoded for that
+statement and no valid extracted input witness is at most `ε`. The extractor can use private coins,
+query the shared world and read both parties' public logs. -/
 def knowledgeSoundnessWith
     (decoder : StmtIn → Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout)
       outputAtPath)
@@ -116,13 +112,15 @@ def knowledgeSoundness
   ∃ E, ∀ queryBound, knowledgeSoundnessWith V world counts input output queryBound decoder E
     (error queryBound)
 
-/-- The unit output relation for a proof. Its only verdict has a canonical witness. -/
+/-- The output relation for unit-output proofs. The accepting verdict `()` has witness `()` at
+every proof. -/
 abbrev proofOutput (ProofType : Type) : PromiseRelation.Family ProofType (fun _ => Unit) :=
   PromiseRelation.const (.ofRel (fun (_ _ : Unit) => True)) ProofType
 
-/-- Knowledge soundness for a specified extractor on a unit-output verifier. Every
-admissible acceptance requires extraction, using the canonical unit witness for the verdict.
-See [CO25, Definition 3.6] and [ChiesaYogev2024, Definition 7.1.5]. -/
+/-- For each adaptive prover within the query budget, `E` preserves the joint law of the statement
+and outcome. The probability that the verifier accepts an admissible input and `E` returns no
+valid input witness is at most `ε`. The decoder supplies the canonical unit witness for every
+accepting verdict. -/
 def proofKnowledgeSoundnessWith
     (V : NARG.Verifier worldSpec StmtIn ProofType (fun _ => Unit))
     (world : StatefulOracle worldSpec) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
