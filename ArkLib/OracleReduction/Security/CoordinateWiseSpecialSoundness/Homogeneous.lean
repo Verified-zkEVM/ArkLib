@@ -121,4 +121,3 @@ def ofSpecialSound (k : pSpec.ChallengeIdx → ℕ)
   arity_eq := rfl
 
 end CWSSStructure
-
