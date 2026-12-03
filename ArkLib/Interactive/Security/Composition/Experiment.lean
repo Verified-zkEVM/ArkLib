@@ -189,6 +189,63 @@ theorem simulateQ_simulateQ_suffixQueries (world : StatefulOracle unifSpec ambie
   · exact (QueryImpl.simulateQ_add_liftComp_right _ _ _).trans
       (simulateQ_suffixQueries world ch p q)
 
+/-- Route private coins and world queries unchanged and use `draw` for each stage challenge. -/
+def stageQueries {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) :
+    QueryImpl (unifSpec + (ambient + ch)) (OracleComp (unifSpec + (ambient + full))) :=
+  QueryImpl.ofLift unifSpec (OracleComp (unifSpec + (ambient + full))) +
+    (QueryImpl.verifierWithCoins (ambient := ambient) (chal := full) + draw)
+
+/-- Composing `proverWithCoins` with `stageQueries draw` sends private coin and world queries
+to their corresponding slots in the target interface. -/
+theorem stageQueries_prover {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) :
+    (⟨fun q => simulateQ (stageQueries draw) (QueryImpl.proverWithCoins q)⟩ :
+      QueryImpl (unifSpec + ambient) _) = QueryImpl.proverWithCoins := by
+  ext q
+  rcases q with q | q
+  · exact simulateQ_spec_query (stageQueries draw) (.inl q)
+  · exact simulateQ_spec_query (stageQueries draw) (.inr (.inl q))
+
+/-- Routing a stage challenge query `c` with `stageQueries draw` returns `draw c`. -/
+theorem stageQueries_challenge {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) (c : κ) :
+    simulateQ (stageQueries draw) (QueryImpl.challengeWithCoins c) = draw c :=
+  simulateQ_spec_query (stageQueries draw) (.inr (.inr c))
+
+/-- Routing a verifier's world computation through `stageQueries draw` equals lifting it
+directly into the target world slot. -/
+theorem stageQueries_verifier {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + (ambient + full)))) (x : OracleComp ambient α) :
+    simulateQ (stageQueries draw) (simulateQ QueryImpl.verifierWithCoins x) =
+      simulateQ QueryImpl.verifierWithCoins x :=
+  QueryImpl.simulateQ_simulateQ_eq_of_apply
+    (fun q => simulateQ_spec_query (stageQueries draw) (.inr (.inl q))) x
+
+/-- Routing a prefix stage with the appended protocol's challenge queries gives `prefixQueries`
+extended to preserve private coin queries. -/
+theorem stageQueries_prefixDraw :
+    stageQueries (ambient := ambient) ⟨prefixDraw l s₁ s₂ QueryImpl.challengeWithCoins⟩ =
+      (prefixQueries l s₁ s₂).routeWithCoins := by
+  ext (coin | q | c)
+  · rfl
+  · rfl
+  · exact prefixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+      (fun x => liftComp x (unifSpec + (ambient + challengeSpec l (s₁.append s₂)))) s₁ s₂
+      (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight c
+
+/-- At prefix path `p`, routing a suffix stage with the appended protocol's challenge queries
+gives `suffixQueries` extended to preserve private coin queries. -/
+theorem stageQueries_suffixDraw (p : Path s₁) :
+    stageQueries (ambient := ambient) ⟨suffixDraw l s₁ s₂ QueryImpl.challengeWithCoins p⟩ =
+      (suffixQueries l s₁ s₂ p).routeWithCoins := by
+  ext (coin | q | c)
+  · rfl
+  · rfl
+  · exact suffixDraw_comp l (m := OracleComp (ambient + challengeSpec l (s₁.append s₂)))
+      (fun x => liftComp x (unifSpec + (ambient + challengeSpec l (s₁.append s₂)))) s₁ s₂
+      (QueryImpl.id' (ambient + challengeSpec l (s₁.append s₂))).restrictRight p c
+
 /-- Sending ambient queries to the left summand is `liftComp`. This is `liftComp_def` with the
 lift written as a query to the left summand, the form that unfolding `prefixQueries` and
 `suffixQueries` produces. -/

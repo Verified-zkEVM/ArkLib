@@ -45,7 +45,7 @@ def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
 
 /-- The honest prover returns its statement. -/
 def evenReduction : Reduction emptySpec zero ℕ (fun _ => Unit) (fun _ => ℕ) (fun _ => ℕ) where
-  prover n _ := (pure n : OracleComp emptySpec ℕ)
+  prover n _ := (pure n : OracleComp (unifSpec + emptySpec) ℕ)
   verifier := evenVerifier
 
 /-- Keep the tag beside the number. -/
@@ -75,10 +75,12 @@ def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zer
 
 theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
     evenReduction.runOutcome n w =
-      (pure ⟨⟨⟩, n, some n⟩ : OracleComp (emptySpec + challengeSpec plainSig zero) _) := by
-  simp only [Reduction.runOutcome, Verifier.run, TwoParty.Lens.run, Prover.simulate, evenReduction,
-    evenVerifier, simulateQ_pure, h, ↓reduceIte, OptionT.run_pure, liftComp_eq_liftM,
-    _root_.liftM_pure, LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
+      (pure ⟨⟨⟩, n, some n⟩ :
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
+  simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
+    TwoParty.Lens.run, Prover.simulate, evenReduction,
+    evenVerifier, simulateQ_pure, h, ↓reduceIte, OptionT.run_pure, LawfulMonad.bind_pure_comp,
+    LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]
   simp only [Interaction.TwoParty.Lens.Schedule.seq, sampler, samplerEnd,
     LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind, Functor.map_map]
@@ -89,8 +91,8 @@ theorem evenReduction_completeness :
       (fun _ _ _ => ()) (fun _ w => w) 0 := by
   let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n w (h : n % 2 = 0) => ?_⟩
-  change 1 - 0 ≤ 𝒟[zeroOracle.experiment (liftComp (evenReduction.runOutcome n w) _)] _
-  rw [evenReduction_runOutcome n w h, liftComp_pure]
+  change 1 - 0 ≤ 𝒟[zeroOracle.experiment (evenReduction.runOutcome n w)] _
+  rw [evenReduction_runOutcome n w h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
   · simp
   · intro obs hobs
@@ -148,7 +150,7 @@ theorem taggedVerifier_soundness :
 example (n : ℕ) (b : Bool) (h : n % 2 = 0) :
     taggedReduction.runOutcome (n, b) () =
       (pure ⟨⟨⟩, (n, b), some (n, b)⟩ :
-        OracleComp (emptySpec + challengeSpec plainSig zero) _) := by
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
   rw [taggedReduction, Reduction.liftContext_runOutcome]
   change _ <$> evenReduction.runOutcome n () = _
   rw [evenReduction_runOutcome n () h]

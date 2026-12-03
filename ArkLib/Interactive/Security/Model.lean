@@ -53,54 +53,6 @@ holds of the result. Here each part has its own definition.
 
 universe uA w
 
-namespace OracleSpec
-
-/-- The identity inclusion gives a verifier over the world spec its own queries. -/
-@[instance_reducible]
-def SubSpec.identity {ι : Type} (spec : OracleSpec ι) :
-    spec ⊂ₒ spec where
-  monadLift q := q
-  onQuery := id
-  onResponse _ := id
-  liftM_eq_lift := by rintro _ ⟨_, _⟩; rfl
-
-/-- The identity inclusion maps the response type of each query bijectively to itself. -/
-theorem SubSpec.identity_lawful {ι : Type} (spec : OracleSpec ι) :
-    @LawfulSubSpec _ _ spec spec (SubSpec.identity spec) := by
-  let := SubSpec.identity spec
-  exact ⟨fun _ => Function.bijective_id⟩
-
-end OracleSpec
-
-namespace QueryImpl
-
-open OracleSpec OracleComp
-
-variable {ι κ ν : Type} {a : OracleSpec ι} {b : OracleSpec κ} {c : OracleSpec ν}
-
-variable {ambient : OracleSpec ι} {chal : OracleSpec κ}
-
-/-- Apply a routing to the world queries of a stage, keeping its private coin queries. -/
-def routeWithCoins (routing : QueryImpl a (OracleComp b)) :
-    QueryImpl (unifSpec + a) (OracleComp (unifSpec + b)) :=
-  QueryImpl.ofLift unifSpec (OracleComp (unifSpec + b)) +
-    routing.liftTarget (OracleComp (unifSpec + b))
-
-/-- Route the prover's private coins and world queries to the first two slots. -/
-def proverWithCoins : QueryImpl (unifSpec + ambient)
-    (OracleComp (unifSpec + (ambient + chal))) :=
-  reassocRight.restrictLeft
-
-/-- Route challenge draws to the third slot. -/
-def challengeWithCoins : QueryImpl chal (OracleComp (unifSpec + (ambient + chal))) :=
-  reassocRight.restrictRight
-
-/-- Route a verifier's world queries to the second slot. -/
-def verifierWithCoins : QueryImpl ambient (OracleComp (unifSpec + (ambient + chal))) :=
-  proverWithCoins.restrictRight
-
-end QueryImpl
-
 namespace Interactive
 
 open Interaction
@@ -210,27 +162,6 @@ def challengeQueryImpl {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     QueryImpl (challengeSpec l s) ProbComp :=
   uniformSampleImpl
 
-/-- Lift a verifier's decision into the world through its declared inclusion. -/
-def Verifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
-    {s : Protocol} {S : Type} {T : Path s → Type}
-    (V : Verifier verifierSpec s S T)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    Verifier ambient s S T :=
-  letI := embedding
-  ⟨fun stmt p view => OptionT.mk (liftComp (V.decide stmt p view).run ambient)⟩
-
-/-- The identity inclusion preserves the verifier. -/
-@[simp] theorem Verifier.liftWorld_self {ι : Type} {ambient : OracleSpec ι} {s : Protocol}
-    {S : Type} {T : Path s → Type} (V : Verifier ambient s S T) :
-    V.liftWorld (ambient := ambient) = V := by
-  cases V
-  unfold Verifier.liftWorld
-  congr
-  funext stmt p view
-  change liftComp _ ambient = _
-  exact liftComp_self _
-
 /-- Lift a verifier's world queries through its declared inclusion, retaining the decision's
 access to the input oracles and oracle messages. -/
 def OracleVerifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
@@ -288,20 +219,6 @@ theorem OracleVerifier.decideWith_liftWorld_coins {ι : Type} {ambient : OracleS
       ext q
       cases q <;> rfl
     _ = _ := simulateQ_id' _
-
-/-- Run a prover with private coins and embed the verifier's decision into the world.
-The run orders its slots as coins, world and challenges. -/
-def Verifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier verifierSpec s S T) (stmt : S) (p : Prover plainSig (unifSpec + ambient) s Out)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) (Outcome plainSig s Out T) := do
-  let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
-    (sampler plainSig s QueryImpl.challengeWithCoins)
-  let verdict ← simulateQ QueryImpl.verifierWithCoins
-    ((V.liftWorld embedding).decide stmt (Transcript.path tr) (toPlainView s tr)).run
-  pure ⟨tr, out, verdict⟩
 
 /-- Run a prover with private coins and embed the verifier's ambient queries into the world.
 The run orders its slots as coins, world and challenges. The verifier's remaining decision queries
@@ -471,8 +388,7 @@ theorem liftComp_run_liftProver {ι : Type} {ambient : OracleSpec ι} {P : PFunc
     liftComp (Interaction.TwoParty.Lens.run s (p.simulate proverRoute)
       (sampler l s challengeRoute)) (unifSpec + (ambient + challengeSpec l s)) =
       Interaction.TwoParty.Lens.run s
-        (Prover.simulate QueryImpl.proverWithCoins
-          (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient)))))
+        (Prover.simulate QueryImpl.proverWithCoins p.withCoins)
         (sampler l s QueryImpl.challengeWithCoins) := by
   rw [liftComp_def, simulateQ_run_simulate_sampler, Prover.simulate_simulate]
   congr 1
@@ -492,7 +408,7 @@ theorem liftComp_run_liftProver {ι : Type} {ambient : OracleSpec ι} {P : PFunc
 theorem Verifier.runWithCoins_liftProver {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     (V : Verifier ambient s S T) (stmt : S) (p : Prover plainSig ambient s Out) :
-    V.runWithCoins stmt (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient)))) =
+    V.runWithCoins stmt p.withCoins =
       liftComp (V.run stmt p) (unifSpec + (ambient + challengeSpec plainSig s)) := by
   rw [Verifier.runWithCoins, Verifier.liftWorld_self, Verifier.run, liftComp_bind]
   congr 1
@@ -512,8 +428,7 @@ theorem OracleVerifier.runWithCoins_liftProver {ι : Type} {ambient : OracleSpec
     {Out : Transcript oracleSig s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
     (p : Prover oracleSig ambient s Out) :
-    V.runWithCoins stmt data
-      (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient)))) =
+    V.runWithCoins stmt data p.withCoins =
       liftComp (V.run stmt data p) (unifSpec + (ambient + challengeSpec oracleSig s)) := by
   rw [@OracleVerifier.runWithCoins_eq, OracleVerifier.liftWorld_self,
     OracleVerifier.run_eq, liftComp_bind]
@@ -538,8 +453,7 @@ theorem Verifier.experiment_runWithCoins_liftProver {ι : Type} {ambient : Oracl
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
     (V : Verifier ambient s S T) (stmt : S) (p : Prover plainSig ambient s Out)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s)) :
-    oracle.experiment (V.runWithCoins stmt
-      (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))) =
+    oracle.experiment (V.runWithCoins stmt p.withCoins) =
       oracle.runGame (simulateQ oracle.impl (V.run stmt p)) := by
   rw [V.runWithCoins_liftProver, StatefulOracle.experiment_liftComp]
 
@@ -552,8 +466,7 @@ theorem OracleVerifier.experiment_runWithCoins_liftProver {ι : Type} {ambient :
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
     (p : Prover oracleSig ambient s Out)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s)) :
-    oracle.experiment (V.runWithCoins stmt data
-      (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))) =
+    oracle.experiment (V.runWithCoins stmt data p.withCoins) =
       oracle.runGame (simulateQ oracle.impl (V.run stmt data p)) := by
   rw [V.runWithCoins_liftProver, StatefulOracle.experiment_liftComp]
 

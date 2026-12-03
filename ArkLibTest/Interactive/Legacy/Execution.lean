@@ -63,11 +63,11 @@ theorem counter_pure : PureChallengeSlots counterProver
   | ⟨⟨1, _⟩, _⟩, _ => ⟨_, rfl⟩
   | ⟨⟨2, _⟩, h⟩, _ => nomatch h
 
-example (stmt wit : Nat) :
-    simulateQ (challengeReindex []ₒ twoWay)
+example (stmt wit : Nat) :=
+  show simulateQ (QueryImpl.add (spec₁ := unifSpec) _ (challengeReindex []ₒ twoWay))
         (finalize <$> (embedReduction counterReduction).runOutcome stmt wit) =
-      (counterReduction.run stmt wit).run :=
-  simulateQ_finalize_runOutcome counterReduction counter_pure stmt wit
+      (counterReduction.run stmt wit).run from
+    simulateQ_finalize_runOutcome counterReduction counter_pure stmt wit
 
 /-- The outputs of a run: the last message, the prover's output and the verifier's output. -/
 def outputs (r : LegacyResult twoWay Nat Nat) : Option (Nat × (Nat × Nat) × Nat) :=
@@ -91,11 +91,11 @@ def coreAnswers (b : Bool) :
       (constChallenge b (challengeRound 0 3 (Nat.zero_add 3) c))⟩
 
 /-- The interaction-layer execution under the default schedule computes the same outputs. -/
-example : outputs (simulateQ (coreAnswers true)
+example : outputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id) + coreAnswers true)
     (finalize <$> (embedReduction counterReduction).runOutcome 2 3)) = some (60, (6, 106), 62) := by
   decide
 
-example : outputs (simulateQ (coreAnswers false)
+example : outputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id) + coreAnswers false)
     (finalize <$> (embedReduction counterReduction).runOutcome 2 3)) = none := by
   decide
 
@@ -131,21 +131,22 @@ def terminalAnswers (a : Nat) :
 def terminalOutputs (r : LegacyResult (n := 0) !p[] Nat Nat) : Option ((Nat × Nat) × Nat) :=
   r.map fun x => (x.1.2, x.2)
 
-example : terminalOutputs (simulateQ (terminalAnswers 7)
+example : terminalOutputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id) + terminalAnswers 7)
     (finalize <$> (embedReduction terminalReduction).runOutcome 2 3)) = some ((12, 7), 14) := by
   decide
 
-example : terminalOutputs (simulateQ (terminalAnswers 0)
+example : terminalOutputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id) + terminalAnswers 0)
     (finalize <$> (embedReduction terminalReduction).runOutcome 2 3)) = none := by
   decide
 
 theorem terminal_pure : PureChallengeSlots terminalProver := fun i => i.1.elim0
 
-example (stmt wit : Nat) :
-    simulateQ (challengeReindex counterSpec (n := 0) !p[])
+example (stmt wit : Nat) :=
+  show simulateQ (QueryImpl.add (spec₁ := unifSpec) _
+      (challengeReindex counterSpec (n := 0) !p[]))
         (finalize <$> (embedReduction terminalReduction).runOutcome stmt wit) =
-      (terminalReduction.run stmt wit).run :=
-  simulateQ_finalize_runOutcome terminalReduction terminal_pure stmt wit
+      (terminalReduction.run stmt wit).run from
+    simulateQ_finalize_runOutcome terminalReduction terminal_pure stmt wit
 
 /-! ### Every direction, with consecutive rounds of one owner -/
 
@@ -190,14 +191,14 @@ implementation, and the output measures in any measurable structure. -/
 example (world : StatefulOracle unifSpec counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
     (world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
-        (liftComp (finalize <$> (embedReduction mixedReduction).runOutcome stmt ()) _) =ᵈ
+        (finalize <$> (embedReduction mixedReduction).runOutcome stmt ()) =ᵈ
       (world.prod (.ofStateless chImpl)).experiment (liftComp (mixedReduction.run stmt ()).run _) :=
   experiment_finalize_runOutcome_evalDistEq world chImpl mixedReduction stmt ()
 
 example [MeasurableSpace (LegacyResult mixed Nat Nat)] (world : StatefulOracle unifSpec counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
     𝒟[(world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
-        (liftComp (finalize <$> (embedReduction mixedReduction).runOutcome stmt ()) _)] =
+        (finalize <$> (embedReduction mixedReduction).runOutcome stmt ())] =
       𝒟[(world.prod (.ofStateless chImpl)).experiment
         (liftComp (mixedReduction.run stmt ()).run _)] :=
   evalDist_experiment_finalize_runOutcome world chImpl mixedReduction stmt ()

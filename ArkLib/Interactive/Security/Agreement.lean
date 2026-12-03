@@ -220,15 +220,15 @@ theorem Agrees.completeness_iff (h : Agrees V V') {Out : Transcript oracleSig s 
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (J : OutputJudgement (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) output)
-    (honestProver : ∀ stmt, input.Witness stmt → Prover oracleSig ambient s Out)
+    (honestProver : ∀ stmt, input.Witness stmt → Prover oracleSig (unifSpec + ambient) s Out)
     (ε : ℝ≥0∞) :
     completeness input output J
-      (fun stmt w => 𝒟[oracle.experiment (liftComp (V.run stmt.1 stmt.2 (honestProver stmt w)) _)])
-      ε ↔
+      (fun stmt w => 𝒟[oracle.experiment
+        (V.runWithCoins stmt.1 stmt.2 (honestProver stmt w))]) ε ↔
     completeness input output J
-      (fun stmt w => 𝒟[oracle.experiment (liftComp (V'.run stmt.1 stmt.2 (honestProver stmt w)) _)])
-      ε := by
-  simp only [h.run_eq]
+      (fun stmt w => 𝒟[oracle.experiment
+        (V'.runWithCoins stmt.1 stmt.2 (honestProver stmt w))]) ε := by
+  simp only [h.runWithCoins_eq]
 
 /-- Agreeing verifiers have the same valid-acceptance predicate. -/
 theorem Agrees.validAcceptance_eq (h : Agrees V V')

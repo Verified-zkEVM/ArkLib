@@ -126,7 +126,8 @@ def acceptOnTrueOracle :
 def oracleRoundProof :
     Readable.OracleReduction []ₒ oracleRound Unit OracleBundle.empty (fun _ => Unit) (fun _ => Unit)
       (fun _ => OracleBundle.empty) (fun _ => Unit) where
-  prover _ _ _ := sendDouble
+  prover _ _ _ := cast (Readable.oracleProver_eq (unifSpec + []ₒ) oracleRound _).symm
+    (sendDouble'.simulate (QueryImpl.ofLift []ₒ (OracleComp (unifSpec + []ₒ))))
   verifier := acceptOnTrueOracle
 
 /-- The library form of the readable oracle proof is an `OracleProof`. -/

@@ -32,8 +32,9 @@ For a proof with `ε = 0` this is the book's definition. The legacy layer also d
 * **Relations.** `R_in` is `input : PromiseRelation S`, and `input.rel x w` says `(x, w) ∈ R_in`.
   `R_out` is `output : PromiseRelation.Family (Path s) T`, one promise relation for each shape
   path `p` of the run, because the output statement type `T p` may depend on `p`.
-* **One run.** `Verifier.run` plays the prover against the verifier and returns an `Outcome`:
-  the transcript, the prover's output and the verdict, where `none` is rejection.
+* **One run.** `Reduction.runOutcome` gives the honest prover private coins and returns an
+  `Outcome` with the transcript, the prover's output and the verdict. The verdict `none` records
+  rejection.
 * **The probability.** The oracle answers ambient and challenge queries in the same state.
   For independent uniform challenges, use `world.prod (.fresh _)`. The distribution of the run
   is `𝒟[oracle.experiment program]`. A failed run contributes no mass to the completeness event.
@@ -94,6 +95,7 @@ the verifier accepts with some output statement `x'`, the prover outputs the sam
 prover's output witness is related to `x'` by `output`.
 
 * `oracle` specifies the initial state and answers both ambient and challenge queries.
+  The experiment answers private coin queries uniformly and preserves the oracle state.
 * `readStatement tr out` is the prover's output statement after the transcript `tr`, read from its
   output `out`. `readWitness` reads the prover's output witness for an accepted statement.
 * `witness` converts an input witness for `stmt` to the prover's witness type `W stmt`. When the
@@ -113,7 +115,7 @@ abbrev Reduction.completeness {ι : Type} {S : Type} {W : S → Type} {ambient :
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => 𝒟[oracle.experiment
-      (R.verifier.run stmt (R.prover stmt (witness stmt w)))]) ε
+      (R.runOutcome stmt (witness stmt w))]) ε
 
 /-- Completeness of an oracle reduction `R` in the classical model, with error `ε`. It is
 `Reduction.completeness` with two changes.
@@ -138,7 +140,7 @@ abbrev OracleReduction.completeness {ι : Type} {S : Type} {ambient : OracleSpec
   Interactive.completeness input output
     (OutputJudgement.ofOutcome output readStatement readWitness)
     (fun stmt w => 𝒟[oracle.experiment
-      (R.verifier.run stmt.1 stmt.2 (R.prover stmt.1 stmt.2 (witness stmt w)))]) ε
+      (R.runOutcome stmt.1 stmt.2 (witness stmt w))]) ε
 
 /-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
 theorem Reduction.completeness_mono {ι : Type} {S : Type} {W : S → Type} {ambient : OracleSpec ι}

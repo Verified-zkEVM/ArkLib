@@ -481,22 +481,20 @@ theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ =
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s'))
     (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
     (honestProver : ∀ (_ : S × ∀ i, A i) (_ : WIn),
-      Prover oracleSig ambient s' (fun _ => (T × (∀ j, B j)) × WOut))
+      Prover oracleSig (unifSpec + ambient) s' (fun _ => (T × (∀ j, B j)) × WOut))
     (ε : ℝ≥0∞) :
     (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
       (knowledgeJudgementOn s relOut)
       (fun stmt wit => 𝒟[(e ▸ oracle).experiment
-        (liftComp ((e ▸ V).run stmt.1 stmt.2 (e ▸ honestProver stmt wit)) _)])
-      ε) ↔
+        ((e ▸ V).runWithCoins stmt.1 stmt.2 (e ▸ honestProver stmt wit))]) ε) ↔
     (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
       (fun _ => T × (∀ j, B j))) := ⊤
     Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
       (knowledgeJudgementOn s' relOut)
       (fun stmt wit => 𝒟[oracle.experiment
-        (liftComp (V.run stmt.1 stmt.2 (honestProver stmt wit)) _)])
-      ε) := by
+        (V.runWithCoins stmt.1 stmt.2 (honestProver stmt wit))]) ε) := by
   subst e; exact Iff.rfl
 
 end TreeTransport

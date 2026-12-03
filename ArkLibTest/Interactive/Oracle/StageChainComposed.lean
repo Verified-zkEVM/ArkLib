@@ -300,19 +300,20 @@ def isEven (x : ℕ × noOracles.Data) (_ : Unit) : Prop := x.1 % 2 = 0
 
 /-- The honest even prover hands over the statement plus 2 and the input data. -/
 def evenProver (stmt : ℕ) (data : noOracles.Data) (_ : Unit) :
-    OracleProver coin zero fun tr =>
+    OracleProver (unifSpec + coin) zero fun tr =>
       (_ : OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles) tr.path) × Unit :=
-  show OracleComp coin _ from pure ⟨(stmt + 2, data), ()⟩
+  show OracleComp (unifSpec + coin) _ from pure ⟨(stmt + 2, data), ()⟩
 
 /-- On an even statement, the even stage runs to one accepted outcome. -/
 theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) :
     (StageChain.Provers.stage evenVerifier evenProver).runOutcome stmt data () =
       pure ⟨⟨⟩, ⟨(stmt + 2, data), ()⟩, some (stmt + 2, data)⟩ := by
-  rw [OracleReduction.runOutcome, OracleVerifier.run_eq]
+  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
   simp only [TwoParty.Lens.run, Prover.simulate]
   erw [Interaction.TwoParty.Lens.runWith_pure
-    (m := OracleComp (coin + challengeSpec oracleSig zero))]
-  simp only [evenVerifier, h, ↓reduceIte, OptionT.run_mk, simulateQ_pure]
+    (m := OracleComp (unifSpec + (coin + challengeSpec oracleSig zero)))]
+  simp only [OracleVerifier.decideOn, OracleVerifier.decideWith, evenVerifier, h, ↓reduceIte,
+    OptionT.run_mk, simulateQ_pure]
   rfl
 
 /-- The even stage is complete with error `0` from `isEven` to `isEven`. -/
@@ -331,8 +332,7 @@ theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpe
   · simp
   · intro obs hobs
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
-    simp only [← OracleComp.liftComp_eq_liftM, OracleComp.liftComp_pure,
-      support_pure, Set.mem_singleton_iff] at hobs
+    simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨(stmt.1 + 2, stmt.2), rfl, rfl, show (stmt.1 + 2) % 2 = 0 by omega⟩
 

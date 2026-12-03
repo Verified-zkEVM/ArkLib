@@ -49,8 +49,8 @@ them to agree.
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (s : Protocol)
     (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path s → Type)
     (Out : Transcript plainSig s → Type) where
-  /-- The honest prover on an input statement and a witness. -/
-  prover : (stmt : StmtIn) → WitIn stmt → Prover plainSig ambient s Out
+  /-- The honest prover has private coins and access to the ambient oracle. -/
+  prover : (stmt : StmtIn) → WitIn stmt → Prover plainSig (unifSpec + ambient) s Out
   /-- The verifier. -/
   verifier : Verifier ambient s StmtIn StmtOut
 
@@ -70,8 +70,8 @@ readable transcript `tr`. `verifier` decides at the end of the run. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (s : Protocol)
     (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path s → Type)
     (Out : Transcript s → Type) where
-  /-- The honest prover on an input statement and a witness. -/
-  prover : (stmt : StmtIn) → WitIn stmt → Prover ambient s Out
+  /-- The honest prover has private coins and access to the ambient oracle. -/
+  prover : (stmt : StmtIn) → WitIn stmt → Prover (unifSpec + ambient) s Out
   /-- The verifier. -/
   verifier : Verifier ambient s StmtIn StmtOut
 
@@ -85,14 +85,14 @@ transcripts through `Transcript.ofTranscript`. -/
 def toReduction (R : Reduction ambient s StmtIn WitIn StmtOut Out) :
     Interactive.Reduction ambient s StmtIn WitIn StmtOut
       (fun tr => Out (Transcript.ofTranscript tr)) where
-  prover stmt wit := cast (prover_eq ambient s Out) (R.prover stmt wit)
+  prover stmt wit := cast (prover_eq (unifSpec + ambient) s Out) (R.prover stmt wit)
   verifier := R.verifier.toVerifier
 
 /-- The readable form of a library reduction. -/
 def ofReduction (R : Interactive.Reduction ambient s StmtIn WitIn StmtOut
     (fun tr => Out (Transcript.ofTranscript tr))) :
     Reduction ambient s StmtIn WitIn StmtOut Out where
-  prover stmt wit := cast (prover_eq ambient s Out).symm (R.prover stmt wit)
+  prover stmt wit := cast (prover_eq (unifSpec + ambient) s Out).symm (R.prover stmt wit)
   verifier := Verifier.ofVerifier R.verifier
 
 /-- The readable reductions are the library's reductions. -/

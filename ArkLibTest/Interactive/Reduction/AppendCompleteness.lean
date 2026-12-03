@@ -61,7 +61,7 @@ def quarterVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
 /-- The first stage. The prover hands over `2 * i` with the witness `i`. -/
 def quarterReduction :
     Reduction emptySpec zero ℕ quarterInput.Witness (fun _ => ℕ) Handover where
-  prover _ i := (pure ⟨2 * i.val, ⟨i.val, by omega⟩⟩ : OracleComp emptySpec _)
+  prover _ i := (pure ⟨2 * i.val, ⟨i.val, by omega⟩⟩ : OracleComp (unifSpec + emptySpec) _)
   verifier := quarterVerifier
 
 /-- Accept an even number and output it. -/
@@ -71,7 +71,7 @@ def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
 /-- The second stage. The prover doubles its witness. -/
 def halfReduction :
     Reduction emptySpec zero ℕ halfInput.Witness (fun _ => ℕ) (fun _ => ℕ) where
-  prover _ j := (pure (2 * j.val) : OracleComp emptySpec ℕ)
+  prover _ j := (pure (2 * j.val) : OracleComp (unifSpec + emptySpec) ℕ)
   verifier := evenVerifier
 
 /-- The two stages, appended. -/
@@ -91,12 +91,13 @@ def readMiddle (obs : Outcome plainSig zero Handover (fun _ => ℕ)) (t : ℕ) (
 theorem quarterReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 4 * i.val = n) :
     quarterReduction.runOutcome n i =
       (pure ⟨⟨⟩, ⟨2 * i.val, ⟨i.val, by omega⟩⟩, some (2 * i.val)⟩ :
-        OracleComp (emptySpec + challengeSpec plainSig zero) _) := by
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
   have hmod : n % 4 = 0 := by omega
   have hhalf : n / 2 = 2 * i.val := by omega
-  simp only [Reduction.runOutcome, Verifier.run, TwoParty.Lens.run, Prover.simulate,
+  simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
+    TwoParty.Lens.run, Prover.simulate,
     quarterReduction, quarterVerifier, simulateQ_pure, hmod, ↓reduceIte, OptionT.run_pure,
-    liftComp_eq_liftM, _root_.liftM_pure, LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
+    LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]
   simp only [Interaction.TwoParty.Lens.Schedule.seq, sampler, samplerEnd,
     LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind, Functor.map_map, hhalf]
@@ -104,11 +105,13 @@ theorem quarterReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 4 * i.val =
 
 theorem halfReduction_runOutcome (t : ℕ) (j : Fin (t + 1)) (h : 2 * j.val = t) :
     halfReduction.runOutcome t j =
-      (pure ⟨⟨⟩, t, some t⟩ : OracleComp (emptySpec + challengeSpec plainSig zero) _) := by
+      (pure ⟨⟨⟩, t, some t⟩ :
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
   have heven : t % 2 = 0 := by omega
-  simp only [Reduction.runOutcome, Verifier.run, TwoParty.Lens.run, Prover.simulate,
+  simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
+    TwoParty.Lens.run, Prover.simulate,
     halfReduction, evenVerifier, simulateQ_pure, heven, ↓reduceIte, OptionT.run_pure,
-    liftComp_eq_liftM, _root_.liftM_pure, LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
+    LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]
   simp only [Interaction.TwoParty.Lens.Schedule.seq, sampler, samplerEnd,
     LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind, Functor.map_map, h]
@@ -128,8 +131,7 @@ theorem quarterReduction_completeness
   · simp
   · intro obs hobs
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
-    simp only [← OracleComp.liftComp_eq_liftM, OracleComp.liftComp_pure,
-      support_pure, Set.mem_singleton_iff] at hobs
+    simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     refine ⟨2 * i.val, rfl, rfl, ?_⟩
     change 2 * ((i.val % (2 * i.val + 1))) = 2 * i.val
@@ -149,8 +151,7 @@ theorem halfReduction_completeness
   · simp
   · intro obs hobs
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
-    simp only [← OracleComp.liftComp_eq_liftM, OracleComp.liftComp_pure,
-      support_pure, Set.mem_singleton_iff] at hobs
+    simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨t, rfl, rfl, trivial⟩
 

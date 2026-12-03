@@ -36,8 +36,9 @@ example :
       ((roundRelation F 2 3 D₂ (Fin.last 3)).const _) (judgement F 2 3 D₂)
       (fun x _ => 𝒟[((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3))).experiment
-        (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2)) _)]) 0 :=
-  perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩
+        (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2)) _)]) 0 := by
+  simpa only [OracleVerifier.runWithCoins_liftProver] using
+    perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩
 
 /-- On a satisfied claim the honest event has mass one in the uniform-challenge experiment. -/
 example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i)
@@ -48,8 +49,9 @@ example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement 
       (liftComp ((verifier F 1 2 D₂ ambient).run stmt oStmt (honestProver D₂ stmt oStmt)) _)]
         {obs | (judgement F 1 2 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 2) := ⊤
-  exact le_of_eq_of_le (tsub_zero 1).symm
-    ((perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2 (stmt, oStmt) () h)
+  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2 (stmt, oStmt) () h
+  simp only [tsub_zero, OracleVerifier.runWithCoins_liftProver] at hmass
+  exact hmass
 
 /-- On a satisfied claim the legacy verdict accepts the honest output statement and the output
 oracle is the input polynomial, for every choice of challenges. -/
@@ -160,9 +162,10 @@ example :
         (honestProver D₂ stmtX fun _ => polyX)) _)]
         {obs | (judgement F 1 1 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 1) := ⊤
-  exact le_of_eq_of_le (tsub_zero 1).symm
-    ((perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2 (stmtX, fun _ => polyX) ()
-      relation_X)
+  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2
+    (stmtX, fun _ => polyX) () relation_X
+  simp only [tsub_zero, OracleVerifier.runWithCoins_liftProver] at hmass
+  exact hmass
 
 end Sumcheck.CompletenessTest
 

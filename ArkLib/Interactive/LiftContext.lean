@@ -203,23 +203,6 @@ theorem Verifier.liftContext_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
   refine bind_congr fun o => ?_
   cases o <;> simp
 
-/-- A lifted reduction's run is the inner run on the projected input, with the prover output
-mapped through the witness lens and an accepted output lifted. -/
-theorem Reduction.liftContext_runOutcome {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {s : Protocol} {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type}
-    {InnerWit : InnerIn → Type} {OuterStmtOut InnerStmtOut : Path s → Type}
-    {OuterOut InnerOut : Transcript plainSig s → Type}
-    (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
-      OuterOut InnerOut)
-    (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerOut) (stmt : OuterIn)
-    (wit : OuterWit stmt) :
-    (R.liftContext lens).runOutcome stmt wit =
-      (fun obs => ⟨obs.1, lens.wit.lift stmt wit obs.1 obs.2.1,
-          obs.2.2.map (lens.stmt.lift stmt obs.1.path)⟩) <$>
-        R.runOutcome (lens.stmt.proj stmt) (lens.wit.proj stmt wit) := by
-  simp only [Reduction.runOutcome, Reduction.liftContext, Prover.liftContext,
-    Verifier.liftContext_run, Verifier.run_mapOutput, Functor.map_map]
-
 /-! ### Compatibility -/
 
 /-- An inner output statement is compatible with an inner input statement at a path when the
@@ -490,6 +473,25 @@ private theorem Verifier.liftContext_liftWorld_coins
   apply OptionT.ext
   simp only [OptionT.run_mk, OptionT.run_map, liftComp_map]
 
+/-- Run the inner reduction on the projected input. The witness lens maps the prover output,
+and the statement lens lifts each accepted output. -/
+theorem Reduction.liftContext_runOutcome {ι : Type} {ambient : OracleSpec.{0, 0} ι}
+    {s : Protocol} {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type}
+    {InnerWit : InnerIn → Type} {OuterStmtOut InnerStmtOut : Path s → Type}
+    {OuterOut InnerOut : Transcript plainSig s → Type}
+    (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
+      OuterOut InnerOut)
+    (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerOut) (stmt : OuterIn)
+    (wit : OuterWit stmt) :
+    (R.liftContext lens).runOutcome stmt wit =
+      (fun obs => ⟨obs.1, lens.wit.lift stmt wit obs.1 obs.2.1,
+          obs.2.2.map (lens.stmt.lift stmt obs.1.path)⟩) <$>
+        R.runOutcome (lens.stmt.proj stmt) (lens.wit.proj stmt wit) := by
+  simp only [Reduction.runOutcome, Reduction.liftContext, Prover.liftContext,
+    Verifier.runWithCoins_eq_reassocRight, Verifier.liftWorld_self,
+    Verifier.liftContext_liftWorld_coins, Verifier.liftContext_run, Verifier.run_mapOutput,
+    Functor.map_map, simulateQ_map]
+
 /-- A verdict reachable through the world embedding is compatible with the original verifier. -/
 theorem Verifier.Compatible.of_liftWorld_coins
     {V : Verifier ambient s InnerIn InnerOut} {stmt path t}
@@ -563,11 +565,11 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
   obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
   have hI := h.2 _ w' hrel'
   change 1 - ε ≤ 𝒟[oracle.experiment
-    (liftComp ((R.liftContext lens).runOutcome stmt (witnessO stmt w)) _)] _
+    ((R.liftContext lens).runOutcome stmt (witnessO stmt w))] _
   change 1 - ε ≤ 𝒟[oracle.experiment
-    (liftComp (R.runOutcome (lens.stmt.proj stmt) (witnessI _ w')) _)] _ at hI
+    (R.runOutcome (lens.stmt.proj stmt) (witnessI _ w'))] _ at hI
   rw [hw'] at hI
-  rw [Reduction.liftContext_runOutcome, liftComp_map, StatefulOracle.experiment_map]
+  rw [Reduction.liftContext_runOutcome, StatefulOracle.experiment_map]
   rw [← prEvent_eq_evalDist_of_discrete] at hI ⊢
   refine le_trans hI (prEvent_le_map_of_support _ _ _ _ fun obs hobs hhon => ?_)
   obtain ⟨tr, o, verdict⟩ := obs
@@ -576,11 +578,12 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
     obtain ⟨t, ht, _⟩ := hhon
     exact absurd ht (by simp [OutputJudgement.ofOutcome])
   | some t =>
-    exact hlens.lift_complete stmt w hrel tr o t
-      (R.verifier.compatible_of_mem_support_run _ _
-        (mem_support_of_mem_support_liftComp _ _ _
-          (StatefulOracle.support_experiment_subset _ _ hobs)) rfl)
-      hhon
+    refine hlens.lift_complete stmt w hrel tr o t ?_ hhon
+    have hs := StatefulOracle.support_experiment_subset _ _ hobs
+    rw [Reduction.runOutcome, R.verifier.runWithCoins_eq_reassocRight _ _
+      (OracleSpec.SubSpec.identity ambient), Verifier.liftWorld_self] at hs
+    exact Verifier.Compatible.of_liftWorld_coins
+      (Verifier.compatible_of_mem_support_run _ _ _ (support_simulateQ_subset _ _ hs) rfl)
 
 /-- Round-by-round soundness lifts along a sound statement lens, with the same draw and
 error. -/

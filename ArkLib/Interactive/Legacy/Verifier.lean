@@ -42,7 +42,7 @@ def embedVerifier (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) :
 def embedReduction (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) :
     Interactive.Reduction oSpec (protocol pSpec) StmtIn (fun _ => WitIn) (fun _ => StmtOut)
       (fun _ => StmtOut × WitOut) where
-  prover := embedProver R.prover
+  prover stmt wit := (embedProver R.prover stmt wit).withCoins
   verifier := embedVerifier R.verifier
 
 end Interactive.Legacy

@@ -144,6 +144,12 @@ def Prover.simulate {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
   | .liftBind a _, _, p =>
     Choice.map .focal (owner l a) (fun _ next => Prover.simulate impl next) <$> simulateQ impl p
 
+/-- Lift a prover that uses only ambient queries into the interface with private coins. -/
+abbrev Prover.withCoins {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+    {ι : Type} {ambient : OracleSpec ι} {s : FreeM P Unit} {Out : Transcript l s → Type}
+    (p : Prover l ambient s Out) : Prover l (unifSpec + ambient) s Out :=
+  p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient)))
+
 /-- At the end of the protocol, `Prover.simulate` answers the queries of the output computation. -/
 theorem Prover.simulate_done {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]

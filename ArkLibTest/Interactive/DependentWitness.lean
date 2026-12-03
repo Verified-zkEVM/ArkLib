@@ -52,7 +52,7 @@ def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
 
 /-- The honest prover doubles its witness. Its input witness type is the relation's. -/
 def halfReduction : Reduction emptySpec zero ℕ halfInput.Witness (fun _ => ℕ) (fun _ => ℕ) where
-  prover _ i := (pure (2 * i.val) : OracleComp emptySpec ℕ)
+  prover _ i := (pure (2 * i.val) : OracleComp (unifSpec + emptySpec) ℕ)
   verifier := evenVerifier
 
 /-- Keep the tag beside the number. The witness projection is the identity on
@@ -78,11 +78,13 @@ def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zer
 
 theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n) :
     halfReduction.runOutcome n i =
-      (pure ⟨⟨⟩, n, some n⟩ : OracleComp (emptySpec + challengeSpec plainSig zero) _) := by
+      (pure ⟨⟨⟩, n, some n⟩ :
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
   have heven : n % 2 = 0 := by omega
-  simp only [Reduction.runOutcome, Verifier.run, TwoParty.Lens.run, Prover.simulate,
+  simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
+    TwoParty.Lens.run, Prover.simulate,
     halfReduction, evenVerifier, simulateQ_pure, heven, ↓reduceIte, OptionT.run_pure,
-    liftComp_eq_liftM, _root_.liftM_pure, LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
+    LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]
   simp only [Interaction.TwoParty.Lens.Schedule.seq, sampler, samplerEnd,
     LawfulMonad.bind_pure_comp, LawfulMonad.pure_bind, Functor.map_map, h]
@@ -100,8 +102,7 @@ theorem halfReduction_completeness :
   · simp
   · intro obs hobs
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
-    simp only [← OracleComp.liftComp_eq_liftM, OracleComp.liftComp_pure,
-      support_pure, Set.mem_singleton_iff] at hobs
+    simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
     exact ⟨n, rfl, rfl, trivial⟩
 

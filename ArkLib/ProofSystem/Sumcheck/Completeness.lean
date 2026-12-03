@@ -185,15 +185,15 @@ theorem perfectCompleteness
     Interactive.completeness (roundRelation R deg n D 0)
       ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
       (fun x _ => 𝒟[oracle.experiment
-        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))]) 0 := by
+        ((verifier R deg n D ambient).runWithCoins x.1 x.2
+          (Prover.withCoins (ambient := ambient) (honestProver D x.1 x.2)))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   let : MeasurableSpace (Fin n → R) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
   rcases x with ⟨stmt, oStmt⟩
-  change 1 - 0 ≤ 𝒟[oracle.experiment
-    ((verifier R deg n D ambient).run stmt oStmt (honestProver D stmt oStmt))] _
-  rw [run_verifier_honestProver, ← liftComp_eq_liftM, liftComp_map, StatefulOracle.experiment_map,
-    evalDist_map _ measurable_from_top,
+  dsimp only
+  rw [OracleVerifier.runWithCoins_liftProver, run_verifier_honestProver, liftComp_map,
+    StatefulOracle.experiment_map, evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top, tsub_zero]
   refine le_of_eq_of_le (OracleComp.evalDist_apply_univ_eq_one _).symm
     (measure_mono fun chals _ => ?_)
@@ -209,8 +209,9 @@ theorem perfectCompleteness_uniform (world : StatefulOracle unifSpec ambient) :
     Interactive.completeness (roundRelation R deg n D 0)
       ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
       (fun x _ => 𝒟[
-      (world.prod (@StatefulOracle.fresh _ _ (challengeSampleable R deg n))).experiment
-        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))]) 0 :=
+        (world.prod (@StatefulOracle.fresh _ _ (challengeSampleable R deg n))).experiment
+        ((verifier R deg n D ambient).runWithCoins x.1 x.2
+          (Prover.withCoins (ambient := ambient) (honestProver D x.1 x.2)))]) 0 :=
   perfectCompleteness D ambient _
 
 end Completeness

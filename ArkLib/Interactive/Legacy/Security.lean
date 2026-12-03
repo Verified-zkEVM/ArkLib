@@ -117,9 +117,9 @@ theorem prEvent_legacy_run {StmtIn WitIn : Type} (world : StatefulOracle unifSpe
       letI : MeasurableSpace
         (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
       𝒟[(world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
-        (liftComp ((embedReduction R).runOutcome stmt wit) _)]
+        ((embedReduction R).runOutcome stmt wit)]
         {obs | (finalize obs).elim False q} := by
-  rw [← prEvent_mk_finalize, ← StatefulOracle.experiment_map, ← liftComp_map,
+  rw [← prEvent_mk_finalize, ← StatefulOracle.experiment_map,
     OptionT.prEvent_mk, OptionT.prEvent_mk]
   exact ((experiment_finalize_runOutcome_evalDistEq world chImpl R stmt wit).prEvent_eq _).symm
 
@@ -368,7 +368,7 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     have hrun := prEvent_legacy_run world.withImports
       (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) ⟨P, V'⟩ stmt witIn
       (fun r => r.2 ∈ langOut)
-    rw [StatefulOracle.experiment_prod_ofStateless] at hrun
+    rw [embedReduction_runOutcome, StatefulOracle.experiment_prod_ofStateless] at hrun
     refine le_of_eq_of_le hrun ?_
     refine le_of_eq_of_le ?_ h'
     rw [setOf_accept_eq langOut (fun _ o => o)]
@@ -385,7 +385,7 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
       have hrun := prEvent_legacy_run world.withImports
         (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) ⟨translate p', V'⟩ stmt ⟨⟩
         (fun r => r.2 ∈ langOut)
-      rw [StatefulOracle.experiment_prod_ofStateless] at hrun
+      rw [embedReduction_runOutcome, StatefulOracle.experiment_prod_ofStateless] at hrun
       refine hrun.trans ?_
       let : MeasurableSpace
         (Outcome plainSig (protocol pSpec) (fun _ => StmtOut × PUnit) (fun _ => StmtOut)) := ⊤

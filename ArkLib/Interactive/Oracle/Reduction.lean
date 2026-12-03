@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Oracle.Prover
-public import ArkLib.Interactive.Oracle.Verifier
+public import ArkLib.Interactive.Security.Model
 
 /-!
 # Oracle reductions
@@ -53,9 +53,9 @@ structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (s : OracleProto
     (StmtIn : Type) (inputs : OracleBundle) (WitIn : StmtIn × inputs.Data → Type)
     (StmtOut : Path s → Type) (outputs : Path s → OracleBundle)
     (Out : Transcript oracleSig s → Type) where
-  /-- The honest prover on an input statement, the input oracle data and a witness. -/
+  /-- The honest prover reads the input oracle data and has private coins. -/
   prover : (stmt : StmtIn) → (data : inputs.Data) → WitIn (stmt, data) →
-    OracleProver ambient s Out
+    OracleProver (unifSpec + ambient) s Out
   /-- The oracle verifier. -/
   verifier : OracleVerifier ambient s StmtIn StmtOut inputs outputs
 
@@ -75,9 +75,9 @@ def OracleReduction.runOutcome {ι : Type} {ambient : OracleSpec ι} {s : Oracle
     {Out : Transcript oracleSig s → Type}
     (R : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out)
     (stmt : StmtIn) (data : inputs.Data) (wit : WitIn (stmt, data)) :
-    OracleComp (ambient + challengeSpec oracleSig s)
+    OracleComp (unifSpec + (ambient + challengeSpec oracleSig s))
       (Outcome oracleSig s Out (OracleVerifier.Output StmtOut outputs)) :=
-  R.verifier.run stmt data (R.prover stmt data wit)
+  R.verifier.runWithCoins stmt data (R.prover stmt data wit)
 
 /-- `OracleReduction.runOutcome` with rejection as failure of `OptionT`: an accepted run returns
 the transcript, the prover's output, the output statement and the output oracle data. This is
@@ -88,7 +88,7 @@ def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {s : OracleProtoco
     {Out : Transcript oracleSig s → Type}
     (R : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out)
     (stmt : StmtIn) (data : inputs.Data) (wit : WitIn (stmt, data)) :
-    OptionT (OracleComp (ambient + challengeSpec oracleSig s))
+    OptionT (OracleComp (unifSpec + (ambient + challengeSpec oracleSig s)))
       ((tr : Transcript oracleSig s) × Out tr × OracleVerifier.Output StmtOut outputs tr.path) :=
   OptionT.mk do
     let ⟨tr, out, verdict⟩ ← R.runOutcome stmt data wit
@@ -107,9 +107,9 @@ structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (s : OracleProto
     (StmtIn : Type) (inputs : OracleBundle) (WitIn : StmtIn × inputs.Data → Type)
     (StmtOut : Path s → Type) (outputs : Path s → OracleBundle)
     (Out : OracleTranscript s → Type) where
-  /-- The honest prover on an input statement, the input oracle data and a witness. -/
+  /-- The honest prover reads the input oracle data and has private coins. -/
   prover : (stmt : StmtIn) → (data : inputs.Data) → WitIn (stmt, data) →
-    OracleProver ambient s Out
+    OracleProver (unifSpec + ambient) s Out
   /-- The oracle verifier. -/
   verifier : OracleVerifier ambient s StmtIn StmtOut inputs outputs
 
@@ -124,7 +124,8 @@ library's full transcripts through `OracleTranscript.ofTranscript`. -/
 def toOracleReduction (R : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out) :
     Interactive.OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs
       (fun tr => Out (OracleTranscript.ofTranscript tr)) where
-  prover stmt data wit := cast (oracleProver_eq ambient s Out) (R.prover stmt data wit)
+  prover stmt data wit :=
+    cast (oracleProver_eq (unifSpec + ambient) s Out) (R.prover stmt data wit)
   verifier := R.verifier.toOracleVerifier
 
 /-- The readable form of a library oracle reduction. -/
@@ -132,7 +133,8 @@ def ofOracleReduction
     (R : Interactive.OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs
       (fun tr => Out (OracleTranscript.ofTranscript tr))) :
     OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out where
-  prover stmt data wit := cast (oracleProver_eq ambient s Out).symm (R.prover stmt data wit)
+  prover stmt data wit :=
+    cast (oracleProver_eq (unifSpec + ambient) s Out).symm (R.prover stmt data wit)
   verifier := OracleVerifier.ofOracleVerifier R.verifier
 
 /-- The readable oracle reductions are the library's oracle reductions. -/
