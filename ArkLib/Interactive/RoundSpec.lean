@@ -22,20 +22,19 @@ namespace Interactive
 
 open PFunctor FreeM Interaction.TwoParty.Lens
 
-/-- A plain protocol with `n` message–challenge pairs and an optional final prover response.
-The oracle analogue, `Interactive.StateRestoration.Round`, also specifies how
-to query an oracle message and how to sample the challenge. -/
+/-- A fixed-round plain protocol with `n` message–challenge pairs and an optional final prover
+response. The message and challenge types depend only on the round index. -/
 structure RoundSpec (n : ℕ) where
-  /-- The prover's message in round `i`. -/
+  /-- The type of the prover's message in round `i`. -/
   Message : Fin n → Type
-  /-- The verifier's challenge in round `i`. -/
+  /-- The type of the verifier's challenge in round `i`. -/
   Challenge : Fin n → Type
   /-- The final response type. With `none`, the protocol ends immediately after its rounds. -/
   finalMessage : Option Type := none
 
 namespace RoundSpec
 
-/-- The rounds after the first message and challenge. -/
+/-- Drop the first message–challenge pair and keep the same optional final response. -/
 def tail {n : ℕ} (rounds : RoundSpec (n + 1)) : RoundSpec n where
   Message i := rounds.Message i.succ
   Challenge i := rounds.Challenge i.succ
@@ -46,16 +45,18 @@ def endpointProtocol : Option Type → Protocol
   | none => .done
   | some X => .message X fun _ => .done
 
-/-- The final response, with `Unit` representing the empty tuple at an absent endpoint. -/
+/-- The final response type, with `Unit` when the protocol has no final response. -/
 abbrev FinalResponse {n : ℕ} (r : RoundSpec n) := r.finalMessage.getD Unit
 
-/-- Play the rounds in order, starting with the prover's first message. -/
+/-- Build a protocol with a prover message followed by a verifier challenge in each round,
+then append the final prover move if the round specification includes one. -/
 def protocol : {n : ℕ} → RoundSpec n → Protocol
   | 0, r => endpointProtocol r.finalMessage
   | _ + 1, rounds => .message (rounds.Message 0) fun _ =>
       .challenge (rounds.Challenge 0) rounds.tail.protocol
 
-/-- Split a nonempty shape path at its first message. -/
+/-- A shape path through at least one round is equivalent to the first prover message paired with
+a shape path through the remaining protocol. -/
 def pathStep {n : ℕ} (r : RoundSpec (n + 1)) :
     Path r.protocol ≃ r.Message 0 × Path r.tail.protocol where
   toFun p := (p.1, p.2.2)
@@ -63,7 +64,8 @@ def pathStep {n : ℕ} (r : RoundSpec (n + 1)) :
   left_inv := by rintro ⟨_, ⟨⟨⟩, _⟩⟩; rfl
   right_inv _ := rfl
 
-/-- At the endpoint, the shape path records the optional final response. -/
+/-- The endpoint shape path is equivalent to the final response if present, and to `Unit`
+otherwise. -/
 def endpointPathEquiv : (f : Option Type) → Path (endpointProtocol f) ≃ f.getD Unit
   | none => Equiv.refl _
   | some _ => ⟨fun p => p.1, fun x => ⟨x, ()⟩, fun _ => rfl, fun _ => rfl⟩
@@ -87,7 +89,8 @@ def pathEquiv : {n : ℕ} → (r : RoundSpec n) →
   | _ + 1, r => (pathStep r).trans <|
       (Equiv.prodCongr (.refl _) r.tail.pathEquiv).trans (consTupleEquiv r.Message _)
 
-/-- Split a nonempty transcript after its first challenge. -/
+/-- A transcript through at least one round is equivalent to its first message–challenge pair
+together with a transcript of the remaining protocol. -/
 def transcriptStep {n : ℕ} (r : RoundSpec (n + 1)) :
     Transcript plainSig r.protocol ≃
       (r.Message 0 × r.Challenge 0) × Transcript plainSig r.tail.protocol where
@@ -96,7 +99,8 @@ def transcriptStep {n : ℕ} (r : RoundSpec (n + 1)) :
   left_inv _ := rfl
   right_inv _ := rfl
 
-/-- At the endpoint, the transcript records the optional final response. -/
+/-- The endpoint transcript is equivalent to the final response if present, and to `Unit`
+otherwise. -/
 def endpointTranscriptEquiv : (f : Option Type) →
     Transcript plainSig (endpointProtocol f) ≃ f.getD Unit
   | none => Equiv.refl _

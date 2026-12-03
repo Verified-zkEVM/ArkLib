@@ -19,8 +19,9 @@ the optional final prover message and defines the same plain protocol as the leg
 
 namespace Interactive.Legacy
 
-/-- Pair the legacy payload types at steps `2 * i` and `2 * i + 1` into round `i`.
-When `hasFinal` is true, step `2 * n` supplies the final message type. -/
+/-- Use the legacy payload types at steps `2 * i` and `2 * i + 1` as the message and challenge
+types of round `i`, respectively. When `hasFinal` is true, step `2 * n` supplies the final prover
+message type. -/
 def toRoundSpec (n : ℕ) (hasFinal : Bool) (pSpec : ProtocolSpec (2 * n + hasFinal.toNat)) :
     RoundSpec n where
   Message i := pSpec.«Type» ⟨2 * i, by have := i.isLt; omega⟩
@@ -98,7 +99,9 @@ theorem protocol_toRoundSpec (n : ℕ) (hasFinal : Bool)
     protocol pSpec = (toRoundSpec n hasFinal pSpec).protocol :=
   suffix_eq_roundSpecFrom pSpec hMessage hChallenge hFinal 0 n (Nat.zero_add n)
 
-/-- The same protocol equality holds below the salt used by the legacy challenge-key equivalence. -/
+/-- If the legacy steps alternate prover messages and verifier challenges and any final step is
+a prover message, the salted embedding is a prover move of type `Salt` followed by the
+round-list protocol. -/
 theorem saltedProtocol_toRoundSpec (Salt : Type) (n : ℕ) (hasFinal : Bool)
     (pSpec : ProtocolSpec (2 * n + hasFinal.toNat))
     (hMessage : ∀ i : Fin n, pSpec.dir ⟨2 * i, by have := i.isLt; omega⟩ = .P_to_V)
