@@ -21,7 +21,7 @@ def replayChallenge : ChallengeNode plainRoles (saltedProtocol Unit replaySpec) 
   ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
 
 /-- Return `true` exactly when the prover copies the challenge. -/
-def replayVerifier {S : Type} : IP.Verifier S replaySpec :=
+def replayVerifier {StmtIn : Type} : IP.Verifier StmtIn replaySpec :=
   ⟨fun _ tr => pure (decide (Eq (α := Bool) (tr 0) (tr 1)))⟩
 
 private abbrev LegacySpec := srVerifierMessageOracle (Unit × Unit) replaySpec
@@ -201,12 +201,12 @@ private theorem legacyBoundOne : _root_.Verifier.StateRestoration.soundnessQuery
   exact prEvent_le_one _
 
 /-- A zero-move prover succeeds with probability at most one half. -/
-example : (embedSaltedVerifier Unit (replayVerifier (S := Unit))).srSoundness srEmptyWorld
+example : (embedSaltedVerifier Unit (replayVerifier (StmtIn := Unit))).srSoundness srEmptyWorld
     (srCounts Unit Unit replaySpec) (legacyLang ∅) ((legacyLang {true}).const _) 0 (1 / 2) :=
   srSoundness_of_legacy init init_uniform replayVerifier ∅ {true} 0 (1 / 2) legacyBoundZero
 
 /-- The one-move bound is one. -/
-example : (embedSaltedVerifier Unit (replayVerifier (S := Unit))).srSoundness srEmptyWorld
+example : (embedSaltedVerifier Unit (replayVerifier (StmtIn := Unit))).srSoundness srEmptyWorld
     (srCounts Unit Unit replaySpec) (legacyLang ∅) ((legacyLang {true}).const _) 1 1 :=
   srSoundness_of_legacy init init_uniform replayVerifier ∅ {true} 1 1 legacyBoundOne
 

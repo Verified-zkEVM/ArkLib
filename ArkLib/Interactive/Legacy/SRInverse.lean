@@ -22,35 +22,37 @@ namespace Interactive.Legacy
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
 
-variable {n : ℕ} {α : Type} {S Salt : Type} {pSpec : ProtocolSpec n}
+variable {n : ℕ} {α : Type} {StmtIn Salt : Type} {pSpec : ProtocolSpec n}
 
-local notation "K" => keyedChallengeSpec S (saltedProtocol Salt pSpec)
-local notation "L" => srVerifierMessageOracle (S × Salt) pSpec
+local notation "K" => keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)
+local notation "L" => srVerifierMessageOracle (StmtIn × Salt) pSpec
 
 /-- The legacy challenge answer is the answer at the associated salted challenge node. -/
-def srInverseAnswer (q : (L).Domain) : (K).Range ((srKeyEquiv S Salt pSpec).symm q) ≃ (L).Range q :=
-  let key := srKeyEquiv S Salt pSpec
-  (srAnswerEquiv S Salt pSpec (key.symm q)).trans
+def srInverseAnswer (q : (L).Domain) : (K).Range ((srKeyEquiv StmtIn Salt pSpec).symm q) ≃
+    (L).Range q :=
+  let key := srKeyEquiv StmtIn Salt pSpec
+  (srAnswerEquiv StmtIn Salt pSpec (key.symm q)).trans
     (Equiv.cast (congrArg (L).Range (key.apply_symm_apply q)))
 
 /-- Answer each legacy move with one query at the corresponding salted challenge node. -/
-def srNativeRoute (S Salt : Type) (pSpec : ProtocolSpec n) :
-    QueryImpl (unifSpec + (emptySpec.{0, 0} + srVerifierMessageOracle (S × Salt) pSpec))
+def srNativeRoute (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
+    QueryImpl (unifSpec + (emptySpec.{0, 0} + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       (OracleComp (unifSpec +
-        (emptySpec.{0, 0} + keyedChallengeSpec S (saltedProtocol Salt pSpec)))) := by
-  let target := unifSpec + ([]ₒ + keyedChallengeSpec S (saltedProtocol Salt pSpec))
+        (emptySpec.{0, 0} + keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)))) := by
+  let target := unifSpec + ([]ₒ + keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec))
   exact ⟨fun
     | .inl q => liftM (target.query (.inl q))
     | .inr (.inl q) => nomatch q
     | .inr (.inr q) => srInverseAnswer q <$>
-        liftM (target.query (.inr (.inr ((srKeyEquiv S Salt pSpec).symm q))))⟩
+        liftM (target.query (.inr (.inr ((srKeyEquiv StmtIn Salt pSpec).symm q))))⟩
 
 /-- The native route preserves the legacy bound on the number of moves. -/
 theorem srNativeRoute_queryBound
     (p : OracleComp (unifSpec + ([]ₒ + L)) α) {Q : ℕ}
     (hp : p.IsQueryBoundP (publicQuerySelector
       (Verifier.StateRestoration.isSrChallengeMove (Salt := Salt) (oSpec := []ₒ))) Q) :
-    (simulateQ (srNativeRoute S Salt pSpec) p).IsQueryBoundP (srCounts S Salt pSpec) Q := by
+    (simulateQ (srNativeRoute StmtIn Salt pSpec) p).IsQueryBoundP (srCounts StmtIn Salt pSpec)
+      Q := by
   apply hp.simulateQ_of_step
   · rintro (q | q | q) h
     · exact h.elim
@@ -66,29 +68,30 @@ theorem srNativeRoute_queryBound
     · exact (h True.intro).elim
 
 private theorem srRoute_roundTrip_at (q : (K).Domain) (r : (L).Domain)
-    (h : srKeyEquiv S Salt pSpec q = r) :
-    (fun x : (L).Range (srKeyEquiv S Salt pSpec q) => cast (congrArg (L).Range h)
-      (srAnswerEquiv S Salt pSpec q ((srAnswerEquiv S Salt pSpec q).symm x))) <$>
-      (liftM ((unifSpec + ([]ₒ + L)).query (.inr (.inr (srKeyEquiv S Salt pSpec q)))) :
+    (h : srKeyEquiv StmtIn Salt pSpec q = r) :
+    (fun x : (L).Range (srKeyEquiv StmtIn Salt pSpec q) => cast (congrArg (L).Range h)
+      (srAnswerEquiv StmtIn Salt pSpec q ((srAnswerEquiv StmtIn Salt pSpec q).symm x))) <$>
+      (liftM ((unifSpec + ([]ₒ + L)).query (.inr (.inr (srKeyEquiv StmtIn Salt pSpec q)))) :
         OracleComp (unifSpec + (emptySpec.{0, 0} + L)) _) =
       liftM ((unifSpec + ([]ₒ + L)).query (.inr (.inr r))) := by
   subst r
-  have same (x : (L).Range (srKeyEquiv S Salt pSpec q)) :
-      srAnswerEquiv S Salt pSpec q ((srAnswerEquiv S Salt pSpec q).symm x) = x :=
-    (srAnswerEquiv S Salt pSpec q).apply_symm_apply x
+  have same (x : (L).Range (srKeyEquiv StmtIn Salt pSpec q)) :
+      srAnswerEquiv StmtIn Salt pSpec q ((srAnswerEquiv StmtIn Salt pSpec q).symm x) = x :=
+    (srAnswerEquiv StmtIn Salt pSpec q).apply_symm_apply x
   simp only [cast_eq, same, id_map']
 
 /-- Translating a legacy program to the salted interface and back recovers the program. -/
 theorem simulateQ_srLegacyRoute_srNativeRoute (p : OracleComp (unifSpec + ([]ₒ + L)) α) :
-    simulateQ (srLegacyRoute S Salt pSpec) (simulateQ (srNativeRoute S Salt pSpec) p) = p := by
+    simulateQ (srLegacyRoute StmtIn Salt pSpec) (simulateQ (srNativeRoute StmtIn Salt pSpec) p)
+      = p := by
   rw [QueryImpl.simulateQ_simulateQ_eq_of_apply (impl := QueryImpl.id' _), simulateQ_id']
   rintro (q | q | q)
-  · exact simulateQ_spec_query (srLegacyRoute S Salt pSpec) (.inl q)
+  · exact simulateQ_spec_query (srLegacyRoute StmtIn Salt pSpec) (.inl q)
   · exact q.elim
   · simp only [srNativeRoute, srLegacyRoute, QueryImpl.mk_apply, simulateQ_map,
       simulateQ_spec_query, Functor.map_map]
-    exact srRoute_roundTrip_at ((srKeyEquiv S Salt pSpec).symm q) q
-      ((srKeyEquiv S Salt pSpec).apply_symm_apply q)
+    exact srRoute_roundTrip_at ((srKeyEquiv StmtIn Salt pSpec).symm q) q
+      ((srKeyEquiv StmtIn Salt pSpec).apply_symm_apply q)
 
 private def srReadBranch (pSpec : ProtocolSpec n) (j : Fin n) (messages : pSpec.Messages) :
     PlainPoly.B (plainRound pSpec j) :=
@@ -134,16 +137,16 @@ theorem srPathMessages_messagesPath (messages : pSpec.Messages) :
   exact srPathMessagesFrom_messagesPathFrom messages 0 n (Nat.zero_add n)
 
 /-- Simulate a legacy prover on the salted tree and return its salt and message path. -/
-def raiseSRProver (P : IP.SRProver S pSpec (Salt := Salt)) :
-    SRProver []ₒ S (saltedProtocol Salt pSpec) (fun _ _ => Unit) :=
+def raiseSRProver (P : IP.SRProver StmtIn pSpec (Salt := Salt)) :
+    SRProver []ₒ StmtIn (saltedProtocol Salt pSpec) (fun _ _ => Unit) :=
   (fun ⟨⟨stmt, salt⟩, messages⟩ => ⟨stmt, ⟨salt, srMessagesPath pSpec messages⟩, ()⟩) <$>
-    simulateQ (srNativeRoute S Salt pSpec) P
+    simulateQ (srNativeRoute StmtIn Salt pSpec) P
 
 /-- Raising a legacy prover with budget `Q` gives a native prover with the same budget. -/
-theorem raiseSRProver_bound (P : IP.SRProver S pSpec (Salt := Salt)) {Q : ℕ}
+theorem raiseSRProver_bound (P : IP.SRProver StmtIn pSpec (Salt := Salt)) {Q : ℕ}
     (h : P.IsQueryBoundP (publicQuerySelector
       (Verifier.StateRestoration.isSrChallengeMove (Salt := Salt) (oSpec := []ₒ))) Q) :
-    (raiseSRProver P).IsQueryBoundP (srCounts S Salt pSpec) Q := by
+    (raiseSRProver P).IsQueryBoundP (srCounts StmtIn Salt pSpec) Q := by
   rw [raiseSRProver, isQueryBoundP_map_iff]
   exact srNativeRoute_queryBound P h
 

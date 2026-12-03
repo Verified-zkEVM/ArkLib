@@ -49,11 +49,11 @@ def srPathMessages (pSpec : ProtocolSpec n) (path : Path (protocol pSpec)) :
 /-- If every challenge draw is pure, completion is the pure computation of the view built
 from those challenge answers and the prover messages in the path. -/
 theorem completeWith_pure {M : Type → Type} [Monad M] [LawfulMonad M]
-    (s : Protocol) (path : Path s)
-    (draw : (c : ChallengeNode plainRoles s) → challengeSpec plainRoles s c) :
-    completeWith (m := M) s path (fun q => pure (draw q)) =
-      pure (completeWith (m := Id) s path draw) := by
-  induction s using FreeM.rec with
+    (protocol : Protocol) (path : Path protocol)
+    (draw : (c : ChallengeNode plainRoles protocol) → challengeSpec plainRoles protocol c) :
+    completeWith (m := M) protocol path (fun q => pure (draw q)) =
+      pure (completeWith (m := Id) protocol path draw) := by
+  induction protocol using FreeM.rec with
   | pure _ =>
     cases path
     rfl
@@ -150,15 +150,15 @@ private theorem srPrefixStep_eq_branchMessage (j : Fin n)
     dsimp only [srPrefixStep]
     erw [Fin.lastCases_castSucc]
 
-private def drawSRTableFrom {S Salt : Type}
-    (table : QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id) (x : S × Salt)
+private def drawSRTableFrom {StmtIn Salt : Type}
+    (table : QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) (x : StmtIn × Salt)
     (k m : ℕ) (h : k + m = n) (pre : pSpec.MessagesUpTo ⟨k, by omega⟩)
     (c : ChallengeNode plainRoles (suffix pSpec k m h)) :
     challengeSpec plainRoles (suffix pSpec k m h) c :=
   (challengeMove k m h c).symm (table (toLegacyKeyFrom x k m h pre c))
 
-private theorem decodePlainFrom_completeTable {S Salt : Type}
-    (table : QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id) (x : S × Salt) :
+private theorem decodePlainFrom_completeTable {StmtIn Salt : Type}
+    (table : QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) (x : StmtIn × Salt) :
     (k m : ℕ) → (h : k + m = n) → (pre : pSpec.MessagesUpTo ⟨k, by omega⟩) →
     (path : Path (suffix pSpec k m h)) →
     decodePlainFrom pSpec k m h (pre.transcriptOfTable x table)
@@ -199,12 +199,12 @@ private theorem decodePlainFrom_completeTable {S Salt : Type}
 
 /-- Completion followed by legacy decoding returns the transcript of the selected messages
 under the same table. -/
-theorem decode_completeWith_srTable {S Salt : Type} {M : Type → Type} [Monad M] [LawfulMonad M]
-    (table : QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id) (stmt : S)
+theorem decode_completeWith_srTable {StmtIn Salt : Type} {M : Type → Type} [Monad M] [LawfulMonad M]
+    (table : QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) (stmt : StmtIn)
     (path : Path (saltedProtocol Salt pSpec)) :
     (fun view => decode pSpec view.val.2) <$>
       completeWith (m := M) (saltedProtocol Salt pSpec) path (fun c =>
-        pure ((srAnswerEquiv S Salt pSpec (stmt, c)).symm (table (srKeyEquiv S Salt pSpec
+        pure ((srAnswerEquiv StmtIn Salt pSpec (stmt, c)).symm (table (srKeyEquiv StmtIn Salt pSpec
           (stmt, c))))) = pure ((srPathMessages pSpec path.2).transcriptOfTable (stmt, path.1)
             table) := by
   obtain ⟨salt, path⟩ := path

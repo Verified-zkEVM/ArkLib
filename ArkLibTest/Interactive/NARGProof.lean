@@ -84,21 +84,21 @@ private theorem mass_empty {A : Type} [MeasurableSpace A] (μ : Measure A) : μ 
   measure_empty
 
 example (Q : ℕ) : NARG.Verifier.soundness verifier world counts input (.const gap Unit) Q 0 := by
-  intro Out adv
+  intro ProverOut adv
   let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Unit)) := ⊤
   have empty : ∀ t, ¬ gap.language t := fun _ ⟨_, h⟩ => h
   simp only [PromiseRelation.const, empty, and_false, exists_false, Set.ofPred_false,
     nonpos_iff_eq_zero]
-  exact mass_empty (A := Unit × Outcome plainRoles (Protocol.narg Unit) Out (fun _ => Unit)) _
+  exact mass_empty (A := Unit × Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Unit)) _
 
 example (Q : ℕ) : NARG.Verifier.soundness verifier world counts gap
     (NARG.Verifier.proofOutput Unit) Q 0 := by
-  intro Out adv
+  intro ProverOut adv
   let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Unit)) := ⊤
   simp only [gap, false_and, Set.ofPred_false, nonpos_iff_eq_zero]
-  exact mass_empty (A := Unit × Outcome plainRoles (Protocol.narg Unit) Out (fun _ => Unit)) _
+  exact mass_empty (A := Unit × Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Unit)) _
 
 /-- Without compatible promises, two reductions of error zero can take an admissible false
 input to a true output with probability one. -/

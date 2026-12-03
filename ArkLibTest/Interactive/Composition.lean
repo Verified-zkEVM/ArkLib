@@ -66,10 +66,10 @@ def virtualSuffix : OracleVerifier emptySpec0 emptyTree Nat (fun _ => Unit) func
   outputMap _ _ _ := doubled.comp (OracleMap.fst _ _)
 
 def compatible : OracleVerifier.OutputCompatibility queryDecision (fun _ => virtualSuffix) where
-  outputMap stmt p v :=
-    (virtualSuffix.outputMap 0 (Path.split tree (fun _ => emptyTree) p).2
-      (View.split tree (fun _ => emptyTree) p v).2).comp
-      (OracleVerifier.suffixRoute queryDecision stmt p v)
+  outputMap stmt path v :=
+    (virtualSuffix.outputMap 0 (Path.split tree (fun _ => emptyTree) path).2
+      (View.split tree (fun _ => emptyTree) path v).2).comp
+      (OracleVerifier.suffixRoute queryDecision stmt path v)
   agrees _ _ _ _ _ _ := rfl
 
 def combined := queryDecision.append (fun _ => virtualSuffix) compatible
@@ -102,54 +102,54 @@ abbrev twoStages : OracleProtocol := tree.append (fun _ => tree)
 
 /-- The prefix output is either its own message or a virtual oracle computed from it. -/
 abbrev PrefixOutput :=
-  (p : Path tree) → OracleMap (pathBundle emptyFamily tree p) functions
+  (path : Path tree) → OracleMap (pathBundle emptyFamily tree path) functions
 
-def embeddedOutput : PrefixOutput := fun p =>
+def embeddedOutput : PrefixOutput := fun path =>
   { f := fun x _ => x.2.1
-    impl := ⟨fun q => liftM ((pathBundle emptyFamily tree p).spec.query (.inr (.inl q.2)))⟩
+    impl := ⟨fun q => liftM ((pathBundle emptyFamily tree path).spec.query (.inr (.inl q.2)))⟩
     law := fun _ _ => rfl }
 
-def virtualOutput : PrefixOutput := fun p => doubled.comp (embeddedOutput p)
+def virtualOutput : PrefixOutput := fun path => doubled.comp (embeddedOutput path)
 
 /-- The prefix records label 10, then evaluates its message at 3. -/
 def routedPrefix (out : PrefixOutput) :
     OracleVerifier labels tree Unit (fun _ => Nat) emptyFamily (fun _ => functions) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
       let _ ← liftM ((labels + (pathBundle emptyFamily tree ⟨⟨⟩, ⟨⟩⟩).spec).query
         (.inl 10))
-      let n : Nat ← pathLift labels emptyFamily (s := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (3 : Nat))
+      let n : Nat ← pathLift labels emptyFamily (protocol := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (3 : Nat))
       pure n
-  outputMap _ p _ := out p
+  outputMap _ path _ := out path
 
 /-- The suffix records 20, evaluates its input oracle and its own message at 1, then records 30. -/
 def routedSuffix :
     OracleVerifier labels tree Nat (fun _ => Nat × Nat × Nat) functions (fun _ => functions) where
-  decide mid p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  decide mid path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
       let _ ← liftM ((labels + (pathBundle functions tree ⟨⟨⟩, ⟨⟩⟩).spec).query
         (.inl 20))
       let input : Nat ← liftM
         ((labels + (pathBundle functions tree ⟨⟨⟩, ⟨⟩⟩).spec).query
           (.inr (.inl ⟨⟨⟩, (1 : Nat)⟩)))
-      let message : Nat ← pathLift labels functions (s := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (1 : Nat))
+      let message : Nat ← pathLift labels functions (protocol := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (1 : Nat))
       let _ ← liftM ((labels + (pathBundle functions tree ⟨⟨⟩, ⟨⟩⟩).spec).query
         (.inl 30))
       pure (mid, input, message)
-  outputMap _ p _ :=
+  outputMap _ path _ :=
     { f := fun x _ => x.2.1
-      impl := ⟨fun q => liftM ((pathBundle functions tree p).spec.query (.inr (.inl q.2)))⟩
+      impl := ⟨fun q => liftM ((pathBundle functions tree path).spec.query (.inr (.inl q.2)))⟩
       law := fun _ _ => rfl }
 
 /-- The suffix output map ignores the intermediate statement. -/
 def routedCompatible (out : PrefixOutput) :
     OracleVerifier.OutputCompatibility (routedPrefix out) (fun _ => routedSuffix) where
-  outputMap stmt p v :=
-    (routedSuffix.outputMap 0 (Path.split tree (fun _ => tree) p).2
-      (View.split tree (fun _ => tree) p v).2).comp
-      (OracleVerifier.suffixRoute (routedPrefix out) stmt p v)
+  outputMap stmt path v :=
+    (routedSuffix.outputMap 0 (Path.split tree (fun _ => tree) path).2
+      (View.split tree (fun _ => tree) path v).2).comp
+      (OracleVerifier.suffixRoute (routedPrefix out) stmt path v)
   agrees _ _ _ _ _ _ := rfl
 
 def routed (out : PrefixOutput) :=
@@ -239,45 +239,51 @@ run_cmd do
 example : ¬ Nonempty
     (OracleVerifier.OutputCompatibility ambientPrefix (fun _ => constantSuffix)) := by
   rintro ⟨c⟩
-  let p : Path (emptyTree.append (fun _ => emptyTree)) := ⟨⟩
-  let v : View (emptyTree.append (fun _ => emptyTree)) p := ⟨⟨⟩, rfl⟩
+  let path : Path (emptyTree.append (fun _ => emptyTree)) := ⟨⟩
+  let v : View (emptyTree.append (fun _ => emptyTree)) path := ⟨⟨⟩, rfl⟩
   have reach : ∀ bit, some bit ∈ support (ambientPrefix.decideWith ()
-      (Path.split emptyTree (fun _ => emptyTree) p).1
-      (View.split emptyTree (fun _ => emptyTree) p v).1
-      ((OracleVerifier.prefixRoute (inputs := emptyFamily) p).f emptyData)) := by
+      (Path.split emptyTree (fun _ => emptyTree) path).1
+      (View.split emptyTree (fun _ => emptyTree) path v).1
+      ((OracleVerifier.prefixRoute (inputOracles := emptyFamily) path).f emptyData)) := by
     intro bit
     change some bit ∈ support (simulateQ _
       ((liftM (((Unit →ₒ Bool) + emptyBundle.spec).query (.inl ())) :
         OptionT (OracleComp ((Unit →ₒ Bool) + emptyBundle.spec)) Bool).run))
     simp
-  have h₀ := congrFun (congrFun (c.agrees () p v emptyData false (reach false)) PUnit.unit) 0
-  have h₁ := congrFun (congrFun (c.agrees () p v emptyData true (reach true)) PUnit.unit) 0
-  change (c.outputMap () p v).f emptyData PUnit.unit 0 = 0 at h₀
-  change (c.outputMap () p v).f emptyData PUnit.unit 0 = 1 at h₁
+  have h₀ := congrFun (congrFun (c.agrees () path v emptyData false (reach false)) PUnit.unit) 0
+  have h₁ := congrFun (congrFun (c.agrees () path v emptyData true (reach true)) PUnit.unit) 0
+  change (c.outputMap () path v).f emptyData PUnit.unit 0 = 0 at h₀
+  change (c.outputMap () path v).f emptyData PUnit.unit 0 = 1 at h₁
   exact Nat.zero_ne_one (h₀.symm.trans h₁)
 
 /-- Draw splitting recovers prefix draws without any monad structure, at unequal universes. -/
-example {P : PFunctor.{1, 0}} (l : PFunctor.Lens P rolePoly) {m : Type → Type 1}
-    (s₁ : FreeM P PUnit) (s₂ : Path s₁ → FreeM P PUnit)
-    (draw₁ : (c : ChallengeNode l s₁) → m (challengeSpec l s₁ c))
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode l (s₂ p)) → m (challengeSpec l (s₂ p) c)) :
-    prefixDraw l s₁ s₂ (combineDraw l s₁ s₂ draw₁ draw₂) = draw₁ :=
-  prefixDraw_combineDraw l s₁ s₂ draw₁ draw₂
+example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {m : Type → Type 1}
+    (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit)
+    (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
+    (draw₂ : (path' : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path')) → m
+      (challengeSpec roles (protocol₂ path') c)) :
+    prefixDraw roles protocol₁ protocol₂ (combineDraw roles protocol₁ protocol₂ draw₁ draw₂)
+      = draw₁ :=
+  prefixDraw_combineDraw roles protocol₁ protocol₂ draw₁ draw₂
 
 /-- Draw splitting recovers each path-dependent suffix at unequal universes. -/
-example {P : PFunctor.{1, 0}} (l : PFunctor.Lens P rolePoly) {m : Type → Type 1}
-    (s₁ : FreeM P PUnit) (s₂ : Path s₁ → FreeM P PUnit)
-    (draw₁ : (c : ChallengeNode l s₁) → m (challengeSpec l s₁ c))
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode l (s₂ p)) → m (challengeSpec l (s₂ p) c)) :
-    suffixDraw l s₁ s₂ (combineDraw l s₁ s₂ draw₁ draw₂) = draw₂ :=
-  suffixDraw_combineDraw l s₁ s₂ draw₁ draw₂
+example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {m : Type → Type 1}
+    (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit)
+    (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
+    (draw₂ : (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) → m
+      (challengeSpec roles (protocol₂ path) c)) :
+    suffixDraw roles protocol₁ protocol₂ (combineDraw roles protocol₁ protocol₂ draw₁ draw₂)
+      = draw₂ :=
+  suffixDraw_combineDraw roles protocol₁ protocol₂ draw₁ draw₂
 
 /-- Combining split draws recovers the original family at unequal universes. -/
-example {P : PFunctor.{1, 0}} (l : PFunctor.Lens P rolePoly) {m : Type → Type 1}
-    (s₁ : FreeM P PUnit) (s₂ : Path s₁ → FreeM P PUnit)
-    (draw : (c : ChallengeNode l (s₁.append s₂)) → m (challengeSpec l (s₁.append s₂) c)) :
-    combineDraw l s₁ s₂ (prefixDraw l s₁ s₂ draw) (suffixDraw l s₁ s₂ draw) = draw :=
-  combineDraw_prefixDraw_suffixDraw l s₁ s₂ draw
+example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {m : Type → Type 1}
+    (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit)
+    (draw : (c : ChallengeNode roles (protocol₁.append protocol₂)) → m (challengeSpec roles
+      (protocol₁.append protocol₂) c)) :
+    combineDraw roles protocol₁ protocol₂ (prefixDraw roles protocol₁ protocol₂ draw)
+      (suffixDraw roles protocol₁ protocol₂ draw) = draw :=
+  combineDraw_prefixDraw_suffixDraw roles protocol₁ protocol₂ draw
 
 end Interactive.CompositionTests
 

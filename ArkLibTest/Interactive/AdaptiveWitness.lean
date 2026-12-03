@@ -18,10 +18,10 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle Orac
 
 local notation "empty" => ([]ₒ : OracleSpec PEmpty)
 local notation "zero" => Protocol.done
-local notation "Obs" => Outcome plainRoles zero (fun _ => Bool) (fun _ => Unit)
+local notation "RunOutcome" => Outcome plainRoles zero (fun _ => Bool) (fun _ => Unit)
 
 local instance : MeasurableSpace Unit := ⊤
-local instance : MeasurableSpace Obs := ⊤
+local instance : MeasurableSpace RunOutcome := ⊤
 
 local instance (q : ChallengeNode plainRoles zero) : SampleableType (challengeSpec plainRoles zero
     q) :=
@@ -42,8 +42,8 @@ local instance (stmt : Unit) : MeasurableSpace (input.Witness stmt) := ⊤
 private def output : PromiseRelation.Family (Path zero) (fun _ => Unit) :=
   fun _ => { Witness := fun _ => Bool, rel := fun _ b => b = false }
 
-private def decoder : Extractor.OutputDecoder (l := plainRoles)
-    (Out := fun _ => Bool) (Wout := fun _ => Bool) output where
+private def decoder : Extractor.OutputDecoder (roles := plainRoles)
+    (ProverOut := fun _ => Bool) (WitOut := fun _ => Bool) output where
   claim _ _ := some ()
   witness obs _ _ := some obs.2.1
   convert _ _ := id
@@ -54,7 +54,7 @@ private def tagged : Σ _ : Unit, Prover plainRoles (unifSpec + empty) zero (fun
 private def extractor : Extractor.StraightLine empty zero input.Witness (fun _ => Bool) :=
   fun _ _ b _ _ => OptionT.mk (pure (if b then some () else none))
 
-private def observed : Obs := ⟨⟨⟩, false, some ()⟩
+private def observed : RunOutcome := ⟨⟨⟩, false, some ()⟩
 
 private def oracle := world.prod (.fresh (challengeSpec plainRoles zero))
 
@@ -66,7 +66,7 @@ private theorem extract_adaptive :
       (AdaptiveProver.ofProver tagged)) = pure ⟨(), observed, none⟩ :=
   rfl
 
-private def bad : Set (Σ stmt, Obs × Option (input.Witness stmt)) :=
+private def bad : Set (Σ stmt, RunOutcome × Option (input.Witness stmt)) :=
   {z | input.admissible z.1 ∧ decoder.judgement.valid z.2.1 ∧
     ∀ w ∈ z.2.2, ¬ input.rel z.1 w}
 

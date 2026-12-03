@@ -30,7 +30,7 @@ example (world : StatefulOracle unifSpec counter) (stmt : Bool)
     [MeasurableSpace (Outcome plainRoles twoChallenges (fun _ => Unit) (fun _ => Nat))] :
     𝒟[(world.prod (.cached coins)).experiment (twoVerifier.runWithCoins stmt p)] =
       𝒟[(world.prod (.fresh coins)).experiment (twoVerifier.runWithCoins stmt p)] :=
-  twoVerifier.evalDist_experiment_cached_eq_fresh (Out := fun _ => Unit) world stmt p
+  twoVerifier.evalDist_experiment_cached_eq_fresh (ProverOut := fun _ => Unit) world stmt p
     (SubSpec.identity counter)
 
 private abbrev first : ChallengeNode plainRoles twoChallenges := ⟨.inl (), rfl⟩

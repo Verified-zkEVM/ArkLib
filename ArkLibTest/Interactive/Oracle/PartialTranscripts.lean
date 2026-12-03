@@ -31,7 +31,8 @@ def sent (message : Bool) : PartialTranscriptAt oracleRoles afterSend := ⟨⟨m
 
 /-- A partial transcript of `mixed` packaged with its cursor. -/
 abbrev MixedPrefix :=
-  (t : OracleProtocol) × (sp : Cursor.Spine mixed t) × PartialTranscriptAt oracleRoles sp
+  (t : OracleProtocol) × (pathPrefix : Cursor.Spine mixed t) × PartialTranscriptAt oracleRoles
+    pathPrefix
 
 /-- The packaged partial transcript after sending `message`. -/
 def sentPrefix (message : Bool) : MixedPrefix := ⟨_, afterSend, sent message⟩
@@ -53,7 +54,7 @@ example : sentPrefix true ≠ sentPrefix false := by
 -- oracle messages answer.
 /-- Every completed path of `mixed` has the sent oracle, the first component of the path's oracle
 message data. -/
-def sentMessage : (p : Path mixed) → (oracleMessageBundle mixed p).Data → Bool
+def sentMessage : (path : Path mixed) → (oracleMessageBundle mixed path).Data → Bool
   | ⟨⟨⟩, _, ⟨⟩⟩, data => data.1
 
 example (message : Bool) (choice : Fin 3) :
@@ -69,7 +70,7 @@ theorem root_not_sent_empty :
 
 /-- After the Boolean `message` is sent, the root oracle node of `mixed` is sent. -/
 theorem root_sent_after_send (message : Bool) :
-    PartialTranscript.IsSent (s := mixed) (some ⟨message, none⟩) (.inl ⟨⟩) :=
+    PartialTranscript.IsSent (protocol := mixed) (some ⟨message, none⟩) (.inl ⟨⟩) :=
   ⟨.inl ⟨⟩, rfl⟩
 
 -- Prefix 4, additional check: a decision at the root is a decision on the empty prefix of

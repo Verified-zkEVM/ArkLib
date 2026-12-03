@@ -24,7 +24,7 @@ namespace Interactive.Legacy
 
 open OracleComp OracleSpec ProtocolSpec
 
-variable {S T Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn T Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
 
 private theorem simulate_fixed {ι σ α : Type} {spec : OracleSpec ι}
     (impl : QueryImpl spec (StateT σ ProbComp)) (fixed : QueryImpl spec ProbComp) (s : σ)
@@ -37,9 +37,9 @@ private theorem simulate_fixed {ι σ α : Type} {spec : OracleSpec ι}
       simulateQ_spec_query, hs, bind_map_left, _root_.map_bind]
     exact bind_congr ih
 
-private theorem derive_fixed (messages : pSpec.Messages) (x : S × Salt)
-    (table : QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id)
-    (fixed : QueryImpl (emptySpec.{0, 0} + srVerifierMessageOracle (S × Salt) pSpec) ProbComp)
+private theorem derive_fixed (messages : pSpec.Messages) (x : StmtIn × Salt)
+    (table : QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id)
+    (fixed : QueryImpl (emptySpec.{0, 0} + srVerifierMessageOracle (StmtIn × Salt) pSpec) ProbComp)
     (hit : ∀ q, fixed (.inr q) = pure (table q)) :
     simulateQ fixed (messages.deriveTranscriptSR x) =
       pure (messages.transcriptOfTable x table) := by
@@ -51,15 +51,15 @@ private theorem derive_fixed (messages : pSpec.Messages) (x : S × Salt)
   have projected := congrArg (Functor.map Prod.fst) result
   simpa [StateT.run_monadLift, Functor.map_map, Function.comp_def] using projected
 
-private abbrev LegacySpec (S Salt : Type) (pSpec : ProtocolSpec n) :=
-  srVerifierMessageOracle (S × Salt) pSpec
+private abbrev LegacySpec (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :=
+  srVerifierMessageOracle (StmtIn × Salt) pSpec
 
-private theorem run_fixed {α : Type} (table : QueryImpl (LegacySpec S Salt pSpec) Id)
-    (p : OracleComp (unifSpec + (emptySpec.{0, 0} + LegacySpec S Salt pSpec)) α) :
+private theorem run_fixed {α : Type} (table : QueryImpl (LegacySpec StmtIn Salt pSpec) Id)
+    (p : OracleComp (unifSpec + (emptySpec.{0, 0} + LegacySpec StmtIn Salt pSpec)) α) :
     (simulateQ ((QueryImpl.id' unifSpec).addLift
-      (IP.emptyImpl (σ := QueryImpl (LegacySpec S Salt pSpec) Id) +
-      srChallengeQueryImpl' (Statement := S × Salt) (pSpec := pSpec)) :
-      QueryImpl _ (StateT (QueryImpl (LegacySpec S Salt pSpec) Id) ProbComp)) p).run
+      (IP.emptyImpl (σ := QueryImpl (LegacySpec StmtIn Salt pSpec) Id) +
+      srChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)) :
+      QueryImpl _ (StateT (QueryImpl (LegacySpec StmtIn Salt pSpec) Id) ProbComp)) p).run
       table = (·, table) <$> simulateQ (srFixedTableImpl table) p := by
   apply simulate_fixed
   rintro (q | q | q)
@@ -68,8 +68,8 @@ private theorem run_fixed {α : Type} (table : QueryImpl (LegacySpec S Salt pSpe
   · change pure (table q, table) = (·, table) <$> (pure (table q) : ProbComp _)
     rw [LawfulApplicative.map_pure]
 
-private theorem simulate_derive (table : QueryImpl (LegacySpec S Salt pSpec) Id)
-    (x : S × Salt) (messages : pSpec.Messages) :
+private theorem simulate_derive (table : QueryImpl (LegacySpec StmtIn Salt pSpec) Id)
+    (x : StmtIn × Salt) (messages : pSpec.Messages) :
     simulateQ (srFixedTableImpl table)
       (liftComp (messages.deriveTranscriptSR (oSpec := emptySpec.{0, 0}) x) _) =
       pure (messages.transcriptOfTable x table) := by
@@ -80,9 +80,9 @@ private theorem simulate_derive (table : QueryImpl (LegacySpec S Salt pSpec) Id)
 /-- The legacy soundness experiment samples a table, runs the prover with that table and
 returns the statement and verifier verdict on the transcript reconstructed from the same table. -/
 theorem srLegacySoundnessExperiment
-    (init : ProbComp (QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id))
-    (V : _root_.Verifier emptySpec.{0, 0} S T pSpec)
-    (P : Prover.StateRestoration.Soundness emptySpec.{0, 0} S pSpec (Salt := Salt)) :
+    (init : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
+    (V : _root_.Verifier emptySpec.{0, 0} StmtIn T pSpec)
+    (P : Prover.StateRestoration.Soundness emptySpec.{0, 0} StmtIn pSpec (Salt := Salt)) :
     _root_.Verifier.StateRestoration.soundnessExperiment init IP.emptyImpl V P = (do
       let table ← init
       let (x, messages) ← simulateQ (srFixedTableImpl table) P
@@ -100,8 +100,9 @@ theorem srLegacySoundnessExperiment
   simp [liftComp_pure, _root_.Verifier.run]
   rfl
 
-private theorem verify_fixed (V : IP.Verifier S pSpec)
-    (x : S × Salt) (msgs : pSpec.Messages) (table : QueryImpl (LegacySpec S Salt pSpec) Id) :
+private theorem verify_fixed (V : IP.Verifier StmtIn pSpec)
+    (x : StmtIn × Salt) (msgs : pSpec.Messages) (table : QueryImpl (LegacySpec StmtIn Salt pSpec)
+      Id) :
     simulateQ (srFixedTableImpl table)
       (_root_.Verifier.StateRestoration.reconstructAndVerifyWithLog V x msgs) =
       pure (msgs.transcriptOfTable x table,
@@ -116,9 +117,9 @@ private theorem verify_fixed (V : IP.Verifier S pSpec)
 sampled table and gives the transcript and prover's move log to the extractor. The result
 contains the input statement, optional extracted witness, verifier verdict and unit output. -/
 theorem srLegacyKnowledgeExperiment {W : Type}
-    (init : ProbComp (QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id))
-    (V : IP.Verifier S pSpec) (E : IP.SRExtractor S W pSpec (Salt := Salt))
-    (P : IP.SRProver S pSpec (Salt := Salt)) :
+    (init : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
+    (V : IP.Verifier StmtIn pSpec) (E : IP.SRExtractor StmtIn W pSpec (Salt := Salt))
+    (P : IP.SRProver StmtIn pSpec (Salt := Salt)) :
     _root_.Verifier.StateRestoration.knowledgeSoundnessExperiment init IP.emptyImpl
       E.toReduction V P.toReduction = (do
       let table ← init

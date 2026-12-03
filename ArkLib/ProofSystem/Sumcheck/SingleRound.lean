@@ -96,7 +96,7 @@ def roundProver {m : Type → Type} [Monad m] {Out : Transcript oracleRoles (rou
 /-- Projection of a round followed by a suffix erases the round's two private branches. -/
 @[simp] theorem project_append_round {s : OracleProtocol} (msg : R⦃≤ deg⦄[X]) (chal : R)
     (tail : Transcript oracleRoles s) :
-    Transcript.path (l := oracleRoles) (s := ((round R deg).append fun _ => s)) ⟨msg, ⟨chal,
+    Transcript.path (roles := oracleRoles) (s := ((round R deg).append fun _ => s)) ⟨msg, ⟨chal,
       tail⟩⟩ =
       ⟨⟨⟩, ⟨⟨⟩, tail.path⟩⟩ := rfl
 
@@ -107,7 +107,7 @@ section Run
 theorem split_round_suffix {s : OracleProtocol} (msg : R⦃≤ deg⦄[X]) (chal : R)
     (tail : Transcript oracleRoles s) :
     (Path.split (round R deg) (fun _ => s)
-      (Transcript.path (l := oracleRoles) (s := _) ⟨msg, ⟨chal, tail⟩⟩)).2 =
+      (Transcript.path (roles := oracleRoles) (s := _) ⟨msg, ⟨chal, tail⟩⟩)).2 =
         tail.path := rfl
 
 /-- The sampler of a round has a pure slot at the message node and draws at the challenge node. -/
@@ -177,8 +177,9 @@ def appendTail (tr : Transcript oracleRoles ((round R deg).append fun _ => s)) :
 /-- The first round of a run of a round followed by `s` sees the inputs and its own message. -/
 theorem prefixRoute_round (x : inputs.Data) (msg : R⦃≤ deg⦄[X]) (chal : R)
     (tail : Transcript oracleRoles s) :
-    (OracleVerifier.prefixRoute (inputs := inputs) (s₁ := round R deg) (s₂ := fun _ => s)
-        (Transcript.path (l := oracleRoles) (s := _) ⟨msg, ⟨chal, tail⟩⟩)).f
+    (OracleVerifier.prefixRoute (inputOracles := inputs) (protocol₁ := round R deg) (protocol₂ :=
+      fun _ => s)
+        (Transcript.path (roles := oracleRoles) (s := _) ⟨msg, ⟨chal, tail⟩⟩)).f
         ((x, oracleMessages ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩)) =
       (x, oracleMessages (round R deg) ⟨msg, ⟨chal, ⟨⟩⟩⟩) := by
   rfl

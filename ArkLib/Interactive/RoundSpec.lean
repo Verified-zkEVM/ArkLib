@@ -59,7 +59,7 @@ def protocol : {n : ℕ} → RoundSpec n → Protocol
 a shape path through the remaining protocol. -/
 def pathStep {n : ℕ} (r : RoundSpec (n + 1)) :
     Path r.protocol ≃ r.Message 0 × Path r.tail.protocol where
-  toFun p := (p.1, p.2.2)
+  toFun path' := (path'.1, path'.2.2)
   invFun p := ⟨p.1, (), p.2⟩
   left_inv := by rintro ⟨_, ⟨⟨⟩, _⟩⟩; rfl
   right_inv _ := rfl
@@ -68,7 +68,7 @@ def pathStep {n : ℕ} (r : RoundSpec (n + 1)) :
 otherwise. -/
 def endpointPathEquiv : (f : Option Type) → Path (endpointProtocol f) ≃ f.getD Unit
   | none => Equiv.refl _
-  | some _ => ⟨fun p => p.1, fun x => ⟨x, ()⟩, fun _ => rfl, fun _ => rfl⟩
+  | some _ => ⟨fun path => path.1, fun x => ⟨x, ()⟩, fun _ => rfl, fun _ => rfl⟩
 
 /-- Record an empty sequence of rounds beside the final response. -/
 def emptyTupleEquiv (A : Fin 0 → Type) (F : Type) : F ≃ (∀ i, A i) × F where

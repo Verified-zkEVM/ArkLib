@@ -48,8 +48,8 @@ def verifier (accept : Bool) :
     OracleVerifier ambient phased Unit (fun _ => Nat)
       noInputs
       (fun _ => noInputs) where
-  decide _ p _ := by
-    rcases p with ⟨b, c, ⟨⟩, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨b, c, ⟨⟩, ⟨⟩⟩
     exact OptionT.mk do
       for t in [2, 3] do
         let _ ← liftM (OracleSpec.query (spec :=
@@ -122,13 +122,13 @@ def closingRun (handler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))))
       (OracleComp.withQueryLog (spec := full) (Interaction.TwoParty.Lens.run pairSend
         ((pairProver [9] message hidden).simulate ⟨fun q => liftM (full.query (.inl q))⟩)
         (sampler oracleRoles pairSend (fun c => liftM (full.query (.inr c))))))
-    let p := Transcript.path tr
-    let data : (pathBundle inputs pairSend p).Data := (fun _ => old, oracleMessages pairSend tr)
-    let (verdict, log) ← (decisionVerifier mode).decideCatching handler () p
+    let path := Transcript.path tr
+    let data : (pathBundle inputs pairSend path).Data := (fun _ => old, oracleMessages pairSend tr)
+    let (verdict, log) ← (decisionVerifier mode).decideCatching handler () path
       (toView pairSend tr) data
     pure (tr, out, verdict.map (Option.map fun t =>
-      (t, ((decisionVerifier mode).outputMap () p (toView pairSend tr)).f data ())),
-      proveLog.fst, describePair p log) : StateM (List Nat) _).run []
+      (t, ((decisionVerifier mode).outputMap () path (toView pairSend tr)).f data ())),
+      proveLog.fst, describePair path log) : StateM (List Nat) _).run []
 
 /-- The closing run under `decisionHandler`, which throws on requests 17 and 23. -/
 def decisionObserved (mode old message hidden : Nat) :=

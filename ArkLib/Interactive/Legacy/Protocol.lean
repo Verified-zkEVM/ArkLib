@@ -53,13 +53,13 @@ theorem chain_succ {P : PFunctor.{1, 0}} (pos : Fin n → P.A) (k m : ℕ) (h : 
 
 section Decode
 
-variable {pSpec : ProtocolSpec n} {P : PFunctor.{1, 0}} (l : PFunctor.Lens P rolePoly0)
-  (pos : Fin n → P.A) (e : (j : Fin n) → Move l (pos j) ≃ pSpec.«Type» j)
+variable {pSpec : ProtocolSpec n} {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
+  (pos : Fin n → P.A) (e : (j : Fin n) → Move roles (pos j) ≃ pSpec.«Type» j)
 
 /-- Read a legacy transcript off a runtime path, extending the transcript `pre` of the rounds
 before `k`. -/
 def decodeFrom : (k m : ℕ) → (h : k + m = n) → ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec →
-    Transcript l (chain pos k m h) → FullTranscript pSpec
+    Transcript roles (chain pos k m h) → FullTranscript pSpec
   | k, 0, h, pre, _ => fun i => pre ⟨i.val, show i.val < k by omega⟩
   | k, m + 1, h, pre, ⟨d, rest⟩ =>
     decodeFrom (k + 1) m (by omega)
@@ -67,15 +67,15 @@ def decodeFrom : (k m : ℕ) → (h : k + m = n) → ProtocolSpec.Transcript ⟨
 
 /-- Write the rounds `k, …, n - 1` of a legacy transcript as a runtime path. -/
 def encodeFrom (tr : FullTranscript pSpec) :
-    (k m : ℕ) → (h : k + m = n) → Transcript l (chain pos k m h)
+    (k m : ℕ) → (h : k + m = n) → Transcript roles (chain pos k m h)
   | _, 0, _ => ⟨⟩
   | k, m + 1, h => ⟨(e ⟨k, by omega⟩).symm (tr ⟨k, by omega⟩), encodeFrom tr (k + 1) m (by omega)⟩
 
 /-- Decoding keeps the rounds that were already in the prefix. -/
 theorem decodeFrom_lt : (k m : ℕ) → (h : k + m = n) →
     (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
-    (p : Transcript l (chain pos k m h)) → (i : Fin n) → (hi : i.val < k) →
-    decodeFrom l pos e k m h pre p i = pre ⟨i.val, hi⟩
+    (p : Transcript roles (chain pos k m h)) → (i : Fin n) → (hi : i.val < k) →
+    decodeFrom roles pos e k m h pre p i = pre ⟨i.val, hi⟩
   | _, 0, _, _, _, _, _ => rfl
   | k, m + 1, h, pre, ⟨d, rest⟩, i, hi => by
     refine (decodeFrom_lt (k + 1) m (by omega) _ rest i (by omega)).trans ?_
@@ -85,7 +85,7 @@ theorem decodeFrom_lt : (k m : ℕ) → (h : k + m = n) →
 theorem decodeFrom_encodeFrom (tr : FullTranscript pSpec) : (k m : ℕ) → (h : k + m = n) →
     (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
     (∀ (i : Fin n) (hi : i.val < k), pre ⟨i.val, hi⟩ = tr i) →
-    decodeFrom l pos e k m h pre (encodeFrom l pos e tr k m h) = tr
+    decodeFrom roles pos e k m h pre (encodeFrom roles pos e tr k m h) = tr
   | _, 0, _, _, hpre => funext fun i => hpre i (by omega)
   | k, m + 1, h, pre, hpre => by
     refine decodeFrom_encodeFrom tr (k + 1) m (by omega) _ fun i hi => ?_
@@ -102,27 +102,28 @@ theorem decodeFrom_encodeFrom (tr : FullTranscript pSpec) : (k m : ℕ) → (h :
 
 /-- Encoding a decoded path recovers it. -/
 theorem encodeFrom_decodeFrom : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) → (p : Transcript l (chain pos k m h)) →
-    encodeFrom l pos e (decodeFrom l pos e k m h pre p) k m h = p
+    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) → (p : Transcript roles (chain pos k m h)) →
+    encodeFrom roles pos e (decodeFrom roles pos e k m h pre p) k m h = p
   | _, 0, _, _, _ => rfl
   | k, m + 1, h, pre, ⟨d, rest⟩ => by
     have hrest := encodeFrom_decodeFrom (k + 1) m (by omega)
       (ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest
-    have hhead : decodeFrom l pos e (k + 1) m (by omega)
+    have hhead : decodeFrom roles pos e (k + 1) m (by omega)
         (ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest
           ⟨k, by omega⟩ =
           e ⟨k, by omega⟩ d := by
-      rw [decodeFrom_lt l pos e (k + 1) m (by omega) _ rest ⟨k, by omega⟩ (by simp)]
+      rw [decodeFrom_lt roles pos e (k + 1) m (by omega) _ rest ⟨k, by omega⟩ (by simp)]
       exact eq_of_heq (ProtocolSpec.Transcript.concat_apply_last (m := ⟨k, by omega⟩) pre _ k rfl _)
     simp only [encodeFrom, decodeFrom] at hrest ⊢
     rw [hrest, hhead, Equiv.symm_apply_apply]
 
 /-- Runtime paths through the whole chain are legacy full transcripts. -/
-def chainEquiv : Transcript l (chain pos 0 n (Nat.zero_add n)) ≃ FullTranscript pSpec where
-  toFun := decodeFrom l pos e 0 n _ default
-  invFun tr := encodeFrom l pos e tr 0 n _
-  left_inv p := encodeFrom_decodeFrom l pos e 0 n _ default p
-  right_inv tr := decodeFrom_encodeFrom l pos e tr 0 n _ default fun _ hi => absurd hi (by omega)
+def chainEquiv : Transcript roles (chain pos 0 n (Nat.zero_add n)) ≃ FullTranscript pSpec where
+  toFun := decodeFrom roles pos e 0 n _ default
+  invFun tr := encodeFrom roles pos e tr 0 n _
+  left_inv p := encodeFrom_decodeFrom roles pos e 0 n _ default p
+  right_inv tr := decodeFrom_encodeFrom roles pos e tr 0 n _ default fun _ hi => absurd hi
+    (by omega)
 
 end Decode
 

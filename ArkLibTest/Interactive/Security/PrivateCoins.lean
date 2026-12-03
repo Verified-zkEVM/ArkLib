@@ -34,9 +34,9 @@ def prover : Prover plainRoles (unifSpec + world) tree (fun _ => Unit) := do
 
 /-- The verifier accepts when the service is enabled and the prover sends true. -/
 def verifier : Verifier service tree Unit (fun _ => Unit) where
-  decide _ p _ := do
+  decide _ path _ := do
     let enabled ← liftM (service.query ())
-    guard (enabled && p.1)
+    guard (enabled && path.1)
     pure ()
 
 /-- The stateless world enables the service and echoes natural-number queries. -/

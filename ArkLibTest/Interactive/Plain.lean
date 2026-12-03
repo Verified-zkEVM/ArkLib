@@ -15,14 +15,14 @@ namespace Interactive.Tests
 def done : Protocol := .pure ⟨⟩
 def coin : Protocol := .liftBind (.challenge Bool) (fun _ => done)
 
-example : Transcript.path (l := plainRoles) (s := coin) ⟨true, ⟨⟩⟩ =
-    Transcript.path (l := plainRoles) (s := coin) ⟨false, ⟨⟩⟩ := rfl
+example : Transcript.path (roles := plainRoles) (s := coin) ⟨true, ⟨⟩⟩ =
+    Transcript.path (roles := plainRoles) (s := coin) ⟨false, ⟨⟩⟩ := rfl
 
 def branching : Protocol :=
   .liftBind (.message Bool) (fun (b : Bool) => if b = true then coin else done)
 
-example : Transcript.path (l := plainRoles) (s := branching) ⟨false, ⟨⟩⟩ ≠
-    Transcript.path (l := plainRoles) (s := branching) ⟨true, ⟨true, ⟨⟩⟩⟩ := by
+example : Transcript.path (roles := plainRoles) (s := branching) ⟨false, ⟨⟩⟩ ≠
+    Transcript.path (roles := plainRoles) (s := branching) ⟨true, ⟨true, ⟨⟩⟩⟩ := by
   intro h
   have := congrArg Sigma.fst h
   exact Bool.false_ne_true this

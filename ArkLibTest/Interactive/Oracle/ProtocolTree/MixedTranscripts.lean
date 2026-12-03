@@ -26,11 +26,11 @@ abbrev UniverseTypeTree := OracleProtocol
 
 -- MixedExample 3, restated: structural branch paths are paths `Path s`.
 /-- Branch paths of an oracle protocol. -/
-abbrev UniverseBranchPath (s : OracleProtocol) := Path s
+abbrev UniverseBranchPath (protocol' : OracleProtocol) := Path protocol'
 
 -- MixedExample 4, restated: execution paths are full transcripts `Transcript oracleRoles s`.
 /-- Full transcripts of an oracle protocol. -/
-abbrev UniverseExecutionPath (s : OracleProtocol) := Transcript oracleRoles s
+abbrev UniverseExecutionPath (protocol : OracleProtocol) := Transcript oracleRoles protocol
 
 end UniverseCanary
 

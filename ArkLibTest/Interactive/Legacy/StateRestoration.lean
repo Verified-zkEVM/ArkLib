@@ -111,8 +111,8 @@ private def extractor :
 private abbrev saltedTree := saltedProtocol Unit srExample
 
 private def decoder (_ : Unit) : Extractor.OutputDecoder
-    (l := plainRoles) (s := Protocol.narg (Path saltedTree))
-    (Out := fun _ => Unit) (Wout := fun _ => Unit)
+    (roles := plainRoles) (protocol := Protocol.narg (Path saltedTree))
+    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
     ((legacyRel IP.acceptRelation).const _) where
   claim _ _ := some true
   witness _ _ _ := some ()
@@ -129,9 +129,9 @@ example (rel : Set (Unit × Unit)) (error : ℕ → ENNReal)
     NARG.Verifier.knowledgeSoundness (embedSaltedVerifier Unit verifier).fiatShamir
       (srEmptyWorld.prod (.cached _)) (srCounts Unit Unit srExample)
       (legacyRel rel) ((legacyRel IP.acceptRelation).const _) decoder error := by
-  apply (Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (s := saltedTree)
-    (output := (legacyRel IP.acceptRelation).const _) (Out := fun _ => Unit)
-    (Wout := fun _ => Unit) srEmptyWorld (embedSaltedVerifier Unit verifier)
+  apply (Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (protocol := saltedTree)
+    (outputRelation := (legacyRel IP.acceptRelation).const _) (ProverOut := fun _ => Unit)
+    (WitOut := fun _ => Unit) srEmptyWorld (embedSaltedVerifier Unit verifier)
     (srCounts Unit Unit srExample) (legacyRel rel) decoder error).mpr
   exact srKnowledgeSoundness_uniform_of_legacy legacyTable legacyUniform verifier rel error h
 

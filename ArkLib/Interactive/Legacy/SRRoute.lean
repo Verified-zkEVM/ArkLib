@@ -26,34 +26,37 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
 variable {n : ℕ} {α : Type}
 
 /-- The native budget counts each keyed challenge query and excludes private draws. -/
-def srCounts (S Salt : Type) (pSpec : ProtocolSpec n) :
-    (unifSpec + ([]ₒ + keyedChallengeSpec S (saltedProtocol Salt pSpec))).Domain → Prop
+def srCounts (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
+    (unifSpec + ([]ₒ + keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec))).Domain → Prop
   | .inl _ | .inr (.inl _) => False
   | .inr (.inr _) => True
 
 /-- Decide whether a query is a keyed challenge query by its oracle slot. -/
-instance (S Salt : Type) (pSpec : ProtocolSpec n) : DecidablePred (srCounts S Salt pSpec)
+instance (StmtIn Salt : Type) (pSpec : ProtocolSpec n) : DecidablePred (srCounts StmtIn Salt pSpec)
   | .inl _ | .inr (.inl _) => isFalse id
   | .inr (.inr _) => isTrue True.intro
 
 /-- Ask one translated key for each keyed challenge query and decode its answer. -/
-def srLegacyRoute (S Salt : Type) (pSpec : ProtocolSpec n) :
-    QueryImpl (unifSpec + (emptySpec.{0, 0} + keyedChallengeSpec S (saltedProtocol Salt pSpec)))
-      (OracleComp (unifSpec + (emptySpec.{0, 0} + srVerifierMessageOracle (S × Salt) pSpec))) :=
+def srLegacyRoute (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
+    QueryImpl (unifSpec + (emptySpec.{0, 0} + keyedChallengeSpec StmtIn (saltedProtocol Salt
+      pSpec)))
+      (OracleComp (unifSpec + (emptySpec.{0, 0} + srVerifierMessageOracle (StmtIn × Salt)
+        pSpec))) :=
   ⟨fun
-    | .inl q => liftM ((unifSpec + ([]ₒ + srVerifierMessageOracle (S × Salt) pSpec)).query (.inl q))
+    | .inl q => liftM ((unifSpec + ([]ₒ + srVerifierMessageOracle (StmtIn × Salt) pSpec)).query
+      (.inl q))
     | .inr (.inl q) => nomatch q
-    | .inr (.inr q) => (srAnswerEquiv S Salt pSpec q).symm <$>
-        liftM ((unifSpec + ([]ₒ + srVerifierMessageOracle (S × Salt) pSpec)).query
-          (.inr (.inr (srKeyEquiv S Salt pSpec q))))⟩
+    | .inr (.inr q) => (srAnswerEquiv StmtIn Salt pSpec q).symm <$>
+        liftM ((unifSpec + ([]ₒ + srVerifierMessageOracle (StmtIn × Salt) pSpec)).query
+          (.inr (.inr (srKeyEquiv StmtIn Salt pSpec q))))⟩
 
-variable {S Salt : Type} {pSpec : ProtocolSpec n}
+variable {StmtIn Salt : Type} {pSpec : ProtocolSpec n}
 
 /-- The native budget `Q` gives the same bound on legacy moves after relabelling. -/
 theorem srLegacyRoute_queryBound
-    (p : OracleComp (unifSpec + ([]ₒ + keyedChallengeSpec S (saltedProtocol Salt pSpec))) α)
-    {Q : ℕ} (hp : p.IsQueryBoundP (srCounts S Salt pSpec) Q) :
-    (simulateQ (srLegacyRoute S Salt pSpec) p).IsQueryBoundP
+    (p : OracleComp (unifSpec + ([]ₒ + keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec))) α)
+    {Q : ℕ} (hp : p.IsQueryBoundP (srCounts StmtIn Salt pSpec) Q) :
+    (simulateQ (srLegacyRoute StmtIn Salt pSpec) p).IsQueryBoundP
       (publicQuerySelector
         (Verifier.StateRestoration.isSrChallengeMove (Salt := Salt) (oSpec := []ₒ))) Q := by
   apply hp.simulateQ_of_step
@@ -68,38 +71,40 @@ theorem srLegacyRoute_queryBound
 
 /-- Running a relabelled program with a legacy table gives the run with the transported table. -/
 theorem simulateQ_srLegacyRoute_fixedTable
-    (table : QueryImpl (srVerifierMessageOracle (S × Salt) pSpec) Id)
-    (p : OracleComp (unifSpec + ([]ₒ + keyedChallengeSpec S (saltedProtocol Salt pSpec))) α) :
-    simulateQ (srFixedTableImpl table) (simulateQ (srLegacyRoute S Salt pSpec) p) =
+    (table : QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id)
+    (p : OracleComp (unifSpec + ([]ₒ + keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec))) α) :
+    simulateQ (srFixedTableImpl table) (simulateQ (srLegacyRoute StmtIn Salt pSpec) p) =
       simulateQ (srFixedTableImpl
-        (srTransportTable (srKeyEquiv S Salt pSpec) (srAnswerEquiv S Salt pSpec) table)) p := by
+        (srTransportTable (srKeyEquiv StmtIn Salt pSpec) (srAnswerEquiv StmtIn Salt pSpec) table))
+          p := by
   apply QueryImpl.simulateQ_simulateQ_eq_of_apply
   rintro (q | q | q)
   · exact simulateQ_spec_query (srFixedTableImpl table) (.inl q)
   · exact q.elim
-  · change simulateQ (srFixedTableImpl table) ((srAnswerEquiv S Salt pSpec q).symm <$>
-      liftM ((unifSpec + ([]ₒ + srVerifierMessageOracle (S × Salt) pSpec)).query
-        (.inr (.inr (srKeyEquiv S Salt pSpec q))))) =
-      pure ((srAnswerEquiv S Salt pSpec q).symm (table (srKeyEquiv S Salt pSpec q)))
+  · change simulateQ (srFixedTableImpl table) ((srAnswerEquiv StmtIn Salt pSpec q).symm <$>
+      liftM ((unifSpec + ([]ₒ + srVerifierMessageOracle (StmtIn × Salt) pSpec)).query
+        (.inr (.inr (srKeyEquiv StmtIn Salt pSpec q))))) =
+      pure ((srAnswerEquiv StmtIn Salt pSpec q).symm (table (srKeyEquiv StmtIn Salt pSpec q)))
     rw [simulateQ_map, simulateQ_spec_query]
     exact LawfulApplicative.map_pure _ _
 
 /-- Relabel each query and answer in a native challenge log in order. -/
-def srTranslateLog (S Salt : Type) (pSpec : ProtocolSpec n)
-    (log : QueryLog (keyedChallengeSpec S (saltedProtocol Salt pSpec))) :
-    QueryLog (srVerifierMessageOracle (S × Salt) pSpec) :=
-  log.map fun ⟨q, value⟩ => ⟨srKeyEquiv S Salt pSpec q, srAnswerEquiv S Salt pSpec q value⟩
+def srTranslateLog (StmtIn Salt : Type) (pSpec : ProtocolSpec n)
+    (log : QueryLog (keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec))) :
+    QueryLog (srVerifierMessageOracle (StmtIn × Salt) pSpec) :=
+  log.map fun ⟨q, value⟩ => ⟨srKeyEquiv StmtIn Salt pSpec q, srAnswerEquiv StmtIn Salt pSpec q
+    value⟩
 
 /-- The legacy challenge log of a routed run is the translated native challenge log. -/
 theorem withQueryLog_srLegacyRoute
-    (p : OracleComp (unifSpec + ([]ₒ + keyedChallengeSpec S (saltedProtocol Salt pSpec))) α) :
+    (p : OracleComp (unifSpec + ([]ₒ + keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec))) α) :
     (fun z => (z.1, z.2.publicQueries.snd)) <$>
-        (simulateQ (srLegacyRoute S Salt pSpec) p).withQueryLog =
-      simulateQ (srLegacyRoute S Salt pSpec)
-        ((fun z => (z.1, srTranslateLog S Salt pSpec z.2.publicQueries.snd)) <$>
+        (simulateQ (srLegacyRoute StmtIn Salt pSpec) p).withQueryLog =
+      simulateQ (srLegacyRoute StmtIn Salt pSpec)
+        ((fun z => (z.1, srTranslateLog StmtIn Salt pSpec z.2.publicQueries.snd)) <$>
           p.withQueryLog) := by
-  refine withQueryLog_simulateQ_project (srLegacyRoute S Salt pSpec)
-    (fun log => srTranslateLog S Salt pSpec log.publicQueries.snd)
+  refine withQueryLog_simulateQ_project (srLegacyRoute StmtIn Salt pSpec)
+    (fun log => srTranslateLog StmtIn Salt pSpec log.publicQueries.snd)
     (fun log => log.publicQueries.snd) rfl rfl ?_ ?_ ?_ p
   · intro first second
     simp only [srTranslateLog, QueryLog.publicQueries, QueryLog.snd_append, List.map_append]

@@ -31,8 +31,9 @@ example : (rounds.transcriptEquiv transcript).1 1 = ((2 : Fin 3), 1) := rfl
 example : (rounds.transcriptEquiv transcript).2 = () := rfl
 example : transcript.path = path := rfl
 
-example (p : Path rounds.protocol) : (challengeNodesOn plainRoles rounds.protocol p).card = 2 :=
-  rounds.card_challengeNodesOn p
+example (path : Path rounds.protocol) : (challengeNodesOn plainRoles rounds.protocol path).card =
+    2 :=
+  rounds.card_challengeNodesOn path
 
 private abbrev schnorrShape : Interactive.RoundSpec 1 where
   Message _ := Bool
@@ -108,12 +109,12 @@ private def verifier : Verifier []ₒ rounds.protocol Unit (fun _ => Fin 4) wher
 private def state (world : StatefulOracle unifSpec []ₒ) :
     StateFunction plainRoles rounds.protocol Unit input.admissible input.language
       (fun stmt tr => verifier.validAcceptance world.impl stmt tr (output tr.path).language) where
-  toFun {_} sp history _ := match sp, history with
+  toFun {_} pathPrefix history _ := match pathPrefix, history with
     | .down _ (.down _ (.down _ (.down _ _))), hist => hist.2.2.2.1.1 = (0 : Fin 4)
     | _, _ => False
   emptyTranscript _ _ h := h.elim
-  proverMove sp _ _ h := by
-    cases sp with
+  proverMove pathPrefix _ _ h := by
+    cases pathPrefix with
     | root => exact fun _ _ => id
     | down _ tail =>
       cases tail with
@@ -125,12 +126,12 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
           cases tail with
           | root => contradiction
           | down _ tail => cases tail
-  fullTranscript sp hist stmt h := by
-    cases sp with | down _ sp =>
-      cases sp with | down _ sp =>
-        cases sp with | down _ sp =>
-          cases sp with | down _ sp =>
-            cases sp
+  fullTranscript pathPrefix hist stmt h := by
+    cases pathPrefix with | down _ pathPrefix =>
+      cases pathPrefix with | down _ pathPrefix =>
+        cases pathPrefix with | down _ pathPrefix =>
+          cases pathPrefix with | down _ pathPrefix =>
+            cases pathPrefix
             rcases hist with ⟨⟨m, hm⟩, ⟨x, hx⟩, ⟨m', hm'⟩, ⟨y, hy⟩, ⟨⟩⟩
             subst_vars
             rintro accept
@@ -143,20 +144,20 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
     verifier.rbrSoundness world.impl input output (challengeQueryImpl plainRoles rounds.protocol)
       (fun _ => 1 / 4) := by
   refine ⟨state world, ?_⟩
-  intro stmt _ _ a next sp h hist
-  cases sp with
+  intro stmt _ _ a next pathPrefix h hist
+  cases pathPrefix with
   | root => contradiction
-  | down _ sp =>
-    cases sp with
+  | down _ pathPrefix =>
+    cases pathPrefix with
     | root =>
       change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))]
         (Set.ofPred fun _ : Fin 4 => ¬ False ∧ False) ≤ _
       simp
-    | down _ sp =>
-      cases sp with
+    | down _ pathPrefix =>
+      cases pathPrefix with
       | root => contradiction
-      | down _ sp =>
-        cases sp with
+      | down _ pathPrefix =>
+        cases pathPrefix with
         | root =>
           change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))] _ ≤ _
           rw [LawfulFunctor.id_map]
@@ -168,7 +169,7 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
             _ = _ := by
               rw [SampleableType.evalDist_uniformSample_singleton, Fintype.card_fin, one_div]
               rfl
-        | down _ sp => cases sp
+        | down _ pathPrefix => cases pathPrefix
 
 -- One adversarial query and two challenge nodes on the completion path give an SR error of at
 -- most three quarters.

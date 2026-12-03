@@ -41,7 +41,7 @@ example : (transcriptEquiv mixed).symm (decode mixed mixedPath) = mixedPath := r
 
 /-- Challenge values are recorded in the transcript without changing the shape path. -/
 example : mixedPath.path =
-    Transcript.path (l := plainRoles) (s := (protocol mixed))
+    Transcript.path (roles := plainRoles) (s := (protocol mixed))
       ⟨(3 : Nat), ⟨true, ⟨true, ⟨(0 : Nat), ⟨(), ⟨⟩⟩⟩⟩⟩⟩ := rfl
 
 /-- Only challenge rounds are receiver nodes. -/

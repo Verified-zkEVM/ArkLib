@@ -156,8 +156,8 @@ theorem halfReduction_completeness
     exact ⟨t, rfl, rfl, (), rfl, trivial⟩
 
 /-- The first stage decides without ambient queries. -/
-theorem quarterVerifier_decide_pure (n : ℕ) (p : Path zero) (v : PlainView zero p) :
-    ∃ r, (quarterVerifier.decide n p v).run = pure r := by
+theorem quarterVerifier_decide_pure (n : ℕ) (path : Path zero) (v : PlainView zero path) :
+    ∃ r, (quarterVerifier.decide n path v).run = pure r := by
   refine ⟨if n % 4 = 0 then some (n / 2) else none, ?_⟩
   change (if n % 4 = 0 then pure (n / 2) else failure : OptionT (OracleComp emptySpec) ℕ).run = _
   split <;> rfl
@@ -175,8 +175,8 @@ theorem composed_completeness (challenges :
       (splitRelation fun _ => anyOutput.const (Path zero))
       (splitReadStatement fun _ _ o => some o) (splitReadWitness _ fun _ _ _ _ => some ())
       (fun _ i => i) 0 := by
-  have h := Reduction.append_completeness_of_pure (s₁ := zero) (s₂ := zeroSuffix)
-    (W := quarterInput.Witness) (T := fun _ => ℕ) (W₂ := fun _ t => Fin (t + 1))
+  have h := Reduction.append_completeness_of_pure (protocol₁ := zero) (protocol₂ := zeroSuffix)
+    (WitIn := quarterInput.Witness) (StmtOut := fun _ => ℕ) (W₂ := fun _ t => Fin (t + 1))
     (U := fun _ _ => ℕ) (Out := fun _ _ => ℕ) (ε₁ := 0) (ε₂ := 0) quarterReduction
       (fun _ => halfReduction) ⟨_, pure (), impl⟩ challenges quarterInput
       (halfInput.const (Path zero)) (fun _ => anyOutput.const (Path zero)) readMiddle

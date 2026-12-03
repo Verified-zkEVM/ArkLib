@@ -101,33 +101,36 @@ theorem StatefulOracle.cache_eq_some_of_mem_challengeLog (world : StatefulOracle
     z.2.2 e.1 = some e.2 :=
   (cache_log_invariant world program state hz).2 e he
 
-variable {S : Type} {s : Protocol} [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+variable {StmtIn : Type} {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq (ChallengeNode
+    plainRoles protocol)]
 
 /-- Read a view from the challenge entries of the public log. A missing entry makes the
 read fail. Repeated entries use the first recorded answer. -/
-def completeFromLog (stmt : S) (path : Path s)
-    (log : QueryLog (ambient + keyedChallengeSpec S s)) : Option (PlainView s path) :=
+def completeFromLog (stmt : StmtIn) (path : Path protocol)
+    (log : QueryLog (ambient + keyedChallengeSpec StmtIn protocol)) : Option (PlainView protocol
+      path) :=
   simulateQ (QueryCache.ofFn log.snd.lookup?).toPartialImpl (complete stmt path)
 
-variable [∀ q, SampleableType (challengeSpec plainRoles s q)]
+variable [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
 
 /-- When the public log covers the chosen path, completion returns the view read from the log.
 It preserves both the world state and the entire challenge cache. -/
-theorem complete_of_mem_support_logged_prover {Out : S → Path s → Type}
-    (world : StatefulOracle unifSpec ambient) (prover : SRProver ambient S s Out)
-    (state : world.State × (keyedChallengeSpec S s).QueryCache)
-    {z : (((stmt : S) × (path : Path s) × Out stmt path) ×
-      QueryLog (unifSpec + (ambient + keyedChallengeSpec S s))) ×
-        (world.State × (keyedChallengeSpec S s).QueryCache)}
+theorem complete_of_mem_support_logged_prover {Out : StmtIn → Path protocol → Type}
+    (world : StatefulOracle unifSpec ambient) (prover : SRProver ambient StmtIn protocol Out)
+    (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
+    {z : (((stmt : StmtIn) × (path : Path protocol) × Out stmt path) ×
+      QueryLog (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))) ×
+        (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       prover.withQueryLog).run state))
-    {view : PlainView s z.1.1.2.1}
+    {view : PlainView protocol z.1.1.2.1}
     (covered : completeFromLog z.1.1.1 z.1.1.2.1 z.1.2.publicQueries = some view) :
     (simulateQ (world.prod (.cached _)).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete z.1.1.1 z.1.1.2.1))).run z.2 =
       pure (view, z.2) := by
-  let log : QueryLog (keyedChallengeSpec S s) := z.1.2.publicQueries.snd
-  have extendsLog : (QueryCache.ofFn log.lookup? : (keyedChallengeSpec S s).QueryCache) ≤
+  let log : QueryLog (keyedChallengeSpec StmtIn protocol) := z.1.2.publicQueries.snd
+  have extendsLog : (QueryCache.ofFn log.lookup? : (keyedChallengeSpec StmtIn protocol).QueryCache)
+    ≤
       z.2.2 := by
     intro key answer h
     exact StatefulOracle.cache_eq_some_of_mem_challengeLog world prover state hz
@@ -140,17 +143,18 @@ theorem complete_of_mem_support_logged_prover {Out : S → Path s → Type}
 
 /-- Suppose the prover logged every challenge and answer in a view on its chosen path.
 Completion returns this view and preserves the final state of the prover stage. -/
-theorem complete_of_challengeEntries_mem_log {Out : S → Path s → Type}
-    (world : StatefulOracle unifSpec ambient) (prover : SRProver ambient S s Out)
-    (state : world.State × (keyedChallengeSpec S s).QueryCache)
-    {z : (((stmt : S) × (path : Path s) × Out stmt path) ×
-      QueryLog (unifSpec + (ambient + keyedChallengeSpec S s))) ×
-        (world.State × (keyedChallengeSpec S s).QueryCache)}
+theorem complete_of_challengeEntries_mem_log {Out : StmtIn → Path protocol → Type}
+    (world : StatefulOracle unifSpec ambient) (prover : SRProver ambient StmtIn protocol Out)
+    (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
+    {z : (((stmt : StmtIn) × (path : Path protocol) × Out stmt path) ×
+      QueryLog (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))) ×
+        (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       prover.withQueryLog).run state))
-    (view : PlainView s z.1.1.2.1)
+    (view : PlainView protocol z.1.1.2.1)
     (covered : ∀ e ∈ view.1.challengeEntries,
-      (⟨(z.1.1.1, e.1), e.2⟩ : (q : S × ChallengeNode plainRoles s) × keyedChallengeSpec S s q) ∈
+      (⟨(z.1.1.1, e.1), e.2⟩ : (q : StmtIn × ChallengeNode plainRoles protocol)
+        × keyedChallengeSpec StmtIn protocol q) ∈
         z.1.2.publicQueries.snd) :
     (simulateQ (world.prod (.cached _)).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete z.1.1.1 z.1.1.2.1))).run z.2 =

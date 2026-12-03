@@ -60,30 +60,35 @@ def revealingProof : Proof emptySpec tree Unit (fun _ => Bool) where
 def messageView (bit : Bool) : HonestVerifierView tree :=
   ⟨⟨bit, ⟨⟩⟩, toPlainView tree ⟨bit, ⟨⟩⟩⟩
 
-private abbrev handler (s : Protocol) [∀ c, SampleableType (challengeSpec plainRoles s c)] :=
-  QueryImpl.id' unifSpec + (emptyHandler + uniformSampleImpl (spec := challengeSpec plainRoles s))
+private abbrev handler (protocol : Protocol) [∀ c, SampleableType (challengeSpec plainRoles
+    protocol c)] :=
+  QueryImpl.id' unifSpec + (emptyHandler + uniformSampleImpl (spec := challengeSpec plainRoles
+    protocol))
 
-private abbrev proverHandler (s : Protocol) [∀ c, SampleableType (challengeSpec plainRoles s c)] :
+private abbrev proverHandler (protocol : Protocol) [∀ c, SampleableType (challengeSpec plainRoles
+    protocol c)] :
     QueryImpl (unifSpec + emptySpec) ProbComp :=
-  ⟨fun q => simulateQ (handler s) (QueryImpl.proverWithCoins q)⟩
+  ⟨fun q => simulateQ (handler protocol) (QueryImpl.proverWithCoins q)⟩
 
-private theorem simulateQ_samplePrivateUniform_evalDist_eq (s : Protocol) [∀ c, SampleableType
-    (challengeSpec plainRoles s c)] :
-    simulateQ (proverHandler s) (samplePrivateUniform Bool) =ᵈ ($ᵗ Bool) := by
+private theorem simulateQ_samplePrivateUniform_evalDist_eq (protocol : Protocol) [∀ c,
+    SampleableType
+    (challengeSpec plainRoles protocol c)] :
+    simulateQ (proverHandler protocol) (samplePrivateUniform Bool) =ᵈ ($ᵗ Bool) := by
   unfold samplePrivateUniform
   rw [QueryImpl.simulateQ_simulateQ_eq_of_apply (impl := QueryImpl.id' unifSpec), simulateQ_id']
   intro q
-  change simulateQ (proverHandler s) (liftM ((unifSpec + emptySpec).query (.inl q))) = _
+  change simulateQ (proverHandler protocol) (liftM ((unifSpec + emptySpec).query (.inl q))) = _
   rw [simulateQ_spec_query]
-  exact simulateQ_spec_query (handler s) (.inl q)
+  exact simulateQ_spec_query (handler protocol) (.inl q)
 
 /-- With the empty world, the honest-verifier experiment is direct simulation of the
 view program with `handler s`. -/
-private theorem honestVerifierView_eq_simulateQ {s : Protocol} [∀ c, SampleableType (challengeSpec
-    plainRoles s c)]
-    (P : Proof emptySpec s Unit (fun _ => Bool)) (stmt : Unit) (w : Bool) :
+private theorem honestVerifierView_eq_simulateQ {protocol : Protocol} [∀ c, SampleableType
+    (challengeSpec
+    plainRoles protocol c)]
+    (P : Proof emptySpec protocol Unit (fun _ => Bool)) (stmt : Unit) (w : Bool) :
     P.honestVerifierView world stmt w =
-      simulateQ (handler s) (P.viewProgram stmt w) := by
+      simulateQ (handler protocol) (P.viewProgram stmt w) := by
   unfold Reduction.honestVerifierView world StatefulOracle.fresh
   erw [StatefulOracle.experiment_stateless_withImports (pure (PUnit.unit : PUnit)) _ _,
     LawfulMonad.pure_bind]

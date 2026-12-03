@@ -17,72 +17,78 @@ open PFunctor FreeM Interactive Interaction Interactive.OracleVerifier Interacti
 
 namespace Interactive.AgreementUniversesTests
 
-variable {ι : Type} {S : Type} {I : Type}
-  {ambient : OracleSpec ι} {s s' : OracleProtocol} {A : I → Type}
-  {T : Path s → Type} {O : ∀ i, OracleInterface (A i)}
-  {outputs : Path s → OracleBundle}
-  {V V' : OracleVerifier ambient s S T (.ofIndexed A O) outputs}
+variable {ι : Type} {StmtIn : Type} {I : Type}
+  {ambient : OracleSpec ι} {protocol protocol' : OracleProtocol} {A : I → Type}
+  {StmtOut : Path protocol → Type} {O : ∀ i, OracleInterface (A i)}
+  {outputOracles : Path protocol → OracleBundle}
+  {V V' : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles}
 
-example (h : Agrees V V') (stmt : S) (data : ∀ i, A i)
-    {Out : Transcript oracleRoles s → Type} (p : Prover oracleRoles ambient s Out) :
+example (h : Agrees V V') (stmt : StmtIn) (data : ∀ i, A i)
+    {ProverOut : Transcript oracleRoles protocol → Type} (p : Prover oracleRoles ambient protocol
+      ProverOut) :
     V.run stmt data p = V'.run stmt data p := h.run_eq stmt data p
 
 example {σ : Type} (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : PromiseRelation (S × (∀ i, A i)))
-    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
-    (draw : QueryImpl (challengeSpec oracleRoles s) ProbComp)
-    (ε : ChallengeNode oracleRoles s → ENNReal) :
-    V.rbrSoundness impl input output draw ε ↔ V'.rbrSoundness impl input output draw ε :=
-  h.rbrSoundness_iff impl input output draw ε
+    (inputRelation : PromiseRelation (StmtIn × (∀ i, A i)))
+    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+      outputOracles))
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (ε : ChallengeNode oracleRoles protocol → ENNReal) :
+    V.rbrSoundness impl inputRelation outputRelation draw ε ↔ V'.rbrSoundness impl inputRelation
+      outputRelation draw ε :=
+  h.rbrSoundness_iff impl inputRelation outputRelation draw ε
 
-example {σ : Type} {Win : (S × (∀ i, A i)) → Type}
-    {W : (S × (∀ i, A i)) → Transcript oracleRoles s → Type}
+example {σ : Type} {WitIn : (StmtIn × (∀ i, A i)) → Type}
+    {W : (StmtIn × (∀ i, A i)) → Transcript oracleRoles protocol → Type}
     (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
-    (adm : S × (∀ i, A i) → Prop) (relIn : (stmt : S × (∀ i, A i)) → Win stmt → Prop)
-    (relOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles s) →
-      OracleVerifier.Output T outputs tr.path → W stmt tr → Prop)
-    (draw : PrefixDraw viewRoles ProbComp s) (ε : PrefixError oracleRoles s) :
+    (adm : StmtIn × (∀ i, A i) → Prop) (relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt → Prop)
+    (relOut : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles protocol) →
+      OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
+    (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
     V.rbrKnowledgeSoundness impl adm relIn relOut draw ε ↔
       V'.rbrKnowledgeSoundness impl adm relIn relOut draw ε :=
   h.rbrKnowledgeSoundness_iff impl adm relIn relOut draw ε
 
 -- These applications specialize the Cast APIs before any tree equality is supplied.
-#check OracleVerifier.soundness_cast (S := S) (T := T) (ambient := ambient)
-  (inputs := .ofIndexed A O) (outputs := outputs)
+#check OracleVerifier.soundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut) (ambient := ambient)
+  (inputOracles := .ofIndexed A O) (outputOracles := outputOracles)
 
 section KnowledgeCast
-variable {Win : (S × (∀ i, A i)) → Type}
-  {W : (S × (∀ i, A i)) → Transcript oracleRoles s → Type}
+variable {WitIn : (StmtIn × (∀ i, A i)) → Type}
+  {W : (StmtIn × (∀ i, A i)) → Transcript oracleRoles protocol → Type}
 
-#check OracleVerifier.rbrKnowledgeSoundness_cast (S := S) (T := T) (ambient := ambient)
-  (inputs := .ofIndexed A O) (outputs := outputs) (Win := Win) (W := W)
+#check OracleVerifier.rbrKnowledgeSoundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
+    (ambient := ambient)
+  (inputOracles := .ofIndexed A O) (outputOracles := outputOracles) (WitIn := WitIn) (W := W)
 end KnowledgeCast
 section LegacyOutputs
 variable {J T : Type} {B : J → Type} {Oₒ : ∀ j, OracleInterface (B j)}
 
 -- These legacy relation adapters transport completeness and knowledge soundness along a tree
 -- equality.
-#check Legacy.completeness_cast (S := S) (Oᵢ := O) (Oₒ := Oₒ)
-#check Legacy.knowledgeSoundness_cast (S := S) (Oᵢ := O) (Oₒ := Oₒ)
+#check Legacy.completeness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
+#check Legacy.knowledgeSoundness_cast (StmtIn' := StmtIn) (Oᵢ := O) (Oₒ := Oₒ)
 end LegacyOutputs
 
 section Bundles
 
-variable {inputs : OracleBundle} {V V' : OracleVerifier ambient s S T inputs outputs}
+variable {inputOracles : OracleBundle} {V V' : OracleVerifier ambient protocol StmtIn StmtOut
+    inputOracles outputOracles}
 
 -- Agreement follows from equal decisions and outputs on every transcript.
 example
-    (hd : ∀ (stmt : S) (tr : Transcript oracleRoles s),
-      V.decide stmt _ (toView s tr) = V'.decide stmt _ (toView s tr))
-    (ho : ∀ (stmt : S) (data : inputs.Data) (tr : Transcript oracleRoles s),
-      (V.outputMap stmt _ (toView s tr)).f (data, oracleMessages s tr) =
-        (V'.outputMap stmt _ (toView s tr)).f (data, oracleMessages s tr)) :
+    (hd : ∀ (stmt : StmtIn) (tr : Transcript oracleRoles protocol),
+      V.decide stmt _ (toView protocol tr) = V'.decide stmt _ (toView protocol tr))
+    (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : Transcript oracleRoles protocol),
+      (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
+        (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr)) :
     Agrees V V' := Agrees.of_decide_eq hd ho
 
-#check OracleVerifier.outputMap_cast (S := S) (T := T) (ambient := ambient)
-  (inputs := inputs) (outputs := outputs)
-#check OracleVerifier.simulateQ_decide_cast (S := S) (T := T) (ambient := ambient)
-  (inputs := inputs) (outputs := outputs)
+#check OracleVerifier.outputMap_cast (StmtIn := StmtIn) (StmtOut := StmtOut) (ambient := ambient)
+  (inputOracles := inputOracles) (outputOracles := outputOracles)
+#check OracleVerifier.simulateQ_decide_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
+    (ambient := ambient)
+  (inputOracles := inputOracles) (outputOracles := outputOracles)
 
 end Bundles
 

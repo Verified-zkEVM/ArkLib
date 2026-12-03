@@ -135,7 +135,7 @@ theorem behaviorIntervalVerifier_run_zero (D : Fin d → R) {ι : Type} (ambient
     (stmt : RoundStatement R n ⟨start, by omega⟩) (evaluate : (Fin n → R) → R)
     {Out : Type} (prover : OracleComp ambient Out) :
     (behaviorIntervalVerifier (deg := deg) D ambient start 0 bound).run
-      (Out := fun _ => Out) stmt (fun _ => evaluate) prover =
+      (ProverOut := fun _ => Out) stmt (fun _ => evaluate) prover =
       (fun out => (⟨PUnit.unit, out,
         some ((intervalInitial start 0 bound stmt).finish, fun _ => evaluate)⟩ :
           Outcome oracleRoles (protocol R deg 0) (fun _ => Out)

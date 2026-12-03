@@ -49,7 +49,7 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
-      ((verifier R deg n D ambient).classicalModel (Out := Out)
+      ((verifier R deg n D ambient).classicalModel (ProverOut := Out)
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (legacyLang (Spec.relationRound R n deg D 0).language)
         ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
@@ -69,9 +69,9 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
         (impl := world.impl)
         (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient)))
   have hc := OracleVerifier.soundness_cast
-    (T := fun _ => Spec.StatementRound R n (Fin.last n))
-    (inputs := family (Spec.OracleStatement R n deg))
-    (outputs := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
+    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (inputOracles := family (Spec.OracleStatement R n deg))
+    (outputOracles := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
     (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
     (legacyLang (Spec.relationRound R n deg D 0).language)
@@ -82,8 +82,8 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
   rw [eqRec_eq_cast] at hproblem
   have hsource := hc.mpr (by simpa only [hproblem] using hs)
   have hcast := OracleVerifier.cast_const
-    (inputs := family (Spec.OracleStatement R n deg))
-    (outputs := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
+    (inputOracles := family (Spec.OracleStatement R n deg))
+    (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
   rw [hcast] at hsource
   simp only [statefulOracle_prod_cast] at hsource
@@ -128,7 +128,7 @@ theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
-      ((verifier R deg n D ambient).classicalModel (Out := Out)
+      ((verifier R deg n D ambient).classicalModel (ProverOut := Out)
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (legacyLang (Spec.relationRound R n deg D 0).language)
         ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)

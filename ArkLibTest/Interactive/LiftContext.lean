@@ -104,7 +104,7 @@ theorem evenReduction_completeness :
 theorem evenVerifier_soundness :
     evenVerifier.soundness zeroOracle evenInput evenOutput 0 := by
   rw [Verifier.soundness_iff_soundnessUsing]
-  intro Out n _ hlang p
+  intro ProverOut n _ hlang p
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
   let verifier := evenVerifier.liftWorld (ambient := unifSpec + ([]ₒ : OracleSpec PEmpty))

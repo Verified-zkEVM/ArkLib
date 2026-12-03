@@ -57,7 +57,7 @@ theorem decideWith_foldHeadVerifier (k : ℕ) (stmt : State (k + 1)) (data : inp
 /-- The suffix receives the original input and precisely its own oracle messages. -/
 theorem suffixRoute_foldHead (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
     (msg : R⦃≤ deg⦄[X]) (r : R) (tail : Transcript oracleRoles (protocol R deg k)) :
-    (OracleVerifier.suffixRoute (s₂ := fun _ => protocol R deg k)
+    (OracleVerifier.suffixRoute (protocol₂ := fun _ => protocol R deg k)
       (foldHeadVerifier (deg := deg) ambient inputs V k) stmt _
         (toView _ (consTranscript msg r tail))).f
       (data, oracleMessages _ (consTranscript msg r tail)) = (data, oracleMessages _ tail) := by
@@ -147,7 +147,7 @@ noncomputable def publicIntervalCompatibility (start count : ℕ) (bound : start
 theorem suffixRoute_publicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     (msg : R⦃≤ deg⦄[X]) (r : R) (tail : Transcript oracleRoles (protocol R deg count)) :
-    (OracleVerifier.suffixRoute (s₂ := fun _ => protocol R deg count)
+    (OracleVerifier.suffixRoute (protocol₂ := fun _ => protocol R deg count)
       (intervalVerifier R deg n D ambient start 1 (by omega)) stmt _
       (toView _ (consTranscript msg r tail))).f
         (data, oracleMessages _ (consTranscript msg r tail)) =

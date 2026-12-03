@@ -72,8 +72,8 @@ def view : OracleMap prefixBundle exported where
 def prefixVerifier :
     OracleVerifier ambient single Unit (fun _ => Unit) none' (fun _ => exported) where
   decide _ _ _ := pure ()
-  outputMap _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact view
 
 /-- The suffix decision program: read the export, then the suffix's own oracle, and add. -/
@@ -91,8 +91,8 @@ def noOutput (In : OracleBundle) : OracleMap In none' where
 /-- The suffix decision runs `suffixProgram`; it has no output oracles. -/
 def suffixVerifier :
     OracleVerifier ambient single Unit (fun _ => Nat) exported (fun _ => none') where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact liftM suffixProgram
   outputMap _ _ _ := noOutput _
 
@@ -153,7 +153,8 @@ example : prefixSlot ≠ suffixSlot := prefixSlot_ne_suffixSlot
 
 /-- The route of the prefix decision into the composed run. -/
 abbrev prefixRoute :=
-  (OracleVerifier.prefixRoute (inputs := none') (s₁ := single) (s₂ := fun _ => single)
+  (OracleVerifier.prefixRoute (inputOracles := none') (protocol₁ := single) (protocol₂ := fun _ =>
+    single)
     combinedPath).withAmbient ambient
 
 -- QueryBounds 6, restated: at the join, the prefix decision's bundle consists of the inputs and
@@ -209,7 +210,7 @@ def observed (a b : Nat) :=
 example (a b : Nat) :
     ((observed a b).1, (observed a b).2.1,
       (observed a b).2.2.map Prod.fst) =
-    (Transcript.append (l := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩, a + b,
+    (Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩, a + b,
       some (a + a + b)) := by
   unfold observed composed
   rw [OracleVerifier.run_append]
@@ -221,12 +222,14 @@ example (a b : Nat) :=
 
 example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
     (oracleMessages combined
-      (Transcript.append (l := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩))).1.1 = a :=
+      (Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
+        ⟨⟩⟩))).1.1 = a :=
   rfl
 
 example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
     (oracleMessages combined
-      (Transcript.append (l := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩))).2.1 = b :=
+      (Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
+        ⟨⟩⟩))).2.1 = b :=
   rfl
 
 -- The full decision log takes its data in `Type`. See interaction rebuild implementation note 18.
@@ -270,13 +273,13 @@ def rawAvailable (a b : Nat) (q : rawBundle.spec.Domain) : Prop :=
   ∃ i : ((composedQueriesByMove a b).decision.availableContext none').Query,
     PartialTranscript.queryNode none' (composedQueriesByMove a b).decision.before i =
       PartialTranscript.queryNode none'
-        (PartialTranscript.ofTranscript (l := oracleRoles) combined ⟨a, b, ⟨⟩⟩) q
+        (PartialTranscript.ofTranscript (roles := oracleRoles) combined ⟨a, b, ⟨⟩⟩) q
 
 /-- Every raw query names an oracle of the bundle available at the partial transcript of this
 execution's decision entry. -/
 theorem raw_available (a b : Nat) (q : rawBundle.spec.Domain) : rawAvailable a b q := by
   have decision_before_eq : (composedQueriesByMove a b).decision.before =
-      PartialTranscript.ofTranscript (l := oracleRoles) combined ⟨a, b, ⟨⟩⟩ := by kernel_rfl
+      PartialTranscript.ofTranscript (roles := oracleRoles) combined ⟨a, b, ⟨⟩⟩ := by kernel_rfl
   unfold rawAvailable
   generalize entry_eq : (composedQueriesByMove a b).decision = entry
   rw [entry_eq] at decision_before_eq

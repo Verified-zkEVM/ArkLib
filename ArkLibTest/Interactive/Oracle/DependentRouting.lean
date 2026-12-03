@@ -59,12 +59,12 @@ def finalStmt : Path suffix → Type
   | ⟨false, _⟩ => Nat
 
 /-- The final oracle data: a natural number after `true`, a pair after `false`. -/
-def finalData : (p : Path suffix) → Unit → Type
+def finalData : (path : Path suffix) → Unit → Type
   | ⟨true, _⟩, _ => Nat
   | ⟨false, _⟩, _ => Nat × Nat
 
 /-- The final oracle bundle, whose data type depends on the public Boolean. -/
-def finalFamily : (p : Path suffix) → OracleBundle
+def finalFamily : (path : Path suffix) → OracleBundle
   | ⟨true, x⟩ => OracleBundle.ofIndexed (finalData ⟨true, x⟩) fun _ => natInterface
   | ⟨false, x⟩ => OracleBundle.ofIndexed (finalData ⟨false, x⟩) fun _ => pairInterface
 
@@ -75,15 +75,15 @@ def exportInput : OracleVerifier ambient done Unit (fun _ => Unit) inputFamily
   outputMap _ _ _ := OracleMap.fst _ _
 
 /-- The bundle visible to the suffix at a completed suffix path. -/
-abbrev suffixBundle (p : Path suffix) := pathBundle inputFamily suffix p
+abbrev suffixBundle (path : Path suffix) := pathBundle inputFamily suffix path
 
 /-- Query the exported input through its interface. -/
-def queryInput (p : Path suffix) :
-    OptionT (OracleComp (ambient + (suffixBundle p).spec)) Nat :=
-  liftM ((ambient + (suffixBundle p).spec).query (.inr (.inl ⟨(), ()⟩)))
+def queryInput (path : Path suffix) :
+    OptionT (OracleComp (ambient + (suffixBundle path).spec)) Nat :=
+  liftM ((ambient + (suffixBundle path).spec).query (.inr (.inl ⟨(), ()⟩)))
 
 /-- Route the final unit query to the input, which answers the input value. -/
-def finalMap : (p : Path suffix) → OracleMap (suffixBundle p) (finalFamily p)
+def finalMap : (path : Path suffix) → OracleMap (suffixBundle path) (finalFamily path)
   | ⟨true, ⟨⟩⟩ =>
     (OracleMap.reindex inputSlot (fun _ : Unit => ())).comp
       (OracleMap.fst inputFamily (oracleMessageBundle suffix ⟨true, ⟨⟩⟩))
@@ -96,16 +96,16 @@ def finalMap : (p : Path suffix) → OracleMap (suffixBundle p) (finalFamily p)
 /-- The suffix checks the announced Boolean against one input query. It returns `()` after a
 correct `true` and the queried value after a correct `false`. -/
 def announce : OracleVerifier ambient suffix Unit finalStmt inputFamily
-    (fun p => finalFamily p) where
-  decide _ p _ := by
-    rcases p with ⟨_ | _, ⟨⟩⟩
+    (fun path => finalFamily path) where
+  decide _ path _ := by
+    rcases path with ⟨_ | _, ⟨⟩⟩
     · exact do
         let answer ← queryInput ⟨false, ⟨⟩⟩
         if answer = 0 then failure else pure answer
     · exact do
         let answer ← queryInput ⟨true, ⟨⟩⟩
         if answer = 0 then pure () else failure
-  outputMap _ p _ := finalMap p
+  outputMap _ path _ := finalMap path
 
 /-- The prefix accepts only `()`, so its output map is compatible with the suffix's. -/
 def compatible :
@@ -126,7 +126,7 @@ def announcer (b : Bool) : Prover oracleRoles ambient combined (fun _ => Nat) :=
 
 /-- Read the statement (zero for the unit statement) and the final oracle's answer at the unit
 query, through the bundle selected by the actual path. -/
-def readClaim : (p : Path suffix) → finalStmt p × (finalFamily p).Data → Nat × Nat
+def readClaim : (path : Path suffix) → finalStmt path × (finalFamily path).Data → Nat × Nat
   | ⟨true, ⟨⟩⟩, claim =>
     (0, (finalFamily ⟨true, ⟨⟩⟩).answer claim.2 ⟨(), ()⟩)
   | ⟨false, ⟨⟩⟩, claim =>

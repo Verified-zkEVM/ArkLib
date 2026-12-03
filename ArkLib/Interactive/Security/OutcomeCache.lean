@@ -27,14 +27,18 @@ cache is the initial cache updated with the transcript's challenge entries. An i
 cache ends with exactly those entries. -/
 theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
-    [DecidableEq (ChallengeNode plainRoles s)] [∀ q, SampleableType (challengeSpec plainRoles s q)]
-    (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainRoles (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec plainRoles s).QueryCache)
+    {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+      plainRoles protocol → Type}
+    [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
+      plainRoles protocol q)]
+    (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+      (stmt : StmtIn)
+    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (st : world.State × (challengeSpec plainRoles protocol).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    {z : Outcome plainRoles s Out T × (world.State × (challengeSpec plainRoles s).QueryCache)}
+    {z : Outcome plainRoles protocol ProverOut StmtOut × (world.State × (challengeSpec plainRoles
+      protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (V.runWithCoins stmt p embedding)).run st)) :
     z.2.2 = z.1.1.challengeEntries.foldl (fun c e => c.cacheQuery e.1 e.2) st.2 := by
@@ -42,13 +46,14 @@ theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
   simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩, hinteraction, htail⟩ := hz
   obtain ⟨⟨verdict, finalState⟩, hdecision, hz⟩ := htail
-  have hinteractionCache := cache_eq_of_mem_support_cached_run (l := plainRoles) (s := s)
+  have hinteractionCache := cache_eq_of_mem_support_cached_run (roles := plainRoles)
+    (protocol := protocol)
     world p st (z := (⟨tr, out, ()⟩, afterInteraction)) hinteraction
   simp only [simulateQ_pure, StateT.run_pure] at hz
   cases hz
   have hcache := world.cache_eq_of_mem_support_run_nonKey
     (allQueriesSatisfy_simulateQ_nonChallenge QueryImpl.verifierWithCoins
-      ((V.liftWorld embedding).decide stmt (Transcript.path tr) (toPlainView s tr)).run
+      ((V.liftWorld embedding).decide stmt (Transcript.path tr) (toPlainView protocol tr)).run
       verifierQuery_nonChallenge) afterInteraction hdecision
   exact hcache.trans hinteractionCache
 
@@ -57,18 +62,21 @@ cache is the initial cache updated with the transcript's challenge entries. An i
 cache ends with exactly those entries. -/
 theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {s : OracleProtocol} {S : Type} {T : Path s → Type}
-    {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleRoles s → Type}
-    [DecidableEq (ChallengeNode oracleRoles s)] [∀ q, SampleableType (challengeSpec oracleRoles s
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
+    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {ProverOut : Transcript oracleRoles protocol → Type}
+    [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ q, SampleableType (challengeSpec
+      oracleRoles protocol
       q)]
-    (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle unifSpec ambient)
-    (stmt : S) (data : inputs.Data) (p : Prover oracleRoles (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec oracleRoles s).QueryCache)
+    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
+      (world : StatefulOracle unifSpec ambient)
+    (stmt : StmtIn) (data : inputOracles.Data) (p : Prover oracleRoles (unifSpec + ambient)
+      protocol ProverOut)
+    (st : world.State × (challengeSpec oracleRoles protocol).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    {z : Outcome oracleRoles s Out (OracleVerifier.Output T outputs) ×
-      (world.State × (challengeSpec oracleRoles s).QueryCache)}
+    {z : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles) ×
+      (world.State × (challengeSpec oracleRoles protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (V.runWithCoins stmt data p embedding)).run st)) :
     z.2.2 = z.1.1.challengeEntries.foldl (fun c e => c.cacheQuery e.1 e.2) st.2 := by
@@ -76,14 +84,17 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
   simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩, hinteraction, htail⟩ := hz
   obtain ⟨⟨verdict, finalState⟩, hdecision, hz⟩ := htail
-  have hinteractionCache := cache_eq_of_mem_support_cached_run (l := oracleRoles) (s := s)
+  have hinteractionCache := cache_eq_of_mem_support_cached_run (roles := oracleRoles)
+    (protocol := protocol)
     world p st (z := (⟨tr, out, ()⟩, afterInteraction)) hinteraction
   simp only [simulateQ_pure, StateT.run_pure] at hz
   cases hz
-  let pathData : (pathBundle inputs s (Transcript.path tr)).Data := (data, oracleMessages s tr)
+  let pathData : (pathBundle inputOracles protocol (Transcript.path tr)).Data := (data,
+    oracleMessages protocol tr)
   have hcache := world.cache_eq_of_mem_support_run_nonKey
     (allQueriesSatisfy_simulateQ_nonChallenge _ _
-      (oracleVerifierQuery_nonChallenge ((pathBundle inputs s (Transcript.path tr)).answer
+      (oracleVerifierQuery_nonChallenge ((pathBundle inputOracles protocol (Transcript.path
+        tr)).answer
         pathData))) afterInteraction hdecision
   exact hcache.trans hinteractionCache
 
@@ -91,17 +102,22 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
 recorded challenge entries and the same cache. -/
 theorem Verifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
-    [DecidableEq (ChallengeNode plainRoles s)] [∀ q, SampleableType (challengeSpec plainRoles s q)]
-    (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainRoles (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec plainRoles s).QueryCache)
+    {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+      plainRoles protocol → Type}
+    [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
+      plainRoles protocol q)]
+    (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+      (stmt : StmtIn)
+    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (st : world.State × (challengeSpec plainRoles protocol).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    {z : Outcome plainRoles s Out T × (world.State × (challengeSpec plainRoles s).QueryCache)}
+    {z : Outcome plainRoles protocol ProverOut StmtOut × (world.State × (challengeSpec plainRoles
+      protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (V.runWithCoins stmt p embedding)).run st)) :
-    (replayChallenges s z.1.1.path (challengeSpec plainRoles s).randomOracle).run z.2.2 =
+    (replayChallenges protocol z.1.1.path (challengeSpec plainRoles protocol).randomOracle).run
+      z.2.2 =
       pure (z.1.1.challengeEntries, z.2.2) := by
   apply replayChallenges_cached
   rw [V.cache_eq_of_mem_support_runWithCoins world stmt p st embedding hz]
@@ -111,21 +127,25 @@ theorem Verifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
 recorded challenge entries and the same cache. -/
 theorem OracleVerifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {s : OracleProtocol} {S : Type} {T : Path s → Type}
-    {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleRoles s → Type}
-    [DecidableEq (ChallengeNode oracleRoles s)] [∀ q, SampleableType (challengeSpec oracleRoles s
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
+    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {ProverOut : Transcript oracleRoles protocol → Type}
+    [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ q, SampleableType (challengeSpec
+      oracleRoles protocol
       q)]
-    (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle unifSpec ambient)
-    (stmt : S) (data : inputs.Data) (p : Prover oracleRoles (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec oracleRoles s).QueryCache)
+    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
+      (world : StatefulOracle unifSpec ambient)
+    (stmt : StmtIn) (data : inputOracles.Data) (p : Prover oracleRoles (unifSpec + ambient)
+      protocol ProverOut)
+    (st : world.State × (challengeSpec oracleRoles protocol).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    {z : Outcome oracleRoles s Out (OracleVerifier.Output T outputs) ×
-      (world.State × (challengeSpec oracleRoles s).QueryCache)}
+    {z : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles) ×
+      (world.State × (challengeSpec oracleRoles protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (V.runWithCoins stmt data p embedding)).run st)) :
-    (replayChallenges s z.1.1.path (challengeSpec oracleRoles s).randomOracle).run z.2.2 =
+    (replayChallenges protocol z.1.1.path (challengeSpec oracleRoles protocol).randomOracle).run
+      z.2.2 =
       pure (z.1.1.challengeEntries, z.2.2) := by
   apply replayChallenges_cached
   rw [V.cache_eq_of_mem_support_runWithCoins world stmt data p st embedding hz]

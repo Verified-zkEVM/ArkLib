@@ -24,37 +24,39 @@ namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
-variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
 
 /-- Embed a branch's challenge node into the whole protocol and retain its answer. -/
 def ChallengeNode.liftEntry {a : P.A} {next : P.B a → FreeM P Unit} (b : P.B a)
-    (e : (q : ChallengeNode l (next b)) × challengeSpec l (next b) q) :
-    (q : ChallengeNode l (.liftBind a next)) × challengeSpec l (.liftBind a next) q :=
+    (e : (q : ChallengeNode roles (next b)) × challengeSpec roles (next b) q) :
+    (q : ChallengeNode roles (.liftBind a next)) × challengeSpec roles (.liftBind a next) q :=
   ⟨ChallengeNode.child b e.1, e.2⟩
 
 /-- The challenge nodes of a transcript in execution order, paired with their recorded answers. -/
-def Transcript.challengeEntries : {s : FreeM P Unit} → Transcript l s →
-    List ((q : ChallengeNode l s) × challengeSpec l s q)
+def Transcript.challengeEntries : {protocol : FreeM P Unit} → Transcript roles protocol →
+    List ((q : ChallengeNode roles protocol) × challengeSpec roles protocol q)
   | .pure _, _ => []
   | .liftBind a _next, ⟨x, tail⟩ =>
-    let b := l.toFunB a x
+    let b := roles.toFunB a x
     let entries := (challengeEntries tail).map (ChallengeNode.liftEntry b)
-    match h : owner l a with
+    match h : owner roles a with
     | .receiver => ⟨⟨.inl ⟨⟩, h⟩, x⟩ :: entries
     | .sender => entries
 
 /-- A transcript visits each challenge node at most once. -/
-theorem Transcript.challengeEntries_nodup {s : FreeM P Unit} (tr : Transcript l s) :
+theorem Transcript.challengeEntries_nodup {protocol : FreeM P Unit} (tr : Transcript roles
+    protocol) :
     (tr.challengeEntries.map Sigma.fst).Nodup := by
-  induction s using FreeM.rec with
+  induction protocol using FreeM.rec with
   | pure _ => exact List.nodup_nil
   | liftBind a next ih =>
     obtain ⟨x, tail⟩ := tr
-    let b := l.toFunB a x
+    let b := roles.toFunB a x
     let entries := (Transcript.challengeEntries tail).map (ChallengeNode.liftEntry b)
     have tailDistinct : (entries.map Sigma.fst).Nodup := by
       dsimp only [entries]
-      have mapped := List.Nodup.map (ChallengeNode.child (l := l) (next := next) b).injective
+      have mapped := List.Nodup.map (ChallengeNode.child (roles := roles) (next := next)
+        b).injective
         (ih b tail)
       rw [List.map_map] at mapped ⊢
       exact mapped
@@ -71,19 +73,19 @@ theorem Transcript.challengeEntries_nodup {s : FreeM P Unit} (tr : Transcript l 
 /-- Query the supplied handler at each challenge node on the given path.
 Return the nodes paired with their answers in path order. -/
 def replayChallenges {m : Type → Type v} [Monad m] :
-    (s : FreeM P Unit) → Path s →
-    ((q : ChallengeNode l s) → m (challengeSpec l s q)) →
-    m (List ((q : ChallengeNode l s) × challengeSpec l s q))
+    (protocol : FreeM P Unit) → Path protocol →
+    ((q : ChallengeNode roles protocol) → m (challengeSpec roles protocol q)) →
+    m (List ((q : ChallengeNode roles protocol) × challengeSpec roles protocol q))
   | .pure _, _, _ => pure []
   | .liftBind a next, ⟨b, path⟩, draw => do
-    match h : owner l a with
+    match h : owner roles a with
     | .receiver =>
-      let x ← rootDraw l a next draw h
-      let tail ← replayChallenges (next b) path (childDraw l a next draw b)
+      let x ← rootDraw roles a next draw h
+      let tail ← replayChallenges (next b) path (childDraw roles a next draw b)
       pure (⟨⟨.inl ⟨⟩, h⟩, x⟩ :: tail.map (ChallengeNode.liftEntry b))
     | .sender =>
       List.map (ChallengeNode.liftEntry b) <$>
-        replayChallenges (next b) path (childDraw l a next draw b)
+        replayChallenges (next b) path (childDraw roles a next draw b)
 
 private theorem cache_foldl_of_notMem {ι : Type} [DecidableEq ι] {spec : OracleSpec ι}
     (entries : List ((q : ι) × spec.Range q)) {q : ι} (h : q ∉ entries.map Sigma.fst)
@@ -110,44 +112,45 @@ private theorem cache_foldl_of_mem {ι : Type} [DecidableEq ι] {spec : OracleSp
 
 section CachedReplay
 
-variable {s : FreeM P Unit} [DecidableEq (ChallengeNode l s)]
+variable {protocol : FreeM P Unit} [DecidableEq (ChallengeNode roles protocol)]
 
 /-- Writing the transcript's entries into a cache records each challenge at its node. -/
 theorem Transcript.foldl_challengeEntries_lookup_eq_some
-    (tr : Transcript l s) (cache : (challengeSpec l s).QueryCache)
-    {e : (q : ChallengeNode l s) × challengeSpec l s q} (he : e ∈ tr.challengeEntries) :
+    (tr : Transcript roles protocol) (cache : (challengeSpec roles protocol).QueryCache)
+    {e : (q : ChallengeNode roles protocol) × challengeSpec roles protocol q}
+      (he : e ∈ tr.challengeEntries) :
     (tr.challengeEntries.foldl (fun c entry => c.cacheQuery entry.1 entry.2) cache) e.1 =
       some e.2 :=
   cache_foldl_of_mem _ tr.challengeEntries_nodup cache he
 
 /-- Writing the transcript's entries into a cache preserves entries outside the transcript. -/
 theorem Transcript.foldl_challengeEntries_lookup_eq_self
-    (tr : Transcript l s) (cache : (challengeSpec l s).QueryCache)
-    {q : ChallengeNode l s} (h : q ∉ tr.challengeEntries.map Sigma.fst) :
+    (tr : Transcript roles protocol) (cache : (challengeSpec roles protocol).QueryCache)
+    {q : ChallengeNode roles protocol} (h : q ∉ tr.challengeEntries.map Sigma.fst) :
     (tr.challengeEntries.foldl (fun c entry => c.cacheQuery entry.1 entry.2) cache) q = cache q :=
   cache_foldl_of_notMem _ h cache
 
 end CachedReplay
 
 private theorem replayChallenges_run_eq_pure {m : Type → Type v} [Monad m] [LawfulMonad m]
-    {σ : Type} {s : FreeM P Unit} (tr : Transcript l s) (state : σ)
-    (draw : (q : ChallengeNode l s) → StateT σ m (challengeSpec l s q))
+    {σ : Type} {protocol : FreeM P Unit} (tr : Transcript roles protocol) (state : σ)
+    (draw : (q : ChallengeNode roles protocol) → StateT σ m (challengeSpec roles protocol q))
     (hit : ∀ e ∈ tr.challengeEntries, (draw e.1).run state = pure (e.2, state)) :
-    (replayChallenges s tr.path draw).run state = pure (tr.challengeEntries, state) := by
-  induction s using FreeM.rec with
+    (replayChallenges protocol tr.path draw).run state = pure (tr.challengeEntries, state) := by
+  induction protocol using FreeM.rec with
   | pure _ => rfl
   | liftBind a next ih =>
     obtain ⟨x, tail⟩ := tr
-    change (replayChallenges (.liftBind a next) ⟨l.toFunB a x, Transcript.path tail⟩ draw).run
-      state = pure (Transcript.challengeEntries (s := .liftBind a next) ⟨x, tail⟩, state)
+    change (replayChallenges (.liftBind a next) ⟨roles.toFunB a x, Transcript.path tail⟩ draw).run
+      state = pure (Transcript.challengeEntries (protocol := .liftBind a next) ⟨x, tail⟩, state)
     simp only [replayChallenges, Transcript.challengeEntries] at hit ⊢
     split
     · rename_i h
       split at hit
-      · rw [StateT.run_bind, show (rootDraw l a next draw h).run state = pure (x, state)
+      · rw [StateT.run_bind, show (rootDraw roles a next draw h).run state = pure (x, state)
           from hit ⟨⟨.inl ⟨⟩, h⟩, x⟩ List.mem_cons_self]
         refine (LawfulMonad.pure_bind _ _).trans ?_
-        rw [StateT.run_bind, ih _ tail (childDraw l a next draw _) (fun e he =>
+        rw [StateT.run_bind, ih _ tail (childDraw roles a next draw _) (fun e he =>
           hit (ChallengeNode.liftEntry _ e)
             (List.mem_cons_of_mem _ (List.mem_map_of_mem he)))]
         exact LawfulMonad.pure_bind _ _
@@ -157,31 +160,34 @@ private theorem replayChallenges_run_eq_pure {m : Type → Type v} [Monad m] [La
       split at hit
       · rename_i hr
         cases h.symm.trans hr
-      · rw [StateT.run_map, ih _ tail (childDraw l a next draw _) (fun e he =>
+      · rw [StateT.run_map, ih _ tail (childDraw roles a next draw _) (fun e he =>
           hit (ChallengeNode.liftEntry _ e) (List.mem_map_of_mem he))]
         simp only [LawfulApplicative.map_pure]
 
 /-- Replaying a path from a cache containing the transcript's challenges returns precisely those
 challenges and preserves the cache. -/
-theorem replayChallenges_cached {s : FreeM P Unit} [DecidableEq (ChallengeNode l s)]
-    [∀ q, SampleableType (challengeSpec l s q)]
-    (tr : Transcript l s) (cache : (challengeSpec l s).QueryCache)
+theorem replayChallenges_cached {protocol : FreeM P Unit} [DecidableEq (ChallengeNode roles
+    protocol)]
+    [∀ q, SampleableType (challengeSpec roles protocol q)]
+    (tr : Transcript roles protocol) (cache : (challengeSpec roles protocol).QueryCache)
     (hit : ∀ e ∈ tr.challengeEntries, cache e.1 = some e.2) :
-    (replayChallenges s tr.path (challengeSpec l s).randomOracle).run cache =
+    (replayChallenges protocol tr.path (challengeSpec roles protocol).randomOracle).run cache =
       pure (tr.challengeEntries, cache) :=
   replayChallenges_run_eq_pure tr cache _ fun e he =>
     QueryImpl.withCaching_run_some uniformSampleImpl (hit e he)
 
 /-- Replaying a path through keyed queries returns the transcript's challenges when the cached
 answers at the chosen keys decode to the recorded values. Replay preserves the keyed cache. -/
-theorem replayChallenges_keyed {s : FreeM P Unit} {κ : Type} [DecidableEq κ]
+theorem replayChallenges_keyed {protocol : FreeM P Unit} {κ : Type} [DecidableEq κ]
     {spec : OracleSpec κ} [∀ q, SampleableType (spec.Range q)]
-    (tr : Transcript l s) (cache : spec.QueryCache)
-    (key : ChallengeNode l s → κ)
-    (decode : (q : ChallengeNode l s) → spec.Range (key q) → challengeSpec l s q)
+    (tr : Transcript roles protocol) (cache : spec.QueryCache)
+    (key : ChallengeNode roles protocol → κ)
+    (decode : (q : ChallengeNode roles protocol) → spec.Range (key q) → challengeSpec roles
+      protocol q)
     (hit : ∀ e ∈ tr.challengeEntries,
       ∃ x, cache (key e.1) = some x ∧ decode e.1 x = e.2) :
-    (replayChallenges s tr.path (fun q => decode q <$> spec.randomOracle (key q))).run cache =
+    (replayChallenges protocol tr.path (fun q => decode q <$> spec.randomOracle (key q))).run cache
+      =
       pure (tr.challengeEntries, cache) := by
   apply replayChallenges_run_eq_pure
   intro e he
@@ -208,20 +214,22 @@ private theorem cache_eq_foldl_of_mem_support_run
     (impl : QueryImpl ambient (StateT (σ × C) ProbComp))
     (frame : ∀ {α} (p : OracleComp ambient α) (st : σ × C) (z : α × (σ × C)),
       z ∈ support ((simulateQ impl p).run st) → z.2.2 = st.2)
-    (s : FreeM P Unit) {Out : Transcript l s → Type} (p : Prover l ambient s Out)
-    (draw : (q : ChallengeNode l s) → StateT (σ × C) ProbComp (challengeSpec l s q))
-    (write : (q : ChallengeNode l s) → challengeSpec l s q → C → C)
+    (protocol : FreeM P Unit) {ProverOut : Transcript roles protocol → Type} (p : Prover roles
+      ambient protocol ProverOut)
+    (draw : (q : ChallengeNode roles protocol) → StateT (σ × C) ProbComp (challengeSpec roles
+      protocol q))
+    (write : (q : ChallengeNode roles protocol) → challengeSpec roles protocol q → C → C)
     (record : ∀ q st z, z ∈ support ((draw q).run st) → z.2.2 = write q z.1 st.2)
-    (st : σ × C) (z : ((tr : Transcript l s) × Out tr × Unit) × (σ × C))
-    (hz : z ∈ support ((Interaction.TwoParty.Lens.run s (p.simulate impl)
-      (sampler l s draw)).run st)) :
+    (st : σ × C) (z : ((tr : Transcript roles protocol) × ProverOut tr × Unit) × (σ × C))
+    (hz : z ∈ support ((Interaction.TwoParty.Lens.run protocol (p.simulate impl)
+      (sampler roles protocol draw)).run st)) :
     z.2.2 = z.1.1.challengeEntries.foldl (fun c e => write e.1 e.2 c) st.2 := by
-  induction s using FreeM.rec generalizing st with
+  induction protocol using FreeM.rec generalizing st with
   | pure value =>
     cases value
     change z.2.2 = st.2
-    change z ∈ support ((Interaction.TwoParty.Lens.run (l := l)
-      (m := StateT (σ × C) ProbComp) (OutP := Out) (OutC := fun _ => Unit) (.pure PUnit.unit)
+    change z ∈ support ((Interaction.TwoParty.Lens.run (l := roles)
+      (m := StateT (σ × C) ProbComp) (OutP := ProverOut) (OutC := fun _ => Unit) (.pure PUnit.unit)
       (simulateQ impl p) (pure ())).run st) at hz
     rw [run_pure] at hz
     simp only [LawfulMonad.pure_bind, StateT.run_bind, StateT.run_pure, mem_support_bind_iff,
@@ -231,17 +239,17 @@ private theorem cache_eq_foldl_of_mem_support_run
   | liftBind a next ih =>
     have hz' : z ∈ support
         (((Interaction.TwoParty.Lens.run (.liftBind a next) (p.simulate impl)
-          (sampler l _ draw)) >>= pure).run st) := by
+          (sampler roles _ draw)) >>= pure).run st) := by
       rw [_root_.bind_pure]
       exact hz
-    rcases h : owner l a with _ | _
+    rcases h : owner roles a with _ | _
     · rw [run_sampler_sender h, Prover.simulate_node, cast_map_choice_simulateQ h,
         bind_map_left] at hz'
       simp only [StateT.run_bind, StateT.run_pure, mem_support_bind_iff,
         mem_support_pure_iff] at hz'
       obtain ⟨⟨msg, st'⟩, hmsg, ⟨tail, st''⟩, htail, rfl⟩ := hz'
-      let b := l.toFunB a msg.1
-      have child := ih b _ (childDraw l a next draw b)
+      let b := roles.toFunB a msg.1
+      have child := ih b _ (childDraw roles a next draw b)
         (fun q => write (ChallengeNode.child b q))
         (fun q => record (ChallengeNode.child b q)) st' (tail, st'') htail
       rw [child, frame _ _ _ hmsg]
@@ -256,8 +264,8 @@ private theorem cache_eq_foldl_of_mem_support_run
       simp only [StateT.run_bind, StateT.run_pure, mem_support_bind_iff,
         mem_support_pure_iff] at hz'
       obtain ⟨⟨reply, st'⟩, hreply, ⟨x, st''⟩, hx, ⟨tail, st'''⟩, htail, rfl⟩ := hz'
-      let b := l.toFunB a x
-      have child := ih b _ (childDraw l a next draw b)
+      let b := roles.toFunB a x
+      have child := ih b _ (childDraw roles a next draw b)
         (fun q => write (ChallengeNode.child b q))
         (fun q => record (ChallengeNode.child b q)) st'' (tail, st''') htail
       rw [child]
@@ -291,28 +299,31 @@ end CachedInteraction
 
 section CachedRun
 
-variable {ι : Type} {ambient : OracleSpec ι} {s : FreeM P Unit}
-  [DecidableEq (ChallengeNode l s)] [∀ q, SampleableType (challengeSpec l s q)]
+variable {ι : Type} {ambient : OracleSpec ι} {protocol : FreeM P Unit}
+  [DecidableEq (ChallengeNode roles protocol)] [∀ q, SampleableType (challengeSpec roles protocol
+    q)]
 
 /-- For every outcome in the support of a cached interaction, the final cache is the initial
 cache updated with the transcript's challenge entries. Entries outside the transcript are
 preserved. -/
 theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle unifSpec ambient)
-    {Out : Transcript l s → Type} (p : Prover l (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec l s).QueryCache)
-    {z : ((tr : Transcript l s) × Out tr × Unit) ×
-      (world.State × (challengeSpec l s).QueryCache)}
-    (hz : z ∈ support ((simulateQ (world.prod (.cached (challengeSpec l s))).withImports.impl
-      (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
-        (sampler l s QueryImpl.challengeWithCoins))).run st)) :
+    {ProverOut : Transcript roles protocol → Type} (p : Prover roles (unifSpec + ambient)
+      protocol ProverOut)
+    (st : world.State × (challengeSpec roles protocol).QueryCache)
+    {z : ((tr : Transcript roles protocol) × ProverOut tr × Unit) ×
+      (world.State × (challengeSpec roles protocol).QueryCache)}
+    (hz : z ∈ support ((simulateQ (world.prod (.cached (challengeSpec roles
+      protocol))).withImports.impl
+      (Interaction.TwoParty.Lens.run protocol (p.simulate QueryImpl.proverWithCoins)
+        (sampler roles protocol QueryImpl.challengeWithCoins))).run st)) :
     z.2.2 = z.1.1.challengeEntries.foldl (fun c e => c.cacheQuery e.1 e.2) st.2 := by
   rw [simulateQ_run_simulate_sampler] at hz
-  let oracle := world.prod (.cached (challengeSpec l s))
+  let oracle := world.prod (.cached (challengeSpec roles protocol))
   let impl := oracle.withImports.impl
-  change z ∈ support ((Interaction.TwoParty.Lens.run s
+  change z ∈ support ((Interaction.TwoParty.Lens.run protocol
     (p.simulate ⟨fun q => simulateQ impl (QueryImpl.proverWithCoins q)⟩)
-    (sampler l s fun q => simulateQ impl (QueryImpl.challengeWithCoins q))).run st) at hz
-  refine cache_eq_foldl_of_mem_support_run _ ?_ s p _ (fun q value c => c.cacheQuery q value)
+    (sampler roles protocol fun q => simulateQ impl (QueryImpl.challengeWithCoins q))).run st) at hz
+  refine cache_eq_foldl_of_mem_support_run _ ?_ protocol p _ (fun q value c => c.cacheQuery q value)
     ?_ st z hz
   · intro α program state outcome ho
     apply simulateQ_proverWithCoins_cache_eq world program state
@@ -322,8 +333,9 @@ theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle unifSpec ambi
     rw [show simulateQ impl (QueryImpl.challengeWithCoins q) = impl (.inr (.inr q)) from
       simulateQ_spec_query impl _] at ho
     change outcome ∈ support
-      ((fun x : (challengeSpec l s).Range q × (challengeSpec l s).QueryCache =>
-        (x.1, state.1, x.2)) <$> ((challengeSpec l s).randomOracle q).run state.2) at ho
+      ((fun x : (challengeSpec roles protocol).Range q × (challengeSpec roles protocol).QueryCache
+        =>
+        (x.1, state.1, x.2)) <$> ((challengeSpec roles protocol).randomOracle q).run state.2) at ho
     rw [_root_.support_map] at ho
     obtain ⟨x, hx, rfl⟩ := ho
     exact QueryImpl.withCaching_run_eq_cacheQuery uniformSampleImpl hx
@@ -331,14 +343,16 @@ theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle unifSpec ambi
 /-- For every outcome in the support of a cached interaction, replaying its path from the final
 cache returns the transcript's challenge entries in order and preserves the cache. -/
 theorem replayChallenges_of_mem_support_cached_run (world : StatefulOracle unifSpec ambient)
-    {Out : Transcript l s → Type} (p : Prover l (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec l s).QueryCache)
-    {z : ((tr : Transcript l s) × Out tr × Unit) ×
-      (world.State × (challengeSpec l s).QueryCache)}
-    (hz : z ∈ support ((simulateQ (world.prod (.cached (challengeSpec l s))).withImports.impl
-      (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
-        (sampler l s QueryImpl.challengeWithCoins))).run st)) :
-    (replayChallenges s z.1.1.path (challengeSpec l s).randomOracle).run z.2.2 =
+    {ProverOut : Transcript roles protocol → Type} (p : Prover roles (unifSpec + ambient)
+      protocol ProverOut)
+    (st : world.State × (challengeSpec roles protocol).QueryCache)
+    {z : ((tr : Transcript roles protocol) × ProverOut tr × Unit) ×
+      (world.State × (challengeSpec roles protocol).QueryCache)}
+    (hz : z ∈ support ((simulateQ (world.prod (.cached (challengeSpec roles
+      protocol))).withImports.impl
+      (Interaction.TwoParty.Lens.run protocol (p.simulate QueryImpl.proverWithCoins)
+        (sampler roles protocol QueryImpl.challengeWithCoins))).run st)) :
+    (replayChallenges protocol z.1.1.path (challengeSpec roles protocol).randomOracle).run z.2.2 =
       pure (z.1.1.challengeEntries, z.2.2) := by
   apply replayChallenges_cached
   rw [cache_eq_of_mem_support_cached_run world p st hz]

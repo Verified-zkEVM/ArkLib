@@ -50,7 +50,8 @@ theorem intervalVerifier_run_zero {ι : Type} (ambient : OracleSpec ι)
     (start : ℕ) (bound : start + 0 ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     {Out : Type} (prover : OracleComp ambient Out) :
-    (intervalVerifier R deg n D ambient start 0 bound).run (Out := fun _ => Out) stmt data prover =
+    (intervalVerifier R deg n D ambient start 0 bound).run (ProverOut := fun _ => Out)
+      stmt data prover =
       (fun out => (⟨PUnit.unit, out,
         some ((intervalInitial start 0 bound stmt).finish, data)⟩ :
           Outcome oracleRoles (protocol R deg 0) (fun _ => Out)

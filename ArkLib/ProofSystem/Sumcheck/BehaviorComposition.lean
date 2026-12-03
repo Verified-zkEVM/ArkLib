@@ -42,7 +42,7 @@ noncomputable def behaviorPublicIntervalCompatibility (start count : ℕ)
 theorem suffixRoute_behaviorPublicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
     (msg : R⦃≤ deg⦄[X]) (r : R) (tail : Transcript oracleRoles (protocol R deg count)) :
-    (OracleVerifier.suffixRoute (s₂ := fun _ => protocol R deg count)
+    (OracleVerifier.suffixRoute (protocol₂ := fun _ => protocol R deg count)
       (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)) stmt _
       (toView _ (consTranscript msg r tail))).f
         (data, oracleMessages _ (consTranscript msg r tail)) =

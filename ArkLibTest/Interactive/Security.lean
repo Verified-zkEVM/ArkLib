@@ -255,7 +255,7 @@ def state : StateFunction plainRoles coin Bool (fun _ => True) (· = true)
 example : rbrSoundness plainRoles coin (fun _ => True) (· = true)
     (fun stmt _ => stmt = true) draw (fun _ => 0) := by
   refine ⟨state, ?_⟩
-  intro stmt _ _ a next sp h history
+  intro stmt _ _ a next pathPrefix h history
   simp [state]
 
 /-- Knowledge of a true Boolean statement is preserved at every prefix. -/
@@ -275,7 +275,7 @@ example : rbrKnowledgeSoundnessOfNodes plainRoles coin (fun _ => True)
     (fun stmt (_ : Unit) => stmt = true) (fun stmt _ (_ : Unit) => stmt = true)
     draw (fun _ => 0) := by
   refine ⟨knowledgeState, ?_⟩
-  intro stmt _ a next sp h history
+  intro stmt _ a next pathPrefix h history
   simp [knowledgeState]
 
 /-- On zero rounds the promise `b = true` makes extraction immediate, while every input accepts. -/
@@ -289,14 +289,14 @@ def promisedState : KnowledgeStateFunction plainRoles zero Bool (fun _ _ => Unit
   extractStep _ {_ _} _ _ _ _ := ()
   extractLeaf _ _ _ _ := ()
   emptyTranscript _ h _ _ := h
-  proverMove sp _ _ _ := nomatch sp
+  proverMove pathPrefix _ _ _ := nomatch pathPrefix
   fullTranscript _ _ _ _ _ := trivial
 
 /-- The promise excludes `false`, so its accepted runs need no witness. -/
 example (err : ChallengeNode plainRoles zero → ℝ≥0∞) :
     rbrKnowledgeSoundnessOfNodes plainRoles zero (· = true) (fun b (_ : Unit) => b = true)
       (fun (_ : Bool) _ (_ : Unit) => True) ⟨fun c => c.val.elim⟩ err :=
-  ⟨promisedState, fun _ _ _ _ sp => nomatch sp⟩
+  ⟨promisedState, fun _ _ _ _ pathPrefix => nomatch pathPrefix⟩
 
 /-! ### A classical one-challenge protocol
 
@@ -335,8 +335,8 @@ def coinVerifier : Verifier counter coin Bool (fun _ => Nat) where
     let n ← liftM (counter.query ())
     pure (if (stmt || v.val.1) = true then some n else none)
 
-theorem decide_run' (stmt : Bool) (p) (v) (st : Nat) :
-    (simulateQ tick (coinVerifier.decide stmt p v).run).run' st =
+theorem decide_run' (stmt : Bool) (path) (v) (st : Nat) :
+    (simulateQ tick (coinVerifier.decide stmt path v).run).run' st =
       pure (if (stmt || v.val.1) = true then some st else none) := by
   rfl
 
@@ -364,16 +364,16 @@ theorem validAcceptance_iff {langOut : Nat → Prop} (hl : ∀ t, langOut t) (st
 def coinState : StateFunction plainRoles coin Bool (boolRelation.admissible)
     (boolRelation.language) (fun stmt tr => coinVerifier.validAcceptance tick stmt tr
       ((anyOutput tr.path).language)) where
-  toFun {_} sp history stmt := match sp, history with
+  toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
     | .down _ _, history => (stmt || (history.1.1 : Bool)) = true
   emptyTranscript _ _ h := ⟨(), h⟩
-  proverMove sp _ _ h := by
-    cases sp with
+  proverMove pathPrefix _ _ h := by
+    cases pathPrefix with
     | root => exact nomatch h
     | down _ tail => cases tail
-  fullTranscript sp history stmt h := by
-    cases sp with
+  fullTranscript pathPrefix history stmt h := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
@@ -434,8 +434,8 @@ example (ε : ℝ≥0∞) :
 theorem coin_rbrSoundness :
     coinVerifier.rbrSoundness tick boolRelation anyOutput draw (fun _ => 1 / 2) := by
   refine ⟨coinState, ?_⟩
-  intro stmt _ _ a next sp h history
-  cases sp with
+  intro stmt _ _ a next pathPrefix h history
+  cases pathPrefix with
   | down _ tail => cases tail
   | root =>
     rw [sampleAt_root, ← uniform_true]
@@ -476,29 +476,29 @@ def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit
     _ => True)
     (fun b _ => b = true) (fun stmt tr (_ : Unit) =>
       coinVerifier.validAcceptance tick stmt tr (fun _ => True)) where
-  Witness _ {_} sp history := match sp, history with
+  Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Unit
     | .down _ _, history => {b : Bool // b = history.1.1}
-  toFun stmt {_} sp history _ := match sp, history with
+  toFun stmt {_} pathPrefix history _ := match pathPrefix, history with
     | .root _, _ => stmt = true
     | .down _ _, history => (stmt || (history.1.1 : Bool)) = true
   extractRoot _ _ := ()
-  extractStep _ {_ _} sp _ _ _ := by
-    cases sp with
+  extractStep _ {_ _} pathPrefix _ _ _ := by
+    cases pathPrefix with
     | root => exact ()
     | down _ tail => cases tail
-  extractLeaf _ sp history _ := by
-    cases sp with
+  extractLeaf _ pathPrefix history _ := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       exact ⟨history.1.1, rfl⟩
   emptyTranscript _ _ _ h := h
-  proverMove sp _ _ h := by
-    cases sp with
+  proverMove pathPrefix _ _ h := by
+    cases pathPrefix with
     | root => exact nomatch h
     | down _ tail => cases tail
-  fullTranscript sp history stmt _ h := by
-    cases sp with
+  fullTranscript pathPrefix history stmt _ h := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
@@ -510,8 +510,8 @@ theorem coin_rbrKnowledgeSoundness :
       (fun b (_ : Unit) => b = true)
       (fun _ _ (_ : Nat) (_ : Unit) => True) draw (fun _ => 1 / 2) := by
   refine ⟨coinKnowledge, ?_⟩
-  intro stmt _ a next sp h history
-  cases sp with
+  intro stmt _ a next pathPrefix h history
+  cases pathPrefix with
   | down _ tail => cases tail
   | root =>
     rw [prefixSampleAt_ofNodes, sampleAt_root, ← uniform_true]
@@ -587,32 +587,32 @@ def payloadKnowledge : KnowledgeStateFunction plainRoles payloadMsg Nat (fun _ =
     => Nat)
     (fun _ => True) (fun stmt w => w ≤ stmt) (fun stmt tr (_ : BoundedIndex tr) =>
       payloadVerifier.validAcceptance tick stmt tr (fun _ => True)) where
-  Witness _ {_} sp history := match sp, history with
+  Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Nat
     | .down _ _, history => Fin ((show Nat from history.1.1) + 1)
-  toFun stmt {_} sp history w := match sp, history, w with
+  toFun stmt {_} pathPrefix history w := match pathPrefix, history, w with
     | .root _, _, w => w ≤ stmt
     | .down _ _, history, _ => (show Nat from history.1.1) = stmt
   extractRoot _ w := w
-  extractStep _ {_ _} sp _ _ w := by
-    cases sp with
+  extractStep _ {_ _} pathPrefix _ _ w := by
+    cases pathPrefix with
     | root => exact Fin.val w
     | down _ tail => cases tail
-  extractLeaf _ sp history w := by
-    cases sp with
+  extractLeaf _ pathPrefix history w := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       exact w
   emptyTranscript _ _ _ h := h
-  proverMove sp _ _ _ x w h := by
-    cases sp with
+  proverMove pathPrefix _ _ _ x w h := by
+    cases pathPrefix with
     | root =>
       change (show Nat from x) = _ at h
       subst h
       exact Nat.le_of_lt_succ w.isLt
     | down _ tail => cases tail
-  fullTranscript sp history stmt _ h := by
-    cases sp with
+  fullTranscript pathPrefix history stmt _ h := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
@@ -647,8 +647,8 @@ theorem payload_rbrKnowledgeSoundness
       (fun stmt (w : Nat) => w ≤ stmt)
       (fun _ tr (_ : Nat) (_ : BoundedIndex tr) => True) draw (fun _ => 0) := by
   refine ⟨payloadKnowledge, ?_⟩
-  intro _ _ a next sp h _
-  cases sp with
+  intro _ _ a next pathPrefix h _
+  cases pathPrefix with
   | root => exact nomatch h
   | down _ tail => cases tail
 
@@ -730,7 +730,7 @@ instance : Countable (Transcript plainRoles coin) :=
 
 /-- The classical model of the coin verifier, with fresh challenges and a shared counter. -/
 noncomputable abbrev coinModel :=
-  coinVerifier.classicalModel (Out := fun _ => Nat) coinOracle
+  coinVerifier.classicalModel (ProverOut := fun _ => Nat) coinOracle
 
 /-- The classical model pairs the counting prover's statement with the outcome from `coinObs`
 on a uniform challenge. -/
@@ -787,15 +787,15 @@ instance : ∀ b, Countable (coinInput.Witness b) := fun _ =>
   inferInstanceAs (Countable (Bool × Nat))
 
 /-- The payload is the claimed output and its witness. The extractor reads the same number. -/
-def coinDecoder : Extractor.OutputDecoder (l := plainRoles) (Out := fun _ => Nat)
-    (Wout := fun _ => Nat) anyOutput where
+def coinDecoder : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := fun _ => Nat)
+    (WitOut := fun _ => Nat) anyOutput where
   claim _ n := some n
   witness obs _ _ := some obs.2.1
   convert _ _ n := n
 
 /-- The prover's numeric payload is the witness at any accepted statement. -/
-def coinReadWitness : Extractor.OutputReader (l := plainRoles) (s := coin)
-    (Out := fun _ => Nat) (Wout := fun _ => Nat) (T := fun _ => Nat) :=
+def coinReadWitness : Extractor.OutputReader (roles := plainRoles) (protocol := coin)
+    (ProverOut := fun _ => Nat) (WitOut := fun _ => Nat) (StmtOut := fun _ => Nat) :=
   coinDecoder.reader
 
 /-- Judge a coin outcome against `anyOutput`: the prover's output is its claimed statement,
@@ -837,17 +837,17 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness)
       ∃ n, w = some ((tr.1 : Bool), n))
     (stmt : Bool) (adv : Prover plainRoles (unifSpec + counter) coin (fun _ => Nat)) :
     𝒟[coinOracle.experiment (extractionGame
-      (ambient := counter) (Out := fun _ => Nat) coinVerifier
+      (ambient := counter) (ProverOut := fun _ => Nat) coinVerifier
       coinReadWitness E stmt adv (OracleSpec.SubSpec.identity counter))]
       {z | coinJudgement.valid z.1 ∧ ∀ wit ∈ z.2, ¬ coinInput.rel stmt wit} = 0 := by
   refine evalDist.apply_eq_zero_of_disjoint_support _ (Set.to_countable _).measurableSet ?_
   rintro z hz ⟨⟨t, ht, out, hout, -⟩, hbad⟩
   change z.1.2.2 = some t at ht
   have hprogram := StatefulOracle.support_experiment_subset coinOracle (extractionGame
-    (ambient := counter) (Out := fun _ => Nat) coinVerifier
+    (ambient := counter) (ProverOut := fun _ => Nat) coinVerifier
     coinReadWitness E stmt adv (OracleSpec.SubSpec.identity counter)) hz
   obtain ⟨hrun, -, hext⟩ := mem_support_extractionGame
-    (ambient := counter) (Out := fun _ => Nat) coinVerifier
+    (ambient := counter) (ProverOut := fun _ => Nat) coinVerifier
     coinReadWitness E stmt adv
     (OracleSpec.SubSpec.identity counter) hprogram
   have hacc := accepted_of_mem_support stmt adv hrun ht
@@ -869,7 +869,7 @@ example : coinVerifier.classicalKnowledgeSoundnessWith coinOracle coinInput anyO
 
 /-- The transcript-only extractor certifies the same bound without either log. -/
 example : coinModel.knowledgeSoundnessWith coinInput anyOutput (fun _ => coinJudgement)
-    (classicalTranscriptOnly (ambient := counter) (Out := fun _ => Nat) coinInput.Witness
+    (classicalTranscriptOnly (ambient := counter) (ProverOut := fun _ => Nat) coinInput.Witness
       coinVerifier coinOracle
       coinDecoder (OracleSpec.SubSpec.identity counter)
       (OracleSpec.SubSpec.identity_lawful counter) Function.injective_id)

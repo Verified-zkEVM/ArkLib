@@ -27,15 +27,15 @@ abbrev ambient : OracleSpec Nat := Nat →ₒ Unit
 /-- The decision records 1, records 2, reads the sent oracle, and accepts with it or rejects. -/
 def verifier (accept : Bool) : OracleVerifier ambient pairSend Unit (fun _ => Nat) inputs
     (fun _ => exported) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact OptionT.mk do
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 1))
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 2))
       let sent : Nat ← liftM ((ambient + pairBundle.spec).query (.inr (.inr (.inl ()))))
       pure (if accept then some sent else none)
-  outputMap _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact closeMap
 
 /-- The prover makes the `setup` events and event 0, sends `(message, hidden)`, and keeps

@@ -52,19 +52,19 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 /-- The draws of the subtree after the branch `b`, taken from the draws of the whole tree. -/
-def childDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+def childDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} (a : P.A) (next : P.B a → FreeM P Unit)
-    (draw : (c : ChallengeNode l (.liftBind a next)) →
-      m (challengeSpec l (.liftBind a next) c)) (b : P.B a)
-    (c : ChallengeNode l (next b)) : m (challengeSpec l (next b) c) :=
+    (draw : (c : ChallengeNode roles (.liftBind a next)) →
+      m (challengeSpec roles (.liftBind a next) c)) (b : P.B a)
+    (c : ChallengeNode roles (next b)) : m (challengeSpec roles (next b) c) :=
   draw (ChallengeNode.child b c)
 
 /-- The draw at the root of the tree, when the root is a challenge node. -/
-def rootDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+def rootDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} (a : P.A) (next : P.B a → FreeM P Unit)
-    (draw : (c : ChallengeNode l (.liftBind a next)) →
-      m (challengeSpec l (.liftBind a next) c)) (h : owner l a = .receiver) :
-    m (Move l a) := draw ⟨.inl ⟨⟩, h⟩
+    (draw : (c : ChallengeNode roles (.liftBind a next)) →
+      m (challengeSpec roles (.liftBind a next) c)) (h : owner roles a = .receiver) :
+    m (Move roles a) := draw ⟨.inl ⟨⟩, h⟩
 
 /-- The sampler's step at one node. At a prover move (`sender`) it draws nothing and waits for the
 move. At a challenge (`receiver`) it runs `draw` and pairs the drawn value with the continuation. It
@@ -117,36 +117,37 @@ theorem simulateQ_samplerNode {ι : Type} {spec : OracleSpec ι}
 
 /-- The sampler of `s` in PolyFun's `PureEnd` form, which does nothing at the leaf. `sampler` is
 this sampler as a strategy. -/
-def samplerEnd {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+def samplerEnd {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] :
-    (s : FreeM P Unit) →
-    ((c : ChallengeNode l s) → m (challengeSpec l s c)) →
-    PureEnd l m .counterpart s (fun _ => Unit)
+    (protocol' : FreeM P Unit) →
+    ((c : ChallengeNode roles protocol') → m (challengeSpec roles protocol' c)) →
+    PureEnd roles m .counterpart protocol' (fun _ => Unit)
   | .pure _, _ => ⟨⟩
   | .liftBind a next, draw =>
-    samplerNode (owner l a) (rootDraw l a next draw) (fun x =>
-      samplerEnd l (next (l.toFunB a x)) (childDraw l a next draw (l.toFunB a x)))
+    samplerNode (owner roles a) (rootDraw roles a next draw) (fun x =>
+      samplerEnd roles (next (roles.toFunB a x)) (childDraw roles a next draw (roles.toFunB a x)))
 
 /-- The sampler of the protocol `s`: the verifier's side of a run, before the decision. At each
 challenge node `c` it runs `draw c`, and elsewhere it does nothing. The draws may be any
 computations. That challenges are uniform is a property of the experiment that answers them, not an
 assumption of the sampler. -/
-def sampler {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
-    {m : Type → Type} [Monad m] (s : FreeM P Unit)
-    (draw : (c : ChallengeNode l s) → m (challengeSpec l s c)) :
-    Counterpart l m s (fun _ => Unit) := (samplerEnd l s draw).toStrategy
+def sampler {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
+    {m : Type → Type} [Monad m] (protocol : FreeM P Unit)
+    (draw : (c : ChallengeNode roles protocol) → m (challengeSpec roles protocol c)) :
+    Counterpart roles m protocol (fun _ => Unit) := (samplerEnd roles protocol draw).toStrategy
 
 /-- At a node, the sampler makes the node's draw if it is a challenge node, and continues with the
 sampler of the subtree that the move selects. -/
-theorem sampler_node {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+theorem sampler_node {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] [LawfulApplicative m]
     (a : P.A) (next : P.B a → FreeM P Unit)
-    (draw : (c : ChallengeNode l (.liftBind a next)) →
-      m (challengeSpec l (.liftBind a next) c)) :
-    sampler l (.liftBind a next) draw =
-      Choice.map .counterpart (owner l a) (fun x (_ : Unit) =>
-        sampler l (next (l.toFunB a x)) (childDraw l a next draw (l.toFunB a x))) <$>
-          samplerNode (owner l a) (rootDraw l a next draw) (fun _ => PUnit.unit) := by
+    (draw : (c : ChallengeNode roles (.liftBind a next)) →
+      m (challengeSpec roles (.liftBind a next) c)) :
+    sampler roles (.liftBind a next) draw =
+      Choice.map .counterpart (owner roles a) (fun x (_ : Unit) =>
+        sampler roles (next (roles.toFunB a x)) (childDraw roles a next draw (roles.toFunB a x)))
+          <$>
+          samplerNode (owner roles a) (rootDraw roles a next draw) (fun _ => PUnit.unit) := by
   simp only [sampler, PureEnd.toStrategy, PureEnd.mapOutput, samplerEnd, samplerNode_map]
   rfl
 
@@ -176,7 +177,7 @@ theorem sampler_challenge {M : Type → Type} [Monad M] [LawfulFunctor M] (C : T
 
 section SamplerLemmas
 
-variable {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
 
 section Sampler
 
@@ -185,33 +186,35 @@ variable {m : Type → Type} [Monad m]
 /-- The sampler passes over a sender node. -/
 private theorem sampler_sender [LawfulApplicative m] {a : P.A}
     {next : P.B a → FreeM P Unit}
-    (h : owner l a = .sender)
-    (d : (c : ChallengeNode l (.liftBind a next)) → m (challengeSpec l (.liftBind a next) c)) :
-    cast (congrArg (fun r => m (Choice .counterpart r (Move l a)
-      (fun x => Counterpart l m (next (l.toFunB a x)) (fun _ => Unit)))) h)
-      (sampler l (.liftBind a next) d) =
-    pure fun x => sampler l (next (l.toFunB a x))
-      fun c => d ⟨.inr ⟨l.toFunB a x, c.val⟩, c.property⟩ := by
+    (h : owner roles a = .sender)
+    (d : (c : ChallengeNode roles (.liftBind a next)) → m (challengeSpec roles (.liftBind a next)
+      c)) :
+    cast (congrArg (fun r => m (Choice .counterpart r (Move roles a)
+      (fun x => Counterpart roles m (next (roles.toFunB a x)) (fun _ => Unit)))) h)
+      (sampler roles (.liftBind a next) d) =
+    pure fun x => sampler roles (next (roles.toFunB a x))
+      fun c => d ⟨.inr ⟨roles.toFunB a x, c.val⟩, c.property⟩ := by
   rw [sampler_node, samplerNode_map]
   exact cast_samplerNode_sender h _ _
 
 /-- The sampler draws at a receiver node, then samples the rest of the protocol. -/
 private theorem sampler_receiver [LawfulFunctor m] {a : P.A}
     {next : P.B a → FreeM P Unit}
-    (h : owner l a = .receiver)
-    (d : (c : ChallengeNode l (.liftBind a next)) → m (challengeSpec l (.liftBind a next) c)) :
-    cast (congrArg (fun r => m (Choice .counterpart r (Move l a)
-      (fun x => Counterpart l m (next (l.toFunB a x)) (fun _ => Unit)))) h)
-      (sampler l (.liftBind a next) d) =
-    (fun x => ⟨x, sampler l (next (l.toFunB a x))
-      fun c => d ⟨.inr ⟨l.toFunB a x, c.val⟩, c.property⟩⟩) <$> d ⟨.inl ⟨⟩, h⟩ := by
-  change _ = (fun x => (⟨x, sampler l (next (l.toFunB a x))
-      (childDraw l a next d (l.toFunB a x))⟩ :
-      (x : Move l a) × Counterpart l m (next (l.toFunB a x)) (fun _ => Unit))) <$>
-    rootDraw l a next d h
+    (h : owner roles a = .receiver)
+    (d : (c : ChallengeNode roles (.liftBind a next)) → m (challengeSpec roles (.liftBind a next)
+      c)) :
+    cast (congrArg (fun r => m (Choice .counterpart r (Move roles a)
+      (fun x => Counterpart roles m (next (roles.toFunB a x)) (fun _ => Unit)))) h)
+      (sampler roles (.liftBind a next) d) =
+    (fun x => ⟨x, sampler roles (next (roles.toFunB a x))
+      fun c => d ⟨.inr ⟨roles.toFunB a x, c.val⟩, c.property⟩⟩) <$> d ⟨.inl ⟨⟩, h⟩ := by
+  change _ = (fun x => (⟨x, sampler roles (next (roles.toFunB a x))
+      (childDraw roles a next d (roles.toFunB a x))⟩ :
+      (x : Move roles a) × Counterpart roles m (next (roles.toFunB a x)) (fun _ => Unit))) <$>
+    rootDraw roles a next d h
   simp only [sampler, PureEnd.toStrategy, PureEnd.mapOutput, samplerEnd]
-  generalize rootDraw l a next d = draw at *
-  generalize owner l a = r at draw h ⊢
+  generalize rootDraw roles a next d = draw at *
+  generalize owner roles a = r at draw h ⊢
   subst h
   simp only [samplerNode, Choice.map, Functor.map_map]
   rfl
@@ -219,18 +222,20 @@ private theorem sampler_receiver [LawfulFunctor m] {a : P.A}
 /-- At a sender node the prover sends a move, then the rest of the protocol runs. -/
 theorem run_sampler_sender [LawfulMonad m] {β : Type} {a : P.A}
     {next : P.B a → FreeM P Unit}
-    (h : owner l a = .sender) {Out : Transcript l (.liftBind a next) → Type}
-    (p : Focal l m (.liftBind a next) Out)
-    (d : (c : ChallengeNode l (.liftBind a next)) → m (challengeSpec l (.liftBind a next) c))
-    (g : ((tr : Transcript l (.liftBind a next)) × Out tr × Unit) → m β) :
-    (Interaction.TwoParty.Lens.run (.liftBind a next) p (sampler l _ d) >>= g) =
-      (cast (congrArg (fun r => m (Choice .focal r (Move l a)
-          (fun x => Focal l m (next (l.toFunB a x)) (fun tr => Out ⟨x, tr⟩)))) h) p >>= fun v =>
-        Interaction.TwoParty.Lens.run (next (l.toFunB a v.1)) v.2
-          (sampler l _ fun c => d ⟨.inr ⟨l.toFunB a v.1, c.val⟩, c.property⟩) >>= fun r =>
+    (h : owner roles a = .sender) {ProverOut : Transcript roles (.liftBind a next) → Type}
+    (p : Focal roles m (.liftBind a next) ProverOut)
+    (d : (c : ChallengeNode roles (.liftBind a next)) → m (challengeSpec roles (.liftBind a next)
+      c))
+    (g : ((tr : Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
+    (Interaction.TwoParty.Lens.run (.liftBind a next) p (sampler roles _ d) >>= g) =
+      (cast (congrArg (fun r => m (Choice .focal r (Move roles a)
+          (fun x => Focal roles m (next (roles.toFunB a x)) (fun tr => ProverOut ⟨x, tr⟩)))) h)
+            p >>= fun v =>
+        Interaction.TwoParty.Lens.run (next (roles.toFunB a v.1)) v.2
+          (sampler roles _ fun c => d ⟨.inr ⟨roles.toFunB a v.1, c.val⟩, c.property⟩) >>= fun r =>
             g ⟨⟨v.1, r.1⟩, r.2.1, r.2.2⟩) := by
   rw [run_node, step_bind]
-  refine (step_sender (owner l a) h _ _ _).trans ?_
+  refine (step_sender (owner roles a) h _ _ _).trans ?_
   refine bind_congr fun v => ?_
   refine (congrArg (· >>= _) (sampler_sender h d)).trans ?_
   simp only [bind_assoc]
@@ -241,19 +246,21 @@ theorem run_sampler_sender [LawfulMonad m] {β : Type} {a : P.A}
 the protocol runs. -/
 theorem run_sampler_receiver [LawfulMonad m] {β : Type} {a : P.A}
     {next : P.B a → FreeM P Unit}
-    (h : owner l a = .receiver) {Out : Transcript l (.liftBind a next) → Type}
-    (p : Focal l m (.liftBind a next) Out)
-    (d : (c : ChallengeNode l (.liftBind a next)) → m (challengeSpec l (.liftBind a next) c))
-    (g : ((tr : Transcript l (.liftBind a next)) × Out tr × Unit) → m β) :
-    (Interaction.TwoParty.Lens.run (.liftBind a next) p (sampler l _ d) >>= g) =
-      (cast (congrArg (fun r => m (Choice .focal r (Move l a)
-          (fun x => Focal l m (next (l.toFunB a x)) (fun tr => Out ⟨x, tr⟩)))) h) p >>= fun f =>
-        (d ⟨.inl ⟨⟩, h⟩ : m (Move l a)) >>= fun x =>
-        Interaction.TwoParty.Lens.run (next (l.toFunB a x)) (f x)
-          (sampler l _ fun c => d ⟨.inr ⟨l.toFunB a x, c.val⟩, c.property⟩) >>= fun r =>
+    (h : owner roles a = .receiver) {ProverOut : Transcript roles (.liftBind a next) → Type}
+    (p : Focal roles m (.liftBind a next) ProverOut)
+    (d : (c : ChallengeNode roles (.liftBind a next)) → m (challengeSpec roles (.liftBind a next)
+      c))
+    (g : ((tr : Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
+    (Interaction.TwoParty.Lens.run (.liftBind a next) p (sampler roles _ d) >>= g) =
+      (cast (congrArg (fun r => m (Choice .focal r (Move roles a)
+          (fun x => Focal roles m (next (roles.toFunB a x)) (fun tr => ProverOut ⟨x, tr⟩)))) h)
+            p >>= fun f =>
+        (d ⟨.inl ⟨⟩, h⟩ : m (Move roles a)) >>= fun x =>
+        Interaction.TwoParty.Lens.run (next (roles.toFunB a x)) (f x)
+          (sampler roles _ fun c => d ⟨.inr ⟨roles.toFunB a x, c.val⟩, c.property⟩) >>= fun r =>
             g ⟨⟨x, r.1⟩, r.2.1, r.2.2⟩) := by
   rw [run_node, step_bind]
-  refine (step_receiver (owner l a) h _ _ _).trans ?_
+  refine (step_receiver (owner roles a) h _ _ _).trans ?_
   refine bind_congr fun f => ?_
   refine (congrArg (· >>= _) (sampler_receiver h d)).trans ?_
   simp only [bind_assoc]
@@ -268,32 +275,35 @@ end SamplerLemmas
 the sampler rather than inside it. PolyFun can therefore replay a run on recorded challenges without
 drawing. For plain and oracle protocols, `toCounterpart_publicCoinSampler` and
 `toCounterpart_publicCoinOracleSampler` show that its counterpart is `sampler`. -/
-def publicCoinSampler {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+def publicCoinSampler {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] :
-    (s : FreeM P Unit) →
-    ((c : ChallengeNode l s) → m (challengeSpec l s c)) →
-    PublicCoinCounterpart l m s (fun _ => Unit)
+    (protocol' : FreeM P Unit) →
+    ((c : ChallengeNode roles protocol') → m (challengeSpec roles protocol' c)) →
+    PublicCoinCounterpart roles m protocol' (fun _ => Unit)
   | .pure _, _ => ⟨⟩
   | .liftBind a next, draw =>
-    match h : owner l a with
+    match h : owner roles a with
     | .sender => by
       simpa only [PublicCoinCounterpart, StrategyOver, contexts, publicCoinSyntax, h] using
-        (fun x => publicCoinSampler l (next (l.toFunB a x))
-            (fun c => draw ⟨.inr ⟨l.toFunB a x, c.val⟩, c.property⟩) :
-          (x : Move l a) → PublicCoinCounterpart l m (next (l.toFunB a x))
+        (fun x => publicCoinSampler roles (next (roles.toFunB a x))
+            (fun c => draw ⟨.inr ⟨roles.toFunB a x, c.val⟩, c.property⟩) :
+          (x : Move roles a) → PublicCoinCounterpart roles m (next (roles.toFunB a x))
             (fun _ => PUnit))
     | .receiver => by
       simpa only [PublicCoinCounterpart, StrategyOver, contexts, publicCoinSyntax, h] using
-        ((draw ⟨.inl ⟨⟩, h⟩, fun x => publicCoinSampler l (next (l.toFunB a x))
-            (fun c => draw ⟨.inr ⟨l.toFunB a x, c.val⟩, c.property⟩)) :
-          m (Move l a) × ((x : Move l a) → PublicCoinCounterpart l m (next (l.toFunB a x))
+        ((draw ⟨.inl ⟨⟩, h⟩, fun x => publicCoinSampler roles (next (roles.toFunB a x))
+            (fun c => draw ⟨.inr ⟨roles.toFunB a x, c.val⟩, c.property⟩)) :
+          m (Move roles a) × ((x : Move roles a) → PublicCoinCounterpart roles m (next
+            (roles.toFunB a x))
             (fun _ => PUnit)))
 
 /-- For a plain protocol, the counterpart of the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMonad m]
-    (s : Protocol) (draw : (c : ChallengeNode plainRoles s) → m (challengeSpec plainRoles s c)) :
-    (publicCoinSampler plainRoles s draw).toCounterpart = sampler plainRoles s draw := by
-  induction s using FreeM.rec with
+    (protocol' : Protocol) (draw : (c : ChallengeNode plainRoles protocol') → m (challengeSpec
+      plainRoles protocol' c)) :
+    (publicCoinSampler plainRoles protocol' draw).toCounterpart = sampler plainRoles protocol'
+      draw := by
+  induction protocol' using FreeM.rec with
   | pure a => rfl
   | liftBind a next ih =>
     cases a with
@@ -317,10 +327,11 @@ theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMon
 
 /-- For an oracle protocol, the counterpart of the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinOracleSampler {m : Type → Type} [Monad m] [LawfulMonad m]
-    (s : OracleProtocol)
-    (draw : (c : ChallengeNode oracleRoles s) → m (challengeSpec oracleRoles s c)) :
-    (publicCoinSampler oracleRoles s draw).toCounterpart = sampler oracleRoles s draw := by
-  induction s using FreeM.rec with
+    (protocol : OracleProtocol)
+    (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) :
+    (publicCoinSampler oracleRoles protocol draw).toCounterpart = sampler oracleRoles protocol
+      draw := by
+  induction protocol using FreeM.rec with
   | pure a => rfl
   | liftBind a next ih =>
     cases a with

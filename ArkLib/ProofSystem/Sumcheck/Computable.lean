@@ -988,7 +988,7 @@ theorem soundness [Fintype R] [IsDomain R] :
     ∀ Out : Transcript oracleRoles (protocol R deg n) → Type,
       letI : MeasurableSpace (RunOutcome R deg n Out) := ⊤
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
-      ((verifier R deg n D ambient).classicalModel (Out := Out) (world.prod
+      ((verifier R deg n D ambient).classicalModel (ProverOut := Out) (world.prod
         (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (Legacy.legacyLang (language R deg n D 0))
         ((Legacy.legacyLang (language R deg n D (Fin.last n))).const _)

@@ -76,78 +76,87 @@ attribute [local implicit_reducible] projectPathAlong projectPathAlongLocalMap
 
 /-- A pair of paths of the two parts of an appended protocol, with a view of each part at its
 path. -/
-abbrev SplitViews (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol) :=
-  (z : (p : Path s₁) × Path (s₂ p)) × View s₁ z.1 × View (s₂ z.1) z.2
+abbrev SplitViews (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol) :=
+  (z : (path' : Path protocol₁) × Path (protocol₂ path')) × View protocol₁ z.1 × View
+    (protocol₂ z.1) z.2
 
 /-- Splitting the view of an appended path gives the views of the two parts of its transcript
 split, at the split path. -/
-theorem View.split_mk (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol)
-    (x : Transcript viewRoles (s₁.append s₂)) :
-    (⟨Path.split s₁ s₂ x.path, View.split s₁ s₂ x.path ⟨x, rfl⟩⟩ : SplitViews s₁ s₂) =
-      ⟨⟨(Transcript.split s₁ s₂ x).1.path, (Transcript.split s₁ s₂ x).2.path⟩,
-        (⟨(Transcript.split s₁ s₂ x).1, rfl⟩, ⟨(Transcript.split s₁ s₂ x).2, rfl⟩)⟩ := by
-  have key : ∀ {a b : (p : Path s₁) × Path (s₂ p)} (h : a = b)
-      (y : View s₁ a.1 × View (s₂ a.1) a.2),
-      (⟨b, h ▸ y⟩ : SplitViews s₁ s₂) = ⟨a, y⟩ := by
+theorem View.split_mk (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol)
+    (x : Transcript viewRoles (protocol₁.append protocol₂)) :
+    (⟨Path.split protocol₁ protocol₂ x.path, View.split protocol₁ protocol₂ x.path ⟨x,
+      rfl⟩⟩ : SplitViews protocol₁ protocol₂) =
+      ⟨⟨(Transcript.split protocol₁ protocol₂ x).1.path, (Transcript.split protocol₁ protocol₂
+        x).2.path⟩,
+        (⟨(Transcript.split protocol₁ protocol₂ x).1, rfl⟩, ⟨(Transcript.split protocol₁ protocol₂
+          x).2, rfl⟩)⟩ := by
+  have key : ∀ {a b : (path : Path protocol₁) × Path (protocol₂ path)} (h : a = b)
+      (y : View protocol₁ a.1 × View (protocol₂ a.1) a.2),
+      (⟨b, h ▸ y⟩ : SplitViews protocol₁ protocol₂) = ⟨a, y⟩ := by
     intro a b h y
     subst h
     rfl
-  exact key (project_split viewRoles s₁ s₂ x) _
+  exact key (project_split viewRoles protocol₁ protocol₂ x) _
 
 /-- Erasing the oracle messages of an appended transcript and splitting the result gives the
 paths and views of the two parts. -/
-theorem split_mapMoves_append : (s₁ : OracleProtocol) →
-    (s₂ : Path s₁ → OracleProtocol) →
-    (tr₁ : Transcript oracleRoles s₁) → (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) →
-    (⟨⟨(Transcript.split s₁ s₂ (Transcript.mapMoves eraseOracle
-          (Transcript.append s₁ s₂ tr₁ tr₂))).1.path,
-        (Transcript.split s₁ s₂ (Transcript.mapMoves eraseOracle
-          (Transcript.append s₁ s₂ tr₁ tr₂))).2.path⟩,
-      (⟨(Transcript.split s₁ s₂ (Transcript.mapMoves eraseOracle
-          (Transcript.append s₁ s₂ tr₁ tr₂))).1, rfl⟩,
-        ⟨(Transcript.split s₁ s₂ (Transcript.mapMoves eraseOracle
-          (Transcript.append s₁ s₂ tr₁ tr₂))).2, rfl⟩)⟩ : SplitViews s₁ s₂) =
-      ⟨⟨tr₁.path, tr₂.path⟩, (toView s₁ tr₁, toView _ tr₂)⟩
-  | .pure _, s₂, ⟨⟩, tr₂ => by
-    have key : ∀ p (h : (Transcript.mapMoves eraseOracle tr₂).path = p),
+theorem split_mapMoves_append : (protocol₁ : OracleProtocol) →
+    (protocol₂ : Path protocol₁ → OracleProtocol) →
+    (tr₁ : Transcript oracleRoles protocol₁) → (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) →
+    (⟨⟨(Transcript.split protocol₁ protocol₂ (Transcript.mapMoves eraseOracle
+          (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1.path,
+        (Transcript.split protocol₁ protocol₂ (Transcript.mapMoves eraseOracle
+          (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).2.path⟩,
+      (⟨(Transcript.split protocol₁ protocol₂ (Transcript.mapMoves eraseOracle
+          (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1, rfl⟩,
+        ⟨(Transcript.split protocol₁ protocol₂ (Transcript.mapMoves eraseOracle
+          (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).2, rfl⟩)⟩ : SplitViews protocol₁
+            protocol₂) =
+      ⟨⟨tr₁.path, tr₂.path⟩, (toView protocol₁ tr₁, toView _ tr₂)⟩
+  | .pure _, protocol₂, ⟨⟩, tr₂ => by
+    have key : ∀ path (h : (Transcript.mapMoves eraseOracle tr₂).path = path),
         (⟨⟨⟨⟩, (Transcript.mapMoves eraseOracle tr₂).path⟩,
           (⟨⟨⟩, rfl⟩, ⟨Transcript.mapMoves eraseOracle tr₂, rfl⟩)⟩ :
-            SplitViews (.pure ⟨⟩) s₂) =
-          ⟨⟨⟨⟩, p⟩, (⟨⟨⟩, rfl⟩, ⟨Transcript.mapMoves eraseOracle tr₂, h⟩)⟩ := by
-      intro p h
+            SplitViews (.pure ⟨⟩) protocol₂) =
+          ⟨⟨⟨⟩, path⟩, (⟨⟨⟩, rfl⟩, ⟨Transcript.mapMoves eraseOracle tr₂, h⟩)⟩ := by
+      intro path h
       subst h
       rfl
     exact key _ _
-  | .liftBind (.message X) next, s₂, ⟨x, tr₁⟩, tr₂ =>
-    congrArg (fun z : SplitViews (next x) (fun p => s₂ ⟨x, p⟩) =>
+  | .liftBind (.message X) next, protocol₂, ⟨x, tr₁⟩, tr₂ =>
+    congrArg (fun z : SplitViews (next x) (fun path => protocol₂ ⟨x, path⟩) =>
       (⟨⟨⟨x, z.1.1⟩, z.1.2⟩, (⟨⟨x, z.2.1.1⟩, congrArg (Sigma.mk _) z.2.1.2⟩, z.2.2)⟩ :
-        SplitViews (.liftBind (.message X) next) s₂))
-      (split_mapMoves_append (next x) (fun p => s₂ ⟨x, p⟩) tr₁ tr₂)
-  | .liftBind (.challenge X) next, s₂, ⟨x, tr₁⟩, tr₂ =>
-    congrArg (fun z : SplitViews (next ⟨⟩) (fun p => s₂ ⟨⟨⟩, p⟩) =>
+        SplitViews (.liftBind (.message X) next) protocol₂))
+      (split_mapMoves_append (next x) (fun path => protocol₂ ⟨x, path⟩) tr₁ tr₂)
+  | .liftBind (.challenge X) next, protocol₂, ⟨x, tr₁⟩, tr₂ =>
+    congrArg (fun z : SplitViews (next ⟨⟩) (fun path => protocol₂ ⟨⟨⟩, path⟩) =>
       (⟨⟨⟨⟨⟩, z.1.1⟩, z.1.2⟩, (⟨⟨x, z.2.1.1⟩, congrArg (Sigma.mk _) z.2.1.2⟩, z.2.2)⟩ :
-        SplitViews (.liftBind (.challenge X) next) s₂))
-      (split_mapMoves_append (next ⟨⟩) (fun p => s₂ ⟨⟨⟩, p⟩) tr₁ tr₂)
-  | .liftBind (.oracle X I) next, s₂, ⟨x, tr₁⟩, tr₂ =>
-    congrArg (fun z : SplitViews (next ⟨⟩) (fun p => s₂ ⟨⟨⟩, p⟩) =>
+        SplitViews (.liftBind (.challenge X) next) protocol₂))
+      (split_mapMoves_append (next ⟨⟩) (fun path => protocol₂ ⟨⟨⟩, path⟩) tr₁ tr₂)
+  | .liftBind (.oracle X I) next, protocol₂, ⟨x, tr₁⟩, tr₂ =>
+    congrArg (fun z : SplitViews (next ⟨⟩) (fun path => protocol₂ ⟨⟨⟩, path⟩) =>
       (⟨⟨⟨⟨⟩, z.1.1⟩, z.1.2⟩, (⟨⟨⟨⟩, z.2.1.1⟩, congrArg (Sigma.mk _) z.2.1.2⟩, z.2.2)⟩ :
-        SplitViews (.liftBind (.oracle X I) next) s₂))
-      (split_mapMoves_append (next ⟨⟩) (fun p => s₂ ⟨⟨⟩, p⟩) tr₁ tr₂)
+        SplitViews (.liftBind (.oracle X I) next) protocol₂))
+      (split_mapMoves_append (next ⟨⟩) (fun path => protocol₂ ⟨⟨⟩, path⟩) tr₁ tr₂)
 
 /-- The view of an appended transcript splits into the views of its parts. -/
-theorem toView_split_append (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol)
-    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) :
-    (⟨Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path,
-      View.split s₁ s₂ _ (toView _ (Transcript.append s₁ s₂ tr₁ tr₂))⟩ : SplitViews s₁ s₂) =
-      ⟨⟨tr₁.path, tr₂.path⟩, (toView s₁ tr₁, toView _ tr₂)⟩ := by
-  have key : ∀ (x : Transcript viewRoles (s₁.append s₂)) p (h : x.path = p),
-      (⟨Path.split s₁ s₂ p, View.split s₁ s₂ p ⟨x, h⟩⟩ : SplitViews s₁ s₂) =
-        ⟨Path.split s₁ s₂ x.path, View.split s₁ s₂ x.path ⟨x, rfl⟩⟩ := by
-    intro x p h
+theorem toView_split_append (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ →
+    OracleProtocol)
+    (tr₁ : Transcript oracleRoles protocol₁) (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
+    (⟨Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path,
+      View.split protocol₁ protocol₂ _ (toView _ (Transcript.append protocol₁ protocol₂ tr₁
+        tr₂))⟩ : SplitViews protocol₁ protocol₂) =
+      ⟨⟨tr₁.path, tr₂.path⟩, (toView protocol₁ tr₁, toView _ tr₂)⟩ := by
+  have key : ∀ (x : Transcript viewRoles (protocol₁.append protocol₂)) path (h : x.path = path),
+      (⟨Path.split protocol₁ protocol₂ path, View.split protocol₁ protocol₂ path ⟨x,
+        h⟩⟩ : SplitViews protocol₁ protocol₂) =
+        ⟨Path.split protocol₁ protocol₂ x.path, View.split protocol₁ protocol₂ x.path ⟨x,
+          rfl⟩⟩ := by
+    intro x path h
     subst h
     rfl
-  exact (key _ _ _).trans ((View.split_mk s₁ s₂ _).trans
-    (split_mapMoves_append s₁ s₂ tr₁ tr₂))
+  exact (key _ _ _).trans ((View.split_mk protocol₁ protocol₂ _).trans
+    (split_mapMoves_append protocol₁ protocol₂ tr₁ tr₂))
 
 
 /-! ### Equalities of dependent pairs -/
@@ -180,58 +189,63 @@ namespace OracleVerifier
 
 section Transcripts
 
-variable {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol} {S : Type}
-  {T : Path s → Type} {inputs : OracleBundle}
-  {outputs : Path s → OracleBundle}
+variable {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtIn : Type}
+  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
+  {outputOracles : Path protocol → OracleBundle}
 
 /-- The decision on a completed transcript: at its path and view, with the bundle queries answered
 from the input data and the transcript's oracle messages. -/
-def decideOn (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (tr : Transcript oracleRoles s) : OracleComp ambient (Option (T tr.path)) :=
-  V.decideWith stmt tr.path (toView s tr) (data, oracleMessages s tr)
+def decideOn (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (stmt : StmtIn) (data : inputOracles.Data)
+    (tr : Transcript oracleRoles protocol) : OracleComp ambient (Option (StmtOut tr.path)) :=
+  V.decideWith stmt tr.path (toView protocol tr) (data, oracleMessages protocol tr)
 
 /-- The output data on a completed transcript: the output map at its path and view, applied to
 the input data and the transcript's oracle messages. -/
-def outputOn (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (tr : Transcript oracleRoles s) : (outputs tr.path).Data :=
-  (V.outputMap stmt tr.path (toView s tr)).f (data, oracleMessages s tr)
+def outputOn (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (stmt : StmtIn) (data : inputOracles.Data)
+    (tr : Transcript oracleRoles protocol) : (outputOracles tr.path).Data :=
+  (V.outputMap stmt tr.path (toView protocol tr)).f (data, oracleMessages protocol tr)
 
 end Transcripts
 
 variable {ι : Type} {ambient : OracleSpec ι}
-  {inputs : OracleBundle}
-  {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol} {S : Type}
-  {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-  {middle : Path s₁ → OracleBundle}
-  {outputs : (p₁ : Path s₁) → Path (s₂ p₁) → OracleBundle}
+  {inputOracles : OracleBundle}
+  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+  {StmtOut : Path protocol₁ → Type} {U : (path' : Path protocol₁) → Path (protocol₂ path') → Type}
+  {middle : Path protocol₁ → OracleBundle}
+  {outputOracles : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleBundle}
 
 /-- The split path of an appended run with the split views, the prefix bundle data and the suffix
 oracle messages. -/
-abbrev SplitRun (inputs : OracleBundle) (s₁ : OracleProtocol)
-    (s₂ : Path s₁ → OracleProtocol) :=
-  (z : (p : Path s₁) × Path (s₂ p)) × (View s₁ z.1 × View (s₂ z.1) z.2) ×
-    ((pathBundle inputs s₁ z.1).Data ×
-      (oracleMessageBundle (s₂ z.1) z.2).Data)
+abbrev SplitRun (inputOracles : OracleBundle) (protocol₁ : OracleProtocol)
+    (protocol₂ : Path protocol₁ → OracleProtocol) :=
+  (z : (path' : Path protocol₁) × Path (protocol₂ path')) × (View protocol₁ z.1 × View
+    (protocol₂ z.1) z.2) ×
+    ((pathBundle inputOracles protocol₁ z.1).Data ×
+      (oracleMessageBundle (protocol₂ z.1) z.2).Data)
 
 /-- In an appended run, the split path, views and bundle data are those of the two parts. -/
-theorem splitRun_append (data : inputs.Data) (tr₁ : Transcript oracleRoles s₁)
-    (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) :
-    (⟨Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path,
-      (View.split s₁ s₂ _ (toView _ (Transcript.append s₁ s₂ tr₁ tr₂)),
-        (splitPathBundle (inputs := inputs) (Transcript.append s₁ s₂ tr₁ tr₂).path).f
-          (data, oracleMessages _ (Transcript.append s₁ s₂ tr₁ tr₂)))⟩ :
-      SplitRun inputs s₁ s₂) =
-      ⟨⟨tr₁.path, tr₂.path⟩, ((toView s₁ tr₁, toView _ tr₂),
-        ((data, oracleMessages s₁ tr₁), oracleMessages _ tr₂))⟩ := by
-  refine sigma_extend' (B := fun z : (p : Path s₁) × Path (s₂ p) =>
-    (pathBundle inputs s₁ z.1).Data ×
-      (oracleMessageBundle (s₂ z.1) z.2).Data)
-    (toView_split_append s₁ s₂ tr₁ tr₂) ?_
-  exact congrArg (fun z : SplitOracleMessages s₁ s₂ =>
+theorem splitRun_append (data : inputOracles.Data) (tr₁ : Transcript oracleRoles protocol₁)
+    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
+    (⟨Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path,
+      (View.split protocol₁ protocol₂ _ (toView _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂)),
+        (splitPathBundle (inputOracles := inputOracles) (Transcript.append protocol₁ protocol₂ tr₁
+          tr₂).path).f
+          (data, oracleMessages _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂)))⟩ :
+      SplitRun inputOracles protocol₁ protocol₂) =
+      ⟨⟨tr₁.path, tr₂.path⟩, ((toView protocol₁ tr₁, toView _ tr₂),
+        ((data, oracleMessages protocol₁ tr₁), oracleMessages _ tr₂))⟩ := by
+  refine sigma_extend' (B := fun z : (path' : Path protocol₁) × Path (protocol₂ path') =>
+    (pathBundle inputOracles protocol₁ z.1).Data ×
+      (oracleMessageBundle (protocol₂ z.1) z.2).Data)
+    (toView_split_append protocol₁ protocol₂ tr₁ tr₂) ?_
+  exact congrArg (fun z : SplitOracleMessages protocol₁ protocol₂ =>
       (⟨z.1, ((data, z.2.1), z.2.2)⟩ :
-        (z : (p : Path s₁) × Path (s₂ p)) × (pathBundle inputs s₁ z.1).Data ×
-          (oracleMessageBundle (s₂ z.1) z.2).Data))
-    (splitOracleMessages_oracleMessages s₁ s₂ tr₁ tr₂)
+        (z : (path' : Path protocol₁) × Path (protocol₂ path')) × (pathBundle inputOracles
+          protocol₁ z.1).Data ×
+          (oracleMessageBundle (protocol₂ z.1) z.2).Data))
+    (splitOracleMessages_oracleMessages protocol₁ protocol₂ tr₁ tr₂)
 
 /-- The decision of an appended verifier on an appended run, followed by a continuation `k` that
 reads the final decision and the output data, packaged with the result type. It equals the prefix
@@ -239,24 +253,28 @@ decision, the suffix decision and the continuation in sequence. The continuation
 value `y` at the split path, given again as `y'` at the pair of paths. The stage chains of
 `ArkLib.Interactive.StageChain` use `y` to carry a later transcript and its output
 compatibility through the equation. -/
-theorem append_decideOn_bind {Y : (p₁ : Path s₁) → Path (s₂ p₁) → Type uY}
-    {Z : (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) → Y p₁ p₂ → Type}
-    (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
+theorem append_decideOn_bind {Y : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → Type uY}
+    {Z : (path₁ : Path protocol₁) → (path₂ : Path (protocol₂ path₁)) → Y path₁ path₂ → Type}
+    (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
+      (middle path) (outputOracles path))
     (compatible : OutputCompatibility V₁ V₂)
-    (k : (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) → (y : Y p₁ p₂) → U p₁ p₂ →
-      (outputs p₁ p₂).Data →
-      OracleComp ambient (Option (Z p₁ p₂ y)))
-    (stmt : S) (data : inputs.Data) (tr₁ : Transcript oracleRoles s₁)
-    (tr₂ : Transcript oracleRoles (s₂ tr₁.path))
-    (y : Y (Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path).1
-      (Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path).2)
+    (k : (path₁ : Path protocol₁) → (path₂ : Path (protocol₂ path₁)) → (y : Y path₁ path₂)
+      → U path₁ path₂ →
+      (outputOracles path₁ path₂).Data →
+      OracleComp ambient (Option (Z path₁ path₂ y)))
+    (stmt : StmtIn) (data : inputOracles.Data) (tr₁ : Transcript oracleRoles protocol₁)
+    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path))
+    (y : Y (Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).1
+      (Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).2)
     (y' : Y tr₁.path tr₂.path) (hy : HEq y y') :
-    (⟨Z _ _ y, (V₁.append V₂ compatible).decideOn stmt data (Transcript.append s₁ s₂ tr₁ tr₂) >>=
+    (⟨Z _ _ y, (V₁.append V₂ compatible).decideOn stmt data (Transcript.append protocol₁ protocol₂
+      tr₁ tr₂) >>=
       fun
         | none => pure none
         | some out => k _ _ y out
-          ((V₁.append V₂ compatible).outputOn stmt data (Transcript.append s₁ s₂ tr₁ tr₂))⟩ :
+          ((V₁.append V₂ compatible).outputOn stmt data (Transcript.append protocol₁ protocol₂ tr₁
+            tr₂))⟩ :
       (β : Type) × OracleComp ambient (Option β)) =
     ⟨Z _ _ y', V₁.decideOn stmt data tr₁ >>= fun
       | none => pure none
@@ -264,11 +282,13 @@ theorem append_decideOn_bind {Y : (p₁ : Path s₁) → Path (s₂ p₁) → Ty
         | none => pure none
         | some out => k _ _ y' out
           ((V₂ tr₁.path).outputOn mid (V₁.outputOn stmt data tr₁) tr₂)⟩ := by
-  have hΞ := sigma_extend (B := fun z : (p : Path s₁) × Path (s₂ p) => Y z.1 z.2)
-    (splitRun_append (inputs := inputs) data tr₁ tr₂) hy
-  have h2 := congrArg (fun Ξ : (z : (p : Path s₁) × Path (s₂ p)) ×
-      ((View s₁ z.1 × View (s₂ z.1) z.2) × ((pathBundle inputs s₁ z.1).Data ×
-        (oracleMessageBundle (s₂ z.1) z.2).Data)) × Y z.1 z.2 =>
+  have hΞ := sigma_extend (B := fun z : (path : Path protocol₁) × Path (protocol₂ path) => Y z.1
+    z.2)
+    (splitRun_append (inputOracles := inputOracles) data tr₁ tr₂) hy
+  have h2 := congrArg (fun Ξ : (z : (path : Path protocol₁) × Path (protocol₂ path)) ×
+      ((View protocol₁ z.1 × View (protocol₂ z.1) z.2) × ((pathBundle inputOracles protocol₁
+        z.1).Data ×
+        (oracleMessageBundle (protocol₂ z.1) z.2).Data)) × Y z.1 z.2 =>
     (⟨Z Ξ.1.1 Ξ.1.2 Ξ.2.2, V₁.decideWith stmt Ξ.1.1 Ξ.2.1.1.1 Ξ.2.1.2.1 >>= fun
       | none => pure none
       | some mid => (V₂ Ξ.1.1).decideWith mid Ξ.1.2 Ξ.2.1.1.2
@@ -306,16 +326,19 @@ theorem bind_eq_self_of_forall {α : Type} (x : OracleComp ambient α)
   rw [funext hf, _root_.bind_pure]
 
 /-- The decision of an appended verifier on an appended run, packaged with its statement type. -/
-theorem append_decideOn_sigma (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-    (compatible : OutputCompatibility V₁ V₂) (stmt : S) (data : inputs.Data)
-    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) :
-    (⟨_, (V₁.append V₂ compatible).decideOn stmt data (Transcript.append s₁ s₂ tr₁ tr₂)⟩ :
+theorem append_decideOn_sigma (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles
+    middle)
+    (V₂ : (path' : Path protocol₁) → OracleVerifier ambient (protocol₂ path') (StmtOut path')
+      (U path') (middle path') (outputOracles path'))
+    (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
+    (tr₁ : Transcript oracleRoles protocol₁) (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
+    (⟨_, (V₁.append V₂ compatible).decideOn stmt data (Transcript.append protocol₁ protocol₂ tr₁
+      tr₂)⟩ :
       (β : Type) × OracleComp ambient (Option β)) =
     ⟨U tr₁.path tr₂.path, V₁.decideOn stmt data tr₁ >>= fun
       | none => pure none
       | some mid => (V₂ tr₁.path).decideOn mid (V₁.outputOn stmt data tr₁) tr₂⟩ := by
-  have h := append_decideOn_bind (Y := fun _ _ => Unit) (Z := fun p₁ p₂ _ => U p₁ p₂)
+  have h := append_decideOn_bind (Y := fun _ _ => Unit) (Z := fun path₁ path₂ _ => U path₁ path₂)
     V₁ V₂ compatible (fun _ _ _ out _ => pure (some out)) stmt data tr₁ tr₂ ⟨⟩ ⟨⟩ HEq.rfl
   refine Eq.trans ?_ (h.trans ?_)
   · exact congrArg (Sigma.mk _)
@@ -329,11 +352,13 @@ theorem append_decideOn_sigma (V₁ : OracleVerifier ambient s₁ S T inputs mid
 run followed, after acceptance, by the suffix decision on the suffix run. The suffix decision
 starts from the accepted intermediate statement and the prefix output data. The two sides have
 the statement types of the appended path and of the two parts. The equation is an `HEq`. -/
-theorem append_decideOn (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-    (compatible : OutputCompatibility V₁ V₂) (stmt : S) (data : inputs.Data)
-    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) :
-    HEq ((V₁.append V₂ compatible).decideOn stmt data (Transcript.append s₁ s₂ tr₁ tr₂))
+theorem append_decideOn (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
+      (middle path) (outputOracles path))
+    (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
+    (tr₁ : Transcript oracleRoles protocol₁) (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
+    HEq ((V₁.append V₂ compatible).decideOn stmt data (Transcript.append protocol₁ protocol₂ tr₁
+      tr₂))
       (V₁.decideOn stmt data tr₁ >>= fun
         | none => pure none
         | some mid => (V₂ tr₁.path).decideOn mid (V₁.outputOn stmt data tr₁) tr₂) :=
@@ -341,22 +366,26 @@ theorem append_decideOn (V₁ : OracleVerifier ambient s₁ S T inputs middle)
 
 /-- The output data of an appended verifier on an appended run, once the prefix decision accepts
 `mid`, is the suffix output data on the suffix run from `mid` and the prefix output data. -/
-theorem append_outputOn (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-    (compatible : OutputCompatibility V₁ V₂) (stmt : S) (data : inputs.Data)
-    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path))
-      (mid : T tr₁.path)
+theorem append_outputOn (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
+      (middle path) (outputOracles path))
+    (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
+    (tr₁ : Transcript oracleRoles protocol₁) (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path))
+      (mid : StmtOut tr₁.path)
     (hmid : some mid ∈ support (V₁.decideOn stmt data tr₁)) :
-    HEq ((V₁.append V₂ compatible).outputOn stmt data (Transcript.append s₁ s₂ tr₁ tr₂))
+    HEq ((V₁.append V₂ compatible).outputOn stmt data (Transcript.append protocol₁ protocol₂ tr₁
+      tr₂))
       ((V₂ tr₁.path).outputOn mid (V₁.outputOn stmt data tr₁) tr₂) := by
-  have hΞ := splitRun_append (inputs := inputs) data tr₁ tr₂
-  have hT := congrArg (fun Ξ : SplitRun inputs s₁ s₂ => T Ξ.1.1) hΞ.symm
-  have hX : (⟨_, cast hT mid⟩ : (Ξ : SplitRun inputs s₁ s₂) × T Ξ.1.1) = ⟨_, mid⟩ :=
+  have hΞ := splitRun_append (inputOracles := inputOracles) data tr₁ tr₂
+  have hT := congrArg (fun Ξ : SplitRun inputOracles protocol₁ protocol₂ => StmtOut Ξ.1.1) hΞ.symm
+  have hX : (⟨_, cast hT mid⟩ : (Ξ : SplitRun inputOracles protocol₁ protocol₂) × StmtOut Ξ.1.1)
+    = ⟨_, mid⟩ :=
     Sigma.ext hΞ (cast_heq _ _)
-  have hsupp := (congrArg (fun X : (Ξ : SplitRun inputs s₁ s₂) × T Ξ.1.1 =>
+  have hsupp := (congrArg (fun X : (Ξ : SplitRun inputOracles protocol₁ protocol₂) × StmtOut Ξ.1.1
+    =>
     some X.2 ∈ support (V₁.decideWith stmt X.1.1.1 X.1.2.1.1 X.1.2.2.1)) hX).mpr hmid
   refine HEq.trans (heq_of_eq (compatible.agrees stmt _ _ _ _ hsupp)) ?_
-  exact congr_arg_heq (fun X : (Ξ : SplitRun inputs s₁ s₂) × T Ξ.1.1 =>
+  exact congr_arg_heq (fun X : (Ξ : SplitRun inputOracles protocol₁ protocol₂) × StmtOut Ξ.1.1 =>
     ((V₂ X.1.1.1).outputMap X.2 X.1.1.2 X.1.2.1.2).f
       ((V₁.outputMap stmt X.1.1.1 X.1.2.1.1).f X.1.2.2.1, X.1.2.2.2)) hX
 
@@ -370,43 +399,46 @@ variable {P : PFunctor.{uA, u}} {α : Type v} {β : Type w} {γ : Type z}
 /-- Grafting `R` and then, at each path of the result, the tree `G` selects at the split path,
 gives the same tree as grafting at each path of `s` the graft of `R` and `G` there. -/
 theorem append_append_split : (s : FreeM P α) →
-    (R : Path s → FreeM P β) → (G : (p : Path s) → Path (R p) → FreeM P γ) →
+    (R : Path s → FreeM P β) → (G : (path : Path s) → Path (R path) → FreeM P γ) →
     (s.append R).append (fun q => G (Path.split s R q).1 (Path.split s R q).2) =
-      s.append fun p => (R p).append (G p)
+      s.append fun path => (R path).append (G path)
   | .pure _, _, _ => rfl
   | .liftBind a rest, R, G => congrArg (FreeM.liftBind a) (funext fun b =>
-      append_append_split (rest b) (fun p => R ⟨b, p⟩) (fun p => G ⟨b, p⟩))
+      append_append_split (rest b) (fun path => R ⟨b, path⟩) (fun path => G ⟨b, path⟩))
 
 namespace Transcript
 
-variable {l : PFunctor.Lens P rolePoly.{u}}
+variable {roles : PFunctor.Lens P rolePoly.{u}}
 
 /-- Transcripts through a node with equal branch families are heterogeneously equal when their
 moves agree and their remaining transcripts are heterogeneously equal. -/
 theorem heq_node {a : P.A} {F F' : P.B a → FreeM P γ} (hF : F = F')
-    (d : rolePoly.B (l.toFunA a)) {x : Transcript l (F (l.toFunB a d))}
-    {x' : Transcript l (F' (l.toFunB a d))} (h : HEq x x') :
-    HEq (⟨d, x⟩ : Transcript l (FreeM.liftBind a F))
-      (⟨d, x'⟩ : Transcript l (FreeM.liftBind a F')) := by
+    (d : rolePoly.B (roles.toFunA a)) {x : Transcript roles (F (roles.toFunB a d))}
+    {x' : Transcript roles (F' (roles.toFunB a d))} (h : HEq x x') :
+    HEq (⟨d, x⟩ : Transcript roles (FreeM.liftBind a F))
+      (⟨d, x'⟩ : Transcript roles (FreeM.liftBind a F')) := by
   subst hF; cases h; rfl
 
 /-- Appending a third transcript to an appended pair agrees with appending to the first
 transcript the append of the other two. The third transcript is given at the split path of the
 appended pair and again at the pair of paths, and the two are heterogeneously equal. -/
 theorem append_append_heq : (s : FreeM P α) → (R : Path s → FreeM P β) →
-    (G : (p : Path s) → Path (R p) → FreeM P γ) → (tr₁ : Transcript l s) →
-    (tr₂ : Transcript l (R tr₁.path)) →
-    (tr₃ : Transcript l (G (Path.split s R (append s R tr₁ tr₂).path).1
+    (G : (path : Path s) → Path (R path) → FreeM P γ) → (tr₁ : Transcript roles s) →
+    (tr₂ : Transcript roles (R tr₁.path)) →
+    (tr₃ : Transcript roles (G (Path.split s R (append s R tr₁ tr₂).path).1
       (Path.split s R (append s R tr₁ tr₂).path).2)) →
-    (tr₃' : Transcript l (G tr₁.path tr₂.path)) → HEq tr₃ tr₃' →
+    (tr₃' : Transcript roles (G tr₁.path tr₂.path)) → HEq tr₃ tr₃' →
     HEq (append (s.append R) (fun q => G (Path.split s R q).1 (Path.split s R q).2)
         (append s R tr₁ tr₂) tr₃)
-      (append s (fun p => (R p).append (G p)) tr₁ (append (R tr₁.path) (G tr₁.path) tr₂ tr₃'))
+      (append s (fun path => (R path).append (G path)) tr₁ (append (R tr₁.path) (G tr₁.path)
+        tr₂ tr₃'))
   | .pure _, _, _, ⟨⟩, _, _, _, h => by cases h; rfl
   | .liftBind a rest, R, G, ⟨d, tr₁⟩, tr₂, tr₃, tr₃', h =>
-    heq_node (l := l) (funext fun b => append_append_split (rest b) (fun p => R ⟨b, p⟩)
-      (fun p => G ⟨b, p⟩)) d
-      (append_append_heq (rest (l.toFunB a d)) (fun p => R ⟨_, p⟩) (fun p => G ⟨_, p⟩)
+    heq_node (roles := roles) (funext fun b => append_append_split (rest b) (fun path => R ⟨b,
+      path⟩)
+      (fun path => G ⟨b, path⟩)) d
+      (append_append_heq (rest (roles.toFunB a d)) (fun path => R ⟨_, path⟩) (fun path => G ⟨_,
+        path⟩)
         tr₁ tr₂ tr₃ tr₃' h)
 
 end Transcript
@@ -416,11 +448,11 @@ section Helpers
 
 namespace Transcript
 
-variable {P : PFunctor.{uA, u}} {α : Type v} {β : Type w} {l : PFunctor.Lens P rolePoly.{u}}
+variable {P : PFunctor.{uA, u}} {α : Type v} {β : Type w} {roles : PFunctor.Lens P rolePoly.{u}}
 
 /-- The split of the path of an appended transcript is the pair of the two paths. -/
-theorem split_path_append (s₁ : FreeM P α) (s₂ : Path s₁ → FreeM P β) (tr₁ : Transcript l s₁)
-    (tr₂ : Transcript l (s₂ tr₁.path)) :
+theorem split_path_append (s₁ : FreeM P α) (s₂ : Path s₁ → FreeM P β) (tr₁ : Transcript roles s₁)
+    (tr₂ : Transcript roles (s₂ tr₁.path)) :
     Path.split s₁ s₂ (append s₁ s₂ tr₁ tr₂).path = ⟨tr₁.path, tr₂.path⟩ := by
   rw [path_append]
   exact Path.split_append s₁ s₂ tr₁.path tr₂.path
@@ -428,8 +460,8 @@ theorem split_path_append (s₁ : FreeM P α) (s₂ : Path s₁ → FreeM P β) 
 /-- Appended transcripts of equal suffix families are heterogeneously equal only if their prefixes
 are equal and their suffixes are heterogeneously equal. -/
 theorem eq_and_heq_of_append_heq {s₁ : FreeM P α} {s₂ s₂' : Path s₁ → FreeM P β} (hs : s₂ = s₂')
-    {tr₁ tr₁' : Transcript l s₁} {tr₂ : Transcript l (s₂ tr₁.path)}
-    {tr₂' : Transcript l (s₂' tr₁'.path)}
+    {tr₁ tr₁' : Transcript roles s₁} {tr₂ : Transcript roles (s₂ tr₁.path)}
+    {tr₂' : Transcript roles (s₂' tr₁'.path)}
     (h : HEq (append s₁ s₂ tr₁ tr₂) (append s₁ s₂' tr₁' tr₂')) : tr₁ = tr₁' ∧ HEq tr₂ tr₂' := by
   subst hs
   have h' := congrArg (split s₁ s₂) (eq_of_heq h)
@@ -493,12 +525,13 @@ end Helpers
 
 namespace OracleVerifier
 
-variable {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol} {S : Type}
-  {T : Path s → Type} {inputs : OracleBundle}
-  {outputs : Path s → OracleBundle}
+variable {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtIn : Type}
+  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
+  {outputOracles : Path protocol → OracleBundle}
 
 /-- Verifiers with the same decision function decide alike on every run. -/
-theorem decideOn_eq_of_decide_eq {V V' : OracleVerifier ambient s S T inputs outputs}
+theorem decideOn_eq_of_decide_eq {V V' : OracleVerifier ambient protocol StmtIn StmtOut
+    inputOracles outputOracles}
     (h : V.decide = V'.decide) : V.decideOn = V'.decideOn := by
   unfold decideOn decideWith
   rw [h]
@@ -508,16 +541,17 @@ end OracleVerifier
 /-- The decision of an appended verifier depends on the suffix verifiers only through their
 decision functions. -/
 theorem OracleVerifier.append_decide_congr {ι : Type} {ambient : OracleSpec ι}
-    {inputs : OracleBundle}
-    {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol} {S : Type}
-    {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-    {middle : Path s₁ → OracleBundle}
-    {outputs : (p₁ : Path s₁) → Path (s₂ p₁) → OracleBundle}
-    (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    {V₂ V₂' : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p)}
+    {inputOracles : OracleBundle}
+    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+    {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+    {middle : Path protocol₁ → OracleBundle}
+    {outputOracles : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleBundle}
+    (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+    {V₂ V₂' : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path)
+      (U path) (middle path) (outputOracles path)}
     (compatible : OracleVerifier.OutputCompatibility V₁ V₂)
     (compatible' : OracleVerifier.OutputCompatibility V₁ V₂')
-    (h : ∀ p, (V₂ p).decide = (V₂' p).decide) :
+    (h : ∀ path, (V₂ path).decide = (V₂' path).decide) :
     (V₁.append V₂ compatible).decide = (V₁.append V₂' compatible').decide := by
   simp only [OracleVerifier.append, h]
 
@@ -530,37 +564,43 @@ namespace OracleVerifier
 section Reassociation
 
 variable {ι : Type} {ambient : OracleSpec ι}
-  {inputs : OracleBundle}
-  {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol}
-  {s₃ : (p₁ : Path s₁) → Path (s₂ p₁) → OracleProtocol} {S : Type}
-  {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-  {W : (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) → Path (s₃ p₁ p₂) → Type}
-  {middle : Path s₁ → OracleBundle}
-  {outputs : (p₁ : Path s₁) → Path (s₂ p₁) → OracleBundle}
+  {inputOracles : OracleBundle}
+  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+  {protocol₃ : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleProtocol} {StmtIn : Type}
+  {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+  {W : (path₁ : Path protocol₁) → (path₂ : Path (protocol₂ path₁)) → Path (protocol₃ path₁ path₂)
+    → Type}
+  {middle : Path protocol₁ → OracleBundle}
+  {outputOracles : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleBundle}
   {finals :
-    (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) → Path (s₃ p₁ p₂) → OracleBundle}
-  (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-  (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-  (V₃ : (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
-    OracleVerifier ambient (s₃ p₁ p₂) (U p₁ p₂) (W p₁ p₂) (outputs p₁ p₂) (finals p₁ p₂))
+    (path₁ : Path protocol₁) → (path₂ : Path (protocol₂ path₁)) → Path (protocol₃ path₁ path₂)
+      → OracleBundle}
+  (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+  (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
+    (middle path) (outputOracles path))
+  (V₃ : (path₁ : Path protocol₁) → (path₂ : Path (protocol₂ path₁)) →
+    OracleVerifier ambient (protocol₃ path₁ path₂) (U path₁ path₂) (W path₁ path₂) (outputOracles
+      path₁ path₂) (finals path₁ path₂))
   (c₁₂ : OutputCompatibility V₁ V₂)
   (cL : OutputCompatibility (V₁.append V₂ c₁₂)
-    fun P => V₃ (Path.split s₁ s₂ P).1 (Path.split s₁ s₂ P).2)
-  (c₂₃ : (p : Path s₁) → OutputCompatibility (V₂ p) (V₃ p))
-  (cR : OutputCompatibility V₁ fun p => (V₂ p).append (V₃ p) (c₂₃ p))
+    fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
+  (c₂₃ : (path : Path protocol₁) → OutputCompatibility (V₂ path) (V₃ path))
+  (cR : OutputCompatibility V₁ fun path => (V₂ path).append (V₃ path) (c₂₃ path))
 
 /-- The left association decides as the three decisions in sequence. -/
-theorem append_append_decideOn_sigma_left (stmt : S) (data : inputs.Data)
-    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path))
-    (tr₃ : Transcript oracleRoles (s₃
-      (Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path).1
-      (Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path).2))
-    (tr₃' : Transcript oracleRoles (s₃ tr₁.path tr₂.path)) (h : HEq tr₃ tr₃') :
+theorem append_append_decideOn_sigma_left (stmt : StmtIn) (data : inputOracles.Data)
+    (tr₁ : Transcript oracleRoles protocol₁) (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path))
+    (tr₃ : Transcript oracleRoles (protocol₃
+      (Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).1
+      (Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).2))
+    (tr₃' : Transcript oracleRoles (protocol₃ tr₁.path tr₂.path)) (h : HEq tr₃ tr₃') :
     (⟨_, ((V₁.append V₂ c₁₂).append
-        (fun P => V₃ (Path.split s₁ s₂ P).1 (Path.split s₁ s₂ P).2) cL).decideOn stmt data
-        (Transcript.append (s₁.append s₂)
-          (fun P => s₃ (Path.split s₁ s₂ P).1 (Path.split s₁ s₂ P).2)
-          (Transcript.append s₁ s₂ tr₁ tr₂) tr₃)⟩ :
+        (fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
+          cL).decideOn stmt data
+        (Transcript.append (protocol₁.append protocol₂)
+          (fun P => protocol₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂
+            P).2)
+          (Transcript.append protocol₁ protocol₂ tr₁ tr₂) tr₃)⟩ :
       (β : Type) × OracleComp ambient (Option β)) =
     ⟨W tr₁.path tr₂.path tr₃'.path, V₁.decideOn stmt data tr₁ >>= fun
       | none => pure none
@@ -569,22 +609,24 @@ theorem append_append_decideOn_sigma_left (stmt : S) (data : inputs.Data)
         | some mid => (V₃ tr₁.path tr₂.path).decideOn mid
             ((V₂ tr₁.path).outputOn m (V₁.outputOn stmt data tr₁) tr₂) tr₃'⟩ := by
   have hl := append_decideOn_sigma (V₁.append V₂ c₁₂)
-    (fun P => V₃ (Path.split s₁ s₂ P).1 (Path.split s₁ s₂ P).2) cL stmt data
-    (Transcript.append s₁ s₂ tr₁ tr₂) tr₃
-  have hct := append_decideOn_bind (Y := fun p₁ p₂ => Transcript oracleRoles (s₃ p₁ p₂))
-    (Z := fun p₁ p₂ y => W p₁ p₂ y.path) V₁ V₂ c₁₂
-    (fun p₁ p₂ y mid d => (V₃ p₁ p₂).decideOn mid d y) stmt data tr₁ tr₂ tr₃ tr₃' h
+    (fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
+      cL stmt data
+    (Transcript.append protocol₁ protocol₂ tr₁ tr₂) tr₃
+  have hct := append_decideOn_bind (Y := fun path₁ path₂ => Transcript oracleRoles (protocol₃ path₁
+    path₂))
+    (Z := fun path₁ path₂ y => W path₁ path₂ y.path) V₁ V₂ c₁₂
+    (fun path₁ path₂ y mid d => (V₃ path₁ path₂).decideOn mid d y) stmt data tr₁ tr₂ tr₃ tr₃' h
   refine hl.trans (Eq.trans ?_ hct)
   refine congrArg (Sigma.mk _) (congrArg (_ >>= ·) (funext fun o => ?_))
   cases o <;> rfl
 
 /-- The right association decides as the three decisions in sequence. -/
-theorem append_append_decideOn_sigma_right (stmt : S) (data : inputs.Data)
-    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path))
-    (tr₃' : Transcript oracleRoles (s₃ tr₁.path tr₂.path)) :
-    (⟨_, (V₁.append (fun p => (V₂ p).append (V₃ p) (c₂₃ p)) cR).decideOn stmt data
-        (Transcript.append s₁ (fun p => (s₂ p).append (s₃ p)) tr₁
-          (Transcript.append (s₂ tr₁.path) (s₃ tr₁.path) tr₂ tr₃'))⟩ :
+theorem append_append_decideOn_sigma_right (stmt : StmtIn) (data : inputOracles.Data)
+    (tr₁ : Transcript oracleRoles protocol₁) (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path))
+    (tr₃' : Transcript oracleRoles (protocol₃ tr₁.path tr₂.path)) :
+    (⟨_, (V₁.append (fun path' => (V₂ path').append (V₃ path') (c₂₃ path')) cR).decideOn stmt data
+        (Transcript.append protocol₁ (fun path' => (protocol₂ path').append (protocol₃ path')) tr₁
+          (Transcript.append (protocol₂ tr₁.path) (protocol₃ tr₁.path) tr₂ tr₃'))⟩ :
       (β : Type) × OracleComp ambient (Option β)) =
     ⟨W tr₁.path tr₂.path tr₃'.path, V₁.decideOn stmt data tr₁ >>= fun
       | none => pure none
@@ -592,10 +634,13 @@ theorem append_append_decideOn_sigma_right (stmt : S) (data : inputs.Data)
         | none => pure none
         | some mid => (V₃ tr₁.path tr₂.path).decideOn mid
             ((V₂ tr₁.path).outputOn m (V₁.outputOn stmt data tr₁) tr₂) tr₃'⟩ := by
-  have hβ := congrArg (fun z : (p : Path (s₂ tr₁.path)) × Path (s₃ tr₁.path p) =>
-    W tr₁.path z.1 z.2) (Transcript.split_path_append (s₂ tr₁.path) (s₃ tr₁.path) tr₂ tr₃')
-  refine (append_decideOn_sigma V₁ (fun p => (V₂ p).append (V₃ p) (c₂₃ p)) cR stmt data tr₁
-    (Transcript.append (s₂ tr₁.path) (s₃ tr₁.path) tr₂ tr₃')).trans
+  have hβ := congrArg (fun z : (path' : Path (protocol₂ tr₁.path)) × Path (protocol₃ tr₁.path
+    path') =>
+    W tr₁.path z.1 z.2) (Transcript.split_path_append (protocol₂ tr₁.path) (protocol₃ tr₁.path)
+      tr₂ tr₃')
+  refine (append_decideOn_sigma V₁ (fun path' => (V₂ path').append (V₃ path') (c₂₃ path'))
+    cR stmt data tr₁
+    (Transcript.append (protocol₂ tr₁.path) (protocol₃ tr₁.path) tr₂ tr₃')).trans
     (sigma_bind_congr hβ _ fun o => ?_)
   cases o with
   | none => exact sigma_pure_none hβ
@@ -610,20 +655,22 @@ protocol and the corresponding run of the right-associated protocol, the two ass
 alike. The third transcript is given at the split path and at the pair of paths, and the two are
 heterogeneously equal; `Transcript.append_append_heq` relates the two runs. The two sides have
 the statement types of the two protocols. The equation is therefore an `HEq`. -/
-theorem append_append_decideOn (stmt : S) (data : inputs.Data)
-    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path))
-    (tr₃ : Transcript oracleRoles (s₃
-      (Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path).1
-      (Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path).2))
-    (tr₃' : Transcript oracleRoles (s₃ tr₁.path tr₂.path)) (h : HEq tr₃ tr₃') :
+theorem append_append_decideOn (stmt : StmtIn) (data : inputOracles.Data)
+    (tr₁ : Transcript oracleRoles protocol₁) (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path))
+    (tr₃ : Transcript oracleRoles (protocol₃
+      (Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).1
+      (Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).2))
+    (tr₃' : Transcript oracleRoles (protocol₃ tr₁.path tr₂.path)) (h : HEq tr₃ tr₃') :
     HEq (((V₁.append V₂ c₁₂).append
-        (fun P => V₃ (Path.split s₁ s₂ P).1 (Path.split s₁ s₂ P).2) cL).decideOn stmt data
-        (Transcript.append (s₁.append s₂)
-          (fun P => s₃ (Path.split s₁ s₂ P).1 (Path.split s₁ s₂ P).2)
-          (Transcript.append s₁ s₂ tr₁ tr₂) tr₃))
-      ((V₁.append (fun p => (V₂ p).append (V₃ p) (c₂₃ p)) cR).decideOn stmt data
-        (Transcript.append s₁ (fun p => (s₂ p).append (s₃ p)) tr₁
-          (Transcript.append (s₂ tr₁.path) (s₃ tr₁.path) tr₂ tr₃'))) :=
+        (fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
+          cL).decideOn stmt data
+        (Transcript.append (protocol₁.append protocol₂)
+          (fun P => protocol₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂
+            P).2)
+          (Transcript.append protocol₁ protocol₂ tr₁ tr₂) tr₃))
+      ((V₁.append (fun path => (V₂ path).append (V₃ path) (c₂₃ path)) cR).decideOn stmt data
+        (Transcript.append protocol₁ (fun path => (protocol₂ path).append (protocol₃ path)) tr₁
+          (Transcript.append (protocol₂ tr₁.path) (protocol₃ tr₁.path) tr₂ tr₃'))) :=
   (Sigma.mk.inj_iff.mp ((append_append_decideOn_sigma_left V₁ V₂ V₃ c₁₂ cL stmt data tr₁ tr₂
     tr₃ tr₃' h).trans (append_append_decideOn_sigma_right V₁ V₂ V₃ c₂₃ cR stmt data tr₁ tr₂
       tr₃').symm)).2
@@ -631,24 +678,28 @@ theorem append_append_decideOn (stmt : S) (data : inputs.Data)
 /-- Reassociation of appended verifiers, for the output data. Once the first decision accepts `m`
 and the second accepts `mid` from it, the two associations export the same output data: the
 third verifier's output data on its run. -/
-theorem append_append_outputOn (stmt : S) (data : inputs.Data)
-    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path))
-    (tr₃ : Transcript oracleRoles (s₃
-      (Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path).1
-      (Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path).2))
-    (tr₃' : Transcript oracleRoles (s₃ tr₁.path tr₂.path)) (h : HEq tr₃ tr₃') (m : T tr₁.path)
+theorem append_append_outputOn (stmt : StmtIn) (data : inputOracles.Data)
+    (tr₁ : Transcript oracleRoles protocol₁) (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path))
+    (tr₃ : Transcript oracleRoles (protocol₃
+      (Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).1
+      (Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).2))
+    (tr₃' : Transcript oracleRoles (protocol₃ tr₁.path tr₂.path)) (h : HEq tr₃ tr₃')
+      (m : StmtOut tr₁.path)
     (hm : some m ∈ support (V₁.decideOn stmt data tr₁)) (mid : U tr₁.path tr₂.path)
     (hmid : some mid ∈ support ((V₂ tr₁.path).decideOn m (V₁.outputOn stmt data tr₁) tr₂)) :
     HEq (((V₁.append V₂ c₁₂).append
-        (fun P => V₃ (Path.split s₁ s₂ P).1 (Path.split s₁ s₂ P).2) cL).outputOn stmt data
-        (Transcript.append (s₁.append s₂)
-          (fun P => s₃ (Path.split s₁ s₂ P).1 (Path.split s₁ s₂ P).2)
-          (Transcript.append s₁ s₂ tr₁ tr₂) tr₃))
-      ((V₁.append (fun p => (V₂ p).append (V₃ p) (c₂₃ p)) cR).outputOn stmt data
-        (Transcript.append s₁ (fun p => (s₂ p).append (s₃ p)) tr₁
-          (Transcript.append (s₂ tr₁.path) (s₃ tr₁.path) tr₂ tr₃'))) := by
-  have hR := (append_outputOn V₁ (fun p => (V₂ p).append (V₃ p) (c₂₃ p)) cR stmt data tr₁
-    (Transcript.append (s₂ tr₁.path) (s₃ tr₁.path) tr₂ tr₃') m hm).trans
+        (fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
+          cL).outputOn stmt data
+        (Transcript.append (protocol₁.append protocol₂)
+          (fun P => protocol₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂
+            P).2)
+          (Transcript.append protocol₁ protocol₂ tr₁ tr₂) tr₃))
+      ((V₁.append (fun path => (V₂ path).append (V₃ path) (c₂₃ path)) cR).outputOn stmt data
+        (Transcript.append protocol₁ (fun path => (protocol₂ path).append (protocol₃ path)) tr₁
+          (Transcript.append (protocol₂ tr₁.path) (protocol₃ tr₁.path) tr₂ tr₃'))) := by
+  have hR := (append_outputOn V₁ (fun path => (V₂ path).append (V₃ path) (c₂₃ path))
+    cR stmt data tr₁
+    (Transcript.append (protocol₂ tr₁.path) (protocol₃ tr₁.path) tr₂ tr₃') m hm).trans
     (append_outputOn (V₂ tr₁.path) (V₃ tr₁.path) (c₂₃ tr₁.path) m (V₁.outputOn stmt data tr₁)
       tr₂ tr₃' mid hmid)
   have hmem : some mid ∈ support (V₁.decideOn stmt data tr₁ >>= fun
@@ -658,20 +709,23 @@ theorem append_append_outputOn (stmt : S) (data : inputs.Data)
   obtain ⟨mid', hmid', hmem'⟩ := exists_mem_support_of_sigma_eq
     (append_decideOn_sigma V₁ V₂ c₁₂ stmt data tr₁ tr₂).symm hmem
   have hd := append_outputOn V₁ V₂ c₁₂ stmt data tr₁ tr₂ m hm
-  have hz := Transcript.split_path_append s₁ s₂ tr₁ tr₂
-  have hX : (⟨Path.split s₁ s₂ (Transcript.append s₁ s₂ tr₁ tr₂).path,
-      (tr₃, mid', (V₁.append V₂ c₁₂).outputOn stmt data (Transcript.append s₁ s₂ tr₁ tr₂))⟩ :
-      (z : (p : Path s₁) × Path (s₂ p)) × Transcript oracleRoles (s₃ z.1 z.2) × U z.1 z.2 ×
-        ((outputs z.1 z.2).Data)) =
+  have hz := Transcript.split_path_append protocol₁ protocol₂ tr₁ tr₂
+  have hX : (⟨Path.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂).path,
+      (tr₃, mid', (V₁.append V₂ c₁₂).outputOn stmt data (Transcript.append protocol₁ protocol₂ tr₁
+        tr₂))⟩ :
+      (z : (path : Path protocol₁) × Path (protocol₂ path)) × Transcript oracleRoles (protocol₃ z.1
+        z.2) × U z.1 z.2 ×
+        ((outputOracles z.1 z.2).Data)) =
       ⟨⟨tr₁.path, tr₂.path⟩,
         (tr₃', mid, (V₂ tr₁.path).outputOn m (V₁.outputOn stmt data tr₁) tr₂)⟩ :=
-    Sigma.ext hz (heq_tuple3 (Y₁ := fun z => Transcript oracleRoles (s₃ z.1 z.2))
-      (Y₂ := fun z => U z.1 z.2) (Y₃ := fun z => (outputs z.1 z.2).Data) hz h hmid'.symm hd)
+    Sigma.ext hz (heq_tuple3 (Y₁ := fun z => Transcript oracleRoles (protocol₃ z.1 z.2))
+      (Y₂ := fun z => U z.1 z.2) (Y₃ := fun z => (outputOracles z.1 z.2).Data) hz h hmid'.symm hd)
   refine (append_outputOn (V₁.append V₂ c₁₂)
-    (fun P => V₃ (Path.split s₁ s₂ P).1 (Path.split s₁ s₂ P).2) cL stmt data
-    (Transcript.append s₁ s₂ tr₁ tr₂) tr₃ mid' hmem').trans (HEq.trans ?_ hR.symm)
-  exact congr_arg_heq (fun X : (z : (p : Path s₁) × Path (s₂ p)) ×
-      Transcript oracleRoles (s₃ z.1 z.2) × U z.1 z.2 × (outputs z.1 z.2).Data =>
+    (fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
+      cL stmt data
+    (Transcript.append protocol₁ protocol₂ tr₁ tr₂) tr₃ mid' hmem').trans (HEq.trans ?_ hR.symm)
+  exact congr_arg_heq (fun X : (z : (path : Path protocol₁) × Path (protocol₂ path)) ×
+      Transcript oracleRoles (protocol₃ z.1 z.2) × U z.1 z.2 × (outputOracles z.1 z.2).Data =>
     (V₃ X.1.1 X.1.2).outputOn X.2.2.1 X.2.2.2 X.2.1) hX
 
 end Reassociation

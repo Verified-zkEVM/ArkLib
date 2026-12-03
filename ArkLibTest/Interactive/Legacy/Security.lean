@@ -197,7 +197,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace
       (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
+    (classicalStraightLine (ProverOut := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier
+      lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessage) ⟨stmt, cheatK⟩
@@ -219,7 +220,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace
       (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) (fun _ => Nat)) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    (classicalStraightLine (Out := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier lastIfTrue)
+    (classicalStraightLine (ProverOut := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier
+      lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩

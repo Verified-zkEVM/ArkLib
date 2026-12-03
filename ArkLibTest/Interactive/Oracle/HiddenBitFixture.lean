@@ -48,12 +48,12 @@ abbrev firstBundle := pathBundle bits bitFirst ⟨⟨⟩, ⟨⟩⟩
 
 /-- The prefix decision makes the dummy request; the prefix exports its input. -/
 def bitPrefix : OracleVerifier bitAmbient bitFirst Unit (fun _ => Unit) bits (fun _ => bits) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
       let _ ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
       pure ()
-  outputMap _ p _ := OracleMap.fst _ _
+  outputMap _ path _ := OracleMap.fst _ _
 
 /-- The bundle of the suffix decision after `guess`. -/
 abbrev secondBundle (guess : Bool) := pathBundle bits bitSecond ⟨guess, ⟨⟩⟩
@@ -68,23 +68,23 @@ def xorMap (guess : Bool) : OracleMap (secondBundle guess) bits where
 
 /-- The suffix decision reads the pad, reveals the hidden bit and claims `hidden ^^ pad`. -/
 def bitSuffix : OracleVerifier bitAmbient bitSecond Unit (fun _ => Bool) bits (fun _ => bits) where
-  decide _ p _ := by
-    rcases p with ⟨guess, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨guess, ⟨⟩⟩
     exact do
       let pad : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query
         (.inr (.inl ⟨(), ()⟩)))
       let hidden : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query (.inl true))
       pure (hidden ^^ pad)
-  outputMap _ p _ := by
-    rcases p with ⟨guess, ⟨⟩⟩
+  outputMap _ path _ := by
+    rcases path with ⟨guess, ⟨⟩⟩
     exact xorMap guess
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
 def bitCompatible : OracleVerifier.OutputCompatibility bitPrefix (fun _ => bitSuffix) where
-  outputMap stmt p v :=
-    (bitSuffix.outputMap () (Path.split bitFirst (fun _ => bitSecond) p).2
-      (View.split bitFirst (fun _ => bitSecond) p v).2).comp
-        (OracleVerifier.suffixRoute bitPrefix stmt p v)
+  outputMap stmt path v :=
+    (bitSuffix.outputMap () (Path.split bitFirst (fun _ => bitSecond) path).2
+      (View.split bitFirst (fun _ => bitSecond) path v).2).comp
+        (OracleVerifier.suffixRoute bitPrefix stmt path v)
   agrees _ _ _ _ _ _ := rfl
 
 /-- The composed hidden-bit verifier. -/

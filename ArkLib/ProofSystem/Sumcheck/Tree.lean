@@ -38,7 +38,7 @@ variable {R deg}
 theorem split_protocol_succ_suffix {k : ℕ} (msg : R⦃≤ deg⦄[X]) (r : R)
     (tail : Transcript oracleRoles (protocol R deg k)) :
     (Path.split (protocol R deg 1) (fun _ => protocol R deg k)
-      (Transcript.path (l := oracleRoles) (s := (protocol R deg (k + 1))) ⟨msg, r, tail⟩)).2 =
+      (Transcript.path (roles := oracleRoles) (s := (protocol R deg (k + 1))) ⟨msg, r, tail⟩)).2 =
         tail.path := split_round_suffix msg r tail
 
 /-- Every full transcript projects to the unique shape path, whatever its messages and
@@ -118,6 +118,6 @@ theorem simulateQ_decisionLift_monad {n : ℕ} {ι : Type} {ambient : OracleSpec
     simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily R n deg) (protocol R deg n)
       p).answer (data, pl))) (simulateQ (decisionLift R deg n ambient p) oa) =
       (pure (simulateQ ((oracleMessageBundle (protocol R deg n) p).answer pl) oa) : m α) :=
-  simulateQ_pathLift (inputs := polynomialFamily R n deg) impl p data pl oa
+  simulateQ_pathLift (inputOracles := polynomialFamily R n deg) impl p data pl oa
 
 end Sumcheck

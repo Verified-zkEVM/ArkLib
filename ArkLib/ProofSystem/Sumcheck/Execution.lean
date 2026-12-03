@@ -459,7 +459,7 @@ theorem simulateQ_decisionLift {κ : Type} {spec' : OracleSpec κ}
       (simulateQ (decisionLift R deg n ambient p) oa) =
       (pure (simulateQ ((oracleMessageBundle (protocol R deg n) p).answer pl) oa) :
         OracleComp spec' α) :=
-  simulateQ_pathLift (inputs := Spec.polynomialFamily R n deg) amb p data pl oa
+  simulateQ_pathLift (inputOracles := Spec.polynomialFamily R n deg) amb p data pl oa
 
 omit [SampleableType R] in
 /-- On any completed run, the decision returns the legacy verdict of the decoded transcript. -/

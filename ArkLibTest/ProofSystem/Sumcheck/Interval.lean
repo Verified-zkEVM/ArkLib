@@ -174,7 +174,7 @@ theorem zero_count :
 /-- The actual empty interval executes the prover's leaf action and accepts the same claim. -/
 theorem zero_run :
     ((fun obs => (obs.2.1, obs.2.2.map (fun t => (t.1.target, t.1.challenges 0)))) <$>
-      (intervalVerifier ℕ 0 3 repeated ambient 1 0 (by decide)).run (Out := fun _ => ℕ)
+      (intervalVerifier ℕ 0 3 repeated ambient 1 0 (by decide)).run (ProverOut := fun _ => ℕ)
         initial (fun _ => zeroInput)
         (pure 43 : OracleComp ambient ℕ)) = pure (43, some (0, 7)) := by
   rw [intervalVerifier_run_zero]

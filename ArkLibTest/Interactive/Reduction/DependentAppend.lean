@@ -40,19 +40,20 @@ def prefixProver (bit : Bool) :
 
 /-- The prefix verifier forwards the sent bit as its intermediate statement. -/
 def prefixVerifier : Verifier ambient prefixTree Unit (fun _ => Bool) where
-  decide _ p _ := pure p.1
+  decide _ path _ := pure path.1
 
 /-- The suffix prover emits a branch-specific message and claims the statement 0 or 2.
 
 The explicit dependent match is the canary: the two branches cannot be replaced by one constant
 continuation because their move types differ. -/
-def suffixProver : (p : Path prefixTree) →
-    Prover plainRoles (unifSpec + ambient) (suffixTree p) (fun _ => Nat × Unit)
+def suffixProver : (path : Path prefixTree) →
+    Prover plainRoles (unifSpec + ambient) (suffixTree path) (fun _ => Nat × Unit)
   | ⟨false, ⟨⟩⟩ => pure ⟨false, pure (0, ())⟩
   | ⟨true, ⟨⟩⟩ => pure ⟨(2 : Fin 3), pure (2, ())⟩
 
 /-- The suffix verifier turns its branch-specific message into a natural-number statement. -/
-def suffixVerifier : (p : Path prefixTree) → Verifier ambient (suffixTree p) Bool (fun _ => Nat)
+def suffixVerifier : (path : Path prefixTree) → Verifier ambient (suffixTree path) Bool
+    (fun _ => Nat)
   | ⟨false, ⟨⟩⟩ => ⟨fun _ q _ => pure (if (show Bool from q.1) then 1 else 0)⟩
   | ⟨true, ⟨⟩⟩ => ⟨fun _ q _ => pure (show Fin 3 from q.1).val⟩
 

@@ -192,81 +192,86 @@ theorem restoredExecution_round_cost {Input Salt W : Type} (rounds : List Round)
 
 section Knowledge
 
-variable {S W Salt : Type} {Win : S → Type} {rounds : List Round} {admissible : S → Prop}
-  {relIn : (stmt : S) → Win stmt → Prop}
-  {Wout : S → Transcript oracleRoles (protocol rounds) → Type}
-  {validOutput : (stmt : S) → (tr : Transcript oracleRoles (protocol rounds)) → Wout stmt tr → Prop}
+variable {StmtIn W Salt : Type} {WitIn : StmtIn → Type} {rounds : List Round} {admissible : StmtIn
+    → Prop}
+  {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {WitOut : StmtIn → Transcript oracleRoles (protocol rounds) → Type}
+  {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) → WitOut stmt tr
+    → Prop}
 
 /-- Knowledge soundness of the restored execution with per-round errors: for every adversary with
 at most `Q` queries, the probability that the selected input is admissible, the output read at the
 completed transcript is valid and extraction fails is at most `Q * max_j errors j + ∑ j, errors j`.
 -/
-theorem restoredExecution_knowledge_soundness_nonuniform [DecidableEq (Key S Salt rounds)]
+theorem restoredExecution_knowledge_soundness_nonuniform [DecidableEq (Key StmtIn Salt rounds)]
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
-      S Wout Win admissible relIn validOutput)
+      StmtIn WitOut WitIn admissible relIn validOutput)
     (errors : RoundErrors rounds)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
-    (readOut : (stmt : S) → (tr : Transcript oracleRoles (protocol rounds)) → W → Wout stmt tr)
-    (adversary : OracleComp (oracleSpec S Salt rounds) (S × Messages Salt rounds × W))
+    (readWitness : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds))
+      → W → WitOut stmt tr)
+    (adversary : OracleComp (oracleSpec StmtIn Salt rounds) (StmtIn × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (restoredExecution rounds adversary).liftCompRight)}[
       admissible result.1 ∧
-        validOutput result.1 result.2.1 (readOut result.1 result.2.1 result.2.2) ∧
+        validOutput result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2) ∧
         ¬ relIn result.1
-          (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2))] ≤
+          (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2))] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   rw [liftCompRight, StatefulOracle.experiment_liftComp]
   exact prEvent_randomOracle_le_of_bad_queries_weighted _ (keyError errors) _
     (restoredExecution_round_cost rounds errors adversary Q queryBound) _ (badKey F)
     (fun key table => (keyError_eq_roundEps errors key).symm ▸
       badKey_resample_bound bounded key table)
-    (restored_bad_trace F readOut adversary)
+    (restored_bad_trace F readWitness adversary)
 
 end Knowledge
 
 section Games
 
-variable {rounds : List Round} {I S Salt W : Type} {A : I → Type}
-  {T : Path (protocol rounds) → Type} {Win : S × (∀ i, A i) → Type}
+variable {rounds : List Round} {I StmtIn Salt W : Type} {A : I → Type}
+  {StmtOut : Path (protocol rounds) → Type} {WitIn : StmtIn × (∀ i, A i) → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputs : Path (protocol rounds) → OracleBundle}
-  {admissible : S × (∀ i, A i) → Prop} {relIn : (stmt : S × (∀ i, A i)) → Win stmt → Prop}
-  {Wout : (S × (∀ i, A i)) → Transcript oracleRoles (protocol rounds) → Type}
-  {validOutput : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) →
-    Wout stmt tr → Prop}
+  {outputOracles : Path (protocol rounds) → OracleBundle}
+  {admissible : StmtIn × (∀ i, A i) → Prop} {relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt →
+    Prop}
+  {WitOut : (StmtIn × (∀ i, A i)) → Transcript oracleRoles (protocol rounds) → Type}
+  {validOutput : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) →
+    WitOut stmt tr → Prop}
 
 /-- State-restoration knowledge soundness of `V` with per-round errors: for every adversary with
 at most `Q` queries, the probability that the selected input is admissible, `V` accepts with an
 output that `relOut` relates to the adversary's witness, and extraction fails is at most
 `Q * max_j errors j + ∑ j, errors j`. -/
 theorem stateRestoration_knowledge_soundness_nonuniform
-    [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
-    (relOut : S × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      T tr.path → W → Prop)
+    [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
+    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
+      StmtOut tr.path → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
-    (S × (∀ i, A i)) Wout Win admissible
+    (StmtIn × (∀ i, A i)) WitOut WitIn admissible
       relIn validOutput)
-    (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
-      Wout stmt tr)
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+      → W →
+      WitOut stmt tr)
     (fullTranscript : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
-      validOutput stmt tr (readOut stmt tr w))
+      validOutput stmt tr (readWitness stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
-    (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
-      ((S × (∀ i, A i)) × Messages Salt rounds × W))
+    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
+      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (verificationGame V adversary).liftCompRight)}[
       admissible result.1 ∧
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
       ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
+        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   rw [verificationGame_eq, liftCompRight, liftComp_map, StatefulOracle.experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
-    (restoredExecution_knowledge_soundness_nonuniform F errors bounded readOut adversary Q
+    (restoredExecution_knowledge_soundness_nonuniform F errors bounded readWitness adversary Q
       queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨t, ht, hrel⟩, hfail⟩
   exact ⟨hadm, fullTranscript stmt tr t w ht hrel, hfail⟩
@@ -276,33 +281,34 @@ in the closed verification game. Take any adversary with at most `Q` queries. Th
 the selected input is admissible, `V` accepts with an output claim that `relOut` relates to the
 adversary's witness, and extraction fails is at most `Q * max_j errors j + ∑ j, errors j`. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform
-    [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
-    (relOut : S × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      OracleVerifier.Output T outputs tr.path → W → Prop)
+    [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
+    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
+      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
-    (S × (∀ i, A i)) Wout Win admissible
+    (StmtIn × (∀ i, A i)) WitOut WitIn admissible
       relIn validOutput)
-    (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
-      Wout stmt tr)
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+      → W →
+      WitOut stmt tr)
     (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
-      relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
+      relOut stmt tr claim w → validOutput stmt tr (readWitness stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
-    (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
-      ((S × (∀ i, A i)) × Messages Salt rounds × W))
+    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
+      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (closedVerificationGame V adversary).liftCompRight)}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
+        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   rw [closedVerificationGame_eq, liftCompRight, liftComp_map,
     StatefulOracle.experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
-    (restoredExecution_knowledge_soundness_nonuniform F errors bounded readOut adversary Q
+    (restoredExecution_knowledge_soundness_nonuniform F errors bounded readWitness adversary Q
       queryBound)
   rintro ⟨stmt, tr, w⟩ ⟨hadm, ⟨claim, hc, hrel⟩, hfail⟩
   exact ⟨hadm, fullTranscript stmt tr claim w hc hrel, hfail⟩
@@ -312,53 +318,55 @@ private coins. The coin sampler may fail; failed coins contribute missing mass. 
 adversary has the same query bound `Q`, so averaging the fixed-coin bound gives
 `Q * max_j errors j + ∑ j, errors j`. -/
 theorem stateRestoration_knowledge_soundness_nonuniform_privateCoins
-    [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
-    (relOut : S × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      T tr.path → W → Prop)
+    [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
+    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
+      StmtOut tr.path → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
-      (S × (∀ i, A i)) Wout Win admissible relIn validOutput)
-    (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
-      Wout stmt tr)
+      (StmtIn × (∀ i, A i)) WitOut WitIn admissible relIn validOutput)
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+      → W →
+      WitOut stmt tr)
     (fullTranscript : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
-      validOutput stmt tr (readOut stmt tr w))
+      validOutput stmt tr (readWitness stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
     {Coins : Type} (coins : OptionT ProbComp Coins)
-    (adversary : Coins → OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
-      ((S × (∀ i, A i)) × Messages Salt rounds × W))
+    (adversary : Coins → OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
+      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : ∀ c, IsTotalQueryBound (adversary c) Q) :
     Pr{let result ← (coins >>= fun c => OptionT.lift
         ((StatefulOracle.cached _).experiment (verificationGame V (adversary c)).liftCompRight))}[
       admissible result.1 ∧
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
       ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
+        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   apply prEvent_bind_le_of_forall_le
   intro c
   rw [OptionT.prEvent_lift]
-  exact stateRestoration_knowledge_soundness_nonuniform V relOut F readOut fullTranscript errors
+  exact stateRestoration_knowledge_soundness_nonuniform V relOut F readWitness fullTranscript errors
     bounded (adversary c) Q (queryBound c)
 
 /-- The private-coins form of `stateRestoration_oracle_knowledge_soundness_nonuniform`. The coin
 sampler may fail, and every fixed-coin adversary has the same query bound `Q`. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins
-    [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
-    (relOut : S × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      OracleVerifier.Output T outputs tr.path → W → Prop)
+    [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
+    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
+      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
-      (S × (∀ i, A i)) Wout Win admissible relIn validOutput)
-    (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
-      Wout stmt tr)
+      (StmtIn × (∀ i, A i)) WitOut WitIn admissible relIn validOutput)
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+      → W →
+      WitOut stmt tr)
     (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
-      relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
+      relOut stmt tr claim w → validOutput stmt tr (readWitness stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
     {Coins : Type} (coins : OptionT ProbComp Coins)
-    (adversary : Coins → OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
-      ((S × (∀ i, A i)) × Messages Salt rounds × W))
+    (adversary : Coins → OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
+      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : ∀ c, IsTotalQueryBound (adversary c) Q) :
     Pr{let result ← (coins >>= fun c => OptionT.lift
         ((StatefulOracle.cached _).experiment
@@ -366,12 +374,12 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
+        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   apply prEvent_bind_le_of_forall_le
   intro c
   rw [OptionT.prEvent_lift]
-  exact stateRestoration_oracle_knowledge_soundness_nonuniform V relOut F readOut fullTranscript
+  exact stateRestoration_oracle_knowledge_soundness_nonuniform V relOut F readWitness fullTranscript
     errors
     bounded (adversary c) Q (queryBound c)
 
@@ -385,36 +393,37 @@ namespace Interactive.KnowledgeStateFunction.MeasuredStages
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open Interactive.StateRestoration
 
-variable {s : OracleProtocol} {S : Type} {Win : S → Type}
-  {W : S → Transcript oracleRoles s → Type}
-  {admissible : S → Prop} {relIn : (stmt : S) → Win stmt → Prop}
-  {validOutput : (stmt : S) → (tr : Transcript oracleRoles s) → W stmt tr → Prop}
-  {F : KnowledgeStateFunction oracleRoles s S W Win admissible relIn validOutput}
+variable {protocol' : OracleProtocol} {StmtIn : Type} {WitIn : StmtIn → Type}
+  {W : StmtIn → Transcript oracleRoles protocol' → Type}
+  {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles protocol') → W stmt tr → Prop}
+  {F : KnowledgeStateFunction oracleRoles protocol' StmtIn W WitIn admissible relIn validOutput}
   {ω : Type}
 
 variable [AddCommMonoid ω] [PartialOrder ω] [IsOrderedAddMonoid ω]
 
-/-- Under a per-node-kind bound, the budget from a cursor whose remaining protocol is `rounds` is
+/-- Under a per-node-kind bound, the budget from a cursor whose remaining protocol' is `rounds` is
 at most the leaf bound plus, for each remaining round, the message and challenge bounds. -/
-theorem programFrom_budget_le_rounds (stages : MeasuredStages F ω) {stmt : S}
+theorem programFrom_budget_le_rounds (stages : MeasuredStages F ω) {stmt : StmtIn}
     {rootBound messageBound challengeBound leafBound : ω}
     (h : stages.ProtocolBudgetAtMost stmt rootBound messageBound challengeBound leafBound) :
-    (rounds : List Round) → (sp : Cursor.Spine s (protocol rounds)) →
-    (history : PartialTranscriptAt oracleRoles sp) → (tr : Transcript oracleRoles
+    (rounds : List Round) → (pathPrefix : Cursor.Spine protocol' (protocol rounds)) →
+    (history : PartialTranscriptAt oracleRoles pathPrefix) → (tr : Transcript oracleRoles
       (protocol rounds)) →
-    (stages.programFrom stmt sp history tr).budget ≤
+    (stages.programFrom stmt pathPrefix history tr).budget ≤
       leafBound + rounds.length • (messageBound + challengeBound)
-  | [], sp, history, _ => le_of_le_of_eq (h.leaf sp history) (by simp)
-  | round :: rounds, sp, history, ⟨message, ⟨challenge, tr⟩⟩ => by
+  | [], pathPrefix, history, _ => le_of_le_of_eq (h.leaf pathPrefix history) (by simp)
+  | round :: rounds, pathPrefix, history, ⟨message, ⟨challenge, tr⟩⟩ => by
     change (stages.programFrom stmt _ (PartialTranscriptAt.snoc oracleRoles _
-        (PartialTranscriptAt.snoc oracleRoles sp history message) challenge) tr).budget +
-      (stages.step stmt _ (PartialTranscriptAt.snoc oracleRoles sp history message)).budget +
-      (stages.step stmt sp history).budget ≤ _
+        (PartialTranscriptAt.snoc oracleRoles pathPrefix history message) challenge) tr).budget +
+      (stages.step stmt _ (PartialTranscriptAt.snoc oracleRoles pathPrefix history message)).budget
+        +
+      (stages.step stmt pathPrefix history).budget ≤ _
     calc
       _ ≤ leafBound + rounds.length • (messageBound + challengeBound) + challengeBound +
           messageBound :=
         add_le_add (add_le_add (programFrom_budget_le_rounds stages h rounds _ _ tr)
-          (h.step _ _)) (h.step sp history)
+          (h.step _ _)) (h.step pathPrefix history)
       _ = leafBound + (round :: rounds).length • (messageBound + challengeBound) := by
         rw [List.length_cons, succ_nsmul]
         ac_rfl
@@ -423,11 +432,12 @@ theorem programFrom_budget_le_rounds (stages : MeasuredStages F ω) {stmt : S}
 leaf bound, plus `rounds.length` times the sum of the message and challenge bounds, plus the root
 bound. -/
 theorem programAlong_budget_le_protocol {rounds : List Round}
-    {Wout : S → Transcript oracleRoles (protocol rounds) → Type}
-    {valid : (stmt : S) → (tr : Transcript oracleRoles (protocol rounds)) → Wout stmt tr → Prop}
+    {WitOut : StmtIn → Transcript oracleRoles (protocol rounds) → Type}
+    {valid : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) → WitOut stmt tr →
+      Prop}
     {G : KnowledgeStateFunction oracleRoles (protocol rounds)
-      S Wout Win admissible relIn valid}
-    (stages : MeasuredStages G ω) {stmt : S}
+      StmtIn WitOut WitIn admissible relIn valid}
+    (stages : MeasuredStages G ω) {stmt : StmtIn}
     {rootBound messageBound challengeBound leafBound : ω}
     (h : stages.ProtocolBudgetAtMost stmt rootBound messageBound challengeBound leafBound)
     (tr : Transcript oracleRoles (protocol rounds)) :
@@ -438,24 +448,26 @@ theorem programAlong_budget_le_protocol {rounds : List Round}
 /-- With zero root and leaf bounds, the budget along a transcript of `protocol rounds` is at most
 `rounds.length` times the sum of the message and challenge bounds. -/
 theorem programAlong_budget_le_protocol_zero {rounds : List Round}
-    {Wout : S → Transcript oracleRoles (protocol rounds) → Type}
-    {valid : (stmt : S) → (tr : Transcript oracleRoles (protocol rounds)) → Wout stmt tr → Prop}
+    {WitOut : StmtIn → Transcript oracleRoles (protocol rounds) → Type}
+    {valid : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) → WitOut stmt tr →
+      Prop}
     {G : KnowledgeStateFunction oracleRoles (protocol rounds)
-      S Wout Win admissible relIn valid}
-    (stages : MeasuredStages G ω) {stmt : S} {messageBound challengeBound : ω}
+      StmtIn WitOut WitIn admissible relIn valid}
+    (stages : MeasuredStages G ω) {stmt : StmtIn} {messageBound challengeBound : ω}
     (h : stages.ProtocolBudgetAtMost stmt 0 messageBound challengeBound 0)
     (tr : Transcript oracleRoles (protocol rounds)) :
     (stages.programAlong stmt tr).budget ≤ rounds.length • (messageBound + challengeBound) := by
   simpa only [zero_add, add_zero] using programAlong_budget_le_protocol stages h tr
 
 /-- Every execution path of the composed program along a transcript of `protocol rounds` costs at
-most the protocol budget. -/
+most the protocol' budget. -/
 theorem programAlong_costAtMost_protocol {rounds : List Round}
-    {Wout : S → Transcript oracleRoles (protocol rounds) → Type}
-    {valid : (stmt : S) → (tr : Transcript oracleRoles (protocol rounds)) → Wout stmt tr → Prop}
+    {WitOut : StmtIn → Transcript oracleRoles (protocol rounds) → Type}
+    {valid : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) → WitOut stmt tr →
+      Prop}
     {G : KnowledgeStateFunction oracleRoles (protocol rounds)
-      S Wout Win admissible relIn valid}
-    (stages : MeasuredStages G ω) {stmt : S}
+      StmtIn WitOut WitIn admissible relIn valid}
+    (stages : MeasuredStages G ω) {stmt : StmtIn}
     {rootBound messageBound challengeBound leafBound : ω}
     (h : stages.ProtocolBudgetAtMost stmt rootBound messageBound challengeBound leafBound)
     (tr : Transcript oracleRoles (protocol rounds)) :
@@ -471,52 +483,57 @@ open Interactive.StateRestoration
 
 section ReadOut
 
-variable {Kind : Type} [Finite Kind] {s : OracleProtocol} {S : Type} {W : Type}
-  {Win : S → Type} {Wout : S → Transcript oracleRoles s → Type} {admissible : S → Prop}
-  {relIn : (stmt : S) → Win stmt → Prop}
-  {validOutput : (stmt : S) → (tr : Transcript oracleRoles s) → Wout stmt tr → Prop}
+variable {Kind : Type} [Finite Kind] {protocol : OracleProtocol} {StmtIn : Type} {W : Type}
+  {WitIn : StmtIn → Type} {WitOut : StmtIn → Transcript oracleRoles protocol → Type} {admissible :
+    StmtIn → Prop}
+  {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles protocol) → WitOut stmt tr → Prop}
 
 /-- The full extraction program at a statement and completed transcript: a program realizing the
 conversion `readOut` of the adversary's witness, then the stage programs along the transcript.
 Its budget is the conversion budget plus the stage budgets (`extractionProgram_budget`). -/
 def extractionProgram
-    (M : MeasuredKnowledgeStateFunction Kind oracleRoles s S Wout Win admissible relIn validOutput)
-    {readOut : (stmt : S) → (tr : Transcript oracleRoles s) → W → Wout stmt tr}
-    (readOutProgram : ∀ stmt tr, BudgetedProgram (readOut stmt tr) (Kind → ℕ))
-    (stmt : S) (tr : Transcript oracleRoles s) :
-    BudgetedProgram (M.extractAlong stmt tr ∘ readOut stmt tr) (Kind → ℕ) :=
+    (M : MeasuredKnowledgeStateFunction Kind oracleRoles protocol StmtIn WitOut WitIn admissible
+      relIn validOutput)
+    {readWitness : (stmt : StmtIn) → (tr : Transcript oracleRoles protocol) → W → WitOut stmt tr}
+    (readOutProgram : ∀ stmt tr, BudgetedProgram (readWitness stmt tr) (Kind → ℕ))
+    (stmt : StmtIn) (tr : Transcript oracleRoles protocol) :
+    BudgetedProgram (M.extractAlong stmt tr ∘ readWitness stmt tr) (Kind → ℕ) :=
   (M.stages.programAlong stmt tr).comp (readOutProgram stmt tr)
 
 /-- The full extraction program returns the extracted input witness at the converted witness. -/
 theorem run_extractionProgram
-    (M : MeasuredKnowledgeStateFunction Kind oracleRoles s S Wout Win admissible relIn validOutput)
-    {readOut : (stmt : S) → (tr : Transcript oracleRoles s) → W → Wout stmt tr}
-    (readOutProgram : ∀ stmt tr, BudgetedProgram (readOut stmt tr) (Kind → ℕ))
-    (stmt : S) (tr : Transcript oracleRoles s) (w : W) :
+    (M : MeasuredKnowledgeStateFunction Kind oracleRoles protocol StmtIn WitOut WitIn admissible
+      relIn validOutput)
+    {readWitness : (stmt : StmtIn) → (tr : Transcript oracleRoles protocol) → W → WitOut stmt tr}
+    (readOutProgram : ∀ stmt tr, BudgetedProgram (readWitness stmt tr) (Kind → ℕ))
+    (stmt : StmtIn) (tr : Transcript oracleRoles protocol) (w : W) :
     (M.extractionProgram readOutProgram stmt tr).program.run w =
-      M.extractAlong stmt tr (readOut stmt tr w) :=
+      M.extractAlong stmt tr (readWitness stmt tr w) :=
   ((M.extractionProgram readOutProgram stmt tr).realizes w).symm
 
 /-- The full extraction budget is the conversion budget plus the stage budgets. -/
 theorem extractionProgram_budget
-    (M : MeasuredKnowledgeStateFunction Kind oracleRoles s S Wout Win admissible relIn validOutput)
-    {readOut : (stmt : S) → (tr : Transcript oracleRoles s) → W → Wout stmt tr}
-    (readOutProgram : ∀ stmt tr, BudgetedProgram (readOut stmt tr) (Kind → ℕ))
-    (stmt : S) (tr : Transcript oracleRoles s) :
+    (M : MeasuredKnowledgeStateFunction Kind oracleRoles protocol StmtIn WitOut WitIn admissible
+      relIn validOutput)
+    {readWitness : (stmt : StmtIn) → (tr : Transcript oracleRoles protocol) → W → WitOut stmt tr}
+    (readOutProgram : ∀ stmt tr, BudgetedProgram (readWitness stmt tr) (Kind → ℕ))
+    (stmt : StmtIn) (tr : Transcript oracleRoles protocol) :
     (M.extractionProgram readOutProgram stmt tr).budget =
       (readOutProgram stmt tr).budget + (M.stages.programAlong stmt tr).budget := rfl
 
 end ReadOut
 
-variable {rounds : List Round} {I S Salt W Kind : Type} [Finite Kind]
-  {A : I → Type} {T : Path (protocol rounds) → Type}
-  {Win : S × (∀ i, A i) → Type}
+variable {rounds : List Round} {I StmtIn Salt W Kind : Type} [Finite Kind]
+  {A : I → Type} {StmtOut : Path (protocol rounds) → Type}
+  {WitIn : StmtIn × (∀ i, A i) → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputs : Path (protocol rounds) → OracleBundle}
-  {admissible : S × (∀ i, A i) → Prop} {relIn : (stmt : S × (∀ i, A i)) → Win stmt → Prop}
-  {Wout : (S × (∀ i, A i)) → Transcript oracleRoles (protocol rounds) → Type}
-  {validOutput : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) →
-    Wout stmt tr → Prop}
+  {outputOracles : Path (protocol rounds) → OracleBundle}
+  {admissible : StmtIn × (∀ i, A i) → Prop} {relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt →
+    Prop}
+  {WitOut : (StmtIn × (∀ i, A i)) → Transcript oracleRoles (protocol rounds) → Type}
+  {validOutput : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) →
+    WitOut stmt tr → Prop}
 
 /-- A measured knowledge state function with per-round errors and per-node-kind stage bounds. The
 closed verification game has knowledge error at most `Q * max_j errors j + ∑ j, errors j`, and
@@ -533,37 +550,39 @@ statement, so the theorem gives a uniform size-based budget only if the caller b
 separately. `stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` also charges a
 program realizing `readOut`. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform
-    [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
-    (relOut : S × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      OracleVerifier.Output T outputs tr.path → W → Prop)
-    (M : MeasuredKnowledgeStateFunction Kind oracleRoles (protocol rounds) (S × (∀ i, A i)) Wout
-      Win admissible relIn validOutput)
-    (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
-      Wout stmt tr)
+    [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
+    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
+      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
+    (M : MeasuredKnowledgeStateFunction Kind oracleRoles (protocol rounds) (StmtIn × (∀ i, A i))
+      WitOut
+      WitIn admissible relIn validOutput)
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+      → W →
+      WitOut stmt tr)
     (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
-      relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
+      relOut stmt tr claim w → validOutput stmt tr (readWitness stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : M.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
-    (rootBound messageBound challengeBound leafBound : S × (∀ i, A i) → Kind → ℕ)
+    (rootBound messageBound challengeBound leafBound : StmtIn × (∀ i, A i) → Kind → ℕ)
     (budget : ∀ z, admissible z → M.stages.ProtocolBudgetAtMost z (rootBound z)
       (messageBound z) (challengeBound z) (leafBound z))
-    (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
-      ((S × (∀ i, A i)) × Messages Salt rounds × W))
+    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
+      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (closedVerificationGame V adversary).liftCompRight)}[
       admissible result.1 ∧
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
       ¬ relIn result.1
-        (M.extractAlong result.1 result.2.1 (readOut result.1 result.2.1 result.2.2.2))] ≤
+        (M.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j ∧
     ∀ z, admissible z → ∀ tr,
       (∀ w, (M.stages.programAlong z tr).program.run w = M.extractAlong z tr w) ∧
       (M.stages.programAlong z tr).program.CostAtMost
         (leafBound z + rounds.length • (messageBound z + challengeBound z) + rootBound z) :=
   ⟨StateRestoration.stateRestoration_oracle_knowledge_soundness_nonuniform V relOut
-      M.toKnowledgeStateFunction readOut fullTranscript errors bounded adversary Q queryBound,
+      M.toKnowledgeStateFunction readWitness fullTranscript errors bounded adversary Q queryBound,
     fun z hz tr => ⟨M.stages.run_programAlong z tr,
       KnowledgeStateFunction.MeasuredStages.programAlong_costAtMost_protocol M.stages
         (budget z hz) tr⟩⟩
@@ -577,25 +596,27 @@ extracted input witness at the converted witness, and every execution path costs
 conversion bound plus the protocol budget. All bounds are per statement; the statement, the
 transcript and the programs are supplied. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
-    [DecidableEq (Key (S × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) S T (.ofIndexed A Oᵢ) outputs)
-    (relOut : S × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      OracleVerifier.Output T outputs tr.path → W → Prop)
-    (M : MeasuredKnowledgeStateFunction Kind oracleRoles (protocol rounds) (S × (∀ i, A i)) Wout
-      Win admissible relIn validOutput)
-    (readOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) → W →
-      Wout stmt tr)
-    (readOutProgram : ∀ stmt tr, BudgetedProgram (readOut stmt tr) (Kind → ℕ))
+    [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
+    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
+      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
+    (M : MeasuredKnowledgeStateFunction Kind oracleRoles (protocol rounds) (StmtIn × (∀ i, A i))
+      WitOut
+      WitIn admissible relIn validOutput)
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+      → W →
+      WitOut stmt tr)
+    (readOutProgram : ∀ stmt tr, BudgetedProgram (readWitness stmt tr) (Kind → ℕ))
     (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
-      relOut stmt tr claim w → validOutput stmt tr (readOut stmt tr w))
+      relOut stmt tr claim w → validOutput stmt tr (readWitness stmt tr w))
     (errors : RoundErrors rounds)
     (bounded : M.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors))
-    (readOutBound rootBound messageBound challengeBound leafBound : S × (∀ i, A i) → Kind → ℕ)
+    (readOutBound rootBound messageBound challengeBound leafBound : StmtIn × (∀ i, A i) → Kind → ℕ)
     (readOutBudget : ∀ z, admissible z → ∀ tr, (readOutProgram z tr).budget ≤ readOutBound z)
     (budget : ∀ z, admissible z → M.stages.ProtocolBudgetAtMost z (rootBound z)
       (messageBound z) (challengeBound z) (leafBound z))
-    (adversary : OracleComp (oracleSpec (S × (∀ i, A i)) Salt rounds)
-      ((S × (∀ i, A i)) × Messages Salt rounds × W))
+    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
+      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (closedVerificationGame V adversary).liftCompRight)}[
@@ -606,13 +627,13 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
       Q * Finset.univ.sup errors + ∑ j, errors j ∧
     ∀ z, admissible z → ∀ tr,
       (∀ w, (M.extractionProgram readOutProgram z tr).program.run w =
-        M.extractAlong z tr (readOut z tr w)) ∧
+        M.extractAlong z tr (readWitness z tr w)) ∧
       (M.extractionProgram readOutProgram z tr).program.CostAtMost
         (readOutBound z +
           (leafBound z + rounds.length • (messageBound z + challengeBound z) + rootBound z)) := by
   obtain ⟨bound, extractionBounds⟩ := stateRestoration_oracle_knowledge_soundness_nonuniform V
     relOut M
-    readOut fullTranscript errors bounded rootBound messageBound challengeBound leafBound budget
+    readWitness fullTranscript errors bounded rootBound messageBound challengeBound leafBound budget
     adversary Q queryBound
   refine ⟨?_, fun z hz tr => ⟨run_extractionProgram M readOutProgram z tr, ?_⟩⟩
   · simpa only [run_extractionProgram] using bound

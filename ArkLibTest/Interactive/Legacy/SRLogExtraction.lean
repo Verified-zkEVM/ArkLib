@@ -58,7 +58,7 @@ private def runNative (bit : Bool) (prover : ProverProgram) :
   let table := srTransportTable (srKeyEquiv Bool Unit replaySpec)
     (srAnswerEquiv Bool Unit replaySpec) (fixedTable bit)
   let program := srExtractionGame (embedSaltedVerifier Unit replayVerifier)
-    (output := (legacyRel IP.acceptRelation).const _)
+    (outputRelation := (legacyRel IP.acceptRelation).const _)
     (fun _ _ _ _ _ => some ()) (fun _ _ _ => id)
     (embedSRExtractor (plainSRExtractor logExtractor)) prover
   let result := (simulateQ (srFixedTableImpl table) program).defaultResult

@@ -186,10 +186,10 @@ theorem runEq_ambientLogged_oracleProver (impl : QueryImpl oSpec (StateT σ Prob
 /-- Decode a legacy oracle prover's output on an oracle tree. Validity and extraction use the same
 output witness. -/
 def knowledgeOutputDecoderOn {J T WOut : Type} {B : J → Type}
-    (s : OracleProtocol) (relOut : Set ((T × ∀ j, B j) × WOut)) :
-    Interactive.Extractor.OutputDecoder (l := oracleRoles)
-      (Out := fun _ => (T × (∀ j, B j)) × WOut) (Wout := fun _ => WOut)
-      ((legacyRel relOut).const (Path s)) where
+    (protocol : OracleProtocol) (relOut : Set ((T × ∀ j, B j) × WOut)) :
+    Interactive.Extractor.OutputDecoder (roles := oracleRoles)
+      (ProverOut := fun _ => (T × (∀ j, B j)) × WOut) (WitOut := fun _ => WOut)
+      ((legacyRel relOut).const (Path protocol)) where
   claim _ out := some out.1
   witness := Interactive.Extractor.OutputReader.ofPair
   convert _ _ := id
@@ -315,7 +315,7 @@ theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
     exact le_of_eq_of_le hp ((h stmt (embedOracleProver P stmt.1 stmt.2 aux)).2.2 trivial)
   · intro h stmt adv
     have hm := Interactive.OracleVerifier.classicalStraightLine_marginal
-      (Out := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (Wout := fun _ => WitOut)
+      (ProverOut := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (WitOut := fun _ => WitOut)
       (fun _ => WitIn)
       (embedOracleVerifier V)
       (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
@@ -402,50 +402,52 @@ theorem oracleKnowledgeSoundness_of_legacy (world : StatefulOracle unifSpec oSpe
 /-! ### Transport along a tree equality -/
 
 section TreeTransport
-variable {κ J T WIn WOut : Type} {S : Type} {I : Type}
-  {ambient : OracleSpec κ} {s s' : OracleProtocol} {A : I → Type} {B : J → Type}
+variable {κ J StmtOut' WIn WOut : Type} {StmtIn' : Type} {I : Type}
+  {ambient : OracleSpec κ} {protocol protocol' : OracleProtocol} {A : I → Type} {B : J → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)} {Oₒ : ∀ j, OracleInterface (B j)}
 
 /-- Transporting a verifier and its joint oracle along a tree equality preserves knowledge
 soundness for legacy relations. -/
-theorem knowledgeSoundness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ => T)
+theorem knowledgeSoundness_cast (e : protocol' = protocol) (V : OracleVerifier ambient protocol'
+    StmtIn' (fun _ => StmtOut')
     (OracleBundle.ofIndexed A Oᵢ) (fun _ => OracleBundle.ofIndexed B Oₒ))
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s'))
-    (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol'))
+    (relIn : Set ((StmtIn' × ∀ i, A i) × WIn)) (relOut : Set ((StmtOut' × ∀ j, B j) × WOut))
     (ε : ℝ≥0∞) :
-    (letI : MeasurableSpace (S × (∀ i, A i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles s (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) := ⊤
+    (letI : MeasurableSpace (StmtIn' × (∀ i, A i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles protocol (fun _ => (StmtOut' × (∀ j, B j)) × WOut)
+      (fun _ => StmtOut' × (∀ j, B j))) := ⊤
     letI : MeasurableSpace WIn := ⊤
     (e ▸ V).classicalKnowledgeSoundness (e ▸ oracle) (legacyRel relIn)
-      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn s relOut) ε) ↔
-    (letI : MeasurableSpace (S × (∀ i, A i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles s' (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) := ⊤
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn protocol relOut) ε) ↔
+    (letI : MeasurableSpace (StmtIn' × (∀ i, A i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles protocol' (fun _ => (StmtOut' × (∀ j, B j)) × WOut)
+      (fun _ => StmtOut' × (∀ j, B j))) := ⊤
     letI : MeasurableSpace WIn := ⊤
     V.classicalKnowledgeSoundness oracle (legacyRel relIn)
-      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn s' relOut) ε) := by
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn protocol' relOut) ε) := by
   subst e; exact Iff.rfl
 
 /-- Transporting a verifier, its joint oracle and its honest prover along a tree equality
 preserves completeness for legacy relations. -/
-theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ => T)
+theorem completeness_cast (e : protocol' = protocol) (V : OracleVerifier ambient protocol' StmtIn'
+    (fun _ => StmtOut')
     (OracleBundle.ofIndexed A Oᵢ) (fun _ => OracleBundle.ofIndexed B Oₒ))
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s'))
-    (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
-    (honestProver : ∀ (_ : S × ∀ i, A i) (_ : WIn),
-      Prover oracleRoles (unifSpec + ambient) s' (fun _ => (T × (∀ j, B j)) × WOut))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol'))
+    (relIn : Set ((StmtIn' × ∀ i, A i) × WIn)) (relOut : Set ((StmtOut' × ∀ j, B j) × WOut))
+    (honestProver : ∀ (_ : StmtIn' × ∀ i, A i) (_ : WIn),
+      Prover oracleRoles (unifSpec + ambient) protocol' (fun _ => (StmtOut' × (∀ j, B j)) × WOut))
     (ε : ℝ≥0∞) :
-    (letI : MeasurableSpace (Outcome oracleRoles s (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) := ⊤
+    (letI : MeasurableSpace (Outcome oracleRoles protocol (fun _ => (StmtOut' × (∀ j, B j)) × WOut)
+      (fun _ => StmtOut' × (∀ j, B j))) := ⊤
     Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
-      (knowledgeOutputDecoderOn s relOut).judgement
+      (knowledgeOutputDecoderOn protocol relOut).judgement
       (fun stmt wit => 𝒟[(e ▸ oracle).experiment
         ((e ▸ V).runWithCoins stmt.1 stmt.2 (e ▸ honestProver stmt wit))]) ε) ↔
-    (letI : MeasurableSpace (Outcome oracleRoles s' (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) := ⊤
+    (letI : MeasurableSpace (Outcome oracleRoles protocol' (fun _ => (StmtOut' × (∀ j, B j)) × WOut)
+      (fun _ => StmtOut' × (∀ j, B j))) := ⊤
     Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
-      (knowledgeOutputDecoderOn s' relOut).judgement
+      (knowledgeOutputDecoderOn protocol' relOut).judgement
       (fun stmt wit => 𝒟[oracle.experiment
         (V.runWithCoins stmt.1 stmt.2 (honestProver stmt wit))]) ε) := by
   subst e; exact Iff.rfl

@@ -31,7 +31,8 @@ example : Readable.Transcript round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
 example (tr : Readable.Transcript round) : Bool := tr.2.1
 
 /-- Converting a readable transcript to the library form keeps its moves. -/
-example : (Readable.Transcript.toTranscript (s := round) ⟨3, true, ()⟩) = ⟨(3 : ℕ), true, ()⟩ :=
+example : (Readable.Transcript.toTranscript (protocol := round) ⟨3, true, ()⟩) = ⟨(3 : ℕ), true,
+    ()⟩ :=
   rfl
 
 /-- A prover for `round` that sends `3` and outputs the challenge it received, typed with the

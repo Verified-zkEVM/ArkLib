@@ -23,8 +23,8 @@ private abbrev output (_ : Path s) : PromiseRelation Bool where
     | true, b => b = true
     | false, e => nomatch e
 
-private def decode (_ : Unit) (p : Path s) (_ : PlainView s p) :
-    (t : Bool) → Bool → Option ((output p).Witness t)
+private def decode (_ : Unit) (path : Path s) (_ : PlainView s path) :
+    (t : Bool) → Bool → Option ((output path).Witness t)
   | false, _ => none
   | true, b => some b
 
@@ -117,7 +117,7 @@ private def bounded (b : Bool) :
     (branchVerifier.srModel (Out := Payload) world counts 0).Adv :=
   ⟨choose b, isQueryBoundP_pure ..⟩
 
-private def branchOutput (p : Path protocol) : PromiseRelation (Target p) :=
+private def branchOutput (path : Path protocol) : PromiseRelation (Target path) :=
   .ofRel fun _ (_ : Unit) => True
 
 private def claim (obs : Record) : Option (Target obs.path) :=
@@ -125,8 +125,9 @@ private def claim (obs : Record) : Option (Target obs.path) :=
   | ⟨true, _⟩ => some ()
   | ⟨false, _⟩ => none
 
-private def branchDecode (_ : Unit) (p : Path protocol) (_ : PlainView protocol p) (_ : Target p)
-    (w : Payload () p) : Option Unit := some w
+private def branchDecode (_ : Unit) (path : Path protocol) (_ : PlainView protocol path)
+    (_ : Target path)
+    (w : Payload () path) : Option Unit := some w
 
 private def branchJudgement := SROutcome.outputJudgement branchOutput claim branchDecode
 
@@ -178,7 +179,7 @@ private def accept : Verifier emptySpec protocol Unit (fun _ => Unit) where
 private def output (_ : Path protocol) : PromiseRelation Unit :=
   .ofRel fun _ (b : Bool) => b = true
 
-private def decode (_ : Unit) (p : Path protocol) (view : PlainView protocol p) (_ : Unit)
+private def decode (_ : Unit) (path : Path protocol) (view : PlainView protocol path) (_ : Unit)
     (payload : Bool) : Option Bool :=
   some (Bool.xor payload view.val.1)
 
@@ -204,7 +205,7 @@ private abbrev Result := Σ stmt : Unit, Record × Option (input.Witness stmt)
 
 private def game (adv : SRProver emptySpec Unit protocol Payload) : ProbComp Result :=
   (world.prod (.cached _)).experiment
-    (srExtractionGame accept (output := output) decode (fun _ _ _ _ => ()) failExtract adv)
+    (srExtractionGame accept (outputRelation := output) decode (fun _ _ _ _ => ()) failExtract adv)
 
 private def bad (z : Result) : Prop :=
   input.admissible z.1 ∧ judgement.valid z.2.1 ∧ ∀ w ∈ z.2.2, ¬input.rel z.1 w
@@ -222,7 +223,7 @@ private def returnBit : SRExtractor emptySpec Unit protocol (fun _ => Bool) Payl
 /-- With payload `false`, extraction returns the challenge from the same completion. -/
 example :
     (world.prod (.cached _)).experiment
-        (srExtractionGame accept (output := output) decode (fun _ _ _ bit => bit) returnBit
+        (srExtractionGame accept (outputRelation := output) decode (fun _ _ _ bit => bit) returnBit
           (prover false)) =
       (fun b => ⟨(), obs false b, some b⟩) <$> ($ᵗ Bool : ProbComp Bool) := by
   apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Σ _ : Unit, Record × Option Bool) 1)
@@ -264,7 +265,7 @@ example (ε : ℝ≥0∞) :
     change 𝒟[game (prover false)] {z | bad z} ≤ ε at hb
     rwa [hmeasure, bad_probability] at hb
   · intro hε adv
-    refine ⟨accept.srExtractionInterface_marginal world counts 0 (output := output) decode
+    refine ⟨accept.srExtractionInterface_marginal world counts 0 (outputRelation := output) decode
       (fun _ _ _ _ => ()) failExtract adv, le_rfl, ?_⟩
     change 𝒟[game adv.val] {z | bad z} ≤ ε
     rw [hmeasure]
@@ -321,10 +322,10 @@ example (Q : ℕ) :
       (fun _ => unitRelation) SROutcome.verdict (fun _ _ _ _ w => some w)
       (fun _ _ _ w => w) Q 0 := by
   simpa using Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
-    (world := world) (counts := counts) (input := unitRelation)
-    (output := fun _ => unitRelation) (Out := fun _ _ => Unit)
+    (world := world) (counts := counts) (inputRelation := unitRelation)
+    (outputRelation := fun _ => unitRelation) (Out := fun _ _ => Unit)
     (WitOut := fun _ _ => Unit) (Q := Q) (statement := SROutcome.verdict)
-    (witness := fun _ _ _ _ w => some w) (readOut := fun _ _ _ w => w) rbr decodeRBR
+    (witness := fun _ _ _ _ w => some w) (readWitness := fun _ _ _ w => w) rbr decodeRBR
     (by
       intro stmt tr t w _ h _
       obtain ⟨st, verdict, final, hrun, rfl⟩ :=

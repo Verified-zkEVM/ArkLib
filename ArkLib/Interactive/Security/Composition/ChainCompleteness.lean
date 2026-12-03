@@ -79,121 +79,134 @@ from, with witnesses of type `Win`, an honest prover that hands over its output 
 witness of type `Wmid`, and its completeness error. The empty chain carries the final relation,
 with witnesses of type `Wfin`. -/
 inductive StageChain.Provers :
-    {S : Type} → {B : OracleBundle} → StageChain ambient S B → Type → Type → Type 1
-  | nil {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.Data → W → Prop) :
-      Provers (StageChain.nil (S := S) B) W W
-  | cons {S : Type} {B : OracleBundle} {s : OracleProtocol} {T : Path s → Type}
-      {middle : Path s → OracleBundle} {V : OracleVerifier ambient s S T B middle}
-      {draw : (c : ChallengeNode oracleRoles s) → OracleComp ambient (challengeSpec oracleRoles s
+    {StmtIn : Type} → {B : OracleBundle} → StageChain ambient StmtIn B → Type → Type → Type 1
+  | nil {StmtIn : Type} {B : OracleBundle} {W : Type} (rel : StmtIn × B.Data → W → Prop) :
+      Provers (StageChain.nil (StmtIn := StmtIn) B) W W
+  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtOut : Path protocol →
+    Type}
+      {middle : Path protocol → OracleBundle} {V : OracleVerifier ambient protocol StmtIn StmtOut B
+        middle}
+      {draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
+        oracleRoles protocol
         c)}
-      {rest : (p : Path s) → StageChain ambient (T p) (middle p)} {Win Wmid Wfin : Type}
-      (rel : S × B.Data → Win → Prop)
-      (prover : (stmt : S) → (data : B.Data) → Win →
-        OracleProver (unifSpec + ambient) s fun tr =>
-        (_ : OracleVerifier.Output T middle tr.path) × Wmid)
-      (ε : ℝ≥0∞) (next : (p : Path s) → Provers (rest p) Wmid Wfin) :
-      Provers (.cons s V draw rest) Win Wfin
+      {rest : (path : Path protocol) → StageChain ambient (StmtOut path) (middle path)} {Win Wmid
+        Wfin : Type}
+      (rel : StmtIn × B.Data → Win → Prop)
+      (prover : (stmt : StmtIn) → (data : B.Data) → Win →
+        OracleProver (unifSpec + ambient) protocol fun tr =>
+        (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid)
+      (ε : ℝ≥0∞) (next : (path : Path protocol) → Provers (rest path) Wmid Wfin) :
+      Provers (.cons protocol V draw rest) Win Wfin
 
 namespace StageChain.Provers
 
 /-- The relation the chain starts from: the first stage's, or the final relation for no
 stages. -/
-def relIn : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} → {Win Wfin : Type} →
-    Provers c Win Wfin → S × B.Data → Win → Prop
+def relIn : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} → {Win Wfin :
+    Type} →
+    Provers c Win Wfin → StmtIn × B.Data → Win → Prop
   | _, _, _, _, _, .nil rel => rel
   | _, _, _, _, _, .cons rel _ _ _ => rel
 
 /-- The relation the chain starts from, as a promise relation. -/
-abbrev input {S : Type} {B : OracleBundle} {c : StageChain ambient S B} {Win Wfin : Type}
-    (Ps : Provers c Win Wfin) : PromiseRelation (S × B.Data) :=
+abbrev input {StmtIn : Type} {B : OracleBundle} {c : StageChain ambient StmtIn B} {Win Wfin : Type}
+    (Ps : Provers c Win Wfin) : PromiseRelation (StmtIn × B.Data) :=
   PromiseRelation.ofRel Ps.relIn
 
 /-- The output of the chain prover after a full transcript: the final claim with a final
 witness, read at the last stage. -/
-def Out : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} → {Win Wfin : Type} →
+def Out : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} → {Win Wfin :
+    Type} →
     Provers c Win Wfin → Transcript oracleRoles c.protocol → Type
-  | S, B, _, _, Wfin, .nil _ => fun _ => (_ : S × B.Data) × Wfin
+  | StmtIn, B, _, _, Wfin, .nil _ => fun _ => (_ : StmtIn × B.Data) × Wfin
   | _, _, .cons _ _ _ rest, _, _, .cons _ _ _ next =>
-    splitOut (s₂ := fun p => (rest p).protocol) fun p => (next p).Out
+    splitOut (protocol₂ := fun path' => (rest path').protocol) fun path' => (next path').Out
 
 /-- The final relation at each path of the chain: the empty chain's relation at the last stage. -/
-def output : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} →
+def output : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} →
     {Win Wfin : Type} → Provers c Win Wfin →
     PromiseRelation.Family (Path c.protocol) (OracleVerifier.Output c.Out c.outputs)
   | _, _, _, _, _, .nil rel => fun _ => PromiseRelation.ofRel rel
   | _, _, .cons _ _ _ rest, _, _, .cons _ _ _ next =>
-    splitRelation (s₂ := fun p => (rest p).protocol) fun p => (next p).output
+    splitRelation (protocol₂ := fun path => (rest path).protocol) fun path => (next path).output
 
 /-- Read the final claim from the chain prover's output. -/
-def readStatement : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} →
+def readStatement : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} →
     {Win Wfin : Type} → (Ps : Provers c Win Wfin) →
     ∀ tr, Ps.Out tr → Option (OracleVerifier.Output c.Out c.outputs tr.path)
   | _, _, _, _, _, .nil _ => fun _ o => some o.1
   | _, _, .cons _ _ _ rest, _, _, .cons _ _ _ next =>
-    splitReadStatement (s₂ := fun p => (rest p).protocol) fun p => (next p).readStatement
+    splitReadStatement (protocol₂ := fun path => (rest path).protocol) fun path =>
+      (next path).readStatement
 
 /-- Read the final witness from the chain prover's output. -/
-def readWitness : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} →
+def readWitness : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} →
     {Win Wfin : Type} → (Ps : Provers c Win Wfin) →
     ∀ obs : Outcome oracleRoles c.protocol Ps.Out (OracleVerifier.Output c.Out c.outputs), ∀ t,
       obs.2.2 = some t → Option ((Ps.output (Transcript.path obs.1)).Witness t)
   | _, _, _, _, _, .nil _ => fun obs _ _ => some obs.2.1.2
   | _, _, .cons _ _ _ rest, _, _, .cons _ _ _ next =>
-    splitReadWitness (s₂ := fun p => (rest p).protocol) (fun p => (next p).output)
-      fun p => (next p).readWitness
+    splitReadWitness (protocol₂ := fun path => (rest path).protocol) (fun path =>
+      (next path).output)
+      fun path => (next path).readWitness
 
 /-- The chain prover: each stage's prover, then the provers of the rest from the claim and the
 witness that the stage hands over. This is the prover of `OracleReduction.append`. -/
-def prover : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} →
+def prover : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} →
     {Win Wfin : Type} → (Ps : Provers c Win Wfin) →
-    (stmt : S) → (data : B.Data) → Win → OracleProver (unifSpec + ambient) c.protocol Ps.Out
+    (stmt : StmtIn) → (data : B.Data) → Win → OracleProver (unifSpec + ambient) c.protocol Ps.Out
   | _, _, _, _, _, .nil _, stmt, data, w =>
     show OracleComp (unifSpec + ambient) _ from pure ⟨(stmt, data), w⟩
   | _, _, .cons _ _ _ rest, _, _, .cons _ P _ next, stmt, data, w =>
-    Prover.append (s₂ := fun p => (rest p).protocol) (P stmt data w) fun tr mid =>
-      pure (Strategy.mapOutput (fun tail => splitOut.ofAppend (fun p => (next p).Out) tr tail)
+    Prover.append (s₂ := fun path => (rest path).protocol) (P stmt data w) fun tr mid =>
+      pure (Strategy.mapOutput (fun tail => splitOut.ofAppend (fun path => (next path).Out) tr tail)
         ((next (Transcript.path tr)).prover mid.1.1 mid.1.2 mid.2))
 
 /-- The chain as one oracle reduction: the chain prover and the composed verifier. -/
-def reduction {S : Type} {B : OracleBundle} {c : StageChain ambient S B} {Win Wfin : Type}
+def reduction {StmtIn : Type} {B : OracleBundle} {c : StageChain ambient StmtIn B} {Win Wfin : Type}
     (Ps : Provers c Win Wfin) (e : c.Compatibility) :
-    OracleReduction ambient c.protocol S B (fun _ => Win) c.Out c.outputs Ps.Out :=
+    OracleReduction ambient c.protocol StmtIn B (fun _ => Win) c.Out c.outputs Ps.Out :=
   ⟨Ps.prover, c.verifier e⟩
 
 /-- The completeness error of the chain: the first stage's error plus the largest error of the
 rest over the first stage's paths. -/
-noncomputable def error : {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} →
+noncomputable def error : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} →
     {Win Wfin : Type} → Provers c Win Wfin → ℝ≥0∞
   | _, _, _, _, _, .nil _ => 0
-  | _, _, _, _, _, .cons _ _ ε next => ε + ⨆ p, (next p).error
+  | _, _, _, _, _, .cons _ _ ε next => ε + ⨆ path, (next path).error
 
 section cons
 
-variable {S : Type} {B : OracleBundle} {s : OracleProtocol} {T : Path s → Type}
-  {middle : Path s → OracleBundle} {V : OracleVerifier ambient s S T B middle}
-  {draw : (c : ChallengeNode oracleRoles s) → OracleComp ambient (challengeSpec oracleRoles s c)}
-  {rest : (p : Path s) → StageChain ambient (T p) (middle p)} {Win Wmid Wfin : Type}
+variable {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtOut : Path protocol →
+    Type}
+  {middle : Path protocol → OracleBundle} {V : OracleVerifier ambient protocol StmtIn StmtOut B
+    middle}
+  {draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec oracleRoles
+    protocol c)}
+  {rest : (path : Path protocol) → StageChain ambient (StmtOut path) (middle path)} {Win Wmid
+    Wfin : Type}
 
 /-- The first stage of a chain as an oracle reduction: its prover and its verifier. -/
-abbrev stage (V : OracleVerifier ambient s S T B middle)
-    (P : (stmt : S) → (data : B.Data) → Win →
-      OracleProver (unifSpec + ambient) s fun tr =>
-        (_ : OracleVerifier.Output T middle tr.path) × Wmid) :
-    OracleReduction ambient s S B (fun _ => Win) T middle
-      (fun tr => (_ : OracleVerifier.Output T middle tr.path) × Wmid) :=
+abbrev stage (V : OracleVerifier ambient protocol StmtIn StmtOut B middle)
+    (P : (stmt : StmtIn) → (data : B.Data) → Win →
+      OracleProver (unifSpec + ambient) protocol fun tr =>
+        (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid) :
+    OracleReduction ambient protocol StmtIn B (fun _ => Win) StmtOut middle
+      (fun tr => (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid) :=
   ⟨P, V⟩
 
 /-- The chain reduction of a chain with a first stage is the append of that stage and the chain
 reductions of the rest. -/
-theorem reduction_cons (rel : S × B.Data → Win → Prop)
-    (P : (stmt : S) → (data : B.Data) → Win →
-      OracleProver (unifSpec + ambient) s fun tr =>
-        (_ : OracleVerifier.Output T middle tr.path) × Wmid)
-    (ε : ℝ≥0∞) (next : (p : Path s) → Provers (rest p) Wmid Wfin)
-    (e : ∀ p, (rest p).Compatibility)
-    (compatible : OracleVerifier.OutputCompatibility V fun p => (rest p).verifier (e p)) :
+theorem reduction_cons (rel : StmtIn × B.Data → Win → Prop)
+    (P : (stmt : StmtIn) → (data : B.Data) → Win →
+      OracleProver (unifSpec + ambient) protocol fun tr =>
+        (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid)
+    (ε : ℝ≥0∞) (next : (path' : Path protocol) → Provers (rest path') Wmid Wfin)
+    (e : ∀ path', (rest path').Compatibility)
+    (compatible : OracleVerifier.OutputCompatibility V fun path' => (rest path').verifier
+      (e path')) :
     (Provers.cons (V := V) (draw := draw) rel P ε next).reduction ⟨e, compatible⟩ =
-      (stage V P).append (fun p => (next p).reduction (e p)) compatible :=
+      (stage V P).append (fun path' => (next path').reduction (e path')) compatible :=
   rfl
 
 end cons
@@ -204,50 +217,59 @@ end cons
 and for every challenge sampler. A stage is complete from its relation to the relation of the
 next stage at each path, reading the handed-over witness from the prover's output. -/
 def Complete (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} → {Win Wfin : Type} →
+    {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} → {Win Wfin : Type} →
     Provers c Win Wfin → Prop
   | _, _, _, _, _, .nil _ => True
-  | _, _, .cons s V _ _, _, _, .cons rel P ε next =>
-    (∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleRoles s) ProbComp),
+  | _, _, .cons protocol V _ _, _, _, .cons rel P ε next =>
+    (∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleRoles protocol) ProbComp),
       (stage V P).completeness
         ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (PromiseRelation.ofRel rel)
-        (fun p => (next p).input) (fun _ o => some o.1)
+        (fun path => (next path).input) (fun _ o => some o.1)
         (fun obs _ _ => some obs.2.1.2) (fun _ w => w)
         ε) ∧
-    ∀ p, (next p).Complete impl
+    ∀ path, (next path).Complete impl
 
 /-- The error of a chain with a first stage: the stage's error plus the largest error of the
 rest. -/
-theorem error_cons {S : Type} {B : OracleBundle} {s : OracleProtocol} {T : Path s → Type}
-    {middle : Path s → OracleBundle} {V : OracleVerifier ambient s S T B middle}
-    {draw : (c : ChallengeNode oracleRoles s) → OracleComp ambient (challengeSpec oracleRoles s c)}
-    {rest : (p : Path s) → StageChain ambient (T p) (middle p)} {Win Wmid Wfin : Type}
-    (rel : S × B.Data → Win → Prop)
-    (P : (stmt : S) → (data : B.Data) → Win →
-      OracleProver (unifSpec + ambient) s fun tr =>
-        (_ : OracleVerifier.Output T middle tr.path) × Wmid)
-    (ε : ℝ≥0∞) (next : (p : Path s) → Provers (rest p) Wmid Wfin) :
-    (Provers.cons (V := V) (draw := draw) rel P ε next).error = ε + ⨆ p, (next p).error := by
+theorem error_cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtOut : Path
+    protocol → Type}
+    {middle : Path protocol → OracleBundle} {V : OracleVerifier ambient protocol StmtIn StmtOut B
+      middle}
+    {draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
+      oracleRoles protocol c)}
+    {rest : (path' : Path protocol) → StageChain ambient (StmtOut path') (middle path')} {Win Wmid
+      Wfin : Type}
+    (rel : StmtIn × B.Data → Win → Prop)
+    (P : (stmt : StmtIn) → (data : B.Data) → Win →
+      OracleProver (unifSpec + ambient) protocol fun tr =>
+        (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid)
+    (ε : ℝ≥0∞) (next : (path' : Path protocol) → Provers (rest path') Wmid Wfin) :
+    (Provers.cons (V := V) (draw := draw) rel P ε next).error = ε + ⨆ path', (next path').error :=
+      by
   rw [error]
 
 /-- A chain with a first stage is complete when the stage is complete from every start state
 and the rest is complete at every path. -/
-theorem complete_cons (impl : QueryImpl ambient (StateT σ ProbComp)) {S : Type}
-    {B : OracleBundle} {s : OracleProtocol} {T : Path s → Type}
-    {middle : Path s → OracleBundle} {V : OracleVerifier ambient s S T B middle}
-    {draw : (c : ChallengeNode oracleRoles s) → OracleComp ambient (challengeSpec oracleRoles s c)}
-    {rest : (p : Path s) → StageChain ambient (T p) (middle p)} {Win Wmid Wfin : Type}
-    (rel : S × B.Data → Win → Prop)
-    (P : (stmt : S) → (data : B.Data) → Win →
-      OracleProver (unifSpec + ambient) s fun tr =>
-        (_ : OracleVerifier.Output T middle tr.path) × Wmid)
-    (ε : ℝ≥0∞) (next : (p : Path s) → Provers (rest p) Wmid Wfin)
-    (hstage : ∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleRoles s) ProbComp),
+theorem complete_cons (impl : QueryImpl ambient (StateT σ ProbComp)) {StmtIn : Type}
+    {B : OracleBundle} {protocol : OracleProtocol} {StmtOut : Path protocol → Type}
+    {middle : Path protocol → OracleBundle} {V : OracleVerifier ambient protocol StmtIn StmtOut B
+      middle}
+    {draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
+      oracleRoles protocol c)}
+    {rest : (path : Path protocol) → StageChain ambient (StmtOut path) (middle path)} {Win Wmid
+      Wfin : Type}
+    (rel : StmtIn × B.Data → Win → Prop)
+    (P : (stmt : StmtIn) → (data : B.Data) → Win →
+      OracleProver (unifSpec + ambient) protocol fun tr =>
+        (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid)
+    (ε : ℝ≥0∞) (next : (path : Path protocol) → Provers (rest path) Wmid Wfin)
+    (hstage : ∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleRoles protocol)
+      ProbComp),
       (stage V P).completeness
         ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (PromiseRelation.ofRel rel)
-        (fun p => (next p).input) (fun _ o => some o.1)
+        (fun path => (next path).input) (fun _ o => some o.1)
         (fun obs _ _ => some obs.2.1.2) (fun _ w => w) ε)
-    (hnext : ∀ p, (next p).Complete impl) :
+    (hnext : ∀ path, (next path).Complete impl) :
     (Provers.cons (V := V) (draw := draw) rel P ε next).Complete impl := by
   rw [Complete]
   exact ⟨hstage, hnext⟩
@@ -257,49 +279,51 @@ theorem complete_cons (impl : QueryImpl ambient (StateT σ ProbComp)) {S : Type}
 the rest has the distribution of the run that takes the first stage's decision at the boundary.
 This is the hypothesis `hreorder` of `OracleReduction.append_completeness`, at every boundary. -/
 def Reorders (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    {S : Type} → {B : OracleBundle} → {c : StageChain ambient S B} → {Win Wfin : Type} →
+    {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} → {Win Wfin : Type} →
     Provers c Win Wfin → c.Compatibility → Prop
   | _, _, _, _, _, .nil _, _ => True
-  | _, _, .cons s V _ rest, Win, _, .cons rel P _ next, e =>
+  | _, _, .cons protocol V _ rest, Win, _, .cons rel P _ next, e =>
     (∀ (init : ProbComp σ)
       (challenges : QueryImpl
-        (challengeSpec oracleRoles (s.append fun p => (rest p).protocol)) ProbComp)
+        (challengeSpec oracleRoles (protocol.append fun path => (rest path).protocol)) ProbComp)
       (stmt : _) (w : Win), rel stmt w →
       ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)).experiment
-          (((stage V P).append (fun p => (next p).reduction (e.1 p)) e.2).runOutcome
+          (((stage V P).append (fun path => (next path).reduction (e.1 path)) e.2).runOutcome
             stmt.1 stmt.2 w) =ᵈ
         ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)).experiment
-          ((stage V P).appendBoundaryRun (fun p => (next p).reduction (e.1 p))
+          ((stage V P).appendBoundaryRun (fun path => (next path).reduction (e.1 path))
             stmt.1 stmt.2 w)) ∧
-    ∀ p, (next p).Reorders impl (e.1 p)
+    ∀ path, (next path).Reorders impl (e.1 path)
 
 /-- The chain of no stages runs to one outcome: the verifier accepts the input claim and the
 prover hands over the input claim with the input witness. -/
-theorem nil_runOutcome {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.Data → W → Prop)
-    (stmt : S) (data : B.Data) (w : W) :
+theorem nil_runOutcome {StmtIn : Type} {B : OracleBundle} {W : Type} (rel : StmtIn × B.Data → W →
+    Prop)
+    (stmt : StmtIn) (data : B.Data) (w : W) :
     ((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt data w =
       pure ⟨⟨⟩, ⟨(stmt, data), w⟩, some (stmt, data)⟩ := by
   rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
   simp only [TwoParty.Lens.run, Prover.simulate, reduction, prover, StageChain.protocol]
   erw [Interaction.TwoParty.Lens.runWith_pure (m := OracleComp
     (unifSpec + (ambient + challengeSpec oracleRoles
-      (StageChain.nil (ambient := ambient) (S := S) B).protocol)))]
+      (StageChain.nil (ambient := ambient) (StmtIn := StmtIn) B).protocol)))]
   rfl
 
 /-- The chain of no stages is complete with error `0`: it accepts its input claim, and the prover
 hands over the input witness. -/
-theorem nil_completeness {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.Data → W → Prop)
+theorem nil_completeness {StmtIn : Type} {B : OracleBundle} {W : Type} (rel : StmtIn × B.Data → W →
+    Prop)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles
-      (StageChain.nil (ambient := ambient) (S := S) B).protocol)) :
+      (StageChain.nil (ambient := ambient) (StmtIn := StmtIn) B).protocol)) :
     ((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).completeness oracle
       (Provers.nil (ambient := ambient) rel).input (Provers.nil (ambient := ambient) rel).output
       (Provers.nil (ambient := ambient) rel).readStatement
       (Provers.nil (ambient := ambient) rel).readWitness (fun _ w => w) 0 := by
-  let : MeasurableSpace (Outcome oracleRoles (StageChain.nil (ambient := ambient) (S := S)
+  let : MeasurableSpace (Outcome oracleRoles (StageChain.nil (ambient := ambient) (StmtIn := StmtIn)
     B).protocol
     (Provers.nil (ambient := ambient) rel).Out
-    (OracleVerifier.Output (StageChain.nil (ambient := ambient) (S := S) B).Out
-      (StageChain.nil (ambient := ambient) (S := S) B).outputs)) := ⊤
+    (OracleVerifier.Output (StageChain.nil (ambient := ambient) (StmtIn := StmtIn) B).Out
+      (StageChain.nil (ambient := ambient) (StmtIn := StmtIn) B).outputs)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   change 1 - 0 ≤ 𝒟[oracle.experiment
     (((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt.1 stmt.2 w)] _
@@ -315,8 +339,8 @@ theorem nil_completeness {S : Type} {B : OracleBundle} {W : Type} (rel : S × B.
 /-- **Chain completeness.** If every stage is complete and the decision order does not matter at
 any boundary, the chain reduction is complete from the chain's first relation to its final
 relation, with error `Ps.error`. -/
-theorem completeness {S : Type} {B : OracleBundle}
-    {c : StageChain ambient S B} {Win Wfin : Type} (Ps : Provers c Win Wfin) :
+theorem completeness {StmtIn : Type} {B : OracleBundle}
+    {c : StageChain ambient StmtIn B} {Win Wfin : Type} (Ps : Provers c Win Wfin) :
     ∀ (world : StatefulOracle unifSpec ambient) (e : c.Compatibility),
       Ps.Complete world.impl → Ps.Reorders world.impl e →
       ∀ (challenges : QueryImpl (challengeSpec oracleRoles c.protocol) ProbComp),
@@ -326,70 +350,74 @@ theorem completeness {S : Type} {B : OracleBundle}
   | nil rel =>
     intro world _ _ _ challenges
     exact nil_completeness rel (world.prod (.ofStateless challenges))
-  | @cons S B s T middle V draw rest Win Wmid Wfin rel P ε next ih =>
+  | @cons StmtIn B protocol StmtOut middle V draw rest Win Wmid Wfin rel P ε next ih =>
     intro world e hc hr challenges
     rw [Complete] at hc
     rw [Reorders] at hr
     have h := OracleReduction.append_completeness (stage V P)
-      (fun p => (next p).reduction (e.1 p))
-      e.2 world challenges (PromiseRelation.ofRel rel) (fun p => (next p).input)
-      (fun p => (next p).output) (fun obs _ _ => some obs.2.1.2) (fun p => (next p).readStatement)
-      (fun p => (next p).readWitness) (fun _ w => w) (fun _ _ w => w)
-      (ε₁ := ε) (ε₂ := ⨆ p, (next p).error) ?hreorder (fun _ _ _ _ h _ => (Option.some.inj h).symm)
+      (fun path => (next path).reduction (e.1 path))
+      e.2 world challenges (PromiseRelation.ofRel rel) (fun path => (next path).input)
+      (fun path => (next path).output) (fun obs _ _ => some obs.2.1.2) (fun path =>
+        (next path).readStatement)
+      (fun path => (next path).readWitness) (fun _ w => w) (fun _ _ w => w)
+      (ε₁ := ε) (ε₂ := ⨆ path, (next path).error) ?hreorder (fun _ _ _ _ h _ => (Option.some.inj
+        h).symm)
       ?h1 ?h2
     case hreorder => exact hr.1 world.init challenges
     case h1 => exact hc.1 world.init _
     case h2 =>
-      exact fun p state => OracleReduction.completeness_mono
-        (ih p { world with init := pure state } (e.1 p) (hc.2 p) (hr.2 p) _)
-          (le_iSup (fun p => (next p).error) p)
+      exact fun path state => OracleReduction.completeness_mono
+        (ih path { world with init := pure state } (e.1 path) (hc.2 path) (hr.2 path) _)
+          (le_iSup (fun path => (next path).error) path)
     exact h
 
 /-! ### Discharging the order condition -/
 
 /-- With an ambient implementation that keeps no state, the decision order does not matter at any
 boundary. -/
-theorem reorders_of_stateless (g : QueryImpl ambient ProbComp) {S : Type} {B : OracleBundle}
-    {c : StageChain ambient S B} {Win Wfin : Type} (Ps : Provers c Win Wfin) :
+theorem reorders_of_stateless (g : QueryImpl ambient ProbComp) {StmtIn : Type} {B : OracleBundle}
+    {c : StageChain ambient StmtIn B} {Win Wfin : Type} (Ps : Provers c Win Wfin) :
     ∀ e : c.Compatibility, Ps.Reorders (g.liftTarget (StateT σ ProbComp)) e := by
   induction Ps with
   | nil rel => intro _; trivial
-  | @cons S B s T middle V draw rest Win Wmid Wfin rel P ε next ih =>
+  | @cons StmtIn B protocol StmtOut middle V draw rest Win Wmid Wfin rel P ε next ih =>
     intro e
     rw [Reorders]
-    refine ⟨fun init challenges stmt w _ => ?_, fun p => ih p (e.1 p)⟩
+    refine ⟨fun init challenges stmt w _ => ?_, fun path' => ih path' (e.1 path')⟩
     have h := OracleReduction.appendBoundaryRun_evalDistEq_of_stateless (stage V P)
-      (fun p => (next p).reduction (e.1 p)) e.2 stmt.1 stmt.2 w init g challenges
+      (fun path' => (next path').reduction (e.1 path')) e.2 stmt.1 stmt.2 w init g challenges
     exact h
 
 /-- Every stage decision of the chain makes no ambient query: on every statement, path, view and
 oracle data it is a pure result. -/
 def _root_.Interactive.StageChain.PureDecisions :
-    {S : Type} → {B : OracleBundle} → StageChain ambient S B → Prop
+    {StmtIn : Type} → {B : OracleBundle} → StageChain ambient StmtIn B → Prop
   | _, _, .nil _ => True
   | _, _, .cons _ V _ rest =>
-    (∀ stmt p v d, ∃ r, V.decideWith stmt p v d = pure r) ∧ ∀ p, (rest p).PureDecisions
+    (∀ stmt path v d, ∃ r, V.decideWith stmt path v d = pure r) ∧ ∀ path, (rest path).PureDecisions
 
 /-- When no stage decision makes an ambient query, the decision order does not matter at any
 boundary, for every ambient implementation. -/
-theorem reorders_of_pure (impl : QueryImpl ambient (StateT σ ProbComp)) {S : Type}
-    {B : OracleBundle} {c : StageChain ambient S B} {Win Wfin : Type} (Ps : Provers c Win Wfin) :
+theorem reorders_of_pure (impl : QueryImpl ambient (StateT σ ProbComp)) {StmtIn : Type}
+    {B : OracleBundle} {c : StageChain ambient StmtIn B} {Win Wfin : Type} (Ps : Provers c Win
+      Wfin) :
     c.PureDecisions → ∀ e : c.Compatibility, Ps.Reorders impl e := by
   induction Ps with
   | nil rel => intro _ _; trivial
-  | @cons S B s T middle V draw rest Win Wmid Wfin rel P ε next ih =>
+  | @cons StmtIn B protocol StmtOut middle V draw rest Win Wmid Wfin rel P ε next ih =>
     intro h e
     rw [StageChain.PureDecisions] at h
     rw [Reorders]
-    refine ⟨fun init challenges stmt w _ => ?_, fun p => ih p (h.2 p) (e.1 p)⟩
+    refine ⟨fun init challenges stmt w _ => ?_, fun path => ih path (h.2 path) (e.1 path)⟩
     rw [OracleReduction.appendBoundaryRun_eq_of_pure (stage V P)
-      (fun p => (next p).reduction (e.1 p)) e.2 stmt.1 stmt.2 w (h.1 stmt.1)]
+      (fun path => (next path).reduction (e.1 path)) e.2 stmt.1 stmt.2 w (h.1 stmt.1)]
 
 /-- **Chain completeness with a stateless ambient implementation.** If every stage is complete
 under the ambient implementation `g`, the chain reduction is complete with error `Ps.error`. The
 decision-order condition holds by `reorders_of_stateless`. -/
-theorem completeness_of_stateless (g : QueryImpl ambient ProbComp) {S : Type} {B : OracleBundle}
-    {c : StageChain ambient S B} {Win Wfin : Type} (Ps : Provers c Win Wfin)
+theorem completeness_of_stateless (g : QueryImpl ambient ProbComp) {StmtIn : Type} {B :
+    OracleBundle}
+    {c : StageChain ambient StmtIn B} {Win Wfin : Type} (Ps : Provers c Win Wfin)
     (e : c.Compatibility) (hc : Ps.Complete (g.liftTarget (StateT σ ProbComp)))
     (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleRoles c.protocol) ProbComp) :
     (Ps.reduction e).completeness
@@ -400,8 +428,8 @@ theorem completeness_of_stateless (g : QueryImpl ambient ProbComp) {S : Type} {B
 /-- **Chain completeness when no stage decision makes an ambient query.** If every stage is
 complete under `world` and every stage decision is pure, the chain reduction is complete with
 error `Ps.error`. The decision-order condition holds by `reorders_of_pure`. -/
-theorem completeness_of_pure (world : StatefulOracle unifSpec ambient) {S : Type}
-    {B : OracleBundle} {c : StageChain ambient S B} {Win Wfin : Type} (Ps : Provers c Win Wfin)
+theorem completeness_of_pure (world : StatefulOracle unifSpec ambient) {StmtIn : Type}
+    {B : OracleBundle} {c : StageChain ambient StmtIn B} {Win Wfin : Type} (Ps : Provers c Win Wfin)
     (e : c.Compatibility) (hpure : c.PureDecisions) (hc : Ps.Complete world.impl)
     (challenges : QueryImpl (challengeSpec oracleRoles c.protocol) ProbComp) :
     (Ps.reduction e).completeness (world.prod (.ofStateless challenges)) Ps.input Ps.output

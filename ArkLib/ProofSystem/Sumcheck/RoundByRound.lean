@@ -71,9 +71,9 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
     (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient)
   rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff] at hk
   have hc := OracleVerifier.rbrKnowledgeSoundness_cast
-    (T := fun _ => Spec.StatementRound R n (Fin.last n))
-    (inputs := family (Spec.OracleStatement R n deg))
-    (outputs := fun _ => family (Spec.OracleStatement R n deg))
+    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (inputOracles := family (Spec.OracleStatement R n deg))
+    (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
     (W := fun _ _ => Unit) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl (fun _ => True)
     (fun stmt w => (stmt, w) ∈ Spec.relationRound R n deg D 0)
@@ -83,8 +83,8 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)))
   have hsource := hc.mpr (by simpa only [cast_eq] using hk)
   have hcast := OracleVerifier.cast_const
-    (inputs := family (Spec.OracleStatement R n deg))
-    (outputs := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
+    (inputOracles := family (Spec.OracleStatement R n deg))
+    (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
   rw [hcast] at hsource
   simp only [OracleVerifier.prefixDraw_ofNodesView_cast,
@@ -113,9 +113,9 @@ theorem verifier_rbrSoundness [Fintype R] [IsDomain R] :
     (_root_.Verifier.rbrSoundness_of_rbrKnowledgeSoundness (init := init) (impl := impl)
       (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient))
   have hc := OracleVerifier.rbrSoundness_cast
-    (T := fun _ => Spec.StatementRound R n (Fin.last n))
-    (inputs := family (Spec.OracleStatement R n deg))
-    (outputs := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
+    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (inputOracles := family (Spec.OracleStatement R n deg))
+    (outputOracles := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl
     (legacyLang (Spec.relationRound R n deg D 0).language)
     ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
@@ -126,8 +126,8 @@ theorem verifier_rbrSoundness [Fintype R] [IsDomain R] :
   rw [eqRec_eq_cast] at hproblem
   have hsource := hc.mpr (by simpa only [hproblem] using hs)
   have hcast := OracleVerifier.cast_const
-    (inputs := family (Spec.OracleStatement R n deg))
-    (outputs := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
+    (inputOracles := family (Spec.OracleStatement R n deg))
+    (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
   rw [hcast] at hsource
   dsimp only [legacyVerifier]

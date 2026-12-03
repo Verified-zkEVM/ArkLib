@@ -226,10 +226,10 @@ variable {StmtIn WitIn StmtOut WitOut : Type}
 plain tree, then decide. The challenge oracle is the legacy `[pSpec.Challenge]ₒ`. -/
 def observeWith (order : Schedule)
     (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt)
-    (stmt : StmtIn) {Out : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) Out) :
+    (stmt : StmtIn) {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
+    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
     OracleComp (oSpec + [pSpec.Challenge]ₒ)
-      (Outcome plainRoles (protocol pSpec) Out StmtOutAt) := do
+      (Outcome plainRoles (protocol pSpec) ProverOut StmtOutAt) := do
   let r ← runWith order (protocol pSpec) (p.simulate (liftShared oSpec pSpec))
     (legacySampler pSpec (challengeOracle oSpec pSpec))
   let verdict ← liftComp (V.decide stmt (Transcript.path r.1)
@@ -366,14 +366,14 @@ theorem stateless_query_inr (impl : QueryImpl ambient (StateT σ ProbComp))
 the two schedules give the same distribution of output and final state, for every prover. -/
 theorem distEqFrom_runWith (impl : QueryImpl ambient (StateT σ ProbComp))
     (chImpl : QueryImpl chal ProbComp) :
-    (s : Protocol) → {Out : Transcript plainRoles s → Type} →
-    (p : Focal plainRoles (OracleComp (ambient + chal)) s Out) →
-    (draw : (c : ChallengeNode plainRoles s) →
-      OracleComp (ambient + chal) (challengeSpec plainRoles s c)) →
+    (protocol : Protocol) → {ProverOut : Transcript plainRoles protocol → Type} →
+    (p : Focal plainRoles (OracleComp (ambient + chal)) protocol ProverOut) →
+    (draw : (c : ChallengeNode plainRoles protocol) →
+      OracleComp (ambient + chal) (challengeSpec plainRoles protocol c)) →
     (∀ c, Stateless impl chImpl (draw c)) →
     DistEqFrom impl chImpl
-      (runWith .focalFirst s p (sampler plainRoles s draw))
-      (runWith .counterpartFirst s p (sampler plainRoles s draw))
+      (runWith .focalFirst protocol p (sampler plainRoles protocol draw))
+      (runWith .counterpartFirst protocol p (sampler plainRoles protocol draw))
   | .pure ⟨⟩, _, p, _, _ => by
     refine DistEqFrom.of_eq ?_
     rw [runWith_pure, runWith_pure]
@@ -419,8 +419,8 @@ abbrev challengeReindex (oSpec : OracleSpec ι) (pSpec : ProtocolSpec n) :
 
 /-- The prover-sampler run of the interaction layer, with its queries reindexed, is the
 focal-first run against the legacy sampler. -/
-theorem simulateQ_challengeReindex_run {Out : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) Out) :
+theorem simulateQ_challengeReindex_run {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
+    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
     simulateQ (challengeReindex oSpec pSpec) (Interaction.TwoParty.Lens.run (protocol pSpec)
       (p.simulate ⟨fun q => liftM ((oSpec + challengeSpec plainRoles (protocol pSpec)).query
         (.inl q))⟩)
@@ -443,8 +443,8 @@ theorem simulateQ_challengeReindex_run {Out : Transcript plainRoles (protocol pS
 /-- The run of the interaction layer, with its challenges answered by the legacy challenge
 oracle, is the focal-first outcome. -/
 theorem simulateQ_verifier_run (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt)
-    (stmt : StmtIn) {Out : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) Out) :
+    (stmt : StmtIn) {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
+    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
     simulateQ (challengeReindex oSpec pSpec) (V.run stmt p) = observeWith .focalFirst V stmt p := by
   rw [Interactive.Verifier.run, observeWith, simulateQ_bind]
   erw [simulateQ_challengeReindex_run]
@@ -585,8 +585,8 @@ theorem experiment_prod_ofStateless_evalDistEq {κ₁ κ₂ α : Type}
 theorem distEqFrom_observeWith (impl : QueryImpl oSpec (StateT σ ProbComp))
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt) (stmt : StmtIn)
-    {Out : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) Out) :
+    {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
+    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
     DistEqFrom impl chImpl (observeWith .focalFirst V stmt p)
       (observeWith .counterpartFirst V stmt p) :=
   DistEqFrom.bind (distEqFrom_runWith impl chImpl _ _ _ fun _ =>
@@ -598,9 +598,9 @@ the counterpart-first schedule. -/
 theorem experiment_verifier_run_evalDistEq (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt) (stmt : StmtIn)
-    {Out : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) Out) {β : Type}
-    (f : Outcome plainRoles (protocol pSpec) Out StmtOutAt → β) :
+    {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
+    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) {β : Type}
+    (f : Outcome plainRoles (protocol pSpec) ProverOut StmtOutAt → β) :
     (world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
       (liftComp (f <$> V.run stmt p) _) =ᵈ
       (world.prod (.ofStateless chImpl)).experiment
@@ -675,13 +675,15 @@ theorem pureObservers_roundSlot {Out : Type}
         (fun c => draw ⟨.inr ⟨plainRoles.toFunB _ x, c.val⟩, c.property⟩))) :
     PureObservers (l := plainRoles) (m := OracleComp (oSpec + [pSpec.Challenge]ₒ))
       (.liftBind (plainPos D (pSpec.«Type» j)) rest) (OutP := fun _ => Out)
-      (Prover.simulate (l := plainRoles) (s := .liftBind (plainPos D (pSpec.«Type» j)) rest)
-        (Out := fun _ => Out) (liftShared oSpec pSpec)
+      (Prover.simulate (roles := plainRoles) (protocol := .liftBind (plainPos D (pSpec.«Type» j))
+        rest)
+        (ProverOut := fun _ => Out) (liftShared oSpec pSpec)
         (Choice.map .focal (owner plainRoles (plainPos D (pSpec.«Type» j))) q <$>
           roundSlot P j D hD st))
       (sampler plainRoles _ draw) := by
-  have hp : Prover.simulate (l := plainRoles) (s := .liftBind (plainPos D (pSpec.«Type» j)) rest)
-      (Out := fun _ => Out) (liftShared oSpec pSpec)
+  have hp : Prover.simulate (roles := plainRoles) (protocol := .liftBind (plainPos D (pSpec.«Type»
+    j)) rest)
+      (ProverOut := fun _ => Out) (liftShared oSpec pSpec)
       (Choice.map .focal (owner plainRoles (plainPos D (pSpec.«Type» j))) q <$>
         roundSlot P j D hD st) =
       Choice.map .focal _ (fun x st' => Prover.simulate (liftShared oSpec pSpec) (q x st')) <$>
@@ -823,9 +825,9 @@ theorem run_withLogging_verifierWithCoins {α : Type} (x : OracleComp ambient α
       QueryImpl (unifSpec + ambient) (OracleComp (unifSpec + (ambient + chal)))) (.inr q)
 
 /-- Give a coin-using extractor the public parts of the combined legacy logs. -/
-def combinedExtractor {n : ℕ} {pSpec : ProtocolSpec n} {S WIn WOut : Type}
-    (E : _root_.Extractor.StraightlineWithCoins ambient S WIn WOut pSpec) :
-    _root_.Extractor.Straightline (unifSpec + ambient) S WIn WOut pSpec :=
+def combinedExtractor {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WIn WOut : Type}
+    (E : _root_.Extractor.StraightlineWithCoins ambient StmtIn WIn WOut pSpec) :
+    _root_.Extractor.Straightline (unifSpec + ambient) StmtIn WIn WOut pSpec :=
   fun stmt out tr pl vl => E stmt out tr pl.publicQueries vl.publicQueries
 
 section KnowledgeTail
@@ -1264,12 +1266,12 @@ probability under the same world and challenge handlers. The event is tested on 
 a possibly randomized continuation that receives the transcript, prover output and public log,
 and starts from the final world state. -/
 theorem _root_.Prover.exists_coinFree_runWithLog_le
-    {S W T U : Type} [∀ i, SampleableType (pSpec.Challenge i)]
-    (P : _root_.Prover (unifSpec + oSpec) S W T U pSpec)
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp)) (stmt : S) (wit : W)
+    {StmtIn W T U : Type} [∀ i, SampleableType (pSpec.Challenge i)]
+    (P : _root_.Prover (unifSpec + oSpec) StmtIn W T U pSpec)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp)) (stmt : StmtIn) (wit : W)
     (finish : ((FullTranscript pSpec × T × U) × QueryLog oSpec) → StateT σ ProbComp β)
     (bad : β → Prop) :
-    ∃ P₀ : _root_.Prover oSpec S W T U pSpec,
+    ∃ P₀ : _root_.Prover oSpec StmtIn W T U pSpec,
       Pr{
         let st ← init
         let z ← (simulateQ (expHandler

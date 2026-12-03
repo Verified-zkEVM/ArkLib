@@ -96,8 +96,8 @@ def afterSend : Cursor.Spine accessTree (.liftBind (.message (Fin 2)) (fun _ => 
 
 example (x y : Bool) (tr : Transcript oracleRoles (.liftBind (.message (Fin 2))
     (fun _ => .pure ⟨⟩) : OracleProtocol)) :
-    Transcript.path (l := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨x, tr⟩ =
-      Transcript.path (l := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨y, tr⟩ :=
+    Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨x, tr⟩ =
+      Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨y, tr⟩ :=
   oracle_payload_shape Bool OracleInterface.instDefault _ x y tr
 
 -- AccessExample 9, restated: execution paths are full transcripts.

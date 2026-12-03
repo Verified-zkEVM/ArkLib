@@ -33,17 +33,17 @@ the output witness carrier. The leaf map is the identity, and the step map adds 
 def addState : KnowledgeStateFunction plainRoles oneRound Unit (fun _ => OutWitness) (fun _ => Nat)
     (fun _ => True)
     (fun _ _ => True) (fun _ _ _ => True) where
-  Witness _ {_} sp history := match sp, history with
+  Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Nat
     | .down _ _, history => Fin (history.1.1.val + 1)
   toFun _ {_} _ _ _ := True
   extractRoot _ w := w
-  extractStep _ {_ _} sp _ x w := by
-    cases sp with
+  extractStep _ {_ _} pathPrefix _ x w := by
+    cases pathPrefix with
     | root => exact w.val + x.val
     | down _ tail => cases tail
-  extractLeaf _ sp history w := by
-    cases sp with
+  extractLeaf _ pathPrefix history w := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail
       exact w
@@ -54,8 +54,8 @@ def addState : KnowledgeStateFunction plainRoles oneRound Unit (fun _ => OutWitn
 /-- The single step program requests one addition; the root and leaf maps are uncharged. -/
 def addStages : addState.MeasuredStages Nat where
   root _ := BudgetedProgram.ofFun _
-  step _ _ _ sp history := by
-    cases sp with
+  step _ _ _ pathPrefix history := by
+    cases pathPrefix with
     | root =>
       exact ⟨addProgram (fun x : addState.StageInput () (.root _) history => (x.2.val, x.1.val)), 1,
         addProgram_realizes _, addProgram_costAtMost_one _⟩
@@ -87,10 +87,10 @@ def emptyState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Uni
   Witness _ {_} _ _ := Empty
   toFun _ {_} _ _ _ := False
   extractRoot _ w := w
-  extractStep _ {_ _} sp _ _ _ := nomatch sp
+  extractStep _ {_ _} pathPrefix _ _ _ := nomatch pathPrefix
   extractLeaf _ _ _ w := w
   emptyTranscript _ _ _ h := h
-  proverMove sp _ _ _ _ _ _ := nomatch sp
+  proverMove pathPrefix _ _ _ _ _ _ := nomatch pathPrefix
   fullTranscript _ _ _ w _ := w.elim
 
 -- Disposition ME-094.
@@ -133,15 +133,17 @@ example (n : Nat) (tr : Transcript plainRoles oneRound) (w : Fin (n + 1)) :
 
 section FixedCountArithmetic
 
-variable {s : Protocol} {S : Type} {Win : S → Type} {W : S → Transcript plainRoles s → Type}
-  {admissible : S → Prop} {relIn : (stmt : S) → Win stmt → Prop}
-  {validOutput : (stmt : S) → (tr : Transcript plainRoles s) → W stmt tr → Prop}
+variable {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
+    plainRoles protocol → Type}
+  {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {validOutput : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → W stmt tr → Prop}
 
 -- Disposition ME-112.
 /-- Standard count stages extend a state function without supplying a cost model. -/
-example (F : KnowledgeStateFunction plainRoles s S W Win admissible relIn validOutput)
+example (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn validOutput)
     (stages : F.MeasuredStages (Unit → Nat)) :
-    MeasuredKnowledgeStateFunction Unit plainRoles s S W Win admissible relIn validOutput :=
+    MeasuredKnowledgeStateFunction Unit plainRoles protocol StmtIn W WitIn admissible relIn
+      validOutput :=
   { F with stages := stages }
 
 /-- A max-additive monoid on `Nat` combines positive charges without counting them. -/
@@ -165,11 +167,12 @@ local instance : AddCommMonoid Nat := maxNatAddCommMonoid
 
 -- Disposition ME-138.
 /-- A max-additive profile is weighted accounting, not the fixed count arithmetic. -/
-example (F : KnowledgeStateFunction plainRoles s S W Win admissible relIn validOutput)
+example (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn validOutput)
     (_stages : F.MeasuredStages (Unit → Nat)) : True := by
   fail_if_success
     have accepted :
-        MeasuredKnowledgeStateFunction Unit plainRoles s S W Win admissible relIn validOutput :=
+        MeasuredKnowledgeStateFunction Unit plainRoles protocol StmtIn W WitIn admissible relIn
+          validOutput :=
       { F with stages := _stages }
   trivial
 
@@ -181,11 +184,12 @@ local instance : Preorder (Unit → Nat) := inferInstanceAs (Preorder (OrderDual
 
 -- Disposition ME-153.
 /-- A reversed order cannot replace the standard order. -/
-example (F : KnowledgeStateFunction plainRoles s S W Win admissible relIn validOutput)
+example (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn validOutput)
     (_stages : F.MeasuredStages (Unit → Nat)) : True := by
   fail_if_success
     have accepted :
-        MeasuredKnowledgeStateFunction Unit plainRoles s S W Win admissible relIn validOutput :=
+        MeasuredKnowledgeStateFunction Unit plainRoles protocol StmtIn W WitIn admissible relIn
+          validOutput :=
       { F with stages := _stages }
   trivial
 
@@ -205,21 +209,25 @@ end FixedCountArithmetic
 
 section ZeroStageAccounting
 
-variable {s : Protocol} {S : Type} {Win : S → Type} {W : S → Transcript plainRoles s → Type}
-  {admissible : S → Prop} {relIn : (stmt : S) → Win stmt → Prop}
-  {validOutput : (stmt : S) → (tr : Transcript plainRoles s) → W stmt tr → Prop}
+variable {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
+    plainRoles protocol → Type}
+  {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {validOutput : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → W stmt tr → Prop}
 
 -- Disposition ME-186.
 /-- The zero-instruction stages of every state function have zero budgets. -/
-example (F : KnowledgeStateFunction plainRoles s S W Win admissible relIn validOutput) :
+example (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn
+    validOutput) :
     (KnowledgeStateFunction.MeasuredStages.zero F (ω := Unit → Nat)).BudgetAtMost 0 0 0 :=
   KnowledgeStateFunction.MeasuredStages.zero_budgetAtMost F
 
 -- Disposition ME-194.
 /-- Every state function admits a zero-count measured state function, without bounding its pure
 work. -/
-example (F : KnowledgeStateFunction plainRoles s S W Win admissible relIn validOutput) :
-    ∃ measured : MeasuredKnowledgeStateFunction Unit plainRoles s S W Win admissible relIn
+example (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn
+    validOutput) :
+    ∃ measured : MeasuredKnowledgeStateFunction Unit plainRoles protocol StmtIn W WitIn admissible
+      relIn
         validOutput,
       measured.toKnowledgeStateFunction = F ∧
       ∀ stmt tr, (measured.stages.programAlong stmt tr).program.CostAtMost 0 :=

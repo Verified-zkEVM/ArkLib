@@ -18,7 +18,8 @@ private abbrev input : PromiseRelation Bool := .ofRel fun stmt (_ : Unit) => stm
 private abbrev output (_ : Path protocol) : PromiseRelation Unit := .ofRel fun _ (_ : Unit) => True
 
 private def decoder (stmt : Bool) :
-    Extractor.OutputDecoder (l := plainRoles) (Out := fun _ => Unit) (Wout := fun _ => Unit)
+    Extractor.OutputDecoder (roles := plainRoles) (ProverOut := fun _ => Unit) (WitOut := fun _ =>
+      Unit)
       output where
   claim _ _ := some ()
   witness _ _ _ := if stmt then some () else none

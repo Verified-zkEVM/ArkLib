@@ -74,7 +74,7 @@ def checkRoute : (p : Path (round R deg)) →
       (OracleComp (ambient + (pathBundle inputs (round R deg) p).spec))
   | ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ => ⟨fun ⟨i, q⟩ => by
     obtain rfl := Unique.eq_default i
-    exact Interactive.pathLift ambient inputs (s := round R deg) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl q)⟩
+    exact Interactive.pathLift ambient inputs (protocol := round R deg) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl q)⟩
 
 /-- The legacy challenges of a round view. -/
 def roundChallenges {p : Path (round R deg)} (v : View (round R deg) p) :
@@ -201,7 +201,8 @@ variable (check : S → (Spec.SingleRound.pSpec R deg).Challenges →
 /-- The verifier after a round sees the round's output oracle and its own messages. -/
 theorem suffixRoute_round (stmt : S) (x : inputs.Data) (msg : R⦃≤ deg⦄[X]) (chal : R)
     (tail : Transcript oracleRoles s) :
-    (OracleVerifier.suffixRoute (s₂ := fun _ => s) (checkVerifier ambient inputs check out) stmt
+    (OracleVerifier.suffixRoute (protocol₂ := fun _ => s) (checkVerifier ambient inputs check out)
+      stmt
         _ (toView ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩)).f
         ((x, oracleMessages ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩)) =
       (((out stmt _ (toView (round R deg) ⟨msg, ⟨chal, ⟨⟩⟩⟩)).f
@@ -325,7 +326,7 @@ theorem simulateQ_foldLift {κ : Type} {spec' : OracleSpec κ}
         ((x, pl)))) (simulateQ (foldLift ambient inputs p) oa) =
       (pure (simulateQ ((oracleMessageBundle s p).answer pl) oa) :
         OracleComp spec' α) :=
-  simulateQ_pathLift (inputs := inputs) amb p x pl oa
+  simulateQ_pathLift (inputOracles := inputs) amb p x pl oa
 
 /-- On any completed run, the fold verifier returns the legacy fold's verdict on the decoded
 transcript, without ambient effects. -/

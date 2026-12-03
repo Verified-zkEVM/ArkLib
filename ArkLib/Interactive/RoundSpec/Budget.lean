@@ -109,14 +109,14 @@ theorem roundEps_le_max (rounds : RoundSpec n) (errors : rounds.RoundErrors)
 
 /-- The error assigned to a state-restoration key depends only on the round of its challenge
 node. -/
-def keyError {S : Type} (rounds : RoundSpec n) (errors : rounds.RoundErrors)
-    (key : S × ChallengeNode plainRoles rounds.protocol) : ℝ≥0∞ :=
+def keyError {StmtIn : Type} (rounds : RoundSpec n) (errors : rounds.RoundErrors)
+    (key : StmtIn × ChallengeNode plainRoles rounds.protocol) : ℝ≥0∞ :=
   rounds.roundEps errors key.2
 
 /-- The error assigned to each state-restoration key is at most the supremum of the round
 errors. -/
-theorem keyError_le_max {S : Type} (rounds : RoundSpec n) (errors : rounds.RoundErrors)
-    (key : S × ChallengeNode plainRoles rounds.protocol) :
+theorem keyError_le_max {StmtIn : Type} (rounds : RoundSpec n) (errors : rounds.RoundErrors)
+    (key : StmtIn × ChallengeNode plainRoles rounds.protocol) :
     rounds.keyError errors key ≤ ⨆ i, errors i :=
   rounds.roundEps_le_max errors key.2
 
@@ -135,11 +135,11 @@ theorem sum_challengeNodesOn (rounds : RoundSpec n) (errors : rounds.RoundErrors
     calc
       _ = ∑ c ∈ challengeNodesOn plainRoles first ⟨(), path⟩,
           rounds.roundEps errors ⟨.inr ⟨m, c.val⟩, c.property⟩ :=
-        sum_challengeNodesOn_sender (l := plainRoles) (a := .message (rounds.Message 0))
+        sum_challengeNodesOn_sender (roles := plainRoles) (a := .message (rounds.Message 0))
           (next := fun _ => first) rfl _ m ⟨(), path⟩
       _ = errors 0 + ∑ c ∈ challengeNodesOn plainRoles rounds.tail.protocol path,
           rounds.tail.roundEps (fun i => errors i.succ) c :=
-        sum_challengeNodesOn_receiver (l := plainRoles) (a := .challenge (rounds.Challenge 0))
+        sum_challengeNodesOn_receiver (roles := plainRoles) (a := .challenge (rounds.Challenge 0))
           (next := fun _ => rounds.tail.protocol) rfl _ () path
       _ = _ := by rw [ih, Fin.sum_univ_succ]
 

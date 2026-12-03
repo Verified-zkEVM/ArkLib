@@ -68,32 +68,34 @@ type `Out tr`.
 For plain protocols, `Prover.done_eq`, `Prover.message_eq` and `Prover.challenge_eq` unfold this
 type case by case. `Readable.prover_eq` proves it equal to `Readable.Prover`, which is written by
 recursion on the protocol. -/
-abbrev Prover {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
-    {ι : Type} (ambient : OracleSpec ι) (s : FreeM P Unit)
-    (Out : Transcript l s → Type) := Focal l (OracleComp ambient) s Out
+abbrev Prover {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
+    {ι : Type} (ambient : OracleSpec ι) (protocol : FreeM P Unit)
+    (ProverOut : Transcript roles protocol → Type) := Focal roles (OracleComp ambient)
+      protocol ProverOut
 
 section Plain
 
 variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- At the end of a plain protocol, the prover computes its output. -/
-theorem Prover.done_eq (Out : Transcript plainRoles Protocol.done → Type) :
-    Prover plainRoles ambient Protocol.done Out = OracleComp ambient (Out ⟨⟩) := rfl
+theorem Prover.done_eq (ProverOut : Transcript plainRoles Protocol.done → Type) :
+    Prover plainRoles ambient Protocol.done ProverOut = OracleComp ambient (ProverOut ⟨⟩) := rfl
 
 /-- At a message, the prover computes the message `x` together with its prover for the rest of
 the protocol after `x`. -/
 theorem Prover.message_eq (X : Type) (rest : X → Protocol)
-    (Out : Transcript plainRoles (Protocol.message X rest) → Type) :
-    Prover plainRoles ambient (Protocol.message X rest) Out =
-      OracleComp ambient ((x : X) × Prover plainRoles ambient (rest x) (fun tr => Out ⟨x, tr⟩)) :=
+    (ProverOut : Transcript plainRoles (Protocol.message X rest) → Type) :
+    Prover plainRoles ambient (Protocol.message X rest) ProverOut =
+      OracleComp ambient ((x : X) × Prover plainRoles ambient (rest x) (fun tr => ProverOut ⟨x,
+        tr⟩)) :=
   rfl
 
 /-- At a challenge, the prover computes its prover for the rest of the protocol after each
 challenge `c`. -/
 theorem Prover.challenge_eq (C : Type) (rest : Protocol)
-    (Out : Transcript plainRoles (Protocol.challenge C rest) → Type) :
-    Prover plainRoles ambient (Protocol.challenge C rest) Out =
-      OracleComp ambient ((c : C) → Prover plainRoles ambient rest (fun tr => Out ⟨c, tr⟩)) :=
+    (ProverOut : Transcript plainRoles (Protocol.challenge C rest) → Type) :
+    Prover plainRoles ambient (Protocol.challenge C rest) ProverOut =
+      OracleComp ambient ((c : C) → Prover plainRoles ambient rest (fun tr => ProverOut ⟨c, tr⟩)) :=
   rfl
 
 end Plain
@@ -111,26 +113,27 @@ it is the type `Interactive.Prover plainRoles` used by the library.
 The challenge case is written with PolyFun's constructor, since `Protocol.challenge` is not a
 `match` pattern. -/
 def Prover {ι : Type} (ambient : OracleSpec ι) :
-    (s : Protocol) → (Transcript s → Type) → Type
-  | Protocol.done, Out => OracleComp ambient (Out ⟨⟩)
-  | Protocol.message X rest, Out =>
-    OracleComp ambient ((x : X) × Prover ambient (rest x) (fun tr => Out ⟨x, tr⟩))
-  | .liftBind (.challenge C) rest, Out =>
-    OracleComp ambient ((c : C) → Prover ambient (rest ()) (fun tr => Out ⟨c, tr⟩))
+    (protocol : Protocol) → (Transcript protocol → Type) → Type
+  | Protocol.done, ProverOut => OracleComp ambient (ProverOut ⟨⟩)
+  | Protocol.message X rest, ProverOut =>
+    OracleComp ambient ((x : X) × Prover ambient (rest x) (fun tr => ProverOut ⟨x, tr⟩))
+  | .liftBind (.challenge C) rest, ProverOut =>
+    OracleComp ambient ((c : C) → Prover ambient (rest ()) (fun tr => ProverOut ⟨c, tr⟩))
 
 /-- The readable prover `Readable.Prover` is the library's `Interactive.Prover plainRoles`. The
 library indexes the output by its own transcripts, which `Transcript.ofTranscript` converts. -/
 theorem prover_eq {ι : Type} (ambient : OracleSpec ι) :
-    (s : Protocol) → (Out : Transcript s → Type) →
-      Prover ambient s Out =
-        Interactive.Prover plainRoles ambient s (fun tr => Out (Transcript.ofTranscript tr))
+    (protocol : Protocol) → (ProverOut : Transcript protocol → Type) →
+      Prover ambient protocol ProverOut =
+        Interactive.Prover plainRoles ambient protocol (fun tr => ProverOut
+          (Transcript.ofTranscript tr))
   | Protocol.done, _ => rfl
-  | Protocol.message X rest, Out =>
+  | Protocol.message X rest, ProverOut =>
     congrArg (fun F : X → Type => OracleComp ambient ((x : X) × F x))
-      (funext fun x => prover_eq ambient (rest x) (fun tr => Out ⟨x, tr⟩))
-  | .liftBind (.challenge C) rest, Out =>
+      (funext fun x => prover_eq ambient (rest x) (fun tr => ProverOut ⟨x, tr⟩))
+  | .liftBind (.challenge C) rest, ProverOut =>
     congrArg (fun F : C → Type => OracleComp ambient ((c : C) → F c))
-      (funext fun c => prover_eq ambient (rest ()) (fun tr => Out ⟨c, tr⟩))
+      (funext fun c => prover_eq ambient (rest ()) (fun tr => ProverOut ⟨c, tr⟩))
 
 end Readable
 
@@ -139,49 +142,53 @@ oracle computation through `simulateQ impl`.
 
 This is PolyFun's map of strategies along `simulateQ impl`, written out so that its equations at a
 node and at the leaf unfold in other modules. -/
-def Prover.simulate {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+def Prover.simulate {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
-    (impl : QueryImpl ambient m) : {s : FreeM P Unit} →
-    {Out : Transcript l s → Type} → Prover l ambient s Out → Focal l m s Out
+    (impl : QueryImpl ambient m) : {protocol : FreeM P Unit} →
+    {ProverOut : Transcript roles protocol → Type} → Prover roles ambient protocol ProverOut →
+      Focal roles m protocol ProverOut
   | .pure _, _, p => simulateQ impl p
   | .liftBind a _, _, p =>
-    Choice.map .focal (owner l a) (fun _ next => Prover.simulate impl next) <$> simulateQ impl p
+    Choice.map .focal (owner roles a) (fun _ next => Prover.simulate impl next) <$> simulateQ impl p
 
 /-- Lift a prover that uses only ambient queries into the interface with private coins. -/
-abbrev Prover.withCoins {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
-    {ι : Type} {ambient : OracleSpec ι} {s : FreeM P Unit} {Out : Transcript l s → Type}
-    (p : Prover l ambient s Out) : Prover l (unifSpec + ambient) s Out :=
+abbrev Prover.withCoins {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+    {ι : Type} {ambient : OracleSpec ι} {protocol' : FreeM P Unit} {ProverOut : Transcript roles
+      protocol' → Type}
+    (p : Prover roles ambient protocol' ProverOut) : Prover roles (unifSpec + ambient)
+      protocol' ProverOut :=
   p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient)))
 
 /-- At the end of the protocol, `Prover.simulate` answers the queries of the output computation. -/
-theorem Prover.simulate_done {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+theorem Prover.simulate_done {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m)
-    {Out : Transcript l (Pure.pure (f := FreeM P) PUnit.unit) → Type}
-    (p : Prover l ambient (Pure.pure (f := FreeM P) PUnit.unit) Out) :
-    Prover.simulate impl p = (simulateQ impl p : m (Out ⟨⟩)) := rfl
+    {ProverOut : Transcript roles (Pure.pure (f := FreeM P) PUnit.unit) → Type}
+    (p : Prover roles ambient (Pure.pure (f := FreeM P) PUnit.unit) ProverOut) :
+    Prover.simulate impl p = (simulateQ impl p : m (ProverOut ⟨⟩)) := rfl
 
 /-- At a node, `Prover.simulate` answers the queries of the step and continues with
 `Prover.simulate` on each next prover. -/
-theorem Prover.simulate_node {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+theorem Prover.simulate_node {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m) (a : P.A) (rest : P.B a → FreeM P Unit)
-    {Out : Transcript l (.liftBind a rest) → Type}
-    (p : Prover l ambient (.liftBind a rest) Out) :
+    {ProverOut : Transcript roles (.liftBind a rest) → Type}
+    (p : Prover roles ambient (.liftBind a rest) ProverOut) :
     Prover.simulate impl p =
-      Choice.map .focal (owner l a) (fun _ next => Prover.simulate impl next) <$>
+      Choice.map .focal (owner roles a) (fun _ next => Prover.simulate impl next) <$>
         simulateQ impl p := rfl
 
 /-- Answering the queries of a prover built by an oracle computation `p` answers the queries of `p`,
 then those of the prover it returns. -/
 theorem Prover.simulate_joinSlot {P : PFunctor.{uA, 0}}
-    {l : PFunctor.Lens P rolePoly0} {ι : Type}
+    {roles : PFunctor.Lens P rolePoly0} {ι : Type}
     {ambient : OracleSpec ι} {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) {s : FreeM P Unit}
-    {Out : Transcript l s → Type} (p : OracleComp ambient (Prover l ambient s Out)) :
+    (impl : QueryImpl ambient m) {protocol : FreeM P Unit}
+    {ProverOut : Transcript roles protocol → Type} (p : OracleComp ambient (Prover roles ambient
+      protocol ProverOut)) :
     Prover.simulate impl (Strategy.joinSlot p) =
       Strategy.joinSlot (Prover.simulate impl <$> simulateQ impl p) := by
-  cases s with
+  cases protocol with
   | pure x =>
       simp only [Strategy.joinSlot, Prover.simulate, simulateQ_bind, bind_map_left, id_eq]
   | liftBind a rest =>
@@ -192,12 +199,12 @@ theorem Prover.simulate_joinSlot {P : PFunctor.{uA, 0}}
 
 /-- Answering the queries with `G` and then with `F` is answering them once with `G` followed by
 `F`. -/
-theorem Prover.simulate_simulate {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+theorem Prover.simulate_simulate {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {κ κ' : Type} {spec : OracleSpec κ} {spec' : OracleSpec κ'}
     {n : Type → Type} [Monad n] [LawfulMonad n]
     (F : QueryImpl spec' n) (G : QueryImpl spec (OracleComp spec')) :
-    (s : FreeM P Unit) → {Out : Transcript l s → Type} →
-    (p : Prover l spec s Out) →
+    (protocol : FreeM P Unit) → {ProverOut : Transcript roles protocol → Type} →
+    (p : Prover roles spec protocol ProverOut) →
     Prover.simulate F (Prover.simulate G p) = Prover.simulate ⟨fun q => simulateQ F (G q)⟩ p
   | .pure _, _, p => by
     rw [Prover.simulate_done, Prover.simulate_done, Prover.simulate_done]
@@ -207,7 +214,7 @@ theorem Prover.simulate_simulate {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rol
       Functor.map_map, QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun _ => rfl) p]
     refine congrArg (· <$> _) (funext fun v => ?_)
     refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
-    exact congrArg (fun f => Choice.map .focal (owner l a) f v)
+    exact congrArg (fun f => Choice.map .focal (owner roles a) f v)
       (funext fun x => funext fun r => Prover.simulate_simulate F G _ r)
 
 end Interactive

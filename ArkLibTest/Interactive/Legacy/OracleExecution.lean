@@ -212,29 +212,29 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
     (h : (sumVerifier.toVerifier.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
       world.init world.withImports.impl langIn langOut ε)
-    (Out : Transcript oracleRoles (oracleProtocol twoWay) → Type) :
+    (ProverOut : Transcript oracleRoles (oracleProtocol twoWay) → Type) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) Out
+    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) ProverOut
       (fun _ => Nat × ∀ i, OutSum i)) := ⊤
-    ((embedOracleVerifier sumVerifier).classicalModel (Out := Out)
+    ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
       (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
       (legacyLang langIn) ((legacyLang langOut).const _)
       (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
-  (oracleSoundness_iff world sumVerifier langIn langOut ε).mpr h Out
+  (oracleSoundness_iff world sumVerifier langIn langOut ε).mpr h ProverOut
 
 /-- The original legacy oracle soundness predicate transfers at the same error. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
     (h : sumVerifier.soundness world.init world.impl langIn langOut ε)
-    (Out : Transcript oracleRoles (oracleProtocol twoWay) → Type) :
+    (ProverOut : Transcript oracleRoles (oracleProtocol twoWay) → Type) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) Out
+    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) ProverOut
       (fun _ => Nat × ∀ i, OutSum i)) := ⊤
-    ((embedOracleVerifier sumVerifier).classicalModel (Out := Out)
+    ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
       (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
       (legacyLang langIn) ((legacyLang langOut).const _)
       (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
-  oracleSoundness_of_legacy world sumVerifier h Out
+  oracleSoundness_of_legacy world sumVerifier h ProverOut
 
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp)) (langIn : Set (Nat × ∀ i, InStmt i))

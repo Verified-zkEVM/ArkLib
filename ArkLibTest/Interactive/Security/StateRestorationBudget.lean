@@ -85,13 +85,13 @@ output oracle is the second message. -/
 def verifier : OracleVerifier []ₒ (protocol rounds) Nat (fun _ => Fin 8)
     emptyFamily
     (fun _ => outputFamily) where
-  decide _ p v :=
+  decide _ path v :=
     if (show Fin 8 from v.1.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.1) = 0 then
-      pathLift []ₒ emptyFamily (s := protocol rounds) p (.inr (.inl ()))
+      pathLift []ₒ emptyFamily (protocol := protocol rounds) path (.inr (.inl ()))
     else failure
-  outputMap _ p _ :=
+  outputMap _ path _ :=
     { f := fun x _ => x.2.2.1
-      impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) p).spec.query
+      impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) path).spec.query
         (.inr (.inr (.inl q.2))))⟩
       law := fun _ _ => rfl }
 
@@ -229,7 +229,7 @@ message at each message step and copies the witness otherwise. -/
 def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
     (fun _ _ => Nat) (fun _ => Nat) (fun _ => True) Rin valid where
   Witness _ {_} _ _ := Nat
-  toFun z {_} sp history w := match sp, history with
+  toFun z {_} pathPrefix history w := match pathPrefix, history with
     | .root _, _ => w ≤ z.1
     | .down _ (.root _), _ => False
     | .down _ (.down _ (.root _)), history => (show Fin 8 from history.2.1.1) = 0
@@ -238,8 +238,8 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
       ((show Fin 8 from history.2.1.1) = 0 ∨ (show Fin 16 from history.2.2.2.1.1) = 0) ∧
         w ≤ (show Fin 8 from history.2.2.1.1).val
   extractRoot _ w := w
-  extractStep _ {_ _} sp _ x w := by
-    cases sp with
+  extractStep _ {_ _} pathPrefix _ x w := by
+    cases pathPrefix with
     | root => exact w + (show Fin 8 from x).val
     | down _ tail =>
       cases tail with
@@ -253,8 +253,8 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
           | down _ tail => cases tail
   extractLeaf _ _ _ w := w
   emptyTranscript _ _ _ h := h
-  proverMove sp _ _ h _ _ hw := by
-    cases sp with
+  proverMove pathPrefix _ _ h _ _ hw := by
+    cases pathPrefix with
     | root => exact hw.elim
     | down _ tail =>
       cases tail with
@@ -266,8 +266,8 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
           cases tail with
           | root => cases h
           | down _ tail => cases tail
-  fullTranscript sp history _ _ hvalid := by
-    cases sp with
+  fullTranscript pathPrefix history _ _ hvalid := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail with
       | down _ tail =>
@@ -281,12 +281,12 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
 
 /-- The full moves after the first message `m₁` and the first challenge `c₁`. -/
 abbrev middleMoves (m₁ c₁ : Fin 8) :
-    PartialTranscriptAt oracleRoles (s := protocol rounds) (.down ⟨⟩ (.down ⟨⟩ (.root _))) :=
+    PartialTranscriptAt oracleRoles (protocol := protocol rounds) (.down ⟨⟩ (.down ⟨⟩ (.root _))) :=
   ⟨⟨m₁, rfl⟩, ⟨⟨c₁, rfl⟩, ⟨⟩⟩⟩
 
 /-- The full moves after the messages `m₁`, `m₂` and the first challenge `c₁`. -/
 abbrev lateMoves (m₁ c₁ m₂ : Fin 8) :
-    PartialTranscriptAt oracleRoles (s := protocol rounds)
+    PartialTranscriptAt oracleRoles (protocol := protocol rounds)
       (.down ⟨⟩ (.down ⟨⟩ (.down ⟨⟩ (.root _)))) :=
   ⟨⟨m₁, rfl⟩, ⟨⟨c₁, rfl⟩, ⟨⟨m₂, rfl⟩, ⟨⟩⟩⟩⟩
 
@@ -328,8 +328,8 @@ theorem uniform_zero_sixteen : 𝒟[($ᵗ Fin 16 : ProbComp (Fin 16))] {0} = 1 /
 /-- The state function is locally bounded by the round errors, `1/8` at the first challenge and
 `1/16` at the second. -/
 theorem bounded : knowledge.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors) := by
-  intro z _ a next sp h history
-  cases sp with
+  intro z _ a next pathPrefix h history
+  cases pathPrefix with
   | root => cases h
   | down _ tail =>
     cases tail with
@@ -495,8 +495,8 @@ section Measured
 addition; the challenge stages copy the witness uncharged. -/
 def stages : knowledge.MeasuredStages (Unit → Nat) where
   root _ := BudgetedProgram.ofFun _
-  step z {_ _} sp history := by
-    cases sp with
+  step z {_ _} pathPrefix history := by
+    cases pathPrefix with
     | root =>
       exact ⟨addCountProgram fun x : knowledge.StageInput z (.root _) history =>
           (x.2, (show Fin 8 from x.1).val), 1, addCountProgram_realizes _,
@@ -543,8 +543,8 @@ example (z : Stmt) (m₁ c₁ m₂ : Fin 8) :
 /-- Every step stage costs at most one addition; the root and leaf stages cost none. -/
 theorem stages_budgetAtMost_one : stages.BudgetAtMost 0 1 0 where
   root _ := le_rfl
-  step _ _ _ sp _ := by
-    cases sp with
+  step _ _ _ pathPrefix _ := by
+    cases pathPrefix with
     | root => exact le_rfl
     | down _ tail =>
       cases tail with
@@ -563,8 +563,8 @@ theorem stages_budgetAtMost_one : stages.BudgetAtMost 0 1 0 where
 statement. -/
 theorem stages_protocolBudgetAtMost (z : Stmt) : stages.ProtocolBudgetAtMost z 0 1 0 0 where
   root := le_rfl
-  step sp _ := by
-    cases sp with
+  step pathPrefix _ := by
+    cases pathPrefix with
     | root => exact le_rfl
     | down _ tail =>
       cases tail with
@@ -735,7 +735,7 @@ def shiftedRout (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
 /-- The full extraction program: the charged conversion, then the stage programs. -/
 abbrev convertedProgram (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) :
     BudgetedProgram (measured.extractAlong z tr ∘ fun w : Nat => w + 1) (Unit → Nat) :=
-  measured.extractionProgram (readOut := fun _ _ w => w + 1) (fun _ _ => plusOne) z tr
+  measured.extractionProgram (readWitness := fun _ _ w => w + 1) (fun _ _ => plusOne) z tr
 
 /-- The full contract on the fixture: the closed game has error `7/16` for the failure of the
 composite program, which returns the extraction at `w + 1` and costs at most three additions. -/
@@ -806,36 +806,36 @@ open Interactive.StateRestorationTests
 abbrev selectedProtocol : OracleProtocol := .liftBind (.message Bool) fun _ => protocol rounds
 
 /-- Query the second oracle message and return it in the authored carrier. -/
-def readSelected (b : Bool) (p : Path (protocol rounds)) :
-    OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds) p).spec))
+def readSelected (b : Bool) (path : Path (protocol rounds)) :
+    OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds) path).spec))
       (SelectedValue b) := do
-  let m ← pathLift []ₒ emptyFamily (s := protocol rounds) p (.inr (.inl ()))
+  let m ← pathLift []ₒ emptyFamily (protocol := protocol rounds) path (.inr (.inl ()))
   pure (selectedMessage b m)
 
 /-- The frozen output-oracle family routes the second message without changing its carrier. -/
-def selectedMap (_b : Bool) (p : Path (protocol rounds)) :
-    OracleMap (pathBundle emptyFamily (protocol rounds) p) outputFamily :=
+def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
+    OracleMap (pathBundle emptyFamily (protocol rounds) path) outputFamily :=
   { f := fun x _ => x.2.2.1
-    impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) p).spec.query
+    impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) path).spec.query
       (.inr (.inr (.inl q.2))))⟩
     law := fun _ _ => rfl }
 
 /-- Carrier selection is fixed by the authored bit; acceptance still reads both challenges. -/
 def suffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
     (fun _ => SelectedValue b) emptyFamily (fun _ => selectedFamily b) where
-  decide _ p v :=
+  decide _ path' v :=
     if (show Fin 8 from v.1.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.1) = 0 then
-      readSelected b p else failure
-  outputMap _ p _ := selectedMap b p
+      readSelected b path' else failure
+  outputMap _ path' _ := selectedMap b path'
 
 /-- The full verifier has a path-dependent statement and the original output oracle. -/
-def verifier : OracleVerifier []ₒ selectedProtocol Nat (fun p =>
-    SelectedValue p.1)
-    emptyFamily (fun p => selectedFamily p.1) where
-  decide _ p v :=
+def verifier : OracleVerifier []ₒ selectedProtocol Nat (fun path =>
+    SelectedValue path.1)
+    emptyFamily (fun path => selectedFamily path.1) where
+  decide _ path v :=
     if (show Fin 8 from v.1.2.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.2.1) = 0 then
-      readSelected p.1 p.2 else failure
-  outputMap _ p _ := selectedMap p.1 p.2
+      readSelected path.1 path.2 else failure
+  outputMap _ path _ := selectedMap path.1 path.2
 
 /-- The authored bit is retained alongside every original message and challenge. -/
 def selectedTranscript (b : Bool) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
@@ -958,19 +958,19 @@ def finishSelected (z : Stmt)
     (answers : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id)
     (r : (_ : Transcript oracleRoles selectedProtocol) × Unit × Unit) :
     Outcome oracleRoles selectedProtocol (fun _ => Unit)
-      (OracleVerifier.Output (fun p => SelectedValue p.1)
-        fun p => selectedFamily p.1) :=
-  let p := Transcript.path r.1
+      (OracleVerifier.Output (fun path => SelectedValue path.1)
+        fun path => selectedFamily path.1) :=
+  let path := Transcript.path r.1
   let view := toView selectedProtocol r.1
-  let pathData : (pathBundle emptyFamily selectedProtocol p).Data :=
+  let pathData : (pathBundle emptyFamily selectedProtocol path).Data :=
     (z.2, oracleMessages selectedProtocol r.1)
   let decision := evalWithAnswerFn answers (simulateQ
     (QueryImpl.addLift
       (((QueryImpl.id' ([]ₒ + challengeSpec oracleRoles selectedProtocol)).restrictLeft) :
         QueryImpl []ₒ (OracleComp ([]ₒ + challengeSpec oracleRoles selectedProtocol)))
-      ((pathBundle emptyFamily selectedProtocol p).answer pathData))
-    (verifier.decide z.1 p view).run)
-  ⟨r.1, r.2.1, decision.map fun t => (t, (verifier.outputMap z.1 p view).f pathData)⟩
+      ((pathBundle emptyFamily selectedProtocol path).answer pathData))
+    (verifier.decide z.1 path view).run)
+  ⟨r.1, r.2.1, decision.map fun t => (t, (verifier.outputMap z.1 path view).f pathData)⟩
 
 /-- With no ambient queries, finalization is the full verifier's closed verdict. -/
 theorem finishSelected_eq (z : Stmt)

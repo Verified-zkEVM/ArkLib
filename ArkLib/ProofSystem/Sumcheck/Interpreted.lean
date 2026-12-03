@@ -64,7 +64,7 @@ theorem simulate_decision {State : ℕ → Type} {T : Type} (checks : RoundCheck
     rw [decision, simulateQ_bind]
     have hh : simulateQ (oracleMessageImpl (protocol R M evaluate (k + 1)) (⟨msg, r, rest⟩ :
         Transcript oracleRoles (protocol R M evaluate (k + 1))))
-        (simulateQ ⟨headQuery (Transcript.path (l := oracleRoles) (s := _) ⟨msg, r, rest⟩)⟩
+        (simulateQ ⟨headQuery (Transcript.path (roles := oracleRoles) (s := _) ⟨msg, r, rest⟩)⟩
           (checks k st r).run) = roundVerdict evaluate (checks k) st msg r :=
       QueryImpl.simulateQ_simulateQ_eq_of_apply (fun x => simulate_head _ x) _
     change (simulateQ _ (simulateQ _ (checks k st r).run) >>= _) = _
@@ -73,7 +73,7 @@ theorem simulate_decision {State : ℕ → Type} {T : Type} (checks : RoundCheck
     | none => simp [verdict, h, message, challenge]; rfl
     | some mid =>
       change simulateQ _ (simulateQ
-        (tailLift (Transcript.path (l := oracleRoles) (s := _) ⟨msg, r, rest⟩)) _) = _
+        (tailLift (Transcript.path (roles := oracleRoles) (s := _) ⟨msg, r, rest⟩)) _) = _
       rw [simulate_tail (⟨msg, r, rest⟩ : Transcript oracleRoles (protocol R M evaluate (k + 1)))]
       change simulateQ (oracleMessageImpl _ rest)
         (decision checks finish k mid _ (toView _ rest)) = _
