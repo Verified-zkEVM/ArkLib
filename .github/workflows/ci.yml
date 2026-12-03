@@ -96,6 +96,21 @@ jobs:
       contents: read
     env:
       CLEAN_BUILD: ${{ github.event_name == 'schedule' || inputs.clean_build == true }}
+      # API documentation is built on main pushes and manual runs only.
+      BUILD_API_DOCS: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+      # What the API documentation cache holds; restore and save must list the same paths. See the
+      # "Restore API documentation cache" step for why the doc-gen4 builds are included.
+      API_DOCS_CACHE_PATHS: |
+        docbuild/.lake/build/api-docs.db*
+        docbuild/.lake/build/doc-data
+        !docbuild/.lake/build/doc-data/*.docs_built*
+        !docbuild/.lake/build/doc-data/*.docsHeader_built*
+        .lake/packages/doc-gen4/.lake/build
+        .lake/packages/leansqlite/.lake/build
+        .lake/packages/Cli/.lake/build
+        .lake/packages/UnicodeBasic/.lake/build
+        .lake/packages/BibtexQuery/.lake/build
+        .lake/packages/MD4Lean/.lake/build
 
     steps:
       - uses: actions/checkout@v7
@@ -331,36 +346,55 @@ jobs:
           lake build BlueprintDecls
           lake exe checkdecls ../blueprint/lean_decls
 
-      # Reuse the existing project build for API documentation on trusted main pushes.
-      # The blueprint was rendered separately; this action cannot publish from the read-only job.
-      # The action rewrites docbuild/lakefile.toml with its own template, which requires the same
-      # ArkLib path and doc-gen4 tag; ArkLib's lakefile does not need to require doc-gen4.
-      - name: Build API documentation
-        uses: leanprover-community/docgen-action@10db47458f91456d87804787d3dfcd914b9a19e3 # 2026-06-07
-        env:
-          DISABLE_EQUATIONS: 1
+      # doc-gen4 records each module's documentation in `api-docs.db` and writes a marker under
+      # `doc-data/` whose trace includes the hash of the doc-gen4 executable. A fresh runner rebuilds
+      # that executable, and the rebuilt binary apparently does not always hash the same: every marker,
+      # Mathlib's included, went stale on about two of three main pushes and regeneration took
+      # about 40 minutes. This cache therefore keeps the doc-gen4 package builds together with the
+      # database and the markers they produced, and rolls forward with every run like the build
+      # cache. It is restored after `lake update Arklib` has cloned doc-gen4 into `.lake/packages`.
+      # HTML is not cached: the single HTML pass (about 3 minutes) reruns whenever any module
+      # changes, and a fresh output directory keeps pages of deleted modules out of the site. The
+      # HTML completion markers are left out of the cache for the same reason.
+      - name: Restore API documentation cache
+        if: env.BUILD_API_DOCS == 'true'
+        id: api-docs-cache
+        uses: actions/cache/restore@v6
         with:
-          blueprint: false
-          homepage: home_page
-          build-page: false
-          deploy: false
-          references: blueprint/src/references.bib
+          path: ${{ env.API_DOCS_CACHE_PATHS }}
+          key: ${{ runner.os }}-arklib-docs-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-${{ github.sha }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-arklib-docs-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-
+            ${{ runner.os }}-arklib-docs-
 
-      # The action selects API facets from defaultTargets. Add the nondefault blueprint root
-      # in its existing docbuild project so the abstract declaration links have published pages.
-      - name: Add blueprint dependency API documentation
-        if: github.event_name == 'push'
+      # Reuse the existing project build for API documentation. `ArkLibBlueprint` is not a default
+      # target, so its pages are built separately; the abstract declaration links need them. Both
+      # facets update the shared indexes, so they run one after the other.
+      - name: Build API documentation
+        if: env.BUILD_API_DOCS == 'true'
+        working-directory: docbuild
         env:
           DISABLE_EQUATIONS: 1
         run: |
-          cd docbuild
+          mkdir -p docs
+          cp ../blueprint/src/references.bib docs/references.bib
+          lake build ArkLib:docs
           lake build ArkLibBlueprint:docs
+          mkdir -p ../home_page/docs
           cp -a .lake/build/doc/. ../home_page/docs/
 
-      # The pinned docgen action writes blueprint/API output under `homepage` and, with
-      # build-page false, its own deploy path is exactly `${homepage}/`. Transfer that directory
-      # instead of recompiling the project in the privileged publisher. This artifact contains
-      # no credentials and is only deployed after a main push.
+      # A manual run on a branch saves into that branch's cache scope, which `main` and pull
+      # requests never read.
+      - name: Save API documentation cache
+        if: env.BUILD_API_DOCS == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.API_DOCS_CACHE_PATHS }}
+          key: ${{ steps.api-docs-cache.outputs.cache-primary-key }}
+
+      # The site is assembled under `home_page/`. Transfer that directory instead of recompiling
+      # the project in the privileged publisher. This artifact contains no credentials and is only
+      # deployed after a main push.
       - name: Upload Pages site for publication
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
