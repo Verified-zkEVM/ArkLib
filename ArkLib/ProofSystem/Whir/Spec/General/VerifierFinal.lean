@@ -16,6 +16,7 @@ namespace Whir
 
 namespace Spec
 
+open MvPolynomial in
 noncomputable def verifierFinal
   {F : Type} [Field F] [DecidableEq F] [SampleableType F] [Inhabited F]
   {OSpecIdx : Type}
@@ -49,7 +50,7 @@ noncomputable def verifierFinal
     let remaining_vars := numVarsRec num_vars params.num_sumcheck_rounds params.num_whir_rounds
     let k := params.num_sumcheck_rounds params.num_whir_rounds
     let αs : Fin k → F := s.2.challenges
-    let f_hat_M : MvPolynomial.restrictDegree (Fin (remaining_vars - k)) F 1 ←
+    let f_hat_M : F⦃≤1⦄[X Fin (remaining_vars - k)] ←
       OracleComp.queryBind
       (Sum.inr (Sum.inr ⟨⟨0, rfl⟩, ()⟩))
       (fun x => do return (.some x))

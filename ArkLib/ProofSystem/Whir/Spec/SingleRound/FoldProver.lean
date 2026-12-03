@@ -243,7 +243,8 @@ where
     | ⟨2, h⟩ => do -- out of domain answer
       let g_hat := state.g_hat
       let z0 := state.z0
-      let y0 : F := MvPolynomial.eval z0 g_hat
+      let y0 : F := g_hat.val.eval z0
+      let msg := y0
       let newState := {
         α := state.α
         f_hat := state.f_hat
@@ -254,7 +255,7 @@ where
         y := y0
         z0 := state.z0
       }
-      return (y0, newState)
+      return (msg, newState)
     | ⟨3, h⟩ => nomatch h
 
   receiveChallenge msgIdx state := match msgIdx with
@@ -300,7 +301,7 @@ where
     -- `ProximityGap.iteratedFoldWord_eq_evalOnPoints_powAlgHom` (Claim 4.15 of [ACFY24])
     let ys : Vector F (num_queries + 1) := Vector.cast (by grind) (
       #v[state.y] ++
-      Vector.ofFn (fun j : Fin num_queries => MvPolynomial.eval (state.zs j.succ) state.g_hat.val)
+      Vector.ofFn (fun j : Fin num_queries => state.g_hat.val.eval (state.zs j.succ))
     )
     let γ : F := state.γ
     let α_k : F := state.α ⟨num_sumcheck_rounds.val - 1, by grind⟩
