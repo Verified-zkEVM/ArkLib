@@ -11,10 +11,11 @@ public import ArkLib.Interactive.Security.Implications.RoundByRound
 /-!
 # Challenge nodes and per-round errors for plain round specifications
 
-Every shape path through a round specification meets one challenge node per round. State
-restoration charges each adversarial query at most the largest round error and charges completion
-the sum of the round errors. `Interactive.StateRestoration.Round` is the oracle-game analogue,
-where each prover message has a query interface.
+Every shape path through a round specification meets one challenge node per round. In the
+state-restoration error bound, each adversarial query contributes at most the supremum of the
+round errors, and completion contributes their sum. In the oracle analogue,
+`Interactive.StateRestoration.Round` specifies a query interface for each prover message and a
+sampler for each challenge.
 -/
 
 @[expose] public section
@@ -36,8 +37,8 @@ theorem noChallengeAtEndpoint (last : Option Type)
     · exact nomatch h
     · exact node.elim
 
-/-- A challenge node in a nonempty round specification records the first prover message and
-either is the first round's challenge or lies in the tail. -/
+/-- A challenge node in a nonempty round specification is equivalent to the first prover
+message paired with either `Unit` for the first challenge or a challenge node in the tail. -/
 def challengeNodeStep (rounds : RoundSpec (n + 1)) :
     ChallengeNode plainSig rounds.protocol ≃
       rounds.Message 0 × (Unit ⊕ ChallengeNode plainSig rounds.tail.protocol) where
@@ -92,7 +93,7 @@ instance sampleableChallenge (rounds : RoundSpec n)
     SampleableType (challengeSpec plainSig rounds.protocol c) :=
   rounds.challengeSpec_eq c ▸ sample (rounds.nodeRound c)
 
-/-- Local errors indexed by round, in protocol order. -/
+/-- One nonnegative extended real error bound for each round, in protocol order. -/
 abbrev RoundErrors (_rounds : RoundSpec n) := Fin n → ℝ≥0∞
 
 /-- The error of a challenge node is the error of its round. -/
@@ -100,18 +101,20 @@ def roundEps (rounds : RoundSpec n) (errors : rounds.RoundErrors) :
     ChallengeNode plainSig rounds.protocol → ℝ≥0∞ :=
   errors ∘ rounds.nodeRound
 
-/-- The error of a challenge node is at most the largest round error. -/
+/-- The error of each challenge node is at most the supremum of the round errors. -/
 theorem roundEps_le_max (rounds : RoundSpec n) (errors : rounds.RoundErrors)
     (c : ChallengeNode plainSig rounds.protocol) :
     rounds.roundEps errors c ≤ ⨆ i, errors i :=
   le_iSup errors (rounds.nodeRound c)
 
-/-- A state-restoration key is charged the error of its node's round. -/
+/-- The error assigned to a state-restoration key depends only on the round of its challenge
+node. -/
 def keyError {S : Type} (rounds : RoundSpec n) (errors : rounds.RoundErrors)
     (key : S × ChallengeNode plainSig rounds.protocol) : ℝ≥0∞ :=
   rounds.roundEps errors key.2
 
-/-- Every state-restoration key costs at most the largest round error. -/
+/-- The error assigned to each state-restoration key is at most the supremum of the round
+errors. -/
 theorem keyError_le_max {S : Type} (rounds : RoundSpec n) (errors : rounds.RoundErrors)
     (key : S × ChallengeNode plainSig rounds.protocol) :
     rounds.keyError errors key ≤ ⨆ i, errors i :=
@@ -148,8 +151,9 @@ theorem card_challengeNodesOn (rounds : RoundSpec n) (path : Path rounds.protoco
     Finset.card_fin] at h
   exact_mod_cast h
 
-/-- With at most `Q` adversarial queries, the state-restoration error is at most `Q` times the
-largest round error plus the sum of the round errors. -/
+/-- The bound for `Q` adversarial queries plus completion is at most `Q` times the supremum
+of the round errors plus their sum. The query term uses the supremum over challenge nodes, and
+the completion term uses the supremum of the node-error sums over shape paths. -/
 theorem srError_le_rounds (rounds : RoundSpec n) (errors : rounds.RoundErrors) (Q : ℕ) :
     Q * (⨆ c, rounds.roundEps errors c) +
         (⨆ path, ∑ c ∈ challengeNodesOn plainSig rounds.protocol path, rounds.roundEps errors c) ≤

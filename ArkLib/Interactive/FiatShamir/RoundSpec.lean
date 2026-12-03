@@ -11,10 +11,16 @@ public import ArkLib.Interactive.RoundSpec.Budget
 /-!
 # Fixed-round state restoration and Fiat–Shamir
 
-For an alternating protocol with round errors `ε i`, both transformations have error at most
-`Q * (⨆ i, ε i) + ∑ i, ε i`. Each adversarial query contributes at most the largest round error.
-Completing the path contributes one error for each challenge. A final prover response is part of
-the path and contributes no challenge error.
+The round-by-round errors `ε i` give state restoration and adaptive Fiat–Shamir an error
+bound of `Q * (⨆ i, ε i) + ∑ i, ε i`. The budget `Q` counts all keyed challenge queries.
+Each adversarial query contributes at most the supremum of the round errors. Completing the
+path contributes one error per challenge. A final prover response contributes no challenge error.
+
+The knowledge soundness bounds use extractors with unrestricted running time.
+[CO25, Definition 3.14] requires a deterministic polynomial-time extractor that receives the
+statement, the final salt tuple, the final prover messages, and the prover's trace.
+[CO25, Definition 3.6] requires a deterministic polynomial-time extractor that receives the
+statement, the proof, and the prover's trace.
 -/
 
 @[expose] public section
@@ -36,7 +42,7 @@ variable {T : Path rounds.protocol → Type} {V : Verifier ambient rounds.protoc
   {εNode : ChallengeNode plainSig rounds.protocol → ℝ≥0∞} {e : ℝ≥0∞}
 
 /-- Round-by-round soundness with per-round errors gives state-restoration soundness with
-error `Q * (⨆ i, ε i) + ∑ i, ε i`. -/
+error `Q * (⨆ i, ε i) + ∑ i, ε i` when all keyed challenge queries count toward the budget `Q`. -/
 theorem Verifier.srSoundness_of_rbrSoundness_rounds
     (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol)
       (rounds.roundEps ε))
@@ -46,8 +52,9 @@ theorem Verifier.srSoundness_of_rbrSoundness_rounds
   V.srSoundness_mono world counts (Verifier.srSoundness_of_rbrSoundness h hcounts) le_rfl
     (rounds.srError_le_rounds ε Q)
 
-/-- For `n` rounds with node errors at most `e`, the state-restoration soundness error is at most
-`(Q + n) * e`. -/
+/-- Round-by-round soundness with node errors at most `e` gives state-restoration soundness
+error at most `(Q + n) * e`. The protocol has `n` rounds, and all keyed challenge queries
+count toward `Q`. -/
 theorem Verifier.srSoundness_of_rbrSoundness_rounds_uniform
     (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol) εNode)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, εNode c ≤ e) :
@@ -56,7 +63,7 @@ theorem Verifier.srSoundness_of_rbrSoundness_rounds_uniform
     (fun path => (rounds.card_challengeNodesOn path).le)
 
 /-- Round-by-round soundness with per-round errors gives adaptive Fiat–Shamir soundness with
-error `Q * (⨆ i, ε i) + ∑ i, ε i`. -/
+error `Q * (⨆ i, ε i) + ∑ i, ε i` when all keyed challenge queries count toward the budget `Q`. -/
 theorem Verifier.fiatShamir_soundness_of_rbrSoundness_rounds
     (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol)
       (rounds.roundEps ε))
@@ -66,8 +73,9 @@ theorem Verifier.fiatShamir_soundness_of_rbrSoundness_rounds
   (V.fiatShamir_soundness_iff_sr counts Q world input output _).mpr
     (Verifier.srSoundness_of_rbrSoundness_rounds h hcounts)
 
-/-- For `n` rounds with node errors at most `e`, the adaptive Fiat–Shamir soundness error is at most
-`(Q + n) * e`. -/
+/-- Round-by-round soundness with node errors at most `e` gives adaptive Fiat–Shamir soundness
+error at most `(Q + n) * e`. The protocol has `n` rounds, and all keyed challenge queries
+count toward `Q`. -/
 theorem Verifier.fiatShamir_soundness_of_rbrSoundness_rounds_uniform
     (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol) εNode)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, εNode c ≤ e) :
@@ -87,10 +95,10 @@ variable {Out WitOut : S → Path rounds.protocol → Type}
   {readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path}
 
 /-- Round-by-round knowledge soundness with per-round errors gives state-restoration knowledge
-soundness with error `Q * (⨆ i, ε i) + ∑ i, ε i`. The extractor uses the completed transcript
-and the decoded output witness, and its running time is unrestricted. [CO25, Definition 3.14]
-requires a deterministic polynomial-time extractor that receives the statement, the final salt
-tuple, the final prover messages, and the prover's trace. -/
+soundness with error `Q * (⨆ i, ε i) + ∑ i, ε i` when all keyed challenge queries count toward the
+budget `Q`. The decoder must preserve the output relation on valid acceptances of admissible
+inputs. The extractor uses the statement, the completed transcript, and the decoded output
+witness. Its running time is unrestricted. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig rounds.protocol) (rounds.roundEps ε))
@@ -105,8 +113,10 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness h decode hrel hcounts) le_rfl
     (rounds.srError_le_rounds ε Q)
 
-/-- For `n` rounds with node errors at most `e`, the state-restoration knowledge soundness error
-is at most `(Q + n) * e`. -/
+/-- For `n` rounds with round-by-round knowledge soundness node errors at most `e`,
+state-restoration knowledge soundness has error at most `(Q + n) * e`. All keyed challenge
+queries must count toward the budget `Q`, and the decoder must preserve the output relation on
+valid acceptances of admissible inputs. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds_uniform
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
       (challengeQueryImpl plainSig rounds.protocol) εNode)
@@ -126,10 +136,10 @@ variable {Out Wout : Transcript plainSig (Protocol.narg (Path rounds.protocol)) 
 
 /-- Round-by-round knowledge soundness with per-round errors gives adaptive Fiat–Shamir knowledge
 soundness. One extractor achieves error `Q * (⨆ i, ε i) + ∑ i, ε i` at every query budget `Q`.
-It uses the verifier's log to reconstruct the completed transcript, including challenges the
-prover never queried. The extractor also uses the decoded output witness, and its running time is
-unrestricted. [CO25, Definition 3.6] requires a deterministic polynomial-time extractor that
-receives the statement, proof, and the prover's trace. -/
+All keyed challenge queries must count, and the decoder must preserve the output relation on
+valid acceptances of admissible inputs. The extractor reconstructs the completed transcript from
+the verifier's log, including challenges the prover did not query. It uses the statement and the
+decoded output witness, and its running time is unrestricted. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (D : S → Extractor.OutputDecoder (Out := Out) (Wout := Wout)
       (fun p => output (Protocol.narg.pathEquiv p)))
@@ -151,8 +161,10 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (WitOut := fun _ p => Wout ⟨p, ()⟩) F bounded decode hrel hcounts q
   exact V.srKnowledgeSoundnessWith_mono world counts hs le_rfl (rounds.srError_le_rounds ε q)
 
-/-- For `n` rounds with node errors at most `e`, one extractor achieves adaptive Fiat–Shamir
-knowledge soundness error at most `(Q + n) * e` at every query budget `Q`. -/
+/-- For a protocol of `n` rounds, one extractor achieves adaptive Fiat–Shamir knowledge
+soundness error at most `(Q + n) * e` at every budget `Q`. The round-by-round knowledge
+soundness node errors must be at most `e`, and all keyed challenge queries must count.
+The decoder must preserve the output relation on valid acceptances of admissible inputs. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds_uniform
     (D : S → Extractor.OutputDecoder (Out := Out) (Wout := Wout)
       (fun p => output (Protocol.narg.pathEquiv p)))
