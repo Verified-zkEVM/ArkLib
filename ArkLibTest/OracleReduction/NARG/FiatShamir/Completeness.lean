@@ -121,8 +121,8 @@ private def bitImpl : QueryImpl bitSpec (StateT Bool ProbComp) where
     set !bit
     return bit
 
-private def publicBit : OracleComp (bitSpec + unifSpec) Bool :=
-  query (spec := bitSpec + unifSpec) (.inl ())
+private def publicBit : OracleComp (unifSpec + bitSpec) Bool :=
+  query (spec := unifSpec + bitSpec) (.inr ())
 
 /-- The prover toggles the bit. The verifier checks the updated bit and challenge. -/
 private def statefulProtocol : InteractiveProtocol bitSpec Unit Unit spec where

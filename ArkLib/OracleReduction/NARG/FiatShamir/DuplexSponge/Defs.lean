@@ -59,9 +59,8 @@ the permutation slot `p` are exposed. The backward slot `p⁻¹` is omitted.
 
 This encodes the oracle access of the honest verifier in Construction 4.3, invoked as
 `𝒱^{h,p}` in Hyb₀, line 3 of Figure 4. It is used by `deriveTranscriptDSFS` and
-`Verifier.duplexSpongeFiatShamirForward`. The reduction `Reduction.duplexSpongeFiatShamir`
-keeps the full `duplexSpongeOracle` because
-`NonInteractiveReduction` requires uniform spec across prover and verifier.
+`Verifier.duplexSpongeFiatShamirForward`. The protocol compiler lifts the verifier into the full
+`duplexSpongeOracle` so the prover and verifier share one oracle specification.
 -/
 @[reducible]
 def duplexSpongeForwardOracle (StartType : Type) (U : Type) [SpongeSize U] :

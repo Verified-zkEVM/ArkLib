@@ -318,9 +318,7 @@ home_page/            site assets and assembled website root
   `VCVio/OracleComp/EvalDist/DiscreteTVDistBind`, finitely supported comparisons in
   `VCVio/EvalDist/FiniteSupport`, stateful handler laws in
   `VCVio/OracleComp/SimSemantics/StateT/`, and uniform sampling in
-  `VCVio/OracleComp/Constructions/SampleableType`. `FiatShamir/DecoderBias.lean` converts the
-  L1 bound from `Data/Classes/CloseToUniform.lean` to a per-round total-variation bound
-  for a specified codec.
+  `VCVio/OracleComp/Constructions/SampleableType`.
 - The native random-table sampler is `OracleReduction.sampleRandomOracleTable` in
   `OracleReduction/Security/OracleSampling.lean`.
 - For Fiat–Shamir, `InteractiveProof/StateRestorationSoundness.lean` owns the legacy

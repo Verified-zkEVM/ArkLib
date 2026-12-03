@@ -73,12 +73,12 @@ open FiatShamir
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut Salt U σ : Type}
 
-private theorem run_sampleUniformRight (impl : QueryImpl oSpec (StateT σ ProbComp))
+private theorem run_samplePrivateUniform (impl : QueryImpl oSpec (StateT σ ProbComp))
     (Salt : Type) [SampleableType Salt] (s : σ) :
     (simulateQ impl.withUniformCoins
-      (sampleUniformRight (publicSpec := oSpec) Salt)).run s =
+      (samplePrivateUniform (publicSpec := oSpec) Salt)).run s =
         (fun salt => (salt, s)) <$> ($ᵗ Salt) := by
-  rw [simulateQ_sampleUniformRight, StateT.run_monadLift]
+  rw [simulateQ_samplePrivateUniform, StateT.run_monadLift]
   simp only [bind_pure_comp, monadLift_self]
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
@@ -96,7 +96,7 @@ local instance verifierMessageSampler (q : (fsVerifierMessageOracle (StmtIn × S
 
 section Reduction
 
-variable (R : Reduction (oSpec + unifSpec) StmtIn WitIn StmtOut WitOut pSpec)
+variable (R : Reduction (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec)
   (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
   {relIn : Set (StmtIn × WitIn)} {relOut : Set (StmtOut × WitOut)} {ε : ℝ≥0}
 
@@ -112,7 +112,7 @@ theorem canonicalFiatShamir_perfectCompleteness [SampleableType Salt]
     (do return (← init, f)) impl
     (fsChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec)) relIn relOut 0).mpr
   have h := CanonicalFS.perfectCompleteness init impl.withUniformCoins (pure f) R
-    (sampleUniformRight Salt) ($ᵗ Salt) (run_sampleUniformRight impl Salt) relIn relOut
+    (samplePrivateUniform Salt) ($ᵗ Salt) (run_samplePrivateUniform impl Salt) relIn relOut
     hComplete
   simpa only [Reduction.perfectCompleteness, pure_bind] using h
 
@@ -136,7 +136,7 @@ theorem canonicalFiatShamir_completeness_randomOracle [SampleableType Salt]
   apply (CanonicalFS.compileFiatShamirUniform_completeness_iff R
     _ impl (fsVerifierMessageOracle (StmtIn × Salt) pSpec).randomOracle relIn relOut ε).mpr
   exact CanonicalFS.completeness_randomOracle init impl.withUniformCoins R
-    (sampleUniformRight Salt) ($ᵗ Salt) (run_sampleUniformRight impl Salt) relIn relOut ε
+    (samplePrivateUniform Salt) ($ᵗ Salt) (run_samplePrivateUniform impl Salt) relIn relOut ε
     hComplete
 
 /-- Canonical Fiat–Shamir preserves the completeness bound at every salt length. -/
@@ -165,14 +165,14 @@ theorem InteractiveProtocol.compileFiatShamir_perfectCompleteness [SampleableTyp
     (IP.compileFiatShamirUniform (Salt := Salt)).completeness
       (do return (← init, f)) (fsFixedOracleImpl impl) relation 0 := by
   unfold InteractiveProtocol.compileFiatShamirUniform
-  apply (CanonicalFS.completeness_swapRight_uniform
-    (IP.compileFiatShamir (sampleUniformRight Salt))
+  apply (CanonicalFS.completeness_assocRight_uniform
+    (IP.compileFiatShamir (samplePrivateUniform Salt))
     impl (fsChallengeQueryImpl' (Statement := StmtIn × Salt) (pSpec := pSpec))
     (do return (← init, f)) relation 0).mpr
   apply (IP.compileFiatShamir_completeness_iff _ _ _ relation 0).mp
   have h := CanonicalFS.perfectCompleteness init impl.withUniformCoins (pure f)
-    IP.toReduction (sampleUniformRight Salt) ($ᵗ Salt)
-    (run_sampleUniformRight impl Salt) relation acceptRejectRel
+    IP.toReduction (samplePrivateUniform Salt) ($ᵗ Salt)
+    (run_samplePrivateUniform impl Salt) relation acceptRejectRel
     ((IP.toReduction_completeness_iff _ _ _ _).mpr hComplete)
   simpa only [Reduction.perfectCompleteness, pure_bind] using h
 
@@ -197,13 +197,13 @@ theorem InteractiveProtocol.compileFiatShamir_completeness [SampleableType Salt]
       (do return (← init, ∅))
       (fsRandomOracleImpl impl) relation ε := by
   unfold InteractiveProtocol.compileFiatShamirUniform
-  apply (CanonicalFS.completeness_swapRight_uniform
-    (IP.compileFiatShamir (sampleUniformRight Salt))
+  apply (CanonicalFS.completeness_assocRight_uniform
+    (IP.compileFiatShamir (samplePrivateUniform Salt))
     impl (fsVerifierMessageOracle (StmtIn × Salt) pSpec).randomOracle _ relation ε).mpr
   apply (IP.compileFiatShamir_completeness_iff _ _ _ relation ε).mp
   exact CanonicalFS.completeness_randomOracle init impl.withUniformCoins
-    IP.toReduction (sampleUniformRight Salt) ($ᵗ Salt)
-    (run_sampleUniformRight impl Salt) relation acceptRejectRel ε
+    IP.toReduction (samplePrivateUniform Salt) ($ᵗ Salt)
+    (run_samplePrivateUniform impl Salt) relation acceptRejectRel ε
     ((IP.toReduction_completeness_iff _ _ _ _).mpr hComplete)
 
 /-- Canonical byte serialization adds no completeness error to single-salt Fiat–Shamir. -/

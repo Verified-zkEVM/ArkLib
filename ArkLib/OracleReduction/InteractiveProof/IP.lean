@@ -56,11 +56,11 @@ structure InteractiveProtocol.Core {ι : Type} (oSpec : OracleSpec ι)
   prover : InteractiveProver oSpec Statement Witness pSpec
   verifier : InteractiveVerifier oSpec Statement pSpec
 
-/-- A public-coin protocol over shared oracles `oSpec`, with a final slot for private uniform
+/-- A public-coin protocol over shared oracles `oSpec`, with a leading slot for private uniform
 draws by the prover and verifier. -/
 abbrev InteractiveProtocol {ι : Type} (oSpec : OracleSpec ι)
     (StmtIn WitIn : Type) {n : ℕ} (pSpec : ProtocolSpec n) :=
-  InteractiveProtocol.Core (oSpec + unifSpec) StmtIn WitIn pSpec
+  InteractiveProtocol.Core (unifSpec + oSpec) StmtIn WitIn pSpec
 
 variable {ι : Type} {oSpec : OracleSpec ι} {Statement Witness : Type}
   {n : ℕ} {pSpec : ProtocolSpec n}
@@ -176,29 +176,6 @@ section OracleRouting
 variable {κ StmtOut WitOut : Type} {targetSpec : OracleSpec κ}
   (route : QueryImpl oSpec (OracleComp targetSpec))
 
-/-- Route only the oracle queries made by the round algorithms. -/
-def ProverRound.mapOracles (P : ProverRound oSpec pSpec) :
-    ProverRound targetSpec pSpec where
-  PrvState := P.PrvState
-  sendMessage i state := simulateQ route (P.sendMessage i state)
-  receiveChallenge i state := simulateQ route (P.receiveChallenge i state)
-
-/-- Route a prover’s round and output queries while retaining its private states. -/
-def Prover.mapOracles (P : Prover oSpec Statement Witness StmtOut WitOut pSpec)
-    (route : QueryImpl oSpec (OracleComp targetSpec)) :
-    Prover targetSpec Statement Witness StmtOut WitOut pSpec where
-  toProverRound := P.toProverRound.mapOracles route
-  input := P.input
-  output state := simulateQ route (P.output state)
-
-/-- Route the ambient queries in both algorithms of a reduction. -/
-def Reduction.mapOracles (R : Reduction oSpec Statement Witness StmtOut WitOut pSpec)
-    (route : QueryImpl oSpec (OracleComp targetSpec)) :
-    Reduction targetSpec Statement Witness StmtOut WitOut pSpec where
-  prover := R.prover.mapOracles route
-  verifier.verify stmt transcript := OptionT.mk
-    (simulateQ route (R.verifier.verify stmt transcript).run)
-
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
     (sourceImpl : QueryImpl oSpec m) (targetImpl : QueryImpl targetSpec m)
     (challengeImpl : QueryImpl [pSpec.Challenge]ₒ m)
@@ -264,7 +241,7 @@ private theorem Reduction.simulateQ_mapOracles_run
     sourceImpl targetImpl challengeImpl hRoute]
   apply bind_congr
   intro proverResult
-  simp only [Verifier.run, OptionT.run_mk, simulateQ_pure,
+  simp only [Verifier.run, Verifier.mapOracles, OptionT.run_mk, simulateQ_pure,
     simulateQ_mapOracles_lift route sourceImpl targetImpl challengeImpl hRoute]
 
 end OracleRouting
@@ -274,9 +251,10 @@ def InteractiveProtocol.Core.withPrivateCoins
     (IP : InteractiveProtocol.Core oSpec Statement Witness pSpec) :
     InteractiveProtocol oSpec Statement Witness pSpec where
   prover := {
-    toProverRound := IP.prover.toProverRound.mapOracles ⟨fun q => liftM (oSpec.query q)⟩
+    toProverRound := IP.prover.toProverRound.mapOracles
+      ⟨fun q => (unifSpec + oSpec).query (.inr q)⟩
     input := IP.prover.input }
-  verifier.verify stmt transcript := liftCompLeft (IP.verifier.verify stmt transcript)
+  verifier.verify stmt transcript := liftCompRight (IP.verifier.verify stmt transcript)
 
 /-- Embed a protocol over the shared oracles into the corresponding randomized protocol. -/
 instance InteractiveProtocol.Core.coeAddPrivateCoins :

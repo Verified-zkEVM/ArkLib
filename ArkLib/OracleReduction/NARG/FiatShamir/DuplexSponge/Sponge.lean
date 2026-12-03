@@ -229,7 +229,7 @@ instance : Zero (DuplexSponge U C) where
 
 /-- **[CO25, Construction 3.3]** Start the ideal-model duplex sponge. Query the hash oracle
 at `a` to fill the capacity and set the rate to zero. The absorb cursor starts at zero and the
-squeeze cursor starts at `R`. The salted DSFS construction and its security analysis use this
+squeeze cursor starts at `R`. The salted DSFS construction uses this
 initializer. -/
 def start {α : Type} (a : α) : OracleComp (α →ₒ Vector U (SpongeSize.C U)) (DuplexSponge U C) := do
   let capacitySegment : Vector U (SpongeSize.C U) ← query (spec := α →ₒ Vector U (SpongeSize.C U)) a

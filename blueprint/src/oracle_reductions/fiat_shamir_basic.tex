@@ -157,7 +157,7 @@ The verifier log reconstructs the full IP transcript; the prover log is the SR m
 \leanok
 \end{definition}
 
-\begin{theorem}[Straightline basic Fiat--Shamir knowledge soundness {\cite[Theorem~3.19, straightline case]{CO25}~\cite[Theorem~14.4.1, straightline case]{ChiesaYogev2024}}]
+\begin{theorem}[Straightline basic Fiat--Shamir knowledge soundness {adapted from \cite[Theorem~3.19]{CO25}~\cite[Theorem~14.4.1, straightline case]{ChiesaYogev2024}}]
 \label{thm:fiat_shamir_straightline_knowledge_soundness}
 For each \(\secpar\), suppose that the IP family has straightline state-restoration knowledge-soundness error \(\IPSRKnowledgeSoundnessError(\secpar;s,\InstanceSizeBound,\SRMoveBound)\), witnessed by one SR extractor family for all salt sizes, instance-size bounds, and move budgets. Then the basic-FS argument has adaptive straightline knowledge-soundness error satisfying, for every \(\secpar,\InstanceSizeBound,\CountedQueryBound\),
 \begin{equation*}

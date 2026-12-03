@@ -49,10 +49,10 @@ structure NonInteractiveArgument {ι : Type} (oSpec : OracleSpec ι)
   prover : Statement → Witness → OracleComp oSpec NARGString
   verifier : Statement → NARGString → OracleComp oSpec Bool
 
-/-- An argument over shared oracles `oSpec` with a final slot for private uniform draws. -/
+/-- An argument over shared oracles `oSpec` with a leading slot for private uniform draws. -/
 abbrev NonInteractiveArgument.Randomized {ι : Type} (oSpec : OracleSpec ι)
     (Statement Witness NARGString : Type) :=
-  NonInteractiveArgument (oSpec + unifSpec) Statement Witness NARGString
+  NonInteractiveArgument (unifSpec + oSpec) Statement Witness NARGString
 
 variable {ι : Type} {oSpec : OracleSpec ι} {Statement Witness NARGString : Type}
 

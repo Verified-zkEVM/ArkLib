@@ -29,7 +29,7 @@ The typed and reduction-level compilers have the same completeness event.
   fixed-oracle and lazy random-oracle bounds.
 * `InteractiveProtocol.Core.compileFiatShamir_completeness_iff` identifies the typed and
   reduction-level completeness events.
-* `CanonicalFS.completeness_swapRight_uniform` transports completeness to the trailing
+* `CanonicalFS.completeness_assocRight_uniform` transports completeness to the leading
   private-coin oracle.
 -/
 
@@ -434,14 +434,14 @@ namespace CanonicalFS
 variable {ι κ σ τ α : Type} {app : OracleSpec ι} {fs : OracleSpec κ}
 
 /-- A routed ambient, private, or verifier-message query keeps its original interpretation. -/
-theorem simulateQ_swapRight_uniform_apply (appImpl : QueryImpl app (StateT σ ProbComp))
-    (fsImpl : QueryImpl fs (StateT τ ProbComp)) (q : ((app + unifSpec) + fs).Domain) :
+theorem simulateQ_assocRight_uniform_apply (appImpl : QueryImpl app (StateT σ ProbComp))
+    (fsImpl : QueryImpl fs (StateT τ ProbComp)) (q : ((unifSpec + app) + fs).Domain) :
     simulateQ ((appImpl.addLift fsImpl :
-        QueryImpl (app + fs) (StateT (σ × τ) ProbComp)).withUniformCoins) (QueryImpl.swapRight q) =
+        QueryImpl (app + fs) (StateT (σ × τ) ProbComp)).withUniformCoins) (QueryImpl.assocRight q) =
       (appImpl.withUniformCoins.addLift fsImpl :
-        QueryImpl ((app + unifSpec) + fs) (StateT (σ × τ) ProbComp)) q := by
+        QueryImpl ((unifSpec + app) + fs) (StateT (σ × τ) ProbComp)) q := by
   rcases q with (q | q) | q <;>
-    simp only [QueryImpl.swapRight, simulateQ_HasQuery_query, QueryImpl.withUniformCoins,
+    simp only [QueryImpl.assocRight, simulateQ_spec_query, QueryImpl.withUniformCoins,
       QueryImpl.addLift_def, QueryImpl.liftTarget_self,
       QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, QueryImpl.liftTarget_apply]
   apply StateT.ext
@@ -457,40 +457,40 @@ section Reduction
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WitIn StmtOut WitOut Salt : Type}
 
-/-- Moving the private-coin oracle after verifier messages preserves reduction completeness. -/
+/-- Reassociating the private coins and public oracles preserves reduction completeness. -/
 theorem compileFiatShamirUniform_completeness_iff [SampleableType Salt]
-    (R : Reduction (app + unifSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (R : Reduction (unifSpec + app) StmtIn WitIn StmtOut WitOut pSpec)
     (init : ProbComp (σ × τ)) (impl : QueryImpl app (StateT σ ProbComp))
     (fsImpl : QueryImpl (fsVerifierMessageOracle (StmtIn × Salt) pSpec) (StateT τ ProbComp))
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
     (R.compileFiatShamirUniform (Salt := Salt)).completeness init
         (impl.addLift fsImpl : QueryImpl _ (StateT (σ × τ) ProbComp)).withUniformCoins
         relIn relOut ε ↔
-      (R.compileFiatShamir (sampleUniformRight Salt)).completeness init
+      (R.compileFiatShamir (samplePrivateUniform Salt)).completeness init
         (impl.withUniformCoins.addLift fsImpl) relIn relOut ε := by
-  apply (R.compileFiatShamir (sampleUniformRight Salt)).mapOracles_completeness_iff
-  exact simulateQ_swapRight_uniform_apply impl fsImpl
+  apply (R.compileFiatShamir (samplePrivateUniform Salt)).mapOracles_completeness_iff
+  exact simulateQ_assocRight_uniform_apply impl fsImpl
 
 end Reduction
 
-/-- Moving the private-coin slot past the verifier-message oracle preserves both states. -/
-theorem simulateQ_swapRight_uniform (appImpl : QueryImpl app (StateT σ ProbComp))
+/-- Reassociating the private coins and public oracles preserves both states. -/
+theorem simulateQ_assocRight_uniform (appImpl : QueryImpl app (StateT σ ProbComp))
     (fsImpl : QueryImpl fs (StateT τ ProbComp))
-    (oa : OracleComp ((app + unifSpec) + fs) α) :
+    (oa : OracleComp ((unifSpec + app) + fs) α) :
     simulateQ ((appImpl.addLift fsImpl :
-      QueryImpl (app + fs) (StateT (σ × τ) ProbComp)).withUniformCoins) oa.swapRight =
+      QueryImpl (app + fs) (StateT (σ × τ) ProbComp)).withUniformCoins) oa.assocRight =
       simulateQ (appImpl.withUniformCoins.addLift fsImpl :
-        QueryImpl ((app + unifSpec) + fs) (StateT (σ × τ) ProbComp)) oa :=
-  QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_swapRight_uniform_apply appImpl fsImpl) oa
+        QueryImpl ((unifSpec + app) + fs) (StateT (σ × τ) ProbComp)) oa :=
+  QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_assocRight_uniform_apply appImpl fsImpl) oa
 
-/-- Routing the last oracle slots of both argument algorithms preserves completeness. -/
-theorem completeness_swapRight_uniform {StmtIn WitIn ProofString : Type}
-    (argument : NonInteractiveArgument ((app + unifSpec) + fs) StmtIn WitIn ProofString)
+/-- Reassociating the oracle slots of both argument algorithms preserves completeness. -/
+theorem completeness_assocRight_uniform {StmtIn WitIn ProofString : Type}
+    (argument : NonInteractiveArgument ((unifSpec + app) + fs) StmtIn WitIn ProofString)
     (appImpl : QueryImpl app (StateT σ ProbComp)) (fsImpl : QueryImpl fs (StateT τ ProbComp))
     (init : ProbComp (σ × τ)) (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) :
-    ({ prover := fun stmt wit => (argument.prover stmt wit).swapRight
-       verifier := fun stmt proof => (argument.verifier stmt proof).swapRight } :
-      NonInteractiveArgument ((app + fs) + unifSpec) StmtIn WitIn ProofString).completeness
+    ({ prover := fun stmt wit => (argument.prover stmt wit).assocRight
+       verifier := fun stmt proof => (argument.verifier stmt proof).assocRight } :
+      NonInteractiveArgument (unifSpec + (app + fs)) StmtIn WitIn ProofString).completeness
       init ((appImpl.addLift fsImpl :
         QueryImpl (app + fs) (StateT (σ × τ) ProbComp)).withUniformCoins) relation ε ↔
     argument.completeness init (appImpl.withUniformCoins.addLift fsImpl) relation ε := by
@@ -501,12 +501,12 @@ theorem completeness_swapRight_uniform {StmtIn WitIn ProofString : Type}
   intro wit
   apply imp_congr_right
   intro _
-  have hRun : (({ prover := fun stmt wit => (argument.prover stmt wit).swapRight
-                  verifier := fun stmt proof => (argument.verifier stmt proof).swapRight } :
-      NonInteractiveArgument ((app + fs) + unifSpec) StmtIn WitIn ProofString).run stmt wit) =
-      (argument.run stmt wit).swapRight := by
-    simp [NonInteractiveArgument.run, OracleComp.swapRight, simulateQ_bind]
-  rw [hRun, simulateQ_swapRight_uniform]
+  have hRun : (({ prover := fun stmt wit => (argument.prover stmt wit).assocRight
+                  verifier := fun stmt proof => (argument.verifier stmt proof).assocRight } :
+      NonInteractiveArgument (unifSpec + (app + fs)) StmtIn WitIn ProofString).run stmt wit) =
+      (argument.run stmt wit).assocRight := by
+    simp [NonInteractiveArgument.run, OracleComp.assocRight, simulateQ_bind]
+  rw [hRun, simulateQ_assocRight_uniform]
 
 end CanonicalFS
 

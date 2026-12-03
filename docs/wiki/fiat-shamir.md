@@ -109,8 +109,8 @@ an oracle. Both compilers take `InteractiveProtocol oSpec StmtIn WitIn pSpec`. A
 protocol over `oSpec` coerces to this type by embedding its queries into the shared slot.
 The result is a `NonInteractiveArgument.Randomized`. Both completeness predicates take the
 shared oracle handler and supply uniform private coins internally. The compiler routes the
-salt and the protocol's private draws
-through the final slot in `(oSpec + fsSpec) + unifSpec`, where `fsSpec` is the canonical
+salt and the protocol's private draws through the leading slot in
+`unifSpec + (oSpec + fsSpec)`, where `fsSpec` is the canonical
 challenge oracle or the duplex-sponge oracle. The salted completeness theorems use the
 caller's `SampleableType` instance for the salt.
 
@@ -158,9 +158,8 @@ transformation that inserts salts into protocol messages; the SR game here uses 
 every verifier-message query.
 
 The sampler has type `OracleComp oSpec (Vector U saltLength)` and cannot inspect the statement,
-witness-bearing prover state, or public FS oracle. The downstream DSFS zero-knowledge
-experiment requires a fresh uniform salt. Canonical perfect-completeness, soundness and knowledge-soundness entry points have
-explicit salt-length parameters. DSFS preserves terminal-work omission and the forward-only
+witness-bearing prover state, or public FS oracle. Canonical perfect-completeness, soundness and
+knowledge-soundness entry points have explicit salt-length parameters. DSFS preserves terminal-work omission and the forward-only
 honest verifier interface.
 
 `FiatShamir/Codec.lean` owns the message codec.
@@ -173,6 +172,8 @@ and `R` for a reduction. Both DSFS results use `DuplexSpongeOracleFamily.sampleW
 pair the ambient state with one sampled sponge realization and
 `DuplexSpongeOracleFamily.withStatefulOracle impl` to interpret their shared oracles. The premise `IP.PreservesTerminalState impl` requires that challenge handlers
 in rounds omitted by the compiled prover preserve the ambient state.
+`DuplexSpongeFS.payload_perfectCompleteness_fixed` works with a supplied salt and oracle
+realization, including over an infinite statement type.
 
 `DuplexSponge/Completeness/ReferenceExecution.lean` runs the full reference protocol.
 `MessageLaw.lean` compares proof distributions, `Perfect.lean` establishes support

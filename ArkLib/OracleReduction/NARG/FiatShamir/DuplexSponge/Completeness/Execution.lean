@@ -54,6 +54,26 @@ def ProverRound.PreservesTerminalState
   ∀ (i : pSpec.ChallengeIdx), (proverMessageEnd pSpec).val ≤ i.1.val →
     ∀ prvState, StateT.StatePreserving (simulateQ impl (P.receiveChallenge i prvState))
 
+/-- A final prover message leaves no omitted challenges. -/
+theorem ProverRound.PreservesTerminalState.of_lastIsProverMessage
+    {n : ℕ} {pSpec : ProtocolSpec (n + 1)} {ι σ : Type} {oSpec : OracleSpec ι}
+    (P : ProverRound oSpec pSpec) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (h : pSpec.dir (Fin.last n) = .P_to_V) : P.PreservesTerminalState impl := by
+  intro i hi
+  have hEnd : n < (proverMessageEnd pSpec).val :=
+    message_lt_proverMessageEnd pSpec ⟨Fin.last n, h⟩
+  have hiBound := i.1.isLt
+  exfalso
+  omega
+
+/-- Computations over the unit state preserve it. -/
+theorem ProverRound.PreservesTerminalState.of_unit
+    {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
+    (P : ProverRound oSpec pSpec) (impl : QueryImpl oSpec (StateT Unit ProbComp)) :
+    P.PreservesTerminalState impl := by
+  intro i hi s initial output hOutput
+  exact Subsingleton.elim _ _
+
 /-- The omitted challenge handlers preserve ambient state under uniform private sampling. -/
 abbrev InteractiveProtocol.PreservesTerminalState
     {n : ℕ} {pSpec : ProtocolSpec n} {ι σ StmtIn WitIn : Type} {oSpec : OracleSpec ι}
@@ -508,6 +528,25 @@ theorem payload_acceptance_eq_recorded_with_state {δ : ℕ}
   exact ProofExecution.proof_prover_messages_with_state
     IP.prover.toReductionProver impl hTerminal f salt stmt wit s
 
+/-- The fixed-salt compiler is perfectly complete for any supplied realization and ambient state
+distribution whenever the original protocol is perfectly complete. -/
+theorem payload_perfectCompleteness_fixed {δ : ℕ}
+    (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) (salt : Vector U δ)
+    (relation : Set (StmtIn × WitIn))
+    (hTerminal : IP.prover.toProverRound.PreservesTerminalState impl)
+    (h : IP.completeness init impl relation 0) :
+    (IP.duplexSpongeFiatShamir δ (pure salt)).completeness init
+      (ScheduledExecution.interp impl f) relation 0 := by
+  intro stmt wit hrel
+  have hLaw := EvalDistEq.bind_right init fun s =>
+    payload_acceptance_eq_recorded_with_state IP impl hTerminal f stmt wit salt s
+  have hRecorded := ProofExecution.stateful_reference_perfectCompleteness
+    salt IP init impl f relation h stmt wit hrel
+  simpa only [ENNReal.coe_zero, tsub_zero, ← map_bind,
+    hLaw.prEvent_eq (· = true)] using hRecorded.ge
+
 end DuplexSpongeFS.CompletenessError
 
 /-! ## Initialization and uniform private salt -/
@@ -550,15 +589,15 @@ theorem simulateQ_withStatefulOracle_run' {α : Type}
         exact ih _ s
   rw [StateT.run'_eq, hr, StateT.run'_eq, Functor.map_map]
 
-section TrailingCoins
+section PrivateCoins
 
 open scoped QueryImpl NNReal
 
-/-- Moving the private-coin slot after the sponge preserves the interpreted computation. -/
-theorem simulateQ_withStatefulOracle_swapRight {α : Type}
+/-- Reassociating the coin and public oracle interfaces preserves the interpreted computation. -/
+theorem simulateQ_withStatefulOracle_assocRight {α : Type}
     (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (oa : OracleComp ((oSpec + unifSpec) + duplexSpongeOracle StmtIn U) α) :
-    simulateQ (withStatefulOracle impl + QueryImpl.id' unifSpec) oa.swapRight =
+    (oa : OracleComp ((unifSpec + oSpec) + duplexSpongeOracle StmtIn U) α) :
+    simulateQ (withStatefulOracle impl).withUniformCoins oa.assocRight =
       simulateQ (withStatefulOracle impl.withUniformCoins) oa := by
   let Target := StateT (σ × DuplexSpongeOracleFamily StmtIn U) ProbComp
   let app : QueryImpl oSpec Target := ⟨fun q => StateT.mk fun (s, realization) =>
@@ -570,10 +609,9 @@ theorem simulateQ_withStatefulOracle_swapRight {α : Type}
   have hApp : withStatefulOracle impl = app + sponge := by
     ext q : 1
     cases q <;> rfl
-  have hCoins : withStatefulOracle impl.withUniformCoins = (app + coins) + sponge := by
+  have hCoins : withStatefulOracle impl.withUniformCoins = (coins + app) + sponge := by
     ext q : 1
     rcases q with (q | q) | q
-    · rfl
     · apply StateT.ext
       rintro ⟨s, realization⟩
       let coin : ProbComp _ := liftM (unifSpec.query q)
@@ -584,12 +622,13 @@ theorem simulateQ_withStatefulOracle_swapRight {α : Type}
       rw [StateT.run_monadLift]
       simp only [monadLift_self, map_bind, map_pure]
     · rfl
+    · rfl
   rw [hApp, hCoins]
-  exact simulateQ_swapRight app coins sponge oa
+  exact simulateQ_assocRight coins app sponge oa
 
 variable [SpongeUnit U]
 
-/-- The trailing private-coin interface preserves completeness with the same error. -/
+/-- The leading private-coin interface preserves completeness with the same error. -/
 theorem uniform_completeness_iff
     {n : ℕ} {pSpec : ProtocolSpec n} [Codec pSpec U]
     (saltLength : ℕ) (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
@@ -600,23 +639,22 @@ theorem uniform_completeness_iff
     (IP.duplexSpongeFiatShamirUniform saltLength).completeness init
       (withStatefulOracle impl) relation ε ↔
     NonInteractiveArgument.completeness
-      (IP.duplexSpongeFiatShamir saltLength (sampleUniformRight (Vector U saltLength)))
+      (IP.duplexSpongeFiatShamir saltLength (samplePrivateUniform (Vector U saltLength)))
       init (withStatefulOracle impl.withUniformCoins) relation ε := by
   have hRun (stmt : StmtIn) (wit : WitIn) :
       simulateQ (withStatefulOracle impl).withUniformCoins
         ((IP.duplexSpongeFiatShamirUniform saltLength).run stmt wit) =
       simulateQ (withStatefulOracle impl.withUniformCoins)
-        ((IP.duplexSpongeFiatShamir saltLength (sampleUniformRight (Vector U saltLength))).run
+        ((IP.duplexSpongeFiatShamir saltLength (samplePrivateUniform (Vector U saltLength))).run
           stmt wit) := by
-    change simulateQ (withStatefulOracle impl + QueryImpl.id' unifSpec) _ = _
-    rw [← simulateQ_withStatefulOracle_swapRight]
+    rw [← simulateQ_withStatefulOracle_assocRight]
     congr 1
     simp only [InteractiveProtocol.duplexSpongeFiatShamirUniform,
-      NonInteractiveArgument.run, OracleComp.swapRight, simulateQ_bind]
+      NonInteractiveArgument.run, OracleComp.assocRight, simulateQ_bind]
   simp only [NonInteractiveArgument.Randomized.completeness,
     NonInteractiveArgument.completeness, hRun]
 
-end TrailingCoins
+end PrivateCoins
 
 variable [SpongeUnit U]
 
@@ -632,7 +670,7 @@ theorem payload_run_split_private_salt (δ : ℕ) [SampleableType (Vector U δ)]
     let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
     (simulateQ (ScheduledExecution.interp ambient f)
       ((IP.duplexSpongeFiatShamir δ
-        (sampleUniformRight (publicSpec := oSpec) (Vector U δ))).run stmt wit)).run' s =
+        (samplePrivateUniform (publicSpec := oSpec) (Vector U δ))).run stmt wit)).run' s =
     ($ᵗ (Vector U δ)) >>= fun salt =>
       (simulateQ (ScheduledExecution.interp ambient f)
         ((IP.duplexSpongeFiatShamir δ (pure salt)).run stmt wit)).run' s := by
@@ -641,8 +679,8 @@ theorem payload_run_split_private_salt (δ : ℕ) [SampleableType (Vector U δ)]
   have hStart := ScheduledExecution.interp_start ambient f stmt
   have hSalt := (QueryImpl.simulateQ_add_liftM_left ambient
     (⟨fun q => pure (f q)⟩ : QueryImpl _ (StateT σ ProbComp))
-    (sampleUniformRight (publicSpec := oSpec) (Vector U δ))).trans
-    (simulateQ_sampleUniformRight impl (Vector U δ))
+    (samplePrivateUniform (publicSpec := oSpec) (Vector U δ))).trans
+    (simulateQ_samplePrivateUniform impl (Vector U δ))
   change simulateQ (ScheduledExecution.interp ambient f) _ = _ at hSalt
   simp only [ambient] at hStart hSalt ⊢
   simp only [NonInteractiveArgument.run, InteractiveProtocol.Core.duplexSpongeFiatShamir,
@@ -673,7 +711,7 @@ theorem uniform_payload_acceptance_eq_recorded (δ : ℕ) [SampleableType (Vecto
     (do
       let initial ← sampleWithState init
       (simulateQ (withStatefulOracle ambient)
-        ((IP.duplexSpongeFiatShamir δ (sampleUniformRight (Vector U δ))).run stmt wit)).run'
+        ((IP.duplexSpongeFiatShamir δ (samplePrivateUniform (Vector U δ))).run stmt wit)).run'
           initial) =ᵈ
     (do
       let s ← init

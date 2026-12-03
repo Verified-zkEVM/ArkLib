@@ -21,12 +21,11 @@ the byte-facing argument compiler use the same payload and transcript routines.
 
 ## Main definitions
 
-* `Reduction.duplexSpongeFiatShamir` compiles a proof to a single-salt reduction.
 * `InteractiveProtocol.Core.duplexSpongeFiatShamir` compiles a protocol with proof
   `(salt, proverMessages)`.
 * `InteractiveProtocol.Core.duplexSpongeFiatShamirBytes` compiles it with byte proofs.
 * `InteractiveProtocol.duplexSpongeFiatShamirUniform` and
-  `InteractiveProtocol.duplexSpongeFiatShamirBytesUniform` draw salt from the final private slot.
+  `InteractiveProtocol.duplexSpongeFiatShamirBytesUniform` draw salt from the leading private slot.
 -/
 
 @[expose] public section
@@ -260,36 +259,6 @@ def Prover.duplexSpongeFiatShamir (δ : ℕ)
     | ⟨0, h⟩ => nomatch h
   output := fun _lastPrvState => pure (true, ())
 
-/-- **[CO25, Construction 4.3]** — Salted duplex-sponge transformation of an interactive proof.
-The prover omits terminal work; the verifier reconstructs the full transcript. -/
-def Reduction.duplexSpongeFiatShamir (δ : ℕ) (P : Proof oSpec StmtIn WitIn pSpec)
-    (sampleSalt : OracleComp oSpec (Vector U δ)) :
-    NonInteractiveReduction (DSFSTypedNARGString (pSpec := pSpec) (U := U) δ)
-      (oSpec + duplexSpongeOracle StmtIn U) StmtIn WitIn Bool Unit where
-  prover := P.prover.duplexSpongeFiatShamir δ sampleSalt
-  verifier := P.verifier.duplexSpongeFiatShamir δ
-
-namespace DuplexSpongeFS
-
-omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
-/-- Changing the honest prover's stopping behavior does not change the compiled verifier.
-The accepting output language is `{true}`. -/
-@[simp] theorem salted_proof_verifier_eq (δ : ℕ) (P : Proof oSpec StmtIn WitIn pSpec)
-    (sampleSalt : OracleComp oSpec (Vector U δ)) :
-    (Reduction.duplexSpongeFiatShamir (U := U) δ P sampleSalt).verifier =
-      P.verifier.duplexSpongeFiatShamir δ := rfl
-
-omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
-/-- The compiled prover claims acceptance independently of its terminal private state. -/
-@[simp] theorem salted_proof_prover_output (δ : ℕ) (P : Proof oSpec StmtIn WitIn pSpec)
-    (sampleSalt : OracleComp oSpec (Vector U δ))
-    (lastPrvState : (Reduction.duplexSpongeFiatShamir (U := U) δ P sampleSalt).prover.PrvState
-      (Fin.last 1)) :
-    (Reduction.duplexSpongeFiatShamir (U := U) δ P sampleSalt).prover.output lastPrvState =
-      pure (true, ()) := rfl
-
-end DuplexSpongeFS
-
 end SaltedConstruction
 
 end Execution
@@ -389,15 +358,15 @@ theorem InteractiveProtocol.Core.duplexSpongeFiatShamirBytesForward_lift (δ : �
       InteractiveVerifier.duplexSpongeFiatShamir, h]
 
 /-- Compile an interactive protocol with a uniform private salt.
-The compiled interface places private coins after the ambient and public sponge oracles. -/
+The compiled interface places private coins before the ambient and public sponge oracles. -/
 def InteractiveProtocol.duplexSpongeFiatShamirUniform (saltLength : ℕ)
     (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
     [SampleableType (Vector U saltLength)] :
     NonInteractiveArgument.Randomized (oSpec + duplexSpongeOracle StmtIn U)
       StmtIn WitIn (DSFSTypedNARGString pSpec U saltLength) :=
-  let argument := IP.duplexSpongeFiatShamir saltLength (sampleUniformRight (Vector U saltLength))
-  { prover := fun stmt wit => (argument.prover stmt wit).swapRight
-    verifier := fun stmt proof => (argument.verifier stmt proof).swapRight }
+  let argument := IP.duplexSpongeFiatShamir saltLength (samplePrivateUniform (Vector U saltLength))
+  { prover := fun stmt wit => (argument.prover stmt wit).assocRight
+    verifier := fun stmt proof => (argument.verifier stmt proof).assocRight }
 
 /-- Serialize the uniform-salt DSFS argument. -/
 def InteractiveProtocol.duplexSpongeFiatShamirBytesUniform (saltLength : ℕ)

@@ -749,4 +749,56 @@ theorem InteractiveProtocol.Core.compileFiatShamir_toVerifier
     OptionT.lift]
     using (IP.verifier.compileFiatShamir_eq_verify stmt (messages 0)).symm
 
+/-- Reassociating the compiled verifier's oracle interface preserves its public-query embedding. -/
+theorem CanonicalFS.SoundnessProofs.liftPublicVerification
+    {Context α : Type} (context : Context) (messages : pSpec.Messages)
+    (verify : pSpec.FullTranscript → OracleComp oSpec α) :
+    ((messages.deriveTranscriptSR (oSpec := unifSpec + oSpec) context) >>= fun tr =>
+      liftCompLeft (extraSpec := fsVerifierMessageOracle Context pSpec)
+        (liftCompRight (extraSpec := unifSpec) (verify tr))).assocRight =
+    liftCompRight (extraSpec := unifSpec)
+      ((messages.deriveTranscriptSR (oSpec := oSpec) context) >>= fun tr =>
+        liftCompLeft (extraSpec := fsVerifierMessageOracle Context pSpec) (verify tr)) := by
+  rw [OracleComp.assocRight, liftCompRight, simulateQ_bind, liftComp_bind]
+  congr 1
+  · rw [liftComp_def]
+    apply ProtocolSpec.simulateQ_deriveTranscriptSR_eq
+    intro q
+    rfl
+  · funext tr
+    simp only [liftCompLeft, liftCompRight, liftComp_def, ← QueryImpl.simulateQ_compose]
+    congr 1
+
+/-- The uniform reduction compiler lifts a public verifier without adding private queries. -/
+theorem CanonicalFS.SoundnessProofs.uniformReductionVerifier [SampleableType Salt]
+    {WitOut StmtOut : Type}
+    (R : Reduction (unifSpec + oSpec) Stmt Wit StmtOut WitOut pSpec)
+    (V : Verifier oSpec Stmt StmtOut pSpec) (hV : R.verifier = V.liftOracles) :
+    (R.compileFiatShamirUniform (Salt := Salt)).verifier =
+      (V.compileFiatShamir (Salt := Salt)).liftOracles := by
+  apply Verifier.ext
+  funext stmt proof
+  apply OptionT.ext
+  change ((fsSaltedVerify R.verifier stmt (proof 0)).run).assocRight =
+    liftCompRight ((fsSaltedVerify V stmt (proof 0)).run)
+  rw [hV, CanonicalFS.fsSaltedVerify_eq_deriveTranscriptSR,
+    CanonicalFS.fsSaltedVerify_eq_deriveTranscriptSR]
+  simpa only [Verifier.liftOracles, OptionT.run_mk, liftCompRight, liftCompLeft] using
+    CanonicalFS.SoundnessProofs.liftPublicVerification (stmt, (proof 0).1) (proof 0).2
+      (fun tr => (V.verify stmt tr).run)
+
+/-- The uniform application compiler lifts a verifier that only uses the public oracles. -/
+theorem CanonicalFS.SoundnessProofs.uniformProtocolVerifier [SampleableType Salt]
+    (IP : InteractiveProtocol oSpec Stmt Wit pSpec)
+    (V : InteractiveVerifier oSpec Stmt pSpec)
+    (hV : ∀ stmt tr, IP.verifier.verify stmt tr = liftCompRight (V.verify stmt tr))
+    (stmt : Stmt) (proof : FSSaltedNARGString pSpec Salt) :
+    (IP.compileFiatShamirUniform (Salt := Salt)).verifier stmt proof =
+      liftCompRight (V.compileFiatShamir stmt proof) := by
+  simp only [InteractiveProtocol.compileFiatShamirUniform,
+    InteractiveProtocol.Core.compileFiatShamir, InteractiveVerifier.compileFiatShamir, hV,
+    ProtocolSpec.Messages.deriveTranscriptFS]
+  simpa only [liftCompLeft] using
+    CanonicalFS.SoundnessProofs.liftPublicVerification (stmt, proof.1) proof.2 (V.verify stmt)
+
 end ProtocolVerifier

@@ -7,7 +7,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
 import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Construction
 import VCVio.OracleComp.EvalDist.DiscreteTVDistBind
-import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ReferenceExecution
+import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness
 
 /-!
 # Protocol-facing duplex-sponge execution regressions
@@ -143,17 +143,17 @@ local instance : SampleableType UInt8 :=
   SampleableType.ofEquiv
     (⟨UInt8.ofFin, UInt8.toFin, by intro i; simp, by intro u; simp⟩ : Fin 256 ≃ UInt8)
 
--- Exercise the ambient coercion and route salt, prover coins, and verifier coins to the final slot.
+-- Route salt, prover coins, and verifier coins to the leading slot.
 run_cmd do
   let IP : InteractiveProtocol ambient Unit Bool spec := protocol
   let randomized : InteractiveProtocol ambient Unit Bool spec :=
     { IP with
       prover.sendMessage := fun i state => do
-        let coin ← sampleUniformRight (Fin 3)
+        let coin ← samplePrivateUniform (Fin 3)
         let (message, nextState) ← IP.prover.sendMessage i state
         return (if coin == 2 then message else #v[0], nextState)
       verifier.verify := fun stmt transcript => do
-        let coin ← sampleUniformRight (Fin 2)
+        let coin ← samplePrivateUniform (Fin 2)
         return coin == 1 && (← IP.verifier.verify stmt transcript) }
   let coins : QueryImpl unifSpec Id := ⟨fun q =>
     if hq : q = 255 then
@@ -161,28 +161,39 @@ run_cmd do
     else pure (if q = 1 ∨ q = 2 then ⟨q, Nat.lt_succ_self q⟩ else ⟨0, Nat.zero_lt_succ _⟩)⟩
   let canonical := randomized.compileFiatShamirBytesUniform 1 serializer
   let dsfs := randomized.duplexSpongeFiatShamirBytesUniform 1 serializer
-  let canonicalBytes := Id.run (simulateQ (basicImpl + coins) (canonical.prover () false))
-  let dsfsBytes := Id.run (simulateQ (oracleImpl + coins) (dsfs.prover () false))
+  let canonicalBytes := Id.run (simulateQ (coins + basicImpl) (canonical.prover () false))
+  let dsfsBytes := Id.run (simulateQ (coins + oracleImpl) (dsfs.prover () false))
   unless canonicalBytes == ByteArray.mk #[7, 8] && dsfsBytes == ByteArray.mk #[7, 8] do
-    throwError "Both provers must draw salt and private coins from the final slot"
-  unless Id.run (simulateQ (basicImpl + coins) (canonical.verifier () canonicalBytes)) &&
-      Id.run (simulateQ (oracleImpl + coins) (dsfs.verifier () dsfsBytes)) do
+    throwError "Both provers must draw salt and private coins from the leading slot"
+  unless Id.run (simulateQ (coins + basicImpl) (canonical.verifier () canonicalBytes)) &&
+      Id.run (simulateQ (coins + oracleImpl) (dsfs.verifier () dsfsBytes)) do
     throwError "The uniform compilers must route both public queries and private verifier coins"
   let proverZero : QueryImpl unifSpec Id := ⟨fun q =>
     if q = 2 then pure ⟨0, Nat.zero_lt_succ _⟩ else coins q⟩
-  unless Id.run (simulateQ (basicImpl + proverZero) (canonical.prover () false)) ==
+  unless Id.run (simulateQ (proverZero + basicImpl) (canonical.prover () false)) ==
         ByteArray.mk #[7, 0] &&
-      Id.run (simulateQ (oracleImpl + proverZero) (dsfs.prover () false)) ==
+      Id.run (simulateQ (proverZero + oracleImpl) (dsfs.prover () false)) ==
         ByteArray.mk #[7, 0] do
     throwError "Both provers must observe their private coin without changing the salt"
   let zeroCoins : QueryImpl unifSpec Id := ⟨fun _ => pure ⟨0, Nat.zero_lt_succ _⟩⟩
-  let canonicalZero := Id.run (simulateQ (basicImpl + zeroCoins) (canonical.prover () false))
-  let dsfsZero := Id.run (simulateQ (oracleImpl + zeroCoins) (dsfs.prover () false))
+  let canonicalZero := Id.run (simulateQ (zeroCoins + basicImpl) (canonical.prover () false))
+  let dsfsZero := Id.run (simulateQ (zeroCoins + oracleImpl) (dsfs.prover () false))
   unless canonicalZero == ByteArray.mk #[0, 0] && dsfsZero == ByteArray.mk #[0, 0] do
     throwError "Both provers must observe the salt draw"
-  if Id.run (simulateQ (basicImpl + zeroCoins) (canonical.verifier () canonicalBytes)) ||
-      Id.run (simulateQ (oracleImpl + zeroCoins) (dsfs.verifier () dsfsBytes)) then
+  if Id.run (simulateQ (zeroCoins + basicImpl) (canonical.verifier () canonicalBytes)) ||
+      Id.run (simulateQ (zeroCoins + oracleImpl) (dsfs.verifier () dsfsBytes)) then
     throwError "Both verifiers must observe the private coin answer"
+
+/-- The last message in the regression protocol is a prover message, so no state law for
+omitted challenges is needed to apply fixed-realization completeness. -/
+example [∀ i, SampleableType (spec.Challenge i)]
+    (impl : QueryImpl ambient (StateT Bool ProbComp))
+    (f : QueryImpl (duplexSpongeOracle Unit UInt8) Id)
+    (h : protocol.completeness (pure false) impl Set.univ 0) :
+    (protocol.duplexSpongeFiatShamir 1 (pure #v[7])).completeness (pure false)
+      (DuplexSpongeFS.ScheduledExecution.interp impl f) Set.univ 0 :=
+  DuplexSpongeFS.payload_perfectCompleteness_fixed protocol (pure false) impl f #v[7] Set.univ
+    (.of_lastIsProverMessage _ _ rfl) h
 
 end UniformSalt
 

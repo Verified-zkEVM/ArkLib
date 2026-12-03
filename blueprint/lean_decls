@@ -303,9 +303,6 @@ ProtocolSpec.ChallengeTree
 ProtocolSpec.ChallengeTreeShape
 ProtocolSpec.Challenges
 ProtocolSpec.Codec
-ProtocolSpec.Codec.DecoderBias
-ProtocolSpec.Codec.DecoderBias.bound
-ProtocolSpec.Codec.DecoderBias.decode_isBiased
 ProtocolSpec.Codec.mk'
 ProtocolSpec.FullTranscript
 ProtocolSpec.FullTranscript.append
@@ -397,7 +394,6 @@ Reduction.append_completeness_of_pure_verifiers
 Reduction.append_perfectCompleteness_of_pure_verifiers
 Reduction.compileFiatShamir
 Reduction.completeness
-Reduction.duplexSpongeFiatShamir
 Reduction.honestVerifierErrorEnvelope
 Reduction.honestVerifierView
 Reduction.honestVerifierZeroKnowledge

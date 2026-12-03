@@ -13,16 +13,8 @@ Let \(\IPSymbol=(\IPProver,\IPVerifier)\) be a public-coin IP with prover-messag
   \CodecDecoder_i:\Alphabet^{\IPVerifierMessageEncodedLength(i)}\twoheadrightarrow\IPVerifierMessageSpace{i}
     \quad(i\in \IPVerifierPositions).
 \end{equation*}
-The decoder bias bounds \(\DSFSCodecBias{i}(\secpar,\InstanceSizeBound)\ge0\) satisfy
-\begin{equation*}
-  \Delta\!\left(\CodecDecoder_i(\Uniform(\Alphabet^{\IPVerifierMessageEncodedLength(i)})),
-                  \Uniform(\IPVerifierMessageSpace{i})\right)
-       \le\DSFSCodecBias{i}(\secpar,\InstanceSizeBound)\qquad(i\in \IPVerifierPositions).
-\end{equation*}
-Thus encoding preserves prover messages, while decoding a uniform encoded verifier message is close to uniform in its message space. At a fixed \((\secpar,\InstanceSizeBound)\) we abbreviate \(\DSFSCodecBias{i}(\secpar,\InstanceSizeBound)\) to \(\DSFSCodecBias{i}\).
 \lean{ProtocolSpec.Codec, ProtocolSpec.HasProverMessageSize, ProtocolSpec.HasVerifierMessageSize,
-  ProtocolSpec.Codec.mk', ProtocolSpec.Codec.DecoderBias,
-  ProtocolSpec.Codec.DecoderBias.bound, ProtocolSpec.Codec.DecoderBias.decode_isBiased}
+  ProtocolSpec.Codec.mk'}
 \leanok
 \uses{def:public_coin_ip_structure}
 \end{definition}
@@ -30,7 +22,8 @@ Thus encoding preserves prover messages, while decoding a uniform encoded verifi
 \begin{remark}[Surjective decoders]
 \label{rem:dsfs_codec_comparison}
 Lean additionally requires decoder surjectivity so every verifier message has an encoded
-preimage. The codec in~\cite[Definition~4.1]{CO25} bounds the decoding bias.
+preimage. The paper also imposes a quantitative decoder bias bound in
+\cite[Definition~4.1]{CO25}.
 The preimage-sampling argument in~\cite[Section~5.8]{CO25} uses the surjectivity hypothesis
 in~\cite[Lemma~3.2]{CO25}.
 \end{remark}
@@ -58,7 +51,7 @@ Let \(\InstanceSpace,\Alphabet\) be finite nonempty statement and alphabet space
 \lean{InteractiveProver.duplexSpongeFiatShamir_sendMessage, InteractiveVerifier.duplexSpongeFiatShamir_verify,
   ProtocolSpec.Messages.deriveTranscriptDSFSAux, ProtocolSpec.Messages.deriveTranscriptDSFS, InteractiveProver.duplexSpongeFiatShamir, InteractiveVerifier.duplexSpongeFiatShamirForward, InteractiveVerifier.duplexSpongeFiatShamir, InteractiveProtocol.Core.duplexSpongeFiatShamir, InteractiveVerifier.duplexSpongeFiatShamirBytesForward, InteractiveProtocol.Core.duplexSpongeFiatShamirBytes,
   InteractiveProtocol.duplexSpongeFiatShamirUniform,
-  InteractiveProtocol.duplexSpongeFiatShamirBytesUniform, DSFSTypedNARGString, DSFSNARGString, Prover.processRoundDSFS, Prover.runToRoundDSFS, Prover.runDSFS, Prover.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamirForward, Reduction.duplexSpongeFiatShamir, runForwardVerifierWide}
+  InteractiveProtocol.duplexSpongeFiatShamirBytesUniform, DSFSTypedNARGString, DSFSNARGString, Prover.processRoundDSFS, Prover.runToRoundDSFS, Prover.runDSFS, Prover.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamirForward, runForwardVerifierWide}
 \leanok
 \uses{def:dsfs_codec, def:dsfs_oracle_distribution, constr:dsfs_duplex_sponge, def:public_coin_ip_structure}
 Given a public-coin IP \(\IPSymbol=(\IPProver,\IPVerifier)\) with \(\IPRoundComplexity\) rounds, each consisting of a prover message followed by a verifier message, a codec \(\DSFSCodec=(\IPProverMessageEncodedLength,\IPVerifierMessageEncodedLength,\IPProverMessageEncoders,\IPVerifierMessageDecoders)\) over \(\Alphabet\), and a nonnegative integer salt length \(\SaltLength\), define the duplex-sponge Fiat--Shamir argument \(\NARGSymbol:=\DSFSTransform\) as follows. The argument prover receives \((\Instance,\WitnessValue)\) and returns a NARG string \(\NARGString\); the argument verifier receives \((\Instance,\NARGString)\) and returns a decision bit. Both have query access to \((\SpongeHash,\SpongePermutation)\) sampled from \Cref{def:dsfs_oracle_distribution}; inverse queries are available to adversaries. In the paper construction, the underlying IP has no external oracle access, and messages and codec components are indexed by round. The Lean compiler also permits ambient oracles and general round schedules. The byte-facing argument serializes the NARG string below and rejects failed parses before making any oracle queries, as in \Cref{def:narg_serializer}.

@@ -37,7 +37,7 @@ security reductions.
 * `InteractiveProver.compileFiatShamirBytes` and `InteractiveVerifier.compileFiatShamirBytes`
   provide the byte algorithms individually.
 * `InteractiveProtocol.compileFiatShamirUniform` and
-  `InteractiveProtocol.compileFiatShamirBytesUniform` draw the salt from the final private slot.
+  `InteractiveProtocol.compileFiatShamirBytesUniform` draw the salt from the leading private slot.
 
 ## References
 
@@ -284,13 +284,13 @@ def Reduction.compileFiatShamir {Salt : Type}
   verifier := R.verifier.compileFiatShamir
 
 /-- Compile a reduction with one uniform salt. The reduction and the salt sampler share the
-trailing private-coin oracle. -/
+leading private-coin oracle. -/
 def Reduction.compileFiatShamirUniform {Salt : Type} [SampleableType Salt]
-    (R : Reduction (oSpec + unifSpec) StmtIn WitIn StmtOut WitOut pSpec) :
+    (R : Reduction (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec) :
     NonInteractiveReduction (FSSaltedNARGString pSpec Salt)
-      ((oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec) + unifSpec)
+      (unifSpec + (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec))
       StmtIn WitIn StmtOut WitOut :=
-  (R.compileFiatShamir (sampleUniformRight Salt)).mapOracles QueryImpl.swapRight
+  (R.compileFiatShamir (samplePrivateUniform Salt)).mapOracles QueryImpl.assocRight
 
 /-- Canonical Fiat-Shamir NARG metadata: one fixed-length salt and the unchanged message family.
 The salt is not part of the application statement, witness, relation, or interactive messages. -/
@@ -331,10 +331,10 @@ def Reduction.fiatShamirSalted {U : Type} (saltLength : Nat)
 
 /-- Compile a reduction with a uniform vector salt of the given length. -/
 def Reduction.fiatShamirSaltedUniform {U : Type}
-    (R : Reduction (oSpec + unifSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (R : Reduction (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec)
     (saltLength : ℕ) [SampleableType (Vector U saltLength)] :
     NonInteractiveReduction (FiatShamirNARGString pSpec U saltLength)
-      ((oSpec + canonicalFSOracle StmtIn pSpec U saltLength) + unifSpec)
+      (unifSpec + (oSpec + canonicalFSOracle StmtIn pSpec U saltLength))
       StmtIn WitIn StmtOut WitOut :=
   R.compileFiatShamirUniform
 
@@ -376,14 +376,14 @@ def InteractiveProtocol.Core.compileFiatShamir
   verifier := protocol.verifier.compileFiatShamir
 
 /-- Compile a public-coin protocol with one uniform salt carried in the proof. Both the protocol
-and the salt sampler use the trailing private-coin oracle. -/
+and the salt sampler use the leading private-coin oracle. -/
 def InteractiveProtocol.compileFiatShamirUniform [SampleableType Salt]
     (IP : InteractiveProtocol oSpec Statement Witness pSpec) :
     NonInteractiveArgument.Randomized (oSpec + fsVerifierMessageOracle (Statement × Salt) pSpec)
       Statement Witness (FSSaltedNARGString pSpec Salt) :=
-  let arg := IP.compileFiatShamir (sampleUniformRight Salt)
-  { prover := fun stmt wit => (arg.prover stmt wit).swapRight
-    verifier := fun stmt proof => (arg.verifier stmt proof).swapRight }
+  let arg := IP.compileFiatShamir (samplePrivateUniform Salt)
+  { prover := fun stmt wit => (arg.prover stmt wit).assocRight
+    verifier := fun stmt proof => (arg.verifier stmt proof).assocRight }
 
 /-! ### Byte serialization -/
 

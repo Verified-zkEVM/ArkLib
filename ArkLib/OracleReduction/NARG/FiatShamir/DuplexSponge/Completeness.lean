@@ -24,6 +24,8 @@ handlers must preserve the ambient state, as stated by
 
 * `DuplexSpongeFS.duplex_sponge_fiat_shamir_perfect_completeness` preserves perfect completeness
   for the proof payload.
+* `DuplexSpongeFS.payload_perfectCompleteness_fixed` handles a supplied salt and oracle
+  realization directly.
 * `DuplexSpongeFS.duplex_sponge_fiat_shamir_bytes_perfect_completeness` gives the same guarantee
   for serialized payloads.
 
@@ -40,6 +42,8 @@ open scoped NNReal
 namespace DuplexSpongeFS
 
 open CompletenessError
+
+export CompletenessError (payload_perfectCompleteness_fixed)
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι σ StmtIn WitIn U : Type} {oSpec : OracleSpec ι}
   [SpongeUnit U] [SpongeSize U] [Codec pSpec U]

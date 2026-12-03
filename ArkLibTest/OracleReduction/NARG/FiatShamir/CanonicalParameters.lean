@@ -79,9 +79,10 @@ example : NonInteractiveReduction (FiatShamirNARGString !p[] UInt8 0)
     (spec + canonicalFSOracle Unit !p[] UInt8 0) Unit Unit Unit Unit :=
   reduction.fiatShamirSalted 0 (pure #v[])
 
-example : NonInteractiveReduction (FiatShamirNARGString !p[] UInt8 0)
-    (spec + duplexSpongeOracle Unit UInt8) Unit Unit Bool Unit :=
-  proof.duplexSpongeFiatShamir 0 (pure #v[])
+example : NonInteractiveArgument (spec + duplexSpongeOracle Unit UInt8) Unit Unit
+    (DSFSTypedNARGString !p[] UInt8 0) :=
+  (⟨proof.prover.toInteractiveProver, proof.verifier.toInteractiveVerifier⟩ :
+    InteractiveProtocol.Core spec Unit Unit !p[]).duplexSpongeFiatShamir 0 (pure #v[])
 
 /-- The upstream unsalted compiler and salt-bearing compiler coexist in one import closure. -/
 example : NonInteractiveReduction ((!p[] : ProtocolSpec 0).Messages)

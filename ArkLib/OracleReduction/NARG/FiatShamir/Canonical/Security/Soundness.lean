@@ -20,11 +20,15 @@ The proofs are in `Canonical/Security/Proofs/Soundness.lean`.
 
 * `canonicalFiatShamir_soundness` gives adaptive soundness with uniform private coins.
   `canonicalFiatShamir_soundness_withSampler` allows a supplied private sampler.
+* `Reduction.compileFiatShamirUniform_soundness` and
+  `InteractiveProtocol.compileFiatShamirUniform_soundness` cover the uniform compilers when
+  the verifier queries public oracles.
 * `CanonicalFS.canonicalFiatShamir_knowledgeSoundness_of_fixedExtractor` constructs an
   argument extractor from a supplied state-restoration extractor.
 * `CanonicalFS.publicCoin_soundness` and `CanonicalFS.publicCoin_knowledge_soundness_withExtractor`
   specialize the results to size-restricted public-coin families.
-* `InteractiveProtocol.Core.compileFiatShamirBytes_soundnessQueryBounded` preserves the
+* `CanonicalFS.publicCoin_bytes_soundness` and
+  `InteractiveProtocol.Core.compileFiatShamirBytes_soundnessQueryBounded` preserve the
   canonical bound for byte proofs.
 
 ## References
@@ -137,7 +141,12 @@ theorem canonicalFiatShamir_soundness_withSampler
     queryBoundSelector srQueryBoundSelector hCount t ε h_sr
 
 omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
-/-- Single-salt FS soundness with standard private randomness. -/
+/-- Single-salt FS soundness with standard private randomness.
+
+For a uniform ROM on a finite verifier-message query domain, initialize with a uniformly
+sampled table. For an infinite domain, a size-bounded instantiation can sample a table
+uniformly on a finite subset containing every relevant query key and extend it by fixed
+answers elsewhere. The state-restoration premise must use that same table law. -/
 theorem canonicalFiatShamir_soundness
     {Salt : Type}
     (V : Verifier oSpec StmtIn StmtOut pSpec)
@@ -189,6 +198,56 @@ theorem fiatShamir_soundness
     saltLength V langIn langOut fsInit fsImpl queryBoundSelector
     srQueryBoundSelector hCount t ε h_sr
 
+omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
+/-- Uniform canonical Fiat–Shamir inherits adaptive soundness when the reduction's
+verifier only queries the public oracles. The returned verifier is the public decision
+algorithm lifted into the compiled oracle interface. -/
+theorem Reduction.compileFiatShamirUniform_soundness
+    {Salt : Type} [SampleableType Salt]
+    (R : Reduction (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (V : Verifier oSpec StmtIn StmtOut pSpec) (hV : R.verifier = V.liftOracles)
+    (langIn : Set StmtIn) (langOut : Set StmtOut)
+    (fsInit : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
+    (fsImpl : QueryImpl oSpec
+      (StateT (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp))
+    (counts : (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec).Domain → Prop)
+    [DecidablePred counts] (t : ℕ) (ε : ENNReal)
+    (hSR : Verifier.StateRestoration.soundnessQueryBounded (Salt := Salt)
+      fsInit fsImpl langIn langOut V counts t ε) :
+    (R.compileFiatShamirUniform (Salt := Salt)).verifier =
+      (V.compileFiatShamir (Salt := Salt)).liftOracles ∧
+    (V.compileFiatShamir (Salt := Salt)).toNARG.adaptiveNARGSoundnessQueryBounded
+      fsInit (fsImpl.addLift srChallengeQueryImpl') langIn langOut counts t ε := by
+  exact ⟨SoundnessProofs.uniformReductionVerifier R V hV,
+    canonicalFiatShamir_soundness V langIn langOut fsInit fsImpl counts counts
+      (fun _ h => h) t ε hSR⟩
+
+omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
+/-- Uniform canonical Fiat–Shamir inherits adaptive soundness for an interactive protocol
+whose verifier uses public oracles. The public verifier in the security game is the one
+executed by the compiled argument. -/
+theorem InteractiveProtocol.compileFiatShamirUniform_soundness
+    {Salt : Type} [SampleableType Salt]
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+    (V : InteractiveVerifier oSpec StmtIn pSpec)
+    (hV : ∀ stmt tr, IP.verifier.verify stmt tr = liftCompRight (V.verify stmt tr))
+    (language : Set StmtIn)
+    (fsInit : ProbComp (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id))
+    (fsImpl : QueryImpl oSpec
+      (StateT (QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id) ProbComp))
+    (counts : (oSpec + fsVerifierMessageOracle (StmtIn × Salt) pSpec).Domain → Prop)
+    [DecidablePred counts] (t : ℕ) (ε : ENNReal)
+    (hSR : Verifier.StateRestoration.soundnessQueryBounded (Salt := Salt)
+      fsInit fsImpl language {true} V.toReductionVerifier counts t ε) :
+    (∀ stmt proof, (IP.compileFiatShamirUniform (Salt := Salt)).verifier stmt proof =
+      liftCompRight (V.compileFiatShamir stmt proof)) ∧
+    NARG.Verifier.adaptiveNARGSoundnessQueryBounded
+      (V.toReductionVerifier.compileFiatShamir (Salt := Salt)).toNARG
+      fsInit (fsImpl.addLift srChallengeQueryImpl') language {true} counts t ε := by
+  exact ⟨SoundnessProofs.uniformProtocolVerifier IP V hV,
+    canonicalFiatShamir_soundness V.toReductionVerifier language {true} fsInit fsImpl counts counts
+      (fun _ h => h) t ε hSR⟩
+
 end CanonicalSecurity
 
 end StateRestorationTransfer
@@ -228,7 +287,33 @@ theorem publicCoin_soundness (language : Set Statement)
           t (error sec (saltSize sec n) n t) :=
   CanonicalFS.SoundnessProofs.publicCoinSoundness init V size saltSize language error hSR
 
-/-- **[CO25, Theorem 3.19, straightline case]**
+omit [∀ sec s n, VCVCompatible (Salt sec s n)]
+  [∀ sec n i, VCVCompatible ((pSpec sec n).Challenge i)] in
+/-- Serialization preserves the public-coin soundness bound with the same size restriction
+and query budget. A byte string that fails to parse is rejected. -/
+theorem publicCoin_bytes_soundness (language : Set Statement)
+    (error : ℕ → ℕ → ℕ → ℕ → ENNReal)
+    (serializer : ∀ sec n,
+      Serializer (FSSaltedNARGString (pSpec sec n) (Salt sec (saltSize sec n) n)))
+    [∀ sec n, Nonempty (FSSaltedNARGString (pSpec sec n) (Salt sec (saltSize sec n) n))]
+    (hSR : ∀ sec, IP.srSoundness (init sec) (fun _ n => V sec n)
+      language size (error sec)) :
+    ∀ sec n t,
+      let Vfs := ((_root_.Verifier.compileFiatShamir (Salt := Salt sec (saltSize sec n) n)
+        (V sec n)).restrictSize size n)
+      (NARGSerialization.verifier (serializer sec n) Vfs (some false)).toNARG
+        |>.adaptiveNARGSoundnessQueryBounded
+          (init sec (saltSize sec n) n) publicCoinOracleImpl language {true} (fun _ => True)
+          t (error sec (saltSize sec n) n t) := by
+  intro sec n t
+  dsimp only
+  apply NARGSerialization.soundnessQueryBounded (serializer sec n)
+    (Classical.choice (inferInstance :
+      Nonempty (FSSaltedNARGString (pSpec sec n) (Salt sec (saltSize sec n) n))))
+  · simp
+  · exact publicCoin_soundness init V size saltSize language error hSR sec n t
+
+/-- Adapted from the straightline case of **[CO25, Theorem 3.19]**.
 
 The canonical FS extractor constructed from a supplied state-restoration extractor family
 satisfies the adaptive knowledge-soundness bound for every parameter and query budget.
