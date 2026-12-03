@@ -29,21 +29,21 @@ open scoped ENNReal
 
 /-- A prover that chooses the input statement before interacting. -/
 structure AdaptiveProver {ι : Type} (worldSpec : OracleSpec ι) (StmtIn : Type)
-    (protocol : Protocol) (ProverOut : Transcript plainSig protocol → Type) where
+    (protocol : Protocol) (ProverOut : Transcript plainRoles protocol → Type) where
   /-- The prover's private state after choosing a statement. -/
   State : Type
   /-- Choose a statement and an initial prover state using private coins and world queries. -/
   choose : OracleComp (unifSpec + worldSpec) (StmtIn × State)
   /-- Interact on the chosen statement using the state returned by `choose`. -/
-  prover : StmtIn → State → Prover plainSig (unifSpec + worldSpec) protocol ProverOut
+  prover : StmtIn → State → Prover plainRoles (unifSpec + worldSpec) protocol ProverOut
 
 variable {ι κ : Type} {worldSpec : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {S : Type} {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
+  {S : Type} {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainRoles s → Type}
   {Witness : S → Type}
 
 /-- Interpret a tagged classical prover as an adaptive prover with a pure chooser. -/
 def AdaptiveProver.ofProver
-    (adv : Σ _ : S, Prover plainSig (unifSpec + worldSpec) s Out) :
+    (adv : Σ _ : S, Prover plainRoles (unifSpec + worldSpec) s Out) :
     AdaptiveProver worldSpec S s Out where
   State := Unit
   choose := pure (adv.1, ())
@@ -57,8 +57,8 @@ variable (V : Verifier verifierSpec s S T)
 def adaptiveRun (adv : AdaptiveProver worldSpec S s Out)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    OracleComp (unifSpec + (worldSpec + challengeSpec plainSig s))
-      (S × Outcome plainSig s Out T) := do
+    OracleComp (unifSpec + (worldSpec + challengeSpec plainRoles s))
+      (S × Outcome plainRoles s Out T) := do
   let (stmt, state) ← simulateQ QueryImpl.proverWithCoins adv.choose
   Prod.mk stmt <$> V.runWithCoins stmt (adv.prover stmt state) embedding
 
@@ -76,12 +76,12 @@ theorem adaptiveRun_of_choose_eq_pure (adv : AdaptiveProver worldSpec S s Out)
 reader at the chosen statement and prepends the chooser's world-query log to the prover's log
 for the extractor. -/
 def adaptiveExtractionGame
-    (readOut : S → Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (readOut : S → Extractor.OutputReader (l := plainRoles) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine worldSpec s Witness Wout) (adv : AdaptiveProver worldSpec S s Out)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    OracleComp (unifSpec + (worldSpec + challengeSpec plainSig s))
-      (Σ stmt, Outcome plainSig s Out T × Option (Witness stmt)) := do
+    OracleComp (unifSpec + (worldSpec + challengeSpec plainRoles s))
+      (Σ stmt, Outcome plainRoles s Out T × Option (Witness stmt)) := do
   let ((stmt, state), chooseLog) ←
     (simulateQ QueryImpl.proverWithCoins adv.choose).withWorldQueryLog
   let ext : Extractor.StraightLine worldSpec s Witness Wout :=
@@ -91,7 +91,7 @@ def adaptiveExtractionGame
 /-- A pure chooser adds no entries to the extractor's logs. The game is the tagged classical
 extraction game. -/
 theorem adaptiveExtractionGame_of_choose_eq_pure
-    (readOut : S → Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (readOut : S → Extractor.OutputReader (l := plainRoles) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine worldSpec s Witness Wout) (adv : AdaptiveProver worldSpec S s Out)
     (stmt : S) (state : adv.State) (h : adv.choose = pure (stmt, state))
     (embedding : verifierSpec ⊂ₒ worldSpec := by
@@ -104,8 +104,8 @@ theorem adaptiveExtractionGame_of_choose_eq_pure
 
 section Model
 
-variable [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)]
+variable [MeasurableSpace S] [MeasurableSpace (Outcome plainRoles s Out T)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)]
 
 /-- The adaptive model on an indexed class of provers. The chooser and the interaction share the
 world state. The challenge oracle samples each challenge independently. -/
@@ -113,7 +113,7 @@ noncomputable def adaptiveModelOn {Adv : Type w}
     (world : StatefulOracle unifSpec worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    AdversaryModel S (Outcome plainSig s Out T) where
+    AdversaryModel S (Outcome plainRoles s Out T) where
   Adv := Adv
   outcome a := 𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun (prover a) embedding)]
   mass_le_one _ := evalDist_apply_univ_le_one _
@@ -122,11 +122,11 @@ noncomputable def adaptiveModelOn {Adv : Type w}
 noncomputable def adaptiveModel (world : StatefulOracle unifSpec worldSpec)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    AdversaryModel S (Outcome plainSig s Out T) :=
+    AdversaryModel S (Outcome plainRoles s Out T) :=
   V.adaptiveModelOn world (fun a : AdaptiveProver worldSpec S s Out => a) embedding
 
 private theorem adaptiveModelOn_ofProver_outcome (world : StatefulOracle unifSpec worldSpec)
-    (adv : Σ _ : S, Prover plainSig (unifSpec + worldSpec) s Out)
+    (adv : Σ _ : S, Prover plainRoles (unifSpec + worldSpec) s Out)
     (embedding : verifierSpec ⊂ₒ worldSpec) :
     (V.adaptiveModelOn world AdaptiveProver.ofProver embedding).outcome adv =
       (𝒟[(world.prod (.fresh _)).experiment
@@ -177,7 +177,7 @@ uses the world state after the chooser, interaction and verification. -/
 noncomputable def adaptiveStraightLineOn {Adv : Type w}
     (world : StatefulOracle unifSpec worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
     {output : PromiseRelation.Family (Path s) T}
-    (D : S → Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (D : S → Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     ExtractionInterface (V.adaptiveModelOn world prover embedding) Witness where
@@ -189,7 +189,7 @@ noncomputable def adaptiveStraightLineOn {Adv : Type w}
 /-- Straight-line extraction for all adaptive provers with fresh challenges. -/
 noncomputable def adaptiveStraightLine (world : StatefulOracle unifSpec worldSpec)
     {output : PromiseRelation.Family (Path s) T}
-    (D : S → Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (D : S → Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     ExtractionInterface (V.adaptiveModel (Out := Out) world embedding) Witness :=
@@ -199,9 +199,9 @@ omit [MeasurableSpace S] in
 /-- For a tagged prover that chooses its input purely, the joint law of the statement, outcome
 and extraction result equals the classical extraction law tagged with that statement. -/
 theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle unifSpec worldSpec)
-    (readOut : S → Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (readOut : S → Extractor.OutputReader (l := plainRoles) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine worldSpec s Witness Wout)
-    (adv : Σ _ : S, Prover plainSig (unifSpec + worldSpec) s Out)
+    (adv : Σ _ : S, Prover plainRoles (unifSpec + worldSpec) s Out)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     𝒟[(world.prod (.fresh _)).experiment
@@ -221,7 +221,7 @@ abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace S]
     (world : StatefulOracle unifSpec worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
-    (D : S → Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (D : S → Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) output)
     (E : Extractor.StraightLine worldSpec s input.Witness Wout) (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -236,7 +236,7 @@ abbrev adaptiveKnowledgeSoundness {Adv : Type w} [DiscreteMeasurableSpace S]
     (world : StatefulOracle unifSpec worldSpec) (prover : Adv → AdaptiveProver worldSpec S s Out)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
-    (D : S → Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (D : S → Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) output)
     (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -250,7 +250,7 @@ theorem knowledgeSoundness_adaptiveStraightLineOn_ofProver_iff [DiscreteMeasurab
     (world : StatefulOracle unifSpec worldSpec) (input : PromiseRelation S)
     [∀ stmt, MeasurableSpace (input.Witness stmt)]
     (output : PromiseRelation.Family (Path s) T)
-    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (D : Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) output)
     (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ worldSpec := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)

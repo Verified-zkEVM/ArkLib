@@ -18,12 +18,13 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle Orac
 
 local notation "empty" => ([]ₒ : OracleSpec PEmpty)
 local notation "zero" => Protocol.done
-local notation "Obs" => Outcome plainSig zero (fun _ => Bool) (fun _ => Unit)
+local notation "Obs" => Outcome plainRoles zero (fun _ => Bool) (fun _ => Unit)
 
 local instance : MeasurableSpace Unit := ⊤
 local instance : MeasurableSpace Obs := ⊤
 
-local instance (q : ChallengeNode plainSig zero) : SampleableType (challengeSpec plainSig zero q) :=
+local instance (q : ChallengeNode plainRoles zero) : SampleableType (challengeSpec plainRoles zero
+    q) :=
   q.val.elim
 
 private def world : StatefulOracle unifSpec empty :=
@@ -41,13 +42,13 @@ local instance (stmt : Unit) : MeasurableSpace (input.Witness stmt) := ⊤
 private def output : PromiseRelation.Family (Path zero) (fun _ => Unit) :=
   fun _ => { Witness := fun _ => Bool, rel := fun _ b => b = false }
 
-private def decoder : Extractor.OutputDecoder (l := plainSig)
+private def decoder : Extractor.OutputDecoder (l := plainRoles)
     (Out := fun _ => Bool) (Wout := fun _ => Bool) output where
   claim _ _ := some ()
   witness obs _ _ := some obs.2.1
   convert _ _ := id
 
-private def tagged : Σ _ : Unit, Prover plainSig (unifSpec + empty) zero (fun _ => Bool) :=
+private def tagged : Σ _ : Unit, Prover plainRoles (unifSpec + empty) zero (fun _ => Bool) :=
   ⟨(), pure false⟩
 
 private def extractor : Extractor.StraightLine empty zero input.Witness (fun _ => Bool) :=
@@ -55,7 +56,7 @@ private def extractor : Extractor.StraightLine empty zero input.Witness (fun _ =
 
 private def observed : Obs := ⟨⟨⟩, false, some ()⟩
 
-private def oracle := world.prod (.fresh (challengeSpec plainSig zero))
+private def oracle := world.prod (.fresh (challengeSpec plainRoles zero))
 
 private theorem valid_observed : decoder.judgement.valid observed :=
   ⟨(), rfl, false, rfl, rfl⟩

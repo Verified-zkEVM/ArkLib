@@ -292,14 +292,14 @@ Reading the oracle messages directly would bypass the decision's queries. -/
 def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type} {m m' : Type → Type} [Monad m] [Monad m']
+    {Out : Transcript oracleRoles s → Type} {m m' : Type → Type} [Monad m] [Monad m']
     {ITrace : Type} {DTrace : Path s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
     (interpret : {A : Type} → m A → m' (A × ITrace))
-    (prover : Focal oracleSig m s Out) (coins : Counterpart oracleSig m s (fun _ => PUnit))
+    (prover : Focal oracleRoles m s Out) (coins : Counterpart oracleRoles m s (fun _ => PUnit))
     (decision : (p : Path s) → View s p → (pathBundle inputs s p).Data →
       m' (Option (T p) × DTrace p)) :
-    m' ((obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) ×
+    m' ((obs : Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) ×
         ITrace × DTrace (Transcript.path obs.1)) := do
   let ⟨⟨tr, out, _⟩, trace⟩ ← interpret (Interaction.TwoParty.Lens.run s prover coins)
   let p := Transcript.path tr
@@ -320,21 +320,22 @@ The run is `OracleVerifier.executeWith` with no traces, and `OracleVerifier.run_
 def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
+    {Out : Transcript oracleRoles s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (prover : Prover oracleSig ambient s Out) :
-    OracleComp (ambient + challengeSpec oracleSig s)
-      (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) :=
+    (prover : Prover oracleRoles ambient s Out) :
+    OracleComp (ambient + challengeSpec oracleRoles s)
+      (Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) :=
   Sigma.fst <$> V.executeWith stmt data
     (ITrace := PUnit) (DTrace := fun _ => PUnit)
     (fun action => (fun result => (result, PUnit.unit)) <$> action)
-    (prover.simulate (QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleSig s))))
-    (sampler oracleSig s (QueryImpl.ofLift (challengeSpec oracleSig s)
-      (OracleComp (ambient + challengeSpec oracleSig s))))
+    (prover.simulate (QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleRoles
+      s))))
+    (sampler oracleRoles s (QueryImpl.ofLift (challengeSpec oracleRoles s)
+      (OracleComp (ambient + challengeSpec oracleRoles s))))
     (fun p view pathData => (fun verdict => (verdict, PUnit.unit)) <$>
       simulateQ (QueryImpl.addLift
-        ((QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleSig s))) :
-          QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
+        ((QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleRoles s))) :
+          QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles s)))
         ((pathBundle inputs s p).answer pathData)) (V.decide stmt p view).run)
 
 /-- `OracleVerifier.run` unfolded: the interaction, then the decision with its oracle queries
@@ -342,21 +343,21 @@ answered from the input data and the run's oracle messages. -/
 theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
+    {Out : Transcript oracleRoles s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (prover : Prover oracleSig ambient s Out) :
+    (prover : Prover oracleRoles ambient s Out) :
     V.run stmt data prover = (do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
-    (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩)
-    (sampler oracleSig s (fun c =>
-      liftM ((ambient + challengeSpec oracleSig s).query (.inr c))))
+    (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleRoles s).query (.inl q))⟩)
+    (sampler oracleRoles s (fun c =>
+      liftM ((ambient + challengeSpec oracleRoles s).query (.inr c))))
   let p := Transcript.path tr
   let view := toView s tr
   let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
   let verdict ← simulateQ
     (QueryImpl.addLift
-      (⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩ :
-        QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
+      (⟨fun q => liftM ((ambient + challengeSpec oracleRoles s).query (.inl q))⟩ :
+        QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles s)))
       ((pathBundle inputs s p).answer pathData))
     (V.decide stmt p view).run
   pure ⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt p view).f pathData)⟩
@@ -372,16 +373,17 @@ ambient queries passed to the ambient oracles of the run. -/
 theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
+    {Out : Transcript oracleRoles s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (x : inputs.Data)
-    (prover : Prover oracleSig ambient s Out) :
+    (prover : Prover oracleRoles ambient s Out) :
     V.run stmt x prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
-        (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩)
-        (sampler oracleSig s fun c => liftM ((ambient + challengeSpec oracleSig s).query (.inr c)))
+        (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleRoles s).query (.inl q))⟩)
+        (sampler oracleRoles s fun c => liftM ((ambient + challengeSpec oracleRoles s).query
+          (.inr c)))
       let verdict ← simulateQ
-        (⟨fun q => liftM ((ambient + challengeSpec oracleSig s).query (.inl q))⟩ :
-          QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig s)))
+        (⟨fun q => liftM ((ambient + challengeSpec oracleRoles s).query (.inl q))⟩ :
+          QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles s)))
         (V.decideWith stmt _ (toView s tr) (x, oracleMessages s tr))
       pure ⟨tr, out, verdict.map fun t =>
         (t, (V.outputMap stmt _ (toView s tr)).f (x, oracleMessages s tr))⟩) := by

@@ -155,7 +155,7 @@ section reduction
 variable {ι : Type} {ambient : OracleSpec ι} {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
   {S : Type} {W : S → Type} {T : Path s₁ → Type} {W₂ : (p : Path s₁) → T p → Type}
   {U : (p : Path s₁) → Path (s₂ p) → Type}
-  {Out : (p : Path s₁) → Transcript plainSig (s₂ p) → Type}
+  {Out : (p : Path s₁) → Transcript plainRoles (s₂ p) → Type}
 
 /-- Sequential composition of reductions. The prefix reduction `R₁` ends with its prover handing
 over an intermediate statement `t` and a witness for it. At the prefix path `p`, the suffix
@@ -186,7 +186,7 @@ abbrev Proof.append {ι : Type} {ambient : OracleSpec ι} {s₁ : Protocol}
 suffix decision, with the suffix output transported to the split path. -/
 theorem Verifier.append_decide_run_append {S : Type}
     (V₁ : Verifier ambient s₁ S T) (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) (T p) (U p))
-    (stmt : S) (tr₁ : Transcript plainSig s₁) (tr₂ : Transcript plainSig (s₂ tr₁.path)) :
+    (stmt : S) (tr₁ : Transcript plainRoles s₁) (tr₂ : Transcript plainRoles (s₂ tr₁.path)) :
     ((V₁.append V₂).decide stmt (Transcript.append s₁ s₂ tr₁ tr₂).path
         (toPlainView _ (Transcript.append s₁ s₂ tr₁ tr₂))).run =
       Option.map (sigmaCast U (Transcript.paths_eq_split_append tr₁ tr₂)) <$>
@@ -209,17 +209,17 @@ theorem Reduction.append_runOutcome
     (R₁ : Reduction ambient s₁ S W T (fun tr => (t : T tr.path) × W₂ tr.path t))
     (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (T p) (W₂ p) (U p) (Out p))
     (stmt : S) (w : W stmt) :
-    let full := unifSpec + (ambient + challengeSpec plainSig (s₁.append s₂))
+    let full := unifSpec + (ambient + challengeSpec plainRoles (s₁.append s₂))
     let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
-    let draw : (c : ChallengeNode plainSig (s₁.append s₂)) →
-        OracleComp full (challengeSpec plainSig (s₁.append s₂) c) :=
+    let draw : (c : ChallengeNode plainRoles (s₁.append s₂)) →
+        OracleComp full (challengeSpec plainRoles (s₁.append s₂) c) :=
       QueryImpl.challengeWithCoins
     (R₁.append R₂).runOutcome stmt w = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (R₁.prover stmt w))
-        (sampler plainSig s₁ (prefixDraw plainSig s₁ s₂ draw))
+        (sampler plainRoles s₁ (prefixDraw plainRoles s₁ s₂ draw))
       let r ← Interaction.TwoParty.Lens.run _
         (Prover.simulate toFull ((R₂ (Transcript.path o.1)).prover o.2.1.1 o.2.1.2))
-        (sampler plainSig _ (suffixDraw plainSig s₁ s₂ draw (Transcript.path o.1)))
+        (sampler plainRoles _ (suffixDraw plainRoles s₁ s₂ draw (Transcript.path o.1)))
       let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decide stmt (Transcript.path o.1)
         (toPlainView s₁ o.1)).run
       let v ← simulateQ QueryImpl.verifierWithCoins
@@ -236,7 +236,7 @@ theorem Reduction.append_runOutcome
   rcases o with ⟨tr₁, mid, ⟨⟩⟩
   simp only [simulateQ_pure, LawfulApplicative.map_pure, LawfulMonad.pure_bind]
   rw [Prover.simulate_mapOutput]
-  conv_lhs => rw [← Strategy.mapOutput_id (sampler plainSig _ _), run_mapOutput_mapOutput]
+  conv_lhs => rw [← Strategy.mapOutput_id (sampler plainRoles _ _), run_mapOutput_mapOutput]
   simp only [bind_assoc, LawfulMonad.pure_bind]
   refine bind_congr fun r => ?_
   rcases r with ⟨tr₂, out, ⟨⟩⟩
@@ -255,14 +255,14 @@ section onAccept
 
 variable {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol} {S : Type}
   {T : Path s → Type} {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-  {Out : Transcript oracleSig s → Type}
+  {Out : Transcript oracleRoles s → Type}
 
 /-- The decision of an oracle verifier on an optional input claim, a statement with its input
 oracle data. On `none` it rejects without queries. On `some c` it decides on `tr` from `c` and
 pairs an accepted statement with the output data. This is the oracle form of the decision of
 `Verifier.onAccept`. -/
 def OracleVerifier.decideOnAccept (V : OracleVerifier ambient s S T inputs outputs)
-    (claim : Option (S × inputs.Data)) (tr : Transcript oracleSig s) :
+    (claim : Option (S × inputs.Data)) (tr : Transcript oracleRoles s) :
     OracleComp ambient (Option (OracleVerifier.Output T outputs tr.path)) :=
   match claim with
   | none => pure none
@@ -271,11 +271,11 @@ def OracleVerifier.decideOnAccept (V : OracleVerifier ambient s S T inputs outpu
 /-- The private-coin run equals the prover and sampler interaction followed by `decideOn` on
 the resulting transcript. An accepted verdict pairs the output statement with `outputOn`. -/
 theorem OracleVerifier.runWithCoins_eq_decideOn (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     V.runWithCoins stmt data prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
         (prover.simulate QueryImpl.proverWithCoins)
-        (sampler oracleSig s QueryImpl.challengeWithCoins)
+        (sampler oracleRoles s QueryImpl.challengeWithCoins)
       let verdict ← simulateQ QueryImpl.verifierWithCoins (V.decideOn stmt data tr)
       pure ⟨tr, out, verdict.map fun t => (t, V.outputOn stmt data tr)⟩) := by
   rw [OracleVerifier.runWithCoins_eq V stmt data prover (OracleSpec.SubSpec.identity ambient),
@@ -286,18 +286,18 @@ theorem OracleVerifier.runWithCoins_eq_decideOn (V : OracleVerifier ambient s S 
 statement and input oracle data, the verifier decides on that input and the transcript.
 With no claim, the prover still interacts and the verifier rejects. -/
 def OracleVerifier.runOnAccept (V : OracleVerifier ambient s S T inputs outputs)
-    (claim : Option (S × inputs.Data)) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
-    OracleComp (unifSpec + (ambient + challengeSpec oracleSig s))
-      (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := do
+    (claim : Option (S × inputs.Data)) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
+    OracleComp (unifSpec + (ambient + challengeSpec oracleRoles s))
+      (Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) := do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
     (prover.simulate QueryImpl.proverWithCoins)
-        (sampler oracleSig s QueryImpl.challengeWithCoins)
+        (sampler oracleRoles s QueryImpl.challengeWithCoins)
   let verdict ← simulateQ QueryImpl.verifierWithCoins (V.decideOnAccept claim tr)
   pure ⟨tr, out, verdict⟩
 
 /-- With a supplied claim, `runOnAccept` equals `runWithCoins` on its statement and oracle data. -/
 theorem OracleVerifier.runOnAccept_some (V : OracleVerifier ambient s S T inputs outputs)
-    (c : S × inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (c : S × inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     V.runOnAccept (some c) prover = V.runWithCoins c.1 c.2 prover := by
   rw [OracleVerifier.runWithCoins_eq_decideOn, OracleVerifier.runOnAccept]
   refine bind_congr fun r => ?_
@@ -317,7 +317,7 @@ variable {ι : Type} {ambient : OracleSpec ι} {inputs : OracleBundle}
   {W₂ : (p : Path s₁) → T p × (middle p).Data → Type}
   {U : (p : Path s₁) → Path (s₂ p) → Type}
   {outputs : (p : Path s₁) → Path (s₂ p) → OracleBundle}
-  {Out : (p : Path s₁) → Transcript oracleSig (s₂ p) → Type}
+  {Out : (p : Path s₁) → Transcript oracleRoles (s₂ p) → Type}
 
 /-- Sequential composition of oracle reductions. The prefix reduction `R₁` ends with its prover
 handing over an intermediate claim `c`, a statement with its oracle data, and a witness for it.
@@ -355,7 +355,7 @@ def OracleVerifier.appendDecideOn
     (V₁ : OracleVerifier ambient s₁ S T inputs middle)
     (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
     (stmt : S) (data : inputs.Data)
-    (tr₁ : Transcript oracleSig s₁) (tr₂ : Transcript oracleSig (s₂ tr₁.path)) :
+    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) :
     OracleComp ambient (Option (U tr₁.path tr₂.path)) :=
   V₁.decideOn stmt data tr₁ >>= fun
     | none => pure none
@@ -368,7 +368,7 @@ theorem OracleVerifier.append_decideOn_append
     (V₁ : OracleVerifier ambient s₁ S T inputs middle)
     (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
     (compatible : OracleVerifier.OutputCompatibility V₁ V₂) (stmt : S) (data : inputs.Data)
-    (tr₁ : Transcript oracleSig s₁) (tr₂ : Transcript oracleSig (s₂ tr₁.path)) :
+    (tr₁ : Transcript oracleRoles s₁) (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) :
     (V₁.append V₂ compatible).decideOn stmt data (Transcript.append s₁ s₂ tr₁ tr₂) =
       Option.map (sigmaCast U (Transcript.paths_eq_split_append tr₁ tr₂)) <$>
         OracleVerifier.appendDecideOn V₁ V₂ stmt data tr₁ tr₂ := by
@@ -393,18 +393,18 @@ theorem OracleReduction.append_runOutcome
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun p => (R₂ p).verifier)
     (stmt : S) (data : inputs.Data) (w : W (stmt, data)) :
-    let full := unifSpec + (ambient + challengeSpec oracleSig (s₁.append s₂))
+    let full := unifSpec + (ambient + challengeSpec oracleRoles (s₁.append s₂))
     let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
-    let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
-        OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
+    let draw : (c : ChallengeNode oracleRoles (s₁.append s₂)) →
+        OracleComp full (challengeSpec oracleRoles (s₁.append s₂) c) :=
       QueryImpl.challengeWithCoins
     (R₁.append R₂ compatible).runOutcome stmt data w = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (R₁.prover stmt data w))
-        (sampler oracleSig s₁ (prefixDraw oracleSig s₁ s₂ draw))
+        (sampler oracleRoles s₁ (prefixDraw oracleRoles s₁ s₂ draw))
       let r ← Interaction.TwoParty.Lens.run _
         (Prover.simulate toFull
           ((R₂ (Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
-        (sampler oracleSig _ (suffixDraw oracleSig s₁ s₂ draw (Transcript.path o.1)))
+        (sampler oracleRoles _ (suffixDraw oracleRoles s₁ s₂ draw (Transcript.path o.1)))
       let v ← simulateQ QueryImpl.verifierWithCoins (OracleVerifier.appendDecideOn R₁.verifier
         (fun p => (R₂ p).verifier) stmt data o.1 r.1)
       pure ⟨Transcript.append s₁ s₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1 r.2.1,
@@ -421,7 +421,7 @@ theorem OracleReduction.append_runOutcome
   rcases o with ⟨tr₁, mid, ⟨⟩⟩
   simp only [simulateQ_pure, LawfulApplicative.map_pure, LawfulMonad.pure_bind]
   rw [Prover.simulate_mapOutput]
-  conv_lhs => rw [← Strategy.mapOutput_id (sampler oracleSig _ _), run_mapOutput_mapOutput]
+  conv_lhs => rw [← Strategy.mapOutput_id (sampler oracleRoles _ _), run_mapOutput_mapOutput]
   simp only [bind_assoc, LawfulMonad.pure_bind]
   refine bind_congr fun r => ?_
   rcases r with ⟨tr₂, out, ⟨⟩⟩
@@ -445,18 +445,18 @@ theorem OracleReduction.append_runOutcome_eq_onAccept
       OracleReduction ambient (s₂ p) (T p) (middle p) (W₂ p) (U p) (outputs p) (Out p))
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun p => (R₂ p).verifier)
     (stmt : S) (data : inputs.Data) (w : W (stmt, data)) :
-    let full := unifSpec + (ambient + challengeSpec oracleSig (s₁.append s₂))
+    let full := unifSpec + (ambient + challengeSpec oracleRoles (s₁.append s₂))
     let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
-    let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
-        OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
+    let draw : (c : ChallengeNode oracleRoles (s₁.append s₂)) →
+        OracleComp full (challengeSpec oracleRoles (s₁.append s₂) c) :=
       QueryImpl.challengeWithCoins
     (R₁.append R₂ compatible).runOutcome stmt data w = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (R₁.prover stmt data w))
-        (sampler oracleSig s₁ (prefixDraw oracleSig s₁ s₂ draw))
+        (sampler oracleRoles s₁ (prefixDraw oracleRoles s₁ s₂ draw))
       let r ← Interaction.TwoParty.Lens.run _
         (Prover.simulate toFull
           ((R₂ (Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
-        (sampler oracleSig _ (suffixDraw oracleSig s₁ s₂ draw (Transcript.path o.1)))
+        (sampler oracleRoles _ (suffixDraw oracleRoles s₁ s₂ draw (Transcript.path o.1)))
       let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decideOn stmt data o.1)
       let v ← simulateQ QueryImpl.verifierWithCoins
         ((R₂ (Transcript.path o.1)).verifier.decideOnAccept

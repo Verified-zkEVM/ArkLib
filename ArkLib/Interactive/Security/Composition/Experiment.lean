@@ -36,7 +36,7 @@ uses the world slot. This file holds the tools the two proofs share.
 
 ## Implementation notes
 
-The query routing is stated for any lens `l`, so `plainSig` and `oracleSig` protocols share it.
+The query routing is stated for any lens `l`, so `plainRoles` and `oracleRoles` protocols share it.
 -/
 
 @[expose] public section

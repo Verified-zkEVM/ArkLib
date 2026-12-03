@@ -95,7 +95,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay)
+    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay)
       (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
     letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
@@ -113,7 +113,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay)
+    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay)
       (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
     letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
@@ -150,7 +150,7 @@ def constChallenge (b : Bool) : (i : twoWay.ChallengeIdx) → twoWay.Challenge i
 
 /-- Shared answers `7` and constant challenges, on the oracle tree. -/
 def oracleAnswers (b : Bool) :
-    QueryImpl (shared + challengeSpec oracleSig (oracleProtocol twoWay)) Id :=
+    QueryImpl (shared + challengeSpec oracleRoles (oracleProtocol twoWay)) Id :=
   QueryImpl.add ⟨fun _ => (7 : Nat)⟩ ⟨fun c =>
     (oracleChallengeMove 0 3 (Nat.zero_add 3) c).symm
       (constChallenge b (oracleChallengeRound 0 3 (Nat.zero_add 3) c))⟩
@@ -161,7 +161,7 @@ def legacyAnswers (b : Bool) : QueryImpl (shared + [twoWay.Challenge]ₒ) Id :=
 
 /-- The verdict, the verifier's output oracles, and the extracted witness of an oracle
 extraction game. -/
-def gameOutputs (z : Outcome oracleSig (oracleProtocol twoWay)
+def gameOutputs (z : Outcome oracleRoles (oracleProtocol twoWay)
     (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i)) × Option Nat) :
     Option (Nat × Nat × Nat) × Option Nat :=
   (z.1.2.2.map fun t => (t.1, t.2 true, t.2 false), z.2)

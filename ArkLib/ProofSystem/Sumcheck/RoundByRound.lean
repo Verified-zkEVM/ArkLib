@@ -59,7 +59,7 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
     (verifier R deg n D ambient).rbrKnowledgeSoundnessOfNodes impl (fun _ => True)
       (fun stmt w => (stmt, w) ∈ Spec.relationRound R n deg D 0)
       (fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n))
-      (challengeQueryImpl oracleSig (protocol R deg n))
+      (challengeQueryImpl oracleRoles (protocol R deg n))
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
   rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff, challengeQueryImpl_eq_legacy,
@@ -79,7 +79,7 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
     (fun stmt w => (stmt, w) ∈ Spec.relationRound R n deg D 0)
     (fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n))
     (PrefixDraw.ofNodesView (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-    (PrefixError.ofNodes oracleSig
+    (PrefixError.ofNodes oracleRoles
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)))
   have hsource := hc.mpr (by simpa only [cast_eq] using hk)
   have hcast := OracleVerifier.cast_const
@@ -101,7 +101,7 @@ theorem verifier_rbrSoundness [Fintype R] [IsDomain R] :
     (verifier R deg n D ambient).rbrSoundness impl
       (legacyLang (Spec.relationRound R n deg D 0).language)
       ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
-      (challengeQueryImpl oracleSig (protocol R deg n))
+      (challengeQueryImpl oracleRoles (protocol R deg n))
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
   rw [challengeQueryImpl_eq_legacy, ← OracleVerifier.eqRec_const (protocol_eq R deg n).symm,

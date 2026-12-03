@@ -23,7 +23,7 @@ namespace Interactive
 open PFunctor FreeM OracleComp OracleSpec Oracle
 
 variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol}
-  {Out : Transcript plainSig (Protocol.narg (Path s)) → Type}
+  {Out : Transcript plainRoles (Protocol.narg (Path s)) → Type}
   {Payload : S → Path s → Type}
 
 local notation "World" => ambient + keyedChallengeSpec S s
@@ -53,7 +53,7 @@ theorem SRProver.nargProgram_toNARG (adv : SRProver ambient S s Payload)
   intro z
   rfl
 
-variable (counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
+variable (counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainRoles s)) → Prop) [DecidablePred counts]
   (Q : ℕ)
 
 /-- Flattening the one-message adversary preserves its budget for every query selector. -/
@@ -99,8 +99,8 @@ private theorem map_srGame (adv : SRProver ambient S s Payload)
   change _ = f stmt path out <$> simulateQ QueryImpl.verifierWithCoins d
   conv_rhs => rw [← erase, simulateQ_map, Functor.map_map, map_eq_pure_bind]
 
-variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)] (world : StatefulOracle unifSpec ambient)
+variable [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)] (world : StatefulOracle unifSpec ambient)
 
 private theorem map_nargGame (adv : AdaptiveProver World S (Protocol.narg (Path s)) Out)
     (f : S → (p : Path s) → Out ⟨p, ()⟩ → Option (T p) → α) :
@@ -121,7 +121,7 @@ private theorem map_nargGame (adv : AdaptiveProver World S (Protocol.narg (Path 
 
 /-- Package the path, payload and verdict of an SR outcome as a one-message outcome. -/
 def SROutcome.nargOutcome (obs : SROutcome ambient S s (fun _ p => Out ⟨p, ()⟩) T) :
-    Outcome plainSig (Protocol.narg (Path s)) Out (fun p => T (Protocol.narg.pathEquiv p)) :=
+    Outcome plainRoles (Protocol.narg (Path s)) Out (fun p => T (Protocol.narg.pathEquiv p)) :=
   ⟨⟨obs.path, ()⟩, obs.proverOut, obs.verdict⟩
 
 /-- Projecting the SR game to its compiled outcome preserves the entire adaptive outcome law. -/
@@ -131,7 +131,7 @@ theorem Verifier.experiment_fiatShamir_outcome
       (fun obs => (obs.stmt, obs.nargOutcome)) <$>
         (world.prod (.cached _)).experiment (srGame V adv.toSR) := by
   let pack (stmt : S) (p : Path s) (out : Out ⟨p, ()⟩) (v : Option (T p)) :=
-    (stmt, (⟨⟨p, ()⟩, out, v⟩ : Outcome plainSig (Protocol.narg (Path s)) Out
+    (stmt, (⟨⟨p, ()⟩, out, v⟩ : Outcome plainRoles (Protocol.narg (Path s)) Out
       (fun p => T (Protocol.narg.pathEquiv p))))
   have h := map_nargGame V world adv pack
   change id <$> _ = _ at h
@@ -203,7 +203,7 @@ theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
   · intro hs Payload adv
     let : MeasurableSpace S := ⊤
     let : MeasurableSpace (SROutcome ambient S s Payload T) := ⊤
-    let Obs := Outcome plainSig (Protocol.narg (Path s))
+    let Obs := Outcome plainRoles (Protocol.narg (Path s))
       (fun tr => (stmt : S) × Payload stmt tr.1) (fun p => T (Protocol.narg.pathEquiv p))
     let : MeasurableSpace Obs := ⊤
     let pack (stmt : S) (p : Path s) (out : Payload stmt p) : (x : S) × Payload x p := ⟨stmt, out⟩
@@ -220,7 +220,7 @@ theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
   · intro hs Out adv
     let : MeasurableSpace S := ⊤
     let : MeasurableSpace (SROutcome ambient S s (fun _ p => Out ⟨p, ()⟩) T) := ⊤
-    let Obs := Outcome plainSig (Protocol.narg (Path s)) Out
+    let Obs := Outcome plainRoles (Protocol.narg (Path s)) Out
       (fun p => T (Protocol.narg.pathEquiv p))
     let : MeasurableSpace Obs := ⊤
     have hr := hs _ ⟨adv.val.toSR, (AdaptiveProver.isQueryBoundP_toSR_iff ..).mpr adv.property⟩
@@ -236,11 +236,11 @@ theorem Verifier.fiatShamir_soundness_iff_sr (input : PromiseRelation S)
 challenge queries count, each round has error at most `e`, and every path has at most `k`
 challenges ([ChiesaYogev2024, v1.2, Theorem 31.2.1]). -/
 theorem Verifier.fiatShamir_soundness_of_rbrSoundness {input : PromiseRelation S}
-    {output : PromiseRelation.Family (Path s) T} {ε : ChallengeNode plainSig s → ℝ≥0∞}
+    {output : PromiseRelation.Family (Path s) T} {ε : ChallengeNode plainRoles s → ℝ≥0∞}
     {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig s) ε)
+    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainRoles s) ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
+    (hcount : ∀ path, (challengeNodesOn plainRoles s path).card ≤ k) :
     NARG.Verifier.soundness V.fiatShamir (world.prod (.cached _)) counts input output Q
       ((Q + k : ℕ) * e) :=
   (V.fiatShamir_soundness_iff_sr counts Q world input output _).mpr

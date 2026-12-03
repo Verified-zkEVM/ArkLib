@@ -118,7 +118,7 @@ runner, `appendSampler` and the composition run laws are stated, and adds `publi
 PolyFun `PublicCoinCounterpart`. `toCounterpart_publicCoinSampler` and
 `toCounterpart_publicCoinOracleSampler` prove that its conversion is the runner's sampler. PolyFun's
 `replay` returns the terminal output without the monad, so its type already shows that replay
-draws nothing. The bridge theorems are stated for `plainSig` and `oracleSig` rather than an arbitrary lens: the
+draws nothing. The bridge theorems are stated for `plainRoles` and `oracleRoles` rather than an arbitrary lens: the
 definition casts along the owner of each position, and that cast reduces only once the signature
 fixes the owner.
 
@@ -390,15 +390,15 @@ directly.
 type `Win` stays a plain type. The verifier forms take the family implicitly, with output
 relations
 
-- `Verifier.rbrKnowledgeSoundness`: `relOut : (tr : Transcript plainSig s) → T → W tr → Prop`;
+- `Verifier.rbrKnowledgeSoundness`: `relOut : (tr : Transcript plainRoles s) → T → W tr → Prop`;
 - `OracleVerifier.rbrKnowledgeSoundness`:
-  `relOut : (tr : Transcript oracleSig s) → (T × ∀ j, B j) → W tr → Prop`, where the second
+  `relOut : (tr : Transcript oracleRoles s) → (T × ∀ j, B j) → W tr → Prop`, where the second
   argument pairs the output statement with the output oracle data.
 
 **Straight-line knowledge** (`Security/Knowledge.lean`). The extractor interfaces
 `Extractor.StraightLine`, `Extractor.TranscriptOnly`, `Extractor.OracleStraightLine` and
-`Extractor.OracleTranscriptOnly` take an output witness family `Wout : Transcript plainSig s → Type`
-or `Wout : Transcript oracleSig s → Type`. Their arguments are ordered
+`Extractor.OracleTranscriptOnly` take an output witness family `Wout : Transcript plainRoles s → Type`
+or `Wout : Transcript oracleRoles s → Type`. Their arguments are ordered
 `(stmt : S) → (tr : Transcript _ s) → Wout tr → …`, so the witness is typed at the transcript passed
 with it. The extraction games read the prover output through `readOut : ∀ tr, Out tr → Wout tr`;
 the identity is a valid `readOut` when `Wout = Out`. The `withLogs` adapters, both extraction
@@ -527,7 +527,7 @@ plain verifier composition theorems.
 | `rbrKnowledgeSoundness` and both verifier wrappers | Pass the output family through to the certificate. Legacy wrappers specialize to their original output families. |
 | `rbrKnowledgeSoundness_append`, `_of_mid` | Compose local errors and dependent middle relations on every prefix transcript, including false middle claims. `_of_mid` accepts explicit input and output witness maps. |
 | Plain/oracle `simulateQ_append_run`, `support_append`, `validAcceptance_append` | Decompose the two decisions with the same intermediate ambient state and, for oracle verifiers, actual routed suffix data. The support laws work in any lawful monad with lawful support. The oracle law takes an `OracleBundle` input. |
-| `PrefixDraw.ofView`, `combineViewPrefixDraw`, `rbrKnowledgeSoundness_append_view` | Oracle verifiers draw challenges from the verifier view (`viewSig`), and the suffix draw is chosen from the first stage's view. Errors, states, carriers and backward maps keep the full prefix. |
+| `PrefixDraw.ofView`, `combineViewPrefixDraw`, `rbrKnowledgeSoundness_append_view` | Oracle verifiers draw challenges from the verifier view (`viewRoles`), and the suffix draw is chosen from the first stage's view. Errors, states, carriers and backward maps keep the full prefix. |
 | `Verifier.rbrKnowledgeSoundness_append`, `_of_pure` | Compose standalone plain verifier hypotheses. The supported prefix result must equal the named middle statement; `_of_pure` derives that law for a pure prefix decision. |
 
 The plain verifier proof conditions suffix states on possible prefix acceptance. The suffix has
@@ -546,7 +546,7 @@ theorem. The disposition record keeps these claims separate.
 
 The shared `PrefixDraw` and `PrefixError` interfaces index draws and errors by the same receiver
 cursor and full history. The public `rbrKnowledgeSoundness` predicate and the plain verifier form
-use these interfaces. The oracle verifier form takes a `PrefixDraw viewSig` and applies it to the
+use these interfaces. The oracle verifier form takes a `PrefixDraw viewRoles` and applies it to the
 prefix with oracle messages erased (`PrefixDraw.ofView`); its error keeps the full prefix. `combinePrefixDraw` retains the first error before the seam. After the seam,
 it selects the second error family by the complete first transcript and evaluates it at the
 second prefix history. `appendPrefixSampler_eq_combinePrefixDraw` proves the matching sampler law.
@@ -985,7 +985,7 @@ restrictions as the queries-by-move runners. They log directly through `executeW
 **Transparency.** The Core layers and their tests carry no local transparency overrides.
 Imported replication and transcript path definitions retain their definition-site transparency;
 proofs use explicit reduction and their equations where needed. The existing definition-site
-annotations on `PlainPoly`, `plainSig`, `OraclePoly`, `oracleSig`, `viewSig`,
+annotations on `PlainPoly`, `plainRoles`, `OraclePoly`, `oracleRoles`, `viewRoles`,
 `OracleMessageIndex`, `OracleMessage`, `oracleMessageBundle`,
 `PartialTranscriptAt` and Sumcheck `round` keep `implicit_reducible`.
 `perfectCompleteness_uniform` names the existing `challengeSampleable R deg n` instance

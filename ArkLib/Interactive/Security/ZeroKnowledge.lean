@@ -33,16 +33,16 @@ abbrev HonestVerifierSimulator (S : Type) (s : Protocol) := S → ProbComp (Hone
 namespace Reduction
 
 variable {ι : Type} {ambient : OracleSpec ι} {s : Protocol}
-  {S : Type} {W : S → Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
+  {S : Type} {W : S → Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
   (R : Reduction ambient s S W T Out)
 
 /-- Run the interaction and retain the path and public view before the verifier decides.
 The prover's terminal output computation runs with all its effects before its value is discarded. -/
 def viewProgram (stmt : S) (wit : W stmt) :
-    OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) (HonestVerifierView s) :=
+    OracleComp (unifSpec + (ambient + challengeSpec plainRoles s)) (HonestVerifierView s) :=
   (fun r => ⟨Transcript.path r.1, toPlainView s r.1⟩) <$>
     Interaction.TwoParty.Lens.run s ((R.prover stmt wit).simulate QueryImpl.proverWithCoins)
-      (sampler plainSig s QueryImpl.challengeWithCoins)
+      (sampler plainRoles s QueryImpl.challengeWithCoins)
 
 /-- Running the verifier's decision after `viewProgram` is the same oracle program as running
 the full reduction and keeping its path and verdict. Both execute the prover's terminal
@@ -56,7 +56,7 @@ theorem viewProgram_bind_decide (stmt : S) (wit : W stmt) :
   simp only [viewProgram, runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
     bind_map_left, _root_.map_bind, LawfulApplicative.map_pure]
 
-variable [∀ c, SampleableType (challengeSpec plainSig s c)]
+variable [∀ c, SampleableType (challengeSpec plainRoles s c)]
   (world : StatefulOracle unifSpec ambient)
 
 /-- Sample the honest verifier's path and public transcript before its decision, as in

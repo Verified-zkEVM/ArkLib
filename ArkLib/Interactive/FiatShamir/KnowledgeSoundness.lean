@@ -85,11 +85,11 @@ theorem FiatShamir.liftComp_logged_decide (V : Verifier ambient s S T) (stmt : S
     LawfulMonad.pure_bind]
   rfl
 
-variable {Out Wout : Transcript plainSig (Protocol.narg (Path s)) → Type} {Win : S → Type}
+variable {Out Wout : Transcript plainRoles (Protocol.narg (Path s)) → Type} {Win : S → Type}
   {output : PromiseRelation.Family (Path s) T}
 
 local notation "outputAt" => fun p => output (Protocol.narg.pathEquiv p)
-local notation "Decoder" => S → Extractor.OutputDecoder (s := compiled) (l := plainSig)
+local notation "Decoder" => S → Extractor.OutputDecoder (s := compiled) (l := plainRoles)
   (Out := Out) (Wout := Wout) outputAt
 local notation "Payload" => fun (_ : S) (p : Path s) => Out (Sigma.mk p ())
 local notation "Obs" => SROutcome ambient S s Payload T
@@ -134,8 +134,8 @@ private theorem extraction_eq (V : Verifier ambient s S T) (D : Decoder)
       simp only [Option.map_some, Option.elim_some, map_eq_pure_bind]
       rfl
 
-variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)] (world : StatefulOracle unifSpec ambient)
+variable [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)] (world : StatefulOracle unifSpec ambient)
   (V : Verifier ambient s S T)
 
 /-- The joint Fiat–Shamir experiment projects the SR outcome to the proof, payload and verdict.
@@ -152,7 +152,7 @@ theorem Verifier.experiment_fiatShamir_extraction (D : Decoder)
   rw [NARG.adaptiveExtractionGame_eq, Protocol.narg.experiment_prod _ (.fresh _) PUnit.unit rfl,
     extraction_eq, StatefulOracle.experiment_map]
 
-local notation "NObs" => Outcome plainSig compiled Out (fun p => T (Protocol.narg.pathEquiv p))
+local notation "NObs" => Outcome plainRoles compiled Out (fun p => T (Protocol.narg.pathEquiv p))
 
 private def bad {O : Type} (input : PromiseRelation S) (valid : S → O → Prop)
     (z : (stmt : S) × O × Option (input.Witness stmt)) :=
@@ -177,8 +177,8 @@ private theorem measurable_bad {O : Type} [MeasurableSpace O] [DiscreteMeasurabl
 def FiatShamir.srClaim (D : Decoder) (o : Obs) :=
   (D o.stmt).claim ⟨o.path, ()⟩ o.proverOut
 
-omit [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-    [∀ q, SampleableType (challengeSpec plainSig s q)] in
+omit [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+    [∀ q, SampleableType (challengeSpec plainRoles s q)] in
 private theorem valid_eq (D : Decoder) (o : Obs) :
     (D o.stmt).judgement.valid o.nargOutcome ↔
       (SROutcome.outputJudgement output (FiatShamir.srClaim D)
@@ -220,7 +220,7 @@ private theorem bad_mass (input : PromiseRelation S) (D : Decoder)
   obtain ⟨w, _, rfl⟩ := hz'
   exact and_congr_right fun _ => and_congr_left fun _ => valid_eq D o
 
-variable (counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
+variable (counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainRoles s)) → Prop) [DecidablePred counts]
   (Q : ℕ)
 
 private theorem marginal (input : PromiseRelation S) (D : Decoder)
@@ -312,18 +312,18 @@ at most `e`, and every path has at most `k` challenges. On admissible inputs wit
 every valid compiled output witness must decode to a valid source output witness
 ([ChiesaYogev2024, v1.2, Theorem 31.3.1]). -/
 theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
-    {input : PromiseRelation S} (D : Decoder) {W : S → Transcript plainSig s → Type}
-    {relOut : (stmt : S) → (tr : Transcript plainSig s) → T tr.path → W stmt tr → Prop}
-    {ε : ChallengeNode plainSig s → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
+    {input : PromiseRelation S} (D : Decoder) {W : S → Transcript plainRoles s → Type}
+    {relOut : (stmt : S) → (tr : Transcript plainRoles s) → T tr.path → W stmt tr → Prop}
+    {ε : ChallengeNode plainRoles s → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
-      (challengeQueryImpl plainSig s) ε)
-    (decode : ∀ stmt (tr : Transcript plainSig s), Wout ⟨tr.path, ()⟩ → Option (W stmt tr))
+      (challengeQueryImpl plainRoles s) ε)
+    (decode : ∀ stmt (tr : Transcript plainRoles s), Wout ⟨tr.path, ()⟩ → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
       ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
         relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
+    (hcount : ∀ path, (challengeNodesOn plainRoles s path).card ≤ k) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _)) counts input output D
       (fun q => (q + k : ℕ) * e) := by
   obtain ⟨F, bounded⟩ := h

@@ -104,7 +104,7 @@ output maps. The whole chain accepts what the rest accepts from the first stage'
 statement, with the data routed by `prefixRoute` and `suffixRoute`. -/
 def cons {S : Type} {B : OracleBundle} (s : OracleProtocol) {T : Path s → Type}
     {middle : Path s → OracleBundle} (V : OracleVerifier ambient s S T B middle)
-    (draw : (c : ChallengeNode oracleSig s) → OracleComp ambient (challengeSpec oracleSig s c))
+    (draw : (c : ChallengeNode oracleRoles s) → OracleComp ambient (challengeSpec oracleRoles s c))
     (acc : OracleVerifier.Accepts V)
     (rest : (p : Path s) → StageChain.Composed ambient (T p) (middle p)) :
     StageChain.Composed ambient S B where
@@ -177,7 +177,7 @@ the first stage's accepted-statement program. The chain accepts what `cons` acce
 composites decide alike. -/
 def consFree {S : Type} {B : OracleBundle} (s : OracleProtocol) {T : Path s → Type}
     {middle : Path s → OracleBundle} (V : OracleVerifier ambient s S T B middle)
-    (draw : (c : ChallengeNode oracleSig s) → OracleComp ambient (challengeSpec oracleSig s c))
+    (draw : (c : ChallengeNode oracleRoles s) → OracleComp ambient (challengeSpec oracleRoles s c))
     (acc : OracleVerifier.Accepts V)
     (map : (p : Path s) → View s p → OracleMap (pathBundle B s p) (middle p))
     (hmap : ∀ stmt, V.outputMap stmt = map)
@@ -194,7 +194,7 @@ def consFree {S : Type} {B : OracleBundle} (s : OracleProtocol) {T : Path s → 
 /-- A `consFree` chain is itself `Free`, so `consFree` composes. -/
 def consFree_free {S : Type} {B : OracleBundle} (s : OracleProtocol) {T : Path s → Type}
     {middle : Path s → OracleBundle} (V : OracleVerifier ambient s S T B middle)
-    (draw : (c : ChallengeNode oracleSig s) → OracleComp ambient (challengeSpec oracleSig s c))
+    (draw : (c : ChallengeNode oracleRoles s) → OracleComp ambient (challengeSpec oracleRoles s c))
     (acc : OracleVerifier.Accepts V)
     (map : (p : Path s) → View s p → OracleMap (pathBundle B s p) (middle p))
     (hmap : ∀ stmt, V.outputMap stmt = map)
@@ -247,8 +247,8 @@ structure StageChain.UniformStage {n : ℕ} (ambient : OracleSpec.{0, 0} ι) (S 
   verifier : OracleVerifier ambient protocol (S i.castSucc) (fun _ => S i.succ) (B i.castSucc)
     (fun _ => B i.succ)
   /-- The stage's challenge draws. -/
-  draw : (c : ChallengeNode oracleSig protocol) →
-    OracleComp ambient (challengeSpec oracleSig protocol c)
+  draw : (c : ChallengeNode oracleRoles protocol) →
+    OracleComp ambient (challengeSpec oracleRoles protocol c)
   /-- What the stage's verifier accepts. -/
   accepts : OracleVerifier.Accepts verifier
 

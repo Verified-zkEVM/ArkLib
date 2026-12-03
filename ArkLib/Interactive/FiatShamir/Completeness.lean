@@ -27,7 +27,7 @@ open scoped ENNReal
 
 namespace FiatShamir
 
-variable {s : Protocol} {T : Path s → Type} {Out : Transcript plainSig s → Type}
+variable {s : Protocol} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
 
 /-- Read the prover's optional claim from its retained transcript and payload. Transport the
 result to the proof path. -/
@@ -38,7 +38,7 @@ def readStatement (read : ∀ tr, Out tr → Option (T tr.path)) {path : Path s}
 /-- Decode an optional witness for the accepted statement by reading the retained transcript,
 payload and verdict as an interactive outcome. -/
 def readWitness {output : PromiseRelation.Family (Path s) T}
-    (read : ∀ obs : Outcome plainSig s Out T, ∀ t,
+    (read : ∀ obs : Outcome plainRoles s Out T, ∀ t,
       obs.2.2 = some t → Option ((output (Transcript.path obs.1)).Witness t))
     {path : Path s} (out : (view : PlainView s path) × Out view.1)
     (verdict : Option (T path))
@@ -54,13 +54,13 @@ relation at the path supplied as the proof. The one-message protocol has no chal
 of its own. -/
 theorem Reduction.fiatShamir_completeness
     {ι : Type} {ambient : OracleSpec ι} {s : Protocol} {S : Type} {W : S → Type}
-    {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-    [∀ q, SampleableType (challengeSpec plainSig s q)]
+    {T : Path s → Type} {Out : Transcript plainRoles s → Type}
+    [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+    [∀ q, SampleableType (challengeSpec plainRoles s q)]
     (R : Reduction ambient s S W T Out) (world : StatefulOracle unifSpec ambient)
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {readStatement : ∀ tr, Out tr → Option (T tr.path)}
-    {readWitness : ∀ obs : Outcome plainSig s Out T, ∀ t,
+    {readWitness : ∀ obs : Outcome plainRoles s Out T, ∀ t,
       obs.2.2 = some t → Option ((output (Transcript.path obs.1)).Witness t)}
     {witness : ∀ stmt, input.Witness stmt → W stmt} {ε : ℝ≥0∞}
     (h : R.completeness (world.prod (.fresh _)) input output readStatement readWitness witness ε) :
@@ -72,8 +72,8 @@ theorem Reduction.fiatShamir_completeness
   intro stmt wit hrel
   have hbound := h.2 stmt wit hrel
   dsimp only at hbound ⊢
-  let _ : MeasurableSpace (Outcome plainSig s Out T) := ⊤
-  let _ : MeasurableSpace (Outcome plainSig (Protocol.narg (Path s))
+  let _ : MeasurableSpace (Outcome plainRoles s Out T) := ⊤
+  let _ : MeasurableSpace (Outcome plainRoles (Protocol.narg (Path s))
       (fun tr => FiatShamir.ProverOutput Out tr.path) (fun p => T (Protocol.narg.pathEquiv p))) := ⊤
   have hf : @Measurable _ _ ⊤ ⊤ (FiatShamir.ofOutcome (Out := Out) (T := T)) :=
     Measurable.of_discrete

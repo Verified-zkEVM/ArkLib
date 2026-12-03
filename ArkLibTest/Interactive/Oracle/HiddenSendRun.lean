@@ -34,7 +34,7 @@ def phased : OracleProtocol :=
 
 /-- The prover records 9, 9 and 1, sends `true`, records 4, receives the challenge, records 5,
 then sends `payload` and keeps `hidden` as private output. -/
-def prover (payload hidden : Nat) : Prover oracleSig ambient phased (fun _ => Nat) := do
+def prover (payload hidden : Nat) : Prover oracleRoles ambient phased (fun _ => Nat) := do
   for t in [9, 9, 1] do let _ ← liftM (ambient.query t)
   pure ⟨true, do
     let _ ← liftM (ambient.query 4)
@@ -68,7 +68,7 @@ def verifier (accept : Bool) :
 
 /-- Record each ambient tag and answer the challenge with `bit`. -/
 def logger (bit : Bool) :
-    QueryImpl (ambient + challengeSpec oracleSig phased) (StateM (List Nat)) where
+    QueryImpl (ambient + challengeSpec oracleRoles phased) (StateM (List Nat)) where
   toFun
   | .inl n => modify (· ++ [n])
   | .inr ⟨.inl _, h⟩ => nomatch h
@@ -80,7 +80,7 @@ def logger (bit : Bool) :
 /-- Full transcript, private output, verdict and ambient history of one run. All indices and data
 lie in `Type`. -/
 def summary (accept : Bool) (payload hidden : Nat) (bit : Bool) :
-    Transcript oracleSig phased × Nat × Option Nat × List Nat :=
+    Transcript oracleRoles phased × Nat × Option Nat × List Nat :=
   let z := (simulateQ (logger bit) ((verifier accept).run () noData
     (prover payload hidden))).run []
   (z.1.1, z.1.2.1, z.1.2.2.map Prod.fst, z.2)
@@ -114,14 +114,14 @@ may fail with a label. Retain the transcript, private output, prover log, decisi
 history. -/
 def closingRun (handler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))))
     (mode old message hidden : Nat) :
-    (Transcript oracleSig pairSend × Nat × Except Nat (Option (Nat × Nat)) ×
+    (Transcript oracleRoles pairSend × Nat × Except Nat (Option (Nat × Nat)) ×
       QueryLog ambient × List (String × Nat)) × List Nat :=
   (do
-    let full := ambient + challengeSpec oracleSig pairSend
+    let full := ambient + challengeSpec oracleRoles pairSend
     let ⟨⟨tr, out, _⟩, proveLog⟩ ← simulateQ (logger pairChallenges)
       (OracleComp.withQueryLog (spec := full) (Interaction.TwoParty.Lens.run pairSend
         ((pairProver [9] message hidden).simulate ⟨fun q => liftM (full.query (.inl q))⟩)
-        (sampler oracleSig pairSend (fun c => liftM (full.query (.inr c))))))
+        (sampler oracleRoles pairSend (fun c => liftM (full.query (.inr c))))))
     let p := Transcript.path tr
     let data : (pathBundle inputs pairSend p).Data := (fun _ => old, oracleMessages pairSend tr)
     let (verdict, log) ← (decisionVerifier mode).decideCatching handler () p

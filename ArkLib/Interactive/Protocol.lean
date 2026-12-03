@@ -32,7 +32,7 @@ record a challenge value. The challenge nodes index the queries of the challenge
 * `Protocol`: a plain protocol, built with `Protocol.done`, `Protocol.message` and
   `Protocol.challenge`.
 * `Readable.Transcript`: the transcripts of a plain protocol, defined by recursion on it.
-  `Readable.Transcript.equiv` identifies them with the library's `Transcript plainSig s`.
+  `Readable.Transcript.equiv` identifies them with the library's `Transcript plainRoles s`.
 * `PlainView s p`: what a plain verifier sees of a run with shape path `p`, namely its transcript.
 * `Node`, `ChallengeNode`: the nodes and the challenge nodes of a protocol tree.
 * `challengeSpec`: the challenge oracle of a protocol, with one query per challenge node.
@@ -106,31 +106,31 @@ end Protocol
 A transcript of a plain protocol lists its moves in order. The three equations below are `rfl`. -/
 
 /-- The transcript of `done` is empty. -/
-theorem Transcript.done_eq : Transcript plainSig Protocol.done = Unit := rfl
+theorem Transcript.done_eq : Transcript plainRoles Protocol.done = Unit := rfl
 
 /-- A transcript of `message X rest` is a message `x : X` followed by a transcript of `rest x`. -/
 theorem Transcript.message_eq (X : Type) (rest : X → Protocol) :
-    Transcript plainSig (Protocol.message X rest) = ((x : X) × Transcript plainSig (rest x)) :=
+    Transcript plainRoles (Protocol.message X rest) = ((x : X) × Transcript plainRoles (rest x)) :=
   rfl
 
 /-- A transcript of `challenge C rest` is a challenge `c : C` followed by a transcript of
 `rest`. -/
 theorem Transcript.challenge_eq (C : Type) (rest : Protocol) :
-    Transcript plainSig (Protocol.challenge C rest) = ((_ : C) × Transcript plainSig rest) :=
+    Transcript plainRoles (Protocol.challenge C rest) = ((_ : C) × Transcript plainRoles rest) :=
   rfl
 
 /-! ### Readable transcripts
 
 `Readable.Transcript s` writes the transcripts of a plain protocol by recursion on
 the protocol. A move of type `X` is stored as a value of `X` itself. The library's
-`Transcript plainSig s` gives the same move PolyFun's type `Move plainSig (.message X)`. Lean
+`Transcript plainRoles s` gives the same move PolyFun's type `Move plainRoles (.message X)`. Lean
 unfolds that type to `X` only on demand, so a numeral or an `if` on a challenge bit needs a type
 annotation there. `Readable.Transcript.equiv` identifies the two types. -/
 
 namespace Readable
 
 /-- The transcript of a run of the plain protocol `s`, defined by recursion on `s`.
-`Readable.Transcript.equiv` identifies it with the library's `Transcript plainSig s`.
+`Readable.Transcript.equiv` identifies it with the library's `Transcript plainRoles s`.
 
 * At `done` the transcript is empty.
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
@@ -146,13 +146,13 @@ def Transcript : Protocol → Type
 namespace Transcript
 
 /-- The library form of a readable transcript. Both forms list the same moves. -/
-def toTranscript : {s : Protocol} → Transcript s → Interactive.Transcript plainSig s
+def toTranscript : {s : Protocol} → Transcript s → Interactive.Transcript plainRoles s
   | Protocol.done, _ => ⟨⟩
   | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, toTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, toTranscript tr⟩
 
 /-- The readable form of a library transcript. -/
-def ofTranscript : {s : Protocol} → Interactive.Transcript plainSig s → Transcript s
+def ofTranscript : {s : Protocol} → Interactive.Transcript plainRoles s → Transcript s
   | Protocol.done, _ => ⟨⟩
   | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, ofTranscript tr⟩
@@ -167,14 +167,14 @@ theorem ofTranscript_toTranscript : {s : Protocol} → (tr : Transcript s) →
 
 /-- Converting a library transcript to the readable form and back returns it. -/
 @[simp]
-theorem toTranscript_ofTranscript : {s : Protocol} → (tr : Interactive.Transcript plainSig s) →
+theorem toTranscript_ofTranscript : {s : Protocol} → (tr : Interactive.Transcript plainRoles s) →
     toTranscript (ofTranscript tr) = tr
   | Protocol.done, ⟨⟩ => rfl
   | Protocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (toTranscript_ofTranscript tr)
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (toTranscript_ofTranscript tr)
 
 /-- The readable transcripts are the library's transcripts. -/
-def equiv {s : Protocol} : Transcript s ≃ Interactive.Transcript plainSig s where
+def equiv {s : Protocol} : Transcript s ≃ Interactive.Transcript plainRoles s where
   toFun := toTranscript
   invFun := ofTranscript
   left_inv := ofTranscript_toTranscript
@@ -186,7 +186,7 @@ def path {s : Protocol} (tr : Transcript s) : Path s := (toTranscript tr).path
 
 /-- Converting a library transcript to the readable form keeps its shape path. -/
 @[simp]
-theorem path_ofTranscript {s : Protocol} (tr : Interactive.Transcript plainSig s) :
+theorem path_ofTranscript {s : Protocol} (tr : Interactive.Transcript plainRoles s) :
     (ofTranscript tr).path = tr.path :=
   congrArg Interactive.Transcript.path (toTranscript_ofTranscript tr)
 
@@ -197,10 +197,10 @@ end Readable
 /-- The plain verifier's view of a run with shape path `p`: a transcript of `s` whose shape path is
 `p`. A plain verifier sees every message and every challenge. -/
 def PlainView (s : Protocol) (p : Path s) : Type :=
-  TranscriptAt plainSig s p
+  TranscriptAt plainRoles s p
 
 /-- A transcript as a view at its own shape path. -/
-def toPlainView (s : Protocol) (tr : Transcript plainSig s) :
+def toPlainView (s : Protocol) (tr : Transcript plainRoles s) :
     PlainView s tr.path := ⟨tr, rfl⟩
 
 /-- The nodes of a protocol tree. A node is the root or a node of the subtree after one branch of
@@ -331,7 +331,8 @@ theorem Node.position_appendEquiv {P : PFunctor.{uA, u}} (s₁ : FreeM P PUnit.{
   Node.position_appendSplit s₁ s₂ n
 
 /-- The challenge nodes of an appended protocol are those of the prefix and, for each prefix path
-`p`, those of the suffix `s₂ p`. This holds for any polynomial functor and signature and could move
+`p`, those of the suffix `s₂ p`. This holds for any polynomial functor and role assignment and
+could move
 to PolyFun. -/
 def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
     (s₁ : FreeM P PUnit.{u + 1}) (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) :
@@ -350,8 +351,9 @@ def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePo
 
 /-- Two transcripts that differ only in the first challenge have the same shape path. -/
 theorem plain_challenge_shape (C : Type) (s : Protocol)
-    (x y : C) (tr : Transcript plainSig s) :
-    Transcript.path (l := plainSig) (s := (.liftBind (.challenge C) (fun _ => s))) ⟨x, tr⟩ =
-      Transcript.path (l := plainSig) (s := (.liftBind (.challenge C) (fun _ => s))) ⟨y, tr⟩ := rfl
+    (x y : C) (tr : Transcript plainRoles s) :
+    Transcript.path (l := plainRoles) (s := (.liftBind (.challenge C) (fun _ => s))) ⟨x, tr⟩ =
+      Transcript.path (l := plainRoles) (s := (.liftBind (.challenge C) (fun _ => s))) ⟨y,
+        tr⟩ := rfl
 
 end Interactive

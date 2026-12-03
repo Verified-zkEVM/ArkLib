@@ -54,9 +54,9 @@ them to agree.
 `Readable.Reduction.equiv` identifies the two forms. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (s : Protocol)
     (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path s → Type)
-    (Out : Transcript plainSig s → Type) where
+    (Out : Transcript plainRoles s → Type) where
   /-- The honest prover has private coins and access to the ambient oracle. -/
-  prover : (stmt : StmtIn) → WitIn stmt → Prover plainSig (unifSpec + ambient) s Out
+  prover : (stmt : StmtIn) → WitIn stmt → Prover plainRoles (unifSpec + ambient) s Out
   /-- The verifier. -/
   verifier : Verifier ambient s StmtIn StmtOut
 

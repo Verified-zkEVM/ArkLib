@@ -59,7 +59,7 @@ private theorem supported_verdict (V : Verifier ambient s S T)
 /-- In a supported state-restoration run, the final cache contains every challenge answer
 in the completed transcript under its key for the chosen statement. Every accepting verdict
 lies in the support of the verifier's decision on that transcript from some world state. -/
-theorem srGame_cache_hits_and_verdict [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
+theorem srGame_cache_hits_and_verdict [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
     (V : Verifier ambient s S T) (world : StatefulOracle unifSpec ambient)
     (so : QueryImpl (keyedChallengeSpec S s) ProbComp) (adv : SRProver ambient S s Out)
     (state : world.State × (keyedChallengeSpec S s).QueryCache)

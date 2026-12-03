@@ -22,7 +22,7 @@ namespace Interactive
 open PFunctor FreeM OracleComp OracleSpec
 
 variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {Win : S → Type}
-  {Wout : Transcript plainSig (Protocol.narg (Path s)) → Type}
+  {Wout : Transcript plainRoles (Protocol.narg (Path s)) → Type}
 
 local notation "World" => ambient + keyedChallengeSpec S s
 
@@ -48,11 +48,11 @@ private theorem lookup_of_mem_nodup {κ : Type} {spec : OracleSpec κ} [Decidabl
 
 /-- Completing a path from the verifier log reconstructed for a view returns that same view. -/
 theorem FiatShamir.completeFromLog_verifierLog [DecidableEq S]
-    [DecidableEq (ChallengeNode plainSig s)] (stmt : S) {path : Path s}
+    [DecidableEq (ChallengeNode plainRoles s)] (stmt : S) {path : Path s}
     (view : PlainView s path) (decision : QueryLog ambient) :
     completeFromLog stmt path (verifierLog stmt view decision) = some view := by
   obtain ⟨tr, rfl⟩ := view
-  let key (e : (q : ChallengeNode plainSig s) × challengeSpec plainSig s q) :
+  let key (e : (q : ChallengeNode plainRoles s) × challengeSpec plainRoles s q) :
       Sigma (keyedChallengeSpec S s) := ⟨(stmt, e.1), e.2⟩
   let log := tr.challengeEntries.map key
   have hs : (verifierLog stmt (toPlainView s tr) decision).snd = log := by
@@ -69,8 +69,8 @@ theorem FiatShamir.completeFromLog_verifierLog [DecidableEq S]
   simpa only [List.map_map, Function.comp_def, key] using hn
 
 private theorem log_completeWith {κ : Type} {spec : OracleSpec κ} (s : Protocol) (p : Path s)
-    (draw : (q : ChallengeNode plainSig s) → OracleComp spec (challengeSpec plainSig s q))
-    (entry : Sigma (challengeSpec plainSig s) → Sigma spec)
+    (draw : (q : ChallengeNode plainRoles s) → OracleComp spec (challengeSpec plainRoles s q))
+    (entry : Sigma (challengeSpec plainRoles s) → Sigma spec)
     (single : ∀ q, (draw q).withQueryLog = (fun a => (a, [entry ⟨q, a⟩])) <$> draw q) :
     (completeWith s p draw).withQueryLog =
       (fun v => (v, v.1.challengeEntries.map entry)) <$> completeWith s p draw := by
@@ -94,7 +94,7 @@ private theorem log_completeWith {κ : Type} {spec : OracleSpec κ} (s : Protoco
       apply bind_congr
       intro x
       erw [withQueryLog_map, ih () tail _ (entry ∘
-        ChallengeNode.liftEntry (a := .challenge C) (next := rest) (l := plainSig) ())
+        ChallengeNode.liftEntry (a := .challenge C) (next := rest) (l := plainRoles) ())
         (fun q => single (ChallengeNode.child () q))]
       simp only [Functor.map_map]
       congr 1
@@ -121,7 +121,7 @@ def Extractor.StraightLine.toSR
 /-- Turn an SR extractor into a Fiat–Shamir extractor by reconstructing the view from the
 completion entries in the verifier log. Pass the prover log and the world portion of the verifier
 log to the SR extractor. Extraction fails when a completion entry is missing. -/
-def SRExtractor.toNARG [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
+def SRExtractor.toNARG [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
     (E : SRExtractor ambient S s Win (fun _ path => Wout ⟨path, ()⟩)) :
     Extractor.StraightLine World (Protocol.narg (Path s)) Win Wout :=
   fun stmt ⟨path, ()⟩ out proverLog verifyLog =>
@@ -142,7 +142,7 @@ theorem FiatShamir.toSR_deterministicExtractor
     (deterministicExtractor (Wout := Wout) f).toSR = SRExtractor.ofDeterministic f := rfl
 
 /-- Translating an SR extractor to Fiat–Shamir and back gives the original SR extractor. -/
-theorem SRExtractor.toSR_toNARG [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
+theorem SRExtractor.toSR_toNARG [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
     (E : SRExtractor ambient S s Win (fun _ path => Wout ⟨path, ()⟩)) :
     E.toNARG.toSR = E := by
   cases E with

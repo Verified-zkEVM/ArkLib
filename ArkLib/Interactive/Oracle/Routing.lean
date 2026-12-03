@@ -82,8 +82,8 @@ theorem splitOracleMessages_append : (s₁ : OracleProtocol) →
 oracle messages of its two parts. -/
 theorem splitOracleMessages_oracleMessages (s₁ : OracleProtocol)
     (s₂ : Path s₁ → OracleProtocol)
-    (tr₁ : Transcript oracleSig s₁)
-    (tr₂ : Transcript oracleSig (s₂ tr₁.path)) :
+    (tr₁ : Transcript oracleRoles s₁)
+    (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) :
     (⟨Path.split s₁ s₂
         (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂)),
       (splitOracleMessages s₁ s₂
@@ -106,8 +106,8 @@ variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- In an appended run, the oracle data that `prefixRoute` computes for the prefix decision is the
 input data and the oracle messages of the prefix transcript `tr₁`, at the path of `tr₁`. -/
-theorem prefixRoute_oracleMessages (data : inputs.Data) (tr₁ : Transcript oracleSig s₁)
-    (tr₂ : Transcript oracleSig (s₂ tr₁.path)) :
+theorem prefixRoute_oracleMessages (data : inputs.Data) (tr₁ : Transcript oracleRoles s₁)
+    (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) :
     (⟨(Path.split s₁ s₂
         (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂))).1,
       (prefixRoute (inputs := inputs)
@@ -132,18 +132,18 @@ order. Intermediate and final statements and oracle bundles may depend on the pa
 theorem run_append (V₁ : OracleVerifier ambient s₁ S T inputs middle)
     (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
     (compatible : OutputCompatibility V₁ V₂) (stmt : S) (data : inputs.Data)
-    {Out : Transcript oracleSig (s₁.append s₂) → Type}
-    (prover : Prover oracleSig ambient (s₁.append s₂) Out) :
-    let full := ambient + challengeSpec oracleSig (s₁.append s₂)
+    {Out : Transcript oracleRoles (s₁.append s₂) → Type}
+    (prover : Prover oracleRoles ambient (s₁.append s₂) Out) :
+    let full := ambient + challengeSpec oracleRoles (s₁.append s₂)
     let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
-    let draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
-        OracleComp full (challengeSpec oracleSig (s₁.append s₂) c) :=
+    let draw : (c : ChallengeNode oracleRoles (s₁.append s₂)) →
+        OracleComp full (challengeSpec oracleRoles (s₁.append s₂) c) :=
       fun c => liftM (full.query (.inr c))
     (V₁.append V₂ compatible).run stmt data prover = (do
       let ⟨tr₁, next, _⟩ ← TwoParty.Lens.run s₁ (Focal.splitPrefix (prover.simulate toFull))
-        (sampler oracleSig s₁ (prefixDraw oracleSig s₁ s₂ draw))
+        (sampler oracleRoles s₁ (prefixDraw oracleRoles s₁ s₂ draw))
       let ⟨tr₂, out, _⟩ ← Interaction.TwoParty.Lens.run _ next
-        (sampler oracleSig _ (suffixDraw oracleSig s₁ s₂ draw (Transcript.path tr₁)))
+        (sampler oracleRoles _ (suffixDraw oracleRoles s₁ s₂ draw (Transcript.path tr₁)))
       let tr := Transcript.append s₁ s₂ tr₁ tr₂
       let p := tr.path
       let v := toView _ tr

@@ -157,7 +157,7 @@ structure KnowledgeStateFunction (s : FreeM P Unit) (S : Type)
     validOutput stmt (PartialTranscriptAt.complete l sp history) wit →
       toFun stmt sp history (extractLeaf stmt sp history wit)
 
-/-- Round-by-round knowledge soundness for any signature lens `l`. Some knowledge state
+/-- Round-by-round knowledge soundness for any role assignment `l`. Some knowledge state
 function `F` satisfies: for every admissible input, every receiver cursor `sp` and every history
 at it, the challenge `x` is bad with probability at most `ε sp h history`. A challenge is bad if
 some witness `wit` makes `F` true after `x` while `F` is false before `x` at
@@ -191,36 +191,36 @@ abbrev rbrKnowledgeSoundnessOfNodes {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P 
     (PrefixDraw.ofNodes l draw) (PrefixError.ofNodes l ε)
 
 /-- Round-by-round knowledge soundness of a plain verifier: `Interactive.rbrKnowledgeSoundness`
-for `plainSig`.
+for `plainRoles`.
 
 A valid output at a complete transcript `tr` is an output witness `wit : W stmt tr` such that
 the verifier may accept `tr` (`V.validAcceptance`) with an output statement `t` satisfying
 `relOut stmt tr t wit`. -/
 abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} {S : Type} {Win : S → Type}
     {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type}
-    {W : S → Transcript plainSig s → Type} (V : Verifier ambient s S T)
+    {W : S → Transcript plainRoles s → Type} (V : Verifier ambient s S T)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (admissible : S → Prop) (relIn : (stmt : S) → Win stmt → Prop)
-    (relOut : (stmt : S) → (tr : Transcript plainSig s) → T tr.path → W
+    (relOut : (stmt : S) → (tr : Transcript plainRoles s) → T tr.path → W
     stmt tr → Prop)
-    (draw : PrefixDraw plainSig ProbComp s)
-    (ε : PrefixError plainSig s) : Prop :=
-  Interactive.rbrKnowledgeSoundness plainSig s admissible relIn
+    (draw : PrefixDraw plainRoles ProbComp s)
+    (ε : PrefixError plainRoles s) : Prop :=
+  Interactive.rbrKnowledgeSoundness plainRoles s admissible relIn
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit)) draw ε
 
 /-- `Verifier.rbrKnowledgeSoundness` with a draw and an error that depend only on the
 challenge node. -/
 abbrev Verifier.rbrKnowledgeSoundnessOfNodes {ι σ : Type} {S : Type} {Win : S → Type}
     {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type}
-    {W : S → Transcript plainSig s → Type} (V : Verifier ambient s S T)
+    {W : S → Transcript plainRoles s → Type} (V : Verifier ambient s S T)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (admissible : S → Prop) (relIn : (stmt : S) → Win stmt → Prop)
-    (relOut : (stmt : S) → (tr : Transcript plainSig s) → T tr.path → W
+    (relOut : (stmt : S) → (tr : Transcript plainRoles s) → T tr.path → W
     stmt tr → Prop)
-    (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
-    (ε : ChallengeNode plainSig s → ℝ≥0∞) : Prop :=
+    (draw : QueryImpl (challengeSpec plainRoles s) ProbComp)
+    (ε : ChallengeNode plainRoles s → ℝ≥0∞) : Prop :=
   Verifier.rbrKnowledgeSoundness V impl admissible relIn relOut
-    (PrefixDraw.ofNodes plainSig draw) (PrefixError.ofNodes plainSig ε)
+    (PrefixDraw.ofNodes plainRoles draw) (PrefixError.ofNodes plainRoles ε)
 
 namespace OracleVerifier
 variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
@@ -232,15 +232,15 @@ the input oracle data. The challenge draw reads only the verifier's view of the 
 (`PrefixDraw.ofView`), where each oracle message is a marker. The state function, its maps and
 the error read the full history. -/
 abbrev rbrKnowledgeSoundness {Win : (S × inputs.Data) → Type}
-    {W : (S × inputs.Data) → Transcript oracleSig s → Type}
+    {W : (S × inputs.Data) → Transcript oracleRoles s → Type}
     (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (admissible : S × inputs.Data → Prop) (relIn : (stmt : S × inputs.Data) → Win stmt → Prop)
-    (relOut : (stmt : S × inputs.Data) → (tr : Transcript oracleSig s) →
+    (relOut : (stmt : S × inputs.Data) → (tr : Transcript oracleRoles s) →
       OracleVerifier.Output T outputs tr.path → W stmt tr → Prop)
-    (draw : PrefixDraw viewSig ProbComp s)
-    (ε : PrefixError oracleSig s) : Prop :=
-  Interactive.rbrKnowledgeSoundness oracleSig s admissible relIn
+    (draw : PrefixDraw viewRoles ProbComp s)
+    (ε : PrefixError oracleRoles s) : Prop :=
+  Interactive.rbrKnowledgeSoundness oracleRoles s admissible relIn
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit))
     (PrefixDraw.ofView draw) ε
 
@@ -248,32 +248,32 @@ abbrev rbrKnowledgeSoundness {Win : (S × inputs.Data) → Type}
 challenge node. A node draw reads nothing of the history, so it is also a view draw
 (`rbrKnowledgeSoundnessOfNodes_iff`). -/
 abbrev rbrKnowledgeSoundnessOfNodes {Win : (S × inputs.Data) → Type}
-    {W : (S × inputs.Data) → Transcript oracleSig s → Type}
+    {W : (S × inputs.Data) → Transcript oracleRoles s → Type}
     (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (admissible : S × inputs.Data → Prop) (relIn : (stmt : S × inputs.Data) → Win stmt → Prop)
-    (relOut : (stmt : S × inputs.Data) → (tr : Transcript oracleSig s) →
+    (relOut : (stmt : S × inputs.Data) → (tr : Transcript oracleRoles s) →
       OracleVerifier.Output T outputs tr.path → W stmt tr → Prop)
-    (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    (ε : ChallengeNode oracleSig s → ℝ≥0∞) : Prop :=
-  Interactive.rbrKnowledgeSoundness oracleSig s admissible relIn
+    (draw : QueryImpl (challengeSpec oracleRoles s) ProbComp)
+    (ε : ChallengeNode oracleRoles s → ℝ≥0∞) : Prop :=
+  Interactive.rbrKnowledgeSoundness oracleRoles s admissible relIn
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit))
-    (PrefixDraw.ofNodes oracleSig draw) (PrefixError.ofNodes oracleSig ε)
+    (PrefixDraw.ofNodes oracleRoles draw) (PrefixError.ofNodes oracleRoles ε)
 
 /-- `OracleVerifier.rbrKnowledgeSoundnessOfNodes` is `OracleVerifier.rbrKnowledgeSoundness` with
 the node draw read as a view draw (`PrefixDraw.ofNodesView`). -/
 theorem rbrKnowledgeSoundnessOfNodes_iff {Win : (S × inputs.Data) → Type}
-    {W : (S × inputs.Data) → Transcript oracleSig s → Type}
+    {W : (S × inputs.Data) → Transcript oracleRoles s → Type}
     (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (admissible : S × inputs.Data → Prop) (relIn : (stmt : S × inputs.Data) → Win stmt → Prop)
-    (relOut : (stmt : S × inputs.Data) → (tr : Transcript oracleSig s) →
+    (relOut : (stmt : S × inputs.Data) → (tr : Transcript oracleRoles s) →
       OracleVerifier.Output T outputs tr.path → W stmt tr → Prop)
-    (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    (ε : ChallengeNode oracleSig s → ℝ≥0∞) :
+    (draw : QueryImpl (challengeSpec oracleRoles s) ProbComp)
+    (ε : ChallengeNode oracleRoles s → ℝ≥0∞) :
     rbrKnowledgeSoundnessOfNodes V impl admissible relIn relOut draw ε ↔
       rbrKnowledgeSoundness V impl admissible relIn relOut
-        (PrefixDraw.ofNodesView draw) (PrefixError.ofNodes oracleSig ε) := by
+        (PrefixDraw.ofNodesView draw) (PrefixError.ofNodes oracleRoles ε) := by
   rw [rbrKnowledgeSoundness, PrefixDraw.ofView_ofNodesView]
 
 end OracleVerifier

@@ -38,13 +38,13 @@ variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → 
   {V : Verifier ambient s S T} {world : StatefulOracle unifSpec ambient}
   {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
   {Out WitOut : S → Path s → Type}
-  {ε : ChallengeNode plainSig s → ℝ≥0∞} {Q k : ℕ} {e : ℝ≥0∞}
-  [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)]
-  {counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → Prop} [DecidablePred counts]
+  {ε : ChallengeNode plainRoles s → ℝ≥0∞} {Q k : ℕ} {e : ℝ≥0∞}
+  [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)]
+  {counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainRoles s)) → Prop} [DecidablePred counts]
 
 local notation "Obs" => SROutcome ambient S s Out T
-local notation "bound" => Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainSig s path, ε c
+local notation "bound" => Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles s path, ε c
 
 /-- An event in the state-restoration game has probability at most `Q` times the supremum
 of the node errors plus the supremum of their sums along completion paths. In each supported
@@ -52,7 +52,7 @@ fixed-table run satisfying the event, the completed transcript must contain a ba
 The corresponding node error bounds its bad-answer probability under uniform resampling. -/
 theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient S s Out)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hq : IsQueryBoundP adv counts Q)
-    (event : Obs → Prop) (bad : S × ChallengeNode plainSig s → PlainTable S s → Prop)
+    (event : Obs → Prop) (bad : S × ChallengeNode plainRoles s → PlainTable S s → Prop)
     (hbad : ∀ key table,
       Pr{let u ← $ᵗ keyedChallengeSpec S s key}[bad key (Function.update table key u)] ≤ ε key.2)
     (htrace : ∀ (obs : Obs) (table : PlainTable S s),
@@ -62,7 +62,7 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient S s Out)
       event obs → ∃ entry ∈ obs.view.1.challengeEntries, bad (obs.stmt, entry.1) table) :
     Pr{let obs ← (world.prod (.cached _)).experiment (srGame V adv)}[event obs] ≤ bound := by
   let p : OracleComp (unifSpec + (ambient + keyedChallengeSpec S s)) Obs := srGame V adv
-  let error : S × ChallengeNode plainSig s → ℝ≥0∞ := fun key => ε key.2
+  let error : S × ChallengeNode plainRoles s → ℝ≥0∞ := fun key => ε key.2
   let costModel : CostModel (unifSpec + (ambient + keyedChallengeSpec S s)) ℝ≥0∞ :=
     ⟨srQueryWeight ε⟩
   have hcost : WorstCaseCostBound p costModel bound := srGame_worstCaseCostBound V adv hcounts hq ε
@@ -76,8 +76,8 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient S s Out)
   obtain ⟨entry, hm, hb⟩ := htrace z.1 table (fun a ha => agrees (hits a ha)) accepts he
   exact ⟨_, by rw [hits entry hm]; exact Option.some_ne_none _, hb⟩
 
-omit [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-    [∀ q, SampleableType (challengeSpec plainSig s q)] in
+omit [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+    [∀ q, SampleableType (challengeSpec plainRoles s q)] in
 private theorem validAcceptance_of_verdict {stmt : S} {path : Path s} (view : PlainView s path)
     {t : T path} {P : (p : Path s) → T p → Prop}
     (h : V.validAcceptance world.impl stmt view.1 (· = cast (congrArg T view.2.symm) t))
@@ -91,7 +91,7 @@ the supremum of the node errors plus the supremum of their sums along completion
 The budget `Q` counts every keyed query. The prover may choose its input after querying
 the cache. -/
 theorem Verifier.srSoundness_of_rbrSoundness
-    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig s) ε)
+    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainRoles s) ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srSoundness world counts input output Q bound := by
   obtain ⟨F, bounded⟩ := h
@@ -120,11 +120,12 @@ theorem Verifier.srSoundness_of_rbrSoundness
   rw [← StatefulOracle.experiment_map] at hprob
   exact hprob
 
-omit [DecidableEq (ChallengeNode plainSig s)] [∀ q, SampleableType (challengeSpec plainSig s q)] in
+omit [DecidableEq (ChallengeNode plainRoles s)] [∀ q, SampleableType (challengeSpec plainRoles s
+    q)] in
 /-- If each node error is at most `e` and at most `k` challenge nodes lie on each path,
 the state-restoration tree bound is at most `(Q + k) * e`. -/
 theorem srError_le_uniform (hε : ∀ c, ε c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
+    (hcount : ∀ path, (challengeNodesOn plainRoles s path).card ≤ k) :
     bound ≤ (Q + k : ℕ) * e := by
   rw [Nat.cast_add, add_mul]
   exact add_le_add (mul_le_mul_right (iSup_le hε) _) (by
@@ -133,20 +134,20 @@ theorem srError_le_uniform (hε : ∀ c, ε c ≤ e)
 /-- With node error at most `e` and at most `k` challenges per path, the SR soundness error
 is at most `(Q + k) * e`. -/
 theorem Verifier.srSoundness_of_rbrSoundness_uniform
-    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig s) ε)
+    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainRoles s) ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
+    (hcount : ∀ path, (challengeNodesOn plainRoles s path).card ≤ k) :
     V.srSoundness world counts input output Q ((Q + k : ℕ) * e) :=
   V.srSoundness_mono world counts (srSoundness_of_rbrSoundness h hcounts) le_rfl
     (srError_le_uniform hε hcount)
 
-variable {W : S → Transcript plainSig s → Type}
+variable {W : S → Transcript plainRoles s → Type}
   {readOut : ∀ stmt path t, (output path).Witness t → WitOut stmt path}
-  {relOut : (stmt : S) → (tr : Transcript plainSig s) → T tr.path → W stmt tr → Prop}
+  {relOut : (stmt : S) → (tr : Transcript plainRoles s) → T tr.path → W stmt tr → Prop}
   {statement : (obs : SROutcome ambient S s Out T) → Option (T obs.path)}
   {witness : ∀ stmt path, PlainView s path → ∀ t, Out stmt path → Option ((output path).Witness t)}
 
-local notation "KState" => KnowledgeStateFunction plainSig s S W input.Witness input.admissible
+local notation "KState" => KnowledgeStateFunction plainRoles s S W input.Witness input.admissible
   input.rel (fun stmt tr wit =>
     V.validAcceptance world.impl stmt tr (fun t => relOut stmt tr t wit))
 
@@ -155,14 +156,14 @@ backwards along that transcript. The extractor uses the completed view and the d
 without querying either oracle or reading either log. -/
 def KnowledgeStateFunction.srExtractor {Win : S → Type} {admissible : S → Prop}
     {relIn : ∀ stmt, Win stmt → Prop} {validOutput : ∀ stmt tr, W stmt tr → Prop}
-    (F : KnowledgeStateFunction plainSig s S W Win admissible relIn validOutput)
+    (F : KnowledgeStateFunction plainRoles s S W Win admissible relIn validOutput)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr)) :
     SRExtractor ambient S s Win WitOut where
   extract stmt _ view out _ _ := OptionT.mk (pure ((decode stmt view.1
     (cast (congrArg (WitOut stmt) view.2.symm) out)).map (F.extractAlong stmt view.1)))
 
 private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
-    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainSig s) ε)
+    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
@@ -246,7 +247,7 @@ state-restoration knowledge soundness at every budget `Q`. The error bound is `Q
 supremum of the node errors plus the supremum of their sums along completion paths. The decoder
 must preserve the output relation on supported valid acceptances of admissible inputs. -/
 theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
-    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainSig s) ε)
+    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
@@ -254,7 +255,7 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     V.srKnowledgeSoundnessWith (Out := Out) world counts input output statement witness readOut
       (F.srExtractor decode) Q
-      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainSig s path, ε c) := by
+      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles s path, ε c) := by
   refine srKnowledgeSoundnessWith_of_agreement F bounded decode hrel (F.srExtractor decode)
     (fun obs out => (decode obs.stmt obs.view.1
       (cast (congrArg (WitOut obs.stmt) obs.view.2.symm) out)).map
@@ -269,7 +270,7 @@ with `f` on the statement and prover messages, the deterministic extractor using
 certifies state-restoration knowledge soundness. At each budget `Q`, the error bound is
 `Q` times the supremum of the node errors plus the supremum of their sums along completion paths. -/
 theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
-    (F : KState) (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainSig s) ε)
+    (F : KState) (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
@@ -281,7 +282,7 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     V.srKnowledgeSoundnessWith (Out := Out) world counts input output statement witness readOut
       (.ofDeterministic fun stmt path _ => f stmt path) Q
-      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainSig s path, ε c) := by
+      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles s path, ε c) := by
   refine srKnowledgeSoundnessWith_of_agreement F bounded decode hrel
     (.ofDeterministic fun stmt path _ => f stmt path)
     (fun obs _ => f obs.stmt obs.path) (fun _ _ => rfl) ?_ hcounts
@@ -296,7 +297,7 @@ supported valid acceptances. At budget `Q`, its error bound is `Q` times the sup
 the node errors plus the supremum of their sums along completion paths. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
-      (challengeQueryImpl plainSig s) ε)
+      (challengeQueryImpl plainRoles s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
@@ -312,13 +313,13 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
 error is at most `(Q + k) * e`. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
-      (challengeQueryImpl plainSig s) ε)
+      (challengeQueryImpl plainRoles s) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
       ∃ d, decode stmt tr (readOut stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
+    (hcount : ∀ path, (challengeNodesOn plainRoles s path).card ≤ k) :
     V.srKnowledgeSoundness (Out := Out) world counts input output statement witness readOut
       Q ((Q + k : ℕ) * e) :=
   V.srKnowledgeSoundness_mono world counts

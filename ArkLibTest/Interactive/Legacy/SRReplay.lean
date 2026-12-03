@@ -17,7 +17,7 @@ open scoped ENNReal
 abbrev replaySpec : ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Bool]⟩
 
 /-- The only challenge node in the salted tree. -/
-def replayChallenge : ChallengeNode plainSig (saltedProtocol Unit replaySpec) :=
+def replayChallenge : ChallengeNode plainRoles (saltedProtocol Unit replaySpec) :=
   ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
 
 /-- Return `true` exactly when the prover copies the challenge. -/
@@ -65,10 +65,10 @@ private theorem init_uniform : HasUniformTableLaw init :=
 private abbrev Tree := saltedProtocol Unit replaySpec
 private abbrev NativeSpec := keyedChallengeSpec Unit Tree
 
-private noncomputable instance : DecidableEq (ChallengeNode plainSig Tree) := Classical.decEq _
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles Tree) := Classical.decEq _
 
-private instance (node : ChallengeNode plainSig Tree) :
-    SampleableType (challengeSpec plainSig Tree node) := by
+private instance (node : ChallengeNode plainRoles Tree) :
+    SampleableType (challengeSpec plainRoles Tree node) := by
   have h : node = replayChallenge := by
     have h := (srKeyEquiv Unit Unit replaySpec).injective
       (Subsingleton.elim (srKeyEquiv Unit Unit replaySpec ((), node))

@@ -162,7 +162,7 @@ def roundRelation (i : Fin (n + 1)) :
 
 /-- The outcome of a Sumcheck run with the honest prover's output type. -/
 abbrev HonestOutcome :=
-  Outcome oracleSig (protocol R deg n) (fun _ => HonestOutput R deg n)
+  Outcome oracleRoles (protocol R deg n) (fun _ => HonestOutput R deg n)
     (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)
 
 /-- Judge a Sumcheck run by the verifier verdict and the statement in the prover output. -/
@@ -180,7 +180,7 @@ For every joint oracle, the verifier accepts an honest prover on an input in the
 relation with probability one. The accepted statement equals the prover's output statement
 and lies in the final relation. -/
 theorem perfectCompleteness
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg n))) :
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     Interactive.completeness (roundRelation R deg n D 0)
       ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)

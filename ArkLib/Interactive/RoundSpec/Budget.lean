@@ -29,7 +29,7 @@ variable {n : ℕ}
 
 /-- A protocol endpoint has no challenge node. -/
 theorem noChallengeAtEndpoint (last : Option Type)
-    (c : ChallengeNode plainSig (endpointProtocol last)) : False := by
+    (c : ChallengeNode plainRoles (endpointProtocol last)) : False := by
   cases last with
   | none => exact c.val.elim
   | some X =>
@@ -40,8 +40,8 @@ theorem noChallengeAtEndpoint (last : Option Type)
 /-- A challenge node in a nonempty round specification is equivalent to the first prover
 message paired with either `Unit` for the first challenge or a challenge node in the tail. -/
 def challengeNodeStep (rounds : RoundSpec (n + 1)) :
-    ChallengeNode plainSig rounds.protocol ≃
-      rounds.Message 0 × (Unit ⊕ ChallengeNode plainSig rounds.tail.protocol) where
+    ChallengeNode plainRoles rounds.protocol ≃
+      rounds.Message 0 × (Unit ⊕ ChallengeNode plainRoles rounds.tail.protocol) where
   toFun
     | ⟨.inl _, h⟩ => nomatch h
     | ⟨.inr ⟨m, .inl _⟩, _⟩ => (m, .inl ())
@@ -59,17 +59,17 @@ def challengeNodeStep (rounds : RoundSpec (n + 1)) :
 /-- Challenge-node equality compares the prover messages through the node and its round index.
 The final prover message comes after every challenge node. -/
 instance decidableEq_challengeNode : {n : ℕ} → (rounds : RoundSpec n) →
-    [∀ i, DecidableEq (rounds.Message i)] → DecidableEq (ChallengeNode plainSig rounds.protocol)
+    [∀ i, DecidableEq (rounds.Message i)] → DecidableEq (ChallengeNode plainRoles rounds.protocol)
   | 0, rounds, _ => fun c => (noChallengeAtEndpoint rounds.finalMessage c).elim
   | _ + 1, rounds, eq =>
     letI : DecidableEq (rounds.Message 0) := eq 0
-    letI : DecidableEq (ChallengeNode plainSig rounds.tail.protocol) :=
+    letI : DecidableEq (ChallengeNode plainRoles rounds.tail.protocol) :=
       @decidableEq_challengeNode _ rounds.tail (fun i => eq i.succ)
     (challengeNodeStep rounds).injective.decidableEq
 
 /-- The round of a challenge node, counted from zero. -/
 def nodeRound : {n : ℕ} → (rounds : RoundSpec n) →
-    ChallengeNode plainSig rounds.protocol → Fin n
+    ChallengeNode plainRoles rounds.protocol → Fin n
   | 0, rounds, c => (noChallengeAtEndpoint rounds.finalMessage c).elim
   | _ + 1, _, ⟨.inl _, h⟩ => nomatch h
   | _ + 1, _, ⟨.inr ⟨_, .inl _⟩, _⟩ => 0
@@ -78,8 +78,8 @@ def nodeRound : {n : ℕ} → (rounds : RoundSpec n) →
 
 /-- The response type at a challenge node is the challenge type of its round. -/
 theorem challengeSpec_eq : {n : ℕ} → (rounds : RoundSpec n) →
-    (c : ChallengeNode plainSig rounds.protocol) →
-    challengeSpec plainSig rounds.protocol c = rounds.Challenge (rounds.nodeRound c)
+    (c : ChallengeNode plainRoles rounds.protocol) →
+    challengeSpec plainRoles rounds.protocol c = rounds.Challenge (rounds.nodeRound c)
   | 0, rounds, c => (noChallengeAtEndpoint rounds.finalMessage c).elim
   | _ + 1, _, ⟨.inl _, h⟩ => nomatch h
   | _ + 1, _, ⟨.inr ⟨_, .inl _⟩, _⟩ => rfl
@@ -89,8 +89,8 @@ theorem challengeSpec_eq : {n : ℕ} → (rounds : RoundSpec n) →
 /-- Each challenge node uses the sampler of its round's challenge type. -/
 instance sampleableChallenge (rounds : RoundSpec n)
     [sample : ∀ i, SampleableType (rounds.Challenge i)]
-    (c : ChallengeNode plainSig rounds.protocol) :
-    SampleableType (challengeSpec plainSig rounds.protocol c) :=
+    (c : ChallengeNode plainRoles rounds.protocol) :
+    SampleableType (challengeSpec plainRoles rounds.protocol c) :=
   rounds.challengeSpec_eq c ▸ sample (rounds.nodeRound c)
 
 /-- One nonnegative extended real error bound for each round, in protocol order. -/
@@ -98,32 +98,32 @@ abbrev RoundErrors (_rounds : RoundSpec n) := Fin n → ℝ≥0∞
 
 /-- The error of a challenge node is the error of its round. -/
 def roundEps (rounds : RoundSpec n) (errors : rounds.RoundErrors) :
-    ChallengeNode plainSig rounds.protocol → ℝ≥0∞ :=
+    ChallengeNode plainRoles rounds.protocol → ℝ≥0∞ :=
   errors ∘ rounds.nodeRound
 
 /-- The error of each challenge node is at most the supremum of the round errors. -/
 theorem roundEps_le_max (rounds : RoundSpec n) (errors : rounds.RoundErrors)
-    (c : ChallengeNode plainSig rounds.protocol) :
+    (c : ChallengeNode plainRoles rounds.protocol) :
     rounds.roundEps errors c ≤ ⨆ i, errors i :=
   le_iSup errors (rounds.nodeRound c)
 
 /-- The error assigned to a state-restoration key depends only on the round of its challenge
 node. -/
 def keyError {S : Type} (rounds : RoundSpec n) (errors : rounds.RoundErrors)
-    (key : S × ChallengeNode plainSig rounds.protocol) : ℝ≥0∞ :=
+    (key : S × ChallengeNode plainRoles rounds.protocol) : ℝ≥0∞ :=
   rounds.roundEps errors key.2
 
 /-- The error assigned to each state-restoration key is at most the supremum of the round
 errors. -/
 theorem keyError_le_max {S : Type} (rounds : RoundSpec n) (errors : rounds.RoundErrors)
-    (key : S × ChallengeNode plainSig rounds.protocol) :
+    (key : S × ChallengeNode plainRoles rounds.protocol) :
     rounds.keyError errors key ≤ ⨆ i, errors i :=
   rounds.roundEps_le_max errors key.2
 
 /-- The sum of the node errors on a shape path is the sum of the round errors. -/
 theorem sum_challengeNodesOn (rounds : RoundSpec n) (errors : rounds.RoundErrors)
     (path : Path rounds.protocol) :
-    ∑ c ∈ challengeNodesOn plainSig rounds.protocol path, rounds.roundEps errors c =
+    ∑ c ∈ challengeNodesOn plainRoles rounds.protocol path, rounds.roundEps errors c =
       ∑ i, errors i := by
   induction n with
   | zero =>
@@ -133,19 +133,19 @@ theorem sum_challengeNodesOn (rounds : RoundSpec n) (errors : rounds.RoundErrors
     rcases path with ⟨m, ⟨⟨⟩, path⟩⟩
     let first := Protocol.challenge (rounds.Challenge 0) rounds.tail.protocol
     calc
-      _ = ∑ c ∈ challengeNodesOn plainSig first ⟨(), path⟩,
+      _ = ∑ c ∈ challengeNodesOn plainRoles first ⟨(), path⟩,
           rounds.roundEps errors ⟨.inr ⟨m, c.val⟩, c.property⟩ :=
-        sum_challengeNodesOn_sender (l := plainSig) (a := .message (rounds.Message 0))
+        sum_challengeNodesOn_sender (l := plainRoles) (a := .message (rounds.Message 0))
           (next := fun _ => first) rfl _ m ⟨(), path⟩
-      _ = errors 0 + ∑ c ∈ challengeNodesOn plainSig rounds.tail.protocol path,
+      _ = errors 0 + ∑ c ∈ challengeNodesOn plainRoles rounds.tail.protocol path,
           rounds.tail.roundEps (fun i => errors i.succ) c :=
-        sum_challengeNodesOn_receiver (l := plainSig) (a := .challenge (rounds.Challenge 0))
+        sum_challengeNodesOn_receiver (l := plainRoles) (a := .challenge (rounds.Challenge 0))
           (next := fun _ => rounds.tail.protocol) rfl _ () path
       _ = _ := by rw [ih, Fin.sum_univ_succ]
 
 /-- Every shape path meets exactly as many challenge nodes as there are rounds. -/
 theorem card_challengeNodesOn (rounds : RoundSpec n) (path : Path rounds.protocol) :
-    (challengeNodesOn plainSig rounds.protocol path).card = n := by
+    (challengeNodesOn plainRoles rounds.protocol path).card = n := by
   have h := rounds.sum_challengeNodesOn (fun _ => 1) path
   simp only [roundEps, Function.comp_apply, Finset.sum_const, nsmul_eq_mul, mul_one,
     Finset.card_fin] at h
@@ -156,7 +156,7 @@ of the round errors plus their sum. The query term uses the supremum over challe
 the completion term uses the supremum of the node-error sums over shape paths. -/
 theorem srError_le_rounds (rounds : RoundSpec n) (errors : rounds.RoundErrors) (Q : ℕ) :
     Q * (⨆ c, rounds.roundEps errors c) +
-        (⨆ path, ∑ c ∈ challengeNodesOn plainSig rounds.protocol path, rounds.roundEps errors c) ≤
+        (⨆ path, ∑ c ∈ challengeNodesOn plainRoles rounds.protocol path, rounds.roundEps errors c) ≤
       Q * (⨆ i, errors i) + ∑ i, errors i :=
   add_le_add (mul_le_mul_right (iSup_le (rounds.roundEps_le_max errors)) _)
     (iSup_le fun path => (rounds.sum_challengeNodesOn errors path).le)

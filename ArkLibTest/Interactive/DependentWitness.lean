@@ -57,7 +57,7 @@ def halfReduction : Reduction emptySpec zero ℕ halfInput.Witness (fun _ => ℕ
 
 /-- Keep the tag beside the number. The witness projection is the identity on
 `Fin (x.1 + 1)`, which is the inner witness type at the projected statement `x.1`. -/
-def tagLens : ContextLens plainSig zero (ℕ × Bool) ℕ taggedInput.Witness halfInput.Witness
+def tagLens : ContextLens plainRoles zero (ℕ × Bool) ℕ taggedInput.Witness halfInput.Witness
     (fun _ => ℕ × Bool) (fun _ => ℕ) (fun _ => ℕ × Bool) (fun _ => ℕ) where
   stmt := { proj := Prod.fst, lift x _ t := (t, x.2) }
   wit := { proj _ i := i, lift x _ _ o := (o, x.2) }
@@ -70,16 +70,16 @@ def init : ProbComp Unit := pure ()
 
 def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 
-def challenges : QueryImpl (challengeSpec plainSig zero) ProbComp := ⟨fun c => c.val.elim⟩
+def challenges : QueryImpl (challengeSpec plainRoles zero) ProbComp := ⟨fun c => c.val.elim⟩
 
 /-- The empty ambient and challenge interfaces of the zero-round protocol. -/
-def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainSig zero) :=
+def zeroOracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero) :=
   (StatefulOracle.mk _ init impl).prod (.ofStateless challenges)
 
 theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n) :
     halfReduction.runOutcome n i =
       (pure ⟨⟨⟩, n, some n⟩ :
-        OracleComp (unifSpec + (emptySpec + challengeSpec plainSig zero)) _) := by
+        OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   have heven : n % 2 = 0 := by omega
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
     TwoParty.Lens.run, Prover.simulate,
@@ -94,7 +94,7 @@ theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n)
 theorem halfReduction_completeness :
     halfReduction.completeness zeroOracle halfInput (anyOutput.const (Path zero))
       (fun _ o => some o) (fun _ _ _ => some ()) (fun _ i => i) 0 := by
-  let : MeasurableSpace (Outcome plainSig zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 2 * i.val = n) => ?_⟩
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (halfReduction.runOutcome n i)] _
   rw [halfReduction_runOutcome n i h]

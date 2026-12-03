@@ -58,7 +58,7 @@ run, and outputs a statement and output oracles indexed by the shape path.
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
     (StmtIn : Type) (inputs : OracleBundle) (WitIn : StmtIn × inputs.Data → Type)
     (StmtOut : Path s → Type) (outputs : Path s → OracleBundle)
-    (Out : Transcript oracleSig s → Type) where
+    (Out : Transcript oracleRoles s → Type) where
   /-- The honest prover reads the input oracle data and has private coins. -/
   prover : (stmt : StmtIn) → (data : inputs.Data) → WitIn (stmt, data) →
     OracleProver (unifSpec + ambient) s Out
@@ -78,11 +78,11 @@ data and the witness. The result keeps a rejection as `none`. This is the oracle
 def OracleReduction.runOutcome {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {StmtIn : Type} {inputs : OracleBundle} {WitIn : StmtIn × inputs.Data → Type}
     {StmtOut : Path s → Type} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
+    {Out : Transcript oracleRoles s → Type}
     (R : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out)
     (stmt : StmtIn) (data : inputs.Data) (wit : WitIn (stmt, data)) :
-    OracleComp (unifSpec + (ambient + challengeSpec oracleSig s))
-      (Outcome oracleSig s Out (OracleVerifier.Output StmtOut outputs)) :=
+    OracleComp (unifSpec + (ambient + challengeSpec oracleRoles s))
+      (Outcome oracleRoles s Out (OracleVerifier.Output StmtOut outputs)) :=
   R.verifier.runWithCoins stmt data (R.prover stmt data wit)
 
 /-- `OracleReduction.runOutcome` with rejection as failure of `OptionT`: an accepted run returns
@@ -91,11 +91,11 @@ the oracle form of `Reduction.run`. -/
 def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
     {StmtIn : Type} {inputs : OracleBundle} {WitIn : StmtIn × inputs.Data → Type}
     {StmtOut : Path s → Type} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
+    {Out : Transcript oracleRoles s → Type}
     (R : OracleReduction ambient s StmtIn inputs WitIn StmtOut outputs Out)
     (stmt : StmtIn) (data : inputs.Data) (wit : WitIn (stmt, data)) :
-    OptionT (OracleComp (unifSpec + (ambient + challengeSpec oracleSig s)))
-      ((tr : Transcript oracleSig s) × Out tr × OracleVerifier.Output StmtOut outputs tr.path) :=
+    OptionT (OracleComp (unifSpec + (ambient + challengeSpec oracleRoles s)))
+      ((tr : Transcript oracleRoles s) × Out tr × OracleVerifier.Output StmtOut outputs tr.path) :=
   OptionT.mk do
     let ⟨tr, out, verdict⟩ ← R.runOutcome stmt data wit
     pure (verdict.map fun t => ⟨tr, out, t⟩)

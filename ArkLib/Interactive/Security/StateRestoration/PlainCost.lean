@@ -22,17 +22,17 @@ variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → 
   {Out : S → Path s → Type}
 
 /-- Charge each keyed query by its node error. The prover's coins and the world are free. -/
-def srQueryWeight (ε : ChallengeNode plainSig s → ℝ≥0∞) :
-    ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → ℝ≥0∞ :=
+def srQueryWeight (ε : ChallengeNode plainRoles s → ℝ≥0∞) :
+    ℕ ⊕ (ι ⊕ (S × ChallengeNode plainRoles s)) → ℝ≥0∞ :=
   Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0) (fun key => ε key.2))
 
 private theorem completeWith_cost {κ : Type} {spec : OracleSpec κ}
     (cost : CostModel spec ℝ≥0∞) (s : Protocol) (path : Path s)
-    (draw : (c : ChallengeNode plainSig s) → OracleComp spec (challengeSpec plainSig s c))
-    (ε : ChallengeNode plainSig s → ℝ≥0∞)
+    (draw : (c : ChallengeNode plainRoles s) → OracleComp spec (challengeSpec plainRoles s c))
+    (ε : ChallengeNode plainRoles s → ℝ≥0∞)
     (hdraw : ∀ c, WorstCaseCostBound (draw c) cost (ε c)) :
     WorstCaseCostBound (completeWith s path draw) cost
-      (∑ c ∈ challengeNodesOn plainSig s path, ε c) := by
+      (∑ c ∈ challengeNodesOn plainRoles s path, ε c) := by
   induction s using FreeM.rec with
   | pure _ =>
     cases path
@@ -52,9 +52,9 @@ private theorem completeWith_cost {κ : Type} {spec : OracleSpec κ}
       exact ih () path _ _ (fun c => hdraw ⟨.inr ⟨(), c.val⟩, c.property⟩)
 
 private theorem complete_cost
-    (stmt : S) (path : Path s) (ε : ChallengeNode plainSig s → ℝ≥0∞) :
+    (stmt : S) (path : Path s) (ε : ChallengeNode plainRoles s → ℝ≥0∞) :
     WorstCaseCostBound (complete stmt path) ⟨fun key => ε key.2⟩
-      (∑ c ∈ challengeNodesOn plainSig s path, ε c) :=
+      (∑ c ∈ challengeNodesOn plainRoles s path, ε c) :=
   completeWith_cost _ s path _ ε fun c =>
     worstCaseCostBound_query (spec := keyedChallengeSpec S s) (stmt, c) _
 
@@ -62,11 +62,11 @@ private theorem complete_cost
 supremum of the node errors plus the supremum of their sums along completion paths.
 Coin and world queries carry zero charge. -/
 theorem srGame_worstCaseCostBound (V : Verifier ambient s S T) (adv : SRProver ambient S s Out)
-    {counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → Prop} [DecidablePred counts]
+    {counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainRoles s)) → Prop} [DecidablePred counts]
     (hcounts : ∀ key, counts (.inr (.inr key))) {Q : ℕ} (hadv : IsQueryBoundP adv counts Q)
-    (ε : ChallengeNode plainSig s → ℝ≥0∞) :
+    (ε : ChallengeNode plainRoles s → ℝ≥0∞) :
     WorstCaseCostBound (srGame V adv) ⟨srQueryWeight ε⟩
-      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainSig s path, ε c) := by
+      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles s path, ε c) := by
   unfold srGame
   have hweight : ∀ q, srQueryWeight ε q ≤ if counts q then ⨆ c, ε c else 0 := by
     rintro (q | q | key)
@@ -81,7 +81,7 @@ theorem srGame_worstCaseCostBound (V : Verifier ambient s S T) (adv : SRProver a
         (.inr (.inr key)) _
   refine (hcomplete.bind (B := 0) fun view => ?_).mono (by
     rw [add_zero]
-    exact le_iSup (fun path => ∑ c ∈ challengeNodesOn plainSig s path, ε c) path)
+    exact le_iSup (fun path => ∑ c ∈ challengeNodesOn plainRoles s path, ε c) path)
   rw [← map_eq_pure_bind, worstCaseCostBound_map_iff]
   have hzero : ∀ {α : Type} (program : OracleComp ambient α),
       WorstCaseCostBound program ⟨fun _ => (0 : ℝ≥0∞)⟩ 0 := by

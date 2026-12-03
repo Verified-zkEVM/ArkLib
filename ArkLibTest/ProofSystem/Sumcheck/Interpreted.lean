@@ -25,9 +25,9 @@ def checks : RoundChecks ℕ (fun _ => ℕ) := fun _ target r => OptionT.mk do
 
 /-- A concrete interaction-layer prover with an explicit pure challenge-response move and
 private output. -/
-def prover : Focal oracleSig Id (Interpreted.protocol ℕ (ℕ × ℕ) evaluate 1) (fun _ => ℕ) :=
+def prover : Focal oracleRoles Id (Interpreted.protocol ℕ (ℕ × ℕ) evaluate 1) (fun _ => ℕ) :=
   show Id ((_msg : ℕ × ℕ) × Id (ℕ →
-    Focal oracleSig Id (Interpreted.protocol ℕ (ℕ × ℕ) evaluate 0) (fun _ => ℕ))) from
+    Focal oracleRoles Id (Interpreted.protocol ℕ (ℕ × ℕ) evaluate 0) (fun _ => ℕ))) from
     pure ⟨(3, 1), pure fun r => pure (r + 50)⟩
 
 /-- The actual deterministic interaction-layer run uses challenge `2` and retains original

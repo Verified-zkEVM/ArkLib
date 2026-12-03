@@ -41,7 +41,7 @@ def tree : OracleProtocol :=
       .liftBind (.oracle (Nat × Nat) interface) fun _ => .pure ⟨⟩
 
 /-- A run whose messages carry a private second coordinate. -/
-def path (hidden : Nat) : Transcript oracleSig tree :=
+def path (hidden : Nat) : Transcript oracleRoles tree :=
   ⟨true, (11, hidden), (19, hidden + 1), ⟨⟩⟩
 
 /-- The decision bundle on the path of `path`. -/
@@ -86,7 +86,7 @@ example : IsEmpty (OracleMessage impossible ⟨⟨⟩, ⟨⟩⟩ (.inl ⟨⟩)) 
   change IsEmpty Empty
   infer_instance
 
-example : IsEmpty (Transcript oracleSig impossible) :=
+example : IsEmpty (Transcript oracleRoles impossible) :=
   ⟨fun tr => tr.1.elim⟩
 
 /-! ## Dependent append with distinguishable oracles
@@ -110,19 +110,19 @@ def secondTree : Path firstTree → OracleProtocol
 abbrev combined := firstTree.append secondTree
 
 /-- The prefix run. -/
-def firstPath (branch : Bool) (hidden : Nat) : Transcript oracleSig firstTree :=
+def firstPath (branch : Bool) (hidden : Nat) : Transcript oracleRoles firstTree :=
   ⟨branch, (11, hidden), ⟨⟩⟩
 
 /-- The suffix run selected by the prefix message. -/
 def secondPath (branch : Bool) (hidden : Nat) :
-    Transcript oracleSig
+    Transcript oracleRoles
       (secondTree (Transcript.path (firstPath branch hidden))) :=
   match branch with
   | true => ⟨(19, hidden + 1), ⟨⟩⟩
   | false => ⟨(), (23, hidden + 1), (29, hidden + 2), ⟨⟩⟩
 
 /-- The appended run. -/
-def combinedPath (branch : Bool) (hidden : Nat) : Transcript oracleSig combined :=
+def combinedPath (branch : Bool) (hidden : Nat) : Transcript oracleRoles combined :=
   Transcript.append firstTree secondTree (firstPath branch hidden)
     (secondPath branch hidden)
 
@@ -248,9 +248,9 @@ example (branch : Bool) (hidden₁ hidden₂ : Nat) :
   · rcases q with _ | _ | _ | _ | i <;> rfl
   · rcases q with _ | _ | _ | i <;> rfl
 
-/-! ## Receiver-selected shapes in the general two-party signature
+/-! ## Receiver-selected shapes in the general two-party role assignment
 
-The general signature permits a receiver move to select a suffix shape. Ownership comes from
+The general role assignment permits a receiver move to select a suffix shape. Ownership comes from
 positions, without converting a separate role decoration. -/
 
 /-- A receiver bit followed by one sender pair. -/

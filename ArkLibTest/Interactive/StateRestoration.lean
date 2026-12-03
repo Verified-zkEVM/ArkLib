@@ -16,7 +16,7 @@ open PFunctor FreeM OracleSpec OracleComp
 private def twoChallenges : Protocol :=
   .challenge Bool (.challenge Bool .done)
 
-private def first : ChallengeNode plainSig twoChallenges := ⟨.inl ⟨⟩, rfl⟩
+private def first : ChallengeNode plainRoles twoChallenges := ⟨.inl ⟨⟩, rfl⟩
 
 private abbrev Full := unifSpec + (emptySpec + keyedChallengeSpec Bool twoChallenges)
 
@@ -74,7 +74,7 @@ run_cmd do
 /-- A Boolean prover message selects a branch with two Boolean challenges. -/
 private def branching : Protocol := .message Bool fun _ => twoChallenges
 
-private def firstAfter (msg : Bool) : ChallengeNode plainSig branching :=
+private def firstAfter (msg : Bool) : ChallengeNode plainRoles branching :=
   ⟨.inr ⟨msg, first.val⟩, rfl⟩
 
 private abbrev BranchSpec := unifSpec + (emptySpec + keyedChallengeSpec Unit branching)
@@ -88,14 +88,14 @@ private def choosePath : SRProver emptySpec Unit branching (fun _ _ => Bool) := 
 example : IsQueryBoundP choosePath (fun q => q.isRight) 2 := by
   simp [choosePath]
 
-private instance : DecidableEq (ChallengeNode plainSig branching) := by
+private instance : DecidableEq (ChallengeNode plainRoles branching) := by
   have : DecidableEq (Node branching) :=
     inferInstanceAs (DecidableEq
       (PUnit ⊕ ((msg : Bool) × (PUnit ⊕ ((_ : Unit) × (PUnit ⊕ ((_ : Unit) × PEmpty)))))))
   infer_instance
 
-private instance (q : ChallengeNode plainSig branching) :
-    SampleableType (challengeSpec plainSig branching q) := by
+private instance (q : ChallengeNode plainRoles branching) :
+    SampleableType (challengeSpec plainRoles branching q) := by
   obtain ⟨node, h⟩ := q
   rcases node with ⟨⟩ | ⟨message, node⟩
   · contradiction

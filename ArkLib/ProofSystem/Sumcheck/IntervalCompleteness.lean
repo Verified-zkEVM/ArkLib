@@ -36,7 +36,7 @@ noncomputable def intervalNext (k : ℕ) (st : IntervalClaim R n stop (k + 1)) (
 /-- The honest interval prover sends its projected polynomial at every round. -/
 noncomputable def intervalProver {m : Type → Type} [Monad m] (k : ℕ)
     (st : IntervalClaim R n stop k) :
-    Focal oracleSig m (protocol R deg k) (fun _ => RoundStatement R n stop) :=
+    Focal oracleRoles m (protocol R deg k) (fun _ => RoundStatement R n stop) :=
   foldRounds (intervalMessage D p) (fun k st _ => intervalNext D p k st) IntervalClaim.finish k st
 
 /-- Every honest round accepts and preserves the indexed remaining-sum claim. -/
@@ -96,12 +96,12 @@ theorem intervalVerifier_honest_run {ι : Type} (ambient : OracleSpec ι)
       (fun chals => (⟨foldTranscript (intervalMessage D p) (intervalNext D p) count st chals,
         (foldState (intervalNext D p) count st chals).finish,
         some ((foldState (intervalNext D p) count st chals).finish, fun _ => p)⟩ :
-          Outcome oracleSig (protocol R deg count) (fun _ => RoundStatement R n
+          Outcome oracleRoles (protocol R deg count) (fun _ => RoundStatement R n
             ⟨count + start, by omega⟩)
             (fun _ => RoundStatement R n ⟨count + start, by omega⟩ ×
               (∀ i, PolynomialData R n deg i)))) <$>
         drawChallenges count (fun c => liftM
-          ((ambient + challengeSpec oracleSig (protocol R deg count)).query (.inr c))) := by
+          ((ambient + challengeSpec oracleRoles (protocol R deg count)).query (.inr c))) := by
   dsimp only
   rw [intervalVerifier_run, Interpreted.verifier_run]
   unfold intervalProver
@@ -111,7 +111,7 @@ theorem intervalVerifier_honest_run {ι : Type} (ambient : OracleSpec ι)
   refine bind_congr fun chals => ?_
   dsimp only
   change pure (⟨_, _, (intervalVerdict D count _ _).map (fun t => (t, fun _ => p))⟩ :
-    Outcome oracleSig (protocol R deg count) (fun _ => RoundStatement R n
+    Outcome oracleRoles (protocol R deg count) (fun _ => RoundStatement R n
       ⟨count + start, by omega⟩) (fun _ => RoundStatement R n ⟨count + start, by omega⟩ ×
         (∀ i, PolynomialData R n deg i))) = _
   rw [(intervalVerdict_honest D p count _ h chals).1]
@@ -121,7 +121,7 @@ theorem intervalVerifier_honest_run {ι : Type} (ambient : OracleSpec ι)
 keep the reached statement in shared state and choose challenges from that entire history. -/
 theorem intervalVerifier_supportCompleteness {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     ∀ result ∈ support (oracle.experiment
@@ -136,7 +136,7 @@ theorem intervalVerifier_supportCompleteness {ι : Type} (ambient : OracleSpec �
 /-- The actual honest interval run accepts a true endpoint claim with probability one. -/
 theorem intervalVerifier_perfectCompleteness {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     Pr{let result ← (oracle.experiment
@@ -149,7 +149,7 @@ theorem intervalVerifier_perfectCompleteness {ι : Type} (ambient : OracleSpec �
 /-- At a suffix endpoint the accepted relation is evaluation at the full challenge prefix. -/
 theorem intervalVerifier_evaluation {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (finish : start + count = n)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     ∀ result ∈ support (oracle.experiment
@@ -167,7 +167,7 @@ theorem intervalVerifier_evaluation {ι : Type} (ambient : OracleSpec ι)
 /-- The measure of valid acceptance is one for every bounded honest interval. -/
 theorem intervalVerifier_measureCompleteness {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation D _ stmt p) :
     𝒟[(fun result => ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p) <$>
@@ -181,7 +181,7 @@ theorem intervalVerifier_measureCompleteness {ι : Type} (ambient : OracleSpec �
 theorem intervalVerifier_perfectCompleteness_list (domain : List R)
     {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation domain.get _ stmt p) :
     Pr{let result ← (oracle.experiment
@@ -194,7 +194,7 @@ theorem intervalVerifier_perfectCompleteness_list (domain : List R)
 theorem intervalVerifier_perfectCompleteness_injective (embedding : Fin d ↪ R)
     {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg count)))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg count)))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (h : indexedRelation (⇑embedding) _ stmt p) :
     Pr{let result ← (oracle.experiment

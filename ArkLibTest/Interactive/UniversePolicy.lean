@@ -50,8 +50,8 @@ def checkMonomorphic (names : List Lean.Name) : Lean.Elab.Command.CommandElabM U
 
 run_cmd checkMonomorphic [``Interactive.Protocol, ``Interactive.OracleProtocol,
     ``Interactive.PlainPos, ``Interactive.PlainPoly, ``Interactive.OraclePos,
-    ``Interactive.OraclePoly, ``Interactive.plainSig, ``Interactive.oracleSig,
-    ``Interactive.viewSig, ``Interactive.eraseOracle, ``Interactive.rolePoly0,
+    ``Interactive.OraclePoly, ``Interactive.plainRoles, ``Interactive.oracleRoles,
+    ``Interactive.viewRoles, ``Interactive.eraseOracle, ``Interactive.rolePoly0,
     ``OracleInterface, ``emptySpec0,
     ``Interactive.OracleBundle,
     ``Interactive.Oracle.PromiseRelation, ``Interactive.Oracle.Relation,
@@ -70,20 +70,20 @@ def twoMoves : Protocol :=
   .liftBind (.message Nat) fun _ => .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- Its transcripts are data in `Type`. -/
-example : Type := Transcript plainSig twoMoves
+example : Type := Transcript plainRoles twoMoves
 
 /-- The protocol types are the free monads over the position polynomials, at `Type 1`. -/
 example : (Protocol : Type 1) = FreeM PlainPoly Unit := rfl
 
 example : (OracleProtocol : Type 1) = FreeM OraclePoly Unit := rfl
 
-/-- The signatures land in the role polynomial at `Type`. -/
-example : (plainSig : PFunctor.Lens PlainPoly rolePoly0) = plainSig := rfl
+/-- The role assignments land in the role polynomial at `Type`. -/
+example : (plainRoles : PFunctor.Lens PlainPoly rolePoly0) = plainRoles := rfl
 
-/-- The owner of each plain position is fixed by the signature. -/
-example (X : Type) : owner plainSig (.message X) = .sender := rfl
+/-- The owner of each plain position is fixed by the role assignment. -/
+example (X : Type) : owner plainRoles (.message X) = .sender := rfl
 
-example (C : Type) : owner plainSig (.challenge C) = .receiver := rfl
+example (C : Type) : owner plainRoles (.challenge C) = .receiver := rfl
 
 /-- A hypothesis and a goal that name the same round-by-round knowledge soundness statement
 elaborate at the same universes. The hypothesis therefore closes the goal. -/
@@ -209,7 +209,7 @@ example {P : PFunctor.{1, 0}} (l : PFunctor.Lens P rolePoly0)
 /-- Soundness of a plain run interpreted in a monad `Type → Type 1` with no annotation. -/
 example {m : Type → Type 1} [Monad m] [EvalDistSemantics m] {ι S : Type}
     {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type} (V : Verifier ambient s S T)
-    (run : {α : Type} → OracleComp (ambient + challengeSpec plainSig s) α → m α)
+    (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles s) α → m α)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing run input output ε
 
@@ -264,13 +264,13 @@ def runnable : OracleVerifier smallAmbient oracleDone Unit (fun _ => Nat) bigInp
     (OracleMap.fst _ _)
 
 /-- The ambient oracle answers `true`; the protocol has no challenges. -/
-def handler : QueryImpl (smallAmbient + challengeSpec oracleSig oracleDone) Id where
+def handler : QueryImpl (smallAmbient + challengeSpec oracleRoles oracleDone) Id where
   toFun
   | .inl _ => true
   | .inr c => c.val.elim
 
 /-- The prover of the protocol with no rounds. -/
-def idle : Prover oracleSig smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
+def idle : Prover oracleRoles smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
 
 /-- The run on input data that is `3` at every index. -/
 def observation := simulateQ handler (runnable.run () (fun _ => 3) idle)

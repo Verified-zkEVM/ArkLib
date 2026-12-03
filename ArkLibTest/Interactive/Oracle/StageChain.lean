@@ -43,7 +43,7 @@ namespace Interactive.StageChainTests
 
 
 /-- The second stage has only message nodes. -/
-theorem branchProtocol_noChallenge : ChallengeNode oracleSig branchProtocol → False := by
+theorem branchProtocol_noChallenge : ChallengeNode oracleRoles branchProtocol → False := by
   rintro ⟨n, h⟩
   rcases n with _ | ⟨b, n⟩
   · exact nomatch h
@@ -55,8 +55,8 @@ def responseProtocol : OracleProtocol :=
   .liftBind (.challenge Nat) (fun _ => .liftBind (.message Nat) (fun _ => .pure ⟨⟩))
 
 /-- The challenge draw records 5 and answers 9. -/
-def responseDraw : (c : ChallengeNode oracleSig responseProtocol) →
-    OracleComp ambient (challengeSpec oracleSig responseProtocol c)
+def responseDraw : (c : ChallengeNode oracleRoles responseProtocol) →
+    OracleComp ambient (challengeSpec oracleRoles responseProtocol c)
   | ⟨.inl _, _⟩ => do
     liftM (ambient.query 5)
     pure (9 : Nat)
@@ -92,13 +92,13 @@ def responseVerifier : OracleVerifier ambient responseProtocol Nat (fun _ => Boo
 /-- The prover records 4, answers the challenge with its successor, and adds the challenge to its
 private memory. -/
 def responseProver (memory : Nat × Nat) :
-    Prover oracleSig ambient responseProtocol (fun _ => Nat × Nat × Nat) := do
+    Prover oracleRoles ambient responseProtocol (fun _ => Nat × Nat × Nat) := do
   liftM (ambient.query 4)
   pure fun (challenge : Nat) => pure ⟨challenge + 1, pure (memory.1, memory.2, challenge)⟩
 
 /-- A prover of `s` followed by the empty chain's protocol, which returns the prover's output. -/
-def close {s : OracleProtocol} {Out : Type} (prover : Prover oracleSig ambient s (fun _ => Out)) :
-    Prover oracleSig ambient (s.append fun _ => (.pure ⟨⟩ : OracleProtocol)) (fun _ => Out) :=
+def close {s : OracleProtocol} {Out : Type} (prover : Prover oracleRoles ambient s (fun _ => Out)) :
+    Prover oracleRoles ambient (s.append fun _ => (.pure ⟨⟩ : OracleProtocol)) (fun _ => Out) :=
   Prover.append prover fun _ out => pure (pure out)
 
 /-! ## Three heterogeneous stages -/
@@ -149,7 +149,7 @@ example (accept : Bool) :
 /-- The honest prover. The first prover records 0 and passes on `hidden + 1` with the parity of
 the input. The seam records 2 and starts the second prover on the chosen branch. The third prover
 records 4 and answers the challenge. -/
-def prover (answer hidden : Nat) : Prover oracleSig ambient threeProtocol
+def prover (answer hidden : Nat) : Prover oracleRoles ambient threeProtocol
     (fun _ => Nat × Nat × Nat) :=
   Prover.append (firstProver (answer % 2 == 0) hidden) fun _ mid => do
     liftM (ambient.query 2)
@@ -233,7 +233,7 @@ abbrev twoProtocol : OracleProtocol :=
 
 /-- The prover of the two stages with an explicit branch choice. -/
 def twoProverWith (choice : Bool) (hidden : Nat) :
-    Prover oracleSig ambient twoProtocol (fun _ => Nat × Nat) :=
+    Prover oracleRoles ambient twoProtocol (fun _ => Nat × Nat) :=
   Prover.append (firstProver choice hidden) fun _ mid => do
     liftM (ambient.query 2)
     pure (close (secondProver mid.2 mid.1))
@@ -372,7 +372,7 @@ def replyVerifier :
   outputMap _ _ _ := OracleMap.fst _ _
 
 /-- A single message has no challenges. -/
-theorem reply_noChallenge : ChallengeNode oracleSig reply → False := by
+theorem reply_noChallenge : ChallengeNode oracleRoles reply → False := by
   rintro ⟨_ | ⟨_, n⟩, h⟩
   · exact nomatch h
   · exact n.elim
@@ -384,7 +384,7 @@ def selected : (p : Path pick) → StageChain ambient Nat booleans
       .cons reply replyVerifier (fun c => (reply_noChallenge c).elim) fun _ => .nil booleans
 
 /-- A single `Bool` message has no challenges. -/
-theorem pick_noChallenge : ChallengeNode oracleSig pick → False := by
+theorem pick_noChallenge : ChallengeNode oracleRoles pick → False := by
   rintro ⟨_ | ⟨_, n⟩, h⟩
   · exact nomatch h
   · exact n.elim
@@ -405,16 +405,16 @@ def shapeMaps : shapeStages.StatementFree :=
 /-- The prover on the selected branch: on `true` it answers the challenge, on `false` it records
 33 and sends 5. -/
 def selectedProver : (b : Bool) → (memory : Nat × Nat) →
-    Prover oracleSig ambient (selected ⟨b, ⟨⟩⟩).protocol (fun _ => Nat × Nat × Nat)
+    Prover oracleRoles ambient (selected ⟨b, ⟨⟩⟩).protocol (fun _ => Nat × Nat × Nat)
   | true, memory => close (responseProver memory)
   | false, memory => close (do
       liftM (ambient.query 33)
       pure ⟨(5 : Nat), pure (memory.1, memory.2, 0)⟩ :
-        Prover oracleSig ambient reply (fun _ => Nat × Nat × Nat))
+        Prover oracleRoles ambient reply (fun _ => Nat × Nat × Nat))
 
 /-- The prover records 30, sends `choice`, and continues on the branch it selected. -/
 def shapeProver (choice : Bool) (memory : Nat × Nat) :
-    Prover oracleSig ambient shapeStages.protocol (fun _ => Nat × Nat × Nat) := do
+    Prover oracleRoles ambient shapeStages.protocol (fun _ => Nat × Nat × Nat) := do
   liftM (ambient.query 30)
   pure ⟨choice, selectedProver choice memory⟩
 
@@ -529,7 +529,7 @@ def echoCheckEvidence : echoCheck.Compatibility :=
       echo_accepted stmt t _ _ ((OracleVerifier.prefixRoute p).f data) h⟩
 
 /-- The prover of the interaction-free stages returns nothing. -/
-def echoCheckProver : Prover oracleSig ambient echoCheck.protocol (fun _ => Unit) := pure ()
+def echoCheckProver : Prover oracleRoles ambient echoCheck.protocol (fun _ => Unit) := pure ()
 
 /-- The verdict of the two stages on the input statement, with the final oracle's answer. -/
 def echoCheckSummary (stmt : Nat) : Option (Nat × Nat) :=
@@ -631,7 +631,7 @@ example : wideNarrowVerifier.decideWith =
     (wideNarrow.verifier wideNarrowMaps.compatibility).decideWith := rfl
 
 /-- The prover of the interaction-free stages returns nothing. -/
-def wideNarrowProver : Prover oracleSig ambient wideNarrow.protocol (fun _ => Unit) := pure ()
+def wideNarrowProver : Prover oracleRoles ambient wideNarrow.protocol (fun _ => Unit) := pure ()
 
 /-- The verdict and the final oracle's answer on the input data `answer`. -/
 def wideNarrowSummary (answer : Nat) : Option (Bool × Bool) :=
@@ -870,13 +870,13 @@ abbrev splitVerifier (accept : Bool) :=
     (splitCompatible accept)
 
 /-- A run of the first two stages: the Boolean choice `true`, then the number `m`. -/
-def twoRun (m : Nat) : Transcript oracleSig (twoStages true).protocol := ⟨true, m, ⟨⟩⟩
+def twoRun (m : Nat) : Transcript oracleRoles (twoStages true).protocol := ⟨true, m, ⟨⟩⟩
 
 /-- A run of the third stage: the challenge 9, then the response `r`. -/
-def thirdRun (r : Nat) : Transcript oracleSig thirdStages.protocol := ⟨(9 : Nat), r, ⟨⟩⟩
+def thirdRun (r : Nat) : Transcript oracleRoles thirdStages.protocol := ⟨(9 : Nat), r, ⟨⟩⟩
 
 /-- The same run of the three stages. -/
-def threeRun (m r : Nat) : Transcript oracleSig (stages true).protocol :=
+def threeRun (m r : Nat) : Transcript oracleRoles (stages true).protocol :=
   ⟨true, m, (9 : Nat), r, ⟨⟩⟩
 
 /-- The run of the three stages is the append of the runs of the two parts, transported along
@@ -885,7 +885,7 @@ theorem threeRun_heq (m r : Nat) :
     HEq (threeRun m r) (Transcript.append (twoStages true).protocol
       (fun p => ((twoStages true).suffixAt (thirdAfterTwo true) p).protocol) (twoRun m)
       (thirdRun r)) :=
-  (Transcript.append_append_heq (l := oracleSig) branchProtocol
+  (Transcript.append_append_heq (l := oracleRoles) branchProtocol
     (fun _ => (.pure ⟨⟩ : OracleProtocol)) (fun _ _ => thirdStages.protocol) ⟨true, m, ⟨⟩⟩ ⟨⟩
     (thirdRun r) (thirdRun r) HEq.rfl).symm
 

@@ -90,10 +90,10 @@ theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient s S T)
     (fun obs => project obs.stmt obs) initial
   with_reducible exact marginal
 
-variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)]
+variable [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)]
   (V : Verifier ambient s S T) (world : StatefulOracle unifSpec ambient)
-  (counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
+  (counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainRoles s)) → Prop) [DecidablePred counts]
 
 /-- The adaptive SR model bounds only queries in the prover's own program. The experiment
 initializes the keyed cache once for the whole game. -/

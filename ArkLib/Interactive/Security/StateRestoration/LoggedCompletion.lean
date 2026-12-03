@@ -101,7 +101,7 @@ theorem StatefulOracle.cache_eq_some_of_mem_challengeLog (world : StatefulOracle
     z.2.2 e.1 = some e.2 :=
   (cache_log_invariant world program state hz).2 e he
 
-variable {S : Type} {s : Protocol} [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
+variable {S : Type} {s : Protocol} [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
 
 /-- Read a view from the challenge entries of the public log. A missing entry makes the
 read fail. Repeated entries use the first recorded answer. -/
@@ -109,7 +109,7 @@ def completeFromLog (stmt : S) (path : Path s)
     (log : QueryLog (ambient + keyedChallengeSpec S s)) : Option (PlainView s path) :=
   simulateQ (QueryCache.ofFn log.snd.lookup?).toPartialImpl (complete stmt path)
 
-variable [∀ q, SampleableType (challengeSpec plainSig s q)]
+variable [∀ q, SampleableType (challengeSpec plainRoles s q)]
 
 /-- When the public log covers the chosen path, completion returns the view read from the log.
 It preserves both the world state and the entire challenge cache. -/
@@ -150,7 +150,7 @@ theorem complete_of_challengeEntries_mem_log {Out : S → Path s → Type}
       prover.withQueryLog).run state))
     (view : PlainView s z.1.1.2.1)
     (covered : ∀ e ∈ view.1.challengeEntries,
-      (⟨(z.1.1.1, e.1), e.2⟩ : (q : S × ChallengeNode plainSig s) × keyedChallengeSpec S s q) ∈
+      (⟨(z.1.1.1, e.1), e.2⟩ : (q : S × ChallengeNode plainRoles s) × keyedChallengeSpec S s q) ∈
         z.1.2.publicQueries.snd) :
     (simulateQ (world.prod (.cached _)).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete z.1.1.1 z.1.1.2.1))).run z.2 =

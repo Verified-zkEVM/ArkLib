@@ -31,7 +31,7 @@ private def adversary : AdaptiveProver emptySpec Unit (Protocol.narg Unit) (fun 
 private def bounded : NARG.BoundedProver emptySpec Unit Unit (fun _ => Unit) counts 0 :=
   ⟨adversary, by simp [AdaptiveProver.nargProgram, adversary]⟩
 
-private abbrev Obs := Outcome plainSig (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
+private abbrev Obs := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
 
 private def accepted : Unit × Obs := ((), ⟨⟨(), ()⟩, (), some ()⟩)
 
@@ -86,19 +86,19 @@ private theorem mass_empty {A : Type} [MeasurableSpace A] (μ : Measure A) : μ 
 example (Q : ℕ) : NARG.Verifier.soundness verifier world counts input (.const gap Unit) Q 0 := by
   intro Out adv
   let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
   have empty : ∀ t, ¬ gap.language t := fun _ ⟨_, h⟩ => h
   simp only [PromiseRelation.const, empty, and_false, exists_false, Set.ofPred_false,
     nonpos_iff_eq_zero]
-  exact mass_empty (A := Unit × Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) _
+  exact mass_empty (A := Unit × Outcome plainRoles (Protocol.narg Unit) Out (fun _ => Unit)) _
 
 example (Q : ℕ) : NARG.Verifier.soundness verifier world counts gap
     (NARG.Verifier.proofOutput Unit) Q 0 := by
   intro Out adv
   let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit) Out (fun _ => Unit)) := ⊤
   simp only [gap, false_and, Set.ofPred_false, nonpos_iff_eq_zero]
-  exact mass_empty (A := Unit × Outcome plainSig (Protocol.narg Unit) Out (fun _ => Unit)) _
+  exact mass_empty (A := Unit × Outcome plainRoles (Protocol.narg Unit) Out (fun _ => Unit)) _
 
 /-- Without compatible promises, two reductions of error zero can take an admissible false
 input to a true output with probability one. -/
@@ -107,7 +107,7 @@ private theorem incompatible_promises :
       (NARG.Verifier.proofOutput (Unit × Unit)) 0 0 := by
   let adv : AdaptiveProver emptySpec Unit (Protocol.narg (Unit × Unit)) (fun _ => Unit) :=
     ⟨Unit, pure ((), ()), fun _ _ => pure ⟨((), ()), pure ()⟩⟩
-  let obs := Outcome plainSig (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
+  let obs := Outcome plainRoles (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
   let : MeasurableSpace Unit := ⊤
   let : MeasurableSpace obs := ⊤
   let point : Unit × obs := ((), ⟨⟨((), ()), ()⟩, (), some ()⟩)

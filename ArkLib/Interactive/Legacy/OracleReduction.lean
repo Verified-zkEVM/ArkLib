@@ -102,49 +102,49 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpe
 
 /-- A receiver node of the oracle tree is a challenge round. -/
 theorem oracle_dir_eq_of_owner {j : Fin n} : {d : Direction} → {hd : pSpec.dir j = d} →
-    owner oracleSig (oraclePos pSpec j d hd) = .receiver → d = .V_to_P
+    owner oracleRoles (oraclePos pSpec j d hd) = .receiver → d = .V_to_P
   | .P_to_V, _, h => nomatch h
   | .V_to_P, _, _ => rfl
 
 /-- A challenge round's node in the oracle tree belongs to the receiver. -/
 theorem oracle_owner_of_dir {j : Fin n} : {d : Direction} → {hd : pSpec.dir j = d} →
-    d = .V_to_P → owner oracleSig (oraclePos pSpec j d hd) = .receiver
+    d = .V_to_P → owner oracleRoles (oraclePos pSpec j d hd) = .receiver
   | .V_to_P, _, _ => rfl
 
 /-- The oracle tree as a layout. -/
 abbrev oracleLayout (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
     Layout pSpec where
   P := OraclePoly
-  l := oracleSig
+  l := oracleRoles
   pos := oracleRound pSpec
   move j := oracleMoveEquiv pSpec j _ rfl
   owner_iff _ := ⟨oracle_dir_eq_of_owner, oracle_owner_of_dir⟩
 
 /-- The legacy challenge index of a challenge node in the oracle tree from round `k`. -/
 abbrev oracleChallengeRound : (k m : ℕ) → (h : k + m = n) →
-    ChallengeNode oracleSig (oracleSuffix pSpec k m h) → pSpec.ChallengeIdx :=
+    ChallengeNode oracleRoles (oracleSuffix pSpec k m h) → pSpec.ChallengeIdx :=
   (oracleLayout pSpec).challengeRound
 
 /-- The move at a challenge node of the oracle tree is the legacy challenge of its round. -/
 abbrev oracleChallengeMove : (k m : ℕ) → (h : k + m = n) →
-    (c : ChallengeNode oracleSig (oracleSuffix pSpec k m h)) →
-    challengeSpec oracleSig (oracleSuffix pSpec k m h) c ≃
+    (c : ChallengeNode oracleRoles (oracleSuffix pSpec k m h)) →
+    challengeSpec oracleRoles (oracleSuffix pSpec k m h) c ≃
       pSpec.Challenge (oracleChallengeRound k m h c) :=
   (oracleLayout pSpec).challengeMove
 
 /-- Draw at a challenge node of the oracle tree from a source of legacy challenges. -/
 abbrev oracleLegacyDraw {M : Type → Type} [Functor M]
     (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) (k m : ℕ) (h : k + m = n)
-    (c : ChallengeNode oracleSig (oracleSuffix pSpec k m h)) :
-    M (challengeSpec oracleSig (oracleSuffix pSpec k m h) c) :=
+    (c : ChallengeNode oracleRoles (oracleSuffix pSpec k m h)) :
+    M (challengeSpec oracleRoles (oracleSuffix pSpec k m h) c) :=
   (oracleLayout pSpec).draw src k m h c
 
 /-- The public-coin sampler of the oracle tree, drawing each challenge from `src`. -/
 abbrev oracleLegacySampler {M : Type → Type} [Monad M] (pSpec : ProtocolSpec n)
     [∀ i, OracleInterface (pSpec.Message i)]
     (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) :
-    Counterpart oracleSig M (oracleProtocol pSpec) (fun _ => PUnit) :=
-  sampler oracleSig (oracleProtocol pSpec) (oracleLegacyDraw src 0 n (Nat.zero_add n))
+    Counterpart oracleRoles M (oracleProtocol pSpec) (fun _ => PUnit) :=
+  sampler oracleRoles (oracleProtocol pSpec) (oracleLegacyDraw src 0 n (Nat.zero_add n))
 
 section Prover
 
@@ -153,15 +153,15 @@ variable {ι : Type} {oSpec : OracleSpec ι} {StmtIn WitIn StmtOut WitOut : Type
 /-- The prover's node slot at round `j` of the oracle tree, for direction `d`. -/
 def oracleRoundSlot (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n) :
     (d : Direction) → (hd : pSpec.dir j = d) → P.PrvState j.castSucc →
-    OracleComp oSpec (Choice .focal (owner oracleSig (oraclePos pSpec j d hd))
-      (Move oracleSig (oraclePos pSpec j d hd)) (fun _ => P.PrvState j.succ))
+    OracleComp oSpec (Choice .focal (owner oracleRoles (oraclePos pSpec j d hd))
+      (Move oracleRoles (oraclePos pSpec j d hd)) (fun _ => P.PrvState j.succ))
   | .P_to_V, hd, st => (fun r => ⟨r.1, r.2⟩) <$> P.sendMessage ⟨j, hd⟩ st
   | .V_to_P, hd, st => P.receiveChallenge ⟨j, hd⟩ st
 
 /-- The embedded prover on the oracle tree from round `k`. -/
 def embedOracleFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) :
     (k m : ℕ) → (h : k + m = n) → P.PrvState ⟨k, by omega⟩ →
-    Interactive.Prover oracleSig oSpec (oracleSuffix pSpec k m h) (fun _ => StmtOut × WitOut)
+    Interactive.Prover oracleRoles oSpec (oracleSuffix pSpec k m h) (fun _ => StmtOut × WitOut)
   | k, 0, h, st => P.output (cast (congrArg P.PrvState (Fin.ext h)) st)
   | k, m + 1, h, st =>
     Choice.map .focal _ (fun _ st' => embedOracleFrom P (k + 1) m (by omega) st') <$>
@@ -174,21 +174,21 @@ end Prover
 /-- The verifier's per-round view: the challenge, or a marker for an oracle payload. -/
 abbrev viewSpec (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
     ProtocolSpec n :=
-  ⟨pSpec.dir, fun j => Move viewSig (oracleRound pSpec j)⟩
+  ⟨pSpec.dir, fun j => Move viewRoles (oracleRound pSpec j)⟩
 
 /-- The verifier's views of a run are its per-round views. -/
 def viewEquiv (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
-    Transcript viewSig (oracleProtocol pSpec) ≃ FullTranscript (viewSpec pSpec) :=
-  chainEquiv (pSpec := viewSpec pSpec) viewSig (oracleRound pSpec) (fun _ => Equiv.refl _)
+    Transcript viewRoles (oracleProtocol pSpec) ≃ FullTranscript (viewSpec pSpec) :=
+  chainEquiv (pSpec := viewSpec pSpec) viewRoles (oracleRound pSpec) (fun _ => Equiv.refl _)
 
 /-- The challenge in the view of a challenge round. -/
 def viewChallenge (j : Fin n) : (d : Direction) → (hd : pSpec.dir j = d) → d = .V_to_P →
-    Move viewSig (oraclePos pSpec j d hd) → pSpec.«Type» j
+    Move viewRoles (oraclePos pSpec j d hd) → pSpec.«Type» j
   | .V_to_P, _, _, x => x
   | .P_to_V, _, h, _ => nomatch h
 
 /-- The challenges in a verifier view. -/
-def viewChallenges (v : Transcript viewSig (oracleProtocol pSpec)) : pSpec.Challenges :=
+def viewChallenges (v : Transcript viewRoles (oracleProtocol pSpec)) : pSpec.Challenges :=
   fun i => viewChallenge i.1 _ rfl i.2 (viewEquiv pSpec v i.1)
 
 
@@ -397,7 +397,7 @@ witness. Its output keeps the legacy output statement, output oracle data and wi
 def embedOracleProver {WitIn WitOut : Type}
     (P : OracleProver oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :
-    Interactive.Prover oracleSig oSpec (oracleProtocol pSpec)
+    Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) :=
   embedOracleFrom P 0 n (Nat.zero_add n) (P.input ((stmt, oStmt), wit))
 

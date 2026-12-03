@@ -21,7 +21,7 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ}
 /-- Answering the bundle queries of the public interval decision gives its transcript verdict. -/
 theorem decideWith_behaviorIntervalVerifier (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
-    (tr : Transcript oracleSig (protocol R deg count)) :
+    (tr : Transcript oracleRoles (protocol R deg count)) :
     (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start count bound).decideWith
       stmt _ (toView _ tr)
       (data, oracleMessages _ tr) = pure (intervalVerdict D count
@@ -41,7 +41,7 @@ noncomputable def behaviorPublicIntervalCompatibility (start count : ℕ)
 /-- The public suffix receives exactly the input behavior and its own oracle messages. -/
 theorem suffixRoute_behaviorPublicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
-    (msg : R⦃≤ deg⦄[X]) (r : R) (tail : Transcript oracleSig (protocol R deg count)) :
+    (msg : R⦃≤ deg⦄[X]) (r : R) (tail : Transcript oracleRoles (protocol R deg count)) :
     (OracleVerifier.suffixRoute (s₂ := fun _ => protocol R deg count)
       (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)) stmt _
       (toView _ (consTranscript msg r tail))).f
@@ -52,7 +52,7 @@ theorem suffixRoute_behaviorPublicInterval (start count : ℕ) (bound : start + 
 /-- Appending the public interval interfaces composes their actual decisions. -/
 theorem decideWith_append_behaviorPublicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
-    (tr : Transcript oracleSig (protocol R deg (count + 1))) :
+    (tr : Transcript oracleRoles (protocol R deg (count + 1))) :
     ((behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)).append
       (fun _ => behaviorIntervalVerifier (n := n) (deg := deg) D ambient
         (1 + start) count (by omega))
@@ -81,8 +81,8 @@ theorem decideWith_append_behaviorPublicInterval (start count : ℕ) (bound : st
 The comparison preserves the entire transcript, private prover output and original oracle. -/
 theorem run_append_behaviorIntervalVerifier (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
-    {Out : Transcript oracleSig (protocol R deg (count + 1)) → Type}
-    (prover : Prover oracleSig ambient (protocol R deg (count + 1)) Out) :
+    {Out : Transcript oracleRoles (protocol R deg (count + 1)) → Type}
+    (prover : Prover oracleRoles ambient (protocol R deg (count + 1)) Out) :
     ((behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)).append
       (fun _ => behaviorIntervalVerifier (n := n) (deg := deg) D ambient
         (1 + start) count (by omega))
@@ -91,7 +91,7 @@ theorem run_append_behaviorIntervalVerifier (start count : ℕ) (bound : start +
         (t.1.transport (show (⟨count + 1 + start, by omega⟩ : Fin (n + 1)) =
           ⟨count + (1 + start), by omega⟩ from Fin.ext (by
             change count + 1 + start = count + (1 + start); omega)), t.2))⟩ :
-              Outcome oracleSig (protocol R deg (count + 1)) Out
+              Outcome oracleRoles (protocol R deg (count + 1)) Out
                 (fun _ => RoundStatement R n ⟨count + (1 + start), by omega⟩ ×
                   (∀ _ : Unit, (Fin n → R) → R)))) <$>
         (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start (count + 1) bound).run
@@ -114,8 +114,8 @@ theorem run_append_behaviorIntervalVerifier (start count : ℕ) (bound : start +
     Interpreted.message, Interpreted.challenge, Interpreted.tail, Option.map_map, Function.comp_def,
     intervalVerdict, consTranscript, OracleVerifier.Output, splitFamily] using
     congrArg (fun decision => (pure ⟨⟨msg, r, tail⟩, out, decision⟩ :
-    OracleComp (ambient + challengeSpec oracleSig (protocol R deg (count + 1)))
-      (Outcome oracleSig (protocol R deg (count + 1)) Out
+    OracleComp (ambient + challengeSpec oracleRoles (protocol R deg (count + 1)))
+      (Outcome oracleRoles (protocol R deg (count + 1)) Out
         (fun _ => RoundStatement R n ⟨count + (1 + start), by omega⟩ ×
           (∀ _ : Unit, (Fin n → R) → R))))) hm.symm
 

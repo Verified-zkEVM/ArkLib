@@ -81,13 +81,13 @@ private def claimStep [DecidableEq R] (D : Fin d → R) (msg : R⦃≤ deg⦄[X]
   else none
 
 private def claimFold {S : Type} (step : R⦃≤ deg⦄[X] → R → S → Option S) :
-    (k : ℕ) → Option S → Transcript oracleSig (protocol R deg k) → Option S
+    (k : ℕ) → Option S → Transcript oracleRoles (protocol R deg k) → Option S
   | 0, st, _ => st
   | k + 1, st, tr => claimFold step k
       (st.bind (step (Interpreted.message tr) (Interpreted.challenge tr))) (Interpreted.tail tr)
 
 private theorem claimFold_none {S : Type} (step : R⦃≤ deg⦄[X] → R → S → Option S) :
-    (k : ℕ) → (tr : Transcript oracleSig (protocol R deg k)) →
+    (k : ℕ) → (tr : Transcript oracleRoles (protocol R deg k)) →
     claimFold step k none tr = none
   | 0, _ => rfl
   | k + 1, tr => claimFold_none step k (Interpreted.tail tr)
@@ -103,7 +103,7 @@ private theorem legacyProgram_claimFold {X : Type}
         (roundFullTranscript msg r).messages)
         (V i stmt (roundFullTranscript msg r).challenges).run).map (read i.succ) =
           step msg r (read i.castSucc stmt)) →
-    (stmt : S 0) → (tr : Transcript oracleSig (protocol R deg k)) →
+    (stmt : S 0) → (tr : Transcript oracleRoles (protocol R deg k)) →
     (simulateQ (OracleInterface.simOracle0 (Spec.pSpec R deg k).Message
       (decodeTranscript k tr).messages)
       (Spec.oracleVerifierProgram R deg S V stmt (decodeTranscript k tr).challenges)).map
@@ -135,7 +135,7 @@ private theorem legacyProgram_claimFold {X : Type}
 
 private theorem indexedVerdict_claimFold [DecidableEq R] (D : Fin d → R) :
     (k : ℕ) → (st : Option (IndexedClaim R n k)) →
-    (tr : Transcript oracleSig (protocol R deg k)) →
+    (tr : Transcript oracleRoles (protocol R deg k)) →
     (indexedVerdict D k st tr).map (fun t => (⟨Fin.last n, t⟩ :
       (i : Fin (n + 1)) × RoundStatement R n i)) =
       claimFold (claimStep D) k (st.map (fun st => ⟨st.round, st.statement⟩)) tr := by
@@ -165,7 +165,7 @@ private theorem indexedVerdict_claimFold [DecidableEq R] (D : Fin d → R) :
 conversion. -/
 theorem legacyVerdict_map_ofSpec [DecidableEq R] [SampleableType R]
     (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-    (stmt : Spec.StatementRound R n 0) (tr : Transcript oracleSig (protocol R deg n)) :
+    (stmt : Spec.StatementRound R n 0) (tr : Transcript oracleRoles (protocol R deg n)) :
     (legacyVerdict R deg n D ambient stmt (decodeTranscript n tr)).map RoundStatement.ofSpec =
       indexedVerdict (⇑D) n (some (IndexedClaim.initial (RoundStatement.ofSpec stmt))) tr := by
   have h := legacyProgram_claimFold (claimStep (⇑D)) n (Spec.StatementRound R n)
@@ -190,11 +190,11 @@ theorem legacyVerdict_map_ofSpec [DecidableEq R] [SampleableType R]
 
 /-- Map a compatibility outcome to its interaction-layer statement representation, retaining the
 transcript, private output and the original oracle data. -/
-def outcomeOfSpec {s : OracleProtocol} {Out : Transcript oracleSig s → Type}
+def outcomeOfSpec {s : OracleProtocol} {Out : Transcript oracleRoles s → Type}
     {Data : Type}
-    (obs : Outcome oracleSig s Out
+    (obs : Outcome oracleRoles s Out
       (fun _ => Spec.StatementRound R n (Fin.last n) × Data)) :
-    Outcome oracleSig s Out
+    Outcome oracleRoles s Out
       (fun _ => RoundStatement R n (Fin.last n) × Data) :=
   ⟨obs.1, obs.2.1, obs.2.2.map (fun t => (RoundStatement.ofSpec t.1, t.2))⟩
 
@@ -205,8 +205,8 @@ order or their charges needs its own law. -/
 theorem verifier_run_eq_indexedVerifier [DecidableEq R] [SampleableType R]
     (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
     (stmt : Spec.StatementRound R n 0) (data : ∀ i, PolynomialData R n deg i)
-    {Out : Transcript oracleSig (protocol R deg n) → Type}
-    (P : Prover oracleSig ambient (protocol R deg n) Out) :
+    {Out : Transcript oracleRoles (protocol R deg n) → Type}
+    (P : Prover oracleRoles ambient (protocol R deg n) Out) :
     outcomeOfSpec <$> (verifier R deg n D ambient).run stmt data P =
       (indexedVerifier R deg n (⇑D) ambient).run (RoundStatement.ofSpec stmt) data P := by
   rw [indexedVerifier_run]
@@ -227,8 +227,8 @@ arbitrary private continuations and output families. -/
 theorem verifier_run_full_interval [DecidableEq R] [SampleableType R]
     (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
     (stmt : Spec.StatementRound R n 0) (data : ∀ i, PolynomialData R n deg i)
-    {Out : Transcript oracleSig (protocol R deg n) → Type}
-    (P : Prover oracleSig ambient (protocol R deg n) Out) :
+    {Out : Transcript oracleRoles (protocol R deg n) → Type}
+    (P : Prover oracleRoles ambient (protocol R deg n) Out) :
     outcomeOfSpec <$> (verifier R deg n D ambient).run stmt data P =
       (intervalVerifier R deg n (⇑D) ambient 0 n (by omega)).run
         (RoundStatement.ofSpec stmt) data P := by

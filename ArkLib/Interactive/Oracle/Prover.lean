@@ -24,8 +24,8 @@ and each case is a `rfl` theorem below.
 * `OracleProver.challenge_eq`: at `challenge C rest`, it computes how it answers every
   challenge.
 
-`OracleProver` is `Prover oracleSig`: the prover of `ArkLib.Interactive.Prover` at the oracle
-signature. `Readable.OracleProver` writes the same type by recursion on the protocol, and
+`OracleProver` is `Prover oracleRoles`: the prover of `ArkLib.Interactive.Prover` at the oracle
+role assignment. `Readable.OracleProver` writes the same type by recursion on the protocol, and
 `Readable.oracleProver_eq` proves that the two types are equal.
 
 ## Main definitions
@@ -50,24 +50,24 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 /-- A prover for the oracle protocol `s`. Every step is an oracle computation in `ambient`, and
 after the full transcript `tr` the prover outputs a value of type `Out tr`. This is `Prover` at
-the oracle signature `oracleSig`. `Readable.oracleProver_eq` proves it equal to
+the oracle role assignment `oracleRoles`. `Readable.oracleProver_eq` proves it equal to
 `Readable.OracleProver`, which is written by recursion on the protocol. -/
 abbrev OracleProver {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
-    (Out : Transcript oracleSig s → Type) : Type :=
-  Prover oracleSig ambient s Out
+    (Out : Transcript oracleRoles s → Type) : Type :=
+  Prover oracleRoles ambient s Out
 
 namespace OracleProver
 
 variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- At the end of an oracle protocol, the prover computes its output. -/
-theorem done_eq (Out : Transcript oracleSig OracleProtocol.done → Type) :
+theorem done_eq (Out : Transcript oracleRoles OracleProtocol.done → Type) :
     OracleProver ambient OracleProtocol.done Out = OracleComp ambient (Out ⟨⟩) := rfl
 
 /-- At a public message, the prover computes the message `x` together with its prover for the
 rest of the protocol after `x`. -/
 theorem message_eq (X : Type) (rest : X → OracleProtocol)
-    (Out : Transcript oracleSig (OracleProtocol.message X rest) → Type) :
+    (Out : Transcript oracleRoles (OracleProtocol.message X rest) → Type) :
     OracleProver ambient (OracleProtocol.message X rest) Out =
       OracleComp ambient ((x : X) × OracleProver ambient (rest x) (fun tr => Out ⟨x, tr⟩)) :=
   rfl
@@ -75,7 +75,7 @@ theorem message_eq (X : Type) (rest : X → OracleProtocol)
 /-- At an oracle message, the prover computes the message `x` together with its prover for the
 rest of the protocol. -/
 theorem oracle_eq (X : Type) (I : OracleInterface X) (rest : OracleProtocol)
-    (Out : Transcript oracleSig (OracleProtocol.oracle X I rest) → Type) :
+    (Out : Transcript oracleRoles (OracleProtocol.oracle X I rest) → Type) :
     OracleProver ambient (OracleProtocol.oracle X I rest) Out =
       OracleComp ambient ((x : X) × OracleProver ambient rest (fun tr => Out ⟨x, tr⟩)) :=
   rfl
@@ -83,7 +83,7 @@ theorem oracle_eq (X : Type) (I : OracleInterface X) (rest : OracleProtocol)
 /-- At a challenge, the prover computes its prover for the rest of the protocol after each
 challenge `c`. -/
 theorem challenge_eq (C : Type) (rest : OracleProtocol)
-    (Out : Transcript oracleSig (OracleProtocol.challenge C rest) → Type) :
+    (Out : Transcript oracleRoles (OracleProtocol.challenge C rest) → Type) :
     OracleProver ambient (OracleProtocol.challenge C rest) Out =
       OracleComp ambient ((c : C) → OracleProver ambient rest (fun tr => Out ⟨c, tr⟩)) :=
   rfl

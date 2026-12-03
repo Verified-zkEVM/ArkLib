@@ -153,10 +153,11 @@ theorem sampler_node {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
 /-- At a message node, the sampler draws nothing and continues on the sent message. -/
 theorem sampler_message {M : Type → Type} [Monad M] [LawfulApplicative M] (X : Type)
     (rest : X → Protocol)
-    (draw : (c : ChallengeNode plainSig (.liftBind (PlainPos.message X) rest)) →
-      M (challengeSpec plainSig (.liftBind (PlainPos.message X) rest) c)) :
-    sampler plainSig (.liftBind (PlainPos.message X) rest) draw =
-      pure (fun x => sampler plainSig (rest x) (fun c => draw ⟨.inr ⟨x, c.val⟩, c.property⟩)) := by
+    (draw : (c : ChallengeNode plainRoles (.liftBind (PlainPos.message X) rest)) →
+      M (challengeSpec plainRoles (.liftBind (PlainPos.message X) rest) c)) :
+    sampler plainRoles (.liftBind (PlainPos.message X) rest) draw =
+      pure (fun x => sampler plainRoles (rest x) (fun c => draw ⟨.inr ⟨x, c.val⟩, c.property⟩)) :=
+        by
   change Choice.map .counterpart .sender _ <$> pure _ = _
   erw [LawfulApplicative.map_pure]
   rfl
@@ -164,10 +165,10 @@ theorem sampler_message {M : Type → Type} [Monad M] [LawfulApplicative M] (X :
 /-- At a challenge node, the sampler draws the challenge and continues on it. -/
 theorem sampler_challenge {M : Type → Type} [Monad M] [LawfulFunctor M] (C : Type)
     (rest : PUnit → Protocol)
-    (draw : (c : ChallengeNode plainSig (.liftBind (PlainPos.challenge C) rest)) →
-      M (challengeSpec plainSig (.liftBind (PlainPos.challenge C) rest) c)) :
-    sampler plainSig (.liftBind (PlainPos.challenge C) rest) draw =
-      (fun x => ⟨x, sampler plainSig (rest ⟨⟩)
+    (draw : (c : ChallengeNode plainRoles (.liftBind (PlainPos.challenge C) rest)) →
+      M (challengeSpec plainRoles (.liftBind (PlainPos.challenge C) rest) c)) :
+    sampler plainRoles (.liftBind (PlainPos.challenge C) rest) draw =
+      (fun x => ⟨x, sampler plainRoles (rest ⟨⟩)
         (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)⟩) <$> draw ⟨.inl ⟨⟩, rfl⟩ := by
   change Choice.map .counterpart .receiver _ <$> (_ <$> _) = _
   erw [Functor.map_map]
@@ -290,14 +291,14 @@ def publicCoinSampler {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
 
 /-- For a plain protocol, the counterpart of the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMonad m]
-    (s : Protocol) (draw : (c : ChallengeNode plainSig s) → m (challengeSpec plainSig s c)) :
-    (publicCoinSampler plainSig s draw).toCounterpart = sampler plainSig s draw := by
+    (s : Protocol) (draw : (c : ChallengeNode plainRoles s) → m (challengeSpec plainRoles s c)) :
+    (publicCoinSampler plainRoles s draw).toCounterpart = sampler plainRoles s draw := by
   induction s using FreeM.rec with
   | pure a => rfl
   | liftBind a next ih =>
     cases a with
     | message X =>
-      refine Eq.trans (b := pure fun x => (publicCoinSampler plainSig (next x)
+      refine Eq.trans (b := pure fun x => (publicCoinSampler plainRoles (next x)
         (fun c => draw ⟨.inr ⟨x, c.val⟩, c.property⟩)).toCounterpart)
         rfl ?_
       refine Eq.trans ?_ (LawfulApplicative.map_pure _ _).symm
@@ -306,7 +307,7 @@ theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMon
       exact ih x _
     | challenge C =>
       refine Eq.trans (b := draw ⟨.inl ⟨⟩, rfl⟩ >>= fun x =>
-        pure ⟨x, (publicCoinSampler plainSig (next ⟨⟩)
+        pure ⟨x, (publicCoinSampler plainRoles (next ⟨⟩)
           (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)).toCounterpart⟩) rfl ?_
       refine Eq.trans ?_ (Functor.map_map _ _ _).symm
       rw [map_eq_bind_pure_comp]
@@ -317,14 +318,14 @@ theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMon
 /-- For an oracle protocol, the counterpart of the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinOracleSampler {m : Type → Type} [Monad m] [LawfulMonad m]
     (s : OracleProtocol)
-    (draw : (c : ChallengeNode oracleSig s) → m (challengeSpec oracleSig s c)) :
-    (publicCoinSampler oracleSig s draw).toCounterpart = sampler oracleSig s draw := by
+    (draw : (c : ChallengeNode oracleRoles s) → m (challengeSpec oracleRoles s c)) :
+    (publicCoinSampler oracleRoles s draw).toCounterpart = sampler oracleRoles s draw := by
   induction s using FreeM.rec with
   | pure a => rfl
   | liftBind a next ih =>
     cases a with
     | message X =>
-      refine Eq.trans (b := pure fun x => (publicCoinSampler oracleSig (next x)
+      refine Eq.trans (b := pure fun x => (publicCoinSampler oracleRoles (next x)
         (fun c => draw ⟨.inr ⟨x, c.val⟩, c.property⟩)).toCounterpart)
         rfl ?_
       refine Eq.trans ?_ (LawfulApplicative.map_pure _ _).symm
@@ -333,7 +334,7 @@ theorem toCounterpart_publicCoinOracleSampler {m : Type → Type} [Monad m] [Law
       exact ih x _
     | challenge C =>
       refine Eq.trans (b := draw ⟨.inl ⟨⟩, rfl⟩ >>= fun x =>
-        pure ⟨x, (publicCoinSampler oracleSig (next ⟨⟩)
+        pure ⟨x, (publicCoinSampler oracleRoles (next ⟨⟩)
           (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)).toCounterpart⟩) rfl ?_
       refine Eq.trans ?_ (Functor.map_map _ _ _).symm
       rw [map_eq_bind_pure_comp]
@@ -341,7 +342,7 @@ theorem toCounterpart_publicCoinOracleSampler {m : Type → Type} [Monad m] [Law
       funext x
       exact congrArg _ (congrArg _ (ih ⟨⟩ _))
     | oracle X I =>
-      refine Eq.trans (b := pure fun _ => (publicCoinSampler oracleSig (next ⟨⟩)
+      refine Eq.trans (b := pure fun _ => (publicCoinSampler oracleRoles (next ⟨⟩)
         (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)).toCounterpart)
         rfl ?_
       refine Eq.trans ?_ (LawfulApplicative.map_pure _ _).symm

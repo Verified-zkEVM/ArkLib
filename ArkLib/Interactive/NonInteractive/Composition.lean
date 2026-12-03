@@ -24,8 +24,8 @@ open scoped ENNReal
 
 variable {ι S M P₁ P₂ : Type} {ambient : OracleSpec ι} {T : P₂ → Type}
   {W : S → Type} {U : M → Type}
-  {Out₁ : Transcript plainSig (Protocol.narg P₁) → Type}
-  {Out₂ : Transcript plainSig (Protocol.narg P₂) → Type}
+  {Out₁ : Transcript plainRoles (Protocol.narg P₁) → Type}
+  {Out₂ : Transcript plainRoles (Protocol.narg P₂) → Type}
 
 /-- Check both proofs in order. A rejection from either verifier rejects the pair. -/
 def Verifier.seq (V₁ : Verifier ambient S P₁ (fun _ => M)) (V₂ : Verifier ambient M P₂ T) :
@@ -63,22 +63,22 @@ private def trial {P : Type} {T : P → Type} (V : Verifier ambient S P T)
   let x ← a
   badVerdict input output x <$> checkProof V x.1 x.2
 
-private def messages {P : Type} {Out : Transcript plainSig (Protocol.narg P) → Type}
+private def messages {P : Type} {Out : Transcript plainRoles (Protocol.narg P) → Type}
     (a : AdaptiveProver ambient S (Protocol.narg P) Out) :=
   (fun z => (z.1, z.2.1)) <$> a.nargProgram
 
 private theorem trial_probability {P : Type} {T : P → Type} (V : Verifier ambient S P T)
     (world : StatefulOracle unifSpec ambient) (input : PromiseRelation S)
     (output : PromiseRelation.Family P T)
-    {Out : Transcript plainSig (Protocol.narg P) → Type}
+    {Out : Transcript plainRoles (Protocol.narg P) → Type}
     (a : AdaptiveProver ambient S (Protocol.narg P) Out) :
     letI : MeasurableSpace S := ⊤
-    letI : MeasurableSpace (Outcome plainSig (Protocol.narg P) Out
+    letI : MeasurableSpace (Outcome plainRoles (Protocol.narg P) Out
       (fun p => T (Protocol.narg.pathEquiv p))) := ⊤
     𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun a)]
       {z | badVerdict input output (z.1, z.2.1.1) z.2.2.2} =
       Pr{let b ← world.experiment (trial V input output (messages a))}[b] := by
-  let Obs := Outcome plainSig (Protocol.narg P) Out (fun p => T (Protocol.narg.pathEquiv p))
+  let Obs := Outcome plainRoles (Protocol.narg P) Out (fun p => T (Protocol.narg.pathEquiv p))
   let : MeasurableSpace S := ⊤
   let : MeasurableSpace Obs := ⊤
   let bad (z : S × Obs) := badVerdict input output (z.1, z.2.1.1) z.2.2.2

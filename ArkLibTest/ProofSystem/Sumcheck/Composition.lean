@@ -76,8 +76,8 @@ theorem projected_verdict :
   exact funext fun i => by fin_cases i; rfl
 
 /-- Every challenge of a round ranges over `K`. -/
-theorem round_range (c : ChallengeNode oracleSig (round K 1)) :
-    challengeSpec oracleSig (round K 1) c = K := by
+theorem round_range (c : ChallengeNode oracleRoles (round K 1)) :
+    challengeSpec oracleRoles (round K 1) c = K := by
   obtain ⟨n, h⟩ := c
   rcases n with _ | ⟨_, _ | ⟨_, n⟩⟩
   · cases h
@@ -87,7 +87,7 @@ theorem round_range (c : ChallengeNode oracleSig (round K 1)) :
 -- Migration rows: Sumcheck Interactive/Projection #7, #8, ProjectionTransport #2.
 
 /-- A handler that answers every challenge with `3`. The ambient oracle is never queried. -/
-def answerThree : QueryImpl (ambient + challengeSpec oracleSig (round K 1)) Id where
+def answerThree : QueryImpl (ambient + challengeSpec oracleRoles (round K 1)) Id where
   toFun
   | .inl _ => pure ()
   | .inr c => pure (cast (round_range c).symm (3 : K))
@@ -126,11 +126,11 @@ theorem projected_relation :
 
 /-- The append equivalence at two rounds on `bilinear`: the round-`0` check appended to the
 one-round verifier of the rest, run against any composed prover, is the two-round verifier. -/
-theorem run_append_bilinear {Mid : Transcript oracleSig (round K 1) → Type}
-    {Out : Transcript oracleSig (protocol K 1 2) → Type}
-    (p : Prover oracleSig ambient (round K 1) Mid)
-    (f : (tr : Transcript oracleSig (round K 1)) → Mid tr →
-      OracleComp ambient (Prover oracleSig ambient (protocol K 1 1)
+theorem run_append_bilinear {Mid : Transcript oracleRoles (round K 1) → Type}
+    {Out : Transcript oracleRoles (protocol K 1 2) → Type}
+    (p : Prover oracleRoles ambient (round K 1) Mid)
+    (f : (tr : Transcript oracleRoles (round K 1)) → Mid tr →
+      OracleComp ambient (Prover oracleRoles ambient (protocol K 1 1)
         fun tail => Out (Transcript.append (round K 1) (fun _ => protocol K 1 1) tr
           tail))) :
     ((checkVerifier ambient (Spec.polynomialFamily K 2 1)

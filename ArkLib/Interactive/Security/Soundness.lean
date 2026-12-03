@@ -113,11 +113,11 @@ def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (run : {α : Type} → OracleComp (ambient + challengeSpec plainSig s) α → m α)
+    (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles s) α → m α)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) : Prop :=
-  ∀ (Out : Transcript plainSig s → Type) stmt,
+  ∀ (Out : Transcript plainRoles s → Type) stmt,
     input.admissible stmt → ¬ input.language stmt →
-    ∀ p : Prover plainSig ambient s Out,
+    ∀ p : Prover plainRoles ambient s Out,
       Pr{let obs ← run (V.run stmt p)}[
         ∃ t, obs.2.2 = some t ∧ (output (Transcript.path obs.1)).language t] ≤ ε
 
@@ -126,7 +126,7 @@ abbrev Verifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (handler : QueryImpl (ambient + challengeSpec plainSig s) m)
+    (handler : QueryImpl (ambient + challengeSpec plainRoles s) m)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing (simulateQ handler) input output ε
 
@@ -139,7 +139,7 @@ def Verifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
     {T : Path s → Type}
     (V : Verifier ambient s S T) (impl : QueryImpl ambient m)
     (run : {α : Type} → m α → n α) (langOut : (p : Path s) → T p → Prop)
-    (stmt : S) (tr : Transcript plainSig s) : Prop :=
+    (stmt : S) (tr : Transcript plainRoles s) : Prop :=
   0 < Pr{let v ← run (simulateQ impl
       (V.decide stmt tr.path (toPlainView s tr)).run)}[
         ∃ t, v = some t ∧ langOut tr.path t]
@@ -151,7 +151,7 @@ def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemant
     {T : Path s → Type}
     (V : Verifier ambient s S T) (impl : QueryImpl ambient m)
     (langOut : (p : Path s) → T p → Prop)
-    (stmt : S) (tr : Transcript plainSig s) : Prop :=
+    (stmt : S) (tr : Transcript plainRoles s) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) langOut stmt tr
 
 /-- `Verifier.soundnessUsing` for an oracle verifier. Two things change. The input is a pair
@@ -164,13 +164,13 @@ def OracleVerifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSeman
     {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (run : {α : Type} → OracleComp (ambient + challengeSpec oracleSig s) α → m α)
+    (run : {α : Type} → OracleComp (ambient + challengeSpec oracleRoles s) α → m α)
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) : Prop :=
-  ∀ (Out : Transcript oracleSig s → Type) stmt,
+  ∀ (Out : Transcript oracleRoles s → Type) stmt,
     input.admissible stmt → ¬ input.language stmt →
-    ∀ p : Prover oracleSig ambient s Out,
+    ∀ p : Prover oracleRoles ambient s Out,
       Pr{let obs ← run (V.run stmt.1 stmt.2 p)}[
         ∃ t, obs.2.2 = some t ∧ (output (Transcript.path obs.1)).language t] ≤ ε
 
@@ -180,7 +180,7 @@ abbrev OracleVerifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSem
     {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (handler : QueryImpl (ambient + challengeSpec oracleSig s) m)
+    (handler : QueryImpl (ambient + challengeSpec oracleRoles s) m)
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) : Prop :=
@@ -198,7 +198,7 @@ def OracleVerifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type
     (run : {α : Type} → m α → n α)
     (langOut : (p : Path s) → OracleVerifier.Output T outputs p → Prop)
     (stmt : S × inputs.Data)
-    (tr : Transcript oracleSig s) : Prop :=
+    (tr : Transcript oracleRoles s) : Prop :=
   let p := tr.path
   let view := toView s tr
   let pathData := (stmt.2, oracleMessages s tr)
@@ -217,7 +217,7 @@ def OracleVerifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDist
     (V : OracleVerifier ambient s S T inputs outputs) (impl : QueryImpl ambient m)
     (langOut : (p : Path s) → OracleVerifier.Output T outputs p → Prop)
     (stmt : S × inputs.Data)
-    (tr : Transcript oracleSig s) : Prop :=
+    (tr : Transcript oracleRoles s) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) langOut stmt tr
 
 /-- Soundness of a plain verifier against every prover: `AdversaryModel.soundness` for the
@@ -228,10 +228,10 @@ coins. The output language is judged at the shape path of the run. -/
 abbrev Verifier.soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) : Prop :=
-  ∀ Out : Transcript plainSig s → Type,
-  letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
+  ∀ Out : Transcript plainRoles s → Type,
+  letI : MeasurableSpace (Outcome plainRoles s Out T) := ⊤
   letI : MeasurableSpace S := ⊤
   (V.classicalModel (Out := Out) oracle).soundness input output
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
@@ -240,19 +240,19 @@ abbrev Verifier.soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
 theorem Verifier.soundness_iff {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) :
     V.soundness oracle input output ε ↔
-      ∀ (Out : Transcript plainSig s → Type),
-        letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
+      ∀ (Out : Transcript plainRoles s → Type),
+        letI : MeasurableSpace (Outcome plainRoles s Out T) := ⊤
         ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-          ∀ p : Prover plainSig (unifSpec + ambient) s Out,
+          ∀ p : Prover plainRoles (unifSpec + ambient) s Out,
             𝒟[oracle.experiment (V.runWithCoins stmt p)]
               {obs | ∃ t, obs.2.2 = some t ∧ (output (Transcript.path obs.1)).language t} ≤ ε := by
   unfold Verifier.soundness
   apply forall_congr'
   intro Out
-  let : MeasurableSpace (Outcome plainSig s Out T) := ⊤
+  let : MeasurableSpace (Outcome plainRoles s Out T) := ⊤
   let : MeasurableSpace S := ⊤
   exact AdversaryModel.soundness_ofFamily_iff
 
@@ -262,7 +262,7 @@ the classical experiment. -/
 theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) :
     V.soundness oracle input output ε ↔
       (V.liftWorld (ambient := unifSpec + ambient) inferInstance).soundnessUsing
@@ -272,7 +272,7 @@ theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {S : Type} {ambient : 
   unfold Verifier.soundnessUsing
   apply forall_congr'
   intro Out
-  let : MeasurableSpace (Outcome plainSig s Out T) := ⊤
+  let : MeasurableSpace (Outcome plainRoles s Out T) := ⊤
   simp only [prEvent_eq_evalDist_of_discrete, Verifier.runWithCoins_eq_reassocRight,
     Verifier.liftWorld_self, OracleComp.reassocRight]
 
@@ -280,12 +280,12 @@ theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {S : Type} {ambient : 
 theorem Verifier.soundnessUsing_of_soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
     (V : Verifier ambient s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞)
     (h : V.soundness oracle input output ε) :
     V.soundnessUsing (fun program => oracle.experiment (liftComp program _)) input output ε := by
   intro Out stmt hadm hfalse p
-  let : MeasurableSpace (Outcome plainSig s Out T) := ⊤
+  let : MeasurableSpace (Outcome plainRoles s Out T) := ⊤
   rw [prEvent_eq_evalDist_of_discrete]
   have bound := (V.soundness_iff oracle input output ε).mp h Out stmt hadm hfalse
     (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))
@@ -298,12 +298,12 @@ abbrev OracleVerifier.soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) : Prop :=
-  ∀ Out : Transcript oracleSig s → Type,
-  letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
+  ∀ Out : Transcript oracleRoles s → Type,
+  letI : MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) := ⊤
   letI : MeasurableSpace (S × inputs.Data) := ⊤
   (V.classicalModel (Out := Out) oracle).soundness input output
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
@@ -314,20 +314,20 @@ theorem OracleVerifier.soundness_iff {ι : Type} {S : Type}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)) (ε : ℝ≥0∞) :
     V.soundness oracle input output ε ↔
-      ∀ (Out : Transcript oracleSig s → Type),
-        letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
+      ∀ (Out : Transcript oracleRoles s → Type),
+        letI : MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) := ⊤
         ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-          ∀ p : Prover oracleSig (unifSpec + ambient) s Out,
+          ∀ p : Prover oracleRoles (unifSpec + ambient) s Out,
             𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 p)]
               {obs | ∃ t, obs.2.2 = some t ∧ (output (Transcript.path obs.1)).language t} ≤ ε := by
   unfold OracleVerifier.soundness
   apply forall_congr'
   intro Out
-  let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
+  let : MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) := ⊤
   let : MeasurableSpace (S × inputs.Data) := ⊤
   exact AdversaryModel.soundness_ofFamily_iff
 
@@ -339,7 +339,7 @@ theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {S : Type}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)) (ε : ℝ≥0∞) :
     V.soundness oracle input output ε ↔
@@ -350,7 +350,7 @@ theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {S : Type}
   unfold OracleVerifier.soundnessUsing
   apply forall_congr'
   intro Out
-  let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
+  let : MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) := ⊤
   simp only [prEvent_eq_evalDist_of_discrete, OracleVerifier.runWithCoins_eq_reassocRight,
     OracleVerifier.liftWorld_self, OracleComp.reassocRight]
 
@@ -360,13 +360,13 @@ theorem OracleVerifier.soundnessUsing_of_soundness {ι : Type} {S : Type}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)) (ε : ℝ≥0∞)
     (h : V.soundness oracle input output ε) :
     V.soundnessUsing (fun program => oracle.experiment (liftComp program _)) input output ε := by
   intro Out stmt hadm hfalse p
-  let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
+  let : MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) := ⊤
   rw [prEvent_eq_evalDist_of_discrete]
   have bound := (V.soundness_iff oracle input output ε).mp h Out stmt hadm hfalse
     (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))
@@ -387,7 +387,7 @@ probability. The state is existential because the interaction before the decisio
 the ambient oracles in any state. -/
 def Verifier.validAcceptance {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type} (V : Verifier ambient s S T)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : S) (tr : Transcript plainSig s)
+    (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : S) (tr : Transcript plainRoles s)
     (event : T tr.path → Prop) : Prop :=
   letI : MeasurableSpace (Option (T tr.path)) := ⊤
   ∃ state : σ, 0 < 𝒟[((simulateQ impl
@@ -399,7 +399,7 @@ valid output lies in the support of the decision. -/
 theorem Verifier.validAcceptance_iff_support {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type} (V : Verifier ambient s S T)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (stmt : S) (tr : Transcript plainSig s)
+    (stmt : S) (tr : Transcript plainRoles s)
     (langOut : T tr.path → Prop) :
     V.validAcceptance impl stmt tr langOut ↔
       ∃ state t final, (some t, final) ∈ support
@@ -419,7 +419,7 @@ theorem Verifier.validAcceptance_iff_support {ι σ : Type} {S : Type}
 theorem Verifier.validAcceptance_iff_validAcceptanceUsing {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type} (V : Verifier ambient s S T)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : S) (tr : Transcript plainSig s)
+    (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : S) (tr : Transcript plainRoles s)
     (event : (p : Path s) → T p → Prop) :
     V.validAcceptance impl stmt tr (event tr.path) ↔
       ∃ state : σ, V.validAcceptanceUsing impl (fun x => x.run' state)
@@ -439,7 +439,7 @@ answered from the input data `stmt.2` and the oracle messages in `tr`, and `even
 output statement together with its output oracle data. -/
 def validAcceptance (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (stmt : S × inputs.Data) (tr : Transcript oracleSig s)
+    (stmt : S × inputs.Data) (tr : Transcript oracleRoles s)
     (event : OracleVerifier.Output T outputs tr.path → Prop) : Prop :=
   let p := Transcript.path tr
   let view := toView s tr
@@ -455,7 +455,7 @@ def validAcceptance (V : OracleVerifier ambient s S T inputs outputs)
 valid output lies in the support of the decision. -/
 theorem validAcceptance_iff_support (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (stmt : S × inputs.Data) (tr : Transcript oracleSig s)
+    (stmt : S × inputs.Data) (tr : Transcript oracleRoles s)
     (langOut : OracleVerifier.Output T outputs tr.path → Prop) :
     V.validAcceptance impl stmt tr langOut ↔
       ∃ state t final, (some t, final) ∈ support
@@ -477,7 +477,7 @@ theorem validAcceptance_iff_support (V : OracleVerifier ambient s S T inputs out
 theorem validAcceptance_iff_validAcceptanceUsing
     (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (stmt : S × inputs.Data) (tr : Transcript oracleSig s)
+    (stmt : S × inputs.Data) (tr : Transcript oracleRoles s)
     (event : (p : Path s) → OracleVerifier.Output T outputs p → Prop) :
     V.validAcceptance impl stmt tr (event tr.path) ↔
       ∃ state : σ, V.validAcceptanceUsing impl (fun x => x.run' state)

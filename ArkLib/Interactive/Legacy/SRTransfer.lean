@@ -29,8 +29,8 @@ open scoped ENNReal
 @[reducible]
 def srChallengeSampleable {n : ℕ} (Salt : Type) (pSpec : ProtocolSpec n)
     [sample : ∀ i, SampleableType (pSpec.Challenge i)]
-    (node : ChallengeNode plainSig (saltedProtocol Salt pSpec)) :
-    SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) node) :=
+    (node : ChallengeNode plainRoles (saltedProtocol Salt pSpec)) :
+    SampleableType (challengeSpec plainRoles (saltedProtocol Salt pSpec) node) :=
   let key := ((), node)
   let round := (srKeyEquiv Unit Salt pSpec key).1
   letI : SampleableType
@@ -41,10 +41,10 @@ def srChallengeSampleable {n : ℕ} (Salt : Type) (pSpec : ProtocolSpec n)
 section Native
 
 variable {S T W : Type} {s : Protocol} {Out : S → Path s → Type}
-  [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)]
+  [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)]
   (V : Interactive.Verifier []ₒ s S (fun _ => T))
-  (counts : ℕ ⊕ (PEmpty ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
+  (counts : ℕ ⊕ (PEmpty ⊕ (S × ChallengeNode plainRoles s)) → Prop) [DecidablePred counts]
   (Q : ℕ) (ε : ENNReal)
 
 /-- Empty-world keyed soundness at `Q` is equivalent to bounding the soundness failure
@@ -96,10 +96,10 @@ end Native
 section Knowledge
 
 variable {S W : Type} {s : Protocol} {Out : S → Path s → Type}
-  [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)]
+  [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)]
   (V : Interactive.Verifier []ₒ s S (fun _ => Bool))
-  (counts : ℕ ⊕ (PEmpty ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
+  (counts : ℕ ⊕ (PEmpty ⊕ (S × ChallengeNode plainRoles s)) → Prop) [DecidablePred counts]
   (Q : ℕ) (ε : ENNReal)
 
 local notation "Obs" => SROutcome []ₒ S s Out (fun _ => Bool)
@@ -175,8 +175,8 @@ variable {S T W Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
 local notation "LegacyTableSpec" => srVerifierMessageOracle (S × Salt) pSpec
 
 variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
-  [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
-  [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
+  [DecidableEq S] [DecidableEq (ChallengeNode plainRoles (saltedProtocol Salt pSpec))]
+  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol Salt pSpec) q)]
 
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "legacyCounts" => _root_.Verifier.StateRestoration.isSrChallengeMove

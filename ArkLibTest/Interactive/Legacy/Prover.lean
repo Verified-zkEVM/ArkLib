@@ -37,7 +37,7 @@ def noQueries : QueryImpl []ₒ Id where
   toFun q := q.elim
 
 /-- The embedded prover, with its slots interpreted in `Id`. -/
-def counterEmbedded : Focal plainSig Id (protocol twoWay) (fun _ => Nat × Nat) :=
+def counterEmbedded : Focal plainRoles Id (protocol twoWay) (fun _ => Nat × Nat) :=
   Prover.simulate noQueries (embedProver counterProver 2 3)
 
 /-- The first slot is the legacy first message. -/

@@ -56,14 +56,14 @@ section Logged
 variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle}
   {outputs : Path s → OracleBundle}
-  {Out : Transcript oracleSig s → Type}
+  {Out : Transcript oracleRoles s → Type}
 
 /-- Answering the queries of the logged run in any lawful monad and then forgetting both logs gives
 `runWithCoins` with its queries answered by the same handler. -/
 theorem simulateQ_runWithLog_erase {m : Type → Type v} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleSig s)) m) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleRoles s)) m) (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     Sigma.fst <$> simulateQ handler (V.runWithLog stmt data prover) =
       simulateQ handler (V.runWithCoins stmt data prover) := by
   rw [← simulateQ_map, map_fst_runWithLog]
@@ -73,8 +73,9 @@ the ordinary stateful run: the runtime's setup, then the run with the runtime's 
 combines VCVio's `StatefulOracle.runFrom_eraseTrace` with `map_fst_runWithLog`. -/
 theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
     (V : OracleVerifier ambient s S T inputs outputs)
-    (runtime : StatefulOracle Import (unifSpec + (ambient + challengeSpec oracleSig s))) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (runtime : StatefulOracle Import (unifSpec + (ambient + challengeSpec oracleRoles s)))
+      (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     (fun result => (result.output.1, result.state)) <$>
         runtime.run (V.runWithLog stmt data prover) =
       runtime.init >>= fun state =>

@@ -28,7 +28,7 @@ abbrev service : OracleSpec Unit := Unit →ₒ Bool
 abbrev world : OracleSpec (Unit ⊕ Nat) := service + (Nat →ₒ Nat)
 
 /-- The prover sends a uniform private Boolean and returns unit. -/
-def prover : Prover plainSig (unifSpec + world) tree (fun _ => Unit) := do
+def prover : Prover plainRoles (unifSpec + world) tree (fun _ => Unit) := do
   let b ← samplePrivateUniform Bool
   pure ⟨b, pure ()⟩
 
@@ -40,7 +40,7 @@ def verifier : Verifier service tree Unit (fun _ => Unit) where
     pure ()
 
 /-- The stateless world enables the service and echoes natural-number queries. -/
-def oracle : StatefulOracle unifSpec (world + challengeSpec plainSig tree) :=
+def oracle : StatefulOracle unifSpec (world + challengeSpec plainRoles tree) :=
   .ofStateless ⟨fun
     | .inl (.inl _) => pure true
     | .inl (.inr n) => pure n
@@ -64,7 +64,7 @@ private theorem accept_half : Pr{let obs ← oracle.experiment (verifier.runWith
 
 section
 
-local instance : MeasurableSpace (Outcome plainSig tree (fun _ => Unit) (fun _ => Unit)) := ⊤
+local instance : MeasurableSpace (Outcome plainRoles tree (fun _ => Unit) (fun _ => Unit)) := ⊤
 
 /-- The tagged outcome law gives acceptance probability one half when the verifier uses the
 left inclusion of the Boolean service into the world. -/
@@ -72,7 +72,7 @@ example : (verifier.classicalModel oracle (inferInstance : service ⊂ₒ world)
     {z | z.2.2.2.isSome} = 1 / 2 := by
   simp only [Verifier.classicalModel, AdversaryModel.ofFamily]
   refine (Measure.map_apply measurable_prodMk_left ?_).trans ?_
-  · exact measurable_snd (t := {obs : Outcome plainSig tree (fun _ => Unit) (fun _ => Unit) |
+  · exact measurable_snd (t := {obs : Outcome plainRoles tree (fun _ => Unit) (fun _ => Unit) |
       obs.2.2.isSome}) MeasurableSpace.measurableSet_top
   · exact (prEvent_eq_evalDist _ _ measurable_from_top).symm.trans accept_half
 

@@ -23,7 +23,7 @@ example : (rounds.pathEquiv path).1 0 = true := rfl
 example : (rounds.pathEquiv path).1 1 = (2 : Fin 3) := rfl
 example : (rounds.pathEquiv path).2 = () := rfl
 
-private def transcript : Transcript plainSig rounds.protocol :=
+private def transcript : Transcript plainRoles rounds.protocol :=
   ⟨true, (3 : Fin 4), (2 : Fin 3), (1 : Fin 4), ()⟩
 
 example : (rounds.transcriptEquiv transcript).1 0 = (true, 3) := rfl
@@ -31,7 +31,7 @@ example : (rounds.transcriptEquiv transcript).1 1 = ((2 : Fin 3), 1) := rfl
 example : (rounds.transcriptEquiv transcript).2 = () := rfl
 example : transcript.path = path := rfl
 
-example (p : Path rounds.protocol) : (challengeNodesOn plainSig rounds.protocol p).card = 2 :=
+example (p : Path rounds.protocol) : (challengeNodesOn plainRoles rounds.protocol p).card = 2 :=
   rounds.card_challengeNodesOn p
 
 private abbrev schnorrShape : Interactive.RoundSpec 1 where
@@ -41,7 +41,7 @@ private abbrev schnorrShape : Interactive.RoundSpec 1 where
 
 private def schnorrPath : Path schnorrShape.protocol := ⟨true, (), (4 : Fin 5), ()⟩
 
-private def schnorrTranscript : Transcript plainSig schnorrShape.protocol :=
+private def schnorrTranscript : Transcript plainRoles schnorrShape.protocol :=
   ⟨true, (3 : Fin 4), (4 : Fin 5), ()⟩
 
 example : (schnorrShape.pathEquiv schnorrPath).1 0 = true := rfl
@@ -49,17 +49,17 @@ example : (schnorrShape.pathEquiv schnorrPath).2 = (4 : Fin 5) := rfl
 example : (schnorrShape.transcriptEquiv schnorrTranscript).1 0 = (true, 3) := rfl
 example : (schnorrShape.transcriptEquiv schnorrTranscript).2 = (4 : Fin 5) := rfl
 example : schnorrTranscript.path = schnorrPath := rfl
-example : (challengeNodesOn plainSig schnorrShape.protocol schnorrPath).card = 1 :=
+example : (challengeNodesOn plainRoles schnorrShape.protocol schnorrPath).card = 1 :=
   schnorrShape.card_challengeNodesOn schnorrPath
 
 private instance (i : Fin 2) : DecidableEq (rounds.Message i) :=
   Fin.cases (inferInstanceAs (DecidableEq Bool))
     (fun _ => inferInstanceAs (DecidableEq (Fin 3))) i
 
-private def firstChallenge (m : Bool) : ChallengeNode plainSig rounds.protocol :=
+private def firstChallenge (m : Bool) : ChallengeNode plainRoles rounds.protocol :=
   ⟨.inr ⟨m, .inl ()⟩, rfl⟩
 
-private def secondChallenge (m : Bool) (x : Fin 3) : ChallengeNode plainSig rounds.protocol :=
+private def secondChallenge (m : Bool) (x : Fin 3) : ChallengeNode plainRoles rounds.protocol :=
   ⟨.inr ⟨m, .inr ⟨(), .inr ⟨x, .inl ()⟩⟩⟩, rfl⟩
 
 run_cmd do
@@ -106,7 +106,7 @@ private def verifier : Verifier []ₒ rounds.protocol Unit (fun _ => Fin 4) wher
   decide _ _ view := pure view.1.2.2.2.1
 
 private def state (world : StatefulOracle unifSpec []ₒ) :
-    StateFunction plainSig rounds.protocol Unit input.admissible input.language
+    StateFunction plainRoles rounds.protocol Unit input.admissible input.language
       (fun stmt tr => verifier.validAcceptance world.impl stmt tr (output tr.path).language) where
   toFun {_} sp history _ := match sp, history with
     | .down _ (.down _ (.down _ (.down _ _))), hist => hist.2.2.2.1.1 = (0 : Fin 4)
@@ -140,7 +140,7 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
             exact h ((Option.some.inj (congrArg Prod.fst ht)).symm.trans hz)
 
 private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
-    verifier.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol)
+    verifier.rbrSoundness world.impl input output (challengeQueryImpl plainRoles rounds.protocol)
       (fun _ => 1 / 4) := by
   refine ⟨state world, ?_⟩
   intro stmt _ _ a next sp h hist

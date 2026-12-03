@@ -24,24 +24,24 @@ variable {ι : Type} {S : Type} {I : Type}
   {V V' : OracleVerifier ambient s S T (.ofIndexed A O) outputs}
 
 example (h : Agrees V V') (stmt : S) (data : ∀ i, A i)
-    {Out : Transcript oracleSig s → Type} (p : Prover oracleSig ambient s Out) :
+    {Out : Transcript oracleRoles s → Type} (p : Prover oracleRoles ambient s Out) :
     V.run stmt data p = V'.run stmt data p := h.run_eq stmt data p
 
 example {σ : Type} (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
-    (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    (ε : ChallengeNode oracleSig s → ENNReal) :
+    (draw : QueryImpl (challengeSpec oracleRoles s) ProbComp)
+    (ε : ChallengeNode oracleRoles s → ENNReal) :
     V.rbrSoundness impl input output draw ε ↔ V'.rbrSoundness impl input output draw ε :=
   h.rbrSoundness_iff impl input output draw ε
 
 example {σ : Type} {Win : (S × (∀ i, A i)) → Type}
-    {W : (S × (∀ i, A i)) → Transcript oracleSig s → Type}
+    {W : (S × (∀ i, A i)) → Transcript oracleRoles s → Type}
     (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
     (adm : S × (∀ i, A i) → Prop) (relIn : (stmt : S × (∀ i, A i)) → Win stmt → Prop)
-    (relOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleSig s) →
+    (relOut : (stmt : S × (∀ i, A i)) → (tr : Transcript oracleRoles s) →
       OracleVerifier.Output T outputs tr.path → W stmt tr → Prop)
-    (draw : PrefixDraw viewSig ProbComp s) (ε : PrefixError oracleSig s) :
+    (draw : PrefixDraw viewRoles ProbComp s) (ε : PrefixError oracleRoles s) :
     V.rbrKnowledgeSoundness impl adm relIn relOut draw ε ↔
       V'.rbrKnowledgeSoundness impl adm relIn relOut draw ε :=
   h.rbrKnowledgeSoundness_iff impl adm relIn relOut draw ε
@@ -52,7 +52,7 @@ example {σ : Type} {Win : (S × (∀ i, A i)) → Type}
 
 section KnowledgeCast
 variable {Win : (S × (∀ i, A i)) → Type}
-  {W : (S × (∀ i, A i)) → Transcript oracleSig s → Type}
+  {W : (S × (∀ i, A i)) → Transcript oracleRoles s → Type}
 
 #check OracleVerifier.rbrKnowledgeSoundness_cast (S := S) (T := T) (ambient := ambient)
   (inputs := .ofIndexed A O) (outputs := outputs) (Win := Win) (W := W)
@@ -72,9 +72,9 @@ variable {inputs : OracleBundle} {V V' : OracleVerifier ambient s S T inputs out
 
 -- Agreement follows from equal decisions and outputs on every transcript.
 example
-    (hd : ∀ (stmt : S) (tr : Transcript oracleSig s),
+    (hd : ∀ (stmt : S) (tr : Transcript oracleRoles s),
       V.decide stmt _ (toView s tr) = V'.decide stmt _ (toView s tr))
-    (ho : ∀ (stmt : S) (data : inputs.Data) (tr : Transcript oracleSig s),
+    (ho : ∀ (stmt : S) (data : inputs.Data) (tr : Transcript oracleRoles s),
       (V.outputMap stmt _ (toView s tr)).f (data, oracleMessages s tr) =
         (V'.outputMap stmt _ (toView s tr)).f (data, oracleMessages s tr)) :
     Agrees V V' := Agrees.of_decide_eq hd ho

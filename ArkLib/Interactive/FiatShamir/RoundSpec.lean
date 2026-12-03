@@ -35,16 +35,16 @@ variable {n : ℕ} {rounds : RoundSpec n} {ι S : Type} {ambient : OracleSpec ι
 variable {T : Path rounds.protocol → Type} {V : Verifier ambient rounds.protocol S T}
   {world : StatefulOracle unifSpec ambient}
   {input : PromiseRelation S} {output : PromiseRelation.Family (Path rounds.protocol) T}
-  {counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainSig rounds.protocol)) → Prop} [DecidablePred counts]
-  [DecidableEq S] [DecidableEq (ChallengeNode plainSig rounds.protocol)]
+  {counts : ℕ ⊕ (ι ⊕ (S × ChallengeNode plainRoles rounds.protocol)) → Prop} [DecidablePred counts]
+  [DecidableEq S] [DecidableEq (ChallengeNode plainRoles rounds.protocol)]
   [∀ i, SampleableType (rounds.Challenge i)]
   {ε : rounds.RoundErrors} {Q : ℕ}
-  {εNode : ChallengeNode plainSig rounds.protocol → ℝ≥0∞} {e : ℝ≥0∞}
+  {εNode : ChallengeNode plainRoles rounds.protocol → ℝ≥0∞} {e : ℝ≥0∞}
 
 /-- Round-by-round soundness with per-round errors gives state-restoration soundness with
 error `Q * (⨆ i, ε i) + ∑ i, ε i` when all keyed challenge queries count toward the budget `Q`. -/
 theorem Verifier.srSoundness_of_rbrSoundness_rounds
-    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol)
+    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainRoles rounds.protocol)
       (rounds.roundEps ε))
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srSoundness world counts input output Q
@@ -56,7 +56,8 @@ theorem Verifier.srSoundness_of_rbrSoundness_rounds
 error at most `(Q + n) * e`. The protocol has `n` rounds, and all keyed challenge queries
 count toward `Q`. -/
 theorem Verifier.srSoundness_of_rbrSoundness_rounds_uniform
-    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol) εNode)
+    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainRoles rounds.protocol)
+      εNode)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, εNode c ≤ e) :
     V.srSoundness world counts input output Q ((Q + n : ℕ) * e) :=
   Verifier.srSoundness_of_rbrSoundness_uniform h hcounts hε
@@ -65,7 +66,7 @@ theorem Verifier.srSoundness_of_rbrSoundness_rounds_uniform
 /-- Round-by-round soundness with per-round errors gives adaptive Fiat–Shamir soundness with
 error `Q * (⨆ i, ε i) + ∑ i, ε i` when all keyed challenge queries count toward the budget `Q`. -/
 theorem Verifier.fiatShamir_soundness_of_rbrSoundness_rounds
-    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol)
+    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainRoles rounds.protocol)
       (rounds.roundEps ε))
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     NARG.Verifier.soundness V.fiatShamir (world.prod (.cached _)) counts input output Q
@@ -77,15 +78,17 @@ theorem Verifier.fiatShamir_soundness_of_rbrSoundness_rounds
 error at most `(Q + n) * e`. The protocol has `n` rounds, and all keyed challenge queries
 count toward `Q`. -/
 theorem Verifier.fiatShamir_soundness_of_rbrSoundness_rounds_uniform
-    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainSig rounds.protocol) εNode)
+    (h : V.rbrSoundness world.impl input output (challengeQueryImpl plainRoles rounds.protocol)
+      εNode)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, εNode c ≤ e) :
     NARG.Verifier.soundness V.fiatShamir (world.prod (.cached _)) counts input output Q
       ((Q + n : ℕ) * e) :=
   V.fiatShamir_soundness_of_rbrSoundness counts Q world h hcounts hε
     (fun path => (rounds.card_challengeNodesOn path).le)
 
-variable {W : S → Transcript plainSig rounds.protocol → Type}
-  {relOut : (stmt : S) → (tr : Transcript plainSig rounds.protocol) → T tr.path → W stmt tr → Prop}
+variable {W : S → Transcript plainRoles rounds.protocol → Type}
+  {relOut : (stmt : S) → (tr : Transcript plainRoles rounds.protocol) → T tr.path → W stmt tr →
+    Prop}
 
 section StateRestoration
 
@@ -102,7 +105,7 @@ inputs. The extractor uses the statement, the completed transcript, and the deco
 witness. Its running time is unrestricted. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
-      (challengeQueryImpl plainSig rounds.protocol) (rounds.roundEps ε))
+      (challengeQueryImpl plainRoles rounds.protocol) (rounds.roundEps ε))
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
@@ -121,7 +124,7 @@ queries must count toward the budget `Q`, and the decoder must preserve the outp
 valid acceptances of admissible inputs. -/
 theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds_uniform
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
-      (challengeQueryImpl plainSig rounds.protocol) εNode)
+      (challengeQueryImpl plainRoles rounds.protocol) εNode)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
@@ -135,7 +138,7 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds_uniform
 
 end StateRestoration
 
-variable {Out Wout : Transcript plainSig (Protocol.narg (Path rounds.protocol)) → Type}
+variable {Out Wout : Transcript plainRoles (Protocol.narg (Path rounds.protocol)) → Type}
 
 /-- Round-by-round knowledge soundness with per-round errors gives adaptive Fiat–Shamir knowledge
 soundness. One extractor achieves error `Q * (⨆ i, ε i) + ∑ i, ε i` at every query budget `Q`.
@@ -147,8 +150,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds
     (D : S → Extractor.OutputDecoder (Out := Out) (Wout := Wout)
       (fun p => output (Protocol.narg.pathEquiv p)))
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
-      (challengeQueryImpl plainSig rounds.protocol) (rounds.roundEps ε))
-    (decode : ∀ stmt (tr : Transcript plainSig rounds.protocol),
+      (challengeQueryImpl plainRoles rounds.protocol) (rounds.roundEps ε))
+    (decode : ∀ stmt (tr : Transcript plainRoles rounds.protocol),
       Wout ⟨tr.path, ()⟩ → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →
@@ -174,8 +177,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds_u
     (D : S → Extractor.OutputDecoder (Out := Out) (Wout := Wout)
       (fun p => output (Protocol.narg.pathEquiv p)))
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl input.admissible input.rel relOut
-      (challengeQueryImpl plainSig rounds.protocol) εNode)
-    (decode : ∀ stmt (tr : Transcript plainSig rounds.protocol),
+      (challengeQueryImpl plainRoles rounds.protocol) εNode)
+    (decode : ∀ stmt (tr : Transcript plainRoles rounds.protocol),
       Wout ⟨tr.path, ()⟩ → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, input.admissible stmt →
       V.validAcceptance world.impl stmt tr (· = t) → (output tr.path).rel t w →

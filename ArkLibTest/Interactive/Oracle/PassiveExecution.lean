@@ -71,7 +71,7 @@ def verifier : OracleVerifier ambient protocol Unit (fun _ => Nat) inputs (fun _
 
 /-- The prover announces `true`, records 1, sends `(11, hidden)`, receives the challenge, records
 4, sends `(challenge + 1, 99)`, and keeps `(777, hidden)` as private output. -/
-def prover (hidden : Nat) : Prover oracleSig ambient protocol (fun _ => Nat × Nat) :=
+def prover (hidden : Nat) : Prover oracleRoles ambient protocol (fun _ => Nat × Nat) :=
   pure ⟨true, do
     let _ ← liftM (ambient.query 1)
     pure ⟨(11, hidden), pure fun (challenge : Nat) => do
@@ -79,7 +79,7 @@ def prover (hidden : Nat) : Prover oracleSig ambient protocol (fun _ => Nat × N
       pure ⟨(challenge + 1, 99), pure (777, hidden)⟩⟩⟩
 
 /-- Record each ambient tag and answer it with itself; answer the only challenge with `draw`. -/
-def logger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleSig protocol)
+def logger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleRoles protocol)
     (StateM (List Nat)) where
   toFun
   | .inl tag => do modify (· ++ [tag]); pure tag
@@ -94,7 +94,7 @@ def observed (hidden : Nat) :=
   (simulateQ (logger 18) (verifier.run () seven (prover hidden))).run []
 
 /-- The verifier's view of the run's transcript, with the verdict. -/
-def publicResult (hidden : Nat) : Transcript viewSig protocol × Option Nat :=
+def publicResult (hidden : Nat) : Transcript viewRoles protocol × Option Nat :=
   ((toView protocol (observed hidden).1.1).val, (observed hidden).1.2.2.map Prod.fst)
 
 -- ExecutionExample 1, restated: the old-layer verifier computes its challenge 7 + 11 by querying.
@@ -151,14 +151,14 @@ example (hidden : Nat) :
     verifier.run () seven (prover hidden) = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
         ((prover hidden).simulate
-          ⟨fun q => liftM ((ambient + challengeSpec oracleSig protocol).query (.inl q))⟩)
-        (sampler oracleSig protocol (fun c =>
-          liftM ((ambient + challengeSpec oracleSig protocol).query (.inr c))))
+          ⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩)
+        (sampler oracleRoles protocol (fun c =>
+          liftM ((ambient + challengeSpec oracleRoles protocol).query (.inr c))))
       let p := Transcript.path tr
       let verdict ← simulateQ
         (QueryImpl.addLift
-          (⟨fun q => liftM ((ambient + challengeSpec oracleSig protocol).query (.inl q))⟩ :
-            QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig protocol)))
+          (⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
+            QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)))
           ((pathBundle inputs protocol p).answer (seven, oracleMessages protocol tr)))
         (verifier.decide () p (toView protocol tr)).run
       pure ⟨tr, out, verdict.map fun t => (t,
@@ -243,23 +243,23 @@ def verifier (proceed : Bool) :=
 
 /-- The prefix prover records 10, sends `(11, hidden)`, receives the challenge, records 14, and
 passes on the challenge and `hidden` plus the answer. -/
-def firstProver (hidden : Nat) : Prover oracleSig ambient firstProtocol (fun _ => Nat × Nat) := do
+def firstProver (hidden : Nat) : Prover oracleRoles ambient firstProtocol (fun _ => Nat × Nat) := do
   let _ ← liftM (ambient.query 10)
   pure ⟨(11, hidden), pure fun (challenge : Nat) => do
     let response : Nat ← liftM (ambient.query 14)
     pure (challenge, hidden + response)⟩
 
 /-- The suffix prover records 15 and sends `(challenge + 1, memory)`, keeping `memory`. -/
-def secondProver (mid : Nat × Nat) : Prover oracleSig ambient pairSend (fun _ => Nat) := do
+def secondProver (mid : Nat × Nat) : Prover oracleRoles ambient pairSend (fun _ => Nat) := do
   let _ ← liftM (ambient.query 15)
   pure ⟨(mid.1 + 1, mid.2), pure mid.2⟩
 
 /-- The whole prover, built by `Prover.append`. -/
-def prover (hidden : Nat) : Prover oracleSig ambient combined (fun _ => Nat) :=
+def prover (hidden : Nat) : Prover oracleRoles ambient combined (fun _ => Nat) :=
   Prover.append (firstProver hidden) (fun _ mid => pure (secondProver mid))
 
 /-- Record each ambient tag and answer it with itself; answer the only challenge with `draw`. -/
-def logger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleSig combined)
+def logger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleRoles combined)
     (StateM (List Nat)) where
   toFun
   | .inl tag => do modify (· ++ [tag]); pure tag
@@ -347,7 +347,7 @@ def quietVerifier :
   outputMap _ p _ := noOutputMap (pathBundle inputs pairSend p)
 
 /-- The next prover records 41 and sends `(11, 0)`. -/
-def nextProver : Prover oracleSig ambient pairSend (fun _ => Unit) := do
+def nextProver : Prover oracleRoles ambient pairSend (fun _ => Unit) := do
   let _ ← liftM (ambient.query 41)
   pure ⟨(11, 0), pure ()⟩
 
@@ -364,24 +364,24 @@ def movedCompatible :
 def movedVerifier := completedVerifier.append (fun _ => quietVerifier) movedCompatible
 
 /-- A protocol without nodes has no challenges. -/
-theorem noChallengeDone : ChallengeNode oracleSig done → False := fun c => c.val.elim
+theorem noChallengeDone : ChallengeNode oracleRoles done → False := fun c => c.val.elim
 
 /-- A single oracle send has no challenges. -/
-theorem noChallengeOpaque : ChallengeNode oracleSig pairSend → False := by
+theorem noChallengeOpaque : ChallengeNode oracleRoles pairSend → False := by
   rintro ⟨_ | ⟨_, n⟩, h⟩
   · exact nomatch h
   · exact n.elim
 
 /-- Interpret a run without challenges in the ambient oracle. -/
-def ambientOnly {s : OracleProtocol} (none : ChallengeNode oracleSig s → False) {α : Type}
-    (program : OracleComp (ambient + challengeSpec oracleSig s) α) : OracleComp ambient α :=
+def ambientOnly {s : OracleProtocol} (none : ChallengeNode oracleRoles s → False) {α : Type}
+    (program : OracleComp (ambient + challengeSpec oracleRoles s) α) : OracleComp ambient α :=
   simulateQ (⟨fun
       | .inl q => liftM (ambient.query q)
       | .inr c => (none c).elim⟩ :
-    QueryImpl (ambient + challengeSpec oracleSig s) (OracleComp ambient)) program
+    QueryImpl (ambient + challengeSpec oracleRoles s) (OracleComp ambient)) program
 
 /-- The prover of the completed part has no effects. -/
-def idleProver : Prover oracleSig ambient done (fun _ => Unit) :=
+def idleProver : Prover oracleRoles ambient done (fun _ => Unit) :=
   (pure () : OracleComp ambient Unit)
 
 /-- The completed decision's run, then the next interaction's run. -/
@@ -461,22 +461,22 @@ def publicVerifier :=
   firstPublicVerifier.append (fun _ => secondPublicVerifier) publicCompatible
 
 /-- The prefix prover records 48, sends `()` and keeps `hidden`. -/
-def firstPublicProver (hidden : Nat) : Prover oracleSig ambient firstPublic (fun _ => Nat) := do
+def firstPublicProver (hidden : Nat) : Prover oracleRoles ambient firstPublic (fun _ => Nat) := do
   let _ ← liftM (ambient.query 48)
   pure ⟨(), pure hidden⟩
 
 /-- After the challenge the suffix prover records 51 and keeps `memory + challenge + response`. -/
-def secondPublicProver (memory : Nat) : Prover oracleSig ambient secondPublic (fun _ => Nat) :=
+def secondPublicProver (memory : Nat) : Prover oracleRoles ambient secondPublic (fun _ => Nat) :=
   pure fun (challenge : Nat) => do
     let response : Nat ← liftM (ambient.query 51)
     pure (memory + challenge + response)
 
 /-- The whole prover, built by `Prover.append`. -/
-def publicProver (hidden : Nat) : Prover oracleSig ambient combinedPublic (fun _ => Nat) :=
+def publicProver (hidden : Nat) : Prover oracleRoles ambient combinedPublic (fun _ => Nat) :=
   Prover.append (firstPublicProver hidden) (fun _ memory => pure (secondPublicProver memory))
 
 /-- Record each ambient tag; record the challenge draw as its value. -/
-def publicLogger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleSig combinedPublic)
+def publicLogger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleRoles combinedPublic)
     (StateM (List Nat)) where
   toFun
   | .inl tag => do modify (· ++ [tag]); pure tag

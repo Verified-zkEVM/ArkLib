@@ -61,14 +61,14 @@ section Execution
 
 variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-  {Out : Transcript oracleSig s → Type}
+  {Out : Transcript oracleRoles s → Type}
 
 /-- Run the prover setup `setup`, which computes a prover, and log its queries as an entry of its
 own at the empty partial transcript. Then run `runWithQueriesByMove` with that prover. -/
 def runWithProverSetup (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data)
-    (setup : OracleComp (unifSpec + ambient) (Prover oracleSig (unifSpec + ambient) s Out)) :
-    OracleComp (unifSpec + (ambient + challengeSpec oracleSig s)) (QueriesByMove V Out) := do
+    (setup : OracleComp (unifSpec + ambient) (Prover oracleRoles (unifSpec + ambient) s Out)) :
+    OracleComp (unifSpec + (ambient + challengeSpec oracleRoles s)) (QueriesByMove V Out) := do
   let (prover, queries) ← OracleComp.withWorldQueryLog
     (simulateQ QueryImpl.proverWithCoins setup)
   let result ← V.runWithQueriesByMove stmt data prover
@@ -83,7 +83,7 @@ def QueriesByMove.toAmbient {V : OracleVerifier ambient s S T inputs outputs}
 /-- Keeping only the ambient queries of the decision turns `runWithQueriesByMove` into
 `runWithAmbientQueriesByMove`. In particular, both have the same entries for the moves. -/
 theorem toAmbient_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     QueriesByMove.toAmbient <$> V.runWithQueriesByMove stmt data prover =
       V.runWithAmbientQueriesByMove stmt data prover := by
   simp only [runWithQueriesByMove, runWithAmbientQueriesByMove, executeWith, Functor.map_map,
@@ -98,11 +98,11 @@ section Logged
 
 variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-  {Out : Transcript oracleSig s → Type}
+  {Out : Transcript oracleRoles s → Type}
 
 /-- Forgetting the entries of `runWithQueriesByMove` gives `runWithLog`. -/
 theorem toLog_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     QueriesByMove.toLog <$> V.runWithQueriesByMove stmt data prover =
       V.runWithLog stmt data prover :=
   (V.runWithQueriesByMove_toLog stmt data prover).trans (by
@@ -111,7 +111,7 @@ theorem toLog_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outp
 
 /-- Forgetting all the queries of `runWithQueriesByMove` gives `runWithCoins`. -/
 theorem map_fst_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     QueriesByMove.outcome <$> V.runWithQueriesByMove stmt data prover =
       V.runWithCoins stmt data prover := by
   have h := congrArg (Functor.map Sigma.fst) (V.toLog_runWithQueriesByMove stmt data prover)
@@ -120,7 +120,7 @@ theorem map_fst_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs ou
 /-- Forgetting the entries of `runWithQueriesByMove` and keeping only the ambient queries of the
 decision gives `runWithAmbientLog`. -/
 theorem toAmbientLog_runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     (fun r : QueriesByMove V Out =>
       (r.outcome, (concatQueries r.moves).fst, r.decisionQueries.fst)) <$>
         V.runWithQueriesByMove stmt data prover = V.runWithAmbientLog stmt data prover := by
@@ -132,12 +132,12 @@ theorem toAmbientLog_runWithQueriesByMove (V : OracleVerifier ambient s S T inpu
 followed by `runWithLog`, with the setup queries in front of the prover log. -/
 theorem toLog_runWithProverSetup (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data)
-    (setup : OracleComp (unifSpec + ambient) (Prover oracleSig (unifSpec + ambient) s Out)) :
+    (setup : OracleComp (unifSpec + ambient) (Prover oracleRoles (unifSpec + ambient) s Out)) :
     QueriesByMove.toLog <$> V.runWithProverSetup stmt data setup = (do
       let (prover, queries) ← OracleComp.withWorldQueryLog
         (simulateQ QueryImpl.proverWithCoins setup)
       (fun z => (⟨z.1, queries ++ z.2.1, z.2.2⟩ :
-        (obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) × QueryLog ambient ×
+        (obs : Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) × QueryLog ambient ×
           QueryLog (ambient + (pathBundle inputs s (Transcript.path obs.1)).spec)))
         <$> V.runWithLog stmt data prover) := by
   simp only [runWithProverSetup, _root_.map_bind, LawfulApplicative.map_pure]
@@ -150,11 +150,11 @@ theorem toLog_runWithProverSetup (V : OracleVerifier ambient s S T inputs output
 with the prover it computes. -/
 theorem map_fst_runWithProverSetup (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data)
-    (setup : OracleComp (unifSpec + ambient) (Prover oracleSig (unifSpec + ambient) s Out)) :
+    (setup : OracleComp (unifSpec + ambient) (Prover oracleRoles (unifSpec + ambient) s Out)) :
     QueriesByMove.outcome <$> V.runWithProverSetup stmt data setup = (do
       let prover ← simulateQ QueryImpl.proverWithCoins setup
       V.runWithCoins stmt data prover) := by
-  let program := simulateQ (QueryImpl.proverWithCoins (chal := challengeSpec oracleSig s)) setup
+  let program := simulateQ (QueryImpl.proverWithCoins (chal := challengeSpec oracleRoles s)) setup
   trans program.withWorldQueryLog >>= fun r => V.runWithCoins stmt data r.1
   · simp only [runWithProverSetup, _root_.map_bind, LawfulApplicative.map_pure]
     refine bind_congr fun r => ?_
@@ -168,8 +168,8 @@ theorem map_fst_runWithProverSetup (V : OracleVerifier ambient s S T inputs outp
 example a stateful runtime. -/
 theorem simulateQ_toLog_runWithQueriesByMove {m : Type → Type u} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleSig s)) m) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleRoles s)) m) (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     QueriesByMove.toLog <$> simulateQ handler (V.runWithQueriesByMove stmt data prover) =
       simulateQ handler (V.runWithLog stmt data prover) := by
   rw [← simulateQ_map, toLog_runWithQueriesByMove]
@@ -180,11 +180,11 @@ section AmbientQueriesByMove
 
 variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-  {Out : Transcript oracleSig s → Type}
+  {Out : Transcript oracleRoles s → Type}
 
 /-- Forgetting the entries of `runWithAmbientQueriesByMove` gives `runWithAmbientLog`. -/
 theorem toLog_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     AmbientQueriesByMove.toLog <$> V.runWithAmbientQueriesByMove stmt data prover =
       V.runWithAmbientLog stmt data prover :=
   (V.runWithAmbientQueriesByMove_toLog stmt data prover).trans (by
@@ -193,7 +193,7 @@ theorem toLog_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inpu
 
 /-- Forgetting all the queries of `runWithAmbientQueriesByMove` gives `runWithCoins`. -/
 theorem map_fst_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     AmbientQueriesByMove.outcome <$> V.runWithAmbientQueriesByMove stmt data prover =
       V.runWithCoins stmt data prover := by
   have h := congrArg (Functor.map Prod.fst) (V.toLog_runWithAmbientQueriesByMove stmt data prover)
@@ -203,8 +203,8 @@ theorem map_fst_runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T in
 monad. -/
 theorem simulateQ_toLog_runWithAmbientQueriesByMove {m : Type → Type u} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient s S T inputs outputs)
-    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleSig s)) m) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleRoles s)) m) (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     AmbientQueriesByMove.toLog <$>
         simulateQ handler (V.runWithAmbientQueriesByMove stmt data prover) =
       simulateQ handler (V.runWithAmbientLog stmt data prover) := by

@@ -20,8 +20,7 @@ which runs from `L_mid` to `L_out`. On a false input, `ε₁` bounds the chance 
 a true intermediate statement. From an admissible false intermediate statement, `ε₂` bounds
 the chance that `V₂` accepts a true output, uniformly in the state left by the prefix.
 
-In a classical experiment the slots are coins, world, then challenges. The verifier's embedding
-sends its queries to the world.
+The classical experiment orders coins, world, then challenges. The verifier queries the world.
 
 ## The main result
 
@@ -64,7 +63,6 @@ verifier's composed run in this form.
 universe uA
 
 namespace Interactive
-
 open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
@@ -340,29 +338,29 @@ def appendPrefixRun {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
 returned continuation, then the end decision on the whole transcript. -/
 def Verifier.suffixRun {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type}
     {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V : Verifier ambient (s₁.append s₂) S T) (stmt : S)
-    (b : RunBoundary plainSig ambient s₁ s₂ Out) :
-    OracleComp (ambient + challengeSpec plainSig (s₁.append s₂))
-      (Outcome plainSig (s₁.append s₂) Out T) := do
+    (b : RunBoundary plainRoles ambient s₁ s₂ Out) :
+    OracleComp (ambient + challengeSpec plainRoles (s₁.append s₂))
+      (Outcome plainRoles (s₁.append s₂) Out T) := do
   let ⟨tail, out, _⟩ ← Interaction.TwoParty.Lens.run _ b.2.1
-    (sampler plainSig _ (suffixDraw plainSig s₁ s₂
-      (QueryImpl.ofLift (challengeSpec plainSig (s₁.append s₂))
-        (OracleComp (ambient + challengeSpec plainSig (s₁.append s₂))))
+    (sampler plainRoles _ (suffixDraw plainRoles s₁ s₂
+      (QueryImpl.ofLift (challengeSpec plainRoles (s₁.append s₂))
+        (OracleComp (ambient + challengeSpec plainRoles (s₁.append s₂))))
       (Transcript.path b.1)))
   let tr := Transcript.append s₁ s₂ b.1 tail
   let verdict ← OracleComp.liftComp
     (V.decide stmt tr.path (toPlainView _ tr)).run
-    (ambient + challengeSpec plainSig (s₁.append s₂))
+    (ambient + challengeSpec plainRoles (s₁.append s₂))
   pure ⟨tr, out, verdict⟩
 
 /-- A run on an appended plain protocol is its prefix interaction followed by the rest of the
 run at the actual boundary. The verifier is arbitrary, so this covers `Verifier.append`. -/
 theorem Verifier.run_eq_bind {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type}
     {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V : Verifier ambient (s₁.append s₂) S T) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out) :
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out) :
     V.run stmt prover = appendPrefixRun prover >>= V.suffixRun stmt := by
   simp only [Verifier.run, appendPrefixRun]
   rw [plainSampler_append_eq, run_splitSampler]
@@ -376,16 +374,16 @@ def OracleVerifier.suffixRun {s₁ : OracleProtocol} {s₂ : Path s₁ → Oracl
     {inputs : OracleBundle}
     {outputs : Path (s₁.append s₂) → OracleBundle} {S : Type}
     {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript oracleSig (s₁.append s₂) → Type}
+    {Out : Transcript oracleRoles (s₁.append s₂) → Type}
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs) (stmt : S)
     (data : inputs.Data)
-    (b : RunBoundary oracleSig ambient s₁ s₂ Out) :
-    OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))
-      (Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs)) := do
+    (b : RunBoundary oracleRoles ambient s₁ s₂ Out) :
+    OracleComp (ambient + challengeSpec oracleRoles (s₁.append s₂))
+      (Outcome oracleRoles (s₁.append s₂) Out (OracleVerifier.Output T outputs)) := do
   let ⟨tail, out, _⟩ ← Interaction.TwoParty.Lens.run _ b.2.1
-    (sampler oracleSig _ (suffixDraw oracleSig s₁ s₂
-      (QueryImpl.ofLift (challengeSpec oracleSig (s₁.append s₂))
-        (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))))
+    (sampler oracleRoles _ (suffixDraw oracleRoles s₁ s₂
+      (QueryImpl.ofLift (challengeSpec oracleRoles (s₁.append s₂))
+        (OracleComp (ambient + challengeSpec oracleRoles (s₁.append s₂))))
       (Transcript.path b.1)))
   let tr := Transcript.append s₁ s₂ b.1 tail
   let p := tr.path
@@ -393,8 +391,8 @@ def OracleVerifier.suffixRun {s₁ : OracleProtocol} {s₂ : Path s₁ → Oracl
   let resources := (data, oracleMessages _ tr)
   let verdict ← simulateQ
     (QueryImpl.addLift
-      ((QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))) :
-        QueryImpl ambient (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂))))
+      ((QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleRoles (s₁.append s₂))))
+        : QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles (s₁.append s₂))))
       ((pathBundle inputs _ p).answer resources))
     (V.decide stmt p view).run
   pure ⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt p view).f resources)⟩
@@ -407,9 +405,9 @@ theorem OracleVerifier.run_eq_bind {s₁ : OracleProtocol}
     {inputs : OracleBundle}
     {outputs : Path (s₁.append s₂) → OracleBundle} {S : Type}
     {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript oracleSig (s₁.append s₂) → Type}
+    {Out : Transcript oracleRoles (s₁.append s₂) → Type}
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out) :
+    (data : inputs.Data) (prover : Prover oracleRoles ambient (s₁.append s₂) Out) :
     V.run stmt data prover = appendPrefixRun prover >>= V.suffixRun stmt data := by
   simp only [OracleVerifier.run_eq, appendPrefixRun]
   rw [sampler_append_eq, run_splitSampler]
@@ -482,25 +480,26 @@ boundaries, each of which records the prefix result and the oracle state. The su
 holds almost everywhere and includes the verifier's end decision. The verifier is arbitrary,
 so this covers `Verifier.append`. -/
 theorem Verifier.append_soundness_weighted_ae {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
-    {S : Type} {T : Path (s₁.append s₂) → Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {S : Type} {T : Path (s₁.append s₂) → Type} {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V : Verifier ambient (s₁.append s₂) S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig (s₁.append s₂))) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out)
-    (Exceptional : RunBoundary plainSig ambient s₁ s₂ Out × oracle.State → Prop)
-    (Success : Outcome plainSig (s₁.append s₂) Out T → Prop)
-    (error : RunBoundary plainSig ambient s₁ s₂ Out × oracle.State → ℝ≥0∞)
-    (hsuffix : letI : MeasurableSpace (RunBoundary plainSig ambient s₁ s₂ Out × oracle.State) := ⊤
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles (s₁.append s₂)))
+      (stmt : S)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out)
+    (Exceptional : RunBoundary plainRoles ambient s₁ s₂ Out × oracle.State → Prop)
+    (Success : Outcome plainRoles (s₁.append s₂) Out T → Prop)
+    (error : RunBoundary plainRoles ambient s₁ s₂ Out × oracle.State → ℝ≥0∞)
+    (hsuffix : letI : MeasurableSpace (RunBoundary plainRoles ambient s₁ s₂ Out × oracle.State) := ⊤
       ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ Exceptional b →
           Pr{let obs ← (simulateQ oracle.impl (V.suffixRun stmt b.1)).run' b.2}[Success obs] ≤
             error b) :
-    letI : MeasurableSpace (RunBoundary plainSig ambient s₁ s₂ Out × oracle.State) := ⊤
+    letI : MeasurableSpace (RunBoundary plainRoles ambient s₁ s₂ Out × oracle.State) := ⊤
     Pr{let obs ← oracle.experiment (liftComp (V.run stmt prover) _)}[Success obs] ≤
       Pr{let b ← (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[
         Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b
           ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run] := by
-  let : MeasurableSpace (RunBoundary plainSig ambient s₁ s₂ Out × oracle.State) := ⊤
+  let : MeasurableSpace (RunBoundary plainRoles ambient s₁ s₂ Out × oracle.State) := ⊤
   rw [StatefulOracle.experiment_liftComp, V.run_eq_bind, simulateQ_bind, runGame_bind]
   exact prEvent_bind_le_prEvent_add_lintegral_ae _ _ Exceptional Success error hsuffix
 
@@ -511,17 +510,18 @@ boundary. Each boundary records the prefix result and the oracle state. The suff
 returned prover continuation and makes the end decision.
 `Verifier.append_soundness_of_standalone` starts from standalone suffix soundness. -/
 theorem Verifier.append_soundness {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
-    {S : Type} {T : Path (s₁.append s₂) → Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {S : Type} {T : Path (s₁.append s₂) → Type} {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V : Verifier ambient (s₁.append s₂) S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig (s₁.append s₂))) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out)
-    (Good Admissible : RunBoundary plainSig ambient s₁ s₂ Out × oracle.State → Prop)
-    (Success : Outcome plainSig (s₁.append s₂) Out T → Prop) (ε₁ δ ε₂ : ℝ≥0∞)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles (s₁.append s₂)))
+      (stmt : S)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out)
+    (Good Admissible : RunBoundary plainRoles ambient s₁ s₂ Out × oracle.State → Prop)
+    (Success : Outcome plainRoles (s₁.append s₂) Out T → Prop) (ε₁ δ ε₂ : ℝ≥0∞)
     (hprefix : Pr{let b ←
         (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[Good b] ≤ ε₁)
     (hadmissible : Pr{let b ←
         (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[¬ Admissible b] ≤ δ)
-    (hsuffix : letI : MeasurableSpace (RunBoundary plainSig ambient s₁ s₂ Out × oracle.State) := ⊤
+    (hsuffix : letI : MeasurableSpace (RunBoundary plainRoles ambient s₁ s₂ Out × oracle.State) := ⊤
       ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ Good b → Admissible b →
           Pr{let obs ← (simulateQ oracle.impl (V.suffixRun stmt b.1)).run' b.2}[Success obs] ≤ ε₂) :
@@ -542,25 +542,28 @@ theorem OracleVerifier.append_soundness_weighted_ae {s₁ : OracleProtocol}
     {inputs : OracleBundle}
     {outputs : Path (s₁.append s₂) → OracleBundle} {S : Type}
     {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript oracleSig (s₁.append s₂) → Type}
+    {Out : Transcript oracleRoles (s₁.append s₂) → Type}
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (s₁.append s₂))) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
-    (TruthMid Admissible : RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State → Prop)
-    (Success : Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
-    (error : RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State → ℝ≥0∞) (εtruth εinvalid : ℝ≥0∞)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (s₁.append s₂)))
+      (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleRoles ambient (s₁.append s₂) Out)
+    (TruthMid Admissible : RunBoundary oracleRoles ambient s₁ s₂ Out × oracle.State → Prop)
+    (Success : Outcome oracleRoles (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
+    (error : RunBoundary oracleRoles ambient s₁ s₂ Out × oracle.State → ℝ≥0∞) (εtruth εinvalid :
+      ℝ≥0∞)
     (htruth : Pr{let b ←
         (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[TruthMid b] ≤
           εtruth)
     (hinvalid : Pr{let b ← (oracle.init >>=
         (simulateQ oracle.impl (appendPrefixRun prover)).run)}[¬ TruthMid b ∧ ¬ Admissible b] ≤
           εinvalid)
-    (hsuffix : letI : MeasurableSpace (RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State) := ⊤
+    (hsuffix : letI : MeasurableSpace (RunBoundary oracleRoles ambient s₁ s₂ Out × oracle.State)
+      := ⊤
       ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ TruthMid b → Admissible b →
           Pr{let obs ← (simulateQ oracle.impl (V.suffixRun stmt data b.1)).run' b.2}[Success obs] ≤
             error b) :
-    letI : MeasurableSpace (RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State) := ⊤
+    letI : MeasurableSpace (RunBoundary oracleRoles ambient s₁ s₂ Out × oracle.State) := ⊤
     Pr{let obs ← oracle.experiment (liftComp (V.run stmt data prover) _)}[Success obs] ≤
       εtruth + εinvalid + ∫⁻ b in {b | ¬ TruthMid b ∧ Admissible b}, error b
         ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run] := by
@@ -577,12 +580,13 @@ theorem OracleVerifier.append_soundness_ae {s₁ : OracleProtocol}
     {inputs : OracleBundle}
     {outputs : Path (s₁.append s₂) → OracleBundle} {S : Type}
     {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript oracleSig (s₁.append s₂) → Type}
+    {Out : Transcript oracleRoles (s₁.append s₂) → Type}
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (s₁.append s₂))) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
-    (TruthMid Admissible : RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State → Prop)
-    (Success : Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (s₁.append s₂)))
+      (stmt : S)
+    (data : inputs.Data) (prover : Prover oracleRoles ambient (s₁.append s₂) Out)
+    (TruthMid Admissible : RunBoundary oracleRoles ambient s₁ s₂ Out × oracle.State → Prop)
+    (Success : Outcome oracleRoles (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
     (εtruth εinvalid ε : ℝ≥0∞)
     (htruth : Pr{let b ←
         (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[TruthMid b] ≤
@@ -590,7 +594,8 @@ theorem OracleVerifier.append_soundness_ae {s₁ : OracleProtocol}
     (hinvalid : Pr{let b ← (oracle.init >>=
         (simulateQ oracle.impl (appendPrefixRun prover)).run)}[¬ TruthMid b ∧ ¬ Admissible b] ≤
           εinvalid)
-    (hsuffix : letI : MeasurableSpace (RunBoundary oracleSig ambient s₁ s₂ Out × oracle.State) := ⊤
+    (hsuffix : letI : MeasurableSpace (RunBoundary oracleRoles ambient s₁ s₂ Out × oracle.State)
+      := ⊤
       ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ TruthMid b → Admissible b →
           Pr{let obs ← (simulateQ oracle.impl (V.suffixRun stmt data b.1)).run' b.2}[Success obs] ≤
@@ -609,20 +614,20 @@ theorem OracleVerifier.run_append_soundness_weighted_ae {s₁ : OracleProtocol}
     {inputs : OracleBundle}
     {outputs : Path (s₁.append s₂) → OracleBundle} {S : Type}
     {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript oracleSig (s₁.append s₂) → Type}
-    [EvalDistSemantics (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))]
-    [LawfulEvalDistSemantics (OracleComp (ambient + challengeSpec oracleSig (s₁.append s₂)))]
+    {Out : Transcript oracleRoles (s₁.append s₂) → Type}
+    [EvalDistSemantics (OracleComp (ambient + challengeSpec oracleRoles (s₁.append s₂)))]
+    [LawfulEvalDistSemantics (OracleComp (ambient + challengeSpec oracleRoles (s₁.append s₂)))]
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
-    (TruthMid Admissible : RunBoundary oracleSig ambient s₁ s₂ Out → Prop)
-    (Success : Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
-    (error : RunBoundary oracleSig ambient s₁ s₂ Out → ℝ≥0∞) (εtruth εinvalid : ℝ≥0∞)
+    (data : inputs.Data) (prover : Prover oracleRoles ambient (s₁.append s₂) Out)
+    (TruthMid Admissible : RunBoundary oracleRoles ambient s₁ s₂ Out → Prop)
+    (Success : Outcome oracleRoles (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
+    (error : RunBoundary oracleRoles ambient s₁ s₂ Out → ℝ≥0∞) (εtruth εinvalid : ℝ≥0∞)
     (htruth : Pr{let b ← appendPrefixRun prover}[TruthMid b] ≤ εtruth)
     (hinvalid : Pr{let b ← appendPrefixRun prover}[¬ TruthMid b ∧ ¬ Admissible b] ≤ εinvalid)
-    (hsuffix : letI : MeasurableSpace (RunBoundary oracleSig ambient s₁ s₂ Out) := ⊤
+    (hsuffix : letI : MeasurableSpace (RunBoundary oracleRoles ambient s₁ s₂ Out) := ⊤
       ∀ᵐ b ∂𝒟[appendPrefixRun prover], ¬ TruthMid b → Admissible b →
         Pr{let obs ← V.suffixRun stmt data b}[Success obs] ≤ error b) :
-    letI : MeasurableSpace (RunBoundary oracleSig ambient s₁ s₂ Out) := ⊤
+    letI : MeasurableSpace (RunBoundary oracleRoles ambient s₁ s₂ Out) := ⊤
     Pr{let obs ← V.run stmt data prover}[Success obs] ≤
       εtruth + εinvalid + ∫⁻ b in {b | ¬ TruthMid b ∧ Admissible b}, error b
         ∂𝒟[appendPrefixRun prover] := by
@@ -643,24 +648,24 @@ theorem OracleVerifier.append_soundness_runtime {s₁ : OracleProtocol}
     {inputs : OracleBundle}
     {outputs : Path (s₁.append s₂) → OracleBundle} {S : Type}
     {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript oracleSig (s₁.append s₂) → Type} {κ : Type} {imports : OracleSpec κ}
+    {Out : Transcript oracleRoles (s₁.append s₂) → Type} {κ : Type} {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : StatefulOracle imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
+    (runtime : StatefulOracle imports (ambient + challengeSpec oracleRoles (s₁.append s₂)))
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
+    (data : inputs.Data) (prover : Prover oracleRoles ambient (s₁.append s₂) Out)
     (Exceptional : StatefulOracle.RunResult runtime
-        (RunBoundary oracleSig ambient s₁ s₂ Out) → Prop)
-    (Success : Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
+        (RunBoundary oracleRoles ambient s₁ s₂ Out) → Prop)
+    (Success : Outcome oracleRoles (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
     (error : StatefulOracle.RunResult runtime
-        (RunBoundary oracleSig ambient s₁ s₂ Out) → ℝ≥0∞)
+        (RunBoundary oracleRoles ambient s₁ s₂ Out) → ℝ≥0∞)
     (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
-        (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
+        (RunBoundary oracleRoles ambient s₁ s₂ Out)) := ⊤
       (∫⁻ b in {b | ¬ Exceptional b},
         Pr{let result ← runtime.resume b (V.suffixRun stmt data)}[Success result.output]
           ∂𝒟[runtime.run (appendPrefixRun prover)]) ≤
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)]) :
     letI : MeasurableSpace (StatefulOracle.RunResult runtime
-      (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
+      (RunBoundary oracleRoles ambient s₁ s₂ Out)) := ⊤
     Pr{let result ← runtime.run (V.run stmt data prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by
@@ -674,25 +679,25 @@ that bound to the whole run and adds the probability of the exceptional set.
 `Verifier.append_soundness_runtime_ae` takes a pointwise premise instead. -/
 theorem Verifier.append_soundness_runtime {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {S : Type} {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type} {κ : Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : StatefulOracle imports (ambient + challengeSpec plainSig (s₁.append s₂)))
+    (runtime : StatefulOracle imports (ambient + challengeSpec plainRoles (s₁.append s₂)))
     (V : Verifier ambient (s₁.append s₂) S T) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out)
     (Exceptional : StatefulOracle.RunResult runtime
-        (RunBoundary plainSig ambient s₁ s₂ Out) → Prop)
-    (Success : Outcome plainSig (s₁.append s₂) Out T → Prop)
+        (RunBoundary plainRoles ambient s₁ s₂ Out) → Prop)
+    (Success : Outcome plainRoles (s₁.append s₂) Out T → Prop)
     (error : StatefulOracle.RunResult runtime
-        (RunBoundary plainSig ambient s₁ s₂ Out) → ℝ≥0∞)
+        (RunBoundary plainRoles ambient s₁ s₂ Out) → ℝ≥0∞)
     (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
-        (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
+        (RunBoundary plainRoles ambient s₁ s₂ Out)) := ⊤
       (∫⁻ b in {b | ¬ Exceptional b},
         Pr{let result ← runtime.resume b (V.suffixRun stmt)}[Success result.output]
           ∂𝒟[runtime.run (appendPrefixRun prover)]) ≤
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)]) :
     letI : MeasurableSpace (StatefulOracle.RunResult runtime
-      (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
+      (RunBoundary plainRoles ambient s₁ s₂ Out)) := ⊤
     Pr{let result ← runtime.run (V.run stmt prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by
@@ -707,23 +712,23 @@ theorem OracleVerifier.append_soundness_runtime_ae {s₁ : OracleProtocol}
     {inputs : OracleBundle}
     {outputs : Path (s₁.append s₂) → OracleBundle} {S : Type}
     {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript oracleSig (s₁.append s₂) → Type} {κ : Type} {imports : OracleSpec κ}
+    {Out : Transcript oracleRoles (s₁.append s₂) → Type} {κ : Type} {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : StatefulOracle imports (ambient + challengeSpec oracleSig (s₁.append s₂)))
+    (runtime : StatefulOracle imports (ambient + challengeSpec oracleRoles (s₁.append s₂)))
     (V : OracleVerifier ambient (s₁.append s₂) S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient (s₁.append s₂) Out)
+    (data : inputs.Data) (prover : Prover oracleRoles ambient (s₁.append s₂) Out)
     (Exceptional : StatefulOracle.RunResult runtime
-        (RunBoundary oracleSig ambient s₁ s₂ Out) → Prop)
-    (Success : Outcome oracleSig (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
+        (RunBoundary oracleRoles ambient s₁ s₂ Out) → Prop)
+    (Success : Outcome oracleRoles (s₁.append s₂) Out (OracleVerifier.Output T outputs) → Prop)
     (error : StatefulOracle.RunResult runtime
-        (RunBoundary oracleSig ambient s₁ s₂ Out) → ℝ≥0∞)
+        (RunBoundary oracleRoles ambient s₁ s₂ Out) → ℝ≥0∞)
     (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
-        (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
+        (RunBoundary oracleRoles ambient s₁ s₂ Out)) := ⊤
       ∀ᵐ b ∂𝒟[runtime.run (appendPrefixRun prover)], ¬ Exceptional b →
         Pr{let result ← runtime.resume b (V.suffixRun stmt data)}[Success result.output] ≤
           error b) :
     letI : MeasurableSpace (StatefulOracle.RunResult runtime
-      (RunBoundary oracleSig ambient s₁ s₂ Out)) := ⊤
+      (RunBoundary oracleRoles ambient s₁ s₂ Out)) := ⊤
     Pr{let result ← runtime.run (V.run stmt data prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by
@@ -735,24 +740,24 @@ every non-exceptional joint boundary, the resumed run succeeds with probability 
 at that boundary. -/
 theorem Verifier.append_soundness_runtime_ae {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {S : Type} {T : Path (s₁.append s₂) → Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type} {κ : Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : StatefulOracle imports (ambient + challengeSpec plainSig (s₁.append s₂)))
+    (runtime : StatefulOracle imports (ambient + challengeSpec plainRoles (s₁.append s₂)))
     (V : Verifier ambient (s₁.append s₂) S T) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out)
     (Exceptional : StatefulOracle.RunResult runtime
-        (RunBoundary plainSig ambient s₁ s₂ Out) → Prop)
-    (Success : Outcome plainSig (s₁.append s₂) Out T → Prop)
+        (RunBoundary plainRoles ambient s₁ s₂ Out) → Prop)
+    (Success : Outcome plainRoles (s₁.append s₂) Out T → Prop)
     (error : StatefulOracle.RunResult runtime
-        (RunBoundary plainSig ambient s₁ s₂ Out) → ℝ≥0∞)
+        (RunBoundary plainRoles ambient s₁ s₂ Out) → ℝ≥0∞)
     (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
-        (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
+        (RunBoundary plainRoles ambient s₁ s₂ Out)) := ⊤
       ∀ᵐ b ∂𝒟[runtime.run (appendPrefixRun prover)], ¬ Exceptional b →
         Pr{let result ← runtime.resume b (V.suffixRun stmt)}[Success result.output] ≤
           error b) :
     letI : MeasurableSpace (StatefulOracle.RunResult runtime
-      (RunBoundary plainSig ambient s₁ s₂ Out)) := ⊤
+      (RunBoundary plainRoles ambient s₁ s₂ Out)) := ⊤
     Pr{let result ← runtime.run (V.run stmt prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by
@@ -781,34 +786,34 @@ verdict against the returned continuation. After a rejected prefix the suffix st
 and then rejects (`Verifier.onAccept_run_none`). Queries go to the run interface of the appended
 protocol. -/
 def Verifier.boundaryDecidedRun {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type} {T U : Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (stmt : S) (prover : Prover plainSig ambient (s₁.append s₂) Out) :
-    OracleComp (ambient + challengeSpec plainSig (s₁.append s₂))
-      (Outcome plainSig (s₁.append s₂) Out (fun _ => U)) := do
-  let o ← simulateQ (prefixQueries plainSig s₁ s₂) (V₁.run stmt (Focal.splitPrefix prover))
-  let r ← simulateQ (suffixQueries plainSig s₁ s₂ (Transcript.path o.1))
+    (stmt : S) (prover : Prover plainRoles ambient (s₁.append s₂) Out) :
+    OracleComp (ambient + challengeSpec plainRoles (s₁.append s₂))
+      (Outcome plainRoles (s₁.append s₂) Out (fun _ => U)) := do
+  let o ← simulateQ (prefixQueries plainRoles s₁ s₂) (V₁.run stmt (Focal.splitPrefix prover))
+  let r ← simulateQ (suffixQueries plainRoles s₁ s₂ (Transcript.path o.1))
     ((V₂ _).onAccept.run o.2.2 o.2.1)
   pure ⟨Transcript.append s₁ s₂ o.1 r.1, r.2.1, r.2.2⟩
 
 /-- A run of `V₁.append V₂` is the prefix interaction, the suffix interaction against the
 returned continuation, the prefix decision, and the suffix decision on its result. -/
 theorem Verifier.append_run_eq {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type} {T U : Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (stmt : S) (prover : Prover plainSig ambient (s₁.append s₂) Out) :
-    let full := ambient + challengeSpec plainSig (s₁.append s₂)
+    (stmt : S) (prover : Prover plainRoles ambient (s₁.append s₂) Out) :
+    let full := ambient + challengeSpec plainRoles (s₁.append s₂)
     let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
-    let draw : (c : ChallengeNode plainSig (s₁.append s₂)) →
-        OracleComp full (challengeSpec plainSig (s₁.append s₂) c) :=
+    let draw : (c : ChallengeNode plainRoles (s₁.append s₂)) →
+        OracleComp full (challengeSpec plainRoles (s₁.append s₂) c) :=
       fun c => liftM (full.query (.inr c))
     (V₁.append V₂).run stmt prover = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (Focal.splitPrefix prover))
-        (sampler plainSig s₁ (prefixDraw plainSig s₁ s₂ draw))
+        (sampler plainRoles s₁ (prefixDraw plainRoles s₁ s₂ draw))
       let r ← Interaction.TwoParty.Lens.run _ (Prover.simulate toFull o.2.1)
-        (sampler plainSig _ (suffixDraw plainSig s₁ s₂ draw (Transcript.path o.1)))
+        (sampler plainRoles _ (suffixDraw plainRoles s₁ s₂ draw (Transcript.path o.1)))
       let mid ← liftComp (V₁.decide stmt (Transcript.path o.1)
         (toPlainView s₁ o.1)).run full
       let v ← liftComp ((V₂ _).onAccept.decide mid (Transcript.path r.1)
@@ -816,7 +821,7 @@ theorem Verifier.append_run_eq {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
       pure ⟨Transcript.append s₁ s₂ o.1 r.1, r.2.1, v⟩) := by
   intro full toFull draw
   rw [Verifier.run_eq_bind, appendPrefixRun, splitPrefix_simulate]
-  conv_lhs => rw [← Strategy.mapOutput_id (sampler plainSig s₁ _), run_mapOutput_mapOutput]
+  conv_lhs => rw [← Strategy.mapOutput_id (sampler plainRoles s₁ _), run_mapOutput_mapOutput]
   rw [bind_assoc]
   refine bind_congr fun o => ?_
   rcases o with ⟨tr₁, k, ⟨⟩⟩
@@ -830,7 +835,7 @@ theorem Verifier.append_run_eq {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
       (V₁.decide stmt (Transcript.path tr₁) (toPlainView s₁ tr₁) >>= fun mid =>
         (V₂ _).decide mid (Transcript.path tail) (toPlainView _ tail)).run := by
     rw [Verifier.append_decide]
-    exact TranscriptAt.split_append plainSig s₁ s₂
+    exact TranscriptAt.split_append plainRoles s₁ s₂
       (fun p q v₁ v₂ => (V₁.decide stmt p v₁ >>= fun mid => (V₂ p).decide mid q v₂).run) tr₁ tail
   dsimp only
   rw [hd]
@@ -842,33 +847,33 @@ theorem Verifier.append_run_eq {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
 interaction against the returned continuation, and the suffix decision on its result. -/
 theorem Verifier.boundaryDecidedRun_eq {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type}
     {T U : Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (stmt : S) (prover : Prover plainSig ambient (s₁.append s₂) Out) :
-    let full := ambient + challengeSpec plainSig (s₁.append s₂)
+    (stmt : S) (prover : Prover plainRoles ambient (s₁.append s₂) Out) :
+    let full := ambient + challengeSpec plainRoles (s₁.append s₂)
     let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
-    let draw : (c : ChallengeNode plainSig (s₁.append s₂)) →
-        OracleComp full (challengeSpec plainSig (s₁.append s₂) c) :=
+    let draw : (c : ChallengeNode plainRoles (s₁.append s₂)) →
+        OracleComp full (challengeSpec plainRoles (s₁.append s₂) c) :=
       fun c => liftM (full.query (.inr c))
     Verifier.boundaryDecidedRun V₁ V₂ stmt prover = (do
       let o ← Interaction.TwoParty.Lens.run s₁ (Prover.simulate toFull (Focal.splitPrefix prover))
-        (sampler plainSig s₁ (prefixDraw plainSig s₁ s₂ draw))
+        (sampler plainRoles s₁ (prefixDraw plainRoles s₁ s₂ draw))
       let mid ← liftComp (V₁.decide stmt (Transcript.path o.1)
         (toPlainView s₁ o.1)).run full
       let r ← Interaction.TwoParty.Lens.run _ (Prover.simulate toFull o.2.1)
-        (sampler plainSig _ (suffixDraw plainSig s₁ s₂ draw (Transcript.path o.1)))
+        (sampler plainRoles _ (suffixDraw plainRoles s₁ s₂ draw (Transcript.path o.1)))
       let v ← liftComp ((V₂ _).onAccept.decide mid (Transcript.path r.1)
         (toPlainView _ r.1)).run full
       pure ⟨Transcript.append s₁ s₂ o.1 r.1, r.2.1, v⟩) := by
   intro full toFull draw
   have routeAmbient (t : Protocol) :
-      QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainSig t)) =
-        ⟨fun q => liftM ((ambient + challengeSpec plainSig t).query (.inl q))⟩ := rfl
+      QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainRoles t)) =
+        ⟨fun q => liftM ((ambient + challengeSpec plainRoles t).query (.inl q))⟩ := rfl
   have routeChallenge (t : Protocol) :
-      QueryImpl.ofLift (challengeSpec plainSig t)
-          (OracleComp (ambient + challengeSpec plainSig t)) =
-        ⟨fun c => liftM ((ambient + challengeSpec plainSig t).query (.inr c))⟩ := rfl
+      QueryImpl.ofLift (challengeSpec plainRoles t)
+          (OracleComp (ambient + challengeSpec plainRoles t)) =
+        ⟨fun c => liftM ((ambient + challengeSpec plainRoles t).query (.inr c))⟩ := rfl
   simp only [Verifier.boundaryDecidedRun, Verifier.run, routeAmbient, routeChallenge,
     simulateQ_bind, simulateQ_pure, bind_assoc]
   unfold prefixQueries suffixQueries QueryImpl.restrictLeft QueryImpl.restrictRight
@@ -888,10 +893,10 @@ theorem Verifier.boundaryDecidedRun_eq {s₁ : Protocol} {s₂ : Path s₁ → P
 /-- A prefix decision without ambient queries may be taken at the boundary: the two runs are
 equal. -/
 theorem Verifier.boundaryDecidedRun_eq_of_pure {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
-    {S : Type} {T U : Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {S : Type} {T U : Type} {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (stmt : S) (prover : Prover plainSig ambient (s₁.append s₂) Out)
+    (stmt : S) (prover : Prover plainRoles ambient (s₁.append s₂) Out)
     (hpure : ∀ p v, ∃ r, (V₁.decide stmt p v).run = pure r) :
     (V₁.append V₂).run stmt prover = Verifier.boundaryDecidedRun V₁ V₂ stmt prover := by
   rw [Verifier.append_run_eq, Verifier.boundaryDecidedRun_eq]
@@ -906,12 +911,12 @@ theorem Verifier.boundaryDecidedRun_eq_of_pure {s₁ : Protocol} {s₂ : Path s�
 the two experiments are equal in distribution. -/
 theorem Verifier.boundaryDecidedRun_evalDistEq_of_stateless
     {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
-    {S : Type} {T U : Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {S : Type} {T U : Type} {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
-    (stmt : S) (prover : Prover plainSig ambient (s₁.append s₂) Out)
+    (stmt : S) (prover : Prover plainRoles ambient (s₁.append s₂) Out)
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp) :
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp) :
     ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)).experiment
         (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ
       ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)).experiment
@@ -936,13 +941,13 @@ theorem Verifier.boundaryDecidedRun_evalDistEq_of_stateless
   exact hswap _ _ _ _
 
 private theorem append_soundness_of_standalone_run {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
-    {S : Type} {T U : Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {S : Type} {T U : Type} {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
     (hreorder : (fun obs => obs.2.2) <$>
         (world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ
@@ -950,18 +955,18 @@ private theorem append_soundness_of_standalone_run {s₁ : Protocol} {s₂ : Pat
         (world.prod (.ofStateless challenges)).experiment
           (liftComp (Verifier.boundaryDecidedRun V₁ V₂ stmt prover) _))
     (hprefix : Pr{let o ←
-        ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             o.2.2 = some t ∧ middle.language t] ≤ ε₁)
     (hadmissible : Pr{let o ←
-        ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
-    (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type) stmt,
+    (hsuffix : ∀ p state (Out : Transcript plainRoles (s₂ p) → Type) stmt,
       middle.admissible stmt → ¬ middle.language stmt →
-      ∀ prover : Prover plainSig ambient (s₂ p) Out,
+      ∀ prover : Prover plainRoles ambient (s₂ p) Out,
         Pr{let obs ← (({ world with init := pure state }).prod
-            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩)).experiment
+            (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩)).experiment
             (liftComp ((V₂ p).run stmt prover) _)}[
           ∃ u, obs.2.2 = some u ∧ output.language u] ≤ ε₂) :
     Pr{let obs ←
@@ -1009,13 +1014,13 @@ every suffix verifier is sound with error `ε₂` from every ambient state, even
 with private coins. The suffix models use the discrete measurable space on intermediate
 statements. -/
 theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
-    {S : Type} {T U : Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {S : Type} {T U : Type} {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
     (hreorder : (fun obs => obs.2.2) <$>
         (world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ
@@ -1023,19 +1028,19 @@ theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s
         (world.prod (.ofStateless challenges)).experiment
           (liftComp (Verifier.boundaryDecidedRun V₁ V₂ stmt prover) _))
     (hprefix : Pr{let o ←
-        ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             o.2.2 = some t ∧ middle.language t] ≤ ε₁)
     (hadmissible : Pr{let o ←
-        ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
-    (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+    (hsuffix : ∀ p state (Out : Transcript plainRoles (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
-      letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
+      letI : MeasurableSpace (Outcome plainRoles (s₂ p) Out (fun _ => U)) := ⊤
       ((V₂ p).classicalModel (Out := Out)
           (({ world with init := pure state }).prod
-            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+            (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ←
         ((world.prod (.ofStateless challenges)).experiment
@@ -1045,7 +1050,7 @@ theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s
     ε₁ δ ε₂ hreorder hprefix hadmissible ?_
   intro p state Out' t hadm hfalse next
   let : MeasurableSpace T := ⊤
-  let : MeasurableSpace (Outcome plainSig (s₂ p) Out' (fun _ => U)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles (s₂ p) Out' (fun _ => U)) := ⊤
   have h := hsuffix p state Out'
   rw [Verifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at h
   rw [prEvent_eq_evalDist _ _ measurable_from_top]
@@ -1057,31 +1062,31 @@ theorem Verifier.append_soundness_of_standalone {s₁ : Protocol} {s₂ : Path s
 the boundary leaves the law of the whole observation unchanged. -/
 theorem Verifier.append_soundness_of_standalone_of_evalDistEq {s₁ : Protocol}
     {s₂ : Path s₁ → Protocol} {S : Type} {T U : Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
     (hreorder : (world.prod (.ofStateless challenges)).experiment
       (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ
       (world.prod (.ofStateless challenges)).experiment
         (liftComp (Verifier.boundaryDecidedRun V₁ V₂ stmt prover) _))
     (hprefix : Pr{let o ←
-        ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             o.2.2 = some t ∧ middle.language t] ≤ ε₁)
     (hadmissible : Pr{let o ←
-        ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
-    (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+    (hsuffix : ∀ p state (Out : Transcript plainRoles (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
-      letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
+      letI : MeasurableSpace (Outcome plainRoles (s₂ p) Out (fun _ => U)) := ⊤
       ((V₂ p).classicalModel (Out := Out)
           (({ world with init := pure state }).prod
-            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+            (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ←
         ((world.prod (.ofStateless challenges)).experiment
@@ -1094,28 +1099,28 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {s₁ : Protocol}
 `ε₁ + δ + ε₂`. -/
 theorem Verifier.append_soundness_of_standalone_of_pure {s₁ : Protocol}
     {s₂ : Path s₁ → Protocol} {S : Type} {T U : Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
     (hpure : ∀ p v, ∃ r, (V₁.decide stmt p v).run = pure r)
     (hprefix : Pr{let o ←
-        ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             o.2.2 = some t ∧ middle.language t] ≤ ε₁)
     (hadmissible : Pr{let o ←
-        ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
-    (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+    (hsuffix : ∀ p state (Out : Transcript plainRoles (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
-      letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
+      letI : MeasurableSpace (Outcome plainRoles (s₂ p) Out (fun _ => U)) := ⊤
       ((V₂ p).classicalModel (Out := Out)
           (({ world with init := pure state }).prod
-            (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+            (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ←
         ((world.prod (.ofStateless challenges)).experiment
@@ -1129,29 +1134,29 @@ theorem Verifier.append_soundness_of_standalone_of_pure {s₁ : Protocol}
 suffix at `ε₁ + δ + ε₂`. -/
 theorem Verifier.append_soundness_of_standalone_of_stateless {s₁ : Protocol}
     {s₂ : Path s₁ → Protocol} {S : Type} {T U : Type}
-    {Out : Transcript plainSig (s₁.append s₂) → Type}
+    {Out : Transcript plainRoles (s₁.append s₂) → Type}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
     (hprefix : Pr{let o ←
         (((StatefulOracle.mk σ init (g.liftTarget _)).prod
-          (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+          (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
             (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         o.2.2 = some t ∧ middle.language t] ≤ ε₁)
     (hadmissible : Pr{let o ←
         (((StatefulOracle.mk σ init (g.liftTarget _)).prod
-          (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+          (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
             (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
-    (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+    (hsuffix : ∀ p state (Out : Transcript plainRoles (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
-      letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
+      letI : MeasurableSpace (Outcome plainRoles (s₂ p) Out (fun _ => U)) := ⊤
       ((V₂ p).classicalModel (Out := Out)
         ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
-          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+          (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ←
@@ -1179,9 +1184,9 @@ private theorem liftWorld_append {s₁ : Protocol} {s₂ : Path s₁ → Protoco
   cases v <;> simp
 
 private theorem reassocRight_prefixQueries {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
-    {α : Type} (program : OracleComp ((unifSpec + ambient) + challengeSpec plainSig s₁) α) :
-    simulateQ QueryImpl.reassocRight (simulateQ (prefixQueries plainSig s₁ s₂) program) =
-      simulateQ (prefixQueries plainSig s₁ s₂).routeWithCoins
+    {α : Type} (program : OracleComp ((unifSpec + ambient) + challengeSpec plainRoles s₁) α) :
+    simulateQ QueryImpl.reassocRight (simulateQ (prefixQueries plainRoles s₁ s₂) program) =
+      simulateQ (prefixQueries plainRoles s₁ s₂).routeWithCoins
         (simulateQ QueryImpl.reassocRight program) := by
   rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
   apply congrArg (simulateQ · program)
@@ -1195,25 +1200,25 @@ private theorem reassocRight_prefixQueries {s₁ : Protocol} {s₂ : Path s₁ �
   · simp only [QueryImpl.apply_compose, QueryImpl.reassocRight_apply_inr,
       simulateQ_HasQuery_query, QueryImpl.routeWithCoins, QueryImpl.add_apply_inr,
       QueryImpl.liftTarget_apply, prefixQueries]
-    let chal := challengeSpec plainSig (s₁.append s₂)
+    let chal := challengeSpec plainRoles (s₁.append s₂)
     let whole := (unifSpec + ambient) + chal
     let publicWorld := ambient + chal
     let draw := (QueryImpl.id' whole).restrictRight
     let publicDraw := (QueryImpl.id' publicWorld).restrictRight
-    change simulateQ QueryImpl.reassocRight (prefixDraw plainSig s₁ s₂ draw c) =
-      (liftM (prefixDraw plainSig s₁ s₂ publicDraw c) : OracleComp (unifSpec + publicWorld) _)
-    rw [← prefixDraw_comp plainSig (m := OracleComp whole)
+    change simulateQ QueryImpl.reassocRight (prefixDraw plainRoles s₁ s₂ draw c) =
+      (liftM (prefixDraw plainRoles s₁ s₂ publicDraw c) : OracleComp (unifSpec + publicWorld) _)
+    rw [← prefixDraw_comp plainRoles (m := OracleComp whole)
       (m' := OracleComp (unifSpec + publicWorld)) (fun x => simulateQ QueryImpl.reassocRight x)
       s₁ s₂ draw c,
-      ← prefixDraw_comp plainSig (m := OracleComp publicWorld)
+      ← prefixDraw_comp plainRoles (m := OracleComp publicWorld)
         (m' := OracleComp (unifSpec + publicWorld)) (fun x => liftM x) s₁ s₂ publicDraw c]
     congr 1
 
 private theorem reassocRight_suffixQueries {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {α : Type} (p : Path s₁)
-    (program : OracleComp ((unifSpec + ambient) + challengeSpec plainSig (s₂ p)) α) :
-    simulateQ QueryImpl.reassocRight (simulateQ (suffixQueries plainSig s₁ s₂ p) program) =
-      simulateQ (suffixQueries plainSig s₁ s₂ p).routeWithCoins
+    (program : OracleComp ((unifSpec + ambient) + challengeSpec plainRoles (s₂ p)) α) :
+    simulateQ QueryImpl.reassocRight (simulateQ (suffixQueries plainRoles s₁ s₂ p) program) =
+      simulateQ (suffixQueries plainRoles s₁ s₂ p).routeWithCoins
         (simulateQ QueryImpl.reassocRight program) := by
   rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
   apply congrArg (simulateQ · program)
@@ -1227,17 +1232,17 @@ private theorem reassocRight_suffixQueries {s₁ : Protocol} {s₂ : Path s₁ �
   · simp only [QueryImpl.apply_compose, QueryImpl.reassocRight_apply_inr,
       simulateQ_HasQuery_query, QueryImpl.routeWithCoins, QueryImpl.add_apply_inr,
       QueryImpl.liftTarget_apply, suffixQueries]
-    let chal := challengeSpec plainSig (s₁.append s₂)
+    let chal := challengeSpec plainRoles (s₁.append s₂)
     let whole := (unifSpec + ambient) + chal
     let publicWorld := ambient + chal
     let draw := (QueryImpl.id' whole).restrictRight
     let publicDraw := (QueryImpl.id' publicWorld).restrictRight
-    change simulateQ QueryImpl.reassocRight (suffixDraw plainSig s₁ s₂ draw p c) =
-      (liftM (suffixDraw plainSig s₁ s₂ publicDraw p c) : OracleComp (unifSpec + publicWorld) _)
-    rw [← suffixDraw_comp plainSig (m := OracleComp whole)
+    change simulateQ QueryImpl.reassocRight (suffixDraw plainRoles s₁ s₂ draw p c) =
+      (liftM (suffixDraw plainRoles s₁ s₂ publicDraw p c) : OracleComp (unifSpec + publicWorld) _)
+    rw [← suffixDraw_comp plainRoles (m := OracleComp whole)
       (m' := OracleComp (unifSpec + publicWorld)) (fun x => simulateQ QueryImpl.reassocRight x)
       s₁ s₂ draw p c,
-      ← suffixDraw_comp plainSig (m := OracleComp publicWorld)
+      ← suffixDraw_comp plainRoles (m := OracleComp publicWorld)
         (m' := OracleComp (unifSpec + publicWorld)) (fun x => liftM x) s₁ s₂ publicDraw p c]
     congr 1
 
@@ -1265,12 +1270,12 @@ theorem Verifier.append_soundness_of_soundness {s₁ : Protocol} {s₂ : Path s�
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (middle : PromiseRelation T) (output : PromiseRelation U)
     (ε₁ δ ε₂ : ℝ≥0∞)
     (hreorder : ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-      ∀ (Out : Transcript plainSig (s₁.append s₂) → Type)
-        (prover : Prover plainSig (unifSpec + ambient) (s₁.append s₂) Out),
+      ∀ (Out : Transcript plainRoles (s₁.append s₂) → Type)
+        (prover : Prover plainRoles (unifSpec + ambient) (s₁.append s₂) Out),
         (fun obs => obs.2.2) <$>
             (world.prod (.ofStateless challenges)).experiment
               ((V₁.append V₂).runWithCoins stmt prover) =ᵈ
@@ -1279,17 +1284,18 @@ theorem Verifier.append_soundness_of_soundness {s₁ : Protocol} {s₂ : Path s�
               (simulateQ QueryImpl.reassocRight (Verifier.boundaryDecidedRun
                 (V₁.liftWorld (ambient := unifSpec + ambient) inferInstance)
                 (fun p => (V₂ p).liftWorld inferInstance) stmt prover)))
-    (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)) input
+    (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩))
+      input
       (middle.const (Path s₁)) ε₁)
     (hadmissible : ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-      ∀ (Out : Transcript plainSig s₁ → Type)
-        (prover : Prover plainSig (unifSpec + ambient) s₁ Out),
+      ∀ (Out : Transcript plainRoles s₁ → Type)
+        (prover : Prover plainRoles (unifSpec + ambient) s₁ Out),
         Pr{let o ←
-      ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+      ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (V₁.runWithCoins stmt prover))}[∃ t, o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state, (V₂ p).soundness
       (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩)) middle
+        (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩)) middle
           (output.const (Path (s₂ p))) ε₂) :
     (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) input
       (output.const (Path (s₁.append s₂))) (ε₁ + δ + ε₂) := by
@@ -1339,9 +1345,9 @@ theorem Verifier.append_soundness_of_soundness {s₁ : Protocol} {s₂ : Path s�
 /-- An admissible input never leads the prefix verifier to accept an inadmissible intermediate
 statement when every intermediate statement its decision can accept is admissible. -/
 theorem Verifier.prEvent_inadmissible_eq_zero {s : Protocol} {S : Type} {T : Type}
-    {Out : Transcript plainSig s → Type} (V : Verifier ambient s S (fun _ => T))
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
-    (middle : PromiseRelation T) (stmt : S) (prover : Prover plainSig ambient s Out)
+    {Out : Transcript plainRoles s → Type} (V : Verifier ambient s S (fun _ => T))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
+    (middle : PromiseRelation T) (stmt : S) (prover : Prover plainRoles ambient s Out)
     (haccept : ∀ p v t, some t ∈ support (V.decide stmt p v).run → middle.admissible t) :
     Pr{let o ← oracle.experiment (liftComp (V.run stmt prover) _)}[
       ∃ t, o.2.2 = some t ∧ ¬ middle.admissible t] = 0 := by
@@ -1362,12 +1368,12 @@ theorem Verifier.append_soundness_of_soundness_of_admissible {s₁ : Protocol}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (middle : PromiseRelation T) (output : PromiseRelation U)
     (ε₁ ε₂ : ℝ≥0∞)
     (hreorder : ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-      ∀ (Out : Transcript plainSig (s₁.append s₂) → Type)
-        (prover : Prover plainSig (unifSpec + ambient) (s₁.append s₂) Out),
+      ∀ (Out : Transcript plainRoles (s₁.append s₂) → Type)
+        (prover : Prover plainRoles (unifSpec + ambient) (s₁.append s₂) Out),
         (fun obs => obs.2.2) <$>
             (world.prod (.ofStateless challenges)).experiment
               ((V₁.append V₂).runWithCoins stmt prover) =ᵈ
@@ -1376,13 +1382,14 @@ theorem Verifier.append_soundness_of_soundness_of_admissible {s₁ : Protocol}
               (simulateQ QueryImpl.reassocRight (Verifier.boundaryDecidedRun
                 (V₁.liftWorld (ambient := unifSpec + ambient) inferInstance)
                 (fun p => (V₂ p).liftWorld inferInstance) stmt prover)))
-    (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)) input
+    (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩))
+      input
       (middle.const (Path s₁)) ε₁)
     (haccept : ∀ stmt, input.admissible stmt → ∀ p v t,
       some t ∈ support (V₁.decide stmt p v).run → middle.admissible t)
     (hsuffix : ∀ p state, (V₂ p).soundness
       (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩)) middle
+        (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩)) middle
           (output.const (Path (s₂ p))) ε₂) :
     (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) input
       (output.const (Path (s₁.append s₂))) (ε₁ + ε₂) := by
@@ -1394,7 +1401,7 @@ theorem Verifier.append_soundness_of_soundness_of_admissible {s₁ : Protocol}
         ← OracleComp.reassocRight, StatefulOracle.experiment_reassocRight]
       let V := V₁.liftWorld (ambient := unifSpec + ambient) inferInstance
       exact (V.prEvent_inadmissible_eq_zero
-        (world.withImports.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩))
+        (world.withImports.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩))
         middle stmt prover
         (fun p v t ht => haccept stmt hadm p v t (by
           change _ ∈ support (liftComp (V₁.decide stmt p v).run (unifSpec + ambient)) at ht
@@ -1408,21 +1415,22 @@ theorem Verifier.append_soundness_of_soundness_of_pure {s₁ : Protocol}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (middle : PromiseRelation T) (output : PromiseRelation U)
     (ε₁ δ ε₂ : ℝ≥0∞)
     (hpure : ∀ stmt p v, ∃ r, (V₁.decide stmt p v).run = pure r)
-    (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)) input
+    (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩))
+      input
       (middle.const (Path s₁)) ε₁)
     (hadmissible : ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-      ∀ (Out : Transcript plainSig s₁ → Type)
-        (prover : Prover plainSig (unifSpec + ambient) s₁ Out),
+      ∀ (Out : Transcript plainRoles s₁ → Type)
+        (prover : Prover plainRoles (unifSpec + ambient) s₁ Out),
         Pr{let o ←
-      ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+      ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (V₁.runWithCoins stmt prover))}[∃ t, o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state, (V₂ p).soundness
       (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩)) middle
+        (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩)) middle
           (output.const (Path (s₂ p))) ε₂) :
     (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) input
       (output.const (Path (s₁.append s₂))) (ε₁ + δ + ε₂) :=
@@ -1447,19 +1455,19 @@ theorem Verifier.append_soundness_of_soundness_of_stateless {s₁ : Protocol}
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (input : PromiseRelation S) (middle : PromiseRelation T) (output : PromiseRelation U)
     (ε₁ δ ε₂ : ℝ≥0∞)
     (hprefix : V₁.soundness ((StatefulOracle.mk σ init (g.liftTarget _)).prod
-      (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)) input (middle.const (Path s₁)) ε₁)
+      (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)) input (middle.const (Path s₁)) ε₁)
     (hadmissible : ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-      ∀ (Out : Transcript plainSig s₁ → Type)
-        (prover : Prover plainSig (unifSpec + ambient) s₁ Out),
+      ∀ (Out : Transcript plainRoles s₁ → Type)
+        (prover : Prover plainRoles (unifSpec + ambient) s₁ Out),
         Pr{let o ← (((StatefulOracle.mk σ init (g.liftTarget _)).prod
-          (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+          (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
           (V₁.runWithCoins stmt prover))}[∃ t, o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
     (hsuffix : ∀ p state, (V₂ p).soundness ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
-      (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩)) middle
+      (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩)) middle
         (output.const (Path (s₂ p))) ε₂) :
     (V₁.append V₂).soundness
       ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)) input
@@ -1486,7 +1494,5 @@ theorem Verifier.append_soundness_of_soundness_of_stateless {s₁ : Protocol}
         (fun p => (V₂ p).liftWorld inferInstance) stmt prover init
         (QueryImpl.id' unifSpec + g) challenges).map _)
     hprefix hadmissible hsuffix
-
 end standalone
-
 end Interactive

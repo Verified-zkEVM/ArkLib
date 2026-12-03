@@ -37,7 +37,7 @@ variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n :
 /-- Perfect completeness of the embedded legacy honest Sumcheck prover against the
 interaction-layer Sumcheck verifier, with uniformly sampled challenges. -/
 theorem legacyProver_perfectCompleteness :
-    letI : MeasurableSpace (Outcome oracleSig (protocol R deg n)
+    letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
         Unit) (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
           i))) := ⊤
@@ -46,7 +46,7 @@ theorem legacyProver_perfectCompleteness :
       (knowledgeOutputDecoderOn (protocol R deg n)
         (Spec.relationRound R n deg D (Fin.last n))).judgement
       (fun x w => 𝒟[
-        (world.prod (.ofStateless (challengeQueryImpl oracleSig (protocol R deg n)))).experiment
+        (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n)))).experiment
           ((verifier R deg n D ambient).runWithCoins x.1 x.2
           (legacyProver R deg n D ambient x w).withCoins)]) ((0 : ℝ≥0) : ℝ≥0∞) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
@@ -58,9 +58,9 @@ theorem legacyProver_perfectCompleteness :
   rw [← statefulOracle_prod_cast (protocol_eq R deg n).symm world
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)]
   have transport {a b : OracleProtocol} (e : a = b) {O : Type}
-      (p : Prover oracleSig ambient a (fun _ => O)) :
-      (e ▸ p.withCoins : Prover oracleSig (unifSpec + ambient) b (fun _ => O)) =
-        (e ▸ p : Prover oracleSig ambient b (fun _ => O)).withCoins := by
+      (p : Prover oracleRoles ambient a (fun _ => O)) :
+      (e ▸ p.withCoins : Prover oracleRoles (unifSpec + ambient) b (fun _ => O)) =
+        (e ▸ p : Prover oracleRoles ambient b (fun _ => O)).withCoins := by
     subst e
     rfl
   have hc := (completeness_cast (protocol_eq R deg n).symm _ _ _ _

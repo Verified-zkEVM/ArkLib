@@ -41,10 +41,10 @@ private instance : ∀ i, SampleableType (srExample.Challenge i) := fun i => by
   exact inferInstanceAs (SampleableType Bool)
 
 private instance :
-    ∀ node, SampleableType (challengeSpec plainSig (saltedProtocol Unit srExample) node) :=
+    ∀ node, SampleableType (challengeSpec plainRoles (saltedProtocol Unit srExample) node) :=
   srChallengeSampleable Unit srExample
 
-private def challenge : ChallengeNode plainSig (saltedProtocol Unit srExample) :=
+private def challenge : ChallengeNode plainRoles (saltedProtocol Unit srExample) :=
   ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
 
 private abbrev ExampleSpec := unifSpec + ([]ₒ + keyedChallengeSpec Unit
@@ -75,7 +75,7 @@ example : (lowerSRProver prover).IsQueryBoundP
   apply lowerSRProver_bound
   simpa only [prover, isQueryBoundP_map_iff] using bounded
 
-private noncomputable instance : DecidableEq (ChallengeNode plainSig
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles
     (saltedProtocol Unit srExample)) := Classical.decEq _
 
 private def verifier : IP.Verifier Unit srExample :=
@@ -111,7 +111,7 @@ private def extractor :
 private abbrev saltedTree := saltedProtocol Unit srExample
 
 private def decoder (_ : Unit) : Extractor.OutputDecoder
-    (l := plainSig) (s := Protocol.narg (Path saltedTree))
+    (l := plainRoles) (s := Protocol.narg (Path saltedTree))
     (Out := fun _ => Unit) (Wout := fun _ => Unit)
     ((legacyRel IP.acceptRelation).const _) where
   claim _ _ := some true
@@ -197,10 +197,10 @@ private instance : ∀ i, SampleableType (natResponseSpec.Challenge i) := fun i 
   exact inferInstanceAs (SampleableType Bool)
 
 private instance :
-    ∀ node, SampleableType (challengeSpec plainSig (saltedProtocol Unit natResponseSpec) node) :=
+    ∀ node, SampleableType (challengeSpec plainRoles (saltedProtocol Unit natResponseSpec) node) :=
   srChallengeSampleable Unit natResponseSpec
 
-private noncomputable instance : DecidableEq (ChallengeNode plainSig
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles
     (saltedProtocol Unit natResponseSpec)) := Classical.decEq _
 
 private abbrev NatLegacySpec := srVerifierMessageOracle (Unit × Unit) natResponseSpec

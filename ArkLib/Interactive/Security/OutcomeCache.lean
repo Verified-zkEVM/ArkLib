@@ -27,14 +27,14 @@ cache is the initial cache updated with the transcript's challenge entries. An i
 cache ends with exactly those entries. -/
 theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    [DecidableEq (ChallengeNode plainSig s)] [∀ q, SampleableType (challengeSpec plainSig s q)]
+    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
+    [DecidableEq (ChallengeNode plainRoles s)] [∀ q, SampleableType (challengeSpec plainRoles s q)]
     (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec plainSig s).QueryCache)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
+    (st : world.State × (challengeSpec plainRoles s).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    {z : Outcome plainSig s Out T × (world.State × (challengeSpec plainSig s).QueryCache)}
+    {z : Outcome plainRoles s Out T × (world.State × (challengeSpec plainRoles s).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (V.runWithCoins stmt p embedding)).run st)) :
     z.2.2 = z.1.1.challengeEntries.foldl (fun c e => c.cacheQuery e.1 e.2) st.2 := by
@@ -42,7 +42,7 @@ theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
   simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩, hinteraction, htail⟩ := hz
   obtain ⟨⟨verdict, finalState⟩, hdecision, hz⟩ := htail
-  have hinteractionCache := cache_eq_of_mem_support_cached_run (l := plainSig) (s := s)
+  have hinteractionCache := cache_eq_of_mem_support_cached_run (l := plainRoles) (s := s)
     world p st (z := (⟨tr, out, ()⟩, afterInteraction)) hinteraction
   simp only [simulateQ_pure, StateT.run_pure] at hz
   cases hz
@@ -59,15 +59,16 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
-    [DecidableEq (ChallengeNode oracleSig s)] [∀ q, SampleableType (challengeSpec oracleSig s q)]
+    {Out : Transcript oracleRoles s → Type}
+    [DecidableEq (ChallengeNode oracleRoles s)] [∀ q, SampleableType (challengeSpec oracleRoles s
+      q)]
     (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle unifSpec ambient)
-    (stmt : S) (data : inputs.Data) (p : Prover oracleSig (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec oracleSig s).QueryCache)
+    (stmt : S) (data : inputs.Data) (p : Prover oracleRoles (unifSpec + ambient) s Out)
+    (st : world.State × (challengeSpec oracleRoles s).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    {z : Outcome oracleSig s Out (OracleVerifier.Output T outputs) ×
-      (world.State × (challengeSpec oracleSig s).QueryCache)}
+    {z : Outcome oracleRoles s Out (OracleVerifier.Output T outputs) ×
+      (world.State × (challengeSpec oracleRoles s).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (V.runWithCoins stmt data p embedding)).run st)) :
     z.2.2 = z.1.1.challengeEntries.foldl (fun c e => c.cacheQuery e.1 e.2) st.2 := by
@@ -75,7 +76,7 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
   simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨tr, out, ⟨⟩⟩, afterInteraction⟩, hinteraction, htail⟩ := hz
   obtain ⟨⟨verdict, finalState⟩, hdecision, hz⟩ := htail
-  have hinteractionCache := cache_eq_of_mem_support_cached_run (l := oracleSig) (s := s)
+  have hinteractionCache := cache_eq_of_mem_support_cached_run (l := oracleRoles) (s := s)
     world p st (z := (⟨tr, out, ()⟩, afterInteraction)) hinteraction
   simp only [simulateQ_pure, StateT.run_pure] at hz
   cases hz
@@ -90,17 +91,17 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
 recorded challenge entries and the same cache. -/
 theorem Verifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    [DecidableEq (ChallengeNode plainSig s)] [∀ q, SampleableType (challengeSpec plainSig s q)]
+    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
+    [DecidableEq (ChallengeNode plainRoles s)] [∀ q, SampleableType (challengeSpec plainRoles s q)]
     (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec plainSig s).QueryCache)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
+    (st : world.State × (challengeSpec plainRoles s).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    {z : Outcome plainSig s Out T × (world.State × (challengeSpec plainSig s).QueryCache)}
+    {z : Outcome plainRoles s Out T × (world.State × (challengeSpec plainRoles s).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (V.runWithCoins stmt p embedding)).run st)) :
-    (replayChallenges s z.1.1.path (challengeSpec plainSig s).randomOracle).run z.2.2 =
+    (replayChallenges s z.1.1.path (challengeSpec plainRoles s).randomOracle).run z.2.2 =
       pure (z.1.1.challengeEntries, z.2.2) := by
   apply replayChallenges_cached
   rw [V.cache_eq_of_mem_support_runWithCoins world stmt p st embedding hz]
@@ -112,18 +113,19 @@ theorem OracleVerifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
-    [DecidableEq (ChallengeNode oracleSig s)] [∀ q, SampleableType (challengeSpec oracleSig s q)]
+    {Out : Transcript oracleRoles s → Type}
+    [DecidableEq (ChallengeNode oracleRoles s)] [∀ q, SampleableType (challengeSpec oracleRoles s
+      q)]
     (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle unifSpec ambient)
-    (stmt : S) (data : inputs.Data) (p : Prover oracleSig (unifSpec + ambient) s Out)
-    (st : world.State × (challengeSpec oracleSig s).QueryCache)
+    (stmt : S) (data : inputs.Data) (p : Prover oracleRoles (unifSpec + ambient) s Out)
+    (st : world.State × (challengeSpec oracleRoles s).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    {z : Outcome oracleSig s Out (OracleVerifier.Output T outputs) ×
-      (world.State × (challengeSpec oracleSig s).QueryCache)}
+    {z : Outcome oracleRoles s Out (OracleVerifier.Output T outputs) ×
+      (world.State × (challengeSpec oracleRoles s).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (V.runWithCoins stmt data p embedding)).run st)) :
-    (replayChallenges s z.1.1.path (challengeSpec oracleSig s).randomOracle).run z.2.2 =
+    (replayChallenges s z.1.1.path (challengeSpec oracleRoles s).randomOracle).run z.2.2 =
       pure (z.1.1.challengeEntries, z.2.2) := by
   apply replayChallenges_cached
   rw [V.cache_eq_of_mem_support_runWithCoins world stmt data p st embedding hz]

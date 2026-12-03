@@ -24,24 +24,24 @@ open Interaction.TwoParty.Lens
 
 /-- The challenge specification with one query per input statement and challenge node. -/
 abbrev keyedChallengeSpec (StmtIn : Type) (s : Protocol) :
-    OracleSpec (StmtIn × ChallengeNode plainSig s) :=
-  fun key => challengeSpec plainSig s key.2
+    OracleSpec (StmtIn × ChallengeNode plainRoles s) :=
+  fun key => challengeSpec plainRoles s key.2
 
 variable {ι α S : Type} {ambient : OracleSpec ι} {s : Protocol}
 
 /-- Uniform sampling of the answer to a keyed query uses the sampler for its challenge node. -/
-instance keyedChallengeSampleable [∀ q, SampleableType (challengeSpec plainSig s q)]
-    (key : S × ChallengeNode plainSig s) : SampleableType (keyedChallengeSpec S s key) :=
-  ‹∀ q, SampleableType (challengeSpec plainSig s q)› key.2
+instance keyedChallengeSampleable [∀ q, SampleableType (challengeSpec plainRoles s q)]
+    (key : S × ChallengeNode plainRoles s) : SampleableType (keyedChallengeSpec S s key) :=
+  ‹∀ q, SampleableType (challengeSpec plainRoles s q)› key.2
 
 /-- Answer an unkeyed challenge query for `stmt` by querying the corresponding keyed challenge. -/
 def keyByStatement (stmt : S) :
-    QueryImpl (challengeSpec plainSig s) (OracleComp (keyedChallengeSpec S s)) :=
+    QueryImpl (challengeSpec plainRoles s) (OracleComp (keyedChallengeSpec S s)) :=
   ⟨fun q => liftM ((keyedChallengeSpec S s).query (stmt, q))⟩
 
 /-- Add `stmt` to each challenge query in a run and pass through private coin and world queries. -/
 def keyRunByStatement (stmt : S)
-    (program : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α) :
+    (program : OracleComp (unifSpec + (ambient + challengeSpec plainRoles s)) α) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec S s)) α :=
   simulateQ ((QueryImpl.addLift (QueryImpl.id' ambient) (keyByStatement stmt)).routeWithCoins)
     program
@@ -54,7 +54,7 @@ theorem keyRunByStatement_verifierWithCoins {α : Type}
   unfold keyRunByStatement
   apply QueryImpl.simulateQ_simulateQ_eq_of_apply
   intro q
-  let keyed : QueryImpl (ambient + challengeSpec plainSig s)
+  let keyed : QueryImpl (ambient + challengeSpec plainRoles s)
       (OracleComp (ambient + keyedChallengeSpec S s)) :=
     (QueryImpl.id' ambient).addLift (keyByStatement stmt)
   let routed := keyed.routeWithCoins
@@ -62,8 +62,8 @@ theorem keyRunByStatement_verifierWithCoins {α : Type}
 
 /-- Keying a sequence of computations keys each stage. -/
 theorem keyRunByStatement_bind {α β : Type} (stmt : S)
-    (p : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α)
-    (k : α → OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) β) :
+    (p : OracleComp (unifSpec + (ambient + challengeSpec plainRoles s)) α)
+    (k : α → OracleComp (unifSpec + (ambient + challengeSpec plainRoles s)) β) :
     keyRunByStatement stmt (p >>= k) =
       keyRunByStatement stmt p >>= fun a => keyRunByStatement stmt (k a) :=
   simulateQ_bind _ _ _
@@ -74,12 +74,12 @@ theorem keyRunByStatement_pure {α : Type} (stmt : S) (x : α) :
   simulateQ_pure _ _
 
 /-- Keying a prover's interaction changes the sampler's queries to statement-keyed queries. -/
-theorem keyRunByStatement_run {Out : Transcript plainSig s → Type}
-    (stmt : S) (p : Prover plainSig (unifSpec + ambient) s Out) :
+theorem keyRunByStatement_run {Out : Transcript plainRoles s → Type}
+    (stmt : S) (p : Prover plainRoles (unifSpec + ambient) s Out) :
     keyRunByStatement stmt (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
-      (sampler plainSig s QueryImpl.challengeWithCoins)) =
+      (sampler plainRoles s QueryImpl.challengeWithCoins)) =
     Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
-      (sampler plainSig s fun q => QueryImpl.challengeWithCoins (stmt, q)) := by
+      (sampler plainRoles s fun q => QueryImpl.challengeWithCoins (stmt, q)) := by
   unfold keyRunByStatement
   rw [simulateQ_run_simulate_sampler]
   congr 1
@@ -92,9 +92,9 @@ theorem keyRunByStatement_run {Out : Transcript plainSig s → Type}
 /-- With fresh challenges, adding a fixed statement to each key gives the same stateful
 computation as running the original program. -/
 theorem StatefulOracle.runStage_fresh_keyRunByStatement
-    [∀ q, SampleableType (challengeSpec plainSig s q)]
+    [∀ q, SampleableType (challengeSpec plainRoles s q)]
     (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (program : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α) :
+    (program : OracleComp (unifSpec + (ambient + challengeSpec plainRoles s)) α) :
     simulateQ (world.prod (.fresh _)).withImports.impl (keyRunByStatement stmt program) =
       simulateQ (world.prod (.fresh _)).withImports.impl program := by
   unfold keyRunByStatement
@@ -115,11 +115,11 @@ theorem StatefulOracle.runStage_fresh_keyRunByStatement
 
 /-- Keying an interactive run by its statement preserves its law with fresh challenges. -/
 theorem Verifier.experiment_fresh_keyRunByStatement
-    [∀ q, SampleableType (challengeSpec plainSig s q)]
+    [∀ q, SampleableType (challengeSpec plainRoles s q)]
     {ν : Type} {verifierSpec : OracleSpec ν}
-    {T : Path s → Type} {Out : Transcript plainSig s → Type}
+    {T : Path s → Type} {Out : Transcript plainRoles s → Type}
     (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (world.prod (.fresh _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
@@ -129,12 +129,12 @@ theorem Verifier.experiment_fresh_keyRunByStatement
 
 /-- The part of the keyed challenge cache for a fixed input statement. -/
 def statementCache (stmt : S) (cache : (keyedChallengeSpec S s).QueryCache) :
-    (challengeSpec plainSig s).QueryCache :=
+    (challengeSpec plainRoles s).QueryCache :=
   QueryCache.ofFn fun q => cache (stmt, q)
 
-private theorem statementCache_cacheQuery [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-    (stmt : S) (cache : (keyedChallengeSpec S s).QueryCache) (q : ChallengeNode plainSig s)
-    (x : challengeSpec plainSig s q) :
+private theorem statementCache_cacheQuery [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+    (stmt : S) (cache : (keyedChallengeSpec S s).QueryCache) (q : ChallengeNode plainRoles s)
+    (x : challengeSpec plainRoles s q) :
     statementCache stmt (cache.cacheQuery (stmt, q) x) =
       (statementCache stmt cache).cacheQuery q x := by
   apply QueryCache.ext
@@ -150,14 +150,14 @@ private theorem statementCache_cacheQuery [DecidableEq S] [DecidableEq (Challeng
 
 section Cached
 
-variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)]
+variable [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)]
 
 /-- At a fixed statement, the keyed cache has the same transitions as the unkeyed cache.
 The projection keeps the world state and the entries for that statement. -/
 theorem StatefulOracle.runStage_cached_keyRunByStatement
     (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (program : OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) α)
+    (program : OracleComp (unifSpec + (ambient + challengeSpec plainRoles s)) α)
     (state : world.State × (keyedChallengeSpec S s).QueryCache) :
     (fun result => (result.1, result.2.1, statementCache stmt result.2.2)) <$>
       (simulateQ (world.prod (.cached _)).withImports.impl
@@ -173,7 +173,7 @@ theorem StatefulOracle.runStage_cached_keyRunByStatement
   · change Prod.map id proj <$> ((liftM (liftM (unifSpec.query q) : ProbComp _) :
       StateT (world.State × (keyedChallengeSpec S s).QueryCache) ProbComp _).run (st, cache)) =
       (liftM (liftM (unifSpec.query q) : ProbComp _) :
-        StateT (world.State × (challengeSpec plainSig s).QueryCache) ProbComp _).run
+        StateT (world.State × (challengeSpec plainRoles s).QueryCache) ProbComp _).run
           (proj (st, cache))
     simp only [liftM_run_StateT, _root_.map_bind, LawfulApplicative.map_pure, Prod.map_apply, id_eq]
   · change Prod.map id proj <$>
@@ -194,7 +194,7 @@ theorem StatefulOracle.runStage_cached_keyRunByStatement
       ((fun r => (r.1, st, r.2)) <$>
         ((keyedChallengeSpec S s).randomOracle (stmt, q)).run cache) =
       (fun r => (r.1, st, r.2)) <$>
-        ((challengeSpec plainSig s).randomOracle q).run (statementCache stmt cache)
+        ((challengeSpec plainRoles s).randomOracle q).run (statementCache stmt cache)
     rw [Functor.map_map, randomOracle.run_eq, randomOracle.run_eq]
     rw [show statementCache stmt cache q = cache (stmt, q) from rfl]
     split
@@ -210,9 +210,9 @@ theorem StatefulOracle.runStage_cached_keyRunByStatement
 /-- In the empty-cache experiment, keying an interactive run by its statement preserves its law. -/
 theorem Verifier.experiment_cached_keyRunByStatement
     {ν : Type} {verifierSpec : OracleSpec ν}
-    {T : Path s → Type} {Out : Transcript plainSig s → Type}
+    {T : Path s → Type} {Out : Transcript plainRoles s → Type}
     (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (world.prod (.cached _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
@@ -225,7 +225,7 @@ theorem Verifier.experiment_cached_keyRunByStatement
     (keyRunByStatement stmt (V.runWithCoins stmt p embedding))).run'
       (st, (∅ : (keyedChallengeSpec S s).QueryCache)) =
       (simulateQ (world.prod (.cached _)).withImports.impl (V.runWithCoins stmt p embedding)).run'
-        (st, (∅ : (challengeSpec plainSig s).QueryCache))
+        (st, (∅ : (challengeSpec plainRoles s).QueryCache))
   have eq := congrArg (fun run => Prod.fst <$> run)
     (StatefulOracle.runStage_cached_keyRunByStatement world stmt
       (V.runWithCoins stmt p embedding) (st, ∅))
@@ -241,9 +241,9 @@ theorem Verifier.experiment_cached_keyRunByStatement
 challenges. The sampler visits each challenge node at most once. -/
 theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
     {ν : Type} {verifierSpec : OracleSpec ν}
-    {T : Path s → Type} {Out : Transcript plainSig s → Type}
+    {T : Path s → Type} {Out : Transcript plainRoles s → Type}
     (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (world.prod (.cached _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
@@ -254,18 +254,18 @@ theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
 /-- In every supported result of a keyed run, the final cache contains each transcript
 challenge answer at the key formed by the input statement and the challenge node. -/
 theorem cache_hits_of_mem_support_keyed_run (world : StatefulOracle unifSpec ambient)
-    {Out : Transcript plainSig s → Type} (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
+    {Out : Transcript plainRoles s → Type} (stmt : S)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
     (st : world.State × (keyedChallengeSpec S s).QueryCache)
-    {z : ((tr : Transcript plainSig s) × Out tr × Unit) ×
+    {z : ((tr : Transcript plainRoles s) × Out tr × Unit) ×
       (world.State × (keyedChallengeSpec S s).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (keyRunByStatement stmt (Interaction.TwoParty.Lens.run s
         (p.simulate QueryImpl.proverWithCoins)
-        (sampler plainSig s QueryImpl.challengeWithCoins)))).run st)) :
+        (sampler plainRoles s QueryImpl.challengeWithCoins)))).run st)) :
     ∀ e ∈ z.1.1.challengeEntries, z.2.2 (stmt, e.1) = some e.2 := by
   let program := Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
-    (sampler plainSig s QueryImpl.challengeWithCoins)
+    (sampler plainRoles s QueryImpl.challengeWithCoins)
   have hproj : (z.1, z.2.1, statementCache stmt z.2.2) ∈
       support ((simulateQ (world.prod (.cached _)).withImports.impl program).run
         (st.1, statementCache stmt st.2)) := by
@@ -276,7 +276,7 @@ theorem cache_hits_of_mem_support_keyed_run (world : StatefulOracle unifSpec amb
     (st.1, statementCache stmt st.2) hproj
   intro e he
   change statementCache stmt z.2.2 e.1 = some e.2
-  exact (congrArg (fun c : (challengeSpec plainSig s).QueryCache => c e.1) hcache).trans
+  exact (congrArg (fun c : (challengeSpec plainRoles s).QueryCache => c e.1) hcache).trans
     (z.1.1.foldl_challengeEntries_lookup_eq_some _ he)
 
 end Cached

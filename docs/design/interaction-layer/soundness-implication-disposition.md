@@ -111,7 +111,7 @@ The generic run can read oracle messages that P1's verifier reaches only through
 in the final decision. A challenge program sees the full prefix, oracle messages included, and can
 issue queries from its supplied specification. The generic run serves state certificates and
 extraction; it is not an oracle-verifier interface. An oracle-verifier API that exposes a prefix
-draw must take the `viewSig` prefix or require the draw to factor through that view; #1482 adds
+draw must take the `viewRoles` prefix or require the draw to factor through that view; #1482 adds
 this restriction. The [oracle-message test][oracle-draw] has a Boolean oracle message followed by
 a Boolean challenge. Its generic draw returns the oracle bit as the challenge, and the
 [view test][oracle-view] shows that the two runs' views agree.

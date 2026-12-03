@@ -53,33 +53,33 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpe
 
 /-- A plain round's runtime move as the oracle round's runtime move. -/
 def toOracleMove (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D) →
-    Move plainSig (plainPos D (pSpec.«Type» j)) → Move oracleSig (oraclePos pSpec j D hD)
+    Move plainRoles (plainPos D (pSpec.«Type» j)) → Move oracleRoles (oraclePos pSpec j D hD)
   | .P_to_V, _, x => x
   | .V_to_P, _, x => x
 
 /-- A runtime path of the plain tree from round `k` as a runtime path of the oracle tree. -/
-def toOraclePath : (k m : ℕ) → (h : k + m = n) → Transcript plainSig (suffix pSpec k m h) →
-    Transcript oracleSig (oracleSuffix pSpec k m h)
+def toOraclePath : (k m : ℕ) → (h : k + m = n) → Transcript plainRoles (suffix pSpec k m h) →
+    Transcript oracleRoles (oracleSuffix pSpec k m h)
   | _, 0, _, _ => ⟨⟩
   | k, m + 1, _, ⟨x, tr⟩ => ⟨toOracleMove ⟨k, by omega⟩ _ rfl x, toOraclePath (k + 1) m _ tr⟩
 
 /-- Transport a slot payload at an oracle round to the plain round of the same direction. -/
 def toPlainChoice (agent : Participant) (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D) →
-    {A : Move oracleSig (oraclePos pSpec j D hD) → Type} →
-    {B : Move plainSig (plainPos D (pSpec.«Type» j)) → Type} →
+    {A : Move oracleRoles (oraclePos pSpec j D hD) → Type} →
+    {B : Move plainRoles (plainPos D (pSpec.«Type» j)) → Type} →
     (∀ x, A (toOracleMove j D hD x) → B x) →
-    Choice agent (owner oracleSig (oraclePos pSpec j D hD))
-      (Move oracleSig (oraclePos pSpec j D hD)) A →
-    Choice agent (owner plainSig (plainPos D (pSpec.«Type» j)))
-      (Move plainSig (plainPos D (pSpec.«Type» j))) B
+    Choice agent (owner oracleRoles (oraclePos pSpec j D hD))
+      (Move oracleRoles (oraclePos pSpec j D hD)) A →
+    Choice agent (owner plainRoles (plainPos D (pSpec.«Type» j)))
+      (Move plainRoles (plainPos D (pSpec.«Type» j))) B
   | .P_to_V, _, _, _, f => Choice.map agent .sender f
   | .V_to_P, _, _, _, f => Choice.map agent .receiver f
 
 /-- Transport a participant's strategy on the oracle tree from round `k` to the plain tree. -/
 def toPlainFrom {M : Type → Type} [Functor M] (agent : Participant) :
-    (k m : ℕ) → (h : k + m = n) → {Out : Transcript oracleSig (oracleSuffix pSpec k m h) → Type} →
-    PureEnd oracleSig M agent (oracleSuffix pSpec k m h) Out →
-    PureEnd plainSig M agent (suffix pSpec k m h) (fun tr => Out (toOraclePath k m h tr))
+    (k m : ℕ) → (h : k + m = n) → {Out : Transcript oracleRoles (oracleSuffix pSpec k m h) → Type} →
+    PureEnd oracleRoles M agent (oracleSuffix pSpec k m h) Out →
+    PureEnd plainRoles M agent (suffix pSpec k m h) (fun tr => Out (toOraclePath k m h tr))
   | _, 0, _, _, p => p
   | k, m + 1, h, _, p =>
     toPlainChoice agent ⟨k, by omega⟩ _ rfl
@@ -88,8 +88,8 @@ def toPlainFrom {M : Type → Type} [Functor M] (agent : Participant) :
 /-- With `m + 1` rounds left, `toPlainFrom` transports the first slot with `toPlainChoice` and
 the rest of the strategy with `toPlainFrom` from round `k + 1`. -/
 theorem toPlainFrom_succ {M : Type → Type} [Functor M] (agent : Participant) (k m : ℕ)
-    (h : k + (m + 1) = n) {Out : Transcript oracleSig (oracleSuffix pSpec k (m + 1) h) → Type}
-    (p : PureEnd oracleSig M agent (oracleSuffix pSpec k (m + 1) h) Out) :
+    (h : k + (m + 1) = n) {Out : Transcript oracleRoles (oracleSuffix pSpec k (m + 1) h) → Type}
+    (p : PureEnd oracleRoles M agent (oracleSuffix pSpec k (m + 1) h) Out) :
     toPlainFrom agent k (m + 1) h p =
       toPlainChoice agent ⟨k, by omega⟩ _ rfl
         (fun _ q => toPlainFrom agent (k + 1) m (by omega) q) <$> p := rfl
@@ -117,23 +117,24 @@ theorem bind_pure_bind_pure {M : Type → Type} [Monad M] [LawfulMonad M] {α β
 /-- One node of the runner commutes with the transport, given that the rest of the tree does. -/
 theorem runWith_node_toPlain {M : Type → Type} [Monad M] [LawfulMonad M] (order : Schedule)
     (j : Fin n) (D : Direction) (hD : pSpec.dir j = D) (restO : OracleProtocol)
-    (restP : Protocol) (g : Transcript plainSig restP → Transcript oracleSig restO)
-    {OutP OutC : Transcript oracleSig (.liftBind (oraclePos pSpec j D hD) fun _ => restO) → Type}
-    (p : Focal oracleSig M (.liftBind (oraclePos pSpec j D hD) fun _ => restO) OutP)
-    (c : Counterpart oracleSig M (.liftBind (oraclePos pSpec j D hD) fun _ => restO) OutC)
-    (TP : ∀ x, Focal oracleSig M restO (fun tr => OutP ⟨toOracleMove j D hD x, tr⟩) →
-      Focal plainSig M restP (fun tr => OutP ⟨toOracleMove j D hD x, g tr⟩))
-    (TC : ∀ x, Counterpart oracleSig M restO (fun tr => OutC ⟨toOracleMove j D hD x, tr⟩) →
-      Counterpart plainSig M restP (fun tr => OutC ⟨toOracleMove j D hD x, g tr⟩))
+    (restP : Protocol) (g : Transcript plainRoles restP → Transcript oracleRoles restO)
+    {OutP OutC : Transcript oracleRoles (.liftBind (oraclePos pSpec j D hD) fun _ => restO) → Type}
+    (p : Focal oracleRoles M (.liftBind (oraclePos pSpec j D hD) fun _ => restO) OutP)
+    (c : Counterpart oracleRoles M (.liftBind (oraclePos pSpec j D hD) fun _ => restO) OutC)
+    (TP : ∀ x, Focal oracleRoles M restO (fun tr => OutP ⟨toOracleMove j D hD x, tr⟩) →
+      Focal plainRoles M restP (fun tr => OutP ⟨toOracleMove j D hD x, g tr⟩))
+    (TC : ∀ x, Counterpart oracleRoles M restO (fun tr => OutC ⟨toOracleMove j D hD x, tr⟩) →
+      Counterpart plainRoles M restP (fun tr => OutC ⟨toOracleMove j D hD x, g tr⟩))
     (ih : ∀ x pn cn, runWith order restO pn cn =
-      (fun r => (⟨g r.1, r.2.1, r.2.2⟩ : (tr : Transcript oracleSig restO) ×
+      (fun r => (⟨g r.1, r.2.1, r.2.2⟩ : (tr : Transcript oracleRoles restO) ×
         OutP ⟨toOracleMove j D hD x, tr⟩ × OutC ⟨toOracleMove j D hD x, tr⟩)) <$>
         runWith order restP (TP x pn) (TC x cn)) :
     runWith order (.liftBind (oraclePos pSpec j D hD) fun _ => restO) p c =
-      (fun r : (tr : Transcript plainSig (.liftBind (plainPos D (pSpec.«Type» j)) fun _ => restP)) ×
+      (fun r : (tr : Transcript plainRoles (.liftBind (plainPos D (pSpec.«Type» j))
+        fun _ => restP)) ×
           OutP ⟨toOracleMove j D hD tr.1, g tr.2⟩ × OutC ⟨toOracleMove j D hD tr.1, g tr.2⟩ =>
         (⟨⟨toOracleMove j D hD r.1.1, g r.1.2⟩, r.2.1, r.2.2⟩ :
-          (tr : Transcript oracleSig (.liftBind (oraclePos pSpec j D hD) fun _ => restO)) ×
+          (tr : Transcript oracleRoles (.liftBind (oraclePos pSpec j D hD) fun _ => restO)) ×
             OutP tr × OutC tr)) <$>
         runWith order (.liftBind (plainPos D (pSpec.«Type» j)) fun _ => restP)
           (toPlainChoice .focal j D hD TP <$> p) (toPlainChoice .counterpart j D hD TC <$> c) := by
@@ -162,12 +163,12 @@ running their transports on the plain tree, with the runtime path read back on t
 tree. -/
 theorem runWith_toPlainFrom {M : Type → Type} [Monad M] [LawfulMonad M] (order : Schedule) :
     (k m : ℕ) → (h : k + m = n) →
-    {OutP OutC : Transcript oracleSig (oracleSuffix pSpec k m h) → Type} →
-    (p : Focal oracleSig M (oracleSuffix pSpec k m h) OutP) →
-    (c : Counterpart oracleSig M (oracleSuffix pSpec k m h) OutC) →
+    {OutP OutC : Transcript oracleRoles (oracleSuffix pSpec k m h) → Type} →
+    (p : Focal oracleRoles M (oracleSuffix pSpec k m h) OutP) →
+    (c : Counterpart oracleRoles M (oracleSuffix pSpec k m h) OutC) →
     runWith order (oracleSuffix pSpec k m h) p c =
       (fun r => (⟨toOraclePath k m h r.1, r.2.1, r.2.2⟩ :
-        (tr : Transcript oracleSig (oracleSuffix pSpec k m h)) × OutP tr × OutC tr)) <$>
+        (tr : Transcript oracleRoles (oracleSuffix pSpec k m h)) × OutP tr × OutC tr)) <$>
         runWith order (suffix pSpec k m h) (toPlainFrom .focal k m h p)
           (toPlainFrom .counterpart k m h c)
   | k, 0, h, _, _, p, c => by
@@ -182,22 +183,22 @@ theorem runWith_toPlainFrom {M : Type → Type} [Monad M] [LawfulMonad M] (order
 
 /-- Transporting a mapped slot payload is transporting the payload with the composed map. -/
 theorem toPlainChoice_map (agent : Participant) (j : Fin n) (D : Direction)
-    (hD : pSpec.dir j = D) {A A' : Move oracleSig (oraclePos pSpec j D hD) → Type}
-    {B : Move plainSig (plainPos D (pSpec.«Type» j)) → Type}
+    (hD : pSpec.dir j = D) {A A' : Move oracleRoles (oraclePos pSpec j D hD) → Type}
+    {B : Move plainRoles (plainPos D (pSpec.«Type» j)) → Type}
     (f : ∀ x, A' (toOracleMove j D hD x) → B x) (g : ∀ x, A x → A' x)
-    (v : Choice agent (owner oracleSig (oraclePos pSpec j D hD))
-      (Move oracleSig (oraclePos pSpec j D hD)) A) :
+    (v : Choice agent (owner oracleRoles (oraclePos pSpec j D hD))
+      (Move oracleRoles (oraclePos pSpec j D hD)) A) :
     toPlainChoice agent j D hD f (Choice.map agent _ g v) =
       toPlainChoice agent j D hD (fun x a => f x (g _ a)) v := by
   cases D <;> cases agent <;> rfl
 
 /-- Mapping a transported slot payload is transporting it with the composed map. -/
 theorem map_toPlainChoice (agent : Participant) (j : Fin n) (D : Direction)
-    (hD : pSpec.dir j = D) {A : Move oracleSig (oraclePos pSpec j D hD) → Type}
-    {B B' : Move plainSig (plainPos D (pSpec.«Type» j)) → Type}
+    (hD : pSpec.dir j = D) {A : Move oracleRoles (oraclePos pSpec j D hD) → Type}
+    {B B' : Move plainRoles (plainPos D (pSpec.«Type» j)) → Type}
     (f : ∀ x, A (toOracleMove j D hD x) → B x) (g : ∀ x, B x → B' x)
-    (v : Choice agent (owner oracleSig (oraclePos pSpec j D hD))
-      (Move oracleSig (oraclePos pSpec j D hD)) A) :
+    (v : Choice agent (owner oracleRoles (oraclePos pSpec j D hD))
+      (Move oracleRoles (oraclePos pSpec j D hD)) A) :
     Choice.map agent _ g (toPlainChoice agent j D hD f v) =
       toPlainChoice agent j D hD (fun x a => g x (f x a)) v := by
   cases D <;> cases agent <;> rfl
@@ -206,8 +207,8 @@ theorem map_toPlainChoice (agent : Participant) (j : Fin n) (D : Direction)
 is simulating its transport. -/
 theorem toPlainFrom_simulate {κ κ' : Type} {spec : OracleSpec κ} {spec' : OracleSpec κ'}
     (F : QueryImpl spec (OracleComp spec')) :
-    (k m : ℕ) → (h : k + m = n) → {Out : Transcript oracleSig (oracleSuffix pSpec k m h) → Type} →
-    (p : Interactive.Prover oracleSig spec (oracleSuffix pSpec k m h) Out) →
+    (k m : ℕ) → (h : k + m = n) → {Out : Transcript oracleRoles (oracleSuffix pSpec k m h) → Type} →
+    (p : Interactive.Prover oracleRoles spec (oracleSuffix pSpec k m h) Out) →
     toPlainFrom .focal k m h (Prover.simulate F p) =
       Prover.simulate F (toPlainFrom .focal k m h p)
   | _, 0, _, _, _ => rfl
@@ -230,7 +231,7 @@ def oracleBranch (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D) →
 
 /-- An oracle round's runtime move as the plain round's runtime move. -/
 def toPlainMove (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D) →
-    Move oracleSig (oraclePos pSpec j D hD) → Move plainSig (plainPos D (pSpec.«Type» j))
+    Move oracleRoles (oraclePos pSpec j D hD) → Move plainRoles (plainPos D (pSpec.«Type» j))
   | .P_to_V, _, x => x
   | .V_to_P, _, x => x
 
@@ -243,8 +244,8 @@ theorem toPlainMove_symm (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D
   | .V_to_P, _, _ => rfl
 
 /-- The oracle-tree challenge node of a plain-tree challenge node from round `k`. -/
-def toOracleNode : (k m : ℕ) → (h : k + m = n) → ChallengeNode plainSig (suffix pSpec k m h) →
-    ChallengeNode oracleSig (oracleSuffix pSpec k m h)
+def toOracleNode : (k m : ℕ) → (h : k + m = n) → ChallengeNode plainRoles (suffix pSpec k m h) →
+    ChallengeNode oracleRoles (oracleSuffix pSpec k m h)
   | _, 0, _, c => c.val.elim
   | _, _ + 1, _, ⟨.inl u, hc⟩ => ⟨.inl u, oracle_owner_of_dir (dir_eq_of_owner hc)⟩
   | k, m + 1, _, ⟨.inr ⟨_, c⟩, hc⟩ =>
@@ -252,9 +253,9 @@ def toOracleNode : (k m : ℕ) → (h : k + m = n) → ChallengeNode plainSig (s
       (toOracleNode (k + 1) m _ ⟨c, hc⟩).property⟩
 
 /-- The move at an oracle-tree challenge node as the move at its plain-tree node. -/
-def nodeMove : (k m : ℕ) → (h : k + m = n) → (c : ChallengeNode plainSig (suffix pSpec k m h)) →
-    challengeSpec oracleSig (oracleSuffix pSpec k m h) (toOracleNode k m h c) →
-      challengeSpec plainSig (suffix pSpec k m h) c
+def nodeMove : (k m : ℕ) → (h : k + m = n) → (c : ChallengeNode plainRoles (suffix pSpec k m h)) →
+    challengeSpec oracleRoles (oracleSuffix pSpec k m h) (toOracleNode k m h c) →
+      challengeSpec plainRoles (suffix pSpec k m h) c
   | _, 0, _, c => c.val.elim
   | k, _ + 1, _, ⟨.inl _, _⟩ => toPlainMove ⟨k, by omega⟩ _ rfl
   | k, m + 1, _, ⟨.inr ⟨_, c⟩, hc⟩ => nodeMove (k + 1) m _ ⟨c, hc⟩
@@ -262,7 +263,7 @@ def nodeMove : (k m : ℕ) → (h : k + m = n) → (c : ChallengeNode plainSig (
 /-- Reading a legacy challenge at the oracle node is reading it at the plain node. -/
 theorem map_oracleLegacyDraw {M : Type → Type} [Functor M] [LawfulFunctor M]
     (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) :
-    (k m : ℕ) → (h : k + m = n) → (c : ChallengeNode plainSig (suffix pSpec k m h)) →
+    (k m : ℕ) → (h : k + m = n) → (c : ChallengeNode plainRoles (suffix pSpec k m h)) →
     nodeMove k m h c <$> oracleLegacyDraw src k m h (toOracleNode k m h c) =
       legacyDraw src k m h c
   | _, 0, _, c => c.val.elim
@@ -277,11 +278,11 @@ theorem map_oracleLegacyDraw {M : Type → Type} [Functor M] [LawfulFunctor M]
 the tree. -/
 theorem oracle_sampler_payload {M : Type → Type} [Monad M] [LawfulMonad M] (j : Fin n)
     (hD : pSpec.dir j = .P_to_V) (rest : OracleProtocol)
-    (draw : (c : ChallengeNode oracleSig
+    (draw : (c : ChallengeNode oracleRoles
         (.liftBind (oraclePos pSpec j .P_to_V hD) fun _ => rest)) →
-      M (challengeSpec oracleSig (.liftBind (oraclePos pSpec j .P_to_V hD) fun _ => rest) c)) :
-    sampler oracleSig (.liftBind (oraclePos pSpec j .P_to_V hD) fun _ => rest) draw =
-      pure (fun _ => sampler oracleSig rest (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)) := by
+      M (challengeSpec oracleRoles (.liftBind (oraclePos pSpec j .P_to_V hD) fun _ => rest) c)) :
+    sampler oracleRoles (.liftBind (oraclePos pSpec j .P_to_V hD) fun _ => rest) draw =
+      pure (fun _ => sampler oracleRoles rest (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)) := by
   change Choice.map .counterpart .sender _ <$> pure _ = _
   erw [LawfulApplicative.map_pure]
   rfl
@@ -290,11 +291,11 @@ theorem oracle_sampler_payload {M : Type → Type} [Monad M] [LawfulMonad M] (j 
 it with the sampler of the rest of the tree. -/
 theorem oracle_sampler_challenge {M : Type → Type} [Monad M] [LawfulMonad M] (j : Fin n)
     (hD : pSpec.dir j = .V_to_P) (rest : OracleProtocol)
-    (draw : (c : ChallengeNode oracleSig
+    (draw : (c : ChallengeNode oracleRoles
         (.liftBind (oraclePos pSpec j .V_to_P hD) fun _ => rest)) →
-      M (challengeSpec oracleSig (.liftBind (oraclePos pSpec j .V_to_P hD) fun _ => rest) c)) :
-    sampler oracleSig (.liftBind (oraclePos pSpec j .V_to_P hD) fun _ => rest) draw =
-      (fun x => ⟨x, sampler oracleSig rest (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)⟩) <$>
+      M (challengeSpec oracleRoles (.liftBind (oraclePos pSpec j .V_to_P hD) fun _ => rest) c)) :
+    sampler oracleRoles (.liftBind (oraclePos pSpec j .V_to_P hD) fun _ => rest) draw =
+      (fun x => ⟨x, sampler oracleRoles rest (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)⟩) <$>
         draw ⟨.inl ⟨⟩, rfl⟩ := by
   change Choice.map .counterpart .receiver _ <$> (_ <$> _) = _
   erw [Functor.map_map]
@@ -303,21 +304,21 @@ theorem oracle_sampler_challenge {M : Type → Type} [Monad M] [LawfulMonad M] (
 /-- One node of the sampler commutes with the transport. -/
 theorem sampler_node_toPlain {M : Type → Type} [Monad M] [LawfulMonad M] (j : Fin n)
     (D : Direction) (hD : pSpec.dir j = D) (restO : OracleProtocol) (restP : Protocol)
-    (drawO : (c : ChallengeNode oracleSig (.liftBind (oraclePos pSpec j D hD) fun _ => restO)) →
-      M (challengeSpec oracleSig (.liftBind (oraclePos pSpec j D hD) fun _ => restO) c))
-    (drawP : (c : ChallengeNode plainSig
+    (drawO : (c : ChallengeNode oracleRoles (.liftBind (oraclePos pSpec j D hD) fun _ => restO)) →
+      M (challengeSpec oracleRoles (.liftBind (oraclePos pSpec j D hD) fun _ => restO) c))
+    (drawP : (c : ChallengeNode plainRoles
         (.liftBind (plainPos D (pSpec.«Type» j)) fun _ => restP)) →
-      M (challengeSpec plainSig (.liftBind (plainPos D (pSpec.«Type» j)) fun _ => restP) c))
-    (T : Move plainSig (plainPos D (pSpec.«Type» j)) →
-      Counterpart oracleSig M restO (fun _ => PUnit) →
-        Counterpart plainSig M restP (fun _ => PUnit))
+      M (challengeSpec plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) fun _ => restP) c))
+    (T : Move plainRoles (plainPos D (pSpec.«Type» j)) →
+      Counterpart oracleRoles M restO (fun _ => PUnit) →
+        Counterpart plainRoles M restP (fun _ => PUnit))
     (hroot : ∀ hc hc', drawP ⟨.inl ⟨⟩, hc⟩ = toPlainMove j D hD <$> drawO ⟨.inl ⟨⟩, hc'⟩)
-    (hrest : ∀ x, T x (sampler oracleSig restO
+    (hrest : ∀ x, T x (sampler oracleRoles restO
         (fun c => drawO ⟨.inr ⟨oracleBranch j D hD, c.val⟩, c.property⟩)) =
-      sampler plainSig restP (fun c => drawP ⟨.inr ⟨plainSig.toFunB _ x, c.val⟩, c.property⟩)) :
+      sampler plainRoles restP (fun c => drawP ⟨.inr ⟨plainRoles.toFunB _ x, c.val⟩, c.property⟩)) :
     toPlainChoice .counterpart j D hD (fun x q => T x q) <$>
-        sampler oracleSig (.liftBind (oraclePos pSpec j D hD) fun _ => restO) drawO =
-      sampler plainSig (.liftBind (plainPos D (pSpec.«Type» j)) fun _ => restP) drawP := by
+        sampler oracleRoles (.liftBind (oraclePos pSpec j D hD) fun _ => restO) drawO =
+      sampler plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) fun _ => restP) drawP := by
   cases D with
   | P_to_V =>
     rw [oracle_sampler_payload]
@@ -333,10 +334,10 @@ theorem sampler_node_toPlain {M : Type → Type} [Monad M] [LawfulMonad M] (j : 
 sampler that draws at each plain node what the oracle sampler draws at its oracle node. -/
 theorem toPlainFrom_sampler {M : Type → Type} [Monad M] [LawfulMonad M] :
     (k m : ℕ) → (h : k + m = n) →
-    (drawO : (c : ChallengeNode oracleSig (oracleSuffix pSpec k m h)) →
-      M (challengeSpec oracleSig (oracleSuffix pSpec k m h) c)) →
-    toPlainFrom .counterpart k m h (sampler oracleSig (oracleSuffix pSpec k m h) drawO) =
-      sampler plainSig (suffix pSpec k m h)
+    (drawO : (c : ChallengeNode oracleRoles (oracleSuffix pSpec k m h)) →
+      M (challengeSpec oracleRoles (oracleSuffix pSpec k m h) c)) →
+    toPlainFrom .counterpart k m h (sampler oracleRoles (oracleSuffix pSpec k m h) drawO) =
+      sampler plainRoles (suffix pSpec k m h)
         (fun c => nodeMove k m h c <$> drawO (toOracleNode k m h c))
   | _, 0, _, _ => rfl
   | k, m + 1, h, drawO => by
@@ -433,17 +434,17 @@ theorem toOracleMove_symm (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = 
 encoding. -/
 theorem toOraclePath_encodeFrom (T : FullTranscript pSpec) : (k m : ℕ) → (h : k + m = n) →
     toOraclePath k m h
-        (encodeFrom plainSig (plainRound pSpec) (fun _ => plainMoveEquiv _ _) T k m h) =
-      encodeFrom oracleSig (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl) T k m h
+        (encodeFrom plainRoles (plainRound pSpec) (fun _ => plainMoveEquiv _ _) T k m h) =
+      encodeFrom oracleRoles (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl) T k m h
   | _, 0, _ => rfl
   | k, m + 1, h => by
     simp only [encodeFrom, toOraclePath]
     rw [toOracleMove_symm, toOraclePath_encodeFrom T (k + 1) m]
 
 /-- **The oracle path of a plain run decodes to the same legacy transcript.** -/
-theorem oracleDecode_toOraclePath (tr : Transcript plainSig (protocol pSpec)) :
+theorem oracleDecode_toOraclePath (tr : Transcript plainRoles (protocol pSpec)) :
     oracleDecode pSpec (toOraclePath 0 n (Nat.zero_add n) tr) = decode pSpec tr := by
-  have htr : tr = encodeFrom plainSig (plainRound pSpec) (fun _ => plainMoveEquiv _ _)
+  have htr : tr = encodeFrom plainRoles (plainRound pSpec) (fun _ => plainMoveEquiv _ _)
       (decode pSpec tr) 0 n (Nat.zero_add n) := ((transcriptEquiv pSpec).left_inv tr).symm
   conv_lhs => rw [htr]
   rw [toOraclePath_encodeFrom]
@@ -452,7 +453,7 @@ theorem oracleDecode_toOraclePath (tr : Transcript plainSig (protocol pSpec)) :
 /-- The challenge in the view of a challenge round's move is the legacy challenge of that
 move. -/
 theorem viewChallenge_eraseOracle (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D) →
-    (hV : D = .V_to_P) → (d : Move oracleSig (oraclePos pSpec j D hD)) →
+    (hV : D = .V_to_P) → (d : Move oracleRoles (oraclePos pSpec j D hD)) →
     viewChallenge j D hD hV (eraseOracle.map _ d) = oracleMoveEquiv pSpec j D hD d
   | .V_to_P, _, _, _ => rfl
 
@@ -468,11 +469,11 @@ theorem mapMoves_chain_succ {P : PFunctor.{1, 0}} {l l' : PFunctor.Lens P rolePo
 theorem viewChallenge_decodeFrom : (k m : ℕ) → (h : k + m = n) →
     (preV : ProtocolSpec.Transcript ⟨k, by omega⟩ (viewSpec pSpec)) →
       (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
-    (tr : Transcript oracleSig (oracleSuffix pSpec k m h)) → (i : pSpec.ChallengeIdx) →
+    (tr : Transcript oracleRoles (oracleSuffix pSpec k m h)) → (i : pSpec.ChallengeIdx) →
     k ≤ i.1.val →
-    viewChallenge i.1 _ rfl i.2 (decodeFrom viewSig (oracleRound pSpec) (fun _ => Equiv.refl _)
+    viewChallenge i.1 _ rfl i.2 (decodeFrom viewRoles (oracleRound pSpec) (fun _ => Equiv.refl _)
         k m h preV (Transcript.mapMoves eraseOracle tr) i.1) =
-      decodeFrom oracleSig (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
+      decodeFrom oracleRoles (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
         k m h pre tr i.1
   | k, 0, h, _, _, _, i, hi => absurd i.1.isLt (by omega)
   | k, m + 1, h, preV, pre, ⟨d, tr⟩, i, hi => by
@@ -487,7 +488,7 @@ theorem viewChallenge_decodeFrom : (k m : ℕ) → (h : k + m = n) →
       exact viewChallenge_decodeFrom (k + 1) m (by omega) _ _ tr i (by omega)
 
 /-- **The verifier's view of an oracle run carries its legacy challenges.** -/
-theorem viewChallenges_toView (tr : Transcript oracleSig (oracleProtocol pSpec)) :
+theorem viewChallenges_toView (tr : Transcript oracleRoles (oracleProtocol pSpec)) :
     viewChallenges (toView _ tr).val = (oracleDecode pSpec tr).challenges :=
   funext fun i => viewChallenge_decodeFrom 0 n _ default default tr i (Nat.zero_le _)
 
@@ -496,12 +497,13 @@ theorem readMsgNode_decode (j : Fin n) (D : Direction) (hD : pSpec.dir j = D)
     (rest : OracleProtocol)
     (recur : (p : Path rest) → (oracleMessageBundle rest p).Data → (i : pSpec.MessageIdx) →
       j.val < i.1.val → pSpec.Message i)
-    (x : Move oracleSig (oraclePos pSpec j D hD)) (tr : Transcript oracleSig rest)
+    (x : Move oracleRoles (oraclePos pSpec j D hD)) (tr : Transcript oracleRoles rest)
     (T : FullTranscript pSpec) (hhead : T j = oracleMoveEquiv pSpec j D hD x)
     (hrec : ∀ i hi,
       recur tr.path (oracleMessages rest tr) i hi = T i.1) :
     ∀ i hi, readMsgNode j rest recur D hD
-        (Transcript.path (l := oracleSig) (s := (.liftBind (oraclePos pSpec j D hD) fun _ => rest))
+        (Transcript.path (l := oracleRoles) (s := (.liftBind (oraclePos pSpec j D hD)
+          fun _ => rest))
           ⟨x, tr⟩)
         (oracleMessages (.liftBind (oraclePos pSpec j D hD) fun _ => rest) ⟨x, tr⟩) i hi =
           T i.1 := by
@@ -520,19 +522,19 @@ theorem readMsgNode_decode (j : Fin n) (D : Direction) (hD : pSpec.dir j = D)
 /-- The messages held by the oracle data of a path from round `k` are the decoded ones. -/
 theorem readMsg_decodeFrom : (k m : ℕ) → (h : k + m = n) →
     (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
-    (tr : Transcript oracleSig (oracleSuffix pSpec k m h)) → (i : pSpec.MessageIdx) →
+    (tr : Transcript oracleRoles (oracleSuffix pSpec k m h)) → (i : pSpec.MessageIdx) →
     (hi : k ≤ i.1.val) →
     readMsg k m h tr.path (oracleMessages _ tr) i hi =
-      decodeFrom oracleSig (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
+      decodeFrom oracleRoles (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
         k m h pre tr i.1
   | k, 0, h, _, _, i, hi => absurd i.1.isLt (by omega)
   | k, m + 1, h, pre, ⟨x, tr⟩, i, hi =>
     readMsgNode_decode ⟨k, by omega⟩ _ rfl _ _ x tr _
-      (decodeFrom_succ_self oracleSig (oracleRound pSpec) _ k m h pre x tr)
+      (decodeFrom_succ_self oracleRoles (oracleRound pSpec) _ k m h pre x tr)
       (fun i hi => readMsg_decodeFrom (k + 1) m (by omega) _ tr i hi) i hi
 
 /-- **The oracle data of an oracle run carries its legacy messages.** -/
-theorem pathMessages_oracleMessages (tr : Transcript oracleSig (oracleProtocol pSpec)) :
+theorem pathMessages_oracleMessages (tr : Transcript oracleRoles (oracleProtocol pSpec)) :
     pathMessages tr.path (oracleMessages _ tr) =
       (oracleDecode pSpec tr).messages :=
   funext fun i => readMsg_decodeFrom 0 n _ default tr i (Nat.zero_le _)
@@ -595,21 +597,21 @@ variable {ι : Type} {oSpec : OracleSpec ι}
 /-- Answer the challenge queries of the oracle tree with the legacy challenge oracle. -/
 abbrev oracleChallengeReindex (oSpec : OracleSpec ι) (pSpec : ProtocolSpec n)
     [∀ i, OracleInterface (pSpec.Message i)] :
-    QueryImpl (oSpec + challengeSpec oracleSig (oracleProtocol pSpec))
+    QueryImpl (oSpec + challengeSpec oracleRoles (oracleProtocol pSpec))
       (OracleComp (oSpec + [pSpec.Challenge]ₒ)) :=
   (oracleLayout pSpec).challengeReindex oSpec
 
 /-- The challenge implementation of the oracle tree induced by a legacy challenge
 implementation. -/
 abbrev oracleChallengeImpl (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp) :
-    QueryImpl (challengeSpec oracleSig (oracleProtocol pSpec)) ProbComp :=
+    QueryImpl (challengeSpec oracleRoles (oracleProtocol pSpec)) ProbComp :=
   (oracleLayout pSpec).challengeImpl chImpl
 
 /-- Read an outcome of the plain tree as an outcome of the oracle tree. -/
-def toOracleOutcome {Out : Transcript oracleSig (oracleProtocol pSpec) → Type} {T : Type}
-    (r : Outcome plainSig (protocol pSpec) (fun tr => Out (toOraclePath 0 n _ tr))
+def toOracleOutcome {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type} {T : Type}
+    (r : Outcome plainRoles (protocol pSpec) (fun tr => Out (toOraclePath 0 n _ tr))
       (fun _ => T)) :
-    Outcome oracleSig (oracleProtocol pSpec) Out (fun _ => T) :=
+    Outcome oracleRoles (oracleProtocol pSpec) Out (fun _ => T) :=
   ⟨toOraclePath 0 n (Nat.zero_add n) r.1, r.2.1, r.2.2⟩
 
 /-- **A run of the oracle tree is a run of the plain tree.** Against the legacy sampler, the
@@ -617,13 +619,14 @@ run of a simulated prover on the oracle tree is the run of its transport on the 
 with the runtime path read back on the oracle tree. -/
 theorem runWith_oracleLegacySampler {κ : Type} {spec : OracleSpec κ}
     (F : QueryImpl oSpec (OracleComp spec)) (order : Schedule)
-    {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out)
+    {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) Out)
     (src : (i : pSpec.ChallengeIdx) → OracleComp spec (pSpec.Challenge i)) :
     runWith order (oracleProtocol pSpec) (p.simulate F) (oracleLegacySampler pSpec src) =
-      (fun r : (tr : Transcript plainSig (protocol pSpec)) × Out (toOraclePath 0 n _ tr) × PUnit =>
+      (fun r : (tr : Transcript plainRoles (protocol pSpec)) × Out (toOraclePath 0 n _ tr)
+        × PUnit =>
         (⟨toOraclePath 0 n _ r.1, r.2.1, r.2.2⟩ :
-          (tr : Transcript oracleSig (oracleProtocol pSpec)) × Out tr × PUnit)) <$>
+          (tr : Transcript oracleRoles (oracleProtocol pSpec)) × Out tr × PUnit)) <$>
         runWith order (protocol pSpec) (Prover.simulate F (toPlainFrom .focal 0 n _ p))
           (legacySampler pSpec src) := by
   rw [runWith_toPlainFrom, toPlainFrom_simulate, toPlainFrom_oracleLegacySampler]
@@ -631,21 +634,21 @@ theorem runWith_oracleLegacySampler {κ : Type} {spec : OracleSpec κ}
 /-- The prover-sampler run of the oracle tree, with its queries reindexed, is the focal-first
 run against the legacy sampler. -/
 theorem simulateQ_oracleChallengeReindex_run
-    {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) :
+    {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) Out) :
     simulateQ (oracleChallengeReindex oSpec pSpec) (TwoParty.Lens.run (oracleProtocol pSpec)
       (p.simulate ⟨fun q => liftM
-        ((oSpec + challengeSpec oracleSig (oracleProtocol pSpec)).query (.inl q))⟩)
-      (sampler oracleSig (oracleProtocol pSpec) (fun c =>
-        liftM ((oSpec + challengeSpec oracleSig (oracleProtocol pSpec)).query (.inr c))))) =
+        ((oSpec + challengeSpec oracleRoles (oracleProtocol pSpec)).query (.inl q))⟩)
+      (sampler oracleRoles (oracleProtocol pSpec) (fun c =>
+        liftM ((oSpec + challengeSpec oracleRoles (oracleProtocol pSpec)).query (.inr c))))) =
       runWith .focalFirst (oracleProtocol pSpec) (p.simulate (liftShared oSpec pSpec))
         (oracleLegacySampler pSpec (challengeOracle oSpec pSpec)) := by
   have hl : (⟨fun q => simulateQ (oracleChallengeReindex oSpec pSpec)
-      (liftM ((oSpec + challengeSpec oracleSig (oracleProtocol pSpec)).query (.inl q)))⟩ :
+      (liftM ((oSpec + challengeSpec oracleRoles (oracleProtocol pSpec)).query (.inl q)))⟩ :
         QueryImpl oSpec _) = liftShared oSpec pSpec :=
     QueryImpl.ext fun q => QueryImpl.simulateQ_add_liftM_query_left _ _ q
   have hr : (fun c => simulateQ (oracleChallengeReindex oSpec pSpec)
-      (nodeMove 0 n _ c <$> liftM ((oSpec + challengeSpec oracleSig (oracleProtocol pSpec)).query
+      (nodeMove 0 n _ c <$> liftM ((oSpec + challengeSpec oracleRoles (oracleProtocol pSpec)).query
         (.inr (toOracleNode 0 n _ c))))) =
       legacyDraw (challengeOracle oSpec pSpec) 0 n (Nat.zero_add n) := by
     refine funext fun c => ?_
@@ -666,10 +669,10 @@ query monad. The prover runs against the legacy sampler; the decision and the ou
 the input data and the oracle messages of the actual run, as in `Interactive.OracleVerifier.run`. -/
 def oracleObserveWith (order : Schedule)
     (V : Interactive.OracleVerifier oSpec (oracleProtocol pSpec) S T inputs outputs) (stmt : S)
-    (data : inputs.Data) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) :
+    (data : inputs.Data) {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) Out) :
     OracleComp (oSpec + [pSpec.Challenge]ₒ)
-      (Outcome oracleSig (oracleProtocol pSpec) Out
+      (Outcome oracleRoles (oracleProtocol pSpec) Out
         (Interactive.OracleVerifier.Output T outputs)) := do
   let r ← runWith order (oracleProtocol pSpec) (p.simulate (liftShared oSpec pSpec))
     (oracleLegacySampler pSpec (challengeOracle oSpec pSpec))
@@ -687,8 +690,8 @@ protocol's oracle tree, with its challenges answered by the legacy challenge ora
 focal-first oracle outcome. -/
 theorem simulateQ_oracleVerifier_run
     (V : Interactive.OracleVerifier oSpec (oracleProtocol pSpec) S T inputs outputs) (stmt : S)
-    (data : inputs.Data) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) :
+    (data : inputs.Data) {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) Out) :
     simulateQ (oracleChallengeReindex oSpec pSpec) (V.run stmt data p) =
       oracleObserveWith .focalFirst V stmt data p := by
   rw [Interactive.OracleVerifier.run_eq, oracleObserveWith, simulateQ_bind,
@@ -734,7 +737,7 @@ theorem liftComp_eq_simulateQ_liftShared {α : Type} (x : OracleComp oSpec α) :
 accepted one. The result keeps the prover's output statement, output oracle data and witness, and
 the verifier's output statement and output oracle data. -/
 def oracleFinalize
-    (r : Outcome oracleSig (oracleProtocol pSpec)
+    (r : Outcome oracleRoles (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) :
     LegacyResult pSpec (StmtOut × (∀ i, OStmtOut i)) WitOut :=
   r.2.2.map fun t => ((oracleDecode pSpec r.1, r.2.1), t)
@@ -742,7 +745,7 @@ def oracleFinalize
 omit [∀ t, Inhabited (oSpec.Range t)] Oₛₒ in
 /-- Finalizing a plain outcome read on the oracle tree is finalizing the plain outcome. -/
 theorem oracleFinalize_toOracleOutcome
-    (r : Outcome plainSig (protocol pSpec)
+    (r : Outcome plainRoles (protocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) :
     oracleFinalize (toOracleOutcome (Out := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut)
       r) = finalize r := by
@@ -754,7 +757,7 @@ decoded messages and the input data. The ambient queries go to any implementatio
 theorem simulateQ_embedOracleVerifier_decide {m : Type → Type} [Monad m] [LawfulMonad m]
     (amb : QueryImpl oSpec m)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) (tr : Transcript oracleSig (oracleProtocol pSpec)) :
+    (oStmt : ∀ i, OStmtIn i) (tr : Transcript oracleRoles (oracleProtocol pSpec)) :
     simulateQ (QueryImpl.addLift amb
         ((pathBundle (family OStmtIn) _ tr.path).answer
           (oStmt, oracleMessages _ tr)))
@@ -773,7 +776,7 @@ theorem simulateQ_embedOracleVerifier_decide {m : Type → Type} [Monad m] [Lawf
 legacy materialized output on the decoded transcript. -/
 theorem embedOracleVerifier_outputMap_f
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) (tr : Transcript oracleSig (oracleProtocol pSpec)) :
+    (oStmt : ∀ i, OStmtIn i) (tr : Transcript oracleRoles (oracleProtocol pSpec)) :
     ((embedOracleVerifier V).outputMap stmt tr.path (toView _ tr)).f
         (oStmt, oracleMessages _ tr) =
       V.materializeOutput (oracleDecode pSpec tr).challenges oStmt
@@ -788,8 +791,8 @@ verifier (`OracleVerifier.toVerifier`), against the transported prover, with the
 read back on the oracle tree. -/
 theorem oracleObserveWith_embed (order : Schedule)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) :
+    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) Out) :
     oracleObserveWith order (embedOracleVerifier V) stmt oStmt p =
       toOracleOutcome <$> observeWith order (embedVerifier V.toVerifier) (stmt, oStmt)
         (toPlainFrom .focal 0 n (Nat.zero_add n) p) := by
@@ -808,7 +811,7 @@ theorem oracleObserveWith_embed (order : Schedule)
         (V.verify stmt (decode pSpec r.1).challenges).run))
     (Option.map fun s => (s, V.materializeOutput (decode pSpec r.1).challenges oStmt
       (decode pSpec r.1).messages))
-    (fun v => (⟨r.1, r.2.1, v⟩ : Outcome plainSig (protocol pSpec)
+    (fun v => (⟨r.1, r.2.1, v⟩ : Outcome plainRoles (protocol pSpec)
       (fun tr => Out (toOraclePath 0 n (Nat.zero_add n) tr))
       (fun _ => StmtOut × (∀ i, OStmtOut i))))
     toOracleOutcome).symm
@@ -818,8 +821,8 @@ plain verifier's run against `toPlainFrom` of that prover, with the outcome mapp
 `toOracleOutcome`. The equality holds for either schedule. -/
 theorem oracleObserveWith_embed_coins (order : Schedule)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig (unifSpec + oSpec) (oracleProtocol pSpec) Out) :
+    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles (unifSpec + oSpec) (oracleProtocol pSpec) Out) :
     oracleObserveWith order ((embedOracleVerifier V).liftWorld (ambient := unifSpec + oSpec))
         stmt oStmt p =
       toOracleOutcome <$> observeWith order
@@ -848,7 +851,7 @@ theorem oracleObserveWith_embed_coins (order : Schedule)
     (_ : OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ) (Option StmtOut))
     (Option.map fun s => (s, V.materializeOutput (decode pSpec r.1).challenges oStmt
       (decode pSpec r.1).messages))
-    (fun v => (⟨r.1, r.2.1, v⟩ : Outcome plainSig (protocol pSpec)
+    (fun v => (⟨r.1, r.2.1, v⟩ : Outcome plainRoles (protocol pSpec)
       (fun tr => Out (toOraclePath 0 n (Nat.zero_add n) tr))
       (fun _ => StmtOut × (∀ i, OStmtOut i))))
     toOracleOutcome).symm
@@ -917,8 +920,8 @@ the embedded oracle verifier gives the reindexed plain run of the legacy verifie
 plain verifier, against the transported prover, with the path read back on the oracle tree. -/
 theorem simulateQ_embedOracleVerifier_run
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) :
+    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) Out) :
     simulateQ (oracleChallengeReindex oSpec pSpec) ((embedOracleVerifier V).run stmt oStmt p) =
       toOracleOutcome <$> simulateQ (challengeReindex oSpec pSpec)
         ((embedVerifier V.toVerifier).run (stmt, oStmt)
@@ -934,9 +937,9 @@ transported prover. -/
 theorem experiment_embedOracleVerifier_run (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) {β : Type}
-    (f : Outcome oracleSig (oracleProtocol pSpec) Out
+    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) Out) {β : Type}
+    (f : Outcome oracleRoles (oracleProtocol pSpec) Out
       (fun _ => StmtOut × (∀ i, OStmtOut i)) → β) :
     (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         (liftComp (f <$> (embedOracleVerifier V).run stmt oStmt p) _) =
@@ -955,8 +958,8 @@ distribution from every shared state. -/
 theorem distEqFrom_oracleObserveWith (impl : QueryImpl oSpec (StateT σ ProbComp))
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) :
+    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) Out) :
     DistEqFrom impl chImpl (oracleObserveWith .focalFirst (embedOracleVerifier V) stmt oStmt p)
       (oracleObserveWith .counterpartFirst (embedOracleVerifier V) stmt oStmt p) := by
   rw [oracleObserveWith_embed, oracleObserveWith_embed]
@@ -968,9 +971,9 @@ outcome. -/
 theorem experiment_oracleVerifier_run_evalDistEq (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) {β : Type}
-    (f : Outcome oracleSig (oracleProtocol pSpec) Out
+    (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) Out) {β : Type}
+    (f : Outcome oracleRoles (oracleProtocol pSpec) Out
       (fun _ => StmtOut × (∀ i, OStmtOut i)) → β) :
     (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         (liftComp (f <$> (embedOracleVerifier V).run stmt oStmt p) _) =ᵈ

@@ -27,7 +27,7 @@ abbrev tree : Protocol := .liftBind (.message Bool) fun _ => .pure ⟨⟩
 abbrev input := Oracle.PromiseRelation.ofRel (fun (_ : Unit) (_ : Bool) => True)
 
 /-- The one-message protocol has no challenge nodes. -/
-instance (c : ChallengeNode plainSig tree) : SampleableType (challengeSpec plainSig tree c) :=
+instance (c : ChallengeNode plainRoles tree) : SampleableType (challengeSpec plainRoles tree c) :=
   nomatch c
 
 /-- A probabilistic handler for the empty ambient oracle spec. -/
@@ -60,14 +60,14 @@ def revealingProof : Proof emptySpec tree Unit (fun _ => Bool) where
 def messageView (bit : Bool) : HonestVerifierView tree :=
   ⟨⟨bit, ⟨⟩⟩, toPlainView tree ⟨bit, ⟨⟩⟩⟩
 
-private abbrev handler (s : Protocol) [∀ c, SampleableType (challengeSpec plainSig s c)] :=
-  QueryImpl.id' unifSpec + (emptyHandler + uniformSampleImpl (spec := challengeSpec plainSig s))
+private abbrev handler (s : Protocol) [∀ c, SampleableType (challengeSpec plainRoles s c)] :=
+  QueryImpl.id' unifSpec + (emptyHandler + uniformSampleImpl (spec := challengeSpec plainRoles s))
 
-private abbrev proverHandler (s : Protocol) [∀ c, SampleableType (challengeSpec plainSig s c)] :
+private abbrev proverHandler (s : Protocol) [∀ c, SampleableType (challengeSpec plainRoles s c)] :
     QueryImpl (unifSpec + emptySpec) ProbComp :=
   ⟨fun q => simulateQ (handler s) (QueryImpl.proverWithCoins q)⟩
 
-private theorem privateBitLaw (s : Protocol) [∀ c, SampleableType (challengeSpec plainSig s c)] :
+private theorem privateBitLaw (s : Protocol) [∀ c, SampleableType (challengeSpec plainRoles s c)] :
     simulateQ (proverHandler s) (samplePrivateUniform Bool) =ᵈ ($ᵗ Bool) := by
   unfold samplePrivateUniform
   rw [QueryImpl.simulateQ_simulateQ_eq_of_apply (impl := QueryImpl.id' unifSpec), simulateQ_id']
@@ -78,7 +78,7 @@ private theorem privateBitLaw (s : Protocol) [∀ c, SampleableType (challengeSp
 
 /-- With the empty world, the honest-verifier experiment is direct simulation of the
 view program with `handler s`. -/
-private theorem viewLaw {s : Protocol} [∀ c, SampleableType (challengeSpec plainSig s c)]
+private theorem viewLaw {s : Protocol} [∀ c, SampleableType (challengeSpec plainRoles s c)]
     (P : Proof emptySpec s Unit (fun _ => Bool)) (stmt : Unit) (w : Bool) :
     P.honestVerifierView world stmt w =
       simulateQ (handler s) (P.viewProgram stmt w) := by
@@ -98,7 +98,7 @@ private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
   rw [viewLaw, Reduction.viewProgram, simulateQ_map, simulateQ_run_simulate_sampler]
   rw [run_node, sampler_message]
   simp only [tree, sendBit, Prover.simulate, simulateQ_bind, simulateQ_pure,
-    run_pure, owner, plainSig, step, Schedule.seq, Choice.map,
+    run_pure, owner, plainRoles, step, Schedule.seq, Choice.map,
     bind_assoc, LawfulMonad.pure_bind, _root_.map_bind, LawfulApplicative.map_pure]
   change (simulateQ (proverHandler tree) draw >>= fun b =>
     (pure () : ProbComp Unit) >>= fun _ => pure (messageView b)) =ᵈ _
@@ -153,7 +153,8 @@ abbrev xorTree : Protocol := .liftBind (.message Bool) fun _ =>
   .liftBind (.challenge Bool) fun _ => .liftBind (.message Bool) fun _ => .pure ⟨⟩
 
 /-- The sole challenge in `xorTree` can be sampled as a Boolean. -/
-instance (c : ChallengeNode plainSig xorTree) : SampleableType (challengeSpec plainSig xorTree c) :=
+instance (c : ChallengeNode plainRoles xorTree) : SampleableType (challengeSpec plainRoles xorTree
+    c) :=
   match c with
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (SampleableType Bool)
 
@@ -167,7 +168,7 @@ def xorProof : Proof emptySpec xorTree Unit (fun _ => Bool) where
 
 /-- The honest-verifier view with first message `r`, challenge `c`, and reply `r ^^ c`. -/
 def xorView (r c : Bool) : HonestVerifierView xorTree :=
-  let tr : Transcript plainSig xorTree := ⟨r, c, r ^^ c, ⟨⟩⟩
+  let tr : Transcript plainRoles xorTree := ⟨r, c, r ^^ c, ⟨⟩⟩
   ⟨tr.path, toPlainView xorTree tr⟩
 
 /-- Two independent uniform bits simulate the private bit, fresh challenge and XOR reply. -/
@@ -178,9 +179,10 @@ example : xorProof.hvzkWith world input (fun _ w => w)
   rw [discreteTVDist.eq_zero_of_evalDistEq _, ENNReal.ofReal_zero]
   rw [viewLaw, Reduction.viewProgram, simulateQ_map, simulateQ_run_simulate_sampler]
   rw [run_node, sampler_message]
-  simp only [↓run_node (l := plainSig) (.challenge Bool), ↓run_node (l := plainSig) (.message Bool),
+  simp only [↓run_node (l := plainRoles) (.challenge Bool), ↓run_node (l := plainRoles)
+    (.message Bool),
     ↓run_pure]
-  simp only [xorProof, Prover.simulate, simulateQ_bind, simulateQ_pure, owner, plainSig, step,
+  simp only [xorProof, Prover.simulate, simulateQ_bind, simulateQ_pure, owner, plainRoles, step,
     Schedule.seq, Choice.map, bind_assoc, LawfulMonad.pure_bind, _root_.map_bind,
     LawfulApplicative.map_pure]
   apply EvalDistEq.bind (privateBitLaw xorTree)

@@ -109,35 +109,35 @@ def composed (accept : Bool) :=
 
 /-- The prefix prover records 0, and passes on `hidden + 1` and its branch choice. -/
 def firstProver (choice : Bool) (hidden : Nat) :
-    Prover oracleSig ambient done (fun _ => Nat × Bool) := do
+    Prover oracleRoles ambient done (fun _ => Nat × Bool) := do
   liftM (ambient.query 0)
   pure (hidden + 1, choice)
 
 /-- The suffix prover sends its choice, then a message of the chosen type. It carries its hidden
 input through either branch, as private output distinct from the verifier's statement. -/
 def secondProver : (choice : Bool) → (hidden : Nat) →
-    Prover oracleSig ambient branchProtocol (fun _ => Nat × Nat)
+    Prover oracleRoles ambient branchProtocol (fun _ => Nat × Nat)
   | true, memory => pure ⟨true, (pure ⟨memory, pure (memory, memory + 1)⟩ :
-      Prover oracleSig ambient (branchNext true) (fun _ => Nat × Nat))⟩
+      Prover oracleRoles ambient (branchNext true) (fun _ => Nat × Nat))⟩
   | false, memory => pure ⟨false, (pure ⟨decide (memory > 0), pure (memory, memory + 1)⟩ :
-      Prover oracleSig ambient (branchNext false) (fun _ => Nat × Nat))⟩
+      Prover oracleRoles ambient (branchNext false) (fun _ => Nat × Nat))⟩
 
 /-- The seam records 2, then hands over the suffix prover. -/
 def seam (mid : Nat × Bool) :
-    OracleComp ambient (Prover oracleSig ambient branchProtocol (fun _ => Nat × Nat)) := do
+    OracleComp ambient (Prover oracleRoles ambient branchProtocol (fun _ => Nat × Nat)) := do
   liftM (ambient.query 2)
   pure (secondProver mid.2 mid.1)
 
 /-- The whole prover with an explicit branch choice. -/
 def proverWith (choice : Bool) (hidden : Nat) :
-    Prover oracleSig ambient composedProtocol (fun _ => Nat × Nat) :=
+    Prover oracleRoles ambient composedProtocol (fun _ => Nat × Nat) :=
   Prover.append (firstProver choice hidden) (fun _ mid => seam mid)
 
 /-- The honest prover knows the input and chooses the branch by its parity. -/
 def prover (answer hidden : Nat) := proverWith (answer % 2 == 0) hidden
 
 /-- The composed protocol has only message nodes. -/
-theorem noChallenge : ChallengeNode oracleSig composedProtocol → False := by
+theorem noChallenge : ChallengeNode oracleRoles composedProtocol → False := by
   rintro ⟨n, h⟩
   rcases n with _ | ⟨b, n⟩
   · exact nomatch h
@@ -146,7 +146,7 @@ theorem noChallenge : ChallengeNode oracleSig composedProtocol → False := by
 
 /-- Log each ambient event. -/
 def logger :
-    QueryImpl (ambient + challengeSpec oracleSig composedProtocol) (StateM (List Nat)) where
+    QueryImpl (ambient + challengeSpec oracleRoles composedProtocol) (StateM (List Nat)) where
   toFun
   | .inl tag => modify (· ++ [tag])
   | .inr c => (noChallenge c).elim
@@ -168,8 +168,8 @@ def summary (accept : Bool) (answer hidden : Nat) :=
 -- hidden value.
 example (accept choice : Bool) (answer hidden : Nat) :
     (firstVerifier accept).run () (fun _ => answer) (firstProver choice hidden) = (do
-      liftM ((ambient + challengeSpec oracleSig done).query (.inl 0))
-      liftM ((ambient + challengeSpec oracleSig done).query (.inl 1))
+      liftM ((ambient + challengeSpec oracleRoles done).query (.inl 0))
+      liftM ((ambient + challengeSpec oracleRoles done).query (.inl 1))
       pure ⟨⟨⟩, (hidden + 1, choice),
         if accept then some (answer % 2 == 0, fun _ => answer + 11) else none⟩) := by
   cases accept <;> rfl
@@ -179,15 +179,15 @@ example (accept choice : Bool) (answer hidden : Nat) :
 -- message chooses the branch. Stated for every input statement, exported value and hidden value.
 example (mid : Bool) (value hidden : Nat) :
     secondVerifier.run mid (fun _ => value) (Strategy.joinSlot (seam (hidden, true))) = (do
-      liftM ((ambient + challengeSpec oracleSig branchProtocol).query (.inl 2))
-      liftM ((ambient + challengeSpec oracleSig branchProtocol).query (.inl 3))
+      liftM ((ambient + challengeSpec oracleRoles branchProtocol).query (.inl 2))
+      liftM ((ambient + challengeSpec oracleRoles branchProtocol).query (.inl 3))
       pure ⟨⟨true, hidden, ⟨⟩⟩, (hidden, hidden + 1),
         some (hidden + value, fun _ => value % 2 == 0)⟩) := rfl
 
 example (mid : Bool) (value hidden : Nat) :
     secondVerifier.run mid (fun _ => value) (Strategy.joinSlot (seam (hidden, false))) = (do
-      liftM ((ambient + challengeSpec oracleSig branchProtocol).query (.inl 2))
-      liftM ((ambient + challengeSpec oracleSig branchProtocol).query (.inl 3))
+      liftM ((ambient + challengeSpec oracleRoles branchProtocol).query (.inl 2))
+      liftM ((ambient + challengeSpec oracleRoles branchProtocol).query (.inl 3))
       pure ⟨⟨false, decide (hidden > 0), ⟨⟩⟩, (hidden, hidden + 1),
         some ((if decide (hidden > 0) then 100 else 200) + value, fun _ => value % 2 == 0)⟩) :=
   rfl

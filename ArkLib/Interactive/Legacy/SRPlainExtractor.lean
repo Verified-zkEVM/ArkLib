@@ -76,8 +76,8 @@ local notation "LegacyTableSpec" => srVerifierMessageOracle (S × Salt) pSpec
 
 variable {Out : S → Path (saltedProtocol Salt pSpec) → Type}
   [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
-  [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
-  [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
+  [DecidableEq S] [DecidableEq (ChallengeNode plainRoles (saltedProtocol Salt pSpec))]
+  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol Salt pSpec) q)]
 
 /-- A fixed legacy reduction extractor for a Boolean verifier with unit output witness gives
 a keyed extractor with the same query budget and error under uniform challenge sampling. -/

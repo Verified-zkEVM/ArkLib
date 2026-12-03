@@ -37,13 +37,13 @@ variable {n : ℕ} {pSpec : ProtocolSpec n}
 
 /-- A receiver node of the plain tree is a challenge round. -/
 theorem dir_eq_of_owner : {d : Direction} → {T : Type} →
-    owner plainSig (plainPos d T) = .receiver → d = .V_to_P
+    owner plainRoles (plainPos d T) = .receiver → d = .V_to_P
   | .P_to_V, _, h => nomatch h
   | .V_to_P, _, _ => rfl
 
 /-- A sender node of the plain tree is a message round. -/
 theorem dir_eq_of_owner_sender : {d : Direction} → {T : Type} →
-    owner plainSig (plainPos d T) = .sender → d = .P_to_V
+    owner plainRoles (plainPos d T) = .sender → d = .P_to_V
   | .P_to_V, _, _ => rfl
   | .V_to_P, _, h => nomatch h
 
@@ -119,40 +119,40 @@ end Layout
 /-- The plain tree as a layout. -/
 abbrev plainLayout (pSpec : ProtocolSpec n) : Layout pSpec where
   P := PlainPoly
-  l := plainSig
+  l := plainRoles
   pos := plainRound pSpec
   move _ := plainMoveEquiv _ _
   owner_iff j := ⟨dir_eq_of_owner, fun h => by simp [plainRound, h]⟩
 
 /-- The legacy challenge index of a challenge node in the tree from round `k`. -/
 abbrev challengeRound : (k m : ℕ) → (h : k + m = n) →
-    ChallengeNode plainSig (suffix pSpec k m h) → pSpec.ChallengeIdx :=
+    ChallengeNode plainRoles (suffix pSpec k m h) → pSpec.ChallengeIdx :=
   (plainLayout pSpec).challengeRound
 
 /-- The move at a challenge node is the legacy challenge of its round. -/
 abbrev challengeMove : (k m : ℕ) → (h : k + m = n) →
-    (c : ChallengeNode plainSig (suffix pSpec k m h)) →
-    challengeSpec plainSig (suffix pSpec k m h) c ≃
+    (c : ChallengeNode plainRoles (suffix pSpec k m h)) →
+    challengeSpec plainRoles (suffix pSpec k m h) c ≃
       pSpec.Challenge (challengeRound k m h c) :=
   (plainLayout pSpec).challengeMove
 
 /-- Draw at a challenge node from a source of legacy challenges, indexed by legacy round. -/
 abbrev legacyDraw {M : Type → Type} [Functor M]
     (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) (k m : ℕ) (h : k + m = n)
-    (c : ChallengeNode plainSig (suffix pSpec k m h)) :
-    M (challengeSpec plainSig (suffix pSpec k m h) c) :=
+    (c : ChallengeNode plainRoles (suffix pSpec k m h)) :
+    M (challengeSpec plainRoles (suffix pSpec k m h) c) :=
   (plainLayout pSpec).draw src k m h c
 
 /-- The public-coin sampler of the plain tree from round `k`. -/
 def samplerFrom {M : Type → Type} [Monad M]
     (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) (k m : ℕ) (h : k + m = n) :
-    Counterpart plainSig M (suffix pSpec k m h) (fun _ => PUnit) :=
-  sampler plainSig (suffix pSpec k m h) (legacyDraw src k m h)
+    Counterpart plainRoles M (suffix pSpec k m h) (fun _ => PUnit) :=
+  sampler plainRoles (suffix pSpec k m h) (legacyDraw src k m h)
 
 /-- The public-coin sampler of the plain tree, drawing each challenge from `src`. -/
 abbrev legacySampler {M : Type → Type} [Monad M]
     (pSpec : ProtocolSpec n) (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) :
-    Counterpart plainSig M (protocol pSpec) (fun _ => PUnit) :=
+    Counterpart plainRoles M (protocol pSpec) (fun _ => PUnit) :=
   samplerFrom src 0 n (Nat.zero_add n)
 
 /-- The legacy challenge oracle as a source of challenges. -/
@@ -170,15 +170,15 @@ variable {ι : Type} {oSpec : OracleSpec ι} {StmtIn WitIn StmtOut WitOut : Type
 a challenge round runs `receiveChallenge`, which returns a continuation. -/
 def roundSlot (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n) :
     (d : Direction) → (hd : pSpec.dir j = d) → P.PrvState j.castSucc →
-    OracleComp oSpec (Choice .focal (owner plainSig (plainPos d (pSpec.«Type» j)))
-      (Move plainSig (plainPos d (pSpec.«Type» j))) (fun _ => P.PrvState j.succ))
+    OracleComp oSpec (Choice .focal (owner plainRoles (plainPos d (pSpec.«Type» j)))
+      (Move plainRoles (plainPos d (pSpec.«Type» j))) (fun _ => P.PrvState j.succ))
   | .P_to_V, hd, st => (fun r => ⟨r.1, r.2⟩) <$> P.sendMessage ⟨j, hd⟩ st
   | .V_to_P, hd, st => P.receiveChallenge ⟨j, hd⟩ st
 
 /-- The embedded prover from round `k`, started in the legacy state before round `k`. -/
 def embedFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) :
     (k m : ℕ) → (h : k + m = n) → P.PrvState ⟨k, by omega⟩ →
-    Interactive.Prover plainSig oSpec (suffix pSpec k m h) (fun _ => StmtOut × WitOut)
+    Interactive.Prover plainRoles oSpec (suffix pSpec k m h) (fun _ => StmtOut × WitOut)
   | k, 0, h, st => P.output (cast (congrArg P.PrvState (Fin.ext h)) st)
   | k, m + 1, h, st =>
     Choice.map .focal _ (fun _ st' => embedFrom P (k + 1) m (by omega) st') <$>
@@ -187,7 +187,7 @@ def embedFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) :
 /-- The legacy prover `P` on input `(stmt, wit)`, embedded as a prover on the plain tree. -/
 def embedProver (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn)
     (wit : WitIn) :
-    Interactive.Prover plainSig oSpec (protocol pSpec) (fun _ => StmtOut × WitOut) :=
+    Interactive.Prover plainRoles oSpec (protocol pSpec) (fun _ => StmtOut × WitOut) :=
   embedFrom P 0 n (Nat.zero_add n) (P.input (stmt, wit))
 
 end Prover
@@ -321,7 +321,7 @@ end Layout
 
 /-- The legacy transcript prefix of a full prefix of the plain tree. -/
 abbrev legacyPrefix {t : Protocol} (sp : Cursor.Spine (protocol pSpec) t)
-    (hist : PartialTranscriptAt plainSig sp) : (j : Fin (n + 1)) × ProtocolSpec.Transcript j
+    (hist : PartialTranscriptAt plainRoles sp) : (j : Fin (n + 1)) × ProtocolSpec.Transcript j
       pSpec :=
   (plainLayout pSpec).legacyPrefix sp hist
 

@@ -48,20 +48,20 @@ abbrev guessTree : Protocol :=
 
 /-- The guess is fixed before sampling; the counterpart's output records a match or `prior`. -/
 def guessVerifierEnd {m : Type → Type} [Monad m] (challenge : m F) (prior : Prop) :
-    PureEnd plainSig m .counterpart guessTree (fun _ => Prop) :=
+    PureEnd plainRoles m .counterpart guessTree (fun _ => Prop) :=
   pure fun guess => ((fun sample => ⟨sample, prior ∨ guess = sample⟩) <$> challenge :
     m ((_ : F) × Prop))
 
 /-- The guess counterpart as an ordinary counterpart. -/
 abbrev guessVerifier {m : Type → Type} [Monad m] (challenge : m F) (prior : Prop) :
-    Counterpart plainSig m guessTree (fun _ => Prop) :=
+    Counterpart plainRoles m guessTree (fun _ => Prop) :=
   (guessVerifierEnd challenge prior).toStrategy
 
 /-- The guess run: the prover's guess, its post-guess slot, the fresh challenge, the prover's
 response, and the counterpart's output. -/
 theorem run_guess {m : Type → Type} [Monad m] [LawfulMonad m]
-    {Out : Transcript plainSig guessTree → Type} (challenge : m F) (prior : Prop)
-    (prover : Focal plainSig m guessTree Out) :
+    {Out : Transcript plainRoles guessTree → Type} (challenge : m F) (prior : Prop)
+    (prover : Focal plainRoles m guessTree Out) :
     Interaction.TwoParty.Lens.run guessTree prover (guessVerifier challenge prior) = (do
       let v ← (show m ((guess : F) × m ((sample : F) → m (Out ⟨guess, sample, ⟨⟩⟩))) from prover)
       let respond ← v.2
@@ -89,24 +89,24 @@ theorem run_guess {m : Type → Type} [Monad m] [LawfulMonad m]
         pure (⟨⟨sample.1, terminal.1⟩, terminal.2.1, terminal.2.2⟩ :
           (tr : (_ : F) × PUnit) × m (Out ⟨chosen.1, tr⟩) × m Prop))
       pure (⟨⟨chosen.1, tail.1⟩, tail.2.1, tail.2.2⟩ :
-        (tr : Transcript plainSig guessTree) × m (Out tr) × m Prop))
+        (tr : Transcript plainRoles guessTree) × m (Out tr) × m Prop))
     let out ← result.2.1
     let matched ← result.2.2
     pure (⟨result.1, out, matched⟩ :
-      (tr : Transcript plainSig guessTree) × Out tr × Prop)) = _
+      (tr : Transcript plainRoles guessTree) × Out tr × Prop)) = _
   simp only [LawfulMonad.bind_assoc, LawfulMonad.pure_bind, bind_map_left]
 
--- Row 1 (`guess_soundness`), restated over `Interaction.TwoParty.Lens.run` on plainSig
+-- Row 1 (`guess_soundness`), restated over `Interaction.TwoParty.Lens.run` on plainRoles
 -- `.message F; .challenge F` with a `Prop`-output counterpart; the frozen transparency
 -- override is dropped.
 /-- Every strategy is bounded by the fresh challenge's per-value collision bound. Its dependent
 private output and post-challenge response effects are unrestricted. -/
 theorem guess_soundness {m : Type → Type} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {Out : Transcript plainSig guessTree → Type}
+    {Out : Transcript plainRoles guessTree → Type}
     (challenge : m F) (ε : ℝ≥0∞)
     (hsample : ∀ guess : F, Pr{let sample ← challenge}[guess = sample] ≤ ε)
-    (prior : Prop) (hprior : ¬ prior) (prover : Focal plainSig m guessTree Out) :
+    (prior : Prop) (hprior : ¬ prior) (prover : Focal plainRoles m guessTree Out) :
     Pr{let result ← Interaction.TwoParty.Lens.run guessTree prover (guessVerifier challenge prior)}[
       result.2.2] ≤ ε := by
   rw [run_guess]
@@ -133,7 +133,7 @@ theorem uniform_guess (guess : F) :
 /-- Every whole prover, including arbitrary private memory and post-challenge effects, has
 probability at most `2/17` of matching either fresh challenge. -/
 theorem two_guesses
-    (prover : Focal plainSig ProbComp (guessTree.append fun _ => guessTree) (fun _ => Unit)) :
+    (prover : Focal plainRoles ProbComp (guessTree.append fun _ => guessTree) (fun _ => Unit)) :
     Pr{let result ← (Interaction.TwoParty.Lens.run (guessTree.append fun _ => guessTree) prover
       (Counterpart.appendFlat (Out := fun _ => Prop) (guessVerifierEnd ($ᵗ F) False)
         (fun _ prior => guessVerifier ($ᵗ F) prior)))}[result.2.2] ≤ (2 : ℝ≥0∞) / 17 := by
@@ -185,19 +185,19 @@ def tree : Protocol := .liftBind (.challenge (Fin 3)) fun _ => .pure ⟨⟩
 def rest : Path tree → Protocol := fun _ => .pure ⟨⟩
 
 /-- The prover has pure slots and the unit output. -/
-def prover : Focal plainSig M (tree.append rest) (fun _ => Unit) := pure fun _ => pure ()
+def prover : Focal plainRoles M (tree.append rest) (fun _ => Unit) := pure fun _ => pure ()
 
 /-- The prefix counterpart publishes the answer and stores it in `Fin 4`. -/
-def prefixVerifier : PureEnd plainSig M .counterpart tree (fun _ => Fin 4) := do
+def prefixVerifier : PureEnd plainRoles M .counterpart tree (fun _ => Fin 4) := do
   let sample ← (query (spec := branchSpec) () : M (Fin 3))
   pure ⟨sample, sample.castSucc⟩
 
 /-- The suffix counterpart accepts exactly when the stored value is nonzero. -/
-def suffixVerifier (_ : Transcript plainSig tree) (out : Fin 4) :
-    Counterpart plainSig M (.pure ⟨⟩) (fun _ => Bool) := pure (out != 0)
+def suffixVerifier (_ : Transcript plainRoles tree) (out : Fin 4) :
+    Counterpart plainRoles M (.pure ⟨⟩) (fun _ => Bool) := pure (out != 0)
 
 /-- The append boundary: the prefix transcript, the suffix strategy and the stored value. -/
-abbrev Boundary := AppendBoundary plainSig M tree rest (fun _ => Unit) (fun _ => Fin 4)
+abbrev Boundary := AppendBoundary plainRoles M tree rest (fun _ => Unit) (fun _ => Fin 4)
 
 /-- Every set of boundaries is measurable. -/
 instance : MeasurableSpace Boundary := ⊤
@@ -237,13 +237,13 @@ theorem prefix_measure : 𝒟[Interaction.TwoParty.Lens.run tree (Focal.splitPre
 
 /-- An empty suffix with pure slots returns both outputs without effects. -/
 theorem leaf_run (accepted : Bool) :
-    TwoParty.Lens.run (l := plainSig) (m := M) (OutP := fun _ => Unit) (OutC := fun _ => Bool)
+    TwoParty.Lens.run (l := plainRoles) (m := M) (OutP := fun _ => Unit) (OutC := fun _ => Bool)
       (.pure ⟨⟩) (pure ()) (pure accepted) = pure ⟨⟨⟩, (), accepted⟩ := by
   rfl
 
 /-- The suffix at a boundary returns the stored test without further effects. -/
 theorem suffix_run (sample : Fin 3) :
-    TwoParty.Lens.run (l := plainSig) (m := M) (OutP := fun _ => Unit) (OutC := fun _ => Bool)
+    TwoParty.Lens.run (l := plainRoles) (m := M) (OutP := fun _ => Unit) (OutC := fun _ => Bool)
       (.pure ⟨⟩) (boundary sample).2.1
       (suffixVerifier (boundary sample).1 (boundary sample).2.2) =
         pure ⟨⟨⟩, (), sample.castSucc != 0⟩ := by
@@ -337,14 +337,14 @@ theorem weighted_success :
   simpa only [prEvent_const_of_not _ not_false, zero_add, average_error] using h
 
 /-- The final action makes a fresh query and can reject an otherwise accepted suffix. -/
-def finishWithQuery (_ : Transcript plainSig (tree.append rest))
+def finishWithQuery (_ : Transcript plainRoles (tree.append rest))
     (_ : Unit) (accepted : Bool) : M Bool := do
   let sample ← query (spec := branchSpec) ()
   return accepted && sample == 1
 
 -- Row 13 (`finishWithQuery_mass`), restated over `Transcript`.
 /-- The final query halves the success mass on an accepted branch. -/
-theorem finishWithQuery_mass (path : Transcript plainSig (tree.append rest))
+theorem finishWithQuery_mass (path : Transcript plainRoles (tree.append rest))
     (accepted : Bool) :
     Pr{let answer ← finishWithQuery path () accepted}[answer = true] =
       if accepted then (1 / 2 : ℝ≥0∞) else 0 := by
@@ -423,7 +423,7 @@ def second : OracleProtocol := .pure ⟨⟩
 abbrev combined : OracleProtocol := first.append (fun _ => second)
 
 /-- The full run interface: ambient coins and the challenge. -/
-abbrev full := ambient + challengeSpec oracleSig combined
+abbrev full := ambient + challengeSpec oracleRoles combined
 
 /-- `branchMeasure` is a probability measure. -/
 theorem branchMeasure_isProbability : IsProbabilityMeasure branchMeasure :=
@@ -486,10 +486,10 @@ def compatible : OracleVerifier.OutputCompatibility firstVerifier secondVerifier
 def verifier := firstVerifier.append secondVerifier compatible
 
 /-- The prover sends nothing and keeps no output. -/
-def prover : Prover oracleSig ambient combined (fun _ => Unit) := pure fun _ => pure ()
+def prover : Prover oracleRoles ambient combined (fun _ => Unit) := pure fun _ => pure ()
 
 /-- The append boundary of a run. -/
-abbrev Boundary := RunBoundary oracleSig ambient first (fun _ => second) (fun _ => Unit)
+abbrev Boundary := RunBoundary oracleRoles ambient first (fun _ => second) (fun _ => Unit)
 
 /-- Every set of boundaries is measurable. -/
 instance : MeasurableSpace Boundary := ⊤
@@ -614,7 +614,7 @@ abbrev Claim := Nat × (∀ _ : Unit, Nat)
 def finalTrue (claim : Claim) : Prop := claim.2 () = claim.1
 
 /-- The run returns a true final claim. -/
-def suffixTrue (obs : Outcome oracleSig combined (fun _ => Unit) (fun _ => Claim)) : Prop :=
+def suffixTrue (obs : Outcome oracleRoles combined (fun _ => Unit) (fun _ => Claim)) : Prop :=
   obs.2.2.map finalTrue = some True
 
 -- Oracle example row 9 (`suffix_execution`), restated: the rest of the run after the boundary,
@@ -708,7 +708,7 @@ observations, which implies the verdict equality the corollary asks for.
 -/
 
 variable {ι σ : Type} {ambient : OracleSpec ι} {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
-  {S T U : Type} {Out : Transcript plainSig (s₁.append s₂) → Type}
+  {S T U : Type} {Out : Transcript plainRoles (s₁.append s₂) → Type}
 
 /-- A prefix decision without ambient queries composes with a standalone-sound suffix at
 `ε₁ + δ + ε₂`. -/
@@ -716,24 +716,24 @@ theorem append_soundness_of_pure_decide
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
     (hpure : ∀ p v, ∃ r, (V₁.decide stmt p v).run = pure r)
     (hprefix : Pr{let o ←
-      ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+      ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         o.2.2 = some t ∧ middle.language t] ≤ ε₁)
     (hadmissible : Pr{let o ←
-      ((world.prod (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+      ((world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t, o.2.2 = some t ∧
         ¬ middle.admissible t] ≤ δ)
-    (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+    (hsuffix : ∀ p state (Out : Transcript plainRoles (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
-      letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
+      letI : MeasurableSpace (Outcome plainRoles (s₂ p) Out (fun _ => U)) := ⊤
       ((V₂ p).classicalModel (Out := Out)
         (({world with init := pure state}).prod
-          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+          (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ← ((world.prod (.ofStateless challenges)).experiment
@@ -749,23 +749,23 @@ theorem append_soundness_of_stateless
     (V₁ : Verifier ambient s₁ S (fun _ => T))
     (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) T (fun _ => U))
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
-    (challenges : QueryImpl (challengeSpec plainSig (s₁.append s₂)) ProbComp)
+    (challenges : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
     (middle : PromiseRelation T) (output : PromiseRelation U) (stmt : S)
-    (prover : Prover plainSig ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
+    (prover : Prover plainRoles ambient (s₁.append s₂) Out) (ε₁ δ ε₂ : ℝ≥0∞)
     (hprefix : Pr{let o ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
-        (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         o.2.2 = some t ∧ middle.language t] ≤ ε₁)
     (hadmissible : Pr{let o ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
-        (.ofStateless ⟨prefixDraw plainSig s₁ s₂ challenges⟩)).experiment
+        (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ challenges⟩)).experiment
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         o.2.2 = some t ∧ ¬ middle.admissible t] ≤ δ)
-    (hsuffix : ∀ p state (Out : Transcript plainSig (s₂ p) → Type),
+    (hsuffix : ∀ p state (Out : Transcript plainRoles (s₂ p) → Type),
       letI : MeasurableSpace T := ⊤
-      letI : MeasurableSpace (Outcome plainSig (s₂ p) Out (fun _ => U)) := ⊤
+      letI : MeasurableSpace (Outcome plainRoles (s₂ p) Out (fun _ => U)) := ⊤
       ((V₂ p).classicalModel (Out := Out)
         ((StatefulOracle.mk _ (pure state) (g.liftTarget (StateT σ ProbComp))).prod
-          (.ofStateless ⟨suffixDraw plainSig s₁ s₂ challenges p⟩))).soundness
+          (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ challenges p⟩))).soundness
         middle (output.const Unit)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
     Pr{let obs ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod

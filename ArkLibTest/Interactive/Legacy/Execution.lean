@@ -85,7 +85,7 @@ example : outputs (simulateQ (legacyAnswers false) (counterReduction.run 2 3).ru
 /-- The interaction-layer challenge oracle answered by the same constants, through the
 reindexing of challenge nodes. -/
 def coreAnswers (b : Bool) :
-    QueryImpl ([]ₒ + challengeSpec plainSig (protocol twoWay)) Id :=
+    QueryImpl ([]ₒ + challengeSpec plainRoles (protocol twoWay)) Id :=
   QueryImpl.add ⟨fun q => q.elim⟩ ⟨fun c =>
     (challengeMove 0 3 (Nat.zero_add 3) c).symm
       (constChallenge b (challengeRound 0 3 (Nat.zero_add 3) c))⟩
@@ -125,7 +125,7 @@ def terminalReduction : _root_.Reduction counterSpec Nat Nat Nat Nat (n := 0) !p
 
 /-- Answer the shared oracle with `a`. There are no challenges. -/
 def terminalAnswers (a : Nat) :
-    QueryImpl (counterSpec + challengeSpec plainSig (protocol (n := 0) !p[])) Id :=
+    QueryImpl (counterSpec + challengeSpec plainRoles (protocol (n := 0) !p[])) Id :=
   QueryImpl.add ⟨fun _ => a⟩ ⟨fun c => c.val.elim⟩
 
 def terminalOutputs (r : LegacyResult (n := 0) !p[] Nat Nat) : Option ((Nat × Nat) × Nat) :=

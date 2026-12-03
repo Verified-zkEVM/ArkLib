@@ -28,7 +28,8 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
 ## Main definitions
 
 * `Prover l ambient s Out`: a prover for the protocol `s` with output `Out tr` after the transcript
-  `tr`. The signature `l` makes it a plain prover (`plainSig`) or an oracle prover (`oracleSig`).
+  `tr`. The role assignment `l` makes it a plain prover (`plainRoles`) or an oracle prover
+  (`oracleRoles`).
 * `Readable.Prover`: the plain prover, written by recursion on the protocol.
 * `Prover.simulate impl p`: the prover `p` with its oracle queries answered by `impl`.
 
@@ -42,7 +43,8 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
 ## Implementation notes
 
 `Prover l ambient s Out` is PolyFun's focal strategy `Focal l (OracleComp ambient) s Out`. The
-signature lens `l` says who makes each move. At each node PolyFun's `Choice` gives the focal party a
+role assignment `l` says who makes each move. At each node PolyFun's `Choice` gives the focal party
+a
 pair `(x : X) × next x` at its own moves and a function `(x : X) → next x` at the other party's
 moves. `Strategy` puts an effect, here an oracle computation, before every node and at the leaf.
 -/
@@ -57,7 +59,8 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-- A prover for the protocol `s`, whose moves are assigned by the signature lens `l`. Every step is
+/-- A prover for the protocol `s`, whose moves are assigned by the role assignment `l`. Every step
+is
 an oracle computation in `ambient`. The challenges reach the prover only as moves of the protocol:
 it cannot query the challenge oracle. After the full transcript `tr` the prover outputs a value of
 type `Out tr`.
@@ -74,23 +77,23 @@ section Plain
 variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- At the end of a plain protocol, the prover computes its output. -/
-theorem Prover.done_eq (Out : Transcript plainSig Protocol.done → Type) :
-    Prover plainSig ambient Protocol.done Out = OracleComp ambient (Out ⟨⟩) := rfl
+theorem Prover.done_eq (Out : Transcript plainRoles Protocol.done → Type) :
+    Prover plainRoles ambient Protocol.done Out = OracleComp ambient (Out ⟨⟩) := rfl
 
 /-- At a message, the prover computes the message `x` together with its prover for the rest of
 the protocol after `x`. -/
 theorem Prover.message_eq (X : Type) (rest : X → Protocol)
-    (Out : Transcript plainSig (Protocol.message X rest) → Type) :
-    Prover plainSig ambient (Protocol.message X rest) Out =
-      OracleComp ambient ((x : X) × Prover plainSig ambient (rest x) (fun tr => Out ⟨x, tr⟩)) :=
+    (Out : Transcript plainRoles (Protocol.message X rest) → Type) :
+    Prover plainRoles ambient (Protocol.message X rest) Out =
+      OracleComp ambient ((x : X) × Prover plainRoles ambient (rest x) (fun tr => Out ⟨x, tr⟩)) :=
   rfl
 
 /-- At a challenge, the prover computes its prover for the rest of the protocol after each
 challenge `c`. -/
 theorem Prover.challenge_eq (C : Type) (rest : Protocol)
-    (Out : Transcript plainSig (Protocol.challenge C rest) → Type) :
-    Prover plainSig ambient (Protocol.challenge C rest) Out =
-      OracleComp ambient ((c : C) → Prover plainSig ambient rest (fun tr => Out ⟨c, tr⟩)) :=
+    (Out : Transcript plainRoles (Protocol.challenge C rest) → Type) :
+    Prover plainRoles ambient (Protocol.challenge C rest) Out =
+      OracleComp ambient ((c : C) → Prover plainRoles ambient rest (fun tr => Out ⟨c, tr⟩)) :=
   rfl
 
 end Plain
@@ -99,7 +102,7 @@ namespace Readable
 
 /-- The prover of a plain protocol, by recursion on the protocol. After the readable transcript
 `tr` (`Readable.Transcript`) the prover outputs a value of type `Out tr`. `prover_eq` proves that
-it is the type `Interactive.Prover plainSig` used by the library.
+it is the type `Interactive.Prover plainRoles` used by the library.
 
 * At `done` the prover computes its output.
 * At `message X rest` it computes a message `x : X` and its prover for `rest x`.
@@ -115,12 +118,12 @@ def Prover {ι : Type} (ambient : OracleSpec ι) :
   | .liftBind (.challenge C) rest, Out =>
     OracleComp ambient ((c : C) → Prover ambient (rest ()) (fun tr => Out ⟨c, tr⟩))
 
-/-- The readable prover `Readable.Prover` is the library's `Interactive.Prover plainSig`. The
+/-- The readable prover `Readable.Prover` is the library's `Interactive.Prover plainRoles`. The
 library indexes the output by its own transcripts, which `Transcript.ofTranscript` converts. -/
 theorem prover_eq {ι : Type} (ambient : OracleSpec ι) :
     (s : Protocol) → (Out : Transcript s → Type) →
       Prover ambient s Out =
-        Interactive.Prover plainSig ambient s (fun tr => Out (Transcript.ofTranscript tr))
+        Interactive.Prover plainRoles ambient s (fun tr => Out (Transcript.ofTranscript tr))
   | Protocol.done, _ => rfl
   | Protocol.message X rest, Out =>
     congrArg (fun F : X → Type => OracleComp ambient ((x : X) × F x))

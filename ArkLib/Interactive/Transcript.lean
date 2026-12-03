@@ -11,9 +11,10 @@ public import ArkLib.Interactive.Signature
 # Transcripts
 
 The transcript of a run lists every move in order: prover messages, verifier challenges and, for
-oracle protocols, oracle messages. The signature lens decides how each move is recorded. With
-`plainSig` the transcript has every message and challenge. With `oracleSig` it also has every oracle
-message. With `viewSig` it is the verifier's view, which keeps a marker in place of each oracle
+oracle protocols, oracle messages. The role assignment decides how each move is recorded. With
+`plainRoles` the transcript has every message and challenge. With `oracleRoles` it also has every
+oracle
+message. With `viewRoles` it is the verifier's view, which keeps a marker in place of each oracle
 message.
 
 A transcript determines the *shape path* of the run: the branch of the protocol tree that the run
@@ -27,18 +28,18 @@ A `PartialTranscript` records the moves of a run up to some point. The point may
 
 ## Main definitions
 
-* `Transcript l s`: the transcripts of the protocol `s`, recorded by the signature `l`.
+* `Transcript l s`: the transcripts of the protocol `s`, recorded by the role assignment `l`.
 * `Transcript.path`: the shape path of a transcript.
 * `TranscriptAt l s p`: the transcripts whose shape path is `p`.
 * `Transcript.append`, `Transcript.split`: join and split the transcripts of an appended protocol.
-* `Transcript.mapMoves`: record the same moves through another signature.
+* `Transcript.mapMoves`: record the same moves through another role assignment.
 * `PartialTranscript`: the moves of a run up to some point.
 
 ## Main statements
 
 * `Transcript.split_append`, `Transcript.append_split`: `append` and `split` are inverse.
 * `Transcript.path_append`: the path of a joined transcript is the joined path.
-* `Transcript.path_mapMoves`: changing the signature keeps the path.
+* `Transcript.path_mapMoves`: changing the role assignment keeps the path.
 
 ## Implementation notes
 
@@ -60,7 +61,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens
 variable {P : PFunctor.{uA, u}} {α : Type v} {β : Type w}
 
 /-- The transcript of a run of the protocol `s`: every move in order, presented by the
-signature lens `l`. -/
+role assignment `l`. -/
 @[reducible]
 def Transcript (l : PFunctor.Lens P rolePoly.{u}) (s : FreeM P α) : Type u :=
   PathAlong l s
@@ -96,7 +97,8 @@ def split (s₁ : FreeM P α) (s₂ : Path s₁ → FreeM P β) (tr : Transcript
     (tr₁ : Transcript l s₁) × Transcript l (s₂ tr₁.path) :=
   PathAlong.split l s₁ s₂ tr
 
-/-- Record every move of a transcript through another signature, with a map of the moves. The shape
+/-- Record every move of a transcript through another role assignment, with a map of the moves. The
+shape
 path stays the same (`path_mapMoves`). -/
 @[reducible]
 def mapMoves {l' : PFunctor.Lens P rolePoly.{u}} (g : PathAlong.MoveMap l l') {s : FreeM P α}
@@ -124,7 +126,7 @@ theorem append_split (s₁ : FreeM P α) (s₂ : Path s₁ → FreeM P β)
     append s₁ s₂ (split s₁ s₂ tr).1 (split s₁ s₂ tr).2 = tr :=
   PathAlong.append_split l s₁ s₂ tr
 
-/-- Recording a transcript through another signature keeps its shape path. -/
+/-- Recording a transcript through another role assignment keeps its shape path. -/
 @[simp]
 theorem path_mapMoves {l' : PFunctor.Lens P rolePoly.{u}} (g : PathAlong.MoveMap l l')
     {s : FreeM P α} (tr : Transcript l s) : (tr.mapMoves g).path = tr.path :=
@@ -137,7 +139,7 @@ abbrev TranscriptAt (l : PFunctor.Lens P rolePoly.{u}) (s : FreeM P α) (p : Pat
   {tr : Transcript l s // tr.path = p}
 
 /-- A transcript that may stop before the leaf: the moves already made along the protocol `s`,
-presented by the signature lens `l`. The value itself chooses where it stops. In contrast,
+presented by the role assignment `l`. The value itself chooses where it stops. In contrast,
 `PartialTranscriptAt` in `Security/RoundByRound/Prefix.lean` stores the moves along a fixed cursor
 given in its type. -/
 def PartialTranscript (l : PFunctor.Lens P rolePoly.{u}) : (s : FreeM P α) → Type u

@@ -192,14 +192,15 @@ theorem _root_.OracleComp.fst_map_withWorldQueryLog {ι κ α : Type}
 in separate logs. -/
 def Verifier.runWithLog {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
-    {Out : Transcript plainSig s → Type}
-    (V : Verifier ambient s S T) (stmt : S) (prover : Prover plainSig (unifSpec + ambient) s Out) :
-    OracleComp (unifSpec + (ambient + challengeSpec plainSig s))
-      (Outcome plainSig s Out T × QueryLog ambient × QueryLog ambient) := do
+    {Out : Transcript plainRoles s → Type}
+    (V : Verifier ambient s S T) (stmt : S) (prover : Prover plainRoles (unifSpec + ambient) s Out)
+      :
+    OracleComp (unifSpec + (ambient + challengeSpec plainRoles s))
+      (Outcome plainRoles s Out T × QueryLog ambient × QueryLog ambient) := do
   let ⟨⟨tr, out, _⟩, proveLog⟩ ← OracleComp.withWorldQueryLog
     (Interaction.TwoParty.Lens.run s
       (prover.simulate QueryImpl.proverWithCoins)
-      (sampler plainSig s QueryImpl.challengeWithCoins))
+      (sampler plainRoles s QueryImpl.challengeWithCoins))
   let ⟨verdict, verifyLog⟩ ←
     (simulateQ QueryImpl.verifierWithCoins.withLogging
       (V.decide stmt (Transcript.path tr) (toPlainView s tr)).run).run
@@ -208,12 +209,13 @@ def Verifier.runWithLog {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Pr
 /-- The interaction log is the world component of the coin-free query log. The verifier logs
 the world queries made by its decision. -/
 theorem Verifier.runWithLog_eq {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
-    {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier ambient s S T) (stmt : S) (prover : Prover plainSig (unifSpec + ambient) s Out) :
+    {T : Path s → Type} {Out : Transcript plainRoles s → Type}
+    (V : Verifier ambient s S T) (stmt : S) (prover : Prover plainRoles (unifSpec + ambient) s Out)
+      :
     V.runWithLog stmt prover = (do
       let ⟨⟨tr, out, _⟩, queries⟩ ← (Interaction.TwoParty.Lens.run s
         (prover.simulate QueryImpl.proverWithCoins)
-        (sampler plainSig s QueryImpl.challengeWithCoins)).withQueryLog
+        (sampler plainRoles s QueryImpl.challengeWithCoins)).withQueryLog
       let ⟨verdict, verifyLog⟩ ← (simulateQ QueryImpl.verifierWithCoins.withLogging
         (V.decide stmt (Transcript.path tr) (toPlainView s tr)).run).run
       pure (⟨tr, out, verdict⟩, queries.publicQueries.fst, verifyLog)) := by
@@ -229,8 +231,9 @@ private theorem bind_logged {ι α β : Type} {spec : OracleSpec ι}
 /-- Dropping the logs from `runWithLog` gives `Verifier.runWithCoins`. -/
 theorem Verifier.runWithLog_fst {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
-    {Out : Transcript plainSig s → Type}
-    (V : Verifier ambient s S T) (stmt : S) (prover : Prover plainSig (unifSpec + ambient) s Out) :
+    {Out : Transcript plainRoles s → Type}
+    (V : Verifier ambient s S T) (stmt : S) (prover : Prover plainRoles (unifSpec + ambient) s Out)
+      :
     Prod.fst <$> V.runWithLog stmt prover = V.runWithCoins stmt prover := by
   simp only [runWithLog, runWithCoins, liftWorld_self, _root_.map_bind,
     LawfulApplicative.map_pure]
@@ -238,7 +241,7 @@ theorem Verifier.runWithLog_fst {ι : Type} {S : Type} {ambient : OracleSpec ι}
     arg 2
     intro a
     rw [bind_logged _ _ (fun verdict =>
-      pure (⟨a.1.1, a.1.2.1, verdict⟩ : Outcome plainSig s Out T))]
+      pure (⟨a.1.1, a.1.2.1, verdict⟩ : Outcome plainRoles s Out T))]
   conv_rhs =>
     arg 1
     apply (OracleComp.fst_map_withWorldQueryLog _).symm
@@ -251,20 +254,20 @@ prover's output witness of type `Wout tr`, the prover's query log and the verifi
 It can draw private coins, query the world and return failure. It receives only the data from
 the completed run. -/
 abbrev StraightLine {ι : Type} {S : Type} (ambient : OracleSpec ι) (s : Protocol)
-    (Witness : S → Type) (Wout : Transcript plainSig s → Type) :=
-  (stmt : S) → (tr : Transcript plainSig s) → Wout tr → QueryLog ambient → QueryLog ambient →
+    (Witness : S → Type) (Wout : Transcript plainRoles s → Type) :=
+  (stmt : S) → (tr : Transcript plainRoles s) → Wout tr → QueryLog ambient → QueryLog ambient →
     OptionT (OracleComp (unifSpec + ambient)) (Witness stmt)
 
 /-- A straight-line extractor that does not see the query logs: it receives the input
 statement, the transcript `tr` and the prover's output witness of type `Wout tr`. -/
 abbrev TranscriptOnly {ι : Type} {S : Type} (ambient : OracleSpec ι) (s : Protocol)
-    (Witness : S → Type) (Wout : Transcript plainSig s → Type) :=
-  (stmt : S) → (tr : Transcript plainSig s) → Wout tr →
+    (Witness : S → Type) (Wout : Transcript plainRoles s → Type) :=
+  (stmt : S) → (tr : Transcript plainRoles s) → Wout tr →
     OptionT (OracleComp (unifSpec + ambient)) (Witness stmt)
 
 /-- A transcript-only extractor as a straight-line extractor that ignores the logs. -/
 def TranscriptOnly.withLogs {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
-    {Witness : S → Type} {Wout : Transcript plainSig s → Type}
+    {Witness : S → Type} {Wout : Transcript plainRoles s → Type}
     (E : TranscriptOnly ambient s Witness Wout) :
     StraightLine ambient s Witness Wout := fun stmt tr out _ _ => E stmt tr out
 
@@ -319,21 +322,21 @@ The input witness is `none` if the verifier rejects, decoding fails or extractio
 def extractionGame {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ} {s : Protocol}
     {T : Path s → Type}
-    {Out Wout : Transcript plainSig s → Type} {Witness : S → Type}
+    {Out Wout : Transcript plainRoles s → Type} {Witness : S → Type}
     (V : Verifier verifierSpec s S T)
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (readOut : Extractor.OutputReader (l := plainRoles) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine ambient s Witness Wout)
-    (stmt : S) (prover : Prover plainSig (unifSpec + ambient) s Out)
+    (stmt : S) (prover : Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    OracleComp (unifSpec + (ambient + challengeSpec plainSig s))
-      (Outcome plainSig s Out T × Option (Witness stmt)) := do
+    OracleComp (unifSpec + (ambient + challengeSpec plainRoles s))
+      (Outcome plainRoles s Out T × Option (Witness stmt)) := do
   let (obs, proveLog, verifyLog) ← (V.liftWorld embedding).runWithLog stmt prover
   Prod.mk obs <$> (match h : obs.2.2 with
     | none => pure none
     | some t => (readOut obs t h).elim (pure none) (fun out =>
         OracleComp.liftComp (E stmt obs.1 out proveLog verifyLog).run
-          (unifSpec + (ambient + challengeSpec plainSig s))))
+          (unifSpec + (ambient + challengeSpec plainRoles s))))
 
 /-- Each result of `extractionGame` includes a possible run of the verifier. After rejection
 or failed decoding, extraction gives no witness. After acceptance and successful decoding, the
@@ -341,12 +344,12 @@ extraction result comes from `E` on the decoded witness and some logs. -/
 theorem mem_support_extractionGame {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ} {s : Protocol}
     {T : Path s → Type}
-    {Out Wout : Transcript plainSig s → Type} {Witness : S → Type}
+    {Out Wout : Transcript plainRoles s → Type} {Witness : S → Type}
     (V : Verifier verifierSpec s S T)
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (readOut : Extractor.OutputReader (l := plainRoles) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine ambient s Witness Wout)
-    (stmt : S) (prover : Prover plainSig (unifSpec + ambient) s Out)
-    {z : Outcome plainSig s Out T × Option (Witness stmt)}
+    (stmt : S) (prover : Prover plainRoles (unifSpec + ambient) s Out)
+    {z : Outcome plainRoles s Out T × Option (Witness stmt)}
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (h : z ∈ support (extractionGame V readOut E stmt prover embedding)) :
@@ -398,14 +401,14 @@ The extractor resumes from the joint oracle state, including updates from challe
 It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def classicalStraightLine {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
+    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainRoles s → Type}
     (Witness : S → Type)
-    [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
+    [MeasurableSpace S] [MeasurableSpace (Outcome plainRoles s Out T)]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     {output : PromiseRelation.Family (Path s) T}
-    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (D : Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -420,14 +423,14 @@ noncomputable def classicalStraightLine {ι κ : Type} {S : Type} {ambient : Ora
 /-- The tagged classical interface for straight-line extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
+    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainRoles s → Type}
     (Witness : S → Type)
-    [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
+    [MeasurableSpace S] [MeasurableSpace (Outcome plainRoles s Out T)]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     {output : PromiseRelation.Family (Path s) T}
-    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (D : Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -456,14 +459,14 @@ theorem run'_bind_map_const {ι σ α γ : Type} {β : α → Type} {spec : Orac
 its outcome marginal. The extractor queries the ambient oracle only after the outcome is fixed. -/
 theorem classicalStraightLine_marginal {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
+    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainRoles s → Type}
     (Witness : S → Type)
-    [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
+    [MeasurableSpace (Outcome plainRoles s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
+    (readOut : Extractor.OutputReader (l := plainRoles) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.StraightLine ambient s Witness Wout)
-    (stmt : S) (adv : Prover plainSig (unifSpec + ambient) s Out)
+    (stmt : S) (adv : Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (𝒟[oracle.experiment (extractionGame V readOut E stmt adv embedding)]).map
@@ -478,12 +481,12 @@ theorem classicalStraightLine_marginal {ι κ : Type} {S : Type} {ambient : Orac
           | none => pure none
           | some t => (readOut y.1 t h).elim (pure none) fun out =>
               OracleComp.liftComp (E stmt y.1.1 out y.2.1 y.2.2).run
-                (unifSpec + (ambient + challengeSpec plainSig s))) := by
+                (unifSpec + (ambient + challengeSpec plainRoles s))) := by
     simp only [extractionGame, _root_.map_bind, Functor.map_map]
     refine bind_congr fun y => ?_
     rcases y with ⟨⟨tr, out, verdict⟩, proveLog, verifyLog⟩
     cases verdict <;> rfl
-  have hmap : ∀ H : QueryImpl (unifSpec + (ambient + challengeSpec plainSig s))
+  have hmap : ∀ H : QueryImpl (unifSpec + (ambient + challengeSpec plainRoles s))
       (StateT oracle.State ProbComp),
       Prod.fst <$> (simulateQ H (extractionGame V readOut E stmt adv embedding)).run' st =
         (simulateQ H (Prod.fst <$> extractionGame V readOut E stmt adv embedding)).run' st := by
@@ -499,14 +502,14 @@ theorem classicalStraightLine_marginal {ι κ : Type} {S : Type} {ambient : Orac
 as its outcome marginal. -/
 theorem classicalTranscriptOnly_marginal {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
+    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainRoles s → Type}
     (Witness : S → Type)
-    [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
+    [MeasurableSpace (Outcome plainRoles s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
-    (readOut : Extractor.OutputReader (l := plainSig) (Out := Out) (Wout := Wout) (T := T))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
+    (readOut : Extractor.OutputReader (l := plainRoles) (Out := Out) (Wout := Wout) (T := T))
     (E : Extractor.TranscriptOnly ambient s Witness Wout)
-    (stmt : S) (adv : Prover plainSig (unifSpec + ambient) s Out)
+    (stmt : S) (adv : Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (𝒟[oracle.experiment
@@ -518,15 +521,15 @@ theorem classicalTranscriptOnly_marginal {ι κ : Type} {S : Type} {ambient : Or
 law of the statement and outcome. -/
 theorem classicalStraightLine_marginal_tagged {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
+    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainRoles s → Type}
     (Witness : S → Type) [MeasurableSpace S] [MeasurableSingletonClass S]
-    [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
+    [MeasurableSpace (Outcome plainRoles s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     {output : PromiseRelation.Family (Path s) T}
-    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (D : Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) output)
     (E : Extractor.StraightLine ambient s Witness Wout)
-    (adv : Σ _ : S, Prover plainSig (unifSpec + ambient) s Out)
+    (adv : Σ _ : S, Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -546,15 +549,15 @@ theorem classicalStraightLine_marginal_tagged {ι κ : Type} {S : Type} {ambient
 law of the statement and outcome. -/
 theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainSig s → Type}
+    {s : Protocol} {T : Path s → Type} {Out Wout : Transcript plainRoles s → Type}
     (Witness : S → Type) [MeasurableSpace S] [MeasurableSingletonClass S]
-    [MeasurableSpace (Outcome plainSig s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
+    [MeasurableSpace (Outcome plainRoles s Out T)] [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : Verifier verifierSpec s S T)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     {output : PromiseRelation.Family (Path s) T}
-    (D : Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) output)
+    (D : Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) output)
     (E : Extractor.TranscriptOnly ambient s Witness Wout)
-    (adv : Σ _ : S, Prover plainSig (unifSpec + ambient) s Out)
+    (adv : Σ _ : S, Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -616,9 +619,9 @@ namespace OracleVerifier
 section Logged
 variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle}
-  {outputs : Path s → OracleBundle} {Out : Transcript oracleSig s → Type}
+  {outputs : Path s → OracleBundle} {Out : Transcript oracleRoles s → Type}
 
-local notation "Full" => unifSpec + (ambient + challengeSpec oracleSig s)
+local notation "Full" => unifSpec + (ambient + challengeSpec oracleRoles s)
 
 /-- Execute an oracle verifier against a prover with private coins. The interaction log holds
 the prover's world queries. The decision log records every decision query before routing,
@@ -628,9 +631,9 @@ The type of the decision log depends on the transcript's shape path, so the resu
 outcome with the logs as a dependent pair. `executeWith` traces the interaction with
 `withWorldQueryLog` and the decision with `withLogging`. -/
 def runWithLog (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     OracleComp Full
-      ((obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) × QueryLog ambient ×
+      ((obs : Outcome oracleRoles s Out (OracleVerifier.Output T outputs)) × QueryLog ambient ×
         QueryLog (ambient + (pathBundle inputs s (Transcript.path obs.1)).spec)) :=
   let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
   V.executeWith stmt data (m := OracleComp Full)
@@ -638,7 +641,7 @@ def runWithLog (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (dat
     (DTrace := fun p => QueryLog (ambient + (pathBundle inputs s p).spec))
     OracleComp.withWorldQueryLog
     (prover.simulate QueryImpl.proverWithCoins)
-    (sampler oracleSig s QueryImpl.challengeWithCoins)
+    (sampler oracleRoles s QueryImpl.challengeWithCoins)
     (fun p view pathData => (simulateQ (QueryImpl.addLift toFull
       ((pathBundle inputs s p).answer pathData)).withLogging
       (V.decide stmt p view).run).run)
@@ -648,12 +651,12 @@ queries in its log. It then runs the decision with world queries forwarded and i
 message queries answered from the data, logging every decision query. The result is the
 outcome, the interaction's world log and the full decision log. -/
 theorem runWithLog_eq (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     V.runWithLog stmt data prover = (do
   let ⟨⟨tr, out, _⟩, proveLog⟩ ← OracleComp.withWorldQueryLog
     (Interaction.TwoParty.Lens.run s
       (prover.simulate QueryImpl.proverWithCoins)
-      (sampler oracleSig s QueryImpl.challengeWithCoins))
+      (sampler oracleRoles s QueryImpl.challengeWithCoins))
   let p := Transcript.path tr
   let view := toView s tr
   let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
@@ -667,12 +670,12 @@ theorem runWithLog_eq (V : OracleVerifier ambient s S T inputs outputs) (stmt : 
 /-- The interaction returns the world component of its coin-free log. The decision retains
 its world, input and message reads. -/
 theorem runWithLog_publicQueries (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     V.runWithLog stmt data prover = (do
   let ⟨⟨tr, out, _⟩, queries⟩ ←
     (Interaction.TwoParty.Lens.run s
       (prover.simulate QueryImpl.proverWithCoins)
-      (sampler oracleSig s QueryImpl.challengeWithCoins)).withQueryLog
+      (sampler oracleRoles s QueryImpl.challengeWithCoins)).withQueryLog
   let p := Transcript.path tr
   let view := toView s tr
   let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
@@ -688,12 +691,12 @@ theorem runWithLog_publicQueries (V : OracleVerifier ambient s S T inputs output
 run that logs only the decision's world queries. The outcome and the interaction log stay the
 same. -/
 theorem runWithLog_fst (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
     (fun z => (z.1, z.2.1, z.2.2.fst)) <$> V.runWithLog stmt data prover =
       OracleComp.withWorldQueryLog (TwoParty.Lens.run s
         (prover.simulate QueryImpl.proverWithCoins)
-        (sampler oracleSig s QueryImpl.challengeWithCoins)) >>= fun x =>
+        (sampler oracleRoles s QueryImpl.challengeWithCoins)) >>= fun x =>
       let tr := x.1.1
       let p := Transcript.path tr
       let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
@@ -710,7 +713,7 @@ theorem runWithLog_fst (V : OracleVerifier ambient s S T inputs outputs) (stmt :
 
 /-- Dropping both logs from `OracleVerifier.runWithLog` gives `OracleVerifier.runWithCoins`. -/
 theorem map_fst_runWithLog (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     Sigma.fst <$> V.runWithLog stmt data prover = V.runWithCoins stmt data prover := by
   simp only [runWithLog_eq, runWithCoins, liftWorld_self, executeWith, _root_.map_bind,
     LawfulApplicative.map_pure, bind_map_left]
@@ -721,7 +724,7 @@ theorem map_fst_runWithLog (V : OracleVerifier ambient s S T inputs outputs)
       pure (⟨a.1.1, a.1.2.1, verdict.map fun t =>
         (t, (V.outputMap stmt (Transcript.path a.1.1) (toView s a.1.1)).f
           ((data, oracleMessages s a.1.1) : (pathBundle inputs s _).Data))⟩ :
-            Outcome oracleSig s Out (OracleVerifier.Output T outputs)))]
+            Outcome oracleRoles s Out (OracleVerifier.Output T outputs)))]
   conv_rhs =>
     arg 1
     apply (OracleComp.fst_map_withWorldQueryLog _).symm
@@ -730,16 +733,16 @@ theorem map_fst_runWithLog (V : OracleVerifier ambient s S T inputs outputs)
 /-- Run an oracle verifier against a prover with private coins, returning the prover's and the
 verifier's world queries in separate logs. -/
 def runWithAmbientLog (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     OracleComp Full
-      (Outcome oracleSig s Out (OracleVerifier.Output T outputs) × QueryLog ambient ×
+      (Outcome oracleRoles s Out (OracleVerifier.Output T outputs) × QueryLog ambient ×
         QueryLog ambient) :=
   let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
   (fun r => (r.1, r.2.1, r.2.2)) <$> V.executeWith stmt data (m := OracleComp Full)
     (ITrace := QueryLog ambient) (DTrace := fun _ => QueryLog ambient)
     OracleComp.withWorldQueryLog
     (prover.simulate QueryImpl.proverWithCoins)
-    (sampler oracleSig s QueryImpl.challengeWithCoins)
+    (sampler oracleRoles s QueryImpl.challengeWithCoins)
     (fun p view pathData => (simulateQ
       (QueryImpl.addLift toFull.withLogging ((pathBundle inputs s p).answer pathData) :
         QueryImpl _ (WriterT (QueryLog ambient) (OracleComp Full)))
@@ -749,12 +752,12 @@ def runWithAmbientLog (V : OracleVerifier ambient s S T inputs outputs) (stmt : 
 world queries, then runs the decision with input and message queries answered from the data and
 only its world queries logged. The result is the outcome and the world logs of both phases. -/
 theorem runWithAmbientLog_eq (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     V.runWithAmbientLog stmt data prover = (
       let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
       OracleComp.withWorldQueryLog (TwoParty.Lens.run s
         (prover.simulate QueryImpl.proverWithCoins)
-        (sampler oracleSig s QueryImpl.challengeWithCoins)) >>= fun x =>
+        (sampler oracleRoles s QueryImpl.challengeWithCoins)) >>= fun x =>
       let tr := x.1.1
       let p := Transcript.path tr
       let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
@@ -769,12 +772,12 @@ theorem runWithAmbientLog_eq (V : OracleVerifier ambient s S T inputs outputs) (
 /-- Both logs contain only world queries. The interaction projects out coins and challenges,
 and the decision logs its ambient handler. -/
 theorem runWithAmbientLog_publicQueries (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     V.runWithAmbientLog stmt data prover = (
       let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
       (TwoParty.Lens.run s
         (prover.simulate QueryImpl.proverWithCoins)
-        (sampler oracleSig s QueryImpl.challengeWithCoins)).withQueryLog >>= fun x =>
+        (sampler oracleRoles s QueryImpl.challengeWithCoins)).withQueryLog >>= fun x =>
       let tr := x.1.1
       let p := Transcript.path tr
       let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
@@ -789,7 +792,7 @@ theorem runWithAmbientLog_publicQueries (V : OracleVerifier ambient s S T inputs
 /-- The ambient-log run is the full-log run with the decision log restricted to its world
 entries. -/
 theorem map_runWithLog_eq_runWithAmbientLog (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     (fun z => (z.1, z.2.1, z.2.2.fst)) <$> V.runWithLog stmt data prover =
       V.runWithAmbientLog stmt data prover := by
   rw [runWithAmbientLog_eq]
@@ -798,7 +801,7 @@ theorem map_runWithLog_eq_runWithAmbientLog (V : OracleVerifier ambient s S T in
 /-- Dropping both logs from `OracleVerifier.runWithAmbientLog` gives
 `OracleVerifier.runWithCoins`. -/
 theorem map_fst_runWithAmbientLog (V : OracleVerifier ambient s S T inputs outputs)
-    (stmt : S) (data : inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out) :
+    (stmt : S) (data : inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out) :
     Prod.fst <$> V.runWithAmbientLog stmt data prover = V.runWithCoins stmt data prover := by
   rw [← V.map_runWithLog_eq_runWithAmbientLog, Functor.map_map]
   exact V.map_fst_runWithLog stmt data prover
@@ -813,21 +816,21 @@ namespace Extractor
 oracle messages, and the input statement is a pair `(x, d)` with the input oracle data. -/
 abbrev OracleStraightLine {ι : Type} {S : Type} (ambient : OracleSpec ι)
     (s : OracleProtocol)
-    (Witness : S → Type) (Wout : Transcript oracleSig s → Type) :=
-  (stmt : S) → (tr : Transcript oracleSig s) → Wout tr → QueryLog ambient → QueryLog ambient →
+    (Witness : S → Type) (Wout : Transcript oracleRoles s → Type) :=
+  (stmt : S) → (tr : Transcript oracleRoles s) → Wout tr → QueryLog ambient → QueryLog ambient →
     OptionT (OracleComp (unifSpec + ambient)) (Witness stmt)
 
 /-- `Extractor.OracleStraightLine` without the two query logs. -/
 abbrev OracleTranscriptOnly {ι : Type} {S : Type} (ambient : OracleSpec ι)
     (s : OracleProtocol)
-    (Witness : S → Type) (Wout : Transcript oracleSig s → Type) :=
-  (stmt : S) → (tr : Transcript oracleSig s) → Wout tr →
+    (Witness : S → Type) (Wout : Transcript oracleRoles s → Type) :=
+  (stmt : S) → (tr : Transcript oracleRoles s) → Wout tr →
     OptionT (OracleComp (unifSpec + ambient)) (Witness stmt)
 
 /-- An oracle transcript-only extractor as a straight-line extractor that ignores the logs. -/
 def OracleTranscriptOnly.withLogs {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol}
-    {Witness : S → Type} {Wout : Transcript oracleSig s → Type}
+    {Witness : S → Type} {Wout : Transcript oracleRoles s → Type}
     (E : OracleTranscriptOnly ambient s Witness Wout) :
     OracleStraightLine ambient s Witness Wout := fun stmt tr out _ _ => E stmt tr out
 
@@ -838,28 +841,28 @@ variable {ι κ : Type} {S : Type} {ambient : OracleSpec ι}
   {verifierSpec : OracleSpec κ} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle}
   {outputs : Path s → OracleBundle}
-  {Out Wout : Transcript oracleSig s → Type}
+  {Out Wout : Transcript oracleRoles s → Type}
 
 /-- `extractionGame` for an oracle verifier. The run is `runWithAmbientLog` on the input
 `(stmt.1, stmt.2)`, so the extractor gets the ambient logs only. Queries to the input oracles
 and the oracle messages are not logged, since the extractor already sees that data. -/
 def extractionGame (V : OracleVerifier verifierSpec s S T inputs outputs)
     {Witness : (S × inputs.Data) → Type}
-    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
+    (readOut : Extractor.OutputReader (l := oracleRoles) (Out := Out) (Wout := Wout)
       (T := OracleVerifier.Output T outputs))
     (E : Extractor.OracleStraightLine ambient s Witness Wout)
-    (stmt : S × inputs.Data) (prover : Prover oracleSig (unifSpec + ambient) s Out)
+    (stmt : S × inputs.Data) (prover : Prover oracleRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    OracleComp (unifSpec + (ambient + challengeSpec oracleSig s))
-      (Outcome oracleSig s Out (OracleVerifier.Output T outputs) × Option (Witness stmt)) := do
+    OracleComp (unifSpec + (ambient + challengeSpec oracleRoles s))
+      (Outcome oracleRoles s Out (OracleVerifier.Output T outputs) × Option (Witness stmt)) := do
   let ⟨obs, proveLog, verifyLog⟩ ←
     (V.liftWorld embedding).runWithAmbientLog stmt.1 stmt.2 prover
   Prod.mk obs <$> (match h : obs.2.2 with
     | none => pure none
     | some t => (readOut obs t h).elim (pure none) (fun out =>
         OracleComp.liftComp (E stmt obs.1 out proveLog verifyLog).run
-          (unifSpec + (ambient + challengeSpec oracleSig s))))
+          (unifSpec + (ambient + challengeSpec oracleRoles s))))
 
 /-- The tagged interface for classical oracle straight-line extraction. The experiment runs
 `OracleVerifier.extractionGame` with the adversary's statement and input oracle data.
@@ -867,12 +870,12 @@ The extractor resumes from the joint oracle state, including updates from challe
 It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (S × inputs.Data)]
-    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    [MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
     {output : PromiseRelation.Family (Path s) (Output T outputs)}
-    (D : Extractor.OutputDecoder (l := oracleSig) (Out := Out) (Wout := Wout) output)
+    (D : Extractor.OutputDecoder (l := oracleRoles) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -887,12 +890,12 @@ noncomputable def classicalStraightLine (Witness : (S × inputs.Data) → Type)
 /-- The tagged classical oracle interface for straight-line extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (S × inputs.Data)]
-    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    [MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
     {output : PromiseRelation.Family (Path s) (Output T outputs)}
-    (D : Extractor.OutputDecoder (l := oracleSig) (Out := Out) (Wout := Wout) output)
+    (D : Extractor.OutputDecoder (l := oracleRoles) (Out := Out) (Wout := Wout) output)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -907,14 +910,14 @@ noncomputable def classicalTranscriptOnly (Witness : (S × inputs.Data) → Type
 /-- At a fixed statement and input oracle data, the classical straight-line oracle experiment
 gives the verifier's run as its outcome marginal. -/
 theorem classicalStraightLine_marginal (Witness : (S × inputs.Data) → Type)
-    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    [MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
-    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
+    (readOut : Extractor.OutputReader (l := oracleRoles) (Out := Out) (Wout := Wout)
       (T := OracleVerifier.Output T outputs))
     (E : Extractor.OracleStraightLine ambient s Witness Wout)
-    (stmt : S × inputs.Data) (adv : Prover oracleSig (unifSpec + ambient) s Out)
+    (stmt : S × inputs.Data) (adv : Prover oracleRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (𝒟[oracle.experiment (V.extractionGame readOut E stmt adv embedding)]).map
@@ -929,12 +932,12 @@ theorem classicalStraightLine_marginal (Witness : (S × inputs.Data) → Type)
           | none => pure none
           | some t => (readOut y.1 t h).elim (pure none) fun out =>
               OracleComp.liftComp (E stmt y.1.1 out y.2.1 y.2.2).run
-                (unifSpec + (ambient + challengeSpec oracleSig s))) := by
+                (unifSpec + (ambient + challengeSpec oracleRoles s))) := by
     simp only [extractionGame, _root_.map_bind, Functor.map_map]
     refine bind_congr fun y => ?_
     rcases y with ⟨⟨tr, out, verdict⟩, proveLog, verifyLog⟩
     cases verdict <;> rfl
-  have hmap : ∀ H : QueryImpl (unifSpec + (ambient + challengeSpec oracleSig s))
+  have hmap : ∀ H : QueryImpl (unifSpec + (ambient + challengeSpec oracleRoles s))
       (StateT oracle.State ProbComp),
       Prod.fst <$> (simulateQ H (V.extractionGame readOut E stmt adv embedding)).run' st =
         (simulateQ H (Prod.fst <$> V.extractionGame readOut E stmt adv embedding)).run' st := by
@@ -949,14 +952,14 @@ theorem classicalStraightLine_marginal (Witness : (S × inputs.Data) → Type)
 /-- At a fixed statement and input oracle data, the classical transcript-only oracle experiment
 gives the verifier's run as its outcome marginal. -/
 theorem classicalTranscriptOnly_marginal (Witness : (S × inputs.Data) → Type)
-    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    [MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
-    (readOut : Extractor.OutputReader (l := oracleSig) (Out := Out) (Wout := Wout)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
+    (readOut : Extractor.OutputReader (l := oracleRoles) (Out := Out) (Wout := Wout)
       (T := OracleVerifier.Output T outputs))
     (E : Extractor.OracleTranscriptOnly ambient s Witness Wout)
-    (stmt : S × inputs.Data) (adv : Prover oracleSig (unifSpec + ambient) s Out)
+    (stmt : S × inputs.Data) (adv : Prover oracleRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (𝒟[oracle.experiment
@@ -968,14 +971,14 @@ theorem classicalTranscriptOnly_marginal (Witness : (S × inputs.Data) → Type)
 joint law of the statement, input oracle data, and outcome. -/
 theorem classicalStraightLine_marginal_tagged (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
-    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    [MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
     {output : PromiseRelation.Family (Path s) (Output T outputs)}
-    (D : Extractor.OutputDecoder (l := oracleSig) (Out := Out) (Wout := Wout) output)
+    (D : Extractor.OutputDecoder (l := oracleRoles) (Out := Out) (Wout := Wout) output)
     (E : Extractor.OracleStraightLine ambient s Witness Wout)
-    (adv : Σ _ : S × inputs.Data, Prover oracleSig (unifSpec + ambient) s Out)
+    (adv : Σ _ : S × inputs.Data, Prover oracleRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -994,14 +997,14 @@ theorem classicalStraightLine_marginal_tagged (Witness : (S × inputs.Data) → 
 joint law of the statement, input oracle data, and outcome. -/
 theorem classicalTranscriptOnly_marginal_tagged (Witness : (S × inputs.Data) → Type)
     [MeasurableSpace (S × inputs.Data)] [MeasurableSingletonClass (S × inputs.Data)]
-    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    [MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs))]
     [∀ stmt, MeasurableSpace (Witness stmt)]
     (V : OracleVerifier verifierSpec s S T inputs outputs)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s))
     {output : PromiseRelation.Family (Path s) (Output T outputs)}
-    (D : Extractor.OutputDecoder (l := oracleSig) (Out := Out) (Wout := Wout) output)
+    (D : Extractor.OutputDecoder (l := oracleRoles) (Out := Out) (Wout := Wout) output)
     (E : Extractor.OracleTranscriptOnly ambient s Witness Wout)
-    (adv : Σ _ : S × inputs.Data, Prover oracleSig (unifSpec + ambient) s Out)
+    (adv : Σ _ : S × inputs.Data, Prover oracleRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by

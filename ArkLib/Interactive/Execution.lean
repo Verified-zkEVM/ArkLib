@@ -23,7 +23,8 @@ outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This
 * **The run.** `Verifier.run V stmt p` runs any prover `p` against `sampler`, which issues each
   challenge query. It then calls `V.decide` on the transcript.
 * **The challenges.** The run does not sample. It returns an `OracleComp` whose queries go to
-  `ambient + challengeSpec plainSig s`: the ambient oracles (a random oracle, say) and one challenge
+  `ambient + challengeSpec plainRoles s`: the ambient oracles (a random oracle, say) and one
+  challenge
   query per challenge node of the protocol. `StatefulOracle.experiment` uses the supplied
   stateful oracle to answer both kinds of queries. With `challengeQueryImpl` as the challenge
   handler, the experiment draws each challenge with `$ᵗ`. The security notions are relative to
@@ -132,18 +133,18 @@ abbrev Outcome {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
 The prover plays the protocol against the sampler, which answers each challenge with a
 challenge query. Then `V.decide` reads the input statement and the transcript and returns the
 verdict. The prover's queries go to `ambient` and the challenge draws to
-`challengeSpec plainSig s`. -/
+`challengeSpec plainRoles s`. -/
 def Verifier.run {ι : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier ambient s S T) (stmt : S) (p : Prover plainSig ambient s Out) :
-    OracleComp (ambient + challengeSpec plainSig s) (Outcome plainSig s Out T) := do
+    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
+    (V : Verifier ambient s S T) (stmt : S) (p : Prover plainRoles ambient s Out) :
+    OracleComp (ambient + challengeSpec plainRoles s) (Outcome plainRoles s Out T) := do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s
-    (p.simulate (QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainSig s))))
-    (sampler plainSig s (QueryImpl.ofLift (challengeSpec plainSig s)
-      (OracleComp (ambient + challengeSpec plainSig s))))
+    (p.simulate (QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainRoles s))))
+    (sampler plainRoles s (QueryImpl.ofLift (challengeSpec plainRoles s)
+      (OracleComp (ambient + challengeSpec plainRoles s))))
   let verdict ← OracleComp.liftComp
     (V.decide stmt (Transcript.path tr) (toPlainView s tr)).run
-    (ambient + challengeSpec plainSig s)
+    (ambient + challengeSpec plainRoles s)
   pure ⟨tr, out, verdict⟩
 
 /-- `handler` answers every challenge query `c` with the distribution of `draw c`. Since the
@@ -182,9 +183,9 @@ theorem freshChallengesAt_addLift {ι : Type} {σ : Type}
 
 /-- Every possible verdict of a run is a possible verdict of the decision on its transcript. -/
 theorem Verifier.verdict_mem_support_run {ι : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier ambient s S T) (stmt : S) (p : Prover plainSig ambient s Out)
-    {obs : Outcome plainSig s Out T} (h : obs ∈ support (V.run stmt p)) :
+    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
+    (V : Verifier ambient s S T) (stmt : S) (p : Prover plainRoles ambient s Out)
+    {obs : Outcome plainRoles s Out T} (h : obs ∈ support (V.run stmt p)) :
     obs.2.2 ∈ support
       (V.decide stmt (Transcript.path obs.1) (toPlainView s obs.1)).run := by
   simp only [Verifier.run, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
@@ -215,13 +216,14 @@ def Verifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : 
 /-- Run a prover with private coins and embed the verifier's decision into the world.
 The run orders its slots as coins, world and challenges. -/
 def Verifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier verifierSpec s S T) (stmt : S) (p : Prover plainSig (unifSpec + ambient) s Out)
+    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
+    (V : Verifier verifierSpec s S T) (stmt : S) (p : Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) (Outcome plainSig s Out T) := do
+    OracleComp (unifSpec + (ambient + challengeSpec plainRoles s)) (Outcome plainRoles s Out T)
+      := do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
-    (sampler plainSig s QueryImpl.challengeWithCoins)
+    (sampler plainRoles s QueryImpl.challengeWithCoins)
   let verdict ← simulateQ QueryImpl.verifierWithCoins
     ((V.liftWorld embedding).decide stmt (Transcript.path tr) (toPlainView s tr)).run
   pure ⟨tr, out, verdict⟩
@@ -230,19 +232,19 @@ def Verifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient
 against the honest prover `R.prover stmt wit`. -/
 def Reduction.runOutcome {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {W : S → Type} {T : Path s → Type}
-    {Out : Transcript plainSig s → Type}
+    {Out : Transcript plainRoles s → Type}
     (R : Reduction ambient s S W T Out) (stmt : S) (wit : W stmt) :
-    OracleComp (unifSpec + (ambient + challengeSpec plainSig s)) (Outcome plainSig s Out T) :=
+    OracleComp (unifSpec + (ambient + challengeSpec plainRoles s)) (Outcome plainRoles s Out T) :=
   R.verifier.runWithCoins stmt (R.prover stmt wit)
 
 /-- `Reduction.runOutcome` with rejection as failure of `OptionT`: an accepted run returns the
 transcript, the prover's output and the output statement. -/
 def Reduction.run {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {W : S → Type} {T : Path s → Type}
-    {Out : Transcript plainSig s → Type}
+    {Out : Transcript plainRoles s → Type}
     (R : Reduction ambient s S W T Out) (stmt : S) (wit : W stmt) :
-    OptionT (OracleComp (unifSpec + (ambient + challengeSpec plainSig s)))
-      ((tr : Transcript plainSig s) × Out tr × T tr.path) :=
+    OptionT (OracleComp (unifSpec + (ambient + challengeSpec plainRoles s)))
+      ((tr : Transcript plainRoles s) × Out tr × T tr.path) :=
   OptionT.mk do
     let ⟨tr, out, verdict⟩ ← R.runOutcome stmt wit
     pure (verdict.map fun t => ⟨tr, out, t⟩)
@@ -267,7 +269,8 @@ theorem simulateQ_step {X : Type} {A B : X → Type} {R : Type}
   cases role <;> cases order <;> simp only [step, Schedule.seq, simulateQ_bind]
 
 /-- Answering the queries of a run against a sampler answers the queries of every prover step and of
-every challenge draw. This holds for any signature and either order of the two parties, and assumes
+every challenge draw. This holds for any role assignment and either order of the two parties, and
+assumes
 nothing about the distribution of the draws. -/
 theorem simulateQ_runWith_sampler {P : PFunctor.{uA, 0}}
     {l : PFunctor.Lens P rolePoly0} (F : QueryImpl spec n) (order : Schedule) :
@@ -354,20 +357,20 @@ end SplitSimulation
 /-- On an accepted statement, the guarded run is the run. -/
 theorem Verifier.onAccept_run_some {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Type} {U : Path s → Type}
-    {Out : Transcript plainSig s → Type}
-    (V : Verifier ambient s T U) (t : T) (prover : Prover plainSig ambient s Out) :
+    {Out : Transcript plainRoles s → Type}
+    (V : Verifier ambient s T U) (t : T) (prover : Prover plainRoles ambient s Out) :
     V.onAccept.run (some t) prover = V.run t prover := rfl
 
 /-- On a rejected statement, the guarded run still plays the protocol and then rejects. -/
 theorem Verifier.onAccept_run_none {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Type} {U : Path s → Type}
-    {Out : Transcript plainSig s → Type}
-    (V : Verifier ambient s T U) (prover : Prover plainSig ambient s Out) :
+    {Out : Transcript plainRoles s → Type}
+    (V : Verifier ambient s T U) (prover : Prover plainRoles ambient s Out) :
     V.onAccept.run none prover =
       (fun r => ⟨r.1, r.2.1, none⟩) <$> Interaction.TwoParty.Lens.run s
-        (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec plainSig s).query (.inl q))⟩)
-        (sampler plainSig s (fun c =>
-          liftM ((ambient + challengeSpec plainSig s).query (.inr c)))) := by
+        (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec plainRoles s).query (.inl q))⟩)
+        (sampler plainRoles s (fun c =>
+          liftM ((ambient + challengeSpec plainRoles s).query (.inr c)))) := by
   simp only [Verifier.run, Verifier.onAccept, map_eq_bind_pure_comp]
   refine bind_congr fun r => ?_
   simp
@@ -375,8 +378,8 @@ theorem Verifier.onAccept_run_none {ι : Type} {ambient : OracleSpec ι}
 /-- Running `V.onAccept` with private coins on `some t` equals running `V` with private coins
 on `t` and the same prover. -/
 theorem Verifier.onAccept_runWithCoins_some {ι : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {T : Type} {U : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier ambient s T U) (t : T) (p : Prover plainSig (unifSpec + ambient) s Out) :
+    {s : Protocol} {T : Type} {U : Path s → Type} {Out : Transcript plainRoles s → Type}
+    (V : Verifier ambient s T U) (t : T) (p : Prover plainRoles (unifSpec + ambient) s Out) :
     V.onAccept.runWithCoins (some t) p = V.runWithCoins t p := by
   simp only [Verifier.runWithCoins, Verifier.liftWorld_self, Verifier.onAccept]
 

@@ -117,11 +117,11 @@ def composite := exportInput.append (fun _ => announce) compatible
 
 /-- The prover announces whether its input is zero and keeps a branch-dependent private result.
 -/
-def prover (input : Nat) : Prover oracleSig ambient combined (fun _ => Nat) :=
+def prover (input : Nat) : Prover oracleRoles ambient combined (fun _ => Nat) :=
   pure ⟨decide (input = 0), pure (if input = 0 then 13 else 29)⟩
 
 /-- A prover that announces a fixed Boolean, whatever the input. -/
-def announcer (b : Bool) : Prover oracleSig ambient combined (fun _ => Nat) :=
+def announcer (b : Bool) : Prover oracleRoles ambient combined (fun _ => Nat) :=
   pure ⟨b, pure 0⟩
 
 /-- Read the statement (zero for the unit statement) and the final oracle's answer at the unit
@@ -134,7 +134,7 @@ def readClaim : (p : Path suffix) → finalStmt p × (finalFamily p).Data → Na
 
 /-- The composed run never queries an oracle: the ambient spec is empty and there are no
 challenges. -/
-def noQueries : QueryImpl (ambient + challengeSpec oracleSig combined) Id where
+def noQueries : QueryImpl (ambient + challengeSpec oracleRoles combined) Id where
   toFun
   | .inl e => e.elim
   | .inr ⟨.inl _, h⟩ => nomatch h

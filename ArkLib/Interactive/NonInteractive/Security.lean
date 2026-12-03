@@ -41,7 +41,7 @@ open PFunctor FreeM Oracle OracleComp OracleSpec
 open scoped ENNReal
 
 variable {ι StmtIn ProofType : Type} {worldSpec : OracleSpec ι}
-  {Out : Transcript plainSig (Protocol.narg ProofType) → Type}
+  {Out : Transcript plainRoles (Protocol.narg ProofType) → Type}
 
 /-- Run the chooser and both prover steps in one program. A bound on this program counts queries
 across statement choice, proof generation and production of the output payload. -/
@@ -57,7 +57,7 @@ namespace NARG
 /-- An adaptive prover of the one-message protocol satisfying the given query bound.
 The selector `counts` determines which queries count toward the budget. -/
 abbrev BoundedProver (worldSpec : OracleSpec ι) (StmtIn ProofType : Type)
-    (Out : Transcript plainSig (Protocol.narg ProofType) → Type)
+    (Out : Transcript plainRoles (Protocol.narg ProofType) → Type)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (queryBound : ℕ) :=
   {adv : AdaptiveProver worldSpec StmtIn (Protocol.narg ProofType) Out //
     IsQueryBoundP adv.nargProgram counts queryBound}
@@ -75,28 +75,28 @@ local notation "outputAtPath" => (fun path => output (Protocol.narg.pathEquiv pa
 /-- For every adaptive prover within the query budget, the probability that the verifier accepts
 an admissible false input and outputs a true claim is at most `ε`. -/
 def soundness (ε : ℝ≥0∞) : Prop :=
-  ∀ Out : Transcript plainSig (Protocol.narg ProofType) → Type,
+  ∀ Out : Transcript plainRoles (Protocol.narg ProofType) → Type,
     letI : MeasurableSpace StmtIn := ⊤
-    letI : MeasurableSpace (Outcome plainSig (Protocol.narg ProofType) Out
+    letI : MeasurableSpace (Outcome plainRoles (Protocol.narg ProofType) Out
       (fun path => StmtOut (Protocol.narg.pathEquiv path))) := ⊤
     AdversaryModel.soundness
       (V.adaptiveModelOn world (fun adv : BoundedProver worldSpec StmtIn ProofType
         Out counts queryBound => adv.val))
       input outputAtPath (fun obs => obs.1.path) (fun obs => obs.2.2) ε
 
-variable {Wout : Transcript plainSig (Protocol.narg ProofType) → Type}
+variable {Wout : Transcript plainRoles (Protocol.narg ProofType) → Type}
 
 /-- For each adaptive prover within the query budget, `E` preserves the joint law of the statement
 and outcome. The probability of an admissible input, a valid output witness decoded for that
 statement and no valid extracted input witness is at most `ε`. The extractor can use private coins,
 query the shared world and read both parties' public logs. -/
 def knowledgeSoundnessWith
-    (decoder : StmtIn → Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout)
+    (decoder : StmtIn → Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout)
       outputAtPath)
     (E : Extractor.StraightLine worldSpec (Protocol.narg ProofType) input.Witness Wout)
     (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace StmtIn := ⊤
-  letI : MeasurableSpace (Outcome plainSig (Protocol.narg ProofType) Out
+  letI : MeasurableSpace (Outcome plainRoles (Protocol.narg ProofType) Out
     (fun path => StmtOut (Protocol.narg.pathEquiv path))) := ⊤
   letI : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
   V.adaptiveKnowledgeSoundnessWith world
@@ -107,7 +107,7 @@ def knowledgeSoundnessWith
 The existential imposes no computational resource bound on the extractor. -/
 def knowledgeSoundness
     (decoder : StmtIn →
-      Extractor.OutputDecoder (l := plainSig) (Out := Out) (Wout := Wout) outputAtPath)
+      Extractor.OutputDecoder (l := plainRoles) (Out := Out) (Wout := Wout) outputAtPath)
     (error : ℕ → ℝ≥0∞) : Prop :=
   ∃ E, ∀ queryBound, knowledgeSoundnessWith V world counts input output queryBound decoder E
     (error queryBound)

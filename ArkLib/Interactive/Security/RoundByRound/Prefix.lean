@@ -24,7 +24,7 @@ state a condition at every point of a run. In the papers that point is a partial
   A `PrefixDraw` may instead read the whole history before the challenge, and a `PrefixError`
   gives an error per cursor and history. `PrefixDraw.ofNodes` and `PrefixError.ofNodes` are the
   history-free special cases.
-* **Oracle verifiers.** `PrefixDraw.ofView` turns a draw over `viewSig` into one that reads
+* **Oracle verifiers.** `PrefixDraw.ofView` turns a draw over `viewRoles` into one that reads
   only the verifier's view of the history, in which each oracle message is a marker.
 * **Running.** `runPrefixChallenges` runs a prover against a prefix draw.
 
@@ -87,7 +87,7 @@ def PartialTranscriptAt.downCases {a : P.A} {next : P.B a → FreeM P Unit}
   rcases history with ⟨⟨x, rfl⟩, history⟩
   exact h x tail history
 
-/-- Present every move of a full prefix through a move map into another signature lens, at the
+/-- Present every move of a full prefix through a move map into another role assignment, at the
 same cursor. Each move keeps its source branch, so the cursor is unchanged.
 
 This is the prefix counterpart of `Transcript.mapMoves`. It belongs next to PolyFun's cursor and
@@ -132,11 +132,11 @@ def sampleAt {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
 
 /-- A challenge action at each receiver prefix, with access to all earlier moves.
 
-The history is the full prefix at the signature `l`. At `oracleSig` it contains every oracle
+The history is the full prefix at the role assignment `l`. At `oracleRoles` it contains every oracle
 message in full, so a draw can read oracle messages that a passive oracle verifier reaches only
 through bundle queries in its final decision. State functions, `prefixSampler` and extraction
 use this full history. An oracle-verifier API that exposes a prefix draw should index it
-by the `viewSig` prefix, or require it to factor through that view. -/
+by the `viewRoles` prefix, or require it to factor through that view. -/
 abbrev PrefixDraw (m : Type → Type vDraw) (s : FreeM P Unit) :=
   ∀ {a next}, (sp : Cursor.Spine s (.liftBind a next)) → owner l a = .receiver →
     PartialTranscriptAt l sp → m (Move l a)
@@ -175,13 +175,14 @@ theorem prefixSampleAt_ofNodes {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P roleP
 
 section View
 
-/-- The view signature gives every oracle position the owner it has in the oracle signature. -/
-@[simp] theorem owner_viewSig (a : OraclePos) : owner viewSig a = owner oracleSig a := by
+/-- The view role assignment gives every oracle position the owner it has in the oracle role
+assignment. -/
+@[simp] theorem owner_viewRoles (a : OraclePos) : owner viewRoles a = owner oracleRoles a := by
   cases a <;> rfl
 
 /-- At a receiver position, the verifier's view records the whole move. -/
-theorem move_viewSig_of_receiver {a : OraclePos} (h : owner oracleSig a = .receiver) :
-    Move viewSig a = Move oracleSig a := by
+theorem move_viewRoles_of_receiver {a : OraclePos} (h : owner oracleRoles a = .receiver) :
+    Move viewRoles a = Move oracleRoles a := by
   cases a with
   | challenge => rfl
   | message => nomatch h
@@ -193,35 +194,35 @@ oracle messages give the same draw. A view draw may still read earlier public me
 challenges, and an effectful draw may still use its ambient handler; this restriction says nothing
 about the challenge distribution. -/
 def PrefixDraw.ofView {m : Type → Type vDraw} {s : OracleProtocol}
-    (draw : PrefixDraw viewSig m s) : PrefixDraw oracleSig m s :=
-  fun sp h history => cast (congrArg m (move_viewSig_of_receiver h))
-    (draw sp ((owner_viewSig _).trans h) (PartialTranscriptAt.mapMoves oracleSig eraseOracle sp
+    (draw : PrefixDraw viewRoles m s) : PrefixDraw oracleRoles m s :=
+  fun sp h history => cast (congrArg m (move_viewRoles_of_receiver h))
+    (draw sp ((owner_viewRoles _).trans h) (PartialTranscriptAt.mapMoves oracleRoles eraseOracle sp
       history))
 
 /-- The draw at an oracle prefix is the view draw at the erased prefix. -/
 theorem prefixSampleAt_ofView {m : Type → Type vDraw} {s : OracleProtocol}
-    (draw : PrefixDraw viewSig m s) {a next} (sp : Cursor.Spine s (.liftBind a next))
-    (h : owner oracleSig a = .receiver) (history : PartialTranscriptAt oracleSig sp) :
-    prefixSampleAt oracleSig (PrefixDraw.ofView draw) sp h history =
-      cast (congrArg m (move_viewSig_of_receiver h))
-        (draw sp ((owner_viewSig _).trans h)
-          (PartialTranscriptAt.mapMoves oracleSig eraseOracle sp history)) := rfl
+    (draw : PrefixDraw viewRoles m s) {a next} (sp : Cursor.Spine s (.liftBind a next))
+    (h : owner oracleRoles a = .receiver) (history : PartialTranscriptAt oracleRoles sp) :
+    prefixSampleAt oracleRoles (PrefixDraw.ofView draw) sp h history =
+      cast (congrArg m (move_viewRoles_of_receiver h))
+        (draw sp ((owner_viewRoles _).trans h)
+          (PartialTranscriptAt.mapMoves oracleRoles eraseOracle sp history)) := rfl
 
 /-- A node-indexed oracle draw as a view draw. It ignores the history. -/
 def PrefixDraw.ofNodesView {m : Type → Type vDraw} [Functor m] {s : OracleProtocol}
-    (draw : (c : ChallengeNode oracleSig s) → m (challengeSpec oracleSig s c)) :
-    PrefixDraw viewSig m s :=
-  fun sp h _ => cast (congrArg m (move_viewSig_of_receiver
-      ((owner_viewSig _).symm.trans h)).symm)
-    ((fun x => Eq.mp (congrArg (Move oracleSig) (spineNode_position sp)) x) <$>
-      draw (spineChallenge oracleSig sp ((owner_viewSig _).symm.trans h)))
+    (draw : (c : ChallengeNode oracleRoles s) → m (challengeSpec oracleRoles s c)) :
+    PrefixDraw viewRoles m s :=
+  fun sp h _ => cast (congrArg m (move_viewRoles_of_receiver
+      ((owner_viewRoles _).symm.trans h)).symm)
+    ((fun x => Eq.mp (congrArg (Move oracleRoles) (spineNode_position sp)) x) <$>
+      draw (spineChallenge oracleRoles sp ((owner_viewRoles _).symm.trans h)))
 
 /-- A node-indexed oracle draw factors through the verifier's view. -/
 theorem PrefixDraw.ofView_ofNodesView {m : Type → Type vDraw} [Functor m]
     {s : OracleProtocol}
-    (draw : (c : ChallengeNode oracleSig s) → m (challengeSpec oracleSig s c)) :
-    (PrefixDraw.ofView (PrefixDraw.ofNodesView draw) : PrefixDraw oracleSig m s) =
-      (fun {a next} => PrefixDraw.ofNodes oracleSig draw (a := a) (next := next)) := by
+    (draw : (c : ChallengeNode oracleRoles s) → m (challengeSpec oracleRoles s c)) :
+    (PrefixDraw.ofView (PrefixDraw.ofNodesView draw) : PrefixDraw oracleRoles m s) =
+      (fun {a next} => PrefixDraw.ofNodes oracleRoles draw (a := a) (next := next)) := by
   funext a next sp h history
   simp only [PrefixDraw.ofView, PrefixDraw.ofNodesView, PrefixDraw.ofNodes, cast_cast, cast_eq]
 

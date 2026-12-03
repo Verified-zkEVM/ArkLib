@@ -17,15 +17,15 @@ namespace Interactive.CompositionTests
 abbrev done : Protocol := .pure ⟨⟩
 abbrev ambient : OracleSpec Nat := Nat →ₒ PUnit
 
-def firstProver : Prover plainSig ambient done (fun _ => PUnit) := do
+def firstProver : Prover plainRoles ambient done (fun _ => PUnit) := do
   liftM (ambient.query 0)
   pure ⟨⟩
 
-def suffix : Prover plainSig ambient done (fun _ => PUnit) := do
+def suffix : Prover plainRoles ambient done (fun _ => PUnit) := do
   liftM (ambient.query 2)
   pure ⟨⟩
 
-def composed : Prover plainSig ambient (done.append (fun _ => done)) (fun _ => PUnit) :=
+def composed : Prover plainRoles ambient (done.append (fun _ => done)) (fun _ => PUnit) :=
   Prover.append firstProver (fun _ _ => do
     liftM (ambient.query 1)
     pure suffix)
@@ -42,7 +42,7 @@ def accept : Verifier ambient done Unit (fun _ => Unit) where
     liftM (ambient.query 4)
     pure ()
 
-def traceHandler : QueryImpl (ambient + challengeSpec plainSig (done.append (fun _ => done)))
+def traceHandler : QueryImpl (ambient + challengeSpec plainRoles (done.append (fun _ => done)))
     (StateM (List Nat)) where
   toFun
   | .inl n => do
@@ -75,12 +75,12 @@ def compatible : OracleVerifier.OutputCompatibility queryDecision (fun _ => virt
 def combined := queryDecision.append (fun _ => virtualSuffix) compatible
 
 /-- The prover sends the function `n ↦ n + 5` and finishes. -/
-def oracleProver : Prover oracleSig emptySpec0
+def oracleProver : Prover oracleRoles emptySpec0
     (tree.append (fun _ => emptyTree)) (fun _ => PUnit) :=
   pure ⟨fun n => n + 5, pure ⟨⟩⟩
 
 def oracleHandler : QueryImpl
-    (emptySpec0 + challengeSpec oracleSig (tree.append (fun _ => emptyTree))) Id where
+    (emptySpec0 + challengeSpec oracleRoles (tree.append (fun _ => emptyTree))) Id where
   toFun
   | .inl i => i.elim
   | .inr ⟨.inl _, h⟩ => nomatch h
@@ -155,10 +155,10 @@ def routedCompatible (out : PrefixOutput) :
 def routed (out : PrefixOutput) :=
   (routedPrefix out).append (fun _ => routedSuffix) (routedCompatible out)
 
-def firstMessage : Transcript oracleSig tree := ⟨fun n => n + 5, ⟨⟩⟩
-def secondMessage : Transcript oracleSig tree := ⟨fun n => 7 * n, ⟨⟩⟩
+def firstMessage : Transcript oracleRoles tree := ⟨fun n => n + 5, ⟨⟩⟩
+def secondMessage : Transcript oracleRoles tree := ⟨fun n => 7 * n, ⟨⟩⟩
 
-def twoStageProver : Prover oracleSig labels twoStages (fun _ => PUnit) :=
+def twoStageProver : Prover oracleRoles labels twoStages (fun _ => PUnit) :=
   pure ⟨firstMessage.1, pure ⟨secondMessage.1, pure ⟨⟩⟩⟩
 
 def labelHandler : QueryImpl labels (StateM (List Nat)) where
@@ -166,7 +166,7 @@ def labelHandler : QueryImpl labels (StateM (List Nat)) where
     modify (· ++ [n])
     pure n
 
-def twoStageHandler : QueryImpl (labels + challengeSpec oracleSig twoStages)
+def twoStageHandler : QueryImpl (labels + challengeSpec oracleRoles twoStages)
     (StateM (List Nat)) where
   toFun
   | .inl n => labelHandler n
@@ -218,11 +218,11 @@ def deterministicCompatible :
 def deterministicAppend :=
   deterministicPrefix.append (fun _ => constantSuffix) deterministicCompatible
 
-def unitProver : Prover oracleSig (Unit →ₒ Bool) (emptyTree.append (fun _ => emptyTree))
+def unitProver : Prover oracleRoles (Unit →ₒ Bool) (emptyTree.append (fun _ => emptyTree))
     (fun _ => PUnit) := pure ⟨⟩
 
 def bitHandler : QueryImpl
-    ((Unit →ₒ Bool) + challengeSpec oracleSig (emptyTree.append (fun _ => emptyTree))) Id where
+    ((Unit →ₒ Bool) + challengeSpec oracleRoles (emptyTree.append (fun _ => emptyTree))) Id where
   toFun
   | .inl _ => true
   | .inr ⟨n, _⟩ => n.elim

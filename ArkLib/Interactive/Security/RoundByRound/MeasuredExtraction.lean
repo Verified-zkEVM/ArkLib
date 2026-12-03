@@ -276,10 +276,10 @@ namespace Interactive.KnowledgeStateFunction.MeasuredStages
 open PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {s : OracleProtocol} {S : Type} {Win : S → Type}
-  {W : S → Transcript oracleSig s → Type}
+  {W : S → Transcript oracleRoles s → Type}
   {admissible : S → Prop} {relIn : (stmt : S) → Win stmt → Prop}
-  {validOutput : (stmt : S) → (tr : Transcript oracleSig s) → W stmt tr → Prop}
-  {F : KnowledgeStateFunction oracleSig s S W Win admissible relIn validOutput} {ω : Type}
+  {validOutput : (stmt : S) → (tr : Transcript oracleRoles s) → W stmt tr → Prop}
+  {F : KnowledgeStateFunction oracleRoles s S W Win admissible relIn validOutput} {ω : Type}
 
 /-- The step bound at a node: `challengeBound` at a challenge, `messageBound` at a message or an
 oracle message. -/
@@ -296,10 +296,10 @@ structure ProtocolBudgetAtMost [AddCommMonoid ω] [Preorder ω] (stages : Measur
   root : (stages.root stmt).budget ≤ rootBound
   /-- Every step budget is bounded by the bound of its node's kind. -/
   step : ∀ {a : OraclePos} {next : OraclePoly.B a → OracleProtocol}
-    (sp : Cursor.Spine s (.liftBind a next)) (history : PartialTranscriptAt oracleSig sp),
+    (sp : Cursor.Spine s (.liftBind a next)) (history : PartialTranscriptAt oracleRoles sp),
     (stages.step stmt sp history).budget ≤ stepBound messageBound challengeBound a
   /-- Every leaf budget is bounded. -/
-  leaf : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) (history : PartialTranscriptAt oracleSig sp),
+  leaf : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) (history : PartialTranscriptAt oracleRoles sp),
     (stages.leaf stmt sp history).budget ≤ leafBound
 
 /-- Stage bounds with one step bound give the bounds by node kind, with that step bound for

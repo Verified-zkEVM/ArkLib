@@ -59,7 +59,7 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
     (impl : QueryImpl ambient (StateT σ ProbComp)) (start count : ℕ)
     (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩ × (∀ i, PolynomialData R n deg i))
-    (tr : Transcript oracleSig (protocol R deg count)) :
+    (tr : Transcript oracleRoles (protocol R deg count)) :
     (intervalVerifier R deg n D ambient start count bound).validAcceptance impl stmt tr
         ((intervalOutputRelation D ⟨count + start, by omega⟩ count tr.path).language) →
       ∃ t, intervalVerdict D count (intervalInitial start count bound stmt.1) tr = some t ∧
@@ -77,7 +77,7 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
 /-- The suffix state follows the parent's interaction-layer indexed remaining-sum invariant. -/
 noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
     (start count : ℕ) (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    StateFunction oracleSig (protocol R deg count)
+    StateFunction oracleRoles (protocol R deg count)
       (RoundStatement R (count + start) ⟨start, by omega⟩ ×
         (∀ i, PolynomialData R (count + start) deg i))
       ((intervalInputRelation D ⟨start, by omega⟩).admissible)
@@ -160,8 +160,8 @@ theorem intervalVerifier_soundness_injective [IsDomain R] [Fintype R] [Sampleabl
 identifying its endpoint with `n`. -/
 theorem intervalVerifier_full_run {ι : Type} (ambient : OracleSpec ι)
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
-    {Out : Transcript oracleSig (protocol R deg n) → Type}
-    (prover : Prover oracleSig ambient (protocol R deg n) Out) :
+    {Out : Transcript oracleRoles (protocol R deg n) → Type}
+    (prover : Prover oracleRoles ambient (protocol R deg n) Out) :
     (intervalVerifier R deg n D ambient 0 n (by omega)).run stmt data prover =
       (indexedVerifier R deg n D ambient).run stmt data prover := by
   rw [indexedVerifier_run]

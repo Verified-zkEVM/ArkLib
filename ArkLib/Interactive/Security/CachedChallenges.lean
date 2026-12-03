@@ -27,9 +27,9 @@ variable {ι : Type} {ambient : OracleSpec ι}
 /-- The plain verifier's coin-aware run queries each challenge node at most once. -/
 theorem Verifier.freshChallengeQueries_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
+    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
     (V : Verifier verifierSpec s S T) (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     FreshKeyQueries keySlot Set.univ (V.runWithCoins stmt p embedding) := by
@@ -46,9 +46,9 @@ theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
+    {Out : Transcript oracleRoles s → Type}
     (V : OracleVerifier verifierSpec s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (p : Prover oracleSig (unifSpec + ambient) s Out)
+    (p : Prover oracleRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     FreshKeyQueries keySlot Set.univ (V.runWithCoins stmt data p embedding) := by
@@ -66,11 +66,11 @@ outcome law as fresh uniform draws in the same world. -/
 theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : Protocol} {S : Type} {T : Path s → Type}
-    {Out : Transcript plainSig s → Type}
-    [DecidableEq (ChallengeNode plainSig s)] [∀ c, SampleableType (challengeSpec plainSig s c)]
-    [MeasurableSpace (Outcome plainSig s Out T)]
+    {Out : Transcript plainRoles s → Type}
+    [DecidableEq (ChallengeNode plainRoles s)] [∀ c, SampleableType (challengeSpec plainRoles s c)]
+    [MeasurableSpace (Outcome plainRoles s Out T)]
     (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     𝒟[(world.prod (.cached _)).experiment (V.runWithCoins stmt p embedding)] =
@@ -83,9 +83,9 @@ as with fresh uniform challenge draws in the same world. -/
 theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : Protocol} {S : Type} {T : Path s → Type}
-    {Out : Transcript plainSig s → Type}
-    [DecidableEq (ChallengeNode plainSig s)] [∀ c, SampleableType (challengeSpec plainSig s c)]
-    [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
+    {Out : Transcript plainRoles s → Type}
+    [DecidableEq (ChallengeNode plainRoles s)] [∀ c, SampleableType (challengeSpec plainRoles s c)]
+    [MeasurableSpace S] [MeasurableSpace (Outcome plainRoles s Out T)]
     (V : Verifier verifierSpec s S T) (world : StatefulOracle unifSpec ambient)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -106,12 +106,13 @@ theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
-    [DecidableEq (ChallengeNode oracleSig s)] [∀ c, SampleableType (challengeSpec oracleSig s c)]
-    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    {Out : Transcript oracleRoles s → Type}
+    [DecidableEq (ChallengeNode oracleRoles s)] [∀ c, SampleableType (challengeSpec oracleRoles s
+      c)]
+    [MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs))]
     (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle unifSpec ambient)
     (stmt : S) (data : inputs.Data)
-    (p : Prover oracleSig (unifSpec + ambient) s Out)
+    (p : Prover oracleRoles (unifSpec + ambient) s Out)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     𝒟[(world.prod (.cached _)).experiment (V.runWithCoins stmt data p embedding)] =
@@ -125,10 +126,11 @@ theorem OracleVerifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
-    [DecidableEq (ChallengeNode oracleSig s)] [∀ c, SampleableType (challengeSpec oracleSig s c)]
+    {Out : Transcript oracleRoles s → Type}
+    [DecidableEq (ChallengeNode oracleRoles s)] [∀ c, SampleableType (challengeSpec oracleRoles s
+      c)]
     [MeasurableSpace (S × inputs.Data)]
-    [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
+    [MeasurableSpace (Outcome oracleRoles s Out (OracleVerifier.Output T outputs))]
     (V : OracleVerifier verifierSpec s S T inputs outputs) (world : StatefulOracle unifSpec ambient)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)

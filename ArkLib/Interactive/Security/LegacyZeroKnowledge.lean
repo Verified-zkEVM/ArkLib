@@ -125,12 +125,12 @@ private theorem presampled_view [∀ i, Fintype (pSpec.Challenge i)]
     rfl
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
-  [∀ c, SampleableType (challengeSpec plainSig (protocol pSpec) c)]
+  [∀ c, SampleableType (challengeSpec plainRoles (protocol pSpec) c)]
 
 /-- Reindexing a uniform legacy challenge preserves its law at each tree node. -/
 private theorem fresh_reindex {α : Type} (world : StatefulOracle unifSpec ambient)
-    (x : OracleComp (ambient + challengeSpec plainSig (protocol pSpec)) α) :
-    (world.prod (.fresh (challengeSpec plainSig (protocol pSpec)))).experiment (liftComp x _) =ᵈ
+    (x : OracleComp (ambient + challengeSpec plainRoles (protocol pSpec)) α) :
+    (world.prod (.fresh (challengeSpec plainRoles (protocol pSpec)))).experiment (liftComp x _) =ᵈ
       (world.prod (.ofStateless
         (plainChallengeImpl (pSpec := pSpec) ProtocolSpec.challengeQueryImpl))).experiment
         (liftComp x _) := by
@@ -163,20 +163,20 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
   let p := embedProver R.prover stmt wit
   let world := StatefulOracle.ofStateless impl
   let ch := ProtocolSpec.challengeQueryImpl (pSpec := pSpec)
-  let spec := ambient + challengeSpec plainSig s
+  let spec := ambient + challengeSpec plainRoles s
   let core := Interaction.TwoParty.Lens.run s
     (p.simulate (QueryImpl.ofLift ambient (OracleComp spec)))
-    (sampler plainSig s (QueryImpl.ofLift (challengeSpec plainSig s) (OracleComp spec)))
-  let view (tr : Interactive.Transcript plainSig s) :=
+    (sampler plainRoles s (QueryImpl.ofLift (challengeSpec plainRoles s) (OracleComp spec)))
+  let view (tr : Interactive.Transcript plainRoles s) :=
     (⟨Transcript.path tr, toPlainView s tr⟩ : HonestVerifierView s)
   have hl := liftComp_run_liftProver
     (QueryImpl.ofLift ambient (OracleComp spec))
-    (QueryImpl.ofLift (challengeSpec plainSig s) (OracleComp spec))
+    (QueryImpl.ofLift (challengeSpec plainRoles s) (OracleComp spec))
     (fun _ => rfl) (fun _ => rfl) p
-  change (world.prod (.fresh (challengeSpec plainSig s))).experiment
+  change (world.prod (.fresh (challengeSpec plainRoles s))).experiment
     ((fun r => view r.1) <$> Interaction.TwoParty.Lens.run s
       (p.withCoins.simulate QueryImpl.proverWithCoins)
-      (sampler plainSig s QueryImpl.challengeWithCoins)) =ᵈ _
+      (sampler plainRoles s QueryImpl.challengeWithCoins)) =ᵈ _
   rw [← hl, ← liftComp_map]
   change (world.prod (.fresh _)).experiment (liftComp ((fun r => view r.1) <$> core) _) =ᵈ _
   refine (fresh_reindex world _).trans ?_

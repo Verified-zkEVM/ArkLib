@@ -28,7 +28,7 @@ prover's output and the verdict `Option T`. A legacy run produces a value of `Op
 rejection is missing mass. The two are compared through
 
 ```lean
-finalize : Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut →
+finalize : Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut →
   LegacyResult pSpec StmtOut WitOut
 -- LegacyResult = Option ((FullTranscript pSpec × StmtOut × WitOut) × StmtOut)
 ```
@@ -125,7 +125,7 @@ the interleaving could tell the two executions apart, and a transfer would need 
 ### Round-by-round soundness and knowledge soundness
 
 The interaction layer states round-by-round notions over full prefixes `(sp, hist)`: a cursor
-spine `sp` into `protocol pSpec` with the runtime moves `hist : PartialTranscriptAt plainSig sp`. The
+spine `sp` into `protocol pSpec` with the runtime moves `hist : PartialTranscriptAt plainRoles sp`. The
 legacy layer states them over transcript prefixes `Transcript j pSpec`.
 
 `legacyPrefix sp hist : (j : Fin (n + 1)) × Transcript j pSpec` is the legacy transcript prefix
@@ -230,7 +230,7 @@ On the runtime path `tr` of an actual run:
 The common result is
 
 ```lean
-oracleFinalize : Outcome oracleSig (oracleProtocol pSpec)
+oracleFinalize : Outcome oracleRoles (oracleProtocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i)) →
   LegacyResult pSpec (StmtOut × (∀ i, OStmtOut i)) WitOut
 ```

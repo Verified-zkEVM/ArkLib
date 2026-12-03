@@ -134,17 +134,17 @@ def plainPos : Direction → Type → PlainPos
   | .V_to_P, T => .challenge T
 
 /-- A plain round's runtime move is its legacy payload. -/
-def plainMoveEquiv : (d : Direction) → (T : Type) → Move plainSig (plainPos d T) ≃ T
+def plainMoveEquiv : (d : Direction) → (T : Type) → Move plainRoles (plainPos d T) ≃ T
   | .P_to_V, T => Equiv.refl T
   | .V_to_P, T => Equiv.refl T
 
 /-- The sender owns a plain round with direction `P_to_V`. -/
 @[simp] theorem owner_plainPos_P_to_V (T : Type) :
-    owner plainSig (plainPos .P_to_V T) = .sender := rfl
+    owner plainRoles (plainPos .P_to_V T) = .sender := rfl
 
 /-- The receiver owns a plain round with direction `V_to_P`. -/
 @[simp] theorem owner_plainPos_V_to_P (T : Type) :
-    owner plainSig (plainPos .V_to_P T) = .receiver := rfl
+    owner plainRoles (plainPos .V_to_P T) = .receiver := rfl
 
 /-- The plain position of round `j`. -/
 abbrev plainRound (pSpec : ProtocolSpec n) (j : Fin n) : PlainPos :=
@@ -164,23 +164,23 @@ abbrev saltedProtocol (Salt : Type) (pSpec : ProtocolSpec n) : Protocol :=
 /-- Read the legacy transcript off a plain runtime path, after the prefix `pre`. -/
 abbrev decodePlainFrom (pSpec : ProtocolSpec n) (k m : ℕ) (h : k + m = n)
     (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
-      (p : Transcript plainSig (suffix pSpec k m h)) :
+      (p : Transcript plainRoles (suffix pSpec k m h)) :
     FullTranscript pSpec :=
-  decodeFrom plainSig (plainRound pSpec) (fun _ => plainMoveEquiv _ _) k m h pre p
+  decodeFrom plainRoles (plainRound pSpec) (fun _ => plainMoveEquiv _ _) k m h pre p
 
 /-- Legacy full transcripts are the runtime paths of the plain tree. -/
 def transcriptEquiv (pSpec : ProtocolSpec n) :
-    Transcript plainSig (protocol pSpec) ≃ FullTranscript pSpec :=
-  chainEquiv plainSig (plainRound pSpec) (fun _ => plainMoveEquiv _ _)
+    Transcript plainRoles (protocol pSpec) ≃ FullTranscript pSpec :=
+  chainEquiv plainRoles (plainRound pSpec) (fun _ => plainMoveEquiv _ _)
 
 /-- Read the legacy full transcript off a completed plain run. -/
-abbrev decode (pSpec : ProtocolSpec n) (tr : Transcript plainSig (protocol pSpec)) :
+abbrev decode (pSpec : ProtocolSpec n) (tr : Transcript plainRoles (protocol pSpec)) :
     FullTranscript pSpec :=
   transcriptEquiv pSpec tr
 
 /-- `decode` reads the transcript with `decodePlainFrom` from round `0`, after the empty
 prefix. -/
-theorem decode_eq (pSpec : ProtocolSpec n) (tr : Transcript plainSig (protocol pSpec)) :
+theorem decode_eq (pSpec : ProtocolSpec n) (tr : Transcript plainRoles (protocol pSpec)) :
     decode pSpec tr = decodePlainFrom pSpec 0 n _ default tr := rfl
 
 /-! ### Oracle trees -/
@@ -195,7 +195,7 @@ def oraclePos (pSpec : ProtocolSpec n) [Oₘ : ∀ i, OracleInterface (pSpec.Mes
 /-- An oracle round's runtime move is its legacy payload. -/
 def oracleMoveEquiv (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
     (j : Fin n) : (d : Direction) → (h : pSpec.dir j = d) →
-    Move oracleSig (oraclePos pSpec j d h) ≃ pSpec.«Type» j
+    Move oracleRoles (oraclePos pSpec j d h) ≃ pSpec.«Type» j
   | .P_to_V, _ => Equiv.refl _
   | .V_to_P, _ => Equiv.refl _
 
@@ -217,12 +217,12 @@ abbrev oracleProtocol (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Me
 /-- Legacy full transcripts are the runtime paths of the oracle tree. -/
 def oracleTranscriptEquiv (pSpec : ProtocolSpec n)
     [∀ i, OracleInterface (pSpec.Message i)] :
-    Transcript oracleSig (oracleProtocol pSpec) ≃ FullTranscript pSpec :=
-  chainEquiv oracleSig (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
+    Transcript oracleRoles (oracleProtocol pSpec) ≃ FullTranscript pSpec :=
+  chainEquiv oracleRoles (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
 
 /-- Read the legacy full transcript off a completed oracle run. -/
 abbrev oracleDecode (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
-    (tr : Transcript oracleSig (oracleProtocol pSpec)) : FullTranscript pSpec :=
+    (tr : Transcript oracleRoles (oracleProtocol pSpec)) : FullTranscript pSpec :=
   oracleTranscriptEquiv pSpec tr
 
 end Interactive.Legacy

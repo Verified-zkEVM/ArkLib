@@ -27,19 +27,19 @@ abbrev twoBits : Protocol :=
   .liftBind (.challenge Bool) fun _ => .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- The first bit is uniform; the second is the complement of the actual first bit. -/
-def draw : PrefixDraw plainSig ProbComp twoBits
+def draw : PrefixDraw plainRoles ProbComp twoBits
   | _, _, .root _, _, _ => $ᵗ Bool
   | _, _, .down _ (.root _), _, history => pure (!history.1.1)
 
 /-- Knowledge holds only at the full prefix at the leaf, when the two bits coincide. -/
 def predicate : {t : FreeM PlainPoly PUnit} →
-    (sp : Cursor.Spine twoBits t) → PartialTranscriptAt plainSig sp → Prop
+    (sp : Cursor.Spine twoBits t) → PartialTranscriptAt plainRoles sp → Prop
   | _, .root _, _ => False
   | _, .down _ (.root _), _ => False
   | _, .down _ (.down _ (.root _)), history => history.2.1.1 = history.1.1
 
 /-- Every backward map is the identity on unit witnesses. -/
-def certificate : KnowledgeStateFunction plainSig twoBits Unit (fun _ _ => Unit) (fun _ => Unit)
+def certificate : KnowledgeStateFunction plainRoles twoBits Unit (fun _ _ => Unit) (fun _ => Unit)
     (fun _ => True) (fun _ _ => False) (fun _ tr _ => tr.2.1 = tr.1) where
   Witness _ {_} _ _ := Unit
   toFun _ {_} sp history _ := predicate sp history
@@ -63,7 +63,7 @@ def certificate : KnowledgeStateFunction plainSig twoBits Unit (fun _ _ => Unit)
         exact h
 
 /-- The full-prefix knowledge predicate certifies zero error at both receiver nodes. -/
-theorem zero_error : rbrKnowledgeSoundness plainSig twoBits (fun (_ : Unit) => True)
+theorem zero_error : rbrKnowledgeSoundness plainRoles twoBits (fun (_ : Unit) => True)
     (fun _ (_ : Unit) => False) (fun _ tr (_ : Unit) => tr.2.1 = tr.1)
     draw (fun _ _ _ => 0) := by
   refine ⟨certificate, ?_⟩
@@ -86,15 +86,15 @@ theorem zero_error : rbrKnowledgeSoundness plainSig twoBits (fun (_ : Unit) => T
 abbrev oneBit : Protocol := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- The suffix error may depend on the erased challenge in the first transcript. -/
-def suffixError (tr : Transcript plainSig oneBit) : PrefixError plainSig oneBit :=
+def suffixError (tr : Transcript plainRoles oneBit) : PrefixError plainRoles oneBit :=
   fun _ _ _ => cond (show Bool from tr.1) 2 3
 
 -- Both prefixes project to the same shape, but the composed local errors differ.
-example : Transcript.path (l := plainSig) (s := oneBit) ⟨true, ⟨⟩⟩ =
-    Transcript.path (l := plainSig) (s := oneBit) ⟨false, ⟨⟩⟩ := rfl
+example : Transcript.path (l := plainRoles) (s := oneBit) ⟨true, ⟨⟩⟩ =
+    Transcript.path (l := plainRoles) (s := oneBit) ⟨false, ⟨⟩⟩ := rfl
 
 example (first : Bool) :
-    combinePrefixDraw plainSig oneBit (fun _ => oneBit) (fun _ _ _ => (1 : ℝ≥0∞)) suffixError
+    combinePrefixDraw plainRoles oneBit (fun _ => oneBit) (fun _ _ _ => (1 : ℝ≥0∞)) suffixError
       (.down ⟨⟩ (.root _)) rfl ⟨⟨first, rfl⟩, ⟨⟩⟩ = cond first 2 3 := rfl
 
 /-! ### Oracle verifier views
@@ -109,18 +109,18 @@ abbrev oracleThenBit : OracleProtocol :=
     .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 -- Equal views: erasing the oracle bit `true` or `false` gives the same view history.
-example : PartialTranscriptAt.mapMoves oracleSig eraseOracle (s := oracleThenBit)
+example : PartialTranscriptAt.mapMoves oracleRoles eraseOracle (s := oracleThenBit)
       (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ =
-    PartialTranscriptAt.mapMoves oracleSig eraseOracle (s := oracleThenBit)
+    PartialTranscriptAt.mapMoves oracleRoles eraseOracle (s := oracleThenBit)
       (.down ⟨⟩ (.root _)) ⟨⟨false, rfl⟩, ⟨⟩⟩ := rfl
 
 /-- A view-restricted draw draws the challenge the same way after either oracle bit. -/
-theorem ofView_oracleBit_eq (d : PrefixDraw viewSig ProbComp oracleThenBit) :
+theorem ofView_oracleBit_eq (d : PrefixDraw viewRoles ProbComp oracleThenBit) :
     PrefixDraw.ofView d (.down ⟨⟩ (.root _)) rfl ⟨⟨true, rfl⟩, ⟨⟩⟩ =
       PrefixDraw.ofView d (.down ⟨⟩ (.root _)) rfl ⟨⟨false, rfl⟩, ⟨⟩⟩ := rfl
 
 /-- A full-prefix draw that returns the oracle bit as the challenge. -/
-def leakyDraw : PrefixDraw oracleSig ProbComp oracleThenBit := fun sp h history => by
+def leakyDraw : PrefixDraw oracleRoles ProbComp oracleThenBit := fun sp h history => by
   cases sp with
   | root => exact nomatch h
   | down _ tail =>
@@ -140,23 +140,23 @@ abbrev challengeBit : OracleProtocol := .liftBind (.challenge Bool) fun _ => .pu
 
 /-- The view combinator chooses the suffix draw from the first-stage view, so the suffix
 challenge is drawn the same way after either first-stage oracle bit. -/
-theorem combineView_oracleBit_eq (d₁ : PrefixDraw viewSig ProbComp oracleBit)
-    (d₂ : (p : Path oracleBit) → View oracleBit p → PrefixDraw viewSig ProbComp challengeBit) :
+theorem combineView_oracleBit_eq (d₁ : PrefixDraw viewRoles ProbComp oracleBit)
+    (d₂ : (p : Path oracleBit) → View oracleBit p → PrefixDraw viewRoles ProbComp challengeBit) :
     PrefixDraw.ofView (combineViewPrefixDraw oracleBit (fun _ => challengeBit) d₁ d₂)
         (.down ⟨⟩ (.root _)) rfl ⟨⟨true, rfl⟩, ⟨⟩⟩ =
       PrefixDraw.ofView (combineViewPrefixDraw oracleBit (fun _ => challengeBit) d₁ d₂)
         (.down ⟨⟩ (.root _)) rfl ⟨⟨false, rfl⟩, ⟨⟩⟩ := rfl
 
 /-- A suffix draw chosen from the full first transcript, which returns its oracle bit. -/
-def leakySuffixDraw (tr₁ : Transcript oracleSig oracleBit) :
-    PrefixDraw oracleSig ProbComp challengeBit := fun sp _ _ => by
+def leakySuffixDraw (tr₁ : Transcript oracleRoles oracleBit) :
+    PrefixDraw oracleRoles ProbComp challengeBit := fun sp _ _ => by
   cases sp with
   | root => exact (pure tr₁.1 : ProbComp Bool)
   | down _ tail => cases tail
 
 -- The full-prefix combinator lets the first-stage oracle bit choose the suffix challenge.
-example (d₁ : PrefixDraw viewSig ProbComp oracleBit) (b : Bool) :
-    combinePrefixDraw oracleSig oracleBit (fun _ => challengeBit) (PrefixDraw.ofView d₁)
+example (d₁ : PrefixDraw viewRoles ProbComp oracleBit) (b : Bool) :
+    combinePrefixDraw oracleRoles oracleBit (fun _ => challengeBit) (PrefixDraw.ofView d₁)
       leakySuffixDraw (.down ⟨⟩ (.root _)) rfl ⟨⟨b, rfl⟩, ⟨⟩⟩ = pure b := rfl
 
 end Interactive.PrefixKnowledgeTests

@@ -45,13 +45,13 @@ abbrev events : OracleSpec (Fin 4) := Fin 4 →ₒ ℕ
 def event (i : Fin 4) : OracleComp events ℕ := liftM (events.query i)
 
 /-- The ambient events and the two-round challenge oracle. -/
-abbrev Q := events + challengeSpec oracleSig (protocol K 1 2)
+abbrev Q := events + challengeSpec oracleRoles (protocol K 1 2)
 
 /-- Lift an ambient event into the run's oracle. -/
 abbrev eventE (i : Fin 4) : OracleComp Q ℕ := (QueryImpl.id' Q).restrictLeft i
 
 /-- The challenge requests of the two-round run. -/
-abbrev drawE := fun c : ChallengeNode oracleSig (protocol K 1 2) =>
+abbrev drawE := fun c : ChallengeNode oracleRoles (protocol K 1 2) =>
   (QueryImpl.id' Q).restrictRight c
 
 /-- Preserve ambient queries when simulating the prover in the run. -/
@@ -181,25 +181,25 @@ def compatible : OracleVerifier.OutputCompatibility firstVerifier fun _ => secon
 def routed := firstVerifier.append (fun _ => secondVerifier) compatible
 
 /-- The prover's leaf action: event `3`, and the output `hidden + tag` plus its answer. -/
-def finishProver (hidden tag : ℕ) : Prover oracleSig events (protocol K 1 0) (fun _ => ℕ) :=
+def finishProver (hidden tag : ℕ) : Prover oracleRoles events (protocol K 1 0) (fun _ => ℕ) :=
   ((fun fin => hidden + tag + fin) <$> event 3 : OracleComp events ℕ)
 
 /-- The prover sends `2 X + 1`; after the challenge `r`, event `2` gives a tag, and it sends
 `X + 3 r + 1 + bump`; after the last challenge, event `3` gives another. Its private output is
 `hidden` plus both answers. -/
-def wholeProver (hidden : ℕ) (bump : K) : Prover oracleSig events (protocol K 1 2) (fun _ => ℕ) :=
+def wholeProver (hidden : ℕ) (bump : K) : Prover oracleRoles events (protocol K 1 2) (fun _ => ℕ) :=
   consProver (affine 2 1) fun r => Strategy.joinSlot ((fun tag =>
     consProver (affine 1 (3 * r + 1 + bump)) fun _ => finishProver hidden tag) <$> event 2)
 
 /-- The prover's leaf action runs event `3`. -/
 theorem run_finish (hidden tag : ℕ)
-    (draw : (c : ChallengeNode oracleSig (protocol K 1 0)) →
-      OracleComp Q (challengeSpec oracleSig _ c)) :
+    (draw : (c : ChallengeNode oracleRoles (protocol K 1 0)) →
+      OracleComp Q (challengeSpec oracleRoles _ c)) :
     Interaction.TwoParty.Lens.run (protocol K 1 0)
         (Prover.simulate liftEvents (finishProver hidden tag))
-        (sampler oracleSig (protocol K 1 0) draw) =
+        (sampler oracleRoles (protocol K 1 0) draw) =
       (do let fin ← eventE 3; pure ⟨⟨⟩, hidden + tag + fin, ⟨⟩⟩) := by
-  refine (run_done (l := oracleSig) (OutP := fun _ => ℕ) (OutC := fun _ => PUnit)
+  refine (run_done (l := oracleRoles) (OutP := fun _ => ℕ) (OutC := fun _ => PUnit)
     (simulateQ liftEvents ((fun fin => hidden + tag + fin) <$> event 3)) (pure ⟨⟩)).trans ?_
   simp
   rfl
@@ -209,14 +209,14 @@ the second challenge and runs event `3`, in this order. -/
 theorem run_wholeProver (hidden : ℕ) (bump : K) :
     Interaction.TwoParty.Lens.run (protocol K 1 2)
         (Prover.simulate liftEvents (wholeProver hidden bump))
-        (sampler oracleSig (protocol K 1 2) drawE) = (do
+        (sampler oracleRoles (protocol K 1 2) drawE) = (do
       let r : K ← drawE (headNode 1)
       let tag ← eventE 2
       let s : K ← tailDraw drawE (headNode 0)
       let fin ← eventE 3
       pure (⟨consTranscript (affine 2 1) r
         (consTranscript (affine 1 (3 * r + 1 + bump)) s ⟨⟩), hidden + tag + fin, ⟨⟩⟩ :
-          (_ : Transcript oracleSig (protocol K 1 2)) × ℕ × PUnit)) := by
+          (_ : Transcript oracleRoles (protocol K 1 2)) × ℕ × PUnit)) := by
   rw [wholeProver, simulate_consProver, run_consProver]
   refine bind_congr fun r => ?_
   rw [Prover.simulate_joinSlot, run_joinSlot]
@@ -260,7 +260,7 @@ theorem checkVerdict_first (target : K) (msg : K⦃≤ 1⦄[X]) (chal : K) :
     rfl
 
 /-- The transcript of the whole prover at the challenges `r` and `s`. -/
-abbrev wholeTranscript (bump r s : K) : Transcript oracleSig (protocol K 1 2) :=
+abbrev wholeTranscript (bump r s : K) : Transcript oracleRoles (protocol K 1 2) :=
   consTranscript (affine 2 1) r (consTranscript (affine 1 (3 * r + 1 + bump)) s ⟨⟩)
 
 /-- The composite verdict on the whole prover's transcript: the first check, then the Sumcheck
@@ -275,7 +275,7 @@ def routedVerdict (target bump : K) (x : ∀ i, Spec.OracleStatement K 2 1 i) (r
 
 /-- The composite's output oracle is the exported polynomial at the first challenge. -/
 theorem compatible_output (target r : K) (msg : K⦃≤ 1⦄[X])
-    (tail : Transcript oracleSig (protocol K 1 1)) (x : ∀ i, Spec.OracleStatement K 2 1 i) :
+    (tail : Transcript oracleRoles (protocol K 1 1)) (x : ∀ i, Spec.OracleStatement K 2 1 i) :
     (compatible.outputMap target _
         (toView ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩)).f
       ((x, (oracleMessages ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩))) =
@@ -297,7 +297,7 @@ theorem run_routed (target : K) (hidden : ℕ) (bump : K) (x : ∀ i, Spec.Oracl
       let s : K ← tailDraw drawE (headNode 0)
       let fin ← eventE 3
       pure (⟨wholeTranscript bump r s, hidden + tag + fin, routedVerdict target bump x r s⟩ :
-        Outcome oracleSig (protocol K 1 2) (fun _ => ℕ)
+        Outcome oracleRoles (protocol K 1 2) (fun _ => ℕ)
           (fun _ => Spec.StatementRound K 1 (Fin.last 1) ×
             ∀ i, Spec.OracleStatement K 1 1 i))) := by
   refine (run_append_checkVerifier (s := protocol K 1 1) _ _ _ _ _ _ _ _ _).trans ?_
@@ -424,8 +424,8 @@ theorem claimSummary_accepted (r s : K) :
   simp [claimSummary, eval_exportPoly, eval_input, eval_affine]
 
 /-- Both challenge nodes range over the coefficient semiring. -/
-theorem range_eq (c : ChallengeNode oracleSig (protocol K 1 2)) :
-    challengeSpec oracleSig (protocol K 1 2) c = K := by
+theorem range_eq (c : ChallengeNode oracleRoles (protocol K 1 2)) :
+    challengeSpec oracleRoles (protocol K 1 2) c = K := by
   obtain ⟨n, h⟩ := c
   rcases n with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, n⟩⟩⟩⟩
   · cases h
@@ -435,7 +435,7 @@ theorem range_eq (c : ChallengeNode oracleSig (protocol K 1 2)) :
   · cases n
 
 /-- The first and second challenge nodes are numbered in protocol order. -/
-def roundOf : ChallengeNode oracleSig (protocol K 1 2) → ℕ
+def roundOf : ChallengeNode oracleRoles (protocol K 1 2) → ℕ
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => 1
   | _ => 2
 

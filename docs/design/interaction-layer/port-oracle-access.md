@@ -299,13 +299,13 @@ The true future is a constant-continuation `.challenge Bool`, while the false fu
 `.message (Fin 2)`. Each cursor crosses its branch's oracle marker. The test checks each future's
 position and actor separately, and the [future positions are distinct][d-distinct]. The sender is
 the actor at both oracle nodes. The root remains a prover-authored message: only public messages
-select branches in [oracleSig][oracle-signature]. A choice by the receiver that changes the
+select branches in [oracleRoles][oracle-signature]. A choice by the receiver that changes the
 next oracle type is therefore not represented by this fixture. Row 4 records that change of
 authoring model instead of calling the sender test a port of the receiver test.
 
 Rows 1, 8–9 and 13 used separate role and oracle decorations and restricted those stored objects.
 They also converted to a second runtime tree with a second role assignment. Oracle positions now carry
-their interfaces, the signature fixes the actor, and the runtime follows that signature on the same
+their interfaces, the role assignment fixes the actor, and the runtime follows that role assignment on the same
 tree. The identities for restricting interfaces and converting runtime roles have no such objects
 in Core to apply to. The linked cursor types also select the complete corresponding oracle
 subtree, including its future, but they are not equations between removed decorations.
@@ -340,7 +340,7 @@ universe parameters, and these tests check the same constructions in `Type`.
 | [9][fm9] | Complete runtime message | ported: [full transcript][m-runtime]. |
 
 The branch selector is re-authored as a prover message, and row 9 no longer converts to a second
-generic runtime tree. `PathAlong oracleSig` is already the full transcript. The new test checks the
+generic runtime tree. `PathAlong oracleRoles` is already the full transcript. The new test checks the
 complete transcript, including the public branch and oracle message. The separate
 [oracle message lookup][m-payload] and [view-erasure test][m-view] also keep the observable boundary. The
 position canary alone does not establish independent oracle-query universes, and DecorationExample
@@ -356,7 +356,7 @@ inclusion, together with query routing. The [parent port table][parent-port-tabl
 above identify their exact assertion targets. P1 excludes intermediate verifier effects, not the
 produced prover moves.
 
-Since step 5 of the D2 migration, `OraclePos`, `OraclePoly`, `oracleSig`, `viewSig` and
+Since step 5 of the D2 migration, `OraclePos`, `OraclePoly`, `oracleRoles`, `viewRoles` and
 `OracleProtocol` have no universe parameters: oracle payloads and their queries lie in `Type`. The
 oracle message bundle `oracleMessageBundle` and `pathBundle` take an `OracleProtocol`, and
 `OracleBundle` keeps its queries, responses and data in `Type`. The earlier node-universe and

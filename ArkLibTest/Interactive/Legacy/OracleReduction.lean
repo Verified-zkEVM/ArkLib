@@ -61,7 +61,7 @@ def sumVerifier : _root_.OracleVerifier []ₒ Unit InStmt Unit OutSum msgChal wh
     simulateOutputQuery_eq _ _ _ _ := rfl }
 
 /-- A run: message `4`, challenge `9`. -/
-def msgChalRun : Transcript oracleSig (oracleProtocol msgChal) := ⟨(4 : Nat), ⟨(9 : Nat), ⟨⟩⟩⟩
+def msgChalRun : Transcript oracleRoles (oracleProtocol msgChal) := ⟨(4 : Nat), ⟨(9 : Nat), ⟨⟩⟩⟩
 
 /-- The shape path of the run. -/
 abbrev msgChalPath : Path (oracleProtocol msgChal) :=

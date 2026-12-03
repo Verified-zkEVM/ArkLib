@@ -44,8 +44,8 @@ theorem lowerSRProver_raiseSRProver (P : IP.SRProver S pSpec (Salt := Salt)) :
   rw [same, LawfulFunctor.id_map]
 
 private theorem srExtraction_verdict_marginal {s : Protocol}
-    [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-    [∀ q, SampleableType (challengeSpec plainSig s q)]
+    [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+    [∀ q, SampleableType (challengeSpec plainRoles s q)]
     (V : Interactive.Verifier []ₒ s S (fun _ => Bool))
     (E : SRExtractor []ₒ S s (fun _ => W) (fun _ _ => Unit))
     (adv : SRProver []ₒ S s (fun _ _ => Unit)) :
@@ -63,8 +63,8 @@ section Uniform
 local notation "LegacyTableSpec" => srVerifierMessageOracle (S × Salt) pSpec
 
 variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
-  [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
-  [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
+  [DecidableEq S] [DecidableEq (ChallengeNode plainRoles (saltedProtocol Salt pSpec))]
+  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol Salt pSpec) q)]
 
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "legacyCounts" => _root_.Verifier.StateRestoration.isSrChallengeMove
@@ -113,8 +113,8 @@ private noncomputable def srChooseExtractor (relation : Set (S × W)) :
   fun x _ _ _ => OptionT.mk (pure (relation.chooseWitness x))
 
 omit [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
-  [DecidableEq S] [DecidableEq (ChallengeNode plainSig Tree)]
-  [∀ q, SampleableType (challengeSpec plainSig Tree q)] in
+  [DecidableEq S] [DecidableEq (ChallengeNode plainRoles Tree)]
+  [∀ q, SampleableType (challengeSpec plainRoles Tree q)] in
 private theorem srChooseExtractor_failure
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (V : IP.Verifier S pSpec) (relation : Set (S × W))

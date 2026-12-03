@@ -27,7 +27,7 @@ a value that the verifier never reads. The verifier may only query it through th
 Only a public message may decide the rest of the protocol.
 
 The full transcript of a run records every move, including the oracle messages
-(`Transcript oracleSig`). The verifier's view (`View`) records a marker `()` in place of each
+(`Transcript oracleRoles`). The verifier's view (`View`) records a marker `()` in place of each
 oracle message. The `*_eq` theorems below unfold both case by case, and all of them are `rfl`.
 
 ## Main definitions
@@ -95,41 +95,41 @@ def challenge (C : Type) (rest : OracleProtocol) : OracleProtocol :=
 /-! ### Full transcripts -/
 
 /-- The transcript of `done` is empty. -/
-theorem transcript_done_eq : Transcript oracleSig done = Unit := rfl
+theorem transcript_done_eq : Transcript oracleRoles done = Unit := rfl
 
 /-- A transcript of `message X rest` is a message `x : X` followed by a transcript of `rest x`. -/
 theorem transcript_message_eq (X : Type) (rest : X → OracleProtocol) :
-    Transcript oracleSig (message X rest) = ((x : X) × Transcript oracleSig (rest x)) := rfl
+    Transcript oracleRoles (message X rest) = ((x : X) × Transcript oracleRoles (rest x)) := rfl
 
 /-- A transcript of `oracle X I rest` is the oracle message `x : X` followed by a transcript of
 `rest`. -/
 theorem transcript_oracle_eq (X : Type) (I : OracleInterface X) (rest : OracleProtocol) :
-    Transcript oracleSig (oracle X I rest) = ((_ : X) × Transcript oracleSig rest) := rfl
+    Transcript oracleRoles (oracle X I rest) = ((_ : X) × Transcript oracleRoles rest) := rfl
 
 /-- A transcript of `challenge C rest` is a challenge `c : C` followed by a transcript of
 `rest`. -/
 theorem transcript_challenge_eq (C : Type) (rest : OracleProtocol) :
-    Transcript oracleSig (challenge C rest) = ((_ : C) × Transcript oracleSig rest) := rfl
+    Transcript oracleRoles (challenge C rest) = ((_ : C) × Transcript oracleRoles rest) := rfl
 
 /-! ### The verifier's view
 
-`View s p` below is the set of view transcripts (`Transcript viewSig s`) that follow the shape
+`View s p` below is the set of view transcripts (`Transcript viewRoles s`) that follow the shape
 path `p`. A view transcript is a full transcript with `()` in place of each oracle message. -/
 
 /-- The view of `done` is empty. -/
-theorem viewTranscript_done_eq : Transcript viewSig done = Unit := rfl
+theorem viewTranscript_done_eq : Transcript viewRoles done = Unit := rfl
 
 /-- The view of `message X rest` records the message `x : X`, then the view of `rest x`. -/
 theorem viewTranscript_message_eq (X : Type) (rest : X → OracleProtocol) :
-    Transcript viewSig (message X rest) = ((x : X) × Transcript viewSig (rest x)) := rfl
+    Transcript viewRoles (message X rest) = ((x : X) × Transcript viewRoles (rest x)) := rfl
 
 /-- The view of `oracle X I rest` records only the marker `()`, then the view of `rest`. -/
 theorem viewTranscript_oracle_eq (X : Type) (I : OracleInterface X) (rest : OracleProtocol) :
-    Transcript viewSig (oracle X I rest) = ((_ : Unit) × Transcript viewSig rest) := rfl
+    Transcript viewRoles (oracle X I rest) = ((_ : Unit) × Transcript viewRoles rest) := rfl
 
 /-- The view of `challenge C rest` records the challenge `c : C`, then the view of `rest`. -/
 theorem viewTranscript_challenge_eq (C : Type) (rest : OracleProtocol) :
-    Transcript viewSig (challenge C rest) = ((_ : C) × Transcript viewSig rest) := rfl
+    Transcript viewRoles (challenge C rest) = ((_ : C) × Transcript viewRoles rest) := rfl
 
 end OracleProtocol
 
@@ -144,7 +144,7 @@ namespace Readable
 
 /-- The full transcript of a run of an oracle protocol, by recursion on the protocol.
 `OracleTranscript.equiv` identifies it with the library's full transcript
-`Interactive.Transcript oracleSig`.
+`Interactive.Transcript oracleRoles`.
 
 * At `done` the transcript is empty.
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
@@ -161,7 +161,7 @@ def OracleTranscript : OracleProtocol → Type
 
 /-- The verifier's view of a run of an oracle protocol, by recursion on the protocol. It is the
 full transcript without the oracle messages, which the verifier can only query.
-`ViewTranscript.equiv` identifies it with the library's view `Interactive.Transcript viewSig`,
+`ViewTranscript.equiv` identifies it with the library's view `Interactive.Transcript viewRoles`,
 which records the marker `()` at each oracle message.
 
 * At `done` the view is empty.
@@ -177,14 +177,14 @@ def ViewTranscript : OracleProtocol → Type
 namespace OracleTranscript
 
 /-- The library form of a readable full transcript. -/
-def toTranscript : {s : OracleProtocol} → OracleTranscript s → Interactive.Transcript oracleSig s
+def toTranscript : {s : OracleProtocol} → OracleTranscript s → Interactive.Transcript oracleRoles s
   | OracleProtocol.done, _ => ⟨⟩
   | OracleProtocol.message _ _, ⟨x, tr⟩ => ⟨x, toTranscript tr⟩
   | .liftBind (.oracle _ _) _, ⟨x, tr⟩ => ⟨x, toTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, toTranscript tr⟩
 
 /-- The readable form of a library full transcript. -/
-def ofTranscript : {s : OracleProtocol} → Interactive.Transcript oracleSig s → OracleTranscript s
+def ofTranscript : {s : OracleProtocol} → Interactive.Transcript oracleRoles s → OracleTranscript s
   | OracleProtocol.done, _ => ⟨⟩
   | OracleProtocol.message _ _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
   | .liftBind (.oracle _ _) _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
@@ -204,14 +204,14 @@ theorem ofTranscript_toTranscript : {s : OracleProtocol} → (tr : OracleTranscr
 transcript. -/
 @[simp]
 theorem toTranscript_ofTranscript : {s : OracleProtocol} →
-    (tr : Interactive.Transcript oracleSig s) → toTranscript (ofTranscript tr) = tr
+    (tr : Interactive.Transcript oracleRoles s) → toTranscript (ofTranscript tr) = tr
   | OracleProtocol.done, ⟨⟩ => rfl
   | OracleProtocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (toTranscript_ofTranscript tr)
   | .liftBind (.oracle _ _) _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (toTranscript_ofTranscript tr)
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (toTranscript_ofTranscript tr)
 
 /-- The readable full transcripts are the library's full transcripts. -/
-def equiv {s : OracleProtocol} : OracleTranscript s ≃ Interactive.Transcript oracleSig s where
+def equiv {s : OracleProtocol} : OracleTranscript s ≃ Interactive.Transcript oracleRoles s where
   toFun := toTranscript
   invFun := ofTranscript
   left_inv := ofTranscript_toTranscript
@@ -226,14 +226,14 @@ end OracleTranscript
 namespace ViewTranscript
 
 /-- The library form of a readable view, with the marker `()` at each oracle message. -/
-def toTranscript : {s : OracleProtocol} → ViewTranscript s → Interactive.Transcript viewSig s
+def toTranscript : {s : OracleProtocol} → ViewTranscript s → Interactive.Transcript viewRoles s
   | OracleProtocol.done, _ => ⟨⟩
   | OracleProtocol.message _ _, ⟨x, tr⟩ => ⟨x, toTranscript tr⟩
   | .liftBind (.oracle _ _) rest, tr => ⟨(), toTranscript (s := rest ()) tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, toTranscript tr⟩
 
 /-- The readable form of a library view, without the oracle markers. -/
-def ofTranscript : {s : OracleProtocol} → Interactive.Transcript viewSig s → ViewTranscript s
+def ofTranscript : {s : OracleProtocol} → Interactive.Transcript viewRoles s → ViewTranscript s
   | OracleProtocol.done, _ => ⟨⟩
   | OracleProtocol.message _ _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
   | .liftBind (.oracle _ _) rest, ⟨_, tr⟩ => ofTranscript (s := rest ()) tr
@@ -251,14 +251,14 @@ theorem ofTranscript_toTranscript : {s : OracleProtocol} → (tr : ViewTranscrip
 /-- Converting a library view to the readable form and back gives the same view. -/
 @[simp]
 theorem toTranscript_ofTranscript : {s : OracleProtocol} →
-    (tr : Interactive.Transcript viewSig s) → toTranscript (ofTranscript tr) = tr
+    (tr : Interactive.Transcript viewRoles s) → toTranscript (ofTranscript tr) = tr
   | OracleProtocol.done, ⟨⟩ => rfl
   | OracleProtocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (toTranscript_ofTranscript tr)
   | .liftBind (.oracle _ _) _, ⟨_, tr⟩ => congrArg (Sigma.mk ()) (toTranscript_ofTranscript tr)
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (toTranscript_ofTranscript tr)
 
 /-- The readable views are the library's views. -/
-def equiv {s : OracleProtocol} : ViewTranscript s ≃ Interactive.Transcript viewSig s where
+def equiv {s : OracleProtocol} : ViewTranscript s ≃ Interactive.Transcript viewRoles s where
   toFun := toTranscript
   invFun := ofTranscript
   left_inv := ofTranscript_toTranscript
@@ -270,7 +270,7 @@ def path {s : OracleProtocol} (tr : ViewTranscript s) : Path s := (toTranscript 
 
 /-- Converting a library view to the readable form keeps its shape path. -/
 @[simp]
-theorem path_ofTranscript {s : OracleProtocol} (tr : Interactive.Transcript viewSig s) :
+theorem path_ofTranscript {s : OracleProtocol} (tr : Interactive.Transcript viewRoles s) :
     (ofTranscript tr).path = tr.path :=
   congrArg Interactive.Transcript.path (toTranscript_ofTranscript tr)
 
@@ -279,23 +279,24 @@ end ViewTranscript
 end Readable
 
 /-- The oracle verifier's views of a run along the shape path `p`: the view transcripts
-(`Transcript viewSig s`) whose shape path is `p`. A view transcript is a full transcript with the
+(`Transcript viewRoles s`) whose shape path is `p`. A view transcript is a full transcript with the
 marker `()` in place of each oracle message. -/
 @[reducible]
 def View (s : OracleProtocol) (p : Path s) : Type :=
-  TranscriptAt viewSig s p
+  TranscriptAt viewRoles s p
 
 /-- The verifier's view of the full transcript `tr`: `tr` with each oracle message replaced by the
 marker `()`. Its shape path is the shape path of `tr` (`Transcript.path_mapMoves`). -/
-def toView (s : OracleProtocol) (tr : Transcript oracleSig s) :
+def toView (s : OracleProtocol) (tr : Transcript oracleRoles s) :
     View s tr.path :=
   ⟨Transcript.mapMoves eraseOracle tr, Transcript.path_mapMoves eraseOracle tr⟩
 
 /-- The value of an oracle message does not change the shape path: two transcripts that differ
 only in the oracle message at the first node have the same path. -/
 theorem oracle_payload_shape (X : Type) (I : OracleInterface X)
-    (s : OracleProtocol) (x y : X) (tr : Transcript oracleSig s) :
-    Transcript.path (l := oracleSig) (s := (.liftBind (.oracle X I) (fun _ => s))) ⟨x, tr⟩ =
-      Transcript.path (l := oracleSig) (s := (.liftBind (.oracle X I) (fun _ => s))) ⟨y, tr⟩ := rfl
+    (s : OracleProtocol) (x y : X) (tr : Transcript oracleRoles s) :
+    Transcript.path (l := oracleRoles) (s := (.liftBind (.oracle X I) (fun _ => s))) ⟨x, tr⟩ =
+      Transcript.path (l := oracleRoles) (s := (.liftBind (.oracle X I) (fun _ => s))) ⟨y,
+        tr⟩ := rfl
 
 end Interactive

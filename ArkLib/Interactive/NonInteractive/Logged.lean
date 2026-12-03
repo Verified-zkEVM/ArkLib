@@ -20,24 +20,24 @@ namespace Interactive
 open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 
 variable {ι S P α : Type} {world : OracleSpec ι} {T : P → Type}
-  {Out Wout : Transcript plainSig (Protocol.narg P) → Type} {Win : S → Type}
+  {Out Wout : Transcript plainRoles (Protocol.narg P) → Type} {Win : S → Type}
 
-private def send (p : Prover plainSig (unifSpec + world) (Protocol.narg P) Out) :
+private def send (p : Prover plainRoles (unifSpec + world) (Protocol.narg P) Out) :
     OracleComp (unifSpec + world) ((path : P) × Out ⟨path, ()⟩) := do
   let ⟨proof, finish⟩ ← p
   return ⟨proof, ← finish⟩
 
-private theorem nargRun (p : Prover plainSig (unifSpec + world) (Protocol.narg P) Out) :
+private theorem nargRun (p : Prover plainRoles (unifSpec + world) (Protocol.narg P) Out) :
     run (Protocol.narg P) (p.simulate QueryImpl.proverWithCoins)
-        (sampler plainSig _ QueryImpl.challengeWithCoins) =
+        (sampler plainRoles _ QueryImpl.challengeWithCoins) =
       simulateQ QueryImpl.proverWithCoins
         ((fun z => (⟨⟨z.1, ()⟩, z.2, ()⟩ :
-          (tr : Transcript plainSig (Protocol.narg P)) × Out tr × Unit)) <$> send p) := by
+          (tr : Transcript plainRoles (Protocol.narg P)) × Out tr × Unit)) <$> send p) := by
   conv_lhs => rw [← _root_.bind_pure (run _ _ _)]
   simp only [Protocol.narg, Protocol.message]
-  erw [run_sampler_sender (l := plainSig) (a := PlainPos.message P)
+  erw [run_sampler_sender (l := plainRoles) (a := PlainPos.message P)
     (next := fun _ => Protocol.done) (Out := Out) rfl]
-  let spec := unifSpec + (world + challengeSpec plainSig (Protocol.narg P))
+  let spec := unifSpec + (world + challengeSpec plainRoles (Protocol.narg P))
   change (((fun v => (⟨v.1, simulateQ QueryImpl.proverWithCoins v.2⟩ :
     (proof : P) × OracleComp spec (Out ⟨proof, ()⟩))) <$>
     simulateQ QueryImpl.proverWithCoins p) >>= _) = _
@@ -71,7 +71,7 @@ private theorem logged_decision {κ : Type} {chal : OracleSpec κ} (p : OracleCo
 namespace NARG
 
 local notation "protocol" => Protocol.narg P
-local notation "Obs" => Outcome plainSig protocol Out (fun p => T (Protocol.narg.pathEquiv p))
+local notation "Obs" => Outcome plainRoles protocol Out (fun p => T (Protocol.narg.pathEquiv p))
 
 /-- Run and log the flattened prover and the verifier's decision. If the verifier accepts and
 the output reader returns a witness, pass that witness and the public query logs to the extractor.
@@ -83,7 +83,7 @@ def extractionProgram (V : NARG.Verifier world S P T)
     (adv : AdaptiveProver world S protocol Out) :
     OracleComp (unifSpec + world) ((stmt : S) × Obs × Option (Win stmt)) := do
   let (z, log) ← adv.nargProgram.withQueryLog
-  let tr : Transcript plainSig protocol := ⟨z.2.1, ()⟩
+  let tr : Transcript plainRoles protocol := ⟨z.2.1, ()⟩
   let (verdict, decision) ← liftComp (V.decide z.1 tr.path (toPlainView _ tr)).run.withQueryLog
     (unifSpec + world)
   let obs : Obs := ⟨tr, z.2.2, verdict⟩
@@ -148,7 +148,7 @@ theorem adaptiveExtractionGame_eq (V : NARG.Verifier world S P T)
 theorem adaptiveRun_eq (V : NARG.Verifier world S P T) (adv : AdaptiveProver world S protocol Out) :
     V.adaptiveRun adv = simulateQ QueryImpl.proverWithCoins (do
       let (stmt, ⟨p, out⟩) ← adv.nargProgram
-      let tr : Transcript plainSig protocol := ⟨p, ()⟩
+      let tr : Transcript plainRoles protocol := ⟨p, ()⟩
       let v ← liftComp (V.decide stmt tr.path (toPlainView _ tr)).run (unifSpec + world)
       pure (stmt, (⟨tr, out, v⟩ : Obs))) := by
   unfold Interactive.Verifier.adaptiveRun AdaptiveProver.nargProgram

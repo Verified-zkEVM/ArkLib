@@ -45,10 +45,10 @@ private def failExtract : SRExtractor emptySpec Unit s (fun _ => Unit) (fun _ _ 
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
-private instance (q : ChallengeNode plainSig s) : SampleableType (challengeSpec plainSig s q) :=
+private instance (q : ChallengeNode plainRoles s) : SampleableType (challengeSpec plainRoles s q) :=
   nomatch q.val
 
-private instance : DecidableEq (ChallengeNode plainSig s) := fun q => nomatch q.val
+private instance : DecidableEq (ChallengeNode plainRoles s) := fun q => nomatch q.val
 
 private abbrev input : PromiseRelation Unit := .ofRel fun _ (_ : Unit) => False
 
@@ -93,17 +93,17 @@ private abbrev Payload (_ : Unit) (_ : Path protocol) := Unit
 private def choose (b : Bool) : SRProver emptySpec Unit protocol Payload :=
   pure ⟨(), ⟨b, ()⟩, ()⟩
 
-private instance : IsEmpty (ChallengeNode plainSig protocol) := by
+private instance : IsEmpty (ChallengeNode plainRoles protocol) := by
   constructor
   rintro ⟨node, h⟩
   rcases node with ⟨⟩ | ⟨_, rest⟩
   · contradiction
   · nomatch rest
 
-private instance : DecidableEq (ChallengeNode plainSig protocol) := fun q => isEmptyElim q
+private instance : DecidableEq (ChallengeNode plainRoles protocol) := fun q => isEmptyElim q
 
-private instance (q : ChallengeNode plainSig protocol) :
-    SampleableType (challengeSpec plainSig protocol q) := isEmptyElim q
+private instance (q : ChallengeNode plainRoles protocol) :
+    SampleableType (challengeSpec plainRoles protocol q) := isEmptyElim q
 
 private abbrev counts (_ : (unifSpec + (emptySpec + keyedChallengeSpec Unit protocol)).Domain) :=
   True
@@ -152,15 +152,15 @@ namespace Coin
 
 private abbrev protocol : Protocol := .challenge Bool .done
 
-private instance : DecidableEq (ChallengeNode plainSig protocol) := by
+private instance : DecidableEq (ChallengeNode plainRoles protocol) := by
   rintro ⟨(_ | ⟨_, tail⟩), _⟩ ⟨(_ | ⟨_, other⟩), _⟩
   · exact isTrue rfl
   · exact other.elim
   · exact tail.elim
   · exact tail.elim
 
-private instance (q : ChallengeNode plainSig protocol) :
-    SampleableType (challengeSpec plainSig protocol q) :=
+private instance (q : ChallengeNode plainRoles protocol) :
+    SampleableType (challengeSpec plainRoles protocol q) :=
   match q with
   | ⟨.inl _, _⟩ => inferInstanceAs (SampleableType Bool)
   | ⟨.inr ⟨_, tail⟩, _⟩ => tail.elim
@@ -277,26 +277,26 @@ example (ε : ℝ≥0∞) :
       have hq := ((isQueryBoundP_query_bind_iff counts q next 0).mp hbound).1
       exact hq.elim (fun h => (h trivial).elim) (fun h => (Nat.lt_irrefl 0 h).elim)
 
-private def challenge (tr : Transcript plainSig protocol) : Bool := tr.1
+private def challenge (tr : Transcript plainRoles protocol) : Bool := tr.1
 
 private def acceptTrue : Verifier emptySpec protocol Unit (fun _ => Unit) where
   decide _ _ view := OptionT.mk (pure (if challenge view.val = true then some () else none))
 
-private abbrev Witness (_ : Unit) (tr : Transcript plainSig protocol) :=
+private abbrev Witness (_ : Unit) (tr : Transcript plainRoles protocol) :=
   { _u : Unit // challenge tr = true }
 
-private def decodeRBR (stmt : Unit) (tr : Transcript plainSig protocol) (_ : Unit) :
+private def decodeRBR (stmt : Unit) (tr : Transcript plainRoles protocol) (_ : Unit) :
     Option (Witness stmt tr) :=
   if h : challenge tr = true then some ⟨(), h⟩ else none
 
 private abbrev unitRelation : PromiseRelation Unit := .ofRel fun _ (_ : Unit) => True
 
-private def relOut (stmt : Unit) (tr : Transcript plainSig protocol) (_ : Unit)
+private def relOut (stmt : Unit) (tr : Transcript plainRoles protocol) (_ : Unit)
     (_ : Witness stmt tr) : Prop := True
 
 private theorem rbr :
     acceptTrue.rbrKnowledgeSoundnessOfNodes world.impl unitRelation.admissible unitRelation.rel
-      relOut (challengeQueryImpl plainSig protocol) (fun _ => 0) := by
+      relOut (challengeQueryImpl plainRoles protocol) (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => True

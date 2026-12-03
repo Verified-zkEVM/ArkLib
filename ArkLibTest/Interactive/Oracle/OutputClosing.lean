@@ -41,12 +41,12 @@ def verifier (accept : Bool) : OracleVerifier ambient pairSend Unit (fun _ => Na
 /-- The prover makes the `setup` events and event 0, sends `(message, hidden)`, and keeps
 `hidden` as private output. -/
 def prover (setup : List Nat) (message hidden : Nat) :
-    Prover oracleSig ambient pairSend (fun _ => Nat) := do
+    Prover oracleRoles ambient pairSend (fun _ => Nat) := do
   for t in setup ++ [0] do liftM (ambient.query t)
   pure ⟨(message, hidden), pure hidden⟩
 
 /-- Log each ambient event without assuming effect commutativity; `pairSend` has no challenges. -/
-def logger : QueryImpl (ambient + challengeSpec oracleSig pairSend) (StateM (List Nat)) where
+def logger : QueryImpl (ambient + challengeSpec oracleRoles pairSend) (StateM (List Nat)) where
   toFun
   | .inl tag => modify (· ++ [tag])
   | .inr ⟨.inl _, h⟩ => nomatch h

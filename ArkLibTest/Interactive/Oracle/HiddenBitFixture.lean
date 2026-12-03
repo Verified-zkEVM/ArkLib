@@ -92,20 +92,20 @@ def bitVerifier := bitPrefix.append (fun _ => bitSuffix) bitCompatible
 
 /-- A prover that commits to `guess` without querying, keeping `secret` as private output. -/
 def guessProver (guess : Bool) (secret : Nat) :
-    Prover oracleSig bitAmbient bitCombined (fun _ => Nat) :=
+    Prover oracleRoles bitAmbient bitCombined (fun _ => Nat) :=
   Prover.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
     (fun _ memory => pure (pure ⟨guess, pure memory⟩))
 
 /-- A prover that reveals the hidden bit in the seam slot, between the challenge and its guess,
 and sends it. -/
-def informedProver (secret : Nat) : Prover oracleSig bitAmbient bitCombined (fun _ => Nat) :=
+def informedProver (secret : Nat) : Prover oracleRoles bitAmbient bitCombined (fun _ => Nat) :=
   Prover.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
     (fun _ memory => do
       let hidden : Bool ← liftM (bitAmbient.query true)
       pure (pure ⟨hidden, pure memory⟩))
 
 /-- The challenge is `()`. -/
-def bitChallenges : QueryImpl (challengeSpec oracleSig bitCombined) Id where
+def bitChallenges : QueryImpl (challengeSpec oracleRoles bitCombined) Id where
   toFun
   | ⟨.inl _, _⟩ => pure ()
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
@@ -114,7 +114,7 @@ def bitChallenges : QueryImpl (challengeSpec oracleSig bitCombined) Id where
 /-- Setup samples the hidden bit; each ambient request increments the count. Challenges leave
 the state alone. -/
 abbrev bitRuntime :
-    StatefulOracle coinSpec (bitAmbient + challengeSpec oracleSig bitCombined) where
+    StatefulOracle coinSpec (bitAmbient + challengeSpec oracleRoles bitCombined) where
   State := Bool × Nat
   init := do
     let hidden : Bool ← liftM (coinSpec.query ())
@@ -129,7 +129,7 @@ def bitCharge (history : QueryLog bitAmbient) : Nat :=
   (history.map fun entry => if entry.1 then 3 else 1).sum
 
 /-- The full query and challenge surface of the hidden-bit runtime. -/
-abbrev bitFull := bitAmbient + challengeSpec oracleSig bitCombined
+abbrev bitFull := bitAmbient + challengeSpec oracleRoles bitCombined
 
 /-- The challenge query in the surface trace. -/
 def challengeEntry : bitFull.Domain := .inr ⟨.inl ⟨⟩, rfl⟩

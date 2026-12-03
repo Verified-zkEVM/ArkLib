@@ -96,8 +96,8 @@ private theorem srLegacyKnowledge_lower
 section Uniform
 
 variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
-  [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
-  [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
+  [DecidableEq S] [DecidableEq (ChallengeNode plainRoles (saltedProtocol Salt pSpec))]
+  [∀ q, SampleableType (challengeSpec plainRoles (saltedProtocol Salt pSpec) q)]
 
 /-- With finitely many challenge keys, the empty-world salted experiment with lazy challenge
 sampling has the same law as the program run against a uniformly sampled legacy table. -/

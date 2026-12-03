@@ -146,7 +146,7 @@ variable {N : ℕ} (p : ProtocolSpec N) [O : ∀ i, OracleInterface (p.Message i
 
 /-- The move equivalence of an oracle round is the identity up to the type equality. -/
 theorem oracleMoveEquiv_heq (j : Fin N) :
-    ∀ (d : Direction) (h : p.dir j = d) (x : Move oracleSig (oraclePos p j d h)),
+    ∀ (d : Direction) (h : p.dir j = d) (x : Move oracleRoles (oraclePos p j d h)),
       HEq (oracleMoveEquiv p j d h x) x
   | .P_to_V, _, _ => HEq.rfl
   | .V_to_P, _, _ => HEq.rfl
@@ -162,23 +162,23 @@ part. -/
 theorem decodeFrom_append_natAdd : ∀ (k m : ℕ) (h : a + k + m = a + b) (h' : k + m = b)
     (pre : ProtocolSpec.Transcript ⟨a + k, by omega⟩ (A ++ₚ B))
       (pre' : ProtocolSpec.Transcript ⟨k, by omega⟩ B)
-    (q : Transcript oracleSig (chain (oracleRound (A ++ₚ B)) (a + k) m h))
-    (q' : Transcript oracleSig (chain (oracleRound B) k m h')) (_ : HEq q q')
+    (q : Transcript oracleRoles (chain (oracleRound (A ++ₚ B)) (a + k) m h))
+    (q' : Transcript oracleRoles (chain (oracleRound B) k m h')) (_ : HEq q q')
     (j : Fin b) (_ : k ≤ j.val),
-    HEq (decodeFrom oracleSig (oracleRound (A ++ₚ B))
+    HEq (decodeFrom oracleRoles (oracleRound (A ++ₚ B))
         (fun j => oracleMoveEquiv (A ++ₚ B) j _ rfl) (a + k) m h pre q (Fin.natAdd a j))
-      (decodeFrom oracleSig (oracleRound B) (fun j => oracleMoveEquiv B j _ rfl) k m h' pre' q' j)
+      (decodeFrom oracleRoles (oracleRound B) (fun j => oracleMoveEquiv B j _ rfl) k m h' pre' q' j)
   | k, 0, _, h', _, _, _, _, _, j, hj => absurd j.isLt (by omega)
   | k, m + 1, h, h', pre, pre', ⟨d, q⟩, ⟨d', q'⟩, hq, ⟨j, hjb⟩, hj => by
     obtain ⟨hd, hq⟩ := heq_of_sigma_heq
-      (congrArg (Move oracleSig) (oracleRound_append_natAdd A B ⟨k, by omega⟩))
-      (congrArg (Transcript oracleSig)
+      (congrArg (Move oracleRoles) (oracleRound_append_natAdd A B ⟨k, by omega⟩))
+      (congrArg (Transcript oracleRoles)
         (chain_natAdd _ _ (oracleRound_append_natAdd A B) (k + 1) m (by omega) (by omega))) hq
     rcases Nat.lt_or_eq_of_le hj with hlt | rfl
     · rw [decodeFrom_succ, decodeFrom_succ]
       exact decodeFrom_append_natAdd (k + 1) m (by omega) (by omega) _ _ q q' hq ⟨j, hjb⟩ hlt
-    · refine (heq_of_eq (decodeFrom_succ_self oracleSig _ _ (a + k) m h pre d q)).trans ?_
-      refine HEq.trans ?_ (heq_of_eq (decodeFrom_succ_self oracleSig _ _ k m h' pre' d' q').symm)
+    · refine (heq_of_eq (decodeFrom_succ_self oracleRoles _ _ (a + k) m h pre d q)).trans ?_
+      refine HEq.trans ?_ (heq_of_eq (decodeFrom_succ_self oracleRoles _ _ k m h' pre' d' q').symm)
       exact (oracleMoveEquiv_heq _ _ _ _ d).trans (hd.trans (oracleMoveEquiv_heq _ _ _ _ d').symm)
 
 end DecodeAppend
@@ -412,7 +412,7 @@ variable {N : ℕ} (p : ProtocolSpec N) [O : ∀ i, OracleInterface (p.Message i
 
 /-- The move type of an oracle round is the round's type. -/
 private theorem oracleMove_eq (j : Fin N) :
-    ∀ (d : Direction) (h : p.dir j = d), Move oracleSig (oraclePos p j d h) = p.«Type» j
+    ∀ (d : Direction) (h : p.dir j = d), Move oracleRoles (oraclePos p j d h) = p.«Type» j
   | .P_to_V, _ => rfl
   | .V_to_P, _ => rfl
 
@@ -425,8 +425,8 @@ theorem oracleMoveEquiv_symm_heq (j : Fin N) :
 
 /-- A challenge node of a chain of oracle rounds has the type of its legacy challenge round. -/
 theorem oracleChallengeSpec_eq : ∀ (k m : ℕ) (h : k + m = N)
-    (c : ChallengeNode oracleSig (chain (oracleRound p) k m h)),
-    challengeSpec oracleSig (chain (oracleRound p) k m h) c =
+    (c : ChallengeNode oracleRoles (chain (oracleRound p) k m h)),
+    challengeSpec oracleRoles (chain (oracleRound p) k m h) c =
       p.Challenge ((oracleLayout p).challengeRound k m h c)
   | _, 0, _, c => c.val.elim
   | k, _ + 1, _, ⟨.inl _, _⟩ => oracleMove_eq p ⟨k, by omega⟩ _ rfl
@@ -435,7 +435,7 @@ theorem oracleChallengeSpec_eq : ∀ (k m : ℕ) (h : k + m = N)
 /-- Reading a legacy challenge as a move of its challenge node is the identity up to the type
 equality. -/
 theorem oracleChallengeMove_symm_heq : ∀ (k m : ℕ) (h : k + m = N)
-    (c : ChallengeNode oracleSig (chain (oracleRound p) k m h))
+    (c : ChallengeNode oracleRoles (chain (oracleRound p) k m h))
     (y : p.Challenge ((oracleLayout p).challengeRound k m h c)),
     HEq (((oracleLayout p).challengeMove k m h c).symm y) y
   | _, 0, _, c, _ => c.val.elim
@@ -445,7 +445,7 @@ theorem oracleChallengeMove_symm_heq : ∀ (k m : ℕ) (h : k + m = N)
 /-- The reindexed challenge oracle answers a challenge node with the legacy challenge oracle at
 the node's round, up to the type equality. -/
 theorem oracleChallengeImpl_heq (chImpl : QueryImpl [p.Challenge]ₒ ProbComp)
-    (c : ChallengeNode oracleSig (oracleProtocol p)) :
+    (c : ChallengeNode oracleRoles (oracleProtocol p)) :
     HEq (oracleChallengeImpl (pSpec := p) chImpl c)
       (chImpl ⟨oracleChallengeRound 0 N (Nat.zero_add N) c, ()⟩) :=
   map_heq_self (oracleChallengeSpec_eq p 0 _ _ c).symm _ (oracleChallengeMove_symm_heq p 0 _ _ c) _

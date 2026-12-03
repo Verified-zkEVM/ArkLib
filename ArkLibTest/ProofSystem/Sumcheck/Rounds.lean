@@ -36,7 +36,8 @@ theorem relationLast_iff_eval (p : Spec.OracleStatement R n deg ()) (t : R) (ch 
 
 /-- Drawing two challenges queries the two challenge nodes in round order. -/
 theorem drawChallenges_two {m : Type → Type} [Monad m] [LawfulMonad m]
-    (draw : (c : ChallengeNode oracleSig (protocol R deg 2)) → m (challengeSpec oracleSig _ c)) :
+    (draw : (c : ChallengeNode oracleRoles (protocol R deg 2)) → m (challengeSpec oracleRoles _ c))
+      :
     drawChallenges 2 draw = (do
       let c₀ : R ← draw (headNode 1)
       let c₁ : R ← tailDraw draw (headNode 0)
@@ -50,7 +51,8 @@ theorem drawChallenges_two {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- Drawing three challenges queries the three challenge nodes in round order. -/
 theorem drawChallenges_three {m : Type → Type} [Monad m] [LawfulMonad m]
-    (draw : (c : ChallengeNode oracleSig (protocol R deg 3)) → m (challengeSpec oracleSig _ c)) :
+    (draw : (c : ChallengeNode oracleRoles (protocol R deg 3)) → m (challengeSpec oracleRoles _ c))
+      :
     drawChallenges 3 draw = (do
       let c₀ : R ← draw (headNode 2)
       let c₁ : R ← tailDraw draw (headNode 1)
@@ -78,11 +80,11 @@ theorem run_honest_eval (stmt : Spec.StatementRound R n 0) (p : Spec.OracleState
       (fun chals => (⟨honestTranscript D stmt (fun _ => p) chals,
         honestOutput D stmt (fun _ => p) chals,
         some (⟨MvPolynomial.eval chals p.val, chals⟩, fun _ => p)⟩ :
-          Outcome oracleSig (protocol R deg n) (fun _ => HonestOutput R deg n)
+          Outcome oracleRoles (protocol R deg n) (fun _ => HonestOutput R deg n)
             (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
               <$>
         drawChallenges n (fun c =>
-          liftM ((amb + challengeSpec oracleSig (protocol R deg n)).query (.inr c))) := by
+          liftM ((amb + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))) := by
   rw [run_verifier_honestProver]
   refine congrArg (· <$> _) (funext fun chals => ?_)
   obtain ⟨hv, -, hrel⟩ := legacyVerdict_honestTranscript D amb stmt _ h chals
@@ -186,12 +188,12 @@ theorem eval_p2 : MvPolynomial.eval ![3, 5] p2.val = 14 := by
 
 /-- The challenge requests of a run: one query to the challenge oracle per challenge node. -/
 abbrev drawOf (n : ℕ) :=
-  fun c : ChallengeNode oracleSig (protocol K 1 n) =>
-    (QueryImpl.id' (ambient + challengeSpec oracleSig (protocol K 1 n))).restrictRight c
+  fun c : ChallengeNode oracleRoles (protocol K 1 n) =>
+    (QueryImpl.id' (ambient + challengeSpec oracleRoles (protocol K 1 n))).restrictRight c
 
 /-- The outcome of a three-round run on the claim `t` about `p3`. -/
 abbrev RunOutcome (n : ℕ) :=
-  Outcome oracleSig (protocol K 1 n) (fun _ => HonestOutput K 1 n)
+  Outcome oracleRoles (protocol K 1 n) (fun _ => HonestOutput K 1 n)
     (fun _ => Spec.StatementRound K n (Fin.last n) × ∀ i, Spec.OracleStatement K n 1 i)
 
 /-! ## Three rounds -/
@@ -422,8 +424,8 @@ theorem run_two_bilinear :
   rfl
 
 /-- Every challenge of the two-round protocol ranges over `K`. -/
-theorem range_eq (c : ChallengeNode oracleSig (protocol K 1 2)) :
-    challengeSpec oracleSig (protocol K 1 2) c = K := by
+theorem range_eq (c : ChallengeNode oracleRoles (protocol K 1 2)) :
+    challengeSpec oracleRoles (protocol K 1 2) c = K := by
   obtain ⟨n, h⟩ := c
   rcases n with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, n⟩⟩⟩⟩
   · cases h
@@ -433,14 +435,14 @@ theorem range_eq (c : ChallengeNode oracleSig (protocol K 1 2)) :
   · cases n
 
 /-- The round of a challenge node: `1` for the first round's node, `2` for the second's. -/
-def roundOf : ChallengeNode oracleSig (protocol K 1 2) → ℕ
+def roundOf : ChallengeNode oracleRoles (protocol K 1 2) → ℕ
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => 1
   | _ => 2
 
 /-- A handler that records the round of each challenge node it is asked for and answers `3` in
 the first round and `5` in the second. The ambient oracle is never queried. -/
 def recordChallenges :
-    QueryImpl (ambient + challengeSpec oracleSig (protocol K 1 2)) (StateM (List ℕ)) where
+    QueryImpl (ambient + challengeSpec oracleRoles (protocol K 1 2)) (StateM (List ℕ)) where
   toFun
   | .inl _ => pure ()
   | .inr c => do

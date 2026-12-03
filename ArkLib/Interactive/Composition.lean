@@ -199,10 +199,10 @@ theorem TranscriptAt.split_append {P : PFunctor.{uA, u}} (l : PFunctor.Lens P ro
   rw [key, Transcript.split_append]
 
 /-- `TranscriptAt.split` for the views of oracle verifiers. -/
-abbrev View.split := TranscriptAt.split viewSig
+abbrev View.split := TranscriptAt.split viewRoles
 
 /-- `TranscriptAt.split` for the views of plain verifiers. -/
-abbrev PlainView.split := TranscriptAt.split plainSig
+abbrev PlainView.split := TranscriptAt.split plainRoles
 
 /-! ### Appending plain verifiers -/
 
@@ -250,8 +250,8 @@ theorem Verifier.append_decide_transcript {ι : Type}
     {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type}
     {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
     (V₁ : Verifier ambient s₁ S T) (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) (T p) (U p))
-    (stmt : S) (tr₁ : Transcript plainSig s₁)
-    (tr₂ : Transcript plainSig (s₂ tr₁.path)) :
+    (stmt : S) (tr₁ : Transcript plainRoles s₁)
+    (tr₂ : Transcript plainRoles (s₂ tr₁.path)) :
     (V₁.append V₂).decide stmt
         (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂))
         (toPlainView _ (Transcript.append s₁ s₂ tr₁ tr₂)) ≍ (do
@@ -259,12 +259,12 @@ theorem Verifier.append_decide_transcript {ι : Type}
       (V₂ tr₁.path).decide mid tr₂.path
         (toPlainView _ tr₂)) := by
   let fold := fun z : (ps : (p₁ : Path s₁) × Path (s₂ p₁)) ×
-      TranscriptAt plainSig s₁ ps.1 × TranscriptAt plainSig (s₂ ps.1) ps.2 =>
+      TranscriptAt plainRoles s₁ ps.1 × TranscriptAt plainRoles (s₂ ps.1) ps.2 =>
     (⟨z.1, (do
     let mid ← V₁.decide stmt z.1.1 z.2.1
     (V₂ z.1.1).decide mid z.1.2 z.2.2)⟩ :
       (ps : (p₁ : Path s₁) × Path (s₂ p₁)) × OptionT (OracleComp ambient) (U ps.1 ps.2))
-  have h := TranscriptAt.split_pair plainSig s₁ s₂ _
+  have h := TranscriptAt.split_pair plainRoles s₁ s₂ _
     (toPlainView _ (Transcript.append s₁ s₂ tr₁ tr₂))
   dsimp only [toPlainView] at h
   rw [Transcript.split_append] at h
@@ -457,11 +457,11 @@ theorem combineDraw_prefixDraw_suffixDraw {P : PFunctor.{uA, 0}}
 challenge draws. -/
 theorem appendSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
     (s₁ : Protocol) (s₂ : Path s₁ → Protocol)
-    (draw₁ : (c : ChallengeNode plainSig s₁) → m (challengeSpec plainSig s₁ c))
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode plainSig (s₂ p)) →
-      m (challengeSpec plainSig (s₂ p) c)) :
-    appendSampler s₁ s₂ draw₁ draw₂ = sampler plainSig (s₁.append s₂)
-      (combineDraw plainSig s₁ s₂ draw₁ draw₂) := by
+    (draw₁ : (c : ChallengeNode plainRoles s₁) → m (challengeSpec plainRoles s₁ c))
+    (draw₂ : (p : Path s₁) → (c : ChallengeNode plainRoles (s₂ p)) →
+      m (challengeSpec plainRoles (s₂ p) c)) :
+    appendSampler s₁ s₂ draw₁ draw₂ = sampler plainRoles (s₁.append s₂)
+      (combineDraw plainRoles s₁ s₂ draw₁ draw₂) := by
   induction s₁ using FreeM.rec with
   | pure a => rfl
   | liftBind a next ih =>
@@ -469,7 +469,7 @@ theorem appendSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
       simp only [appendSampler, Counterpart.appendFlat, sampler, samplerEnd,
         samplerNode, rootDraw,
         FreeM.append_liftBind, PureEnd.graft, PureEnd.toStrategy, PureEnd.mapOutput,
-        owner, plainSig, Choice, Move, Choice.map, combineDraw,
+        owner, plainRoles, Choice, Move, Choice.map, combineDraw,
         LawfulApplicative.map_pure]
     · congr 1
       funext x
@@ -488,11 +488,11 @@ theorem appendSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
 combined challenge draws. -/
 theorem appendOracleSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
     (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol)
-    (draw₁ : (c : ChallengeNode oracleSig s₁) → m (challengeSpec oracleSig s₁ c))
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode oracleSig (s₂ p)) →
-      m (challengeSpec oracleSig (s₂ p) c)) :
-    appendSampler s₁ s₂ draw₁ draw₂ = sampler oracleSig (s₁.append s₂)
-      (combineDraw oracleSig s₁ s₂ draw₁ draw₂) := by
+    (draw₁ : (c : ChallengeNode oracleRoles s₁) → m (challengeSpec oracleRoles s₁ c))
+    (draw₂ : (p : Path s₁) → (c : ChallengeNode oracleRoles (s₂ p)) →
+      m (challengeSpec oracleRoles (s₂ p) c)) :
+    appendSampler s₁ s₂ draw₁ draw₂ = sampler oracleRoles (s₁.append s₂)
+      (combineDraw oracleRoles s₁ s₂ draw₁ draw₂) := by
   induction s₁ using FreeM.rec with
   | pure a => rfl
   | liftBind a next ih =>
@@ -500,7 +500,7 @@ theorem appendOracleSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
       simp only [appendSampler, Counterpart.appendFlat, sampler, samplerEnd,
         samplerNode, rootDraw,
         FreeM.append_liftBind, PureEnd.graft, PureEnd.toStrategy, PureEnd.mapOutput,
-        owner, oracleSig, Choice, Move, Choice.map, combineDraw,
+        owner, oracleRoles, Choice, Move, Choice.map, combineDraw,
         LawfulApplicative.map_pure]
     · congr 1
       funext x
@@ -524,20 +524,20 @@ theorem appendOracleSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
 restrictions. -/
 theorem sampler_append_eq {m : Type → Type} [Monad m] [LawfulMonad m]
     (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol)
-    (draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
-      m (challengeSpec oracleSig (s₁.append s₂) c)) :
-    sampler oracleSig (s₁.append s₂) draw = appendSampler s₁ s₂
-      (prefixDraw oracleSig s₁ s₂ draw) (suffixDraw oracleSig s₁ s₂ draw) := by
+    (draw : (c : ChallengeNode oracleRoles (s₁.append s₂)) →
+      m (challengeSpec oracleRoles (s₁.append s₂) c)) :
+    sampler oracleRoles (s₁.append s₂) draw = appendSampler s₁ s₂
+      (prefixDraw oracleRoles s₁ s₂ draw) (suffixDraw oracleRoles s₁ s₂ draw) := by
   rw [appendOracleSampler_eq, combineDraw_prefixDraw_suffixDraw]
 
 /-- The sampler of an appended plain protocol is `appendSampler` of its prefix and suffix
 restrictions. -/
 theorem plainSampler_append_eq {m : Type → Type} [Monad m] [LawfulMonad m]
     (s₁ : Protocol) (s₂ : Path s₁ → Protocol)
-    (draw : (c : ChallengeNode plainSig (s₁.append s₂)) →
-      m (challengeSpec plainSig (s₁.append s₂) c)) :
-    sampler plainSig (s₁.append s₂) draw = appendSampler s₁ s₂
-      (prefixDraw plainSig s₁ s₂ draw) (suffixDraw plainSig s₁ s₂ draw) := by
+    (draw : (c : ChallengeNode plainRoles (s₁.append s₂)) →
+      m (challengeSpec plainRoles (s₁.append s₂) c)) :
+    sampler plainRoles (s₁.append s₂) draw = appendSampler s₁ s₂
+      (prefixDraw plainRoles s₁ s₂ draw) (suffixDraw plainRoles s₁ s₂ draw) := by
   rw [appendSampler_eq, combineDraw_prefixDraw_suffixDraw]
 
 /-- Running `Prover.append p f` against `appendSampler` runs `p` against the prefix sampler, then

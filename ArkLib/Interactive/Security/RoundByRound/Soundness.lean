@@ -86,7 +86,7 @@ structure StateFunction (s : FreeM P Unit) (S : Type)
   leaf : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) history stmt,
     ¬ toFun sp history stmt → ¬ accepts stmt (PartialTranscriptAt.complete l sp history)
 
-/-- Round-by-round soundness for any signature lens `l`. Some state function `F` satisfies the
+/-- Round-by-round soundness for any role assignment `l`. Some state function `F` satisfies the
 challenge bound. Take an admissible false input, a receiver cursor `sp` and a history at it.
 Then the challenge drawn from `draw` turns a false `F` true with probability at most
 `ε (spineChallenge l sp h)`. -/
@@ -104,7 +104,7 @@ def rbrSoundness {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
         F.toFun (sp.comp (.down (l.toFunB a x) (.root _)))
           (PartialTranscriptAt.snoc l sp history x) stmt} ≤ ε (spineChallenge l sp h)
 
-/-- Round-by-round soundness of a plain verifier: `Interactive.rbrSoundness` for `plainSig`, with
+/-- Round-by-round soundness of a plain verifier: `Interactive.rbrSoundness` for `plainRoles`, with
 the admissibility and language of `input`.
 
 The leaf event is `V.validAcceptance`: from some ambient state, the verifier accepts the
@@ -114,9 +114,9 @@ abbrev Verifier.rbrSoundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {T : Path s → Type} (V : Verifier ambient s S T)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
-    (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
-    (ε : ChallengeNode plainSig s → ℝ≥0∞) : Prop :=
-  Interactive.rbrSoundness plainSig s (input.admissible) (input.language)
+    (draw : QueryImpl (challengeSpec plainRoles s) ProbComp)
+    (ε : ChallengeNode plainRoles s → ℝ≥0∞) : Prop :=
+  Interactive.rbrSoundness plainRoles s (input.admissible) (input.language)
     (fun stmt tr => V.validAcceptance impl stmt tr
       ((output tr.path).language)) draw ε
 
@@ -131,9 +131,9 @@ abbrev rbrSoundness (V : OracleVerifier ambient s S T inputs outputs)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
-    (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    (ε : ChallengeNode oracleSig s → ℝ≥0∞) : Prop :=
-  Interactive.rbrSoundness oracleSig s (input.admissible) (input.language)
+    (draw : QueryImpl (challengeSpec oracleRoles s) ProbComp)
+    (ε : ChallengeNode oracleRoles s → ℝ≥0∞) : Prop :=
+  Interactive.rbrSoundness oracleRoles s (input.admissible) (input.language)
     (fun stmt tr => V.validAcceptance impl stmt tr
       ((output tr.path).language)) draw ε
 

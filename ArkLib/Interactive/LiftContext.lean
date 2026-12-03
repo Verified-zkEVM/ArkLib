@@ -121,8 +121,8 @@ def Verifier.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : Proto
 def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : Protocol}
     {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
     {OuterStmtOut InnerStmtOut : Path s → Type}
-    {OuterOut InnerOut : Transcript plainSig s → Type}
-    (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
+    {OuterOut InnerOut : Transcript plainRoles s → Type}
+    (lens : ContextLens plainRoles s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterOut InnerOut)
     (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerOut) :
     Reduction ambient s OuterIn OuterWit OuterStmtOut OuterOut where
@@ -168,17 +168,17 @@ theorem run_mapOutput_focal {P : PFunctor.{uA, u}} {l : PFunctor.Lens P rolePoly
 
 /-- Running against a prover with a mapped output maps the prover output of the outcome. -/
 theorem Verifier.run_mapOutput {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {s : Protocol} {S : Type} {T : Path s → Type} {A B : Transcript plainSig s → Type}
+    {s : Protocol} {S : Type} {T : Path s → Type} {A B : Transcript plainRoles s → Type}
     (V : Verifier ambient s S T) (stmt : S) (f : ∀ tr, A tr → B tr)
-    (p : Prover plainSig ambient s A) :
+    (p : Prover plainRoles ambient s A) :
     V.run stmt (Strategy.mapOutput f p) =
       (fun obs => ⟨obs.1, f obs.1 obs.2.1, obs.2.2⟩) <$> V.run stmt p := by
   unfold Verifier.run
   rw [Prover.simulate_mapOutput]
   have h := run_mapOutput_mapOutput s f (fun _ x => x)
-    (p.simulate (QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainSig s))))
-    (sampler plainSig s (QueryImpl.ofLift (challengeSpec plainSig s)
-      (OracleComp (ambient + challengeSpec plainSig s))))
+    (p.simulate (QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainRoles s))))
+    (sampler plainRoles s (QueryImpl.ofLift (challengeSpec plainRoles s)
+      (OracleComp (ambient + challengeSpec plainRoles s))))
   rw [Strategy.mapOutput_id] at h
   rw [h]
   simp only [map_eq_bind_pure_comp, bind_assoc]
@@ -190,9 +190,10 @@ theorem Verifier.run_mapOutput {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 with an accepted output lifted. -/
 theorem Verifier.liftContext_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     {s : Protocol} {OuterIn : Type} {InnerIn : Type}
-    {OuterOut InnerOut : Path s → Type} {Out : Transcript plainSig s → Type}
+    {OuterOut InnerOut : Path s → Type} {Out : Transcript plainRoles s → Type}
     (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
-    (V : Verifier ambient s InnerIn InnerOut) (stmt : OuterIn) (p : Prover plainSig ambient s Out) :
+    (V : Verifier ambient s InnerIn InnerOut) (stmt : OuterIn) (p : Prover plainRoles ambient s
+      Out) :
     (V.liftContext lens).run stmt p =
       (fun obs => ⟨obs.1, obs.2.1, obs.2.2.map (lens.lift stmt obs.1.path)⟩) <$>
         V.run (lens.proj stmt) p := by
@@ -214,9 +215,9 @@ def Verifier.Compatible {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : Protoc
 
 /-- Every accepted output of a run is compatible with its input statement. -/
 theorem Verifier.compatible_of_mem_support_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    (V : Verifier ambient s S T) (stmt : S) (p : Prover plainSig ambient s Out)
-    {obs : Outcome plainSig s Out T} (h : obs ∈ support (V.run stmt p)) {t : T obs.1.path}
+    {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
+    (V : Verifier ambient s S T) (stmt : S) (p : Prover plainRoles ambient s Out)
+    {obs : Outcome plainRoles s Out T} (h : obs ∈ support (V.run stmt p)) {t : T obs.1.path}
     (ht : obs.2.2 = some t) : V.Compatible stmt obs.1.path t := by
   have hv := V.verdict_mem_support_run stmt p h
   rw [ht] at hv
@@ -226,7 +227,7 @@ theorem Verifier.compatible_of_mem_support_run {ι : Type} {ambient : OracleSpec
 statement. -/
 theorem Verifier.compatible_of_mem_support_simulateQ {ι σ : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {T : Path s → Type} (V : Verifier ambient s S T)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : S) (tr : Transcript plainSig s)
+    (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : S) (tr : Transcript plainRoles s)
     {state final : σ} {t : T tr.path}
     (h : (some t, final) ∈ support
       ((simulateQ impl (V.decide stmt tr.path (toPlainView s tr)).run).run state)) :
@@ -448,7 +449,7 @@ accepts, at the projected statement, an output whose lift satisfies the event. -
 theorem Verifier.validAcceptance_liftContext
     (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient s InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (stmt : OuterIn) (tr : Transcript plainSig s) (event : OuterOut tr.path → Prop) :
+    (stmt : OuterIn) (tr : Transcript plainRoles s) (event : OuterOut tr.path → Prop) :
     (V.liftContext lens).validAcceptance impl stmt tr event ↔
       V.validAcceptance impl (lens.proj stmt) tr (fun t => event (lens.lift stmt tr.path t)) := by
   rw [Verifier.validAcceptance_iff_support, Verifier.validAcceptance_iff_support]
@@ -478,8 +479,8 @@ and the statement lens lifts each accepted output. -/
 theorem Reduction.liftContext_runOutcome {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     {s : Protocol} {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type}
     {InnerWit : InnerIn → Type} {OuterStmtOut InnerStmtOut : Path s → Type}
-    {OuterOut InnerOut : Transcript plainSig s → Type}
-    (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
+    {OuterOut InnerOut : Transcript plainRoles s → Type}
+    (lens : ContextLens plainRoles s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterOut InnerOut)
     (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerOut) (stmt : OuterIn)
     (wit : OuterWit stmt) :
@@ -506,7 +507,7 @@ theorem Verifier.Compatible.of_liftWorld_coins
 theorem Verifier.liftContext_soundness
     (lens : StatementLens s OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient s InnerIn InnerOut)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterOut}
     {outputI : PromiseRelation.Family (Path s) InnerOut}
@@ -535,19 +536,19 @@ theorem Verifier.liftContext_soundness
 /-- Completeness lifts along a complete context lens, at the same error. With `ε = 0` this is
 the transfer of perfect completeness. -/
 theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
-    {OuterStmtOut InnerStmtOut : Path s → Type} {OuterO InnerO : Transcript plainSig s → Type}
-    (lens : ContextLens plainSig s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
+    {OuterStmtOut InnerStmtOut : Path s → Type} {OuterO InnerO : Transcript plainRoles s → Type}
+    (lens : ContextLens plainRoles s OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterO InnerO)
     (R : Reduction ambient s InnerIn InnerWit InnerStmtOut InnerO)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterStmtOut}
     {outputI : PromiseRelation.Family (Path s) InnerStmtOut}
     {readStatementO : ∀ tr, OuterO tr → Option (OuterStmtOut tr.path)}
     {readStatementI : ∀ tr, InnerO tr → Option (InnerStmtOut tr.path)}
-    {readWitnessO : ∀ obs : Outcome plainSig s OuterO OuterStmtOut, ∀ t,
+    {readWitnessO : ∀ obs : Outcome plainRoles s OuterO OuterStmtOut, ∀ t,
       obs.2.2 = some t → Option ((outputO (Transcript.path obs.1)).Witness t)}
-    {readWitnessI : ∀ obs : Outcome plainSig s InnerO InnerStmtOut, ∀ t,
+    {readWitnessI : ∀ obs : Outcome plainRoles s InnerO InnerStmtOut, ∀ t,
       obs.2.2 = some t → Option ((outputI (Transcript.path obs.1)).Witness t)}
     {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
     {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
@@ -561,8 +562,8 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
       witnessI ε) :
     (R.liftContext lens).completeness oracle inputO outputO readStatementO
       readWitnessO witnessO ε := by
-  let : MeasurableSpace (Outcome plainSig s OuterO OuterStmtOut) := ⊤
-  let : MeasurableSpace (Outcome plainSig s InnerO InnerStmtOut) := ⊤
+  let : MeasurableSpace (Outcome plainRoles s OuterO OuterStmtOut) := ⊤
+  let : MeasurableSpace (Outcome plainRoles s InnerO InnerStmtOut) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
   have hI := h.2 _ w' hrel'
@@ -595,8 +596,8 @@ theorem Verifier.liftContext_rbrSoundness
     {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
     {outputO : PromiseRelation.Family (Path s) OuterOut}
     {outputI : PromiseRelation.Family (Path s) InnerOut}
-    {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
-    {ε : ChallengeNode plainSig s → ℝ≥0∞}
+    {draw : QueryImpl (challengeSpec plainRoles s) ProbComp}
+    {ε : ChallengeNode plainRoles s → ℝ≥0∞}
     (hlens : lens.IsSound inputO inputI outputO outputI V.Compatible)
     (h : V.rbrSoundness impl inputI outputI draw ε) :
     (V.liftContext lens).rbrSoundness impl inputO outputO draw ε := by
@@ -611,19 +612,19 @@ theorem Verifier.liftContext_rbrSoundness
 same draw and error. -/
 theorem Verifier.liftContext_rbrKnowledgeSoundness
     {OuterWitIn : OuterIn → Type} {InnerWitIn : InnerIn → Type}
-    {OuterWitOut : OuterIn → Transcript plainSig s → Type}
-    {InnerWitOut : InnerIn → Transcript plainSig s → Type}
-    (lens : ExtractorLens plainSig s OuterIn InnerIn OuterOut InnerOut OuterWitIn InnerWitIn
+    {OuterWitOut : OuterIn → Transcript plainRoles s → Type}
+    {InnerWitOut : InnerIn → Transcript plainRoles s → Type}
+    (lens : ExtractorLens plainRoles s OuterIn InnerIn OuterOut InnerOut OuterWitIn InnerWitIn
       OuterWitOut InnerWitOut)
     (V : Verifier ambient s InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
     {admissibleO : OuterIn → Prop} {admissibleI : InnerIn → Prop}
     {relInO : (stmt : OuterIn) → OuterWitIn stmt → Prop}
     {relInI : (stmt : InnerIn) → InnerWitIn stmt → Prop}
-    {relOutO : (stmt : OuterIn) → (tr : Transcript plainSig s) → OuterOut tr.path →
+    {relOutO : (stmt : OuterIn) → (tr : Transcript plainRoles s) → OuterOut tr.path →
       OuterWitOut stmt tr → Prop}
-    {relOutI : (stmt : InnerIn) → (tr : Transcript plainSig s) → InnerOut tr.path →
+    {relOutI : (stmt : InnerIn) → (tr : Transcript plainRoles s) → InnerOut tr.path →
       InnerWitOut stmt tr → Prop}
-    {draw : PrefixDraw plainSig ProbComp s} {ε : PrefixError plainSig s}
+    {draw : PrefixDraw plainRoles ProbComp s} {ε : PrefixError plainRoles s}
     (hlens : lens.IsKnowledgeSound admissibleO admissibleI relInO relInI relOutO relOutI
       V.Compatible)
     (h : V.rbrKnowledgeSoundness impl admissibleI relInI relOutI draw ε) :

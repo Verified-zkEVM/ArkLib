@@ -85,7 +85,7 @@ namespace PartialTranscript
 /-- The oracle messages already sent in a partial transcript, one index for each oracle node that
 the moves made so far have passed. -/
 def SentOracleMessageIndex :
-    {s : OracleProtocol} → PartialTranscript oracleSig s → Type
+    {s : OracleProtocol} → PartialTranscript oracleRoles s → Type
   | .pure _, _ => PEmpty
   | .liftBind _ _, none => PEmpty
   | .liftBind (.message _) _, some ⟨_, tail⟩ => SentOracleMessageIndex tail
@@ -93,7 +93,7 @@ def SentOracleMessageIndex :
   | .liftBind (.oracle _ _) _, some ⟨_, tail⟩ => PUnit ⊕ SentOracleMessageIndex tail
 
 /-- The type of the oracle message at a sent index. -/
-def SentOracleMessage : {s : OracleProtocol} → (h : PartialTranscript oracleSig s) →
+def SentOracleMessage : {s : OracleProtocol} → (h : PartialTranscript oracleRoles s) →
     SentOracleMessageIndex h → Type
   | .pure _, _, i => i.elim
   | .liftBind _ _, none, i => i.elim
@@ -105,7 +105,7 @@ def SentOracleMessage : {s : OracleProtocol} → (h : PartialTranscript oracleSi
 /-- The oracle messages already sent, as an oracle bundle. Each sent oracle message, with its query
 interface, is on the left of the bundle of the later ones. -/
 def sentOracleMessageBundle :
-    {s : OracleProtocol} → PartialTranscript oracleSig s → OracleBundle
+    {s : OracleProtocol} → PartialTranscript oracleRoles s → OracleBundle
   | .pure _, _ => OracleBundle.empty
   | .liftBind _ _, none => OracleBundle.empty
   | .liftBind (.message _) _, some ⟨_, tail⟩ => sentOracleMessageBundle tail
@@ -114,7 +114,7 @@ def sentOracleMessageBundle :
     (OracleBundle.of X I).sum (sentOracleMessageBundle tail)
 
 /-- The oracle messages that were sent, as a nested pair in the order they were sent. -/
-def sentOracleMessages : {s : OracleProtocol} → (h : PartialTranscript oracleSig s) →
+def sentOracleMessages : {s : OracleProtocol} → (h : PartialTranscript oracleRoles s) →
     (sentOracleMessageBundle h).Data
   | .pure _, _ => ()
   | .liftBind _ _, none => ()
@@ -126,7 +126,7 @@ namespace SentOracleMessageIndex
 
 /-- The node of the protocol where a sent oracle message was sent. It does not depend on later
 moves. -/
-def node : {s : OracleProtocol} → (h : PartialTranscript oracleSig s) →
+def node : {s : OracleProtocol} → (h : PartialTranscript oracleRoles s) →
     SentOracleMessageIndex h → Node s
   | .pure _, _, i => i.elim
   | .liftBind _ _, none, i => i.elim
@@ -136,7 +136,7 @@ def node : {s : OracleProtocol} → (h : PartialTranscript oracleSig s) →
   | .liftBind (.oracle _ _) _, some ⟨_, tail⟩, .inr i => .inr ⟨⟨⟩, node tail i⟩
 
 /-- The sent oracle message that a query to the sent oracle message bundle asks. -/
-def ofQuery : {s : OracleProtocol} → (h : PartialTranscript oracleSig s) →
+def ofQuery : {s : OracleProtocol} → (h : PartialTranscript oracleRoles s) →
     (sentOracleMessageBundle h).Query → SentOracleMessageIndex h
   | .pure _, _, q => q.elim
   | .liftBind _ _, none, q => q.elim
@@ -149,19 +149,19 @@ end SentOracleMessageIndex
 
 /-- The oracle message at the node `n` has been sent in `h`: `n` is the node of a sent oracle
 message. -/
-def IsSent {s : OracleProtocol} (h : PartialTranscript oracleSig s) (n : Node s) : Prop :=
+def IsSent {s : OracleProtocol} (h : PartialTranscript oracleRoles s) (n : Node s) : Prop :=
   ∃ i, SentOracleMessageIndex.node h i = n
 
 /-- The oracle bundle available at a partial transcript: the inputs, and exactly the oracle messages
 already sent. -/
 def availableBundle (inputs : OracleBundle) {s : OracleProtocol}
-    (h : PartialTranscript oracleSig s) :=
+    (h : PartialTranscript oracleRoles s) :=
   inputs.sum h.sentOracleMessageBundle
 
 /-- What a query to the available bundle asks: an input query, or the node of the sent oracle
 message that it asks. -/
 def queryNode (inputs : OracleBundle) {s : OracleProtocol}
-    (h : PartialTranscript oracleSig s) :
+    (h : PartialTranscript oracleRoles s) :
     (h.availableBundle inputs).Query → inputs.Query ⊕ Node s
   | .inl i => .inl i
   | .inr q => .inr (SentOracleMessageIndex.node h (SentOracleMessageIndex.ofQuery h q))
@@ -170,18 +170,19 @@ def queryNode (inputs : OracleBundle) {s : OracleProtocol}
 
 /-- `Le h k`: the partial transcript `h` is a prefix of `k`, that is, `k` makes every move of `h`
 and possibly more. -/
-inductive Le : {s : OracleProtocol} → PartialTranscript oracleSig s →
-    PartialTranscript oracleSig s → Type 1 where
+inductive Le : {s : OracleProtocol} → PartialTranscript oracleRoles s →
+    PartialTranscript oracleRoles s → Type 1 where
   /-- The empty partial transcript is a prefix of every partial transcript. -/
-  | empty {s} (h : PartialTranscript oracleSig s) : Le (.empty : PartialTranscript oracleSig s) h
+  | empty {s} (h : PartialTranscript oracleRoles s) : Le (.empty : PartialTranscript oracleRoles s)
+    h
   /-- Two partial transcripts that start with the same move `x` are in order when their rests
   are. -/
   | cons {a : OraclePos} {next : OraclePoly.B a → OracleProtocol}
-      (x : Move oracleSig a) {h k : PartialTranscript oracleSig (next (oracleSig.toFunB a x))}
+      (x : Move oracleRoles a) {h k : PartialTranscript oracleRoles (next (oracleRoles.toFunB a x))}
       (tail : Le h k) : Le (.cons x h) (.cons x k)
 
 /-- Every partial transcript is a prefix of itself. -/
-def Le.refl : {s : OracleProtocol} → (h : PartialTranscript oracleSig s) → Le h h
+def Le.refl : {s : OracleProtocol} → (h : PartialTranscript oracleRoles s) → Le h h
   | .pure _, none => .empty _
   | .pure _, some impossible => impossible.elim
   | .liftBind _ _, none => .empty _
@@ -193,7 +194,7 @@ namespace SentOracleMessageIndex
 
 /-- Include the oracle messages sent in the shorter partial transcript among those sent in the
 longer one. -/
-def lift : {s : OracleProtocol} → {h k : PartialTranscript oracleSig s} →
+def lift : {s : OracleProtocol} → {h k : PartialTranscript oracleRoles s} →
     Le h k → SentOracleMessageIndex h → SentOracleMessageIndex k
   | s, _, _, .empty _, i => by cases s <;> exact PEmpty.elim i
   | _, _, _, @Le.cons (.message _) next x h k tail, i =>
@@ -205,7 +206,7 @@ def lift : {s : OracleProtocol} → {h k : PartialTranscript oracleSig s} →
     .inr (lift (h := h) (k := k) tail i)
 
 /-- Including a sent oracle message keeps its node name. -/
-theorem node_lift : {s : OracleProtocol} → {h k : PartialTranscript oracleSig s} →
+theorem node_lift : {s : OracleProtocol} → {h k : PartialTranscript oracleRoles s} →
     (e : Le h k) → (i : SentOracleMessageIndex h) → node k (lift e i) = node h i
   | s, _, _, .empty _, i => by cases s <;> exact PEmpty.elim i
   | _, _, _, @Le.cons (.message X) next x h k tail, i =>
@@ -225,14 +226,14 @@ theorem node_lift : {s : OracleProtocol} → {h k : PartialTranscript oracleSig 
 end SentOracleMessageIndex
 
 /-- Extending a partial transcript does not remove a sent oracle message. -/
-theorem IsSent.mono {s : OracleProtocol} {h k : PartialTranscript oracleSig s} (e : Le h k)
+theorem IsSent.mono {s : OracleProtocol} {h k : PartialTranscript oracleRoles s} (e : Le h k)
     {n : Node s} (sent : h.IsSent n) : k.IsSent n := by
   obtain ⟨i, rfl⟩ := sent
   exact ⟨SentOracleMessageIndex.lift e i, SentOracleMessageIndex.node_lift e i⟩
 
 /-- Include a query to an earlier sent oracle message in the longer partial transcript, keeping its
 query argument. -/
-def liftQuery : {s : OracleProtocol} → {h k : PartialTranscript oracleSig s} →
+def liftQuery : {s : OracleProtocol} → {h k : PartialTranscript oracleRoles s} →
     Le h k → (sentOracleMessageBundle h).Query → (sentOracleMessageBundle k).Query
   | s, _, _, .empty _, r => by cases s <;> exact Empty.elim r
   | _, _, _, @Le.cons (.message _) next x h k tail, r =>
@@ -245,7 +246,7 @@ def liftQuery : {s : OracleProtocol} → {h k : PartialTranscript oracleSig s} �
 
 /-- The included query asks the included oracle message: `liftQuery` agrees with
 `SentOracleMessageIndex.lift`. -/
-theorem liftQuery_index : {s : OracleProtocol} → {h k : PartialTranscript oracleSig s} →
+theorem liftQuery_index : {s : OracleProtocol} → {h k : PartialTranscript oracleRoles s} →
     (e : Le h k) → (r : (sentOracleMessageBundle h).Query) →
     SentOracleMessageIndex.ofQuery k (liftQuery e r) =
       SentOracleMessageIndex.lift e (SentOracleMessageIndex.ofQuery h r)
@@ -257,7 +258,7 @@ theorem liftQuery_index : {s : OracleProtocol} → {h k : PartialTranscript orac
     congrArg Sum.inr (liftQuery_index tail r)
 
 /-- An included query names exactly the node of the earlier sent oracle message. -/
-theorem liftQuery_node {s : OracleProtocol} {h k : PartialTranscript oracleSig s}
+theorem liftQuery_node {s : OracleProtocol} {h k : PartialTranscript oracleRoles s}
     (e : Le h k) (r : (sentOracleMessageBundle h).Query) :
     SentOracleMessageIndex.node k (SentOracleMessageIndex.ofQuery k (liftQuery e r)) =
       SentOracleMessageIndex.node h (SentOracleMessageIndex.ofQuery h r) := by
@@ -265,7 +266,7 @@ theorem liftQuery_node {s : OracleProtocol} {h k : PartialTranscript oracleSig s
 
 /-- Including a query keeps the response type as well as the query argument. -/
 theorem liftQuery_response :
-    {s : OracleProtocol} → {h k : PartialTranscript oracleSig s} →
+    {s : OracleProtocol} → {h k : PartialTranscript oracleRoles s} →
     (e : Le h k) → (r : (sentOracleMessageBundle h).Query) →
     (sentOracleMessageBundle h).spec r = (sentOracleMessageBundle k).spec (liftQuery e r)
   | s, _, _, .empty _, r => by cases s <;> exact Empty.elim r
@@ -277,7 +278,7 @@ theorem liftQuery_response :
 /-- The oracle map from the sent oracle messages of the longer partial transcript to those of the
 shorter one: its data keeps the messages sent in the prefix, and it answers each query by the
 same query to the longer partial transcript. -/
-def sentOracleMessageMap : {s : OracleProtocol} → {h k : PartialTranscript oracleSig s} →
+def sentOracleMessageMap : {s : OracleProtocol} → {h k : PartialTranscript oracleRoles s} →
     Le h k → OracleMap (sentOracleMessageBundle k) (sentOracleMessageBundle h)
   | s, _, _, .empty _ => by
     cases s <;> exact
@@ -294,7 +295,7 @@ def sentOracleMessageMap : {s : OracleProtocol} → {h k : PartialTranscript ora
 /-- The restriction answers each query by querying the included sent oracle message with the same
 argument. -/
 theorem sentOracleMessageMap_query :
-    {s : OracleProtocol} → {h k : PartialTranscript oracleSig s} →
+    {s : OracleProtocol} → {h k : PartialTranscript oracleRoles s} →
     (e : Le h k) → (r : (sentOracleMessageBundle h).Query) →
     HEq ((sentOracleMessageMap e).impl r)
       (liftM ((sentOracleMessageBundle k).spec.query (liftQuery e r)) :
@@ -324,21 +325,21 @@ theorem sentOracleMessageMap_query :
 available at the shorter one: the inputs pass through, and the sent oracle messages go through
 `sentOracleMessageMap`. -/
 def availableMap (inputs : OracleBundle) {s : OracleProtocol}
-    {h k : PartialTranscript oracleSig s} (e : Le h k) :
+    {h k : PartialTranscript oracleRoles s} (e : Le h k) :
     OracleMap (k.availableBundle inputs) (h.availableBundle inputs) :=
   (OracleMap.id inputs).par (sentOracleMessageMap e)
 
 /-- Include an input or a sent oracle message of the shorter partial transcript among those of the
 longer one. -/
 def liftNode (inputs : OracleBundle) {s : OracleProtocol}
-    {h k : PartialTranscript oracleSig s} (e : Le h k) :
+    {h k : PartialTranscript oracleRoles s} (e : Le h k) :
     inputs.Query ⊕ SentOracleMessageIndex h → inputs.Query ⊕ SentOracleMessageIndex k :=
   Sum.map id (SentOracleMessageIndex.lift e)
 
 /-- Including an input or a sent oracle message keeps what it names: the input query, or the node
 of the protocol where the message was sent. -/
 theorem availableMap_node (inputs : OracleBundle) {s : OracleProtocol}
-    {h k : PartialTranscript oracleSig s} (e : Le h k)
+    {h k : PartialTranscript oracleRoles s} (e : Le h k)
     (i : inputs.Query ⊕ SentOracleMessageIndex h) :
     Sum.map id (SentOracleMessageIndex.node k) (liftNode inputs e i) =
       Sum.map id (SentOracleMessageIndex.node h) i := by
@@ -350,7 +351,7 @@ theorem availableMap_node (inputs : OracleBundle) {s : OracleProtocol}
 
 /-- Identify the oracle messages on the path of a completed transcript, which the verifier queries,
 with the sent oracle messages of that transcript, as an oracle map. -/
-def oracleMessagesToSent : (s : OracleProtocol) → (tr : Transcript oracleSig s) →
+def oracleMessagesToSent : (s : OracleProtocol) → (tr : Transcript oracleRoles s) →
     OracleMap (oracleMessageBundle s tr.path) (sentOracleMessageBundle (ofTranscript s tr))
   | .pure _, _ => OracleMap.id _
   | .liftBind (.message _) next, ⟨x, tr⟩ => oracleMessagesToSent (next x) tr
@@ -361,7 +362,7 @@ def oracleMessagesToSent : (s : OracleProtocol) → (tr : Transcript oracleSig s
 /-- `oracleMessagesToSent` maps the oracle messages of a completed transcript to its sent oracle
 messages. -/
 theorem oracleMessagesToSent_data :
-    (s : OracleProtocol) → (tr : Transcript oracleSig s) →
+    (s : OracleProtocol) → (tr : Transcript oracleRoles s) →
     (oracleMessagesToSent s tr).f (oracleMessages s tr) = sentOracleMessages (ofTranscript s tr)
   | .pure _, _ => rfl
   | .liftBind (.message _) next, ⟨x, tr⟩ => oracleMessagesToSent_data (next x) tr
@@ -373,7 +374,7 @@ theorem oracleMessagesToSent_data :
 at the end of the transcript: the inputs pass through, and the oracle messages on the path go
 through `oracleMessagesToSent`. -/
 def toPathBundle (inputs : OracleBundle)
-    (s : OracleProtocol) (tr : Transcript oracleSig s) :
+    (s : OracleProtocol) (tr : Transcript oracleRoles s) :
     OracleMap (pathBundle inputs s tr.path)
       ((ofTranscript s tr).availableBundle inputs) :=
   (OracleMap.id inputs).par (oracleMessagesToSent s tr)
@@ -381,7 +382,7 @@ def toPathBundle (inputs : OracleBundle)
 /-- `toPathBundle` maps the input data and the oracle messages of a completed transcript to the
 input data and its sent oracle messages. -/
 theorem toPathBundle_data (inputs : OracleBundle) (input : inputs.Data)
-    (s : OracleProtocol) (tr : Transcript oracleSig s) :
+    (s : OracleProtocol) (tr : Transcript oracleRoles s) :
     (toPathBundle inputs s tr).f (input, oracleMessages s tr) =
       (input, sentOracleMessages (ofTranscript s tr)) := by
   exact congrArg (input, ·) (oracleMessagesToSent_data s tr)
@@ -391,29 +392,29 @@ theorem toPathBundle_data (inputs : OracleBundle) (input : inputs.Data)
 /-- The partial transcript of the appended protocol `s₁.append s₂` at the end of the first part: it
 holds every move of `tr₁` and no move of the second protocol. -/
 def firstMoves : (s₁ : OracleProtocol) →
-    (s₂ : Path s₁ → OracleProtocol) → (tr₁ : Transcript oracleSig s₁) →
-    PartialTranscript oracleSig (s₁.append s₂)
+    (s₂ : Path s₁ → OracleProtocol) → (tr₁ : Transcript oracleRoles s₁) →
+    PartialTranscript oracleRoles (s₁.append s₂)
   | .pure _, _, _ => .empty
   | .liftBind a next, s₂, ⟨x, tr⟩ =>
-    .cons x (firstMoves (next (oracleSig.toFunB a x))
-      (fun p => s₂ ⟨oracleSig.toFunB a x, p⟩) tr)
+    .cons x (firstMoves (next (oracleRoles.toFunB a x))
+      (fun p => s₂ ⟨oracleRoles.toFunB a x, p⟩) tr)
 
 /-- The moves of the first part of an appended run are a prefix of its whole transcript. -/
 def firstMovesLe : (s₁ : OracleProtocol) →
-    (s₂ : Path s₁ → OracleProtocol) → (tr₁ : Transcript oracleSig s₁) →
-    (tr₂ : Transcript oracleSig (s₂ tr₁.path)) →
+    (s₂ : Path s₁ → OracleProtocol) → (tr₁ : Transcript oracleRoles s₁) →
+    (tr₂ : Transcript oracleRoles (s₂ tr₁.path)) →
     Le (firstMoves s₁ s₂ tr₁)
       (ofTranscript (s₁.append s₂) (Transcript.append s₁ s₂ tr₁ tr₂))
   | .pure _, _, _, _ => .empty _
   | .liftBind a next, s₂, ⟨x, tr₁⟩, tr₂ =>
-    .cons x (firstMovesLe (next (oracleSig.toFunB a x))
-      (fun p => s₂ ⟨oracleSig.toFunB a x, p⟩) tr₁ tr₂)
+    .cons x (firstMovesLe (next (oracleRoles.toFunB a x))
+      (fun p => s₂ ⟨oracleRoles.toFunB a x, p⟩) tr₁ tr₂)
 
 /-- An oracle message sent in the first part of an appended run keeps its node at the end of the
 run. -/
 theorem firstMovesLe_node (s₁ : OracleProtocol)
-    (s₂ : Path s₁ → OracleProtocol) (tr₁ : Transcript oracleSig s₁)
-    (tr₂ : Transcript oracleSig (s₂ tr₁.path))
+    (s₂ : Path s₁ → OracleProtocol) (tr₁ : Transcript oracleRoles s₁)
+    (tr₂ : Transcript oracleRoles (s₂ tr₁.path))
     (i : SentOracleMessageIndex (firstMoves s₁ s₂ tr₁)) :
     SentOracleMessageIndex.node (ofTranscript _ (Transcript.append s₁ s₂ tr₁ tr₂))
         (SentOracleMessageIndex.lift (firstMovesLe s₁ s₂ tr₁ tr₂) i) =
@@ -427,7 +428,7 @@ for each action (the prover's, then the sampler's), followed by the entries of t
 The entries are collected in a writer monad. -/
 theorem mem_support_logMove {ι : Type} {spec : OracleSpec ι}
     {root s : OracleProtocol} {X R : Type} {A B : X → Type}
-    (env : PartialTranscript oracleSig s → PartialTranscript oracleSig root)
+    (env : PartialTranscript oracleRoles s → PartialTranscript oracleRoles root)
     (role : Interaction.TwoParty.Role)
     (p : OracleComp spec (Choice .focal role X A))
     (c : OracleComp spec (Choice .counterpart role X B))
@@ -453,19 +454,19 @@ logged entry is a prefix of the whole transcript of the run, embedded by `env`. 
 must preserve prefixes (`preserves`). -/
 theorem mapMovesWith_before_le {ι : Type} {spec : OracleSpec ι}
     {root : OracleProtocol} :
-    (s : OracleProtocol) → {OutP OutC : Transcript oracleSig s → Type} →
-    (env : PartialTranscript oracleSig s → PartialTranscript oracleSig root) →
+    (s : OracleProtocol) → {OutP OutC : Transcript oracleRoles s → Type} →
+    (env : PartialTranscript oracleRoles s → PartialTranscript oracleRoles root) →
     (preserves : ∀ h k, Le h k → Nonempty (Le (env h) (env k))) →
-    (p : Focal oracleSig (OracleComp spec) s OutP) →
-    (c : Counterpart oracleSig (OracleComp spec) s OutC) →
-    {r : ((tr : Transcript oracleSig s) × OutP tr × OutC tr) ×
+    (p : Focal oracleRoles (OracleComp spec) s OutP) →
+    (c : Counterpart oracleRoles (OracleComp spec) s OutC) →
+    {r : ((tr : Transcript oracleRoles s) × OutP tr × OutC tr) ×
       List (QueriesAt spec root)} →
     r ∈ support ((Interaction.TwoParty.Lens.run s
       (MoveInstrumentation.mapMovesWith
-        (C := fun t => PartialTranscript oracleSig t → PartialTranscript oracleSig root)
+        (C := fun t => PartialTranscript oracleRoles t → PartialTranscript oracleRoles root)
         (@logMove ι spec root) (@embedAfterMove root) env .focal p)
       (MoveInstrumentation.mapMovesWith
-        (C := fun t => PartialTranscript oracleSig t → PartialTranscript oracleSig root)
+        (C := fun t => PartialTranscript oracleRoles t → PartialTranscript oracleRoles root)
         (@logMove ι spec root) (@embedAfterMove root) env .counterpart c)).run) →
     (entry : QueriesAt spec root) → entry ∈ r.2 →
       Nonempty (Le entry.before (env (ofTranscript s r.1.1)))
@@ -494,17 +495,17 @@ theorem mapMovesWith_before_le {ι : Type} {spec : OracleSpec ι}
     rcases hp with rfl | rfl | hp
     · exact preserves _ _ (.empty _)
     · exact preserves _ _ (.empty _)
-    · exact mapMovesWith_before_le (next (oracleSig.toFunB a x))
+    · exact mapMovesWith_before_le (next (oracleRoles.toFunB a x))
         (embedAfterMove a next x env) (fun h k e => preserves _ _ (.cons x e))
         pn cn hresult entry hp
 
 /-- The partial transcript of every entry that `runLoggingMoves` logs is a prefix of the whole
 transcript of the run. -/
 theorem runLoggingMoves_before_le {ι : Type} {spec : OracleSpec ι}
-    (s : OracleProtocol) {OutP OutC : Transcript oracleSig s → Type}
-    (p : Focal oracleSig (OracleComp spec) s OutP)
-    (c : Counterpart oracleSig (OracleComp spec) s OutC)
-    {r : ((tr : Transcript oracleSig s) × OutP tr × OutC tr) × List (QueriesAt spec s)}
+    (s : OracleProtocol) {OutP OutC : Transcript oracleRoles s → Type}
+    (p : Focal oracleRoles (OracleComp spec) s OutP)
+    (c : Counterpart oracleRoles (OracleComp spec) s OutC)
+    {r : ((tr : Transcript oracleRoles s) × OutP tr × OutC tr) × List (QueriesAt spec s)}
     (hr : r ∈ support (runLoggingMoves s p c))
     (entry : QueriesAt spec s) (hp : entry ∈ r.2) :
     Nonempty (Le entry.before (ofTranscript s r.1.1)) :=
@@ -548,9 +549,9 @@ is a prefix of the whole transcript of the run. -/
 theorem runWithQueriesByMove_before_le {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
+    {Out : Transcript oracleRoles s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (input : inputs.Data)
-    (prover : Prover oracleSig (unifSpec + ambient) s Out) {r : QueriesByMove V Out}
+    (prover : Prover oracleRoles (unifSpec + ambient) s Out) {r : QueriesByMove V Out}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
     (entry : QueriesAt ambient s) (hp : entry ∈ r.withDecision) :
     Nonempty (PartialTranscript.Le entry.before
@@ -572,9 +573,9 @@ theorem runWithQueriesByMove_before_le {ι : Type} {S : Type} {ambient : OracleS
 theorem isSent_at_decision {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
+    {Out : Transcript oracleRoles s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (input : inputs.Data)
-    (prover : Prover oracleSig (unifSpec + ambient) s Out) {r : QueriesByMove V Out}
+    (prover : Prover oracleRoles (unifSpec + ambient) s Out) {r : QueriesByMove V Out}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
     (entry : QueriesAt ambient s) (hp : entry ∈ r.withDecision) {n : Node s}
     (sent : entry.before.IsSent n) : r.decision.before.IsSent n := by
@@ -586,9 +587,9 @@ decision, is a prefix of the whole transcript of the run. -/
 theorem runWithAmbientQueriesByMove_before_le {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
+    {Out : Transcript oracleRoles s → Type}
     (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (input : inputs.Data)
-    (prover : Prover oracleSig (unifSpec + ambient) s Out) {r : AmbientQueriesByMove V Out}
+    (prover : Prover oracleRoles (unifSpec + ambient) s Out) {r : AmbientQueriesByMove V Out}
     (hr : r ∈ support (V.runWithAmbientQueriesByMove stmt input prover))
     (entry : QueriesAt ambient s) (hp : entry ∈ r.withDecision) :
     Nonempty (PartialTranscript.Le entry.before

@@ -28,18 +28,18 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {ι S : Type} {ambient : OracleSpec ι} {s : Protocol}
-  {W : S → Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
+  {W : S → Type} {T : Path s → Type} {Out : Transcript plainRoles s → Type}
 
 /-- Run the source prover with challenges keyed by the input statement and preceding prover
 messages. Route the prover's private coins and world queries to their original oracles. -/
-def FiatShamir.runProver (stmt : S) (p : Prover plainSig (unifSpec + ambient) s Out) :
+def FiatShamir.runProver (stmt : S) (p : Prover plainRoles (unifSpec + ambient) s Out) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec S s))
-      ((tr : Transcript plainSig s) × Out tr × Unit) :=
+      ((tr : Transcript plainRoles s) × Out tr × Unit) :=
   keyRunByStatement stmt (Interaction.TwoParty.Lens.run s (p.simulate QueryImpl.proverWithCoins)
-    (sampler plainSig s QueryImpl.challengeWithCoins))
+    (sampler plainRoles s QueryImpl.challengeWithCoins))
 
 /-- The compiled prover's local output retains the source transcript and its dependent output. -/
-abbrev FiatShamir.ProverOutput {s : Protocol} (Out : Transcript plainSig s → Type)
+abbrev FiatShamir.ProverOutput {s : Protocol} (Out : Transcript plainRoles s → Type)
     (path : Path (Protocol.narg (Path s))) :=
   (view : PlainView s (Protocol.narg.pathEquiv path)) × Out view.1
 
@@ -65,8 +65,8 @@ def Reduction.fiatShamir (R : Reduction ambient s S W T Out) :
 
 /-- Package a source outcome as a one-message outcome with the original verdict and local
 prover output. -/
-def FiatShamir.ofOutcome (obs : Outcome plainSig s Out T) :
-    Outcome plainSig (Protocol.narg (Path s)) (fun tr => FiatShamir.ProverOutput Out tr.path)
+def FiatShamir.ofOutcome (obs : Outcome plainRoles s Out T) :
+    Outcome plainRoles (Protocol.narg (Path s)) (fun tr => FiatShamir.ProverOutput Out tr.path)
       (fun p => T (Protocol.narg.pathEquiv p)) :=
   ⟨⟨obs.1.path, ()⟩, ⟨toPlainView s obs.1, obs.2.1⟩, obs.2.2⟩
 
@@ -96,16 +96,16 @@ theorem liftComp_fiatShamir_decide (V : Verifier ambient s S T) (stmt : S)
 
 section Cached
 
-variable [DecidableEq S] [DecidableEq (ChallengeNode plainSig s)]
-  [∀ q, SampleableType (challengeSpec plainSig s q)]
+variable [DecidableEq S] [DecidableEq (ChallengeNode plainRoles s)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)]
 
 /-- At every support point of the compiled prover's local run, completion returns the prover's
 transcript view. It preserves the world state and challenge cache. -/
 theorem FiatShamir.complete_eq_of_mem_support_runProver
     (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
     (state : world.State × (keyedChallengeSpec S s).QueryCache)
-    {z : ((tr : Transcript plainSig s) × Out tr × Unit) ×
+    {z : ((tr : Transcript plainRoles s) × Out tr × Unit) ×
       (world.State × (keyedChallengeSpec S s).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (FiatShamir.runProver stmt p)).run state)) :
@@ -116,7 +116,7 @@ theorem FiatShamir.complete_eq_of_mem_support_runProver
 
 private theorem runStage_fiatShamir_replay (V : Verifier ambient s S T)
     (world : StatefulOracle unifSpec ambient) (stmt : S)
-    (p : Prover plainSig (unifSpec + ambient) s Out)
+    (p : Prover plainRoles (unifSpec + ambient) s Out)
     (state : world.State × (keyedChallengeSpec S s).QueryCache) :
     (simulateQ (world.prod (.cached _)).withImports.impl (do
       let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt p
@@ -167,7 +167,8 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient s S W T Ou
       exact congrArg (fun run => Prod.fst <$> run)
         (runStage_fiatShamir_replay R.verifier world stmt p state)
     _ = _ := by
-      exact congrArg (fun run : ProbComp (Outcome plainSig s Out T) => FiatShamir.ofOutcome <$> run)
+      exact congrArg (fun run : ProbComp (Outcome plainRoles s Out T) => FiatShamir.ofOutcome <$>
+        run)
         (Verifier.experiment_cached_keyRunByStatement (ambient := ambient) (verifierSpec := ambient)
           R.verifier world stmt p (SubSpec.identity ambient))
 
@@ -181,7 +182,7 @@ theorem Reduction.experiment_fiatShamir (R : Reduction ambient s S W T Out)
   rw [R.experiment_fiatShamir_cached world stmt wit]
   have fresh := Verifier.freshChallengeQueries_runWithCoins (ambient := ambient)
     R.verifier stmt (R.prover stmt wit) (SubSpec.identity ambient)
-  exact congrArg (fun run : ProbComp (Outcome plainSig s Out T) => FiatShamir.ofOutcome <$> run)
+  exact congrArg (fun run : ProbComp (Outcome plainRoles s Out T) => FiatShamir.ofOutcome <$> run)
     (StatefulOracle.experiment_cached_eq_fresh world (R.runOutcome stmt wit) fresh)
 
 end Cached

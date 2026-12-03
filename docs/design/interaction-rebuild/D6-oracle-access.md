@@ -18,7 +18,7 @@ form a family indexed by the shape path:
 -- intended, not existing
 def OracleMessageIndex (s : FreeM OraclePoly PUnit) : Path s → Type          -- oracle nodes on the path
 def oracleMessageSpec (s) (p : Path s) : OracleSpec (OracleMessageIndex s p)          -- their interfaces
-def oracleMessageImpl (s) (tr : Transcript oracleSig s) :
+def oracleMessageImpl (s) (tr : Transcript oracleRoles s) :
     QueryImpl (oracleMessageSpec s tr.path) Id       -- answers from `tr`'s oracle messages
 
 theorem oracleMessageFamily_append (p₁ : Path s₁) (p₂ : Path (s₂ p₁)) :

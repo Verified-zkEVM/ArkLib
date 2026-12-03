@@ -34,28 +34,28 @@ def Protocol.narg.pathEquiv {ProofType : Type} : Path (Protocol.narg ProofType) 
 
 /-- The one-message protocol has no nodes at which to draw a challenge. -/
 instance Protocol.narg.isEmpty_challengeNode {ProofType : Type} :
-    IsEmpty (ChallengeNode plainSig (Protocol.narg ProofType)) where
+    IsEmpty (ChallengeNode plainRoles (Protocol.narg ProofType)) where
   false
     | ⟨.inl _, h⟩ => nomatch h
     | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
 
 /-- Challenge-node equality is decidable because the one-message protocol has no challenge nodes. -/
 instance Protocol.narg.decidableEq_challengeNode {ProofType : Type} :
-    DecidableEq (ChallengeNode plainSig (Protocol.narg ProofType)) :=
+    DecidableEq (ChallengeNode plainRoles (Protocol.narg ProofType)) :=
   fun q => isEmptyElim q
 
 /-- Each challenge type of the one-message protocol is sampleable because there are no challenge
 nodes. -/
 instance Protocol.narg.sampleableChallenge {ProofType : Type}
-    (q : ChallengeNode plainSig (Protocol.narg ProofType)) :
-    SampleableType (challengeSpec plainSig (Protocol.narg ProofType) q) :=
+    (q : ChallengeNode plainRoles (Protocol.narg ProofType)) :
+    SampleableType (challengeSpec plainRoles (Protocol.narg ProofType) q) :=
   isEmptyElim q
 
 /-- Adding an unused challenge oracle with a deterministic initial state preserves the experiment
 of a program that queries only the private coins and the world oracle. -/
 theorem Protocol.narg.experiment_prod {ι ProofType α : Type} {worldSpec : OracleSpec ι}
     (world : StatefulOracle unifSpec worldSpec)
-    (challenges : StatefulOracle unifSpec (challengeSpec plainSig (Protocol.narg ProofType)))
+    (challenges : StatefulOracle unifSpec (challengeSpec plainRoles (Protocol.narg ProofType)))
     (initial : challenges.State) (hinit : challenges.init = pure initial)
     (program : OracleComp (unifSpec + worldSpec) α) :
     (world.prod challenges).experiment (simulateQ QueryImpl.proverWithCoins program) =
@@ -80,7 +80,7 @@ theorem Protocol.narg.experiment_prod {ι ProofType α : Type} {worldSpec : Orac
   · change Prod.map id Prod.fst <$> ((fun a => (a, (st, cache))) <$>
       (liftM (unifSpec.query q) : ProbComp _)) = _
     simp [Functor.map_map, QueryImpl.liftTarget_apply, StateT.liftM_def]
-  · let spec := unifSpec + (worldSpec + challengeSpec plainSig (Protocol.narg ProofType))
+  · let spec := unifSpec + (worldSpec + challengeSpec plainRoles (Protocol.narg ProofType))
     let impl := (world.prod challenges).withImports.impl
     change (Prod.map id Prod.fst <$>
       (simulateQ impl (liftM (spec.query (.inr (.inl q))))).run (st, cache)) = _
@@ -94,9 +94,9 @@ theorem Protocol.narg.experiment_prod {ι ProofType α : Type} {worldSpec : Orac
 Programs in this interface have no challenge keys to query. -/
 theorem Protocol.narg.experiment_cached_eq_fresh
     {ι ProofType α : Type} {worldSpec : OracleSpec ι} (world : StatefulOracle unifSpec worldSpec)
-    (program : OracleComp (unifSpec + (worldSpec + challengeSpec plainSig (narg ProofType))) α) :
+    (program : OracleComp (unifSpec + (worldSpec + challengeSpec plainRoles (narg ProofType))) α) :
     (world.prod (.cached _)).experiment program = (world.prod (.fresh _)).experiment program := by
-  let erase : QueryImpl (unifSpec + (worldSpec + challengeSpec plainSig (narg ProofType)))
+  let erase : QueryImpl (unifSpec + (worldSpec + challengeSpec plainRoles (narg ProofType)))
       (OracleComp (unifSpec + worldSpec)) :=
     ⟨fun
       | .inl q => liftM ((unifSpec + worldSpec).query (.inl q))
@@ -110,7 +110,7 @@ theorem Protocol.narg.experiment_cached_eq_fresh
     · exact simulateQ_spec_query (QueryImpl.proverWithCoins (ambient := worldSpec)) (Sum.inr q)
     · exact isEmptyElim q
   rw [← routed, experiment_prod world (.cached _)
-      (∅ : (challengeSpec plainSig (narg ProofType)).QueryCache) rfl,
+      (∅ : (challengeSpec plainRoles (narg ProofType)).QueryCache) rfl,
     experiment_prod world (.fresh _) PUnit.unit rfl]
 
 namespace NARG
@@ -127,29 +127,29 @@ The verifier's output statement and the prover's local output may depend on the 
 output statement makes the verifier's verdict an accept-or-reject decision. -/
 abbrev Reduction {ι : Type} (worldSpec : OracleSpec ι) (StmtIn : Type)
     (WitIn : StmtIn → Type) (ProofType : Type) (StmtOut : ProofType → Type)
-    (Out : Transcript plainSig (Protocol.narg ProofType) → Type) :=
+    (Out : Transcript plainRoles (Protocol.narg ProofType) → Type) :=
   Interactive.Reduction worldSpec (Protocol.narg ProofType) StmtIn WitIn
     (fun path => StmtOut (Protocol.narg.pathEquiv path)) Out
 
 variable {ι StmtIn ProofType : Type} {worldSpec : OracleSpec ι}
-  {StmtOut : ProofType → Type} {Out : Transcript plainSig (Protocol.narg ProofType) → Type}
+  {StmtOut : ProofType → Type} {Out : Transcript plainRoles (Protocol.narg ProofType) → Type}
 
 /-- A run sends the proof, finishes the prover's output and calls the decision in that order.
 The program uses only the private coins and the world. -/
 theorem Verifier.runWithCoins_eq (V : Verifier worldSpec StmtIn ProofType StmtOut) (stmt : StmtIn)
-    (p : Prover plainSig (unifSpec + worldSpec) (Protocol.narg ProofType) Out) :
+    (p : Prover plainRoles (unifSpec + worldSpec) (Protocol.narg ProofType) Out) :
     V.runWithCoins stmt p = simulateQ QueryImpl.proverWithCoins (do
       let ⟨proof, finish⟩ ← p
       let out ← finish
-      let tr : Transcript plainSig (Protocol.narg ProofType) := ⟨proof, ()⟩
+      let tr : Transcript plainRoles (Protocol.narg ProofType) := ⟨proof, ()⟩
       let verdict ← liftComp (V.decide stmt tr.path (toPlainView _ tr)).run (unifSpec + worldSpec)
       pure ⟨tr, out, verdict⟩) := by
   unfold Interactive.Verifier.runWithCoins
   rw [Interactive.Verifier.liftWorld_self]
   simp only [Protocol.narg, Protocol.message]
-  erw [run_sampler_sender (l := plainSig) (a := PlainPos.message ProofType)
+  erw [run_sampler_sender (l := plainRoles) (a := PlainPos.message ProofType)
     (next := fun _ => Protocol.done) (Out := Out) rfl]
-  let spec := unifSpec + (worldSpec + challengeSpec plainSig (Protocol.narg ProofType))
+  let spec := unifSpec + (worldSpec + challengeSpec plainRoles (Protocol.narg ProofType))
   change (((fun v => (⟨v.1, simulateQ QueryImpl.proverWithCoins v.2⟩ :
     (proof : ProofType) × OracleComp spec (Out ⟨proof, ()⟩))) <$>
     simulateQ QueryImpl.proverWithCoins p) >>= _) = _
@@ -159,7 +159,8 @@ theorem Verifier.runWithCoins_eq (V : Verifier worldSpec StmtIn ProofType StmtOu
   refine bind_congr fun ⟨proof, finish⟩ => ?_
   rw [Interaction.TwoParty.Lens.run_pure]
   change ((simulateQ QueryImpl.proverWithCoins finish >>= fun out =>
-    pure ((⟨(), out, ()⟩ : (tr : Transcript plainSig Protocol.done) × Out ⟨proof, tr⟩ × Unit))) >>=
+    pure ((⟨(), out, ()⟩ : (tr : Transcript plainRoles Protocol.done) × Out ⟨proof, tr⟩ × Unit)))
+      >>=
       _) = _
   simp only [bind_assoc, LawfulMonad.pure_bind, simulateQ_bind, simulateQ_pure]
   apply bind_congr
@@ -171,7 +172,7 @@ theorem Verifier.runWithCoins_eq (V : Verifier worldSpec StmtIn ProofType StmtOu
 /-- A one-message run has the same law with cached and fresh challenge oracles. -/
 theorem Verifier.experiment_cached_eq_fresh (V : Verifier worldSpec StmtIn ProofType StmtOut)
     (world : StatefulOracle unifSpec worldSpec) (stmt : StmtIn)
-    (p : Prover plainSig (unifSpec + worldSpec) (Protocol.narg ProofType) Out) :
+    (p : Prover plainRoles (unifSpec + worldSpec) (Protocol.narg ProofType) Out) :
     (world.prod (.cached _)).experiment (V.runWithCoins stmt p) =
       (world.prod (.fresh _)).experiment (V.runWithCoins stmt p) :=
   Protocol.narg.experiment_cached_eq_fresh world _

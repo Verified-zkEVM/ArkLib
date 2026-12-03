@@ -60,12 +60,12 @@ private def extractBoth : Ext (Unit × Unit) := fun stmt tr w pl vl => do
   readBit stmt ⟨tr.1.1, ()⟩ middle pl vl
 
 private abbrev decoder (P : Type) (stmt : Unit) :
-    Extractor.OutputDecoder (s := Protocol.narg P) (l := plainSig) (Out := fun _ => Unit)
+    Extractor.OutputDecoder (s := Protocol.narg P) (l := plainRoles) (Out := fun _ => Unit)
       (Wout := fun _ => Unit) (NARG.Verifier.proofOutput P ∘ Protocol.narg.pathEquiv) :=
   ⟨fun _ _ => some stmt, fun _ _ _ => some (), fun _ _ _ => ()⟩
 
 private abbrev Obs (P : Type) :=
-  Outcome plainSig (Protocol.narg P) (fun _ => Unit) (fun _ => Unit)
+  Outcome plainRoles (Protocol.narg P) (fun _ => Unit) (fun _ => Unit)
 
 private abbrev Chosen (P : Type) := Unit × (_ : P) × Unit
 
@@ -78,7 +78,7 @@ private def result {P : Type} (w : Option Unit) (x : Chosen P) :
 private def afterProver {P : Type} (v : NARG.Verifier spec Unit P (fun _ => Unit))
     (e : Ext P) (x : Chosen P) (pl : QueryLog spec) :
     OracleComp (unifSpec + spec) ((stmt : Unit) × Obs P × Option (R.Witness stmt)) := do
-  let tr : Transcript plainSig (Protocol.narg P) := ⟨x.2.1, ()⟩
+  let tr : Transcript plainRoles (Protocol.narg P) := ⟨x.2.1, ()⟩
   let (verdict, vl) ← liftComp (v.decide x.1 tr.path (toPlainView _ tr)).run.withQueryLog
     (unifSpec + spec)
   let w ← match verdict with
@@ -205,7 +205,7 @@ private def first : NARG.Verifier bitSpec Unit Unit (fun _ => Bool) where
 private def second : NARG.Verifier bitSpec Bool Unit (fun _ => Unit) where
   decide _ _ _ := pure ()
 
-private def guessDecoder : Extractor.OutputDecoder (s := Protocol.narg Unit) (l := plainSig)
+private def guessDecoder : Extractor.OutputDecoder (s := Protocol.narg Unit) (l := plainRoles)
     (Out := fun _ => Bool) (Wout := fun _ => Bool) (fun _ => middle) where
   claim _ guess := some guess
   witness obs _ _ := some obs.2.1
@@ -236,7 +236,7 @@ private theorem first_bound (adv : AdaptiveProver bitSpec Unit (Protocol.narg Un
   cases stmt
   cases p
   let result (b : Bool) : (s : Unit) ×
-      Outcome plainSig (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool) ×
+      Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool) ×
         Option (falseInput.Witness s) := ⟨(), ⟨⟨(), ()⟩, guess, some b⟩, none⟩
   let draw : OracleComp (unifSpec + bitSpec) Bool :=
     liftComp (liftM (bitSpec.query ()) : OracleComp bitSpec Bool) _
@@ -254,7 +254,7 @@ private theorem first_bound (adv : AdaptiveProver bitSpec Unit (Protocol.narg Un
 
 private theorem extraction_observation {S P T Out Wout : Type} {Win : S → Type}
     (verifier : NARG.Verifier bitSpec S P (fun _ => T))
-    (reader : S → Extractor.OutputReader (s := Protocol.narg P) (l := plainSig)
+    (reader : S → Extractor.OutputReader (s := Protocol.narg P) (l := plainRoles)
       (T := fun _ => T) (Out := fun _ => Out) (Wout := fun _ => Wout))
     (E : Extractor.StraightLine bitSpec (Protocol.narg P) Win (fun _ => Wout))
     (adv : AdaptiveProver bitSpec S (Protocol.narg P) (fun _ => Out))
@@ -272,7 +272,7 @@ private theorem extraction_observation {S P T Out Wout : Type} {Win : S → Type
     rw [← loggingOracle.fst_map_run_simulateQ adv.nargProgram, bind_map_left]
   apply bind_congr
   rintro ⟨⟨stmt, p, out⟩, log⟩
-  let tr : Transcript plainSig (Protocol.narg P) := ⟨p, ()⟩
+  let tr : Transcript plainRoles (Protocol.narg P) := ⟨p, ()⟩
   change _ = (liftComp (verifier.decide stmt tr.path (toPlainView _ tr)).run _ >>= _)
   conv_rhs =>
     rw [← loggingOracle.fst_map_run_simulateQ
@@ -296,7 +296,7 @@ private theorem first_knowledge (Q : ℕ) :
   intro bounded
   let adv := bounded.val
   let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (Outcome plainSig (Protocol.narg Unit)
+  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit)
     (fun _ => Bool) (fun _ => Bool)) := ⊤
   let : ∀ s, MeasurableSpace (falseInput.Witness s) := fun _ => ⊤
   refine ⟨?_, le_rfl, ?_⟩
@@ -309,7 +309,7 @@ private theorem first_knowledge (Q : ℕ) :
     rw [NARG.adaptiveExtractionGame_eq,
       Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
     let event (z : (s : Unit) ×
-        Outcome plainSig (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool) ×
+        Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool) ×
           Option (falseInput.Witness s)) : Prop := z.2.1.2.2 = some z.2.1.2.1
     have hevent : {z | falseInput.admissible z.1 ∧ guessDecoder.judgement.valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ falseInput.rel z.1 wit} = {z | event z} := by
@@ -321,7 +321,7 @@ private theorem first_knowledge (Q : ℕ) :
     · apply measurableSet_setOfPred.mp
       apply MeasurableSpace.measurableSet_iInf.mpr
       intro stmt
-      let Obs := Outcome plainSig (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool)
+      let Obs := Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool)
       exact measurable_fst (MeasurableSet.of_discrete (s := {obs : Obs |
         obs.2.2 = some obs.2.1}))
 
@@ -329,11 +329,11 @@ private theorem second_knowledge (Q : ℕ) :
     NARG.Verifier.proofKnowledgeSoundnessWith second bits countBit middle Q returnBit 0 := by
   intro bounded
   let adv := bounded.val
-  let Obs := Outcome plainSig (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
+  let Obs := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
   let : MeasurableSpace Bool := ⊤
   let : MeasurableSpace Obs := ⊤
   let : ∀ b, MeasurableSpace (middle.Witness b) := fun _ => ⊤
-  let reader : Bool → Extractor.OutputReader (s := Protocol.narg Unit) (l := plainSig)
+  let reader : Bool → Extractor.OutputReader (s := Protocol.narg Unit) (l := plainRoles)
       (Out := fun _ => Unit) (Wout := fun _ => Unit) (T := fun _ => Unit) :=
     fun _ _ _ _ => some ()
   refine ⟨?_, le_rfl, ?_⟩
@@ -384,7 +384,7 @@ private theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
     ¬ NARG.Verifier.proofKnowledgeSoundnessWith (NARG.Verifier.seq first second)
       bits countBit falseInput 0 E ε := by
   let adv := fixedProver () ((), ()) ()
-  let Obs := Outcome plainSig (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
+  let Obs := Outcome plainRoles (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
   let : MeasurableSpace Unit := ⊤
   let : MeasurableSpace Obs := ⊤
   let : ∀ s, MeasurableSpace (falseInput.Witness s) := fun _ => ⊤

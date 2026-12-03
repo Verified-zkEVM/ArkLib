@@ -17,14 +17,14 @@ open PFunctor FreeM OracleSpec OracleComp
 private abbrev protocol : Protocol :=
   .message Bool fun _ => .challenge Bool (.message Bool fun _ => .done)
 
-private instance : DecidableEq (ChallengeNode plainSig protocol) := by
+private instance : DecidableEq (ChallengeNode plainRoles protocol) := by
   letI : DecidableEq (Node protocol) := inferInstanceAs
     (DecidableEq (PUnit ⊕ ((m : Bool) ×
       (PUnit ⊕ ((_ : Unit) × (PUnit ⊕ ((_ : Bool) × PEmpty)))))))
   infer_instance
 
-private instance (q : ChallengeNode plainSig protocol) :
-    SampleableType (challengeSpec plainSig protocol q) := by
+private instance (q : ChallengeNode plainRoles protocol) :
+    SampleableType (challengeSpec plainRoles protocol q) := by
   obtain ⟨(_ | ⟨_, _ | ⟨_, _ | ⟨_, impossible⟩⟩⟩), h⟩ := q
   · contradiction
   · exact (inferInstance : SampleableType Bool)
@@ -115,7 +115,7 @@ run_cmd do
 
 private abbrev keyedSpec := worldSpec + keyedChallengeSpec Unit protocol
 
-private def chooserNode : ChallengeNode plainSig protocol := ⟨.inr ⟨true, .inl ()⟩, rfl⟩
+private def chooserNode : ChallengeNode plainRoles protocol := ⟨.inr ⟨true, .inl ()⟩, rfl⟩
 
 -- The chooser sets the world bit and queries the challenge on the true branch.
 -- The proof starts on the false branch, where completion queries a different challenge key.
@@ -143,7 +143,7 @@ private def compiledExtractor :
   extraction.toNARG
 
 private def decoder :
-    Extractor.OutputDecoder (s := Protocol.narg (Path protocol)) (l := plainSig)
+    Extractor.OutputDecoder (s := Protocol.narg (Path protocol)) (l := plainRoles)
       (Out := fun _ => Unit) (Wout := fun _ => Unit)
       (NARG.Verifier.proofOutput (Path protocol) ∘ Protocol.narg.pathEquiv) where
   claim _ _ := some ()
