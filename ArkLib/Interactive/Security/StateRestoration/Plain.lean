@@ -16,9 +16,6 @@ Completion uses the same oracle. The verifier sees the completed view and querie
 
 This is the plain-protocol game of [ChiesaYogev2024, v1.2, Definition 13.2.1] and
 [CO25, Definition 3.12]. The output type may depend on both the statement and the path.
-
-`Legacy/SRTransfer.lean` connects this game to the legacy single-salt plain game.
-The bridge to the fixed-round oracle game in `StateRestoration/Game.lean` is future work.
 -/
 
 @[expose] public section

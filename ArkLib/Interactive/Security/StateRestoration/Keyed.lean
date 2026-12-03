@@ -13,8 +13,6 @@ public import ArkLib.Interactive.Security.ChallengeReplay
 
 One challenge oracle serves every input statement. Its keys combine the input statement with
 the challenge node, which identifies the position and the preceding prover messages.
-
-`Legacy/SRKeys.lean` identifies these keys with those of the legacy single-salt game.
 -/
 
 @[expose] public section

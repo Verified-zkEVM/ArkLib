@@ -33,7 +33,7 @@ local notation "L" => srVerifierMessageOracle (S × Salt) pSpec
 local notation "tableImpl" => fun table : QueryImpl L Id => srFixedTableImpl
   (srTransportTable (srKeyEquiv S Salt pSpec) (srAnswerEquiv S Salt pSpec) table)
 
-/-- Read the salt and the sequence of legacy prover messages from the selected path. -/
+/-- Return the input statement, the salt and the legacy prover messages encoded by the path. -/
 def srLegacyOutput (a : (stmt : S) × (path : Path (saltedProtocol Salt pSpec)) × Out stmt path) :
     (S × Salt) × pSpec.Messages :=
   ((a.1, a.2.1.1), srPathMessages pSpec a.2.1.2)
@@ -51,7 +51,8 @@ theorem lowerSRProver_bound (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) 
   rw [lowerSRProver, isQueryBoundP_map_iff]
   exact srLegacyRoute_queryBound adv h
 
-/-- With a fixed challenge table, translating a prover preserves its statement and messages. -/
+/-- Under a fixed challenge table, the translated prover returns the same statement, salt
+and prover messages as the keyed prover run against the corresponding table. -/
 theorem simulate_lowerSRProver (table : QueryImpl L Id)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out) :
     simulateQ (srFixedTableImpl table) (lowerSRProver adv) =
@@ -98,8 +99,8 @@ variable [Finite (srVerifierMessageOracle (S × Salt) pSpec).Domain]
   [DecidableEq S] [DecidableEq (ChallengeNode plainSig (saltedProtocol Salt pSpec))]
   [∀ q, SampleableType (challengeSpec plainSig (saltedProtocol Salt pSpec) q)]
 
-/-- The lazy salted experiment agrees with a legacy initializer with the uniform table law.
-The finiteness assumption applies to the challenge keys. -/
+/-- With finitely many challenge keys, the empty-world salted experiment with lazy challenge
+sampling has the same law as the program run against a uniformly sampled legacy table. -/
 theorem srExperiment_eq_legacyTable {α : Type}
     (init : ProbComp (QueryImpl L Id))
     (hInit : HasUniformTableLaw init)
@@ -111,7 +112,8 @@ theorem srExperiment_eq_legacyTable {α : Type}
   exact srExperiment_evalDistEq_eager init hInit (srKeyEquiv S Salt pSpec)
     (srAnswerEquiv S Salt pSpec) p
 
-/-- A keyed prover and its single-salt translation have the same false acceptance probability. -/
+/-- With a uniform challenge table, a keyed prover and its single-salt translation have the
+same probability of an input outside `langIn` and an accepted output in `langOut`. -/
 theorem srSoundnessFailure_eq_legacy
     (init : ProbComp (QueryImpl L Id))
     (hInit : HasUniformTableLaw init)

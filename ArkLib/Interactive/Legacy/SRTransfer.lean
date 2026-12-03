@@ -47,7 +47,8 @@ variable {S T W : Type} {s : Protocol} {Out : S → Path s → Type}
   (counts : ℕ ⊕ (PEmpty ⊕ (S × ChallengeNode plainSig s)) → Prop) [DecidablePred counts]
   (Q : ℕ) (ε : ENNReal)
 
-/-- State the native soundness bound as a probability on the untagged program result. -/
+/-- Empty-world keyed soundness at `Q` is equivalent to bounding the soundness failure
+probability by `ε` for every prover output family and every prover within `Q`. -/
 theorem srSoundness_iff_program (langIn : Set S) (langOut : Set T) :
     V.srSoundness srEmptyWorld counts (legacyLang langIn) ((legacyLang langOut).const _) Q ε ↔
       ∀ (Out : S → Path s → Type) (adv : SRProver []ₒ S s Out), IsQueryBoundP adv counts Q →
@@ -106,7 +107,9 @@ local notation "AcceptRelation" => PromiseRelation.const (legacyRel IP.acceptRel
 local notation "witness" => (fun _ _ _ _ => some ())
 local notation "readOut" => (fun _ _ _ => id)
 
-/-- State the native knowledge bound for a Boolean verifier as an extraction failure probability. -/
+/-- For an empty-world Boolean verifier with unit output witness, keyed knowledge soundness
+with `E` at `Q` is equivalent to bounding the extraction failure probability by `ε` for
+every prover within `Q`. -/
 theorem srKnowledgeSoundnessWith_iff_program
     (relation : Set (S × W)) (E : SRExtractor []ₒ S s (fun _ => W) (fun _ _ => Unit)) :
     V.srKnowledgeSoundnessWith (Out := Out) srEmptyWorld counts (legacyRel relation)
@@ -226,7 +229,9 @@ theorem srKnowledgeSoundnessWith_of_legacy
   rw [srKnowledgeFailure_eq_legacy init hInit]
   exact h (lowerSRProver adv) (lowerSRProver_bound adv hAdv)
 
-/-- Transfer a legacy reduction guarantee specialized to the IP extractor and output relation. -/
+/-- A legacy reduction bound for the IP acceptance relation and the reduction form of `E`
+implies keyed knowledge soundness with the embedded `E` at the same budget and error under
+uniform challenge sampling. -/
 theorem srKnowledgeSoundnessWith_of_legacyReduction
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : HasUniformTableLaw init)
@@ -259,7 +264,8 @@ theorem srKnowledgeSoundness_of_legacy
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor E, srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q ε hE⟩
 
-/-- Translate one legacy IP extractor for all budgets, preserving the error function. -/
+/-- If one legacy IP extractor achieves `error Q` at every budget `Q`, one keyed extractor
+achieves those bounds under uniform challenge sampling. -/
 theorem srKnowledgeSoundness_uniform_of_legacy
     (init : ProbComp (QueryImpl LegacyTableSpec Id))
     (hInit : HasUniformTableLaw init)

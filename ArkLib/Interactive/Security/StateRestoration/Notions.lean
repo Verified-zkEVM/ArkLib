@@ -15,9 +15,6 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 The adaptive model restricts the prover by its query budget. Completion and verification run
 after the prover, and extraction continues from the state left by verification.
-
-`Legacy/SRTransfer.lean` transfers legacy single-salt plain IP guarantees to these notions.
-The transfer preserves both the prover's query budget and the error.
 -/
 
 @[expose] public section
@@ -64,8 +61,8 @@ def srExtractionGame (V : Verifier ambient s S T)
   let obs ← srGame V adv
   (fun w => ⟨obs.stmt, obs, w⟩) <$> obs.extractWith witness readOut E
 
-/-- Projecting the statement and outcome after extraction gives the same law as projecting
-them before extraction. The extractor resumes from the state left by the verifier. -/
+/-- Every function of the statement and outcome has the same law in the extraction experiment
+and in the experiment without extraction. -/
 theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient s S T)
     (oracle : StatefulOracle unifSpec (ambient + keyedChallengeSpec S s))
     {output : PromiseRelation.Family (Path s) T}

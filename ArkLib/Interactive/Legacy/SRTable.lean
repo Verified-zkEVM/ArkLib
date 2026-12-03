@@ -24,7 +24,7 @@ open OracleComp OracleSpec MeasureTheory
 
 variable {ι κ α : Type} {spec : OracleSpec ι} {legacy : OracleSpec κ}
 
-/-- An empty world with no setup effects. -/
+/-- An empty ambient world with a pure initial state and uniform draws as imports. -/
 def srEmptyWorld : StatefulOracle unifSpec []ₒ :=
   .empty
 
@@ -91,7 +91,7 @@ abbrev HasUniformTableLaw (init : ProbComp (QueryImpl legacy Id)) : Prop :=
   let : MeasurableSpace (QueryImpl legacy Id) := ⊤
   𝒟[init] = ProbabilityTheory.uniformOn Set.univ
 
-/-- The standard uniform sampler satisfies the initializer hypothesis. -/
+/-- A draw from a `SampleableType` on the table type has the uniform table law. -/
 theorem hasUniformTableLaw_selectElem (sampler : SampleableType (QueryImpl legacy Id)) :
     HasUniformTableLaw sampler.selectElem := by
   let : MeasurableSpace (QueryImpl legacy Id) := ⊤
@@ -102,8 +102,8 @@ theorem hasUniformTableLaw_map {β : Type} [SampleableType β]
     (e : β ≃ QueryImpl legacy Id) : HasUniformTableLaw (e <$> ($ᵗ β)) :=
   hasUniformTableLaw_selectElem (SampleableType.ofEquiv e)
 
-/-- Compare lazy keyed sampling with an eager uniform table on the corresponding legacy keys.
-The empty-world experiments give every program the same law, including its private draws. -/
+/-- With finitely many keys, the lazy cache and a uniformly sampled legacy table give the
+same law for every program in the empty world. Both experiments preserve private draws. -/
 theorem srExperiment_evalDistEq_eager [DecidableEq ι] [Finite ι]
     [∀ q, SampleableType (spec.Range q)]
     (init : ProbComp (QueryImpl legacy Id)) (hInit : HasUniformTableLaw init)

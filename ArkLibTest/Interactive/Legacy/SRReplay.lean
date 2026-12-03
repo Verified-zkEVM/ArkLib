@@ -20,7 +20,7 @@ abbrev replaySpec : ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Bool]⟩
 def replayChallenge : ChallengeNode plainSig (saltedProtocol Unit replaySpec) :=
   ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
 
-/-- Accept precisely when the prover copies the challenge. -/
+/-- Return `true` exactly when the prover copies the challenge. -/
 def replayVerifier {S : Type} : IP.Verifier S replaySpec :=
   ⟨fun _ tr => pure (decide (Eq (α := Bool) (tr 0) (tr 1)))⟩
 
