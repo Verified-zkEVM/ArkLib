@@ -10,12 +10,12 @@ public import ArkLib.Interactive.Security.Model
 /-!
 # Soundness
 
-Soundness is a property of the verifier alone: no prover, honest or not, should convince it of a
-false statement. [ChiesaYogev2024] (Definitions 13.1.2 and 23.1.2) states it for a proof of a
-relation `R`: the proof has soundness error `ε` if for every `x ∉ L(R)` and every malicious prover
-`P*`, `Pr[⟨P*, V(x)⟩ = 1] ≤ ε(x)`. The Lean definition generalizes this to reductions. A verifier
-`V` is sound for languages `L_in`, `L_out` with error `ε` if for every `x ∉ L_in` and every
-prover `P*`,
+Soundness bounds the probability that a prover convinces the verifier of a false statement.
+[ChiesaYogev2024] (Definitions 13.1.2 and 23.1.2) defines soundness for a proof of a relation
+`R`. For every `x ∉ L(R)` and every malicious prover `P*`, the proof must satisfy
+`Pr[⟨P*, V(x)⟩ = 1] ≤ ε(x)`. The Lean definition generalizes this to reductions. A verifier `V`
+is sound for languages `L_in`, `L_out` with error `ε` if the following bound holds for every
+`x ∉ L_in` and every prover `P*`.
 ```text
 Pr[ V accepts with an output statement x' ∈ L_out ]  ≤  ε.
 ```
@@ -25,29 +25,34 @@ states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Sec
 ## From the paper to the Lean definition
 
 * **Languages.** `input : PromiseRelation S` is a promise relation, and
-  `output : PromiseRelation.Family Ctx T` is one promise relation for each context
-  (`Relation/Basic.lean`). Their languages `input.language x` and `(output ctx).language t` say
-  that some witness exists. A false input is `¬ input.language stmt`.
-* **Admissibility.** `input.admissible stmt` is a promise on the input, such as a degree
-  bound. Soundness quantifies only over admissible false inputs, the NO side of the promise
-  problem. A `Relation` coerced to a promise relation has the trivial promise and gives the
-  paper's statement.
-* **The provers.** `P*` ranges over `M.Adv stmt` for an `AdversaryModel` `M`
-  (`Security/Model.lean`). In the classical model this is every prover strategy, with any
-  private state. `Verifier.soundness` also quantifies over the prover's output type.
-* **The challenges.** The classical model takes the challenge handler `challenges` as an
-  argument. The papers' public-coin verifier is the uniform handler `challengeQueryImpl`. With
-  another handler the bound is about that distribution.
-* **The event.** `verdict obs = some t ∧ (output (context obs)).language t`. A rejected run has
-  verdict `none`, and a failed run has no mass. Neither counts as acceptance.
-* **The bound.** `M.outcome stmt adv event ≤ ε`. For a general model this is the outer measure
-  of the event. The event therefore need not be measurable. The book's error `ε(x)` may depend
-  on the input; here one `ε` bounds every admissible false input.
+  `output : PromiseRelation.Family Ctx T` gives a promise relation for each context
+  (`Relation/Basic.lean`). The predicates `input.language stmt` and `(output ctx).language t`
+  assert that a witness exists for the corresponding statement.
+* **Admissibility.** `input.admissible stmt` is a promise on the input, such as a degree bound.
+  Admissible false statements are the NO instances of the promise problem. Coercing a `Relation`
+  to a promise relation gives the trivial promise and recovers the paper's input condition.
+* **The provers.** The adversary chooses the input statement. For an `AdversaryModel` `M`
+  (`Security/Model.lean`), `M.Adv` is the type of adversaries, and `M.outcome adv` is the joint
+  law of the chosen statement and the outcome. The classical model uses `AdversaryModel.ofFamily`
+  to tag each prover strategy with its fixed input. The prover can use private state. The
+  verifier-level definitions quantify over every prover output type.
+* **The challenges.** The supplied oracle answers both ambient and challenge queries. The
+  public-coin verifier can use `world.prod (.fresh _)` to sample independent uniform challenges.
+* **The event.** For a pair `z` of the chosen statement and the outcome, the event requires
+  `input.admissible z.1 ∧ ¬ input.language z.1` and
+  `∃ t, verdict z.2 = some t ∧ (output (context z.2)).language t`. Rejection gives verdict `none`,
+  and a failed run contributes no mass.
+* **The bound.** `M.outcome adv event ≤ ε` bounds the event's outer measure. The event need not
+  be measurable. The book allows `ε(x)` to depend on the input. Lean uses a single `ε` for every
+  admissible false input.
 
-`soundness` states this over any adversary model. `Verifier.soundness` and
-`OracleVerifier.soundness` plug in the classical model. `soundnessUsing` and `soundnessWith`
-state the same bound for another interpretation of the oracle queries, and
-`soundness_iff_soundnessUsing` shows the two forms agree for the classical one.
+`AdversaryModel.soundness` states the bound for any adversary model. `Verifier.soundness` and
+`OracleVerifier.soundness` use the classical model. `soundnessUsing` and `soundnessWith` state
+the same bound with another interpretation of oracle queries. `soundness_iff_soundnessUsing`
+shows that the two forms agree for the classical interpretation.
+`AdversaryModel.soundness_ofFamily_iff` recovers the per-statement bound for a family when
+statement singletons are measurable. `Verifier.soundness_iff` and `OracleVerifier.soundness_iff`
+recover the per-statement bound for their classical models.
 
 The file ends with `validAcceptance`, the event "the verifier may accept this completed
 transcript with a valid output". The round-by-round notions use it at the leaves.
@@ -65,20 +70,38 @@ namespace Interactive
 open PFunctor FreeM OracleComp Oracle
 open scoped ENNReal
 
-/-- Soundness over an adversary model: for every admissible false input `stmt` and every
-adversary `adv`, the probability that the run accepts with a true output claim is at most `ε`.
-
-`verdict obs` is the verifier's output claim in the outcome `obs`, or `none` on rejection. Its
-type may depend on a public part of the outcome, `context obs`, such as the shape path of the
-run. The output language is judged at that context. -/
-def soundness {S Obs Ctx : Type} {T : Ctx → Type} [MeasurableSpace Obs]
+/-- Every adversary chooses a statement and produces an outcome. The probability that the
+statement is admissible and false and the verdict accepts a true output is at most `ε`. -/
+def AdversaryModel.soundness {S Obs Ctx : Type} {T : Ctx → Type}
+    [MeasurableSpace S] [MeasurableSpace Obs]
     (M : AdversaryModel S Obs) (input : PromiseRelation S) (output : PromiseRelation.Family Ctx T)
     (context : Obs → Ctx) (verdict : (obs : Obs) → Option (T (context obs)))
     (ε : ℝ≥0∞) : Prop :=
-  ∀ stmt, input.admissible stmt → ¬ input.language stmt →
-    ∀ adv : M.Adv stmt,
-      M.outcome stmt adv
-        {obs | ∃ t, verdict obs = some t ∧ (output (context obs)).language t} ≤ ε
+  ∀ adv, M.outcome adv {z | input.admissible z.1 ∧ ¬ input.language z.1 ∧
+    ∃ t, verdict z.2 = some t ∧ (output (context z.2)).language t} ≤ ε
+
+/-- Tagging a family gives the usual soundness bound for each admissible false statement. -/
+theorem AdversaryModel.soundness_ofFamily_iff {S Obs Ctx : Type} {T : Ctx → Type}
+    [MeasurableSpace S] [MeasurableSingletonClass S] [MeasurableSpace Obs]
+    {Adv : S → Type*} {outcome : (stmt : S) → Adv stmt → MeasureTheory.Measure Obs}
+    {h : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1} {input : PromiseRelation S}
+    {output : PromiseRelation.Family Ctx T} {context : Obs → Ctx}
+    {verdict : (obs : Obs) → Option (T (context obs))} {ε : ℝ≥0∞} :
+    (AdversaryModel.ofFamily Adv outcome h).soundness input output context verdict ε ↔
+      ∀ stmt, input.admissible stmt → ¬ input.language stmt → ∀ adv : Adv stmt,
+        outcome stmt adv {obs | ∃ t, verdict obs = some t ∧
+          (output (context obs)).language t} ≤ ε := by
+  unfold AdversaryModel.soundness
+  simp only [AdversaryModel.ofFamily, Sigma.forall, (measurableEmbedding_prodMk_left _).map_apply]
+  constructor
+  · intro hs stmt ha hf adv
+    simpa [Set.preimage, ha, hf] using hs stmt adv
+  · intro hs stmt adv
+    by_cases ha : input.admissible stmt
+    · by_cases hf : ¬ input.language stmt
+      · simpa [Set.preimage, ha, hf] using hs stmt ha hf adv
+      · simp [Set.preimage, hf]
+    · simp [Set.preimage, ha]
 
 /-- Soundness of a plain verifier, with the run interpreted by `run` in any monad `m` that has a
 probability semantics.
@@ -198,90 +221,115 @@ def OracleVerifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDist
     (tr : Transcript oracleSig s) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) langOut stmt tr
 
-/-- Soundness of a plain verifier against every prover. This is the definition to read first.
+/-- Soundness of a plain verifier against every prover: `AdversaryModel.soundness` for the
+classical model `V.classicalModel oracle`, for every prover output type `Out`.
 
-`init` draws the initial state of the ambient oracles, `impl` answers their queries, and
-`challenges` draws the challenges. The adversary is any prover, with any output type `Out` and
-any private state. The output language is judged at the shape path of the run. -/
-abbrev Verifier.soundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+The oracle answers ambient and challenge queries. The adversary is any prover, with any private
+state. The output language is judged at the shape path of the run. -/
+abbrev Verifier.soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
-    (V : Verifier ambient s S T) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
+    (V : Verifier ambient s S T)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) : Prop :=
   ∀ Out : Transcript plainSig s → Type,
   letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
-  Interactive.soundness (V.classicalModel (Out := Out) init impl challenges) input output
+  letI : MeasurableSpace S := ⊤
+  (V.classicalModel (Out := Out) oracle).soundness input output
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
-/-- `Verifier.soundness` is `Verifier.soundnessUsing` with the classical `experiment`. -/
-theorem Verifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+/-- Classical soundness bounds the outcome law separately for every admissible false input. -/
+theorem Verifier.soundness_iff {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : Protocol} {T : Path s → Type}
-    (V : Verifier ambient s S T) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec plainSig s) ProbComp)
+    (V : Verifier ambient s S T)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) :
-    V.soundness init impl challenges input output ε ↔
-      V.soundnessUsing (experiment init impl challenges) input output ε := by
-  unfold Verifier.soundness Verifier.soundnessUsing Interactive.soundness
+    V.soundness oracle input output ε ↔
+      ∀ (Out : Transcript plainSig s → Type),
+        letI : MeasurableSpace (Outcome plainSig s Out T) := ⊤
+        ∀ stmt, input.admissible stmt → ¬ input.language stmt →
+          ∀ p : Prover plainSig ambient s Out,
+            𝒟[experiment oracle (V.run stmt p)]
+              {obs | ∃ t, obs.2.2 = some t ∧ (output (Transcript.path obs.1)).language t} ≤ ε := by
+  unfold Verifier.soundness
   apply forall_congr'
   intro Out
   let : MeasurableSpace (Outcome plainSig s Out T) := ⊤
+  let : MeasurableSpace S := ⊤
+  exact AdversaryModel.soundness_ofFamily_iff
+
+/-- `Verifier.soundness` is `Verifier.soundnessUsing` with the classical `experiment`. -/
+theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Path s → Type}
+    (V : Verifier ambient s S T)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s))
+    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T) (ε : ℝ≥0∞) :
+    V.soundness oracle input output ε ↔
+      V.soundnessUsing (experiment oracle) input output ε := by
+  rw [Verifier.soundness_iff]
+  unfold Verifier.soundnessUsing
   apply forall_congr'
-  intro stmt
-  apply forall_congr'
-  intro hadm
-  apply forall_congr'
-  intro hfalse
-  apply forall_congr'
-  intro p
-  rw [prEvent_eq_evalDist_of_discrete]
-  rfl
+  intro Out
+  let : MeasurableSpace (Outcome plainSig s Out T) := ⊤
+  simp only [prEvent_eq_evalDist_of_discrete]
 
 /-- Soundness of an oracle verifier against every prover. The input is a pair `(x, d)` of a
 statement and the data of the input oracles, and the output claim includes the data of the
 output oracles. Otherwise it is `Verifier.soundness`. -/
-abbrev OracleVerifier.soundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+abbrev OracleVerifier.soundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
-    (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
+    (V : OracleVerifier ambient s S T inputs outputs)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (ε : ℝ≥0∞) : Prop :=
   ∀ Out : Transcript oracleSig s → Type,
   letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-  Interactive.soundness (V.classicalModel (Out := Out) init impl challenges) input output
+  letI : MeasurableSpace (S × inputs.Data) := ⊤
+  (V.classicalModel (Out := Out) oracle).soundness input output
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
-/-- `OracleVerifier.soundness` is `OracleVerifier.soundnessUsing` with the classical
-`experiment`. -/
-theorem OracleVerifier.soundness_iff_soundnessUsing {ι σ : Type} {S : Type}
+/-- Classical soundness bounds the outcome law separately for every admissible false input. -/
+theorem OracleVerifier.soundness_iff {ι : Type} {S : Type}
     {ambient : OracleSpec ι}
     {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
-    (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
+    (V : OracleVerifier ambient s S T inputs outputs)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)) (ε : ℝ≥0∞) :
-    V.soundness init impl challenges input output ε ↔
-      V.soundnessUsing (experiment init impl challenges) input output ε := by
-  unfold OracleVerifier.soundness OracleVerifier.soundnessUsing Interactive.soundness
+    V.soundness oracle input output ε ↔
+      ∀ (Out : Transcript oracleSig s → Type),
+        letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
+        ∀ stmt, input.admissible stmt → ¬ input.language stmt →
+          ∀ p : Prover oracleSig ambient s Out,
+            𝒟[experiment oracle (V.run stmt.1 stmt.2 p)]
+              {obs | ∃ t, obs.2.2 = some t ∧ (output (Transcript.path obs.1)).language t} ≤ ε := by
+  unfold OracleVerifier.soundness
   apply forall_congr'
   intro Out
   let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
+  let : MeasurableSpace (S × inputs.Data) := ⊤
+  exact AdversaryModel.soundness_ofFamily_iff
+
+/-- `OracleVerifier.soundness` is `OracleVerifier.soundnessUsing` with the classical
+`experiment`. -/
+theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {S : Type}
+    {ambient : OracleSpec ι}
+    {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
+    {outputs : Path s → OracleBundle}
+    (V : OracleVerifier ambient s S T inputs outputs)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
+    (input : PromiseRelation (S × inputs.Data))
+    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)) (ε : ℝ≥0∞) :
+    V.soundness oracle input output ε ↔
+      V.soundnessUsing (experiment oracle) input output ε := by
+  rw [OracleVerifier.soundness_iff]
+  unfold OracleVerifier.soundnessUsing
   apply forall_congr'
-  intro stmt
-  apply forall_congr'
-  intro hadm
-  apply forall_congr'
-  intro hfalse
-  apply forall_congr'
-  intro p
-  rw [prEvent_eq_evalDist_of_discrete]
-  rfl
+  intro Out
+  let : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
+  simp only [prEvent_eq_evalDist_of_discrete]
 
 /-! ### Valid acceptance at a completed transcript
 

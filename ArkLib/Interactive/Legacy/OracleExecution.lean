@@ -83,6 +83,8 @@ def toPlainFrom {M : Type → Type} [Functor M] (agent : Participant) :
     toPlainChoice agent ⟨k, by omega⟩ _ rfl
       (fun _ q => toPlainFrom agent (k + 1) m (by omega) q) <$> p
 
+/-- With `m + 1` rounds left, `toPlainFrom` transports the first slot with `toPlainChoice` and
+the rest of the strategy with `toPlainFrom` from round `k + 1`. -/
 theorem toPlainFrom_succ {M : Type → Type} [Functor M] (agent : Participant) (k m : ℕ)
     (h : k + (m + 1) = n) {Out : Transcript oracleSig (oracleSuffix pSpec k (m + 1) h) → Type}
     (p : PureEnd oracleSig M agent (oracleSuffix pSpec k (m + 1) h) Out) :
@@ -176,6 +178,7 @@ theorem runWith_toPlainFrom {M : Type → Type} [Monad M] [LawfulMonad M] (order
       (fun _ q => toPlainFrom .counterpart (k + 1) m (by omega) q)
       (fun _ pn cn => runWith_toPlainFrom order (k + 1) m (by omega) pn cn)
 
+/-- Transporting a mapped slot payload is transporting the payload with the composed map. -/
 theorem toPlainChoice_map (agent : Participant) (j : Fin n) (D : Direction)
     (hD : pSpec.dir j = D) {A A' : Move oracleSig (oraclePos pSpec j D hD) → Type}
     {B : Move plainSig (plainPos D (pSpec.«Type» j)) → Type}
@@ -186,6 +189,7 @@ theorem toPlainChoice_map (agent : Participant) (j : Fin n) (D : Direction)
       toPlainChoice agent j D hD (fun x a => f x (g _ a)) v := by
   cases D <;> cases agent <;> rfl
 
+/-- Mapping a transported slot payload is transporting it with the composed map. -/
 theorem map_toPlainChoice (agent : Participant) (j : Fin n) (D : Direction)
     (hD : pSpec.dir j = D) {A : Move oracleSig (oraclePos pSpec j D hD) → Type}
     {B B' : Move plainSig (plainPos D (pSpec.«Type» j)) → Type}
@@ -196,7 +200,8 @@ theorem map_toPlainChoice (agent : Participant) (j : Fin n) (D : Direction)
       toPlainChoice agent j D hD (fun x a => g x (f x a)) v := by
   cases D <;> cases agent <;> rfl
 
-/-- **Simulation commutes with the transport.** -/
+/-- **Simulation commutes with the transport.** Transporting a simulated prover to the plain tree
+is simulating its transport. -/
 theorem toPlainFrom_simulate {κ κ' : Type} {spec : OracleSpec κ} {spec' : OracleSpec κ'}
     (F : QueryImpl spec (OracleComp spec')) :
     (k m : ℕ) → (h : k + m = n) → {Out : Transcript oracleSig (oracleSuffix pSpec k m h) → Type} →
@@ -227,6 +232,8 @@ def toPlainMove (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D) →
   | .P_to_V, _, x => x
   | .V_to_P, _, x => x
 
+/-- `toPlainMove` sends the oracle move of a legacy payload to the plain move of the same
+payload. -/
 theorem toPlainMove_symm (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D) →
     (y : pSpec.«Type» j) →
     toPlainMove j D hD ((oracleMoveEquiv pSpec j D hD).symm y) = (plainMoveEquiv D _).symm y
@@ -264,6 +271,8 @@ theorem map_oracleLegacyDraw {M : Type → Type} [Functor M] [LawfulFunctor M]
 
 /-! ### The sampler -/
 
+/-- At an oracle payload node, the sampler returns, without effect, the sampler of the rest of
+the tree. -/
 theorem oracle_sampler_payload {M : Type → Type} [Monad M] [LawfulMonad M] (j : Fin n)
     (hD : pSpec.dir j = .P_to_V) (rest : OracleProtocol)
     (draw : (c : ChallengeNode oracleSig
@@ -275,6 +284,8 @@ theorem oracle_sampler_payload {M : Type → Type} [Monad M] [LawfulMonad M] (j 
   erw [LawfulApplicative.map_pure]
   rfl
 
+/-- At a challenge node of the oracle tree, the sampler draws the challenge with `draw` and pairs
+it with the sampler of the rest of the tree. -/
 theorem oracle_sampler_challenge {M : Type → Type} [Monad M] [LawfulMonad M] (j : Fin n)
     (hD : pSpec.dir j = .V_to_P) (rest : OracleProtocol)
     (draw : (c : ChallengeNode oracleSig
@@ -386,6 +397,8 @@ end Prover
 section Transcript
 
 omit Oₘ in
+/-- Decoding a path that starts with move `d` at round `k` appends the decoded `d` to the prefix
+and decodes the rest from round `k + 1`. -/
 theorem decodeFrom_succ {P : PFunctor.{1, 0}} (l : PFunctor.Lens P rolePoly0)
     (pos : Fin n → P.A) (e : (j : Fin n) → Move l (pos j) ≃ pSpec.«Type» j) (k m : ℕ)
     (h : k + (m + 1) = n) (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
@@ -406,12 +419,16 @@ theorem decodeFrom_succ_self {P : PFunctor.{1, 0}} (l : PFunctor.Lens P rolePoly
   rw [decodeFrom_succ, decodeFrom_lt l pos e (k + 1) m (by omega) _ rest ⟨k, by omega⟩ (by simp)]
   exact eq_of_heq (ProtocolSpec.Transcript.concat_apply_last (m := ⟨k, by omega⟩) pre _ k rfl _)
 
+/-- `toOracleMove` sends the plain move of a legacy payload to the oracle move of the same
+payload. -/
 theorem toOracleMove_symm (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D) →
     (y : pSpec.«Type» j) →
     toOracleMove j D hD ((plainMoveEquiv D _).symm y) = (oracleMoveEquiv pSpec j D hD).symm y
   | .P_to_V, _, _ => rfl
   | .V_to_P, _, _ => rfl
 
+/-- Reading the plain encoding of a legacy transcript on the oracle tree gives its oracle
+encoding. -/
 theorem toOraclePath_encodeFrom (T : FullTranscript pSpec) : (k m : ℕ) → (h : k + m = n) →
     toOraclePath k m h
         (encodeFrom plainSig (plainRound pSpec) (fun _ => plainMoveEquiv _ _) T k m h) =
@@ -430,12 +447,15 @@ theorem oracleDecode_toOraclePath (tr : Transcript plainSig (protocol pSpec)) :
   rw [toOraclePath_encodeFrom]
   exact (oracleTranscriptEquiv pSpec).right_inv _
 
+/-- The challenge in the view of a challenge round's move is the legacy challenge of that
+move. -/
 theorem viewChallenge_eraseOracle (j : Fin n) : (D : Direction) → (hD : pSpec.dir j = D) →
     (hV : D = .V_to_P) → (d : Move oracleSig (oraclePos pSpec j D hD)) →
     viewChallenge j D hD hV (eraseOracle.map _ d) = oracleMoveEquiv pSpec j D hD d
   | .V_to_P, _, _, _ => rfl
 
 omit Oₘ in
+/-- Mapping the moves of a chain path maps its first move and then the moves of the rest. -/
 theorem mapMoves_chain_succ {P : PFunctor.{1, 0}} {l l' : PFunctor.Lens P rolePoly0}
     (g : PathAlong.MoveMap l l') (pos : Fin n → P.A) (k m : ℕ) (h : k + (m + 1) = n)
     (d : Move l (pos ⟨k, by omega⟩)) (rest : Transcript l (chain pos (k + 1) m (by omega))) :
@@ -703,6 +723,8 @@ private theorem map_bind_map_pure {m : Type → Type} [Monad m] [LawfulMonad m] 
   simp
 
 omit [∀ t, Inhabited (oSpec.Range t)] Oₘ in
+/-- Lifting a shared-oracle program into the legacy ambient spec is simulating it with
+`liftShared`. -/
 theorem liftComp_eq_simulateQ_liftShared {α : Type} (x : OracleComp oSpec α) :
     liftComp x (oSpec + [pSpec.Challenge]ₒ) = simulateQ (liftShared oSpec pSpec) x := rfl
 
@@ -716,6 +738,7 @@ def oracleFinalize
   r.2.2.map fun t => ((oracleDecode pSpec r.1, r.2.1), t)
 
 omit [∀ t, Inhabited (oSpec.Range t)] Oₛₒ in
+/-- Finalizing a plain outcome read on the oracle tree is finalizing the plain outcome. -/
 theorem oracleFinalize_toOracleOutcome
     (r : Outcome plainSig (protocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) :
@@ -818,8 +841,8 @@ theorem oracleFinalize_observeWith_counterpartFirst
   exact congrArg (· <$> _) (funext fun r => oracleFinalize_toOracleOutcome r)
 
 omit [∀ t, Inhabited (oSpec.Range t)] in
-/-- For the embedded honest oracle prover with pure challenge slots, the two schedules give the
-same oracle outcome. -/
+/-- For the embedded legacy oracle prover `P` with pure challenge slots, the focal-first and
+counterpart-first schedules give the same oracle outcome. -/
 theorem oracleObserveWith_focalFirst_eq [∀ t, Inhabited (oSpec.Range t)] {WitIn WitOut : Type}
     (P : _root_.OracleProver oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (hP : PureChallengeSlots P)
@@ -866,23 +889,23 @@ variable {σ : Type}
 oracle verifier, in the experiment with the reindexed legacy challenge implementation, is the
 same statistic of the plain run of the legacy verifier read as a plain verifier, against the
 transported prover. -/
-theorem experiment_embedOracleVerifier_run (init : ProbComp σ)
-    (impl : QueryImpl oSpec (StateT σ ProbComp)) (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
+theorem experiment_embedOracleVerifier_run (world : StatefulOracle unifSpec oSpec)
+    (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
     (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) {β : Type}
     (f : Outcome oracleSig (oracleProtocol pSpec) Out
       (fun _ => StmtOut × (∀ i, OStmtOut i)) → β) :
-    experiment init impl (oracleChallengeImpl chImpl)
+    experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
         (f <$> (embedOracleVerifier V).run stmt oStmt p) =
-      experiment init impl (plainChallengeImpl chImpl)
+      experiment (world.prod (.ofStateless (plainChallengeImpl chImpl)))
         ((f ∘ toOracleOutcome) <$>
           (embedVerifier V.toVerifier).run (stmt, oStmt)
             (toPlainFrom .focal 0 n (Nat.zero_add n) p)) := by
   rw [Layout.experiment_challengeReindex, experiment_challengeReindex, simulateQ_map,
     simulateQ_map]
   erw [simulateQ_embedOracleVerifier_run]
-  exact congrArg (experiment init impl chImpl)
+  exact congrArg (experiment (world.prod (.ofStateless chImpl)))
     (comp_map (f := OracleComp (oSpec + [pSpec.Challenge]ₒ)) toOracleOutcome f _).symm
 
 /-- The two schedules of the oracle outcome of the embedded oracle verifier have the same
@@ -900,49 +923,52 @@ theorem distEqFrom_oracleObserveWith (impl : QueryImpl oSpec (StateT σ ProbComp
 /-- **Oracle outcome transfer.** For every prover, the oracle outcome under the
 reindexed challenge implementation has the distribution of the counterpart-first oracle
 outcome. -/
-theorem experiment_oracleVerifier_run_evalDistEq (init : ProbComp σ)
-    (impl : QueryImpl oSpec (StateT σ ProbComp)) (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
+theorem experiment_oracleVerifier_run_evalDistEq (world : StatefulOracle unifSpec oSpec)
+    (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) {Out : Transcript oracleSig (oracleProtocol pSpec) → Type}
     (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) Out) {β : Type}
     (f : Outcome oracleSig (oracleProtocol pSpec) Out
       (fun _ => StmtOut × (∀ i, OStmtOut i)) → β) :
-    experiment init impl (oracleChallengeImpl chImpl)
+    experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
         (f <$> (embedOracleVerifier V).run stmt oStmt p) =ᵈ
-      experiment init impl chImpl
+      experiment (world.prod (.ofStateless chImpl))
         (f <$> oracleObserveWith .counterpartFirst (embedOracleVerifier V) stmt oStmt p) := by
   rw [oracleChallengeImpl, Layout.experiment_challengeReindex, simulateQ_map,
     simulateQ_oracleVerifier_run]
-  exact experiment_evalDistEq init impl chImpl
-    ((distEqFrom_oracleObserveWith impl chImpl V stmt oStmt p).map f)
+  exact experiment_prod_ofStateless_evalDistEq world chImpl chImpl
+    ((distEqFrom_oracleObserveWith world.impl chImpl V stmt oStmt p).map f)
 
 /-- **Execution correspondence for oracle reductions in distribution.** The finalized run of
 the embedded oracle verifier against the embedded oracle prover, with challenges drawn by the
 reindexed legacy challenge implementation, has the distribution of the legacy oracle reduction's
 execution. -/
-theorem experiment_oracleFinalize_run_evalDistEq {WitIn WitOut : Type} (init : ProbComp σ)
-    (impl : QueryImpl oSpec (StateT σ ProbComp)) (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
-    (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
-    (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :
-    experiment init impl (oracleChallengeImpl chImpl)
-        (oracleFinalize <$> (embedOracleVerifier R.verifier).run stmt oStmt
-          (embedOracleProver R.prover stmt oStmt wit)) =ᵈ
-      experiment init impl chImpl (R.run stmt oStmt wit).run := by
-  rw [← oracleFinalize_observeWith_counterpartFirst]
-  exact experiment_oracleVerifier_run_evalDistEq init impl chImpl _ stmt oStmt _ oracleFinalize
-
-/-- **Execution correspondence for oracle reductions as measures.** -/
-theorem evalDist_experiment_oracleFinalize_run {WitIn WitOut : Type}
-    [MeasurableSpace (LegacyResult pSpec (StmtOut × (∀ i, OStmtOut i)) WitOut)]
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+theorem experiment_oracleFinalize_run_evalDistEq {WitIn WitOut : Type}
+    (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :
-    𝒟[experiment init impl (oracleChallengeImpl chImpl)
+    experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
+        (oracleFinalize <$> (embedOracleVerifier R.verifier).run stmt oStmt
+          (embedOracleProver R.prover stmt oStmt wit)) =ᵈ
+      experiment (world.prod (.ofStateless chImpl)) (R.run stmt oStmt wit).run := by
+  rw [← oracleFinalize_observeWith_counterpartFirst]
+  exact experiment_oracleVerifier_run_evalDistEq world chImpl _ stmt oStmt _ oracleFinalize
+
+/-- **Execution correspondence for oracle reductions as measures.** For every measurable
+structure on the legacy result, the output measure of the finalized embedded run equals the
+output measure of the legacy oracle reduction's execution. -/
+theorem evalDist_experiment_oracleFinalize_run {WitIn WitOut : Type}
+    [MeasurableSpace (LegacyResult pSpec (StmtOut × (∀ i, OStmtOut i)) WitOut)]
+    (world : StatefulOracle unifSpec oSpec)
+    (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
+    (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)
+    (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (wit : WitIn) :
+    𝒟[experiment (world.prod (.ofStateless (oracleChallengeImpl chImpl)))
         (oracleFinalize <$> (embedOracleVerifier R.verifier).run stmt oStmt
           (embedOracleProver R.prover stmt oStmt wit))] =
-      𝒟[experiment init impl chImpl (R.run stmt oStmt wit).run] :=
-  (experiment_oracleFinalize_run_evalDistEq init impl chImpl R stmt oStmt wit).evalDist_eq
+      𝒟[experiment (world.prod (.ofStateless chImpl)) (R.run stmt oStmt wit).run] :=
+  (experiment_oracleFinalize_run_evalDistEq world chImpl R stmt oStmt wit).evalDist_eq
 
 end Embedded
 

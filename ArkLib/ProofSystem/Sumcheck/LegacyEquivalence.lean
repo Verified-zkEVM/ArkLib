@@ -505,6 +505,16 @@ theorem challengeQueryImpl_eq_legacy (n : ℕ) :
   OracleVerifier.queryImpl_eq_cast _ _ _ fun c c' _ =>
     (challengeQueryImpl_heq R deg n c).trans (legacyChallengeImpl_heq R deg n c').symm
 
+/-- Transporting a joint oracle with a separate challenge handler transports only that handler. -/
+theorem statefulOracle_prod_cast {ι : Type} {ambient : OracleSpec ι}
+    {s s' : OracleProtocol} (e : s' = s) (world : StatefulOracle unifSpec ambient)
+    (draw : QueryImpl (challengeSpec oracleSig s') ProbComp) :
+    (e ▸ world.prod (.ofStateless draw) :
+        StatefulOracle unifSpec (ambient + challengeSpec oracleSig s)) =
+      world.prod (.ofStateless (e ▸ draw)) := by
+  subst e
+  rfl
+
 end ChallengeImpl
 
 /-! ## Program equality -/

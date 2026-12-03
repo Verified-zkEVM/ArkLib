@@ -170,16 +170,15 @@ abbrev Output : Path protocol → Type :=
   rel t _ := t.2 ⟨⟩ true = true
 
 /-- The inner verifier never accepts an input whose oracle answers `false` at `true`. -/
-theorem innerVerifier_soundness {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl noAmbient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig protocol) ProbComp) :
-    innerVerifier.soundness init impl challenges innerInput outputRelation 0 := by
+theorem innerVerifier_soundness
+    (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleSig protocol)) :
+    innerVerifier.soundness oracle innerInput outputRelation 0 := by
   rw [OracleVerifier.soundness_iff_soundnessUsing]
   intro Out stmt _ hlang prover
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
   obtain ⟨v, msgs, hv, -⟩ := innerVerifier.compatible_of_mem_support_run _ _ prover
-    (support_experiment_subset _ _ _ _ hobs) ht
+    (support_experiment_subset _ _ hobs) ht
   have hfalse : stmt.2 ⟨⟩ true = false := by
     simpa [innerInput, PromiseRelation.language, Relation.language] using hlang
   revert v msgs
@@ -200,11 +199,10 @@ theorem lens_isSound :
   lift_sound _ _ _ _ _ _ := fun ⟨w, hw⟩ => ⟨w, (Bool.and_eq_true _ _).mp hw |>.2⟩
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
-theorem outerVerifier_soundness {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl noAmbient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig protocol) ProbComp) :
-    outerVerifier.soundness init impl challenges outerInput outputRelation 0 :=
-  OracleVerifier.liftContext_soundness lens innerVerifier init impl challenges lens_isSound
-    (innerVerifier_soundness init impl challenges)
+theorem outerVerifier_soundness
+    (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleSig protocol)) :
+    outerVerifier.soundness oracle outerInput outputRelation 0 :=
+  OracleVerifier.liftContext_soundness lens innerVerifier oracle lens_isSound
+    (innerVerifier_soundness oracle)
 
 end Interactive.OracleLiftContextTests

@@ -30,11 +30,33 @@ input data and oracle messages, which gives the output data directly.
   The two associations have different protocols, and their paths and statement types agree only
   propositionally. Each law is therefore an `HEq` between the two sides.
 
+## Main definitions
+
+* `OracleVerifier.decideOn`: the decision of an oracle verifier on a completed transcript.
+* `OracleVerifier.outputOn`: the output data of an oracle verifier on a completed transcript.
+* `SplitViews`, `OracleVerifier.SplitRun`: the split path of an appended run with its split views,
+  and in addition with its split bundle data.
+
+## Main statements
+
+* `OracleVerifier.append_decideOn`: an appended verifier decides on an appended run as the prefix
+  decision followed, after acceptance, by the suffix decision.
+* `OracleVerifier.append_outputOn`: once the prefix decision accepts, the output data of an
+  appended verifier is the suffix output data.
+* `OracleVerifier.append_decideOn_bind`: the same as `append_decideOn`, followed by a
+  continuation that reads the decision and the output data.
+* `Transcript.append_append_heq`: appending transcripts is associative, up to `HEq`.
+* `OracleVerifier.append_append_decideOn`, `OracleVerifier.append_append_outputOn`: the two
+  associations of three appended verifiers decide alike and give the same output data.
+
+## Implementation notes
+
 The laws are stated on runs, not as an equation of verifiers, for two reasons. First, the output
-map of an appended verifier is the output map of its certificate, and that map agrees with the
-composite of the two output maps only on accepted intermediate statements. The certificates of
-the two associations are independent, and the two verifiers can differ off the accepted runs.
-Second, a client rewrites a decision or output data on a run, which these laws state directly.
+map of an appended verifier is the output map of its `OutputCompatibility`, and that map agrees
+with the composite of the two output maps only on accepted intermediate statements. The output
+compatibilities of the two associations are independent, and the two verifiers can differ off
+the accepted runs. Second, a client rewrites a decision or output data on a run, which these laws
+state directly.
 -/
 
 @[expose] public section
@@ -50,9 +72,10 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 attribute [local implicit_reducible] projectPathAlong projectPathAlongLocalMap
   Displayed.LocalMap.toHom Displayed.LocalMap.toHomFun
 
-/-! ## Views and bundle data of an appended run -/
+/-! ### Views and bundle data of an appended run -/
 
-/-- Split views, packaged with their split path. -/
+/-- A pair of paths of the two parts of an appended protocol, with a view of each part at its
+path. -/
 abbrev SplitViews (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol) :=
   (z : (p : Path s₁) × Path (s₂ p)) × View s₁ z.1 × View (s₂ z.1) z.2
 
@@ -127,7 +150,7 @@ theorem toView_split_append (s₁ : OracleProtocol) (s₂ : Path s₁ → Oracle
     (split_mapMoves_append s₁ s₂ tr₁ tr₂))
 
 
-/-! ## Transport helpers for dependent pairs -/
+/-! ### Equalities of dependent pairs -/
 
 /-- Extend an equality of dependent pairs by a heterogeneously equal component. -/
 theorem sigma_extend {Q : Type _} {A : Q → Type _} {B : Q → Type _} {q q' : Q} {a : A q}
@@ -213,8 +236,9 @@ theorem splitRun_append (data : inputs.Data) (tr₁ : Transcript oracleSig s₁)
 /-- The decision of an appended verifier on an appended run, followed by a continuation `k` that
 reads the final decision and the output data, packaged with the result type. It equals the prefix
 decision, the suffix decision and the continuation in sequence. The continuation also reads a
-value `y` at the split path, given again as `y'` at the pair of paths; this lets the chain laws
-carry the suffix transcript and evidence through the equation. -/
+value `y` at the split path, given again as `y'` at the pair of paths. The stage chains of
+`ArkLib.Interactive.StageChain` use `y` to carry a later transcript and its output
+compatibility through the equation. -/
 theorem append_decideOn_bind {Y : (p₁ : Path s₁) → Path (s₂ p₁) → Type uY}
     {Z : (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) → Y p₁ p₂ → Type}
     (V₁ : OracleVerifier ambient s₁ S T inputs middle)
@@ -337,7 +361,7 @@ theorem append_outputOn (V₁ : OracleVerifier ambient s₁ S T inputs middle)
 
 end OracleVerifier
 
-/-! ## Associativity of appended protocols and transcripts -/
+/-! ### Associativity of appended protocols and transcripts -/
 
 section Assoc
 variable {P : PFunctor.{uA, u}} {α : Type v} {β : Type w} {γ : Type z}
@@ -498,7 +522,7 @@ theorem OracleVerifier.append_decide_congr {ι : Type} {ambient : OracleSpec ι}
 
 
 
-/-! ## Reassociation of appended verifiers -/
+/-! ### Reassociation of appended verifiers -/
 
 namespace OracleVerifier
 

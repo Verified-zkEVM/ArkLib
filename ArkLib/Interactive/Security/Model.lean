@@ -6,21 +6,21 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Oracle.Verifier
-public import VCVio.OracleComp.Constructions.SampleableType.Basic
-public import VCVio.OracleComp.SimSemantics.StateT.Measure
+public import Mathlib.MeasureTheory.MeasurableSpace.Prod
+public import VCVio.OracleComp.StatefulOracle.Stages
 
 /-!
 # Adversary models and the classical experiment
 
 The security notions of the interaction layer share one interface. An adversary model
-(`AdversaryModel`) supplies a class of adversaries and the subprobability law of each completed
-outcome. An output judgement (`OutputJudgement`) reads the verifier's verdict, the prover's claimed
-statement and the output witness from an outcome. Rejection is an outcome with a negative verdict;
-missing mass remains missing mass.
+(`AdversaryModel`) supplies a class of adversaries and the joint subprobability law of the input
+statement and the completed outcome. An output judgement (`OutputJudgement`) reads the verifier's
+verdict, the prover's claimed statement and the output witness from an outcome. A rejected run
+returns a negative verdict. A failed run contributes no mass.
 
 The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`) contains every
-prover. It interprets ambient queries with shared state and challenges with a separate stateless
-implementation (`experiment`). The relation objects retain their explicit admissibility boundary.
+prover. Its oracle answers both ambient and challenge queries and can update its state after either.
+The relation objects retain their explicit admissibility boundary.
 
 ## How the pieces fit
 
@@ -30,14 +30,15 @@ holds of the result. Here each part has its own definition.
 * `Verifier.run` (in `Execution.lean`) is one run. It returns an `Outcome`: the transcript, the
   prover's output and the verdict, where `none` is rejection. The run is a program that still
   makes queries to the ambient oracle and the challenge oracle.
-* `experiment` answers those queries. Ambient queries go to `impl`, which keeps a state that
-  starts from a draw of `init`. This is how a lazily sampled random oracle is modelled. Each
-  challenge goes to a challenge handler, an argument that keeps no state. The handler may be any
-  distribution. The uniform handler `Interactive.challengeQueryImpl` draws each challenge afresh
-  with `$ᵗ`, as in the papers' public-coin protocols. The result is a `ProbComp`, a
-  probabilistic program, and `𝒟[...]` is its distribution.
-* `AdversaryModel` collects the provers that a notion talks about and the outcome distribution
-  of each. The classical model has every prover, and its distribution is that of `experiment`.
+* `experiment` draws the initial state of a VCVio `StatefulOracle unifSpec spec` and runs the
+  program as one stage, `simulateQ oracle.impl program`. To sample independent public
+  challenges, use `world.prod (.fresh _)` with the ambient oracle `world`. To share state across
+  several stages, compose the stages in `StateT` and pass the resulting game to
+  `StatefulOracle.runGame`. The distribution of the result is `𝒟[...]`.
+* In an adaptive `AdversaryModel`, the adversary chooses the input statement. Soundness and
+  knowledge soundness bound events in its joint law with the outcome. `AdversaryModel.ofFamily`
+  gives the fixed-statement case. The classical models tag each prover with its input and run
+  `experiment` on that input.
 * `OutputJudgement` names the event. It reads the verdict, the prover's output statement and the
   output witness from an outcome. `OutputJudgement.honest` is the completeness event, and
   `OutputJudgement.valid` is the acceptance event that knowledge soundness asks the extractor to
@@ -58,15 +59,24 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
 open scoped ENNReal
 
-/-- An adversary class and the outcome distribution it induces on each input.
+/-- Adversaries that choose the input statement, with the joint law of statement and outcome. -/
+structure AdversaryModel (S Obs : Type) [MeasurableSpace S] [MeasurableSpace Obs] where
+  /-- The adversaries in the model. -/
+  Adv : Type w
+  /-- The joint law of the chosen statement and the completed outcome. -/
+  outcome : Adv → Measure (S × Obs)
+  /-- Failed runs may leave the joint law with total mass below one. -/
+  mass_le_one : ∀ adv, outcome adv Set.univ ≤ 1
 
-`Adv stmt` is the type of adversaries on the input statement `stmt`; for the classical model it
-is every prover. `outcome stmt adv` is the distribution of outcomes when `adv` runs on `stmt`. It
-is a subprobability measure (`mass_le_one`): a run that fails contributes no mass. -/
-structure AdversaryModel (S Obs : Type) [MeasurableSpace Obs] where
-  Adv : S → Type w
-  outcome : (stmt : S) → Adv stmt → Measure Obs
-  mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1
+/-- Tag each fixed-statement adversary and each outcome of its run with its input statement. -/
+noncomputable def AdversaryModel.ofFamily {S Obs : Type} [MeasurableSpace S] [MeasurableSpace Obs]
+    (Adv : S → Type w) (outcome : (stmt : S) → Adv stmt → Measure Obs)
+    (mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1) : AdversaryModel S Obs where
+  Adv := (stmt : S) × Adv stmt
+  outcome adv := (outcome adv.1 adv.2).map (Prod.mk adv.1)
+  mass_le_one adv := by
+    simpa only [Measure.map_apply measurable_prodMk_left MeasurableSet.univ, Set.preimage_univ]
+      using mass_le_one adv.1 adv.2
 
 /-- The accepted statement and witness used to judge a completed outcome.
 
@@ -102,8 +112,8 @@ def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
   witness := readWitness
 
 /-- The verifier accepts with an output statement `stmt`, and `stmt` with the outcome's output
-witness is in the relation `P`. Knowledge soundness (`KnowledgeSoundness.lean`) bounds the
-probability that this event holds while the extractor finds no valid input witness. -/
+witness is in the relation `P`. `AdversaryModel.knowledgeSoundness` bounds the probability that
+this event holds while the extractor finds no valid input witness. -/
 def OutputJudgement.valid {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelation.Family Ctx T}
     (J : OutputJudgement Obs P) (obs : Obs) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt, (P (J.context obs)).rel stmt (J.witness obs stmt h)
@@ -116,72 +126,97 @@ def OutputJudgement.honest {Obs Ctx : Type} {T : Ctx → Type} {P : PromiseRelat
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
     J.proverStatement obs = stmt ∧ (P (J.context obs)).rel stmt (J.witness obs stmt h)
 
-/-- Run `program` with its oracle queries answered, as in the legacy security game.
+/-- Run a single adversary stage from a freshly initialized oracle state.
 
-`program` makes queries to two oracles: `ambient` and the challenge oracle `chal`. The
-experiment draws a starting state from `init`, answers each ambient query with `impl` (which may
-read and update the state), and answers each challenge with `challengeQueryImpl`, which keeps
-no state. The result is a probabilistic program whose distribution is the game's outcome
-distribution. -/
-def experiment {ι κ σ α : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
-    (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challengeQueryImpl : QueryImpl chal ProbComp) (program : OracleComp (ambient + chal) α) :
-    ProbComp α := do
-  let handler : QueryImpl (ambient + chal) (StateT σ ProbComp) :=
-    QueryImpl.addLift impl challengeQueryImpl
-  (simulateQ handler program).run' (← init)
+The program queries only the interface `spec` that the oracle exposes. The oracle draws its
+initial state and its answers with uniform coins (`unifSpec`). VCVio's
+`StatefulOracle.experiment` also lets the program query those coins; `experiment_eq_liftComp`
+relates the two. -/
+def experiment {ι α : Type} {spec : OracleSpec ι} (oracle : StatefulOracle unifSpec spec)
+    (program : OracleComp spec α) : ProbComp α :=
+  oracle.runGame (simulateQ oracle.impl program)
+
+/-- The single-interface experiment is VCVio's experiment of the program lifted past the coins. -/
+theorem experiment_eq_liftComp {ι α : Type} {spec : OracleSpec ι}
+    (oracle : StatefulOracle unifSpec spec) (program : OracleComp spec α) :
+    experiment oracle program = oracle.experiment (liftComp program (unifSpec + spec)) :=
+  (StatefulOracle.experiment_liftComp oracle program).symm
 
 /-- Running a mapped program in the experiment maps the experiment's result. -/
-theorem experiment_map {ι κ σ α β : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
-    (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challengeQueryImpl : QueryImpl chal ProbComp) (f : α → β)
-    (program : OracleComp (ambient + chal) α) :
-    experiment init impl challengeQueryImpl (f <$> program) =
-      f <$> experiment init impl challengeQueryImpl program := by
-  simp only [experiment, simulateQ_map, StateT.run'_eq, StateT.run_map, Functor.map_map,
-    _root_.map_bind]
+theorem experiment_map {ι α β : Type} {spec : OracleSpec ι}
+    (oracle : StatefulOracle unifSpec spec) (f : α → β) (program : OracleComp spec α) :
+    experiment oracle (f <$> program) = f <$> experiment oracle program := by
+  simp only [experiment, StatefulOracle.runGame, simulateQ_map, StateT.run'_eq, StateT.run_map,
+    Functor.map_map, _root_.map_bind]
 
-/-- The usual fresh challenge implementation, sampled separately from shared oracle state. -/
-@[simps]
+/-- The experiment's possible results are possible results of the program. -/
+theorem support_experiment_subset {ι α : Type} {spec : OracleSpec ι}
+    (oracle : StatefulOracle unifSpec spec) (program : OracleComp spec α) :
+    support (experiment oracle program) ⊆ support program := by
+  intro x hx
+  simp only [experiment, StatefulOracle.runGame, mem_support_bind_iff] at hx
+  obtain ⟨state, -, hx⟩ := hx
+  exact support_simulateQ_run'_subset _ program state hx
+
+/-- The experiment of `world` paired with a stateless handler `answers` draws `world`'s initial
+state and runs the program with `world.impl` on the left queries and `answers` on the right ones.
+The unit state of the stateless handler disappears. -/
+theorem experiment_prod_ofStateless {ι κ α : Type} {spec : OracleSpec ι} {other : OracleSpec κ}
+    (world : StatefulOracle unifSpec spec) (answers : QueryImpl other ProbComp)
+    (program : OracleComp (spec + other) α) :
+    experiment (world.prod (.ofStateless answers)) program =
+      world.init >>= fun state =>
+        (simulateQ (QueryImpl.addLift world.impl answers :
+          QueryImpl _ (StateT world.State ProbComp))
+          program).run' state :=
+  (StatefulOracle.experiment_liftComp _ program).symm.trans
+    (StatefulOracle.experiment_prod_ofStateless world answers program)
+
+/-- Specialize `uniformSampleImpl` to protocol challenges. `StatefulOracle.fresh` uses the same
+uniform handler. -/
+@[simps!]
 def challengeQueryImpl {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
     (s : FreeM P PUnit) [∀ c, SampleableType (challengeSpec l s c)] :
-    QueryImpl (challengeSpec l s) ProbComp where
-  toFun c := $ᵗ (challengeSpec l s c)
+    QueryImpl (challengeSpec l s) ProbComp :=
+  uniformSampleImpl
 
-/-- The classical model of a verifier `V`: every prover of the protocol is an adversary, and the
-outcome distribution of a prover is that of `V.run` in `experiment`.
+/-- The classical model of a verifier `V`: every prover of the protocol is an adversary for a
+fixed input statement, and the model tags each prover with that statement. The outcome
+distribution of a prover is that of `V.run` in `experiment` on its statement.
 
 A prover here may query the ambient oracle. It has no other randomness unless `ambient` provides
 one, for example a coin oracle. -/
-noncomputable def Verifier.classicalModel {ι σ : Type} {ambient : OracleSpec ι}
+noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     {s : Protocol} {S : Type} {T : Path s → Type} {Out : Transcript plainSig s → Type}
-    [MeasurableSpace (Outcome plainSig s Out T)]
-    (V : Verifier ambient s S T) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec plainSig s) ProbComp) :
-    AdversaryModel S (Outcome plainSig s Out T) where
-  Adv _ := Prover plainSig ambient s Out
-  outcome stmt adv := 𝒟[experiment init impl challenges (V.run stmt adv)]
-  mass_le_one _ _ := evalDist_apply_univ_le_one _
+    [MeasurableSpace S] [MeasurableSpace (Outcome plainSig s Out T)]
+    (V : Verifier ambient s S T)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainSig s)) :
+    AdversaryModel S (Outcome plainSig s Out T) :=
+  .ofFamily (fun _ => Prover plainSig ambient s Out)
+    (fun stmt adv => 𝒟[experiment oracle (V.run stmt adv)])
+    (fun _ _ => evalDist_apply_univ_le_one _)
 
-/-- The classical oracle model also supplies the input oracle data to the run.
+/-- The classical model of an oracle verifier `V`: every prover of the protocol is an adversary
+for a fixed input, a statement paired with the input oracle data, and the model tags each prover
+with that input. The outcome distribution of a prover is that of `V.run` in `experiment`.
 
-The verifier itself obtains that data only through its declared query interface.
+The run receives the input oracle data, but the verifier reads it only through its declared query
+interface.
 -/
-noncomputable def OracleVerifier.classicalModel {ι σ : Type}
+noncomputable def OracleVerifier.classicalModel {ι : Type}
     {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
     {Out : Transcript oracleSig s → Type}
+    [MeasurableSpace (S × inputs.Data)]
     [MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs))]
-    (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp) :
+    (V : OracleVerifier ambient s S T inputs outputs)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s)) :
     AdversaryModel (S × inputs.Data)
-      (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) where
-  Adv _ := Prover oracleSig ambient s Out
-  outcome stmt adv := 𝒟[experiment init impl challenges (V.run stmt.1 stmt.2 adv)]
-  mass_le_one _ _ := evalDist_apply_univ_le_one _
+      (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) :=
+  .ofFamily (fun _ => Prover oracleSig ambient s Out)
+    (fun stmt adv => 𝒟[experiment oracle (V.run stmt.1 stmt.2 adv)])
+    (fun _ _ => evalDist_apply_univ_le_one _)
 
 end Interactive

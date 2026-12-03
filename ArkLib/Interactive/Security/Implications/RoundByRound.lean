@@ -20,11 +20,12 @@ challenge has probability at most its error.
 
 ## The main results
 
-* `Verifier.soundness_of_rbrSoundness` and `OracleVerifier.soundness_of_rbrSoundness` conclude
-  `soundness` from `rbrSoundness`. The error is `⨆ path, ∑ c ∈ challengeNodesOn sig s path, ε c`,
-  where `sig` is `plainSig` for a plain verifier and `oracleSig` for an oracle verifier. A
-  protocol may branch on the prover's messages. The sum therefore runs over the challenge nodes
-  of one shape path, and the bound takes the worst path.
+* `Verifier.soundness_of_rbrSoundness` proves `Verifier.soundness` for plain verifiers.
+  `OracleVerifier.soundness_of_rbrSoundness` proves `OracleVerifier.soundness` for oracle
+  verifiers. The error is `⨆ path, ∑ c ∈ challengeNodesOn sig s path, ε c`, where `sig` is
+  `plainSig` for a plain verifier and `oracleSig` for an oracle verifier. A protocol may
+  branch on the prover's messages. The sum therefore runs over the challenge nodes of one
+  shape path, and the bound takes the worst path.
 * The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
 * The `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness` forms state the same
@@ -42,7 +43,8 @@ challenge has probability at most its error.
   any lawful monad with a probability semantics, and challenges that may read the prefix.
   `prEvent_runPrefixChallenges_soundness` adds a final step after the interaction. It assumes
   that positive probability of the final event implies the state function's acceptance event.
-  The verifier theorems prove that assumption from the verifier's decision.
+  The verifier theorems do not use either lemma: they apply `prEvent_run_state_le_of_local` to
+  the run with the verifier's decision as its continuation.
 
 At `oracleSig` the prefix contains the oracle messages, so a prefix-dependent challenge in the
 generic bound may read data that an oracle verifier sees only through queries in its decision.
@@ -109,7 +111,7 @@ def EscapeAlong : (s : FreeM P Unit) →
       (fun sp history => G (.down (l.toFunB a x) sp) ⟨⟨x, rfl⟩, history⟩) tr
 
 /-- A family false at the root, kept false by sender moves and false only at rejected leaves,
-escapes along every accepted transcript. -/
+has an escape (`EscapeAlong`) along every accepted transcript. -/
 theorem escapeAlong_of_accepts (s : FreeM P Unit) :
     ∀ (G : ∀ {t : FreeM P Unit}, (sp : Cursor.Spine s t) → PartialTranscriptAt l sp → Prop)
       (accepts : Transcript l s → Prop),
@@ -202,8 +204,10 @@ theorem flip_random_history_le {α : Type} {s : FreeM P PUnit}
     exact hlocal (prefixOf y)
   rwa [id_map'] at bound
 
-/-- Encoded event marginals transport a full-prefix model's local bound to the actual move.
-The model's sample and encoding may both depend on the full prefix. -/
+/-- A flip at a receiver prefix has probability at most a model's bound `e`. The hypotheses are
+that every event on the encoded move `encode x` has the same probability under `action` as under
+`sample`, and that the flip is the model event `modelEvent` on the encoded move. The model's
+sample and encoding may both depend on the full prefix. -/
 theorem ReceiverPrefix.flip_le_of_encoded_marginals
     {m : Type → Type v} [Monad m] [EvalDistSemantics m] {s : FreeM P PUnit}
     (G : ∀ {t : FreeM P PUnit}, (sp : Cursor.Spine s t) → PartialTranscriptAt l sp → Prop)
@@ -221,8 +225,10 @@ theorem ReceiverPrefix.flip_le_of_encoded_marginals
   rw [events, marginals]
   exact localBound
 
-/-- A possibly failing author may select a prefix-dependent model and flip event.
-The local bound is averaged after the author, without requiring a node-indexed sampler. -/
+/-- A possibly failing program `author` selects `a`, then `sample a` draws a result and the
+event `event a` is tested. If each `event a` has probability at most `error a ≤ e`, the whole
+program reports the event with probability at most `e`. Author failure contributes no mass, and
+no node-indexed sampler is needed. -/
 theorem flip_random_model_le {α : Type} (author : OptionT ProbComp α)
     {Result : α → Type} (sample : (a : α) → ProbComp (Result a))
     (event : (a : α) → Result a → Prop) (error : α → ℝ≥0∞) {e : ℝ≥0∞}
@@ -326,7 +332,9 @@ def challengeActionAt {m : Type → Type v} [Monad m] {ι : Type} {spec : Oracle
   (fun x => Eq.mp (congrArg (Move l) (spineNode_position sp)) x) <$>
     simulateQ H (d (spineChallenge l sp h))
 
-/-- Raw event marginals are preserved by transporting the move to a cursor. -/
+/-- If the interpreted challenge programs `d` give every event the probability it has under
+`draw`, at every node and state, then `challengeActionAt H d` gives every event the probability
+it has under `sampleAt l draw`. -/
 theorem challengeActionAt_marginals {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ : Type} {spec : OracleSpec ι} {t : FreeM P PUnit}
@@ -453,7 +461,11 @@ theorem prEvent_run_state_le_of_local {m : Type → Type v} [Monad m] [LawfulMon
         exact iSup_le fun path => le_iSup_of_le path
           (le_of_eq (sum_challengeNodesOn_receiver hown ε path.1 path.2).symm)
 
-/-- Fresh raw challenge marginals and local model bounds give the actual flip bound. -/
+/-- `prEvent_run_state_le_of_local` with the local bound stated for `draw`. Assume that the
+interpreted challenge programs `d` give every event the probability it has under `draw`, from
+every state, and that every flip under `draw` has probability at most its node error. Assume also
+that the continuation gives `ev` positive probability only after an escape. Then the run gives
+`ev` probability at most the supremum, over shape paths, of the summed node errors. -/
 theorem prEvent_run_state_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ β : Type} {spec : OracleSpec ι}
@@ -493,9 +505,11 @@ theorem prEvent_run_state_le {m : Type → Type v} [Monad m] [LawfulMonad m]
       rw [prEvent_eq_evalDist_of_discrete]
       exact hlocal a next sp h history
 
-/-- For any lawful monad with distribution semantics, fresh challenge marginals and local flip
-bounds bound acceptance by the supremum of the sums of node errors along shape paths.
-The author and the final continuation may fail. No attachment or losslessness is required. -/
+/-- `prEvent_run_state_le` for a stateless interpretation `H` in any lawful monad with a
+probability semantics. If the interpreted challenge programs give every event the probability it
+has under `draw`, and every flip under `draw` has probability at most its node error, then `ev`
+has probability at most the supremum, over shape paths, of the summed node errors. The prover and
+the final continuation may fail. No attachment or losslessness is required. -/
 theorem prEvent_run_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι β : Type} {spec : OracleSpec ι}
@@ -567,8 +581,11 @@ section PrefixExecution
 
 variable {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
 
-/-- Actual prefix-dependent flip bounds control the full passive execution in any lawful
-subprobability monad. Each draw is evaluated at its matching history. -/
+/-- A run against prefix-dependent challenge programs (`runPrefixChallenges`) gives `ev`
+probability at most the supremum, over shape paths, of the summed node errors. The hypotheses are
+that each program `d sp h history` flips the state at its own history with probability at most
+the node error, and that `k` gives `ev` probability zero without an escape. The monad may lose
+probability mass. -/
 theorem prEvent_runPrefixChallenges_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m] {ι β : Type} {spec : OracleSpec ι}
     (H : QueryImpl spec m) (ev : β → Prop) (s : FreeM P PUnit) :
@@ -638,10 +655,13 @@ theorem prEvent_runPrefixChallenges_le {m : Type → Type v} [Monad m] [LawfulMo
         exact iSup_le fun path => le_iSup_of_le path
           (le_of_eq (sum_challengeNodesOn_receiver hown ε path.1 path.2).symm)
 
-/-- A full-prefix state certificate bounds soundness with prefix-dependent challenge programs.
-The final continuation `k` is explicit and may fail. The premise `final` requires the
-certificate's acceptance predicate only when the final event has positive probability; the plain
-and oracle verifier theorems below prove this link from the final decision. -/
+/-- A state function bounds soundness against prefix-dependent challenge programs: on an
+admissible false input, `ev` has probability at most the supremum, over shape paths, of the summed
+node errors. The final continuation `k` is explicit and may fail. The premise `final` requires
+the state function's acceptance predicate only when the final event has positive probability.
+`Verifier.soundnessUsing_of_localSoundness` and `OracleVerifier.soundnessUsing_of_localSoundness`
+prove the same link from the verifier's decision for runs with node-indexed challenges, through
+`prEvent_run_state_le_of_local`. -/
 theorem prEvent_runPrefixChallenges_soundness {m : Type → Type v}
     [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι β : Type} {spec : OracleSpec ι} {s : FreeM P PUnit} {S : Type}
@@ -772,7 +792,9 @@ theorem Verifier.soundnessUsing_of_localSoundness
   simpa only [Verifier.validAcceptanceUsing, k, simulateQ_map, hdec,
     StateT.run'_eq, StateT.run_map, prEvent_map] using hpos
 
-/-- Fresh challenge marginals specialize the bound on actual flip events. -/
+/-- Round-by-round soundness implies `Verifier.soundnessUsing` for a stateful interpretation `H`
+whose challenge answers have the distribution of `draw` from every state (`FreshChallengesAt`).
+The error is the supremum, over shape paths, of the summed node errors. -/
 theorem Verifier.soundnessUsing_of_rbrSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
@@ -804,8 +826,10 @@ theorem Verifier.soundnessUsing_of_rbrSoundness
       rw [prEvent_eq_evalDist_of_discrete]
       exact hF stmt hadm hlang a next sp h history
 
-/-- Fresh challenge marginals turn round-by-round soundness into soundness of the plain run
-in any lawful distribution monad, including monads with missing probability mass. -/
+/-- Round-by-round soundness implies `Verifier.soundnessWith H` when `H` answers challenges with
+the distribution of `draw` (`FreshChallenges`). The error is the supremum, over shape paths, of
+the summed node errors. The monad `m` is any lawful monad with a probability semantics, and it may
+lose probability mass. -/
 theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
@@ -846,7 +870,8 @@ theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [
   have bound := Verifier.soundnessUsing_of_rbrSoundness (init := pure ()) hfresh h'
   simpa only [hlift, LawfulMonad.pure_bind] using bound
 
-/-- Fresh round-by-round soundness bounds soundness by the sum of all node errors. -/
+/-- Round-by-round soundness implies `Verifier.soundnessWith H` with the sum of all node errors,
+when `H` answers challenges with the distribution of `draw` (`FreshChallenges`). -/
 theorem Verifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
@@ -862,7 +887,9 @@ theorem Verifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v} [Monad
   (soundnessWith_of_rbrSoundness fresh h Out stmt hadm hlang p).trans
     (iSup_sum_challengeNodesOn_le_tsum ε)
 
-/-- Uniform local errors and a path length bound give soundness error `k • e`. -/
+/-- Round-by-round soundness implies `Verifier.soundnessWith H` with error `k • e`, when `H`
+answers challenges with the distribution of `draw`, every node error is at most `e` and every
+shape path meets at most `k` challenge nodes. -/
 theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
@@ -883,48 +910,54 @@ theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Mo
 
 /-- Round-by-round soundness implies soundness for every initial state distribution. The error is
 the supremum, over shape paths, of the sum of the node errors along the path. -/
-theorem Verifier.soundness_of_rbrSoundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : ProbComp σ}
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
+theorem Verifier.soundness_of_rbrSoundness {ι : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T}
+    {world : StatefulOracle unifSpec ambient}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn plainSig s path, ε c) := by
-  apply (V.soundness_iff_soundnessUsing init impl draw input output _).mpr
-  apply Verifier.soundnessUsing_of_rbrSoundness (freshChallengesAt_addLift impl draw)
+  apply (V.soundness_iff_soundnessUsing _ input output _).mpr
+  simp only [Verifier.soundnessUsing, experiment_prod_ofStateless]
+  apply Verifier.soundnessUsing_of_rbrSoundness (init := world.init)
+    (freshChallengesAt_addLift world.impl draw)
   simpa only [Verifier.rbrSoundness,
     Verifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language),
     QueryImpl.addLift_def,
     QueryImpl.add_apply_inl, QueryImpl.liftTarget_self] using h
 
 /-- Round-by-round soundness implies soundness with the sum of all node errors. -/
-theorem Verifier.soundness_of_rbrSoundness_tsum {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
-    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : ProbComp σ}
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
+theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {S : Type} {ambient : OracleSpec ι}
+    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T}
+    {world : StatefulOracle unifSpec ambient}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞}
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output (∑' c, ε c) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_tsum ε)
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output (∑' c, ε c) := by
+  have hs := soundness_of_rbrSoundness (world := world) h
+  rw [Verifier.soundness_iff] at hs ⊢
+  intro Out stmt hadm hlang p
+  exact (hs Out stmt hadm hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
 
 /-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
 round-by-round soundness implies soundness with error `k • e`. -/
-theorem Verifier.soundness_of_rbrSoundness_uniform {ι σ : Type} {S : Type}
+theorem Verifier.soundness_of_rbrSoundness_uniform {ι : Type} {S : Type}
     {ambient : OracleSpec ι}
-    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T} {init : ProbComp σ}
-    {impl : QueryImpl ambient (StateT σ ProbComp)}
+    {s : Protocol} {T : Path s → Type} {V : Verifier ambient s S T}
+    {world : StatefulOracle unifSpec ambient}
     {input : PromiseRelation S} {output : PromiseRelation.Family (Path s) T}
     {draw : QueryImpl (challengeSpec plainSig s) ProbComp}
     {ε : ChallengeNode plainSig s → ℝ≥0∞} {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrSoundness impl input output draw ε) (hε : ∀ c, ε c ≤ e)
+    (h : V.rbrSoundness world.impl input output draw ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k) :
-    V.soundness init impl draw input output (k • e) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+    V.soundness (world.prod (.ofStateless draw)) input output (k • e) := by
+  have hs := soundness_of_rbrSoundness (world := world) h
+  rw [Verifier.soundness_iff] at hs ⊢
+  intro Out stmt hadm hlang p
+  exact (hs Out stmt hadm hlang p).trans (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 end Plain
 
@@ -993,7 +1026,10 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
     simulateQ_bundleAnswer, StateT.run'_eq, StateT.run_map, prEvent_map,
     exists_map_some_iff] using hpos
 
-/-- Fresh challenge marginals specialize the bound on actual flip events. -/
+/-- Round-by-round soundness of an oracle verifier implies `OracleVerifier.soundnessUsing` for a
+stateful interpretation `H` whose challenge answers have the distribution of `draw` from every
+state (`FreshChallengesAt`). The error is the supremum, over shape paths, of the summed node
+errors. -/
 theorem OracleVerifier.soundnessUsing_of_rbrSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
@@ -1028,8 +1064,11 @@ theorem OracleVerifier.soundnessUsing_of_rbrSoundness
       rw [prEvent_eq_evalDist_of_discrete]
       exact hF stmt hadm hlang a next sp h history
 
-/-- Fresh challenge marginals turn round-by-round soundness into soundness of the oracle run
-in any lawful distribution monad, with its actual bundle answers and output oracle map. -/
+/-- Round-by-round soundness of an oracle verifier implies `OracleVerifier.soundnessWith H` when
+`H` answers challenges with the distribution of `draw` (`FreshChallenges`). The error is the
+supremum, over shape paths, of the summed node errors. The monad `m` is any lawful monad with a
+probability semantics. The run answers bundle queries from the actual data and reads the output
+through the verifier's output oracle map. -/
 theorem OracleVerifier.soundnessWith_of_rbrSoundness {m : Type → Type v}
     [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
@@ -1079,7 +1118,9 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness {m : Type → Type v}
   have bound := OracleVerifier.soundnessUsing_of_rbrSoundness (init := pure ()) hfresh h'
   simpa only [hlift, LawfulMonad.pure_bind] using bound
 
-/-- Fresh round-by-round soundness bounds soundness by the sum of all node errors. -/
+/-- Round-by-round soundness of an oracle verifier implies `OracleVerifier.soundnessWith H` with
+the sum of all node errors, when `H` answers challenges with the distribution of `draw`
+(`FreshChallenges`). -/
 theorem OracleVerifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v}
     [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
@@ -1098,7 +1139,9 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v}
   (soundnessWith_of_rbrSoundness fresh h Out stmt hadm hlang p).trans
     (iSup_sum_challengeNodesOn_le_tsum ε)
 
-/-- Uniform local errors and a path length bound give soundness error `k • e`. -/
+/-- Round-by-round soundness of an oracle verifier implies `OracleVerifier.soundnessWith H` with
+error `k • e`, when `H` answers challenges with the distribution of `draw`, every node error is
+at most `e` and every shape path meets at most `k` challenge nodes. -/
 theorem OracleVerifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v}
     [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
@@ -1122,11 +1165,10 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type 
 
 section OracleVerifier
 
-variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
+variable {ι : Type} {S : Type} {ambient : OracleSpec ι}
   {s : OracleProtocol} {T : Path s → Type} {inputs : OracleBundle}
   {outputs : Path s → OracleBundle}
-  {V : OracleVerifier ambient s S T inputs outputs} {init : ProbComp σ}
-  {impl : QueryImpl ambient (StateT σ ProbComp)}
+  {V : OracleVerifier ambient s S T inputs outputs} {world : StatefulOracle unifSpec ambient}
   {input : PromiseRelation (S × inputs.Data)}
   {output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs)}
   {draw : QueryImpl (challengeSpec oracleSig s) ProbComp}
@@ -1137,11 +1179,13 @@ distribution. The error is the supremum, over shape paths, of the sum of the nod
 path. Acceptance is the verifier's decision on the input data and the run's oracle messages, with
 its output read through the verifier's output oracle map. -/
 theorem OracleVerifier.soundness_of_rbrSoundness
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn oracleSig s path, ε c) := by
-  apply (V.soundness_iff_soundnessUsing init impl draw input output _).mpr
-  apply OracleVerifier.soundnessUsing_of_rbrSoundness (freshChallengesAt_addLift impl draw)
+  apply (V.soundness_iff_soundnessUsing _ input output _).mpr
+  simp only [OracleVerifier.soundnessUsing, experiment_prod_ofStateless]
+  apply OracleVerifier.soundnessUsing_of_rbrSoundness (init := world.init)
+    (freshChallengesAt_addLift world.impl draw)
   simpa only [OracleVerifier.rbrSoundness,
     OracleVerifier.validAcceptance_iff_validAcceptanceUsing (event := fun p => (output p).language),
     QueryImpl.addLift_def,
@@ -1150,19 +1194,23 @@ theorem OracleVerifier.soundness_of_rbrSoundness
 /-- Round-by-round soundness of an oracle verifier implies its soundness with the sum of all node
 errors. -/
 theorem OracleVerifier.soundness_of_rbrSoundness_tsum
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output (∑' c, ε c) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_tsum ε)
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output (∑' c, ε c) := by
+  have hs := soundness_of_rbrSoundness (world := world) h
+  rw [OracleVerifier.soundness_iff] at hs ⊢
+  intro Out stmt hadm hlang p
+  exact (hs Out stmt hadm hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
 
 /-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
 round-by-round soundness of an oracle verifier implies its soundness with error `k • e`. -/
 theorem OracleVerifier.soundness_of_rbrSoundness_uniform {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrSoundness impl input output draw ε) (hε : ∀ c, ε c ≤ e)
+    (h : V.rbrSoundness world.impl input output draw ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleSig s path).card ≤ k) :
-    V.soundness init impl draw input output (k • e) := fun Out stmt hadm hlang p =>
-  (soundness_of_rbrSoundness (init := init) h Out stmt hadm hlang p).trans
-    (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
+    V.soundness (world.prod (.ofStateless draw)) input output (k • e) := by
+  have hs := soundness_of_rbrSoundness (world := world) h
+  rw [OracleVerifier.soundness_iff] at hs ⊢
+  intro Out stmt hadm hlang p
+  exact (hs Out stmt hadm hlang p).trans (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 end OracleVerifier
 

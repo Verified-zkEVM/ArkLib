@@ -28,18 +28,39 @@ sees the verifier's view or the challenge values directly. The shape path record
 public messages, however, and a prover message may depend on earlier challenges. The output map
 can therefore depend on challenges through the public messages in the path.
 
-`OracleVerifier.liftContext` runs the inner decision with its bundle queries routed through the
-input map, beside the path's oracle messages, and lifts an accepted output statement. Bundle
-queries still happen only in the decision. The lifted output map is the lens's output map after
-the fan-out `OracleMap.pair` of the outer inputs and the routed inner output map.
+`OracleVerifier.liftContext` runs the inner decision with its queries to the inner input oracles
+answered through the input map and its queries to the path's oracle messages unchanged, and it
+lifts an accepted output statement. The verifier still queries oracles only in its decision. The
+lifted output oracles are the lens's output map applied to the outer input oracles and the inner
+output oracles, which `OracleMap.pair` puts together.
 
-The materialized statement lens `OracleStatementLens.toStatementLens` acts on statements paired
-with their oracle data. A lifted run is a post-map of the inner run along it
+The statement lens `OracleStatementLens.toStatementLens` acts on statements paired with their
+oracle data. A lifted run is the inner run with its output lifted along it
 (`OracleVerifier.liftContext_run`). The conditions and transfers of
 `ArkLib.Interactive.LiftContext` therefore apply with the compatibility predicate
-`OracleVerifier.Compatible`. This file proves the transfers for completeness, soundness,
-round-by-round soundness and round-by-round knowledge soundness (`liftContext_completeness`,
-`liftContext_soundness`, `liftContext_rbrSoundness`, `liftContext_rbrKnowledgeSoundness`).
+`OracleVerifier.Compatible`.
+
+## Main definitions
+
+* `OracleMap.pair`: two oracle maps from the same input bundle, as one map to the sum of their
+  output bundles.
+* `OracleStatementLens`: a statement lens with an input map and an output map for the oracles.
+* `OracleStatementLens.toStatementLens`, `OracleStatementLens.toExtractorLens`: the statement
+  lens and the extractor lens on statements paired with their oracle data.
+* `OracleStatementLens.virtual`: the lens of a virtual oracle.
+* `OracleVerifier.liftContext`: the inner oracle verifier, lifted along an oracle statement lens.
+* `OracleVerifier.Compatible`: the inner outputs that the decision can return on an input.
+
+## Main statements
+
+* `OracleVerifier.liftContext_decideWith`, `OracleVerifier.liftContext_run`: the lifted decision
+  and the lifted run are the inner ones on the projected input, with the output lifted.
+* `OracleVerifier.validAcceptance_liftContext`: the lifted decision accepts an output in an
+  event exactly when the inner decision accepts an output whose lift is in the event.
+* `OracleVerifier.liftContext_completeness`, `OracleVerifier.liftContext_soundness`,
+  `OracleVerifier.liftContext_rbrSoundness`, `OracleVerifier.liftContext_rbrKnowledgeSoundness`:
+  completeness, soundness, round-by-round soundness and round-by-round knowledge soundness
+  transfer along a lens that satisfies the matching condition, with the same error.
 -/
 
 @[expose] public section
@@ -51,7 +72,11 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 open scoped ENNReal
 
-/-- Answer two bundles' queries from the same input bundle. -/
+/-! ### Oracle statement lenses -/
+
+/-- Two oracle maps from the same input bundle, as one oracle map to the sum of their output
+bundles. Its data is the pair of the two outputs' data, and it answers each query by the map of
+the bundle that the query asks. -/
 def OracleMap.pair {In : OracleBundle} {Mid : OracleBundle}
     {Out : OracleBundle} (h : OracleMap In Mid) (g : OracleMap In Out) :
     OracleMap In (Mid.sum Out) where
@@ -97,7 +122,9 @@ variable {s : OracleProtocol} {OuterIn : Type} {InnerIn : Type}
   {outputsO : Path s → OracleBundle}
   {outputsI : Path s → OracleBundle}
 
-/-- The statement lens on statements paired with their oracle data. -/
+/-- The statement lens on statements paired with their oracle data. It projects the statement with
+`stmt.proj` and the data with the input map, and it lifts the output statement with `stmt.lift`
+and the output data with the output map. -/
 def toStatementLens
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI) :
@@ -106,15 +133,17 @@ def toStatementLens
   proj x := (lens.stmt.proj x.1, (lens.projOracle x.1).f x.2)
   lift x p o := (lens.stmt.lift x.1 p o.1, (lens.liftOracle x.1 p).f (x.2, o.2))
 
-/-- Route a decision's bundle at a path: input queries through the input map, oracle-message
-queries unchanged. -/
+/-- The oracle map that answers the queries of an inner decision at the path `p` from the outer
+oracles: queries to the inner input oracles go through the input map, and queries to the oracle
+messages stay as they are. -/
 def inputRoute
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI) (stmt : OuterIn) (p : Path s) :
     OracleMap (pathBundle inputsO s p) (pathBundle inputsI s p) :=
   (lens.projOracle stmt).par (OracleMap.id _)
 
-/-- The extractor lens on statements paired with their oracle data. -/
+/-- The extractor lens on statements paired with their oracle data: the statement lens
+`toStatementLens` with the given maps of witnesses. -/
 def toExtractorLens
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
@@ -131,9 +160,10 @@ def toExtractorLens
   witOutProj := witOutProj
   witInLift := witInLift
 
-/-- A lens whose input map is a statement-dependent oracle map `virt` (a virtual oracle). It keeps
-the outer input oracles as the outputs, and pairs the outer statement with the inner output
-statement. -/
+/-- The lens of a virtual oracle: its input map computes the inner input oracles from the outer
+ones with the oracle map `virt`, which may depend on the outer statement. Its output oracles are
+the outer input oracles, and its output statement pairs the outer input statement with the inner
+output statement. -/
 def virtual {s : OracleProtocol} {S Si : Type} {T : Path s → Type}
     {Bo Bi : OracleBundle} {outsI : Path s → OracleBundle} (proj : S → Si)
     (virt : S → OracleMap Bo Bi) :
@@ -146,6 +176,8 @@ end OracleStatementLens
 
 namespace OracleVerifier
 
+/-! ### The lifted verifier -/
+
 section Lift
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
@@ -155,9 +187,11 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
   {outputsO : Path s → OracleBundle}
   {outputsI : Path s → OracleBundle}
 
-/-- Decide with the inner verifier on the projected statement, routing its input queries
-through the lens's input map, and lift an accepted output. The output map is the lens's output
-map after the outer inputs and the routed inner output map. -/
+/-- The oracle verifier `V`, lifted along `lens`. The lifted decision runs the decision of `V` on
+the projected statement, answers its queries to the inner input oracles through the lens's input
+map, and lifts an accepted statement with `lens.stmt.lift`. The lifted output oracles are the
+lens's output map applied to the outer input oracles and to the output oracles of `V`, which are
+computed from the inner input oracles. -/
 def liftContext
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
@@ -170,8 +204,8 @@ def liftContext
     ((OracleMap.fst inputsO _).pair
       ((V.outputMap (lens.stmt.proj stmt) p v).comp (lens.inputRoute stmt p)))
 
-/-- The lifted decision on concrete data is the inner decision on the routed data, with an
-accepted output lifted. -/
+/-- With its oracle queries answered from `data`, the lifted decision is the decision of `V` on the
+inner data `(lens.inputRoute stmt p).f data`, with an accepted statement lifted. -/
 theorem liftContext_decideWith
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
@@ -184,8 +218,8 @@ theorem liftContext_decideWith
   congr 1
   exact OracleMap.simulate_withAmbient (lens.inputRoute stmt p) data _
 
-/-- The lifted output data is the lens's output map applied to the outer inputs and the inner
-output data on the routed data. -/
+/-- The lifted output data is the lens's output map applied to the outer input data and to the
+output data of `V` on the inner data. -/
 theorem liftContext_outputMap_f
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
@@ -208,6 +242,8 @@ def Compatible (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
 
 end Lift
 
+/-! ### Runs of a lifted verifier -/
+
 section Run
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
@@ -218,8 +254,8 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
   {outputsI : Path s → OracleBundle}
   {Out : Transcript oracleSig s → Type}
 
-/-- A lifted oracle verifier's run against any prover is the inner run on the projected
-statement and data, with an accepted output and its data lifted. -/
+/-- The run of a lifted oracle verifier against any prover is the run of `V` on the projected
+statement and input data, with an accepted statement and its output data lifted. -/
 theorem liftContext_run
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
@@ -266,6 +302,8 @@ theorem compatible_of_mem_support_run
 
 end Run
 
+/-! ### Security transfers -/
+
 section Security
 
 variable {ι σ : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
@@ -274,8 +312,9 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {outputsO : Path s → OracleBundle}
   {outputsI : Path s → OracleBundle}
 
-/-- Every accepted output with positive acceptance probability is compatible with its input
-statement and data. -/
+/-- Every statement that the decision can accept on a transcript, with its ambient queries
+answered by a stateful handler, is compatible with the input, together with the output data on
+that transcript. -/
 theorem compatible_of_mem_support_simulateQ
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : InnerIn × inputsI.Data)
@@ -286,8 +325,9 @@ theorem compatible_of_mem_support_simulateQ
       (t, (V.outputMap stmt.1 tr.path (toView s tr)).f (stmt.2, oracleMessages s tr)) :=
   ⟨toView s tr, oracleMessages s tr, mem_support_of_mem_support_simulateQ_run impl _ state h, rfl⟩
 
-/-- The lifted decision accepts with positive probability exactly when the inner decision
-accepts, at the projected statement and data, an output whose lift satisfies the event. -/
+/-- The lifted decision accepts an output that satisfies `event` with positive probability
+exactly when the inner decision, on the projected statement and data, accepts with positive
+probability an output whose lift satisfies `event`. -/
 theorem validAcceptance_liftContext
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
@@ -309,20 +349,20 @@ theorem validAcceptance_liftContext
   · rintro ⟨state, t, final, hmem, ht⟩
     exact ⟨state, _, final, ⟨⟨some t, final⟩, hmem, rfl, rfl⟩, ht⟩
 
-/-- Oracle soundness lifts along a sound materialized statement lens, at the same error. -/
+/-- If `V` is sound with error `ε` and the statement lens on statements with oracle data is sound
+for `V.Compatible`, the lifted verifier is sound with the same error. -/
 theorem liftContext_soundness
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
-    (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
+    (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     {inputO : PromiseRelation (OuterIn × inputsO.Data)}
     {inputI : PromiseRelation (InnerIn × inputsI.Data)}
     {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}
     {outputI : PromiseRelation.Family (Path s) (OracleVerifier.Output InnerOut outputsI)} {ε : ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound inputO inputI outputO outputI V.Compatible)
-    (h : V.soundness init impl challenges inputI outputI ε) :
-    (V.liftContext lens).soundness init impl challenges inputO outputO ε := by
+    (h : V.soundness oracle inputI outputI ε) :
+    (V.liftContext lens).soundness oracle inputO outputO ε := by
   rw [soundness_iff_soundnessUsing] at h ⊢
   intro Out stmt hadm hlang p
   obtain ⟨hadmI, hlangI⟩ := hlens.proj_sound stmt hadm hlang
@@ -334,10 +374,12 @@ theorem liftContext_soundness
   rintro ⟨t, ht, hout⟩
   obtain ⟨t', ht', rfl⟩ := Option.map_eq_some_iff.mp ht
   refine ⟨t', ht', hlens.lift_sound stmt _ t' hadm hlang ?_ hout⟩
-  exact V.compatible_of_mem_support_run _ _ p (support_experiment_subset _ _ _ _ hobs) ht'
+  exact V.compatible_of_mem_support_run _ _ p (support_experiment_subset _ _ hobs) ht'
 
-/-- Oracle completeness lifts along a complete context lens on statements paired with their
-oracle data, at the same error. With `ε = 0` this is the transfer of perfect completeness. -/
+/-- If `V` with the given honest prover is complete with error `ε` and the context lens on
+statements with oracle data is complete for `V.Compatible`, the lifted verifier with the lifted
+prover is complete with the same error. With `ε = 0` this is the transfer of perfect
+completeness. -/
 theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     {InnerWit : InnerIn × inputsI.Data → Type}
     {OuterO InnerO : Transcript oracleSig s → Type}
@@ -346,8 +388,7 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     (witLens : WitnessLens oracleSig s lens.toStatementLens.proj OuterWit InnerWit OuterO InnerO)
     (V : OracleVerifier ambient s InnerIn InnerOut inputsI outputsI)
     (prover : (stmt : InnerIn × inputsI.Data) → InnerWit stmt → Prover oracleSig ambient s InnerO)
-    (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig s) ProbComp)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     {inputO : PromiseRelation (OuterIn × inputsO.Data)}
     {inputI : PromiseRelation (InnerIn × inputsI.Data)}
     {outputO : PromiseRelation.Family (Path s) (OracleVerifier.Output OuterOut outputsO)}
@@ -367,15 +408,16 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
       (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest V.Compatible)
     (h : letI : MeasurableSpace (Outcome oracleSig s InnerO
           (OracleVerifier.Output InnerOut outputsI)) := ⊤
-      Interactive.completeness (V.classicalModel init impl challenges) inputI outputI
+      Interactive.completeness inputI outputI
         (OutputJudgement.ofOutcome outputI readStatementI readWitnessI)
-        (fun x w => prover x (witnessI x w)) ε) :
+        (fun x w => 𝒟[experiment oracle
+          (V.run x.1 x.2 (prover x (witnessI x w)))]) ε) :
     letI : MeasurableSpace (Outcome oracleSig s OuterO
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
-    Interactive.completeness ((V.liftContext lens).classicalModel init impl challenges) inputO
-      outputO (OutputJudgement.ofOutcome outputO readStatementO readWitnessO)
-      (fun x w => Prover.liftContext lens.toStatementLens.proj witLens prover x (witnessO x w))
-      ε := by
+    Interactive.completeness inputO outputO
+      (OutputJudgement.ofOutcome outputO readStatementO readWitnessO)
+      (fun x w => 𝒟[experiment oracle ((V.liftContext lens).run x.1 x.2
+        (Prover.liftContext lens.toStatementLens.proj witLens prover x (witnessO x w)))]) ε := by
   let : MeasurableSpace
       (Outcome oracleSig s OuterO (OracleVerifier.Output OuterOut outputsO)) := ⊤
   let : MeasurableSpace
@@ -383,11 +425,11 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
   refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
   obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
   have hI := h.2 _ w' hrel'
-  change 1 - ε ≤ 𝒟[experiment init impl challenges
+  change 1 - ε ≤ 𝒟[experiment oracle
     ((V.liftContext lens).run stmt.1 stmt.2
       (Strategy.mapOutput (witLens.lift stmt (witnessO stmt w))
         (prover (lens.toStatementLens.proj stmt) (witLens.proj stmt (witnessO stmt w)))))] _
-  change 1 - ε ≤ 𝒟[experiment init impl challenges
+  change 1 - ε ≤ 𝒟[experiment oracle
     (V.run (lens.toStatementLens.proj stmt).1 (lens.toStatementLens.proj stmt).2
       (prover (lens.toStatementLens.proj stmt) (witnessI _ w')))] _ at hI
   rw [hw'] at hI
@@ -401,10 +443,11 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     exact absurd ht (by simp [OutputJudgement.ofOutcome])
   | some t =>
     exact hlens.lift_complete stmt w hrel tr o t
-      (V.compatible_of_mem_support_run _ _ _ (support_experiment_subset _ _ _ _ hobs) rfl) hhon
+      (V.compatible_of_mem_support_run _ _ _ (support_experiment_subset _ _ hobs) rfl) hhon
 
-/-- Oracle round-by-round soundness lifts along a sound materialized statement lens, with the
-same draw and error. -/
+/-- If `V` is round-by-round sound with error `ε` and the statement lens on statements with oracle
+data is sound for `V.Compatible`, the lifted verifier is round-by-round sound with the same draw
+and error. -/
 theorem liftContext_rbrSoundness
     (lens : OracleStatementLens s OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
@@ -427,8 +470,9 @@ theorem liftContext_rbrSoundness
   exact ⟨state, t, final, hmem, hlens.lift_sound x _ _ hadm hlang
     (V.compatible_of_mem_support_simulateQ impl _ tr hmem) hout⟩
 
-/-- Oracle round-by-round knowledge soundness lifts along a knowledge-sound extractor lens on
-statements paired with their oracle data, with the same draw and error. -/
+/-- If `V` is round-by-round knowledge sound with error `ε` and the extractor lens on statements
+with oracle data is knowledge sound for `V.Compatible`, the lifted verifier is round-by-round
+knowledge sound with the same draw and error. -/
 theorem liftContext_rbrKnowledgeSoundness
     {OuterWitIn : OuterIn × inputsO.Data → Type} {InnerWitIn : InnerIn × inputsI.Data → Type}
     {OuterWitOut : OuterIn × inputsO.Data → Transcript oracleSig s → Type}

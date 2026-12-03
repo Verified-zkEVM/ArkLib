@@ -30,7 +30,7 @@ its stage's error. The proofs glue the two knowledge state functions with
   and require that every accepted prefix result be `mid stmt tr₁`. The forms without `_prefix`
   take node-indexed draws. `Verifier.validAcceptance_append` splits acceptance of the composed
   verifier into acceptance of each stage, with the ambient state at the seam.
-* **Oracle verifiers.** There is no standalone oracle-verifier theorem yet.
+* **Oracle verifiers.** There is no standalone oracle-verifier theorem.
   `OracleVerifier.validAcceptance_append` splits a composed acceptance into accepted prefix and
   suffix decisions on the routed oracle data, with the prefix's final ambient state as the
   suffix's initial one. A client combines it with the relation-level theorems.
@@ -196,7 +196,9 @@ theorem LocallyBounded.append
   fun stmt h => BoundedAt.append F₁ F₂ seam draw₁ draw₂ ε₁ ε₂ stmt (h₁ stmt h)
     fun tr₁ => h₂ tr₁ stmt (hadm tr₁ stmt h)
 
-/-- Node-indexed local bounds compose by specializing full-prefix composition. -/
+/-- Local bounds indexed by challenge node compose: the composite is bounded by `combineDraw` of
+the prefix errors `ε₁` and the suffix errors `ε₂`. This is `LocallyBounded.append` for draws and
+errors that depend only on the challenge node. -/
 theorem LocallyBoundedOfNodes.append
     {F₁ : KnowledgeStateFunction l s₁ S Wmid Win admissible relIn validMid}
     {F₂ : (tr₁ : Transcript l s₁) → KnowledgeStateFunction l (s₂ tr₁.path)
@@ -304,7 +306,8 @@ theorem rbrKnowledgeSoundness_append_of_mid_prefix {T : Transcript l s₁ → Ty
   · rintro tr₁ stmt w ha ⟨v, hv, rfl⟩
     exact glue tr₁ stmt v ha hv
 
-/-- Node-indexed knowledge composition is a corollary of full-prefix composition. -/
+/-- `rbrKnowledgeSoundness_append_prefix` for draws and errors indexed by challenge node: the
+composite draw and error are `combineDraw` of the stage draws and errors. -/
 theorem rbrKnowledgeSoundness_append {draw₁ : QueryImpl (challengeSpec l s₁) ProbComp}
     {draw₂ : (p : Path s₁) → QueryImpl (challengeSpec l (s₂ p)) ProbComp}
     {ε₁ : ChallengeNode l s₁ → ℝ≥0∞}
@@ -327,7 +330,8 @@ theorem rbrKnowledgeSoundness_append {draw₁ : QueryImpl (challengeSpec l s₁)
       (ε₁ := PrefixError.ofNodes l ε₁)
       (ε₂ := fun tr => PrefixError.ofNodes l (ε₂ tr.path)) h₁ h₂ hadm glue)
 
-/-- Node-indexed knowledge composition is a corollary of full-prefix composition. -/
+/-- `rbrKnowledgeSoundness_append_of_mid_prefix` for draws and errors indexed by challenge node:
+the composite draw and error are `combineDraw` of the stage draws and errors. -/
 theorem rbrKnowledgeSoundness_append_of_mid {draw₁ : QueryImpl (challengeSpec l s₁) ProbComp}
     {draw₂ : (p : Path s₁) → QueryImpl (challengeSpec l (s₂ p)) ProbComp}
     {ε₁ : ChallengeNode l s₁ → ℝ≥0∞}
@@ -401,8 +405,10 @@ theorem rbrKnowledgeSoundness_append_view {admissible₂ : Transcript oracleSig 
 
 end view
 
-/-- A positive composite acceptance decomposes into two supported accepted decisions, with
-exactly the same ambient state at their boundary. -/
+/-- Suppose `V₁.append V₂` accepts an appended transcript with an output in `langOut`. Then
+`V₁`'s decision accepts with some intermediate statement `mid` from some start state. From the
+ambient state that `V₁`'s decision left, `V₂`'s decision accepts `mid` with an output in
+`langOut`. -/
 theorem Verifier.validAcceptance_append {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι} {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
@@ -440,9 +446,10 @@ theorem Verifier.validAcceptance_append {ι σ : Type} {S : Type}
   rw [Transcript.split_append] at he
   exact (congrArg pred he).mp hp'
 
-/-- Standalone verifier knowledge theorems compose at an identified middle claim. The prefix
-may use ambient effects; every supported accepted prefix result must equal the named claim.
-The suffix theorem is stated solely for the suffix verifier and its own output relation. -/
+/-- `V₁.append V₂` is round-by-round knowledge sound when `V₁` and every `V₂` are, and every
+supported accepted result of `V₁`'s decision is the intermediate statement `mid stmt tr₁`. The
+prefix decision may make ambient queries. The suffix hypothesis concerns only the suffix verifier
+and its own output relation. -/
 theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι}
     {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
@@ -526,8 +533,8 @@ theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} {S : Type}
     exact (Verifier.validAcceptance_iff_support ..).mpr
       ⟨state, t, final, hp, ht.symm ▸ glue stmt tr₁ v hv⟩
 
-/-- A prefix that returns its middle claim without effects satisfies verifier knowledge
-composition from the two standalone knowledge theorems. -/
+/-- `V₁.append V₂` is round-by-round knowledge sound when `V₁` and every `V₂` are, and `V₁`'s
+decision returns the intermediate statement `mid stmt tr₁` without effects. -/
 theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι}
     {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
@@ -586,7 +593,8 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} {S :
     Prod.mk.injEq, Option.some.injEq] at h
   exact h.1
 
-/-- Node-indexed standalone verifier composition specializes the full-prefix law. -/
+/-- `Verifier.rbrKnowledgeSoundness_append_prefix` for draws and errors indexed by challenge
+node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
 theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} {S : Type} {ambient : OracleSpec ι}
     {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
     {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
@@ -645,7 +653,8 @@ theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} {S : Type} {ambient
       (ε₂ := fun tr => PrefixError.ofNodes plainSig (ε₂ tr.path))
       V₁ V₂ impl mid accepted midWitness outWitness h₁ h₂ hadm glue hout)
 
-/-- Node-indexed standalone verifier composition specializes the full-prefix law. -/
+/-- `Verifier.rbrKnowledgeSoundness_append_of_pure_prefix` for draws and errors indexed by
+challenge node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
 theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι}
     {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
@@ -704,8 +713,10 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} {S : Type}
       (ε₂ := fun tr => PrefixError.ofNodes plainSig (ε₂ tr.path))
       V₁ V₂ impl mid decision midWitness outWitness h₁ h₂ hadm glue hout)
 
-/-- Positive oracle acceptance decomposes into supported accepted middle and final results.
-The suffix uses the prefix's final ambient state and the actual routed bundle data. -/
+/-- Suppose `V₁.append V₂ compatible` accepts a transcript with an output in `langOut`. Then
+`V₁`'s decision accepts the routed prefix data with some intermediate statement `mid`. From the
+ambient state that `V₁`'s decision left, `V₂`'s decision accepts `mid` and the routed suffix data
+with an output in `langOut`. -/
 theorem OracleVerifier.validAcceptance_append {ι σ : Type} {S : Type}
     {ambient : OracleSpec ι} {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol}
     {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}

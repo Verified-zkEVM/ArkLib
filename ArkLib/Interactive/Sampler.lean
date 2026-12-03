@@ -265,7 +265,8 @@ end SamplerLaws
 
 /-- The sampler in PolyFun's public-coin form, which gives each challenge draw next to the rest of
 the sampler rather than inside it. PolyFun can therefore replay a run on recorded challenges without
-drawing. `toCounterpart_publicCoinSampler` shows that it is `sampler`. -/
+drawing. For plain and oracle protocols, `toCounterpart_publicCoinSampler` and
+`toCounterpart_publicCoinOracleSampler` show that its counterpart is `sampler`. -/
 def publicCoinSampler {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     {m : Type → Type} [Monad m] :
     (s : FreeM P Unit) →
@@ -287,7 +288,7 @@ def publicCoinSampler {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
           m (Move l a) × ((x : Move l a) → PublicCoinCounterpart l m (next (l.toFunB a x))
             (fun _ => PUnit)))
 
-/-- For a plain protocol, the public-coin sampler is `sampler`. -/
+/-- For a plain protocol, the counterpart of the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMonad m]
     (s : Protocol) (draw : (c : ChallengeNode plainSig s) → m (challengeSpec plainSig s c)) :
     (publicCoinSampler plainSig s draw).toCounterpart = sampler plainSig s draw := by
@@ -313,7 +314,7 @@ theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMon
       funext x
       exact congrArg _ (congrArg _ (ih ⟨⟩ _))
 
-/-- For an oracle protocol, the public-coin sampler is `sampler`. -/
+/-- For an oracle protocol, the counterpart of the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinOracleSampler {m : Type → Type} [Monad m] [LawfulMonad m]
     (s : OracleProtocol)
     (draw : (c : ChallengeNode oracleSig s) → m (challengeSpec oracleSig s c)) :

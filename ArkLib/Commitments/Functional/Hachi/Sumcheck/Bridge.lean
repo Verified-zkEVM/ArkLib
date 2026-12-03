@@ -182,15 +182,15 @@ def nestedSumcheckBridgePackage (init : ProbComp σ)
       (NestedRoundStatement Φ K.TCom F n μ m₀ m₁ 0) (LiftedWitness Φ μ n)
       (!p[] : ProtocolSpec 0) where
   verifier := ReduceClaim.verifier oSpec (nestedToRoundStatement Φ m₀ m₁ φF)
-  struct := CWSSStructure.ofIsEmpty
+  struct := BlockCWSSStructure.ofIsEmpty
   relIn := relNestedZeroCheck Φ m₀ m₁ bound bDig K φF b
   relOut := nestedRoundRel Φ m₀ m₁ bound bDig K φF b 0
   isPure := nestedSumcheckBridgeVerifierPureForm Φ m₀ m₁ bound bDig K φF
-  extractor := ReduceClaim.treeExtractor (fun _ w => w) CWSSStructure.ofIsEmpty
+  extractor := ReduceClaim.treeExtractor (fun _ w => w) BlockCWSSStructure.ofIsEmpty
   isCWSS := ReduceClaim.verifier_coordinateWiseSpecialSoundWith
     (relIn := relNestedZeroCheck Φ m₀ m₁ bound bDig K φF b)
     (relOut := nestedRoundRel Φ m₀ m₁ bound bDig K φF b 0)
-    (mapWitInv := fun _ w => w) (D := CWSSStructure.ofIsEmpty)
+    (mapWitInv := fun _ w => w) (D := BlockCWSSStructure.ofIsEmpty)
     (fun s w =>
       mem_relNestedZeroCheck_of_nestedRoundRel Φ m₀ m₁ bound bDig K φF b s w hb hd hμn)
 

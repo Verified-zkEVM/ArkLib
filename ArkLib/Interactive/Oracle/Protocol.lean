@@ -29,6 +29,27 @@ Only a public message may decide the rest of the protocol.
 The full transcript of a run records every move, including the oracle messages
 (`Transcript oracleSig`). The verifier's view (`View`) records a marker `()` in place of each
 oracle message. The `*_eq` theorems below unfold both case by case, and all of them are `rfl`.
+
+## Main definitions
+
+* `OracleProtocol`: an oracle protocol, built with `OracleProtocol.done`,
+  `OracleProtocol.message`, `OracleProtocol.oracle` and `OracleProtocol.challenge`.
+* `View s p`: the verifier's views of a run of `s` along the shape path `p`.
+* `toView s tr`: the verifier's view of the full transcript `tr`.
+* `Readable.OracleTranscript`, `Readable.ViewTranscript`: the full transcript and the verifier's
+  view, written by recursion on the protocol.
+
+## Main statements
+
+* `OracleProtocol.transcript_done_eq`, `OracleProtocol.transcript_message_eq`,
+  `OracleProtocol.transcript_oracle_eq`, `OracleProtocol.transcript_challenge_eq`: the full
+  transcript at each kind of move.
+* `OracleProtocol.viewTranscript_done_eq`, `OracleProtocol.viewTranscript_message_eq`,
+  `OracleProtocol.viewTranscript_oracle_eq`, `OracleProtocol.viewTranscript_challenge_eq`: the
+  verifier's view at each kind of move.
+* `Readable.OracleTranscript.equiv`, `Readable.ViewTranscript.equiv`: the readable forms are
+  equivalent to the library's transcripts.
+* `oracle_payload_shape`: the value of an oracle message does not change the shape path.
 -/
 
 @[expose] public section
@@ -115,14 +136,15 @@ end OracleProtocol
 /-! ### Readable transcripts
 
 `Readable.OracleTranscript s` and `Readable.ViewTranscript s` write the full transcript and the
-verifier's view from scratch, by recursion on the protocol. They store each move as a value of
+verifier's view by recursion on the protocol. They store each move as a value of
 its own type, as `Readable.Transcript` does for plain protocols. The view leaves an oracle message
 out entirely, where the library's view records the marker `()`. -/
 
 namespace Readable
 
-/-- The full transcript of a run of the oracle protocol `s`, defined from scratch. This is the
-definition to read first.
+/-- The full transcript of a run of an oracle protocol, by recursion on the protocol.
+`OracleTranscript.equiv` identifies it with the library's full transcript
+`Interactive.Transcript oracleSig`.
 
 * At `done` the transcript is empty.
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
@@ -137,8 +159,10 @@ def OracleTranscript : OracleProtocol → Type
   | .liftBind (.oracle X _) rest => (_ : X) × OracleTranscript (rest ())
   | .liftBind (.challenge C) rest => (_ : C) × OracleTranscript (rest ())
 
-/-- The verifier's view of a run of the oracle protocol `s`, defined from scratch. It is the
+/-- The verifier's view of a run of an oracle protocol, by recursion on the protocol. It is the
 full transcript without the oracle messages, which the verifier can only query.
+`ViewTranscript.equiv` identifies it with the library's view `Interactive.Transcript viewSig`,
+which records the marker `()` at each oracle message.
 
 * At `done` the view is empty.
 * At `message X rest` it is a message `x : X` followed by a view of `rest x`.
@@ -166,6 +190,8 @@ def ofTranscript : {s : OracleProtocol} → Interactive.Transcript oracleSig s �
   | .liftBind (.oracle _ _) _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, ofTranscript tr⟩
 
+/-- Converting a readable full transcript to the library form and back gives the same
+transcript. -/
 @[simp]
 theorem ofTranscript_toTranscript : {s : OracleProtocol} → (tr : OracleTranscript s) →
     ofTranscript (toTranscript tr) = tr
@@ -174,6 +200,8 @@ theorem ofTranscript_toTranscript : {s : OracleProtocol} → (tr : OracleTranscr
   | .liftBind (.oracle _ _) _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (ofTranscript_toTranscript tr)
 
+/-- Converting a library full transcript to the readable form and back gives the same
+transcript. -/
 @[simp]
 theorem toTranscript_ofTranscript : {s : OracleProtocol} →
     (tr : Interactive.Transcript oracleSig s) → toTranscript (ofTranscript tr) = tr
@@ -211,6 +239,7 @@ def ofTranscript : {s : OracleProtocol} → Interactive.Transcript viewSig s →
   | .liftBind (.oracle _ _) rest, ⟨_, tr⟩ => ofTranscript (s := rest ()) tr
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, ofTranscript tr⟩
 
+/-- Converting a readable view to the library form and back gives the same view. -/
 @[simp]
 theorem ofTranscript_toTranscript : {s : OracleProtocol} → (tr : ViewTranscript s) →
     ofTranscript (toTranscript tr) = tr
@@ -219,6 +248,7 @@ theorem ofTranscript_toTranscript : {s : OracleProtocol} → (tr : ViewTranscrip
   | .liftBind (.oracle _ _) rest, tr => ofTranscript_toTranscript (s := rest ()) tr
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (ofTranscript_toTranscript tr)
 
+/-- Converting a library view to the readable form and back gives the same view. -/
 @[simp]
 theorem toTranscript_ofTranscript : {s : OracleProtocol} →
     (tr : Interactive.Transcript viewSig s) → toTranscript (ofTranscript tr) = tr
@@ -248,18 +278,21 @@ end ViewTranscript
 
 end Readable
 
-/-- The oracle verifier's view of a run: the transcripts at `viewSig` that follow the shape
-path `p`. -/
+/-- The oracle verifier's views of a run along the shape path `p`: the view transcripts
+(`Transcript viewSig s`) whose shape path is `p`. A view transcript is a full transcript with the
+marker `()` in place of each oracle message. -/
 @[reducible]
 def View (s : OracleProtocol) (p : Path s) : Type :=
   TranscriptAt viewSig s p
 
-/-- Erase oracle payloads from a completed run, retaining its exact shape path. -/
+/-- The verifier's view of the full transcript `tr`: `tr` with each oracle message replaced by the
+marker `()`. Its shape path is the shape path of `tr` (`Transcript.path_mapMoves`). -/
 def toView (s : OracleProtocol) (tr : Transcript oracleSig s) :
     View s tr.path :=
   ⟨Transcript.mapMoves eraseOracle tr, Transcript.path_mapMoves eraseOracle tr⟩
 
-/-- An oracle payload changes no branch of the source path. -/
+/-- The value of an oracle message does not change the shape path: two transcripts that differ
+only in the oracle message at the first node have the same path. -/
 theorem oracle_payload_shape (X : Type) (I : OracleInterface X)
     (s : OracleProtocol) (x y : X) (tr : Transcript oracleSig s) :
     Transcript.path (l := oracleSig) (s := (.liftBind (.oracle X I) (fun _ => s))) ⟨x, tr⟩ =

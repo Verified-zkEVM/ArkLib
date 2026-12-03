@@ -35,17 +35,42 @@ that the two agree.
 `Readable.OracleVerifier.equiv` identifies it with the library's `OracleVerifier`, which splits
 the view into its shape path and the moves along that path.
 
-## Running an oracle verifier
-
 `OracleVerifier.run V stmt data prover` is the oracle form of `Verifier.run`
-(`ArkLib/Interactive/Execution.lean`). The prover plays against the sampler. Then the decision
-runs on the view, and its queries to the input oracles and the oracle messages are answered from
-`data` and the messages in the transcript. On acceptance, the output is the output statement
-together with the data of the output oracles. `OracleVerifier.run_eq` unfolds the run, and
-`run_eq_decideWith` writes it with `decideWith`, the decision with its oracle queries answered.
+(`ArkLib.Interactive.Execution`). The prover plays against the sampler. Then the decision runs on
+the view, and its queries to the input oracles and the oracle messages are answered from `data`
+and the messages in the transcript. On acceptance, the output is the output statement together
+with the data of the output oracles.
 
-`OracleVerifier.executeWith` is the shared mechanism behind `run` and the logged runs. It takes
-an interpretation of the interaction and of the decision, each of which may also return a trace.
+## Main definitions
+
+* `pathBundle inputs s p`: the input oracles and the oracle messages on the path `p`.
+* `OracleVerifier ambient s S T inputs outputs`: an oracle verifier, with its decision `decide`
+  and its output oracles `outputMap`.
+* `OracleVerifier.Output T outputs p`: an output statement with the data of its output oracles.
+* `Readable.OracleVerifier`: the same verifier, stated on the readable view.
+* `Readable.OracleVerifier.equiv`: the two forms are equivalent.
+* `OracleVerifier.decideWith`: the decision with its queries to the input oracles and the oracle
+  messages answered from given data.
+* `OracleVerifier.executeWith`: the run with the interaction and the decision as parameters.
+* `OracleVerifier.run`: the run of an oracle verifier against a prover.
+
+## Main statements
+
+* `OracleVerifier.run_eq`: `run` unfolded into the interaction and the decision.
+* `OracleVerifier.run_eq_decideWith`: `run` written with `decideWith`.
+* `OracleVerifier.simulateQ_decideWith`: answering the ambient queries of `decideWith` is
+  answering all queries of the decision at once.
+* `simulateQ_pathLift`: a program over the oracle messages makes no ambient query once its
+  queries are answered.
+* `simulateQ_bundleAnswer`: the oracle queries of a program can be answered before the ambient
+  queries or together with them.
+
+## Implementation notes
+
+`OracleVerifier.executeWith` takes an interpretation of the interaction and one of the decision,
+each of which may also return a trace. `run` uses the plain interpretations, and the logged runs
+(`OracleVerifier.runWithLog`, `OracleVerifier.runWithQueriesByMove`) use logging ones. All of
+them therefore run the interaction and the decision in the same way.
 -/
 
 @[expose] public section
@@ -59,25 +84,30 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 
 
-/-- The bundle a decision at path `p` may query: the input bundle and the path
-oracle messages. -/
+/-- The oracles that a decision at the shape path `p` may query: the input oracles `inputs`,
+followed by the oracle messages on `p`. -/
 abbrev pathBundle (inputs : OracleBundle)
     (s : OracleProtocol) (p : Path s) : OracleBundle :=
   inputs.sum (oracleMessageBundle s p)
 
-/-- A passive oracle verifier. The output statement type `T p` and the output oracle bundle
-`outputs p` are indexed by the public shape path `p` of the run, so a public message may change
-both. A verifier with one output type and bundle uses constant functions of the path.
+/-- An oracle verifier of the oracle protocol `s`. It acts only after the interaction: its
+decision may query `ambient`, the input oracles and the oracle messages of the run, and it rejects
+or outputs a statement. Its output oracles are computed from the input oracles and the oracle
+messages. The output statement type `T p` and the output oracle bundle `outputs p` are indexed by
+the shape path `p` of the run, so a public message may change both. A verifier with one output
+type and bundle uses constant functions of the path.
 
 `Readable.OracleVerifier` gives the same verifier on the full view, and
 `Readable.OracleVerifier.equiv` identifies the two forms. -/
 structure OracleVerifier {ι : Type} (ambient : OracleSpec ι)
     (s : OracleProtocol) (S : Type) (T : Path s → Type)
     (inputs : OracleBundle) (outputs : Path s → OracleBundle) where
-  /-- The decision has query access to inputs and path oracle messages, never their raw values. -/
+  /-- The decision on the input statement, the shape path and the view. It may query `ambient`,
+  the input oracles and the oracle messages on the path, but it does not read their values. -/
   decide : S → (p : Path s) → View s p →
     OptionT (OracleComp (ambient + (pathBundle inputs s p).spec)) (T p)
-  /-- The output interface may use the public statement and verifier view. -/
+  /-- The output oracles, as an oracle map from the input oracles and the oracle messages on the
+  path. It may depend on the input statement and the view, and it makes no ambient query. -/
   outputMap : S → (p : Path s) → View s p →
     OracleMap (pathBundle inputs s p) (outputs p)
 
@@ -88,8 +118,8 @@ abbrev OracleVerifier.Output {s : OracleProtocol} (T : Path s → Type)
 
 namespace Readable
 
-/-- The oracle verifier of an oracle protocol, stated on the readable view. This is the definition
-to read first.
+/-- The oracle verifier of an oracle protocol, on the readable view. `OracleVerifier.equiv`
+identifies it with the library's `Interactive.OracleVerifier`.
 
 After the interaction, `decide` reads the input statement and the view `v` of the run
 (`Readable.ViewTranscript`), which leaves out the oracle messages. It may query `ambient`, the
@@ -180,9 +210,12 @@ end OracleVerifier
 
 end Readable
 
-/-- Lift the queries to the oracle nodes of a completed path into the query interface of a
-decision on that path. Compiler inlining keeps the input bundle, which only fixes the query
-interface, out of execution. -/
+/-! ### Answering the decision's oracle queries -/
+
+/-- Send each query to an oracle message on the path `p` to the same query in the query interface
+of a decision at `p`, which also has the ambient oracles and the input oracles. The compiler
+inlines it (`macro_inline`), which keeps the input bundle out of the compiled code: the bundle
+only fixes the query interface. -/
 @[macro_inline, simps]
 def pathLift {ι : Type} (ambient : OracleSpec ι)
     (inputs : OracleBundle) {s : OracleProtocol} (p : Path s) :
@@ -190,9 +223,9 @@ def pathLift {ι : Type} (ambient : OracleSpec ι)
   toFun q := liftM ((ambient + (pathBundle inputs s p).spec).query
     (.inr (.inr q)))
 
-/-- Lifted path-oracle queries, answered from input data and path oracle messages with ambient
-queries answered in any lawful monad, are a pure computation of the path oracle messages: they
-make no ambient query. -/
+/-- A program over the oracle messages, sent through `pathLift` and then answered from the input
+data and the oracle messages, with the ambient queries answered in any lawful monad, makes no
+ambient query: it is `pure` of the program answered from the oracle messages alone. -/
 theorem simulateQ_pathLift {ι : Type}
     {ambient : OracleSpec ι}
     {inputs : OracleBundle} {m : Type → Type v} [Monad m] [LawfulMonad m]
@@ -225,8 +258,8 @@ def OracleVerifier.decideWith {ι : Type} {ambient : OracleSpec ι}
   simulateQ (QueryImpl.addLift (QueryImpl.id' ambient)
     ((pathBundle inputs s p).answer data)) (V.decide stmt p v).run
 
-/-- Interpreting ambient queries after closing bundle queries agrees with closing them
-together under the ambient handler. -/
+/-- Answering the ambient queries of `decideWith` with `impl` is answering the ambient queries of
+the decision with `impl` and its oracle queries from `data`, in one pass. -/
 theorem OracleVerifier.simulateQ_decideWith {ι : Type}
     {ambient : OracleSpec ι} {s : OracleProtocol} {S : Type}
     {T : Path s → Type}
@@ -247,9 +280,12 @@ theorem OracleVerifier.simulateQ_decideWith {ι : Type}
     change simulateQ impl (pure _) = pure _
     simp
 
-/-- The shared execution mechanism. It runs the interaction once through `interpret`, then runs
-`decision` on the transcript's view and oracle data, and computes the output oracles from the
-same transcript.
+/-! ### Running an oracle verifier -/
+
+/-- The run of an oracle verifier, with the interaction and the decision as parameters. It runs the
+interaction of `prover` and `coins` once through `interpret`, then runs `decision` on the
+transcript's view and oracle data, and computes the output oracles from the same transcript.
+`OracleVerifier.run` and the logged runs are instances.
 
 The `decision` callback receives the raw bundle data of the path. An interpreter must use that
 data only to answer the decision's queries, for example through `(pathBundle inputs s p).answer`.
@@ -277,11 +313,13 @@ def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
     trace, decisionTrace⟩
 
 /-- Run the oracle verifier `V` on the input statement `stmt` and input oracle data `data`
-against `prover`. This is the definition to read first.
+against `prover`.
 
 The prover plays against the sampler. The decision then reads the view of the transcript, and
 its queries to the input oracles and the oracle messages are answered from `data` and the
-transcript. An accepted run returns the output statement with the data of its output oracles. -/
+transcript. An accepted run returns the output statement with the data of its output oracles.
+The run is `OracleVerifier.executeWith` with no traces, and `OracleVerifier.run_eq` and
+`OracleVerifier.run_eq_decideWith` unfold it. -/
 def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
@@ -331,9 +369,9 @@ theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
   simp only [_root_.map_bind, bind_map_left]
   rfl
 
-/-- A run is the interaction, then the decision answered from the input and the run's oracle
-messages, with its ambient queries sent to the ambient part of the run's oracle. The input is any
-oracle bundle, as in `OracleVerifier.run_eq`. -/
+/-- `OracleVerifier.run` written with `decideWith`: the interaction, then the decision with its
+oracle queries answered from the input data `x` and the run's oracle messages, and with its
+ambient queries passed to the ambient oracles of the run. -/
 theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
     {s : OracleProtocol} {S : Type} {T : Path s → Type}
     {inputs : OracleBundle} {outputs : Path s → OracleBundle}
@@ -358,14 +396,17 @@ theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
     (OracleVerifier.simulateQ_decideWith V _ stmt _ (toView s tr)
       (x, oracleMessages s tr)).symm
 
+/-! ### Answering the oracle queries before the others -/
+
 section BundleAnswers
 
 variable {ι : Type} {κ : Type} {ρ : Type} {α : Type}
   {ambient : OracleSpec ι} {chal : OracleSpec κ}
   {bundle : OracleSpec ρ}
 
-/-- Answering bundle queries before interpretation agrees with interpreting them beside the
-restricted ambient handler, for any lawful target monad. -/
+/-- Answer the oracle queries of a program with the deterministic `answer` and then the remaining
+ambient queries with `H`. This is the same as answering the oracle queries with `answer` and the
+ambient queries with the ambient part of `H` in one pass, in any lawful monad. -/
 theorem simulateQ_bundleAnswer {m : Type → Type v} [Monad m] [LawfulMonad m]
     (H : QueryImpl (ambient + chal) m) (answer : QueryImpl bundle Id)
     (program : OracleComp (ambient + bundle) α) :
@@ -378,7 +419,8 @@ theorem simulateQ_bundleAnswer {m : Type → Type v} [Monad m] [LawfulMonad m]
   · simp
   · exact simulateQ_pure _ _
 
-/-- Deterministic bundle answers commute with adjoining any lifted challenge handler. -/
+/-- `simulateQ_bundleAnswer` for a handler made of an ambient handler `impl` and a challenge
+handler `draw`. The program makes no challenge query, so `draw` drops out. -/
 theorem simulateQ_addLift_bundleAnswer {m : Type → Type v} [Monad m] [LawfulMonad m]
     {n : Type → Type v'} [MonadLiftT n m]
     (impl : QueryImpl ambient m) (draw : QueryImpl chal n) (answer : QueryImpl bundle Id)

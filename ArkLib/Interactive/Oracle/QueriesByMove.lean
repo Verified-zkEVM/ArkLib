@@ -11,10 +11,11 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 /-!
 # The queries of an oracle verifier run, by move
 
-The logged run (`runWithLog`) gives two logs: the ambient queries made during the interaction,
-and the decision's queries. Some statements need to know where in the run each query happened,
-for example queries to the oracles sent so far. This file records the queries of a run move by
-move. So far only `SentOracles.lean` and the tests build on it.
+The logged run (`OracleVerifier.runWithLog`) gives two logs: the ambient queries made during the
+interaction, and the decision's queries. Some statements need to know where in the run each query
+happened, for example to know which oracles had been sent by then. This file records the queries
+of a run move by move. So far only `ArkLib.Interactive.Oracle.SentOracles` and the tests build on
+it.
 
 A run of an oracle protocol is a sequence of moves: prover messages, challenge draws and oracle
 messages. The log has one entry per participant action, not per move. The prover and the sampler
@@ -22,24 +23,38 @@ each act at every move and once more at the leaf, where the prover computes its 
 leaf actions get entries too. The verifier makes its queries once, in its decision after the
 last move, and the decision is one more entry. A separate prover setup is not a move either. For
 that reason an entry of the log is named for what it holds: the queries that one querier made at
-one partial transcript.
+one partial transcript (`PartialTranscript oracleSig s`, from `ArkLib.Interactive.Transcript`),
+which holds the moves already made, including challenges and oracle messages.
 
-* `PartialTranscript oracleSig s` (from `Interactive/Transcript.lean`) is the partial transcript at
-  one point: the moves already made, including challenges and oracle messages.
-* `Querier` says who queries. The runner takes the querier from the participant whose action it
-  executes. The passive verifier's decision is a separate querier at the end.
-* `QueriesAt` is one entry: a partial transcript, the querier that made queries there, and its
-  queries.
-* `MoveInstrumentation.mapMovesWith` wraps each participant action so that it logs an entry. The
-  core runner `Interaction.TwoParty.Lens.run` still executes every move.
-* `OracleVerifier.QueriesByMove` is the log of a whole run, and `runWithQueriesByMove` produces
-  it. Each action logs its own queries. The log therefore keeps their order and multiplicity.
-  The entries of the moves record queries to `ambient` and to the challenge oracles. The
-  decision's queries are kept apart, in `decisionQueries`.
-* `QueriesByMove.toLog` forgets the entry boundaries. It gives the two logs of the logged run
-  (`runWithLog`): the ambient queries of the prover and the sampler, and the decision's log.
-  It keeps only the `ambient` part of the move entries (`(concatQueries r.moves).fst`) and
-  drops the challenge-oracle queries.
+Each action logs its own queries, so the log keeps their order and multiplicity. The entries of
+the moves record queries to `ambient` and to the challenge oracles. The decision's queries are
+kept apart. Forgetting the entries (`QueriesByMove.toLog`) gives the two logs of
+`OracleVerifier.runWithLog`: the ambient queries of the prover and the sampler, and the
+decision's log. It keeps only the `ambient` part of the entries of the moves and drops the queries
+to the challenge oracles.
+
+## Main definitions
+
+* `Querier`: who made the queries of an entry: the prover, the sampler or the decision.
+* `QueriesAt spec s`: one entry: a partial transcript, the querier that made queries there, and
+  its queries.
+* `MoveInstrumentation.mapMovesWith`: wrap each action of a strategy, for example so that it logs
+  an entry. The runner `Interaction.TwoParty.Lens.run` still performs every move.
+* `runLoggingMoves`: run two strategies and log an entry for each action.
+* `OracleVerifier.QueriesByMove V Out`: the queries of a whole run of `V`, by move, with the
+  outcome and the decision's queries.
+* `OracleVerifier.runWithQueriesByMove`: the run of `V` that produces them.
+* `OracleVerifier.AmbientQueriesByMove`, `OracleVerifier.runWithAmbientQueriesByMove`: the same,
+  with only the decision's ambient queries.
+
+## Main statements
+
+* `MoveInstrumentation.run_mapMovesWith`: the runner commutes with wrapping each action.
+* `runLoggingMoves_log`: concatenating the queries of the entries gives the query log of the
+  ordinary run.
+* `OracleVerifier.runWithQueriesByMove_toLog`,
+  `OracleVerifier.runWithAmbientQueriesByMove_toLog`: forgetting the entries gives the logs of
+  the interaction and of the decision.
 -/
 
 @[expose] public section
@@ -52,15 +67,21 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec
 
-/-- The party that makes the queries of an entry. The constructor fixes the party. -/
+/-! ### Entries of the log -/
+
+/-- The party that made the queries of an entry. -/
 inductive Querier where
+  /-- The prover, which acts at every move and at the leaf, and possibly in a setup before the
+  run. -/
   | prover
+  /-- The sampler, which acts at every move and at the leaf. -/
   | sampler
+  /-- The verifier's decision, after the last move. -/
   | decision
   deriving DecidableEq
 
 /-- The two-party role of the querier. The prover sends, and the sampler and the decision
-receive. The querier alone fixes the role, with no extra role decoration of the exchanged move. -/
+receive. The role depends only on the querier. -/
 def Querier.role : Querier → Interaction.TwoParty.Role
   | .prover => .sender
   | .sampler | .decision => .receiver
@@ -77,12 +98,12 @@ structure QueriesAt {ι : Type} (spec : OracleSpec ι) (s : OracleProtocol) wher
 
 namespace QueriesAt
 
-/-- The role of the entry's querier. It is read from the querier, with no extra role
-decoration. -/
+/-- The two-party role of the entry's querier. -/
 def role {ι : Type} {spec : OracleSpec ι} {s : OracleProtocol}
     (entry : QueriesAt spec s) : Interaction.TwoParty.Role := entry.querier.role
 
-/-- Put the move that led to the child protocol in front of the entry's partial transcript. -/
+/-- Turn an entry of the child protocol reached by the move `x` into an entry of the parent
+protocol, by putting `x` in front of its partial transcript. -/
 def cons {ι : Type} {spec : OracleSpec ι} {a : OraclePos}
     {next : OraclePoly.B a → OracleProtocol} (x : Move oracleSig a)
     (entry : QueriesAt spec (next (oracleSig.toFunB a x))) : QueriesAt spec (.liftBind a next) :=
@@ -93,6 +114,8 @@ end QueriesAt
 /-- Concatenate the queries of the entries, in execution order. -/
 def concatQueries {ι : Type} {spec : OracleSpec ι} {s : OracleProtocol}
     (entries : List (QueriesAt spec s)) : QueryLog spec := entries.flatMap (·.queries)
+
+/-! ### Wrapping each action of a strategy -/
 
 namespace MoveInstrumentation
 
@@ -112,9 +135,9 @@ variable {P : PFunctor.{uA, u}} {l : PFunctor.Lens P rolePoly.{u}}
   {m n k : Type u → Type u} [Monad m] [Monad n] [Monad k]
   {C : FreeM P PUnit.{u + 1} → Type vC}
 
-/-- Wrap each participant action and carry the wrapper down to the continuations. This maps
-strategies only. The core runner `Interaction.TwoParty.Lens.run` still does every move exchange and
-execution. -/
+/-- Wrap every action of a strategy with `action`, at each node and at the leaf. Each action also
+receives an environment `C s`, which `descend` updates along each move. The result is again a
+strategy: the runner `Interaction.TwoParty.Lens.run` still performs every exchange. -/
 def mapMovesWith
     (action : {s : FreeM P PUnit.{u + 1}} → {A : Type u} →
       C s → Participant.{u} → m A → n A)
@@ -128,10 +151,11 @@ def mapMovesWith
       (fun x child => mapMovesWith (@action) descend (descend a next x env) agent child) <$>
         action env agent p
 
-/-- The core runner `TwoParty.Lens.run` commutes with wrapping each action by `mapMovesWith`.
-It suffices that applying `F` to each wrapped action agrees with applying `G` to the unwrapped
-action. The polynomial, the lens, the environment and all three monads are arbitrary. This
-supplies the missing general PolyFun law without introducing a new executor. -/
+/-- The runner `TwoParty.Lens.run` commutes with wrapping each action by `mapMovesWith`: `F`
+applied to the run of the wrapped strategies is `G` applied to the run of the original ones. It
+suffices that applying `F` to each wrapped action agrees with applying `G` to the unwrapped
+action. The polynomial, the lens, the environment and all three monads are arbitrary. PolyFun
+does not state this law, and with it a logged run needs no runner of its own. -/
 theorem run_mapMovesWith [LawfulMonad m] [LawfulMonad n] [LawfulMonad k]
     (F : n →ᵐ k) (G : m →ᵐ k)
     (action : {s : FreeM P PUnit.{u + 1}} → {A : Type u} →
@@ -161,8 +185,8 @@ theorem run_mapMovesWith [LawfulMonad m] [LawfulMonad n] [LawfulMonad k]
 end Strategies
 
 /-- Map each entry of a list-valued writer to a list, and concatenate the results. This is a monad
-morphism. PolyFun's `WriterT.mapOutputHom` would need a `[Monoid M]` instance, and Lean does not
-find `Monoid (List _)` with these imports, so this file keeps its own version. -/
+morphism. PolyFun's `WriterT.mapOutputHom` needs a `[Monoid M]` instance, and Lean does not find
+`Monoid (List _)` with these imports. `writerMap` needs no such instance. -/
 def writerMap {m : Type u → Type u} [Monad m] [LawfulMonad m] {A B : Type u}
     (f : A → List B) : WriterT (List A) m →ᵐ WriterT (List B) m where
   toFun _ p := WriterT.mk ((fun r => (r.1, r.2.flatMap f)) <$> p.run)
@@ -181,6 +205,8 @@ def writerMap {m : Type u → Type u} [Monad m] [LawfulMonad m] {A B : Type u}
 
 end MoveInstrumentation
 
+/-! ### Logging a run move by move -/
+
 /-- Run one participant action and log it as an entry. The entry records the partial transcript,
 the querier and the successful queries. The querier is the prover for the focal participant and
 the sampler for the counterpart. -/
@@ -192,8 +218,8 @@ def logMove {ι : Type} {spec : OracleSpec ι} {root s : OracleProtocol} {A : Ty
     match agent with | .focal => .prover | .counterpart => .sampler, r.2⟩])) <$>
       p.withQueryLog)
 
-/-- Extend the embedding of partial transcripts into the root protocol by the move that the core
-runner delivered. -/
+/-- From an embedding of the partial transcripts of `.liftBind a next` into those of the root
+protocol, the embedding for the child reached by the move `x`: put `x` in front, then embed. -/
 def embedAfterMove {root : OracleProtocol} (a : OraclePos)
     (next : OraclePoly.B a → OracleProtocol) (x : Move oracleSig a)
     (embed : PartialTranscript oracleSig (.liftBind a next) → PartialTranscript oracleSig root) :
@@ -201,8 +227,8 @@ def embedAfterMove {root : OracleProtocol} (a : OraclePos)
       PartialTranscript oracleSig root :=
   fun tail => embed (.cons x tail)
 
-/-- Run the core runner `TwoParty.Lens.run` on participant strategies wrapped by `logMove`. The
-writer layer collects one logged entry per action. -/
+/-- Run the strategies `p` and `c` with `TwoParty.Lens.run`, each action wrapped by `logMove`.
+The writer monad collects one entry per action. -/
 def runLoggingMoves {ι : Type} {spec : OracleSpec ι} (s : OracleProtocol)
     {OutP OutC : Transcript oracleSig s → Type}
     (p : Focal oracleSig (OracleComp spec) s OutP)
@@ -217,8 +243,8 @@ def runLoggingMoves {ι : Type} {spec : OracleSpec ι} (s : OracleProtocol)
       (C := fun t => PartialTranscript oracleSig t → PartialTranscript oracleSig s)
       (@logMove ι spec s) (@embedAfterMove s) id .counterpart c)).run
 
-/-- Concatenating the queries of the logged entries forgets the move boundaries and gives the
-query log of the ordinary run. The proof applies `run_mapMovesWith`. -/
+/-- Concatenating the queries of the logged entries gives the query log of the ordinary run. The
+proof applies `MoveInstrumentation.run_mapMovesWith`. -/
 theorem runLoggingMoves_log {ι : Type} {spec : OracleSpec ι} (s : OracleProtocol)
     {OutP OutC : Transcript oracleSig s → Type}
     (p : Focal oracleSig (OracleComp spec) s OutP)
@@ -266,6 +292,8 @@ theorem concatQueries_fst {ι κ : Type} {a : OracleSpec ι} {b : OracleSpec κ}
     simpa only [concatQueries, List.map_cons, List.flatMap_cons, QueryLog.fst_append] using
       congrArg (entry.queries.fst ++ ·) ih
 
+/-! ### The queries of a verifier run by move -/
+
 namespace OracleVerifier
 
 variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
@@ -276,17 +304,20 @@ variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
 query log of the final decision. -/
 structure QueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
     (Out : Transcript oracleSig s → Type) where
-  /-- The ordinary run outcome, including rejection and private prover output. -/
+  /-- The outcome of the run: the transcript, the prover's output and the verdict, which may be a
+  rejection. -/
   outcome : Outcome oracleSig s Out (OracleVerifier.Output T outputs)
   /-- The entries of the moves before the final decision, in execution order. -/
   moves : List (QueriesAt (ambient + challengeSpec oracleSig s) s)
-  /-- The decision's queries, before the bundle queries are routed. -/
+  /-- The decision's queries as the decision made them: its ambient queries and its queries to
+  the input oracles and the oracle messages. -/
   decisionQueries : QueryLog
     (ambient + (pathBundle inputs s (Transcript.path outcome.1)).spec)
 
 namespace QueriesByMove
 
-/-- Forget the move boundaries and keep exactly the two existing query logs. -/
+/-- Forget the entries and keep the two logs of `OracleVerifier.runWithLog`: the ambient queries
+of the moves, concatenated in order, and the decision's queries. -/
 def toLog {V : OracleVerifier ambient s S T inputs outputs} (r : QueriesByMove V Out) :=
   (⟨r.outcome, (concatQueries r.moves).fst, r.decisionQueries⟩ :
     (obs : Outcome oracleSig s Out (OracleVerifier.Output T outputs)) × QueryLog ambient ×
@@ -298,14 +329,14 @@ def decision {V : OracleVerifier ambient s S T inputs outputs} (r : QueriesByMov
     QueriesAt ambient s :=
   ⟨PartialTranscript.ofTranscript s r.outcome.1, .decision, r.decisionQueries.fst⟩
 
-/-- The moves of the run with only their ambient queries, followed by the decision. Under P1, the
-decision is an entry of its own. -/
+/-- The entries of the moves with only their ambient queries, followed by the decision. The
+verifier queries only in its final decision, which is therefore one entry, the last. -/
 def withDecision {V : OracleVerifier ambient s S T inputs outputs} (r : QueriesByMove V Out) :
     List (QueriesAt ambient s) :=
   r.moves.map (fun entry => ⟨entry.before, entry.querier, entry.queries.fst⟩) ++
     [r.decision]
 
-/-- Every selected entry is one of the entries of this run. -/
+/-- Each entry of `withDecision`, picked by its index, is a member of `withDecision`. -/
 theorem mem_withDecision {V : OracleVerifier ambient s S T inputs outputs}
     (r : QueriesByMove V Out) (i : Fin r.withDecision.length) :
     r.withDecision[i] ∈ r.withDecision := List.getElem_mem _
@@ -380,8 +411,8 @@ def runWithQueriesByMove (V : OracleVerifier ambient s S T inputs outputs) (stmt
       ((pathBundle inputs s p).answer pathData)).withLogging
       (V.decide stmt p view).run).run)
 
-/-- Forgetting the move boundaries gives the ordinary logging of the interaction and of the
-decision. -/
+/-- Forgetting the entries gives the run with the queries of the interaction logged, followed by
+the decision with all its queries logged. -/
 theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     QueriesByMove.toLog <$> V.runWithQueriesByMove stmt data prover = (do
@@ -409,26 +440,31 @@ theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient s S T inputs outp
   simp [QueriesByMove.toLog]
   rfl
 
+/-! ### Ambient queries by move -/
+
 section AmbientQueriesByMove
 
 variable {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
   {T : Path s → Type} {inputs : OracleBundle} {outputs : Path s → OracleBundle}
   {Out : Transcript oracleSig s → Type}
 
-/-- The moves of a run with their ambient requests and challenge draws, and the ambient requests
-of the final decision. Queries to the input oracles are not recorded. -/
+/-- The entries of the moves of a run, with their ambient queries and challenge draws, and the
+ambient queries of the final decision. The decision's queries to the input oracles and the oracle
+messages are not recorded. -/
 structure AmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs)
     (Out : Transcript oracleSig s → Type) where
-  /-- The ordinary completed outcome, including output oracles and rejection. -/
+  /-- The outcome of the run: the transcript, the prover's output and the verdict, which may be a
+  rejection. -/
   outcome : Outcome oracleSig s Out (OracleVerifier.Output T outputs)
   /-- The entries of the moves, produced by the same runner as in `QueriesByMove`. -/
   moves : List (QueriesAt (ambient + challengeSpec oracleSig s) s)
-  /-- The decision's ambient requests and the responses it received. -/
+  /-- The decision's ambient queries and the answers it received. -/
   decisionQueries : QueryLog ambient
 
 namespace AmbientQueriesByMove
 
-/-- Forget the move boundaries to recover the two existing ambient logs. -/
+/-- Forget the entries and keep the two logs of `OracleVerifier.runWithAmbientLog`: the ambient
+queries of the moves, concatenated in order, and the decision's ambient queries. -/
 def toLog {V : OracleVerifier ambient s S T inputs outputs} (r : AmbientQueriesByMove V Out) :=
   (r.outcome, (concatQueries r.moves).fst, r.decisionQueries)
 
@@ -447,12 +483,12 @@ def withDecision {V : OracleVerifier ambient s S T inputs outputs}
   r.moves.map (fun entry => ⟨entry.before, entry.querier, entry.queries.fst⟩) ++
     [r.decision]
 
-/-- Every selected entry is one of the entries of these ambient queries by move. -/
+/-- Each entry of `withDecision`, picked by its index, is a member of `withDecision`. -/
 theorem mem_withDecision {V : OracleVerifier ambient s S T inputs outputs}
     (r : AmbientQueriesByMove V Out) (i : Fin r.withDecision.length) :
     r.withDecision[i] ∈ r.withDecision := List.getElem_mem _
 
-/-- The decision is one of the entries of these ambient queries by move. -/
+/-- The decision is one of the entries of `withDecision`. -/
 theorem decision_mem_withDecision {V : OracleVerifier ambient s S T inputs outputs}
     (r : AmbientQueriesByMove V Out) : r.decision ∈ r.withDecision := by simp [withDecision]
 
@@ -468,7 +504,8 @@ theorem withDecision_queries {V : OracleVerifier ambient s S T inputs outputs}
 
 end AmbientQueriesByMove
 
-/-- Log the same moves, but log only the ambient queries of the final decision. -/
+/-- Run the verifier as `runWithQueriesByMove` does, with the same entries for the moves, but log
+only the ambient queries of the final decision. -/
 def runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs) (stmt : S)
     (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     OracleComp (ambient + challengeSpec oracleSig s) (AmbientQueriesByMove V Out) :=
@@ -489,7 +526,8 @@ def runWithAmbientQueriesByMove (V : OracleVerifier ambient s S T inputs outputs
         QueryImpl _ (WriterT (QueryLog ambient) (OracleComp full)))
       (V.decide stmt p view).run).run)
 
-/-- Forgetting the move boundaries gives the original ambient logging equation. -/
+/-- Forgetting the entries gives the run with the queries of the interaction logged, followed by
+the decision with its ambient queries logged. -/
 theorem runWithAmbientQueriesByMove_toLog (V : OracleVerifier ambient s S T inputs outputs)
     (stmt : S) (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
     AmbientQueriesByMove.toLog <$> V.runWithAmbientQueriesByMove stmt data prover = (

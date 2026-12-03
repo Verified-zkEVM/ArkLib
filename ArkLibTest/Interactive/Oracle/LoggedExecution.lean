@@ -8,7 +8,7 @@ import ArkLib.Interactive.Oracle.LoggedExecution
 import ArkLib.Interactive.Oracle.SentOracles
 import ArkLib.Interactive.Oracle.Routing
 import ArkLibTest.Interactive.Oracle.DependentRouting
-import VCVio.OracleComp.Runtime
+import VCVio.OracleComp.StatefulOracle.Basic
 import ArkLibTest.Interactive.Support
 import ArkLibTest.Interactive.Oracle.HiddenBitFixture
 
@@ -49,10 +49,11 @@ def logger {s : OracleProtocol} (draw : QueryImpl (challengeSpec oracleSig s) Id
 are answered with `draw` and leave the count alone. -/
 abbrev counter {s : OracleProtocol} (start : Nat)
     (draw : QueryImpl (challengeSpec oracleSig s) Id) :
-    OracleRuntime []ₒ (ambient + challengeSpec oracleSig s) where
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+      (ambient + challengeSpec oracleSig s) where
   State := Nat
-  setup := pure start
-  handler := ⟨fun
+  init := pure start
+  impl := ⟨fun
     | .inl _ => do
       let count ← get
       set (count + 1)
@@ -325,10 +326,12 @@ def unitVerifier :
     exact closeMap
 
 /-- A persistent counter starts at 7 and increments on each unit-response ambient request. -/
-abbrev unitCounter : OracleRuntime []ₒ (unitAmbient + challengeSpec oracleSig pairSend) where
+abbrev unitCounter :
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+      (unitAmbient + challengeSpec oracleSig pairSend) where
   State := Nat
-  setup := pure 7
-  handler := ⟨fun
+  init := pure 7
+  impl := ⟨fun
     | .inl _ => do
       modify (· + 1)
       pure ()
@@ -506,10 +509,11 @@ def mixedChallenges : QueryImpl (challengeSpec oracleSig mixed) Id where
 /-- A runtime whose state appends the digit `tag + 1` for each ambient query, answering with the
 tag. -/
 abbrev digits (draw : QueryImpl (challengeSpec oracleSig mixed) Id) :
-    OracleRuntime []ₒ (ambient + challengeSpec oracleSig mixed) where
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+      (ambient + challengeSpec oracleSig mixed) where
   State := Nat
-  setup := pure 1
-  handler := ⟨fun
+  init := pure 1
+  impl := ⟨fun
     | .inl n => do modify (· * 10 + n + 1); pure n
     | .inr c => pure (draw c)⟩
 
@@ -866,8 +870,8 @@ example {m : Type → Type 1} [Monad m] [LawfulMonad m]
 example (guess : Bool) (secret : Nat) :
     (fun result => (result.output.1, result.state)) <$>
         bitRuntime.run (bitVerifier.runWithLog () falseData (guessProver guess secret)) =
-      bitRuntime.setup >>= fun state =>
-        bitRuntime.handler.runState state
+      bitRuntime.init >>= fun state =>
+        bitRuntime.impl.runState state
           (bitVerifier.run () falseData (guessProver guess secret)) :=
   OracleVerifier.runtime_runWithLog_erase bitVerifier bitRuntime () falseData
     (guessProver guess secret)

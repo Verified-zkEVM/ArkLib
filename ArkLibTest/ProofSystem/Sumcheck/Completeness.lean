@@ -32,23 +32,24 @@ variable {ι : Type} (ambient : OracleSpec ι) {σ : Type} (init : ProbComp σ)
 /-- Three rounds of degree two over `ZMod 5` with uniform challenges. -/
 example :
     letI : MeasurableSpace (HonestOutcome F 2 3) := ⊤
-    completeness ((verifier F 2 3 D₂ ambient).classicalModel init impl
-        (@challengeQueryImpl _ oracleSig (protocol F 2 3) (challengeSampleable F 2 3)))
-      (roundRelation F 2 3 D₂ 0) ((roundRelation F 2 3 D₂ (Fin.last 3)).const _)
-      (judgement F 2 3 D₂) (fun x _ => honestProver D₂ x.1 x.2) 0 :=
-  perfectCompleteness_uniform D₂ ambient init impl
+    Interactive.completeness (roundRelation F 2 3 D₂ 0)
+      ((roundRelation F 2 3 D₂ (Fin.last 3)).const _) (judgement F 2 3 D₂)
+      (fun x _ => 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
+        (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3)))
+        ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2))]) 0 :=
+  perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩
 
 /-- On a satisfied claim the honest event has mass one in the uniform-challenge experiment. -/
 example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i)
     (h : ((stmt, oStmt), ()) ∈ Spec.relationRound F 2 1 D₂ 0) :
     letI : MeasurableSpace (HonestOutcome F 1 2) := ⊤
-    1 ≤ 𝒟[experiment init impl (@challengeQueryImpl _ oracleSig (protocol F 1 2)
-      (challengeSampleable F 1 2))
+    1 ≤ 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2)))
       ((verifier F 1 2 D₂ ambient).run stmt oStmt (honestProver D₂ stmt oStmt))]
         {obs | (judgement F 1 2 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 2) := ⊤
   exact le_of_eq_of_le (tsub_zero 1).symm
-    ((perfectCompleteness_uniform D₂ ambient init impl).2 (stmt, oStmt) () h)
+    ((perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2 (stmt, oStmt) () h)
 
 /-- On a satisfied claim the legacy verdict accepts the honest output statement and the output
 oracle is the input polynomial, for every choice of challenges. -/
@@ -153,14 +154,15 @@ theorem run_honest_X :
 the uniform-challenge experiment. -/
 example :
     letI : MeasurableSpace (HonestOutcome F 1 1) := ⊤
-    1 ≤ 𝒟[experiment init impl (@challengeQueryImpl _ oracleSig (protocol F 1 1)
-      (challengeSampleable F 1 1))
+    1 ≤ 𝒟[experiment ((StatefulOracle.mk _ init impl).prod
+      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 1)))
       ((verifier F 1 1 D₂ ambient).run stmtX (fun _ => polyX)
         (honestProver D₂ stmtX fun _ => polyX))]
         {obs | (judgement F 1 1 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 1) := ⊤
   exact le_of_eq_of_le (tsub_zero 1).symm
-    ((perfectCompleteness_uniform D₂ ambient init impl).2 (stmtX, fun _ => polyX) () relation_X)
+    ((perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2 (stmtX, fun _ => polyX) ()
+      relation_X)
 
 end Sumcheck.CompletenessTest
 

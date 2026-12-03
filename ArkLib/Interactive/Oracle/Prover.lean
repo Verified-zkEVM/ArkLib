@@ -11,10 +11,10 @@ public import ArkLib.Interactive.Prover
 /-!
 # Oracle provers
 
-An oracle prover plays the prover's side of an oracle protocol. It computes its public messages
-and its oracle messages in the same way: the verifier can only query an oracle message, but the
-prover computes its whole value. The type unfolds as follows, and each line is a `rfl` theorem
-below.
+An oracle prover plays the prover's side of an oracle protocol, as the prover `P` of an IOP. It
+computes its public messages and its oracle messages in the same way: the verifier can only query
+an oracle message, but the prover computes its whole value. The type unfolds by the first move,
+and each case is a `rfl` theorem below.
 
 * `OracleProver.done_eq`: at `done`, the prover computes its output.
 * `OracleProver.message_eq`: at `message X rest`, it computes a message `x : X` together with
@@ -25,8 +25,19 @@ below.
   challenge.
 
 `OracleProver` is `Prover oracleSig`: the prover of `ArkLib.Interactive.Prover` at the oracle
-signature. `Readable.OracleProver` writes the same type from scratch, and
+signature. `Readable.OracleProver` writes the same type by recursion on the protocol, and
 `Readable.oracleProver_eq` proves that the two types are equal.
+
+## Main definitions
+
+* `OracleProver ambient s Out`: a prover for the oracle protocol `s` with output `Out`.
+* `Readable.OracleProver`: the same type, written by recursion on the protocol.
+
+## Main statements
+
+* `OracleProver.done_eq`, `OracleProver.message_eq`, `OracleProver.oracle_eq`,
+  `OracleProver.challenge_eq`: the prover type at each kind of move.
+* `Readable.oracleProver_eq`: the readable prover type is the library's.
 -/
 
 @[expose] public section
@@ -39,7 +50,8 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 /-- A prover for the oracle protocol `s`. Every step is an oracle computation in `ambient`, and
 after the full transcript `tr` the prover outputs a value of type `Out tr`. This is `Prover` at
-the oracle signature `oracleSig`, and `Readable.OracleProver` gives a definition from scratch. -/
+the oracle signature `oracleSig`. `Readable.oracleProver_eq` proves it equal to
+`Readable.OracleProver`, which is written by recursion on the protocol. -/
 abbrev OracleProver {ι : Type} (ambient : OracleSpec ι) (s : OracleProtocol)
     (Out : Transcript oracleSig s → Type) : Type :=
   Prover oracleSig ambient s Out
@@ -80,10 +92,9 @@ end OracleProver
 
 namespace Readable
 
-/-- The prover of an oracle protocol, defined from scratch by recursion on the protocol. This is
-the definition to read first. After the readable full transcript `tr`
-(`Readable.OracleTranscript`) the prover outputs a value of type `Out tr`. `oracleProver_eq`
-proves that it is the library's `OracleProver`.
+/-- The prover of an oracle protocol, by recursion on the protocol. After the readable full
+transcript `tr` (`Readable.OracleTranscript`) the prover outputs a value of type `Out tr`.
+`oracleProver_eq` proves that it is the library's `Interactive.OracleProver`.
 
 * At `done` the prover computes its output.
 * At `message X rest` it computes a message `x : X` and its prover for `rest x`.
@@ -102,8 +113,9 @@ def OracleProver {ι : Type} (ambient : OracleSpec ι) :
   | .liftBind (.challenge C) rest, Out =>
     OracleComp ambient ((c : C) → OracleProver ambient (rest ()) (fun tr => Out ⟨c, tr⟩))
 
-/-- The oracle prover defined from scratch is the library's oracle prover. The library indexes
-the output by its own transcripts, which `OracleTranscript.ofTranscript` converts. -/
+/-- The readable oracle prover `Readable.OracleProver` is the library's
+`Interactive.OracleProver`. The library indexes the output by its own transcripts, which
+`OracleTranscript.ofTranscript` converts. -/
 theorem oracleProver_eq {ι : Type} (ambient : OracleSpec ι) :
     (s : OracleProtocol) → (Out : OracleTranscript s → Type) →
       OracleProver ambient s Out =

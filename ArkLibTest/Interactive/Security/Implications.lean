@@ -38,94 +38,95 @@ open Interactive.SecurityTests
 /-! ### The general statements -/
 
 -- Disposition S2: soundness-implication-disposition.md#soundnesslean.
-example {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
+example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
-    (V : Verifier ambient s S T) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : Verifier ambient s S T)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
     (ε : ChallengeNode plainSig s → ℝ≥0∞)
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn plainSig s path, ε c) ∧
-    V.soundness init impl draw input output (∑' c, ε c) :=
+    V.soundness (world.prod (.ofStateless draw)) input output (∑' c, ε c) :=
   ⟨Verifier.soundness_of_rbrSoundness h, Verifier.soundness_of_rbrSoundness_tsum h⟩
 
 -- Disposition S3: soundness-implication-disposition.md#soundnesslean.
-example {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
+example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
     {T : Path s → Type}
-    (V : Verifier ambient s S T) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : Verifier ambient s S T)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
     (draw : QueryImpl (challengeSpec plainSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn plainSig s path).card ≤ k)
-    (h : V.rbrSoundness impl input output draw fun _ => e) :
-    V.soundness init impl draw input output (k • e) :=
+    (h : V.rbrSoundness world.impl input output draw fun _ => e) :
+    V.soundness (world.prod (.ofStateless draw)) input output (k • e) :=
   Verifier.soundness_of_rbrSoundness_uniform h (fun _ => le_rfl) hcount
 
 -- Disposition S2, oracle form: soundness-implication-disposition.md#soundnesslean.
-example {ι σ : Type} {I : Type} {S : Type}
+example {ι : Type} {I : Type} {S : Type}
     {ambient : OracleSpec ι} {s : OracleProtocol} {T : Path s → Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
-    (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (ε : ChallengeNode oracleSig s → ℝ≥0∞)
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output
       (⨆ path : Path s, ∑ c ∈ challengeNodesOn oracleSig s path, ε c) ∧
-    V.soundness init impl draw input output (∑' c, ε c) :=
+    V.soundness (world.prod (.ofStateless draw)) input output (∑' c, ε c) :=
   ⟨OracleVerifier.soundness_of_rbrSoundness h, OracleVerifier.soundness_of_rbrSoundness_tsum h⟩
 
 -- Disposition S3, oracle form: soundness-implication-disposition.md#soundnesslean.
-example {ι σ : Type} {I : Type} {S : Type}
+example {ι : Type} {I : Type} {S : Type}
     {ambient : OracleSpec ι} {s : OracleProtocol} {T : Path s → Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
-    (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn oracleSig s path).card ≤ k)
-    (h : V.rbrSoundness impl input output draw fun _ => e) :
-    V.soundness init impl draw input output (k • e) :=
+    (h : V.rbrSoundness world.impl input output draw fun _ => e) :
+    V.soundness (world.prod (.ofStateless draw)) input output (k • e) :=
   OracleVerifier.soundness_of_rbrSoundness_uniform h (fun _ => le_rfl) hcount
 
 -- The oracle implication takes any input bundle, as `OracleVerifier.run` does; the examples above
 -- specialize it to an indexed bundle built by `OracleBundle.ofIndexed`.
-example {ι σ : Type} {S : Type}
+example {ι : Type} {S : Type}
     {ambient : OracleSpec ι} {s : OracleProtocol} {T : Path s → Type}
     {inputs : OracleBundle}
     {outputs : Path s → OracleBundle}
-    (V : OracleVerifier ambient s S T inputs outputs) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : OracleVerifier ambient s S T inputs outputs)
+    (world : StatefulOracle unifSpec ambient)
     (input : PromiseRelation (S × inputs.Data))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
     (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
     (ε : ChallengeNode oracleSig s → ℝ≥0∞)
-    (h : V.rbrSoundness impl input output draw ε) :
-    V.soundness init impl draw input output (∑' c, ε c) :=
+    (h : V.rbrSoundness world.impl input output draw ε) :
+    V.soundness (world.prod (.ofStateless draw)) input output (∑' c, ε c) :=
   OracleVerifier.soundness_of_rbrSoundness_tsum h
 
 -- The oracle conclusion is the model soundness of the classical oracle model, with acceptance read
 -- from the verdict and the output oracle data of the outcome.
-example {ι σ : Type} {I : Type} {S : Type}
+example {ι : Type} {I : Type} {S : Type}
     {ambient : OracleSpec ι} {s : OracleProtocol} {T : Path s → Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputs : Path s → OracleBundle}
-    (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs) (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (V : OracleVerifier ambient s S T (.ofIndexed A O) outputs)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig s))
     (input : PromiseRelation (S × (∀ i, A i)))
     (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
-    (draw : QueryImpl (challengeSpec oracleSig s) ProbComp) (ε : ℝ≥0∞) :
-    V.soundness init impl draw input output ε ↔
+    (ε : ℝ≥0∞) :
+    V.soundness oracle input output ε ↔
       ∀ Out : Transcript oracleSig s → Type,
+        letI : MeasurableSpace (S × (∀ i, A i)) := ⊤
         letI : MeasurableSpace (Outcome oracleSig s Out (OracleVerifier.Output T outputs)) := ⊤
-        soundness (V.classicalModel (Out := Out) init impl draw) input output
+        (V.classicalModel (Out := Out) oracle).soundness input output
           (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
   Iff.rfl
 
@@ -240,9 +241,10 @@ theorem coin_card (path : Path SecurityTests.coin) :
   rfl
 
 example (init : ProbComp Nat) :
-    coinVerifier.soundness init tick draw boolRelation anyOutput (1 / 2) := by
+    coinVerifier.soundness ((StatefulOracle.mk _ init tick).prod (.ofStateless draw))
+      boolRelation anyOutput (1 / 2) := by
   simpa only [one_nsmul] using
-    Verifier.soundness_of_rbrSoundness_uniform (init := init) coin_rbrSoundness
+    Verifier.soundness_of_rbrSoundness_uniform (world := ⟨_, init, tick⟩) coin_rbrSoundness
       (fun _ => le_rfl) coin_card
 
 /-! ### A two-challenge protocol
@@ -362,7 +364,8 @@ theorem two_card (path : Path twoChallenges) :
   rfl
 
 example (init : ProbComp Nat) :
-    twoVerifier.soundness init tick drawTwo boolRelation twoOutput (2 • (1 / 4)) :=
+    twoVerifier.soundness ((StatefulOracle.mk _ init tick).prod (.ofStateless drawTwo))
+      boolRelation twoOutput (2 • (1 / 4)) :=
   Verifier.soundness_of_rbrSoundness_uniform two_rbrSoundness (fun _ => le_rfl) two_card
 
 -- Disposition S1/S2: the path bound recovers arbitrary finite rank-indexed sums.

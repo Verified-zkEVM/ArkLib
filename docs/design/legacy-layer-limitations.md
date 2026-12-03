@@ -75,4 +75,4 @@ also holds the migration plan.
   (`Verifier.append_soundness_weighted_ae` and `OracleVerifier.append_soundness_weighted_ae`, in
   `Interactive/Security/Composition/Soundness.lean`). Its runtime results
   (`OracleVerifier.append_soundness_runtime`) transport such a bound to a run inside one
-  persistent `OracleRuntime`. The client must prove the averaged suffix bound.
+  persistent `StatefulOracle`. The client must prove the averaged suffix bound.

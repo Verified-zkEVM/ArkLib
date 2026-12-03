@@ -90,38 +90,41 @@ def five : ∀ i, InStmt i := fun _ => (5 : Nat)
 
 /-! ### The transfers -/
 
-example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp σ)
-    (impl : QueryImpl shared (StateT σ ProbComp))
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
+    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay)
       (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    knowledgeSoundnessWith
-        ((embedOracleVerifier sharedVerifier).classicalModel init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
+    ((embedOracleVerifier sharedVerifier).classicalModel
+      (world.prod
+        (.ofStateless
+          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).knowledgeSoundnessWith
         (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
-        ((embedOracleVerifier sharedVerifier).classicalStraightLine (fun _ => Nat) init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2))
+        ((embedOracleVerifier sharedVerifier).classicalStraightLine (fun _ => Nat)
+          (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
+          (fun _ o => o.2))
         (liftOracleExtractor logExtractor) ε ↔
-      sharedVerifier.knowledgeSoundnessWith init impl relIn relOut logExtractor ε :=
-  oracleKnowledgeSoundnessWith_iff init impl sharedVerifier relIn relOut logExtractor ε
+      sharedVerifier.knowledgeSoundnessWith world.init world.impl relIn relOut logExtractor ε :=
+  oracleKnowledgeSoundnessWith_iff world sharedVerifier relIn relOut logExtractor ε
 
-example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp σ)
-    (impl : QueryImpl shared (StateT σ ProbComp))
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
+    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay)
       (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    knowledgeSoundness
-        ((embedOracleVerifier sharedVerifier).classicalModel init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
+    ((embedOracleVerifier sharedVerifier).classicalModel
+      (world.prod
+        (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).knowledgeSoundness
         (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
-        ((embedOracleVerifier sharedVerifier).classicalStraightLine (fun _ => Nat) init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2)) ε ↔
-      sharedVerifier.knowledgeSoundness init impl relIn relOut ε :=
-  oracleKnowledgeSoundness_iff init impl sharedVerifier relIn relOut ε
+        ((embedOracleVerifier sharedVerifier).classicalStraightLine (fun _ => Nat)
+          (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
+          (fun _ o => o.2)) ε ↔
+      sharedVerifier.knowledgeSoundness world.init world.impl relIn relOut ε :=
+  oracleKnowledgeSoundness_iff world sharedVerifier relIn relOut ε
 
 /-- The lifted extractor reads the decoded transcript: lowering it gives back the legacy
 extractor's results. -/

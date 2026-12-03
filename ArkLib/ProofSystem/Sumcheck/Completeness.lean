@@ -176,21 +176,21 @@ variable {R deg n} [DecidableEq R] [SampleableType R] {ι : Type} (ambient : Ora
 omit [SampleableType R] in
 /-- Perfect completeness of the interaction-layer Sumcheck.
 
-For every ambient state, ambient oracle implementation and challenge implementation, the honest
-prover on an input in the round-`0` relation is accepted with probability one; the accepted
-statement is the prover's output statement and lies in the final relation. -/
-theorem perfectCompleteness {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (challenges : QueryImpl (challengeSpec oracleSig (protocol R deg n)) ProbComp) :
+For every joint oracle, the verifier accepts an honest prover on an input in the round-`0`
+relation with probability one. The accepted statement equals the prover's output statement
+and lies in the final relation. -/
+theorem perfectCompleteness
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleSig (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    completeness ((verifier R deg n D ambient).classicalModel init impl challenges)
-      (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
-      (judgement R deg n D) (fun x _ => honestProver D x.1 x.2) 0 := by
+    Interactive.completeness (roundRelation R deg n D 0)
+      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
+      (fun x _ => 𝒟[experiment oracle
+        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   let : MeasurableSpace (Fin n → R) := ⊤
   refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
   rcases x with ⟨stmt, oStmt⟩
-  change 1 - 0 ≤ 𝒟[experiment init impl challenges
+  change 1 - 0 ≤ 𝒟[experiment oracle
     ((verifier R deg n D ambient).run stmt oStmt (honestProver D stmt oStmt))] _
   rw [run_verifier_honestProver, experiment_map, evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top, tsub_zero]
@@ -203,15 +203,14 @@ theorem perfectCompleteness {σ : Type} (init : ProbComp σ)
   exact congrArg some (Prod.ext rfl hout.symm)
 
 /-- Perfect completeness of the interaction-layer Sumcheck with uniformly sampled challenges. -/
-theorem perfectCompleteness_uniform {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) :
+theorem perfectCompleteness_uniform (world : StatefulOracle unifSpec ambient) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
-    completeness ((verifier R deg n D ambient).classicalModel init impl
-        (@Interactive.challengeQueryImpl _ oracleSig (protocol R deg n)
-          (challengeSampleable R deg n)))
-      (roundRelation R deg n D 0) ((roundRelation R deg n D (Fin.last n)).const _)
-      (judgement R deg n D) (fun x _ => honestProver D x.1 x.2) 0 :=
-  perfectCompleteness D ambient init impl _
+    Interactive.completeness (roundRelation R deg n D 0)
+      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
+      (fun x _ => 𝒟[experiment
+        (world.prod (@StatefulOracle.fresh _ _ (challengeSampleable R deg n)))
+        ((verifier R deg n D ambient).run x.1 x.2 (honestProver D x.1 x.2))]) 0 :=
+  perfectCompleteness D ambient _
 
 end Completeness
 

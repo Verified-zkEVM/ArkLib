@@ -12,23 +12,33 @@ public import ArkLib.Interactive.Composition
 
 Sequential composition of two IOPs runs the first protocol, then the second, and the composed
 verifier checks the first part before the second. The composition theorems
-(`Security/Composition/Soundness.lean`) need that run written as its two halves. This file proves
-the split. `run_append` writes the run of `V₁.append V₂` against any prover of the appended
-protocol as four parts, in this order:
+(`ArkLib.Interactive.Security.Composition.Soundness`) need that run written as its two halves.
+This file proves the split. `run_append` writes the run of `V₁.append V₂` against any prover of
+the appended protocol as four parts, in this order:
 
 1. the prefix interaction;
 2. the suffix interaction;
-3. the prefix decision, on the data that `prefixRoute` selects, which is the inputs and the
+3. the prefix decision, on the data that `prefixRoute` computes, which is the inputs and the
    oracle messages of the prefix transcript alone;
-4. only if the prefix accepts, the suffix decision, on the data that `suffixRoute` selects.
+4. only if the prefix accepts, the suffix decision, on the data that `suffixRoute` computes.
 
-The output data is the composite output map applied to the inputs and all oracle messages of the
-same run. The statement is an equality of open oracle programs. The order of ambient and
-challenge queries is therefore preserved exactly.
+The output data is the composed output map applied to the inputs and all oracle messages of the
+same run. The statement is an equality of oracle computations whose ambient and challenge
+queries are not answered. It therefore keeps the order of those queries exactly.
 
-`splitOracleMessages_append` and `splitOracleMessages_oracleMessages` split the oracle messages
-of an appended transcript into those of its two parts. `prefixRoute_oracleMessages` states what
-the prefix decision receives.
+## Main definitions
+
+* `SplitOracleMessages s₁ s₂`: a path of each part of an appended protocol, with data for the
+  oracle messages on each.
+
+## Main statements
+
+* `splitOracleMessages_append`, `splitOracleMessages_oracleMessages`: splitting the oracle
+  messages of an appended path or transcript gives those of its two parts.
+* `OracleVerifier.prefixRoute_oracleMessages`: in an appended run, the prefix decision receives
+  the input data and the oracle messages of the prefix transcript.
+* `OracleVerifier.run_append`: the run of an appended oracle verifier is the prefix interaction,
+  the suffix interaction, the prefix decision and, after acceptance, the suffix decision.
 -/
 
 @[expose] public section
@@ -39,12 +49,14 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 
-/-- Component paths of an appended protocol with data for both component oracle bundles. -/
+/-- A path of each part of the appended protocol `s₁.append s₂`, with data for the oracle messages
+on each of the two paths. -/
 abbrev SplitOracleMessages (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol) :=
   (z : (p : Path s₁) × Path (s₂ p)) ×
     ((oracleMessageBundle s₁ z.1).sum (oracleMessageBundle (s₂ z.1) z.2)).Data
 
-/-- Splitting the oracles of an appended path recovers the routed component data. -/
+/-- On the append of two paths `p₁` and `p₂`, `splitOracleMessages` splits the path into `p₁` and
+`p₂`, and it splits the oracle messages as `oracleMessageBundle_split` does. -/
 theorem splitOracleMessages_append : (s₁ : OracleProtocol) →
     (s₂ : Path s₁ → OracleProtocol) → (p₁ : Path s₁) → (p₂ : Path (s₂ p₁)) →
     (x : (oracleMessageBundle (s₁.append s₂) (Path.append s₁ s₂ p₁ p₂)).Data) →
@@ -66,8 +78,8 @@ theorem splitOracleMessages_append : (s₁ : OracleProtocol) →
         SplitOracleMessages (.liftBind (.oracle X I) next) s₂))
       (splitOracleMessages_append (next b) (fun p => s₂ ⟨b, p⟩) p₁ p₂ x.2)
 
-/-- In an appended run, the oracle messages routed to either component are that component's
-own. -/
+/-- Splitting the path and the oracle messages of an appended transcript gives the paths and the
+oracle messages of its two parts. -/
 theorem splitOracleMessages_oracleMessages (s₁ : OracleProtocol)
     (s₂ : Path s₁ → OracleProtocol)
     (tr₁ : Transcript oracleSig s₁)
@@ -92,9 +104,8 @@ variable {ι : Type} {ambient : OracleSpec ι}
   {middle : Path s₁ → OracleBundle}
   {outputs : (p₁ : Path s₁) → Path (s₂ p₁) → OracleBundle}
 
-/-- In an appended run, the prefix decision's bundle consists of the inputs and the prefix oracle
-messages: every prefix-slot query routed by `prefixRoute` is answered as
-`oracleMessageImpl s₁ tr₁` answers it. -/
+/-- In an appended run, the oracle data that `prefixRoute` computes for the prefix decision is the
+input data and the oracle messages of the prefix transcript `tr₁`, at the path of `tr₁`. -/
 theorem prefixRoute_oracleMessages (data : inputs.Data) (tr₁ : Transcript oracleSig s₁)
     (tr₂ : Transcript oracleSig (s₂ tr₁.path)) :
     (⟨(Path.split s₁ s₂
@@ -112,11 +123,12 @@ theorem prefixRoute_oracleMessages (data : inputs.Data) (tr₁ : Transcript orac
   refine Sigma.ext rfl (heq_of_eq ?_)
   rfl
 
-/-- A composed oracle run splits into the prefix interaction and the suffix interaction, followed
-by the prefix decision on the data `prefixRoute` selects. Only if the prefix accepts, the suffix
-decision follows, on the data `suffixRoute` selects. The output data is the composite output map
-on the inputs and all oracle messages of the same run. Ambient and challenge queries keep their
-order. Intermediate and final statements and oracle bundles may depend on their public paths. -/
+/-- The run of the appended oracle verifier `V₁.append V₂ compatible` against any prover of the
+appended protocol. It is the prefix interaction and the suffix interaction, followed by the prefix
+decision on the data that `prefixRoute` computes. Only if the prefix accepts, the suffix decision
+follows, on the data that `suffixRoute` computes. The output data is the composed output map on
+the inputs and all oracle messages of the same run. Ambient and challenge queries keep their
+order. Intermediate and final statements and oracle bundles may depend on the paths. -/
 theorem run_append (V₁ : OracleVerifier ambient s₁ S T inputs middle)
     (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
     (compatible : OutputCompatibility V₁ V₂) (stmt : S) (data : inputs.Data)
