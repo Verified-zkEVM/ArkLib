@@ -57,7 +57,7 @@ def childDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
     (draw : (c : ChallengeNode l (.liftBind a next)) →
       m (challengeSpec l (.liftBind a next) c)) (b : P.B a)
     (c : ChallengeNode l (next b)) : m (challengeSpec l (next b) c) :=
-  draw ⟨.inr ⟨b, c.val⟩, c.property⟩
+  draw (ChallengeNode.child b c)
 
 /-- The draw at the root of the tree, when the root is a challenge node. -/
 def rootDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)

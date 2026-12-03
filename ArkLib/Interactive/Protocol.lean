@@ -222,6 +222,26 @@ protocol the receiver is the sampler that draws the challenges. -/
 abbrev ChallengeNode {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
     (s : FreeM P PUnit.{u + 1}) := {n : Node s // owner l (n.position s) = .receiver}
 
+/-- Embed the challenge nodes of the subtree after branch `b` into the full protocol. -/
+def ChallengeNode.child {P : PFunctor.{uA, u}} {l : PFunctor.Lens P rolePoly.{u}}
+    {a : P.A} {next : P.B a → FreeM P PUnit.{u + 1}} (b : P.B a) :
+    ChallengeNode l (next b) ↪ ChallengeNode l (.liftBind a next) where
+  toFun c := ⟨.inr ⟨b, c.val⟩, c.property⟩
+  inj' := by
+    intro c d h
+    apply Subtype.ext
+    exact eq_of_heq (Sigma.mk.inj_iff.mp (Sum.inr.inj (congrArg Subtype.val h))).2
+
+/-- A challenge node in a child subtree differs from the root challenge node. -/
+theorem ChallengeNode.child_ne_root {P : PFunctor.{uA, u}} {l : PFunctor.Lens P rolePoly.{u}}
+    {a : P.A} {next : P.B a → FreeM P PUnit.{u + 1}}
+    (b : P.B a) (c : ChallengeNode l (next b)) (h : owner l a = .receiver) :
+    ChallengeNode.child b c ≠ ⟨.inl ⟨⟩, h⟩ := by
+  intro heq
+  have hnodes := congrArg Subtype.val heq
+  change Sum.inr _ = Sum.inl _ at hnodes
+  exact nomatch hnodes
+
 /-- The challenge oracle of a protocol. It has one query per challenge node, answered with a value
 of that challenge's type. A run draws each challenge by querying this oracle, and the security
 experiment decides how the queries are answered. -/
