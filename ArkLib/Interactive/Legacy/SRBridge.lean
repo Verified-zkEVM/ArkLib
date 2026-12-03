@@ -104,7 +104,7 @@ theorem srExperiment_eq_legacyTable {α : Type}
     (init : ProbComp (QueryImpl L Id))
     (hInit : HasUniformTableLaw init)
     (p : OracleComp (unifSpec + (emptySpec.{0, 0} + K)) α) :
-    experiment (srEmptyWorld.prod (.cached K)) p =ᵈ
+    (srEmptyWorld.prod (.cached K)).experiment p =ᵈ
       (init >>= fun table =>
         simulateQ (tableImpl table) p) := by
   let : Finite (K).Domain := Finite.of_equiv _ (srKeyEquiv S Salt pSpec).symm
@@ -118,7 +118,7 @@ theorem srSoundnessFailure_eq_legacy
     (V : _root_.Verifier []ₒ S T pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (langIn : Set S) (langOut : Set T) :
-    Pr{let obs ← (experiment (srEmptyWorld.prod (.cached K))
+    Pr{let obs ← ((srEmptyWorld.prod (.cached K)).experiment
       (srGame (embedSaltedVerifier Salt V) adv))}[
         _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
           (obs.stmt, obs.verdict)] =
@@ -127,7 +127,7 @@ theorem srSoundnessFailure_eq_legacy
   let project (obs : SROutcome []ₒ S (saltedProtocol Salt pSpec) Out (fun _ => T)) :=
     (obs.stmt, obs.verdict)
   let event := _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
-  rw [← prEvent_map _ project event, ← experiment_map,
+  rw [← prEvent_map _ project event, ← StatefulOracle.experiment_map,
     (srExperiment_eq_legacyTable init hInit _).prEvent_eq,
     _root_.Verifier.StateRestoration.soundnessFailureProb,
     srLegacySoundnessExperiment]
@@ -148,7 +148,7 @@ theorem srKnowledgeFailure_eq_legacy
     (V : IP.Verifier S pSpec)
     (adv : SRProver []ₒ S (saltedProtocol Salt pSpec) Out)
     (relation : Set (S × W)) (E : IP.SRExtractor S W pSpec (Salt := Salt)) :
-    Pr{let z ← (experiment (srEmptyWorld.prod (.cached K))
+    Pr{let z ← ((srEmptyWorld.prod (.cached K)).experiment
       (srExtractionGame (embedSaltedVerifier Salt V)
         (output := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ => some ())
         (fun _ _ _ => id) (embedSRExtractor E) adv))}[

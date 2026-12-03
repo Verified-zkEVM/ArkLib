@@ -51,18 +51,18 @@ variable {S T W : Type} {s : Protocol} {Out : S → Path s → Type}
 theorem srSoundness_iff_program (langIn : Set S) (langOut : Set T) :
     V.srSoundness srEmptyWorld counts (legacyLang langIn) ((legacyLang langOut).const _) Q ε ↔
       ∀ (Out : S → Path s → Type) (adv : SRProver []ₒ S s Out), IsQueryBoundP adv counts Q →
-        Pr{let obs ← experiment (srEmptyWorld.prod (.cached _)) (srGame V adv)}[
+        Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
           _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
             (obs.stmt, obs.verdict)] ≤ ε := by
   let : MeasurableSpace S := ⊤
   let : ∀ (Out : S → Path s → Type), MeasurableSpace (SROutcome []ₒ S s Out (fun _ => T)) :=
     fun _ => ⊤
   have same (Out : S → Path s → Type) (adv : SRProver []ₒ S s Out) :
-      let p := experiment (srEmptyWorld.prod (.cached _))
+      let p := (srEmptyWorld.prod (.cached _)).experiment
         ((fun (obs : SROutcome []ₒ S s Out (fun _ => T)) => (obs.stmt, obs)) <$> srGame V adv)
       𝒟[p] {z | (legacyLang langIn).admissible z.1 ∧ ¬ (legacyLang langIn).language z.1 ∧
           ∃ t, z.2.verdict = some t ∧ (legacyLang langOut).language t} =
-        Pr{let obs ← experiment (srEmptyWorld.prod (.cached _)) (srGame V adv)}[
+        Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
           _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
             (obs.stmt, obs.verdict)] := by
     let event (z : S × SROutcome []ₒ S s Out (fun _ => T)) :=
@@ -78,7 +78,7 @@ theorem srSoundness_iff_program (langIn : Set S) (langOut : Set T) :
                 ∃ t, x.verdict = some t ∧ (legacyLang langOut).language t}))))
     dsimp only
     rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm),
-      experiment_map, prEvent_map]
+      StatefulOracle.experiment_map, prEvent_map]
     apply prEvent_congr
     rintro ⟨stmt, path, view, out, verdict, ap, vp⟩
     cases verdict <;>
@@ -112,7 +112,7 @@ theorem srKnowledgeSoundnessWith_iff_program
     V.srKnowledgeSoundnessWith (Out := Out) srEmptyWorld counts (legacyRel relation)
       AcceptRelation SROutcome.verdict witness readOut E Q ε ↔
       ∀ adv : SRProver []ₒ S s Out, IsQueryBoundP adv counts Q →
-        Pr{let z ← (experiment (srEmptyWorld.prod (.cached _))
+        Pr{let z ← ((srEmptyWorld.prod (.cached _)).experiment
           (srExtractionGame V (output := AcceptRelation) witness readOut E adv))}[
             relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())]
             ≤ ε := by
@@ -122,7 +122,7 @@ theorem srKnowledgeSoundnessWith_iff_program
   have same (adv : SRProver []ₒ S s Out) :
       let J : OutputJudgement Obs AcceptRelation :=
         SROutcome.outputJudgement AcceptRelation SROutcome.verdict witness
-      let p := experiment (srEmptyWorld.prod (.cached _))
+      let p := (srEmptyWorld.prod (.cached _)).experiment
         (srExtractionGame V (output := AcceptRelation) witness readOut E adv)
       𝒟[p] {z | (legacyRel relation).admissible z.1 ∧ J.valid z.2.1 ∧
           ∀ wit ∈ z.2.2, ¬ (legacyRel relation).rel z.1 wit} =

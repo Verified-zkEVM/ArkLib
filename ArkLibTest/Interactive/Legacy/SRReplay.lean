@@ -213,7 +213,7 @@ example : (embedSaltedVerifier Unit (replayVerifier (S := Unit))).srSoundness sr
 private abbrev ReplayProver := SRProver []ₒ Unit Tree (fun _ _ => Unit)
 
 private noncomputable abbrev nativeFailure (adv : ReplayProver) :=
-  Pr{let obs ← (experiment (srEmptyWorld.prod (.cached NativeSpec))
+  Pr{let obs ← ((srEmptyWorld.prod (.cached NativeSpec)).experiment
     (srGame (embedSaltedVerifier Unit replayVerifier) adv))}[event (obs.stmt, obs.verdict)]
 
 /-- The prover who guesses `false` attains the zero-move bound. -/
