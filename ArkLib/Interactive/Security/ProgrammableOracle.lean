@@ -27,7 +27,8 @@ open OracleComp OracleSpec
 Installing a program applies an update to the state that the oracle defines. The abstract
 interface says nothing about queries a program leaves alone. `cached` keeps them unchanged
 (`cached_impl_unprogrammed`). -/
-structure ProgrammableOracle {ι : Type} (spec : OracleSpec ι) extends StatefulOracle spec where
+structure ProgrammableOracle {ι : Type} (spec : OracleSpec ι)
+    extends StatefulOracle unifSpec spec where
   /-- The proposed updates supported by the oracle. -/
   Program : Type
   /-- Return the updated state, or `none` if the oracle declines the program. -/
@@ -155,7 +156,7 @@ theorem prod_install_left {κ : Type} {other : OracleSpec κ}
     (a : ProgrammableOracle spec) (b : ProgrammableOracle other)
     (p : a.Program) (s : a.State) (t : b.State) :
     (a.prod b).install (some p, none) (s, t) = (a.install p s).map (·, t) := by
-  cases h : a.install p s <;> simp [prod, h] <;> rfl
+  cases h : a.install p s <;> simp [prod, h]
 
 /-- A program for the right oracle leaves the left oracle's state unchanged. -/
 @[simp]
@@ -163,7 +164,7 @@ theorem prod_install_right {κ : Type} {other : OracleSpec κ}
     (a : ProgrammableOracle spec) (b : ProgrammableOracle other)
     (p : b.Program) (s : a.State) (t : b.State) :
     (a.prod b).install (none, some p) (s, t) = (b.install p t).map (s, ·) := by
-  cases h : b.install p t <;> simp [prod, h] <;> rfl
+  cases h : b.install p t <;> simp [prod, h]
 
 end ProgrammableOracle
 

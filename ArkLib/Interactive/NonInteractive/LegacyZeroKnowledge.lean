@@ -51,7 +51,9 @@ abbrev legacyNARGWorld : ProgrammableOracle spec where
 
 private theorem runStage_legacyNARGWorld {α : Type}
     (x : OracleComp (unifSpec + spec) α) (state : Carrier × Option Program) :
-    ((legacyNARGWorld sampleOracle base programmed).runStage x).run state =
+    (simulateQ ((QueryImpl.id' unifSpec).liftTarget (StateT (Carrier × Option Program) ProbComp) +
+      (⟨fun q st => (fun a => (a, st)) <$> legacyNARGHandler base programmed st q⟩ :
+        QueryImpl.Stateful unifSpec spec (Carrier × Option Program))) x).run state =
       (fun a => (a, state)) <$> simulateQ (QueryImpl.id' unifSpec +
         legacyNARGHandler base programmed state) x := by
   apply simulateQ_readOnly_run (fixed := fun st => QueryImpl.id' unifSpec +
@@ -88,7 +90,7 @@ private theorem zkRealExp_embedNARG {T : Proof → Type}
       (fun _ w => w) adv =
     _root_.Reduction.adaptiveNARGZKRealExp sampleOracle base P (legacyAdversary adv) := by
   simp [NARG.zkRealExp, StatefulOracle.runGame, StateT.run'_eq, StateT.run_bind,
-    runStage_legacyNARGWorld sampleOracle base programmed, _root_.Reduction.adaptiveNARGZKRealExp,
+    runStage_legacyNARGWorld base programmed, _root_.Reduction.adaptiveNARGZKRealExp,
     legacyAdversary, NARG.zkProofProgram, embedNARG, Functor.map_map,
     bind_map_left, _root_.map_bind]
   simp [legacyNARGHandler]
@@ -100,7 +102,7 @@ private theorem zkSimExp_embedNARG
     _root_.Reduction.adaptiveNARGZKSimExp sampleOracle base programmed sim
       (legacyAdversary adv) := by
   simp [NARG.zkSimExp, StatefulOracle.runGame, StateT.run'_eq, StateT.run_bind,
-    runStage_legacyNARGWorld sampleOracle base programmed, _root_.Reduction.adaptiveNARGZKSimExp,
+    runStage_legacyNARGWorld base programmed, _root_.Reduction.adaptiveNARGZKSimExp,
     legacyAdversary, Functor.map_map, bind_map_left, _root_.map_bind]
   simp [legacyNARGHandler]
 

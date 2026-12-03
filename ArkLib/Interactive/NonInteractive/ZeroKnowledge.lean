@@ -78,12 +78,12 @@ def zkProofProgram (R : NARG.Reduction worldSpec StmtIn W ProofType StmtOut Out)
 /-- The real experiment returns the distinguisher's output tagged with `some`. The chooser,
 honest proof generation, and second stage use the same stateful oracle. -/
 def zkRealExp (R : NARG.Reduction worldSpec StmtIn W ProofType StmtOut Out)
-    (world : StatefulOracle worldSpec) (witness : ∀ stmt, input.Witness stmt → W stmt)
+    (world : StatefulOracle unifSpec worldSpec) (witness : ∀ stmt, input.Witness stmt → W stmt)
     (adv : ZKDistinguisher worldSpec input ProofType Output) : ProbComp (Option Output) :=
   world.runGame do
-    let ⟨⟨stmt, wit⟩, aux⟩ ← world.runStage adv.choose
-    let proof ← world.runStage (zkProofProgram R stmt (witness stmt wit.val))
-    return some (← world.runStage (adv.distinguish aux proof))
+    let ⟨⟨stmt, wit⟩, aux⟩ ← simulateQ world.withImports.impl adv.choose
+    let proof ← simulateQ world.withImports.impl (zkProofProgram R stmt (witness stmt wit.val))
+    return some (← simulateQ world.withImports.impl (adv.distinguish aux proof))
 
 /-- The simulated experiment runs the chooser and simulator against the same stateful oracle.
 Installation uses the state after the simulator's queries and consumes no queries. If the oracle
@@ -93,13 +93,13 @@ def zkSimExp (world : ProgrammableOracle worldSpec) (simulator : ZKSimulator wor
     (adv : ZKDistinguisher worldSpec input ProofType Output) : ProbComp (Option Output) :=
   let base := world.toStatefulOracle
   base.runGame do
-    let (choice, aux) ← base.runStage adv.choose
-    let (proof, program) ← base.runStage (simulator choice.1)
+    let (choice, aux) ← simulateQ base.withImports.impl adv.choose
+    let (proof, program) ← simulateQ base.withImports.impl (simulator choice.1)
     match world.install program (← get) with
     | none => return none
     | some state =>
       set state
-      return some (← base.runStage (adv.distinguish aux proof))
+      return some (← simulateQ base.withImports.impl (adv.distinguish aux proof))
 
 variable (R : NARG.Reduction worldSpec StmtIn W ProofType StmtOut Out)
   (world : ProgrammableOracle worldSpec) (input : PromiseRelation StmtIn)
