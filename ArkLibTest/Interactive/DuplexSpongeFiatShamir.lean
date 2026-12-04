@@ -5,9 +5,11 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 
 import ArkLib.Interactive.FiatShamir.DuplexSponge.Compiler
+import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstHybridBound
+import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.HonestBudget
 
 /-! Execute the duplex-sponge Fiat–Shamir compiler with distinct forward and inverse permutation
-answers. -/
+answers, and run its zero-knowledge simulator on a prover that masks its witness. -/
 
 namespace Interactive.Tests.DuplexSpongeFiatShamir
 
@@ -221,5 +223,125 @@ run_cmd do
   let forged := (proof.1, ⟨⟨⟩, #v[0], ()⟩)
   unless (runLeadingVerifier forged).1.isNone do
     throwError "the verifier accepted a message that differs from the leading challenge"
+
+/-! ## Simulator
+
+`maskedSource` masks a witness byte with a private uniform byte, sends it, and echoes the
+challenge. Its honest-verifier view is a uniform first message and a uniform challenge sent
+twice, so `maskedViewSimulator` samples it from the statement alone. `zkSimulator` compiles the
+simulated view into a proof and a permutation program; the compiled verifier accepts the proof
+when the programmed edges answer its forward queries, and rejects it without them. -/
+
+private instance : VCVCompatible UInt8 where
+private instance : VCVCompatible Unit where
+
+private instance (c : ChallengeNode plainRoles schedule.toProtocol) :
+    DecidableEq (Interaction.TwoParty.Lens.Move plainRoles (c.val.position schedule.toProtocol)) :=
+  match c with
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (DecidableEq Word)
+
+private instance (c : ChallengeNode plainRoles schedule.toProtocol) :
+    FinEnum (Vector UInt8 (codec.challengeSize c)) := vectorFinEnum UInt8 _
+
+private def maskedSource :
+    Interactive.Proof ambient schedule.toProtocol Unit (fun _ => UInt8) where
+  prover _ w := do
+    let r ← samplePrivateUniform UInt8
+    pure ⟨#v[r + w], pure fun challenge => pure ⟨challenge, pure ()⟩⟩
+  verifier := source.verifier
+
+/-- The honest-verifier view with first message `m` and challenge `c`, echoed. -/
+private def maskedView (m c : Word) : HonestVerifierView schedule.toProtocol :=
+  let tr : Transcript plainRoles schedule.toProtocol := ⟨m, c, c, ⟨⟩⟩
+  ⟨tr.path, toPlainView schedule.toProtocol tr⟩
+
+private def maskedViewSimulator : HonestVerifierSimulator Unit schedule.toProtocol :=
+  fun _ => do
+    let m ← $ᵗ Word
+    let c ← $ᵗ Word
+    pure (maskedView m c)
+
+private def ambientImpl : QueryImpl ambient ProbComp := ⟨fun _ => $ᵗ (Vector UInt8 2)⟩
+
+private def maskedSimulator :=
+  zkSimulator (StmtIn := Unit) (U := UInt8) schedule.toProtocol codec
+    (ChallengeSampler.uniform codec) (uniformSalt 2) (.ofStateless ambientImpl)
+    maskedViewSimulator
+
+private def maskedCompiled := Reduction.duplexSpongeFiatShamir schedule maskedSource codec
+  2 (liftM (uniformSalt 2))
+
+/-- `publicImpl` with the forward permutation overridden on the programmed edges. -/
+private def programmedImpl (edges : List (Vector UInt8 2 × Vector UInt8 2)) :
+    QueryImpl (ambient + duplexSpongeOracle Unit UInt8) (StateM Log) where
+  toFun
+    | .inr (.inr (.inl s)) => fun log =>
+        match edges.lookup s with
+        | some t => (t, log.push "programmed")
+        | none => (s.map (· + 1), log.push "forward")
+    | q => publicImpl q
+
+private def runMaskedVerifier (edges : List (Vector UInt8 2 × Vector UInt8 2))
+    (proof : DuplexSponge.Proof UInt8 2 schedule.toProtocol) :=
+  let tr : Transcript plainRoles (Protocol.narg _) := ⟨proof, ()⟩
+  (simulateQ (programmedImpl edges)
+    (maskedCompiled.verifier.decide () tr.path (toPlainView _ tr)).run).run #[]
+
+run_cmd do
+  let ((proof, program), trace) :=
+    (simulateQ (privateImpl + publicImpl) (maskedSimulator ())).run #[]
+  let edges := match program with
+    | (_, some edges) => edges
+    | _ => []
+  unless trace.contains "hash" && !trace.contains "inverse" && !trace.contains "salt" do
+    throwError "unexpected simulator queries: {trace}"
+  unless edges.length == 1 do
+    throwError "the simulator should program exactly the challenge squeeze: {edges.length}"
+  let (accepted, verifierTrace) := runMaskedVerifier edges proof
+  unless accepted.isSome && verifierTrace.contains "programmed" do
+    throwError "the verifier rejected the simulated proof: {verifierTrace}"
+  unless (runMaskedVerifier [] proof).1.isNone do
+    throwError "the verifier accepted the simulated proof without the programmed edges"
+
+
+/-! ## First hybrid
+
+The masked prover's compilation makes `⌈2/1⌉ + 1 + 1 + 1 = 5` permutation calls with salt length
+`2`, rate `1`, and one-unit encodings. Against a chooser with three public permutation queries,
+the real game and the programmed honest game are within `3/256 + 5 (2·3 + 5)/256 = 29/128`. -/
+
+private abbrev input := Oracle.PromiseRelation.ofRel (fun (_ : Unit) (_ : UInt8) => True)
+
+private def sizes : schedule.Sizes := (1, (1, (1, ())))
+
+private theorem hasSizes : Codec.HasSizes schedule codec sizes :=
+  ⟨rfl, fun _ => ⟨rfl, ⟨rfl, fun _ => trivial⟩⟩⟩
+
+private theorem card_UInt8 : Fintype.card UInt8 = 256 := by
+  rw [← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt8]
+  rfl
+
+private theorem firstHybrid_bound {Output : Type}
+    (adv : NARG.ZKDistinguisher (ambient + duplexSpongeOracle Unit UInt8) input
+      (DuplexSponge.Proof UInt8 2 schedule.toProtocol) Output)
+    (hQ : adv.choose.IsQueryBoundP
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := Unit) (U := UInt8) q = true)
+      3) :
+    discreteTVDist
+      (NARG.zkRealExp maskedCompiled (idealWorldWith (.ofStateless ambientImpl)).toStatefulOracle
+        (fun _ w => w) adv)
+      (FirstHybrid.programmedHonestGame schedule codec (liftM (uniformSalt 2)) maskedSource
+        (fun _ w => w) adv (.ofStateless ambientImpl)) ≤ 29 / 128 := by
+  have h := FirstHybridBound.zkRealExp_tv_programmedHonestGame_le_bound (δ := 2) schedule codec
+    maskedSource (fun _ w => w) adv (.ofStateless ambientImpl) 3
+    (rateBlocks UInt8 2 + honestBudget UInt8 schedule sizes) hQ
+    fun stmt wit => HonestBudget.runProverFromStartTagged_bound schedule codec sizes hasSizes _
+      stmt (maskedSource.prover stmt wit)
+  have hH : rateBlocks UInt8 2 + honestBudget UInt8 schedule sizes = 5 := rfl
+  have hR : SpongeSize.R UInt8 = 1 := rfl
+  have hC : SpongeSize.C UInt8 = 1 := rfl
+  rw [hH, hR, hC, card_UInt8] at h
+  refine h.trans (le_of_eq ?_)
+  norm_num
 
 end Interactive.Tests.DuplexSpongeFiatShamir
