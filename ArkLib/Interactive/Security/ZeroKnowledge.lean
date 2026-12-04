@@ -57,6 +57,32 @@ def viewProgram (stmt : StmtIn) (wit : WitIn stmt) :
   let ⟨⟨tr, _, _⟩, _, verifierLog⟩ ← R.verifier.runWithLog stmt (R.prover stmt wit)
   pure ⟨Transcript.path tr, toPlainView protocol tr, verifierLog⟩
 
+/-- The view program runs the prover, then logs the verifier's decision on its transcript.
+The prover's query log does not affect the view. -/
+theorem viewProgram_eq_bind (stmt : StmtIn) (wit : WitIn stmt) :
+    R.viewProgram stmt wit = (do
+      let result ← Interaction.TwoParty.Lens.run protocol
+        ((R.prover stmt wit).simulate QueryImpl.proverWithCoins)
+        (sampler plainRoles protocol QueryImpl.challengeWithCoins)
+      let tr : Transcript plainRoles protocol := result.1
+      let view := toPlainView protocol tr
+      let (_, log) ←
+        (simulateQ QueryImpl.verifierWithCoins.withLogging
+          (R.verifier.decide stmt tr.path view).run).run
+      pure ⟨tr.path, view, log⟩) := by
+  let finish (result : (tr : Transcript plainRoles protocol) × ProverOut tr × Unit) :
+      OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
+        (HonestVerifierView ambient protocol) := do
+    let tr := result.1
+    let view := toPlainView protocol tr
+    let (_, log) ← (simulateQ QueryImpl.verifierWithCoins.withLogging
+      (R.verifier.decide stmt tr.path view).run).run
+    pure (⟨tr.path, view, log⟩ : HonestVerifierView ambient protocol)
+  unfold viewProgram Verifier.runWithLog
+  simp only [bind_assoc, LawfulMonad.pure_bind]
+  exact (bind_map_left Prod.fst _ finish).symm.trans
+    (congrArg (fun program => program >>= finish) (fst_map_withWorldQueryLog _))
+
 variable [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
   (world : StatefulOracle unifSpec ambient)
 
@@ -92,7 +118,8 @@ variable {R world} {inputRelation : Relation StmtIn} {witness : ∀ stmt,
     inputRelation.Witness stmt → WitIn stmt}
 
 /-- A simulator that achieves one error bound also achieves any larger pointwise bound. -/
-theorem hvzkWith_mono {simulator : HonestVerifierSimulator ambient StmtIn protocol} {ε δ : StmtIn → ℝ≥0∞}
+theorem hvzkWith_mono {simulator : HonestVerifierSimulator ambient StmtIn protocol}
+    {ε δ : StmtIn → ℝ≥0∞}
     (h : R.hvzkWith world inputRelation witness simulator ε) (hle : ε ≤ δ) :
     R.hvzkWith world inputRelation witness simulator δ :=
   fun stmt w hw => (h stmt w hw).trans (hle stmt)

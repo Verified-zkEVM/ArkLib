@@ -184,7 +184,7 @@ def programAlong (stages : MeasuredStages F ω) (stmt : StmtIn) (tr : Transcript
   ((stages.root stmt).comp (stages.programFrom stmt (.root protocol) ⟨⟩ tr)).contramap
     (cast (congrArg (W stmt) (PartialTranscriptAt.completeWith_root roles tr).symm))
 
-/-- The composed program returns the extracted input witness. -/
+/-- The composed program returns the same optional input witness as backward extraction. -/
 theorem run_programAlong (stages : MeasuredStages F ω) (stmt : StmtIn) (tr : Transcript roles
     protocol)
     (w : W stmt tr) :

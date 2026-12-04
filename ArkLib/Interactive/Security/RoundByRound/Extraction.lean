@@ -329,8 +329,8 @@ variable {StmtIn : Type}
 /-! ### Restriction below a first move -/
 
 /-- The state function below a first move. Its input witnesses are the witnesses after that move,
-and `extractRoot` always succeeds with the same witness. Its input relation holds for every witness. The remaining
-fields reindex the original ones below the move. -/
+and `extractRoot` always succeeds with the same witness. Its input relation holds for every
+witness. The remaining fields reindex the original ones below the move. -/
 def child {a : P.A} {next : P.B a → FreeM P Unit} {StmtIn : Type} {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →

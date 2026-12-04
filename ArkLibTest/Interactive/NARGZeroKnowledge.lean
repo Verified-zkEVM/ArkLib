@@ -28,7 +28,7 @@ private def reduction : NARG.Reduction worldSpec Bool input.Witness Bool
   verifier.decide _ _ _ := pure ()
 
 private def emptySimulator : NARG.ZKSimulator world Bool Bool :=
-  fun _ => pure (true, (∅ : AList worldSpec.Range))
+  fun _ => pure (some (true, (∅ : AList worldSpec.Range)))
 
 /-- A simulator that returns the same constant proof and the empty oracle program achieves zero
 distinguishing error. The prover returns the witness locally. -/
@@ -60,7 +60,7 @@ private def readProgrammed : NARG.ZKDistinguisher worldSpec input Bool Bool wher
     return (first == again && proof && programmed)
 
 private def programmedSimulator (key : Bool) : NARG.ZKSimulator world Bool Bool :=
-  fun _ => pure (true, AList.singleton key true)
+  fun _ => pure (some (true, AList.singleton key true))
 
 example : readProgrammed.HasQueryBound counts 3 := by
   simp [NARG.ZKDistinguisher.HasQueryBound, readProgrammed, counts]
@@ -75,5 +75,24 @@ run_cmd do
     throwError "the distinguisher should see both the earlier answer and the programmed entry"
   unless (dist false).prob none == 1 / 2 do
     throwError "programming should fail when the earlier answer at that key was false"
+
+private abbrev emptyInput : Relation Unit := .ofRel (fun (_ : Unit) (_ : Empty) => False)
+
+private def emptyProofReduction : NARG.Reduction worldSpec Unit (fun _ => Empty) Empty
+    (fun _ => Unit) (fun _ => Unit) where
+  prover _ witness := witness.elim
+  verifier.decide _ _ _ := pure ()
+
+/-- An empty proof type used to prevent a simulator even when no related input could be chosen.
+The simulator can now return `none` and meet error zero. -/
+theorem zeroKnowledge_emptyProofType :
+    NARG.zeroKnowledge emptyProofReduction world emptyInput (fun _ w => w) counts
+      (fun _ => 0) := by
+  refine ⟨fun _ => pure none, ?_⟩
+  intro _ _ adv _
+  have (q : ℕ ⊕ Bool) : Nonempty ((unifSpec + worldSpec).Range q) := by
+    cases q <;> infer_instance
+  obtain ⟨chosen, _⟩ := OracleComp.support_nonempty adv.choose
+  exact chosen.1.2.1.elim
 
 end Interactive.Tests.NARGZeroKnowledge

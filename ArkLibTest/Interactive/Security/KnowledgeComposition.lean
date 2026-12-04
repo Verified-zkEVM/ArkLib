@@ -312,7 +312,7 @@ def firstState : KnowledgeStateFunction oracleRoles firstProtocol Stmt (fun _ =>
     | .root _, _ => False
     | .down _ (.root _), _ => False
     | .down _ (.down _ _), history => bit history.2.1.1 = true
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ _ w := by
     cases pathPrefix with
     | root => exact w.val
@@ -332,7 +332,7 @@ def firstState : KnowledgeStateFunction oracleRoles firstProtocol Stmt (fun _ =>
         | down _ tail =>
           cases tail
           exact w
-  emptyTranscript _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove pathPrefix _ _ ho _ _ h := by
     cases pathPrefix with
     | root => exact h
@@ -371,7 +371,7 @@ def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
         | .root _ => Fin (payload n + 1)
         | .down _ _ => Fin (payload n + 1) × Unit
       toFun _ {_} _ _ _ := b = true
-      extractRoot _ w := w
+      extractRoot _ w := some w
       extractStep _ {_ _} pathPrefix _ _ w := by
         cases pathPrefix with
         | root => exact w.1
@@ -381,7 +381,7 @@ def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
         | down _ tail =>
           cases tail
           exact w
-      emptyTranscript _ _ h := h
+      emptyTranscript _ _ h := ⟨_, rfl, h⟩
       proverMove _ _ _ _ _ _ h := h
       fullTranscript pathPrefix history stmt _ h := by
         cases pathPrefix with
@@ -396,7 +396,7 @@ def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
         | .root _ => Fin (payload n + 1)
         | .down _ _ => Fin (payload n + 1) × Unit
       toFun _ {_} _ _ _ := b = true
-      extractRoot _ w := w
+      extractRoot _ w := some w
       extractStep _ {_ _} pathPrefix _ _ w := by
         cases pathPrefix with
         | root => exact w.1
@@ -406,7 +406,7 @@ def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
         | down _ tail =>
           cases tail
           exact w
-      emptyTranscript _ _ h := h
+      emptyTranscript _ _ h := ⟨_, rfl, h⟩
       proverMove _ _ _ _ _ _ h := h
       fullTranscript pathPrefix history stmt _ h := by
         cases pathPrefix with
@@ -421,9 +421,9 @@ def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
 theorem suffixRoot_extract_validMid (tr₁ : Transcript oracleRoles firstProtocol) (stmt : Stmt)
     (w : (secondState tr₁).Witness stmt (.root _) ⟨⟩) (h : (secondState tr₁).toFun stmt (.root _) ⟨⟩
       w) :
-    validMid stmt tr₁ ((secondState tr₁).extractRoot stmt w) := by
+    ∃ wit, (secondState tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit := by
   rcases tr₁ with ⟨n, b, choice, ⟨⟩⟩
-  cases choice <;> exact (firstVerifier_validAcceptance_iff stmt _).2 h
+  cases choice <;> exact ⟨w, rfl, (firstVerifier_validAcceptance_iff stmt _).2 h⟩
 
 /-- The composite state function. -/
 def compositeState :=
@@ -436,7 +436,7 @@ def stmt₀ : Stmt := ((), noData)
 example (n : Nat) (choice : Bool) (w : Fin (n + 1)) :
     firstState.BadChallengeAlong stmt₀ (firstPath n true choice) w :=
   firstState.extraction_failure_implies_badChallengeAlong stmt₀ (firstPath n true choice) w
-    ((firstVerifier_validAcceptance_iff stmt₀ _).2 rfl) id
+    ((firstVerifier_validAcceptance_iff stmt₀ _).2 rfl) (fun _ _ => id)
 
 /-- The composite transcript with challenge `true`. -/
 def truePath : Transcript oracleRoles combined :=
@@ -448,9 +448,11 @@ def falsePath : Transcript oracleRoles combined :=
 
 -- Disposition KC-095.
 /-- Prefix extraction on the oracle message `7` takes its output witness in `Fin 8`. -/
-example : firstState.extractAlong stmt₀ (firstPath 7 true true) (⟨6, by decide⟩ : Fin 8) = 6 := rfl
+example :
+    firstState.extractAlong stmt₀ (firstPath 7 true true) (⟨6, by decide⟩ : Fin 8) = some 6 :=
+  rfl
 
-/-- info: 6 -/
+/-- info: some 6 -/
 #guard_msgs in
 #eval firstState.extractAlong stmt₀ (firstPath 7 true true) (⟨6, by decide⟩ : Fin 8)
 
@@ -462,32 +464,34 @@ example (n : Nat) (b : Bool) (choice : Bool) (m : Nat) :
       (Fin (n + 1) × Unit) := by cases choice <;> rfl
 
 -- Disposition KC-268, KC-271.
-/-- Composite extraction is suffix extraction followed by prefix extraction, and returns the
-value of the output witness. -/
+/-- Composite extraction succeeds with the value of the output witness after running suffix
+extraction and then prefix extraction. -/
 theorem compositeState_extractAlong (n : Nat) (b : Bool) (choice : Bool) (m : Nat)
     (w : Fin (n + 1) × Unit) :
     compositeState.extractAlong stmt₀
       (Transcript.append firstProtocol suffix (firstPath n b choice)
-        (secondPath choice m)) w = w.1.val := by
+        (secondPath choice m)) w = some w.1.val := by
   cases choice <;> exact
     (KnowledgeStateFunction.extractAlong_append firstState secondState
       suffixRoot_extract_validMid stmt₀ (firstPath n b _) (secondPath _ m) w).trans rfl
 
 -- Disposition KC-268.
-example : compositeState.extractAlong stmt₀ truePath (⟨⟨6, by decide⟩, ()⟩ : Fin 8 × Unit) = 6 :=
+example :
+    compositeState.extractAlong stmt₀ truePath (⟨⟨6, by decide⟩, ()⟩ : Fin 8 × Unit) = some 6 :=
   compositeState_extractAlong 7 true true 5 _
 
 -- Disposition KC-271.
-example : compositeState.extractAlong stmt₀ falsePath (⟨⟨6, by decide⟩, ()⟩ : Fin 8 × Unit) = 6 :=
+example :
+    compositeState.extractAlong stmt₀ falsePath (⟨⟨6, by decide⟩, ()⟩ : Fin 8 × Unit) = some 6 :=
   compositeState_extractAlong 7 false false 99 _
 
 -- Disposition KC-274.
-/-- info: 6 -/
+/-- info: some 6 -/
 #guard_msgs in
 #eval compositeState.extractAlong stmt₀ truePath (⟨⟨6, by decide⟩, ()⟩ : Fin 8 × Unit)
 
 -- Disposition KC-276.
-/-- info: 6 -/
+/-- info: some 6 -/
 #guard_msgs in
 #eval compositeState.extractAlong stmt₀ falsePath (⟨⟨6, by decide⟩, ()⟩ : Fin 8 × Unit)
 
@@ -649,7 +653,7 @@ def suffixState (tr₁ : Transcript oracleRoles firstProtocol) :
         | .root _ => Fin (payload n + 1)
         | .down _ _ => Fin (payload n + 1) × Unit
       toFun t {_} _ _ _ := t = true
-      extractRoot _ w := w
+      extractRoot _ w := some w
       extractStep _ {_ _} pathPrefix _ _ w := by
         cases pathPrefix with
         | root => exact w.1
@@ -659,7 +663,7 @@ def suffixState (tr₁ : Transcript oracleRoles firstProtocol) :
         | down _ tail =>
           cases tail
           exact w
-      emptyTranscript _ _ h := h
+      emptyTranscript _ _ h := ⟨_, rfl, h⟩
       proverMove _ _ _ _ _ _ h := h
       fullTranscript _ _ _ _ h := h
     }
@@ -668,7 +672,7 @@ def suffixState (tr₁ : Transcript oracleRoles firstProtocol) :
         | .root _ => Fin (payload n + 1)
         | .down _ _ => Fin (payload n + 1) × Unit
       toFun t {_} _ _ _ := t = true
-      extractRoot _ w := w
+      extractRoot _ w := some w
       extractStep _ {_ _} pathPrefix _ _ w := by
         cases pathPrefix with
         | root => exact w.1
@@ -678,7 +682,7 @@ def suffixState (tr₁ : Transcript oracleRoles firstProtocol) :
         | down _ tail =>
           cases tail
           exact w
-      emptyTranscript _ _ h := h
+      emptyTranscript _ _ h := ⟨_, rfl, h⟩
       proverMove _ _ _ _ _ _ h := h
       fullTranscript _ _ _ _ h := h
     }
@@ -720,10 +724,10 @@ def indexedCertificate : KnowledgeStateFunction plainRoles indexedProtocol Nat
     (fun n tr w => indexedVerifier.validAcceptance impl n tr (Set.ofPred fun _ => w.val ≤ n)) where
   Witness n {_} _ _ := Fin (payload n + 1)
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix := nomatch pathPrefix
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
   proverMove pathPrefix := nomatch pathPrefix
   fullTranscript _ _ _ _ _ := trivial
 
@@ -777,7 +781,7 @@ def challengeCertificate : KnowledgeStateFunction plainRoles challengeProtocol U
     | .root _, _ => Unit
     | .down _ _, history => Fin (bitClaim history.1.1 + 1)
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ _ _ := by
     cases pathPrefix with
     | root => exact ()
@@ -787,7 +791,7 @@ def challengeCertificate : KnowledgeStateFunction plainRoles challengeProtocol U
     | down _ tail =>
       cases tail
       exact w
-  emptyTranscript _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
   proverMove _ _ _ _ _ _ _ := trivial
   fullTranscript _ _ _ _ _ := trivial
 
@@ -890,13 +894,13 @@ def emptyState : KnowledgeStateFunction plainRoles
       Empty) (fun _ _ => False) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Empty
   toFun _ {_} _ _ _ := False
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ x _ := by
     cases pathPrefix with
     | root => exact Empty.elim x
     | down _ tail => cases tail
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove _ _ _ _ _ _ h := h
   fullTranscript _ _ _ w _ := w.elim
 

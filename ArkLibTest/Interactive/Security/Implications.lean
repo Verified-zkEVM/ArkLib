@@ -351,10 +351,10 @@ private theorem challengeVerdict_rbrKnowledgeSoundness :
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => True
-    extractRoot := fun _ _ => ()
+    extractRoot := fun _ _ => some ()
     extractStep := fun _ {_ _} _ _ _ _ => ()
     extractLeaf := fun _ _ _ _ => ()
-    emptyTranscript := fun _ _ _ => trivial
+    emptyTranscript := fun _ _ _ => ⟨(), rfl, trivial⟩
     proverMove := fun {_ _} _ _ _ _ _ _ _ => trivial
     fullTranscript := fun _ _ _ _ _ => trivial }, ?_⟩
   intros

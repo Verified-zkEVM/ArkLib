@@ -198,10 +198,8 @@ variable {StmtIn W Salt : Type} {WitIn : StmtIn → Type} {rounds : List Round}
   {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) → WitOut stmt tr
     → Prop}
 
-/-- Knowledge soundness of the restored execution with per-round errors: for every adversary with
-at most `Q` queries, the probability that the output read at the
-completed transcript is valid and extraction fails is at most `Q * max_j errors j + ∑ j, errors j`.
--/
+/-- With at most `Q` queries, a restored run gives a valid output but extracts no valid input
+witness with probability at most `Q * max_j errors j + ∑ j, errors j`. -/
 theorem restoredExecution_knowledge_soundness_nonuniform [DecidableEq (Key StmtIn Salt rounds)]
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       StmtIn WitOut WitIn relIn validOutput)
@@ -214,8 +212,9 @@ theorem restoredExecution_knowledge_soundness_nonuniform [DecidableEq (Key StmtI
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (restoredExecution rounds adversary).liftCompRight)}[
         validOutput result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2) ∧
-        ¬ relIn result.1
-          (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2))] ≤
+        ∀ wit ∈
+          F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2),
+          ¬ relIn result.1 wit] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   rw [liftCompRight, StatefulOracle.experiment_liftComp]
   exact prEvent_randomOracle_le_of_bad_queries_weighted _ (keyError errors) _
@@ -239,8 +238,8 @@ variable {rounds : List Round} {I StmtIn Salt W : Type} {A : I → Type}
     WitOut stmt tr → Prop}
 
 /-- State-restoration knowledge soundness of `V` with per-round errors: for every adversary with
-at most `Q` queries, the probability that `V` accepts with an
-output that `relOut` relates to the adversary's witness, and extraction fails is at most
+at most `Q` queries, the probability that `V` accepts an output that `relOut` relates to the
+adversary's witness but extraction returns no valid input witness is at most
 `Q * max_j errors j + ∑ j, errors j`. -/
 theorem stateRestoration_knowledge_soundness_nonuniform
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
@@ -263,8 +262,9 @@ theorem stateRestoration_knowledge_soundness_nonuniform
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (verificationGame V adversary).liftCompRight)}[
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
-      ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
+      ∀ wit ∈
+        F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2),
+        ¬ relIn result.1 wit] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   rw [verificationGame_eq, liftCompRight, liftComp_map, StatefulOracle.experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
@@ -275,8 +275,8 @@ theorem stateRestoration_knowledge_soundness_nonuniform
 
 /-- State-restoration knowledge soundness of `V` with output oracle data and per-round errors,
 in the closed verification game. Take any adversary with at most `Q` queries. The probability that
-`V` accepts with an output claim that `relOut` relates to the
-adversary's witness, and extraction fails is at most `Q * max_j errors j + ∑ j, errors j`. -/
+`V` accepts a claim that `relOut` relates to the adversary's witness but extraction returns no
+valid input witness is at most `Q * max_j errors j + ∑ j, errors j`. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
@@ -298,8 +298,9 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (closedVerificationGame V adversary).liftCompRight)}[
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
-      ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
+      ∀ wit ∈
+        F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2),
+        ¬ relIn result.1 wit] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   rw [closedVerificationGame_eq, liftCompRight, liftComp_map,
     StatefulOracle.experiment_map, prEvent_map]
@@ -334,8 +335,9 @@ theorem stateRestoration_knowledge_soundness_nonuniform_privateCoins
     Pr{let result ← (coins >>= fun c => OptionT.lift
         ((StatefulOracle.cached _).experiment (verificationGame V (adversary c)).liftCompRight))}[
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
-      ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
+      ∀ wit ∈
+        F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2),
+        ¬ relIn result.1 wit] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   apply prEvent_bind_le_of_forall_le
   intro c
@@ -343,8 +345,8 @@ theorem stateRestoration_knowledge_soundness_nonuniform_privateCoins
   exact stateRestoration_knowledge_soundness_nonuniform V relOut F readWitness fullTranscript errors
     bounded (adversary c) Q (queryBound c)
 
-/-- The private-coins form of `stateRestoration_oracle_knowledge_soundness_nonuniform`. The coin
-sampler may fail, and every fixed-coin adversary has the same query bound `Q`. -/
+/-- The per-round private-coins bound for a valid closed claim without a valid extracted input
+witness. The coin sampler may fail, and every fixed-coin adversary has the same query bound `Q`. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
@@ -367,8 +369,9 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins
         ((StatefulOracle.cached _).experiment
           (closedVerificationGame V (adversary c)).liftCompRight))}[
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
-      ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
+      ∀ wit ∈
+        F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2),
+        ¬ relIn result.1 wit] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j := by
   apply prEvent_bind_le_of_forall_le
   intro c
@@ -530,7 +533,7 @@ variable {rounds : List Round} {I StmtIn Salt W Kind : Type} [Finite Kind]
 
 /-- A measured knowledge state function with per-round errors and per-node-kind stage bounds. The
 closed verification game has knowledge error at most `Q * max_j errors j + ∑ j, errors j`, and
-for every input and transcript the composed stage program returns the extracted input
+for every input and transcript the composed stage program returns the optional extracted input
 witness and costs at most the protocol budget on every execution path.
 
 The measured budget begins after `readWitness`. The failure event applies `M.extractAlong` to
@@ -566,8 +569,9 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (closedVerificationGame V adversary).liftCompRight)}[
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
-      ¬ relIn result.1
-        (M.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
+      ∀ wit ∈
+        M.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2),
+        ¬ relIn result.1 wit] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j ∧
     ∀ z tr,
       (∀ w, (M.stages.programAlong z tr).program.run w = M.extractAlong z tr w) ∧
@@ -584,7 +588,7 @@ program realizes `readWitness` at every statement and transcript, and `extractio
 before the stage programs. The failure event runs this composite program on the adversary's
 witness. The knowledge error `Q * max_j errors j + ∑ j, errors j` therefore bounds failure of the
 program whose cost is bounded. For every input and transcript the composite program
-returns the extracted input witness at the converted witness, and every execution path costs at
+returns the optional input witness at the converted witness, and every execution path costs at
 most the conversion bound plus the protocol budget. All bounds are per statement; the statement,
 the transcript and the programs are supplied. -/
 theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
@@ -613,8 +617,8 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (closedVerificationGame V adversary).liftCompRight)}[
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
-      ¬ relIn result.1
-        ((M.extractionProgram readOutProgram result.1 result.2.1).program.run result.2.2.2)] ≤
+      ∀ wit ∈ (M.extractionProgram readOutProgram result.1 result.2.1).program.run result.2.2.2,
+        ¬ relIn result.1 wit] ≤
       Q * Finset.univ.sup errors + ∑ j, errors j ∧
     ∀ z tr,
       (∀ w, (M.extractionProgram readOutProgram z tr).program.run w =

@@ -364,13 +364,15 @@ def StateFunction.liftContext {outerLanguage : Set SO} {innerLanguage : Set SI}
 /-- Pull the knowledge state function `F` back along an extractor lens's maps. The pulled-back
 intermediate witness carries a completed transcript and an outer output witness beside the
 intermediate witness of `F`. The pulled-back state holds when the state of `F` holds, or when every
-inner input witness lifts to a valid outer one. -/
-def KnowledgeStateFunction.liftContext {WO : SO → Transcript roles protocol → Type}
+inner input witness lifts to a valid outer one. Nonempty inner witness types supply a witness to
+lift in the second case even if inner extraction fails. -/
+noncomputable def KnowledgeStateFunction.liftContext {WO : SO → Transcript roles protocol → Type}
     {WI : SI → Transcript roles protocol → Type} {WinO : SO → Type} {WinI : SI → Type}
     {relInO : (x : SO) → WinO x → Prop} {relInI : (y : SI) → WinI y → Prop}
     {validO : (x : SO) → (tr : Transcript roles protocol) → WO x tr → Prop}
     {validI : (y : SI) → (tr : Transcript roles protocol) → WI y tr → Prop}
-    (proj : SO → SI) (witOutProj : ∀ x tr, WO x tr → WI (proj x) tr)
+    (proj : SO → SI) [∀ x, Nonempty (WinI (proj x))]
+    (witOutProj : ∀ x tr, WO x tr → WI (proj x) tr)
     (witInLift : ∀ x tr, WO x tr → WinI (proj x) → WinO x)
     (hlift : ∀ x, ∀ tr wo v, relInI (proj x) v → relInO x (witInLift x tr wo v))
     (hvalid : ∀ x tr wo, validO x tr wo →
@@ -381,12 +383,18 @@ def KnowledgeStateFunction.liftContext {WO : SO → Transcript roles protocol �
     (proj x) pathPrefix history
   toFun x _ pathPrefix history w :=
     F.toFun (proj x) pathPrefix history w.2 ∨ ∀ v, relInO x (witInLift x w.1.1 w.1.2 v)
-  extractRoot x w := witInLift x w.1.1 w.1.2 (F.extractRoot (proj x) w.2)
+  extractRoot x w := some (witInLift x w.1.1 w.1.2 ((F.extractRoot (proj x) w.2).getD
+    (Classical.arbitrary _)))
   extractStep x _ _ pathPrefix history m w := (w.1, F.extractStep (proj x) pathPrefix history m w.2)
   extractLeaf x pathPrefix history wo :=
     (⟨_, wo⟩, F.extractLeaf (proj x) pathPrefix history (witOutProj x _ wo))
-  emptyTranscript x w h := h.elim
-    (fun hF => hlift x _ _ _ (F.emptyTranscript (proj x) w.2 hF)) (fun hs => hs _)
+  emptyTranscript x w h := by
+    refine ⟨_, rfl, ?_⟩
+    rcases h with hF | hs
+    · obtain ⟨inner, he, hrel⟩ := F.emptyTranscript (proj x) w.2 hF
+      rw [he, Option.getD_some]
+      exact hlift x _ _ inner hrel
+    · exact hs _
   proverMove pathPrefix history x ho m w h := h.imp (F.proverMove pathPrefix history (proj x)
     ho m w.2) id
   fullTranscript pathPrefix history x wo h := (hvalid x _ wo h).imp (F.fullTranscript pathPrefix
@@ -412,15 +420,17 @@ theorem rbrSoundness_liftContext {outerLanguage : Set SO} {innerLanguage : Set S
   simpa only [StateFunction.liftContext, hlang, not_false_eq_true, forall_const] using
     hF (proj x) hlangI a next pathPrefix ho history
 
-/-- Round-by-round knowledge soundness pulls back along an extractor lens's maps. The draw and
-the error are unchanged. -/
+/-- Round-by-round knowledge soundness pulls back along an extractor lens with the same draw
+and error. Each projected statement needs a nonempty inner witness type: knowing that every
+inner witness lifts to a valid outer witness otherwise need not give an outer witness. -/
 theorem rbrKnowledgeSoundness_liftContext {WO : SO → Transcript roles protocol → Type}
     {WI : SI → Transcript roles protocol → Type} {WinO : SO → Type} {WinI : SI → Type}
     {relInO : (x : SO) → WinO x → Prop} {relInI : (y : SI) → WinI y → Prop}
     {validO : (x : SO) → (tr : Transcript roles protocol) → WO x tr → Prop}
     {validI : (y : SI) → (tr : Transcript roles protocol) → WI y tr → Prop}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol}
-    (proj : SO → SI) (witOutProj : ∀ x tr, WO x tr → WI (proj x) tr)
+    (proj : SO → SI) [∀ x, Nonempty (WinI (proj x))]
+    (witOutProj : ∀ x tr, WO x tr → WI (proj x) tr)
     (witInLift : ∀ x tr, WO x tr → WinI (proj x) → WinO x)
     (hlift : ∀ x, ∀ tr wo v, relInI (proj x) v → relInO x (witInLift x tr wo v))
     (hvalid : ∀ x tr wo, validO x tr wo →
@@ -635,9 +645,11 @@ theorem Verifier.liftContext_rbrSoundness [Nonempty σ]
     (V.compatible_of_mem_support_simulateQ impl _ tr hmem) hout⟩
 
 /-- Round-by-round knowledge soundness lifts along a knowledge-sound extractor lens, with the
-same draw and error. -/
+same draw and error. The inner input witness types are nonempty so that the lens's second
+disjunct, which makes every lifted inner witness valid, supplies an outer witness. -/
 theorem Verifier.liftContext_rbrKnowledgeSoundness [Nonempty σ]
     {OuterWitIn : OuterIn → Type} {InnerWitIn : InnerIn → Type}
+    [∀ stmt, Nonempty (InnerWitIn stmt)]
     {OuterWitOut : OuterIn → Transcript plainRoles protocol → Type}
     {InnerWitOut : InnerIn → Transcript plainRoles protocol → Type}
     (lens : ExtractorLens plainRoles protocol OuterIn InnerIn OuterOut InnerOut OuterWitIn

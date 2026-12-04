@@ -274,7 +274,7 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
     | .down _ (.root _), _ => False
     | .down _ (.down _ _), history =>
       (show Bool from history.2.1.1) = true ∧ w ≤ (show Fin 8 from history.1.1).val
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ x w := by
     cases pathPrefix with
     | root => exact w + (show Fin 8 from x).val
@@ -283,7 +283,7 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
       | root => exact w
       | down _ tail => cases tail
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove pathPrefix _ _ h x w hw := by
     cases pathPrefix with
     | root => exact hw.elim
@@ -370,10 +370,10 @@ example : rbrKnowledgeSoundnessOfNodes oracleRoles (protocol rounds)
   ⟨knowledge, bounded⟩
 
 -- Row 6 (StateRestoration L146): extraction along the path from output witness 6 is `6 + 7`.
-example (c : Bool) : knowledge.extractAlong (stmt 0) (path 7 c) 6 = 13 := rfl
+example (c : Bool) : knowledge.extractAlong (stmt 0) (path 7 c) 6 = some 13 := rfl
 
 -- Row 12 (StateRestoration L184): the extracted input witness.
-/-- info: 13 -/
+/-- info: some 13 -/
 #guard_msgs in
 #eval knowledge.extractAlong (stmt 0) (path 7 true) 6
 
@@ -409,7 +409,8 @@ theorem actual_game_bound :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (verificationGame verifier adversary).liftCompRight)}[
       (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
-      ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
+      ∀ wit ∈
+        knowledge.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout knowledge (fun _ _ w => w)
     fullTranscript_of_accepted (1 / 2) bounded adversary 0 trivial
   simpa [rounds] using general
@@ -448,7 +449,8 @@ theorem actual_oracle_game_bound :
         (closedVerificationGame verifier adversary).liftCompRight)}[
       (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
+      ∀ wit ∈
+        knowledge.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤ 1 / 2 := by
   have general := stateRestoration_oracle_knowledge_soundness verifier oracleRout knowledge
     (fun _ _ w => w) fullTranscript_of_closedAccepted (1 / 2) bounded adversary 0 trivial
   simpa [rounds] using general
@@ -461,7 +463,8 @@ theorem actual_coin_oracle_game_bound :
         (closedVerificationGame verifier (coinAdversary coin)).liftCompRight))}[
       (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
+      ∀ wit ∈
+        knowledge.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤ 1 / 2 := by
   have general := stateRestoration_oracle_knowledge_soundness_privateCoins verifier oracleRout
     knowledge (fun _ _ w => w) fullTranscript_of_closedAccepted (1 / 2) bounded
     (OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool) coinAdversary 0
@@ -474,7 +477,8 @@ example :
       OptionT.lift ((StatefulOracle.cached _).experiment
           (verificationGame verifier (coinAdversary coin)).liftCompRight))}[
       (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
-      ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
+      ∀ wit ∈
+        knowledge.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness_privateCoins verifier Rout knowledge
     (fun _ _ w => w) fullTranscript_of_accepted (1 / 2) bounded (OptionT.lift ($ᵗ Bool) :
       OptionT ProbComp Bool)
@@ -521,7 +525,7 @@ def clampOut (_ : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (n : Nat
 -- Extraction along the path from the indexed output witness 6 below message 7 is `6 + 7`.
 example (c : Bool) :
     knowledgeFin.extractAlong (stmt 0) (path 7 c) ⟨6, Nat.lt_succ_of_le (show 6 ≤ 7 by decide)⟩ =
-      13 := rfl
+      some 13 := rfl
 
 -- The bad-key lemma with an output witness typed at the completed transcript.
 example (table : Table Stmt Unit rounds) (htrue : table key = true) :
@@ -546,8 +550,10 @@ example :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (verificationGame verifier adversary).liftCompRight)}[
       (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
-      ¬ Rin result.1 (knowledgeFin.extractAlong result.1 result.2.1
-        (clampOut result.1 result.2.1 result.2.2.2))] ≤ 1 / 2 := by
+      ∀ wit ∈
+          knowledgeFin.extractAlong result.1 result.2.1
+            (clampOut result.1 result.2.1 result.2.2.2),
+        ¬ Rin result.1 wit] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout knowledgeFin clampOut
     fullTranscript_of_accepted_fin (1 / 2) boundedFin adversary 0 trivial
   simpa [rounds] using general
@@ -569,11 +575,11 @@ def indexedKnowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
     (fun z _ => IndexedWitness z) IndexedWitness indexedRin indexedValid where
   Witness z {_} _ _ := IndexedWitness z
   toFun z {_} pathPrefix history w := knowledge.toFun z pathPrefix history w.1
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep z {_ _} pathPrefix history x w := (knowledge.extractStep z pathPrefix history x w.1,
     w.2)
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove pathPrefix history z h x w hw := knowledge.proverMove pathPrefix history z h x w.1 hw
   fullTranscript pathPrefix history z w hv := knowledge.fullTranscript pathPrefix history z w.1 hv
 
@@ -613,15 +619,17 @@ theorem indexed_game_bound :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (verificationGame verifier adversary).liftCompRight)}[
       (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
-      ¬ indexedRin result.1 (indexedKnowledge.extractAlong result.1 result.2.1
-        (indexedReadOut result.1 result.2.1 result.2.2.2))] ≤ 1 / 2 := by
+      ∀ wit ∈
+          indexedKnowledge.extractAlong result.1 result.2.1
+            (indexedReadOut result.1 result.2.1 result.2.2.2),
+        ¬ indexedRin result.1 wit] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout indexedKnowledge
     indexedReadOut fullTranscript_of_accepted_indexed (1 / 2) indexedBounded adversary 0 trivial
   simpa [rounds] using general
 
 /-- Indexed extraction preserves the input-dependent index while adding the message. -/
 example (z : Stmt) (c : Bool) (i : Fin (z.1 + 1)) :
-    indexedKnowledge.extractAlong z (path 7 c) (6, i) = (13, i) := rfl
+    indexedKnowledge.extractAlong z (path 7 c) (6, i) = some (13, i) := rfl
 
 /-! ### Public selection of dependent output carriers -/
 
@@ -880,7 +888,7 @@ theorem selectedGame_bound (b : Bool)
     Pr{let r ← ((StatefulOracle.cached _).experiment (selectedClosedGame b adv).liftCompRight)}[
       (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
-      ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤
+      ∀ wit ∈ knowledge.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤
       (Q + rounds.length) * (1 / 2) := by
   have h := stateRestoration_oracle_knowledge_soundness (oracleSuffixVerifier b)
     (selectedRelation b) knowledge (fun _ _ w => w) (fullTranscript_of_selectedClosedAccepted b)
@@ -936,12 +944,12 @@ theorem selected_actual_game_bound (b : Bool) :
       (selectedPlainGame b adversary).liftCompRight)}[
       (∃ out, r.2.2.1 = some out ∧ (show Bool from r.2.1.2.2.1) = true ∧
         r.2.2.2 ≤ selectedValue r.2.1.1 out) ∧
-      ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 1 / 2 := by
+      ∀ wit ∈ knowledge.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤ 1 / 2 := by
   let experiment : ProbComp (Stmt × Transcript oracleRoles (protocol rounds) × Nat) :=
     ((StatefulOracle.cached _).experiment (restoredExecution rounds adversary).liftCompRight)
   let bad : Stmt × Transcript oracleRoles (protocol rounds) × Nat → Prop := fun r =>
     valid r.1 r.2.1 r.2.2 ∧
-      ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1 r.2.2)
+      ∀ wit ∈ knowledge.extractAlong r.1 r.2.1 r.2.2, ¬ Rin r.1 wit
   have h : Pr{let r ← experiment}[bad r] ≤ ((0 : Nat) + rounds.length) * (1 / 2 : ENNReal) :=
     restoredExecution_knowledge_soundness knowledge (1 / 2) bounded
       (fun _ _ w => w) adversary 0 trivial
@@ -1004,7 +1012,7 @@ theorem selected_actual_oracle_game_bound (b : Bool) :
       (selectedClosedGame b adversary).liftCompRight)}[
       (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
-      ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 1 / 2 := by
+      ∀ wit ∈ knowledge.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤ 1 / 2 := by
   simpa [rounds] using selectedGame_bound b adversary 0 trivial
 
 /-- Both uniformly coin-selected adversaries retain the dependent-output bound. -/
@@ -1014,7 +1022,7 @@ theorem selected_actual_coin_game_bound (b : Bool) :
           (selectedClosedGame b (coinAdversary coin)).liftCompRight))}[
       (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
-      ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 1 / 2 := by
+      ∀ wit ∈ knowledge.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤ 1 / 2 := by
   apply prEvent_bind_le_of_forall_le
   intro coin
   erw [OptionT.prEvent_lift]
