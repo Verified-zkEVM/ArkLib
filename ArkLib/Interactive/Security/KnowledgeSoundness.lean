@@ -50,16 +50,16 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 `AdversaryModel.knowledgeSoundnessWith_ofFamily_iff` recovers the per-statement bound from these
 constructors.
 
-Knowledge soundness requires discrete measurable spaces on statements, outcomes and witnesses.
-For each statement, the bad event is then a product of a set of outcomes and a set of extraction
+Knowledge soundness requires discrete measurable spaces on statements, outcomes and witnesses. For
+each statement, the bad event is then a product of a set of outcomes and a set of extraction
 results, so the bad event is measurable and its measure is its probability. The marginal equality
 holds on the product measurable space of statements and outcomes, so it compares the two
-distributions on every product of a set of statements and a set of outcomes. A coarser space
-breaks these guarantees. With the indiscrete space on two statements, the adversary could always choose one
-statement and the extractor could always record the other with the same marginal distribution.
-With the indiscrete space on two witnesses, an extractor that always returns the valid witness
-would still be charged for the invalid one, since the only measurable set that contains the bad
-event is the whole space.
+distributions on every product of a set of statements and a set of outcomes. A coarser space breaks
+these guarantees. With the indiscrete space on two statements, the adversary could always choose one
+statement and the extractor could always record the other with the same marginal distribution. With
+the indiscrete space on two witnesses, an extractor that always returns the valid witness would
+still be charged for the invalid one, since the only measurable set that contains the bad event is
+the whole space.
 
 ## Running time of classical extractors
 

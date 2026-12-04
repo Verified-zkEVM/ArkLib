@@ -39,14 +39,14 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
     condition 2, where the prover's message comes before the challenge.
   * The full-transcript condition (`fullTranscript`): at a complete transcript with a false state,
     the verifier does not accept.
-* **The bound.** `rbrSoundness` asks for one state function that meets condition 2 at every
-  receiver cursor and history, for every input outside the language. The paper asks for
-  condition 2 on every input. The two definitions are equivalent: on inputs in the language, a
-  state function can be true everywhere, which meets conditions 1 to 3 there. The challenge `x` is drawn by `sampleAt`
-  from the handler `draw`, and the error is `ε` of that challenge node. The paper assumes a
-  public-coin protocol, whose challenges are independent and uniform (its Section 5.1). The
-  definition here holds relative to any `draw`, and the uniform handler `challengeQueryImpl`
-  is the case to compare with the paper.
+* **The bound.** `rbrSoundness` asks for one state function that meets condition 2 at every receiver
+  cursor and history, for every input outside the language. The paper asks for condition 2 on every
+  input. The two definitions are equivalent: on inputs in the language, a state function can be true
+  everywhere, which meets conditions 1 to 3 there. The challenge `x` is drawn by `sampleAt` from the
+  handler `draw`, and the error is `ε` of that challenge node. The paper assumes a public-coin
+  protocol, whose challenges are independent and uniform (its Section 5.1). The definition here
+  holds relative to any `draw`, and the uniform handler `challengeQueryImpl` is the case to compare
+  with the paper.
 * **Acceptance.** `accepts stmt tr` is the leaf event. `Verifier.rbrSoundness` and
   `OracleVerifier.rbrSoundness` take it to be `validAcceptance` (`Security/Soundness.lean`) with
   the output language, so condition 3 says the verifier cannot accept with a true output claim.
