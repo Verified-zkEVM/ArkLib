@@ -337,20 +337,31 @@ private theorem stateful_finalState_distance_le (δ : ℕ) [SampleableType (Vect
 
 variable [VCVCompatible StmtIn]
 
-/-- The uniform-salt compiler adds the capacity loss and decoder biases to the IP error. -/
-theorem statefulCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
+/-- An argument whose acceptance law equals the recorded reference acceptance at every statement
+has the capacity loss and decoder biases added to the IP error. -/
+theorem completeness_of_recordedAcceptance (δ : ℕ) [SampleableType (Vector U δ)]
     (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
     (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) (hnd : NondegenerateRounds pSpec)
-    (hTerminal : IP.PreservesTerminalState impl)
-    (h : IP.completeness init impl relation ε) :
-    (IP.duplexSpongeFiatShamirUniform (U := U) δ).completeness
-      (DuplexSpongeOracleFamily.sampleWithState init)
-      (DuplexSpongeOracleFamily.withStatefulOracle impl) relation
+    (h : IP.completeness init impl relation ε) {Proof : Type}
+    (A : NonInteractiveArgument ((unifSpec + oSpec) + duplexSpongeOracle StmtIn U)
+      StmtIn WitIn Proof)
+    (hlaw : ∀ stmt wit,
+      (do
+        let initial ← DuplexSpongeOracleFamily.sampleWithState init
+        (simulateQ (DuplexSpongeOracleFamily.withStatefulOracle impl.withUniformCoins)
+          (A.run stmt wit)).run' initial) =ᵈ
+      (do
+        let s ← init
+        let realization ← DuplexSpongeOracleFamily.sample StmtIn U
+        let salt ← ($ᵗ (Vector U δ) : ProbComp (Vector U δ))
+        recordedAcceptance IP impl.withUniformCoins
+          (DuplexSpongeOracleFamily.realizationAnswer realization) salt stmt wit s)) :
+    A.completeness (DuplexSpongeOracleFamily.sampleWithState init)
+      (DuplexSpongeOracleFamily.withStatefulOracle impl.withUniformCoins) relation
       (ε + (spongeLoss (pSpec := pSpec) (U := U) δ +
         ∑ i, bias.bound i)) := by
-  apply (uniform_completeness_iff (U := U) δ IP _ impl relation _).mpr
   intro stmt wit hrel
   let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
   let loss : ℝ≥0 := spongeLoss (pSpec := pSpec) (U := U) δ +
@@ -371,7 +382,7 @@ theorem statefulCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
     simp only [interactive_acceptance_eq_tracked_with_state] at hp
     simpa only [ip, interactiveTranscriptState, bind_map_left, accept, ambient, bind_assoc,
       ← map_bind] using hp
-  have hlaw := uniform_payload_acceptance_eq_recorded (U := U) δ IP init impl hTerminal stmt wit
+  have hlaw := hlaw stmt wit
   have hreal := hlaw.prEvent_eq (· = true)
   simp only [← map_bind] at hreal ⊢
   rw [hreal]
@@ -391,6 +402,24 @@ theorem statefulCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
   refine (discreteTVDist.bind_le _ _ accept).trans ?_
   simpa only [loss, NNReal.coe_add, NNReal.coe_sum] using
     stateful_finalState_distance_le δ bias IP ambient stmt wit s hashTable hnd
+
+/-- The uniform-salt compiler adds the capacity loss and decoder biases to the IP error. -/
+theorem statefulCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
+    (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) (hnd : NondegenerateRounds pSpec)
+    (hTerminal : IP.PreservesTerminalState impl)
+    (h : IP.completeness init impl relation ε) :
+    (IP.duplexSpongeFiatShamirUniform (U := U) δ).completeness
+      (DuplexSpongeOracleFamily.sampleWithState init)
+      (DuplexSpongeOracleFamily.withStatefulOracle impl) relation
+      (ε + (spongeLoss (pSpec := pSpec) (U := U) δ +
+        ∑ i, bias.bound i)) :=
+  (uniform_completeness_iff (U := U) δ IP _ impl relation _).mpr
+    (completeness_of_recordedAcceptance δ bias IP init impl relation ε hnd h _
+      fun stmt wit => uniform_payload_acceptance_eq_recorded (U := U) δ IP init impl hTerminal
+        stmt wit)
 
 end QuantitativeCompleteness
 

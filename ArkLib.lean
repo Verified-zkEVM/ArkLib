@@ -988,6 +988,7 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.R
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.TaggedExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Defs
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.FullWalk
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Permutation.CapacityBounds
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
