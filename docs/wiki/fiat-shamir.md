@@ -95,9 +95,7 @@ this does not assert general cryptographic non-malleability.
 The salt-bearing transformations are `fiatShamirSalted` and `duplexSpongeFiatShamir`.
 The unsalted entry point `Reduction.fiatShamir` uses the shared Canonical FS compiler with a
 pure unit sampler. Its oracle keys and proofs carry no salt field.
-`CanonicalFS.emptySalt_run_eq` identifies its execution with
-`fiatShamirSalted 0 (pure #v[])` after erasing the empty salt from the oracle keys and proof,
-including under a stateful ambient handler. `Canonical/Completeness.lean` exposes the
+`Canonical/Completeness.lean` exposes the
 stateful unsalted completeness results and the single-salt statements, with shared proofs
 in `Canonical/Completeness/Shared.lean`. `DuplexSponge/Completeness.lean` exposes DSFS
 completeness. Fork callers that previously passed a salt

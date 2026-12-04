@@ -23,8 +23,6 @@ The typed and reduction-level compilers have the same completeness event.
 
 * `CanonicalFS.compileFiatShamir_outputs` relates the outputs conditional on the salt to
   those of the shared compiler.
-* `CanonicalFS.emptySalt_run_eq` relates the zero-length and unsalted executions after
-  erasing the empty salt from the keys and proof.
 * `CanonicalFS.perfectCompleteness` and `CanonicalFS.completeness_randomOracle` prove the
   fixed-oracle and lazy random-oracle bounds.
 * `InteractiveProtocol.Core.compileFiatShamir_completeness_iff` identifies the typed and
@@ -141,77 +139,6 @@ variable {U : Type} {μ : Type → Type} [Monad μ] [LawfulMonad μ]
 def withEmptySalt (handler : QueryImpl (fsVerifierMessageOracle StmtIn pSpec) μ) :
     QueryImpl (canonicalFSOracle StmtIn pSpec U 0) μ where
   toFun | ⟨i, (stmt, _), messages⟩ => handler ⟨i, stmt, messages⟩
-
-variable (base : QueryImpl oSpec μ) (challenge : QueryImpl (fsVerifierMessageOracle StmtIn pSpec) μ)
-
-private theorem runToRoundFS_emptySalt
-    (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (i : Fin (n + 1)) (stmt : StmtIn) (st : P.PrvState 0) :
-    simulateQ (base + withEmptySalt (U := U) challenge)
-      (P.runToRoundFS i (stmt, #v[]) st) =
-    (fun z => (z.1, (z.2.1, (#v[] : Vector U 0)), z.2.2)) <$>
-      simulateQ (base + challenge) (P.runToRoundFS i stmt st) := by
-  induction i using Fin.induction with
-  | zero =>
-    simp only [Prover.runToRoundFS, Fin.induction_zero, simulateQ_pure, map_pure]
-  | succ j ih =>
-    rw [Prover.runToRoundFS_succ, Prover.runToRoundFS_succ,
-      Prover.processRoundFS_bind, Prover.processRoundFS_bind,
-      simulateQ_bind, simulateQ_bind, ih, bind_map_left, map_bind]
-    apply bind_congr
-    rintro ⟨messages, context, state⟩
-    simp only [Prover.processRoundFS, pure_bind]
-    split <;> simp only [simulateQ_bind, QueryImpl.simulateQ_add_liftM_left,
-      HasQuery.instOfMonadLift_query, QueryImpl.simulateQ_add_liftM_query_right,
-      withEmptySalt, simulateQ_pure, map_bind, map_pure]; rfl
-
-private theorem deriveTranscript_emptySalt
-    (stmt : StmtIn) (k : Fin (n + 1)) (messages : pSpec.MessagesUpTo k)
-    (j : Fin (k + 1)) :
-    simulateQ (base + withEmptySalt (U := U) challenge)
-      (messages.deriveTranscriptSRAux (stmt, #v[]) k j) =
-    simulateQ (base + challenge) (messages.deriveTranscriptSRAux stmt k j) := by
-  induction j using Fin.induction with
-  | zero => simp only [MessagesUpTo.deriveTranscriptSRAux_zero, simulateQ_pure]
-  | succ j ih =>
-    rw [MessagesUpTo.deriveTranscriptSRAux_succ, MessagesUpTo.deriveTranscriptSRAux_succ,
-      simulateQ_bind, simulateQ_bind, ih]
-    apply bind_congr
-    intro tr
-    split
-    · simp only [simulateQ_bind, simulateQ_pure, HasQuery.instOfMonadLift_query,
-        QueryImpl.simulateQ_add_liftM_query_right, withEmptySalt]
-      rfl
-    · rfl
-
-private theorem deriveFullTranscript_emptySalt
-    (stmt : StmtIn) (messages : pSpec.Messages) :
-    simulateQ (base + withEmptySalt (U := U) challenge)
-      (messages.deriveTranscriptFS (stmt, #v[])) =
-    simulateQ (base + challenge) (messages.deriveTranscriptFS stmt) :=
-  deriveTranscript_emptySalt base challenge stmt (Fin.last n) messages.asUpTo
-    (Fin.last (Fin.last n))
-
-/-- With a pure empty salt, the compiled executions agree under the same ambient handler and
-the challenge handler with its keys relabelled. The result forgets the empty salt in the proof.
-The target monad can retain arbitrary state and all oracle effects. -/
-theorem emptySalt_run_eq
-    (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
-    (Option.map (fun z => ((z.1.1 0).2, z.1.2, z.2))) <$>
-      simulateQ ((base + withEmptySalt (U := U) challenge) +
-        emptyChallengeImpl (FiatShamirNARGString pSpec U 0) μ)
-        ((R.fiatShamirSalted 0 (pure #v[])).run stmt wit).run =
-    (Option.map (fun z => (z.1.1 0, z.1.2, z.2))) <$>
-      simulateQ ((base + challenge) + emptyChallengeImpl pSpec.Messages μ)
-        (R.fiatShamir.run stmt wit).run := by
-  simp only [Reduction.fiatShamirSalted, compileFiatShamir_run_option,
-    Reduction.fiatShamir_run_option, liftM_pure, pure_bind, liftComp_eq_liftM,
-    QueryImpl.simulateQ_add_liftM_left, simulateQ_bind, simulateQ_pure, map_bind, map_pure]
-  rw [runToRoundFS_emptySalt (U := U) base challenge, bind_map_left]
-  apply bind_congr
-  rintro ⟨messages, context, state⟩
-  rw [deriveFullTranscript_emptySalt (U := U) base challenge stmt messages.toMessages]
-  simp only [Option.map_map, Function.comp_def, Fin.cons_zero, Messages.fsTranscript]
 
 end EmptySalt
 

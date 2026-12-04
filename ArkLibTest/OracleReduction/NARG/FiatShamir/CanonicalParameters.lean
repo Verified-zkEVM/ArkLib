@@ -140,3 +140,68 @@ example (salt : Bool) :
 
 
 end SRSaltContext
+
+namespace FSExtractorRuntime
+
+open OracleComp OracleSpec ProtocolSpec
+
+abbrev ambient : OracleSpec Unit := Unit →ₒ Nat
+abbrev protocol : ProtocolSpec 1 := ⟨fun _ => .V_to_P, fun _ => Bool⟩
+abbrev fsOracle := fsVerifierMessageOracle (Bool × Bool) protocol
+
+instance : VCVCompatible Bool where
+
+instance : ∀ i, VCVCompatible (protocol.Challenge i) := fun _ =>
+  inferInstanceAs (VCVCompatible Bool)
+
+instance : ∀ i, DecidableEq (protocol.Message i) := by
+  rintro ⟨_, h⟩
+  cases h
+
+/-- The delegated extractor checks the salt and both forwarded logs, then queries the ambient
+oracle. Its witness depends on the reconstructed verifier challenge. -/
+def srExtractor : Extractor.StateRestoration ambient Bool Nat Unit protocol (Salt := Bool) :=
+  fun x salt _ tr logP logV => do
+    let answer : Nat ← liftM ((unifSpec + ambient).query (.inr ()))
+    let challenge : Bool := tr.challenges ⟨0, rfl⟩
+    if x && salt && logP.length == 1 &&
+        decide (logP.fst = [⟨(), 7⟩]) && logP.snd.isEmpty &&
+        decide (logV = [⟨(), 9⟩]) then
+      pure (answer + if challenge then 1 else 0)
+    else failure
+
+def proverLog : QueryLog (ambient + fsOracle) :=
+  QueryLog.inl [⟨(), 7⟩]
+
+def verifierLog (challenge : Bool) : QueryLog (ambient + fsOracle) :=
+  QueryLog.inr [canonChalEntry (true, true) (default : protocol.Messages) 0 rfl challenge] ++
+    QueryLog.inl [⟨(), 9⟩]
+
+def privateImpl : QueryImpl unifSpec (StateT Nat Id) where
+  toFun _ count := (⟨0, Nat.zero_lt_succ _⟩, count + 1000)
+
+def ambientImpl : QueryImpl ambient (StateT Nat Id) where
+  toFun _ count := (42, count + 1)
+
+def challengeImpl : QueryImpl fsOracle (StateT Nat Id) where
+  toFun _ count := (false, count + 100)
+
+def impl : QueryImpl (unifSpec + (ambient + fsOracle)) (StateT Nat Id) :=
+  QueryImpl.addLift privateImpl
+    (QueryImpl.addLift ambientImpl challengeImpl :
+      QueryImpl (ambient + fsOracle) (StateT Nat Id))
+
+/- The FS wrapper reconstructs both challenge answers from the verifier log, forwards the
+original prover and ambient verifier logs, and routes the extractor's ambient query exactly once.
+The oracle handlers assign different state increments to detect a query sent to the wrong slot. -/
+def checkRuntime : IO Unit := do
+  let proof : FSSaltedNARGString protocol Bool := (true, default)
+  let run (challenge : Bool) := Id.run ((simulateQ impl
+    (CanonicalFS.fsSRDelegatingNARGExtractor srExtractor true proof proverLog
+      (verifierLog challenge)).run).run 0)
+  unless run false == (some 42, 1) && run true == (some 43, 1) do
+    throw (IO.userError "FS extractor returned wrong witness or query count")
+
+end FSExtractorRuntime
+
+def main : IO Unit := FSExtractorRuntime.checkRuntime
