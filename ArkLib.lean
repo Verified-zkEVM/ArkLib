@@ -102,7 +102,8 @@ public import ArkLib.Data.Polynomial.RationalFunctions
 public import ArkLib.Data.Polynomial.RationalFunctions.HenselNumerators.FractionField
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.Interactive.FiatShamir.Completeness
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.Compiler
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstHybridBound
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.HonestBudget
 public import ArkLib.Interactive.FiatShamir.RoundSpec
 public import ArkLib.Interactive.Legacy.LiftContext
 public import ArkLib.Interactive.Legacy.RoundSpec
