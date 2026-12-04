@@ -1302,6 +1302,8 @@ public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface
 public import ArkLib.Relation.Prelude
+public import ArkLib.Security.DuplexSponge.Oracle
+public import ArkLib.Security.DuplexSponge.Sponge
 public import ArkLib.Security.Game
 public import ArkLib.Security.PrivateCoins
 public import ArkLib.ToCompPoly.Multilinear.Basic
