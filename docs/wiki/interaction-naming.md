@@ -17,8 +17,7 @@ composition. Define a less familiar term where the distinction first matters.
 
 A public theorem's docstring should first state its mathematical conclusion and assumptions.
 Then explain implementation details and restrictions. For example, say "the prover's remaining
-strategy, including its private memory" before referring to a continuation. Say "the output
-satisfies the next protocol's input assumptions" when explaining admissibility. Say "interpret
+strategy, including its private memory" before referring to a continuation. Say "interpret
 the output oracles using this execution's inputs and messages" when explaining closing.
 
 Names such as `execute_append` or `soundness_append` are good choices when the namespace and
@@ -113,12 +112,8 @@ representation tags and different programs can disappear under interpretation. I
 concrete realizations need not be honest, and an open claim need not be accepted.
 
 A `Relation S` relates statements of type `S` to statement-dependent witnesses. Its `language`
-existentially quantifies the witness. A `PromiseRelation S` extends a relation with a promise
-`admissible` that every related statement satisfies. Admissible statements outside the language
-are the NO side of a promise problem, and statements outside the promise are its gap. The promise
-defaults to `True`, and a relation coerces to the promise relation with that promise.
-`PromiseRelation.Family Ctx T` is one promise relation for each public context, on statements of
-type `T ctx`; `PromiseRelation.const` uses one promise relation in every context.
+existentially quantifies the witness. `Relation.Family Ctx T` gives a relation on `T ctx`
+for each public context. `Relation.const` uses the same relation in every context.
 
 ## Verifier strategies and fragments
 
@@ -362,9 +357,9 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | Logged `deltaTrace` | `sourceLog` |
 | `Verifier.loggedReadImpl`, `loggedReadImpl_erase` | `loggedLiftAccessImpl`, `loggedLiftAccessImpl_erase` |
 | `ProverOutputRealizes`, `proverOutputRealizes_iff` | `ConcreteClaim.closesTo`, `closesTo_iff` |
-| `ClaimSchema`, `ClaimSchema.oracle` | Removed; a promise relation takes a statement type |
-| `Problem`, `StatementProblem` | `PromiseRelation` |
-| `PathProblem s T`, `Problem.toPathProblem` | `PromiseRelation.Family (Path s) T`, `PromiseRelation.const` |
+| `ClaimSchema`, `ClaimSchema.oracle` | Removed; a relation takes a statement type |
+| `Problem`, `StatementProblem` | `Relation` |
+| `PathProblem s T`, `Problem.toPathProblem` | `Relation.Family (Path s) T`, `Relation.const` |
 | Promise-free subtype `Relation`, `Relation.ofPredicate` | Structure `Relation` with fields `Witness` and `rel` |
 | Claim `rebase`, `closeWith_rebase` | `mapSource`, `closeWith_mapSource` |
 | Claim `substWith`, `closeWith_substWith` | `substWithSuffix`, `closeWith_substWithSuffix` |

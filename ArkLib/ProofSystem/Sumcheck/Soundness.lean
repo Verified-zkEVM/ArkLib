@@ -96,10 +96,10 @@ theorem indexedVerifier_run_soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n))) (indexedInputRelation D)
     (indexedOutputRelation (R := R) (deg := deg) (n := n)) _)
       (indexedVerifier_soundness D ambient world)
-  have bound := h Out (stmt, data) trivial
-    (by simpa [indexedInputRelation, PromiseRelation.language, Relation.language] using hfalse)
+  have bound := h Out (stmt, data)
+    (by simpa [indexedInputRelation, Relation.language] using hfalse)
     prover
-  simpa [indexedOutputRelation, PromiseRelation.language, Relation.language] using bound
+  simpa [indexedOutputRelation, Relation.language] using bound
 
 /-- Sample a possibly failing commitment before the fresh receiver challenge. -/
 def randomizedProver {ι : Type} (ambient : OracleSpec ι) {R : Type} [CommSemiring R]

@@ -108,10 +108,10 @@ def relIn : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient S
   | _, _, _, _, _, .nil rel => rel
   | _, _, _, _, _, .cons rel _ _ _ => rel
 
-/-- The relation the chain starts from, as a promise relation. -/
+/-- The relation the chain starts from, as a relation. -/
 abbrev input {StmtIn : Type} {B : OracleBundle} {c : StageChain ambient StmtIn B} {Win Wfin : Type}
-    (Ps : Provers c Win Wfin) : PromiseRelation (StmtIn × B.Data) :=
-  PromiseRelation.ofRel Ps.relIn
+    (Ps : Provers c Win Wfin) : Relation (StmtIn × B.Data) :=
+  Relation.ofRel Ps.relIn
 
 /-- The output of the chain prover after a full transcript: the final claim with a final
 witness, read at the last stage. -/
@@ -125,8 +125,8 @@ def Out : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient Stm
 /-- The final relation at each path of the chain: the empty chain's relation at the last stage. -/
 def output : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} →
     {Win Wfin : Type} → Provers c Win Wfin →
-    PromiseRelation.Family (Path c.protocol) (OracleVerifier.Output c.Out c.outputs)
-  | _, _, _, _, _, .nil rel => fun _ => PromiseRelation.ofRel rel
+    Relation.Family (Path c.protocol) (OracleVerifier.Output c.Out c.outputs)
+  | _, _, _, _, _, .nil rel => fun _ => Relation.ofRel rel
   | _, _, .cons _ _ _ rest, _, _, .cons _ _ _ next =>
     splitRelation (protocol₂ := fun path => (rest path).protocol) fun path => (next path).output
 
@@ -223,7 +223,7 @@ def Complete (impl : QueryImpl ambient (StateT σ ProbComp)) :
   | _, _, .cons protocol V _ _, _, _, .cons rel P ε next =>
     (∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleRoles protocol) ProbComp),
       (stage V P).completeness
-        ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (PromiseRelation.ofRel rel)
+        ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (Relation.ofRel rel)
         (fun path => (next path).input) (fun _ o => some o.1)
         (fun obs _ _ => some obs.2.1.2) (fun _ w => w)
         ε) ∧
@@ -266,7 +266,7 @@ theorem complete_cons (impl : QueryImpl ambient (StateT σ ProbComp)) {StmtIn : 
     (hstage : ∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleRoles protocol)
       ProbComp),
       (stage V P).completeness
-        ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (PromiseRelation.ofRel rel)
+        ((StatefulOracle.mk _ init impl).prod (.ofStateless challenges)) (Relation.ofRel rel)
         (fun path => (next path).input) (fun _ o => some o.1)
         (fun obs _ _ => some obs.2.1.2) (fun _ w => w) ε)
     (hnext : ∀ path, (next path).Complete impl) :
@@ -356,7 +356,7 @@ theorem completeness {StmtIn : Type} {B : OracleBundle}
     rw [Reorders] at hr
     have h := OracleReduction.append_completeness (stage V P)
       (fun path => (next path).reduction (e.1 path))
-      e.2 world challenges (PromiseRelation.ofRel rel) (fun path => (next path).input)
+      e.2 world challenges (Relation.ofRel rel) (fun path => (next path).input)
       (fun path => (next path).output) (fun obs _ _ => some obs.2.1.2) (fun path =>
         (next path).readStatement)
       (fun path => (next path).readWitness) (fun _ w => w) (fun _ _ w => w)

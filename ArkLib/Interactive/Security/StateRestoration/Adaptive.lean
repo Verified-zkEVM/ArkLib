@@ -161,7 +161,7 @@ theorem adaptiveModelOn_ofProver_eq_classicalModel (world : StatefulOracle unifS
 /-- Soundness against tagged pure choosers is classical soundness at the given prover output
 type. -/
 theorem soundness_adaptiveModelOn_ofProver_iff (world : StatefulOracle unifSpec ambient)
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut) (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -184,7 +184,7 @@ uses the world state after the chooser, interaction and verification. -/
 noncomputable def adaptiveStraightLineOn {Adv : Type w}
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -197,7 +197,7 @@ noncomputable def adaptiveStraightLineOn {Adv : Type w}
 
 /-- Straight-line extraction for all adaptive provers with fresh challenges. -/
 noncomputable def adaptiveStraightLine (world : StatefulOracle unifSpec ambient)
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -226,13 +226,13 @@ theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle unifS
   rfl
 
 /-- A fixed straight-line extractor preserves the joint distribution of statement and outcome for
-the given class of adaptive provers. The probability of an admissible statement, a valid decoded
+the given class of adaptive provers. The probability of a valid decoded
 output witness and no valid extracted input witness is at most `ε`. Both the validity judgement and
 the extraction game select the decoder at the chosen statement. -/
 abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace StmtIn]
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
@@ -251,7 +251,7 @@ the extraction game select the decoder at the chosen statement. -/
 abbrev adaptiveKnowledgeSoundness {Adv : Type w} [DiscreteMeasurableSpace StmtIn]
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
@@ -266,9 +266,9 @@ abbrev adaptiveKnowledgeSoundness {Adv : Type w} [DiscreteMeasurableSpace StmtIn
 /-- Knowledge soundness against tagged pure choosers is classical straight-line knowledge
 soundness at the given prover output type. Both notions choose an extractor before the prover. -/
 theorem knowledgeSoundness_adaptiveStraightLineOn_ofProver_iff [DiscreteMeasurableSpace StmtIn]
-    (world : StatefulOracle unifSpec ambient) (inputRelation : PromiseRelation StmtIn)
+    (world : StatefulOracle unifSpec ambient) (inputRelation : Relation StmtIn)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
-    (outputRelation : PromiseRelation.Family (Path protocol) StmtOut)
+    (outputRelation : Relation.Family (Path protocol) StmtOut)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (ε : ℝ≥0∞)

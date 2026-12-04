@@ -32,7 +32,7 @@ local notation "RunOutcome" => SROutcome ambient StmtIn protocol Out StmtOut
 
 /-- Read the prover's optional claim on acceptance. The judgement decodes the output witness
 from the chosen statement, path, completed view, accepted verdict and prover payload. -/
-def SROutcome.outputJudgement (outputRelation : PromiseRelation.Family (Path protocol) StmtOut)
+def SROutcome.outputJudgement (outputRelation : Relation.Family (Path protocol) StmtOut)
     (statement : (obs : RunOutcome) → Option (StmtOut obs.path))
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
       Out stmt path → Option ((outputRelation path).Witness t)) :
@@ -45,7 +45,7 @@ def SROutcome.outputJudgement (outputRelation : PromiseRelation.Family (Path pro
 /-- Run the extractor on the decoded output witness, the completed view and both query logs.
 Return `none` if the verifier rejects or the payload fails to decode at the completed view and
 accepted verdict. -/
-def SROutcome.extractWith (obs : RunOutcome) {outputRelation : PromiseRelation.Family
+def SROutcome.extractWith (obs : RunOutcome) {outputRelation : Relation.Family
     (Path protocol) StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
       Out stmt path → Option ((outputRelation path).Witness t))
@@ -59,7 +59,7 @@ def SROutcome.extractWith (obs : RunOutcome) {outputRelation : PromiseRelation.F
 
 /-- Extract from the decoded prover payload using the cache and world left by verification. -/
 def srExtractionGame (V : Verifier ambient protocol StmtIn StmtOut)
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
       Out stmt path → Option ((outputRelation path).Witness t))
     (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path)
@@ -74,7 +74,7 @@ def srExtractionGame (V : Verifier ambient protocol StmtIn StmtOut)
 experiment and in the experiment without extraction. -/
 theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + keyedChallengeSpec StmtIn protocol))
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
       Out stmt path → Option ((outputRelation path).Witness t))
     (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path)
@@ -111,10 +111,10 @@ noncomputable def Verifier.srModel [MeasurableSpace StmtIn] [MeasurableSpace Run
   mass_le_one _ := evalDist_apply_univ_le_one _
 
 /-- For every prover output family and every state-restoration prover within `queryBound`, the
-probability that the prover chooses an admissible false input and the verifier accepts a true
+probability that the prover chooses a false input and the verifier accepts a true
 output is at most `ε`. The prover chooses both the input statement and the path. -/
-def Verifier.srSoundness (inputRelation : PromiseRelation StmtIn) (outputRelation :
-    PromiseRelation.Family (Path protocol) StmtOut)
+def Verifier.srSoundness (inputRelation : Relation StmtIn) (outputRelation :
+    Relation.Family (Path protocol) StmtOut)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   ∀ Out : StmtIn → Path protocol → Type,
     letI : MeasurableSpace StmtIn := ⊤
@@ -124,8 +124,8 @@ def Verifier.srSoundness (inputRelation : PromiseRelation StmtIn) (outputRelatio
       SROutcome.path SROutcome.verdict ε
 
 /-- The soundness bound still holds for fewer prover queries and a larger error. -/
-theorem Verifier.srSoundness_mono {inputRelation : PromiseRelation StmtIn}
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut} {q q' : ℕ} {ε ε' : ℝ≥0∞}
+theorem Verifier.srSoundness_mono {inputRelation : Relation StmtIn}
+    {outputRelation : Relation.Family (Path protocol) StmtOut} {q q' : ℕ} {ε ε' : ℝ≥0∞}
     (h : V.srSoundness world counts inputRelation outputRelation q ε) (hq : q' ≤ q) (hε : ε ≤ ε') :
     V.srSoundness world counts inputRelation outputRelation q' ε' := by
   intro Out adv
@@ -136,7 +136,7 @@ game. Its extractor makes zero reruns of the adversary. -/
 noncomputable def Verifier.srExtractionInterface [MeasurableSpace StmtIn] [MeasurableSpace
     RunOutcome]
     [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
       Out stmt path → Option ((outputRelation path).Witness t))
     (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path) :
@@ -151,7 +151,7 @@ outcome. -/
 theorem Verifier.srExtractionInterface_marginal [MeasurableSpace StmtIn] [MeasurableSpace
     RunOutcome]
     [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
       Out stmt path → Option ((outputRelation path).Witness t))
     (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path)
@@ -166,11 +166,11 @@ theorem Verifier.srExtractionInterface_marginal [MeasurableSpace StmtIn] [Measur
   exact (srExtractionGame_marginal V _ witness readWitness E adv.val Prod.mk).evalDist_eq
 
 /-- For every state-restoration prover within `queryBound`, extraction with `E` must preserve the
-joint distribution of the statement and outcome. The probability of an admissible input, an
+joint distribution of the statement and outcome. The probability of an
 accepted output with a valid decoded witness and no valid extracted witness is at most `ε`. The
 definition places no time bound on `E`. -/
-def Verifier.srKnowledgeSoundnessWith (inputRelation : PromiseRelation StmtIn)
-    (outputRelation : PromiseRelation.Family (Path protocol) StmtOut)
+def Verifier.srKnowledgeSoundnessWith (inputRelation : Relation StmtIn)
+    (outputRelation : Relation.Family (Path protocol) StmtOut)
     (statement : (obs : RunOutcome) → Option (StmtOut obs.path))
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
       Out stmt path → Option ((outputRelation path).Witness t))
@@ -187,11 +187,11 @@ def Verifier.srKnowledgeSoundnessWith (inputRelation : PromiseRelation StmtIn)
 
 /-- At the supplied query budget, there is one straight-line extractor that works for every
 prover. Its extraction experiment preserves the joint distribution of statement and outcome. The
-probability of an admissible input, an accepted output with a valid decoded witness and no valid
+probability of an accepted output with a valid decoded witness and no valid
 extracted witness is at most `ε`. The definition places no time bound on the extractor and permits
 a different extractor at each budget. -/
-def Verifier.srKnowledgeSoundness (inputRelation : PromiseRelation StmtIn)
-    (outputRelation : PromiseRelation.Family (Path protocol) StmtOut)
+def Verifier.srKnowledgeSoundness (inputRelation : Relation StmtIn)
+    (outputRelation : Relation.Family (Path protocol) StmtOut)
     (statement : (obs : RunOutcome) → Option (StmtOut obs.path))
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
       Out stmt path → Option ((outputRelation path).Witness t))
@@ -204,7 +204,7 @@ def Verifier.srKnowledgeSoundness (inputRelation : PromiseRelation StmtIn)
     (fun _ => SROutcome.outputJudgement outputRelation statement witness)
     (V.srExtractionInterface world counts queryBound witness readWitness) ε
 
-variable {inputRelation : PromiseRelation StmtIn} {outputRelation : PromiseRelation.Family
+variable {inputRelation : Relation StmtIn} {outputRelation : Relation.Family
     (Path protocol) StmtOut}
   {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option (StmtOut obs.path)}
   {witness : ∀ stmt path, PlainView protocol path → ∀ t,

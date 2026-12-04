@@ -45,7 +45,7 @@ Measured extraction, state restoration and composition build on these operations
 ## Local bounds
 
 * `BoundedAt` bounds the probability of a bad challenge at every receiver prefix, for one
-  statement. `LocallyBounded` asks this for every admissible statement. It is the contract that
+  statement. `LocallyBounded` asks this for every statement. It is the contract that
   a chosen state function must meet. The `OfNodes` forms take node-indexed draws and errors.
 * `rbrKnowledgeSoundness_iff_exists_locallyBounded` shows that `rbrKnowledgeSoundness` is
   exactly the existence of a locally bounded state function.
@@ -132,9 +132,9 @@ namespace KnowledgeStateFunction
 
 variable {roles} {protocol : FreeM P Unit} {StmtIn : Type} {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript roles protocol → Type}
-  {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop}
-  (F : KnowledgeStateFunction roles protocol StmtIn W WitIn admissible relIn validOutput)
+  (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
 
 /-! ### Backward extraction along a transcript -/
 
@@ -272,7 +272,7 @@ theorem state_or_badChallengeFrom (stmt : StmtIn) : {t : FreeM P Unit} →
     · exact Or.inr (Or.inr bad)
 
 /-- Failure of the root knowledge state on the extracted witness identifies a bad receiver
-transition on that same witness, without an admissibility or input-relation premise. -/
+transition on that same witness, without using the input relation. -/
 theorem extraction_failure_implies_badChallengeAlong_of_root (stmt : StmtIn) (tr : Transcript roles
     protocol)
     (w : W stmt tr) (hv : validOutput stmt tr w)
@@ -296,10 +296,10 @@ theorem extraction_failure_implies_badChallengeAlong_of_root (stmt : StmtIn) (tr
 transition with the witness extracted from that same output, for every protocol tree. -/
 theorem extraction_failure_implies_badChallengeAlong (stmt : StmtIn) (tr : Transcript roles
     protocol)
-    (w : W stmt tr) (hadm : admissible stmt) (hv : validOutput stmt tr w)
+    (w : W stmt tr) (hv : validOutput stmt tr w)
     (hf : ¬ relIn stmt (F.extractAlong stmt tr w)) : F.BadChallengeAlong stmt tr w :=
   F.extraction_failure_implies_badChallengeAlong_of_root stmt tr w hv
-    (fun good => hf (F.emptyTranscript stmt hadm _ good))
+    (fun good => hf (F.emptyTranscript stmt _ good))
 
 /-! ### Local errors -/
 
@@ -326,19 +326,18 @@ variable {StmtIn : Type}
 /-! ### Restriction below a first move -/
 
 /-- The state function below a first move. Its input witnesses are the witnesses after that move,
-and `extractRoot` is the identity. Its admissibility is `False`. Its empty-transcript condition is
-therefore vacuous. The other fields are the original ones, reindexed below the move. -/
+and `extractRoot` is the identity. Its input relation holds for every witness. The remaining
+fields reindex the original ones below the move. -/
 def child {a : P.A} {next : P.B a → FreeM P Unit} {StmtIn : Type} {WitIn : StmtIn → Type}
-    {W : StmtIn → Transcript roles (.liftBind a next) → Type} {admissible : StmtIn → Prop}
+    {W : StmtIn → Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript roles (.liftBind a next)) → W stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn admissible
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
       relIn validOutput)
     (x : Move roles a) :
     KnowledgeStateFunction roles (next (roles.toFunB a x)) StmtIn (fun stmt tr => W stmt ⟨x, tr⟩)
       (fun stmt => F.Witness stmt (.down (roles.toFunB a x) (.root _)) ⟨⟨x, rfl⟩, ⟨⟩⟩)
-        (fun _ => False)
       (fun _ _ => True) (fun stmt tr w => validOutput stmt ⟨x, tr⟩ w) where
   Witness stmt {_} pathPrefix history := F.Witness stmt (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
   toFun stmt {_} pathPrefix history := F.toFun stmt (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
@@ -346,18 +345,18 @@ def child {a : P.A} {next : P.B a → FreeM P Unit} {StmtIn : Type} {WitIn : Stm
   extractStep stmt {_ _} pathPrefix history := F.extractStep stmt (.down _ pathPrefix) ⟨⟨x, rfl⟩,
     history⟩
   extractLeaf stmt pathPrefix history := F.extractLeaf stmt (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
-  emptyTranscript _ h := h.elim
+  emptyTranscript _ _ _ := trivial
   proverMove pathPrefix history := F.proverMove (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
   fullTranscript pathPrefix history := F.fullTranscript (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
 
 /-- Backward extraction below a first move is the extraction of the restricted state function.
 The output witness is transported to the completed transcript of either side. -/
 theorem extractFrom_child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtIn → Type}
-    {W : StmtIn → Transcript roles (.liftBind a next) → Type} {admissible : StmtIn → Prop}
+    {W : StmtIn → Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript roles (.liftBind a next)) → W stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn admissible
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
       relIn validOutput)
     (stmt : StmtIn) (x : Move roles a) : ∀ {t : FreeM P Unit}
       (pathPrefix : Cursor.Spine (next (roles.toFunB a x)) t) (history : PartialTranscriptAt roles
@@ -379,11 +378,11 @@ completed transcript. The restricted extraction receives it unchanged, and the l
 transports it along `PartialTranscriptAt.completeWith_down`. -/
 theorem extractFrom_child_family {a : P.A}
     {next : P.B a → FreeM P Unit} {WitIn : StmtIn → Type}
-    {W : StmtIn → Transcript roles (.liftBind a next) → Type} {admissible : StmtIn → Prop}
+    {W : StmtIn → Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript roles (.liftBind a next)) → W stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn admissible
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
       relIn validOutput)
     (stmt : StmtIn) (x : Move roles a) {t : FreeM P Unit}
     (pathPrefix : Cursor.Spine (next (roles.toFunB a x)) t) (history : PartialTranscriptAt roles
@@ -399,10 +398,10 @@ theorem extractFrom_child_family {a : P.A}
 /-- Restricting below a first move preserves bad transitions and their suffix-extracted witness.
 The output witness is transported only along the equation for prefix completion. -/
 theorem badChallengeFrom_child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtIn → Type}
-    {W : StmtIn → Transcript roles (.liftBind a next) → Type} {admissible : StmtIn → Prop}
+    {W : StmtIn → Transcript roles (.liftBind a next) → Type}
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript roles (.liftBind a next)) → W stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn admissible
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
       relIn validOutput)
     (stmt : StmtIn) (x : Move roles a) : ∀ {t : FreeM P Unit}
       (pathPrefix : Cursor.Spine (next (roles.toFunB a x)) t) (history : PartialTranscriptAt roles
@@ -432,9 +431,9 @@ theorem badChallengeFrom_child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn 
 or a bad transition of the restricted state function along the rest of the transcript. -/
 theorem badChallengeAlong_liftBind {a : P.A} {next : P.B a → FreeM P Unit}
     {WitIn : StmtIn → Type} {W : StmtIn → Transcript roles (.liftBind a next) → Type}
-    {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+    {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript roles (.liftBind a next)) → W stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn admissible
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
       relIn validOutput)
     (stmt : StmtIn) (x : Move roles a) (tr : Transcript roles (next (roles.toFunB a x)))
       (w : W stmt ⟨x, tr⟩) :
@@ -463,10 +462,10 @@ theorem badChallengeAlong_liftBind {a : P.A} {next : P.B a → FreeM P Unit}
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
 
 variable {protocol : FreeM P Unit} {WitIn : StmtIn → Type}
-  {W : StmtIn → Transcript roles protocol → Type} {admissible : StmtIn → Prop}
+  {W : StmtIn → Transcript roles protocol → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop}
-  (F : KnowledgeStateFunction roles protocol StmtIn W WitIn admissible relIn validOutput)
+  (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
 
 /-- For one statement, every receiver prefix draws a bad challenge with probability at most the
 error at that same full prefix. -/
@@ -478,10 +477,10 @@ def BoundedAt (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError role
     𝒟[prefixSampleAt roles draw pathPrefix h history] (F.badChallenge pathPrefix history stmt)
       ≤ ε pathPrefix h history
 
-/-- Every admissible statement has the local error bound at every receiver prefix. -/
+/-- Every statement has the local error bound at every receiver prefix. -/
 def LocallyBounded (draw : PrefixDraw roles ProbComp protocol)
     (ε : PrefixError roles protocol) : Prop :=
-  ∀ stmt, admissible stmt → F.BoundedAt draw ε stmt
+  ∀ stmt, F.BoundedAt draw ε stmt
 
 /-- `BoundedAt` for a node-indexed draw and error, which ignore the history. -/
 abbrev BoundedAtOfNodes (draw : QueryImpl (challengeSpec roles protocol) ProbComp)
@@ -501,12 +500,12 @@ variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
 function. -/
 theorem rbrKnowledgeSoundness_iff_exists_locallyBounded {protocol : FreeM P Unit} {StmtIn : Type}
     {WitIn : StmtIn → Type}
-    {W : StmtIn → Transcript roles protocol → Type} {admissible : StmtIn → Prop}
+    {W : StmtIn → Transcript roles protocol → Type}
       {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} :
-    rbrKnowledgeSoundness roles protocol admissible relIn validOutput draw ε ↔
-      ∃ F : KnowledgeStateFunction roles protocol StmtIn W WitIn admissible relIn validOutput,
+    rbrKnowledgeSoundness roles protocol relIn validOutput draw ε ↔
+      ∃ F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput,
         F.LocallyBounded draw ε := Iff.rfl
 
 namespace KnowledgeStateFunction
@@ -516,11 +515,11 @@ variable {roles} {StmtIn : Type}
 /-- The restricted state function `F.child x` keeps the bound of `F`, with the move `x`
 prepended to the histories that the draw and the error read. -/
 theorem BoundedAt.child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtIn → Type}
-    {W : StmtIn → Transcript roles (.liftBind a next) → Type} {admissible : StmtIn → Prop}
+    {W : StmtIn → Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript roles (.liftBind a next)) → W stmt tr → Prop}
-    {F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn admissible relIn
+    {F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn
     validOutput}
     {draw : PrefixDraw roles ProbComp (.liftBind a next)}
     {ε : PrefixError roles (.liftBind a next)} {stmt : StmtIn} (h : F.BoundedAt draw ε stmt)

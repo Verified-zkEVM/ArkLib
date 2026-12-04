@@ -27,9 +27,7 @@ The goals are:
 
 ## Design notes
 
-- A constraint system bundles one `Interactive.Oracle.Relation` per index. A relation has no
-  promise on statements. `toPromiseRelation` gives it the trivial promise for the security
-  definitions.
+- A constraint system bundles one `Interactive.Oracle.Relation` per index.
 - The index is `Index`; at index `i` the statement is `Stmt i × OStmt i`. The two components
   distinguish in-the-clear data from committed/oracle data. Use `PUnit` for an absent
   oracle component, or a dependent function type for multiple oracle slots.
@@ -58,10 +56,6 @@ structure ConstraintSystem : Type 1 where
 namespace ConstraintSystem
 
 variable (C : ConstraintSystem)
-
-/-- The underlying relation with the trivial promise, as the security definitions take it. -/
-abbrev toPromiseRelation (i : C.Index) : PromiseRelation (C.Stmt i × C.OStmt i) :=
-  (C.toRelation i).toPromiseRelation
 
 /-- The underlying relation's witness family, specialized to the split statement. -/
 abbrev Wit (i : C.Index) (s : C.Stmt i) (o : C.OStmt i) :=

@@ -33,13 +33,13 @@ private def world : StatefulOracle unifSpec empty :=
 private def verifier : Verifier empty zero Unit (fun _ => Unit) where
   decide _ _ _ := pure ()
 
-private def input : PromiseRelation Unit where
+private def input : Relation Unit where
   Witness _ := Unit
   rel _ _ := True
 
 local instance (stmt : Unit) : MeasurableSpace (input.Witness stmt) := ⊤
 
-private def output : PromiseRelation.Family (Path zero) (fun _ => Unit) :=
+private def output : Relation.Family (Path zero) (fun _ => Unit) :=
   fun _ => { Witness := fun _ => Bool, rel := fun _ b => b = false }
 
 private def decoder : Extractor.OutputDecoder (roles := plainRoles)
@@ -67,7 +67,7 @@ private theorem extract_adaptive :
   rfl
 
 private def bad : Set (Σ stmt, RunOutcome × Option (input.Witness stmt)) :=
-  {z | input.admissible z.1 ∧ decoder.judgement.valid z.2.1 ∧
+  {z | decoder.judgement.valid z.2.1 ∧
     ∀ w ∈ z.2.2, ¬ input.rel z.1 w}
 
 private theorem adaptive_bad_mass :
@@ -76,7 +76,7 @@ private theorem adaptive_bad_mass :
         (AdaptiveProver.ofProver tagged))]
       bad = 1 := by
   rw [extract_adaptive, evalDist_pure]
-  exact Measure.dirac_apply_of_mem ⟨trivial, valid_observed, by simp⟩
+  exact Measure.dirac_apply_of_mem ⟨valid_observed, by simp⟩
 
 /-- The fixed extractor fails zero-error adaptive knowledge soundness on the valid payload. -/
 example :

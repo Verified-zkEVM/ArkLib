@@ -36,17 +36,17 @@ abbrev zero : Protocol := .pure ⟨⟩
 abbrev zeroSuffix : Path zero → Protocol := fun _ => zero
 
 /-- Multiples of 4. A witness for `n` is its quarter, a number at most `n`. -/
-@[instance_reducible] def quarterInput : PromiseRelation ℕ where
+@[instance_reducible] def quarterInput : Relation ℕ where
   Witness n := Fin (n + 1)
   rel n i := 4 * i.val = n
 
 /-- Even numbers. A witness for `t` is its half, a number at most `t`. -/
-@[instance_reducible] def halfInput : PromiseRelation ℕ where
+@[instance_reducible] def halfInput : Relation ℕ where
   Witness t := Fin (t + 1)
   rel t j := 2 * j.val = t
 
 /-- Every output number is accepted, with the trivial witness. -/
-@[instance_reducible] def anyOutput : PromiseRelation ℕ where
+@[instance_reducible] def anyOutput : Relation ℕ where
   Witness _ := Unit
   rel _ _ := True
 

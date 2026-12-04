@@ -54,7 +54,7 @@ run_cmd checkMonomorphic [``Interactive.Protocol, ``Interactive.OracleProtocol,
     ``Interactive.viewRoles, ``Interactive.eraseOracle, ``Interactive.rolePoly0,
     ``OracleInterface, ``emptySpec0,
     ``Interactive.OracleBundle,
-    ``Interactive.Oracle.PromiseRelation, ``Interactive.Oracle.Relation,
+    ``Interactive.Oracle.Relation, ``Interactive.Oracle.Relation,
     ``Interactive.OracleVerifier, ``Interactive.Verifier]
 
 /-- A constant without arguments takes no universe annotation. -/
@@ -89,13 +89,12 @@ example (C : Type) : owner plainRoles (.challenge C) = .receiver := rfl
 elaborate at the same universes. The hypothesis therefore closes the goal. -/
 example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0) {StmtIn : Type} {WitIn : StmtIn →
     Type}
-    (protocol : FreeM P Unit) {W : StmtIn → Transcript roles protocol → Type} (admissible : StmtIn
-      → Prop)
+    (protocol : FreeM P Unit) {W : StmtIn → Transcript roles protocol → Type}
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop)
     (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError roles protocol)
-    (h : rbrKnowledgeSoundness roles protocol admissible relIn validOutput draw ε) :
-    rbrKnowledgeSoundness roles protocol admissible relIn validOutput draw ε := h
+    (h : rbrKnowledgeSoundness roles protocol relIn validOutput draw ε) :
+    rbrKnowledgeSoundness roles protocol relIn validOutput draw ε := h
 
 /-! ### Generic code at a large polynomial -/
 
@@ -171,13 +170,13 @@ noncomputable def carrierModel : AdversaryModel Unit Bool where
 /-- The model's adversary universe is `1`, which Lean reads from `Adv`. -/
 example : (carrierModel.Adv : Type 1) = CarrierAdversary := rfl
 
-/-- A promise relation whose language is empty. -/
-def emptyLanguage : PromiseRelation Unit where
+/-- A relation whose language is empty. -/
+def emptyLanguage : Relation Unit where
   Witness _ := PEmpty
   rel _ _ := False
 
 /-- An output relation whose language is all of `Bool`. -/
-def anyBool : PromiseRelation Bool where
+def anyBool : Relation Bool where
   Witness _ := Unit
   rel _ _ := True
 
@@ -218,7 +217,7 @@ example {m : Type → Type 1} [Monad m] [EvalDistSemantics m] {ι StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol → Type} (V : Verifier
       ambient protocol StmtIn StmtOut)
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles protocol) α → m α)
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut) (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing run inputRelation outputRelation ε
 

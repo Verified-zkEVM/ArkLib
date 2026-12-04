@@ -560,9 +560,9 @@ section Completeness
 variable (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ) {d : ℕ} (D : Fin d ↪ R)
 
 /-- The Sumcheck relation at round `i` on computable inputs: the interpreted input lies in the
-legacy relation. The witness is unit and there is no promise. -/
+legacy relation. The witness is unit. -/
 def roundRelation (i : Fin (n + 1)) :
-    PromiseRelation (Spec.StatementRound R n i × ∀ _ : Unit, Input R deg n) where
+    Relation (Spec.StatementRound R n i × ∀ _ : Unit, Input R deg n) where
   Witness _ := Unit
   rel x _ := ((x.1, interpretInput R deg n x.2), ()) ∈ Spec.relationRound R n deg D i
 
@@ -832,7 +832,7 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
   · change Option.map _ obs.2.2 = _
     rw [hv]
     rfl
-  · simpa [intervalOutputRelation, PromiseRelation.language, Relation.language, interpretInput,
+  · simpa [intervalOutputRelation, Relation.language, interpretInput,
       toPolynomial, Sumcheck.Impl.Computable.toOracleStatement] using hrel
 
 /-- A list domain retains every repeated point. -/
@@ -999,7 +999,7 @@ theorem soundness [Fintype R] [IsDomain R] :
   let : MeasurableSpace (RunOutcome R deg n Out) := ⊤
   let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
   rw [OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff]
-  rintro ⟨stmt, data⟩ - hnot P
+  rintro ⟨stmt, data⟩ hnot P
   have hfalse : ¬ indexedRelation (⇑D) 0 (RoundStatement.ofSpec stmt)
       (toPolynomial (data ()).val (data ()).property) := by
     intro h

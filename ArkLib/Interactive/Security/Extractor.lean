@@ -301,7 +301,7 @@ the verifier accepts. It converts a decoded witness to the extractor's input typ
 structure Extractor.OutputDecoder {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
     {protocol : FreeM P PUnit} {ProverOut WitOut : Transcript roles protocol → Type} {StmtOut :
       Path protocol → Type}
-    (outputRelation : PromiseRelation.Family (Path protocol) StmtOut) where
+    (outputRelation : Relation.Family (Path protocol) StmtOut) where
   /-- Read the prover's claimed output statement, if present. -/
   claim : ∀ tr, ProverOut tr → Option (StmtOut tr.path)
   /-- Decode the prover's witness for the statement accepted by the verifier. -/
@@ -315,7 +315,7 @@ witness readers. -/
 def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
     {protocol : FreeM P PUnit} {ProverOut WitOut : Transcript roles protocol → Type} {StmtOut :
       Path protocol → Type}
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : OutputDecoder (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation) :
     OutputJudgement (Outcome roles protocol ProverOut StmtOut) outputRelation :=
@@ -326,7 +326,7 @@ input type if decoding succeeds. -/
 def Extractor.OutputDecoder.reader {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
     {protocol : FreeM P PUnit} {ProverOut WitOut : Transcript roles protocol → Type} {StmtOut :
       Path protocol → Type}
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : OutputDecoder (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation) :
     OutputReader (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
@@ -427,7 +427,7 @@ noncomputable def classicalStraightLine {ι κ : Type} {StmtIn : Type} {ambient 
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -452,7 +452,7 @@ noncomputable def classicalTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambien
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -559,7 +559,7 @@ theorem classicalStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type} {am
       (WitIn stmt)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (E : Extractor.StraightLine ambient protocol WitIn WitOut)
@@ -591,7 +591,7 @@ theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {
       (WitIn stmt)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (E : Extractor.TranscriptOnly ambient protocol WitIn WitOut)
@@ -949,7 +949,7 @@ noncomputable def classicalStraightLine (WitIn : (StmtIn × inputOracles.Data) �
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {outputRelation : PromiseRelation.Family (Path protocol) (Output StmtOut outputOracles)}
+    {outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles)}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -972,7 +972,7 @@ noncomputable def classicalTranscriptOnly (WitIn : (StmtIn × inputOracles.Data)
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {outputRelation : PromiseRelation.Family (Path protocol) (Output StmtOut outputOracles)}
+    {outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles)}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -1063,7 +1063,7 @@ theorem classicalStraightLine_marginal_tagged (WitIn : (StmtIn × inputOracles.D
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {outputRelation : PromiseRelation.Family (Path protocol) (Output StmtOut outputOracles)}
+    {outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles)}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (E : Extractor.OracleStraightLine ambient protocol WitIn WitOut)
@@ -1093,7 +1093,7 @@ theorem classicalTranscriptOnly_marginal_tagged (WitIn : (StmtIn × inputOracles
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {outputRelation : PromiseRelation.Family (Path protocol) (Output StmtOut outputOracles)}
+    {outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles)}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (E : Extractor.OracleTranscriptOnly ambient protocol WitIn WitOut)

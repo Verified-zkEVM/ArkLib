@@ -385,14 +385,14 @@ theorem simulateQ_indexedSumQueries_monad {k : ℕ} (domain : List R)
   rfl
 
 /-- The initial indexed Sumcheck claim, with the polynomial supplied as oracle data. -/
-def indexedInputRelation : PromiseRelation
+def indexedInputRelation : Relation
     (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i)) where
   Witness _ := Unit
   rel stmt _ := indexedRelation D 0 stmt.1 (stmt.2 ())
 
 /-- The output relation checks the final evaluation claim against the same polynomial. -/
 def indexedOutputRelation (_ : Path (protocol R deg n)) :
-    PromiseRelation (RoundStatement R n (Fin.last n) × (∀ i, PolynomialData R n deg i)) where
+    Relation (RoundStatement R n (Fin.last n) × (∀ i, PolynomialData R n deg i)) where
   Witness _ := Unit
   rel stmt _ := (stmt.2 ()).val.eval stmt.1.challenges = stmt.1.target
 
@@ -412,20 +412,19 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
   obtain ⟨state, hs⟩ := h
   classical
   by_contra hf
-  simp [indexedVerifier, OracleMap.fst, indexedOutputRelation, PromiseRelation.language,
-    Relation.language, hf] at hs
+  simp [indexedVerifier, OracleMap.fst, indexedOutputRelation, Relation.language, hf] at hs
 
 /-- The indexed verifier's soundness state follows the current remaining-sum claim. -/
 noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
     (impl : QueryImpl ambient (StateT σ ProbComp)) :
     StateFunction oracleRoles (protocol R deg n)
       (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
-      ((indexedInputRelation D).admissible) ((indexedInputRelation D).language)
+      ((indexedInputRelation D).language)
       (fun stmt tr => (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
         ((indexedOutputRelation (R := R) (deg := deg) (n := n) tr.path).language)) where
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     n (some (IndexedClaim.initial stmt.1)) sp history
-  emptyTranscript stmt _ h := by
+  emptyTranscript stmt h := by
     refine ⟨(), ?_⟩
     change indexedRelation D 0 stmt.1 (stmt.2 ())
     cases n with
@@ -444,7 +443,7 @@ theorem indexedVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
       (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
       (indexedDraw (R := R) (deg := deg) n)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine ⟨indexedStateFunction D impl, fun stmt _ _ a rest sp h history => ?_⟩
+  refine ⟨indexedStateFunction D impl, fun stmt _ a rest sp h history => ?_⟩
   exact foldPrefix_indexed_flip_le D (stmt.2 ()) n _ sp h history
 
 omit [DecidableEq R] in

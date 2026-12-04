@@ -56,7 +56,7 @@ knowledge state function and, for every statement, every receiver prefix and its
 bound on the probability over the challenge that extraction fails. It does not quantify over
 provers. -/
 theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
-    (verifier R deg n D ambient).rbrKnowledgeSoundnessOfNodes impl (fun _ => True)
+    (verifier R deg n D ambient).rbrKnowledgeSoundnessOfNodes impl
       (fun stmt w => (stmt, w) ∈ Spec.relationRound R n deg D 0)
       (fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n))
       (challengeQueryImpl oracleRoles (protocol R deg n))
@@ -75,7 +75,7 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
     (inputOracles := family (Spec.OracleStatement R n deg))
     (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
     (W := fun _ _ => Unit) (protocol_eq R deg n).symm
-    (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl (fun _ => True)
+    (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl
     (fun stmt w => (stmt, w) ∈ Spec.relationRound R n deg D 0)
     (fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n))
     (PrefixDraw.ofNodesView (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))

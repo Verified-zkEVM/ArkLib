@@ -99,7 +99,7 @@ theorem oneRound_soundness {Out : Transcript oracleRoles (protocol R deg 1) → 
   let : MeasurableSpace (Spec.StatementRound R 1 0 × ∀ i, Spec.OracleStatement R 1 deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy R deg 1 D amb ⟨_, init, impl⟩ Out
   rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
-  have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse)
+  have h := hs (stmt, oStmt) (by simpa only [legacyLang_language] using hfalse)
     (P.simulate (QueryImpl.ofLift amb (OracleComp (unifSpec + amb))))
   rw [OracleVerifier.runWithCoins_liftProver] at h
   rw [Nat.cast_one, one_mul] at h

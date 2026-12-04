@@ -61,15 +61,15 @@ form is `plainChallengeImpl chImpl`.
 
 ## Security transfers
 
-Legacy relations and languages become statement problems with trivial admissibility,
-`relProblem` and `langProblem`.
+The bridge represents legacy relations and languages as plain relations through
+`legacyRel` and `legacyLang`. The embedded games below use
+`oracle := world.prod (.ofStateless (plainChallengeImpl challengeQueryImpl))`.
 
 **Completeness** (`completeness_iff`). For a legacy reduction `R`, the following are equivalent:
 
-- `(embedReduction R).completeness init impl (plainChallengeImpl challengeQueryImpl)
-  (relProblem relIn) (relProblem relOut) (fun _ o => o.1) (fun obs _ _ => obs.2.1.2)
-  (fun _ w => w) ε`
-- `R.completeness init impl relIn relOut ε`
+- `(embedReduction R).completeness oracle (legacyRel relIn) ((legacyRel relOut).const _)
+  (fun _ o => some o.1) Interactive.Extractor.OutputReader.ofPair (fun _ w => w) ε`
+- `R.completeness world.init world.impl relIn relOut ε`
 
 The interaction-layer judgement reads the prover's output statement and witness, and
 requires the verifier's statement to equal the prover's. This matches the legacy event
@@ -77,9 +77,9 @@ requires the verifier's statement to equal the prover's. This matches the legacy
 
 **Soundness** (`soundness_iff`). For a legacy verifier `V`, the following are equivalent:
 
-- `(embedVerifier V).soundness init impl (plainChallengeImpl challengeQueryImpl)
-  (langProblem langIn) (langProblem langOut) ε`
-- `V.soundness init impl langIn langOut ε`
+- `(embedVerifier V).soundness oracle (legacyLang langIn) ((legacyLang langOut).const _) ε`
+- Legacy soundness for `V` lifted into the shared-oracle and private-coin interface, with
+  `world.init`, `world.withImports.impl`, the original languages and error `ε`.
 
 Each direction translates every adversary of one layer into the other.
 
@@ -95,14 +95,13 @@ Neither transfer needs `PureChallengeSlots`, because both use the distributional
 **Knowledge soundness** (`knowledgeSoundnessWith_iff`, `knowledgeSoundness_iff`). For a legacy
 verifier `V` and a legacy straight-line extractor `E`, the following are equivalent:
 
-- `knowledgeSoundnessWith ((embedVerifier V).classicalModel init impl
-  (plainChallengeImpl challengeQueryImpl)) (relProblem relIn) (relProblem relOut)
-  (knowledgeJudgement relOut) (classicalStraightLine (fun _ => WitIn) (embedVerifier V) init
-  impl (plainChallengeImpl challengeQueryImpl) (fun _ o => o.2)) (liftExtractor E) ε`
-- `V.knowledgeSoundnessWith init impl relIn relOut E ε`
+- `(embedVerifier V).classicalKnowledgeSoundnessWith oracle (legacyRel relIn)
+  ((legacyRel relOut).const _) (knowledgeOutputDecoder relOut) (liftExtractor E) ε`
+- Legacy knowledge soundness for the lifted verifier and `combinedExtractor E`, with
+  `world.init`, `world.withImports.impl`, the original relations and error `ε`.
 
 The outcome and witness types carry the discrete measurable structure. The prover's output
-family is `fun _ => StmtOut × WitOut`. `knowledgeJudgement relOut` judges the verifier's
+family is `fun _ => StmtOut × WitOut`. The judgement from `knowledgeOutputDecoder relOut` checks the verifier's
 statement with the prover's output witness, as the legacy bad event does, and the extractor
 reads that witness. `liftExtractor E` runs `E` on the decoded transcript, at the constant
 output witness family `fun _ => WitOut`, and
@@ -148,7 +147,7 @@ Each transfer reads the interaction-layer error at challenge node `c` as
 
 - `V.rbrSoundness init impl langIn langOut ε` and
   `hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S` give
-  `(embedVerifier V).rbrSoundness impl (langProblem langIn) (langProblem langOut)
+  `(embedVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
   (plainChallengeImpl challengeQueryImpl) (fun c => ε (challengeRound 0 n _ c))`.
 - The converse holds for every `init`, without a certificate.
 
@@ -161,7 +160,7 @@ challenge draw.
 
 **Round-by-round knowledge soundness** (`embedVerifier_rbrKnowledgeSoundness`,
 `rbrKnowledgeSoundness_of_embedVerifier`, `rbrKnowledgeSoundness_iff`). The interaction-layer
-instance has trivial admissibility, input relation `fun stmt w => (stmt, w) ∈ relIn`, and output
+instance has input relation `fun stmt w => (stmt, w) ∈ relIn`, and output
 relation `fun _ t w => (t, w) ∈ relOut`, at the constant output witness family `fun _ => WitOut`.
 
 - `V.rbrKnowledgeSoundness init impl relIn relOut ε` and a `KnowledgeTerminalCertificate` for

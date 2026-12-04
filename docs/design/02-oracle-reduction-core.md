@@ -133,7 +133,7 @@ Prover-sent oracle message types **may be refined**: sumcheck's round message is
    runtime (the prover physically sends a value) and the textbook (IOP strings are literal strings).
 2. Behavior-generality applies where it must: input oracles in games, and closed output claims. A *promise-free* slot is declared by choosing an unrefined message type; the two styles coexist per-slot.
 3. **The compiler owes GuaranteeTransport** (`04` §2): each type-level guarantee on an oracle slot becomes, under compilation, an explicit obligation of the commitment scheme's commit/open phases (degree enforcement, proximity testing, well-formedness proofs). A guarantee that no backend can discharge blocks compilation of that slot — by design, loudly.
-4. Relations still carry *claim-level* validity (proximity parameters, admissibility); the type carries *slot-level* interface promises. Rule of thumb: if the honest prover establishes it by construction and the ideal verifier consumes it as an interface assumption, it may live in the type; if it is what the protocol *establishes or tests*, it lives in the relation.
+4. Relations still carry *claim-level* validity, such as proximity; the type carries *slot-level* interface promises. Rule of thumb: if the honest prover establishes it by construction and the ideal verifier consumes it as an interface assumption, it may live in the type; if it is what the protocol *establishes or tests*, it lives in the relation.
 
 ### 3.4 Virtual oracles
 
@@ -349,22 +349,23 @@ and batched shared challenges remain separate combinators with their own challen
 
 ## 6. Core security shape (Δ side; games live in 03)
 
-```lean
-structure ClaimFamily (PublicCtx : Type) where
-  Claim : PublicCtx → Type
+A `Relation S` specifies a witness type for each statement and a predicate on the statement
+and witness. `Relation.language` holds wherever a related witness exists.
+`Relation.Family Ctx T` gives a relation on `T ctx` for each context. For closed oracle claims,
+`T ctx` can be `ClosedClaim (Stmt ctx) (Out ctx)`. The relation sees the closed claim and its
+witness. Execution interprets oracle resources and constructs the claim before applying the
+relation.
 
-structure Problem {PublicCtx : Type} (S : ClaimFamily PublicCtx) where
-  Witness        : ∀ ctx, S.Claim ctx → Type      -- claim-dependent (committed relations!)
-  admissible     : ∀ ctx, S.Claim ctx → Prop
-  rel            : ∀ ctx claim, Witness ctx claim → Prop
-  rel_admissible : ∀ ctx claim wit, rel ctx claim wit → admissible ctx claim
+Relations carry no statement promise. For soundness, a promise `A` and language `L` define
+the same false inputs as the plain language `L ∪ ¬A`: a statement satisfies `A` and lies
+outside `L` exactly when it lies outside that union. The former API applied the promise to
+inputs and checked only language membership on outputs. With plain relations, the intermediate
+language partitions the runs, so composition charges `ε₁ + ε₂` and needs no separate `δ`.
+Production protocols used the trivial promise throughout.
 
-def Problem.language (P) (ctx) (claim) : Prop := ∃ w, P.rel ctx claim w
-abbrev Relation (S) := { P : Problem S // P.admissible = fun _ _ => True }  -- promise-free
-```
-
-`Relation` is the promise-free case. Closed oracle claim families specialize
-`Claim ctx := ClosedClaim (Stmt ctx) (Out ctx)`. Relations receive public context, a **closed claim**, and a witness — never the environment, the plan, or provenance. `admissible` covers promises, well-formedness, size bounds, and accumulator invariants (input promise / output-admissibility obligation / inductive invariant are different *proof roles* of the same mechanism, kept as named aliases). Impl-facing predicates are **generated adapters** by evaluation + closing; legacy handwritten predicates owe a two-way equivalence proof, per protocol. There is no generic bridge; the legacy namespace remains until every consumer is bridged.
+Knowledge soundness requires extraction whenever the verifier accepts a valid output, on
+every statement. Specify well-formedness of public parameters as a theorem hypothesis or
+as a subtype of well-formed statements.
 
 Completeness requires `ConcreteClaim.closesTo` (including statement agreement) and `rel_out` on the closed claim; the old `OutputRealizes` is a derived interpreter lemma; literal data equality only under `Faithful` interfaces. Soundness/KS/RBR games, extractors, outcomes (`accept/reject/fault`), and error accounting are `03`'s subject — they require the execution layer.
 

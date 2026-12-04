@@ -46,11 +46,9 @@ def observed (c : Nat × tagged.Data) : Prop :=
 
 /-- A witness is bounded by the actual statement, so its type depends on the claim. The relation
 reads the data only through its behavior. -/
-def answerRelation : PromiseRelation claims where
+def answerRelation : Relation claims where
   Witness := fun claim => Fin (claim.1 + 1)
-  admissible := fun claim => observed claim
   rel := fun claim wit => observed claim ∧ wit.val = claim.1
-  rel_admissible := fun _ _ h => h.1
 
 -- ClaimExample 2, restated: the claim-dependent witness relation holds on the concrete claim
 -- with statement 7 and tagged data `(7, true)`.
@@ -65,11 +63,9 @@ abbrev closedClaims : Type := Nat × tagged.Behavior
 def observedClosed (c : Nat × tagged.Behavior) : Prop := c.2 ⟨(), ()⟩ = c.1
 
 /-- The same claim-dependent witness relation, over closed claims. -/
-def closedRelation : PromiseRelation closedClaims where
+def closedRelation : Relation closedClaims where
   Witness := fun claim => Fin (claim.1 + 1)
-  admissible := fun claim => observedClosed claim
   rel := fun claim wit => observedClosed claim ∧ wit.val = claim.1
-  rel_admissible := fun _ _ h => h.1
 
 -- The old-layer relation reads closed claims; on concrete data it is the relation above.
 example (s : Nat) (x : tagged.Data) :
@@ -85,7 +81,7 @@ example : closedRelation.language (7, tagged.answer fun _ => (7, true)) :=
 theorem language_congr (s : Nat) (x y : tagged.Data)
     (h : tagged.answer x = tagged.answer y) :
     answerRelation.language (s, x) ↔ answerRelation.language (s, y) := by
-  simp only [PromiseRelation.language, Relation.language, answerRelation, observed, h]
+  simp only [Relation.language, answerRelation, observed, h]
 
 /-- A program that queries twice answers as the identity. -/
 def repeated : OracleMap tagged tagged where

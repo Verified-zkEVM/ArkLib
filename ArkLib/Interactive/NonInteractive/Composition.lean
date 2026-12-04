@@ -56,14 +56,14 @@ private def checkProof {P : Type} {StmtOut : P → Type} (V : Verifier ambient S
     (stmt : StmtIn) (p : P) : OracleComp (unifSpec + ambient) (Option (StmtOut p)) :=
   liftComp (V.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P) ⟨p, ()⟩)).run (unifSpec + ambient)
 
-private def badVerdict {P : Type} {StmtOut : P → Type} (inputRelation : PromiseRelation StmtIn)
-    (outputRelation : PromiseRelation.Family P StmtOut) (x : StmtIn × P) (v : Option
+private def badVerdict {P : Type} {StmtOut : P → Type} (inputRelation : Relation StmtIn)
+    (outputRelation : Relation.Family P StmtOut) (x : StmtIn × P) (v : Option
       (StmtOut x.2)) :=
-  inputRelation.admissible x.1 ∧ ¬ inputRelation.language x.1 ∧ ∃ t, v = some t ∧ (outputRelation
+  ¬ inputRelation.language x.1 ∧ ∃ t, v = some t ∧ (outputRelation
     x.2).language t
 
 private def trial {P : Type} {StmtOut : P → Type} (V : Verifier ambient StmtIn P StmtOut)
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family P StmtOut)
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family P StmtOut)
     (a : OracleComp (unifSpec + ambient) (StmtIn × P)) : OracleComp (unifSpec + ambient) Prop := do
   let x ← a
   badVerdict inputRelation outputRelation x <$> checkProof V x.1 x.2
@@ -74,8 +74,8 @@ private def messages {P : Type} {ProverOut : Transcript plainRoles (Protocol.nar
 
 private theorem trial_probability {P : Type} {StmtOut : P → Type} (V : Verifier ambient StmtIn P
     StmtOut)
-    (world : StatefulOracle unifSpec ambient) (inputRelation : PromiseRelation StmtIn)
-    (outputRelation : PromiseRelation.Family P StmtOut)
+    (world : StatefulOracle unifSpec ambient) (inputRelation : Relation StmtIn)
+    (outputRelation : Relation.Family P StmtOut)
     {ProverOut : Transcript plainRoles (Protocol.narg P) → Type}
     (a : AdaptiveProver ambient StmtIn (Protocol.narg P) ProverOut) :
     letI : MeasurableSpace StmtIn := ⊤
@@ -90,10 +90,9 @@ private theorem trial_probability {P : Type} {StmtOut : P → Type} (V : Verifie
   let : MeasurableSpace Outcome := ⊤
   let bad (z : StmtIn × Outcome) := badVerdict inputRelation outputRelation (z.1, z.2.1.1) z.2.2.2
   have hm : MeasurableSet {z | bad z} :=
-    (measurable_fst (MeasurableSet.of_discrete (s := {s | inputRelation.admissible s}))).inter
-      ((measurable_fst (MeasurableSet.of_discrete (s := {s | ¬ inputRelation.language s}))).inter
-        (measurable_snd (MeasurableSet.of_discrete
-          (s := {o : Outcome | ∃ t, o.2.2 = some t ∧ (outputRelation o.1.1).language t}))))
+    (measurable_fst (MeasurableSet.of_discrete (s := {s | ¬ inputRelation.language s}))).inter
+      (measurable_snd (MeasurableSet.of_discrete
+        (s := {o : Outcome | ∃ t, o.2.2 = some t ∧ (outputRelation o.1.1).language t})))
   rw [← prEvent_eq_evalDist _ bad (measurableSet_setOfPred.mp hm)]
   refine (prEvent_map _ bad id).symm.trans ?_
   apply congrArg (fun p : ProbComp Prop => Pr{let b ← p}[b])
@@ -124,7 +123,7 @@ private theorem messages_ofMessages {P : Type} (a : OracleComp (unifSpec + ambie
 private theorem soundness_iff_trials {P : Type} {StmtOut : P → Type} (V : Verifier ambient StmtIn P
     StmtOut)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family P StmtOut)
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family P StmtOut)
       (Q : ℕ)
       (ε : ℝ≥0∞) :
     Verifier.soundness V world counts inputRelation outputRelation Q ε ↔
@@ -142,14 +141,14 @@ private theorem soundness_iff_trials {P : Type} {StmtOut : P → Type} (V : Veri
     exact (trial_probability V world inputRelation outputRelation a.val).le.trans
       (h _ ((isQueryBoundP_map_iff _ _ _).mpr a.property))
 
-/-- The verifier has soundness error zero at every query budget if, on every admissible false
+/-- The verifier has soundness error zero at every query budget if, on every false
 input and every proof, each accepted statement in the decision's oracle support is false. -/
 theorem Verifier.soundness_of_decide {P : Type} {StmtOut : P → Type} (V : Verifier ambient StmtIn P
     StmtOut)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family P StmtOut)
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family P StmtOut)
       (Q : ℕ)
-    (h : ∀ stmt p t, inputRelation.admissible stmt → ¬ inputRelation.language stmt →
+    (h : ∀ stmt p t, ¬ inputRelation.language stmt →
       some t ∈ support (V.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P) ⟨p, ()⟩)).run →
       ¬ (outputRelation p).language t) : Verifier.soundness V world counts inputRelation
         outputRelation Q 0 := by
@@ -165,12 +164,12 @@ theorem Verifier.soundness_of_decide {P : Type} {StmtOut : P → Type} (V : Veri
   obtain ⟨x, _, hp⟩ := hp
   rw [_root_.support_map] at hp
   obtain ⟨v, hv, rfl⟩ := hp
-  rintro ⟨ha, hf, t, rfl, ht⟩
-  exact h x.1 x.2 t ha hf ((mem_support_liftComp_iff _ _).mp hv) ht
+  rintro ⟨hf, t, rfl, ht⟩
+  exact h x.1 x.2 t hf ((mem_support_liftComp_iff _ _).mp hv) ht
 
 variable (V₁ : Verifier ambient StmtIn P₁ (fun _ => M)) (V₂ : Verifier ambient M P₂ StmtOut)
-  (inputRelation : PromiseRelation StmtIn) (middle : PromiseRelation M) (outputRelation :
-    PromiseRelation.Family P₂ StmtOut)
+  (inputRelation : Relation StmtIn) (middle : Relation M) (outputRelation :
+    Relation.Family P₂ StmtOut)
 
 private def runFirst (a : OracleComp (unifSpec + ambient) (StmtIn × P₁ × P₂)) := do
   let x ← a
@@ -220,10 +219,6 @@ private theorem seq_of_fallback (world : StatefulOracle unifSpec ambient)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (Q B : ℕ) (ε₁ ε₂ : ℝ≥0∞) (fallback : M)
     (h₁ : Verifier.soundness V₁ world counts inputRelation (.const middle P₁) Q ε₁)
     (h₂ : Verifier.soundness V₂ world counts middle outputRelation (Q + B) ε₂)
-    (hadm : ∀ stmt p m, inputRelation.admissible stmt →
-      ∀ st st', (some m, st') ∈ support ((simulateQ world.impl
-        (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run).run st) →
-      middle.admissible m)
     (hcost : ∀ stmt p, IsQueryBoundP (liftComp
       (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run
       (unifSpec + ambient)) counts B) :
@@ -257,55 +252,35 @@ private theorem seq_of_fallback (world : StatefulOracle unifSpec ambient)
   rw [bind_map_left] at hsecond
   rw [seq_trial_eq]
   refine (pr_split world (runFirst V₁ a) _ first second ?_).trans (add_le_add hfirst hsecond)
-  rintro ⟨⟨stmt, p, q⟩, v⟩ st hv
+  rintro ⟨⟨stmt, p, q⟩, v⟩ st _
   cases v with
   | none =>
     simp only [suffix, QueryImpl.Stateful.run_pure, prEvent_pure_prop, ite_false, zero_le]
   | some m =>
-    rw [StatefulOracle.experimentWithState, mem_support_bind_iff] at hv
-    obtain ⟨init, _, hv⟩ := hv
-    rw [runFirst, QueryImpl.Stateful.runState_bind, mem_support_bind_iff] at hv
-    obtain ⟨⟨x, before⟩, _, hv⟩ := hv
-    change _ ∈ support (world.withImports.impl.runState before (_ >>= _)) at hv
-    rw [QueryImpl.Stateful.runState_bind, mem_support_bind_iff] at hv
-    obtain ⟨⟨v, after⟩, hdecision, hv⟩ := hv
-    change _ ∈ support (pure ((x, v), after) : ProbComp _) at hv
-    rw [mem_support_pure_iff] at hv
-    cases hv
-    rw [checkProof] at hdecision
-    change _ ∈ support ((simulateQ (unifSpec.passthrough + world.impl) (liftComp _ _)).run before)
-      at hdecision
-    simp only [QueryImpl.passthrough_add, QueryImpl.simulateQ_add_liftComp_right] at hdecision
-    by_cases hf : inputRelation.admissible stmt ∧ ¬ inputRelation.language stmt
+    by_cases hf : ¬ inputRelation.language stmt
     · by_cases ht : middle.language m
       · have hb₁ : badVerdict inputRelation (.const middle P₁) (stmt, p) (some m) :=
-          ⟨hf.1, hf.2, m, rfl, ht⟩
+          ⟨hf, m, rfl, ht⟩
         exact (prEvent_le_one _).trans (le_add_of_le_left (by
           change 1 ≤ prEvent (world.withImports.impl.run st (pure (badVerdict inputRelation
             (.const middle P₁) (stmt, p) (some m))))
           rw [pr_stage_pure, prEvent_pure_prop]
           simp [hb₁]))
-      · have admissible := hadm stmt p m hf.1 before st hdecision
-        apply le_add_of_le_right
+      · apply le_add_of_le_right
         simp only [suffix, second, next, Option.getD_some, QueryImpl.Stateful.run,
           simulateQ_map, StateT.run'_map']
-        exact prEvent_mono _ _ _ fun _ h => ⟨admissible, ht, h.2.2⟩
+        exact prEvent_mono _ _ _ fun _ h => ⟨ht, h.2⟩
     · simp only [suffix, QueryImpl.Stateful.run, simulateQ_map, StateT.run'_map']
-      exact (prEvent_eq_zero_of_forall_not _ _ fun _ h => hf ⟨h.1, h.2.1⟩).le.trans zero_le
+      exact (prEvent_eq_zero_of_forall_not _ _ fun _ h => hf h.1).le.trans zero_le
 
-/-- The soundness errors add when the first output relation and the second input promise are
-compatible. On admissible inputs, every accepted middle statement must satisfy the second
-input promise. This condition uses the first decision interpreted from each shared world state.
+/-- Sequential composition adds the soundness errors. The first bound applies when the
+intermediate statement is in the middle language, and the second applies when it is outside.
 The adversary for the second verifier spends at most `Q` queries on the two proofs and at most
 `B` on the first decision. -/
-theorem Verifier.soundness_seq_of_admissible (world : StatefulOracle unifSpec ambient)
+theorem Verifier.soundness_seq (world : StatefulOracle unifSpec ambient)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (Q B : ℕ) (ε₁ ε₂ : ℝ≥0∞)
     (h₁ : Verifier.soundness V₁ world counts inputRelation (.const middle P₁) Q ε₁)
     (h₂ : Verifier.soundness V₂ world counts middle outputRelation (Q + B) ε₂)
-    (hadm : ∀ stmt p m, inputRelation.admissible stmt →
-      ∀ st st', (some m, st') ∈ support ((simulateQ world.impl
-        (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run).run st) →
-      middle.admissible m)
     (hcost : ∀ stmt p, IsQueryBoundP (liftComp
       (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run
       (unifSpec + ambient)) counts B) :
@@ -315,10 +290,10 @@ theorem Verifier.soundness_seq_of_admissible (world : StatefulOracle unifSpec am
   classical
   by_cases hm : Nonempty M
   · exact seq_of_fallback V₁ V₂ inputRelation middle outputRelation world counts Q B ε₁ ε₂
-      (Classical.choice hm) h₁ h₂ hadm hcost
+      (Classical.choice hm) h₁ h₂ hcost
   · have hz := Verifier.soundness_of_decide (Verifier.seq V₁ V₂) world counts inputRelation
         (fun p : P₁ × P₂ => outputRelation p.2) Q (by
-          intro stmt p t _ _ ht
+          intro stmt p t _ ht
           change some t ∈ support (_ >>= _) at ht
           erw [mem_support_bind_iff] at ht
           obtain ⟨(_ | m), _, ht⟩ := ht

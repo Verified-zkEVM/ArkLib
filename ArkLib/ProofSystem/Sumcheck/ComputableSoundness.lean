@@ -146,10 +146,10 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
       (intervalInputRelation D ⟨start, by omega⟩)
       (intervalOutputRelation D ⟨count + start, by omega⟩ count) _)
         (intervalVerifier_soundness D ambient world start count finish)
-  have bound := h (fun _ => Out) (stmt, data) trivial
-    (by simpa [intervalInputRelation, PromiseRelation.language, Relation.language] using hfalse)
+  have bound := h (fun _ => Out) (stmt, data)
+    (by simpa [intervalInputRelation, Relation.language] using hfalse)
     (Interpreted.transportProver (Impl.Representation.toMessage R deg) count prover)
-  simp only [intervalOutputRelation, PromiseRelation.language, Relation.language, exists_const]
+  simp only [intervalOutputRelation, Relation.language, exists_const]
     at bound
   exact bound
 

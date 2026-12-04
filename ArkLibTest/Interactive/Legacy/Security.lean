@@ -87,7 +87,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε := by
   have hs := (soundness_iff world lastIfTrue langIn langOut ε).mpr h
   rw [Interactive.Verifier.soundness_iff] at hs
-  exact hs (fun _ => Bool) stmt trivial
+  exact hs (fun _ => Bool) stmt
     (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
 
 /-- The original legacy soundness predicate also bounds the coin-enabled interaction game. -/
@@ -102,7 +102,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε := by
   have hs := soundness_of_legacy world lastIfTrue h
   rw [Interactive.Verifier.soundness_iff] at hs
-  exact hs (fun _ => Bool) stmt trivial
+  exact hs (fun _ => Bool) stmt
     (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
 
 /-- A test prover that draws private coins in both message rounds, while preparing the challenge
@@ -202,8 +202,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessage) ⟨stmt, cheatK⟩
-      {z | (legacyRel relIn).admissible z.1 ∧
-        (knowledgeOutputDecoder relOut).judgement.valid z.2.1 ∧
+      {z | (knowledgeOutputDecoder relOut).judgement.valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
   ((knowledgeSoundnessWith_iff world lastIfTrue relIn relOut firstMessage ε).mpr h
     ⟨stmt, cheatK⟩).2.2
@@ -225,8 +224,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         (knowledgeOutputDecoder relOut)).experiment
       (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩
-      {z | (legacyRel relIn).admissible z.1 ∧
-        (knowledgeOutputDecoder relOut).judgement.valid z.2.1 ∧
+      {z | (knowledgeOutputDecoder relOut).judgement.valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
   (knowledgeSoundnessWith_of_legacy world lastIfTrue h ⟨stmt, cheatK⟩).2.2
 
@@ -298,7 +296,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
 soundness, for `Nat` witnesses and `init := pure ()`. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Unit ProbComp))
     (relIn relOut : Set (Nat × Nat)) (ε : twoWay.ChallengeIdx → ℝ≥0) :
-    Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier lastIfTrue) impl (fun _ => True)
+    Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier lastIfTrue) impl
         (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
         (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
         (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) ↔
@@ -344,7 +342,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (St
 soundness from `init := pure false`, through the guarded certificates. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Bool ProbComp))
     (relIn relOut : Set (Nat × Nat)) (ε : twoWay.ChallengeIdx → ℝ≥0) :
-    Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier lastIfTrue) impl (fun _ => True)
+    Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier lastIfTrue) impl
         (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
         (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
         (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) ↔

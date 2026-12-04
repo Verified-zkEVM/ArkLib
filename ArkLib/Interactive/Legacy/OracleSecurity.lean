@@ -279,7 +279,7 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     let p := embedOracleProver P stmt.1 stmt.2 witIn
-    have h' := h (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) stmt trivial
+    have h' := h (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) stmt
       (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) p
     have hrun := prEvent_legacy_run world.withImports ch ⟨P, V'⟩ stmt witIn
       (fun r => r.2 ∈ langOut)
@@ -296,12 +296,12 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
       (world.withImports.prod (.ofStateless (plainChallengeImpl ch))).experiment
       (liftComp ((embedVerifier V').run stmt (embedProver P stmt witIn)) _)] S)
       (setOf_accept_eq langOut (fun _ o => o)).symm
-  · intro h ProverOut stmt _ hstmt adv
+  · intro h ProverOut stmt hstmt adv
     refine le_of_eq_of_le (evalDist_experiment_embedOracleVerifier_runWithCoins world ch
       V stmt.1 stmt.2 adv _) ?_
     have hs := (soundness_iff world V.toVerifier langIn langOut ε).mpr h
     rw [Interactive.Verifier.soundness_iff] at hs
-    have h' := hs (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr)) stmt trivial hstmt
+    have h' := hs (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr)) stmt hstmt
       (toPlainFrom .focal 0 n (Nat.zero_add n) adv)
     have heq := (embedVerifier V.toVerifier).runWithCoins_eq_reassocRight stmt
       (toPlainFrom .focal 0 n (Nat.zero_add n) adv) (OracleSpec.SubSpec.identity _)
@@ -382,8 +382,7 @@ theorem embedOracleVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
       KnowledgeTerminalCertificate K)
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
     Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes
-    (embedOracleVerifier V) impl
-      (fun _ => True)
+      (embedOracleVerifier V) impl
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
@@ -401,7 +400,7 @@ theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty WitIn] (init : Pr
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (h : Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes
-      (embedOracleVerifier V) impl (fun _ => True)
+      (embedOracleVerifier V) impl
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :

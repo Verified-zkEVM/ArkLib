@@ -154,9 +154,9 @@ section Completeness
 
 variable (R : Type) [CommSemiring R] (deg n : ℕ) {d : ℕ} (D : Fin d ↪ R)
 
-/-- The Sumcheck relation at round `i` with unit witness and the trivial promise. -/
+/-- The Sumcheck relation at round `i` with a unit witness. -/
 def roundRelation (i : Fin (n + 1)) :
-    PromiseRelation (Spec.StatementRound R n i × ∀ j, Spec.OracleStatement R n deg j) where
+    Relation (Spec.StatementRound R n i × ∀ j, Spec.OracleStatement R n deg j) where
   Witness _ := Unit
   rel x _ := (x, ()) ∈ Spec.relationRound R n deg D i
 

@@ -69,7 +69,7 @@ variable [Finite (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "legacyCounts" => _root_.Verifier.StateRestoration.isSrChallengeMove
   (StmtIn := StmtIn) (Salt := Salt) (pSpec := pSpec) (oSpec := []ₒ)
-local notation "AcceptRelation" => PromiseRelation.const (legacyRel IP.acceptRelation) (Path Tree)
+local notation "AcceptRelation" => Relation.const (legacyRel IP.acceptRelation) (Path Tree)
 
 /-- Keyed SR soundness implies legacy single-salt SR soundness at the same budget and error. -/
 theorem srSoundness_to_legacy

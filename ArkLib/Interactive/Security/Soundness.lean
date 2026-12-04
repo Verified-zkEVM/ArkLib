@@ -24,14 +24,10 @@ states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Sec
 
 ## From the paper to the Lean definition
 
-* **Languages.** `inputRelation : PromiseRelation StmtIn` is a promise relation, and
-  `outputRelation : PromiseRelation.Family Ctx StmtOut` gives a promise relation for each context
+* **Languages.** `inputRelation : Relation StmtIn` is a relation, and
+  `outputRelation : Relation.Family Ctx StmtOut` gives a relation for each context
   (`Relation/Basic.lean`). The predicates `inputRelation.language stmt` and
   `(outputRelation ctx).language t` assert that a witness exists for the corresponding statement.
-* **Admissibility.** `inputRelation.admissible stmt` is a promise on the input, such as a degree
-  bound. Admissible false statements are the NO instances of the promise problem. Coercing a
-  `Relation` to a promise relation gives the trivial promise and recovers the paper's input
-  condition.
 * **The provers.** The adversary chooses the input statement. For an `AdversaryModel` `M`
   (`Security/Model.lean`), `M.Adv` is the type of adversaries, and `M.outcome adv` is the joint
   distribution of the chosen statement and the outcome. The classical model uses
@@ -40,12 +36,12 @@ states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Sec
 * **The challenges.** The supplied oracle answers both ambient and challenge queries. The
   public-coin verifier can use `world.prod (.fresh _)` to sample independent uniform challenges.
 * **The event.** For a pair `z` of the chosen statement and the outcome, the event requires
-  `inputRelation.admissible z.1 ∧ ¬ inputRelation.language z.1` and
+  `¬ inputRelation.language z.1` and
   `∃ t, verdict z.2 = some t ∧ (outputRelation (context z.2)).language t`. Rejection gives verdict
   `none`, and a failed run contributes no mass.
 * **The bound.** `M.outcome adv event ≤ ε` bounds the event's outer measure. The event need not
   be measurable. The book allows `ε(x)` to depend on the input. Lean uses a single `ε` for every
-  admissible false input.
+  false input.
 
 `AdversaryModel.soundness` states the bound for any adversary model. `Verifier.soundness` and
 `OracleVerifier.soundness` use the classical model. `soundnessUsing` and `soundnessWith` state
@@ -72,45 +68,43 @@ open PFunctor FreeM OracleComp Oracle
 open scoped ENNReal
 
 /-- Every adversary chooses a statement and produces an outcome. The probability that the
-statement is admissible and false and the verdict accepts a true output is at most `ε`. -/
+statement is false and the verdict accepts a true output is at most `ε`. -/
 def AdversaryModel.soundness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
     [MeasurableSpace StmtIn] [MeasurableSpace Outcome]
-    (M : AdversaryModel StmtIn Outcome) (inputRelation : PromiseRelation StmtIn) (outputRelation :
-      PromiseRelation.Family Context StmtOut)
+    (M : AdversaryModel StmtIn Outcome) (inputRelation : Relation StmtIn) (outputRelation :
+      Relation.Family Context StmtOut)
     (context : Outcome → Context) (verdict : (obs : Outcome) → Option (StmtOut (context obs)))
     (ε : ℝ≥0∞) : Prop :=
-  ∀ adv, M.outcome adv {z | inputRelation.admissible z.1 ∧ ¬ inputRelation.language z.1 ∧
+  ∀ adv, M.outcome adv {z | ¬ inputRelation.language z.1 ∧
     ∃ t, verdict z.2 = some t ∧ (outputRelation (context z.2)).language t} ≤ ε
 
-/-- Tagging a family gives the usual soundness bound for each admissible false statement. -/
+/-- Tagging a family gives the usual soundness bound for each false statement. -/
 theorem AdversaryModel.soundness_ofFamily_iff {StmtIn Outcome Context : Type} {StmtOut : Context →
     Type}
     [MeasurableSpace StmtIn] [MeasurableSingletonClass StmtIn] [MeasurableSpace Outcome]
     {Adv : StmtIn → Type*} {outcome : (stmt : StmtIn) → Adv stmt → MeasureTheory.Measure Outcome}
-    {h : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1} {inputRelation : PromiseRelation StmtIn}
-    {outputRelation : PromiseRelation.Family Context StmtOut} {context : Outcome → Context}
+    {h : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1} {inputRelation : Relation StmtIn}
+    {outputRelation : Relation.Family Context StmtOut} {context : Outcome → Context}
     {verdict : (obs : Outcome) → Option (StmtOut (context obs))} {ε : ℝ≥0∞} :
     (AdversaryModel.ofFamily Adv outcome h).soundness inputRelation outputRelation context verdict
       ε ↔
-      ∀ stmt, inputRelation.admissible stmt → ¬ inputRelation.language stmt → ∀ adv : Adv stmt,
+      ∀ stmt, ¬ inputRelation.language stmt → ∀ adv : Adv stmt,
         outcome stmt adv {obs | ∃ t, verdict obs = some t ∧
           (outputRelation (context obs)).language t} ≤ ε := by
   unfold AdversaryModel.soundness
   simp only [AdversaryModel.ofFamily, Sigma.forall, (measurableEmbedding_prodMk_left _).map_apply]
   constructor
-  · intro hs stmt ha hf adv
-    simpa [Set.preimage, ha, hf] using hs stmt adv
+  · intro hs stmt hf adv
+    simpa [Set.preimage, hf] using hs stmt adv
   · intro hs stmt adv
-    by_cases ha : inputRelation.admissible stmt
-    · by_cases hf : ¬ inputRelation.language stmt
-      · simpa [Set.preimage, ha, hf] using hs stmt ha hf adv
-      · simp [Set.preimage, hf]
-    · simp [Set.preimage, ha]
+    by_cases hf : ¬ inputRelation.language stmt
+    · simpa [Set.preimage, hf] using hs stmt hf adv
+    · simp [Set.preimage, hf]
 
 /-- Soundness of a plain verifier, with the run interpreted by `run` in any monad `m` that has a
 probability semantics.
 
-For every prover output type `Out`, every admissible false `stmt` and every prover `path`, the run
+For every prover output type `Out`, every false `stmt` and every prover `path`, the run
 `V.run stmt path` accepts with an output in the language with probability at most `ε`. A run that
 fails in `m` adds no mass to this event. -/
 def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
@@ -118,10 +112,10 @@ def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m
     {StmtOut : Path protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles protocol) α → m α)
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut) (ε : ℝ≥0∞) : Prop :=
   ∀ (ProverOut : Transcript plainRoles protocol → Type) stmt,
-    inputRelation.admissible stmt → ¬ inputRelation.language stmt →
+    ¬ inputRelation.language stmt →
     ∀ p : Prover plainRoles ambient protocol ProverOut,
       Pr{let obs ← run (V.run stmt p)}[
         ∃ t, obs.2.2 = some t ∧ (outputRelation (Transcript.path obs.1)).language t] ≤ ε
@@ -132,7 +126,7 @@ abbrev Verifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics
     {StmtOut : Path protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (handler : QueryImpl (ambient + challengeSpec plainRoles protocol) m)
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut) (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing (simulateQ handler) inputRelation outputRelation ε
 
@@ -161,7 +155,7 @@ def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemant
   V.validAcceptanceUsing impl (fun x => x) langOut stmt tr
 
 /-- `Verifier.soundnessUsing` for an oracle verifier. Two things change. The input is a pair
-`(x, d)` of a statement and the data of the input oracles, so `inputRelation` is a promise relation
+`(x, d)` of a statement and the data of the input oracles, so `inputRelation` is a relation
 on `StmtIn × inputOracles.Data`. The output claim is the verifier's output statement together with
 the data of its output oracles, read from the verifier's output map. An indexed family of input
 oracles enters as `OracleBundle.ofIndexed A O`. -/
@@ -171,12 +165,12 @@ def OracleVerifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSeman
     {outputOracles : Path protocol → OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (run : {α : Type} → OracleComp (ambient + challengeSpec oracleRoles protocol) α → m α)
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (ε : ℝ≥0∞) : Prop :=
   ∀ (ProverOut : Transcript oracleRoles protocol → Type) stmt,
-    inputRelation.admissible stmt → ¬ inputRelation.language stmt →
+    ¬ inputRelation.language stmt →
     ∀ p : Prover oracleRoles ambient protocol ProverOut,
       Pr{let obs ← run (V.run stmt.1 stmt.2 p)}[
         ∃ t, obs.2.2 = some t ∧ (outputRelation (Transcript.path obs.1)).language t] ≤ ε
@@ -188,8 +182,8 @@ abbrev OracleVerifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSem
     {outputOracles : Path protocol → OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (handler : QueryImpl (ambient + challengeSpec oracleRoles protocol) m)
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing (simulateQ handler) inputRelation outputRelation ε
@@ -239,7 +233,7 @@ abbrev Verifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : Protocol} {StmtOut : Path protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut) (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : Transcript plainRoles protocol → Type,
   letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
@@ -247,18 +241,18 @@ abbrev Verifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
   (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputRelation outputRelation
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
-/-- Classical soundness bounds the outcome distribution separately for every admissible false
+/-- Classical soundness bounds the outcome distribution separately for every false
 input. -/
 theorem Verifier.soundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : Protocol} {StmtOut : Path protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut) (ε : ℝ≥0∞) :
     V.soundness oracle inputRelation outputRelation ε ↔
       ∀ (ProverOut : Transcript plainRoles protocol → Type),
         letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
-        ∀ stmt, inputRelation.admissible stmt → ¬ inputRelation.language stmt →
+        ∀ stmt, ¬ inputRelation.language stmt →
           ∀ p : Prover plainRoles (unifSpec + ambient) protocol ProverOut,
             𝒟[oracle.experiment (V.runWithCoins stmt p)]
               {obs | ∃ t, obs.2.2 = some t ∧ (outputRelation (Transcript.path obs.1)).language t} ≤
@@ -277,7 +271,7 @@ theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {StmtIn : Type} {ambie
     {protocol : Protocol} {StmtOut : Path protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut) (ε : ℝ≥0∞) :
     V.soundness oracle inputRelation outputRelation ε ↔
       (V.liftWorld (ambient := unifSpec + ambient) inferInstance).soundnessUsing
@@ -296,15 +290,15 @@ theorem Verifier.soundnessUsing_of_soundness {ι : Type} {StmtIn : Type} {ambien
     {protocol : Protocol} {StmtOut : Path protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut) (ε : ℝ≥0∞)
     (h : V.soundness oracle inputRelation outputRelation ε) :
     V.soundnessUsing (fun program => oracle.experiment (liftComp program _)) inputRelation
       outputRelation ε := by
-  intro ProverOut stmt hadm hfalse p
+  intro ProverOut stmt hfalse p
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   rw [prEvent_eq_evalDist_of_discrete]
-  have bound := (V.soundness_iff oracle inputRelation outputRelation ε).mp h ProverOut stmt hadm
+  have bound := (V.soundness_iff oracle inputRelation outputRelation ε).mp h ProverOut stmt
     hfalse
     (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))
   rwa [V.runWithCoins_liftProver] at bound
@@ -317,8 +311,8 @@ abbrev OracleVerifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpe
     {outputOracles : Path protocol → OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : Transcript oracleRoles protocol → Type,
@@ -328,7 +322,7 @@ abbrev OracleVerifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpe
   (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputRelation outputRelation
     (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε
 
-/-- Classical soundness bounds the outcome distribution separately for every admissible false
+/-- Classical soundness bounds the outcome distribution separately for every false
 input. -/
 theorem OracleVerifier.soundness_iff {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
@@ -336,14 +330,14 @@ theorem OracleVerifier.soundness_iff {ι : Type} {StmtIn : Type}
     {outputOracles : Path protocol → OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles)) (ε : ℝ≥0∞) :
     V.soundness oracle inputRelation outputRelation ε ↔
       ∀ (ProverOut : Transcript oracleRoles protocol → Type),
         letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output
           StmtOut outputOracles)) := ⊤
-        ∀ stmt, inputRelation.admissible stmt → ¬ inputRelation.language stmt →
+        ∀ stmt, ¬ inputRelation.language stmt →
           ∀ p : Prover oracleRoles (unifSpec + ambient) protocol ProverOut,
             𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 p)]
               {obs | ∃ t, obs.2.2 = some t ∧ (outputRelation (Transcript.path obs.1)).language t} ≤
@@ -365,8 +359,8 @@ theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {StmtIn : Type}
     {outputOracles : Path protocol → OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles)) (ε : ℝ≥0∞) :
     V.soundness oracle inputRelation outputRelation ε ↔
       (V.liftWorld (ambient := unifSpec + ambient) inferInstance).soundnessUsing
@@ -388,17 +382,17 @@ theorem OracleVerifier.soundnessUsing_of_soundness {ι : Type} {StmtIn : Type}
     {outputOracles : Path protocol → OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles)) (ε : ℝ≥0∞)
     (h : V.soundness oracle inputRelation outputRelation ε) :
     V.soundnessUsing (fun program => oracle.experiment (liftComp program _)) inputRelation
       outputRelation ε := by
-  intro ProverOut stmt hadm hfalse p
+  intro ProverOut stmt hfalse p
   let : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
     outputOracles)) := ⊤
   rw [prEvent_eq_evalDist_of_discrete]
-  have bound := (V.soundness_iff oracle inputRelation outputRelation ε).mp h ProverOut stmt hadm
+  have bound := (V.soundness_iff oracle inputRelation outputRelation ε).mp h ProverOut stmt
     hfalse
     (p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient))))
   rwa [V.runWithCoins_liftProver] at bound

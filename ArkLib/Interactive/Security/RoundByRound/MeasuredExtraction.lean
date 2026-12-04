@@ -75,9 +75,9 @@ namespace KnowledgeStateFunction
 
 variable {protocol : FreeM P Unit} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
     roles protocol → Type}
-  {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop}
-  (F : KnowledgeStateFunction roles protocol StmtIn W WitIn admissible relIn validOutput)
+  (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
 
 /-- The input of the step at an interaction node: a move and a witness of the state after it. -/
 def StageInput (stmt : StmtIn) {a : P.A} {next : P.B a → FreeM P Unit}
@@ -282,9 +282,9 @@ structure MeasuredKnowledgeStateFunction (Kind : Type) [Finite Kind] (roles : PF
     rolePoly)
     (protocol : FreeM P Unit) (StmtIn : Type) (W : StmtIn → Transcript roles protocol → Type)
       (WitIn : StmtIn → Type)
-    (admissible : StmtIn → Prop) (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
+    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop)
-    extends KnowledgeStateFunction roles protocol StmtIn W WitIn admissible relIn validOutput where
+    extends KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput where
   /-- A measured program and budget for each extraction stage. -/
   stages : toKnowledgeStateFunction.MeasuredStages (Kind → Nat)
 
@@ -297,9 +297,9 @@ open PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {protocol : OracleProtocol} {StmtIn : Type} {WitIn : StmtIn → Type}
   {W : StmtIn → Transcript oracleRoles protocol → Type}
-  {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles protocol) → W stmt tr → Prop}
-  {F : KnowledgeStateFunction oracleRoles protocol StmtIn W WitIn admissible relIn validOutput}
+  {F : KnowledgeStateFunction oracleRoles protocol StmtIn W WitIn relIn validOutput}
     {ω : Type}
 
 /-- The step bound at a node: `challengeBound` at a challenge, `messageBound` at a message or an

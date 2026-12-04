@@ -21,7 +21,7 @@ In the fresh-bit test both extractors are deterministic and make no queries. A v
 witness must equal the first verifier's fresh bit. The prover commits its witness before that
 draw, while the second extractor receives the bit as its statement. The component errors are
 at most one half and zero. The prescribed sequence fails even on a true input, where a constant
-extractor can succeed. With an admissible false input, every extractor fails and the composite
+extractor can succeed. With a false input, every extractor fails and the composite
 has knowledge error one.
 -/
 
@@ -42,7 +42,7 @@ private def V : NARG.Verifier spec Unit Unit (fun _ => Unit) where
     let _ ← liftM (spec.query (some true))
     return some ()
 
-private abbrev R : PromiseRelation Unit := .ofRel (fun (_ _ : Unit) => True)
+private abbrev R : Relation Unit := .ofRel (fun (_ _ : Unit) => True)
 
 private abbrev Ext (P : Type) :=
   Extractor.StraightLine spec (Protocol.narg P) R.Witness (fun _ => Unit)
@@ -143,18 +143,17 @@ private theorem component (e : Ext Unit)
     erw [hj]
     let valid := (decoder Unit ()).judgement.valid
     let event (z : (stmt : Unit) × RunOutcome Unit × Option (R.Witness stmt)) :=
-      R.admissible z.1 ∧ valid z.2.1 ∧ ∀ wit ∈ z.2.2, ¬ R.rel z.1 wit
+      valid z.2.1 ∧ ∀ wit ∈ z.2.2, ¬ R.rel z.1 wit
     have hm : MeasurableSet {z | event z} := by
       apply MeasurableSpace.measurableSet_iInf.mpr
       intro stmt
       change MeasurableSet {z : RunOutcome Unit × Option (R.Witness stmt) |
-        True ∧ valid z.1 ∧ ∀ wit ∈ z.2, ¬ R.rel stmt wit}
-      simp only [true_and]
+        valid z.1 ∧ ∀ wit ∈ z.2, ¬ R.rel stmt wit}
       exact (measurable_fst (MeasurableSet.of_discrete (s := {o | valid o}))).inter
         (measurable_snd (MeasurableSet.of_discrete (s := {w | ∀ t ∈ w, ¬ R.rel stmt t})))
     change 𝒟[result (some ()) <$> world.experiment a.nargProgram] {z | event z} ≤ 0
     rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm), prEvent_map]
-    exact (prEvent_eq_zero_of_forall_not _ _ fun x hx => hx.2.2 () rfl trivial).le
+    exact (prEvent_eq_zero_of_forall_not _ _ fun x hx => hx.2 () rfl trivial).le
 
 example (Q : ℕ) : NARG.Verifier.proofKnowledgeSoundnessWith V world counts R Q readBit 0 :=
   component readBit (fun _ _ _ => rfl) Q
@@ -185,7 +184,7 @@ private theorem sharedRegister_sequence_fails :
     _ ≤ 0 := hb
   · exact one_ne_zero (le_antisymm impossible zero_le)
   · exact Set.singleton_subset_iff.mpr
-      ⟨trivial, ⟨(), rfl, (), rfl, trivial⟩, fun w hw => by cases hw⟩
+      ⟨⟨(), rfl, (), rfl, trivial⟩, fun w hw => by cases hw⟩
 
 namespace FreshBit
 
@@ -194,11 +193,11 @@ private def bits : StatefulOracle unifSpec bitSpec where
   State := Unit
   init := pure ()
   impl := ⟨fun _ st => (fun b : Bool => (b, st)) <$> ($ᵗ Bool)⟩
-private abbrev falseInput : PromiseRelation Unit := .ofRel (fun (_ _ : Unit) => False)
+private abbrev falseInput : Relation Unit := .ofRel (fun (_ _ : Unit) => False)
 
 private abbrev countBit (_ : ℕ ⊕ Unit) : Prop := True
 
-private abbrev middle : PromiseRelation Bool := .ofRel (fun b w : Bool => b = w)
+private abbrev middle : Relation Bool := .ofRel (fun b w : Bool => b = w)
 
 private def first : NARG.Verifier bitSpec Unit Unit (fun _ => Bool) where
   decide _ _ _ := liftM (bitSpec.query ())
@@ -313,11 +312,11 @@ private theorem first_knowledge (Q : ℕ) :
     let event (z : (s : Unit) ×
         Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool) ×
           Option (falseInput.Witness s)) : Prop := z.2.1.2.2 = some z.2.1.2.1
-    have hevent : {z | falseInput.admissible z.1 ∧ guessDecoder.judgement.valid z.2.1 ∧
+    have hevent : {z | guessDecoder.judgement.valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ falseInput.rel z.1 wit} = {z | event z} := by
       ext z
       simp [event, Extractor.OutputDecoder.judgement, OutputJudgement.valid,
-        OutputJudgement.ofOutcome, guessDecoder, falseInput, middle, PromiseRelation.ofRel]
+        OutputJudgement.ofOutcome, guessDecoder, falseInput, middle, Relation.ofRel]
     rw [hevent, ← prEvent_eq_evalDist _ event]
     · exact first_bound adv
     · apply measurableSet_setOfPred.mp
@@ -356,7 +355,7 @@ private theorem second_knowledge (Q : ℕ) :
     refine le_trans (measure_mono ?_) (b := 𝒟[bits.experiment
       (NARG.extractionProgram second reader returnBit adv)] {z | event z}) ?_
     · intro z hz
-      exact hz.2.2
+      exact hz.2
     · have h : Pr{let z ← bits.experiment (NARG.extractionProgram second reader returnBit adv)}[
           event z] = 0 := by
         apply prEvent_eq_zero_of_forall_mem_support
@@ -419,7 +418,7 @@ private theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
     _ ≤ _ := measure_mono (fun z hz => by
       have heq : ExtractionInterface.observation z = accepted := hz
       have hv : z.2.1.2.2 = some () := congrArg (fun o => o.2.2.2) heq
-      exact ⟨trivial, ⟨(), hv, (), rfl, trivial⟩, fun _ _ => id⟩)
+      exact ⟨⟨(), hv, (), rfl, trivial⟩, fun _ _ => id⟩)
     _ ≤ ε := hb
 
 example (Q : ℕ) :

@@ -70,7 +70,7 @@ witnesses at every transcript, given step maps and identity root and leaf maps. 
 holds. -/
 def natState (protocol : Protocol) (step : ∀ {a next}, Cursor.Spine protocol (.liftBind a next)
     → Nat → Nat) :
-    KnowledgeStateFunction plainRoles protocol Unit (fun _ _ => Nat) (fun _ => Nat) (fun _ => True)
+    KnowledgeStateFunction plainRoles protocol Unit (fun _ _ => Nat) (fun _ => Nat)
       (fun _ _
       => True)
       (fun _ _ _ => True) where
@@ -79,7 +79,7 @@ def natState (protocol : Protocol) (step : ∀ {a next}, Cursor.Spine protocol (
   extractRoot _ w := w
   extractStep _ {_ _} pathPrefix _ _ w := step pathPrefix w
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ _ _ := trivial
+  emptyTranscript _ _ _ := trivial
   proverMove _ _ _ _ _ _ _ := trivial
   fullTranscript _ _ _ _ _ := trivial
 
@@ -255,11 +255,11 @@ example (tr : Transcript plainRoles deep) :
 /-- On the empty protocol, stages with zero root and leaf bounds cost nothing. -/
 example {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript plainRoles
     (.pure ⟨⟩ : Protocol) → Type}
-    {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+    {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript plainRoles (.pure ⟨⟩ : Protocol))
       → W stmt tr →
       Prop}
-    (F : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) StmtIn W WitIn admissible relIn
+    (F : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) StmtIn W WitIn relIn
       validOutput)
     (stages : F.MeasuredStages Nat) {stepBound : Nat} (h : stages.BudgetAtMost 0 stepBound 0)
     (stmt : StmtIn) (tr : Transcript plainRoles (.pure ⟨⟩ : Protocol)) :
@@ -286,13 +286,13 @@ example :
 
 /-- On the empty protocol, the leaf map doubles and the root map increments. -/
 def endpointState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Unit
-    (fun _ _ => Nat) (fun _ => Nat) (fun _ => True) (fun _ _ => True) (fun _ _ _ => True) where
+    (fun _ _ => Nat) (fun _ => Nat) (fun _ _ => True) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Nat
   toFun _ {_} _ _ _ := True
   extractRoot _ w := w + 1
   extractStep _ {_ _} pathPrefix := nomatch pathPrefix
   extractLeaf _ _ _ w := w + w
-  emptyTranscript _ _ _ _ := trivial
+  emptyTranscript _ _ _ := trivial
   proverMove pathPrefix := nomatch pathPrefix
   fullTranscript _ _ _ _ _ := trivial
 

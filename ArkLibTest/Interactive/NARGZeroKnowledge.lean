@@ -18,7 +18,7 @@ private abbrev worldSpec : OracleSpec Bool := fun _ => Bool
 
 private abbrev world : ProgrammableOracle worldSpec := .cached worldSpec
 
-private abbrev input : PromiseRelation Bool := .ofRel (fun (_ _ : Bool) => True)
+private abbrev input : Relation Bool := .ofRel (fun (_ _ : Bool) => True)
 
 private abbrev counts (q : ℕ ⊕ Bool) : Prop := q.isRight
 

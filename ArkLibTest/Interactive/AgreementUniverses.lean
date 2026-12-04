@@ -29,8 +29,8 @@ example (h : Agrees V V') (stmt : StmtIn) (data : ∀ i, A i)
     V.run stmt data p = V'.run stmt data p := h.run_eq stmt data p
 
 example {σ : Type} (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
-    (inputRelation : PromiseRelation (StmtIn × (∀ i, A i)))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × (∀ i, A i)))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ENNReal) :
@@ -41,13 +41,13 @@ example {σ : Type} (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbC
 example {σ : Type} {WitIn : (StmtIn × (∀ i, A i)) → Type}
     {W : (StmtIn × (∀ i, A i)) → Transcript oracleRoles protocol → Type}
     (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
-    (adm : StmtIn × (∀ i, A i) → Prop) (relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt → Prop)
+    (relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundness impl adm relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundness impl adm relIn relOut draw ε :=
-  h.rbrKnowledgeSoundness_iff impl adm relIn relOut draw ε
+    V.rbrKnowledgeSoundness impl relIn relOut draw ε ↔
+      V'.rbrKnowledgeSoundness impl relIn relOut draw ε :=
+  h.rbrKnowledgeSoundness_iff impl relIn relOut draw ε
 
 -- These applications specialize the Cast APIs before any tree equality is supplied.
 #check OracleVerifier.soundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut) (ambient := ambient)

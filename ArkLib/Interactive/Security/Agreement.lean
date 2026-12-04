@@ -188,8 +188,8 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut : Tran
     [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     [mWit : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
@@ -210,8 +210,8 @@ theorem Agrees.soundness_iff (h : Agrees V V') {ProverOut : Transcript oracleRol
     [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (verdict : (obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles)) →
@@ -229,8 +229,8 @@ theorem Agrees.completeness_iff (h : Agrees V V') {ProverOut : Transcript oracle
     [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (J : OutputJudgement (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles)) outputRelation)
@@ -257,8 +257,8 @@ theorem Agrees.validAcceptance_eq (h : Agrees V V')
 
 /-- Agreeing verifiers are round-by-round sound together. -/
 theorem Agrees.rbrSoundness_iff (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
@@ -279,13 +279,12 @@ theorem Agrees.rbrKnowledgeSoundness_iff (h : Agrees V V')
     {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → Transcript oracleRoles protocol → Type}
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (admissible : StmtIn × inputOracles.Data → Prop)
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Transcript oracleRoles protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundness impl admissible relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundness impl admissible relIn relOut draw ε := by
+    V.rbrKnowledgeSoundness impl relIn relOut draw ε ↔
+      V'.rbrKnowledgeSoundness impl relIn relOut draw ε := by
   have eq : (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit)) =
       (fun stmt tr wit => V'.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit)) :=
     funext fun stmt => funext fun tr => funext fun _ =>
@@ -446,8 +445,8 @@ theorem soundness_cast (e : protocol' = protocol)
     (V : OracleVerifier ambient protocol' StmtIn (fun path => StmtOut (e ▸ path)) inputOracles
       (fun path => outputOracles (e ▸ path)))
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol'))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (ε : ℝ≥0∞) :
     (∀ ProverOut : Transcript oracleRoles protocol → Type,
@@ -462,7 +461,7 @@ theorem soundness_cast (e : protocol' = protocol)
         (fun path => OracleVerifier.Output StmtOut outputOracles (e ▸ path))) := ⊤
       (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputRelation
         (_root_.cast (by subst e; rfl) outputRelation :
-        PromiseRelation.Family (Path protocol') (fun path => OracleVerifier.Output StmtOut
+        Relation.Family (Path protocol') (fun path => OracleVerifier.Output StmtOut
           outputOracles (e ▸ path)))
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) := by
   subst e; exact Iff.rfl
@@ -473,14 +472,14 @@ theorem rbrSoundness_cast (e : protocol' = protocol)
     (V : OracleVerifier ambient protocol' StmtIn (fun path => StmtOut (e ▸ path)) inputOracles
       (fun path => outputOracles (e ▸ path)))
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol') ProbComp)
     (ε : ChallengeNode oracleRoles protocol' → ℝ≥0∞) :
     (V.cast e).rbrSoundness impl inputRelation outputRelation (e ▸ draw) (e ▸ ε) ↔
       V.rbrSoundness impl inputRelation (_root_.cast (by subst e; rfl) outputRelation :
-        PromiseRelation.Family (Path protocol') (fun path => OracleVerifier.Output StmtOut
+        Relation.Family (Path protocol') (fun path => OracleVerifier.Output StmtOut
           outputOracles (e ▸ path)))
       draw ε := by
   subst e; exact Iff.rfl
@@ -494,15 +493,14 @@ theorem rbrKnowledgeSoundness_cast (e : protocol' = protocol)
     {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → Transcript oracleRoles protocol → Type}
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (admissible : StmtIn × inputOracles.Data → Prop)
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Transcript oracleRoles protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol') (ε : PrefixError oracleRoles protocol') :
     (V.cast e).rbrKnowledgeSoundness
-        impl admissible relIn relOut (e ▸ draw) (e ▸ ε) ↔
+        impl relIn relOut (e ▸ draw) (e ▸ ε) ↔
       V.rbrKnowledgeSoundness
-        impl admissible relIn (W := fun stmt tr => W stmt (e ▸ tr))
+        impl relIn (W := fun stmt tr => W stmt (e ▸ tr))
         (fun stmt tr out wit =>
           relOut stmt (e ▸ tr) (_root_.cast (by subst e; rfl) out) wit) draw ε := by
   subst e; rfl

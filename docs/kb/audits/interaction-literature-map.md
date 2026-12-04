@@ -86,7 +86,7 @@ both on `main`.
 
 | Clause | Literature-shaped contract | Legacy layer | Interaction layer |
 |---|---|---|---|
-| Initial state | Witness membership in the input relation, possibly relaxed | `toFun_empty`: a true initial state yields a related witness through `extractIn`. This is relation-based, unlike CY's scalar all-input zero law. At `ace55c3e29` it was an iff | `root`: at an admissible statement, a true root state yields a witness in `relIn` through `extractRoot` |
+| Initial state | Witness membership in the input relation, possibly relaxed | `toFun_empty`: a true initial state yields a related witness through `extractIn`. This is relation-based, unlike CY's scalar all-input zero law. At `ace55c3e29` it was an iff | `root`: a true root state yields a witness in `relIn` through `extractRoot` |
 | Prover move | Preserve falsity for the same witness | `extractMid` may change the witness even across a prover move | `extractStep` may change the witness across any move; `send` is the prover-move law |
 | Witness carrier | Witness-bearing state with source-specific typing | A round-indexed `WitMid` and a final `extractOut` | `Witness` depends on the statement, the cursor and the full prefix, oracle messages included; `extractLeaf` starts from the output witness |
 | Terminal state | Iff membership in the output relation | `toFun_full`: positive-probability related verifier output implies the final knowledge state | `leaf`: a valid output implies the leaf state; one direction only |

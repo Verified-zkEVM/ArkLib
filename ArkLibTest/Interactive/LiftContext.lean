@@ -25,18 +25,18 @@ open Interaction
 abbrev zero : Protocol := .pure ⟨⟩
 
 /-- Even numbers, with the trivial witness. -/
-@[instance_reducible] def evenInput : PromiseRelation ℕ where
+@[instance_reducible] def evenInput : Relation ℕ where
   Witness _ := Unit
   rel n _ := n % 2 = 0
 
 /-- Tagged numbers whose number is even, with the trivial witness. -/
-@[instance_reducible] def taggedInput : PromiseRelation (ℕ × Bool) where
+@[instance_reducible] def taggedInput : Relation (ℕ × Bool) where
   Witness _ := Unit
   rel x _ := x.1 % 2 = 0
 
-abbrev evenOutput : PromiseRelation.Family (Path zero) (fun _ => ℕ) := evenInput.const (Path zero)
+abbrev evenOutput : Relation.Family (Path zero) (fun _ => ℕ) := evenInput.const (Path zero)
 
-abbrev taggedOutput : PromiseRelation.Family (Path zero) (fun _ => ℕ × Bool) :=
+abbrev taggedOutput : Relation.Family (Path zero) (fun _ => ℕ × Bool) :=
   taggedInput.const (Path zero)
 
 /-- Accept an even number and return it. -/
@@ -104,7 +104,7 @@ theorem evenReduction_completeness :
 theorem evenVerifier_soundness :
     evenVerifier.soundness zeroOracle evenInput evenOutput 0 := by
   rw [Verifier.soundness_iff_soundnessUsing]
-  intro ProverOut n _ hlang p
+  intro ProverOut n hlang p
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
   let verifier := evenVerifier.liftWorld (ambient := unifSpec + ([]ₒ : OracleSpec PEmpty))
@@ -119,8 +119,8 @@ theorem evenVerifier_soundness :
 
 theorem tagLens_isSound :
     tagLens.stmt.IsSound taggedInput evenInput taggedOutput evenOutput evenVerifier.Compatible where
-  proj_sound _ _ hlang := ⟨trivial, fun ⟨w, hw⟩ => hlang ⟨w, hw⟩⟩
-  lift_sound _ _ _ _ _ _ := fun ⟨w, hw⟩ => ⟨w, hw⟩
+  proj_sound _ hlang := fun ⟨w, hw⟩ => hlang ⟨w, hw⟩
+  lift_sound _ _ _ _ _ := fun ⟨w, hw⟩ => ⟨w, hw⟩
 
 theorem tagLens_isComplete :
     tagLens.IsComplete taggedInput evenInput (fun _ w => w) (fun _ w => w)

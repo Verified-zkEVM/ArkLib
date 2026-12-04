@@ -197,13 +197,13 @@ private theorem measurable_soundEvent {A B : Type} [MeasurableSpace A] [Discrete
 /-- Adaptive Fiat–Shamir soundness and adaptive state-restoration soundness hold at the same
 bounds on queries and error. Both games start with an empty statement-keyed challenge cache
 ([ChiesaYogev2024, v1.2, Lemma 14.2.1 and Theorem 14.3.1] and [CO25, Theorem 3.18]). -/
-theorem Verifier.fiatShamir_soundness_iff_sr (inputRelation : PromiseRelation StmtIn)
-    (outputRelation : PromiseRelation.Family (Path protocol) StmtOut) (ε : ℝ≥0∞) :
+theorem Verifier.fiatShamir_soundness_iff_sr (inputRelation : Relation StmtIn)
+    (outputRelation : Relation.Family (Path protocol) StmtOut) (ε : ℝ≥0∞) :
     NARG.Verifier.soundness V.fiatShamir (world.prod (.cached _)) counts inputRelation
       outputRelation Q ε ↔
       V.srSoundness world counts inputRelation outputRelation Q ε := by
   let bad (stmt : StmtIn) (path : Path protocol) (v : Option (StmtOut path)) :=
-    inputRelation.admissible stmt ∧ ¬ inputRelation.language stmt ∧ ∃ t, v = some t ∧
+    ¬ inputRelation.language stmt ∧ ∃ t, v = some t ∧
       (outputRelation path).language t
   have measurableEvent {A : Type} [MeasurableSpace A] [DiscreteMeasurableSpace A]
       (path : A → Path protocol) (v : (a : A) → Option (StmtOut (path a))) :
@@ -211,7 +211,7 @@ theorem Verifier.fiatShamir_soundness_iff_sr (inputRelation : PromiseRelation St
       MeasurableSet {z : StmtIn × A | bad z.1 (path z.2) (v z.2)} := by
     let : MeasurableSpace StmtIn := ⊤
     simpa only [bad, and_assoc] using measurable_soundEvent
-      (fun x => inputRelation.admissible x ∧ ¬ inputRelation.language x)
+      (fun x => ¬ inputRelation.language x)
       (fun a => ∃ t, v a = some t ∧ (outputRelation (path a)).language t)
   constructor
   · intro hs Payload adv
@@ -255,8 +255,8 @@ theorem Verifier.fiatShamir_soundness_iff_sr (inputRelation : PromiseRelation St
 /-- Round-by-round soundness gives Fiat–Shamir error `(Q + k) * e` at budget `Q` when all keyed
 challenge queries count, each round has error at most `e`, and every path has at most `k`
 challenges ([ChiesaYogev2024, v1.2, Theorem 31.2.1]). -/
-theorem Verifier.fiatShamir_soundness_of_rbrSoundness {inputRelation : PromiseRelation StmtIn}
-    {outputRelation : PromiseRelation.Family (Path protocol) StmtOut} {ε : ChallengeNode plainRoles
+theorem Verifier.fiatShamir_soundness_of_rbrSoundness {inputRelation : Relation StmtIn}
+    {outputRelation : Relation.Family (Path protocol) StmtOut} {ε : ChallengeNode plainRoles
       protocol → ℝ≥0∞}
     {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrSoundness world.impl inputRelation outputRelation (challengeQueryImpl plainRoles

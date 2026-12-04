@@ -38,7 +38,7 @@ A valid output therefore yields a valid input witness unless some challenge was 
   * `extractStep` is the extractor `E`, from a witness after one move to a witness before it.
     `extractLeaf` maps an output witness to a leaf witness, and `extractRoot` maps a root witness
     to an input witness.
-  * `emptyTranscript` is the "only if" half of condition 1, for admissible inputs: a true root state
+  * `emptyTranscript` is the "only if" half of condition 1. A true root state
     extracts a valid input witness.
   * `proverMove` is condition 2, read forwards: a true state after a prover move is true before it,
     at the witness that `extractStep` gives.
@@ -46,7 +46,7 @@ A valid output therefore yields a valid input witness unless some challenge was 
     `w` makes the leaf state true at `extractLeaf w`. The output witness and the leaf witness may
     have different types. The state is applied to `extractLeaf w`, not to `w`.
 * **`rbrKnowledgeSoundness`** asks for one such function with the bound of Definition 4.2 at
-  every receiver cursor, for every admissible input. As in Definition 4.2, the existential over
+  every receiver cursor, for every input. As in Definition 4.2, the existential over
   the later witness is inside the event on the challenge.
 * **Draws.** The challenge at a cursor is drawn by `draw : PrefixDraw`, which may read the
   history before it, and the error `ε pathPrefix h history` may depend on the history too. The
@@ -80,11 +80,11 @@ needs every draw to be a fresh uniform sample. No definition here assumes that.
   `δ`. No theorem here relates either encoding to Definition 4.2.
 * **The error.** In Definition 4.2 the error `ε_i(x, δ)` may depend on the input. Here the error
   `ε pathPrefix h history` depends on the partial transcript but takes no statement
-  (`PrefixError`). One bound must therefore hold for every admissible statement.
+  (`PrefixError`). One bound must therefore hold for every statement.
 * **Prover moves.** The step map may change the witness across prover moves as well as across
   challenges. In condition 2 the witness stays the same.
 * **Candidate witnesses.** The maps are total. Whenever an output witness exists, extraction
-  must produce an input witness, even for an inadmissible input, a rejected transcript or an
+  must produce an input witness, even for a rejected transcript or an
   invalid output witness. The witness types therefore hold candidate witnesses and may need a
   dummy value. For example, a protocol with no moves, `WitIn _ := Empty` and `W _ _ := Unit` has
   no knowledge state function at all, since `extractRoot (extractLeaf ())` would be an element
@@ -123,10 +123,9 @@ transcript, with maps that carry witnesses backwards from the leaf to the root.
 
 Each witness type may depend on the input statement and on the history so far, oracle messages
 included. The output witness type `W stmt tr` may depend on the complete transcript. The
-empty-transcript condition applies only to admissible inputs. -/
+empty-transcript condition applies to every input. -/
 structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
-    (W : StmtIn → Transcript roles protocol → Type) (WitIn : StmtIn → Type) (admissible : StmtIn →
-      Prop)
+    (W : StmtIn → Transcript roles protocol → Type) (WitIn : StmtIn → Type)
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop) where
   /-- The intermediate witnesses at a partial transcript. -/
@@ -148,7 +147,7 @@ structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     (history : PartialTranscriptAt roles pathPrefix),
     W stmt (PartialTranscriptAt.complete roles pathPrefix history) → Witness stmt pathPrefix history
   /-- Empty-transcript condition. A true state extracts a valid input witness. -/
-  emptyTranscript : ∀ stmt, admissible stmt → ∀ wit,
+  emptyTranscript : ∀ stmt wit,
     toFun stmt (.root protocol) ⟨⟩ wit → relIn stmt (extractRoot stmt wit)
   /-- A true state after a prover move is true before it at the extracted witness. -/
   proverMove : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next)) history stmt,
@@ -162,19 +161,18 @@ structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
       toFun stmt pathPrefix history (extractLeaf stmt pathPrefix history wit)
 
 /-- Round-by-round knowledge soundness for any role assignment `l`. Some knowledge state function
-`F` satisfies: for every admissible input, every receiver cursor `pathPrefix` and every history at
+`F` satisfies: for every input, every receiver cursor `pathPrefix` and every history at
 it, the challenge `x` is bad with probability at most `ε pathPrefix h history`. A challenge is bad
 if some witness `wit` makes `F` true after `x` while `F` is false before `x` at
 `F.extractStep … wit`. -/
 def rbrKnowledgeSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} {WitIn : StmtIn → Type} (protocol : FreeM P Unit)
-    {W : StmtIn → Transcript roles protocol → Type} (admissible : StmtIn → Prop)
+    {W : StmtIn → Transcript roles protocol → Type}
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop)
     (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError roles protocol) : Prop :=
-  ∃ F : KnowledgeStateFunction roles protocol StmtIn W WitIn admissible relIn validOutput,
-    ∀ stmt, admissible stmt →
-    ∀ (a : P.A) (next : P.B a → FreeM P Unit)
+  ∃ F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput,
+    ∀ stmt, ∀ (a : P.A) (next : P.B a → FreeM P Unit)
       (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
       (history : PartialTranscriptAt roles pathPrefix),
       letI : MeasurableSpace (Move roles a) := ⊤
@@ -187,12 +185,12 @@ def rbrKnowledgeSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePo
 not on the history. -/
 abbrev rbrKnowledgeSoundnessOfNodes {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} {WitIn : StmtIn → Type} (protocol : FreeM P Unit)
-    {W : StmtIn → Transcript roles protocol → Type} (admissible : StmtIn → Prop)
+    {W : StmtIn → Transcript roles protocol → Type}
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec roles protocol) ProbComp) (ε : ChallengeNode roles protocol →
       ℝ≥0∞) : Prop :=
-  rbrKnowledgeSoundness roles protocol admissible relIn validOutput
+  rbrKnowledgeSoundness roles protocol relIn validOutput
     (PrefixDraw.ofNodes roles draw) (PrefixError.ofNodes roles ε)
 
 /-- Round-by-round knowledge soundness of a plain verifier: `Interactive.rbrKnowledgeSoundness`
@@ -206,12 +204,12 @@ abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} {StmtIn : Type} {WitIn : St
     {W : StmtIn → Transcript plainRoles protocol → Type} (V : Verifier ambient protocol StmtIn
       StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (admissible : StmtIn → Prop) (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
+    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → StmtOut tr.path → W
     stmt tr → Prop)
     (draw : PrefixDraw plainRoles ProbComp protocol)
     (ε : PrefixError plainRoles protocol) : Prop :=
-  Interactive.rbrKnowledgeSoundness plainRoles protocol admissible relIn
+  Interactive.rbrKnowledgeSoundness plainRoles protocol relIn
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit)) draw ε
 
 /-- `Verifier.rbrKnowledgeSoundness` with a draw and an error that depend only on the
@@ -221,12 +219,12 @@ abbrev Verifier.rbrKnowledgeSoundnessOfNodes {ι σ : Type} {StmtIn : Type} {Wit
     {W : StmtIn → Transcript plainRoles protocol → Type} (V : Verifier ambient protocol StmtIn
       StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (admissible : StmtIn → Prop) (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
+    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → StmtOut tr.path → W
     stmt tr → Prop)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
-  Verifier.rbrKnowledgeSoundness V impl admissible relIn relOut
+  Verifier.rbrKnowledgeSoundness V impl relIn relOut
     (PrefixDraw.ofNodes plainRoles draw) (PrefixError.ofNodes plainRoles ε)
 
 namespace OracleVerifier
@@ -242,13 +240,13 @@ abbrev rbrKnowledgeSoundness {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → Transcript oracleRoles protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (admissible : StmtIn × inputOracles.Data → Prop) (relIn : (stmt : StmtIn × inputOracles.Data)
+    (relIn : (stmt : StmtIn × inputOracles.Data)
       → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Transcript oracleRoles protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol)
     (ε : PrefixError oracleRoles protocol) : Prop :=
-  Interactive.rbrKnowledgeSoundness oracleRoles protocol admissible relIn
+  Interactive.rbrKnowledgeSoundness oracleRoles protocol relIn
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit))
     (PrefixDraw.ofView draw) ε
 
@@ -259,13 +257,13 @@ abbrev rbrKnowledgeSoundnessOfNodes {WitIn : (StmtIn × inputOracles.Data) → T
     {W : (StmtIn × inputOracles.Data) → Transcript oracleRoles protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (admissible : StmtIn × inputOracles.Data → Prop) (relIn : (stmt : StmtIn × inputOracles.Data)
+    (relIn : (stmt : StmtIn × inputOracles.Data)
       → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Transcript oracleRoles protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
-  Interactive.rbrKnowledgeSoundness oracleRoles protocol admissible relIn
+  Interactive.rbrKnowledgeSoundness oracleRoles protocol relIn
     (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit))
     (PrefixDraw.ofNodes oracleRoles draw) (PrefixError.ofNodes oracleRoles ε)
 
@@ -275,14 +273,14 @@ theorem rbrKnowledgeSoundnessOfNodes_iff {WitIn : (StmtIn × inputOracles.Data) 
     {W : (StmtIn × inputOracles.Data) → Transcript oracleRoles protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (admissible : StmtIn × inputOracles.Data → Prop) (relIn : (stmt : StmtIn × inputOracles.Data)
+    (relIn : (stmt : StmtIn × inputOracles.Data)
       → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Transcript oracleRoles protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    rbrKnowledgeSoundnessOfNodes V impl admissible relIn relOut draw ε ↔
-      rbrKnowledgeSoundness V impl admissible relIn relOut
+    rbrKnowledgeSoundnessOfNodes V impl relIn relOut draw ε ↔
+      rbrKnowledgeSoundness V impl relIn relOut
         (PrefixDraw.ofNodesView draw) (PrefixError.ofNodes oracleRoles ε) := by
   rw [rbrKnowledgeSoundness, PrefixDraw.ofView_ofNodesView]
 

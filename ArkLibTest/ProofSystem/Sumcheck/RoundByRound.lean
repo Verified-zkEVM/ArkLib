@@ -61,7 +61,7 @@ theorem false_claim_bound {Out : Transcript oracleRoles (protocol F deg n) → T
   let : MeasurableSpace (Spec.StatementRound F n 0 × ∀ i, Spec.OracleStatement F n deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy F deg n D amb ⟨_, init, impl⟩ Out
   rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
-  have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse)
+  have h := hs (stmt, oStmt) (by simpa only [legacyLang_language] using hfalse)
     (liftFixtureProver P)
   simp only [liftFixtureProver, Interactive.OracleVerifier.runWithCoins_liftProver] at h
   erw [soundnessEvent_eq] at h

@@ -391,25 +391,25 @@ theorem liftContext_soundness
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {inputO : PromiseRelation (OuterIn × inputsO.Data)}
-    {inputI : PromiseRelation (InnerIn × inputsI.Data)}
-    {outputO : PromiseRelation.Family (Path protocol) (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : PromiseRelation.Family (Path protocol) (OracleVerifier.Output InnerOut outputsI)}
+    {inputO : Relation (OuterIn × inputsO.Data)}
+    {inputI : Relation (InnerIn × inputsI.Data)}
+    {outputO : Relation.Family (Path protocol) (OracleVerifier.Output OuterOut outputsO)}
+    {outputI : Relation.Family (Path protocol) (OracleVerifier.Output InnerOut outputsI)}
       {ε : ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound inputO inputI outputO outputI V.Compatible)
     (h : V.soundness oracle inputI outputI ε) :
     (V.liftContext lens).soundness oracle inputO outputO ε := by
   rw [soundness_iff_soundnessUsing] at h ⊢
-  intro ProverOut stmt hadm hlang p
-  obtain ⟨hadmI, hlangI⟩ := hlens.proj_sound stmt hadm hlang
-  refine le_trans ?_ (h ProverOut (lens.toStatementLens.proj stmt) hadmI hlangI p)
+  intro ProverOut stmt hlang p
+  have hlangI := hlens.proj_sound stmt hlang
+  refine le_trans ?_ (h ProverOut (lens.toStatementLens.proj stmt) hlangI p)
   rw [liftContext_liftWorld_run]
   dsimp only
   rw [OracleComp.reassocRight, simulateQ_map, StatefulOracle.experiment_map]
   refine prEvent_map_le_of_support _ _ _ _ fun obs hobs => ?_
   rintro ⟨t, ht, hout⟩
   obtain ⟨t', ht', rfl⟩ := Option.map_eq_some_iff.mp ht
-  refine ⟨t', ht', hlens.lift_sound stmt _ t' hadm hlang ?_ hout⟩
+  refine ⟨t', ht', hlens.lift_sound stmt _ t' hlang ?_ hout⟩
   let V' := V.liftWorld (ambient := unifSpec + ambient)
   let inner := V'.run (lens.stmt.proj stmt.1) ((lens.projOracle stmt.1).f stmt.2) p
   have hstage := StatefulOracle.support_experiment_subset oracle
@@ -463,10 +463,10 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     (prover : (stmt : InnerIn × inputsI.Data) → InnerWit stmt →
       Prover oracleRoles (unifSpec + ambient) protocol InnerO)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {inputO : PromiseRelation (OuterIn × inputsO.Data)}
-    {inputI : PromiseRelation (InnerIn × inputsI.Data)}
-    {outputO : PromiseRelation.Family (Path protocol) (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : PromiseRelation.Family (Path protocol) (OracleVerifier.Output InnerOut outputsI)}
+    {inputO : Relation (OuterIn × inputsO.Data)}
+    {inputI : Relation (InnerIn × inputsI.Data)}
+    {outputO : Relation.Family (Path protocol) (OracleVerifier.Output OuterOut outputsO)}
+    {outputI : Relation.Family (Path protocol) (OracleVerifier.Output InnerOut outputsI)}
     {readStatementO : ∀ tr, OuterO tr → Option (OracleVerifier.Output OuterOut outputsO tr.path)}
     {readStatementI : ∀ tr, InnerO tr → Option (OracleVerifier.Output InnerOut outputsI tr.path)}
     {readWitnessO :
@@ -526,21 +526,21 @@ theorem liftContext_rbrSoundness
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    {inputO : PromiseRelation (OuterIn × inputsO.Data)}
-    {inputI : PromiseRelation (InnerIn × inputsI.Data)}
-    {outputO : PromiseRelation.Family (Path protocol) (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : PromiseRelation.Family (Path protocol) (OracleVerifier.Output InnerOut outputsI)}
+    {inputO : Relation (OuterIn × inputsO.Data)}
+    {inputI : Relation (InnerIn × inputsI.Data)}
+    {outputO : Relation.Family (Path protocol) (OracleVerifier.Output OuterOut outputsO)}
+    {outputI : Relation.Family (Path protocol) (OracleVerifier.Output InnerOut outputsI)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound inputO inputI outputO outputI V.Compatible)
     (h : V.rbrSoundness impl inputI outputI draw ε) :
     (V.liftContext lens).rbrSoundness impl inputO outputO draw ε := by
   refine rbrSoundness_liftContext lens.toStatementLens.proj hlens.proj_sound
-    (fun x tr hadm hlang hacc => ?_) h
+    (fun x tr hlang hacc => ?_) h
   rw [validAcceptance_liftContext, validAcceptance_iff_support] at hacc
   rw [validAcceptance_iff_support]
   obtain ⟨state, t, final, hmem, hout⟩ := hacc
-  exact ⟨state, t, final, hmem, hlens.lift_sound x _ _ hadm hlang
+  exact ⟨state, t, final, hmem, hlens.lift_sound x _ _ hlang
     (V.compatible_of_mem_support_simulateQ impl _ tr hmem) hout⟩
 
 /-- If `V` is round-by-round knowledge sound with error `ε` and the extractor lens on statements
@@ -557,7 +557,6 @@ theorem liftContext_rbrKnowledgeSoundness
       OuterWitIn x)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    {admissibleO : OuterIn × inputsO.Data → Prop} {admissibleI : InnerIn × inputsI.Data → Prop}
     {relInO : (stmt : OuterIn × inputsO.Data) → OuterWitIn stmt → Prop}
     {relInI : (stmt : InnerIn × inputsI.Data) → InnerWitIn stmt → Prop}
     {relOutO : (stmt : OuterIn × inputsO.Data) → (tr : Transcript oracleRoles protocol) →
@@ -565,12 +564,12 @@ theorem liftContext_rbrKnowledgeSoundness
     {relOutI : (stmt : InnerIn × inputsI.Data) → (tr : Transcript oracleRoles protocol) →
       OracleVerifier.Output InnerOut outputsI tr.path → InnerWitOut stmt tr → Prop}
     {draw : PrefixDraw viewRoles ProbComp protocol} {ε : PrefixError oracleRoles protocol}
-    (hlens : (lens.toExtractorLens witOutProj witInLift).IsKnowledgeSound admissibleO admissibleI
+    (hlens : (lens.toExtractorLens witOutProj witInLift).IsKnowledgeSound
       relInO relInI relOutO relOutI V.Compatible)
-    (h : V.rbrKnowledgeSoundness impl admissibleI relInI relOutI draw ε) :
-    (V.liftContext lens).rbrKnowledgeSoundness impl admissibleO relInO relOutO draw ε := by
+    (h : V.rbrKnowledgeSoundness impl relInI relOutI draw ε) :
+    (V.liftContext lens).rbrKnowledgeSoundness impl relInO relOutO draw ε := by
   refine rbrKnowledgeSoundness_liftContext lens.toStatementLens.proj witOutProj witInLift
-    hlens.proj_admissible hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
+    hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
   rw [validAcceptance_liftContext, validAcceptance_iff_support] at hacc
   obtain ⟨state, t, final, hmem, hout⟩ := hacc
   refine (hlens.proj_knowledgeSound x tr _ wo
