@@ -37,9 +37,9 @@ A valid output therefore yields a valid input witness unless some challenge was 
     transcript, and `toFun` is `KState`.
   * `extractStep` is the extractor `E`, from a witness after one move to a witness before it.
     `extractLeaf` maps an output witness to a leaf witness, and `extractRoot` maps a root witness
-    to an input witness.
-  * `emptyTranscript` is the "only if" half of condition 1. A true root state
-    extracts a valid input witness.
+    to an input witness or fails.
+  * `emptyTranscript` is the "only if" half of condition 1. From a true root state, `extractRoot`
+    succeeds and returns a valid input witness.
   * `proverMove` is condition 2, read forwards: a true state after a prover move is true before it,
     at the witness that `extractStep` gives.
   * `fullTranscript` is the "if" half of condition 3, through `extractLeaf`: a valid output witness
@@ -83,12 +83,11 @@ needs every draw to be a fresh uniform sample. No definition here assumes that.
   (`PrefixError`). One bound must therefore hold for every statement.
 * **Prover moves.** The step map may change the witness across prover moves as well as across
   challenges. In condition 2 the witness stays the same.
-* **Candidate witnesses.** The maps are total. Whenever an output witness exists, extraction
-  must produce an input witness, even for a rejected transcript or an
-  invalid output witness. The witness types therefore hold candidate witnesses and may need a
-  dummy value. For example, a protocol with no moves, `WitIn _ := Empty` and `W _ _ := Unit` has
-  no knowledge state function at all, since `extractRoot (extractLeaf ())` would be an element
-  of `Empty`. Empty candidate types would need extraction maps that can fail.
+* **Candidate witnesses.** The step and leaf maps are total, so the intermediate witness types
+  hold candidate witnesses, valid or not. The root map returns `Option (WitIn stmt)` and may fail
+  on a false root state. For example, a protocol with no moves, `WitIn _ := Empty`,
+  `W _ _ := Unit` and a verifier that always rejects has the knowledge state function whose state
+  is always false and whose root map returns `none`.
 * **Extraction time.** The papers bound the extractor's time. The maps here are total functions
   with no time bound; `MeasuredExtraction.lean` attaches stage programs and budgets. [ACFY24]
   (Section 3.1) calls its own variant without a time bound round-by-round soundness.
@@ -135,8 +134,8 @@ structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
   toFun : ∀ (stmt : StmtIn) {t} (pathPrefix : Cursor.Spine protocol t)
     (history : PartialTranscriptAt roles pathPrefix),
     Witness stmt pathPrefix history → Prop
-  /-- An input witness from a root witness. -/
-  extractRoot : ∀ stmt, Witness stmt (.root protocol) ⟨⟩ → WitIn stmt
+  /-- An input witness from a root witness, or `none` if extraction fails. -/
+  extractRoot : ∀ stmt, Witness stmt (.root protocol) ⟨⟩ → Option (WitIn stmt)
   /-- A witness before a move from a witness after it. -/
   extractStep : ∀ (stmt : StmtIn) {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
     (history : PartialTranscriptAt roles pathPrefix) (x : Move roles a),
@@ -146,9 +145,10 @@ structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
   extractLeaf : ∀ (stmt : StmtIn) (pathPrefix : Cursor.Spine protocol (.pure ⟨⟩))
     (history : PartialTranscriptAt roles pathPrefix),
     W stmt (PartialTranscriptAt.complete roles pathPrefix history) → Witness stmt pathPrefix history
-  /-- Empty-transcript condition. A true state extracts a valid input witness. -/
-  emptyTranscript : ∀ stmt wit,
-    toFun stmt (.root protocol) ⟨⟩ wit → relIn stmt (extractRoot stmt wit)
+  /-- Empty-transcript condition. From a true root state, extraction succeeds with a valid
+  input witness. -/
+  emptyTranscript : ∀ stmt wit, toFun stmt (.root protocol) ⟨⟩ wit →
+    ∃ w, extractRoot stmt wit = some w ∧ relIn stmt w
   /-- A true state after a prover move is true before it at the extracted witness. -/
   proverMove : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next)) history stmt,
     owner roles a = .sender → ∀ x wit,

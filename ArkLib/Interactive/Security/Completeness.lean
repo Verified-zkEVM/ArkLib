@@ -73,13 +73,18 @@ The judgement `J` reads the verifier's verdict, the prover's output statement an
 output witness. The event `J.honest` requires acceptance, agreement between the two output
 statements, and membership in the output relation. The outcome space is discrete, so this event
 has a probability for every judgement. A model whose measurable space reveals only part of the
-outcome maps its distribution to that part first, which is then the discrete outcome space. -/
+outcome maps its distribution to that part first, which is then the discrete outcome space.
+
+Each honest outcome distribution has total mass at most one, as the output distribution of a
+computation does. The missing mass is the probability that the run fails, which counts against
+completeness. -/
 def completeness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     (inputRelation : Relation StmtIn) (outputRelation : Relation.Family Context
       StmtOut)
     (J : OutputJudgement Outcome outputRelation)
     (honestOutcome : ∀ stmt, inputRelation.Witness stmt → Measure Outcome)
+    [∀ stmt wit, IsSubprobabilityMeasure (honestOutcome stmt wit)]
     (ε : ℝ≥0∞) : Prop :=
   ∀ stmt wit, inputRelation.rel stmt wit → 1 - ε ≤ honestOutcome stmt wit {obs | J.honest obs}
 
@@ -90,6 +95,7 @@ theorem completeness_mono {StmtIn Outcome Context : Type} {StmtOut : Context →
       StmtOut}
     {J : OutputJudgement Outcome outputRelation}
     {honestOutcome : ∀ stmt, inputRelation.Witness stmt → Measure Outcome}
+    [∀ stmt wit, IsSubprobabilityMeasure (honestOutcome stmt wit)]
     {ε ε' : ℝ≥0∞} (h : completeness inputRelation outputRelation J honestOutcome ε) (hε : ε ≤ ε') :
     completeness inputRelation outputRelation J honestOutcome ε' :=
   fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
