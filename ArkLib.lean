@@ -818,6 +818,10 @@ public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.FiatShamir.Completeness
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Codec
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Compiler
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Runner
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticProtocol
 public import ArkLib.Interactive.FiatShamir.Extractor
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 public import ArkLib.Interactive.FiatShamir.RoundSpec

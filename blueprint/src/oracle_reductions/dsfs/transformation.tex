@@ -156,3 +156,24 @@ payload. Serialization preserves the same acceptance probability.
 For the protocol-facing DSFS compiler, the serialization law of \Cref{def:narg_serializer}
 preserves honest execution of the argument in \Cref{constr:dsfs_transformation}.
 \end{remark}
+
+\begin{definition}[Interaction-layer DSFS compiler {\cite[adapted from Construction~4.3]{CO25}}]
+\label{def:dsfs_interaction_compiler}
+\lean{Interactive.DuplexSponge.Codec, Interactive.DuplexSponge.StaticProtocol,
+  Interactive.DuplexSponge.completeFromStart,
+  Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamirForward,
+  Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir,
+  Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir}
+\leanok
+\uses{def:dsfs_codec, def:dsfs_oracle_distribution, constr:dsfs_transformation}
+The interaction-layer compiler applies \Cref{constr:dsfs_transformation} to a reduction over a
+static interaction protocol: a protocol whose move types are fixed in advance and which may start
+or end with either party. Its codec is indexed by message and challenge occurrences in the
+protocol tree rather than by round. The prover absorbs the salt, then absorbs each prover
+message and squeezes each challenge until its last message; the NARG string is the salt and the
+prover's path. The static shape is what lets the prover stop there: in a general protocol the
+moves after a message may depend on its value. The compiled prover drops the source prover's
+output. The verifier recomputes the challenges from the path with the hash and the forward
+permutation, and runs the source verifier on the reconstructed view. No completeness theorem is
+stated for this compiler yet.
+\end{definition}
