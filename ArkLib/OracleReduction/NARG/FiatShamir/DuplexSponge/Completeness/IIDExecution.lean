@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
+Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù, Quang Dao
 -/
 module
 
@@ -21,9 +21,10 @@ import ArkLib.Data.Equiv.VectorAppend
 /-!
 # Independent verifier messages in honest duplex-sponge execution
 
-Independent full-state squeeze replies yield uniform encoded challenges. Presampling those
-challenges gives the same honest state law, with the per-round decoder biases controlling
-its distance from the original interactive execution.
+Under `NondegenerateRounds`, independent full-state squeeze replies give
+`Xᵢ ∼ Unif(U^(ℓ_V(i)))` at verifier round `i` of encoded length `ℓ_V(i)`.
+Decoding gives `Vᵢ = decodeᵢ(Xᵢ)`. Presampling `(Vᵢ)ᵢ` gives the same honest final-state law
+as decoding on demand.
 
 ## Main definitions
 
@@ -45,8 +46,8 @@ its distance from the original interactive execution.
   uniform encoded tuple.
 * `DuplexSpongeFS.CompletenessError.decoded_finalState_distance_le` bounds the final-state distance
   for decoded uniform challenges versus uniform interactive challenges by the sum of decoder biases.
-The IID comparison draws from classically supplied uniform samplers for finite alphabets and
-encoded verifier messages; it is a mathematical comparison law, not the compiled prover.
+The IID proof uses ideal uniform samplers for finite alphabets and encoded verifier messages.
+The compiled prover derives verifier messages from the sponge.
 
 -/
 
@@ -375,7 +376,9 @@ def decodeVerifierMessages
     (encoded : EncodedVerifierMessages (pSpec := pSpec) (U := U)) : pSpec.Challenges :=
   fun i => codec.decode i (encoded i)
 
-/-- The complete verifier-message plan inherits the sum of the per-round decoder bounds. -/
+/-- The decoded and uniform challenge tuples satisfy `TV((Vᵢ)ᵢ, (Yᵢ)ᵢ) ≤ ∑ᵢ εᵢ`.
+The `Yᵢ ∼ Unif(Challenge(i))` are independent uniform verifier messages, and
+`εᵢ = bias.bound i`. -/
 theorem discreteTVDist_decodeVerifierMessages_uniform_le_sum
     (bias : Codec.DecoderBias codec)
     [VCVCompatible U] [∀ i, VCVCompatible (pSpec.Challenge i)] :
@@ -479,8 +482,9 @@ private def decodedChallengeImpl (decode : ∀ i, Code i → pSpec.Challenge i) 
     QueryImpl [pSpec.Challenge]ₒ ProbComp where
   toFun q := decode q.1 <$> ($ᵗ (Code q.1))
 
-/-- Presampling encoded challenges before an ordered computation has the same law as decoding
-fresh samples at each challenge call. The ambient state is retained throughout. -/
+/-- Presampling `c ∼ Unif(∏ᵢ Code(i))` and returning `decodeᵢ(cᵢ)` gives the same joint law
+`(result, σ_final)` as drawing `cᵢ ∼ Unif(Code(i))` at each ordered challenge call.
+Here `σ_final` is the final ambient state. -/
 private theorem OrderedChallenges.presample_decoded {α σ : Type} {lo hi : ℕ}
     {oa : OracleComp (oSpec + [pSpec.Challenge]ₒ) α}
     (h : OrderedChallenges lo hi oa) (decode : ∀ i, Code i → pSpec.Challenge i)

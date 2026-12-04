@@ -5,6 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ErrorBound
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ReferenceExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
 public import ArkLib.Security.PrivateCoins
@@ -135,7 +136,9 @@ abbrev RunState (prover : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     (i : Fin (n + 1)) :=
   pSpec.MessagesUpTo i × CanonicalDuplexSponge U × prover.PrvState i
 
-/-- One honest round. Only the oracle tag distinguishes absorption from squeezing. -/
+/-- In a `P → V` round, absorb the encoded message `encodeᵢ(mᵢ)` using the normal tag.
+In a `V → P` round, squeeze `ℓ_V(i)` units using the special tag and give their decoding
+`decodeᵢ(xᵢ)` to the prover. -/
 def round (prover : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     (i : Fin n) (state : RunState (U := U) prover i.castSucc) :
     OracleComp (spec StmtIn U) (RunState (U := U) prover i.succ) :=
@@ -406,23 +409,23 @@ theorem special_bound {A : Type}
   intro q
   exact ⟨Or.inr (by decide), fun _ => trivial⟩
 
-/-- Conservative cost of one protocol round, using the codec's exact unit length. -/
-def roundCost (i : Fin n) : ℕ :=
-  match h : pSpec.dir i with
-  | .P_to_V => proverMessageSize (pSpec := pSpec) ⟨i, h⟩
-  | .V_to_P => verifierMessageSize (pSpec := pSpec) ⟨i, h⟩
+omit [SpongeUnit U] [SpongeSize U] [VCVCompatible U] in
+/-- A prover round costs the encoded prover message length. -/
+private theorem roundCost_of_prover {i : Fin n} (h : pSpec.dir i = .P_to_V) :
+    roundCost (pSpec := pSpec) (U := U) i = proverMessageSize ⟨i, h⟩ := by
+  unfold roundCost
+  split <;> rename_i hDir
+  · rfl
+  · cases h.symm.trans hDir
 
-/-- Rate blocks needed for a unit length, including a possible initial boundary crossing. -/
-def blockCost (len : ℕ) : ℕ := (len + (SpongeSize.R U) - 1) / (SpongeSize.R U)
-
-/-- Rounded rate-block cost of one round, without counting units as separate queries. -/
-def blockRoundCost (i : Fin n) : ℕ :=
-  blockCost (U := U) (roundCost (pSpec := pSpec) (U := U) i)
-
-/-- Sum of rounded rate-block costs before a stopping index. -/
-def blockPrefixCost (i : Fin (n + 1)) : ℕ :=
-  Fin.induction 0
-    (fun j previous => previous + blockRoundCost (pSpec := pSpec) (U := U) j) i
+omit [SpongeUnit U] [SpongeSize U] [VCVCompatible U] in
+/-- A verifier round costs the encoded verifier message length. -/
+private theorem roundCost_of_verifier {i : Fin n} (h : pSpec.dir i = .V_to_P) :
+    roundCost (pSpec := pSpec) (U := U) i = verifierMessageSize ⟨i, h⟩ := by
+  unfold roundCost
+  split <;> rename_i hDir
+  · cases h.symm.trans hDir
+  · rfl
 
 omit [VCVCompatible U] in
 /-- Honest rounds obey their rate-block budget even from arbitrary valid sponge cursors. -/
@@ -430,7 +433,7 @@ theorem round_blocks_bound (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpe
     (i : Fin n) (state : RunState (U := U) P i.castSucc) :
     IsQueryBoundP (TaggedExecution.round P i state) (fun q => permutationQuery q = true)
       (blockRoundCost (pSpec := pSpec) (U := U) i) := by
-  simp only [TaggedExecution.round, blockRoundCost, roundCost]
+  simp only [TaggedExecution.round, blockRoundCost]
   split <;> rename_i hDir
   · have h := isQueryBoundP_bind
       (m := blockCost (U := U) (proverMessageSize (pSpec := pSpec) ⟨i, hDir⟩))
@@ -441,7 +444,8 @@ theorem round_blocks_bound (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpe
             (DuplexSponge.absorb_isTotalQueryBound_blocks state.2.1
               (Codec.encode ⟨i, hDir⟩ msg.1).toList)))
         (fun sponge _ => isQueryBoundP_pure _ (state.1.concat hDir msg.1, sponge, msg.2) 0))
-    simpa only [hDir, Nat.zero_add, Nat.add_zero, Vector.length_toList, blockCost] using h
+    simpa only [roundCost_of_prover (U := U) hDir, Nat.zero_add, Nat.add_zero,
+      Vector.length_toList, blockCost] using h
   · have h := isQueryBoundP_bind (coins_bound (StmtIn := StmtIn)
       (P.receiveChallenge ⟨i, hDir⟩ state.2.2)) (fun receive _ =>
       isQueryBoundP_bind
@@ -449,7 +453,7 @@ theorem round_blocks_bound (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpe
           (DuplexSponge.squeeze_isTotalQueryBound_blocks state.2.1 (verifierMessageSize ⟨i, hDir⟩)))
         (fun output _ => isQueryBoundP_pure _
           (state.1.extend hDir, output.2, receive (Codec.decode ⟨i, hDir⟩ output.1)) 0))
-    simpa only [hDir, Nat.zero_add, Nat.add_zero, blockCost] using h
+    simpa only [roundCost_of_verifier (U := U) hDir, Nat.zero_add, Nat.add_zero, blockCost] using h
 
 omit [VCVCompatible U] in
 /-- Salt initialization uses at most `⌈δ/R⌉` permutation queries. -/
@@ -482,9 +486,9 @@ theorem run_blocks_bound (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     have h := isQueryBoundP_bind ih (fun previous _ => round_blocks_bound P i previous)
     simpa only [run, blockPrefixCost, Nat.add_assoc] using h
 
-/-- The honest argument prover makes at most salt blocks plus prover-message/verifier-message
-blocks many permutation calls. Private coins and the initialization hash are not charged
-here. -/
+/-- The absorption and squeezing query counts satisfy
+`q_absorb + q_squeeze ≤ ⌈δ / R⌉ + ∑ᵢ ⌈ℓᵢ / R⌉`. Here `δ` is the salt length,
+`R` is the sponge rate, and `ℓᵢ` is the encoded message length at round `i`. -/
 theorem saltedRun_blocks_bound (δ : ℕ) [SampleableType (Vector U δ)]
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     (stmt : StmtIn) (wit : WitIn) :

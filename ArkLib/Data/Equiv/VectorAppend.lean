@@ -12,7 +12,7 @@ public import Mathlib.Logic.Equiv.Defs
 
 @[expose] public section
 
-/-- Concatenation is a bijection between a pair of fixed-length vectors and their combined word. -/
+/-- Concatenation gives `α^a × α^b ≃ α^(a + b)`. The inverse splits at position `a`. -/
 def Vector.appendEquiv {α : Type*} (a b : ℕ) : Vector α a × Vector α b ≃ Vector α (a + b) where
   toFun pair := pair.1 ++ pair.2
   invFun v := ((v.take a).cast (by omega), (v.drop a).cast (by omega))

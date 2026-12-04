@@ -51,12 +51,12 @@ and quantitative completeness for the structured and serialized arguments.
 
 ### Canonical byte NARG strings
 
-`DSFSTypedNARGString pSpec U δ` is the typed NARG string: the salt paired with the
-prover messages, before byte serialization. `DSFSNARGString` is its public byte representation,
+`DSFSTypedNARGString pSpec U δ` is the proof payload, pairing the salt with the
+prover messages before byte serialization. `DSFSNARGString` is its public byte representation,
 `ByteArray`. Verifier messages are reconstructed and are not included in either representation.
 The public `InteractiveProtocol.duplexSpongeFiatShamirBytesUniform` compiler takes a
 `Serializer (DSFSTypedNARGString pSpec U δ)` and draws the salt from private coins.
-Its prover serializes the typed NARG string; its verifier parses the whole input and rejects failure
+Its prover serializes the payload. Its verifier parses the whole input and rejects failure
 before issuing any oracle query. `InteractiveProtocol.duplexSpongeFiatShamirUniform` provides
 the same argument over the structured proof type.
 `Serializer` supplies byte serialization and parsing with correctness laws. `Codec` supplies
@@ -165,9 +165,11 @@ honest verifier interface.
 `DuplexSponge/Construction.lean` owns the DSFS prover and verifier compilers.
 `DuplexSponge/Completeness.lean` exposes perfect and quantitative completeness for the proof
 payload and its byte serialization. The quantitative theorems take a
-`Codec.DecoderBias` for the chosen codec and `NondegenerateRounds` for the protocol schedule;
-their additional error is the finite-capacity loss plus the sum of per-round decoder biases.
-The theorem uses the caller's uniform salt and per-round challenge sampler instances.
+`Codec.DecoderBias` for the chosen codec and `NondegenerateRounds` for the protocol schedule.
+The additional error is the finite-capacity loss plus the sum of per-round decoder biases.
+The compiled prover draws a uniform salt from private coins and derives verifier messages by
+squeezing the sponge and decoding its output. The proof compares those messages with independent
+uniform draws from the finite nonempty verifier-message spaces of the interactive protocol.
 The canonical and duplex-sponge theorems use `IP` for the
 interactive protocol, `init : ProbComp σ` for the initial ambient state distribution, and
 `impl : QueryImpl oSpec (StateT σ ProbComp)` for the ambient handler. Reserve `P` for a prover

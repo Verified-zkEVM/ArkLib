@@ -9,31 +9,27 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.C
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Execution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.IIDExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
-import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Perfect
 import ArkLib.OracleReduction.Security.RbrGame
 
 /-!
-# Completeness bounds for duplex-sponge Fiat–Shamir
+# Quantitative completeness of duplex-sponge Fiat–Shamir
 
-The perfect completeness proof checks the recorded transcript for each fixed salt and sponge
-realization. The quantitative proof bounds the distance between the joint laws of the
-transcript and ambient state, then runs the same verifier on both distributions.
-
-## Main definitions
-
-* `Prover.threadAmbient` incorporates the ambient oracle state into the prover's private state.
+Let `(T_DSFS, σ_DSFS)` and `(T_IP, σ_IP)` be the transcript and final ambient state in the
+salted reference run and the interactive run. Under `NondegenerateRounds`, for a fixed initial
+ambient state and hash function, their joint laws satisfy
+`TV((T_DSFS, σ_DSFS), (T_IP, σ_IP)) ≤ spongeLoss δ + ∑ᵢ εᵢ`. Here `δ` is the salt length and
+`εᵢ` is the decoder bias bound at verifier round `i`.
+The same verifier continues from each pair, so the difference between the two acceptance
+probabilities is bounded by the same right-hand side.
 
 ## Main results
 
 * `DuplexSpongeFS.CompletenessError.finalState_distance_le` bounds the honest final-state distance
   at a fixed hash function by the capacity loss and the sum of decoder biases for nondegenerate
   rounds.
-* `DuplexSpongeFS.CompletenessError.statefulPerfectCompleteness` preserves perfect completeness with
-  uniform private salts and a stateful ambient handler when omitted prover transitions preserve the
-  ambient state.
 * `DuplexSpongeFS.CompletenessError.statefulCompleteness` adds the capacity loss and the sum of
-  decoder biases to the interactive completeness error under the same state-preservation condition
-  and nondegenerate rounds.
+  decoder biases to the interactive completeness error for nondegenerate rounds when omitted
+  challenge handlers preserve the ambient state.
 -/
 
 @[expose] public section
@@ -53,7 +49,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι σ StmtIn WitIn StmtOut WitOut :
   {oSpec : OracleSpec ι}
 
 /-- Run the ambient handler inside the prover, retaining its state across rounds. -/
-@[reducible] def threadAmbient (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+@[reducible] private def threadAmbient (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) :
     Prover unifSpec StmtIn (WitIn × σ) StmtOut WitOut pSpec where
   PrvState i := P.PrvState i × σ
@@ -74,7 +70,7 @@ private theorem threadAmbient_getChallenge (i : pSpec.ChallengeIdx) :
   exact (simulateQ_spec_query (challengeQueryImpl (pSpec := pSpec)) ⟨i, ()⟩).trans rfl
 
 /-- Reifying ambient state commutes with the interactive execution. -/
-theorem threadAmbient_runToRound (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+private theorem threadAmbient_runToRound (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (i : Fin (n + 1))
     (stmt : StmtIn) (wit : WitIn) (s : σ) :
     (fun z => (z.1.1, (z.1.2, z.2))) <$>
@@ -113,7 +109,8 @@ variable {U : Type} [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- Reifying ambient state commutes with scheduled DSFS execution for a fixed realization. -/
-theorem threadAmbient_referenceRunDSFSSalted (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+private theorem threadAmbient_referenceRunDSFSSalted
+    (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id)
     {δ : ℕ} (salt : Vector U δ) (i : Fin (n + 1)) (stmt : StmtIn)

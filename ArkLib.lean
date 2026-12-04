@@ -979,6 +979,7 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Bounds
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Capacity
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ErrorBound
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Execution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.IIDExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.MessageLaw

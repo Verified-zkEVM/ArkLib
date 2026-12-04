@@ -71,9 +71,8 @@ lemma duplexOpQueryCount_le_ceilDiv (R : ℕ) [NeZero R] (k p : ℕ) (hp : p ≤
 
 variable {U : Type} [SpongeUnit U] [SpongeSize U] {C : Type} [SpongeState U C]
 
-/-- **Exact query count for the lazy `DuplexSponge.absorb`**: absorbing `ls` from rate
-position `absorbPos` makes exactly `duplexOpQueryCount R absorbPos ls.length`
-permutation queries. -/
+/-- Absorbing `ls` from rate position `absorbPos` makes at most
+`duplexOpQueryCount R absorbPos ls.length` permutation queries. -/
 lemma isTotalQueryBound_absorb (sponge : DuplexSponge U C) (ls : List U) :
     IsTotalQueryBound (DuplexSponge.absorb sponge ls)
       (duplexOpQueryCount (SpongeSize.R U) (sponge.absorbPos : ℕ) ls.length) := by
@@ -103,9 +102,8 @@ lemma isTotalQueryBound_absorb (sponge : DuplexSponge U C) (ls : List U) :
           squeezePos := Fin.last (SpongeSize.R U) })
         simpa [hval] using this
 
-/-- **Exact query count for the lazy `DuplexSponge.squeeze`**: squeezing `len` units from
-rate position `squeezePos` makes exactly `duplexOpQueryCount R squeezePos len`
-permutation queries. -/
+/-- Squeezing `len` units from rate position `squeezePos` makes at most
+`duplexOpQueryCount R squeezePos len` permutation queries. -/
 lemma isTotalQueryBound_squeeze (sponge : DuplexSponge U C) (len : ℕ) :
     IsTotalQueryBound (DuplexSponge.squeeze sponge len)
       (duplexOpQueryCount (SpongeSize.R U) (sponge.squeezePos : ℕ) len) := by
@@ -165,11 +163,9 @@ theorem absorb_squeezePos_eq_of_mem_support_of_armed (sponge : DuplexSponge U C)
       exact ih _ rfl h
     · exact ih _ rfl h
 
-/-- Absorbing a *non-empty* message forces the next positive squeeze to permute first.
-
-Emptiness is essential: under the overwrite-mode duplex an empty absorb is a complete no-op and
-does not re-arm the cursor, so this fails for `units = []`. Non-degenerate protocols supply the
-side condition, since every prover message is non-empty. -/
+/-- For `units ≠ []`, absorption sets `squeezePos = R`, so the next squeeze of length `k > 0`
+starts with a permutation. The case `units = []` leaves the entire sponge unchanged.
+`NondegenerateRounds` supplies `units ≠ []` for each encoded prover message. -/
 theorem absorb_squeezePos_eq_of_mem_support (sponge : DuplexSponge U C) (units : List U)
     (hne : units ≠ []) {result : DuplexSponge U C}
     (h : result ∈ support (sponge.absorb units)) :

@@ -532,8 +532,8 @@ theorem probEvent_eagerHybridWithAux [SampleableType (Equiv.Perm α)] {ι β : T
   exact (OptionT.prEvent_lift _ _).symm
 
 omit [Fintype α] in
-/-- For adaptive total auxiliary queries, the joint distance between the two eager experiments
-is bounded by the probability of a bad table in the unrestricted eager hybrid. -/
+/-- Let `Hyb` and `Real` denote the eager joint outcomes `(result, tables, π_final)`.
+With a total auxiliary handler, `TV(Hyb, Real) ≤ Pr_Hyb[¬Good(tables)]`. -/
 theorem tvDist_eagerWithAux_le_bad [SampleableType (Equiv.Perm α)] {ι β : Type}
     {aux : OracleSpec ι} (auxImpl : QueryImpl aux ProbComp)
     (oa : OracleComp (aux + source α) β) :

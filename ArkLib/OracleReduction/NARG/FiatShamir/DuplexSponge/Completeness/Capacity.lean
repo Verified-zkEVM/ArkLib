@@ -14,8 +14,10 @@ import ArkLib.Data.Equiv.VectorAppend
 /-!
 # Capacity loss in honest duplex-sponge execution
 
-The monitored execution preserves the capacity invariant in runs with a false collision flag.
-The rate-block budget bounds the probability of raising that flag.
+The monitored execution preserves the capacity invariant while the collision flag is false.
+With at most `L` monitored calls from empty tables, the hit charges have numerators bounded by
+`1, 3, …, 2L − 1`, whose sum is `L²`. The probability of a collision is at most
+`min 1 (L² / |U|^C)`, where `C` is the capacity in units of the sponge alphabet `U`.
 
 ## Main definitions
 
@@ -23,10 +25,6 @@ The rate-block budget bounds the probability of raising that flag.
   with a cumulative collision flag.
 * `DuplexSpongeFS.CompletenessError.source` expresses the salted honest prover as an input to the
   permutation comparison.
-* `DuplexSpongeFS.CompletenessError.blockBudget` counts the rounded rate blocks for the salt and the
-  encoded protocol messages.
-* `DuplexSpongeFS.CompletenessError.spongeLoss` is `min 1 (L² / |U|^C)` for block budget `L` over
-  alphabet `U` with capacity `C` measured in units.
 
 ## Main results
 
@@ -38,8 +36,7 @@ The rate-block budget bounds the probability of raising that flag.
 * `DuplexSpongeFS.CompletenessError.source_distance_le` gives the same bound on the joint total
   variation distance between the eager real and hybrid experiments, including their tables and
   completed permutation.
-The monitor and source game inherit ideal finite samplers; the real-valued capacity-loss
-expression also uses noncomputable division. The block budget remains computable.
+The monitor and source game inherit ideal finite samplers.
 
 -/
 
@@ -442,16 +439,6 @@ noncomputable def source (δ : ℕ) [SampleableType (Vector U δ)]
       (Vector U δ × TaggedExecution.RunState (U := U) P (Fin.last n)) :=
   simulateQ TaggedGame.reindex (TaggedExecution.saltedRun δ P stmt wit)
 
-/-- Count rate blocks in the salt and the protocol rounds. -/
-def blockBudget (δ : ℕ) : ℕ :=
-  TaggedBounds.blockCost (U := U) δ +
-    TaggedBounds.blockPrefixCost (pSpec := pSpec) (U := U) (Fin.last n)
-
-/-- The finite-capacity loss for the honest salted run. -/
-noncomputable def spongeLoss (δ : ℕ) : ℝ≥0 :=
-  min 1 (((blockBudget (pSpec := pSpec) (U := U) δ : ℕ) : ℝ≥0) ^ 2 /
-    (Fintype.card U : ℝ≥0) ^ (SpongeSize.C U))
-
 /-- A length equality transports vectors bijectively. -/
 private def vectorCastEquiv {α : Type} {a b : ℕ} (h : a = b) : Vector α a ≃ Vector α b where
   toFun := Vector.cast h
@@ -593,7 +580,8 @@ private theorem source_blocks_bound (δ : ℕ) [SampleableType (Vector U δ)]
     (TaggedBounds.saltedRun_blocks_bound (U := U) δ P stmt wit)
   exact (isQueryBoundP_congr_pred (fun q => by cases q <;> exact Iff.rfl)).mp hsource
 
-/-- The honest bad-table event needs only the capacity collision bound. -/
+/-- The honest hybrid satisfies `Pr[bad tables] ≤ min 1 (L² / |U|^C)`, with `L` the
+rate-block budget and `C` the sponge capacity. -/
 theorem source_bad_le (δ : ℕ) [SampleableType (Vector U δ)]
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn)
     (hashTable : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) :
@@ -631,7 +619,8 @@ theorem source_bad_le (δ : ℕ) [SampleableType (Vector U δ)]
       ENNReal.coe_pow, ENNReal.coe_natCast]
       using hBound
 
-/-- Real and IID-squeeze honest runs remain close when retaining the final private state. -/
+/-- The eager real and IID-squeeze runs are within `min 1 (L² / |U|^C)` in total variation.
+The joint outcome retains the honest prover state, the tables, and the completed permutation. -/
 theorem source_distance_le (δ : ℕ) [SampleableType (Vector U δ)]
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn)
     (hashTable : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) :

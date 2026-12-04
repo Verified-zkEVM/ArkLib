@@ -22,6 +22,10 @@ open OracleComp OracleSpec ProtocolSpec
 
 namespace ProtocolDuplexSpongeRegression
 
+local instance : SampleableType UInt8 :=
+  SampleableType.ofEquiv
+    (⟨UInt8.ofFin, UInt8.toFin, by intro i; simp, by intro u; simp⟩ : Fin 256 ≃ UInt8)
+
 instance : SpongeSize UInt8 where
   N := 4
   R := 2
@@ -141,10 +145,6 @@ section UniformSalt
 
 open scoped QueryImpl
 
-local instance : SampleableType UInt8 :=
-  SampleableType.ofEquiv
-    (⟨UInt8.ofFin, UInt8.toFin, by intro i; simp, by intro u; simp⟩ : Fin 256 ≃ UInt8)
-
 -- Route salt, prover coins, and verifier coins to the leading slot.
 run_cmd do
   let IP : InteractiveProtocol ambient Unit Bool spec := protocol
@@ -210,13 +210,9 @@ section QuantitativeCompleteness
 
 open scoped QueryImpl NNReal
 
-local instance : SampleableType UInt8 :=
-  SampleableType.ofEquiv
-    (⟨UInt8.ofFin, UInt8.toFin, by intro i; simp, by intro u; simp⟩ : Fin 256 ≃ UInt8)
+local instance : VCVCompatible Unit where
 
-instance : VCVCompatible Unit where
-
-instance : VCVCompatible UInt8 where
+local instance : VCVCompatible UInt8 where
 
 /-- Finite message types carry the discrete measurable space, as in `DecoderBias.lean`. -/
 local instance (α : Type) : MeasurableSpace α := ⊤
@@ -273,7 +269,7 @@ theorem protocol_completeness (impl : QueryImpl ambient (StateT Bool ProbComp)) 
     simp
   simp [hRun, StateT.run'_eq]
 
-/-- The typed DSFS argument fails with probability at most `9 / 65536`. -/
+/-- The DSFS argument using a payload fails with probability at most `9 / 65536`. -/
 example (impl : QueryImpl ambient (StateT Bool ProbComp)) :
     ((protocol : InteractiveProtocol ambient Unit Bool spec).duplexSpongeFiatShamirUniform
       (U := UInt8) 1).completeness (DuplexSpongeOracleFamily.sampleWithState (pure false))

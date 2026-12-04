@@ -317,7 +317,8 @@ home_page/            site assets and assembled website root
   The reference executions support the completeness proofs.
 - The quantitative DSFS completeness hypotheses live in `FiatShamir/DecoderBias.lean` and
   `DuplexSponge/Nondegeneracy.lean`. Its support lives in `DuplexSponge/QueryBounds.lean` and
-  `DuplexSponge/Permutation/CapacityBounds.lean`. Generic permutation oracle specifications,
+  `DuplexSponge/Permutation/CapacityBounds.lean`. The rate-block budget and capacity loss live in
+  `DuplexSponge/Completeness/ErrorBound.lean`. Generic permutation oracle specifications,
   conditioning, subdistribution, uniform restriction, programming, and comparison lemmas live
   in `ArkLib/Security/PermutationProgramming/`; `DuplexSponge/Sponge.lean` re-exports the
   oracle specifications from `Oracle.lean` there. `Data/Equiv/VectorAppend.lean` splits a

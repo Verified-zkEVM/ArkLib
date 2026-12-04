@@ -550,8 +550,9 @@ def isSampleQuery : (ι ⊕ ((State ⊕ State) ⊕ State)) → Bool
   | .inl _ => false
   | .inr _ => true
 
-/-- Charge each call against its chronological table length, rather than the final length.
-The numerator sums 2(K-n)+1, ..., 2K-1 over at most n monitored calls. -/
+/-- For at most `n` monitored calls and `initial table length + n ≤ K`, the per-call
+numerators are bounded by `2(K − n) + 1, …, 2K − 1`. Their sum is `n(2K − n)`, giving
+`Pr[hit] ≤ n(2K − n) / |𝒞|` for capacity space `𝒞`. -/
 theorem probEvent_monitoredWithAux_le [Nonempty Rate]
     (aux : QueryImpl spec (OptionT ProbComp)) {β : Type}
     (split : State ≃ Rate × Capacity) (oa : OracleComp (spec + source State) β)

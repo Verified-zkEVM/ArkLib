@@ -453,7 +453,8 @@ theorem finish_eq_of_good_run {ι β : Type} {oSpec : OracleSpec ι}
     simp only [failure_bind, OptionT.evalDist_failure, FunLike.coe_zero, Pi.zero_apply, mul_zero]
 
 omit [SampleableType α] in
-/-- For any total prefix, discarding bad completions loses exactly its bad-event mass. -/
+/-- For a total prefix ending in tables `T_final`, completing only good tables gives
+`Pr[completed outcome = none] = Pr[¬Good(T_final)]`. -/
 theorem probFailure_finish_killedCompletion {ι β : Type} {oSpec : OracleSpec ι}
     (impl : QueryImpl oSpec (StateT (Tables α) (OptionT ProbComp))) (oa : OracleComp oSpec β)
     (t : Tables α) (htotal : Pr{let _ ← (simulateQ impl oa).run t}[True] = 1) :

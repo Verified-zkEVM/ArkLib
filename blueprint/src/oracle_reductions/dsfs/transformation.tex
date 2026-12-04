@@ -53,9 +53,10 @@ absolute point-mass differences has bias \(\epsilon/2\).
 A round schedule with codec lengths has \defemph{nondegenerate rounds} if it contains at least
 one prover message and at least one verifier message, every encoded message has positive length,
 and no two consecutive messages are sent by the same party. Either party may send the first or
-the last message. \cite{CO25} assumes rounds consisting of a nonempty prover message followed by
-a nonempty verifier message; without these conditions, zero-length messages leave the sponge
-unchanged and consecutive verifier messages share one squeeze stream.
+the last message. \cite[Construction~4.3]{CO25} uses prover--verifier message pairs. Lean's
+protocol interface allows arbitrary schedules, so the quantitative completeness theorem states
+these conditions explicitly. A zero-length message leaves the sponge unchanged, and consecutive
+verifier messages share one squeeze stream.
 \end{definition}
 
 \begin{definition}[Ideal permutation oracle distribution {\cite[Definition~4.2]{CO25}}]
@@ -196,10 +197,12 @@ preserves honest execution of the argument in \Cref{constr:dsfs_transformation}.
   def:dsfs_nondegenerate_rounds, def:completeness, def:narg_serializer}
 Suppose the public-coin protocol has completeness error \(\epsilon\) for \(\Relation\),
 its message schedule has nondegenerate rounds, and each verifier-message decoder has
-total-variation bias at most \(\DSFSCodecBias{i}\). Use the same stateful ambient handler,
-uniform private salt, and ambient-state preservation hypothesis as in
-\Cref{thm:dsfs_perfect_completeness}. For the ideal sponge oracle distribution, the
-salted DSFS argument has completeness error at most
+total-variation bias at most \(\DSFSCodecBias{i}\). The interactive verifier samples each
+message uniformly from its finite nonempty message space. The compiled prover draws a uniform
+salt from private coins and derives verifier messages by squeezing the sponge and decoding its
+output. Use the same stateful ambient handler and initial-state distribution in both experiments
+and assume the ambient-state preservation condition of \Cref{thm:dsfs_perfect_completeness}.
+For the ideal sponge oracle distribution, the salted DSFS argument has completeness error at most
 \[
   \epsilon + \min\left(1,\frac{L^2}{|\Alphabet|^{\SpongeCapacity}}\right)
   + \sum_{i\in\IPVerifierPositions}\DSFSCodecBias{i}.
@@ -207,7 +210,7 @@ salted DSFS argument has completeness error at most
 Here \(L\) is \(\lceil\SaltLength/\SpongeRate\rceil\) plus
 \(\lceil\ell/\SpongeRate\rceil\) for each encoded message of length \(\ell\). The budget also
 charges terminal prover messages whose absorption the compiled prover skips.
-The typed payload and its byte serialization satisfy the same bound.
+The payload and its byte serialization satisfy the same bound.
 This is an ArkLib result; \cite{CO25} states no DSFS completeness theorem. For
 \(\epsilon=0\) and zero decoder bias the bound is weaker than
 \Cref{thm:dsfs_perfect_completeness}, which assumes neither nondegenerate rounds nor a decoder
@@ -219,8 +222,8 @@ Fix a related instance and witness, initial ambient state, and hash function. Co
 joint law of the recorded transcript and final ambient state under a uniform permutation
 with the law produced by independent uniform squeezing. The capacity-collision bound
 limits this distance by \(\min(1,L^2/|\Alphabet|^{\SpongeCapacity})\). For nondegenerate
-rounds, decoding the independent uniform encoded verifier messages adds at most the sum
-of decoder biases. The verifier reconstruction law transfers this distance to the
+rounds, comparing the decoded output with independent uniform verifier messages adds at most
+the sum of decoder biases. The verifier reconstruction law transfers this distance to the
 acceptance probabilities; averaging over the ambient initialization and hash function
 establishes the payload bound. Serialization preserves honest execution.
 \leanok

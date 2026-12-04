@@ -71,8 +71,9 @@ def record (t : Trace α) (q : (α ⊕ α)) (p : Extensions t.edges) :
     · exact (reply_eq_iff p.1 q _).mp rfl
     · exact p.2 e he⟩⟩⟩
 
-/-- One-step disintegration, retaining both the answer and the entire installed permutation.
-It holds for arbitrary forward/inverse queries, including repeated and adaptive queries. -/
+/-- Draw `p ∼ Unif(Ext(T))` from the completions of trace `T` and answer query `q` with
+`a = reply(p, q)`. Record the normalized edge and draw `p′` uniformly from the updated
+completions. Then `(a, p′) =ᵈ (a, p)` for either query direction, including a repeated query. -/
 theorem bind_uniformExtensions_record (t : Trace α) (q : (α ⊕ α))
     {β : Type} [MeasurableSpace β]
     (k : ((α →ₒ α) + (α →ₒ α)).Range q → Equiv.Perm α → ProbComp β) :
@@ -478,8 +479,8 @@ theorem fresh_forward_answerLaw (trace : List (α × α))
 
 variable [SampleableType α]
 
-/-- An unrestricted uniform target has no more mass at an unused output than the real
-fresh-query answer. The unused-output subtype is no larger than the alphabet. -/
+/-- At an unused output of trace `T`, the uniform target mass `1 / |α|` is at most the
+fresh forward answer mass `1 / |UnusedOutputs(T)|`. -/
 theorem uniform_target_mass_le (trace : List (α × α))
     (htrace : Nonempty (Extensions trace)) (x : UnusedInputs trace)
     (y : UnusedOutputs trace) :

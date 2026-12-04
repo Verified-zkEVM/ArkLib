@@ -6,8 +6,8 @@ Authors: Quang Dao, Chung Thai Nguyen, Michele Orrù, Yuxi Zheng
 module
 
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ErrorBound
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Execution
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Capacity
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
 public import ArkLib.OracleReduction.NARG.FiatShamir.DecoderBias
 import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Bounds
@@ -23,6 +23,7 @@ of the ambient initialization.
 The optimized prover omits the terminal sponge work. The omitted challenge
 handlers must preserve the ambient state, as stated by
 `InteractiveProtocol.PreservesTerminalState`.
+The quantitative completeness bound is an ArkLib result for the construction in [CO25].
 
 ## Main results
 
@@ -76,7 +77,7 @@ theorem duplex_sponge_fiat_shamir_perfect_completeness
       (DuplexSpongeOracleFamily.withStatefulOracle impl) relation 0 :=
   statefulPerfectCompleteness saltLength IP init impl relation hTerminal hComplete
 
-/-- Serializing the typed DSFS argument preserves perfect completeness. -/
+/-- Serializing the DSFS payload preserves perfect completeness. -/
 theorem duplex_sponge_fiat_shamir_bytes_perfect_completeness
     {saltLength : ℕ} [SampleableType (Vector U saltLength)]
     (serializer : Serializer (DSFSTypedNARGString pSpec U saltLength))
@@ -99,28 +100,25 @@ variable (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
 variable [∀ i, VCVCompatible (pSpec.Challenge i)]
   [∀ i, SampleableType (pSpec.Challenge i)] {ε : ℝ≥0}
 
-/-- Completeness error of the typed salted duplex-sponge Fiat–Shamir argument, for an
-interactive protocol with completeness error `ε`. ArkLib result; CO25 states no DSFS
-completeness theorem.
+/-- For an interactive protocol with completeness error `ε`, the salted duplex-sponge
+Fiat–Shamir payload has completeness error at most `ε + min 1 (L² / |U|^C) + ∑ᵢ εᵢ`.
 
-The bound is `ε + spongeLoss saltLength + ∑ i, bias.bound i`:
-* `CompletenessError.spongeLoss saltLength` is `min 1 (L ^ 2 / |U| ^ C)`, where `C` is the
-  capacity `SpongeSize.C U` and `L = CompletenessError.blockBudget saltLength` is
-  `⌈saltLength / R⌉` plus `⌈ℓ / R⌉` for each encoded message of length `ℓ`, with rate
-  `R = SpongeSize.R U`. `L` also counts terminal prover messages, which the compiled prover
-  does not absorb.
-* `bias.bound i` bounds the total-variation distance from uniform of the decoder at verifier
-  round `i` (`ProtocolSpec.Codec.DecoderBias`).
+* `L = ⌈δ / R⌉ + ∑ⱼ ⌈ℓⱼ / R⌉` is `CompletenessError.blockBudget saltLength`, with
+  salt length `δ = saltLength` and encoded message lengths `ℓⱼ`. The sum includes all
+  messages, including the terminal prover messages whose absorption the compiler skips.
+* `R = SpongeSize.R U` and `C = SpongeSize.C U` are the rate and capacity in units of `U`.
+* `εᵢ = bias.bound i` bounds the total-variation distance from uniform at verifier round `i`.
 
-The compiler uses the caller's uniform salt and per-round challenge samplers. The challenge
-handlers omitted by the compiled prover must preserve the ambient state. `NondegenerateRounds`
-requires strictly alternating rounds with nonempty encoded messages; `Nondegeneracy.lean`
-explains what fails in the sponge schedule without it. This proof uses only its positive
+The compiler samples a uniform private salt and derives verifier messages from the sponge.
+The proof compares those messages with uniform samples from the interactive verifier's challenge
+spaces. The challenge handlers omitted by the compiled prover must preserve the ambient state.
+`NondegenerateRounds` requires strictly alternating rounds with nonempty encoded messages.
+`Nondegeneracy.lean` explains the resulting sponge schedule. This proof uses only positive
 prover-message lengths and the absence of adjacent verifier messages.
 
-For `ε = 0` and zero decoder bias the bound is `spongeLoss saltLength`, which is weaker than
-`duplex_sponge_fiat_shamir_perfect_completeness`. That theorem needs neither
-`NondegenerateRounds` nor a decoder bias. -/
+For `ε = 0` and `εᵢ = 0` at every verifier round, the bound reduces to `min 1 (L² / |U|^C)`.
+The exact zero-error guarantee is stated by `duplex_sponge_fiat_shamir_perfect_completeness`
+under its own hypotheses. -/
 theorem duplex_sponge_fiat_shamir_payload_completeness
     (saltLength : ℕ) [SampleableType (Vector U saltLength)]
     (hNondegenerate : NondegenerateRounds pSpec)
@@ -133,9 +131,8 @@ theorem duplex_sponge_fiat_shamir_payload_completeness
         ∑ i, bias.bound i)) :=
   statefulCompleteness saltLength bias IP init impl relation ε hNondegenerate hTerminal hComplete
 
-/-- The serialized salted DSFS argument has the completeness error bound of
-`duplex_sponge_fiat_shamir_payload_completeness`, under the same hypotheses.
-ArkLib result; CO25 states no DSFS completeness theorem. -/
+/-- The serialized salted DSFS argument has the same completeness error bound
+`ε + min 1 (L² / |U|^C) + ∑ᵢ εᵢ` as `duplex_sponge_fiat_shamir_payload_completeness`. -/
 theorem duplex_sponge_fiat_shamir_completeness
     {saltLength : ℕ} [SampleableType (Vector U saltLength)]
     (serializer : Serializer (DSFSTypedNARGString pSpec U saltLength))

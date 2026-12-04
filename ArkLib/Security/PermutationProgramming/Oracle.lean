@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù, Quang Dao
+Authors: Quang Dao
 -/
 module
 
@@ -28,7 +28,8 @@ def backwardPermutationOracle (α : Type*) : OracleSpec α := α →ₒ α
 def permutationOracle (α : Type*) : OracleSpec (α ⊕ α) :=
   forwardPermutationOracle α + backwardPermutationOracle α
 
-/-- Interpret a fixed permutation in both oracle directions. -/
+/-- For a fixed permutation `p`, reply with `p(x)` to forward input `x` and `p⁻¹(y)` to
+inverse input `y`. -/
 @[simps]
 def permutationOracleQueryImpl {α : Type} (p : Equiv.Perm α) :
     QueryImpl (permutationOracle α) ProbComp where

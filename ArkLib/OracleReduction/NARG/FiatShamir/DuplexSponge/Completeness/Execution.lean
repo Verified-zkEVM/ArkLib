@@ -290,8 +290,10 @@ private theorem runDSFS_eq_remaining (P : Prover oSpec StmtIn WitIn Bool Unit pS
   rw [StateT.run_pure]
   exact (remaining_done P impl ht f _ _ _ _ (message_lt_proverMessageEnd pSpec) s').symm
 
-/-- With fixed public answers and salt, the optimized prover has the same joint law of payload
-and ambient state as the full reference runner. -/
+/-- The optimized and reference provers satisfy `(payload_opt, σ_opt) =ᵈ (payload_ref, σ_ref)`,
+where each `σ` is the final ambient state. The runs share the fixed public answers, salt,
+and initial ambient state.
+The omitted challenge handlers preserve the ambient state. -/
 theorem proof_prover_messages_with_state (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (ht : P.toProverRound.PreservesTerminalState impl)
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id)

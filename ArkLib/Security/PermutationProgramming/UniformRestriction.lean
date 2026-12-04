@@ -15,10 +15,10 @@ public import VCVio.EvalDist.ProbabilityBounds
 /-!
 # Restricting a uniform sample
 
-Sampling uniformly outside a forbidden set costs at most the probability that an unrestricted
-uniform sample lands in that set. A reversible repair coupling proves this without treating
-adaptive sampling as unconditional uniform sampling.
-The reversible repair equivalence is computable; its uniform-law comparison is a proof view.
+Let `R` be a nonempty subset of `α` and `T` contain all rejected values `α ∖ R`.
+For `X ∼ Unif(α)` and `Y ∼ Unif(R)`, we have `Pr[Y ∈ T] ≤ Pr[X ∈ T]`.
+A reversible repair proves this bound. It keeps `X` when `X ∈ R` and uses an independent
+uniform draw from `R` otherwise. The repair equivalence is computable.
 
 -/
 
