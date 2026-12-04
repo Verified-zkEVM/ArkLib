@@ -171,3 +171,95 @@ with sponge rate \(\SpongeRate\) and capacity \(\SpongeCapacity\), a salt length
       encoders are injective, and it is noncomputable.
   \end{itemize}
 \end{remark}
+
+\begin{definition}[DSFS extractor]
+  \label{def:dsfs_interaction_extractor}
+  Given a straight-line extractor \(E\) of the salted Fiat--Shamir verifier, the DSFS extractor
+  replays the simulator's bookkeeping on the sponge entries of the prover's and the verifier's
+  logs, fills the challenge words at the programmed word keys with private coins, rebuilds the
+  Fiat--Shamir logs of the translated prover and of the verifier, and runs \(E\). It makes no
+  sponge query. A DSFS output decoder induces the salted output decoder that reads the same proof,
+  output and verdict.
+  \lean{Interactive.DuplexSponge.dsfsExtractor, Interactive.DuplexSponge.saltedDecoder}
+  \leanok
+  \uses{lem:dsfs_interaction_translated_prover, def:dsfs_interaction_salted_verifier}
+\end{definition}
+
+\begin{lemma}[Extraction hybrids]
+  \label{lem:dsfs_interaction_direct_extraction}
+  For a rate-aligned static codec whose challenges have positive encoded length, any event of
+  the DSFS extraction program with the extractor of \Cref{def:dsfs_interaction_extractor} is
+  bounded by \((\PublicOracleQueryBound+L)^2/|\Alphabet|^{\SpongeCapacity}\) plus the event in
+  the challenge-word game with the direct verifier followed by the extraction step on the final
+  word cache.
+  \lean{Interactive.DuplexSponge.prEvent_extractionProgram_le_directExtraction}
+  \leanok
+  \uses{def:dsfs_interaction_extractor, lem:dsfs_interaction_word_game,
+    lem:dsfs_interaction_collision, lem:dsfs_interaction_direct_verifier}
+\end{lemma}
+
+\begin{lemma}[Decoder-bias hop and translated prover for extraction]
+  \label{lem:dsfs_interaction_extraction_fiat_shamir}
+  In the game of \Cref{lem:dsfs_interaction_direct_extraction}, replacing decoded uniform words
+  by uniform challenges costs at most
+  \(\PublicOracleQueryBound\cdot\max_i\DSFSCodecBias{i}+\sum_i\DSFSCodecBias{i}\). The game with
+  uniform challenges has the output law of the salted Fiat--Shamir extraction program against
+  the translated prover that also returns the adversary's output; that prover makes at most
+  \(\PublicOracleQueryBound\) keyed queries.
+  \lean{Interactive.DuplexSponge.prEvent_directExtraction_word_le_challenge,
+    Interactive.DuplexSponge.translatedProverWithOutput,
+    Interactive.DuplexSponge.translatedProverWithOutput_isQueryBound,
+    Interactive.DuplexSponge.wordGameThen_challenge_eq_fiatShamirExtraction}
+  \leanok
+  \uses{lem:dsfs_interaction_direct_extraction, lem:dsfs_interaction_bias_hop,
+    lem:dsfs_interaction_translated_prover}
+\end{lemma}
+
+\begin{theorem}[DSFS knowledge soundness {\cite[adapted from Theorem~6.2]{CO25}}]
+  \label{thm:dsfs_interaction_knowledge_soundness}
+  If the Fiat--Shamir verifier of the salted verifier of
+  \Cref{def:dsfs_interaction_salted_verifier} is knowledge sound with extractor \(E\), the salted
+  output decoders and error \(\kappa_{\mathrm{FS}}\) against provers making at most
+  \(\PublicOracleQueryBound\) keyed challenge queries, and the codec is a rate-aligned static
+  codec whose challenges have positive encoded length, then the DSFS verifier is knowledge sound
+  in the ideal duplex-sponge world with the extractor of \Cref{def:dsfs_interaction_extractor}
+  against adversaries making at most \(\PublicOracleQueryBound\) counted queries, with error
+  \[
+    \NARGKnowledgeSoundnessError\le\kappa_{\mathrm{FS}}
+      +\frac{(\PublicOracleQueryBound+L)^2}{|\Alphabet|^{\SpongeCapacity}}
+      +\PublicOracleQueryBound\cdot\max_i\DSFSCodecBias{i}+\sum_i\DSFSCodecBias{i}.
+  \]
+  The same holds with \(\kappa_{\mathrm{FS}}\) replaced by the state-restoration knowledge
+  soundness error \(\IPSRKnowledgeSoundnessError\) of the salted verifier, for the extractor built
+  from a state-restoration extractor.
+  \lean{Interactive.DuplexSponge.prEvent_extractionProgram_duplexSpongeFiatShamir_le,
+    Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith,
+    Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr}
+  \leanok
+  \uses{def:dsfs_interaction_extractor, def:dsfs_interaction_soundness_budget,
+    def:dsfs_interaction_salted_verifier}
+\end{theorem}
+\begin{proof}
+  \uses{lem:dsfs_interaction_direct_extraction, lem:dsfs_interaction_extraction_fiat_shamir}
+  After the extraction hybrids, replace decoded uniform words by uniform challenges at the cost
+  of the decoder bias. The last game is the salted Fiat--Shamir extraction game against the
+  translated prover that also returns the adversary's output, with \(E\) run on the rebuilt logs.
+  \leanok
+\end{proof}
+
+\begin{remark}[Comparison with {\cite[Theorem~6.2]{CO25}}]
+  \label{rem:dsfs_interaction_knowledge_soundness_comparison}
+  The differences listed in \Cref{rem:dsfs_interaction_soundness_comparison} apply. In addition:
+  \begin{itemize}
+    \item Every challenge has positive encoded length, so that the DSFS verifier queries the word
+      of every challenge and leaves the same word cache as the direct verifier. This is one of
+      the nondegeneracy conditions of \cite[Section~5]{CO25}; the soundness theorem does not need
+      it.
+    \item The extractor of \cite[Definition~3.6]{CO25} is a deterministic algorithm that receives
+      the instance, the argument string and the prover's query-answer trace. The extractor here
+      also reads private coins and the verifier's query log.
+    \item No running time is claimed: the translated prover and the extractor are noncomputable,
+      because the codec records only that its encoders are injective and has no decidable left
+      inverse.
+  \end{itemize}
+\end{remark}

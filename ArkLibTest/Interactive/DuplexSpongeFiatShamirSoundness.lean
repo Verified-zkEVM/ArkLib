@@ -5,17 +5,17 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 
 import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness
+import ArkLib.Interactive.FiatShamir.DuplexSponge.KnowledgeSoundness
 
-/-! Instantiate the soundness of duplex-sponge Fiat–Shamir on a protocol over bytes with one prover
-message and one challenge, with salt length `1`, rate `2` and capacity `1`. The statement is a
-byte `x` and a witness is a square root `w` of `x` modulo `256`. The prover sends one byte, the
-verifier answers with a two-byte challenge, and accepts iff the byte is a square root of `x` or
-the challenge is zero. The statement `2` has no square root.
+/-! Instantiate the soundness and knowledge soundness of duplex-sponge Fiat–Shamir on a protocol
+over bytes with one prover message and one challenge, with salt length `1`, rate `2` and capacity
+`1`. The statement is a byte `x` and a witness is a square root `w` of `x` modulo `256`. The
+prover sends one byte, the verifier answers with a two-byte challenge, and accepts iff the byte is
+a square root of `x` or the challenge is zero. The statement `2` has no square root.
 
 The codec encodes the message as one unit and decodes the challenge by the identity on two units,
 so its decoder bias is zero. The salt and the message fill one rate block, and the challenge
 fills the next one. The DSFS verifier makes at most `1 + 1 + 1 + 1 = 4` sponge queries. -/
-
 namespace Interactive.Tests.DuplexSpongeFiatShamirSoundness
 
 open Interactive.DuplexSponge OracleComp OracleSpec Oracle Interaction PFunctor FreeM
@@ -353,6 +353,144 @@ theorem soundness (world : StatefulOracle unifSpec ambient) :
       (output.const (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) 1 (3201 / 32768) := by
   have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) schedule sc aligned bias 1
     verifier world input output 1 _ (salted_srSoundness world 1)
+  rwa [error_eq] at h
+
+/-! ## Knowledge soundness
+
+The knowledge state function extracts the square root from the message. It is round-by-round
+knowledge sound with error `1/65536` at the challenge, hence the salted verifier is
+state-restoration knowledge sound with error `(Q + 1)/65536` for its completed-view extractor.
+With one sponge query, the DSFS extractor built from that extractor has error `3201/32768`. -/
+
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles schedule.toProtocol) :=
+  Classical.decEq _
+
+/-- The DSFS output decoder: the accepted unit statement has the unit witness. -/
+private abbrev decoder (_ : UInt8) : Extractor.OutputDecoder (roles := plainRoles)
+    (protocol := Protocol.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol))
+    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
+    (fun path => output.const (DuplexSponge.Proof UInt8 1 schedule.toProtocol)
+      (Protocol.narg.pathEquiv path)) :=
+  ⟨fun _ _ => some (), fun _ _ _ => some (), fun _ _ _ => ()⟩
+
+section RoundByRoundKnowledge
+
+variable {σ : Type} (impl : QueryImpl ambient (StateT σ ProbComp))
+
+/-- Every intermediate witness is a byte. Before the message it is a square root of the
+statement; after the message, the message is a square root; after the challenge, the message is
+a square root or the challenge is zero. Extraction replaces the witness by the message at the
+message step and keeps it otherwise. -/
+private def knowledge : KnowledgeStateFunction plainRoles salted UInt8 (fun _ _ => Unit)
+    input.Witness input.admissible input.rel
+    (fun x tr _ => saltedVerifier.validAcceptance impl x tr (fun _ => True)) where
+  Witness _ {_} _ _ := UInt8
+  toFun x {_} pathPrefix history w := match pathPrefix, history with
+    | .root _, _ => w * w = x
+    | .down _ (.root _), _ => w * w = x
+    | .down _ (.down _ (.root _)), history =>
+      let root : UInt8 := history.2.1.1
+      root * root = x
+    | .down _ (.down _ (.down _ _)), history =>
+      let root : UInt8 := history.2.1.1
+      let challenge : Word := history.2.2.1.1
+      root * root = x ∨ challenge = zeroWord
+  extractRoot _ w := w
+  extractStep _ {_ _} pathPrefix _ m w := by
+    cases pathPrefix with
+    | root => exact w
+    | down _ tail =>
+      cases tail with
+      | root => exact (show UInt8 from m)
+      | down _ _ => exact w
+  extractLeaf _ _ _ _ := 0
+  emptyTranscript _ _ _ h := h
+  proverMove pathPrefix _ _ howner m w hw := by
+    cases pathPrefix with
+    | root => exact hw
+    | down _ tail =>
+      cases tail with
+      | root => exact hw
+      | down _ tail =>
+        cases tail with
+        | root => exact nomatch howner
+        | down _ tail => cases tail
+  fullTranscript pathPrefix history x _ hvalid := by
+    cases pathPrefix with
+    | down _ tail =>
+      cases tail with
+      | down _ tail =>
+        cases tail with
+        | down _ tail =>
+          cases tail
+          obtain ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨⟩⟩ := history
+          exact accepts_of_validAcceptance hvalid
+
+/-- The extractor returns the message byte of the transcript. -/
+private theorem extractAlong_eq (x : UInt8) (tr : Transcript plainRoles salted) :
+    (knowledge impl).extractAlong x tr () = messageOf tr := by
+  rcases tr with ⟨_, _, _, ⟨⟩⟩
+  rfl
+
+/-- A bad challenge is zero, which has probability `1/65536`. -/
+private theorem knowledge_bounded :
+    (knowledge impl).LocallyBoundedOfNodes (challengeQueryImpl plainRoles salted)
+      (fun _ => 1 / 65536) := by
+  intro x _ a next pathPrefix h history
+  cases pathPrefix with
+  | root => exact nomatch h
+  | down _ tail =>
+    cases tail with
+    | root => exact nomatch h
+    | down _ tail =>
+      cases tail with
+      | root =>
+        erw [prefixSampleAt_ofNodes, sampleAt_challenge]
+        let : MeasurableSpace Word := ⊤
+        have hzero : 𝒟[($ᵗ Word : ProbComp Word)] {zeroWord} = 1 / 65536 := by
+          rw [SampleableType.evalDist_uniformSample_singleton, card_Word]
+          norm_num
+        refine le_of_le_of_eq (MeasureTheory.measure_mono ?_) hzero
+        rintro c ⟨_, hbefore, hafter⟩
+        exact hafter.resolve_left hbefore
+      | down _ tail => cases tail
+
+end RoundByRoundKnowledge
+
+/-- The completed-view extractor of the knowledge state function. -/
+private noncomputable abbrev srExtractor (world : StatefulOracle unifSpec ambient) :=
+  (knowledge world.impl).srExtractor (ambient := ambient)
+    (WitOut := fun _ path => saltedFamily (fun _ => Unit) ⟨path, ()⟩) fun _ _ _ => some ()
+
+/-- The salted verifier is state-restoration knowledge sound with error `(Q + 1)/65536`. -/
+private theorem salted_srKnowledgeSoundness (world : StatefulOracle unifSpec ambient) (Q : ℕ) :
+    saltedVerifier.srKnowledgeSoundnessWith world fsKeyedCounts input
+      (output.const (Path salted))
+      (FiatShamir.srClaim fun x => saltedDecoder output (decoder x))
+      (FiatShamir.srWitness fun x => saltedDecoder output (decoder x))
+      (FiatShamir.srReadOut fun x => saltedDecoder output (decoder x)) (srExtractor world) Q
+      ((Q + 1 : ℕ) * (1 / 65536)) :=
+  saltedVerifier.srKnowledgeSoundnessWith_mono world fsKeyedCounts
+    (Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (knowledge world.impl)
+      (knowledge_bounded world.impl) _ (fun _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩)
+      (fun _ => trivial) Q)
+    le_rfl (srError_le_uniform (fun _ => le_rfl) fun path => by
+      obtain ⟨_, _, _, ⟨⟩⟩ := path
+      exact le_of_eq rfl)
+
+/-- DSFS knowledge soundness of the fixture at one sponge query, with the DSFS extractor of the
+completed-view extractor and error `3201/32768`. -/
+theorem knowledgeSoundness (world : StatefulOracle unifSpec ambient) :
+    NARG.Verifier.knowledgeSoundnessWith
+      (Verifier.duplexSpongeFiatShamir verifier (StaticCodec.toCodec schedule sc) 1)
+      (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
+      (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8)) input
+      (output.const (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) 1 decoder
+      (dsfsExtractor (StaticCodec.toCodec schedule sc) (srExtractor world).toNARG)
+      (3201 / 32768) := by
+  have h := Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith_of_sr (StmtIn := UInt8)
+    schedule sc aligned (fun ⟨.inr ⟨_, .inl _⟩, _⟩ => Nat.two_pos) bias 1 verifier world input
+    output decoder (srExtractor world) 1 _ (salted_srKnowledgeSoundness world 1)
   rwa [error_eq] at h
 
 end Interactive.Tests.DuplexSpongeFiatShamirSoundness
