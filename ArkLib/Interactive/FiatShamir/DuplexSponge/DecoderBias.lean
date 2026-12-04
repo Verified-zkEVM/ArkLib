@@ -57,6 +57,13 @@ def PositionBias.total {schedule : StaticProtocol}
     (bias : PositionBias schedule codec) : ℝ≥0 :=
   ∑ i : Fin schedule.challengeCount, bias.bound i
 
+/-- The largest fixed-position decoder-bias bound. -/
+def PositionBias.max {schedule : StaticProtocol}
+    {codec : Codec schedule.toProtocol U} [SampleableType U]
+    [∀ node, SampleableType (challengeSpec plainRoles schedule.toProtocol node)]
+    (bias : PositionBias schedule codec) : ℝ≥0 :=
+  Finset.univ.sup bias.bound
+
 /-- A decoder-bias bound stated with the uniform sampler `sampleUnit` holds with the same bounds
 for any other uniform sampler `sampleUnit'`, since both have the same distribution. -/
 def PositionBias.withUnitSampler {schedule : StaticProtocol}

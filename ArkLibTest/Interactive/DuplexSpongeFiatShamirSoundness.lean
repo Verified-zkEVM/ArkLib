@@ -1,0 +1,358 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
+-/
+
+import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness
+
+/-! Instantiate the soundness of duplex-sponge Fiat–Shamir on a protocol over bytes with one prover
+message and one challenge, with salt length `1`, rate `2` and capacity `1`. The statement is a
+byte `x` and a witness is a square root `w` of `x` modulo `256`. The prover sends one byte, the
+verifier answers with a two-byte challenge, and accepts iff the byte is a square root of `x` or
+the challenge is zero. The statement `2` has no square root.
+
+The codec encodes the message as one unit and decodes the challenge by the identity on two units,
+so its decoder bias is zero. The salt and the message fill one rate block, and the challenge
+fills the next one. The DSFS verifier makes at most `1 + 1 + 1 + 1 = 4` sponge queries. -/
+
+namespace Interactive.Tests.DuplexSpongeFiatShamirSoundness
+
+open Interactive.DuplexSponge OracleComp OracleSpec Oracle Interaction PFunctor FreeM
+  Interaction.TwoParty.Lens
+open scoped ENNReal
+
+/-! ## Fixture -/
+
+private instance : SpongeSize UInt8 where
+  N := 3
+  R := 2
+
+private instance : VCVCompatible UInt8 where
+
+private abbrev ambient : OracleSpec PEmpty := []ₒ
+
+/-- A challenge of two bytes. -/
+private abbrev Word := Vector UInt8 2
+
+/-- The zero challenge. -/
+private abbrev zeroWord : Word := #v[0, 0]
+
+/-- One message byte, then one two-byte challenge. -/
+private def schedule : StaticProtocol := .message UInt8 (.challenge Word .done)
+
+private theorem encode_injective : Function.Injective fun m : UInt8 => (#v[m] : Vector UInt8 1) :=
+  fun _ _ h => by simpa using congrArg (·[0]) h
+
+/-- Encode the message as one unit and decode the challenge by the identity on two units. -/
+private def sc : StaticCodec UInt8 schedule :=
+  .message 1 (fun m => #v[m]) encode_injective (.challenge 2 id Function.surjective_id .done)
+
+/-- The challenge starts at a full squeeze cursor. -/
+private theorem aligned : sc.ChallengesAligned := ⟨rfl, trivial⟩
+
+/-! `ChallengesAligned` also constrains the challenges after the first: a later challenge needs a
+message of positive size since the previous one. -/
+
+/-- A challenge after a message of positive size is aligned. -/
+example : (StaticCodec.challenge (U := UInt8) (tail := .message UInt8 (.challenge Word .done)) 2
+    id Function.surjective_id (.message 1 (fun m => #v[m]) encode_injective
+      (.challenge 2 id Function.surjective_id .done))).ChallengesAligned :=
+  ⟨rfl, rfl, trivial⟩
+
+/-- Two adjacent challenges are not aligned. -/
+example : ¬ (StaticCodec.challenge (U := UInt8) (tail := .challenge Word .done) 2 id
+    Function.surjective_id (.challenge 2 id Function.surjective_id .done)).ChallengesAligned :=
+  fun h => Bool.false_ne_true h.2.1
+
+/-- A challenge after an empty message is not aligned. -/
+example : ¬ (StaticCodec.challenge (U := UInt8) (tail := .message Unit (.challenge Word .done)) 2
+    id Function.surjective_id (.message 0 (fun _ => #v[]) (fun _ _ _ => rfl)
+      (.challenge 2 id Function.surjective_id .done))).ChallengesAligned :=
+  fun h => Bool.false_ne_true h.2.1
+
+private abbrev salted : Protocol := saltedProtocol UInt8 1 schedule.toProtocol
+
+private instance (c : ChallengeNode plainRoles schedule.toProtocol) :
+    SampleableType (challengeSpec plainRoles schedule.toProtocol c) :=
+  match c with
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (SampleableType Word)
+  | ⟨.inr ⟨_, .inr ⟨_, node⟩⟩, _⟩ => nomatch node
+
+private instance (c : ChallengeNode plainRoles salted) :
+    SampleableType (challengeSpec plainRoles salted c) :=
+  match c with
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, _⟩ => inferInstanceAs (SampleableType Word)
+  | ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, node⟩⟩⟩, _⟩ => nomatch node
+
+private noncomputable instance : DecidableEq (ChallengeNode plainRoles salted) :=
+  Classical.decEq _
+
+/-- Accept iff the message is a square root of the statement or the challenge is zero. -/
+private def verifier :
+    Interactive.Verifier ambient schedule.toProtocol UInt8 (fun _ => Unit) where
+  decide x _ view :=
+    let root : UInt8 := view.val.1
+    let challenge : Word := view.val.2.1
+    if root * root = x ∨ challenge = zeroWord then pure () else failure
+
+/-- A witness for the statement `x` is a square root of `x` modulo `256`. -/
+private abbrev input : PromiseRelation UInt8 := .ofRel fun (x w : UInt8) => w * w = x
+
+private abbrev output : PromiseRelation Unit := .ofRel fun (_ : Unit) (_ : Unit) => True
+
+private abbrev saltedVerifier := prependSaltVerifier (U := UInt8) verifier 1
+
+/-- The message byte of a salted transcript. -/
+private def messageOf (tr : Transcript plainRoles salted) : UInt8 := tr.2.1
+
+/-- The challenge word of a salted transcript. -/
+private def challengeOf (tr : Transcript plainRoles salted) : Word := tr.2.2.1
+
+/-- The salted verifier accepts only transcripts whose message is a square root of the statement
+or whose challenge is zero. -/
+private theorem accepts_of_validAcceptance {σ : Type} {impl : QueryImpl ambient (StateT σ ProbComp)}
+    {x : UInt8} {tr : Transcript plainRoles salted} {P : Unit → Prop}
+    (h : saltedVerifier.validAcceptance impl x tr P) :
+    messageOf tr * messageOf tr = x ∨ challengeOf tr = zeroWord := by
+  rcases tr with ⟨salt, m, c, ⟨⟩⟩
+  simp only [Verifier.validAcceptance, saltedVerifier, prependSaltVerifier, verifier] at h
+  split at h
+  · next hc => exact hc
+  · simp at h
+
+/-! ## Runtime evidence
+
+The codec, the query count, the salted protocol and the salted verifier are computable. -/
+
+-- `2` has no square root modulo `256`, and `4` has one.
+/-- info: true -/
+#guard_msgs in
+#eval decide (!((List.range 256).any fun n => n.toUInt8 * n.toUInt8 == 2))
+/-- info: true -/
+#guard_msgs in
+#eval decide ((List.range 256).any fun n => n.toUInt8 * n.toUInt8 == 4)
+
+/-- info: true -/
+#guard_msgs in
+#eval decide (sc.verifierQueryCount 1 = 4)
+/-- info: true -/
+#guard_msgs in
+#eval decide (honestBudget UInt8 schedule sc.sizes = 2)
+/-- info: true -/
+#guard_msgs in
+#eval decide ((show Nat × Nat × Unit from sc.sizes) == (1, 2, ()))
+
+/-- info: true -/
+#guard_msgs in
+#eval decide (((StaticCodec.toCodec schedule sc).encode ⟨.inl (), rfl⟩ (7 : UInt8)).toList = [7])
+/-- info: true -/
+#guard_msgs in
+#eval decide ((show Word from (StaticCodec.toCodec schedule sc).decode
+  ⟨.inr ⟨(7 : UInt8), .inl ()⟩, rfl⟩ #v[3, 5]) == #v[3, 5])
+/-- info: true -/
+#guard_msgs in
+#eval decide
+  ((StaticCodec.toCodec schedule sc).challengeSize ⟨.inr ⟨(7 : UInt8), .inl ()⟩, rfl⟩ = 2)
+
+/-- Run the salted verifier on the salt `9`, the message `root` and the challenge `c`. -/
+private def runSalted (x root : UInt8) (c : Word) : Option Unit :=
+  let tr : Transcript plainRoles salted := ⟨#v[9], root, c, ⟨⟩⟩
+  (simulateQ (⟨fun q => q.elim⟩ : QueryImpl ambient Id)
+    (saltedVerifier.decide x tr.path (toPlainView _ tr)).run).run
+
+/-- info: true -/
+#guard_msgs in
+#eval decide (runSalted 4 2 #v[1, 1] = some ())
+/-- info: true -/
+#guard_msgs in
+#eval decide (runSalted 4 3 #v[1, 1] = none)
+/-- info: true -/
+#guard_msgs in
+#eval decide (runSalted 2 3 #v[0, 0] = some ())
+
+private abbrev Log := Array String
+
+/-- Answer hash and permutation queries with fixed functions, and log them. -/
+private def spongeImpl : QueryImpl (ambient + duplexSpongeOracle UInt8 UInt8) (StateM Log) where
+  toFun
+    | .inl q => q.elim
+    | .inr (.inl _) => fun log => (#v[0], log.push "hash")
+    | .inr (.inr (.inl s)) => fun log => (s.map (· + 1), log.push "forward")
+    | .inr (.inr (.inr s)) => fun log => (s.map (· - 1), log.push "inverse")
+
+/-- Run the DSFS verifier on the statement `x`, the salt `9` and the message `root`. -/
+private def runDSFS (x root : UInt8) : Option Unit × Log :=
+  let tr : Transcript plainRoles (Protocol.narg (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) :=
+    ⟨(#v[9], ⟨root, (), ()⟩), ()⟩
+  (simulateQ spongeImpl
+    ((Verifier.duplexSpongeFiatShamir verifier (StaticCodec.toCodec schedule sc) 1).decide x
+      tr.path (toPlainView _ tr)).run).run #[]
+
+-- The salt and the message share one rate block, and the challenge is squeezed from the next
+-- state: the DSFS verifier makes one hash query and one permutation call, within the per-move
+-- count `4`. It accepts a square root and rejects a non-root whose squeezed challenge is not zero.
+/-- info: true -/
+#guard_msgs in
+#eval decide ((runDSFS 4 2).2 == #["hash", "forward"])
+/-- info: true -/
+#guard_msgs in
+#eval decide ((runDSFS 4 2).2.size ≤ sc.verifierQueryCount 1)
+/-- info: true -/
+#guard_msgs in
+#eval decide ((runDSFS 4 2).1 == some ())
+/-- info: true -/
+#guard_msgs in
+#eval decide ((runDSFS 4 3).1 == none)
+
+/-! ## The state-restoration premise
+
+The salted verifier is round-by-round sound with error `1/65536` at its only challenge, hence
+state-restoration sound with error `(Q + 1)/65536`. -/
+
+private theorem card_UInt8 : Fintype.card UInt8 = 256 := by
+  rw [← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt8]
+  rfl
+
+private theorem card_Word : Fintype.card Word = 65536 := by
+  rw [Fintype.card_congr Equiv.rootVectorEquivFin, Fintype.card_fun, Fintype.card_fin, card_UInt8]
+  rfl
+
+/-- The salted protocol draws its challenge word uniformly. -/
+private theorem sampleAt_challenge (salt : Vector UInt8 1) (m : UInt8) (h) :
+    sampleAt plainRoles (challengeQueryImpl plainRoles salted) (.down salt (.down m (.root _))) h =
+      ($ᵗ Word : ProbComp Word) :=
+  LawfulFunctor.id_map _
+
+
+section RoundByRound
+
+variable {σ : Type} (impl : QueryImpl ambient (StateT σ ProbComp))
+
+/-- The statement has a square root before the message; after the message, the message is a
+square root; after the challenge, the message is a square root or the challenge is zero. -/
+private def state : StateFunction plainRoles salted UInt8 input.admissible input.language
+    (fun stmt tr => saltedVerifier.validAcceptance impl stmt tr
+      ((output.const (Path salted) tr.path).language)) where
+  toFun {_} pathPrefix history x := match pathPrefix, history with
+    | .root _, _ => input.language x
+    | .down _ (.root _), _ => input.language x
+    | .down _ (.down _ (.root _)), history =>
+      let root : UInt8 := history.2.1.1
+      root * root = x
+    | .down _ (.down _ (.down _ _)), history =>
+      let root : UInt8 := history.2.1.1
+      let challenge : Word := history.2.2.1.1
+      root * root = x ∨ challenge = zeroWord
+  emptyTranscript _ _ h := h
+  proverMove pathPrefix history x howner hnot m := by
+    cases pathPrefix with
+    | root => exact hnot
+    | down _ tail =>
+      cases tail with
+      | root => exact fun h => hnot ⟨m, h⟩
+      | down _ tail =>
+        cases tail with
+        | root => exact nomatch howner
+        | down _ tail => cases tail
+  fullTranscript pathPrefix history x hnot := by
+    cases pathPrefix with
+    | down _ tail =>
+      cases tail with
+      | down _ tail =>
+        cases tail with
+        | down _ tail =>
+          cases tail
+          obtain ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨⟩⟩ := history
+          exact fun h => hnot (accepts_of_validAcceptance h)
+
+/-- The challenge is zero with probability `1/65536`. -/
+private theorem salted_rbrSoundness :
+    saltedVerifier.rbrSoundness impl input (output.const (Path salted))
+      (challengeQueryImpl plainRoles salted) (fun _ => 1 / 65536) := by
+  refine ⟨state impl, ?_⟩
+  intro x _ _ a next pathPrefix h history
+  cases pathPrefix with
+  | root => exact nomatch h
+  | down _ tail =>
+    cases tail with
+    | root => exact nomatch h
+    | down _ tail =>
+      cases tail with
+      | root =>
+        rw [sampleAt_challenge]
+        let : MeasurableSpace Word := ⊤
+        have hzero : 𝒟[($ᵗ Word : ProbComp Word)] {zeroWord} = 1 / 65536 := by
+          rw [SampleableType.evalDist_uniformSample_singleton, card_Word]
+          norm_num
+        refine le_of_le_of_eq (MeasureTheory.measure_mono ?_) hzero
+        rintro c ⟨hbefore, hafter⟩
+        exact hafter.resolve_left hbefore
+      | down _ tail => cases tail
+
+end RoundByRound
+
+/-- The salted verifier is state-restoration sound with error `(Q + 1)/65536`. -/
+private theorem salted_srSoundness (world : StatefulOracle unifSpec ambient) (Q : ℕ) :
+    saltedVerifier.srSoundness world fsKeyedCounts input (output.const (Path salted)) Q
+      ((Q + 1 : ℕ) * (1 / 65536)) :=
+  Verifier.srSoundness_of_rbrSoundness_uniform (salted_rbrSoundness world.impl)
+    (fun _ => trivial) (fun _ => le_rfl) fun path => by
+      obtain ⟨_, _, _, ⟨⟩⟩ := path
+      exact le_of_eq rfl
+
+/-! ## Soundness
+
+With one sponge query, the error is `2/65536` for the salted verifier, `(1 + 4)²/256` for a
+capacity collision, and zero for the decoder bias: `3201/32768` in total. -/
+
+private theorem decode_bijective (node : ChallengeNode plainRoles schedule.toProtocol) :
+    Function.Bijective ((StaticCodec.toCodec schedule sc).decode node) :=
+  match node with
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ => Function.bijective_id
+  | ⟨.inr ⟨_, .inr ⟨_, node⟩⟩, _⟩ => nomatch node
+
+/-- The identity decoder has no bias. -/
+private noncomputable def bias : Codec.PositionBias schedule (StaticCodec.toCodec schedule sc) where
+  bound _ := 0
+  decode_isBiased node := by
+    rw [discreteTVDist.eq_zero_of_evalDistEq
+      (SampleableType.map_uniformSample_evalDistEq_of_bijective
+        (β := challengeSpec plainRoles schedule.toProtocol node) (decode_bijective node)).symm]
+    simp
+
+private theorem bias_max : bias.max = 0 := by simp [Codec.PositionBias.max, bias]
+
+private theorem bias_total : bias.total = 0 := by simp [Codec.PositionBias.total, bias]
+
+/-- The error of the fixture at one sponge query. -/
+private theorem error_eq :
+    ((1 + 1 : ℕ) : ℝ≥0∞) * (1 / 65536) +
+        ((1 + sc.verifierQueryCount 1 : ℕ) : ℝ≥0∞) ^ 2 /
+          (Fintype.card UInt8 : ℝ≥0∞) ^ SpongeSize.C UInt8 +
+        (1 : ℕ) * (bias.max : ℝ≥0∞) + (bias.total : ℝ≥0∞) =
+      3201 / 32768 := by
+  have hL : sc.verifierQueryCount 1 = 4 := rfl
+  have hC : SpongeSize.C UInt8 = 1 := rfl
+  rw [hL, hC, card_UInt8, bias_max, bias_total]
+  norm_num
+  rw [← ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness),
+    ENNReal.toReal_add (by finiteness) (by finiteness)]
+  simp only [ENNReal.toReal_mul, ENNReal.toReal_div]
+  norm_num
+
+/-- DSFS soundness of the fixture at one sponge query, with error `3201/32768`. -/
+theorem soundness (world : StatefulOracle unifSpec ambient) :
+    (Verifier.duplexSpongeFiatShamir verifier (StaticCodec.toCodec schedule sc) 1).soundness
+      (idealWorldWith (StmtIn := UInt8) (U := UInt8) world).toStatefulOracle
+      (publicQueryCounts (ι := PEmpty) (StmtIn := UInt8) (U := UInt8)) input
+      (output.const (DuplexSponge.Proof UInt8 1 schedule.toProtocol)) 1 (3201 / 32768) := by
+  have h := Verifier.duplexSpongeFiatShamir_soundness (StmtIn := UInt8) schedule sc aligned bias 1
+    verifier world input output 1 _ (salted_srSoundness world 1)
+  rwa [error_eq] at h
+
+end Interactive.Tests.DuplexSpongeFiatShamirSoundness

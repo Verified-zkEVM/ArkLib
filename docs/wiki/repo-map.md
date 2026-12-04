@@ -70,7 +70,8 @@ home_page/            site assets and assembled website root
   `Programming.lean`, the zero-knowledge hybrids are in `ZeroKnowledge/`, and the
   zero-knowledge theorem is in `ZeroKnowledge.lean`, with its round and decoder conditions in
   `Nondegeneracy.lean` and `DecoderBias.lean`; static codecs are in `StaticCodec.lean`, the salted
-  verifier is in `SaltedVerifier.lean`, and the soundness hybrids are in `Soundness/`; see
+  verifier is in `SaltedVerifier.lean`, the soundness hybrids are in `Soundness/`, and the
+  soundness theorem is in `Soundness.lean`; see
   [fiat-shamir.md](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
 - `ProofSystem/Sumcheck/` contains native Sumcheck statements and arithmetic (`Types`,
   `IndexedDomain`), its fixed protocol (`Tree`), and its indexed verifier and round-by-round proof
