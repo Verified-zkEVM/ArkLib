@@ -412,7 +412,12 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
   obtain ⟨state, hs⟩ := h
   classical
   by_contra hf
-  simp [indexedVerifier, OracleMap.fst, indexedOutputRelation, Relation.language, hf] at hs
+  let : MeasurableSpace (Option (RoundStatement R n (Fin.last n))) := ⊤
+  simp only [StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure, evalDist_pure] at hs
+  rw [MeasureTheory.Measure.dirac_apply, Set.indicator_of_notMem] at hs
+  · exact (lt_irrefl 0) hs
+  · rintro ⟨t, ht, _, hrel⟩
+    exact hf ⟨t, ht, hrel⟩
 
 /-- The indexed verifier's soundness state follows the current remaining-sum claim. -/
 noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
@@ -438,9 +443,11 @@ noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
 
 /-- Native round-by-round soundness holds over every finite indexed domain. -/
 theorem indexedVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι σ : Type} (ambient : OracleSpec ι) (impl : QueryImpl ambient (StateT σ ProbComp)) :
+    {ι σ : Type} [Nonempty σ] (ambient : OracleSpec ι)
+      (impl : QueryImpl ambient (StateT σ ProbComp)) :
     (indexedVerifier R deg n D ambient).rbrSoundness impl
-      (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
+      (indexedInputRelation D).language
+        (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
       (indexedDraw (R := R) (deg := deg) n)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   refine ⟨indexedStateFunction D impl, fun stmt _ a rest sp h history => ?_⟩
@@ -468,8 +475,10 @@ theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
     {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient) :
     (indexedVerifier R deg n D ambient).soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
-      (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
+      (indexedInputRelation D).language
+        (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
+  let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   simpa only [nsmul_eq_mul] using
     (OracleVerifier.soundness_of_rbrSoundness_uniform (world := world)
       (indexedVerifier_rbrSoundness D ambient world.impl) (fun _ => le_rfl)

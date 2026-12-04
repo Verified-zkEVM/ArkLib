@@ -189,7 +189,7 @@ theorem perfectCompleteness
           (Prover.withCoins (ambient := ambient) (honestProver D x.1 x.2)))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   let : MeasurableSpace (Fin n → R) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
+  intro x _ hx
   rcases x with ⟨stmt, oStmt⟩
   dsimp only
   rw [OracleVerifier.runWithCoins_liftProver, run_verifier_honestProver, liftComp_map,

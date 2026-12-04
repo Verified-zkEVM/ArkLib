@@ -236,16 +236,16 @@ private theorem escapeAlong_toPrefixTest (protocol : Protocol)
 
 namespace StateFunction
 
-variable {language : StmtIn → Prop} {accepts : StmtIn → Transcript plainRoles protocol →
+variable {language : Set StmtIn} {accepts : StmtIn → Transcript plainRoles protocol →
     Prop}
 
-/-- Holds when the key's statement is false and the table's answer
+/-- Holds when the key's statement is outside the input language and the table's answer
 changes the state from false to true at that key's challenge prefix. -/
 @[no_expose] def badPlainKey (F : StateFunction plainRoles protocol StmtIn language
     accepts)
     (key : StmtIn × ChallengeNode plainRoles protocol) (table : PlainTable StmtIn protocol) :
       Prop :=
-  ¬ language key.1 ∧
+  key.1 ∉ language ∧
     badPlainEntry (fun stmt => flipTest (fun pathPrefix history => F.toFun pathPrefix history
       stmt)) key table
 
@@ -257,7 +257,7 @@ theorem badPlainKey_resample_bound
       q)]
     {F : StateFunction plainRoles protocol StmtIn language accepts}
     {ε : ChallengeNode plainRoles protocol → ENNReal}
-    (bounded : ∀ stmt, ¬ language stmt →
+    (bounded : ∀ stmt ∉ language,
       ∀ (a : PlainPos) (next : PlainPoly.B a → Protocol)
         (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner plainRoles a = .receiver)
         (history : PartialTranscriptAt plainRoles pathPrefix),
@@ -270,7 +270,7 @@ theorem badPlainKey_resample_bound
     (key : StmtIn × ChallengeNode plainRoles protocol) (table : PlainTable StmtIn protocol) :
     Pr{let u ← $ᵗ keyedChallengeSpec StmtIn protocol key}[
       F.badPlainKey key (Function.update table key u)] ≤ ε key.2 := by
-  by_cases hl : language key.1
+  by_cases hl : key.1 ∈ language
   · simp [badPlainKey, hl]
   · simp only [badPlainKey, hl, not_false_eq_true, true_and]
     apply badPlainEntry_resample_bound _ _ key table
@@ -279,13 +279,13 @@ theorem badPlainKey_resample_bound
     rw [prEvent_eq_evalDist_of_discrete]
     exact bounded key.1 hl a next pathPrefix h history
 
-/-- An accepted transcript for a false statement contains a bad answer in every
-table that agrees with the transcript's challenge entries. -/
+/-- An accepted transcript for a statement outside the input language contains a bad answer
+in every table that agrees with the transcript's challenge entries. -/
 theorem exists_badPlainKey (F : StateFunction plainRoles protocol StmtIn language
     accepts)
     {stmt : StmtIn} {tr : Transcript plainRoles protocol} (table : PlainTable StmtIn protocol)
     (hit : ∀ e ∈ tr.challengeEntries, table (stmt, e.1) = e.2)
-    (hl : ¬ language stmt) (hv : accepts stmt tr) :
+    (hl : stmt ∉ language) (hv : accepts stmt tr) :
     ∃ e ∈ tr.challengeEntries, F.badPlainKey (stmt, e.1) table := by
   obtain ⟨e, he, hb⟩ := PrefixTest.Along.exists_entry protocol
     (flipTest fun pathPrefix history => F.toFun pathPrefix history stmt) tr (fun q => table (stmt,

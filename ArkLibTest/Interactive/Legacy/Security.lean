@@ -84,11 +84,11 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       (Outcome plainRoles (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
     𝒟[(world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))).experiment
         ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
-      {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε := by
+      {⟨_, _, decision⟩ | ∃ t, decision = some t ∧ t ∈ langOut} ≤ ε := by
   have hs := (soundness_iff world lastIfTrue langIn langOut ε).mpr h
   rw [Interactive.Verifier.soundness_iff] at hs
   exact hs (fun _ => Bool) stmt
-    (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
+    hstmt cheat
 
 /-- The original legacy soundness predicate also bounds the coin-enabled interaction game. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
@@ -99,11 +99,11 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       (Outcome plainRoles (protocol twoWay) (fun _ => Bool) (fun _ => Nat)) := ⊤
     𝒟[(world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))).experiment
         ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
-      {obs | ∃ t, obs.2.2 = some t ∧ (legacyLang langOut).language t} ≤ ε := by
+      {⟨_, _, decision⟩ | ∃ t, decision = some t ∧ t ∈ langOut} ≤ ε := by
   have hs := soundness_of_legacy world lastIfTrue h
   rw [Interactive.Verifier.soundness_iff] at hs
   exact hs (fun _ => Bool) stmt
-    (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) cheat
+    hstmt cheat
 
 /-- A test prover that draws private coins in both message rounds, while preparing the challenge
 continuation, and at output. The final message's sample space depends on the accumulated state. -/
@@ -141,7 +141,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (langIn langOut : Set Nat) (ε : ℝ≥0)
     (h : (embedVerifier lastIfTrue).soundness
       (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-      (legacyLang langIn) ((legacyLang langOut).const _) ε) :
+      langIn (fun _ => langOut) ε) :
     (lastIfTrue.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
       world.init world.withImports.impl langIn langOut ε :=
   (soundness_iff world lastIfTrue langIn langOut ε).mp h
@@ -273,8 +273,7 @@ terminal certificates. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Unit ProbComp))
     (langIn langOut : Set Nat) (ε : twoWay.ChallengeIdx → ℝ≥0)
     (h : lastIfTrue.rbrSoundness (pure ()) impl langIn langOut ε) :
-    (embedVerifier lastIfTrue).rbrSoundness impl (legacyLang langIn)
-      ((legacyLang langOut).const _)
+    (embedVerifier lastIfTrue).rbrSoundness impl langIn (fun _ => langOut)
       (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) :=
   embedVerifier_rbrSoundness (pure ()) impl lastIfTrue langIn langOut ε
@@ -285,8 +284,7 @@ every `init`. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp)) (langIn langOut : Set Nat)
     (ε : twoWay.ChallengeIdx → ℝ≥0)
-    (h : (embedVerifier lastIfTrue).rbrSoundness impl (legacyLang langIn)
-      ((legacyLang langOut).const _)
+    (h : (embedVerifier lastIfTrue).rbrSoundness impl langIn (fun _ => langOut)
       (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c))) :
     lastIfTrue.rbrSoundness init impl langIn langOut ε :=
@@ -331,8 +329,7 @@ embedded verifier through the guarded certificates. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (StateT Bool ProbComp))
     (langIn langOut : Set Nat) (ε : twoWay.ChallengeIdx → ℝ≥0)
     (h : lastIfTrue.rbrSoundness (pure false) impl langIn langOut ε) :
-    (embedVerifier lastIfTrue).rbrSoundness impl (legacyLang langIn)
-      ((legacyLang langOut).const _)
+    (embedVerifier lastIfTrue).rbrSoundness impl langIn (fun _ => langOut)
       (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) :=
   embedVerifier_rbrSoundness (pure false) impl lastIfTrue langIn langOut ε

@@ -326,7 +326,7 @@ theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpe
   let : MeasurableSpace (Outcome oracleRoles zero
     (fun tr => (_ : OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles) tr.path) × Unit)
     (OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles))) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun stmt w (h : stmt.1 % 2 = 0) => ?_⟩
+  refine fun stmt w (h : stmt.1 % 2 = 0) => ?_
   change 1 - 0 ≤ 𝒟[oracle.experiment
     ((StageChain.Provers.stage evenVerifier evenProver).runOutcome stmt.1 stmt.2 w)] _
   rw [even_runOutcome stmt.1 stmt.2 h]

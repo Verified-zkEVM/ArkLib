@@ -78,7 +78,7 @@ theorem srSoundness_to_legacy
     (V : _root_.Verifier []ₒ StmtIn T pSpec)
     (langIn : Set StmtIn) (langOut : Set T) (Q : ℕ) (ε : ENNReal)
     (h : (embedSaltedVerifier Salt V).srSoundness srEmptyWorld (srCounts StmtIn Salt pSpec)
-      (legacyLang langIn) ((legacyLang langOut).const _) Q ε) :
+      langIn (fun _ => langOut) Q ε) :
     _root_.Verifier.StateRestoration.soundnessQueryBounded
       init IP.emptyImpl langIn langOut V legacyCounts Q ε := by
   intro P hP

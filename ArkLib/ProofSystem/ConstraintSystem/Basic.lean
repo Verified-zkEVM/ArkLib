@@ -159,8 +159,8 @@ end Hom
 
 /-- Morphisms preserve membership in the underlying relation's language. -/
 theorem Hom.isSatisfiable_map {C D : ConstraintSystem} (f : Hom C D)
-    {i : C.Index} {s : C.Stmt i} {o : C.OStmt i} (hs : (C.toRelation i).language (s, o)) :
-    (D.toRelation (f.index i)).language (f.stmt i s, f.oStmt i s o) := by
+    {i : C.Index} {s : C.Stmt i} {o : C.OStmt i} (hs : (s, o) ∈ (C.toRelation i).language) :
+    (f.stmt i s, f.oStmt i s o) ∈ (D.toRelation (f.index i)).language := by
   obtain ⟨w, h⟩ := hs
   exact ⟨f.wit i s o w, f.preserves i s o w h⟩
 
@@ -205,7 +205,7 @@ variable {C : ConstraintSystem} {i : C.Index} (B : BehavioralContract C i)
 /-- Under the assumptions, the constraint system is satisfiable at `i` for every statement.
 This is the most immediately useful corollary of `completeness`. -/
 theorem isSatisfiable_of_assumptions {s : C.Stmt i} (hs : B.Assumptions s) :
-    ∃ o, (C.toRelation i).language (s, o) := by
+    ∃ o, (s, o) ∈ (C.toRelation i).language := by
   obtain ⟨o, w, hsat, _⟩ := B.completeness s hs
   exact ⟨o, w, hsat⟩
 

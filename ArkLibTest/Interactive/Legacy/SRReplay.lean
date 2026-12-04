@@ -202,12 +202,12 @@ private theorem legacyBoundOne : _root_.Verifier.StateRestoration.soundnessQuery
 
 /-- A zero-move prover succeeds with probability at most one half. -/
 example : (embedSaltedVerifier Unit (replayVerifier (StmtIn := Unit))).srSoundness srEmptyWorld
-    (srCounts Unit Unit replaySpec) (legacyLang ∅) ((legacyLang {true}).const _) 0 (1 / 2) :=
+    (srCounts Unit Unit replaySpec) ∅ (fun _ => {true}) 0 (1 / 2) :=
   srSoundness_of_legacy init init_uniform replayVerifier ∅ {true} 0 (1 / 2) legacyBoundZero
 
 /-- The one-move bound is one. -/
 example : (embedSaltedVerifier Unit (replayVerifier (StmtIn := Unit))).srSoundness srEmptyWorld
-    (srCounts Unit Unit replaySpec) (legacyLang ∅) ((legacyLang {true}).const _) 1 1 :=
+    (srCounts Unit Unit replaySpec) ∅ (fun _ => {true}) 1 1 :=
   srSoundness_of_legacy init init_uniform replayVerifier ∅ {true} 1 1 legacyBoundOne
 
 private abbrev ReplayProver := SRProver []ₒ Unit Tree (fun _ _ => Unit)

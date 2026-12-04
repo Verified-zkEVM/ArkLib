@@ -137,20 +137,22 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
     (prover : Prover oracleRoles ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
       (Impl.Representation.evaluate R deg) count) (fun _ => Out))
     (hfalse : ¬ indexedRelation D _ stmt (data ())) :
-    Pr{let result ← (executeExperiment D ambient world start count finish.le stmt data prover)}[
-      ∃ t, result.2 = some t ∧ indexedRelation D _ t.1 (t.2 ())] ≤
+    Pr{let (_, decision) ← (executeExperiment D ambient world start count finish.le stmt data
+      prover)}[
+      ∃ t, decision = some t ∧ indexedRelation D _ t.1 (t.2 ())] ≤
         ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   rw [executeExperiment_eq_intervalVerifier, prEvent_map]
   have h := ((intervalVerifier R deg n D ambient start count finish.le).soundnessUsing_of_soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count) _)
+      (intervalInputRelation D ⟨start, by omega⟩).language
+      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count)) _)
         (intervalVerifier_soundness D ambient world start count finish)
-  have bound := h (fun _ => Out) (stmt, data)
-    (by simpa [intervalInputRelation, Relation.language] using hfalse)
+  have bound := h (fun _ => Out) (stmt, data) (fun ⟨_, hrel⟩ => hfalse hrel)
     (Interpreted.transportProver (Impl.Representation.toMessage R deg) count prover)
-  simp only [intervalOutputRelation, Relation.language, exists_const]
-    at bound
-  exact bound
+  simp only [liftComp_eq_liftM, Relation.Family.language, Relation.mem_language,
+    intervalOutputRelation, exists_const] at bound
+  refine le_trans (prEvent_mono _ _ _ ?_) bound
+  rintro ⟨_, _, _⟩ h
+  exact h
 
 end Sumcheck.Computable

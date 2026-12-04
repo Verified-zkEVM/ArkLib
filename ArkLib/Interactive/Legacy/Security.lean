@@ -16,9 +16,9 @@ public import ArkLib.OracleReduction.Security.Implications
 /-!
 # Security transfers for embedded legacy reductions
 
-The bridge represents legacy relations and languages as relations. Under the
-reindexed legacy challenge implementation `plainChallengeImpl challengeQueryImpl`, the
-classical experiment orders its slots as coins, world and challenges. The verifier's embedding
+The bridge represents legacy relations as dependent relations and uses the legacy languages
+directly. With the reindexed challenge implementation `plainChallengeImpl challengeQueryImpl`,
+the classical experiment orders its slots as coins, world and challenges. The verifier's embedding
 uses the world slot.
 
 * Completeness: the embedded honest parties are judged by the honest-output judgement whose
@@ -82,7 +82,7 @@ abbrev legacyLang {StmtIn : Type} (lang : Set StmtIn) : Relation StmtIn where
 
 /-- A statement is in the language of `legacyLang lang` exactly when it is in `lang`. -/
 @[simp] theorem legacyLang_language {StmtIn : Type} (lang : Set StmtIn) (s : StmtIn) :
-    (legacyLang lang).language s ↔ s ∈ lang :=
+    s ∈ (legacyLang lang).language ↔ s ∈ lang :=
   ⟨fun ⟨_, h⟩ => h, fun h => ⟨⟨⟩, h⟩⟩
 
 /-! ### Events of the legacy result -/
@@ -161,15 +161,14 @@ theorem completeness_iff (world : StatefulOracle unifSpec oSpec)
     prEvent_legacy_run world (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) R stmt wit
       (fun r => (r.2, r.1.2.2) ∈ relOut ∧ r.1.2.1 = r.2)
   constructor
-  · rintro ⟨-, h⟩ stmt wit hrel
+  · intro h stmt wit hrel
     have h' := h stmt wit hrel
     rw [hset] at h'
     refine le_of_le_of_eq h' ?_
     have heq := hrun stmt wit
     rw [StatefulOracle.experiment_prod_ofStateless] at heq
     exact heq.symm
-  · intro h
-    refine ⟨MeasurableSpace.measurableSet_top, fun stmt wit hrel => ?_⟩
+  · intro h stmt wit hrel
     have h' := h stmt wit hrel
     rw [hset]
     refine le_of_le_of_eq h' ?_
@@ -325,10 +324,9 @@ variable {StmtIn StmtOut σ : Type}
 /-- The accepted-in-language event is the legacy event on the finalized outcome. -/
 theorem setOf_accept_eq {ProverOut : Transcript plainRoles (protocol pSpec) → Type} {WitOut : Type}
     (langOut : Set StmtOut) (g : ∀ tr, ProverOut tr → StmtOut × WitOut) :
-    {obs : Outcome plainRoles (protocol pSpec) ProverOut (fun _ => StmtOut) |
-        ∃ t, obs.2.2 = some t ∧
-          (legacyLang langOut).language t} =
-      (fun obs => (⟨obs.1, g obs.1 obs.2.1, obs.2.2⟩ :
+    {⟨_, _, decision⟩ : Outcome plainRoles (protocol pSpec) ProverOut (fun _ => StmtOut) |
+        ∃ t, decision = some t ∧ t ∈ langOut} =
+      (fun ⟨tr, out, decision⟩ => (⟨tr, g tr out, decision⟩ :
         Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut))) ⁻¹'
         {obs | (finalize obs).elim False fun r => r.2 ∈ langOut} := by
   ext ⟨tr, out, v⟩
@@ -347,7 +345,7 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (embedVerifier V).soundness
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      (legacyLang langIn) ((legacyLang langOut).const _) ε ↔
+      langIn (fun _ => langOut) ε ↔
       (V.liftOracles (targetSpec := unifSpec + oSpec)).soundness
         world.init world.withImports.impl langIn langOut ε := by
   rw [Interactive.Verifier.soundness_iff]
@@ -370,7 +368,7 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     have h' := h (fun _ => StmtOut × WitOut) stmt
-      (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) (embedProver P stmt witIn)
+      hstmt (embedProver P stmt witIn)
     have hrun := prEvent_legacy_run world.withImports
       (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) ⟨P, V'⟩ stmt witIn
       (fun r => r.2 ∈ langOut)
@@ -386,7 +384,7 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     · obtain ⟨t₀⟩ := hT
       let p' := Strategy.mapOutput (fun _ _ => ((t₀, ⟨⟩) : StmtOut × PUnit)) adv
       have hl := h PUnit PUnit ⟨⟩ (translate p') stmt
-        (fun hl => hstmt ((legacyLang_language langIn stmt).mpr hl))
+        hstmt
       refine le_of_eq_of_le (Eq.symm ?_) hl
       have hrun := prEvent_legacy_run world.withImports
         (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) ⟨translate p', V'⟩ stmt ⟨⟩
@@ -415,7 +413,7 @@ theorem soundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
     (embedVerifier V).soundness
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      (legacyLang langIn) ((legacyLang langOut).const _) ε :=
+      langIn (fun _ => langOut) ε :=
   (soundness_iff world V langIn langOut ε).mpr
     (_root_.Verifier.soundness_withCoins world.init world.impl h)
 
@@ -741,9 +739,9 @@ predicate. The valid acceptance of the embedded plain verifier and of the embedd
 agree with their legacy verifiers (`validAcceptance_embed_iff`, `oracleAcceptanceAgrees`). -/
 def Layout.AcceptanceAgrees (L : Layout pSpec) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
-    (acc : (StmtOut → Prop) → StmtIn → Transcript L.l L.protocol → Prop) : Prop :=
+    (acc : Set StmtOut → StmtIn → Transcript L.l L.protocol → Prop) : Prop :=
   ∀ p stmt tr, acc p stmt tr ↔
-    ∃ st t, some t ∈ support ((simulateQ impl (V.verify stmt (L.decode tr)).run).run' st) ∧ p t
+    ∃ st t, some t ∈ support ((simulateQ impl (V.verify stmt (L.decode tr)).run).run' st) ∧ t ∈ p
 
 /-- Valid acceptance of the embedded verifier from some state is a possible accepted output of
 the legacy verifier, run from that state on the decoded transcript. -/
@@ -908,7 +906,7 @@ section RoundByRound
 
 variable (L : Layout pSpec) {StmtIn StmtOut σ : Type} {init : ProbComp σ}
   {impl : QueryImpl oSpec (StateT σ ProbComp)} {V : _root_.Verifier oSpec StmtIn StmtOut pSpec}
-  {acc : (StmtOut → Prop) → StmtIn → Transcript L.l L.protocol → Prop}
+  {acc : Set StmtOut → StmtIn → Transcript L.l L.protocol → Prop}
 
 /-- The interaction-layer state function of a legacy state function: a full prefix is in the
 state when its legacy transcript prefix is.
@@ -920,12 +918,12 @@ def embedStateFunction (hacc : L.AcceptanceAgrees impl V acc) {langIn : Set Stmt
     {langOut : Set StmtOut} (S : V.StateFunction init impl langIn langOut)
     (hS : StateTerminalCertificate S) :
     StateFunction L.l L.protocol StmtIn
-      ((legacyLang langIn).language) (acc ((legacyLang langOut).language)) where
+      langIn (acc langOut) where
   toFun pathPrefix hist stmt := Sigma.uncurry (fun j tr => S.toFun j stmt tr) (L.legacyPrefix
     pathPrefix hist)
   emptyTranscript stmt hS := by
     rw [legacyPrefix_root] at hS
-    exact (legacyLang_language _ _).mpr (S.toFun_empty stmt hS)
+    exact S.toFun_empty stmt hS
   proverMove pathPrefix hist stmt hown hnot x := by
     obtain ⟨j, rfl, tr, h1, h2, -⟩ := L.prefixFrom_step 0 n _ default pathPrefix hist
     unfold legacyPrefix at hnot ⊢
@@ -936,21 +934,20 @@ def embedStateFunction (hacc : L.AcceptanceAgrees impl V acc) {langIn : Set Stmt
     rw [legacyPrefix_complete] at hnot
     rw [hacc]
     rintro ⟨st, t, ht, hp⟩
-    exact hS stmt _ hnot st t ht ((legacyLang_language _ _).mp hp)
+    exact hS stmt _ hnot st t ht hp
 
 /-- The legacy state function of an interaction-layer state function: a legacy prefix is in the
 state when every full prefix with that legacy transcript prefix is. -/
 def legacyStateFunction (hacc : L.AcceptanceAgrees impl V acc) {langIn : Set StmtIn}
     {langOut : Set StmtOut}
     (F : StateFunction L.l L.protocol StmtIn
-      ((legacyLang langIn).language) (acc ((legacyLang langOut).language))) :
+      langIn (acc langOut)) :
     V.StateFunction init impl langIn langOut where
   toFun j stmt tr := ∀ (t : FreeM L.P Unit) (pathPrefix : Cursor.Spine L.protocol t)
     (hist : PartialTranscriptAt L.l pathPrefix), L.legacyPrefix pathPrefix hist = ⟨j, tr⟩ → F.toFun
       pathPrefix hist stmt
   toFun_empty stmt h :=
-    (legacyLang_language _ _).mp (F.emptyTranscript stmt (h _ (.root _)
-      ⟨⟩ L.legacyPrefix_root))
+    F.emptyTranscript stmt (h _ (.root _) ⟨⟩ L.legacyPrefix_root)
   toFun_next m hdir stmt tr hnot msg hyp := by
     refine hnot fun t pathPrefix hist hpre => by_contra fun hF => ?_
     rcases t with ⟨⟨⟩⟩ | ⟨a, next⟩
@@ -973,7 +970,7 @@ def legacyStateFunction (hacc : L.AcceptanceAgrees impl V acc) {langIn : Set Stm
     · rw [legacyPrefix_complete] at hpre
       obtain ⟨-, htr⟩ := Sigma.mk.inj_iff.mp hpre
       refine F.fullTranscript pathPrefix hist stmt hF ((hacc _ stmt _).mpr
-        ⟨st, t, ?_, (legacyLang_language _ _).mpr hp⟩)
+        ⟨st, t, ?_, hp⟩)
       rw [eq_of_heq htr]
       exact ht
     · have := L.legacyPrefix_val_lt pathPrefix hist
@@ -995,13 +992,13 @@ theorem rbrSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc) (langI
       Pr{let c ← $ᵗ (pSpec.Challenge i)}[
         ¬ S i.1.castSucc stmtIn tr ∧ S i.1.succ stmtIn (tr.concat c)] ≤ ε i) :
     Interactive.rbrSoundness L.l L.protocol
-      ((legacyLang langIn).language) (acc ((legacyLang langOut).language))
+      langIn (acc langOut)
       (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   refine ⟨L.embedStateFunction hacc S hS, fun stmt hlang a next pathPrefix hc hist => ?_⟩
   obtain ⟨j, rfl, tr, h1, h2, hch⟩ := L.prefixFrom_step 0 n _ default pathPrefix hist
   obtain ⟨hd, hcr, hmap⟩ := hch hc
-  have hbound := h stmt (fun hm => hlang ((legacyLang_language _ _).mpr hm)) ⟨j, hd⟩ tr
+  have hbound := h stmt hlang ⟨j, hd⟩ tr
   let : MeasurableSpace (Move L.l (L.pos j)) := ⊤
   change _ ≤ ((ε (L.challengeRound 0 n _ (spineChallenge L.l pathPrefix hc)) : ℝ≥0) : ℝ≥0∞)
   rw [hcr]
@@ -1026,7 +1023,7 @@ theorem rbrSoundness_of_legacy (hacc : L.AcceptanceAgrees impl V acc) (langIn : 
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
     Interactive.rbrSoundness L.l L.protocol
-      ((legacyLang langIn).language) (acc ((legacyLang langOut).language))
+      langIn (acc langOut)
       (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   obtain ⟨S, hS⟩ := h
@@ -1038,7 +1035,7 @@ terminal obligation covers every ambient state, hence every state drawn by `init
 theorem legacy_rbrSoundness (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set StmtIn)
     (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
     (h : Interactive.rbrSoundness L.l L.protocol
-      ((legacyLang langIn).language) (acc ((legacyLang langOut).language))
+      langIn (acc langOut)
       (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε := by
@@ -1058,7 +1055,7 @@ theorem legacy_rbrSoundness (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set
   obtain rfl : j = i := Fin.castSucc_injective _ hj
   obtain rfl := eq_of_heq htr
   obtain ⟨hd, hcr, hmap⟩ := hch ((L.owner_iff j).mpr hi)
-  have hb := hF stmt (fun hl => hstmt ((legacyLang_language _ _).mp hl)) _ _ pathPrefix
+  have hb := hF stmt hstmt _ _ pathPrefix
     ((L.owner_iff j).mpr hi) hist
   simp only [hcr] at hb
   refine le_trans ?_ hb
@@ -1085,7 +1082,7 @@ section RoundByRoundKnowledge
 variable (L : Layout pSpec) {StmtIn WitIn StmtOut WitOut σ : Type} {WitMid : Fin (n + 1) → Type}
   {init : ProbComp σ} {impl : QueryImpl oSpec (StateT σ ProbComp)}
   {V : _root_.Verifier oSpec StmtIn StmtOut pSpec}
-  {acc : (StmtOut → Prop) → StmtIn → Transcript L.l L.protocol → Prop}
+  {acc : Set StmtOut → StmtIn → Transcript L.l L.protocol → Prop}
 
 /-- The legacy backwards extraction across the move `x` after the full prefix `sp`. -/
 def embedExtractStep (E : Extractor.RoundByRound oSpec StmtIn WitIn WitOut pSpec WitMid)
@@ -1143,7 +1140,7 @@ def embedKnowledgeStateFunction (hacc : L.AcceptanceAgrees impl V acc)
     (K : V.KnowledgeStateFunction init impl relIn relOut E) (hK : KnowledgeTerminalCertificate K) :
     KnowledgeStateFunction L.l L.protocol StmtIn (fun _ _ => WitOut) (fun _ => WitIn)
       (fun stmt w => (stmt, w) ∈ relIn)
-      (fun stmt tr wit => acc (fun t => (t, wit) ∈ relOut) stmt tr) where
+      (fun stmt tr wit => acc {t | (t, wit) ∈ relOut} stmt tr) where
   Witness _ {_} pathPrefix hist := WitMid (L.legacyPrefix pathPrefix hist).1
   toFun stmt {_} pathPrefix hist w := K.toFun (L.legacyPrefix pathPrefix hist).1 stmt
     (L.legacyPrefix pathPrefix hist).2 w
@@ -1171,19 +1168,18 @@ def languageStateFunction (hacc : L.AcceptanceAgrees impl V acc) {relIn : Set (S
     (F : KnowledgeStateFunction L.l L.protocol StmtIn (fun _ _ => WitOut)
     (fun _ => WitIn)
       (fun stmt w => (stmt, w) ∈ relIn)
-      (fun stmt tr wit => acc (fun t => (t, wit) ∈ relOut) stmt tr)) :
+      (fun stmt tr wit => acc {t | (t, wit) ∈ relOut} stmt tr)) :
     StateFunction L.l L.protocol StmtIn
-      ((legacyLang relIn.language).language)
-      (acc ((legacyLang relOut.language).language)) where
+      relIn.language (acc relOut.language) where
   toFun pathPrefix hist stmt := ∃ w, F.toFun stmt pathPrefix hist w
-  emptyTranscript stmt := fun ⟨w, hw⟩ => (legacyLang_language _ _).mpr
-    ((Set.mem_language_iff _ _).mpr ⟨_, F.emptyTranscript stmt w hw⟩)
+  emptyTranscript stmt := fun ⟨w, hw⟩ => (Set.mem_language_iff _ _).mpr ⟨_, F.emptyTranscript
+    stmt w hw⟩
   proverMove pathPrefix hist stmt hown hnot x := fun ⟨w, hw⟩ => hnot ⟨_, F.proverMove pathPrefix
     hist stmt hown x w
     hw⟩
   fullTranscript pathPrefix hist stmt hnot hacc' := by
     obtain ⟨st, t, ht, hl⟩ := (hacc _ stmt _).mp hacc'
-    obtain ⟨wo, hwo⟩ := (Set.mem_language_iff _ _).mp ((legacyLang_language _ _).mp hl)
+    obtain ⟨wo, hwo⟩ := (Set.mem_language_iff _ _).mp hl
     exact hnot ⟨_, F.fullTranscript pathPrefix hist stmt wo ((hacc _ stmt _).mpr ⟨st, t, ht, hwo⟩)⟩
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
@@ -1202,7 +1198,7 @@ theorem rbrKnowledgeSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V ac
     (h : V.rbrKnowledgeSoundnessWith init impl relIn relOut WitMid E K ε) :
     Interactive.rbrKnowledgeSoundnessOfNodes L.l L.protocol
       (fun stmt w => (stmt, w) ∈ relIn)
-      (fun stmt tr wit => acc (fun t => (t, wit) ∈ relOut) stmt tr)
+      (fun stmt tr wit => acc {t | (t, wit) ∈ relOut} stmt tr)
       (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   refine ⟨L.embedKnowledgeStateFunction hacc K hK, fun stmt a next pathPrefix hc hist => ?_⟩
@@ -1240,7 +1236,7 @@ theorem rbrKnowledgeSoundness_of_legacy (hacc : L.AcceptanceAgrees impl V acc)
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
     Interactive.rbrKnowledgeSoundnessOfNodes L.l L.protocol
       (fun stmt w => (stmt, w) ∈ relIn)
-      (fun stmt tr wit => acc (fun t => (t, wit) ∈ relOut) stmt tr)
+      (fun stmt tr wit => acc {t | (t, wit) ∈ relOut} stmt tr)
       (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c)) := by
   obtain ⟨M, E, K, hK⟩ := h
@@ -1259,7 +1255,7 @@ theorem legacy_rbrKnowledgeSoundness [Nonempty WitIn] (hacc : L.AcceptanceAgrees
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (h : Interactive.rbrKnowledgeSoundnessOfNodes L.l L.protocol
       (fun stmt w => (stmt, w) ∈ relIn)
-      (fun stmt tr wit => acc (fun t => (t, wit) ∈ relOut) stmt tr)
+      (fun stmt tr wit => acc {t | (t, wit) ∈ relOut} stmt tr)
       (L.challengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (L.challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε := by
@@ -1293,12 +1289,13 @@ terminal certificate. It is needed because the interaction layer's terminal obli
 quantifies over every ambient state, while the legacy one is stated for a fresh `init` state. It
 holds when `init` can produce every ambient state, when the legacy verdict does not depend on the
 ambient state, and for every guarded verifier. -/
-theorem embedVerifier_rbrSoundness (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+theorem embedVerifier_rbrSoundness [Nonempty σ] (init : ProbComp σ)
+    (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langIn : Set StmtIn) (langOut : Set StmtOut)
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    (embedVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
+    (embedVerifier V).rbrSoundness impl langIn (fun _ => langOut)
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
   (plainLayout pSpec).rbrSoundness_of_legacy (validAcceptance_embed_iff V impl) langIn langOut ε
@@ -1307,10 +1304,10 @@ theorem embedVerifier_rbrSoundness (init : ProbComp σ) (impl : QueryImpl oSpec 
 /-- **Round-by-round soundness, interaction layer to legacy.** If the embedded verifier is
 round-by-round sound under the reindexed legacy challenge implementation, with the legacy error
 of each node's round, then the legacy verifier is round-by-round sound, for every `init`. -/
-theorem rbrSoundness_of_embedVerifier (init : ProbComp σ)
+theorem rbrSoundness_of_embedVerifier [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : (embedVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
+    (h : (embedVerifier V).rbrSoundness impl langIn (fun _ => langOut)
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
@@ -1319,11 +1316,12 @@ theorem rbrSoundness_of_embedVerifier (init : ProbComp σ)
 /-- Round-by-round soundness of the embedded verifier, under the reindexed legacy challenge
 implementation and with the legacy error of each node's round, is legacy round-by-round
 soundness, when every legacy state function has an all-state terminal certificate. -/
-theorem rbrSoundness_iff (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+theorem rbrSoundness_iff [Nonempty σ] (init : ProbComp σ)
+    (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langIn : Set StmtIn) (langOut : Set StmtOut)
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S) :
-    (embedVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
+    (embedVerifier V).rbrSoundness impl langIn (fun _ => langOut)
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
         (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
       V.rbrSoundness init impl langIn langOut ε :=
@@ -1336,7 +1334,7 @@ reindexed legacy challenge implementation, with the legacy error of each challen
 The supplied extraction functions are kept, reindexed by legacy transcript prefixes. The
 hypothesis `hcert` gives every legacy knowledge state function an all-state terminal
 certificate. -/
-theorem embedVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
+theorem embedVerifier_rbrKnowledgeSoundness [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
@@ -1356,7 +1354,7 @@ theorem embedVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
 verifier is round-by-round knowledge sound, then the legacy verifier is round-by-round knowledge
 sound, for every `init`, with a classically chosen extractor. This direction needs an inhabited
 input witness type. -/
-theorem rbrKnowledgeSoundness_of_embedVerifier [Nonempty WitIn] (init : ProbComp σ)
+theorem rbrKnowledgeSoundness_of_embedVerifier [Nonempty σ] [Nonempty WitIn] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
@@ -1372,7 +1370,7 @@ theorem rbrKnowledgeSoundness_of_embedVerifier [Nonempty WitIn] (init : ProbComp
 challenge implementation and with the legacy error of each node's round, is legacy
 round-by-round knowledge soundness, when every legacy knowledge state function has an all-state
 terminal certificate and the input witness type is inhabited. -/
-theorem rbrKnowledgeSoundness_iff [Nonempty WitIn] (init : ProbComp σ)
+theorem rbrKnowledgeSoundness_iff [Nonempty σ] [Nonempty WitIn] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)

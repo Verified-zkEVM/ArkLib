@@ -320,7 +320,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : R
 at most `e`, and every path has at most `k` challenges. On valid acceptance,
 every valid compiled output witness must decode to a valid source output witness
 ([ChiesaYogev2024, v1.2, Theorem 31.3.1]). -/
-theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
+theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
     {inputRelation : Relation StmtIn} (D : Decoder) {W : StmtIn → Transcript plainRoles
       protocol → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → StmtOut tr.path → W stmt tr
@@ -330,7 +330,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
       (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt (tr : Transcript plainRoles protocol), WitOut ⟨tr.path, ()⟩ → Option
       (W stmt tr))
-    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr (· = t) →
+    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
       (outputRelation tr.path).rel t w →
       ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
         relOut stmt tr t d)

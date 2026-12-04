@@ -362,7 +362,7 @@ theorem Reduction.append_completeness
       (ε₁ + ε₂) := by
   let : MeasurableSpace (Outcome plainRoles (protocol₁.append protocol₂) (splitOut Out)
     (splitFamily U)) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
+  intro stmt w hrel
   change 1 - (ε₁ + ε₂) ≤ 𝒟[(world.prod (.ofStateless challenges)).experiment
     ((R₁.append R₂).runOutcome stmt (witness stmt w))] _
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
@@ -373,7 +373,7 @@ theorem Reduction.append_completeness
       (fun _ o => some o.1) readWitness₁).honest b.1) _ ?_ ?_)
   · let : MeasurableSpace (Outcome plainRoles protocol₁ (fun tr => (t : StmtOut tr.path)
     × W₂ tr.path t) StmtOut) := ⊤
-    have h := h₁.2 stmt w hrel
+    have h := h₁ stmt w hrel
     change 1 - ε₁ ≤ 𝒟[(world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
       challenges⟩)).experiment
       (R₁.runOutcome stmt (witness stmt w))] _ at h
@@ -391,7 +391,7 @@ theorem Reduction.append_completeness
     rw [LawfulMonad.bind_pure_comp, simulateQ_map, StateT.run'_map', prEvent_map,
       stageQueries_suffixDraw, simulateQ_simulateQ_suffixQueries]
     erw [run'_simulateQ_prod_ofStateless, Verifier.onAccept_runWithCoins_some]
-    have h := (h₂ (Transcript.path tr₁) state.1).2 t _ hr
+    have h := (h₂ (Transcript.path tr₁) state.1) t _ hr
     let : MeasurableSpace (Outcome plainRoles (protocol₂ (Transcript.path tr₁)) (Out _) (U _)) := ⊤
     change 1 - ε₂ ≤ 𝒟[(({ world with init := pure state.1 }).prod
         (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges (Transcript.path
@@ -720,7 +720,7 @@ theorem OracleReduction.append_completeness
       (ε₁ + ε₂) := by
   let : MeasurableSpace (Outcome oracleRoles (protocol₁.append protocol₂) (splitOut Out)
     (splitFamily fun path q => OracleVerifier.Output (U path) (outputOracles path) q)) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
+  intro stmt w hrel
   change 1 - (ε₁ + ε₂) ≤ 𝒟[(world.prod (.ofStateless challenges)).experiment
     ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 (witness stmt w))] _
   rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
@@ -732,7 +732,7 @@ theorem OracleReduction.append_completeness
   · let : MeasurableSpace (Outcome oracleRoles protocol₁
       (fun tr => (c : OracleVerifier.Output StmtOut middle tr.path) × W₂ tr.path c)
       (OracleVerifier.Output StmtOut middle)) := ⊤
-    have h := h₁.2 stmt w hrel
+    have h := h₁ stmt w hrel
     change 1 - ε₁ ≤ 𝒟[(world.prod (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂
       challenges⟩)).experiment
       (R₁.runOutcome stmt.1 stmt.2 (witness stmt w))] _ at h
@@ -752,7 +752,7 @@ theorem OracleReduction.append_completeness
     rw [LawfulMonad.bind_pure_comp, simulateQ_map, StateT.run'_map', prEvent_map,
       stageQueries_suffixDraw, simulateQ_simulateQ_suffixQueries]
     erw [run'_simulateQ_prod_ofStateless, OracleVerifier.runOnAccept_some]
-    have h := (h₂ (Transcript.path tr₁) state.1).2 c _ hr
+    have h := (h₂ (Transcript.path tr₁) state.1) c _ hr
     let : MeasurableSpace (Outcome oracleRoles (protocol₂ (Transcript.path tr₁)) (Out _)
       (OracleVerifier.Output (U _) (outputOracles _))) := ⊤
     change 1 - ε₂ ≤ 𝒟[(({ world with init := pure state.1 }).prod

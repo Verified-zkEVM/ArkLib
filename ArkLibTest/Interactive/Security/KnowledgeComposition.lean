@@ -260,7 +260,7 @@ def impl : QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp) where
 /-- The prefix accepts with a true claim exactly when the challenge is true. -/
 theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
     (tr : Transcript oracleRoles firstProtocol) :
-    firstVerifier.validAcceptance impl stmt tr (fun z => z.1 = true) ↔ bit tr.2.1 = true := by
+    firstVerifier.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
   rcases tr with ⟨n, b, choice, ⟨⟩⟩
   let : MeasurableSpace (Option Bool) := ⊤
   change (∃ _ : Unit, 0 < 𝒟[(pure (some b) : ProbComp (Option Bool))]
@@ -269,7 +269,7 @@ theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
 
 /-- The composite accepts with a true claim exactly when the challenge is true. -/
 theorem composed_validAcceptance_iff (stmt : Stmt) (tr : Transcript oracleRoles combined) :
-    composed.validAcceptance impl stmt tr (fun z => z.1 = true) ↔ bit tr.2.1 = true := by
+    composed.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
   rcases tr with ⟨n, b, choice, tr⟩
   cases choice <;> rcases tr with ⟨m, ⟨⟩⟩
   all_goals
@@ -288,12 +288,12 @@ abbrev OutWitness (tr : Transcript oracleRoles combined) : Type := Fin (payload 
 /-- The prefix valid output: acceptance with a true claim. -/
 abbrev validMid (stmt : Stmt) (tr : Transcript oracleRoles firstProtocol) (_ : MidWitness tr) :
     Prop :=
-  firstVerifier.validAcceptance impl stmt tr (fun z => z.1 = true)
+  firstVerifier.validAcceptance impl stmt tr {(claim, _) | claim = true}
 
 /-- The composite valid output: acceptance with a true claim. -/
 abbrev validOutput (stmt : Stmt) (tr : Transcript oracleRoles combined)
     (_ : OutWitness tr) : Prop :=
-  composed.validAcceptance impl stmt tr (fun z => z.1 = true)
+  composed.validAcceptance impl stmt tr {(claim, _) | claim = true}
 
 /-- The suffix input relation: the prefix challenge was true. -/
 abbrev relMid (tr₁ : Transcript oracleRoles firstProtocol) (_ : Stmt) (_ : MidWitness tr₁) : Prop :=
@@ -717,7 +717,7 @@ def indexedDraw : QueryImpl (challengeSpec plainRoles indexedProtocol) ProbComp 
 /-- A standalone knowledge state function at statement `n`, with witness type `Fin (n + 1)`. -/
 def indexedCertificate : KnowledgeStateFunction plainRoles indexedProtocol Nat
     (fun n _ => Fin (n + 1)) (fun n => Fin (n + 1)) (fun _ _ => True)
-    (fun n tr w => indexedVerifier.validAcceptance impl n tr (fun _ => w.val ≤ n)) where
+    (fun n tr w => indexedVerifier.validAcceptance impl n tr (Set.ofPred fun _ => w.val ≤ n)) where
   Witness n {_} _ _ := Fin (payload n + 1)
   toFun _ {_} _ _ _ := True
   extractRoot _ w := w
@@ -772,7 +772,7 @@ witness carrier of the suffix at the middle claim. The state is true everywhere.
 def challengeCertificate : KnowledgeStateFunction plainRoles challengeProtocol Unit
     (fun _ tr => Fin (bitClaim tr.1 + 1)) (fun _ => Unit) (fun _ _ => True)
     (fun stmt tr _ => challengeVerifier.validAcceptance impl stmt tr
-      (fun t => t = bitClaim tr.1)) where
+      {t | t = bitClaim tr.1}) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Unit
     | .down _ _, history => Fin (bitClaim history.1.1 + 1)

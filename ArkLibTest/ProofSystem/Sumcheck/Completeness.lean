@@ -49,7 +49,7 @@ example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement 
       (liftComp ((verifier F 1 2 D₂ ambient).run stmt oStmt (honestProver D₂ stmt oStmt)) _)]
         {obs | (judgement F 1 2 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 2) := ⊤
-  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2 (stmt, oStmt) () h
+  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩) (stmt, oStmt) () h
   simp only [tsub_zero, OracleVerifier.runWithCoins_liftProver] at hmass
   exact hmass
 
@@ -162,7 +162,7 @@ example :
         (honestProver D₂ stmtX fun _ => polyX)) _)]
         {obs | (judgement F 1 1 D₂).honest obs} := by
   let : MeasurableSpace (HonestOutcome F 1 1) := ⊤
-  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2
+  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩)
     (stmtX, fun _ => polyX) () relation_X
   simp only [tsub_zero, OracleVerifier.runWithCoins_liftProver] at hmass
   exact hmass

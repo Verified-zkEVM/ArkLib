@@ -692,25 +692,26 @@ theorem append_soundness_of_pure_decide
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (middle : Relation StmtOut) (outputRelation : Relation U) (stmt : StmtIn)
+    (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
     (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hpure : ∀ path v, ∃ r, (V₁.decide stmt path v).run = pure r)
-    (hprefix : Pr{let o ←
+    (hprefix : Pr{let ⟨_, _, decision⟩ ←
       ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)).experiment
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
-        o.2.2 = some t ∧ middle.language t] ≤ ε₁)
+        decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut)
         (({world with init := pure state}).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
-        middle (outputRelation.const Unit)
+        middleLanguage (fun _ => outputLanguage)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ← ((world.prod (.ofStateless challenges)).experiment
+    Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
       (liftComp ((V₁.append V₂).run stmt prover) _))}[
-      ∃ u, obs.2.2 = some u ∧ outputRelation.language u] ≤ ε₁ + ε₂ :=
-  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middle outputRelation stmt prover
+      ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ :=
+  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middleLanguage
+    outputLanguage stmt prover
     ε₁ ε₂ (Verifier.boundaryDecidedRun_eq_of_pure V₁ V₂ stmt prover hpure ▸ .refl _) hprefix
     hsuffix
 
@@ -721,27 +722,28 @@ theorem append_soundness_of_stateless
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (middle : Relation StmtOut) (outputRelation : Relation U) (stmt : StmtIn)
+    (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
     (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
-    (hprefix : Pr{let o ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
+    (hprefix : Pr{let ⟨_, _, decision⟩ ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ
+      ProbComp))).prod
         (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)).experiment
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
-        o.2.2 = some t ∧ middle.language t] ≤ ε₁)
+        decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut)
         ((StatefulOracle.mk _ (pure state) (g.liftTarget (StateT σ ProbComp))).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
-        middle (outputRelation.const Unit)
+        middleLanguage (fun _ => outputLanguage)
         (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
+    Pr{let ⟨_, _, decision⟩ ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
         (.ofStateless challenges)).experiment
-      (liftComp ((V₁.append V₂).run stmt prover) _))}[∃ u, obs.2.2 = some u ∧
-        outputRelation.language u] ≤
+      (liftComp ((V₁.append V₂).run stmt prover) _))}[∃ u, decision = some u ∧
+        u ∈ outputLanguage] ≤
         ε₁ + ε₂ :=
   Verifier.append_soundness_of_standalone V₁ V₂ ⟨_, init, g.liftTarget (StateT σ ProbComp)⟩
-    challenges middle outputRelation stmt prover
+    challenges middleLanguage outputLanguage stmt prover
     ε₁ ε₂ ((Verifier.boundaryDecidedRun_evalDistEq_of_stateless V₁ V₂ stmt prover init g
       challenges).map _) hprefix hsuffix
 

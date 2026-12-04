@@ -90,7 +90,7 @@ theorem evenReduction_completeness :
     evenReduction.completeness zeroOracle evenInput evenOutput (fun _ o => some o)
       (fun _ _ _ => some ()) (fun _ w => w) 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun n w (h : n % 2 = 0) => ?_⟩
+  intro n w (h : n % 2 = 0)
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (evenReduction.runOutcome n w)] _
   rw [evenReduction_runOutcome n w h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
@@ -102,7 +102,7 @@ theorem evenReduction_completeness :
     exact ⟨n, rfl, rfl, (), rfl, h⟩
 
 theorem evenVerifier_soundness :
-    evenVerifier.soundness zeroOracle evenInput evenOutput 0 := by
+    evenVerifier.soundness zeroOracle evenInput.language evenOutput.language 0 := by
   rw [Verifier.soundness_iff_soundnessUsing]
   intro ProverOut n hlang p
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
@@ -118,7 +118,8 @@ theorem evenVerifier_soundness :
 /-! ### The lifted reduction, through the transfers -/
 
 theorem tagLens_isSound :
-    tagLens.stmt.IsSound taggedInput evenInput taggedOutput evenOutput evenVerifier.Compatible where
+    tagLens.stmt.IsSound taggedInput.language evenInput.language taggedOutput.language
+      evenOutput.language evenVerifier.Compatible where
   proj_sound _ hlang := fun ⟨w, hw⟩ => hlang ⟨w, hw⟩
   lift_sound _ _ _ _ _ := fun ⟨w, hw⟩ => ⟨w, hw⟩
 
@@ -142,7 +143,7 @@ theorem taggedReduction_completeness :
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
 theorem taggedVerifier_soundness :
-    taggedReduction.verifier.soundness zeroOracle taggedInput taggedOutput 0 :=
+    taggedReduction.verifier.soundness zeroOracle taggedInput.language taggedOutput.language 0 :=
   Verifier.liftContext_soundness tagLens.stmt evenVerifier zeroOracle tagLens_isSound
     evenVerifier_soundness
 

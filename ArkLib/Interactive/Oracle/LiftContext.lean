@@ -332,19 +332,19 @@ theorem compatible_of_mem_support_simulateQ
   ⟨toView protocol tr, oracleMessages protocol tr, mem_support_of_mem_support_simulateQ_run impl _
     state h, rfl⟩
 
-/-- The lifted decision accepts an output that satisfies `event` with positive probability
-exactly when the inner decision, on the projected statement and data, accepts with positive
-probability an output whose lift satisfies `event`. -/
+/-- The lifted decision accepts an output in the outer output language with positive probability
+exactly when the inner decision on the projected statement and data accepts an output whose lift
+is in that language with positive probability. -/
 theorem validAcceptance_liftContext
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : OuterIn × inputsO.Data)
     (tr : Transcript oracleRoles protocol)
-    (event : OracleVerifier.Output OuterOut outputsO tr.path → Prop) :
-    (V.liftContext lens).validAcceptance impl stmt tr event ↔
+    (outerOutputLanguage : Set (OracleVerifier.Output OuterOut outputsO tr.path)) :
+    (V.liftContext lens).validAcceptance impl stmt tr outerOutputLanguage ↔
       V.validAcceptance impl (lens.toStatementLens.proj stmt) tr
-        (fun t => event (lens.toStatementLens.lift stmt tr.path t)) := by
+        {t | lens.toStatementLens.lift stmt tr.path t ∈ outerOutputLanguage} := by
   rw [validAcceptance_iff_support, validAcceptance_iff_support]
   simp only [liftContext_decideWith, simulateQ_map, StateT.run_map, _root_.support_map,
     Set.mem_image,
@@ -391,14 +391,17 @@ theorem liftContext_soundness
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {inputO : Relation (OuterIn × inputsO.Data)}
-    {inputI : Relation (InnerIn × inputsI.Data)}
-    {outputO : Relation.Family (Path protocol) (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : Relation.Family (Path protocol) (OracleVerifier.Output InnerOut outputsI)}
+    {outerLanguage : Set (OuterIn × inputsO.Data)}
+    {innerLanguage : Set (InnerIn × inputsI.Data)}
+    {outerOutputLanguage : (path : Path protocol) →
+      Set (OracleVerifier.Output OuterOut outputsO path)}
+    {innerOutputLanguage : (path : Path protocol) →
+      Set (OracleVerifier.Output InnerOut outputsI path)}
       {ε : ℝ≥0∞}
-    (hlens : lens.toStatementLens.IsSound inputO inputI outputO outputI V.Compatible)
-    (h : V.soundness oracle inputI outputI ε) :
-    (V.liftContext lens).soundness oracle inputO outputO ε := by
+    (hlens : lens.toStatementLens.IsSound outerLanguage innerLanguage outerOutputLanguage
+      innerOutputLanguage V.Compatible)
+    (h : V.soundness oracle innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).soundness oracle outerLanguage outerOutputLanguage ε := by
   rw [soundness_iff_soundnessUsing] at h ⊢
   intro ProverOut stmt hlang p
   have hlangI := hlens.proj_sound stmt hlang
@@ -500,9 +503,9 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
       (Outcome oracleRoles protocol OuterO (OracleVerifier.Output OuterOut outputsO)) := ⊤
   let : MeasurableSpace
       (Outcome oracleRoles protocol InnerO (OracleVerifier.Output InnerOut outputsI)) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
+  intro stmt w hrel
   obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
-  have hI := h.2 _ w' hrel'
+  have hI := h _ w' hrel'
   dsimp only [Prover.liftContext] at hI ⊢
   rw [hw'] at hI
   rw [liftContext_runWithCoins_mapOutput, StatefulOracle.experiment_map]
@@ -521,20 +524,23 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
 /-- If `V` is round-by-round sound with error `ε` and the statement lens on statements with oracle
 data is sound for `V.Compatible`, the lifted verifier is round-by-round sound with the same draw
 and error. -/
-theorem liftContext_rbrSoundness
+theorem liftContext_rbrSoundness [Nonempty σ]
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    {inputO : Relation (OuterIn × inputsO.Data)}
-    {inputI : Relation (InnerIn × inputsI.Data)}
-    {outputO : Relation.Family (Path protocol) (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : Relation.Family (Path protocol) (OracleVerifier.Output InnerOut outputsI)}
+    {outerLanguage : Set (OuterIn × inputsO.Data)}
+    {innerLanguage : Set (InnerIn × inputsI.Data)}
+    {outerOutputLanguage : (path : Path protocol) →
+      Set (OracleVerifier.Output OuterOut outputsO path)}
+    {innerOutputLanguage : (path : Path protocol) →
+      Set (OracleVerifier.Output InnerOut outputsI path)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (hlens : lens.toStatementLens.IsSound inputO inputI outputO outputI V.Compatible)
-    (h : V.rbrSoundness impl inputI outputI draw ε) :
-    (V.liftContext lens).rbrSoundness impl inputO outputO draw ε := by
+    (hlens : lens.toStatementLens.IsSound outerLanguage innerLanguage outerOutputLanguage
+      innerOutputLanguage V.Compatible)
+    (h : V.rbrSoundness impl innerLanguage innerOutputLanguage draw ε) :
+    (V.liftContext lens).rbrSoundness impl outerLanguage outerOutputLanguage draw ε := by
   refine rbrSoundness_liftContext lens.toStatementLens.proj hlens.proj_sound
     (fun x tr hlang hacc => ?_) h
   rw [validAcceptance_liftContext, validAcceptance_iff_support] at hacc
@@ -546,7 +552,7 @@ theorem liftContext_rbrSoundness
 /-- If `V` is round-by-round knowledge sound with error `ε` and the extractor lens on statements
 with oracle data is knowledge sound for `V.Compatible`, the lifted verifier is round-by-round
 knowledge sound with the same draw and error. -/
-theorem liftContext_rbrKnowledgeSoundness
+theorem liftContext_rbrKnowledgeSoundness [Nonempty σ]
     {OuterWitIn : OuterIn × inputsO.Data → Type} {InnerWitIn : InnerIn × inputsI.Data → Type}
     {OuterWitOut : OuterIn × inputsO.Data → Transcript oracleRoles protocol → Type}
     {InnerWitOut : InnerIn × inputsI.Data → Transcript oracleRoles protocol → Type}

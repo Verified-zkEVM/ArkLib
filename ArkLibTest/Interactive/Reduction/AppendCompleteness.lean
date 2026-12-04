@@ -125,7 +125,7 @@ theorem quarterReduction_completeness
     quarterReduction.completeness oracle quarterInput (halfInput.const (Path zero))
       (fun _ o => some o.1) readMiddle (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainRoles zero Handover (fun _ => ℕ)) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 4 * i.val = n) => ?_⟩
+  refine fun n i (h : 4 * i.val = n) => ?_
   change 1 - 0 ≤ 𝒟[oracle.experiment (quarterReduction.runOutcome n i)] _
   rw [quarterReduction_runOutcome n i h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
@@ -144,7 +144,7 @@ theorem halfReduction_completeness
     halfReduction.completeness oracle halfInput (anyOutput.const (Path zero))
       (fun _ o => some o) (fun _ _ _ => some ()) (fun _ j => j) 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun t j (h : 2 * j.val = t) => ?_⟩
+  refine fun t j (h : 2 * j.val = t) => ?_
   change 1 - 0 ≤ 𝒟[oracle.experiment (halfReduction.runOutcome t j)] _
   rw [halfReduction_runOutcome t j h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]

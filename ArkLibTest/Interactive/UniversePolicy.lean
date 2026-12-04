@@ -183,7 +183,8 @@ def anyBool : Relation Bool where
 /-- Soundness at the large model needs no universe annotation. Every outcome's mass is at most
 one. Soundness therefore holds with error one. -/
 example :
-    carrierModel.soundness emptyLanguage (anyBool.const Unit) (fun _ => ()) (fun b => some b)
+    carrierModel.soundness emptyLanguage.language (anyBool.const Unit).language
+      (fun _ => ()) (fun b => some b)
       1 := by
   intro a
   exact (MeasureTheory.measure_mono (Set.subset_univ _)).trans (carrierModel.mass_le_one a)
@@ -217,9 +218,9 @@ example {m : Type → Type 1} [Monad m] [EvalDistSemantics m] {ι StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol → Type} (V : Verifier
       ambient protocol StmtIn StmtOut)
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles protocol) α → m α)
-    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
-      (Path protocol) StmtOut) (ε : ℝ≥0∞) : Prop :=
-  V.soundnessUsing run inputRelation outputRelation ε
+    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+      (ε : ℝ≥0∞) : Prop :=
+  V.soundnessUsing run inputLanguage outputLanguage ε
 
 end LargeMonad
 

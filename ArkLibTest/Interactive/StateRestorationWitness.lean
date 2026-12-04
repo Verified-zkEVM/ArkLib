@@ -45,6 +45,8 @@ private def failExtract : SRExtractor emptySpec Unit s (fun _ => Unit) (fun _ _ 
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
+private instance : Nonempty world.State := ⟨PUnit.unit⟩
+
 private instance (q : ChallengeNode plainRoles s) : SampleableType (challengeSpec plainRoles s q) :=
   nomatch q.val
 

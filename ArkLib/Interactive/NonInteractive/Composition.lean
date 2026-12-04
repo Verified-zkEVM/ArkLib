@@ -56,17 +56,16 @@ private def checkProof {P : Type} {StmtOut : P → Type} (V : Verifier ambient S
     (stmt : StmtIn) (p : P) : OracleComp (unifSpec + ambient) (Option (StmtOut p)) :=
   liftComp (V.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P) ⟨p, ()⟩)).run (unifSpec + ambient)
 
-private def badVerdict {P : Type} {StmtOut : P → Type} (inputRelation : Relation StmtIn)
-    (outputRelation : Relation.Family P StmtOut) (x : StmtIn × P) (v : Option
+private def badVerdict {P : Type} {StmtOut : P → Type} (inputLanguage : Set StmtIn)
+    (outputLanguage : (proof : P) → Set (StmtOut proof)) (x : StmtIn × P) (v : Option
       (StmtOut x.2)) :=
-  ¬ inputRelation.language x.1 ∧ ∃ t, v = some t ∧ (outputRelation
-    x.2).language t
+  x.1 ∉ inputLanguage ∧ ∃ t, v = some t ∧ t ∈ outputLanguage x.2
 
 private def trial {P : Type} {StmtOut : P → Type} (V : Verifier ambient StmtIn P StmtOut)
-    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family P StmtOut)
+    (inputLanguage : Set StmtIn) (outputLanguage : (proof : P) → Set (StmtOut proof))
     (a : OracleComp (unifSpec + ambient) (StmtIn × P)) : OracleComp (unifSpec + ambient) Prop := do
   let x ← a
-  badVerdict inputRelation outputRelation x <$> checkProof V x.1 x.2
+  badVerdict inputLanguage outputLanguage x <$> checkProof V x.1 x.2
 
 private def messages {P : Type} {ProverOut : Transcript plainRoles (Protocol.narg P) → Type}
     (a : AdaptiveProver ambient StmtIn (Protocol.narg P) ProverOut) :=
@@ -74,25 +73,27 @@ private def messages {P : Type} {ProverOut : Transcript plainRoles (Protocol.nar
 
 private theorem trial_probability {P : Type} {StmtOut : P → Type} (V : Verifier ambient StmtIn P
     StmtOut)
-    (world : StatefulOracle unifSpec ambient) (inputRelation : Relation StmtIn)
-    (outputRelation : Relation.Family P StmtOut)
+    (world : StatefulOracle unifSpec ambient) (inputLanguage : Set StmtIn)
+    (outputLanguage : (proof : P) → Set (StmtOut proof))
     {ProverOut : Transcript plainRoles (Protocol.narg P) → Type}
     (a : AdaptiveProver ambient StmtIn (Protocol.narg P) ProverOut) :
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace (Outcome plainRoles (Protocol.narg P) ProverOut
       (fun path => StmtOut (Protocol.narg.pathEquiv path))) := ⊤
     𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun a)]
-      {z | badVerdict inputRelation outputRelation (z.1, z.2.1.1) z.2.2.2} =
-      Pr{let b ← world.experiment (trial V inputRelation outputRelation (messages a))}[b] := by
+      {(stmt, ⟨transcript, _, decision⟩) : StmtIn × Outcome plainRoles (Protocol.narg P)
+          ProverOut (fun path => StmtOut (Protocol.narg.pathEquiv path)) |
+        badVerdict inputLanguage outputLanguage (stmt, transcript.1) decision} =
+      Pr{let b ← world.experiment (trial V inputLanguage outputLanguage (messages a))}[b] := by
   let Outcome := Outcome plainRoles (Protocol.narg P) ProverOut (fun path => StmtOut
     (Protocol.narg.pathEquiv path))
   let : MeasurableSpace StmtIn := ⊤
   let : MeasurableSpace Outcome := ⊤
-  let bad (z : StmtIn × Outcome) := badVerdict inputRelation outputRelation (z.1, z.2.1.1) z.2.2.2
+  let bad (z : StmtIn × Outcome) := badVerdict inputLanguage outputLanguage (z.1, z.2.1.1) z.2.2.2
   have hm : MeasurableSet {z | bad z} :=
-    (measurable_fst (MeasurableSet.of_discrete (s := {s | ¬ inputRelation.language s}))).inter
+    (measurable_fst (MeasurableSet.of_discrete (s := {s | s ∉ inputLanguage}))).inter
       (measurable_snd (MeasurableSet.of_discrete
-        (s := {o : Outcome | ∃ t, o.2.2 = some t ∧ (outputRelation o.1.1).language t})))
+        (s := {o : Outcome | ∃ t, o.2.2 = some t ∧ t ∈ outputLanguage o.1.1})))
   rw [← prEvent_eq_evalDist _ bad (measurableSet_setOfPred.mp hm)]
   refine (prEvent_map _ bad id).symm.trans ?_
   apply congrArg (fun p : ProbComp Prop => Pr{let b ← p}[b])
@@ -123,12 +124,12 @@ private theorem messages_ofMessages {P : Type} (a : OracleComp (unifSpec + ambie
 private theorem soundness_iff_trials {P : Type} {StmtOut : P → Type} (V : Verifier ambient StmtIn P
     StmtOut)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family P StmtOut)
+    (inputLanguage : Set StmtIn) (outputLanguage : (proof : P) → Set (StmtOut proof))
       (Q : ℕ)
       (ε : ℝ≥0∞) :
-    Verifier.soundness V world counts inputRelation outputRelation Q ε ↔
+    Verifier.soundness V world counts inputLanguage outputLanguage Q ε ↔
       ∀ a, IsQueryBoundP a counts Q →
-        Pr{let b ← world.experiment (trial V inputRelation outputRelation a)}[b] ≤ ε := by
+        Pr{let b ← world.experiment (trial V inputLanguage outputLanguage a)}[b] ≤ ε := by
   constructor
   · intro h a ha
     have heq := messages_ofMessages a
@@ -138,23 +139,24 @@ private theorem soundness_iff_trials {P : Type} {StmtOut : P → Type} (V : Veri
     rw [← heq, ← trial_probability]
     exact h _ ⟨_, hb⟩
   · intro h ProverOut a
-    exact (trial_probability V world inputRelation outputRelation a.val).le.trans
+    exact (trial_probability V world inputLanguage outputLanguage a.val).le.trans
       (h _ ((isQueryBoundP_map_iff _ _ _).mpr a.property))
 
-/-- The verifier has soundness error zero at every query budget if, on every false
-input and every proof, each accepted statement in the decision's oracle support is false. -/
+/-- The verifier has soundness error zero at every query budget if, for every statement outside
+the input language and every proof, each accepted statement in the decision's oracle support
+lies outside the output language. -/
 theorem Verifier.soundness_of_decide {P : Type} {StmtOut : P → Type} (V : Verifier ambient StmtIn P
     StmtOut)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family P StmtOut)
+    (inputLanguage : Set StmtIn) (outputLanguage : (proof : P) → Set (StmtOut proof))
       (Q : ℕ)
-    (h : ∀ stmt p t, ¬ inputRelation.language stmt →
+    (h : ∀ stmt ∉ inputLanguage, ∀ p t,
       some t ∈ support (V.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P) ⟨p, ()⟩)).run →
-      ¬ (outputRelation p).language t) : Verifier.soundness V world counts inputRelation
-        outputRelation Q 0 := by
+      t ∉ outputLanguage p) : Verifier.soundness V world counts inputLanguage
+        outputLanguage Q 0 := by
   apply (soundness_iff_trials ..).mpr
   intro a _
-  suffices zero : Pr{let b ← world.experiment (trial V inputRelation outputRelation a)}[id b]
+  suffices zero : Pr{let b ← world.experiment (trial V inputLanguage outputLanguage a)}[id b]
     = 0 from
     (show prEvent _ = 0 by simpa only [LawfulFunctor.id_map] using zero).le
   apply prEvent_eq_zero_of_forall_mem_support
@@ -165,11 +167,11 @@ theorem Verifier.soundness_of_decide {P : Type} {StmtOut : P → Type} (V : Veri
   rw [_root_.support_map] at hp
   obtain ⟨v, hv, rfl⟩ := hp
   rintro ⟨hf, t, rfl, ht⟩
-  exact h x.1 x.2 t hf ((mem_support_liftComp_iff _ _).mp hv) ht
+  exact h x.1 hf x.2 t ((mem_support_liftComp_iff _ _).mp hv) ht
 
 variable (V₁ : Verifier ambient StmtIn P₁ (fun _ => M)) (V₂ : Verifier ambient M P₂ StmtOut)
-  (inputRelation : Relation StmtIn) (middle : Relation M) (outputRelation :
-    Relation.Family P₂ StmtOut)
+  (inputLanguage : Set StmtIn) (middleLanguage : Set M)
+  (outputLanguage : (proof : P₂) → Set (StmtOut proof))
 
 private def runFirst (a : OracleComp (unifSpec + ambient) (StmtIn × P₁ × P₂)) := do
   let x ← a
@@ -179,21 +181,21 @@ private def runFirst (a : OracleComp (unifSpec + ambient) (StmtIn × P₁ × P�
 private def suffix (x : (StmtIn × P₁ × P₂) × Option M) : OracleComp (unifSpec + ambient) Prop :=
   match x.2 with
   | none => pure False
-  | some m => badVerdict inputRelation (fun p : P₁ × P₂ => outputRelation p.2) x.1 <$>
+  | some m => badVerdict inputLanguage (fun p : P₁ × P₂ => outputLanguage p.2) x.1 <$>
       checkProof V₂ m x.1.2.2
 
 private theorem seq_trial_eq (a : OracleComp (unifSpec + ambient) (StmtIn × P₁ × P₂)) :
-    trial (Verifier.seq V₁ V₂) inputRelation (fun p => outputRelation p.2) a =
-      runFirst V₁ a >>= suffix V₂ inputRelation outputRelation := by
+    trial (Verifier.seq V₁ V₂) inputLanguage (fun p => outputLanguage p.2) a =
+      runFirst V₁ a >>= suffix V₂ inputLanguage outputLanguage := by
   unfold trial runFirst
   rw [bind_assoc]
   apply bind_congr
   rintro ⟨stmt, p, q⟩
-  change (badVerdict inputRelation _ _ <$> liftComp (_ >>= _) _) = _
+  change (badVerdict inputLanguage _ _ <$> liftComp (_ >>= _) _) = _
   erw [liftComp_bind, _root_.map_bind, bind_assoc]
   apply bind_congr
   rintro (_ | m)
-  · change badVerdict inputRelation (fun p : P₁ × P₂ => outputRelation p.2) (stmt, p, q) <$>
+  · change badVerdict inputLanguage (fun p : P₁ × P₂ => outputLanguage p.2) (stmt, p, q) <$>
         (pure none : OracleComp (unifSpec + ambient) _) = pure False
     rw [LawfulApplicative.map_pure]
     simp [badVerdict]
@@ -217,12 +219,12 @@ private theorem pr_stage_pure (world : StatefulOracle unifSpec ambient) (st : wo
 
 private theorem seq_of_fallback (world : StatefulOracle unifSpec ambient)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (Q B : ℕ) (ε₁ ε₂ : ℝ≥0∞) (fallback : M)
-    (h₁ : Verifier.soundness V₁ world counts inputRelation (.const middle P₁) Q ε₁)
-    (h₂ : Verifier.soundness V₂ world counts middle outputRelation (Q + B) ε₂)
+    (h₁ : Verifier.soundness V₁ world counts inputLanguage (fun _ => middleLanguage) Q ε₁)
+    (h₂ : Verifier.soundness V₂ world counts middleLanguage outputLanguage (Q + B) ε₂)
     (hcost : ∀ stmt p, IsQueryBoundP (liftComp
       (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run
       (unifSpec + ambient)) counts B) :
-    Verifier.soundness (Verifier.seq V₁ V₂) world counts inputRelation (fun p => outputRelation
+    Verifier.soundness (Verifier.seq V₁ V₂) world counts inputLanguage (fun p => outputLanguage
       p.2) Q
       (ε₁ + ε₂) := by
   classical
@@ -231,9 +233,9 @@ private theorem seq_of_fallback (world : StatefulOracle unifSpec ambient)
   let proj (x : StmtIn × P₁ × P₂) := (x.1, x.2.1)
   let next (z : (StmtIn × P₁ × P₂) × Option M) := (z.2.getD fallback, z.1.2.2)
   let first (z : (StmtIn × P₁ × P₂) × Option M) : OracleComp (unifSpec + ambient) Prop :=
-    pure (badVerdict inputRelation (.const middle P₁) (proj z.1) z.2)
+    pure (badVerdict inputLanguage (fun _ => middleLanguage) (proj z.1) z.2)
   let second (z : (StmtIn × P₁ × P₂) × Option M) :=
-    badVerdict middle outputRelation (next z) <$> checkProof V₂ (next z).1 (next z).2
+    badVerdict middleLanguage outputLanguage (next z) <$> checkProof V₂ (next z).1 (next z).2
   have hfirst := (soundness_iff_trials ..).mp h₁ (proj <$> a)
     ((isQueryBoundP_map_iff ..).mpr ha)
   have hb : IsQueryBoundP (runFirst V₁ a) counts (Q + B) := by
@@ -244,7 +246,8 @@ private theorem seq_of_fallback (world : StatefulOracle unifSpec ambient)
     exact hcost _ _
   have hsecond := (soundness_iff_trials ..).mp h₂ (next <$> runFirst V₁ a)
     ((isQueryBoundP_map_iff ..).mpr hb)
-  have eq₁ : trial V₁ inputRelation (.const middle P₁) (proj <$> a) = runFirst V₁ a >>= first := by
+  have eq₁ : trial V₁ inputLanguage (fun _ => middleLanguage) (proj <$> a) = runFirst V₁ a >>=
+    first := by
     simp only [trial, runFirst, first, proj, bind_assoc, LawfulMonad.pure_bind,
       map_eq_pure_bind]
   rw [eq₁] at hfirst
@@ -257,13 +260,13 @@ private theorem seq_of_fallback (world : StatefulOracle unifSpec ambient)
   | none =>
     simp only [suffix, QueryImpl.Stateful.run_pure, prEvent_pure_prop, ite_false, zero_le]
   | some m =>
-    by_cases hf : ¬ inputRelation.language stmt
-    · by_cases ht : middle.language m
-      · have hb₁ : badVerdict inputRelation (.const middle P₁) (stmt, p) (some m) :=
+    by_cases hf : stmt ∉ inputLanguage
+    · by_cases ht : m ∈ middleLanguage
+      · have hb₁ : badVerdict inputLanguage (fun _ => middleLanguage) (stmt, p) (some m) :=
           ⟨hf, m, rfl, ht⟩
         exact (prEvent_le_one _).trans (le_add_of_le_left (by
-          change 1 ≤ prEvent (world.withImports.impl.run st (pure (badVerdict inputRelation
-            (.const middle P₁) (stmt, p) (some m))))
+          change 1 ≤ prEvent (world.withImports.impl.run st (pure (badVerdict inputLanguage
+            (fun _ => middleLanguage) (stmt, p) (some m))))
           rw [pr_stage_pure, prEvent_pure_prop]
           simp [hb₁]))
       · apply le_add_of_le_right
@@ -279,21 +282,21 @@ The adversary for the second verifier spends at most `Q` queries on the two proo
 `B` on the first decision. -/
 theorem Verifier.soundness_seq (world : StatefulOracle unifSpec ambient)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (Q B : ℕ) (ε₁ ε₂ : ℝ≥0∞)
-    (h₁ : Verifier.soundness V₁ world counts inputRelation (.const middle P₁) Q ε₁)
-    (h₂ : Verifier.soundness V₂ world counts middle outputRelation (Q + B) ε₂)
+    (h₁ : Verifier.soundness V₁ world counts inputLanguage (fun _ => middleLanguage) Q ε₁)
+    (h₂ : Verifier.soundness V₂ world counts middleLanguage outputLanguage (Q + B) ε₂)
     (hcost : ∀ stmt p, IsQueryBoundP (liftComp
       (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run
       (unifSpec + ambient)) counts B) :
-    Verifier.soundness (Verifier.seq V₁ V₂) world counts inputRelation (fun p => outputRelation
+    Verifier.soundness (Verifier.seq V₁ V₂) world counts inputLanguage (fun p => outputLanguage
       p.2) Q
       (ε₁ + ε₂) := by
   classical
   by_cases hm : Nonempty M
-  · exact seq_of_fallback V₁ V₂ inputRelation middle outputRelation world counts Q B ε₁ ε₂
+  · exact seq_of_fallback V₁ V₂ inputLanguage middleLanguage outputLanguage world counts Q B ε₁ ε₂
       (Classical.choice hm) h₁ h₂ hcost
-  · have hz := Verifier.soundness_of_decide (Verifier.seq V₁ V₂) world counts inputRelation
-        (fun p : P₁ × P₂ => outputRelation p.2) Q (by
-          intro stmt p t _ ht
+  · have hz := Verifier.soundness_of_decide (Verifier.seq V₁ V₂) world counts inputLanguage
+        (fun p : P₁ × P₂ => outputLanguage p.2) Q (by
+          intro stmt _ p t ht
           change some t ∈ support (_ >>= _) at ht
           erw [mem_support_bind_iff] at ht
           obtain ⟨(_ | m), _, ht⟩ := ht

@@ -71,8 +71,12 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
   obtain ⟨state, hs⟩ := h
   classical
   by_contra hf
-  simp [intervalVerifier, intervalOutputRelation, Relation.language,
-    OracleMap.fst, hf] at hs
+  let : MeasurableSpace (Option (RoundStatement R n ⟨count + start, by omega⟩)) := ⊤
+  simp only [StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure, evalDist_pure] at hs
+  rw [MeasureTheory.Measure.dirac_apply, Set.indicator_of_notMem] at hs
+  · exact (lt_irrefl 0) hs
+  · rintro ⟨t, ht, _, hrel⟩
+    exact hf ⟨t, ht, hrel⟩
 
 /-- The suffix state follows the parent's interaction-layer indexed remaining-sum invariant. -/
 noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
@@ -105,11 +109,12 @@ noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
 /-- Every suffix has interaction-layer round-by-round soundness, with one polynomial error per
 challenge. -/
 theorem intervalVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι σ : Type} (ambient : OracleSpec ι) (impl : QueryImpl ambient (StateT σ ProbComp))
+    {ι σ : Type} [Nonempty σ] (ambient : OracleSpec ι)
+      (impl : QueryImpl ambient (StateT σ ProbComp))
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n D ambient start count finish.le).rbrSoundness impl
-      (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
+      (intervalInputRelation D ⟨start, by omega⟩).language
+      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count))
       (indexedDraw (R := R) (deg := deg) count)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   have hn : n = count + start := by omega
@@ -123,9 +128,10 @@ theorem intervalVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n D ambient start count finish.le).soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
+      (intervalInputRelation D ⟨start, by omega⟩).language
+      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count))
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
+  let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   simpa only [nsmul_eq_mul] using
     (OracleVerifier.soundness_of_rbrSoundness_uniform (world := world)
       (intervalVerifier_rbrSoundness D ambient world.impl start count finish) (fun _ => le_rfl)
@@ -137,8 +143,8 @@ theorem intervalVerifier_soundness_list [IsDomain R] [Fintype R] [SampleableType
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n domain.get ambient start count finish.le).soundness (world.prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation domain.get ⟨start, by omega⟩)
-      (intervalOutputRelation domain.get ⟨count + start, by omega⟩ count)
+      (intervalInputRelation domain.get ⟨start, by omega⟩).language
+      (Relation.Family.language (intervalOutputRelation domain.get ⟨count + start, by omega⟩ count))
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   intervalVerifier_soundness domain.get ambient world start count finish
 
@@ -149,8 +155,9 @@ theorem intervalVerifier_soundness_injective [IsDomain R] [Fintype R] [Sampleabl
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n (⇑embedding) ambient start count finish.le).soundness (world.prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation (⇑embedding) ⟨start, by omega⟩)
-      (intervalOutputRelation (⇑embedding) ⟨count + start, by omega⟩ count)
+      (intervalInputRelation (⇑embedding) ⟨start, by omega⟩).language
+      (Relation.Family.language
+        (intervalOutputRelation (⇑embedding) ⟨count + start, by omega⟩ count))
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   intervalVerifier_soundness (⇑embedding) ambient world start count finish
 

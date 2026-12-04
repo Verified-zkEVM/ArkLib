@@ -22,10 +22,13 @@ namespace Interactive.SecurityTests
   Witness _ := Unit
   rel b _ := b = true
 
-example (b : Bool) : trueBit.language b ↔ b = true := by
+example (b : Bool) : b ∈ trueBit.language ↔ b = true := by
   simp [Relation.language, trueBit]
 
 instance : ∀ b, MeasurableSpace (trueBit.Witness b) := fun _ => ⊤
+
+instance : ∀ b, DiscreteMeasurableSpace (trueBit.Witness b) :=
+  fun _ => ⟨fun _ => MeasurableSpace.measurableSet_top⟩
 
 /-- A Boolean output is both the verdict and the prover's statement, with the unit witness. -/
 def judgement : OutputJudgement Bool (trueBit.const Unit) where
@@ -43,8 +46,6 @@ noncomputable def model : AdversaryModel Bool Bool where
 example :
     Interactive.completeness trueBit (trueBit.const Unit) judgement
       (fun b _ => Measure.dirac b) 0 := by
-  constructor
-  · exact MeasurableSet.of_discrete
   intro b w h
   change b = true at h
   subst b
@@ -56,7 +57,7 @@ example : ¬ ∀ b, trueBit.Witness b → ((2 : ℝ≥0∞) • Measure.dirac b)
   have hmass := h true ()
   norm_num [smul_apply] at hmass
 
-example : model.soundness trueBit (trueBit.const Unit) (fun _ => ()) some 0 := by
+example : model.soundness trueBit.language (trueBit.const Unit).language (fun _ => ()) some 0 := by
   intro b
   cases b <;> simp [model, Relation.language, trueBit]
 
@@ -192,7 +193,7 @@ def readState : Verifier service zero Unit (fun _ => Bool) where
 def stateImpl : QueryImpl service (StateT Nat ProbComp) where
   toFun _ := get
 
-example : readState.validAcceptance stateImpl () ⟨⟩ (· = true) := by
+example : readState.validAcceptance stateImpl () ⟨⟩ {b | b = true} := by
   refine ⟨1, ?_⟩
   let : MeasurableSpace (Option Bool) := ⊤
   change 0 < 𝒟[(pure (some true) : ProbComp (Option Bool))] {v | ∃ t, v = some t ∧ t = true}
@@ -240,14 +241,14 @@ def draw : QueryImpl (challengeSpec plainRoles coin) ProbComp where
   | ⟨.inl _, _⟩ => (show ProbComp Bool from $ᵗ Bool)
   | ⟨.inr ⟨_, i⟩, _⟩ => i.elim
 
-def state : StateFunction plainRoles coin Bool (· = true)
+def state : StateFunction plainRoles coin Bool {b | b = true}
     (fun stmt _ => stmt = true) where
   toFun _ _ stmt := stmt = true
   emptyTranscript _ h := h
   proverMove _ _ _ _ h _ := h
   fullTranscript _ _ _ h := h
 
-example : rbrSoundness plainRoles coin (· = true)
+example : rbrSoundness plainRoles coin {b | b = true}
     (fun stmt _ => stmt = true) draw (fun _ => 0) := by
   refine ⟨state, ?_⟩
   intro stmt _ a next pathPrefix h history
@@ -322,9 +323,12 @@ theorem decide_run' (stmt : Bool) (path) (v) (st : Nat) :
   Witness _ := Nat
   rel _ _ := True
 
-theorem validAcceptance_iff {langOut : Nat → Prop} (hl : ∀ t, langOut t) (stmt : Bool)
+theorem mem_anyOutput (path : Path coin) (out : Nat) : out ∈ (anyOutput path).language :=
+  ⟨(0 : Nat), trivial⟩
+
+theorem validAcceptance_iff {outputLanguage : Set Nat} (hl : ∀ t, t ∈ outputLanguage) (stmt : Bool)
     (tr : Transcript plainRoles coin) :
-    coinVerifier.validAcceptance tick stmt tr langOut ↔
+    coinVerifier.validAcceptance tick stmt tr outputLanguage ↔
       (stmt || (tr.1 : Bool)) = true := by
   rcases tr with ⟨x, ⟨⟩⟩
   have key : ∀ st, (simulateQ tick (coinVerifier.decide stmt _
@@ -351,7 +355,7 @@ def coinState : StateFunction plainRoles coin Bool
     | down _ tail =>
       cases tail
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
-      rw [validAcceptance_iff (fun _ => ⟨(0 : Nat), trivial⟩)]
+      rw [validAcceptance_iff (mem_anyOutput _)]
       exact h
 
 /-- The only challenge node of the protocol. -/
@@ -376,7 +380,8 @@ noncomputable def randomStatementModel : AdversaryModel Bool Bool where
 
 /-- The verifier accepts a false statement on half of the runs. -/
 example (ε : ℝ≥0∞) :
-    randomStatementModel.soundness trueBit (trueBit.const Unit) (fun _ => ()) some ε ↔
+    randomStatementModel.soundness trueBit.language (trueBit.const Unit).language
+      (fun _ => ()) some ε ↔
       1 / 2 ≤ ε := by
   simp only [AdversaryModel.soundness, randomStatementModel, forall_const]
   rw [Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete, ← uniform_singleton false]
@@ -406,7 +411,8 @@ example (ε : ℝ≥0∞) :
 
 /-- A false statement becomes true exactly when the challenge is true. -/
 theorem coin_rbrSoundness :
-    coinVerifier.rbrSoundness tick boolRelation anyOutput draw (fun _ => 1 / 2) := by
+    coinVerifier.rbrSoundness tick boolRelation.language (Relation.Family.language anyOutput) draw
+      (fun _ => 1 / 2) := by
   refine ⟨coinState, ?_⟩
   intro stmt _ a next pathPrefix h history
   cases pathPrefix with
@@ -424,14 +430,15 @@ theorem coin_rbrSoundness :
 /-- No state function achieves an error below one half. -/
 theorem coin_not_rbrSoundness (ε : ChallengeNode plainRoles coin → ℝ≥0∞)
     (hε : ε onlyChallenge < 1 / 2) :
-    ¬ coinVerifier.rbrSoundness tick boolRelation anyOutput draw ε := by
+    ¬ coinVerifier.rbrSoundness tick boolRelation.language
+      (Relation.Family.language anyOutput) draw ε := by
   rintro ⟨F, hF⟩
   have hroot : ¬ F.toFun (.root coin) ⟨⟩ false := fun h => by
     obtain ⟨_, h⟩ := F.emptyTranscript false h
     exact Bool.false_ne_true h
   have hleaf : F.toFun (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false := by
     by_contra hc
-    exact F.fullTranscript _ _ false hc ((validAcceptance_iff (fun _ => ⟨(0 : Nat), trivial⟩)
+    exact F.fullTranscript _ _ false hc ((validAcceptance_iff (mem_anyOutput _)
       _ _).2 rfl)
   have bound := hF false (fun ⟨_, h⟩ => Bool.false_ne_true h) _ _ (.root coin) rfl ⟨⟩
   erw [sampleAt_root] at bound
@@ -447,7 +454,7 @@ theorem coin_not_rbrSoundness (ε : ChallengeNode plainRoles coin → ℝ≥0∞
 from the transcript. -/
 def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit) (fun _ => Unit)
     (fun b _ => b = true) (fun stmt tr (_ : Unit) =>
-      coinVerifier.validAcceptance tick stmt tr (fun _ => True)) where
+      coinVerifier.validAcceptance tick stmt tr Set.univ) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Unit
     | .down _ _, history => {b : Bool // b = history.1.1}
@@ -474,7 +481,7 @@ def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit
     | down _ tail =>
       cases tail
       rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
-      exact (validAcceptance_iff (fun _ => trivial) _ _).1 h
+      exact (validAcceptance_iff (fun _ => Set.mem_univ _) _ _).1 h
 
 /-- Backwards extraction fails exactly when a false statement meets a true challenge. -/
 theorem coin_rbrKnowledgeSoundness :
@@ -505,7 +512,7 @@ theorem coin_not_rbrKnowledgeSoundness (ε : ChallengeNode plainRoles coin → �
   have hroot : ∀ w, ¬ F.toFun false (.root coin) ⟨⟩ w := fun w h =>
     Bool.false_ne_true (F.emptyTranscript false w h)
   have hleaf := F.fullTranscript (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false ()
-    ((validAcceptance_iff (fun _ => trivial) _ _).2 rfl)
+    ((validAcceptance_iff (fun _ => Set.mem_univ _) _ _).2 rfl)
   have bound := hF false _ _ (.root coin) rfl ⟨⟩
   let : MeasurableSpace (Interaction.TwoParty.Lens.Move plainRoles (.challenge Bool)) := ⊤
   change 𝒟[sampleAt plainRoles draw (.root coin) rfl] _ ≤ ε onlyChallenge at bound
@@ -541,23 +548,24 @@ def payloadVerifier : Verifier counter payloadMsg Nat (fun _ => Nat) where
   decide stmt _ v := OptionT.mk
     (pure (if payloadOf v.val = stmt then some (payloadOf v.val) else none))
 
-theorem payload_validAcceptance_iff {langOut : Nat → Prop} (stmt : Nat)
+theorem payload_validAcceptance_iff {outputLanguage : Set Nat} (stmt : Nat)
     (tr : Transcript plainRoles payloadMsg) :
-    payloadVerifier.validAcceptance tick stmt tr langOut ↔ payloadOf tr = stmt ∧ langOut stmt := by
+    payloadVerifier.validAcceptance tick stmt tr outputLanguage
+      ↔ payloadOf tr = stmt ∧ stmt ∈ outputLanguage := by
   rcases tr with ⟨x, ⟨⟩⟩
   have key : ∀ st, (simulateQ tick (payloadVerifier.decide stmt _
       (toPlainView payloadMsg ⟨x, ⟨⟩⟩)).run).run' st =
         pure (if payloadOf ⟨x, ⟨⟩⟩ = stmt then some (payloadOf ⟨x, ⟨⟩⟩) else none) :=
     fun _ => rfl
   simp only [Verifier.validAcceptance, key, evalDist_pure]
-  by_cases hx : payloadOf ⟨x, ⟨⟩⟩ = stmt <;> by_cases hl : langOut stmt <;> simp [hx, hl]
+  by_cases hx : payloadOf ⟨x, ⟨⟩⟩ = stmt <;> by_cases hl : stmt ∈ outputLanguage <;> simp [hx, hl]
 
 /-- The root witness is the input witness; at the leaf it is the output witness `Fin (payload + 1)`
 itself, so leaf extraction is the identity. -/
 def payloadKnowledge : KnowledgeStateFunction plainRoles payloadMsg Nat (fun _ => BoundedIndex)
     (fun _
     => Nat) (fun stmt w => w ≤ stmt) (fun stmt tr (_ : BoundedIndex tr) =>
-      payloadVerifier.validAcceptance tick stmt tr (fun _ => True)) where
+      payloadVerifier.validAcceptance tick stmt tr Set.univ) where
   Witness _ {_} pathPrefix history := match pathPrefix, history with
     | .root _, _ => Nat
     | .down _ _, history => Fin ((show Nat from history.1.1) + 1)

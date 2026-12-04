@@ -324,7 +324,7 @@ theorem nil_completeness {StmtIn : Type} {B : OracleBundle} {W : Type} (rel : St
     (Provers.nil (ambient := ambient) rel).Out
     (OracleVerifier.Output (StageChain.nil (ambient := ambient) (StmtIn := StmtIn) B).Out
       (StageChain.nil (ambient := ambient) (StmtIn := StmtIn) B).outputs)) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
+  refine fun stmt w hrel => ?_
   change 1 - 0 ≤ 𝒟[oracle.experiment
     (((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt.1 stmt.2 w)] _
   rw [nil_runOutcome rel stmt.1 stmt.2 w]

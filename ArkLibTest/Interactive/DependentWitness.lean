@@ -95,7 +95,7 @@ theorem halfReduction_completeness :
     halfReduction.completeness zeroOracle halfInput (anyOutput.const (Path zero))
       (fun _ o => some o) (fun _ _ _ => some ()) (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 2 * i.val = n) => ?_⟩
+  intro n i (h : 2 * i.val = n)
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (halfReduction.runOutcome n i)] _
   rw [halfReduction_runOutcome n i h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]

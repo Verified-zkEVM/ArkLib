@@ -81,9 +81,10 @@ private def copyBit : NARG.Reduction emptySpec Bool (fun _ => Unit) Unit (fun _ 
   verifier.decide stmt _ _ := pure stmt
 
 private theorem copy_sound (Q : ℕ) :
-    NARG.Verifier.soundness copyBit.verifier world counts trueBit (.const trueBit Unit) Q 0 := by
+    NARG.Verifier.soundness copyBit.verifier world counts trueBit.language
+      (trueBit.const Unit).language Q 0 := by
   apply NARG.Verifier.soundness_of_decide
-  intro stmt p t hf ht
+  intro stmt hf p t ht
   change some t ∈ support (pure (some stmt) : OracleComp emptySpec _) at ht
   rw [mem_support_pure_iff] at ht
   obtain rfl := Option.some.inj ht
@@ -92,9 +93,9 @@ private theorem copy_sound (Q : ℕ) :
 -- Both reductions copy their input bit. The first decision adds zero queries to the second budget.
 example (Q : ℕ) : NARG.Verifier.soundness
     (NARG.Reduction.seq copyBit (fun _ b => ⟨b, ()⟩) copyBit).verifier
-    world counts trueBit (.const trueBit (Unit × Unit)) Q 0 := by
+    world counts trueBit.language (trueBit.const (Unit × Unit)).language Q 0 := by
   have h := NARG.Verifier.soundness_seq copyBit.verifier copyBit.verifier
-    trueBit trueBit (.const trueBit Unit) world counts Q 0 0 0
+    trueBit.language trueBit.language (trueBit.const Unit).language world counts Q 0 0 0
     (copy_sound Q) (copy_sound (Q + 0))
     (fun _ _ => isQueryBoundP_pure ..)
   rw [add_zero] at h
@@ -144,17 +145,18 @@ private theorem readTwice_false (m : Bool) (st st' : bitSpec.QueryCache)
   exact (Option.some.inj (Prod.mk.inj h).1).trans (by simp)
 
 private theorem readTwice_sound (Q : ℕ) :
-    NARG.Verifier.soundness readTwice cachedWorld countAll input (.const middle Unit) Q 0 := by
+    NARG.Verifier.soundness readTwice cachedWorld countAll input.language
+      (middle.const Unit).language Q 0 := by
   intro ProverOut adv
   let : MeasurableSpace Unit := ⊤
   let RunOutcome := Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Bool)
   let : MeasurableSpace RunOutcome := ⊤
-  have hm : MeasurableSet {z : Unit × RunOutcome | ¬ input.language z.1 ∧
-      ∃ t, z.2.2.2 = some t ∧ middle.language t} :=
+  have hm : MeasurableSet {z : Unit × RunOutcome | z.1 ∉ input.language ∧
+      ∃ t, z.2.2.2 = some t ∧ t ∈ middle.language} :=
     (measurable_fst (MeasurableSpace.measurableSet_top
-      (s := {stmt : Unit | ¬ input.language stmt}))).inter
+      (s := {stmt : Unit | stmt ∉ input.language}))).inter
       (measurable_snd (MeasurableSpace.measurableSet_top
-        (s := {obs : RunOutcome | ∃ t, obs.2.2 = some t ∧ middle.language t})))
+        (s := {obs : RunOutcome | ∃ t, obs.2.2 = some t ∧ t ∈ middle.language})))
   dsimp only [Interactive.Verifier.adaptiveModelOn]
   rw [← prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp hm), NARG.adaptiveRun_eq,
     Protocol.narg.experiment_prod cachedWorld (.fresh _) PUnit.unit rfl]
@@ -186,10 +188,10 @@ private theorem readTwice_sound (Q : ℕ) :
   exact Bool.false_ne_true ((readTwice_false t before after hdecision).symm.trans ht)
 
 private theorem rejectEqual_sound (Q : ℕ) :
-    NARG.Verifier.soundness rejectEqual cachedWorld countAll middle
-      (NARG.Verifier.proofOutput Unit) Q 0 := by
+    NARG.Verifier.soundness rejectEqual cachedWorld countAll middle.language
+      (NARG.Verifier.proofOutput Unit).language Q 0 := by
   apply NARG.Verifier.soundness_of_decide
-  intro b _ t hf h
+  intro b hf _ t h
   have hb : b = false := by cases b <;> simp_all [middle, Relation.language]
   subst b
   cases t
@@ -207,10 +209,11 @@ private theorem readTwice_cost :
 /-- The shared cache makes the first verifier return `false`, which the second verifier
 rejects. The first decision adds two queries to the second adversary's budget. -/
 example (Q : ℕ) :
-    NARG.Verifier.soundness (NARG.Verifier.seq readTwice rejectEqual) cachedWorld countAll input
-      (NARG.Verifier.proofOutput (Unit × Unit)) Q 0 := by
-  have h := NARG.Verifier.soundness_seq readTwice rejectEqual input middle
-    (NARG.Verifier.proofOutput Unit) cachedWorld countAll Q 2 0 0
+    NARG.Verifier.soundness (NARG.Verifier.seq readTwice rejectEqual) cachedWorld countAll
+      input.language
+      (NARG.Verifier.proofOutput (Unit × Unit)).language Q 0 := by
+  have h := NARG.Verifier.soundness_seq readTwice rejectEqual input.language middle.language
+    (NARG.Verifier.proofOutput Unit).language cachedWorld countAll Q 2 0 0
     (readTwice_sound Q) (rejectEqual_sound (Q + 2))
     (fun _ _ => readTwice_cost)
   simpa only [add_zero] using h

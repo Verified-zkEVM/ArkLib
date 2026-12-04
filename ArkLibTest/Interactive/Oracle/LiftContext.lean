@@ -174,7 +174,8 @@ abbrev Output : Path protocol → Type :=
 /-- The inner verifier never accepts an input whose oracle answers `false` at `true`. -/
 theorem innerVerifier_soundness
     (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleRoles protocol)) :
-    innerVerifier.soundness oracle innerInput outputRelation 0 := by
+    innerVerifier.soundness oracle innerInput.language
+      (Relation.Family.language outputRelation) 0 := by
   rw [OracleVerifier.soundness_iff_soundnessUsing]
   intro ProverOut stmt hlang prover
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
@@ -200,7 +201,8 @@ theorem innerVerifier_soundness
 /-- The lens projects a false outer input to a false inner input, and a lifted output oracle
 that answers `true` at `true` comes from an inner output oracle that does. -/
 theorem lens_isSound :
-    lens.toStatementLens.IsSound outerInput innerInput outputRelation outputRelation
+    lens.toStatementLens.IsSound outerInput.language innerInput.language
+      (Relation.Family.language outputRelation) (Relation.Family.language outputRelation)
       innerVerifier.Compatible where
   proj_sound _ hlang := fun ⟨w, hw⟩ => hlang ⟨w, hw⟩
   lift_sound _ _ _ _ _ := fun ⟨w, hw⟩ => ⟨w, (Bool.and_eq_true _ _).mp hw |>.2⟩
@@ -208,7 +210,8 @@ theorem lens_isSound :
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
 theorem outerVerifier_soundness
     (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleRoles protocol)) :
-    outerVerifier.soundness oracle outerInput outputRelation 0 :=
+    outerVerifier.soundness oracle outerInput.language
+      (Relation.Family.language outputRelation) 0 :=
   OracleVerifier.liftContext_soundness lens innerVerifier oracle lens_isSound
     (innerVerifier_soundness oracle)
 

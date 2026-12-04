@@ -38,6 +38,8 @@ private def input : Relation Unit where
   rel _ _ := True
 
 local instance (stmt : Unit) : MeasurableSpace (input.Witness stmt) := ⊤
+local instance (stmt : Unit) : DiscreteMeasurableSpace (input.Witness stmt) :=
+  ⟨fun _ => MeasurableSpace.measurableSet_top⟩
 
 private def output : Relation.Family (Path zero) (fun _ => Unit) :=
   fun _ => { Witness := fun _ => Bool, rel := fun _ b => b = false }

@@ -43,7 +43,8 @@ private theorem supported_verdict (V : Verifier ambient protocol StmtIn StmtOut)
     (z : (Option (StmtOut path) × QueryLog ambient) × world.State)
     (hz : z ∈ support ((simulateQ world.impl (V.decide stmt path view).run.withQueryLog).run state))
     (t : StmtOut path) (ht : z.1.1 = some t) :
-    V.validAcceptance world.impl stmt view.1 (· = cast (congrArg StmtOut view.2.symm) t) := by
+    V.validAcceptance world.impl stmt view.1
+      {out | out = cast (congrArg StmtOut view.2.symm) t} := by
   obtain ⟨tr, rfl⟩ := view
   apply (V.validAcceptance_iff_support ..).mpr
   refine ⟨state, t, z.2, ?_, rfl⟩
@@ -75,7 +76,7 @@ theorem srGame_cache_hits_and_verdict [DecidableEq StmtIn] [DecidableEq (Challen
       (srGame V adv)).run state)) :
     (∀ e ∈ z.1.view.1.challengeEntries, z.2.2 (z.1.stmt, e.1) = some e.2) ∧
     ∀ t, z.1.verdict = some t → V.validAcceptance world.impl z.1.stmt z.1.view.1
-      (· = cast (congrArg StmtOut z.1.view.2.symm) t) := by
+      {out | out = cast (congrArg StmtOut z.1.view.2.symm) t} := by
   erw [srGame, Verifier.liftWorld_self, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨⟨stmt, path, out⟩, log⟩, st⟩, _, hz⟩ := hz
   erw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz

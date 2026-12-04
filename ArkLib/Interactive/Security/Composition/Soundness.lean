@@ -15,10 +15,10 @@ public import VCVio.OracleComp.StatefulOracle.Basic
 /-!
 # Composition soundness
 
-The composed verifier runs `V₁` from `L_in` to `L_mid` and feeds its accepted output to `V₂`,
-which runs from `L_mid` to `L_out`. On a false input, `ε₁` bounds the chance that `V₁` accepts
-a true intermediate statement. On a false intermediate statement, `ε₂` bounds the chance that
-`V₂` accepts a true output, uniformly in the state left by the prefix.
+The composed verifier runs `V₁` and passes its accepted output to `V₂`. For statements outside
+the input language, `ε₁` bounds the probability that `V₁` accepts an output in the middle
+language. For statements outside the middle language, `ε₂` bounds the probability that `V₂`
+accepts an output in the output language from any state left by the prefix.
 
 The classical experiment orders coins, world, then challenges. The verifier queries the world.
 
@@ -882,33 +882,34 @@ private theorem append_soundness_of_standalone_run {protocol₁ : Protocol} {pro
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (middle : Relation StmtOut) (outputRelation : Relation U) (stmt : StmtIn)
+    (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
     (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hreorder : (fun obs => obs.2.2) <$> (world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ (fun obs => obs.2.2) <$>
         (world.prod (.ofStateless challenges)).experiment
-          (liftComp (Verifier.boundaryDecidedRun V₁ V₂ stmt prover) _)) (hprefix : Pr{let o ←
+          (liftComp (Verifier.boundaryDecidedRun V₁ V₂ stmt prover) _))
+            (hprefix : Pr{let ⟨_, _, decision⟩ ←
         ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
-            o.2.2 = some t ∧ middle.language t] ≤ ε₁)
-    (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type) stmt,
-      ¬ middle.language stmt →
+            decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
+    (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
+      ∀ stmt ∉ middleLanguage,
       ∀ prover : Prover plainRoles ambient (protocol₂ path) ProverOut,
-        Pr{let obs ← (({ world with init := pure state }).prod
+        Pr{let ⟨_, _, decision⟩ ← (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)).experiment
             (liftComp ((V₂ path).run stmt prover) _)}[
-          ∃ u, obs.2.2 = some u ∧ outputRelation.language u] ≤ ε₂) :
-    Pr{let obs ← ((world.prod (.ofStateless challenges)).experiment
+      ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₂) :
+    Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _))}[
-      ∃ u, obs.2.2 = some u ∧ outputRelation.language u] ≤ ε₁ + ε₂ := by
-  have hverdict := hreorder.prEvent_eq (fun v => ∃ u, v = some u ∧ outputRelation.language u)
+      ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ := by
+  have hverdict := hreorder.prEvent_eq (fun v => ∃ u, v = some u ∧ u ∈ outputLanguage)
   rw [prEvent_map, prEvent_map] at hverdict
   rw [hverdict, Verifier.boundaryDecidedRun, liftComp_bind, StatefulOracle.experiment,
     simulateQ_bind,
     runGame_bind, ← QueryImpl.simulateQ_routeWithCoins_liftComp,
     simulateQ_simulateQ_prefixQueries]
   refine prEvent_bind_le_add_of_ae _ _
-    (fun b => ∃ t, b.1.2.2 = some t ∧ middle.language t) _ ε₁ ε₂ ?_ ?_
+    (fun b => ∃ t, b.1.2.2 = some t ∧ t ∈ middleLanguage) _ ε₁ ε₂ ?_ ?_
   · rw [StatefulOracle.experiment_eq_map_experimentWithState, prEvent_map] at hprefix
     exact hprefix
   · refine ae_of_all _ fun b hnot => ?_
@@ -926,14 +927,15 @@ private theorem append_soundness_of_standalone_run {protocol₁ : Protocol} {pro
       rw [Verifier.onAccept_run_some]
       exact hsuffix tr₁.path state.1 _ t (fun hl => hnot ⟨t, rfl, hl⟩) next
 
-/-- The appended run accepts a true output with probability at most `ε₁ + ε₂`. The hypothesis
+/-- The appended run accepts a statement in the output language with probability at most `ε₁ +
+ε₂`. The hypothesis
 `hreorder` states that taking the prefix decision at the boundary leaves the distribution of the
 final verdict unchanged. The transcript and prover output may have a different distribution. A
 full-observation equality implies `hreorder`
 (`Verifier.append_soundness_of_standalone_of_evalDistEq`), and so do a prefix decision without
 ambient queries (`Verifier.append_soundness_of_standalone_of_pure`) and a stateless ambient
 implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁` bounds the standalone
-prefix run accepting a true intermediate statement,
+prefix run accepting a statement in the middle language,
 and every suffix verifier is sound with error `ε₂` from every ambient state, even against a prover
 with private coins. The suffix models use the discrete measurable space on intermediate statements.
 -/
@@ -944,25 +946,27 @@ theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protoc
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (middle : Relation StmtOut) (outputRelation : Relation U) (stmt : StmtIn)
+    (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
     (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hreorder : (fun obs => obs.2.2) <$> (world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ (fun obs => obs.2.2) <$>
         (world.prod (.ofStateless challenges)).experiment
-          (liftComp (Verifier.boundaryDecidedRun V₁ V₂ stmt prover) _)) (hprefix : Pr{let o ←
+          (liftComp (Verifier.boundaryDecidedRun V₁ V₂ stmt prover) _))
+            (hprefix : Pr{let ⟨_, _, decision⟩ ←
         ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
-            o.2.2 = some t ∧ middle.language t] ≤ ε₁)
+            decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
-        middle (outputRelation.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ← ((world.prod (.ofStateless challenges)).experiment
+        middleLanguage (fun _ => outputLanguage) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
+    Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _))}[
-      ∃ u, obs.2.2 = some u ∧ outputRelation.language u] ≤ ε₁ + ε₂ := by
-  refine append_soundness_of_standalone_run V₁ V₂ world challenges middle outputRelation stmt prover
+      ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ := by
+  refine append_soundness_of_standalone_run V₁ V₂ world challenges middleLanguage
+    outputLanguage stmt prover
     ε₁ ε₂ hreorder hprefix ?_
   intro path state ProverOut' t hfalse next
   let : MeasurableSpace StmtOut := ⊤
@@ -983,25 +987,27 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : Pro
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (middle : Relation StmtOut) (outputRelation : Relation U) (stmt : StmtIn)
+    (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
     (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hreorder : (world.prod (.ofStateless challenges)).experiment
       (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ
       (world.prod (.ofStateless challenges)).experiment
-        (liftComp (Verifier.boundaryDecidedRun V₁ V₂ stmt prover) _)) (hprefix : Pr{let o ←
+        (liftComp (Verifier.boundaryDecidedRun V₁ V₂ stmt prover) _))
+          (hprefix : Pr{let ⟨_, _, decision⟩ ←
         ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
-            o.2.2 = some t ∧ middle.language t] ≤ ε₁)
+            decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
-        middle (outputRelation.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ← ((world.prod (.ofStateless challenges)).experiment
+        middleLanguage (fun _ => outputLanguage) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
+    Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _))}[
-      ∃ u, obs.2.2 = some u ∧ outputRelation.language u] ≤ ε₁ + ε₂ :=
-  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middle outputRelation stmt prover
+      ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ :=
+  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middleLanguage
+    outputLanguage stmt prover
     ε₁ ε₂ (hreorder.map _) hprefix hsuffix
 
 /-- A prefix decision without ambient queries composes with a standalone-sound suffix at
@@ -1013,22 +1019,24 @@ theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : Protocol}
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (middle : Relation StmtOut) (outputRelation : Relation U) (stmt : StmtIn)
+    (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
     (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
-    (hpure : ∀ path v, ∃ r, (V₁.decide stmt path v).run = pure r) (hprefix : Pr{let o ←
+    (hpure : ∀ path v, ∃ r, (V₁.decide stmt path v).run = pure r)
+      (hprefix : Pr{let ⟨_, _, decision⟩ ←
         ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
-            o.2.2 = some t ∧ middle.language t] ≤ ε₁)
+            decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
-        middle (outputRelation.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ← ((world.prod (.ofStateless challenges)).experiment
+        middleLanguage (fun _ => outputLanguage) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
+    Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _))}[
-      ∃ u, obs.2.2 = some u ∧ outputRelation.language u] ≤ ε₁ + ε₂ :=
-  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middle outputRelation stmt prover
+      ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ :=
+  Verifier.append_soundness_of_standalone V₁ V₂ world challenges middleLanguage
+    outputLanguage stmt prover
     ε₁ ε₂ (Verifier.boundaryDecidedRun_eq_of_pure V₁ V₂ stmt prover hpure ▸ .refl _) hprefix
     hsuffix
 
@@ -1041,26 +1049,26 @@ theorem Verifier.append_soundness_of_standalone_of_stateless {protocol₁ : Prot
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (middle : Relation StmtOut) (outputRelation : Relation U) (stmt : StmtIn)
+    (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
     (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
-    (hprefix : Pr{let o ← (((StatefulOracle.mk σ init (g.liftTarget _)).prod
+    (hprefix : Pr{let ⟨_, _, decision⟩ ← (((StatefulOracle.mk σ init (g.liftTarget _)).prod
           (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)).experiment
             (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
-        o.2.2 = some t ∧ middle.language t] ≤ ε₁)
+        decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut)
         ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
-        middle (outputRelation.const Unit) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
-    Pr{let obs ←
+        middleLanguage (fun _ => outputLanguage) (fun _ => ()) (fun obs => obs.2.2) ε₂) :
+    Pr{let ⟨_, _, decision⟩ ←
         (((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)).experiment
-          (liftComp ((V₁.append V₂).run stmt prover) _))}[∃ u,
-            obs.2.2 = some u ∧ outputRelation.language u] ≤
+          (liftComp ((V₁.append V₂).run stmt prover) _))}[
+      ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤
         ε₁ + ε₂ :=
   Verifier.append_soundness_of_standalone_of_evalDistEq V₁ V₂ ⟨σ, init, g.liftTarget _⟩
-    challenges middle outputRelation
+    challenges middleLanguage outputLanguage
     stmt prover ε₁ ε₂ (Verifier.boundaryDecidedRun_evalDistEq_of_stateless V₁ V₂ stmt prover
       init g challenges) hprefix hsuffix
 
@@ -1153,19 +1161,18 @@ private theorem reassocRight_suffixQueries {protocol₁ : Protocol} {protocol₂
 /-! ### Composition in the public soundness predicate
 
 The corollaries below state composition soundness with `Verifier.soundness`. The prefix premise
-is the prefix verifier's soundness for the intermediate relation, under the prefix restriction of
+is the prefix verifier's soundness into the middle language, under the prefix restriction of
 the challenge draws. The suffix premise is each suffix verifier's soundness from every ambient
-state. The reordering premise ranges over false input statements
-and all provers. The constant family `Relation.const` judges every path the same way.
+state. The reordering premise ranges over statements outside the input language
+and all provers. The middle and output languages are constant across paths.
 -/
 
-/-- Composition soundness for `Verifier.soundness`: if `V₁` is sound with error `ε₁` for the
-intermediate relation,
-and every `V₂ path` is sound with error `ε₂` from every ambient state, then `V₁.append V₂` is sound
-with error `ε₁ + ε₂`. The reordering premise `hreorder` states that taking the prefix decision
-at the boundary leaves the distribution of the final verdict unchanged, for every false
-input and every prover. It can fail: the run of `V₁.append V₂` takes the prefix decision after the
-suffix interaction, which can change shared ambient state.
+/-- The appended verifier is sound with error `ε₁ + ε₂` if `V₁` is sound with error `ε₁` into
+the middle language and every `V₂ path` is sound with error `ε₂` from every ambient state.
+For each statement outside the input language and each prover, `hreorder` states that taking the
+prefix decision at the boundary leaves the final verdict distribution unchanged. The premise
+can fail because `V₁.append V₂` takes the prefix decision after the suffix interaction, which
+can change shared ambient state.
 `Verifier.append_soundness_of_soundness_of_pure` and
 `Verifier.append_soundness_of_soundness_of_stateless` discharge it when the prefix decision makes
 no ambient query or the ambient implementation keeps no state. -/
@@ -1175,9 +1182,9 @@ theorem Verifier.append_soundness_of_soundness {protocol₁ : Protocol} {protoco
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : Relation StmtIn) (middle : Relation StmtOut) (outputRelation :
-      Relation U) (ε₁ ε₂ : ℝ≥0∞)
-    (hreorder : ∀ stmt, ¬ inputRelation.language stmt →
+    (inputLanguage : Set StmtIn) (middleLanguage : Set StmtOut)
+      (outputLanguage : Set U) (ε₁ ε₂ : ℝ≥0∞)
+    (hreorder : ∀ stmt ∉ inputLanguage,
       ∀ (ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type)
         (prover : Prover plainRoles (unifSpec + ambient) (protocol₁.append protocol₂) ProverOut),
         (fun obs => obs.2.2) <$> (world.prod (.ofStateless challenges)).experiment
@@ -1187,27 +1194,27 @@ theorem Verifier.append_soundness_of_soundness {protocol₁ : Protocol} {protoco
                 (V₁.liftWorld (ambient := unifSpec + ambient) inferInstance)
                 (fun path => (V₂ path).liftWorld inferInstance) stmt prover)))
     (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
-      challenges⟩)) inputRelation (middle.const (Path protocol₁)) ε₁)
+      challenges⟩)) inputLanguage (fun _ => middleLanguage) ε₁)
     (hsuffix : ∀ path state, (V₂ path).soundness (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)) middle
-          (outputRelation.const (Path (protocol₂ path))) ε₂) :
-    (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) inputRelation
-      (outputRelation.const (Path (protocol₁.append protocol₂))) (ε₁ + ε₂) := by
+        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)) middleLanguage
+          (fun _ => outputLanguage) ε₂) :
+    (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) inputLanguage
+      (fun _ => outputLanguage) (ε₁ + ε₂) := by
   rw [Verifier.soundness_iff_soundnessUsing] at hprefix ⊢
   intro ProverOut stmt hfalse prover
   have horder := (hreorder stmt hfalse ProverOut prover).prEvent_eq
-    (fun v => ∃ u, v = some u ∧ outputRelation.language u)
+    (fun v => ∃ u, v = some u ∧ u ∈ outputLanguage)
   rw [prEvent_map, prEvent_map] at horder
   dsimp only
   simp only [(V₁.append V₂).runWithCoins_eq_reassocRight, Verifier.liftWorld_self] at horder
-  change Pr{let obs ← ((world.prod (.ofStateless challenges)).experiment
+  change Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
     (simulateQ QueryImpl.reassocRight (((V₁.append V₂).liftWorld
       (ambient := unifSpec + ambient) inferInstance).run stmt prover)))}[
-        ∃ u, obs.2.2 = some u ∧ outputRelation.language u] ≤ _
+      ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ _
   rw [horder, Verifier.boundaryDecidedRun, simulateQ_bind, reassocRight_prefixQueries,
     StatefulOracle.experiment, simulateQ_bind, runGame_bind, simulateQ_simulateQ_prefixQueries]
   refine prEvent_bind_le_add_of_ae _ _
-    (fun b => ∃ t, b.1.2.2 = some t ∧ middle.language t) _ ε₁ ε₂ ?_ ?_
+    (fun b => ∃ t, b.1.2.2 = some t ∧ t ∈ middleLanguage) _ ε₁ ε₂ ?_ ?_
   · have h := hprefix _ stmt hfalse (Focal.splitPrefix prover)
     dsimp only at h
     rw [StatefulOracle.experiment_eq_map_experimentWithState, prEvent_map] at h
@@ -1237,17 +1244,18 @@ theorem Verifier.append_soundness_of_soundness_of_pure {protocol₁ : Protocol}
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : Relation StmtIn) (middle : Relation StmtOut) (outputRelation :
-      Relation U) (ε₁ ε₂ : ℝ≥0∞)
+    (inputLanguage : Set StmtIn) (middleLanguage : Set StmtOut)
+      (outputLanguage : Set U) (ε₁ ε₂ : ℝ≥0∞)
     (hpure : ∀ stmt path v, ∃ r, (V₁.decide stmt path v).run = pure r)
     (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
-      challenges⟩)) inputRelation (middle.const (Path protocol₁)) ε₁)
+      challenges⟩)) inputLanguage (fun _ => middleLanguage) ε₁)
     (hsuffix : ∀ path state, (V₂ path).soundness (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)) middle
-          (outputRelation.const (Path (protocol₂ path))) ε₂) :
-    (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) inputRelation
-      (outputRelation.const (Path (protocol₁.append protocol₂))) (ε₁ + ε₂) :=
-  Verifier.append_soundness_of_soundness V₁ V₂ world challenges inputRelation middle outputRelation
+        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)) middleLanguage
+          (fun _ => outputLanguage) ε₂) :
+    (V₁.append V₂).soundness (world.prod (.ofStateless challenges)) inputLanguage
+      (fun _ => outputLanguage) (ε₁ + ε₂) :=
+  Verifier.append_soundness_of_soundness V₁ V₂ world challenges inputLanguage middleLanguage
+    outputLanguage
     ε₁ ε₂ (fun stmt _ _ prover => by
         rw [(V₁.append V₂).runWithCoins_eq_reassocRight stmt prover (OracleSpec.SubSpec.identity _),
           Verifier.liftWorld_self,
@@ -1269,18 +1277,19 @@ theorem Verifier.append_soundness_of_soundness_of_stateless {protocol₁ : Proto
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : Relation StmtIn) (middle : Relation StmtOut) (outputRelation :
-      Relation U) (ε₁ ε₂ : ℝ≥0∞)
+    (inputLanguage : Set StmtIn) (middleLanguage : Set StmtOut)
+      (outputLanguage : Set U) (ε₁ ε₂ : ℝ≥0∞)
     (hprefix : V₁.soundness ((StatefulOracle.mk σ init (g.liftTarget _)).prod
-      (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)) inputRelation
-        (middle.const (Path protocol₁)) ε₁)
+      (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)) inputLanguage
+        (fun _ => middleLanguage) ε₁)
     (hsuffix : ∀ path state, (V₂ path).soundness ((StatefulOracle.mk σ (pure state) (g.liftTarget
-      _)).prod (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)) middle
-        (outputRelation.const (Path (protocol₂ path))) ε₂) : (V₁.append V₂).soundness
-      ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)) inputRelation
-      (outputRelation.const (Path (protocol₁.append protocol₂))) (ε₁ + ε₂) :=
+      _)).prod (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))
+        middleLanguage
+        (fun _ => outputLanguage) ε₂) : (V₁.append V₂).soundness
+      ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)) inputLanguage
+      (fun _ => outputLanguage) (ε₁ + ε₂) :=
   Verifier.append_soundness_of_soundness V₁ V₂ ⟨σ, init, g.liftTarget (StateT σ ProbComp)⟩
-    challenges inputRelation middle outputRelation
+    challenges inputLanguage middleLanguage outputLanguage
     ε₁ ε₂ (fun stmt _ _ prover => by
       rw [(V₁.append V₂).runWithCoins_eq_reassocRight stmt prover (OracleSpec.SubSpec.identity _),
         Verifier.liftWorld_self,

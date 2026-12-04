@@ -52,7 +52,7 @@ def answerRelation : Relation claims where
 
 -- ClaimExample 2, restated: the claim-dependent witness relation holds on the concrete claim
 -- with statement 7 and tagged data `(7, true)`.
-example : answerRelation.language (7, fun _ => (7, true)) :=
+example : (7, fun _ => (7, true)) ∈ answerRelation.language :=
   ⟨⟨7, by decide⟩, rfl, rfl⟩
 
 /-- Closed claims: a statement with arbitrary deterministic answers for the tagged bundle, which
@@ -69,19 +69,19 @@ def closedRelation : Relation closedClaims where
 
 -- The old-layer relation reads closed claims; on concrete data it is the relation above.
 example (s : Nat) (x : tagged.Data) :
-    answerRelation.language (s, x) ↔
-      closedRelation.language (s, tagged.answer x) := Iff.rfl
+    (s, x) ∈ answerRelation.language ↔
+      (s, tagged.answer x) ∈ closedRelation.language := Iff.rfl
 
 -- ClaimExample 2, at the old-layer relation: the closed claim of statement 7 and tagged data
 -- `(7, true)` is in the language.
-example : closedRelation.language (7, tagged.answer fun _ => (7, true)) :=
+example : (7, tagged.answer fun _ => (7, true)) ∈ closedRelation.language :=
   ⟨⟨7, by decide⟩, rfl, rfl⟩
 
 /-- Language membership depends on the data only through its behavior. -/
 theorem language_congr (s : Nat) (x y : tagged.Data)
     (h : tagged.answer x = tagged.answer y) :
-    answerRelation.language (s, x) ↔ answerRelation.language (s, y) := by
-  simp only [Relation.language, answerRelation, observed, h]
+    (s, x) ∈ answerRelation.language ↔ (s, y) ∈ answerRelation.language := by
+  simp only [Relation.mem_language, answerRelation, observed, h]
 
 /-- A program that queries twice answers as the identity. -/
 def repeated : OracleMap tagged tagged where
@@ -135,7 +135,7 @@ example {In : OracleBundle} (a b : OracleMap In tagged)
     (ho : ∀ x q, simulateQ (In.answer x) (a.impl q) =
       simulateQ (In.answer x) (b.impl q))
     (s : Nat) (x : In.Data) :
-    answerRelation.language (s, a.f x) ↔ answerRelation.language (s, b.f x) := by
+    (s, a.f x) ∈ answerRelation.language ↔ (s, b.f x) ∈ answerRelation.language := by
   exact language_congr s _ _
     (QueryImpl.ext fun q => (a.law x q).symm.trans ((ho x q).trans (b.law x q)))
 
@@ -159,8 +159,8 @@ example {I : Type} {spec : OracleSpec I} (a b : Nat × QueryImpl tagged.spec (Or
     (hs : a.1 = b.1)
     (ho : ∀ impl : QueryImpl spec Id, QueryImpl.compose impl a.2 = QueryImpl.compose impl b.2)
     (impl : QueryImpl spec Id) :
-    closedRelation.language (a.1, QueryImpl.compose impl a.2) ↔
-      closedRelation.language (b.1, QueryImpl.compose impl b.2) := by
+    (a.1, QueryImpl.compose impl a.2) ∈ closedRelation.language ↔
+      (b.1, QueryImpl.compose impl b.2) ∈ closedRelation.language := by
   rw [hs, ho impl]
 
 end Interactive.AnswerOnlyRelationsTests

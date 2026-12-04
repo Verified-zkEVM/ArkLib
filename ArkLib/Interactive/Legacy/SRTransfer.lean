@@ -51,7 +51,7 @@ variable {StmtIn StmtOut W : Type} {protocol : Protocol} {Out : StmtIn → Path 
 /-- Empty-world keyed soundness at `Q` is equivalent to bounding the soundness failure
 probability by `ε` for every prover output family and every prover within `Q`. -/
 theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
-    V.srSoundness srEmptyWorld counts (legacyLang langIn) ((legacyLang langOut).const _) Q ε ↔
+    V.srSoundness srEmptyWorld counts langIn (fun _ => langOut) Q ε ↔
       ∀ (Out : StmtIn → Path protocol → Type) (adv : SRProver []ₒ StmtIn protocol Out),
         IsQueryBoundP adv counts Q →
         Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
@@ -65,20 +65,20 @@ theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
       let p := (srEmptyWorld.prod (.cached _)).experiment
         ((fun (obs : SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut)) => (obs.stmt, obs))
           <$> srGame V adv)
-      𝒟[p] {z | ¬ (legacyLang langIn).language z.1 ∧
-          ∃ t, z.2.verdict = some t ∧ (legacyLang langOut).language t} =
+      𝒟[p] {(stmt, obs) : StmtIn × SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut) |
+        stmt ∉ langIn ∧ ∃ t, obs.verdict = some t ∧ t ∈ langOut} =
         Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
           _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
             (obs.stmt, obs.verdict)] := by
     let event (z : StmtIn × SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut)) :=
-      ¬ (legacyLang langIn).language z.1 ∧
-        ∃ t, z.2.verdict = some t ∧ (legacyLang langOut).language t
+      z.1 ∉ langIn ∧
+        ∃ t, z.2.verdict = some t ∧ t ∈ langOut
     have hm : MeasurableSet {z | event z} :=
       (measurable_fst (MeasurableSet.of_discrete
-          (s := {x | ¬ (legacyLang langIn).language x}))).inter
+          (s := langInᶜ))).inter
             (measurable_snd (MeasurableSet.of_discrete
               (s := {x : SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut) |
-                ∃ t, x.verdict = some t ∧ (legacyLang langOut).language t})))
+                ∃ t, x.verdict = some t ∧ t ∈ langOut})))
     dsimp only
     rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm),
       StatefulOracle.experiment_map, prEvent_map]
@@ -198,7 +198,7 @@ theorem srSoundness_of_legacy
     (h : _root_.Verifier.StateRestoration.soundnessQueryBounded
       init IP.emptyImpl langIn langOut V legacyCounts Q ε) :
     (embedSaltedVerifier Salt V).srSoundness srEmptyWorld (srCounts StmtIn Salt pSpec)
-      (legacyLang langIn) ((legacyLang langOut).const _) Q ε := by
+      langIn (fun _ => langOut) Q ε := by
   apply (srSoundness_iff_program _ _ _ _ langIn langOut).mpr
   intro Out adv hAdv
   rw [srSoundnessFailure_eq_legacy init hInit]
@@ -213,7 +213,7 @@ theorem srSoundness_of_legacy_unbounded
     (h : _root_.Verifier.StateRestoration.soundness
       init IP.emptyImpl langIn langOut V ε) (Q : ℕ) :
     (embedSaltedVerifier Salt V).srSoundness srEmptyWorld (srCounts StmtIn Salt pSpec)
-      (legacyLang langIn) ((legacyLang langOut).const _) Q ε :=
+      langIn (fun _ => langOut) Q ε :=
   srSoundness_of_legacy init hInit V langIn langOut Q ε (fun P _ => h P)
 
 /-- Under uniform challenge sampling, a fixed legacy IP extractor with error at most `ε` for

@@ -73,9 +73,8 @@ theorem Reduction.fiatShamir_completeness
       inputRelation (fun path => outputRelation (Protocol.narg.pathEquiv path))
       (fun _ out => FiatShamir.readStatement readStatement out)
       (fun obs => FiatShamir.readWitness readWitness obs.2.1 obs.2.2) witness ε := by
-  refine ⟨MeasurableSpace.measurableSet_top, ?_⟩
   intro stmt wit hrel
-  have hbound := h.2 stmt wit hrel
+  have hbound := h stmt wit hrel
   dsimp only at hbound ⊢
   let _ : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   let _ : MeasurableSpace (Outcome plainRoles (Protocol.narg (Path protocol))
