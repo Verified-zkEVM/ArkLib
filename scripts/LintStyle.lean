@@ -102,21 +102,47 @@ private def formatViolation (github : Bool) (path : FilePath) (v : Violation) : 
   else
     s!"error: {path}:{v.line}: {v.code}: {v.message}"
 
-private def modulePath (name : Name) : FilePath :=
-  mkFilePath (name.components.map (·.toString)) |>.addExtension "lean"
+private def publicImportClosure (roots : List String)
+    (graph : List (String × List String)) : List String := Id.run do
+  let mut pending := roots
+  let mut seen : List String := []
+  while let moduleName :: rest := pending do
+    pending := rest
+    if !seen.contains moduleName then
+      seen := moduleName :: seen
+      let imports := (graph.find? (fun entry => entry.1 == moduleName)).map (·.2) |>.getD []
+      pending := imports ++ pending
+  return seen
+
+private def runPublicImportClosureSelfTest : IO Unit := do
+  let graph := [("ArkLib.A", ["ArkLib.B"]), ("ArkLib.B", ["ArkLib.C"]),
+    ("ArkLib.C", []), ("ArkLib.D", [])]
+  let closure := publicImportClosure ["ArkLib.A", "ArkLib.D"] graph
+  unless closure.length == 4 && closure.contains "ArkLib.C" do
+    throw <| IO.userError "lint-style self-test failed: transitive public import closure"
+  unless !(publicImportClosure ["ArkLib.B"] graph).contains "ArkLib.A" do
+    throw <| IO.userError "lint-style self-test failed: imports must be directional"
 
 private def arkLibPaths : IO (Array FilePath) := do
   let umbrella : FilePath := "ArkLib.lean"
   let header ← Lean.parseImports' (← IO.FS.readFile umbrella) umbrella.toString
-  let modules := header.imports.map (·.module) |>.filter (·.getRoot == `ArkLib)
+  let modules := header.imports.filter (fun imp => imp.isExported && imp.module.getRoot == `ArkLib)
+    |>.map (·.module)
   if modules.isEmpty then
     throw <| IO.userError "lint-style: ArkLib.lean yielded no ArkLib modules"
-  let modulePaths := modules.map modulePath
   let trackedOutput ← IO.Process.output { cmd := "git", args := #["ls-files", "--", "ArkLib"] }
   if trackedOutput.exitCode != 0 then
     throw <| IO.userError s!"git ls-files ArkLib failed: {trackedOutput.stderr}"
   let tracked := trackedOutput.stdout.splitOn "\n" |>.filter (·.endsWith ".lean")
-  let closure := modulePaths.toList.map (·.toString)
+  let mut graph : List (String × List String) := []
+  for path in tracked do
+    let sourceHeader ← Lean.parseImports' (← IO.FS.readFile path) path
+    let publicImports := sourceHeader.imports.filter
+      (fun imp => imp.isExported && imp.module.getRoot == `ArkLib) |>.toList.map
+      (·.module.toString)
+    graph := (((path.replace ".lean" "").replace "/" "."), publicImports) :: graph
+  let reached := publicImportClosure (modules.toList.map (·.toString)) graph
+  let closure := reached.map (fun name => name.replace "." "/" ++ ".lean")
   let missing := tracked.filter (!closure.contains ·)
   let untrackedByUmbrella := closure.filter (!tracked.contains ·)
   unless missing.isEmpty && untrackedByUmbrella.isEmpty do
@@ -128,7 +154,7 @@ private def arkLibPaths : IO (Array FilePath) := do
   if testsOutput.exitCode != 0 then
     throw <| IO.userError s!"git ls-files ArkLibTest failed: {testsOutput.stderr}"
   let tests := testsOutput.stdout.splitOn "\n" |>.filter (·.endsWith ".lean")
-  return #[umbrella] ++ modulePaths ++ tests.toArray.map FilePath.mk
+  return #[umbrella] ++ tracked.toArray.map FilePath.mk ++ tests.toArray.map FilePath.mk
 
 private def repositoryHygiene (github : Bool) : IO Nat := do
   let output ← IO.Process.output { cmd := "git", args := #["ls-files", "--stage"] }
@@ -160,6 +186,7 @@ private def lintRepository (config : Config) : IO UInt32 := do
   runSelfTests
   runImportPositionSelfTest
   runCommentDeclarationFixtureTests
+  runPublicImportClosureSelfTest
   if config.selfTestOnly then
     IO.println "lint-style self-tests passed"
     return 0

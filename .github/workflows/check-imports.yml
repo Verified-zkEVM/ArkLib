@@ -19,5 +19,19 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      # The root generator runs `lean --run` on a script that imports only Lean's core library.
+      # Install the toolchain from `lean-toolchain`; no Lake build, dependency or cache is needed.
+      - uses: leanprover/lean-action@v1.7.1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+
+      - name: Test the root-import generator
+        run: ./scripts/test-root-imports.sh
+
       - name: Check that all files are imported
         run: ./scripts/check-imports.sh

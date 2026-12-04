@@ -4,7 +4,7 @@ Edit the source of truth, not the output.
 
 | Path | What it is | Edit directly? | Source of truth / refresh path |
 | --- | --- | --- | --- |
-| `ArkLib.lean` | generated umbrella imports | No | `./scripts/update-lib.sh` or `./scripts/check-imports.sh` |
+| `ArkLib.lean` | generated root: public-import terminals | No | `./scripts/update-lib.sh` or `./scripts/check-imports.sh` |
 | `.lake/` | build artifacts and cache | No | `lake build`, `lake exe cache get` |
 | `blueprint/lean_decls` | referenced Lean declarations | No | official Lean blueprint post-parse callback over `blueprint/src/`; `leanblueprint web` refreshes it in CI |
 | `blueprint/web/`, `blueprint/print/` | generated blueprint output | No | `leanblueprint web`, `leanblueprint pdf`, or `./scripts/build-web.sh` |
@@ -24,6 +24,12 @@ ordinary feature PRs do not (see below).
 
 - `./scripts/update-lib.sh` only uses tracked `ArkLib/**/*.lean` files, and fails fast if
   untracked Lean files would be skipped. `git add` new paths before running validation.
+- `ArkLib.lean` imports the terminal modules of ArkLib's public-import graph: tracked modules that
+  no other tracked module imports publicly. Every tracked module remains reachable through
+  `public import`, and `lake exe lint-style` checks that closure. This keeps the generated root
+  under the 1500-line limit without import chunk files. `scripts/GenerateRootImports.lean`
+  computes it with Lean's own header parser; `./scripts/test-root-imports.sh` tests it on a
+  fixture tree.
 - The generator wraps any `public import` that would exceed 100 characters, placing its module
   name on an indented continuation line.
 - After merging `main` into a branch that adds Lean files, rerun `./scripts/update-lib.sh` and
