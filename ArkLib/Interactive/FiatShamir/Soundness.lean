@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.NonInteractive.Logged
+public import ArkLib.Interactive.NonInteractive.SoundnessProgram
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 
 /-!
@@ -188,12 +189,6 @@ private theorem mass_eq_of_events {A B : Type} [MeasurableSpace A] [MeasurableSp
   rw [h, prEvent_map] at hx
   exact hx.symm
 
-private theorem measurable_soundEvent {A B : Type} [MeasurableSpace A] [DiscreteMeasurableSpace A]
-    [MeasurableSpace B] [DiscreteMeasurableSpace B] (p : A → Prop) (q : B → Prop) :
-    MeasurableSet {z : A × B | p z.1 ∧ q z.2} :=
-  (measurable_fst (MeasurableSet.of_discrete (s := {a | p a}))).inter
-    (measurable_snd (MeasurableSet.of_discrete (s := {b | q b})))
-
 /-- Adaptive Fiat–Shamir soundness and adaptive state-restoration soundness hold at the same
 bounds on queries and error. Both games start with an empty statement-keyed challenge cache
 ([ChiesaYogev2024, v1.2, Lemma 14.2.1 and Theorem 14.3.1] and [CO25, Theorem 3.18]). -/
@@ -210,7 +205,7 @@ theorem Verifier.fiatShamir_soundness_iff_sr (inputRelation : PromiseRelation St
       letI : MeasurableSpace StmtIn := ⊤
       MeasurableSet {z : StmtIn × A | bad z.1 (path z.2) (v z.2)} := by
     let : MeasurableSpace StmtIn := ⊤
-    simpa only [bad, and_assoc] using measurable_soundEvent
+    simpa only [bad, and_assoc] using measurable_productEvent
       (fun x => inputRelation.admissible x ∧ ¬ inputRelation.language x)
       (fun a => ∃ t, v a = some t ∧ (outputRelation (path a)).language t)
   constructor

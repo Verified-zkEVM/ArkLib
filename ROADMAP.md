@@ -174,8 +174,9 @@ entry says so, the specification is not claimed to be executable.
   ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)), and an
   executable duplex-sponge compiler for static interaction-layer protocols
   ([`Interactive/FiatShamir/DuplexSponge/`](ArkLib/Interactive/FiatShamir/DuplexSponge/)),
-  with adaptive zero knowledge adapted from [CO25, Theorem 7.1] but without a completeness
-  theorem yet.
+  with soundness and knowledge soundness adapted from [CO25, Theorems 6.1 and 6.2] and
+  adaptive zero knowledge adapted from [CO25, Theorem 7.1], but without a completeness theorem
+  yet.
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
   state-restoration knowledge soundness for fixed-round public-coin protocols with error
@@ -224,8 +225,7 @@ entry says so, the specification is not claimed to be executable.
   through the BCS transform, and connect protocols to concrete opening arguments, Merkle
   commitments and Fiat-Shamir transcripts. The
   [compiler design](docs/design/04-oracle-elimination-compiler.md) and
-  [issue #627](https://github.com/Verified-zkEVM/ArkLib/issues/627) describe the approach. The
-  duplex-sponge soundness proofs remain to be formalized.
+  [issue #627](https://github.com/Verified-zkEVM/ArkLib/issues/627) describe the approach.
 - **Hachi recursion.** The recursive opening of [NOZ26] is not formalized, and an earlier
   unfinished implementation was removed. Any recursive opening would be new work; the
   [audit](docs/kb/audits/noz26-recursion-z-packing.md) records the obstacle.
