@@ -299,4 +299,9 @@ the programmed honest game against the simulated game. The blueprint remark
   and table (`WordIntertwining.lean`), so the ideal world is bounded by the challenge-word game
   (`Interactive.DuplexSponge.prEvent_soundnessProgram_le_playWordGame`);
 - a capacity collision in that game has probability at most `q² / |U|^C` for `q` sponge queries
-  (`Interactive.DuplexSponge.prEvent_playWordGame_not_collisionFree_le`).
+  (`Interactive.DuplexSponge.prEvent_playWordGame_not_collisionFree_le`);
+- for a static codec (`Interactive.DuplexSponge.StaticCodec`) whose challenges are rate-aligned
+  (`StaticCodec.ChallengesAligned`), an honest squeeze input determines its squeeze key outside a
+  collision (`HonestParse.lean`), so the verifier's sponge view equals the view of the direct
+  verifier, which reads its challenges from the word cache (`VerifierCoupling.lean`,
+  `Interactive.DuplexSponge.prEvent_soundnessProgram_le_wordDirect`).
