@@ -68,22 +68,12 @@ open scoped ENNReal NNReal
 
 variable {ι : Type} {oSpec : OracleSpec ι} {n : ℕ} {pSpec : ProtocolSpec n}
 
-/-! ### Relations and languages from the legacy layer -/
+/-! ### Relations from the legacy layer -/
 
 /-- A legacy relation in the interaction layer. -/
 abbrev legacyRel {StmtIn W : Type} (rel : Set (StmtIn × W)) : Relation StmtIn where
   Witness _ := W
   rel s w := (s, w) ∈ rel
-
-/-- A legacy language as a relation, with trivial witnesses. -/
-abbrev legacyLang {StmtIn : Type} (lang : Set StmtIn) : Relation StmtIn where
-  Witness _ := Unit
-  rel s _ := s ∈ lang
-
-/-- A statement is in the language of `legacyLang lang` exactly when it is in `lang`. -/
-@[simp] theorem legacyLang_language {StmtIn : Type} (lang : Set StmtIn) (s : StmtIn) :
-    s ∈ (legacyLang lang).language ↔ s ∈ lang :=
-  ⟨fun ⟨_, h⟩ => h, fun h => ⟨⟨⟩, h⟩⟩
 
 /-! ### Events of the legacy result -/
 

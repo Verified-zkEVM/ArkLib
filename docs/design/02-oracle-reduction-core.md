@@ -350,7 +350,7 @@ and batched shared challenges remain separate combinators with their own challen
 ## 6. Core security shape (Δ side; games live in 03)
 
 A `Relation S` specifies a witness type for each statement and a predicate on the statement
-and witness. `Relation.language` holds wherever a related witness exists.
+and witness. `Relation.language : Set S` is the set of statements with a related witness.
 `Relation.Family Ctx T` gives a relation on `T ctx` for each context. For closed oracle claims,
 `T ctx` can be `ClosedClaim (Stmt ctx) (Out ctx)`. The relation sees the closed claim and its
 witness. Execution interprets oracle resources and constructs the claim before applying the
@@ -363,9 +363,21 @@ inputs and checked only language membership on outputs. With plain relations, th
 language partitions the runs, so composition charges `ε₁ + ε₂` and needs no separate `δ`.
 Production protocols used the trivial promise throughout.
 
+Soundness reads only languages. Soundness, round-by-round soundness and state-restoration
+soundness take `inputLanguage : Set StmtIn` and an output language for each path; callers pass
+`R.language`. The definitions state their events with named components, for example
+`{(stmt, obs) : StmtIn × Outcome | stmt ∉ inputLanguage ∧ …}`.
+
 Knowledge soundness requires extraction whenever the verifier accepts a valid output, on
 every statement. Specify well-formedness of public parameters as a theorem hypothesis or
 as a subtype of well-formed statements.
+
+Probabilities are measures on discrete spaces. The adversary-model soundness and knowledge
+definitions and completeness require `DiscreteMeasurableSpace` on statements, outcomes and
+witnesses, so every event is measurable and its measure is its probability. On a coarser space
+the outer measure of an event can exceed its probability, and a marginal equation can identify
+distinct outcomes. The verifier-level round-by-round notions require a nonempty ambient state
+type, because with no state the verifier never accepts and every verifier would be sound.
 
 Completeness requires `ConcreteClaim.closesTo` (including statement agreement) and `rel_out` on the closed claim; the old `OutputRealizes` is a derived interpreter lemma; literal data equality only under `Faithful` interfaces. Soundness/KS/RBR games, extractors, outcomes (`accept/reject/fault`), and error accounting are `03`'s subject — they require the execution layer.
 

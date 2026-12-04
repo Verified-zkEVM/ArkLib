@@ -927,18 +927,16 @@ private theorem append_soundness_of_standalone_run {protocol₁ : Protocol} {pro
       rw [Verifier.onAccept_run_some]
       exact hsuffix tr₁.path state.1 _ t (fun hl => hnot ⟨t, rfl, hl⟩) next
 
-/-- The appended run accepts a statement in the output language with probability at most `ε₁ +
-ε₂`. The hypothesis
-`hreorder` states that taking the prefix decision at the boundary leaves the distribution of the
-final verdict unchanged. The transcript and prover output may have a different distribution. A
-full-observation equality implies `hreorder`
+/-- The appended run accepts a statement in the output language with probability at most
+`ε₁ + ε₂`. The hypothesis `hreorder` states that taking the prefix decision at the boundary leaves
+the distribution of the final verdict unchanged. The transcript and prover output may have a
+different distribution. A full-observation equality implies `hreorder`
 (`Verifier.append_soundness_of_standalone_of_evalDistEq`), and so do a prefix decision without
 ambient queries (`Verifier.append_soundness_of_standalone_of_pure`) and a stateless ambient
-implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁` bounds the standalone
-prefix run accepting a statement in the middle language,
-and every suffix verifier is sound with error `ε₂` from every ambient state, even against a prover
-with private coins. The suffix models use the discrete measurable space on intermediate statements.
--/
+implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁` bounds the
+probability that the standalone prefix run accepts a statement in the middle language, and every
+suffix verifier is sound with error `ε₂` from every ambient state, even against a prover with
+private coins. The suffix models use the discrete measurable space on intermediate statements. -/
 theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protocol₂ : Path protocol₁
     → Protocol}
     {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript plainRoles (protocol₁.append

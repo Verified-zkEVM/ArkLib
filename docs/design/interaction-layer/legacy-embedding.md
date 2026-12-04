@@ -61,8 +61,8 @@ form is `plainChallengeImpl chImpl`.
 
 ## Security transfers
 
-The bridge represents legacy relations and languages as plain relations through
-`legacyRel` and `legacyLang`. The embedded games below use
+The bridge represents legacy relations as plain relations through `legacyRel`. Legacy
+languages are already sets, which soundness takes directly. The embedded games below use
 `oracle := world.prod (.ofStateless (plainChallengeImpl challengeQueryImpl))`.
 
 **Completeness** (`completeness_iff`). For a legacy reduction `R`, the following are equivalent:
@@ -77,7 +77,7 @@ requires the verifier's statement to equal the prover's. This matches the legacy
 
 **Soundness** (`soundness_iff`). For a legacy verifier `V`, the following are equivalent:
 
-- `(embedVerifier V).soundness oracle (legacyLang langIn) ((legacyLang langOut).const _) ε`
+- `(embedVerifier V).soundness oracle langIn (fun _ => langOut) ε`
 - Legacy soundness for `V` lifted into the shared-oracle and private-coin interface, with
   `world.init`, `world.withImports.impl`, the original languages and error `ε`.
 
@@ -147,7 +147,7 @@ Each transfer reads the interaction-layer error at challenge node `c` as
 
 - `V.rbrSoundness init impl langIn langOut ε` and
   `hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S` give
-  `(embedVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
+  `(embedVerifier V).rbrSoundness impl langIn (fun _ => langOut)
   (plainChallengeImpl challengeQueryImpl) (fun c => ε (challengeRound 0 n _ c))`.
 - The converse holds for every `init`, without a certificate.
 

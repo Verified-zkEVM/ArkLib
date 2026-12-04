@@ -65,13 +65,6 @@ open scoped ENNReal NNReal
 open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
-/-- Transporting the constant family of a legacy language changes only its context type. -/
-@[simp] theorem _root_.Interactive.OracleVerifier.legacyLang_cast
-    {s s' : OracleProtocol} {T : Type} (e : s' = s) (L : Set T) :
-    (e ▸ ((legacyLang L).const (Path s'))) = (legacyLang L).const (Path s) := by
-  subst e
-  rfl
-
 /-! ## Tree and transcript correspondence -/
 
 section Tree

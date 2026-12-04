@@ -31,17 +31,6 @@ def accepted {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D : Fin d ↪ 
   {⟨_, _, decision⟩ |
     ∃ t, decision = some t ∧ t ∈ (Spec.relationRound R n deg D (Fin.last n)).language}
 
-/-- The soundness event of the Sumcheck languages is the acceptance event. -/
-theorem soundnessEvent_eq {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D : Fin d ↪ R)
-    {Out : Transcript oracleRoles (protocol R deg n) → Type} :
-    {⟨_, _, decision⟩ : Outcome oracleRoles (protocol R deg n) Out
-        (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) |
-      ∃ t, decision = some t ∧
-        t ∈ (legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).language} =
-      accepted D := by
-  ext obs
-  exact exists_congr fun t => and_congr_right fun _ => legacyLang_language _ t
-
 /-! ## Rejection -/
 
 section Rejection
