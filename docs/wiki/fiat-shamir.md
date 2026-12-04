@@ -286,7 +286,7 @@ second hybrid, `Interactive.DuplexSponge.SecondHybrid.programmedHonestGame_tv_zk
 the programmed honest game against the simulated game. The blueprint remark
 `rem:dsfs_interaction_zk_comparison` lists the differences from [CO25, Theorem 7.1].
 
-### Soundness
+### Soundness and knowledge soundness
 
 `Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness`, in
 `DuplexSponge/Soundness.lean`, is adapted from [CO25, Theorem 6.1]. The codec is a static codec
@@ -322,11 +322,17 @@ The proof composes hybrids in `DuplexSponge/Soundness/`:
   the adversary against its own simulator and makes at most `Q` keyed queries
   (`TranslatedProver.lean`).
 
-The translated prover is noncomputable: it parses squeeze keys by classical unique choice,
-because the codec records only that its encoders are injective and has no decidable left inverse.
-`ArkLibTest/Interactive/DuplexSpongeFiatShamirSoundness.lean` instantiates the soundness theorem on
-a byte protocol with one message and one two-byte challenge (rate `2`), proving its
-state-restoration premise by round-by-round soundness, and concludes the error `3201/32768` at one
-sponge query; it also runs the codec, the salted verifier and the DSFS verifier. The module
-docstring of `DuplexSponge/Soundness.lean` and the blueprint remark
+`DuplexSponge/KnowledgeSoundness/` runs these hybrids on the extraction program with the extractor
+`Interactive.DuplexSponge.dsfsExtractor`, which replays the simulator on the query logs and runs a
+salted Fiat–Shamir extractor without sponge queries; outside a collision the extraction program is
+bounded by the word game with the direct verifier followed by the extraction step
+(`Interactive.DuplexSponge.prEvent_extractionProgram_le_directExtraction`).
+
+The translated prover and the extractor are noncomputable: they parse squeeze keys by classical
+unique choice, because the codec records only that its encoders are injective and has no decidable
+left inverse. `ArkLibTest/Interactive/DuplexSpongeFiatShamirSoundness.lean` instantiates the
+soundness theorem on a byte protocol with one message and one two-byte challenge (rate `2`),
+proving its state-restoration premise by round-by-round soundness, and concludes the error
+`3201/32768` at one sponge query; it also runs the codec, the salted verifier and the DSFS
+verifier. The module docstring of `DuplexSponge/Soundness.lean` and the blueprint remark
 `rem:dsfs_interaction_soundness_comparison` list the differences from [CO25].
