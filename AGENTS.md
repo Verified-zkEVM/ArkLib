@@ -51,8 +51,8 @@ Start with [`README.md`](README.md) for the project overview.
 - `ArkLib.lean` is generated. Do not edit it by hand.
 - Every file under `ArkLib/` uses Lean's module system (issue #795): `module`, `public import`,
   `@[expose] public section`. A new file must follow the same shape. `lake build` rejects a
-  classic file, because the generated root imports every file as a module. `ArkLibTest/` stays
-  classic on purpose. The conventions and an error-to-fix table are in
+  classic file, because every file is in the public-import closure of the generated root module.
+  `ArkLibTest/` stays classic on purpose. The conventions and an error-to-fix table are in
   [`docs/wiki/module-system.md`](docs/wiki/module-system.md).
 - Edit source, not derived output such as `.lake/`, `blueprint/web/`, `blueprint/print/`,
   `dependency_graphs/`, or `home_page/docs/`.

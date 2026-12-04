@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Update ArkLib.lean with all imports.
+# Update ArkLib.lean with the terminal imports of the public import graph.
 # This script only considers tracked files. New ArkLib/**/*.lean files must be staged first.
 
 set -euo pipefail
@@ -27,7 +27,7 @@ if (( ${#untracked_lean_files[@]} > 0 )); then
   exit 1
 fi
 
-echo "Updating ArkLib.lean with all tracked imports..."
+echo "Updating ArkLib.lean with public-import terminals..."
 
 tmp_file="$(mktemp "${TMPDIR:-/tmp}/arklib-imports.XXXXXX")"
 cleanup() {
@@ -35,23 +35,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# `ArkLib.lean` is itself a module, so it re-exports its contents with `public import`.
-# See docs/wiki/module-system.md.
-printf 'module\n\n' > "$tmp_file"
-
-while IFS= read -r lean_path; do
-  module_path="${lean_path%.lean}"
-  module_path="${module_path//\//.}"
-  if (( ${#module_path} + 14 > 100 )); then
-    printf 'public import\n  %s\n' "$module_path" >> "$tmp_file"
-  else
-    printf 'public import %s\n' "$module_path" >> "$tmp_file"
-  fi
-done < <(git ls-files -- 'ArkLib/*.lean' | LC_ALL=C sort)
+# Lean parses wrapped imports and distinguishes `public import` from private imports.
+# Keeping the public-import terminals re-exports every tracked module without a root
+# line for each transitive dependency. The generator imports only Lean's core library, so it
+# needs the toolchain from `lean-toolchain` but neither Lake nor the dependency packages.
+lean --run scripts/GenerateRootImports.lean > "$tmp_file"
 
 import_count="$(grep -c '^public import' "$tmp_file")"
 
 mv "$tmp_file" ArkLib.lean
 trap - EXIT
 
-echo "✓ ArkLib.lean updated with ${import_count} imports"
+echo "✓ ArkLib.lean updated with ${import_count} terminal imports"

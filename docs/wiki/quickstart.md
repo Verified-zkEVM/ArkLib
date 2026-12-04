@@ -140,8 +140,10 @@ validation/axiom gate before merging to `main`. The semantic acceptance requirem
 lake exe lint-style
 ```
 
-`./scripts/validate.sh` runs this gate by default. The Lean executable scans every module imported
-by `ArkLib.lean` and every tracked `ArkLibTest` module, parses import headers with Lean itself, and has no exception file. It allows
+`./scripts/validate.sh` runs this gate by default. The Lean executable scans every tracked
+`ArkLib` and `ArkLibTest` module, checks that each tracked `ArkLib` module is in the public-import
+closure of `ArkLib.lean`, parses import headers with Lean itself, and has no exception file. It
+allows
 project-specific mathematical Unicode notation, while rejecting invisible controls, bidirectional
 controls, and nonstandard space characters that can conceal source changes. It also rejects
 blanket package-root imports. The normal `lake build` loads ArkLib's Lean syntax-tree plugin, which
@@ -417,7 +419,8 @@ uv tool install --python 3.12 leanblueprint
   but never saves, the dependency and build caches and does not retain checkout credentials. Passing
   this check does not waive the full validation/axiom gate for the eventual `main` target.
 - [`../../.github/workflows/check-imports.yml`](../../.github/workflows/check-imports.yml)
-  checks that `ArkLib.lean` matches the tracked source tree.
+  installs the pinned Lean toolchain (no Lake build or cache), runs the root-generator fixture
+  test, and checks that `ArkLib.lean` matches the tracked source tree.
 - [`../../.github/workflows/docs-integrity.yml`](../../.github/workflows/docs-integrity.yml)
   checks that `AGENTS.md` exists and local markdown links resolve.
 - [`../../.github/workflows/pr-checks.yml`](../../.github/workflows/pr-checks.yml)

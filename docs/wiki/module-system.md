@@ -19,7 +19,7 @@ enforced, and the handful of places where ArkLib had to give ground.
 | Rule | Enforced by |
 | --- | --- |
 | A `module` file may only import `module` files | Lean, at header elaboration (`cannot import non-`module` X from `module``) |
-| Every file under `ArkLib/` is a module | the generated root `ArkLib.lean` is a module and `public import`s every file, so a classic file fails the build the moment it is added |
+| Every file under `ArkLib/` is a module | the generated root `ArkLib.lean` publicly imports the terminal modules of the public-import graph; every tracked file is in that public closure, so a classic file fails the build the moment it is added |
 | The `ArkLib` library uses the module system | `requiresModuleSystem = true` on the `ArkLib` `lean_lib` in `lakefile.toml` |
 | `ArkLibTest/` may stay classic | `allowNonModules = true` on the `ArkLibTest` `lean_lib` |
 | The header's shape | `lake exe lint-style` (see below) |

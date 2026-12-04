@@ -11,7 +11,11 @@ This directory contains various utility scripts for the ArkLib project.
 - **`module_times.py`** - Per-module compile-time table that travels with the CI build cache
 - **`build_timing_metadata.py`** - Versioned attribution metadata writer/validator for timing artifacts
 - **`test-build-timing-report.sh`** - Deterministic report, metadata, and workflow-policy fixtures
-- **`update-lib.sh`** - Update ArkLib.lean with all imports from source files
+- **`update-lib.sh`** - Generate ArkLib.lean from the terminal modules of the public-import graph
+- **`GenerateRootImports.lean`** - Lean-core generator used by `update-lib.sh`; it parses import
+  headers with `Lean.parseImports'` and prints the public-import terminals
+- **`test-root-imports.sh`** - Fixture test for the root-import generator (private, wrapped, and
+  transitive imports)
 - **`check-imports.sh`** - Check whether `ArkLib.lean` is up to date with all tracked source modules
 - **`check-warning-log.py`** - Fail on scoped warning classes found in a captured build log
 - **`AxiomSweep.lean`** (`lake exe axiomsweep`) - Kernel-level axiom/`sorry` accounting and
@@ -76,8 +80,9 @@ This directory contains various utility scripts for the ArkLib project.
   hazardous-Unicode checks, and commented-out declarations (`ERR_COMMENT_DECL`). Delete commented
   declaration code or restore it; keyword-led prose, strings, and block comments remain allowed.
   The comment fixtures in `LintStyleFixtures/` run with `lake exe lint-style --self-test` and
-  `test-lint-plugin.sh`. It verifies that every tracked Lean file under `ArkLib/` and `ArkLibTest/`
-  is in the `ArkLib.lean` closure, and independently rejects forbidden option and `nolint`-attribute syntax
+  `test-lint-plugin.sh`. It scans every tracked Lean file under `ArkLib/` and `ArkLibTest/`,
+  verifies that every tracked `ArkLib/` file is in the public-import closure of `ArkLib.lean`, and
+  independently rejects forbidden option and `nolint`-attribute syntax
   even if module code captures diagnostics or mutates Lean's in-process linter registry. The same
   lexical pass rejects raised elaboration budgets (`set_option maxHeartbeats`, `maxRecDepth`, and
   `synthInstance.*`, code `ERR_BUDGET`): make the proof cheaper instead. This
@@ -154,7 +159,7 @@ bash scripts/build_timing_report.sh --help
 
 ### Update Library Imports
 ```bash
-# Update ArkLib.lean with all imports
+# Update ArkLib.lean with the public-import terminals
 ./scripts/update-lib.sh
 
 # Check if imports are up to date

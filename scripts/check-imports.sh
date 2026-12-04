@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Check whether ArkLib.lean matches the tracked ArkLib/**/*.lean file set.
+# Check whether ArkLib.lean matches the root generated from the tracked ArkLib/**/*.lean files.
 
 set -euo pipefail
 
