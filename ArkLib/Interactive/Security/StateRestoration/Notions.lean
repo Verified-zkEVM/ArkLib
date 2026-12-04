@@ -111,23 +111,23 @@ noncomputable def Verifier.srModel [MeasurableSpace StmtIn] [MeasurableSpace Run
   mass_le_one _ := evalDist_apply_univ_le_one _
 
 /-- For every prover output family and every state-restoration prover within `queryBound`, the
-probability that the prover chooses a false input and the verifier accepts a true
-output is at most `ε`. The prover chooses both the input statement and the path. -/
-def Verifier.srSoundness (inputRelation : Relation StmtIn) (outputRelation :
-    Relation.Family (Path protocol) StmtOut)
+probability that the prover chooses a statement `stmt ∉ inputLanguage` and the verifier accepts
+an output in `outputLanguage` is at most `ε`. The prover chooses both the input statement and the
+path. -/
+def Verifier.srSoundness (inputLanguage : Set StmtIn)
+    (outputLanguage : (path : Path protocol) → Set (StmtOut path))
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   ∀ Out : StmtIn → Path protocol → Type,
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace (SROutcome ambient StmtIn protocol Out StmtOut) := ⊤
-    AdversaryModel.soundness (V.srModel world counts (Out := Out) queryBound) inputRelation
-      outputRelation
-      SROutcome.path SROutcome.verdict ε
+    AdversaryModel.soundness (V.srModel world counts (Out := Out) queryBound) inputLanguage
+      outputLanguage SROutcome.path SROutcome.verdict ε
 
 /-- The soundness bound still holds for fewer prover queries and a larger error. -/
-theorem Verifier.srSoundness_mono {inputRelation : Relation StmtIn}
-    {outputRelation : Relation.Family (Path protocol) StmtOut} {q q' : ℕ} {ε ε' : ℝ≥0∞}
-    (h : V.srSoundness world counts inputRelation outputRelation q ε) (hq : q' ≤ q) (hε : ε ≤ ε') :
-    V.srSoundness world counts inputRelation outputRelation q' ε' := by
+theorem Verifier.srSoundness_mono {inputLanguage : Set StmtIn}
+    {outputLanguage : (path : Path protocol) → Set (StmtOut path)} {q q' : ℕ} {ε ε' : ℝ≥0∞}
+    (h : V.srSoundness world counts inputLanguage outputLanguage q ε) (hq : q' ≤ q) (hε : ε ≤ ε') :
+    V.srSoundness world counts inputLanguage outputLanguage q' ε' := by
   intro Out adv
   exact (h Out ⟨adv.val, adv.property.mono hq⟩).trans hε
 

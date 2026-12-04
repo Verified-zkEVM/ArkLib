@@ -38,11 +38,19 @@ namespace Relation
 
 variable {S : Type}
 
-/-- Membership means existence of a related witness. -/
-def language (R : Relation S) (stmt : S) : Prop := ∃ wit, R.rel stmt wit
+/-- The language of `R`: the statements that have a related witness. -/
+def language (R : Relation S) : Set S := {stmt | ∃ wit, R.rel stmt wit}
+
+@[simp] theorem mem_language {R : Relation S} {stmt : S} :
+    stmt ∈ R.language ↔ ∃ wit, R.rel stmt wit := Iff.rfl
 
 /-- A relation for each context. -/
 abbrev Family (Ctx : Type) (T : Ctx → Type) : Type 1 := (ctx : Ctx) → Relation (T ctx)
+
+/-- The language of each relation in a family. -/
+abbrev Family.language {Ctx : Type} {T : Ctx → Type} (F : Family Ctx T) (ctx : Ctx) :
+    Set (T ctx) :=
+  (F ctx).language
 
 /-- The family that uses the same relation in every context. -/
 abbrev const (R : Relation S) (Ctx : Type) : Family Ctx (fun _ => S) := fun _ => R

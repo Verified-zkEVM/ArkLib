@@ -258,22 +258,23 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0} {protocol : 
   {OuterStmtOut InnerStmtOut : Path protocol → Type} {OuterOut InnerOut : Transcript roles protocol
     → Type}
 
-/-- A sound statement lens projects a false outer input to a false inner input. On such an input,
-a compatible inner output whose lift belongs to the outer output language belongs to the inner
-output language. -/
+/-- A sound statement lens projects an outer statement outside the outer input language to an
+inner statement outside the inner input language. On such a statement, a compatible inner output
+whose lift is in the outer output language is in the inner output language. -/
 structure StatementLens.IsSound
     (lens : StatementLens protocol OuterIn InnerIn OuterStmtOut InnerStmtOut)
-    (inputO : Relation OuterIn) (inputI : Relation InnerIn)
-    (outputO : Relation.Family (Path protocol) OuterStmtOut)
-    (outputI : Relation.Family (Path protocol) InnerStmtOut)
+    (outerLanguage : Set OuterIn) (innerLanguage : Set InnerIn)
+    (outerOutputLanguage : (path : Path protocol) → Set (OuterStmtOut path))
+    (innerOutputLanguage : (path : Path protocol) → Set (InnerStmtOut path))
     (compat : InnerIn → (path : Path protocol) → InnerStmtOut path → Prop) : Prop where
-  /-- False inputs project to false inputs. -/
-  proj_sound : ∀ stmt, ¬ inputO.language stmt →
-    ¬ inputI.language (lens.proj stmt)
-  /-- On a false input, a compatible output with a true lift is true. -/
-  lift_sound : ∀ stmt path t, ¬ inputO.language stmt →
-    compat (lens.proj stmt) path t → (outputO path).language (lens.lift stmt path t) →
-    (outputI path).language t
+  /-- A statement outside the outer language projects outside the inner language. -/
+  proj_sound : ∀ stmt ∉ outerLanguage, lens.proj stmt ∉ innerLanguage
+  /-- On a statement outside the outer language, a compatible inner output whose lift is in the
+  outer output language is in the inner output language. -/
+  lift_sound : ∀ stmt path stmtOut, stmt ∉ outerLanguage →
+    compat (lens.proj stmt) path stmtOut →
+    lens.lift stmt path stmtOut ∈ outerOutputLanguage path →
+    stmtOut ∈ innerOutputLanguage path
 
 /-- A context lens preserves completeness: a valid outer input projects to a valid inner input
 with the chosen honest witnesses, and a compatible honest inner outcome lifts to an honest outer

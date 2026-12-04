@@ -71,28 +71,27 @@ outcome.
 
 The judgement `J` reads the verifier's verdict, the prover's output statement and the prover's
 output witness. The event `J.honest` requires acceptance, agreement between the two output
-statements, and membership in the output relation. The first conjunct requires measurability
-of this event. -/
-def completeness {StmtIn Outcome Context : Type} {StmtOut : Context → Type} [MeasurableSpace
-    Outcome]
+statements, and membership in the output relation. The outcome space is discrete, so this event
+has a probability for every judgement. -/
+def completeness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
+    [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     (inputRelation : Relation StmtIn) (outputRelation : Relation.Family Context
       StmtOut)
     (J : OutputJudgement Outcome outputRelation)
     (honestOutcome : ∀ stmt, inputRelation.Witness stmt → Measure Outcome)
     (ε : ℝ≥0∞) : Prop :=
-  MeasurableSet {obs | J.honest obs} ∧
   ∀ stmt wit, inputRelation.rel stmt wit → 1 - ε ≤ honestOutcome stmt wit {obs | J.honest obs}
 
 /-- Completeness for the same honest outcome distributions also holds with any larger error. -/
 theorem completeness_mono {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
-    [MeasurableSpace Outcome]
+    [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     {inputRelation : Relation StmtIn} {outputRelation : Relation.Family Context
       StmtOut}
     {J : OutputJudgement Outcome outputRelation}
     {honestOutcome : ∀ stmt, inputRelation.Witness stmt → Measure Outcome}
     {ε ε' : ℝ≥0∞} (h : completeness inputRelation outputRelation J honestOutcome ε) (hε : ε ≤ ε') :
     completeness inputRelation outputRelation J honestOutcome ε' :=
-  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
+  fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
 
 /-- Completeness of a reduction `R` in the classical model, with error `ε`.
 
@@ -175,7 +174,7 @@ theorem Reduction.completeness_mono {ι : Type} {StmtIn : Type} {WitIn : StmtIn 
     (h : R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε)
     (hε : ε ≤ ε') :
     R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε' :=
-  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
+  fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
 
 /-- `OracleReduction.completeness` with error `ε` implies it with any larger error. -/
 theorem OracleReduction.completeness_mono {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
@@ -197,6 +196,6 @@ theorem OracleReduction.completeness_mono {ι : Type} {StmtIn : Type} {ambient :
     (h : R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε)
     (hε : ε ≤ ε') :
     R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε' :=
-  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
+  fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
 
 end Interactive

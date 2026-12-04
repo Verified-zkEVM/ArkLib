@@ -74,9 +74,11 @@ variable {StmtOut : ProofType → Type}
 
 local notation "outputAtPath" => (fun path => outputRelation (Protocol.narg.pathEquiv path))
 
-/-- For every adaptive prover within the query budget, the probability that the verifier accepts
-a false input and outputs a true claim is at most `ε`. -/
-def soundness (ε : ℝ≥0∞) : Prop :=
+/-- For every adaptive prover within the query budget, the probability that the prover chooses
+a statement `stmt ∉ inputLanguage` and the verifier accepts it with an output in
+`outputLanguage` is at most `ε`. -/
+def soundness (inputLanguage : Set StmtIn) (outputLanguage : (proof : ProofType) →
+    Set (StmtOut proof)) (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : Transcript plainRoles (Protocol.narg ProofType) → Type,
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace (Outcome plainRoles (Protocol.narg ProofType) ProverOut
@@ -84,7 +86,8 @@ def soundness (ε : ℝ≥0∞) : Prop :=
     AdversaryModel.soundness
       (V.adaptiveModelOn world (fun adv : BoundedProver ambient StmtIn ProofType
         ProverOut counts queryBound => adv.val))
-      inputRelation outputAtPath (fun obs => obs.1.path) (fun obs => obs.2.2) ε
+      inputLanguage (fun path => outputLanguage (Protocol.narg.pathEquiv path))
+      (fun obs => obs.1.path) (fun obs => obs.2.2) ε
 
 variable {WitOut : Transcript plainRoles (Protocol.narg ProofType) → Type}
 

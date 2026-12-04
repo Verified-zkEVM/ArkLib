@@ -129,7 +129,7 @@ equal to zero when there are no such statements. The supremum is noncomputable. 
 noncomputable def honestVerifierErrorEnvelope (inputRelation : Relation StmtIn)
     (size : StmtIn → ℕ)
     (error : StmtIn → ℝ≥0∞) (n : ℕ) : ℝ≥0∞ :=
-  ⨆ (stmt : StmtIn) (_ : inputRelation.language stmt) (_ : size stmt ≤ n), error stmt
+  ⨆ (stmt ∈ inputRelation.language) (_ : size stmt ≤ n), error stmt
 
 /-- A size envelope bounds the simulator's error on each related input within the size limit. -/
 theorem hvzkWith_le_envelope {simulator : HonestVerifierSimulator StmtIn protocol} {ε : StmtIn →
