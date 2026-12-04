@@ -67,7 +67,9 @@ home_page/            site assets and assembled website root
   `FiatShamir/DuplexSponge/` holds the duplex-sponge Fiat–Shamir compiler for static
   protocols (`Codec`, `StaticProtocol`, `Runner`, `Compiler`). Its sponge and oracles live in
   `ArkLib/Security/DuplexSponge/`. Its zero-knowledge simulator is in `Simulator.lean` and
-  `Programming.lean`, and the zero-knowledge hybrids are in `ZeroKnowledge/`; see
+  `Programming.lean`, the zero-knowledge hybrids are in `ZeroKnowledge/`, and the
+  zero-knowledge theorem is in `ZeroKnowledge.lean`, with its round and decoder conditions in
+  `Nondegeneracy.lean` and `DecoderBias.lean`; see
   [fiat-shamir.md](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
 - `ProofSystem/Sumcheck/` contains native Sumcheck statements and arithmetic (`Types`,
   `IndexedDomain`), its fixed protocol (`Tree`), and its indexed verifier and round-by-round proof

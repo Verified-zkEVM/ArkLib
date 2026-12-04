@@ -85,7 +85,6 @@ public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.PowerBatchedGeometricTransfer
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.TaylorChart.RegularEquation
-public import ArkLib.Data.Equiv.VectorAppend
 public import ArkLib.Data.Fin.Tuple.TakeDrop
 public import ArkLib.Data.Finset.WeightedSimplex.Variance
 public import ArkLib.Data.Hash.Poseidon2
@@ -102,8 +101,7 @@ public import ArkLib.Data.Polynomial.RationalFunctions
 public import ArkLib.Data.Polynomial.RationalFunctions.HenselNumerators.FractionField
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.Interactive.FiatShamir.Completeness
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstHybridBound
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.HonestBudget
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge
 public import ArkLib.Interactive.FiatShamir.RoundSpec
 public import ArkLib.Interactive.Legacy.LiftContext
 public import ArkLib.Interactive.Legacy.RoundSpec
