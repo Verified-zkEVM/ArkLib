@@ -321,6 +321,15 @@ Read adjacent declarations when a role is unclear.
   role, not the underlying type.
 * `s`, `t`, ...                : Sets or lists
 
+### Readable Components
+
+Name tuple components when nested projections obscure their mathematical roles, especially in
+protocol definitions and security relations. A binder such as
+`{ ⟨⟨stmtIn, oStmtIn⟩, witIn⟩ | ... }` gives the input statement, oracle statement, and witness
+names that the predicate can use directly. Use corresponding output names when those roles apply.
+Keep ordinary projections and named fields when their roles are apparent or dependent types
+require them.
+
 ### Symbol Naming Dictionary
 
 When translating theorem statements into names, we use standard mappings for symbols:

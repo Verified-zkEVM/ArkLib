@@ -101,6 +101,8 @@ Start with [`README.md`](README.md) for the project overview.
   implementation plan.
 - [`docs/kb/README.md`](docs/kb/README.md) - paper knowledge base.
 - [`docs/wiki/writing.md`](docs/wiki/writing.md) - the writing guide. Its rules are advice.
+- [Readable Components](CONTRIBUTING.md#readable-components) covers tuple component names in
+  protocol definitions and security relations.
 
 ## Canonical Project Docs
 
