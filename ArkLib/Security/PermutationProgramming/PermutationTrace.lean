@@ -123,6 +123,72 @@ theorem uniformExtensions_empty_bind {γ : Type} [MeasurableSpace γ]
   rw [bind_map_left] at h
   exact h
 
+/-! ## Explicit fresh-answer samplers -/
+
+/-- The unused output space of the reversed trace is the original unused input space. -/
+def reversedUnusedEquiv (t : List (α × α)) :
+    UnusedOutputs (t.map Prod.swap) ≃ UnusedInputs t where
+  toFun x := ⟨x.1, fun e he => x.2 e.swap (List.mem_map.mpr ⟨e, he, rfl⟩)⟩
+  invFun x := ⟨x.1, by
+    intro e he
+    obtain ⟨original, horiginal, rfl⟩ := List.mem_map.mp he
+    exact x.2 original horiginal⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+/-- A fresh inverse query as a fresh forward query to the reversed trace. -/
+def reversedInput (t : Trace α) (y : UnusedOutputs t.edges) :
+    UnusedInputs (t.edges.map Prod.swap) := ⟨y.1, by
+  intro e he
+  obtain ⟨original, horiginal, rfl⟩ := List.mem_map.mp he
+  exact y.2 original horiginal⟩
+
+/-- A fresh inverse answer must be an unused input. -/
+def inverseAnswer (t : Trace α) (y : UnusedOutputs t.edges) (p : Extensions t.edges) :
+    UnusedInputs t.edges :=
+  reversedUnusedEquiv t.edges
+    (answer (t.edges.map Prod.swap) (reversedInput t y) (inverseExtensionsEquiv t.edges p))
+
+/-- Uniform sampling of the inputs still available to a fresh inverse query. -/
+noncomputable def uniformUnusedInputs (t : Trace α) (y : UnusedOutputs t.edges) :
+    ProbComp (UnusedInputs t.edges) :=
+  letI := t.compatible.map (inverseAnswer t y)
+  letI := SampleableType.ofFintype (UnusedInputs t.edges)
+  $ᵗ (UnusedInputs t.edges)
+
+/-- A uniform compatible permutation answers a fresh inverse query with a uniform unused input. -/
+theorem map_inverseAnswer_uniformExtensions (t : Trace α) (y : UnusedOutputs t.edges) :
+    (letI : MeasurableSpace (UnusedInputs t.edges) := ⊤
+    𝒟[inverseAnswer t y <$> uniformExtensions t.edges t.compatible] =
+      𝒟[uniformUnusedInputs t y]) := by
+  let : MeasurableSpace (UnusedInputs t.edges) := ⊤
+  let : MeasurableSpace (UnusedOutputs (t.edges.map Prod.swap)) := ⊤
+  let : MeasurableSpace (Extensions (t.edges.map Prod.swap)) := ⊤
+  let _ := t.compatible.map (inverseAnswer t y)
+  let _ := SampleableType.ofFintype (UnusedInputs t.edges)
+  let ht := t.compatible.map (inverseExtensionsEquiv t.edges)
+  let _ := unusedOutputs_nonempty (t.edges.map Prod.swap) (reversedInput t y) ht
+  let _ := SampleableType.ofFintype (UnusedOutputs (t.edges.map Prod.swap))
+  calc
+    _ = 𝒟[(reversedUnusedEquiv t.edges ∘ answer (t.edges.map Prod.swap) (reversedInput t y)) <$>
+        (inverseExtensionsEquiv t.edges <$> uniformExtensions t.edges t.compatible)] := by
+      rw [Functor.map_map]
+      rfl
+    _ = 𝒟[reversedUnusedEquiv t.edges <$> (answer (t.edges.map Prod.swap) (reversedInput t y) <$>
+        uniformExtensions (t.edges.map Prod.swap) ht)] := by
+      rw [Functor.map_map _ _ (uniformExtensions (t.edges.map Prod.swap) ht)]
+      exact ((evalDistEq_iff_evalDist_eq.mpr
+        (map_inverse_uniformExtensions t.edges t.compatible)).map
+        (reversedUnusedEquiv t.edges ∘
+          answer (t.edges.map Prod.swap) (reversedInput t y))).evalDist_eq
+    _ = 𝒟[reversedUnusedEquiv t.edges <$>
+        uniformUnusedOutputs (t.edges.map Prod.swap) (reversedInput t y) ht] :=
+      ((evalDistEq_iff_evalDist_eq.mpr
+        (map_answer_uniformExtensions (t.edges.map Prod.swap) (reversedInput t y) ht)).map
+          _).evalDist_eq
+    _ = _ := (SampleableType.map_uniformSample_evalDistEq_of_bijective
+      (reversedUnusedEquiv t.edges).bijective).evalDist_eq
+
 end OracleComp.PermutationTrace
 
 end
