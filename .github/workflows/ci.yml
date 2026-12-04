@@ -344,46 +344,6 @@ jobs:
           lake build BlueprintDecls
           lake exe checkdecls ../blueprint/lean_decls
 
-      # Reuse the existing project build for API documentation on trusted main pushes.
-      # The blueprint was rendered separately; this action cannot publish from the read-only job.
-      # The action rewrites docbuild/lakefile.toml with its own template, which requires the same
-      # ArkLib path and doc-gen4 tag; ArkLib's lakefile does not need to require doc-gen4.
-      - name: Build API documentation
-        uses: leanprover-community/docgen-action@10db47458f91456d87804787d3dfcd914b9a19e3 # 2026-06-07
-        env:
-          DISABLE_EQUATIONS: 1
-        with:
-          blueprint: false
-          homepage: home_page
-          build-page: false
-          deploy: false
-          references: blueprint/src/references.bib
-
-      # The action selects API facets from defaultTargets. Add the nondefault blueprint root
-      # in its existing docbuild project so the abstract declaration links have published pages.
-      - name: Add blueprint dependency API documentation
-        if: github.event_name == 'push'
-        env:
-          DISABLE_EQUATIONS: 1
-        run: |
-          cd docbuild
-          lake build ArkLibBlueprint:docs
-          cp -a .lake/build/doc/. ../home_page/docs/
-
-      # The pinned docgen action writes blueprint/API output under `homepage` and, with
-      # build-page false, its own deploy path is exactly `${homepage}/`. Transfer that directory
-      # instead of recompiling the project in the privileged publisher. This artifact contains
-      # no credentials and is only deployed after a main push.
-      - name: Upload Pages site for publication
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v7
-        with:
-          name: arklib-pages-site
-          path: home_page
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-
       - name: Prepare timing artifact
         if: always()
         env:
@@ -434,11 +394,181 @@ jobs:
             render "$BUILD_TIMING_ARTIFACT_DIR/results.jsonl" > "$BUILD_TIMING_REPORT"
           cat "$BUILD_TIMING_REPORT" >> "$GITHUB_STEP_SUMMARY"
 
+  # API documentation runs in its own job after `build`, so the required build check does not wait
+  # for it. It runs on main pushes and on manual runs only.
+  docs:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: [blueprint, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      # What the API documentation cache holds; restore and save must list the same paths. See the
+      # "Restore API documentation cache" step for why the doc-gen4 builds are included.
+      API_DOCS_CACHE_PATHS: |
+        docbuild/.lake/build/api-docs.db*
+        docbuild/.lake/build/doc-data
+        .lake/packages/doc-gen4/.lake/build
+        .lake/packages/leansqlite/.lake/build
+        .lake/packages/Cli/.lake/build
+        .lake/packages/UnicodeBasic/.lake/build
+        .lake/packages/BibtexQuery/.lake/build
+        .lake/packages/MD4Lean/.lake/build
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cleanup to free disk space
+        uses: jlumbroso/free-disk-space@v2.0.0
+        with:
+          tool-cache: false
+          android: true
+          dotnet: false
+          haskell: false
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - name: Restore dependency cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .lake/packages
+            !.lake/packages/**/*.setup.json
+          key: ${{ runner.os }}-lean-deps-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
+          restore-keys: |
+            ${{ runner.os }}-lean-deps-
+
+      # On a main push, `build` saved its `.lake/build` under this run's key just before. A manual
+      # run on another branch starts from the newest main build instead, and Lake rebuilds whatever
+      # differs.
+      - name: Restore build cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .lake/build
+            !.lake/build/**/*.setup.json
+          key: ${{ runner.os }}-arklib-build-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}-${{ github.sha }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-arklib-build-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}-${{ github.sha }}-
+            ${{ runner.os }}-arklib-build-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}-
+            ${{ runner.os }}-arklib-build-
+
+      - name: Set up Lean environment
+        uses: leanprover/lean-action@v1.7.1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+
+      - name: Fetch dependency cache
+        run: lake exe cache get
+
+      # `build` saves its cache before building `ArkLibBlueprint`, so that root is built here.
+      - name: Build the library and blueprint declaration environment
+        run: lake build ArkLib ArkLibBlueprint
+
+      - name: Download generated blueprint outputs
+        uses: actions/download-artifact@v8
+        with:
+          name: arklib-blueprint
+          path: .
+
+      - name: Resolve documentation package
+        working-directory: docbuild
+        run: MATHLIB_NO_CACHE_ON_UPDATE=1 lake update Arklib
+
+      # doc-gen4 records each module's documentation in `api-docs.db` and writes a marker under
+      # `doc-data/` whose trace includes the hash of the doc-gen4 executable. A fresh runner
+      # rebuilds that executable, and the rebuilt binary apparently does not always hash the same:
+      # every marker, Mathlib's included, went stale on about two of three main pushes and
+      # regeneration took about 40 minutes. This cache therefore keeps the doc-gen4 package builds
+      # together with the database and the markers they produced, and rolls forward with every run
+      # like the build cache. It is restored after `lake update Arklib` has cloned doc-gen4 into
+      # `.lake/packages`. HTML is not cached: the single HTML pass (about 3 minutes) runs on every
+      # run, into a fresh output directory, which keeps pages of deleted modules out of the site.
+      - name: Restore API documentation cache
+        id: api-docs-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.API_DOCS_CACHE_PATHS }}
+          key: ${{ runner.os }}-arklib-docs-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-${{ github.sha }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-arklib-docs-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-
+            ${{ runner.os }}-arklib-docs-
+
+      # `doc-data/` holds the module markers, but also outputs of steps that write into the uncached
+      # `doc/`: the HTML completion markers, and `references.json` from the bibliography pass,
+      # which also writes `doc/references.bib`. The cache action matches a listed directory as a
+      # whole, so `!` exclusions inside it have no effect. Delete those outputs instead, so the
+      # steps rerun and fill the empty `doc/`. The bibliography pass takes seconds, and its trace
+      # is the hash of `references.json`, so rerunning it leaves the module docs up to date.
+      - name: Drop cached outputs of HTML steps
+        run: |
+          rm -f docbuild/.lake/build/doc-data/*.docs_built* \
+                docbuild/.lake/build/doc-data/*.docsHeader_built* \
+                docbuild/.lake/build/doc-data/references.json
+
+      # Reuse the existing project build for API documentation. `ArkLibBlueprint` is not a default
+      # target, so its pages are built separately; the abstract declaration links need them. Both
+      # facets update the shared indexes, so they run one after the other.
+      - name: Build API documentation
+        working-directory: docbuild
+        env:
+          DISABLE_EQUATIONS: 1
+        run: |
+          mkdir -p docs
+          cp ../blueprint/src/references.bib docs/references.bib
+          lake build ArkLib:docs
+          lake build ArkLibBlueprint:docs
+          mkdir -p ../home_page/docs
+          cp -a .lake/build/doc/. ../home_page/docs/
+
+      # "Drop cached outputs of HTML steps" deletes those outputs by file name. If a doc-gen4 bump
+      # renames them, a cached output could make a run that changes no module skip an HTML step and
+      # publish an incomplete site. Fail here instead.
+      - name: Check generated API documentation
+        run: |
+          missing=0
+          for page in index.html ArkLib.html ArkLibBlueprint.html; do
+            if [ ! -s "home_page/docs/$page" ]; then
+              echo "::error::API documentation is missing home_page/docs/$page"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      # A manual run on a branch saves into that branch's cache scope, which `main` and pull
+      # requests never read.
+      - name: Save API documentation cache
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.API_DOCS_CACHE_PATHS }}
+          key: ${{ steps.api-docs-cache.outputs.cache-primary-key }}
+
+      # The site is assembled under `home_page/`. Transfer that directory instead of recompiling
+      # the project in the privileged publisher. This artifact contains no credentials and is only
+      # deployed after a main push.
+      - name: Upload Pages site for publication
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: arklib-pages-site
+          path: home_page
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
   # This job is never instantiated for a pull_request event, so PR-head code receives
   # neither the Pages token nor an OIDC token. It runs only after trusted main has passed.
   publish-docs:
     if: github.event_name == 'push'
-    needs: build
+    needs: docs
     runs-on: ubuntu-latest
     permissions:
       id-token: write
