@@ -260,6 +260,84 @@ home_page/            site assets and assembled website root
   that are not yet formalized.
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
+- `DuplexSponge/Defs.lean` defines the duplex sponge interface.
+  `DuplexSpongeOracleFamily.sample` samples the hash function and permutation once.
+  `DuplexSpongeOracleFamily.withStatefulOracle` keeps that realization fixed while threading
+  the ambient state.
+  The reference protocol runner lives in `DuplexSponge/Completeness/ReferenceExecution.lean`.
+- `InteractiveProof/IP.lean` owns `InteractiveProver`, `InteractiveVerifier`, and
+  `InteractiveProtocol`, with a private uniform-coin slot before the shared oracles.
+  `NonInteractiveArgument/NARG.lean` owns the honest prover and
+  verifier interface. The compilers in `FiatShamir/Canonical/Construction.lean` and
+  `FiatShamir/DuplexSponge/Construction.lean` expose NARG-string generation and Boolean
+  verification as functions.
+  Explicit `toReductionProver`, `toReductionVerifier`, and `toReduction` adapters retain the
+  existing security machinery. Exact computation equalities connect the application compilers
+  to those compatibility views without changing oracle effects. See
+  [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
+- `FiatShamir/Codec.lean` owns the protocol-message codec. `DuplexSponge/Sponge.lean` owns the
+  ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the optimized round runner and the
+  length-parameterized prover and verifier compilers.
+  `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
+  uses the same salt for every round. The canonical FS transformation is `fiatShamirSalted δ sampleSalt`
+  in `FiatShamir/Canonical/Construction.lean`. Salt is NARG metadata. Application statements,
+  witnesses, relations, and interactive message types remain unchanged. Abstract `compileFiatShamir`
+  supplies the generic salt adapter; state restoration carries the salt separately from the IP statement.
+  The sampler cannot inspect application inputs, witness-bearing prover states, or the FS oracle.
+  The uniform-salt compilers take `InteractiveProtocol oSpec` and produce
+  `NonInteractiveArgument.Randomized (oSpec + fsSpec)`, where `fsSpec` is the canonical challenge
+  or duplex-sponge oracle. The completeness predicates supply uniform private coins internally.
+  DSFS perfect completeness requires that omitted trailing challenge handlers preserve the
+  ambient state. A zero-length
+  salt has no encoded symbols and no wire-format marker.
+  Use `pure #v[]` for a query-free zero-length sampler; arbitrary zero-length sampler computations
+  can still make ambient queries, even though their return value is unique.
+  The shared runner absorbs messages only when later verifier messages are needed for another
+  prover message. It stops at `ProtocolSpec.proverMessageEnd` and returns the prover messages.
+  The reduction prover's terminal output is `(true, ())`.
+  `Canonical/Security/Soundness.lean` exposes soundness and knowledge-soundness statements;
+  their proofs live in `Canonical/Security/Proofs/Soundness.lean`.
+  DSFS soundness, knowledge soundness, and zero knowledge are downstream work.
+  Prefer inferred lifts in DSFS `do` blocks. `open scoped DuplexSpongeFS` pins honest
+  permutation queries to the forward slot; unrestricted inference can select the identically
+  typed inverse slot. Keep explicit lifts when stating routing equations or crossing ambiguous
+  oracle interfaces.
+  `DuplexSponge/Completeness/ReferenceExecution.lean` contains the full reference runner and
+  `Prover.withTranscript`. `DuplexSponge/Completeness/MessageLaw.lean` compares the reference and
+  compiled proof distributions. `DuplexSponge/Completeness/Execution.lean` compares the optimized
+  and reference executions including the state passed to the verifier. `Perfect.lean`
+  gives transcript reconstruction and fixed-oracle support inclusion. The public
+  statements live in `DuplexSponge/Completeness.lean`.
+  Generic one-message execution and stateless completeness lemmas live in
+  `OracleReduction/Execution.lean` and `OracleReduction/Security/Basic.lean`; read-only handler
+  simulation lives upstream in `VCVio/OracleComp/SimSemantics/StateT/Basic.lean`.
+  Complete-prefix conversion lemmas belong beside `ProtocolSpec.MessagesUpTo.completeMessages`.
+  The reference executions support the completeness proofs.
+- General DSFS probability and sampling infrastructure comes from VCV-io: `discreteTVDist` with
+  mixture and triangle bounds in `VCVio/EvalDist/DiscreteTVDist` and
+  `VCVio/OracleComp/EvalDist/DiscreteTVDistBind`, finitely supported comparisons in
+  `VCVio/EvalDist/FiniteSupport`, stateful handler laws in
+  `VCVio/OracleComp/SimSemantics/StateT/`, and uniform sampling in
+  `VCVio/OracleComp/Constructions/SampleableType`.
+- The native random-table sampler is `OracleReduction.sampleRandomOracleTable` in
+  `OracleReduction/Security/OracleSampling.lean`.
+- For Fiat–Shamir, `InteractiveProof/StateRestorationSoundness.lean` owns the legacy
+  state-restoration prover types, experiments, and predicates. The `IP` namespace in the same
+  module gives their ordinary public-coin specialization with an empty ambient oracle.
+  Its single-salt game keeps `Salt` separate from the IP statement, verifier, and input relation;
+  `srVerifierMessageOracle (StmtIn × Salt) pSpec` supplies the query format directly.
+  Its `knowledgeSoundnessProverVerifierExp` retains the transcript and public query logs before extraction.
+  Protocol-specific encodings and theorem assembly stay in their protocol directories.
+  The adaptive and coin-bearing SR predicates take a `queryBoundSelector` predicate and an
+  `IsQueryBoundP` budget. The predicate selects which queries count toward the bound.
+  Uniform knowledge soundness fixes one extractor before quantifying over natural-number budgets;
+  the `WithExtractor` predicates express the guarantee for a supplied extractor at one budget.
+  `FiatShamir/Canonical/Security/Soundness.lean` states the transfers to the canonical single-salt
+  transform. `FiatShamir/Canonical/Completeness.lean` states fixed-oracle perfect completeness and
+  preservation of arbitrary completeness error for lazy random-oracle execution. The
+  completeness proofs live in the adjacent `Canonical/Completeness/` directory. The reusable
+  support criterion lives in `OracleReduction/Security/Basic.lean`, with message-prefix lemmas
+  in `OracleReduction/ProtocolSpec/PrefixLemmas.lean`.
 - Across the PolyFun/VCVio boundary, import generic polynomial-functor and handler structure from
   PolyFun and oracle/probability specializations from VCVio. Dependency internals are not an ArkLib
   proof surface: if an ordinary import is missing a usable law, upstream that law rather than reaching through the module boundary.

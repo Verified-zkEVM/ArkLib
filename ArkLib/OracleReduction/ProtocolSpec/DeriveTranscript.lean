@@ -19,7 +19,7 @@ read-outs of that tuple.
 
 Given the statement and prover messages, `challengesOfLog_canonChalLog` recovers the challenges
 from the canonical derivation log. This reconstruction supports the Fiat-Shamir extraction
-argument in **[CO25, Theorem 3.19]**.
+argument for the straightline case of **[CO25, Theorem 3.19]**.
 Containing those entries in a larger log is not enough by itself, because lookup returns the
 first answer for a query and an earlier entry may answer the same query differently.
 `challengesOfLog_append_canonChalLog` recovers the challenges from a larger log
@@ -47,15 +47,6 @@ def canonChalEntry (stmt : Statement) (m : pSpec.Messages) (i : Fin n)
     (t : (srVerifierMessageOracle Statement pSpec).Domain) ×
       (srVerifierMessageOracle Statement pSpec).Range t :=
   ⟨⟨⟨i, h⟩, (stmt, m.take i.castSucc)⟩, c⟩
-
-/-- Decidable equality on the query domain of the state-restoration / Fiat-Shamir challenge
-oracle. This replaces the bundled `OracleSpec.DecidableEq (srVerifierMessageOracle Statement pSpec)`
-instance that the retired bundled class provided. -/
-instance instDecidableEqSRChallengeDomain [DecidableEq Statement]
-    [∀ i, DecidableEq (pSpec.Message i)] :
-    DecidableEq ((i : pSpec.ChallengeIdx) × (challengeOracleInterfaceSR Statement pSpec i).Query) :=
-  inferInstanceAs (DecidableEq ((i : pSpec.ChallengeIdx) ×
-    (Statement × pSpec.MessagesUpTo i.1.castSucc)))
 
 /-- Query the FS challenge oracle at every challenge round before `j` (in round order),
 returning the tuple of sampled challenges.  Explicit form of the transcript derivation

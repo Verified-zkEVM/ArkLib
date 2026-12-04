@@ -27,7 +27,7 @@ instance : VCVCompatible Bool where
 abbrev spec : ProtocolSpec 1 := ⟨!v[.V_to_P], !v[Bool]⟩
 
 /-- A lossless prover that ignores the challenge. -/
-def prover : Prover []ₒ Unit Unit Unit Unit spec where
+def prover {ι : Type} {oSpec : OracleSpec ι} : Prover oSpec Unit Unit Unit Unit spec where
   PrvState := fun _ => Unit
   input := fun _ => ()
   sendMessage := fun i _ => by
@@ -111,5 +111,71 @@ theorem old_completeness_claim_false :
         (impl.addLift fsChallengeQueryImpl') Set.univ Set.univ (1 / 2) := by
   intro h
   exact fixed_default_not_complete (h reduction interactive_complete)
+
+private abbrev bitSpec : OracleSpec Unit := Unit →ₒ Bool
+
+/-- Each public query reads and toggles the shared bit. -/
+private def bitImpl : QueryImpl bitSpec (StateT Bool ProbComp) where
+  toFun _ := do
+    let bit ← get
+    set !bit
+    return bit
+
+private def publicBit : OracleComp (unifSpec + bitSpec) Bool :=
+  query (spec := unifSpec + bitSpec) (.inr ())
+
+/-- The prover toggles the bit. The verifier checks the updated bit and challenge. -/
+private def statefulProtocol : InteractiveProtocol bitSpec Unit Unit spec where
+  prover := { prover.toInteractiveProver with
+    receiveChallenge := fun _ _ => do
+      let _ ← publicBit
+      pure (fun _ => ()) }
+  verifier := ⟨fun _ tr => do return (← publicBit) && (tr 0 : Bool)⟩
+
+/-- With zero salt and no prover messages the honest byte string is empty. -/
+def emptyPayloadEquiv : FiatShamirNARGString spec UInt8 0 ≃ Vector UInt8 0 where
+  toFun p := p.1
+  invFun salt := (salt, fun i => by
+    have hi := i.2
+    have hz := Fin.fin_one_eq_zero i.1
+    simp [spec, hz] at hi)
+  left_inv p := by
+    apply Prod.ext
+    · rfl
+    · funext i
+      have hi := i.2
+      have hz := Fin.fin_one_eq_zero i.1
+      simp [spec, hz] at hi
+  right_inv _ := rfl
+
+local instance (i : spec.MessageIdx) : DecidableEq (spec.Message i) := by
+  obtain ⟨i, hi⟩ := i
+  simp [Fin.fin_one_eq_zero i] at hi
+
+private def compiledWithUniformSalt :=
+  statefulProtocol.compileFiatShamirBytesUniform 0
+    ((Serializer.vector 0).ofEquiv emptyPayloadEquiv)
+
+/-- Exercise the byte theorem on an executable compiler with shared state and zero-length salt. -/
+example :
+    compiledWithUniformSalt.completeness (pure (false, ∅))
+      (FiatShamir.fsRandomOracleImpl bitImpl) Set.univ (1 / 2) := by
+  refine statefulProtocol.compileFiatShamirBytes_completeness (pure false) bitImpl
+    ((Serializer.vector 0).ofEquiv emptyPayloadEquiv) ?_
+  intro stmt wit _
+  have hr : (simulateQ
+      (bitImpl.withUniformCoins.addLift challengeQueryImpl : QueryImpl _ (StateT Bool ProbComp))
+      (statefulProtocol.run stmt wit)).run' false = ($ᵗ Bool : ProbComp Bool) := by
+    let : VerifierOnly spec := { verifier_first' := rfl }
+    unfold InteractiveProtocol.Core.run
+    change (simulateQ (_ : QueryImpl _ (StateT Bool ProbComp)) (do
+      let (tr, _) ← statefulProtocol.prover.toReductionProver.run stmt wit
+      (statefulProtocol.verifier.verify stmt tr).liftComp _)).run' false = _
+    rw [Prover.run_of_verifier_first stmt wit statefulProtocol.prover.toReductionProver]
+    simp [statefulProtocol, prover, InteractiveProver.toReductionProver, Prover.toInteractiveProver]
+    rfl
+  simp only [pure_bind]
+  rw [hr]
+  norm_num [SampleableType.prEvent_uniformSample_eq_singleton, Finset.filter_eq']
 
 end FiatShamirCompletenessTest

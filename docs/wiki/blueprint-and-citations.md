@@ -117,6 +117,10 @@ PR-head jobs receive neither Pages nor OIDC write permission.
 
 ### Blueprint LaTeX gotchas
 
+Keep custom statement environments that carry Lean declarations in the web blueprint's
+`thms` list. The Lean links are generated for those environments through the dependency graph.
+Use one primary label per statement so its HTML anchor resolves directly.
+
 These break the PDF build (and therefore the whole publish workflow):
 
 - Math in `\section`/`\subsection` titles reaches hyperref's PDF bookmarks, where
