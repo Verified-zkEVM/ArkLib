@@ -47,7 +47,7 @@ The exact computation laws `InteractiveProver.compileFiatShamir_eq_sendMessage` 
 `InteractiveVerifier.duplexSpongeFiatShamir_verify`, identify the application algorithms with
 the compatibility compilers, including their oracle effects. The canonical Fiat–Shamir
 security theorems use these compatibility views. The duplex-sponge results here establish perfect
-completeness for the structured and serialized arguments.
+and quantitative completeness for the structured and serialized arguments.
 
 ### Canonical byte NARG strings
 
@@ -163,7 +163,12 @@ honest verifier interface.
 `FiatShamir/Codec.lean` owns the message codec.
 `DuplexSponge/Sponge.lean` owns the ideal-oracle sponge state and operations, and
 `DuplexSponge/Construction.lean` owns the DSFS prover and verifier compilers.
-`DuplexSponge/Completeness.lean` exposes perfect completeness for the proof payload and its byte serialization. The canonical and duplex-sponge theorems use `IP` for the
+`DuplexSponge/Completeness.lean` exposes perfect and quantitative completeness for the proof
+payload and its byte serialization. The quantitative theorems take a
+`Codec.DecoderBias` for the chosen codec and `NondegenerateRounds` for the protocol schedule;
+their additional error is the finite-capacity loss plus the sum of per-round decoder biases.
+The theorem uses the caller's uniform salt and per-round challenge sampler instances.
+The canonical and duplex-sponge theorems use `IP` for the
 interactive protocol, `init : ProbComp σ` for the initial ambient state distribution, and
 `impl : QueryImpl oSpec (StateT σ ProbComp)` for the ambient handler. Reserve `P` for a prover
 and `R` for a reduction. Both DSFS results use `DuplexSpongeOracleFamily.sampleWithState init` to
@@ -176,8 +181,11 @@ realization, including over an infinite statement type.
 `DuplexSponge/Completeness/ReferenceExecution.lean` runs the full reference protocol.
 `MessageLaw.lean` compares proof distributions, `Perfect.lean` establishes support
 inclusion for the reference run, and `Execution.lean` tracks the ambient state
-and proves the compiled argument perfectly complete. Serialization preserves
-the acceptance probability.
+and proves the compiled argument perfectly complete. `QueryBounds.lean` owns the
+duplex query-count and rate-block lemmas. `TaggedExecution.lean` and
+`IIDExecution.lean` compare real and independent squeezing, `Capacity.lean` bounds
+the rate-block collision loss, and `Bounds.lean` combines that loss with decoder bias.
+Serialization preserves the acceptance probability.
 
 The public-coin view is `Reduction.honestVerifierView impl prover stmt wit`; HVZK uses
 `Reduction.honestVerifierZeroKnowledge impl prover relation error`. Verifier messages are

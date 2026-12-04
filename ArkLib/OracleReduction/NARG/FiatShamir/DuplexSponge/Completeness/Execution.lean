@@ -33,6 +33,8 @@ then continues from that shared state. Sampling a private salt leaves it unchang
   verification on a supported reference payload with verification of the recorded transcript.
 * `DuplexSpongeFS.CompletenessError.payload_perfectCompleteness_fixed` gives perfect completeness
   for a fixed salt and realization. Averaging yields perfect completeness for the uniform compiler.
+* `DuplexSpongeFS.CompletenessError.uniform_payload_acceptance_eq_recorded` compares the
+  uniform-salt compiler with the recorded reference experiment for quantitative bounds.
 -/
 
 @[expose] public section
@@ -365,6 +367,30 @@ theorem referenceRun_forgetTranscript {ι : Type} {oSpec : OracleSpec ι}
       intro recv
       simp [forgetTranscript]
 
+section UniformSalt
+
+variable [VCVCompatible U]
+
+/-- Sample one salt and retain the prover's final private state at fixed sponge answers. -/
+def fixedFinalState (δ : ℕ) [SampleableType (Vector U δ)]
+    (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) (stmt : StmtIn) (wit : WitIn) :
+    ProbComp (P.PrvState (Fin.last n)) := do
+  let salt ← $ᵗ (Vector U δ)
+  let result ← simulateQ (ScheduledExecution.interp (QueryImpl.id' unifSpec) f)
+    (referenceRunDSFSSalted P salt (Fin.last n) stmt (P.input (stmt, wit)))
+  pure result.2.2
+
+/-- Real honest execution with a fixed hash function and a uniform permutation. -/
+noncomputable def realFinalState (δ : ℕ) [SampleableType (Vector U δ)]
+    (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (hashTable : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
+    (stmt : StmtIn) (wit : WitIn) : ProbComp (P.PrvState (Fin.last n)) := do
+  let p ← duplexSpongePermutationOracleDistribution U
+  fixedFinalState δ P (DuplexSpongeOracleFamily.realizationAnswer (hashTable, p)) stmt wit
+
+end UniformSalt
+
 end DuplexSpongeFS.CompletenessError
 
 /-! ## Acceptance with a fixed salt and sponge realization -/
@@ -687,6 +713,40 @@ theorem payload_run_split_private_salt (δ : ℕ) [SampleableType (Vector U δ)]
     bind_map_left, map_bind]
 
 variable [VCVCompatible U] [VCVCompatible StmtIn] [∀ i, SampleableType (pSpec.Challenge i)]
+
+/-- Check the recorded reference transcript in the ambient state left by the prover. -/
+def recordedAcceptance (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
+    (impl : QueryImpl oSpec (StateT σ ProbComp)) (f : QueryImpl (duplexSpongeOracle StmtIn U) Id)
+    {δ : ℕ} (salt : Vector U δ) (stmt : StmtIn) (wit : WitIn) (s : σ) : ProbComp Bool := do
+  let P := IP.prover.toReductionProver.withTranscript
+  let z ← (simulateQ (ScheduledExecution.interp impl f)
+    (referenceRunDSFSSalted P salt (Fin.last n) stmt (P.input (stmt, wit)))).run s
+  (simulateQ impl (IP.verifier.verify stmt z.1.2.2.1)).run' z.2
+
+/-- The optimized uniform-salt argument and the recorded reference have the same acceptance law. -/
+theorem uniform_payload_acceptance_eq_recorded (δ : ℕ) [SampleableType (Vector U δ)]
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (hTerminal : IP.prover.toProverRound.PreservesTerminalState impl.withUniformCoins)
+    (stmt : StmtIn) (wit : WitIn) :
+    let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
+    (do
+      let initial ← sampleWithState init
+      (simulateQ (withStatefulOracle ambient)
+        ((IP.duplexSpongeFiatShamir δ (samplePrivateUniform (Vector U δ))).run stmt wit)).run'
+          initial) =ᵈ
+    (do
+      let s ← init
+      let realization ← DuplexSpongeOracleFamily.sample StmtIn U
+      let salt ← ($ᵗ (Vector U δ) : ProbComp (Vector U δ))
+      recordedAcceptance IP ambient (realizationAnswer realization) salt stmt wit s) := by
+  dsimp only
+  simp only [sampleWithState, bind_assoc, pure_bind,
+    simulateQ_withStatefulOracle_run', payload_run_split_private_salt]
+  refine EvalDistEq.bind_right init fun s => ?_
+  refine EvalDistEq.bind_right (DuplexSpongeOracleFamily.sample StmtIn U) fun realization => ?_
+  refine EvalDistEq.bind_right ($ᵗ (Vector U δ) : ProbComp (Vector U δ)) fun salt => ?_
+  exact payload_acceptance_eq_recorded_with_state IP _ hTerminal _ stmt wit salt s
 
 /-- The uniform-salt compiler preserves perfect completeness with stateful ambient oracles. -/
 theorem statefulPerfectCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
