@@ -104,8 +104,10 @@ Lean build that `build` saved, and generates API documentation in `docbuild/`. I
 `ArkLib:docs` then `ArkLibBlueprint:docs` one after the other, as the local preview does; both
 facets update shared indexes. The required `build` check does not wait for it. A cache keeps doc-gen4's own
 package builds together with its documentation database and module markers, and rolls forward
-with each run. Rebuilding doc-gen4 on a fresh runner can change the executable's hash, which
-makes every module's documentation stale, Mathlib's included. With the cache, a push regenerates
+with each run. Relinking doc-gen4 makes every module's documentation stale, Mathlib's included.
+Runners come on two filesystems that list directories in different orders, and doc-gen4's
+UnicodeBasic dependency links its C library in listing order, so the cache key includes the
+filesystem UUID and each filesystem keeps its own cache. With the cache, a push regenerates
 documentation only for the modules it changed and their dependents. HTML is not cached and is
 rendered fresh on every run.
 

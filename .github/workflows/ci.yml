@@ -483,24 +483,37 @@ jobs:
         working-directory: docbuild
         run: MATHLIB_NO_CACHE_ON_UPDATE=1 lake update Arklib
 
+      # `ubuntu-24.04` runners come on two root filesystems that list directory entries in different
+      # orders. UnicodeBasic, a doc-gen4 dependency, links its C library from its source directory
+      # in listing order, and Lake's trace of that library depends on the order. A cache saved on
+      # one filesystem therefore relinks doc-gen4 on the other, which makes every module's
+      # documentation stale. The cache key includes the filesystem UUID to keep one cache for each.
+      - name: Identify the runner filesystem
+        id: runner-fs
+        run: |
+          device=$(findmnt -no SOURCE --target "$GITHUB_WORKSPACE")
+          uuid=$(sudo dumpe2fs -h "$device" 2>/dev/null | awk '/^Filesystem UUID:/ { print $3 }')
+          echo "Workspace filesystem: $device, UUID ${uuid:-unknown}"
+          echo "id=${uuid:-unknown}" >> "$GITHUB_OUTPUT"
+
       # doc-gen4 records each module's documentation in `api-docs.db` and writes a marker under
-      # `doc-data/` whose trace includes the hash of the doc-gen4 executable. A fresh runner
-      # rebuilds that executable, and the rebuilt binary apparently does not always hash the same:
-      # every marker, Mathlib's included, went stale on about two of three main pushes and
-      # regeneration took about 40 minutes. This cache therefore keeps the doc-gen4 package builds
-      # together with the database and the markers they produced, and rolls forward with every run
-      # like the build cache. It is restored after `lake update Arklib` has cloned doc-gen4 into
-      # `.lake/packages`. HTML is not cached: the single HTML pass (about 3 minutes) runs on every
-      # run, into a fresh output directory, which keeps pages of deleted modules out of the site.
+      # `doc-data/` whose trace includes the hash of the doc-gen4 executable, so relinking doc-gen4
+      # makes every marker stale, Mathlib's included, and regeneration takes about 50 minutes. This
+      # cache keeps the doc-gen4 package builds together with the database and the markers they
+      # produced, and rolls forward with every run like the build cache. It never falls back to a
+      # cache from the other filesystem: that run would relink doc-gen4 and take longer than a cold
+      # one. It is restored after `lake update Arklib` has cloned doc-gen4 into `.lake/packages`.
+      # HTML is not cached: the single HTML pass (about 3 minutes) runs on every run, into a fresh
+      # output directory, which keeps pages of deleted modules out of the site.
       - name: Restore API documentation cache
         id: api-docs-cache
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.API_DOCS_CACHE_PATHS }}
-          key: ${{ runner.os }}-arklib-docs-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-${{ github.sha }}-${{ github.run_id }}
+          key: ${{ runner.os }}-arklib-docs-${{ steps.runner-fs.outputs.id }}-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-${{ github.sha }}-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-arklib-docs-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-
-            ${{ runner.os }}-arklib-docs-
+            ${{ runner.os }}-arklib-docs-${{ steps.runner-fs.outputs.id }}-${{ hashFiles('lake-manifest.json', 'lean-toolchain', 'docbuild/lakefile.toml') }}-
+            ${{ runner.os }}-arklib-docs-${{ steps.runner-fs.outputs.id }}-
 
       # `doc-data/` holds the module markers, but also outputs of steps that write into the uncached
       # `doc/`: the HTML completion markers, and `references.json` from the bibliography pass,
