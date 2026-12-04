@@ -64,6 +64,10 @@ home_page/            site assets and assembled website root
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
+  `FiatShamir/DuplexSponge/` holds the duplex-sponge Fiat–Shamir compiler for static
+  protocols (`Codec`, `StaticProtocol`, `Runner`, `Compiler`). Its sponge and oracles live in
+  `ArkLib/Security/DuplexSponge/`; see
+  [fiat-shamir.md](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
 - `ProofSystem/Sumcheck/` contains native Sumcheck statements and arithmetic (`Types`,
   `IndexedDomain`), its fixed protocol (`Tree`), and its indexed verifier and round-by-round proof
   (`Indexed`). `Soundness` derives full-run bounds over arbitrary maps and lists, including
@@ -94,12 +98,13 @@ home_page/            site assets and assembled website root
   `Completeness/Shared.lean`.
 - `ArkLib/Security/` contains only shared security machinery: `Game.lean` initializes
   and executes a shared oracle, and `PrivateCoins.lean` separates private samples from
-  public-query budgets and logs. `DuplexSponge/` holds the ideal overwrite-duplex sponge and its
-  hash and permutation oracles, shared by the legacy and interaction-layer DSFS compilers. With `open scoped QueryImpl`, `left + right` also combines
+  public-query budgets and logs. With `open scoped QueryImpl`, `left + right` also combines
   handlers in different monads when one lifts into the other. Same-monad sums keep their existing
   meaning; otherwise the left monad is preferred, then the right. Use `addLift` with an explicit
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
   and `QueryImpl.add_lift_left` normalize the inferred lifts for existing sum lemmas.
+  `DuplexSponge/` holds the ideal overwrite-duplex sponge and its hash and permutation oracles,
+  shared by the legacy and interaction-layer DSFS compilers.
   These modules import neither interaction layer. The `NARG.lean` and `ZeroKnowledge.lean` tests
   in `ArkLibTest/NonInteractiveArgument/` exercise this boundary, and
   `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.
@@ -263,7 +268,8 @@ home_page/            site assets and assembled website root
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
 - `DuplexSponge/Defs.lean` defines the DSFS proof payload. The ideal sponge and its oracles
   live in `ArkLib/Security/DuplexSponge/` (`Sponge.lean`, `Oracle.lean`), which imports neither
-  interaction layer. `DuplexSpongeOracleFamily.sample` samples the hash function and permutation once.
+  interaction layer. `DuplexSpongeOracleFamily.sample` samples the hash function and permutation
+  once.
   `DuplexSpongeOracleFamily.withStatefulOracle` keeps that realization fixed while threading
   the ambient state.
   The reference protocol runner lives in `DuplexSponge/Completeness/ReferenceExecution.lean`.
@@ -278,8 +284,9 @@ home_page/            site assets and assembled website root
   to those compatibility views without changing oracle effects. See
   [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
 - `FiatShamir/Codec.lean` owns the protocol-message codec.
-  `ArkLib/Security/DuplexSponge/Sponge.lean` owns the ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the optimized round runner and the
-  length-parameterized prover and verifier compilers.
+  `ArkLib/Security/DuplexSponge/Sponge.lean` owns the ideal-oracle sponge.
+  `DuplexSponge/Construction.lean` owns the optimized round runner and the length-parameterized
+  prover and verifier compilers.
   `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
   uses the same salt for every round. The canonical FS transformation is `fiatShamirSalted δ sampleSalt`
   in `FiatShamir/Canonical/Construction.lean`. Salt is NARG metadata. Application statements,

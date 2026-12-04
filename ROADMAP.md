@@ -171,7 +171,10 @@ entry says so, the specification is not claimed to be executable.
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
   duplex-sponge construction with perfect completeness and a completeness-error bound for
   protocols with nonzero completeness error
-  ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)).
+  ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)), and an
+  executable duplex-sponge compiler for static interaction-layer protocols
+  ([`Interactive/FiatShamir/DuplexSponge/`](ArkLib/Interactive/FiatShamir/DuplexSponge/)),
+  without a completeness theorem yet.
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
   state-restoration knowledge soundness for fixed-round public-coin protocols with error
