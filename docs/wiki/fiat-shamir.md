@@ -286,9 +286,24 @@ second hybrid, `Interactive.DuplexSponge.SecondHybrid.programmedHonestGame_tv_zk
 the programmed honest game against the simulated game. The blueprint remark
 `rem:dsfs_interaction_zk_comparison` lists the differences from [CO25, Theorem 7.1].
 
-### Soundness
+### Soundness and knowledge soundness
 
-`DuplexSponge/Soundness/` holds the first hybrids of the soundness proof of [CO25, Theorem 6.1]:
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_soundness`, in
+`DuplexSponge/Soundness.lean`, is adapted from [CO25, Theorem 6.1].
+`Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir_knowledgeSoundnessWith` and its `_of_sr`
+corollary, in `DuplexSponge/KnowledgeSoundness.lean`, are adapted from [CO25, Theorem 6.2];
+knowledge soundness also needs every challenge to have positive encoded length. The codec is a
+static codec (`Interactive.DuplexSponge.StaticCodec`) with rate-aligned challenges and a
+per-position decoder bias. The premise concerns the salted verifier
+`Interactive.DuplexSponge.prependSaltVerifier V δ`, which receives one salt as its first message,
+so the salt enters every challenge key; the source's state-restoration games instead allow a salt
+at every round. An unsalted premise on `V` would not suffice, since a DSFS prover can grind the
+salt. One budget `Q` counts hash, forward and inverse queries
+(`Interactive.DuplexSponge.publicQueryCounts`); ambient queries and private coins are not counted.
+The error is `ε + (Q + L)² / |U|^C + Q * bias.max + bias.total`, where
+`L = StaticCodec.verifierQueryCount` bounds the verifier's sponge queries.
+
+The proof composes hybrids in `DuplexSponge/Soundness/`:
 
 - the ideal world, which samples the hash function and the permutation eagerly, has the output law
   of the lazy ideal sponge for every program
@@ -304,4 +319,24 @@ the programmed honest game against the simulated game. The blueprint remark
   (`StaticCodec.ChallengesAligned`), an honest squeeze input determines its squeeze key outside a
   collision (`HonestParse.lean`), so the verifier's sponge view equals the view of the direct
   verifier, which reads its challenges from the word cache (`VerifierCoupling.lean`,
-  `Interactive.DuplexSponge.prEvent_soundnessProgram_le_wordDirect`).
+  `Interactive.DuplexSponge.prEvent_soundnessProgram_le_wordDirect`);
+- replacing decoded uniform words by uniform challenges costs the decoder bias
+  `Q * bias.max + bias.total` (`DecoderBiasHop.lean`);
+- the last game is the salted Fiat–Shamir soundness game against the translated prover, which runs
+  the adversary against its own simulator and makes at most `Q` keyed queries
+  (`TranslatedProver.lean`).
+
+`DuplexSponge/KnowledgeSoundness/` runs the same hybrids on the extraction program with the
+extractor `Interactive.DuplexSponge.dsfsExtractor`, which replays the simulator on the query logs
+and runs the salted Fiat–Shamir extractor without sponge queries.
+
+The translated prover and the extractor are noncomputable: they parse squeeze keys by classical
+unique choice, because the codec records only that its encoders are injective and has no decidable
+left inverse. `ArkLibTest/Interactive/DuplexSpongeFiatShamirSoundness.lean` instantiates both
+theorems on a byte protocol with one message and one two-byte challenge (rate `2`), proving the
+state-restoration premises by round-by-round soundness and round-by-round knowledge soundness, and
+concludes the error `3201/32768` at one sponge query for each; it also runs the codec, the salted
+verifier and the DSFS verifier. The module docstrings of `DuplexSponge/Soundness.lean` and
+`DuplexSponge/KnowledgeSoundness.lean` and the blueprint remarks
+`rem:dsfs_interaction_soundness_comparison` and
+`rem:dsfs_interaction_knowledge_soundness_comparison` list the differences from [CO25].
