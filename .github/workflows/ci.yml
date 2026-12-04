@@ -171,8 +171,10 @@ jobs:
       # ArkLib build changes with every commit, so it is saved per `main` run and restored from the
       # newest one. Lake decides what to rebuild from content hashes of each module's source and
       # imports, so a restored build is only a starting point: whatever this checkout changed, and
-      # everything importing it, is rebuilt. Lake regenerates the `*.setup.json` files per build and
-      # never reads old ones; leaving them out halves the uncompressed size.
+      # everything importing it, is rebuilt. The `!` patterns exclude nothing, because actions/cache
+      # archives a listed directory whole; "Drop module setup files" deletes those files before the
+      # saves instead. The patterns stay because the path list is part of the cache version:
+      # removing them would invalidate every saved entry.
       - name: Restore dependency cache
         uses: actions/cache/restore@v6
         id: deps-cache
@@ -283,6 +285,17 @@ jobs:
           uv run --no-project --python 3.12 python scripts/module_times.py update .lake/build/arklib-module-times.json \
             --commit "$GITHUB_SHA" \
             "$BUILD_TIMING_LOG_DIR/library_build.log" "$BUILD_TIMING_LOG_DIR/test_path.log"
+
+      # Lake writes a `*.setup.json` beside each module it compiles, listing the artifacts of the
+      # module's whole import closure, and never reads it again: a later `lake build` rebuilds
+      # nothing without them. They take gigabytes on disk but compress to almost nothing, so
+      # deleting them mainly cuts the disk space and write time of a cache restore. This runs on
+      # every event so that PR runs exercise the steps after it without the files.
+      - name: Drop module setup files
+        run: |
+          find .lake/build .lake/packages -path '*.lake/build/*' -name '*.setup.json' -printf '%s\n' |
+            awk '{ n++; s += $1 } END { printf "Deleting %d setup files, %.0f MB\n", n, s / 1048576 }'
+          find .lake/build .lake/packages -path '*.lake/build/*' -name '*.setup.json' -delete
 
       # Only `main` writes caches. Pull request and merge-queue runs restore them and discard their
       # own build, so untrusted code never publishes an artifact another run would load, and PR
