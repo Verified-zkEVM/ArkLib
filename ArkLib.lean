@@ -636,6 +636,7 @@ public import ArkLib.Data.Domain.FftDomain.Ops
 public import ArkLib.Data.Domain.FftDomain.Subdomain
 public import ArkLib.Data.Domain.FftDomain.ToSubgroup
 public import ArkLib.Data.Equiv.FiberCycle
+public import ArkLib.Data.Equiv.VectorAppend
 public import ArkLib.Data.FieldTheory.BinaryAddSubgroup
 public import ArkLib.Data.FieldTheory.BinaryTrace
 public import ArkLib.Data.Fin.Basic
@@ -973,6 +974,7 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Construction
 public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Security.Proofs.Soundness
 public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Security.Soundness
 public import ArkLib.OracleReduction.NARG.FiatShamir.Codec
+public import ArkLib.OracleReduction.NARG.FiatShamir.DecoderBias
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Execution
@@ -981,6 +983,9 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.P
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ReferenceExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Defs
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Permutation.CapacityBounds
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
 public import ArkLib.OracleReduction.Prelude
 public import ArkLib.OracleReduction.ProtocolSpec.Basic
@@ -1303,6 +1308,12 @@ public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface
 public import ArkLib.Relation.Prelude
 public import ArkLib.Security.Game
+public import ArkLib.Security.PermutationProgramming.Comparison
+public import ArkLib.Security.PermutationProgramming.Conditioning
+public import ArkLib.Security.PermutationProgramming.KilledProgramming
+public import ArkLib.Security.PermutationProgramming.Oracle
+public import ArkLib.Security.PermutationProgramming.Subdistribution
+public import ArkLib.Security.PermutationProgramming.UniformRestriction
 public import ArkLib.Security.PrivateCoins
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
