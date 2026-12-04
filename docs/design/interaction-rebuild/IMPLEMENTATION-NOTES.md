@@ -46,9 +46,10 @@ security and knowledge assemble the generic predicate explicitly.
 
 ## 5. Errors in `ℝ≥0∞` with measurable observations
 
-The legacy layer uses `ℝ≥0` errors. The code uses `ℝ≥0∞`, measurable observation spaces and
-outer-measure upper bounds for general models; the classical wrappers use discrete observations,
-so every event is measurable. The bounds are uninformative at error one or more, as usual.
+The legacy layer uses `ℝ≥0` errors. The code uses `ℝ≥0∞` and discrete measurable spaces on
+statements, outcomes and witnesses, for general models and the classical wrappers alike. Each
+security event is measurable in the product space, so its measure is its probability
+([core design §6](../02-oracle-reduction-core.md)). The bounds are uninformative at error one or more, as usual.
 
 ## 6. Knowledge requires marginal preservation and an access budget
 

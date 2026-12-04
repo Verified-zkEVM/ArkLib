@@ -21,7 +21,7 @@ These entries are in
 | 7 | Round-by-round terminal obligations cover every ambient state |
 | 8 | Model definitions live in the security files |
 | 9 | Oracle append needs output compatibility on accepted prefix results |
-| 10 | Root obligations of state functions are guarded by the input promise |
+| 10 | Root obligations of state functions apply to every statement |
 | 11 | The public-coin sampler is presented beside the pure-end sampler |
 | 12 | Path-fiber splitting stays in ArkLib |
 | 13 | The oracle decision log is recorded in the core |

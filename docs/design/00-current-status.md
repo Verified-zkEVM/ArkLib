@@ -226,8 +226,8 @@ records which of its results needed this premise and which mechanisms were retir
 `Security/Composition/Soundness.lean` splits an arbitrary strategy on an appended interaction at the
 seam into its prefix and the actual suffix strategy that the prefix returns, with its private
 memory and effects. The uniform bounds (`Verifier.append_soundness`,
-`OracleVerifier.append_soundness_ae`) are `ε₁ + δ + ε₂`: `ε₁` bounds reaching a good boundary,
-`δ` bounds reaching an inadmissible one, and `ε₂` bounds the resumed run from almost every other
+`OracleVerifier.append_soundness_ae`) are `ε₁ + ε₂`: `ε₁` bounds reaching an intermediate
+statement in the middle language, and `ε₂` bounds the resumed run from almost every other
 boundary. The weighted bounds integrate the suffix error over the actual boundary distribution.
 The runtime results transport a bound on the resumed success to a persistent `StatefulOracle`.
 These bounds concern unconditioned successful-output mass; they need neither losslessness nor

@@ -68,7 +68,9 @@ open scoped ENNReal
 
 /-- Every adversary chooses a statement `stmt` and produces an outcome `obs`. The probability
 that `stmt ∉ inputLanguage` and the verdict accepts an output in `outputLanguage` is at most `ε`.
-The statement and outcome spaces are discrete, so every event has a probability. -/
+The statement and outcome spaces are discrete. The event is the product of a set of statements
+and a set of outcomes, so it is measurable in the product space and its measure is its
+probability. -/
 def AdversaryModel.soundness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
     [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]

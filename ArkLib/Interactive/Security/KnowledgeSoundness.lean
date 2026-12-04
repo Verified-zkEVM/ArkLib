@@ -51,9 +51,11 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 constructors.
 
 Knowledge soundness requires discrete measurable spaces on statements, outcomes and witnesses.
-Then every event is measurable, its measure is its probability, and the marginal equality compares
-the two distributions on every set of statements and outcomes. A coarser space breaks each of
-these. With the indiscrete space on two statements, the adversary could always choose one
+For each statement, the bad event is then a product of a set of outcomes and a set of extraction
+results, so the bad event is measurable and its measure is its probability. The marginal equality
+holds on the product measurable space of statements and outcomes, so it compares the two
+distributions on every product of a set of statements and a set of outcomes. A coarser space
+breaks these guarantees. With the indiscrete space on two statements, the adversary could always choose one
 statement and the extractor could always record the other with the same marginal distribution.
 With the indiscrete space on two witnesses, an extractor that always returns the valid witness
 would still be charged for the invalid one, since the only measurable set that contains the bad
@@ -91,8 +93,9 @@ open scoped ENNReal
 /-- For each adversary, the extraction experiment with `E` preserves the joint distribution of the
 statement and outcome, and `E` stays within `budget`. The probability that the experiment yields
 a statement `stmt`, an outcome `obs` with a valid output, and no witness for `stmt` from the
-extractor is at most `ε`. The statement, outcome and witness spaces are discrete, so every event
-has a probability and the marginal condition compares the two distributions on every event. -/
+extractor is at most `ε`. The statement, outcome and witness spaces are discrete. The bad event
+is then measurable, and the marginal condition compares the two distributions on every product
+of a set of statements and a set of outcomes. -/
 def AdversaryModel.knowledgeSoundnessWith {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
     [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]

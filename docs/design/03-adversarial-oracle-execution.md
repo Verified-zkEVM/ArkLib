@@ -137,7 +137,8 @@ statement, including unreachable ones, and every suffix strategy. The execution 
 needs lawful distribution semantics. It does not assume independent stages, uniform challenges,
 finite message sets, or lossless execution.
 
-The restricted-oracle theorem in `Oracle/CompositionSoundness` identifies the actual intermediate
+The restricted-oracle theorem `OracleVerifier.append_soundness_weighted_ae` in
+`Security/Composition/Soundness.lean` takes a caller-supplied exceptional event. It identifies the actual intermediate
 closed claim and routes suffix queries through its exported interface. Its prefix is one ordinary
 whole prover's actual prefix, including the continuation it returns. The theorem requires suffix
 security only almost everywhere at false boundary claims. The final event observes a returned

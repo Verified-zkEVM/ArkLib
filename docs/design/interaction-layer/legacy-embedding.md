@@ -161,13 +161,13 @@ challenge draw.
 **Round-by-round knowledge soundness** (`embedVerifier_rbrKnowledgeSoundness`,
 `rbrKnowledgeSoundness_of_embedVerifier`, `rbrKnowledgeSoundness_iff`). The interaction-layer
 instance has input relation `fun stmt w => (stmt, w) ∈ relIn`, and output
-relation `fun _ t w => (t, w) ∈ relOut`, at the constant output witness family `fun _ => WitOut`.
+relation `fun _ _ t w => (t, w) ∈ relOut`, at the constant output witness family `fun _ => WitOut`.
 
 - `V.rbrKnowledgeSoundness init impl relIn relOut ε` and a `KnowledgeTerminalCertificate` for
   every legacy knowledge state function give
-  `(embedVerifier V).rbrKnowledgeSoundness impl (fun _ => True) (fun stmt w => (stmt, w) ∈ relIn)
-  (fun _ t w => (t, w) ∈ relOut) (plainChallengeImpl challengeQueryImpl)
-  (fun c => ε (challengeRound 0 n _ c))`. `embedKnowledgeStateFunction` uses
+  `(embedVerifier V).rbrKnowledgeSoundnessOfNodes impl (fun stmt w => (stmt, w) ∈ relIn)
+  (fun _ _ t w => (t, w) ∈ relOut) (plainChallengeImpl challengeQueryImpl)
+  (fun c => ε (challengeRound 0 n _ c))`, for a nonempty state type `σ`. `embedKnowledgeStateFunction` uses
   `WitMid (legacyPrefix sp hist).1` as the witness at a full prefix, and reindexes the legacy
   extractor `E` to give the interaction-layer extraction functions.
 - With `[Nonempty WitIn]`, the converse holds for every `init`. It does not transport extractors
@@ -275,7 +275,7 @@ notions are defined through `V.toVerifier`.
 
 `OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V`, in the classical
 straight-line oracle interface `OracleVerifier.classicalStraightLine`, with the judgement
-`oracleKnowledgeJudgement relOut`: the verifier's output statement and output oracle data, with the
+`(knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut).judgement`: the verifier's output statement and output oracle data, with the
 prover's output witness. The oracle extraction game logs the decision before its input-oracle and
 message queries are answered, and gives the extractor the ambient part of that log.
 
@@ -332,7 +332,7 @@ unlogged correspondence applies unchanged (`runEq_ambientLogged_prover`).
 
 `knowledgeSoundnessWith_iff` and `knowledgeSoundness_iff` therefore have the legacy statement's
 hypotheses only. They fix an instantiation of the core notion: the prover's output family is
-`fun _ => StmtOut × WitOut`, the judgement is `knowledgeJudgement relOut` (the verifier's
+`fun _ => StmtOut × WitOut`, the judgement is `(knowledgeOutputDecoder relOut).judgement` (the verifier's
 statement with the prover's output witness), the extractor reads that witness, and the
 outcome and witness types carry the discrete measurable structure. The access budget is `0`,
 which the classical straight-line interface meets. The qualification of entry 6 does not arise,

@@ -72,7 +72,8 @@ outcome.
 The judgement `J` reads the verifier's verdict, the prover's output statement and the prover's
 output witness. The event `J.honest` requires acceptance, agreement between the two output
 statements, and membership in the output relation. The outcome space is discrete, so this event
-has a probability for every judgement. -/
+has a probability for every judgement. A model whose measurable space reveals only part of the
+outcome maps its distribution to that part first, which is then the discrete outcome space. -/
 def completeness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     (inputRelation : Relation StmtIn) (outputRelation : Relation.Family Context

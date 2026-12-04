@@ -360,7 +360,10 @@ Relations carry no statement promise. For soundness, a promise `A` and language 
 the same false inputs as the plain language `L ∪ ¬A`: a statement satisfies `A` and lies
 outside `L` exactly when it lies outside that union. The former API applied the promise to
 inputs and checked only language membership on outputs. With plain relations, the intermediate
-language partitions the runs, so composition charges `ε₁ + ε₂` and needs no separate `δ`.
+language partitions the runs, and composition charges `ε₁ + ε₂` with no separate `δ`. A proof
+ported from the promise API must include the probability of reaching an intermediate statement
+outside the promise in its new `ε₁`: a prefix that always reaches such a statement had former
+error `0` for reaching `L_mid`, but reaches `L_mid ∪ ¬A_mid` with probability `1`.
 Production protocols used the trivial promise throughout.
 
 Soundness reads only languages. Soundness, round-by-round soundness and state-restoration
@@ -372,11 +375,15 @@ Knowledge soundness requires extraction whenever the verifier accepts a valid ou
 every statement. Specify well-formedness of public parameters as a theorem hypothesis or
 as a subtype of well-formed statements.
 
-Probabilities are measures on discrete spaces. The adversary-model soundness and knowledge
-definitions and completeness require `DiscreteMeasurableSpace` on statements, outcomes and
-witnesses, so every event is measurable and its measure is its probability. On a coarser space
-the outer measure of an event can exceed its probability, and a marginal equation can identify
-distinct outcomes. The verifier-level round-by-round notions require a nonempty ambient state
+Probabilities are measures on discrete spaces. Completeness requires `DiscreteMeasurableSpace`
+on outcomes, adversary-model soundness on statements and outcomes, and knowledge soundness also
+on the input witnesses of each statement. The product of two discrete spaces need not be
+discrete, but each event in these definitions is measurable: the soundness event is a product of
+a set of statements and a set of outcomes, and for each statement the knowledge bad event is a
+product of a set of outcomes and a set of extraction results. Their measures are therefore their
+probabilities. On a coarser space the outer measure of an event can exceed its probability, and a
+marginal equation can identify distinct outcomes. A model whose measurable space reveals only part
+of the outcome maps its distribution to that part first. The verifier-level round-by-round notions require a nonempty ambient state
 type, because with no state the verifier never accepts and every verifier would be sound.
 
 Completeness requires `ConcreteClaim.closesTo` (including statement agreement) and `rel_out` on the closed claim; the old `OutputRealizes` is a derived interpreter lemma; literal data equality only under `Faithful` interfaces. Soundness/KS/RBR games, extractors, outcomes (`accept/reject/fault`), and error accounting are `03`'s subject — they require the execution layer.

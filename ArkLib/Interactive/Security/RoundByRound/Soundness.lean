@@ -14,10 +14,9 @@ public import ArkLib.Interactive.Security.Soundness
 Round-by-round soundness is a property of the verifier. It bounds the cheating probability one
 challenge at a time instead of over the whole run. Following [CCHLRRW19] (full version, ePrint
 2018/1004, Definition 5.3), a public-coin `V` is round-by-round sound with errors `ε_i` if there
-is a state function `State(x, τ)` on inputs and partial transcripts such that, for every
-`x ∉ L`:
+is a state function `State(x, τ)` on inputs and partial transcripts such that:
 ```text
-1. State(x, ∅) is false.
+1. If x ∉ L, then State(x, ∅) is false.
 2. If State(x, τ) is false, then for every prover message a,
      Pr_c[ State(x, τ ‖ a ‖ c) is true ]  ≤  ε_i      (c the i-th challenge).
 3. If τ is complete and State(x, τ) is false, V rejects τ.
@@ -41,7 +40,9 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
   * The full-transcript condition (`fullTranscript`): at a complete transcript with a false state,
     the verifier does not accept.
 * **The bound.** `rbrSoundness` asks for one state function that meets condition 2 at every
-  receiver cursor and history, for every false input. The challenge `x` is drawn by `sampleAt`
+  receiver cursor and history, for every input outside the language. The paper asks for
+  condition 2 on every input. The two definitions are equivalent: on inputs in the language, a
+  state function can be true everywhere, which meets conditions 1 to 3 there. The challenge `x` is drawn by `sampleAt`
   from the handler `draw`, and the error is `ε` of that challenge node. The paper assumes a
   public-coin protocol, whose challenges are independent and uniform (its Section 5.1). The
   definition here holds relative to any `draw`, and the uniform handler `challengeQueryImpl`
