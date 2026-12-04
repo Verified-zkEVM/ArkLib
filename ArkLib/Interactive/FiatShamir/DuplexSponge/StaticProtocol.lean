@@ -51,6 +51,23 @@ def hasChallengeBeforeMessage : StaticProtocol → Bool
   | .message _ tail => tail.hasChallengeBeforeMessage
   | .challenge _ tail => tail.hasMessage
 
+/-- The finite number of verifier-challenge positions in a static schedule. -/
+def challengeCount : StaticProtocol → Nat
+  | .done => 0
+  | .message _ tail => tail.challengeCount
+  | .challenge _ tail => tail.challengeCount + 1
+
+/-- Forget the preceding prover-message values of a challenge node and keep its fixed position. -/
+def challengePosition : (schedule : StaticProtocol) →
+    ChallengeNode plainRoles schedule.toProtocol → Fin schedule.challengeCount
+  | .done, node => node.val.elim
+  | .message _ _, ⟨.inl (), h⟩ => nomatch h
+  | .message _ tail, ⟨.inr ⟨_, node⟩, h⟩ =>
+      tail.challengePosition ⟨node, h⟩
+  | .challenge _ _, ⟨.inl (), _⟩ => ⟨0, Nat.zero_lt_succ _⟩
+  | .challenge _ tail, ⟨.inr ⟨⟨⟩, node⟩, h⟩ =>
+      (tail.challengePosition ⟨node, h⟩).succ
+
 /-- The unique path through a suffix containing only verifier challenges. -/
 def pathWithoutMessages : (schedule : StaticProtocol) →
     schedule.hasMessage = false → Path schedule.toProtocol

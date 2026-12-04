@@ -268,3 +268,20 @@ permutation calls. When every encoded length depends only on its position,
 `⌈δ / R⌉` plus the rate blocks of all moves. The proof is in `DuplexSponge/ZeroKnowledge/`; the
 generic lazy permutation trace it uses is
 `ArkLib/Security/PermutationProgramming/PermutationTrace.lean`.
+
+### Adaptive zero knowledge
+
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith`, in
+`DuplexSponge/ZeroKnowledge.lean`, is adapted from [CO25, Theorem 7.1]. It states
+`Interactive.NARG.zeroKnowledgeWith` for the compiled reduction with a uniform salt and the
+simulator `zkSimulator`, when the ambient world is stateless, the reduction is honest-verifier zero
+knowledge (`Interactive.Reduction.hvzkWith`), the codec has a per-position decoder bias
+(`Interactive.DuplexSponge.Codec.PositionBias`), the challenge sampler draws uniform decoder
+preimages, the schedule alternates with positive message lengths
+(`Interactive.DuplexSponge.NondegenerateRounds`), and every encoded length depends only on its
+position. The error is the first-hybrid term capped at one, with `H` the honest permutation
+budget, plus the honest-verifier error and the sum of the decoder biases. Only the chooser's
+permutation queries are counted; hash queries, ambient queries and private coins are not. The
+second hybrid, `Interactive.DuplexSponge.SecondHybrid.programmedHonestGame_tv_zkSimExp_le`, bounds
+the programmed honest game against the simulated game. The blueprint remark
+`rem:dsfs_interaction_zk_comparison` lists the differences from [CO25, Theorem 7.1].
