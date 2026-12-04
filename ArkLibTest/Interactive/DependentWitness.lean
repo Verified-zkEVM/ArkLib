@@ -27,22 +27,22 @@ open Interaction
 abbrev zero : Protocol := .pure ⟨⟩
 
 /-- Even numbers. A witness for `n` is its half, a number at most `n`. -/
-@[instance_reducible] def halfInput : PromiseRelation ℕ where
+@[instance_reducible] def halfInput : Relation ℕ where
   Witness n := Fin (n + 1)
   rel n i := 2 * i.val = n
 
 /-- Tagged even numbers. A witness for `(n, b)` is the half of `n`. -/
-@[instance_reducible] def taggedInput : PromiseRelation (ℕ × Bool) where
+@[instance_reducible] def taggedInput : Relation (ℕ × Bool) where
   Witness x := Fin (x.1 + 1)
   rel x i := 2 * i.val = x.1
 
 /-- The output relation: every output number is accepted, with the trivial witness. -/
-@[instance_reducible] def anyOutput : PromiseRelation ℕ where
+@[instance_reducible] def anyOutput : Relation ℕ where
   Witness _ := Unit
   rel _ _ := True
 
 /-- The tagged output relation, with the trivial witness. -/
-@[instance_reducible] def anyTaggedOutput : PromiseRelation (ℕ × Bool) where
+@[instance_reducible] def anyTaggedOutput : Relation (ℕ × Bool) where
   Witness _ := Unit
   rel _ _ := True
 
@@ -95,7 +95,7 @@ theorem halfReduction_completeness :
     halfReduction.completeness zeroOracle halfInput (anyOutput.const (Path zero))
       (fun _ o => some o) (fun _ _ _ => some ()) (fun _ i => i) 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun n i (h : 2 * i.val = n) => ?_⟩
+  intro n i (h : 2 * i.val = n)
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (halfReduction.runOutcome n i)] _
   rw [halfReduction_runOutcome n i h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]

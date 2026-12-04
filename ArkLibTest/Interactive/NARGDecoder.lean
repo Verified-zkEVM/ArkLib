@@ -13,9 +13,9 @@ open PFunctor FreeM OracleComp OracleSpec Oracle
 
 private abbrev protocol := Protocol.narg Unit
 
-private abbrev input : PromiseRelation Bool := .ofRel fun stmt (_ : Unit) => stmt = true
+private abbrev input : Relation Bool := .ofRel fun stmt (_ : Unit) => stmt = true
 
-private abbrev output (_ : Path protocol) : PromiseRelation Unit := .ofRel fun _ (_ : Unit) => True
+private abbrev output (_ : Path protocol) : Relation Unit := .ofRel fun _ (_ : Unit) => True
 
 private def decoder (stmt : Bool) :
     Extractor.OutputDecoder (roles := plainRoles) (ProverOut := fun _ => Unit) (WitOut := fun _ =>
@@ -62,12 +62,12 @@ example : ¬ NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True)
   let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
   let game := (world.prod (.fresh _)).experiment
     (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) failExtract (adversary true))
-  change 𝒟[game] {z | input.admissible z.1 ∧ (decoder z.1).judgement.valid z.2.1 ∧
+  change 𝒟[game] {z | (decoder z.1).judgement.valid z.2.1 ∧
     ∀ w ∈ z.2.2, ¬ input.rel z.1 w} ≤ 0 at bound
   have hgame : game = pure ⟨true, observed, none⟩ := rfl
   rw [hgame, evalDist_pure, MeasureTheory.Measure.dirac_apply_of_mem] at bound
   · exact one_ne_zero (le_antisymm bound zero_le)
-  · exact ⟨trivial, (valid_iff true).2 rfl, by simp⟩
+  · exact ⟨(valid_iff true).2 rfl, by simp⟩
 
 private def extract : Extractor.StraightLine emptySpec protocol input.Witness (fun _ => Unit) :=
   fun _ _ _ _ _ => pure ()
@@ -123,7 +123,7 @@ example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fu
   change (𝒟[oracle.experiment program]).map ExtractionInterface.observation =
       𝒟[oracle.experiment (verifier.adaptiveRun adv)] ∧
     (0 : ENNReal) ≤ 0 ∧
-    𝒟[oracle.experiment program] {z | input.admissible z.1 ∧ (decoder z.1).judgement.valid z.2.1 ∧
+    𝒟[oracle.experiment program] {z | (decoder z.1).judgement.valid z.2.1 ∧
       ∀ wit ∈ z.2.2, ¬ input.rel z.1 wit} ≤ 0
   refine ⟨?_, le_rfl, ?_⟩
   · rw [← evalDist_map _ ExtractionInterface.measurable_observation,
@@ -136,7 +136,7 @@ example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fu
     unfold program Verifier.adaptiveExtractionGame at hprogram
     obtain ⟨⟨⟨stmt, state⟩, log⟩, -, htagged⟩ := mem_support_bind_peel _ _ hprogram
     obtain ⟨result, hresult, rfl⟩ := mem_support_map_peel (Sigma.mk stmt) _ htagged
-    rintro ⟨_, ⟨t, ht, wit, hwit, _⟩, hfail⟩
+    rintro ⟨⟨t, ht, wit, hwit, _⟩, hfail⟩
     cases stmt
     · contradiction
     · have h := mem_support_extractionGame verifier (decoder true).reader

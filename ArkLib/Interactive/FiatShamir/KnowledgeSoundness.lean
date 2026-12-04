@@ -89,7 +89,7 @@ theorem FiatShamir.liftComp_logged_decide (V : Verifier ambient protocol StmtIn 
 
 variable {ProverOut WitOut : Transcript plainRoles (Protocol.narg (Path protocol)) → Type} {WitIn :
     StmtIn → Type}
-  {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+  {outputRelation : Relation.Family (Path protocol) StmtOut}
 
 local notation "outputAt" => fun path => outputRelation (Protocol.narg.pathEquiv path)
 local notation "Decoder" => StmtIn → Extractor.OutputDecoder (protocol := compiled)
@@ -161,24 +161,21 @@ theorem Verifier.experiment_fiatShamir_extraction (D : Decoder)
 local notation "NObs" => Outcome plainRoles compiled ProverOut (fun path => StmtOut
     (Protocol.narg.pathEquiv path))
 
-private def bad {O : Type} (inputRelation : PromiseRelation StmtIn) (valid : StmtIn → O → Prop)
+private def bad {O : Type} (inputRelation : Relation StmtIn) (valid : StmtIn → O → Prop)
     (z : (stmt : StmtIn) × O × Option (inputRelation.Witness stmt)) :=
-  inputRelation.admissible z.1 ∧ valid z.1 z.2.1 ∧ ∀ w ∈ z.2.2, ¬ inputRelation.rel z.1 w
+  valid z.1 z.2.1 ∧ ∀ w ∈ z.2.2, ¬ inputRelation.rel z.1 w
 
 omit [DecidableEq StmtIn] in
 private theorem measurable_bad {O : Type} [MeasurableSpace O] [DiscreteMeasurableSpace O]
-    (inputRelation : PromiseRelation StmtIn) [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
+    (inputRelation : Relation StmtIn) [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)] (valid : StmtIn → O → Prop) :
     MeasurableSet {z | bad inputRelation valid z} := by
   apply MeasurableSpace.measurableSet_iInf.mpr
   intro stmt
   change MeasurableSet {z : O × Option (inputRelation.Witness stmt) |
-      inputRelation.admissible stmt ∧ valid stmt z.1 ∧ ∀ w ∈ z.2, ¬ inputRelation.rel stmt w}
-  by_cases ha : inputRelation.admissible stmt
-  · simp only [ha, true_and]
-    exact (measurable_fst (MeasurableSet.of_discrete (s := {o | valid stmt o}))).inter
-      (measurable_snd (MeasurableSet.of_discrete (s := {o | ∀ w ∈ o, ¬ inputRelation.rel stmt w})))
-  · simp [ha]
+      valid stmt z.1 ∧ ∀ w ∈ z.2, ¬ inputRelation.rel stmt w}
+  exact (measurable_fst (MeasurableSet.of_discrete (s := {o | valid stmt o}))).inter
+    (measurable_snd (MeasurableSet.of_discrete (s := {o | ∀ w ∈ o, ¬ inputRelation.rel stmt w})))
 
 /-- Read the compiled prover's output claim at the SR prover's chosen statement. -/
 def FiatShamir.srClaim (D : Decoder) (o : RunOutcome) :=
@@ -198,7 +195,7 @@ private theorem valid_eq (D : Decoder) (o : RunOutcome) :
     constructor <;> rintro ⟨v, h, w, hw, hr⟩ <;>
       obtain rfl := Option.some.inj h <;> exact ⟨t, rfl, w, hw, hr⟩
 
-private theorem bad_mass (inputRelation : PromiseRelation StmtIn) (D : Decoder)
+private theorem bad_mass (inputRelation : Relation StmtIn) (D : Decoder)
     (E : Extractor.StraightLine World compiled inputRelation.Witness WitOut)
     (adv : AdaptiveProver World StmtIn compiled ProverOut) :
     letI : MeasurableSpace RunOutcome := ⊤
@@ -225,13 +222,13 @@ private theorem bad_mass (inputRelation : PromiseRelation StmtIn) (D : Decoder)
   obtain ⟨o, _, hz'⟩ := hz'
   rw [_root_.support_map] at hz'
   obtain ⟨w, _, rfl⟩ := hz'
-  exact and_congr_right fun _ => and_congr_left fun _ => valid_eq D o
+  exact and_congr_left fun _ => valid_eq D o
 
 variable (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred
     counts]
   (Q : ℕ)
 
-private theorem marginal (inputRelation : PromiseRelation StmtIn) (D : Decoder)
+private theorem marginal (inputRelation : Relation StmtIn) (D : Decoder)
     (E : Extractor.StraightLine World compiled inputRelation.Witness WitOut)
     (adv : NARG.BoundedProver World StmtIn (Path protocol) ProverOut counts Q) :
     letI : MeasurableSpace StmtIn := ⊤
@@ -266,7 +263,7 @@ private theorem marginal (inputRelation : PromiseRelation StmtIn) (D : Decoder)
 /-- At budget `Q` and error `ε`, adaptive Fiat–Shamir knowledge soundness for extractor `E` is
 equivalent to adaptive SR knowledge soundness for its translation. The two judgements use the same
 decoded witness on acceptance. -/
-theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : PromiseRelation StmtIn)
+theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : Relation StmtIn)
     (D : Decoder)
     (E : Extractor.StraightLine World compiled inputRelation.Witness WitOut) (ε : ℝ≥0∞) :
     NARG.Verifier.knowledgeSoundnessWith V.fiatShamir (world.prod (.cached _))
@@ -299,7 +296,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : PromiseRe
 
 /-- The compiled verifier has one extractor that meets the error bound at every budget exactly
 when the SR verifier has one extractor that meets the same bounds using the translated decoder. -/
-theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : PromiseRelation
+theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : Relation
     StmtIn)
     (D : Decoder) (error : ℕ → ℝ≥0∞) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _))
@@ -320,21 +317,21 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : P
 
 /-- Round-by-round knowledge soundness gives one Fiat–Shamir extractor with error
 `(Q + k) * e` at every budget `Q` when all keyed challenge queries count, each round has error
-at most `e`, and every path has at most `k` challenges. On admissible inputs with valid acceptance,
+at most `e`, and every path has at most `k` challenges. On valid acceptance,
 every valid compiled output witness must decode to a valid source output witness
 ([ChiesaYogev2024, v1.2, Theorem 31.3.1]). -/
-theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
-    {inputRelation : PromiseRelation StmtIn} (D : Decoder) {W : StmtIn → Transcript plainRoles
+theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
+    {inputRelation : Relation StmtIn} (D : Decoder) {W : StmtIn → Transcript plainRoles
       protocol → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → StmtOut tr.path → W stmt tr
       → Prop}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.admissible inputRelation.rel relOut
+    (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.rel relOut
       (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt (tr : Transcript plainRoles protocol), WitOut ⟨tr.path, ()⟩ → Option
       (W stmt tr))
-    (hrel : ∀ stmt tr t w, inputRelation.admissible stmt →
-      V.validAcceptance world.impl stmt tr (· = t) → (outputRelation tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
+      (outputRelation tr.path).rel t w →
       ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
         relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)

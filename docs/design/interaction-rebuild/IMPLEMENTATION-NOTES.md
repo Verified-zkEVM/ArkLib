@@ -38,7 +38,7 @@ the agreement law would not imply.
 
 Record D7 attaches the adversary model to a verifier. The code's `AdversaryModel` is parameterized
 by input and observation types, with an input-indexed adversary class; `OutputJudgement` decodes
-the verdict and witness, and a `PromiseRelation` takes the statement type directly. The
+the verdict and witness, and a `Relation` takes the statement type directly. The
 generalization lets the same predicates serve plain and oracle verifiers and other models. A client
 claiming correspondence with the legacy layer must choose the actual verdict and decode the actual
 prover witness. Plain completeness and soundness have classical convenience predicates; oracle
@@ -46,9 +46,10 @@ security and knowledge assemble the generic predicate explicitly.
 
 ## 5. Errors in `ℝ≥0∞` with measurable observations
 
-The legacy layer uses `ℝ≥0` errors. The code uses `ℝ≥0∞`, measurable observation spaces and
-outer-measure upper bounds for general models; the classical wrappers use discrete observations,
-so every event is measurable. The bounds are uninformative at error one or more, as usual.
+The legacy layer uses `ℝ≥0` errors. The code uses `ℝ≥0∞` and discrete measurable spaces on
+statements, outcomes and witnesses, for general models and the classical wrappers alike. Each
+security event is measurable in the product space, so its measure is its probability
+([core design §6](../02-oracle-reduction-core.md)). The bounds are uninformative at error one or more, as usual.
 
 ## 6. Knowledge requires marginal preservation and an access budget
 
@@ -100,15 +101,12 @@ sufficient condition, every accepted prefix result being one public statement; a
 accepting zero-round prefix that returns `false` with the bit-dependent constant-oracle suffix,
 and the composite accepts and returns the zero oracle.
 
-## 10. Root obligations of state functions are guarded by the input promise
+## 10. Root obligations of state functions apply to every statement
 
-Record D7 sketches `toFun_root : ∀ stmt, toFun stmt root ⟨⟩ → stmt ∈ langIn` with no promise.
-In the code both `StateFunction.emptyTranscript` and `KnowledgeStateFunction.emptyTranscript` assume
-`admissible stmt`, and `KnowledgeStateFunction` takes the promise as a parameter. The error
-obligations already quantify only over admissible inputs, and terminal knowledge soundness is also
-promise-restricted. Without the guard, a zero-round protocol with promise `b = true` and
-immediate extraction has no knowledge state function at all, because the terminal obligation on
-the excluded input `false` forces the root relation on it.
+`StateFunction.emptyTranscript` says that a true root state implies input language
+membership. `KnowledgeStateFunction.emptyTranscript` says that a true root state yields a
+related input witness through `extractRoot`. The round-by-round soundness bound applies to
+every false input, and the round-by-round knowledge bound applies to every input.
 
 ## 11. The public-coin sampler is presented beside the pure-end sampler
 
@@ -163,7 +161,7 @@ universes of execution, reductions, oracle verifiers, composition and stage chai
 `OracleBundle : Type 1`, with its query indices, responses and data in `Type`, and removed the
 adapters that changed a query or response universe. That also retired the full-log limit below.
 Step 5 removed the universe parameters of the vocabulary: `OracleInterface` has its message,
-queries and responses in `Type`, and `Relation`, `PromiseRelation`, the positions, the
+queries and responses in `Type`, and `Relation`, the positions, the
 signatures and the protocols have none. Protocol leaves are `Unit`. Steps 6 and 7 removed the remaining
 pins in tests and clients and added the CI check `lake exe universe-rule`. The rest of this entry
 describes the current code. [`universe-policy.md`](../interaction-layer/universe-policy.md)
@@ -275,8 +273,8 @@ targets `outputs p`; `OracleVerifier.Output T outputs p := T p × (outputs p).Da
 claim of a run. In an append the composite's output at a path of `s₁.append s₂` is the suffix's
 output at the split path (`splitFamily` for statements, `OracleVerifier.splitOutputs` for
 bundles), so composed decisions return the suffix's output without a cast. `Outcome` takes the indexed family, and the security
-definitions take output promise relations over the path context
-(`PromiseRelation.Family (Path s) T`), with acceptance
+definitions take output relations over the path context
+(`Relation.Family (Path s) T`), with acceptance
 predicates typed at the transcript's path (`validAcceptance impl stmt tr (event : T p → Prop)`).
 Constant families `fun _ => T` recover every earlier user; the legacy embedding and the sumcheck
 core use them, so their statements are unchanged. Record D6 is updated accordingly, and
@@ -522,7 +520,7 @@ plain verifier composition theorems.
 | `extractFrom`, `extractAlong`, `leafWitness` | Pure backward maps take the output witness directly. The root map returns `Win stmt`; no output or seam carrier is encoded. |
 | `child`, `extractFromMaps` | Restrict to a first move and factor extraction through its computational fields. |
 | `append` and its extraction/state laws | The prefix's output family `Wmid stmt tr₁` is the suffix's input family. The seam states that the suffix root extractor returns a valid prefix witness. |
-| `guard`, `condition`, `comap` and their local bounds | Restrict states to admissible inputs, conjoin a statement predicate, or pull back statements and map dependent input/output witnesses. |
+| `condition`, `comap` and their local bounds | Conjoin a statement predicate, or pull back statements and map dependent input/output witnesses. |
 | `BadChallengeFrom`, `BadChallengeAlong` | Follow the actual suffix extraction of the supplied output witness. `extraction_failure_implies_badChallengeAlong` identifies a receiver transition without choosing a different witness. |
 | `rbrKnowledgeSoundness` and both verifier wrappers | Pass the output family through to the certificate. Legacy wrappers specialize to their original output families. |
 | `rbrKnowledgeSoundness_append`, `_of_mid` | Compose local errors and dependent middle relations on every prefix transcript, including false middle claims. `_of_mid` accepts explicit input and output witness maps. |

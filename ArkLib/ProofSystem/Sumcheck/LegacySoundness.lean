@@ -51,8 +51,8 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out)
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
-        (legacyLang (Spec.relationRound R n deg D 0).language)
-        ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
+        (Spec.relationRound R n deg D 0).language
+        (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
@@ -74,10 +74,10 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
     (outputOracles := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
     (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
-    (legacyLang (Spec.relationRound R n deg D 0).language)
-    ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
+    (Spec.relationRound R n deg D 0).language
+    (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
     ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
-  have hproblem := OracleVerifier.legacyLang_cast (protocol_eq R deg n)
+  have hproblem := OracleVerifier.outputLanguage_cast (protocol_eq R deg n)
     (Spec.relationRound R n deg D (Fin.last n)).language
   rw [eqRec_eq_cast] at hproblem
   have hsource := hc.mpr (by simpa only [hproblem] using hs)
@@ -130,8 +130,8 @@ theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out)
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
-        (legacyLang (Spec.relationRound R n deg D 0).language)
-        ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
+        (Spec.relationRound R n deg D 0).language
+        (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
         ((n * ((deg : ℝ≥0) / Fintype.card R) : ℝ≥0) : ℝ≥0∞) := by
   have h := verifier_soundness_of_legacy R deg n D ambient world

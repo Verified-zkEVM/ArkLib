@@ -24,7 +24,7 @@ namespace Interactive.ZeroKnowledgeTests
 abbrev tree : Protocol := .liftBind (.message Bool) fun _ => .pure ⟨⟩
 
 /-- The relation accepts either Boolean witness for the sole input statement. -/
-abbrev input := Oracle.PromiseRelation.ofRel (fun (_ : Unit) (_ : Bool) => True)
+abbrev input := Oracle.Relation.ofRel (fun (_ : Unit) (_ : Bool) => True)
 
 /-- The one-message protocol has no challenge nodes. -/
 instance (c : ChallengeNode plainRoles tree) : SampleableType (challengeSpec plainRoles tree c) :=
@@ -143,7 +143,7 @@ example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzk world input (fun _ w
     (by simpa only [mul_two] using he.trans (add_le_add (bound false) (bound true)))
 
 /-- The statement `true` has one related witness and `false` has an empty witness type. -/
-def dependentInput : Oracle.PromiseRelation Bool where
+def dependentInput : Oracle.Relation Bool where
   Witness b := if b then Unit else Empty
   rel _ _ := True
 

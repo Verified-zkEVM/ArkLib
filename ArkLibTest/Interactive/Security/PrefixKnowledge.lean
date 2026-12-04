@@ -39,14 +39,14 @@ def predicate : {t : FreeM PlainPoly PUnit} →
   | _, .down _ (.down _ (.root _)), history => history.2.1.1 = history.1.1
 
 /-- Every backward map is the identity on unit witnesses. -/
-def certificate : KnowledgeStateFunction plainRoles twoBits Unit (fun _ _ => Unit) (fun _ => Unit)
-    (fun _ => True) (fun _ _ => False) (fun _ tr _ => tr.2.1 = tr.1) where
+def certificate : KnowledgeStateFunction plainRoles twoBits Unit
+    (fun _ _ => Unit) (fun _ => Unit) (fun _ _ => False) (fun _ tr _ => tr.2.1 = tr.1) where
   Witness _ {_} _ _ := Unit
   toFun _ {_} pathPrefix history _ := predicate pathPrefix history
   extractRoot _ := id
   extractStep _ {_ _} _ _ _ := id
   extractLeaf _ _ _ := id
-  emptyTranscript _ _ _ := False.elim
+  emptyTranscript _ _ := False.elim
   proverMove pathPrefix _ _ ho := by
     cases pathPrefix with
     | root => cases ho
@@ -63,11 +63,11 @@ def certificate : KnowledgeStateFunction plainRoles twoBits Unit (fun _ _ => Uni
         exact h
 
 /-- The full-prefix knowledge predicate certifies zero error at both receiver nodes. -/
-theorem zero_error : rbrKnowledgeSoundness plainRoles twoBits (fun (_ : Unit) => True)
-    (fun _ (_ : Unit) => False) (fun _ tr (_ : Unit) => tr.2.1 = tr.1)
+theorem zero_error : rbrKnowledgeSoundness plainRoles twoBits
+    (fun (_ _ : Unit) => False) (fun _ tr (_ : Unit) => tr.2.1 = tr.1)
     draw (fun _ _ _ => 0) := by
   refine ⟨certificate, ?_⟩
-  intro stmt _ a next pathPrefix ho history
+  intro stmt a next pathPrefix ho history
   cases pathPrefix with
   | root =>
     cases history

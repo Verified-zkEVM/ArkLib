@@ -560,9 +560,9 @@ section Completeness
 variable (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ) {d : ℕ} (D : Fin d ↪ R)
 
 /-- The Sumcheck relation at round `i` on computable inputs: the interpreted input lies in the
-legacy relation. The witness is unit and there is no promise. -/
+legacy relation. The witness is unit. -/
 def roundRelation (i : Fin (n + 1)) :
-    PromiseRelation (Spec.StatementRound R n i × ∀ _ : Unit, Input R deg n) where
+    Relation (Spec.StatementRound R n i × ∀ _ : Unit, Input R deg n) where
   Witness _ := Unit
   rel x _ := ((x.1, interpretInput R deg n x.2), ()) ∈ Spec.relationRound R n deg D i
 
@@ -642,7 +642,7 @@ theorem perfectCompleteness
         ((verifier R deg n D ambient).runWithCoins x.1 x.2
           (Prover.withCoins (ambient := ambient) (honestProver D x.1 x.2)))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
+  intro x _ hx
   dsimp only
   rw [OracleVerifier.runWithCoins_liftProver, tsub_zero]
   apply le_of_eq
@@ -832,7 +832,7 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
   · change Option.map _ obs.2.2 = _
     rw [hv]
     rfl
-  · simpa [intervalOutputRelation, PromiseRelation.language, Relation.language, interpretInput,
+  · simpa [intervalOutputRelation, Relation.language, interpretInput,
       toPolynomial, Sumcheck.Impl.Computable.toOracleStatement] using hrel
 
 /-- A list domain retains every repeated point. -/
@@ -990,8 +990,8 @@ theorem soundness [Fintype R] [IsDomain R] :
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out) (world.prod
         (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
-        (Legacy.legacyLang (language R deg n D 0))
-        ((Legacy.legacyLang (language R deg n D (Fin.last n))).const _)
+        (language R deg n D 0)
+        (fun _ => language R deg n D (Fin.last n))
         (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
@@ -999,12 +999,11 @@ theorem soundness [Fintype R] [IsDomain R] :
   let : MeasurableSpace (RunOutcome R deg n Out) := ⊤
   let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
   rw [OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff]
-  rintro ⟨stmt, data⟩ - hnot P
+  rintro ⟨stmt, data⟩ hnot P
   have hfalse : ¬ indexedRelation (⇑D) 0 (RoundStatement.ofSpec stmt)
       (toPolynomial (data ()).val (data ()).property) := by
     intro h
     apply hnot
-    apply (Legacy.legacyLang_language (language R deg n D 0) (stmt, data)).mpr
     change (stmt, interpretInput R deg n data) ∈ (Spec.relationRound R n deg D 0).language
     apply (Set.mem_language_iff _ _).mpr
     exact ⟨(), (indexedRelation_embedding D 0 stmt _).mp h⟩
@@ -1029,10 +1028,7 @@ theorem soundness [Fintype R] [IsDomain R] :
     change obs.2.2 = some t at ht
     rw [ht]
     rfl
-  · have hl : (t.1, interpretInput R deg n t.2) ∈
-        (Spec.relationRound R n deg D (Fin.last n)).language :=
-      (Legacy.legacyLang_language (language R deg n D (Fin.last n)) t).mp hlang
-    obtain ⟨w, hw⟩ := (Set.mem_language_iff _ _).mp hl
+  · obtain ⟨w, hw⟩ := (Set.mem_language_iff _ _).mp hlang
     cases w
     exact (indexedRelation_embedding D (Fin.last n) t.1 _).mpr hw
 

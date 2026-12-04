@@ -321,12 +321,12 @@ theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) 
 theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpec oracleRoles
     zero)) :
     (StageChain.Provers.stage evenVerifier evenProver).completeness oracle
-      (PromiseRelation.ofRel isEven) (fun _ => PromiseRelation.ofRel isEven) (fun _ o => some o.1)
+      (Relation.ofRel isEven) (fun _ => Relation.ofRel isEven) (fun _ o => some o.1)
       (fun obs _ _ => some obs.2.1.2) (fun _ w => w) 0 := by
   let : MeasurableSpace (Outcome oracleRoles zero
     (fun tr => (_ : OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles) tr.path) × Unit)
     (OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles))) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun stmt w (h : stmt.1 % 2 = 0) => ?_⟩
+  refine fun stmt w (h : stmt.1 % 2 = 0) => ?_
   change 1 - 0 ≤ 𝒟[oracle.experiment
     ((StageChain.Provers.stage evenVerifier evenProver).runOutcome stmt.1 stmt.2 w)] _
   rw [even_runOutcome stmt.1 stmt.2 h]
@@ -370,7 +370,7 @@ example (n : ℕ) {σ : Type} (init : ProbComp σ) (g : QueryImpl coin ProbComp)
     (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocol) ProbComp) :
     ((evensProvers n).reduction (evens n).compatibility).completeness
       ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod (.ofStateless challenges))
-      (PromiseRelation.ofRel isEven)
+      (Relation.ofRel isEven)
       (evensProvers n).output (evensProvers n).readStatement (evensProvers n).readWitness
       (fun _ w => w) 0 := by
   obtain ⟨hc, hrel, herr⟩ := evensProvers_spec (g.liftTarget (StateT σ ProbComp)) n

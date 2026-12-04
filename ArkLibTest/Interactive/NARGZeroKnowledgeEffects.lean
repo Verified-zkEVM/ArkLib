@@ -26,7 +26,7 @@ private def world : ProgrammableOracle cellSpec where
 private abbrev cellQuery (write : Option Bool) : OracleComp (unifSpec + cellSpec) Bool :=
   liftM ((unifSpec + cellSpec).query (.inr write))
 
-private abbrev input : PromiseRelation Unit := .ofRel (fun (_ : Unit) (_ : Bool) => True)
+private abbrev input : Relation Unit := .ofRel (fun (_ : Unit) (_ : Bool) => True)
 
 private abbrev counts (q : ℕ ⊕ Option Bool) : Prop := q.isRight
 

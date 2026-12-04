@@ -385,14 +385,14 @@ theorem simulateQ_indexedSumQueries_monad {k : ℕ} (domain : List R)
   rfl
 
 /-- The initial indexed Sumcheck claim, with the polynomial supplied as oracle data. -/
-def indexedInputRelation : PromiseRelation
+def indexedInputRelation : Relation
     (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i)) where
   Witness _ := Unit
   rel stmt _ := indexedRelation D 0 stmt.1 (stmt.2 ())
 
 /-- The output relation checks the final evaluation claim against the same polynomial. -/
 def indexedOutputRelation (_ : Path (protocol R deg n)) :
-    PromiseRelation (RoundStatement R n (Fin.last n) × (∀ i, PolynomialData R n deg i)) where
+    Relation (RoundStatement R n (Fin.last n) × (∀ i, PolynomialData R n deg i)) where
   Witness _ := Unit
   rel stmt _ := (stmt.2 ()).val.eval stmt.1.challenges = stmt.1.target
 
@@ -412,20 +412,24 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
   obtain ⟨state, hs⟩ := h
   classical
   by_contra hf
-  simp [indexedVerifier, OracleMap.fst, indexedOutputRelation, PromiseRelation.language,
-    Relation.language, hf] at hs
+  let : MeasurableSpace (Option (RoundStatement R n (Fin.last n))) := ⊤
+  simp only [StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure, evalDist_pure] at hs
+  rw [MeasureTheory.Measure.dirac_apply, Set.indicator_of_notMem] at hs
+  · exact (lt_irrefl 0) hs
+  · rintro ⟨t, ht, _, hrel⟩
+    exact hf ⟨t, ht, hrel⟩
 
 /-- The indexed verifier's soundness state follows the current remaining-sum claim. -/
 noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
     (impl : QueryImpl ambient (StateT σ ProbComp)) :
     StateFunction oracleRoles (protocol R deg n)
       (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
-      ((indexedInputRelation D).admissible) ((indexedInputRelation D).language)
+      ((indexedInputRelation D).language)
       (fun stmt tr => (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
         ((indexedOutputRelation (R := R) (deg := deg) (n := n) tr.path).language)) where
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     n (some (IndexedClaim.initial stmt.1)) sp history
-  emptyTranscript stmt _ h := by
+  emptyTranscript stmt h := by
     refine ⟨(), ?_⟩
     change indexedRelation D 0 stmt.1 (stmt.2 ())
     cases n with
@@ -439,12 +443,14 @@ noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
 
 /-- Native round-by-round soundness holds over every finite indexed domain. -/
 theorem indexedVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι σ : Type} (ambient : OracleSpec ι) (impl : QueryImpl ambient (StateT σ ProbComp)) :
+    {ι σ : Type} [Nonempty σ] (ambient : OracleSpec ι)
+      (impl : QueryImpl ambient (StateT σ ProbComp)) :
     (indexedVerifier R deg n D ambient).rbrSoundness impl
-      (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
+      (indexedInputRelation D).language
+        (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
       (indexedDraw (R := R) (deg := deg) n)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine ⟨indexedStateFunction D impl, fun stmt _ _ a rest sp h history => ?_⟩
+  refine ⟨indexedStateFunction D impl, fun stmt _ a rest sp h history => ?_⟩
   exact foldPrefix_indexed_flip_le D (stmt.2 ()) n _ sp h history
 
 omit [DecidableEq R] in
@@ -469,8 +475,10 @@ theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
     {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient) :
     (indexedVerifier R deg n D ambient).soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
-      (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
+      (indexedInputRelation D).language
+        (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
+  let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   simpa only [nsmul_eq_mul] using
     (OracleVerifier.soundness_of_rbrSoundness_uniform (world := world)
       (indexedVerifier_rbrSoundness D ambient world.impl) (fun _ => le_rfl)

@@ -43,14 +43,14 @@ open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ} (D : Fin d → R)
 
 /-- The indexed relation at any starting round, with the original polynomial as oracle data. -/
-def intervalInputRelation (i : Fin (n + 1)) : PromiseRelation
+def intervalInputRelation (i : Fin (n + 1)) : Relation
     (RoundStatement R n i × (∀ j, PolynomialData R n deg j)) where
   Witness _ := Unit
   rel stmt _ := indexedRelation D i stmt.1 (stmt.2 ())
 
 /-- The endpoint relation, with the same polynomial retained as output oracle data. -/
 def intervalOutputRelation (stop : Fin (n + 1)) (count : ℕ) (_ : Path (protocol R deg count)) :
-    PromiseRelation (RoundStatement R n stop × (∀ j, PolynomialData R n deg j)) where
+    Relation (RoundStatement R n stop × (∀ j, PolynomialData R n deg j)) where
   Witness _ := Unit
   rel stmt _ := indexedRelation D stop stmt.1 (stmt.2 ())
 
@@ -71,8 +71,12 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
   obtain ⟨state, hs⟩ := h
   classical
   by_contra hf
-  simp [intervalVerifier, intervalOutputRelation, PromiseRelation.language, Relation.language,
-    OracleMap.fst, hf] at hs
+  let : MeasurableSpace (Option (RoundStatement R n ⟨count + start, by omega⟩)) := ⊤
+  simp only [StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure, evalDist_pure] at hs
+  rw [MeasureTheory.Measure.dirac_apply, Set.indicator_of_notMem] at hs
+  · exact (lt_irrefl 0) hs
+  · rintro ⟨t, ht, _, hrel⟩
+    exact hf ⟨t, ht, hrel⟩
 
 /-- The suffix state follows the parent's interaction-layer indexed remaining-sum invariant. -/
 noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
@@ -80,7 +84,6 @@ noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
     StateFunction oracleRoles (protocol R deg count)
       (RoundStatement R (count + start) ⟨start, by omega⟩ ×
         (∀ i, PolynomialData R (count + start) deg i))
-      ((intervalInputRelation D ⟨start, by omega⟩).admissible)
       ((intervalInputRelation D ⟨start, by omega⟩).language)
       (fun stmt tr =>
         (intervalVerifier R deg (count + start) D ambient start count (by omega)).validAcceptance
@@ -89,7 +92,7 @@ noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     count (some (intervalInitial start count (by omega) stmt.1 :
       IndexedClaim R (count + start) count)) sp history
-  emptyTranscript stmt _ h := by
+  emptyTranscript stmt h := by
     refine ⟨(), ?_⟩
     change indexedRelation D _ stmt.1 (stmt.2 ())
     cases count with
@@ -106,16 +109,17 @@ noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
 /-- Every suffix has interaction-layer round-by-round soundness, with one polynomial error per
 challenge. -/
 theorem intervalVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι σ : Type} (ambient : OracleSpec ι) (impl : QueryImpl ambient (StateT σ ProbComp))
+    {ι σ : Type} [Nonempty σ] (ambient : OracleSpec ι)
+      (impl : QueryImpl ambient (StateT σ ProbComp))
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n D ambient start count finish.le).rbrSoundness impl
-      (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
+      (intervalInputRelation D ⟨start, by omega⟩).language
+      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count))
       (indexedDraw (R := R) (deg := deg) count)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   have hn : n = count + start := by omega
   subst hn
-  refine ⟨intervalStateFunction D start count impl, fun stmt _ _ a rest sp h history => ?_⟩
+  refine ⟨intervalStateFunction D start count impl, fun stmt _ a rest sp h history => ?_⟩
   exact foldPrefix_indexed_flip_le D (stmt.2 ()) count _ sp h history
 
 /-- The actual suffix run is sound with error `count * (deg / |R|)`, at every start. -/
@@ -124,9 +128,10 @@ theorem intervalVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n D ambient start count finish.le).soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
+      (intervalInputRelation D ⟨start, by omega⟩).language
+      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count))
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
+  let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   simpa only [nsmul_eq_mul] using
     (OracleVerifier.soundness_of_rbrSoundness_uniform (world := world)
       (intervalVerifier_rbrSoundness D ambient world.impl start count finish) (fun _ => le_rfl)
@@ -138,8 +143,8 @@ theorem intervalVerifier_soundness_list [IsDomain R] [Fintype R] [SampleableType
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n domain.get ambient start count finish.le).soundness (world.prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation domain.get ⟨start, by omega⟩)
-      (intervalOutputRelation domain.get ⟨count + start, by omega⟩ count)
+      (intervalInputRelation domain.get ⟨start, by omega⟩).language
+      (Relation.Family.language (intervalOutputRelation domain.get ⟨count + start, by omega⟩ count))
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   intervalVerifier_soundness domain.get ambient world start count finish
 
@@ -150,8 +155,9 @@ theorem intervalVerifier_soundness_injective [IsDomain R] [Fintype R] [Sampleabl
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n (⇑embedding) ambient start count finish.le).soundness (world.prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation (⇑embedding) ⟨start, by omega⟩)
-      (intervalOutputRelation (⇑embedding) ⟨count + start, by omega⟩ count)
+      (intervalInputRelation (⇑embedding) ⟨start, by omega⟩).language
+      (Relation.Family.language
+        (intervalOutputRelation (⇑embedding) ⟨count + start, by omega⟩ count))
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   intervalVerifier_soundness (⇑embedding) ambient world start count finish
 

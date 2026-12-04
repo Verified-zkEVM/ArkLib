@@ -101,7 +101,7 @@ private theorem legacySoundness : _root_.Verifier.StateRestoration.soundnessQuer
   simp [_root_.Verifier.StateRestoration.soundnessFailureEvent]
 
 example : (embedSaltedVerifier Unit verifier).srSoundness srEmptyWorld
-    (srCounts Unit Unit srExample) (legacyLang ∅) ((legacyLang {true}).const _) 1 0 :=
+    (srCounts Unit Unit srExample) ∅ (fun _ => {true}) 1 0 :=
   srSoundness_of_legacy legacyTable legacyUniform verifier ∅ {true} 1 0 legacySoundness
 
 private def extractor :
@@ -257,7 +257,7 @@ private theorem natLegacySoundness : _root_.Verifier.StateRestoration.soundnessQ
   simp [_root_.Verifier.StateRestoration.soundnessFailureEvent]
 
 example : (embedSaltedVerifier Unit natVerifier).srSoundness srEmptyWorld
-    (srCounts Unit Unit natResponseSpec) (legacyLang ∅) ((legacyLang {true}).const _) 1 0 :=
+    (srCounts Unit Unit natResponseSpec) ∅ (fun _ => {true}) 1 0 :=
   srSoundness_of_legacy natInitializer
     (samplesRandomFunction_map natTableEquiv) natVerifier ∅ {true} 1 0
     natLegacySoundness

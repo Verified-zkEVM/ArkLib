@@ -93,11 +93,11 @@ example : Legacy.protocol (legacySpec 5) = (Legacy.toRoundSpec 2 true (legacySpe
     (by intro i; fin_cases i <;> rfl)
     (by intro _; simp [legacySpec])
 
-private def input : PromiseRelation Unit where
+private def input : Relation Unit where
   Witness _ := Unit
   rel _ _ := False
 
-private def output (_ : Path rounds.protocol) : PromiseRelation (Fin 4) where
+private def output (_ : Path rounds.protocol) : Relation (Fin 4) where
   Witness _ := Unit
   rel t _ := t = 0
 
@@ -107,12 +107,12 @@ private def verifier : Verifier []ₒ rounds.protocol Unit (fun _ => Fin 4) wher
   decide _ _ view := pure view.1.2.2.2.1
 
 private def state (world : StatefulOracle unifSpec []ₒ) :
-    StateFunction plainRoles rounds.protocol Unit input.admissible input.language
+    StateFunction plainRoles rounds.protocol Unit input.language
       (fun stmt tr => verifier.validAcceptance world.impl stmt tr (output tr.path).language) where
   toFun {_} pathPrefix history _ := match pathPrefix, history with
     | .down _ (.down _ (.down _ (.down _ _))), hist => hist.2.2.2.1.1 = (0 : Fin 4)
     | _, _ => False
-  emptyTranscript _ _ h := h.elim
+  emptyTranscript _ h := h.elim
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
     | root => exact fun _ _ => id
@@ -140,11 +140,12 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
             rw [support_pure, Set.mem_singleton_iff] at ht
             exact h ((Option.some.inj (congrArg Prod.fst ht)).symm.trans hz)
 
-private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
-    verifier.rbrSoundness world.impl input output (challengeQueryImpl plainRoles rounds.protocol)
+private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.State] :
+    verifier.rbrSoundness world.impl input.language (Relation.Family.language output)
+      (challengeQueryImpl plainRoles rounds.protocol)
       (fun _ => 1 / 4) := by
   refine ⟨state world, ?_⟩
-  intro stmt _ _ a next pathPrefix h hist
+  intro stmt _ a next pathPrefix h hist
   cases pathPrefix with
   | root => contradiction
   | down _ pathPrefix =>
@@ -174,7 +175,9 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
 -- One adversarial query and two challenge nodes on the completion path give an SR error of at
 -- most three quarters.
 example (world : StatefulOracle unifSpec []ₒ) :
-    verifier.srSoundness world (fun _ => True) input output 1 (3 / 4) := by
+    verifier.srSoundness world (fun _ => True) input.language
+      (Relation.Family.language output) 1 (3 / 4) := by
+  let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   convert Verifier.srSoundness_of_rbrSoundness_rounds_uniform (rounds := rounds)
     (world := world) (counts := fun _ => True) (Q := 1) (rbr world)
     (fun _ => trivial) (fun _ => le_rfl) using 1

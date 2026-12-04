@@ -312,7 +312,7 @@ theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
       aux P (embedOracleProver P stmt.1 stmt.2 aux)
       (toPlainFrom_embedOracleProver P stmt.1 stmt.2 aux) hW
     rw [StatefulOracle.experiment_prod_ofStateless] at hp
-    exact le_of_eq_of_le hp ((h stmt (embedOracleProver P stmt.1 stmt.2 aux)).2.2 trivial)
+    exact le_of_eq_of_le hp (h stmt (embedOracleProver P stmt.1 stmt.2 aux)).2.2
   · intro h stmt adv
     have hm := Interactive.OracleVerifier.classicalStraightLine_marginal
       (ProverOut := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (WitOut := fun _ => WitOut)
@@ -320,7 +320,7 @@ theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
       (embedOracleVerifier V)
       (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
       Interactive.Extractor.OutputReader.ofPair (liftOracleExtractor E) stmt adv
-    refine ⟨hm, le_rfl, fun _ => ?_⟩
+    refine ⟨hm, le_rfl, ?_⟩
     have h' := h PUnit stmt ⟨⟩ (translate (toPlainFrom .focal 0 n (Nat.zero_add n) adv))
     dsimp only at h'
     rw [legacy_exec_run] at h'

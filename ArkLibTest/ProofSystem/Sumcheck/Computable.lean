@@ -115,8 +115,8 @@ example (Out : Transcript oracleRoles (Computable.protocol F 2 3) → Type) :
     ((Computable.verifier F 2 3 D₂ ambient).classicalModel (ProverOut := Out)
       ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))).soundness
-      (Legacy.legacyLang (Computable.language F 2 3 D₂ 0))
-      ((Legacy.legacyLang (Computable.language F 2 3 D₂ (Fin.last 3))).const _)
+      (Computable.language F 2 3 D₂ 0)
+      (fun _ => Computable.language F 2 3 D₂ (Fin.last 3))
       (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
       ((∑ _ : (Sumcheck.Spec.pSpec F 2 3).ChallengeIdx, (2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   Computable.soundness F 2 3 D₂ ambient ⟨_, init, impl⟩ Out

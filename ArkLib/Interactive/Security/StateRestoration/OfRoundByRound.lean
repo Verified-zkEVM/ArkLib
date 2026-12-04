@@ -37,8 +37,8 @@ open scoped ENNReal
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol
     → Type}
   {V : Verifier ambient protocol StmtIn StmtOut} {world : StatefulOracle unifSpec ambient}
-  {inputRelation : PromiseRelation StmtIn} {outputRelation : PromiseRelation.Family (Path protocol)
-    StmtOut}
+  {inputLanguage : Set StmtIn}
+  {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
   {Out WitOut : StmtIn → Path protocol → Type}
   {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {Q k : ℕ} {e : ℝ≥0∞}
   [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
@@ -63,7 +63,7 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient StmtIn protocol
     (htrace : ∀ (obs : RunOutcome) (table : PlainTable StmtIn protocol),
       (∀ entry ∈ obs.view.1.challengeEntries, table (obs.stmt, entry.1) = entry.2) →
       (∀ t, obs.verdict = some t → V.validAcceptance world.impl obs.stmt obs.view.1
-        (· = cast (congrArg StmtOut obs.view.2.symm) t)) →
+        {out | out = cast (congrArg StmtOut obs.view.2.symm) t}) →
       event obs → ∃ entry ∈ obs.view.1.challengeEntries, bad (obs.stmt, entry.1) table) :
     Pr{let obs ← (world.prod (.cached _)).experiment (srGame V adv)}[event obs] ≤ bound := by
   let p : OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) RunOutcome :=
@@ -87,9 +87,11 @@ omit [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)] in
 private theorem validAcceptance_of_verdict {stmt : StmtIn} {path : Path protocol} (view : PlainView
     protocol path)
-    {t : StmtOut path} {P : (path' : Path protocol) → StmtOut path' → Prop}
-    (h : V.validAcceptance world.impl stmt view.1 (· = cast (congrArg StmtOut view.2.symm) t))
-    (ht : P path t) : V.validAcceptance world.impl stmt view.1 (P view.1.path) := by
+    {t : StmtOut path} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    (h : V.validAcceptance world.impl stmt view.1
+      {out | out = cast (congrArg StmtOut view.2.symm) t})
+    (ht : t ∈ outputLanguage path) : V.validAcceptance world.impl stmt view.1 (outputLanguage
+      view.1.path) := by
   obtain ⟨tr, rfl⟩ := view
   obtain ⟨st, t', final, hv, rfl⟩ := (V.validAcceptance_iff_support ..).mp h
   exact (V.validAcceptance_iff_support ..).mpr ⟨st, _, final, hv, ht⟩
@@ -98,31 +100,30 @@ private theorem validAcceptance_of_verdict {stmt : StmtIn} {path : Path protocol
 the supremum of the node errors plus the supremum of their sums along completion paths.
 The budget `Q` counts every keyed query. The prover may choose its input after querying
 the cache. -/
-theorem Verifier.srSoundness_of_rbrSoundness
-    (h : V.rbrSoundness world.impl inputRelation outputRelation (challengeQueryImpl plainRoles
+theorem Verifier.srSoundness_of_rbrSoundness [Nonempty world.State]
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles
       protocol) ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
-    V.srSoundness world counts inputRelation outputRelation Q bound := by
+    V.srSoundness world counts inputLanguage outputLanguage Q bound := by
   obtain ⟨F, bounded⟩ := h
   intro Out adv
   let : MeasurableSpace StmtIn := ⊤
   let : MeasurableSpace (SROutcome ambient StmtIn protocol Out StmtOut) := ⊤
   let accepts (obs : SROutcome ambient StmtIn protocol Out StmtOut) :=
-    ∃ t, obs.verdict = some t ∧ (outputRelation obs.path).language t
+    ∃ t, obs.verdict = some t ∧ t ∈ outputLanguage obs.path
   let event (z : StmtIn × SROutcome ambient StmtIn protocol Out StmtOut) :=
-    inputRelation.admissible z.1 ∧ ¬ inputRelation.language z.1 ∧ accepts z.2
+    z.1 ∉ inputLanguage ∧ accepts z.2
   have hm : MeasurableSet {z | event z} :=
-    (measurable_fst (MeasurableSet.of_discrete (s := {x | inputRelation.admissible x}))).inter
-      ((measurable_fst (MeasurableSet.of_discrete (s := {x | ¬ inputRelation.language x}))).inter
-        (measurable_snd (MeasurableSet.of_discrete (s := {x | accepts x}))))
+    (measurable_fst (MeasurableSet.of_discrete (s := inputLanguageᶜ))).inter
+      (measurable_snd (MeasurableSet.of_discrete (s := {x | accepts x})))
   let game := (world.prod (.cached _)).experiment (srGame V adv.val)
   let tag (obs : SROutcome ambient StmtIn protocol Out StmtOut) := (obs.stmt, obs)
   have hb : Pr{let obs ← game}[event (tag obs)] ≤ bound := by
     apply srGame_prEvent_le_of_bad_entries (V := V) (world := world) adv.val hcounts adv.property
       _ F.badPlainKey (StateFunction.badPlainKey_resample_bound bounded)
-    rintro obs table hit hv ⟨ha, hf, t, ht, hlang⟩
-    exact F.exists_badPlainKey table hit ha hf
-      (validAcceptance_of_verdict (P := fun path' => (outputRelation path').language) obs.view
+    rintro obs table hit hv ⟨hf, t, ht, hlang⟩
+    exact F.exists_badPlainKey table hit hf
+      (validAcceptance_of_verdict (outputLanguage := outputLanguage) obs.view
         (hv t ht) hlang)
   have hprob := (prEvent_map game tag event).le.trans hb
   rw [prEvent_eq_evalDist (tag <$> game) event (measurableSet_setOfPred.mp hm)] at hprob
@@ -144,16 +145,17 @@ theorem srError_le_uniform (hε : ∀ c, ε c ≤ e)
 
 /-- With node error at most `e` and at most `k` challenges per path, the SR soundness error
 is at most `(Q + k) * e`. -/
-theorem Verifier.srSoundness_of_rbrSoundness_uniform
-    (h : V.rbrSoundness world.impl inputRelation outputRelation (challengeQueryImpl plainRoles
+theorem Verifier.srSoundness_of_rbrSoundness_uniform [Nonempty world.State]
+    (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles
       protocol) ε)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
-    V.srSoundness world counts inputRelation outputRelation Q ((Q + k : ℕ) * e) :=
+    V.srSoundness world counts inputLanguage outputLanguage Q ((Q + k : ℕ) * e) :=
   V.srSoundness_mono world counts (srSoundness_of_rbrSoundness h hcounts) le_rfl
     (srError_le_uniform hε hcount)
 
 variable {W : StmtIn → Transcript plainRoles protocol → Type}
+  {inputRelation : Relation StmtIn} {outputRelation : Relation.Family (Path protocol) StmtOut}
   {readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path}
   {relOut : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → StmtOut tr.path → W stmt tr →
     Prop}
@@ -162,16 +164,16 @@ variable {W : StmtIn → Transcript plainRoles protocol → Type}
     path).Witness t)}
 
 local notation "KState" => KnowledgeStateFunction plainRoles protocol StmtIn W
-    inputRelation.Witness inputRelation.admissible
+    inputRelation.Witness
   inputRelation.rel (fun stmt tr wit =>
-    V.validAcceptance world.impl stmt tr (fun t => relOut stmt tr t wit))
+    V.validAcceptance world.impl stmt tr (Set.ofPred fun t => relOut stmt tr t wit))
 
 /-- Decode the output witness at the completed transcript and extract the input witness
 backwards along that transcript. The extractor uses the completed view and the decoded witness
 without querying either oracle or reading either log. -/
-def KnowledgeStateFunction.srExtractor {WitIn : StmtIn → Type} {admissible : StmtIn → Prop}
+def KnowledgeStateFunction.srExtractor {WitIn : StmtIn → Type}
     {relIn : ∀ stmt, WitIn stmt → Prop} {validOutput : ∀ stmt tr, W stmt tr → Prop}
-    (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn validOutput)
+    (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn relIn validOutput)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr)) :
     SRExtractor ambient StmtIn protocol WitIn WitOut where
   extract stmt _ view out _ _ := OptionT.mk (pure ((decode stmt view.1
@@ -180,19 +182,17 @@ def KnowledgeStateFunction.srExtractor {WitIn : StmtIn → Type} {admissible : S
 private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, inputRelation.admissible stmt →
-      V.validAcceptance world.impl stmt tr (· = t) → (outputRelation tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
+      (outputRelation tr.path).rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (E : SRExtractor ambient StmtIn protocol inputRelation.Witness WitOut)
     (answer : (obs : RunOutcome) → WitOut obs.stmt obs.path → Option (inputRelation.Witness
       obs.stmt))
     (hrun : ∀ obs out, (E.extract obs.stmt obs.path obs.view out obs.adversaryLog
       obs.verifierLog).run = pure (answer obs out))
-    (agree : ∀ (obs : RunOutcome) out (w : W obs.stmt obs.view.1), inputRelation.admissible
-      obs.stmt →
-      let tr := obs.view.1
+    (agree : ∀ (obs : RunOutcome) out (w : W obs.stmt obs.view.1), let tr := obs.view.1
       decode obs.stmt tr (cast (congrArg (WitOut obs.stmt) obs.view.2.symm) out) = some w →
-      V.validAcceptance world.impl obs.stmt tr (fun t => relOut obs.stmt tr t w) →
+      V.validAcceptance world.impl obs.stmt tr {t | relOut obs.stmt tr t w} →
       answer obs out = some (F.extractAlong obs.stmt tr w))
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srKnowledgeSoundnessWith (Out := Out) world counts inputRelation outputRelation statement
@@ -205,18 +205,15 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
   refine ⟨V.srExtractionInterface_marginal world counts Q witness readWitness E adv, le_rfl, ?_⟩
   let J := SROutcome.outputJudgement outputRelation statement witness
   let event (z : Σ stmt, RunOutcome × Option (inputRelation.Witness stmt)) :=
-    inputRelation.admissible z.1 ∧ J.valid z.2.1 ∧ ∀ wit ∈ z.2.2, ¬ inputRelation.rel z.1 wit
+    J.valid z.2.1 ∧ ∀ wit ∈ z.2.2, ¬ inputRelation.rel z.1 wit
   have hm : MeasurableSet {z | event z} := by
     apply MeasurableSpace.measurableSet_iInf.mpr
     intro stmt
     change MeasurableSet {z : RunOutcome × Option (inputRelation.Witness stmt) |
-      inputRelation.admissible stmt ∧ J.valid z.1 ∧ ∀ wit ∈ z.2, ¬ inputRelation.rel stmt wit}
-    by_cases ha : inputRelation.admissible stmt
-    · simp only [ha, true_and]
-      exact (measurable_fst (MeasurableSet.of_discrete (s := {x | J.valid x}))).inter
-        (measurable_snd (MeasurableSet.of_discrete
-          (s := {x | ∀ wit ∈ x, ¬ inputRelation.rel stmt wit})))
-    · simp [ha]
+      J.valid z.1 ∧ ∀ wit ∈ z.2, ¬ inputRelation.rel stmt wit}
+    exact (measurable_fst (MeasurableSet.of_discrete (s := {x | J.valid x}))).inter
+      (measurable_snd (MeasurableSet.of_discrete
+        (s := {x | ∀ wit ∈ x, ¬ inputRelation.rel stmt wit})))
   let result (obs : RunOutcome) : Σ stmt, RunOutcome × Option (inputRelation.Witness stmt) :=
     ⟨obs.stmt, obs, obs.verdict.bind fun t =>
       (witness obs.stmt obs.path obs.view t obs.proverOut).bind fun w =>
@@ -238,7 +235,7 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
   apply srGame_prEvent_le_of_bad_entries adv.val hcounts adv.property _ F.badPlainKey
     (KnowledgeStateFunction.badPlainKey_resample_bound bounded)
   rintro ⟨stmt, path, ⟨tr, rfl⟩, out, verdict, queries, checked⟩ table hit accepts failure
-  obtain ⟨ha, ⟨t, ht, w, hw, related⟩, hf⟩ := failure
+  obtain ⟨⟨t, ht, w, hw, related⟩, hf⟩ := failure
   cases verdict with
   | none => cases ht
   | some verdict =>
@@ -247,29 +244,29 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     let obs : RunOutcome := ⟨stmt, tr.path, toPlainView protocol tr, out, some verdict, queries,
       checked⟩
     let payload := readWitness stmt tr.path verdict w
-    have hvalid : V.validAcceptance world.impl stmt tr (· = verdict) := accepts verdict rfl
-    obtain ⟨decoded, hd, hout⟩ := hrel stmt tr verdict w ha hvalid related
-    have hleaf : V.validAcceptance world.impl stmt tr (fun t => relOut stmt tr t decoded) := by
+    have hvalid : V.validAcceptance world.impl stmt tr {out | out = verdict} := accepts verdict rfl
+    obtain ⟨decoded, hd, hout⟩ := hrel stmt tr verdict w hvalid related
+    have hleaf : V.validAcceptance world.impl stmt tr {t | relOut stmt tr t decoded} := by
       obtain ⟨state, accepted, final, hv, heq⟩ := (V.validAcceptance_iff_support ..).mp hvalid
       exact (V.validAcceptance_iff_support ..).mpr ⟨state, accepted, final, hv,
-        (congrArg (fun t => relOut stmt tr t decoded) heq).mpr hout⟩
-    apply F.exists_badPlainKey table hit decoded ha hleaf
+        heq.symm ▸ hout⟩
+    apply F.exists_badPlainKey table hit decoded hleaf
     apply hf
     change ((some verdict).bind fun t =>
       (witness stmt tr.path (toPlainView protocol tr) t out).bind fun v =>
         answer obs (readWitness stmt tr.path t v)) = some _
     simp only [Option.bind_some, hw]
-    exact agree obs payload decoded ha hd hleaf
+    exact agree obs payload decoded hd hleaf
 
 /-- The completed-view extractor for a locally bounded knowledge state function certifies
 state-restoration knowledge soundness at every budget `Q`. The error bound is `Q` times the
 supremum of the node errors plus the supremum of their sums along completion paths. The decoder
-must preserve the output relation on supported valid acceptances of admissible inputs. -/
+must preserve the output relation on supported valid acceptances. -/
 theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, inputRelation.admissible stmt →
-      V.validAcceptance world.impl stmt tr (· = t) → (outputRelation tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
+      (outputRelation tr.path).rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     V.srKnowledgeSoundnessWith (Out := Out) world counts inputRelation outputRelation statement
@@ -280,24 +277,24 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
     (fun obs out => (decode obs.stmt obs.view.1
       (cast (congrArg (WitOut obs.stmt) obs.view.2.symm) out)).map
         (F.extractAlong obs.stmt obs.view.1)) (fun _ _ => rfl) ?_ hcounts
-  intro obs out w _
+  intro obs out w
   dsimp only
   intro hd _
   simp only [hd, Option.map_some]
 
-/-- If backward extraction on supported valid acceptances of admissible inputs agrees
+/-- If backward extraction on supported valid acceptances agrees
 with `f` on the statement and prover messages, the deterministic extractor using `f`
 certifies state-restoration knowledge soundness. At each budget `Q`, the error bound is
 `Q` times the supremum of the node errors plus the supremum of their sums along completion paths. -/
 theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
     (F : KState) (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, inputRelation.admissible stmt →
-      V.validAcceptance world.impl stmt tr (· = t) → (outputRelation tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
+      (outputRelation tr.path).rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (f : (stmt : StmtIn) → Path protocol → Option (inputRelation.Witness stmt))
-    (factors : ∀ stmt tr out w, inputRelation.admissible stmt → decode stmt tr out = some w →
-      V.validAcceptance world.impl stmt tr (fun t => relOut stmt tr t w) →
+    (factors : ∀ stmt tr out w, decode stmt tr out = some w →
+      V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w} →
       f stmt tr.path = some (F.extractAlong stmt tr w))
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     V.srKnowledgeSoundnessWith (Out := Out) world counts inputRelation outputRelation statement
@@ -307,21 +304,21 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
   refine srKnowledgeSoundnessWith_of_agreement F bounded decode hrel
     (.ofDeterministic fun stmt path _ => f stmt path)
     (fun obs _ => f obs.stmt obs.path) (fun _ _ => rfl) ?_ hcounts
-  rintro ⟨stmt, _, ⟨tr, rfl⟩, _, _, _, _⟩ out w ha
+  rintro ⟨stmt, _, ⟨tr, rfl⟩, _, _, _, _⟩ out w
   dsimp only
   intro hd hv
-  exact factors stmt tr out w ha hd hv
+  exact factors stmt tr out w hd hv
 
 /-- A round-by-round knowledge-sound verifier has a completed-view extractor for
 state-restoration knowledge soundness when the decoder preserves the output relation on
 supported valid acceptances. At budget `Q`, its error bound is `Q` times the supremum of
 the node errors plus the supremum of their sums along completion paths. -/
-theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.admissible inputRelation.rel relOut
+theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
+    (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.rel relOut
       (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, inputRelation.admissible stmt →
-      V.validAcceptance world.impl stmt tr (· = t) → (outputRelation tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
+      (outputRelation tr.path).rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srKnowledgeSoundness (Out := Out) world counts inputRelation outputRelation statement witness
@@ -333,12 +330,12 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
 
 /-- With at most `k` challenges on any path and error at most `e` per node, the SR knowledge
 error is at most `(Q + k) * e`. -/
-theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.admissible inputRelation.rel relOut
+theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform [Nonempty world.State]
+    (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.rel relOut
       (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, inputRelation.admissible stmt →
-      V.validAcceptance world.impl stmt tr (· = t) → (outputRelation tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
+      (outputRelation tr.path).rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :

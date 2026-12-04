@@ -51,7 +51,7 @@ variable {StmtIn StmtOut W : Type} {protocol : Protocol} {Out : StmtIn → Path 
 /-- Empty-world keyed soundness at `Q` is equivalent to bounding the soundness failure
 probability by `ε` for every prover output family and every prover within `Q`. -/
 theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
-    V.srSoundness srEmptyWorld counts (legacyLang langIn) ((legacyLang langOut).const _) Q ε ↔
+    V.srSoundness srEmptyWorld counts langIn (fun _ => langOut) Q ε ↔
       ∀ (Out : StmtIn → Path protocol → Type) (adv : SRProver []ₒ StmtIn protocol Out),
         IsQueryBoundP adv counts Q →
         Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
@@ -65,22 +65,20 @@ theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
       let p := (srEmptyWorld.prod (.cached _)).experiment
         ((fun (obs : SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut)) => (obs.stmt, obs))
           <$> srGame V adv)
-      𝒟[p] {z | (legacyLang langIn).admissible z.1 ∧ ¬ (legacyLang langIn).language z.1 ∧
-          ∃ t, z.2.verdict = some t ∧ (legacyLang langOut).language t} =
+      𝒟[p] {(stmt, obs) : StmtIn × SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut) |
+        stmt ∉ langIn ∧ ∃ t, obs.verdict = some t ∧ t ∈ langOut} =
         Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
           _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
             (obs.stmt, obs.verdict)] := by
     let event (z : StmtIn × SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut)) :=
-      (legacyLang langIn).admissible z.1 ∧ ¬ (legacyLang langIn).language z.1 ∧
-        ∃ t, z.2.verdict = some t ∧ (legacyLang langOut).language t
+      z.1 ∉ langIn ∧
+        ∃ t, z.2.verdict = some t ∧ t ∈ langOut
     have hm : MeasurableSet {z | event z} :=
       (measurable_fst (MeasurableSet.of_discrete
-        (s := {x | (legacyLang langIn).admissible x}))).inter
-        ((measurable_fst (MeasurableSet.of_discrete
-          (s := {x | ¬ (legacyLang langIn).language x}))).inter
+          (s := langInᶜ))).inter
             (measurable_snd (MeasurableSet.of_discrete
               (s := {x : SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut) |
-                ∃ t, x.verdict = some t ∧ (legacyLang langOut).language t}))))
+                ∃ t, x.verdict = some t ∧ t ∈ langOut})))
     dsimp only
     rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm),
       StatefulOracle.experiment_map, prEvent_map]
@@ -108,7 +106,7 @@ variable {StmtIn W : Type} {protocol : Protocol} {Out : StmtIn → Path protocol
   (Q : ℕ) (ε : ENNReal)
 
 local notation "RunOutcome" => SROutcome []ₒ StmtIn protocol Out (fun _ => Bool)
-local notation "AcceptRelation" => PromiseRelation.const (legacyRel IP.acceptRelation)
+local notation "AcceptRelation" => Relation.const (legacyRel IP.acceptRelation)
     (Path protocol)
 local notation "witness" => (fun _ _ _ _ _ => some ())
 local notation "readWitness" => (fun _ _ _ => id)
@@ -134,21 +132,20 @@ theorem srKnowledgeSoundnessWith_iff_program
         SROutcome.outputJudgement AcceptRelation SROutcome.verdict witness
       let p := (srEmptyWorld.prod (.cached _)).experiment
         (srExtractionGame V (outputRelation := AcceptRelation) witness readWitness E adv)
-      𝒟[p] {z | (legacyRel relation).admissible z.1 ∧ J.valid z.2.1 ∧
+      𝒟[p] {z | J.valid z.2.1 ∧
           ∀ wit ∈ z.2.2, ¬ (legacyRel relation).rel z.1 wit} =
         Pr{let z ← p}[
           relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())] := by
     let J : OutputJudgement RunOutcome AcceptRelation :=
         SROutcome.outputJudgement AcceptRelation SROutcome.verdict witness
     let event (z : Σ _ : StmtIn, RunOutcome × Option W) :=
-      (legacyRel relation).admissible z.1 ∧ J.valid z.2.1 ∧
+      J.valid z.2.1 ∧
         ∀ wit ∈ z.2.2, ¬ (legacyRel relation).rel z.1 wit
     have hm : MeasurableSet {z | event z} := by
       apply MeasurableSpace.measurableSet_iInf.mpr
       intro stmt
       change MeasurableSet {z : RunOutcome × Option W |
-        True ∧ J.valid z.1 ∧ ∀ wit ∈ z.2, (stmt, wit) ∉ relation}
-      simp only [true_and]
+        J.valid z.1 ∧ ∀ wit ∈ z.2, (stmt, wit) ∉ relation}
       exact (measurable_fst (MeasurableSet.of_discrete (s := {x | J.valid x}))).inter
         (measurable_snd (MeasurableSet.of_discrete
           (s := {x | ∀ wit ∈ x, (stmt, wit) ∉ relation})))
@@ -189,7 +186,7 @@ variable [Finite (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "legacyCounts" => _root_.Verifier.StateRestoration.isSrChallengeMove
   (StmtIn := StmtIn) (Salt := Salt) (pSpec := pSpec) (oSpec := []ₒ)
-local notation "AcceptRelation" => PromiseRelation.const (legacyRel IP.acceptRelation) (Path Tree)
+local notation "AcceptRelation" => Relation.const (legacyRel IP.acceptRelation) (Path Tree)
 
 /-- Single-salt legacy SR soundness with uniform table sampling gives keyed SR soundness.
 Each keyed query costs one legacy move, and both games have the same error. -/
@@ -201,7 +198,7 @@ theorem srSoundness_of_legacy
     (h : _root_.Verifier.StateRestoration.soundnessQueryBounded
       init IP.emptyImpl langIn langOut V legacyCounts Q ε) :
     (embedSaltedVerifier Salt V).srSoundness srEmptyWorld (srCounts StmtIn Salt pSpec)
-      (legacyLang langIn) ((legacyLang langOut).const _) Q ε := by
+      langIn (fun _ => langOut) Q ε := by
   apply (srSoundness_iff_program _ _ _ _ langIn langOut).mpr
   intro Out adv hAdv
   rw [srSoundnessFailure_eq_legacy init hInit]
@@ -216,7 +213,7 @@ theorem srSoundness_of_legacy_unbounded
     (h : _root_.Verifier.StateRestoration.soundness
       init IP.emptyImpl langIn langOut V ε) (Q : ℕ) :
     (embedSaltedVerifier Salt V).srSoundness srEmptyWorld (srCounts StmtIn Salt pSpec)
-      (legacyLang langIn) ((legacyLang langOut).const _) Q ε :=
+      langIn (fun _ => langOut) Q ε :=
   srSoundness_of_legacy init hInit V langIn langOut Q ε (fun P _ => h P)
 
 /-- Under uniform challenge sampling, a fixed legacy IP extractor with error at most `ε` for

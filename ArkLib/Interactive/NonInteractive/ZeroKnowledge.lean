@@ -33,7 +33,7 @@ variable {ι StmtIn ProofType Output : Type} {ambient : OracleSpec ι}
 
 /-- The first stage chooses a related statement and witness and retains auxiliary data. The second
 stage uses the auxiliary data and the received proof to produce the distinguishing output. -/
-structure ZKDistinguisher (ambient : OracleSpec ι) (inputRelation : PromiseRelation StmtIn)
+structure ZKDistinguisher (ambient : OracleSpec ι) (inputRelation : Relation StmtIn)
     (ProofType Output : Type) where
   /-- The auxiliary data passed from the chooser to the second stage. -/
   State : Type
@@ -43,7 +43,7 @@ structure ZKDistinguisher (ambient : OracleSpec ι) (inputRelation : PromiseRela
   /-- Observe the supplied proof and use the world and private coins to produce an output. -/
   distinguish : State → ProofType → OracleComp (unifSpec + ambient) Output
 
-variable {inputRelation : PromiseRelation StmtIn}
+variable {inputRelation : Relation StmtIn}
 
 /-- The chooser fits the budget for queries selected by `counts`. For each possible proof,
 the chooser and second stage together also fit that budget. -/
@@ -104,7 +104,7 @@ def zkSimExp (world : ProgrammableOracle ambient) (simulator : ZKSimulator world
       return some (← simulateQ base.withImports.impl (adv.distinguish aux proof))
 
 variable (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut ProverOut)
-  (world : ProgrammableOracle ambient) (inputRelation : PromiseRelation StmtIn)
+  (world : ProgrammableOracle ambient) (inputRelation : Relation StmtIn)
   (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt)
   (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (queryBound : ℕ)
 

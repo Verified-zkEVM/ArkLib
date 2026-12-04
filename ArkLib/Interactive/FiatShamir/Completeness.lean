@@ -38,7 +38,7 @@ def readStatement (read : ∀ tr, ProverOut tr → Option (StmtOut tr.path)) {pa
 
 /-- Decode an optional witness for the accepted statement by reading the retained transcript,
 payload and verdict as an interactive outcome. -/
-def readWitness {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+def readWitness {outputRelation : Relation.Family (Path protocol) StmtOut}
     (read : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
       obs.2.2 = some t → Option ((outputRelation (Transcript.path obs.1)).Witness t))
     {path : Path protocol} (out : (view : PlainView protocol path) × ProverOut view.1)
@@ -61,7 +61,7 @@ theorem Reduction.fiatShamir_completeness
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut) (world : StatefulOracle
       unifSpec ambient)
-    {inputRelation : PromiseRelation StmtIn} {outputRelation : PromiseRelation.Family
+    {inputRelation : Relation StmtIn} {outputRelation : Relation.Family
       (Path protocol) StmtOut}
     {readStatement : ∀ tr, ProverOut tr → Option (StmtOut tr.path)}
     {readWitness : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
@@ -73,9 +73,8 @@ theorem Reduction.fiatShamir_completeness
       inputRelation (fun path => outputRelation (Protocol.narg.pathEquiv path))
       (fun _ out => FiatShamir.readStatement readStatement out)
       (fun obs => FiatShamir.readWitness readWitness obs.2.1 obs.2.2) witness ε := by
-  refine ⟨MeasurableSpace.measurableSet_top, ?_⟩
   intro stmt wit hrel
-  have hbound := h.2 stmt wit hrel
+  have hbound := h stmt wit hrel
   dsimp only at hbound ⊢
   let _ : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   let _ : MeasurableSpace (Outcome plainRoles (Protocol.narg (Path protocol))

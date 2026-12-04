@@ -73,7 +73,7 @@ def honestVerifierView (stmt : StmtIn) (wit : WitIn stmt) : ProbComp (HonestVeri
 the honest verifier's view and `simulator stmt` is at most `error stmt`. Each honest experiment
 starts with a freshly initialized world. The distance condition of [CO25, §7.1, Definition 7.3]
 and [ChiesaYogev2024, Definitions 13.1.6–13.1.7] applies here to an unrestricted simulator. -/
-def hvzkWith (inputRelation : PromiseRelation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt
+def hvzkWith (inputRelation : Relation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt
     → WitIn stmt)
     (simulator : HonestVerifierSimulator StmtIn protocol) (error : StmtIn → ℝ≥0∞) : Prop :=
   ∀ stmt w, inputRelation.rel stmt w →
@@ -83,12 +83,12 @@ def hvzkWith (inputRelation : PromiseRelation StmtIn) (witness : ∀ stmt, input
 /-- Statistical honest-verifier zero knowledge means one unrestricted simulator achieves
 the stated error on every related statement and witness. The simulator receives only the
 statement. -/
-def hvzk (inputRelation : PromiseRelation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt →
+def hvzk (inputRelation : Relation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt →
     WitIn stmt)
     (error : StmtIn → ℝ≥0∞) : Prop :=
   ∃ simulator, R.hvzkWith world inputRelation witness simulator error
 
-variable {R world} {inputRelation : PromiseRelation StmtIn} {witness : ∀ stmt,
+variable {R world} {inputRelation : Relation StmtIn} {witness : ∀ stmt,
     inputRelation.Witness stmt → WitIn stmt}
 
 /-- A simulator that achieves one error bound also achieves any larger pointwise bound. -/
@@ -126,10 +126,10 @@ theorem hvzk_of_uniqueWitness (fallback : HonestVerifierSimulator StmtIn protoco
 
 /-- The supremum of `error stmt` over statements in `inputRelation.language` with size at most `n`,
 equal to zero when there are no such statements. The supremum is noncomputable. -/
-noncomputable def honestVerifierErrorEnvelope (inputRelation : PromiseRelation StmtIn)
+noncomputable def honestVerifierErrorEnvelope (inputRelation : Relation StmtIn)
     (size : StmtIn → ℕ)
     (error : StmtIn → ℝ≥0∞) (n : ℕ) : ℝ≥0∞ :=
-  ⨆ (stmt : StmtIn) (_ : inputRelation.language stmt) (_ : size stmt ≤ n), error stmt
+  ⨆ (stmt ∈ inputRelation.language) (_ : size stmt ≤ n), error stmt
 
 /-- A size envelope bounds the simulator's error on each related input within the size limit. -/
 theorem hvzkWith_le_envelope {simulator : HonestVerifierSimulator StmtIn protocol} {ε : StmtIn →

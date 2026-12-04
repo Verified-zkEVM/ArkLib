@@ -267,7 +267,7 @@ def valid (_ : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
 the challenge `c` a witness is known when `c` is `true` and it is at most the message. Extraction
 adds the message at the message step and copies the witness otherwise. -/
 def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
-    (fun _ _ => Nat) (fun _ => Nat) (fun _ => True) Rin valid where
+    (fun _ _ => Nat) (fun _ => Nat) Rin valid where
   Witness _ {_} _ _ := Nat
   toFun z {_} pathPrefix history w := match pathPrefix, history with
     | .root _, _ => w ≤ z.1
@@ -283,7 +283,7 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
       | root => exact w
       | down _ tail => cases tail
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ _ h := h
+  emptyTranscript _ _ h := h
   proverMove pathPrefix _ _ h x w hw := by
     cases pathPrefix with
     | root => exact hw.elim
@@ -345,7 +345,7 @@ theorem uniform_true : 𝒟[($ᵗ Bool : ProbComp Bool)] {true} = 1 / 2 := by
 knowledge sound. -/
 theorem bounded :
     knowledge.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds (1 / 2)) := by
-  intro z _ a next pathPrefix h history
+  intro z a next pathPrefix h history
   cases pathPrefix with
   | root => cases h
   | down _ tail =>
@@ -365,7 +365,7 @@ theorem bounded :
       exact half.le
     | down _ tail => cases tail
 
-example : rbrKnowledgeSoundnessOfNodes oracleRoles (protocol rounds) (fun _ => True)
+example : rbrKnowledgeSoundnessOfNodes oracleRoles (protocol rounds)
     Rin valid (uniformDraw rounds) (uniformEps rounds (1 / 2)) :=
   ⟨knowledge, bounded⟩
 
@@ -408,7 +408,7 @@ theorem fullTranscript_of_accepted (z : Stmt) (tr : Transcript oracleRoles (prot
 theorem actual_game_bound :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (verificationGame verifier adversary).liftCompRight)}[
-      True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
+      (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout knowledge (fun _ _ w => w)
     fullTranscript_of_accepted (1 / 2) bounded adversary 0 trivial
@@ -446,7 +446,7 @@ theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : Transcript oracleRoles
 theorem actual_oracle_game_bound :
     Pr{let result ← ((StatefulOracle.cached _).experiment
         (closedVerificationGame verifier adversary).liftCompRight)}[
-      True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
+      (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_oracle_knowledge_soundness verifier oracleRout knowledge
@@ -459,7 +459,7 @@ theorem actual_coin_oracle_game_bound :
     Pr{let result ← ((OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool) >>= fun coin =>
       OptionT.lift ((StatefulOracle.cached _).experiment
         (closedVerificationGame verifier (coinAdversary coin)).liftCompRight))}[
-      True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
+      (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_oracle_knowledge_soundness_privateCoins verifier oracleRout
@@ -473,7 +473,7 @@ example :
     Pr{let result ← ((OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool) >>= fun coin =>
       OptionT.lift ((StatefulOracle.cached _).experiment
           (verificationGame verifier (coinAdversary coin)).liftCompRight))}[
-      True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
+      (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness_privateCoins verifier Rout knowledge
     (fun _ _ w => w) fullTranscript_of_accepted (1 / 2) bounded (OptionT.lift ($ᵗ Bool) :
@@ -498,7 +498,7 @@ def validFin (_ : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (_ : Fin
 /-- The state function `knowledge` with the indexed output witness; the leaf map forgets the
 bound. -/
 def knowledgeFin : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
-    (fun _ => FinOut) (fun _ => Nat) (fun _ => True) Rin validFin where
+    (fun _ => FinOut) (fun _ => Nat) Rin validFin where
   Witness := knowledge.Witness
   toFun := knowledge.toFun
   extractRoot := knowledge.extractRoot
@@ -545,7 +545,7 @@ theorem fullTranscript_of_accepted_fin (z : Stmt) (tr : Transcript oracleRoles (
 example :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (verificationGame verifier adversary).liftCompRight)}[
-      True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
+      (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ Rin result.1 (knowledgeFin.extractAlong result.1 result.2.1
         (clampOut result.1 result.2.1 result.2.2.2))] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout knowledgeFin clampOut
@@ -566,14 +566,14 @@ def indexedValid (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
 
 /-- Backward extraction retains the statement-indexed component through every cursor. -/
 def indexedKnowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
-    (fun z _ => IndexedWitness z) IndexedWitness (fun _ => True) indexedRin indexedValid where
+    (fun z _ => IndexedWitness z) IndexedWitness indexedRin indexedValid where
   Witness z {_} _ _ := IndexedWitness z
   toFun z {_} pathPrefix history w := knowledge.toFun z pathPrefix history w.1
   extractRoot _ w := w
   extractStep z {_ _} pathPrefix history x w := (knowledge.extractStep z pathPrefix history x w.1,
     w.2)
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ _ h := h
+  emptyTranscript _ _ h := h
   proverMove pathPrefix history z h x w hw := knowledge.proverMove pathPrefix history z h x w.1 hw
   fullTranscript pathPrefix history z w hv := knowledge.fullTranscript pathPrefix history z w.1 hv
 
@@ -594,8 +594,8 @@ theorem indexedBadChallenge_eq (z : Stmt) {a : OraclePos}
 /-- Statement-indexed extraction has the same uniform local error. -/
 theorem indexedBounded :
     indexedKnowledge.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds (1 / 2)) := by
-  intro z hz a next pathPrefix h history
-  simpa only [indexedBadChallenge_eq] using bounded z hz a next pathPrefix h history
+  intro z a next pathPrefix h history
+  simpa only [indexedBadChallenge_eq] using bounded z a next pathPrefix h history
 
 /-- Reading the adversary's number retains a well-typed statement index. -/
 def indexedReadOut (z : Stmt) (_ : Transcript oracleRoles (protocol rounds))
@@ -612,7 +612,7 @@ theorem fullTranscript_of_accepted_indexed (z : Stmt) (tr : Transcript oracleRol
 theorem indexed_game_bound :
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (verificationGame verifier adversary).liftCompRight)}[
-      True ∧ (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
+      (∃ t, result.2.2.1 = some t ∧ Rout result.1 result.2.1 t result.2.2.2) ∧
       ¬ indexedRin result.1 (indexedKnowledge.extractAlong result.1 result.2.1
         (indexedReadOut result.1 result.2.1 result.2.2.2))] ≤ 1 / 2 := by
   have general := stateRestoration_knowledge_soundness verifier Rout indexedKnowledge
@@ -878,7 +878,7 @@ theorem selectedGame_bound (b : Bool)
     (adv : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit rounds × Nat))
     (Q : Nat) (hQ : IsTotalQueryBound adv Q) :
     Pr{let r ← ((StatefulOracle.cached _).experiment (selectedClosedGame b adv).liftCompRight)}[
-      True ∧ (∃ claim, r.2.2.1 = some claim ∧
+      (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤
       (Q + rounds.length) * (1 / 2) := by
@@ -934,13 +934,13 @@ def selectedPlainGame (b : Bool)
 theorem selected_actual_game_bound (b : Bool) :
     Pr{let r ← ((StatefulOracle.cached _).experiment
       (selectedPlainGame b adversary).liftCompRight)}[
-      True ∧ (∃ out, r.2.2.1 = some out ∧ (show Bool from r.2.1.2.2.1) = true ∧
+      (∃ out, r.2.2.1 = some out ∧ (show Bool from r.2.1.2.2.1) = true ∧
         r.2.2.2 ≤ selectedValue r.2.1.1 out) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 1 / 2 := by
   let experiment : ProbComp (Stmt × Transcript oracleRoles (protocol rounds) × Nat) :=
     ((StatefulOracle.cached _).experiment (restoredExecution rounds adversary).liftCompRight)
   let bad : Stmt × Transcript oracleRoles (protocol rounds) × Nat → Prop := fun r =>
-    True ∧ valid r.1 r.2.1 r.2.2 ∧
+    valid r.1 r.2.1 r.2.2 ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1 r.2.2)
   have h : Pr{let r ← experiment}[bad r] ≤ ((0 : Nat) + rounds.length) * (1 / 2 : ENNReal) :=
     restoredExecution_knowledge_soundness knowledge (1 / 2) bounded
@@ -950,10 +950,10 @@ theorem selected_actual_game_bound (b : Bool) :
   have h0 : Pr{let r ← experiment}[bad r] ≤ 1 / 2 := h.trans_eq coefficient
   erw [selectedPlainGame, liftCompRight, liftComp_map, StatefulOracle.experiment_map, prEvent_map]
   refine le_trans (prEvent_mono experiment _ bad ?_) h0
-  rintro ⟨z, tr, w⟩ ⟨ha, ⟨out, accepted, hc, related⟩, failure⟩
+  rintro ⟨z, tr, w⟩ ⟨⟨out, accepted, hc, related⟩, failure⟩
   have accepted' : verdict (plainSuffixVerifier b) z tr = some out :=
     (plainVerdict_prepend b z tr).symm.trans accepted
-  exact ⟨ha, fullTranscript_of_selectedAccepted b z tr out w accepted' ⟨hc, related⟩, failure⟩
+  exact ⟨fullTranscript_of_selectedAccepted b z tr out w accepted' ⟨hc, related⟩, failure⟩
 
 /-- The plain frozen output-state equivalence holds at every authored branch and transcript. -/
 theorem fullTranscript_selectedAccepted_iff (b : Bool) (z : Stmt)
@@ -1002,7 +1002,7 @@ theorem selected_fresh (_z : Nat) (b : Bool) (m : Fin 8) :
 theorem selected_actual_oracle_game_bound (b : Bool) :
     Pr{let r ← ((StatefulOracle.cached _).experiment
       (selectedClosedGame b adversary).liftCompRight)}[
-      True ∧ (∃ claim, r.2.2.1 = some claim ∧
+      (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 1 / 2 := by
   simpa [rounds] using selectedGame_bound b adversary 0 trivial
@@ -1012,7 +1012,7 @@ theorem selected_actual_coin_game_bound (b : Bool) :
     Pr{let r ← ((OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool) >>= fun coin =>
       OptionT.lift ((StatefulOracle.cached _).experiment
           (selectedClosedGame b (coinAdversary coin)).liftCompRight))}[
-      True ∧ (∃ claim, r.2.2.1 = some claim ∧
+      (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
       ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 1 / 2 := by
   apply prEvent_bind_le_of_forall_le
@@ -1072,13 +1072,13 @@ universe uA
 
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
   {StmtIn : Type} {WitIn : StmtIn → Type} {a : P.A} {next : P.B a → FreeM P Unit}
-  {W : StmtIn → Transcript roles (.liftBind a next) → Type} {admissible : StmtIn → Prop}
+  {W : StmtIn → Transcript roles (.liftBind a next) → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {valid : (stmt : StmtIn) → (tr : Transcript roles (.liftBind a next)) → W stmt tr → Prop}
 
 /-- The shared first-move lemma applies to any move functor through an ordinary import. -/
 example (F : KnowledgeStateFunction roles (.liftBind a next)
-    StmtIn W WitIn admissible relIn valid) (stmt : StmtIn) (x : Move roles a)
+    StmtIn W WitIn relIn valid) (stmt : StmtIn) (x : Move roles a)
     (tr : Transcript roles (next (roles.toFunB a x))) (w : W stmt ⟨x, tr⟩) :
     F.BadChallengeAlong stmt ⟨x, tr⟩ w ↔
       (let after := (F.child x).extractFrom stmt (.root _) ⟨⟩ tr

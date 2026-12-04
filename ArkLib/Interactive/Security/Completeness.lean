@@ -29,9 +29,9 @@ For a proof with `ε = 0` this is the book's definition. The legacy layer also d
 
 ## From the paper to the Lean definition
 
-* **Relations.** `R_in` is `inputRelation : PromiseRelation StmtIn`, and `inputRelation.rel x w`
+* **Relations.** `R_in` is `inputRelation : Relation StmtIn`, and `inputRelation.rel x w`
   says `(x, w) ∈ R_in`. `R_out` is
-  `outputRelation : PromiseRelation.Family (Path protocol) StmtOut`, one promise relation for each
+  `outputRelation : Relation.Family (Path protocol) StmtOut`, one relation for each
   shape path `path` of the run, because the output statement type `StmtOut path` may depend on
   `path`.
 * **One run.** `Reduction.runOutcome` gives the honest prover private coins and returns an
@@ -71,28 +71,28 @@ outcome.
 
 The judgement `J` reads the verifier's verdict, the prover's output statement and the prover's
 output witness. The event `J.honest` requires acceptance, agreement between the two output
-statements, and membership in the output relation. The first conjunct requires measurability
-of this event. -/
-def completeness {StmtIn Outcome Context : Type} {StmtOut : Context → Type} [MeasurableSpace
-    Outcome]
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family Context
+statements, and membership in the output relation. The outcome space is discrete, so this event
+has a probability for every judgement. A model whose measurable space reveals only part of the
+outcome maps its distribution to that part first, which is then the discrete outcome space. -/
+def completeness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
+    [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family Context
       StmtOut)
     (J : OutputJudgement Outcome outputRelation)
     (honestOutcome : ∀ stmt, inputRelation.Witness stmt → Measure Outcome)
     (ε : ℝ≥0∞) : Prop :=
-  MeasurableSet {obs | J.honest obs} ∧
   ∀ stmt wit, inputRelation.rel stmt wit → 1 - ε ≤ honestOutcome stmt wit {obs | J.honest obs}
 
 /-- Completeness for the same honest outcome distributions also holds with any larger error. -/
 theorem completeness_mono {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
-    [MeasurableSpace Outcome]
-    {inputRelation : PromiseRelation StmtIn} {outputRelation : PromiseRelation.Family Context
+    [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
+    {inputRelation : Relation StmtIn} {outputRelation : Relation.Family Context
       StmtOut}
     {J : OutputJudgement Outcome outputRelation}
     {honestOutcome : ∀ stmt, inputRelation.Witness stmt → Measure Outcome}
     {ε ε' : ℝ≥0∞} (h : completeness inputRelation outputRelation J honestOutcome ε) (hε : ε ≤ ε') :
     completeness inputRelation outputRelation J honestOutcome ε' :=
-  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
+  fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
 
 /-- Completeness of a reduction `R` in the classical model, with error `ε`.
 
@@ -116,7 +116,7 @@ abbrev Reduction.completeness {ι : Type} {StmtIn : Type} {WitIn : StmtIn → Ty
       protocol → Type}
     (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
+    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
       (Path protocol) StmtOut)
     (readStatement : ∀ tr, ProverOut tr → Option (StmtOut tr.path))
     (readWitness : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
@@ -143,8 +143,8 @@ abbrev OracleReduction.completeness {ι : Type} {StmtIn : Type} {ambient : Oracl
       Type}
     (R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles ProverOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    (inputRelation : Relation (StmtIn × inputOracles.Data))
+    (outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles))
     (readStatement : ∀ tr, ProverOut tr → Option (OracleVerifier.Output StmtOut outputOracles
       tr.path))
@@ -166,7 +166,7 @@ theorem Reduction.completeness_mono {ι : Type} {StmtIn : Type} {WitIn : StmtIn 
       protocol → Type}
     {R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut}
     {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
-    {inputRelation : PromiseRelation StmtIn} {outputRelation : PromiseRelation.Family
+    {inputRelation : Relation StmtIn} {outputRelation : Relation.Family
       (Path protocol) StmtOut}
     {readStatement : ∀ tr, ProverOut tr → Option (StmtOut tr.path)}
     {readWitness : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
@@ -175,7 +175,7 @@ theorem Reduction.completeness_mono {ι : Type} {StmtIn : Type} {WitIn : StmtIn 
     (h : R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε)
     (hε : ε ≤ ε') :
     R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε' :=
-  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
+  fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
 
 /-- `OracleReduction.completeness` with error `ε` implies it with any larger error. -/
 theorem OracleReduction.completeness_mono {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
@@ -185,8 +185,8 @@ theorem OracleReduction.completeness_mono {ι : Type} {StmtIn : Type} {ambient :
       Type}
     {R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles ProverOut}
     {oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol)}
-    {inputRelation : PromiseRelation (StmtIn × inputOracles.Data)}
-    {outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
+    {inputRelation : Relation (StmtIn × inputOracles.Data)}
+    {outputRelation : Relation.Family (Path protocol) (OracleVerifier.Output StmtOut
       outputOracles)}
     {readStatement : ∀ tr, ProverOut tr → Option (OracleVerifier.Output StmtOut outputOracles
       tr.path)}
@@ -197,6 +197,6 @@ theorem OracleReduction.completeness_mono {ι : Type} {StmtIn : Type} {ambient :
     (h : R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε)
     (hε : ε ≤ ε') :
     R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε' :=
-  ⟨h.1, fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h.2 stmt wit hrel)⟩
+  fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
 
 end Interactive

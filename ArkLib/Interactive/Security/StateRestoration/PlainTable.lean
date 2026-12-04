@@ -236,16 +236,16 @@ private theorem escapeAlong_toPrefixTest (protocol : Protocol)
 
 namespace StateFunction
 
-variable {admissible language : StmtIn → Prop} {accepts : StmtIn → Transcript plainRoles protocol →
+variable {language : Set StmtIn} {accepts : StmtIn → Transcript plainRoles protocol →
     Prop}
 
-/-- Holds when the key's statement is admissible and false and the table's answer
+/-- Holds when the key's statement is outside the input language and the table's answer
 changes the state from false to true at that key's challenge prefix. -/
-@[no_expose] def badPlainKey (F : StateFunction plainRoles protocol StmtIn admissible language
+@[no_expose] def badPlainKey (F : StateFunction plainRoles protocol StmtIn language
     accepts)
     (key : StmtIn × ChallengeNode plainRoles protocol) (table : PlainTable StmtIn protocol) :
       Prop :=
-  admissible key.1 ∧ ¬ language key.1 ∧
+  key.1 ∉ language ∧
     badPlainEntry (fun stmt => flipTest (fun pathPrefix history => F.toFun pathPrefix history
       stmt)) key table
 
@@ -255,9 +255,9 @@ theorem badPlainKey_resample_bound
     [DecidableEq (StmtIn × ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
       plainRoles protocol
       q)]
-    {F : StateFunction plainRoles protocol StmtIn admissible language accepts}
+    {F : StateFunction plainRoles protocol StmtIn language accepts}
     {ε : ChallengeNode plainRoles protocol → ENNReal}
-    (bounded : ∀ stmt, admissible stmt → ¬ language stmt →
+    (bounded : ∀ stmt ∉ language,
       ∀ (a : PlainPos) (next : PlainPoly.B a → Protocol)
         (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner plainRoles a = .receiver)
         (history : PartialTranscriptAt plainRoles pathPrefix),
@@ -270,47 +270,44 @@ theorem badPlainKey_resample_bound
     (key : StmtIn × ChallengeNode plainRoles protocol) (table : PlainTable StmtIn protocol) :
     Pr{let u ← $ᵗ keyedChallengeSpec StmtIn protocol key}[
       F.badPlainKey key (Function.update table key u)] ≤ ε key.2 := by
-  by_cases ha : admissible key.1
-  · by_cases hl : language key.1
-    · simp [badPlainKey, hl]
-    · simp only [badPlainKey, ha, hl, not_false_eq_true, true_and]
-      apply badPlainEntry_resample_bound _ _ key table
-      intro a next pathPrefix h history
-      let : MeasurableSpace (Move plainRoles a) := ⊤
-      rw [prEvent_eq_evalDist_of_discrete]
-      exact bounded key.1 ha hl a next pathPrefix h history
-  · simp [badPlainKey, ha]
+  by_cases hl : key.1 ∈ language
+  · simp [badPlainKey, hl]
+  · simp only [badPlainKey, hl, not_false_eq_true, true_and]
+    apply badPlainEntry_resample_bound _ _ key table
+    intro a next pathPrefix h history
+    let : MeasurableSpace (Move plainRoles a) := ⊤
+    rw [prEvent_eq_evalDist_of_discrete]
+    exact bounded key.1 hl a next pathPrefix h history
 
-/-- An accepted transcript for an admissible false statement contains a bad answer in every
-table that agrees with the transcript's challenge entries. -/
-theorem exists_badPlainKey (F : StateFunction plainRoles protocol StmtIn admissible language
+/-- An accepted transcript for a statement outside the input language contains a bad answer
+in every table that agrees with the transcript's challenge entries. -/
+theorem exists_badPlainKey (F : StateFunction plainRoles protocol StmtIn language
     accepts)
     {stmt : StmtIn} {tr : Transcript plainRoles protocol} (table : PlainTable StmtIn protocol)
     (hit : ∀ e ∈ tr.challengeEntries, table (stmt, e.1) = e.2)
-    (ha : admissible stmt) (hl : ¬ language stmt) (hv : accepts stmt tr) :
+    (hl : stmt ∉ language) (hv : accepts stmt tr) :
     ∃ e ∈ tr.challengeEntries, F.badPlainKey (stmt, e.1) table := by
   obtain ⟨e, he, hb⟩ := PrefixTest.Along.exists_entry protocol
     (flipTest fun pathPrefix history => F.toFun pathPrefix history stmt) tr (fun q => table (stmt,
       q))
-    hit (escapeAlong_toPrefixTest protocol _ tr (F.escapeAlong plainRoles ha hl hv))
-  exact ⟨e, he, ha, hl, hb⟩
+    hit (escapeAlong_toPrefixTest protocol _ tr (F.escapeAlong plainRoles hl hv))
+  exact ⟨e, he, hl, hb⟩
 
 end StateFunction
 
 namespace KnowledgeStateFunction
 
-variable {WitIn : StmtIn → Type} {W : StmtIn → Transcript plainRoles protocol → Type} {admissible :
-    StmtIn → Prop}
+variable {WitIn : StmtIn → Type} {W : StmtIn → Transcript plainRoles protocol → Type}
   {relIn : ∀ stmt, WitIn stmt → Prop}
   {validOutput : ∀ stmt tr, W stmt tr → Prop}
 
 private theorem badChallengeAlong_toPrefixTest
-    (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn validOutput)
+    (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn relIn validOutput)
     (stmt : StmtIn) (tr : Transcript plainRoles protocol) (w : W stmt tr)
       (bad : F.BadChallengeAlong stmt tr w) :
     PrefixTest.Along protocol (fun pathPrefix history x => x ∈ F.badChallenge pathPrefix history
       stmt) tr := by
-  induction protocol using FreeM.rec generalizing WitIn admissible with
+  induction protocol using FreeM.rec generalizing WitIn with
   | pure _ => exact bad
   | liftBind a next ih =>
     obtain ⟨x, tr⟩ := tr
@@ -319,14 +316,13 @@ private theorem badChallengeAlong_toPrefixTest
     · exact Or.inl ⟨h, _, hprev, hnext⟩
     · exact Or.inr (ih (plainRoles.toFunB a x) (F.child x) tr w h)
 
-/-- Holds when the key's statement is admissible and the table's answer belongs to the
+/-- Holds when the table's answer belongs to the
 knowledge state function's bad challenge set at that key's challenge prefix. -/
 @[no_expose] def badPlainKey
-    (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn validOutput)
+    (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn relIn validOutput)
     (key : StmtIn × ChallengeNode plainRoles protocol) (table : PlainTable StmtIn protocol) :
       Prop :=
-  admissible key.1 ∧
-    badPlainEntry (fun stmt {_ _} pathPrefix history x => x ∈ F.badChallenge pathPrefix history
+  badPlainEntry (fun stmt {_ _} pathPrefix history x => x ∈ F.badChallenge pathPrefix history
       stmt) key table
 
 /-- The probability that a key is bad for the knowledge state function after uniform
@@ -335,37 +331,34 @@ theorem badPlainKey_resample_bound
     [DecidableEq (StmtIn × ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
       plainRoles protocol
       q)]
-    {F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn validOutput}
+    {F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn relIn validOutput}
     {ε : ChallengeNode plainRoles protocol → ENNReal}
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
     (key : StmtIn × ChallengeNode plainRoles protocol) (table : PlainTable StmtIn protocol) :
     Pr{let u ← $ᵗ keyedChallengeSpec StmtIn protocol key}[
       F.badPlainKey key (Function.update table key u)] ≤ ε key.2 := by
-  by_cases ha : admissible key.1
-  · simp only [badPlainKey, ha, true_and]
-    apply badPlainEntry_resample_bound _ _ key table
-    intro a next pathPrefix h history
-    let : MeasurableSpace (Move plainRoles a) := ⊤
-    rw [prEvent_eq_evalDist_of_discrete]
-    exact bounded key.1 ha a next pathPrefix h history
-  · simp [badPlainKey, ha]
+  apply badPlainEntry_resample_bound _ _ key table
+  intro a next pathPrefix h history
+  let : MeasurableSpace (Move plainRoles a) := ⊤
+  rw [prEvent_eq_evalDist_of_discrete]
+  exact bounded key.1 a next pathPrefix h history
 
-/-- If backward extraction gives an invalid input witness for an admissible statement
+/-- If backward extraction gives an invalid input witness for a statement
 with a valid output witness, every table that agrees with the transcript has a bad key
 among those transcript entries. -/
 theorem exists_badPlainKey
-    (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn admissible relIn validOutput)
+    (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn relIn validOutput)
     {stmt : StmtIn} {tr : Transcript plainRoles protocol} (table : PlainTable StmtIn protocol)
     (hit : ∀ e ∈ tr.challengeEntries, table (stmt, e.1) = e.2)
-    (w : W stmt tr) (ha : admissible stmt) (hv : validOutput stmt tr w)
+    (w : W stmt tr) (hv : validOutput stmt tr w)
     (hf : ¬ relIn stmt (F.extractAlong stmt tr w)) :
     ∃ e ∈ tr.challengeEntries, F.badPlainKey (stmt, e.1) table := by
   obtain ⟨e, he, hb⟩ := PrefixTest.Along.exists_entry protocol
     (fun pathPrefix history x => x ∈ F.badChallenge pathPrefix history stmt) tr (fun q => table
       (stmt, q)) hit
     (badChallengeAlong_toPrefixTest F stmt tr w
-      (F.extraction_failure_implies_badChallengeAlong stmt tr w ha hv hf))
-  exact ⟨e, he, ha, hb⟩
+      (F.extraction_failure_implies_badChallengeAlong stmt tr w hv hf))
+  exact ⟨e, he, hb⟩
 
 end KnowledgeStateFunction
 

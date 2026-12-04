@@ -258,22 +258,23 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0} {protocol : 
   {OuterStmtOut InnerStmtOut : Path protocol → Type} {OuterOut InnerOut : Transcript roles protocol
     → Type}
 
-/-- A statement lens preserves soundness: an admissible false outer input projects to an
-admissible false inner input, and on such an input a compatible inner output whose lift is in
-the outer output language is in the inner output language. -/
+/-- A sound statement lens projects an outer statement outside the outer input language to an
+inner statement outside the inner input language. On such a statement, a compatible inner output
+whose lift is in the outer output language is in the inner output language. -/
 structure StatementLens.IsSound
     (lens : StatementLens protocol OuterIn InnerIn OuterStmtOut InnerStmtOut)
-    (inputO : PromiseRelation OuterIn) (inputI : PromiseRelation InnerIn)
-    (outputO : PromiseRelation.Family (Path protocol) OuterStmtOut)
-    (outputI : PromiseRelation.Family (Path protocol) InnerStmtOut)
+    (outerLanguage : Set OuterIn) (innerLanguage : Set InnerIn)
+    (outerOutputLanguage : (path : Path protocol) → Set (OuterStmtOut path))
+    (innerOutputLanguage : (path : Path protocol) → Set (InnerStmtOut path))
     (compat : InnerIn → (path : Path protocol) → InnerStmtOut path → Prop) : Prop where
-  /-- Admissible false inputs project to admissible false inputs. -/
-  proj_sound : ∀ stmt, inputO.admissible stmt → ¬ inputO.language stmt →
-    inputI.admissible (lens.proj stmt) ∧ ¬ inputI.language (lens.proj stmt)
-  /-- On an admissible false input, a compatible output with a true lift is true. -/
-  lift_sound : ∀ stmt path t, inputO.admissible stmt → ¬ inputO.language stmt →
-    compat (lens.proj stmt) path t → (outputO path).language (lens.lift stmt path t) →
-    (outputI path).language t
+  /-- A statement outside the outer language projects outside the inner language. -/
+  proj_sound : ∀ stmt ∉ outerLanguage, lens.proj stmt ∉ innerLanguage
+  /-- On a statement outside the outer language, a compatible inner output whose lift is in the
+  outer output language is in the inner output language. -/
+  lift_sound : ∀ stmt path stmtOut, stmt ∉ outerLanguage →
+    compat (lens.proj stmt) path stmtOut →
+    lens.lift stmt path stmtOut ∈ outerOutputLanguage path →
+    stmtOut ∈ innerOutputLanguage path
 
 /-- A context lens preserves completeness: a valid outer input projects to a valid inner input
 with the chosen honest witnesses, and a compatible honest inner outcome lifts to an honest outer
@@ -281,7 +282,7 @@ outcome. -/
 structure ContextLens.IsComplete
     (lens : ContextLens roles protocol OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterOut InnerOut)
-    (inputO : PromiseRelation OuterIn) (inputI : PromiseRelation InnerIn)
+    (inputO : Relation OuterIn) (inputI : Relation InnerIn)
     (witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt)
     (witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt)
     (honestO : ((tr : Transcript roles protocol) × OuterOut tr × Option (OuterStmtOut tr.path))
@@ -302,10 +303,9 @@ structure ContextLens.IsComplete
 
 end Conditions
 
-/-- An extractor lens preserves round-by-round knowledge soundness. Admissible inputs project to
-admissible inputs, and valid inner input witnesses lift to valid outer ones. A compatible
-accepted outer output witness either projects to a valid inner one, or lifts every inner input
-witness to a valid outer one. -/
+/-- An extractor lens preserves round-by-round knowledge soundness. Valid inner input witnesses
+lift to valid outer ones. A compatible accepted outer output witness either projects to a valid
+inner one, or lifts every inner input witness to a valid outer one. -/
 structure ExtractorLens.IsKnowledgeSound {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit}
     {OuterIn : Type} {InnerIn : Type} {OuterStmtOut InnerStmtOut : Path protocol → Type}
@@ -315,7 +315,6 @@ structure ExtractorLens.IsKnowledgeSound {P : PFunctor.{uA, 0}}
     (lens : ExtractorLens roles protocol OuterIn InnerIn OuterStmtOut InnerStmtOut OuterWitIn
       InnerWitIn
       OuterWitOut InnerWitOut)
-    (admissibleO : OuterIn → Prop) (admissibleI : InnerIn → Prop)
     (relInO : (stmt : OuterIn) → OuterWitIn stmt → Prop)
     (relInI : (stmt : InnerIn) → InnerWitIn stmt → Prop)
     (relOutO : (stmt : OuterIn) → (tr : Transcript roles protocol) → OuterStmtOut tr.path →
@@ -323,10 +322,8 @@ structure ExtractorLens.IsKnowledgeSound {P : PFunctor.{uA, 0}}
     (relOutI : (stmt : InnerIn) → (tr : Transcript roles protocol) → InnerStmtOut tr.path →
       InnerWitOut stmt tr → Prop)
     (compat : InnerIn → (path : Path protocol) → InnerStmtOut path → Prop) : Prop where
-  /-- Admissible inputs project to admissible inputs. -/
-  proj_admissible : ∀ stmt, admissibleO stmt → admissibleI (lens.stmt.proj stmt)
   /-- A valid inner input witness lifts to a valid outer one. -/
-  lift_knowledgeSound : ∀ stmt, admissibleO stmt → ∀ tr wo v,
+  lift_knowledgeSound : ∀ stmt tr wo v,
     relInI (lens.stmt.proj stmt) v → relInO stmt (lens.witInLift stmt tr wo v)
   /-- An accepted outer output witness projects to a valid inner one, or every inner input
   witness lifts to a valid outer one. -/
@@ -344,26 +341,25 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0} {protocol : 
   {SO : Type} {SI : Type}
 
 /-- Pull the state function `F` back along the statement map `proj`. The pulled-back state is true
-on a statement outside the admissible false region, and otherwise is the state of `F` at the mapped
-statement. -/
-def StateFunction.liftContext {admO langO : SO → Prop} {admI langI : SI → Prop}
+on statements in the outer language. On other statements, it is the state of `F` at the
+mapped statement. -/
+def StateFunction.liftContext {outerLanguage : Set SO} {innerLanguage : Set SI}
     {accO : SO → Transcript roles protocol → Prop} {accI : SI → Transcript roles protocol → Prop}
     (proj : SO → SI)
-    (hproj : ∀ x, admO x → ¬ langO x → admI (proj x) ∧ ¬ langI (proj x))
-    (hacc : ∀ x tr, admO x → ¬ langO x → accO x tr → accI (proj x) tr)
-    (F : StateFunction roles protocol SI admI langI accI) : StateFunction roles protocol SO admO
-      langO accO where
-  toFun pathPrefix history x := admO x → ¬ langO x → F.toFun pathPrefix history (proj x)
-  emptyTranscript x hadm h := by
+    (hproj : ∀ x ∉ outerLanguage, proj x ∉ innerLanguage)
+    (hacc : ∀ x tr, x ∉ outerLanguage → accO x tr → accI (proj x) tr)
+    (F : StateFunction roles protocol SI innerLanguage accI) : StateFunction roles protocol SO
+      outerLanguage accO where
+  toFun pathPrefix history x := x ∉ outerLanguage → F.toFun pathPrefix history (proj x)
+  emptyTranscript x h := by
     by_contra hlang
-    obtain ⟨hadmI, hlangI⟩ := hproj x hadm hlang
-    exact hlangI (F.emptyTranscript (proj x) hadmI (h hadm hlang))
+    exact hproj x hlang (F.emptyTranscript (proj x) (h hlang))
   proverMove pathPrefix history x ho h m := by
     simp only [not_imp] at h ⊢
-    exact ⟨h.1, h.2.1, F.proverMove pathPrefix history (proj x) ho h.2.2 m⟩
+    exact ⟨h.1, F.proverMove pathPrefix history (proj x) ho h.2 m⟩
   fullTranscript pathPrefix history x h hacc' := by
     simp only [not_imp] at h
-    exact F.fullTranscript pathPrefix history (proj x) h.2.2 (hacc x _ h.1 h.2.1 hacc')
+    exact F.fullTranscript pathPrefix history (proj x) h.2 (hacc x _ h.1 hacc')
 
 /-- Pull the knowledge state function `F` back along an extractor lens's maps. The pulled-back
 intermediate witness carries a completed transcript and an outer output witness beside the
@@ -371,18 +367,16 @@ intermediate witness of `F`. The pulled-back state holds when the state of `F` h
 inner input witness lifts to a valid outer one. -/
 def KnowledgeStateFunction.liftContext {WO : SO → Transcript roles protocol → Type}
     {WI : SI → Transcript roles protocol → Type} {WinO : SO → Type} {WinI : SI → Type}
-    {admO : SO → Prop} {admI : SI → Prop}
     {relInO : (x : SO) → WinO x → Prop} {relInI : (y : SI) → WinI y → Prop}
     {validO : (x : SO) → (tr : Transcript roles protocol) → WO x tr → Prop}
     {validI : (y : SI) → (tr : Transcript roles protocol) → WI y tr → Prop}
     (proj : SO → SI) (witOutProj : ∀ x tr, WO x tr → WI (proj x) tr)
     (witInLift : ∀ x tr, WO x tr → WinI (proj x) → WinO x)
-    (hadm : ∀ x, admO x → admI (proj x))
-    (hlift : ∀ x, admO x → ∀ tr wo v, relInI (proj x) v → relInO x (witInLift x tr wo v))
+    (hlift : ∀ x, ∀ tr wo v, relInI (proj x) v → relInO x (witInLift x tr wo v))
     (hvalid : ∀ x tr wo, validO x tr wo →
       validI (proj x) tr (witOutProj x tr wo) ∨ ∀ v, relInO x (witInLift x tr wo v))
-    (F : KnowledgeStateFunction roles protocol SI WI WinI admI relInI validI) :
-    KnowledgeStateFunction roles protocol SO WO WinO admO relInO validO where
+    (F : KnowledgeStateFunction roles protocol SI WI WinI relInI validI) :
+    KnowledgeStateFunction roles protocol SO WO WinO relInO validO where
   Witness x _ pathPrefix history := ((tr : Transcript roles protocol) × WO x tr) × F.Witness
     (proj x) pathPrefix history
   toFun x _ pathPrefix history w :=
@@ -391,53 +385,52 @@ def KnowledgeStateFunction.liftContext {WO : SO → Transcript roles protocol �
   extractStep x _ _ pathPrefix history m w := (w.1, F.extractStep (proj x) pathPrefix history m w.2)
   extractLeaf x pathPrefix history wo :=
     (⟨_, wo⟩, F.extractLeaf (proj x) pathPrefix history (witOutProj x _ wo))
-  emptyTranscript x ha w h := h.elim
-    (fun hF => hlift x ha _ _ _ (F.emptyTranscript (proj x) (hadm x ha) w.2 hF)) (fun hs => hs _)
+  emptyTranscript x w h := h.elim
+    (fun hF => hlift x _ _ _ (F.emptyTranscript (proj x) w.2 hF)) (fun hs => hs _)
   proverMove pathPrefix history x ho m w h := h.imp (F.proverMove pathPrefix history (proj x)
     ho m w.2) id
   fullTranscript pathPrefix history x wo h := (hvalid x _ wo h).imp (F.fullTranscript pathPrefix
     history (proj x)
     _) id
 
-/-- Round-by-round soundness pulls back along a statement map that sends admissible false
-statements to admissible false statements, when acceptance on such a statement implies
-acceptance on its image. The draw and the error are unchanged. -/
-theorem rbrSoundness_liftContext {admO langO : SO → Prop} {admI langI : SI → Prop}
+/-- Round-by-round soundness pulls back along a statement map that sends statements outside
+the outer input language to statements outside the inner input language. On these statements,
+acceptance must imply acceptance of the projected statement. Both verifiers use the same draw
+and error. -/
+theorem rbrSoundness_liftContext {outerLanguage : Set SO} {innerLanguage : Set SI}
     {accO : SO → Transcript roles protocol → Prop} {accI : SI → Transcript roles protocol → Prop}
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp} {ε : ChallengeNode roles protocol →
       ℝ≥0∞}
     (proj : SO → SI)
-    (hproj : ∀ x, admO x → ¬ langO x → admI (proj x) ∧ ¬ langI (proj x))
-    (hacc : ∀ x tr, admO x → ¬ langO x → accO x tr → accI (proj x) tr)
-    (h : rbrSoundness roles protocol admI langI accI draw ε) :
-    rbrSoundness roles protocol admO langO accO draw ε := by
+    (hproj : ∀ x ∉ outerLanguage, proj x ∉ innerLanguage)
+    (hacc : ∀ x tr, x ∉ outerLanguage → accO x tr → accI (proj x) tr)
+    (h : rbrSoundness roles protocol innerLanguage accI draw ε) :
+    rbrSoundness roles protocol outerLanguage accO draw ε := by
   obtain ⟨F, hF⟩ := h
-  refine ⟨F.liftContext proj hproj hacc, fun x hadm hlang a next pathPrefix ho history => ?_⟩
-  obtain ⟨hadmI, hlangI⟩ := hproj x hadm hlang
-  simpa only [StateFunction.liftContext, hadm, hlang, not_false_eq_true, forall_const] using
-    hF (proj x) hadmI hlangI a next pathPrefix ho history
+  refine ⟨F.liftContext proj hproj hacc, fun x hlang a next pathPrefix ho history => ?_⟩
+  have hlangI := hproj x hlang
+  simpa only [StateFunction.liftContext, hlang, not_false_eq_true, forall_const] using
+    hF (proj x) hlangI a next pathPrefix ho history
 
 /-- Round-by-round knowledge soundness pulls back along an extractor lens's maps. The draw and
 the error are unchanged. -/
 theorem rbrKnowledgeSoundness_liftContext {WO : SO → Transcript roles protocol → Type}
     {WI : SI → Transcript roles protocol → Type} {WinO : SO → Type} {WinI : SI → Type}
-    {admO : SO → Prop} {admI : SI → Prop}
     {relInO : (x : SO) → WinO x → Prop} {relInI : (y : SI) → WinI y → Prop}
     {validO : (x : SO) → (tr : Transcript roles protocol) → WO x tr → Prop}
     {validI : (y : SI) → (tr : Transcript roles protocol) → WI y tr → Prop}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol}
     (proj : SO → SI) (witOutProj : ∀ x tr, WO x tr → WI (proj x) tr)
     (witInLift : ∀ x tr, WO x tr → WinI (proj x) → WinO x)
-    (hadm : ∀ x, admO x → admI (proj x))
-    (hlift : ∀ x, admO x → ∀ tr wo v, relInI (proj x) v → relInO x (witInLift x tr wo v))
+    (hlift : ∀ x, ∀ tr wo v, relInI (proj x) v → relInO x (witInLift x tr wo v))
     (hvalid : ∀ x tr wo, validO x tr wo →
       validI (proj x) tr (witOutProj x tr wo) ∨ ∀ v, relInO x (witInLift x tr wo v))
-    (h : rbrKnowledgeSoundness roles protocol admI relInI validI draw ε) :
-    rbrKnowledgeSoundness roles protocol admO relInO validO draw ε := by
+    (h : rbrKnowledgeSoundness roles protocol relInI validI draw ε) :
+    rbrKnowledgeSoundness roles protocol relInO validO draw ε := by
   obtain ⟨F, hF⟩ := h
-  refine ⟨F.liftContext proj witOutProj witInLift hadm hlift hvalid,
-    fun x ha a next pathPrefix ho history => ?_⟩
-  refine le_trans (MeasureTheory.measure_mono ?_) (hF (proj x) (hadm x ha) a next pathPrefix ho
+  refine ⟨F.liftContext proj witOutProj witInLift hlift hvalid,
+    fun x a next pathPrefix ho history => ?_⟩
+  refine le_trans (MeasureTheory.measure_mono ?_) (hF (proj x) a next pathPrefix ho
     history)
   rintro m ⟨⟨c, wi⟩, hnot, hafter⟩
   simp only [KnowledgeStateFunction.liftContext, not_or] at hnot hafter
@@ -471,13 +464,15 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {protocol : Protocol}
   {OuterIn : Type} {InnerIn : Type} {OuterOut InnerOut : Path protocol → Type}
 
 /-- The lifted decision accepts with positive probability exactly when the inner decision
-accepts, at the projected statement, an output whose lift satisfies the event. -/
+accepts, at the projected statement, an output whose lift is in the outer output language. -/
 theorem Verifier.validAcceptance_liftContext
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (stmt : OuterIn) (tr : Transcript plainRoles protocol) (event : OuterOut tr.path → Prop) :
-    (V.liftContext lens).validAcceptance impl stmt tr event ↔
-      V.validAcceptance impl (lens.proj stmt) tr (fun t => event (lens.lift stmt tr.path t)) := by
+    (stmt : OuterIn) (tr : Transcript plainRoles protocol) (outerOutputLanguage : Set (OuterOut
+      tr.path)) :
+    (V.liftContext lens).validAcceptance impl stmt tr outerOutputLanguage ↔
+      V.validAcceptance impl (lens.proj stmt) tr
+        {t | lens.lift stmt tr.path t ∈ outerOutputLanguage} := by
   rw [Verifier.validAcceptance_iff_support, Verifier.validAcceptance_iff_support]
   simp only [Verifier.liftContext, OptionT.run_map, simulateQ_map, StateT.run_map,
     _root_.support_map, Set.mem_image, Prod.mk.injEq]
@@ -535,24 +530,25 @@ theorem Verifier.liftContext_soundness
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
-    {outputO : PromiseRelation.Family (Path protocol) OuterOut}
-    {outputI : PromiseRelation.Family (Path protocol) InnerOut}
+    {outerLanguage : Set OuterIn} {innerLanguage : Set InnerIn}
+    {outerOutputLanguage : (path : Path protocol) → Set (OuterOut path)}
+    {innerOutputLanguage : (path : Path protocol) → Set (InnerOut path)}
     {ε : ℝ≥0∞}
-    (hlens : lens.IsSound inputO inputI outputO outputI V.Compatible)
-    (h : V.soundness oracle inputI outputI ε) :
-    (V.liftContext lens).soundness oracle inputO outputO ε := by
+    (hlens : lens.IsSound outerLanguage innerLanguage outerOutputLanguage innerOutputLanguage
+      V.Compatible)
+    (h : V.soundness oracle innerLanguage innerOutputLanguage ε) :
+    (V.liftContext lens).soundness oracle outerLanguage outerOutputLanguage ε := by
   rw [Verifier.soundness_iff_soundnessUsing] at h ⊢
-  intro ProverOut stmt hadm hlang p
-  obtain ⟨hadmI, hlangI⟩ := hlens.proj_sound stmt hadm hlang
-  refine le_trans ?_ (h ProverOut (lens.proj stmt) hadmI hlangI p)
+  intro ProverOut stmt hlang p
+  have hlangI := hlens.proj_sound stmt hlang
+  refine le_trans ?_ (h ProverOut (lens.proj stmt) hlangI p)
   rw [Verifier.liftContext_liftWorld_coins, Verifier.liftContext_run]
   dsimp only
   rw [OracleComp.reassocRight, simulateQ_map, StatefulOracle.experiment_map]
   refine prEvent_map_le_of_support _ _ _ _ fun obs hobs => ?_
   rintro ⟨t, ht, hout⟩
   obtain ⟨t', ht', rfl⟩ := Option.map_eq_some_iff.mp ht
-  refine ⟨t', ht', hlens.lift_sound stmt _ t' hadm hlang ?_ hout⟩
+  refine ⟨t', ht', hlens.lift_sound stmt _ t' hlang ?_ hout⟩
   let V' := V.liftWorld (ambient := unifSpec + ambient)
   have hstage := StatefulOracle.support_experiment_subset oracle
     (simulateQ QueryImpl.reassocRight (V'.run (lens.proj stmt) p)) hobs
@@ -570,9 +566,9 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
       OuterO InnerO)
     (R : Reduction ambient protocol InnerIn InnerWit InnerStmtOut InnerO)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
-    {outputO : PromiseRelation.Family (Path protocol) OuterStmtOut}
-    {outputI : PromiseRelation.Family (Path protocol) InnerStmtOut}
+    {inputO : Relation OuterIn} {inputI : Relation InnerIn}
+    {outputO : Relation.Family (Path protocol) OuterStmtOut}
+    {outputI : Relation.Family (Path protocol) InnerStmtOut}
     {readStatementO : ∀ tr, OuterO tr → Option (OuterStmtOut tr.path)}
     {readStatementI : ∀ tr, InnerO tr → Option (InnerStmtOut tr.path)}
     {readWitnessO : ∀ obs : Outcome plainRoles protocol OuterO OuterStmtOut, ∀ t,
@@ -593,9 +589,9 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
       readWitnessO witnessO ε := by
   let : MeasurableSpace (Outcome plainRoles protocol OuterO OuterStmtOut) := ⊤
   let : MeasurableSpace (Outcome plainRoles protocol InnerO InnerStmtOut) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun stmt w hrel => ?_⟩
+  intro stmt w hrel
   obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
-  have hI := h.2 _ w' hrel'
+  have hI := h _ w' hrel'
   change 1 - ε ≤ 𝒟[oracle.experiment
     ((R.liftContext lens).runOutcome stmt (witnessO stmt w))] _
   change 1 - ε ≤ 𝒟[oracle.experiment
@@ -619,27 +615,28 @@ theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerW
 
 /-- Round-by-round soundness lifts along a sound statement lens, with the same draw and
 error. -/
-theorem Verifier.liftContext_rbrSoundness
+theorem Verifier.liftContext_rbrSoundness [Nonempty σ]
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
-    {inputO : PromiseRelation OuterIn} {inputI : PromiseRelation InnerIn}
-    {outputO : PromiseRelation.Family (Path protocol) OuterOut}
-    {outputI : PromiseRelation.Family (Path protocol) InnerOut}
+    {outerLanguage : Set OuterIn} {innerLanguage : Set InnerIn}
+    {outerOutputLanguage : (path : Path protocol) → Set (OuterOut path)}
+    {innerOutputLanguage : (path : Path protocol) → Set (InnerOut path)}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
-    (hlens : lens.IsSound inputO inputI outputO outputI V.Compatible)
-    (h : V.rbrSoundness impl inputI outputI draw ε) :
-    (V.liftContext lens).rbrSoundness impl inputO outputO draw ε := by
-  refine rbrSoundness_liftContext lens.proj hlens.proj_sound (fun x tr hadm hlang hacc => ?_) h
+    (hlens : lens.IsSound outerLanguage innerLanguage outerOutputLanguage innerOutputLanguage
+      V.Compatible)
+    (h : V.rbrSoundness impl innerLanguage innerOutputLanguage draw ε) :
+    (V.liftContext lens).rbrSoundness impl outerLanguage outerOutputLanguage draw ε := by
+  refine rbrSoundness_liftContext lens.proj hlens.proj_sound (fun x tr hlang hacc => ?_) h
   rw [Verifier.validAcceptance_liftContext, Verifier.validAcceptance_iff_support] at hacc
   rw [Verifier.validAcceptance_iff_support]
   obtain ⟨state, t, final, hmem, hout⟩ := hacc
-  exact ⟨state, t, final, hmem, hlens.lift_sound x _ t hadm hlang
+  exact ⟨state, t, final, hmem, hlens.lift_sound x _ t hlang
     (V.compatible_of_mem_support_simulateQ impl _ tr hmem) hout⟩
 
 /-- Round-by-round knowledge soundness lifts along a knowledge-sound extractor lens, with the
 same draw and error. -/
-theorem Verifier.liftContext_rbrKnowledgeSoundness
+theorem Verifier.liftContext_rbrKnowledgeSoundness [Nonempty σ]
     {OuterWitIn : OuterIn → Type} {InnerWitIn : InnerIn → Type}
     {OuterWitOut : OuterIn → Transcript plainRoles protocol → Type}
     {InnerWitOut : InnerIn → Transcript plainRoles protocol → Type}
@@ -647,7 +644,6 @@ theorem Verifier.liftContext_rbrKnowledgeSoundness
       InnerWitIn
       OuterWitOut InnerWitOut)
     (V : Verifier ambient protocol InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
-    {admissibleO : OuterIn → Prop} {admissibleI : InnerIn → Prop}
     {relInO : (stmt : OuterIn) → OuterWitIn stmt → Prop}
     {relInI : (stmt : InnerIn) → InnerWitIn stmt → Prop}
     {relOutO : (stmt : OuterIn) → (tr : Transcript plainRoles protocol) → OuterOut tr.path →
@@ -655,12 +651,12 @@ theorem Verifier.liftContext_rbrKnowledgeSoundness
     {relOutI : (stmt : InnerIn) → (tr : Transcript plainRoles protocol) → InnerOut tr.path →
       InnerWitOut stmt tr → Prop}
     {draw : PrefixDraw plainRoles ProbComp protocol} {ε : PrefixError plainRoles protocol}
-    (hlens : lens.IsKnowledgeSound admissibleO admissibleI relInO relInI relOutO relOutI
+    (hlens : lens.IsKnowledgeSound relInO relInI relOutO relOutI
       V.Compatible)
-    (h : V.rbrKnowledgeSoundness impl admissibleI relInI relOutI draw ε) :
-    (V.liftContext lens.stmt).rbrKnowledgeSoundness impl admissibleO relInO relOutO draw ε := by
+    (h : V.rbrKnowledgeSoundness impl relInI relOutI draw ε) :
+    (V.liftContext lens.stmt).rbrKnowledgeSoundness impl relInO relOutO draw ε := by
   refine rbrKnowledgeSoundness_liftContext lens.stmt.proj lens.witOutProj lens.witInLift
-    hlens.proj_admissible hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
+    hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
   rw [Verifier.validAcceptance_liftContext, Verifier.validAcceptance_iff_support] at hacc
   obtain ⟨state, t, final, hmem, hout⟩ := hacc
   refine (hlens.proj_knowledgeSound x tr t wo

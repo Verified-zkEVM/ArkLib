@@ -17,7 +17,7 @@ private abbrev s := Protocol.done
 private def verifier : Verifier emptySpec s Unit (fun _ => Bool) where
   decide _ _ _ := pure true
 
-private abbrev output (_ : Path s) : PromiseRelation Bool where
+private abbrev output (_ : Path s) : Relation Bool where
   Witness t := if t then Bool else Empty
   rel t w := match t, w with
     | true, b => b = true
@@ -45,12 +45,14 @@ private def failExtract : SRExtractor emptySpec Unit s (fun _ => Unit) (fun _ _ 
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
+private instance : Nonempty world.State := ⟨PUnit.unit⟩
+
 private instance (q : ChallengeNode plainRoles s) : SampleableType (challengeSpec plainRoles s q) :=
   nomatch q.val
 
 private instance : DecidableEq (ChallengeNode plainRoles s) := fun q => nomatch q.val
 
-private abbrev input : PromiseRelation Unit := .ofRel fun _ (_ : Unit) => False
+private abbrev input : Relation Unit := .ofRel fun _ (_ : Unit) => False
 
 private def game (b : Bool) :=
   (world.prod (.cached _)).experiment
@@ -60,11 +62,11 @@ private theorem game_eq (b : Bool) : game b = pure ⟨(), obs true b, none⟩ :=
 
 /-- The bad event has probability one when the verifier accepts a valid payload and the
 extractor returns no witness. -/
-example : Pr{let z ← game true}[input.admissible z.1 ∧ judgement.valid z.2.1 ∧
+example : Pr{let z ← game true}[judgement.valid z.2.1 ∧
     ∀ w ∈ z.2.2, ¬input.rel z.1 w] = 1 := by
   classical
   rw [game_eq, prEvent_pure]
-  exact ite_eq_left ⟨trivial, ⟨true, rfl, true, rfl, rfl⟩, fun _ h => nomatch h⟩
+  exact ite_eq_left ⟨⟨true, rfl, true, rfl, rfl⟩, fun _ h => nomatch h⟩
 
 /-- The false payload decodes to a witness that fails the relation at the accepted statement. -/
 example : ¬ judgement.valid (obs true false) := by
@@ -117,7 +119,7 @@ private def bounded (b : Bool) :
     (branchVerifier.srModel (Out := Payload) world counts 0).Adv :=
   ⟨choose b, isQueryBoundP_pure ..⟩
 
-private def branchOutput (path : Path protocol) : PromiseRelation (Target path) :=
+private def branchOutput (path : Path protocol) : Relation (Target path) :=
   .ofRel fun _ (_ : Unit) => True
 
 private def claim (obs : Record) : Option (Target obs.path) :=
@@ -176,7 +178,7 @@ private abbrev Record := SROutcome emptySpec Unit protocol Payload (fun _ => Uni
 private def accept : Verifier emptySpec protocol Unit (fun _ => Unit) where
   decide _ _ _ := pure ()
 
-private def output (_ : Path protocol) : PromiseRelation Unit :=
+private def output (_ : Path protocol) : Relation Unit :=
   .ofRel fun _ (b : Bool) => b = true
 
 private def decode (_ : Unit) (path : Path protocol) (view : PlainView protocol path) (_ : Unit)
@@ -208,7 +210,7 @@ private def game (adv : SRProver emptySpec Unit protocol Payload) : ProbComp Res
     (srExtractionGame accept (outputRelation := output) decode (fun _ _ _ _ => ()) failExtract adv)
 
 private def bad (z : Result) : Prop :=
-  input.admissible z.1 ∧ judgement.valid z.2.1 ∧ ∀ w ∈ z.2.2, ¬input.rel z.1 w
+  judgement.valid z.2.1 ∧ ∀ w ∈ z.2.2, ¬input.rel z.1 w
 
 private theorem game_eq (payload : Bool) :
     game (prover payload) = (fun b => ⟨(), obs payload b, none⟩) <$> ($ᵗ Bool : ProbComp Bool) := by
@@ -252,8 +254,8 @@ example (ε : ℝ≥0∞) :
     apply MeasurableSpace.measurableSet_iInf.mpr
     intro stmt
     change MeasurableSet {z : Record × Option (input.Witness stmt) |
-      input.admissible stmt ∧ judgement.valid z.1 ∧ ∀ w ∈ z.2, ¬input.rel stmt w}
-    simp only [Option.mem_def, not_false_eq_true, implies_true, and_true, true_and,
+      judgement.valid z.1 ∧ ∀ w ∈ z.2, ¬input.rel stmt w}
+    simp only [Option.mem_def, not_false_eq_true, implies_true, and_true,
       measurableSet_setOfPred]
     exact (Measurable.of_discrete : Measurable judgement.valid).comp measurable_fst
   have hmeasure (adv : SRProver emptySpec Unit protocol Payload) :
@@ -290,13 +292,13 @@ private def decodeRBR (stmt : Unit) (tr : Transcript plainRoles protocol) (_ : U
     Option (Witness stmt tr) :=
   if h : challenge tr = true then some ⟨(), h⟩ else none
 
-private abbrev unitRelation : PromiseRelation Unit := .ofRel fun _ (_ : Unit) => True
+private abbrev unitRelation : Relation Unit := .ofRel fun _ (_ : Unit) => True
 
 private def relOut (stmt : Unit) (tr : Transcript plainRoles protocol) (_ : Unit)
     (_ : Witness stmt tr) : Prop := True
 
 private theorem rbr :
-    acceptTrue.rbrKnowledgeSoundnessOfNodes world.impl unitRelation.admissible unitRelation.rel
+    acceptTrue.rbrKnowledgeSoundnessOfNodes world.impl unitRelation.rel
       relOut (challengeQueryImpl plainRoles protocol) (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
@@ -304,7 +306,7 @@ private theorem rbr :
     extractRoot := fun _ _ => ()
     extractStep := fun _ {_ _} _ _ _ _ => ()
     extractLeaf := fun _ _ _ _ => ()
-    emptyTranscript := fun _ _ _ _ => trivial
+    emptyTranscript := fun _ _ _ => trivial
     proverMove := fun {_ _} _ _ _ _ _ _ _ => trivial
     fullTranscript := fun _ _ _ _ _ => trivial }, ?_⟩
   intros
@@ -327,7 +329,7 @@ example (Q : ℕ) :
     (WitOut := fun _ _ => Unit) (Q := Q) (statement := SROutcome.verdict)
     (witness := fun _ _ _ _ w => some w) (readWitness := fun _ _ _ w => w) rbr decodeRBR
     (by
-      intro stmt tr t w _ h _
+      intro stmt tr t w h _
       obtain ⟨st, verdict, final, hrun, rfl⟩ :=
         (acceptTrue.validAcceptance_iff_support world.impl stmt tr _).mp h
       change (some verdict, final) ∈ support

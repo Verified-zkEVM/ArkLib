@@ -19,7 +19,7 @@ state, including any keyed cache entries that completion added.
 
 Soundness and knowledge soundness specialize the adaptive notions to the one-message protocol.
 For reductions, knowledge soundness requires a valid decoded output witness. For unit-output
-proofs, `Verifier.proofKnowledgeSoundness` requires extraction on every admissible acceptance.
+proofs, `Verifier.proofKnowledgeSoundness` requires extraction on every acceptance.
 
 The existential notions choose one straight-line extractor for every query budget. Straight-line
 extraction costs zero reruns. The extractor can use arbitrary functions, private coins, world
@@ -68,15 +68,17 @@ namespace Verifier
 variable {StmtOut : ProofType → Type}
   (V : NARG.Verifier ambient StmtIn ProofType StmtOut) (world : StatefulOracle unifSpec ambient)
   (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-  (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family ProofType
+  (inputRelation : Relation StmtIn) (outputRelation : Relation.Family ProofType
     StmtOut)
   (queryBound : ℕ)
 
 local notation "outputAtPath" => (fun path => outputRelation (Protocol.narg.pathEquiv path))
 
-/-- For every adaptive prover within the query budget, the probability that the verifier accepts
-an admissible false input and outputs a true claim is at most `ε`. -/
-def soundness (ε : ℝ≥0∞) : Prop :=
+/-- For every adaptive prover within the query budget, the probability that the prover chooses
+a statement `stmt ∉ inputLanguage` and the verifier accepts it with an output in
+`outputLanguage` is at most `ε`. -/
+def soundness (inputLanguage : Set StmtIn) (outputLanguage : (proof : ProofType) →
+    Set (StmtOut proof)) (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : Transcript plainRoles (Protocol.narg ProofType) → Type,
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace (Outcome plainRoles (Protocol.narg ProofType) ProverOut
@@ -84,12 +86,13 @@ def soundness (ε : ℝ≥0∞) : Prop :=
     AdversaryModel.soundness
       (V.adaptiveModelOn world (fun adv : BoundedProver ambient StmtIn ProofType
         ProverOut counts queryBound => adv.val))
-      inputRelation outputAtPath (fun obs => obs.1.path) (fun obs => obs.2.2) ε
+      inputLanguage (fun path => outputLanguage (Protocol.narg.pathEquiv path))
+      (fun obs => obs.1.path) (fun obs => obs.2.2) ε
 
 variable {WitOut : Transcript plainRoles (Protocol.narg ProofType) → Type}
 
 /-- For each adaptive prover within the query budget, `E` preserves the joint distribution of the
-statement and outcome. The probability of an admissible input, a valid output witness decoded for
+statement and outcome. The probability of a valid output witness decoded for
 that statement and no valid extracted input witness is at most `ε`. The extractor can use private
 coins, query the shared world and read both parties' public logs. -/
 def knowledgeSoundnessWith
@@ -119,17 +122,17 @@ def knowledgeSoundness
 
 /-- The output relation for unit-output proofs. The accepting verdict `()` has witness `()` at
 every proof. -/
-abbrev proofOutput (ProofType : Type) : PromiseRelation.Family ProofType (fun _ => Unit) :=
-  PromiseRelation.const (.ofRel (fun (_ _ : Unit) => True)) ProofType
+abbrev proofOutput (ProofType : Type) : Relation.Family ProofType (fun _ => Unit) :=
+  Relation.const (.ofRel (fun (_ _ : Unit) => True)) ProofType
 
 /-- For each adaptive prover within the query budget, `E` preserves the joint distribution of the
-statement and outcome. The probability that the verifier accepts an admissible input and `E`
+statement and outcome. The probability that the verifier accepts and `E`
 returns no valid input witness is at most `ε`. The decoder supplies the canonical unit witness for
 every accepting verdict. -/
 def proofKnowledgeSoundnessWith
     (V : NARG.Verifier ambient StmtIn ProofType (fun _ => Unit))
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (inputRelation : PromiseRelation StmtIn) (queryBound : ℕ)
+    (inputRelation : Relation StmtIn) (queryBound : ℕ)
     (E : Extractor.StraightLine ambient (Protocol.narg ProofType) inputRelation.Witness
       (fun _ => Unit))
     (ε : ℝ≥0∞) : Prop :=
@@ -142,7 +145,7 @@ adversary query budget. The existential imposes no computational resource bound 
 def proofKnowledgeSoundness
     (V : NARG.Verifier ambient StmtIn ProofType (fun _ => Unit))
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (inputRelation : PromiseRelation StmtIn) (error : ℕ → ℝ≥0∞) : Prop :=
+    (inputRelation : Relation StmtIn) (error : ℕ → ℝ≥0∞) : Prop :=
   ∃ E, ∀ queryBound, proofKnowledgeSoundnessWith V world counts inputRelation queryBound E
     (error queryBound)
 

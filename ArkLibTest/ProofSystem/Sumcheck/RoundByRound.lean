@@ -37,15 +37,15 @@ variable (F : Type) [Field F] [Fintype F] [DecidableEq F] [SampleableType F] (n 
 -- Migration row: Sumcheck Interactive/RoundByRound #1.
 
 /-- The verifier is round-by-round sound with error `deg / |F|` at every challenge. -/
-example : (verifier F deg n D amb).rbrSoundness impl
-    (legacyLang (Spec.relationRound F n deg D 0).language)
-    ((legacyLang (Spec.relationRound F n deg D (Fin.last n)).language).const _)
+example [Nonempty σ] : (verifier F deg n D amb).rbrSoundness impl
+    (Spec.relationRound F n deg D 0).language
+    (fun _ => (Spec.relationRound F n deg D (Fin.last n)).language)
     (@challengeQueryImpl _ oracleRoles (protocol F deg n) (challengeSampleable F deg n))
     (fun _ => (((deg : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) :=
   verifier_rbrSoundness F deg n D amb init impl
 
-/-- Every prover, with any output, makes a false claim reach the final language with probability
-at most `n * deg / |F|`. -/
+/-- Against every prover, a claim outside the input language reaches the final language with
+probability at most `n * deg / |F|`. -/
 theorem false_claim_bound {Out : Transcript oracleRoles (protocol F deg n) → Type}
     (P : Prover oracleRoles amb (protocol F deg n) Out)
     (stmt : Spec.StatementRound F n 0) (oStmt : ∀ i, Spec.OracleStatement F n deg i)
@@ -61,10 +61,8 @@ theorem false_claim_bound {Out : Transcript oracleRoles (protocol F deg n) → T
   let : MeasurableSpace (Spec.StatementRound F n 0 × ∀ i, Spec.OracleStatement F n deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy F deg n D amb ⟨_, init, impl⟩ Out
   rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
-  have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse)
-    (liftFixtureProver P)
+  have h := hs (stmt, oStmt) hfalse (liftFixtureProver P)
   simp only [liftFixtureProver, Interactive.OracleVerifier.runWithCoins_liftProver] at h
-  erw [soundnessEvent_eq] at h
   refine h.trans (le_of_eq ?_)
   rw [ENNReal.coe_mul, ENNReal.coe_div (by simp), mul_div_assoc]
   simp

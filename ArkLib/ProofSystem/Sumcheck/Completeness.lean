@@ -154,9 +154,9 @@ section Completeness
 
 variable (R : Type) [CommSemiring R] (deg n : ℕ) {d : ℕ} (D : Fin d ↪ R)
 
-/-- The Sumcheck relation at round `i` with unit witness and the trivial promise. -/
+/-- The Sumcheck relation at round `i` with a unit witness. -/
 def roundRelation (i : Fin (n + 1)) :
-    PromiseRelation (Spec.StatementRound R n i × ∀ j, Spec.OracleStatement R n deg j) where
+    Relation (Spec.StatementRound R n i × ∀ j, Spec.OracleStatement R n deg j) where
   Witness _ := Unit
   rel x _ := (x, ()) ∈ Spec.relationRound R n deg D i
 
@@ -189,7 +189,7 @@ theorem perfectCompleteness
           (Prover.withCoins (ambient := ambient) (honestProver D x.1 x.2)))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   let : MeasurableSpace (Fin n → R) := ⊤
-  refine ⟨MeasurableSpace.measurableSet_top, fun x _ hx => ?_⟩
+  intro x _ hx
   rcases x with ⟨stmt, oStmt⟩
   dsimp only
   rw [OracleVerifier.runWithCoins_liftProver, run_verifier_honestProver, liftComp_map,

@@ -27,9 +27,7 @@ The goals are:
 
 ## Design notes
 
-- A constraint system bundles one `Interactive.Oracle.Relation` per index. A relation has no
-  promise on statements. `toPromiseRelation` gives it the trivial promise for the security
-  definitions.
+- A constraint system bundles one `Interactive.Oracle.Relation` per index.
 - The index is `Index`; at index `i` the statement is `Stmt i × OStmt i`. The two components
   distinguish in-the-clear data from committed/oracle data. Use `PUnit` for an absent
   oracle component, or a dependent function type for multiple oracle slots.
@@ -58,10 +56,6 @@ structure ConstraintSystem : Type 1 where
 namespace ConstraintSystem
 
 variable (C : ConstraintSystem)
-
-/-- The underlying relation with the trivial promise, as the security definitions take it. -/
-abbrev toPromiseRelation (i : C.Index) : PromiseRelation (C.Stmt i × C.OStmt i) :=
-  (C.toRelation i).toPromiseRelation
 
 /-- The underlying relation's witness family, specialized to the split statement. -/
 abbrev Wit (i : C.Index) (s : C.Stmt i) (o : C.OStmt i) :=
@@ -165,8 +159,8 @@ end Hom
 
 /-- Morphisms preserve membership in the underlying relation's language. -/
 theorem Hom.isSatisfiable_map {C D : ConstraintSystem} (f : Hom C D)
-    {i : C.Index} {s : C.Stmt i} {o : C.OStmt i} (hs : (C.toRelation i).language (s, o)) :
-    (D.toRelation (f.index i)).language (f.stmt i s, f.oStmt i s o) := by
+    {i : C.Index} {s : C.Stmt i} {o : C.OStmt i} (hs : (s, o) ∈ (C.toRelation i).language) :
+    (f.stmt i s, f.oStmt i s o) ∈ (D.toRelation (f.index i)).language := by
   obtain ⟨w, h⟩ := hs
   exact ⟨f.wit i s o w, f.preserves i s o w h⟩
 
@@ -211,7 +205,7 @@ variable {C : ConstraintSystem} {i : C.Index} (B : BehavioralContract C i)
 /-- Under the assumptions, the constraint system is satisfiable at `i` for every statement.
 This is the most immediately useful corollary of `completeness`. -/
 theorem isSatisfiable_of_assumptions {s : C.Stmt i} (hs : B.Assumptions s) :
-    ∃ o, (C.toRelation i).language (s, o) := by
+    ∃ o, (s, o) ∈ (C.toRelation i).language := by
   obtain ⟨o, w, hsat, _⟩ := B.completeness s hs
   exact ⟨o, w, hsat⟩
 

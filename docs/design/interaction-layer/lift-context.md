@@ -151,17 +151,17 @@ parameter, so the plain and oracle transfers share them.
 
 | Condition | Fields | Transfers |
 |---|---|---|
-| `StatementLens.IsSound` | `proj_sound`: an admissible false outer input projects to an admissible false inner input. `lift_sound`: on such an input, a compatible inner output whose lift is in the outer output language is in the inner output language. | soundness, round-by-round soundness |
+| `StatementLens.IsSound` | `proj_sound`: a false outer input projects to a false inner input. `lift_sound`: on such an input, a compatible inner output whose lift is in the outer output language is in the inner output language. | soundness, round-by-round soundness |
 | `ContextLens.IsComplete` | `proj_complete`: a valid outer input pair projects to a valid inner input pair. `lift_complete`: a compatible honest inner outcome lifts to an honest outer outcome. | completeness at the same error, so perfect completeness |
-| `ExtractorLens.IsKnowledgeSound` | `proj_admissible`, `lift_knowledgeSound`: a valid inner input witness lifts to a valid outer one. `proj_knowledgeSound`: a compatible accepted outer output witness projects to a valid inner one, or every inner input witness lifts to a valid outer one. | round-by-round knowledge soundness |
+| `ExtractorLens.IsKnowledgeSound` | `lift_knowledgeSound`: a valid inner input witness lifts to a valid outer one. `proj_knowledgeSound`: a compatible accepted outer output witness projects to a valid inner one, or every inner input witness lifts to a valid outer one. | round-by-round knowledge soundness |
 
 The round-by-round transfers are first proved for the generic predicates
 `Interactive.rbrSoundness` and `Interactive.rbrKnowledgeSoundness`, given a statement map and an
 implication between the leaf acceptance predicates. The plain and oracle forms then supply that
 implication from `validAcceptance_iff_support` and the lens condition.
 
-- The lifted state function is true on an outer statement that is outside the admissible false
-  region, and otherwise is the inner state function at the projected statement.
+- The lifted state function is true on inputs in the outer language. On other inputs, its value
+  is the inner state at the projected statement.
 - The lifted knowledge state carries the completed transcript and the outer output witness
   beside the inner intermediate witness. Its predicate is the inner predicate, or the shortcut
   that every inner input witness lifts to a valid outer one. Root extraction applies

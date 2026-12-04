@@ -1,4 +1,4 @@
-# D7. Security experiments, adversaries, admissibility, and transfers
+# D7. Security experiments, adversaries, and transfers
 
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** ArkLib PR A (commit 1, neutral relations; commit 5, definitions), ArkLib PR B
@@ -14,21 +14,11 @@ interprets `QueryImpl.addLift impl challengeQueryImpl` (`OracleReduction/Securit
 The run's outcome is `none` (the decision rejected) or the accepted output statement with the
 prover's output. Rejection and missing probability mass are kept distinct.
 
-**Claims and admissibility.** Input and output claims are judged by a problem with an explicit
-admissibility boundary, moved to the neutral module `ArkLib/Relation/Basic.lean`:
-
-```lean
--- intended, not existing (moved from ArkLib/Interactive/Oracle/Claim.lean:165–208)
-structure Problem (S : ClaimFamily PublicCtx) where
-  Witness        : ∀ ctx, S.Claim ctx → Type w
-  admissible     : ∀ ctx, S.Claim ctx → Prop
-  rel            : ∀ ctx claim, Witness ctx claim → Prop
-  rel_admissible : ∀ ctx claim wit, rel ctx claim wit → admissible ctx claim
-```
-
-Composition theorems charge an explicit `δ` for intermediate outputs that are false and
-inadmissible for the suffix theorem, giving `ε₁ + δ + ε₂` as described in
-`docs/design/03-adversarial-oracle-execution.md` (section 4.1).
+**Relations.** `ArkLib/Relation/Basic.lean` defines `Relation` with a statement-dependent
+witness type and a relation predicate. Language membership means a related witness exists.
+Soundness bounds valid acceptance on false inputs. In sequential composition, the middle
+language splits the bound into the prefix error `ε₁` and the suffix error `ε₂`.
+Knowledge soundness requires extraction on every input with a valid accepted output.
 
 **Adversary class.** An adversarial prover is any focal strategy `Strat l .focal s Out` whose
 slots are computations in `OracleComp oSpec`, lifted into the run's monad
@@ -133,9 +123,8 @@ right index, and record D1 guarantees that the set of challenge nodes does not d
 values. Legacy `StateFunction` (`RoundByRound.lean:188`, laws `toFun_empty`, `toFun_next`,
 `toFun_full`) supplies the three laws above, restated over tree prefixes.
 
-Admissibility is currently owned by the frozen `Oracle/Claim.lean` and is tree-independent
-mathematics; ConstraintSystem and Spartan clients need it without importing the interaction
-layer, hence the neutral owner.
+Relations are independent of protocol trees. Constraint-system clients can import them without
+importing the interaction layer.
 
 ## Alternatives considered
 

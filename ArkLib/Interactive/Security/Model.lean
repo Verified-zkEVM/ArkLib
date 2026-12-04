@@ -23,7 +23,6 @@ The classical model (`Verifier.classicalModel`, `OracleVerifier.classicalModel`)
 prover with private coins. The slots are coins, world, and challenges in that order.
 A verifier embeds its queries into the world. The stateful oracle answers world and challenge
 queries, while private draws preserve its state.
-The relation objects retain their explicit admissibility boundary.
 
 ## How the pieces fit
 
@@ -86,7 +85,7 @@ noncomputable def AdversaryModel.ofFamily {StmtIn Outcome : Type} [MeasurableSpa
 outcome. The public context `ctx` selects the statement type `StmtOut ctx` and relation `P ctx`.
 The witness type may depend on both the context and the statement the verifier accepts. -/
 structure OutputJudgement (Outcome : Type) {Context : Type} {StmtOut : Context → Type}
-    (P : PromiseRelation.Family Context StmtOut) where
+    (P : Relation.Family Context StmtOut) where
   /-- The public context of an outcome, which selects its statement type. -/
   context : Outcome → Context
   /-- The verifier's verdict, a statement at the outcome's context, or `none` for rejection. -/
@@ -101,7 +100,7 @@ is the shape path of the outcome's transcript. -/
 def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly} {protocol : FreeM P PUnit}
     {ProverOut : Transcript roles protocol → Type} {StmtOut : Path protocol → Type}
-      (outputRelation : PromiseRelation.Family (Path protocol) StmtOut)
+      (outputRelation : Relation.Family (Path protocol) StmtOut)
     (readStatement : ∀ tr, ProverOut tr → Option (StmtOut tr.path))
     (readWitness : ∀ obs : Outcome roles protocol ProverOut StmtOut, ∀ t,
       obs.2.2 = some t → Option ((outputRelation (Transcript.path obs.1)).Witness t)) :
@@ -115,7 +114,7 @@ def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
 witness is in the relation `P`. `AdversaryModel.knowledgeSoundness` bounds the probability that
 this event holds while the extractor finds no valid input witness. -/
 def OutputJudgement.valid {Outcome Context : Type} {StmtOut : Context → Type} {P :
-    PromiseRelation.Family Context StmtOut}
+    Relation.Family Context StmtOut}
     (J : OutputJudgement Outcome P) (obs : Outcome) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
     ∃ wit, J.witness obs stmt h = some wit ∧ (P (J.context obs)).rel stmt wit
@@ -123,7 +122,7 @@ def OutputJudgement.valid {Outcome Context : Type} {StmtOut : Context → Type} 
 /-- The verifier accepts the prover's claimed statement, and the decoded witness satisfies `P`
 at that statement. -/
 def OutputJudgement.honest {Outcome Context : Type} {StmtOut : Context → Type} {P :
-    PromiseRelation.Family Context StmtOut}
+    Relation.Family Context StmtOut}
     (J : OutputJudgement Outcome P) (obs : Outcome) : Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
     J.proverStatement obs = some stmt ∧

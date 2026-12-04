@@ -204,8 +204,8 @@ example {R : Type} [CommSemiring R] [DecidableEq R] [IsDomain R] [Fintype R]
     (intervalVerifier R deg n D a start count finish.le).soundness
       ((StatefulOracle.mk _ init impl).prod (.ofStateless
       (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
+      (intervalInputRelation D ⟨start, by omega⟩).language
+      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count))
       ((count : ENNReal) * (((deg : NNReal) / Fintype.card R : NNReal) : ENNReal)) :=
   intervalVerifier_soundness D a ⟨_, init, impl⟩ start count finish
 

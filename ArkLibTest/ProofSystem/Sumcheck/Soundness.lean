@@ -28,18 +28,8 @@ def accepted {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D : Fin d ↪ 
     {Out : Transcript oracleRoles (protocol R deg n) → Type} :
     Set (Outcome oracleRoles (protocol R deg n) Out
       (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
-  {obs | ∃ t, obs.2.2 = some t ∧ t ∈ (Spec.relationRound R n deg D (Fin.last n)).language}
-
-/-- The soundness event of the Sumcheck languages is the acceptance event. -/
-theorem soundnessEvent_eq {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D : Fin d ↪ R)
-    {Out : Transcript oracleRoles (protocol R deg n) → Type} :
-    {obs : Outcome oracleRoles (protocol R deg n) Out
-        (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) |
-      ∃ t, obs.2.2 = some t ∧
-        (legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).language t} =
-      accepted D := by
-  ext obs
-  exact exists_congr fun t => and_congr_right fun _ => legacyLang_language _ t
+  {⟨_, _, decision⟩ |
+    ∃ t, decision = some t ∧ t ∈ (Spec.relationRound R n deg D (Fin.last n)).language}
 
 /-! ## Rejection -/
 
@@ -99,11 +89,10 @@ theorem oneRound_soundness {Out : Transcript oracleRoles (protocol R deg 1) → 
   let : MeasurableSpace (Spec.StatementRound R 1 0 × ∀ i, Spec.OracleStatement R 1 deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy R deg 1 D amb ⟨_, init, impl⟩ Out
   rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
-  have h := hs (stmt, oStmt) trivial (by simpa only [legacyLang_language] using hfalse)
+  have h := hs (stmt, oStmt) hfalse
     (P.simulate (QueryImpl.ofLift amb (OracleComp (unifSpec + amb))))
   rw [OracleVerifier.runWithCoins_liftProver] at h
   rw [Nat.cast_one, one_mul] at h
-  rw [← soundnessEvent_eq]
   exact h
 
 /-- A committed message obeys the one-round bound. -/
@@ -400,7 +389,8 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] [Fintype R] [SampleableType
 example (D : Fin d → R) :
     (indexedVerifier R deg n D ambient).soundness ((StatefulOracle.mk _ init impl).prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
-      (indexedInputRelation D) (indexedOutputRelation (R := R) (deg := deg) (n := n))
+      (indexedInputRelation D).language
+        (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness D ambient ⟨_, init, impl⟩
 
@@ -408,8 +398,9 @@ example (D : Fin d → R) :
 interaction layer. -/
 example (domain : List R) :
     (indexedVerifier R deg n domain.get ambient).soundness ((StatefulOracle.mk _ init impl).prod
-      (.ofStateless (indexedDraw (R := R) (deg := deg) n))) (indexedInputRelation domain.get)
-      (indexedOutputRelation (R := R) (deg := deg) (n := n))
+      (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
+        (indexedInputRelation domain.get).language
+      (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness_list ambient ⟨_, init, impl⟩ domain
 
