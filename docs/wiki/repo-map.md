@@ -94,7 +94,8 @@ home_page/            site assets and assembled website root
   `Completeness/Shared.lean`.
 - `ArkLib/Security/` contains only shared security machinery: `Game.lean` initializes
   and executes a shared oracle, and `PrivateCoins.lean` separates private samples from
-  public-query budgets and logs. With `open scoped QueryImpl`, `left + right` also combines
+  public-query budgets and logs. `DuplexSponge/` holds the ideal overwrite-duplex sponge and its
+  hash and permutation oracles, shared by the legacy and interaction-layer DSFS compilers. With `open scoped QueryImpl`, `left + right` also combines
   handlers in different monads when one lifts into the other. Same-monad sums keep their existing
   meaning; otherwise the left monad is preferred, then the right. Use `addLift` with an explicit
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
@@ -260,8 +261,9 @@ home_page/            site assets and assembled website root
   that are not yet formalized.
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
-- `DuplexSponge/Defs.lean` defines the duplex sponge interface.
-  `DuplexSpongeOracleFamily.sample` samples the hash function and permutation once.
+- `DuplexSponge/Defs.lean` defines the DSFS proof payload. The ideal sponge and its oracles
+  live in `ArkLib/Security/DuplexSponge/` (`Sponge.lean`, `Oracle.lean`), which imports neither
+  interaction layer. `DuplexSpongeOracleFamily.sample` samples the hash function and permutation once.
   `DuplexSpongeOracleFamily.withStatefulOracle` keeps that realization fixed while threading
   the ambient state.
   The reference protocol runner lives in `DuplexSponge/Completeness/ReferenceExecution.lean`.
@@ -275,8 +277,8 @@ home_page/            site assets and assembled website root
   existing security machinery. Exact computation equalities connect the application compilers
   to those compatibility views without changing oracle effects. See
   [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
-- `FiatShamir/Codec.lean` owns the protocol-message codec. `DuplexSponge/Sponge.lean` owns the
-  ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the optimized round runner and the
+- `FiatShamir/Codec.lean` owns the protocol-message codec.
+  `ArkLib/Security/DuplexSponge/Sponge.lean` owns the ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the optimized round runner and the
   length-parameterized prover and verifier compilers.
   `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
   uses the same salt for every round. The canonical FS transformation is `fiatShamirSalted δ sampleSalt`
@@ -320,8 +322,8 @@ home_page/            site assets and assembled website root
   `DuplexSponge/Permutation/CapacityBounds.lean`. The rate-block budget and capacity loss live in
   `DuplexSponge/Completeness/ErrorBound.lean`. Generic permutation oracle specifications,
   conditioning, subdistribution, uniform restriction, programming, and comparison lemmas live
-  in `ArkLib/Security/PermutationProgramming/`; `DuplexSponge/Sponge.lean` re-exports the
-  oracle specifications from `Oracle.lean` there. `Data/Equiv/VectorAppend.lean` splits a
+  in `ArkLib/Security/PermutationProgramming/`; `ArkLib/Security/DuplexSponge/Sponge.lean`
+  re-exports the oracle specifications from `Oracle.lean` there. `Data/Equiv/VectorAppend.lean` splits a
   vector into two fixed-length pieces.
 - General DSFS probability and sampling infrastructure comes from VCV-io: `discreteTVDist` with
   mixture and triangle bounds in `VCVio/EvalDist/DiscreteTVDist` and

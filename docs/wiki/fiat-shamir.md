@@ -161,7 +161,8 @@ knowledge-soundness entry points have explicit salt-length parameters. DSFS pres
 honest verifier interface.
 
 `FiatShamir/Codec.lean` owns the message codec.
-`DuplexSponge/Sponge.lean` owns the ideal-oracle sponge state and operations, and
+`ArkLib/Security/DuplexSponge/Sponge.lean` owns the ideal-oracle sponge state and operations,
+`ArkLib/Security/DuplexSponge/Oracle.lean` owns the ideal hash and permutation oracles, and
 `DuplexSponge/Construction.lean` owns the DSFS prover and verifier compilers.
 `DuplexSponge/Completeness.lean` exposes perfect and quantitative completeness for the proof
 payload and its byte serialization. The quantitative theorems take a

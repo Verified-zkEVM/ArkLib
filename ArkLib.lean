@@ -126,6 +126,7 @@ public import ArkLib.OracleReduction.Equiv
 public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Bounds
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
 public import ArkLib.OracleReduction.Salt
 public import ArkLib.OracleReduction.Security.Rewinding
 public import ArkLib.ProofSystem.BatchedFri.EndToEnd
