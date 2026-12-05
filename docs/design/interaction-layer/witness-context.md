@@ -1,286 +1,568 @@
 # Witness types indexed by the prover's context
 
-**Status:** Draft for discussion. Nothing in this note is implemented.
-**Base:** `origin/main` at `985998d8db`.
+**Status** Draft design against ArkLib at `985998d8db`. The owner has settled the output index.
+The Lean sketches specify prototype targets. They have not been elaborated.
 
-This note proposes one typing rule for witnesses and the security definitions that follow from
-it. The rule removes the output decoder from knowledge soundness, so that knowledge soundness
-reads the prover's witness directly, as in Chiesa and Yogev, *Building Cryptographic Proofs from
-Hash Functions*, Definition 10.2 (CY). It keeps witness types that depend on data, such as a
-trace length, which the prover knows when it outputs its witness.
-
-Lean blocks marked "intended, not existing" specify work. They are not evidence that a
-declaration exists or that a theorem is proved.
+A reduction should check the witness the prover actually outputs against the statement the
+verifier actually accepts. Give the witness a type indexed by the input context and the public
+prover messages on the shape path. This Lean typing rule lets the prover submit a witness before
+the verifier decides. It also lets a prover choose a size that determines its witness type.
 
 ## The problem
 
-### Knowledge soundness reads the witness through a decoder that the caller chooses
+### The current judgement can change the submitted witness
 
-In CY Definition 10.2 the prover outputs a witness `w'`, the verifier outputs a statement `x'`,
-and the bad event is that `(x', w')` lies in the output relation while the extractor fails. The
-legacy layer states exactly this: `Verifier.knowledgeSoundnessWith`
-(`ArkLib/OracleReduction/Security/Basic.lean:379`) checks `(stmtOut, witOut) ∈ relOut` on the
-prover's own `witOut`.
+Chiesa and Yogev (CY) state straight-line knowledge soundness for **proofs** in Definition
+23.1.6 of the edition pinned by ArkLib. Their event is acceptance and failure to extract a
+valid input witness. Section 10.2 of that edition concerns adaptive soundness. The corresponding
+**reduction** event checks the verifier's output instance and the prover's output witness
+together. Arnon, Boneh, and Fenzi give that event explicitly in Definition A.3 for interactive
+oracle reductions (IORs). ArkLib's legacy `Verifier.knowledgeSoundnessWith` checks precisely
+this output pair. The paper also bounds extraction time. ArkLib's classical straight-line
+interface by itself gives no such bound. [CY, pinned edition](https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.pdf) · [IOR Definition A.3](https://eprint.iacr.org/2026/680.pdf#page=44) · [Legacy game, line 379](../../../ArkLib/OracleReduction/Security/Basic.lean#L379)
 
-The interaction layer reads the witness through `Extractor.OutputDecoder`
-(`ArkLib/Interactive/Security/Extractor.lean:301`), which the theorem statement supplies:
+The interaction layer lets a strategy return an arbitrary `ProverOut tr`.
+A member of `Relation.Family (Path protocol) StmtOut` has witness type
+`(outputRelation tr.path).Witness t` at the verifier's accepted value `t`.
+The return type of the strategy cannot refer to that future value. To bridge the two types,
+`Extractor.OutputDecoder` lets the caller read an optional claim from the prover output,
+read an optional relation witness from the whole outcome at an accepted verdict, and convert
+that witness to the extractor's input type. `OutputJudgement.valid` uses the verdict and the
+decoded witness. Only `OutputJudgement.honest` also checks claim agreement.
+[Relation](../../../ArkLib/Relation/Basic.lean#L31) · [Decoder](../../../ArkLib/Interactive/Security/Extractor.lean#L301) · [Both events](../../../ArkLib/Interactive/Security/Model.lean#L116)
 
-```lean
-structure Extractor.OutputDecoder (outputRelation : Relation.Family (Path protocol) StmtOut) where
-  claim   : ∀ tr, ProverOut tr → Option (StmtOut tr.path)
-  witness : ∀ (obs : Outcome roles protocol ProverOut StmtOut) t, obs.2.2 = some t →
-    Option ((outputRelation obs.1.path).Witness t)
-  convert : ∀ tr t, (outputRelation tr.path).Witness t → WitOut tr
-```
+The classical plain and oracle wrappers take a decoder. The adaptive interactive and NARG
+wrappers take a decoder **per chosen statement**. The plain state-restoration (SR) knowledge **definition** takes separate functions for the claim, the witness, and conversion. The generic knowledge
+definition takes a judgement and an extraction interface. Round-by-round (RBR) knowledge
+already accepts a terminal witness directly. These differences matter in four examples.
 
-Every knowledge-soundness notion takes one: the classical plain and oracle forms
-(`Security/KnowledgeSoundness.lean`), the adaptive state-restoration forms
-(`Security/StateRestoration/Adaptive.lean`), the NARG forms (`NonInteractive/Security.lean`),
-and the Fiat–Shamir transfer (`FiatShamir/KnowledgeSoundness.lean`). Because the caller chooses
-the decoder, the definitions accept unfaithful statements:
+| Case | What the present game establishes |
+| --- | --- |
+| Missing witness | A witness reader that always returns `none` gives the knowledge bad event mass zero. The extractor must still meet its marginal and cost obligations. |
+| Chosen input | In `NARGDecoder` the same unit proof, witness, and verdict yield a valid output only on the true input. The *output relation* accepts the unit pair on either input. The decoder makes the difference. |
+| Completed challenge | In `StateRestorationWitness.Coin`, at budget zero, XOR of a fixed Boolean payload with a fresh completion bit gives sharp error ½ for the named failing extractor. Reading the payload directly gives bad mass 1 for payload `true` and 0 for `false`. Thus the worst-case error for that extractor changes to 1. |
+| Guess of a fresh verdict | In `NARGExtractionSequence.FreshBit`, `guessDecoder.witness` already returns the submitted bit. The **relation** requires equality with a bit the decision draws later. Error ½ persists under a direct read. The composed unit-output verifier still has error 1 on the false input. |
 
-1. **Vacuity.** The decoder `witness := fun _ _ _ => none` never yields a valid output, so every
-   verifier is knowledge sound with error 0.
-2. **Input dependence.** The NARG and adaptive notions take `StmtIn → OutputDecoder`. The same
-   accepted proof can be valid under one input statement and invalid under another.
-3. **Reading challenges the prover never saw.** In the state-restoration game the prover fixes its
-   payload before the game completes the challenges. Since #1661 the decoder reads the completed
-   view. The test with a Boolean payload decoded as `payload XOR challenge` and an output relation
-   that accepts only `true` gives error 1/2 for a failing extractor. Under a direct read, a prover
-   that submits `true` is valid with probability 1, so the true error is 1.
-4. **Guessing.** A decoder that reads a guess from the payload and returns a valid witness only
-   when the guess matches the verdict makes an always-accepting verifier look knowledge sound.
+The last case distinguishes an artificial decoder filter from a genuine relation. If the relation
+accepts every bit, a caller could previously discard mismatches at decoding time. Removing that
+choice restores bad mass 1 for a failing extractor. If the relation itself requires a match,
+changing its event would change the mathematical claim. [Input-dependent test](../../../ArkLibTest/Interactive/NARGDecoder.lean) · [XOR test](../../../ArkLibTest/Interactive/StateRestorationWitness.lean#L154) · [Fresh-bit counterexample](../../../ArkLibTest/Interactive/NARGExtractionSequence.lean#L208)
 
-The canonical decoders in the library all read the witness directly: `OutputReader.ofPair`, the
-unit decoder of `proofOutput`, `knowledgeOutputDecoder`
-(`ArkLib/Interactive/Legacy/Security.lean:501`) and `knowledgeOutputDecoderOn`
-(`ArkLib/Interactive/Legacy/OracleKnowledge.lean:188`). Decoders that do anything else appear
-only in tests and as the generic parameter of the Fiat–Shamir transfer.
+### History of the interface
 
-### Why a decoder exists
+The dates below are GitHub merge dates in UTC. The two December merges occurred on December 2
+in Arizona.
 
-The first judgement in #1473 (Nov 9) already had a witness reader
-`witness : ∀ obs stmt, verdict obs = some stmt → Witness stmt`. The reason is typing, and it is
-real:
+| Merge | Relevant change |
+| --- | --- |
+| [#1473](https://github.com/Verified-zkEVM/ArkLib/pull/1473), Nov 9, `3b2e5039ce` | The original core `OutputJudgement` in `ArkLib/Interaction/Core/Security/Completeness.lean` took a total witness reader with result `P.Witness () stmt` given `verdict obs = some stmt`. |
+| [#1573](https://github.com/Verified-zkEVM/ArkLib/pull/1573), Nov 25, `3ce0c95d9f` | Removed the older generic layer. Its `Reduction.then` passed `⟨i, stmt, tr₁⟩` to the suffix. Its middle statement and witness *types* depended on `i` and the old tree path. That path could record challenge values. |
+| [#1647](https://github.com/Verified-zkEVM/ArkLib/pull/1647), Dec 3, `438c85d9ea` | Added plain statement-keyed SR. Made claim and witness readouts optional and introduced `Extractor.OutputReader` and `Extractor.OutputDecoder`. |
+| [#1661](https://github.com/Verified-zkEVM/ArkLib/pull/1661), Dec 3, `e54ac52386` | Addressed [#1649](https://github.com/Verified-zkEVM/ArkLib/issues/1649) from #1647 by passing the authoritative completed view to the SR witness reader, allowing optional claims in concrete completeness, and updating the legacy constructors. Addressed [#1651](https://github.com/Verified-zkEVM/ArkLib/issues/1651) from #1648 by allowing the SR-to-RBR witness conversion to fail and requiring it to succeed on supported valid acceptances. |
 
-- A prover outputs a value of an abstract type `ProverOut tr`, not a pair of statement and
-  witness.
-- `Relation.Witness : S → Type` (`ArkLib/Relation/Basic.lean:31`) makes the witness type depend
-  on the statement. The statement that matters is the verifier's output `t`.
-- In NARG and state-restoration games the prover fixes its output before `t` exists. Lean cannot
-  give the prover an output of type `Witness t` for a `t` that the run has not produced yet.
+GitHub records #1649 as closed and #1651 as open at this audit on December 5. The merged
+code contains the partial conversion requested in #1651.
 
-On paper there is no problem: `w'` is a bit string, and a string of the wrong shape simply fails
-the relation. In Lean the witness type itself depends on `t`, so some function must turn the
-prover's output into a `Witness t`. The defect is not that a function exists. The defect is that
-the theorem statement chooses it.
-
-Later changes widened the choice. #1647 (Dec 2) made the readers return `Option` and packaged
-them as `OutputDecoder`. #1661 (Dec 2, from issues #1649 and #1651) let the state-restoration
-decoder read the completed view, motivated by the XOR example above, and let the round-by-round
-decoder fail, because a round-by-round witness family can be empty on rejected transcripts.
-
-### Where challenges enter witness types
-
-Record D1 (`docs/design/interaction-rebuild/D1-signatures-and-shape.md`) erases challenges and
-oracle payloads from the shape path: `Transcript.path` keeps the prover messages and drops the
-rest (`ArkLib/Interactive/Transcript.lean:87`). Output statement types are indexed by the path
-(`StmtOut : Path protocol → Type`), so they follow D1.
-
-Witness types do not. `(outputRelation path).Witness t` depends on the statement value `t`, and
-`t` may contain challenges, such as the Sumcheck point or a random prime. A relation can
-therefore make a witness type depend on a challenge, which D1 forbids for shapes for the same
-reason: Fiat–Shamir must not change types when it replaces challenges with hash outputs.
-
-Composition carries the same dependence across seams. `Reduction.append`
-(`ArkLib/Interactive/Composition/Reduction.lean:175`) has the prefix prover hand over
-`(t : StmtOut tr.path) × W₂ tr.path t`. The suffix's witness type `W₂ path t` depends on the
-middle statement `t`, which may contain prefix challenges.
+The legacy bridges use `Extractor.OutputReader.ofPair`, which reads the second component,
+and use identity conversion. The NARG proof specialization supplies the unique unit witness.
+The Fiat–Shamir transfer constructs SR readouts from the supplied NARG decoder. Its
+`FiatShamir.srWitness` ignores the completed SR view. General SR readouts can use it.
+[Plain bridge](../../../ArkLib/Interactive/Legacy/Security.lean#L501) · [Oracle bridge](../../../ArkLib/Interactive/Legacy/OracleKnowledge.lean#L188) · [Unit specialization](../../../ArkLib/Interactive/NonInteractive/Security.lean#L125) · [SR translation](../../../ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean#L102)
 
 ## Proposal
 
-### The rule
+### The context and the prover output
 
-Every relation family has a *context*. Witness types depend on the context only. Statement values
-enter only the relation's predicate.
-
-```lean
--- intended, not existing
-/-- A relation family whose witness type depends on the context only. -/
-structure CtxRelation (Ctx : Type) (Stmt : Ctx → Type) where
-  Witness : Ctx → Type
-  rel : (c : Ctx) → Stmt c → Witness c → Prop
-```
-
-In today's API this is a `Relation.Family Ctx Stmt` whose member at `c` is
-`Relation.ofRel (rel c)`, with witness type `Witness c`.
-
-The context of a run is the data the prover knows and did not receive as a challenge:
-
-- **Input context:** data fixed before the run, such as a constraint-system index, a size bound,
-  or the input statement itself when the run starts.
-- **Output context:** the input context and the prover's messages. It never contains a challenge.
-
-### Security definitions read the witness directly
-
-The prover's output contains a value `w : Witness ctxOut`. Because the prover knows `ctxOut` when
-it outputs, this is CY's `w'` with a Lean type.
-
-- **Knowledge soundness:** the bad event is
-  `rel ctxOut verdict w ∧ the extractor fails`, where `verdict` is the verifier's output.
-- **Completeness:** on an honest run, the verifier accepts with `verdict` and
-  `rel ctxOut verdict w` holds.
-- **Soundness:** unchanged. It talks about languages and needs no witness.
-
-No decoder, no `Option` reader and no claim reader appear in these definitions. The extractor
-receives `w` at its own type.
+Use the same index for the tree's continuation, the output statement type, and the output
+witness type. At input context `c` and tree `tree c`, the output index is `⟨c, tr.path⟩`.
+D1 keeps the public prover messages in that path. It erases the values of challenges and oracle
+messages. The prover knows the public messages it submits. In the BCS transformation a
+commitment replaces an oracle payload on the compiled public path. The commitment alone supplies no payload with which to index a
+compiled witness.
+[D1](../interaction-rebuild/D1-signatures-and-shape.md) · [Transcript.path](../../../ArkLib/Interactive/Transcript.lean#L87) · [Oracle elimination design](../04-oracle-elimination-compiler.md)
 
 ```lean
 -- intended, not existing
-def Verifier.knowledgeSoundness
-    (relIn : CtxRelation CtxIn StmtIn) (relOut : CtxRelation CtxOut StmtOut)
-    (ctxOut : (c : CtxIn) → Path (protocol c) → CtxOut)
-    (V : Verifier …) (ε : …) : Prop :=
-  ∃ E, ∀ c stmt P, Pr[ let (tr, w, verdict) ← run P V c stmt;
-      (∃ t, verdict = some t ∧ relOut.rel (ctxOut c tr.path) t w) ∧
-      ¬ relIn.rel c stmt (E c stmt tr w) ] ≤ ε
+structure CtxRelation (C : Type) (S : C → Type) where
+  Witness : C → Type
+  rel : (c : C) → S c → Witness c → Prop
+
+def CtxRelation.language {C : Type} {S : C → Type} (R : CtxRelation C S) (c : C) :
+    Set (S c) := {x | ∃ w, R.rel c x w}
+
+variable {C : Type} (tree : C → Protocol) (S : C → Type)
+abbrev EndCtx := (c : C) × Path (tree c)
+variable (T : EndCtx tree → Type)
+variable (I : CtxRelation C S) (O : CtxRelation (EndCtx tree) T)
+
+-- At a fixed c these are ordinary output families for the existing runner.
+abbrev Submitted (c : C) (tr : Transcript plainRoles (tree c)) :=
+  O.Witness ⟨c, tr.path⟩
+abbrev HonestOut (c : C) (tr : Transcript plainRoles (tree c)) :=
+  Option (T ⟨c, tr.path⟩) × O.Witness ⟨c, tr.path⟩
 ```
+
+A context-indexed relation embeds into today's API as `fun c => Relation.ofRel (I.rel c)`.
+Choose the public input context with the protocol, before the security quantifiers. For example,
+an indexed constraint system can put its size in `c` and its instance values in `S c`.
+A top-level game may put the entire explicit input in `c` when the parties have it. At an
+internal boundary the only extension is the prefix path. Treating the verifier's verdict, its
+oracle answers, or its concrete output oracles as a fresh input context would evade the rule.
+Changing the value of a public input may change a relation explicitly indexed by that input.
+For a theorem about one output relation independent of the chosen statement, quantify over
+`x : S c` with the same `O`, or prove the relation factors through the advertised size.
+
+Use the witness itself as the malicious prover's return value. A strategy may carry arbitrary
+private data before returning it. An honest reduction also returns its own claim when it has
+one. The optional claim accommodates honest endpoints with no claim on rejection. At an append
+boundary the prefix must actually hand a statement to the suffix prover. There the product
+`T k × O.Witness k` supplies a total claim, embedded as `(some t, w)` when assessing prefix
+completeness. D3 still allows arbitrary transcript-indexed private outputs in the execution API.
+A protocol that keeps auxiliary output can put it beside the witness and use a fixed product
+projection. Changing that auxiliary data alone cannot change the witness that the game checks.
+
+### Security definitions
+
+Here are the intended plain interfaces at one fixed input context. In these signatures `s` is
+its tree, `X` its statement type, `A` its input witness type, and `rin : X → A → Prop` its input
+predicate. Write `T : Path s → Type` and `O : CtxRelation (Path s) T` for the restrictions
+of the global families at that context. The same `O` applies to every `x : X`. The signatures use one ambient specification for both parties. The existing lawful embeddings
+extend them to a smaller verifier specification. The soundness signature already exists.
+
+```lean
+-- intended, not existing
+variable {ι X A : Type} {ambient : OracleSpec ι} {s : Protocol}
+variable {T : Path s → Type}
+abbrev W (O : CtxRelation (Path s) T) (tr : Transcript plainRoles s) := O.Witness tr.path
+abbrev H (O : CtxRelation (Path s) T) (tr : Transcript plainRoles s) :=
+  Option (T tr.path) × W O tr
+local notation "RunOracle" => StatefulOracle unifSpec (ambient + challengeSpec plainRoles s)
+
+Reduction.completeness
+  (rin : X → A → Prop) (O : CtxRelation (Path s) T)
+  (R : Reduction ambient s X (fun _ => A) T (H O)) (oracle : RunOracle) (ε : ℝ≥0∞) : Prop
+Verifier.soundness (V : Verifier ambient s X T) (oracle : RunOracle)
+  (Lin : Set X) (Lout : (p : Path s) → Set (T p)) (ε : ℝ≥0∞) : Prop
+Verifier.classicalKnowledgeSoundnessWith (V : Verifier ambient s X T) (oracle : RunOracle)
+  (rin : X → A → Prop) (O : CtxRelation (Path s) T)
+  (E : Extractor.StraightLine ambient s (fun _ : X => A) (W O)) (ε : ℝ≥0∞) : Prop
+Verifier.classicalKnowledgeSoundness (V : Verifier ambient s X T) (oracle : RunOracle)
+  (rin : X → A → Prop) (O : CtxRelation (Path s) T) (ε : ℝ≥0∞) : Prop
+```
+
+Write `v` for the verifier's optional verdict and `p` for the path in the outcome.
+
+- **Completeness.** For all `x w` with `rin x w`, run the honest prover on that very `w`.
+  With probability at least `1 - ε`, its output `(claim, w')` satisfies
+  `∃ t, v = some t ∧ claim = some t ∧ O.rel p t w'`. Compare the two parties' actual
+  outputs even at a terminal reduction. Reading only the verifier's statement would certify
+  a prover that hands the wrong statement to the next stage. A failed run contributes no
+  success mass. For a proof the accepting claim and output witness can both be unit.
+- **Soundness.** For every adversary and arbitrary private output family, the probability of
+  `x ∉ Lin ∧ ∃ t, v = some t ∧ t ∈ Lout p` is at most `ε`. Keep the existing
+  language-based definition and its quantification over provers that need never produce a witness.
+- **Knowledge soundness with extractor `E`.** For every adversary let `μ` be the joint
+  extraction experiment on `⟨x, obs, extracted⟩`. Its projection onto `(x, obs)` must equal
+  the run distribution, its interface cost must meet the budget, and it must satisfy
+  `μ {⟨x, obs, extracted⟩ | (∃ t, obs.2.2 = some t ∧ O.rel obs.1.path t obs.2.1) ∧ ∀ w ∈ extracted, ¬ rin x w} ≤ ε`.
+  On acceptance pass the submitted `obs.2.1` to `E` with
+  the input, transcript, and the two world-query logs in the state left by the run.
+  On rejection record `none`. Extraction may also return `none` on acceptance. Classical
+  straight-line cost is zero. Use the discrete spaces and marginal condition of the present
+  model. Knowledge soundness quantifies `∃ E` **before** the adversary.
+
+For oracle reductions the same three signatures use `s : OracleProtocol`, `oracleRoles`,
+input bundle `B`, and output bundles `D : Path s → OracleBundle`. More precisely substitute
+`X × B.Data` for the input relation domain and `U p := T p × (D p).Data` for the output
+relation domain. Take `O : CtxRelation (Path s) U`, `W tr := O.Witness tr.path`, and
+`H tr := Option (U tr.path) × W tr`. The reduction argument is
+`OracleReduction ambient s X B (fun _ => A) T D H`, the verifier argument is
+`OracleVerifier ambient s X T B D`, and the extractor is
+`Extractor.OracleStraightLine ambient s (fun _ : X × B.Data => A) W`.
+The honest claim comparison includes the materialized output data. The verifier itself still
+receives only the explicit input and query access. [Oracle verifier and output](../../../ArkLib/Interactive/Oracle/Verifier.lean#L102) · [Completeness](../../../ArkLib/Interactive/Security/Completeness.lean#L142) · [Knowledge soundness](../../../ArkLib/Interactive/Security/KnowledgeSoundness.lean)
 
 ### Composition
 
-The suffix's context is computed from the prefix's context and the prefix path. Its input
-statement is the prefix's output statement, and its input witness has type `W₂ ctx₂`, which the
-prefix prover can produce because it knows `ctx₂`.
+**Append works with a shared middle relation and agreement on the middle statement.** Fix
+`c` and write `M p` for the prefix output statement type and `B p` for its witness type.
+The middle context is `⟨c,p⟩`. In particular, the suffix witness family is constant in its
+input statement. Today's `Reduction.append` already specialises to this type.
+
+```lean
+-- intended, not existing as a context-indexed API
+variable {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
+variable {M B : Path s₁ → Type}
+variable {U : (p : Path s₁) → Path (s₂ p) → Type}
+variable {Out : (p : Path s₁) → Transcript plainRoles (s₂ p) → Type}
+
+Reduction.append
+  (R₁ : Reduction ambient s₁ X (fun _ => A) M (fun tr => M tr.path × B tr.path))
+  (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (M p) (fun _ => B p) (U p) (Out p)) :
+  Reduction ambient (s₁.append s₂) X (fun _ => A) (splitFamily U) (splitOut Out)
+```
+
+Choose `Out p tr₂` with its witness field at `⟨⟨c,p⟩,tr₂.path⟩`.
+`Path.split` and `Transcript.split_paths_eq` identify this index on an appended run.
+The suffix prover receives the prefix prover's pair. The suffix verifier receives the accepted
+prefix verdict. Prefix completeness establishes equality of the two statements and validity
+of the handed-over witness. With one middle relation and identity input conversion, today's
+`hglue` follows by projection. The proof still needs `hreorder` (or its pure or stateless
+sufficient condition) and suffix completeness from **every** possible ambient start state.
+The error remains `ε₁ + ε₂`. The oracle theorem also takes `OutputCompatibility` to construct
+the appended verifier. [Append](../../../ArkLib/Interactive/Composition/Reduction.lean#L175) · [Plain and oracle completeness](../../../ArkLib/Interactive/Security/Composition/Completeness.lean#L327)
+
+**Knowledge composition still needs a seam proof.** `KnowledgeStateFunction.append` requires
+every true suffix root to extract `some w` with `validMid stmt tr₁ w`. A common carrier gives
+the right type for `w`. It supplies no proof of validity. The standalone plain
+`Verifier.rbrKnowledgeSoundness_append_prefix` additionally identifies every supported accepted
+middle statement with `mid stmt tr₁`, relates the suffix input predicate to prefix validity
+(`glue`), and transfers the output predicate (`hout`). With shared relations
+`midWitness` can be identity and `outWitness` can transport along the split. Keep the
+accepted-middle premise and the combined draws and errors. The oracle code proves acceptance
+decomposition with routed data and a shared intermediate state. Its fixture composes
+certificates using a separate acceptance lemma. It supplies no general standalone oracle
+knowledge composition theorem. Unconditional sequential composition of classical NARG knowledge
+fails even with direct reads, as the fresh-bit test above shows.
+[Certificate seam](../../../ArkLib/Interactive/Security/Composition/KnowledgeStateFunction.lean#L590) · [Standalone theorem and oracle decomposition](../../../ArkLib/Interactive/Security/Composition/RoundByRoundKnowledge.lean#L440)
+
+### Oracle outputs and context lenses
+
+**Oracle routing works with path-indexed carriers.** D3 and D6 distinguish the shape path,
+the verifier view, and the full transcript. `decide` sees public messages, challenge values,
+and markers for sent oracles. It reaches payloads through queries. `outputMap` sees the
+explicit input, path, and view and returns a lawful `OracleMap`. Its data component can
+materialize an output from the input and sent oracles. Its query implementation must agree
+with that data component. It cannot query the ambient oracle or take the decision result as
+an argument. Consequently a challenge may change the *value* of an exported oracle, even for
+the same path and witness type. The output predicate may inspect the accepted pair. An answer-only relation additionally
+needs invariance under equal oracle behaviour.
+[D3](../interaction-rebuild/D3-transcript-indexed-state.md) · [D6](../interaction-rebuild/D6-oracle-access.md) · [Output compatibility](../../../ArkLib/Interactive/Composition.lean#L769)
+
+**Lifting needs maps between the declared contexts.** Use `f : Couter → Cinner` and a
+statement projection `∀ c, Souter c → Sinner (f c)`. Instantiate today's lenses on the
+same tree at each context (or transport along a specified tree equality). The output indices
+then correspond by `⟨c,p⟩ ↦ ⟨f c,p⟩`. The honest `WitnessLens.lift` may compute a new
+*witness value* from the input witness and the full transcript. It must also map an honest
+inner claim by the statement lens. The lifted prover commits to its outer witness in its
+own output. For extraction, `witOutProj` projects that outer witness into the inner carrier
+and `witInLift` lifts an extracted input witness back. These maps belong to a proof relating
+two protocols, after each game's relation and direct read have been fixed.
+
+Retain `ContextLens.IsComplete` on compatible honest outcomes, `StatementLens.IsSound`, and
+`ExtractorLens.IsKnowledgeSound`. The RBR knowledge lift uses a nonempty inner input witness
+type at each projected input for its second disjunct. The existing transfer covers RBR
+knowledge. A classical straight-line transfer would need a separate extractor and experiment
+law. The oracle lens's `projOracle` sees the outer explicit input, and `liftOracle` also sees
+the path. Neither sees the completed view. When the two runs have the same outer input and path, a lift can implement
+`x ↦ f (xor x r)` for a challenge `r` that the lens cannot see only if the inner output data
+supplies the necessary dependence on `r`.
+[Plain lenses](../../../ArkLib/Interactive/LiftContext.lean#L54) · [Oracle lenses](../../../ArkLib/Interactive/Oracle/LiftContext.lean#L102) · [Lift-context record](lift-context.md)
+
+### Round-by-round knowledge and state restoration
+
+**The direct terminal witness works. Restricting every intermediate witness would fail.**
+At a fixed context the intended verifier-level RBR signature is the following specialisation.
+The oracle version uses the materialized claim type above and a draw on `viewRoles`. Its
+local errors and intermediate witnesses still use the full prefix.
+
+```lean
+-- intended, not existing as a context-indexed API
+abbrev Verifier.rbrKnowledgeSoundness {σ : Type} [Nonempty σ]
+    (V : Verifier ambient s X T) (impl : QueryImpl ambient (StateT σ ProbComp))
+    (rin : X → A → Prop) (O : CtxRelation (Path s) T)
+    (draw : PrefixDraw plainRoles ProbComp s) (ε : PrefixError plainRoles s) : Prop :=
+  Interactive.rbrKnowledgeSoundness plainRoles s rin
+    (fun x tr (w : O.Witness tr.path) =>
+      V.validAcceptance impl x tr {t | O.rel tr.path t w}) draw ε
+```
+
+The certificate still quantifies over every receiver prefix and history. Its bad challenge
+takes a false state at the backward image of a witness to a true state at that witness.
+`extractLeaf` takes the supplied terminal witness into a possibly history-dependent
+certificate witness. `extractStep` moves it backwards and `extractRoot` returns an optional
+input witness. The root obligation applies on every input. The terminal obligation uses
+`V.validAcceptance` from a supported verifier decision at some ambient state.
+[RBR definition](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean#L126) · [Backward extraction](../../../ArkLib/Interactive/Security/RoundByRound/Extraction.lean#L195)
+
+In the plain SR game the adversary submits `⟨x,p,w'⟩` before the game completes the keyed
+challenges and runs the decision. Set `W x tr := O.Witness tr.path` at the RBR boundary
+and use the **same predicate** `O.rel` there. Given `view : PlainView s p`, transport
+`w' : O.Witness p` along `view.2.symm` and apply `F.extractAlong x view.1` to it.
+This transport only changes the name of the path. In today's theorem `decode` specialises
+to `some` and `hrel` follows with the same witness. The completed challenges can affect
+backward extraction even though they cannot change the submitted witness.
+[SR game](../../../ArkLib/Interactive/Security/StateRestoration/Plain.lean#L56) · [RBR implication](../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean#L267)
+
+Issue #1651 matters when *reusing* a certificate with a different terminal type. Its fixture
+uses `{_ : Unit // challenge tr = true}`, empty on the rejecting transcript. A total map
+from the new unit carrier into that old type cannot exist there. Restate the terminal type as
+`Unit` and use the accepting predicate for the challenge condition, or retain a partial
+conversion as a lemma about that particular certificate with a proof of success on valid
+acceptances. A total `extractLeaf` into an empty *internal* leaf from an inhabited external
+carrier is likewise impossible. Such a certificate must change its internal state (for example,
+use an optional internal witness and a false predicate at failure). The direct SR game
+requires no default witness of an empty type. A trace-only extractor still needs the
+factorisation premise in the existing `_of_factors` theorem.
+
+Keep the present hypotheses of the node-indexed implication: uniform samplable challenges,
+decidable keys, a nonempty ambient state for the verifier wrapper, and a counting predicate
+that counts every keyed challenge query. At adversary budget `Q` the bound is
+`Q * (⨆ i, ε i) + ⨆ p, ∑ i ∈ challengeNodesOn plainRoles s p, ε i`.
+If each node error is at most `e` and each path has at most `k` challenge nodes, one
+certificate extractor works at every `Q` with error `(Q + k) * e`.
+[Uniform bound and factorisation](../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean#L291)
+
+### Adaptive games and the Fiat–Shamir transfer
+
+**At a fixed context the games work with a single output relation.** A tagged classical
+prover has a fixed input. An adaptive interactive prover first chooses an input and private
+state using coins and world queries, then interacts on that input. The extractor receives the
+chooser's world log followed by the prover's log. A NARG prover chooses its input, proof, and
+private output in its bounded program. An SR adversary can query the statement-keyed cache
+*before* submitting its input, path, and witness. Completion and extraction use the state
+that program left. Keep these experiments distinct. For SR and NARG apply `IsQueryBoundP`
+to the adversary's program with its original counting predicate. The verifier's completion
+and extraction queries do not consume that budget.
+[Adaptive experiment](../../../ArkLib/Interactive/Security/StateRestoration/Adaptive.lean#L79) · [NARG game](../../../ArkLib/Interactive/NonInteractive/Security.lean#L48) · [SR notions](../../../ArkLib/Interactive/Security/StateRestoration/Notions.lean#L105)
+
+Below, `Proof` is the single NARG message, `U : Proof → Type` its output statement family,
+and `m` the ambient specification of the NARG. An input predicate with fixed carrier `A`
+uses the type `X → A → Prop`. The SR game uses `ambient` for source verifier queries.
+All three knowledge games use the marginal, cost, and bad event specified above.
 
 ```lean
 -- intended, not existing
-def Reduction.append
-    (R₁ : Reduction … (protocol₁ c) StmtIn (relIn.Witness c) StmtOut
-      (fun tr => StmtOut tr.path × W₂ (ctx₂ c tr.path)))
-    (R₂ : (c₂ : Ctx₂) → Reduction … (protocol₂ c₂) (StmtMid c₂) (W₂ c₂) …) : …
+Verifier.adaptiveKnowledgeSoundnessWith
+  (V : Verifier ambient s X T) (world : StatefulOracle unifSpec ambient)
+  (rin : X → A → Prop) (O : CtxRelation (Path s) T) {Adv : Type u}
+  (play : Adv → AdaptiveProver ambient X s (fun tr => O.Witness tr.path))
+  (E : Extractor.StraightLine ambient s (fun _ : X => A) (fun tr => O.Witness tr.path))
+  (ε : ℝ≥0∞) : Prop
+
+NARG.Verifier.knowledgeSoundnessWith {j : Type} {m : OracleSpec j}
+  {Proof : Type} {U : Proof → Type}
+  (V : NARG.Verifier m X Proof U) (world : StatefulOracle unifSpec m)
+  (counts : ℕ ⊕ j → Prop) [DecidablePred counts]
+  (rin : X → A → Prop) (O : CtxRelation Proof U) (Q : ℕ)
+  (E : Extractor.StraightLine m (Protocol.narg Proof) (fun _ : X => A)
+    (fun tr => O.Witness (Protocol.narg.pathEquiv tr.path))) (ε : ℝ≥0∞) : Prop
+
+Verifier.srKnowledgeSoundnessWith
+  (V : Verifier ambient s X T) (world : StatefulOracle unifSpec ambient)
+  (counts : ℕ ⊕ (ι ⊕ (X × ChallengeNode plainRoles s)) → Prop) [DecidablePred counts]
+  [DecidableEq X] [DecidableEq (ChallengeNode plainRoles s)]
+  [∀ q, SampleableType (challengeSpec plainRoles s q)]
+  (rin : X → A → Prop) (O : CtxRelation (Path s) T)
+  (E : SRExtractor ambient X s (fun _ => A) (fun _ p => O.Witness p))
+  (Q : ℕ) (ε : ℝ≥0∞) : Prop
 ```
 
-The honest prefix prover still hands its own copy of the middle statement to the suffix prover,
-because the suffix strategy needs it. That copy is strategy data. It is not an index of the
-witness type, and the security definitions never read it.
+Adaptive interactive knowledge and fixed-budget SR knowledge existentially quantify the named
+extractor. Uniform NARG knowledge at `error : ℕ → ℝ≥0∞` means `∃ E, ∀ Q, With E Q (error Q)`,
+where `With` denotes its fixed-budget game. SR and NARG soundness keep their language arguments
+and bound the same false-input event as ordinary soundness in their respective bounded games.
 
-This is the `SharedIn` design of the deleted generic layer (`ArkLib/Interaction/Reduction.lean`
-before #1573), where `WitnessIn : SharedIn → Type`,
-`WitnessOut : (i : SharedIn) → Path (Tree i) → Type`, and `Reduction.then` gave the suffix the
-shared input `⟨i, stmtIn, tr₁⟩`. That layer recorded challenges in paths, so its shared input
-could contain challenges. This proposal is `SharedIn` with D1's path.
+**Fiat–Shamir works for plain protocols.** The compiler sends the source shape path as one
+message. The compiled decision applies `Protocol.narg.pathEquiv` and completes that path using
+keys `(x, challengeNode)`. The current honest `FiatShamir.ProverOutput` also retains the
+source view and its private output. Project the honest claim and witness when compiling a
+context-typed reduction. The authoritative view for verification and extraction always comes
+from completion or its log. An adversary's private copy cannot supply it.
+
+```lean
+-- intended, not existing
+variable [DecidableEq X] [DecidableEq (ChallengeNode plainRoles s)]
+variable [∀ q, SampleableType (challengeSpec plainRoles s q)]
+local notation "FSWorld" => ambient + keyedChallengeSpec X s
+local notation "FS" => Protocol.narg (Path s)
+
+theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr
+    (world : StatefulOracle unifSpec ambient) (V : Verifier ambient s X T)
+    (counts : ℕ ⊕ (ι ⊕ (X × ChallengeNode plainRoles s)) → Prop) [DecidablePred counts]
+    (rin : X → A → Prop) (O : CtxRelation (Path s) T) (Q : ℕ)
+    (E : Extractor.StraightLine FSWorld FS (fun _ : X => A)
+      (fun tr => O.Witness (Protocol.narg.pathEquiv tr.path))) (ε : ℝ≥0∞) :
+    NARG.Verifier.knowledgeSoundnessWith V.fiatShamir (world.prod (.cached _))
+      counts rin O Q E ε ↔
+    V.srKnowledgeSoundnessWith world counts rin O E.toSR Q ε
+```
+
+The uniform version quantifies one extractor before all budgets on **each** side. The reverse
+direction uses `SRExtractor.toNARG` and the round trip `E.toNARG.toSR = E`. The fixed-extractor
+equivalence still needs the projection of the joint experiment, both query-bound translations,
+and the reconstruction of the completed view from the verifier log. The compiled protocol
+has no challenges of its own. The common index identifies the witness through this projection.
+It proves neither equality of the logs nor a BCS security transfer.
+[Compiler](../../../ArkLib/Interactive/FiatShamir/Compiler.lean#L45) · [Extractor translations](../../../ArkLib/Interactive/FiatShamir/Extractor.lean#L118) · [Existing transfer](../../../ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean)
+
+**Adaptive choice of tree size needs a game that binds the choice.** For a public size fixed
+by setup, use the ordinary Lean family `(c : C) → Reduction … (tree c) …`. For a size that
+the prover announces during the protocol, use one tree with an initial public size message
+and the appropriate subtree. If the input already specifies the size, the verifier must
+check the announced size against it. This encodes an extra message and changes the proof
+path and the keyed oracle. Any claim of equivalence to the original protocol needs a proof.
+
+For a size chosen *as part of the input*, retain the family of trees and add a dependent
+adaptive game around it. The core `Reduction` need not change. The chooser must return a
+tagged instance, the run must select that fibre, and a single extractor must handle every
+choice. The present fixed-tree `AdaptiveProver`, `keyedChallengeSpec`, `AdversaryModel`'s
+common outcome type, and NARG proof type do not express all these dependencies by themselves.
+Even with a constant tree, a witness type that varies with the chosen input needs an
+input-indexed prover output or a tagged representation connected to the input by a proof.
+
+```lean
+-- intended, not existing: types for the adaptive family
+variable {C : Type}
+abbrev Instance (S : C → Type) := (c : C) × S c
+abbrev Key (S : C → Type) (tree : C → Protocol) :=
+  (x : Instance S) × ChallengeNode plainRoles (tree x.1)
+abbrev KeyAnswer (S : C → Type) (tree : C → Protocol) (k : Key S tree) :=
+  challengeSpec plainRoles (tree k.1.1) k.2
+-- An SR program can query any key before it submits this dependent result.
+abbrev Submission (S : C → Type) (tree : C → Protocol) {T : EndCtx tree → Type}
+    (O : CtxRelation (EndCtx tree) T) :=
+  (x : Instance S) × (p : Path (tree x.1)) × O.Witness ⟨x.1, p⟩
+```
+
+For interactive choice, bind `⟨x,state⟩` in the chooser's oracle state and run
+`prover x state` at `tree x.1`. For SR use one cached oracle for the specification
+`KeyAnswer S tree : OracleSpec (Key S tree)`. Include the full input statement in the key even when two
+statements have the same size. Pack outcomes as `Σ x, OutcomeAt x` and extraction results
+as `Σ x, OutcomeAt x × Option (I.Witness x.1)`. This makes the marginal compare the chosen
+input and the run in its own fibre. For example, if independent Boolean keys at two sizes each give a favourable bit with
+probability ½, an adversary that samples both can choose a favourable size with probability ¾.
+A per-size bound proved from a fresh cache cannot be applied after that selection. Prove
+the game projection and budget preservation first for a constant tree, then for two genuinely
+different trees, before generalising the Fiat–Shamir theorem to this game.
 
 ### Structure chosen by a challenge
 
-A protocol whose witness would naturally live in a structure chosen by a challenge, such as
-BitZ or Zinc reducing modulo a random prime `q`, has two options:
+Use a challenge-independent carrier when a verifier samples a modulus `q`. For example, the
+prover can submit bounded integer coefficients and the fixed predicate can interpret them in
+`ZMod q` using the accepted statement. The equality or range test belongs to the relation.
+A tagged carrier `Σ t, W t` with a tag-equality test can preserve a language while forcing
+the prover to predict a verdict. Equality of languages alone gives no equality of knowledge
+errors.
 
-1. **Fixed-width carrier.** The witness uses a type that does not depend on `q`, such as integer
-   coefficients with a size bound, and the relation reduces modulo `q`. D1 already prescribes this
-   for shapes: "A protocol whose structure depends on a verifier-sampled parameter (for example a
-   random prime) uses a fixed-width carrier and a decoder, not a shape-changing challenge." The
-   reduction modulo `q` belongs to the relation and is fixed before any prover exists.
-2. **Echo.** The prover repeats `q` in a public message, and the verifier rejects unless it
-   matches the challenge. The path then contains `q`, so witness types may depend on it. The
-   prover knows the type because it wrote the message, and Fiat–Shamir still fixes the tree by
-   the proof's prover messages.
+Allow an explicit public echo only as a change to the protocol. The prover sends `q'` at
+a public message node, the verifier checks `q' = q`, and the carrier can depend on `q'`.
+This adds a message and changes the compiled proof and possibly its costs. A malicious prover
+can echo a different value and select its subtree before rejection. The bounds must cover
+those paths too. D1 enforces a structural rule about indices. It cannot prevent a public
+message from being correlated with a prior challenge.
 
-## Why the rule gives faithful definitions
+## Limits of the rule
 
-- **Faithful to CY.** The prover knows its output context when it outputs, so the witness it
-  outputs is CY's `w'`, checked against the verifier's `x'`.
-- **The four defects become inexpressible.** No caller-chosen function stands between the prover's
-  output and the relation, so the `none` decoder, input-dependent decoders, challenge-reading
-  decoders and guessing decoders cannot be written.
-- **Fiat–Shamir.** The transformation keeps prover messages and replaces challenges, so it keeps
-  every context and every witness type. The transfer needs no decoder parameter.
-- **Knowledge soundness implies soundness.** If the output relation's language is contained in the
-  output language that soundness uses, a valid output gives a witness, so the knowledge bad event
-  contains the soundness bad event on false inputs. The theorem needs no completeness condition
-  on a decoder.
+**Knowledge soundness does not imply general language soundness.** From
+`O.rel p t w'` one can infer `t ∈ O.language p`. To use a knowledge bound for soundness,
+one needs the converse *for the witness actually available to the adversary at submission
+time*. Even equality of languages gives only an existential witness, possibly after the
+verifier decides. In the fresh-bit example every Boolean verdict has an equality witness.
+Language soundness has error 1, whereas the first verifier has knowledge error at most ½.
+The legacy theorem concludes `relationSoundness`, which tests the actual pair. For a
+unit-output proof with the universally valid unit witness, an arbitrary soundness prover
+can discard its private output and return unit. The knowledge event then contains the false-input
+soundness event, and the marginal equality transfers its probability. More generally a
+reduction needs a witness-producing prover transformation that preserves the run, the
+relevant acceptance event, and any adversary budget. [Language soundness](../../../ArkLib/Interactive/Security/Soundness.lean) · [Legacy implication](../../../ArkLib/OracleReduction/Security/UnboundedExtraction.lean#L163)
 
-## What the rule gives up
-
-- A witness type can no longer depend on a statement value outside the context. The fix is to put
-  the data that determines the type into the context. Every relation can be re-encoded this way
-  with the same language, for example with the carrier `Σ s, Witness s` and a check that the first
-  component equals the statement.
-- Record D3 (`docs/design/interaction-rebuild/D3-transcript-indexed-state.md`) indexes party
-  outputs by the full transcript. That stays: the honest prover may output challenge-dependent
-  data. The rule constrains only the witness that relations and security definitions read.
-- Round-by-round intermediate witnesses stay indexed by the transcript prefix. The extractor
-  builds them after it sees the prefix, so they raise no typing problem.
+A type restriction also cannot force a relation author to state the intended predicate.
+A relation that is always false has an empty language. A sparse or empty witness carrier
+can restrict which adversaries can even finish a run. For a protocol that permits malformed
+submissions, give the submitted value a carrier large enough to represent them and reject them
+in the fixed predicate. A parser fixed by the relation is one way to define that predicate.
+Putting an arbitrary decoder back into the theorem would let callers change the event for a
+fixed relation. Local commits `7db2cad998` and `979ddf3d86` explored adding conditions on
+decoders. Their conditions would add a premise to every affected security statement.
 
 ## Impact on the library
 
-- **Production protocols.** Sumcheck is the only production protocol on the interaction layer.
-  Its output relations have `Witness _ := Unit` (`ArkLib/ProofSystem/Sumcheck/Indexed.lean:394`,
-  `ArkLib/ProofSystem/Sumcheck/IntervalSoundness.lean:52`), and its input relation
-  `Spec.relationRound` is a legacy `Set` with witness `Unit`. Legacy relations have constant
-  witness types, so the legacy embedding fits the rule without change.
-- **Definitions to change.** The knowledge-soundness and completeness notions listed above,
-  `Extractor.OutputDecoder` and `Extractor.OutputReader`, `OutputJudgement`'s witness reader,
-  `Reduction.append` and its completeness theorem (the `hglue` hypothesis reads a handed-over
-  witness), the state-restoration decoders and the Fiat–Shamir transfer.
-- **Tests that use statement-dependent witness types.**
-  - `ArkLibTest/Interactive/DependentWitness.lean` and
-    `ArkLibTest/Interactive/Reduction/AppendCompleteness.lean` use `Witness n := Fin (n + 1)`.
-    At the top level the input statement is context, so these stay. At the seam of the append
-    test the middle statement is a verifier output and must move into the suffix context.
-  - `ArkLibTest/Interactive/Security/KnowledgeComposition.lean:282` uses
-    `Fin (payload tr.1 + 1)`, where `payload tr.1` is an oracle message. See open point 1.
-  - `ArkLibTest/Interactive/StateRestorationWitness.lean`, `NARGDecoder.lean`,
-    `NARGExtractionSequence.lean`, `AdaptiveWitness.lean` and `Security.lean` test decoders and
-    change with them. The XOR, guessing and `none` decoders become counterexamples that no longer
-    type-check, or claims that fail under the direct read.
+| Client at the base revision | Consequence |
+| --- | --- |
+| `ArkLibTest/Interactive/Security/KnowledgeComposition.lean:282,286` | Replace the boundary `Fin (payload tr.1 + 1)` with `Nat` and its final product with `Nat × Unit`. Require `j < n + 1` in the middle and final predicates. The predicate can read `n` from the accepted claim's oracle data because `firstVerifier` exports it and `secondVerifier` passes it through. An unexported payload would need an explicit statement or oracle carrying the bound. Internal `Witness` fibres may still use `Fin (n+1)`. |
+| Same file, `challengeCertificate` and `challenge_composed` | The public path contains no bit. Use a natural-number boundary witness and require `w ≤ t` at the accepted middle value `t = bitClaim b`. In this fixture the suffix returns its input, which makes the bound available at the final verdict. Keep the challenge-dependent internal leaf. Adapting a total leaf map requires a value even for out-of-range inputs. Prove its behaviour on valid inputs. |
+| `Reduction/AppendCompleteness.lean` and `DependentWitness.lean` under `ArkLibTest/Interactive/` | The top-level halving input can use its public size as context. The zero-round prefix cannot add its computed middle statement to its path. Use a bound from the original input, or `Nat` with the middle bound in the predicate. Test the tag lens on the projected input. |
+| `ArkLibTest/Interactive/StateRestorationWitness.lean` | Both the verdict-indexed `if t then Bool else Empty` and the challenge-indexed external RBR terminal subtype need re-encoding. A fixed Boolean or unit carrier with the appropriate predicate suffices for their respective tests. Keep the zero-query XOR and empty-on-rejection cases as distinct regressions. |
+| `ArkLibTest/Interactive/Security/StateRestoration.lean`, `FinOut` and `clampOut` | This separate fixed-round **oracle** SR fixture bounds its certificate output by a sent oracle message. Its adversary submits a `Nat`. Keep `Nat` at the public boundary and the bound in the relation. Clamping can implement an internal extraction step if it agrees with the public witness on valid pairs. The fixed-round theorem takes a total `readWitness` into its certificate and a `fullTranscript` premise. It differs from the plain adaptive SR game. [Fixture](../../../ArkLibTest/Interactive/Security/StateRestoration.lean#L495) · [Oracle SR theorem](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean#L328) |
+| `Security.lean`, `Security/MeasuredExtraction.lean`, and `Oracle/LoggedExecution.lean` under `ArkLibTest/Interactive/` | `BoundedIndex` and the measured `OutWitness` depend on **public** messages and factor through the path. `coinKnowledge` uses a challenge in an internal state. `firstOut` in logged execution depends on an oracle send but is private strategy output. Each remains expressible in its current role. |
+| `Oracle/AnswerOnlyRelations.lean` under `ArkLibTest/Interactive/` | `answerRelation` and `closedRelation` are general relations with a `Fin` bound from the explicit claim. They can remain general relations. Using either as an output boundary requires an independent carrier or a public size. Preserve `language_congr` for equal oracle answers. |
+| Sumcheck and the legacy bridges | `indexedInputRelation`, `indexedOutputRelation`, `intervalInputRelation`, and `intervalOutputRelation` use `Unit`. `Sumcheck.verifier_knowledgeSoundness` uses the legacy `Spec.relationRound` at both endpoints with unit witness. The carriers fit. Port the bridge statements and remove their decoder arguments. [Indexed](../../../ArkLib/ProofSystem/Sumcheck/Indexed.lean#L388) · [Interval](../../../ArkLib/ProofSystem/Sumcheck/IntervalSoundness.lean#L46) · [Compatibility verifier](../../../ArkLib/ProofSystem/Sumcheck/Knowledge.lean#L35) |
 
-## Alternatives considered
-
-- **Keep caller-chosen decoders and require them to be complete.** A local branch
-  (`fix/ks-faithful-decoder`, unpushed) tried this. The completeness condition is not a notion
-  from the literature, and each of three review rounds found a gap in it: verdict timing,
-  state-restoration randomness, and empty witness types.
-- **The prover names the statement** (the witness type `Σ s, Witness s`, as in today's handover
-  `(t : StmtOut) × W₂ t`). This is faithful when the prover can predict the verifier's output. When
-  the witness type depends on a value the prover cannot predict, it forces a guess and
-  under-counts the bad event relative to CY. It also brings back a claim reader.
-- **A parser owned by the relation** (`parse : ∀ t, Raw → Option (Witness t)`, fixed with the
-  relation). This is faithful, but it adds machinery that the context rule makes unnecessary.
-- **Constant witness types only** (`Relation.ofRel` everywhere). This loses witness types that
-  follow a size the prover chose, such as a trace length or a constraint-system index.
-
-## Open points
-
-1. **Path or prover messages.** Oracle messages are prover messages, so the prover knows them,
-   but D1 erases them from the path. The knowledge-composition test indexes a witness type by an
-   oracle payload. Decide whether the output context is the input context and the path, or the
-   input context and every prover message (public and oracle), and what Fiat–Shamir and BCS need.
-2. **Trees indexed by the input context.** `SharedIn` had `Tree : SharedIn → TypeTree`. Today a
-   protocol is a fixed parameter of `Reduction`, so a protocol whose round count follows an input
-   size is a Lean family of reductions. Decide whether that is enough for adaptive statement
-   choice, where the prover picks the size.
-3. **Round-by-round to state restoration.** Check that the transfer reads the final witness
-   directly once round-by-round witness families end in a context-indexed output witness.
-4. **Completeness readers.** Completeness still reads a claim through a caller-chosen reader.
-   A bad reader there can make a broken honest prover look complete. Decide whether completeness
-   adopts the direct read in the same change.
-5. **The echo pattern.** Decide whether the library accepts it or always requires a fixed-width
-   carrier.
+Port the concrete judgements and extractor games together. Downstream users include agreement
+and legacy transport, append and chain completeness, context lifting, FS completeness and
+the round-spec transfers. Keep general `Relation`, transcript-indexed strategies, and generic
+RBR certificates available for private proof constructions. The boundary rule governs their
+use in the public reduction games.
 
 ## Prototype acceptance
 
-A prototype should show each of the following against the real API, or show why the design must
-change:
+Each item specifies a Lean theorem or a negative elaboration test. The protocol names below
+refer to small fixtures to implement unless an existing declaration is named.
 
-1. Knowledge soundness, completeness and soundness, plain and oracle, with direct reads.
-2. The NARG and adaptive state-restoration notions with one output relation for all inputs.
-3. The XOR, guessing, `none` and input-dependent decoders cannot be expressed, and the
-   always-accepting verifier with an empty input relation is not knowledge sound below error 1.
-4. A Jolt-like protocol: the prover sends a trace length `T`, the witness is a trace of length `T`,
-   and the output witness is a polynomial in `log T` variables.
-5. A BitZ-like random prime, once with a fixed-width carrier and once with an echo.
-6. Composition of two stages whose suffix context depends on the prefix path, with completeness and
-   knowledge soundness.
-7. The Fiat–Shamir transfer of knowledge soundness with no decoder parameter.
-8. Knowledge soundness implies soundness.
-9. The legacy bridge for constant witness types, and Sumcheck's knowledge statement.
+1. **The three events.** Prove `honest (tr, (claim,w), some t) ↔ claim = some t ∧ O.rel p t w`
+   and `valid (tr,w,some t) ↔ O.rel p t w`, and prove both events false on rejection.
+   Instantiate both equivalences for plain statements and materialized oracle claims.
+   Prove that the unit-output always-accepting verifier on an empty input relation satisfies
+   neither knowledge soundness nor soundness for `ε < 1` in a mass-one experiment.
+   With a valid input, an honest reduction that always emits the wrong Boolean claim must fail
+   completeness at zero.
+2. **Readout regressions.** With fixed `O`, require `#check_failure` on passing a `none`,
+   XOR, input-selected, or verdict-filtering reader where the new knowledge signature expects
+   an extractor. With the relation held fixed, the public definition takes no readout argument.
+   On the existing zero-query XOR fixture prove
+   `badMass (submit b) = if b then 1 else 0` for the failing extractor. In the fixed-unit
+   NARG fixture prove `validOn false obs ↔ validOn true obs` for identical output fields.
+   Retain `FreshBit.first_bound` and the failure of `NARG.Verifier.seq` below error 1 for
+   its actual equality relation.
+3. **Public sizes.** For a public first message `k : Nat` specifying `T = 2^k`, construct a
+   handover with trace carrier `Fin (2^k) → F` and a suffix output with polynomial carrier
+   `MvPolynomial (Fin k) F` for a commutative semiring `F`. Prove the witness projections
+   have these types at the split path. If the trace is an *input* witness, put its size in the
+   input context or package the size with the trace and verify the announced size.
+4. **Excluded indices.** Exhibit two `firstPath n b choice` transcripts with equal path and
+   verifier view but different `n`. Prove the fixed-carrier middle relation at the exported
+   `n` accepts exactly `claim = true ∧ j < n+1`. Reprove `suffixRoot_extract_validMid`
+   and `composed_rbrKnowledgeSoundness_view`. Require `#check_failure` for supplying
+   `fun tr : Transcript oracleRoles firstProtocol => Fin (payload tr.1 + 1)` as a
+   `Path firstProtocol → Type` family. Give the analogous challenge pair at `challengeProtocol`
+   and reprove `challenge_composed` with the bound in the relation.
+5. **Modulus and echo.** For two prime challenges, prove path equality and equality of witness
+   carriers for the fixed-width protocol. Prove its predicate agrees with coefficient reduction
+   modulo the accepted prime. For the echo version prove
+   `verdict = some t → echo = challenge` and that the submitted witness has carrier
+   `ZMod echo` for either challenge. A mismatched echo must have verdict `none`.
+6. **Append and lift.** Instantiate the signature above at a prefix with two public branches.
+   Prove `(R₁.append R₂).completeness … (ε₁ + ε₂)` from the two component bounds, run
+   reordering, and suffix completeness at every start state, with identity witness handover.
+   Prove the plain RBR append conclusion with its identified middle claim. For oracle append
+   prove that the accepted materialized claim equals the routed suffix claim under
+   `OutputCompatibility`. For the tag lens prove `halfReduction`'s lifted completeness and
+   an RBR lift at the same error under `IsKnowledgeSound` and the inner nonemptiness premise.
+7. **RBR to SR.** Prove `V.srKnowledgeSoundnessWith … (F.srExtractorDirect) Q (srError Q)`,
+   where `srError Q` is the node supremum plus path-sum bound displayed above. Use the same `F` for all budgets. Recover zero error for `Coin.acceptTrue`
+   at every `Q`. Require `#check_failure` on using the completed `PlainView` as an argument
+   to the SR prover's submitted witness family.
+8. **Adaptive size.** Prove the fixed-tree embedding preserves the joint distribution of the
+   chosen input, outcome, and extraction result. For two sizes with different trees, give
+   one bounded adversary that queries a key at each size and then selects an input. Prove the
+   returned path has type `Path (tree x.1)`, both pre-choice queries count, and extraction
+   uses the same cache. Include two unequal inputs of the same size and prove their tagged
+   keys differ. This tests the proposed wrapper independently of fixed-size security.
+9. **Fiat–Shamir.** Prove the displayed fixed-extractor equivalence, its
+   `∃ E, ∀ Q` version, and the RBR corollary with error `fun Q => (Q + k : ℕ) * e`.
+   Prove the projection preserves the chosen input and extracted witness. Prove
+   `IsQueryBoundP` in both directions. Recover `Reduction.fiatShamir_completeness` with
+   the honest claim/witness projection and the same error.
+10. **Soundness and compatibility.** Prove the unit-output implication
+    `proofKnowledgeSoundness ε → proofSoundness ε` with the same adversary budget.
+    In the fresh-bit example prove language soundness fails below 1 even with
+    `Lout = O.language`. Recover `Legacy.knowledgeSoundnessWith_iff` and
+    `Legacy.oracleKnowledgeSoundnessWith_iff` for constant carriers with the existing coin
+    and log translations. Recover `Sumcheck.verifier_knowledgeSoundness` with its original
+    hypotheses and sum of `deg / Fintype.card R` over challenge indices.
+
+The open implementation question is whether a tagged outcome suffices to reuse the existing
+measure interface and one dependent key specification suffices for the shared cache. Items 8 and 9 give the evidence
+needed to extend the fixed-context transfer. The path decision, direct honest claim comparison,
+and direct terminal RBR witness do not depend on that extension.
