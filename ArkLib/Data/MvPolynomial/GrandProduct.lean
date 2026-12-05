@@ -38,12 +38,15 @@ $1 - \sum_i A_i d_i$ for a tuple $d$. It does not involve $X$. A padded product
 * A padded product determines the multiset of its grand product, whatever the padding
   (`paddedProductPoly_eq`). Each padding leaf has constant coefficient $1$, so the product of the
   leaves is a nonzero constant in $X$.
-* Each factor has total degree at most one. Two different multisets of at most $\mathrm{cap}$
-  leaves each therefore differ by a nonzero polynomial of total degree at most $\mathrm{cap}$.
-  Over a finite integral domain $F$, it vanishes at no more than $\mathrm{cap} \cdot |F|^m$ of the
-  $|F|^{m+1}$ points of the full grid `Option (Fin m) → F` (`card_grandProduct_collision_le`,
-  `card_paddedProduct_collision_le`). Both multisets are fixed before the point. For a point drawn
-  uniformly from the full grid, the two products therefore agree with probability at most
+* Each factor has total degree at most one. If two multisets of at most $\mathrm{cap}$ leaves each
+  differ, their grand products therefore differ by a nonzero polynomial of total degree at most
+  $\mathrm{cap}$. For padded products, the data multisets must differ, and the leaf count
+  includes the padding. Different padding alone does not suffice: a zero padding tuple
+  contributes the factor $1$. Over a finite integral domain $F$, the difference vanishes at no
+  more than $\mathrm{cap} \cdot |F|^m$ of the $|F|^{m+1}$ points of the full grid
+  `Option (Fin m) → F` (`card_grandProduct_collision_le`, `card_paddedProduct_collision_le`).
+  The bound needs the data and padding multisets fixed before the point is drawn. For a point
+  drawn uniformly from the full grid, the two products then agree with probability at most
   $\mathrm{cap}/|F|$.
 
 The definitions are `noncomputable` because Mathlib's `Polynomial` and `MvPolynomial` are.
