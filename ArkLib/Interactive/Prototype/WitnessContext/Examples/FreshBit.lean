@@ -177,40 +177,28 @@ theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
       countBit NARG.proofOutputRelation 0 E ε := by
   let adv := fixedProver () ((), ()) ()
   let Outcome := Outcome plainRoles (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
-  let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace Outcome := ⊤
-  let : ∀ s, MeasurableSpace (falseInput.Witness s) := fun _ => ⊤
   let accepted : Unit × Outcome := ((), ⟨⟨((), ()), ()⟩, (), some ()⟩)
   let V := Interactive.NARG.Verifier.seq first second
   intro h
   have hadv : IsQueryBoundP adv.nargProgram countBit 0 := by
     simp [adv, fixedProver, AdaptiveProver.nargProgram]
-  obtain ⟨hm, _, hb⟩ := h ⟨adv, hadv⟩
-  dsimp only [Verifier.adaptiveStraightLineOn, Verifier.adaptiveModelOn] at hm
-  have hs : MeasurableSet ({accepted} : Set (Unit × Outcome)) := MeasurableSet.singleton _
-  have hmass := congrArg (fun μ : Measure (Unit × Outcome) => μ {accepted}) hm
-  rw [Measure.map_apply ExtractionInterface.measurable_observation hs] at hmass
-  have hone : 𝒟[(bits.prod (.fresh _)).experiment (V.adaptiveRun adv)]
-      ({accepted} : Set (Unit × Outcome)) = 1 := by
-    rw [← prEvent_eq_evalDist_singleton, Interactive.NARG.adaptiveRun_eq,
-      Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
-    refine prEvent_eq_one_of_forall_mem_support _ _ fun z hz => ?_
+  apply hε.not_ge
+  refine le_trans (le_of_eq ?_) ((prEvent_mono _ (fun z => z.2.1.2.2 = some ()) _ ?_).trans
+    (h ⟨adv, hadv⟩))
+  · refine Eq.trans ?_ (prEvent_map _ (fun z : Unit × Outcome × Option _ => (z.1, z.2.1))
+      (fun run : Unit × Outcome => run.2.2.2 = some ()))
+    rw [(adaptiveExtractionExperiment_marginal V E adv _).prEvent_eq,
+      Interactive.NARG.adaptiveRun_eq, Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
+    refine (prEvent_eq_one_of_forall_mem_support _ _ fun z hz => ?_).symm
     have hz' := StatefulOracle.support_experiment_subset bits _ hz
     change z ∈ support ((liftM ((unifSpec + bitSpec).query (.inr ())) :
       OracleComp (unifSpec + bitSpec) Bool) >>= fun _ => pure accepted) at hz'
     rw [mem_support_bind_iff] at hz'
     obtain ⟨_, _, hz'⟩ := hz'
-    rwa [mem_support_pure_iff] at hz'
-  change _ = 𝒟[(bits.prod (.fresh _)).experiment (V.adaptiveRun adv)] {accepted} at hmass
-  rw [hone] at hmass
-  apply hε.not_ge
-  calc
-    1 = _ := hmass.symm
-    _ ≤ _ := measure_mono (fun z hz => by
-      have heq : ExtractionInterface.observation z = accepted := hz
-      have hv : z.2.1.2.2 = some () := congrArg (fun o => o.2.2.2) heq
-      exact ⟨⟨(), hv, trivial⟩, fun _ _ => id⟩)
-    _ ≤ ε := hb
+    rw [mem_support_pure_iff] at hz'
+    rw [hz']
+  · rintro ⟨stmt, ⟨transcript, witOut, verdict⟩, extracted⟩ hverdict
+    exact ⟨⟨(), hverdict, trivial⟩, fun _ _ => id⟩
 
 private abbrev BitOutcome :=
   Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) (fun _ => Bool)

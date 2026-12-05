@@ -72,32 +72,35 @@ def failExtract :
   .ofDeterministic fun _ _ _ => none
 
 private abbrev Record := SROutcome emptySpec Unit coin (SRSubmitted output) (fun _ => Unit)
-private abbrev Result := (_ : Unit) × Record × Option Unit
+private abbrev Result := Record × Option Unit
 private def observed (b c : Bool) : Record :=
   ⟨(), ⟨(), ()⟩, toPlainView coin ⟨c, ()⟩, b, some (), [], []⟩
 
+/-- The extraction experiment for a fixed submission. -/
+def game (b : Bool) :=
+  (world.prod (.cached _)).experiment
+    (srExtractionExperiment output accepts failExtract (submit b))
+
 private theorem game_eq (b : Bool) :
-    (world.prod (.cached _)).experiment (srExtractionGame output accepts failExtract (submit b)) =
-      (fun c => (⟨(), observed b c, none⟩ : Result)) <$> ($ᵗ Bool : ProbComp Bool) := by
+    game b = (fun c => ((observed b c, none) : Result)) <$> ($ᵗ Bool : ProbComp Bool) := by
   apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Result) 1)
   funext answer
   change Fin 2 at answer
   fin_cases answer <;> rfl
 
-/-- The direct extraction experiment for a fixed submission. -/
-def game (b : Bool) :=
-  (world.prod (.cached _)).experiment (srExtractionGame output accepts failExtract (submit b))
-
-/-- The direct bad event has mass one for the true submission and zero for the false submission. -/
+/-- The knowledge soundness event has probability one for the true submission and zero for the
+false submission. -/
 theorem badMass_submit (b : Bool) :
-    Pr{let z ← game b}[
-        srValid output z.2.1 ∧ ∀ w ∈ z.2.2, ¬ input z.1 w] = if b then 1 else 0 := by
-  rw [game, game_eq, prEvent_map]
+    Pr{let ⟨outcome, extracted⟩ ← game b}[
+        (∃ stmtOut, outcome.verdict = some stmtOut ∧
+            output.rel outcome.path stmtOut outcome.proverOut) ∧
+          ∀ w ∈ extracted, ¬ input outcome.stmt w] = if b then 1 else 0 := by
+  rw [game_eq, prEvent_map]
   cases b
   · exact prEvent_eq_zero_of_forall_mem_support _ _ (fun c _ h => by
-      simpa [srValid, observed, output] using h.1)
+      simpa [observed, output] using h.1)
   · exact prEvent_eq_one_of_forall_mem_support _ _ (fun c _ => by
-      simp [srValid, observed, output, input])
+      simp [observed, output, input])
 
 /-- The output relation accepts the unique unit pair. -/
 def nargOutput : IndexedRelation Unit (fun _ => Unit) :=

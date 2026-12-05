@@ -125,16 +125,31 @@ result are unchanged. -/
 theorem experiment_extraction (E : CompiledExtractor)
     (adv : AdaptiveProver World StmtIn CompiledProtocol CompiledWitness) :
     ((world.prod (.cached _)).prod (.fresh _)).experiment
-      (V.fiatShamir.adaptiveExtractionGame (fun _ => fun outcome _ _ => some outcome.2.1) E adv) =
-      (fun z : (_ : StmtIn) × SROutcome ambient StmtIn protocol (SRSubmitted outputRelation)
-          StmtOut × Option WitIn =>
-        (⟨z.1, SROutcome.nargOutcome z.2.1, z.2.2⟩ :
-          (_ : StmtIn) × Outcome plainRoles CompiledProtocol CompiledWitness
-            (fun path => StmtOut (Protocol.narg.pathEquiv path)) × Option WitIn)) <$>
+        (adaptiveExtractionExperiment V.fiatShamir E adv) =
+      (fun z => (z.1.stmt, SROutcome.nargOutcome z.1, z.2)) <$>
         (world.prod (.cached _)).experiment
-          (srExtractionGame outputRelation V E.toSR adv.toSR) :=
-  V.experiment_fiatShamir_extraction (outputRelation := outputRelation.toFamily) world
-    (fun _ => directDecoder (NARG.atPath outputRelation)) E adv
+          (srExtractionExperiment outputRelation V E.toSR adv.toSR) := by
+  have h : ((world.prod (.cached _)).prod (.fresh _)).experiment
+        (V.fiatShamir.adaptiveExtractionGame (WitIn := fun _ : StmtIn => WitIn)
+          (fun _ => (directDecoder (NARG.atPath outputRelation)).reader) E adv) =
+      (fun z => ⟨z.1, SROutcome.nargOutcome z.2.1, z.2.2⟩) <$>
+        (world.prod (.cached _)).experiment
+          (Interactive.srExtractionGame V (outputRelation := outputRelation.toFamily)
+            (fun _ _ _ _ wit => some wit) (fun _ _ _ wit => wit) E.toSR adv.toSR) :=
+    V.experiment_fiatShamir_extraction (outputRelation := outputRelation.toFamily) world
+      (fun _ => directDecoder (NARG.atPath outputRelation)) E adv
+  have hsr : (world.prod (.cached _)).experiment
+        (Interactive.srExtractionGame V (outputRelation := outputRelation.toFamily)
+          (fun _ _ _ _ wit => some wit) (fun _ _ _ wit => wit) E.toSR adv.toSR) =
+      (fun z => ⟨z.1.stmt, z.1, z.2⟩) <$> (world.prod (.cached _)).experiment
+        (srExtractionExperiment outputRelation V E.toSR adv.toSR) :=
+    (congrArg _ (srExtractionGame_eq outputRelation V E.toSR adv.toSR)).trans
+      (StatefulOracle.experiment_map ..)
+  rw [hsr, adaptiveExtractionGame_eq, StatefulOracle.experiment_map, Functor.map_map] at h
+  refine Eq.trans ?_ ((congrArg (fun mx => (fun z => (z.1, z.2.1, z.2.2)) <$> mx) h).trans ?_)
+  · rw [Functor.map_map]
+    exact (id_map _).symm
+  · rw [Functor.map_map]
 
 /-- Cast the honest prover's expected statement and witness from the interactive path to the
 path sent as the proof. -/
@@ -182,13 +197,8 @@ theorem completeness
       (compiledReduction outputRelation reduction)
       ((world.prod (.cached _)).prod (.fresh _)) ε := by
   intro stmt wit hrel
-  let : MeasurableSpace (Outcome plainRoles protocol (HonestOut outputRelation) StmtOut) := ⊤
-  let : MeasurableSpace (Outcome plainRoles CompiledProtocol
-    (HonestOut (NARG.atPath outputRelation))
-    (fun path => StmtOut (Protocol.narg.pathEquiv path))) := ⊤
   rw [runOutcome_compiledReduction, StatefulOracle.experiment_map,
-    reduction.experiment_fiatShamir world, Functor.map_map, evalDist_map _ Measurable.of_discrete,
-    Measure.map_apply Measurable.of_discrete MeasurableSpace.measurableSet_top]
+    reduction.experiment_fiatShamir world, Functor.map_map, prEvent_map]
   exact h stmt wit hrel
 
 end Interactive.WitnessContext.FiatShamir

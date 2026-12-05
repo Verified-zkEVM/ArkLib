@@ -91,28 +91,17 @@ theorem not_sound (ε : ℝ≥0∞) (hε : ε < 1) :
 theorem not_knowledgeSound (ε : ℝ≥0∞) (hε : ε < 1) :
     ¬ Plain.classicalKnowledgeSoundness emptyInput accept world unitOutput ε := by
   rintro ⟨E, hE⟩
-  let Obs := Outcome plainRoles s (Submitted unitOutput) (fun _ => Unit)
-  let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace Obs := ⊤
-  let accepted : Unit × Obs := ((), ⟨(), (), some ()⟩)
-  obtain ⟨hm, _, hb⟩ := hE ⟨(), submit⟩
-  have hm' := congrArg (fun m : Measure (Unit × Obs) => m {accepted}) hm
-  rw [Measure.map_apply ExtractionInterface.measurable_observation (MeasurableSet.singleton _)]
-    at hm'
-  have hone : ((accept.classicalModel (ProverOut := Submitted unitOutput) world).outcome
-      ⟨(), submit⟩) {accepted} = 1 := by
-    change (𝒟[world.experiment (accept.runWithCoins () submit)]).map
-      (Prod.mk ()) {accepted} = 1
-    rw [accept_run, evalDist_pure, Measure.map_dirac _]
-    simp [accepted]
-  change _ = (accept.classicalModel world).outcome ⟨(), submit⟩ {accepted} at hm'
-  rw [hone] at hm'
   apply hε.not_ge
-  refine hm'.symm.trans_le ((measure_mono ?_).trans hb)
-  intro z hz
-  have hv := congrArg (fun o : Unit × Obs => o.2.2.2)
-    (Set.mem_singleton_iff.mp hz : ExtractionInterface.observation z = accepted)
-  exact ⟨⟨(), hv, trivial⟩, fun _ _ => id⟩
+  refine le_trans (le_of_eq ?_) ((prEvent_mono _ (fun z => z.1.2.2 = some ()) _ ?_).trans
+    (hE () submit))
+  · refine Eq.trans ?_ (prEvent_map _ Prod.fst
+      (fun outcome : Outcome plainRoles s (Submitted unitOutput) (fun _ => Unit) =>
+        outcome.2.2 = some ()))
+    rw [(Plain.extractionExperiment_marginal accept E () submit (SubSpec.identity _)
+      world).prEvent_eq, Verifier.liftWorld_self, accept_run, prEvent_pure]
+    simp
+  · rintro ⟨⟨transcript, witOut, verdict⟩, extracted⟩ hverdict
+    exact ⟨⟨(), hverdict, trivial⟩, fun _ _ => id⟩
 
 /-- The prover claims false and the verifier accepts true. -/
 def disagree : Reduction emptySpec s Unit (fun _ => Unit) (fun _ => Bool)
@@ -134,8 +123,7 @@ theorem wrong_claim_not_complete :
       StatefulOracle.experiment, StatefulOracle.runGame, StatefulOracle.ofStateless,
       Interaction.TwoParty.Lens.PureEnd.toStrategy, Interaction.TwoParty.Lens.PureEnd.mapOutput,
       simulateQ_pure]
-  let : MeasurableSpace (Outcome plainRoles s (fun _ => Option Bool × Unit) (fun _ => Bool)) := ⊤
-  rw [hrun, evalDist_pure] at hb
-  simp [Measure.dirac_apply', honest] at hb
+  rw [hrun] at hb
+  simp at hb
 
 end Interactive.WitnessContext.Examples.Events

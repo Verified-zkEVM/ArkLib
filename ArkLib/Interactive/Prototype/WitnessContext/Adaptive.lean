@@ -136,15 +136,14 @@ def fixedEmbedding : OracleComp FixedWorld
     (fun _ outcome => outcome.extractWith (outputRelation := outputRelation.toFamily)
       (fun _ _ _ _ wit => some wit) (fun _ _ _ wit => wit) E)
 
-/-- Writing the fixed-protocol game with `runStages` leaves its joint distribution, including the
-extraction result, unchanged. -/
-theorem fixedEmbedding_experiment
-    (world : StatefulOracle unifSpec (ambient + keyedChallengeSpec StmtIn protocol)) :
-    world.experiment (fixedEmbedding outputRelation V E adv) =
-      world.experiment (WitnessContext.srExtractionGame outputRelation V E adv) := by
-  congr 1
-  simp [fixedEmbedding, runStages, WitnessContext.srExtractionGame, Interactive.srExtractionGame,
-    srGame, map_eq_bind_pure_comp, bind_assoc]
+/-- Writing the fixed-protocol game with `runStages` gives the state-restoration extraction
+experiment with the input statement repeated in front. -/
+theorem fixedEmbedding_eq :
+    fixedEmbedding outputRelation V E adv =
+      (fun z => ⟨z.1.stmt, z.1, z.2⟩) <$> srExtractionExperiment outputRelation V E adv := by
+  rw [← srExtractionGame_eq]
+  simp [fixedEmbedding, runStages, Interactive.srExtractionGame, srGame, map_eq_bind_pure_comp,
+    bind_assoc]
 
 end Fixed
 end Interactive.WitnessContext.Adaptive

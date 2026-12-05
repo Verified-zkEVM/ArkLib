@@ -48,26 +48,49 @@ variable (inputRelation : StmtIn → WitIn → Prop)
   (world : StatefulOracle unifSpec ambient)
   (draw : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
 
-/-- Completeness of the prefix reduction: the verifier accepts the intermediate statement that the
-prefix prover hands over, and the handed-over witness satisfies the intermediate relation. -/
+/-- Completeness of the prefix reduction: for every related input, with probability at least
+`1 - ε` the verifier accepts the intermediate statement that the prefix prover hands over, and the
+handed-over witness satisfies the intermediate relation with it. -/
 def handoverCompleteness
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol₁))
     (ε : ℝ≥0∞) : Prop :=
-  R₁.completeness oracle (Relation.ofRel inputRelation) midRelation.toFamily
-    (fun _ handover => some handover.1) (fun outcome _ _ => some outcome.2.1.2)
-    (fun _ wit => wit) ε
+  ∀ stmt wit, inputRelation stmt wit →
+    1 - ε ≤ Pr{let ⟨transcript, ⟨stmtMid, witMid⟩, verdict⟩ ←
+        oracle.experiment (R₁.runOutcome stmt wit)}[
+      verdict = some stmtMid ∧ midRelation.rel transcript.path stmtMid witMid]
 
-/-- Completeness of the appended reduction: on the suffix part of the transcript, the verifier
-accepts the statement the suffix prover expects, and its witness satisfies the suffix relation. -/
+/-- Completeness of the prefix reduction agrees with the existing completeness game when that game
+reads the handed-over statement and witness. -/
+theorem handoverCompleteness_iff
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol₁))
+    (ε : ℝ≥0∞) :
+    handoverCompleteness midRelation inputRelation R₁ oracle ε ↔
+      R₁.completeness oracle (Relation.ofRel inputRelation) midRelation.toFamily
+        (fun _ handover => some handover.1) (fun outcome _ _ => some outcome.2.1.2)
+        (fun _ wit => wit) ε := by
+  let : MeasurableSpace (Outcome plainRoles protocol₁ (Handover midRelation) StmtMid) := ⊤
+  have : DiscreteMeasurableSpace (Outcome plainRoles protocol₁ (Handover midRelation) StmtMid) :=
+    ⟨fun _ => trivial⟩
+  simp only [handoverCompleteness, Reduction.completeness, Interactive.completeness]
+  refine forall₂_congr fun stmt wit => imp_congr_right fun _ => ?_
+  rw [prEvent_eq_evalDist_of_discrete]
+  refine iff_of_eq (congrArg₂ (· ≤ ·) (by simp) (congrArg _ ?_))
+  ext ⟨transcript, ⟨stmtMid, witMid⟩, verdict⟩
+  simp [OutputJudgement.honest, OutputJudgement.ofOutcome]
+
+/-- Completeness of the appended reduction: for every related input, with probability at least
+`1 - ε` the suffix run is honest. The suffix outcome consists of the suffix part of the
+transcript, the suffix prover's expected statement and witness, and the verdict moved to the
+suffix path. The suffix run is honest when the verifier accepts the statement that the suffix
+prover expects, and the suffix prover's witness satisfies the suffix relation with it. -/
 def appendCompleteness (oracle : StatefulOracle unifSpec
     (ambient + challengeSpec plainRoles (protocol₁.append protocol₂))) (ε : ℝ≥0∞) : Prop :=
-  let : MeasurableSpace (Outcome plainRoles (protocol₁.append protocol₂)
-    (splitOut (fun path => HonestOut (suffixRelation path))) (splitFamily StmtOut)) := ⊤
   ∀ stmt wit, inputRelation stmt wit →
-    1 - ε ≤ 𝒟[oracle.experiment ((Reduction.append (WitIn := fun _ : StmtIn => WitIn)
-      (W₂ := fun path _ => midRelation.Witness path) R₁ R₂).runOutcome stmt wit)]
-    {outcome | honest (suffixRelation (Transcript.split protocol₁ protocol₂ outcome.1).1.path)
-      (suffixOutcome outcome)}
+    1 - ε ≤ Pr{let outcome ← oracle.experiment ((Reduction.append
+        (WitIn := fun _ : StmtIn => WitIn) (W₂ := fun path _ => midRelation.Witness path)
+        R₁ R₂).runOutcome stmt wit)}[
+      honest (suffixRelation (Transcript.split protocol₁ protocol₂ outcome.1).1.path)
+        (suffixOutcome outcome)]
 
 /-- Appending reductions adds their completeness errors, provided the two runs can be reordered
 and every suffix reduction is complete from every ambient start state. -/
@@ -100,10 +123,17 @@ theorem append_complete {ε₁ ε₂ : ℝ≥0∞}
     (W₂ := fun path _ => midRelation.Witness path) R₁ R₂ world draw
     (Relation.ofRel inputRelation) midRelation.toFamily (fun path => (suffixRelation path).toFamily)
     (fun outcome _ _ => some outcome.2.1.2) readClaim readWitness (fun _ wit => wit)
-    (fun _ _ wit => wit) hreorder (fun _ _ _ _ hwit _ => Option.some.inj hwit.symm) h₁
+    (fun _ _ wit => wit) hreorder (fun _ _ _ _ hwit _ => Option.some.inj hwit.symm)
+    ((handoverCompleteness_iff midRelation inputRelation R₁ _ ε₁).mp h₁)
     (fun path state => (Plain.completeness_iff (midRelation.rel path) (suffixRelation path)
       (R₂ path) _ ε₂).mp (h₂ path state))
   intro stmt wit hrel
+  let : MeasurableSpace (Outcome plainRoles (protocol₁.append protocol₂)
+    (splitOut (fun path => HonestOut (suffixRelation path))) (splitFamily StmtOut)) := ⊤
+  have : DiscreteMeasurableSpace (Outcome plainRoles (protocol₁.append protocol₂)
+    (splitOut (fun path => HonestOut (suffixRelation path))) (splitFamily StmtOut)) :=
+    ⟨fun _ => trivial⟩
+  rw [prEvent_eq_evalDist_of_discrete]
   refine (h stmt wit hrel).trans (measure_mono fun outcome houtcome => ?_)
   exact (honestJudgement_honest (suffixRelation _) _).mp
     ((splitJudgement_honest_iff (fun path => (suffixRelation path).toFamily) readClaim readWitness

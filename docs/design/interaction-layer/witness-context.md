@@ -192,17 +192,31 @@ outcome.
   `stmt ∉ languageIn ∧ ∃ stmtOut, verdict = some stmtOut ∧ stmtOut ∈ languageOut path` is at
   most `ε`. Keep the existing language-based definition and its quantification over provers that
   need never produce a witness.
-- **Knowledge soundness with extractor `E`.** For every adversary let `μ` be the joint
-  extraction experiment on `⟨stmt, outcome, extracted⟩`, where
-  `outcome = ⟨transcript, witOut, verdict⟩`. Its projection onto `(stmt, outcome)` must equal
-  the run distribution, its interface cost must meet the budget, and it must satisfy
-  `μ {⟨stmt, ⟨transcript, witOut, verdict⟩, extracted⟩ | (∃ stmtOut, verdict = some stmtOut ∧ outputRelation.rel transcript.path stmtOut witOut) ∧ ∀ wit ∈ extracted, ¬ inputRelation stmt wit} ≤ ε`.
-  On acceptance pass the submitted `witOut` to `E` with the input, transcript, and the two
-  world-query logs in the state left by the run. The bridge to the decoder interface fills its
-  unused claim field with `none`. The validity event uses the verifier's verdict and the
-  submitted witness. On rejection record `none`. Extraction may also return `none` on
-  acceptance. Classical straight-line cost is zero. Use the discrete spaces and marginal
-  condition of the present model. Knowledge soundness quantifies `∃ E` **before** the adversary.
+- **Knowledge soundness with extractor `E`.** The extraction experiment at input `stmt` runs
+  the prover against the verifier and logs the world queries of both parties. On acceptance it
+  passes the submitted `witOut` to `E` with the input, the transcript, and the two logs, in the
+  state left by the run. On rejection it records `none`. Extraction may also return `none` on
+  acceptance. For every input and every prover, knowledge soundness requires
+
+  ```lean
+  Pr{let ⟨⟨transcript, witOut, verdict⟩, extracted⟩ ←
+      oracle.experiment (extractionExperiment V E stmt prover)}[
+    (∃ stmtOut, verdict = some stmtOut ∧ outputRelation.rel transcript.path stmtOut witOut) ∧
+      ∀ wit ∈ extracted, ¬ inputRelation stmt wit] ≤ ε
+  ```
+
+  Knowledge soundness quantifies `∃ E` **before** the adversary. Because the extractor runs
+  after the outcome is fixed, the outcome of the experiment has the distribution of the run
+  (`extractionExperiment_marginal`), and a classical straight-line extractor has zero cost.
+  Hence `classicalKnowledgeSoundnessWith_iff` recovers the library's decoder-based definition,
+  which states the marginal and cost conditions separately and fills the unused claim field of
+  the decoder with `none`.
+
+The prototype states completeness and knowledge soundness, and their state-restoration,
+non-interactive and handover variants, as probabilities `Pr{let … ← experiment}[event]` with
+the event written out. None of these definitions fixes a measurable structure or names a
+measure. Each has an `_iff` lemma that proves it equivalent to the library's measure-based
+definition. Round-by-round knowledge soundness reuses the library definition unchanged.
 
 For oracle reductions the same three signatures use `protocol : OracleProtocol`, `oracleRoles`,
 an input bundle `inputOracles`, and output bundles `outputOracles : Path protocol → OracleBundle`.
@@ -380,8 +394,9 @@ and extraction queries do not consume that budget.
 
 Below, `Proof` is the single NARG message and `StmtOut : Proof → Type` its output statement
 family. An input predicate with fixed carrier `WitIn` uses the type `StmtIn → WitIn → Prop`.
-The SR game uses `ambient` for source verifier queries. All three knowledge games use the
-marginal, cost, and bad event specified above.
+The SR game uses `ambient` for source verifier queries. All three knowledge games bound the
+probability of the event specified above in an explicit extraction experiment
+(`srExtractionExperiment`, `adaptiveExtractionExperiment`).
 
 ```lean
 -- intended, not existing
@@ -606,9 +621,9 @@ names its Lean declarations and any change to the design.
    the node and path error bound. `acceptTrue_zero` in [Examples/Coin.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/Coin.lean)
    recovers zero error with a unit terminal witness. A negative test rejects a submitted
    carrier that takes the completed view.
-8. `fixedEmbedding_experiment` in [Adaptive.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Adaptive.lean)
-   recovers the fixed-protocol joint experiment by using its existing cache in the same
-   chooser, verifier, and extractor sequencing as the dependent game.
+8. `fixedEmbedding_eq` in [Adaptive.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Adaptive.lean)
+   shows that the dependent game's chooser, verifier, and extractor sequencing, specialised to
+   one protocol with its existing cache, is the state-restoration extraction experiment.
    `choose_bound_iff`, `different_sizes`, `different_inputs`, `chosenPath`, and
    `extract_matches_verdict` in [Examples/AdaptiveSize.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/AdaptiveSize.lean)
    exercise the dependent cache and the two-size submission. Given the two bits in the cache,

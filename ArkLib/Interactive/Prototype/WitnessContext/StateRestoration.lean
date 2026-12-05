@@ -8,7 +8,18 @@ module
 public import ArkLib.Interactive.Prototype.WitnessContext.Security
 public import ArkLib.Interactive.Security.StateRestoration.Notions
 
-/-! # State restoration with direct witnesses -/
+/-!
+# State restoration with direct witnesses
+
+A state-restoration prover chooses the input statement and a path of prover messages. While it
+does so, it may query the random oracle that answers the challenges as often as it likes. The game
+then completes the transcript along the chosen path from the same oracle and runs the verifier.
+
+Knowledge soundness runs an explicit extraction experiment and bounds the probability of its bad
+event with `Pr{let x ← game}[event]`. The lemma `srKnowledgeSoundnessWith_iff` shows that the
+definition agrees with the library's definition, which reads the submitted witness through a
+decoder and states the bound with an adversary model and an extraction interface.
+-/
 
 @[expose] public section
 
@@ -24,19 +35,37 @@ variable {ι StmtIn WitIn : Type} {ambient : OracleSpec ι} {protocol : Protocol
 game completes the transcript. -/
 abbrev SRSubmitted (_ : StmtIn) (path : Path protocol) := outputRelation.Witness path
 
-/-- The verifier accepts an output statement, and the submitted witness satisfies the output
-relation with it. -/
-def srValid (outcome : SROutcome ambient StmtIn protocol (SRSubmitted outputRelation) StmtOut) :
-    Prop :=
-  ∃ stmtOut, outcome.verdict = some stmtOut ∧
-    outputRelation.rel outcome.path stmtOut outcome.proverOut
+local notation "SRWorld" => unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)
+local notation "RunOutcome" =>
+  SROutcome ambient StmtIn protocol (SRSubmitted outputRelation) StmtOut
 
-/-- Run the state-restoration game, then the extractor on the submitted witness. -/
-def srExtractionGame (V : Verifier ambient protocol StmtIn StmtOut)
+/-- The state-restoration extraction experiment. The prover chooses the input statement, a path
+and its witness at that path. The game completes the transcript along the path and runs the
+verifier. If the verifier accepts, the extractor receives the input statement, the path, the
+completed transcript, the submitted witness and the query logs of both parties. The experiment
+returns the outcome of the run and the extracted witness, if any. -/
+def srExtractionExperiment (V : Verifier ambient protocol StmtIn StmtOut)
     (E : SRExtractor ambient StmtIn protocol (fun _ => WitIn) (SRSubmitted outputRelation))
-    (adv : SRProver ambient StmtIn protocol (SRSubmitted outputRelation)) :=
-  Interactive.srExtractionGame V (outputRelation := outputRelation.toFamily)
-    (fun _ _ _ _ wit => some wit) (fun _ _ _ wit => wit) E adv
+    (prover : SRProver ambient StmtIn protocol (SRSubmitted outputRelation)) :
+    OracleComp SRWorld (RunOutcome × Option WitIn) := do
+  let outcome ← srGame V prover
+  let extracted ← match outcome.verdict with
+    | none => pure none
+    | some _ => (E.extract outcome.stmt outcome.path outcome.view outcome.proverOut
+        outcome.adversaryLog outcome.verifierLog).run
+  return (outcome, extracted)
+
+/-- The library's extraction game, which reads the submitted witness directly, is the extraction
+experiment with the input statement repeated in front. -/
+theorem srExtractionGame_eq (V : Verifier ambient protocol StmtIn StmtOut)
+    (E : SRExtractor ambient StmtIn protocol (fun _ => WitIn) (SRSubmitted outputRelation))
+    (prover : SRProver ambient StmtIn protocol (SRSubmitted outputRelation)) :
+    Interactive.srExtractionGame V (outputRelation := outputRelation.toFamily)
+        (fun _ _ _ _ wit => some wit) (fun _ _ _ wit => wit) E prover =
+      (fun z => ⟨z.1.stmt, z.1, z.2⟩) <$> srExtractionExperiment outputRelation V E prover := by
+  simp only [Interactive.srExtractionGame, srExtractionExperiment, _root_.map_bind]
+  refine bind_congr fun outcome => ?_
+  cases h : outcome.verdict <;> simp [SROutcome.extractWith, h]
 
 variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
@@ -44,23 +73,69 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred counts]
   (inputRelation : StmtIn → WitIn → Prop)
 
-/-- State-restoration knowledge soundness for a given extractor: against every prover that makes at
-most `queryBound` counted queries and submits its witness directly. -/
-abbrev srKnowledgeSoundnessWith
+/-- State-restoration knowledge soundness for a given extractor. For every state-restoration
+prover that makes at most `queryBound` counted queries, the probability that the verifier accepts
+an output statement, the submitted witness satisfies the output relation with it, and the
+extractor finds no witness for the chosen input statement is at most `ε`. -/
+def srKnowledgeSoundnessWith
     (E : SRExtractor ambient StmtIn protocol (fun _ => WitIn) (SRSubmitted outputRelation))
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace WitIn := ⊤
-  let : MeasurableSpace (SROutcome ambient StmtIn protocol (SRSubmitted outputRelation) StmtOut) :=
-    ⊤
-  let model := V.srModel world counts (Out := SRSubmitted outputRelation) queryBound
-  let interface := V.srExtractionInterface world counts queryBound
-    (outputRelation := outputRelation.toFamily)
-    (fun _ _ _ _ (wit : outputRelation.Witness _) => some wit) (fun _ _ _ wit => wit)
-  knowledgeSoundnessWith inputRelation model interface (srValid outputRelation) E ε
+  ∀ prover : SRProver ambient StmtIn protocol (SRSubmitted outputRelation),
+    IsQueryBoundP prover counts queryBound →
+    Pr{let ⟨outcome, extracted⟩ ←
+        (world.prod (.cached _)).experiment (srExtractionExperiment outputRelation V E prover)}[
+      (∃ stmtOut, outcome.verdict = some stmtOut ∧
+          outputRelation.rel outcome.path stmtOut outcome.proverOut) ∧
+        ∀ wit ∈ extracted, ¬ inputRelation outcome.stmt wit] ≤ ε
 
-/-- State-restoration knowledge soundness agrees with the existing definition when that definition
-reads the submitted witness directly. -/
+/-- The probability of the knowledge soundness event is the library's measure of its bad event. -/
+private theorem srKnowledgeEvent_eq
+    (E : SRExtractor ambient StmtIn protocol (fun _ => WitIn) (SRSubmitted outputRelation))
+    (prover : SRProver ambient StmtIn protocol (SRSubmitted outputRelation)) :
+    Pr{let ⟨outcome, extracted⟩ ←
+        (world.prod (.cached _)).experiment (srExtractionExperiment outputRelation V E prover)}[
+      (∃ stmtOut, outcome.verdict = some stmtOut ∧
+          outputRelation.rel outcome.path stmtOut outcome.proverOut) ∧
+        ∀ wit ∈ extracted, ¬ inputRelation outcome.stmt wit] =
+      letI : MeasurableSpace StmtIn := ⊤
+      letI : MeasurableSpace RunOutcome := ⊤
+      letI : ∀ stmt, MeasurableSpace ((Relation.ofRel inputRelation).Witness stmt) := fun _ => ⊤
+      𝒟[(world.prod (.cached _)).experiment (Interactive.srExtractionGame V
+          (outputRelation := outputRelation.toFamily) (fun _ _ _ _ wit => some wit)
+          (fun _ _ _ wit => wit) E prover)]
+        {⟨stmt, outcome, extracted⟩ : Σ stmt, RunOutcome ×
+            Option ((Relation.ofRel inputRelation).Witness stmt) |
+          (SROutcome.outputJudgement outputRelation.toFamily SROutcome.verdict
+            (fun _ _ _ _ wit => some wit)).valid outcome ∧
+          ∀ wit ∈ extracted, ¬ (Relation.ofRel inputRelation).rel stmt wit} := by
+  let : MeasurableSpace StmtIn := ⊤
+  let : MeasurableSpace RunOutcome := ⊤
+  let : ∀ stmt, MeasurableSpace ((Relation.ofRel inputRelation).Witness stmt) := fun _ => ⊤
+  rw [← prEvent_eq_evalDist _ _ ?measurable, srExtractionGame_eq, StatefulOracle.experiment_map,
+    prEvent_map]
+  case measurable =>
+    refine measurableSet_setOfPred.mp ((MeasurableSpace.measurableSet_iInf (ι := StmtIn)
+      (m := fun stmt => MeasurableSpace.map
+        (Sigma.mk (β := fun stmt => RunOutcome ×
+          Option ((Relation.ofRel inputRelation).Witness stmt)) stmt) inferInstance)).mpr
+      fun stmt => ?_)
+    change MeasurableSet (Sigma.mk (β := fun stmt => RunOutcome ×
+      Option ((Relation.ofRel inputRelation).Witness stmt)) stmt ⁻¹' _)
+    convert (MeasurableSet.of_discrete (s := {outcome : RunOutcome |
+        ∃ stmtOut, outcome.verdict = some stmtOut ∧
+          outputRelation.rel outcome.path stmtOut outcome.proverOut})).prod
+      (MeasurableSet.of_discrete (s := {extracted :
+        Option ((Relation.ofRel inputRelation).Witness stmt) |
+        ∀ wit ∈ extracted, ¬ inputRelation stmt wit})) using 1
+    ext ⟨outcome, extracted⟩
+    simp [SROutcome.outputJudgement, OutputJudgement.valid, Relation.ofRel]
+  refine prEvent_congr _ _ _ fun ⟨outcome, extracted⟩ => ?_
+  simp [SROutcome.outputJudgement, OutputJudgement.valid, Relation.ofRel]
+
+/-- State-restoration knowledge soundness agrees with the library's definition when that
+definition reads the submitted witness directly. The library definition also requires the
+extraction experiment to leave the run's distribution unchanged, which holds for every
+state-restoration extractor. -/
 theorem srKnowledgeSoundnessWith_iff
     (E : SRExtractor ambient StmtIn protocol (fun _ => WitIn) (SRSubmitted outputRelation))
     (queryBound : ℕ) (ε : ℝ≥0∞) :
@@ -69,11 +144,17 @@ theorem srKnowledgeSoundnessWith_iff
         outputRelation.toFamily SROutcome.verdict (fun _ _ _ _ wit => some wit)
         (fun _ _ _ wit => wit) E queryBound ε := by
   let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace WitIn := ⊤
-  let : MeasurableSpace (SROutcome ambient StmtIn protocol (SRSubmitted outputRelation) StmtOut) :=
-    ⊤
-  apply knowledgeSoundnessWith_iff
-  intro outcome
-  simp [SROutcome.outputJudgement, OutputJudgement.valid, srValid]
+  let : MeasurableSpace RunOutcome := ⊤
+  let : ∀ stmt, MeasurableSpace ((Relation.ofRel inputRelation).Witness stmt) := fun _ => ⊤
+  constructor
+  · intro h adv
+    refine ⟨Verifier.srExtractionInterface_marginal
+      (WitIn := (Relation.ofRel inputRelation).Witness) V world counts queryBound _ _ E adv,
+      le_rfl, ?_⟩
+    convert h adv.val adv.property using 1
+    exact (srKnowledgeEvent_eq outputRelation V world inputRelation E adv.val).symm
+  · intro h prover hbound
+    convert (h ⟨prover, hbound⟩).2.2 using 1
+    exact srKnowledgeEvent_eq outputRelation V world inputRelation E prover
 
 end Interactive.WitnessContext

@@ -60,20 +60,91 @@ section Plain
 variable {ι StmtIn WitIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
   {StmtOut : Path protocol → Type} (outputRelation : IndexedRelation (Path protocol) StmtOut)
 
-/-- Knowledge soundness for a given extractor, when the prover outputs the legacy pair. -/
-abbrev plainKnowledgeSoundnessWith (inputRelation : StmtIn → WitIn → Prop)
+/-- Knowledge soundness for a given extractor, when the prover outputs the legacy pair. For every
+input statement and every prover, the probability that the verifier accepts an output statement,
+the witness in the prover's pair satisfies the output relation with it, and the extractor finds no
+witness for the input statement is at most `ε`. The extractor reads only the witness. -/
+def plainKnowledgeSoundnessWith (inputRelation : StmtIn → WitIn → Prop)
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (E : Extractor.StraightLine ambient protocol (fun _ : StmtIn => WitIn)
       (Submitted outputRelation))
     (ε : ℝ≥0∞) : Prop :=
+  ∀ stmt (prover : Prover plainRoles (unifSpec + ambient) protocol
+      (PairOut (roles := plainRoles) outputRelation)),
+    Pr{let ⟨⟨transcript, (_, witOut), verdict⟩, extracted⟩ ←
+        oracle.experiment (Plain.extractionExperiment V
+          (fun stmt transcript proverOut => E stmt transcript proverOut.2) stmt prover)}[
+      (∃ stmtOut, verdict = some stmtOut ∧ outputRelation.rel transcript.path stmtOut witOut) ∧
+        ∀ wit ∈ extracted, ¬ inputRelation stmt wit] ≤ ε
+
+/-- The probability of the knowledge soundness event is the library's measure of its bad event at
+`pairDecoder`. -/
+private theorem plainKnowledgeEvent_eq (inputRelation : StmtIn → WitIn → Prop)
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+    (E : Extractor.StraightLine ambient protocol (fun _ : StmtIn => WitIn)
+      (Submitted outputRelation))
+    (stmt : StmtIn)
+    (prover : Prover plainRoles (unifSpec + ambient) protocol
+      (PairOut (roles := plainRoles) outputRelation)) :
+    Pr{let ⟨⟨transcript, (_, witOut), verdict⟩, extracted⟩ ←
+        oracle.experiment (Plain.extractionExperiment V
+          (fun stmt transcript proverOut => E stmt transcript proverOut.2) stmt prover)}[
+      (∃ stmtOut, verdict = some stmtOut ∧ outputRelation.rel transcript.path stmtOut witOut) ∧
+        ∀ wit ∈ extracted, ¬ inputRelation stmt wit] =
+      let : MeasurableSpace WitIn := ⊤
+      let : MeasurableSpace (Outcome plainRoles protocol (PairOut outputRelation) StmtOut) := ⊤
+      𝒟[oracle.experiment (extractionGame V
+          (pairDecoder (roles := plainRoles) outputRelation).reader E stmt prover)]
+        {(outcome, extracted) | (pairDecoder outputRelation).judgement.valid outcome ∧
+          ∀ wit ∈ extracted, ¬ inputRelation stmt wit} := by
+  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (Outcome plainRoles protocol (PairOut outputRelation) StmtOut) := ⊤
+  rw [prEvent_eq_evalDist _ _ ?measurable, ← Plain.extractionExperiment_eq_extractionGame
+    (WitIn := WitIn) V (pairDecoder outputRelation).reader (fun _ out => out.2)
+    (fun _ _ _ _ => rfl)]
+  case measurable =>
+    apply measurableSet_setOfPred.mp
+    convert (MeasurableSet.of_discrete
+      (s := {outcome : Outcome plainRoles protocol (PairOut outputRelation) StmtOut |
+        valid outputRelation (project outputRelation outcome)})).prod
+      (MeasurableSet.of_discrete
+        (s := {extracted : Option WitIn | ∀ wit ∈ extracted, ¬ inputRelation stmt wit})) using 1
+    ext ⟨⟨transcript, ⟨claimed, witOut⟩, verdict⟩, extracted⟩
+    simp [valid, project]
+  refine congrArg _ ?_
+  ext ⟨⟨transcript, ⟨claimed, witOut⟩, verdict⟩, extracted⟩
+  simp [pairDecoder_valid, valid, project]
+
+/-- Knowledge soundness with the legacy output pair agrees with the library's definition at
+`pairDecoder`. -/
+theorem plainKnowledgeSoundnessWith_iff (inputRelation : StmtIn → WitIn → Prop)
+    (V : Verifier ambient protocol StmtIn StmtOut)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+    (E : Extractor.StraightLine ambient protocol (fun _ : StmtIn => WitIn)
+      (Submitted outputRelation))
+    (ε : ℝ≥0∞) :
+    plainKnowledgeSoundnessWith outputRelation inputRelation V oracle E ε ↔
+      let : MeasurableSpace StmtIn := ⊤
+      let : MeasurableSpace WitIn := ⊤
+      let : MeasurableSpace (Outcome plainRoles protocol (PairOut outputRelation) StmtOut) := ⊤
+      V.classicalKnowledgeSoundnessWith (ProverOut := PairOut (roles := plainRoles) outputRelation)
+        (WitOut := Submitted (roles := plainRoles) outputRelation) oracle
+        (Relation.ofRel inputRelation) outputRelation.toFamily
+        (pairDecoder (roles := plainRoles) outputRelation) E ε := by
   let : MeasurableSpace StmtIn := ⊤
   let : MeasurableSpace WitIn := ⊤
   let : MeasurableSpace (Outcome plainRoles protocol (PairOut outputRelation) StmtOut) := ⊤
-  V.classicalKnowledgeSoundnessWith (ProverOut := PairOut (roles := plainRoles) outputRelation)
-    (WitOut := Submitted (roles := plainRoles) outputRelation) oracle
-    (Relation.ofRel inputRelation) outputRelation.toFamily
-    (pairDecoder (roles := plainRoles) outputRelation) E ε
+  dsimp only
+  unfold Verifier.classicalKnowledgeSoundnessWith classicalStraightLine Verifier.classicalModel
+  rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  refine forall₂_congr fun stmt prover => ?_
+  rw [plainKnowledgeEvent_eq]
+  refine ⟨fun h => ⟨?_, le_rfl, h⟩, fun h => h.2.2⟩
+  have hm := classicalStraightLine_marginal (fun _ : StmtIn => WitIn) V oracle
+    (pairDecoder outputRelation).reader E stmt prover
+  convert hm using 1
 
 end Plain
 
@@ -84,21 +155,98 @@ variable {ι StmtIn WitIn : Type} {ambient : OracleSpec ι} {protocol : OraclePr
   {outputOracles : Path protocol → OracleBundle}
   (outputRelation : IndexedRelation (Path protocol) (OracleVerifier.Output StmtOut outputOracles))
 
-/-- Oracle knowledge soundness for a given extractor, when the prover outputs the legacy pair. -/
-abbrev oracleKnowledgeSoundnessWith (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
+local notation "OutputClaim" => OracleVerifier.Output StmtOut outputOracles
+
+/-- Oracle knowledge soundness for a given extractor, when the prover outputs the legacy pair: as
+`plainKnowledgeSoundnessWith`, where the input relation also reads the input oracles and the
+verifier's accepted output includes its output oracles. -/
+def oracleKnowledgeSoundnessWith (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (E : Extractor.OracleStraightLine ambient protocol
       (fun _ : StmtIn × inputOracles.Data => WitIn) (Submitted outputRelation))
     (ε : ℝ≥0∞) : Prop :=
+  ∀ stmt (prover : Prover oracleRoles (unifSpec + ambient) protocol
+      (PairOut (roles := oracleRoles) outputRelation)),
+    Pr{let ⟨⟨transcript, (_, witOut), verdict⟩, extracted⟩ ←
+        oracle.experiment (OracleReduction.extractionExperiment V
+          (fun stmt transcript proverOut => E stmt transcript proverOut.2) stmt prover)}[
+      (∃ stmtOut, verdict = some stmtOut ∧ outputRelation.rel transcript.path stmtOut witOut) ∧
+        ∀ wit ∈ extracted, ¬ inputRelation stmt wit] ≤ ε
+
+/-- The probability of the oracle knowledge soundness event is the library's measure of its bad
+event at `pairDecoder`. -/
+private theorem oracleKnowledgeEvent_eq
+    (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
+    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
+    (E : Extractor.OracleStraightLine ambient protocol
+      (fun _ : StmtIn × inputOracles.Data => WitIn) (Submitted outputRelation))
+    (stmt : StmtIn × inputOracles.Data)
+    (prover : Prover oracleRoles (unifSpec + ambient) protocol
+      (PairOut (roles := oracleRoles) outputRelation)) :
+    Pr{let ⟨⟨transcript, (_, witOut), verdict⟩, extracted⟩ ←
+        oracle.experiment (OracleReduction.extractionExperiment V
+          (fun stmt transcript proverOut => E stmt transcript proverOut.2) stmt prover)}[
+      (∃ stmtOut, verdict = some stmtOut ∧ outputRelation.rel transcript.path stmtOut witOut) ∧
+        ∀ wit ∈ extracted, ¬ inputRelation stmt wit] =
+      let : MeasurableSpace WitIn := ⊤
+      let : MeasurableSpace (Outcome oracleRoles protocol (PairOut outputRelation) OutputClaim) :=
+        ⊤
+      𝒟[oracle.experiment (V.extractionGame (pairDecoder (roles := oracleRoles)
+          outputRelation).reader E stmt prover)]
+        {(outcome, extracted) | (pairDecoder outputRelation).judgement.valid outcome ∧
+          ∀ wit ∈ extracted, ¬ inputRelation stmt wit} := by
+  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (Outcome oracleRoles protocol (PairOut outputRelation) OutputClaim) := ⊤
+  rw [prEvent_eq_evalDist _ _ ?measurable, ← OracleReduction.extractionExperiment_eq_extractionGame
+    (WitIn := WitIn) V (pairDecoder outputRelation).reader (fun _ out => out.2)
+    (fun _ _ _ _ => rfl)]
+  case measurable =>
+    apply measurableSet_setOfPred.mp
+    convert (MeasurableSet.of_discrete
+      (s := {outcome : Outcome oracleRoles protocol (PairOut outputRelation) OutputClaim |
+        valid outputRelation (project outputRelation outcome)})).prod
+      (MeasurableSet.of_discrete
+        (s := {extracted : Option WitIn | ∀ wit ∈ extracted, ¬ inputRelation stmt wit})) using 1
+    ext ⟨⟨transcript, ⟨claimed, witOut⟩, verdict⟩, extracted⟩
+    simp [valid, project]
+  refine congrArg _ ?_
+  ext ⟨⟨transcript, ⟨claimed, witOut⟩, verdict⟩, extracted⟩
+  simp [pairDecoder_valid, valid, project]
+
+/-- Oracle knowledge soundness with the legacy output pair agrees with the library's definition at
+`pairDecoder`. -/
+theorem oracleKnowledgeSoundnessWith_iff
+    (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
+    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
+    (E : Extractor.OracleStraightLine ambient protocol
+      (fun _ : StmtIn × inputOracles.Data => WitIn) (Submitted outputRelation))
+    (ε : ℝ≥0∞) :
+    oracleKnowledgeSoundnessWith outputRelation inputRelation V oracle E ε ↔
+      let : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
+      let : MeasurableSpace WitIn := ⊤
+      let : MeasurableSpace (Outcome oracleRoles protocol (PairOut outputRelation) OutputClaim) :=
+        ⊤
+      V.classicalKnowledgeSoundnessWith (ProverOut := PairOut (roles := oracleRoles) outputRelation)
+        (WitOut := Submitted (roles := oracleRoles) outputRelation) oracle
+        (Relation.ofRel inputRelation) outputRelation.toFamily
+        (pairDecoder (roles := oracleRoles) outputRelation) E ε := by
   let : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
   let : MeasurableSpace WitIn := ⊤
-  let : MeasurableSpace (Outcome oracleRoles protocol (PairOut outputRelation)
-    (OracleVerifier.Output StmtOut outputOracles)) := ⊤
-  V.classicalKnowledgeSoundnessWith (ProverOut := PairOut (roles := oracleRoles) outputRelation)
-    (WitOut := Submitted (roles := oracleRoles) outputRelation) oracle
-    (Relation.ofRel inputRelation) outputRelation.toFamily
-    (pairDecoder (roles := oracleRoles) outputRelation) E ε
+  let : MeasurableSpace (Outcome oracleRoles protocol (PairOut outputRelation) OutputClaim) := ⊤
+  dsimp only
+  unfold OracleVerifier.classicalKnowledgeSoundnessWith OracleVerifier.classicalStraightLine
+    OracleVerifier.classicalModel
+  rw [AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  refine forall₂_congr fun stmt prover => ?_
+  rw [oracleKnowledgeEvent_eq]
+  refine ⟨fun h => ⟨?_, le_rfl, h⟩, fun h => h.2.2⟩
+  have hm := OracleVerifier.classicalStraightLine_marginal
+    (fun _ : StmtIn × inputOracles.Data => WitIn) V oracle (pairDecoder outputRelation).reader E
+    stmt prover
+  convert hm using 1
 
 end Oracle
 
@@ -127,7 +275,8 @@ theorem legacy_knowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec
         (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))) (liftExtractor E) ε ↔
     (V.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith
       world.init world.withImports.impl inputRelation outputRelation (combinedExtractor E) ε :=
-  Legacy.knowledgeSoundnessWith_iff world V inputRelation outputRelation E ε
+  (plainKnowledgeSoundnessWith_iff ..).trans
+    (Legacy.knowledgeSoundnessWith_iff world V inputRelation outputRelation E ε)
 
 variable {InputOracleIndex OutputOracleIndex : Type} {InputOracle : InputOracleIndex → Type}
   {OutputOracle : OutputOracleIndex → Type}
@@ -149,7 +298,8 @@ theorem legacy_oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec
       (liftOracleExtractor E) ε ↔
     (V.toVerifier.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith
       world.init world.withImports.impl inputRelation outputRelation (combinedExtractor E) ε :=
-  Legacy.oracleKnowledgeSoundnessWith_iff world V inputRelation outputRelation E ε
+  (oracleKnowledgeSoundnessWith_iff ..).trans
+    (Legacy.oracleKnowledgeSoundnessWith_iff world V inputRelation outputRelation E ε)
 
 end Legacy
 
@@ -170,7 +320,7 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
       (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n)))) E
       ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨E, h⟩ := _root_.Sumcheck.verifier_knowledgeSoundness R deg n D ambient world
-  exact ⟨E, h⟩
+  exact ⟨E, (oracleKnowledgeSoundnessWith_iff ..).mpr h⟩
 
 end Sumcheck
 end Interactive.WitnessContext.Compat
