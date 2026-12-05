@@ -39,11 +39,11 @@ section Fold
 variable {m : Type → Type} [Monad m]
 
 /-- One round with every slot `pure`: send `msg`, then continue with the received challenge. -/
-def consProver {k : ℕ} {Out : Transcript oracleSig (protocolOn R M eval (k + 1)) → Type}
+def consProver {k : ℕ} {Out : Transcript oracleRoles (protocolOn R M eval (k + 1)) → Type}
     (msg : M)
-    (next : (chal : R) → Focal oracleSig m (protocolOn R M eval k)
+    (next : (chal : R) → Focal oracleRoles m (protocolOn R M eval k)
       (fun tail => Out (consTranscript msg chal tail))) :
-    Focal oracleSig m (protocolOn R M eval (k + 1)) Out :=
+    Focal oracleRoles m (protocolOn R M eval (k + 1)) Out :=
   pure ⟨msg, pure fun chal => next chal⟩
 
 variable {State State' : ℕ → Type} {Out : Type}
@@ -57,7 +57,7 @@ challenge, reads `q` instead of recomputing it. After the last round `finish` pr
 output. -/
 def foldRounds (msg : (k : ℕ) → State (k + 1) → M)
     (next : (k : ℕ) → State (k + 1) → M → R → State k) (finish : State 0 → Out) :
-    (k : ℕ) → State k → Focal oracleSig m (protocolOn R M eval k) (fun _ => Out)
+    (k : ℕ) → State k → Focal oracleRoles m (protocolOn R M eval k) (fun _ => Out)
   | 0, st => (pure (finish st) : m Out)
   | k + 1, st =>
     let q := msg k st
@@ -91,7 +91,7 @@ the state step after the message is known; for a fold `foldRounds msg next` it i
 `fun k st => next k st (msg k st)`. -/
 def foldTranscript (msg : (k : ℕ) → State (k + 1) → M)
     (next : (k : ℕ) → State (k + 1) → R → State k) :
-    (k : ℕ) → State k → (Fin k → R) → Transcript oracleSig (protocolOn R M eval k)
+    (k : ℕ) → State k → (Fin k → R) → Transcript oracleRoles (protocolOn R M eval k)
   | 0, _, _ => ⟨⟩
   | k + 1, st, chals => consTranscript (msg k st) (chals 0)
       (foldTranscript msg next k (next k st (chals 0)) (Fin.tail chals))
@@ -108,19 +108,19 @@ section Run
 
 
 /-- The challenge node of the first round, named by shape branches alone. -/
-def headNode (k : ℕ) : ChallengeNode oracleSig (protocolOn R M eval (k + 1)) :=
+def headNode (k : ℕ) : ChallengeNode oracleRoles (protocolOn R M eval (k + 1)) :=
   ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, rfl⟩
 
 /-- Restrict a challenge implementation to the remaining rounds. -/
 def tailDraw {m : Type → Type} {k : ℕ}
-    (draw : (c : ChallengeNode oracleSig (protocolOn R M eval (k + 1))) →
-      m (challengeSpec oracleSig _ c)) :
-    (c : ChallengeNode oracleSig (protocolOn R M eval k)) → m (challengeSpec oracleSig _ c) :=
+    (draw : (c : ChallengeNode oracleRoles (protocolOn R M eval (k + 1))) →
+      m (challengeSpec oracleRoles _ c)) :
+    (c : ChallengeNode oracleRoles (protocolOn R M eval k)) → m (challengeSpec oracleRoles _ c) :=
   fun c => draw ⟨.inr ⟨⟨⟩, .inr ⟨⟨⟩, c.val⟩⟩, c.property⟩
 
 /-- Draw the challenges of all rounds in order. -/
 def drawChallenges {m : Type → Type} [Monad m] : (k : ℕ) →
-    ((c : ChallengeNode oracleSig (protocolOn R M eval k)) → m (challengeSpec oracleSig _ c)) →
+    ((c : ChallengeNode oracleRoles (protocolOn R M eval k)) → m (challengeSpec oracleRoles _ c)) →
     m (Fin k → R)
   | 0, _ => pure Fin.elim0
   | k + 1, draw => do
@@ -130,31 +130,31 @@ def drawChallenges {m : Type → Type} [Monad m] : (k : ℕ) →
 
 /-- The sampler of one more round has a pure message slot and draws at the challenge node. -/
 theorem samplerEnd_succ {m : Type → Type} [Monad m] (k : ℕ)
-    (draw : (c : ChallengeNode oracleSig (protocolOn R M eval (k + 1))) →
-      m (challengeSpec oracleSig _ c)) :
-    samplerEnd oracleSig (protocolOn R M eval (k + 1)) draw =
+    (draw : (c : ChallengeNode oracleRoles (protocolOn R M eval (k + 1))) →
+      m (challengeSpec oracleRoles _ c)) :
+    samplerEnd oracleRoles (protocolOn R M eval (k + 1)) draw =
       (pure fun _ => (fun chal =>
-          ⟨chal, samplerEnd oracleSig (protocolOn R M eval k) (tailDraw draw)⟩) <$>
+          ⟨chal, samplerEnd oracleRoles (protocolOn R M eval k) (tailDraw draw)⟩) <$>
         draw (headNode k) :
         m ((_ : M) → m ((_ : R) ×
-          PureEnd oracleSig m .counterpart (protocolOn R M eval k) (fun _ => PUnit)))) := rfl
+          PureEnd oracleRoles m .counterpart (protocolOn R M eval k) (fun _ => PUnit)))) := rfl
 
 /-- Running one round against the sampler: the prover's message move, its challenge-response
 move, the draw at the head challenge node, then the remaining rounds. -/
 theorem run_succ {m : Type → Type} [Monad m] [LawfulMonad m] (k : ℕ)
-    {Out : Transcript oracleSig (protocolOn R M eval (k + 1)) → Type}
-    (P : Focal oracleSig m (protocolOn R M eval (k + 1)) Out)
-    (draw : (c : ChallengeNode oracleSig (protocolOn R M eval (k + 1))) →
-      m (challengeSpec oracleSig _ c)) :
+    {Out : Transcript oracleRoles (protocolOn R M eval (k + 1)) → Type}
+    (P : Focal oracleRoles m (protocolOn R M eval (k + 1)) Out)
+    (draw : (c : ChallengeNode oracleRoles (protocolOn R M eval (k + 1))) →
+      m (challengeSpec oracleRoles _ c)) :
     Interaction.TwoParty.Lens.run (protocolOn R M eval (k + 1)) P
-        (sampler oracleSig (protocolOn R M eval (k + 1)) draw) = (do
+        (sampler oracleRoles (protocolOn R M eval (k + 1)) draw) = (do
       let r ← P
       let h ← r.2
       let chal ← draw (headNode k)
       let x ← Interaction.TwoParty.Lens.run (protocolOn R M eval k) (h chal)
-        (sampler oracleSig (protocolOn R M eval k) (tailDraw draw))
+        (sampler oracleRoles (protocolOn R M eval k) (tailDraw draw))
       pure ⟨⟨r.1, ⟨chal, x.1⟩⟩, x.2.1, x.2.2⟩) := by
-  rw [← bind_pure (Interaction.TwoParty.Lens.run _ P (sampler oracleSig _ draw))]
+  rw [← bind_pure (Interaction.TwoParty.Lens.run _ P (sampler oracleRoles _ draw))]
   erw [run_sampler_sender rfl]
   refine bind_congr fun chosen => ?_
   erw [run_sampler_receiver rfl]
@@ -162,17 +162,17 @@ theorem run_succ {m : Type → Type} [Monad m] [LawfulMonad m] (k : ℕ)
 
 /-- Running one pure round draws its challenge and then runs the remaining rounds. -/
 theorem run_consProver {m : Type → Type} [Monad m] [LawfulMonad m] (k : ℕ)
-    {Out : Transcript oracleSig (protocolOn R M eval (k + 1)) → Type}
+    {Out : Transcript oracleRoles (protocolOn R M eval (k + 1)) → Type}
     (msg : M)
-    (next : (chal : R) → Focal oracleSig m (protocolOn R M eval k)
+    (next : (chal : R) → Focal oracleRoles m (protocolOn R M eval k)
       (fun tail => Out (consTranscript msg chal tail)))
-    (draw : (c : ChallengeNode oracleSig (protocolOn R M eval (k + 1))) →
-      m (challengeSpec oracleSig _ c)) :
+    (draw : (c : ChallengeNode oracleRoles (protocolOn R M eval (k + 1))) →
+      m (challengeSpec oracleRoles _ c)) :
     Interaction.TwoParty.Lens.run (protocolOn R M eval (k + 1)) (consProver msg next)
-        (sampler oracleSig (protocolOn R M eval (k + 1)) draw) = (do
+        (sampler oracleRoles (protocolOn R M eval (k + 1)) draw) = (do
       let chal ← draw (headNode k)
       let ⟨tail, out, u⟩ ← Interaction.TwoParty.Lens.run (protocolOn R M eval k) (next chal)
-        (sampler oracleSig (protocolOn R M eval k) (tailDraw draw))
+        (sampler oracleRoles (protocolOn R M eval k) (tailDraw draw))
       pure ⟨consTranscript msg chal tail, out, u⟩) := by
   unfold consTranscript at next ⊢
   rw [run_succ]
@@ -185,16 +185,16 @@ theorem run_foldRounds {m : Type → Type} [Monad m] [LawfulMonad m] {Out : Type
     (msg : (k : ℕ) → State (k + 1) → M)
     (next : (k : ℕ) → State (k + 1) → M → R → State k) (finish : State 0 → Out) (k : ℕ)
     (st : State k)
-    (draw : (c : ChallengeNode oracleSig (protocolOn R M eval k)) →
-      m (challengeSpec oracleSig _ c)) :
+    (draw : (c : ChallengeNode oracleRoles (protocolOn R M eval k)) →
+      m (challengeSpec oracleRoles _ c)) :
     Interaction.TwoParty.Lens.run (protocolOn R M eval k) (foldRounds msg next finish k st)
-        (sampler oracleSig (protocolOn R M eval k) draw) =
+        (sampler oracleRoles (protocolOn R M eval k) draw) =
       (fun chals => ⟨foldTranscript msg (fun k st => next k st (msg k st)) k st chals,
         finish (foldState (fun k st => next k st (msg k st)) k st chals), ⟨⟩⟩) <$>
         drawChallenges k draw := by
   induction k with
   | zero =>
-    refine (run_done (l := oracleSig) (OutP := fun _ => Out) (OutC := fun _ => PUnit)
+    refine (run_done (l := oracleRoles) (OutP := fun _ => Out) (OutC := fun _ => PUnit)
       (pure (finish st)) (pure ⟨⟩)).trans ?_
     simp [drawChallenges]
     rfl

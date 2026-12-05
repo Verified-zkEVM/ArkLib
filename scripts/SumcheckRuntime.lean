@@ -51,7 +51,7 @@ abbrev Entry := Fin 4 ⊕ ℕ
 /-- Answer every challenge with `x` through the library challenge implementation
 `Sumcheck.Interpreted.draw`, logging the draw with its position among the draws. -/
 def draw {deg : ℕ} (x : F) (k : ℕ) :
-    QueryImpl (challengeSpec oracleSig (protocol F deg k)) (StateM (List Entry)) :=
+    QueryImpl (challengeSpec oracleRoles (protocol F deg k)) (StateM (List Entry)) :=
   Sumcheck.Interpreted.draw (do
     modify fun log => log ++ [.inr (log.countP Sum.isRight)]
     return x) k
@@ -64,7 +64,7 @@ def record : QueryImpl events (StateM (List Entry)) where
 
 /-- The second round sends a message built from both private samples and the first challenge;
 its sample is drawn after that challenge, and a last event runs after the second challenge. -/
-def lastProver (a r : F) : Prover oracleSig events (protocol F 1 1) (fun _ => Unit) :=
+def lastProver (a r : F) : Prover oracleRoles events (protocol F 1 1) (fun _ => Unit) :=
   (do
     let b ← event 2
     return ⟨affine (b + a) (a * r + 1), pure fun _ => (do
@@ -74,12 +74,12 @@ def lastProver (a r : F) : Prover oracleSig events (protocol F 1 1) (fun _ => Un
       OracleComp events ((_ : F) → OracleComp events Unit)))
 
 /-- Private memory is captured in the continuation, with effects on both sides of a challenge. -/
-def adaptive : Prover oracleSig events (protocol F 1 2) (fun _ => Unit) :=
+def adaptive : Prover oracleRoles events (protocol F 1 2) (fun _ => Unit) :=
   (do
     let a ← event 0
     return ⟨affine a 1, pure fun r => lastProver a r⟩ :
     OracleComp events ((_ : Sumcheck.Impl.Representation.Message F 1) ×
-      OracleComp events ((_ : F) → Prover oracleSig events (protocol F 1 1) (fun _ => Unit))))
+      OracleComp events ((_ : F) → Prover oracleRoles events (protocol F 1 1) (fun _ => Unit))))
 
 /-- The zero polynomial has every individual degree at most `1`. -/
 theorem zero_degree : ∀ j, (0 : CPoly.CMvPolynomial 2 F).degreeOf j ≤ 1 := by
@@ -188,7 +188,7 @@ def quadraticZeroProverObserve : (F × F × F × F) × List Entry :=
         (out.2 ()).val.eval out.1.challenges)) <$>
     Interaction.TwoParty.Lens.run (protocol F 2 0)
       (honestFrom (m := StateM (List Entry)) three quadraticInput 0 finalState)
-      (sampler oracleSig (protocol F 2 0) (draw 4 0))).run []
+      (sampler oracleRoles (protocol F 2 0) (draw 4 0))).run []
 
 /-- Run the zero-round interval verifier at the final statement and read its optional verdict. -/
 def quadraticZeroObserve : Option (F × F × F × F) × List Entry :=

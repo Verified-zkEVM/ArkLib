@@ -162,6 +162,14 @@ structure ProverRound {ι : Type} (oSpec : OracleSpec ι) {n : ℕ} (pSpec : Pro
   receiveChallenge (i : ChallengeIdx pSpec) :
     PrvState i.1.castSucc → OracleComp oSpec (pSpec.Challenge i → PrvState i.1.succ)
 
+/-- Route the oracle queries made by the round algorithms. -/
+def ProverRound.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    {n : ℕ} {pSpec : ProtocolSpec n} (P : ProverRound oSpec pSpec)
+    (route : QueryImpl oSpec (OracleComp targetSpec)) : ProverRound targetSpec pSpec where
+  PrvState := P.PrvState
+  sendMessage i state := simulateQ route (P.sendMessage i state)
+  receiveChallenge i state := simulateQ route (P.receiveChallenge i state)
+
 /-- The output function of the prover, which takes in the prover's final state and returns an oracle
     computation that outputs some specified output type `Output`
 
@@ -257,6 +265,24 @@ def Verifier.liftOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : Or
     (V : Verifier oSpec StmtIn StmtOut pSpec) :
     Verifier targetSpec StmtIn StmtOut pSpec where
   verify x tr := OptionT.mk (liftComp (V.verify x tr).run targetSpec)
+
+/-- Route a prover's round and output queries while retaining its private states. -/
+def Prover.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    {StmtIn WitIn StmtOut WitOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+    (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (route : QueryImpl oSpec (OracleComp targetSpec)) :
+    Prover targetSpec StmtIn WitIn StmtOut WitOut pSpec where
+  toProverRound := P.toProverRound.mapOracles route
+  input := P.input
+  output state := simulateQ route (P.output state)
+
+/-- Route a verifier's oracle queries while retaining its transcript and optional output. -/
+def Verifier.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    {StmtIn StmtOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+    (V : Verifier oSpec StmtIn StmtOut pSpec)
+    (route : QueryImpl oSpec (OracleComp targetSpec)) :
+    Verifier targetSpec StmtIn StmtOut pSpec where
+  verify stmt transcript := OptionT.mk (simulateQ route (V.verify stmt transcript).run)
 
 /-- An **(oracle) prover** in an interactive **oracle** reduction is a prover in the non-oracle
       reduction whose input statement also consists of the underlying messages for the oracle
@@ -648,6 +674,15 @@ structure Reduction {ι : Type} (oSpec : OracleSpec ι)
     (StmtIn WitIn StmtOut WitOut : Type) {n : ℕ} (pSpec : ProtocolSpec n) where
   prover : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec
   verifier : Verifier oSpec StmtIn StmtOut pSpec
+
+/-- Route the ambient queries in both algorithms of a reduction. -/
+def Reduction.mapOracles {ι κ : Type} {oSpec : OracleSpec ι} {targetSpec : OracleSpec κ}
+    {StmtIn WitIn StmtOut WitOut : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+    (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (route : QueryImpl oSpec (OracleComp targetSpec)) :
+    Reduction targetSpec StmtIn WitIn StmtOut WitOut pSpec where
+  prover := R.prover.mapOracles route
+  verifier := R.verifier.mapOracles route
 
 /-- An **interactive oracle reduction** for a given protocol specification `pSpec`, and relative to
   oracles defined by `oSpec`, consists of a prover and an **oracle** verifier. -/

@@ -32,29 +32,41 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
   {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-  {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
+  (world : StatefulOracle unifSpec ambient)
 
 /-- Perfect completeness of the embedded legacy honest Sumcheck prover against the
 interaction-layer Sumcheck verifier, with uniformly sampled challenges. -/
 theorem legacyProver_perfectCompleteness :
-    letI : MeasurableSpace (Outcome oracleSig (protocol R deg n)
+    letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
         Unit) (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
           i))) := ⊤
-    completeness ((verifier R deg n D ambient).classicalModel init impl
-        (challengeQueryImpl oracleSig (protocol R deg n)))
-      (legacyRel (Spec.relationRound R n deg D 0))
+    Interactive.completeness (legacyRel (Spec.relationRound R n deg D 0))
       ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
-      (knowledgeJudgementOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
-      (legacyProver R deg n D ambient) ((0 : ℝ≥0) : ℝ≥0∞) := by
-  let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
+      (knowledgeOutputDecoderOn (protocol R deg n)
+        (Spec.relationRound R n deg D (Fin.last n))).judgement
+      (fun x w => 𝒟[
+        (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n)))).experiment
+          ((verifier R deg n D ambient).runWithCoins x.1 x.2
+          (legacyProver R deg n D ambient x w).withCoins)]) ((0 : ℝ≥0) : ℝ≥0∞) := by
+  let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
   rw [challengeQueryImpl_eq_legacy]
-  refine ((verifier_agrees R deg n D ambient).completeness_iff (mObs := ⊤) init impl _ _ _ _ _
+  refine ((verifier_agrees R deg n D ambient).completeness_iff (mObs := ⊤) _ _ _ _ _
     _).mpr ?_
-  refine (completeness_cast _ _ _ _ _ _ _
-    (fun stmt wit => embedOracleProver (Spec.oracleReduction R deg D n ambient).prover
-      stmt.1 stmt.2 wit) _).mpr ?_
-  exact (oracleCompleteness_iff init impl (Spec.oracleReduction R deg D n ambient) _ _ _).mpr
+  have h := (oracleCompleteness_iff world (Spec.oracleReduction R deg D n ambient) _ _ _).mpr
     (Spec.oracleReduction_perfectCompleteness R deg D n ambient)
+  rw [← statefulOracle_prod_cast (protocol_eq R deg n).symm world
+    (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)]
+  have transport {a b : OracleProtocol} (e : a = b) {O : Type}
+      (p : Prover oracleRoles ambient a (fun _ => O)) :
+      (e ▸ p.withCoins : Prover oracleRoles (unifSpec + ambient) b (fun _ => O)) =
+        (e ▸ p : Prover oracleRoles ambient b (fun _ => O)).withCoins := by
+    subst e
+    rfl
+  have hc := (completeness_cast (protocol_eq R deg n).symm _ _ _ _
+    (fun stmt wit => (embedOracleProver (Spec.oracleReduction R deg D n ambient).prover
+      stmt.1 stmt.2 wit).withCoins) _).mpr h
+  simp only [transport, legacyProver, legacyVerifier] at hc ⊢
+  exact hc
 
 end Sumcheck

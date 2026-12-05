@@ -52,6 +52,17 @@ def empty : ProtocolSpec 0 := ⟨!v[], !v[]⟩
 def MessageIdx (pSpec : ProtocolSpec n) :=
   {i : Fin n // pSpec.dir i = Direction.P_to_V}
 
+/-- The first step of a nonempty protocol is a prover message. -/
+abbrev StartsWithProverMessage (pSpec : ProtocolSpec (n + 1)) : Prop :=
+  pSpec.dir 0 = .P_to_V
+
+/-- A verifier message occurs strictly after this protocol step. -/
+def HasLaterVerifierMessage (p : ProtocolSpec n) (j : Fin n) : Prop :=
+  ∃ k : Fin n, j < k ∧ p.dir k = .V_to_P
+
+instance (p : ProtocolSpec n) (j : Fin n) : Decidable (HasLaterVerifierMessage p j) :=
+  inferInstanceAs (Decidable (∃ k : Fin n, j < k ∧ p.dir k = .V_to_P))
+
 /-- Subtype of `Fin n` for the indices corresponding to challenges in a protocol specification -/
 @[reducible, simp]
 def ChallengeIdx (pSpec : ProtocolSpec n) :=
@@ -334,6 +345,16 @@ instance {k : Fin (n + 1)} : Fintype (pSpec.ChallengeIdxUpTo k) :=
 end Instances
 
 variable {pSpec : ProtocolSpec n}
+
+/-- The prefix ending immediately after the last prover message; zero when there are none. -/
+def proverMessageEnd (pSpec : ProtocolSpec n) : Fin (n + 1) :=
+  Finset.univ.sup (fun j : pSpec.MessageIdx => j.1.succ)
+
+/-- Every prover message belongs to the prefix ending at `proverMessageEnd`. -/
+theorem message_lt_proverMessageEnd (pSpec : ProtocolSpec n) (j : pSpec.MessageIdx) :
+    j.1.val < (proverMessageEnd pSpec).val := by
+  have h := Finset.le_sup (f := fun j : pSpec.MessageIdx => j.1.succ) (Finset.mem_univ j)
+  exact Nat.lt_of_succ_le h
 
 namespace MessagesUpTo
 
@@ -889,6 +910,15 @@ def srVerifierMessageOracle (Statement : Type) {n : ℕ} (pSpec : ProtocolSpec n
   [pSpec.Challenge]ₒ'(challengeOracleInterfaceSR Statement pSpec)
 
 alias fsVerifierMessageOracle := srVerifierMessageOracle
+
+/-- Decidable equality on the query domain of the state-restoration / Fiat-Shamir challenge
+oracle. This replaces the bundled `OracleSpec.DecidableEq (srVerifierMessageOracle Statement pSpec)`
+instance that the retired bundled class provided. -/
+instance instDecidableEqSRChallengeDomain {pSpec : ProtocolSpec n} {Statement : Type}
+    [DecidableEq Statement] [∀ i, DecidableEq (pSpec.Message i)] :
+    DecidableEq ((i : pSpec.ChallengeIdx) × (challengeOracleInterfaceSR Statement pSpec i).Query) :=
+  inferInstanceAs (DecidableEq ((i : pSpec.ChallengeIdx) ×
+    (Statement × pSpec.MessagesUpTo i.1.castSucc)))
 
 /-- Define the query implementation for the state-restoration / (slow) Fiat-Shamir oracle (returns a
     challenge given messages up to that point) in terms of `ProbComp`.

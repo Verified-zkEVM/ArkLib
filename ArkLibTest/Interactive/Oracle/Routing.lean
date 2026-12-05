@@ -98,14 +98,14 @@ theorem exportMap_hidden_not_queried (old hidden visible secret : Nat) :
 /-- The prefix decision records 10 and returns the observable coordinate of its message. -/
 def prefixVerifier :
     OracleVerifier ambient firstProtocol Unit (fun _ => Nat) inputs (fun _ => exported) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  decide _ path' _ := by
+    rcases path' with ⟨⟨⟩, ⟨⟩⟩
     exact do
       let _ ← liftM ((ambient + prefixBundle.spec).query (.inl 10))
-      let n : Nat ← pathLift ambient inputs (s := firstProtocol) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
+      let n : Nat ← pathLift ambient inputs (protocol := firstProtocol) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       pure n
-  outputMap _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ path' _ := by
+    rcases path' with ⟨⟨⟩, ⟨⟩⟩
     exact exportMap
 
 /-- The suffix bundle on its only shape path. -/
@@ -116,23 +116,23 @@ when the export and the message agree. On acceptance it claims the prefix's retu
 together with its own message. -/
 def suffixVerifier : OracleVerifier ambient secondProtocol Nat (fun _ => Nat × Nat) exported
     (fun _ => exported) where
-  decide stmt p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  decide stmt path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact OptionT.mk do
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 30))
       let e : Nat ← liftM ((ambient + suffixBundle.spec).query (.inr (.inl ⟨⟨⟩, ()⟩)))
-      let m : Nat ← pathLift ambient exported (s := secondProtocol) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
+      let m : Nat ← pathLift ambient exported (protocol := secondProtocol) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 40))
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 60))
       pure (if e = m then some (stmt, m) else none)
-  outputMap _ p _ := OracleMap.fst _ _
+  outputMap _ path _ := OracleMap.fst _ _
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
 def compatible : OracleVerifier.OutputCompatibility prefixVerifier (fun _ => suffixVerifier) where
-  outputMap stmt p v :=
-    (suffixVerifier.outputMap 0 (Path.split firstProtocol (fun _ => secondProtocol) p).2
-      (View.split firstProtocol (fun _ => secondProtocol) p v).2).comp
-      (OracleVerifier.suffixRoute prefixVerifier stmt p v)
+  outputMap stmt path v :=
+    (suffixVerifier.outputMap 0 (Path.split firstProtocol (fun _ => secondProtocol) path).2
+      (View.split firstProtocol (fun _ => secondProtocol) path v).2).comp
+      (OracleVerifier.suffixRoute prefixVerifier stmt path v)
   agrees _ _ _ _ _ _ := rfl
 
 /-- Compose the prefix and suffix verifiers with the routed output map. -/
@@ -140,25 +140,26 @@ def composed := prefixVerifier.append (fun _ => suffixVerifier) compatible
 
 /-- The prefix prover records 1, sends `(20, secret)`, and keeps `secret` as private memory. -/
 def prefixProver (secret : Nat) :
-    Prover oracleSig ambient firstProtocol (fun _ => Nat) := do
+    Prover oracleRoles ambient firstProtocol (fun _ => Nat) := do
   let _ ← liftM (ambient.query 1)
   pure ⟨(20, secret), pure secret⟩
 
 /-- The suffix prover records 20 at the seam. After the challenge it queries 50, echoes the
 challenge, and keeps `memory + challenge + answer` as private output. -/
 def suffixProver (memory : Nat) :
-    OracleComp ambient (Prover oracleSig ambient secondProtocol (fun _ => Nat)) := do
+    OracleComp ambient (Prover oracleRoles ambient secondProtocol (fun _ => Nat)) := do
   let _ ← liftM (ambient.query 20)
   pure (pure fun c => do
     let answer : Nat ← liftM (ambient.query 50)
     pure ⟨c, pure (memory + (show Nat from c) + answer)⟩)
 
 /-- The whole prover, built by `Prover.append`. -/
-def prover (secret : Nat) : Prover oracleSig ambient combined (fun _ => Nat) :=
+def prover (secret : Nat) : Prover oracleRoles ambient combined (fun _ => Nat) :=
   Prover.append (prefixProver secret) (fun _ memory => suffixProver memory)
 
 /-- Record ambient tags and answer each with its tag; answer the suffix challenge with 23. -/
-def traceHandler : QueryImpl (ambient + challengeSpec oracleSig combined) (StateM (List Nat)) where
+def traceHandler : QueryImpl (ambient + challengeSpec oracleRoles combined) (StateM
+    (List Nat)) where
   toFun
   | .inl n => do modify (· ++ [n]); pure n
   | .inr ⟨.inl _, h⟩ => nomatch h
@@ -212,31 +213,31 @@ def closingMap : OracleMap closingBundle exported where
 /-- The suffix decides from its export and its fresh pair after the whole interaction. -/
 def closingVerifier : OracleVerifier ambient closingSuffix Nat (fun _ => Nat) exported
     (fun _ => exported) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact do
       let _ ← liftM ((ambient + closingBundle.spec).query (.inl 30))
       let old : Nat ← liftM ((ambient + closingBundle.spec).query (.inr (.inl ⟨⟨⟩, ()⟩)))
-      let fresh : Nat ← pathLift ambient exported (s := closingSuffix)
+      let fresh : Nat ← pathLift ambient exported (protocol := closingSuffix)
         ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
       let _ ← liftM ((ambient + closingBundle.spec).query (.inl 40))
       let _ ← liftM ((ambient + closingBundle.spec).query (.inl 60))
       pure (old + fresh)
-  outputMap _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  outputMap _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact closingMap
 
 /-- The composite export is computed from the same prefix and suffix bundles. -/
 def closingCompatible :
     OracleVerifier.OutputCompatibility prefixVerifier (fun _ => closingVerifier) where
-  outputMap stmt p view :=
-    (closingVerifier.outputMap 0 (Path.split firstProtocol (fun _ => closingSuffix) p).2
-      (View.split firstProtocol (fun _ => closingSuffix) p view).2).comp
-        (OracleVerifier.suffixRoute prefixVerifier stmt p view)
+  outputMap stmt path view :=
+    (closingVerifier.outputMap 0 (Path.split firstProtocol (fun _ => closingSuffix) path).2
+      (View.split firstProtocol (fun _ => closingSuffix) path view).2).comp
+        (OracleVerifier.suffixRoute prefixVerifier stmt path view)
   agrees _ _ _ _ _ _ := rfl
 
 /-- Both concrete pairs are sent before the challenge is received; private memory survives. -/
-def closingProver (secret : Nat) : Prover oracleSig ambient closingProtocol (fun _ => Nat) :=
+def closingProver (secret : Nat) : Prover oracleRoles ambient closingProtocol (fun _ => Nat) :=
   Prover.append (s₂ := fun _ => closingSuffix)
     (do
       let _ ← liftM (ambient.query 1)
@@ -248,7 +249,7 @@ def closingProver (secret : Nat) : Prover oracleSig ambient closingProtocol (fun
         pure (memory + (show Nat from challenge) + answer)⟩))
 
 /-- The challenge service answers 23 without querying the input or either sent pair. -/
-def closingHandler : QueryImpl (ambient + challengeSpec oracleSig closingProtocol)
+def closingHandler : QueryImpl (ambient + challengeSpec oracleRoles closingProtocol)
     (StateM (List Nat)) where
   toFun
   | .inl tag => do modify (· ++ [tag]); pure tag
@@ -288,27 +289,28 @@ prefix and suffix transcripts, the routed prefix data is the prefix transcript's
 message. -/
 
 /-- The prefix transcript with observable value 20 and a private second coordinate. -/
-def prefixTranscript (secret : Nat) : Transcript oracleSig firstProtocol := ⟨(20, secret), ⟨⟩⟩
+def prefixTranscript (secret : Nat) : Transcript oracleRoles firstProtocol := ⟨(20, secret), ⟨⟩⟩
 
 /-- The suffix transcript with challenge 23 and scalar message 23. -/
-def suffixTranscript : Transcript oracleSig secondProtocol :=
+def suffixTranscript : Transcript oracleRoles secondProtocol :=
   ⟨(23 : Nat), ⟨(23 : Nat), ⟨⟩⟩⟩
 
 example (hidden secret : Nat) :
     (⟨(Path.split firstProtocol (fun _ => secondProtocol)
         (Transcript.path (Transcript.append firstProtocol (fun _ => secondProtocol)
             (prefixTranscript secret) suffixTranscript))).1,
-      (OracleVerifier.prefixRoute (inputs := inputs)
+      (OracleVerifier.prefixRoute (inputOracles := inputs)
         (Transcript.path (Transcript.append firstProtocol (fun _ => secondProtocol)
             (prefixTranscript secret) suffixTranscript))).f
         (inputData hidden, oracleMessages combined
           (Transcript.append firstProtocol (fun _ => secondProtocol)
             (prefixTranscript secret) suffixTranscript))⟩ :
-      (p : FreeM.Path firstProtocol) ×
-        (pathBundle inputs firstProtocol p).Data) =
+      (path : FreeM.Path firstProtocol) ×
+        (pathBundle inputs firstProtocol path).Data) =
       ⟨Transcript.path (prefixTranscript secret),
         (inputData hidden, oracleMessages firstProtocol (prefixTranscript secret))⟩ :=
-  OracleVerifier.prefixRoute_oracleMessages (inputs := inputs) (s₂ := fun _ => secondProtocol)
+  OracleVerifier.prefixRoute_oracleMessages (inputOracles := inputs) (protocol₂ := fun _ =>
+    secondProtocol)
     (inputData hidden)
     (prefixTranscript secret) suffixTranscript
 
@@ -326,13 +328,13 @@ run_cmd do
 
 namespace Interactive.DependentRoutingTests
 
-/-- The zero branch of the split-run law retains the unit statement and scalar oracle. -/
+/-- The zero branch of the split-run lemma retains the unit statement and scalar oracle. -/
 example : observed 0 = (true, 13, some (0, 0)) := by
   unfold observed composite
   rw [OracleVerifier.run_append]
   rfl
 
-/-- The nonzero branch of the split-run law retains the natural statement and pair oracle. -/
+/-- The nonzero branch of the split-run lemma retains the natural statement and pair oracle. -/
 example : observed 7 = (false, 29, some (7, 7)) := by
   unfold observed composite
   rw [OracleVerifier.run_append]
@@ -346,29 +348,32 @@ universe v
 monad. -/
 example {ι : Type}
     {ambient : OracleSpec ι} {m : Type → Type v} [Monad m] [LawfulMonad m]
-    {inputs outputs : OracleBundle}
-    (handler : QueryImpl ambient m) (route : OracleMap inputs outputs) (data : inputs.Data)
-    {α : Type} (program : OracleComp (ambient + outputs.spec) α) :
-    simulateQ (QueryImpl.addLift handler (inputs.answer data) :
-        QueryImpl (ambient + inputs.spec) m)
+    {inputOracles outputOracles : OracleBundle}
+    (handler : QueryImpl ambient m) (route : OracleMap inputOracles outputOracles)
+      (data : inputOracles.Data)
+    {α : Type} (program : OracleComp (ambient + outputOracles.spec) α) :
+    simulateQ (QueryImpl.addLift handler (inputOracles.answer data) :
+        QueryImpl (ambient + inputOracles.spec) m)
         (simulateQ (route.withAmbient ambient) program) =
-      simulateQ (QueryImpl.addLift handler (outputs.answer (route.f data)) :
-        QueryImpl (ambient + outputs.spec) m) program :=
+      simulateQ (QueryImpl.addLift handler (outputOracles.answer (route.f data)) :
+        QueryImpl (ambient + outputOracles.spec) m) program :=
   OracleMap.simulate_withAmbient_addLift handler route data program
 
 /-- Split execution uses input bundles, statements and output oracle bundles in `Type`. Both
 output bundles may depend on their paths. -/
-example {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol}
-    {inputs : OracleBundle} {S : Type}
-    {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-    {middle : Path s₁ → OracleBundle}
-    {outputs : (p : Path s₁) → Path (s₂ p) → OracleBundle}
+example {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {inputOracles : OracleBundle} {StmtIn : Type}
+    {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+    {middle : Path protocol₁ → OracleBundle}
+    {outputOracles : (path : Path protocol₁) → Path (protocol₂ path) → OracleBundle}
     {ambient : OracleSpec Nat}
-    (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-    (compatible : OracleVerifier.OutputCompatibility V₁ V₂) (stmt : S) (data : inputs.Data)
-    {Out : Transcript oracleSig (s₁.append s₂) → Type}
-    (prover : Prover oracleSig ambient (s₁.append s₂) Out) :=
+    (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
+      (middle path) (outputOracles path))
+    (compatible : OracleVerifier.OutputCompatibility V₁ V₂) (stmt : StmtIn)
+      (data : inputOracles.Data)
+    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+    (prover : Prover oracleRoles ambient (protocol₁.append protocol₂) ProverOut) :=
   OracleVerifier.run_append V₁ V₂ compatible stmt data prover
 
 
@@ -376,12 +381,13 @@ example {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol}
 /-- Ambient routing preserves distinct bundle indices and data. -/
 example {ι : Type} {ambient : OracleSpec ι}
     {m : Type → Type v} [Monad m] [LawfulMonad m]
-    {inputs : OracleBundle} {outputs : OracleBundle}
-    (handler : QueryImpl ambient m) (route : OracleMap inputs outputs) (data : inputs.Data)
-    {α : Type} (program : OracleComp (ambient + outputs.spec) α) :
-    simulateQ (QueryImpl.addLift handler (inputs.answer data) :
-        QueryImpl (ambient + inputs.spec) m)
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
+    (handler : QueryImpl ambient m) (route : OracleMap inputOracles outputOracles)
+      (data : inputOracles.Data)
+    {α : Type} (program : OracleComp (ambient + outputOracles.spec) α) :
+    simulateQ (QueryImpl.addLift handler (inputOracles.answer data) :
+        QueryImpl (ambient + inputOracles.spec) m)
         (simulateQ (route.withAmbient ambient) program) =
-      simulateQ (QueryImpl.addLift handler (outputs.answer (route.f data)) :
-        QueryImpl (ambient + outputs.spec) m) program :=
+      simulateQ (QueryImpl.addLift handler (outputOracles.answer (route.f data)) :
+        QueryImpl (ambient + outputOracles.spec) m) program :=
   OracleMap.simulate_withAmbient_addLift handler route data program

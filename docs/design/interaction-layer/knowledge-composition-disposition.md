@@ -8,7 +8,7 @@ The approved premises are:
 
 - **P1 (passivity):** verifiers draw challenges and make all bundle queries in the final
   decision. An oracle verifier's challenge draw reads only the verifier view of the prefix
-  (`viewSig`): earlier public prover messages, earlier challenges and a marker for each oracle
+  (`viewRoles`): earlier public prover messages, earlier challenges and a marker for each oracle
   message. It cannot read an input or the contents of a sent oracle message. Earlier public
   challenges and prover messages may select later challenge distributions. Errors, state
   functions, witness carriers and backward maps keep the full prefix. P1 does not require fresh
@@ -89,10 +89,10 @@ full `history`; the local error uses those same indices. Every compatible histor
 including histories of probability zero.
 
 The oracle wrapper [`OracleVerifier.rbrKnowledgeSoundness`][r253] takes a draw on the verifier
-view, `PrefixDraw viewSig ProbComp s`. [`PrefixDraw.ofView`][r249] applies that draw to the
+view, `PrefixDraw viewRoles ProbComp s`. [`PrefixDraw.ofView`][r249] applies that draw to the
 prefix after `PartialTranscriptAt.mapMoves` erases oracle messages with `eraseOracle`, so the
 draw cannot read them by construction. The local error, the state function, the witness carriers
-and the backward maps keep the full `oracleSig` prefix. Node-indexed draws ignore history, so they
+and the backward maps keep the full `oracleRoles` prefix. Node-indexed draws ignore history, so they
 factor through the view: `rbrKnowledgeSoundnessOfNodes_iff` identifies the node-indexed oracle
 wrapper with the view wrapper at `PrefixDraw.ofNodesView`. `PartialTranscriptAt.mapMoves` belongs
 next to PolyFun's cursor and move-map operations and lives in `RoundByRound.lean` until then.
@@ -186,13 +186,13 @@ restrictions apply only to measured programs, not pure backward maps. The PolyFu
 | K-052 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:52`][r3], `RoundExtractor` | premise-required (P2) | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L368`][r4], `KnowledgeStateFunction`. Receiver challenges no longer select subtrees. Pure output and seam witnesses retain arbitrary universes. |
 | K-074 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:74`][r5], `terminalState` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L350`][r6], `leafWitness`. The leaf cursor identifies the leaf witness carrier; the leaf map takes the supplied output witness into it. |
 | K-082 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:82`][r7], `extractWitness` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L345`][r8], `extractAlong`. Backward extraction returns the input witness through its explicit root map. |
-| K-202 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:202`][r9], `IsProverPreserving` | equivalent | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L368`][r10], `KnowledgeStateFunction`. The send field preserves the predicate through every sender backward map. |
+| K-202 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:202`][r9], `IsProverPreserving` | equivalent | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L368`][r10], `KnowledgeStateFunction`. The prover-move condition preserves the predicate through every sender backward map. |
 | K-216 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:216`][r11], `BadChallengeOnPath` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L390`][r12], `BadChallengeAlong`. Retains actual suffix extraction of the supplied witness. |
 | K-233 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:233`][r13], `extraction_failure_implies_bad_challenge` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L436`][r14], `extraction_failure_implies_badChallengeAlong`. Invalid extracted input and valid output imply a receiver transition on that same witness. |
 | K-331 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:331`][r15], `badChallenge` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L446`][r16], `badChallenge`. The eventual witness is existential inside the local challenge event. |
-| K-347 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:347`][r17], `ChallengeSchedule` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L155`][r18], `PrefixDraw` and `PrefixError` in `RoundByRound.lean`, composed by `combinePrefixDraw`. The oracle wrapper's draw is a `PrefixDraw viewSig`, applied through [`PrefixDraw.ofView`][r249], so it reads earlier public messages and challenges but not oracle messages. Errors keep the full prefix. P1 does not make draws fresh or uniform; that is the separate public-coin premise. Pure schedule metadata is not an effectful receiver action. |
-| K-359 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:359`][r19], `IsLocallyBounded` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1318`][r20], `LocallyBounded` samples with `prefixSampleAt l draw sp h history` and bounds by `ε sp h history` at every admissible statement and full prefix, including unsupported histories. |
-| K-419 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:419`][r21], `KnowledgeCertificate` | equivalent | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L395`][r22], `rbrKnowledgeSoundness`. Existence of a certificate with sender laws and local bounds; the root law is guarded by the input promise. |
+| K-347 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:347`][r17], `ChallengeSchedule` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L155`][r18], `PrefixDraw` and `PrefixError` in `RoundByRound.lean`, composed by `combinePrefixDraw`. The oracle wrapper's draw is a `PrefixDraw viewRoles`, applied through [`PrefixDraw.ofView`][r249], so it reads earlier public messages and challenges but not oracle messages. Errors keep the full prefix. P1 does not make draws fresh or uniform; that is the separate public-coin premise. Pure schedule metadata is not an effectful receiver action. |
+| K-359 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:359`][r19], `IsLocallyBounded` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1318`][r20], `LocallyBounded` samples with `prefixSampleAt l draw sp h history` and bounds by `ε sp h history` at every admissible statement and full prefix, including unsupported histories. The admissibility guard was removed later. |
+| K-419 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:419`][r21], `KnowledgeCertificate` | equivalent | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L395`][r22], `rbrKnowledgeSoundness`. Existence of a certificate with sender laws and local bounds; the empty-transcript condition is guarded by the input promise. The guard was removed later. |
 | K-433 | [`ArkLib/Interactive/Oracle/Security/Knowledge.lean:433`][r23], `TerminalRelation` | retired (bundled leaf witness equivalence) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1274`][r24], `toFun_leafWitness_append`. Witness maps and relation identifications are explicit. The generic leaf composition law preserves any supplied suffix equivalence; KC-292 and KC-308 test both directions. |
 
 ## ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean

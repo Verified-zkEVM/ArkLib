@@ -76,7 +76,7 @@ structure FunctionalCommitment {ι : Type} (ambient : OracleSpec.{0, 0} ι)
   /-- The honest opening prover for the claim `(pp, cm, r)` at `q`, given the data and the
   auxiliary state. -/
   prover : (q : I.Query) → PP → Cm → I.spec q → Data → Aux →
-    Prover plainSig (unifSpec + ambient) (openSpec q) (fun _ => PUnit)
+    Prover plainRoles (unifSpec + ambient) (openSpec q) (fun _ => PUnit)
   /-- The opening verifier for the claim `(pp, cm, r)` at `q`. -/
   verifier : (q : I.Query) → Verifier ambient (openSpec q) (PP × Cm × I.spec q) (fun _ => PUnit)
 
@@ -87,8 +87,8 @@ open PFunctor FreeM
 the shared oracle. -/
 def Verifier.liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : Protocol}
     {S : Type} {T : Path s → Type} (V : Verifier ambient s S T) :
-    Verifier (unifSpec + ambient) s S T where
-  decide stmt p v := OptionT.mk (liftComp (V.decide stmt p v).run (unifSpec + ambient))
+    Verifier (unifSpec + ambient) s S T :=
+  V.liftWorld (ambient := unifSpec + ambient) inferInstance
 
 /-- The lifted decision is the lifted computation of the original decision. -/
 theorem Verifier.run_decide_liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι}

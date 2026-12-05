@@ -98,15 +98,15 @@ theorem run_false_relation :
     let prover := oneRound ambient (msgOne 0) id 0
     read <$> (verifier F 0 1 D₁ ambient).run (claim 1) (fun _ => poly0 0) prover =
         (fun _ => some False) <$> drawChallenges 1 (fun c =>
-          liftM ((ambient + challengeSpec oracleSig (protocol F 0 1)).query (.inr c))) ∧
+          liftM ((ambient + challengeSpec oracleRoles (protocol F 0 1)).query (.inr c))) ∧
       read <$> (legacyVerifier F 0 1 D₁ ambient).run (claim 1) (fun _ => poly0 0) prover =
         (fun _ => some False) <$> drawChallenges 1 (fun c =>
-          liftM ((ambient + challengeSpec oracleSig (protocol F 0 1)).query (.inr c))) := by
+          liftM ((ambient + challengeSpec oracleRoles (protocol F 0 1)).query (.inr c))) := by
   intro read prover
   rw [← (verifier_agrees F 0 1 D₁ ambient).run_eq (claim 1) (fun _ => poly0 0) prover]
   suffices h : read <$> (verifier F 0 1 D₁ ambient).run (claim 1) (fun _ => poly0 0) prover =
       (fun _ => some False) <$> drawChallenges 1 (fun c =>
-          liftM ((ambient + challengeSpec oracleSig (protocol F 0 1)).query (.inr c))) from ⟨h, h⟩
+          liftM ((ambient + challengeSpec oracleRoles (protocol F 0 1)).query (.inr c))) from ⟨h, h⟩
   rw [run_oneRound, Functor.map_map]
   refine congrArg (· <$> _) (funext fun chals => ?_)
   dsimp [read, outcome1]

@@ -9,8 +9,8 @@ import ArkLib.Interactive.Security.RoundByRound.Soundness
 import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 
 /-! Partial transcripts. A partial transcript is a structural cursor spine decorated with full
-moves, `PartialTranscriptAt oracleSig sp`. Hidden oracle messages stay in it, while the spine
-records only branch choices. The type of oracle indices depends on the completed path. -/
+moves, `PartialTranscriptAt oracleRoles pathPrefix`. Hidden oracle messages stay in it, while the
+spine records only branch choices. The type of oracle indices depends on the completed path. -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
 
@@ -27,11 +27,12 @@ def afterSend : Cursor.Spine mixed (.liftBind (.message (Fin 3)) (fun _ => .pure
   .down ⟨⟩ (.root _)
 
 /-- The partial transcript that stops after the oracle send, with its oracle message. -/
-def sent (message : Bool) : PartialTranscriptAt oracleSig afterSend := ⟨⟨message, rfl⟩, ⟨⟩⟩
+def sent (message : Bool) : PartialTranscriptAt oracleRoles afterSend := ⟨⟨message, rfl⟩, ⟨⟩⟩
 
 /-- A partial transcript of `mixed` packaged with its cursor. -/
 abbrev MixedPrefix :=
-  (t : OracleProtocol) × (sp : Cursor.Spine mixed t) × PartialTranscriptAt oracleSig sp
+  (t : OracleProtocol) × (pathPrefix : Cursor.Spine mixed t) × PartialTranscriptAt oracleRoles
+    pathPrefix
 
 /-- The packaged partial transcript after sending `message`. -/
 def sentPrefix (message : Bool) : MixedPrefix := ⟨_, afterSend, sent message⟩
@@ -43,7 +44,7 @@ example : (sentPrefix true).2.1 = (sentPrefix false).2.1 := rfl
 example : sent true ≠ sent false := by
   intro h
   exact Bool.noConfusion
-    (congrArg (fun moves : PartialTranscriptAt oracleSig afterSend => moves.1.1) h)
+    (congrArg (fun moves : PartialTranscriptAt oracleRoles afterSend => moves.1.1) h)
 
 example : sentPrefix true ≠ sentPrefix false := by
   intro h
@@ -53,7 +54,7 @@ example : sentPrefix true ≠ sentPrefix false := by
 -- oracle messages answer.
 /-- Every completed path of `mixed` has the sent oracle, the first component of the path's oracle
 message data. -/
-def sentMessage : (p : Path mixed) → (oracleMessageBundle mixed p).Data → Bool
+def sentMessage : (path : Path mixed) → (oracleMessageBundle mixed path).Data → Bool
   | ⟨⟨⟩, _, ⟨⟩⟩, data => data.1
 
 example (message : Bool) (choice : Fin 3) :
@@ -63,13 +64,13 @@ example (message : Bool) (choice : Fin 3) :
 -- partial transcript, and it is sent once the Boolean has been sent.
 /-- The root oracle node of `mixed` is not sent before any move. -/
 theorem root_not_sent_empty :
-    ¬ (PartialTranscript.empty : PartialTranscript oracleSig mixed).IsSent (.inl ⟨⟩) := by
+    ¬ (PartialTranscript.empty : PartialTranscript oracleRoles mixed).IsSent (.inl ⟨⟩) := by
   rintro ⟨i, _⟩
   exact i.elim
 
 /-- After the Boolean `message` is sent, the root oracle node of `mixed` is sent. -/
 theorem root_sent_after_send (message : Bool) :
-    PartialTranscript.IsSent (s := mixed) (some ⟨message, none⟩) (.inl ⟨⟩) :=
+    PartialTranscript.IsSent (protocol := mixed) (some ⟨message, none⟩) (.inl ⟨⟩) :=
   ⟨.inl ⟨⟩, rfl⟩
 
 -- Prefix 4, additional check: a decision at the root is a decision on the empty prefix of
@@ -84,28 +85,28 @@ def emptySend : OracleProtocol :=
 
 -- Prefix 5, restated: the root partial transcript exists for the oracle message type `Empty`, and
 -- so does the path through the send.
-example : PartialTranscriptAt oracleSig (Cursor.Spine.root emptySend) := ⟨⟩
+example : PartialTranscriptAt oracleRoles (Cursor.Spine.root emptySend) := ⟨⟩
 
 example : Path emptySend := ⟨⟨⟩, ⟨⟩⟩
 
 -- Prefix 6, restated: no partial transcript crosses the `Empty` send; no full transcript exists.
-example (moves : PartialTranscriptAt oracleSig
+example (moves : PartialTranscriptAt oracleRoles
     (.down ⟨⟩ (.root _) : Cursor.Spine emptySend (.pure ⟨⟩))) : False :=
   moves.1.1.elim
 
-example (tr : Transcript oracleSig emptySend) : False := tr.1.elim
+example (tr : Transcript oracleRoles emptySend) : False := tr.1.elim
 
 /-- The complete cursor through `mixed`, choosing `2`. -/
 def full : Cursor.Spine mixed (.pure ⟨⟩) := .down ⟨⟩ (.down (2 : Fin 3) (.root _))
 
 /-- The complete partial transcript with oracle message `true` and public choice `2`. -/
-def fullMoves : PartialTranscriptAt oracleSig full := ⟨⟨true, rfl⟩, ⟨⟨(2 : Fin 3), rfl⟩, ⟨⟩⟩⟩
+def fullMoves : PartialTranscriptAt oracleRoles full := ⟨⟨true, rfl⟩, ⟨⟨(2 : Fin 3), rfl⟩, ⟨⟩⟩⟩
 
 -- Prefix 7, restated: the complete partial transcript has length 2 and completes to the full
 -- transcript `⟨true, 2⟩`.
 example : full.length = 2 := rfl
 
-example : PartialTranscriptAt.complete oracleSig full fullMoves = ⟨true, (2 : Fin 3), ⟨⟩⟩ := rfl
+example : PartialTranscriptAt.complete oracleRoles full fullMoves = ⟨true, (2 : Fin 3), ⟨⟩⟩ := rfl
 
 -- Prefix 8, restated: the complete partial transcript starts with the hidden oracle message `true`.
 example : fullMoves.1.1 = true := rfl

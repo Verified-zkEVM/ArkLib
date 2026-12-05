@@ -19,7 +19,7 @@ read-outs of that tuple.
 
 Given the statement and prover messages, `challengesOfLog_canonChalLog` recovers the challenges
 from the canonical derivation log. This reconstruction supports the Fiat-Shamir extraction
-argument in **[CO25, Theorem 3.19]**.
+argument for the straightline case of **[CO25, Theorem 3.19]**.
 Containing those entries in a larger log is not enough by itself, because lookup returns the
 first answer for a query and an earlier entry may answer the same query differently.
 `challengesOfLog_append_canonChalLog` recovers the challenges from a larger log
@@ -47,15 +47,6 @@ def canonChalEntry (stmt : Statement) (m : pSpec.Messages) (i : Fin n)
     (t : (srVerifierMessageOracle Statement pSpec).Domain) ×
       (srVerifierMessageOracle Statement pSpec).Range t :=
   ⟨⟨⟨i, h⟩, (stmt, m.take i.castSucc)⟩, c⟩
-
-/-- Decidable equality on the query domain of the state-restoration / Fiat-Shamir challenge
-oracle. This replaces the bundled `OracleSpec.DecidableEq (srVerifierMessageOracle Statement pSpec)`
-instance that the retired bundled class provided. -/
-instance instDecidableEqSRChallengeDomain [DecidableEq Statement]
-    [∀ i, DecidableEq (pSpec.Message i)] :
-    DecidableEq ((i : pSpec.ChallengeIdx) × (challengeOracleInterfaceSR Statement pSpec i).Query) :=
-  inferInstanceAs (DecidableEq ((i : pSpec.ChallengeIdx) ×
-    (Statement × pSpec.MessagesUpTo i.1.castSucc)))
 
 /-- Query the FS challenge oracle at every challenge round before `j` (in round order),
 returning the tuple of sampled challenges.  Explicit form of the transcript derivation
@@ -361,3 +352,64 @@ theorem simulateQ_deriveTranscriptSR_eq
 
 end HandlerAgreement
 end ProtocolSpec
+
+open ProtocolSpec
+
+variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι} {StmtIn : Type}
+
+/-- Reconstruction replays a transcript whenever its challenge keys return the recorded
+answers without changing the simulation state. -/
+lemma simulateQ_deriveTranscriptSRAux {μ : Type → Type} [Monad μ] [LawfulMonad μ]
+    {ρ : Type} (handler : QueryImpl (oSpec + srVerifierMessageOracle StmtIn pSpec) (StateT ρ μ))
+    {k : Fin (n + 1)} (tr : pSpec.Transcript k) (stmt : StmtIn) (state : ρ)
+    (hit : ∀ (i : Fin k) (h : pSpec.dir (i.castLE (by omega)) = .V_to_P),
+      (handler (.inr ⟨⟨i.castLE (by omega), h⟩, stmt,
+        tr.toMessagesUpTo.take i.castSucc⟩)).run state = pure (tr i, state))
+    (j : Fin (k + 1)) :
+    (simulateQ handler (tr.toMessagesUpTo.deriveTranscriptSRAux stmt k j)).run state =
+      pure ((fun i : Fin j => tr (i.castLE (by omega))), state) := by
+  induction j using Fin.induction with
+  | zero =>
+    erw [MessagesUpTo.deriveTranscriptSRAux_zero, simulateQ_pure, StateT.run_pure]
+    congr 2
+    funext i
+    exact i.elim0
+  | succ j ih =>
+    erw [MessagesUpTo.deriveTranscriptSRAux_succ, simulateQ_bind, StateT.run_bind, ih,
+      pure_bind]
+    split <;> rename_i h
+    · erw [simulateQ_bind, StateT.run_bind, simulateQ_spec_query, hit j h,
+        pure_bind, simulateQ_pure, StateT.run_pure]
+      congr 2
+      funext i
+      refine Fin.lastCases ?_ (fun i => ?_) i
+      · exact Transcript.concat_last _ _
+      · exact Fin.snoc_castSucc ..
+    · erw [simulateQ_pure, StateT.run_pure]
+      congr 2
+      funext i
+      refine Fin.lastCases ?_ (fun i => ?_) i
+      · exact Transcript.concat_last _ _
+      · exact Fin.snoc_castSucc ..
+
+/-- Reconstruction reads the prover messages and supplies each challenge from the table when
+the handler returns the corresponding entry and preserves the initial state. -/
+lemma simulateQ_deriveTranscriptSR_of_table {μ : Type → Type} [Monad μ] [LawfulMonad μ]
+    {ρ : Type} (handler : QueryImpl (oSpec + srVerifierMessageOracle StmtIn pSpec) (StateT ρ μ))
+    (messages : pSpec.Messages) (stmt : StmtIn)
+    (table : QueryImpl (srVerifierMessageOracle StmtIn pSpec) Id) (state : ρ)
+    (hit : ∀ q, (handler (.inr q)).run state = pure (table q, state)) :
+    (simulateQ handler (messages.deriveTranscriptSR stmt)).run state =
+      pure (messages.transcriptOfTable stmt table, state) := by
+  let tr := MessagesUpTo.transcriptOfTable (k := Fin.last n) messages stmt table
+  have hm : tr.toMessagesUpTo = messages := by
+    funext i
+    exact MessagesUpTo.transcriptOfTable_message _ _ _ i.1 i.2
+  have replay := simulateQ_deriveTranscriptSRAux handler tr stmt state (j := Fin.last n)
+  rw [hm] at replay
+  apply replay
+  intro i h
+  rw [hit]
+  dsimp only [tr]
+  erw [MessagesUpTo.transcriptOfTable_challenge _ _ _ _ h]
+  rfl

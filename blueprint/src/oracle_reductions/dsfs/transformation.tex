@@ -1,0 +1,158 @@
+% !TEX root = ../print.tex
+% !TEX program = xelatex
+
+\subsubsection{Codec and DSFS Formalization Details}
+\label{sec:dsfs_codec_dsfs_formal_interface}
+
+\begin{definition}[Codec {\cite[adapted from Definition~4.1]{CO25}}]
+\label{def:dsfs_codec}
+Let \(\IPSymbol=(\IPProver,\IPVerifier)\) be a public-coin IP with prover-message positions \(\IPProverPositions\) and verifier-message positions \(\IPVerifierPositions\), and let \(\Alphabet\) be a finite alphabet. For each security parameter \(\secpar\) and instance-size bound \(\InstanceSizeBound\), the \defemph{codec} \(\DSFSCodec(\secpar,\InstanceSizeBound)=(\IPProverMessageEncodedLength,\IPVerifierMessageEncodedLength,\IPProverMessageEncoders,\IPVerifierMessageDecoders)\) specifies encoded lengths \(\IPProverMessageEncodedLength(i),\IPVerifierMessageEncodedLength(i)\), injective encoders and surjective decoders
+\begin{equation*}
+  \CodecEncoder_i:\IPProverMessageSpace{i}\hookrightarrow\Alphabet^{\IPProverMessageEncodedLength(i)}
+    \quad(i\in \IPProverPositions),\qquad
+  \CodecDecoder_i:\Alphabet^{\IPVerifierMessageEncodedLength(i)}\twoheadrightarrow\IPVerifierMessageSpace{i}
+    \quad(i\in \IPVerifierPositions).
+\end{equation*}
+\lean{ProtocolSpec.Codec, ProtocolSpec.HasProverMessageSize, ProtocolSpec.HasVerifierMessageSize,
+  ProtocolSpec.Codec.mk'}
+\leanok
+\uses{def:public_coin_ip_structure}
+\end{definition}
+
+\begin{remark}[Surjective decoders]
+\label{rem:dsfs_codec_comparison}
+Lean additionally requires decoder surjectivity so every verifier message has an encoded
+preimage. The paper also imposes a quantitative decoder bias bound in
+\cite[Definition~4.1]{CO25}.
+The preimage-sampling argument in~\cite[Section~5.8]{CO25} uses the surjectivity hypothesis
+in~\cite[Lemma~3.2]{CO25}.
+\end{remark}
+
+\begin{definition}[Ideal permutation oracle distribution {\cite[Definition~4.2]{CO25}}]
+\label{def:dsfs_oracle_distribution}
+Let \(\InstanceSpace,\Alphabet\) be finite nonempty statement and alphabet spaces, and let \(\SpongeRate\) and \(\SpongeCapacity\) be positive rate and capacity sizes. Let \(\mathcal H\) be the set of all functions from \(\InstanceSpace\) to \(\Alphabet^{\SpongeCapacity}\), and let \(\operatorname{Perm}(S)\) denote the set of bijections of \(S\). The ideal permutation oracle distribution is
+\begin{equation*}
+\SpongeOracleDistribution:=
+\left\{
+  (\SpongeOracles)
+  \;\middle|\;
+  \begin{array}{l}
+    \SpongeHash\leftarrow\Uniform(\mathcal H)\\
+    \SpongePermutation\leftarrow\Uniform(\operatorname{Perm}(\Alphabet^{\SpongeRate+\SpongeCapacity}))
+  \end{array}
+\right\}.
+\end{equation*}
+\lean{OracleSpec.duplexSpongeOracle, OracleSpec.duplexSpongeForwardOracle, OracleSpec.duplexSpongeOracleQueryImpl, OracleSpec.duplexSpongeHashOracleDistribution, OracleSpec.duplexSpongePermutationOracleDistribution, OracleSpec.DuplexSpongeOracleFamily.sample, OracleSpec.DuplexSpongeOracleFamily.answer, OracleSpec.DuplexSpongeOracleFamily.answer_run, OracleSpec.DuplexSpongeOracleFamily.sample_eq}
+\leanok
+\end{definition}
+
+\begin{construction}[Duplex-Sponge Fiat--Shamir {\cite[Construction~4.3]{CO25}}]
+\label{constr:dsfs_transformation}
+\lean{InteractiveProver.duplexSpongeFiatShamir_sendMessage, InteractiveVerifier.duplexSpongeFiatShamir_verify,
+  ProtocolSpec.Messages.deriveTranscriptDSFSAux, ProtocolSpec.Messages.deriveTranscriptDSFS, InteractiveProver.duplexSpongeFiatShamir, InteractiveVerifier.duplexSpongeFiatShamirForward, InteractiveVerifier.duplexSpongeFiatShamir, InteractiveProtocol.Core.duplexSpongeFiatShamir, InteractiveVerifier.duplexSpongeFiatShamirBytesForward, InteractiveProtocol.Core.duplexSpongeFiatShamirBytes,
+  InteractiveProtocol.duplexSpongeFiatShamirUniform,
+  InteractiveProtocol.duplexSpongeFiatShamirBytesUniform, DSFSTypedNARGString, DSFSNARGString, Prover.processRoundDSFS, Prover.runToRoundDSFS, Prover.runDSFS, Prover.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamir, Verifier.duplexSpongeFiatShamirForward, runForwardVerifierWide}
+\leanok
+\uses{def:dsfs_codec, def:dsfs_oracle_distribution, constr:dsfs_duplex_sponge, def:public_coin_ip_structure}
+Given a public-coin IP \(\IPSymbol=(\IPProver,\IPVerifier)\) with \(\IPRoundComplexity\) rounds, each consisting of a prover message followed by a verifier message, a codec \(\DSFSCodec=(\IPProverMessageEncodedLength,\IPVerifierMessageEncodedLength,\IPProverMessageEncoders,\IPVerifierMessageDecoders)\) over \(\Alphabet\), and a nonnegative integer salt length \(\SaltLength\), define the duplex-sponge Fiat--Shamir argument \(\NARGSymbol:=\DSFSTransform\) as follows. The argument prover receives \((\Instance,\WitnessValue)\) and returns a NARG string \(\NARGString\); the argument verifier receives \((\Instance,\NARGString)\) and returns a decision bit. Both have query access to \((\SpongeHash,\SpongePermutation)\) sampled from \Cref{def:dsfs_oracle_distribution}; inverse queries are available to adversaries. In the paper construction, the underlying IP has no external oracle access, and messages and codec components are indexed by round. The Lean compiler also permits ambient oracles and general round schedules. The byte-facing argument serializes the NARG string below and rejects failed parses before making any oracle queries, as in \Cref{def:narg_serializer}.
+
+\emph{Non-interactive argument prover \(\NARGProver^{\SpongeHash,\SpongePermutation}(\Instance,\WitnessValue)\):}
+\begin{enumerate}
+\item Initialize \(\SpongeState'_0\leftarrow\SpongeStart^\SpongeHash(\Instance)\), sample
+  \(\SaltString\leftarrow\Uniform(\Alphabet^{\SaltLength})\), and set
+  \(\SpongeState_0\leftarrow\SpongeAbsorb^\SpongePermutation(\SpongeState'_0,\SaltString)\).
+\item For \(i=1,\ldots,\IPRoundComplexity\):
+  \begin{enumerate}
+  \item Generate the next prover message and private state:
+  \begin{equation*}
+    (\IPProverMessage_i,\mathsf{aux}_i)\leftarrow
+    \begin{cases}
+      \IPProver(\Instance,\WitnessValue),&i=1,\\
+      \IPProver(\mathsf{aux}_{i-1},\IPVerifierMessage_{i-1}),&i>1.
+    \end{cases}
+  \end{equation*}
+  \item If \(i<\IPRoundComplexity\), compute
+  \begin{equation*}
+  \begin{aligned}
+    \EncodedIPProverMessage_i&:=\CodecEncoder_i(\IPProverMessage_i),&
+    \SpongeState'_i&\leftarrow\SpongeAbsorb^\SpongePermutation(\SpongeState_{i-1},\EncodedIPProverMessage_i),\\
+    (\EncodedIPVerifierMessage_i,\SpongeState_i)&\leftarrow\SpongeSqueeze^\SpongePermutation(\SpongeState'_i,\IPVerifierMessageEncodedLength(i)),&
+    \IPVerifierMessage_i&:=\CodecDecoder_i(\EncodedIPVerifierMessage_i).
+  \end{aligned}
+  \end{equation*}
+  \end{enumerate}
+\item Return \(\NARGString:=(\SaltString,(\IPProverMessage_i)_{i\in[\IPRoundComplexity]})\).
+\end{enumerate}
+Here \(\mathsf{aux}_i\) is the prover's private state after producing \(\IPProverMessage_i\).
+
+\emph{Non-interactive argument verifier \(\NARGVerifier^{\SpongeHash,\SpongePermutation}(\Instance,\NARGString)\):}
+\begin{enumerate}
+\item Write \(\NARGString=(\SaltString,(\IPProverMessage_i)_{i\in[\IPRoundComplexity]})\).
+\item Initialize \(\SpongeState'_0\leftarrow\SpongeStart^\SpongeHash(\Instance)\) and set
+  \(\SpongeState_0\leftarrow\SpongeAbsorb^\SpongePermutation(\SpongeState'_0,\SaltString)\).
+\item For \(i=1,\ldots,\IPRoundComplexity\), compute
+  \begin{equation*}
+  \begin{aligned}
+    \EncodedIPProverMessage_i&:=\CodecEncoder_i(\IPProverMessage_i),&
+    \SpongeState'_i&\leftarrow\SpongeAbsorb^\SpongePermutation(\SpongeState_{i-1},\EncodedIPProverMessage_i),\\
+    (\EncodedIPVerifierMessage_i,\SpongeState_i)&\leftarrow\SpongeSqueeze^\SpongePermutation(\SpongeState'_i,\IPVerifierMessageEncodedLength(i)),&
+    \IPVerifierMessage_i&:=\CodecDecoder_i(\EncodedIPVerifierMessage_i).
+  \end{aligned}
+  \end{equation*}
+\item Return \(\IPVerifier(\Instance,
+  (\IPProverMessage_i)_{i\in[\IPRoundComplexity]},
+  (\IPVerifierMessage_i)_{i\in[\IPRoundComplexity]})\).
+\end{enumerate}
+\end{construction}
+
+\paragraph{Perfect completeness}
+
+\begin{theorem}[Perfect completeness of salted DSFS]
+\label{thm:dsfs_perfect_completeness}
+\lean{DuplexSpongeFS.duplex_sponge_fiat_shamir_perfect_completeness,
+  DuplexSpongeFS.duplex_sponge_fiat_shamir_bytes_perfect_completeness,
+  InteractiveProtocol.PreservesTerminalState, OracleSpec.DuplexSpongeOracleFamily.sampleWithState,
+  OracleSpec.DuplexSpongeOracleFamily.withStatefulOracle}
+\leanok
+\uses{constr:dsfs_transformation, def:completeness, def:narg_serializer}
+Let \(\IPSymbol\) be a public-coin IP with perfect completeness for \(\Relation\), let
+\(\DSFSCodec\) be a codec for \(\IPSymbol\), and let \(\SaltLength\) be a nonnegative integer.
+The interactive and compiled experiments use the same stateful ambient oracle handler and
+initial ambient-state distribution. The compiled prover draws the salt uniformly from the
+leading private-coin slot, followed by the ambient and duplex-sponge oracles. Assume that the interactive
+prover's challenge handlers for any trailing verifier rounds omitted by the compiled prover
+preserve the ambient state. Then the
+argument \(\NARGSymbol=\DSFSTransform\) of \Cref{constr:dsfs_transformation} and its
+byte-facing version with a canonical serializer have perfect completeness for \(\Relation\).
+In the \(\SpongeOracleDistribution\)-oracle model, for every \((\Instance,\WitnessValue)\in\Relation\),
+\begin{equation*}
+  \Pr\left[
+    \NARGVerifier^{\SpongeHash,\SpongePermutation}(\Instance,\NARGString)=1
+    \;\middle|\;
+    \begin{array}{l}
+      (\SpongeOracles)\leftarrow\SpongeOracleDistribution\\
+      \NARGString\leftarrow\NARGProver^{\SpongeHash,\SpongePermutation}(\Instance,\WitnessValue)
+    \end{array}
+  \right]=1.
+\end{equation*}
+\end{theorem}
+
+\begin{proof}
+Fix \((\Instance,\WitnessValue)\in\Relation\), a hash function \(\SpongeHash\), a permutation
+\(\SpongePermutation\), and a salt \(\SaltString\). The argument verifier reconstructs the
+verifier messages used by the honest argument prover and then computes any remaining verifier
+messages. The omitted challenge handlers preserve the ambient state at the start of verification.
+Each verifier message has positive probability under uniform sampling from its finite message
+space. Hence the joint support of the reconstructed transcript and the ambient state at
+verification is contained in the corresponding support of the honest IP execution. Perfect
+completeness of \(\IPSymbol\) implies acceptance with probability one. Averaging over
+\(\SpongeHash\), \(\SpongePermutation\), and \(\SaltString\) proves the claim for the
+payload. Serialization preserves the same acceptance probability.
+\leanok
+\end{proof}
+
+\begin{remark}[Byte-facing execution]
+\label{rem:dsfs_byte_execution}
+For the protocol-facing DSFS compiler, the serialization law of \Cref{def:narg_serializer}
+preserves honest execution of the argument in \Cref{constr:dsfs_transformation}.
+\end{remark}

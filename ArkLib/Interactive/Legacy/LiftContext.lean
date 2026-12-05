@@ -51,7 +51,7 @@ statement and witness, lifted by the legacy context lift. -/
 def ContextLens.ofLegacy
     (lens : Context.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut OuterWitIn OuterWitOut
       InnerWitIn InnerWitOut) :
-    ContextLens plainSig (protocol pSpec) OuterStmtIn InnerStmtIn (fun _ => OuterWitIn)
+    ContextLens plainRoles (protocol pSpec) OuterStmtIn InnerStmtIn (fun _ => OuterWitIn)
       (fun _ => InnerWitIn)
       (fun _ => OuterStmtOut) (fun _ => InnerStmtOut) (fun _ => OuterStmtOut × OuterWitOut)
       (fun _ => InnerStmtOut × InnerWitOut) where
@@ -135,7 +135,8 @@ theorem embedReduction_liftContext
     embedReduction (R.liftContext lens) =
       (embedReduction R).liftContext (ContextLens.ofLegacy lens) := by
   simp only [embedReduction, _root_.Reduction.liftContext, Interactive.Reduction.liftContext,
-    embedProver_liftContext, embedVerifier_liftContext]
+    embedProver_liftContext, embedVerifier_liftContext, Interactive.Prover.liftContext,
+    Interactive.Prover.withCoins, Interactive.Prover.simulate_mapOutput]
   rfl
 
 end Legacy

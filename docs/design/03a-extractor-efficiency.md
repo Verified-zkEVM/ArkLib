@@ -251,7 +251,7 @@ is independent of the proposed execution backend and family-level claims.
 
 `MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform` in
 `Interactive/Security/StateRestoration/Budget.lean` keeps the original game and extractor.
-For every admissible input and completed transcript, it also proves:
+For every input and completed transcript, it also proves:
 
 - for **every** adversary witness, running the composed stage program on the witness converted by
   `readOut` returns exactly the extracted input witness;

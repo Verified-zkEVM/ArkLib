@@ -38,7 +38,7 @@ the agreement law would not imply.
 
 Record D7 attaches the adversary model to a verifier. The code's `AdversaryModel` is parameterized
 by input and observation types, with an input-indexed adversary class; `OutputJudgement` decodes
-the verdict and witness, and a `PromiseRelation` takes the statement type directly. The
+the verdict and witness, and a `Relation` takes the statement type directly. The
 generalization lets the same predicates serve plain and oracle verifiers and other models. A client
 claiming correspondence with the legacy layer must choose the actual verdict and decode the actual
 prover witness. Plain completeness and soundness have classical convenience predicates; oracle
@@ -46,9 +46,10 @@ security and knowledge assemble the generic predicate explicitly.
 
 ## 5. Errors in `ℝ≥0∞` with measurable observations
 
-The legacy layer uses `ℝ≥0` errors. The code uses `ℝ≥0∞`, measurable observation spaces and
-outer-measure upper bounds for general models; the classical wrappers use discrete observations,
-so every event is measurable. The bounds are uninformative at error one or more, as usual.
+The legacy layer uses `ℝ≥0` errors. The code uses `ℝ≥0∞` and discrete measurable spaces on
+statements, outcomes and witnesses, for general models and the classical wrappers alike. Each
+security event is measurable in the product space, so its measure is its probability
+([core design §6](../02-oracle-reduction-core.md)). The bounds are uninformative at error one or more, as usual.
 
 ## 6. Knowledge requires marginal preservation and an access budget
 
@@ -100,15 +101,14 @@ sufficient condition, every accepted prefix result being one public statement; a
 accepting zero-round prefix that returns `false` with the bit-dependent constant-oracle suffix,
 and the composite accepts and returns the zero oracle.
 
-## 10. Root obligations of state functions are guarded by the input promise
+## 10. Root obligations of state functions apply to every statement
 
-Record D7 sketches `toFun_root : ∀ stmt, toFun stmt root ⟨⟩ → stmt ∈ langIn` with no promise.
-In the code both `StateFunction.root` and `KnowledgeStateFunction.root` assume
-`admissible stmt`, and `KnowledgeStateFunction` takes the promise as a parameter. The error
-obligations already quantify only over admissible inputs, and terminal knowledge soundness is also
-promise-restricted. Without the guard, a zero-round protocol with promise `b = true` and
-immediate extraction has no knowledge state function at all, because the terminal obligation on
-the excluded input `false` forces the root relation on it.
+`StateFunction.emptyTranscript` says that a true root state implies input language
+membership. `KnowledgeStateFunction.emptyTranscript` says that from a true root state
+`extractRoot` returns `some` related input witness. The root map returns an `Option`, so a state
+function can exist when the input witness type is empty, for example for a verifier that always
+rejects. The round-by-round soundness bound applies to
+every false input, and the round-by-round knowledge bound applies to every input.
 
 ## 11. The public-coin sampler is presented beside the pure-end sampler
 
@@ -118,7 +118,7 @@ runner, `appendSampler` and the composition run laws are stated, and adds `publi
 PolyFun `PublicCoinCounterpart`. `toCounterpart_publicCoinSampler` and
 `toCounterpart_publicCoinOracleSampler` prove that its conversion is the runner's sampler. PolyFun's
 `replay` returns the terminal output without the monad, so its type already shows that replay
-draws nothing. The bridge theorems are stated for `plainSig` and `oracleSig` rather than an arbitrary lens: the
+draws nothing. The bridge theorems are stated for `plainRoles` and `oracleRoles` rather than an arbitrary lens: the
 definition casts along the owner of each position, and that cast reduces only once the signature
 fixes the owner.
 
@@ -163,7 +163,7 @@ universes of execution, reductions, oracle verifiers, composition and stage chai
 `OracleBundle : Type 1`, with its query indices, responses and data in `Type`, and removed the
 adapters that changed a query or response universe. That also retired the full-log limit below.
 Step 5 removed the universe parameters of the vocabulary: `OracleInterface` has its message,
-queries and responses in `Type`, and `Relation`, `PromiseRelation`, the positions, the
+queries and responses in `Type`, and `Relation`, the positions, the
 signatures and the protocols have none. Protocol leaves are `Unit`. Steps 6 and 7 removed the remaining
 pins in tests and clients and added the CI check `lake exe universe-rule`. The rest of this entry
 describes the current code. [`universe-policy.md`](../interaction-layer/universe-policy.md)
@@ -275,8 +275,8 @@ targets `outputs p`; `OracleVerifier.Output T outputs p := T p × (outputs p).Da
 claim of a run. In an append the composite's output at a path of `s₁.append s₂` is the suffix's
 output at the split path (`splitFamily` for statements, `OracleVerifier.splitOutputs` for
 bundles), so composed decisions return the suffix's output without a cast. `Outcome` takes the indexed family, and the security
-definitions take output promise relations over the path context
-(`PromiseRelation.Family (Path s) T`), with acceptance
+definitions take output relations over the path context
+(`Relation.Family (Path s) T`), with acceptance
 predicates typed at the transcript's path (`validAcceptance impl stmt tr (event : T p → Prop)`).
 Constant families `fun _ => T` recover every earlier user; the legacy embedding and the sumcheck
 core use them, so their statements are unchanged. Record D6 is updated accordingly, and
@@ -390,15 +390,15 @@ directly.
 type `Win` stays a plain type. The verifier forms take the family implicitly, with output
 relations
 
-- `Verifier.rbrKnowledgeSoundness`: `relOut : (tr : Transcript plainSig s) → T → W tr → Prop`;
+- `Verifier.rbrKnowledgeSoundness`: `relOut : (tr : Transcript plainRoles s) → T → W tr → Prop`;
 - `OracleVerifier.rbrKnowledgeSoundness`:
-  `relOut : (tr : Transcript oracleSig s) → (T × ∀ j, B j) → W tr → Prop`, where the second
+  `relOut : (tr : Transcript oracleRoles s) → (T × ∀ j, B j) → W tr → Prop`, where the second
   argument pairs the output statement with the output oracle data.
 
 **Straight-line knowledge** (`Security/Knowledge.lean`). The extractor interfaces
 `Extractor.StraightLine`, `Extractor.TranscriptOnly`, `Extractor.OracleStraightLine` and
-`Extractor.OracleTranscriptOnly` take an output witness family `Wout : Transcript plainSig s → Type`
-or `Wout : Transcript oracleSig s → Type`. Their arguments are ordered
+`Extractor.OracleTranscriptOnly` take an output witness family `Wout : Transcript plainRoles s → Type`
+or `Wout : Transcript oracleRoles s → Type`. Their arguments are ordered
 `(stmt : S) → (tr : Transcript _ s) → Wout tr → …`, so the witness is typed at the transcript passed
 with it. The extraction games read the prover output through `readOut : ∀ tr, Out tr → Wout tr`;
 the identity is a valid `readOut` when `Wout = Out`. The `withLogs` adapters, both extraction
@@ -431,7 +431,7 @@ entries; excluded by P1 for the intermediate verifier actions that P1 excludes.*
 `TwoParty.Lens.run` remains the only recursive executor. `OracleVerifier.executeWith` runs the
 interaction, the final decision and the output closing in sequence. The ordinary runner, the
 queries by move and the ambient queries by move all specialize it, and the ordinary runner's
-universes stay as wide as before. `Oracle/QueriesByMoveLaws.lean` supplies the erasure and
+universes stay as wide as before. `Oracle/QueriesByMoveLemmas.lean` supplies the erasure and
 interpreter laws. Each executed participant action records an entry (`QueriesAt`): the actual
 earlier moves (the partial transcript, `PartialTranscript` in `Interactive/Transcript.lean`), the querier
 and the ordered query/answer log. The querier comes from the participant action that the entry
@@ -519,15 +519,15 @@ plain verifier composition theorems.
 | API | Change on this branch |
 | --- | --- |
 | `KnowledgeStateFunction` | `Win stmt`, `Witness stmt sp history` and `W stmt tr` retain the input statement. Statements and all witnesses lie in `Type`. |
-| `extractFrom`, `extractAlong`, `leafWitness` | Pure backward maps take the output witness directly. The root map returns `Win stmt`; no output or seam carrier is encoded. |
+| `extractFrom`, `extractAlong`, `leafWitness` | Pure backward maps take the output witness directly. The root map returns `Option (Win stmt)`, and `extractAlong` returns `none` when it fails; no output or seam carrier is encoded. |
 | `child`, `extractFromMaps` | Restrict to a first move and factor extraction through its computational fields. |
-| `append` and its extraction/state laws | The prefix's output family `Wmid stmt tr₁` is the suffix's input family. The seam states that the suffix root extractor returns a valid prefix witness. |
-| `guard`, `condition`, `comap` and their local bounds | Restrict states to admissible inputs, conjoin a statement predicate, or pull back statements and map dependent input/output witnesses. |
+| `append` and its extraction/state laws | The prefix's output family `Wmid stmt tr₁` is the suffix's input family. The seam states that from a true suffix root state the suffix root extractor returns `some` valid prefix witness. Extraction along the composite binds the suffix result into prefix extraction. |
+| `condition`, `comap` and their local bounds | Conjoin a statement predicate, or pull back statements and map dependent input/output witnesses. |
 | `BadChallengeFrom`, `BadChallengeAlong` | Follow the actual suffix extraction of the supplied output witness. `extraction_failure_implies_badChallengeAlong` identifies a receiver transition without choosing a different witness. |
 | `rbrKnowledgeSoundness` and both verifier wrappers | Pass the output family through to the certificate. Legacy wrappers specialize to their original output families. |
 | `rbrKnowledgeSoundness_append`, `_of_mid` | Compose local errors and dependent middle relations on every prefix transcript, including false middle claims. `_of_mid` accepts explicit input and output witness maps. |
 | Plain/oracle `simulateQ_append_run`, `support_append`, `validAcceptance_append` | Decompose the two decisions with the same intermediate ambient state and, for oracle verifiers, actual routed suffix data. The support laws work in any lawful monad with lawful support. The oracle law takes an `OracleBundle` input. |
-| `PrefixDraw.ofView`, `combineViewPrefixDraw`, `rbrKnowledgeSoundness_append_view` | Oracle verifiers draw challenges from the verifier view (`viewSig`), and the suffix draw is chosen from the first stage's view. Errors, states, carriers and backward maps keep the full prefix. |
+| `PrefixDraw.ofView`, `combineViewPrefixDraw`, `rbrKnowledgeSoundness_append_view` | Oracle verifiers draw challenges from the verifier view (`viewRoles`), and the suffix draw is chosen from the first stage's view. Errors, states, carriers and backward maps keep the full prefix. |
 | `Verifier.rbrKnowledgeSoundness_append`, `_of_pure` | Compose standalone plain verifier hypotheses. The supported prefix result must equal the named middle statement; `_of_pure` derives that law for a pure prefix decision. |
 
 The plain verifier proof conditions suffix states on possible prefix acceptance. The suffix has
@@ -546,7 +546,7 @@ theorem. The disposition record keeps these claims separate.
 
 The shared `PrefixDraw` and `PrefixError` interfaces index draws and errors by the same receiver
 cursor and full history. The public `rbrKnowledgeSoundness` predicate and the plain verifier form
-use these interfaces. The oracle verifier form takes a `PrefixDraw viewSig` and applies it to the
+use these interfaces. The oracle verifier form takes a `PrefixDraw viewRoles` and applies it to the
 prefix with oracle messages erased (`PrefixDraw.ofView`); its error keeps the full prefix. `combinePrefixDraw` retains the first error before the seam. After the seam,
 it selects the second error family by the complete first transcript and evaluates it at the
 second prefix history. `appendPrefixSampler_eq_combinePrefixDraw` proves the matching sampler law.
@@ -980,12 +980,12 @@ The parent's `Execution.verifier_outputMap` only stated equality to `fst`; this 
 The Sumcheck `Routing` test already uses identity restrictions and projection handlers throughout
 its export map. `OracleVerifier.runWithLog` and `runWithAmbientLog` use the same identity
 restrictions as the queries-by-move runners. They log directly through `executeWith`.
-`Oracle/QueriesByMoveLaws` proves agreement after erasing the move boundaries.
+`Oracle/QueriesByMoveLemmas` proves agreement after erasing the move boundaries.
 
 **Transparency.** The Core layers and their tests carry no local transparency overrides.
 Imported replication and transcript path definitions retain their definition-site transparency;
 proofs use explicit reduction and their equations where needed. The existing definition-site
-annotations on `PlainPoly`, `plainSig`, `OraclePoly`, `oracleSig`, `viewSig`,
+annotations on `PlainPoly`, `plainRoles`, `OraclePoly`, `oracleRoles`, `viewRoles`,
 `OracleMessageIndex`, `OracleMessage`, `oracleMessageBundle`,
 `PartialTranscriptAt` and Sumcheck `round` keep `implicit_reducible`.
 `perfectCompleteness_uniform` names the existing `challengeSampleable R deg n` instance

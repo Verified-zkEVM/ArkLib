@@ -52,7 +52,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
   defines blocks and layouts, with the special layouts and their arities.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean)
   defines the structure with a layout per round, and maps the homogeneous structure of
-  [`FMN24`](FMN24.md) into it with the same tree shape (`CWSSStructure.toBlock_toShape`).
+  [`FMN24`](FMN24.md) into it with the same tree shape (`CWSSStructure.toBlock_toShape`). The
+  coordinate-wise special-soundness predicates (`Basic.lean`), the binary append theorems
+  (`Composition.lean`, `Guarded.lean`) and the packages (`Package.lean`, `Escape.lean`) take such a
+  structure; a homogeneous one enters through `CWSSStructure.toBlock`
+  (`Verifier.coordinateWiseSpecialSoundWith_toBlock_iff`).
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean)
   reads a tree of a layout as a structured `Rewinding.VecTree`.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean)

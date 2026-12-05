@@ -37,8 +37,8 @@ nodes are not challenge nodes, and each challenge node of one more round is the 
 challenge or a challenge of the remaining rounds. -/
 @[instance_reducible]
 def challengeSampleable (R M : Type) [SampleableType R] (evaluate : M → R → R) :
-    (k : ℕ) → (c : ChallengeNode oracleSig (protocol R M evaluate k)) →
-      SampleableType (challengeSpec oracleSig (protocol R M evaluate k) c)
+    (k : ℕ) → (c : ChallengeNode oracleRoles (protocol R M evaluate k)) →
+      SampleableType (challengeSpec oracleRoles (protocol R M evaluate k) c)
   | 0, ⟨n, _⟩ => nomatch n
   | _ + 1, ⟨.inl _, h⟩ => nomatch h
   | _ + 1, ⟨.inr ⟨_, .inl _⟩, _⟩ => inferInstanceAs (SampleableType R)

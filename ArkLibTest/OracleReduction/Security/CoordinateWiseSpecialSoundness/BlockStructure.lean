@@ -5,7 +5,9 @@ Authors: ArkLib Contributors
 -/
 
 import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockStructure
+import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Basic
 import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutVecTree
+import ArkLib.ProofSystem.Component.SendWitness
 
 /-!
 # Blocks, layouts and the structure with layouts: concrete tests
@@ -203,6 +205,23 @@ example (hk : ∀ i : boolSpec.ChallengeIdx, 2 ≤ (fun _ => 3) i) :
 example : (BlockCWSSStructure.ofSpecialSound (pSpec := boolSpec) (fun _ => 3)).treeSize = 3 := by
   decide
 
+open OracleComp in
+/-- The named block certificate for sending a Boolean witness gives tree special soundness at the
+homogeneous shape for the relation that the witness equals the statement. -/
+example :
+    let D := CWSSStructure.ofSpecialSound (pSpec := SendWitness.pSpec Bool) (fun _ => 2)
+      (fun _ => le_rfl)
+    let impl : QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
+    let relIn : Set (Bool × Bool) := {sw | sw.1 = sw.2}
+    (SendWitness.verifier OracleSpec.emptySpec Bool Bool).treeSpecialSound
+      (pure ()) impl D.toShape relIn (SendWitness.toRelOut relIn) := by
+  intro D impl relIn
+  refine ⟨fun _ tree _ => some (tree.onlyPath.fullTranscript 0), ?_⟩
+  exact (Verifier.coordinateWiseSpecialSoundWith_toBlock_iff (pure ()) impl D relIn
+    (SendWitness.toRelOut relIn) (SendWitness.verifier OracleSpec.emptySpec Bool Bool) _).mp
+    (SendWitness.verifier_coordinateWiseSpecialSoundWith OracleSpec.emptySpec
+      (pure ()) impl relIn D.toBlock)
+
 end CoordinateWiseLayoutTest
 
 /--
@@ -270,17 +289,25 @@ info: 'CWSSStructure.toBlock_knowledgeError' depends on axioms: [propext,
 #print axioms CWSSStructure.toBlock_knowledgeError
 
 /--
-info: 'Verifier.treeSpecialSound_toBlock_iff' depends on axioms: [propext,
+info: 'Verifier.coordinateWiseSpecialSound_toBlock_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Verifier.treeSpecialSound_toBlock_iff
+#print axioms Verifier.coordinateWiseSpecialSound_toBlock_iff
 
 /--
-info: 'Verifier.treeSpecialSoundWith_toBlock_iff' depends on axioms: [propext,
+info: 'Verifier.coordinateWiseSpecialSoundWith_toBlock_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Verifier.treeSpecialSoundWith_toBlock_iff
+#print axioms Verifier.coordinateWiseSpecialSoundWith_toBlock_iff
+
+/--
+info: 'Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff

@@ -53,7 +53,7 @@ These items were left open in October and remain open on `main`:
 - the relation between WARP's extractor, which sees the completed challenges, and ARC's
   challenge-erased extractor interface;
 - one extractor and one error bound for a whole range of proximity parameters `δ`. Indexing
-  `relIn`, `relOut`, `admissible` and the knowledge state function by `δ` gives a separate
+  `relIn`, `relOut` and the knowledge state function by `δ` gives a separate
   theorem for each `δ`, whose extractor may depend on `δ`.
 
 ## WARP's probability statement and the native statement
@@ -67,12 +67,12 @@ assert the challenge-erased ARC contract or an equivalence between those notions
 |---|---|
 | B.1 query: round, input, prover-message prefix, salt prefix | `Key` holds exactly these data; nesting depth identifies the round. Earlier challenges are absent. |
 | Independent uniform function per round; repeated requests are consistent | The games run under VCVio's `randomOracle` from an empty cache, which samples on a miss and replays on a hit. One cached table with a dependent key-to-challenge signature (`oracleSpec`) replaces the per-round functions, and answer types may differ by round. |
-| Adaptive final input and full message/salt sequence | The adversary returns its input only after its queries. It may have queried other inputs, including inputs outside the admissible set. |
+| Adaptive final input and full message/salt sequence | The adversary returns its input only after its queries. It may have queried other inputs. |
 | Final completion from the same functions | `complete` makes one call per round to the same oracle. `complete_queryBound`, `complete_log_keys` and `complete_eval` give its query bound, logged keys and value. |
 | Actual deterministic verifier applied to that transcript | The verifier is passive and its decision has no ambient oracle, so `verdict` and `closedVerdict` compute its output from the input data and the transcript's oracle messages. `verificationGame_eq` and `closedVerificationGame_eq` identify the games with these values. `run_scriptedProver`, `run_scriptedProver_of_mem_support` and `closedVerificationGame_eval_run` show that `OracleVerifier.run` on the completed transcript returns the same transcript and verdict. Rejection remains unsuccessful. |
 | Supplied output witness and backwards extraction | `KnowledgeStateFunction.extractAlong` runs the backward maps (`extractLeaf`, `extractStep`, `extractRoot`) after `readOut` converts the adversary's witness at the completed transcript. It does not choose valid intermediate witnesses. |
-| Input/output proximity relations | The theorems take arbitrary `relIn` and `relOut`, an `admissible` input predicate, and an `outputLaw` implication from a valid closed output to the leaf state. A proximity parameter can index these data pointwise; no extension of its admissible range is implied. |
-| Theorem B.4 probability coefficient | `stateRestoration_oracle_knowledge_soundness` bounds admissible input, valid closed output, and failed extraction by `(Q + rounds.length) * error`, under `F.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds error)`. The error is uniform over admissible inputs and prefixes. |
+| Input/output proximity relations | The theorems take arbitrary `relIn` and `relOut` and an `outputLaw` implication from a valid closed output to the leaf state. A proximity parameter can index these data pointwise. |
+| Theorem B.4 probability coefficient | `stateRestoration_oracle_knowledge_soundness` bounds the joint event of valid closed output and failed extraction by `(Q + rounds.length) * error`, under `F.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds error)`. The error is uniform over all inputs and prefixes. |
 | Sum of local extraction times | Not proved. `MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform` and its `_withReadOut` form bound declared stage instructions, not running time. |
 
 The first implementation, at `5baa170967`, stated the endpoints differently. Its

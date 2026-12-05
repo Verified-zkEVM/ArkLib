@@ -52,16 +52,16 @@ theorem interval_verdict_adaptive (a b r s : K) :
   exact funext fun i => by fin_cases i <;> rfl
 
 /-- The interval run maps the verdict over the protocol run, for every prover. -/
-theorem interval_run_eq (P : Prover oracleSig events (protocol K 1 2) (fun _ => Unit)) :
+theorem interval_run_eq (P : Prover oracleRoles events (protocol K 1 2) (fun _ => Unit)) :
     (intervalVerifier K 1 2 (⇑D₀) events 0 2 (by decide)).run intervalStart
       (fun _ => original) P =
       (fun x => (⟨x.1, x.2.1, (intervalVerdict (⇑D₀) 2
           (intervalInitial 0 2 (by decide) intervalStart) x.1).map
             fun t => (t, fun _ => original)⟩ :
-          Outcome oracleSig (protocol K 1 2) (fun _ => Unit)
+          Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
             (fun _ => RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i)))
               <$> Interaction.TwoParty.Lens.run (protocol K 1 2) (P.simulate liftEvents)
-                (sampler oracleSig (protocol K 1 2) drawE) := by
+                (sampler oracleRoles (protocol K 1 2) drawE) := by
   rw [intervalVerifier_run, Interpreted.verifier_run, map_eq_bind_pure_comp]
   refine bind_congr fun x => ?_
   rfl
@@ -77,7 +77,7 @@ theorem interval_two_rounds :
     let _ ← eventE 3
     pure (⟨consTranscript (affine a 1) r (consTranscript (affine (b + a) (a * r + 1)) s ⟨⟩), (),
       some (⟨(b + a) * s + (a * r + 1), ![r, s]⟩, fun _ => original)⟩ :
-      Outcome oracleSig (protocol K 1 2) (fun _ => Unit)
+      Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
         (fun _ => RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i))) := by
   rw [interval_run_eq]
   erw [run_adaptive]
@@ -130,7 +130,7 @@ def zeroInput : ℕ⦃≤ 0⦄[X Fin 3] := ⟨0, by simp⟩
 def initial : RoundStatement ℕ 3 1 := ⟨0, ![7]⟩
 
 /-- A deterministic one-round handler answers with `3` and never samples uniformly. -/
-def oneHandler : QueryImpl (ambient + challengeSpec oracleSig (protocol ℕ 0 1)) Id :=
+def oneHandler : QueryImpl (ambient + challengeSpec oracleRoles (protocol ℕ 0 1)) Id :=
   QueryImpl.addLift ⟨fun _ => (pure () : Id Unit)⟩ (indexedRoundDraw (deg := 0) (pure 3 : Id ℕ))
 
 /-- The nonzero-start transcript accepts and appends its challenge to the earlier prefix. -/
@@ -152,7 +152,7 @@ theorem nonzero_run :
   change (⟨roundTranscript zeroMessage 3, 37,
     (intervalVerdict repeated 1 (intervalInitial 1 1 (by decide) initial)
       (roundTranscript zeroMessage 3)).map (fun t => (t, fun _ => zeroInput))⟩ :
-      Outcome oracleSig (protocol ℕ 0 1) (fun _ => ℕ)
+      Outcome oracleRoles (protocol ℕ 0 1) (fun _ => ℕ)
         (fun _ => RoundStatement ℕ 3 2 × (∀ i, PolynomialData ℕ 3 0 i))) = _
   rw [nonzero_verdict]
   rfl
@@ -174,7 +174,7 @@ theorem zero_count :
 /-- The actual empty interval executes the prover's leaf action and accepts the same claim. -/
 theorem zero_run :
     ((fun obs => (obs.2.1, obs.2.2.map (fun t => (t.1.target, t.1.challenges 0)))) <$>
-      (intervalVerifier ℕ 0 3 repeated ambient 1 0 (by decide)).run (Out := fun _ => ℕ)
+      (intervalVerifier ℕ 0 3 repeated ambient 1 0 (by decide)).run (ProverOut := fun _ => ℕ)
         initial (fun _ => zeroInput)
         (pure 43 : OracleComp ambient ℕ)) = pure (43, some (0, 7)) := by
   rw [intervalVerifier_run_zero]
@@ -201,12 +201,13 @@ example {R : Type} [CommSemiring R] [DecidableEq R] [IsDomain R] [Fintype R]
     [SampleableType R] {n deg d : ℕ} (D : Fin d → R) {ι σ : Type} (a : OracleSpec ι)
     (init : ProbComp σ) (impl : QueryImpl a (StateT σ ProbComp))
     (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n D a start count finish.le).soundness init impl
-      (indexedDraw (R := R) (deg := deg) count)
-      (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
+    (intervalVerifier R deg n D a start count finish.le).soundness
+      ((StatefulOracle.mk _ init impl).prod (.ofStateless
+      (indexedDraw (R := R) (deg := deg) count)))
+      (intervalInputRelation D ⟨start, by omega⟩).language
+      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count))
       ((count : ENNReal) * (((deg : NNReal) / Fintype.card R : NNReal) : ENNReal)) :=
-  intervalVerifier_soundness D a init impl start count finish
+  intervalVerifier_soundness D a ⟨_, init, impl⟩ start count finish
 
 end
 

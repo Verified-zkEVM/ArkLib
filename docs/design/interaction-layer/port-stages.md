@@ -17,7 +17,7 @@ The two approved premises are:
 
 - **P1 (passive verifier):** bundle queries happen only in the final decision, and a program
   indexed by the challenge node supplies each challenge. In a chain, that program is a stage's
-  `draw : (c : ChallengeNode oracleSig s) → OracleComp ambient _`. It cannot read an input or a
+  `draw : (c : ChallengeNode oracleRoles s) → OracleComp ambient _`. It cannot read an input or a
   previously sent oracle. This is the structural restriction that the core enforces.
   Public-coin sampling is a separate condition that a client states when it needs it. For example,
   [WARP §3.2](https://eprint.iacr.org/2025/753) specifies a uniformly random verifier message in
