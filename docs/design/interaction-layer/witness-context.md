@@ -115,9 +115,9 @@ For a theorem about one output relation independent of the chosen statement, qua
 Use the witness itself as the malicious prover's return value. A strategy may carry arbitrary
 private data before returning it. An honest reduction also returns its own claim when it has
 one. The optional claim accommodates honest endpoints with no claim on rejection. At an append
-boundary the prefix must actually hand a statement to the suffix prover. There the product
-`T k × O.Witness k` supplies a total claim, embedded as `(some t, w)` when assessing prefix
-completeness. D3 still allows arbitrary transcript-indexed private outputs in the execution API.
+boundary the prefix hands a statement to the suffix prover. The pair
+`(t : T k) × O.Witness k` supplies a total claim and uses the same witness type at every
+`t`. Prefix completeness reads this pair as `(some t, w)`. D3 still allows arbitrary transcript-indexed private outputs in the execution API.
 A protocol that keeps auxiliary output can put it beside the witness and use a fixed product
 projection. Changing that auxiliary data alone cannot change the witness that the game checks.
 
@@ -167,6 +167,8 @@ Write `v` for the verifier's optional verdict and `p` for the path in the outcom
   `μ {⟨x, obs, extracted⟩ | (∃ t, obs.2.2 = some t ∧ O.rel obs.1.path t obs.2.1) ∧ ∀ w ∈ extracted, ¬ rin x w} ≤ ε`.
   On acceptance pass the submitted `obs.2.1` to `E` with
   the input, transcript, and the two world-query logs in the state left by the run.
+  The bridge to the decoder interface fills its unused claim field with `none`. The
+  validity event uses the verifier's verdict and the submitted witness.
   On rejection record `none`. Extraction may also return `none` on acceptance. Classical
   straight-line cost is zero. Use the discrete spaces and marginal condition of the present
   model. Knowledge soundness quantifies `∃ E` **before** the adversary.
@@ -187,7 +189,8 @@ receives only the explicit input and query access. [Oracle verifier and output](
 **Append works with a shared middle relation and agreement on the middle statement.** Fix
 `c` and write `M p` for the prefix output statement type and `B p` for its witness type.
 The middle context is `⟨c,p⟩`. In particular, the suffix witness family is constant in its
-input statement. Today's `Reduction.append` already specialises to this type.
+input statement. Today's `Reduction.append` takes a dependent pair at the handover, even
+when the witness fibre is constant. Use `(t : M p) × B p` with the same `B p` at every `t`.
 
 ```lean
 -- intended, not existing as a context-indexed API
@@ -197,7 +200,7 @@ variable {U : (p : Path s₁) → Path (s₂ p) → Type}
 variable {Out : (p : Path s₁) → Transcript plainRoles (s₂ p) → Type}
 
 Reduction.append
-  (R₁ : Reduction ambient s₁ X (fun _ => A) M (fun tr => M tr.path × B tr.path))
+  (R₁ : Reduction ambient s₁ X (fun _ => A) M (fun tr => (t : M tr.path) × B tr.path))
   (R₂ : (p : Path s₁) → Reduction ambient (s₂ p) (M p) (fun _ => B p) (U p) (Out p)) :
   Reduction ambient (s₁.append s₂) X (fun _ => A) (splitFamily U) (splitOut Out)
 ```
@@ -494,6 +497,75 @@ and legacy transport, append and chain completeness, context lifting, FS complet
 the round-spec transfers. Keep general `Relation`, transcript-indexed strategies, and generic
 RBR certificates available for private proof constructions. The boundary rule governs their
 use in the public reduction games.
+
+## Prototype findings
+
+The prototype lives under `ArkLib/Interactive/Prototype/WitnessContext/`. Each item
+names its Lean declarations and any change to the design.
+
+1. `honest_some`, `valid_some`, `honest_none`, and `valid_none` in [Basic.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Basic.lean)
+   characterize acceptance and rejection for both roles. [Examples/Events.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/Events.lean)
+   instantiates the events for plain and materialized oracle statements. Its `not_sound`,
+   `not_knowledgeSound`, and `wrong_claim_not_complete` give the mass-one and wrong-claim
+   counterexamples with the proposed event definitions.
+2. [Examples/Readouts.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/Readouts.lean)
+   rejects all four readers at elaboration. Its `badMass_submit` gives bad mass one for a
+   true submission and zero for a false submission, and `validOn_false_iff_true` fixes the
+   same output fields at either input. `first_bound` and `composite_error` in
+   [Examples/FreshBit.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/FreshBit.lean)
+   retain the half-error bound and the error-one composition counterexample.
+3. `trace_carrier` and `polynomial_carrier` in
+   [Examples/PublicSizes.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/PublicSizes.lean)
+   follow the public size through the path split. The prefix prover sends the exponent in its
+   tagged input witness, and `checkSize_eq_some` shows that the prefix verifier checks it
+   against the input statement. The polynomial fixture uses Mathlib's noncomputable
+   `MvPolynomial.C` to construct the suffix witness.
+4. `firstPath_same_view` and `challenge_paths` in
+   [Examples/ExcludedIndices.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/ExcludedIndices.lean)
+   show which data the path excludes. `middle_export_iff`, `suffixRoot_extract_validMid`,
+   `composed_rbrKnowledgeSoundness_view`, and `challenge_composed` retain the bounds in the
+   predicates and compose the certificates with natural-number boundary witnesses. A negative
+   test rejects the oracle-payload-dependent carrier.
+5. `same_path`, `same_carrier`, and `coefficients_iff` in
+   [Examples/Modulus.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/Modulus.lean)
+   give the fixed-width representation and its reduction modulo the accepted prime.
+   `echo_carrier`, `echo_of_verdict`, and `verdict_none_of_ne` show that adding a checked
+   public echo permits a carrier `ZMod echo`.
+6. `append_complete` in [Composition.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Composition.lean)
+   checks the direct suffix event and adds the component errors. `twoBranch_complete`,
+   `accepted_oracle_eq_routed`, `halfReduction_lifted_complete`, and `halfReduction_lifted_rbr`
+   in [Examples/Composition.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/Composition.lean)
+   exercise append and context lifting, and `challenge_composed` exercises the plain RBR
+   append theorem. The handover uses a dependent pair with a constant witness fibre to match
+   the existing append API.
+7. `srKnowledgeSoundnessWith_of_rbr` in
+   [RoundByRound.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/RoundByRound.lean)
+   uses the same certificate extractor at each budget and retains the node and path
+   error bound. `acceptTrue_zero` in [Examples/Coin.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/Coin.lean)
+   recovers zero error with a unit terminal witness. A negative test rejects a submitted
+   carrier that takes the completed view.
+8. `fixedEmbedding_experiment` in [Adaptive.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Adaptive.lean)
+   recovers the fixed-tree joint experiment by using its existing cache in the same
+   chooser, verifier, and extractor sequencing as the dependent game.
+   `choose_bound_iff`, `different_sizes`, `different_inputs`, `chosenPath`, and
+   `extract_matches_verdict` in [Examples/AdaptiveSize.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/AdaptiveSize.lean)
+   exercise the dependent cache and the two-size submission. Given the two bits in the cache,
+   verification and extraction complete without another draw and return the same bit.
+   The wrapper keeps the input tag in the keys and in the joint outcome.
+9. `knowledgeSoundnessWith_iff_sr`, `knowledgeSoundness_iff_sr`,
+   `knowledgeSoundness_of_rbr`, `experiment_extraction`, the two budget equivalences, and
+   `completeness` in [FiatShamir.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/FiatShamir.lean)
+   transfer the direct witness through the existing compiler. The honest prover projects
+   its claim and witness to the path carried by the compiled proof.
+10. `proofSoundness_of_knowledgeSoundness` in
+    [NonInteractive.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/NonInteractive.lean)
+    preserves the prover's query budget when replacing its output with unit.
+    `not_languageSound` in [Examples/FreshBit.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Examples/FreshBit.lean)
+    gives the language soundness counterexample. The plain and oracle legacy equivalences
+    and `Sumcheck.verifier_knowledgeSoundness` in
+    [Compat.lean](../../../ArkLib/Interactive/Prototype/WitnessContext/Compat.lean) retain
+    the legacy output pair and use its witness component directly. The auxiliary claim
+    has no role in the validity predicate.
 
 ## Prototype acceptance
 
