@@ -20,7 +20,7 @@ linter.style.header = false
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "e67ca152d12e319fbb1d733c5b4d5431f06ea2e8"
+rev = "23fdea477b23f85633d843fb9e152a7b5d3eb9dd"
 
 [[require]]
 name = "CompPoly"

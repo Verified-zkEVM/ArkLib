@@ -35,6 +35,14 @@ instance : ∀ u, Fintype (alph u)
   | 0 => inferInstanceAs (Fintype (ZMod 5))
   | 1 => inferInstanceAs (Fintype (ZMod 3))
 
+instance : ∀ u, FinEnum (alph u)
+  | 0 => inferInstanceAs (FinEnum (Fin 5))
+  | 1 => inferInstanceAs (FinEnum (Fin 3))
+
+instance : ∀ u, Nonempty (alph u)
+  | 0 => inferInstanceAs (Nonempty (Fin 5))
+  | 1 => inferInstanceAs (Nonempty (Fin 3))
+
 /-- The coordinate vector with the given entries. -/
 def vec (a : ZMod 5) (b : ZMod 3) : (u : Fin 2) → alph u
   | 0 => a
