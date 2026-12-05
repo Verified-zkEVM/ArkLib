@@ -25,7 +25,7 @@ def tree : Bool → Protocol
 abbrev Statement (_ : Bool) := Bool
 
 /-- The two witness carriers differ by a unit component. -/
-def output : CtxRelation (EndCtx tree) (fun _ => Bool) where
+def output : IndexedRelation (OutputIndex tree) (fun _ => Bool) where
   Witness
     | ⟨false, _⟩ => Bool
     | ⟨true, _⟩ => Bool × Unit
@@ -72,7 +72,7 @@ instance (k : Key Statement tree) : SampleableType (KeyAnswer Statement tree k) 
 abbrev World := unifSpec + (emptySpec + KeyAnswer Statement tree)
 
 /-- Read the bit at the root of the selected tree. -/
-def readRoot : (x : Instance Statement) → OracleComp World Bool
+def readRoot : (x : IndexedStmt Statement) → OracleComp World Bool
   | ⟨false, b⟩ => Adaptive.draw (ambient := emptySpec) Statement tree ⟨false, b⟩ (root false)
   | ⟨true, b⟩ => Adaptive.draw (ambient := emptySpec) Statement tree ⟨true, b⟩ (root true)
 
@@ -112,7 +112,7 @@ def verifier (size : Bool) : Verifier emptySpec (tree size) Bool (fun _ => Bool)
   cases size <;> exact ⟨fun _ _ v => pure (show Bool from v.val.1)⟩
 
 /-- Extraction reads the root again at the selected key. -/
-def extract (x : Instance Statement) (_ : OutcomeAt Statement tree output
+def extract (x : IndexedStmt Statement) (_ : OutcomeAt Statement tree output
     (ambient := emptySpec) x) : OracleComp World (Option Bool) :=
   some <$> readRoot x
 
@@ -123,7 +123,7 @@ abbrev cachedWorld : StatefulOracle unifSpec (emptySpec.{0, 0} + KeyAnswer State
 /-- The two-size experiment uses one cache for the prover, verifier and extractor. -/
 def experiment :=
   cachedWorld.experiment
-    (Adaptive.extractionGame Statement tree output verifier (A := fun _ => Bool) extract choose)
+    (Adaptive.extractionGame Statement tree output verifier (WitIn := fun _ => Bool) extract choose)
 
 /-- Store the two bits read before submitting the selected context. -/
 def cache (a b : Bool) : (KeyAnswer Statement tree).QueryCache :=
@@ -135,7 +135,7 @@ def cache (a b : Bool) : (KeyAnswer Statement tree).QueryCache :=
 theorem extract_matches_verdict (a b : Bool) :
     (fun z => decide (z.2.2 = z.2.1.verdict)) <$>
       (simulateQ cachedWorld.withImports.impl
-        (Adaptive.extractionGame Statement tree output verifier (A := fun _ => Bool)
+        (Adaptive.extractionGame Statement tree output verifier (WitIn := fun _ => Bool)
           extract (pure (select a b)))).run' (PUnit.unit, cache a b) =
       pure true := by
   cases a <;> cases b <;> rfl

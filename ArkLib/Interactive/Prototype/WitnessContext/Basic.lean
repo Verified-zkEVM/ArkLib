@@ -7,7 +7,22 @@ module
 
 public import ArkLib.Interactive.Security.Extractor
 
-/-! # Witnesses indexed by public context -/
+/-!
+# Indexed relations and direct output witnesses
+
+An indexed relation, as in Marlin and Fractal, is a set of triples `(index, stmt, wit)`. The
+index fixes the shape: the types of the statement and of the witness. `IndexedRelation Index Stmt`
+writes this with dependent types, giving the witness type at each index.
+
+The output relation of a reduction is indexed by `OutputIndex`: the input index together with the
+shape path of the public prover messages. The index of an output relation is therefore not a
+preprocessing index. The prover chooses part of it during the run, and the verifier sees all of
+it. Challenges and oracle payloads are not part of the index, so a prover's output witness has a
+type that does not depend on them.
+
+At the end of a run, the prover outputs its witness directly. Every security game checks that
+witness against the verifier's accepted output statement.
+-/
 
 @[expose] public section
 
@@ -15,86 +30,123 @@ namespace Interactive.WitnessContext
 
 open Interaction Oracle PFunctor FreeM Interaction.TwoParty.Lens
 
-/-- A relation whose witness carrier depends only on the context. -/
-structure CtxRelation (C : Type) (S : C → Type) where
-  /-- The witness carrier at a context. -/
-  Witness : C → Type
-  /-- The predicate on a statement and a witness in the same context. -/
-  rel : (c : C) → S c → Witness c → Prop
+/-- An indexed relation: at each index, a relation between statements and witnesses whose types
+the index fixes. -/
+structure IndexedRelation (Index : Type) (Stmt : Index → Type) where
+  /-- The witness type at an index. -/
+  Witness : Index → Type
+  /-- The statements and witnesses at an index that are related. -/
+  rel : (index : Index) → Stmt index → Witness index → Prop
 
-/-- The statements with a related witness at the given context. -/
-def CtxRelation.language {C : Type} {S : C → Type} (R : CtxRelation C S) (c : C) :
-    Set (S c) := {x | ∃ w, R.rel c x w}
+namespace IndexedRelation
 
-/-- Use a constant witness family in the existing relation interface. -/
-abbrev CtxRelation.toFamily {C : Type} {S : C → Type} (R : CtxRelation C S) :
-    Relation.Family C S := fun c => Relation.ofRel (R.rel c)
+variable {Index : Type} {Stmt : Index → Type}
 
-/-- The input context and the public prover path at the end of the run. -/
-abbrev EndCtx {C : Type} (tree : C → Protocol) := (c : C) × Path (tree c)
+/-- The statements at an index that have a related witness. -/
+def language (relation : IndexedRelation Index Stmt) (index : Index) : Set (Stmt index) :=
+  {stmt | ∃ wit, relation.rel index stmt wit}
 
-/-- Restrict an output relation to the paths of one tree in the family. -/
-def CtxRelation.atContext {C : Type} {tree : C → Protocol} {T : EndCtx tree → Type}
-    (O : CtxRelation (EndCtx tree) T) (c : C) : CtxRelation (Path (tree c)) (fun p => T ⟨c, p⟩) :=
-  ⟨fun p => O.Witness ⟨c, p⟩, fun p => O.rel ⟨c, p⟩⟩
+/-- View an indexed relation as a family of relations whose witness type does not depend on the
+statement. -/
+abbrev toFamily (relation : IndexedRelation Index Stmt) : Relation.Family Index Stmt :=
+  fun index => Relation.ofRel (relation.rel index)
+
+end IndexedRelation
+
+/-- The index of an output relation: the input index and the shape path of the public prover
+messages in the protocol at that index. -/
+abbrev OutputIndex {Index : Type} (protocol : Index → Protocol) :=
+  (index : Index) × Path (protocol index)
+
+/-- Fix the input index of an output relation, leaving a relation indexed by paths alone. -/
+def IndexedRelation.atIndex {Index : Type} {protocol : Index → Protocol}
+    {StmtOut : OutputIndex protocol → Type}
+    (outputRelation : IndexedRelation (OutputIndex protocol) StmtOut) (index : Index) :
+    IndexedRelation (Path (protocol index)) (fun path => StmtOut ⟨index, path⟩) :=
+  ⟨fun path => outputRelation.Witness ⟨index, path⟩, fun path => outputRelation.rel ⟨index, path⟩⟩
 
 section Outcome
 
 universe u
-variable {P : PFunctor.{u, 0}} {roles : PFunctor.Lens P rolePoly} {s : FreeM P PUnit}
-  {T : Path s → Type} (O : CtxRelation (Path s) T)
+variable {P : PFunctor.{u, 0}} {roles : PFunctor.Lens P rolePoly} {protocol : FreeM P PUnit}
+  {StmtOut : Path protocol → Type} (outputRelation : IndexedRelation (Path protocol) StmtOut)
 
-/-- The prover submits a witness at the public path of its transcript. -/
-abbrev Submitted (tr : Transcript roles s) := O.Witness tr.path
+/-- The witness the prover outputs: its type is the output relation's witness type at the shape
+path of the transcript. -/
+abbrev Submitted (transcript : Transcript roles protocol) :=
+  outputRelation.Witness transcript.path
 
-/-- The honest prover returns its optional claim and its witness. -/
-abbrev HonestOut (tr : Transcript roles s) := Option (T tr.path) × Submitted O tr
+/-- The honest prover outputs the output statement it expects the verifier to accept, if any, and
+its witness. -/
+abbrev HonestOut (transcript : Transcript roles protocol) :=
+  Option (StmtOut transcript.path) × Submitted outputRelation transcript
 
-/-- The verdict and the submitted witness satisfy the output relation. -/
-def valid (obs : Outcome roles s (Submitted O) T) : Prop :=
-  ∃ t, obs.2.2 = some t ∧ O.rel obs.1.path t obs.2.1
+/-- The verifier accepts an output statement, and the prover's witness satisfies the output
+relation with it. -/
+def valid : Outcome roles protocol (Submitted outputRelation) StmtOut → Prop
+  | ⟨transcript, wit, verdict⟩ =>
+    ∃ stmtOut, verdict = some stmtOut ∧ outputRelation.rel transcript.path stmtOut wit
 
-/-- The honest prover and verifier agree on an output statement related to the submitted witness. -/
-def honest (obs : Outcome roles s (HonestOut O) T) : Prop :=
-  ∃ t, obs.2.2 = some t ∧ obs.2.1.1 = some t ∧ O.rel obs.1.path t obs.2.1.2
+/-- The verifier accepts the output statement that the honest prover expects, and the honest
+prover's witness satisfies the output relation with it. -/
+def honest : Outcome roles protocol (HonestOut outputRelation) StmtOut → Prop
+  | ⟨transcript, ⟨expected, wit⟩, verdict⟩ =>
+    ∃ stmtOut, verdict = some stmtOut ∧ expected = some stmtOut ∧
+      outputRelation.rel transcript.path stmtOut wit
 
-@[simp] theorem valid_some (tr : Transcript roles s) (w : Submitted O tr) (t : T tr.path) :
-    valid O ⟨tr, w, some t⟩ ↔ O.rel tr.path t w := by
+@[simp] theorem valid_some (transcript : Transcript roles protocol)
+    (wit : Submitted outputRelation transcript) (stmtOut : StmtOut transcript.path) :
+    valid outputRelation ⟨transcript, wit, some stmtOut⟩ ↔
+      outputRelation.rel transcript.path stmtOut wit := by
   simp [valid]
 
-@[simp] theorem valid_none (tr : Transcript roles s) (w : Submitted O tr) :
-    ¬ valid O ⟨tr, w, none⟩ := by
+@[simp] theorem valid_none (transcript : Transcript roles protocol)
+    (wit : Submitted outputRelation transcript) :
+    ¬ valid outputRelation ⟨transcript, wit, none⟩ := by
   simp [valid]
 
-@[simp] theorem honest_some (tr : Transcript roles s) (out : HonestOut O tr) (t : T tr.path) :
-    honest O ⟨tr, out, some t⟩ ↔ out.1 = some t ∧ O.rel tr.path t out.2 := by
+@[simp] theorem honest_some (transcript : Transcript roles protocol)
+    (out : HonestOut outputRelation transcript) (stmtOut : StmtOut transcript.path) :
+    honest outputRelation ⟨transcript, out, some stmtOut⟩ ↔
+      out.1 = some stmtOut ∧ outputRelation.rel transcript.path stmtOut out.2 := by
   simp [honest]
 
-@[simp] theorem honest_none (tr : Transcript roles s) (out : HonestOut O tr) :
-    ¬ honest O ⟨tr, out, none⟩ := by
+@[simp] theorem honest_none (transcript : Transcript roles protocol)
+    (out : HonestOut outputRelation transcript) :
+    ¬ honest outputRelation ⟨transcript, out, none⟩ := by
   simp [honest]
 
-/-- The bridge to the decoder interface uses the submitted witness and identity conversion. -/
+/-- The decoder that reads the prover's output as its witness, with no claimed statement and the
+identity conversion. It connects the direct games to the existing decoder interface and appears
+only in bridge lemmas. -/
 def directDecoder :
-    Extractor.OutputDecoder (roles := roles) (ProverOut := Submitted O) (WitOut := Submitted O)
-      O.toFamily where
+    Extractor.OutputDecoder (roles := roles) (ProverOut := Submitted outputRelation)
+      (WitOut := Submitted outputRelation) outputRelation.toFamily where
   claim _ _ := none
-  witness obs _ _ := some obs.2.1
-  convert _ _ w := w
+  witness := fun ⟨_, wit, _⟩ _ _ => some wit
+  convert _ _ wit := wit
 
-@[simp] theorem directDecoder_valid (obs : Outcome roles s (Submitted O) T) :
-    (directDecoder O).judgement.valid obs ↔ valid O obs := by
+@[simp] theorem directDecoder_valid
+    (outcome : Outcome roles protocol (Submitted outputRelation) StmtOut) :
+    (directDecoder outputRelation).judgement.valid outcome ↔ valid outputRelation outcome := by
+  obtain ⟨transcript, wit, verdict⟩ := outcome
   simp [directDecoder, Extractor.OutputDecoder.judgement, OutputJudgement.ofOutcome,
     OutputJudgement.valid, valid]
 
-/-- The bridge to the completeness interface reads both parts of the honest prover's output. -/
+/-- The judgement that reads both parts of the honest prover's output. It connects the direct
+completeness game to the existing completeness interface. -/
 def honestJudgement :
-    OutputJudgement (Outcome roles s (HonestOut O) T) O.toFamily :=
-  .ofOutcome O.toFamily (fun _ out => out.1) (fun obs _ _ => some obs.2.1.2)
+    OutputJudgement (Outcome roles protocol (HonestOut outputRelation) StmtOut)
+      outputRelation.toFamily :=
+  .ofOutcome outputRelation.toFamily (fun _ out => out.1)
+    (fun ⟨_, ⟨_, wit⟩, _⟩ _ _ => some wit)
 
-@[simp] theorem honestJudgement_honest (obs : Outcome roles s (HonestOut O) T) :
-    (honestJudgement O).honest obs ↔ honest O obs := by
-  simp [honestJudgement, OutputJudgement.ofOutcome, OutputJudgement.honest, honest, and_left_comm]
+@[simp] theorem honestJudgement_honest
+    (outcome : Outcome roles protocol (HonestOut outputRelation) StmtOut) :
+    (honestJudgement outputRelation).honest outcome ↔ honest outputRelation outcome := by
+  obtain ⟨transcript, ⟨expected, wit⟩, verdict⟩ := outcome
+  simp [honestJudgement, OutputJudgement.ofOutcome, OutputJudgement.honest, honest,
+    and_left_comm]
 
 end Outcome
 end Interactive.WitnessContext

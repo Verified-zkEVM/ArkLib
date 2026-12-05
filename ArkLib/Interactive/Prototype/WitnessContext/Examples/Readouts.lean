@@ -28,7 +28,7 @@ def accepts : Verifier emptySpec coin Unit (fun _ => Unit) where
   decide _ _ _ := pure ()
 
 /-- Only the true witness satisfies the output relation. -/
-def output : CtxRelation (Path coin) (fun _ => Unit) :=
+def output : IndexedRelation (Path coin) (fun _ => Unit) :=
   ⟨fun _ => Bool, fun _ _ bit => bit = true⟩
 
 /-- No input witness satisfies the input relation. -/
@@ -100,7 +100,7 @@ theorem badMass_submit (b : Bool) :
       simp [srValid, observed, output, input])
 
 /-- The output relation accepts the unique unit pair. -/
-def nargOutput : CtxRelation Unit (fun _ => Unit) :=
+def nargOutput : IndexedRelation Unit (fun _ => Unit) :=
   ⟨fun _ => Unit, fun _ _ _ => True⟩
 
 private def narg : Interactive.NARG.Verifier emptySpec Bool Unit (fun _ => Unit) where
@@ -116,7 +116,7 @@ private def byVerdict (_ : Bool)
     (obs : Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) (fun _ => Unit))
     (_ : Unit) : Option Bool := if obs.2.1 then some obs.2.1 else none
 
-private def boolOutput : CtxRelation Unit (fun _ => Unit) :=
+private def boolOutput : IndexedRelation Unit (fun _ => Unit) :=
   ⟨fun _ => Bool, fun _ _ _ => True⟩
 
 #check_failure NARG.knowledgeSoundnessWith (fun (_ : Bool) => input ()) world narg

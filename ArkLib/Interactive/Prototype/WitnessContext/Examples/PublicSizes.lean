@@ -32,12 +32,12 @@ abbrev Trace (p : Path sizeProtocol) := Fin (Nat.pow 2 p.1) → F
 abbrev Polynomial (p : Path sizeProtocol) := MvPolynomial (Fin p.1) F
 
 /-- The trace witness is independent of the value of the middle statement. -/
-def middle : CtxRelation (Path sizeProtocol) (fun _ => Unit) :=
+def middle : IndexedRelation (Path sizeProtocol) (fun _ => Unit) :=
   ⟨Trace F, fun _ _ _ => True⟩
 
 /-- The output witness type follows the prefix path after the split. -/
-def output : CtxRelation (Path (sizeProtocol.append suffix)) (fun _ => Unit) :=
-  splitRelation (s₂ := suffix) (U := fun _ _ => Unit)
+def output : IndexedRelation (Path (sizeProtocol.append suffix)) (fun _ => Unit) :=
+  splitRelation (protocol₂ := suffix) (StmtOut := fun _ _ => Unit)
     (fun p => ⟨fun _ => Polynomial F p, fun _ _ _ => True⟩)
 
 /-- The input size check compares the public announcement with the input context. -/

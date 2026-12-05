@@ -30,7 +30,7 @@ def acceptTrue : Verifier emptySpec coin Unit (fun _ => Unit) where
 def input (_ _ : Unit) : Prop := True
 
 /-- Acceptance relates the verdict to the unit witness. -/
-def output : CtxRelation (Path coin) (fun _ => Unit) := ⟨fun _ => Unit, fun _ _ _ => True⟩
+def output : IndexedRelation (Path coin) (fun _ => Unit) := ⟨fun _ => Unit, fun _ _ _ => True⟩
 
 /-- The certificate type for the fixed terminal witness. -/
 abbrev Certificate := KnowledgeStateFunction plainRoles coin Unit

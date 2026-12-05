@@ -24,11 +24,11 @@ abbrev first : Protocol := .message Bool fun _ => .done
 abbrev second (_ : Path first) : Protocol := .done
 
 /-- The handover relates each Boolean claim to itself. -/
-abbrev middle : CtxRelation (Path first) (fun _ => Bool) :=
+abbrev middle : IndexedRelation (Path first) (fun _ => Bool) :=
   ⟨fun _ => Bool, fun _ t w => t = w⟩
 
 /-- Each branch uses the same relation on the suffix output. -/
-abbrev final (_ : Path first) : CtxRelation (Path Protocol.done) (fun _ => Bool) :=
+abbrev final (_ : Path first) : IndexedRelation (Path Protocol.done) (fun _ => Bool) :=
   ⟨fun _ => Bool, fun _ t w => t = w⟩
 
 /-- The prefix verifier accepts the public branch as its output statement. -/
@@ -87,11 +87,11 @@ theorem accepted_oracle_eq_routed (p : Path (firstProtocol.append suffix))
 def halfInput (n w : Nat) : Prop := 2 * w = n
 
 /-- The reduction returns the initial number with the unit witness. -/
-abbrev halfOutput : CtxRelation (Path Protocol.done) (fun _ => Nat) :=
+abbrev halfOutput : IndexedRelation (Path Protocol.done) (fun _ => Nat) :=
   ⟨fun _ => Unit, fun _ _ _ => True⟩
 
 /-- The outer reduction retains the Boolean tag. -/
-abbrev taggedOutput : CtxRelation (Path Protocol.done) (fun _ => Nat × Bool) :=
+abbrev taggedOutput : IndexedRelation (Path Protocol.done) (fun _ => Nat × Bool) :=
   ⟨fun _ => Unit, fun _ _ _ => True⟩
 
 /-- The halving prover doubles its witness and the verifier checks parity. -/

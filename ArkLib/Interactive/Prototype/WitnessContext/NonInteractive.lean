@@ -19,68 +19,83 @@ open PFunctor FreeM Oracle OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
 universe u
-variable {ι X A : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type}
-  (rin : X → A → Prop) (O : CtxRelation (Path s) T)
-  [∀ q, SampleableType (challengeSpec plainRoles s q)]
-  (V : Verifier ambient s X T) (world : StatefulOracle unifSpec ambient)
-  {Adv : Type u} (play : Adv → AdaptiveProver ambient X s (Submitted O))
-  (E : Extractor.StraightLine ambient s (fun _ : X => A) (Submitted O)) (ε : ℝ≥0∞)
+variable {ι StmtIn WitIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+  {StmtOut : Path protocol → Type}
+  (inputRelation : StmtIn → WitIn → Prop) (outputRelation : IndexedRelation (Path protocol) StmtOut)
+  [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
+  (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+  {Adversary : Type u}
+  (toProver : Adversary → AdaptiveProver ambient StmtIn protocol (Submitted outputRelation))
+  (E : Extractor.StraightLine ambient protocol (fun _ : StmtIn => WitIn)
+    (Submitted outputRelation))
+  (ε : ℝ≥0∞)
 
-/-- Knowledge soundness for a class of adaptive provers against a fixed extractor. -/
+/-- Knowledge soundness for a given extractor against a class of adaptive provers, each of which
+chooses its input statement before the run. -/
 abbrev adaptiveKnowledgeSoundnessWith : Prop :=
-  let : MeasurableSpace X := ⊤
-  let : MeasurableSpace A := ⊤
-  let : MeasurableSpace (Outcome plainRoles s (Submitted O) T) := ⊤
+  let : MeasurableSpace StmtIn := ⊤
+  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (Outcome plainRoles protocol (Submitted outputRelation) StmtOut) := ⊤
   let embedding := SubSpec.identity ambient
-  knowledgeSoundnessWith rin (V.adaptiveModelOn world play embedding)
-    (V.adaptiveStraightLineOn (WitIn := fun _ : X => A) world play
-      (fun _ => directDecoder O) embedding) (valid O) ⟨E⟩ ε
+  knowledgeSoundnessWith inputRelation (V.adaptiveModelOn world toProver embedding)
+    (V.adaptiveStraightLineOn (WitIn := fun _ : StmtIn => WitIn) world toProver
+      (fun _ => directDecoder outputRelation) embedding) (valid outputRelation) ⟨E⟩ ε
 
-/-- The adaptive game uses the same direct decoder at every input. -/
+/-- Adaptive knowledge soundness agrees with the existing definition at `directDecoder` for every
+input statement. -/
 theorem adaptiveKnowledgeSoundnessWith_iff :
-    adaptiveKnowledgeSoundnessWith rin O V world play E ε ↔
-      let : MeasurableSpace X := ⊤
-      let : MeasurableSpace A := ⊤
-      let : MeasurableSpace (Outcome plainRoles s (Submitted O) T) := ⊤
-      V.adaptiveKnowledgeSoundnessWith world play (Relation.ofRel rin) O.toFamily
-        (fun _ => directDecoder O) E ε := by
-  let : MeasurableSpace X := ⊤
-  let : MeasurableSpace A := ⊤
-  let : MeasurableSpace (Outcome plainRoles s (Submitted O) T) := ⊤
-  apply knowledgeSoundnessWith_iff rin _ _ O _ _ (directDecoder_valid O)
+    adaptiveKnowledgeSoundnessWith inputRelation outputRelation V world toProver E ε ↔
+      let : MeasurableSpace StmtIn := ⊤
+      let : MeasurableSpace WitIn := ⊤
+      let : MeasurableSpace (Outcome plainRoles protocol (Submitted outputRelation) StmtOut) := ⊤
+      V.adaptiveKnowledgeSoundnessWith world toProver (Relation.ofRel inputRelation)
+        outputRelation.toFamily (fun _ => directDecoder outputRelation) E ε := by
+  let : MeasurableSpace StmtIn := ⊤
+  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (Outcome plainRoles protocol (Submitted outputRelation) StmtOut) := ⊤
+  apply knowledgeSoundnessWith_iff inputRelation _ _ outputRelation _ _
+    (directDecoder_valid outputRelation)
 
 namespace NARG
 
-variable {Proof : Type} {U : Proof → Type}
+variable {Proof : Type} {StmtOut : Proof → Type}
 
-/-- The output relation at the one-message path of the proof. -/
-abbrev atPath (O : CtxRelation Proof U) :
-    CtxRelation (Path (Protocol.narg Proof)) (fun p => U (Protocol.narg.pathEquiv p)) :=
-  ⟨fun p => O.Witness (Protocol.narg.pathEquiv p), fun p => O.rel (Protocol.narg.pathEquiv p)⟩
+/-- An output relation indexed by proofs, read at the path of the one-message protocol that sends
+the proof. -/
+abbrev atPath (outputRelation : IndexedRelation Proof StmtOut) :
+    IndexedRelation (Path (Protocol.narg Proof))
+      (fun path => StmtOut (Protocol.narg.pathEquiv path)) :=
+  ⟨fun path => outputRelation.Witness (Protocol.narg.pathEquiv path),
+    fun path => outputRelation.rel (Protocol.narg.pathEquiv path)⟩
 
-variable (V : Interactive.NARG.Verifier ambient X Proof U)
-  (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (O : CtxRelation Proof U)
+variable (V : Interactive.NARG.Verifier ambient StmtIn Proof StmtOut)
+  (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (outputRelation : IndexedRelation Proof StmtOut)
 
-/-- Knowledge soundness against query-bounded NARG provers with a fixed extractor. -/
-abbrev knowledgeSoundnessWith (Q : ℕ)
-    (E : Extractor.StraightLine ambient (Protocol.narg Proof) (fun _ : X => A)
-      (Submitted (atPath O))) (ε : ℝ≥0∞) : Prop :=
-  adaptiveKnowledgeSoundnessWith rin (atPath O) V world
-    (fun adv : Interactive.NARG.BoundedProver ambient X Proof (Submitted (atPath O)) counts Q =>
-      adv.val) E ε
+/-- NARG knowledge soundness for a given extractor, against provers that make at most
+`queryBound` counted queries. -/
+abbrev knowledgeSoundnessWith (queryBound : ℕ)
+    (E : Extractor.StraightLine ambient (Protocol.narg Proof) (fun _ : StmtIn => WitIn)
+      (Submitted (atPath outputRelation))) (ε : ℝ≥0∞) : Prop :=
+  adaptiveKnowledgeSoundnessWith inputRelation (atPath outputRelation) V world
+    (fun adv : Interactive.NARG.BoundedProver ambient StmtIn Proof
+        (Submitted (atPath outputRelation)) counts queryBound => adv.val) E ε
 
-/-- The same NARG extractor works at every query budget. -/
+/-- NARG knowledge soundness: one extractor achieves `error queryBound` at every query bound. -/
 abbrev knowledgeSoundness (error : ℕ → ℝ≥0∞) : Prop :=
-  ∃ E, ∀ Q, NARG.knowledgeSoundnessWith rin world V counts O Q E (error Q)
+  ∃ E, ∀ queryBound,
+    NARG.knowledgeSoundnessWith inputRelation world V counts outputRelation queryBound E
+      (error queryBound)
 
-/-- The existing NARG game agrees with the direct game at every input and budget. -/
-theorem knowledgeSoundnessWith_iff (Q : ℕ)
-    (E : Extractor.StraightLine ambient (Protocol.narg Proof) (fun _ : X => A)
-      (Submitted (atPath O))) (ε : ℝ≥0∞) :
-    NARG.knowledgeSoundnessWith rin world V counts O Q E ε ↔
-      Interactive.NARG.Verifier.knowledgeSoundnessWith V world counts (Relation.ofRel rin)
-        O.toFamily Q (fun _ => directDecoder (atPath O)) E ε :=
-  adaptiveKnowledgeSoundnessWith_iff rin (atPath O) V world _ E ε
+/-- NARG knowledge soundness agrees with the existing definition at `directDecoder`, at every
+input statement and query bound. -/
+theorem knowledgeSoundnessWith_iff (queryBound : ℕ)
+    (E : Extractor.StraightLine ambient (Protocol.narg Proof) (fun _ : StmtIn => WitIn)
+      (Submitted (atPath outputRelation))) (ε : ℝ≥0∞) :
+    NARG.knowledgeSoundnessWith inputRelation world V counts outputRelation queryBound E ε ↔
+      Interactive.NARG.Verifier.knowledgeSoundnessWith V world counts
+        (Relation.ofRel inputRelation) outputRelation.toFamily queryBound
+        (fun _ => directDecoder (atPath outputRelation)) E ε :=
+  adaptiveKnowledgeSoundnessWith_iff inputRelation (atPath outputRelation) V world _ E ε
 
 end NARG
 end Interactive.WitnessContext
@@ -90,136 +105,151 @@ namespace Interactive.WitnessContext.NARG
 open PFunctor FreeM Oracle OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
-variable {ι X A Proof : Type} {ambient : OracleSpec ι}
-  {Out : Transcript plainRoles (Protocol.narg Proof) → Type}
+variable {ι StmtIn WitIn Proof : Type} {ambient : OracleSpec ι}
+  {ProverOut : Transcript plainRoles (Protocol.narg Proof) → Type}
 
-/-- The unit verdict has a valid unit witness. -/
-abbrev proofOutput : CtxRelation Proof (fun _ => Unit) :=
+/-- The output relation of a proof, whose output statement is the unit acceptance: every
+accepted proof has the unit witness. -/
+abbrev proofOutputRelation : IndexedRelation Proof (fun _ => Unit) :=
   ⟨fun _ => Unit, fun _ _ _ => True⟩
 
-/-- Run the original chooser and prover, discarding only its final local output. -/
-def withUnit (p : AdaptiveProver ambient X (Protocol.narg Proof) Out) :
-    AdaptiveProver ambient X (Protocol.narg Proof) (fun _ => Unit) where
-  State := p.State
-  choose := p.choose
-  prover x st := do
-    let ⟨proof, finish⟩ ← p.prover x st
-    let run : OracleComp (unifSpec + ambient) (Out ⟨proof, ()⟩) := finish
+/-- Run the prover's choice of input and its proof, and discard its private output. -/
+def withUnit (prover : AdaptiveProver ambient StmtIn (Protocol.narg Proof) ProverOut) :
+    AdaptiveProver ambient StmtIn (Protocol.narg Proof) (fun _ => Unit) where
+  State := prover.State
+  choose := prover.choose
+  prover stmt state := do
+    let ⟨proof, finish⟩ ← prover.prover stmt state
+    let run : OracleComp (unifSpec + ambient) (ProverOut ⟨proof, ()⟩) := finish
     pure ⟨proof, (fun _ => ()) <$> run⟩
 
-/-- Erasing the private output from the flattened prover preserves its program up to projection. -/
-theorem withUnit_nargProgram (p : AdaptiveProver ambient X (Protocol.narg Proof) Out) :
-    (withUnit p).nargProgram =
-      (fun z => ((z.1, ⟨z.2.1, ()⟩) : X × (_ : Proof) × Unit)) <$> p.nargProgram := by
+/-- Discarding the private output changes the prover's program only by a projection. -/
+theorem withUnit_nargProgram
+    (prover : AdaptiveProver ambient StmtIn (Protocol.narg Proof) ProverOut) :
+    (withUnit prover).nargProgram =
+      (fun z => ((z.1, ⟨z.2.1, ()⟩) : StmtIn × (_ : Proof) × Unit)) <$> prover.nargProgram := by
   simp only [AdaptiveProver.nargProgram, withUnit, _root_.map_bind]
   apply bind_congr
-  rintro ⟨x, st⟩
+  rintro ⟨stmt, state⟩
   simp only [bind_assoc]
   apply bind_congr
-  rintro ⟨p, finish⟩
+  rintro ⟨proof, finish⟩
   simp
 
-/-- Erasing the private output leaves the input, proof and verdict unchanged. -/
-theorem withUnit_adaptiveRun (V : Interactive.NARG.Verifier ambient X Proof (fun _ => Unit))
-    (p : AdaptiveProver ambient X (Protocol.narg Proof) Out) :
-    V.adaptiveRun (withUnit p) =
+/-- Discarding the private output leaves the input statement, the proof and the verdict
+unchanged. -/
+theorem withUnit_adaptiveRun (V : Interactive.NARG.Verifier ambient StmtIn Proof (fun _ => Unit))
+    (prover : AdaptiveProver ambient StmtIn (Protocol.narg Proof) ProverOut) :
+    V.adaptiveRun (withUnit prover) =
       (fun z => (z.1, (⟨z.2.1, (), z.2.2.2⟩ :
         Outcome plainRoles (Protocol.narg Proof) (fun _ => Unit) (fun _ => Unit)))) <$>
-        V.adaptiveRun p := by
+        V.adaptiveRun prover := by
   rw [Interactive.NARG.adaptiveRun_eq, Interactive.NARG.adaptiveRun_eq, withUnit_nargProgram,
     bind_map_left, ← simulateQ_map, _root_.map_bind]
   apply congrArg (simulateQ QueryImpl.proverWithCoins)
   apply bind_congr
-  rintro ⟨x, proof, out⟩
+  rintro ⟨stmt, proof, out⟩
   simp only [_root_.map_bind, LawfulApplicative.map_pure]
 
-private theorem unit_acceptance_le {Ω : Type} [MeasurableSpace X] [MeasurableSpace Ω]
-    [MeasurableSpace A] (rin : X → A → Prop) (accepts : Ω → Prop)
-    (M : AdversaryModel X Ω) (I : ExtractionInterface M (fun _ => A)) (E : I.Ext)
-    (ε : ℝ≥0∞) (h : WitnessContext.knowledgeSoundnessWith rin M I accepts E ε)
-    (adv : M.Adv)
-    (hset : MeasurableSet {z : X × Ω | z.1 ∉ (Relation.ofRel rin).language ∧ accepts z.2}) :
-    M.outcome adv {z | z.1 ∉ (Relation.ofRel rin).language ∧ accepts z.2} ≤ ε := by
-  let accepted : Set (X × Ω) := {z | z.1 ∉ (Relation.ofRel rin).language ∧ accepts z.2}
+private theorem unit_acceptance_le {RunOutcome : Type} [MeasurableSpace StmtIn]
+    [MeasurableSpace RunOutcome] [MeasurableSpace WitIn] (inputRelation : StmtIn → WitIn → Prop)
+    (accepts : RunOutcome → Prop) (model : AdversaryModel StmtIn RunOutcome)
+    (interface : ExtractionInterface model (fun _ => WitIn)) (E : interface.Ext) (ε : ℝ≥0∞)
+    (h : WitnessContext.knowledgeSoundnessWith inputRelation model interface accepts E ε)
+    (adv : model.Adv)
+    (hset : MeasurableSet {z : StmtIn × RunOutcome |
+      z.1 ∉ (Relation.ofRel inputRelation).language ∧ accepts z.2}) :
+    model.outcome adv {z | z.1 ∉ (Relation.ofRel inputRelation).language ∧ accepts z.2} ≤ ε := by
   obtain ⟨hm, _, hb⟩ := h adv
   rw [← hm, Measure.map_apply ExtractionInterface.measurable_observation hset]
   refine (measure_mono ?_).trans hb
   intro z hz
-  have hz' : z.1 ∉ (Relation.ofRel rin).language ∧ accepts z.2.1 := hz
-  exact ⟨hz'.2, fun w _ hw => hz'.1 ⟨w, hw⟩⟩
+  have hz' : z.1 ∉ (Relation.ofRel inputRelation).language ∧ accepts z.2.1 := hz
+  exact ⟨hz'.2, fun wit _ hwit => hz'.1 ⟨wit, hwit⟩⟩
 
 private theorem unit_narg_acceptance_le
-    (V : Interactive.NARG.Verifier ambient X Proof (fun _ => Unit))
+    (V : Interactive.NARG.Verifier ambient StmtIn Proof (fun _ => Unit))
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (rin : X → A → Prop) (Q : ℕ) (ε : ℝ≥0∞)
-    (E : Extractor.StraightLine ambient (Protocol.narg Proof) (fun _ : X => A) (fun _ => Unit))
-    (h : knowledgeSoundnessWith rin world V counts proofOutput Q E ε)
-    (p : Interactive.NARG.BoundedProver ambient X Proof (fun _ => Unit) counts Q) :
-    let : MeasurableSpace X := ⊤
+    (inputRelation : StmtIn → WitIn → Prop) (queryBound : ℕ) (ε : ℝ≥0∞)
+    (E : Extractor.StraightLine ambient (Protocol.narg Proof) (fun _ : StmtIn => WitIn)
+      (fun _ => Unit))
+    (h : knowledgeSoundnessWith inputRelation world V counts proofOutputRelation queryBound E ε)
+    (prover : Interactive.NARG.BoundedProver ambient StmtIn Proof (fun _ => Unit) counts
+      queryBound) :
+    let : MeasurableSpace StmtIn := ⊤
     let : MeasurableSpace (Outcome plainRoles (Protocol.narg Proof) (fun _ => Unit)
       (fun _ => Unit)) := ⊤
-    𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun p.val)]
-      {z | z.1 ∉ (Relation.ofRel rin).language ∧ z.2.2.2 = some ()} ≤ ε := by
-  let Obs := Outcome plainRoles (Protocol.narg Proof) (fun _ => Unit) (fun _ => Unit)
-  let : MeasurableSpace X := ⊤
-  let : MeasurableSpace A := ⊤
-  let : MeasurableSpace Obs := ⊤
-  have hset : MeasurableSet {z : X × Obs |
-      z.1 ∉ (Relation.ofRel rin).language ∧ valid (atPath proofOutput) z.2} :=
-    (MeasurableSet.of_discrete (s := {x : X | x ∉ (Relation.ofRel rin).language})).prod
-      (MeasurableSet.of_discrete (s := {obs : Obs | valid (atPath proofOutput) obs}))
-  let play (adv : Interactive.NARG.BoundedProver ambient X Proof (fun _ => Unit) counts Q) :=
-    adv.val
-  let M := V.adaptiveModelOn world play (SubSpec.identity ambient)
-  let I := V.adaptiveStraightLineOn (WitIn := fun _ : X => A) world play
-    (fun _ => directDecoder (atPath proofOutput)) (SubSpec.identity ambient)
-  have hb := unit_acceptance_le rin (valid (atPath proofOutput)) M I ⟨E⟩ ε h p hset
-  have hevent : {z : X × Obs | z.1 ∉ (Relation.ofRel rin).language ∧
-      valid (atPath proofOutput) z.2} =
-      {z : X × Obs | z.1 ∉ (Relation.ofRel rin).language ∧ z.2.2.2 = some ()} := by
-    ext z
+    𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun prover.val)]
+      {z | z.1 ∉ (Relation.ofRel inputRelation).language ∧ z.2.2.2 = some ()} ≤ ε := by
+  let RunOutcome := Outcome plainRoles (Protocol.narg Proof) (fun _ => Unit) (fun _ => Unit)
+  let : MeasurableSpace StmtIn := ⊤
+  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace RunOutcome := ⊤
+  let falseStmts := {stmt : StmtIn | stmt ∉ (Relation.ofRel inputRelation).language}
+  have hset : MeasurableSet {z : StmtIn × RunOutcome |
+      z.1 ∉ (Relation.ofRel inputRelation).language ∧ valid (atPath proofOutputRelation) z.2} :=
+    (MeasurableSet.of_discrete (s := falseStmts)).prod
+      (MeasurableSet.of_discrete
+        (s := {outcome : RunOutcome | valid (atPath proofOutputRelation) outcome}))
+  let toProver (adv : Interactive.NARG.BoundedProver ambient StmtIn Proof (fun _ => Unit)
+      counts queryBound) := adv.val
+  let model := V.adaptiveModelOn world toProver (SubSpec.identity ambient)
+  let interface := V.adaptiveStraightLineOn (WitIn := fun _ : StmtIn => WitIn) world toProver
+    (fun _ => directDecoder (atPath proofOutputRelation)) (SubSpec.identity ambient)
+  have hb := unit_acceptance_le inputRelation (valid (atPath proofOutputRelation)) model interface
+    ⟨E⟩ ε h prover hset
+  have hevent : {z : StmtIn × RunOutcome | z.1 ∉ (Relation.ofRel inputRelation).language ∧
+      valid (atPath proofOutputRelation) z.2} =
+      {z : StmtIn × RunOutcome |
+        z.1 ∉ (Relation.ofRel inputRelation).language ∧ z.2.2.2 = some ()} := by
+    ext ⟨stmt, transcript, wit, verdict⟩
     constructor
-    · rintro ⟨hx, t, ht, _⟩
-      cases t
-      exact ⟨hx, ht⟩
-    · rintro ⟨hx, hv⟩
-      exact ⟨hx, (), hv, trivial⟩
+    · rintro ⟨hstmt, ⟨⟩, hverdict, _⟩
+      exact ⟨hstmt, hverdict⟩
+    · rintro ⟨hstmt, hverdict⟩
+      exact ⟨hstmt, (), hverdict, trivial⟩
   rw [hevent] at hb
   exact hb
 
-/-- Knowledge soundness for unit-output proofs implies soundness at the same query budget. -/
+/-- For proofs, whose output statement is the unit acceptance, knowledge soundness implies
+soundness against provers with the same query bound and the same error. -/
 theorem proofSoundness_of_knowledgeSoundness
-    (V : Interactive.NARG.Verifier ambient X Proof (fun _ => Unit))
+    (V : Interactive.NARG.Verifier ambient StmtIn Proof (fun _ => Unit))
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (rin : X → A → Prop) (Q : ℕ) (ε : ℝ≥0∞)
-    (h : ∃ E, knowledgeSoundnessWith rin world V counts proofOutput Q E ε) :
-    Interactive.NARG.Verifier.soundness V world counts (Relation.ofRel rin).language
-      (proofOutput (Proof := Proof)).language Q ε := by
+    (inputRelation : StmtIn → WitIn → Prop) (queryBound : ℕ) (ε : ℝ≥0∞)
+    (h : ∃ E, knowledgeSoundnessWith inputRelation world V counts proofOutputRelation queryBound
+      E ε) :
+    Interactive.NARG.Verifier.soundness V world counts (Relation.ofRel inputRelation).language
+      (proofOutputRelation (Proof := Proof)).language queryBound ε := by
   obtain ⟨E, hE⟩ := h
-  intro Out p
-  change Interactive.NARG.BoundedProver ambient X Proof Out counts Q at p
-  let Obs := Outcome plainRoles (Protocol.narg Proof) Out (fun _ => Unit)
-  let UObs := Outcome plainRoles (Protocol.narg Proof) (fun _ => Unit) (fun _ => Unit)
-  let : MeasurableSpace X := ⊤
-  let : MeasurableSpace Obs := ⊤
-  let : MeasurableSpace UObs := ⊤
-  have hQ : IsQueryBoundP (withUnit p.val).nargProgram counts Q := by
+  intro ProverOut prover
+  change Interactive.NARG.BoundedProver ambient StmtIn Proof ProverOut counts queryBound at prover
+  let RunOutcome := Outcome plainRoles (Protocol.narg Proof) ProverOut (fun _ => Unit)
+  let UnitOutcome := Outcome plainRoles (Protocol.narg Proof) (fun _ => Unit) (fun _ => Unit)
+  let : MeasurableSpace StmtIn := ⊤
+  let : MeasurableSpace RunOutcome := ⊤
+  let : MeasurableSpace UnitOutcome := ⊤
+  have hbound : IsQueryBoundP (withUnit prover.val).nargProgram counts queryBound := by
     rw [withUnit_nargProgram]
-    exact (isQueryBoundP_map_iff ..).mpr p.property
-  have hle := unit_narg_acceptance_le V world counts rin Q ε E hE ⟨withUnit p.val, hQ⟩
+    exact (isQueryBoundP_map_iff ..).mpr prover.property
+  have hle := unit_narg_acceptance_le V world counts inputRelation queryBound ε E hE
+    ⟨withUnit prover.val, hbound⟩
   dsimp only at hle
-  have hout : Measurable (fun obs : Obs => (⟨obs.1, (), obs.2.2⟩ : UObs)) :=
+  have hout : Measurable (fun outcome : RunOutcome =>
+      (⟨outcome.1, (), outcome.2.2⟩ : UnitOutcome)) :=
     measurable_from_top
-  have hmap : Measurable (fun z : X × Obs => (z.1, (⟨z.2.1, (), z.2.2.2⟩ : UObs))) :=
+  have hmap : Measurable (fun z : StmtIn × RunOutcome =>
+      (z.1, (⟨z.2.1, (), z.2.2.2⟩ : UnitOutcome))) :=
     measurable_fst.prodMk (hout.comp measurable_snd)
-  have hset : MeasurableSet {z : X × UObs |
-      z.1 ∉ (Relation.ofRel rin).language ∧ z.2.2.2 = some ()} :=
-    (MeasurableSet.of_discrete (s := {x : X | x ∉ (Relation.ofRel rin).language})).prod
-      (MeasurableSet.of_discrete (s := {obs : UObs | obs.2.2 = some ()}))
+  let falseStmts := {stmt : StmtIn | stmt ∉ (Relation.ofRel inputRelation).language}
+  have hset : MeasurableSet {z : StmtIn × UnitOutcome |
+      z.1 ∉ (Relation.ofRel inputRelation).language ∧ z.2.2.2 = some ()} :=
+    (MeasurableSet.of_discrete (s := falseStmts)).prod
+      (MeasurableSet.of_discrete (s := {outcome : UnitOutcome | outcome.2.2 = some ()}))
   rw [withUnit_adaptiveRun, StatefulOracle.experiment_map, evalDist_map _ hmap,
     Measure.map_apply hmap hset] at hle
   refine le_trans (measure_mono ?_) hle
-  rintro z ⟨hin, ⟨⟨⟩, hv, _⟩⟩
-  exact ⟨hin, hv⟩
+  rintro z ⟨hstmt, ⟨⟨⟩, hverdict, _⟩⟩
+  exact ⟨hstmt, hverdict⟩
 
 end Interactive.WitnessContext.NARG

@@ -10,7 +10,14 @@ public import ArkLib.Interactive.Security.Completeness
 public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import ArkLib.Interactive.Security.Soundness
 
-/-! # Security with direct output witnesses -/
+/-!
+# Security with direct output witnesses
+
+Completeness and straight-line knowledge soundness for reductions whose prover outputs its witness
+directly. Neither definition takes a decoder: the games check the prover's witness against the
+verifier's accepted output statement. Each `_iff` lemma shows that the definition agrees with the
+existing decoder-based definition at `directDecoder`.
+-/
 
 @[expose] public section
 
@@ -20,61 +27,85 @@ open Interaction Oracle OracleSpec OracleComp MeasureTheory PFunctor FreeM
 open scoped ENNReal
 
 universe u
-variable {X A Ω : Type} (rin : X → A → Prop)
+variable {StmtIn WitIn RunOutcome : Type} (inputRelation : StmtIn → WitIn → Prop)
 
-/-- The joint extraction experiment preserves the run, meets the budget and bounds the bad event. -/
-def knowledgeSoundnessWith [MeasurableSpace X] [MeasurableSpace Ω] [MeasurableSpace A]
-    (M : AdversaryModel.{u} X Ω) (I : ExtractionInterface M (fun _ => A))
-    (validOutput : Ω → Prop) (E : I.Ext) (ε : ℝ≥0∞) (budget : ℝ≥0∞ := 0) : Prop :=
+/-- Straight-line knowledge soundness in a given adversary model. For every adversary, the
+extraction experiment leaves the distribution of the run unchanged, the extractor stays within
+`budget`, and the probability that the output is valid while no extracted witness satisfies the
+input relation is at most `ε`. -/
+def knowledgeSoundnessWith [MeasurableSpace StmtIn] [MeasurableSpace RunOutcome]
+    [MeasurableSpace WitIn]
+    (model : AdversaryModel.{u} StmtIn RunOutcome)
+    (interface : ExtractionInterface model (fun _ => WitIn))
+    (validOutput : RunOutcome → Prop) (E : interface.Ext) (ε : ℝ≥0∞) (budget : ℝ≥0∞ := 0) :
+    Prop :=
   ∀ adv,
-    (I.experiment E adv).map ExtractionInterface.observation = M.outcome adv ∧
-    I.cost E adv ≤ budget ∧
-    I.experiment E adv
-      {⟨x, obs, extracted⟩ | validOutput obs ∧ ∀ w ∈ extracted, ¬ rin x w} ≤ ε
+    (interface.experiment E adv).map ExtractionInterface.observation = model.outcome adv ∧
+    interface.cost E adv ≤ budget ∧
+    interface.experiment E adv
+      {⟨stmt, outcome, extracted⟩ |
+        validOutput outcome ∧ ∀ wit ∈ extracted, ¬ inputRelation stmt wit} ≤ ε
 
-/-- A pointwise equivalent output event gives the same knowledge soundness bound. -/
-theorem knowledgeSoundnessWith_iff [MeasurableSpace X] [DiscreteMeasurableSpace X]
-    [MeasurableSpace Ω] [DiscreteMeasurableSpace Ω] [MeasurableSpace A]
-    [DiscreteMeasurableSpace A] {C : Type} {T : C → Type}
-    (M : AdversaryModel.{u} X Ω) (I : ExtractionInterface M (fun _ => A))
-    (O : CtxRelation C T) (J : OutputJudgement Ω O.toFamily) (accepts : Ω → Prop)
-    (h : ∀ obs, J.valid obs ↔ accepts obs) (E : I.Ext) (ε budget : ℝ≥0∞) :
-    knowledgeSoundnessWith rin M I accepts E ε budget ↔
-      M.knowledgeSoundnessWith (Relation.ofRel rin) O.toFamily (fun _ => J) I E ε budget := by
-  simp only [knowledgeSoundnessWith, AdversaryModel.knowledgeSoundnessWith, h]
+/-- Knowledge soundness with a validity predicate agrees with the existing definition for any
+output judgement whose validity is the same predicate. -/
+theorem knowledgeSoundnessWith_iff [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
+    [MeasurableSpace RunOutcome] [DiscreteMeasurableSpace RunOutcome] [MeasurableSpace WitIn]
+    [DiscreteMeasurableSpace WitIn] {Index : Type} {StmtOut : Index → Type}
+    (model : AdversaryModel.{u} StmtIn RunOutcome)
+    (interface : ExtractionInterface model (fun _ => WitIn))
+    (outputRelation : IndexedRelation Index StmtOut)
+    (judgement : OutputJudgement RunOutcome outputRelation.toFamily)
+    (validOutput : RunOutcome → Prop)
+    (hvalid : ∀ outcome, judgement.valid outcome ↔ validOutput outcome) (E : interface.Ext)
+    (ε budget : ℝ≥0∞) :
+    knowledgeSoundnessWith inputRelation model interface validOutput E ε budget ↔
+      model.knowledgeSoundnessWith (Relation.ofRel inputRelation) outputRelation.toFamily
+        (fun _ => judgement) interface E ε budget := by
+  simp only [knowledgeSoundnessWith, AdversaryModel.knowledgeSoundnessWith, hvalid]
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
 
 namespace Plain
 
-variable {s : Protocol} {T : Path s → Type}
-local notation "World" => StatefulOracle unifSpec (ambient + challengeSpec plainRoles s)
+variable {protocol : Protocol} {StmtOut : Path protocol → Type}
+local notation "World" => StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)
 
-/-- Completeness checks the honest claim and the witness output by the prover. -/
-def completeness (O : CtxRelation (Path s) T)
-    (R : Reduction ambient s X (fun _ => A) T (HonestOut O)) (oracle : World)
-    (ε : ℝ≥0∞) : Prop :=
-  let : MeasurableSpace (Outcome plainRoles s (HonestOut O) T) := ⊤
-  ∀ x w, rin x w → 1 - ε ≤ 𝒟[oracle.experiment (R.runOutcome x w)] {obs | honest O obs}
+/-- Completeness: for every related input, with probability at least `1 - ε` the verifier accepts
+the output statement that the honest prover expects, and the honest prover's witness satisfies the
+output relation with it. -/
+def completeness (outputRelation : IndexedRelation (Path protocol) StmtOut)
+    (reduction : Reduction ambient protocol StmtIn (fun _ => WitIn) StmtOut
+      (HonestOut outputRelation))
+    (oracle : World) (ε : ℝ≥0∞) : Prop :=
+  let : MeasurableSpace (Outcome plainRoles protocol (HonestOut outputRelation) StmtOut) := ⊤
+  ∀ stmt wit, inputRelation stmt wit →
+    1 - ε ≤ 𝒟[oracle.experiment (reduction.runOutcome stmt wit)]
+      {outcome | honest outputRelation outcome}
 
-/-- The existing completeness game agrees with the direct honest event. -/
-theorem completeness_iff (O : CtxRelation (Path s) T)
-    (R : Reduction ambient s X (fun _ => A) T (HonestOut O)) (oracle : World)
-    (ε : ℝ≥0∞) :
-    completeness rin O R oracle ε ↔
-      R.completeness oracle (Relation.ofRel rin) O.toFamily
-        (fun _ out => out.1) (fun obs _ _ => some obs.2.1.2) (fun _ w => w) ε := by
+/-- Completeness agrees with the existing completeness game when that game reads the honest
+prover's expected statement and witness. -/
+theorem completeness_iff (outputRelation : IndexedRelation (Path protocol) StmtOut)
+    (reduction : Reduction ambient protocol StmtIn (fun _ => WitIn) StmtOut
+      (HonestOut outputRelation))
+    (oracle : World) (ε : ℝ≥0∞) :
+    completeness inputRelation outputRelation reduction oracle ε ↔
+      reduction.completeness oracle (Relation.ofRel inputRelation) outputRelation.toFamily
+        (fun _ out => out.1) (fun outcome _ _ => some outcome.2.1.2) (fun _ wit => wit) ε := by
   simp only [completeness, Reduction.completeness, Interactive.completeness]
-  let : MeasurableSpace (Outcome plainRoles s (HonestOut O) T) := ⊤
-  change (∀ x w, rin x w → 1 - ε ≤ _) ↔
-    ∀ x w, rin x w → 1 - ε ≤ 𝒟[oracle.experiment (R.runOutcome x w)]
-      {obs | (honestJudgement O).honest obs}
+  let : MeasurableSpace (Outcome plainRoles protocol (HonestOut outputRelation) StmtOut) := ⊤
+  change (∀ stmt wit, inputRelation stmt wit → 1 - ε ≤ _) ↔
+    ∀ stmt wit, inputRelation stmt wit →
+      1 - ε ≤ 𝒟[oracle.experiment (reduction.runOutcome stmt wit)]
+        {outcome | (honestJudgement outputRelation).honest outcome}
   simp
 
-/-- Classical knowledge soundness for an extractor that receives the submitted witness. -/
-abbrev classicalKnowledgeSoundnessWith (V : Verifier verifierSpec s X T) (oracle : World)
-    (O : CtxRelation (Path s) T)
-    (E : Extractor.StraightLine ambient s (fun _ : X => A) (Submitted O)) (ε : ℝ≥0∞)
+/-- Straight-line knowledge soundness for a given extractor. The prover outputs its witness, and
+the game checks that witness against the verifier's accepted output statement. -/
+abbrev classicalKnowledgeSoundnessWith (V : Verifier verifierSpec protocol StmtIn StmtOut)
+    (oracle : World) (outputRelation : IndexedRelation (Path protocol) StmtOut)
+    (E : Extractor.StraightLine ambient protocol (fun _ : StmtIn => WitIn)
+      (Submitted outputRelation))
+    (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -82,75 +113,92 @@ abbrev classicalKnowledgeSoundnessWith (V : Verifier verifierSpec s X T) (oracle
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  let : MeasurableSpace X := ⊤
-  let : MeasurableSpace A := ⊤
-  let : MeasurableSpace (Outcome plainRoles s (Submitted O) T) := ⊤
-  let M := V.classicalModel (ProverOut := Submitted O) oracle embedding lawful injective
-  let I := classicalStraightLine (fun _ : X => A) V oracle (directDecoder O)
-    embedding lawful injective
-  knowledgeSoundnessWith rin M I (valid O) E ε
+  let : MeasurableSpace StmtIn := ⊤
+  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (Outcome plainRoles protocol (Submitted outputRelation) StmtOut) := ⊤
+  let model := V.classicalModel (ProverOut := Submitted outputRelation) oracle embedding lawful
+    injective
+  let interface := classicalStraightLine (fun _ : StmtIn => WitIn) V oracle
+    (directDecoder outputRelation) embedding lawful injective
+  knowledgeSoundnessWith inputRelation model interface (valid outputRelation) E ε
 
-/-- A single straight-line extractor works for every input and prover. -/
-abbrev classicalKnowledgeSoundness (V : Verifier ambient s X T) (oracle : World)
-    (O : CtxRelation (Path s) T) (ε : ℝ≥0∞) : Prop :=
-  ∃ E, classicalKnowledgeSoundnessWith rin V oracle O E ε
+/-- Straight-line knowledge soundness: one extractor works for every input and every prover. -/
+abbrev classicalKnowledgeSoundness (V : Verifier ambient protocol StmtIn StmtOut) (oracle : World)
+    (outputRelation : IndexedRelation (Path protocol) StmtOut) (ε : ℝ≥0∞) : Prop :=
+  ∃ E, classicalKnowledgeSoundnessWith inputRelation V oracle outputRelation E ε
 
-/-- The direct and decoder games have the same bound at the fixed direct decoder. -/
-theorem classicalKnowledgeSoundnessWith_iff (V : Verifier verifierSpec s X T) (oracle : World)
-    (O : CtxRelation (Path s) T)
-    (E : Extractor.StraightLine ambient s (fun _ : X => A) (Submitted O)) (ε : ℝ≥0∞)
+/-- Knowledge soundness agrees with the existing decoder-based definition at `directDecoder`. -/
+theorem classicalKnowledgeSoundnessWith_iff (V : Verifier verifierSpec protocol StmtIn StmtOut)
+    (oracle : World) (outputRelation : IndexedRelation (Path protocol) StmtOut)
+    (E : Extractor.StraightLine ambient protocol (fun _ : StmtIn => WitIn)
+      (Submitted outputRelation))
+    (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
       first | exact SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    classicalKnowledgeSoundnessWith rin V oracle O E ε embedding lawful injective ↔
-      let : MeasurableSpace X := ⊤
-      let : MeasurableSpace A := ⊤
-      let : MeasurableSpace (Outcome plainRoles s (Submitted O) T) := ⊤
-      V.classicalKnowledgeSoundnessWith oracle (Relation.ofRel rin) O.toFamily
-        (directDecoder O) E ε embedding lawful injective := by
-  let : MeasurableSpace X := ⊤
-  let : MeasurableSpace A := ⊤
-  let : MeasurableSpace (Outcome plainRoles s (Submitted O) T) := ⊤
-  apply knowledgeSoundnessWith_iff rin _ _ O _ _ (directDecoder_valid O)
+    classicalKnowledgeSoundnessWith inputRelation V oracle outputRelation E ε embedding lawful
+        injective ↔
+      let : MeasurableSpace StmtIn := ⊤
+      let : MeasurableSpace WitIn := ⊤
+      let : MeasurableSpace (Outcome plainRoles protocol (Submitted outputRelation) StmtOut) := ⊤
+      V.classicalKnowledgeSoundnessWith oracle (Relation.ofRel inputRelation)
+        outputRelation.toFamily (directDecoder outputRelation) E ε embedding lawful injective := by
+  let : MeasurableSpace StmtIn := ⊤
+  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (Outcome plainRoles protocol (Submitted outputRelation) StmtOut) := ⊤
+  apply knowledgeSoundnessWith_iff inputRelation _ _ outputRelation _ _
+    (directDecoder_valid outputRelation)
 
 end Plain
 
 namespace OracleReduction
 
-variable {s : OracleProtocol} {T : Path s → Type} {B : OracleBundle} {D : Path s → OracleBundle}
-local notation "Claim" => OracleVerifier.Output T D
-local notation "World" => StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s)
+variable {protocol : OracleProtocol} {StmtOut : Path protocol → Type}
+  {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+/-- The verifier's output: a statement together with its output oracles. -/
+local notation "OutputClaim" => OracleVerifier.Output StmtOut outputOracles
+local notation "World" => StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol)
 
-/-- Oracle completeness compares the complete claims, including their materialized oracle data. -/
-def completeness (input : X × B.Data → A → Prop) (O : CtxRelation (Path s) Claim)
-    (R : Interactive.OracleReduction ambient s X B (fun _ => A) T D (HonestOut O))
+/-- Oracle completeness: as `Plain.completeness`, where the input relation also reads the input
+oracles and the output statements include their output oracles. -/
+def completeness (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
+    (outputRelation : IndexedRelation (Path protocol) OutputClaim)
+    (reduction : Interactive.OracleReduction ambient protocol StmtIn inputOracles
+      (fun _ => WitIn) StmtOut outputOracles (HonestOut outputRelation))
     (oracle : World) (ε : ℝ≥0∞) : Prop :=
-  let : MeasurableSpace (Outcome oracleRoles s (HonestOut O) Claim) := ⊤
-  ∀ x w, input x w →
-    1 - ε ≤ 𝒟[oracle.experiment (R.runOutcome x.1 x.2 w)] {obs | honest O obs}
+  let : MeasurableSpace (Outcome oracleRoles protocol (HonestOut outputRelation) OutputClaim) := ⊤
+  ∀ stmt wit, inputRelation stmt wit →
+    1 - ε ≤ 𝒟[oracle.experiment (reduction.runOutcome stmt.1 stmt.2 wit)]
+      {outcome | honest outputRelation outcome}
 
-/-- The existing oracle completeness game agrees with the direct honest event. -/
-theorem completeness_iff (input : X × B.Data → A → Prop) (O : CtxRelation (Path s) Claim)
-    (R : Interactive.OracleReduction ambient s X B (fun _ => A) T D (HonestOut O))
+/-- Oracle completeness agrees with the existing oracle completeness game when that game reads the
+honest prover's expected statement and witness. -/
+theorem completeness_iff (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
+    (outputRelation : IndexedRelation (Path protocol) OutputClaim)
+    (reduction : Interactive.OracleReduction ambient protocol StmtIn inputOracles
+      (fun _ => WitIn) StmtOut outputOracles (HonestOut outputRelation))
     (oracle : World) (ε : ℝ≥0∞) :
-    completeness input O R oracle ε ↔
-      R.completeness oracle (Relation.ofRel input) O.toFamily
-        (fun _ out => out.1) (fun obs _ _ => some obs.2.1.2) (fun _ w => w) ε := by
+    completeness inputRelation outputRelation reduction oracle ε ↔
+      reduction.completeness oracle (Relation.ofRel inputRelation) outputRelation.toFamily
+        (fun _ out => out.1) (fun outcome _ _ => some outcome.2.1.2) (fun _ wit => wit) ε := by
   simp only [completeness, Interactive.OracleReduction.completeness, Interactive.completeness]
-  let : MeasurableSpace (Outcome oracleRoles s (HonestOut O) Claim) := ⊤
-  change (∀ x w, input x w → 1 - ε ≤ _) ↔
-    ∀ x w, input x w → 1 - ε ≤ 𝒟[oracle.experiment (R.runOutcome x.1 x.2 w)]
-      {obs | (honestJudgement O).honest obs}
+  let : MeasurableSpace (Outcome oracleRoles protocol (HonestOut outputRelation) OutputClaim) := ⊤
+  change (∀ stmt wit, inputRelation stmt wit → 1 - ε ≤ _) ↔
+    ∀ stmt wit, inputRelation stmt wit →
+      1 - ε ≤ 𝒟[oracle.experiment (reduction.runOutcome stmt.1 stmt.2 wit)]
+        {outcome | (honestJudgement outputRelation).honest outcome}
   simp
 
-/-- Oracle knowledge soundness checks the submitted witness against the materialized verdict. -/
-abbrev classicalKnowledgeSoundnessWith (input : X × B.Data → A → Prop)
-    (V : OracleVerifier verifierSpec s X T B D) (oracle : World)
-    (O : CtxRelation (Path s) Claim)
-    (E : Extractor.OracleStraightLine ambient s (fun _ : X × B.Data => A) (Submitted O))
+/-- Oracle knowledge soundness for a given extractor: as `Plain.classicalKnowledgeSoundnessWith`,
+where the verifier's accepted output includes its output oracles. -/
+abbrev classicalKnowledgeSoundnessWith (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
+    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : World) (outputRelation : IndexedRelation (Path protocol) OutputClaim)
+    (E : Extractor.OracleStraightLine ambient protocol
+      (fun _ : StmtIn × inputOracles.Data => WitIn) (Submitted outputRelation))
     (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact SubSpec.identity _ | infer_instance)
@@ -159,25 +207,30 @@ abbrev classicalKnowledgeSoundnessWith (input : X × B.Data → A → Prop)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  let : MeasurableSpace (X × B.Data) := ⊤
-  let : MeasurableSpace A := ⊤
-  let : MeasurableSpace (Outcome oracleRoles s (Submitted O) Claim) := ⊤
-  let M := V.classicalModel (ProverOut := Submitted O) oracle embedding lawful injective
-  let I := V.classicalStraightLine (fun _ : X × B.Data => A) oracle (directDecoder O)
-    embedding lawful injective
-  knowledgeSoundnessWith input M I (valid O) E ε
+  let : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
+  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (Outcome oracleRoles protocol (Submitted outputRelation) OutputClaim) := ⊤
+  let model := V.classicalModel (ProverOut := Submitted outputRelation) oracle embedding lawful
+    injective
+  let interface := V.classicalStraightLine (fun _ : StmtIn × inputOracles.Data => WitIn) oracle
+    (directDecoder outputRelation) embedding lawful injective
+  knowledgeSoundnessWith inputRelation model interface (valid outputRelation) E ε
 
-/-- A single oracle extractor works for every input and prover. -/
-abbrev classicalKnowledgeSoundness (input : X × B.Data → A → Prop)
-    (V : OracleVerifier ambient s X T B D) (oracle : World)
-    (O : CtxRelation (Path s) Claim) (ε : ℝ≥0∞) : Prop :=
-  ∃ E, classicalKnowledgeSoundnessWith input V oracle O E ε
+/-- Oracle knowledge soundness: one extractor works for every input and every prover. -/
+abbrev classicalKnowledgeSoundness (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
+    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : World) (outputRelation : IndexedRelation (Path protocol) OutputClaim)
+    (ε : ℝ≥0∞) : Prop :=
+  ∃ E, classicalKnowledgeSoundnessWith inputRelation V oracle outputRelation E ε
 
-/-- Oracle knowledge soundness agrees with the decoder game at the fixed direct decoder. -/
-theorem classicalKnowledgeSoundnessWith_iff (input : X × B.Data → A → Prop)
-    (V : OracleVerifier verifierSpec s X T B D) (oracle : World)
-    (O : CtxRelation (Path s) Claim)
-    (E : Extractor.OracleStraightLine ambient s (fun _ : X × B.Data => A) (Submitted O))
+/-- Oracle knowledge soundness agrees with the existing decoder-based definition at
+`directDecoder`. -/
+theorem classicalKnowledgeSoundnessWith_iff
+    (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
+    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : World) (outputRelation : IndexedRelation (Path protocol) OutputClaim)
+    (E : Extractor.OracleStraightLine ambient protocol
+      (fun _ : StmtIn × inputOracles.Data => WitIn) (Submitted outputRelation))
     (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact SubSpec.identity _ | infer_instance)
@@ -185,16 +238,19 @@ theorem classicalKnowledgeSoundnessWith_iff (input : X × B.Data → A → Prop)
       first | exact SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    classicalKnowledgeSoundnessWith input V oracle O E ε embedding lawful injective ↔
-      let : MeasurableSpace (X × B.Data) := ⊤
-      let : MeasurableSpace A := ⊤
-      let : MeasurableSpace (Outcome oracleRoles s (Submitted O) Claim) := ⊤
-      V.classicalKnowledgeSoundnessWith oracle (Relation.ofRel input) O.toFamily
-        (directDecoder O) E ε embedding lawful injective := by
-  let : MeasurableSpace (X × B.Data) := ⊤
-  let : MeasurableSpace A := ⊤
-  let : MeasurableSpace (Outcome oracleRoles s (Submitted O) Claim) := ⊤
-  apply knowledgeSoundnessWith_iff input _ _ O _ _ (directDecoder_valid O)
+    classicalKnowledgeSoundnessWith inputRelation V oracle outputRelation E ε embedding lawful
+        injective ↔
+      let : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
+      let : MeasurableSpace WitIn := ⊤
+      let : MeasurableSpace (Outcome oracleRoles protocol (Submitted outputRelation)
+        OutputClaim) := ⊤
+      V.classicalKnowledgeSoundnessWith oracle (Relation.ofRel inputRelation)
+        outputRelation.toFamily (directDecoder outputRelation) E ε embedding lawful injective := by
+  let : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
+  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (Outcome oracleRoles protocol (Submitted outputRelation) OutputClaim) := ⊤
+  apply knowledgeSoundnessWith_iff inputRelation _ _ outputRelation _ _
+    (directDecoder_valid outputRelation)
 
 end OracleReduction
 end Interactive.WitnessContext

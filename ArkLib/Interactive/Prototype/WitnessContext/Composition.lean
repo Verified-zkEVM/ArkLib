@@ -10,7 +10,7 @@ public import ArkLib.Interactive.Security.Composition.Completeness
 public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
 public import ArkLib.Interactive.LiftContext
 
-/-! # Composition and context lenses for direct witnesses -/
+/-! # Composition and context lifting with direct witnesses -/
 
 @[expose] public section
 
@@ -21,108 +21,151 @@ open scoped ENNReal
 
 section Append
 
-variable {ι X A : Type} {ambient : OracleSpec ι} {s₁ : Protocol} {s₂ : Path s₁ → Protocol}
-  {M : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-  (mid : CtxRelation (Path s₁) M) (out : ∀ p, CtxRelation (Path (s₂ p)) (U p))
+variable {ι StmtIn WitIn : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol}
+  {protocol₂ : Path protocol₁ → Protocol} {StmtMid : Path protocol₁ → Type}
+  {StmtOut : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+  (midRelation : IndexedRelation (Path protocol₁) StmtMid)
+  (suffixRelation : ∀ path, IndexedRelation (Path (protocol₂ path)) (StmtOut path))
 
-/-- The appended relation uses the suffix relation at the two split paths. -/
-def splitRelation : CtxRelation (Path (s₁.append s₂)) (splitFamily U) :=
-  ⟨fun p => (out (Path.split s₁ s₂ p).1).Witness (Path.split s₁ s₂ p).2,
-    fun p => (out (Path.split s₁ s₂ p).1).rel (Path.split s₁ s₂ p).2⟩
+/-- The output relation of the appended protocol: split the path into its prefix and suffix
+paths, and use the suffix relation at that prefix path. -/
+def splitRelation :
+    IndexedRelation (Path (protocol₁.append protocol₂)) (splitFamily StmtOut) :=
+  ⟨fun path => (suffixRelation (Path.split protocol₁ protocol₂ path).1).Witness
+      (Path.split protocol₁ protocol₂ path).2,
+    fun path => (suffixRelation (Path.split protocol₁ protocol₂ path).1).rel
+      (Path.split protocol₁ protocol₂ path).2⟩
 
-/-- The prefix prover hands a total claim and its witness to the suffix prover. -/
-abbrev Handover (tr : Transcript plainRoles s₁) := (_ : M tr.path) × mid.Witness tr.path
+/-- What the prefix prover hands to the suffix prover: an intermediate statement and a witness
+for the intermediate relation. The witness type depends only on the prefix path. -/
+abbrev Handover (transcript : Transcript plainRoles protocol₁) :=
+  (_ : StmtMid transcript.path) × midRelation.Witness transcript.path
 
-variable (rin : X → A → Prop)
-  (R₁ : Reduction ambient s₁ X (fun _ => A) M (Handover mid))
-  (R₂ : ∀ p, Reduction ambient (s₂ p) (M p) (fun _ => mid.Witness p) (U p) (HonestOut (out p)))
+variable (inputRelation : StmtIn → WitIn → Prop)
+  (R₁ : Reduction ambient protocol₁ StmtIn (fun _ => WitIn) StmtMid (Handover midRelation))
+  (R₂ : ∀ path, Reduction ambient (protocol₂ path) (StmtMid path)
+    (fun _ => midRelation.Witness path) (StmtOut path) (HonestOut (suffixRelation path)))
   (world : StatefulOracle unifSpec ambient)
-  (draw : QueryImpl (challengeSpec plainRoles (s₁.append s₂)) ProbComp)
+  (draw : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
 
-/-- The prefix completeness event checks agreement on the handed-over claim and witness. -/
-def handoverCompleteness (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s₁))
+/-- Completeness of the prefix reduction: the verifier accepts the intermediate statement that the
+prefix prover hands over, and the handed-over witness satisfies the intermediate relation. -/
+def handoverCompleteness
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol₁))
     (ε : ℝ≥0∞) : Prop :=
-  R₁.completeness oracle (Relation.ofRel rin) mid.toFamily
-    (fun _ o => some o.1) (fun obs _ _ => some obs.2.1.2) (fun _ w => w) ε
+  R₁.completeness oracle (Relation.ofRel inputRelation) midRelation.toFamily
+    (fun _ handover => some handover.1) (fun outcome _ _ => some outcome.2.1.2)
+    (fun _ wit => wit) ε
 
-/-- Completeness of the append checks the suffix claim and witness at its split transcript. -/
+/-- Completeness of the appended reduction: on the suffix part of the transcript, the verifier
+accepts the statement the suffix prover expects, and its witness satisfies the suffix relation. -/
 def appendCompleteness (oracle : StatefulOracle unifSpec
-    (ambient + challengeSpec plainRoles (s₁.append s₂))) (ε : ℝ≥0∞) : Prop :=
-  let : MeasurableSpace (Outcome plainRoles (s₁.append s₂)
-    (splitOut (fun p => HonestOut (out p))) (splitFamily U)) := ⊤
-  ∀ x w, rin x w → 1 - ε ≤ 𝒟[oracle.experiment ((Reduction.append (WitIn := fun _ : X => A)
-      (W₂ := fun p _ => mid.Witness p) R₁ R₂).runOutcome x w)]
-    {obs | honest (out (Transcript.split s₁ s₂ obs.1).1.path) (suffixOutcome obs)}
+    (ambient + challengeSpec plainRoles (protocol₁.append protocol₂))) (ε : ℝ≥0∞) : Prop :=
+  let : MeasurableSpace (Outcome plainRoles (protocol₁.append protocol₂)
+    (splitOut (fun path => HonestOut (suffixRelation path))) (splitFamily StmtOut)) := ⊤
+  ∀ stmt wit, inputRelation stmt wit →
+    1 - ε ≤ 𝒟[oracle.experiment ((Reduction.append (WitIn := fun _ : StmtIn => WitIn)
+      (W₂ := fun path _ => midRelation.Witness path) R₁ R₂).runOutcome stmt wit)]
+    {outcome | honest (suffixRelation (Transcript.split protocol₁ protocol₂ outcome.1).1.path)
+      (suffixOutcome outcome)}
 
-/-- Appending adds the stage errors when the runs can be reordered and every suffix is complete
-from every ambient start state. -/
+/-- Appending reductions adds their completeness errors, provided the two runs can be reordered
+and every suffix reduction is complete from every ambient start state. -/
 theorem append_complete {ε₁ ε₂ : ℝ≥0∞}
-    (hreorder : ∀ x w, rin x w →
-      (world.prod (.ofStateless draw)).experiment ((Reduction.append (WitIn := fun _ : X => A)
-      (W₂ := fun p _ => mid.Witness p) R₁ R₂).runOutcome x w) =ᵈ
+    (hreorder : ∀ stmt wit, inputRelation stmt wit →
+      (world.prod (.ofStateless draw)).experiment
+        ((Reduction.append (WitIn := fun _ : StmtIn => WitIn)
+          (W₂ := fun path _ => midRelation.Witness path) R₁ R₂).runOutcome stmt wit) =ᵈ
         (world.prod (.ofStateless draw)).experiment
-          (Reduction.appendBoundaryRun (WitIn := fun _ : X => A)
-            (W₂ := fun p _ => mid.Witness p) R₁ R₂ x w))
-    (h₁ : handoverCompleteness mid rin R₁
-      (world.prod (.ofStateless ⟨prefixDraw plainRoles s₁ s₂ draw⟩)) ε₁)
-    (h₂ : ∀ p state, Plain.completeness (mid.rel p) (out p) (R₂ p)
+          (Reduction.appendBoundaryRun (WitIn := fun _ : StmtIn => WitIn)
+            (W₂ := fun path _ => midRelation.Witness path) R₁ R₂ stmt wit))
+    (h₁ : handoverCompleteness midRelation inputRelation R₁
+      (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ draw⟩)) ε₁)
+    (h₂ : ∀ path state, Plain.completeness (midRelation.rel path) (suffixRelation path) (R₂ path)
       (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw plainRoles s₁ s₂ draw p⟩)) ε₂) :
-    appendCompleteness mid out rin R₁ R₂ (world.prod (.ofStateless draw)) (ε₁ + ε₂) := by
-  let readClaim : ∀ p tr, HonestOut (roles := plainRoles) (out p) tr → Option (U p tr.path) :=
-    fun _ _ o => o.1
-  let readWitness : ∀ p (obs : Outcome plainRoles (s₂ p) (HonestOut (out p)) (U p)) t,
-      obs.2.2 = some t → Option (((out p).toFamily obs.1.path).Witness t) :=
-    fun _ obs _ _ => some obs.2.1.2
-  have h := Reduction.append_completeness (WitIn := fun _ : X => A)
-    (W₂ := fun p _ => mid.Witness p) R₁ R₂ world draw (Relation.ofRel rin) mid.toFamily
-    (fun p => (out p).toFamily) (fun obs _ _ => some obs.2.1.2) readClaim readWitness
-    (fun _ w => w) (fun _ _ w => w) hreorder (fun _ _ _ _ hw _ => Option.some.inj hw.symm)
-    h₁ (fun p st => (Plain.completeness_iff (mid.rel p) (out p) (R₂ p) _ ε₂).mp (h₂ p st))
-  intro x w hin
-  refine (h x w hin).trans (measure_mono fun obs hobs => ?_)
-  exact (honestJudgement_honest (out _) _).mp
-    ((splitJudgement_honest_iff (fun p => (out p).toFamily) readClaim readWitness obs).mp hobs)
+        (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ draw path⟩)) ε₂) :
+    appendCompleteness midRelation suffixRelation inputRelation R₁ R₂
+      (world.prod (.ofStateless draw)) (ε₁ + ε₂) := by
+  let readClaim : ∀ path transcript,
+      HonestOut (roles := plainRoles) (suffixRelation path) transcript →
+        Option (StmtOut path transcript.path) :=
+    fun _ _ out => out.1
+  let readWitness : ∀ path
+      (outcome : Outcome plainRoles (protocol₂ path) (HonestOut (suffixRelation path))
+        (StmtOut path)) stmtOut,
+      outcome.2.2 = some stmtOut →
+        Option (((suffixRelation path).toFamily outcome.1.path).Witness stmtOut) :=
+    fun _ outcome _ _ => some outcome.2.1.2
+  have h := Reduction.append_completeness (WitIn := fun _ : StmtIn => WitIn)
+    (W₂ := fun path _ => midRelation.Witness path) R₁ R₂ world draw
+    (Relation.ofRel inputRelation) midRelation.toFamily (fun path => (suffixRelation path).toFamily)
+    (fun outcome _ _ => some outcome.2.1.2) readClaim readWitness (fun _ wit => wit)
+    (fun _ _ wit => wit) hreorder (fun _ _ _ _ hwit _ => Option.some.inj hwit.symm) h₁
+    (fun path state => (Plain.completeness_iff (midRelation.rel path) (suffixRelation path)
+      (R₂ path) _ ε₂).mp (h₂ path state))
+  intro stmt wit hrel
+  refine (h stmt wit hrel).trans (measure_mono fun outcome houtcome => ?_)
+  exact (honestJudgement_honest (suffixRelation _) _).mp
+    ((splitJudgement_honest_iff (fun path => (suffixRelation path).toFamily) readClaim readWitness
+      outcome).mp houtcome)
 
 end Append
 
 section Lift
 
-variable {ι X Y A B : Type} {ambient : OracleSpec ι} {s : Protocol}
-  {T : Path s → Type} {U : Path s → Type}
-  (rin : X → A → Prop) (rout : Y → B → Prop)
-  (I : CtxRelation (Path s) T) (O : CtxRelation (Path s) U)
+variable {ι InnerStmtIn OuterStmtIn InnerWitIn OuterWitIn : Type} {ambient : OracleSpec ι}
+  {protocol : Protocol} {InnerStmtOut OuterStmtOut : Path protocol → Type}
+  (innerInputRelation : InnerStmtIn → InnerWitIn → Prop)
+  (outerInputRelation : OuterStmtIn → OuterWitIn → Prop)
+  (innerOutputRelation : IndexedRelation (Path protocol) InnerStmtOut)
+  (outerOutputRelation : IndexedRelation (Path protocol) OuterStmtOut)
 
-/-- The honest lift preserves completeness under the context lens law. -/
+/-- Lifting a complete inner reduction along a context lens gives a complete outer reduction with
+the same error, provided the lens satisfies its completeness law. -/
 theorem lift_complete
-    (lens : ContextLens plainRoles s Y X (fun _ => B) (fun _ => A) U T
-      (HonestOut O) (HonestOut I))
-    (R : Reduction ambient s X (fun _ => A) T (HonestOut I))
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles s))
+    (lens : ContextLens plainRoles protocol OuterStmtIn InnerStmtIn (fun _ => OuterWitIn)
+      (fun _ => InnerWitIn) OuterStmtOut InnerStmtOut (HonestOut outerOutputRelation)
+      (HonestOut innerOutputRelation))
+    (reduction : Reduction ambient protocol InnerStmtIn (fun _ => InnerWitIn) InnerStmtOut
+      (HonestOut innerOutputRelation))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {ε : ℝ≥0∞}
-    (hlens : lens.IsComplete (Relation.ofRel rout) (Relation.ofRel rin)
-      (fun _ w => w) (fun _ w => w) (honest O) (honest I) R.verifier.Compatible)
-    (h : Plain.completeness rin I R oracle ε) :
-    Plain.completeness rout O (R.liftContext lens) oracle ε := by
-  apply (Plain.completeness_iff rout O _ oracle ε).mpr
-  apply Reduction.liftContext_completeness lens R oracle _ ((Plain.completeness_iff ..).mp h)
+    (hlens : lens.IsComplete (Relation.ofRel outerInputRelation)
+      (Relation.ofRel innerInputRelation) (fun _ wit => wit) (fun _ wit => wit)
+      (honest outerOutputRelation) (honest innerOutputRelation) reduction.verifier.Compatible)
+    (h : Plain.completeness innerInputRelation innerOutputRelation reduction oracle ε) :
+    Plain.completeness outerInputRelation outerOutputRelation (reduction.liftContext lens)
+      oracle ε := by
+  apply (Plain.completeness_iff outerInputRelation outerOutputRelation _ oracle ε).mpr
+  apply Reduction.liftContext_completeness lens reduction oracle _
+    ((Plain.completeness_iff ..).mp h)
   refine ⟨hlens.proj_complete, ?_⟩
-  intro x w hr tr o t hc ht
-  apply (honestJudgement_honest O _).mpr
-  exact hlens.lift_complete x w hr tr o t hc ((honestJudgement_honest I _).mp ht)
+  intro stmt wit hrel transcript out stmtOut hclaim hhonest
+  apply (honestJudgement_honest outerOutputRelation _).mpr
+  exact hlens.lift_complete stmt wit hrel transcript out stmtOut hclaim
+    ((honestJudgement_honest innerOutputRelation _).mp hhonest)
 
-/-- The extractor lens lifts round-by-round knowledge soundness at the same error. -/
+/-- Lifting a round-by-round knowledge sound inner verifier along an extractor lens gives a round-
+by-round knowledge sound outer verifier with the same round errors, provided the lens satisfies its
+knowledge law. -/
 theorem lift_rbr {σ : Type} [Nonempty σ]
-    (lens : ExtractorLens plainRoles s Y X U T (fun _ => B) (fun _ => A)
-      (fun _ => Submitted O) (fun _ => Submitted I))
-    [Nonempty A]
-    (V : Verifier ambient s X T) (impl : QueryImpl ambient (StateT σ ProbComp))
-    {draw : PrefixDraw plainRoles ProbComp s} {ε : PrefixError plainRoles s}
-    (hlens : lens.IsKnowledgeSound rout rin
-      (fun _ tr t w => O.rel tr.path t w) (fun _ tr t w => I.rel tr.path t w) V.Compatible)
-    (h : V.rbrKnowledgeSoundness impl rin (fun _ tr t w => I.rel tr.path t w) draw ε) :
-    (V.liftContext lens.stmt).rbrKnowledgeSoundness impl rout
-      (fun _ tr t w => O.rel tr.path t w) draw ε :=
+    (lens : ExtractorLens plainRoles protocol OuterStmtIn InnerStmtIn OuterStmtOut InnerStmtOut
+      (fun _ => OuterWitIn) (fun _ => InnerWitIn) (fun _ => Submitted outerOutputRelation)
+      (fun _ => Submitted innerOutputRelation))
+    [Nonempty InnerWitIn]
+    (V : Verifier ambient protocol InnerStmtIn InnerStmtOut)
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    {draw : PrefixDraw plainRoles ProbComp protocol} {roundError : PrefixError plainRoles protocol}
+    (hlens : lens.IsKnowledgeSound outerInputRelation innerInputRelation
+      (fun _ transcript stmtOut wit => outerOutputRelation.rel transcript.path stmtOut wit)
+      (fun _ transcript stmtOut wit => innerOutputRelation.rel transcript.path stmtOut wit)
+      V.Compatible)
+    (h : V.rbrKnowledgeSoundness impl innerInputRelation
+      (fun _ transcript stmtOut wit => innerOutputRelation.rel transcript.path stmtOut wit)
+      draw roundError) :
+    (V.liftContext lens.stmt).rbrKnowledgeSoundness impl outerInputRelation
+      (fun _ transcript stmtOut wit => outerOutputRelation.rel transcript.path stmtOut wit)
+      draw roundError :=
   Verifier.liftContext_rbrKnowledgeSoundness lens V impl hlens h
 
 end Lift

@@ -147,11 +147,11 @@ private def withPathCarrier (_ : Path firstProtocol → Type) : Unit := ()
   Fin (payload tr.1 + 1))
 
 /-- The prefix checks the bound using the exported oracle. -/
-def middle : CtxRelation (Path firstProtocol) (fun _ => Bool × exportFamily.Data) :=
+def middle : IndexedRelation (Path firstProtocol) (fun _ => Bool × exportFamily.Data) :=
   ⟨fun _ => Nat, fun _ z j => z.1 = true ∧ j < z.2 () + 1⟩
 
 /-- The suffix propagates the same oracle and bound. -/
-def final : CtxRelation (Path combined) (fun _ => Bool × exportFamily.Data) :=
+def final : IndexedRelation (Path combined) (fun _ => Bool × exportFamily.Data) :=
   ⟨fun _ => Nat × Unit, fun _ z w => z.1 = true ∧ w.1 < z.2 () + 1⟩
 
 /-- The relation tests the indicated claim and the exact bound in the exported data. -/
@@ -302,7 +302,7 @@ def indexedDraw : QueryImpl (challengeSpec plainRoles indexedProtocol) ProbComp 
   toFun c := c.val.elim
 
 /-- The middle and final relations check the accepted bound on a natural-number witness. -/
-def bounded {C : Type} : CtxRelation C (fun _ => Nat) :=
+def bounded {C : Type} : IndexedRelation C (fun _ => Nat) :=
   ⟨fun _ => Nat, fun _ t j => j ≤ t⟩
 
 private def indexedCertificate : KnowledgeStateFunction plainRoles indexedProtocol Nat

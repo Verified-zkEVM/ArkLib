@@ -17,40 +17,55 @@ namespace Interactive.WitnessContext
 open PFunctor FreeM Oracle OracleComp Interaction.TwoParty.Lens
 open scoped ENNReal
 
-variable {ι X A : Type} {ambient : OracleSpec ι} {s : Protocol} {T : Path s → Type}
-  (rin : X → A → Prop) (O : CtxRelation (Path s) T)
+variable {ι StmtIn WitIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+  {StmtOut : Path protocol → Type}
+  (inputRelation : StmtIn → WitIn → Prop)
+  (outputRelation : IndexedRelation (Path protocol) StmtOut)
 
-/-- The terminal round-by-round predicate uses the public witness against an accepted verdict. -/
-abbrev rbrKnowledgeSoundness {σ : Type} [Nonempty σ] (V : Verifier ambient s X T)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) (draw : PrefixDraw plainRoles ProbComp s)
-    (ε : PrefixError plainRoles s) : Prop :=
-  V.rbrKnowledgeSoundness impl rin (fun _ tr t w => O.rel tr.path t w) draw ε
+/-- Round-by-round knowledge soundness whose terminal check is the output relation on the prover's
+witness and the verifier's accepted output statement. -/
+abbrev rbrKnowledgeSoundness {σ : Type} [Nonempty σ] (V : Verifier ambient protocol StmtIn StmtOut)
+    (impl : QueryImpl ambient (StateT σ ProbComp)) (draw : PrefixDraw plainRoles ProbComp protocol)
+    (roundError : PrefixError plainRoles protocol) : Prop :=
+  V.rbrKnowledgeSoundness impl inputRelation
+    (fun _ transcript stmtOut wit => outputRelation.rel transcript.path stmtOut wit) draw roundError
 
-/-- Backward extraction casts the witness to the path of the completed transcript. -/
+/-- The state-restoration extractor of a knowledge state function. It extracts backwards from the
+witness submitted at the completed path. -/
 def srExtractorDirect
-    {validOutput : (x : X) → (tr : Transcript plainRoles s) → Submitted O tr → Prop}
-    (F : KnowledgeStateFunction plainRoles s X (fun _ => Submitted O) (fun _ => A) rin
-      validOutput) : SRExtractor ambient X s (fun _ => A) (SRSubmitted O) :=
-  F.srExtractor (fun _ _ w => some w)
+    {validOutput : (stmt : StmtIn) → (transcript : Transcript plainRoles protocol) →
+      Submitted outputRelation transcript → Prop}
+    (knowledgeState : KnowledgeStateFunction plainRoles protocol StmtIn
+      (fun _ => Submitted outputRelation) (fun _ => WitIn) inputRelation validOutput) :
+    SRExtractor ambient StmtIn protocol (fun _ => WitIn) (SRSubmitted outputRelation) :=
+  knowledgeState.srExtractor (fun _ _ wit => some wit)
 
-variable (V : Verifier ambient s X T) (world : StatefulOracle unifSpec ambient)
-  [DecidableEq X] [DecidableEq (ChallengeNode plainRoles s)]
-  [∀ q, SampleableType (challengeSpec plainRoles s q)]
-  (counts : ℕ ⊕ (ι ⊕ (X × ChallengeNode plainRoles s)) → Prop) [DecidablePred counts]
+variable (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
+  [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
+  [∀ node, SampleableType (challengeSpec plainRoles protocol node)]
+  (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred counts]
 
-/-- Bound the SR knowledge error at every budget using the same round-by-round certificate. -/
+/-- A round-by-round knowledge certificate bounds state-restoration knowledge soundness at every
+query bound: a prover with `queryBound` counted queries gives error at most `queryBound` times the
+largest round error plus the largest sum of round errors along one path. -/
 theorem srKnowledgeSoundnessWith_of_rbr
-    {ε : ChallengeNode plainRoles s → ℝ≥0∞}
-    (F : KnowledgeStateFunction plainRoles s X (fun _ => Submitted O) (fun _ => A) rin
-      (fun x tr w => V.validAcceptance world.impl x tr {t | O.rel tr.path t w}))
-    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles s) ε)
-    (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
-    srKnowledgeSoundnessWith O V world counts rin (srExtractorDirect rin O F) Q
-      (Q * (⨆ c, ε c) + ⨆ p, ∑ c ∈ challengeNodesOn plainRoles s p, ε c) := by
+    {roundError : ChallengeNode plainRoles protocol → ℝ≥0∞}
+    (knowledgeState : KnowledgeStateFunction plainRoles protocol StmtIn
+      (fun _ => Submitted outputRelation) (fun _ => WitIn) inputRelation
+      (fun stmt transcript wit => V.validAcceptance world.impl stmt transcript
+        {stmtOut | outputRelation.rel transcript.path stmtOut wit}))
+    (bounded : knowledgeState.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol)
+      roundError)
+    (hcounts : ∀ key, counts (.inr (.inr key))) (queryBound : ℕ) :
+    srKnowledgeSoundnessWith outputRelation V world counts inputRelation
+      (srExtractorDirect inputRelation outputRelation knowledgeState) queryBound
+      (queryBound * (⨆ node, roundError node) +
+        ⨆ path, ∑ node ∈ challengeNodesOn plainRoles protocol path, roundError node) := by
   apply (srKnowledgeSoundnessWith_iff ..).mpr
   exact Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
-    (inputRelation := Relation.ofRel rin) (outputRelation := O.toFamily)
-    (witness := fun _ _ _ _ w => some w) (readWitness := fun _ _ _ w => w)
-    F bounded (fun _ _ w => some w) (fun _ _ _ w _ h => ⟨w, rfl, h⟩) hcounts Q
+    (inputRelation := Relation.ofRel inputRelation) (outputRelation := outputRelation.toFamily)
+    (witness := fun _ _ _ _ wit => some wit) (readWitness := fun _ _ _ wit => wit)
+    knowledgeState bounded (fun _ _ wit => some wit) (fun _ _ _ wit _ h => ⟨wit, rfl, h⟩)
+    hcounts queryBound
 
 end Interactive.WitnessContext

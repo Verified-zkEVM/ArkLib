@@ -7,7 +7,14 @@ module
 
 public import ArkLib.Interactive.Prototype.WitnessContext.StateRestoration
 
-/-! # State restoration with adaptive choice of context -/
+/-!
+# State restoration with an adaptively chosen index
+
+The prover chooses the index (for example, a size) together with the input statement, and the
+protocol, the output statement and the witness types all depend on that choice. One random oracle
+answers every challenge. Its keys include the whole chosen input, so challenges for different
+indices are independent.
+-/
 
 @[expose] public section
 
@@ -15,108 +22,126 @@ namespace Interactive.WitnessContext.Adaptive
 
 open PFunctor FreeM Oracle OracleSpec OracleComp
 
-variable {C : Type} (S : C → Type) (tree : C → Protocol)
+variable {Index : Type} (Stmt : Index → Type) (protocol : Index → Protocol)
 
-/-- The chooser returns a context and a statement in that context. -/
-abbrev Instance := (c : C) × S c
+/-- An index together with an input statement at that index. -/
+abbrev IndexedStmt := (index : Index) × Stmt index
 
-/-- A challenge key identifies the entire chosen input and a challenge node in its tree. -/
-abbrev Key := (x : Instance S) × ChallengeNode plainRoles (tree x.1)
+/-- A random-oracle key: the chosen index and input statement, and a challenge node in the
+protocol at that index. -/
+abbrev Key := (input : IndexedStmt Stmt) × ChallengeNode plainRoles (protocol input.1)
 
-/-- The answer type is the challenge type at the key's node. -/
-abbrev KeyAnswer : OracleSpec (Key S tree) :=
-  fun k => challengeSpec plainRoles (tree k.1.1) k.2
+/-- The random oracle answers a key with a challenge of the type at the key's node. -/
+abbrev KeyAnswer : OracleSpec (Key Stmt protocol) :=
+  fun key => challengeSpec plainRoles (protocol key.1.1) key.2
 
-variable {T : EndCtx tree → Type} (O : CtxRelation (EndCtx tree) T)
+variable {StmtOut : OutputIndex protocol → Type}
+  (outputRelation : IndexedRelation (OutputIndex protocol) StmtOut)
 
-/-- The submitted path and witness are indexed by the chosen input context. -/
-abbrev Submission := (x : Instance S) × (p : Path (tree x.1)) × O.Witness ⟨x.1, p⟩
+/-- What the prover submits: its chosen input, a path in the protocol at the chosen index, and a
+witness at that path. -/
+abbrev Submission :=
+  (input : IndexedStmt Stmt) × (path : Path (protocol input.1)) ×
+    outputRelation.Witness ⟨input.1, path⟩
 
-/-- The chosen input tags its outcome and optional extracted witness. -/
-abbrev Joint {X : Type} (OutcomeAt WitIn : X → Type) :=
-  (x : X) × OutcomeAt x × Option (WitIn x)
+/-- The chosen input, the outcome at that input, and the extracted witness, if any. -/
+abbrev Joint {Input : Type} (OutcomeAt WitIn : Input → Type) :=
+  (input : Input) × OutcomeAt input × Option (WitIn input)
 
-/-- Bind the chooser, verifier and extractor in a common oracle program. -/
-def runStages {X : Type} {ι : Type} {spec : OracleSpec ι} {Payload OutcomeAt WitIn : X → Type}
-    (choose : OracleComp spec ((x : X) × Payload x))
-    (verify : ∀ x, Payload x → OracleComp spec (OutcomeAt x))
-    (extract : ∀ x, OutcomeAt x → OracleComp spec (Option (WitIn x))) :
+/-- Run the prover's choice, then the verifier on the chosen input, then the extractor, as one
+oracle computation. -/
+def runStages {Input : Type} {ι : Type} {spec : OracleSpec ι}
+    {Payload OutcomeAt WitIn : Input → Type}
+    (choose : OracleComp spec ((input : Input) × Payload input))
+    (verify : ∀ input, Payload input → OracleComp spec (OutcomeAt input))
+    (extract : ∀ input, OutcomeAt input → OracleComp spec (Option (WitIn input))) :
     OracleComp spec (Joint OutcomeAt WitIn) := do
-  let ⟨x, payload⟩ ← choose
-  let obs ← verify x payload
-  return ⟨x, obs, ← extract x obs⟩
+  let ⟨input, payload⟩ ← choose
+  let outcome ← verify input payload
+  return ⟨input, outcome, ← extract input outcome⟩
 
 variable {ι : Type} {ambient : OracleSpec ι}
 
-local notation "World" => unifSpec + (ambient + KeyAnswer S tree)
+local notation "World" => unifSpec + (ambient + KeyAnswer Stmt protocol)
 
-/-- A completed outcome in the chosen context, including both public query logs. -/
-structure OutcomeAt (x : Instance S) where
-  /-- The path submitted before completion. -/
-  path : Path (tree x.1)
-  /-- The view completed from the shared cache. -/
-  view : PlainView (tree x.1) path
+/-- The outcome of a run at a chosen input, with the query logs of both parties. -/
+structure OutcomeAt (input : IndexedStmt Stmt) where
+  /-- The path the prover submitted. -/
+  path : Path (protocol input.1)
+  /-- The transcript along that path, with challenges read from the shared random oracle. -/
+  view : PlainView (protocol input.1) path
   /-- The prover's submitted witness. -/
-  witness : O.Witness ⟨x.1, path⟩
-  /-- The verifier's optional verdict. -/
-  verdict : Option (T ⟨x.1, path⟩)
-  /-- The chooser's public queries before submission. -/
-  proverLog : QueryLog (ambient + KeyAnswer S tree)
+  witness : outputRelation.Witness ⟨input.1, path⟩
+  /-- The verifier's accepted output statement, or `none` for rejection. -/
+  verdict : Option (StmtOut ⟨input.1, path⟩)
+  /-- The prover's public queries before it submitted. -/
+  proverLog : QueryLog (ambient + KeyAnswer Stmt protocol)
   /-- The verifier's ambient queries. -/
   verifierLog : QueryLog ambient
 
-/-- Query a node using the entire tagged input as part of the key. -/
-def draw (x : Instance S) (q : ChallengeNode plainRoles (tree x.1)) :
-    OracleComp World (challengeSpec plainRoles (tree x.1) q) :=
-  liftM ((World).query (.inr (.inr ⟨x, q⟩)))
+/-- Draw the challenge at a node from the random oracle, keyed by the whole chosen input. -/
+def draw (input : IndexedStmt Stmt) (node : ChallengeNode plainRoles (protocol input.1)) :
+    OracleComp World (challengeSpec plainRoles (protocol input.1) node) :=
+  liftM ((World).query (.inr (.inr ⟨input, node⟩)))
 
-/-- Run the dependent SR experiment with one cache for choice, completion and extraction. -/
-def extractionGame (V : (c : C) → Verifier ambient (tree c) (S c) (fun p => T ⟨c, p⟩))
-    {A : C → Type}
-    (E : ∀ x, OutcomeAt S tree O (ambient := ambient) x → OracleComp World (Option (A x.1)))
-    (adv : OracleComp World (Submission S tree O)) :
-    OracleComp World (Joint (OutcomeAt S tree O (ambient := ambient)) (fun x => A x.1)) :=
-  runStages (Payload := fun x : Instance S =>
-      ((p : Path (tree x.1)) × O.Witness ⟨x.1, p⟩) × QueryLog (ambient + KeyAnswer S tree))
+/-- The state-restoration extraction game with an adaptively chosen index. The prover's choice,
+the completion of the transcript, the verifier and the extractor share one random oracle. The
+extractor runs only when the verifier accepts. -/
+def extractionGame
+    (V : (index : Index) → Verifier ambient (protocol index) (Stmt index)
+      (fun path => StmtOut ⟨index, path⟩))
+    {WitIn : Index → Type}
+    (E : ∀ input, OutcomeAt Stmt protocol outputRelation (ambient := ambient) input →
+      OracleComp World (Option (WitIn input.1)))
+    (adv : OracleComp World (Submission Stmt protocol outputRelation)) :
+    OracleComp World
+      (Joint (OutcomeAt Stmt protocol outputRelation (ambient := ambient))
+        (fun input => WitIn input.1)) :=
+  runStages (Payload := fun input : IndexedStmt Stmt =>
+      ((path : Path (protocol input.1)) × outputRelation.Witness ⟨input.1, path⟩) ×
+        QueryLog (ambient + KeyAnswer Stmt protocol))
     ((fun z => ⟨z.1.1, (z.1.2, z.2.publicQueries)⟩) <$> adv.withQueryLog)
-    (fun x ⟨⟨p, w⟩, queries⟩ => do
-      let view ← completeWith (tree x.1) p (draw S tree x)
-      let ⟨verdict, verifyLog⟩ ← simulateQ QueryImpl.verifierWithCoins
-        ((V x.1).decide x.2 p view).run.withQueryLog
-      return ⟨p, view, w, verdict, queries, verifyLog⟩)
-    (fun x obs => if obs.verdict.isSome then E x obs else pure none)
+    (fun input ⟨⟨path, wit⟩, proverLog⟩ => do
+      let view ← completeWith (protocol input.1) path (draw Stmt protocol input)
+      let ⟨verdict, verifierLog⟩ ← simulateQ QueryImpl.verifierWithCoins
+        ((V input.1).decide input.2 path view).run.withQueryLog
+      return ⟨path, view, wit, verdict, proverLog, verifierLog⟩)
+    (fun input outcome => if outcome.verdict.isSome then E input outcome else pure none)
 
 section Fixed
 
-variable {X A : Type} {s : Protocol} {U : Path s → Type}
-  (R : CtxRelation (Path s) U) (V : Verifier ambient s X U)
-  (E : SRExtractor ambient X s (fun _ => A) (SRSubmitted R))
-  (adv : SRProver ambient X s (SRSubmitted R))
+variable {StmtIn WitIn : Type} {protocol : Protocol} {StmtOut : Path protocol → Type}
+  (outputRelation : IndexedRelation (Path protocol) StmtOut)
+  (V : Verifier ambient protocol StmtIn StmtOut)
+  (E : SRExtractor ambient StmtIn protocol (fun _ => WitIn) (SRSubmitted outputRelation))
+  (adv : SRProver ambient StmtIn protocol (SRSubmitted outputRelation))
 
-local notation "FixedWorld" => unifSpec + (ambient + keyedChallengeSpec X s)
-local notation "FixedOutcome" => SROutcome ambient X s (SRSubmitted R) U
+local notation "FixedWorld" => unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)
+local notation "FixedOutcome" =>
+  SROutcome ambient StmtIn protocol (SRSubmitted outputRelation) StmtOut
 
-/-- Insert the fixed-tree game into the dependent sequencing interface. -/
+/-- The fixed-protocol state-restoration extraction game, written with `runStages`. -/
 def fixedEmbedding : OracleComp FixedWorld
-    (Joint (fun _ : X => FixedOutcome) (fun _ => A)) :=
+    (Joint (fun _ : StmtIn => FixedOutcome) (fun _ => WitIn)) :=
   runStages
-    (Payload := fun _ : X => ((p : Path s) × R.Witness p) ×
-      QueryLog (ambient + keyedChallengeSpec X s))
-    (OutcomeAt := fun _ : X => FixedOutcome)
+    (Payload := fun _ : StmtIn => ((path : Path protocol) × outputRelation.Witness path) ×
+      QueryLog (ambient + keyedChallengeSpec StmtIn protocol))
+    (OutcomeAt := fun _ : StmtIn => FixedOutcome)
     ((fun z => ⟨z.1.1, z.1.2, z.2.publicQueries⟩) <$> adv.withQueryLog)
-    (fun x ⟨⟨p, w⟩, queries⟩ => do
-      let view ← simulateQ QueryImpl.challengeWithCoins (complete x p)
-      let ⟨verdict, verifyLog⟩ ← simulateQ QueryImpl.verifierWithCoins
-        (V.decide x p view).run.withQueryLog
-      return ⟨x, p, view, w, verdict, queries, verifyLog⟩)
-    (fun _ obs => obs.extractWith (outputRelation := R.toFamily)
-      (fun _ _ _ _ w => some w) (fun _ _ _ w => w) E)
+    (fun stmt ⟨⟨path, wit⟩, proverLog⟩ => do
+      let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
+      let ⟨verdict, verifierLog⟩ ← simulateQ QueryImpl.verifierWithCoins
+        (V.decide stmt path view).run.withQueryLog
+      return ⟨stmt, path, view, wit, verdict, proverLog, verifierLog⟩)
+    (fun _ outcome => outcome.extractWith (outputRelation := outputRelation.toFamily)
+      (fun _ _ _ _ wit => some wit) (fun _ _ _ wit => wit) E)
 
-/-- Tagging the fixed-tree stages preserves the joint distribution, including extraction. -/
+/-- Writing the fixed-protocol game with `runStages` leaves its joint distribution, including the
+extraction result, unchanged. -/
 theorem fixedEmbedding_experiment
-    (world : StatefulOracle unifSpec (ambient + keyedChallengeSpec X s)) :
-    world.experiment (fixedEmbedding R V E adv) =
-      world.experiment (WitnessContext.srExtractionGame R V E adv) := by
+    (world : StatefulOracle unifSpec (ambient + keyedChallengeSpec StmtIn protocol)) :
+    world.experiment (fixedEmbedding outputRelation V E adv) =
+      world.experiment (WitnessContext.srExtractionGame outputRelation V E adv) := by
   congr 1
   simp [fixedEmbedding, runStages, WitnessContext.srExtractionGame, Interactive.srExtractionGame,
     srGame, map_eq_bind_pure_comp, bind_assoc]

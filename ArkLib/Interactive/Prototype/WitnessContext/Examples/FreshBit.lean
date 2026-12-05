@@ -40,7 +40,7 @@ def second : Interactive.NARG.Verifier bitSpec Bool Unit (fun _ => Unit) where
   decide _ _ _ := pure ()
 
 /-- The output statement and the submitted guess must agree. -/
-abbrev output : CtxRelation Unit (fun _ => Bool) := ⟨fun _ => Bool, fun _ b w => b = w⟩
+abbrev output : IndexedRelation Unit (fun _ => Bool) := ⟨fun _ => Bool, fun _ b w => b = w⟩
 
 /-- The fixed bridge reads the submitted guess. -/
 abbrev guessDecoder :=
@@ -174,7 +174,7 @@ theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
     (E : Extractor.StraightLine bitSpec (Protocol.narg (Unit × Unit))
       falseInput.Witness (fun _ => Unit)) :
     ¬ NARG.knowledgeSoundnessWith falseInput.rel bits (Interactive.NARG.Verifier.seq first second)
-      countBit NARG.proofOutput 0 E ε := by
+      countBit NARG.proofOutputRelation 0 E ε := by
   let adv := fixedProver () ((), ()) ()
   let Outcome := Outcome plainRoles (Protocol.narg (Unit × Unit)) (fun _ => Unit) (fun _ => Unit)
   let : MeasurableSpace Unit := ⊤

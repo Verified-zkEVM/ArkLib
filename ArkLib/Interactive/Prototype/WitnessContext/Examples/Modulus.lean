@@ -24,7 +24,7 @@ abbrev fixed : Protocol := .challenge Prime .done
 
 /-- The submitted coefficients are integers of fixed width. -/
 def coefficients (width : ℕ) :
-    CtxRelation (Path fixed) (fun _ => (q : Prime) × (Fin width → ZMod q.val)) where
+    IndexedRelation (Path fixed) (fun _ => (q : Prime) × (Fin width → ZMod q.val)) where
   Witness _ := Fin width → ℤ
   rel _ t w := ∀ i, (w i : ZMod t.1.val) = t.2 i
 
@@ -50,7 +50,7 @@ theorem coefficients_iff (width : ℕ) (q : Prime) (target : Fin width → ZMod 
 abbrev echoProtocol : Protocol := .challenge Prime (.message Prime fun _ => .done)
 
 /-- The public echo selects the carrier. -/
-def echoed : CtxRelation (Path echoProtocol) (fun _ => Unit) :=
+def echoed : IndexedRelation (Path echoProtocol) (fun _ => Unit) :=
   ⟨fun p => ZMod p.2.1.val, fun _ _ _ => True⟩
 
 /-- The verifier accepts exactly when the prover echoes the sampled prime. -/

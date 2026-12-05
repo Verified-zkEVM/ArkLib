@@ -22,11 +22,12 @@ abbrev s := Protocol.done
 abbrev so := OracleProtocol.done
 
 /-- Every unit output is valid. -/
-abbrev unitOutput : CtxRelation (Path s) (fun _ => Unit) := ⟨fun _ => Unit, fun _ _ _ => True⟩
+abbrev unitOutput : IndexedRelation (Path s) (fun _ => Unit) := ⟨fun _ => Unit, fun _ _ _ => True⟩
 
 /-- Every materialized output is valid. -/
 abbrev oracleOutput :
-    CtxRelation (Path so) (OracleVerifier.Output (fun _ => Unit) (fun _ => OracleBundle.empty)) :=
+    IndexedRelation (Path so)
+      (OracleVerifier.Output (fun _ => Unit) (fun _ => OracleBundle.empty)) :=
   ⟨fun _ => Unit, fun _ _ _ => True⟩
 
 example (claim : Option Unit) (t : Unit) :
@@ -115,7 +116,8 @@ theorem not_knowledgeSound (ε : ℝ≥0∞) (hε : ε < 1) :
 
 /-- The prover claims false and the verifier accepts true. -/
 def disagree : Reduction emptySpec s Unit (fun _ => Unit) (fun _ => Bool)
-    (HonestOut (⟨fun _ => Unit, fun _ _ _ => True⟩ : CtxRelation (Path s) (fun _ => Bool))) where
+    (HonestOut
+      (⟨fun _ => Unit, fun _ _ _ => True⟩ : IndexedRelation (Path s) (fun _ => Bool))) where
   prover _ _ := pure (some false, ())
   verifier := ⟨fun _ _ _ => pure true⟩
 
