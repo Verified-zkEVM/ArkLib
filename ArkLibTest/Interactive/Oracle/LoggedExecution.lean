@@ -14,9 +14,10 @@ import ArkLibTest.Interactive.Oracle.HiddenBitFixture
 
 /-! Logged and runtime execution of passive oracle verifiers. The decision log records ambient
 queries and queries to the input and message oracles, in order and with repeats, before routing.
-A persistent runtime executes the logged run once as `runtime.run (V.runWithLog …)` and returns
-the final state and the ordered surface trace of queries and answers. A composed verifier logs the
-raw input and message queries that its routes make. -/
+`OracleVerifier.runtimeRunWithLog` executes the logged run once in a persistent runtime and
+returns the logged output, the final state, and the coin-free public surface trace
+(`trace.publicQueries`). A composed verifier logs the raw input and message queries that its
+routes make. -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
   OracleComp OracleSpec Interactive.TestFixtures
@@ -906,16 +907,153 @@ example (guess : Bool) (secret : Nat) :
   OracleVerifier.runtime_runWithLog_erase bitVerifier (withFixtureRuntimeCoins bitRuntime) ()
     falseData (liftFixtureProver (guessProver guess secret))
 
+/-- The coin-free persistent logged runner returns the exact state, public surface trace, and
+ambient charge on the hidden-bit runtime. -/
+example (guess : Bool) (secret : Nat) :
+    (fun result => (result.2.1, result.2.2, bitCharge result.2.2.fst)) <$>
+      bitVerifier.runtimeRunWithLog (withFixtureRuntimeCoins bitRuntime) () falseData
+        (liftFixtureProver (guessProver guess secret)) =
+    (fun hidden => ((hidden, 2),
+      ([⟨challengeEntry, ()⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] : QueryLog bitFull), 4))
+      <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
+  kernel_rfl
+
+/-- On the informed prover, `runtimeRunWithLog` records the seam reveal in the public trace with
+charge 7 and without exposing the private coin slot. -/
+example (secret : Nat) :
+    (fun result => (result.2.1, result.2.2, bitCharge result.2.2.fst)) <$>
+      bitVerifier.runtimeRunWithLog (withFixtureRuntimeCoins bitRuntime) () falseData
+        (liftFixtureProver (informedProver secret)) =
+    (fun hidden => ((hidden, 3),
+      ([⟨challengeEntry, ()⟩, ⟨.inl true, hidden⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] :
+        QueryLog bitFull), 7))
+      <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
+  kernel_rfl
+
+/-- A prover that flips one private coin and still sends the constant message `guess`. -/
+def coinFlipProver (guess : Bool) (secret : Nat) :
+    Prover oracleRoles (unifSpec + bitAmbient) bitCombined (fun _ => Nat) :=
+  Prover.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
+    (fun _ memory => do
+      let _ ← samplePrivateUniform Bool
+      pure (pure ⟨guess, pure memory⟩))
+
+/-- The hidden-bit runtime over `unifSpec`, passing private coins through unchanged. -/
+abbrev bitRuntimeUnif : StatefulOracle unifSpec (unifSpec + bitFull) :=
+  StatefulOracle.withImports
+    { State := Bool × Nat
+      init := $ᵗ Bool >>= fun hidden => pure (hidden, 0)
+      impl := ⟨fun
+        | .inl request => fun state =>
+          pure (if request then state.1 else false, (state.1, state.2 + 1))
+        | .inr c => fun state => pure (bitChallenges c, state)⟩ }
+
+/-- Raw `runtime.run` records the prover's private coin draw in `result.trace.fst`, even though
+the inner prover log is empty and the message is constant. -/
+example (guess : Bool) (secret : Nat) :
+    (fun result => (result.output.2.1, result.trace.fst)) <$>
+      bitRuntimeUnif.run (bitVerifier.runWithLog () falseData (coinFlipProver guess secret)) =
+    ($ᵗ Bool : ProbComp Bool) >>= fun _ =>
+      (fun coin : Fin 2 => (([] : QueryLog bitAmbient), ([⟨1, coin⟩] : QueryLog unifSpec))) <$>
+        (unifSpec.query 1 : ProbComp (Fin 2)) := by
+  kernel_rfl
+
+/-- `runtimeRunWithLog` drops the private coin draw from the surface trace. The inner prover log is
+empty, and the state and public trace match the constant prover without depending on the coin. -/
+example (guess : Bool) (secret : Nat) :
+    (fun result => (result.1.2.1, result.2.1, result.2.2)) <$>
+      bitVerifier.runtimeRunWithLog bitRuntimeUnif () falseData (coinFlipProver guess secret) =
+    ($ᵗ Bool : ProbComp Bool) >>= fun hidden =>
+      (fun _ : Fin 2 =>
+        (([] : QueryLog bitAmbient), (hidden, 2),
+          ([⟨challengeEntry, ()⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] : QueryLog bitFull)))
+        <$> (unifSpec.query 1 : ProbComp (Fin 2)) := by
+  kernel_rfl
+
+/-- `runtimeRunWithLog_eq_runState` exposes the initialized stateful logged run with projected
+public trace. -/
+example (guess : Bool) (secret : Nat) :
+    bitVerifier.runtimeRunWithLog bitRuntimeUnif () falseData (coinFlipProver guess secret) =
+      bitRuntimeUnif.init >>= fun state =>
+        (fun p => (p.1.1, p.2, p.1.2.publicQueries)) <$>
+          bitRuntimeUnif.impl.runState state
+            (bitVerifier.runWithLog () falseData (coinFlipProver guess secret)).withQueryLog :=
+  OracleVerifier.runtimeRunWithLog_eq_runState bitVerifier bitRuntimeUnif () falseData
+    (coinFlipProver guess secret)
+
+/-- `runtimeRunWithLog_eraseTrace` forgets the public surface trace while keeping the inner logs. -/
+example (guess : Bool) (secret : Nat) :
+    (fun result => (result.1, result.2.1)) <$>
+      bitVerifier.runtimeRunWithLog bitRuntimeUnif () falseData (coinFlipProver guess secret) =
+      bitRuntimeUnif.init >>= fun state =>
+        bitRuntimeUnif.impl.runState state
+          (bitVerifier.runWithLog () falseData (coinFlipProver guess secret)) :=
+  OracleVerifier.runtimeRunWithLog_eraseTrace bitVerifier bitRuntimeUnif () falseData
+    (coinFlipProver guess secret)
+
+/-- `runtimeRunWithLog_erase` forgets both the inner logs and the public surface trace. -/
+example (guess : Bool) (secret : Nat) :
+    (fun result => (result.1.1, result.2.1)) <$>
+      bitVerifier.runtimeRunWithLog bitRuntimeUnif () falseData (coinFlipProver guess secret) =
+      bitRuntimeUnif.init >>= fun state =>
+        bitRuntimeUnif.impl.runState state
+          (bitVerifier.runWithCoins () falseData (coinFlipProver guess secret)) :=
+  OracleVerifier.runtimeRunWithLog_erase bitVerifier bitRuntimeUnif () falseData
+    (coinFlipProver guess secret)
+
+-- Executable samples of `runtimeRunWithLog`, including distinct private coin outcomes.
+run_cmd do
+  for hidden in [0, 42] do
+    let (out, state, publicTrace) := runImport (unitVerifier.runtimeRunWithLog
+      (withFixtureRuntimeCoins unitCounter) () seven (liftFixtureProver (unitProver hidden)))
+    unless out.1.2.1 == hidden && (show Nat from state) == 10 &&
+        publicTrace.fst.map (fun e => (e.1, show Unit from e.2)) == [(0, ()), (1, ()), (2, ())] do
+      throwError "runtimeRunWithLog changed the unit-response output, state, or public trace"
+  let tapeHandler : QueryImpl unifSpec (StateM (List Nat)) := ⟨fun n => do
+    match (← get) with
+    | d :: rest =>
+      set rest
+      pure ⟨d % (n + 1), Nat.mod_lt d (Nat.succ_pos n)⟩
+    | [] => pure ⟨0, Nat.succ_pos n⟩⟩
+  for hiddenCoin in [0, 1] do
+    let raw0 := (simulateQ tapeHandler
+      (bitRuntimeUnif.run (bitVerifier.runWithLog () falseData (coinFlipProver true 42)))).run'
+      [hiddenCoin, 0]
+    let raw1 := (simulateQ tapeHandler
+      (bitRuntimeUnif.run (bitVerifier.runWithLog () falseData (coinFlipProver true 42)))).run'
+      [hiddenCoin, 1]
+    unless raw0.trace.fst.map (fun e => (e.1, (e.2 : Fin (e.1 + 1)).val)) == [(1, 0)] &&
+        raw1.trace.fst.map (fun e => (e.1, (e.2 : Fin (e.1 + 1)).val)) == [(1, 1)] do
+      throwError "raw runtime.run did not record distinct private coin draws"
+    let pub0 := (simulateQ tapeHandler
+      (bitVerifier.runtimeRunWithLog bitRuntimeUnif () falseData (coinFlipProver true 42))).run'
+      [hiddenCoin, 0]
+    let pub1 := (simulateQ tapeHandler
+      (bitVerifier.runtimeRunWithLog bitRuntimeUnif () falseData (coinFlipProver true 42))).run'
+      [hiddenCoin, 1]
+    unless pub0.1.1.2.1 == 42 && pub1.1.1.2.1 == 42 &&
+        pub0.1.2.1.isEmpty && pub1.1.2.1.isEmpty &&
+        pub0.2.1 == pub1.2.1 &&
+        pub0.1.1.2.2.isSome == pub1.1.1.2.2.isSome &&
+        pub0.2.2.length == 3 &&
+        pub0.2.2.fst.map (fun e => (e.1, show Bool from e.2)) ==
+          pub1.2.2.fst.map (fun e => (e.1, show Bool from e.2)) do
+      throwError "runtimeRunWithLog leaked or altered the trace across private coin outcomes"
+
 end Interactive.LoggedExecutionTests
 
-/-! The erasure lemmas, runtime erasure, recoverable final decision, logging after substitution
-and the lemmas of the queries by move and sent oracles use only the permitted kernel axioms. -/
+/-! The erasure lemmas, persistent logged runner, recoverable final decision, and logging lemmas
+use only the permitted kernel axioms. -/
 run_cmd do
   for decl in [``Interactive.OracleVerifier.runWithLog_fst,
       ``Interactive.OracleVerifier.map_fst_runWithLog,
       ``Interactive.OracleVerifier.decideCatching,
       ``Interactive.LoggedExecutionTests.close_optional_ok,
       ``Interactive.OracleVerifier.runtime_runWithLog_erase,
+      ``Interactive.OracleVerifier.runtimeRunWithLog,
+      ``Interactive.OracleVerifier.runtimeRunWithLog_eq_runState,
+      ``Interactive.OracleVerifier.runtimeRunWithLog_eraseTrace,
+      ``Interactive.OracleVerifier.runtimeRunWithLog_erase,
       ``Interactive.OracleVerifier.simulateQ_runWithLog_erase,
       ``Interactive.OracleVerifier.map_fst_runWithQueriesByMove,
       ``Interactive.OracleVerifier.toLog_runWithQueriesByMove,
