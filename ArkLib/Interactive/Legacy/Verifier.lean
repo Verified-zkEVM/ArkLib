@@ -32,15 +32,24 @@ def embedVerifier (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) :
     Interactive.Verifier oSpec (protocol pSpec) StmtIn (fun _ => StmtOut) where
   decide stmt _ view := V.verify stmt (decode pSpec view.val)
 
-@[simp] theorem embedVerifier_decide (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
-    (stmt : StmtIn) (p : Path (protocol pSpec)) (view : PlainView (protocol pSpec) p) :
-    (embedVerifier V).decide stmt p view = V.verify stmt (decode pSpec view.val) := rfl
+/-- Discard the initial salt and run the embedded verifier on the remaining view. -/
+def embedSaltedVerifier (Salt : Type) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) :
+    Interactive.Verifier oSpec (saltedProtocol Salt pSpec) StmtIn (fun _ => StmtOut) where
+  decide stmt path view :=
+    (embedVerifier V).decide stmt path.2
+      ⟨view.val.2, congrArg (fun path' : Path (saltedProtocol Salt pSpec) => path'.2) view.property⟩
 
-/-- The embedded reduction. -/
+/-- The embedded verifier's decision is legacy `verify` on the decoded transcript. -/
+@[simp] theorem embedVerifier_decide (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
+    (stmt : StmtIn) (path : Path (protocol pSpec)) (view : PlainView (protocol pSpec) path) :
+    (embedVerifier V).decide stmt path view = V.verify stmt (decode pSpec view.val) := rfl
+
+/-- The legacy reduction `R` on the plain tree: the embedded `R.prover` paired with the embedded
+`R.verifier`. -/
 def embedReduction (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) :
     Interactive.Reduction oSpec (protocol pSpec) StmtIn (fun _ => WitIn) (fun _ => StmtOut)
       (fun _ => StmtOut × WitOut) where
-  prover := embedProver R.prover
+  prover stmt wit := (embedProver R.prover stmt wit).withCoins
   verifier := embedVerifier R.verifier
 
 end Interactive.Legacy

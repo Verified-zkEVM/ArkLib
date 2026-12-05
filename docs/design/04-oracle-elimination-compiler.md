@@ -62,12 +62,14 @@ Instances: bounded-degree slots → PCS degree enforcement or low-degree tests. 
 `Com_A[R]` is heterogeneous by construction (`BackendAssignment`: per-resource backend, setup, encoding, ownership); the homogeneous `Com_F[R]` is the special case. The committed-schema transformer is normative — randomized commitment execution must never hide inside `Prop`:
 
 ```lean
-def ComProblem (A : BackendAssignment) (P : Problem S) : Problem (ComSchema A S) where
-  Witness ctx cc := Σ decoded : S.Claim ctx,
-                    P.Witness ctx decoded × A.OpeningWitness cc decoded
-  admissible ctx cc := …  -- WellFormedSetup ∧ EncodesPromise ∧ P.admissible on decoded
-  rel ctx cc w := P.rel ctx w.1 w.2.1 ∧ A.RealizesHandles cc w.1 w.2.2
+def ComProblem (A : BackendAssignment) (R : Relation.Family PublicCtx S) :
+    Relation.Family PublicCtx (ComSchema A S) := fun ctx =>
+  { Witness := fun cc => Σ decoded : S ctx,
+      (R ctx).Witness decoded × A.OpeningWitness cc decoded
+    rel := fun cc w => (R ctx).rel w.1 w.2.1 ∧ A.RealizesHandles cc w.1 w.2.2 }
 ```
+
+Place setup well-formedness in a theorem hypothesis or in the committed statement subtype.
 
 Commitment randomness and openings live in the **witness**; `RealizesHandles` is a deterministic relation (or the accepted outcome of a separately modeled commitment protocol). Witnesses are claim-dependent (`02` §6) precisely because of this transformer.
 

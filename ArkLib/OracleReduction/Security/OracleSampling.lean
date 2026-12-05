@@ -53,6 +53,20 @@ context and `α[<i]` is the preceding prover-message tuple. In the single-salt s
 `Statement := StmtIn × Salt`, so the query context is `(𝕩, τ)`.
 `sampleFiatShamirChallengeTable` samples one table of answers for all such queries. -/
 
+/-- Finite statements and prover messages give finitely many challenge keys. -/
+instance fintypeSRChallengeKeys {n : ℕ} {pSpec : ProtocolSpec n} {Statement : Type}
+    [Fintype Statement] [∀ i, Fintype (pSpec.Message i)] :
+    Fintype (ProtocolSpec.srVerifierMessageOracle Statement pSpec).Domain := by
+  -- Each prefix message type is definitionally the corresponding message type in `pSpec`.
+  letI : ∀ k : Fin (n + 1), Fintype (pSpec.MessagesUpTo k) := fun k => by
+    letI : ∀ i : pSpec.MessageIdxUpTo k, Fintype (pSpec.MessageUpTo k i) :=
+      fun i => (inferInstance :
+        Fintype (pSpec.Message ⟨i.1.castLE (by omega), i.property⟩))
+    infer_instance
+  dsimp only [ProtocolSpec.srVerifierMessageOracle, OracleInterface.toOracleSpec,
+    ProtocolSpec.challengeOracleInterfaceSR, OracleSpec.toPFunctor, OracleInterface.Query]
+  infer_instance
+
 /-- Construct a sampler for deterministic Fiat-Shamir challenge tables from the finite statement,
 message, and challenge types, with inhabited challenge types. Callers choose this sampler
 explicitly because `SampleableType` carries sampling data. -/
@@ -63,18 +77,6 @@ noncomputable def sampleableTypeFSChallengeOracle
     [∀ i, Fintype (pSpec.Message i)]
     [∀ i, Fintype (pSpec.Challenge i)] [∀ i, Inhabited (pSpec.Challenge i)] :
     SampleableType (QueryImpl (ProtocolSpec.fsVerifierMessageOracle Statement pSpec) Id) := by
-  -- Each prefix message type is definitionally the corresponding message type in `pSpec`.
-  letI : ∀ k : Fin (n + 1), Fintype (pSpec.MessagesUpTo k) := fun k => by
-    letI : ∀ i : pSpec.MessageIdxUpTo k, Fintype (pSpec.MessageUpTo k i) :=
-      fun i => (inferInstance :
-        Fintype (pSpec.Message ⟨i.1.castLE (by omega), i.property⟩))
-    infer_instance
-  -- The challenge-oracle domain is a sigma of a challenge index and its finite query type.
-  letI : Fintype (ProtocolSpec.fsVerifierMessageOracle Statement pSpec).Domain := by
-    dsimp only [ProtocolSpec.fsVerifierMessageOracle, ProtocolSpec.srVerifierMessageOracle,
-      OracleInterface.toOracleSpec, ProtocolSpec.challengeOracleInterfaceSR,
-      OracleSpec.toPFunctor, OracleInterface.Query]
-    infer_instance
   -- Spell out the dependent range family to keep synthesis from repeatedly unfolding the spec.
   letI : ∀ q : (ProtocolSpec.fsVerifierMessageOracle Statement pSpec).Domain,
       Fintype ((ProtocolSpec.fsVerifierMessageOracle Statement pSpec).Range q) :=

@@ -94,9 +94,9 @@ other row is excluded, and no row is open.
 | RS2 [53][frs2] | Private coordinates do not affect answers | ported: [test][nrs2] |
 | RS3 [60][frs3] | An impossible send has no oracle message | ported: [test][nrs3] |
 | RS4 [129][frs4] | Append keeps both suffix shapes | ported for the shapes: [test][nrs4]; the conversion is removed |
-| RS5 [143][frs5] | Append preserves node ownership | ported through the signature: [test][nrs5] |
-| RS6a [153][frs6a] | The prefix choice is receiver-owned | ported through the signature: [test][nrs6a] |
-| RS6b [157][frs6b] | Each suffix root is sender-owned | ported through the signature: [test][nrs6b] |
+| RS5 [143][frs5] | Append preserves node ownership | ported through the role assignment: [test][nrs5] |
+| RS6a [153][frs6a] | The prefix choice is receiver-owned | ported through the role assignment: [test][nrs6a] |
+| RS6b [157][frs6b] | Each suffix root is sender-owned | ported through the role assignment: [test][nrs6b] |
 | RS7 [162][frs7] | Concrete split/append round trip | ported: [test][nrs7] |
 | RS8 [169][frs8] | Splitting commutes with projection | ported: [test][nrs8] |
 | RS9 [200][frs9] | Component handlers answer both branches | ported: [test][nrs9] |

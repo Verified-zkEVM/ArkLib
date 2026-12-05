@@ -21,7 +21,7 @@ These entries are in
 | 7 | Round-by-round terminal obligations cover every ambient state |
 | 8 | Model definitions live in the security files |
 | 9 | Oracle append needs output compatibility on accepted prefix results |
-| 10 | Root obligations of state functions are guarded by the input promise |
+| 10 | Root obligations of state functions apply to every statement |
 | 11 | The public-coin sampler is presented beside the pure-end sampler |
 | 12 | Path-fiber splitting stays in ArkLib |
 | 13 | The oracle decision log is recorded in the core |
@@ -37,7 +37,7 @@ first four statuses. The [port table](port-logged-execution.md) explains them.
 
 | Entry | Departure | Status |
 | --- | --- | --- |
-| 19 | Writer instrumentation of the core runner (`TwoParty.Lens.run`) produces one entry per move, with the partial transcript, the querier and the queries. Erasing the entries gives the aggregate logs exactly. The code is in `Oracle/QueriesByMove.lean`, `Oracle/QueriesByMoveLaws.lean` and `Oracle/SentOracles.lean` | ported |
+| 19 | Writer instrumentation of the core runner (`TwoParty.Lens.run`) produces one entry per move, with the partial transcript, the querier and the queries. Erasing the entries gives the aggregate logs exactly. The code is in `Oracle/QueriesByMove.lean`, `Oracle/QueriesByMoveLemmas.lean` and `Oracle/SentOracles.lean` | ported |
 | 19 | P1 excludes intermediate verifier queries and the moves they were assigned to; prover moves and their partial transcripts remain | excluded by P1 |
 | 18 | Input data, input queries and oracle-node queries have independent universes; families specialize the general bundle API | equivalent: `OracleBundle` inputs remove the realization/response coupling, and oracle positions carry their own query interface. Since step 5 of the D2 migration, moves, node queries and bundle data all lie in `Type` |
 | 18 | Agreement preserves path-dependent output statements, oracle indices, carriers and interfaces, general bundle inputs, and statement-dependent RBR knowledge relations | equivalent: F7 and 3A use the unchanged owner interfaces; see the [Agreement inventory](sumcheck.md#agreement-universes-and-parent-limits) |

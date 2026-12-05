@@ -32,7 +32,7 @@ def roundVerdict {S T : Type} (evaluate : M → R → R)
 /-- The verdict of all interpreted messages, in chronological order. -/
 def verdict {State : ℕ → Type} {T : Type} (evaluate : M → R → R)
     (checks : RoundChecks R State) (finish : State 0 → T) :
-    (k : ℕ) → State k → Transcript oracleSig (protocol R M evaluate k) → Option T
+    (k : ℕ) → State k → Transcript oracleRoles (protocol R M evaluate k) → Option T
   | 0, st, _ => some (finish st)
   | k + 1, st, tr => (roundVerdict evaluate (checks k) st (message tr) (challenge tr)).bind
       fun mid => verdict evaluate checks finish k mid (tail tr)
@@ -52,7 +52,7 @@ def decision {State : ℕ → Type} {T : Type} (checks : RoundChecks R State)
 /-- Answering the interaction-layer decision computes the verdict for every interpreted carrier. -/
 theorem simulate_decision {State : ℕ → Type} {T : Type} (checks : RoundChecks R State)
     (finish : State 0 → T) : ∀ (k : ℕ) (st : State k)
-    (tr : Transcript oracleSig (protocol R M evaluate k)),
+    (tr : Transcript oracleRoles (protocol R M evaluate k)),
     simulateQ (oracleMessageImpl _ tr) (decision checks finish k st _ (toView _ tr)) =
       verdict evaluate checks finish k st tr := by
   intro k
@@ -63,8 +63,8 @@ theorem simulate_decision {State : ℕ → Type} {T : Type} (checks : RoundCheck
     rcases tr with ⟨msg, r, rest⟩
     rw [decision, simulateQ_bind]
     have hh : simulateQ (oracleMessageImpl (protocol R M evaluate (k + 1)) (⟨msg, r, rest⟩ :
-        Transcript oracleSig (protocol R M evaluate (k + 1))))
-        (simulateQ ⟨headQuery (Transcript.path (l := oracleSig) (s := _) ⟨msg, r, rest⟩)⟩
+        Transcript oracleRoles (protocol R M evaluate (k + 1))))
+        (simulateQ ⟨headQuery (Transcript.path (roles := oracleRoles) (s := _) ⟨msg, r, rest⟩)⟩
           (checks k st r).run) = roundVerdict evaluate (checks k) st msg r :=
       QueryImpl.simulateQ_simulateQ_eq_of_apply (fun x => simulate_head _ x) _
     change (simulateQ _ (simulateQ _ (checks k st r).run) >>= _) = _
@@ -73,8 +73,8 @@ theorem simulate_decision {State : ℕ → Type} {T : Type} (checks : RoundCheck
     | none => simp [verdict, h, message, challenge]; rfl
     | some mid =>
       change simulateQ _ (simulateQ
-        (tailLift (Transcript.path (l := oracleSig) (s := _) ⟨msg, r, rest⟩)) _) = _
-      rw [simulate_tail (⟨msg, r, rest⟩ : Transcript oracleSig (protocol R M evaluate (k + 1)))]
+        (tailLift (Transcript.path (roles := oracleRoles) (s := _) ⟨msg, r, rest⟩)) _) = _
+      rw [simulate_tail (⟨msg, r, rest⟩ : Transcript oracleRoles (protocol R M evaluate (k + 1)))]
       change simulateQ (oracleMessageImpl _ rest)
         (decision checks finish k mid _ (toView _ rest)) = _
       rw [ih]
@@ -95,7 +95,7 @@ theorem simulate_verifier {ι : Type} {ambient : OracleSpec ι} {inputs : Oracle
     {m : Type → Type} [Monad m] [LawfulMonad m]
     (impl : QueryImpl ambient m) {State : ℕ → Type} {T : Type}
     (checks : RoundChecks R State) (finish : State 0 → T) (k : ℕ) (st : State k)
-    (data : inputs.Data) (tr : Transcript oracleSig (protocol R M evaluate k)) :
+    (data : inputs.Data) (tr : Transcript oracleRoles (protocol R M evaluate k)) :
     simulateQ (QueryImpl.addLift impl ((pathBundle inputs _
       tr.path).answer (data, oracleMessages _ tr)))
       ((verifier ambient inputs checks finish k).decide st _ (toView _ tr)).run =
@@ -109,16 +109,16 @@ any evaluated message carrier. -/
 theorem verifier_run {ι : Type} (ambient : OracleSpec ι) (inputs : OracleBundle)
     {State : ℕ → Type} {T : Type}
     (checks : RoundChecks R State) (finish : State 0 → T) (k : ℕ) (st : State k)
-    (data : inputs.Data) {Out : Transcript oracleSig (protocol R M evaluate k) → Type}
-    (prover : Prover oracleSig ambient (protocol R M evaluate k) Out) :
+    (data : inputs.Data) {Out : Transcript oracleRoles (protocol R M evaluate k) → Type}
+    (prover : Prover oracleRoles ambient (protocol R M evaluate k) Out) :
     (verifier ambient inputs checks finish k).run st data prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (protocol R M evaluate k)
         (prover.simulate ⟨fun q => liftM
-          ((ambient + challengeSpec oracleSig (protocol R M evaluate k)).query (.inl q))⟩)
-        (sampler oracleSig _ (fun c => liftM
-          ((ambient + challengeSpec oracleSig (protocol R M evaluate k)).query (.inr c))))
+          ((ambient + challengeSpec oracleRoles (protocol R M evaluate k)).query (.inl q))⟩)
+        (sampler oracleRoles _ (fun c => liftM
+          ((ambient + challengeSpec oracleRoles (protocol R M evaluate k)).query (.inr c))))
       pure (⟨tr, out, (verdict evaluate checks finish k st tr).map (fun t => (t, data))⟩ :
-        Outcome oracleSig _ Out (fun _ => T × inputs.Data))) := by
+        Outcome oracleRoles _ Out (fun _ => T × inputs.Data))) := by
   rw [OracleVerifier.run_eq]
   refine bind_congr fun result => ?_
   rcases result with ⟨tr, out, u⟩

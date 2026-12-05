@@ -38,6 +38,9 @@ This is the salted game of [CO25, Definition 3.12] with salt sizes `δ = (δ₁,
 with a single salt before the first round. The duplex-sponge Fiat–Shamir transformation needs
 exactly this case.
 
+Single-salt public-coin guarantees transfer to the keyed plain game with the same query budget
+and error when the challenge keys are finite and the table is sampled uniformly.
+
 Per-round salts, as in [ChiesaYogev2024, Definition 13.2.1] and general CO25, have no separate
 definition here. They are expressed by the unsalted game (`Salt := Unit`) on
 `ProtocolSpec.addSalt`, whose prover messages carry the round's salt, with a verifier that
@@ -52,13 +55,14 @@ The interaction layer (`Interactive.StateRestoration`) defines per-round salts d
 
 ## Eager sampling of the SR table
 
-The `init` argument samples the whole verifier-message table up front, as a function
-`QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id`. Sampling a uniform table eagerly
-requires a finite domain, so instantiations that sample it uniformly (and, in the same way, a
-random oracle on statements) assume a finite statement type. The uniform table sampler
-`OracleReduction.sampleFiatShamirChallengeTable` asks for `Fintype` statement, message, and
-challenge types.
-Lazy sampling of the table would remove that assumption.
+The `init` argument samples a deterministic verifier-message table of type
+`QueryImpl (srVerifierMessageOracle (StmtIn × Salt) pSpec) Id`. Each key includes only the
+prover messages preceding that challenge. The key type can be finite even when the final
+prover message has infinite type.
+
+`OracleReduction.sampleFiatShamirChallengeTable` constructs a uniform initializer from
+`Fintype` instances for the statement–salt pairs, prover messages and challenges, with
+inhabited challenges.
 
 ## References
 

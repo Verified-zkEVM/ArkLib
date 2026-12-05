@@ -108,11 +108,11 @@ first move stays in that move's entry.
 | L121, the final transcript has oracle message 17 | ported | [moveSummary] reads 17 from the actual completed transcript. |
 | L178, input 7, accepted export 18, sent log and world order | ported | [closing] and [faults] keep all these observations together with arbitrary private output. |
 | L178, setup, send, reception and decision entry groups | excluded by P1 | P1 excludes the separate effectful verifier reception group `[1]`. It now runs in the final decision together with `[2]`. |
-| L178, queries by move for the remaining allowed groups | ported | [queriesByMoveLaws] keeps explicit setup, the moves' entries and the decision entry, with full-log and ordinary erasure. The reception action that P1 excludes is identified separately above. |
+| L178, queries by move for the remaining allowed groups | ported | [queriesByMoveLemmas] keeps explicit setup, the moves' entries and the decision entry, with full-log and ordinary erasure. The reception action that P1 excludes is identified separately above. |
 | L194, explicit rejection | ported | [accessTerminal] keeps the actual transcript, arbitrary private output, prover log, decision source log and world history with `.ok none`. |
 | L198, explicit fault 17 | removed | The old verifier returned `.fault 17` itself, as in TerminalRun L66. A core verdict is an `Option`, so a verifier cannot return a fault. Label 17 survives only as a handler failure, in [faults]. |
-| L201, closing audit of the run by moves | ported | `map_fst_runWithQueriesByMove` and `toLog_runWithQueriesByMove` in [queriesByMoveLaws] keep the ordinary outcome, including its closed optional verdict and output oracles. |
-| L202, closing audit of the decision in the run by moves | ported | [queriesByMoveLaws] preserves the closed optional verdict of the actual run under log projection. [optionalClosing] gives the separate `Except.map` equation for closing an optional verdict. |
+| L201, closing audit of the run by moves | ported | `map_fst_runWithQueriesByMove` and `toLog_runWithQueriesByMove` in [queriesByMoveLemmas] keep the ordinary outcome, including its closed optional verdict and output oracles. |
+| L202, closing audit of the decision in the run by moves | ported | [queriesByMoveLemmas] preserves the closed optional verdict of the actual run under log projection. [optionalClosing] gives the separate `Except.map` equation for closing an optional verdict. |
 
 ## SourceRoutingExample.lean
 
@@ -137,14 +137,14 @@ The old-layer file is named `NativeRuntime.lean`. This heading describes what it
 | --- | --- | --- |
 | L79, setup, prefix and suffix share one counter, with a dependent private output | ported | [countSetup] keeps both actual answers, the private output in `Fin (first + 1)`, raw decision requests, final state and world trace. |
 | L106, direct runtime without setup | ported | [countDirect] keeps the two actual sends and final count 2. |
-| L125, direct adapter by moves agrees with the logged runtime | ported | `simulateQ_toLog_runWithQueriesByMove` in [queriesByMoveLaws] preserves the existing logged execution under every lawful interpreter, including the persistent stateful runtime. [queriesByMoveContract] checks the same runtime state. |
+| L125, direct adapter by moves agrees with the logged runtime | ported | `simulateQ_toLog_runWithQueriesByMove` in [queriesByMoveLemmas] preserves the existing logged execution under every lawful interpreter, including the persistent stateful runtime. [queriesByMoveContract] checks the same runtime state. |
 | L228, expanded export keeps raw input and both sent answers | ported | [append] keeps private memory, claim 10, the raw input, prefix and suffix requests, state 3 and the ordered world answers. |
 | L263, one export request expands to two raw requests | ported | [raw] uses the same logging-after-substitution law and keeps both answers. |
-| L276, expanded run by moves and logged runtime agree | ported | [queriesByMoveLaws] commutes with full-log erasure after routing, and its interpreter law preserves the persistent runtime observation. The existing [append] and [raw] tests keep the expanded source queries. |
+| L276, expanded run by moves and logged runtime agree | ported | [queriesByMoveLemmas] commutes with full-log erasure after routing, and its interpreter law preserves the persistent runtime observation. The existing [append] and [raw] tests keep the expanded source queries. |
 | L285, direct logged erasure audit | ported | [erasure] and [audit]. |
 | L286, runtime erasure audit | ported | [runtimeErasure] and [audit]. |
 | L287, logging-after-substitution audit | ported | [raw] and [audit] use `OracleComp.withQueryLog_simulateQ`. |
-| L288, outcome audit of the run by moves and the logged run | ported | `toLog_runWithQueriesByMove`, `map_fst_runWithQueriesByMove` and `simulateQ_toLog_runWithQueriesByMove` in [queriesByMoveLaws]. |
+| L288, outcome audit of the run by moves and the logged run | ported | `toLog_runWithQueriesByMove`, `map_fst_runWithQueriesByMove` and `simulateQ_toLog_runWithQueriesByMove` in [queriesByMoveLemmas]. |
 
 ## QueryBounds.lean
 
@@ -174,7 +174,7 @@ tests][access] supply the typed access and cost certificates.
 | L266, the decision entry's partial transcript shows the oracle was sent, and cost 5 | ported | [decisionEntryIsSent] shows that the oracles in the actual decision entry's bundle were sent. [availableCost] pairs that permission for the exact doubled-export route with its cost-five bound. |
 | L277, old node name survives inclusion from the join to the end | ported | [joinEntryNode] uses `SentOracleMessageIndex.node_lift` for the actual produced partial transcripts. `firstMovesLe_node` and `availableMap_node` in [sentOracles] give the general laws. |
 | L286, no budget makes the fresh oracle sent at the actual join | ported | [joinEntryIsSent] excludes the fresh oracle occurrence independently of any cost budget. [decisionEntryIsSent] identifies that occurrence at the decision entry. |
-| L300, raw log of the run by moves is old/old/fresh | ported | [queriesByMoveSourceLog] keeps the exact old/old/fresh log, private output 3 and verdict 4. [queriesByMoveLaws] proves that the full log agrees for every prover. |
+| L300, raw log of the run by moves is old/old/fresh | ported | [queriesByMoveSourceLog] keeps the exact old/old/fresh log, private output 3 and verdict 4. [queriesByMoveLemmas] proves that the full log agrees for every prover. |
 | L320, routed cost cannot be bounded by 4 | ported | The inhabited cost-five witness that excludes a bound of four is ported in the oracle-access tests ([access]). |
 
 ## RuntimeQueryBounds.lean
@@ -226,12 +226,12 @@ instruments both strategies before calling `TwoParty.Lens.run`. `OracleVerifier.
 supplies the single interaction-and-decision sequence for the ordinary run, both aggregate logged
 runs, the queries by move and the ambient queries by move. The aggregate logged runs `runWithLog`
 and `runWithAmbientLog` log directly with `withLogging` and build no partial transcripts.
-`toLog_runWithQueriesByMove` and `toLog_runWithAmbientQueriesByMove` in [queriesByMoveLaws] prove
+`toLog_runWithQueriesByMove` and `toLog_runWithAmbientQueriesByMove` in [queriesByMoveLemmas] prove
 that forgetting the move boundaries gives them. Erasure follows from the general `MoveInstrumentation.run_mapMovesWith`
 law and from the writer and monad laws. The law is added next to its use because the pinned PolyFun
 lacks it. No row about the queries by move changes status.
 
-[queriesByMoveLaws] supplies ordinary, full-log and ambient-log erasure, ordered per-entry
+[queriesByMoveLemmas] supplies ordinary, full-log and ambient-log erasure, ordered per-entry
 concatenation and agreement under interpreters. [sentOracles] supplies the `IsSent` predicate and
 inclusion. Its general laws are weaker than the concrete checks:
 `runWithQueriesByMove_before_le` proves that the partial transcript of each recorded entry extends
@@ -254,7 +254,7 @@ at `0` and removed that test.
 
 The rows above link the access port table for their full statements, exact targets and the
 qualifications from P1. Proofs that an oracle was sent use [sentOracles]. Observations of produced
-entries use [queriesByMove] and [queriesByMoveLaws]. Typed access and whole-run logs remain extra checks.
+entries use [queriesByMove] and [queriesByMoveLemmas]. Typed access and whole-run logs remain extra checks.
 
 [faults]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/LoggedExecution.lean#L224
 [totalFaults]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/LoggedExecution.lean#L251
@@ -294,7 +294,7 @@ entries use [queriesByMove] and [queriesByMoveLaws]. Typed access and whole-run 
 [routedAvailable]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/RoutedAccess.lean#L295
 [availableCost]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/QueryCost.lean#L84
 
-[queriesByMoveLaws]: ../../../ArkLib/Interactive/Oracle/QueriesByMoveLaws.lean
+[queriesByMoveLemmas]: ../../../ArkLib/Interactive/Oracle/QueriesByMoveLemmas.lean
 [sentOracles]: ../../../ArkLib/Interactive/Oracle/SentOracles.lean
 [queriesByMoveContract]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/LoggedExecution.lean#L944
 [actualPartialTranscripts]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/LoggedExecution.lean#L963

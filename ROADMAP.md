@@ -168,8 +168,9 @@ entry says so, the specification is not claimed to be executable.
 - **Reusable components** ([`ProofSystem/Component/`](ArkLib/ProofSystem/Component/)), including
   one witness-sending stage shared by Plonk and Spartan (`SendWitness.lean`) and batched quotient
   zero tests.
-- **Fiat-Shamir**: the basic transform and its completeness under fixed tables and a lazy random
-  oracle ([`OracleReduction/FiatShamir/`](ArkLib/OracleReduction/FiatShamir/)).
+- **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
+  duplex-sponge construction and perfect completeness
+  ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)).
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
   state-restoration knowledge soundness for fixed-round public-coin protocols with error
@@ -219,7 +220,7 @@ entry says so, the specification is not claimed to be executable.
   commitments and Fiat-Shamir transcripts. The
   [compiler design](docs/design/04-oracle-elimination-compiler.md) and
   [issue #627](https://github.com/Verified-zkEVM/ArkLib/issues/627) describe the approach. The
-  duplex-sponge variant of Fiat-Shamir is not yet formalized.
+  duplex-sponge security and zero-knowledge proofs remain to be formalized.
 - **Hachi recursion.** The recursive opening of [NOZ26] is not formalized, and an earlier
   unfinished implementation was removed. Any recursive opening would be new work; the
   [audit](docs/kb/audits/noz26-recursion-z-packing.md) records the obstacle.

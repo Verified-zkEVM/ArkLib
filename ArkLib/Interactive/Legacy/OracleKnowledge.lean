@@ -12,10 +12,11 @@ public import ArkLib.Interactive.Legacy.Security
 # Straight-line knowledge soundness for embedded legacy oracle verifiers
 
 Legacy knowledge soundness of an oracle verifier `V` is knowledge soundness of the induced plain
-verifier `V.toVerifier`. This file transfers it to the embedded oracle verifier
-`embedOracleVerifier V` on the oracle tree, in the classical straight-line oracle interface
-`OracleVerifier.classicalStraightLine`, with challenges drawn by the reindexed legacy challenge
-implementation `oracleChallengeImpl challengeQueryImpl`.
+verifier `V.toVerifier`. This file transfers it to `embedOracleVerifier V` in the classical
+straight-line oracle interface. The experiment draws challenges from the reindexed legacy
+implementation `oracleChallengeImpl challengeQueryImpl`. The oracle slots are private coins,
+world queries and challenges, in that order. The verifier uses the identity world embedding.
+The legacy comparison gives the prover and extractor access to the same uniform coin oracle.
 
 * The logged prover-sampler run of the oracle tree is the logged run of the transported prover on
   the plain tree (`runEq_ambientLogged_oracleProver`): the same decoded transcript, outputs,
@@ -24,13 +25,15 @@ implementation `oracleChallengeImpl challengeQueryImpl`.
   oracle decision is logged before its input-oracle and message queries are answered; the legacy
   decision answers them by `simOracle2`, without ambient queries.
 * Extractors correspond through the oracle transcript equivalence (`liftOracleExtractor`,
-  `lowerOracleExtractor`). The transfers `oracleKnowledgeSoundnessWith_iff` and
-  `oracleKnowledgeSoundness_iff` keep the relations, the error, the rejection semantics and
-  explicit extraction failure.
+  `lowerOracleExtractor`). The equivalences `oracleKnowledgeSoundnessWith_iff` and
+  `oracleKnowledgeSoundness_iff` compare the coin-enabled legacy predicates to their
+  interaction-layer counterparts. The theorems `oracleKnowledgeSoundnessWith_of_legacy` and
+  `oracleKnowledgeSoundness_of_legacy` transfer guarantees for the original legacy predicates.
+  Both extractor interfaces receive world logs.
 * Along an equality of oracle trees, transporting a verifier, its challenge oracle and its honest
   prover preserves knowledge soundness and completeness for legacy relations
-  (`knowledgeSoundness_cast`, `completeness_cast`), with the output judgement
-  `knowledgeJudgementOn` read on either tree.
+  (`knowledgeSoundness_cast`, `completeness_cast`). On each tree the output judgement reads
+  the verdict from the verifier and the claim and witness from the prover's output.
 -/
 
 @[expose] public section
@@ -53,10 +56,13 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpe
 
 /-! ### Extractors -/
 
+local notation "CoinWorld" => unifSpec + oSpec
+
 /-- The interaction-layer view of a legacy straight-line extractor of an oracle verifier: it reads
 the transcript decoded from the oracle tree, and the same two shared-oracle logs. -/
 def liftOracleExtractor
-    (E : _root_.Extractor.Straightline oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec) :
+    (E : _root_.Extractor.StraightlineWithCoins oSpec
+      (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec) :
     Interactive.Extractor.OracleStraightLine oSpec (oracleProtocol pSpec)
       (fun _ : StmtIn × (∀ i, OStmtIn i) => WitIn) (fun _ => WitOut) :=
   fun stmt tr w pl vl => E stmt w (oracleDecode pSpec tr) pl vl
@@ -65,10 +71,11 @@ def liftOracleExtractor
 def lowerOracleExtractor
     (E : Interactive.Extractor.OracleStraightLine oSpec (oracleProtocol pSpec)
       (fun _ : StmtIn × (∀ i, OStmtIn i) => WitIn) (fun _ => WitOut)) :
-    _root_.Extractor.Straightline oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec :=
+    _root_.Extractor.StraightlineWithCoins oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec :=
   fun stmt w T pl vl => E stmt ((oracleTranscriptEquiv pSpec).symm T) w pl vl
 
 omit [∀ t, Inhabited (oSpec.Range t)] Oₛᵢ Oₛₒ in
+/-- Lifting the legacy view of an interaction-layer extractor recovers the extractor. -/
 @[simp] theorem liftOracleExtractor_lowerOracleExtractor
     (E : Interactive.Extractor.OracleStraightLine oSpec (oracleProtocol pSpec)
       (fun _ : StmtIn × (∀ i, OStmtIn i) => WitIn) (fun _ => WitOut)) :
@@ -88,46 +95,54 @@ the log of the legacy decision, in which `simOracle2` answers those queries with
 queries. -/
 theorem oracleExtractionGame_embed
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
-    (E : _root_.Extractor.Straightline oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec)
+    (E : _root_.Extractor.StraightlineWithCoins oSpec (StmtIn × ∀ i, OStmtIn i)
+      WitIn WitOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i)
-    (adv : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec)
+    (adv : Interactive.Prover oracleRoles CoinWorld (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut)) :
     (fun z => z.1.2.2.map fun t => ((stmt, oStmt), z.2, t, z.1.2.1.2)) <$>
-        (embedOracleVerifier V).extractionGame (fun _ o => o.2) (liftOracleExtractor E)
-          (stmt, oStmt) adv =
-      ((fun z => ((oracleDecode pSpec z.1.1, z.1.2.1), z.2)) <$> ambientLogged
-        (Interaction.TwoParty.Lens.run (oracleProtocol pSpec)
-          (adv.simulate ⟨fun q =>
-            liftM ((oSpec + challengeSpec oracleSig (oracleProtocol pSpec)).query (.inl q))⟩)
-          (sampler oracleSig (oracleProtocol pSpec) (fun c =>
-            liftM ((oSpec + challengeSpec oracleSig (oracleProtocol pSpec)).query
-              (.inr c)))))) >>=
-        knowledgeTail (challengeSpec oracleSig (oracleProtocol pSpec)) V.toVerifier E
-          (stmt, oStmt) := by
+        (embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
+          (liftOracleExtractor E) (stmt, oStmt) adv =
+      simulateQ QueryImpl.reassocRight
+        (((fun z => ((oracleDecode pSpec z.1.1, z.1.2.1), z.2)) <$> ambientLogged
+          (Interaction.TwoParty.Lens.run (oracleProtocol pSpec)
+            (adv.simulate ⟨fun q => liftM ((CoinWorld +
+              challengeSpec oracleRoles (oracleProtocol pSpec)).query (.inl q))⟩)
+            (sampler oracleRoles (oracleProtocol pSpec) (fun c => liftM ((CoinWorld +
+              challengeSpec oracleRoles (oracleProtocol pSpec)).query (.inr c)))))) >>=
+          knowledgeTail (challengeSpec oracleRoles (oracleProtocol pSpec))
+            (V.toVerifier.liftOracles (targetSpec := CoinWorld)) (combinedExtractor E)
+            (stmt, oStmt)) := by
   have hF : (fun z => z.1.2.2.map fun t => ((stmt, oStmt), z.2, t, z.1.2.1.2)) <$>
-        (embedOracleVerifier V).extractionGame (fun _ o => o.2) (liftOracleExtractor E)
-          (stmt, oStmt) adv =
+        (embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
+          (liftOracleExtractor E) (stmt, oStmt) adv =
       (embedOracleVerifier V).runWithAmbientLog stmt oStmt adv >>= fun y =>
         match y.1.2.2 with
         | none => pure none
         | some t => (fun ex => some ((stmt, oStmt), ex, t, y.1.2.1.2)) <$>
             liftComp (E (stmt, oStmt) y.1.2.1.2 (oracleDecode pSpec y.1.1) y.2.1 y.2.2).run
-              (oSpec + challengeSpec oracleSig (oracleProtocol pSpec)) := by
-    rw [Interactive.OracleVerifier.extractionGame]
+              (unifSpec + (oSpec + challengeSpec oracleRoles (oracleProtocol pSpec))) := by
+    rw [Interactive.OracleVerifier.extractionGame, Interactive.OracleVerifier.liftWorld_self]
     refine (_root_.map_bind _ _ _).trans (bind_congr fun x => ?_)
-    rcases x with ⟨⟨tr, out, _ | v⟩, pl, vl⟩ <;> simp [liftOracleExtractor]
-  have hlog := Interactive.OracleVerifier.runWithLog_fst (embedOracleVerifier V) stmt oStmt adv
-  dsimp only at hlog
-  rw [hF, ← Interactive.OracleVerifier.map_runWithLog_eq_runWithAmbientLog, hlog]
-  simp only [ambientLogged, bind_map_left, bind_assoc]
+    rcases x with ⟨⟨tr, out, _ | v⟩, pl, vl⟩ <;>
+      simp [liftOracleExtractor, Interactive.Extractor.OutputReader.ofPair]
+  rw [hF, Interactive.OracleVerifier.runWithAmbientLog_eq]
+  simp only [bind_assoc, simulateQ_bind, bind_map_left]
+  rw [← reassocRight_run
+      ⟨fun q => liftM
+        ((CoinWorld + challengeSpec oracleRoles (oracleProtocol pSpec)).query (.inl q))⟩
+      ⟨fun q => liftM
+        ((CoinWorld + challengeSpec oracleRoles (oracleProtocol pSpec)).query (.inr q))⟩
+      (fun _ => rfl) (fun _ => rfl) adv, withWorldQueryLog_reassocRight]
+  simp only [simulateQ_map, bind_map_left]
   refine bind_congr fun x => ?_
-  rw [simulateQ_embedOracleVerifier_decide, run_withLogging_inl, embedOracleVerifier_outputMap_f]
-  simp only [knowledgeTail, _root_.OracleVerifier.toVerifier, OptionT.mk, simulateQ_map,
-    WriterT.run_map, liftComp_map, bind_map_left, LawfulMonad.pure_bind]
+  rcases x with ⟨⟨tr, out, ⟨⟩⟩, pl⟩
+  rw [simulateQ_reassocRight_knowledgeTail, simulateQ_embedOracleVerifier_decide,
+    embedOracleVerifier_outputMap_f]
+  simp only [_root_.OracleVerifier.toVerifier, OptionT.run_mk, simulateQ_map, WriterT.run_map,
+    bind_map_left]
   refine bind_congr fun r => ?_
-  rcases r with ⟨_ | so, vl⟩
-  · simp
-  · simp
+  rcases r with ⟨_ | so, vl⟩ <;> simp
 
 omit [∀ t, Inhabited (oSpec.Range t)] in
 /-- **Logged prover phase on the oracle tree.** For every starting state, the decoded logged
@@ -136,26 +151,27 @@ transported prover on the plain tree, including the transcript, prover output, s
 final shared state. -/
 theorem runEq_ambientLogged_oracleProver (impl : QueryImpl oSpec (StateT σ ProbComp))
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp) {X : Type}
-    (p : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec) (fun _ => X)) :
+    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) (fun _ => X)) :
     RunEq (expHandler impl (oracleChallengeImpl chImpl))
       (expHandler impl (plainChallengeImpl chImpl))
-      ((fun z : ((_ : Transcript oracleSig (oracleProtocol pSpec)) × X × PUnit) × QueryLog oSpec =>
+      ((fun z : ((_ : Transcript oracleRoles (oracleProtocol pSpec)) × X × PUnit) × QueryLog oSpec
+        =>
           ((oracleDecode pSpec z.1.1, z.1.2.1), z.2)) <$> ambientLogged
         (Interaction.TwoParty.Lens.run (oracleProtocol pSpec)
           (p.simulate ⟨fun q =>
-            liftM ((oSpec + challengeSpec oracleSig (oracleProtocol pSpec)).query (.inl q))⟩)
-          (sampler oracleSig (oracleProtocol pSpec) (fun c =>
-            liftM ((oSpec + challengeSpec oracleSig (oracleProtocol pSpec)).query
+            liftM ((oSpec + challengeSpec oracleRoles (oracleProtocol pSpec)).query (.inl q))⟩)
+          (sampler oracleRoles (oracleProtocol pSpec) (fun c =>
+            liftM ((oSpec + challengeSpec oracleRoles (oracleProtocol pSpec)).query
               (.inr c))))))
-      ((fun z : ((_ : Transcript plainSig (protocol pSpec)) × X × PUnit) × QueryLog oSpec =>
+      ((fun z : ((_ : Transcript plainRoles (protocol pSpec)) × X × PUnit) × QueryLog oSpec =>
           ((decode pSpec z.1.1, z.1.2.1), z.2)) <$> ambientLogged
         (Interaction.TwoParty.Lens.run (protocol pSpec)
           (Interactive.Prover.simulate ⟨fun q =>
-              liftM ((oSpec + challengeSpec plainSig (protocol pSpec)).query (.inl q))⟩
+              liftM ((oSpec + challengeSpec plainRoles (protocol pSpec)).query (.inl q))⟩
             (toPlainFrom .focal 0 n (Nat.zero_add n) p :
-              Interactive.Prover plainSig oSpec (protocol pSpec) (fun _ => X)))
-          (sampler plainSig (protocol pSpec) (fun c =>
-            liftM ((oSpec + challengeSpec plainSig (protocol pSpec)).query (.inr c)))))) :=
+              Interactive.Prover plainRoles oSpec (protocol pSpec) (fun _ => X)))
+          (sampler plainRoles (protocol pSpec) (fun c =>
+            liftM ((oSpec + challengeSpec plainRoles (protocol pSpec)).query (.inr c)))))) :=
   RunEq.of_eq fun st => by
     rw [simulateQ_map, StateT.run_map, run_ambientLogged_nil, simulateQ_map, StateT.run_map,
       run_ambientLogged_nil, Functor.map_map, Functor.map_map,
@@ -167,14 +183,16 @@ theorem runEq_ambientLogged_oracleProver (impl : QueryImpl oSpec (StateT σ Prob
 
 /-! ### Transfers -/
 
-/-- The output judgement of a legacy relation on the oracle tree: the verifier's output statement
-and output oracle data, with the prover's output witness. -/
-def oracleKnowledgeJudgement (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) :
-    OutputJudgement (Outcome oracleSig (oracleProtocol pSpec)
-      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i)))
-      ((legacyRel relOut).const (Path (oracleProtocol pSpec))) :=
-  OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
-    (fun obs _ _ => obs.2.1.2)
+/-- Decode a legacy oracle prover's output on an oracle tree. Validity and extraction use the same
+output witness. -/
+def knowledgeOutputDecoderOn {J T WOut : Type} {B : J → Type}
+    (protocol : OracleProtocol) (relOut : Set ((T × ∀ j, B j) × WOut)) :
+    Interactive.Extractor.OutputDecoder (roles := oracleRoles)
+      (ProverOut := fun _ => (T × (∀ j, B j)) × WOut) (WitOut := fun _ => WOut)
+      ((legacyRel relOut).const (Path protocol)) where
+  claim _ out := some out.1
+  witness := Interactive.Extractor.OutputReader.ofPair
+  convert _ _ := id
 
 variable [∀ i, SampleableType (pSpec.Challenge i)]
 
@@ -182,206 +200,256 @@ variable [∀ i, SampleableType (pSpec.Challenge i)]
 interaction-layer measure of the knowledge bad event on the extraction game of any oracle-tree
 prover whose transport is the legacy prover's plain embedding. -/
 theorem prEvent_legacy_oracleKnowledge [MeasurableSpace WitIn] {Aux : Type}
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
-    (E : _root_.Extractor.Straightline oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec)
+    (E : _root_.Extractor.StraightlineWithCoins oSpec (StmtIn × ∀ i, OStmtIn i)
+      WitIn WitOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (aux : Aux)
-    (P : _root_.Prover oSpec (StmtIn × ∀ i, OStmtIn i) Aux (StmtOut × ∀ i, OStmtOut i) WitOut
-      pSpec)
-    (adv : Interactive.Prover oracleSig oSpec (oracleProtocol pSpec)
+    (P : _root_.Prover CoinWorld (StmtIn × ∀ i, OStmtIn i) Aux
+      (StmtOut × ∀ i, OStmtOut i) WitOut pSpec)
+    (adv : Interactive.Prover oracleRoles CoinWorld (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut))
     (hadv : toPlainFrom .focal 0 n (Nat.zero_add n) adv = embedProver P (stmt, oStmt) aux)
     (hW : ∀ s : Set WitIn, MeasurableSet s) :
-    Pr{let r ← OptionT.mk (experiment init impl ProtocolSpec.challengeQueryImpl
-        (ambientLogged (P.run (stmt, oStmt) aux) >>=
-          knowledgeTail [pSpec.Challenge]ₒ V.toVerifier E (stmt, oStmt)))}[
+    Pr{let r ← OptionT.mk ((world.withImports.prod
+          (.ofStateless (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))).experiment
+        (liftComp (ambientLogged (P.run (stmt, oStmt) aux) >>=
+          knowledgeTail [pSpec.Challenge]ₒ (V.toVerifier.liftOracles (targetSpec := CoinWorld))
+            (combinedExtractor E) (stmt, oStmt)) _))}[
         (∀ w ∈ r.2.1, (r.1, w) ∉ relIn) ∧ (r.2.2.1, r.2.2.2) ∈ relOut] =
-      letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
+      letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
         (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut)
         (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-      𝒟[experiment init impl (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
-        ((embedOracleVerifier V).extractionGame (fun _ o => o.2) (liftOracleExtractor E)
-          (stmt, oStmt) adv)]
-        {z | (oracleKnowledgeJudgement relOut).valid z.1 ∧
+      𝒟[(world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))).experiment
+        ((embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
+          (liftOracleExtractor E) (stmt, oStmt) adv)]
+        {z | (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut).judgement.valid z.1 ∧
           ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel (stmt, oStmt) wit} := by
-  let : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
+  let : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-  have hprover := runEq_ambientLogged_oracleProver impl ProtocolSpec.challengeQueryImpl adv
+  have hprover := runEq_ambientLogged_oracleProver world.withImports.impl
+    ProtocolSpec.challengeQueryImpl adv
   rw [hadv] at hprover
-  have hrun : experiment init impl (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
+  have hrun :
+      (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))).experiment
       ((fun z => z.1.2.2.map fun t => ((stmt, oStmt), z.2, t, z.1.2.1.2)) <$>
-        (embedOracleVerifier V).extractionGame (fun _ o => o.2) (liftOracleExtractor E)
-          (stmt, oStmt) adv) =ᵈ
-      experiment init impl ProtocolSpec.challengeQueryImpl
-        (ambientLogged (P.run (stmt, oStmt) aux) >>=
-          knowledgeTail [pSpec.Challenge]ₒ V.toVerifier E (stmt, oStmt)) := by
-    refine experiment_evalDistEq_of_runEq init impl _ _ ?_
-    rw [oracleExtractionGame_embed]
+        (embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
+          (liftOracleExtractor E) (stmt, oStmt) adv) =ᵈ
+      (world.withImports.prod
+        (.ofStateless (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))).experiment
+        (liftComp (ambientLogged (P.run (stmt, oStmt) aux) >>=
+          knowledgeTail [pSpec.Challenge]ₒ (V.toVerifier.liftOracles (targetSpec := CoinWorld))
+            (combinedExtractor E) (stmt, oStmt)) _) := by
+    rw [oracleExtractionGame_embed, ← OracleComp.reassocRight,
+      StatefulOracle.experiment_reassocRight]
+    refine experiment_prod_ofStateless_evalDistEq world.withImports _ _ ?_
     exact RunEq.bind (fun st => (hprover st).trans
-        (runEq_ambientLogged_prover impl _ P (stmt, oStmt) aux st))
-      (runEq_knowledgeTail impl _ _ V.toVerifier E (stmt, oStmt))
-  have hmeas : MeasurableSet {z : Outcome oracleSig (oracleProtocol pSpec)
+        (runEq_ambientLogged_prover world.withImports.impl _ P (stmt, oStmt) aux st))
+      (runEq_knowledgeTail world.withImports.impl _ _
+        (V.toVerifier.liftOracles (targetSpec := CoinWorld)) (combinedExtractor E) (stmt, oStmt))
+  have hmeas : MeasurableSet {z : Outcome oracleRoles (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i)) ×
         Option WitIn |
-      (oracleKnowledgeJudgement relOut).valid z.1 ∧
+      (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut).judgement.valid z.1 ∧
         ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel (stmt, oStmt) wit} :=
-    show MeasurableSet (Prod.fst ⁻¹' {obs | (oracleKnowledgeJudgement relOut).valid obs} ∩
+    show MeasurableSet (Prod.fst ⁻¹'
+      {obs | (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut).judgement.valid obs} ∩
       Prod.snd ⁻¹' {o : Option WitIn | ∀ wit ∈ o, ¬ (legacyRel relIn).rel (stmt, oStmt) wit})
       from (measurable_fst MeasurableSpace.measurableSet_top).inter
         (measurable_snd (Option.measurableSet_option_iff.mpr (hW _)))
-  rw [OptionT.prEvent_mk, ← hrun.prEvent_eq, experiment_map, prEvent_map]
+  rw [OptionT.prEvent_mk, ← hrun.prEvent_eq, StatefulOracle.experiment_map, prEvent_map]
   refine Eq.trans ?_ (prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp hmeas))
   congr 1
   congr 1
   funext ⟨⟨tr, out, v⟩, ex⟩
-  cases v <;> simp [oracleKnowledgeJudgement, OutputJudgement.valid,
-    OutputJudgement.ofOutcome, legacyRel, and_comm]
+  cases v <;> simp [knowledgeOutputDecoderOn,
+    Interactive.Extractor.OutputDecoder.judgement, OutputJudgement.valid, OutputJudgement.ofOutcome,
+    legacyRel, Interactive.Extractor.OutputReader.ofPair, and_comm]
 
 /-- **Knowledge-soundness transfer for oracle verifiers.** A legacy straight-line extractor
 certifies knowledge soundness of the embedded oracle verifier, in the classical straight-line
-oracle interface under the reindexed legacy challenge implementation, exactly when it certifies
-legacy knowledge soundness of the oracle verifier, with the same relations and error.
+oracle interface under the reindexed legacy challenge implementation, exactly when the
+coin-enabled legacy knowledge-soundness predicate holds with the same relations and error.
 
-The extractor is lifted by decoding the oracle transcript, and reads the same two shared-oracle
-logs: the prover's log without challenge entries, and the decision's log without input-oracle and
-message entries. A rejected run yields no witness, and an explicit extraction failure stays in the
-bad event. A legacy prover is embedded on the oracle tree. An oracle-tree prover is transported to
-the plain tree and translated into a legacy prover, which keeps its outputs. -/
-theorem oracleKnowledgeSoundnessWith_iff (init : ProbComp σ)
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
+The lifted extractor decodes the oracle transcript and reads the prover's and verifier's world
+logs. A rejected run yields no witness. On an accepting run, extraction failure stays in the
+bad event whenever the output relation holds. A legacy prover embeds on the oracle tree. An
+oracle-tree prover transports to the plain tree and translates to a legacy prover with the
+same outputs. -/
+theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
-    (E : _root_.Extractor.Straightline oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec)
+    (E : _root_.Extractor.StraightlineWithCoins oSpec (StmtIn × ∀ i, OStmtIn i)
+      WitIn WitOut pSpec)
     (ε : ℝ≥0) :
-    letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
+    letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
     letI : MeasurableSpace WitIn := ⊤
-    knowledgeSoundnessWith
-        ((embedOracleVerifier V).classicalModel init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-        (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
-        ((embedOracleVerifier V).classicalStraightLine (fun _ => WitIn) init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2))
-        (liftOracleExtractor E) ε ↔
-      V.knowledgeSoundnessWith init impl relIn relOut E ε := by
-  let : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
+    let oracle := world.prod
+      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).classicalKnowledgeSoundnessWith oracle (legacyRel relIn)
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut)
+      (liftOracleExtractor E) ε ↔
+      (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
+        world.init world.withImports.impl relIn relOut (combinedExtractor E) ε := by
+  let : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
+  let : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
   let : MeasurableSpace WitIn := ⊤
   have hW : ∀ s : Set WitIn, MeasurableSet s := fun _ => MeasurableSpace.measurableSet_top
+  simp only [Interactive.OracleVerifier.classicalKnowledgeSoundnessWith,
+    Interactive.OracleVerifier.classicalStraightLine,
+    Interactive.OracleVerifier.classicalModel, AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
   constructor
   · intro h Aux stmt aux P
     dsimp only
     rw [legacy_exec_run]
-    exact le_of_eq_of_le (prEvent_legacy_oracleKnowledge init impl V E relIn relOut stmt.1 stmt.2
-        aux P (embedOracleProver P stmt.1 stmt.2 aux)
-        (toPlainFrom_embedOracleProver P stmt.1 stmt.2 aux) hW)
-      (h stmt trivial (embedOracleProver P stmt.1 stmt.2 aux)).2.2
-  · intro h stmt _ adv
-    have hm := Interactive.OracleVerifier.classicalStraightLine_marginal (fun _ => WitIn)
-      (embedOracleVerifier V) init impl (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
-      (fun _ o => o.2) (liftOracleExtractor E) stmt adv
+    have hp := prEvent_legacy_oracleKnowledge world V E relIn relOut stmt.1 stmt.2
+      aux P (embedOracleProver P stmt.1 stmt.2 aux)
+      (toPlainFrom_embedOracleProver P stmt.1 stmt.2 aux) hW
+    rw [StatefulOracle.experiment_prod_ofStateless] at hp
+    exact le_of_eq_of_le hp (h stmt (embedOracleProver P stmt.1 stmt.2 aux)).2.2
+  · intro h stmt adv
+    have hm := Interactive.OracleVerifier.classicalStraightLine_marginal
+      (ProverOut := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (WitOut := fun _ => WitOut)
+      (fun _ => WitIn)
+      (embedOracleVerifier V)
+      (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
+      Interactive.Extractor.OutputReader.ofPair (liftOracleExtractor E) stmt adv
     refine ⟨hm, le_rfl, ?_⟩
     have h' := h PUnit stmt ⟨⟩ (translate (toPlainFrom .focal 0 n (Nat.zero_add n) adv))
     dsimp only at h'
     rw [legacy_exec_run] at h'
-    have hp := prEvent_legacy_oracleKnowledge init impl V E relIn relOut stmt.1 stmt.2 ⟨⟩
+    have hp := prEvent_legacy_oracleKnowledge world V E relIn relOut stmt.1 stmt.2 ⟨⟩
       (translate (toPlainFrom .focal 0 n (Nat.zero_add n) adv)) adv
       (embedProver_translate (toPlainFrom .focal 0 n (Nat.zero_add n) adv) (stmt.1, stmt.2)).symm hW
+    rw [StatefulOracle.experiment_prod_ofStateless] at hp
     exact le_of_eq_of_le hp.symm h'
 
 /-- **Existential knowledge-soundness transfer for oracle verifiers.** The embedded oracle
 verifier has a straight-line extractor in the classical oracle interface, under the reindexed
-legacy challenge implementation, exactly when the legacy oracle verifier has a legacy
-straight-line extractor, with the same relations and error. Extractors correspond through the
-oracle transcript equivalence (`liftOracleExtractor`, `lowerOracleExtractor`). -/
-theorem oracleKnowledgeSoundness_iff (init : ProbComp σ)
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
+legacy challenge implementation, exactly when the coin-enabled legacy predicate holds.
+Extractors correspond through the oracle transcript equivalence (`liftOracleExtractor`,
+`lowerOracleExtractor`), with the same relations and error. -/
+theorem oracleKnowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0) :
-    letI : MeasurableSpace (Outcome oracleSig (oracleProtocol pSpec)
+    letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
     letI : MeasurableSpace WitIn := ⊤
-    knowledgeSoundness
-        ((embedOracleVerifier V).classicalModel init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-        (legacyRel relIn) ((legacyRel relOut).const _) (oracleKnowledgeJudgement relOut)
-        ((embedOracleVerifier V).classicalStraightLine (fun _ => WitIn) init impl
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl) (fun _ o => o.2)) ε ↔
-      V.knowledgeSoundness init impl relIn relOut ε := by
+    let oracle := world.prod
+      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).classicalKnowledgeSoundness oracle (legacyRel relIn)
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut) ε ↔
+      ∃ E : _root_.Extractor.StraightlineWithCoins oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut
+        pSpec, (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
+          world.init world.withImports.impl relIn relOut (combinedExtractor E) ε := by
   constructor
   · rintro ⟨E, h⟩
     refine ⟨lowerOracleExtractor E,
-      (oracleKnowledgeSoundnessWith_iff init impl V relIn relOut _ ε).mp ?_⟩
+      (oracleKnowledgeSoundnessWith_iff world V relIn relOut _ ε).mp ?_⟩
     exact (liftOracleExtractor_lowerOracleExtractor E).symm ▸ h
   · rintro ⟨E, h⟩
     exact ⟨liftOracleExtractor E,
-      (oracleKnowledgeSoundnessWith_iff init impl V relIn relOut E ε).mpr h⟩
+      (oracleKnowledgeSoundnessWith_iff world V relIn relOut E ε).mpr h⟩
+
+/-- Transfer original legacy knowledge soundness for a fixed extractor to the embedded oracle
+verifier. The lifted extractor reads the same world logs and preserves the error bound. -/
+theorem oracleKnowledgeSoundnessWith_of_legacy (world : StatefulOracle unifSpec oSpec)
+    (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
+    (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
+    (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut))
+    (E : _root_.Extractor.Straightline oSpec (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec)
+    (ε : ℝ≥0)
+    (h : V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε) :
+    letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
+      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    letI : MeasurableSpace WitIn := ⊤
+    let oracle := world.prod
+      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).classicalKnowledgeSoundnessWith oracle (legacyRel relIn)
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut)
+      (liftOracleExtractor E.withCoins) ε :=
+  (oracleKnowledgeSoundnessWith_iff world V relIn relOut E.withCoins ε).mpr
+    (_root_.Verifier.knowledgeSoundnessWith_withCoins world.init world.impl h)
+
+/-- Transfer original legacy knowledge soundness to the embedded oracle verifier.
+One lifted extractor works for every prover with private coins at the same error. -/
+theorem oracleKnowledgeSoundness_of_legacy (world : StatefulOracle unifSpec oSpec)
+    (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
+    (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
+    (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0)
+    (h : V.knowledgeSoundness world.init world.impl relIn relOut ε) :
+    letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
+      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    letI : MeasurableSpace WitIn := ⊤
+    let oracle := world.prod
+      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+    (embedOracleVerifier V).classicalKnowledgeSoundness oracle (legacyRel relIn)
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut) ε := by
+  obtain ⟨E, hE⟩ := h
+  exact ⟨liftOracleExtractor E.withCoins,
+    oracleKnowledgeSoundnessWith_of_legacy world V relIn relOut E ε hE⟩
 
 /-! ### Transport along a tree equality -/
 
 section TreeTransport
-variable {κ J T WIn WOut : Type} {S : Type} {I : Type}
-  {ambient : OracleSpec κ} {s s' : OracleProtocol} {A : I → Type} {B : J → Type}
+variable {κ J StmtOut' WIn WOut : Type} {StmtIn' : Type} {I : Type}
+  {ambient : OracleSpec κ} {protocol protocol' : OracleProtocol} {A : I → Type} {B : J → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)} {Oₒ : ∀ j, OracleInterface (B j)}
 
-/-- The output judgement of a legacy relation on any oracle tree: the output statement and its
-output witness are read from the prover's output, and the verdict from the verifier's output.
-On the oracle tree of a legacy specification it is `oracleKnowledgeJudgement`. -/
-abbrev knowledgeJudgementOn (s : OracleProtocol) (relOut : Set ((T × ∀ j, B j) × WOut)) :
-    OutputJudgement (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) ((legacyRel relOut).const (Path s)) :=
-  OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => o.1)
-    (fun obs _ _ => obs.2.1.2)
-
-/-- Transporting a verifier and its challenge oracle along a tree equality preserves knowledge
+/-- Transporting a verifier and its joint oracle along a tree equality preserves knowledge
 soundness for legacy relations. -/
-theorem knowledgeSoundness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ => T)
+theorem knowledgeSoundness_cast (e : protocol' = protocol) (V : OracleVerifier ambient protocol'
+    StmtIn' (fun _ => StmtOut')
     (OracleBundle.ofIndexed A Oᵢ) (fun _ => OracleBundle.ofIndexed B Oₒ))
-    (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (draw : QueryImpl (challengeSpec oracleSig s') ProbComp)
-    (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol'))
+    (relIn : Set ((StmtIn' × ∀ i, A i) × WIn)) (relOut : Set ((StmtOut' × ∀ j, B j) × WOut))
     (ε : ℝ≥0∞) :
-    (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) := ⊤
+    (letI : MeasurableSpace (StmtIn' × (∀ i, A i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles protocol (fun _ => (StmtOut' × (∀ j, B j)) × WOut)
+      (fun _ => StmtOut' × (∀ j, B j))) := ⊤
     letI : MeasurableSpace WIn := ⊤
-    knowledgeSoundness ((e ▸ V).classicalModel init impl (e ▸ draw))
-      (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s relOut)
-      ((e ▸ V).classicalStraightLine (fun _ => WIn) init impl (e ▸ draw)
-        (fun _ (o : (T × (∀ j, B j)) × WOut) => o.2))
-      ε) ↔
-    (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) := ⊤
+    (e ▸ V).classicalKnowledgeSoundness (e ▸ oracle) (legacyRel relIn)
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn protocol relOut) ε) ↔
+    (letI : MeasurableSpace (StmtIn' × (∀ i, A i)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles protocol' (fun _ => (StmtOut' × (∀ j, B j)) × WOut)
+      (fun _ => StmtOut' × (∀ j, B j))) := ⊤
     letI : MeasurableSpace WIn := ⊤
-    knowledgeSoundness (V.classicalModel init impl draw)
-      (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s' relOut)
-      (V.classicalStraightLine (fun _ => WIn) init impl draw
-        (fun _ (o : (T × (∀ j, B j)) × WOut) => o.2)) ε) := by
+    V.classicalKnowledgeSoundness oracle (legacyRel relIn)
+      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn protocol' relOut) ε) := by
   subst e; exact Iff.rfl
 
-/-- Transporting a verifier, its challenge oracle and its honest prover along a tree equality
+/-- Transporting a verifier, its joint oracle and its honest prover along a tree equality
 preserves completeness for legacy relations. -/
-theorem completeness_cast (e : s' = s) (V : OracleVerifier ambient s' S (fun _ => T)
+theorem completeness_cast (e : protocol' = protocol) (V : OracleVerifier ambient protocol' StmtIn'
+    (fun _ => StmtOut')
     (OracleBundle.ofIndexed A Oᵢ) (fun _ => OracleBundle.ofIndexed B Oₒ))
-    (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (draw : QueryImpl (challengeSpec oracleSig s') ProbComp)
-    (relIn : Set ((S × ∀ i, A i) × WIn)) (relOut : Set ((T × ∀ j, B j) × WOut))
-    (honest : ∀ (_ : S × ∀ i, A i) (_ : WIn),
-      Prover oracleSig ambient s' (fun _ => (T × (∀ j, B j)) × WOut))
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol'))
+    (relIn : Set ((StmtIn' × ∀ i, A i) × WIn)) (relOut : Set ((StmtOut' × ∀ j, B j) × WOut))
+    (honestProver : ∀ (_ : StmtIn' × ∀ i, A i) (_ : WIn),
+      Prover oracleRoles (unifSpec + ambient) protocol' (fun _ => (StmtOut' × (∀ j, B j)) × WOut))
     (ε : ℝ≥0∞) :
-    (letI : MeasurableSpace (Outcome oracleSig s (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) := ⊤
-    completeness ((e ▸ V).classicalModel init impl (e ▸ draw))
-      (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s relOut)
-      (fun stmt wit => e ▸ honest stmt wit) ε) ↔
-    (letI : MeasurableSpace (Outcome oracleSig s' (fun _ => (T × (∀ j, B j)) × WOut)
-      (fun _ => T × (∀ j, B j))) := ⊤
-    completeness (V.classicalModel init impl draw)
-      (legacyRel relIn) ((legacyRel relOut).const _) (knowledgeJudgementOn s' relOut)
-        honest ε) := by
+    (letI : MeasurableSpace (Outcome oracleRoles protocol (fun _ => (StmtOut' × (∀ j, B j)) × WOut)
+      (fun _ => StmtOut' × (∀ j, B j))) := ⊤
+    Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
+      (knowledgeOutputDecoderOn protocol relOut).judgement
+      (fun stmt wit => 𝒟[(e ▸ oracle).experiment
+        ((e ▸ V).runWithCoins stmt.1 stmt.2 (e ▸ honestProver stmt wit))]) ε) ↔
+    (letI : MeasurableSpace (Outcome oracleRoles protocol' (fun _ => (StmtOut' × (∀ j, B j)) × WOut)
+      (fun _ => StmtOut' × (∀ j, B j))) := ⊤
+    Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
+      (knowledgeOutputDecoderOn protocol' relOut).judgement
+      (fun stmt wit => 𝒟[oracle.experiment
+        (V.runWithCoins stmt.1 stmt.2 (honestProver stmt wit))]) ε) := by
   subst e; exact Iff.rfl
 
 end TreeTransport

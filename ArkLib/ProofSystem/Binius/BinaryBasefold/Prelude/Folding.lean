@@ -6,6 +6,7 @@ Authors: Chung Thai Nguyen, Quang Dao
 module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Prelude.Fibers
+public import ArkLib.OracleReduction.ProtocolSpec.Basic
 
 /-!
 # Binary Basefold folding operators and matrix identities

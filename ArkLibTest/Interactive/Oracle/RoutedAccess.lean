@@ -72,8 +72,8 @@ def view : OracleMap prefixBundle exported where
 def prefixVerifier :
     OracleVerifier ambient single Unit (fun _ => Unit) none' (fun _ => exported) where
   decide _ _ _ := pure ()
-  outputMap _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact view
 
 /-- The suffix decision program: read the export, then the suffix's own oracle, and add. -/
@@ -91,8 +91,8 @@ def noOutput (In : OracleBundle) : OracleMap In none' where
 /-- The suffix decision runs `suffixProgram`; it has no output oracles. -/
 def suffixVerifier :
     OracleVerifier ambient single Unit (fun _ => Nat) exported (fun _ => none') where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact liftM suffixProgram
   outputMap _ _ _ := noOutput _
 
@@ -105,7 +105,7 @@ def compatible : OracleVerifier.OutputCompatibility prefixVerifier (fun _ => suf
 def composed := prefixVerifier.append (fun _ => suffixVerifier) compatible
 
 /-- The prover sends the answer to query `a`, then the answer to query `b`, and keeps their sum. -/
-def prover (a b : Nat) : Prover oracleSig ambient combined (fun _ => Nat) :=
+def prover (a b : Nat) : Prover oracleRoles ambient combined (fun _ => Nat) :=
   Prover.append (s₂ := fun _ => single)
     (do
       let first : Nat ← liftM (ambient.query a)
@@ -153,7 +153,8 @@ example : prefixSlot ≠ suffixSlot := prefixSlot_ne_suffixSlot
 
 /-- The route of the prefix decision into the composed run. -/
 abbrev prefixRoute :=
-  (OracleVerifier.prefixRoute (inputs := none') (s₁ := single) (s₂ := fun _ => single)
+  (OracleVerifier.prefixRoute (inputOracles := none') (protocol₁ := single) (protocol₂ := fun _ =>
+    single)
     combinedPath).withAmbient ambient
 
 -- QueryBounds 6, restated: at the join, the prefix decision's bundle consists of the inputs and
@@ -190,7 +191,7 @@ example {α : Type} (program : OracleComp (ambient + prefixBundle.spec) α) :
   future_rejected program
 
 /-- Answer each ambient tag with itself; there are no challenges. -/
-def tagHandler : QueryImpl (ambient + challengeSpec oracleSig combined) Id where
+def tagHandler : QueryImpl (ambient + challengeSpec oracleRoles combined) Id where
   toFun
   | .inl n => pure n
   | .inr ⟨.inl _, h⟩ => nomatch h
@@ -209,7 +210,7 @@ def observed (a b : Nat) :=
 example (a b : Nat) :
     ((observed a b).1, (observed a b).2.1,
       (observed a b).2.2.map Prod.fst) =
-    (Transcript.append (l := oracleSig) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩, a + b,
+    (Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩, a + b,
       some (a + a + b)) := by
   unfold observed composed
   rw [OracleVerifier.run_append]
@@ -217,24 +218,26 @@ example (a b : Nat) :
 
 example (a b : Nat) :=
   splitOracleMessages_oracleMessages single (fun _ => single)
-    (⟨a, ⟨⟩⟩ : Transcript oracleSig single) (⟨b, ⟨⟩⟩ : Transcript oracleSig single)
+    (⟨a, ⟨⟩⟩ : Transcript oracleRoles single) (⟨b, ⟨⟩⟩ : Transcript oracleRoles single)
 
 example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
     (oracleMessages combined
-      (Transcript.append (l := oracleSig) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩))).1.1 = a :=
+      (Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
+        ⟨⟩⟩))).1.1 = a :=
   rfl
 
 example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
     (oracleMessages combined
-      (Transcript.append (l := oracleSig) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩))).2.1 = b :=
+      (Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
+        ⟨⟩⟩))).2.1 = b :=
   rfl
 
 -- The full decision log takes its data in `Type`. See interaction rebuild implementation note 18.
 /-- Private output, verdict and every raw decision query of the composed logged run. -/
 def loggedSummary (a b : Nat) :
     Nat × Option Nat × QueryLog (ambient + rawBundle.spec) :=
-  let result := simulateQ tagHandler
-    (composed.runWithLog () noData (prover a b))
+  let result := simulateQ (TestFixtures.withFixtureCoins tagHandler)
+    (composed.runWithLog () noData (TestFixtures.liftFixtureProver (prover a b)))
   (result.1.2.1, result.1.2.2.map Prod.fst, result.2.2)
 
 /-- One exported query expands into two separately recorded prefix reads, then the suffix read.
@@ -255,7 +258,8 @@ example : loggedSummary 1 2 =
 /-- The composed verifier's queries by move for the same tag-answering execution. -/
 def composedQueriesByMove (a b : Nat) :
     OracleVerifier.QueriesByMove composed (fun _ => Nat) :=
-  simulateQ tagHandler (composed.runWithQueriesByMove () noData (prover a b))
+  simulateQ (TestFixtures.withFixtureCoins tagHandler)
+    (composed.runWithQueriesByMove () noData (TestFixtures.liftFixtureProver (prover a b)))
 
 /-- The queries-by-move result records the same raw decision queries as the logged run: two reads
 of the prefix oracle, then one read of the suffix oracle. -/
@@ -269,13 +273,13 @@ def rawAvailable (a b : Nat) (q : rawBundle.spec.Domain) : Prop :=
   ∃ i : ((composedQueriesByMove a b).decision.availableContext none').Query,
     PartialTranscript.queryNode none' (composedQueriesByMove a b).decision.before i =
       PartialTranscript.queryNode none'
-        (PartialTranscript.ofTranscript (l := oracleSig) combined ⟨a, b, ⟨⟩⟩) q
+        (PartialTranscript.ofTranscript (roles := oracleRoles) combined ⟨a, b, ⟨⟩⟩) q
 
 /-- Every raw query names an oracle of the bundle available at the partial transcript of this
 execution's decision entry. -/
 theorem raw_available (a b : Nat) (q : rawBundle.spec.Domain) : rawAvailable a b q := by
   have decision_before_eq : (composedQueriesByMove a b).decision.before =
-      PartialTranscript.ofTranscript (l := oracleSig) combined ⟨a, b, ⟨⟩⟩ := by kernel_rfl
+      PartialTranscript.ofTranscript (roles := oracleRoles) combined ⟨a, b, ⟨⟩⟩ := by kernel_rfl
   unfold rawAvailable
   generalize entry_eq : (composedQueriesByMove a b).decision = entry
   rw [entry_eq] at decision_before_eq

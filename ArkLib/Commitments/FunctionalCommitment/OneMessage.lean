@@ -114,11 +114,11 @@ variable {κ : Type} {spec : OracleSpec.{0, 0} κ} {X : Type}
 
 /-- The prover that computes its message with `prove`, sends it and does nothing at the leaf. -/
 def oneMessageProver (prove : OracleComp spec X) :
-    Prover plainSig spec (oneMessageSpec X) (fun _ => PUnit) :=
+    Prover plainRoles spec (oneMessageSpec X) (fun _ => PUnit) :=
   (fun x => (⟨x, pure ⟨⟩⟩ : (_ : X) × OracleComp spec PUnit)) <$> prove
 
 /-- Run a one-message prover through its message slot and its leaf, and return its message. -/
-def oneMessageProof (P : Prover plainSig spec (oneMessageSpec X) (fun _ => PUnit)) :
+def oneMessageProof (P : Prover plainRoles spec (oneMessageSpec X) (fun _ => PUnit)) :
     OracleComp spec X :=
   (P : OracleComp spec ((_ : X) × OracleComp spec PUnit)) >>= fun v =>
     v.2 >>= fun _ => pure v.1
@@ -134,14 +134,14 @@ theorem oneMessageProof_oneMessageProver (prove : OracleComp spec X) :
 /-- Running a one-message protocol against the sampler runs the prover's message slot, then its
 leaf, and draws no challenge. -/
 theorem run_oneMessageSpec_bind {β : Type}
-    (P : Prover plainSig spec (oneMessageSpec X) (fun _ => PUnit))
-    (draw : (c : ChallengeNode plainSig (oneMessageSpec X)) →
-      OracleComp spec (challengeSpec plainSig (oneMessageSpec X) c))
-    (g : ((_ : Transcript plainSig (oneMessageSpec X)) × PUnit × Unit) → OracleComp spec β) :
-    (TwoParty.Lens.run (oneMessageSpec X) P (sampler plainSig (oneMessageSpec X) draw) >>= g) =
+    (P : Prover plainRoles spec (oneMessageSpec X) (fun _ => PUnit))
+    (draw : (c : ChallengeNode plainRoles (oneMessageSpec X)) →
+      OracleComp spec (challengeSpec plainRoles (oneMessageSpec X) c))
+    (g : ((_ : Transcript plainRoles (oneMessageSpec X)) × PUnit × Unit) → OracleComp spec β) :
+    (TwoParty.Lens.run (oneMessageSpec X) P (sampler plainRoles (oneMessageSpec X) draw) >>= g) =
       ((P : OracleComp spec ((_ : X) × OracleComp spec PUnit)) >>= fun v =>
         v.2 >>= fun o => g ⟨⟨v.1, ⟨⟩⟩, o, ⟨⟩⟩) := by
-  refine (run_sampler_sender (l := plainSig) (a := .message X) (next := fun _ => .pure ⟨⟩) rfl
+  refine (run_sampler_sender (roles := plainRoles) (a := .message X) (next := fun _ => .pure ⟨⟩) rfl
     P draw g).trans ?_
   refine bind_congr fun v => ?_
   erw [TwoParty.Lens.run_done]
@@ -188,7 +188,7 @@ variable (setup : OracleComp (unifSpec + ambient) PP)
 runs `check` on `π`. -/
 theorem interact_oneMessage (chal : (oneMessage setup commit prove check).ChallengeSampler)
     (q : I.Query) (stmt : PP × Cm × I.spec q)
-    (P : Prover plainSig (unifSpec + ambient) (oneMessageSpec (Proof q)) (fun _ => PUnit)) :
+    (P : Prover plainRoles (unifSpec + ambient) (oneMessageSpec (Proof q)) (fun _ => PUnit)) :
     (oneMessage setup commit prove check).interact chal q stmt P =
       (fun π => liftComp (check stmt.1 stmt.2.1 q stmt.2.2 π) (unifSpec + ambient)) <$>
         oneMessageProof P := by
@@ -218,7 +218,7 @@ variable (ambient PP Cm Proof) in
 before any opening runs. -/
 abbrev OneMessageAdversary (L : ℕ) :=
   PP → OracleComp (unifSpec + ambient) (Cm × (Fin L → (q : I.Query) × I.spec q ×
-    Prover plainSig (unifSpec + ambient) (oneMessageSpec (Proof q)) (fun _ => PUnit)))
+    Prover plainRoles (unifSpec + ambient) (oneMessageSpec (Proof q)) (fun _ => PUnit)))
 
 /-- The plain game implements [CGKY25] Definition 3.17 for one-message openings without
 challenges. The adversary fixes the commitment and all claims and proofs before the game runs

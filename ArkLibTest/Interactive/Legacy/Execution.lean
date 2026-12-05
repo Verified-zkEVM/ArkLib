@@ -63,11 +63,11 @@ theorem counter_pure : PureChallengeSlots counterProver
   | ⟨⟨1, _⟩, _⟩, _ => ⟨_, rfl⟩
   | ⟨⟨2, _⟩, h⟩, _ => nomatch h
 
-example (stmt wit : Nat) :
-    simulateQ (challengeReindex []ₒ twoWay)
+example (stmt wit : Nat) :=
+  show simulateQ (QueryImpl.add (spec₁ := unifSpec) _ (challengeReindex []ₒ twoWay))
         (finalize <$> (embedReduction counterReduction).runOutcome stmt wit) =
-      (counterReduction.run stmt wit).run :=
-  simulateQ_finalize_runOutcome counterReduction counter_pure stmt wit
+      (counterReduction.run stmt wit).run from
+    simulateQ_finalize_runOutcome counterReduction counter_pure stmt wit
 
 /-- The outputs of a run: the last message, the prover's output and the verifier's output. -/
 def outputs (r : LegacyResult twoWay Nat Nat) : Option (Nat × (Nat × Nat) × Nat) :=
@@ -85,17 +85,17 @@ example : outputs (simulateQ (legacyAnswers false) (counterReduction.run 2 3).ru
 /-- The interaction-layer challenge oracle answered by the same constants, through the
 reindexing of challenge nodes. -/
 def coreAnswers (b : Bool) :
-    QueryImpl ([]ₒ + challengeSpec plainSig (protocol twoWay)) Id :=
+    QueryImpl ([]ₒ + challengeSpec plainRoles (protocol twoWay)) Id :=
   QueryImpl.add ⟨fun q => q.elim⟩ ⟨fun c =>
     (challengeMove 0 3 (Nat.zero_add 3) c).symm
       (constChallenge b (challengeRound 0 3 (Nat.zero_add 3) c))⟩
 
 /-- The interaction-layer execution under the default schedule computes the same outputs. -/
-example : outputs (simulateQ (coreAnswers true)
+example : outputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id) + coreAnswers true)
     (finalize <$> (embedReduction counterReduction).runOutcome 2 3)) = some (60, (6, 106), 62) := by
   decide
 
-example : outputs (simulateQ (coreAnswers false)
+example : outputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id) + coreAnswers false)
     (finalize <$> (embedReduction counterReduction).runOutcome 2 3)) = none := by
   decide
 
@@ -125,27 +125,28 @@ def terminalReduction : _root_.Reduction counterSpec Nat Nat Nat Nat (n := 0) !p
 
 /-- Answer the shared oracle with `a`. There are no challenges. -/
 def terminalAnswers (a : Nat) :
-    QueryImpl (counterSpec + challengeSpec plainSig (protocol (n := 0) !p[])) Id :=
+    QueryImpl (counterSpec + challengeSpec plainRoles (protocol (n := 0) !p[])) Id :=
   QueryImpl.add ⟨fun _ => a⟩ ⟨fun c => c.val.elim⟩
 
 def terminalOutputs (r : LegacyResult (n := 0) !p[] Nat Nat) : Option ((Nat × Nat) × Nat) :=
   r.map fun x => (x.1.2, x.2)
 
-example : terminalOutputs (simulateQ (terminalAnswers 7)
+example : terminalOutputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id) + terminalAnswers 7)
     (finalize <$> (embedReduction terminalReduction).runOutcome 2 3)) = some ((12, 7), 14) := by
   decide
 
-example : terminalOutputs (simulateQ (terminalAnswers 0)
+example : terminalOutputs (simulateQ ((⟨fun _ => 0⟩ : QueryImpl unifSpec Id) + terminalAnswers 0)
     (finalize <$> (embedReduction terminalReduction).runOutcome 2 3)) = none := by
   decide
 
 theorem terminal_pure : PureChallengeSlots terminalProver := fun i => i.1.elim0
 
-example (stmt wit : Nat) :
-    simulateQ (challengeReindex counterSpec (n := 0) !p[])
+example (stmt wit : Nat) :=
+  show simulateQ (QueryImpl.add (spec₁ := unifSpec) _
+      (challengeReindex counterSpec (n := 0) !p[]))
         (finalize <$> (embedReduction terminalReduction).runOutcome stmt wit) =
-      (terminalReduction.run stmt wit).run :=
-  simulateQ_finalize_runOutcome terminalReduction terminal_pure stmt wit
+      (terminalReduction.run stmt wit).run from
+    simulateQ_finalize_runOutcome terminalReduction terminal_pure stmt wit
 
 /-! ### Every direction, with consecutive rounds of one owner -/
 
@@ -187,19 +188,19 @@ example (stmt : Nat) :
 
 /-- The distributional correspondence, for any stateful shared oracle and challenge
 implementation, and the output measures in any measurable structure. -/
-example {σ : Type} (init : ProbComp σ) (impl : QueryImpl counterSpec (StateT σ ProbComp))
+example (world : StatefulOracle unifSpec counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
-    experiment init impl (plainChallengeImpl chImpl)
+    (world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
         (finalize <$> (embedReduction mixedReduction).runOutcome stmt ()) =ᵈ
-      experiment init impl chImpl (mixedReduction.run stmt ()).run :=
-  experiment_finalize_runOutcome_evalDistEq init impl chImpl mixedReduction stmt ()
+      (world.prod (.ofStateless chImpl)).experiment (liftComp (mixedReduction.run stmt ()).run _) :=
+  experiment_finalize_runOutcome_evalDistEq world chImpl mixedReduction stmt ()
 
-example {σ : Type} [MeasurableSpace (LegacyResult mixed Nat Nat)] (init : ProbComp σ)
-    (impl : QueryImpl counterSpec (StateT σ ProbComp))
+example [MeasurableSpace (LegacyResult mixed Nat Nat)] (world : StatefulOracle unifSpec counterSpec)
     (chImpl : QueryImpl [mixed.Challenge]ₒ ProbComp) (stmt : Nat) :
-    𝒟[experiment init impl (plainChallengeImpl chImpl)
+    𝒟[(world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
         (finalize <$> (embedReduction mixedReduction).runOutcome stmt ())] =
-      𝒟[experiment init impl chImpl (mixedReduction.run stmt ()).run] :=
-  evalDist_experiment_finalize_runOutcome init impl chImpl mixedReduction stmt ()
+      𝒟[(world.prod (.ofStateless chImpl)).experiment
+        (liftComp (mixedReduction.run stmt ()).run _)] :=
+  evalDist_experiment_finalize_runOutcome world chImpl mixedReduction stmt ()
 
 end Interactive.Legacy.ExecutionTests

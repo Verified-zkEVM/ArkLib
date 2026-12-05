@@ -321,6 +321,28 @@ Read adjacent declarations when a role is unclear.
   role, not the underlying type.
 * `s`, `t`, ...                : Sets or lists
 
+### Readable Components
+
+If you have to look up the type of `sw` to make sense of `sw.1.1.2`, give that part of the tuple a
+name. In a security relation, those names help readers see what the prover has to show.
+
+For example, here is the input relation for a RingSwitching step.
+
+```lean
+-- Before
+{ sw | sw.1.1.2 = layout.eval sw.1.1.1 sw.2 ∧
+  pc.commitsTo sw.1.2 (data.packedMLE (layout.components sw.2)) }
+
+-- After
+{ ⟨⟨⟨query, claimedValue⟩, oStmtIn⟩, witIn⟩ |
+  claimedValue = layout.eval query witIn ∧
+    pc.commitsTo oStmtIn (data.packedMLE (layout.components witIn)) }
+```
+
+The claimed value must equal the evaluation of the witness at the query. The oracle statement
+must commit to the packed form of that same witness. Keep projections when a reader can tell what
+they refer to or when Lean needs them for a dependent type.
+
 ### Symbol Naming Dictionary
 
 When translating theorem statements into names, we use standard mappings for symbols:

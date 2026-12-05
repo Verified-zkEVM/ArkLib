@@ -43,8 +43,8 @@ example : simulateQ (functions.answer (fun _ n => n + 5))
 @[instance_reducible] def tree : OracleProtocol :=
   .liftBind (.oracle (Nat → Nat) OracleInterface.instFunction) (fun _ => .pure ⟨⟩)
 
-def first : Transcript oracleSig tree := ⟨fun n => n + 5, ⟨⟩⟩
-def second : Transcript oracleSig tree := ⟨fun n => 2 * n, ⟨⟩⟩
+def first : Transcript oracleRoles tree := ⟨fun n => n + 5, ⟨⟩⟩
+def second : Transcript oracleRoles tree := ⟨fun n => 2 * n, ⟨⟩⟩
 
 example : first.path = second.path := rfl
 example : (toView tree first).val = (toView tree second).val := rfl
@@ -52,14 +52,14 @@ example : (toView tree first).val = (toView tree second).val := rfl
 /-- The decision can name an evaluation query but receives no function payload. -/
 def queryDecision : OracleVerifier emptySpec0 tree Unit (fun _ => Nat) emptyFamily
     (fun _ => functions) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  decide _ path _ := by
+    rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
-      let n : Nat ← pathLift emptySpec0 emptyFamily (s := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (3 : Nat))
+      let n : Nat ← pathLift emptySpec0 emptyFamily (protocol := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (3 : Nat))
       pure n
-  outputMap _ p _ :=
+  outputMap _ path _ :=
     { f := fun x _ => x.2.1
-      impl := ⟨fun q => liftM ((pathBundle emptyFamily tree p).spec.query (.inr (.inl q.2)))⟩
+      impl := ⟨fun q => liftM ((pathBundle emptyFamily tree path).spec.query (.inr (.inl q.2)))⟩
       law := fun _ _ => rfl }
 
 example : oracleMessageImpl tree first (.inl (3 : Nat)) = (8 : Nat) := rfl
@@ -85,8 +85,8 @@ def emptyData : emptyBundle.Data := (fun i => i.elim, ())
 /-- The prefix can return a statement obtained from an ambient query. -/
 def ambientPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit (fun _ => Bool)
     emptyFamily (fun _ => emptyFamily) where
-  decide _ p _ := by
-    cases p
+  decide _ path _ := by
+    cases path
     exact do
       let bit : Bool ← liftM (((Unit →ₒ Bool) + emptyBundle.spec).query (.inl ()))
       pure bit

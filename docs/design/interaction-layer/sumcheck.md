@@ -654,7 +654,7 @@ Agreement accepts general `OracleBundle` inputs. A bundle has no universe parame
 queries and data lie in `Type`. Indexed inputs specialize this API through
 `OracleBundle.ofIndexed`. Round-by-round knowledge agreement and transport retain `Win stmt`,
 `W stmt tr`, and relations `relOut stmt tr output witness`, with witnesses in `Type`. They also preserve the
-parent's challenge draws, which read the verifier's view of each prefix (`PrefixDraw viewSig`),
+parent's challenge draws, which read the verifier's view of each prefix (`PrefixDraw viewRoles`),
 and its full-prefix local errors. Sumcheck's compatibility theorem uses
 `rbrKnowledgeSoundnessOfNodes`, the parent specialization that ignores prefix history, and
 rewrites it to the view form with `rbrKnowledgeSoundnessOfNodes_iff`.

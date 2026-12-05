@@ -6,6 +6,8 @@ Authors: Quang Dao, Alexander Hicks, Devon Tuma, Pietro Monticone, Tobias Rothma
 module
 
 public import ArkLib.OracleReduction.Basic
+public import ArkLib.Security.PrivateCoins
+public import VCVio.OracleComp.SimSemantics.StateT.Basic
 public import ArkLib.Data.Fin.Basic
 public import ArkLib.ToMathlib.Control.MonadLift
 public import VCVio.OracleComp.EvalDist
@@ -19,8 +21,10 @@ public import VCVio.OracleComp.SimSemantics.OptionT.Basic
 /-!
   # Execution Semantics of Interactive Oracle Reductions
 
-  We define what it means to execute an interactive oracle reduction, and prove some basic
-  properties.
+  The prover runs against the world and challenge oracles, then the verifier decides from the
+  transcript. When the prover has private coins, the slots are coins, world and challenges.
+  A verifier with an embedded world interface reaches the same world queries in the enlarged
+  game. A fixed tape supplies the prover's private answers and preserves its world requests.
 -/
 
 @[expose] public section
@@ -492,6 +496,128 @@ theorem Prover.processRound_of_dir_eq_P_to_V (j : Fin n) (hDir : pSpec.dir j = .
   split <;> rename_i h
   · exact absurd (hDir.symm.trans h) (by decide)
   · rfl
+
+/-- Answer private prover coins from the tape and leave world and challenge queries as
+queries in their original slots. Only coin requests advance the tape. -/
+def _root_.QueryImpl.fixProverTape {κ : Type} {chal : OracleSpec κ}
+    (tape : OracleComp.CoinTape) :
+    QueryImpl ((unifSpec + oSpec) + chal) (StateT ℕ (OracleComp (oSpec + chal))) :=
+  let forward := QueryImpl.id' (oSpec + chal)
+  ((OracleComp.fixTape (m := OracleComp (oSpec + chal)) tape).addLift forward.restrictLeft :
+    QueryImpl (unifSpec + oSpec) (StateT ℕ (OracleComp (oSpec + chal)))) +
+      forward.restrictRight.liftTarget (StateT ℕ (OracleComp (oSpec + chal)))
+
+/-- Fix the coins in one prover stage and relay its requests to the world. -/
+def _root_.QueryImpl.fixProverStage (tape : OracleComp.CoinTape) :
+    QueryImpl (unifSpec + oSpec) (StateT ℕ (OracleComp oSpec)) :=
+  (OracleComp.fixTape (m := OracleComp oSpec) tape).addLift (QueryImpl.id' oSpec)
+
+namespace Prover
+
+/-- Give a prover a fixed tape for its private coins. Its state carries the tape position across
+all rounds, including the computation that prepares a challenge-dependent state update. -/
+@[reducible] def fixTape (prover : Prover (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (tape : OracleComp.CoinTape) : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec where
+  PrvState i := prover.PrvState i × ℕ
+  input input := (prover.input input, 0)
+  sendMessage i st :=
+    (fun r => (r.1.1, r.1.2, r.2)) <$>
+      (simulateQ (QueryImpl.fixProverStage tape) (prover.sendMessage i st.1)).run st.2
+  receiveChallenge i st :=
+    (fun r challenge => (r.1 challenge, r.2)) <$>
+      (simulateQ (QueryImpl.fixProverStage tape) (prover.receiveChallenge i st.1)).run st.2
+  output st := (simulateQ (QueryImpl.fixProverStage tape) (prover.output st.1)).run' st.2
+
+-- Capture the left injection used by the generic round runner before specializing its specs.
+private abbrev liftStageLeft {κ α : Type} {chal : OracleSpec κ}
+    (program : OracleComp oSpec α) : OracleComp (oSpec + chal) α := liftM program
+
+private theorem liftComp_run_fixProverStage {κ α : Type} {chal : OracleSpec κ}
+    (tape : OracleComp.CoinTape) (program : OracleComp (unifSpec + oSpec) α)
+    (pos : ℕ) :
+    liftComp ((simulateQ (QueryImpl.fixProverStage tape) program).run pos) (oSpec + chal) =
+      (simulateQ (QueryImpl.fixProverTape tape) (liftStageLeft (chal := chal) program)).run
+        pos := by
+  let forward := (QueryImpl.id' (oSpec + chal)).restrictLeft
+  let stage : QueryImpl (unifSpec + oSpec) (StateT ℕ (OracleComp (oSpec + chal))) :=
+    (OracleComp.fixTape (m := OracleComp (oSpec + chal)) tape).addLift forward
+  have hstage : simulateQ (QueryImpl.fixProverTape tape)
+      (liftStageLeft (chal := chal) program) = simulateQ stage program := by
+    change simulateQ _ (simulateQ (QueryImpl.id' ((unifSpec + oSpec) + chal)).restrictLeft
+      program) = _
+    apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+    rintro (q | q)
+    · change simulateQ _ (liftM (((unifSpec + oSpec) + chal).query (.inl (.inl q)))) = _
+      rw [simulateQ_spec_query]
+      rfl
+    · change simulateQ _ (liftM (((unifSpec + oSpec) + chal).query (.inl (.inr q)))) = _
+      rw [simulateQ_spec_query]
+      rfl
+  rw [hstage, liftComp_def]
+  apply simulateQ_StateT_compose
+  intro q s
+  rcases q with q | q
+  · change simulateQ _ (pure (tape s q, s + 1)) = pure (tape s q, s + 1)
+    rw [simulateQ_pure]
+  · simp only [QueryImpl.fixProverStage, stage, QueryImpl.addLift_def, QueryImpl.liftTarget_self,
+      QueryImpl.add_apply_inr, QueryImpl.liftTarget_apply, StateT.run_monadLift,
+      QueryImpl.id'_apply]
+    rfl
+
+private theorem runToRound_fixTape
+    (prover : Prover (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (tape : OracleComp.CoinTape) (stmt : StmtIn) (wit : WitIn) (i : Fin (n + 1)) :
+    (prover.fixTape tape).runToRound i stmt wit =
+      (fun r => (r.1.1, r.1.2, r.2)) <$>
+        (simulateQ (QueryImpl.fixProverTape tape) (prover.runToRound i stmt wit)).run 0 := by
+  induction i using Fin.induction with
+  | zero => simp [fixTape]
+  | succ j ih =>
+    rw [Prover.runToRound_succ, Prover.runToRound_succ, ih]
+    cases h : pSpec.dir j
+    · rw [Prover.processRound_of_dir_eq_P_to_V _ h, Prover.processRound_of_dir_eq_P_to_V _ h]
+      simp only [simulateQ_bind, StateT.run_bind, _root_.map_bind, bind_map_left]
+      apply bind_congr
+      intro r
+      conv_lhs =>
+        simp only [fixTape, ← liftComp_eq_liftM, liftComp_map, bind_map_left,
+          liftComp_run_fixProverStage]
+      simp [StateT.run_pure]
+    · rw [Prover.processRound_of_dir_eq_V_to_P _ h, Prover.processRound_of_dir_eq_V_to_P _ h]
+      simp only [simulateQ_bind, StateT.run_bind, _root_.map_bind, bind_map_left]
+      apply bind_congr
+      intro r
+      have challenge :
+          (simulateQ (QueryImpl.fixProverTape (oSpec := oSpec) tape)
+            (liftM (pSpec.getChallenge ⟨j, h⟩) :
+              OracleComp ((unifSpec + oSpec) + [pSpec.Challenge]ₒ) _)).run r.2 =
+            (fun c => (c, r.2)) <$>
+              (liftM (pSpec.getChallenge ⟨j, h⟩) : OracleComp (oSpec + [pSpec.Challenge]ₒ) _) := by
+        rfl
+      erw [challenge, bind_map_left]
+      apply bind_congr
+      intro c
+      conv_lhs =>
+        simp only [fixTape, ← liftComp_eq_liftM, liftComp_map, bind_map_left,
+          liftComp_run_fixProverStage]
+      simp [StateT.run_pure]
+
+/-- Fixing the tape within each prover round gives the same run as answering its private coin
+queries from the tape throughout the execution. -/
+theorem run_fixTape (prover : Prover (unifSpec + oSpec) StmtIn WitIn StmtOut WitOut pSpec)
+    (tape : OracleComp.CoinTape) (stmt : StmtIn) (wit : WitIn) :
+    (prover.fixTape tape).run stmt wit =
+      (simulateQ (QueryImpl.fixProverTape tape) (prover.run stmt wit)).run' 0 := by
+  simp only [run, runToRound_fixTape, StateT.run'_eq, simulateQ_bind, StateT.run_bind,
+    _root_.map_bind, bind_map_left]
+  apply bind_congr
+  intro r
+  conv_lhs =>
+    simp only [← liftComp_eq_liftM, liftComp_map, bind_map_left, liftComp_run_fixProverStage]
+  simp only [simulateQ_pure, StateT.run_pure, LawfulApplicative.map_pure]
+  rfl
+
+end Prover
 
 end Execution
 

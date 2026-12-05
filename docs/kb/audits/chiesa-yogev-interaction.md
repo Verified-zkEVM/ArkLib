@@ -202,8 +202,8 @@ sampling, `IsBounded` and an event-probability characterization. The interaction
 [round-by-round module][native-rbr] does not use it. It defines its own prefix draws
 (`PrefixDraw`, `sampleAt`) and bounds the local event at every fixed prefix.
 
-One state-law subtlety remains. The native `StateFunction.root` law requires only that a true
-root state at an admissible statement implies the language, so the state may be true at the root
+One state-law subtlety remains. The native `StateFunction.emptyTranscript` law requires only that a true
+root state implies the language, so the state may be true at the root
 for a true input; CY requires zero for every input. A proposed positive-round construction resets
 the scalar state before the first challenge and thereafter uses the closed relation, with abort
 false. Local soundness is only required on false original inputs. Zero-round false-input
