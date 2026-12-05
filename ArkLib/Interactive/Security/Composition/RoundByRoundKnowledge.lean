@@ -76,7 +76,9 @@ def condition (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn
   extractRoot := F.extractRoot
   extractStep := F.extractStep
   extractLeaf := F.extractLeaf
-  emptyTranscript stmt w h := ⟨h.1, F.emptyTranscript stmt w h.2⟩
+  emptyTranscript stmt w h := by
+    obtain ⟨wit, he, hrel⟩ := F.emptyTranscript stmt w h.2
+    exact ⟨wit, he, h.1, hrel⟩
   proverMove pathPrefix history stmt ho x w h := ⟨h.1, F.proverMove pathPrefix history stmt ho x w
     h.2⟩
   fullTranscript pathPrefix history stmt w h :=
@@ -96,11 +98,13 @@ def comap {StmtIn' : Type} {WitIn' : StmtIn' → Type} {W' : StmtIn' → Transcr
       (fun stmt w => ∃ v, relIn (f stmt) v ∧ inputMap stmt v = w) validOutput' where
   Witness stmt := F.Witness (f stmt)
   toFun stmt := F.toFun (f stmt)
-  extractRoot stmt w := inputMap stmt (F.extractRoot (f stmt) w)
+  extractRoot stmt w := (F.extractRoot (f stmt) w).map (inputMap stmt)
   extractStep stmt := F.extractStep (f stmt)
   extractLeaf stmt pathPrefix history w := F.extractLeaf (f stmt) pathPrefix history
     (outputMap stmt _ w)
-  emptyTranscript stmt w hw := ⟨_, F.emptyTranscript (f stmt) w hw, rfl⟩
+  emptyTranscript stmt w hw := by
+    obtain ⟨wit, he, hrel⟩ := F.emptyTranscript (f stmt) w hw
+    exact ⟨inputMap stmt wit, by rw [he, Option.map_some], wit, hrel, rfl⟩
   proverMove pathPrefix history stmt := F.proverMove pathPrefix history (f stmt)
   fullTranscript pathPrefix history stmt w h := F.fullTranscript pathPrefix history (f stmt) _
     (hout stmt _ w h)
@@ -158,7 +162,7 @@ variable {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM 
     → W stmt tr → Prop}
 
 /-- The composite local bound uses prefix errors at prefix challenges and suffix errors at suffix
-challenges. -/
+challenges. A true suffix root state must extract a valid prefix output witness at the seam. -/
 theorem LocallyBounded.append
     {F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid}
     {F₂ : (tr₁ : Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂ tr₁.path)
@@ -167,7 +171,7 @@ theorem LocallyBounded.append
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w)}
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w))
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
     {draw₁ : PrefixDraw roles ProbComp protocol₁}
     {draw₂ : (tr₁ : Transcript roles protocol₁) →
       PrefixDraw roles ProbComp (protocol₂ tr₁.path)}
@@ -192,7 +196,7 @@ theorem LocallyBoundedOfNodes.append
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w)}
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w))
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
     {draw₁ : QueryImpl (challengeSpec roles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec roles (protocol₂ path)) ProbComp}
     {ε₁ : ChallengeNode roles protocol₁ → ℝ≥0∞} {ε₂ : (path : Path protocol₁) → ChallengeNode roles
@@ -247,7 +251,9 @@ theorem rbrKnowledgeSoundness_append_prefix
   obtain ⟨F₁, hF₁⟩ := h₁
   choose F₂ hF₂ using h₂
   exact ⟨KnowledgeStateFunction.append F₁ F₂
-      (fun tr₁ stmt w h => glue tr₁ stmt _ ((F₂ tr₁).emptyTranscript stmt w h)),
+      (fun tr₁ stmt w h => by
+        obtain ⟨wit, he, hrel⟩ := (F₂ tr₁).emptyTranscript stmt w h
+        exact ⟨wit, he, glue tr₁ stmt wit hrel⟩),
     KnowledgeStateFunction.LocallyBounded.append _ hF₁ hF₂⟩
 
 /-- Sequential composition through a deterministic intermediate statement. The suffix is knowledge

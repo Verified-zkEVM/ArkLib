@@ -99,10 +99,12 @@ private theorem zkRealExp_embedNARG {StmtOut : Proof → Type}
     bind_map_left, _root_.map_bind]
   simp [legacyNARGHandler]
 
+/-- Tagging a legacy simulator's output with `some` preserves the simulated experiment. -/
 private theorem zkSimExp_embedNARG
     (sim : _root_.Reduction.NARGZKSimulator spec StmtIn Proof Program)
     (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output) :
-    NARG.zkSimExp (legacyNARGWorld sampleOracle base programmed) sim adv =
+    NARG.zkSimExp (legacyNARGWorld sampleOracle base programmed)
+      (fun stmt => some <$> sim stmt) adv =
     _root_.Reduction.adaptiveNARGZKSimExp sampleOracle base programmed sim
       (legacyAdversary adv) := by
   simp [NARG.zkSimExp, StatefulOracle.runGame, StateT.run'_eq, StateT.run_bind,
@@ -120,8 +122,8 @@ variable {Index Realization StringType Patch : ℕ → ℕ → Type}
   (prover : ∀ l n, _root_.Reduction.NARGZKProver (publicSpec l n) StmtIn W (StringType l n))
   (rel : Set (StmtIn × W)) (size : StmtIn → ℕ) (error : ℕ → ℕ → ℕ → ℝ≥0∞)
 
-/-- At parameter `l` and size limit `n`, a supplied legacy simulator achieves the same error
-bound for the embedded NARG. The budget counts all public queries across both distinguisher
+/-- At parameter `l` and size limit `n`, tagging the legacy simulator's output with `some`
+achieves the same error bound for the embedded NARG. The budget counts all public queries across
 stages. The chosen input pair must satisfy the legacy relation and size limit. -/
 theorem zeroKnowledgeWith_embedNARG
     {sim : ∀ l n, _root_.Reduction.NARGZKSimulator (publicSpec l n) StmtIn (StringType l n)
@@ -133,7 +135,8 @@ theorem zeroKnowledgeWith_embedNARG
     NARG.zeroKnowledgeWith (embedNARG (prover l n) V)
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))
       (.ofRel (fun x w => (x, w) ∈ rel ∧ size x ≤ n)) (fun _ w => w)
-      (publicQuerySelector (fun _ => True)) budget (sim l n) (error l n budget) := by
+      (publicQuerySelector (fun _ => True)) budget (fun stmt => some <$> sim l n stmt)
+      (error l n budget) := by
   intro Output adv hbound
   rw [zkRealExp_embedNARG, zkSimExp_embedNARG]
   exact h l n budget (Option Output) (legacyAdversary adv)
@@ -151,7 +154,7 @@ theorem zeroKnowledge_embedNARG
       (.ofRel (fun x w => (x, w) ∈ rel ∧ size x ≤ n)) (fun _ w => w)
       (publicQuerySelector (fun _ => True)) (error l n) := by
   obtain ⟨sim, hs⟩ := h
-  refine ⟨sim l n, fun budget => ?_⟩
+  refine ⟨fun stmt => some <$> sim l n stmt, fun budget => ?_⟩
   exact zeroKnowledgeWith_embedNARG publicSpec sample oracleImpl programImpl prover rel
     size error hs l n budget V
 

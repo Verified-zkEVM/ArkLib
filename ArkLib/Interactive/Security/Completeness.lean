@@ -73,13 +73,18 @@ The judgement `J` reads the verifier's verdict, the prover's output statement an
 output witness. The event `J.honest` requires acceptance, agreement between the two output
 statements, and membership in the output relation. The outcome space is discrete, so this event
 has a probability for every judgement. A model whose measurable space reveals only part of the
-outcome maps its distribution to that part first, which is then the discrete outcome space. -/
+outcome maps its distribution to that part first, which is then the discrete outcome space.
+
+Each honest outcome distribution has total mass at most one, as the output distribution of a
+computation does. The missing mass is the probability that the run fails, which counts against
+completeness. -/
 def completeness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     (inputRelation : Relation StmtIn) (outputRelation : Relation.Family Context
       StmtOut)
     (J : OutputJudgement Outcome outputRelation)
     (honestOutcome : ∀ stmt, inputRelation.Witness stmt → Measure Outcome)
+    [∀ stmt wit, IsSubprobabilityMeasure (honestOutcome stmt wit)]
     (ε : ℝ≥0∞) : Prop :=
   ∀ stmt wit, inputRelation.rel stmt wit → 1 - ε ≤ honestOutcome stmt wit {obs | J.honest obs}
 
@@ -90,9 +95,33 @@ theorem completeness_mono {StmtIn Outcome Context : Type} {StmtOut : Context →
       StmtOut}
     {J : OutputJudgement Outcome outputRelation}
     {honestOutcome : ∀ stmt, inputRelation.Witness stmt → Measure Outcome}
+    [∀ stmt wit, IsSubprobabilityMeasure (honestOutcome stmt wit)]
     {ε ε' : ℝ≥0∞} (h : completeness inputRelation outputRelation J honestOutcome ε) (hε : ε ≤ ε') :
     completeness inputRelation outputRelation J honestOutcome ε' :=
   fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
+
+/-- Completeness bounds the mass of unsuccessful outcomes by the completeness error. -/
+theorem completeness_failure_le {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
+    [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
+    {inputRelation : Relation StmtIn} {outputRelation : Relation.Family Context StmtOut}
+    {J : OutputJudgement Outcome outputRelation}
+    {honestOutcome : ∀ stmt, inputRelation.Witness stmt → Measure Outcome}
+    [∀ stmt wit, IsSubprobabilityMeasure (honestOutcome stmt wit)]
+    {ε : ℝ≥0∞} (h : completeness inputRelation outputRelation J honestOutcome ε)
+    {stmt : StmtIn} {wit : inputRelation.Witness stmt} (hrel : inputRelation.rel stmt wit) :
+    honestOutcome stmt wit {obs | ¬ J.honest obs} ≤ ε := by
+  let success : Set Outcome := {obs | J.honest obs}
+  have huniv := measure_univ_le (honestOutcome stmt wit)
+  have hmass : honestOutcome stmt wit success + honestOutcome stmt wit successᶜ ≤ 1 := by
+    rw [measure_add_measure_compl (MeasurableSet.of_discrete (s := success))]
+    exact huniv
+  by_cases hε : ε ≤ 1
+  · apply (ENNReal.add_le_add_iff_left (by simp : 1 - ε ≠ ⊤)).mp
+    calc
+      1 - ε + honestOutcome stmt wit successᶜ ≤ 1 :=
+        (add_le_add_left (h stmt wit hrel) _).trans hmass
+      _ = 1 - ε + ε := (tsub_add_cancel_of_le hε).symm
+  · exact (measure_mono (Set.subset_univ _)).trans (huniv.trans (le_of_not_ge hε))
 
 /-- Completeness of a reduction `R` in the classical model, with error `ε`.
 

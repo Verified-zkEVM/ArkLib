@@ -1134,13 +1134,14 @@ def embedKnowledgeStateFunction (hacc : L.AcceptanceAgrees impl V acc)
   Witness _ {_} pathPrefix hist := WitMid (L.legacyPrefix pathPrefix hist).1
   toFun stmt {_} pathPrefix hist w := K.toFun (L.legacyPrefix pathPrefix hist).1 stmt
     (L.legacyPrefix pathPrefix hist).2 w
-  extractRoot stmt w := E.extractIn stmt (cast (congrArg WitMid L.legacyPrefix_root_fst) w)
+  extractRoot stmt w := some (E.extractIn stmt (cast (congrArg WitMid L.legacyPrefix_root_fst) w))
   extractStep stmt {_ _} pathPrefix hist x w := L.embedExtractStep E pathPrefix hist stmt x w
   extractLeaf stmt pathPrefix hist wo :=
     cast (congrArg WitMid (congrArg Sigma.fst (L.legacyPrefix_complete pathPrefix hist)).symm)
       (E.extractOut stmt (L.decode (PartialTranscriptAt.complete L.l pathPrefix hist)) wo)
-  emptyTranscript stmt wit h := K.toFun_empty stmt _ ((K.toFun_congr L.legacyPrefix_root_fst stmt
-    (heq_snd_of_eq L.legacyPrefix_root) (cast_heq _ _).symm).mp h)
+  emptyTranscript stmt wit h := ⟨_, rfl, K.toFun_empty stmt _
+    ((K.toFun_congr L.legacyPrefix_root_fst stmt
+      (heq_snd_of_eq L.legacyPrefix_root) (cast_heq _ _).symm).mp h)⟩
   proverMove pathPrefix hist stmt hown x wit h := by
     obtain ⟨j, rfl, tr, h1, h2, -⟩ := L.prefixFrom_step 0 n _ default pathPrefix hist
     have hc := L.embedExtractStep_congr K j pathPrefix hist tr h1 h2 stmt x wit
@@ -1162,8 +1163,9 @@ def languageStateFunction (hacc : L.AcceptanceAgrees impl V acc) {relIn : Set (S
     StateFunction L.l L.protocol StmtIn
       relIn.language (acc relOut.language) where
   toFun pathPrefix hist stmt := ∃ w, F.toFun stmt pathPrefix hist w
-  emptyTranscript stmt := fun ⟨w, hw⟩ => (Set.mem_language_iff _ _).mpr ⟨_, F.emptyTranscript
-    stmt w hw⟩
+  emptyTranscript stmt := fun ⟨w, hw⟩ => by
+    obtain ⟨wit, _, hrel⟩ := F.emptyTranscript stmt w hw
+    exact (Set.mem_language_iff _ _).mpr ⟨wit, hrel⟩
   proverMove pathPrefix hist stmt hown hnot x := fun ⟨w, hw⟩ => hnot ⟨_, F.proverMove pathPrefix
     hist stmt hown x w
     hw⟩

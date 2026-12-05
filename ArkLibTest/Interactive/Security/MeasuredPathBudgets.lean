@@ -76,10 +76,10 @@ def natState (protocol : Protocol) (step : ∀ {a next}, Cursor.Spine protocol (
       (fun _ _ _ => True) where
   Witness _ {_} _ _ := Nat
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ _ w := step pathPrefix w
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
   proverMove _ _ _ _ _ _ _ := trivial
   fullTranscript _ _ _ _ _ := trivial
 
@@ -289,17 +289,17 @@ def endpointState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) 
     (fun _ _ => Nat) (fun _ => Nat) (fun _ _ => True) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Nat
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w + 1
+  extractRoot _ w := some (w + 1)
   extractStep _ {_ _} pathPrefix := nomatch pathPrefix
   extractLeaf _ _ _ w := w + w
-  emptyTranscript _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
   proverMove pathPrefix := nomatch pathPrefix
   fullTranscript _ _ _ _ _ := trivial
 
 /-- Both endpoints request one addition. -/
 def endpointStages : endpointState.MeasuredStages Nat where
-  root _ := ⟨addProgram (fun w => (w, 1)), 1, addProgram_realizes _,
-    addProgram_costAtMost_one _⟩
+  root _ := (BudgetedProgram.ofFun some).comp
+    ⟨addProgram (fun w => (w, 1)), 1, addProgram_realizes _, addProgram_costAtMost_one _⟩
   step _ _ _ pathPrefix := nomatch pathPrefix
   leaf _ _ _ := ⟨addProgram (fun w => (w, w)), 1, addProgram_realizes _,
     addProgram_costAtMost_one _⟩
@@ -321,10 +321,11 @@ example : (endpointStages.programAlong () ⟨⟩).program.CostAtMost 2 :=
 
 /-- The leaf runs first and the root second, and both additions are recorded. -/
 example (w : Nat) :
-    recorded (endpointStages.programAlong () ⟨⟩).program w = (w + w + 1, 2) := rfl
+    recorded (endpointStages.programAlong () ⟨⟩).program w = (some (w + w + 1), 2) := rfl
 
 /-- Running the root before the leaf would give eight, rather than seven. -/
-example : (recorded (endpointStages.programAlong () ⟨⟩).program 3).1 ≠ (3 + 1) + (3 + 1) := by
+example :
+    (recorded (endpointStages.programAlong () ⟨⟩).program 3).1 ≠ some ((3 + 1) + (3 + 1)) := by
   decide
 
 /-- Three unit messages. -/
@@ -362,25 +363,25 @@ def orderedStages : orderedState.MeasuredStages Nat where
 def orderedPath : Transcript plainRoles orderedProtocol := ⟨(), (), (), ⟨⟩⟩
 
 /-- The extracted witness and recorded cost of the ordered extraction. -/
-def orderedObservation (w : Nat) : Nat × Nat :=
+def orderedObservation (w : Nat) : Option Nat × Nat :=
   recorded (orderedStages.programAlong () orderedPath).program w
 
 -- Disposition MP-183.
 /-- Both charged programs execute, with the intervening uncharged map, on every input. -/
-example (w : Nat) : orderedObservation w = (w + w + 6, 2) := rfl
+example (w : Nat) : orderedObservation w = (some (w + w + 6), 2) := rfl
 
 -- Disposition MP-186.
 /-- Swapping the charged stages would give eighteen, rather than twelve. -/
-example : (orderedObservation 3).1 ≠ (3 + 1 + 5) + (3 + 1 + 5) := by decide
+example : (orderedObservation 3).1 ≠ some ((3 + 1 + 5) + (3 + 1 + 5)) := by decide
 
 -- Disposition MP-189.
 /-- Omitting the zero-charge middle map would give seven, rather than twelve. -/
-example : (orderedObservation 3).1 ≠ 3 + 3 + 1 := by decide
+example : (orderedObservation 3).1 ≠ some (3 + 3 + 1) := by decide
 
 /-- Checks the ordered extraction at sample witnesses. -/
 def checkOrderedObservation : IO Unit := do
   for w in [0, 3, 19] do
-    unless orderedObservation w == (w + w + 6, 2) do
+    unless orderedObservation w == (some (w + w + 6), 2) do
       throw (IO.userError "Composed extraction changed stage order or omitted a stage")
   IO.println "Ordered extraction preserves both charged stages and the uncharged middle map."
 
@@ -390,7 +391,7 @@ def checkOrderedObservation : IO Unit := do
 #eval checkOrderedObservation
 
 -- Disposition MP-202.
-/-- info: (4, 4) -/
+/-- info: (some 4, 4) -/
 #guard_msgs in
 #eval recorded (deepStages.programAlong () (deepPath 4)).program 0
 

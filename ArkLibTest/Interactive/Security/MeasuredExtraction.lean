@@ -36,7 +36,7 @@ def addState : KnowledgeStateFunction plainRoles oneRound Unit (fun _ => OutWitn
     | .root _, _ => Nat
     | .down _ _, history => Fin (history.1.1.val + 1)
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ x w := by
     cases pathPrefix with
     | root => exact w.val + x.val
@@ -46,7 +46,7 @@ def addState : KnowledgeStateFunction plainRoles oneRound Unit (fun _ => OutWitn
     | down _ tail =>
       cases tail
       exact w
-  emptyTranscript _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
   proverMove _ _ _ _ _ _ _ := trivial
   fullTranscript _ _ _ _ _ := trivial
 
@@ -72,7 +72,7 @@ example (m : Fin 8) (w : Fin (m.val + 1)) :
 /-- The composed program retains the witness carrier selected by the actual message. -/
 example (message : Fin 8) (witness : Fin (message.val + 1)) :
     (addStages.programAlong () ⟨message, ⟨⟩⟩).program.run witness =
-      witness.val + message.val :=
+      some (witness.val + message.val) :=
   addStages.run_programAlong () ⟨message, ⟨⟩⟩ witness
 
 -- Disposition ME-091.
@@ -84,10 +84,10 @@ def emptyState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Uni
     (fun _ => Empty) (fun _ _ => False) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Empty
   toFun _ {_} _ _ _ := False
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ _ _ := nomatch pathPrefix
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove pathPrefix _ _ _ _ _ _ := nomatch pathPrefix
   fullTranscript _ _ _ w _ := w.elim
 
@@ -108,25 +108,25 @@ def indexedState : KnowledgeStateFunction plainRoles oneRound Nat (fun n _ => Fi
     (fun n => Fin (n + 1)) (fun _ _ => True) (fun _ _ _ => True) where
   Witness n {_} _ _ := Fin (n + 1)
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} _ _ _ w := w
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
   proverMove _ _ _ _ _ _ _ := trivial
   fullTranscript _ _ _ _ _ := trivial
 
 /-- Measured extraction retains the statement-indexed input and output carrier without encoding. -/
 example (n : Nat) (tr : Transcript plainRoles oneRound) (w : Fin (n + 1)) :
     ((KnowledgeStateFunction.MeasuredStages.zero indexedState
-      (ω := Nat)).programAlong n tr).program.run w = w := by
+      (ω := Nat)).programAlong n tr).program.run w = some w := by
   rw [KnowledgeStateFunction.MeasuredStages.run_programAlong]
   rcases tr with ⟨x, ⟨⟩⟩
   rfl
 
-/-- info: 2 -/
+/-- info: some 2 -/
 #guard_msgs in
 #eval (((KnowledgeStateFunction.MeasuredStages.zero indexedState (ω := Nat)).programAlong
-  3 ⟨(2 : Fin 8), ⟨⟩⟩).program.run (2 : Fin 4)).val
+  3 ⟨(2 : Fin 8), ⟨⟩⟩).program.run (2 : Fin 4)).map Fin.val
 
 section FixedCountArithmetic
 

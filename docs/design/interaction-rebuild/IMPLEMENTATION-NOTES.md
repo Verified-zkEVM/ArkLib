@@ -104,8 +104,10 @@ and the composite accepts and returns the zero oracle.
 ## 10. Root obligations of state functions apply to every statement
 
 `StateFunction.emptyTranscript` says that a true root state implies input language
-membership. `KnowledgeStateFunction.emptyTranscript` says that a true root state yields a
-related input witness through `extractRoot`. The round-by-round soundness bound applies to
+membership. `KnowledgeStateFunction.emptyTranscript` says that from a true root state
+`extractRoot` returns `some` related input witness. The root map returns an `Option`, so a state
+function can exist when the input witness type is empty, for example for a verifier that always
+rejects. The round-by-round soundness bound applies to
 every false input, and the round-by-round knowledge bound applies to every input.
 
 ## 11. The public-coin sampler is presented beside the pure-end sampler
@@ -517,9 +519,9 @@ plain verifier composition theorems.
 | API | Change on this branch |
 | --- | --- |
 | `KnowledgeStateFunction` | `Win stmt`, `Witness stmt sp history` and `W stmt tr` retain the input statement. Statements and all witnesses lie in `Type`. |
-| `extractFrom`, `extractAlong`, `leafWitness` | Pure backward maps take the output witness directly. The root map returns `Win stmt`; no output or seam carrier is encoded. |
+| `extractFrom`, `extractAlong`, `leafWitness` | Pure backward maps take the output witness directly. The root map returns `Option (Win stmt)`, and `extractAlong` returns `none` when it fails; no output or seam carrier is encoded. |
 | `child`, `extractFromMaps` | Restrict to a first move and factor extraction through its computational fields. |
-| `append` and its extraction/state laws | The prefix's output family `Wmid stmt tr₁` is the suffix's input family. The seam states that the suffix root extractor returns a valid prefix witness. |
+| `append` and its extraction/state laws | The prefix's output family `Wmid stmt tr₁` is the suffix's input family. The seam states that from a true suffix root state the suffix root extractor returns `some` valid prefix witness. Extraction along the composite binds the suffix result into prefix extraction. |
 | `condition`, `comap` and their local bounds | Conjoin a statement predicate, or pull back statements and map dependent input/output witnesses. |
 | `BadChallengeFrom`, `BadChallengeAlong` | Follow the actual suffix extraction of the supplied output witness. `extraction_failure_implies_badChallengeAlong` identifies a receiver transition without choosing a different witness. |
 | `rbrKnowledgeSoundness` and both verifier wrappers | Pass the output family through to the certificate. Legacy wrappers specialize to their original output families. |

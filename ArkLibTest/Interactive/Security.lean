@@ -43,13 +43,94 @@ noncomputable def model : AdversaryModel Bool Bool where
   outcome b := Measure.dirac (b, b)
   mass_le_one _ := by simp
 
-example :
+private theorem deterministicCompleteness :
     Interactive.completeness trueBit (trueBit.const Unit) judgement
       (fun b _ => Measure.dirac b) 0 := by
   intro b w h
   change b = true at h
   subst b
   simp [OutputJudgement.honest, judgement, trueBit]
+
+/-- An example of `completeness_failure_le`: zero completeness error bounds the mass of rejecting
+outcomes by zero. The `#check_failure` below is the regression test. The old definition accepted
+`dirac true + dirac false`, which has one unit of rejecting mass, at error zero. -/
+theorem completeness_bounds_failure_mass :
+    Measure.dirac true {obs | ¬ judgement.honest obs} ≤ (0 : ℝ≥0∞) :=
+  Interactive.completeness_failure_le deterministicCompleteness
+    (stmt := true) (wit := ()) rfl
+
+#check_failure Interactive.completeness trueBit (trueBit.const Unit) judgement
+  (fun _ _ => Measure.dirac true + Measure.dirac false) 0
+
+private abbrev noMoves : Protocol := .pure ()
+
+private abbrev emptyInputRel (_ : Unit) (_ : Empty) : Prop := False
+
+private def noMovesDraw : PrefixDraw plainRoles ProbComp noMoves := fun spine _ _ => nomatch spine
+
+private def rejectingVerifier : Verifier OracleSpec.emptySpec noMoves Unit (fun _ => Unit) where
+  decide _ _ _ := failure
+
+/-- A rejecting verifier can certify error zero even with an empty input witness type.
+The old definition required a total root map from its unit intermediate witness. -/
+theorem rejecting_rbrKnowledgeSoundness_emptyWitness :
+    rejectingVerifier.rbrKnowledgeSoundness
+      (⟨fun query => nomatch query⟩ :
+        QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp))
+      emptyInputRel (fun _ _ (_ _ : Unit) => True) noMovesDraw (fun _ _ _ => 0) := by
+  refine ⟨{
+    Witness := fun _ {_} _ _ => Unit
+    toFun := fun _ {_} _ _ _ => False
+    extractRoot := fun _ _ => none
+    extractStep := fun _ {_ _} _ _ _ _ => ()
+    extractLeaf := fun _ _ _ _ => ()
+    emptyTranscript := fun _ _ h => h.elim
+    proverMove := fun {_ _} _ _ _ _ _ _ h => h
+    fullTranscript := ?_ }, ?_⟩
+  · intro spine history stmt _ h
+    rw [Verifier.validAcceptance_iff_support] at h
+    obtain ⟨state, accepted, final, hmem, _⟩ := h
+    simp [rejectingVerifier] at hmem
+  · intro _ _ _ spine
+    cases spine
+
+private abbrev acceptsOutput (_ : Unit) (_ : Transcript plainRoles noMoves) (_ : Unit) : Prop :=
+  True
+
+private abbrev rejectsOutput (_ : Unit) (_ : Transcript plainRoles noMoves) (_ : Unit) : Prop :=
+  False
+
+private def liftEmptyWitness (_ : Unit) (_ : Transcript plainRoles noMoves) (_ : Unit)
+    (wit : Empty) : Empty := wit
+
+/-- The old context-lifting criterion let a vacuous witness-lifting condition justify a valid
+outer output. With empty input witness types, the inner protocol can reject every output at zero
+error, but the outer protocol cannot accept any output at that error. -/
+theorem contextLift_needs_nonempty_innerWitness :
+    (∀ stmt tr out wit, emptyInputRel stmt wit →
+      emptyInputRel stmt (liftEmptyWitness stmt tr out wit)) ∧
+    (∀ stmt tr out, acceptsOutput stmt tr out → rejectsOutput stmt tr out ∨
+      ∀ wit, emptyInputRel stmt (liftEmptyWitness stmt tr out wit)) ∧
+    Interactive.rbrKnowledgeSoundness plainRoles noMoves emptyInputRel rejectsOutput
+      noMovesDraw (fun _ _ _ => 0) ∧
+    ¬ Interactive.rbrKnowledgeSoundness plainRoles noMoves emptyInputRel acceptsOutput
+      noMovesDraw (fun _ _ _ => 0) := by
+  refine ⟨fun _ _ _ _ h => h, fun _ _ _ _ => Or.inr fun wit => wit.elim, ?_, ?_⟩
+  · refine ⟨{
+      Witness := fun _ {_} _ _ => Unit
+      toFun := fun _ {_} _ _ _ => False
+      extractRoot := fun _ _ => none
+      extractStep := fun _ {_ _} _ _ _ _ => ()
+      extractLeaf := fun _ _ _ _ => ()
+      emptyTranscript := fun _ _ h => h.elim
+      proverMove := fun {_ _} _ _ _ _ _ _ h => h
+      fullTranscript := fun _ _ _ _ h => h }, ?_⟩
+    intro _ _ _ spine
+    cases spine
+  · rintro ⟨state, _⟩
+    have good := state.fullTranscript (.root noMoves) ⟨⟩ () () trivial
+    obtain ⟨wit, _, _⟩ := state.emptyTranscript () _ good
+    exact wit.elim
 
 /-- Doubling a point mass gives a measure with total mass greater than one. -/
 example : ¬ ∀ b, trueBit.Witness b → ((2 : ℝ≥0∞) • Measure.dirac b) Set.univ ≤ 1 := by
@@ -259,10 +340,10 @@ def knowledgeState : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Uni
     (fun stmt _ => stmt = true) (fun stmt _ _ => stmt = true) where
   Witness _ {_} _ _ := Unit
   toFun stmt {_} _ _ _ := stmt = true
-  extractRoot _ _ := ()
+  extractRoot _ _ := some ()
   extractStep _ {_ _} _ _ _ _ := ()
   extractLeaf _ _ _ _ := ()
-  emptyTranscript _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove _ _ _ _ _ _ h := h
   fullTranscript _ _ _ _ h := h
 
@@ -461,7 +542,7 @@ def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit
   toFun stmt {_} pathPrefix history _ := match pathPrefix, history with
     | .root _, _ => stmt = true
     | .down _ _, history => (stmt || (history.1.1 : Bool)) = true
-  extractRoot _ _ := ()
+  extractRoot _ _ := some ()
   extractStep _ {_ _} pathPrefix _ _ _ := by
     cases pathPrefix with
     | root => exact ()
@@ -471,7 +552,7 @@ def coinKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Unit
     | down _ tail =>
       cases tail
       exact ⟨history.1.1, rfl⟩
-  emptyTranscript _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
     | root => exact nomatch h
@@ -509,8 +590,10 @@ theorem coin_not_rbrKnowledgeSoundness (ε : ChallengeNode plainRoles coin → �
       (fun b (_ : Unit) => b = true)
       (fun _ _ (_ : Nat) (_ : Unit) => True) draw ε := by
   rintro ⟨F, hF⟩
-  have hroot : ∀ w, ¬ F.toFun false (.root coin) ⟨⟩ w := fun w h =>
-    Bool.false_ne_true (F.emptyTranscript false w h)
+  have hroot : ∀ w, ¬ F.toFun false (.root coin) ⟨⟩ w := by
+    intro w h
+    obtain ⟨_, _, hrel⟩ := F.emptyTranscript false w h
+    exact Bool.false_ne_true hrel
   have hleaf := F.fullTranscript (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false ()
     ((validAcceptance_iff (fun _ => Set.mem_univ _) _ _).2 rfl)
   have bound := hF false _ _ (.root coin) rfl ⟨⟩
@@ -572,7 +655,7 @@ def payloadKnowledge : KnowledgeStateFunction plainRoles payloadMsg Nat (fun _ =
   toFun stmt {_} pathPrefix history w := match pathPrefix, history, w with
     | .root _, _, w => w ≤ stmt
     | .down _ _, history, _ => (show Nat from history.1.1) = stmt
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ _ w := by
     cases pathPrefix with
     | root => exact Fin.val w
@@ -582,7 +665,7 @@ def payloadKnowledge : KnowledgeStateFunction plainRoles payloadMsg Nat (fun _ =
     | down _ tail =>
       cases tail
       exact w
-  emptyTranscript _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove pathPrefix _ _ _ x w h := by
     cases pathPrefix with
     | root =>
@@ -610,7 +693,7 @@ def payloadHistory (n : Nat) : PartialTranscriptAt plainRoles (payloadLeaf n) :=
 /-- Backwards extraction from the output witness `5 : Fin 8` at payload `7` returns `5`. -/
 example : payloadKnowledge.extractRoot 7
     (payloadKnowledge.extractStep 7 (.root payloadMsg) ⟨⟩ (sendPayload 7)
-      (payloadKnowledge.extractLeaf 7 (payloadLeaf 7) (payloadHistory 7) (5 : Fin 8))) = 5 :=
+      (payloadKnowledge.extractLeaf 7 (payloadLeaf 7) (payloadHistory 7) (5 : Fin 8))) = some 5 :=
   rfl
 
 /-- The leaf extractor passes the dependent output witness through unchanged. -/
@@ -632,11 +715,11 @@ theorem payload_rbrKnowledgeSoundness
   | down _ tail => cases tail
 
 /-- For every payload `n` and output witness `w : Fin (n + 1)`, backwards extraction returns
-`w.val`. -/
+`some w.val`. -/
 theorem payloadKnowledge_extract (n : Nat) (w : Fin (n + 1)) :
     payloadKnowledge.extractRoot n
       (payloadKnowledge.extractStep n (.root payloadMsg) ⟨⟩ (sendPayload n)
-        (payloadKnowledge.extractLeaf n (payloadLeaf n) (payloadHistory n) w)) = w.val :=
+        (payloadKnowledge.extractLeaf n (payloadLeaf n) (payloadHistory n) w)) = some w.val :=
   rfl
 
 /-! ### A transcript-dependent output witness in straight-line extraction

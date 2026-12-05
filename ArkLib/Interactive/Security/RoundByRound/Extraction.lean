@@ -21,9 +21,10 @@ Measured extraction, state restoration and composition build on these operations
   moves along it. `PartialTranscriptAt.completeWith` completes a prefix with the rest of a
   transcript below its cursor.
 * `KnowledgeStateFunction.extractAlong` runs the backward maps along a completed transcript:
-  the leaf map on the output witness, the step maps back to the root, and the root map to an
-  input witness. `extractFrom` starts at a cursor instead, with the output witness at the
-  transcript that completes the cursor's prefix (`PartialTranscriptAt.completeWith`).
+  the leaf map on the output witness, the step maps back to the root, and the root map,
+  which returns an input witness or `none`. `extractFrom` starts at a cursor instead, with the
+  output witness at the transcript that completes the cursor's prefix
+  (`PartialTranscriptAt.completeWith`).
 * Two notions of bad challenge are used. `BadChallengeFrom` and `BadChallengeAlong` are events
   on one completed transcript and one output witness. They hold when, at some challenge, the
   state is true after it and false before it. Both states are taken at the witnesses that
@@ -190,8 +191,9 @@ covers public messages, oracle messages and challenges alike. -/
         (F.extractFrom stmt _ (PartialTranscriptAt.snoc roles pathPrefix history x) tr w) := rfl
 
 /-- Backward extraction along a completed transcript: the leaf map, then the step maps from the
-last move to the first, then the root map. -/
-def extractAlong (stmt : StmtIn) (tr : Transcript roles protocol) (w : W stmt tr) : WitIn stmt :=
+last move to the first, then the root map. The result is `none` if the root map fails. -/
+def extractAlong (stmt : StmtIn) (tr : Transcript roles protocol) (w : W stmt tr) :
+    Option (WitIn stmt) :=
   F.extractRoot stmt (F.extractFrom stmt (.root protocol) ⟨⟩ tr
     (cast (congrArg (W stmt) (PartialTranscriptAt.completeWith_root roles tr).symm) w))
 
@@ -293,13 +295,15 @@ theorem extraction_failure_implies_badChallengeAlong_of_root (stmt : StmtIn) (tr
   · exact bad
 
 /-- Failure to extract a valid input witness from a valid output identifies a bad receiver
-transition with the witness extracted from that same output, for every protocol tree. -/
+transition with the witness extracted from that same output, for every protocol tree. Failure
+means that extraction returns `none` or an invalid witness. -/
 theorem extraction_failure_implies_badChallengeAlong (stmt : StmtIn) (tr : Transcript roles
     protocol)
     (w : W stmt tr) (hv : validOutput stmt tr w)
-    (hf : ¬ relIn stmt (F.extractAlong stmt tr w)) : F.BadChallengeAlong stmt tr w :=
-  F.extraction_failure_implies_badChallengeAlong_of_root stmt tr w hv
-    (fun good => hf (F.emptyTranscript stmt _ good))
+    (hf : ∀ wit ∈ F.extractAlong stmt tr w, ¬ relIn stmt wit) : F.BadChallengeAlong stmt tr w :=
+  F.extraction_failure_implies_badChallengeAlong_of_root stmt tr w hv fun good => by
+    obtain ⟨wit, hwit, hrel⟩ := F.emptyTranscript stmt _ good
+    exact hf wit hwit hrel
 
 /-! ### Local errors -/
 
@@ -326,8 +330,8 @@ variable {StmtIn : Type}
 /-! ### Restriction below a first move -/
 
 /-- The state function below a first move. Its input witnesses are the witnesses after that move,
-and `extractRoot` is the identity. Its input relation holds for every witness. The remaining
-fields reindex the original ones below the move. -/
+and `extractRoot` always succeeds with the same witness. Its input relation holds for every
+witness. The remaining fields reindex the original ones below the move. -/
 def child {a : P.A} {next : P.B a → FreeM P Unit} {StmtIn : Type} {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
@@ -341,11 +345,11 @@ def child {a : P.A} {next : P.B a → FreeM P Unit} {StmtIn : Type} {WitIn : Stm
       (fun _ _ => True) (fun stmt tr w => validOutput stmt ⟨x, tr⟩ w) where
   Witness stmt {_} pathPrefix history := F.Witness stmt (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
   toFun stmt {_} pathPrefix history := F.toFun stmt (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep stmt {_ _} pathPrefix history := F.extractStep stmt (.down _ pathPrefix) ⟨⟨x, rfl⟩,
     history⟩
   extractLeaf stmt pathPrefix history := F.extractLeaf stmt (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
-  emptyTranscript _ _ _ := trivial
+  emptyTranscript _ w _ := ⟨w, rfl, trivial⟩
   proverMove pathPrefix history := F.proverMove (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
   fullTranscript pathPrefix history := F.fullTranscript (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩
 

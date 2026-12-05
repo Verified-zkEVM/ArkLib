@@ -343,7 +343,7 @@ theorem badPlainKey_resample_bound
   rw [prEvent_eq_evalDist_of_discrete]
   exact bounded key.1 a next pathPrefix h history
 
-/-- If backward extraction gives an invalid input witness for a statement
+/-- If backward extraction gives no valid input witness for a statement
 with a valid output witness, every table that agrees with the transcript has a bad key
 among those transcript entries. -/
 theorem exists_badPlainKey
@@ -351,7 +351,7 @@ theorem exists_badPlainKey
     {stmt : StmtIn} {tr : Transcript plainRoles protocol} (table : PlainTable StmtIn protocol)
     (hit : ∀ e ∈ tr.challengeEntries, table (stmt, e.1) = e.2)
     (w : W stmt tr) (hv : validOutput stmt tr w)
-    (hf : ¬ relIn stmt (F.extractAlong stmt tr w)) :
+    (hf : ∀ wit ∈ F.extractAlong stmt tr w, ¬ relIn stmt wit) :
     ∃ e ∈ tr.challengeEntries, F.badPlainKey (stmt, e.1) table := by
   obtain ⟨e, he, hb⟩ := PrefixTest.Along.exists_entry protocol
     (fun pathPrefix history x => x ∈ F.badChallenge pathPrefix history stmt) tr (fun q => table

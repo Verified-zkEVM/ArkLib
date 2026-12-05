@@ -43,7 +43,7 @@ def certificate : KnowledgeStateFunction plainRoles twoBits Unit
     (fun _ _ => Unit) (fun _ => Unit) (fun _ _ => False) (fun _ tr _ => tr.2.1 = tr.1) where
   Witness _ {_} _ _ := Unit
   toFun _ {_} pathPrefix history _ := predicate pathPrefix history
-  extractRoot _ := id
+  extractRoot _ := some
   extractStep _ {_ _} _ _ _ := id
   extractLeaf _ _ _ := id
   emptyTranscript _ _ := False.elim

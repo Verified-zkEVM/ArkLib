@@ -200,9 +200,9 @@ theorem badKey_resample_bound [DecidableEq (Key StmtIn Salt rounds)]
   rw [sampleAt_keySpine] at h
   exact h
 
-/-- On every answer table, a run of the restored execution whose output is valid and whose
-extraction fails queries a bad key. The adversary's witness is read at the completed transcript by
-`readWitness`. -/
+/-- On every answer table, a restored run that gives a valid output but extracts no valid input
+witness queries a bad key. `readWitness` reads the adversary's witness at the completed
+transcript. -/
 theorem restored_bad_trace
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       StmtIn WitOut WitIn relIn validOutput)
@@ -213,8 +213,9 @@ theorem restored_bad_trace
     (bad : let result :=
         evalWithAnswerFn (QueryImpl.ofFn table) (restoredExecution rounds adversary)
         validOutput result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2) ∧
-        ¬ relIn result.1
-          (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2))) :
+        ∀ wit ∈
+          F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2),
+          ¬ relIn result.1 wit) :
     ∃ q ∈ tableQueryLog (restoredExecution rounds adversary) table, badKey F q.1 table := by
   let result := evalWithAnswerFn (QueryImpl.ofFn table) adversary
   rcases hresult : result with ⟨z, messages, w⟩
@@ -227,7 +228,9 @@ theorem restored_bad_trace
   rw [heval] at bad
   obtain ⟨hvalid, hfail⟩ := bad
   obtain ⟨key, hkey, hb⟩ := exists_badChallenge_of_extraction_failure F z messages table
-    (readWitness z _ w) hvalid (fun holds => hfail (F.emptyTranscript z _ holds))
+    (readWitness z _ w) hvalid (fun holds => by
+      obtain ⟨wit, he, hrel⟩ := F.emptyTranscript z _ holds
+      exact hfail wit he hrel)
   have hb := BadChallengeOnCompletion.mem_badChallenge F z messages table (readWitness z _ w)
     key hkey hb
   have hz := completionKeys_input rounds z messages key hkey
@@ -243,9 +246,8 @@ theorem restored_bad_trace
   · rw [heq]
     simpa only [badKey, hz] using hb
 
-/-- Knowledge soundness of the restored execution: for every adversary with at most `Q` queries,
-the probability that the output read at the completed transcript
-is valid and extraction fails is at most `(Q + rounds.length) * error`. -/
+/-- For an adversary with at most `Q` queries, the restored execution gives a valid output but
+extracts no valid input witness with probability at most `(Q + rounds.length) * error`. -/
 theorem restoredExecution_knowledge_soundness [DecidableEq (Key StmtIn Salt rounds)]
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       StmtIn WitOut WitIn relIn validOutput)
@@ -258,8 +260,9 @@ theorem restoredExecution_knowledge_soundness [DecidableEq (Key StmtIn Salt roun
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (restoredExecution rounds adversary).liftCompRight)}[
         validOutput result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2) ∧
-        ¬ relIn result.1
-          (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2))] ≤
+        ∀ wit ∈
+          F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2),
+          ¬ relIn result.1 wit] ≤
       (Q + rounds.length) * error := by
   rw [liftCompRight, StatefulOracle.experiment_liftComp, ← Nat.cast_add]
   exact prEvent_randomOracle_le_of_bad_queries _ (Q + rounds.length)
@@ -286,8 +289,9 @@ variable {rounds : List Round} {I StmtIn Salt W : Type} {A : I → Type}
 witnesses are indexed by the transcript, and `readWitness` reads the adversary's witness at the
 completed transcript. The output relation may read the transcript; every accepted statement it
 relates to a witness is a valid output of the knowledge state function at the read witness. For
-every adversary with at most `Q` queries, the verifier accepts a statement related to the output
-witness and backward extraction fails with probability at most `(Q + rounds.length) * error`. -/
+every adversary with at most `Q` queries, the verifier accepts a related output but backward
+extraction returns no valid input witness with probability at most `(Q + rounds.length) * error`.
+-/
 theorem stateRestoration_knowledge_soundness [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
@@ -307,8 +311,9 @@ theorem stateRestoration_knowledge_soundness [DecidableEq (Key (StmtIn × (∀ i
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (verificationGame V adversary).liftCompRight)}[
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
-      ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
+      ∀ wit ∈
+        F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2),
+        ¬ relIn result.1 wit] ≤
       (Q + rounds.length) * error := by
   rw [verificationGame_eq, liftCompRight, liftComp_map, StatefulOracle.experiment_map, prEvent_map]
   refine le_trans (prEvent_mono _ _ _ ?_)
@@ -318,8 +323,8 @@ theorem stateRestoration_knowledge_soundness [DecidableEq (Key (StmtIn × (∀ i
 
 /-- State-restoration knowledge soundness with the accepted statement's output oracle data. The
 output relation reads the closed claim: the accepted statement together with the data of its
-output oracles, computed from the same transcript. The bound is `(Q + rounds.length) * error`, as
-in `stateRestoration_knowledge_soundness`. -/
+output oracles, computed from the same transcript. The probability of a valid output without a
+valid extracted input witness is at most `(Q + rounds.length) * error`. -/
 theorem stateRestoration_oracle_knowledge_soundness
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
@@ -340,8 +345,9 @@ theorem stateRestoration_oracle_knowledge_soundness
     Pr{let result ← ((StatefulOracle.cached _).experiment
       (closedVerificationGame V adversary).liftCompRight)}[
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
-      ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
+      ∀ wit ∈
+        F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2),
+        ¬ relIn result.1 wit] ≤
       (Q + rounds.length) * error := by
   rw [closedVerificationGame_eq, liftCompRight, liftComp_map,
     StatefulOracle.experiment_map, prEvent_map]
@@ -352,7 +358,8 @@ theorem stateRestoration_oracle_knowledge_soundness
 
 /-- State-restoration knowledge soundness averaged over the adversary's private coins, which may
 fail. Every fixed-coin adversary has the same query bound `Q` and may adapt to all oracle answers.
-The bound is `(Q + rounds.length) * error`, as in `stateRestoration_knowledge_soundness`. -/
+The probability of a valid output without a valid extracted input witness is at most
+`(Q + rounds.length) * error`. -/
 theorem stateRestoration_knowledge_soundness_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
@@ -374,8 +381,9 @@ theorem stateRestoration_knowledge_soundness_privateCoins
     Pr{let result ← (coins >>= fun c => OptionT.lift
         ((StatefulOracle.cached _).experiment (verificationGame V (adversary c)).liftCompRight))}[
       (∃ t, result.2.2.1 = some t ∧ relOut result.1 result.2.1 t result.2.2.2) ∧
-      ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
+      ∀ wit ∈
+        F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2),
+        ¬ relIn result.1 wit] ≤
       (Q + rounds.length) * error := by
   apply prEvent_bind_le_of_forall_le
   intro c
@@ -383,8 +391,8 @@ theorem stateRestoration_knowledge_soundness_privateCoins
   exact stateRestoration_knowledge_soundness V relOut F readWitness fullTranscript error bounded
     (adversary c) Q (queryBound c)
 
-/-- The private-coins form of `stateRestoration_oracle_knowledge_soundness`. Coin failure
-contributes missing mass. -/
+/-- The private-coins bound for a valid closed claim without a valid extracted input witness.
+Coin failure contributes missing mass. -/
 theorem stateRestoration_oracle_knowledge_soundness_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
@@ -407,8 +415,9 @@ theorem stateRestoration_oracle_knowledge_soundness_privateCoins
         ((StatefulOracle.cached _).experiment
           (closedVerificationGame V (adversary c)).liftCompRight))}[
       (∃ claim, result.2.2.1 = some claim ∧ relOut result.1 result.2.1 claim result.2.2.2) ∧
-      ¬ relIn result.1
-        (F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2))] ≤
+      ∀ wit ∈
+        F.extractAlong result.1 result.2.1 (readWitness result.1 result.2.1 result.2.2.2),
+        ¬ relIn result.1 wit] ≤
       (Q + rounds.length) * error := by
   apply prEvent_bind_le_of_forall_le
   intro c

@@ -241,9 +241,8 @@ variable {roles}
 
 variable {StmtIn : Type}
 
-/-- The witness types of the composite at each cursor of `protocol₁.append protocol₂`: the prefix
-types `W₁` at cursors in the prefix, and the suffix types `W₂ tr₁` at cursors in the suffix after
-the prefix transcript `tr₁`. -/
+/-- The composite uses optional prefix witnesses before the seam, so a failed suffix extraction
+can propagate backwards. After the seam it uses the suffix witnesses at the prefix transcript. -/
 def appendWitness : {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     (W₁ : ∀ (_stmt : StmtIn) {t} (pathPrefix : Cursor.Spine protocol₁ t), PartialTranscriptAt roles
       pathPrefix → Type) →
@@ -254,7 +253,7 @@ def appendWitness : {protocol₁ : FreeM P Unit} → {protocol₂ : Path protoco
     ∀ (_stmt : StmtIn) {t} (pathPrefix : Cursor.Spine (protocol₁.append protocol₂) t),
       PartialTranscriptAt roles pathPrefix → Type
   | .pure _, _, _, W₂, stmt, _, pathPrefix, history => W₂ ⟨⟩ stmt pathPrefix history
-  | .liftBind _ _, _, W₁, _, stmt, _, .root _, _ => W₁ stmt (.root _) ⟨⟩
+  | .liftBind _ _, _, W₁, _, stmt, _, .root _, _ => Option (W₁ stmt (.root _) ⟨⟩)
   | .liftBind a cont, protocol₂, W₁, W₂, stmt, _, .down b tail, history =>
     PartialTranscriptAt.downCases roles (a := a) (next := fun b => (cont b).append
       (fun path => protocol₂ ⟨b, path⟩))
@@ -266,8 +265,8 @@ def appendWitness : {protocol₁ : FreeM P Unit} → {protocol₂ : Path protoco
         stmt tail history)
       b tail history
 
-/-- The composite state on the witness types `appendWitness`: the prefix state before the seam and
-the suffix state after it. -/
+/-- Before the seam the composite state requires a prefix witness with true state. After the seam
+it is the suffix state. -/
 def appendToFun :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     {Wmid : StmtIn → Transcript roles protocol₁ → Type} → {W : StmtIn → Transcript roles
@@ -291,8 +290,9 @@ def appendToFun :
   | .pure _, _, _, _, _, _, _, _, _, _, F₂, _, pathPrefix, history => fun stmt =>
     (F₂ ⟨⟩).toFun stmt
     pathPrefix history
-  | .liftBind _ _, _, _, _, _, _, _, _, _, F₁, _, _, .root _, _ => fun stmt => F₁.toFun stmt
-    (.root _) ⟨⟩
+  | .liftBind _ _, _, _, _, _, _, _, _, _, F₁, _, _, .root _, _ =>
+    fun stmt (w : Option (F₁.Witness stmt (.root _) ⟨⟩)) =>
+    ∃ wit ∈ w, F₁.toFun stmt (.root _) ⟨⟩ wit
   | .liftBind a cont, protocol₂, Wmid, W, _, _, validMid, relMid, validOutput, F₁,
     F₂, t,
       .down b tail, history =>
@@ -313,8 +313,8 @@ def appendToFun :
         (F₁.child x) (fun tr => F₂ ⟨x, tr⟩) tail history)
       b tail history
 
-/-- Input extraction of the composite: through the prefix leaf and the suffix input extraction
-when the prefix is a leaf, and the prefix input extraction otherwise. -/
+/-- At a leaf prefix, run suffix input extraction and pass its result through the prefix leaf
+and root maps. At a nonleaf prefix, run prefix input extraction on the optional prefix witness. -/
 def appendExtractRoot :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     {Wmid : StmtIn → Transcript roles protocol₁ → Type} → {W : StmtIn → Transcript roles
@@ -333,13 +333,14 @@ def appendExtractRoot :
         tr₂) w)) →
     (stmt : StmtIn) → appendWitness (protocol₂ := protocol₂) F₁.Witness (fun tr => (F₂ tr).Witness)
       stmt (.root _) ⟨⟩ →
-      WitIn stmt
+      Option (WitIn stmt)
   | .pure _, _, _, _, _, _, _, _, _, F₁, F₂ => fun stmt w =>
-    F₁.extractRoot stmt (F₁.extractLeaf stmt (.root _) ⟨⟩ ((F₂ ⟨⟩).extractRoot stmt w))
-  | .liftBind _ _, _, _, _, _, _, _, _, _, F₁, _ => F₁.extractRoot
+    ((F₂ ⟨⟩).extractRoot stmt w).bind fun wit =>
+      F₁.extractRoot stmt (F₁.extractLeaf stmt (.root _) ⟨⟩ wit)
+  | .liftBind _ _, _, _, _, _, _, _, _, _, F₁, _ => fun stmt w => w.bind (F₁.extractRoot stmt)
 
-/-- Backward extraction of the composite: the prefix step, entering the suffix through
-`appendExtractRoot` where a move reaches the seam, and the suffix step after it. -/
+/-- Before the seam, apply the prefix step to the optional witness returned by
+`appendExtractRoot`. After the seam, use the suffix step. -/
 def appendExtractStep :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     {Wmid : StmtIn → Transcript roles protocol₁ → Type} → {W : StmtIn → Transcript roles
@@ -370,13 +371,13 @@ def appendExtractStep :
   | .liftBind a _, protocol₂, Wmid, W, _, _, validMid, relMid, validOutput, F₁, F₂,
     _, _,
       .root _, _ => fun stmt y w =>
-    F₁.extractStep stmt (.root _) ⟨⟩ y (appendExtractRoot
+    (appendExtractRoot
         (protocol₂ := fun path => protocol₂ ⟨roles.toFunB a y, path⟩)
         (Wmid := fun stmt tr => Wmid stmt ⟨y, tr⟩) (W := fun stmt tr => W stmt ⟨y, tr⟩)
         (validMid := fun stmt tr w => validMid stmt ⟨y, tr⟩ w)
         (relMid := fun tr => relMid ⟨y, tr⟩)
         (validOutput := fun stmt tr w => validOutput stmt ⟨y, tr⟩ w)
-        (F₁.child y) (fun tr => F₂ ⟨y, tr⟩) stmt w)
+        (F₁.child y) (fun tr => F₂ ⟨y, tr⟩) stmt w).map (F₁.extractStep stmt (.root _) ⟨⟩ y)
   | .liftBind a cont, protocol₂, Wmid, W, _, _, validMid, relMid, validOutput, F₁,
     F₂,
       a', next',
@@ -450,8 +451,8 @@ def appendExtractLeaf :
         (F₁.child x) (fun tr => F₂ ⟨x, tr⟩) tail history)
       b tail history
 
-/-- The composite root state implies the prefix root state at a witness with the same input
-extraction. -/
+/-- If a true suffix root state extracts a valid prefix output witness, the composite root
+state implies the prefix root state at a witness with the same optional input extraction. -/
 theorem appendToFun_root :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     {Wmid : StmtIn → Transcript roles protocol₁ → Type} → {W : StmtIn → Transcript roles
@@ -469,15 +470,21 @@ theorem appendToFun_root :
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w)) →
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
     ∀ stmt w, appendToFun F₁ F₂ (.root _) ⟨⟩ stmt w →
       ∃ w₁, appendExtractRoot F₁ F₂ stmt w = F₁.extractRoot stmt w₁ ∧
         F₁.toFun stmt (.root _) ⟨⟩ w₁
-  | .pure _, _, _, _, _, _, _, _, _, F₁, _, seam, stmt, w, h =>
-    ⟨_, rfl, F₁.fullTranscript _ _ stmt _ (seam ⟨⟩ stmt w h)⟩
-  | .liftBind _ _, _, _, _, _, _, _, _, _, _, _, _, _, w, h => ⟨w, rfl, h⟩
+  | .pure _, _, _, _, _, _, _, _, _, F₁, F₂, seam, stmt, w, h => by
+    obtain ⟨wit, he, hv⟩ := seam ⟨⟩ stmt w h
+    refine ⟨_, ?_, F₁.fullTranscript _ _ stmt wit hv⟩
+    change (((F₂ ⟨⟩).extractRoot stmt w).bind _) = _
+    rw [he, Option.bind_some]
+  | .liftBind _ _, _, _, _, _, _, _, _, _, F₁, _, _, stmt, w, h => by
+    obtain ⟨wit, he, hv⟩ := h
+    exact ⟨wit, congrArg (Option.bind · (F₁.extractRoot stmt)) he, hv⟩
 
-/-- The composite state is preserved backwards across sender moves. -/
+/-- The composite state is preserved backwards across sender moves. A true suffix root state
+must extract a valid prefix output witness at the seam. -/
 theorem appendToFun_send :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     {Wmid : StmtIn → Transcript roles protocol₁ → Type} → {W : StmtIn → Transcript roles
@@ -495,7 +502,7 @@ theorem appendToFun_send :
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w)) →
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
     ∀ {a' : P.A} {next' : P.B a' → FreeM P Unit}
       (pathPrefix : Cursor.Spine (protocol₁.append protocol₂) (.liftBind a' next'))
       (history : PartialTranscriptAt roles pathPrefix) stmt,
@@ -515,9 +522,8 @@ theorem appendToFun_send :
           (relMid := fun tr => relMid ⟨y, tr⟩)
           (validOutput := fun stmt tr w => validOutput stmt ⟨y, tr⟩ w)
           (F₁.child y) (fun tr => F₂ ⟨y, tr⟩) (fun tr => seam ⟨y, tr⟩) stmt w h
-    replace he : _ = w₁ := he
-    subst he
-    exact F₁.proverMove (.root _) ⟨⟩ stmt ho y _ h₁
+    exact ⟨_, congrArg (Option.map (F₁.extractStep stmt (.root _) ⟨⟩ y)) he,
+      F₁.proverMove (.root _) ⟨⟩ stmt ho y w₁ h₁⟩
   | .liftBind a _, protocol₂, Wmid, W, _, _, validMid, relMid, validOutput, F₁, F₂,
       seam, _, _, .down _ tail, history, stmt, ho, y, w, h => by
     rcases history with ⟨⟨x, rfl⟩, history⟩
@@ -547,7 +553,7 @@ theorem appendToFun_leaf :
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w)) →
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
     ∀ (pathPrefix : Cursor.Spine (protocol₁.append protocol₂) (.pure ⟨⟩))
       (history : PartialTranscriptAt roles pathPrefix) stmt w,
       validOutput stmt (PartialTranscriptAt.complete roles pathPrefix history) w →
@@ -588,7 +594,7 @@ def append (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn re
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w)) :
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) :
     KnowledgeStateFunction roles (protocol₁.append protocol₂) StmtIn W WitIn relIn
       validOutput where
   Witness := appendWitness F₁.Witness (fun tr => (F₂ tr).Witness)
@@ -602,7 +608,8 @@ def append (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn re
   proverMove := appendToFun_send F₁ F₂ seam
   fullTranscript := appendToFun_leaf F₁ F₂ seam
 
-/-- A composite root state comes from a prefix root state with the same input extraction. -/
+/-- A composite root state comes from a prefix root state with the same optional input
+extraction, provided every true suffix root state extracts a valid prefix output witness. -/
 theorem root_append
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid)
     (F₂ : (tr₁ : Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂ tr₁.path)
@@ -611,7 +618,7 @@ theorem root_append
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w))
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
     (stmt : StmtIn) (w : (append F₁ F₂ seam).Witness stmt (.root _) ⟨⟩)
     (h : (append F₁ F₂ seam).toFun stmt (.root _) ⟨⟩ w) :
     ∃ w₁, (append F₁ F₂ seam).extractRoot stmt w = F₁.extractRoot stmt w₁ ∧
@@ -639,7 +646,7 @@ theorem extractFrom_append_pure {u : Unit}
         stmt tr₁)
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append _ protocol₂ tr₁ tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w))
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
     (stmt : StmtIn) : ∀ {t : FreeM P Unit} (pathPrefix : Cursor.Spine (protocol₂ ⟨⟩) t)
       (history : PartialTranscriptAt roles pathPrefix) (tr : Transcript roles t)
       (w : W stmt (PartialTranscriptAt.completeWith roles pathPrefix history tr)),
@@ -676,7 +683,7 @@ theorem extractFrom_append_down {a : P.A} {cont : P.B a → FreeM P Unit}
         stmt tr₁)
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append _ protocol₂ tr₁ tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w))
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
     (stmt : StmtIn) (x : Move roles a) : ∀ {t : FreeM P Unit}
       (pathPrefix : Cursor.Spine ((cont (roles.toFunB a x)).append (fun path => protocol₂
         ⟨roles.toFunB a x, path⟩)) t)
@@ -730,7 +737,7 @@ theorem extractFrom_append_down_family {a : P.A} {cont : P.B a → FreeM P Unit}
         stmt tr₁)
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append _ protocol₂ tr₁ tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w))
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
     (stmt : StmtIn) (x : Move roles a) {t : FreeM P Unit}
     (pathPrefix : Cursor.Spine ((cont (roles.toFunB a x)).append (fun path => protocol₂
       ⟨roles.toFunB a x, path⟩)) t)
@@ -750,8 +757,8 @@ theorem extractFrom_append_down_family {a : P.A} {cont : P.B a → FreeM P Unit}
           stmt pathPrefix history tr w :=
   extractFrom_append_down F₁ F₂ seam stmt x pathPrefix history tr w _ rfl
 
-/-- Backward extraction along an appended transcript runs the suffix extraction and then the
-prefix extraction from its input witness. -/
+/-- Backward extraction along an appended transcript runs the suffix extraction and, on success,
+uses its result as the output witness for prefix extraction. -/
 theorem extractAlong_append :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     {Wmid : StmtIn → Transcript roles protocol₁ → Type} → {W : StmtIn → Transcript roles
@@ -769,22 +776,23 @@ theorem extractAlong_append :
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w)) →
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
     ∀ (stmt : StmtIn) (tr₁ : Transcript roles protocol₁) (tr₂ : Transcript roles
       (protocol₂ tr₁.path))
       (w : W stmt (Transcript.append protocol₁ protocol₂ tr₁ tr₂)),
       (append (protocol₂ := protocol₂) F₁ F₂ seam).extractAlong stmt (Transcript.append protocol₁
         protocol₂ tr₁ tr₂) w =
-        F₁.extractAlong stmt tr₁ ((F₂ tr₁).extractAlong stmt tr₂ w)
+        ((F₂ tr₁).extractAlong stmt tr₂ w).bind (F₁.extractAlong stmt tr₁)
   | .pure _, _, _, _, _, _, _, _, _, F₁, F₂, seam, stmt, _, tr₂, _ =>
-    congrArg (fun z => F₁.extractRoot stmt (F₁.extractLeaf stmt (.root _) ⟨⟩
-      ((F₂ ⟨⟩).extractRoot stmt z)))
+    congrArg (fun z => ((F₂ ⟨⟩).extractRoot stmt z).bind fun wit =>
+      F₁.extractRoot stmt (F₁.extractLeaf stmt (.root _) ⟨⟩ wit))
       (extractFrom_append_pure F₁ F₂ seam stmt (.root _) ⟨⟩ tr₂ _)
   | .liftBind a _, protocol₂, Wmid, W, _, _, validMid, relMid, validOutput, F₁, F₂,
     seam,
-      stmt, ⟨x, tr₁⟩, tr₂, w =>
-    congrArg (fun z => F₁.extractRoot stmt (F₁.extractStep stmt (.root _) ⟨⟩ x z))
-      (((congrArg (appendExtractRoot (protocol₂ := fun path => protocol₂ ⟨roles.toFunB a x, path⟩)
+      stmt, ⟨x, tr₁⟩, tr₂, w => by
+    refine (congrArg (fun z => (Option.map (F₁.extractStep stmt (.root _) ⟨⟩ x) z).bind
+      (F₁.extractRoot stmt))
+      ((congrArg (appendExtractRoot (protocol₂ := fun path => protocol₂ ⟨roles.toFunB a x, path⟩)
           (Wmid := fun stmt tr => Wmid stmt ⟨x, tr⟩) (W := fun stmt tr => W stmt ⟨x, tr⟩)
           (validMid := fun stmt tr w => validMid stmt ⟨x, tr⟩ w)
           (relMid := fun tr => relMid ⟨x, tr⟩)
@@ -799,13 +807,18 @@ theorem extractAlong_append :
           (validMid := fun stmt tr w => validMid stmt ⟨x, tr⟩ w)
           (relMid := fun tr => relMid ⟨x, tr⟩)
           (validOutput := fun stmt tr w => validOutput stmt ⟨x, tr⟩ w)
-          (F₁.child x) (fun tr => F₂ ⟨x, tr⟩) (fun tr => seam ⟨x, tr⟩) stmt tr₁ tr₂ w)).trans
-        (extractFrom_child F₁ stmt x (.root _) ⟨⟩ tr₁ ((F₂ ⟨x, tr₁⟩).extractAlong stmt tr₂ w)
+          (F₁.child x) (fun tr => F₂ ⟨x, tr⟩) (fun tr => seam ⟨x, tr⟩) stmt tr₁ tr₂ w))).trans ?_
+    refine Option.bind_map.trans ((Option.bind_assoc _ _ _).trans ?_)
+    apply congrArg (((F₂ ⟨x, tr₁⟩).extractAlong stmt tr₂ w).bind ·)
+    funext wit
+    exact congrArg (fun z =>
+      F₁.extractRoot stmt (F₁.extractStep stmt (.root _) ⟨⟩ x z))
+        (extractFrom_child F₁ stmt x (.root _) ⟨⟩ tr₁ wit
           (congrArg (Wmid stmt) (PartialTranscriptAt.completeWith_root roles (protocol := .liftBind
             a _) ⟨x,
             tr₁⟩).symm)
           (congrArg (fun tr => Wmid stmt ⟨x, tr⟩)
-            (PartialTranscriptAt.completeWith_root roles tr₁).symm)).symm)
+            (PartialTranscriptAt.completeWith_root roles tr₁).symm)).symm
 
 /-- At a completed composite transcript, the composite state on the leaf witness is the
 suffix state on its own leaf witness. -/
@@ -826,7 +839,7 @@ theorem toFun_leafWitness_append :
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w)) →
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
     ∀ (stmt : StmtIn) (tr₁ : Transcript roles protocol₁) (tr₂ : Transcript roles
       (protocol₂ tr₁.path))
       (w : W stmt (Transcript.append protocol₁ protocol₂ tr₁ tr₂)),
@@ -855,8 +868,9 @@ namespace KnowledgeStateFunction
 
 variable {roles} {StmtIn : Type}
 
-/-- Bounds compose along the composite: prefix challenges keep the prefix bound and suffix
-challenges keep the bound of the suffix state function at their prefix transcript. -/
+/-- If true suffix root states extract valid prefix output witnesses, prefix challenges keep
+their prefix bounds and suffix challenges keep their bounds at the corresponding prefix
+transcript. -/
 theorem BoundedAt.append :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     {Wmid : StmtIn → Transcript roles protocol₁ → Type} → {W : StmtIn → Transcript roles
@@ -874,7 +888,7 @@ theorem BoundedAt.append :
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Transcript.append protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
-      validMid stmt tr₁ ((F₂ tr₁).extractRoot stmt w)) →
+      ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
     ∀ (draw₁ : PrefixDraw roles ProbComp protocol₁)
       (draw₂ : (tr₁ : Transcript roles protocol₁) → PrefixDraw roles ProbComp (protocol₂ tr₁.path))
       (ε₁ : PrefixError roles protocol₁)
@@ -901,9 +915,8 @@ theorem BoundedAt.append :
           (relMid := fun tr => relMid ⟨y, tr⟩)
           (validOutput := fun stmt tr w => validOutput stmt ⟨y, tr⟩ w)
           (F₁.child y) (fun tr => F₂ ⟨y, tr⟩) (fun tr => seam ⟨y, tr⟩) stmt wit hgood
-      replace he : _ = w₁ := he
-      subst he
-      exact ⟨_, hbad, hw₁⟩
+      exact ⟨w₁, fun good =>
+        hbad ⟨_, congrArg (Option.map (F₁.extractStep stmt (.root _) ⟨⟩ y)) he, good⟩, hw₁⟩
     | down _ tail =>
       rcases history with ⟨⟨x, rfl⟩, history⟩
       exact BoundedAt.append (protocol₂ := fun path => protocol₂ ⟨roles.toFunB a x, path⟩)

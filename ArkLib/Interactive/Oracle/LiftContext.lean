@@ -551,13 +551,16 @@ theorem liftContext_rbrSoundness [Nonempty σ]
 
 /-- If `V` is round-by-round knowledge sound with error `ε` and the extractor lens on statements
 with oracle data is knowledge sound for `V.Compatible`, the lifted verifier is round-by-round
-knowledge sound with the same draw and error. -/
+knowledge sound with the same draw and error. The inner input witness type at each projected
+statement is nonempty so that the lens's second disjunct, which makes every lifted inner witness
+valid, supplies an outer witness. -/
 theorem liftContext_rbrKnowledgeSoundness [Nonempty σ]
     {OuterWitIn : OuterIn × inputsO.Data → Type} {InnerWitIn : InnerIn × inputsI.Data → Type}
     {OuterWitOut : OuterIn × inputsO.Data → Transcript oracleRoles protocol → Type}
     {InnerWitOut : InnerIn × inputsI.Data → Transcript oracleRoles protocol → Type}
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
+    [∀ stmt, Nonempty (InnerWitIn (lens.toStatementLens.proj stmt))]
     (witOutProj : ∀ x tr, OuterWitOut x tr → InnerWitOut (lens.toStatementLens.proj x) tr)
     (witInLift : ∀ x tr, OuterWitOut x tr → InnerWitIn (lens.toStatementLens.proj x) →
       OuterWitIn x)

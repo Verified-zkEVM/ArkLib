@@ -279,8 +279,8 @@ any lawful monad with distribution semantics, and the run may lose mass in a sub
 **Knowledge state functions.** A `KnowledgeStateFunction` carries intermediate witnesses and names,
 at every move, a backward map from a witness after the move to a witness before it.
 `rbrKnowledgeSoundness` asks for such a function whose local error at every receiver prefix is
-bounded before the challenge is drawn. The backward maps are total functions with no
-computational restriction. `KnowledgeComposition` composes these bounds across a deterministic
+bounded before the challenge is drawn. The leaf and step maps are total functions, and the root
+map returns an `Option`, which may be `none`. None of them has a computational restriction. `KnowledgeComposition` composes these bounds across a deterministic
 middle claim.
 
 **State restoration.** Each round sends an oracle message and then draws a uniform public challenge.

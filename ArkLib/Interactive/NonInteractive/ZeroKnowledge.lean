@@ -61,9 +61,12 @@ theorem ZKDistinguisher.HasQueryBound.mono {adv : ZKDistinguisher ambient inputR
   ⟨h.1.mono hle, fun proof => (h.2 proof).mono hle⟩
 
 /-- A simulator receives the public statement and uses the shared world and private coins to
-produce a proof and a program for the world. -/
+produce a proof and a program for the world, or `none` if it fails. A simulator that fails on a
+statement the distinguisher chooses is caught: the simulated experiment then returns `none`, and
+the real experiment never does. The option lets a simulator exist when the proof type is empty
+and no distinguisher can choose a statement. -/
 abbrev ZKSimulator (world : ProgrammableOracle ambient) (StmtIn ProofType : Type) :=
-  StmtIn → OracleComp (unifSpec + ambient) (ProofType × world.Program)
+  StmtIn → OracleComp (unifSpec + ambient) (Option (ProofType × world.Program))
 
 variable {WitIn : StmtIn → Type} {StmtOut : ProofType → Type}
   {ProverOut : Transcript plainRoles (Protocol.narg ProofType) → Type}
@@ -88,15 +91,16 @@ def zkRealExp (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut ProverO
     return some (← simulateQ world.withImports.impl (adv.distinguish aux proof))
 
 /-- The simulated experiment runs the chooser and simulator against the same stateful oracle.
-Installation uses the state after the simulator's queries and consumes no queries. If the oracle
-rejects the program, the game returns `none`. On success the second stage uses the updated state
-and the game returns its output tagged with `some`. -/
+Installation uses the state after the simulator's queries and consumes no queries. If the
+simulator fails or the oracle rejects the program, the game returns `none`. On success the second
+stage uses the updated state and the game returns its output tagged with `some`. -/
 def zkSimExp (world : ProgrammableOracle ambient) (simulator : ZKSimulator world StmtIn ProofType)
     (adv : ZKDistinguisher ambient inputRelation ProofType Output) : ProbComp (Option Output) :=
   let base := world.toStatefulOracle
   base.runGame do
     let (choice, aux) ← simulateQ base.withImports.impl adv.choose
-    let (proof, program) ← simulateQ base.withImports.impl (simulator choice.1)
+    let some (proof, program) ← simulateQ base.withImports.impl (simulator choice.1)
+      | return none
     match world.install program (← get) with
     | none => return none
     | some state =>
@@ -110,7 +114,7 @@ variable (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut ProverOut)
 
 /-- For every distinguisher within `queryBound` for the queries selected by `counts`, the
 total variation distance between the real and simulated output distributions is at most `ε`. The
-simulated distribution includes `none` for installation failure. -/
+simulated distribution includes `none` for simulator or installation failure. -/
 def zeroKnowledgeWith (simulator : ZKSimulator world StmtIn ProofType) (ε : ℝ≥0∞) : Prop :=
   ∀ (Output : Type) (adv : ZKDistinguisher ambient inputRelation ProofType Output),
     adv.HasQueryBound counts queryBound →

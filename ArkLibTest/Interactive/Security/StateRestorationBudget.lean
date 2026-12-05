@@ -237,7 +237,7 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
     | .down _ (.down _ (.down _ (.down _ _))), history =>
       ((show Fin 8 from history.2.1.1) = 0 ∨ (show Fin 16 from history.2.2.2.1.1) = 0) ∧
         w ≤ (show Fin 8 from history.2.2.1.1).val
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ x w := by
     cases pathPrefix with
     | root => exact w + (show Fin 8 from x).val
@@ -252,7 +252,7 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
           | root => exact w
           | down _ tail => cases tail
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove pathPrefix _ _ h _ _ hw := by
     cases pathPrefix with
     | root => exact hw.elim
@@ -416,10 +416,10 @@ theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : Transcript oracleRoles
 -- Row 7 (StateRestorationBudget L242): extraction along the path from output witness 6 is
 -- `6 + 7 + 5`, on every challenge.
 example (first : Fin 8) (second : Fin 16) :
-    knowledge.extractAlong (stmt 0) (path first second) 6 = 18 := rfl
+    knowledge.extractAlong (stmt 0) (path first second) 6 = some 18 := rfl
 
 -- Additional evaluation of row 7 (StateRestorationBudget L242): the extracted input witness.
-/-- info: 18 -/
+/-- info: some 18 -/
 #guard_msgs in
 #eval knowledge.extractAlong (stmt 0) (path 0 1) 6
 
@@ -442,7 +442,8 @@ theorem actual_nonuniform_game_bound :
         (closedVerificationGame verifier adversary).liftCompRight)}[
       (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 7 / 16 := by
+      ∀ wit ∈
+        knowledge.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤ 7 / 16 := by
   have general := stateRestoration_oracle_knowledge_soundness_nonuniform verifier oracleRout
     knowledge (fun _ _ w => w) fullTranscript_of_closedAccepted errors bounded adversary 2
       queryBound
@@ -467,7 +468,8 @@ example (coins : OptionT ProbComp Bool) :
             (closedVerificationGame verifier (coinAdversary coin)).liftCompRight))}[
       (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 7 / 16 := by
+      ∀ wit ∈
+        knowledge.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤ 7 / 16 := by
   have general := stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins verifier
     oracleRout knowledge (fun _ _ w => w) fullTranscript_of_closedAccepted errors bounded coins
       coinAdversary 2
@@ -478,14 +480,16 @@ example (coins : OptionT ProbComp Bool) :
 -- accepted and related to witness 6, and extraction from input 0 fails.
 example : ∃ claim, closedVerdict verifier (stmt 0) (path 0 1) = some claim ∧
     oracleRout (stmt 0) (path 0 1) claim 6 ∧
-    ¬ Rin (stmt 0) (knowledge.extractAlong (stmt 0) (path 0 1) 6) := by
+    ∀ wit ∈ knowledge.extractAlong (stmt 0) (path 0 1) 6, ¬ Rin (stmt 0) wit := by
   refine ⟨((7 : Fin 8), fun _ => (7 : Fin 8)), ?_, ?_, ?_⟩
   · rw [show path 0 1 = transcript 5 0 7 1 from rfl, observation]
     simp
   · change 6 ≤ 7
     omega
-  · change ¬ (18 ≤ 0)
-    omega
+  · intro wit hw
+    have he : 18 = wit := Option.some.inj hw
+    subst wit
+    exact (by decide : ¬ (18 : Nat) ≤ 0)
 
 /-! ### Measured extraction -/
 
@@ -602,14 +606,14 @@ example (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
   stages.run_programAlong z tr w
 
 -- Row 23 (StateRestorationBudget L396, extractionProgram_run_inputWitness).
-/-- On every transcript the composed run adds both messages to the output witness. -/
+/-- On every transcript the composed run succeeds with the output witness plus both messages. -/
 theorem extractionProgram_run (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) (w : Nat) :
-    (stages.programAlong z (transcript m₁ c₁ m₂ c₂)).program.run w = w + m₂.val + m₁.val :=
+    (stages.programAlong z (transcript m₁ c₁ m₂ c₂)).program.run w = some (w + m₂.val + m₁.val) :=
   stages.run_programAlong z _ w
 
 /-- The extracted witness and the recorded count of the composed program. -/
 def extractionObservation (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
-    Nat × Nat :=
+    Option Nat × Nat :=
   let program := (stages.programAlong z tr).program
   (simulateQ ((program.queryImpl (program.view w)).withAddCost program.cost)
     (program.program (program.view w))).runAdd.run.map id (fun count => count ())
@@ -658,7 +662,7 @@ theorem extractionProgram_writer (z : Stmt) (m₁ : Fin 8) (tr : Transcript orac
 /-- Checks the composed extraction run and the charges of both message stages. -/
 def checkExtractionObservation : IO Unit := do
   let observed := extractionObservation (stmt 0) (path 0 1) 6
-  unless observed == (18, 2) do
+  unless observed == (some 18, 2) do
     throw (IO.userError s!"Unexpected composed extraction result or instruction count: {observed}")
   IO.println "Composed extraction returns witness 18 with two charged additions."
 
@@ -696,7 +700,7 @@ example :
         (closedVerificationGame verifier adversary).liftCompRight)}[
       (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 (measured.extractAlong result.1 result.2.1 result.2.2.2)] ≤
+      ∀ wit ∈ measured.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤
       2 * Finset.univ.sup errors + ∑ j, errors j ∧
     ∀ z tr,
       (∀ w, (measured.stages.programAlong z tr).program.run w = measured.extractAlong z tr w) ∧
@@ -713,7 +717,8 @@ example :
         (closedVerificationGame verifier adversary).liftCompRight)}[
       (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 ((stages.programAlong result.1 result.2.1).program.run result.2.2.2)] ≤
+      ∀ wit ∈ (stages.programAlong result.1 result.2.1).program.run result.2.2.2,
+        ¬ Rin result.1 wit] ≤
       7 / 16 ∧
     ∀ z tr, (stages.programAlong z tr).program.CostAtMost 2 := by
   constructor
@@ -744,7 +749,7 @@ theorem converted_game_bound :
         (closedVerificationGame verifier adversary).liftCompRight)}[
       (∃ claim, result.2.2.1 = some claim ∧ shiftedRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 ((convertedProgram result.1 result.2.1).program.run result.2.2.2)] ≤
+      ∀ wit ∈ (convertedProgram result.1 result.2.1).program.run result.2.2.2, ¬ Rin result.1 wit] ≤
       7 / 16 ∧
     ∀ z tr,
       (∀ w, (convertedProgram z tr).program.run w = measured.extractAlong z tr (w + 1)) ∧
@@ -760,7 +765,7 @@ theorem converted_game_bound :
 
 /-- The extracted witness and the recorded count of the full extraction program. -/
 def convertedObservation (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
-    Nat × Nat :=
+    Option Nat × Nat :=
   let program := (convertedProgram z tr).program
   (simulateQ ((program.queryImpl (program.view w)).withAddCost program.cost)
     (program.program (program.view w))).runAdd.run.map id (fun count => count ())
@@ -771,13 +776,14 @@ theorem convertedObservation_cost (z : Stmt) (tr : Transcript oracleRoles (proto
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
   kernel_rfl
 
-/-- Witness six on `path 0 1` converts to seven and extracts `7 + 7 + 5 = 19`. -/
-theorem convertedObservation_path : convertedObservation (stmt 0) (path 0 1) 6 = (19, 3) := rfl
+/-- Witness six on `path 0 1` converts to seven and extracts `some 19` in three additions. -/
+theorem convertedObservation_path :
+    convertedObservation (stmt 0) (path 0 1) 6 = (some 19, 3) := rfl
 
 /-- Checks the full extraction run and the charges of the conversion and both message stages. -/
 def checkConvertedObservation : IO Unit := do
   let observed := convertedObservation (stmt 0) (path 0 1) 6
-  unless observed == (19, 3) do
+  unless observed == (some 19, 3) do
     throw (IO.userError s!"Unexpected full extraction result or instruction count: {observed}")
   IO.println "Full extraction returns witness 19 with three charged additions."
 
@@ -791,7 +797,7 @@ end Measured
 example :
     Pr{let r ← ((StatefulOracle.cached _).experiment
       (restoredExecution rounds adversary).liftCompRight)}[
-      valid r.1 r.2.1 r.2.2 ∧ ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1 r.2.2)] ≤
+      valid r.1 r.2.1 r.2.2 ∧ ∀ wit ∈ knowledge.extractAlong r.1 r.2.1 r.2.2, ¬ Rin r.1 wit] ≤
       2 * Finset.univ.sup errors + ∑ j, errors j :=
   restoredExecution_knowledge_soundness_nonuniform knowledge errors
     bounded (fun _ _ w => w) adversary 2 queryBound
@@ -910,7 +916,7 @@ theorem actual_nonuniform_game_bound (b : Bool) :
     Pr{let r ← ((StatefulOracle.cached _).experiment (game b).liftCompRight)}[
       (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
-      ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 7 / 16 := by
+      ∀ wit ∈ knowledge.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤ 7 / 16 := by
   have h := StateRestoration.stateRestoration_oracle_knowledge_soundness_nonuniform
     (suffixVerifier b) (relation b) knowledge (fun _ _ w => w)
       (fullTranscript_of_selectedClosedAccepted b)
@@ -1017,7 +1023,7 @@ theorem game_eval_run (b : Bool) (table : Table Stmt Unit rounds) :
 theorem measured_game_bound (b : Bool) :
     Pr{let r ← ((StatefulOracle.cached _).experiment (game b).liftCompRight)}[
       (∃ claim, r.2.2.1 = some claim ∧ r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
-      ¬ Rin r.1 (measured.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤
+      ∀ wit ∈ measured.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤
       2 * Finset.univ.sup errors + ∑ j, errors j ∧
     ∀ z tr,
       (∀ w, (measured.stages.programAlong z tr).program.run w = measured.extractAlong z tr w) ∧
@@ -1041,7 +1047,7 @@ theorem measured_game_bound (b : Bool) :
 theorem program_run_game_bound (b : Bool) :
     Pr{let r ← ((StatefulOracle.cached _).experiment (game b).liftCompRight)}[
       (∃ claim, r.2.2.1 = some claim ∧ r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
-      ¬ Rin r.1 ((stages.programAlong r.1 r.2.1.2).program.run r.2.2.2)] ≤ 7 / 16 ∧
+      ∀ wit ∈ (stages.programAlong r.1 r.2.1.2).program.run r.2.2.2, ¬ Rin r.1 wit] ≤ 7 / 16 ∧
     ∀ z tr, (stages.programAlong z tr).program.CostAtMost 2 := by
   constructor
   · simpa only [stages.run_programAlong] using actual_nonuniform_game_bound b
@@ -1050,15 +1056,17 @@ theorem program_run_game_bound (b : Bool) :
 /-- The accepting frozen execution still extracts eighteen from the supplied witness six. -/
 example (b : Bool) : ∃ claim,
     closedVerdict verifier (stmt 0) (selectedTranscript b 5 0 7 1) = some claim ∧
-    6 ≤ (claim.2 ⟨⟩).val ∧ ¬ Rin (stmt 0)
-      (knowledge.extractAlong (stmt 0) (path 0 1) 6) := by
+    6 ≤ (claim.2 ⟨⟩).val ∧ ∀ wit ∈
+      knowledge.extractAlong (stmt 0) (path 0 1) 6, ¬ Rin (stmt 0) wit := by
   refine ⟨returnedClaim b 7, ?_, ?_, ?_⟩
   · have obs := observation b (stmt 0) 5 0 7 1
     erw [ite_eq_left (Or.inl rfl)] at obs
     exact obs
   · cases b <;> decide
-  · change ¬ (18 : Nat) ≤ 0
-    omega
+  · intro wit hw
+    have he : 18 = wit := Option.some.inj hw
+    subst wit
+    exact (by decide : ¬ (18 : Nat) ≤ 0)
 
 /-- info: some (7, 7) -/
 #guard_msgs in
