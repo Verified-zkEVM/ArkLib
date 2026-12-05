@@ -497,7 +497,8 @@ def extractionProgram
     BudgetedProgram (M.extractAlong stmt tr ∘ readWitness stmt tr) (Kind → ℕ) :=
   (M.stages.programAlong stmt tr).comp (readOutProgram stmt tr)
 
-/-- The full extraction program returns the extracted input witness at the converted witness. -/
+/-- The full extraction program returns the optional input witness that backward extraction
+gives at the converted witness. -/
 theorem run_extractionProgram
     (M : MeasuredKnowledgeStateFunction Kind oracleRoles protocol StmtIn WitOut WitIn
       relIn validOutput)

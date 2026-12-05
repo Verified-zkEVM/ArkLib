@@ -165,7 +165,10 @@ implication from `validAcceptance_iff_support` and the lens condition.
 - The lifted knowledge state carries the completed transcript and the outer output witness
   beside the inner intermediate witness. Its predicate is the inner predicate, or the shortcut
   that every inner input witness lifts to a valid outer one. Root extraction applies
-  `witInLift` to the inner root extraction.
+  `witInLift` to the inner root extraction, or to a fixed inner witness when the inner root map
+  returns `none`. The transfers therefore require a nonempty inner input witness type at each
+  projected statement. Without it the shortcut can hold vacuously while no outer witness exists
+  (the test `contextLift_needs_nonempty_innerWitness`).
 
 Both round-by-round transfers keep the inner draw and the inner error unchanged.
 

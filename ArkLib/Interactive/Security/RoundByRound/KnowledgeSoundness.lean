@@ -88,8 +88,8 @@ needs every draw to be a fresh uniform sample. No definition here assumes that.
   on a false root state. For example, a protocol with no moves, `WitIn _ := Empty`,
   `W _ _ := Unit` and a verifier that always rejects has the knowledge state function whose state
   is always false and whose root map returns `none`.
-* **Extraction time.** The papers bound the extractor's time. The maps here are total functions
-  with no time bound; `MeasuredExtraction.lean` attaches stage programs and budgets. [ACFY24]
+* **Extraction time.** The papers bound the extractor's time. The maps here are functions with no
+  time bound; `MeasuredExtraction.lean` attaches stage programs and budgets. [ACFY24]
   (Section 3.1) calls its own variant without a time bound round-by-round soundness.
 * **Other sources.** [ABF26] (Appendix A.1) also puts the existential over the later witness
   inside the event on the challenge.

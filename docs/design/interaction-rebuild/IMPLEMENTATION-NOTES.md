@@ -106,7 +106,7 @@ and the composite accepts and returns the zero oracle.
 `StateFunction.emptyTranscript` says that a true root state implies input language
 membership. `KnowledgeStateFunction.emptyTranscript` says that from a true root state
 `extractRoot` returns `some` related input witness. The root map returns an `Option`, so a state
-function exists when the input witness type is empty, for example for a verifier that always
+function can exist when the input witness type is empty, for example for a verifier that always
 rejects. The round-by-round soundness bound applies to
 every false input, and the round-by-round knowledge bound applies to every input.
 

@@ -21,9 +21,10 @@ Measured extraction, state restoration and composition build on these operations
   moves along it. `PartialTranscriptAt.completeWith` completes a prefix with the rest of a
   transcript below its cursor.
 * `KnowledgeStateFunction.extractAlong` runs the backward maps along a completed transcript:
-  the leaf map on the output witness, the step maps back to the root, and the root map to an
-  input witness. `extractFrom` starts at a cursor instead, with the output witness at the
-  transcript that completes the cursor's prefix (`PartialTranscriptAt.completeWith`).
+  the leaf map on the output witness, the step maps back to the root, and the root map,
+  which returns an input witness or `none`. `extractFrom` starts at a cursor instead, with the
+  output witness at the transcript that completes the cursor's prefix
+  (`PartialTranscriptAt.completeWith`).
 * Two notions of bad challenge are used. `BadChallengeFrom` and `BadChallengeAlong` are events
   on one completed transcript and one output witness. They hold when, at some challenge, the
   state is true after it and false before it. Both states are taken at the witnesses that

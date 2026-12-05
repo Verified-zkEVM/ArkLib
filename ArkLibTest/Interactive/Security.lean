@@ -51,8 +51,9 @@ private theorem deterministicCompleteness :
   subst b
   simp [OutputJudgement.honest, judgement, trueBit]
 
-/-- Zero completeness error bounds the mass of rejecting outcomes by zero. The old definition
-accepted a measure with one unit of mass each on success and failure at error zero. -/
+/-- An example of `completeness_failure_le`: zero completeness error bounds the mass of rejecting
+outcomes by zero. The `#check_failure` below is the regression test. The old definition accepted
+`dirac true + dirac false`, which has one unit of rejecting mass, at error zero. -/
 theorem completeness_bounds_failure_mass :
     Measure.dirac true {obs | ¬ judgement.honest obs} ≤ (0 : ℝ≥0∞) :=
   Interactive.completeness_failure_le deterministicCompleteness

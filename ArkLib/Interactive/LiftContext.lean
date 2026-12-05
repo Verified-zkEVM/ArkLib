@@ -645,16 +645,17 @@ theorem Verifier.liftContext_rbrSoundness [Nonempty σ]
     (V.compatible_of_mem_support_simulateQ impl _ tr hmem) hout⟩
 
 /-- Round-by-round knowledge soundness lifts along a knowledge-sound extractor lens, with the
-same draw and error. The inner input witness types are nonempty so that the lens's second
-disjunct, which makes every lifted inner witness valid, supplies an outer witness. -/
+same draw and error. The inner input witness type at each projected statement is nonempty so that
+the lens's second disjunct, which makes every lifted inner witness valid, supplies an outer
+witness. -/
 theorem Verifier.liftContext_rbrKnowledgeSoundness [Nonempty σ]
     {OuterWitIn : OuterIn → Type} {InnerWitIn : InnerIn → Type}
-    [∀ stmt, Nonempty (InnerWitIn stmt)]
     {OuterWitOut : OuterIn → Transcript plainRoles protocol → Type}
     {InnerWitOut : InnerIn → Transcript plainRoles protocol → Type}
     (lens : ExtractorLens plainRoles protocol OuterIn InnerIn OuterOut InnerOut OuterWitIn
       InnerWitIn
       OuterWitOut InnerWitOut)
+    [∀ stmt, Nonempty (InnerWitIn (lens.stmt.proj stmt))]
     (V : Verifier ambient protocol InnerIn InnerOut) (impl : QueryImpl ambient (StateT σ ProbComp))
     {relInO : (stmt : OuterIn) → OuterWitIn stmt → Prop}
     {relInI : (stmt : InnerIn) → InnerWitIn stmt → Prop}
