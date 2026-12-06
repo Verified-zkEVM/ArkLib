@@ -1,0 +1,170 @@
+# D10. Relations on data, and the extensionality criterion
+
+**Status:** Proposed: awaiting maintainer approval.
+**Implemented by:** Interface rework 5 (plain set relations); see the order of work in the
+[README](README.md#interface-rework).
+
+Names follow PR #1698. `Transcript` is the transcript of a plain protocol. `OracleTranscript`
+and `ViewTranscript` are the full and verifier-visible transcripts of an oracle protocol.
+`ProverStrategy` is the focal strategy, and `Generic.*` holds the versions at an arbitrary role
+assignment. Lean blocks marked "intended, not existing" specify work; the other blocks quote
+`main`.
+
+## Decision
+
+**Relations are sets.** A relation between statements of type `Stmt` and witnesses of type
+`Wit` is a `Set (Stmt × Wit)`. Its language is the set of statements with a related witness.
+
+```lean
+-- intended, not existing (ArkLib/Relation/Basic.lean)
+abbrev Relation.language {Stmt Wit : Type} (R : Set (Stmt × Wit)) : Set Stmt :=
+  {stmt | ∃ wit, (stmt, wit) ∈ R}
+```
+
+The following go away in the Interactive layer and its consumers (Sumcheck, FRI, Fiat–Shamir):
+
+- the structure `Relation` with a statement-dependent `Witness : S → Type`
+  (`ArkLib/Relation/Basic.lean:31`);
+- `Relation.Family`, `Relation.const` and `Relation.ofRel` (same file, lines 48–59);
+- `pairWitness` and `pairWitness_honest_iff` (same file);
+- `sigmaCast` (`ArkLib/ToMathlib/Logic/SigmaCast.lean`). Its uses on `main` are in
+  `pairWitness` and in sequential completeness
+  (`ArkLib/Interactive/Security/Composition/Completeness.lean`), where it moves path-indexed
+  output statements along the split of an appended transcript. With plain output types (record
+  D11) and plain witnesses, neither use remains;
+- the witness decoders of `OutputJudgement` (`ArkLib/Interactive/Security/Model.lean:87`) and
+  the sigma-typed extraction outcome (`ExtractionInterface.experiment`,
+  `ArkLib/Interactive/Security/Extractor.lean:66`), which become plain products
+  (record D12).
+
+Most relations on `main` already use one witness type for every statement. `Relation.ofRel` is
+`⟨fun _ => W, rel⟩`, the constraint-system relations use `Witness := fun _ => W i` and
+`fun _ => PUnit` (`ArkLib/ProofSystem/ConstraintSystem/Basic.lean:75` and `:84`), and the
+Sumcheck relations use `Witness _ := Unit` (for example
+`ArkLib/ProofSystem/Sumcheck/Indexed.lean:390`).
+The legacy layer states its relations as `Set (StmtIn × WitIn)` already
+(`ArkLib/OracleReduction/Security/Basic.lean`). A relation whose witness type truly depends on
+the statement uses one sigma type `(s : S) × W s` as its plain witness type, or a send-then
+reduction (record D11).
+
+**Oracle relations: on data or on answers.** An oracle bundle `B : OracleBundle`
+(`ArkLib/Relation/OracleBundle.lean:38`) has concrete data `B.Data` and answers every query
+through `B.answer : B.Data → QueryImpl B.spec Id`. Its behaviors are all such answer functions,
+`B.Behavior := QueryImpl B.spec Id` (same file, line 52), whether or not some data realizes
+them. A relation on an oracle statement takes one of two forms:
+
+- *on data:* a `Set ((Stmt × B.Data) × Wit)`. This is what oracle security through `toPlain`
+  sees (record D11), because `toPlain` turns the oracle into its data, part of the statement.
+- *on answers:* a `Set ((Stmt × B.Behavior) × Wit)`, read on data through `B.answer`.
+
+```lean
+-- intended, not existing (checked in a prototype; see "Evidence" below)
+abbrev OracleRel (Stmt : Type) (B : OracleBundle) (Wit : Type) : Type :=
+  Set ((Stmt × B.Behavior) × Wit)
+
+def OracleRel.onData (R : OracleRel Stmt B Wit) : Set ((Stmt × B.Data) × Wit) :=
+  {x | ((x.1.1, B.answer x.1.2), x.2) ∈ R}
+```
+
+**The extensionality criterion.** A relation on data comes from a relation on answers exactly
+when it is extensional: it never separates two data values with the same answers.
+
+```lean
+-- intended, not existing (checked in a prototype)
+theorem OracleRel.exists_onData_iff (S : Set ((Stmt × B.Data) × Wit)) :
+    (∃ R : OracleRel Stmt B Wit, R.onData = S) ↔
+      ∀ s d d' w, B.answer d = B.answer d' → (((s, d), w) ∈ S ↔ ((s, d'), w) ∈ S)
+```
+
+**Promises.** A relation on answers states every promise explicitly. Suppose the honest data type
+guarantees a property `A` of the answers, for example that they come from a polynomial of
+bounded degree. Then the soundness language on answers is `L ∪ ¬A`. Answers outside the promise
+are in the language, and soundness says nothing about them. Knowledge soundness uses the
+relation `R ∪ {x | x.1 ∉ A}` in the same way. This is the convention the `Relation` docstring on
+`main` already states for promise problems (`ArkLib/Relation/Basic.lean:17`).
+
+**When to use which form.**
+
+- State a relation **on data** when the protocol is a polynomial IOP whose oracle data type
+  already carries the promise (a degree bound, a code membership) and the next step is a
+  compiler that supplies it. The relation needs no translation. The cost: the type invariant
+  binds a malicious prover too, and the soundness statement silently assumes the promise. The
+  compiler (a polynomial commitment, BCS with a proximity test) must discharge it.
+- State a relation **on answers** when the statement must keep its meaning across a change of
+  representation (two data types with the same queries), a compiler, or a virtual oracle built
+  from other oracles. A relation on answers means the same thing after each of these, and every
+  promise is visible as `L ∪ ¬A`. The cost: each promise is written out, and the relation must
+  not depend on the representation. The criterion above makes that checkable.
+
+A relation decided by a query program, `ofCheck check := {x | simulate x.1.2 (check x.1.1 x.2)
+= true}` for `check : Stmt → Wit → OracleComp B.spec Bool`, is always a relation on answers. The
+converse fails: a degree bound is a relation on answers that no finite query program decides
+over an infinite ring.
+
+## Evidence
+
+The prototype `OracleRelationPrototype.lean` (a scratch file built against `main`, not part of
+the library) checks the following in Lean:
+
+- `OracleRel.onData_congr` and `OracleRel.exists_onData_iff`, as stated above.
+- For Sumcheck, with `polyBundle R n deg` whose data is `R⦃≤ deg⦄[X Fin n]` and whose queries are
+  evaluations, the round claim on answers is `LowDegree b ∧ behaviorRoundSum … = target`. On data
+  it equals today's `indexedRelation` (`ArkLib/ProofSystem/Sumcheck/IndexedDomain.lean:132`),
+  because the data type carries the degree bound.
+- The soundness language on answers, `{x | (∃ w, (x, w) ∈ roundRel) ∨ ¬LowDegree x.2}`,
+  restricted to answers of data, is today's language of `indexedRelation`.
+- The final round claim equals `ofCheck finalCheck ∩ {x | LowDegree x.1.2}`, where `finalCheck`
+  queries the challenge point and compares with the target. The degree conjunct cannot be dropped:
+  `finalCheck` alone does not express it.
+
+These build on the Sumcheck behavior relations on `main` (`behaviorRoundSum`,
+`behaviorRoundRelation`, `behaviorRoundRelation_last` in
+`ArkLib/ProofSystem/Sumcheck/Behavior.lean`).
+
+## Why
+
+The dependent `Relation` exists so that a witness type can depend on the statement. On `main`
+almost no relation uses that freedom. Every security notion still carries its cost: knowledge
+soundness carries `[∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]` binders
+(`ArkLib/Interactive/Security/KnowledgeSoundness.lean:99`), extraction outcomes are sigma types,
+completeness needs `readWitness` decoders (`ArkLib/Interactive/Security/Completeness.lean`), and
+composition needs `pairWitness` and `sigmaCast` to move witnesses between statements. Plain
+sets remove all of these, and they match the legacy layer and the literature.
+
+The data-or-answers choice is a real choice, not a style question. On data, Sumcheck's round
+relation is short, but the degree bound sits in the type `R⦃≤ deg⦄[X Fin n]`, and a soundness
+theorem stated there does not show that it assumes honest degree. On answers, the assumption is
+the visible disjunct `¬LowDegree`. The extensionality criterion says when the two agree. With
+it, one can check that a relation written on data transfers to answers.
+
+## Alternatives considered
+
+- **Keep `Relation` and add plain wrappers.** Two relation types would coexist, and every
+  composition lemma would need both forms. The dependent form has few users.
+- **Answers only.** Every oracle relation would then be written through `Behavior`. Polynomial
+  IOPs that are compiled right away would carry promises they never use, and every oracle notion
+  would need an `onData` step, because `toPlain` (record D11) sees data, not answers.
+- **Data only.** Promises stay hidden in data types, and a relation that distinguishes two
+  representations with the same answers would be accepted silently. Virtual oracles have no
+  natural data type.
+
+## Consequences
+
+- Security notions lose the witness-family binders, the sigma types and the decoders. Their
+  statements change shape. Each changed statement is reviewed for the same meaning, not for the
+  same text.
+- `Relation.language` becomes a function on sets. Statements that used `Relation.Family` over
+  the shape path take a plain output relation (record D11). Only the intermediate relation of a
+  dependent composition keeps a path index.
+- Oracle relations in the library state whether they are on data or on answers. A relation on
+  answers lists its promises.
+
+## Open points
+
+- Whether `OracleRel`, `onData` and `exists_onData_iff` enter the library in rework 5 or wait for
+  the first protocol that needs a relation on answers (a virtual oracle or a compiler).
+- The round-by-round knowledge state functions keep witnesses indexed by the transcript
+  (`appendWitness` in `ArkLib/Interactive/Security/Composition/KnowledgeStateFunction.lean`).
+  This record does not change them. Whether they also become plain is a separate decision.
+- The name of the promise-language helper (for example `Set.withPromise L A := L ∪ Aᶜ`), and
+  whether knowledge soundness takes the promise as a separate argument instead of a union.
