@@ -266,23 +266,22 @@ verifier and run examples also work in `Type`.
 
 ## Changes that keep to the records
 
-### Verifier outputs are indexed by the shape path
+### Verifier outputs are plain types
 
-Record D6 fixed the output family for the first milestone. Both verifiers now index their outputs
-by the public shape path: `Verifier ambient s StmtIn StmtOut` takes `StmtOut : Path s → Type`,
-and `OracleVerifier ambient s S T inputs outputs` takes `T : Path s → Type` and
-`outputs : Path s → OracleBundle`. The decision returns `T p` and the output map
-targets `outputs p`; `OracleVerifier.Output T outputs p := T p × (outputs p).Data` is the accepted
-claim of a run. In an append the composite's output at a path of `s₁.append s₂` is the suffix's
-output at the split path (`splitFamily` for statements, `OracleVerifier.splitOutputs` for
-bundles), so composed decisions return the suffix's output without a cast. `Outcome` takes the indexed family, and the security
-definitions take output relations over the path context
-(`Relation.Family (Path s) T`), with acceptance
-predicates typed at the transcript's path (`validAcceptance impl stmt tr (event : T p → Prop)`).
-Constant families `fun _ => T` recover every earlier user; the legacy embedding and the sumcheck
-core use them, so their statements are unchanged. Record D6 is updated accordingly, and
-`ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the frozen layer's dependent
-routing example.
+Record D6 fixes the output types. Both verifiers take a plain output statement type, and the
+oracle verifier a plain output bundle: `Verifier ambient s StmtIn StmtOut` takes
+`StmtOut : Type`, and `OracleVerifier ambient s S T inputs outputs` takes `T : Type` and
+`outputs : OracleBundle`. The decision returns a `T` and the output map targets `outputs`;
+`OracleVerifier.Output T outputs := T × outputs.Data` is the accepted claim of a run. In an
+append the suffix protocol may depend on the prefix path. The composite's output types are the
+suffix's, which are the same at every path, so composed decisions return the suffix's output
+without a cast. `Outcome` takes the plain type, and the security definitions take output
+languages `Set T` and output relations `Relation T`. A run whose claim should follow a public
+message tags the claim with that message, and one oracle holding tagged data covers the
+interfaces of every branch. `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the
+frozen layer's dependent routing example this way. An earlier version indexed these types by the
+shape path (`StmtOut : Path s → Type`, `outputs : Path s → OracleBundle`). The library passed
+constant families, and the few tests whose output types followed the path now use tags.
 
 ### Finite heterogeneous stage composition
 

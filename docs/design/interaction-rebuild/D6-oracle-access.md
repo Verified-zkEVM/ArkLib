@@ -152,20 +152,19 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
 
 - **Open: where `OracleInterface` instances live** (record D1), which fixes how `oracleMessageSpec` reads
   interfaces from positions or from `Γ`.
-- **Path-indexed outputs, not open.** The output statement type and the output oracle family are
-  indexed by the shape path: `StmtOut : Path s → Type` and `outputs : Path s → OracleBundle`
-  (`OracleVerifier` in `OracleVerifier.lean`; the plain `Verifier` in `Reduction.lean` indexes
-  its output statement type the same way).
-  The decision returns `StmtOut p` and the output map targets `outputs p`, so a public message may
-  change both, as in the frozen layer's `SourceRoutingDependentExample`. The shape path is public
-  and fixed before the decision, so no cast is needed in a run. In an append the composite's
-  output at a path of `s₁.append s₂` is the suffix's output at the split path (`splitFamily`,
-  `OracleVerifier.splitOutputs` in `Composition.lean`); PolyFun's `Path.LiftAppend` is the same
-  family by `liftAppend_split`. Security definitions index output languages and relations by the
-  path through `PathProblem`. A verifier with one output type and bundle uses the constant
-  functions `fun _ => T` and `fun _ => OStmtOut`; the legacy embedding does so. A caller whose
-  outputs form an indexed family of oracles passes `fun p => OracleBundle.ofIndexed (A p) (O p)`
-  (this record first named `OracleFamily` and `OracleBundle.ofFamily`, which consolidation PR 5
-  deleted). The test
-  `ArkLibTest/Interactive/Core/Oracle/DependentRouting.lean` ports the frozen example, with the
-  Boolean sent by the prover because a passive verifier sends no messages.
+- **Plain outputs, not open.** The output statement type and the output oracle bundle are plain:
+  `StmtOut : Type` and `outputs : OracleBundle` (`OracleVerifier` in
+  `ArkLib/Interactive/Oracle/Verifier.lean`; the plain `Verifier` in
+  `ArkLib/Interactive/Verifier.lean` takes a plain output statement type too). The decision
+  returns a `StmtOut` and the output map targets `outputs`. In an append the suffix protocol may
+  depend on the prefix path, and the composite's output types are the suffix's, the same at every
+  path. Security definitions take output languages `Set StmtOut` and output relations
+  `Relation StmtOut`. A caller whose outputs form an indexed family of oracles passes
+  `OracleBundle.ofIndexed A O` (this record first named `OracleFamily` and
+  `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message can still change
+  the claim, as in the frozen layer's `SourceRoutingDependentExample`, through a tag. The
+  statement pairs the message with a value of the type it selects, and one oracle holding tagged
+  data covers the interfaces of every branch. The test
+  `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the frozen example this way, with
+  the Boolean sent by the prover because a passive verifier sends no messages. An earlier version
+  of this record indexed both types by the shape path.

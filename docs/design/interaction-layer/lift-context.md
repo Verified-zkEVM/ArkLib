@@ -32,9 +32,9 @@ provers do.
 
 Four differences from the legacy shapes follow from the core's types.
 
-1. **The statement lift is indexed by the shape path.** Core output statements have type
-   `StmtOut p`, which may depend on the public shape path `p` of the run. The lift therefore
-   takes the path. A verifier with one output type uses a constant family and ignores `p`.
+1. **The statement lift takes the shape path.** Core output statement types are plain, but the
+   lift also receives the public shape path `p` of the run, so the outer output may depend on
+   it. A lift that does not need the path ignores `p`.
 2. **The witness lens acts on the prover's output family.** A core prover returns
    `Out tr`, a type indexed by the completed transcript, instead of a pair of output statement
    and witness. The witness lens maps `InnerOut tr` to `OuterOut tr`. A legacy context lens
