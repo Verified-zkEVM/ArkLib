@@ -31,7 +31,7 @@ also holds the migration plan.
   reductions over protocol specs that are equal but not definitionally equal are related by the
   cast lemmas in `OracleReduction/Cast.lean` and `ProtocolSpec/Cast.lean`. In the interaction layer
   a prover is a PolyFun focal strategy on the tree (`ProverStrategy`, in
-  `Interactive/Reduction.lean`) whose continuation keeps its private memory, and composition avoids
+  `Interactive/Prover.lean`) whose continuation keeps its private memory, and composition avoids
   concatenating round-indexed prover-state families. The legacy receiver's effectful computation
   returns a pure challenge-to-state function, so challenge-dependent effects must be deferred to a
   later action. An interaction-layer prover has an effect slot at every boundary, so it can perform

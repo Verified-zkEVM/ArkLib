@@ -377,7 +377,7 @@ protocol. A chain's run still unfolds one append at a time through `StageChain.r
 ### Output witnesses are indexed by the transcript
 
 The round-by-round and straight-line knowledge interfaces took a constant output witness type,
-although the prover's output `Out : Transcript l s → Type` and the intermediate witnesses
+although the prover's output `Out : Generic.Transcript l s → Type` and the intermediate witnesses
 `Witness sp history` of a knowledge state function were already indexed by the transcript. A
 protocol whose output witness depends on a message, such as an index `Fin (payload + 1)` bounded
 by a sent `payload`, had to encode that carrier into a constant type and track its compatibility
@@ -385,8 +385,8 @@ with the transcript separately. The old interfaces could not expose the transcri
 directly.
 
 **Round-by-round knowledge** (`Security/RoundByRound.lean`). The output witness of
-`KnowledgeStateFunction` and `rbrKnowledgeSoundness` is a family `W : Transcript l s → Type`.
-`validOutput` takes `(stmt : S) → (tr : Transcript l s) → W tr → Prop`, and
+`KnowledgeStateFunction` and `rbrKnowledgeSoundness` is a family `W : Generic.Transcript l s → Type`.
+`validOutput` takes `(stmt : S) → (tr : Generic.Transcript l s) → W tr → Prop`, and
 `extractLeaf sp history stmt` takes `W (PartialTranscriptAt.complete l sp history)`. The input witness
 type `Win` stays a plain type. The verifier forms take the family implicitly, with output
 relations
@@ -400,7 +400,7 @@ relations
 `Extractor.StraightLine`, `Extractor.TranscriptOnly`, `Extractor.OracleStraightLine` and
 `Extractor.OracleTranscriptOnly` take an output witness family `Wout : Transcript s → Type`
 or `Wout : OracleTranscript s → Type`. Their arguments are ordered
-`(stmt : S) → (tr : Transcript _ s) → Wout tr → …`, so the witness is typed at the transcript passed
+`(stmt : S) → (tr : Generic.Transcript _ s) → Wout tr → …`, so the witness is typed at the transcript passed
 with it. The extraction games read the prover output through `readOut : ∀ tr, Out tr → Wout tr`;
 the identity is a valid `readOut` when `Wout = Out`. The `withLogs` adapters, both extraction
 games, `mem_support_extractionGame`, the classical interfaces and their marginal lemmas carry the
@@ -838,7 +838,7 @@ rows that used it, `degreeModel` and `degreeGuarantee`, are retired: their only 
 `message_degree`, reads the bound from the message type.
 
 `Interactive.Generic.ProverStrategy.simulate_joinSlot` belongs beside
-`Generic.ProverStrategy.simulate` in `Interactive/Reduction.lean`. It now covers every protocol
+`Generic.ProverStrategy.simulate` in `Interactive/Prover.lean`. It now covers every protocol
 tree, lens, dependent prover output family and lawful target monad, including trees that are a
 single leaf. The Sumcheck tests use this law. `decodeTranscript_succ` is a simplification equation
 beside `decodeTranscript` in `Sumcheck/Execution.lean`. The four local transparency attributes added

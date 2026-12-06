@@ -20,7 +20,7 @@ The core's design principles stay as they are:
 | Legacy notion | Core counterpart | Shape |
 |---|---|---|
 | `Statement.Lens` | `StatementLens s OuterIn InnerIn OuterOut InnerOut` | `proj : OuterIn → InnerIn` and `lift : OuterIn → (p : Path s) → InnerOut p → OuterOut p` |
-| `Witness.Lens` | `WitnessLens l s projStmt OuterWit InnerWit OuterOut InnerOut` | `proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)` and `lift : (stmt : OuterIn) → OuterWit stmt → (tr : Transcript l s) → InnerOut tr → OuterOut tr` |
+| `Witness.Lens` | `WitnessLens l s projStmt OuterWit InnerWit OuterOut InnerOut` | `proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)` and `lift : (stmt : OuterIn) → OuterWit stmt → (tr : Generic.Transcript l s) → InnerOut tr → OuterOut tr` |
 | `Context.Lens` | `ContextLens` | a statement lens `stmt` and a witness lens over `stmt.proj` |
 | `OracleStatement.ExecutableLens` | `OracleStatementLens` | a statement lens, `projOracle : OuterIn → OracleMap outerInputs innerInputs`, and `liftOracle : OuterIn → (p : Path s) → OracleMap (outerInputs.sum (outputs p)) (outerOutputs p)` |
 | `Witness.InvLens`, `Extractor.Lens` | `ExtractorLens` | a statement lens, `witOutProj` from outer to inner output witnesses, and `witInLift` from inner to outer input witnesses |

@@ -30,7 +30,7 @@ Two transcript types are attached to a tree, both of which already exist in Poly
 - `projectPathAlong l s : PathAlong l s → Path s` (`Path.lean:329`) forgets each move to the
   branch it selects.
 
-ArkLib's core states everything over these types through `Interaction.Core.Transcript l s`, a
+ArkLib's core states everything over these types through `Interactive.Generic.Transcript l s`, a
 reducible definition of `PathAlong l s`, and `tr.path`, which is `projectPathAlong l s tr`
 (`ArkLib/Interactive/Core/Transcript.lean`). `Transcript.append`, `Transcript.split` and
 `Transcript.mapMoves` are the matching PolyFun operations with `l` implicit, and
@@ -110,7 +110,7 @@ typing.
 ## Consequences
 
 - There is one execution tree. No execution step converts it to a `TypeTree` or any other tree.
-- Clients write suffix families over `Path s₁` and participant data over `Transcript l s₁`.
+- Clients write suffix families over `Path s₁` and participant data over `Generic.Transcript l s₁`.
   Moving between the two is always `tr.path`, and at the identity lens `projectPathAlong_id`.
 - The general polynomial universes stay independent of the role polynomial's universe (record
   D2).

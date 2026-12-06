@@ -13,10 +13,10 @@ them.
 |---|---|---|---|
 | Shape path | `p : Path s` | Public messages (the branches taken) | Suffix trees, the oracle family `oracleMessageSpec s p` (record D6) |
 | Verifier view | `(p : Path s) × View s p` | Public messages and challenges as values; oracle positions as `PUnit` markers | The verifier's decision, the output oracle map |
-| Full transcript | `Transcript l s` | Every move, including oracle payloads | Party outputs, strategy state, bookkeeping claims, state functions and extractors |
+| Full transcript | `Generic.Transcript l s` | Every move, including oracle payloads | Party outputs, strategy state, bookkeeping claims, state functions and extractors |
 
 **Outputs and state are indexed by the full transcript; trees by the shape path.** A party's
-output family is `OutputP : Transcript l s → Type u` (and `OutputC` for the counterpart), so an
+output family is `OutputP : Generic.Transcript l s → Type u` (and `OutputC` for the counterpart), so an
 output may depend on challenges and on oracle payloads. A suffix tree is `s₂ : Path s₁ → FreeM P
 PUnit` (record D0), so it cannot. Challenge-dependent state (for example Sumcheck's running
 target) is carried in the strategy and its outputs, never in the shape.
