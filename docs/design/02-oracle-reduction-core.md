@@ -349,12 +349,14 @@ and batched shared challenges remain separate combinators with their own challen
 
 ## 6. Core security shape (Δ side; games live in 03)
 
-A `Relation S` specifies a witness type for each statement and a predicate on the statement
-and witness. `Relation.language : Set S` is the set of statements with a related witness.
-`Relation.Family Ctx T` gives a relation on `T ctx` for each context. For closed oracle claims,
-`T ctx` can be `ClosedClaim (Stmt ctx) (Out ctx)`. The relation sees the closed claim and its
-witness. Execution interprets oracle resources and constructs the claim before applying the
-relation.
+A relation between statements of type `S` and witnesses of type `W` is a set `R : Set (S × W)`.
+Its language `R.language : Set S` (`Set.language`) is the set of statements with a related
+witness. A relation whose witness type varies with the statement takes the tagged witness type
+`(s : S) × W s` and requires the tag to equal the statement:
+`{x | ∃ h : x.2.1 = x.1, R x.1 (h ▸ x.2.2)}`. A family of relations indexed by a context is a
+function `(ctx : Ctx) → Set (T ctx × W ctx)`. For closed oracle claims, `T ctx` can be
+`ClosedClaim (Stmt ctx) (Out ctx)`. The relation sees the closed claim and its witness.
+Execution interprets oracle resources and constructs the claim before applying the relation.
 
 Relations carry no statement promise. For soundness, a promise `A` and language `L` define
 the same false inputs as the plain language `L ∪ ¬A`: a statement satisfies `A` and lies
@@ -377,14 +379,16 @@ as a subtype of well-formed statements.
 
 Probabilities are measures on discrete spaces. Completeness requires `DiscreteMeasurableSpace`
 on outcomes, adversary-model soundness on statements and outcomes, and knowledge soundness also
-on the input witnesses of each statement. The product of two discrete spaces need not be
-discrete, but each event in these definitions is measurable: the soundness event is a product of
-a set of statements and a set of outcomes, and for each statement the knowledge bad event is a
-product of a set of outcomes and a set of extraction results. Their measures are therefore their
-probabilities. On a coarser space the outer measure of an event can exceed its probability, and a
-marginal equation can identify distinct outcomes. A model whose measurable space reveals only part
-of the outcome maps its distribution to that part first. The verifier-level round-by-round notions require a nonempty ambient state
-type, because with no state the verifier never accepts and every verifier would be sound.
+on the input witness type. The product of two discrete spaces need not be discrete. The soundness
+event is a product of a set of statements and a set of outcomes, so it is measurable. The
+knowledge bad event on `StmtIn × Outcome × Option WitIn` is measurable when the types are
+countable; otherwise the bound applies to its outer measure. A computation's distribution has
+finite support and measurable singletons, so it gives every event its probability. On a coarser
+space the outer measure of an event can exceed its probability, and a marginal equation can
+identify distinct outcomes. A model whose measurable space reveals only part of the outcome maps
+its distribution to that part first. The verifier-level round-by-round notions require a nonempty
+ambient state type, because with no state the verifier never accepts and every verifier would be
+sound.
 
 Completeness requires `ConcreteClaim.closesTo` (including statement agreement) and `rel_out` on the closed claim; the old `OutputRealizes` is a derived interpreter lemma; literal data equality only under `Faithful` interfaces. Soundness/KS/RBR games, extractors, outcomes (`accept/reject/fault`), and error accounting are `03`'s subject — they require the execution layer.
 

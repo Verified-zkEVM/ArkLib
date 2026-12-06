@@ -14,8 +14,10 @@ interprets `QueryImpl.addLift impl challengeQueryImpl` (`OracleReduction/Securit
 The run's outcome is `none` (the decision rejected) or the accepted output statement with the
 prover's output. Rejection and missing probability mass are kept distinct.
 
-**Relations.** `ArkLib/Relation/Basic.lean` defines `Relation` with a statement-dependent
-witness type and a relation predicate. Language membership means a related witness exists.
+**Relations.** A relation is a set `Set (Stmt × Wit)` of statement-witness pairs with one
+witness type (`ArkLib/Relation/Basic.lean`). Language membership (`Set.language`) means a related
+witness exists. A relation whose witness type varies with the statement takes the tagged witness
+type `(stmt : Stmt) × W stmt` and requires the tag to equal the statement.
 Soundness bounds valid acceptance on false inputs. In sequential composition, the middle
 language splits the bound into the prefix error `ε₁` and the suffix error `ε₂`.
 Knowledge soundness requires extraction on every input with a valid accepted output.
