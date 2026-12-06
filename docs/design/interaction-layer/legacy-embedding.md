@@ -273,8 +273,10 @@ notions are defined through `V.toVerifier`.
 
 ### Straight-line knowledge soundness
 
-`OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V`, in the classical
-straight-line oracle interface `OracleVerifier.classicalStraightLine`, with the judgement
+`OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V`. Its proofs
+restate classical knowledge soundness of the oracle verifier with
+`OracleVerifier.classicalKnowledgeSoundnessWith_iff` in the classical straight-line oracle
+interface `OracleVerifier.classicalStraightLine`, with the judgement
 `(knowledgeOutputDecoderOn (oracleProtocol pSpec)).judgement`: the verifier's output statement and output oracle data, with the
 prover's output witness. The oracle extraction game logs the decision before its input-oracle and
 message queries are answered, and gives the extractor the ambient part of that log.

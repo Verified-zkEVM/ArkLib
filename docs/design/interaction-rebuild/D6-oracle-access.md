@@ -173,8 +173,8 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   through a tag (Decision, item 2). An earlier version of this record indexed both types by the
   shape path.
 - **Security through the plain verifier, not open.** Classical soundness, valid acceptance,
-  round-by-round soundness and round-by-round knowledge soundness of an oracle verifier are the
-  plain notions of `OracleVerifier.toPlain` (`ArkLib/Interactive/Oracle/ToPlain.lean`). The forms
+  classical knowledge soundness, round-by-round soundness and round-by-round knowledge soundness
+  of an oracle verifier are the plain notions of `OracleVerifier.toPlain` (`ArkLib/Interactive/Oracle/ToPlain.lean`). The forms
   with an arbitrary interpretation or handler keep their definitions over the oracle run and are
   related to `toPlain` by lemmas whose exact conditions
   [implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
