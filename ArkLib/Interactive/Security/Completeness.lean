@@ -123,39 +123,31 @@ theorem completeness_failure_le {StmtIn Outcome Context : Type} {StmtOut : Conte
       _ = 1 - ε + ε := (tsub_add_cancel_of_le hε).symm
   · exact (measure_mono (Set.subset_univ _)).trans (huniv.trans (le_of_not_ge hε))
 
-/-- Completeness of a reduction `R` in the classical model, with error `ε`.
+/-- Completeness of a reduction `R` in the classical model, with error `ε`, in the form of the
+legacy `Reduction.completeness`.
 
-Take an input statement `stmt` and a witness `w` with `inputRelation.rel stmt w`, and run the
-honest prover `R.prover stmt (witness stmt w)` against `R.verifier`. With probability at least
-`1 - ε`, the verifier accepts with some output statement `x'`, the prover outputs the same `x'`,
-and the prover's output witness is related to `x'` by `outputRelation`.
+For every input statement `stmt` and witness `wit` with `(stmt, wit) ∈ relIn`, run the honest
+prover `R.prover stmt wit` against `R.verifier` in `oracle.experiment`. With probability at least
+`1 - ε`, the verifier accepts with an output statement `stmtOut`, the prover outputs the same
+statement `prvStmtOut = stmtOut` together with a witness `witOut`, and
+`(stmtOut, witOut) ∈ relOut tr.publicMessages`.
 
 * `oracle` specifies the initial state and answers both ambient and challenge queries.
   Answering a private coin query uses a uniform draw and leaves the oracle state unchanged.
-* `readStatement tr out` reads an optional claim from the prover's output `out` after transcript
-  `tr`. `readWitness` decodes an optional witness for the accepted statement.
-* `witness` converts an input witness for `stmt` to the prover's witness type `WitIn stmt`. When
-  the prover takes the relation's witness family, `WitIn := inputRelation.Witness`, it is
-  `fun _ w => w`.
-
-The output statement type `StmtOut path` depends on the shape path `path` of the run. -/
-abbrev Reduction.completeness {ι : Type} {StmtIn : Type} {WitIn : StmtIn → Type} {ambient :
-    OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Transcript
-      protocol → Type}
-    (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut)
+* The output relation `relOut msgs` may depend on the public messages `msgs` of the run, because
+  the output types `StmtOut msgs` and `WitOut msgs` do.
+* `Reduction.run` returns failure when the verifier rejects. A rejected or failed run counts
+  against completeness. -/
+def Reduction.completeness {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+    {StmtIn WitIn : Type} {StmtOut WitOut : PublicMessages protocol → Type}
+    (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
-      (Path protocol) StmtOut)
-    (readStatement : ∀ tr, ProverOut tr → Option (StmtOut tr.path))
-    (readWitness : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
-      obs.2.2 = some t → Option ((outputRelation (Generic.Transcript.path obs.1)).Witness t))
-    (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt) (ε : ℝ≥0∞) : Prop :=
-  letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
-  Interactive.completeness inputRelation outputRelation
-    (OutputJudgement.ofOutcome outputRelation readStatement readWitness)
-    (fun stmt w => 𝒟[oracle.experiment
-      (R.runOutcome stmt (witness stmt w))]) ε
+    (relIn : Set (StmtIn × WitIn)) (relOut : ∀ msgs, Set (StmtOut msgs × WitOut msgs))
+    (ε : ℝ≥0∞) : Prop :=
+  ∀ stmt wit, (stmt, wit) ∈ relIn →
+    Pr{let ⟨tr, (prvStmtOut, witOut), stmtOut⟩ ←
+        OptionT.mk (oracle.experiment (R.run stmt wit).run)}[
+      prvStmtOut = stmtOut ∧ (stmtOut, witOut) ∈ relOut tr.publicMessages] ≥ 1 - ε
 
 /-- Completeness of an oracle reduction `R` in the classical model, with error `ε`. It is
 `Reduction.completeness` with two changes.
@@ -189,21 +181,13 @@ abbrev OracleReduction.completeness {ι : Type} {StmtIn : Type} {ambient : Oracl
       (R.runOutcome stmt.1 stmt.2 (witness stmt w))]) ε
 
 /-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
-theorem Reduction.completeness_mono {ι : Type} {StmtIn : Type} {WitIn : StmtIn → Type} {ambient :
-    OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Transcript
-      protocol → Type}
-    {R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut}
+theorem Reduction.completeness_mono {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+    {StmtIn WitIn : Type} {StmtOut WitOut : PublicMessages protocol → Type}
+    {R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut}
     {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
-    {inputRelation : Relation StmtIn} {outputRelation : Relation.Family
-      (Path protocol) StmtOut}
-    {readStatement : ∀ tr, ProverOut tr → Option (StmtOut tr.path)}
-    {readWitness : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
-      obs.2.2 = some t → Option ((outputRelation (Generic.Transcript.path obs.1)).Witness t)}
-    {witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt} {ε ε' : ℝ≥0∞}
-    (h : R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε)
-    (hε : ε ≤ ε') :
-    R.completeness oracle inputRelation outputRelation readStatement readWitness witness ε' :=
+    {relIn : Set (StmtIn × WitIn)} {relOut : ∀ msgs, Set (StmtOut msgs × WitOut msgs)}
+    {ε ε' : ℝ≥0∞} (h : R.completeness oracle relIn relOut ε) (hε : ε ≤ ε') :
+    R.completeness oracle relIn relOut ε' :=
   fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
 
 /-- `OracleReduction.completeness` with error `ε` implies it with any larger error. -/
