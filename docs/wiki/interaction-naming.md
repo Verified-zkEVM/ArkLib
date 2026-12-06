@@ -305,10 +305,13 @@ full transcript. `ChallengeNode.erase` and `eraseNode` name the node of the orac
 plain node comes from: they forget the values of earlier oracle messages. `plainDraw`,
 `plainDrawImpl`, `routeChallenges` and `plainHandler` draw, route or answer a plain challenge at
 its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match oracle and
-plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error. Classical soundness,
-`validAcceptance` and the round-by-round notions of an oracle verifier are defined through
+plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error.
+`OracleProtocol.ofPlainOutcome` reads a plain outcome as an oracle outcome, and
+`Extractor.OutputDecoder.toPlain` and `Extractor.OracleStraightLine.toPlain` read an oracle
+decoder or extractor on plain transcripts. Classical soundness, `validAcceptance`, classical
+knowledge soundness and the round-by-round notions of an oracle verifier are defined through
 `OracleVerifier.toPlain`. Lemmas that state them over the oracle protocol end in `_iff`
-(`soundness_iff_classicalModel`, `rbrSoundness_iff`). The forms with an arbitrary interpretation
+(`soundness_iff_classicalModel`, `rbrSoundness_iff`, `classicalKnowledgeSoundness_iff`). The forms with an arbitrary interpretation
 or handler (`soundnessUsing`, `soundnessWith`, `validAcceptanceUsing`, `validAcceptanceWith`) are
 defined over the runs of the oracle verifier, and lemmas ending in `_iff_toPlain` relate them to
 `toPlain`. `soundnessUsing_iff_toPlain` holds for every interpretation; the other three need the
@@ -395,6 +398,7 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | Unfolding `OracleVerifier.soundness` | `OracleVerifier.soundness_iff_classicalModel` |
 | Unfolding `OracleVerifier.rbrSoundness` | `OracleVerifier.rbrSoundness_iff` |
 | Unfolding `OracleVerifier.rbrKnowledgeSoundness`, `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundness_iff`, `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
+| Unfolding `OracleVerifier.classicalKnowledgeSoundnessWith`, `classicalKnowledgeSoundness` | `classicalKnowledgeSoundnessWith_iff`, `classicalKnowledgeSoundness_iff` |
 
 For virtual oracles, rename old `mapSource` uses to `substSource` before renaming `rebase` to
 `mapSource`. Apply the same substitutions to associated theorem names and explicit `Tree` named arguments

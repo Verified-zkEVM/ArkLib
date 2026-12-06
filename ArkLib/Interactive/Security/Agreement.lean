@@ -191,7 +191,12 @@ theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut : Orac
     (ε : ℝ≥0∞) :
     V.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
       V'.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε := by
-  unfold OracleVerifier.classicalKnowledgeSoundness AdversaryModel.knowledgeSoundness
+  have hV := OracleVerifier.classicalKnowledgeSoundness_iff V oracle inputRelation outputRelation
+    D ε
+  have hV' := OracleVerifier.classicalKnowledgeSoundness_iff V' oracle inputRelation
+    outputRelation D ε
+  rw [hV, hV']
+  unfold AdversaryModel.knowledgeSoundness
   apply exists_congr
   intro E
   change Extractor.OracleStraightLine ambient protocol (StmtIn × inputOracles.Data) WitIn WitOut

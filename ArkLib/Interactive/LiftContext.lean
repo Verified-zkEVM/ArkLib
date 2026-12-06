@@ -38,7 +38,7 @@ between the leaf acceptance predicates. See `docs/design/interaction-layer/lift-
 
 @[expose] public section
 
-universe u uA
+universe uA
 
 namespace Interactive
 
@@ -129,44 +129,6 @@ def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol
   verifier := R.verifier.liftContext lens.stmt
 
 /-! ### Run lemmas -/
-
-/-- Simulating a prover commutes with mapping its output. -/
-theorem Generic.ProverStrategy.simulate_mapOutput {P : PFunctor.{uA, 0}}
-    {roles : PFunctor.Lens P rolePoly0} {ι : Type} {ambient : OracleSpec.{0, 0} ι} {m : Type → Type}
-    [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m) :
-    (protocol : FreeM P Unit) → {A B : Generic.Transcript roles protocol → Type} →
-    (f : ∀ tr, A tr → B tr) → (p : Generic.ProverStrategy roles ambient protocol A) →
-    Generic.ProverStrategy.simulate impl (Strategy.mapOutput f p) =
-      Strategy.mapOutput f (Generic.ProverStrategy.simulate impl p)
-  | .pure _, _, _, f, p => by
-    change simulateQ impl (f _ <$> p) = f _ <$> simulateQ impl p
-    rw [simulateQ_map]
-  | .liftBind a rest, _, _, f, p => by
-    rw [Generic.ProverStrategy.simulate_node, Generic.ProverStrategy.simulate_node]
-    change _ <$> simulateQ impl (Choice.map .focal (owner roles a) _ <$> p) =
-      Choice.map .focal (owner roles a) _ <$> (_ <$> simulateQ impl p)
-    rw [simulateQ_map, Functor.map_map, Functor.map_map]
-    refine congrArg (· <$> _) (funext fun v => ?_)
-    refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
-    refine Eq.trans ?_ (congrFun (Choice.map_comp _ _ _ _) v).symm
-    exact congrArg (fun g => Choice.map .focal (owner roles a) g v)
-      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_mapOutput impl _
-        (fun tr => f ⟨x, tr⟩) r)
-
-/-- Running a focal strategy with a mapped output maps the focal output of the run. -/
-theorem run_mapOutput_focal {P : PFunctor.{uA, u}} {roles : PFunctor.Lens P rolePoly.{u}}
-    {m : Type u → Type u} [Monad m] [LawfulMonad m] (protocol : FreeM P PUnit.{u + 1})
-    {A B C : PathAlong roles protocol → Type u} (f : ∀ tr, A tr → B tr) (p : Focal roles m protocol
-      A)
-    (c : Counterpart roles m protocol C) :
-    Interaction.TwoParty.Lens.run protocol (Strategy.mapOutput f p) c =
-      (fun r => ⟨r.1, f r.1 r.2.1, r.2.2⟩) <$> Interaction.TwoParty.Lens.run protocol p c := by
-  have h := run_mapOutput_mapOutput protocol f (fun _ x => x) p c
-  rw [Strategy.mapOutput_id] at h
-  rw [h, map_eq_bind_pure_comp]
-  refine bind_congr fun r => ?_
-  obtain ⟨tr, a, b⟩ := r
-  rfl
 
 /-- Running against a prover with a mapped output maps the prover output of the outcome. -/
 theorem Verifier.run_mapOutput {ι : Type} {ambient : OracleSpec.{0, 0} ι}

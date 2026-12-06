@@ -13,12 +13,12 @@ public import ArkLib.Interactive.Oracle.Verifier
 An oracle verifier never reads an oracle message, but the full transcript of a run records every
 oracle message. Replacing each oracle message by a public message of the same type therefore turns
 an oracle protocol into a plain protocol with the same full transcripts, and an oracle verifier
-into a plain verifier of that protocol. Classical soundness, valid acceptance and the
-round-by-round notions of an oracle verifier are defined as the plain notions of its translation.
-The forms of soundness and valid acceptance under an arbitrary interpretation or handler are
-defined over the oracle run, and lemmas relate them to the translation
-(`Security/Soundness.lean`). Classical knowledge soundness is not yet stated through the
-translation.
+into a plain verifier of that protocol. Classical soundness, valid acceptance, classical
+knowledge soundness and the round-by-round notions of an oracle verifier are defined as the plain
+notions of its translation. The forms of soundness and valid acceptance under an arbitrary
+interpretation or handler are defined over the oracle run, and lemmas relate them to the
+translation (`Security/Soundness.lean`). `Security/ExtractorToPlain.lean` relates the extraction
+games of the two verifiers.
 
 * `OracleProtocol.toPlain` turns each oracle message `oracle X I rest` into the public message
   `message X fun _ => rest`. Its value does not select the rest of the protocol, as before.
