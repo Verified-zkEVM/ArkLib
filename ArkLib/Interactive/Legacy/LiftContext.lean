@@ -122,8 +122,8 @@ theorem embedProver_liftContext
       InnerWitIn InnerWitOut)
     (P : _root_.Prover oSpec InnerStmtIn InnerWitIn InnerStmtOut InnerWitOut pSpec) :
     embedProver (P.liftContext lens) =
-      Interactive.Generic.ProverStrategy.liftContext (ContextLens.ofLegacy (pSpec := pSpec)
-        lens).stmt.proj
+      Interactive.Generic.ProverStrategy.liftContext
+        (ContextLens.ofLegacy (pSpec := pSpec) lens).stmt.proj
         (ContextLens.ofLegacy lens).wit (embedProver P) := by
   funext x w
   exact embedFrom_liftContext lens P x w n 0 (Nat.zero_add n) _

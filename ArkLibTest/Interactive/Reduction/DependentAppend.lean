@@ -130,8 +130,8 @@ abbrev observedTree : Protocol := prefixTree.append (fun _ => .pure ⟨⟩)
 prefix verifier's decided statement. -/
 def disagreeing : Reduction ambient observedTree Unit (fun _ => Bool) (fun _ => Bool)
     (fun _ => Bool × Nat) where
-  prover _ bit := Generic.ProverStrategy.append (disagreeingProver bit) (fun _ mid => pure
-      (observingProver mid))
+  prover _ bit := Generic.ProverStrategy.append (disagreeingProver bit)
+    (fun _ mid => pure (observingProver mid))
   verifier := disagreeingVerifier.append (fun _ => observingVerifier)
 
 -- DependentExample 6, restated: the suffix prover sees the prover's `true` and witness 7 (8

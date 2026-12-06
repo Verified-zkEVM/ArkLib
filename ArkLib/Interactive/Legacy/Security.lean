@@ -178,8 +178,8 @@ theorem simulate_mapOutput {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePo
     (protocol : FreeM P Unit) → {ProverOut ProverOut' : Generic.Transcript roles protocol → Type} →
       (f : ∀ tr, ProverOut tr → ProverOut' tr) →
     (p : Interactive.Generic.ProverStrategy roles spec protocol ProverOut) →
-    Generic.ProverStrategy.simulate F (Strategy.mapOutput f p) = Strategy.mapOutput f
-      (Generic.ProverStrategy.simulate F p)
+    Generic.ProverStrategy.simulate F (Strategy.mapOutput f p) =
+      Strategy.mapOutput f (Generic.ProverStrategy.simulate F p)
   | .pure _, _, _, f, p => simulateQ_map F p (f ⟨⟩)
   | .liftBind a rest, _, _, f, p => by
     rw [Generic.ProverStrategy.simulate_node, Generic.ProverStrategy.simulate_node]

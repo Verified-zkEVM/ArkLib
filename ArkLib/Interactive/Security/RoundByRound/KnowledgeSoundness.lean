@@ -126,8 +126,8 @@ empty-transcript condition applies to every input. -/
 structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     (W : StmtIn → Generic.Transcript roles protocol → Type) (WitIn : StmtIn → Type)
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt
-      tr → Prop) where
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) →
+      W stmt tr → Prop) where
   /-- The intermediate witnesses at a partial transcript. -/
   Witness : ∀ (_stmt : StmtIn) {t} (pathPrefix : Cursor.Spine protocol t), PartialTranscriptAt
     roles pathPrefix → Type

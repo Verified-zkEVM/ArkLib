@@ -150,13 +150,12 @@ theorem splitJudgement_honest_iff
     (Generic.Transcript.split_paths_eq obs.1) obs.2.2 (readStatement _ _ obs.2.1) _
 
 /-- The suffix honest event respects equal paths, transcripts, outputs and verdicts. -/
-theorem suffixHonest_congr {path path' : Path protocol₁} {tr : Generic.Transcript roles
-    (protocol₂ path)}
+theorem suffixHonest_congr {path path' : Path protocol₁}
+    {tr : Generic.Transcript roles (protocol₂ path)}
     {tr' : Generic.Transcript roles (protocol₂ path')} {out : Out path tr} {out' : Out path' tr'}
     {v : Option (U path tr.path)} {v' : Option (U path' tr'.path)}
-    (htr : (⟨path, tr⟩ : (path : Path protocol₁) × Generic.Transcript roles (protocol₂
-      path)) = ⟨path',
-      tr'⟩) (hout : HEq out out')
+    (htr : (⟨path, tr⟩ : (path : Path protocol₁) ×
+      Generic.Transcript roles (protocol₂ path)) = ⟨path', tr'⟩) (hout : HEq out out')
     (hv : HEq v v') :
     (OutputJudgement.ofOutcome (output path)
         (readStatement path) (readWitness path)).honest
@@ -185,9 +184,8 @@ theorem splitJudgement_honest_append (tr₁ : Generic.Transcript roles protocol�
   rw [splitJudgement_honest_iff]
   refine suffixHonest_congr output readStatement readWitness ?_
     (splitOut.ofAppend_heq Out tr₁ tr₂ out) ?_
-  · exact congrArg (fun z : (t : Generic.Transcript roles protocol₁) × Generic.Transcript roles
-      (protocol₂ t.path)
-    =>
+  · exact congrArg (fun z : (t : Generic.Transcript roles protocol₁) ×
+    Generic.Transcript roles (protocol₂ t.path) =>
       (⟨z.1.path, z.2⟩ : (path : Path protocol₁) × Generic.Transcript roles (protocol₂ path)))
       (Generic.Transcript.split_append protocol₁ protocol₂ tr₁ tr₂)
   · exact (option_map_sigmaCast_heq _ _ _).trans (option_map_sigmaCast_heq _ _ _)
@@ -242,23 +240,21 @@ theorem Reduction.appendBoundaryRun_eq
         OracleComp full (challengeSpec plainRoles (protocol₁.append protocol₂) c) :=
       QueryImpl.challengeWithCoins
     R₁.appendBoundaryRun R₂ stmt w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.ProverStrategy.simulate toFull
-        (R₁.prover stmt w))
+      let o ← Interaction.TwoParty.Lens.run protocol₁
+        (Generic.ProverStrategy.simulate toFull (R₁.prover stmt w))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
-      let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decide stmt
-        (Generic.Transcript.path o.1)
-        (toPlainView protocol₁ o.1)).run
+      let mid ← simulateQ QueryImpl.verifierWithCoins
+        (R₁.verifier.decide stmt (Generic.Transcript.path o.1) (toPlainView protocol₁ o.1)).run
       let r ← Interaction.TwoParty.Lens.run _
-        (Generic.ProverStrategy.simulate toFull ((R₂ (Generic.Transcript.path o.1)).prover
-          o.2.1.1 o.2.1.2))
+        (Generic.ProverStrategy.simulate toFull
+          ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1 o.2.1.2))
         (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw
-          (Generic.Transcript.path
-          o.1)))
+          (Generic.Transcript.path o.1)))
       let v ← simulateQ QueryImpl.verifierWithCoins
         ((R₂ (Generic.Transcript.path o.1)).verifier.onAccept.decide mid
         (Generic.Transcript.path r.1) (toPlainView _ r.1)).run
-      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, splitOut.ofAppend Out
-        o.1 r.1 r.2.1,
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1,
+        splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map (sigmaCast U (Generic.Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw
   simp only [Reduction.appendBoundaryRun, Reduction.runOutcome, Verifier.runWithCoins,
@@ -402,8 +398,8 @@ theorem Reduction.append_completeness
       stageQueries_suffixDraw, simulateQ_simulateQ_suffixQueries]
     erw [run'_simulateQ_prod_ofStateless, Verifier.onAccept_runWithCoins_some]
     have h := (h₂ (Generic.Transcript.path tr₁) state.1) t _ hr
-    let : MeasurableSpace (Outcome plainRoles (protocol₂ (Generic.Transcript.path tr₁)) (Out
-      _) (U _)) := ⊤
+    let : MeasurableSpace (Outcome plainRoles (protocol₂ (Generic.Transcript.path tr₁))
+      (Out _) (U _)) := ⊤
     change 1 - ε₂ ≤ 𝒟[(({ world with init := pure state.1 }).prod
         (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges (Generic.Transcript.path
           tr₁)⟩)).experiment
@@ -590,22 +586,20 @@ theorem OracleReduction.appendBoundaryRun_eq
         OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
       QueryImpl.challengeWithCoins
     R₁.appendBoundaryRun R₂ stmt data w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.ProverStrategy.simulate toFull
-        (R₁.prover stmt data
-        w))
+      let o ← Interaction.TwoParty.Lens.run protocol₁
+        (Generic.ProverStrategy.simulate toFull (R₁.prover stmt data w))
         (sampler oracleRoles protocol₁ (prefixDraw oracleRoles protocol₁ protocol₂ draw))
       let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decideOn stmt data o.1)
       let r ← Interaction.TwoParty.Lens.run _
         (Generic.ProverStrategy.simulate toFull
           ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
         (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw
-          (Generic.Transcript.path
-          o.1)))
+          (Generic.Transcript.path o.1)))
       let v ← simulateQ QueryImpl.verifierWithCoins
         ((R₂ (Generic.Transcript.path o.1)).verifier.decideOnAccept
         (mid.map fun t => (t, R₁.verifier.outputOn stmt data o.1)) r.1)
-      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, splitOut.ofAppend Out
-        o.1 r.1 r.2.1,
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1,
+        splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map (sigmaCast (fun path q => OracleVerifier.Output (U path) (outputOracles path) q)
           (Generic.Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw
@@ -771,8 +765,7 @@ theorem OracleReduction.append_completeness
       (OracleVerifier.Output (U _) (outputOracles _))) := ⊤
     change 1 - ε₂ ≤ 𝒟[(({ world with init := pure state.1 }).prod
         (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges
-          (Generic.Transcript.path
-          tr₁)⟩)).experiment
+          (Generic.Transcript.path tr₁)⟩)).experiment
       ((R₂ (Generic.Transcript.path tr₁)).runOutcome c.1 c.2 (witness₂ _ c _))] _ at h
     rw [← prEvent_eq_evalDist_of_discrete, hw] at h
     refine h.trans (le_of_eq (prEvent_congr _ _ _ fun r => ?_))

@@ -144,8 +144,8 @@ theorem toAmbientLog_runWithQueriesByMove (V : OracleVerifier ambient protocol S
 
 /-- Forgetting the entries of `runWithProverSetup` gives the setup with its queries logged,
 followed by `runWithLog`, with the setup queries in front of the prover log. -/
-theorem toLog_runWithProverSetup (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
-    outputOracles) (stmt : StmtIn)
+theorem toLog_runWithProverSetup
+    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
     (data : inputOracles.Data)
     (setup : OracleComp (unifSpec + ambient) (OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut)) :
@@ -155,8 +155,8 @@ theorem toLog_runWithProverSetup (V : OracleVerifier ambient protocol StmtIn Stm
       (fun z => (⟨z.1, queries ++ z.2.1, z.2.2⟩ :
         (obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
           outputOracles)) × QueryLog ambient ×
-          QueryLog (ambient + (pathBundle inputOracles protocol (Generic.Transcript.path
-            obs.1)).spec)))
+          QueryLog (ambient + (pathBundle inputOracles protocol
+            (Generic.Transcript.path obs.1)).spec)))
         <$> V.runWithLog stmt data prover) := by
   simp only [runWithProverSetup, _root_.map_bind, LawfulApplicative.map_pure]
   refine bind_congr fun r => ?_

@@ -278,9 +278,8 @@ run_cmd do
         throwError "the composed run summary is wrong: {resultSummary hidden secret}"
 
 -- SourceRoutingExample SR3: the routing theorem instantiated at the ordinary whole prover.
-/-- The routing theorem accepts the ordinary whole prover, built by
-`Generic.ProverStrategy.append`, and the
-actual input data. -/
+/-- The routing theorem accepts the ordinary whole prover, built by `Generic.ProverStrategy.append`,
+and the actual input data. -/
 example (hidden secret : Nat) :=
   OracleVerifier.run_append prefixVerifier (fun _ => suffixVerifier) compatible ()
     (inputData hidden) (prover secret)

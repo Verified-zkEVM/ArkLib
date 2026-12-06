@@ -286,9 +286,8 @@ theorem OracleVerifier.runWithCoins_eq {ι κ : Type} {verifierSpec : OracleSpec
 
 /-- Reassociating a prover and sampler run routes their queries to coins, world and challenges. -/
 theorem reassocRight_run {ι : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
-    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit} {ProverOut :
-      Generic.Transcript roles
-      protocol → Type}
+    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit}
+    {ProverOut : Generic.Transcript roles protocol → Type}
     (proverRoute : QueryImpl (unifSpec + ambient)
       (OracleComp ((unifSpec + ambient) + challengeSpec roles protocol)))
     (challengeRoute : QueryImpl (challengeSpec roles protocol)
@@ -399,14 +398,13 @@ theorem OracleVerifier.runWithCoins_eq_reassocRight {ι κ : Type}
 /-- Add the unused coin slot either before or after running the prover and challenge sampler.
 Both programs route the same world and challenge queries. -/
 theorem liftComp_run_liftProver {ι : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA, 0}}
-    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit} {ProverOut :
-      Generic.Transcript roles
-      protocol → Type}
+    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit}
+    {ProverOut : Generic.Transcript roles protocol → Type}
     (proverRoute : QueryImpl ambient (OracleComp (ambient + challengeSpec roles protocol)))
     (challengeRoute : (q : ChallengeNode roles protocol) →
       OracleComp (ambient + challengeSpec roles protocol) (challengeSpec roles protocol q))
-    (prover_query : ∀ q, proverRoute q = liftM ((ambient + challengeSpec roles protocol).query
-      (.inl q)))
+    (prover_query : ∀ q, proverRoute q =
+      liftM ((ambient + challengeSpec roles protocol).query (.inl q)))
     (challenge_query : ∀ q,
       challengeRoute q = liftM ((ambient + challengeSpec roles protocol).query (.inr q)))
     (p : Generic.ProverStrategy roles ambient protocol ProverOut) :

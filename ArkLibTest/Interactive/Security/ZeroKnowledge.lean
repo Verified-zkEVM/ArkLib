@@ -198,8 +198,7 @@ example : xorProof.hvzkWith world input (fun _ w => w)
     (.message Bool),
     ↓run_pure]
   simp only [xorProof, Generic.ProverStrategy.simulate, simulateQ_bind, simulateQ_pure, owner,
-      plainRoles, step,
-    Schedule.seq, Choice.map, bind_assoc, LawfulMonad.pure_bind, _root_.map_bind,
+    plainRoles, step, Schedule.seq, Choice.map, bind_assoc, LawfulMonad.pure_bind, _root_.map_bind,
     LawfulApplicative.map_pure]
   apply EvalDistEq.bind (simulateQ_samplePrivateUniform_evalDist_eq xorTree)
   intro r

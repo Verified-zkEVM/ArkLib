@@ -17,31 +17,29 @@ an oracle message, but the prover computes its whole value. The type unfolds by 
 and each case is a `rfl` theorem below.
 
 * `OracleProverStrategy.done_eq`: at `done`, the prover computes its output.
-* `OracleProverStrategy.message_eq`: at `message X rest`, it computes a message
-  `x : X` together with
-  its prover for `rest x`.
+* `OracleProverStrategy.message_eq`: at `message X rest`, it computes a message `x : X` together
+  with its prover for `rest x`.
 * `OracleProverStrategy.oracle_eq`: at `oracle X I rest`, it computes the oracle message `x : X`
   together with its prover for `rest`.
 * `OracleProverStrategy.challenge_eq`: at `challenge C rest`, it computes how it answers every
   challenge.
 
 `OracleProverStrategy` is `Generic.ProverStrategy oracleRoles`: the prover of
-`ArkLib.Interactive.Prover` at the
-oracle role assignment. `Readable.OracleProver` writes the same type by recursion on the protocol,
-and `Readable.oracleProver_eq` proves that the two types are equal.
+`ArkLib.Interactive.Prover` at the oracle role assignment. `Readable.OracleProver` writes the same
+type by recursion on the protocol, and `Readable.oracleProver_eq` proves that the two types are
+equal.
 
 ## Main definitions
 
-* `OracleProverStrategy ambient protocol ProverOut`: a prover for the oracle protocol
-  `protocol` with
-  output `ProverOut`.
+* `OracleProverStrategy ambient protocol ProverOut`: a prover for the oracle protocol `protocol`
+  with output `ProverOut`.
 * `Readable.OracleProver`: the same type, written by recursion on the protocol.
 
 ## Main statements
 
 * `OracleProverStrategy.done_eq`, `OracleProverStrategy.message_eq`,
-  `OracleProverStrategy.oracle_eq`,
-  `OracleProverStrategy.challenge_eq`: the prover type at each kind of move.
+  `OracleProverStrategy.oracle_eq`, `OracleProverStrategy.challenge_eq`: the prover type at each
+  kind of move.
 * `Readable.oracleProver_eq`: the readable prover type is the library's.
 -/
 
@@ -55,9 +53,8 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 /-- A prover for the oracle protocol `protocol`. Every step is an oracle computation in `ambient`,
 and after the full transcript `tr` the prover outputs a value of type `ProverOut tr`. This is
-`Generic.ProverStrategy` at the oracle role assignment `oracleRoles`.
-`Readable.oracleProver_eq` proves it
-equal to `Readable.OracleProver`, which is written by recursion on the protocol. -/
+`Generic.ProverStrategy` at the oracle role assignment `oracleRoles`. `Readable.oracleProver_eq`
+proves it equal to `Readable.OracleProver`, which is written by recursion on the protocol. -/
 abbrev OracleProverStrategy {ι : Type} (ambient : OracleSpec ι) (protocol : OracleProtocol)
     (ProverOut : OracleTranscript protocol → Type) : Type :=
   Generic.ProverStrategy oracleRoles ambient protocol ProverOut
@@ -68,16 +65,16 @@ variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- At the end of an oracle protocol, the prover computes its output. -/
 theorem done_eq (ProverOut : OracleTranscript OracleProtocol.done → Type) :
-    OracleProverStrategy ambient OracleProtocol.done ProverOut = OracleComp ambient
-      (ProverOut ⟨⟩) := rfl
+    OracleProverStrategy ambient OracleProtocol.done ProverOut =
+      OracleComp ambient (ProverOut ⟨⟩) := rfl
 
 /-- At a public message, the prover computes the message `x` together with its prover for the
 rest of the protocol after `x`. -/
 theorem message_eq (X : Type) (rest : X → OracleProtocol)
     (ProverOut : OracleTranscript (OracleProtocol.message X rest) → Type) :
     OracleProverStrategy ambient (OracleProtocol.message X rest) ProverOut =
-      OracleComp ambient ((x : X) × OracleProverStrategy ambient (rest x) (fun tr =>
-        ProverOut ⟨x, tr⟩)) :=
+      OracleComp ambient ((x : X) × OracleProverStrategy ambient (rest x)
+        (fun tr => ProverOut ⟨x, tr⟩)) :=
   rfl
 
 /-- At an oracle message, the prover computes the message `x` together with its prover for the
@@ -85,8 +82,8 @@ rest of the protocol. -/
 theorem oracle_eq (X : Type) (I : OracleInterface X) (rest : OracleProtocol)
     (ProverOut : OracleTranscript (OracleProtocol.oracle X I rest) → Type) :
     OracleProverStrategy ambient (OracleProtocol.oracle X I rest) ProverOut =
-      OracleComp ambient ((x : X) × OracleProverStrategy ambient rest (fun tr =>
-        ProverOut ⟨x, tr⟩)) :=
+      OracleComp ambient ((x : X) × OracleProverStrategy ambient rest
+        (fun tr => ProverOut ⟨x, tr⟩)) :=
   rfl
 
 /-- At a challenge, the prover computes its prover for the rest of the protocol after each
@@ -94,8 +91,8 @@ challenge `c`. -/
 theorem challenge_eq (C : Type) (rest : OracleProtocol)
     (ProverOut : OracleTranscript (OracleProtocol.challenge C rest) → Type) :
     OracleProverStrategy ambient (OracleProtocol.challenge C rest) ProverOut =
-      OracleComp ambient ((c : C) → OracleProverStrategy ambient rest (fun tr =>
-        ProverOut ⟨c, tr⟩)) :=
+      OracleComp ambient ((c : C) → OracleProverStrategy ambient rest
+        (fun tr => ProverOut ⟨c, tr⟩)) :=
   rfl
 
 end OracleProverStrategy

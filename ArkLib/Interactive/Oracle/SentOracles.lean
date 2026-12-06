@@ -412,8 +412,8 @@ def firstMovesLe : (protocol₁ : OracleProtocol) →
     (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : OracleTranscript protocol₁) →
     (tr₂ : OracleTranscript (protocol₂ tr₁.path)) →
     Le (firstMoves protocol₁ protocol₂ tr₁)
-      (ofTranscript (protocol₁.append protocol₂) (Generic.Transcript.append protocol₁
-        protocol₂ tr₁ tr₂))
+      (ofTranscript (protocol₁.append protocol₂)
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
   | .pure _, _, _, _ => .empty _
   | .liftBind a next, protocol₂, ⟨x, tr₁⟩, tr₂ =>
     .cons x (firstMovesLe (next (oracleRoles.toFunB a x))
@@ -425,8 +425,8 @@ theorem firstMovesLe_node (protocol₁ : OracleProtocol)
     (protocol₂ : Path protocol₁ → OracleProtocol) (tr₁ : OracleTranscript protocol₁)
     (tr₂ : OracleTranscript (protocol₂ tr₁.path))
     (i : SentOracleMessageIndex (firstMoves protocol₁ protocol₂ tr₁)) :
-    SentOracleMessageIndex.node (ofTranscript _ (Generic.Transcript.append protocol₁
-      protocol₂ tr₁ tr₂))
+    SentOracleMessageIndex.node (ofTranscript _
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (SentOracleMessageIndex.lift (firstMovesLe protocol₁ protocol₂ tr₁ tr₂) i) =
       SentOracleMessageIndex.node (firstMoves protocol₁ protocol₂ tr₁) i :=
   SentOracleMessageIndex.node_lift _ _
@@ -605,9 +605,8 @@ theorem runWithAmbientQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambie
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
-    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) {r :
-      AmbientQueriesByMove
-      V ProverOut}
+    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
+    {r : AmbientQueriesByMove V ProverOut}
     (hr : r ∈ support (V.runWithAmbientQueriesByMove stmt input prover))
     (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) :
     Nonempty (PartialTranscript.Le entry.before

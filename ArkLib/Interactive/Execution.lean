@@ -126,8 +126,7 @@ verifier's verdict, `some t` for an output statement `t : StmtOut tr.path` or `n
 rejection. The output statement type may depend on the shape path of the transcript. -/
 abbrev Outcome {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     (protocol' : FreeM P Unit) (ProverOut : Generic.Transcript roles protocol' → Type)
-      (StmtOut : Path
-      protocol' → Type) :=
+    (StmtOut : Path protocol' → Type) :=
   (tr : Generic.Transcript roles protocol') × ProverOut tr × Option (StmtOut tr.path)
 
 /-- Run the verifier `V` on the input statement `stmt` against the prover `p`.
@@ -323,15 +322,15 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
 then by `h`. -/
 theorem simulateQ_run_simulate_sampler (h : QueryImpl spec n)
     (ιm : QueryImpl ambient (OracleComp spec)) (protocol : FreeM P Unit)
-    {ProverOut : Generic.Transcript roles protocol → Type} (k : Generic.ProverStrategy roles ambient
-      protocol ProverOut)
+    {ProverOut : Generic.Transcript roles protocol → Type}
+    (k : Generic.ProverStrategy roles ambient protocol ProverOut)
     (draw : (c : ChallengeNode roles protocol) → OracleComp spec (challengeSpec roles protocol c)) :
     simulateQ h (Interaction.TwoParty.Lens.run protocol (k.simulate ιm) (sampler roles protocol
       draw)) =
       Interaction.TwoParty.Lens.run protocol (k.simulate ⟨fun q => simulateQ h (ιm q)⟩)
         (sampler roles protocol fun c => simulateQ h (draw c)) := by
   rw [Interaction.TwoParty.Lens.run, simulateQ_runWith_sampler,
-      Generic.ProverStrategy.simulate_simulate]
+    Generic.ProverStrategy.simulate_simulate]
   rfl
 
 /-- Answering the queries of a prover commutes with `Strategy.splitSlot`, which separates the
@@ -347,8 +346,7 @@ theorem splitSlot_simulate (ιm : QueryImpl ambient n) :
     rfl
   | .liftBind a rest, _, prover => by
     simp only [Strategy.splitSlot, Generic.ProverStrategy.simulate_node, simulateQ_map,
-      Functor.map_map,
-      simulateQ_pure]
+      Functor.map_map, simulateQ_pure]
     exact congrArg (· <$> _) (funext fun v => (LawfulApplicative.map_pure _ _).symm)
 
 /-- Answering the queries of a prover on an appended protocol commutes with `Focal.splitPrefix`,
@@ -363,8 +361,7 @@ theorem splitPrefix_simulate (ιm : QueryImpl ambient n) :
   | .pure ⟨⟩, protocol₂, _, prover => splitSlot_simulate ιm (protocol₂ ⟨⟩) prover
   | .liftBind a next, protocol₂, _, prover => by
     simp only [Focal.splitPrefix, Strategy.mapOutput, PureEnd.mapOutput,
-      Generic.ProverStrategy.simulate_node,
-      simulateQ_map, Functor.map_map]
+      Generic.ProverStrategy.simulate_node, simulateQ_map, Functor.map_map]
     refine congrArg (· <$> _) (funext fun v => ?_)
     refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
     refine Eq.trans ?_ (congrFun (Choice.map_comp _ _ _ _) _).symm

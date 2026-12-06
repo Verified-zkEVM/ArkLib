@@ -191,8 +191,8 @@ theorem simulate_event (i : Fin 4) : simulateQ liftEvents (event i) = eventE i :
 theorem run_finalEvent
     (draw : (c : ChallengeNode oracleRoles (protocol K 1 0)) →
       OracleComp Q (challengeSpec oracleRoles _ c)) :
-    Interaction.TwoParty.Lens.run (protocol K 1 0) (Generic.ProverStrategy.simulate
-      liftEvents finalEvent)
+    Interaction.TwoParty.Lens.run (protocol K 1 0)
+        (Generic.ProverStrategy.simulate liftEvents finalEvent)
         (sampler oracleRoles (protocol K 1 0) draw) =
       (do let _ ← eventE 3; pure ⟨⟨⟩, (), ⟨⟩⟩) := by
   refine (run_done (l := oracleRoles) (OutP := fun _ => Unit) (OutC := fun _ => PUnit)
@@ -203,8 +203,8 @@ theorem run_finalEvent
 /-- The last round runs event `2`, draws its challenge, then runs event `3`. -/
 theorem run_last (a r : K) :
     Interaction.TwoParty.Lens.run (protocol K 1 1)
-        (Generic.ProverStrategy.simulate liftEvents (Strategy.joinSlot ((fun b => lastProver a b r)
-          <$> event 2)))
+        (Generic.ProverStrategy.simulate liftEvents
+          (Strategy.joinSlot ((fun b => lastProver a b r) <$> event 2)))
         (sampler oracleRoles (protocol K 1 1) (tailDraw drawE)) = (do
       let b ← eventE 2
       let s : K ← tailDraw drawE (headNode 0)
@@ -221,8 +221,8 @@ theorem run_last (a r : K) :
 /-- Against the challenge sampler the prover runs event `0`, the first draw, event `2`, the
 second draw and event `3`, in this order. -/
 theorem run_adaptive :
-    Interaction.TwoParty.Lens.run (protocol K 1 2) (Generic.ProverStrategy.simulate
-      liftEvents adaptive)
+    Interaction.TwoParty.Lens.run (protocol K 1 2)
+        (Generic.ProverStrategy.simulate liftEvents adaptive)
         (sampler oracleRoles (protocol K 1 2) drawE) = (do
       let a ← eventE 0
       let r : K ← drawE (headNode 1)
@@ -456,14 +456,15 @@ theorem decide_log_badFirst (amb : QueryImpl ambient (OracleComp full))
 end DecisionLog
 
 /-- Every run of the adaptive prover sends `a * X + 1` first. -/
-theorem mem_support_adaptive {x} (hx : x ∈ support (simulateQ (QueryImpl.id' Q).withLogging
-    (Interaction.TwoParty.Lens.run (protocol K 1 2) (Generic.ProverStrategy.simulate
-      liftEvents adaptive)
-      (sampler oracleRoles (protocol K 1 2) drawE))).run) :
+theorem mem_support_adaptive {x}
+    (hx : x ∈ support (simulateQ (QueryImpl.id' Q).withLogging
+      (Interaction.TwoParty.Lens.run (protocol K 1 2)
+        (Generic.ProverStrategy.simulate liftEvents adaptive)
+        (sampler oracleRoles (protocol K 1 2) drawE))).run) :
     ∃ a r tail, x.1.1 = consTranscript (affine a 1) r tail := by
   have : x.1 ∈ support (Prod.fst <$> (simulateQ (QueryImpl.id' Q).withLogging
-      (Interaction.TwoParty.Lens.run (protocol K 1 2) (Generic.ProverStrategy.simulate
-        liftEvents adaptive)
+      (Interaction.TwoParty.Lens.run (protocol K 1 2)
+        (Generic.ProverStrategy.simulate liftEvents adaptive)
         (sampler oracleRoles (protocol K 1 2) drawE))).run) := by
     rw [support_map]; exact ⟨x, hx, rfl⟩
   rw [QueryImpl.fst_map_run_withLogging, simulateQ_id', run_adaptive] at this
@@ -492,8 +493,8 @@ theorem runWithLog_wrong :
   refine bind_congr_of_forall_mem_support _ fun x hx => ?_
   have hFirst : x.1 ∈ support
       (Prod.fst <$> (simulateQ (QueryImpl.id' Q).withLogging
-        (Interaction.TwoParty.Lens.run (protocol K 1 2) (Generic.ProverStrategy.simulate
-          liftEvents adaptive)
+        (Interaction.TwoParty.Lens.run (protocol K 1 2)
+          (Generic.ProverStrategy.simulate liftEvents adaptive)
           (sampler oracleRoles (protocol K 1 2) drawE))).run) := by
     have hPublic := (show x.1 ∈ support (Prod.fst <$> OracleComp.withWorldQueryLog _) from
       by rw [support_map]; exact ⟨x, hx, rfl⟩)

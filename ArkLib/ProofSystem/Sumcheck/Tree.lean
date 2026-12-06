@@ -38,8 +38,8 @@ variable {R deg}
 theorem split_protocol_succ_suffix {k : ℕ} (msg : R⦃≤ deg⦄[X]) (r : R)
     (tail : OracleTranscript (protocol R deg k)) :
     (Path.split (protocol R deg 1) (fun _ => protocol R deg k)
-      (Generic.Transcript.path (roles := oracleRoles) (s := (protocol R deg (k + 1))) ⟨msg,
-        r, tail⟩)).2 =
+      (Generic.Transcript.path (roles := oracleRoles) (s := (protocol R deg (k + 1)))
+        ⟨msg, r, tail⟩)).2 =
         tail.path := split_round_suffix msg r tail
 
 /-- Every full transcript projects to the unique shape path, whatever its messages and

@@ -92,9 +92,9 @@ theorem splitOracleMessages_oracleMessages (protocol₁ : OracleProtocol)
         (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)),
       (splitOracleMessages protocol₁ protocol₂
         (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
-        (oracleMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ :
-          SplitOracleMessages
-          protocol₁ protocol₂) =
+        (oracleMessages _
+          (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ :
+        SplitOracleMessages protocol₁ protocol₂) =
       ⟨⟨tr₁.path, tr₂.path⟩, (oracleMessages protocol₁ tr₁, oracleMessages _ tr₂)⟩ := by
   have h := congrArg (fun d : PathWithOracleMessages (protocol₁.append protocol₂) =>
       (⟨Path.split protocol₁ protocol₂ d.1, (splitOracleMessages protocol₁ protocol₂ d.1).f d.2⟩ :
@@ -153,8 +153,7 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
         (sampler oracleRoles protocol₁ (prefixDraw oracleRoles protocol₁ protocol₂ draw))
       let ⟨tr₂, out, _⟩ ← Interaction.TwoParty.Lens.run _ next
         (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw
-          (Generic.Transcript.path
-          tr₁)))
+          (Generic.Transcript.path tr₁)))
       let tr := Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂
       let path := tr.path
       let v := toView _ tr

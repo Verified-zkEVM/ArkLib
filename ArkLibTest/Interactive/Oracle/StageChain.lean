@@ -913,8 +913,8 @@ example : (simulateQ logger (((stages true).verifier (stagesMaps true).compatibi
     (fun _ => 7) (threeRun 7 10))).run [] = (some (true, 35), [1, 3, 6]) := rfl
 
 example : (simulateQ logger ((splitVerifier true).decideOn () (fun _ => 7)
-    (Generic.Transcript.append _ _ (twoRun 7) (thirdRun 10)))).run [] = (some (true,
-      35), [1, 3, 6]) :=
+    (Generic.Transcript.append _ _ (twoRun 7) (thirdRun 10)))).run [] =
+      (some (true, 35), [1, 3, 6]) :=
   rfl
 
 -- Both sides export the negated parity oracle, `false`.

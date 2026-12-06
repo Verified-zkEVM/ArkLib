@@ -842,8 +842,8 @@ theorem then_decideOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} :
     (tr₁ : OracleTranscript c.protocol) →
     (tr₂ : OracleTranscript (c.suffixAt k tr₁.path).protocol) →
     (tr : OracleTranscript (c.then k).protocol) →
-    HEq tr (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k
-      path).protocol) tr₁ tr₂) →
+    HEq tr (Generic.Transcript.append c.protocol
+      (fun path => (c.suffixAt k path).protocol) tr₁ tr₂) →
     (c.then k).Out tr.path = (c.suffixAt k tr₁.path).Out tr₂.path ∧
     ∀ (e : (c.then k).Compatibility) (e₁ : c.Compatibility)
       (ek : (c.suffixAt k tr₁.path).Compatibility) (stmt : StmtIn) (data : inputOracles.Data),
@@ -868,12 +868,12 @@ theorem then_decideOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} :
       (rest path).protocol) a b :=
       ⟨_, _, (Generic.Transcript.append_split _ _ tr₁).symm⟩
     obtain ⟨trA', trC, rfl⟩ :
-        ∃ a b, tr = Generic.Transcript.append protocol (fun path => ((rest path).then (k
-          path)).protocol)
+        ∃ a b, tr = Generic.Transcript.append protocol
+          (fun path => ((rest path).then (k path)).protocol)
           a b :=
       ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
-    have hz := Generic.Transcript.split_path_append protocol (fun path => (rest
-      path).protocol) trA trB
+    have hz := Generic.Transcript.split_path_append protocol
+      (fun path => (rest path).protocol) trA trB
     obtain ⟨tr₂', htr₂⟩ : ∃ x : OracleTranscript
         ((rest trA.path).suffixAt (k trA.path) trB.path).protocol, HEq tr₂ x :=
       ⟨_, (cast_heq (congrArg (fun z : (path : Path protocol) × Path (rest path).protocol =>
@@ -896,9 +896,8 @@ theorem then_decideOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} :
     have hOutL := congrArg (fun z : (path : Path protocol) × Path ((rest path).then
       (k path)).protocol =>
       ((rest z.1).then (k z.1)).Out z.2)
-      (Generic.Transcript.split_path_append protocol (fun path => ((rest path).then (k
-        path)).protocol)
-        trA trC)
+      (Generic.Transcript.split_path_append protocol
+        (fun path => ((rest path).then (k path)).protocol) trA trC)
     refine ⟨hOutL.trans (ihOut.trans hOutR.symm), fun e e₁ ek stmt data => ?_⟩
     obtain ⟨ek', hek⟩ : ∃ x : ((rest trA.path).suffixAt (k trA.path) trB.path).Compatibility,
         HEq ek x :=
@@ -964,8 +963,8 @@ theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} :
     (tr₁ : OracleTranscript c.protocol) →
     (tr₂ : OracleTranscript (c.suffixAt k tr₁.path).protocol) →
     (tr : OracleTranscript (c.then k).protocol) →
-    HEq tr (Generic.Transcript.append c.protocol (fun path' => (c.suffixAt k
-      path').protocol) tr₁ tr₂) →
+    HEq tr (Generic.Transcript.append c.protocol
+      (fun path' => (c.suffixAt k path').protocol) tr₁ tr₂) →
     ∀ (e : (c.then k).Compatibility) (e₁ : c.Compatibility)
       (ek : (c.suffixAt k tr₁.path).Compatibility) (stmt : StmtIn) (data : inputOracles.Data)
       (mid : c.Out tr₁.path), some mid ∈ support ((c.verifier e₁).decideOn stmt data tr₁) →
@@ -991,8 +990,8 @@ theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} :
         ∃ a b, tr = Generic.Transcript.append protocol (fun path' => ((rest path').then
           (k path')).protocol) a b :=
       ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
-    have hz := Generic.Transcript.split_path_append protocol (fun path' => (rest
-      path').protocol) trA trB
+    have hz := Generic.Transcript.split_path_append protocol
+      (fun path' => (rest path').protocol) trA trB
     obtain ⟨tr₂', htr₂⟩ : ∃ x : OracleTranscript
         ((rest trA.path).suffixAt (k trA.path) trB.path).protocol, HEq tr₂ x :=
       ⟨_, (cast_heq (congrArg (fun z : (path' : Path protocol) × Path (rest path').protocol =>
@@ -1078,13 +1077,12 @@ def Suffix.ofFun {StmtIn : Type} {inputOracles : OracleBundle} :
 
 /-- The final decision type of a concatenation on a run is the final decision type of the suffix
 chain on the suffix part of the run. -/
-theorem Out_then {StmtIn : Type} {inputOracles : OracleBundle} (c : StageChain ambient StmtIn
-    inputOracles) (k : c.Suffix)
-    (tr₁ : OracleTranscript c.protocol)
+theorem Out_then {StmtIn : Type} {inputOracles : OracleBundle}
+    (c : StageChain ambient StmtIn inputOracles) (k : c.Suffix) (tr₁ : OracleTranscript c.protocol)
     (tr₂ : OracleTranscript (c.suffixAt k tr₁.path).protocol)
     (tr : OracleTranscript (c.then k).protocol)
-    (h : HEq tr (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k
-      path).protocol) tr₁ tr₂)) :
+    (h : HEq tr (Generic.Transcript.append c.protocol
+      (fun path => (c.suffixAt k path).protocol) tr₁ tr₂)) :
     (c.then k).Out tr.path = (c.suffixAt k tr₁.path).Out tr₂.path :=
   (then_decideOn_sigma c k tr₁ tr₂ tr h).1
 
@@ -1093,18 +1091,16 @@ concatenation `c.then k` decides on a run `tr` as the append of the composed ver
 the composed verifiers of the suffix chains decides on the corresponding run of the appended
 protocol. The hypothesis `h` transports `tr` along `protocol_then`. The concatenation and the two
 parts carry their own compatibility evidence, and the decision does not depend on it. -/
-theorem decideOn_then {StmtIn : Type} {inputOracles : OracleBundle} (c : StageChain ambient StmtIn
-    inputOracles)
-    (k : c.Suffix)
-    (e : (c.then k).Compatibility) (e₁ : c.Compatibility)
-    (ek : (path : Path c.protocol) → (c.suffixAt k path).Compatibility)
+theorem decideOn_then {StmtIn : Type} {inputOracles : OracleBundle}
+    (c : StageChain ambient StmtIn inputOracles) (k : c.Suffix) (e : (c.then k).Compatibility)
+    (e₁ : c.Compatibility) (ek : (path : Path c.protocol) → (c.suffixAt k path).Compatibility)
     (compatible : OracleVerifier.OutputCompatibility (c.verifier e₁)
       fun path => (c.suffixAt k path).verifier (ek path))
     (stmt : StmtIn) (data : inputOracles.Data) (tr₁ : OracleTranscript c.protocol)
     (tr₂ : OracleTranscript (c.suffixAt k tr₁.path).protocol)
     (tr : OracleTranscript (c.then k).protocol)
-    (h : HEq tr (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k
-      path).protocol) tr₁ tr₂)) :
+    (h : HEq tr (Generic.Transcript.append c.protocol
+      (fun path => (c.suffixAt k path).protocol) tr₁ tr₂)) :
     HEq (((c.then k).verifier e).decideOn stmt data tr)
       (((c.verifier e₁).append (fun path => (c.suffixAt k path).verifier (ek path))
         compatible).decideOn
@@ -1121,18 +1117,16 @@ theorem decideOn_then {StmtIn : Type} {inputOracles : OracleBundle} (c : StageCh
 accepts, the composed verifier of `c.then k` exports the same output data as the append of the
 composed verifier of `c` and the composed verifiers of the suffix chains on the corresponding run
 of the appended protocol. -/
-theorem outputOn_then {StmtIn : Type} {inputOracles : OracleBundle} (c : StageChain ambient StmtIn
-    inputOracles)
-    (k : c.Suffix)
-    (e : (c.then k).Compatibility) (e₁ : c.Compatibility)
-    (ek : (path : Path c.protocol) → (c.suffixAt k path).Compatibility)
+theorem outputOn_then {StmtIn : Type} {inputOracles : OracleBundle}
+    (c : StageChain ambient StmtIn inputOracles) (k : c.Suffix) (e : (c.then k).Compatibility)
+    (e₁ : c.Compatibility) (ek : (path : Path c.protocol) → (c.suffixAt k path).Compatibility)
     (compatible : OracleVerifier.OutputCompatibility (c.verifier e₁)
       fun path => (c.suffixAt k path).verifier (ek path))
     (stmt : StmtIn) (data : inputOracles.Data) (tr₁ : OracleTranscript c.protocol)
     (tr₂ : OracleTranscript (c.suffixAt k tr₁.path).protocol)
     (tr : OracleTranscript (c.then k).protocol)
-    (h : HEq tr (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k
-      path).protocol) tr₁ tr₂))
+    (h : HEq tr (Generic.Transcript.append c.protocol
+      (fun path => (c.suffixAt k path).protocol) tr₁ tr₂))
     (hacc : ∃ out, some out ∈ support (((c.then k).verifier e).decideOn stmt data tr)) :
     HEq (((c.then k).verifier e).outputOn stmt data tr)
       (((c.verifier e₁).append (fun path => (c.suffixAt k path).verifier (ek path))

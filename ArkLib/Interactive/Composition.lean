@@ -22,10 +22,9 @@ the two parts: the provers, the samplers and the verifiers.
   a transcript of `protocol₁` and a transcript of the suffix. `TranscriptAt.split` does the same for
   a transcript at a given path, such as a verifier's view, and `PlainView.split` and `View.split`
   are its cases for the two kinds of verifier.
-* **Provers.** `Generic.ProverStrategy.append p f` runs the prover `p` on `protocol₁`.
-  When `p` finishes,
-  the effectful function `f` computes the suffix prover from the prefix transcript and the prefix
-  output.
+* **Provers.** `Generic.ProverStrategy.append p f` runs the prover `p` on `protocol₁`. When `p`
+  finishes, the effectful function `f` computes the suffix prover from the prefix transcript and the
+  prefix output.
 * **Samplers.** `appendSampler` draws the challenges of `protocol₁`, then those of the suffix
   chosen by the prefix path. A family of challenge draws for `protocol₁.append protocol₂` is the
   same as one for `protocol₁` together with one for each suffix: `prefixDraw` and `suffixDraw`
@@ -60,9 +59,8 @@ the two parts: the provers, the samplers and the verifiers.
 
 ## Main statements
 
-* `run_appendSampler`: running `Generic.ProverStrategy.append p f` against `appendSampler`
-  runs `p` against
-  the prefix sampler, then `f`, then the suffix prover against the suffix sampler.
+* `run_appendSampler`: running `Generic.ProverStrategy.append p f` against `appendSampler` runs `p`
+  against the prefix sampler, then `f`, then the suffix prover against the suffix sampler.
 * `run_splitSampler`: any prover of the appended protocol runs in the same way, through its prefix
   part `Focal.splitPrefix`.
 * `plainSampler_append_eq`, `sampler_append_eq`: the sampler of an appended protocol is
@@ -118,13 +116,12 @@ theorem project_split {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{
 
 /-- The paths of the two parts of a split transcript are the split of its path. This is
 `project_split` without its `let`, the form that rewriting needs. -/
-theorem Generic.Transcript.split_paths_eq {P : PFunctor.{uA, u}} {roles : PFunctor.Lens
-    P rolePoly.{u}}
-    {protocol₁ : FreeM P PUnit.{u + 1}} {protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}}
+theorem Generic.Transcript.split_paths_eq {P : PFunctor.{uA, u}}
+    {roles : PFunctor.Lens P rolePoly.{u}} {protocol₁ : FreeM P PUnit.{u + 1}}
+    {protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}}
     (tr : Generic.Transcript roles (protocol₁.append protocol₂)) :
-    (⟨(Generic.Transcript.split protocol₁ protocol₂ tr).1.path, (Generic.Transcript.split
-      protocol₁ protocol₂
-      tr).2.path⟩ :
+    (⟨(Generic.Transcript.split protocol₁ protocol₂ tr).1.path,
+      (Generic.Transcript.split protocol₁ protocol₂ tr).2.path⟩ :
       (path' : Path protocol₁) × Path (protocol₂ path')) = Path.split protocol₁ protocol₂ tr.path :=
   project_split roles protocol₁ protocol₂ tr
 
@@ -153,13 +150,12 @@ built from a concrete transcript does not reduce. The transcripts it carries are
 `Generic.Transcript.split`. -/
 theorem TranscriptAt.split_val {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
     (protocol₁ : FreeM P PUnit.{u + 1}) (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1})
-    (path' : Path (protocol₁.append protocol₂)) (v : TranscriptAt roles (protocol₁.append
-      protocol₂) path') :
+    (path' : Path (protocol₁.append protocol₂))
+    (v : TranscriptAt roles (protocol₁.append protocol₂) path') :
     (TranscriptAt.split roles protocol₁ protocol₂ path' v).1.1 = (Generic.Transcript.split protocol₁
       protocol₂ v.1).1 ∧
       HEq (TranscriptAt.split roles protocol₁ protocol₂ path' v).2.1
-        (Generic.Transcript.split protocol₁
-        protocol₂ v.1).2 := by
+        (Generic.Transcript.split protocol₁ protocol₂ v.1).2 := by
   rcases v with ⟨tr, rfl⟩
   unfold TranscriptAt.split
   dsimp only
@@ -192,22 +188,18 @@ transcripts and their own views. -/
 theorem TranscriptAt.split_append {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
     (protocol₁ : FreeM P PUnit.{u + 1}) (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1})
       {X : Sort*}
-    (G : (path : Path protocol₁) → (q : Path (protocol₂ path)) → TranscriptAt roles protocol₁ path
-      → TranscriptAt roles (protocol₂ path) q → X)
-    (tr₁ : Generic.Transcript roles protocol₁) (tr₂ : Generic.Transcript roles
-      (protocol₂ tr₁.path)) :
-    G (Path.split protocol₁ protocol₂ (Generic.Transcript.path (Generic.Transcript.append
-      protocol₁ protocol₂ tr₁
-      tr₂))).1
-      (Path.split protocol₁ protocol₂ (Generic.Transcript.path (Generic.Transcript.append
-        protocol₁ protocol₂ tr₁
-        tr₂))).2
-      (TranscriptAt.split roles protocol₁ protocol₂ _ ⟨Generic.Transcript.append
-        protocol₁ protocol₂ tr₁
-        tr₂, rfl⟩).1
-      (TranscriptAt.split roles protocol₁ protocol₂ _ ⟨Generic.Transcript.append
-        protocol₁ protocol₂ tr₁
-        tr₂, rfl⟩).2 =
+    (G : (path : Path protocol₁) → (q : Path (protocol₂ path)) → TranscriptAt roles protocol₁ path →
+      TranscriptAt roles (protocol₂ path) q → X)
+    (tr₁ : Generic.Transcript roles protocol₁)
+    (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) :
+    G (Path.split protocol₁ protocol₂
+      (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1
+      (Path.split protocol₁ protocol₂
+        (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).2
+      (TranscriptAt.split roles protocol₁ protocol₂ _
+        ⟨Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂, rfl⟩).1
+      (TranscriptAt.split roles protocol₁ protocol₂ _
+        ⟨Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂, rfl⟩).2 =
     G tr₁.path tr₂.path ⟨tr₁, rfl⟩ ⟨tr₂, rfl⟩ := by
   have key : ∀ (tr : Generic.Transcript roles (protocol₁.append protocol₂)),
       G (Path.split protocol₁ protocol₂ tr.path).1
@@ -216,9 +208,8 @@ theorem TranscriptAt.split_append {P : PFunctor.{uA, u}} (roles : PFunctor.Lens 
           protocol₁ protocol₂ _ ⟨tr, rfl⟩).2 =
       G (Generic.Transcript.path (Generic.Transcript.split protocol₁ protocol₂ tr).1)
         (Generic.Transcript.path (Generic.Transcript.split protocol₁ protocol₂ tr).2)
-        ⟨(Generic.Transcript.split protocol₁ protocol₂ tr).1, rfl⟩ ⟨(Generic.Transcript.split
-          protocol₁ protocol₂
-          tr).2, rfl⟩ := by
+        ⟨(Generic.Transcript.split protocol₁ protocol₂ tr).1, rfl⟩
+          ⟨(Generic.Transcript.split protocol₁ protocol₂ tr).2, rfl⟩ := by
     intro tr
     simp only [TranscriptAt.split]
     generalize project_split roles protocol₁ protocol₂ tr = h
@@ -366,11 +357,10 @@ theorem Verifier.support_append {ι : Type} {σ : Type} {ambient : OracleSpec ι
 
 /-! ### Appending provers and samplers -/
 
-/-- The prover of `protocol₁.append protocol₂`. `Generic.ProverStrategy.append p f` runs `p`
-on `protocol₁`.
-When `p` finishes with transcript `tr` and output `mid`, it runs `f tr mid`, which computes the
-suffix prover, and then runs that prover on `protocol₂ tr.path`. This is PolyFun's `Focal.compFlat`.
--/
+/-- The prover of `protocol₁.append protocol₂`. `Generic.ProverStrategy.append p f` runs `p` on
+`protocol₁`. When `p` finishes with transcript `tr` and output `mid`, it runs `f tr mid`, which
+computes the suffix prover, and then runs that prover on `protocol₂ tr.path`. This is PolyFun's
+`Focal.compFlat`. -/
 abbrev Generic.ProverStrategy.append := @Focal.compFlat
 
 /-- The sampler of `protocol₁.append protocol₂`: it answers the challenges of `protocol₁` with
@@ -605,27 +595,24 @@ theorem plainSampler_append_eq {m : Type → Type} [Monad m] [LawfulMonad m]
         draw) := by
   rw [appendSampler_eq, combineDraw_prefixDraw_suffixDraw]
 
-/-- Running `Generic.ProverStrategy.append p f` against `appendSampler` runs `p` against the
-prefix sampler,
-then `f` on the prefix transcript and output, then the resulting suffix prover against the suffix
-sampler. The effects happen in this order, and the transcript is the append of the two transcripts.
--/
+/-- Running `Generic.ProverStrategy.append p f` against `appendSampler` runs `p` against the prefix
+sampler, then `f` on the prefix transcript and output, then the resulting suffix prover against the
+suffix sampler. The effects happen in this order, and the transcript is the append of the two
+transcripts. -/
 theorem run_appendSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {m : Type → Type} [Monad m] [LawfulMonad m]
     {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
-    {Mid : Generic.Transcript roles protocol₁ → Type} {ProverOut : Generic.Transcript roles
-      (protocol₁.append
-      protocol₂) → Type}
+    {Mid : Generic.Transcript roles protocol₁ → Type}
+    {ProverOut : Generic.Transcript roles (protocol₁.append protocol₂) → Type}
     (p : Focal roles m protocol₁ Mid)
-    (f : (tr : Generic.Transcript roles protocol₁) → Mid tr → m (Focal roles m
-      (protocol₂ tr.path) (fun tail => ProverOut (Generic.Transcript.append protocol₁
-        protocol₂ tr tail))))
+    (f : (tr : Generic.Transcript roles protocol₁) → Mid tr →
+      m (Focal roles m (protocol₂ tr.path)
+        (fun tail => ProverOut (Generic.Transcript.append protocol₁ protocol₂ tr tail))))
     (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
-    (draw₂ : (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) → m
-      (challengeSpec roles (protocol₂ path) c)) :
+    (draw₂ : (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) →
+      m (challengeSpec roles (protocol₂ path) c)) :
     TwoParty.Lens.run (protocol₁.append protocol₂) (Generic.ProverStrategy.append p f)
-      (appendSampler protocol₁
-      protocol₂ draw₁ draw₂) =
+      (appendSampler protocol₁ protocol₂ draw₁ draw₂) =
       (do
         let ⟨tr, mid, _⟩ ← Interaction.TwoParty.Lens.run protocol₁ p (sampler roles protocol₁ draw₁)
         let next ← f tr mid

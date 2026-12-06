@@ -18,9 +18,8 @@ statement back. Its witness part does the same for the prover's input witness an
 
 * `Verifier.liftContext` decides with the inner verifier on the projected statement and lifts
   an accepted output. The decision stays passive.
-* `Generic.ProverStrategy.liftContext` runs the inner prover on the projected input and maps
-  its output. It
-  changes no node slot.
+* `Generic.ProverStrategy.liftContext` runs the inner prover on the projected input and maps its
+  output. It changes no node slot.
 * `Verifier.liftContext_run` and `Reduction.liftContext_runOutcome` state that a lifted run is a
   post-map of the inner run on the projected input. The verifier lemma holds for every prover.
 
@@ -65,8 +64,8 @@ completed transcript back to an outer one. -/
 structure WitnessLens {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     (protocol : FreeM P Unit) {OuterIn InnerIn : Type} (projStmt : OuterIn → InnerIn)
     (OuterWit : OuterIn → Type) (InnerWit : InnerIn → Type)
-    (OuterOut : Generic.Transcript roles protocol → Type) (InnerOut : Generic.Transcript
-      roles protocol →
+    (OuterOut : Generic.Transcript roles protocol → Type)
+    (InnerOut : Generic.Transcript roles protocol →
       Type) where
   /-- The inner input witness, for the projected inner statement. -/
   proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)
@@ -109,12 +108,12 @@ def Generic.ProverStrategy.liftContext {P : PFunctor.{uA, 0}} {roles : PFunctor.
     {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : FreeM P Unit}
     {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
     {OuterOut InnerOut : Generic.Transcript roles protocol → Type}
-    (proj : OuterIn → InnerIn) (lens : WitnessLens roles protocol proj OuterWit InnerWit OuterOut
-      InnerOut)
-    (prover : (stmt : InnerIn) → InnerWit stmt → Generic.ProverStrategy roles ambient
-      protocol InnerOut)
-    (stmt : OuterIn) (wit : OuterWit stmt) : Generic.ProverStrategy roles ambient
-      protocol OuterOut :=
+    (proj : OuterIn → InnerIn)
+    (lens : WitnessLens roles protocol proj OuterWit InnerWit OuterOut InnerOut)
+    (prover : (stmt : InnerIn) → InnerWit stmt →
+      Generic.ProverStrategy roles ambient protocol InnerOut)
+    (stmt : OuterIn) (wit : OuterWit stmt) :
+    Generic.ProverStrategy roles ambient protocol OuterOut :=
   Strategy.mapOutput (lens.lift stmt wit) (prover (proj stmt) (lens.proj stmt wit))
 
 /-- Decide with the inner verifier on the projected statement and lift an accepted output. -/
@@ -141,14 +140,13 @@ def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol
 /-! ### Run lemmas -/
 
 /-- Simulating a prover commutes with mapping its output. -/
-theorem Generic.ProverStrategy.simulate_mapOutput {P : PFunctor.{uA, 0}} {roles :
-    PFunctor.Lens P rolePoly0}
-    {ι : Type} {ambient : OracleSpec.{0, 0} ι} {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) :
+theorem Generic.ProverStrategy.simulate_mapOutput {P : PFunctor.{uA, 0}}
+    {roles : PFunctor.Lens P rolePoly0} {ι : Type} {ambient : OracleSpec.{0, 0} ι} {m : Type → Type}
+    [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m) :
     (protocol : FreeM P Unit) → {A B : Generic.Transcript roles protocol → Type} →
     (f : ∀ tr, A tr → B tr) → (p : Generic.ProverStrategy roles ambient protocol A) →
-    Generic.ProverStrategy.simulate impl (Strategy.mapOutput f p) = Strategy.mapOutput f
-      (Generic.ProverStrategy.simulate impl p)
+    Generic.ProverStrategy.simulate impl (Strategy.mapOutput f p) =
+      Strategy.mapOutput f (Generic.ProverStrategy.simulate impl p)
   | .pure _, _, _, f, p => by
     change simulateQ impl (f _ <$> p) = f _ <$> simulateQ impl p
     rw [simulateQ_map]
@@ -161,8 +159,8 @@ theorem Generic.ProverStrategy.simulate_mapOutput {P : PFunctor.{uA, 0}} {roles 
     refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
     refine Eq.trans ?_ (congrFun (Choice.map_comp _ _ _ _) v).symm
     exact congrArg (fun g => Choice.map .focal (owner roles a) g v)
-      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_mapOutput impl _ (fun tr
-        => f ⟨x, tr⟩) r)
+      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_mapOutput impl _
+        (fun tr => f ⟨x, tr⟩) r)
 
 /-- Running a focal strategy with a mapped output maps the focal output of the run. -/
 theorem run_mapOutput_focal {P : PFunctor.{uA, u}} {roles : PFunctor.Lens P rolePoly.{u}}
@@ -262,9 +260,8 @@ section Conditions
 
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit}
   {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
-  {OuterStmtOut InnerStmtOut : Path protocol → Type} {OuterOut InnerOut : Generic.Transcript
-      roles protocol
-    → Type}
+  {OuterStmtOut InnerStmtOut : Path protocol → Type}
+  {OuterOut InnerOut : Generic.Transcript roles protocol → Type}
 
 /-- A sound statement lens projects an outer statement outside the outer input language to an
 inner statement outside the inner input language. On such a statement, a compatible inner output
@@ -293,12 +290,10 @@ structure ContextLens.IsComplete
     (inputO : Relation OuterIn) (inputI : Relation InnerIn)
     (witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt)
     (witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt)
-    (honestO : ((tr : Generic.Transcript roles protocol) × OuterOut tr × Option
-      (OuterStmtOut tr.path))
-      → Prop)
-    (honestI : ((tr : Generic.Transcript roles protocol) × InnerOut tr × Option
-      (InnerStmtOut tr.path))
-      → Prop)
+    (honestO : ((tr : Generic.Transcript roles protocol) × OuterOut tr ×
+      Option (OuterStmtOut tr.path)) → Prop)
+    (honestI : ((tr : Generic.Transcript roles protocol) × InnerOut tr ×
+      Option (InnerStmtOut tr.path)) → Prop)
     (compat : InnerIn → (path : Path protocol) → InnerStmtOut path → Prop) : Prop where
   /-- A valid outer input projects to a valid inner input whose honest witness is the
   projected witness. -/
@@ -354,9 +349,8 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0} {protocol : 
 on statements in the outer language. On other statements, it is the state of `F` at the
 mapped statement. -/
 def StateFunction.liftContext {outerLanguage : Set SO} {innerLanguage : Set SI}
-    {accO : SO → Generic.Transcript roles protocol → Prop} {accI : SI → Generic.Transcript roles
-      protocol → Prop}
-    (proj : SO → SI)
+    {accO : SO → Generic.Transcript roles protocol → Prop}
+    {accI : SI → Generic.Transcript roles protocol → Prop} (proj : SO → SI)
     (hproj : ∀ x ∉ outerLanguage, proj x ∉ innerLanguage)
     (hacc : ∀ x tr, x ∉ outerLanguage → accO x tr → accI (proj x) tr)
     (F : StateFunction roles protocol SI innerLanguage accI) : StateFunction roles protocol SO
@@ -377,14 +371,13 @@ intermediate witness carries a completed transcript and an outer output witness 
 intermediate witness of `F`. The pulled-back state holds when the state of `F` holds, or when every
 inner input witness lifts to a valid outer one. Nonempty inner witness types supply a witness to
 lift in the second case even if inner extraction fails. -/
-noncomputable def KnowledgeStateFunction.liftContext {WO : SO → Generic.Transcript roles
-    protocol → Type}
+noncomputable def KnowledgeStateFunction.liftContext
+    {WO : SO → Generic.Transcript roles protocol → Type}
     {WI : SI → Generic.Transcript roles protocol → Type} {WinO : SO → Type} {WinI : SI → Type}
     {relInO : (x : SO) → WinO x → Prop} {relInI : (y : SI) → WinI y → Prop}
     {validO : (x : SO) → (tr : Generic.Transcript roles protocol) → WO x tr → Prop}
-    {validI : (y : SI) → (tr : Generic.Transcript roles protocol) → WI y tr → Prop}
-    (proj : SO → SI) [∀ x, Nonempty (WinI (proj x))]
-    (witOutProj : ∀ x tr, WO x tr → WI (proj x) tr)
+    {validI : (y : SI) → (tr : Generic.Transcript roles protocol) → WI y tr → Prop} (proj : SO → SI)
+    [∀ x, Nonempty (WinI (proj x))] (witOutProj : ∀ x tr, WO x tr → WI (proj x) tr)
     (witInLift : ∀ x tr, WO x tr → WinI (proj x) → WinO x)
     (hlift : ∀ x, ∀ tr wo v, relInI (proj x) v → relInO x (witInLift x tr wo v))
     (hvalid : ∀ x tr wo, validO x tr wo →
@@ -418,8 +411,8 @@ the outer input language to statements outside the inner input language. On thes
 acceptance must imply acceptance of the projected statement. Both verifiers use the same draw
 and error. -/
 theorem rbrSoundness_liftContext {outerLanguage : Set SO} {innerLanguage : Set SI}
-    {accO : SO → Generic.Transcript roles protocol → Prop} {accI : SI → Generic.Transcript roles
-      protocol → Prop}
+    {accO : SO → Generic.Transcript roles protocol → Prop}
+    {accI : SI → Generic.Transcript roles protocol → Prop}
     {draw : QueryImpl (challengeSpec roles protocol) ProbComp} {ε : ChallengeNode roles protocol →
       ℝ≥0∞}
     (proj : SO → SI)

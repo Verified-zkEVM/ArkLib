@@ -438,7 +438,7 @@ theorem simulateQ_challengeReindex_run {ProverOut : Transcript (protocol pSpec) 
     funext fun c => QueryImpl.simulateQ_add_liftM_query_right (liftShared oSpec pSpec)
       ⟨(plainLayout pSpec).draw (challengeOracle oSpec pSpec) 0 n (Nat.zero_add n)⟩ c
   rw [Interaction.TwoParty.Lens.run, simulateQ_runWith_sampler,
-      Generic.ProverStrategy.simulate_simulate, hl, hr]
+    Generic.ProverStrategy.simulate_simulate, hl, hr]
   rfl
 
 /-- The run of the interaction layer, with its challenges answered by the legacy challenge
@@ -676,16 +676,14 @@ theorem pureObservers_roundSlot {Out : Type}
         (fun c => draw ⟨.inr ⟨plainRoles.toFunB _ x, c.val⟩, c.property⟩))) :
     PureObservers (l := plainRoles) (m := OracleComp (oSpec + [pSpec.Challenge]ₒ))
       (.liftBind (plainPos D (pSpec.«Type» j)) rest) (OutP := fun _ => Out)
-      (Generic.ProverStrategy.simulate (roles := plainRoles) (protocol := .liftBind (plainPos D
-        (pSpec.«Type» j))
-        rest)
-        (ProverOut := fun _ => Out) (liftShared oSpec pSpec)
+      (Generic.ProverStrategy.simulate (roles := plainRoles)
+        (protocol := .liftBind (plainPos D (pSpec.«Type» j)) rest) (ProverOut := fun _ => Out)
+        (liftShared oSpec pSpec)
         (Choice.map .focal (owner plainRoles (plainPos D (pSpec.«Type» j))) q <$>
           roundSlot P j D hD st))
       (sampler plainRoles _ draw) := by
-  have hp : Generic.ProverStrategy.simulate (roles := plainRoles) (protocol := .liftBind (plainPos
-      D (pSpec.«Type»
-    j)) rest)
+  have hp : Generic.ProverStrategy.simulate (roles := plainRoles)
+      (protocol := .liftBind (plainPos D (pSpec.«Type» j)) rest)
       (ProverOut := fun _ => Out) (liftShared oSpec pSpec)
       (Choice.map .focal (owner plainRoles (plainPos D (pSpec.«Type» j))) q <$>
         roundSlot P j D hD st) =

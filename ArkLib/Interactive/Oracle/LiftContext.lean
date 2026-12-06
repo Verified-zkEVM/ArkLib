@@ -285,7 +285,7 @@ theorem run_mapOutput (V : OracleVerifier ambient protocol InnerIn InnerOut inpu
     V.run stmt data (Strategy.mapOutput f prover) =
       (fun obs => ⟨obs.1, f obs.1 obs.2.1, obs.2.2⟩) <$> V.run stmt data prover := by
   rw [run_eq_decideWith, run_eq_decideWith, Generic.ProverStrategy.simulate_mapOutput,
-      run_mapOutput_focal]
+    run_mapOutput_focal]
   simp only [map_eq_bind_pure_comp, bind_assoc]
   refine bind_congr fun r => ?_
   obtain ⟨tr, a, ⟨⟩⟩ := r
@@ -459,10 +459,10 @@ completeness. -/
 theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     {InnerWit : InnerIn × inputsI.Data → Type}
     {OuterO InnerO : OracleTranscript protocol → Type}
-    (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
-      outputsI)
-    (witLens : WitnessLens oracleRoles protocol lens.toStatementLens.proj OuterWit InnerWit OuterO
-      InnerO)
+    (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI
+      outputsO outputsI)
+    (witLens : WitnessLens oracleRoles protocol lens.toStatementLens.proj OuterWit InnerWit
+      OuterO InnerO)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (prover : (stmt : InnerIn × inputsI.Data) → InnerWit stmt →
       OracleProverStrategy (unifSpec + ambient) protocol InnerO)
@@ -482,25 +482,20 @@ theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
     {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
     {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
     (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI witnessO witnessI
-      (OutputJudgement.ofOutcome outputO readStatementO
-        readWitnessO).honest
-      (OutputJudgement.ofOutcome outputI readStatementI
-        readWitnessI).honest V.Compatible)
+      (OutputJudgement.ofOutcome outputO readStatementO readWitnessO).honest
+      (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest V.Compatible)
     (h : letI : MeasurableSpace (Outcome oracleRoles protocol InnerO
           (OracleVerifier.Output InnerOut outputsI)) := ⊤
       Interactive.completeness inputI outputI
-        (OutputJudgement.ofOutcome outputI readStatementI
-          readWitnessI)
-        (fun x w => 𝒟[oracle.experiment
-          (V.runWithCoins x.1 x.2 (prover x (witnessI x w)))]) ε) :
+        (OutputJudgement.ofOutcome outputI readStatementI readWitnessI)
+        (fun x w => 𝒟[oracle.experiment (V.runWithCoins x.1 x.2 (prover x (witnessI x w)))]) ε) :
     letI : MeasurableSpace (Outcome oracleRoles protocol OuterO
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
     Interactive.completeness inputO outputO
-      (OutputJudgement.ofOutcome outputO readStatementO
-        readWitnessO)
+      (OutputJudgement.ofOutcome outputO readStatementO readWitnessO)
       (fun x w => 𝒟[oracle.experiment ((V.liftContext lens).runWithCoins x.1 x.2
-        (Generic.ProverStrategy.liftContext lens.toStatementLens.proj witLens prover x (witnessO x
-          w)))]) ε := by
+        (Generic.ProverStrategy.liftContext lens.toStatementLens.proj witLens prover x
+          (witnessO x w)))]) ε := by
   let : MeasurableSpace
       (Outcome oracleRoles protocol OuterO (OracleVerifier.Output OuterOut outputsO)) := ⊤
   let : MeasurableSpace

@@ -18,9 +18,9 @@ world queries while preserving access to the input and message oracles.
 
 * Transport. `toPlainFrom` sends an oracle-tree strategy of either participant to the plain
   tree. The runner commutes with it (`runWith_toPlainFrom`), as do
-  `Generic.ProverStrategy.simulate`, the
-  sampler and the embedded honest prover (`toPlainFrom_embedOracleProver`). `toOraclePath`
-  reads a plain runtime path back on the oracle tree.
+  `Generic.ProverStrategy.simulate`, the sampler and the embedded honest prover
+  (`toPlainFrom_embedOracleProver`). `toOraclePath` reads a plain runtime path back on the oracle
+  tree.
 * Transcript. On the runtime path of an actual run, the verifier's challenges
   (`viewChallenges_toView`) and the message oracles' data (`pathMessages_oracleMessages`) are the
   components of the decoded legacy transcript.
@@ -218,9 +218,7 @@ theorem toPlainFrom_simulate {κ κ' : Type} {spec : OracleSpec κ} {spec' : Ora
   | _, 0, _, _, _ => rfl
   | k, m + 1, h, _, p => by
     erw [Generic.ProverStrategy.simulate_node, Generic.ProverStrategy.simulate_node,
-      toPlainFrom_succ,
-      toPlainFrom_succ,
-      simulateQ_map, Functor.map_map, Functor.map_map]
+      toPlainFrom_succ, toPlainFrom_succ, simulateQ_map, Functor.map_map, Functor.map_map]
     refine congrArg (· <$> simulateQ F p) (funext fun v => ?_)
     erw [toPlainChoice_map, map_toPlainChoice]
     congr 1
@@ -635,8 +633,8 @@ theorem runWith_oracleLegacySampler {κ : Type} {spec : OracleSpec κ}
         × PUnit =>
         (⟨toOraclePath 0 n _ r.1, r.2.1, r.2.2⟩ :
           (tr : OracleTranscript (oracleProtocol pSpec)) × ProverOut tr × PUnit)) <$>
-        runWith order (protocol pSpec) (Generic.ProverStrategy.simulate F (toPlainFrom
-          .focal 0 n _ p))
+        runWith order (protocol pSpec)
+          (Generic.ProverStrategy.simulate F (toPlainFrom .focal 0 n _ p))
           (legacySampler pSpec src) := by
   rw [runWith_toPlainFrom, toPlainFrom_simulate, toPlainFrom_oracleLegacySampler]
 

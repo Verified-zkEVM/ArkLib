@@ -89,33 +89,31 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
 theorem Generic.Transcript.paths_eq_split_append (tr₁ : Generic.Transcript roles protocol₁)
     (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) :
     (⟨tr₁.path, tr₂.path⟩ : (path : Path protocol₁) × Path (protocol₂ path)) =
-      Path.split protocol₁ protocol₂ (Generic.Transcript.append protocol₁ protocol₂ tr₁
-        tr₂).path := by
+      Path.split protocol₁ protocol₂
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂).path := by
   rw [Generic.Transcript.path_append, Path.split_append]
 
 /-- The prover output family of an appended protocol: at a transcript of the appended protocol,
 the suffix's output family at the split transcript. -/
 abbrev splitOut (Out : (path : Path protocol₁) → Generic.Transcript roles (protocol₂ path) → Type)
     (tr : Generic.Transcript roles (protocol₁.append protocol₂)) : Type :=
-  Out (Generic.Transcript.split protocol₁ protocol₂ tr).1.path (Generic.Transcript.split protocol₁
-      protocol₂ tr).2
+  Out (Generic.Transcript.split protocol₁ protocol₂ tr).1.path
+    (Generic.Transcript.split protocol₁ protocol₂ tr).2
 
 /-- A suffix output after the parts `tr₁` and `tr₂` is an output of `splitOut` at their append.
 The cast follows `Generic.Transcript.split_append`. -/
-def splitOut.ofAppend (Out : (path : Path protocol₁) → Generic.Transcript roles
-    (protocol₂ path) → Type)
+def splitOut.ofAppend
+    (Out : (path : Path protocol₁) → Generic.Transcript roles (protocol₂ path) → Type)
     (tr₁ : Generic.Transcript roles protocol₁) (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path))
       (out : Out tr₁.path tr₂) :
     splitOut Out (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) :=
-  sigmaCast (fun (t : Generic.Transcript roles protocol₁) (u : Generic.Transcript roles (protocol₂
-      t.path)) => Out
-    t.path u)
+  sigmaCast (fun (t : Generic.Transcript roles protocol₁)
+    (u : Generic.Transcript roles (protocol₂ t.path)) => Out t.path u)
     (Generic.Transcript.split_append protocol₁ protocol₂ tr₁ tr₂).symm out
 
 /-- `splitOut.ofAppend` only transports its argument. -/
-theorem splitOut.ofAppend_heq (Out : (path : Path protocol₁) → Generic.Transcript roles
-    (protocol₂ path)
-    → Type)
+theorem splitOut.ofAppend_heq
+    (Out : (path : Path protocol₁) → Generic.Transcript roles (protocol₂ path) → Type)
     (tr₁ : Generic.Transcript roles protocol₁) (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path))
       (out : Out tr₁.path tr₂) :
     HEq (splitOut.ofAppend Out tr₁ tr₂ out) out := by
@@ -135,14 +133,12 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
 prover, and the suffix prover. -/
 theorem Generic.ProverStrategy.simulate_append (impl : QueryImpl ambient m) :
     (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
-    {Mid : Generic.Transcript roles protocol₁ → Type} → {ProverOut : Generic.Transcript roles
-      (protocol₁.append
-      protocol₂) → Type} →
+    {Mid : Generic.Transcript roles protocol₁ → Type} →
+      {ProverOut : Generic.Transcript roles (protocol₁.append protocol₂) → Type} →
     (p : Generic.ProverStrategy roles ambient protocol₁ Mid) →
     (f : (tr : Generic.Transcript roles protocol₁) → Mid tr → OracleComp ambient
-      (Generic.ProverStrategy roles ambient (protocol₂ tr.path) (fun tail => ProverOut
-        (Generic.Transcript.append protocol₁
-        protocol₂ tr tail)))) →
+      (Generic.ProverStrategy roles ambient (protocol₂ tr.path)
+        (fun tail => ProverOut (Generic.Transcript.append protocol₁ protocol₂ tr tail)))) →
     Generic.ProverStrategy.simulate impl (Generic.ProverStrategy.append p f) =
       Generic.ProverStrategy.append (Generic.ProverStrategy.simulate impl p)
         (fun tr mid => Generic.ProverStrategy.simulate impl <$> simulateQ impl (f tr mid))
@@ -151,16 +147,15 @@ theorem Generic.ProverStrategy.simulate_append (impl : QueryImpl ambient m) :
       (by rw [simulateQ_bind, _root_.map_bind]; rfl)
   | .liftBind a next, protocol₂, Mid, ProverOut, p, f => by
     simp only [Generic.ProverStrategy.append, Focal.compFlat, PureEnd.graft,
-      Generic.ProverStrategy.simulate_node,
-      simulateQ_map, Functor.map_map]
+      Generic.ProverStrategy.simulate_node, simulateQ_map, Functor.map_map]
     refine congrArg (· <$> _) (funext fun v => ?_)
     refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
     refine Eq.trans ?_ (congrFun (Choice.map_comp _ _ _ _) v).symm
     exact congrArg (fun g => Choice.map .focal (owner roles a) g v)
-      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_append impl (next
-        (roles.toFunB a x))
-        (fun q => protocol₂ ⟨roles.toFunB a x, q⟩) (Mid := fun tr => Mid ⟨x, tr⟩)
-        (ProverOut := fun tr => ProverOut ⟨x, tr⟩) r (fun tr => f ⟨x, tr⟩))
+      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_append impl
+        (next (roles.toFunB a x)) (fun q => protocol₂ ⟨roles.toFunB a x, q⟩)
+        (Mid := fun tr => Mid ⟨x, tr⟩) (ProverOut := fun tr => ProverOut ⟨x, tr⟩) r
+        (fun tr => f ⟨x, tr⟩))
 
 end simulate
 
@@ -179,9 +174,9 @@ variable {ι : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol} {protoco
 over an intermediate statement `t` and a witness for it. At the prefix path `path`, the suffix
 reduction `R₂ path` continues from that statement and witness.
 
-The verifier is `Verifier.append`. The prover is `Generic.ProverStrategy.append` of the
-prefix prover and
-the suffix prover `(R₂ path).prover t w`, with its output cast into `splitOut ProverOut`. -/
+The verifier is `Verifier.append`. The prover is `Generic.ProverStrategy.append` of the prefix
+prover and the suffix prover `(R₂ path).prover t w`, with its output cast into
+`splitOut ProverOut`. -/
 def Reduction.append
     (R₁ : Reduction ambient protocol₁ StmtIn WitIn StmtOut (fun tr => (t : StmtOut tr.path)
       × W₂ tr.path t))
@@ -242,23 +237,21 @@ theorem Reduction.append_runOutcome
         OracleComp full (challengeSpec plainRoles (protocol₁.append protocol₂) c) :=
       QueryImpl.challengeWithCoins
     (R₁.append R₂).runOutcome stmt w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.ProverStrategy.simulate toFull
-        (R₁.prover stmt w))
+      let o ← Interaction.TwoParty.Lens.run protocol₁
+        (Generic.ProverStrategy.simulate toFull (R₁.prover stmt w))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
       let r ← Interaction.TwoParty.Lens.run _
-        (Generic.ProverStrategy.simulate toFull ((R₂ (Generic.Transcript.path o.1)).prover
-          o.2.1.1 o.2.1.2))
+        (Generic.ProverStrategy.simulate toFull
+          ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1 o.2.1.2))
         (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw
-          (Generic.Transcript.path
-          o.1)))
-      let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decide stmt
-        (Generic.Transcript.path o.1)
-        (toPlainView protocol₁ o.1)).run
+          (Generic.Transcript.path o.1)))
+      let mid ← simulateQ QueryImpl.verifierWithCoins
+        (R₁.verifier.decide stmt (Generic.Transcript.path o.1) (toPlainView protocol₁ o.1)).run
       let v ← simulateQ QueryImpl.verifierWithCoins
         ((R₂ (Generic.Transcript.path o.1)).verifier.onAccept.decide mid
         (Generic.Transcript.path r.1) (toPlainView _ r.1)).run
-      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, splitOut.ofAppend Out
-        o.1 r.1 r.2.1,
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1,
+        splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map (sigmaCast U (Generic.Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self, Reduction.append]
@@ -322,11 +315,10 @@ theorem OracleVerifier.runWithCoins_eq_decideOn (V : OracleVerifier ambient prot
 /-- Run the prover with private coins on an optional input claim. If the claim supplies a
 statement and input oracle data, the verifier decides on that input and the transcript.
 With no claim, the prover still interacts and the verifier rejects. -/
-def OracleVerifier.runOnAccept (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
-    outputOracles)
-    (claim : Option (StmtIn × inputOracles.Data)) (prover : OracleProverStrategy
-      (unifSpec + ambient)
-      protocol ProverOut) :
+def OracleVerifier.runOnAccept
+    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (claim : Option (StmtIn × inputOracles.Data))
+    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) :
     OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol))
       (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) := do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
@@ -367,8 +359,7 @@ At the prefix path `path`, the suffix reduction `R₂ path` continues from that 
 
 The verifier is `OracleVerifier.append` with the output-map certificate `compatible`. The prover is
 `Generic.ProverStrategy.append` of the prefix prover and the suffix prover
-`(R₂ path).prover c.1 c.2 w`,
-with its output cast into `splitOut ProverOut`. -/
+`(R₂ path).prover c.1 c.2 w`, with its output cast into `splitOut ProverOut`. -/
 def OracleReduction.append
     (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtOut middle
       (fun tr => (c : OracleVerifier.Output StmtOut middle tr.path) × W₂ tr.path c))
@@ -417,8 +408,8 @@ theorem OracleVerifier.append_decideOn_append
     (compatible : OracleVerifier.OutputCompatibility V₁ V₂) (stmt : StmtIn)
       (data : inputOracles.Data)
     (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
-    (V₁.append V₂ compatible).decideOn stmt data (Generic.Transcript.append protocol₁
-      protocol₂ tr₁ tr₂) =
+    (V₁.append V₂ compatible).decideOn stmt data
+      (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) =
       Option.map (sigmaCast U (Generic.Transcript.paths_eq_split_append tr₁ tr₂)) <$>
         OracleVerifier.appendDecideOn V₁ V₂ stmt data tr₁ tr₂ := by
   have key : ∀ {x y : (path : Path protocol₁) × Path (protocol₂ path)} (h : x = y)
@@ -449,20 +440,18 @@ theorem OracleReduction.append_runOutcome
         OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
       QueryImpl.challengeWithCoins
     (R₁.append R₂ compatible).runOutcome stmt data w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.ProverStrategy.simulate toFull
-        (R₁.prover stmt data
-        w))
+      let o ← Interaction.TwoParty.Lens.run protocol₁
+        (Generic.ProverStrategy.simulate toFull (R₁.prover stmt data w))
         (sampler oracleRoles protocol₁ (prefixDraw oracleRoles protocol₁ protocol₂ draw))
       let r ← Interaction.TwoParty.Lens.run _
         (Generic.ProverStrategy.simulate toFull
           ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
         (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw
-          (Generic.Transcript.path
-          o.1)))
+          (Generic.Transcript.path o.1)))
       let v ← simulateQ QueryImpl.verifierWithCoins (OracleVerifier.appendDecideOn R₁.verifier
         (fun path' => (R₂ path').verifier) stmt data o.1 r.1)
-      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, splitOut.ofAppend Out
-        o.1 r.1 r.2.1,
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1,
+        splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map fun u => (sigmaCast U (Generic.Transcript.paths_eq_split_append o.1 r.1) u,
           (R₁.verifier.append (fun path' => (R₂ path').verifier) compatible).outputOn stmt data
             (Generic.Transcript.append protocol₁ protocol₂ o.1 r.1))⟩) := by
@@ -507,22 +496,20 @@ theorem OracleReduction.append_runOutcome_eq_onAccept
         OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
       QueryImpl.challengeWithCoins
     (R₁.append R₂ compatible).runOutcome stmt data w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.ProverStrategy.simulate toFull
-        (R₁.prover stmt data
-        w))
+      let o ← Interaction.TwoParty.Lens.run protocol₁
+        (Generic.ProverStrategy.simulate toFull (R₁.prover stmt data w))
         (sampler oracleRoles protocol₁ (prefixDraw oracleRoles protocol₁ protocol₂ draw))
       let r ← Interaction.TwoParty.Lens.run _
         (Generic.ProverStrategy.simulate toFull
           ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
         (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw
-          (Generic.Transcript.path
-          o.1)))
+          (Generic.Transcript.path o.1)))
       let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decideOn stmt data o.1)
       let v ← simulateQ QueryImpl.verifierWithCoins
         ((R₂ (Generic.Transcript.path o.1)).verifier.decideOnAccept
         (mid.map fun t => (t, R₁.verifier.outputOn stmt data o.1)) r.1)
-      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, splitOut.ofAppend Out
-        o.1 r.1 r.2.1,
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1,
+        splitOut.ofAppend Out o.1 r.1 r.2.1,
         v.map (sigmaCast (fun path q => OracleVerifier.Output (U path) (outputOracles path) q)
           (Generic.Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw

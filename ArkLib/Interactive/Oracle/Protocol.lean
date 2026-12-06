@@ -319,11 +319,10 @@ def toView (protocol : OracleProtocol) (tr : OracleTranscript protocol) :
 only in the oracle message at the first node have the same path. -/
 theorem oracle_payload_shape (X : Type) (I : OracleInterface X)
     (protocol : OracleProtocol) (x y : X) (tr : OracleTranscript protocol) :
-    Generic.Transcript.path (roles := oracleRoles) (s := (.liftBind (.oracle X I) (fun _ =>
-      protocol))) ⟨x,
-      tr⟩ =
-      Generic.Transcript.path (roles := oracleRoles) (s := (.liftBind (.oracle X I) (fun _
-        => protocol)))
+    Generic.Transcript.path (roles := oracleRoles)
+      (s := (.liftBind (.oracle X I) (fun _ => protocol))) ⟨x, tr⟩ =
+      Generic.Transcript.path (roles := oracleRoles)
+        (s := (.liftBind (.oracle X I) (fun _ => protocol)))
         ⟨y,
         tr⟩ := rfl
 

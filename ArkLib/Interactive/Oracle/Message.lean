@@ -218,8 +218,8 @@ theorem oracleMessages_append : (protocol₁ : OracleProtocol) →
     (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : OracleTranscript protocol₁) →
     (tr₂ : OracleTranscript (protocol₂ tr₁.path)) →
     (⟨Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂),
-      oracleMessages (protocol₁.append protocol₂) (Generic.Transcript.append protocol₁
-        protocol₂ tr₁ tr₂)⟩ :
+      oracleMessages (protocol₁.append protocol₂)
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)⟩ :
         PathWithOracleMessages (protocol₁.append protocol₂)) =
       ⟨Path.append protocol₁ protocol₂ tr₁.path tr₂.path,
         (oracleMessageBundle_append protocol₁ protocol₂ tr₁.path tr₂.path).f
@@ -246,9 +246,8 @@ theorem oracleMessageImpl_append (protocol₁ : OracleProtocol)
     (protocol₂ : Path protocol₁ → OracleProtocol) (tr₁ : OracleTranscript protocol₁)
     (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
     (⟨Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂),
-      oracleMessageImpl (protocol₁.append protocol₂) (Generic.Transcript.append
-        protocol₁ protocol₂ tr₁
-        tr₂)⟩ :
+      oracleMessageImpl (protocol₁.append protocol₂)
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)⟩ :
       (path : Path (protocol₁.append protocol₂)) × QueryImpl (oracleMessageSpec (protocol₁.append
         protocol₂) path) Id) =
     ⟨Path.append protocol₁ protocol₂ tr₁.path tr₂.path,

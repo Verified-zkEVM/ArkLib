@@ -109,13 +109,11 @@ example (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM 
   Node.appendJoin_appendSplit protocol₁ protocol₂ n
 
 /-- Transcript append and split are inverse at a large polynomial. -/
-example (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit) (tr₁ :
-    Generic.Transcript
-    roles protocol₁)
+example (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit)
+    (tr₁ : Generic.Transcript roles protocol₁)
     (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) :
-    Generic.Transcript.split protocol₁ protocol₂ (Generic.Transcript.append protocol₁ protocol₂
-      tr₁ tr₂) = ⟨tr₁,
-      tr₂⟩ :=
+    Generic.Transcript.split protocol₁ protocol₂
+      (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) = ⟨tr₁, tr₂⟩ :=
   Generic.Transcript.split_append protocol₁ protocol₂ tr₁ tr₂
 
 /-- The challenge specification of a large protocol answers each node with a move in `Type u`. -/

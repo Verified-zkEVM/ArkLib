@@ -243,8 +243,8 @@ def verifier (proceed : Bool) :=
 
 /-- The prefix prover records 10, sends `(11, hidden)`, receives the challenge, records 14, and
 passes on the challenge and `hidden` plus the answer. -/
-def firstProver (hidden : Nat) : OracleProverStrategy ambient firstProtocol (fun _ =>
-    Nat × Nat) := do
+def firstProver (hidden : Nat) :
+    OracleProverStrategy ambient firstProtocol (fun _ => Nat × Nat) := do
   let _ ← liftM (ambient.query 10)
   pure ⟨(11, hidden), pure fun (challenge : Nat) => do
     let response : Nat ← liftM (ambient.query 14)
@@ -476,8 +476,8 @@ def secondPublicProver (memory : Nat) : OracleProverStrategy ambient secondPubli
 
 /-- The whole prover, built by `Generic.ProverStrategy.append`. -/
 def publicProver (hidden : Nat) : OracleProverStrategy ambient combinedPublic (fun _ => Nat) :=
-  Generic.ProverStrategy.append (firstPublicProver hidden) (fun _ memory => pure
-      (secondPublicProver memory))
+  Generic.ProverStrategy.append (firstPublicProver hidden)
+    (fun _ memory => pure (secondPublicProver memory))
 
 /-- Record each ambient tag; record the challenge draw as its value. -/
 def publicLogger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleRoles combinedPublic)

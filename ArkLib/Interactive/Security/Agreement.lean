@@ -433,8 +433,8 @@ theorem run_cast {κ X : Type} {spec : OracleSpec κ} (e : protocol' = protocol)
       (fun path => OracleVerifier.Output StmtOut outputOracles (e ▸ path)) → X)
     (hfg : ∀ tr out verdict,
       f ⟨e ▸ tr, out, _root_.cast (by subst e; rfl) verdict⟩ = g ⟨tr, out, verdict⟩)
-    (stmt : StmtIn) (data : inputOracles.Data) (p : OracleProverStrategy ambient
-      protocol ProverOut) :
+    (stmt : StmtIn) (data : inputOracles.Data)
+    (p : OracleProverStrategy ambient protocol ProverOut) :
     simulateQ (e ▸ impl) (f <$> (V.cast e).run stmt data p) =
       simulateQ impl (g <$> V.run stmt data (_root_.cast (by subst e; rfl) p)) := by
   subst e
@@ -471,8 +471,8 @@ theorem soundness_cast (e : protocol' = protocol)
       letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
         outputOracles)) := ⊤
       ((V.cast e).classicalModel (ProverOut := ProverOut) (e ▸ oracle)).soundness
-        inputLanguage outputLanguage (fun obs => Generic.Transcript.path obs.1) (fun obs
-          => obs.2.2) ε) ↔
+        inputLanguage outputLanguage (fun obs => Generic.Transcript.path obs.1)
+          (fun obs => obs.2.2) ε) ↔
     (∀ ProverOut : OracleTranscript protocol' → Type,
       letI : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
       letI : MeasurableSpace (Outcome oracleRoles protocol' ProverOut

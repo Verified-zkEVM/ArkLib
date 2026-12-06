@@ -187,8 +187,8 @@ def finishProver (hidden tag : ℕ) : OracleProverStrategy events (protocol K 1 
 /-- The prover sends `2 X + 1`; after the challenge `r`, event `2` gives a tag, and it sends
 `X + 3 r + 1 + bump`; after the last challenge, event `3` gives another. Its private output is
 `hidden` plus both answers. -/
-def wholeProver (hidden : ℕ) (bump : K) : OracleProverStrategy events (protocol K 1 2)
-    (fun _ => ℕ) :=
+def wholeProver (hidden : ℕ) (bump : K) :
+    OracleProverStrategy events (protocol K 1 2) (fun _ => ℕ) :=
   consProver (affine 2 1) fun r => Strategy.joinSlot ((fun tag =>
     consProver (affine 1 (3 * r + 1 + bump)) fun _ => finishProver hidden tag) <$> event 2)
 

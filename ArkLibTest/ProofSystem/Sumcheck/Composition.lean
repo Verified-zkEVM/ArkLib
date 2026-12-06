@@ -131,8 +131,8 @@ theorem run_append_bilinear {Mid : OracleTranscript (round K 1) → Type}
     (p : OracleProverStrategy ambient (round K 1) Mid)
     (f : (tr : OracleTranscript (round K 1)) → Mid tr →
       OracleComp ambient (OracleProverStrategy ambient (protocol K 1 1)
-        fun tail => Out (Generic.Transcript.append (round K 1) (fun _ => protocol K 1 1) tr
-          tail))) :
+        fun tail => Out (Generic.Transcript.append (round K 1)
+          (fun _ => protocol K 1 1) tr tail))) :
     ((checkVerifier ambient (Spec.polynomialFamily K 2 1)
         (foldHead (roundCheck K 1 2 D₂ ambient)) fun _ p _ => inputRoute _ p).append
         (fun _ => legacyFoldVerifier K 1 ambient (Spec.polynomialFamily K 2 1) 1

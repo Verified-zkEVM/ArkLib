@@ -409,9 +409,8 @@ theorem run_append_legacyFoldVerifier (k : ℕ) (S : Fin (k + 2) → Type)
     (decideWith_append_legacyFoldVerifier k S V stmt x tr)
 
 /-- **Append equivalence for Sumcheck.** The round-`0` check appended to the remaining `k` rounds,
-run against a prover composed by `Generic.ProverStrategy.append` from a first-round
-strategy `p` and a
-suffix constructor `f`, runs as the Sumcheck verifier of `k + 1` rounds, as programs. -/
+run against a prover composed by `Generic.ProverStrategy.append` from a first-round strategy `p` and
+a suffix constructor `f`, runs as the Sumcheck verifier of `k + 1` rounds, as programs. -/
 theorem run_append_verifier [DecidableEq R] [SampleableType R] {d : ℕ} (D : Fin d ↪ R) (k : ℕ)
     (stmt : Spec.StatementRound R (k + 1) 0) (x : ∀ i, Spec.OracleStatement R (k + 1) deg i)
     {Mid : OracleTranscript (round R deg) → Type}
@@ -419,8 +418,8 @@ theorem run_append_verifier [DecidableEq R] [SampleableType R] {d : ℕ} (D : Fi
     (p : OracleProverStrategy ambient (round R deg) Mid)
     (f : (tr : OracleTranscript (round R deg)) → Mid tr →
       OracleComp ambient (OracleProverStrategy ambient (protocol R deg k)
-        fun tail => Out (Generic.Transcript.append (round R deg) (fun _ => protocol R deg k) tr
-          tail))) :
+        fun tail => Out (Generic.Transcript.append (round R deg)
+          (fun _ => protocol R deg k) tr tail))) :
     ((checkVerifier ambient (Spec.polynomialFamily R (k + 1) deg)
         (foldHead (roundCheck R deg (k + 1) D ambient)) fun _ p _ => inputRoute _ p).append
         (fun _ => legacyFoldVerifier R deg ambient (Spec.polynomialFamily R (k + 1) deg) k
@@ -447,8 +446,8 @@ variable {R : Type} [CommSemiring R] {deg : ℕ} {ι : Type} {amb : OracleSpec �
 theorem simulate_roundProver {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl amb m)
     {Out : OracleTranscript (round R deg) → Type}
     (msg : R⦃≤ deg⦄[X]) (next : (chal : R) → Out (roundTranscript msg chal)) :
-    Generic.ProverStrategy.simulate impl (roundProver (m := OracleComp amb) msg next) = roundProver
-      msg next := by
+    Generic.ProverStrategy.simulate impl (roundProver (m := OracleComp amb) msg next) =
+      roundProver msg next := by
   refine (Generic.ProverStrategy.simulate_node impl _ _ _).trans ?_
   change _ <$> simulateQ impl (pure _) = pure _
   erw [simulateQ_pure, LawfulApplicative.map_pure]

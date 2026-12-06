@@ -284,16 +284,14 @@ end Extractor
 /-- An output witness reader takes the outcome, the accepted statement and its acceptance proof.
 It returns an optional witness in the extractor's input type at the outcome's transcript. -/
 abbrev Extractor.OutputReader {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol →
-      Type} {StmtOut :
-      Path protocol → Type} :=
+    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
+    {StmtOut : Path protocol → Type} :=
   ∀ (obs : Outcome roles protocol ProverOut StmtOut) t, obs.2.2 = some t → Option (WitOut obs.1)
 
 /-- Read the witness in the second component of the prover's output. -/
 def Extractor.OutputReader.ofPair {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
     {protocol : FreeM P PUnit} {Claim WitOut : Generic.Transcript roles protocol → Type}
-      {StmtOut : Path
-      protocol → Type} :
+    {StmtOut : Path protocol → Type} :
     OutputReader (ProverOut := fun tr => Claim tr × WitOut tr) (WitOut := WitOut)
       (StmtOut := StmtOut) :=
   fun obs _ _ => some obs.2.1.2
@@ -301,9 +299,8 @@ def Extractor.OutputReader.ofPair {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens 
 /-- A decoder reads an optional prover claim and an optional relation witness for the statement
 the verifier accepts. It converts a decoded witness to the extractor's input type. -/
 structure Extractor.OutputDecoder {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol →
-      Type} {StmtOut :
-      Path protocol → Type}
+    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
+    {StmtOut : Path protocol → Type}
     (outputRelation : Relation.Family (Path protocol) StmtOut) where
   /-- Read the prover's claimed output statement, if present. -/
   claim : ∀ tr, ProverOut tr → Option (StmtOut tr.path)
@@ -311,15 +308,14 @@ structure Extractor.OutputDecoder {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens 
   witness : ∀ (obs : Outcome roles protocol ProverOut StmtOut) t, obs.2.2 = some t →
     Option ((outputRelation obs.1.path).Witness t)
   /-- Convert a decoded witness to the extractor's input type at the transcript. -/
-  convert : ∀ (tr : Generic.Transcript roles protocol) t, (outputRelation
-      tr.path).Witness t → WitOut tr
+  convert : ∀ (tr : Generic.Transcript roles protocol) t,
+    (outputRelation tr.path).Witness t → WitOut tr
 
 /-- Build an outcome judgement from the verifier verdict and the decoder's claim and relation
 witness readers. -/
 def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol →
-      Type} {StmtOut :
-      Path protocol → Type}
+    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
+    {StmtOut : Path protocol → Type}
     {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : OutputDecoder (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation) :
@@ -329,9 +325,8 @@ def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {roles : PFunctor.L
 /-- Decode a relation witness for the accepted statement and convert it to the extractor's
 input type if decoding succeeds. -/
 def Extractor.OutputDecoder.reader {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
-    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol →
-      Type} {StmtOut :
-      Path protocol → Type}
+    {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
+    {StmtOut : Path protocol → Type}
     {outputRelation : Relation.Family (Path protocol) StmtOut}
     (D : OutputDecoder (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation) :
@@ -681,8 +676,8 @@ def runWithLog (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles 
     OracleComp Full
       ((obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles))
         × QueryLog ambient ×
-        QueryLog (ambient + (pathBundle inputOracles protocol (Generic.Transcript.path
-          obs.1)).spec)) :=
+        QueryLog (ambient + (pathBundle inputOracles protocol
+          (Generic.Transcript.path obs.1)).spec)) :=
   let toFull : QueryImpl ambient (OracleComp Full) := QueryImpl.verifierWithCoins
   V.executeWith stmt data (m := OracleComp Full)
     (ITrace := QueryLog ambient)

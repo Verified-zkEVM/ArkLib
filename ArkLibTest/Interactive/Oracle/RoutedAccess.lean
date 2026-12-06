@@ -211,8 +211,7 @@ example (a b : Nat) :
     ((observed a b).1, (observed a b).2.1,
       (observed a b).2.2.map Prod.fst) =
     (Generic.Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩
-      ⟨b, ⟨⟩⟩, a + b,
-      some (a + a + b)) := by
+      ⟨b, ⟨⟩⟩, a + b, some (a + a + b)) := by
   unfold observed composed
   rw [OracleVerifier.run_append]
   kernel_rfl

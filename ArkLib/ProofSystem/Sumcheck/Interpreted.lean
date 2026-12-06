@@ -65,8 +65,7 @@ theorem simulate_decision {State : ℕ → Type} {T : Type} (checks : RoundCheck
     have hh : simulateQ (oracleMessageImpl (protocol R M evaluate (k + 1)) (⟨msg, r, rest⟩ :
         OracleTranscript (protocol R M evaluate (k + 1))))
         (simulateQ ⟨headQuery (Generic.Transcript.path (roles := oracleRoles) (s := _)
-          ⟨msg, r, rest⟩)⟩
-          (checks k st r).run) = roundVerdict evaluate (checks k) st msg r :=
+          ⟨msg, r, rest⟩)⟩ (checks k st r).run) = roundVerdict evaluate (checks k) st msg r :=
       QueryImpl.simulateQ_simulateQ_eq_of_apply (fun x => simulate_head _ x) _
     change (simulateQ _ (simulateQ _ (checks k st r).run) >>= _) = _
     rw [hh]

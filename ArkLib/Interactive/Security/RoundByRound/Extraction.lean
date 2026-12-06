@@ -175,9 +175,8 @@ def extractFrom (stmt : StmtIn) : {t : FreeM P Unit} → (pathPrefix : Cursor.Sp
 
 /-- At a completed cursor, extraction is the leaf map. -/
 @[simp] theorem extractFrom_pure (stmt : StmtIn) (pathPrefix : Cursor.Spine protocol (.pure ⟨⟩))
-    (history : PartialTranscriptAt roles pathPrefix) (tr : Generic.Transcript roles
-      (.pure ⟨⟩ : FreeM P
-      Unit))
+    (history : PartialTranscriptAt roles pathPrefix)
+    (tr : Generic.Transcript roles (.pure ⟨⟩ : FreeM P Unit))
     (w : W stmt (PartialTranscriptAt.complete roles pathPrefix history)) :
     F.extractFrom stmt pathPrefix history tr w = F.extractLeaf stmt pathPrefix history w := rfl
 
@@ -250,8 +249,8 @@ def BadChallengeFrom (stmt : StmtIn) : {t : FreeM P Unit} →
 /-- `BadChallengeFrom` at the root: some challenge along the completed transcript `tr` has a true
 state after it and a false state before it, at the witnesses extracted backwards from the output
 witness `w`. -/
-def BadChallengeAlong (stmt : StmtIn) (tr : Generic.Transcript roles protocol) (w : W
-    stmt tr) : Prop :=
+def BadChallengeAlong (stmt : StmtIn) (tr : Generic.Transcript roles protocol)
+    (w : W stmt tr) : Prop :=
   F.BadChallengeFrom stmt (.root protocol) ⟨⟩ tr
     (cast (congrArg (W stmt) (PartialTranscriptAt.completeWith_root roles tr).symm) w)
 
@@ -279,10 +278,8 @@ theorem state_or_badChallengeFrom (stmt : StmtIn) : {t : FreeM P Unit} →
 
 /-- Failure of the root knowledge state on the extracted witness identifies a bad receiver
 transition on that same witness, without using the input relation. -/
-theorem extraction_failure_implies_badChallengeAlong_of_root (stmt : StmtIn) (tr :
-    Generic.Transcript roles
-    protocol)
-    (w : W stmt tr) (hv : validOutput stmt tr w)
+theorem extraction_failure_implies_badChallengeAlong_of_root (stmt : StmtIn)
+    (tr : Generic.Transcript roles protocol) (w : W stmt tr) (hv : validOutput stmt tr w)
     (hf : ¬ F.toFun stmt (.root protocol) ⟨⟩
       (F.extractFrom stmt (.root protocol) ⟨⟩ tr
         (cast (congrArg (W stmt) (PartialTranscriptAt.completeWith_root roles tr).symm) w))) :
@@ -341,10 +338,9 @@ def child {a : P.A} {next : P.B a → FreeM P Unit} {StmtIn : Type} {WitIn : Stm
     {W : StmtIn → Generic.Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) → W
-      stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
-      relIn validOutput)
+    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) →
+      W stmt tr → Prop}
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn validOutput)
     (x : Move roles a) :
     KnowledgeStateFunction roles (next (roles.toFunB a x)) StmtIn (fun stmt tr => W stmt ⟨x, tr⟩)
       (fun stmt => F.Witness stmt (.down (roles.toFunB a x) (.root _)) ⟨⟨x, rfl⟩, ⟨⟩⟩)
@@ -365,10 +361,9 @@ theorem extractFrom_child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : Stm
     {W : StmtIn → Generic.Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) → W
-      stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
-      relIn validOutput)
+    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) →
+      W stmt tr → Prop}
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn validOutput)
     (stmt : StmtIn) (x : Move roles a) : ∀ {t : FreeM P Unit}
       (pathPrefix : Cursor.Spine (next (roles.toFunB a x)) t) (history : PartialTranscriptAt roles
         pathPrefix)
@@ -392,16 +387,13 @@ theorem extractFrom_child_family {a : P.A}
     {W : StmtIn → Generic.Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) → W
-      stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
-      relIn validOutput)
+    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) →
+      W stmt tr → Prop}
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn validOutput)
     (stmt : StmtIn) (x : Move roles a) {t : FreeM P Unit}
-    (pathPrefix : Cursor.Spine (next (roles.toFunB a x)) t) (history : PartialTranscriptAt roles
-      pathPrefix)
-    (tr : Generic.Transcript roles t) (w : W stmt ⟨x, PartialTranscriptAt.completeWith
-      roles pathPrefix
-      history tr⟩) :
+    (pathPrefix : Cursor.Spine (next (roles.toFunB a x)) t)
+    (history : PartialTranscriptAt roles pathPrefix) (tr : Generic.Transcript roles t)
+    (w : W stmt ⟨x, PartialTranscriptAt.completeWith roles pathPrefix history tr⟩) :
     F.extractFrom stmt (.down _ pathPrefix) ⟨⟨x, rfl⟩, history⟩ tr
         (cast (congrArg (W stmt)
           (PartialTranscriptAt.completeWith_down roles x pathPrefix history tr).symm) w) =
@@ -413,10 +405,9 @@ The output witness is transported only along the equation for prefix completion.
 theorem badChallengeFrom_child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtIn → Type}
     {W : StmtIn → Generic.Transcript roles (.liftBind a next) → Type}
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) → W
-      stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
-      relIn validOutput)
+    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) →
+      W stmt tr → Prop}
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn validOutput)
     (stmt : StmtIn) (x : Move roles a) : ∀ {t : FreeM P Unit}
       (pathPrefix : Cursor.Spine (next (roles.toFunB a x)) t) (history : PartialTranscriptAt roles
         pathPrefix)
@@ -446,10 +437,9 @@ or a bad transition of the restricted state function along the rest of the trans
 theorem badChallengeAlong_liftBind {a : P.A} {next : P.B a → FreeM P Unit}
     {WitIn : StmtIn → Type} {W : StmtIn → Generic.Transcript roles (.liftBind a next) → Type}
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) → W
-      stmt tr → Prop}
-    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn
-      relIn validOutput)
+    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) →
+      W stmt tr → Prop}
+    (F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn validOutput)
     (stmt : StmtIn) (x : Move roles a) (tr : Generic.Transcript roles (next (roles.toFunB a x)))
       (w : W stmt ⟨x, tr⟩) :
     F.BadChallengeAlong stmt ⟨x, tr⟩ w ↔
@@ -533,10 +523,9 @@ theorem BoundedAt.child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtI
     {W : StmtIn → Generic.Transcript roles (.liftBind a next) → Type}
       {relIn : (stmt : StmtIn) →
       WitIn stmt → Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) → W
-      stmt tr → Prop}
-    {F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn
-    validOutput}
+    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (.liftBind a next)) →
+      W stmt tr → Prop}
+    {F : KnowledgeStateFunction roles (.liftBind a next) StmtIn W WitIn relIn validOutput}
     {draw : PrefixDraw roles ProbComp (.liftBind a next)}
     {ε : PrefixError roles (.liftBind a next)} {stmt : StmtIn} (h : F.BoundedAt draw ε stmt)
     (x : Move roles a) :

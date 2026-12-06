@@ -102,8 +102,8 @@ theorem decodeFrom_encodeFrom (tr : FullTranscript pSpec) : (k m : ℕ) → (h :
 
 /-- Encoding a decoded path recovers it. -/
 theorem encodeFrom_decodeFrom : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) → (p : Generic.Transcript roles
-      (chain pos k m h)) →
+    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
+      (p : Generic.Transcript roles (chain pos k m h)) →
     encodeFrom roles pos e (decodeFrom roles pos e k m h pre p) k m h = p
   | _, 0, _, _, _ => rfl
   | k, m + 1, h, pre, ⟨d, rest⟩ => by
@@ -119,8 +119,8 @@ theorem encodeFrom_decodeFrom : (k m : ℕ) → (h : k + m = n) →
     rw [hrest, hhead, Equiv.symm_apply_apply]
 
 /-- Runtime paths through the whole chain are legacy full transcripts. -/
-def chainEquiv : Generic.Transcript roles (chain pos 0 n (Nat.zero_add n)) ≃
-    FullTranscript pSpec where
+def chainEquiv :
+    Generic.Transcript roles (chain pos 0 n (Nat.zero_add n)) ≃ FullTranscript pSpec where
   toFun := decodeFrom roles pos e 0 n _ default
   invFun tr := encodeFrom roles pos e tr 0 n _
   left_inv p := encodeFrom_decodeFrom roles pos e 0 n _ default p

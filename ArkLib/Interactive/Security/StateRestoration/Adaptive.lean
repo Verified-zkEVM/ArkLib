@@ -173,11 +173,11 @@ theorem soundness_adaptiveModelOn_ofProver_iff [DiscreteMeasurableSpace StmtIn]
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     AdversaryModel.soundness
       (V.adaptiveModelOn world (AdaptiveProver.ofProver (ProverOut := ProverOut)) embedding)
-        inputLanguage outputLanguage (fun obs => Generic.Transcript.path obs.1) (fun obs
-          => obs.2.2) ε ↔
+        inputLanguage outputLanguage (fun obs => Generic.Transcript.path obs.1)
+          (fun obs => obs.2.2) ε ↔
       AdversaryModel.soundness (V.classicalModel (ProverOut := ProverOut) (world.prod (.fresh _))
-        embedding lawful injective) inputLanguage outputLanguage (fun obs =>
-          Generic.Transcript.path obs.1)
+        embedding lawful injective) inputLanguage outputLanguage
+          (fun obs => Generic.Transcript.path obs.1)
         (fun obs => obs.2.2) ε := by
   rw [V.adaptiveModelOn_ofProver_eq_classicalModel world embedding lawful injective]
 

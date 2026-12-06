@@ -53,8 +53,8 @@ theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
   cases hz
   have hcache := world.cache_eq_of_mem_support_run_nonKey
     (allQueriesSatisfy_simulateQ_nonChallenge QueryImpl.verifierWithCoins
-      ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) (toPlainView
-        protocol tr)).run
+      ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr)
+        (toPlainView protocol tr)).run
       verifierQuery_nonChallenge) afterInteraction hdecision
   exact hcache.trans hinteractionCache
 

@@ -371,11 +371,10 @@ def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P ro
 /-- Two transcripts that differ only in the first challenge have the same shape path. -/
 theorem plain_challenge_shape (C : Type) (protocol : Protocol)
     (x y : C) (tr : Transcript protocol) :
-    Generic.Transcript.path (roles := plainRoles) (s := (.liftBind (.challenge C) (fun _ =>
-      protocol))) ⟨x,
-      tr⟩ =
-      Generic.Transcript.path (roles := plainRoles) (s := (.liftBind (.challenge C) (fun _
-        => protocol)))
+    Generic.Transcript.path (roles := plainRoles)
+      (s := (.liftBind (.challenge C) (fun _ => protocol))) ⟨x, tr⟩ =
+      Generic.Transcript.path (roles := plainRoles)
+        (s := (.liftBind (.challenge C) (fun _ => protocol)))
         ⟨y,
         tr⟩ := rfl
 

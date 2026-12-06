@@ -186,8 +186,8 @@ theorem perfectCompleteness
       ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
       (fun x _ => 𝒟[oracle.experiment
         ((verifier R deg n D ambient).runWithCoins x.1 x.2
-          (Generic.ProverStrategy.withCoins (ambient := ambient) (honestProver D x.1
-            x.2)))]) 0 := by
+          (Generic.ProverStrategy.withCoins (ambient := ambient)
+            (honestProver D x.1 x.2)))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   let : MeasurableSpace (Fin n → R) := ⊤
   intro x _ hx

@@ -70,9 +70,8 @@ the counterpart's midpoint output. The continuation carries the prover's private
 effects. -/
 abbrev AppendBoundary {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     (m : Type → Type) (protocol₁ : FreeM P Unit) (protocol₂ : Path protocol₁ → FreeM P Unit)
-    (OutP : Generic.Transcript roles (protocol₁.append protocol₂) → Type) (MidC :
-      Generic.Transcript roles
-      protocol₁ → Type) :=
+    (OutP : Generic.Transcript roles (protocol₁.append protocol₂) → Type)
+    (MidC : Generic.Transcript roles protocol₁ → Type) :=
   (tr : Generic.Transcript roles protocol₁) ×
     Focal roles m (protocol₂ tr.path)
       (fun tail => OutP (Generic.Transcript.append protocol₁ protocol₂ tr tail)) × MidC tr
@@ -81,9 +80,8 @@ section seam
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
   {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
   {protocol₁ : FreeM P PUnit} {protocol₂ : Path protocol₁ → FreeM P PUnit}
-  {MidC : Generic.Transcript roles protocol₁ → Type} {OutP OutC : Generic.Transcript roles
-      (protocol₁.append
-    protocol₂) → Type}
+  {MidC : Generic.Transcript roles protocol₁ → Type}
+  {OutP OutC : Generic.Transcript roles (protocol₁.append protocol₂) → Type}
 
 variable (prover : Focal roles m (protocol₁.append protocol₂) OutP)
   (counterpart₁ : PureEnd roles m .counterpart protocol₁ MidC)
@@ -248,18 +246,16 @@ soundness covers every private continuation the prefix can return. The suffix hy
 every false prefix transcript and midpoint, reachable or not. -/
 theorem run_appendFlat_soundness (prover : Focal roles m (protocol₁.append protocol₂) OutP)
     (Good : (tr : Generic.Transcript roles protocol₁) → MidC tr → Prop) (ε₁ ε₂ : ℝ≥0∞)
-    (hprefix : ∀ strategy : Focal roles m protocol₁ (fun tr => Focal roles m (protocol₂
-      (Generic.Transcript.path tr)) (fun tail => OutP (Generic.Transcript.append protocol₁
-        protocol₂ tr tail))),
+    (hprefix : ∀ strategy : Focal roles m protocol₁
+      (fun tr => Focal roles m (protocol₂ (Generic.Transcript.path tr))
+        (fun tail => OutP (Generic.Transcript.append protocol₁ protocol₂ tr tail))),
       Pr{let result ← (Interaction.TwoParty.Lens.run protocol₁ strategy
         counterpart₁.toStrategy)}[Good result.1 result.2.2] ≤ ε₁)
     (hsuffix : ∀ (tr : Generic.Transcript roles protocol₁) (mid : MidC tr), ¬ Good tr mid →
       ∀ strategy : Focal roles m (protocol₂ tr.path)
           (fun tail => OutP (Generic.Transcript.append protocol₁ protocol₂ tr tail)),
-        Pr{let result ← (Interaction.TwoParty.Lens.run _ strategy
-          (counterpart₂ tr mid))}[Success (Generic.Transcript.append protocol₁
-            protocol₂ tr result.1)
-            result.2.2] ≤ ε₂) :
+        Pr{let result ← (Interaction.TwoParty.Lens.run _ strategy (counterpart₂ tr mid))}[
+          Success (Generic.Transcript.append protocol₁ protocol₂ tr result.1) result.2.2] ≤ ε₂) :
     Pr{let result ← Interaction.TwoParty.Lens.run (protocol₁.append protocol₂) prover
         (Counterpart.appendFlat counterpart₁ counterpart₂)}[Success result.1 result.2.2] ≤
       ε₁ + ε₂ :=
@@ -748,16 +744,14 @@ theorem Verifier.append_run_eq {protocol₁ : Protocol} {protocol₂ : Path prot
         OracleComp full (challengeSpec plainRoles (protocol₁.append protocol₂) c) :=
       fun c => liftM (full.query (.inr c))
     (V₁.append V₂).run stmt prover = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.ProverStrategy.simulate toFull
-        (Focal.splitPrefix
-        prover))
+      let o ← Interaction.TwoParty.Lens.run protocol₁
+        (Generic.ProverStrategy.simulate toFull (Focal.splitPrefix prover))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
       let r ← Interaction.TwoParty.Lens.run _ (Generic.ProverStrategy.simulate toFull o.2.1)
         (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw
-          (Generic.Transcript.path
-          o.1)))
-      let mid ← liftComp (V₁.decide stmt (Generic.Transcript.path o.1) (toPlainView protocol₁
-        o.1)).run full
+          (Generic.Transcript.path o.1)))
+      let mid ← liftComp (V₁.decide stmt (Generic.Transcript.path o.1)
+        (toPlainView protocol₁ o.1)).run full
       let v ← liftComp ((V₂ _).onAccept.decide mid (Generic.Transcript.path r.1)
         (toPlainView _ r.1)).run full
       pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
@@ -800,16 +794,14 @@ theorem Verifier.boundaryDecidedRun_eq {protocol₁ : Protocol} {protocol₂ : P
         OracleComp full (challengeSpec plainRoles (protocol₁.append protocol₂) c) :=
       fun c => liftM (full.query (.inr c))
     Verifier.boundaryDecidedRun V₁ V₂ stmt prover = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.ProverStrategy.simulate toFull
-        (Focal.splitPrefix
-        prover))
+      let o ← Interaction.TwoParty.Lens.run protocol₁
+        (Generic.ProverStrategy.simulate toFull (Focal.splitPrefix prover))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
-      let mid ← liftComp (V₁.decide stmt (Generic.Transcript.path o.1) (toPlainView protocol₁
-        o.1)).run full
+      let mid ← liftComp (V₁.decide stmt (Generic.Transcript.path o.1)
+        (toPlainView protocol₁ o.1)).run full
       let r ← Interaction.TwoParty.Lens.run _ (Generic.ProverStrategy.simulate toFull o.2.1)
         (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw
-          (Generic.Transcript.path
-          o.1)))
+          (Generic.Transcript.path o.1)))
       let v ← liftComp ((V₂ _).onAccept.decide mid (Generic.Transcript.path r.1)
         (toPlainView _ r.1)).run full
       pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by

@@ -96,9 +96,8 @@ def roundProver {m : Type → Type} [Monad m] {Out : OracleTranscript (round R d
 /-- Projection of a round followed by a suffix erases the round's two private branches. -/
 @[simp] theorem project_append_round {s : OracleProtocol} (msg : R⦃≤ deg⦄[X]) (chal : R)
     (tail : OracleTranscript s) :
-    Generic.Transcript.path (roles := oracleRoles) (s := ((round R deg).append fun _ =>
-      s)) ⟨msg, ⟨chal,
-      tail⟩⟩ =
+    Generic.Transcript.path (roles := oracleRoles)
+      (s := ((round R deg).append fun _ => s)) ⟨msg, ⟨chal, tail⟩⟩ =
       ⟨⟨⟩, ⟨⟨⟩, tail.path⟩⟩ := rfl
 
 section Run
