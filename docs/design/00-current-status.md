@@ -24,10 +24,25 @@ results:
   and honest prover.
 
 The knowledge, state-restoration and measured-extraction results are generic definitions and
-theorems. What remains open is their use: no protocol under `ArkLib/ProofSystem/` instantiates
-them yet, there is no interaction-layer rewinding extractor, and state restoration does not yet
-cover an adversary whose private randomness interleaves with its oracle queries (see
+theorems. Sumcheck instantiates the knowledge notions: `verifier_knowledgeSoundness` concludes
+`classicalKnowledgeSoundness` and `verifier_rbrKnowledgeSoundness` concludes round-by-round
+knowledge soundness for the interaction-layer verifier, both by transfer from the legacy layer
+(`ArkLib/ProofSystem/Sumcheck/Knowledge.lean` and `RoundByRound.lean`). What remains open: no
+protocol under `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction
+certificates or proves interaction-layer knowledge soundness natively, there is no
+interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
+whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).
+
+A rework of the interaction layer's interfaces is proposed and not yet merged. Records
+[D10](interaction-rebuild/D10-relations-on-data.md),
+[D11](interaction-rebuild/D11-plain-interfaces-and-one-transcript.md) and
+[D12](interaction-rebuild/D12-resources-and-rewinding.md) make relations plain sets and make
+statement, witness and output types plain. The verifier decides on one transcript, oracle
+security is stated through `toPlain`, and adversary and extraction models gain resources. D12 also
+designs the rewinding extractor. The first rework PR, #1698 (renames), has merged; the other
+rework PRs are planned, in the [order of work](interaction-rebuild/README.md#interface-rework). The
+tables below describe `main`.
 
 No declaration under `ArkLib/` depends on `sorryAx`; `lake exe axiomsweep --check` enforces this.
 
@@ -307,10 +322,13 @@ these certificates. The [native composition priorities](05-roadmap.md#native-res
 own the remaining client and resource-closure work.
 
 **Open.** There is no interaction-layer rewinding extractor and no Fiat–Shamir or BCS bridge from
-state restoration. The `privateCoins` forms are the only randomized-adversary state-restoration
-results; coin sampling interleaved with oracle queries is not covered. No protocol under
-`ArkLib/ProofSystem/` instantiates the interaction-layer knowledge or state-restoration
-certificates yet; their clients are the acceptance examples. Probability bounds use small moves
+state restoration. Record
+[D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
+rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
+results; coin sampling interleaved with oracle queries is not covered. Sumcheck's
+interaction-layer knowledge certificates are transfers from the legacy layer. No protocol under
+`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates yet;
+their clients are the acceptance examples. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 

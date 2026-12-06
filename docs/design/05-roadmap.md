@@ -70,6 +70,19 @@ consumers (special soundness, coordinate-wise special soundness, Hachi). The iss
 decisions: a fixed private tape, expected and truncated run-count bounds, and public-coin
 verifiers only.
 
+Record [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes
+the interaction-layer interface. A harness records handles at challenge nodes, and a
+`rewindSpec` oracle resumes a handle under a challenge script. The record also fixes the reset
+policy for each oracle, the extractor's expected and truncated resume counts, and the bounds to
+prove. It is a
+design note awaiting approval; the record lists the open questions.
+
+**Interface rework.** Records D10–D12 propose plain relations and plain interfaces, a verifier
+that decides on one transcript, oracle security through `toPlain`, resources on adversary and
+extraction models, and zero-knowledge interfaces. The
+[order of work](interaction-rebuild/README.md#interface-rework) lists the PRs. The first, the
+renames in #1698, has merged.
+
 **From state restoration to compiled protocols.** The interaction-layer state-restoration theorem
 bounds the restoration game for the interaction-layer verifier. Fiat–Shamir and BCS still need bridges that state their
 entropy, salt, replay, budget and loss assumptions, and a concrete interaction-layer verifier realization
