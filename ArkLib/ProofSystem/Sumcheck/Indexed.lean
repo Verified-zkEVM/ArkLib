@@ -403,9 +403,7 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
         ((indexedOutputRelation (R := R) (deg := deg) (n := n)).language) →
       ∃ t, indexedVerdict D n (some (IndexedClaim.initial stmt.1)) tr = some t ∧
         (stmt.2 ()).val.eval t.challenges = t.target := by
-  unfold OracleVerifier.validAcceptance
-  dsimp only
-  rw [simulateQ_indexedVerifier_verify]
+  rw [OracleVerifier.validAcceptance_iff_verify, simulateQ_indexedVerifier_verify]
   intro h
   obtain ⟨state, hs⟩ := h
   classical
@@ -449,6 +447,7 @@ theorem indexedVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
         (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       (indexedDraw (R := R) (deg := deg) n)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
+  rw [OracleVerifier.rbrSoundness_iff]
   refine ⟨indexedStateFunction D impl, fun stmt _ a rest sp h history => ?_⟩
   exact foldPrefix_indexed_flip_le D (stmt.2 ()) n _ sp h history
 

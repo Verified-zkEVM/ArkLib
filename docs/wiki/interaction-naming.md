@@ -294,6 +294,29 @@ not yet linked to `availableContext`; these equations establish neither permitte
 cost bound. Handler-internal work is outside this surface log. Runtime `GeneratedBy` or support
 hypotheses remain necessary when a theorem asserts that a record came from execution.
 
+## Oracle protocols as plain protocols
+
+`OracleProtocol.toPlain` sends each oracle message as a public message of the same type whose
+value does not select the rest of the protocol. `toPlainTranscript` and `ofPlainTranscript` are
+the two directions of `transcriptEquiv`, and `focalToPlain` and `focalOfPlain` translate prover
+strategies. `OracleVerifier.toPlain` is the plain verifier that makes the oracle verifier's
+decision on a statement paired with its input oracle data; `decisionOn` is that decision on one
+full transcript. `ChallengeNode.erase` and `eraseNode` name the node of the oracle protocol that a
+plain node comes from: they forget the values of earlier oracle messages. `plainDraw`,
+`plainDrawImpl`, `routeChallenges` and `plainHandler` draw, route or answer a plain challenge at
+its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match oracle and
+plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error. Classical soundness,
+`validAcceptance` and the round-by-round notions of an oracle verifier are defined through
+`OracleVerifier.toPlain`. Lemmas that state them over the oracle protocol end in `_iff`
+(`soundness_iff_classicalModel`, `rbrSoundness_iff`). The forms with an arbitrary interpretation
+or handler (`soundnessUsing`, `soundnessWith`, `validAcceptanceUsing`, `validAcceptanceWith`) are
+defined over the runs of the oracle verifier, and lemmas ending in `_iff_toPlain` relate them to
+`toPlain`. `soundnessUsing_iff_toPlain` holds for every interpretation; the other three need the
+conditions listed in
+[implementation notes, entry 28](../design/interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain).
+Lemmas that compare the conditions on the two protocols
+end in `_toPlain_iff` (`OracleProtocol.rbrSoundness_toPlain_iff`).
+
 ## Other interaction names
 
 `RoleDecoration.toExplicitRoles` fills the implicit sender role at oracle nodes while retaining
@@ -368,6 +391,10 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | Claim `substWith`, `closeWith_substWith` | `substWithSuffix`, `closeWith_substWithSuffix` |
 | `ExecutionInterface.Idx`, `ExecutionInterface.Obj` | `ExecutionInterface.Index`, `ExecutionInterface.Realization` |
 | `ExecutionInterface.Out` | `ExecutionInterface.oracles` |
+| Unfolding `OracleVerifier.validAcceptance` | `OracleVerifier.validAcceptance_iff_verify` |
+| Unfolding `OracleVerifier.soundness` | `OracleVerifier.soundness_iff_classicalModel` |
+| Unfolding `OracleVerifier.rbrSoundness` | `OracleVerifier.rbrSoundness_iff` |
+| Unfolding `OracleVerifier.rbrKnowledgeSoundness`, `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundness_iff`, `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
 
 For virtual oracles, rename old `mapSource` uses to `substSource` before renaming `rebase` to
 `mapSource`. Apply the same substitutions to associated theorem names and explicit `Tree` named arguments

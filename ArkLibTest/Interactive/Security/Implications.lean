@@ -129,7 +129,7 @@ example {ι : Type} {I : Type} {StmtIn : Type}
       ∀ ProverOut : OracleTranscript protocol → Type,
         (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
           (fun obs => obs.2.2) ε :=
-  Iff.rfl
+  V.soundness_iff_classicalModel oracle inputLanguage outputLanguage ε
 
 -- Disposition R1: soundness-implication-disposition.md#roundbyroundlean.
 example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {protocol : FreeM P PUnit}

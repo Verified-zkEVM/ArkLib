@@ -150,7 +150,7 @@ theorem Agrees.validAcceptance_iff (h : Agrees V V')
     V.validAcceptance impl stmt tr outputLanguage
       ↔ V'.validAcceptance impl stmt tr outputLanguage := by
   obtain ⟨d, o⟩ := h stmt.1 stmt.2 tr
-  simp only [OracleVerifier.validAcceptance, d, o]
+  simp only [OracleVerifier.validAcceptance_iff_verify, d, o]
 
 /-- Agreeing verifiers have equal extraction games, for every extractor, prover and family of
 output witnesses. -/
@@ -262,8 +262,7 @@ theorem Agrees.rbrSoundness_iff [Nonempty σ] (h : Agrees V V')
         outputLanguage) :=
     funext fun stmt => funext fun tr =>
       propext (h.validAcceptance_iff impl stmt tr _)
-  unfold OracleVerifier.rbrSoundness
-  rw [eq]
+  rw [OracleVerifier.rbrSoundness_iff, OracleVerifier.rbrSoundness_iff, eq]
 
 /-- Agreeing verifiers are round-by-round knowledge sound together, for every family of output
 witnesses and every statement-and-transcript-indexed output relation. -/
@@ -281,8 +280,7 @@ theorem Agrees.rbrKnowledgeSoundness_iff [Nonempty σ] (h : Agrees V V')
       (fun stmt tr wit => V'.validAcceptance impl stmt tr {t | relOut stmt tr t wit}) :=
     funext fun stmt => funext fun tr => funext fun _ =>
       propext (h.validAcceptance_iff impl stmt tr _)
-  unfold OracleVerifier.rbrKnowledgeSoundness
-  rw [eq]
+  rw [OracleVerifier.rbrKnowledgeSoundness_iff, OracleVerifier.rbrKnowledgeSoundness_iff, eq]
 
 end Classical
 

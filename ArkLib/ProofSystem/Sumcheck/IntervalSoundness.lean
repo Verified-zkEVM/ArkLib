@@ -62,9 +62,7 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
         ((intervalOutputRelation D ⟨count + start, by omega⟩).language) →
       ∃ t, intervalVerdict D count (intervalInitial start count bound stmt.1) tr = some t ∧
         indexedRelation D _ t (stmt.2 ()) := by
-  unfold OracleVerifier.validAcceptance
-  dsimp only
-  rw [simulateQ_intervalVerifier_verify]
+  rw [OracleVerifier.validAcceptance_iff_verify, simulateQ_intervalVerifier_verify]
   intro h
   obtain ⟨state, hs⟩ := h
   classical
@@ -118,6 +116,7 @@ theorem intervalVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   have hn : n = count + start := by omega
   subst hn
+  rw [OracleVerifier.rbrSoundness_iff]
   refine ⟨intervalStateFunction D start count impl, fun stmt _ a rest sp h history => ?_⟩
   exact foldPrefix_indexed_flip_le D (stmt.2 ()) count _ sp h history
 

@@ -94,8 +94,11 @@ prefix after `PartialTranscriptAt.mapMoves` erases oracle messages with `eraseOr
 draw cannot read them by construction. The local error, the state function, the witness carriers
 and the backward maps keep the full `oracleRoles` prefix. Node-indexed draws ignore history, so they
 factor through the view: `rbrKnowledgeSoundnessOfNodes_iff` identifies the node-indexed oracle
-wrapper with the view wrapper at `PrefixDraw.ofNodesView`. `PartialTranscriptAt.mapMoves` belongs
-next to PolyFun's cursor and move-map operations and lives in `RoundByRound.lean` until then.
+wrapper with the view wrapper at `PrefixDraw.ofNodesView`. The wrappers are now defined as
+round-by-round knowledge soundness of the plain verifier `V.toPlain` (implementation notes, entry
+28), and `OracleVerifier.rbrKnowledgeSoundness_iff` and `rbrKnowledgeSoundnessOfNodes_iff_nodes`
+state the forms described here. `PartialTranscriptAt.mapMoves` belongs next to PolyFun's cursor
+and move-map operations and lives in `RoundByRound.lean` until then.
 
 `combinePrefixDraw` combines both draws and errors. Before the seam it uses the first family's
 error at the first prefix. After the seam it selects the second family using the entire first

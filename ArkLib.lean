@@ -869,6 +869,7 @@ public import ArkLib.Interactive.Oracle.Reassociation
 public import ArkLib.Interactive.Oracle.Reduction
 public import ArkLib.Interactive.Oracle.Routing
 public import ArkLib.Interactive.Oracle.SentOracles
+public import ArkLib.Interactive.Oracle.ToPlain
 public import ArkLib.Interactive.Oracle.Verifier
 public import ArkLib.Interactive.Protocol
 public import ArkLib.Interactive.Prover
@@ -900,6 +901,7 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 public import ArkLib.Interactive.Security.RoundByRound.Prefix
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
+public import ArkLib.Interactive.Security.RoundByRound.ToPlain
 public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.StateRestoration.Adaptive
 public import ArkLib.Interactive.Security.StateRestoration.Budget

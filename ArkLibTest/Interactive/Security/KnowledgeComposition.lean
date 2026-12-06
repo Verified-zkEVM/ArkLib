@@ -260,6 +260,7 @@ def impl : QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp) where
 theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
     (tr : OracleTranscript firstProtocol) :
     firstVerifier.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
+  rw [OracleVerifier.validAcceptance_iff_verify]
   rcases tr with ⟨n, b, choice, ⟨⟩⟩
   let : MeasurableSpace (Option Bool) := ⊤
   change (∃ _ : Unit, 0 < 𝒟[(pure (some b) : ProbComp (Option Bool))]
@@ -269,6 +270,7 @@ theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
 /-- The composite accepts with a true claim exactly when the challenge is true. -/
 theorem composed_validAcceptance_iff (stmt : Stmt) (tr : OracleTranscript combined) :
     composed.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
+  rw [OracleVerifier.validAcceptance_iff_verify]
   rcases tr with ⟨n, b, choice, tr⟩
   cases choice <;> rcases tr with ⟨m, ⟨⟩⟩
   all_goals
@@ -578,7 +580,7 @@ theorem first_rbrKnowledgeSoundness :
     OracleVerifier.rbrKnowledgeSoundnessOfNodes firstVerifier impl
     (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : MidWitness tr) => z.1 = true) firstDraw (fun _ => 1) :=
-  ⟨firstState, fun _ a _ _ _ _ => by
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2 ⟨firstState, fun _ a _ _ _ _ => by
     let : MeasurableSpace (Move oracleRoles a) := ⊤
     exact evalDist_apply_le_one _ _⟩
 
@@ -618,8 +620,11 @@ theorem composed_rbrKnowledgeSoundness :
       ⟨combineDraw oracleRoles firstProtocol suffix firstDraw fun path' => secondDraw path'⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocol suffix (fun _ => 1)
         (fun _ _ => 1)) :=
-  rbrKnowledgeSoundness_append oracleRoles first_rbrKnowledgeSoundness second_rbrKnowledgeSoundness
-    (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2
+    (rbrKnowledgeSoundness_append oracleRoles
+      ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).1 first_rbrKnowledgeSoundness)
+      second_rbrKnowledgeSoundness
+      (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h))
 
 /-- The appended verifier is round-by-round knowledge sound when its challenges read only the
 verifier view. The prefix draw reads the first-stage view, and the suffix draw is chosen from the
@@ -632,8 +637,9 @@ theorem composed_rbrKnowledgeSoundness_view :
       (combinePrefixDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocol suffix
         (PrefixError.ofNodes oracleRoles fun _ => 1)
         (fun _ => PrefixError.ofNodes oracleRoles fun _ => 1)) :=
-  rbrKnowledgeSoundness_append_view
-    ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff ..).1 first_rbrKnowledgeSoundness)
+  (OracleVerifier.rbrKnowledgeSoundness_iff ..).2 <| rbrKnowledgeSoundness_append_view
+    ((OracleVerifier.rbrKnowledgeSoundness_iff ..).1
+      ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff ..).1 first_rbrKnowledgeSoundness))
     (fun tr₁ => by
       rcases tr₁ with ⟨n, b, choice, ⟨⟩⟩
       refine (?_ : rbrKnowledgeSoundness oracleRoles _ _ _
@@ -699,9 +705,10 @@ example :
       ⟨combineDraw oracleRoles firstProtocol suffix firstDraw fun path => secondDraw path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocol suffix (fun _ => 1)
         (fun _ _ => 1)) :=
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2 <|
   rbrKnowledgeSoundness_append_of_mid oracleRoles (T := fun _ => Bool)
     (fun _ tr₁ => bit tr₁.2.1)
-    first_rbrKnowledgeSoundness
+    ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).1 first_rbrKnowledgeSoundness)
     (fun tr₁ => ⟨suffixState tr₁, fun _ a _ _ _ _ => by
       let : MeasurableSpace (Move oracleRoles a) := ⊤
       exact evalDist_apply_le_one _ _⟩)

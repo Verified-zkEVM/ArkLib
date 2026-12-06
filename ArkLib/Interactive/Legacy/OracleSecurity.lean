@@ -62,6 +62,7 @@ theorem oracleAcceptanceAgrees (impl : QueryImpl oSpec (StateT σ ProbComp))
       (fun p stmt tr => (embedOracleVerifier V).validAcceptance impl stmt tr p) := by
   rintro p ⟨stmt, oStmt⟩ tr
   let : MeasurableSpace (Option StmtOut) := ⊤
+  refine (Interactive.OracleVerifier.validAcceptance_iff_verify _ _ _ _ _).trans ?_
   refine exists_congr fun st => ?_
   change 0 < 𝒟[StateT.run' (simulateQ (QueryImpl.addLift impl
       ((pathBundle (family OStmtIn) _ (toView _ tr).path).answer
@@ -264,10 +265,8 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
         world.init world.withImports.impl langIn langOut ε := by
   let ch := ProtocolSpec.challengeQueryImpl (pSpec := pSpec)
   let V' := V.toVerifier.liftOracles (targetSpec := unifSpec + oSpec)
-  change (embedOracleVerifier V).soundness
-    (world.prod (.ofStateless (oracleChallengeImpl ch)))
-    langIn langOut ε ↔ _
-  rw [Interactive.OracleVerifier.soundness_iff]
+  rw [← Interactive.OracleVerifier.soundness_iff_classicalModel,
+    Interactive.OracleVerifier.soundness_iff]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     let p := embedOracleProver P stmt.1 stmt.2 witIn
@@ -312,8 +311,9 @@ theorem oracleSoundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
       (world.prod (.ofStateless
         (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
       langIn langOut ε :=
-  (oracleSoundness_iff world V langIn langOut ε).mpr
-    (_root_.Verifier.soundness_withCoins world.init world.impl h)
+  (Interactive.OracleVerifier.soundness_iff_classicalModel _ _ _ _ _).mpr
+    ((oracleSoundness_iff world V langIn langOut ε).mpr
+      (_root_.Verifier.soundness_withCoins world.init world.impl h))
 
 end Soundness
 
@@ -339,8 +339,9 @@ theorem embedOracleVerifier_rbrSoundness [Nonempty σ] (init : ProbComp σ)
     (embedOracleVerifier V).rbrSoundness impl langIn langOut
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
-  (oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
-    hcert h
+  (Interactive.OracleVerifier.rbrSoundness_iff _ _ _ _ _ _).2
+    ((oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
+      hcert h)
 
 /-- **Round-by-round soundness of an oracle verifier, interaction layer to legacy.** If the
 embedded oracle verifier is round-by-round sound under the reindexed legacy challenge
@@ -355,7 +356,8 @@ theorem rbrSoundness_of_embedOracleVerifier [Nonempty σ] (init : ProbComp σ)
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
-  (oracleLayout pSpec).legacy_rbrSoundness (oracleAcceptanceAgrees impl V) langIn langOut ε h
+  (oracleLayout pSpec).legacy_rbrSoundness (oracleAcceptanceAgrees impl V) langIn langOut ε
+    ((Interactive.OracleVerifier.rbrSoundness_iff _ _ _ _ _ _).1 h)
 
 /-- **Round-by-round knowledge soundness of an oracle verifier, legacy to interaction layer.**
 The supplied extraction functions are kept, reindexed by legacy transcript prefixes. The
@@ -377,8 +379,9 @@ theorem embedOracleVerifier_rbrKnowledgeSoundness [Nonempty σ] (init : ProbComp
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
-  (oracleLayout pSpec).rbrKnowledgeSoundness_of_legacy (oracleAcceptanceAgrees impl V) relIn
-    relOut ε hcert h
+  (Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _ _).2
+    ((oracleLayout pSpec).rbrKnowledgeSoundness_of_legacy (oracleAcceptanceAgrees impl V) relIn
+      relOut ε hcert h)
 
 /-- **Round-by-round knowledge soundness of an oracle verifier, interaction layer to legacy.** If
 the embedded oracle verifier is round-by-round knowledge sound, then the legacy oracle verifier is
@@ -398,7 +401,7 @@ theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty σ] [Nonempty Wit
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   (oracleLayout pSpec).legacy_rbrKnowledgeSoundness (oracleAcceptanceAgrees impl V) relIn relOut
-    ε h
+    ε ((Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _ _).1 h)
 
 end RoundByRound
 
