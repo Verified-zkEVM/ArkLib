@@ -821,6 +821,10 @@ public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.FiatShamir.Completeness
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Codec
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Compiler
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Runner
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticProtocol
 public import ArkLib.Interactive.FiatShamir.Extractor
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 public import ArkLib.Interactive.FiatShamir.RoundSpec
@@ -993,7 +997,6 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Defs
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Permutation.CapacityBounds
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
 public import ArkLib.OracleReduction.Prelude
 public import ArkLib.OracleReduction.ProtocolSpec.Basic
 public import ArkLib.OracleReduction.ProtocolSpec.Cast
@@ -1314,6 +1317,8 @@ public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface
 public import ArkLib.Relation.Prelude
+public import ArkLib.Security.DuplexSponge.Oracle
+public import ArkLib.Security.DuplexSponge.Sponge
 public import ArkLib.Security.Game
 public import ArkLib.Security.PermutationProgramming.Comparison
 public import ArkLib.Security.PermutationProgramming.Conditioning
