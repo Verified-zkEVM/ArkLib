@@ -192,9 +192,6 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (h : (lastIfTrue.liftOracles (targetSpec := unifSpec + []ₒ)).knowledgeSoundnessWith
       world.init world.withImports.impl relIn relOut (combinedExtractor firstMessage) ε)
     (stmt : Nat) :
-    letI : MeasurableSpace
-      (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) Nat) := ⊤
-    letI : MeasurableSpace Nat := ⊤
     (classicalStraightLine (ProverOut := fun _ => Nat × Nat) Nat (embedVerifier lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         knowledgeOutputDecoder).experiment
@@ -213,9 +210,6 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (h : lastIfTrue.knowledgeSoundnessWith world.init world.impl relIn relOut
       firstMessageCoinFree ε)
     (stmt : Nat) :
-    letI : MeasurableSpace
-      (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) Nat) := ⊤
-    letI : MeasurableSpace Nat := ⊤
     (classicalStraightLine (ProverOut := fun _ => Nat × Nat) Nat (embedVerifier lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
         knowledgeOutputDecoder).experiment
@@ -228,9 +222,6 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
     (world : StatefulOracle unifSpec []ₒ) (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0) : Prop :=
   letI := samples
-  letI : MeasurableSpace
-    (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) Nat) := ⊤
-  letI : MeasurableSpace Nat := ⊤
   let oracle := world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))
   (embedVerifier lastIfTrue).classicalKnowledgeSoundness oracle relIn relOut
     knowledgeOutputDecoder ε

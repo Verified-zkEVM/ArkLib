@@ -986,8 +986,6 @@ prover and every prover output type. Challenges are sampled uniformly. The proof
 private output and original computational input. -/
 theorem soundness [Fintype R] [IsDomain R] :
     ∀ Out : OracleTranscript (protocol R deg n) → Type,
-      letI : MeasurableSpace (RunOutcome R deg n Out) := ⊤
-      letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out) (world.prod
         (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (language R deg n D 0)
@@ -997,7 +995,6 @@ theorem soundness [Fintype R] [IsDomain R] :
           ℝ≥0∞) := by
   intro Out
   let : MeasurableSpace (RunOutcome R deg n Out) := ⊤
-  let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
   rw [OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff]
   rintro ⟨stmt, data⟩ hnot P
   have hfalse : ¬ indexedRelation (⇑D) 0 (RoundStatement.ofSpec stmt)

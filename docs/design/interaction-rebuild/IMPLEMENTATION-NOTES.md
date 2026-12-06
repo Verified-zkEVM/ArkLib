@@ -297,14 +297,16 @@ A relation is a set `Set (Stmt × Wit)` with one witness type, and its language 
 the image of the first projection. Completeness, knowledge soundness in the adversary-model, NARG,
 state-restoration and Fiat–Shamir forms, zero knowledge and the legacy bridges take input and
 output relations as sets. `OutputJudgement Outcome StmtOut DecodedWit` carries no relation, and
-`valid` and `honest` take the output relation as an argument. Extraction experiments are measures
-on the product `StmtIn × Outcome × Option WitIn`, and knowledge soundness takes one discrete
-measurable space on `WitIn` in place of a family over statements. The bad event is measurable when
-the types are countable; otherwise the bound applies to its outer measure, which a computation's
-distribution evaluates to the event's probability. Zero knowledge takes the relation's witness
-type directly: the distinguisher chooses a pair in the relation, and no witness conversion is
-needed. The round-by-round notions and knowledge state functions keep their witness families
-`Win stmt` and `W stmt tr`; their callers pass `fun stmt wit => (stmt, wit) ∈ R`.
+`valid` and `honest` take the output relation as an argument. Extraction experiments are
+measures under `⊤` on the whole product `StmtIn × Outcome × Option WitIn`, and adversary laws are
+measures under `⊤` on the whole product `StmtIn × Outcome`. The classical, state-restoration, NARG
+and adaptive definitions install `⊤` themselves, so knowledge soundness takes no measurable-space
+arguments, neither the earlier family over statements nor one on `WitIn`. Every bad event is
+measurable, and the marginal equation compares the laws on every set of statement–outcome pairs.
+Zero knowledge takes the relation's witness type directly: the distinguisher chooses a pair in the
+relation, and no witness conversion is needed. The round-by-round notions and knowledge state
+functions keep their witness families `Win stmt` and `W stmt tr`; their callers pass
+`fun stmt wit => (stmt, wit) ∈ R`.
 
 A relation whose witness type depended on the statement takes the tagged witness type
 `(s : S) × W s` and requires the tag to equal the statement,

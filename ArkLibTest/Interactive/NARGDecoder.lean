@@ -56,8 +56,8 @@ example : ¬ NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True)
     output 0 decoder failExtract 0 := by
   intro h
   have bound := (h ⟨adversary true, isQueryBoundP_pure ..⟩).2.2
-  let _ : MeasurableSpace Bool := ⊤
-  let _ : MeasurableSpace (Outcome plainRoles protocol (fun _ => Unit) Unit) := ⊤
+  let _ : MeasurableSpace
+    (Bool × Outcome plainRoles protocol (fun _ => Unit) Unit × Option Unit) := ⊤
   let game := (world.prod (.fresh _)).experiment
     (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) failExtract (adversary true))
   change 𝒟[game] {z | (decoder z.1).judgement.valid output z.2.1 ∧
@@ -103,24 +103,20 @@ supplies no valid output witness on the false statement. -/
 example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True) input
     output budget decoder extract 0 := by
   rintro ⟨adv, _⟩
-  let _ : MeasurableSpace Bool := ⊤
-  let _ : MeasurableSpace RunOutcome := ⊤
-  let _ : DiscreteMeasurableSpace RunOutcome := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
-  let _ : Countable RunOutcome :=
-    inferInstanceAs (Countable ((_ : (_ : Unit) × Unit) × Unit × Option Unit))
+  let _ : MeasurableSpace (Bool × RunOutcome) := ⊤
+  let _ : MeasurableSpace (Bool × RunOutcome × Option Unit) := ⊤
   let oracle := world.prod (.fresh (challengeSpec plainRoles protocol))
   let program := verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).reader) extract adv
-  change (𝒟[oracle.experiment program]).map ExtractionInterface.observation =
+  change @MeasureTheory.Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
+        𝒟[oracle.experiment program] =
       𝒟[oracle.experiment (verifier.adaptiveRun adv)] ∧
     (0 : ENNReal) ≤ 0 ∧
     𝒟[oracle.experiment program] {z | (decoder z.1).judgement.valid output z.2.1 ∧
       ∀ wit ∈ z.2.2, (z.1, wit) ∉ input} ≤ 0
   refine ⟨?_, le_rfl, ?_⟩
-  · rw [← evalDist_map _ ExtractionInterface.measurable_observation,
+  · rw [← evalDist_map _ measurable_from_top,
       ← StatefulOracle.experiment_map, observation_adaptiveExtractionGame]
   · apply le_of_eq
-    rw [OracleComp.evalDist_apply_eq_top_apply_of_finite]
-    let _ : MeasurableSpace (Bool × RunOutcome × Option Unit) := ⊤
     refine evalDist.apply_eq_zero_of_disjoint_support (oracle.experiment program)
       MeasurableSpace.measurableSet_top ?_
     intro z hz

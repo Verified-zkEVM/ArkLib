@@ -77,9 +77,6 @@ a statement `stmt ∉ inputLanguage` and the verifier accepts it with an output 
 def soundness (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut) (queryBound : ℕ)
     (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : Transcript (Protocol.narg ProofType) → Type,
-    letI : MeasurableSpace StmtIn := ⊤
-    letI : MeasurableSpace (Outcome plainRoles (Protocol.narg ProofType) ProverOut
-      StmtOut) := ⊤
     AdversaryModel.soundness
       (V.adaptiveModelOn world (fun adv : BoundedProver ambient StmtIn ProofType
         ProverOut counts queryBound => adv.val))
@@ -97,10 +94,6 @@ def knowledgeSoundnessWith
       StmtOut DecodedWit)
     (E : Extractor.StraightLine ambient (Protocol.narg ProofType) StmtIn WitIn WitOut)
     (ε : ℝ≥0∞) : Prop :=
-  letI : MeasurableSpace StmtIn := ⊤
-  letI : MeasurableSpace (Outcome plainRoles (Protocol.narg ProofType) ProverOut
-    StmtOut) := ⊤
-  letI : MeasurableSpace WitIn := ⊤
   V.adaptiveKnowledgeSoundnessWith world
     (fun adv : BoundedProver ambient StmtIn ProofType ProverOut counts queryBound => adv.val)
     inputRelation outputRelation decoder E ε

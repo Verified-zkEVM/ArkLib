@@ -183,10 +183,8 @@ private theorem valid_eq (D : Decoder) (o : RunOutcome) :
 private theorem bad_mass (inputRelation : Set (StmtIn × WitIn)) (D : Decoder)
     (E : Extractor.StraightLine World compiled StmtIn WitIn WitOut)
     (adv : AdaptiveProver World StmtIn compiled ProverOut) :
-    letI : MeasurableSpace StmtIn := ⊤
-    letI : MeasurableSpace RunOutcome := ⊤
-    letI : MeasurableSpace NObs := ⊤
-    letI : MeasurableSpace WitIn := ⊤
+    letI : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
+    letI : MeasurableSpace (StmtIn × NObs × Option WitIn) := ⊤
     𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
       (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv)]
         {z | bad inputRelation (fun x => (D x).judgement.valid outputRelation) z} =
@@ -195,14 +193,8 @@ private theorem bad_mass (inputRelation : Set (StmtIn × WitIn)) (D : Decoder)
         {z | bad inputRelation (fun _ =>
           (SROutcome.outputJudgement (FiatShamir.srClaim D)
             (FiatShamir.srWitness D)).valid outputRelation) z} := by
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace RunOutcome := ⊤
-  let : MeasurableSpace NObs := ⊤
-  let : MeasurableSpace WitIn := ⊤
-  rw [OracleComp.evalDist_apply_eq_top_apply_of_finite (α := StmtIn × NObs × Option WitIn),
-    OracleComp.evalDist_apply_eq_top_apply_of_finite (α := StmtIn × RunOutcome × Option WitIn)]
-  let : MeasurableSpace (StmtIn × NObs × Option WitIn) := ⊤
   let : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
+  let : MeasurableSpace (StmtIn × NObs × Option WitIn) := ⊤
   rw [← prEvent_eq_evalDist_of_discrete (α := StmtIn × NObs × Option WitIn),
     ← prEvent_eq_evalDist_of_discrete (α := StmtIn × RunOutcome × Option WitIn),
     V.experiment_fiatShamir_extraction world D E adv, prEvent_map]
@@ -222,31 +214,27 @@ variable (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)
 private theorem marginal (D : Decoder)
     (E : Extractor.StraightLine World compiled StmtIn WitIn WitOut)
     (adv : NARG.BoundedProver World StmtIn (Path protocol) ProverOut counts Q) :
-    letI : MeasurableSpace StmtIn := ⊤
-    letI : MeasurableSpace NObs := ⊤
-    letI : MeasurableSpace WitIn := ⊤
-    𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
-      (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv.val)].map
-      ExtractionInterface.observation =
+    @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
+      (letI : MeasurableSpace (StmtIn × NObs × Option WitIn) := ⊤;
+        𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
+          (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv.val)]) =
+      letI : MeasurableSpace (StmtIn × NObs) := ⊤
       𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
         (V.fiatShamir.adaptiveRun adv.val)] := by
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace RunOutcome := ⊤
-  let : MeasurableSpace NObs := ⊤
-  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (StmtIn × NObs × Option WitIn) := ⊤
+  let : MeasurableSpace (StmtIn × NObs) := ⊤
+  let : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
+  let : MeasurableSpace (StmtIn × RunOutcome) := ⊤
   let a := adv.val.toSR
   have h := V.srExtractionInterface_marginal world counts Q (FiatShamir.srWitness D)
     (FiatShamir.srReadOut D) E.toSR ⟨a, (adv.val.isQueryBoundP_toSR_iff ..).mpr adv.property⟩
   dsimp only [Verifier.srExtractionInterface, Verifier.srModel] at h
-  rw [← evalDist_map _ ExtractionInterface.measurable_observation,
-    StatefulOracle.experiment_map] at h
+  rw [← evalDist_map _ measurable_from_top, StatefulOracle.experiment_map] at h
   let project (z : StmtIn × RunOutcome) := (z.1, z.2.nargOutcome)
-  have hp : Measurable project :=
-    measurable_fst.prodMk
-      ((Measurable.of_discrete (f := fun o : RunOutcome => o.nargOutcome)).comp measurable_snd)
+  have hp : Measurable project := measurable_from_top
   have hm := congrArg (fun m : Measure (StmtIn × RunOutcome) => m.map project) h
   rw [← evalDist_map _ hp, ← evalDist_map _ hp, Functor.map_map, Functor.map_map] at hm
-  rw [← evalDist_map _ ExtractionInterface.measurable_observation,
+  rw [← evalDist_map _ measurable_from_top,
     V.experiment_fiatShamir_extraction world D E adv.val, Functor.map_map,
     V.experiment_fiatShamir_outcome world adv.val]
   exact hm
@@ -261,10 +249,6 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : Set (Stmt
         counts inputRelation outputRelation Q D E ε ↔
       V.srKnowledgeSoundnessWith world counts inputRelation outputRelation (FiatShamir.srClaim D)
         (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E.toSR Q ε := by
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace RunOutcome := ⊤
-  let : MeasurableSpace NObs := ⊤
-  let : MeasurableSpace WitIn := ⊤
   constructor
   · intro h adv
     let n := adv.val.toNARG (ProverOut := ProverOut) (fun _ _ => id)

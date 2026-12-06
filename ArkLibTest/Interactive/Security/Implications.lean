@@ -127,9 +127,6 @@ example {ι : Type} {I : Type} {StmtIn : Type}
     (ε : ℝ≥0∞) :
     V.soundness oracle inputLanguage outputLanguage ε ↔
       ∀ ProverOut : OracleTranscript protocol → Type,
-        letI : MeasurableSpace (StmtIn × (∀ i, A i)) := ⊤
-        letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output
-          StmtOut outputOracles)) := ⊤
         (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
           (fun obs => obs.2.2) ε :=
   Iff.rfl
@@ -566,9 +563,6 @@ private theorem two_srSoundness (init : ProbComp Nat) :
 /-- When the prover queries the second challenge first, the probability of accepting a
 valid output for a false input is at most `3 / 4`. -/
 example (init : ProbComp Nat) :
-    letI : MeasurableSpace Bool := ⊤
-    letI : MeasurableSpace (SROutcome counter Bool twoChallenges (fun _ _ => Fin 4)
-      Nat) := ⊤
     (twoVerifier.srModel (StatefulOracle.mk _ init tick) twoCounts
         (Out := fun _ _ => Fin 4) 1).outcome
         ⟨querySecond, querySecond_budget⟩

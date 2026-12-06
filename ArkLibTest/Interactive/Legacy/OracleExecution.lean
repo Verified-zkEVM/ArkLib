@@ -213,9 +213,6 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (h : (sumVerifier.toVerifier.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
       world.init world.withImports.impl langIn langOut ε)
     (ProverOut : OracleTranscript (oracleProtocol twoWay) → Type) :
-    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) ProverOut
-      (Nat × ∀ i, OutSum i)) := ⊤
     ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
       (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
       langIn langOut
@@ -227,9 +224,6 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
     (h : sumVerifier.soundness world.init world.impl langIn langOut ε)
     (ProverOut : OracleTranscript (oracleProtocol twoWay) → Type) :
-    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) ProverOut
-      (Nat × ∀ i, OutSum i)) := ⊤
     ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
       (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
       langIn langOut

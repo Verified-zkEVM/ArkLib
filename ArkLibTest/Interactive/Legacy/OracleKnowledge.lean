@@ -94,10 +94,6 @@ def five : ∀ i, InStmt i := fun _ => (5 : Nat)
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
-    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay)
-      (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (Nat × (∀ i, OutCopy i))) := ⊤
-    letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
     (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundnessWith oracle relIn
@@ -112,10 +108,6 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
-    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay)
-      (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (Nat × (∀ i, OutCopy i))) := ⊤
-    letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
     (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundness oracle relIn

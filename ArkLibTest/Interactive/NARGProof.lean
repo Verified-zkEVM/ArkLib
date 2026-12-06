@@ -48,12 +48,12 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
   unfold NARG.Verifier.proofKnowledgeSoundnessWith NARG.Verifier.knowledgeSoundnessWith
     Interactive.Verifier.adaptiveKnowledgeSoundnessWith AdversaryModel.knowledgeSoundnessWith at h
   obtain ⟨hmarginal, -, hbad⟩ := h bounded
-  let _ : MeasurableSpace Unit := ⊤
-  let _ : MeasurableSpace RunOutcome := ⊤
+  let _ : MeasurableSpace (Unit × RunOutcome) := ⊤
+  let _ : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
   have hsingle : MeasurableSet ({accepted} : Set (Unit × RunOutcome)) :=
-    MeasurableSet.singleton _
+    MeasurableSpace.measurableSet_top
   have hm := congrArg (fun m : Measure (Unit × RunOutcome) => m {accepted}) hmarginal
-  rw [Measure.map_apply ExtractionInterface.measurable_observation hsingle] at hm
+  rw [Measure.map_apply measurable_from_top hsingle] at hm
   have hone : 𝒟[(world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary)]
       ({accepted} : Set (Unit × RunOutcome)) = 1 := by
     rw [adaptive_run, evalDist_pure, Measure.dirac_apply' _ hsingle]
@@ -145,15 +145,10 @@ private theorem readTwice_sound (Q : ℕ) :
     NARG.Verifier.soundness readTwice cachedWorld countAll input.language
       middle.language Q 0 := by
   intro ProverOut adv
-  let : MeasurableSpace Unit := ⊤
   let RunOutcome := Outcome plainRoles (Protocol.narg Unit) ProverOut Bool
-  let : MeasurableSpace RunOutcome := ⊤
+  let : MeasurableSpace (Unit × RunOutcome) := ⊤
   have hm : MeasurableSet {z : Unit × RunOutcome | z.1 ∉ input.language ∧
-      ∃ t, z.2.2.2 = some t ∧ t ∈ middle.language} :=
-    (measurable_fst (MeasurableSpace.measurableSet_top
-      (s := {stmt : Unit | stmt ∉ input.language}))).inter
-      (measurable_snd (MeasurableSpace.measurableSet_top
-        (s := {obs : RunOutcome | ∃ t, obs.2.2 = some t ∧ t ∈ middle.language})))
+      ∃ t, z.2.2.2 = some t ∧ t ∈ middle.language} := MeasurableSpace.measurableSet_top
   dsimp only [Interactive.Verifier.adaptiveModelOn]
   rw [← prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp hm), NARG.adaptiveRun_eq,
     Protocol.narg.experiment_prod cachedWorld (.fresh _) PUnit.unit rfl]

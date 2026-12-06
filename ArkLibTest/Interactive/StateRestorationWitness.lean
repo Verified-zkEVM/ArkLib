@@ -269,15 +269,8 @@ private theorem bad_probability (payload : Bool) :
 example (ε : ℝ≥0∞) :
     accept.srKnowledgeSoundnessWith world counts input output (SROutcome.verdict : Record → _)
       decode (fun _ _ _ _ => ()) failExtract 0 ε ↔ 1 / 2 ≤ ε := by
-  let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace Record := ⊤
-  have hbad : MeasurableSet {z : Result | bad z} := by
-    have hset : {z : Result | bad z} = (fun z => z.2.1) ⁻¹' {r | judgement.valid output r} := by
-      ext z
-      simp only [Set.mem_ofPred_eq, Set.mem_preimage, bad, input, Set.mem_empty_iff_false,
-        not_false_eq_true, implies_true, and_true]
-    rw [hset]
-    exact measurable_snd.fst MeasurableSpace.measurableSet_top
+  let : MeasurableSpace Result := ⊤
+  have hbad : MeasurableSet {z : Result | bad z} := MeasurableSpace.measurableSet_top
   have hmeasure (adv : SRProver emptySpec Unit protocol Payload) :
       𝒟[game adv] {z | bad z} = Pr{let z ← game adv}[bad z] :=
     (prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp hbad)).symm

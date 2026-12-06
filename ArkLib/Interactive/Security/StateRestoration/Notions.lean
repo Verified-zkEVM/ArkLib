@@ -96,13 +96,13 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 
 /-- The adaptive SR model bounds only queries in the prover's own program. The experiment
 initializes the keyed cache once for the whole game. -/
-noncomputable def Verifier.srModel [MeasurableSpace StmtIn] [MeasurableSpace RunOutcome]
-    (queryBound : ℕ) :
+noncomputable def Verifier.srModel (queryBound : ℕ) :
     AdversaryModel StmtIn RunOutcome where
   Adv := {adv : SRProver ambient StmtIn protocol Out // IsQueryBoundP adv counts queryBound}
-  outcome adv := 𝒟[(world.prod (.cached _)).experiment
-    ((fun obs => (obs.stmt, obs)) <$> srGame V adv.val)]
-  mass_le_one _ := evalDist_apply_univ_le_one _
+  outcome adv := letI : MeasurableSpace (StmtIn × RunOutcome) := ⊤
+    𝒟[(world.prod (.cached _)).experiment ((fun obs => (obs.stmt, obs)) <$> srGame V adv.val)]
+  mass_le_one _ := letI : MeasurableSpace (StmtIn × RunOutcome) := ⊤
+    evalDist_apply_univ_le_one _
 
 /-- For every prover output family and every state-restoration prover within `queryBound`, the
 probability that the prover chooses a statement `stmt ∉ inputLanguage` and the verifier accepts
@@ -112,8 +112,6 @@ def Verifier.srSoundness (inputLanguage : Set StmtIn)
     (outputLanguage : Set StmtOut)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   ∀ Out : StmtIn → Path protocol → Type,
-    letI : MeasurableSpace StmtIn := ⊤
-    letI : MeasurableSpace (SROutcome ambient StmtIn protocol Out StmtOut) := ⊤
     AdversaryModel.soundness (V.srModel world counts (Out := Out) queryBound) inputLanguage
       outputLanguage SROutcome.verdict ε
 
@@ -127,32 +125,31 @@ theorem Verifier.srSoundness_mono {inputLanguage : Set StmtIn}
 
 /-- The straight-line extraction interface shares the world's state and the keyed cache with the
 game. Its extractor makes zero reruns of the adversary. -/
-noncomputable def Verifier.srExtractionInterface [MeasurableSpace StmtIn] [MeasurableSpace
-    RunOutcome]
-    [MeasurableSpace WitIn] (queryBound : ℕ)
+noncomputable def Verifier.srExtractionInterface (queryBound : ℕ)
     (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
       Out stmt path → Option DecodedWit)
     (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path) :
     ExtractionInterface (V.srModel world counts (Out := Out) queryBound) WitIn where
   Ext := SRExtractor ambient StmtIn protocol WitIn WitOut
-  experiment E adv := 𝒟[(world.prod (.cached _)).experiment
-    (srExtractionGame V witness readWitness E adv.val)]
+  experiment E adv := letI : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
+    𝒟[(world.prod (.cached _)).experiment (srExtractionGame V witness readWitness E adv.val)]
   cost _ _ := 0
 
 /-- Discarding the extracted witness recovers the joint distribution of the input and the SR
 outcome. -/
-theorem Verifier.srExtractionInterface_marginal [MeasurableSpace StmtIn] [MeasurableSpace
-    RunOutcome]
-    [MeasurableSpace WitIn] (queryBound : ℕ)
+theorem Verifier.srExtractionInterface_marginal (queryBound : ℕ)
     (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
       Out stmt path → Option DecodedWit)
     (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (adv : (V.srModel world counts
       queryBound).Adv) :
-    ((V.srExtractionInterface world counts queryBound witness readWitness).experiment E adv).map
-      ExtractionInterface.observation = (V.srModel world counts queryBound).outcome adv := by
+    @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
+        ((V.srExtractionInterface world counts queryBound witness readWitness).experiment E adv) =
+      (V.srModel world counts queryBound).outcome adv := by
   unfold srExtractionInterface srModel
-  rw [← evalDist_map _ ExtractionInterface.measurable_observation]
+  let : MeasurableSpace (StmtIn × RunOutcome) := ⊤
+  let : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
+  rw [← evalDist_map _ measurable_from_top]
   dsimp only
   rw [StatefulOracle.experiment_map]
   exact (srExtractionGame_marginal V _ witness readWitness E adv.val Prod.mk).evalDist_eq
@@ -169,9 +166,6 @@ def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
     (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (queryBound : ℕ)
       (ε : ℝ≥0∞) : Prop :=
-  letI : MeasurableSpace StmtIn := ⊤
-  letI : MeasurableSpace RunOutcome := ⊤
-  letI : MeasurableSpace WitIn := ⊤
   AdversaryModel.knowledgeSoundnessWith (V.srModel world counts queryBound) inputRelation
     outputRelation
     (fun _ => SROutcome.outputJudgement statement witness)
@@ -189,9 +183,6 @@ def Verifier.srKnowledgeSoundness (inputRelation : Set (StmtIn × WitIn))
       Out stmt path → Option DecodedWit)
     (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
-  letI : MeasurableSpace StmtIn := ⊤
-  letI : MeasurableSpace RunOutcome := ⊤
-  letI : MeasurableSpace WitIn := ⊤
   AdversaryModel.knowledgeSoundness (V.srModel world counts queryBound) inputRelation outputRelation
     (fun _ => SROutcome.outputJudgement statement witness)
     (V.srExtractionInterface world counts queryBound witness readWitness) ε

@@ -110,8 +110,7 @@ theorem adaptiveExtractionGame_of_choose_eq_pure
 
 section Model
 
-variable [MeasurableSpace StmtIn] [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
-  [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
+variable [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
 
 /-- The adaptive model on an indexed class of provers. The chooser and the interaction share the
 world state. The challenge oracle samples each challenge independently. -/
@@ -122,8 +121,12 @@ noncomputable def adaptiveModelOn {Adv : Type w}
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     AdversaryModel StmtIn (Outcome plainRoles protocol ProverOut StmtOut) where
   Adv := Adv
-  outcome a := 𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun (prover a) embedding)]
-  mass_le_one _ := evalDist_apply_univ_le_one _
+  outcome a :=
+    letI : MeasurableSpace (StmtIn × Outcome plainRoles protocol ProverOut StmtOut) := ⊤
+    𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun (prover a) embedding)]
+  mass_le_one _ :=
+    letI : MeasurableSpace (StmtIn × Outcome plainRoles protocol ProverOut StmtOut) := ⊤
+    evalDist_apply_univ_le_one _
 
 /-- The model of all adaptive provers with fresh challenges. -/
 noncomputable def adaptiveModel (world : StatefulOracle unifSpec ambient)
@@ -136,12 +139,15 @@ private theorem adaptiveModelOn_ofProverStrategy_outcome (world : StatefulOracle
     (adv : Σ _ : StmtIn, ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient) :
     (V.adaptiveModelOn world AdaptiveProver.ofProverStrategy embedding).outcome adv =
-      (𝒟[(world.prod (.fresh _)).experiment
-        (V.runWithCoins adv.1 adv.2 embedding)]).map (Prod.mk adv.1) := by
+      @Measure.map _ _ ⊤ ⊤ (Prod.mk adv.1)
+        (letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤;
+          𝒟[(world.prod (.fresh _)).experiment (V.runWithCoins adv.1 adv.2 embedding)]) := by
+  let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
+  let : MeasurableSpace (StmtIn × Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   change 𝒟[(world.prod (.fresh _)).experiment
     (V.adaptiveRun (AdaptiveProver.ofProverStrategy adv) embedding)] = _
   rw [V.adaptiveRun_of_choose_eq_pure _ adv.1 () rfl embedding, StatefulOracle.experiment_map,
-    evalDist_map _ measurable_prodMk_left]
+    evalDist_map _ measurable_from_top]
   rfl
 
 /-- The adaptive model restricted to tagged provers that choose their input purely equals
@@ -161,8 +167,7 @@ theorem adaptiveModelOn_ofProverStrategy_eq_classicalModel (world : StatefulOrac
 
 /-- Soundness against tagged pure choosers is classical soundness at the given prover output
 type. -/
-theorem soundness_adaptiveModelOn_ofProverStrategy_iff [DiscreteMeasurableSpace StmtIn]
-    [DiscreteMeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
+theorem soundness_adaptiveModelOn_ofProverStrategy_iff
     (world : StatefulOracle unifSpec ambient)
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞)
@@ -180,8 +185,6 @@ theorem soundness_adaptiveModelOn_ofProverStrategy_iff [DiscreteMeasurableSpace 
           (fun obs => obs.2.2) ε := by
   rw [V.adaptiveModelOn_ofProverStrategy_eq_classicalModel world embedding lawful injective]
 
-variable [MeasurableSpace WitIn]
-
 /-- Straight-line extraction for the adaptive model on an indexed class of provers. The extractor
 uses the world state after the chooser, interaction and verification. -/
 noncomputable def adaptiveStraightLineOn {Adv : Type w}
@@ -193,8 +196,11 @@ noncomputable def adaptiveStraightLineOn {Adv : Type w}
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     ExtractionInterface (V.adaptiveModelOn world prover embedding) WitIn where
   Ext := ULift.{w} (Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
-  experiment E a := 𝒟[(world.prod (.fresh _)).experiment
-    (V.adaptiveExtractionGame (fun stmt => (D stmt).reader) E.down (prover a) embedding)]
+  experiment E a :=
+    letI : MeasurableSpace
+      (StmtIn × Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
+    𝒟[(world.prod (.fresh _)).experiment
+      (V.adaptiveExtractionGame (fun stmt => (D stmt).reader) E.down (prover a) embedding)]
   cost _ _ := 0
 
 /-- Straight-line extraction for all adaptive provers with fresh challenges. -/
@@ -216,25 +222,29 @@ theorem adaptiveStraightLineOn_ofProverStrategy_experiment (world : StatefulOrac
     (adv : Σ _ : StmtIn, ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    letI : MeasurableSpace
+      (StmtIn × Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
+    letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
     𝒟[(world.prod (.fresh _)).experiment
       (V.adaptiveExtractionGame readOut E (AdaptiveProver.ofProverStrategy adv) embedding)] =
       (𝒟[(world.prod (.fresh _)).experiment
         (extractionGame V (readOut adv.1) E adv.1 adv.2 embedding)]).map (Prod.mk adv.1) := by
+  let : MeasurableSpace
+    (StmtIn × Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
+  let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
   rw [V.adaptiveExtractionGame_of_choose_eq_pure _ _ _ adv.1 () rfl embedding,
     StatefulOracle.experiment_map,
-    evalDist_map _ measurable_prodMk_left]
+    evalDist_map _ measurable_from_top]
   rfl
 
 /-- A fixed straight-line extractor preserves the joint distribution of statement and outcome for
 the given class of adaptive provers. The probability of a valid decoded
 output witness and no valid extracted input witness is at most `ε`. Both the validity judgement and
 the extraction game select the decoder at the chosen statement. -/
-abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace StmtIn]
-    [DiscreteMeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
+abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w}
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
-    [DiscreteMeasurableSpace WitIn]
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
     (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut) (ε : ℝ≥0∞)
@@ -248,12 +258,10 @@ abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace St
 /-- One straight-line extractor achieves error at most `ε` for every prover in the given adaptive
 class, preserving the joint distribution of statement and outcome. Both the validity judgement and
 the extraction game select the decoder at the chosen statement. -/
-abbrev adaptiveKnowledgeSoundness {Adv : Type w} [DiscreteMeasurableSpace StmtIn]
-    [DiscreteMeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
+abbrev adaptiveKnowledgeSoundness {Adv : Type w}
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
     (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
-    [DiscreteMeasurableSpace WitIn]
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) StmtOut DecodedWit)
     (ε : ℝ≥0∞)
@@ -266,10 +274,7 @@ abbrev adaptiveKnowledgeSoundness {Adv : Type w} [DiscreteMeasurableSpace StmtIn
 /-- Knowledge soundness against tagged pure choosers is classical straight-line knowledge
 soundness at the given prover output type. Both notions choose an extractor before the prover. -/
 theorem knowledgeSoundness_adaptiveStraightLineOn_ofProverStrategy_iff
-    [DiscreteMeasurableSpace StmtIn]
-    [DiscreteMeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
     (world : StatefulOracle unifSpec ambient) (inputRelation : Set (StmtIn × WitIn))
-    [DiscreteMeasurableSpace WitIn]
     (outputRelation : Set (StmtOut × DecodedWit))
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)

@@ -45,10 +45,6 @@ outside the round-`0` language is accepted into the final language with probabil
 `deg / |R|` per challenge, for every prover. -/
 theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
     ∀ Out : OracleTranscript (protocol R deg n) → Type,
-      letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n) Out
-        (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
-          ⊤
-      letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out)
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (Spec.relationRound R n deg D 0).language
@@ -56,11 +52,10 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
         (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
-  let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
   rw [challengeQueryImpl_eq_legacy]
   intro Out
-  refine ((verifier_agrees R deg n D ambient).soundness_iff (mObs := ⊤) _ _ _ _ _).mpr ?_
+  refine ((verifier_agrees R deg n D ambient).soundness_iff _ _ _ _ _).mpr ?_
   revert Out
   have hs := oracleSoundness_of_legacy world (Spec.oracleVerifier R deg D n ambient)
     (_root_.OracleVerifier.soundness_of_rbrSoundness_of_guarded
@@ -121,10 +116,6 @@ theorem card_challengeIdx : Fintype.card (Spec.pSpec R deg n).ChallengeIdx = n :
 `n * (deg / |R|)`. -/
 theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
     ∀ Out : OracleTranscript (protocol R deg n) → Type,
-      letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n) Out
-        (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
-          ⊤
-      letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out)
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (Spec.relationRound R n deg D 0).language

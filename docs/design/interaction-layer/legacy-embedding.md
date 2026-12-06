@@ -99,12 +99,13 @@ verifier `V` and a legacy straight-line extractor `E`, the following are equival
 - Legacy knowledge soundness for the lifted verifier and `combinedExtractor E`, with
   `world.init`, `world.withImports.impl`, the original relations and error `ε`.
 
-The statement, outcome and input witness types carry the measurable structure `⊤`. The
-prover's output family is `fun _ => StmtOut × WitOut`. The judgement from
-`knowledgeOutputDecoder` checks the verifier's statement with the prover's output witness, as the
-legacy bad event does, and the extractor reads that witness. `liftExtractor E` runs `E` on the
-decoded transcript, at the constant output witness family `fun _ => WitOut`, and
-`lowerExtractor` is its inverse, so the existential notions are also equivalent.
+The classical definitions put the measurable structure `⊤` on the whole extraction product
+`StmtIn × Outcome × Option WitIn`. The prover's output family is `fun _ => StmtOut × WitOut`.
+The judgement from `knowledgeOutputDecoder` checks the verifier's statement with the prover's
+output witness, as the legacy bad event does, and the extractor reads that witness.
+`liftExtractor E` runs `E` on the decoded transcript, at the constant output witness family
+`fun _ => WitOut`, and `lowerExtractor` is its inverse, so the existential notions are also
+equivalent.
 
 Both layers' games end with the same phase, `knowledgeTail`: the logged verifier run, then the
 extractor after acceptance. `legacy_exec_run` and `extractionGame_embed` are the program
@@ -333,9 +334,10 @@ unlogged correspondence applies unchanged (`runEq_ambientLogged_prover`).
 hypotheses only. They fix an instantiation of the core notion: the prover's output family is
 `fun _ => StmtOut × WitOut`, the judgement is `(knowledgeOutputDecoder).judgement` (the verifier's
 statement with the prover's output witness), the extractor reads that witness, and the
-statement, outcome and input witness types carry the measurable structure `⊤`. The access budget
-is `0`, which the classical straight-line interface meets. The qualification of entry 6 does not
-arise, because `classicalStraightLine_marginal` gives marginal preservation for every extractor.
+classical definitions put the measurable structure `⊤` on the whole extraction product. The
+access budget is `0`, which the classical straight-line interface meets. The qualification of
+entry 6 does not arise, because `classicalStraightLine_marginal` gives marginal preservation for
+every extractor.
 
 ### 15. Round-by-round transfers into the interaction layer assume all-state terminal certificates
 
