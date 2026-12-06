@@ -150,6 +150,15 @@ Authors remain responsible for content produced with an AI agent or another tool
   PR description.
 - Coordinate concurrent tool runs so they do not open competing PRs for the same target.
 
+Credit AI tools without listing them as authors:
+
+- The `Authors:` line names the people who directed and checked the work. A tool is not an author,
+  and a file whose content came mostly from a tool still names the people responsible for it.
+- If a tool produced a substantial part of a file, say so in one sentence at the end of the
+  module docstring, for example "Parts of this file were produced with Aristotle (Harmonic)."
+- Name the tools you used in the PR description. A `Co-authored-by:` trailer for a tool is
+  acceptable in commit messages; it does not make the tool an author.
+
 A prose task does not itself authorize a comment, PR, or merge.
 Agents must keep the user's task scope and publication instructions.
 
@@ -379,8 +388,9 @@ the argument order makes them necessary.
   modules.
 * **Indentation**: Use 2 spaces for indentation.
 * **Headers**: Start every file with the copyright block, crediting ArkLib Contributors (see
-  [Copyright notices](#copyright-notices)) and naming the authors. Do not add a separate
-  AI-attribution line. List only the credited authors on the `Authors:` line. A file under `ArkLib/` then follows the module-system shape:
+  [Copyright notices](#copyright-notices)) and naming the authors. The `Authors:` line names
+  people only, never an AI tool (see [Tool-Assisted Contributions](#tool-assisted-contributions)).
+  A file under `ArkLib/` then follows the module-system shape:
   ```lean
   /-
   Copyright (c) 2026 ArkLib Contributors. All rights reserved.
