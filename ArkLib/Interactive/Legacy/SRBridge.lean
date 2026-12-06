@@ -127,7 +127,7 @@ theorem srSoundnessFailure_eq_legacy
           (obs.stmt, obs.verdict)] =
       _root_.Verifier.StateRestoration.soundnessFailureProb
         init IP.emptyImpl langIn langOut V (lowerSRProver adv) := by
-  let project (obs : SROutcome []ₒ StmtIn (saltedProtocol Salt pSpec) Out (fun _ => T)) :=
+  let project (obs : SROutcome []ₒ StmtIn (saltedProtocol Salt pSpec) Out T) :=
     (obs.stmt, obs.verdict)
   let event := _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
   rw [← prEvent_map _ project event, ← StatefulOracle.experiment_map,
@@ -153,7 +153,7 @@ theorem srKnowledgeFailure_eq_legacy
     (relation : Set (StmtIn × W)) (E : IP.SRExtractor StmtIn W pSpec (Salt := Salt)) :
     Pr{let z ← ((srEmptyWorld.prod (.cached K)).experiment
       (srExtractionGame (embedSaltedVerifier Salt V)
-        (outputRelation := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ _ => some ())
+        (outputRelation := (legacyRel IP.acceptRelation)) (fun _ _ _ _ _ => some ())
         (fun _ _ _ => id) (embedSRExtractor E) adv))}[
           relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())] =
       IP.srKnowledgeSoundnessFailureProb init relation V E (lowerSRProver adv) := by

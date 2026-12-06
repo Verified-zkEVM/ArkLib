@@ -39,10 +39,10 @@ interaction-layer Sumcheck verifier, with uniformly sampled challenges. -/
 theorem legacyProver_perfectCompleteness :
     letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
-        Unit) (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
+        Unit) (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
           i))) := ⊤
     Interactive.completeness (legacyRel (Spec.relationRound R n deg D 0))
-      ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
+      (legacyRel (Spec.relationRound R n deg D (Fin.last n)))
       (knowledgeOutputDecoderOn (protocol R deg n)
         (Spec.relationRound R n deg D (Fin.last n))).judgement
       (fun x w => 𝒟[

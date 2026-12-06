@@ -126,8 +126,8 @@ output by `g`, and the oracle part of the verdict by `dmap`. -/
 def mapOutcome (f : M → M') (k : ℕ) {Out : OracleTranscript (protocolOn R M eval k) → Type}
     {Out' : OracleTranscript (protocolOn R M' eval' k) → Type}
     (g : ∀ tr, Out tr → Out' (Interpreted.mapTranscript f k tr)) {T B B' : Type} (dmap : B → B')
-    (obs : Outcome oracleRoles (protocolOn R M eval k) Out (fun _ => T × B)) :
-    Outcome oracleRoles (protocolOn R M' eval' k) Out' (fun _ => T × B') :=
+    (obs : Outcome oracleRoles (protocolOn R M eval k) Out (T × B)) :
+    Outcome oracleRoles (protocolOn R M' eval' k) Out' (T × B') :=
   ⟨Interpreted.mapTranscript f k obs.1, g obs.1 obs.2.1, obs.2.2.map fun v => (v.1, dmap v.2)⟩
 
 /-- An experiment on a renamed program is the experiment on the original program with the
@@ -215,7 +215,7 @@ theorem run_verifierOn (stmt : Spec.StatementRound R n 0) (data : inputs.Data)
       (fun x => (⟨x.1, x.2.1, (legacyVerdict R deg n D ambient stmt
           (decodeTranscript n (polyTranscript f n x.1))).map fun t => (t, data)⟩ :
           Outcome oracleRoles (protocolOn R M eval n) Out
-            (fun _ => Spec.StatementRound R n (Fin.last n) × inputs.Data))) <$>
+            (Spec.StatementRound R n (Fin.last n) × inputs.Data))) <$>
         Interaction.TwoParty.Lens.run (protocolOn R M eval n)
           (P.simulate ⟨fun q => liftM
             ((ambient + challengeSpec oracleRoles (protocolOn R M eval n)).query (.inl q))⟩)
@@ -305,7 +305,7 @@ theorem run_interpreted (k : ℕ) (st : State k) (data : inputs.Data)
     (Interpreted.verifier ambient inputs checks finish k).run st data P =
       (fun x => (⟨x.1, x.2.1,
         (Interpreted.verdict eval checks finish k st x.1).map (fun t => (t, data))⟩ :
-        Outcome oracleRoles _ Out (fun _ => T × inputs.Data))) <$>
+        Outcome oracleRoles _ Out (T × inputs.Data))) <$>
         Interaction.TwoParty.Lens.run (protocolOn R M eval k)
           (P.simulate ⟨fun q => liftM
             ((ambient + challengeSpec oracleRoles (protocolOn R M eval k)).query (.inl q))⟩)
@@ -405,8 +405,8 @@ variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n :
 computable input family. It runs the legacy decision fold with Horner-evaluated message queries,
 and its output oracle is the input polynomial. -/
 def verifier : OracleVerifier ambient (protocol R deg n) (Spec.StatementRound R n 0)
-    (fun _ => Spec.StatementRound R n (Fin.last n)) (inputFamily R deg n)
-    (fun _ => inputFamily R deg n) :=
+    (Spec.StatementRound R n (Fin.last n)) (inputFamily R deg n)
+    (inputFamily R deg n) :=
   verifierOn R deg n D ambient _ _ (inputFamily R deg n)
 
 end Verifier
@@ -418,7 +418,7 @@ variable (R : Type) [CommSemiring R] (deg n : ℕ)
 /-- The outcome of a computable Sumcheck run with prover output `Out`. -/
 abbrev RunOutcome (Out : OracleTranscript (protocol R deg n) → Type) :=
   Outcome oracleRoles (protocol R deg n) Out
-    (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ _ : Unit, Input R deg n)
+    (Spec.StatementRound R n (Fin.last n) × ∀ _ : Unit, Input R deg n)
 
 variable {R deg n} in
 /-- Read a run's verdict: the accepted statement, and the output oracle evaluated at the accepted
@@ -573,9 +573,8 @@ abbrev HonestOutcome := RunOutcome R deg n (fun _ => HonestOutput R deg n)
 output. -/
 def judgement :
     OutputJudgement (HonestOutcome R deg n)
-      ((roundRelation R deg n D (Fin.last n)).const (Path (protocol R deg n))) :=
-  { context := fun obs => Generic.Transcript.path obs.1
-    verdict := fun obs => obs.2.2
+      (roundRelation R deg n D (Fin.last n)) :=
+  { verdict := fun obs => obs.2.2
     proverStatement := fun obs => some obs.2.1.1
     witness := fun obs _ _ => some obs.2.1.2 }
 
@@ -637,7 +636,7 @@ theorem perfectCompleteness
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     Interactive.completeness (roundRelation R deg n D 0)
-      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
+      (roundRelation R deg n D (Fin.last n)) (judgement R deg n D)
       (fun x _ => 𝒟[oracle.experiment
         ((verifier R deg n D ambient).runWithCoins x.1 x.2
           (Generic.ProverStrategy.withCoins (ambient := ambient)
@@ -668,8 +667,8 @@ computational polynomial as the output oracle. -/
 @[macro_inline]
 def intervalVerifier (start count : ℕ) (bound : start + count ≤ n) :
     OracleVerifier ambient (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
-      (fun _ => RoundStatement R n ⟨count + start, by omega⟩) (inputFamily R deg n)
-      (fun _ => inputFamily R deg n) where
+      (RoundStatement R n ⟨count + start, by omega⟩) (inputFamily R deg n)
+      (inputFamily R deg n) where
   decide stmt := (Interpreted.verifier ambient (inputFamily R deg n) (intervalCheck D)
     IntervalClaim.finish count).decide (intervalInitial start count bound stmt)
   outputMap _ _ _ := OracleMap.fst _ _
@@ -734,7 +733,7 @@ theorem interval_support_completeness (start count : ℕ) (bound : start + count
   obtain ⟨chals, -, heq⟩ := hm
   have hv := congrArg (fun (x : Outcome oracleRoles (Sumcheck.protocol R deg count)
       (fun _ => RoundStatement R n ⟨count + start, by omega⟩)
-      (fun _ => RoundStatement R n ⟨count + start, by omega⟩ ×
+      (RoundStatement R n ⟨count + start, by omega⟩ ×
         (∀ j, PolynomialData R n deg j))) => x.2.2) heq.symm
   obtain ⟨v, hv, he⟩ := Option.map_eq_some_iff.mp hv
   have hdata : v.2 = data := interpretInput_injective R deg n ((congrArg Prod.snd he).trans hd.symm)
@@ -992,8 +991,8 @@ theorem soundness [Fintype R] [IsDomain R] :
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out) (world.prod
         (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (language R deg n D 0)
-        (fun _ => language R deg n D (Fin.last n))
-        (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2)
+        (language R deg n D (Fin.last n))
+        (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
   intro Out

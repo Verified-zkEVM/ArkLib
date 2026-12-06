@@ -56,9 +56,9 @@ instance : DecidableEq (Key Stmt Unit rounds) :=
 
 /-- On challenge `true` read the oracle message and return it, on `false` reject. The output
 oracle is the sent message. -/
-def verifier : OracleVerifier []ₒ (protocol rounds) Nat (fun _ => Fin 8)
+def verifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8)
     emptyFamily
-    (fun _ => outputFamily) where
+    outputFamily where
   decide _ path v := by
     rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact if (show Bool from v.1.2.1) then
@@ -178,7 +178,7 @@ theorem constantOracleReplayResult_eq (c : Bool) :
 /-- The plain verifier always reads and returns the sent oracle message, on either challenge. -/
 def constantPlainVerifier : OracleVerifier []ₒ (protocol rounds) Nat (fun
     _ => Fin 8) emptyFamily
-    (fun _ => outputFamily) where
+    outputFamily where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact liftM (pathLift []ₒ emptyFamily (protocol := protocol rounds)
@@ -713,13 +713,13 @@ def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
 
 /-- The suffix of the plain verifier at a fixed authored selector. -/
 def plainSuffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
-    (fun _ => SelectedValue b) emptyFamily (fun _ => selectedFamily b) where
+    (SelectedValue b) emptyFamily (selectedFamily b) where
   decide _ path _ := readSelected b path
   outputMap _ path _ := selectedMap b path
 
 /-- The suffix of the rejecting verifier at a fixed authored selector. -/
 def oracleSuffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
-    (fun _ => SelectedValue b) emptyFamily (fun _ => selectedFamily b) where
+    (SelectedValue b) emptyFamily (selectedFamily b) where
   decide _ path v := if (show Bool from v.1.2.1) then readSelected b path else failure
   outputMap _ path _ := selectedMap b path
 

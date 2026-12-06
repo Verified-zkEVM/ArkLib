@@ -53,7 +53,7 @@ noncomputable section
 /-- A final claim: the claimed bit and the output data. -/
 abbrev Claim := Bool × (∀ _ : Unit, Bool)
 /-- The observation of a run of the composed hidden-bit verifier. -/
-abbrev RunOutcome := Outcome oracleRoles bitCombined (fun _ => Nat) (fun _ => Claim)
+abbrev RunOutcome := Outcome oracleRoles bitCombined (fun _ => Nat) Claim
 
 /-- A final claim is true when its output oracle answers its statement. -/
 def TruthFinal (claim : Claim) : Prop := claim.2 () = claim.1

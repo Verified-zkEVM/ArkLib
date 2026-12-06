@@ -195,7 +195,7 @@ theorem _root_.OracleComp.fst_map_withWorldQueryLog {ι κ α : Type}
 /-- Run a prover with private coins, recording the prover's and verifier's world queries
 in separate logs. -/
 def Verifier.runWithLog {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : ProverStrategy
       (unifSpec + ambient) protocol ProverOut) :
@@ -214,7 +214,7 @@ def Verifier.runWithLog {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {p
 the world queries made by its decision. -/
 theorem Verifier.runWithLog_eq {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol :
     Protocol}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
+    {StmtOut : Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : ProverStrategy
       (unifSpec + ambient) protocol ProverOut) :
     V.runWithLog stmt prover = (do
@@ -236,7 +236,7 @@ private theorem bind_logged {ι α β : Type} {spec : OracleSpec ι}
 /-- Dropping the logs from `runWithLog` gives `Verifier.runWithCoins`. -/
 theorem Verifier.runWithLog_fst {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol :
     Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : ProverStrategy
       (unifSpec + ambient) protocol ProverOut) :
@@ -285,13 +285,13 @@ end Extractor
 It returns an optional witness in the extractor's input type at the outcome's transcript. -/
 abbrev Extractor.OutputReader {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
     {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
-    {StmtOut : Path protocol → Type} :=
+    {StmtOut : Type} :=
   ∀ (obs : Outcome roles protocol ProverOut StmtOut) t, obs.2.2 = some t → Option (WitOut obs.1)
 
 /-- Read the witness in the second component of the prover's output. -/
 def Extractor.OutputReader.ofPair {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
     {protocol : FreeM P PUnit} {Claim WitOut : Generic.Transcript roles protocol → Type}
-    {StmtOut : Path protocol → Type} :
+    {StmtOut : Type} :
     OutputReader (ProverOut := fun tr => Claim tr × WitOut tr) (WitOut := WitOut)
       (StmtOut := StmtOut) :=
   fun obs _ _ => some obs.2.1.2
@@ -300,23 +300,23 @@ def Extractor.OutputReader.ofPair {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens 
 the verifier accepts. It converts a decoded witness to the extractor's input type. -/
 structure Extractor.OutputDecoder {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
     {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
-    {StmtOut : Path protocol → Type}
-    (outputRelation : Relation.Family (Path protocol) StmtOut) where
+    {StmtOut : Type}
+    (outputRelation : Relation StmtOut) where
   /-- Read the prover's claimed output statement, if present. -/
-  claim : ∀ tr, ProverOut tr → Option (StmtOut tr.path)
+  claim : ∀ tr, ProverOut tr → Option StmtOut
   /-- Decode the prover's witness for the statement accepted by the verifier. -/
   witness : ∀ (obs : Outcome roles protocol ProverOut StmtOut) t, obs.2.2 = some t →
-    Option ((outputRelation obs.1.path).Witness t)
+    Option (outputRelation.Witness t)
   /-- Convert a decoded witness to the extractor's input type at the transcript. -/
   convert : ∀ (tr : Generic.Transcript roles protocol) t,
-    (outputRelation tr.path).Witness t → WitOut tr
+    outputRelation.Witness t → WitOut tr
 
 /-- Build an outcome judgement from the verifier verdict and the decoder's claim and relation
 witness readers. -/
 def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
     {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
-    {StmtOut : Path protocol → Type}
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {StmtOut : Type}
+    {outputRelation : Relation StmtOut}
     (D : OutputDecoder (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation) :
     OutputJudgement (Outcome roles protocol ProverOut StmtOut) outputRelation :=
@@ -326,8 +326,8 @@ def Extractor.OutputDecoder.judgement {P : PFunctor.{uA, 0}} {roles : PFunctor.L
 input type if decoding succeeds. -/
 def Extractor.OutputDecoder.reader {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
     {protocol : FreeM P PUnit} {ProverOut WitOut : Generic.Transcript roles protocol → Type}
-    {StmtOut : Path protocol → Type}
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {StmtOut : Type}
+    {outputRelation : Relation StmtOut}
     (D : OutputDecoder (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation) :
     OutputReader (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
@@ -339,7 +339,7 @@ and successful decoding, give `E` the transcript, decoded output witness and bot
 The input witness is `none` if the verifier rejects, decoding fails or extraction fails. -/
 def extractionGame {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     {ProverOut WitOut : Transcript protocol → Type} {WitIn : StmtIn → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (readOut : Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
@@ -362,7 +362,7 @@ or failed decoding, extraction gives no witness. After acceptance and successful
 extraction result comes from `E` on the decoded witness and some logs. -/
 theorem mem_support_extractionGame {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     {ProverOut WitOut : Transcript protocol → Type} {WitIn : StmtIn → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (readOut : Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
@@ -421,14 +421,14 @@ The extractor resumes from the joint oracle state, including updates from challe
 It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def classicalStraightLine {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut : Transcript
+    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : StmtIn → Type)
     [MeasurableSpace StmtIn] [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -446,14 +446,14 @@ noncomputable def classicalStraightLine {ι κ : Type} {StmtIn : Type} {ambient 
 /-- The tagged classical interface for straight-line extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut : Transcript
+    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : StmtIn → Type)
     [MeasurableSpace StmtIn] [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -485,7 +485,7 @@ theorem run'_bind_map_const {ι σ α γ : Type} {β : α → Type} {spec : Orac
 its outcome marginal. The extractor queries the ambient oracle only after the outcome is fixed. -/
 theorem classicalStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut : Transcript
+    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : StmtIn → Type)
     [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)] [∀ stmt, MeasurableSpace
@@ -512,9 +512,6 @@ theorem classicalStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient :
               OracleComp.liftComp (E stmt y.1.1 out y.2.1 y.2.2).run
                 (unifSpec + (ambient + challengeSpec plainRoles protocol))) := by
     simp only [extractionGame, _root_.map_bind, Functor.map_map]
-    refine bind_congr fun y => ?_
-    rcases y with ⟨⟨tr, out, verdict⟩, proveLog, verifyLog⟩
-    cases verdict <;> rfl
   have hmap : ∀ H : QueryImpl (unifSpec + (ambient + challengeSpec plainRoles protocol))
       (StateT oracle.State ProbComp),
       Prod.fst <$> (simulateQ H (extractionGame V readOut E stmt adv embedding)).run' st =
@@ -531,7 +528,7 @@ theorem classicalStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient :
 as its outcome marginal. -/
 theorem classicalTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut : Transcript
+    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : StmtIn → Type)
     [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)] [∀ stmt, MeasurableSpace
@@ -553,14 +550,14 @@ theorem classicalTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient
 distribution of the statement and outcome. -/
 theorem classicalStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut : Transcript
+    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : StmtIn → Type) [MeasurableSpace StmtIn] [MeasurableSingletonClass StmtIn]
     [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)] [∀ stmt, MeasurableSpace
       (WitIn stmt)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (E : Extractor.StraightLine ambient protocol WitIn WitOut)
@@ -585,14 +582,14 @@ distribution of the statement and outcome. -/
 theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec
     ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut : Transcript
+    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : StmtIn → Type) [MeasurableSpace StmtIn] [MeasurableSingletonClass StmtIn]
     [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)] [∀ stmt, MeasurableSpace
       (WitIn stmt)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (E : Extractor.TranscriptOnly ambient protocol WitIn WitOut)
@@ -657,8 +654,8 @@ namespace OracleVerifier
 
 section Logged
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle} {ProverOut : OracleTranscript protocol →
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle} {ProverOut : OracleTranscript protocol →
     Type}
 
 local notation "Full" => unifSpec + (ambient + challengeSpec oracleRoles protocol)
@@ -775,7 +772,7 @@ theorem map_fst_runWithLog (V : OracleVerifier ambient protocol StmtIn StmtOut i
   conv_lhs =>
     arg 2
     intro a
-    rw [bind_logged _ _ (fun (verdict : Option (StmtOut (Generic.Transcript.path a.1.1))) =>
+    rw [bind_logged _ _ (fun (verdict : Option StmtOut) =>
       pure (⟨a.1.1, a.1.2.1, verdict.map fun t =>
         (t, (V.outputMap stmt (Generic.Transcript.path a.1.1) (toView protocol a.1.1)).f
           ((data, oracleMessages protocol a.1.1) : (pathBundle inputOracles protocol _).Data))⟩ :
@@ -911,8 +908,8 @@ end Extractor
 namespace OracleVerifier
 variable {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
   {verifierSpec : OracleSpec κ} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
   {ProverOut WitOut : OracleTranscript protocol → Type}
 
 /-- `extractionGame` for an oracle verifier. The run is `runWithAmbientLog` on the input
@@ -951,7 +948,7 @@ noncomputable def classicalStraightLine (WitIn : (StmtIn × inputOracles.Data) �
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles)}
+    {outputRelation : Relation (Output StmtOut outputOracles)}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -974,7 +971,7 @@ noncomputable def classicalTranscriptOnly (WitIn : (StmtIn × inputOracles.Data)
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles)}
+    {outputRelation : Relation (Output StmtOut outputOracles)}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -1019,9 +1016,6 @@ theorem classicalStraightLine_marginal (WitIn : (StmtIn × inputOracles.Data) �
               OracleComp.liftComp (E stmt y.1.1 out y.2.1 y.2.2).run
                 (unifSpec + (ambient + challengeSpec oracleRoles protocol))) := by
     simp only [extractionGame, _root_.map_bind, Functor.map_map]
-    refine bind_congr fun y => ?_
-    rcases y with ⟨⟨tr, out, verdict⟩, proveLog, verifyLog⟩
-    cases verdict <;> rfl
   have hmap : ∀ H : QueryImpl (unifSpec + (ambient + challengeSpec oracleRoles protocol))
       (StateT oracle.State ProbComp),
       Prod.fst <$> (simulateQ H (V.extractionGame readOut E stmt adv embedding)).run' st =
@@ -1065,7 +1059,7 @@ theorem classicalStraightLine_marginal_tagged (WitIn : (StmtIn × inputOracles.D
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles)}
+    {outputRelation : Relation (Output StmtOut outputOracles)}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (E : Extractor.OracleStraightLine ambient protocol WitIn WitOut)
@@ -1095,7 +1089,7 @@ theorem classicalTranscriptOnly_marginal_tagged (WitIn : (StmtIn × inputOracles
     [∀ stmt, MeasurableSpace (WitIn stmt)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles)}
+    {outputRelation : Relation (Output StmtOut outputOracles)}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (E : Extractor.OracleTranscriptOnly ambient protocol WitIn WitOut)

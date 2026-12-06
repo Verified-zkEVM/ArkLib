@@ -33,7 +33,7 @@ def prover : ProverStrategy (unifSpec + world) tree (fun _ => Unit) := do
   pure ⟨b, pure ()⟩
 
 /-- The verifier accepts when the service is enabled and the prover sends true. -/
-def verifier : Verifier service tree Unit (fun _ => Unit) where
+def verifier : Verifier service tree Unit Unit where
   decide _ path _ := do
     let enabled ← liftM (service.query ())
     guard (enabled && path.1)
@@ -65,7 +65,7 @@ private theorem accept_half : Pr{let obs ← oracle.experiment (verifier.runWith
 
 section
 
-local instance : MeasurableSpace (Outcome plainRoles tree (fun _ => Unit) (fun _ => Unit)) := ⊤
+local instance : MeasurableSpace (Outcome plainRoles tree (fun _ => Unit) Unit) := ⊤
 
 /-- The tagged outcome distribution gives acceptance probability one half when the verifier uses
 the left inclusion of the Boolean service into the world. -/
@@ -73,7 +73,7 @@ example : (verifier.classicalModel oracle (inferInstance : service ⊂ₒ world)
     {z | z.2.2.2.isSome} = 1 / 2 := by
   simp only [Verifier.classicalModel, AdversaryModel.ofFamily]
   refine (Measure.map_apply measurable_prodMk_left ?_).trans ?_
-  · exact measurable_snd (t := {obs : Outcome plainRoles tree (fun _ => Unit) (fun _ => Unit) |
+  · exact measurable_snd (t := {obs : Outcome plainRoles tree (fun _ => Unit) Unit |
       obs.2.2.isSome}) MeasurableSpace.measurableSet_top
   · exact (prEvent_eq_evalDist _ _ measurable_from_top).symm.trans accept_half
 

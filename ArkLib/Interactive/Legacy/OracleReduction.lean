@@ -390,8 +390,8 @@ def legacyOutputMap [∀ t, Inhabited (oSpec.Range t)]
 view, and outputs the legacy output oracles. -/
 def embedOracleVerifier [∀ t, Inhabited (oSpec.Range t)]
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) :
-    Interactive.OracleVerifier oSpec (oracleProtocol pSpec) StmtIn (fun _ => StmtOut)
-      (family OStmtIn) (fun _ => family OStmtOut) where
+    Interactive.OracleVerifier oSpec (oracleProtocol pSpec) StmtIn StmtOut
+      (family OStmtIn) (family OStmtOut) where
   decide stmt path view :=
     OptionT.mk (simulateQ (decisionImpl path) (V.verify stmt (viewChallenges view.val)).run)
   outputMap _ path view := legacyOutputMap V (viewChallenges view.val) path

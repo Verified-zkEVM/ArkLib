@@ -120,25 +120,24 @@ def rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
 the input language `inputLanguage`.
 
 The leaf event is `V.validAcceptance`: from some ambient state, the verifier accepts the
-completed transcript with an output in `outputLanguage` at its shape path. `draw` draws the
+completed transcript with an output in `outputLanguage`. `draw` draws the
 challenges and `impl` answers the verifier's ambient queries. The state type `σ` is nonempty:
 with no state the verifier could never accept, and every verifier would be round-by-round sound
 with error `0`. -/
 abbrev Verifier.rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : Protocol}
-    {StmtOut : Path protocol → Type} (V : Verifier ambient protocol StmtIn StmtOut)
+    {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
   Interactive.rbrSoundness plainRoles protocol inputLanguage
-    (fun stmt transcript => V.validAcceptance impl stmt transcript
-      (outputLanguage transcript.path)) draw ε
+    (fun stmt transcript => V.validAcceptance impl stmt transcript outputLanguage) draw ε
 
 namespace OracleVerifier
 variable {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- Round-by-round soundness of an oracle verifier. The input is a pair `(x, d)` with the input
 oracle data, and the leaf event is `OracleVerifier.validAcceptance`. As for
@@ -147,13 +146,11 @@ abbrev rbrSoundness [Nonempty σ]
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : (path : Path protocol) → Set (OracleVerifier.Output StmtOut outputOracles
-      path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
   Interactive.rbrSoundness oracleRoles protocol inputLanguage
-    (fun stmt transcript => V.validAcceptance impl stmt transcript
-      (outputLanguage transcript.path)) draw ε
+    (fun stmt transcript => V.validAcceptance impl stmt transcript outputLanguage) draw ε
 
 end OracleVerifier
 

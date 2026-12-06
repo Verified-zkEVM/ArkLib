@@ -19,7 +19,7 @@ namespace Interactive
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 
-variable {ι StmtIn P α : Type} {world : OracleSpec ι} {StmtOut : P → Type}
+variable {ι StmtIn P α : Type} {world : OracleSpec ι} {StmtOut : Type}
   {ProverOut WitOut : Transcript (Protocol.narg P) → Type} {WitIn : StmtIn → Type}
 
 private def send (p : ProverStrategy (unifSpec + world) (Protocol.narg P) ProverOut) :
@@ -71,8 +71,7 @@ private theorem logged_decision {κ : Type} {chal : OracleSpec κ} (p : OracleCo
 namespace NARG
 
 local notation "compiledProtocol" => Protocol.narg P
-local notation "RunOutcome" => Outcome plainRoles compiledProtocol ProverOut (fun path => StmtOut
-    (Protocol.narg.pathEquiv path))
+local notation "RunOutcome" => Outcome plainRoles compiledProtocol ProverOut StmtOut
 
 /-- Run and log the flattened prover and the verifier's decision. If the verifier accepts and
 the output reader returns a witness, pass that witness and the public query logs to the extractor.
@@ -81,7 +80,7 @@ def extractionProgram (V : NARG.Verifier world StmtIn P StmtOut)
     (reader : StmtIn → Extractor.OutputReader (protocol := compiledProtocol) (ProverOut :=
       ProverOut)
       (WitOut := WitOut)
-      (StmtOut := fun path => StmtOut (Protocol.narg.pathEquiv path)))
+      (StmtOut := StmtOut))
     (E : Extractor.StraightLine world compiledProtocol WitIn WitOut)
     (adv : AdaptiveProver world StmtIn compiledProtocol ProverOut) :
     OracleComp (unifSpec + world) ((stmt : StmtIn) × RunOutcome × Option (WitIn stmt)) := do
@@ -113,7 +112,7 @@ theorem adaptiveExtractionGame_eq (V : NARG.Verifier world StmtIn P StmtOut)
     (reader : StmtIn → Extractor.OutputReader (protocol := compiledProtocol) (ProverOut :=
       ProverOut)
       (WitOut := WitOut)
-      (StmtOut := fun path => StmtOut (Protocol.narg.pathEquiv path)))
+      (StmtOut := StmtOut))
     (E : Extractor.StraightLine world compiledProtocol WitIn WitOut)
     (adv : AdaptiveProver world StmtIn compiledProtocol ProverOut) :
     V.adaptiveExtractionGame reader E adv =

@@ -93,21 +93,19 @@ that `midQ`
 computes `mid`, and `accepted` says that every statement the prefix decision can accept is `mid`.
 `OutputCompatibility.ofStatement` is the case of a program without queries. -/
 def OutputCompatibility.ofQueried {inputOracles : OracleBundle} {protocol₁ : OracleProtocol}
-    {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol₁ → Type}
-    {U : (path' : Path protocol₁) → Path (protocol₂ path') → Type} {middle : Path protocol₁ →
-      OracleBundle}
-    {outputOracles : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleBundle}
+    {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {U : Type} {middle : OracleBundle}
+    {outputOracles : OracleBundle}
     (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path' : Path protocol₁) → OracleVerifier ambient (protocol₂ path') (StmtOut path')
-      (U path') (middle path') (outputOracles path'))
+    (V₂ : (path' : Path protocol₁) → OracleVerifier ambient (protocol₂ path') StmtOut
+      U middle outputOracles)
     (midQ : StmtIn → (path' : Path (protocol₁.append protocol₂)) → View (protocol₁.append
       protocol₂) path' →
       OracleComp (pathBundle inputOracles protocol₁ (Path.split protocol₁ protocol₂ path').1).spec
-        (StmtOut (Path.split protocol₁ protocol₂ path').1))
+        (StmtOut))
     (mid : StmtIn → (path' : Path (protocol₁.append protocol₂)) → View (protocol₁.append protocol₂)
       path' →
-      (pathBundle inputOracles protocol₁ (Path.split protocol₁ protocol₂ path').1).Data → StmtOut
-        (Path.split protocol₁ protocol₂ path').1)
+      (pathBundle inputOracles protocol₁ (Path.split protocol₁ protocol₂ path').1).Data → StmtOut)
     (simulateQ_midQ : ∀ stmt path' v data, simulateQ ((pathBundle inputOracles protocol₁
       (Path.split protocol₁ protocol₂
       path').1).answer data)
@@ -135,16 +133,16 @@ statement, the shape path, the view and the path data; the query program `outQ` 
 from the path bundle (`simulateQ_outQ`); and the fact that every statement the decision can accept
 is `out`
 (`accepted`). -/
-structure Accepts {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {B :
+structure Accepts {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type} {B :
     OracleBundle}
-    {outs : Path protocol → OracleBundle} (V : OracleVerifier ambient protocol StmtIn StmtOut B
+    {outs : OracleBundle} (V : OracleVerifier ambient protocol StmtIn StmtOut B
       outs) : Type where
   /-- The accepted statement. -/
   out : StmtIn → (path' : Path protocol) → View protocol path' → (pathBundle B protocol path').Data
-    → StmtOut path'
+    → StmtOut
   /-- A query program that computes the accepted statement from the path bundle. -/
   outQ : StmtIn → (path' : Path protocol) → View protocol path' → OracleComp (pathBundle B protocol
-    path').spec (StmtOut path')
+    path').spec StmtOut
   /-- Answering `outQ` from the path data gives `out`. -/
   simulateQ_outQ : ∀ stmt path v data,
     simulateQ ((pathBundle B protocol path).answer data) (outQ stmt path v) = out stmt path v data
@@ -154,9 +152,9 @@ structure Accepts {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path pr
 
 namespace Accepts
 
-variable {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {B :
+variable {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type} {B :
     OracleBundle}
-  {outs : Path protocol → OracleBundle}
+  {outs : OracleBundle}
 
 /-- Transfer `Accepts` to a verifier `V'` with the same decision as `V` (`decideWith`). What a
 verifier accepts depends only on its decision. For example, two appended verifiers that differ
@@ -173,21 +171,20 @@ def ofDecide {V V' : OracleVerifier ambient protocol StmtIn StmtOut B outs} (h :
 transcript's view and data, with the output oracle data. -/
 def claim {V : OracleVerifier ambient protocol StmtIn StmtOut B outs} (acc : Accepts V)
     (x : StmtIn × B.Data)
-    (tr : OracleTranscript protocol) : Output StmtOut outs tr.path :=
+    (tr : OracleTranscript protocol) : Output StmtOut outs :=
   (acc.out x.1 tr.path (toView _ tr) (x.2, oracleMessages _ tr), V.outputOn x.1 x.2 tr)
 
 /-- Every statement the decision can accept on a full transcript is the claim's statement. -/
 theorem eq_claim {V : OracleVerifier ambient protocol StmtIn StmtOut B outs} (acc : Accepts V)
     (x : StmtIn × B.Data)
-    (tr : OracleTranscript protocol) (t : StmtOut tr.path) (h : some t ∈ support
+    (tr : OracleTranscript protocol) (t : StmtOut) (h : some t ∈ support
       (V.decideOn x.1 x.2 tr)) :
     t = (acc.claim x tr).1 :=
   acc.accepted _ _ _ _ _ h
 
 /-- What a lifted verifier accepts: the lens's lift of the statement that the inner verifier
 accepts on the inner input data, which the lens's input map computes from the outer data. -/
-def lift {Si : Type} {Ti : Path protocol → Type} {Bi : OracleBundle} {outsI : Path protocol →
-    OracleBundle}
+def lift {Si : Type} {Ti : Type} {Bi : OracleBundle} {outsI : OracleBundle}
     {V : OracleVerifier ambient protocol Si Ti Bi outsI} (accI : Accepts V)
     (lens : OracleStatementLens protocol StmtIn Si StmtOut Ti B Bi outs outsI) :
     Accepts (V.liftContext lens) where

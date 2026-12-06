@@ -27,7 +27,7 @@ noncomputable section
 def accepted {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D : Fin d ↪ R)
     {Out : OracleTranscript (protocol R deg n) → Type} :
     Set (Outcome oracleRoles (protocol R deg n) Out
-      (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
+      (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
   {⟨_, _, decision⟩ |
     ∃ t, decision = some t ∧ t ∈ (Spec.relationRound R n deg D (Fin.last n)).language}
 
@@ -79,13 +79,13 @@ theorem oneRound_soundness {Out : OracleTranscript (protocol R deg 1) → Type}
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound R 1 deg D 0).language) :
     letI : MeasurableSpace (Outcome oracleRoles (protocol R deg 1) Out
-      (fun _ => Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
+      (Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
     𝒟[((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable R deg 1))).experiment
         (liftComp ((verifier R deg 1 D amb).run stmt oStmt P) _)] (accepted D) ≤
       (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   let : MeasurableSpace (Outcome oracleRoles (protocol R deg 1) Out
-      (fun _ => Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
+      (Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
   let : MeasurableSpace (Spec.StatementRound R 1 0 × ∀ i, Spec.OracleStatement R 1 deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy R deg 1 D amb ⟨_, init, impl⟩ Out
   rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
@@ -390,7 +390,7 @@ example (D : Fin d → R) :
     (indexedVerifier R deg n D ambient).soundness ((StatefulOracle.mk _ init impl).prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
       (indexedInputRelation D).language
-        (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
+        (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness D ambient ⟨_, init, impl⟩
 
@@ -400,7 +400,7 @@ example (domain : List R) :
     (indexedVerifier R deg n domain.get ambient).soundness ((StatefulOracle.mk _ init impl).prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
         (indexedInputRelation domain.get).language
-      (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
+      (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness_list ambient ⟨_, init, impl⟩ domain
 
@@ -476,7 +476,7 @@ theorem repeated_run {ι : Type} (amb : OracleSpec ι) :
       (some (IndexedClaim.initial ⟨2, Fin.elim0⟩)) tr).map
         (fun t => (t, fun _ => oneInput))⟩ :
       Outcome oracleRoles (protocol (ZMod 5) 0 1) (fun _ => ZMod 5)
-        (fun _ => RoundStatement (ZMod 5) 1 (Fin.last 1) ×
+        (RoundStatement (ZMod 5) 1 (Fin.last 1) ×
           (∀ i, PolynomialData (ZMod 5) 1 0 i)))) = _
   rw [run_roundProver]
   simp only [bind_map_left, LawfulMonad.pure_bind]

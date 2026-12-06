@@ -317,8 +317,7 @@ theorem concatQueries_publicQueries {ι : Type} {spec : OracleSpec ι} {protocol
 namespace OracleVerifier
 
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
-    OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- The queries of a completed run by move: the entries of the prover and the sampler, and the full
@@ -483,8 +482,7 @@ theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient protocol StmtIn S
 section AmbientQueriesByMove
 
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
-    OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- The entries of the moves of a run, with their ambient queries and challenge draws, and the

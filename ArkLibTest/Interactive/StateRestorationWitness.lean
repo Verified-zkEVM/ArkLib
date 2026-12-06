@@ -14,7 +14,7 @@ open scoped ENNReal
 
 private abbrev s := Protocol.done
 
-private def verifier : Verifier emptySpec s Unit (fun _ => Bool) where
+private def verifier : Verifier emptySpec s Unit Bool where
   decide _ _ _ := pure true
 
 private abbrev output (_ : Path s) : Relation Bool where
@@ -24,14 +24,14 @@ private abbrev output (_ : Path s) : Relation Bool where
     | false, e => nomatch e
 
 private def decode (_ : Unit) (path : Path s) (_ : PlainView s path) :
-    (t : Bool) → Bool → Option ((output path).Witness t)
+    (t : Bool) → Bool → Option (output.Witness t)
   | false, _ => none
   | true, b => some b
 
 private def judgement :=
   SROutcome.outputJudgement (ambient := emptySpec) output (fun _ => some true) decode
 
-private def obs (t b : Bool) : SROutcome emptySpec Unit s (fun _ _ => Bool) (fun _ => Bool) :=
+private def obs (t b : Bool) : SROutcome emptySpec Unit s (fun _ _ => Bool) Bool :=
   ⟨(), (), ⟨(), rfl⟩, b, some t, [], []⟩
 
 /-- Decoding returns `none` when the verifier accepts a statement with an empty witness type. -/
@@ -173,9 +173,9 @@ private abbrev counts (_ : (unifSpec + (emptySpec + keyedChallengeSpec Unit prot
 
 private abbrev Payload (_ : Unit) (_ : Path protocol) := Bool
 
-private abbrev Record := SROutcome emptySpec Unit protocol Payload (fun _ => Unit)
+private abbrev Record := SROutcome emptySpec Unit protocol Payload Unit
 
-private def accept : Verifier emptySpec protocol Unit (fun _ => Unit) where
+private def accept : Verifier emptySpec protocol Unit Unit where
   decide _ _ _ := pure ()
 
 private def output (_ : Path protocol) : Relation Unit :=
@@ -282,7 +282,7 @@ example (ε : ℝ≥0∞) :
 
 private def challenge (tr : Transcript protocol) : Bool := tr.1
 
-private def acceptTrue : Verifier emptySpec protocol Unit (fun _ => Unit) where
+private def acceptTrue : Verifier emptySpec protocol Unit Unit where
   decide _ _ view := OptionT.mk (pure (if challenge view.val = true then some () else none))
 
 private abbrev Witness (_ : Unit) (tr : Transcript protocol) :=

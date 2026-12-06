@@ -107,9 +107,9 @@ namespace OracleVerifier
 variable {ι : Type} {ambient : OracleSpec ι}
   {inputOracles : OracleBundle}
   {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
-  {StmtOut : Path protocol₁ → Type} {U : (path' : Path protocol₁) → Path (protocol₂ path') → Type}
-  {middle : Path protocol₁ → OracleBundle}
-  {outputOracles : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleBundle}
+  {StmtOut : Type} {U : Type}
+  {middle : OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- In an appended run, the oracle data that `prefixRoute` computes for the prefix decision is the
 input data and the oracle messages of the prefix transcript `tr₁`, at the path of `tr₁`. -/
@@ -136,10 +136,10 @@ appended protocol. It is the prefix interaction and the suffix interaction, foll
 decision on the data that `prefixRoute` computes. Only if the prefix accepts, the suffix decision
 follows, on the data that `suffixRoute` computes. The output data is the composed output map on
 the inputs and all oracle messages of the same run. Ambient and challenge queries keep their
-order. Intermediate and final statements and oracle bundles may depend on the paths. -/
+order. -/
 theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
-      (middle path) (outputOracles path))
+    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U
+      middle outputOracles)
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
     (prover : OracleProverStrategy ambient (protocol₁.append protocol₂) ProverOut) :
@@ -167,7 +167,7 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
       | none => pure ⟨tr, out, none⟩
       | some mid => do
         let verdict ← simulateQ (QueryImpl.addLift toFull
-            ((pathBundle (middle (Path.split protocol₁ protocol₂ path).1)
+            ((pathBundle middle
               _ (Path.split protocol₁ protocol₂ path).2).answer
               ((suffixRoute V₁ stmt path v).f pathData)))
           ((V₂ (Path.split protocol₁ protocol₂ path).1).decide mid (Path.split protocol₁ protocol₂

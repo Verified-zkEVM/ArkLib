@@ -46,8 +46,8 @@ with the data of the output oracles.
   `path`.
 * `OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles`: an oracle verifier,
   with its decision `decide` and its output oracles `outputMap`.
-* `OracleVerifier.Output StmtOut outputOracles path`: an output statement with the data of its
-  output oracles.
+* `OracleVerifier.Output StmtOut outputOracles`: an output statement with the data of its output
+  oracles.
 * `Readable.OracleVerifier`: the same verifier, stated on the readable view.
 * `Readable.OracleVerifier.equiv`: the two forms are equivalent.
 * `OracleVerifier.decideWith`: the decision with its queries to the input oracles and the oracle
@@ -94,28 +94,26 @@ abbrev pathBundle (inputOracles : OracleBundle)
 /-- An oracle verifier of the oracle protocol `protocol`. It acts only after the interaction: its
 decision may query `ambient`, the input oracles and the oracle messages of the run, and it rejects
 or outputs a statement. Its output oracles are computed from the input oracles and the oracle
-messages. The output statement type `StmtOut path` and the output oracle bundle
-`outputOracles path` are indexed by the shape path `path` of the run, so a public message may
-change both. A verifier with one output type and bundle uses constant functions of the path.
+messages. The output statement has type `StmtOut`, and the output oracles form the bundle
+`outputOracles`.
 
 `Readable.OracleVerifier` gives the same verifier on the full view, and
 `Readable.OracleVerifier.equiv` identifies the two forms. -/
 structure OracleVerifier {ι : Type} (ambient : OracleSpec ι)
-    (protocol : OracleProtocol) (StmtIn : Type) (StmtOut : Path protocol → Type)
-    (inputOracles : OracleBundle) (outputOracles : Path protocol → OracleBundle) where
+    (protocol : OracleProtocol) (StmtIn : Type) (StmtOut : Type)
+    (inputOracles : OracleBundle) (outputOracles : OracleBundle) where
   /-- The decision on the input statement, the shape path and the view. It may query `ambient`,
   the input oracles and the oracle messages on the path, but it does not read their values. -/
   decide : StmtIn → (path' : Path protocol) → View protocol path' →
-    OptionT (OracleComp (ambient + (pathBundle inputOracles protocol path').spec)) (StmtOut path')
+    OptionT (OracleComp (ambient + (pathBundle inputOracles protocol path').spec)) StmtOut
   /-- The output oracles, as an oracle map from the input oracles and the oracle messages on the
   path. It may depend on the input statement and the view, and it makes no ambient query. -/
   outputMap : StmtIn → (path' : Path protocol) → View protocol path' →
-    OracleMap (pathBundle inputOracles protocol path') (outputOracles path')
+    OracleMap (pathBundle inputOracles protocol path') outputOracles
 
-/-- The output statement paired with the concrete output oracle data, at each shape path. -/
-abbrev OracleVerifier.Output {protocol : OracleProtocol} (StmtOut : Path protocol → Type)
-    (outputOracles : Path protocol → OracleBundle) (path : Path protocol) : Type :=
-  StmtOut path × (outputOracles path).Data
+/-- The output statement paired with the concrete output oracle data. -/
+abbrev OracleVerifier.Output (StmtOut : Type) (outputOracles : OracleBundle) : Type :=
+  StmtOut × outputOracles.Data
 
 namespace Readable
 
@@ -125,24 +123,23 @@ identifies it with the library's `Interactive.OracleVerifier`.
 After the interaction, `decide` reads the input statement and the view `v` of the run
 (`Readable.ViewTranscript`), which leaves out the oracle messages. It may query `ambient`, the
 input oracles `inputOracles` and the oracle messages on the shape path `v.path`, and it either
-rejects or outputs a statement of type `StmtOut v.path`. `outputMap` gives the output oracles
-`outputOracles v.path`, implemented from the input oracles and the oracle messages on the path,
+rejects or outputs a statement of type `StmtOut`. `outputMap` gives the output oracles
+`outputOracles`, implemented from the input oracles and the oracle messages on the path,
 without `ambient`. -/
 structure OracleVerifier {ι : Type} (ambient : OracleSpec ι)
-    (protocol : OracleProtocol) (StmtIn : Type) (StmtOut : Path protocol → Type)
-    (inputOracles : OracleBundle) (outputOracles : Path protocol → OracleBundle) where
+    (protocol : OracleProtocol) (StmtIn : Type) (StmtOut : Type)
+    (inputOracles : OracleBundle) (outputOracles : OracleBundle) where
   /-- The decision on the input statement and the view of the run. -/
   decide : StmtIn → (v : ViewTranscript protocol) →
-    OptionT (OracleComp (ambient + (pathBundle inputOracles protocol v.path).spec)) (StmtOut v.path)
+    OptionT (OracleComp (ambient + (pathBundle inputOracles protocol v.path).spec)) StmtOut
   /-- The output oracles, implemented from the input oracles and the path's oracle messages. -/
   outputMap : StmtIn → (v : ViewTranscript protocol) →
-    OracleMap (pathBundle inputOracles protocol v.path) (outputOracles v.path)
+    OracleMap (pathBundle inputOracles protocol v.path) outputOracles
 
 namespace OracleVerifier
 
 variable {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtIn : Type}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
-    OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
 
 /-- The library form of a readable oracle verifier: it decides on the readable form of the view.
 The casts move the types along `ViewTranscript.path_ofTranscript`. -/
@@ -151,12 +148,11 @@ def toOracleVerifier (V : OracleVerifier ambient protocol StmtIn StmtOut inputOr
     Interactive.OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles where
   decide stmt _ v :=
     cast (congrArg (fun path => OptionT (OracleComp (ambient + (pathBundle inputOracles protocol
-      path).spec)) (StmtOut path))
+      path).spec)) StmtOut)
         ((ViewTranscript.path_ofTranscript v.val).trans v.property))
       (V.decide stmt (ViewTranscript.ofTranscript v.val))
   outputMap stmt _ v :=
-    cast (congrArg (fun path => OracleMap (pathBundle inputOracles protocol path) (outputOracles
-      path))
+    cast (congrArg (fun path => OracleMap (pathBundle inputOracles protocol path) outputOracles)
         ((ViewTranscript.path_ofTranscript v.val).trans v.property))
       (V.outputMap stmt (ViewTranscript.ofTranscript v.val))
 
@@ -261,12 +257,12 @@ Its possible results, with every ambient answer allowed, are the statements the 
 return on that data and view.
 -/
 def OracleVerifier.decideWith {ι : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (path : Path protocol) (v : View protocol path)
     (data : (pathBundle inputOracles protocol path).Data) :
-    OracleComp ambient (Option (StmtOut path)) :=
+    OracleComp ambient (Option StmtOut) :=
   simulateQ (QueryImpl.addLift (QueryImpl.id' ambient)
     ((pathBundle inputOracles protocol path).answer data)) (V.decide stmt path v).run
 
@@ -274,8 +270,8 @@ def OracleVerifier.decideWith {ι : Type} {ambient : OracleSpec ι}
 the decision with `impl` and its oracle queries from `data`, in one pass. -/
 theorem OracleVerifier.simulateQ_decideWith {ι : Type}
     {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtIn : Type}
-    {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
       (impl : QueryImpl ambient m)
@@ -305,8 +301,8 @@ only to answer the decision's queries, for example through
 `(pathBundle inputOracles protocol path).answer`. Reading the oracle messages directly would bypass
 the decision's queries. -/
 def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type} {m m' : Type → Type} [Monad m] [Monad m']
     {ITrace : Type} {DTrace : Path protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
@@ -316,7 +312,7 @@ def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
       (fun _ => PUnit))
     (decision : (path : Path protocol) → View protocol path → (pathBundle inputOracles protocol
       path).Data →
-      m' (Option (StmtOut path) × DTrace path)) :
+      m' (Option StmtOut × DTrace path)) :
     m' ((obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles)) ×
         ITrace × DTrace (Generic.Transcript.path obs.1)) := do
@@ -337,8 +333,8 @@ transcript. An accepted run returns the output statement with the data of its ou
 The run is `OracleVerifier.executeWith` with no traces, and `OracleVerifier.run_eq` and
 `OracleVerifier.run_eq_decideWith` unfold it. -/
 def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
@@ -361,8 +357,8 @@ def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
 /-- `OracleVerifier.run` unfolded: the interaction, then the decision with its oracle queries
 answered from the input data and the run's oracle messages. -/
 theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
@@ -393,8 +389,8 @@ theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
 oracle queries answered from the input data `x` and the run's oracle messages, and with its
 ambient queries passed to the ambient oracles of the run. -/
 theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (x : inputOracles.Data)

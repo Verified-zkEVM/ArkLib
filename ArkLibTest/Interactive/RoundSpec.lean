@@ -97,18 +97,18 @@ private def input : Relation Unit where
   Witness _ := Unit
   rel _ _ := False
 
-private def output (_ : Path rounds.protocol) : Relation (Fin 4) where
+private def output : Relation (Fin 4) where
   Witness _ := Unit
   rel t _ := t = 0
 
 -- The verifier returns the second challenge. A false statement succeeds exactly when that
 -- challenge is zero.
-private def verifier : Verifier []ₒ rounds.protocol Unit (fun _ => Fin 4) where
+private def verifier : Verifier []ₒ rounds.protocol Unit (Fin 4) where
   decide _ _ view := pure view.1.2.2.2.1
 
 private def state (world : StatefulOracle unifSpec []ₒ) :
     StateFunction plainRoles rounds.protocol Unit input.language
-      (fun stmt tr => verifier.validAcceptance world.impl stmt tr (output tr.path).language) where
+      (fun stmt tr => verifier.validAcceptance world.impl stmt tr output.language) where
   toFun {_} pathPrefix history _ := match pathPrefix, history with
     | .down _ (.down _ (.down _ (.down _ _))), hist => hist.2.2.2.1.1 = (0 : Fin 4)
     | _, _ => False
@@ -141,7 +141,7 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
             exact h ((Option.some.inj (congrArg Prod.fst ht)).symm.trans hz)
 
 private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.State] :
-    verifier.rbrSoundness world.impl input.language (Relation.Family.language output)
+    verifier.rbrSoundness world.impl input.language output.language
       (challengeQueryImpl plainRoles rounds.protocol)
       (fun _ => 1 / 4) := by
   refine ⟨state world, ?_⟩
@@ -176,7 +176,7 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.Stat
 -- most three quarters.
 example (world : StatefulOracle unifSpec []ₒ) :
     verifier.srSoundness world (fun _ => True) input.language
-      (Relation.Family.language output) 1 (3 / 4) := by
+      output.language 1 (3 / 4) := by
   let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   convert Verifier.srSoundness_of_rbrSoundness_rounds_uniform (rounds := rounds)
     (world := world) (counts := fun _ => True) (Q := 1) (rbr world)

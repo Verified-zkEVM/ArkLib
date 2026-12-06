@@ -71,9 +71,9 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient)
   rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff] at hk
   have hc := OracleVerifier.rbrKnowledgeSoundness_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
+    (outputOracles := family (Spec.OracleStatement R n deg))
     (W := fun _ _ => Unit) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl
     (fun stmt w => (stmt, w) ∈ Spec.relationRound R n deg D 0)
@@ -101,7 +101,7 @@ state flips to true. It does not quantify over provers. -/
 theorem verifier_rbrSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (verifier R deg n D ambient).rbrSoundness impl
       (Spec.relationRound R n deg D 0).language
-      (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
+      (Spec.relationRound R n deg D (Fin.last n)).language
       (challengeQueryImpl oracleRoles (protocol R deg n))
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
@@ -114,12 +114,12 @@ theorem verifier_rbrSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (_root_.Verifier.rbrSoundness_of_rbrKnowledgeSoundness (init := init) (impl := impl)
       (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient))
   have hc := OracleVerifier.rbrSoundness_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
+    (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl
     (Spec.relationRound R n deg D 0).language
-    (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
+    (Spec.relationRound R n deg D (Fin.last n)).language
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
     (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
   have hproblem := OracleVerifier.outputLanguage_cast (protocol_eq R deg n)

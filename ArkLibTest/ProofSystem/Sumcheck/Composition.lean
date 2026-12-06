@@ -36,8 +36,8 @@ variable (clientAmbient : OracleSpec Unit) (inputs : OracleBundle) (outputs : Or
 
 /-- Input bundle queries in `Type` pass through the round verifier. -/
 def largeQueryVerifier :
-    OracleVerifier clientAmbient (round ℕ 1) ℕ (fun _ => ℕ) inputs
-      (fun _ => outputs) :=
+    OracleVerifier clientAmbient (round ℕ 1) ℕ ℕ inputs
+      outputs :=
   checkVerifier clientAmbient inputs check out
 
 -- These ordinary-import clients exercise the decision, execution and append APIs too.

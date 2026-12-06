@@ -69,8 +69,8 @@ def finalFamily : (path : Path suffix) → OracleBundle
   | ⟨false, x⟩ => OracleBundle.ofIndexed (finalData ⟨false, x⟩) fun _ => pairInterface
 
 /-- The prefix accepts with `()` and exports its input oracle unchanged. -/
-def exportInput : OracleVerifier ambient done Unit (fun _ => Unit) inputFamily
-    (fun _ => inputFamily) where
+def exportInput : OracleVerifier ambient done Unit Unit inputFamily
+    inputFamily where
   decide _ _ _ := pure ()
   outputMap _ _ _ := OracleMap.fst _ _
 

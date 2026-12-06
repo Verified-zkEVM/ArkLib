@@ -148,8 +148,8 @@ def firstCheck (target : K) (chals : (Spec.SingleRound.pSpec K 1).Challenges) :
   else failure
 
 /-- The first round: the sum check, exporting the input at the challenge plus the message. -/
-def firstVerifier : OracleVerifier events (round K 1) K (fun _ => Spec.StatementRound K 1 0)
-    (Spec.polynomialFamily K 2 1) (fun _ => Spec.polynomialFamily K 1 1) :=
+def firstVerifier : OracleVerifier events (round K 1) K (Spec.StatementRound K 1 0)
+    (Spec.polynomialFamily K 2 1) (Spec.polynomialFamily K 1 1) :=
   checkVerifier events _ firstCheck exportOut
 
 /-- The second check counts both domain points and extends the challenge prefix. -/
@@ -166,8 +166,8 @@ def secondCheck (stmt : Spec.StatementRound K 1 0)
 
 /-- The second round: the Sumcheck verifier of one round over the exported oracle. -/
 def secondVerifier : OracleVerifier events (protocol K 1 1) (Spec.StatementRound K 1 0)
-    (fun _ => Spec.StatementRound K 1 (Fin.last 1)) (Spec.polynomialFamily K 1 1)
-    (fun _ => Spec.polynomialFamily K 1 1) :=
+    (Spec.StatementRound K 1 (Fin.last 1)) (Spec.polynomialFamily K 1 1)
+    (Spec.polynomialFamily K 1 1) :=
   checkVerifier events _ secondCheck (fun _ p _ => inputRoute _ p)
 
 /-- The composite keeps the exported oracle, whatever the intermediate statement. -/
@@ -299,7 +299,7 @@ theorem run_routed (target : K) (hidden : ℕ) (bump : K) (x : ∀ i, Spec.Oracl
       let fin ← eventE 3
       pure (⟨wholeTranscript bump r s, hidden + tag + fin, routedVerdict target bump x r s⟩ :
         Outcome oracleRoles (protocol K 1 2) (fun _ => ℕ)
-          (fun _ => Spec.StatementRound K 1 (Fin.last 1) ×
+          (Spec.StatementRound K 1 (Fin.last 1) ×
             ∀ i, Spec.OracleStatement K 1 1 i))) := by
   refine (run_append_checkVerifier (s := protocol K 1 1) _ _ _ _ _ _ _ _ _).trans ?_
   erw [run_wholeProver]

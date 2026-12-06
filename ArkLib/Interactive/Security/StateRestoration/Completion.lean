@@ -302,12 +302,12 @@ theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
 `pack` result and final state as deciding from the prover's transcript. -/
 theorem Verifier.runStage_complete_then_decide
     {ι κ α : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
+    {StmtOut : Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
     (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
-    (pack : ∀ tr, ProverOut tr → PlainView protocol tr.path → Option (StmtOut tr.path) → α)
+    (pack : ∀ tr, ProverOut tr → PlainView protocol tr.path → Option StmtOut → α)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (simulateQ (world.prod (.cached _)).withImports.impl (do

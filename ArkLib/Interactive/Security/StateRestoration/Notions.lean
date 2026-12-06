@@ -24,20 +24,18 @@ namespace Interactive
 open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp Oracle MeasureTheory
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol
-    → Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
   {Out WitOut : StmtIn → Path protocol → Type} {WitIn : StmtIn → Type}
 
 local notation "RunOutcome" => SROutcome ambient StmtIn protocol Out StmtOut
 
 /-- Read the prover's optional claim on acceptance. The judgement decodes the output witness
 from the chosen statement, path, completed view, accepted verdict and prover payload. -/
-def SROutcome.outputJudgement (outputRelation : Relation.Family (Path protocol) StmtOut)
-    (statement : (obs : RunOutcome) → Option (StmtOut obs.path))
+def SROutcome.outputJudgement (outputRelation : Relation StmtOut)
+    (statement : (obs : RunOutcome) → Option StmtOut)
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
-      Out stmt path → Option ((outputRelation path).Witness t)) :
+      Out stmt path → Option (outputRelation.Witness t)) :
     OutputJudgement RunOutcome outputRelation where
-  context := SROutcome.path
   verdict := SROutcome.verdict
   proverStatement obs := obs.verdict.bind fun _ => statement obs
   witness obs t _ := witness obs.stmt obs.path obs.view t obs.proverOut
@@ -45,11 +43,10 @@ def SROutcome.outputJudgement (outputRelation : Relation.Family (Path protocol) 
 /-- Run the extractor on the decoded output witness, the completed view and both query logs.
 Return `none` if the verifier rejects or the payload fails to decode at the completed view and
 accepted verdict. -/
-def SROutcome.extractWith (obs : RunOutcome) {outputRelation : Relation.Family
-    (Path protocol) StmtOut}
+def SROutcome.extractWith (obs : RunOutcome) {outputRelation : Relation StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
-      Out stmt path → Option ((outputRelation path).Witness t))
-    (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path)
+      Out stmt path → Option (outputRelation.Witness t))
+    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) (Option
       (WitIn obs.stmt)) := do
@@ -59,10 +56,10 @@ def SROutcome.extractWith (obs : RunOutcome) {outputRelation : Relation.Family
 
 /-- Extract from the decoded prover payload using the cache and world left by verification. -/
 def srExtractionGame (V : Verifier ambient protocol StmtIn StmtOut)
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
-      Out stmt path → Option ((outputRelation path).Witness t))
-    (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path)
+      Out stmt path → Option (outputRelation.Witness t))
+    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (adv : SRProver ambient StmtIn protocol
       Out) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))
@@ -74,10 +71,10 @@ def srExtractionGame (V : Verifier ambient protocol StmtIn StmtOut)
 experiment and in the experiment without extraction. -/
 theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + keyedChallengeSpec StmtIn protocol))
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
-      Out stmt path → Option ((outputRelation path).Witness t))
-    (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path)
+      Out stmt path → Option (outputRelation.Witness t))
+    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (adv : SRProver ambient StmtIn protocol
       Out)
     (project : StmtIn → RunOutcome → α) :
@@ -115,17 +112,17 @@ probability that the prover chooses a statement `stmt ∉ inputLanguage` and the
 an output in `outputLanguage` is at most `ε`. The prover chooses both the input statement and the
 path. -/
 def Verifier.srSoundness (inputLanguage : Set StmtIn)
-    (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (outputLanguage : Set StmtOut)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   ∀ Out : StmtIn → Path protocol → Type,
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace (SROutcome ambient StmtIn protocol Out StmtOut) := ⊤
     AdversaryModel.soundness (V.srModel world counts (Out := Out) queryBound) inputLanguage
-      outputLanguage SROutcome.path SROutcome.verdict ε
+      outputLanguage SROutcome.verdict ε
 
 /-- The soundness bound still holds for fewer prover queries and a larger error. -/
 theorem Verifier.srSoundness_mono {inputLanguage : Set StmtIn}
-    {outputLanguage : (path : Path protocol) → Set (StmtOut path)} {q q' : ℕ} {ε ε' : ℝ≥0∞}
+    {outputLanguage : Set StmtOut} {q q' : ℕ} {ε ε' : ℝ≥0∞}
     (h : V.srSoundness world counts inputLanguage outputLanguage q ε) (hq : q' ≤ q) (hε : ε ≤ ε') :
     V.srSoundness world counts inputLanguage outputLanguage q' ε' := by
   intro Out adv
@@ -136,10 +133,10 @@ game. Its extractor makes zero reruns of the adversary. -/
 noncomputable def Verifier.srExtractionInterface [MeasurableSpace StmtIn] [MeasurableSpace
     RunOutcome]
     [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
-      Out stmt path → Option ((outputRelation path).Witness t))
-    (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path) :
+      Out stmt path → Option (outputRelation.Witness t))
+    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path) :
     ExtractionInterface (V.srModel world counts (Out := Out) queryBound) WitIn where
   Ext := SRExtractor ambient StmtIn protocol WitIn WitOut
   experiment E adv := 𝒟[(world.prod (.cached _)).experiment
@@ -151,10 +148,10 @@ outcome. -/
 theorem Verifier.srExtractionInterface_marginal [MeasurableSpace StmtIn] [MeasurableSpace
     RunOutcome]
     [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
-      Out stmt path → Option ((outputRelation path).Witness t))
-    (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path)
+      Out stmt path → Option (outputRelation.Witness t))
+    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (adv : (V.srModel world counts
       queryBound).Adv) :
     ((V.srExtractionInterface world counts queryBound witness readWitness).experiment E adv).map
@@ -170,11 +167,11 @@ joint distribution of the statement and outcome. The probability of an
 accepted output with a valid decoded witness and no valid extracted witness is at most `ε`. The
 definition places no time bound on `E`. -/
 def Verifier.srKnowledgeSoundnessWith (inputRelation : Relation StmtIn)
-    (outputRelation : Relation.Family (Path protocol) StmtOut)
-    (statement : (obs : RunOutcome) → Option (StmtOut obs.path))
+    (outputRelation : Relation StmtOut)
+    (statement : (obs : RunOutcome) → Option StmtOut)
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
-      Out stmt path → Option ((outputRelation path).Witness t))
-    (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path)
+      Out stmt path → Option (outputRelation.Witness t))
+    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol inputRelation.Witness WitOut) (queryBound : ℕ)
       (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace StmtIn := ⊤
@@ -191,11 +188,11 @@ probability of an accepted output with a valid decoded witness and no valid
 extracted witness is at most `ε`. The definition places no time bound on the extractor and permits
 a different extractor at each budget. -/
 def Verifier.srKnowledgeSoundness (inputRelation : Relation StmtIn)
-    (outputRelation : Relation.Family (Path protocol) StmtOut)
-    (statement : (obs : RunOutcome) → Option (StmtOut obs.path))
+    (outputRelation : Relation StmtOut)
+    (statement : (obs : RunOutcome) → Option StmtOut)
     (witness : ∀ stmt path, PlainView protocol path → ∀ t,
-      Out stmt path → Option ((outputRelation path).Witness t))
-    (readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path)
+      Out stmt path → Option (outputRelation.Witness t))
+    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace StmtIn := ⊤
   letI : MeasurableSpace RunOutcome := ⊤
@@ -204,12 +201,11 @@ def Verifier.srKnowledgeSoundness (inputRelation : Relation StmtIn)
     (fun _ => SROutcome.outputJudgement outputRelation statement witness)
     (V.srExtractionInterface world counts queryBound witness readWitness) ε
 
-variable {inputRelation : Relation StmtIn} {outputRelation : Relation.Family
-    (Path protocol) StmtOut}
-  {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option (StmtOut obs.path)}
+variable {inputRelation : Relation StmtIn} {outputRelation : Relation StmtOut}
+  {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option StmtOut}
   {witness : ∀ stmt path, PlainView protocol path → ∀ t,
-      Out stmt path → Option ((outputRelation path).Witness t)}
-  {readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path}
+      Out stmt path → Option (outputRelation.Witness t)}
+  {readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path}
   {q q' : ℕ} {ε ε' : ℝ≥0∞}
 
 /-- The same extractor works for a smaller prover budget and a larger knowledge error. -/

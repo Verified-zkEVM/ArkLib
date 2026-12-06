@@ -47,23 +47,23 @@ abbrev zero : Protocol := .pure ⟨⟩
   rel _ _ := True
 
 /-- Accept an even number and return it. -/
-def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
+def evenVerifier : Verifier emptySpec zero ℕ ℕ where
   decide n _ _ := if n % 2 = 0 then pure n else failure
 
 /-- The honest prover doubles its witness. Its input witness type is the relation's. -/
-def halfReduction : Reduction emptySpec zero ℕ halfInput.Witness (fun _ => ℕ) (fun _ => ℕ) where
+def halfReduction : Reduction emptySpec zero ℕ halfInput.Witness ℕ (fun _ => ℕ) where
   prover _ i := (pure (2 * i.val) : OracleComp (unifSpec + emptySpec) ℕ)
   verifier := evenVerifier
 
 /-- Keep the tag beside the number. The witness projection is the identity on
 `Fin (x.1 + 1)`, which is the inner witness type at the projected statement `x.1`. -/
 def tagLens : ContextLens plainRoles zero (ℕ × Bool) ℕ taggedInput.Witness halfInput.Witness
-    (fun _ => ℕ × Bool) (fun _ => ℕ) (fun _ => ℕ × Bool) (fun _ => ℕ) where
+    (ℕ × Bool) ℕ (fun _ => ℕ × Bool) (fun _ => ℕ) where
   stmt := { proj := Prod.fst, lift x _ t := (t, x.2) }
   wit := { proj _ i := i, lift x _ _ o := (o, x.2) }
 
 def taggedReduction : Reduction emptySpec zero (ℕ × Bool) taggedInput.Witness
-    (fun _ => ℕ × Bool) (fun _ => ℕ × Bool) :=
+    (ℕ × Bool) (fun _ => ℕ × Bool) :=
   halfReduction.liftContext tagLens
 
 def init : ProbComp Unit := pure ()
@@ -92,9 +92,9 @@ theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n)
 
 /-- Perfect completeness with the identity converter: the prover's witness is the relation's. -/
 theorem halfReduction_completeness :
-    halfReduction.completeness zeroOracle halfInput (anyOutput.const (Path zero))
+    halfReduction.completeness zeroOracle halfInput anyOutput
       (fun _ o => some o) (fun _ _ _ => some ()) (fun _ i => i) 0 := by
-  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) ℕ) := ⊤
   intro n i (h : 2 * i.val = n)
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (halfReduction.runOutcome n i)] _
   rw [halfReduction_runOutcome n i h]
@@ -109,9 +109,9 @@ theorem halfReduction_completeness :
 /-- The tag lens is complete. The projected witness is the same `Fin` value. -/
 theorem tagLens_isComplete :
     tagLens.IsComplete taggedInput halfInput (fun _ i => i) (fun _ i => i)
-      (OutputJudgement.ofOutcome (anyTaggedOutput.const (Path zero)) (fun _ o => some o)
+      (OutputJudgement.ofOutcome anyTaggedOutput (fun _ o => some o)
         (fun _ _ _ => some ())).honest
-      (OutputJudgement.ofOutcome (anyOutput.const (Path zero)) (fun _ o => some o)
+      (OutputJudgement.ofOutcome anyOutput (fun _ o => some o)
         (fun _ _ _ => some ())).honest
       halfReduction.verifier.Compatible where
   proj_complete _ i h := ⟨i, h, rfl⟩
@@ -124,7 +124,7 @@ theorem tagLens_isComplete :
 both sides. -/
 theorem taggedReduction_completeness :
     taggedReduction.completeness zeroOracle taggedInput
-      (anyTaggedOutput.const (Path zero)) (fun _ o => some o)
+      anyTaggedOutput (fun _ o => some o)
       (fun _ _ _ => some ()) (fun _ i => i) 0 :=
   Reduction.liftContext_completeness tagLens halfReduction zeroOracle
     tagLens_isComplete halfReduction_completeness

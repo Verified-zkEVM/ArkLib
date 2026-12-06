@@ -18,7 +18,7 @@ private def input : Relation Unit :=
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
-private def verifier : NARG.Verifier emptySpec Unit Unit (fun _ => Unit) where
+private def verifier : NARG.Verifier emptySpec Unit Unit Unit where
   decide _ _ _ := pure ()
 
 private abbrev counts (_ : ℕ ⊕ PEmpty) : Prop := True
@@ -31,7 +31,7 @@ private def adversary : AdaptiveProver emptySpec Unit (Protocol.narg Unit) (fun 
 private def bounded : NARG.BoundedProver emptySpec Unit Unit (fun _ => Unit) counts 0 :=
   ⟨adversary, by simp [AdaptiveProver.nargProgram, adversary]⟩
 
-private abbrev RunOutcome := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
+private abbrev RunOutcome := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) Unit
 
 private def accepted : Unit × RunOutcome := ((), ⟨⟨(), ()⟩, (), some ()⟩)
 
@@ -75,14 +75,14 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
 
 private def trueBit : Relation Bool := .ofRel (fun (b : Bool) (_ : Unit) => b = true)
 
-private def copyBit : NARG.Reduction emptySpec Bool (fun _ => Unit) Unit (fun _ => Bool)
+private def copyBit : NARG.Reduction emptySpec Bool (fun _ => Unit) Unit Bool
     (fun _ => Bool) where
   prover stmt _ := pure ⟨(), pure stmt⟩
   verifier.decide stmt _ _ := pure stmt
 
 private theorem copy_sound (Q : ℕ) :
     NARG.Verifier.soundness copyBit.verifier world counts trueBit.language
-      (trueBit.const Unit).language Q 0 := by
+      trueBit.language Q 0 := by
   apply NARG.Verifier.soundness_of_decide
   intro stmt hf p t ht
   change some t ∈ support (pure (some stmt) : OracleComp emptySpec _) at ht
@@ -93,9 +93,9 @@ private theorem copy_sound (Q : ℕ) :
 -- Both reductions copy their input bit. The first decision adds zero queries to the second budget.
 example (Q : ℕ) : NARG.Verifier.soundness
     (NARG.Reduction.seq copyBit (fun _ b => ⟨b, ()⟩) copyBit).verifier
-    world counts trueBit.language (trueBit.const (Unit × Unit)).language Q 0 := by
+    world counts trueBit.language trueBit.language Q 0 := by
   have h := NARG.Verifier.soundness_seq copyBit.verifier copyBit.verifier
-    trueBit.language trueBit.language (trueBit.const Unit).language world counts Q 0 0 0
+    trueBit.language trueBit.language trueBit.language world counts Q 0 0 0
     (copy_sound Q) (copy_sound (Q + 0))
     (fun _ _ => isQueryBoundP_pure ..)
   rw [add_zero] at h
@@ -112,10 +112,10 @@ private def readTwiceDecision : OracleComp bitSpec (Option Bool) := do
   let b ← liftM (bitSpec.query ())
   return some (a != b)
 
-private def readTwice : NARG.Verifier bitSpec Unit Unit (fun _ => Bool) where
+private def readTwice : NARG.Verifier bitSpec Unit Unit Bool where
   decide _ _ _ := OptionT.mk readTwiceDecision
 
-private def rejectEqual : NARG.Verifier bitSpec Bool Unit (fun _ => Unit) where
+private def rejectEqual : NARG.Verifier bitSpec Bool Unit Unit where
   decide b _ _ := if b then pure () else failure
 
 private abbrev countAll (_ : ℕ ⊕ Unit) : Prop := True
@@ -146,10 +146,10 @@ private theorem readTwice_false (m : Bool) (st st' : bitSpec.QueryCache)
 
 private theorem readTwice_sound (Q : ℕ) :
     NARG.Verifier.soundness readTwice cachedWorld countAll input.language
-      (middle.const Unit).language Q 0 := by
+      middle.language Q 0 := by
   intro ProverOut adv
   let : MeasurableSpace Unit := ⊤
-  let RunOutcome := Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Bool)
+  let RunOutcome := Outcome plainRoles (Protocol.narg Unit) ProverOut Bool
   let : MeasurableSpace RunOutcome := ⊤
   have hm : MeasurableSet {z : Unit × RunOutcome | z.1 ∉ input.language ∧
       ∃ t, z.2.2.2 = some t ∧ t ∈ middle.language} :=
@@ -189,7 +189,7 @@ private theorem readTwice_sound (Q : ℕ) :
 
 private theorem rejectEqual_sound (Q : ℕ) :
     NARG.Verifier.soundness rejectEqual cachedWorld countAll middle.language
-      (NARG.Verifier.proofOutput Unit).language Q 0 := by
+      NARG.Verifier.proofOutput.language Q 0 := by
   apply NARG.Verifier.soundness_of_decide
   intro b hf _ t h
   have hb : b = false := by cases b <;> simp_all [middle, Relation.language]
@@ -211,9 +211,9 @@ rejects. The first decision adds two queries to the second adversary's budget. -
 example (Q : ℕ) :
     NARG.Verifier.soundness (NARG.Verifier.seq readTwice rejectEqual) cachedWorld countAll
       input.language
-      (NARG.Verifier.proofOutput (Unit × Unit)).language Q 0 := by
+      NARG.Verifier.proofOutput.language Q 0 := by
   have h := NARG.Verifier.soundness_seq readTwice rejectEqual input.language middle.language
-    (NARG.Verifier.proofOutput Unit).language cachedWorld countAll Q 2 0 0
+    NARG.Verifier.proofOutput.language cachedWorld countAll Q 2 0 0
     (readTwice_sound Q) (rejectEqual_sound (Q + 2))
     (fun _ _ => readTwice_cost)
   simpa only [add_zero] using h

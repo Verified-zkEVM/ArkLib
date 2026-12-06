@@ -401,7 +401,7 @@ compiler never receives the input family as a runtime argument and an instance a
 input family, such as `verifier`, stays executable. -/
 @[macro_inline]
 def verifierOn : OracleVerifier ambient (protocolOn R M eval n) (Spec.StatementRound R n 0)
-    (fun _ => Spec.StatementRound R n (Fin.last n)) inputs (fun _ => inputs) where
+    (Spec.StatementRound R n (Fin.last n)) inputs inputs where
   decide stmt p v := OptionT.mk (simulateQ (pathLift ambient inputs p)
     (simulateQ (routeOn R deg M eval n p)
       (legacyProgram R deg n D ambient stmt (viewChallengesOn v))))
@@ -412,8 +412,8 @@ end On
 /-- The Sumcheck oracle verifier: the legacy decision fold on the view's challenges, with every
 message query routed to its oracle node. The output oracle is the input polynomial. -/
 def verifier : OracleVerifier ambient (protocol R deg n) (Spec.StatementRound R n 0)
-    (fun _ => Spec.StatementRound R n (Fin.last n)) (Spec.polynomialFamily R n deg)
-    (fun _ => Spec.polynomialFamily R n deg) :=
+    (Spec.StatementRound R n (Fin.last n)) (Spec.polynomialFamily R n deg)
+    (Spec.polynomialFamily R n deg) :=
   verifierOn R deg n D ambient _ _ (Spec.polynomialFamily R n deg)
 
 omit [SampleableType R] in
@@ -506,8 +506,7 @@ theorem run_verifier_foldRounds {State : ℕ → Type} {Out : Type}
           (decodeTranscript n (foldTranscript msg (fun k st => next k st (msg k st)) n st
             chals))).map fun t => (t, oStmt)⟩ :
           Outcome oracleRoles (protocol R deg n) (fun _ => Out)
-            (fun _ =>
-              Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i))) <$>
+            (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i))) <$>
         drawChallenges n (fun c =>
           liftM ((ambient + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))) := by
   rw [Interactive.OracleVerifier.run_eq]
@@ -527,8 +526,7 @@ theorem run_verifier_honestProver (stmt : Spec.StatementRound R n 0)
         (legacyVerdict R deg n D ambient stmt
           (decodeTranscript n (honestTranscript D stmt oStmt chals))).map fun t => (t, oStmt)⟩ :
           Outcome oracleRoles (protocol R deg n) (fun _ => HonestOutput R deg n)
-            (fun _ =>
-              Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i))) <$>
+            (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i))) <$>
         drawChallenges n (fun c =>
           liftM ((ambient + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))) :=
   run_verifier_foldRounds D _ _ _ _ stmt oStmt

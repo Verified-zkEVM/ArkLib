@@ -22,7 +22,7 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol' : Protocol} {StmtIn : Type} {StmtOut : Path protocol' → Type} {Out : StmtIn → Path
+  {protocol' : Protocol} {StmtIn : Type} {StmtOut : Type} {Out : StmtIn → Path
     protocol' → Type}
 
 /-- Use the messages and output of a prover strategy that plays the protocol on a fixed
@@ -50,7 +50,7 @@ def SROutcome.toOutcome (result : SROutcome ambient StmtIn protocol' Out StmtOut
     (stmt : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt tr.path) StmtOut :=
   ⟨result.stmt, result.view.1,
     cast (congrArg (Out result.stmt) result.view.2.symm) result.proverOut,
-    cast (congrArg (fun path => Option (StmtOut path)) result.view.2.symm) result.verdict⟩
+    cast (congrArg (fun _ => Option StmtOut) result.view.2.symm) result.verdict⟩
 
 private theorem simulateQ_withQueryLog_bind_fst {ι₀ ι₁ α β : Type}
     {spec₀ : OracleSpec ι₀} {spec₁ : OracleSpec ι₁}
@@ -74,7 +74,7 @@ private theorem map_srGame_ofProverStrategy (V : Verifier verifierSpec protocol'
       let verdict ← simulateQ QueryImpl.verifierWithCoins
         ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) view).run
       pure ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
-        cast (congrArg (fun path => Option (StmtOut path)) view.2.symm) verdict⟩) := by
+        cast (congrArg (fun _ => Option StmtOut) view.2.symm) verdict⟩) := by
   let finish (z : (stmt : StmtIn) × (path : Path protocol') × Out stmt path) :
       OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol'))
         ((stmt : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt tr.path) StmtOut) := do
@@ -82,7 +82,7 @@ private theorem map_srGame_ofProverStrategy (V : Verifier verifierSpec protocol'
     let decision := ((V.liftWorld embedding).decide z.1 z.2.1 view).run
     let ⟨verdict, _⟩ ← simulateQ QueryImpl.verifierWithCoins decision.withQueryLog
     pure ⟨z.1, view.1, cast (congrArg (Out z.1) view.2.symm) z.2.2,
-      cast (congrArg (fun path => Option (StmtOut path)) view.2.symm) verdict⟩
+      cast (congrArg (fun _ => Option StmtOut) view.2.symm) verdict⟩
   simp only [srGame, _root_.map_bind, LawfulApplicative.map_pure, SROutcome.toOutcome]
   change ((SRProver.ofProverStrategy stmt p).withQueryLog >>= fun z => finish z.1) = _
   have dropLog : ((SRProver.ofProverStrategy stmt p).withQueryLog >>= fun z => finish z.1) =
@@ -95,10 +95,10 @@ private theorem map_srGame_ofProverStrategy (V : Verifier verifierSpec protocol'
   apply bind_congr
   intro view
   let decision := ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) view).run
-  let pack (verdict : Option (StmtOut (Generic.Transcript.path tr))) :
+  let pack (verdict : Option StmtOut) :
       (stmt : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt tr.path) StmtOut :=
     ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
-      cast (congrArg (fun path => Option (StmtOut path)) view.2.symm) verdict⟩
+      cast (congrArg (fun _ => Option StmtOut) view.2.symm) verdict⟩
   exact simulateQ_withQueryLog_bind_fst QueryImpl.verifierWithCoins decision
     (fun v => pure (pack v))
 
@@ -139,7 +139,7 @@ theorem Verifier.runStage_srGame_ofProverStrategy
       world stmt p state
     (fun _ out view verdict =>
       ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
-        cast (congrArg (fun path => Option (StmtOut path)) view.2.symm) verdict⟩) embedding
+        cast (congrArg (fun _ => Option StmtOut) view.2.symm) verdict⟩) embedding
 
 /-- Running state restoration on the messages of an interactive prover gives the same joint
 distribution of statement and outcome as running that prover with cached challenges at the fixed

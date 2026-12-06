@@ -84,8 +84,8 @@ theorem simulate_decision {State : ℕ → Type} {T : Type} (checks : RoundCheck
 def verifier {ι : Type} (ambient : OracleSpec ι) (inputs : OracleBundle)
     {State : ℕ → Type} {T : Type}
     (checks : RoundChecks R State) (finish : State 0 → T) (k : ℕ) :
-    OracleVerifier ambient (protocol R M evaluate k) (State k) (fun _ => T) inputs
-      (fun _ => inputs) where
+    OracleVerifier ambient (protocol R M evaluate k) (State k) T inputs
+      inputs where
   decide st p v := OptionT.mk (simulateQ (pathLift ambient inputs p)
     (decision checks finish k st p v))
   outputMap _ _ _ := OracleMap.fst _ _
@@ -118,7 +118,7 @@ theorem verifier_run {ι : Type} (ambient : OracleSpec ι) (inputs : OracleBundl
         (sampler oracleRoles _ (fun c => liftM
           ((ambient + challengeSpec oracleRoles (protocol R M evaluate k)).query (.inr c))))
       pure (⟨tr, out, (verdict evaluate checks finish k st tr).map (fun t => (t, data))⟩ :
-        Outcome oracleRoles _ Out (fun _ => T × inputs.Data))) := by
+        Outcome oracleRoles _ Out (T × inputs.Data))) := by
   rw [OracleVerifier.run_eq]
   refine bind_congr fun result => ?_
   rcases result with ⟨tr, out, u⟩

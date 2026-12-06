@@ -43,7 +43,7 @@ section Native
 variable {StmtIn StmtOut W : Type} {protocol : Protocol} {Out : StmtIn → Path protocol → Type}
   [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
-  (V : Interactive.Verifier []ₒ protocol StmtIn (fun _ => StmtOut))
+  (V : Interactive.Verifier []ₒ protocol StmtIn StmtOut)
   (counts : ℕ ⊕ (PEmpty ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred
     counts]
   (Q : ℕ) (ε : ENNReal)
@@ -51,7 +51,7 @@ variable {StmtIn StmtOut W : Type} {protocol : Protocol} {Out : StmtIn → Path 
 /-- Empty-world keyed soundness at `Q` is equivalent to bounding the soundness failure
 probability by `ε` for every prover output family and every prover within `Q`. -/
 theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
-    V.srSoundness srEmptyWorld counts langIn (fun _ => langOut) Q ε ↔
+    V.srSoundness srEmptyWorld counts langIn langOut Q ε ↔
       ∀ (Out : StmtIn → Path protocol → Type) (adv : SRProver []ₒ StmtIn protocol Out),
         IsQueryBoundP adv counts Q →
         Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
@@ -59,25 +59,25 @@ theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
             (obs.stmt, obs.verdict)] ≤ ε := by
   let : MeasurableSpace StmtIn := ⊤
   let : ∀ (Out : StmtIn → Path protocol → Type), MeasurableSpace (SROutcome []ₒ StmtIn protocol Out
-    (fun _ => StmtOut)) :=
+    StmtOut) :=
     fun _ => ⊤
   have same (Out : StmtIn → Path protocol → Type) (adv : SRProver []ₒ StmtIn protocol Out) :
       let p := (srEmptyWorld.prod (.cached _)).experiment
-        ((fun (obs : SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut)) => (obs.stmt, obs))
+        ((fun (obs : SROutcome []ₒ StmtIn protocol Out StmtOut) => (obs.stmt, obs))
           <$> srGame V adv)
-      𝒟[p] {(stmt, obs) : StmtIn × SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut) |
+      𝒟[p] {(stmt, obs) : StmtIn × SROutcome []ₒ StmtIn protocol Out StmtOut |
         stmt ∉ langIn ∧ ∃ t, obs.verdict = some t ∧ t ∈ langOut} =
         Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
           _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
             (obs.stmt, obs.verdict)] := by
-    let event (z : StmtIn × SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut)) :=
+    let event (z : StmtIn × SROutcome []ₒ StmtIn protocol Out StmtOut) :=
       z.1 ∉ langIn ∧
         ∃ t, z.2.verdict = some t ∧ t ∈ langOut
     have hm : MeasurableSet {z | event z} :=
       (measurable_fst (MeasurableSet.of_discrete
           (s := langInᶜ))).inter
             (measurable_snd (MeasurableSet.of_discrete
-              (s := {x : SROutcome []ₒ StmtIn protocol Out (fun _ => StmtOut) |
+              (s := {x : SROutcome []ₒ StmtIn protocol Out StmtOut |
                 ∃ t, x.verdict = some t ∧ t ∈ langOut})))
     dsimp only
     rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm),
@@ -100,14 +100,13 @@ section Knowledge
 variable {StmtIn W : Type} {protocol : Protocol} {Out : StmtIn → Path protocol → Type}
   [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
-  (V : Interactive.Verifier []ₒ protocol StmtIn (fun _ => Bool))
+  (V : Interactive.Verifier []ₒ protocol StmtIn Bool)
   (counts : ℕ ⊕ (PEmpty ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred
     counts]
   (Q : ℕ) (ε : ENNReal)
 
-local notation "RunOutcome" => SROutcome []ₒ StmtIn protocol Out (fun _ => Bool)
-local notation "AcceptRelation" => Relation.const (legacyRel IP.acceptRelation)
-    (Path protocol)
+local notation "RunOutcome" => SROutcome []ₒ StmtIn protocol Out Bool
+local notation "AcceptRelation" => legacyRel IP.acceptRelation
 local notation "witness" => (fun _ _ _ _ _ => some ())
 local notation "readWitness" => (fun _ _ _ => id)
 
@@ -186,7 +185,7 @@ variable [Finite (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "legacyCounts" => _root_.Verifier.StateRestoration.isSrChallengeMove
   (StmtIn := StmtIn) (Salt := Salt) (pSpec := pSpec) (oSpec := []ₒ)
-local notation "AcceptRelation" => Relation.const (legacyRel IP.acceptRelation) (Path Tree)
+local notation "AcceptRelation" => legacyRel IP.acceptRelation
 
 /-- Single-salt legacy SR soundness with uniform table sampling gives keyed SR soundness.
 Each keyed query costs one legacy move, and both games have the same error. -/
@@ -198,7 +197,7 @@ theorem srSoundness_of_legacy
     (h : _root_.Verifier.StateRestoration.soundnessQueryBounded
       init IP.emptyImpl langIn langOut V legacyCounts Q ε) :
     (embedSaltedVerifier Salt V).srSoundness srEmptyWorld (srCounts StmtIn Salt pSpec)
-      langIn (fun _ => langOut) Q ε := by
+      langIn langOut Q ε := by
   apply (srSoundness_iff_program _ _ _ _ langIn langOut).mpr
   intro Out adv hAdv
   rw [srSoundnessFailure_eq_legacy init hInit]
@@ -213,7 +212,7 @@ theorem srSoundness_of_legacy_unbounded
     (h : _root_.Verifier.StateRestoration.soundness
       init IP.emptyImpl langIn langOut V ε) (Q : ℕ) :
     (embedSaltedVerifier Salt V).srSoundness srEmptyWorld (srCounts StmtIn Salt pSpec)
-      langIn (fun _ => langOut) Q ε :=
+      langIn langOut Q ε :=
   srSoundness_of_legacy init hInit V langIn langOut Q ε (fun P _ => h P)
 
 /-- Under uniform challenge sampling, a fixed legacy IP extractor with error at most `ε` for

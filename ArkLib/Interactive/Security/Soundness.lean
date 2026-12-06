@@ -25,9 +25,8 @@ states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Sec
 ## From the paper to the Lean definition
 
 * **Languages.** Soundness reads only languages: `inputLanguage : Set StmtIn`, and
-  `outputLanguage ctx : Set (StmtOut ctx)` for each context `ctx`. For a relation `R`, pass
-  `R.language`, the statements with a witness (`Relation/Basic.lean`); for a family of output
-  relations `R'`, pass `R'.language`.
+  `outputLanguage : Set StmtOut`. For a relation `R`, pass `R.language`, the statements with a
+  witness (`Relation/Basic.lean`).
 * **The provers.** The adversary chooses the input statement. For an `AdversaryModel` `M`
   (`Security/Model.lean`), `M.Adv` is the type of adversaries, and `M.outcome adv` is the joint
   distribution of the chosen statement and the outcome. The classical model uses
@@ -36,7 +35,7 @@ states the reduction form as `Verifier.soundness` in `ArkLib/OracleReduction/Sec
 * **The challenges.** The supplied oracle answers both ambient and challenge queries. The
   public-coin verifier can use `world.prod (.fresh _)` to sample independent uniform challenges.
 * **The event.** For the chosen statement `stmt` and the outcome `obs`, the event is
-  `stmt ∉ inputLanguage ∧ ∃ stmtOut, verdict obs = some stmtOut ∧ stmtOut ∈ outputLanguage _`.
+  `stmt ∉ inputLanguage ∧ ∃ stmtOut, verdict obs = some stmtOut ∧ stmtOut ∈ outputLanguage`.
   Rejection gives verdict `none`, and a failed run contributes no mass.
 * **The bound.** `M.outcome adv event ≤ ε`. The statement and outcome spaces are discrete, so the
   event is measurable and its measure is the probability of the event. The book allows `ε(x)` to
@@ -71,31 +70,26 @@ that `stmt ∉ inputLanguage` and the verdict accepts an output in `outputLangua
 The statement and outcome spaces are discrete. The event is the product of a set of statements
 and a set of outcomes, so it is measurable in the product space and its measure is its
 probability. -/
-def AdversaryModel.soundness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
+def AdversaryModel.soundness {StmtIn Outcome StmtOut : Type}
     [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     (M : AdversaryModel StmtIn Outcome) (inputLanguage : Set StmtIn)
-    (outputLanguage : (ctx : Context) → Set (StmtOut ctx))
-    (context : Outcome → Context) (verdict : (obs : Outcome) → Option (StmtOut (context obs)))
-    (ε : ℝ≥0∞) : Prop :=
+    (outputLanguage : Set StmtOut) (verdict : Outcome → Option StmtOut) (ε : ℝ≥0∞) : Prop :=
   ∀ adv, M.outcome adv {(stmt, obs) : StmtIn × Outcome | stmt ∉ inputLanguage ∧
-    ∃ stmtOut, verdict obs = some stmtOut ∧ stmtOut ∈ outputLanguage (context obs)} ≤ ε
+    ∃ stmtOut, verdict obs = some stmtOut ∧ stmtOut ∈ outputLanguage} ≤ ε
 
 /-- Tagging a family gives the usual soundness bound for each statement outside the input
 language. -/
-theorem AdversaryModel.soundness_ofFamily_iff {StmtIn Outcome Context : Type} {StmtOut : Context →
-    Type}
+theorem AdversaryModel.soundness_ofFamily_iff {StmtIn Outcome StmtOut : Type}
     [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     {Adv : StmtIn → Type*} {outcome : (stmt : StmtIn) → Adv stmt → MeasureTheory.Measure Outcome}
     {h : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1} {inputLanguage : Set StmtIn}
-    {outputLanguage : (ctx : Context) → Set (StmtOut ctx)} {context : Outcome → Context}
-    {verdict : (obs : Outcome) → Option (StmtOut (context obs))} {ε : ℝ≥0∞} :
-    (AdversaryModel.ofFamily Adv outcome h).soundness inputLanguage outputLanguage context verdict
-      ε ↔
+    {outputLanguage : Set StmtOut} {verdict : Outcome → Option StmtOut} {ε : ℝ≥0∞} :
+    (AdversaryModel.ofFamily Adv outcome h).soundness inputLanguage outputLanguage verdict ε ↔
       ∀ stmt ∉ inputLanguage, ∀ adv : Adv stmt,
         outcome stmt adv {obs | ∃ stmtOut, verdict obs = some stmtOut ∧
-          stmtOut ∈ outputLanguage (context obs)} ≤ ε := by
+          stmtOut ∈ outputLanguage} ≤ ε := by
   unfold AdversaryModel.soundness
   simp only [AdversaryModel.ofFamily, Sigma.forall, (measurableEmbedding_prodMk_left _).map_apply]
   constructor
@@ -114,23 +108,23 @@ For every prover output type `ProverOut`, every `stmt ∉ inputLanguage` and eve
 that fails in `m` adds no mass to this event. -/
 def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles protocol) α → m α)
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) : Prop :=
   ∀ (ProverOut : Transcript protocol → Type), ∀ stmt ∉ inputLanguage,
     ∀ prover : ProverStrategy ambient protocol ProverOut,
-      Pr{let ⟨transcript, _, decision⟩ ← run (V.run stmt prover)}[
-        ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage transcript.path] ≤ ε
+      Pr{let ⟨_, _, decision⟩ ← run (V.run stmt prover)}[
+        ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage] ≤ ε
 
 /-- `Verifier.soundnessUsing` with the run's oracle queries answered by `handler`. -/
 abbrev Verifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (handler : QueryImpl (ambient + challengeSpec plainRoles protocol) m)
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing (simulateQ handler) inputLanguage outputLanguage ε
 
@@ -140,22 +134,22 @@ maps `m` into a monad with a probability semantics. -/
 def Verifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
     [Monad m] [Monad n] [EvalDistSemantics n]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient m)
     (run : {α : Type} → m α → n α)
-    (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (outputLanguage : Set StmtOut)
     (stmt : StmtIn) (tr : Transcript protocol) : Prop :=
   0 < Pr{let decision ← run (simulateQ impl
       (V.decide stmt tr.path (toPlainView protocol tr)).run)}[
-        ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage tr.path]
+        ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage]
 
 /-- `Verifier.validAcceptanceUsing` when `impl` already lands in a monad with a probability
 semantics. -/
 def Verifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient m)
-    (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (outputLanguage : Set StmtOut)
     (stmt : StmtIn) (tr : Transcript protocol) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) outputLanguage stmt tr
 
@@ -166,29 +160,27 @@ output oracles, read from the verifier's output map. An indexed family of input 
 `OracleBundle.ofIndexed A O`. -/
 def OracleVerifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-    {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (run : {α : Type} → OracleComp (ambient + challengeSpec oracleRoles protocol) α → m α)
     (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : (path : Path protocol) → Set (OracleVerifier.Output StmtOut outputOracles
-      path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) : Prop :=
   ∀ (ProverOut : OracleTranscript protocol → Type), ∀ stmt ∉ inputLanguage,
     ∀ prover : OracleProverStrategy ambient protocol ProverOut,
-      Pr{let ⟨transcript, _, decision⟩ ← run (V.run stmt.1 stmt.2 prover)}[
-        ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage transcript.path] ≤ ε
+      Pr{let ⟨_, _, decision⟩ ← run (V.run stmt.1 stmt.2 prover)}[
+        ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage] ≤ ε
 
 /-- `OracleVerifier.soundnessUsing` with the run's oracle queries answered by `handler`. -/
 abbrev OracleVerifier.soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-    {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (handler : QueryImpl (ambient + challengeSpec oracleRoles protocol) m)
     (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : (path : Path protocol) → Set (OracleVerifier.Output StmtOut outputOracles
-      path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing (simulateQ handler) inputLanguage outputLanguage ε
 
@@ -199,13 +191,12 @@ in `tr`. The event asks for the output statement together with its output oracle
 def OracleVerifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
     [Monad m] [Monad n] [EvalDistSemantics n]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-    {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
       (impl : QueryImpl ambient m)
     (run : {α : Type} → m α → n α)
-    (outputLanguage : (path : Path protocol) → Set (OracleVerifier.Output StmtOut outputOracles
-      path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (stmt : StmtIn × inputOracles.Data)
     (tr : OracleTranscript protocol) : Prop :=
   let path := tr.path
@@ -216,18 +207,17 @@ def OracleVerifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type
       ((pathBundle inputOracles protocol path).answer pathData)
   0 < Pr{let decision ← run (simulateQ handler (V.decide stmt.1 path view).run)}[
     ∃ stmtOut, decision = some stmtOut ∧
-      (stmtOut, (V.outputMap stmt.1 path view).f pathData) ∈ outputLanguage path]
+      (stmtOut, (V.outputMap stmt.1 path view).f pathData) ∈ outputLanguage]
 
 /-- `OracleVerifier.validAcceptanceUsing` when `impl` already lands in a monad with a
 probability semantics. -/
 def OracleVerifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-    {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
       (impl : QueryImpl ambient m)
-    (outputLanguage : (path : Path protocol) → Set (OracleVerifier.Output StmtOut outputOracles
-      path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (stmt : StmtIn × inputOracles.Data)
     (tr : OracleTranscript protocol) : Prop :=
   V.validAcceptanceUsing impl (fun x => x) outputLanguage stmt tr
@@ -236,26 +226,26 @@ def OracleVerifier.validAcceptanceWith {m : Type → Type v} [Monad m] [EvalDist
 classical model `V.classicalModel oracle`, for every prover output type `ProverOut`.
 
 The oracle answers world and challenge queries. Every prover can also draw uniform private
-coins. The output language is judged at the shape path of the run. -/
+coins. -/
 abbrev Verifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type}
+    {protocol : Protocol} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : Transcript protocol → Type,
   letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   letI : MeasurableSpace StmtIn := ⊤
   (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
-    (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2) ε
+    (fun obs => obs.2.2) ε
 
 /-- Classical soundness bounds the outcome distribution separately for every statement outside
 the input language. -/
 theorem Verifier.soundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type}
+    {protocol : Protocol} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) :
     V.soundness oracle inputLanguage outputLanguage ε ↔
       ∀ (ProverOut : Transcript protocol → Type),
@@ -263,8 +253,8 @@ theorem Verifier.soundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec
         ∀ stmt ∉ inputLanguage,
           ∀ prover : ProverStrategy (unifSpec + ambient) protocol ProverOut,
             𝒟[oracle.experiment (V.runWithCoins stmt prover)]
-              {⟨transcript, _, decision⟩ : Outcome plainRoles protocol ProverOut StmtOut |
-                ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage transcript.path} ≤
+              {⟨_, _, decision⟩ : Outcome plainRoles protocol ProverOut StmtOut |
+                ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage} ≤
               ε := by
   unfold Verifier.soundness
   apply forall_congr'
@@ -277,10 +267,10 @@ theorem Verifier.soundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec
 private coin slot, when the interpretation reassociates the run's queries before evaluating
 the classical experiment. -/
 theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type}
+    {protocol : Protocol} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) :
     V.soundness oracle inputLanguage outputLanguage ε ↔
       (V.liftWorld (ambient := unifSpec + ambient) inferInstance).soundnessUsing
@@ -296,10 +286,10 @@ theorem Verifier.soundness_iff_soundnessUsing {ι : Type} {StmtIn : Type} {ambie
 
 /-- Classical soundness bounds each prover that uses only the world oracle. -/
 theorem Verifier.soundnessUsing_of_soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type}
+    {protocol : Protocol} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞)
     (h : V.soundness oracle inputLanguage outputLanguage ε) :
     V.soundnessUsing (fun program => oracle.experiment (liftComp program _)) inputLanguage
@@ -316,32 +306,30 @@ theorem Verifier.soundnessUsing_of_soundness {ι : Type} {StmtIn : Type} {ambien
 statement and the data of the input oracles, and the output claim includes the data of the
 output oracles. Otherwise it is `Verifier.soundness`. -/
 abbrev OracleVerifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : (path : Path protocol) → Set (OracleVerifier.Output StmtOut outputOracles
-      path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : OracleTranscript protocol → Type,
   letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
     outputOracles)) := ⊤
   letI : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
   (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
-    (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2) ε
+    (fun obs => obs.2.2) ε
 
 /-- Classical soundness bounds the outcome distribution separately for every statement outside
 the input language. -/
 theorem OracleVerifier.soundness_iff {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : (path : Path protocol) → Set (OracleVerifier.Output StmtOut outputOracles
-      path)) (ε : ℝ≥0∞) :
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
     V.soundness oracle inputLanguage outputLanguage ε ↔
       ∀ (ProverOut : OracleTranscript protocol → Type),
         letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output
@@ -349,9 +337,9 @@ theorem OracleVerifier.soundness_iff {ι : Type} {StmtIn : Type}
         ∀ stmt ∉ inputLanguage,
           ∀ prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut,
             𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 prover)]
-              {⟨transcript, _, decision⟩ : Outcome oracleRoles protocol ProverOut
+              {⟨_, _, decision⟩ : Outcome oracleRoles protocol ProverOut
                   (OracleVerifier.Output StmtOut outputOracles) |
-                ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage transcript.path} ≤
+                ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage} ≤
               ε := by
   unfold OracleVerifier.soundness
   apply forall_congr'
@@ -366,13 +354,12 @@ private coin slot, when the interpretation reassociates the run's queries before
 the classical experiment. -/
 theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : (path : Path protocol) → Set (OracleVerifier.Output StmtOut outputOracles
-      path)) (ε : ℝ≥0∞) :
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
     V.soundness oracle inputLanguage outputLanguage ε ↔
       (V.liftWorld (ambient := unifSpec + ambient) inferInstance).soundnessUsing
         (fun program => oracle.experiment program.reassocRight)
@@ -389,13 +376,12 @@ theorem OracleVerifier.soundness_iff_soundnessUsing {ι : Type} {StmtIn : Type}
 /-- Classical soundness bounds each prover that uses only the world oracle. -/
 theorem OracleVerifier.soundnessUsing_of_soundness {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : (path : Path protocol) → Set (OracleVerifier.Output StmtOut outputOracles
-      path)) (ε : ℝ≥0∞)
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞)
     (h : V.soundness oracle inputLanguage outputLanguage ε) :
     V.soundnessUsing (fun program => oracle.experiment (liftComp program _)) inputLanguage
       outputLanguage ε := by
@@ -423,29 +409,29 @@ probability. The state is existential because the interaction before the decisio
 the ambient oracles in any state. -/
 def Verifier.validAcceptance {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol :
     Protocol}
-    {StmtOut : Path protocol → Type} (V : Verifier ambient protocol StmtIn StmtOut)
+    {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : StmtIn) (tr : Transcript
       protocol)
-    (outputLanguage : Set (StmtOut tr.path)) : Prop :=
-  letI : MeasurableSpace (Option (StmtOut tr.path)) := ⊤
+    (outputLanguage : Set StmtOut) : Prop :=
+  letI : MeasurableSpace (Option StmtOut) := ⊤
   ∃ state : σ, 0 < 𝒟[((simulateQ impl
     (V.decide stmt (Generic.Transcript.path tr) (toPlainView protocol tr)).run).run' state :
-      ProbComp (Option (StmtOut tr.path)))]
+      ProbComp (Option StmtOut))]
         {decision | ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage}
 
 /-- `validAcceptance` holds exactly when, from some ambient state, an accepting result with a
 valid output lies in the support of the decision. -/
 theorem Verifier.validAcceptance_iff_support {ι σ : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol → Type} (V : Verifier
+    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type} (V : Verifier
       ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : StmtIn) (tr : Transcript protocol)
-    (outputLanguage : Set (StmtOut tr.path)) :
+    (outputLanguage : Set StmtOut) :
     V.validAcceptance impl stmt tr outputLanguage ↔
       ∃ state stmtOut final, (some stmtOut, final) ∈ support
         ((simulateQ impl (V.decide stmt tr.path
           (toPlainView protocol tr)).run).run state) ∧ stmtOut ∈ outputLanguage := by
-  let : MeasurableSpace (Option (StmtOut tr.path)) := ⊤
+  let : MeasurableSpace (Option StmtOut) := ⊤
   unfold Verifier.validAcceptance
   simp only [← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff,
     StateT.run'_eq, _root_.support_map, Set.mem_image]
@@ -458,22 +444,22 @@ theorem Verifier.validAcceptance_iff_support {ι σ : Type} {StmtIn : Type}
 /-- `validAcceptance` is `validAcceptanceUsing` run from some ambient state. -/
 theorem Verifier.validAcceptance_iff_validAcceptanceUsing {ι σ : Type} {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type} (V : Verifier ambient protocol StmtIn StmtOut)
+    {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : StmtIn) (tr : Transcript
       protocol)
-    (outputLanguage : (path : Path protocol) → Set (StmtOut path)) :
-    V.validAcceptance impl stmt tr (outputLanguage tr.path) ↔
+    (outputLanguage : Set StmtOut) :
+    V.validAcceptance impl stmt tr outputLanguage ↔
       ∃ state : σ, V.validAcceptanceUsing impl (fun x => x.run' state)
         outputLanguage stmt tr := by
   unfold Verifier.validAcceptance Verifier.validAcceptanceUsing
   dsimp only
-  let : MeasurableSpace (Option (StmtOut tr.path)) := ⊤
+  let : MeasurableSpace (Option StmtOut) := ⊤
   exact exists_congr fun state => by rw [prEvent_eq_evalDist_of_discrete]
 
 namespace OracleVerifier
 variable {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- `Verifier.validAcceptance` for an oracle verifier. The decision's oracle queries are
 answered from the input data `stmt.2` and the oracle messages in `tr`. The output statement
@@ -481,12 +467,12 @@ together with its output oracle data must lie in `outputLanguage`. -/
 def validAcceptance (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol)
-    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles tr.path)) : Prop :=
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) : Prop :=
   let path := Generic.Transcript.path tr
   let view := toView protocol tr
   let pathData : (pathBundle inputOracles protocol path).Data := (stmt.2, oracleMessages protocol
     tr)
-  letI : MeasurableSpace (Option (StmtOut path)) := ⊤
+  letI : MeasurableSpace (Option StmtOut) := ⊤
   let handler : QueryImpl (ambient + (pathBundle inputOracles protocol path).spec)
       (StateT σ ProbComp) := QueryImpl.addLift impl
         ((pathBundle inputOracles protocol path).answer pathData)
@@ -500,14 +486,14 @@ theorem validAcceptance_iff_support (V : OracleVerifier ambient protocol StmtIn 
     inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol)
-    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles tr.path)) :
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) :
     V.validAcceptance impl stmt tr outputLanguage ↔
       ∃ state stmtOut final, (some stmtOut, final) ∈ support
         ((simulateQ impl (V.decideWith stmt.1 tr.path
           (toView protocol tr) (stmt.2, oracleMessages protocol tr))).run state) ∧
         (stmtOut, (V.outputMap stmt.1 tr.path (toView protocol tr)).f
           (stmt.2, oracleMessages protocol tr)) ∈ outputLanguage := by
-  let : MeasurableSpace (Option (StmtOut tr.path)) := ⊤
+  let : MeasurableSpace (Option StmtOut) := ⊤
   simp only [validAcceptance, OracleVerifier.simulateQ_decideWith,
     ← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff,
     StateT.run'_eq, _root_.support_map, Set.mem_image]
@@ -522,14 +508,13 @@ theorem validAcceptance_iff_validAcceptanceUsing
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol)
-    (outputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output StmtOut outputOracles path)) :
-    V.validAcceptance impl stmt tr (outputLanguage tr.path) ↔
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) :
+    V.validAcceptance impl stmt tr outputLanguage ↔
       ∃ state : σ, V.validAcceptanceUsing impl (fun x => x.run' state)
         outputLanguage stmt tr := by
   unfold validAcceptance validAcceptanceUsing
   dsimp only
-  let : MeasurableSpace (Option (StmtOut tr.path)) := ⊤
+  let : MeasurableSpace (Option StmtOut) := ⊤
   exact exists_congr fun state => by rw [prEvent_eq_evalDist_of_discrete]
 
 end OracleVerifier

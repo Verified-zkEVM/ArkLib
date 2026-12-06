@@ -70,15 +70,15 @@ theorem SRProver.isQueryBoundP_toNARG_iff (adv : SRProver ambient StmtIn protoco
     IsQueryBoundP (adv.toNARG pack).nargProgram counts Q ↔ IsQueryBoundP adv counts Q := by
   rw [nargProgram_toNARG, isQueryBoundP_map_iff]
 
-variable {StmtOut : Path protocol → Type} (V : Verifier ambient protocol StmtIn StmtOut) {α : Type}
+variable {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut) {α : Type}
 
 private def decidePath (stmt : StmtIn) (path : Path protocol) :
-    OracleComp (unifSpec + World) (Option (StmtOut path)) := do
+    OracleComp (unifSpec + World) (Option StmtOut) := do
   let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
   simulateQ QueryImpl.verifierWithCoins (V.decide stmt path view).run
 
 private theorem map_srGame (adv : SRProver ambient StmtIn protocol Payload)
-    (f : (stmt : StmtIn) → (path' : Path protocol) → Payload stmt path' → Option (StmtOut path')
+    (f : (stmt : StmtIn) → (path' : Path protocol) → Payload stmt path' → Option StmtOut
       → α) :
     (fun obs => f obs.stmt obs.path obs.proverOut obs.verdict) <$> srGame V adv = (do
       let z ← adv
@@ -108,7 +108,7 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 
 private theorem map_nargGame (adv : AdaptiveProver World StmtIn (Protocol.narg (Path protocol))
     ProverOut)
-    (f : StmtIn → (path' : Path protocol) → ProverOut ⟨path', ()⟩ → Option (StmtOut path') → α) :
+    (f : StmtIn → (path' : Path protocol) → ProverOut ⟨path', ()⟩ → Option StmtOut → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.1 z.2.2.2) <$>
       ((world.prod (.cached _)).prod (.fresh _)).experiment (V.fiatShamir.adaptiveRun adv) =
     (world.prod (.cached _)).experiment (do
@@ -127,8 +127,7 @@ private theorem map_nargGame (adv : AdaptiveProver World StmtIn (Protocol.narg (
 /-- Package the path, payload and verdict of an SR outcome as a one-message outcome. -/
 def SROutcome.nargOutcome (obs : SROutcome ambient StmtIn protocol (fun _ path => ProverOut ⟨path,
     ()⟩) StmtOut) :
-    Outcome plainRoles (Protocol.narg (Path protocol)) ProverOut (fun path => StmtOut
-      (Protocol.narg.pathEquiv path)) :=
+    Outcome plainRoles (Protocol.narg (Path protocol)) ProverOut StmtOut :=
   ⟨⟨obs.path, ()⟩, obs.proverOut, obs.verdict⟩
 
 /-- Projecting the SR game to its compiled outcome preserves the entire adaptive outcome
@@ -139,9 +138,9 @@ theorem Verifier.experiment_fiatShamir_outcome
       (fun obs => (obs.stmt, obs.nargOutcome)) <$>
         (world.prod (.cached _)).experiment (srGame V adv.toSR) := by
   let pack (stmt : StmtIn) (path' : Path protocol) (out : ProverOut ⟨path', ()⟩) (v : Option
-    (StmtOut path')) :=
+    StmtOut) :=
     (stmt, (⟨⟨path', ()⟩, out, v⟩ : Outcome plainRoles (Protocol.narg (Path protocol)) ProverOut
-      (fun path' => StmtOut (Protocol.narg.pathEquiv path'))))
+      StmtOut))
   have h := map_nargGame V world adv pack
   change id <$> _ = _ at h
   rw [LawfulFunctor.id_map] at h
@@ -153,7 +152,7 @@ theorem Verifier.experiment_fiatShamir_outcome
 path and verdict, including rejection. -/
 theorem Verifier.experiment_fiatShamir_toSR
     (adv : AdaptiveProver World StmtIn (Protocol.narg (Path protocol)) ProverOut)
-    (f : StmtIn → (path' : Path protocol) → Option (StmtOut path') → α) :
+    (f : StmtIn → (path' : Path protocol) → Option StmtOut → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.2) <$>
       ((world.prod (.cached _)).prod (.fresh _)).experiment (V.fiatShamir.adaptiveRun adv) =
     (fun obs => f obs.stmt obs.path obs.verdict) <$>
@@ -164,7 +163,7 @@ theorem Verifier.experiment_fiatShamir_toSR
 /-- Sending the SR path as a proof preserves the interpreted distribution of statement, path and
 verdict. -/
 theorem Verifier.experiment_fiatShamir_toNARG (adv : SRProver ambient StmtIn protocol Payload)
-    (f : StmtIn → (path : Path protocol) → Option (StmtOut path) → α) :
+    (f : StmtIn → (path : Path protocol) → Option StmtOut → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.2) <$>
       ((world.prod (.cached _)).prod (.fresh _)).experiment
         (V.fiatShamir.adaptiveRun (adv.toNARG (ProverOut := fun tr => (stmt : StmtIn)
@@ -198,28 +197,27 @@ private theorem measurable_soundEvent {A B : Type} [MeasurableSpace A] [Discrete
 bounds on queries and error. Both games start with an empty statement-keyed challenge cache
 ([ChiesaYogev2024, v1.2, Lemma 14.2.1 and Theorem 14.3.1] and [CO25, Theorem 3.18]). -/
 theorem Verifier.fiatShamir_soundness_iff_sr (inputLanguage : Set StmtIn)
-    (outputLanguage : (path : Path protocol) → Set (StmtOut path)) (ε : ℝ≥0∞) :
+    (outputLanguage : Set StmtOut) (ε : ℝ≥0∞) :
     NARG.Verifier.soundness V.fiatShamir (world.prod (.cached _)) counts inputLanguage
       outputLanguage Q ε ↔
       V.srSoundness world counts inputLanguage outputLanguage Q ε := by
-  let bad (stmt : StmtIn) (path : Path protocol) (v : Option (StmtOut path)) :=
+  let bad (stmt : StmtIn) (path : Path protocol) (v : Option StmtOut) :=
     stmt ∉ inputLanguage ∧ ∃ t, v = some t ∧
-      t ∈ outputLanguage path
+      t ∈ outputLanguage
   have measurableEvent {A : Type} [MeasurableSpace A] [DiscreteMeasurableSpace A]
-      (path : A → Path protocol) (v : (a : A) → Option (StmtOut (path a))) :
+      (path : A → Path protocol) (v : (a : A) → Option (StmtOut)) :
       letI : MeasurableSpace StmtIn := ⊤
       MeasurableSet {z : StmtIn × A | bad z.1 (path z.2) (v z.2)} := by
     let : MeasurableSpace StmtIn := ⊤
     simpa only [bad, and_assoc] using measurable_soundEvent
       (fun x => x ∉ inputLanguage)
-      (fun a => ∃ t, v a = some t ∧ t ∈ outputLanguage (path a))
+      (fun a => ∃ t, v a = some t ∧ t ∈ outputLanguage)
   constructor
   · intro hs Payload adv
     let : MeasurableSpace StmtIn := ⊤
     let : MeasurableSpace (SROutcome ambient StmtIn protocol Payload StmtOut) := ⊤
     let Outcome := Outcome plainRoles (Protocol.narg (Path protocol))
-      (fun tr => (stmt : StmtIn) × Payload stmt tr.1) (fun path' => StmtOut
-        (Protocol.narg.pathEquiv path'))
+      (fun tr => (stmt : StmtIn) × Payload stmt tr.1) StmtOut
     let : MeasurableSpace Outcome := ⊤
     let pack (stmt : StmtIn) (path' : Path protocol) (out : Payload stmt path') : (x : StmtIn)
       × Payload x path' := ⟨stmt, out⟩
@@ -240,7 +238,7 @@ theorem Verifier.fiatShamir_soundness_iff_sr (inputLanguage : Set StmtIn)
     let : MeasurableSpace (SROutcome ambient StmtIn protocol (fun _ path' => ProverOut ⟨path', ()⟩)
       StmtOut) := ⊤
     let Outcome := Outcome plainRoles (Protocol.narg (Path protocol)) ProverOut
-      (fun path' => StmtOut (Protocol.narg.pathEquiv path'))
+      StmtOut
     let : MeasurableSpace Outcome := ⊤
     have hr := hs _ ⟨adv.val.toSR, (AdaptiveProver.isQueryBoundP_toSR_iff ..).mpr adv.property⟩
     refine Eq.trans_le ?_ hr
@@ -257,7 +255,7 @@ challenge queries count, each round has error at most `e`, and every path has at
 challenges ([ChiesaYogev2024, v1.2, Theorem 31.2.1]). -/
 theorem Verifier.fiatShamir_soundness_of_rbrSoundness [Nonempty world.State]
     {inputLanguage : Set StmtIn}
-    {outputLanguage : (path : Path protocol) → Set (StmtOut path)} {ε : ChallengeNode plainRoles
+    {outputLanguage : Set StmtOut} {ε : ChallengeNode plainRoles
       protocol → ℝ≥0∞}
     {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles

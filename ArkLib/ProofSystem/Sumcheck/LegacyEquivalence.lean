@@ -320,8 +320,8 @@ variable (R deg n ambient) [∀ t, Inhabited (ambient.Range t)]
 /-- The embedding of the legacy Sumcheck oracle verifier, read on the interaction-layer Sumcheck
 tree. -/
 noncomputable def legacyVerifier : OracleVerifier ambient (protocol R deg n)
-    (Spec.StatementRound R n 0) (fun _ => Spec.StatementRound R n (Fin.last n))
-    (Spec.polynomialFamily R n deg) (fun _ => Spec.polynomialFamily R n deg) :=
+    (Spec.StatementRound R n 0) (Spec.StatementRound R n (Fin.last n))
+    (Spec.polynomialFamily R n deg) (Spec.polynomialFamily R n deg) :=
   (protocol_eq R deg n).symm ▸ embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)
 
 variable {R deg n D ambient}
@@ -379,9 +379,9 @@ theorem decide_eq_legacy (stmt : Spec.StatementRound R n 0)
     (inputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
   have hc := OracleVerifier.decide_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
+    (outputOracles := family (Spec.OracleStatement R n deg))
     (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
     stmt tr _ htr
   rw [hcast] at hc
@@ -409,9 +409,9 @@ theorem outputMap_eq_legacy (stmt : Spec.StatementRound R n 0)
     (inputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
   have hc := OracleVerifier.outputMap_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
+    (outputOracles := family (Spec.OracleStatement R n deg))
     (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
     stmt data tr _ htr
   rw [hcast] at hc
@@ -533,7 +533,7 @@ def finalize {WitOut : Type}
     (r : Outcome oracleRoles (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
         WitOut)
-      (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :
+      (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :
     LegacyResult (Spec.pSpec R deg n)
       (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) WitOut :=
   r.2.2.map fun t => ((decodeTranscript n r.1, r.2.1), t)
@@ -563,13 +563,13 @@ theorem run_eq_legacy {WitOut : Type} (stmt : Spec.StatementRound R n 0)
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
   simpa only [legacyVerifier, challengeReindex, hcast, Spec.polynomialFamily, family, inferInstance,
     eqRec_eq_cast] using
-    (OracleVerifier.run_cast (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (OracleVerifier.run_cast (StmtOut := Spec.StatementRound R n (Fin.last n))
       (inputOracles := family (Spec.OracleStatement R n deg))
-      (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
+      (outputOracles := family (Spec.OracleStatement R n deg))
       (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
       (oracleChallengeReindex ambient (Spec.pSpec R deg n)) finalize oracleFinalize
       (fun tr out v => by
-        simp only [finalize, oracleFinalize, cast_eq]
+        simp only [finalize, oracleFinalize]
         rw [← oracleDecode_eq_decodeTranscript n _ tr (eqRec_heq _ _)]) stmt oStmt p)
 
 end Run

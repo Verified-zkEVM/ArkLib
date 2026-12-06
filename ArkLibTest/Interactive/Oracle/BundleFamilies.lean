@@ -324,8 +324,8 @@ def viewVerifier {Response : (n : Name) → Query n → Type}
     {Index : Type} (name : Index → Name) {Visible : Type} (select : Visible → Index)
     (x : Visible) (query : Query (name (select x))) :
     OracleVerifier (PEmpty →ₒ PUnit) (.pure ⟨⟩ : OracleProtocol)
-      PUnit (fun _ => Response (name (select x)) query)
-      (viewBundle answer name select) (fun _ => noOutputs) where
+      PUnit (Response (name (select x)) query)
+      (viewBundle answer name select) noOutputs where
   decide _ path _ := liftM
     (((PEmpty →ₒ PUnit) +
       (pathBundle (viewBundle answer name select)
@@ -340,8 +340,8 @@ abbrev namedVerifier {Response : (n : Name) → Query n → Type}
     (answer : ∀ n, Realization n → (q : Query n) → Response n q)
     {Index : Type} (name : Index → Name) (x : Index) (query : Query (name x)) :
     OracleVerifier (PEmpty →ₒ PUnit) (.pure ⟨⟩ : OracleProtocol)
-      PUnit (fun _ => Response (name x) query) (namedBundle answer name)
-      (fun _ => noOutputs) :=
+      PUnit (Response (name x) query) (namedBundle answer name)
+      noOutputs :=
   viewVerifier answer name id x query
 
 /-- The run also accepts the unencoded realization family at `Type`. -/

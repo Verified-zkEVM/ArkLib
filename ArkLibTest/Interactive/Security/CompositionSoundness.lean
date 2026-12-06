@@ -458,14 +458,14 @@ def exportMap (sample : Fin 3) (path : Path first) :
   law _ _ := rfl
 
 /-- The prefix decision returns the sample; its output is the derived export. -/
-def firstVerifier : OracleVerifier ambient first Unit (fun _ => Fin 3) nats (fun _ => nats) where
+def firstVerifier : OracleVerifier ambient first Unit (Fin 3) nats nats where
   decide _ _ v := pure (sampleOf v)
   outputMap _ path v := exportMap (sampleOf v) path
 
 /-- The suffix decision reads the export, makes a fresh ambient query, and accepts iff the export
 is `7` or the coin is `1`. It returns the export value and keeps the exported oracle. -/
 def secondVerifier (_ : Path first) : OracleVerifier ambient second (Fin 3)
-    (fun _ => Nat) nats (fun _ => nats) where
+    Nat nats nats where
   decide _ path _ := OptionT.mk do
     let value : Nat ← liftM ((ambient + (pathBundle nats second path).spec).query
       (.inr (.inl ⟨(), ()⟩)))
@@ -590,7 +590,7 @@ abbrev Claim := Nat × (∀ _ : Unit, Nat)
 def finalTrue (claim : Claim) : Prop := claim.2 () = claim.1
 
 /-- The run returns a true final claim. -/
-def suffixTrue (obs : Outcome oracleRoles combined (fun _ => Unit) (fun _ => Claim)) : Prop :=
+def suffixTrue (obs : Outcome oracleRoles combined (fun _ => Unit) Claim) : Prop :=
   obs.2.2.map finalTrue = some True
 
 -- Oracle example row 9 (`suffix_execution`), restated: the rest of the run after the boundary,
@@ -688,8 +688,8 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol} {prot
 /-- A prefix decision without ambient queries composes with a standalone-sound suffix at
 `ε₁ + ε₂`. -/
 theorem append_soundness_of_pure_decide
-    (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
-    (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
+    (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
+    (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
@@ -701,12 +701,11 @@ theorem append_soundness_of_pure_decide
         decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
-      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
+      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut U) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut)
         (({world with init := pure state}).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
-        middleLanguage (fun _ => outputLanguage)
-        (fun _ => ()) (fun obs => obs.2.2) ε₂) :
+        middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
     Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
       (liftComp ((V₁.append V₂).run stmt prover) _))}[
       ∃ u, decision = some u ∧ u ∈ outputLanguage] ≤ ε₁ + ε₂ :=
@@ -718,8 +717,8 @@ theorem append_soundness_of_pure_decide
 /-- Under a stateless ambient implementation any prefix verifier composes with a standalone-sound
 suffix at `ε₁ + ε₂`. -/
 theorem append_soundness_of_stateless
-    (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
-    (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
+    (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
+    (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
@@ -731,12 +730,11 @@ theorem append_soundness_of_stateless
         decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
-      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
+      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut U) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut)
         ((StatefulOracle.mk _ (pure state) (g.liftTarget (StateT σ ProbComp))).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
-        middleLanguage (fun _ => outputLanguage)
-        (fun _ => ()) (fun obs => obs.2.2) ε₂) :
+        middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
     Pr{let ⟨_, _, decision⟩ ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod
         (.ofStateless challenges)).experiment
       (liftComp ((V₁.append V₂).run stmt prover) _))}[∃ u, decision = some u ∧

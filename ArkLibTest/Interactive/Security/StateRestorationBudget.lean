@@ -82,9 +82,9 @@ abbrev shape : Path (protocol rounds) := ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨
 
 /-- Accept when either challenge is `0`, reading the second oracle message as the claim. The
 output oracle is the second message. -/
-def verifier : OracleVerifier []ₒ (protocol rounds) Nat (fun _ => Fin 8)
+def verifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8)
     emptyFamily
-    (fun _ => outputFamily) where
+    outputFamily where
   decide _ path v :=
     if (show Fin 8 from v.1.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.1) = 0 then
       pathLift []ₒ emptyFamily (protocol := protocol rounds) path (.inr (.inl ()))
@@ -828,7 +828,7 @@ def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
 
 /-- Carrier selection is fixed by the authored bit; acceptance still reads both challenges. -/
 def suffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
-    (fun _ => SelectedValue b) emptyFamily (fun _ => selectedFamily b) where
+    (SelectedValue b) emptyFamily (selectedFamily b) where
   decide _ path' v :=
     if (show Fin 8 from v.1.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.1) = 0 then
       readSelected b path' else failure

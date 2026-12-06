@@ -29,8 +29,8 @@ abbrev F := ZMod 5
 /-- Answer a verifier's decision from its input and the completed round's message. -/
 def answered {deg : ℕ}
     (V : OracleVerifier ambient (protocol F deg 1) (Spec.StatementRound F 1 0)
-      (fun _ => Spec.StatementRound F 1 (Fin.last 1)) (Spec.polynomialFamily F 1 deg)
-      (fun _ => Spec.polynomialFamily F 1 deg)) (target : F) (msg : F⦃≤ deg⦄[X]) (r : F) :=
+      (Spec.StatementRound F 1 (Fin.last 1)) (Spec.polynomialFamily F 1 deg)
+      (Spec.polynomialFamily F 1 deg)) (target : F) (msg : F⦃≤ deg⦄[X]) (r : F) :=
   V.decideWith (claim target) _ (toView _ (tr1 msg r))
     (((fun _ => poly0 deg), (oracleMessages _ (tr1 msg r))))
 

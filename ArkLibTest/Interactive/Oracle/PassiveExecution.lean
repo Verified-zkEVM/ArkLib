@@ -51,7 +51,7 @@ abbrev pathData (announced : Bool) :=
 3, and reads the final sent oracle. It accepts the latest answer plus the challenge if the
 challenge is the input plus the first answer and the prover announced `true`, and decides 0 on
 `false`. -/
-def verifier : OracleVerifier ambient protocol Unit (fun _ => Nat) inputs (fun _ => noOutputs) where
+def verifier : OracleVerifier ambient protocol Unit Nat inputs noOutputs where
   decide _ path v := by
     rcases path with ⟨announced, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩
     exact OptionT.mk do
@@ -127,16 +127,16 @@ example (hidden₁ hidden₂ : Nat) : publicResult hidden₁ = publicResult hidd
 -- is `PUnit`. A decision reading the hidden coordinate of the oracle message does not elaborate.
 example : True := by
   fail_if_success
-    have _ : OracleVerifier ambient pairSend Unit (fun _ => Nat) inputs
-        (fun _ => noOutputs) :=
+    have _ : OracleVerifier ambient pairSend Unit Nat inputs
+        noOutputs :=
       { decide := fun _ _ v => pure (show Nat × Nat from v.val.1).2
         outputMap := fun _ p _ => noOutputMap (pathBundle inputs pairSend p) }
   trivial
 
 -- ExecutionExample 8, restated: its positive counterpart reaches the oracle message only through
 -- the query interface, which answers the observable coordinate.
-example : OracleVerifier ambient pairSend Unit (fun _ => Nat) inputs
-    (fun _ => noOutputs) where
+example : OracleVerifier ambient pairSend Unit Nat inputs
+    noOutputs where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact liftM ((ambient + (pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩).spec).query
@@ -202,7 +202,7 @@ abbrev suffixBundle := pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩
 the sent answer on. Otherwise it records the final event 17 and rejects. Its output map forwards
 the input. -/
 def firstVerifier (proceed : Bool) :
-    OracleVerifier ambient firstProtocol Unit (fun _ => Nat) inputs (fun _ => inputs) where
+    OracleVerifier ambient firstProtocol Unit Nat inputs inputs where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
     exact OptionT.mk do
@@ -217,7 +217,7 @@ def firstVerifier (proceed : Bool) :
 
 /-- The suffix decision records 16 and 17, reads its sent oracle, and adds the prefix value. -/
 def secondVerifier :
-    OracleVerifier ambient pairSend Nat (fun _ => Nat) inputs (fun _ => noOutputs) where
+    OracleVerifier ambient pairSend Nat Nat inputs noOutputs where
   decide mid path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
@@ -336,14 +336,14 @@ an end decision and follows the suffix prover. The two orders differ. -/
 
 /-- The completed decision records 40 and forwards the input. -/
 def completedVerifier :
-    OracleVerifier ambient done Unit (fun _ => Unit) inputs (fun _ => inputs) where
+    OracleVerifier ambient done Unit Unit inputs inputs where
   decide _ path _ := do
     let _ ← liftM ((ambient + (pathBundle inputs done path).spec).query (.inl 40))
   outputMap _ _ _ := OracleMap.fst _ _
 
 /-- A decision without effects. -/
 def quietVerifier :
-    OracleVerifier ambient pairSend Unit (fun _ => Unit) inputs (fun _ => noOutputs) where
+    OracleVerifier ambient pairSend Unit Unit inputs noOutputs where
   decide _ _ _ := pure ()
   outputMap _ path _ := noOutputMap (pathBundle inputs pairSend path)
 
@@ -432,7 +432,7 @@ abbrev combinedPublic : OracleProtocol := firstPublic.append (fun _ => secondPub
 
 /-- The prefix decision records 49 and decides 9. -/
 def firstPublicVerifier :
-    OracleVerifier ambient firstPublic Unit (fun _ => Nat) inputs (fun _ => inputs) where
+    OracleVerifier ambient firstPublic Unit Nat inputs inputs where
   decide _ path _ := do
     let _ ← liftM ((ambient + (pathBundle inputs firstPublic path).spec).query (.inl 49))
     pure 9
@@ -441,7 +441,7 @@ def firstPublicVerifier :
 /-- The suffix decision reads answer 50, records 52, and accepts the sampled challenge if it is
 that answer plus the prefix value. -/
 def secondPublicVerifier :
-    OracleVerifier ambient secondPublic Nat (fun _ => Nat) inputs (fun _ => noOutputs) where
+    OracleVerifier ambient secondPublic Nat Nat inputs noOutputs where
   decide mid path v := OptionT.mk do
     let answer : Nat ← liftM ((ambient + (pathBundle inputs secondPublic path).spec).query
       (.inl 50))

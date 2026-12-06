@@ -58,7 +58,7 @@ private def answers : QueryImpl Full Id where
   | .inr (.inr (_, ⟨.inr ⟨_, .inl _⟩, _⟩)) => false
   | .inr (.inr (_, ⟨.inr ⟨_, .inr ⟨_, q⟩⟩, _⟩)) => nomatch q
 
-private def verifier : Verifier emptySpec twoChallenges Bool (fun _ => Bool) where
+private def verifier : Verifier emptySpec twoChallenges Bool Bool where
   decide _ _ view := pure (view.1.1 && !view.1.2.1)
 
 run_cmd do
@@ -105,7 +105,7 @@ private instance (q : ChallengeNode plainRoles branching) :
       · exact (inferInstance : SampleableType Bool)
       · nomatch node
 
-private def branchVerifier : Verifier emptySpec branching Unit (fun _ => Bool) where
+private def branchVerifier : Verifier emptySpec branching Unit Bool where
   decide _ _ view := pure view.1.2.1
 
 -- The two keys give independent draws. Completion reuses the answer at the selected key.
