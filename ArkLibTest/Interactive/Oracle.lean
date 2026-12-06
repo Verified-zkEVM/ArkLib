@@ -47,19 +47,20 @@ def first : OracleTranscript tree := ⟨fun n => n + 5, ⟨⟩⟩
 def second : OracleTranscript tree := ⟨fun n => 2 * n, ⟨⟩⟩
 
 example : first.path = second.path := rfl
-example : (toView tree first).val = (toView tree second).val := rfl
+example : toView tree first = toView tree second := rfl
 
 /-- The decision can name an evaluation query but receives no function payload. -/
 def queryDecision : OracleVerifier emptySpec0 tree Unit Nat emptyFamily
     functions where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (emptySpec0 + (pathBundle emptyFamily tree ⟨⟨⟩, ⟨⟩⟩).spec)) Nat
     exact do
       let n : Nat ← pathLift emptySpec0 emptyFamily (protocol := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (3 : Nat))
       pure n
-  outputMap _ path _ :=
+  outputMap _ v :=
     { f := fun x _ => x.2.1
-      impl := ⟨fun q => liftM ((pathBundle emptyFamily tree path).spec.query (.inr (.inl q.2)))⟩
+      impl := ⟨fun q => liftM ((pathBundle emptyFamily tree v.path).spec.query (.inr (.inl q.2)))⟩
       law := fun _ _ => rfl }
 
 example : oracleMessageImpl tree first (.inl (3 : Nat)) = (8 : Nat) := rfl
@@ -85,12 +86,13 @@ def emptyData : emptyBundle.Data := (fun i => i.elim, ())
 /-- The prefix can return a statement obtained from an ambient query. -/
 def ambientPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit Bool
     emptyFamily emptyFamily where
-  decide _ path _ := by
-    cases path
+  verify _ v := by
+    cases v
+    change OptionT (OracleComp ((Unit →ₒ Bool) + emptyBundle.spec)) Bool
     exact do
       let bit : Bool ← liftM (((Unit →ₒ Bool) + emptyBundle.spec).query (.inl ()))
       pure bit
-  outputMap _ _ _ :=
+  outputMap _ _ :=
     { f := fun _ i => i.elim
       impl := ⟨fun q => q.1.elim⟩
       law := fun _ q => q.1.elim }
@@ -98,8 +100,8 @@ def ambientPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit Bool
 /-- The suffix can lawfully expose its input statement as a constant oracle. -/
 def constantSuffix : OracleVerifier (Unit →ₒ Bool) emptyTree Bool Unit
     emptyFamily functions where
-  decide _ _ _ := pure ()
-  outputMap bit _ _ :=
+  verify _ _ := pure ()
+  outputMap bit _ :=
     { f := fun _ _ _ => if bit then 1 else 0
       impl := ⟨fun _ => pure (if bit then (1 : Nat) else (0 : Nat))⟩
       law := fun _ _ => rfl }
@@ -107,7 +109,7 @@ def constantSuffix : OracleVerifier (Unit →ₒ Bool) emptyTree Bool Unit
 /-- With no bundle data or public moves, one output map cannot expose both ambient answers. -/
 example (output : OracleMap emptyBundle functions) :
     ¬ ∀ bit, output.f emptyData ⟨⟩ 0 =
-      ((constantSuffix.outputMap bit ⟨⟩ ⟨⟨⟩, rfl⟩).f emptyData) ⟨⟩ 0 := by
+      ((constantSuffix.outputMap bit ⟨⟩).f emptyData) ⟨⟩ 0 := by
   intro h
   have h₀ := h false
   have h₁ := h true

@@ -67,10 +67,11 @@ noncomputable def indexedVerdict (k : ℕ) (st : Option (IndexedClaim R n k))
 
 /-- Query the sent messages through the interval checks, after a possible earlier rejection. -/
 def indexedDecision (k : ℕ) : Option (IndexedClaim R n k) →
-    (p : Path (protocol R deg k)) → View (protocol R deg k) p →
-    OracleComp (oracleMessageSpec (protocol R deg k) p) (Option (RoundStatement R n (Fin.last n)))
-  | none, _, _ => pure none
-  | some st, p, v => foldDecision (intervalCheck D) IntervalClaim.finish k st p v
+    (v : ViewTranscript (protocol R deg k)) →
+    OracleComp (oracleMessageSpec (protocol R deg k) v.path)
+      (Option (RoundStatement R n (Fin.last n)))
+  | none, _ => pure none
+  | some st, v => foldDecision (intervalCheck D) IntervalClaim.finish k st v
 
 /-- The passive Sumcheck verifier counts all domain indices in its final decision. -/
 def indexedVerifier (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ)
@@ -78,9 +79,9 @@ def indexedVerifier (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ)
     OracleVerifier ambient (protocol R deg n) (RoundStatement R n 0)
       (RoundStatement R n (Fin.last n)) (polynomialFamily R n deg)
       (polynomialFamily R n deg) where
-  decide stmt p v := OptionT.mk (simulateQ (decisionLift R deg n ambient p)
-    (indexedDecision D n (some (IndexedClaim.initial stmt)) p v))
-  outputMap _ _ _ := OracleMap.fst _ _
+  verify stmt v := OptionT.mk (simulateQ (decisionLift R deg n ambient v.path)
+    (indexedDecision D n (some (IndexedClaim.initial stmt)) v))
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- A rejected prefix stays rejected through every remaining round. -/
 @[simp] theorem indexedVerdict_none : ∀ (k : ℕ)
@@ -105,8 +106,8 @@ theorem indexedVerdict_succ (k : ℕ) (st : Option (IndexedClaim R n (k + 1)))
 /-- Answering the indexed decision from a transcript computes the indexed verdict. -/
 theorem simulateQ_indexedDecision (k : ℕ) (st : Option (IndexedClaim R n k))
     (tr : OracleTranscript (protocol R deg k)) :
-    simulateQ (oracleMessageImpl (protocol R deg k) tr)
-      (indexedDecision D k st _ (toView _ tr)) = indexedVerdict D k st tr := by
+    simulateQ (viewMessageImpl (protocol R deg k) tr)
+      (indexedDecision D k st (toView _ tr)) = indexedVerdict D k st tr := by
   cases st with
   | none => rfl
   | some st => exact Interpreted.simulate_decision _ _ k st tr
@@ -317,13 +318,13 @@ theorem foldPrefix_indexed_flip_le [IsDomain R] [Fintype R] [SampleableType R]
         exact ih _ tail h history.2.2
 
 /-- Bundle answers make the indexed verifier's final decision a pure indexed verdict. -/
-theorem simulateQ_indexedVerifier_decide {ι : Type} {ambient : OracleSpec ι}
+theorem simulateQ_indexedVerifier_verify {ι : Type} {ambient : OracleSpec ι}
     {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m)
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
     (tr : OracleTranscript (protocol R deg n)) :
     simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily R n deg) (protocol R deg n)
-      tr.path).answer (data, oracleMessages _ tr)))
-      ((indexedVerifier R deg n D ambient).decide stmt _ (toView _ tr)).run =
+      (toView _ tr).path).answer (data, viewMessages _ tr)))
+      ((indexedVerifier R deg n D ambient).verify stmt (toView _ tr)).run =
       (pure (indexedVerdict D n (some (IndexedClaim.initial stmt)) tr) : m _) := by
   change simulateQ _ (simulateQ (decisionLift R deg n ambient _) _) = _
   rw [simulateQ_decisionLift_monad]
@@ -347,7 +348,7 @@ theorem indexedVerifier_run {ι : Type} (ambient : OracleSpec ι)
   refine bind_congr fun result => ?_
   rcases result with ⟨tr, out, u⟩
   dsimp only
-  rw [simulateQ_indexedVerifier_decide]
+  rw [simulateQ_indexedVerifier_verify]
   simp only [LawfulMonad.pure_bind]
   rfl
 
@@ -407,7 +408,7 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
         (stmt.2 ()).val.eval t.challenges = t.target := by
   unfold OracleVerifier.validAcceptance
   dsimp only
-  rw [simulateQ_indexedVerifier_decide]
+  rw [simulateQ_indexedVerifier_verify]
   intro h
   obtain ⟨state, hs⟩ := h
   classical

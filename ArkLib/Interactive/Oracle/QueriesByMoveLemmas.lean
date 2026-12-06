@@ -154,7 +154,7 @@ theorem toLog_runWithProverSetup
         (obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
           outputOracles)) × QueryLog ambient ×
           QueryLog (ambient + (pathBundle inputOracles protocol
-            (Generic.Transcript.path obs.1)).spec)))
+            (toView protocol obs.1).path).spec)))
         <$> V.runWithLog stmt data prover) := by
   simp only [runWithProverSetup, _root_.map_bind, LawfulApplicative.map_pure]
   refine bind_congr fun r => ?_

@@ -141,8 +141,7 @@ abbrev challengeBit : OracleProtocol := .liftBind (.challenge Bool) fun _ => .pu
 /-- The view combinator chooses the suffix draw from the first-stage view, so the suffix
 challenge is drawn the same way after either first-stage oracle bit. -/
 theorem combineView_oracleBit_eq (d₁ : PrefixDraw viewRoles ProbComp oracleBit)
-    (d₂ : (path : Path oracleBit) → View oracleBit path → PrefixDraw viewRoles ProbComp
-      challengeBit) :
+    (d₂ : (view : ViewTranscript oracleBit) → PrefixDraw viewRoles ProbComp challengeBit) :
     PrefixDraw.ofView (combineViewPrefixDraw oracleBit (fun _ => challengeBit) d₁ d₂)
         (.down ⟨⟩ (.root _)) rfl ⟨⟨true, rfl⟩, ⟨⟩⟩ =
       PrefixDraw.ofView (combineViewPrefixDraw oracleBit (fun _ => challengeBit) d₁ d₂)

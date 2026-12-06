@@ -31,8 +31,8 @@ def answered {deg : ℕ}
     (V : OracleVerifier ambient (protocol F deg 1) (Spec.StatementRound F 1 0)
       (Spec.StatementRound F 1 (Fin.last 1)) (Spec.polynomialFamily F 1 deg)
       (Spec.polynomialFamily F 1 deg)) (target : F) (msg : F⦃≤ deg⦄[X]) (r : F) :=
-  V.decideWith (claim target) _ (toView _ (tr1 msg r))
-    (((fun _ => poly0 deg), (oracleMessages _ (tr1 msg r))))
+  V.verifyWith (claim target) (toView _ (tr1 msg r))
+    (((fun _ => poly0 deg), (viewMessages _ (tr1 msg r))))
 
 /-- Both decisions give the legacy fold's verdict on this completed round, as open ambient
 programs. This exercises the public bridge on the actual message and input oracles. -/
@@ -41,7 +41,7 @@ theorem answered_pair {deg : ℕ} (target : F) (msg : F⦃≤ deg⦄[X]) (r : F)
         pure (legacyVerdict F deg 1 D₁ ambient (claim target) (decodeTranscript 1 (tr1 msg r))) ∧
       answered (legacyVerifier F deg 1 D₁ ambient) target msg r =
         pure (legacyVerdict F deg 1 D₁ ambient (claim target) (decodeTranscript 1 (tr1 msg r))) :=
-  decide_ambient_trace F deg 1 D₁ ambient (QueryImpl.id' ambient) (claim target)
+  verify_ambient_trace F deg 1 D₁ ambient (QueryImpl.id' ambient) (claim target)
     (fun _ => poly0 deg) (tr1 msg r)
 
 /-- A constant message one passes the false claim about input zero. Both decisions return one

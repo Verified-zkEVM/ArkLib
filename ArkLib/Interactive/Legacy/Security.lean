@@ -478,7 +478,7 @@ theorem extractionGame_embed (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
   simp only [simulateQ_map, bind_map_left]
   refine bind_congr fun a => ?_
   rcases a with ⟨⟨tr, out, ⟨⟩⟩, pl⟩
-  rw [simulateQ_reassocRight_knowledgeTail, embedVerifier_decide]
+  rw [simulateQ_reassocRight_knowledgeTail, embedVerifier_verify]
   refine bind_congr fun r => ?_
   rcases r with ⟨_ | so, vl⟩ <;> simp [liftExtractor, Interactive.Extractor.OutputReader.ofPair]
 

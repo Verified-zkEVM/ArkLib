@@ -121,7 +121,7 @@ def Verifier.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol 
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut) : Verifier ambient protocol OuterIn
       OuterOut where
-  decide stmt path v := lens.lift stmt path <$> V.decide (lens.proj stmt) path v
+  verify stmt tr := lens.lift stmt tr.path <$> V.verify (lens.proj stmt) tr
 
 /-- Lift both parties of a reduction along a context lens. -/
 def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : Protocol}
@@ -220,12 +220,12 @@ theorem Verifier.liftContext_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 /-! ### Compatibility -/
 
 /-- An inner output statement is compatible with an inner input statement at a path when the
-decision can return it on some view of that path. -/
+decision can return it on some transcript with that path. -/
 def Verifier.Compatible {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : Protocol}
     {StmtIn : Type} {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
       (stmt : StmtIn) (path : Path protocol)
     (t : StmtOut) : Prop :=
-  ∃ v : PlainView protocol path, some t ∈ support (V.decide stmt path v).run
+  ∃ tr : Transcript protocol, tr.path = path ∧ some t ∈ support (V.verify stmt tr).run
 
 /-- Every accepted output of a run is compatible with its input statement. -/
 theorem Verifier.compatible_of_mem_support_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
@@ -238,7 +238,7 @@ theorem Verifier.compatible_of_mem_support_run {ι : Type} {ambient : OracleSpec
     (ht : obs.2.2 = some t) : V.Compatible stmt obs.1.path t := by
   have hv := V.verdict_mem_support_run stmt p h
   rw [ht] at hv
-  exact ⟨toPlainView protocol obs.1, hv⟩
+  exact ⟨obs.1, rfl, hv⟩
 
 /-- Every accepted output with positive acceptance probability is compatible with its input
 statement. -/
@@ -249,9 +249,9 @@ theorem Verifier.compatible_of_mem_support_simulateQ {ι σ : Type} {ambient : O
       protocol)
     {state final : σ} {t : StmtOut}
     (h : (some t, final) ∈ support
-      ((simulateQ impl (V.decide stmt tr.path (toPlainView protocol tr)).run).run state)) :
+      ((simulateQ impl (V.verify stmt tr).run).run state)) :
     V.Compatible stmt tr.path t :=
-  ⟨toPlainView protocol tr, mem_support_of_mem_support_simulateQ_run impl _ state h⟩
+  ⟨tr, rfl, mem_support_of_mem_support_simulateQ_run impl _ state h⟩
 
 /-! ### Lens conditions -/
 
@@ -505,7 +505,7 @@ private theorem Verifier.liftContext_liftWorld_coins
       (V.liftWorld (ambient := unifSpec + ambient)).liftContext lens := by
   unfold Verifier.liftWorld Verifier.liftContext
   congr 1
-  funext stmt path view
+  funext stmt tr
   apply OptionT.ext
   simp only [OptionT.run_mk, OptionT.run_map, liftComp_map]
 
@@ -534,9 +534,9 @@ theorem Verifier.Compatible.of_liftWorld_coins
     {V : Verifier ambient protocol InnerIn InnerOut} {stmt path t}
     (h : (V.liftWorld (ambient := unifSpec + ambient)).Compatible stmt path t) :
     V.Compatible stmt path t := by
-  obtain ⟨view, hv⟩ := h
-  refine ⟨view, ?_⟩
-  change some t ∈ support (liftComp (V.decide stmt path view).run (unifSpec + ambient)) at hv
+  obtain ⟨tr, hpath, hv⟩ := h
+  refine ⟨tr, hpath, ?_⟩
+  change some t ∈ support (liftComp (V.verify stmt tr).run (unifSpec + ambient)) at hv
   exact mem_support_of_mem_support_liftComp _ _ _ hv
 
 /-- Soundness lifts along a sound statement lens, at the same error. -/

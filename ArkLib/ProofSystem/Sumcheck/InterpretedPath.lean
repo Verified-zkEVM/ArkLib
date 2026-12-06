@@ -62,14 +62,12 @@ def tailLift {k : ℕ} (p : Path (protocol R M evaluate (k + 1))) :
     liftM ((oracleMessageSpec (protocol R M evaluate (k + 1)) ⟨⟨⟩, ⟨⟨⟩, p⟩⟩).query (.inr q))⟩
 
 /-- The challenge read from a verifier view. -/
-def viewChallenge {k : ℕ} {p : Path (protocol R M evaluate (k + 1))}
-    (v : View (protocol R M evaluate (k + 1)) p) : R := v.1.2.1
+def viewChallenge {k : ℕ} (v : ViewTranscript (protocol R M evaluate (k + 1))) : R := v.2.1
 
 /-- Restrict a verifier view to its remaining rounds. -/
-def tailView {k : ℕ} {p : Path (protocol R M evaluate (k + 1))}
-    (v : View (protocol R M evaluate (k + 1)) p) :
-    View (protocol R M evaluate k) (tailPath p) :=
-  ⟨v.1.2.2, (shape_unique k _).trans (shape_unique k _).symm⟩
+def tailView {k : ℕ} (v : ViewTranscript (protocol R M evaluate (k + 1))) :
+    ViewTranscript (protocol R M evaluate k) :=
+  v.2.2
 
 /-- Answering the head query uses exactly the supplied message interpretation. -/
 theorem simulate_head {k : ℕ} (tr : OracleTranscript (protocol R M evaluate (k + 1)))
@@ -84,6 +82,25 @@ theorem simulate_tail {k : ℕ} (tr : OracleTranscript (protocol R M evaluate (k
       (tailPath tr.path)) α) :
     simulateQ (oracleMessageImpl _ tr) (simulateQ (tailLift tr.path) program) =
       simulateQ (oracleMessageImpl _ (tail tr)) program := by
+  refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => ?_) program
+  rcases tr with ⟨msg, r, tail⟩
+  rfl
+
+/-- Answering the head query at the view's path uses exactly the supplied message
+interpretation. -/
+theorem simulate_viewHead {k : ℕ} (tr : OracleTranscript (protocol R M evaluate (k + 1)))
+    (r : R) : simulateQ (viewMessageImpl _ tr) (headQuery (toView _ tr).path r) =
+      evaluate (message tr) r := by
+  rcases tr with ⟨msg, r, tail⟩
+  rfl
+
+/-- Answering lifted suffix queries at the view's path uses exactly the suffix's oracle
+messages. -/
+theorem simulate_viewTail {k : ℕ} (tr : OracleTranscript (protocol R M evaluate (k + 1)))
+    {α : Type} (program : OracleComp (oracleMessageSpec (protocol R M evaluate k)
+      (toView _ (tail tr)).path) α) :
+    simulateQ (viewMessageImpl _ tr) (simulateQ (tailLift (toView _ tr).path) program) =
+      simulateQ (viewMessageImpl _ (tail tr)) program := by
   refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => ?_) program
   rcases tr with ⟨msg, r, tail⟩
   rfl

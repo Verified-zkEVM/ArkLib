@@ -44,9 +44,9 @@ private def reduction : Proof worldSpec protocol Unit (fun _ => Unit) where
     let coin : Fin 2 ← liftM ((unifSpec + worldSpec).query (.inl 1))
     let seen : Bool ← liftM ((unifSpec + worldSpec).query (.inr ()))
     return ⟨coin == 1, pure fun c => pure ⟨if seen then !c else c, pure ()⟩⟩
-  verifier.decide _ _ view := do
+  verifier.verify _ tr := do
     let seen : Bool ← liftM (worldSpec.query ())
-    if seen && ((show Bool from view.1.2.1) == view.1.2.2.1) then pure () else failure
+    if seen && ((show Bool from tr.2.1) == tr.2.2.1) then pure () else failure
 
 run_cmd do
   let verdicts := (fun obs => obs.2.2) <$>
@@ -65,7 +65,7 @@ run_cmd do
     throwError "the compiler should preserve the fair first message and accept both branches"
 
 private def rejecting : Proof worldSpec protocol Unit (fun _ => Unit) :=
-  { reduction with verifier := ⟨fun _ _ _ => failure⟩ }
+  { reduction with verifier := ⟨fun _ _ => failure⟩ }
 
 run_cmd do
   let verdicts := (fun obs => obs.2.2) <$> (keyedWorld.prod (.cached _)).experiment

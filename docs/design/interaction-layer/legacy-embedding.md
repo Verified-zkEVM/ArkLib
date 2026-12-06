@@ -219,7 +219,7 @@ On the runtime path `tr` of an actual run:
   `(oracleDecode pSpec tr).challenges`.
 - `pathMessages_oracleMessages`: the data of the message oracles are
   `(oracleDecode pSpec tr).messages`.
-- `simulateQ_embedOracleVerifier_decide`: the routed decision, answered from the input data and
+- `simulateQ_embedOracleVerifier_verify`: the routed decision, answered from the input data and
   the path's oracle messages, is legacy `verify` on the decoded challenges under
   `simOracle2 oSpec oStmt (oracleDecode pSpec tr).messages`. The ambient queries go to any
   implementation in a lawful monad: the identity, a stateful implementation, or a logging one.
@@ -288,7 +288,7 @@ message queries are answered, and gives the extractor the ambient part of that l
   a legacy result, is that logged run followed by `knowledgeTail` for `V.toVerifier`. The ambient
   part of the decision log is the log of the legacy decision, in which `simOracle2` answers the
   input-oracle and message queries without ambient queries. The proof uses the core's
-  `OracleVerifier.runWithLog_fst` and `simulateQ_embedOracleVerifier_decide` with a logging
+  `OracleVerifier.runWithLog_fst` and `simulateQ_embedOracleVerifier_verify` with a logging
   implementation.
 - `liftOracleExtractor` decodes the oracle transcript with `oracleDecode`; `lowerOracleExtractor`
   reads a legacy transcript back with `(oracleTranscriptEquiv pSpec).symm`.

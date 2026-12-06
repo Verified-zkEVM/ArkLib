@@ -171,19 +171,19 @@ noncomputable def intervalVerifier (R : Type) [CommSemiring R] [DecidableEq R] (
     OracleVerifier ambient (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
       (RoundStatement R n ⟨count + start, by omega⟩) (polynomialFamily R n deg)
       (polynomialFamily R n deg) where
-  decide stmt := (foldVerifier R deg ambient (polynomialFamily R n deg) (intervalCheck D)
-    IntervalClaim.finish count).decide (intervalInitial start count bound stmt)
-  outputMap _ _ _ := OracleMap.fst _ _
+  verify stmt := (foldVerifier R deg ambient (polynomialFamily R n deg) (intervalCheck D)
+    IntervalClaim.finish count).verify (intervalInitial start count bound stmt)
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- Answering the interval verifier's final queries computes its transcript verdict. -/
-theorem simulateQ_intervalVerifier_decide {ι : Type} {ambient : OracleSpec ι}
+theorem simulateQ_intervalVerifier_verify {ι : Type} {ambient : OracleSpec ι}
     {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     (tr : OracleTranscript (protocol R deg count)) :
     simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily R n deg)
-      (protocol R deg count) tr.path).answer (data, oracleMessages _ tr)))
-      ((intervalVerifier R deg n D ambient start count bound).decide stmt _ (toView _ tr)).run =
+      (protocol R deg count) (toView _ tr).path).answer (data, viewMessages _ tr)))
+      ((intervalVerifier R deg n D ambient start count bound).verify stmt (toView _ tr)).run =
       (pure (intervalVerdict D count (intervalInitial start count bound stmt) tr) : m _) :=
   Interpreted.simulate_verifier impl _ _ _ _ _ _
 

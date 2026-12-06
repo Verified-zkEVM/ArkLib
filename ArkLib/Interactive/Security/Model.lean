@@ -165,35 +165,34 @@ def OracleVerifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambi
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles :=
   letI := embedding
-  { decide := fun stmt path view => OptionT.mk
-      (liftComp (V.decide stmt path view).run (ambient + (pathBundle inputOracles protocol
-        path).spec))
+  { verify := fun stmt view => OptionT.mk
+      (liftComp (V.verify stmt view).run (ambient + (pathBundle inputOracles protocol
+        view.path).spec))
     outputMap := V.outputMap }
 
 /-- Answering the bundle queries commutes with adding an unused private coin slot. -/
-theorem OracleVerifier.decideWith_liftWorld_coins {ι : Type} {ambient : OracleSpec ι}
+theorem OracleVerifier.verifyWith_liftWorld_coins {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
-      (path : Path protocol)
-    (view : View protocol path) (data : (pathBundle inputOracles protocol path).Data) :
-    (V.liftWorld (ambient := unifSpec + ambient)).decideWith stmt path view data =
-      liftComp (V.decideWith stmt path view data) (unifSpec + ambient) := by
-  rw [OracleVerifier.decideWith, OracleVerifier.decideWith, OracleVerifier.liftWorld]
+    (view : ViewTranscript protocol) (data : (pathBundle inputOracles protocol view.path).Data) :
+    (V.liftWorld (ambient := unifSpec + ambient)).verifyWith stmt view data =
+      liftComp (V.verifyWith stmt view data) (unifSpec + ambient) := by
+  rw [OracleVerifier.verifyWith, OracleVerifier.verifyWith, OracleVerifier.liftWorld]
   simp only [OptionT.run_mk, liftComp_def]
   rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
   congr 1
   ext q
   rcases q with q | q
   · change simulateQ _ (liftM (((unifSpec + ambient) + (pathBundle inputOracles protocol
-    path).spec).query
+    view.path).spec).query
         (.inl (.inr q)))) = simulateQ _ (liftM (ambient.query q))
     rw [simulateQ_spec_query, simulateQ_spec_query]
     rfl
   · change simulateQ _ (liftM (((unifSpec + ambient) + (pathBundle inputOracles protocol
-    path).spec).query
+    view.path).spec).query
         (.inr q))) = simulateQ (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient)))
-        (pure ((pathBundle inputOracles protocol path).answer data q) : OracleComp ambient _)
+        (pure ((pathBundle inputOracles protocol view.path).answer data q) : OracleComp ambient _)
     rw [simulateQ_spec_query, simulateQ_pure]
     rfl
 
@@ -206,11 +205,11 @@ theorem OracleVerifier.decideWith_liftWorld_coins {ι : Type} {ambient : OracleS
   cases V
   unfold OracleVerifier.liftWorld
   congr
-  funext stmt path view
-  rename_i decide outputMap
+  funext stmt view
+  rename_i verify outputMap
   apply congrArg OptionT.mk
   calc
-    _ = simulateQ (QueryImpl.id' _) (decide stmt path view).run := by
+    _ = simulateQ (QueryImpl.id' _) (verify stmt view).run := by
       rw [liftComp_def]
       congr 1
       ext q
@@ -238,11 +237,11 @@ def OracleVerifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι}
     (fun action => (fun result => (result, PUnit.unit)) <$> action)
     (p.simulate QueryImpl.proverWithCoins)
     (sampler oracleRoles protocol QueryImpl.challengeWithCoins)
-    (fun path view pathData => (fun verdict => (verdict, PUnit.unit)) <$>
+    (fun view pathData => (fun verdict => (verdict, PUnit.unit)) <$>
       simulateQ (QueryImpl.addLift
         (QueryImpl.verifierWithCoins (ambient := ambient) (chal := challengeSpec oracleRoles
           protocol))
-        ((pathBundle inputOracles protocol path).answer pathData)) (V'.decide stmt path view).run)
+        ((pathBundle inputOracles protocol view.path).answer pathData)) (V'.verify stmt view).run)
 
 /-- `OracleVerifier.runWithCoins` runs the prover against the sampler, then answers the decision's
 world queries through the verifier's embedding and its bundle queries from the run's data.
@@ -260,17 +259,16 @@ theorem OracleVerifier.runWithCoins_eq {ι κ : Type} {verifierSpec : OracleSpec
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
         (p.simulate QueryImpl.proverWithCoins) (sampler oracleRoles protocol
           QueryImpl.challengeWithCoins)
-      let path := Generic.Transcript.path tr
       let view := toView protocol tr
-      let pathData : (pathBundle inputOracles protocol path).Data := (data, oracleMessages protocol
-        tr)
+      let pathData : (pathBundle inputOracles protocol view.path).Data :=
+        (data, viewMessages protocol tr)
       let verdict ← simulateQ
         (QueryImpl.addLift
           (QueryImpl.verifierWithCoins (ambient := ambient) (chal := challengeSpec oracleRoles
             protocol))
-          ((pathBundle inputOracles protocol path).answer pathData))
-        ((V.liftWorld embedding).decide stmt path view).run
-      pure ⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt path view).f pathData)⟩) := by
+          ((pathBundle inputOracles protocol view.path).answer pathData))
+        ((V.liftWorld embedding).verify stmt view).run
+      pure ⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt view).f pathData)⟩) := by
   unfold OracleVerifier.runWithCoins OracleVerifier.executeWith
   simp only [_root_.map_bind, bind_map_left]
   rfl
@@ -355,8 +353,8 @@ theorem OracleVerifier.runWithCoins_eq_reassocRight {ι κ : Type}
   obtain ⟨tr, out, ⟨⟩⟩ := result
   simp only [simulateQ_bind, simulateQ_pure]
   congr 1
-  let answer := (pathBundle inputOracles protocol (Generic.Transcript.path tr)).answer (data,
-    oracleMessages protocol tr)
+  let answer := (pathBundle inputOracles protocol (toView protocol tr).path).answer (data,
+    viewMessages protocol tr)
   have routeAnswers :
       simulateQ (QueryImpl.reassocRight (a := unifSpec) (b := ambient)
         (c := challengeSpec oracleRoles protocol)) (simulateQ
@@ -364,14 +362,14 @@ theorem OracleVerifier.runWithCoins_eq_reassocRight {ι κ : Type}
           (⟨fun q =>
             liftM (((unifSpec + ambient) + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
             QueryImpl _ (OracleComp ((unifSpec + ambient) + challengeSpec oracleRoles protocol)))
-          answer) (((V.liftWorld embedding).liftWorld (ambient := unifSpec + ambient)).decide
-            stmt (Generic.Transcript.path tr) (toView protocol tr)).run) =
+          answer) (((V.liftWorld embedding).liftWorld (ambient := unifSpec + ambient)).verify
+            stmt (toView protocol tr)).run) =
       simulateQ (QueryImpl.addLift
         (QueryImpl.proverWithCoins (ambient := ambient) (chal := challengeSpec oracleRoles
           protocol))
           answer)
-        (((V.liftWorld embedding).liftWorld (ambient := unifSpec + ambient)).decide
-          stmt (Generic.Transcript.path tr) (toView protocol tr)).run := by
+        (((V.liftWorld embedding).liftWorld (ambient := unifSpec + ambient)).verify
+          stmt (toView protocol tr)).run := by
     apply QueryImpl.simulateQ_simulateQ_eq_of_apply
     rintro (q | q)
     · exact simulateQ_spec_query _ _
@@ -461,8 +459,8 @@ theorem OracleVerifier.runWithCoins_liftProver {ι : Type} {ambient : OracleSpec
   apply QueryImpl.simulateQ_simulateQ_eq_of_apply
   rintro (q | q)
   · exact simulateQ_spec_query _ _
-  · let answer := (pathBundle inputOracles protocol (Generic.Transcript.path tr)).answer (data,
-    oracleMessages protocol tr) q
+  · let answer := (pathBundle inputOracles protocol (toView protocol tr).path).answer (data,
+    viewMessages protocol tr) q
     change simulateQ _ (pure answer) = pure answer
     rw [simulateQ_pure]
 

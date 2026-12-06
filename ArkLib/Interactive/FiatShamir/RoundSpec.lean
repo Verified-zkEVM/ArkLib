@@ -107,7 +107,7 @@ section StateRestoration
 variable {Out WitOut : StmtIn → Path rounds.protocol → Type}
   {statement : (obs : SROutcome ambient StmtIn rounds.protocol Out StmtOut) → Option
     StmtOut}
-  {witness : ∀ stmt path, PlainView rounds.protocol path → ∀ t,
+  {witness : ∀ stmt path, TranscriptAt plainRoles rounds.protocol path → ∀ t,
     Out stmt path → Option (outputRelation.Witness t)}
   {readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path}
 

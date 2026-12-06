@@ -47,8 +47,8 @@ theorem foldVerdict_succ {State : ℕ → Type} {T : Type} (V : RoundChecks R St
 /-- The final decision queries every round through its own oracle message. -/
 abbrev foldDecision {State : ℕ → Type} {T : Type}
     (V : RoundChecks R State) (finish : State 0 → T) :
-    (k : ℕ) → State k → (p : Path (protocol R deg k)) → View (protocol R deg k) p →
-      OracleComp (oracleMessageSpec (protocol R deg k) p) (Option T) :=
+    (k : ℕ) → State k → (v : ViewTranscript (protocol R deg k)) →
+      OracleComp (oracleMessageSpec (protocol R deg k) v.path) (Option T) :=
   Interpreted.decision (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r) V finish
 
 /-- A passive verifier that retains its input oracle and checks all messages at the end. -/

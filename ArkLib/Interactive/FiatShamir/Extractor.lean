@@ -27,8 +27,8 @@ variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {Wit
 local notation "World" => ambient + keyedChallengeSpec StmtIn protocol
 
 /-- Reconstruct the compiled verifier's log from the completed view and the source decision log. -/
-def FiatShamir.verifierLog (stmt : StmtIn) {path : Path protocol} (view : PlainView protocol path)
-    (decision : QueryLog ambient) : QueryLog World :=
+def FiatShamir.verifierLog (stmt : StmtIn) {path : Path protocol}
+    (view : TranscriptAt plainRoles protocol path) (decision : QueryLog ambient) : QueryLog World :=
   let entries : QueryLog (keyedChallengeSpec StmtIn protocol) :=
     view.1.challengeEntries.map fun e => ⟨(stmt, e.1), e.2⟩
   entries.inr ++ decision.inl
@@ -49,18 +49,19 @@ private theorem lookup_of_mem_nodup {κ : Type} {spec : OracleSpec κ} [Decidabl
 /-- Completing a path from the verifier log reconstructed for a view returns that same view. -/
 theorem FiatShamir.completeFromLog_verifierLog [DecidableEq StmtIn]
     [DecidableEq (ChallengeNode plainRoles protocol)] (stmt : StmtIn) {path : Path protocol}
-    (view : PlainView protocol path) (decision : QueryLog ambient) :
+    (view : TranscriptAt plainRoles protocol path) (decision : QueryLog ambient) :
     completeFromLog stmt path (verifierLog stmt view decision) = some view := by
   obtain ⟨tr, rfl⟩ := view
   let key (e : (q : ChallengeNode plainRoles protocol) × challengeSpec plainRoles protocol q) :
       Sigma (keyedChallengeSpec StmtIn protocol) := ⟨(stmt, e.1), e.2⟩
   let log := tr.challengeEntries.map key
-  have hs : (verifierLog stmt (toPlainView protocol tr) decision).snd = log := by
-    simp [verifierLog, QueryLog.snd_append, QueryLog.snd_inr, QueryLog.snd_inl, log, key,
-      toPlainView]
-  change completeFromLog stmt tr.path (verifierLog stmt (toPlainView protocol tr) decision) = _
+  have hs : (verifierLog stmt (⟨tr, rfl⟩ : TranscriptAt plainRoles protocol tr.path)
+      decision).snd = log := by
+    simp [verifierLog, QueryLog.snd_append, QueryLog.snd_inr, QueryLog.snd_inl, log, key]
+  change completeFromLog stmt tr.path
+    (verifierLog stmt (⟨tr, rfl⟩ : TranscriptAt plainRoles protocol tr.path) decision) = _
   rw [completeFromLog, complete, simulateQ_completeWith, hs]
-  apply (completeWith_eq_some_iff protocol tr.path _ (toPlainView protocol tr)).mpr
+  apply (completeWith_eq_some_iff protocol tr.path _ ⟨tr, rfl⟩).mpr
   intro e he
   simp only [keyByStatement, simulateQ_spec_query, QueryCache.toPartialImpl_apply]
   apply lookup_of_mem_nodup log _ (key e) (List.mem_map_of_mem he)

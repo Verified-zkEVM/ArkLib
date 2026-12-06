@@ -19,7 +19,7 @@ private def input : Relation Unit :=
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
 private def verifier : NARG.Verifier emptySpec Unit Unit Unit where
-  decide _ _ _ := pure ()
+  verify _ _ := pure ()
 
 private abbrev counts (_ : ℕ ⊕ PEmpty) : Prop := True
 
@@ -78,12 +78,12 @@ private def trueBit : Relation Bool := .ofRel (fun (b : Bool) (_ : Unit) => b = 
 private def copyBit : NARG.Reduction emptySpec Bool (fun _ => Unit) Unit Bool
     (fun _ => Bool) where
   prover stmt _ := pure ⟨(), pure stmt⟩
-  verifier.decide stmt _ _ := pure stmt
+  verifier.verify stmt _ := pure stmt
 
 private theorem copy_sound (Q : ℕ) :
     NARG.Verifier.soundness copyBit.verifier world counts trueBit.language
       trueBit.language Q 0 := by
-  apply NARG.Verifier.soundness_of_decide
+  apply NARG.Verifier.soundness_of_verify
   intro stmt hf p t ht
   change some t ∈ support (pure (some stmt) : OracleComp emptySpec _) at ht
   rw [mem_support_pure_iff] at ht
@@ -113,10 +113,10 @@ private def readTwiceDecision : OracleComp bitSpec (Option Bool) := do
   return some (a != b)
 
 private def readTwice : NARG.Verifier bitSpec Unit Unit Bool where
-  decide _ _ _ := OptionT.mk readTwiceDecision
+  verify _ _ := OptionT.mk readTwiceDecision
 
 private def rejectEqual : NARG.Verifier bitSpec Bool Unit Unit where
-  decide b _ _ := if b then pure () else failure
+  verify b _ := if b then pure () else failure
 
 private abbrev countAll (_ : ℕ ⊕ Unit) : Prop := True
 
@@ -190,7 +190,7 @@ private theorem readTwice_sound (Q : ℕ) :
 private theorem rejectEqual_sound (Q : ℕ) :
     NARG.Verifier.soundness rejectEqual cachedWorld countAll middle.language
       NARG.Verifier.proofOutput.language Q 0 := by
-  apply NARG.Verifier.soundness_of_decide
+  apply NARG.Verifier.soundness_of_verify
   intro b hf _ t h
   have hb : b = false := by cases b <;> simp_all [middle, Relation.language]
   subst b

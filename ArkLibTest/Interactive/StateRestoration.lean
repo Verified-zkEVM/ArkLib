@@ -47,7 +47,7 @@ private def extractBit :
     SRExtractor emptySpec Bool twoChallenges (fun _ => Bool) (fun _ _ => Unit) :=
   .ofDeterministic fun stmt _ log => some (stmt && log.isEmpty)
 
-example (view : PlainView twoChallenges ⟨(), (), ()⟩) :
+example (view : TranscriptAt plainRoles twoChallenges ⟨(), (), ()⟩) :
     (extractBit.extract true _ view () [] []).run = pure (some true) := rfl
 
 private def answers : QueryImpl Full Id where
@@ -59,7 +59,7 @@ private def answers : QueryImpl Full Id where
   | .inr (.inr (_, ⟨.inr ⟨_, .inr ⟨_, q⟩⟩, _⟩)) => nomatch q
 
 private def verifier : Verifier emptySpec twoChallenges Bool Bool where
-  decide _ _ view := pure (view.1.1 && !view.1.2.1)
+  verify _ tr := pure (tr.1 && !tr.2.1)
 
 run_cmd do
   let obs := simulateQ answers (srGame verifier restoreTwice)
@@ -106,7 +106,7 @@ private instance (q : ChallengeNode plainRoles branching) :
       · nomatch node
 
 private def branchVerifier : Verifier emptySpec branching Unit Bool where
-  decide _ _ view := pure view.1.2.1
+  verify _ tr := pure tr.2.1
 
 -- The two keys give independent draws. Completion reuses the answer at the selected key.
 run_cmd do

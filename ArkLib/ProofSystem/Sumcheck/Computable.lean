@@ -178,12 +178,12 @@ include hf
 omit [SampleableType R] in
 /-- On any completed run, the decision over the carrier `M` returns the legacy verdict of the
 decoded transcript of the mapped run. -/
-theorem simulateQ_decideOn {κ : Type} {spec' : OracleSpec κ}
+theorem simulateQ_verifyOn {κ : Type} {spec' : OracleSpec κ}
     (amb : QueryImpl ambient (OracleComp spec')) (stmt : Spec.StatementRound R n 0)
     (data : inputs.Data) (tr : OracleTranscript (protocolOn R M eval n)) :
     simulateQ (QueryImpl.addLift amb ((pathBundle inputs (protocolOn R M eval n)
-        tr.path).answer (data, oracleMessages _ tr)))
-      ((verifierOn R deg n D ambient M eval inputs).decide stmt _ (toView _ tr)).run =
+        (toView _ tr).path).answer (data, viewMessages _ tr)))
+      ((verifierOn R deg n D ambient M eval inputs).verify stmt (toView _ tr)).run =
       (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n (polyTranscript f n tr))) :
         OracleComp spec' _) := by
   change simulateQ _ (simulateQ (pathLift ambient inputs _)
@@ -191,7 +191,7 @@ theorem simulateQ_decideOn {κ : Type} {spec' : OracleSpec κ}
       (legacyProgram R deg n D ambient stmt (viewChallengesOn (toView _ tr))))) = _
   rw [simulateQ_pathLift, viewChallengesOn_toView f]
   congr 1
-  exact QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_routeOn hf n tr) _
+  exact QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_routeOn_toView hf n tr) _
 
 end VerifierOn
 
@@ -225,7 +225,7 @@ theorem run_verifierOn (stmt : Spec.StatementRound R n 0) (data : inputs.Data)
   rw [map_eq_bind_pure_comp]
   refine bind_congr fun x => ?_
   obtain ⟨tr, out, u⟩ := x
-  simp only [simulateQ_decideOn D inputs hf]
+  simp only [simulateQ_verifyOn D inputs hf]
   rfl
 
 omit [SampleableType R] in
@@ -669,9 +669,9 @@ def intervalVerifier (start count : ℕ) (bound : start + count ≤ n) :
     OracleVerifier ambient (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
       (RoundStatement R n ⟨count + start, by omega⟩) (inputFamily R deg n)
       (inputFamily R deg n) where
-  decide stmt := (Interpreted.verifier ambient (inputFamily R deg n) (intervalCheck D)
-    IntervalClaim.finish count).decide (intervalInitial start count bound stmt)
-  outputMap _ _ _ := OracleMap.fst _ _
+  verify stmt := (Interpreted.verifier ambient (inputFamily R deg n) (intervalCheck D)
+    IntervalClaim.finish count).verify (intervalInitial start count bound stmt)
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- Reading computational messages and inputs gives the parent's actual interval run.
 
@@ -913,18 +913,18 @@ private theorem run_liftWorld_coins (stmt : Spec.StatementRound R n 0)
     (P : OracleProverStrategy (unifSpec + ambient) (protocol R deg n) Out) :
     ((verifier R deg n D ambient).liftWorld (ambient := unifSpec + ambient)).run stmt data P =
       (verifier R deg n D (unifSpec + ambient)).run stmt data P := by
-  rw [OracleVerifier.run_eq_decideWith, OracleVerifier.run_eq_decideWith]
+  rw [OracleVerifier.run_eq_verifyWith, OracleVerifier.run_eq_verifyWith]
   refine bind_congr fun result => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := result
   dsimp only
-  rw [OracleVerifier.decideWith_liftWorld_coins]
-  have hold := simulateQ_decideOn D (inputFamily R deg n) (evaluate_eq R deg)
+  rw [OracleVerifier.verifyWith_liftWorld_coins]
+  have hold := simulateQ_verifyOn D (inputFamily R deg n) (evaluate_eq R deg)
     (QueryImpl.id' ambient) stmt data tr
-  have hnew := simulateQ_decideOn D (inputFamily R deg n) (evaluate_eq R deg)
+  have hnew := simulateQ_verifyOn D (inputFamily R deg n) (evaluate_eq R deg)
     (QueryImpl.id' (unifSpec + ambient)) stmt data tr
-  rw [← OracleVerifier.simulateQ_decideWith, simulateQ_id'] at hold hnew
-  change (verifier R deg n D ambient).decideWith stmt _ _ _ = _ at hold
-  change (verifier R deg n D (unifSpec + ambient)).decideWith stmt _ _ _ = _ at hnew
+  rw [← OracleVerifier.simulateQ_verifyWith, simulateQ_id'] at hold hnew
+  change (verifier R deg n D ambient).verifyWith stmt _ _ = _ at hold
+  change (verifier R deg n D (unifSpec + ambient)).verifyWith stmt _ _ = _ at hnew
   have hv := (legacyVerdict_map_ofSpec D ambient stmt (polyTranscript (toMessage R deg) n tr)).trans
     (legacyVerdict_map_ofSpec D (unifSpec + ambient) stmt
       (polyTranscript (toMessage R deg) n tr)).symm

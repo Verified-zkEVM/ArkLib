@@ -60,7 +60,7 @@ also holds the migration plan.
   probability mass in the underlying computation is a separate phenomenon. The interaction core
   also returns an `Option` verdict, but keeps rejection separate from a failure of the ambient
   oracle computation (`Interactive/Execution.lean`).
-  `OracleVerifier.decideCatching` (`Interactive/Oracle/LoggedExecution.lean`) runs a decision
+  `OracleVerifier.verifyCatching` (`Interactive/Oracle/LoggedExecution.lean`) runs a decision
   under a handler with labelled failures and keeps the label of a failure apart from rejection.
   The deleted generic layer had a `Terminal` result with named fault cases; the core does not.
 - **Composition needs a bound from every oracle state.** A legacy security game draws the shared

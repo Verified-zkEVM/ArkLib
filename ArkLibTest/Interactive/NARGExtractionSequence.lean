@@ -38,7 +38,7 @@ private def world : StatefulOracle unifSpec spec where
   impl := ⟨fun cmd st => pure (st, cmd.getD st)⟩
 
 private def V : NARG.Verifier spec Unit Unit Unit where
-  decide _ _ _ := OptionT.mk do
+  verify _ _ := OptionT.mk do
     let _ ← liftM (spec.query (some true))
     return some ()
 
@@ -80,7 +80,7 @@ private def afterProver {P : Type} (v : NARG.Verifier spec Unit P Unit)
     (e : Ext P) (x : Chosen P) (pl : QueryLog spec) :
     OracleComp (unifSpec + spec) ((stmt : Unit) × RunOutcome P × Option (R.Witness stmt)) := do
   let tr : Transcript (Protocol.narg P) := ⟨x.2.1, ()⟩
-  let (verdict, vl) ← liftComp (v.decide x.1 tr.path (toPlainView _ tr)).run.withQueryLog
+  let (verdict, vl) ← liftComp (v.verify x.1 tr).run.withQueryLog
     (unifSpec + spec)
   let w ← match verdict with
     | none => pure none
@@ -200,10 +200,10 @@ private abbrev countBit (_ : ℕ ⊕ Unit) : Prop := True
 private abbrev middle : Relation Bool := .ofRel (fun b w : Bool => b = w)
 
 private def first : NARG.Verifier bitSpec Unit Unit Bool where
-  decide _ _ _ := liftM (bitSpec.query ())
+  verify _ _ := liftM (bitSpec.query ())
 
 private def second : NARG.Verifier bitSpec Bool Unit Unit where
-  decide _ _ _ := pure ()
+  verify _ _ := pure ()
 
 private def guessDecoder : Extractor.OutputDecoder (protocol := Protocol.narg Unit)
     (roles := plainRoles) (ProverOut := fun _ => Bool) (WitOut := fun _ => Bool) middle where
@@ -273,10 +273,10 @@ private theorem extraction_observation {StmtIn P StmtOut Out WitOut : Type} {Wit
   apply bind_congr
   rintro ⟨⟨stmt, p, out⟩, log⟩
   let tr : Transcript (Protocol.narg P) := ⟨p, ()⟩
-  change _ = (liftComp (verifier.decide stmt tr.path (toPlainView _ tr)).run _ >>= _)
+  change _ = (liftComp (verifier.verify stmt tr).run _ >>= _)
   conv_rhs =>
     rw [← loggingOracle.fst_map_run_simulateQ
-      (verifier.decide stmt tr.path (toPlainView _ tr)).run, liftComp_map, bind_map_left]
+      (verifier.verify stmt tr).run, liftComp_map, bind_map_left]
   apply bind_congr
   rintro ⟨(_ | t), decision⟩
   · rfl

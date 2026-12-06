@@ -167,7 +167,7 @@ end Sumcheck.ExecutionTest
 
 run_cmd do
   for decl in [``Sumcheck.simulateQ_route, ``Sumcheck.viewChallenges_toView,
-      ``Sumcheck.simulateQ_decide, ``Sumcheck.simulateQ_legacy_verify,
+      ``Sumcheck.simulateQ_verify, ``Sumcheck.simulateQ_legacy_verify,
       ``Sumcheck.run_verifier_foldRounds, ``Sumcheck.run_verifier_honestProver,
       ``Sumcheck.simulateQ_oracleVerifierProgram_succ, ``Sumcheck.roundCheck_eq_none,
       ``Sumcheck.roundCheck_eq_some, ``Sumcheck.legacyVerdict_eq_none,

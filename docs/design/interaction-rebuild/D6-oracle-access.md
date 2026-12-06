@@ -27,11 +27,13 @@ theorem oracleMessageImpl_append : oracleMessageImpl (append tr₁ tr₂) ≅ or
 ```
 
 The index set depends on the path, because public messages select the suffix, but only through
-the shape path `p`, which the verifier sees (record D3). The decision is typed
-`StmtIn → (p : Path s) → View s p → OptionT (OracleComp (oSpec + [OStmtIn]ₒ + oracleMessageSpec s p))
-StmtOut`; in a run `p` is `tr.path`, so `oracleMessageImpl s tr` answers its
-queries from the same run without a cast (record D4). Round-by-round state functions and extractors read
-prefix oracle messages as transcript data, not through queries (record D7).
+the shape path, which the verifier reads from its view `v` as `v.path` (record D3). The decision
+is typed
+`StmtIn → (v : ViewTranscript s) → OptionT (OracleComp (oSpec + [OStmtIn]ₒ + oracleMessageSpec s
+v.path)) StmtOut`; in a run `v` is `toView s tr`, whose path equals `tr.path` only by a proof, so
+the run answers its queries from `viewMessages s tr`, the oracle messages of `tr` at the view's
+path (records D3 and D4). Round-by-round state functions and extractors read prefix oracle
+messages as transcript data, not through queries (record D7).
 
 **2. The output interface is one oracle map.** The output oracle statements of a reduction are
 given by a single structure from the inputs to the outputs:
@@ -45,14 +47,14 @@ structure OracleMap (In : ιᵢ → Type) [∀ i, OracleInterface (In i)]
   law  : ∀ x q, simulateQ (answers x) (impl q) = pure (answer (f x) q)
 
 -- the output interface of an oracle reduction on tree `s`
-outputMap : StmtIn → (p : Path s) → View s p → OracleMap (OStmtIn + oracleMessageSpec s p) OStmtOut
+outputMap : StmtIn → (v : ViewTranscript s) → OracleMap (OStmtIn + oracleMessageSpec s v.path) OStmtOut
 ```
 
 The output map may read the input statement and the verifier view (challenges and public
-messages). Its source, the input oracle statements and the oracle messages on `p`, depends on the
-shape path `p`. Its target does not: the output statement type `StmtOut` and the output family
-`OStmtOut` are the same at every path (see the open points below). `impl` queries only the input
-oracle statements and the oracle messages on `p`, never the ambient oracles `oSpec`.
+messages). Its source, the input oracle statements and the oracle messages on `v.path`, depends on
+the shape path `v.path`. Its target does not: the output statement type `StmtOut` and the output
+family `OStmtOut` are the same at every path (see the open points below). `impl` queries only the
+input oracle statements and the oracle messages on `v.path`, never the ambient oracles `oSpec`.
 
 - An *embedding* (every output is an input oracle or an oracle message, renamed) is a smart
   constructor that ignores the statement and the view: `impl` asks one renamed query and `f`

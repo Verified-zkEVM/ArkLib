@@ -818,7 +818,7 @@ theorem Verifier.soundnessUsing_of_localSoundness
         ProverOut StmtOut) :=
     fun tr out => (fun v => (⟨tr, out, v⟩ : Outcome plainRoles protocol ProverOut StmtOut)) <$>
       OracleComp.liftComp
-        (V.decide stmt tr.path (toPlainView protocol tr)).run
+        (V.verify stmt tr).run
         (ambient + challengeSpec plainRoles protocol)
   have hrun : V.run stmt p = Interaction.TwoParty.Lens.run protocol
       (Generic.ProverStrategy.simulate
@@ -840,7 +840,7 @@ theorem Verifier.soundnessUsing_of_localSoundness
   refine ⟨st, pos_iff_ne_zero.2 ?_⟩
   have hdec := QueryImpl.simulateQ_liftComp_left_eq_of_apply H
     ⟨fun q => H (.inl q)⟩ (fun _ => rfl)
-    (V.decide stmt tr.path (toPlainView protocol tr)).run
+    (V.verify stmt tr).run
   simpa only [Verifier.validAcceptanceUsing, k, simulateQ_map, hdec,
     StateT.run'_eq, StateT.run_map, prEvent_map] using hpos
 
@@ -916,7 +916,7 @@ theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [
     change (∃ st : Unit, 0 < Pr{let v ←
       (simulateQ (QueryImpl.liftTarget (StateT Unit m)
           (⟨fun q => H (.inl q)⟩ : QueryImpl ambient m))
-        (V.decide stmt tr.path (toPlainView protocol tr)).run).run' st}[
+        (V.verify stmt tr).run).run' st}[
           ∃ t, v = some t ∧ t ∈ outputLanguage]) ↔ _
     simp only [simulateQ_stateLift_run', exists_const]
     rfl
@@ -996,7 +996,7 @@ theorem Verifier.soundness_of_rbrSoundness {ι : Type} {StmtIn : Type} {ambient 
     refine exists_congr fun st => ?_
     unfold Verifier.validAcceptanceUsing
     change 0 < Pr{let v ← (simulateQ world.withImports.impl
-      (liftComp (V.decide stmt tr.path (toPlainView protocol tr)).run _)).run' st}[_] ↔ _
+      (liftComp (V.verify stmt tr).run _)).run' st}[_] ↔ _
     simp only [StatefulOracle.withImports, QueryImpl.passthrough_add,
       QueryImpl.simulateQ_add_liftComp_right]
   have ambientHandler : (⟨fun q => world.withImports.impl q⟩ :
@@ -1082,13 +1082,13 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
       OracleComp (ambient + challengeSpec oracleRoles protocol)
         (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
           fun tr out =>
-    (fun v => (⟨tr, out, v.map fun t => (t, (V.outputMap stmt.1 tr.path
-        (toView protocol tr)).f (stmt.2, oracleMessages protocol tr))⟩ :
+    (fun v => (⟨tr, out, v.map fun t => (t, (V.outputMap stmt.1 (toView protocol tr)).f
+        (stmt.2, viewMessages protocol tr))⟩ :
         Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles))) <$>
       simulateQ (QueryImpl.addLift liftAmbient
-        ((pathBundle inputOracles protocol tr.path).answer
-          (stmt.2, oracleMessages protocol tr)))
-        (V.decide stmt.1 tr.path (toView protocol tr)).run
+        ((pathBundle inputOracles protocol (toView protocol tr).path).answer
+          (stmt.2, viewMessages protocol tr)))
+        (V.verify stmt.1 (toView protocol tr)).run
   have hrun : V.run stmt.1 stmt.2 p =
       TwoParty.Lens.run protocol (Generic.ProverStrategy.simulate liftAmbient p)
       (sampler oracleRoles protocol fun c => liftM ((ambient + challengeSpec oracleRoles
@@ -1192,13 +1192,13 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness {m : Type → Type v}
     change (∃ st : Unit, 0 < Pr{let v ←
       (simulateQ ((QueryImpl.liftTarget (StateT Unit m)
         (⟨fun q => H (.inl q)⟩ : QueryImpl ambient m)).addLift
-        ((pathBundle inputOracles protocol tr.path).answer
-          (stmt.2, oracleMessages protocol tr)) : QueryImpl
-            (ambient + (pathBundle inputOracles protocol tr.path).spec)
+        ((pathBundle inputOracles protocol (toView protocol tr).path).answer
+          (stmt.2, viewMessages protocol tr)) : QueryImpl
+            (ambient + (pathBundle inputOracles protocol (toView protocol tr).path).spec)
             (StateT Unit m))
-        (V.decide stmt.1 tr.path (toView protocol tr)).run).run' st}[
-          ∃ t, v = some t ∧ (t, (V.outputMap stmt.1 tr.path (toView protocol tr)).f
-            (stmt.2, oracleMessages protocol tr)) ∈ outputLanguage]) ↔ _
+        (V.verify stmt.1 (toView protocol tr)).run).run' st}[
+          ∃ t, v = some t ∧ (t, (V.outputMap stmt.1 (toView protocol tr)).f
+            (stmt.2, viewMessages protocol tr)) ∈ outputLanguage]) ↔ _
     simp only [stateLift_addLift, simulateQ_stateLift_run', exists_const]
   have h' : Interactive.rbrSoundness oracleRoles protocol
     inputLanguage
@@ -1290,29 +1290,30 @@ theorem OracleVerifier.soundness_of_rbrSoundness
         (fun x => x.run' st) outputLanguage stmt tr) := by
     refine exists_congr fun st => ?_
     unfold OracleVerifier.validAcceptanceUsing
-    let path := tr.path
     let view := toView protocol tr
-    let data : (pathBundle inputOracles protocol path).Data := (stmt.2, oracleMessages protocol tr)
+    let data : (pathBundle inputOracles protocol view.path).Data :=
+      (stmt.2, viewMessages protocol tr)
     let V' := V.liftWorld (ambient := unifSpec + ambient)
     have hsim :
         simulateQ (r := StateT world.State ProbComp)
-          (world.withImports.impl.addLift ((pathBundle inputOracles protocol path).answer data))
-          (V'.decide stmt.1 path view).run =
+          (world.withImports.impl.addLift
+            ((pathBundle inputOracles protocol view.path).answer data))
+          (V'.verify stmt.1 view).run =
         simulateQ (r := StateT world.State ProbComp)
-          (world.impl.addLift ((pathBundle inputOracles protocol path).answer data))
-          (V.decide stmt.1 path view).run := by
+          (world.impl.addLift ((pathBundle inputOracles protocol view.path).answer data))
+          (V.verify stmt.1 view).run := by
       calc
-        _ = simulateQ world.withImports.impl (V'.decideWith stmt.1 path view data) :=
-          (V'.simulateQ_decideWith world.withImports.impl stmt.1 path view data).symm
-        _ = simulateQ world.impl (V.decideWith stmt.1 path view data) := by
+        _ = simulateQ world.withImports.impl (V'.verifyWith stmt.1 view data) :=
+          (V'.simulateQ_verifyWith world.withImports.impl stmt.1 view data).symm
+        _ = simulateQ world.impl (V.verifyWith stmt.1 view data) := by
           dsimp only [V']
-          simp only [OracleVerifier.decideWith_liftWorld_coins,
+          simp only [OracleVerifier.verifyWith_liftWorld_coins,
             QueryImpl.passthrough_add, QueryImpl.simulateQ_add_liftComp_right]
-        _ = _ := V.simulateQ_decideWith world.impl stmt.1 path view data
+        _ = _ := V.simulateQ_verifyWith world.impl stmt.1 view data
     change 0 < Pr{let v ← (StateT.run'
-      (simulateQ (world.withImports.impl.addLift ((pathBundle inputOracles protocol path).answer
-        data))
-        (V'.decide stmt.1 path view).run) st)}[_] ↔ _
+      (simulateQ (world.withImports.impl.addLift
+        ((pathBundle inputOracles protocol view.path).answer data))
+        (V'.verify stmt.1 view).run) st)}[_] ↔ _
     rw [hsim]
     rfl
   have ambientHandler : (⟨fun q => world.withImports.impl q⟩ :

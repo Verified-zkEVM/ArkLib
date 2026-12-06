@@ -642,7 +642,7 @@ commitment is therefore an encoding map, a proximity reduction, and BCS on the v
    soundness, `ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean`, has not been reviewed and may
    change.
 3. By the test above, the handler varies across uses (ideal read, recording, checked opening) and
-   the data's semantics does not. `decide` is already generic in its handler through `simulateQ`,
+   the data's semantics does not. `verify` is already generic in its handler through `simulateQ`,
    so no interface change is needed, and the existing instances keep their pure answers.
 
 Pure bundles represent deterministic oracle data. `OracleMap.law` equates every routed answer with

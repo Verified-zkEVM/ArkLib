@@ -75,7 +75,7 @@ theorem project_roundTranscript (msg : R⦃≤ deg⦄[X]) (chal : R) :
   roundPath_eq R deg _
 
 /-- The verifier view of a round records the challenge and erases the message. -/
-def viewChallenge {p : Path (round R deg)} (v : View (round R deg) p) : R := v.1.2.1
+def viewChallenge (v : ViewTranscript (round R deg)) : R := v.2.1
 
 /-- The challenge in the view of a transcript is the transcript's challenge. -/
 @[simp] theorem viewChallenge_toView (tr : OracleTranscript (round R deg)) :
@@ -153,14 +153,9 @@ variable {s : OracleProtocol}
 
 /-- The view of a round followed by `s` splits into the round's view and the view of `s`. -/
 theorem split_toView_round (msg : R⦃≤ deg⦄[X]) (chal : R) (tail : OracleTranscript s) :
-    View.split (round R deg) (fun _ => s) _
+    Generic.Transcript.split (round R deg) (fun _ => s)
         (toView ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩) =
-      (toView (round R deg) ⟨msg, ⟨chal, ⟨⟩⟩⟩, toView s tail) := by
-  have h := TranscriptAt.split_val viewRoles (round R deg) (fun _ => s) _
-    (show TranscriptAt viewRoles _ _ from
-      toView ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩)
-  exact Prod.ext (Subtype.ext h.1) (Subtype.ext (eq_of_heq h.2))
-
+      ⟨toView (round R deg) ⟨msg, ⟨chal, ⟨⟩⟩⟩, toView s tail⟩ := rfl
 
 variable (inputs : OracleBundle)
 
@@ -179,9 +174,9 @@ theorem prefixRoute_round (x : inputs.Data) (msg : R⦃≤ deg⦄[X]) (chal : R)
     (tail : OracleTranscript s) :
     (OracleVerifier.prefixRoute (inputOracles := inputs) (protocol₁ := round R deg) (protocol₂ :=
       fun _ => s)
-        (Generic.Transcript.path (roles := oracleRoles) (s := _) ⟨msg, ⟨chal, tail⟩⟩)).f
-        ((x, oracleMessages ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩)) =
-      (x, oracleMessages (round R deg) ⟨msg, ⟨chal, ⟨⟩⟩⟩) := by
+        (toView ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩)).f
+        ((x, viewMessages ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩)) =
+      (x, viewMessages (round R deg) ⟨msg, ⟨chal, ⟨⟩⟩⟩) := by
   rfl
 
 end Routing
