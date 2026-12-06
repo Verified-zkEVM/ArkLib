@@ -32,9 +32,11 @@ The following go away in the Interactive layer and its consumers (Sumcheck, FRI,
   `pairWitness`, in the composed reductions (`ArkLib/Interactive/Composition/Reduction.lean`, lines
   110, 212, 413, 455 and 513), and in sequential completeness
   (`ArkLib/Interactive/Security/Composition/Completeness.lean`). In the composed reductions it
-  transports both the prover's output and the verifier's verdict. In every case it moves a value
-  indexed by the shape path along the split of an appended transcript. With plain output types
-  (record D11) and plain witnesses, none of these uses remains;
+  transports both the prover's output and the verifier's verdict. In every case the cast
+  transports a dependent output or witness along the split of an appended transcript: a value
+  indexed by the shape path, or, at `Composition/Reduction.lean:95–112`, by the full suffix
+  transcript. With plain output types (record D11) and plain witnesses, none of these uses
+  remains;
 - the witness decoders of `OutputJudgement` (`ArkLib/Interactive/Security/Model.lean:87`) and
   the sigma-typed extraction outcome (`ExtractionInterface.experiment`,
   `ArkLib/Interactive/Security/Extractor.lean:66`), which become plain products
@@ -86,10 +88,11 @@ bounded degree. Then the soundness language on answers is `L ∪ ¬A`. Answers o
 are in the language, and soundness says nothing about them. The `Relation` docstring on `main`
 states this convention for soundness (`ArkLib/Relation/Basic.lean:17–19`).
 
-Knowledge soundness needs more care. The relation `R ∪ {x | x.1 ∉ A}` has language `L ∪ Aᶜ` only
-when the witness type is inhabited. With `Wit := Empty` it stays empty even when `Aᶜ` is
-nonempty, and the extractor would have to find a witness that does not exist. A promise relation
-for knowledge soundness therefore does one of the following:
+Knowledge soundness needs more care. When `Aᶜ` is nonempty, the relation `R ∪ {x | x.1 ∉ A}`
+has language `L ∪ Aᶜ` only if the witness type is inhabited. With `Wit := Empty` it stays empty,
+and the extractor would have to find a witness that does not exist. (When `A` holds for every
+statement, `Aᶜ` is empty and the two languages agree even for an empty witness type.) A promise
+relation for knowledge soundness therefore does one of the following:
 
 - it requires `Nonempty Wit`, and uses `R ∪ {x | x.1 ∉ A}`;
 - it uses the witness type `Option Wit`, with `none` related exactly to the statements outside

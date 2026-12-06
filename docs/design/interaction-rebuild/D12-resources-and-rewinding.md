@@ -346,10 +346,10 @@ experiment.
 **Resuming.** On query `(h, script)` with an entry, the harness restores the entry's cursor,
 applies `f` to `script h.node`, and runs the rest of the protocol. At each later challenge node it
 records a new entry and answers the challenge with `script` at that node. At the leaf it runs the
-verifier on the completed transcript and returns a `Resumed` value with the queries made during
-the resume. A failure of the resumed run is returned as `none`. The extractor's computation
-therefore loses no mass through it. One resume is one run from the node to the leaf, and a tree
-extractor's run count is its resume count.
+prover's terminal computation and the verifier, as in section 5.4, and returns a `Resumed` value
+with the queries made during the resume. A failure of the resumed run is returned as `none`.
+The extractor's computation therefore loses no mass through it. One resume is one run from the
+node to the leaf, and a tree extractor's run count is its resume count.
 
 #### 5.3 The reset policy
 
@@ -387,8 +387,10 @@ The harness is defined by recursion on the protocol and the strategy, in the sam
 - at a challenge node it runs the slot, which returns `f`, records the entry
   `(node, prefix, challenges so far, f, cursor)` under a fresh `id`, obtains the challenge (from
   the challenge oracle in the main run, from the script in a resume) and continues with `f c`;
-- at the leaf it runs the verifier on the completed transcript and returns the output, the
-  verdict, the query logs and the handles it recorded.
+- at the leaf it runs the prover's terminal computation, which by `ProverStrategy.done_eq` is an
+  `OracleComp ambient` computation of the output, and records its ambient queries in the prover's
+  log. It then runs the verifier on the completed transcript and returns the output, the verdict,
+  the query logs and the handles it recorded.
 
 The main run is this recursion from the root. By `ResetPolicy.faithful`, its law is the honest
 law of the run, which is the model's outcome.
@@ -408,7 +410,12 @@ The extractor receives the statement, the main run's outcome, the prover's and t
 ambient query logs of the main run, and its handles. These are the logs that today's
 straight-line game passes (`Extractor.StraightLine`,
 `ArkLib/Interactive/Security/Extractor.lean:262`). Its own ambient queries go through the same
-persistent world.
+persistent world, starting at the ambient cursor with which the main run ended. That cursor
+belongs to the extractor and is kept apart from the cursors that resumes restore. For the
+ambient policies of section 5.3, `persistent` and `ofRandomOracle`, the cursor is `Unit` and
+this makes no difference. For a policy with a real
+cursor, such as an execution-local counter, it matches today's straight-line game, which
+continues from the full state after the run (`classicalStraightLine`, `Extractor.lean:418`).
 
 **Failure and timeout.** The experiment is the main run followed by the extractor. An extraction
 fault or timeout is recorded as the returned value `none` on the fixed main-run outcome. The
@@ -461,8 +468,13 @@ docstrings state them only once proved.
 Targets 2 to 4 assume the following hypotheses, and fail without them:
 
 - the protocol has fixed shape, with challenge rounds indexed by `Fin μ` and challenge sets `Cᵢ`;
-- in the main run, and in the finder's queries, the challenges are independent and uniform on
-  each `Cᵢ`, and independent of the frozen prover world;
+- in the main run, the challenges are independent and uniform on each `Cᵢ`, and independent of
+  the frozen prover world. The finder's challenges are not of this form: the finder draws them
+  with independent private coins that drive an adaptive query schedule. VCVio's threshold
+  finder samples its first child uniformly, stops if that child fails, and otherwise samples the
+  remaining children without replacement (`ThresholdRound.lean`). Its contract averages
+  acceptance over uniform complete challenge vectors (`FinderBridge.lean:119`), which is the
+  main run's acceptance probability under this hypothesis;
 - the verifier satisfies #1410's named public-coin hypothesis: the verdict is a function of the
   statement and the transcript;
 - the finder searches for the same event that the knowledge game tests: an accepting run whose
@@ -473,10 +485,14 @@ the main run's challenge oracle always return `true`, and let the verifier accep
 `true`. Then the main run accepts with probability `1` and `κ = 1/2`, but no accepting tree with
 two leaves exists.
 
-1. *Resume is a frozen rerun.* Let `h` be a handle of the main run. Project away handle allocation
-   (the `handles` field and the IDs of new entries). Then the answer to `(h, script)` has the law
-   of a complete frozen rerun (`ResetPolicy.rerun` on `rerunSpec`) under a combined challenge
-   script: the challenges recorded for the prefix before `h.node`, and `script` from `h.node` on.
+1. *Resume is a frozen rerun.* Let `h` be a handle of the main run. Project the answer to
+   `(h, script)` to its transcript, prover output and verdict. This drops handle allocation (the
+   `handles` field and the IDs of new entries) and the resume's logs, which hold only the queries
+   after `h.node`, while a complete rerun's logs also hold the replayed prefix. The projection has
+   the law of the transcript, output and verdict of a complete frozen rerun (`ResetPolicy.rerun`
+   on `rerunSpec`) under a combined challenge script: the challenges recorded for the prefix
+   before `h.node`, and `script` from `h.node` on. A statement about logs compares the resume's
+   logs with the rerun's logs after the replayed prefix is removed.
    Both runs share the same extended world, or the same eager table. After a resume has run once,
    a repeat conditioned on that history sees the answers it fixed; the equation holds against a
    rerun with the same history. To bring `ResetPolicy.finder_bounds` and `thresholdFinder` to the
@@ -512,8 +528,10 @@ they measure about the adversary. With `Resource` and `cost` in the model, each 
 and soundness and knowledge soundness are defined once. Composition theorems need laws for how
 the resources of the parts combine, which this record does not fix. An error that
 is a function of the resource states the trade-off curve in one theorem, where a restricted
-model (`M.restrict (cost ≤ B)`) needs one theorem per bound. For a monotone `ε` the two say the
-same thing.
+model (`M.restrict (cost ≤ B)`) needs one theorem per bound. The two say the same thing for an
+ordered resource and a monotone `ε`, when both sides use the same fixed extractor and the same
+bounds. A family of per-budget theorems may choose a different extractor at each budget, and is
+then a weaker statement.
 
 **Measurable spaces inside.** Security statements on `main` carry discrete measurable-space
 binders on statements, outcomes and witness families. With `⊤` inside the definitions every
@@ -532,8 +550,8 @@ needs no well-formedness side condition on extractors.
 
 ## Alternatives considered
 
-- **`ε : ℝ≥0∞` with restricted models.** Equivalent for monotone `ε`, but one theorem per
-  resource bound.
+- **`ε : ℝ≥0∞` with restricted models.** Equivalent for an ordered resource and a monotone `ε`
+  when one fixed extractor serves every bound, but one theorem per resource bound.
 - **A distinguisher on whole distributions.** Rejected in section 3.
 - **A step-wise resume** that stops at every challenge node and asks for the next challenge.
   The script form gets the same adaptivity. A resume returns the handles of its later nodes, and
@@ -552,7 +570,8 @@ needs no well-formedness side condition on extractors.
 
 ## Consequences
 
-- Every soundness and knowledge-soundness statement gains a resource-typed error. The `Unit`
+- Every soundness and knowledge-soundness statement over an adversary model gains a
+  resource-typed error; completeness and the round-by-round notions keep their errors. The `Unit`
   wrappers keep existing statements readable. Each changed statement is reviewed for the same
   meaning.
 - `knowledgeSoundnessWith` takes `budget` as a relation, a slack `δ` and a validity predicate on
