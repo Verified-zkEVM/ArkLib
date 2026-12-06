@@ -86,8 +86,7 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | [D12](D12-resources-and-rewinding.md) | Resources and resource-typed errors on adversary and extraction models, zero-knowledge interfaces, realization certificates, and the rewinding design | Reworks 5, 7, 8; rewinding later (#1410) | Proposed: awaiting maintainer approval |
 
 A record is committed and approved before the PR that implements it starts: D0, D2, D4 and D5
-before P; D1–D7 before A; D8 before B's execution theorem and before C; D10–D12 before the
-rework PRs that implement them.
+before P; D1–D7 before A; D8 before B's execution theorem and before C.
 
 ## Terms
 
