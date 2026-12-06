@@ -17,8 +17,9 @@ input statement and the preceding prover messages. The proof contains the messag
 the source interaction. The verifier reconstructs the challenges with the same keys
 and runs the source decision.
 
-The compiled prover retains its source transcript as local output. This lets the reduction
-use a prover output type that depends on the actual challenges.
+The compiled prover outputs what the source prover outputs: a statement and a witness. The proof
+is the path of the source transcript, and the source transcript itself stays private to the
+prover's run.
 -/
 
 @[expose] public section
@@ -28,8 +29,7 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-  {WitIn : StmtIn → Type} {StmtOut : Type} {ProverOut : Transcript
-    protocol → Type}
+  {WitIn StmtOut WitOut : Type} {ProverOut : Transcript protocol → Type}
 
 /-- Run the source prover with challenges keyed by the input statement and preceding prover
 messages. Route the prover's private coins and world queries to their original oracles. -/
@@ -40,12 +40,6 @@ def FiatShamir.runProver (stmt : StmtIn) (p : ProverStrategy (unifSpec + ambient
   keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol
     (p.simulate QueryImpl.proverWithCoins)
     (sampler plainRoles protocol QueryImpl.challengeWithCoins))
-
-/-- The compiled prover's local output retains the source transcript and its dependent output. -/
-abbrev FiatShamir.ProverOutput {protocol : Protocol} (ProverOut : Transcript protocol →
-    Type)
-    (path : Path (Protocol.narg (Path protocol))) :=
-  (view : TranscriptAt plainRoles protocol (Protocol.narg.pathEquiv path)) × ProverOut view.1
 
 /-- Reconstruct the interactive transcript from the proof path and statement-keyed challenges.
 Return the source verifier's verdict on that transcript. -/
@@ -59,22 +53,20 @@ def Verifier.fiatShamir (V : Verifier ambient protocol StmtIn StmtOut) :
     simulateQ route.restrictLeft (V.verify stmt completed.1).run
 
 /-- Compile a reduction by running its prover against the keyed challenge oracle and sending
-the resulting path. The source transcript and prover output stay local to the prover. -/
-def Reduction.fiatShamir (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut) :
+the resulting path. The prover then outputs the source prover's statement and witness. -/
+def Reduction.fiatShamir (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut) :
     NARG.Reduction (ambient + keyedChallengeSpec StmtIn protocol) StmtIn WitIn (Path protocol)
-      StmtOut
-      (fun tr => FiatShamir.ProverOutput ProverOut tr.path) where
+      StmtOut WitOut where
   prover stmt wit := do
     let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt (R.prover stmt wit)
-    pure ⟨tr.path, pure ⟨⟨tr, rfl⟩, out⟩⟩
+    pure ⟨tr.path, pure out⟩
   verifier := R.verifier.fiatShamir
 
-/-- Package a source outcome as a one-message outcome with the original verdict and local
-prover output. -/
-def FiatShamir.ofOutcome (obs : Outcome plainRoles protocol ProverOut StmtOut) :
-    Outcome plainRoles (Protocol.narg (Path protocol)) (fun tr => FiatShamir.ProverOutput ProverOut
-      tr.path) StmtOut :=
-  ⟨⟨obs.1.path, ()⟩, ⟨⟨obs.1, rfl⟩, obs.2.1⟩, obs.2.2⟩
+/-- Package a source outcome as a one-message outcome: the proof is the source path, and the
+prover output and the verdict are the source ones. -/
+def FiatShamir.ofOutcome {Out : Type} (obs : Outcome plainRoles protocol (fun _ => Out) StmtOut) :
+    Outcome plainRoles (Protocol.narg (Path protocol)) (fun _ => Out) StmtOut :=
+  ⟨⟨obs.1.path, ()⟩, obs.2.1, obs.2.2⟩
 
 /-- The lifted Fiat–Shamir decision completes the proof path with statement-keyed challenges,
 then runs the source verifier's decision on the completed transcript. -/
@@ -119,9 +111,10 @@ theorem FiatShamir.complete_eq_of_mem_support_runProver
       pure ((⟨z.1.1, rfl⟩ : TranscriptAt plainRoles protocol z.1.1.path), z.2) :=
   StatefulOracle.runStage_complete_of_mem_support_keyed_run world stmt p state hz
 
-private theorem runStage_fiatShamir_replay (V : Verifier ambient protocol StmtIn StmtOut)
+private theorem runStage_fiatShamir_replay {Out : Type}
+    (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol fun _ => Out)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache) :
     (simulateQ (world.prod (.cached _)).withImports.impl (do
       let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt p
@@ -139,8 +132,8 @@ private theorem runStage_fiatShamir_replay (V : Verifier ambient protocol StmtIn
 the source experiment with an empty challenge cache after encoding its outcome with
 `FiatShamir.ofOutcome`. -/
 theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient protocol StmtIn WitIn StmtOut
-    ProverOut)
-    (world : StatefulOracle unifSpec ambient) (stmt : StmtIn) (wit : WitIn stmt) :
+    WitOut)
+    (world : StatefulOracle unifSpec ambient) (stmt : StmtIn) (wit : WitIn) :
     ((world.prod (.cached (keyedChallengeSpec StmtIn protocol))).prod (.fresh _)).experiment
       (R.fiatShamir.runOutcome stmt wit) =
       FiatShamir.ofOutcome <$> (world.prod (.cached _)).experiment (R.runOutcome stmt wit) := by
@@ -173,24 +166,25 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient protocol S
       exact congrArg (fun run => Prod.fst <$> run)
         (runStage_fiatShamir_replay R.verifier world stmt p state)
     _ = _ := by
-      exact congrArg (fun run : ProbComp (Outcome plainRoles protocol ProverOut StmtOut) =>
-        FiatShamir.ofOutcome <$>
-        run)
+      exact congrArg (fun run : ProbComp
+          (Outcome plainRoles protocol (fun _ => StmtOut × WitOut) StmtOut) =>
+        FiatShamir.ofOutcome <$> run)
         (Verifier.experiment_cached_keyRunByStatement (ambient := ambient) (verifierSpec := ambient)
           R.verifier world stmt p (SubSpec.identity ambient))
 
 /-- The compiled honest experiment with an empty keyed cache has the distribution of the source
 experiment with fresh challenges, after packaging the outcome. -/
 theorem Reduction.experiment_fiatShamir (R : Reduction ambient protocol StmtIn WitIn StmtOut
-    ProverOut)
-    (world : StatefulOracle unifSpec ambient) (stmt : StmtIn) (wit : WitIn stmt) :
+    WitOut)
+    (world : StatefulOracle unifSpec ambient) (stmt : StmtIn) (wit : WitIn) :
     ((world.prod (.cached (keyedChallengeSpec StmtIn protocol))).prod (.fresh _)).experiment
       (R.fiatShamir.runOutcome stmt wit) =
       FiatShamir.ofOutcome <$> (world.prod (.fresh _)).experiment (R.runOutcome stmt wit) := by
   rw [R.experiment_fiatShamir_cached world stmt wit]
   have fresh := Verifier.freshChallengeQueries_runWithCoins (ambient := ambient)
     R.verifier stmt (R.prover stmt wit) (SubSpec.identity ambient)
-  exact congrArg (fun run : ProbComp (Outcome plainRoles protocol ProverOut StmtOut) =>
+  exact congrArg (fun run : ProbComp
+      (Outcome plainRoles protocol (fun _ => StmtOut × WitOut) StmtOut) =>
     FiatShamir.ofOutcome <$> run)
     (StatefulOracle.experiment_cached_eq_fresh world (R.runOutcome stmt wit) fresh)
 

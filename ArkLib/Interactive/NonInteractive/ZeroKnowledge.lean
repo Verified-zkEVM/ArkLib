@@ -68,22 +68,21 @@ and no distinguisher can choose a statement. -/
 abbrev ZKSimulator (world : ProgrammableOracle ambient) (StmtIn ProofType : Type) :=
   StmtIn → OracleComp (unifSpec + ambient) (Option (ProofType × world.Program))
 
-variable {WitIn : StmtIn → Type} {StmtOut : Type}
-  {ProverOut : Transcript (Protocol.narg ProofType) → Type}
+variable {WitIn StmtOut WitOut : Type}
 
 /-- Run the honest prover, execute its terminal computation for its effects on the shared world,
 and return only the proof. -/
-def zkProofProgram (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut ProverOut)
-    (stmt : StmtIn) (wit : WitIn stmt) : OracleComp (unifSpec + ambient) ProofType := do
+def zkProofProgram (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut WitOut)
+    (stmt : StmtIn) (wit : WitIn) : OracleComp (unifSpec + ambient) ProofType := do
   let ⟨proof, finish⟩ ← R.prover stmt wit
   let _ ← finish
   return proof
 
 /-- The real experiment returns the distinguisher's output tagged with `some`. The chooser,
 honest proof generation, and second stage use the same stateful oracle. -/
-def zkRealExp (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut ProverOut)
-    (world : StatefulOracle unifSpec ambient) (witness : ∀ stmt, inputRelation.Witness stmt → WitIn
-      stmt)
+def zkRealExp (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut WitOut)
+    (world : StatefulOracle unifSpec ambient)
+    (witness : ∀ stmt, inputRelation.Witness stmt → WitIn)
     (adv : ZKDistinguisher ambient inputRelation ProofType Output) : ProbComp (Option Output) :=
   world.runGame do
     let ⟨⟨stmt, wit⟩, aux⟩ ← simulateQ world.withImports.impl adv.choose
@@ -107,9 +106,9 @@ def zkSimExp (world : ProgrammableOracle ambient) (simulator : ZKSimulator world
       set state
       return some (← simulateQ base.withImports.impl (adv.distinguish aux proof))
 
-variable (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut ProverOut)
+variable (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut WitOut)
   (world : ProgrammableOracle ambient) (inputRelation : Relation StmtIn)
-  (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt)
+  (witness : ∀ stmt, inputRelation.Witness stmt → WitIn)
   (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (queryBound : ℕ)
 
 /-- For every distinguisher within `queryBound` for the queries selected by `counts`, the
