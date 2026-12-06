@@ -22,7 +22,6 @@ type and a legacy initializer with the uniform distribution on tables.
 namespace Interactive.Legacy
 
 open OracleComp OracleSpec ProtocolSpec MeasureTheory PFunctor.FreeM
-open Interactive.Oracle
 open scoped ENNReal
 
 /-- Sample the challenge at a node from the corresponding legacy round. -/
@@ -57,9 +56,8 @@ theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
         Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
           _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
             (obs.stmt, obs.verdict)] ≤ ε := by
-  let : MeasurableSpace StmtIn := ⊤
-  let : ∀ (Out : StmtIn → Path protocol → Type), MeasurableSpace (SROutcome []ₒ StmtIn protocol Out
-    StmtOut) :=
+  let : ∀ (Out : StmtIn → Path protocol → Type),
+      MeasurableSpace (StmtIn × SROutcome []ₒ StmtIn protocol Out StmtOut) :=
     fun _ => ⊤
   have same (Out : StmtIn → Path protocol → Type) (adv : SRProver []ₒ StmtIn protocol Out) :
       let p := (srEmptyWorld.prod (.cached _)).experiment
@@ -73,12 +71,7 @@ theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
     let event (z : StmtIn × SROutcome []ₒ StmtIn protocol Out StmtOut) :=
       z.1 ∉ langIn ∧
         ∃ t, z.2.verdict = some t ∧ t ∈ langOut
-    have hm : MeasurableSet {z | event z} :=
-      (measurable_fst (MeasurableSet.of_discrete
-          (s := langInᶜ))).inter
-            (measurable_snd (MeasurableSet.of_discrete
-              (s := {x : SROutcome []ₒ StmtIn protocol Out StmtOut |
-                ∃ t, x.verdict = some t ∧ t ∈ langOut})))
+    have hm : MeasurableSet {z | event z} := MeasurableSpace.measurableSet_top
     dsimp only
     rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm),
       StatefulOracle.experiment_map, prEvent_map]
@@ -106,7 +99,7 @@ variable {StmtIn W : Type} {protocol : Protocol} {Out : StmtIn → Path protocol
   (Q : ℕ) (ε : ENNReal)
 
 local notation "RunOutcome" => SROutcome []ₒ StmtIn protocol Out Bool
-local notation "AcceptRelation" => legacyRel IP.acceptRelation
+local notation "AcceptRelation" => IP.acceptRelation
 local notation "witness" => (fun _ _ _ _ _ => some ())
 local notation "readWitness" => (fun _ _ _ => id)
 
@@ -114,48 +107,38 @@ local notation "readWitness" => (fun _ _ _ => id)
 with `E` at `Q` is equivalent to bounding the extraction failure probability by `ε` for
 every prover within `Q`. -/
 theorem srKnowledgeSoundnessWith_iff_program
-    (relation : Set (StmtIn × W)) (E : SRExtractor []ₒ StmtIn protocol (fun _ => W)
+    (relation : Set (StmtIn × W)) (E : SRExtractor []ₒ StmtIn protocol W
       (fun _ _ => Unit)) :
-    V.srKnowledgeSoundnessWith (Out := Out) srEmptyWorld counts (legacyRel relation)
+    V.srKnowledgeSoundnessWith (Out := Out) srEmptyWorld counts relation
       AcceptRelation SROutcome.verdict witness readWitness E Q ε ↔
       ∀ adv : SRProver []ₒ StmtIn protocol Out, IsQueryBoundP adv counts Q →
         Pr{let z ← ((srEmptyWorld.prod (.cached _)).experiment
-          (srExtractionGame V (outputRelation := AcceptRelation) witness readWitness E adv))}[
+          (srExtractionGame V witness readWitness E adv))}[
             relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())]
             ≤ ε := by
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace RunOutcome := ⊤
-  let : MeasurableSpace W := ⊤
+  let : MeasurableSpace (StmtIn × RunOutcome × Option W) := ⊤
   have same (adv : SRProver []ₒ StmtIn protocol Out) :
-      let J : OutputJudgement RunOutcome AcceptRelation :=
-        SROutcome.outputJudgement AcceptRelation SROutcome.verdict witness
+      let J : OutputJudgement RunOutcome Bool Unit :=
+        SROutcome.outputJudgement SROutcome.verdict witness
       let p := (srEmptyWorld.prod (.cached _)).experiment
-        (srExtractionGame V (outputRelation := AcceptRelation) witness readWitness E adv)
-      𝒟[p] {z | J.valid z.2.1 ∧
-          ∀ wit ∈ z.2.2, ¬ (legacyRel relation).rel z.1 wit} =
+        (srExtractionGame V witness readWitness E adv)
+      𝒟[p] {z | J.valid AcceptRelation z.2.1 ∧
+          ∀ wit ∈ z.2.2, (z.1, wit) ∉ relation} =
         Pr{let z ← p}[
           relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())] := by
-    let J : OutputJudgement RunOutcome AcceptRelation :=
-        SROutcome.outputJudgement AcceptRelation SROutcome.verdict witness
-    let event (z : Σ _ : StmtIn, RunOutcome × Option W) :=
-      J.valid z.2.1 ∧
-        ∀ wit ∈ z.2.2, ¬ (legacyRel relation).rel z.1 wit
-    have hm : MeasurableSet {z | event z} := by
-      apply MeasurableSpace.measurableSet_iInf.mpr
-      intro stmt
-      change MeasurableSet {z : RunOutcome × Option W |
-        J.valid z.1 ∧ ∀ wit ∈ z.2, (stmt, wit) ∉ relation}
-      exact (measurable_fst (MeasurableSet.of_discrete (s := {x | J.valid x}))).inter
-        (measurable_snd (MeasurableSet.of_discrete
-          (s := {x | ∀ wit ∈ x, (stmt, wit) ∉ relation})))
+    let J : OutputJudgement RunOutcome Bool Unit :=
+        SROutcome.outputJudgement SROutcome.verdict witness
+    let event (z : StmtIn × RunOutcome × Option W) :=
+      J.valid AcceptRelation z.2.1 ∧
+        ∀ wit ∈ z.2.2, (z.1, wit) ∉ relation
     dsimp only
-    rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm)]
+    rw [← prEvent_eq_evalDist_of_discrete _ event]
     apply prEvent_congr
     rintro ⟨stmt, obs, out⟩
     rw [relationKSFailEvent_iff]
     have hv :
-        (SROutcome.outputJudgement (Out := Out) AcceptRelation SROutcome.verdict
-          witness).valid obs ↔ ∃ y ∈ obs.verdict, (y, ()) ∈ IP.acceptRelation := by
+        (SROutcome.outputJudgement (Out := Out) SROutcome.verdict
+          witness).valid AcceptRelation obs ↔ ∃ y ∈ obs.verdict, (y, ()) ∈ IP.acceptRelation := by
       simp [OutputJudgement.valid, SROutcome.outputJudgement, IP.acceptRelation]
     simp [event, J, hv, and_comm]
   constructor
@@ -163,9 +146,7 @@ theorem srKnowledgeSoundnessWith_iff_program
     rw [← same adv]
     exact (h ⟨adv, hAdv⟩).2.2
   · intro h adv
-    refine ⟨V.srExtractionInterface_marginal srEmptyWorld counts Q (outputRelation :=
-      AcceptRelation)
-      witness readWitness E adv,
+    refine ⟨V.srExtractionInterface_marginal srEmptyWorld counts Q witness readWitness E adv,
       le_rfl, ?_⟩
     exact (same adv.val).le.trans (h adv.val adv.property)
 
@@ -185,7 +166,7 @@ variable [Finite (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "legacyCounts" => _root_.Verifier.StateRestoration.isSrChallengeMove
   (StmtIn := StmtIn) (Salt := Salt) (pSpec := pSpec) (oSpec := []ₒ)
-local notation "AcceptRelation" => legacyRel IP.acceptRelation
+local notation "AcceptRelation" => IP.acceptRelation
 
 /-- Single-salt legacy SR soundness with uniform table sampling gives keyed SR soundness.
 Each keyed query costs one legacy move, and both games have the same error. -/
@@ -229,7 +210,7 @@ theorem srKnowledgeSoundnessWith_of_legacy
       P.IsQueryBoundP (publicQuerySelector legacyCounts) Q →
         IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
-      srEmptyWorld (srCounts StmtIn Salt pSpec) (legacyRel relation) AcceptRelation
+      srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
       SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
   apply (srKnowledgeSoundnessWith_iff_program _ _ _ _ relation (embedSRExtractor E)).mpr
   intro adv hAdv
@@ -248,7 +229,7 @@ theorem srKnowledgeSoundnessWith_of_legacyReduction
     (h : _root_.Verifier.StateRestoration.knowledgeSoundnessQueryBoundedWithExtractor
       init IP.emptyImpl relation IP.acceptRelation V E.toReduction legacyCounts Q ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
-      srEmptyWorld (srCounts StmtIn Salt pSpec) (legacyRel relation) AcceptRelation
+      srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
       SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε := by
   apply srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q ε
   intro P hP
@@ -267,7 +248,7 @@ theorem srKnowledgeSoundness_of_legacy
         P.IsQueryBoundP (publicQuerySelector legacyCounts) Q →
           IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundness (Out := Out)
-      srEmptyWorld (srCounts StmtIn Salt pSpec) (legacyRel relation) AcceptRelation
+      srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
       SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) Q ε := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor E, srKnowledgeSoundnessWith_of_legacy init hInit V relation E Q ε hE⟩
@@ -283,9 +264,9 @@ theorem srKnowledgeSoundness_uniform_of_legacy
       ∀ Q (P : IP.SRProver StmtIn pSpec (Salt := Salt)),
         P.IsQueryBoundP (publicQuerySelector legacyCounts) Q →
           IP.srKnowledgeSoundnessFailureProb init relation V E P ≤ error Q) :
-    ∃ E : SRExtractor []ₒ StmtIn Tree (fun _ => W) (fun _ _ => Unit), ∀ Q,
+    ∃ E : SRExtractor []ₒ StmtIn Tree W (fun _ _ => Unit), ∀ Q,
       (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
-        srEmptyWorld (srCounts StmtIn Salt pSpec) (legacyRel relation) AcceptRelation
+        srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
         SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) E Q (error Q) := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor E, fun Q =>

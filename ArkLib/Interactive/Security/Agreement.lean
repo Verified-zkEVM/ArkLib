@@ -45,7 +45,7 @@ universe vDraw
 
 namespace Interactive.OracleVerifier
 open scoped ENNReal
-open PFunctor FreeM Interaction.TwoParty.Lens Oracle OracleComp OracleSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-! ## Agreement -/
 
@@ -156,11 +156,11 @@ theorem Agrees.validAcceptance_iff (h : Agrees V V')
 output witnesses. -/
 theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut : OracleTranscript
     protocol → Type}
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
+    {WitIn : Type}
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut)
       (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine ambient protocol WitIn WitOut)
+    (E : Extractor.OracleStraightLine ambient protocol (StmtIn × inputOracles.Data) WitIn WitOut)
     (stmt : StmtIn × inputOracles.Data) (p : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
@@ -175,9 +175,6 @@ variable {σ : Type}
 /-- Agreeing verifiers have the same classical model. -/
 theorem Agrees.classicalModel_eq (h : Agrees V V') {ProverOut : OracleTranscript protocol →
     Type}
-    [MeasurableSpace (StmtIn × inputOracles.Data)]
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol)) :
     V.classicalModel (ProverOut := ProverOut) oracle = V'.classicalModel oracle := by
   simp only [OracleVerifier.classicalModel, h.runWithCoins_eq]
@@ -185,39 +182,25 @@ theorem Agrees.classicalModel_eq (h : Agrees V V') {ProverOut : OracleTranscript
 /-- Agreeing verifiers are knowledge sound together in the classical straight-line interface, for
 every family of output witnesses. -/
 theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut : OracleTranscript
-    protocol → Type}
-    [MeasurableSpace (StmtIn × inputOracles.Data)] [DiscreteMeasurableSpace
-      (StmtIn × inputOracles.Data)]
-    [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    [DiscreteMeasurableSpace (Outcome oracleRoles protocol ProverOut
-      (OracleVerifier.Output StmtOut outputOracles))]
+    protocol → Type} {WitIn DecodedWit : Type}
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : Relation (StmtIn × inputOracles.Data))
-    (outputRelation : Relation (OracleVerifier.Output StmtOut
-      outputOracles))
-    [mWit : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
-    [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × DecodedWit))
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-      outputRelation)
+      (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (ε : ℝ≥0∞) :
     V.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
       V'.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε := by
   unfold OracleVerifier.classicalKnowledgeSoundness AdversaryModel.knowledgeSoundness
   apply exists_congr
   intro E
-  change Extractor.OracleStraightLine ambient protocol inputRelation.Witness WitOut at E
+  change Extractor.OracleStraightLine ambient protocol (StmtIn × inputOracles.Data) WitIn WitOut
+    at E
   simp only [OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel,
     AdversaryModel.knowledgeSoundnessWith_ofFamily_iff, h.runWithCoins_eq, h.extractionGame_eq]
 
 /-- Agreeing verifiers are sound together. -/
 theorem Agrees.soundness_iff (h : Agrees V V') {ProverOut : OracleTranscript protocol → Type}
-    [MeasurableSpace (StmtIn × inputOracles.Data)]
-    [DiscreteMeasurableSpace (StmtIn × inputOracles.Data)]
-    [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    [DiscreteMeasurableSpace (Outcome oracleRoles protocol ProverOut
-      (OracleVerifier.Output StmtOut outputOracles))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
@@ -233,18 +216,17 @@ theorem Agrees.soundness_iff (h : Agrees V V') {ProverOut : OracleTranscript pro
 
 /-- Agreeing verifiers are complete together, for the same honest prover family `honestProver`. -/
 theorem Agrees.completeness_iff (h : Agrees V V') {ProverOut : OracleTranscript protocol →
-    Type}
+    Type} {WitIn WitOut : Type}
     [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles))]
     [DiscreteMeasurableSpace (Outcome oracleRoles protocol ProverOut
       (OracleVerifier.Output StmtOut outputOracles))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : Relation (StmtIn × inputOracles.Data))
-    (outputRelation : Relation (OracleVerifier.Output StmtOut
-      outputOracles))
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (J : OutputJudgement (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles)) outputRelation)
-    (honestProver : ∀ stmt, inputRelation.Witness stmt → OracleProverStrategy (unifSpec + ambient)
+      outputOracles)) (OracleVerifier.Output StmtOut outputOracles) WitOut)
+    (honestProver : StmtIn × inputOracles.Data → WitIn → OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut)
     (ε : ℝ≥0∞) :
     completeness inputRelation outputRelation J
@@ -457,15 +439,9 @@ theorem soundness_cast (e : protocol' = protocol)
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
     (∀ ProverOut : OracleTranscript protocol → Type,
-      letI : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
-      letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-        outputOracles)) := ⊤
       ((V.cast e).classicalModel (ProverOut := ProverOut) (e ▸ oracle)).soundness
         inputLanguage outputLanguage (fun obs => obs.2.2) ε) ↔
     (∀ ProverOut : OracleTranscript protocol' → Type,
-      letI : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
-      letI : MeasurableSpace (Outcome oracleRoles protocol' ProverOut
-        (OracleVerifier.Output StmtOut outputOracles)) := ⊤
       (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
         (fun obs => obs.2.2) ε) := by
   subst e; exact Iff.rfl

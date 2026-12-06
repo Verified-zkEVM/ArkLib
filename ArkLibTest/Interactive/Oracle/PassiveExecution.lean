@@ -19,7 +19,7 @@ It also checks the typing facts that keep oracle messages and later oracles out 
 reach.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
 open Interactive.LoggedExecutionTests (ambient inputs seven firstInterface pairSend)
 open Interactive.DependentRoutingTests (done)

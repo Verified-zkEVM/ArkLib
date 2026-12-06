@@ -20,7 +20,7 @@ bound of `1/17` over `ZMod 17` comes with a proved false starting claim. The com
 namespace Sumcheck.ComputableTest
 
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec Sumcheck.Computable Sumcheck.Impl.Representation
 
 /-- The test field `ZMod 5`. -/
@@ -85,7 +85,7 @@ example :
     letI : MeasurableSpace (Computable.HonestOutcome F 2 3) := ⊤
     Interactive.completeness (Computable.roundRelation F 2 3 D₂ 0)
       (Computable.roundRelation F 2 3 D₂ (Fin.last 3))
-      (Computable.judgement F 2 3 D₂)
+      (Computable.judgement F 2 3)
       (fun x _ => 𝒟[((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ (challengeSpec oracleRoles (Computable.protocol F 2 3))
           (Sumcheck.Interpreted.challengeSampleable F _ _ 3))).experiment
@@ -99,19 +99,17 @@ example :
 
 /-- A supported run accepts a true output even before choosing any oracle distribution. -/
 example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Computable.Input F 2 3)
-    (htrue : (Computable.roundRelation F 2 3 D₂ 0).rel (stmt, data) ())
+    (htrue : ((stmt, data), ()) ∈ Computable.roundRelation F 2 3 D₂ 0)
     (obs : Computable.HonestOutcome F 2 3)
     (hs : obs ∈ support ((Computable.verifier F 2 3 D₂ ambient).run stmt data
       (Computable.honestProver D₂ stmt data))) :
-    ∃ t, obs.2.2 = some t ∧ (Computable.roundRelation F 2 3 D₂ (Fin.last 3)).rel t () := by
+    ∃ t, obs.2.2 = some t ∧ (t, ()) ∈ Computable.roundRelation F 2 3 D₂ (Fin.last 3) := by
   obtain ⟨t, ht, -, ⟨⟩, -, hrel⟩ :=
     Computable.support_completeness D₂ ambient stmt data htrue obs hs
   exact ⟨t, ht, hrel⟩
 
 /-- Soundness of the computable Sumcheck with uniform challenges, for every prover output. -/
 example (Out : OracleTranscript (Computable.protocol F 2 3) → Type) :
-    letI : MeasurableSpace (Computable.RunOutcome F 2 3 Out) := ⊤
-    letI : MeasurableSpace (Spec.StatementRound F 3 0 × ∀ _ : Unit, Computable.Input F 2 3) := ⊤
     ((Computable.verifier F 2 3 D₂ ambient).classicalModel (ProverOut := Out)
       ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))).soundness
@@ -236,7 +234,7 @@ end Sumcheck.ComputableTest
 
 namespace Sumcheck.ComputableTest.Universes
 
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec Sumcheck
 
 

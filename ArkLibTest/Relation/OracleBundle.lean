@@ -15,7 +15,7 @@ interface on dependent functions, and its specification is `[A]ₒ'`. The bundle
 interface on pairs equals the sum of the component bundles.
 -/
 
-open Interactive Interactive.Oracle OracleComp OracleSpec
+open Interactive OracleComp OracleSpec
 
 namespace Interactive.OracleBundleTests
 

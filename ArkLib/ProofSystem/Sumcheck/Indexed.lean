@@ -38,7 +38,6 @@ this setting specializes the textbook statement.
 namespace Sumcheck
 open scoped ENNReal NNReal
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle
   OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {deg n d : ℕ}
@@ -386,16 +385,14 @@ theorem simulateQ_indexedSumQueries_monad {k : ℕ} (domain : List R)
   rfl
 
 /-- The initial indexed Sumcheck claim, with the polynomial supplied as oracle data. -/
-def indexedInputRelation : Relation
-    (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i)) where
-  Witness _ := Unit
-  rel stmt _ := indexedRelation D 0 stmt.1 (stmt.2 ())
+def indexedInputRelation :
+    Set ((RoundStatement R n 0 × (∀ i, PolynomialData R n deg i)) × Unit) :=
+  {x | indexedRelation D 0 x.1.1 (x.1.2 ())}
 
 /-- The output relation checks the final evaluation claim against the same polynomial. -/
 def indexedOutputRelation :
-    Relation (RoundStatement R n (Fin.last n) × (∀ i, PolynomialData R n deg i)) where
-  Witness _ := Unit
-  rel stmt _ := (stmt.2 ()).val.eval stmt.1.challenges = stmt.1.target
+    Set ((RoundStatement R n (Fin.last n) × (∀ i, PolynomialData R n deg i)) × Unit) :=
+  {x | (x.1.2 ()).val.eval x.1.1.challenges = x.1.1.target}
 
 /-- A valid accepting decision certifies truth at the completed indexed prefix. -/
 theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
@@ -417,7 +414,8 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
   simp only [StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure, evalDist_pure] at hs
   rw [MeasureTheory.Measure.dirac_apply, Set.indicator_of_notMem] at hs
   · exact (lt_irrefl 0) hs
-  · rintro ⟨t, ht, _, hrel⟩
+  · rintro ⟨t, ht, hmem⟩
+    obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
     exact hf ⟨t, ht, hrel⟩
 
 /-- The indexed verifier's soundness state follows the current remaining-sum claim. -/
@@ -431,7 +429,7 @@ noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     n (some (IndexedClaim.initial stmt.1)) sp history
   emptyTranscript stmt h := by
-    refine ⟨(), ?_⟩
+    refine (Set.mem_language_iff _ _).mpr ⟨(), ?_⟩
     change indexedRelation D 0 stmt.1 (stmt.2 ())
     cases n with
     | zero => simpa [foldPrefix, indexedGood, IndexedClaim.initial] using h

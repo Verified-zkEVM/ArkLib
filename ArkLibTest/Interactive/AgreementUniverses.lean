@@ -13,7 +13,7 @@ outputs. Knowledge witnesses depend on the statement and transcript. The securit
 take their data in `Type`, so every argument here does.
 -/
 
-open PFunctor FreeM Interactive Interaction Interactive.OracleVerifier Interactive.Oracle OracleComp
+open PFunctor FreeM Interactive Interaction Interactive.OracleVerifier OracleComp
 
 namespace Interactive.AgreementUniversesTests
 

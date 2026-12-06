@@ -111,9 +111,11 @@ membership or proves that its inputs came from a protocol execution.
 representation tags and different programs can disappear under interpretation. In particular,
 concrete realizations need not be honest, and an open claim need not be accepted.
 
-A `Relation S` relates statements of type `S` to statement-dependent witnesses. Its `language`
-existentially quantifies the witness. `Relation.Family Ctx T` gives a relation on `T ctx`
-for each public context.
+A relation between statements of type `S` and witnesses of type `W` is a set `Set (S × W)`.
+Its language `R.language` (`Set.language`) existentially quantifies the witness. A relation whose
+witness type varies with the statement takes the tagged witness type `(s : S) × W s` and requires
+the tag to equal the statement. A family of relations indexed by a public context is a function
+`(ctx : Ctx) → Set (T ctx × W ctx)`.
 
 ## Verifier strategies and fragments
 
@@ -358,10 +360,10 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `Verifier.loggedReadImpl`, `loggedReadImpl_erase` | `loggedLiftAccessImpl`, `loggedLiftAccessImpl_erase` |
 | `ProverOutputRealizes`, `proverOutputRealizes_iff` | `ConcreteClaim.closesTo`, `closesTo_iff` |
 | `ClaimSchema`, `ClaimSchema.oracle` | Removed; a relation takes a statement type |
-| `Problem`, `StatementProblem` | `Relation` |
-| `PathProblem s T` | `Relation.Family (Path s) T` |
+| `Problem`, `StatementProblem` | `Set (S × W)` |
+| `PathProblem s T` | `(path : Path s) → Set (T path × W path)` |
 | `Problem.toPathProblem` | Removed; pass the plain relation to verifier security, or `fun _ => R` where a caller still needs a constant family |
-| Promise-free subtype `Relation`, `Relation.ofPredicate` | Structure `Relation` with fields `Witness` and `rel` |
+| Promise-free subtype `Relation`, `Relation.ofPredicate` | `Set (S × W)` |
 | Claim `rebase`, `closeWith_rebase` | `mapSource`, `closeWith_mapSource` |
 | Claim `substWith`, `closeWith_substWith` | `substWithSuffix`, `closeWith_substWithSuffix` |
 | `ExecutionInterface.Idx`, `ExecutionInterface.Obj` | `ExecutionInterface.Index`, `ExecutionInterface.Realization` |

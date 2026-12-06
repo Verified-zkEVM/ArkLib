@@ -16,7 +16,7 @@ public import VCVio.OracleComp.EvalDist.Measure
 namespace Sumcheck
 open scoped ENNReal NNReal
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ} (D : Fin d → R)
 
 /-- A one-round interval accepts exactly when its indexed message sum is consistent. -/

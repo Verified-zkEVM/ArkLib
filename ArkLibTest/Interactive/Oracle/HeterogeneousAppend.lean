@@ -18,7 +18,7 @@ oracle; the final output map exports its parity. A stateful logger detects reord
 or skipped effects.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
 open Interactive.LoggedExecutionTests (inputs)
 open Interactive.DependentRoutingTests (done)

@@ -18,7 +18,7 @@ world and, for an oracle verifier, the data supplied along the transcript's path
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheory
 
 open StatefulOracle (keySlot)
 
@@ -90,7 +90,6 @@ theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
     {ProverOut : Transcript protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ c, SampleableType (challengeSpec
       plainRoles protocol c)]
-    [MeasurableSpace StmtIn] [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -103,6 +102,7 @@ theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
   unfold Verifier.classicalModel
   congr 1
   funext stmt adv
+  let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   exact V.evalDist_experiment_cached_eq_fresh world stmt adv embedding
 
 /-- For an oracle verifier's coin-aware run, an initially empty challenge cache gives the same
@@ -138,9 +138,6 @@ theorem OracleVerifier.classicalModel_cached_eq_fresh {ν : Type}
     [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ c, SampleableType (challengeSpec
       oracleRoles protocol
       c)]
-    [MeasurableSpace (StmtIn × inputOracles.Data)]
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
       (world : StatefulOracle unifSpec ambient)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -154,6 +151,8 @@ theorem OracleVerifier.classicalModel_cached_eq_fresh {ν : Type}
   unfold OracleVerifier.classicalModel
   congr 1
   funext stmt adv
+  let : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
+    outputOracles)) := ⊤
   exact V.evalDist_experiment_cached_eq_fresh world stmt.1 stmt.2 adv embedding
 
 end Interactive

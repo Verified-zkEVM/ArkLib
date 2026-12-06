@@ -10,7 +10,7 @@ import ArkLib.Interactive.NonInteractive.ZeroKnowledge
 
 namespace Interactive.Tests.NARGZeroKnowledgeEffects
 
-open Oracle OracleSpec OracleComp
+open OracleSpec OracleComp
 open scoped ENNReal
 
 private abbrev cellSpec : OracleSpec (Option Bool) := fun _ => Bool
@@ -26,7 +26,7 @@ private def world : ProgrammableOracle cellSpec where
 private abbrev cellQuery (write : Option Bool) : OracleComp (unifSpec + cellSpec) Bool :=
   liftM ((unifSpec + cellSpec).query (.inr write))
 
-private abbrev input : Relation Unit := .ofRel (fun (_ : Unit) (_ : Bool) => True)
+private abbrev input : Set (Unit × Bool) := Set.univ
 
 private abbrev counts (q : ℕ ⊕ Option Bool) : Prop := q.isRight
 
@@ -36,14 +36,14 @@ private def reduction : NARG.Reduction cellSpec Unit Bool Unit Unit Bool where
 
 private def readCell (wit : Bool) : NARG.ZKDistinguisher cellSpec input Unit Bool where
   State := Unit
-  choose := pure (⟨(), ⟨wit, trivial⟩⟩, ())
+  choose := pure (⟨((), wit), trivial⟩, ())
   distinguish _ _ := cellQuery none
 
 private theorem readCell_bound (wit : Bool) : (readCell wit).HasQueryBound counts 1 := by
   simp [NARG.ZKDistinguisher.HasQueryBound, readCell, counts]
 
 private theorem realExp_eq (wit : Bool) :
-    NARG.zkRealExp reduction world.toStatefulOracle (fun _ w => w) (readCell wit) =
+    NARG.zkRealExp reduction world.toStatefulOracle (readCell wit) =
       pure (some wit) := by
   rfl
 
@@ -56,7 +56,7 @@ private theorem simExp_eq (simulator : NARG.ZKSimulator world Unit Unit) :
 distinguishers read their respective witnesses in the real game and have the same simulated
 distribution. -/
 example (simulator : NARG.ZKSimulator world Unit Unit) (ε : ℝ≥0∞)
-    (h : NARG.zeroKnowledgeWith reduction world input (fun _ w => w) counts 1 simulator ε) :
+    (h : NARG.zeroKnowledgeWith reduction world input counts 1 simulator ε) :
     1 / 2 ≤ ε := by
   have hfalse := h Bool (readCell false) (readCell_bound false)
   have htrue := h Bool (readCell true) (readCell_bound true)

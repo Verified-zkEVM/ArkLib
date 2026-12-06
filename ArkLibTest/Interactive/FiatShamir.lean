@@ -132,7 +132,7 @@ private def keyedAdversary :
   prover _ last := pure ⟨⟨false, (), last, ()⟩, pure ()⟩
 
 private def extraction :
-    SRExtractor worldSpec Unit protocol (fun _ => Bool × Bool) (fun _ _ => Unit) where
+    SRExtractor worldSpec Unit protocol (Bool × Bool) (fun _ _ => Unit) where
   extract _ _ view _ proverLog decisionLog := do
     let some b := proverLog.snd.lookup? ((), chooserNode) | failure
     let some true := decisionLog.lookup? () | failure
@@ -140,13 +140,12 @@ private def extraction :
 
 private def compiledExtractor :
     Extractor.StraightLine (StmtIn := Unit) keyedSpec (Protocol.narg (Path protocol))
-      (fun _ => Bool × Bool) (fun _ => Unit) :=
+      (Bool × Bool) (fun _ => Unit) :=
   extraction.toNARG
 
 private def decoder :
     Extractor.OutputDecoder (protocol := Protocol.narg (Path protocol)) (roles := plainRoles)
-      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
-      NARG.Verifier.proofOutput where
+      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Unit Unit where
   claim _ _ := some ()
   witness _ _ _ := some ()
   convert _ _ _ := ()
@@ -161,9 +160,8 @@ run_cmd do
     (V.fiatShamir.adaptiveExtractionGame (fun _ => decoder.reader)
       compiledExtractor keyedAdversary)
   let roundTrip := keyedWorld.experiment
-    (srExtractionGame V (outputRelation := NARG.Verifier.proofOutput)
-      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
-        (adv.toNARG (ProverOut := fun _ => Unit) (fun _ _ => id)).toSR)
+    (srExtractionGame V (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
+      (adv.toNARG (ProverOut := fun _ => Unit) (fun _ _ => id)).toSR)
   let observe (path : Path protocol) (verdict : Option Unit) (w : Option (Bool × Bool)) :
       Bool × Bool × Option Unit × Option (Bool × Bool) :=
     (path.1, path.2.2.1, verdict, w)

@@ -16,7 +16,7 @@ carriers depend on the prefix oracle message. The tests extract on both challeng
 shapes, identify leaf relations and close the exported oracle with data from the same execution.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp MeasureTheory
 open scoped ENNReal
 

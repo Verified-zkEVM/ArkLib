@@ -16,7 +16,7 @@ separate suffix oracle keeps both source routes and the suffix answer. Reindexin
 bundle does not identify independently supplied data.
 -/
 
-open Interactive Interaction Interactive.Oracle OracleComp OracleSpec
+open Interactive Interaction OracleComp OracleSpec
 
 namespace Interactive.DerivedOraclesTests
 

@@ -50,7 +50,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 /-- An honest oracle prover of the oracle protocol `protocol`. On an input statement, the data of
 the input oracles and a witness, it plays the protocol with private coins and access to the

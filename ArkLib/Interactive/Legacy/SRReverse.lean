@@ -21,7 +21,6 @@ original oracle program. The reverse transfers use the same failure probabilitie
 namespace Interactive.Legacy
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
-open Interactive.Oracle
 open scoped ENNReal
 
 variable {StmtIn Salt T W : Type} {n : ℕ} {pSpec : ProtocolSpec n}
@@ -47,15 +46,15 @@ private theorem srExtraction_verdict_marginal {protocol : Protocol}
     [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (V : Interactive.Verifier []ₒ protocol StmtIn Bool)
-    (E : SRExtractor []ₒ StmtIn protocol (fun _ => W) (fun _ _ => Unit))
+    (E : SRExtractor []ₒ StmtIn protocol W (fun _ _ => Unit))
     (adv : SRProver []ₒ StmtIn protocol (fun _ _ => Unit)) :
     let world := srEmptyWorld.prod (StatefulOracle.cached (keyedChallengeSpec StmtIn protocol))
     (fun z => (z.1, z.2.1.verdict)) <$> world.experiment
         (srExtractionGame V
-          (outputRelation := (legacyRel IP.acceptRelation)) (fun _ _ _ _ _ => some ())
+          (fun _ _ _ _ _ => some ())
           (fun _ _ _ => id) E adv) =ᵈ
       (fun obs => (obs.stmt, obs.verdict)) <$> world.experiment (srGame V adv) := by
-  exact srExtractionGame_marginal V _ (outputRelation := (legacyRel IP.acceptRelation))
+  exact srExtractionGame_marginal V _
     (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) E adv (fun stmt obs => (stmt, obs.verdict))
 
 section Uniform
@@ -69,7 +68,7 @@ variable [Finite (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "legacyCounts" => _root_.Verifier.StateRestoration.isSrChallengeMove
   (StmtIn := StmtIn) (Salt := Salt) (pSpec := pSpec) (oSpec := []ₒ)
-local notation "AcceptRelation" => legacyRel IP.acceptRelation
+local notation "AcceptRelation" => IP.acceptRelation
 
 /-- Keyed SR soundness implies legacy single-salt SR soundness at the same budget and error. -/
 theorem srSoundness_to_legacy
@@ -95,7 +94,7 @@ theorem srKnowledgeSoundnessWith_to_legacy
     (relation : Set (StmtIn × W)) (E : IP.SRExtractor StmtIn W pSpec (Salt := Salt)) (Q : ℕ)
       (ε : ENNReal)
     (h : (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := fun _ _ => Unit)
-      srEmptyWorld (srCounts StmtIn Salt pSpec) (legacyRel relation) AcceptRelation
+      srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
       SROutcome.verdict (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) (embedSRExtractor E) Q ε) :
     ∀ P : IP.SRProver StmtIn pSpec (Salt := Salt),
       P.IsQueryBoundP (publicQuerySelector legacyCounts) Q →
@@ -152,7 +151,7 @@ theorem srKnowledgeSoundness_to_legacy
     (V : IP.Verifier StmtIn pSpec)
     (relation : Set (StmtIn × W)) (Q : ℕ) (ε : ENNReal)
     (h : (embedSaltedVerifier Salt V).srKnowledgeSoundness (Out := Payload)
-      srEmptyWorld (srCounts StmtIn Salt pSpec) (legacyRel relation) AcceptRelation
+      srEmptyWorld (srCounts StmtIn Salt pSpec) relation AcceptRelation
       SROutcome.verdict witness readWitness Q ε) :
     ∃ E : IP.SRExtractor StmtIn W pSpec (Salt := Salt), ∀ P : IP.SRProver StmtIn pSpec
       (Salt := Salt),

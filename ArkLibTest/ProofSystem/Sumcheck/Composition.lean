@@ -23,7 +23,7 @@ Instances of `Sumcheck.Composition` on the bilinear input `1 + 2 X₀ + 3 X₁ +
 
 namespace Sumcheck.CompositionTest
 
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Sumcheck.RoundsTest
 
 section UnequalUniverses

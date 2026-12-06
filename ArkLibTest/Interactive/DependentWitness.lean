@@ -18,7 +18,6 @@ one unchanged, without a cast.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec MeasureTheory
-open Interactive.Oracle
 open scoped ENNReal
 
 namespace Interactive.DependentWitnessTests
@@ -31,18 +30,18 @@ abbrev zero : Protocol := .pure ⟨⟩
 abbrev HalfWitness := (n : ℕ) × Fin (n + 1)
 
 /-- Even numbers. A witness for `n` is its half, tagged with `n`. -/
-def halfInput (n : ℕ) (w : HalfWitness) : Prop :=
-  w.1 = n ∧ 2 * w.2.val = n
+def halfInput : Set (ℕ × HalfWitness) :=
+  {x | x.2.1 = x.1 ∧ 2 * x.2.2.val = x.1}
 
 /-- Tagged even numbers. A witness for `(n, b)` is the half of `n`, tagged with `n`. -/
-def taggedInput (x : ℕ × Bool) (w : HalfWitness) : Prop :=
-  w.1 = x.1 ∧ 2 * w.2.val = x.1
+def taggedInput : Set ((ℕ × Bool) × HalfWitness) :=
+  {x | x.2.1 = x.1.1 ∧ 2 * x.2.2.val = x.1.1}
 
 /-- The output relation: every output number is accepted, with the trivial witness. -/
-def anyOutput (_ : ℕ) (_ : Unit) : Prop := True
+def anyOutput : Set (ℕ × Unit) := Set.univ
 
 /-- The tagged output relation, with the trivial witness. -/
-def anyTaggedOutput (_ : ℕ × Bool) (_ : Unit) : Prop := True
+def anyTaggedOutput : Set ((ℕ × Bool) × Unit) := Set.univ
 
 /-- Accept an even number and return it. -/
 def evenVerifier : Verifier emptySpec zero ℕ ℕ where
@@ -90,7 +89,8 @@ theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n)
 theorem halfReduction_completeness :
     halfReduction.completeness zeroOracle halfInput anyOutput 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ × Unit) ℕ) := ⊤
-  rintro n ⟨m, i⟩ ⟨rfl, (h : 2 * i.val = m)⟩
+  rintro n ⟨m, i⟩ ⟨(hm : m = n), (h : 2 * i.val = n)⟩
+  subst hm
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (halfReduction.runOutcome m ⟨m, i⟩)] _
   rw [halfReduction_runOutcome m i h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
@@ -99,21 +99,20 @@ theorem halfReduction_completeness :
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact OutputJudgement.ofProverOutput_honest_iff.mpr ⟨m, rfl, rfl, trivial⟩
+    exact OutputJudgement.ofPair_honest_iff.mpr ⟨m, rfl, rfl, Set.mem_univ _⟩
 
 /-- The tag lens is complete. The projected witness is the same tagged value. -/
 theorem tagLens_isComplete :
     tagLens.IsComplete taggedInput halfInput
-      (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := zero)
-        anyTaggedOutput).honest
-      (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := zero) anyOutput).honest
+      ((OutputJudgement.ofPair (roles := plainRoles) (protocol := zero)).honest anyTaggedOutput)
+      ((OutputJudgement.ofPair (roles := plainRoles) (protocol := zero)).honest anyOutput)
       halfReduction.verifier.Compatible where
   proj_complete _ _ h := h
   lift_complete x _ _ _ o t _ hhonest := by
-    obtain ⟨t', ht', ho, -⟩ := OutputJudgement.ofProverOutput_honest_iff.mp hhonest
+    obtain ⟨t', ht', ho, -⟩ := OutputJudgement.ofPair_honest_iff.mp hhonest
     cases Option.some.inj ht'
-    exact OutputJudgement.ofProverOutput_honest_iff.mpr
-      ⟨(t, x.2), rfl, congrArg (·, x.2) ho, trivial⟩
+    exact OutputJudgement.ofPair_honest_iff.mpr
+      ⟨(t, x.2), rfl, congrArg (·, x.2) ho, Set.mem_univ _⟩
 
 /-- Perfect completeness of the lifted reduction, from the inner one, with tagged witnesses on
 both sides. -/

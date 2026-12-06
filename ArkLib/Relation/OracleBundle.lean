@@ -29,7 +29,7 @@ instance search.
 @[expose] public section
 
 namespace Interactive
-open OracleComp Oracle
+open OracleComp
 
 /-- A query specification and the concrete data that answers it, all in `Type`.
 

@@ -19,7 +19,7 @@ domain indices. Its oracle-map law identifies those answers with the honest roun
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {deg n d : ℕ} (D : Fin d → R)
 

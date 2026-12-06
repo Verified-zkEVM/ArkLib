@@ -17,7 +17,7 @@ the current round, target and complete prefix, with no finite-sampling assumptio
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ}
 
 omit [DecidableEq R] in

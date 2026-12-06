@@ -19,7 +19,7 @@ as in the non-interactive arguments of [CO25, Section 3.4] and [ChiesaYogev2024,
 
 namespace Interactive
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-- The protocol with one prover message of type `ProofType`. -/
 @[reducible]

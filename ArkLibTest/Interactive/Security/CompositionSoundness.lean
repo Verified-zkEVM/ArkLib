@@ -30,7 +30,6 @@ from the remaining branch's `1/2` error, giving `3/4`.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp OracleSpec
-open Interactive.Oracle
 open scoped ENNReal
 
 namespace Interactive.CompositionSoundnessTests
@@ -398,7 +397,7 @@ namespace Interactive.CompositionSoundnessTests.OracleExample
 
 open Interaction
 
-open MeasureTheory Interactive.Oracle
+open MeasureTheory
 open Weighted (branchSpec branchMeasure)
 
 noncomputable section
@@ -698,10 +697,8 @@ theorem append_soundness_of_pure_verify
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      letI : MeasurableSpace StmtOut := ⊤
-      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut U) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut)
-        (({world with init := pure state}).prod
+        (({ world with init := pure state }).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
     Pr{let ⟨_, _, decision⟩ ← ((world.prod (.ofStateless challenges)).experiment
@@ -727,8 +724,6 @@ theorem append_soundness_of_stateless
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      letI : MeasurableSpace StmtOut := ⊤
-      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut U) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut)
         ((StatefulOracle.mk _ (pure state) (g.liftTarget (StateT σ ProbComp))).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness

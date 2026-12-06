@@ -18,7 +18,7 @@ an empty cache, the final cache contains precisely the entries in the outcome's 
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {ι : Type} {ambient : OracleSpec ι}
 

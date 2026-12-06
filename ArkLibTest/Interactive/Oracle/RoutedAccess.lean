@@ -15,7 +15,7 @@ fresh oracle. Availability is typing. The routed suffix decision is a program ov
 the oracles of the completed composed path. The prefix decision, routed into the composed run,
 never reaches the suffix oracle. Both routed reads of the export name the same prefix oracle. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 

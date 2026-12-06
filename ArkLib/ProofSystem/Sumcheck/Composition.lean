@@ -44,7 +44,7 @@ message representation and its runtime instance belong to `Computable`.
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec
 
 /-! ## The input route -/

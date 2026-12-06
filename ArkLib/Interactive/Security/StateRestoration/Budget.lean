@@ -80,7 +80,7 @@ theorem OracleComp.IsQueryBoundP.worstCaseCostBound {ι α : Type} {spec : Oracl
   exact h
 
 namespace Interactive.StateRestoration
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-- Local errors indexed by round, in protocol order. -/
 abbrev RoundErrors (rounds : List Round) := Fin rounds.length → ENNReal
@@ -475,7 +475,7 @@ theorem programAlong_costAtMost_protocol {rounds : List Round}
 end Interactive.KnowledgeStateFunction.MeasuredStages
 
 namespace Interactive.MeasuredKnowledgeStateFunction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open Interactive.StateRestoration
 
 section ReadOut

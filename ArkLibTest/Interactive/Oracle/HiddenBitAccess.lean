@@ -16,7 +16,7 @@ hidden bit. Oracle access is typing. The export is a map over the prefix bundle,
 only prefix path consists of the inputs alone. The suffix decision routed by `suffixRoute` queries
 only the reveal request and the input oracle of the composed bundle. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 open Interactive.HiddenBitFixture
 

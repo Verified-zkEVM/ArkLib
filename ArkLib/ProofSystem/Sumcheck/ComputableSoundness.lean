@@ -14,7 +14,7 @@ public import ArkLib.ProofSystem.Sumcheck.IntervalSoundness
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 open scoped ENNReal NNReal
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ}
 
@@ -87,7 +87,7 @@ end Sumcheck
 
 namespace Sumcheck.Computable
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 open scoped ENNReal NNReal
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] {deg n d : ℕ}
 
@@ -151,12 +151,13 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
       (intervalInputRelation D ⟨start, by omega⟩).language
       (intervalOutputRelation D ⟨count + start, by omega⟩).language _)
         (intervalVerifier_soundness D ambient world start count finish)
-  have bound := h (fun _ => Out) (stmt, data) (fun ⟨_, hrel⟩ => hfalse hrel)
+  have bound := h (fun _ => Out) (stmt, data) (fun hmem => by
+      obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
+      exact hfalse hrel)
     (Interpreted.transportProver (Impl.Representation.toMessage R deg) count prover)
-  simp only [liftComp_eq_liftM, Relation.mem_language,
-    intervalOutputRelation, exists_const] at bound
+  simp only [liftComp_eq_liftM, Set.mem_language_iff] at bound
   refine le_trans (prEvent_mono _ _ _ ?_) bound
-  rintro ⟨_, _, _⟩ h
-  exact h
+  rintro ⟨_, _, _⟩ ⟨t, ht, htrue⟩
+  exact ⟨t, ht, (), htrue⟩
 
 end Sumcheck.Computable

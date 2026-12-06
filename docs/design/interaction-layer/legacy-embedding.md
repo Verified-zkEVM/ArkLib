@@ -61,14 +61,13 @@ form is `plainChallengeImpl chImpl`.
 
 ## Security transfers
 
-The bridge represents legacy relations as plain relations through `legacyRel`. Legacy
-languages are already sets, which soundness takes directly. The embedded games below use
+Legacy relations and languages are sets, and the interaction-layer notions take sets, so the
+bridge passes them unchanged. The embedded games below use
 `oracle := world.prod (.ofStateless (plainChallengeImpl challengeQueryImpl))`.
 
 **Completeness** (`completeness_iff`). For a legacy reduction `R`, the following are equivalent:
 
-- `(embedReduction R).completeness oracle (fun stmt wit => (stmt, wit) ∈ relIn)
-  (fun stmt wit => (stmt, wit) ∈ relOut) ε`
+- `(embedReduction R).completeness oracle relIn relOut ε`
 - `R.completeness world.init world.impl relIn relOut ε`
 
 The interaction-layer completeness takes the prover's output statement and witness directly,
@@ -95,17 +94,18 @@ Neither transfer needs `PureChallengeSlots`, because both use the distributional
 **Knowledge soundness** (`knowledgeSoundnessWith_iff`, `knowledgeSoundness_iff`). For a legacy
 verifier `V` and a legacy straight-line extractor `E`, the following are equivalent:
 
-- `(embedVerifier V).classicalKnowledgeSoundnessWith oracle (legacyRel relIn)
-  ((legacyRel relOut).const _) (knowledgeOutputDecoder relOut) (liftExtractor E) ε`
+- `(embedVerifier V).classicalKnowledgeSoundnessWith oracle relIn relOut knowledgeOutputDecoder
+  (liftExtractor E) ε`
 - Legacy knowledge soundness for the lifted verifier and `combinedExtractor E`, with
   `world.init`, `world.withImports.impl`, the original relations and error `ε`.
 
-The outcome and witness types carry the discrete measurable structure. The prover's output
-family is `fun _ => StmtOut × WitOut`. The judgement from `knowledgeOutputDecoder relOut` checks the verifier's
-statement with the prover's output witness, as the legacy bad event does, and the extractor
-reads that witness. `liftExtractor E` runs `E` on the decoded transcript, at the constant
-output witness family `fun _ => WitOut`, and
-`lowerExtractor` is its inverse, so the existential notions are also equivalent.
+The classical definitions put the measurable structure `⊤` on the whole extraction product
+`StmtIn × Outcome × Option WitIn`. The prover's output family is `fun _ => StmtOut × WitOut`.
+The judgement from `knowledgeOutputDecoder` checks the verifier's statement with the prover's
+output witness, as the legacy bad event does, and the extractor reads that witness.
+`liftExtractor E` runs `E` on the decoded transcript, at the constant output witness family
+`fun _ => WitOut`, and `lowerExtractor` is its inverse, so the existential notions are also
+equivalent.
 
 Both layers' games end with the same phase, `knowledgeTail`: the logged verifier run, then the
 extractor after acceptance. `legacy_exec_run` and `extractionGame_embed` are the program
@@ -275,7 +275,7 @@ notions are defined through `V.toVerifier`.
 
 `OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V`, in the classical
 straight-line oracle interface `OracleVerifier.classicalStraightLine`, with the judgement
-`(knowledgeOutputDecoderOn (oracleProtocol pSpec) relOut).judgement`: the verifier's output statement and output oracle data, with the
+`(knowledgeOutputDecoderOn (oracleProtocol pSpec)).judgement`: the verifier's output statement and output oracle data, with the
 prover's output witness. The oracle extraction game logs the decision before its input-oracle and
 message queries are answered, and gives the extractor the ambient part of that log.
 
@@ -332,11 +332,12 @@ unlogged correspondence applies unchanged (`runEq_ambientLogged_prover`).
 
 `knowledgeSoundnessWith_iff` and `knowledgeSoundness_iff` therefore have the legacy statement's
 hypotheses only. They fix an instantiation of the core notion: the prover's output family is
-`fun _ => StmtOut × WitOut`, the judgement is `(knowledgeOutputDecoder relOut).judgement` (the verifier's
+`fun _ => StmtOut × WitOut`, the judgement is `(knowledgeOutputDecoder).judgement` (the verifier's
 statement with the prover's output witness), the extractor reads that witness, and the
-outcome and witness types carry the discrete measurable structure. The access budget is `0`,
-which the classical straight-line interface meets. The qualification of entry 6 does not arise,
-because `classicalStraightLine_marginal` gives marginal preservation for every extractor.
+classical definitions put the measurable structure `⊤` on the whole extraction product. The
+access budget is `0`, which the classical straight-line interface meets. The qualification of
+entry 6 does not arise, because `classicalStraightLine_marginal` gives marginal preservation for
+every extractor.
 
 ### 15. Round-by-round transfers into the interaction layer assume all-state terminal certificates
 

@@ -12,7 +12,7 @@ challenge, sends one oracle, and sees only the export and its own message. The c
 the prover's private memory and ambient order, and its output data is the export of the same run.
 A prefix-slot query routed by `prefixRoute` is answered from the prefix oracle message. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
 
 namespace Interactive.RoutingTests

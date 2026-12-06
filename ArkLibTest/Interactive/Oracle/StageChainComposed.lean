@@ -25,7 +25,7 @@ even stages, `StageChain.Provers.iterate_induction` proves them complete with er
 `StageChain.Provers.completeness_of_stateless` gives completeness of the whole chain.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp MeasureTheory
 open scoped ENNReal
 
@@ -292,7 +292,7 @@ def evens (n : ℕ) : StageChain.Composed coin ℕ noOracles ℕ noOracles :=
     (.nil noOracles)
 
 /-- The relation at every boundary: the statement is even. The witness carries nothing. -/
-def isEven (x : ℕ × noOracles.Data) (_ : Unit) : Prop := x.1 % 2 = 0
+def isEven : Set ((ℕ × noOracles.Data) × Unit) := {x | x.1.1 % 2 = 0}
 
 /-- The honest even prover hands over the statement plus 2 and the input data. -/
 def evenProver : OracleProver coin zero ℕ noOracles Unit ℕ noOracles Unit :=
@@ -328,7 +328,7 @@ theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpe
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact OutputJudgement.ofProverOutput_honest_iff.mpr
+    exact OutputJudgement.ofPair_honest_iff.mpr
       ⟨(stmt.1 + 2, stmt.2), rfl, rfl, show (stmt.1 + 2) % 2 = 0 by omega⟩
 
 /-- Provers for `evens n`: the honest even prover at every stage, with `isEven` at every

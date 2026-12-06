@@ -16,7 +16,6 @@ one-challenge coin protocol, and a two-challenge protocol bounded through the un
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
 open MeasureTheory
-open Interactive.Oracle
 open scoped ENNReal
 
 
@@ -128,9 +127,6 @@ example {ι : Type} {I : Type} {StmtIn : Type}
     (ε : ℝ≥0∞) :
     V.soundness oracle inputLanguage outputLanguage ε ↔
       ∀ ProverOut : OracleTranscript protocol → Type,
-        letI : MeasurableSpace (StmtIn × (∀ i, A i)) := ⊤
-        letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output
-          StmtOut outputOracles)) := ⊤
         (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
           (fun obs => obs.2.2) ε :=
   Iff.rfl
@@ -331,18 +327,17 @@ example (init : ProbComp Nat) (Q : ℕ) :
 private def challengeVerdict : Verifier counter SecurityTests.coin Bool Bool where
   verify _ view := pure view.1
 
-private def unitRelation : Relation Bool where
-  Witness _ := Unit
-  rel _ _ := True
+private def unitRelation : Set (Bool × Unit) := Set.univ
 
-private def challengeOutput : Relation Bool := unitRelation
+private def challengeOutput : Set (Bool × Unit) := unitRelation
 
 private def challengeRel (_ : Bool) (tr : Transcript SecurityTests.coin)
     (verdict : Bool) (_ : Unit) : Prop :=
   verdict = tr.1
 
 private theorem challengeVerdict_rbrKnowledgeSoundness :
-    challengeVerdict.rbrKnowledgeSoundnessOfNodes tick unitRelation.rel
+    challengeVerdict.rbrKnowledgeSoundnessOfNodes tick
+      (fun stmt wit => (stmt, wit) ∈ unitRelation)
       challengeRel (challengeQueryImpl plainRoles SecurityTests.coin) (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
@@ -408,9 +403,7 @@ def twoVerifier : Verifier counter twoChallenges Bool Nat where
     pure (if (stmt || isZero v.1 || isZero v.2.1) = true then some n else none)
 
 /-- Every natural-number claim at a two-challenge path is valid, with a unit witness. -/
-@[instance_reducible] def twoOutput : Relation Nat where
-  Witness _ := Unit
-  rel _ _ := True
+def twoOutput : Set (Nat × Unit) := Set.univ
 
 /-- The two-challenge verifier accepts exactly a true statement or a zero challenge. -/
 theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChallenges) :
@@ -424,7 +417,7 @@ theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChalle
     fun _ => rfl
   simp only [Verifier.validAcceptance, key, evalDist_pure]
   by_cases hb : (stmt || isZero x || isZero y) = true
-  · simp [hb, Oracle.Relation.language, twoOutput]
+  · simp [hb, twoOutput]
   · simp [hb]
 
 /-- The state records whether the statement or a challenge drawn so far makes acceptance
@@ -437,7 +430,7 @@ def twoState : StateFunction plainRoles twoChallenges Bool
     | .down _ (.root _), history => (stmt || isZero history.1.1) = true
     | .down _ (.down _ _), history => (stmt || isZero history.1.1 ||
       isZero history.2.1.1) = true
-  emptyTranscript _ h := ⟨(), h⟩
+  emptyTranscript _ h := (Set.mem_language_iff _ _).mpr ⟨(), h⟩
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
     | root => exact nomatch h
@@ -570,9 +563,6 @@ private theorem two_srSoundness (init : ProbComp Nat) :
 /-- When the prover queries the second challenge first, the probability of accepting a
 valid output for a false input is at most `3 / 4`. -/
 example (init : ProbComp Nat) :
-    letI : MeasurableSpace Bool := ⊤
-    letI : MeasurableSpace (SROutcome counter Bool twoChallenges (fun _ _ => Fin 4)
-      Nat) := ⊤
     (twoVerifier.srModel (StatefulOracle.mk _ init tick) twoCounts
         (Out := fun _ _ => Fin 4) 1).outcome
         ⟨querySecond, querySecond_budget⟩
@@ -788,7 +778,7 @@ theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
         (pure (if (stmt || x) = true then some 0 else none) : OptionT ProbComp (Option Nat)) := rfl
   rw [Verifier.validAcceptanceWith, Verifier.validAcceptanceUsing, key, prEvent_pure]
   cases stmt <;> cases x <;>
-    simp [Oracle.Relation.language, anyOutput]
+    simp [anyOutput]
 
 /-- The one-challenge certificate applies to the optional handler without a state encoding. -/
 theorem optional_rbrSoundness :
@@ -828,8 +818,9 @@ theorem optional_counting_bound :
     Pr{let ⟨_, _, decision⟩ ←
       (simulateQ optionalHandler (optionalVerifier.run false countingProver))}[
       ∃ t, decision = some t ∧ t ∈ anyOutput.language] ≤ 1 / 2 :=
-  optional_soundness (fun _ => Nat) false (fun ⟨_, h⟩ => Bool.false_ne_true h)
-    countingProver
+  optional_soundness (fun _ => Nat) false (fun hmem => by
+    obtain ⟨_, h⟩ := (Set.mem_language_iff _ _).mp hmem
+    exact Bool.false_ne_true h) countingProver
 
 /-- The oracle implication also accepts a handler in the optional distribution monad.
 Its challenge premise is discharged by the separate lifted draw. -/

@@ -25,7 +25,7 @@ the challenge only by choosing its pure continuation, as the legacy `receiveChal
 
 namespace Sumcheck
 
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 variable (R : Type) [CommSemiring R] (deg : ℕ)
 
