@@ -285,3 +285,18 @@ permutation queries are counted; hash queries, ambient queries and private coins
 second hybrid, `Interactive.DuplexSponge.SecondHybrid.programmedHonestGame_tv_zkSimExp_le`, bounds
 the programmed honest game against the simulated game. The blueprint remark
 `rem:dsfs_interaction_zk_comparison` lists the differences from [CO25, Theorem 7.1].
+
+### Soundness
+
+`DuplexSponge/Soundness/` holds the first hybrids of the soundness proof of [CO25, Theorem 6.1]:
+
+- the ideal world, which samples the hash function and the permutation eagerly, has the output law
+  of the lazy ideal sponge for every program
+  (`Interactive.DuplexSponge.experiment_idealWorldWith_evalDistEq_lazy`);
+- the D2S simulator with fresh uniform blocks dominates the lazy sponge until a capacity collision
+  in its table (`LazyDomination.lean`);
+- fresh simulator blocks and blocks read from cached uniform challenge words give the same output
+  and table (`WordIntertwining.lean`), so the ideal world is bounded by the challenge-word game
+  (`Interactive.DuplexSponge.prEvent_soundnessProgram_le_playWordGame`);
+- a capacity collision in that game has probability at most `q² / |U|^C` for `q` sponge queries
+  (`Interactive.DuplexSponge.prEvent_playWordGame_not_collisionFree_le`).
