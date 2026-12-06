@@ -373,7 +373,7 @@ theorem decide_eq_legacy (stmt : Spec.StatementRound R n 0)
       (legacyVerifier R deg n D ambient).decide stmt _ (toView _ tr) := by
   have htr : HEq tr (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr) :=
     (cast_heq _ _).symm
-  have hcast := OracleVerifier.cast_const
+  have hcast := OracleVerifier.cast_eq_eqRec
     (StmtOut := Spec.StatementRound R n (Fin.last n)) (outputOracles := family
       (Spec.OracleStatement R n deg))
     (inputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
@@ -403,7 +403,7 @@ theorem outputMap_eq_legacy (stmt : Spec.StatementRound R n 0)
         (data, oracleMessages _ tr) := by
   have htr : HEq tr (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr) :=
     (cast_heq _ _).symm
-  have hcast := OracleVerifier.cast_const
+  have hcast := OracleVerifier.cast_eq_eqRec
     (StmtOut := Spec.StatementRound R n (Fin.last n)) (outputOracles := family
       (Spec.OracleStatement R n deg))
     (inputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
@@ -421,7 +421,7 @@ theorem outputMap_eq_legacy (stmt : Spec.StatementRound R n 0)
         (toView _ (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr))).f
         (data, oracleMessages _ _) := by
     simpa only [legacyVerifier, Spec.polynomialFamily, family, inferInstance, eqRec_eq_cast]
-      using eq_of_heq hc
+      using hc
   exact (embedOracleVerifier_outputMap_f (Spec.oracleVerifier R deg D n ambient)
     stmt data _).symm.trans hc'.symm
 
@@ -556,7 +556,7 @@ theorem run_eq_legacy {WitOut : Type} (stmt : Spec.StatementRound R n 0)
         (oracleFinalize <$> (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).run
           stmt oStmt ((protocol_eq R deg n) ▸ p)) := by
   rw [(verifier_agrees R deg n D ambient).run_eq]
-  have hcast := OracleVerifier.cast_const
+  have hcast := OracleVerifier.cast_eq_eqRec
     (StmtOut := Spec.StatementRound R n (Fin.last n)) (outputOracles := family
       (Spec.OracleStatement R n deg))
     (inputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm

@@ -29,7 +29,7 @@ theorem oracleMessageImpl_append : oracleMessageImpl (append tr₁ tr₂) ≅ or
 The index set depends on the path, because public messages select the suffix, but only through
 the shape path `p`, which the verifier sees (record D3). The decision is typed
 `StmtIn → (p : Path s) → View s p → OptionT (OracleComp (oSpec + [OStmtIn]ₒ + oracleMessageSpec s p))
-(StmtOut p)`; in a run `p` is `tr.path`, so `oracleMessageImpl s tr` answers its
+StmtOut`; in a run `p` is `tr.path`, so `oracleMessageImpl s tr` answers its
 queries from the same run without a cast (record D4). Round-by-round state functions and extractors read
 prefix oracle messages as transcript data, not through queries (record D7).
 
@@ -45,20 +45,26 @@ structure OracleMap (In : ιᵢ → Type) [∀ i, OracleInterface (In i)]
   law  : ∀ x q, simulateQ (answers x) (impl q) = pure (answer (f x) q)
 
 -- the output interface of an oracle reduction on tree `s`
-outputMap : StmtIn → (p : Path s) → View s p → OracleMap (OStmtIn + oracleMessageSpec s p) (OStmtOut p)
+outputMap : StmtIn → (p : Path s) → View s p → OracleMap (OStmtIn + oracleMessageSpec s p) OStmtOut
 ```
 
 The output map may read the input statement and the verifier view (challenges and public
-messages). The output statement type `StmtOut p` and the output family `OStmtOut p` are indexed
-by the shape path `p`, so a public message may change both (see the open points below). `impl`
-queries only the input oracle statements and the oracle messages on `p`, never the ambient oracles
-`oSpec`.
+messages). Its source, the input oracle statements and the oracle messages on `p`, depends on the
+shape path `p`. Its target does not: the output statement type `StmtOut` and the output family
+`OStmtOut` are the same at every path (see the open points below). `impl` queries only the input
+oracle statements and the oracle messages on `p`, never the ambient oracles `oSpec`.
 
 - An *embedding* (every output is an input oracle or an oracle message, renamed) is a smart
   constructor that ignores the statement and the view: `impl` asks one renamed query and `f`
   reindexes.
 - Oracle maps compose: `(g ∘ h).f = g.f ∘ h.f` and `(g ∘ h).impl = QueryImpl.compose g.impl
   h.impl`, with the law following from the two laws.
+
+A public message can still change the claim, as in the frozen layer's
+`SourceRoutingDependentExample`, through a tag. The statement pairs the message with a value of
+the type it selects, and one oracle holding tagged data covers the interfaces of every branch. The
+test `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the frozen example this way, with
+the Boolean sent by the prover because a passive verifier sends no messages.
 
 **3. Routing.** In a composed decision (record D5) the suffix's queries to its input oracles go
 through the prefix's output map, and its queries to its own oracle messages map into the larger
@@ -161,10 +167,6 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   path. Security definitions take output languages `Set StmtOut` and output relations
   `Relation StmtOut`. A caller whose outputs form an indexed family of oracles passes
   `OracleBundle.ofIndexed A O` (this record first named `OracleFamily` and
-  `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message can still change
-  the claim, as in the frozen layer's `SourceRoutingDependentExample`, through a tag. The
-  statement pairs the message with a value of the type it selects, and one oracle holding tagged
-  data covers the interfaces of every branch. The test
-  `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the frozen example this way, with
-  the Boolean sent by the prover because a passive verifier sends no messages. An earlier version
-  of this record indexed both types by the shape path.
+  `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message changes the claim
+  through a tag (Decision, item 2). An earlier version of this record indexed both types by the
+  shape path.

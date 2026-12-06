@@ -642,13 +642,16 @@ message representation or original-oracle behavior quantified by the correspondi
 
 ## Agreement universes and parent limits
 
-`Interactive.OracleVerifier.Agrees` and every law in `Security/Agreement.lean` accept
-path-dependent output statements `T p` and output oracle bundles `outputs p`. Outcomes and
+`Interactive.OracleVerifier.Agrees` and every law in `Security/Agreement.lean` take a plain
+output statement type `T` and output oracle bundle `outputs`, the same at every path. Outcomes and
 output problems use `OracleVerifier.Output T outputs`. The decision and output-map cast laws and
 ordinary runs take the ambient index, output indices, moves and responses in `Type`, as the
-universe policy requires. `cast_const` identifies the general transport with ordinary equality
-substitution for constant output families. Ordinary substitution keeps those output carriers
-fixed while changing the tree.
+universe policy requires. `cast_eq_eqRec` identifies the transport of a verifier along a tree
+equality with ordinary equality substitution, which keeps the output carriers fixed while
+changing the tree. The interpreted decision and the output data of a transported verifier equal
+those of the original on corresponding transcripts (`simulateQ_decide_cast`, `outputMap_cast`).
+The raw decision is compared only up to `HEq` (`decide_cast`), because its oracle specification
+depends on the path.
 
 Agreement accepts general `OracleBundle` inputs. A bundle has no universe parameters, and its
 queries and data lie in `Type`. Indexed inputs specialize this API through

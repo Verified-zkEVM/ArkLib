@@ -318,9 +318,9 @@ def cast (e : protocol' = protocol)
     OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles :=
   _root_.cast (by subst e; rfl) V
 
-/-- Verifier transport is ordinary equality substitution: the output statements and bundles do
-not depend on the tree. -/
-theorem cast_const {StmtOut : Type} {outputOracles : OracleBundle} (e : protocol' = protocol)
+/-- Transporting a verifier along a tree equality is equality substitution, since its output
+statement type and output bundle do not depend on the tree. -/
+theorem cast_eq_eqRec {StmtOut : Type} {outputOracles : OracleBundle} (e : protocol' = protocol)
     (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
       outputOracles) :
     V.cast (StmtOut := StmtOut) (outputOracles := outputOracles) e = e ▸ V := by
@@ -348,12 +348,12 @@ theorem simulateQ_decide_cast (e : protocol' = protocol)
       protocol')
     (htr : HEq tr tr') (m : Type → Type) [Monad m] [LawfulMonad m]
     (amb : QueryImpl ambient m) :
-    HEq (simulateQ (QueryImpl.addLift (r := m) amb
+    simulateQ (QueryImpl.addLift (r := m) amb
       ((pathBundle inputOracles protocol tr.path).answer (data, oracleMessages protocol tr)))
-        ((V.cast e).decide stmt _ (toView protocol tr)).run)
-      (simulateQ (QueryImpl.addLift (r := m) amb
+        ((V.cast e).decide stmt _ (toView protocol tr)).run =
+      simulateQ (QueryImpl.addLift (r := m) amb
         ((pathBundle inputOracles protocol' tr'.path).answer (data, oracleMessages protocol' tr')))
-        (V.decide stmt _ (toView protocol' tr')).run) := by
+        (V.decide stmt _ (toView protocol' tr')).run := by
   subst e; cases eq_of_heq htr; rfl
 
 /-- Transporting a verifier along a tree equality preserves its output data. -/
@@ -364,9 +364,9 @@ theorem outputMap_cast (e : protocol' = protocol)
     (data : inputOracles.Data) (tr : OracleTranscript protocol) (tr' : OracleTranscript
       protocol')
     (htr : HEq tr tr') :
-    HEq (((V.cast e).outputMap stmt _
-      (toView protocol tr)).f (data, oracleMessages protocol tr))
-      ((V.outputMap stmt _ (toView protocol' tr')).f (data, oracleMessages protocol' tr')) := by
+    ((V.cast e).outputMap stmt _
+      (toView protocol tr)).f (data, oracleMessages protocol tr) =
+      (V.outputMap stmt _ (toView protocol' tr')).f (data, oracleMessages protocol' tr') := by
   subst e; cases eq_of_heq htr; rfl
 
 /-- A constant error is unchanged by transport along a tree equality. -/
@@ -408,12 +408,6 @@ variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
   {protocol protocol' : OracleProtocol} {StmtOut : Type}
   {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
-
-/-- Transporting a constant output language changes only its path type. -/
-theorem outputLanguage_cast {T : Type} (e : protocol' = protocol) (language : Set T) :
-    (e ▸ (fun _ : Path protocol' => language)) = (fun _ : Path protocol => language) := by
-  subst e
-  rfl
 
 /-- Transporting a verifier and a challenge reindexing along a tree equality, and the prover back,
 gives the same finalized program when the two finalizations agree on corresponding outcomes.

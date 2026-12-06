@@ -397,7 +397,7 @@ theorem OracleVerifier.append_decideOn_append
     (V₁.append V₂ compatible).decideOn stmt data
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) =
       OracleVerifier.appendDecideOn V₁ V₂ stmt data tr₁ tr₂ :=
-  eq_of_heq (OracleVerifier.append_decideOn V₁ V₂ compatible stmt data tr₁ tr₂)
+  OracleVerifier.append_decideOn V₁ V₂ compatible stmt data tr₁ tr₂
 
 /-- A run of an appended oracle reduction is the prefix interaction, the suffix interaction
 against the handed-over suffix prover, the prefix decision, and the suffix decision after
@@ -506,7 +506,7 @@ theorem OracleReduction.append_runOutcome_eq_onAccept
         fun t : U => (t, (R₂ (Generic.Transcript.path o.1)).verifier.outputOn m
           (R₁.verifier.outputOn stmt data o.1) r.1) := by
       funext u
-      exact congrArg _ (eq_of_heq hout)
+      exact congrArg _ hout
     rw [hf]
 
 end oracleReduction

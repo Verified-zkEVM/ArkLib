@@ -77,11 +77,8 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
     (Spec.relationRound R n deg D 0).language
     (Spec.relationRound R n deg D (Fin.last n)).language
     ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
-  have hproblem := OracleVerifier.outputLanguage_cast (protocol_eq R deg n)
-    (Spec.relationRound R n deg D (Fin.last n)).language
-  rw [eqRec_eq_cast] at hproblem
-  have hsource := hc.mpr (by simpa only [hproblem] using hs)
-  have hcast := OracleVerifier.cast_const
+  have hsource := hc.mpr hs
+  have hcast := OracleVerifier.cast_eq_eqRec
     (inputOracles := family (Spec.OracleStatement R n deg))
     (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
