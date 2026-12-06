@@ -64,6 +64,9 @@ the two parts: the provers, the samplers and the verifiers.
   part `Focal.splitPrefix`.
 * `plainSampler_append_eq`, `sampler_append_eq`: the sampler of an appended protocol is
   `appendSampler` of the restricted draws.
+* `splitOracleMessages_eq_oracleMessageBundle_split`: on every view of the appended protocol,
+  `splitOracleMessages` is the canonical split `oracleMessageBundle_split` at the paths of the two
+  parts of the view.
 * `Verifier.append_verify_transcript`: on an appended transcript, `Verifier.append` decides on the
   two transcripts it was built from.
 * `OracleVerifier.append_verifyWith`: with its oracle queries answered, the composed oracle decision
@@ -532,6 +535,53 @@ def splitOracleMessages : (protocol₁ : OracleProtocol) → (protocol₂ : Path
         (Generic.Transcript.split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v).2.path)).comp
       ((OracleMap.id (OracleBundle.of X I)).par
         (splitOracleMessages (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v))
+
+/-- A path of the appended protocol `protocol₁.append protocol₂`, paired with an oracle map from
+the oracle-message bundle at that path to the bundles at the paths of the two parts of the view
+`v`. -/
+abbrev SplitOracleMap (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol)
+    (v : ViewTranscript (protocol₁.append protocol₂)) :=
+  (path : Path (protocol₁.append protocol₂)) ×
+    OracleMap (oracleMessageBundle (protocol₁.append protocol₂) path)
+      ((oracleMessageBundle protocol₁ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).sum
+        (oracleMessageBundle (protocol₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path)
+          (Generic.Transcript.split protocol₁ protocol₂ v).2.path))
+
+/-- On every view `v` of an appended protocol, `splitOracleMessages` is the canonical split
+`oracleMessageBundle_split` at the paths of the two parts of `v`: it splits every datum of the
+bundle and answers every query as the canonical split does. The source bundles of the two maps
+lie at `v.path` and at the append of the two part paths, which agree only propositionally, so each
+map is paired with its source path. A caller with paths but no view uses the path-indexed
+`oracleMessageBundle_split` directly. -/
+theorem splitOracleMessages_eq_oracleMessageBundle_split : (protocol₁ : OracleProtocol) →
+    (protocol₂ : Path protocol₁ → OracleProtocol) →
+    (v : ViewTranscript (protocol₁.append protocol₂)) →
+    (⟨v.path, splitOracleMessages protocol₁ protocol₂ v⟩ : SplitOracleMap protocol₁ protocol₂ v) =
+      ⟨Path.append protocol₁ protocol₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path
+          (Generic.Transcript.split protocol₁ protocol₂ v).2.path,
+        oracleMessageBundle_split protocol₁ protocol₂
+          (Generic.Transcript.split protocol₁ protocol₂ v).1.path
+          (Generic.Transcript.split protocol₁ protocol₂ v).2.path⟩
+  | .pure _, _, _ => rfl
+  | .liftBind (.message X) next, protocol₂, ⟨x, v⟩ =>
+    congrArg (fun z : SplitOracleMap (next x) (fun q => protocol₂ ⟨x, q⟩) v =>
+        (⟨⟨x, z.1⟩, z.2⟩ : SplitOracleMap (.liftBind (.message X) next) protocol₂ ⟨x, v⟩))
+      (splitOracleMessages_eq_oracleMessageBundle_split (next x) (fun q => protocol₂ ⟨x, q⟩) v)
+  | .liftBind (.challenge X) next, protocol₂, ⟨c, v⟩ =>
+    congrArg (fun z : SplitOracleMap (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v =>
+        (⟨⟨⟨⟩, z.1⟩, z.2⟩ : SplitOracleMap (.liftBind (.challenge X) next) protocol₂ ⟨c, v⟩))
+      (splitOracleMessages_eq_oracleMessageBundle_split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v)
+  | .liftBind (.oracle X I) next, protocol₂, ⟨u, v⟩ =>
+    congrArg (fun z : SplitOracleMap (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v =>
+        (⟨⟨⟨⟩, z.1⟩,
+          (OracleMap.sumAssocSymm (OracleBundle.of X I)
+            (oracleMessageBundle (next ⟨⟩)
+              (Generic.Transcript.split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v).1.path)
+            (oracleMessageBundle _
+              (Generic.Transcript.split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v).2.path)).comp
+            ((OracleMap.id (OracleBundle.of X I)).par z.2)⟩ :
+          SplitOracleMap (.liftBind (.oracle X I) next) protocol₂ ⟨u, v⟩))
+      (splitOracleMessages_eq_oracleMessageBundle_split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v)
 
 /-- Answer queries to the ambient oracles and the bundle `Out` with queries to the ambient oracles
 and the bundle `In`: ambient queries pass through, and bundle queries go through `route`. -/

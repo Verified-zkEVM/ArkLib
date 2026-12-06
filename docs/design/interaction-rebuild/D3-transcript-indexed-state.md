@@ -73,7 +73,11 @@ records its oracle messages on `tr.path`, and `(toView s tr).path = tr.path` hol
 proof (`Generic.Transcript.path_mapMoves`). One definition, `viewMessages` in
 `ArkLib/Interactive/Oracle/Message.lean`, reads the oracle messages of `tr` at the view's path by
 recursion on the protocol, and `viewMessages_eq` relates it to `oracleMessages` at `tr.path`.
-Every other statement reaches the transport through these two.
+Every statement about the oracle messages of a run reaches the transport through these two. The
+one other transport is `atView` in `ArkLib/Interactive/Oracle/Protocol.lean`. It reads a function
+of view transcripts at the path of a full transcript `tr`, and `atView_eq` relates it to the
+function at `toView s tr`. The round-by-round composition theorems use it to choose the suffix
+challenge draw from the view of the prefix transcript.
 
 For a plain role assignment every move is public: the view role assignment is `plainRoles`, the
 move map is the identity (`mapMoves_id`), and the plain verifier decides on the full transcript
@@ -98,7 +102,11 @@ oracle messages that must not be. A decision typed against the full `Transcript`
 oracle payloads as values, and "the decision does not read them" would be a convention rather
 than a typing fact.
 
-The view is a fibre over `Path s` because the decision's oracle family is indexed by the path.
+The rest of this section is historical: it gives the reason for the fibre form of an earlier
+version of this record. The library now uses the free-standing view transcript, as the last
+paragraph of this section explains.
+
+The view was a fibre over `Path s` because the decision's oracle family is indexed by the path.
 If the view were a free-standing transcript `v` with a separate projection law, the decision would
 be typed at `oracleMessageSpec s v.path`, and running it on the view of `tr` would
 require identifying `OracleComp (… + oracleMessageSpec s (mapMoves … tr).path)` with
@@ -110,8 +118,10 @@ oracle implementation of record D6 by the same `p`.
 
 An earlier version of this record adopted that fibre, `View s p`, for this reason. While output
 types were indexed by the shape path, the casts reached about 15 public lemmas. Output types are
-now plain (record D6), so the library uses the free-standing view transcript, and the
-identification lives in `viewMessages` and its lemmas alone.
+now plain (record D6), so the library uses the free-standing view transcript. Composition splits
+the view transcript itself (record D5), and the routing layer reads the oracle data at the path of
+the resulting view. The identification of the two paths lives in `viewMessages` and its lemmas,
+and in `atView` for the suffix challenge draw.
 
 ## Alternatives considered
 

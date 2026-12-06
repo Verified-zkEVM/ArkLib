@@ -124,9 +124,11 @@ fixes the owner.
 
 ## 12. Path-fiber splitting stays in ArkLib
 
-Record D5 splits paths and views at the seam with PolyFun's path operations, reached through
-`Generic.Transcript.split` and `Generic.Transcript.append` (`Interactive/Transcript.lean`, where `TranscriptAt` is also
-defined). `project_split` in `Composition.lean` is generic in the polynomial and the lens but
+Record D5 splits the view transcript at the seam with PolyFun's path operations, reached through
+`Generic.Transcript.split` and `Generic.Transcript.append`. The routing layer then reads the oracle
+data at the path of each resulting view. An earlier version of D5 split a path and a view along it
+separately. The split and append operations are in `Interactive/Transcript.lean`, where
+`TranscriptAt` is also defined. `project_split` in `Composition.lean` is generic in the polynomial and the lens but
 remains in ArkLib, marked as a candidate for PolyFun; it is derived from `Generic.Transcript.path_append`, `Generic.Transcript.append_split` and
 `Generic.Transcript.split_append`,
 which restate PolyFun's laws of the same names. The same holds for
