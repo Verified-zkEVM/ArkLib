@@ -76,8 +76,9 @@ payloads, as data (record D3). The default names (`rbrSoundness`, `rbrKnowledgeS
 worst-case-per-prefix forms, as in legacy `rbrSoundness` (`Security/RoundByRound.lean:464`) and
 `rbrKnowledgeSoundness` (line 487).
 
-**Oracle verifiers.** Classical soundness, round-by-round soundness and round-by-round knowledge
-soundness of an oracle verifier are the plain notions of its plain verifier `V.toPlain`
+**Oracle verifiers.** Classical soundness, classical knowledge soundness, round-by-round
+soundness and round-by-round knowledge soundness of an oracle verifier are the plain notions of
+its plain verifier `V.toPlain`
 ([`Oracle/ToPlain.lean`](../../../ArkLib/Interactive/Oracle/ToPlain.lean)), which reads the input
 oracle data and the oracle messages as data. In the node-indexed forms (`rbrSoundness` and
 `rbrKnowledgeSoundnessOfNodes`), the plain challenge at a node is drawn with the oracle draw at
@@ -88,8 +89,10 @@ matching plain prefixes. `OracleProtocol.rbrSoundness_toPlain_iff` and
 `OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on the two
 protocols are the same, so each oracle notion keeps its meaning. Soundness and valid acceptance
 under an arbitrary interpretation or handler keep their definitions over the oracle run, and
-lemmas ending in `_iff_toPlain` relate them to `V.toPlain`. Classical knowledge soundness of an
-oracle verifier is not yet stated through `toPlain`.
+lemmas ending in `_iff_toPlain` relate them to `V.toPlain`. In classical knowledge soundness the
+output decoder and the straight-line extractor read each plain transcript as an oracle transcript
+(`OutputDecoder.toPlain`, `OracleStraightLine.toPlain`), and the input relation relates pairs
+`(stmt, data)` to witnesses.
 [Implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
 lists the definitions, their `_iff` lemmas and the conditions of the `_iff_toPlain` lemmas.
 

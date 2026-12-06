@@ -1125,6 +1125,8 @@ for the new one. Consumers rewrite with it.
 | `OracleVerifier.rbrSoundness` | `V.toPlain.rbrSoundness` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrSoundness_iff` |
 | `OracleVerifier.rbrKnowledgeSoundness` | `V.toPlain.rbrKnowledgeSoundness` with the draw and error moved by `prefixDrawToPlain` | `rbrKnowledgeSoundness_iff` |
 | `OracleVerifier.rbrKnowledgeSoundnessOfNodes` | `V.toPlain.rbrKnowledgeSoundnessOfNodes` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
+| `OracleVerifier.classicalKnowledgeSoundnessWith V oracle L L' D E` | `V.toPlain.classicalKnowledgeSoundnessWith (oracle.route (routeChallenges ambient protocol)) L L' D.toPlain E.toPlain` | `classicalKnowledgeSoundnessWith_iff` |
+| `OracleVerifier.classicalKnowledgeSoundness V oracle L L' D` | `V.toPlain.classicalKnowledgeSoundness (oracle.route (routeChallenges ambient protocol)) L L' D.toPlain` | `classicalKnowledgeSoundness_iff` |
 
 The forms with an arbitrary interpretation or handler keep their definitions over the runs of
 `V`, and a lemma relates each to `V.toPlain`. The soundness forms route each plain challenge
@@ -1169,5 +1171,21 @@ the keying of the two state-restoration games keep their oracle statements. The 
 game (`keyedChallengeSpec`, `StateRestoration/Keyed.lean`) and the fixed-round game with salts
 (`Key`, `StateRestoration/Game.lean`) are unchanged, and each result is stated for its own game.
 Oracle completeness already takes inputs as pairs `(x, d)`, and no duplicate became removable.
-Classical knowledge soundness of an oracle verifier (`OracleVerifier.classicalKnowledgeSoundness`,
-with the oracle straight-line extractor and its extraction game) is not yet translated.
+
+**Classical knowledge soundness.** The two classical knowledge forms of an oracle verifier take a
+decoder `D` and, in the fixed-extractor form, a straight-line oracle extractor `E`. The plain
+forms read each plain transcript as an oracle transcript: `Extractor.OutputDecoder.toPlain` and
+`Extractor.OracleStraightLine.toPlain` compose with `ofPlainTranscript`, and
+`OracleProtocol.ofPlainOutcome` reads a plain outcome as an oracle outcome.
+[`Security/ExtractorToPlain.lean`](../../../ArkLib/Interactive/Security/ExtractorToPlain.lean)
+relates the two extraction games, query logs included. For an oracle prover `P`, the extraction
+game of `P` against `V` gives each set of outcomes and extracted witnesses the probability that
+the plain game of `focalToPlain P` gives its preimage under `ofPlainOutcome`
+(`evalDist_extractionGame_focalToPlain`). For a plain prover there is an oracle prover with the
+same relation (`exists_evalDist_extractionGame_toPlain`). Since `OracleStraightLine.toPlain` is
+surjective (`OracleStraightLine.toPlain_surjective`), the existential form ranges over the same
+extractors on both sides. Both `_iff` lemmas are unconditional. The oracle prover built from a
+plain prover and the oracle extractor built from a plain extractor transport an output along
+`ofPlainTranscript_toPlainTranscript`, and both stay private to that file.
+`Generic.ProverStrategy.simulate_mapOutput` moved to `Prover.lean` and `run_mapOutput_focal` to
+`Execution.lean`, since `LiftContext.lean` imports the knowledge-soundness files.
