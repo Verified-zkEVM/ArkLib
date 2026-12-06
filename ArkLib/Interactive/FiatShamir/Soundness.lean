@@ -23,7 +23,7 @@ namespace Interactive
 open PFunctor FreeM OracleComp OracleSpec Oracle
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-  {ProverOut : Transcript plainRoles (Protocol.narg (Path protocol)) → Type}
+  {ProverOut : Generic.Transcript plainRoles (Protocol.narg (Path protocol)) → Type}
   {Payload : StmtIn → Path protocol → Type}
 
 local notation "World" => ambient + keyedChallengeSpec StmtIn protocol

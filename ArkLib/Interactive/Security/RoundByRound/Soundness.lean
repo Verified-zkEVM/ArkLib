@@ -79,7 +79,7 @@ variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 the three obligations of round-by-round soundness. The challenge obligation is in
 `rbrSoundness`. -/
 structure StateFunction (protocol : FreeM P Unit) (StmtIn : Type)
-    (language : Set StmtIn) (accepts : StmtIn → Transcript roles protocol →
+    (language : Set StmtIn) (accepts : StmtIn → Generic.Transcript roles protocol →
       Prop) where
   /-- `State(x, τ)` at the cursor `pathPrefix` with partial transcript `τ`. -/
   toFun : ∀ {t}, (pathPrefix : Cursor.Spine protocol t) → PartialTranscriptAt roles pathPrefix →
@@ -102,7 +102,7 @@ it. Then the challenge drawn from `draw` turns a false `F` true with probability
 `ε (spineChallenge roles pathPrefix h)`. -/
 def rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     {StmtIn : Type} (protocol : FreeM P Unit)
-    (language : Set StmtIn) (accepts : StmtIn → Transcript roles protocol → Prop)
+    (language : Set StmtIn) (accepts : StmtIn → Generic.Transcript roles protocol → Prop)
     (draw : QueryImpl (challengeSpec roles protocol) ProbComp) (ε : ChallengeNode roles protocol →
       ℝ≥0∞) : Prop :=
   ∃ F : StateFunction roles protocol StmtIn language accepts,

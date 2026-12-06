@@ -24,7 +24,8 @@ variable {ι : Type} {StmtIn : Type} {I : Type}
   {V V' : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles}
 
 example (h : Agrees V V') (stmt : StmtIn) (data : ∀ i, A i)
-    {ProverOut : Transcript oracleRoles protocol → Type} (p : Prover oracleRoles ambient protocol
+    {ProverOut : Generic.Transcript oracleRoles protocol → Type} (p : Generic.Prover oracleRoles
+      ambient protocol
       ProverOut) :
     V.run stmt data p = V'.run stmt data p := h.run_eq stmt data p
 
@@ -39,10 +40,10 @@ example {σ : Type} [Nonempty σ] (h : Agrees V V') (impl : QueryImpl ambient (S
   h.rbrSoundness_iff impl inputLanguage outputLanguage draw ε
 
 example {σ : Type} [Nonempty σ] {WitIn : (StmtIn × (∀ i, A i)) → Type}
-    {W : (StmtIn × (∀ i, A i)) → Transcript oracleRoles protocol → Type}
+    {W : (StmtIn × (∀ i, A i)) → Generic.Transcript oracleRoles protocol → Type}
     (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles protocol) →
+    (relOut : (stmt : StmtIn × (∀ i, A i)) → (tr : Generic.Transcript oracleRoles protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
     V.rbrKnowledgeSoundness impl relIn relOut draw ε ↔
@@ -55,7 +56,7 @@ example {σ : Type} [Nonempty σ] {WitIn : (StmtIn × (∀ i, A i)) → Type}
 
 section KnowledgeCast
 variable {WitIn : (StmtIn × (∀ i, A i)) → Type}
-  {W : (StmtIn × (∀ i, A i)) → Transcript oracleRoles protocol → Type}
+  {W : (StmtIn × (∀ i, A i)) → Generic.Transcript oracleRoles protocol → Type}
 
 #check OracleVerifier.rbrKnowledgeSoundness_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
     (ambient := ambient)
@@ -77,9 +78,10 @@ variable {inputOracles : OracleBundle} {V V' : OracleVerifier ambient protocol S
 
 -- Agreement follows from equal decisions and outputs on every transcript.
 example
-    (hd : ∀ (stmt : StmtIn) (tr : Transcript oracleRoles protocol),
+    (hd : ∀ (stmt : StmtIn) (tr : Generic.Transcript oracleRoles protocol),
       V.decide stmt _ (toView protocol tr) = V'.decide stmt _ (toView protocol tr))
-    (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : Transcript oracleRoles protocol),
+    (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : Generic.Transcript oracleRoles
+      protocol),
       (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
         (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr)) :
     Agrees V V' := Agrees.of_decide_eq hd ho

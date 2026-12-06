@@ -108,7 +108,7 @@ def challengeNodesOn : (protocol : FreeM P Unit) → Path protocol → Finset (C
 def EscapeAlong : (protocol : FreeM P Unit) →
     (∀ {t : FreeM P Unit}, (pathPrefix : Cursor.Spine protocol t) → PartialTranscriptAt roles
       pathPrefix → Prop) →
-    Transcript roles protocol → Prop
+    Generic.Transcript roles protocol → Prop
   | .pure _, _, _ => False
   | .liftBind a next, G, ⟨x, tr⟩ =>
     (owner roles a = .receiver ∧ ¬ G (.root _) ⟨⟩ ∧
@@ -121,7 +121,7 @@ has an escape (`EscapeAlong`) along every accepted transcript. -/
 theorem escapeAlong_of_accepts (protocol : FreeM P Unit) :
     ∀ (G : ∀ {t : FreeM P Unit}, (pathPrefix : Cursor.Spine protocol t) → PartialTranscriptAt roles
       pathPrefix → Prop)
-      (accepts : Transcript roles protocol → Prop),
+      (accepts : Generic.Transcript roles protocol → Prop),
       (∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next)) history, owner roles a =
         .sender →
         ¬ G pathPrefix history → ∀ x,
@@ -156,9 +156,9 @@ theorem escapeAlong_of_accepts (protocol : FreeM P Unit) :
 /-- When the verifier accepts a statement outside the input language, some challenge
 on the transcript turns the state from false to true. -/
 theorem StateFunction.escapeAlong {protocol : FreeM P Unit} {StmtIn : Type}
-    {language : Set StmtIn} {accepts : StmtIn → Transcript roles protocol → Prop}
+    {language : Set StmtIn} {accepts : StmtIn → Generic.Transcript roles protocol → Prop}
     (F : StateFunction roles protocol StmtIn language accepts) {stmt : StmtIn}
-    (hlang : stmt ∉ language) {tr : Transcript roles protocol}
+    (hlang : stmt ∉ language) {tr : Generic.Transcript roles protocol}
     (hacc : accepts stmt tr) :
     EscapeAlong roles protocol (fun pathPrefix history => F.toFun pathPrefix history stmt) tr :=
   escapeAlong_of_accepts roles protocol (fun pathPrefix history => F.toFun pathPrefix history stmt)
@@ -393,12 +393,12 @@ theorem prEvent_run_state_le_of_local {m : Type → Type v} [Monad m] [LawfulMon
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ β : Type} {spec : OracleSpec ι}
     (H : QueryImpl spec (StateT σ m)) (ev : β → Prop) (t : FreeM P PUnit) :
-    ∀ {ProverOut : Transcript roles t → Type}
+    ∀ {ProverOut : Generic.Transcript roles t → Type}
       (G : ∀ {t' : FreeM P PUnit}, (pathPrefix : Cursor.Spine t t') → PartialTranscriptAt roles
         pathPrefix → Prop)
       (ε : ChallengeNode roles t → ℝ≥0∞)
       (d : (c : ChallengeNode roles t) → OracleComp spec (challengeSpec roles t c))
-      (k : (tr : Transcript roles t) → ProverOut tr → OracleComp spec β),
+      (k : (tr : Generic.Transcript roles t) → ProverOut tr → OracleComp spec β),
       (∀ (a : P.A) (next : P.B a → FreeM P PUnit)
         (pathPrefix : Cursor.Spine t (.liftBind a next)) (h : owner roles a = .receiver)
         (history : PartialTranscriptAt roles pathPrefix) (st : σ),
@@ -459,7 +459,7 @@ theorem prEvent_run_state_le_of_local {m : Type → Type v} [Monad m] [LawfulMon
         refine prEvent_bind_le_of_forall_le _ _ _ fun z =>
           prEvent_bind_le_of_forall_le _ _ _ fun w => ?_
         let x := w.1
-        have : IsEmpty (Transcript roles (next (roles.toFunB a x))) :=
+        have : IsEmpty (Generic.Transcript roles (next (roles.toFunB a x))) :=
           ⟨fun tr => hempty.false ⟨_, tr.path⟩⟩
         refine (hsub x (fun tr => isEmptyElim tr) _ w.2).trans ?_
         have : IsEmpty (Path (next (roles.toFunB a x))) := ⟨fun path => hempty.false ⟨_, path⟩⟩
@@ -500,13 +500,13 @@ theorem prEvent_run_state_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ β : Type} {spec : OracleSpec ι}
     (H : QueryImpl spec (StateT σ m)) (ev : β → Prop) (t : FreeM P PUnit) :
-    ∀ {ProverOut : Transcript roles t → Type}
+    ∀ {ProverOut : Generic.Transcript roles t → Type}
       (G : ∀ {t' : FreeM P PUnit}, (pathPrefix : Cursor.Spine t t') → PartialTranscriptAt roles
         pathPrefix → Prop)
       (draw : QueryImpl (challengeSpec roles t) ProbComp)
       (ε : ChallengeNode roles t → ℝ≥0∞)
       (d : (c : ChallengeNode roles t) → OracleComp spec (challengeSpec roles t c))
-      (k : (tr : Transcript roles t) → ProverOut tr → OracleComp spec β),
+      (k : (tr : Generic.Transcript roles t) → ProverOut tr → OracleComp spec β),
       (∀ c st (event : challengeSpec roles t c → Prop),
         Pr{let x ← (simulateQ H (d c)).run' st}[event x] =
           Pr{let x ← draw c}[event x]) →
@@ -547,13 +547,13 @@ theorem prEvent_run_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι β : Type} {spec : OracleSpec ι}
     (H : QueryImpl spec m) (ev : β → Prop) (t : FreeM P PUnit)
-    {ProverOut : Transcript roles t → Type}
+    {ProverOut : Generic.Transcript roles t → Type}
     (G : ∀ {t' : FreeM P PUnit}, (pathPrefix : Cursor.Spine t t') → PartialTranscriptAt roles
       pathPrefix → Prop)
     (draw : QueryImpl (challengeSpec roles t) ProbComp)
     (ε : ChallengeNode roles t → ℝ≥0∞)
     (d : (c : ChallengeNode roles t) → OracleComp spec (challengeSpec roles t c))
-    (k : (tr : Transcript roles t) → ProverOut tr → OracleComp spec β)
+    (k : (tr : Generic.Transcript roles t) → ProverOut tr → OracleComp spec β)
     (hd : ∀ c (event : challengeSpec roles t c → Prop),
       Pr{let x ← simulateQ H (d c)}[event x] = Pr{let x ← draw c}[event x])
     (hlocal : ∀ (a : P.A) (next : P.B a → FreeM P PUnit)
@@ -624,11 +624,11 @@ probability mass. -/
 theorem prEvent_runPrefixChallenges_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m] {ι β : Type} {spec : OracleSpec ι}
     (H : QueryImpl spec m) (ev : β → Prop) (protocol : FreeM P PUnit) :
-    ∀ {ProverOut : Transcript roles protocol → Type}
+    ∀ {ProverOut : Generic.Transcript roles protocol → Type}
       (G : ∀ {t}, (pathPrefix : Cursor.Spine protocol t) → PartialTranscriptAt roles pathPrefix →
         Prop)
       (ε : ChallengeNode roles protocol → ℝ≥0∞) (d : PrefixChallengePrograms roles spec protocol)
-      (k : (tr : Transcript roles protocol) → ProverOut tr → OracleComp spec β),
+      (k : (tr : Generic.Transcript roles protocol) → ProverOut tr → OracleComp spec β),
       (∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a =
         .receiver) history,
         Pr{let x ← simulateQ H (d pathPrefix h history)}[¬ G pathPrefix history ∧
@@ -676,7 +676,7 @@ theorem prEvent_runPrefixChallenges_le {m : Type → Type v} [Monad m] [LawfulMo
       rcases isEmpty_or_nonempty (Path (FreeM.liftBind a next)) with hempty | hne
       · refine le_trans ?_ zero_le
         refine prEvent_bind_le_of_forall_le _ _ _ fun x => ?_
-        let : IsEmpty (Transcript roles (next (roles.toFunB a x))) :=
+        let : IsEmpty (Generic.Transcript roles (next (roles.toFunB a x))) :=
           ⟨fun tr => hempty.false ⟨_, tr.path⟩⟩
         refine (hsub x (fun tr => isEmptyElim tr) (f x)).trans ?_
         let : IsEmpty (Path (next (roles.toFunB a x))) := ⟨fun path => hempty.false ⟨_, path⟩⟩
@@ -707,11 +707,12 @@ prove the same link from the verifier's decision for runs with node-indexed chal
 theorem prEvent_runPrefixChallenges_soundness {m : Type → Type v}
     [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι β : Type} {spec : OracleSpec ι} {protocol : FreeM P PUnit} {StmtIn : Type}
-    {language : Set StmtIn} {accepts : StmtIn → Transcript roles protocol → Prop}
+    {language : Set StmtIn} {accepts : StmtIn → Generic.Transcript roles protocol → Prop}
     (F : StateFunction roles protocol StmtIn language accepts)
     (H : QueryImpl spec m) (ev : β → Prop) (ε : ChallengeNode roles protocol → ℝ≥0∞)
-    (d : PrefixChallengePrograms roles spec protocol) {ProverOut : Transcript roles protocol → Type}
-    (k : (tr : Transcript roles protocol) → ProverOut tr → OracleComp spec β)
+    (d : PrefixChallengePrograms roles spec protocol) {ProverOut : Generic.Transcript roles protocol
+      → Type}
+    (k : (tr : Generic.Transcript roles protocol) → ProverOut tr → OracleComp spec β)
     (stmt : StmtIn) (hlang : stmt ∉ language)
     (hlocal : ∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next))
       (h : owner roles a = .receiver) history,
@@ -809,10 +810,10 @@ theorem Verifier.soundnessUsing_of_localSoundness
                   ε (spineChallenge plainRoles pathPrefix h)) :
     V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
-  intro ProverOut stmt hlang (p : Prover plainRoles ambient protocol ProverOut)
+  intro ProverOut stmt hlang (p : Generic.Prover plainRoles ambient protocol ProverOut)
   change Pr{let obs ← (do (simulateQ H (V.run stmt p)).run' (← init))}[_] ≤ _
   refine prEvent_bind_le_of_forall_le _ _ _ fun st => ?_
-  let k : (tr : Transcript plainRoles protocol) → ProverOut tr →
+  let k : (tr : Generic.Transcript plainRoles protocol) → ProverOut tr →
       OracleComp (ambient + challengeSpec plainRoles protocol) (Outcome plainRoles protocol
         ProverOut StmtOut) :=
     fun tr out => (fun v => (⟨tr, out, v⟩ : Outcome plainRoles protocol ProverOut StmtOut)) <$>
@@ -820,7 +821,7 @@ theorem Verifier.soundnessUsing_of_localSoundness
         (V.decide stmt tr.path (toPlainView protocol tr)).run
         (ambient + challengeSpec plainRoles protocol)
   have hrun : V.run stmt p = Interaction.TwoParty.Lens.run protocol
-      (Prover.simulate ⟨fun q => liftM ((ambient + challengeSpec plainRoles protocol).query
+      (Generic.Prover.simulate ⟨fun q => liftM ((ambient + challengeSpec plainRoles protocol).query
         (.inl q))⟩ p)
       (sampler plainRoles protocol fun c => liftM ((ambient + challengeSpec plainRoles
         protocol).query (.inr c)))
@@ -986,7 +987,7 @@ theorem Verifier.soundness_of_rbrSoundness {ι : Type} {StmtIn : Type} {ambient 
     StatefulOracle.experiment_reassocRight, StatefulOracle.experiment_prod_ofStateless]
   apply Verifier.soundnessUsing_of_rbrSoundness (init := world.init)
     (freshChallengesAt_addLift world.withImports.impl draw)
-  have hacc (stmt : StmtIn) (tr : Transcript plainRoles protocol) :
+  have hacc (stmt : StmtIn) (tr : Generic.Transcript plainRoles protocol) :
       (∃ st : world.withImports.State,
         (V.liftWorld (ambient := unifSpec + ambient)).validAcceptanceUsing world.withImports.impl
           (fun x => x.run' st) outputLanguage stmt tr) ↔
@@ -1073,12 +1074,12 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
                   ε (spineChallenge oracleRoles pathPrefix h)) :
     V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  intro ProverOut stmt hlang (p : Prover oracleRoles ambient protocol ProverOut)
+  intro ProverOut stmt hlang (p : Generic.Prover oracleRoles ambient protocol ProverOut)
   change Pr{let obs ← (do (simulateQ H (V.run stmt.1 stmt.2 p)).run' (← init))}[_] ≤ _
   refine prEvent_bind_le_of_forall_le _ _ _ fun st => ?_
   let liftAmbient : QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)) :=
     (QueryImpl.id' (ambient + challengeSpec oracleRoles protocol)).restrictLeft
-  let k : (tr : Transcript oracleRoles protocol) → ProverOut tr →
+  let k : (tr : Generic.Transcript oracleRoles protocol) → ProverOut tr →
       OracleComp (ambient + challengeSpec oracleRoles protocol)
         (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
           fun tr out =>
@@ -1089,7 +1090,8 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
         ((pathBundle inputOracles protocol tr.path).answer
           (stmt.2, oracleMessages protocol tr)))
         (V.decide stmt.1 tr.path (toView protocol tr)).run
-  have hrun : V.run stmt.1 stmt.2 p = TwoParty.Lens.run protocol (Prover.simulate liftAmbient p)
+  have hrun : V.run stmt.1 stmt.2 p = TwoParty.Lens.run protocol (Generic.Prover.simulate
+      liftAmbient p)
       (sampler oracleRoles protocol fun c => liftM ((ambient + challengeSpec oracleRoles
         protocol).query
         (.inr c)))
@@ -1286,7 +1288,7 @@ theorem OracleVerifier.soundness_of_rbrSoundness
     StatefulOracle.experiment_reassocRight, StatefulOracle.experiment_prod_ofStateless]
   apply OracleVerifier.soundnessUsing_of_rbrSoundness (init := world.init)
     (freshChallengesAt_addLift world.withImports.impl draw)
-  have hacc (stmt : StmtIn × inputOracles.Data) (tr : Transcript oracleRoles protocol) :
+  have hacc (stmt : StmtIn × inputOracles.Data) (tr : Generic.Transcript oracleRoles protocol) :
       (∃ st : world.withImports.State,
         (V.liftWorld (ambient := unifSpec + ambient)).validAcceptanceUsing world.withImports.impl
           (fun x => x.run' st) outputLanguage stmt tr) ↔

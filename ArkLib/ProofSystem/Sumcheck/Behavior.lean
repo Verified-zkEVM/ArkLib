@@ -89,8 +89,8 @@ data retained, without assuming that those answers have a polynomial realization
 theorem behaviorIntervalVerifier_run (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (evaluate : (Fin n → R) → R)
-    {Out : Transcript oracleRoles (protocol R deg count) → Type}
-    (prover : Prover oracleRoles ambient (protocol R deg count) Out) :
+    {Out : Generic.Transcript oracleRoles (protocol R deg count) → Type}
+    (prover : Generic.Prover oracleRoles ambient (protocol R deg count) Out) :
     (behaviorIntervalVerifier (deg := deg) D ambient start count bound).run stmt
       (fun _ => evaluate) prover =
       (foldVerifier R deg ambient (evaluationFamily R (Fin n → R))

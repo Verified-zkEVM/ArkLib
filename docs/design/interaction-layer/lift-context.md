@@ -105,7 +105,7 @@ and the transfers built on it.
 
 - `Verifier.liftContext lens V` decides with `V` on `lens.proj stmt` and maps an accepted
   inner statement through `lens.lift stmt p`. It makes no other query.
-- `Prover.liftContext proj wit P stmt w` runs `P (proj stmt) (wit.proj stmt w)` and maps its
+- `Generic.Prover.liftContext proj wit P stmt w` runs `P (proj stmt) (wit.proj stmt w)` and maps its
   output through `wit.lift stmt w tr`. It takes only the statement projection, not a whole
   statement lens, because the prover never sees output statements. It is a `Strategy.mapOutput`, so every node slot is the inner
   prover's slot.

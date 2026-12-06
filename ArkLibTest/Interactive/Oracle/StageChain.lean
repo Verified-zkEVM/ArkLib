@@ -92,17 +92,18 @@ def responseVerifier : OracleVerifier ambient responseProtocol Nat (fun _ => Boo
 /-- The prover records 4, answers the challenge with its successor, and adds the challenge to its
 private memory. -/
 def responseProver (memory : Nat × Nat) :
-    Prover oracleRoles ambient responseProtocol (fun _ => Nat × Nat × Nat) := do
+    Generic.Prover oracleRoles ambient responseProtocol (fun _ => Nat × Nat × Nat) := do
   liftM (ambient.query 4)
   pure fun (challenge : Nat) => pure ⟨challenge + 1, pure (memory.1, memory.2, challenge)⟩
 
 /-- A prover of `protocol` followed by the empty chain's protocol, which returns the prover's
 output. -/
-def close {protocol : OracleProtocol} {Out : Type} (prover : Prover oracleRoles ambient protocol
+def close {protocol : OracleProtocol} {Out : Type} (prover : Generic.Prover oracleRoles ambient
+    protocol
     (fun _ => Out)) :
-    Prover oracleRoles ambient (protocol.append fun _ => (.pure ⟨⟩ : OracleProtocol))
+    Generic.Prover oracleRoles ambient (protocol.append fun _ => (.pure ⟨⟩ : OracleProtocol))
       (fun _ => Out) :=
-  Prover.append prover fun _ out => pure (pure out)
+  Generic.Prover.append prover fun _ out => pure (pure out)
 
 /-! ## Three heterogeneous stages -/
 
@@ -152,11 +153,11 @@ example (accept : Bool) :
 /-- The honest prover. The first prover records 0 and passes on `hidden + 1` with the parity of
 the input. The seam records 2 and starts the second prover on the chosen branch. The third prover
 records 4 and answers the challenge. -/
-def prover (answer hidden : Nat) : Prover oracleRoles ambient threeProtocol
+def prover (answer hidden : Nat) : Generic.Prover oracleRoles ambient threeProtocol
     (fun _ => Nat × Nat × Nat) :=
-  Prover.append (firstProver (answer % 2 == 0) hidden) fun _ mid => do
+  Generic.Prover.append (firstProver (answer % 2 == 0) hidden) fun _ mid => do
     liftM (ambient.query 2)
-    pure (Prover.append (secondProver mid.2 mid.1) fun _ memory =>
+    pure (Generic.Prover.append (secondProver mid.2 mid.1) fun _ memory =>
       pure (close (responseProver memory)))
 
 /-- Log each ambient event. -/
@@ -236,8 +237,8 @@ abbrev twoProtocol : OracleProtocol :=
 
 /-- The prover of the two stages with an explicit branch choice. -/
 def twoProverWith (choice : Bool) (hidden : Nat) :
-    Prover oracleRoles ambient twoProtocol (fun _ => Nat × Nat) :=
-  Prover.append (firstProver choice hidden) fun _ mid => do
+    Generic.Prover oracleRoles ambient twoProtocol (fun _ => Nat × Nat) :=
+  Generic.Prover.append (firstProver choice hidden) fun _ mid => do
     liftM (ambient.query 2)
     pure (close (secondProver mid.2 mid.1))
 
@@ -408,16 +409,16 @@ def shapeMaps : shapeStages.StatementFree :=
 /-- The prover on the selected branch: on `true` it answers the challenge, on `false` it records
 33 and sends 5. -/
 def selectedProver : (b : Bool) → (memory : Nat × Nat) →
-    Prover oracleRoles ambient (selected ⟨b, ⟨⟩⟩).protocol (fun _ => Nat × Nat × Nat)
+    Generic.Prover oracleRoles ambient (selected ⟨b, ⟨⟩⟩).protocol (fun _ => Nat × Nat × Nat)
   | true, memory => close (responseProver memory)
   | false, memory => close (do
       liftM (ambient.query 33)
       pure ⟨(5 : Nat), pure (memory.1, memory.2, 0)⟩ :
-        Prover oracleRoles ambient reply (fun _ => Nat × Nat × Nat))
+        Generic.Prover oracleRoles ambient reply (fun _ => Nat × Nat × Nat))
 
 /-- The prover records 30, sends `choice`, and continues on the branch it selected. -/
 def shapeProver (choice : Bool) (memory : Nat × Nat) :
-    Prover oracleRoles ambient shapeStages.protocol (fun _ => Nat × Nat × Nat) := do
+    Generic.Prover oracleRoles ambient shapeStages.protocol (fun _ => Nat × Nat × Nat) := do
   liftM (ambient.query 30)
   pure ⟨choice, selectedProver choice memory⟩
 
@@ -430,7 +431,7 @@ def shapeObserved (choice : Bool) :=
 final statement is computed from the path. -/
 def shapeSummary (choice : Bool) :=
   let z := shapeObserved choice
-  ((Transcript.path z.1.1).1, z.1.2.2.map (·.1), z.1.2.1, z.2)
+  ((Generic.Transcript.path z.1.1).1, z.1.2.2.map (·.1), z.1.2.1, z.2)
 
 -- The prover's `true` selects the stage with a challenge. The prover event 4 and the draw 5 run,
 -- the response is 10, and the second decision 6 accepts the statement 7 plus 10.
@@ -532,7 +533,8 @@ def echoCheckEvidence : echoCheck.Compatibility :=
       echo_accepted stmt t _ _ ((OracleVerifier.prefixRoute path).f data) h⟩
 
 /-- The prover of the interaction-free stages returns nothing. -/
-def echoCheckProver : Prover oracleRoles ambient echoCheck.protocol (fun _ => Unit) := pure ()
+def echoCheckProver : Generic.Prover oracleRoles ambient echoCheck.protocol (fun _ => Unit) := pure
+    ()
 
 /-- The verdict of the two stages on the input statement, with the final oracle's answer. -/
 def echoCheckSummary (stmt : Nat) : Option (Nat × Nat) :=
@@ -634,7 +636,8 @@ example : wideNarrowVerifier.decideWith =
     (wideNarrow.verifier wideNarrowMaps.compatibility).decideWith := rfl
 
 /-- The prover of the interaction-free stages returns nothing. -/
-def wideNarrowProver : Prover oracleRoles ambient wideNarrow.protocol (fun _ => Unit) := pure ()
+def wideNarrowProver : Generic.Prover oracleRoles ambient wideNarrow.protocol (fun _ => Unit) :=
+    pure ()
 
 /-- The verdict and the final oracle's answer on the input data `answer`. -/
 def wideNarrowSummary (answer : Nat) : Option (Bool × Bool) :=
@@ -873,22 +876,22 @@ abbrev splitVerifier (accept : Bool) :=
     (splitCompatible accept)
 
 /-- A run of the first two stages: the Boolean choice `true`, then the number `m`. -/
-def twoRun (m : Nat) : Transcript oracleRoles (twoStages true).protocol := ⟨true, m, ⟨⟩⟩
+def twoRun (m : Nat) : Generic.Transcript oracleRoles (twoStages true).protocol := ⟨true, m, ⟨⟩⟩
 
 /-- A run of the third stage: the challenge 9, then the response `r`. -/
-def thirdRun (r : Nat) : Transcript oracleRoles thirdStages.protocol := ⟨(9 : Nat), r, ⟨⟩⟩
+def thirdRun (r : Nat) : Generic.Transcript oracleRoles thirdStages.protocol := ⟨(9 : Nat), r, ⟨⟩⟩
 
 /-- The same run of the three stages. -/
-def threeRun (m r : Nat) : Transcript oracleRoles (stages true).protocol :=
+def threeRun (m r : Nat) : Generic.Transcript oracleRoles (stages true).protocol :=
   ⟨true, m, (9 : Nat), r, ⟨⟩⟩
 
 /-- The run of the three stages is the append of the runs of the two parts, transported along
 `StageChain.protocol_then`. -/
 theorem threeRun_heq (m r : Nat) :
-    HEq (threeRun m r) (Transcript.append (twoStages true).protocol
+    HEq (threeRun m r) (Generic.Transcript.append (twoStages true).protocol
       (fun path => ((twoStages true).suffixAt (thirdAfterTwo true) path).protocol) (twoRun m)
       (thirdRun r)) :=
-  (Transcript.append_append_heq (roles := oracleRoles) branchProtocol
+  (Generic.Transcript.append_append_heq (roles := oracleRoles) branchProtocol
     (fun _ => (.pure ⟨⟩ : OracleProtocol)) (fun _ _ => thirdStages.protocol) ⟨true, m, ⟨⟩⟩ ⟨⟩
     (thirdRun r) (thirdRun r) HEq.rfl).symm
 
@@ -913,7 +916,8 @@ example : (simulateQ logger (((stages true).verifier (stagesMaps true).compatibi
     (fun _ => 7) (threeRun 7 10))).run [] = (some (true, 35), [1, 3, 6]) := rfl
 
 example : (simulateQ logger ((splitVerifier true).decideOn () (fun _ => 7)
-    (Transcript.append _ _ (twoRun 7) (thirdRun 10)))).run [] = (some (true, 35), [1, 3, 6]) :=
+    (Generic.Transcript.append _ _ (twoRun 7) (thirdRun 10)))).run [] = (some (true, 35), [1, 3, 6])
+      :=
   rfl
 
 -- Both sides export the negated parity oracle, `false`.
@@ -921,14 +925,14 @@ example : ((stages true).verifier (stagesMaps true).compatibility).outputOn () (
     (threeRun 7 10) () = false := rfl
 
 example : (splitVerifier true).outputOn () (fun _ => 7)
-    (Transcript.append _ _ (twoRun 7) (thirdRun 10)) () = false := rfl
+    (Generic.Transcript.append _ _ (twoRun 7) (thirdRun 10)) () = false := rfl
 
 -- Both sides reject the response 11, which is not the challenge plus 1. All three decisions run.
 example : (simulateQ logger (((stages true).verifier (stagesMaps true).compatibility).decideOn ()
     (fun _ => 7) (threeRun 7 11))).run [] = (none, [1, 3, 6]) := rfl
 
 example : (simulateQ logger ((splitVerifier true).decideOn () (fun _ => 7)
-    (Transcript.append _ _ (twoRun 7) (thirdRun 11)))).run [] = (none, [1, 3, 6]) := rfl
+    (Generic.Transcript.append _ _ (twoRun 7) (thirdRun 11)))).run [] = (none, [1, 3, 6]) := rfl
 
 /-! The concatenation, the split lemmas and the reassociation lemmas use only the permitted kernel
 axioms. -/

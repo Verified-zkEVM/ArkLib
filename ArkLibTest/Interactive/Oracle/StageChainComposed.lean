@@ -111,13 +111,14 @@ theorem steps_Out (n : ℕ) (path : Path (steps n).chain.protocol) : (steps n).c
     (fun _ => rfl) path
 
 /-- The composed decision of `steps n` on a transcript, from the statement `stmt`. -/
-def runSteps (n : ℕ) (stmt : ℕ) (tr : Transcript oracleRoles (steps n).chain.protocol) :
+def runSteps (n : ℕ) (stmt : ℕ) (tr : Generic.Transcript oracleRoles (steps n).chain.protocol) :
     Option ℕ :=
   (simulateQ zeroCoin ((steps n).verifier.decideOn stmt (fun i => i.elim) tr)).map
     (cast (steps_Out n tr.path))
 
 /-- The composed decision of `blocks n` on a transcript. -/
-def runBlocks (n : ℕ) (stmt : ℕ) (tr : Transcript oracleRoles (blocks n).chain.protocol) : Bool :=
+def runBlocks (n : ℕ) (stmt : ℕ) (tr : Generic.Transcript oracleRoles (blocks n).chain.protocol) :
+    Bool :=
   (simulateQ zeroCoin ((blocks n).verifier.decideOn stmt (fun i => i.elim) tr)).isSome
 
 -- From 10, challenges 3 and 4 and messages 13 and 17: both checks pass.
@@ -209,7 +210,7 @@ def queryCount {B : OracleBundle} (data : B.Data) (m : OracleMap B cells)
   ((simulateQ count (m.impl q)).run 0).2
 
 /-- The transcript with indices 2 and 3. -/
-def lookupTranscript : Transcript oracleRoles queriedLookups.chain.protocol :=
+def lookupTranscript : Generic.Transcript oracleRoles queriedLookups.chain.protocol :=
   ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩
 
 /-- The input oracle answers `n + 100`. -/
@@ -310,7 +311,7 @@ theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) 
     (StageChain.Provers.stage evenVerifier evenProver).runOutcome stmt data () =
       pure ⟨⟨⟩, ⟨(stmt + 2, data), ()⟩, some (stmt + 2, data)⟩ := by
   rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
-  simp only [TwoParty.Lens.run, Prover.simulate]
+  simp only [TwoParty.Lens.run, Generic.Prover.simulate]
   erw [Interaction.TwoParty.Lens.runWith_pure
     (m := OracleComp (unifSpec + (coin + challengeSpec oracleRoles zero)))]
   simp only [OracleVerifier.decideOn, OracleVerifier.decideWith, evenVerifier, h, ↓reduceIte,

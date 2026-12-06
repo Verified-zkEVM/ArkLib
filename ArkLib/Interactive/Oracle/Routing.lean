@@ -86,13 +86,14 @@ theorem splitOracleMessages_append : (protocol₁ : OracleProtocol) →
 oracle messages of its two parts. -/
 theorem splitOracleMessages_oracleMessages (protocol₁ : OracleProtocol)
     (protocol₂ : Path protocol₁ → OracleProtocol)
-    (tr₁ : Transcript oracleRoles protocol₁)
-    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
+    (tr₁ : Generic.Transcript oracleRoles protocol₁)
+    (tr₂ : Generic.Transcript oracleRoles (protocol₂ tr₁.path)) :
     (⟨Path.split protocol₁ protocol₂
-        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂)),
+        (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)),
       (splitOracleMessages protocol₁ protocol₂
-        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
-        (oracleMessages _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ : SplitOracleMessages
+        (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
+        (oracleMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ :
+          SplitOracleMessages
           protocol₁ protocol₂) =
       ⟨⟨tr₁.path, tr₂.path⟩, (oracleMessages protocol₁ tr₁, oracleMessages _ tr₂)⟩ := by
   have h := congrArg (fun d : PathWithOracleMessages (protocol₁.append protocol₂) =>
@@ -112,14 +113,14 @@ variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- In an appended run, the oracle data that `prefixRoute` computes for the prefix decision is the
 input data and the oracle messages of the prefix transcript `tr₁`, at the path of `tr₁`. -/
-theorem prefixRoute_oracleMessages (data : inputOracles.Data) (tr₁ : Transcript oracleRoles
+theorem prefixRoute_oracleMessages (data : inputOracles.Data) (tr₁ : Generic.Transcript oracleRoles
     protocol₁)
-    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
+    (tr₂ : Generic.Transcript oracleRoles (protocol₂ tr₁.path)) :
     (⟨(Path.split protocol₁ protocol₂
-        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1,
+        (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1,
       (prefixRoute (inputOracles := inputOracles)
-        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
-        (data, oracleMessages _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ :
+        (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
+        (data, oracleMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ :
       (path : Path protocol₁) × (pathBundle inputOracles protocol₁ path).Data) =
       ⟨tr₁.path, (data, oracleMessages protocol₁ tr₁)⟩ := by
   have h := congrArg (fun z : SplitOracleMessages protocol₁ protocol₂ =>
@@ -140,8 +141,8 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
     (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
       (middle path) (outputOracles path))
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
-    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type}
-    (prover : Prover oracleRoles ambient (protocol₁.append protocol₂) ProverOut) :
+    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+    (prover : Generic.Prover oracleRoles ambient (protocol₁.append protocol₂) ProverOut) :
     let full := ambient + challengeSpec oracleRoles (protocol₁.append protocol₂)
     let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →
@@ -151,9 +152,10 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
       let ⟨tr₁, next, _⟩ ← TwoParty.Lens.run protocol₁ (Focal.splitPrefix (prover.simulate toFull))
         (sampler oracleRoles protocol₁ (prefixDraw oracleRoles protocol₁ protocol₂ draw))
       let ⟨tr₂, out, _⟩ ← Interaction.TwoParty.Lens.run _ next
-        (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw (Transcript.path
+        (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw
+          (Generic.Transcript.path
           tr₁)))
-      let tr := Transcript.append protocol₁ protocol₂ tr₁ tr₂
+      let tr := Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂
       let path := tr.path
       let v := toView _ tr
       let pathData := (data, oracleMessages _ tr)
@@ -186,17 +188,17 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
   simp only [append, OptionT.run_mk, simulateQ_bind, bind_assoc]
   erw [OracleMap.simulate_withAmbient_addLift toFull
     (prefixRoute (inputOracles := inputOracles)
-      (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂)))
-    (data, oracleMessages _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂))]
+      (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)))
+    (data, oracleMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))]
   refine bind_congr fun mid => ?_
   cases mid with
   | none => simp
   | some mid =>
     erw [OracleMap.simulate_withAmbient_addLift toFull
       (suffixRoute V₁ stmt
-        (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂))
-        (toView _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂)))
-      (data, oracleMessages _ (Transcript.append protocol₁ protocol₂ tr₁ tr₂))]
+        (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
+        (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)))
+      (data, oracleMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))]
 
 end OracleVerifier
 end Interactive

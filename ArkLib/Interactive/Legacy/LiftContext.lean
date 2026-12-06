@@ -122,7 +122,7 @@ theorem embedProver_liftContext
       InnerWitIn InnerWitOut)
     (P : _root_.Prover oSpec InnerStmtIn InnerWitIn InnerStmtOut InnerWitOut pSpec) :
     embedProver (P.liftContext lens) =
-      Interactive.Prover.liftContext (ContextLens.ofLegacy (pSpec := pSpec) lens).stmt.proj
+      Interactive.Generic.Prover.liftContext (ContextLens.ofLegacy (pSpec := pSpec) lens).stmt.proj
         (ContextLens.ofLegacy lens).wit (embedProver P) := by
   funext x w
   exact embedFrom_liftContext lens P x w n 0 (Nat.zero_add n) _
@@ -135,8 +135,8 @@ theorem embedReduction_liftContext
     embedReduction (R.liftContext lens) =
       (embedReduction R).liftContext (ContextLens.ofLegacy lens) := by
   simp only [embedReduction, _root_.Reduction.liftContext, Interactive.Reduction.liftContext,
-    embedProver_liftContext, embedVerifier_liftContext, Interactive.Prover.liftContext,
-    Interactive.Prover.withCoins, Interactive.Prover.simulate_mapOutput]
+    embedProver_liftContext, embedVerifier_liftContext, Interactive.Generic.Prover.liftContext,
+    Interactive.Generic.Prover.withCoins, Interactive.Generic.Prover.simulate_mapOutput]
   rfl
 
 end Legacy

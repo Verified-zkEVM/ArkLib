@@ -125,10 +125,11 @@ fixes the owner.
 ## 12. Path-fiber splitting stays in ArkLib
 
 Record D5 splits paths and views at the seam with PolyFun's path operations, reached through
-`Transcript.split` and `Transcript.append` (`Interactive/Transcript.lean`, where `TranscriptAt` is also
+`Generic.Transcript.split` and `Generic.Transcript.append` (`Interactive/Transcript.lean`, where `TranscriptAt` is also
 defined). `project_split` and `TranscriptAt.split` in `Composition.lean` are generic in the
 polynomial and the lens but remain in ArkLib, marked as candidates for PolyFun; `project_split` is
-derived from `Transcript.path_append`, `Transcript.append_split` and `Transcript.split_append`,
+derived from `Generic.Transcript.path_append`, `Generic.Transcript.append_split` and
+`Generic.Transcript.split_append`,
 which restate PolyFun's laws of the same names. The same holds for
 `Node.appendEquiv` and `ChallengeNode.appendEquiv` in `Protocol.lean`, which split the node
 occurrences and challenge nodes of an appended protocol into prefix and suffix-fibre parts. They
@@ -836,7 +837,7 @@ The generic `OracleModel.satisfies_guarantee` interface has no Core counterpart.
 rows that used it, `degreeModel` and `degreeGuarantee`, are retired: their only client,
 `message_degree`, reads the bound from the message type.
 
-`Interactive.Prover.simulate_joinSlot` belongs beside `Prover.simulate` in
+`Interactive.Generic.Prover.simulate_joinSlot` belongs beside `Generic.Prover.simulate` in
 `Interactive/Reduction.lean`. It now covers every protocol tree, lens, dependent prover
 output family and lawful target monad, including trees that are a single leaf. The Sumcheck tests use this law.
 `decodeTranscript_succ` is a simplification equation beside `decodeTranscript` in

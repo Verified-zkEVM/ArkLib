@@ -79,7 +79,7 @@ private def result {P : Type} (w : Option Unit) (x : Chosen P) :
 private def afterProver {P : Type} (v : NARG.Verifier spec Unit P (fun _ => Unit))
     (e : Ext P) (x : Chosen P) (pl : QueryLog spec) :
     OracleComp (unifSpec + spec) ((stmt : Unit) × RunOutcome P × Option (R.Witness stmt)) := do
-  let tr : Transcript plainRoles (Protocol.narg P) := ⟨x.2.1, ()⟩
+  let tr : Generic.Transcript plainRoles (Protocol.narg P) := ⟨x.2.1, ()⟩
   let (verdict, vl) ← liftComp (v.decide x.1 tr.path (toPlainView _ tr)).run.withQueryLog
     (unifSpec + spec)
   let w ← match verdict with
@@ -273,7 +273,7 @@ private theorem extraction_observation {StmtIn P StmtOut Out WitOut : Type} {Wit
     rw [← loggingOracle.fst_map_run_simulateQ adv.nargProgram, bind_map_left]
   apply bind_congr
   rintro ⟨⟨stmt, p, out⟩, log⟩
-  let tr : Transcript plainRoles (Protocol.narg P) := ⟨p, ()⟩
+  let tr : Generic.Transcript plainRoles (Protocol.narg P) := ⟨p, ()⟩
   change _ = (liftComp (verifier.decide stmt tr.path (toPlainView _ tr)).run _ >>= _)
   conv_rhs =>
     rw [← loggingOracle.fst_map_run_simulateQ

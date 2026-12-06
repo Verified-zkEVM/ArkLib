@@ -139,10 +139,10 @@ is a separate statement. -/
 theorem comapInputs_run {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
     {StmtIn : Type} {StmtOut : Path protocol → Type} {inputOracles inputOracles' : OracleBundle}
     {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Transcript oracleRoles protocol → Type}
+    {ProverOut : Generic.Transcript oracleRoles protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (r : OracleMap inputOracles' inputOracles) (stmt : StmtIn)
-    (data : inputOracles'.Data) (prover : Prover oracleRoles ambient protocol ProverOut) :
+    (data : inputOracles'.Data) (prover : Generic.Prover oracleRoles ambient protocol ProverOut) :
     (V.comapInputs r).run stmt data prover = V.run stmt (r.f data) prover := by
   rw [OracleVerifier.run_eq, OracleVerifier.run_eq]
   refine _root_.bind_congr fun z => ?_
@@ -404,8 +404,8 @@ decisions. The verdict is the composed accepted statement with the composed outp
 def run {StmtIn : Type} {inputOracles : OracleBundle}
     (c : StageChain ambient StmtIn inputOracles) (e : c.Compatibility) (stmt : StmtIn)
       (data : inputOracles.Data)
-    {ProverOut : Transcript oracleRoles c.protocol → Type}
-    (prover : Prover oracleRoles ambient c.protocol ProverOut) :
+    {ProverOut : Generic.Transcript oracleRoles c.protocol → Type}
+    (prover : Generic.Prover oracleRoles ambient c.protocol ProverOut) :
     OracleComp ambient
       (Outcome oracleRoles c.protocol ProverOut (OracleVerifier.Output c.Out c.outputs)) :=
   simulateQ c.challengeImpl ((c.verifier e).run stmt data prover)
@@ -494,8 +494,9 @@ stage's verifier and the composed rest, and the combined draws answer the challe
 the first decision and, after its acceptance only, the rest's decision. This is the split after
 the first stage, not a split at an arbitrary stage. -/
 theorem run_cons (stmt : StmtIn) (data : inputOracles.Data)
-    {ProverOut : Transcript oracleRoles (protocol'.append fun path => (rest path).protocol) → Type}
-    (prover : Prover oracleRoles ambient (protocol'.append fun path => (rest path).protocol)
+    {ProverOut : Generic.Transcript oracleRoles (protocol'.append fun path => (rest path).protocol)
+      → Type}
+    (prover : Generic.Prover oracleRoles ambient (protocol'.append fun path => (rest path).protocol)
       ProverOut) :
     (cons protocol' V draw₁ rest).run ⟨e, compatible⟩ stmt data prover =
       simulateQ (QueryImpl.id' ambient + QueryImpl.mk
@@ -839,10 +840,11 @@ theorem decide_verifier {StmtIn : Type} {inputOracles : OracleBundle} :
 that statement type with the suffix's. This is the induction behind `decideOn_then`. -/
 theorem then_decideOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} :
     (c : StageChain ambient StmtIn inputOracles) → (k : c.Suffix) →
-    (tr₁ : Transcript oracleRoles c.protocol) →
-    (tr₂ : Transcript oracleRoles (c.suffixAt k tr₁.path).protocol) →
-    (tr : Transcript oracleRoles (c.then k).protocol) →
-    HEq tr (Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol) tr₁ tr₂) →
+    (tr₁ : Generic.Transcript oracleRoles c.protocol) →
+    (tr₂ : Generic.Transcript oracleRoles (c.suffixAt k tr₁.path).protocol) →
+    (tr : Generic.Transcript oracleRoles (c.then k).protocol) →
+    HEq tr (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol) tr₁ tr₂)
+      →
     (c.then k).Out tr.path = (c.suffixAt k tr₁.path).Out tr₂.path ∧
     ∀ (e : (c.then k).Compatibility) (e₁ : c.Compatibility)
       (ek : (c.suffixAt k tr₁.path).Compatibility) (stmt : StmtIn) (data : inputOracles.Data),
@@ -863,37 +865,40 @@ theorem then_decideOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} :
     symm
     exact LawfulMonad.pure_bind (m := OracleComp ambient) (some stmt) _
   | .cons protocol V draw rest, k, tr₁, tr₂, tr, h => by
-    obtain ⟨trA, trB, rfl⟩ : ∃ a b, tr₁ = Transcript.append protocol (fun path =>
+    obtain ⟨trA, trB, rfl⟩ : ∃ a b, tr₁ = Generic.Transcript.append protocol (fun path =>
       (rest path).protocol) a b :=
-      ⟨_, _, (Transcript.append_split _ _ tr₁).symm⟩
+      ⟨_, _, (Generic.Transcript.append_split _ _ tr₁).symm⟩
     obtain ⟨trA', trC, rfl⟩ :
-        ∃ a b, tr = Transcript.append protocol (fun path => ((rest path).then (k path)).protocol)
+        ∃ a b, tr = Generic.Transcript.append protocol (fun path => ((rest path).then (k
+          path)).protocol)
           a b :=
-      ⟨_, _, (Transcript.append_split _ _ tr).symm⟩
-    have hz := Transcript.split_path_append protocol (fun path => (rest path).protocol) trA trB
-    obtain ⟨tr₂', htr₂⟩ : ∃ x : Transcript oracleRoles
+      ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
+    have hz := Generic.Transcript.split_path_append protocol (fun path => (rest path).protocol) trA
+      trB
+    obtain ⟨tr₂', htr₂⟩ : ∃ x : Generic.Transcript oracleRoles
         ((rest trA.path).suffixAt (k trA.path) trB.path).protocol, HEq tr₂ x :=
       ⟨_, (cast_heq (congrArg (fun z : (path : Path protocol) × Path (rest path).protocol =>
-        Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol) hz) tr₂).symm⟩
-    have hTA := Transcript.append_append_heq protocol (fun path => (rest path).protocol)
+        Generic.Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol) hz) tr₂).symm⟩
+    have hTA := Generic.Transcript.append_append_heq protocol (fun path => (rest path).protocol)
       (fun path q => ((rest path).suffixAt (k path) q).protocol) trA trB tr₂ tr₂' htr₂
-    obtain ⟨hA, hC⟩ := Transcript.eq_and_heq_of_append_heq
+    obtain ⟨hA, hC⟩ := Generic.Transcript.eq_and_heq_of_append_heq
       (funext fun path => protocol_then (rest path) (k path)) (h.trans hTA)
     subst trA'
     obtain ⟨ihOut, ih⟩ := then_decideOn_sigma (rest trA.path) (k trA.path) trB tr₂' trC hC
     have hX : (⟨Path.split protocol (fun path => (rest path).protocol)
-        (Transcript.append protocol (fun path => (rest path).protocol) trA trB).path, tr₂⟩ :
+        (Generic.Transcript.append protocol (fun path => (rest path).protocol) trA trB).path, tr₂⟩ :
         (z : (path : Path protocol) × Path (rest path).protocol) ×
-          Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol) =
+          Generic.Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol) =
         ⟨⟨trA.path, trB.path⟩, tr₂'⟩ :=
       Sigma.ext hz htr₂
     have hOutR := congrArg (fun X : (z : (path : Path protocol) × Path (rest path).protocol) ×
-        Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol =>
+        Generic.Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol =>
       ((rest X.1.1).suffixAt (k X.1.1) X.1.2).Out X.2.path) hX
     have hOutL := congrArg (fun z : (path : Path protocol) × Path ((rest path).then
       (k path)).protocol =>
       ((rest z.1).then (k z.1)).Out z.2)
-      (Transcript.split_path_append protocol (fun path => ((rest path).then (k path)).protocol)
+      (Generic.Transcript.split_path_append protocol (fun path => ((rest path).then (k
+        path)).protocol)
         trA trC)
     refine ⟨hOutL.trans (ihOut.trans hOutR.symm), fun e e₁ ek stmt data => ?_⟩
     obtain ⟨ek', hek⟩ : ∃ x : ((rest trA.path).suffixAt (k trA.path) trB.path).Compatibility,
@@ -901,14 +906,15 @@ theorem then_decideOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} :
       ⟨_, (cast_heq (congrArg (fun z : (path : Path protocol) × Path (rest path).protocol =>
         ((rest z.1).suffixAt (k z.1) z.2).Compatibility) hz) ek).symm⟩
     have hct := OracleVerifier.append_decideOn_bind
-      (Y := fun path q => Transcript oracleRoles ((rest path).suffixAt (k path) q).protocol ×
+      (Y := fun path q => Generic.Transcript oracleRoles ((rest path).suffixAt (k path) q).protocol
+        ×
         ((rest path).suffixAt (k path) q).Compatibility)
       (Z := fun path q y => ((rest path).suffixAt (k path) q).Out y.1.path)
       V (fun path => (rest path).verifier (e₁.1 path)) e₁.2
       (fun path q y mid d => (((rest path).suffixAt (k path) q).verifier y.2).decideOn mid d y.1)
       stmt data trA trB (tr₂, ek) (tr₂', ek')
       (heq_prod_mk (Y₁ := fun z : (path : Path protocol) × Path (rest path).protocol =>
-          Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol)
+          Generic.Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol)
         (Y₂ := fun z : (path : Path protocol) × Path (rest path).protocol =>
           ((rest z.1).suffixAt (k z.1) z.2).Compatibility) hz htr₂ hek)
     have hl := OracleVerifier.append_decideOn_sigma V
@@ -929,14 +935,14 @@ theorem then_decideOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} :
 compatibility evidence. -/
 theorem outputOn_eq_of_accepts {StmtIn : Type} {inputOracles : OracleBundle} :
     (c : StageChain ambient StmtIn inputOracles) → (e e' : c.Compatibility) → (stmt : StmtIn) →
-    (data : inputOracles.Data) → (tr : Transcript oracleRoles c.protocol) →
+    (data : inputOracles.Data) → (tr : Generic.Transcript oracleRoles c.protocol) →
     (∃ out, some out ∈ support ((c.verifier e).decideOn stmt data tr)) →
     (c.verifier e).outputOn stmt data tr = (c.verifier e').outputOn stmt data tr
   | .nil _, _, _, _, _, _, _ => rfl
   | .cons protocol V _ rest, e, e', stmt, data, tr, hacc => by
-    obtain ⟨trA, trB, rfl⟩ : ∃ a b, tr = Transcript.append protocol (fun path =>
+    obtain ⟨trA, trB, rfl⟩ : ∃ a b, tr = Generic.Transcript.append protocol (fun path =>
       (rest path).protocol) a b :=
-      ⟨_, _, (Transcript.append_split _ _ tr).symm⟩
+      ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
     obtain ⟨out, hout⟩ := hacc
     obtain ⟨out', -, hout'⟩ := exists_mem_support_of_sigma_eq
       (OracleVerifier.append_decideOn_sigma V (fun path => (rest path).verifier (e.1 path))
@@ -957,10 +963,11 @@ suffix chain accepts from `mid`, is the output data of the suffix chain. This is
 behind `outputOn_then`. -/
 theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} :
     (c : StageChain ambient StmtIn inputOracles) → (k : c.Suffix) →
-    (tr₁ : Transcript oracleRoles c.protocol) →
-    (tr₂ : Transcript oracleRoles (c.suffixAt k tr₁.path).protocol) →
-    (tr : Transcript oracleRoles (c.then k).protocol) →
-    HEq tr (Transcript.append c.protocol (fun path' => (c.suffixAt k path').protocol) tr₁ tr₂) →
+    (tr₁ : Generic.Transcript oracleRoles c.protocol) →
+    (tr₂ : Generic.Transcript oracleRoles (c.suffixAt k tr₁.path).protocol) →
+    (tr : Generic.Transcript oracleRoles (c.then k).protocol) →
+    HEq tr (Generic.Transcript.append c.protocol (fun path' => (c.suffixAt k path').protocol) tr₁
+      tr₂) →
     ∀ (e : (c.then k).Compatibility) (e₁ : c.Compatibility)
       (ek : (c.suffixAt k tr₁.path).Compatibility) (stmt : StmtIn) (data : inputOracles.Data)
       (mid : c.Out tr₁.path), some mid ∈ support ((c.verifier e₁).decideOn stmt data tr₁) →
@@ -979,21 +986,22 @@ theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} :
     exact heq_of_eq (outputOn_eq_of_accepts k ek e _ _ _ hacc).symm
   | .cons protocol V _ rest, k, tr₁, tr₂, tr, h => by
     intro e e₁ ek stmt data mid hmid hacc
-    obtain ⟨trA, trB, rfl⟩ : ∃ a b, tr₁ = Transcript.append protocol (fun path' =>
+    obtain ⟨trA, trB, rfl⟩ : ∃ a b, tr₁ = Generic.Transcript.append protocol (fun path' =>
       (rest path').protocol) a b :=
-      ⟨_, _, (Transcript.append_split _ _ tr₁).symm⟩
+      ⟨_, _, (Generic.Transcript.append_split _ _ tr₁).symm⟩
     obtain ⟨trA', trC, rfl⟩ :
-        ∃ a b, tr = Transcript.append protocol (fun path' => ((rest path').then
+        ∃ a b, tr = Generic.Transcript.append protocol (fun path' => ((rest path').then
           (k path')).protocol) a b :=
-      ⟨_, _, (Transcript.append_split _ _ tr).symm⟩
-    have hz := Transcript.split_path_append protocol (fun path' => (rest path').protocol) trA trB
-    obtain ⟨tr₂', htr₂⟩ : ∃ x : Transcript oracleRoles
+      ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
+    have hz := Generic.Transcript.split_path_append protocol (fun path' => (rest path').protocol)
+      trA trB
+    obtain ⟨tr₂', htr₂⟩ : ∃ x : Generic.Transcript oracleRoles
         ((rest trA.path).suffixAt (k trA.path) trB.path).protocol, HEq tr₂ x :=
       ⟨_, (cast_heq (congrArg (fun z : (path' : Path protocol) × Path (rest path').protocol =>
-        Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol) hz) tr₂).symm⟩
-    have hTA := Transcript.append_append_heq protocol (fun path' => (rest path').protocol)
+        Generic.Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol) hz) tr₂).symm⟩
+    have hTA := Generic.Transcript.append_append_heq protocol (fun path' => (rest path').protocol)
       (fun path' q => ((rest path').suffixAt (k path') q).protocol) trA trB tr₂ tr₂' htr₂
-    obtain ⟨hA, hC⟩ := Transcript.eq_and_heq_of_append_heq
+    obtain ⟨hA, hC⟩ := Generic.Transcript.eq_and_heq_of_append_heq
       (funext fun path' => protocol_then (rest path') (k path')) (h.trans hTA)
     subst trA'
     obtain ⟨ek', hek⟩ : ∃ x : ((rest trA.path).suffixAt (k trA.path) trB.path).Compatibility,
@@ -1013,25 +1021,25 @@ theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} :
         e₁.2
         stmt data trA trB m ho
       have hX : (⟨Path.split protocol (fun path' => (rest path').protocol)
-          (Transcript.append protocol (fun path' => (rest path').protocol) trA trB).path,
+          (Generic.Transcript.append protocol (fun path' => (rest path').protocol) trA trB).path,
           (tr₂, ek, mid, ((cons protocol V _ rest).verifier e₁).outputOn stmt data
-            (Transcript.append protocol (fun path' => (rest path').protocol) trA trB))⟩ :
+            (Generic.Transcript.append protocol (fun path' => (rest path').protocol) trA trB))⟩ :
           (z : (path' : Path protocol) × Path (rest path').protocol) ×
-            Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol ×
+            Generic.Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol ×
             ((rest z.1).suffixAt (k z.1) z.2).Compatibility × (rest z.1).Out z.2 ×
             ((rest z.1).outputs z.2).Data) =
           ⟨⟨trA.path, trB.path⟩, (tr₂', ek', mid',
             ((rest trA.path).verifier (e₁.1 _)).outputOn m (V.outputOn stmt data trA) trB)⟩ :=
         Sigma.ext hz (heq_tuple4
           (Y₁ := fun z : (path' : Path protocol) × Path (rest path').protocol =>
-            Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol)
+            Generic.Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol)
           (Y₂ := fun z : (path' : Path protocol) × Path (rest path').protocol =>
             ((rest z.1).suffixAt (k z.1) z.2).Compatibility)
           (Y₃ := fun z : (path' : Path protocol) × Path (rest path').protocol => (rest z.1).Out z.2)
           (Y₄ := fun z : (path' : Path protocol) × Path (rest path').protocol =>
             ((rest z.1).outputs z.2).Data) hz htr₂ hek hmid' hd)
       have hacc' := (congrArg (fun X : (z : (path' : Path protocol) × Path (rest path').protocol) ×
-            Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol ×
+            Generic.Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol ×
             ((rest z.1).suffixAt (k z.1) z.2).Compatibility × (rest z.1).Out z.2 ×
             ((rest z.1).outputs z.2).Data =>
           ∃ out, some out ∈ support ((((rest X.1.1).suffixAt (k X.1.1) X.1.2).verifier
@@ -1041,7 +1049,7 @@ theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} :
         e.2 stmt data trA trC m ho).trans ((then_outputOn_heq (rest trA.path) (k trA.path) trB
           tr₂' trC hC (e.1 _) (e₁.1 _) ek' m (V.outputOn stmt data trA) mid' hsupp hacc').trans ?_)
       exact (congr_arg_heq (fun X : (z : (path' : Path protocol) × Path (rest path').protocol) ×
-            Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol ×
+            Generic.Transcript oracleRoles ((rest z.1).suffixAt (k z.1) z.2).protocol ×
             ((rest z.1).suffixAt (k z.1) z.2).Compatibility × (rest z.1).Out z.2 ×
             ((rest z.1).outputs z.2).Data =>
           (((rest X.1.1).suffixAt (k X.1.1) X.1.2).verifier X.2.2.1).outputOn X.2.2.2.1
@@ -1074,10 +1082,11 @@ def Suffix.ofFun {StmtIn : Type} {inputOracles : OracleBundle} :
 chain on the suffix part of the run. -/
 theorem Out_then {StmtIn : Type} {inputOracles : OracleBundle} (c : StageChain ambient StmtIn
     inputOracles) (k : c.Suffix)
-    (tr₁ : Transcript oracleRoles c.protocol)
-    (tr₂ : Transcript oracleRoles (c.suffixAt k tr₁.path).protocol)
-    (tr : Transcript oracleRoles (c.then k).protocol)
-    (h : HEq tr (Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol) tr₁ tr₂)) :
+    (tr₁ : Generic.Transcript oracleRoles c.protocol)
+    (tr₂ : Generic.Transcript oracleRoles (c.suffixAt k tr₁.path).protocol)
+    (tr : Generic.Transcript oracleRoles (c.then k).protocol)
+    (h : HEq tr (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol) tr₁
+      tr₂)) :
     (c.then k).Out tr.path = (c.suffixAt k tr₁.path).Out tr₂.path :=
   (then_decideOn_sigma c k tr₁ tr₂ tr h).1
 
@@ -1093,14 +1102,15 @@ theorem decideOn_then {StmtIn : Type} {inputOracles : OracleBundle} (c : StageCh
     (ek : (path : Path c.protocol) → (c.suffixAt k path).Compatibility)
     (compatible : OracleVerifier.OutputCompatibility (c.verifier e₁)
       fun path => (c.suffixAt k path).verifier (ek path))
-    (stmt : StmtIn) (data : inputOracles.Data) (tr₁ : Transcript oracleRoles c.protocol)
-    (tr₂ : Transcript oracleRoles (c.suffixAt k tr₁.path).protocol)
-    (tr : Transcript oracleRoles (c.then k).protocol)
-    (h : HEq tr (Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol) tr₁ tr₂)) :
+    (stmt : StmtIn) (data : inputOracles.Data) (tr₁ : Generic.Transcript oracleRoles c.protocol)
+    (tr₂ : Generic.Transcript oracleRoles (c.suffixAt k tr₁.path).protocol)
+    (tr : Generic.Transcript oracleRoles (c.then k).protocol)
+    (h : HEq tr (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol) tr₁
+      tr₂)) :
     HEq (((c.then k).verifier e).decideOn stmt data tr)
       (((c.verifier e₁).append (fun path => (c.suffixAt k path).verifier (ek path))
         compatible).decideOn
-        stmt data (Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol)
+        stmt data (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol)
           tr₁ tr₂)) := by
   have hl := (then_decideOn_sigma c k tr₁ tr₂ tr h).2 e e₁ (ek tr₁.path) stmt data
   have hr := OracleVerifier.append_decideOn_sigma (c.verifier e₁)
@@ -1120,15 +1130,16 @@ theorem outputOn_then {StmtIn : Type} {inputOracles : OracleBundle} (c : StageCh
     (ek : (path : Path c.protocol) → (c.suffixAt k path).Compatibility)
     (compatible : OracleVerifier.OutputCompatibility (c.verifier e₁)
       fun path => (c.suffixAt k path).verifier (ek path))
-    (stmt : StmtIn) (data : inputOracles.Data) (tr₁ : Transcript oracleRoles c.protocol)
-    (tr₂ : Transcript oracleRoles (c.suffixAt k tr₁.path).protocol)
-    (tr : Transcript oracleRoles (c.then k).protocol)
-    (h : HEq tr (Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol) tr₁ tr₂))
+    (stmt : StmtIn) (data : inputOracles.Data) (tr₁ : Generic.Transcript oracleRoles c.protocol)
+    (tr₂ : Generic.Transcript oracleRoles (c.suffixAt k tr₁.path).protocol)
+    (tr : Generic.Transcript oracleRoles (c.then k).protocol)
+    (h : HEq tr (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol) tr₁
+      tr₂))
     (hacc : ∃ out, some out ∈ support (((c.then k).verifier e).decideOn stmt data tr)) :
     HEq (((c.then k).verifier e).outputOn stmt data tr)
       (((c.verifier e₁).append (fun path => (c.suffixAt k path).verifier (ek path))
         compatible).outputOn
-        stmt data (Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol)
+        stmt data (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol)
           tr₁ tr₂)) := by
   obtain ⟨out, hout⟩ := hacc
   obtain ⟨out', -, hout'⟩ := exists_mem_support_of_sigma_eq

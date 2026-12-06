@@ -77,7 +77,7 @@ def Verifier.append (V₁ : Verifier s₁ S₁ S₂) (V₂ : (p : Path s₁) →
 
 The views split along the same path split, so the prefix decision, the suffix decision and the
 routing map (record D6) are all indexed by `p₁` and `p₂`, with no cast between oracle families.
-`View.split` is built from `Transcript.split` on the view transcript and the `TranscriptAt`
+`View.split` is built from `Generic.Transcript.split` on the view transcript and the `TranscriptAt`
 equation. The suffix part of the view transcript lies over `s₂ v₁.path`, which equals
 `s₂ p₁` only by the prefix's path equation, so `View.split` transports that transcript along the
 equation. The transport is on a view transcript, inside `View.split` and its lemmas, never on an

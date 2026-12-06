@@ -27,16 +27,17 @@ variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
 
 /-- Use the messages and output of a prover that plays the protocol on a fixed statement. -/
 def SRProver.ofProver (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path)) :
+    (p : Generic.Prover plainRoles (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path)) :
     SRProver ambient StmtIn protocol' Out :=
-  (fun z => ⟨stmt, (Transcript.path z.1), z.2.1⟩) <$>
+  (fun z => ⟨stmt, (Generic.Transcript.path z.1), z.2.1⟩) <$>
     keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol'
       (p.simulate QueryImpl.proverWithCoins)
       (sampler plainRoles protocol' QueryImpl.challengeWithCoins))
 
 /-- Retain a transcript-indexed prover output together with the transcript that types it. -/
-def SRProver.ofTranscriptProver {Payload : Transcript plainRoles protocol' → Type} (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol' Payload) :
+def SRProver.ofTranscriptProver {Payload : Generic.Transcript plainRoles protocol' → Type} (stmt :
+    StmtIn)
+    (p : Generic.Prover plainRoles (unifSpec + ambient) protocol' Payload) :
     SRProver ambient StmtIn protocol' (fun _ path => (view : PlainView protocol' path)
       × Payload view.1) :=
   SRProver.ofProver (Out := fun _ path => (view : PlainView protocol' path) × Payload view.1) stmt
@@ -61,15 +62,15 @@ private theorem simulateQ_withQueryLog_bind_fst {ι₀ ι₁ α β : Type}
 
 private theorem map_srGame_ofProver (V : Verifier verifierSpec protocol' StmtIn StmtOut)
     (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
+    (p : Generic.Prover plainRoles (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
     (embedding : verifierSpec ⊂ₒ ambient) :
     SROutcome.toOutcome <$> srGame V (SRProver.ofProver stmt p) embedding = (do
       let ⟨tr, out, _⟩ ← keyRunByStatement stmt
         (Interaction.TwoParty.Lens.run protocol' (p.simulate QueryImpl.proverWithCoins)
           (sampler plainRoles protocol' QueryImpl.challengeWithCoins))
-      let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Transcript.path tr))
+      let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Generic.Transcript.path tr))
       let verdict ← simulateQ QueryImpl.verifierWithCoins
-        ((V.liftWorld embedding).decide stmt (Transcript.path tr) view).run
+        ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) view).run
       pure ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
         cast (congrArg (fun path => Option (StmtOut path)) view.2.symm) verdict⟩) := by
   let finish (z : (stmt : StmtIn) × (path : Path protocol') × Out stmt path) :
@@ -91,21 +92,22 @@ private theorem map_srGame_ofProver (V : Verifier verifierSpec protocol' StmtIn 
   dsimp only
   apply bind_congr
   intro view
-  let decision := ((V.liftWorld embedding).decide stmt (Transcript.path tr) view).run
-  let pack (verdict : Option (StmtOut (Transcript.path tr))) :
+  let decision := ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) view).run
+  let pack (verdict : Option (StmtOut (Generic.Transcript.path tr))) :
       (stmt : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt tr.path) StmtOut :=
     ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
       cast (congrArg (fun path => Option (StmtOut path)) view.2.symm) verdict⟩
   exact simulateQ_withQueryLog_bind_fst QueryImpl.verifierWithCoins decision
     (fun v => pure (pack v))
 
-private theorem runWithCoins_mapOutput {A B : Transcript plainRoles protocol' → Type}
+private theorem runWithCoins_mapOutput {A B : Generic.Transcript plainRoles protocol' → Type}
     (V : Verifier verifierSpec protocol' StmtIn StmtOut) (stmt : StmtIn) (f : ∀ tr, A tr → B tr)
-    (p : Prover plainRoles (unifSpec + ambient) protocol' A) (embedding : verifierSpec ⊂ₒ ambient) :
+    (p : Generic.Prover plainRoles (unifSpec + ambient) protocol' A) (embedding : verifierSpec ⊂ₒ
+      ambient) :
     V.runWithCoins stmt (Strategy.mapOutput f p) embedding =
       (fun obs => ⟨obs.1, f obs.1 obs.2.1, obs.2.2⟩) <$>
         V.runWithCoins stmt p embedding := by
-  rw [Verifier.runWithCoins, Verifier.runWithCoins, Prover.simulate_mapOutput,
+  rw [Verifier.runWithCoins, Verifier.runWithCoins, Generic.Prover.simulate_mapOutput,
     run_mapOutput_focal, bind_map_left, _root_.map_bind]
   apply bind_congr
   rintro ⟨tr, output, ⟨⟩⟩
@@ -120,7 +122,7 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol')]
 as its keyed cached run. The projection keeps the input and outcome and drops the two logs. -/
 theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec protocol' StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
+    (p : Generic.Prover plainRoles (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
     (state : world.State × (keyedChallengeSpec StmtIn protocol').QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -142,7 +144,7 @@ distribution of statement and outcome as running that prover with cached challen
 input. -/
 theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec protocol' StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
+    (p : Generic.Prover plainRoles (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
@@ -159,11 +161,12 @@ theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec protocol'
 /-- For a prover with transcript-dependent output, the state-restoration experiment has the
 distribution of the ordinary cached run with the fixed input and completed view attached to its
 result. -/
-theorem Verifier.experiment_srGame_ofTranscriptProver {Payload : Transcript plainRoles protocol' →
+theorem Verifier.experiment_srGame_ofTranscriptProver {Payload : Generic.Transcript plainRoles
+    protocol' →
     Type}
     (V : Verifier verifierSpec protocol' StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol' Payload)
+    (p : Generic.Prover plainRoles (unifSpec + ambient) protocol' Payload)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment

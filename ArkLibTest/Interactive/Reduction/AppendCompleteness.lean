@@ -52,7 +52,7 @@ abbrev zeroSuffix : Path zero → Protocol := fun _ => zero
 
 /-- The prover output of the first stage: an intermediate statement `t` and a witness for it,
 whose type depends on `t`. -/
-abbrev Handover : Transcript plainRoles zero → Type := fun _ => (t : ℕ) × Fin (t + 1)
+abbrev Handover : Generic.Transcript plainRoles zero → Type := fun _ => (t : ℕ) × Fin (t + 1)
 
 /-- Accept a multiple of 4 and output its half. -/
 def quarterVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
@@ -96,7 +96,7 @@ theorem quarterReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 4 * i.val =
   have hmod : n % 4 = 0 := by omega
   have hhalf : n / 2 = 2 * i.val := by omega
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
-    TwoParty.Lens.run, Prover.simulate,
+    TwoParty.Lens.run, Generic.Prover.simulate,
     quarterReduction, quarterVerifier, simulateQ_pure, hmod, ↓reduceIte, OptionT.run_pure,
     LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]
@@ -110,7 +110,7 @@ theorem halfReduction_runOutcome (t : ℕ) (j : Fin (t + 1)) (h : 2 * j.val = t)
         OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   have heven : t % 2 = 0 := by omega
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
-    TwoParty.Lens.run, Prover.simulate,
+    TwoParty.Lens.run, Generic.Prover.simulate,
     halfReduction, evenVerifier, simulateQ_pure, heven, ↓reduceIte, OptionT.run_pure,
     LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]
@@ -163,7 +163,7 @@ theorem quarterVerifier_decide_pure (n : ℕ) (path : Path zero) (v : PlainView 
   split <;> rfl
 
 /-- On an honest prefix outcome, reading the middle witness returns the handed-over one. -/
-theorem readMiddle_glue (tr : Transcript plainRoles zero) (t : ℕ) (w : Fin (t + 1)) :
+theorem readMiddle_glue (tr : Generic.Transcript plainRoles zero) (t : ℕ) (w : Fin (t + 1)) :
     readMiddle ⟨tr, ⟨t, w⟩, some t⟩ t rfl = some w := by
   simp [readMiddle]
 

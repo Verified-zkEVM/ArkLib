@@ -36,8 +36,8 @@ theorem projectPathAlong_mapMoves (g s tr) :
 theorem PathAlong.mapMoves_id : mapMoves (MoveMap.id l) s tr = tr
 ```
 
-ArkLib states these as `Transcript.mapMoves g tr`, `Transcript.path_mapMoves g tr` (with `l` and
-`s` implicit) and `tr.path`.
+ArkLib states these as `Generic.Transcript.mapMoves g tr`, `Generic.Transcript.path_mapMoves g tr`
+(with `l` and `s` implicit) and `tr.path`.
 
 **The verifier view is the view transcripts over the shape path.** ArkLib defines a
 view role assignment that agrees with `oracleRoles` except that it erases the payload type of oracle
@@ -57,7 +57,7 @@ def View (s : FreeM OraclePoly PUnit) (p : Path s) : Type u :=
   TranscriptAt viewRoles s p        -- {v : Transcript viewRoles s // v.path = p}
 
 def toView (s) (tr : Transcript oracleRoles s) : View s tr.path :=
-  ⟨Transcript.mapMoves eraseOracle tr, Transcript.path_mapMoves eraseOracle tr⟩
+  ⟨Generic.Transcript.mapMoves eraseOracle tr, Generic.Transcript.path_mapMoves eraseOracle tr⟩
 ```
 
 The decision is typed against the shape path and the view over it:

@@ -27,7 +27,8 @@ open scoped ENNReal
 
 namespace FiatShamir
 
-variable {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles
+variable {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Generic.Transcript
+    plainRoles
     protocol → Type}
 
 /-- Read the prover's optional claim from its retained transcript and payload. Transport the
@@ -40,7 +41,7 @@ def readStatement (read : ∀ tr, ProverOut tr → Option (StmtOut tr.path)) {pa
 payload and verdict as an interactive outcome. -/
 def readWitness {outputRelation : Relation.Family (Path protocol) StmtOut}
     (read : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
-      obs.2.2 = some t → Option ((outputRelation (Transcript.path obs.1)).Witness t))
+      obs.2.2 = some t → Option ((outputRelation (Generic.Transcript.path obs.1)).Witness t))
     {path : Path protocol} (out : (view : PlainView protocol path) × ProverOut view.1)
     (verdict : Option (StmtOut path))
     (t : StmtOut path) (h : verdict = some t) : Option ((outputRelation path).Witness t) :=
@@ -56,7 +57,7 @@ of its own. -/
 theorem Reduction.fiatShamir_completeness
     {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn →
       Type}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles protocol → Type}
+    {StmtOut : Path protocol → Type} {ProverOut : Generic.Transcript plainRoles protocol → Type}
     [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut) (world : StatefulOracle
@@ -65,7 +66,7 @@ theorem Reduction.fiatShamir_completeness
       (Path protocol) StmtOut}
     {readStatement : ∀ tr, ProverOut tr → Option (StmtOut tr.path)}
     {readWitness : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
-      obs.2.2 = some t → Option ((outputRelation (Transcript.path obs.1)).Witness t)}
+      obs.2.2 = some t → Option ((outputRelation (Generic.Transcript.path obs.1)).Witness t)}
     {witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt} {ε : ℝ≥0∞}
     (h : R.completeness (world.prod (.fresh _)) inputRelation outputRelation readStatement
       readWitness witness ε) :

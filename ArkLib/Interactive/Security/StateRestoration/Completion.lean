@@ -68,7 +68,7 @@ theorem simulateQ_completeWith {ι : Type} {spec : OracleSpec ι}
 
 private def viewEntries {protocol : Protocol} {path : Path protocol} (view : PlainView protocol
     path) :=
-  Transcript.challengeEntries view.1
+  Generic.Transcript.challengeEntries view.1
 
 private theorem challengeEntries_completeWith {m : Type → Type} [Monad m] [LawfulMonad m]
     (protocol : Protocol) (path : Path protocol)
@@ -116,7 +116,7 @@ private theorem liftEntry_injective {a : PlainPos} {rest : PlainPoly.B a → Pro
   rfl
 
 private theorem transcript_eq_of_path_eq_of_challengeEntries_eq {protocol : Protocol}
-    {tr other : Transcript plainRoles protocol} (hpath : tr.path = other.path)
+    {tr other : Generic.Transcript plainRoles protocol} (hpath : tr.path = other.path)
     (h : tr.challengeEntries = other.challengeEntries) : tr = other := by
   induction protocol using FreeM.rec with
   | pure _ => cases tr; cases other; rfl
@@ -125,8 +125,8 @@ private theorem transcript_eq_of_path_eq_of_challengeEntries_eq {protocol : Prot
     obtain ⟨y, tr'⟩ := other
     cases a with
     | message X =>
-      change Transcript plainRoles (rest x) at tr
-      change Transcript plainRoles (rest y) at tr'
+      change Generic.Transcript plainRoles (rest x) at tr
+      change Generic.Transcript plainRoles (rest y) at tr'
       change (⟨x, tr.path⟩ : Path (P := PlainPoly) (.liftBind (.message X) rest)) =
         ⟨y, tr'.path⟩ at hpath
       have hxy : x = y := congrArg Sigma.fst hpath
@@ -139,7 +139,7 @@ private theorem transcript_eq_of_path_eq_of_challengeEntries_eq {protocol : Prot
       exact congrArg (Sigma.mk x) (ih x htail (List.map_injective_iff.mpr
         (liftEntry_injective (a := .message X) (rest := rest) x) h))
     | challenge C =>
-      change Transcript plainRoles (rest ()) at tr tr'
+      change Generic.Transcript plainRoles (rest ()) at tr tr'
       change (⟨(), tr.path⟩ : Path (P := PlainPoly) (.liftBind (.challenge C) rest)) =
         ⟨(), tr'.path⟩ at hpath
       have htail := eq_of_heq (Sigma.mk.inj_iff.mp hpath).2
@@ -154,7 +154,7 @@ private theorem transcript_eq_of_path_eq_of_challengeEntries_eq {protocol : Prot
         (liftEntry_injective (a := .challenge C) (rest := rest) ()) hrest))
 
 private theorem completeWith_run_of_replay {protocol : Protocol} {σ : Type}
-    (tr : Transcript plainRoles protocol) (state : σ)
+    (tr : Generic.Transcript plainRoles protocol) (state : σ)
     (draw : (q : ChallengeNode plainRoles protocol) → StateT σ ProbComp (challengeSpec plainRoles
       protocol q))
     (h : (replayChallenges protocol tr.path draw).run state = pure (tr.challengeEntries, state)) :
@@ -209,12 +209,12 @@ theorem completeWith_eq_some_iff (protocol : Protocol) (path : Path protocol)
       obtain ⟨x, tail⟩ := tr
       cases a with
       | message X =>
-        change Transcript plainRoles (rest x) at tail
+        change Generic.Transcript plainRoles (rest x) at tail
         change PlainView.prepend x <$> completeWith (m := Option) _ tail.path _ = _
         rw [ih _ _ tail (fun e he => hits _ (List.mem_map_of_mem he))]
         rfl
       | challenge C =>
-        change Transcript plainRoles (rest ()) at tail
+        change Generic.Transcript plainRoles (rest ()) at tail
         have root := hits _ (List.mem_cons_self ..)
         change (rootDraw plainRoles (.challenge C) rest draw rfl >>= _) = _
         rw [show rootDraw plainRoles (.challenge C) rest draw rfl = some x from root]
@@ -264,7 +264,7 @@ variable {StmtIn : Type} {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq
 
 /-- If the cache contains the transcript's challenge answers at the keys for `stmt`, completion
 returns the transcript as a view on its path and leaves the cache unchanged. -/
-theorem complete_cached (stmt : StmtIn) (tr : Transcript plainRoles protocol)
+theorem complete_cached (stmt : StmtIn) (tr : Generic.Transcript plainRoles protocol)
     (cache : (keyedChallengeSpec StmtIn protocol).QueryCache)
     (hit : ∀ e ∈ tr.challengeEntries, cache (stmt, e.1) = some e.2) :
     (simulateQ (keyedChallengeSpec StmtIn protocol).randomOracle (complete stmt tr.path)).run cache
@@ -281,11 +281,11 @@ theorem complete_cached (stmt : StmtIn) (tr : Transcript plainRoles protocol)
 /-- At each support point of the keyed prover run, completion reuses the transcript's challenges
 and preserves the world state and challenge cache. -/
 theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
-    {ι : Type} {ambient : OracleSpec ι} {ProverOut : Transcript plainRoles protocol → Type}
+    {ι : Type} {ambient : OracleSpec ι} {ProverOut : Generic.Transcript plainRoles protocol → Type}
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (p : Generic.Prover plainRoles (unifSpec + ambient) protocol ProverOut)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
-    {z : ((tr : Transcript plainRoles protocol) × ProverOut tr × Unit) ×
+    {z : ((tr : Generic.Transcript plainRoles protocol) × ProverOut tr × Unit) ×
       (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol
@@ -302,10 +302,10 @@ theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
 `pack` result and final state as deciding from the prover's transcript. -/
 theorem Verifier.runStage_complete_then_decide
     {ι κ α : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles protocol → Type}
+    {StmtOut : Path protocol → Type} {ProverOut : Generic.Transcript plainRoles protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (p : Generic.Prover plainRoles (unifSpec + ambient) protocol ProverOut)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
     (pack : ∀ tr, ProverOut tr → PlainView protocol tr.path → Option (StmtOut tr.path) → α)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -314,9 +314,9 @@ theorem Verifier.runStage_complete_then_decide
       let ⟨tr, out, _⟩ ← keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol
         (p.simulate QueryImpl.proverWithCoins)
         (sampler plainRoles protocol QueryImpl.challengeWithCoins))
-      let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Transcript.path tr))
+      let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Generic.Transcript.path tr))
       let verdict ← simulateQ QueryImpl.verifierWithCoins
-        ((V.liftWorld embedding).decide stmt (Transcript.path tr) view).run
+        ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) view).run
       pure (pack tr out view verdict))).run state =
     (simulateQ (world.prod (.cached _)).withImports.impl
       ((fun obs : Outcome plainRoles protocol ProverOut StmtOut =>

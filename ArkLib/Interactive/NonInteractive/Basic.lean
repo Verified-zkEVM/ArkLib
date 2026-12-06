@@ -127,21 +127,22 @@ The verifier's output statement and the prover's local output may depend on the 
 output statement makes the verifier's verdict an accept-or-reject decision. -/
 abbrev Reduction {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
     (WitIn : StmtIn → Type) (ProofType : Type) (StmtOut : ProofType → Type)
-    (ProverOut : Transcript plainRoles (Protocol.narg ProofType) → Type) :=
+    (ProverOut : Generic.Transcript plainRoles (Protocol.narg ProofType) → Type) :=
   Interactive.Reduction ambient (Protocol.narg ProofType) StmtIn WitIn
     (fun path => StmtOut (Protocol.narg.pathEquiv path)) ProverOut
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
-  {StmtOut : ProofType → Type} {ProverOut : Transcript plainRoles (Protocol.narg ProofType) → Type}
+  {StmtOut : ProofType → Type} {ProverOut : Generic.Transcript plainRoles (Protocol.narg ProofType)
+      → Type}
 
 /-- A run sends the proof, finishes the prover's output and calls the decision in that order.
 The program uses only the private coins and the world. -/
 theorem Verifier.runWithCoins_eq (V : Verifier ambient StmtIn ProofType StmtOut) (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) (Protocol.narg ProofType) ProverOut) :
+    (p : Generic.Prover plainRoles (unifSpec + ambient) (Protocol.narg ProofType) ProverOut) :
     V.runWithCoins stmt p = simulateQ QueryImpl.proverWithCoins (do
       let ⟨proof, finish⟩ ← p
       let out ← finish
-      let tr : Transcript plainRoles (Protocol.narg ProofType) := ⟨proof, ()⟩
+      let tr : Generic.Transcript plainRoles (Protocol.narg ProofType) := ⟨proof, ()⟩
       let verdict ← liftComp (V.decide stmt tr.path (toPlainView _ tr)).run (unifSpec + ambient)
       pure ⟨tr, out, verdict⟩) := by
   unfold Interactive.Verifier.runWithCoins
@@ -159,7 +160,7 @@ theorem Verifier.runWithCoins_eq (V : Verifier ambient StmtIn ProofType StmtOut)
   refine bind_congr fun ⟨proof, finish⟩ => ?_
   rw [Interaction.TwoParty.Lens.run_pure]
   change ((simulateQ QueryImpl.proverWithCoins finish >>= fun out =>
-    pure ((⟨(), out, ()⟩ : (tr : Transcript plainRoles Protocol.done) × ProverOut ⟨proof,
+    pure ((⟨(), out, ()⟩ : (tr : Generic.Transcript plainRoles Protocol.done) × ProverOut ⟨proof,
       tr⟩ × Unit)))
       >>=
       _) = _
@@ -173,7 +174,7 @@ theorem Verifier.runWithCoins_eq (V : Verifier ambient StmtIn ProofType StmtOut)
 /-- A one-message run has the same distribution with cached and fresh challenge oracles. -/
 theorem Verifier.experiment_cached_eq_fresh (V : Verifier ambient StmtIn ProofType StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) (Protocol.narg ProofType) ProverOut) :
+    (p : Generic.Prover plainRoles (unifSpec + ambient) (Protocol.narg ProofType) ProverOut) :
     (world.prod (.cached _)).experiment (V.runWithCoins stmt p) =
       (world.prod (.fresh _)).experiment (V.runWithCoins stmt p) :=
   Protocol.narg.experiment_cached_eq_fresh world _

@@ -71,7 +71,7 @@ def verifier : OracleVerifier ambient protocol Unit (fun _ => Nat) inputs (fun _
 
 /-- The prover announces `true`, records 1, sends `(11, hidden)`, receives the challenge, records
 4, sends `(challenge + 1, 99)`, and keeps `(777, hidden)` as private output. -/
-def prover (hidden : Nat) : Prover oracleRoles ambient protocol (fun _ => Nat × Nat) :=
+def prover (hidden : Nat) : Generic.Prover oracleRoles ambient protocol (fun _ => Nat × Nat) :=
   pure ⟨true, do
     let _ ← liftM (ambient.query 1)
     pure ⟨(11, hidden), pure fun (challenge : Nat) => do
@@ -94,7 +94,7 @@ def observed (hidden : Nat) :=
   (simulateQ (logger 18) (verifier.run () seven (prover hidden))).run []
 
 /-- The verifier's view of the run's transcript, with the verdict. -/
-def publicResult (hidden : Nat) : Transcript viewRoles protocol × Option Nat :=
+def publicResult (hidden : Nat) : Generic.Transcript viewRoles protocol × Option Nat :=
   ((toView protocol (observed hidden).1.1).val, (observed hidden).1.2.2.map Prod.fst)
 
 -- ExecutionExample 1, restated: the old-layer verifier computes its challenge 7 + 11 by querying.
@@ -154,7 +154,7 @@ example (hidden : Nat) :
           ⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩)
         (sampler oracleRoles protocol (fun c =>
           liftM ((ambient + challengeSpec oracleRoles protocol).query (.inr c))))
-      let path := Transcript.path tr
+      let path := Generic.Transcript.path tr
       let verdict ← simulateQ
         (QueryImpl.addLift
           (⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
@@ -243,20 +243,22 @@ def verifier (proceed : Bool) :=
 
 /-- The prefix prover records 10, sends `(11, hidden)`, receives the challenge, records 14, and
 passes on the challenge and `hidden` plus the answer. -/
-def firstProver (hidden : Nat) : Prover oracleRoles ambient firstProtocol (fun _ => Nat × Nat) := do
+def firstProver (hidden : Nat) : Generic.Prover oracleRoles ambient firstProtocol (fun _ => Nat ×
+    Nat) := do
   let _ ← liftM (ambient.query 10)
   pure ⟨(11, hidden), pure fun (challenge : Nat) => do
     let response : Nat ← liftM (ambient.query 14)
     pure (challenge, hidden + response)⟩
 
 /-- The suffix prover records 15 and sends `(challenge + 1, memory)`, keeping `memory`. -/
-def secondProver (mid : Nat × Nat) : Prover oracleRoles ambient pairSend (fun _ => Nat) := do
+def secondProver (mid : Nat × Nat) : Generic.Prover oracleRoles ambient pairSend (fun _ => Nat) :=
+    do
   let _ ← liftM (ambient.query 15)
   pure ⟨(mid.1 + 1, mid.2), pure mid.2⟩
 
-/-- The whole prover, built by `Prover.append`. -/
-def prover (hidden : Nat) : Prover oracleRoles ambient combined (fun _ => Nat) :=
-  Prover.append (firstProver hidden) (fun _ mid => pure (secondProver mid))
+/-- The whole prover, built by `Generic.Prover.append`. -/
+def prover (hidden : Nat) : Generic.Prover oracleRoles ambient combined (fun _ => Nat) :=
+  Generic.Prover.append (firstProver hidden) (fun _ mid => pure (secondProver mid))
 
 /-- Record each ambient tag and answer it with itself; answer the only challenge with `draw`. -/
 def logger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleRoles combined)
@@ -276,7 +278,7 @@ def observed (proceed : Bool) (draw hidden : Nat) :=
 def summary (proceed : Bool) (draw hidden : Nat) :
     Path combined × Option Nat × Nat × List Nat :=
   let z := observed proceed draw hidden
-  (Transcript.path z.1.1, z.1.2.2.map Prod.fst, z.1.2.1, z.2)
+  (Generic.Transcript.path z.1.1, z.1.2.2.map Prod.fst, z.1.2.1, z.2)
 
 -- ExecutionExample 19, restated: the old-layer prefix ends with an `Option Nat` challenge that
 -- selects the suffix shape. Here the prefix challenge preserves the shape, and the suffix always
@@ -347,7 +349,7 @@ def quietVerifier :
   outputMap _ path _ := noOutputMap (pathBundle inputs pairSend path)
 
 /-- The next prover records 41 and sends `(11, 0)`. -/
-def nextProver : Prover oracleRoles ambient pairSend (fun _ => Unit) := do
+def nextProver : Generic.Prover oracleRoles ambient pairSend (fun _ => Unit) := do
   let _ ← liftM (ambient.query 41)
   pure ⟨(11, 0), pure ()⟩
 
@@ -383,7 +385,7 @@ def ambientOnly {protocol : OracleProtocol} (none : ChallengeNode oracleRoles pr
     QueryImpl (ambient + challengeSpec oracleRoles protocol) (OracleComp ambient)) program
 
 /-- The prover of the completed part has no effects. -/
-def idleProver : Prover oracleRoles ambient done (fun _ => Unit) :=
+def idleProver : Generic.Prover oracleRoles ambient done (fun _ => Unit) :=
   (pure () : OracleComp ambient Unit)
 
 /-- The completed decision's run, then the next interaction's run. -/
@@ -463,19 +465,23 @@ def publicVerifier :=
   firstPublicVerifier.append (fun _ => secondPublicVerifier) publicCompatible
 
 /-- The prefix prover records 48, sends `()` and keeps `hidden`. -/
-def firstPublicProver (hidden : Nat) : Prover oracleRoles ambient firstPublic (fun _ => Nat) := do
+def firstPublicProver (hidden : Nat) : Generic.Prover oracleRoles ambient firstPublic (fun _ => Nat)
+    := do
   let _ ← liftM (ambient.query 48)
   pure ⟨(), pure hidden⟩
 
 /-- After the challenge the suffix prover records 51 and keeps `memory + challenge + response`. -/
-def secondPublicProver (memory : Nat) : Prover oracleRoles ambient secondPublic (fun _ => Nat) :=
+def secondPublicProver (memory : Nat) : Generic.Prover oracleRoles ambient secondPublic (fun _ =>
+    Nat) :=
   pure fun (challenge : Nat) => do
     let response : Nat ← liftM (ambient.query 51)
     pure (memory + challenge + response)
 
-/-- The whole prover, built by `Prover.append`. -/
-def publicProver (hidden : Nat) : Prover oracleRoles ambient combinedPublic (fun _ => Nat) :=
-  Prover.append (firstPublicProver hidden) (fun _ memory => pure (secondPublicProver memory))
+/-- The whole prover, built by `Generic.Prover.append`. -/
+def publicProver (hidden : Nat) : Generic.Prover oracleRoles ambient combinedPublic (fun _ => Nat)
+    :=
+  Generic.Prover.append (firstPublicProver hidden) (fun _ memory => pure (secondPublicProver
+      memory))
 
 /-- Record each ambient tag; record the challenge draw as its value. -/
 def publicLogger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleRoles combinedPublic)

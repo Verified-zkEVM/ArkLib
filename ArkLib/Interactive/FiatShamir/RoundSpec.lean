@@ -97,8 +97,9 @@ theorem Verifier.fiatShamir_soundness_of_rbrSoundness_rounds_uniform
 
 variable {inputRelation : Relation StmtIn}
   {outputRelation : Relation.Family (Path rounds.protocol) StmtOut}
-  {W : StmtIn → Transcript plainRoles rounds.protocol → Type}
-  {relOut : (stmt : StmtIn) → (tr : Transcript plainRoles rounds.protocol) → StmtOut tr.path → W
+  {W : StmtIn → Generic.Transcript plainRoles rounds.protocol → Type}
+  {relOut : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles rounds.protocol) → StmtOut tr.path
+      → W
     stmt tr →
     Prop}
 
@@ -153,7 +154,8 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds_uniform
 
 end StateRestoration
 
-variable {ProverOut WitOut : Transcript plainRoles (Protocol.narg (Path rounds.protocol)) → Type}
+variable {ProverOut WitOut : Generic.Transcript plainRoles (Protocol.narg (Path rounds.protocol)) →
+    Type}
 
 /-- Round-by-round knowledge soundness with per-round errors gives adaptive Fiat–Shamir knowledge
 soundness. One extractor achieves error `Q * (⨆ i, ε i) + ∑ i, ε i` at every query budget `Q`.
@@ -166,7 +168,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds
       (fun path => outputRelation (Protocol.narg.pathEquiv path)))
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.rel relOut
       (challengeQueryImpl plainRoles rounds.protocol) (rounds.roundEps ε))
-    (decode : ∀ stmt (tr : Transcript plainRoles rounds.protocol),
+    (decode : ∀ stmt (tr : Generic.Transcript plainRoles rounds.protocol),
       WitOut ⟨tr.path, ()⟩ → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
       (outputRelation tr.path).rel t w →
@@ -195,7 +197,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness_rounds_u
       (fun path => outputRelation (Protocol.narg.pathEquiv path)))
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.rel relOut
       (challengeQueryImpl plainRoles rounds.protocol) εNode)
-    (decode : ∀ stmt (tr : Transcript plainRoles rounds.protocol),
+    (decode : ∀ stmt (tr : Generic.Transcript plainRoles rounds.protocol),
       WitOut ⟨tr.path, ()⟩ → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
       (outputRelation tr.path).rel t w →

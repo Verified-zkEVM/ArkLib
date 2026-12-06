@@ -33,13 +33,13 @@ noncomputable abbrev roundVerdict {S T : Type} (check : S → R →
 /-- Check all messages in order and retain explicit rejection. -/
 noncomputable abbrev foldVerdict {State : ℕ → Type} {T : Type}
     (V : RoundChecks R State) (finish : State 0 → T) :
-    (k : ℕ) → State k → Transcript oracleRoles (protocol R deg k) → Option T :=
+    (k : ℕ) → State k → Generic.Transcript oracleRoles (protocol R deg k) → Option T :=
   Interpreted.verdict (fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r) V finish
 
 /-- One more round checks the head message, then the remaining rounds from the new state. -/
 theorem foldVerdict_succ {State : ℕ → Type} {T : Type} (V : RoundChecks R State)
     (finish : State 0 → T) (k : ℕ) (st : State (k + 1))
-    (tr : Transcript oracleRoles (protocol R deg (k + 1))) :
+    (tr : Generic.Transcript oracleRoles (protocol R deg (k + 1))) :
     foldVerdict V finish (k + 1) st tr =
       (roundVerdict (V k) st (Interpreted.message tr) (Interpreted.challenge tr)).bind fun mid =>
         foldVerdict V finish k mid (Interpreted.tail tr) := rfl

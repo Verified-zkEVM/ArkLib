@@ -59,7 +59,7 @@ variable {pSpec : ProtocolSpec n} {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P
 /-- Read a legacy transcript off a runtime path, extending the transcript `pre` of the rounds
 before `k`. -/
 def decodeFrom : (k m : ℕ) → (h : k + m = n) → ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec →
-    Transcript roles (chain pos k m h) → FullTranscript pSpec
+    Generic.Transcript roles (chain pos k m h) → FullTranscript pSpec
   | k, 0, h, pre, _ => fun i => pre ⟨i.val, show i.val < k by omega⟩
   | k, m + 1, h, pre, ⟨d, rest⟩ =>
     decodeFrom (k + 1) m (by omega)
@@ -67,14 +67,14 @@ def decodeFrom : (k m : ℕ) → (h : k + m = n) → ProtocolSpec.Transcript ⟨
 
 /-- Write the rounds `k, …, n - 1` of a legacy transcript as a runtime path. -/
 def encodeFrom (tr : FullTranscript pSpec) :
-    (k m : ℕ) → (h : k + m = n) → Transcript roles (chain pos k m h)
+    (k m : ℕ) → (h : k + m = n) → Generic.Transcript roles (chain pos k m h)
   | _, 0, _ => ⟨⟩
   | k, m + 1, h => ⟨(e ⟨k, by omega⟩).symm (tr ⟨k, by omega⟩), encodeFrom tr (k + 1) m (by omega)⟩
 
 /-- Decoding keeps the rounds that were already in the prefix. -/
 theorem decodeFrom_lt : (k m : ℕ) → (h : k + m = n) →
     (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
-    (p : Transcript roles (chain pos k m h)) → (i : Fin n) → (hi : i.val < k) →
+    (p : Generic.Transcript roles (chain pos k m h)) → (i : Fin n) → (hi : i.val < k) →
     decodeFrom roles pos e k m h pre p i = pre ⟨i.val, hi⟩
   | _, 0, _, _, _, _, _ => rfl
   | k, m + 1, h, pre, ⟨d, rest⟩, i, hi => by
@@ -102,7 +102,8 @@ theorem decodeFrom_encodeFrom (tr : FullTranscript pSpec) : (k m : ℕ) → (h :
 
 /-- Encoding a decoded path recovers it. -/
 theorem encodeFrom_decodeFrom : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) → (p : Transcript roles (chain pos k m h)) →
+    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) → (p : Generic.Transcript roles (chain pos k
+      m h)) →
     encodeFrom roles pos e (decodeFrom roles pos e k m h pre p) k m h = p
   | _, 0, _, _, _ => rfl
   | k, m + 1, h, pre, ⟨d, rest⟩ => by
@@ -118,7 +119,8 @@ theorem encodeFrom_decodeFrom : (k m : ℕ) → (h : k + m = n) →
     rw [hrest, hhead, Equiv.symm_apply_apply]
 
 /-- Runtime paths through the whole chain are legacy full transcripts. -/
-def chainEquiv : Transcript roles (chain pos 0 n (Nat.zero_add n)) ≃ FullTranscript pSpec where
+def chainEquiv : Generic.Transcript roles (chain pos 0 n (Nat.zero_add n)) ≃ FullTranscript pSpec
+    where
   toFun := decodeFrom roles pos e 0 n _ default
   invFun tr := encodeFrom roles pos e tr 0 n _
   left_inv p := encodeFrom_decodeFrom roles pos e 0 n _ default p
@@ -165,23 +167,23 @@ abbrev saltedProtocol (Salt : Type) (pSpec : ProtocolSpec n) : Protocol :=
 /-- Read the legacy transcript off a plain runtime path, after the prefix `pre`. -/
 abbrev decodePlainFrom (pSpec : ProtocolSpec n) (k m : ℕ) (h : k + m = n)
     (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
-      (p : Transcript plainRoles (suffix pSpec k m h)) :
+      (p : Generic.Transcript plainRoles (suffix pSpec k m h)) :
     FullTranscript pSpec :=
   decodeFrom plainRoles (plainRound pSpec) (fun _ => plainMoveEquiv _ _) k m h pre p
 
 /-- Legacy full transcripts are the runtime paths of the plain tree. -/
 def transcriptEquiv (pSpec : ProtocolSpec n) :
-    Transcript plainRoles (protocol pSpec) ≃ FullTranscript pSpec :=
+    Generic.Transcript plainRoles (protocol pSpec) ≃ FullTranscript pSpec :=
   chainEquiv plainRoles (plainRound pSpec) (fun _ => plainMoveEquiv _ _)
 
 /-- Read the legacy full transcript off a completed plain run. -/
-abbrev decode (pSpec : ProtocolSpec n) (tr : Transcript plainRoles (protocol pSpec)) :
+abbrev decode (pSpec : ProtocolSpec n) (tr : Generic.Transcript plainRoles (protocol pSpec)) :
     FullTranscript pSpec :=
   transcriptEquiv pSpec tr
 
 /-- `decode` reads the transcript with `decodePlainFrom` from round `0`, after the empty
 prefix. -/
-theorem decode_eq (pSpec : ProtocolSpec n) (tr : Transcript plainRoles (protocol pSpec)) :
+theorem decode_eq (pSpec : ProtocolSpec n) (tr : Generic.Transcript plainRoles (protocol pSpec)) :
     decode pSpec tr = decodePlainFrom pSpec 0 n _ default tr := rfl
 
 /-! ### Oracle trees -/
@@ -218,12 +220,12 @@ abbrev oracleProtocol (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Me
 /-- Legacy full transcripts are the runtime paths of the oracle tree. -/
 def oracleTranscriptEquiv (pSpec : ProtocolSpec n)
     [∀ i, OracleInterface (pSpec.Message i)] :
-    Transcript oracleRoles (oracleProtocol pSpec) ≃ FullTranscript pSpec :=
+    Generic.Transcript oracleRoles (oracleProtocol pSpec) ≃ FullTranscript pSpec :=
   chainEquiv oracleRoles (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
 
 /-- Read the legacy full transcript off a completed oracle run. -/
 abbrev oracleDecode (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
-    (tr : Transcript oracleRoles (oracleProtocol pSpec)) : FullTranscript pSpec :=
+    (tr : Generic.Transcript oracleRoles (oracleProtocol pSpec)) : FullTranscript pSpec :=
   oracleTranscriptEquiv pSpec tr
 
 end Interactive.Legacy

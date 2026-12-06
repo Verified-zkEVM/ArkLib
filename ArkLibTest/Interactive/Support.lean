@@ -33,8 +33,9 @@ def withFixtureCoins {ι : Type} {spec : OracleSpec ι} {m : Type → Type u} [M
 /-- Give a prover an unused coin slot while keeping its original world queries. -/
 def liftFixtureProver {ι : Type} {spec : OracleSpec ι} {P : PFunctor.{u, 0}}
     {roles : PFunctor.Lens P rolePoly0} {protocol : PFunctor.FreeM P Unit}
-    {ProverOut : Transcript roles protocol → Type} (p : Prover roles spec protocol ProverOut) :
-    Prover roles (unifSpec + spec) protocol ProverOut :=
+    {ProverOut : Generic.Transcript roles protocol → Type} (p : Generic.Prover roles spec protocol
+      ProverOut) :
+    Generic.Prover roles (unifSpec + spec) protocol ProverOut :=
   p.simulate (QueryImpl.ofLift spec (OracleComp (unifSpec + spec)))
 
 end Interactive.TestFixtures

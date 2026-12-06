@@ -210,7 +210,7 @@ transfers applied to `V.toVerifier`; the plain transfers are an ingredient of th
 The oracle tree and the plain tree have the same rounds, owners and runtime moves.
 `toPlainFrom` sends an oracle-tree strategy of either participant to the plain tree, and
 `toOraclePath` sends a plain runtime path back. The runner commutes with the transport
-(`runWith_toPlainFrom`), as do `Prover.simulate` and the sampler. The transport of the embedded
+(`runWith_toPlainFrom`), as do `Generic.Prover.simulate` and the sampler. The transport of the embedded
 oracle prover is the embedded plain prover (`toPlainFrom_embedOracleProver`).
 
 On the runtime path `tr` of an actual run:

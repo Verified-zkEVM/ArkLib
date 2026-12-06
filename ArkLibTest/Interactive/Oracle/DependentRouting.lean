@@ -117,11 +117,11 @@ def composite := exportInput.append (fun _ => announce) compatible
 
 /-- The prover announces whether its input is zero and keeps a branch-dependent private result.
 -/
-def prover (input : Nat) : Prover oracleRoles ambient combined (fun _ => Nat) :=
+def prover (input : Nat) : Generic.Prover oracleRoles ambient combined (fun _ => Nat) :=
   pure ⟨decide (input = 0), pure (if input = 0 then 13 else 29)⟩
 
 /-- A prover that announces a fixed Boolean, whatever the input. -/
-def announcer (b : Bool) : Prover oracleRoles ambient combined (fun _ => Nat) :=
+def announcer (b : Bool) : Generic.Prover oracleRoles ambient combined (fun _ => Nat) :=
   pure ⟨b, pure 0⟩
 
 /-- Read the statement (zero for the unit statement) and the final oracle's answer at the unit
@@ -144,8 +144,8 @@ def noQueries : QueryImpl (ambient + challengeSpec oracleRoles combined) Id wher
 private result, and the read-out of the accepted claim. -/
 def observed (input : Nat) : Bool × Nat × Option (Nat × Nat) :=
   let obs := simulateQ noQueries (composite.run () (fun _ => input) (prover input))
-  ((Transcript.path obs.1).1, obs.2.1,
-    obs.2.2.map (readClaim (Transcript.path obs.1)))
+  ((Generic.Transcript.path obs.1).1, obs.2.1,
+    obs.2.2.map (readClaim (Generic.Transcript.path obs.1)))
 
 /-- Zero selects the unit statement and the input itself as the final oracle. -/
 example : observed 0 = (true, 13, some (0, 0)) := rfl

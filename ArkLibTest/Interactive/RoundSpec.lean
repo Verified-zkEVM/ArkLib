@@ -23,7 +23,7 @@ example : (rounds.pathEquiv path).1 0 = true := rfl
 example : (rounds.pathEquiv path).1 1 = (2 : Fin 3) := rfl
 example : (rounds.pathEquiv path).2 = () := rfl
 
-private def transcript : Transcript plainRoles rounds.protocol :=
+private def transcript : Generic.Transcript plainRoles rounds.protocol :=
   ⟨true, (3 : Fin 4), (2 : Fin 3), (1 : Fin 4), ()⟩
 
 example : (rounds.transcriptEquiv transcript).1 0 = (true, 3) := rfl
@@ -42,7 +42,7 @@ private abbrev schnorrShape : Interactive.RoundSpec 1 where
 
 private def schnorrPath : Path schnorrShape.protocol := ⟨true, (), (4 : Fin 5), ()⟩
 
-private def schnorrTranscript : Transcript plainRoles schnorrShape.protocol :=
+private def schnorrTranscript : Generic.Transcript plainRoles schnorrShape.protocol :=
   ⟨true, (3 : Fin 4), (4 : Fin 5), ()⟩
 
 example : (schnorrShape.pathEquiv schnorrPath).1 0 = true := rfl

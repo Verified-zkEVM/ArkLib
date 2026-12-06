@@ -50,7 +50,8 @@ private def decoder : Extractor.OutputDecoder (roles := plainRoles)
   witness obs _ _ := some obs.2.1
   convert _ _ := id
 
-private def tagged : Σ _ : Unit, Prover plainRoles (unifSpec + empty) zero (fun _ => Bool) :=
+private def tagged : Σ _ : Unit, Generic.Prover plainRoles (unifSpec + empty) zero (fun _ => Bool)
+    :=
   ⟨(), pure false⟩
 
 private def extractor : Extractor.StraightLine empty zero input.Witness (fun _ => Bool) :=

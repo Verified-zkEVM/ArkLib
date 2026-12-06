@@ -154,10 +154,11 @@ theorem Verifier.srSoundness_of_rbrSoundness_uniform [Nonempty world.State]
   V.srSoundness_mono world counts (srSoundness_of_rbrSoundness h hcounts) le_rfl
     (srError_le_uniform hε hcount)
 
-variable {W : StmtIn → Transcript plainRoles protocol → Type}
+variable {W : StmtIn → Generic.Transcript plainRoles protocol → Type}
   {inputRelation : Relation StmtIn} {outputRelation : Relation.Family (Path protocol) StmtOut}
   {readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path}
-  {relOut : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → StmtOut tr.path → W stmt tr →
+  {relOut : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles protocol) → StmtOut tr.path → W
+      stmt tr →
     Prop}
   {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option (StmtOut obs.path)}
   {witness : ∀ stmt path, PlainView protocol path → ∀ t, Out stmt path → Option ((outputRelation

@@ -31,25 +31,26 @@ variable {R M N : Type} {evaluate : M → R → R} {evaluateN : N → R → R}
 
 /-- Interpret the messages of a complete transcript, preserving its challenges. -/
 def mapTranscript (interpret : M → N) : (k : ℕ) →
-    Transcript oracleRoles (protocol R M evaluate k) →
-    Transcript oracleRoles (protocol R N evaluateN k)
+    Generic.Transcript oracleRoles (protocol R M evaluate k) →
+    Generic.Transcript oracleRoles (protocol R N evaluateN k)
   | 0, _ => PUnit.unit
   | k + 1, ⟨msg, r, rest⟩ => ⟨interpret msg, r, mapTranscript interpret k rest⟩
 
 /-- Mapping by the identity keeps a transcript. -/
-theorem mapTranscript_id : (k : ℕ) → (tr : Transcript oracleRoles (protocol R M evaluate k)) →
+theorem mapTranscript_id : (k : ℕ) → (tr : Generic.Transcript oracleRoles (protocol R M evaluate k))
+    →
     mapTranscript (evaluateN := evaluate) id k tr = tr
   | 0, _ => rfl
   | k + 1, ⟨x, ⟨c, tr⟩⟩ => by
     change (⟨x, ⟨c, mapTranscript (evaluateN := evaluate) id k tr⟩⟩ :
-      Transcript oracleRoles (protocol R M evaluate (k + 1))) = ⟨x, ⟨c, tr⟩⟩
+      Generic.Transcript oracleRoles (protocol R M evaluate (k + 1))) = ⟨x, ⟨c, tr⟩⟩
     rw [mapTranscript_id k tr]
 
 /-- Equal message evaluation preserves every chronological transcript verdict. -/
 theorem verdict_transport {State : ℕ → Type} {T : Type} (checks : RoundChecks R State)
     (finish : State 0 → T) (interpret : M → N)
     (heval : ∀ msg r, evaluateN (interpret msg) r = evaluate msg r) :
-    ∀ (k : ℕ) (st : State k) (tr : Transcript oracleRoles (protocol R M evaluate k)),
+    ∀ (k : ℕ) (st : State k) (tr : Generic.Transcript oracleRoles (protocol R M evaluate k)),
     verdict evaluateN checks finish k st (mapTranscript interpret k tr) =
       verdict evaluate checks finish k st tr := by
   intro k
@@ -142,8 +143,8 @@ theorem transportDraw_draw {m : Type → Type} (next : m R) (k : ℕ) :
 /-- Interpret a prover at another message carrier: every sent message is mapped by `interpret`,
 every move keeps its effects, and the dependent output is mapped by `g`. -/
 def transportFocal {m : Type → Type} [Functor m] (interpret : M → N) : (k : ℕ) →
-    {Out : Transcript oracleRoles (protocol R M evaluate k) → Type} →
-    {Out' : Transcript oracleRoles (protocol R N evaluateN k) → Type} →
+    {Out : Generic.Transcript oracleRoles (protocol R M evaluate k) → Type} →
+    {Out' : Generic.Transcript oracleRoles (protocol R N evaluateN k) → Type} →
     (∀ tr, Out tr → Out' (mapTranscript interpret k tr)) →
     Focal oracleRoles m (protocol R M evaluate k) Out →
     Focal oracleRoles m (protocol R N evaluateN k) Out'
@@ -161,10 +162,10 @@ abbrev transportProver {m : Type → Type} [Functor m] {Out : Type} (interpret :
 /-- Ambient interpretation maps the message move and the challenge-response move separately. -/
 theorem simulate_step {ι : Type} {ambient : OracleSpec ι}
     {m : Type → Type} [Monad m] (impl : QueryImpl ambient m) (k : ℕ)
-    {Out : Transcript oracleRoles (protocol R M evaluate (k + 1)) → Type}
-    (prover : Prover oracleRoles ambient (protocol R M evaluate (k + 1)) Out) :
-    Prover.simulate impl prover =
-      ((fun r => ⟨r.1, (fun h chal => Prover.simulate impl (h chal)) <$>
+    {Out : Generic.Transcript oracleRoles (protocol R M evaluate (k + 1)) → Type}
+    (prover : Generic.Prover oracleRoles ambient (protocol R M evaluate (k + 1)) Out) :
+    Generic.Prover.simulate impl prover =
+      ((fun r => ⟨r.1, (fun h chal => Generic.Prover.simulate impl (h chal)) <$>
         simulateQ impl r.2⟩) <$> simulateQ impl prover :
         m ((x : M) × m ((chal : R) →
           Focal oracleRoles m (protocol R M evaluate k)
@@ -174,12 +175,12 @@ theorem simulate_step {ι : Type} {ambient : OracleSpec ι}
 /-- Interpreting message carriers commutes with interpreting every ambient prover move. -/
 theorem simulate_transportFocal {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     [LawfulMonad m] (impl : QueryImpl ambient m) (interpret : M → N) : (k : ℕ) →
-    {Out : Transcript oracleRoles (protocol R M evaluate k) → Type} →
-    {Out' : Transcript oracleRoles (protocol R N evaluateN k) → Type} →
+    {Out : Generic.Transcript oracleRoles (protocol R M evaluate k) → Type} →
+    {Out' : Generic.Transcript oracleRoles (protocol R N evaluateN k) → Type} →
     (g : ∀ tr, Out tr → Out' (mapTranscript interpret k tr)) →
-    (prover : Prover oracleRoles ambient (protocol R M evaluate k) Out) →
-    Prover.simulate impl (transportFocal interpret k g prover) =
-      transportFocal interpret k g (Prover.simulate impl prover)
+    (prover : Generic.Prover oracleRoles ambient (protocol R M evaluate k) Out) →
+    Generic.Prover.simulate impl (transportFocal interpret k g prover) =
+      transportFocal interpret k g (Generic.Prover.simulate impl prover)
   | 0, _, _, g, prover => by
     change simulateQ impl (g ⟨⟩ <$> prover) = g ⟨⟩ <$> simulateQ impl prover
     rw [simulateQ_map]
@@ -197,8 +198,8 @@ theorem simulate_transportFocal {ι : Type} {ambient : OracleSpec ι} {m : Type 
 /-- Running an interpreted prover against the sampler runs the original prover against the
 transported sampler, and maps its transcript and output. -/
 theorem run_transportFocal {m : Type → Type} [Monad m] [LawfulMonad m] (interpret : M → N) :
-    (k : ℕ) → {Out : Transcript oracleRoles (protocol R M evaluate k) → Type} →
-    {Out' : Transcript oracleRoles (protocol R N evaluateN k) → Type} →
+    (k : ℕ) → {Out : Generic.Transcript oracleRoles (protocol R M evaluate k) → Type} →
+    {Out' : Generic.Transcript oracleRoles (protocol R N evaluateN k) → Type} →
     (g : ∀ tr, Out tr → Out' (mapTranscript interpret k tr)) →
     (prover : Focal oracleRoles m (protocol R M evaluate k) Out) →
     (d : (c : ChallengeNode oracleRoles (protocol R N evaluateN k)) →
@@ -238,7 +239,7 @@ theorem run_transport {m : Type → Type} [Monad m] [LawfulMonad m] {Out : Type}
     Interaction.TwoParty.Lens.run _ (transportProver (evaluateN := evaluateN) interpret k prover)
       (sampler oracleRoles _ (draw next k)) =
       (fun result => (⟨mapTranscript interpret k result.1, result.2.1, result.2.2⟩ :
-        ((_tr : Transcript oracleRoles (protocol R N evaluateN k)) × Out × PUnit))) <$>
+        ((_tr : Generic.Transcript oracleRoles (protocol R N evaluateN k)) × Out × PUnit))) <$>
       Interaction.TwoParty.Lens.run _ prover (sampler oracleRoles _ (draw next k)) := by
   rw [run_transportFocal, transportDraw_draw]
   rfl
@@ -265,7 +266,7 @@ theorem transportFocal_foldRounds {m : Type → Type} [Monad m] [LawfulMonad m]
 /-- Interpreting messages commutes with packing dependent private outputs into a fixed type. -/
 theorem transportProver_transportFocal {m : Type → Type} [Monad m] [LawfulMonad m]
     {O : Type} (interpret : M → N) (k : ℕ)
-    {Out : Transcript oracleRoles (protocol R M evaluate k) → Type}
+    {Out : Generic.Transcript oracleRoles (protocol R M evaluate k) → Type}
     (g : ∀ tr, Out tr → O) (prover : Focal oracleRoles m (protocol R M evaluate k) Out) :
     transportProver (evaluateN := evaluateN) interpret k
       (transportFocal (evaluateN := evaluate) id k g prover) =
@@ -303,11 +304,11 @@ theorem execute_eq_verifier {ι : Type} (ambient : OracleSpec ι)
     (impl : QueryImpl ambient m) (next : m R) {Out : Type} {State : ℕ → Type} {T : Type}
     (checks : RoundChecks R State) (finish : State 0 → T) (k : ℕ)
     (st : State k) (data : inputs.Data)
-    (prover : Prover oracleRoles ambient (protocol R M evaluate k) (fun _ => Out)) :
+    (prover : Generic.Prover oracleRoles ambient (protocol R M evaluate k) (fun _ => Out)) :
     (fun result => (result.2.1, result.2.2)) <$>
       simulateQ (QueryImpl.addLift impl (draw next k))
         ((verifier ambient inputs checks finish k).run st data prover) =
-      execute next checks finish k st data (Prover.simulate impl prover) := by
+      execute next checks finish k st data (Generic.Prover.simulate impl prover) := by
   rw [verifier_run]
   simp only [simulateQ_bind, simulateQ_pure, _root_.map_bind, LawfulApplicative.map_pure]
   rw [simulateQ_run_simulate_sampler]
