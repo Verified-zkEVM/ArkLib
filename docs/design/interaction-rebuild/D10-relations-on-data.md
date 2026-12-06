@@ -178,8 +178,8 @@ it, one can check that a relation written on data transfers to answers.
   statements change shape. Each changed statement is reviewed for the same meaning, not for the
   same text.
 - `Relation.language` becomes a function on sets. Statements that used `Relation.Family` over
-  the shape path take a plain output relation (record D11). Only the intermediate relation of a
-  dependent composition keeps a path index.
+  the shape path take a plain output relation (record D11). The intermediate relation of a
+  dependent composition is plain as well.
 - Oracle relations in the library state whether they are on data or on answers. A relation on
   answers lists its promises.
 

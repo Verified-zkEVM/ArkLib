@@ -39,13 +39,15 @@ composed verifier has output `StmtOut`. Since no output type is indexed by a pat
 `splitFamily` and `OracleVerifier.splitOutputs` (`ArkLib/Interactive/Composition.lean:232` and
 `:760`) go away.
 
-**The one remaining path index.** The composition theorems for a dependent suffix
-(`appendDep`, an intended name; nothing by that name exists on `main`) take an intermediate
-relation indexed by the prefix path, `relMid : Path protocol₁ → Set (StmtMid × WitMid)`. Which
-intermediate claims are true can depend on the branch the prefix took, because the suffix
-protocol does. The intermediate statement type itself is plain. A protocol whose output
-statement depends on a public message returns a sigma type over that message, or is written
-with the send-then combinator of section 4.
+**No path index remains.** The composition theorems for a dependent suffix take a plain
+intermediate relation on `StmtMid`, like every other relation. The first stage's completeness
+gives a plain output relation, which cannot read the prefix path, so an intermediate relation
+indexed by that path would need its own completeness statement for the first stage. A protocol
+whose intermediate claim depends on the branch the prefix took records that branch in the
+intermediate statement: the prefix verifier sees the transcript and can output its path, or the
+part of it the suffix needs. Likewise, a protocol whose output statement depends on a public
+message returns a sigma type over that message, or is written with the send-then combinator of
+section 4.
 
 ### 2. Verify on one transcript (rework 3)
 
