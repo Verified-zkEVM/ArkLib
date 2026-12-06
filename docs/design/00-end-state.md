@@ -161,9 +161,8 @@ Executable correctness therefore connects back to ideal and adversarial observat
 proved wholly inside a detached materialization record.
 
 [Protocol definitions](06-protocol-definitions.md) gives the roles of a protocol's definitions on
-each side of this boundary: the modular definition that carries security, the unrolled and
-executable specifications connected to it by equality of runs, and efficient implementations
-connected by data refinement.
+each side of this boundary: the computable modular definition that carries security, its
+unrolled form, and efficient implementations connected by data refinement.
 
 ## 7. What is fixed now, and what is evidence
 

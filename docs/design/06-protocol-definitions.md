@@ -5,32 +5,30 @@ declarations it cites exist on `main`; the definitions and theorems it calls pla
 exist. [Sum-check](interaction-layer/sumcheck.md#target-design-definitions-and-their-roles) is
 the first protocol to follow it.
 
-A protocol in ArkLib may have several definitions: a modular one assembled from small
-reductions, an unrolled one written out round by round, an executable one, and fast
-implementations. This chapter gives each kind of definition one role. Security is proved once,
-on the modular definition, and every other definition inherits it through a proved connection.
-It applies to every protocol on the interaction layer, including Sum-check, FRI, BaseFold,
-Spartan and WHIR.
+A protocol in ArkLib has one canonical definition: a modular one, assembled from small
+reductions, computable, and the only one on which security is proved. Its unrolled form writes
+the same protocol out round by round for auditing. Efficient implementations are separate code
+connected to it by data refinement. This chapter applies to every protocol on the interaction
+layer, including Sum-check, FRI, BaseFold, Spartan and WHIR.
 
-Several definitions of one protocol are useful when each illustrates one point and the
-connections between them are proved. They become a cost when they have no stated role or prove
-security independently. At `b03032ef92`, `ArkLib/ProofSystem/Sumcheck` held seven versions
-of Sum-check in 11,782 lines. Two of its verifiers, `indexedVerifier` and `intervalVerifier`,
-are equal by unfolding (`intervalVerifier_full_run`), yet each has its own round-by-round
-soundness proof.
+The rule exists because protocols have accumulated versions without roles. At `b03032ef92`,
+`ArkLib/ProofSystem/Sumcheck` held seven versions of Sum-check in 11,782 lines. Two of its
+verifiers, `indexedVerifier` and `intervalVerifier`, are equal by unfolding
+(`intervalVerifier_full_run`), yet each has its own round-by-round soundness proof.
 
-## The four kinds of definition
+## Definitions and their roles
 
-| Definition | Purpose | Computable | Security | Connection to the modular definition |
-|---|---|---|---|---|
-| Modular | The canonical definition, composed from building blocks; other protocols compose with it | When its types are | Proved here, once | Not applicable |
-| Unrolled specification | Auditing: the whole protocol written out, with every message, challenge and check visible, as a paper presents it | Yes, possibly slow | By equivalence | Equality of runs |
-| Executable specification | Running the protocol on concrete inputs | Yes | By equivalence | Equality of runs after mapping along proved type equivalences |
-| Efficient implementation | Speed | Yes | By refinement | Data refinement |
+| Definition | Purpose | Security | Connection to the modular definition |
+|---|---|---|---|
+| Modular | The canonical definition, composed from building blocks; other protocols compose with it | Proved here, once | Not applicable |
+| Unrolled | Auditing: the same protocol written flat, with every message, challenge and check visible, as a paper presents it | Inherited | Derived by unfolding the modular definition, or proved to agree with it |
+| Efficient implementation | Speed | By refinement | Data refinement |
 
-A protocol must have the modular definition. It should have an unrolled specification when
-people audit it. The executable specification and efficient implementations are added when a
-client needs them.
+**Every definition is computable.** The modular and unrolled definitions run on concrete inputs
+as they stand; there is no separate executable version. Where a mathematical type is not
+computable, as with Mathlib polynomials, the definition uses a computable type with a proved
+equivalence, such as a CompPoly polynomial, and proofs pass through that equivalence. A
+computable definition need not be fast: it may evaluate each sum directly.
 
 ## The modular definition
 
@@ -79,37 +77,27 @@ soundness into soundness.
 round-by-round knowledge soundness for `StageChain.Composed.iterate` are planned, proved once
 from the `append` theorems. Sum-check, FRI and BaseFold need them.
 
-## The unrolled specification
+## The unrolled definition
 
-The unrolled specification writes the whole protocol as one flat interaction: each message,
-each challenge and each verifier check in order, with the challenges visible as a vector. A
-reader can compare it line by line with a paper or a protocol specification, and an auditor can
-check that no check is missing. It is not used to prove security.
+The composed modular definition already specifies the whole protocol; its unrolled form writes
+that protocol as one flat interaction, with each message, each challenge and each verifier check
+in order and the challenges visible as a vector. A reader can compare it line by line with a
+paper or a protocol specification, and an auditor can check that no check is missing.
 
-The unrolled specification should be computable whenever its message and data types are, so
-that it can be run on small examples. It need not be efficient. When the modular definition is
-given in a language that composition can normalize, the unrolled specification can be its
-normal form, and the connection holds by the composition laws.
-
-## The executable specification
-
-The executable specification follows the same algorithm as the unrolled specification at
-computable types, such as CompPoly polynomials in place of Mathlib polynomials. Each computable
-type has a proved equivalence with its mathematical counterpart, and the connection is an
-equality of runs after mapping along those equivalences. Sum-check's `run_eq_interpret` is an
-example. When the unrolled specification is already computable at the types a client needs, it
-also serves as the executable specification.
+Preferably the unrolled form is obtained by unfolding the modular definition, so that nothing
+needs proving. A hand-written unrolled form, for example one whose layout follows a paper, is
+connected by agreement (below). Either way it proves no security theorem of its own.
 
 ## Efficient implementations and data refinement
 
-An efficient implementation uses different algorithms and datatypes from the specification:
-field elements in Montgomery form, multilinear polynomials as evaluation tables that the prover
-halves each round, mutable arrays, and messages as bytes. Some concrete values have no
-counterpart in the specification, and the specification's operations have no counterpart step
-for step. Equal behavior on the specification's types therefore cannot be stated directly. The
-connection is a data refinement:
+An efficient implementation uses different algorithms and datatypes from the definition: field
+elements in Montgomery form, multilinear polynomials as evaluation tables that the prover halves
+each round, mutable arrays, and messages as bytes. Some concrete values have no counterpart in
+the definition, and the definition's operations have no counterpart step for step. Equal
+behavior on the definition's types therefore cannot be stated directly. The connection is a data
+refinement:
 
-- an abstraction function, or relation, from each concrete type to its specification type;
+- an abstraction function, or relation, from each concrete type to the definition's type;
 - each concrete prover and verifier step commutes with the abstraction;
 - messages cross the boundary through encoding and decoding functions that are inverse on valid
   inputs, and the concrete verifier rejects every input that does not decode.
@@ -117,7 +105,7 @@ connection is a data refinement:
 Soundness depends only on the verifier, so the verifier's refinement is the one that security
 rests on. The prover's refinement gives completeness; a randomized prover's refinement is an
 equality of output distributions. The verifier's refinement must preserve every check of the
-specification, including checks on values the prover sends in the clear. A check lost between
+definition, including checks on values the prover sends in the clear. A check lost between
 specification and code is the failure mode of the Plonky3 FRI verifier, which did not check
 the degree of the final polynomial.
 
@@ -135,10 +123,10 @@ same way on every completed run. Agreeing verifiers satisfy the same security no
 `Agrees.completeness_iff`, `Agrees.soundness_iff`, `Agrees.knowledgeSoundness_iff`,
 `Agrees.rbrSoundness_iff` and `Agrees.rbrKnowledgeSoundness_iff`. `OracleVerifier.cast`
 transports a verifier along an equality of protocol trees and keeps its security
-(`soundness_cast`, `rbrSoundness_cast`, `rbrKnowledgeSoundness_cast`). Connecting an unrolled
-specification to the modular definition therefore needs two facts: the composed protocol tree
-equals the flat one, and after that transport the two verifiers agree. The honest provers are
-connected by an equality of run distributions.
+(`soundness_cast`, `rbrSoundness_cast`, `rbrKnowledgeSoundness_cast`). Connecting a hand-written
+unrolled definition therefore needs two facts: the composed protocol tree equals the flat one,
+and after that transport the two verifiers agree. The honest provers are connected by an
+equality of run distributions.
 
 These rules keep the number of definitions small:
 
@@ -154,10 +142,9 @@ These rules keep the number of definitions small:
 ## One protocol description
 
 Today each definition is written by hand. In the end state, one protocol description drives
-all of them: the verifier, the honest prover, the unrolled specification and executable code
-are derived from it, and every definition is computable. The description is modular and its
-unrolling is mechanical, so the connection between the modular and unrolled definitions holds
-by construction. Efficient implementations remain separate and connect by data refinement.
+all of them: the verifier, the honest prover and the unrolled form are derived from it, and all
+of them run. The connection between the modular and unrolled forms then holds by construction.
+Efficient implementations remain separate and connect by data refinement.
 
 A choreography design, in which one script describes a run from both parties' views and the
 verifier and prover are its projections, is a candidate for this description. It is not on
@@ -168,8 +155,8 @@ language lands, and they are the contract such a language must meet.
 
 1. Soundness, round-by-round soundness and round-by-round knowledge soundness for
    `StageChain.Composed.iterate`.
-2. Sum-check as the first instance: a relative round, its iteration, and an unrolled
-   specification that agrees with it. The
+2. Sum-check as the first instance: a computable relative round, its iteration, and its unrolled
+   form. The
    [Sum-check target design](interaction-layer/sumcheck.md#target-design-definitions-and-their-roles)
    gives the steps and the duplicates they remove.
 3. FRI and BaseFold folding rounds as relative building blocks on the same iteration theorem.

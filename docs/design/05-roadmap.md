@@ -71,13 +71,14 @@ role and proves security once, on the modular definition. These items are propos
    rounds obtains its round-by-round soundness from one round's bound.
 2. **Modular Sum-check.** Define a relative Sum-check round and Sum-check as its iteration, as
    the [Sum-check target design](interaction-layer/sumcheck.md#target-design-definitions-and-their-roles)
-   describes. Acceptance: the current full-run and interval soundness theorems follow as
-   corollaries, including intervals that end before the last round, and the duplicate
-   verifiers, provers and claim types are deleted.
-3. **Unrolled Sum-check.** Write the `n` rounds out as one flat protocol and prove that its
-   verifier agrees with the modular one (`OracleVerifier.Agrees`, after transport along the
-   tree equality). Acceptance: its security theorems are obtained by the `Agrees` transfer
-   laws, with no independent proof.
+   describes, at computable message types. Acceptance: the current full-run and interval
+   soundness theorems follow as corollaries, including intervals that end before the last
+   round; the protocol runs on small inputs; and the duplicate verifiers, provers, claim types
+   and the separate `Computable` copy are deleted.
+3. **Unrolled Sum-check.** Obtain the `n` rounds as one flat protocol, by unfolding the modular
+   definition or by writing it out and proving that its verifier agrees with the modular one
+   (`OracleVerifier.Agrees`, after transport along the tree equality). Acceptance: its security
+   theorems come from the modular definition, with no independent proof.
 4. **Relative folding rounds.** State FRI and BaseFold folding rounds as relative building
    blocks on the same iteration theorem. Conditional on the FRI slice under protocol clients.
 

@@ -566,8 +566,8 @@ The exact parent dispositions, including freshness and failure scope, are in
 
 Proposed direction, 2026-12-06. Counts are at `b03032ef92`. Sum-check is the first instance of
 [Protocol definitions and their roles](../06-protocol-definitions.md), which gives the general
-roles (modular, unrolled, executable, efficient), the rules for connecting them, and data
-refinement for efficient implementations. This section covers what is specific to Sum-check.
+roles (a computable modular definition, its unrolled form, and efficient implementations), the
+rules for connecting them, and data refinement for efficient implementations. This section covers what is specific to Sum-check.
 
 `ArkLib/ProofSystem/Sumcheck` holds seven versions of Sum-check in 50 files and 11,782 lines,
 with five full-run verifiers on the interaction layer. Most have no stated role, and several
@@ -579,10 +579,13 @@ state-function argument.
 
 | Role | Sum-check definition |
 |---|---|
-| Modular | Planned: one relative round, iterated with `StageChain.Composed.iterate` and placed in context with `liftContext` |
-| Unrolled specification | Planned: `n` rounds written out, with the challenge vector and each round's check `g_i(0) + g_i(1) = g_(i-1)(r_(i-1))` visible, as in [Thaler §4.1](https://people.cs.georgetown.edu/jthaler/ProofsArgsAndZK.pdf#page=34) |
-| Executable specification | The interval half of `Computable`, connected today by `run_eq_interpret` and `interval_run_eq_interpret` |
+| Modular | Planned: one relative round, iterated with `StageChain.Composed.iterate` and placed in context with `liftContext`. It is computable: `protocolOn R M eval n` is generic in the message type `M`, so it can use CompPoly messages directly. |
+| Unrolled | Planned: `n` rounds written out, with the challenge vector and each round's check `g_i(0) + g_i(1) = g_(i-1)(r_(i-1))` visible, as in [Thaler §4.1](https://people.cs.georgetown.edu/jthaler/ProofsArgsAndZK.pdf#page=34) |
 | Efficient implementation | Planned: the Boolean multilinear prover on CompPoly evaluation tables (roadmap, protocol clients, item 1) |
+
+Today `Computable` is a separate computable copy at CompPoly types, connected by
+`run_eq_interpret` and `interval_run_eq_interpret`. Once the modular definition is computable,
+that copy has no role and goes away.
 
 ### The relative round
 
