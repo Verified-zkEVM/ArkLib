@@ -41,7 +41,7 @@ def tree : OracleProtocol :=
       .liftBind (.oracle (Nat × Nat) interface) fun _ => .pure ⟨⟩
 
 /-- A run whose messages carry a private second coordinate. -/
-def path (hidden : Nat) : Generic.Transcript oracleRoles tree :=
+def path (hidden : Nat) : OracleTranscript tree :=
   ⟨true, (11, hidden), (19, hidden + 1), ⟨⟩⟩
 
 /-- The decision bundle on the path of `path`. -/
@@ -87,7 +87,7 @@ example : IsEmpty (OracleMessage impossible ⟨⟨⟩, ⟨⟩⟩ (.inl ⟨⟩)) 
   change IsEmpty Empty
   infer_instance
 
-example : IsEmpty (Generic.Transcript oracleRoles impossible) :=
+example : IsEmpty (OracleTranscript impossible) :=
   ⟨fun tr => tr.1.elim⟩
 
 /-! ## Dependent append with distinguishable oracles
@@ -111,19 +111,19 @@ def secondTree : Path firstTree → OracleProtocol
 abbrev combined := firstTree.append secondTree
 
 /-- The prefix run. -/
-def firstPath (branch : Bool) (hidden : Nat) : Generic.Transcript oracleRoles firstTree :=
+def firstPath (branch : Bool) (hidden : Nat) : OracleTranscript firstTree :=
   ⟨branch, (11, hidden), ⟨⟩⟩
 
 /-- The suffix run selected by the prefix message. -/
 def secondPath (branch : Bool) (hidden : Nat) :
-    Generic.Transcript oracleRoles
+    OracleTranscript
       (secondTree (Generic.Transcript.path (firstPath branch hidden))) :=
   match branch with
   | true => ⟨(19, hidden + 1), ⟨⟩⟩
   | false => ⟨(), (23, hidden + 1), (29, hidden + 2), ⟨⟩⟩
 
 /-- The appended run. -/
-def combinedPath (branch : Bool) (hidden : Nat) : Generic.Transcript oracleRoles combined :=
+def combinedPath (branch : Bool) (hidden : Nat) : OracleTranscript combined :=
   Generic.Transcript.append firstTree secondTree (firstPath branch hidden)
     (secondPath branch hidden)
 

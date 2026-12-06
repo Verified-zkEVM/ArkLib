@@ -17,15 +17,15 @@ namespace Interactive.CompositionTests
 abbrev done : Protocol := .pure ⟨⟩
 abbrev ambient : OracleSpec Nat := Nat →ₒ PUnit
 
-def firstProver : Generic.Prover plainRoles ambient done (fun _ => PUnit) := do
+def firstProver : Prover ambient done (fun _ => PUnit) := do
   liftM (ambient.query 0)
   pure ⟨⟩
 
-def suffix : Generic.Prover plainRoles ambient done (fun _ => PUnit) := do
+def suffix : Prover ambient done (fun _ => PUnit) := do
   liftM (ambient.query 2)
   pure ⟨⟩
 
-def composed : Generic.Prover plainRoles ambient (done.append (fun _ => done)) (fun _ => PUnit) :=
+def composed : Prover ambient (done.append (fun _ => done)) (fun _ => PUnit) :=
   Generic.Prover.append firstProver (fun _ _ => do
     liftM (ambient.query 1)
     pure suffix)
@@ -75,7 +75,7 @@ def compatible : OracleVerifier.OutputCompatibility queryDecision (fun _ => virt
 def combined := queryDecision.append (fun _ => virtualSuffix) compatible
 
 /-- The prover sends the function `n ↦ n + 5` and finishes. -/
-def oracleProver : Generic.Prover oracleRoles emptySpec0
+def oracleProver : OracleProver emptySpec0
     (tree.append (fun _ => emptyTree)) (fun _ => PUnit) :=
   pure ⟨fun n => n + 5, pure ⟨⟩⟩
 
@@ -155,10 +155,10 @@ def routedCompatible (out : PrefixOutput) :
 def routed (out : PrefixOutput) :=
   (routedPrefix out).append (fun _ => routedSuffix) (routedCompatible out)
 
-def firstMessage : Generic.Transcript oracleRoles tree := ⟨fun n => n + 5, ⟨⟩⟩
-def secondMessage : Generic.Transcript oracleRoles tree := ⟨fun n => 7 * n, ⟨⟩⟩
+def firstMessage : OracleTranscript tree := ⟨fun n => n + 5, ⟨⟩⟩
+def secondMessage : OracleTranscript tree := ⟨fun n => 7 * n, ⟨⟩⟩
 
-def twoStageProver : Generic.Prover oracleRoles labels twoStages (fun _ => PUnit) :=
+def twoStageProver : OracleProver labels twoStages (fun _ => PUnit) :=
   pure ⟨firstMessage.1, pure ⟨secondMessage.1, pure ⟨⟩⟩⟩
 
 def labelHandler : QueryImpl labels (StateM (List Nat)) where
@@ -218,7 +218,7 @@ def deterministicCompatible :
 def deterministicAppend :=
   deterministicPrefix.append (fun _ => constantSuffix) deterministicCompatible
 
-def unitProver : Generic.Prover oracleRoles (Unit →ₒ Bool) (emptyTree.append (fun _ => emptyTree))
+def unitProver : OracleProver (Unit →ₒ Bool) (emptyTree.append (fun _ => emptyTree))
     (fun _ => PUnit) := pure ⟨⟩
 
 def bitHandler : QueryImpl

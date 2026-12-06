@@ -34,7 +34,7 @@ abbrev composedTree : Protocol := prefixTree.append suffixTree
 
 /-- The prefix prover sends its witness bit and keeps it as statement, with no private witness. -/
 def prefixProver (bit : Bool) :
-    Generic.Prover plainRoles (unifSpec + ambient) prefixTree (fun _ => Bool × Unit) :=
+    Prover (unifSpec + ambient) prefixTree (fun _ => Bool × Unit) :=
   pure ⟨bit, pure (bit, ())⟩
 
 /-- The prefix verifier forwards the sent bit as its intermediate statement. -/
@@ -46,7 +46,7 @@ def prefixVerifier : Verifier ambient prefixTree Unit (fun _ => Bool) where
 The explicit dependent match is the canary: the two branches cannot be replaced by one constant
 continuation because their move types differ. -/
 def suffixProver : (path : Path prefixTree) →
-    Generic.Prover plainRoles (unifSpec + ambient) (suffixTree path) (fun _ => Nat × Unit)
+    Prover (unifSpec + ambient) (suffixTree path) (fun _ => Nat × Unit)
   | ⟨false, ⟨⟩⟩ => pure ⟨false, pure (0, ())⟩
   | ⟨true, ⟨⟩⟩ => pure ⟨(2 : Fin 3), pure (2, ())⟩
 
@@ -106,7 +106,7 @@ even when the two statements disagree. -/
 
 /-- The prefix prover claims `true` with private witness 7. -/
 def disagreeingProver (bit : Bool) :
-    Generic.Prover plainRoles (unifSpec + ambient) prefixTree (fun _ => Bool × Nat) :=
+    Prover (unifSpec + ambient) prefixTree (fun _ => Bool × Nat) :=
   pure ⟨bit, pure (true, 7)⟩
 
 /-- The prefix verifier decides `false`, whatever is sent. -/
@@ -115,7 +115,7 @@ def disagreeingVerifier : Verifier ambient prefixTree Unit (fun _ => Bool) where
 
 /-- A terminal suffix exposing the statement and witness it actually received. -/
 def observingProver (mid : Bool × Nat) :
-    Generic.Prover plainRoles (unifSpec + ambient) (.pure ⟨⟩) (fun _ => Bool × Nat) :=
+    Prover (unifSpec + ambient) (.pure ⟨⟩) (fun _ => Bool × Nat) :=
   pure (mid.1, mid.2 + 1)
 
 /-- A terminal suffix decision that returns the statement it received. -/
@@ -129,8 +129,8 @@ abbrev observedTree : Protocol := prefixTree.append (fun _ => .pure ⟨⟩)
 prefix verifier's decided statement. -/
 def disagreeing : Reduction ambient observedTree Unit (fun _ => Bool) (fun _ => Bool)
     (fun _ => Bool × Nat) where
-  prover _ bit := Generic.Prover.append (disagreeingProver bit) (fun _ mid => pure (observingProver
-      mid))
+  prover _ bit := Generic.Prover.append (disagreeingProver bit) (fun _ mid => pure
+      (observingProver mid))
   verifier := disagreeingVerifier.append (fun _ => observingVerifier)
 
 -- DependentExample 6, restated: the suffix prover sees the prover's `true` and witness 7 (8

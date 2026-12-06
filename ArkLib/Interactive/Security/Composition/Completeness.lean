@@ -105,8 +105,8 @@ abbrev splitRelation (output : (path : Path protocol₁) → Relation.Family (Pa
 transcript, the prover output and the verdict transported to the paths of the split transcript. -/
 def suffixOutcome (obs : Outcome roles (protocol₁.append protocol₂) (splitOut Out)
     (splitFamily U)) :
-    Outcome roles (protocol₂ (Generic.Transcript.split protocol₁ protocol₂ obs.1).1.path) (Out _) (U
-      _) :=
+    Outcome roles (protocol₂ (Generic.Transcript.split protocol₁ protocol₂ obs.1).1.path)
+      (Out _) (U _) :=
   ⟨(Generic.Transcript.split protocol₁ protocol₂ obs.1).2, obs.2.1,
     obs.2.2.map (sigmaCast U (Generic.Transcript.split_paths_eq obs.1).symm)⟩
 
@@ -150,12 +150,12 @@ theorem splitJudgement_honest_iff
     (Generic.Transcript.split_paths_eq obs.1) obs.2.2 (readStatement _ _ obs.2.1) _
 
 /-- The suffix honest event respects equal paths, transcripts, outputs and verdicts. -/
-theorem suffixHonest_congr {path path' : Path protocol₁} {tr : Generic.Transcript roles (protocol₂
-    path)}
+theorem suffixHonest_congr {path path' : Path protocol₁} {tr : Generic.Transcript roles
+    (protocol₂ path)}
     {tr' : Generic.Transcript roles (protocol₂ path')} {out : Out path tr} {out' : Out path' tr'}
     {v : Option (U path tr.path)} {v' : Option (U path' tr'.path)}
-    (htr : (⟨path, tr⟩ : (path : Path protocol₁) × Generic.Transcript roles (protocol₂ path)) =
-      ⟨path',
+    (htr : (⟨path, tr⟩ : (path : Path protocol₁) × Generic.Transcript roles (protocol₂
+      path)) = ⟨path',
       tr'⟩) (hout : HEq out out')
     (hv : HEq v v') :
     (OutputJudgement.ofOutcome (output path)
@@ -203,7 +203,7 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol} {prot
   {StmtIn : Type} {WitIn : StmtIn → Type} {StmtOut : Path protocol₁ → Type} {W₂ :
     (path : Path protocol₁) → StmtOut path → Type}
   {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
-  {Out : (path : Path protocol₁) → Generic.Transcript plainRoles (protocol₂ path) → Type}
+  {Out : (path : Path protocol₁) → Transcript (protocol₂ path) → Type}
 
 /-- The run of `R₁.append R₂` with the prefix decision taken at the boundary: the standalone run
 of `R₁`, then the standalone run of `(R₂ path).verifier.onAccept` on the prefix verdict against the
@@ -242,8 +242,8 @@ theorem Reduction.appendBoundaryRun_eq
         OracleComp full (challengeSpec plainRoles (protocol₁.append protocol₂) c) :=
       QueryImpl.challengeWithCoins
     R₁.appendBoundaryRun R₂ stmt w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.Prover.simulate toFull (R₁.prover
-        stmt w))
+      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.Prover.simulate toFull
+        (R₁.prover stmt w))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
       let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decide stmt
         (Generic.Transcript.path o.1)
@@ -256,8 +256,8 @@ theorem Reduction.appendBoundaryRun_eq
       let v ← simulateQ QueryImpl.verifierWithCoins
         ((R₂ (Generic.Transcript.path o.1)).verifier.onAccept.decide mid
         (Generic.Transcript.path r.1) (toPlainView _ r.1)).run
-      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1
-        r.2.1,
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, splitOut.ofAppend Out
+        o.1 r.1 r.2.1,
         v.map (sigmaCast U (Generic.Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw
   simp only [Reduction.appendBoundaryRun, Reduction.runOutcome, Verifier.runWithCoins,
@@ -316,7 +316,7 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol} {prot
   {StmtIn : Type} {WitIn : StmtIn → Type} {StmtOut : Path protocol₁ → Type} {W₂ :
     (path : Path protocol₁) → StmtOut path → Type}
   {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
-  {Out : (path : Path protocol₁) → Generic.Transcript plainRoles (protocol₂ path) → Type}
+  {Out : (path : Path protocol₁) → Transcript (protocol₂ path) → Type}
 
 /-- Completeness of an appended reduction. `R₁` is complete from `inputRelation` to the
 intermediate relation `mid` with error `ε₁`, where the prover's output statement is the statement
@@ -389,8 +389,8 @@ theorem Reduction.append_completeness
       StatefulOracle.experiment_eq_map_experimentWithState, prEvent_map] at h
     exact h
   · rintro ⟨⟨tr₁, ⟨t, w'⟩, verdict⟩, state⟩ hb
-    change ∃ t' : StmtOut (Generic.Transcript.path tr₁), ∃ hv : verdict = some t', some t = some t'
-      ∧
+    change ∃ t' : StmtOut (Generic.Transcript.path tr₁), ∃ hv : verdict = some t',
+      some t = some t' ∧
       ∃ decoded, readWitness₁ ⟨tr₁, ⟨t, w'⟩, verdict⟩ t' hv = some decoded ∧
         (mid (Generic.Transcript.path tr₁)).rel t' decoded at hb
     simp only [Option.some.injEq] at hb
@@ -401,8 +401,8 @@ theorem Reduction.append_completeness
       stageQueries_suffixDraw, simulateQ_simulateQ_suffixQueries]
     erw [run'_simulateQ_prod_ofStateless, Verifier.onAccept_runWithCoins_some]
     have h := (h₂ (Generic.Transcript.path tr₁) state.1) t _ hr
-    let : MeasurableSpace (Outcome plainRoles (protocol₂ (Generic.Transcript.path tr₁)) (Out _) (U
-      _)) := ⊤
+    let : MeasurableSpace (Outcome plainRoles (protocol₂ (Generic.Transcript.path tr₁)) (Out
+      _) (U _)) := ⊤
     change 1 - ε₂ ≤ 𝒟[(({ world with init := pure state.1 }).prod
         (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges (Generic.Transcript.path
           tr₁)⟩)).experiment
@@ -544,7 +544,7 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {inputOracles : OracleBundle}
   {W₂ : (path' : Path protocol₁) → StmtOut path' × (middle path').Data → Type}
   {U : (path' : Path protocol₁) → Path (protocol₂ path') → Type}
   {outputOracles : (path' : Path protocol₁) → Path (protocol₂ path') → OracleBundle}
-  {Out : (path' : Path protocol₁) → Generic.Transcript oracleRoles (protocol₂ path') → Type}
+  {Out : (path' : Path protocol₁) → OracleTranscript (protocol₂ path') → Type}
 
 /-- The run of an appended oracle reduction with the prefix decision taken at the boundary: the
 standalone run of `R₁`, then the standalone run of `(R₂ path).verifier.runOnAccept` on the prefix
@@ -589,8 +589,8 @@ theorem OracleReduction.appendBoundaryRun_eq
         OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
       QueryImpl.challengeWithCoins
     R₁.appendBoundaryRun R₂ stmt data w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.Prover.simulate toFull (R₁.prover
-        stmt data
+      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.Prover.simulate toFull
+        (R₁.prover stmt data
         w))
         (sampler oracleRoles protocol₁ (prefixDraw oracleRoles protocol₁ protocol₂ draw))
       let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decideOn stmt data o.1)
@@ -603,8 +603,8 @@ theorem OracleReduction.appendBoundaryRun_eq
       let v ← simulateQ QueryImpl.verifierWithCoins
         ((R₂ (Generic.Transcript.path o.1)).verifier.decideOnAccept
         (mid.map fun t => (t, R₁.verifier.outputOn stmt data o.1)) r.1)
-      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, splitOut.ofAppend Out o.1 r.1
-        r.2.1,
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, splitOut.ofAppend Out
+        o.1 r.1 r.2.1,
         v.map (sigmaCast (fun path q => OracleVerifier.Output (U path) (outputOracles path) q)
           (Generic.Transcript.paths_eq_split_append o.1 r.1))⟩) := by
   intro full toFull draw
@@ -670,7 +670,7 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {inputOracles : OracleBundle}
   {W₂ : (path : Path protocol₁) → StmtOut path × (middle path).Data → Type}
   {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
   {outputOracles : (path : Path protocol₁) → Path (protocol₂ path) → OracleBundle}
-  {Out : (path : Path protocol₁) → Generic.Transcript oracleRoles (protocol₂ path) → Type}
+  {Out : (path : Path protocol₁) → OracleTranscript (protocol₂ path) → Type}
 
 /-- Completeness of an appended oracle reduction, with error `ε₁ + ε₂`. This is
 `Reduction.append_completeness` for oracle reductions. Claims carry their oracle data: the prefix

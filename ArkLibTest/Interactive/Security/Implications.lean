@@ -131,7 +131,7 @@ example {ι : Type} {I : Type} {StmtIn : Type}
       Set (OracleVerifier.Output StmtOut outputOracles path))
     (ε : ℝ≥0∞) :
     V.soundness oracle inputLanguage outputLanguage ε ↔
-      ∀ ProverOut : Generic.Transcript oracleRoles protocol → Type,
+      ∀ ProverOut : OracleTranscript protocol → Type,
         letI : MeasurableSpace (StmtIn × (∀ i, A i)) := ⊤
         letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output
           StmtOut outputOracles)) := ⊤
@@ -341,7 +341,7 @@ private def unitRelation : Relation Bool where
 
 private def challengeOutput (_ : Path SecurityTests.coin) : Relation Bool := unitRelation
 
-private def challengeRel (_ : Bool) (tr : Generic.Transcript plainRoles SecurityTests.coin)
+private def challengeRel (_ : Bool) (tr : Transcript SecurityTests.coin)
     (verdict : Bool) (_ : Unit) : Prop :=
   verdict = tr.1
 
@@ -417,8 +417,7 @@ def twoVerifier : Verifier counter twoChallenges Bool (fun _ => Nat) where
   rel _ _ := True
 
 /-- The two-challenge verifier accepts exactly a true statement or a zero challenge. -/
-theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Generic.Transcript plainRoles
-    twoChallenges) :
+theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChallenges) :
     twoVerifier.validAcceptance tick stmt tr
       ((twoOutput tr.path).language) ↔
       (stmt || isZero tr.1 || isZero tr.2.1) = true := by
@@ -616,7 +615,7 @@ def draws : PrefixChallengePrograms plainRoles ambient protocol
   | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- A focal strategy that observes both challenges and returns a unit output. -/
-def prover : Generic.Prover plainRoles ambient protocol (fun _ => Unit) :=
+def prover : Prover ambient protocol (fun _ => Unit) :=
   pure (fun _ => pure (fun _ => pure ()))
 
 /-- The actual executor retains the first challenge when choosing the second sampler. -/
@@ -633,7 +632,7 @@ def uniformBit : QueryImpl ambient ProbComp where
 def same (x y : Bool) : Bool := x == y
 
 /-- Accept a true statement or two equal challenges. -/
-def agree (stmt : Bool) (tr : Generic.Transcript plainRoles protocol) : Bool :=
+def agree (stmt : Bool) (tr : Transcript protocol) : Bool :=
   stmt || same tr.1 tr.2.1
 
 /-- The state is true at a true statement, and at a leaf whose two challenges are equal. -/
@@ -711,7 +710,7 @@ def copyOracle : PrefixChallengePrograms oracleRoles spec protocol
   | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- The prover sends the oracle bit `b`, then observes the challenge. -/
-def prover (b : Bool) : Generic.Prover oracleRoles spec protocol (fun _ => Unit) :=
+def prover (b : Bool) : OracleProver spec protocol (fun _ => Unit) :=
   pure ⟨b, pure fun _ => pure ()⟩
 
 /-- The generic run returns the oracle bit as the challenge. -/
@@ -780,7 +779,7 @@ def optionalVerifier : Verifier counter coin Bool (fun _ => Nat) where
     (pure (if (stmt || view.val.1) = true then some 0 else none))
 
 /-- The optional verifier has the same acceptance condition as the counter verifier. -/
-theorem optionalAcceptance (stmt : Bool) (tr : Generic.Transcript plainRoles coin) :
+theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
     optionalVerifier.validAcceptanceWith optionalAmbient (fun path => (anyOutput path).language)
       stmt tr ↔
       coinVerifier.validAcceptance tick stmt tr
@@ -887,7 +886,7 @@ def handler : QueryImpl ambient (OptionT ProbComp) where
 def protocol : Protocol := .liftBind (.message Unit) (fun _ => .pure ⟨⟩)
 
 /-- The prover must obtain an impossible answer before sending. -/
-def prover : Generic.Prover plainRoles ambient protocol (fun _ => Unit) := do
+def prover : Prover ambient protocol (fun _ => Unit) := do
   let impossible ← liftM (ambient.query ())
   nomatch impossible
 
@@ -898,7 +897,7 @@ def verifier : Verifier ambient protocol Unit (fun _ => Unit) where
 /-- The empty-response query fails before the prover can produce a move. -/
 theorem interpreted_action : simulateQ handler prover =
     (failure : OptionT ProbComp ((_move : Unit) ×
-      Generic.Prover plainRoles ambient (.pure ⟨⟩) (fun _ => Unit))) := by
+      Prover ambient (.pure ⟨⟩) (fun _ => Unit))) := by
   simp [prover, handler, simulateQ_bind]
 
 /-- There are no challenge nodes in the one-message protocol. -/

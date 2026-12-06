@@ -158,7 +158,7 @@ def prependQuery {round : Round} {rounds : List Round} (message : round.Message)
 
 /-- Complete the selected messages to a transcript, reading every challenge from the oracle. -/
 def complete : (rounds : List Round) → Input → Messages Salt rounds →
-    OracleComp (oracleSpec Input Salt rounds) (Generic.Transcript oracleRoles (protocol rounds))
+    OracleComp (oracleSpec Input Salt rounds) (OracleTranscript (protocol rounds))
   | [], _, _ => pure ⟨⟩
   | round :: rounds, z, (message, salt, messages) => do
       let challenge ← liftM ((oracleSpec Input Salt (round :: rounds)).query
@@ -183,15 +183,14 @@ theorem complete_queryBound (rounds : List Round) (z : Input) (messages : Messag
                 (Key.later message salt key)) >>= pure) 1
             exact ⟨by omega, fun _ => trivial⟩)
       have hb := isTotalQueryBound_bind h (fun tr => show IsTotalQueryBound
-        (pure (⟨message, ⟨challenge, tr⟩⟩ : Generic.Transcript oracleRoles (protocol (round ::
-          rounds))) :
+        (pure (⟨message, ⟨challenge, tr⟩⟩ : OracleTranscript (protocol (round :: rounds))) :
           OracleComp (oracleSpec Input Salt (round :: rounds)) _) 0 from trivial)
       simp only [Nat.mul_one, Nat.add_zero] at hb
       exact hb
 
 /-- The transcript completed from a complete answer table. -/
 def completedPath : (rounds : List Round) → Input → Messages Salt rounds →
-    Table Input Salt rounds → Generic.Transcript oracleRoles (protocol rounds)
+    Table Input Salt rounds → OracleTranscript (protocol rounds)
   | [], _, _, _ => ⟨⟩
   | _ :: rounds, z, (message, salt, messages), table =>
       ⟨message, ⟨table (Key.here z message salt),
@@ -216,7 +215,7 @@ theorem complete_eval (rounds : List Round) (z : Input) (messages : Messages Sal
       simp only [complete, evalWithAnswerFn_bind, evalWithAnswerFn_liftM_query,
         QueryImpl.ofFn_apply, evalWithAnswerFn_simulateQ, prependQuery, completedPath]
       exact congrArg (fun tr => (⟨message, ⟨table (Key.here z message salt), tr⟩⟩ :
-          Generic.Transcript oracleRoles (protocol (round :: rounds))))
+          OracleTranscript (protocol (round :: rounds))))
         (ih messages (fun q => table (Key.later message salt q)))
 
 /-- The keys of completion's query log against a table are `completionKeys`. -/
@@ -254,7 +253,7 @@ theorem completionKeys_input (rounds : List Round) (z : Input) (messages : Messa
 def restoredExecution (rounds : List Round)
     (adversary : OracleComp (oracleSpec Input Salt rounds) (Input × Messages Salt rounds × W)) :
     OracleComp (oracleSpec Input Salt rounds)
-      (Input × Generic.Transcript oracleRoles (protocol rounds) × W) := do
+      (Input × OracleTranscript (protocol rounds) × W) := do
   let (z, messages, witness) ← adversary
   let tr ← complete rounds z messages
   pure (z, tr, witness)
@@ -375,7 +374,7 @@ variable {protocol : OracleProtocol} {I : Type} {StmtIn : Type} {A : I → Type}
 /-- The decision of a verifier with no ambient oracle on a completed transcript. Bundle queries
 are answered from the input data and the transcript's oracle messages. -/
 def verdict (V : OracleVerifier []ₒ protocol StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (stmt : StmtIn × (∀ i, A i)) (tr : Generic.Transcript oracleRoles protocol) : Option
+    (stmt : StmtIn × (∀ i, A i)) (tr : OracleTranscript protocol) : Option
       (StmtOut tr.path) :=
   evalWithAnswerFn ⟨fun q => PEmpty.elim q⟩
     (V.decideWith stmt.1 tr.path (toView _ tr)
@@ -383,7 +382,7 @@ def verdict (V : OracleVerifier []ₒ protocol StmtIn StmtOut (.ofIndexed A Oᵢ
 
 /-- The accepted statement with the output oracle data computed from the same transcript. -/
 def closedVerdict (V : OracleVerifier []ₒ protocol StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (stmt : StmtIn × (∀ i, A i)) (tr : Generic.Transcript oracleRoles protocol) :
+    (stmt : StmtIn × (∀ i, A i)) (tr : OracleTranscript protocol) :
     Option (StmtOut tr.path ×
       ((outputOracles tr.path).Data)) :=
   (verdict V stmt tr).map fun t =>
@@ -406,7 +405,7 @@ def verificationGame (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut 
     (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
       ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
     OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × (tr : Generic.Transcript oracleRoles (protocol rounds)) ×
+      ((StmtIn × (∀ i, A i)) × (tr : OracleTranscript (protocol rounds)) ×
         Option (StmtOut tr.path) × W) := do
   let (stmt, messages, witness) ← adversary
   let tr ← complete rounds stmt messages
@@ -418,7 +417,7 @@ def closedVerificationGame (V : OracleVerifier []ₒ (protocol rounds) StmtIn St
     (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
       ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
     OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × (tr : Generic.Transcript oracleRoles (protocol rounds)) ×
+      ((StmtIn × (∀ i, A i)) × (tr : OracleTranscript (protocol rounds)) ×
         Option (OracleVerifier.Output StmtOut outputOracles tr.path) × W) :=
   do
   let (stmt, messages, witness) ← adversary
@@ -432,7 +431,7 @@ theorem verificationGame_eq (V : OracleVerifier []ₒ (protocol rounds) StmtIn S
       ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
     verificationGame V adversary =
       (fun r => (⟨r.1, r.2.1, verdict V r.1 r.2.1, r.2.2⟩ :
-        (StmtIn × (∀ i, A i)) × (tr : Generic.Transcript oracleRoles (protocol rounds)) ×
+        (StmtIn × (∀ i, A i)) × (tr : OracleTranscript (protocol rounds)) ×
           Option (StmtOut tr.path) × W)) <$>
         restoredExecution rounds adversary := by
   simp only [verificationGame, restoredExecution, _root_.map_bind, LawfulApplicative.map_pure]
@@ -444,7 +443,7 @@ theorem closedVerificationGame_eq
       ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
     closedVerificationGame V adversary =
       (fun r => (⟨r.1, r.2.1, closedVerdict V r.1 r.2.1, r.2.2⟩ :
-        (StmtIn × (∀ i, A i)) × (tr : Generic.Transcript oracleRoles (protocol rounds)) ×
+        (StmtIn × (∀ i, A i)) × (tr : OracleTranscript (protocol rounds)) ×
           Option (OracleVerifier.Output StmtOut outputOracles tr.path) × W)) <$>
         restoredExecution rounds adversary := by
   simp only [closedVerificationGame, restoredExecution, _root_.map_bind, LawfulApplicative.map_pure]
@@ -489,14 +488,14 @@ section Replay
 /-- The prover that sends the selected messages and makes no query. Salts are not sent. -/
 def scriptedProver {ι : Type} {ambient : OracleSpec ι} :
     (rounds : List Round) → Messages Salt rounds →
-      Generic.Prover oracleRoles ambient (protocol rounds) (fun _ => PUnit)
+      OracleProver ambient (protocol rounds) (fun _ => PUnit)
   | [], _ => (pure ⟨⟩ : OracleComp ambient PUnit)
   | _ :: rounds, (message, _, messages) =>
       pure ⟨message, pure fun _ => scriptedProver rounds messages⟩
 
 /-- Each challenge node is answered with the recorded challenge of the node's round. The protocol
 shape does not depend on moves, so the round is the node's depth. -/
-def recordedChallenges : (rounds : List Round) → Generic.Transcript oracleRoles (protocol rounds) →
+def recordedChallenges : (rounds : List Round) → OracleTranscript (protocol rounds) →
     QueryImpl (challengeSpec oracleRoles (protocol rounds)) Id
   | [], _ => ⟨fun | ⟨n, _⟩ => n.elim⟩
   | _ :: rounds, ⟨_, ⟨c, tr⟩⟩ => ⟨fun
@@ -507,7 +506,7 @@ def recordedChallenges : (rounds : List Round) → Generic.Transcript oracleRole
 /-- The answers of a run without ambient oracle: every challenge is read from the recorded
 transcript. -/
 @[simps]
-def recordedAnswers (rounds : List Round) (tr : Generic.Transcript oracleRoles (protocol rounds)) :
+def recordedAnswers (rounds : List Round) (tr : OracleTranscript (protocol rounds)) :
     QueryImpl (([]ₒ : OracleSpec.{0, 0} PEmpty) + challengeSpec oracleRoles (protocol rounds))
       Id where
   toFun
@@ -516,7 +515,7 @@ def recordedAnswers (rounds : List Round) (tr : Generic.Transcript oracleRoles (
 
 /-- A transcript carries the selected messages. -/
 def MatchesMessages : (rounds : List Round) → Messages Salt rounds →
-    Generic.Transcript oracleRoles (protocol rounds) → Prop
+    OracleTranscript (protocol rounds) → Prop
   | [], _, _ => True
   | _ :: rounds, (message, _, messages), ⟨sent, ⟨_, tr⟩⟩ =>
       message = sent ∧ MatchesMessages rounds messages tr
@@ -532,7 +531,7 @@ theorem completedPath_matchesMessages : (rounds : List Round) → (z : Input) �
 /-- Every transcript in the open completion program's support carries the selected messages.
 The statement requires no consistent answer table. -/
 theorem complete_support_matches (rounds : List Round) (z : Input)
-    (messages : Messages Salt rounds) (tr : Generic.Transcript oracleRoles (protocol rounds))
+    (messages : Messages Salt rounds) (tr : OracleTranscript (protocol rounds))
     (supported : tr ∈ support (complete rounds z messages)) :
     MatchesMessages rounds messages tr := by
   induction rounds with
@@ -565,16 +564,16 @@ theorem simulate_scriptedProver {ι κ : Type} {ambient : OracleSpec ι} {spec :
   | [], _ => rfl
   | round :: rounds, (message, salt, messages) => by
     rw [simulate_scriptedProver_cons]
-    exact congrArg (fun next : Generic.Prover oracleRoles spec (protocol rounds) (fun _ => PUnit) =>
+    exact congrArg (fun next : OracleProver spec (protocol rounds) (fun _ => PUnit) =>
       (pure ⟨message, pure fun _ => next⟩ : OracleComp spec
         ((_ : round.Message) × OracleComp spec (round.Challenge →
-          Generic.Prover oracleRoles spec (protocol rounds) (fun _ => PUnit)))))
+          OracleProver spec (protocol rounds) (fun _ => PUnit)))))
       (simulate_scriptedProver impl rounds messages)
 
 /-- The runner at a challenge node: the focal party's receive step, then the counterpart draw. -/
 private theorem run_challengeNode {m : Type → Type} [Monad m] [LawfulMonad m] (C : Type)
     (rest : OraclePoly.B (OraclePos.challenge C) → OracleProtocol)
-    {OutP OutC : Generic.Transcript oracleRoles (.liftBind (OraclePos.challenge C) rest) → Type}
+    {OutP OutC : OracleTranscript (.liftBind (OraclePos.challenge C) rest) → Type}
     (p : Focal oracleRoles m (.liftBind (OraclePos.challenge C) rest) OutP)
     (c : Counterpart oracleRoles m (.liftBind (OraclePos.challenge C) rest) OutC) :
     TwoParty.Lens.run (l := oracleRoles) (.liftBind (OraclePos.challenge C) rest) p c = (do
@@ -583,7 +582,7 @@ private theorem run_challengeNode {m : Type → Type} [Monad m] [LawfulMonad m] 
       let v ← (c : m ((x : Move oracleRoles (OraclePos.challenge C)) ×
         Counterpart oracleRoles m (rest (oracleRoles.toFunB _ x)) (fun tr => OutC ⟨x, tr⟩)))
       let r ← TwoParty.Lens.run (l := oracleRoles) (rest (oracleRoles.toFunB _ v.1)) (f v.1) v.2
-      pure (⟨⟨v.1, r.1⟩, r.2.1, r.2.2⟩ : (tr : Generic.Transcript oracleRoles
+      pure (⟨⟨v.1, r.1⟩, r.2.1, r.2.2⟩ : (tr : OracleTranscript
         (.liftBind (OraclePos.challenge C) rest)) × OutP tr × OutC tr)) := by
   rw [run_node]
   rfl
@@ -631,7 +630,7 @@ private theorem evalWithAnswerFn_run_scriptedProver_cons {κ : Type} {spec : Ora
           (fun c => draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) message,
             c.val⟩, c.property⟩))
       pure (⟨⟨message, x.1⟩, x.2.1, x.2.2⟩ :
-        (_ : Generic.Transcript oracleRoles (protocol (round :: rounds))) × PUnit × PUnit)) = _
+        (_ : OracleTranscript (protocol (round :: rounds))) × PUnit × PUnit)) = _
   have atChallenge : sampler oracleRoles
       (FreeM.liftBind (OraclePos.challenge round.Challenge) fun _ => protocol rounds :
         OracleProtocol)
@@ -653,7 +652,7 @@ carrying its messages returns that transcript. -/
 theorem evalWithAnswerFn_run_scriptedProver {κ : Type} {spec : OracleSpec κ}
     (answers : QueryImpl spec Id) :
     (rounds : List Round) → (messages : Messages Salt rounds) →
-    (tr : Generic.Transcript oracleRoles (protocol rounds)) → MatchesMessages rounds messages tr →
+    (tr : OracleTranscript (protocol rounds)) → MatchesMessages rounds messages tr →
     (draw : (c : ChallengeNode oracleRoles (protocol rounds)) →
       OracleComp spec (challengeSpec oracleRoles (protocol rounds) c)) →
     (∀ c, evalWithAnswerFn answers (draw c) = recordedChallenges rounds tr c) →
@@ -680,8 +679,7 @@ carries the prover's messages, returns that transcript and the closed verdict on
 theorem run_scriptedProver (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A
     Oᵢ) outputOracles)
     (stmt : StmtIn × (∀ i, A i)) (messages : Messages Salt rounds)
-    (tr : Generic.Transcript oracleRoles (protocol rounds)) (carried : MatchesMessages rounds
-      messages tr) :
+    (tr : OracleTranscript (protocol rounds)) (carried : MatchesMessages rounds messages tr) :
     evalWithAnswerFn (recordedAnswers rounds tr)
       (V.run stmt.1 stmt.2 (scriptedProver rounds messages)) =
       ⟨tr, ⟨⟩, closedVerdict V stmt tr⟩ := by
@@ -709,7 +707,7 @@ challenges, returning the completed transcript and its closed verdict. -/
 theorem run_scriptedProver_of_mem_support
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (stmt : StmtIn × (∀ i, A i)) (messages : Messages Salt rounds)
-    (tr : Generic.Transcript oracleRoles (protocol rounds))
+    (tr : OracleTranscript (protocol rounds))
     (supported : tr ∈ support (complete rounds stmt messages)) :
     evalWithAnswerFn (recordedAnswers rounds tr)
       (V.run stmt.1 stmt.2 (scriptedProver rounds messages)) =
@@ -746,7 +744,7 @@ theorem verificationGame_eval_run
     let run := evalWithAnswerFn (recordedAnswers rounds game.2.1)
       (V.run selection.1.1 selection.1.2 (scriptedProver rounds selection.2.1))
     (⟨run.1, run.2.2.map Prod.fst⟩ :
-      (tr : Generic.Transcript oracleRoles (protocol rounds)) ×
+      (tr : OracleTranscript (protocol rounds)) ×
         Option (StmtOut tr.path)) = ⟨game.2.1, game.2.2.1⟩ := by
   dsimp only
   rw [verificationGame_eval]

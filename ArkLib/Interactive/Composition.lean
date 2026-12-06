@@ -116,12 +116,12 @@ theorem project_split {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{
 
 /-- The paths of the two parts of a split transcript are the split of its path. This is
 `project_split` without its `let`, the form that rewriting needs. -/
-theorem Generic.Transcript.split_paths_eq {P : PFunctor.{uA, u}} {roles : PFunctor.Lens P
-    rolePoly.{u}}
+theorem Generic.Transcript.split_paths_eq {P : PFunctor.{uA, u}} {roles : PFunctor.Lens
+    P rolePoly.{u}}
     {protocol₁ : FreeM P PUnit.{u + 1}} {protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}}
     (tr : Generic.Transcript roles (protocol₁.append protocol₂)) :
-    (⟨(Generic.Transcript.split protocol₁ protocol₂ tr).1.path, (Generic.Transcript.split protocol₁
-      protocol₂
+    (⟨(Generic.Transcript.split protocol₁ protocol₂ tr).1.path, (Generic.Transcript.split
+      protocol₁ protocol₂
       tr).2.path⟩ :
       (path' : Path protocol₁) × Path (protocol₂ path')) = Path.split protocol₁ protocol₂ tr.path :=
   project_split roles protocol₁ protocol₂ tr
@@ -155,8 +155,8 @@ theorem TranscriptAt.split_val {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P r
       protocol₂) path') :
     (TranscriptAt.split roles protocol₁ protocol₂ path' v).1.1 = (Generic.Transcript.split protocol₁
       protocol₂ v.1).1 ∧
-      HEq (TranscriptAt.split roles protocol₁ protocol₂ path' v).2.1 (Generic.Transcript.split
-        protocol₁
+      HEq (TranscriptAt.split roles protocol₁ protocol₂ path' v).2.1
+        (Generic.Transcript.split protocol₁
         protocol₂ v.1).2 := by
   rcases v with ⟨tr, rfl⟩
   unfold TranscriptAt.split
@@ -192,19 +192,19 @@ theorem TranscriptAt.split_append {P : PFunctor.{uA, u}} (roles : PFunctor.Lens 
       {X : Sort*}
     (G : (path : Path protocol₁) → (q : Path (protocol₂ path)) → TranscriptAt roles protocol₁ path
       → TranscriptAt roles (protocol₂ path) q → X)
-    (tr₁ : Generic.Transcript roles protocol₁) (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path))
-      :
-    G (Path.split protocol₁ protocol₂ (Generic.Transcript.path (Generic.Transcript.append protocol₁
-      protocol₂ tr₁
+    (tr₁ : Generic.Transcript roles protocol₁) (tr₂ : Generic.Transcript roles
+      (protocol₂ tr₁.path)) :
+    G (Path.split protocol₁ protocol₂ (Generic.Transcript.path (Generic.Transcript.append
+      protocol₁ protocol₂ tr₁
       tr₂))).1
-      (Path.split protocol₁ protocol₂ (Generic.Transcript.path (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (Path.split protocol₁ protocol₂ (Generic.Transcript.path (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂))).2
-      (TranscriptAt.split roles protocol₁ protocol₂ _ ⟨Generic.Transcript.append protocol₁ protocol₂
-        tr₁
+      (TranscriptAt.split roles protocol₁ protocol₂ _ ⟨Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂, rfl⟩).1
-      (TranscriptAt.split roles protocol₁ protocol₂ _ ⟨Generic.Transcript.append protocol₁ protocol₂
-        tr₁
+      (TranscriptAt.split roles protocol₁ protocol₂ _ ⟨Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂, rfl⟩).2 =
     G tr₁.path tr₂.path ⟨tr₁, rfl⟩ ⟨tr₂, rfl⟩ := by
   have key : ∀ (tr : Generic.Transcript roles (protocol₁.append protocol₂)),
@@ -287,8 +287,8 @@ theorem Verifier.append_decide_transcript {ι : Type}
     {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
-    (stmt : StmtIn) (tr₁ : Generic.Transcript plainRoles protocol₁)
-    (tr₂ : Generic.Transcript plainRoles (protocol₂ tr₁.path)) :
+    (stmt : StmtIn) (tr₁ : Transcript protocol₁)
+    (tr₂ : Transcript (protocol₂ tr₁.path)) :
     (V₁.append V₂).decide stmt
         (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (toPlainView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)) ≍ (do
@@ -614,13 +614,13 @@ theorem run_appendSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePo
       protocol₂) → Type}
     (p : Focal roles m protocol₁ Mid)
     (f : (tr : Generic.Transcript roles protocol₁) → Mid tr → m (Focal roles m
-      (protocol₂ tr.path) (fun tail => ProverOut (Generic.Transcript.append protocol₁ protocol₂ tr
-        tail))))
+      (protocol₂ tr.path) (fun tail => ProverOut (Generic.Transcript.append protocol₁
+        protocol₂ tr tail))))
     (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
     (draw₂ : (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) → m
       (challengeSpec roles (protocol₂ path) c)) :
-    TwoParty.Lens.run (protocol₁.append protocol₂) (Generic.Prover.append p f) (appendSampler
-      protocol₁
+    TwoParty.Lens.run (protocol₁.append protocol₂) (Generic.Prover.append p f)
+      (appendSampler protocol₁
       protocol₂ draw₁ draw₂) =
       (do
         let ⟨tr, mid, _⟩ ← Interaction.TwoParty.Lens.run protocol₁ p (sampler roles protocol₁ draw₁)

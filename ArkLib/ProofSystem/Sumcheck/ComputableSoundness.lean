@@ -54,7 +54,7 @@ theorem interval_closed_execute [SampleableType R] (D : Fin d → R)
     {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
-    (prover : Generic.Prover oracleRoles ambient (protocol R deg count) (fun _ => Out)) :
+    (prover : OracleProver ambient (protocol R deg count) (fun _ => Out)) :
     (fun obs => (obs.2.1, obs.2.2)) <$>
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count))).experiment
       ((intervalVerifier R deg n D ambient start count bound).run stmt data prover) =
@@ -96,8 +96,7 @@ noncomputable def executeExperiment (D : Fin d → R) {ι Out : Type} (ambient :
     (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
-    (prover : Generic.Prover oracleRoles ambient (Interpreted.protocol R
-      (Impl.Representation.Message R deg)
+    (prover : OracleProver ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
       (Impl.Representation.evaluate R deg) count) (fun _ => Out)) :
     ProbComp (Out × Option (RoundStatement R n ⟨count + start, by omega⟩ ×
       (∀ j, PolynomialData R n deg j))) :=
@@ -110,8 +109,7 @@ theorem executeExperiment_eq_intervalVerifier [BEq R] [LawfulBEq R] (D : Fin d �
     {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
-    (prover : Generic.Prover oracleRoles ambient (Interpreted.protocol R
-      (Impl.Representation.Message R deg)
+    (prover : OracleProver ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
       (Impl.Representation.evaluate R deg) count) (fun _ => Out)) :
     executeExperiment D ambient world start count bound stmt data prover =
       (fun obs => (obs.2.1, obs.2.2)) <$>
@@ -136,8 +134,7 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
     {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
-    (prover : Generic.Prover oracleRoles ambient (Interpreted.protocol R
-      (Impl.Representation.Message R deg)
+    (prover : OracleProver ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
       (Impl.Representation.evaluate R deg) count) (fun _ => Out))
     (hfalse : ¬ indexedRelation D _ stmt (data ())) :
     Pr{let (_, decision) ← (executeExperiment D ambient world start count finish.le stmt data

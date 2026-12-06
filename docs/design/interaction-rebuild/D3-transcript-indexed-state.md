@@ -54,9 +54,9 @@ def viewRoles : Lens OraclePoly rolePoly.{u} where
 def eraseOracle : PathAlong.MoveMap oracleRoles viewRoles
 
 def View (s : FreeM OraclePoly PUnit) (p : Path s) : Type u :=
-  TranscriptAt viewRoles s p        -- {v : Transcript viewRoles s // v.path = p}
+  TranscriptAt viewRoles s p        -- {v : ViewTranscript s // v.path = p}
 
-def toView (s) (tr : Transcript oracleRoles s) : View s tr.path :=
+def toView (s) (tr : OracleTranscript s) : View s tr.path :=
   ⟨Generic.Transcript.mapMoves eraseOracle tr, Generic.Transcript.path_mapMoves eraseOracle tr⟩
 ```
 
@@ -116,7 +116,7 @@ oracle implementation of record D6 by the same `p`.
 - **Decision on the full `Transcript`, plus a law that it depends only on the view** (`decide stmt
   tr = decide stmt tr'` whenever the two transcripts have the same view). This is a proof
   obligation on every verifier, and it leaves the same acceptance test with nothing to check.
-- **A free-standing view transcript `Transcript viewRoles s`, with the projection law outside the
+- **A free-standing view transcript `ViewTranscript s`, with the projection law outside the
   type.** Introduces the `OracleComp` index casts described above.
 - **Decision on the shape path plus a separate list of challenges** (the legacy form, adapted).
   Challenges sit at tree nodes whose existence depends on earlier public messages, so "the list of

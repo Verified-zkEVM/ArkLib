@@ -21,7 +21,7 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ}
 /-- Answering the bundle queries of the public interval decision gives its transcript verdict. -/
 theorem decideWith_behaviorIntervalVerifier (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
-    (tr : Generic.Transcript oracleRoles (protocol R deg count)) :
+    (tr : OracleTranscript (protocol R deg count)) :
     (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start count bound).decideWith
       stmt _ (toView _ tr)
       (data, oracleMessages _ tr) = pure (intervalVerdict D count
@@ -41,7 +41,7 @@ noncomputable def behaviorPublicIntervalCompatibility (start count : ℕ)
 /-- The public suffix receives exactly the input behavior and its own oracle messages. -/
 theorem suffixRoute_behaviorPublicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
-    (msg : R⦃≤ deg⦄[X]) (r : R) (tail : Generic.Transcript oracleRoles (protocol R deg count)) :
+    (msg : R⦃≤ deg⦄[X]) (r : R) (tail : OracleTranscript (protocol R deg count)) :
     (OracleVerifier.suffixRoute (protocol₂ := fun _ => protocol R deg count)
       (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)) stmt _
       (toView _ (consTranscript msg r tail))).f
@@ -52,7 +52,7 @@ theorem suffixRoute_behaviorPublicInterval (start count : ℕ) (bound : start + 
 /-- Appending the public interval interfaces composes their actual decisions. -/
 theorem decideWith_append_behaviorPublicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
-    (tr : Generic.Transcript oracleRoles (protocol R deg (count + 1))) :
+    (tr : OracleTranscript (protocol R deg (count + 1))) :
     ((behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)).append
       (fun _ => behaviorIntervalVerifier (n := n) (deg := deg) D ambient
         (1 + start) count (by omega))
@@ -81,8 +81,8 @@ theorem decideWith_append_behaviorPublicInterval (start count : ℕ) (bound : st
 The comparison preserves the entire transcript, private prover output and original oracle. -/
 theorem run_append_behaviorIntervalVerifier (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
-    {Out : Generic.Transcript oracleRoles (protocol R deg (count + 1)) → Type}
-    (prover : Generic.Prover oracleRoles ambient (protocol R deg (count + 1)) Out) :
+    {Out : OracleTranscript (protocol R deg (count + 1)) → Type}
+    (prover : OracleProver ambient (protocol R deg (count + 1)) Out) :
     ((behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)).append
       (fun _ => behaviorIntervalVerifier (n := n) (deg := deg) D ambient
         (1 + start) count (by omega))

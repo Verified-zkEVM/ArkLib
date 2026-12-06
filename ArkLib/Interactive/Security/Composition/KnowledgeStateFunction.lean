@@ -202,7 +202,7 @@ theorem ofView_combineViewPrefixDraw {m : Type → Type v} (protocol₁ : Oracle
           (fun pathPrefix h history => draw₁ (.down (oracleRoles.toFunB a x) pathPrefix) h
             ⟨⟨eraseOracle.map a x, eraseOracle.branch a x⟩, history⟩)
           (fun path' v => draw₂ ⟨oracleRoles.toFunB a x, path'⟩
-            ⟨⟨eraseOracle.map a x, (congrArg (fun b => Generic.Transcript viewRoles (next b))
+            ⟨⟨eraseOracle.map a x, (congrArg (fun b => ViewTranscript (next b))
               (eraseOracle.branch a x)).mpr v.1⟩, by
                 obtain ⟨tr, rfl⟩ := v
                 cases a <;> rfl⟩))
@@ -269,8 +269,8 @@ def appendWitness : {protocol₁ : FreeM P Unit} → {protocol₂ : Path protoco
 it is the suffix state. -/
 def appendToFun :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -279,12 +279,12 @@ def appendToFun :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     ∀ {t} (pathPrefix : Cursor.Spine (protocol₁.append protocol₂) t) (history : PartialTranscriptAt
       roles pathPrefix) (stmt : StmtIn),
@@ -320,8 +320,8 @@ def appendToFun :
 and root maps. At a nonleaf prefix, run prefix input extraction on the optional prefix witness. -/
 def appendExtractRoot :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -330,12 +330,12 @@ def appendExtractRoot :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (stmt : StmtIn) → appendWitness (protocol₂ := protocol₂) F₁.Witness (fun tr => (F₂ tr).Witness)
       stmt (.root _) ⟨⟩ →
@@ -349,8 +349,8 @@ def appendExtractRoot :
 `appendExtractRoot`. After the seam, use the suffix step. -/
 def appendExtractStep :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -359,12 +359,12 @@ def appendExtractStep :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     ∀ {a' : P.A} {next' : P.B a' → FreeM P Unit}
       (pathPrefix : Cursor.Spine (protocol₁.append protocol₂) (.liftBind a' next'))
@@ -418,8 +418,8 @@ def appendExtractStep :
 /-- Leaf extraction of the composite, which is the suffix leaf extraction. -/
 def appendExtractLeaf :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -428,12 +428,12 @@ def appendExtractLeaf :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     ∀ (pathPrefix : Cursor.Spine (protocol₁.append protocol₂) (.pure ⟨⟩))
       (history : PartialTranscriptAt roles pathPrefix) (stmt : StmtIn),
@@ -467,8 +467,8 @@ def appendExtractLeaf :
 state implies the prefix root state at a witness with the same optional input extraction. -/
 theorem appendToFun_root :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -477,12 +477,12 @@ theorem appendToFun_root :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
@@ -502,8 +502,8 @@ theorem appendToFun_root :
 must extract a valid prefix output witness at the seam. -/
 theorem appendToFun_send :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -512,12 +512,12 @@ theorem appendToFun_send :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
@@ -556,8 +556,8 @@ theorem appendToFun_send :
 /-- Accepted suffix outputs give the composite state at the leaf. -/
 theorem appendToFun_leaf :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -566,12 +566,12 @@ theorem appendToFun_leaf :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
@@ -597,8 +597,8 @@ section append
 
 variable {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
   {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type}
-    {W : StmtIn → Generic.Transcript roles (protocol₁.append protocol₂) → Type} {WitIn : StmtIn →
-      Type}
+    {W : StmtIn → Generic.Transcript roles (protocol₁.append protocol₂) → Type} {WitIn :
+      StmtIn → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validMid : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol₁) → Wmid stmt tr → Prop}
   {relMid : (tr₁ : Generic.Transcript roles protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ → Prop}
@@ -610,12 +610,12 @@ by the prefix transcript, so their states, witnesses and extractors may read eve
 oracle message. The seam asks that a suffix root state extracts a witness that the prefix accepts
 as a valid output on that transcript. -/
 def append (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid)
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) :
@@ -636,12 +636,12 @@ def append (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn re
 extraction, provided every true suffix root state extracts a valid prefix output witness. -/
 theorem root_append
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid)
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
@@ -661,21 +661,21 @@ theorem extractFrom_append_pure {u : Unit}
       Type}
     {WitIn : StmtIn → Type} {relIn : (stmt : StmtIn) → WitIn stmt →
       Prop}
-    {validMid : (stmt : StmtIn) → (tr : Generic.Transcript roles (FreeM.pure u)) → Wmid stmt tr →
-      Prop}
-    {relMid : (tr₁ : Generic.Transcript roles (FreeM.pure u)) → (stmt : StmtIn) → Wmid stmt tr₁ →
-      Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles ((FreeM.pure u).append
-      protocol₂))
+    {validMid : (stmt : StmtIn) → (tr : Generic.Transcript roles (FreeM.pure u)) → Wmid
+      stmt tr → Prop}
+    {relMid : (tr₁ : Generic.Transcript roles (FreeM.pure u)) → (stmt : StmtIn) → Wmid
+      stmt tr₁ → Prop}
+    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles ((FreeM.pure
+      u).append protocol₂))
       → W stmt tr → Prop}
     (F₁ : KnowledgeStateFunction roles (FreeM.pure u) StmtIn Wmid WitIn relIn validMid)
     (F₂ : (tr₁ : Generic.Transcript roles (FreeM.pure u)) →
       KnowledgeStateFunction roles (protocol₂ tr₁.path)
-      StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append _ protocol₂ tr₁ tr₂)) (fun stmt =>
-        Wmid
+      StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append _ protocol₂ tr₁ tr₂))
+        (fun stmt => Wmid
         stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append _ protocol₂ tr₁
-        tr₂) w))
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append _
+        protocol₂ tr₁ tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
     (stmt : StmtIn) : ∀ {t : FreeM P Unit} (pathPrefix : Cursor.Spine (protocol₂ ⟨⟩) t)
@@ -696,15 +696,15 @@ witness is transported to the completed transcript of either side. -/
 theorem extractFrom_append_down {a : P.A} {cont : P.B a → FreeM P Unit}
     {protocol₂ : Path (FreeM.liftBind a cont) → FreeM P Unit}
     {Wmid : StmtIn → Generic.Transcript roles (FreeM.liftBind a cont) → Type}
-    {W : StmtIn → Generic.Transcript roles ((FreeM.liftBind a cont).append protocol₂) → Type} {WitIn
-      :
+    {W : StmtIn → Generic.Transcript roles ((FreeM.liftBind a cont).append protocol₂) →
+      Type} {WitIn :
       StmtIn → Type}
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {validMid : (stmt : StmtIn) → (tr : Generic.Transcript roles (FreeM.liftBind a cont)) → Wmid
-      stmt tr →
+    {validMid : (stmt : StmtIn) → (tr : Generic.Transcript roles (FreeM.liftBind a cont)) →
+      Wmid stmt tr →
       Prop}
-    {relMid : (tr₁ : Generic.Transcript roles (FreeM.liftBind a cont)) → (stmt : StmtIn) → Wmid stmt
-      tr₁ →
+    {relMid : (tr₁ : Generic.Transcript roles (FreeM.liftBind a cont)) → (stmt : StmtIn) →
+      Wmid stmt tr₁ →
       Prop}
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles ((FreeM.liftBind a cont).append
       protocol₂)) →
@@ -713,18 +713,18 @@ theorem extractFrom_append_down {a : P.A} {cont : P.B a → FreeM P Unit}
     relIn validMid)
     (F₂ : (tr₁ : Generic.Transcript roles (FreeM.liftBind a cont)) →
       KnowledgeStateFunction roles (protocol₂ tr₁.path)
-      StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append _ protocol₂ tr₁ tr₂)) (fun stmt =>
-        Wmid
+      StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append _ protocol₂ tr₁ tr₂))
+        (fun stmt => Wmid
         stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append _ protocol₂ tr₁
-        tr₂) w))
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append _
+        protocol₂ tr₁ tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
     (stmt : StmtIn) (x : Move roles a) : ∀ {t : FreeM P Unit}
       (pathPrefix : Cursor.Spine ((cont (roles.toFunB a x)).append (fun path => protocol₂
         ⟨roles.toFunB a x, path⟩)) t)
-      (history : PartialTranscriptAt roles pathPrefix) (tr : Generic.Transcript roles t) {α : Type}
-        (w : α)
+      (history : PartialTranscriptAt roles pathPrefix) (tr : Generic.Transcript roles t)
+        {α : Type} (w : α)
       (e : α = W stmt (PartialTranscriptAt.completeWith roles (.down _ pathPrefix) ⟨⟨x, rfl⟩,
         history⟩ tr))
       (e' : α = W stmt ⟨x, PartialTranscriptAt.completeWith roles pathPrefix history tr⟩),
@@ -756,15 +756,15 @@ completed transcript: the restricted composite's extraction receives the witness
 theorem extractFrom_append_down_family {a : P.A} {cont : P.B a → FreeM P Unit}
     {protocol₂ : Path (FreeM.liftBind a cont) → FreeM P Unit}
     {Wmid : StmtIn → Generic.Transcript roles (FreeM.liftBind a cont) → Type}
-    {W : StmtIn → Generic.Transcript roles ((FreeM.liftBind a cont).append protocol₂) → Type} {WitIn
-      :
+    {W : StmtIn → Generic.Transcript roles ((FreeM.liftBind a cont).append protocol₂) →
+      Type} {WitIn :
       StmtIn → Type}
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {validMid : (stmt : StmtIn) → (tr : Generic.Transcript roles (FreeM.liftBind a cont)) → Wmid
-      stmt tr →
+    {validMid : (stmt : StmtIn) → (tr : Generic.Transcript roles (FreeM.liftBind a cont)) →
+      Wmid stmt tr →
       Prop}
-    {relMid : (tr₁ : Generic.Transcript roles (FreeM.liftBind a cont)) → (stmt : StmtIn) → Wmid stmt
-      tr₁ →
+    {relMid : (tr₁ : Generic.Transcript roles (FreeM.liftBind a cont)) → (stmt : StmtIn) →
+      Wmid stmt tr₁ →
       Prop}
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles ((FreeM.liftBind a cont).append
       protocol₂)) →
@@ -773,11 +773,11 @@ theorem extractFrom_append_down_family {a : P.A} {cont : P.B a → FreeM P Unit}
     relIn validMid)
     (F₂ : (tr₁ : Generic.Transcript roles (FreeM.liftBind a cont)) →
       KnowledgeStateFunction roles (protocol₂ tr₁.path)
-      StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append _ protocol₂ tr₁ tr₂)) (fun stmt =>
-        Wmid
+      StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append _ protocol₂ tr₁ tr₂))
+        (fun stmt => Wmid
         stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append _ protocol₂ tr₁
-        tr₂) w))
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append _
+        protocol₂ tr₁ tr₂) w))
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
     (stmt : StmtIn) (x : Move roles a) {t : FreeM P Unit}
@@ -803,8 +803,8 @@ theorem extractFrom_append_down_family {a : P.A} {cont : P.B a → FreeM P Unit}
 uses its result as the output witness for prefix extraction. -/
 theorem extractAlong_append :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -813,20 +813,20 @@ theorem extractAlong_append :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
     ∀ (stmt : StmtIn) (tr₁ : Generic.Transcript roles protocol₁) (tr₂ : Generic.Transcript roles
       (protocol₂ tr₁.path))
       (w : W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)),
-      (append (protocol₂ := protocol₂) F₁ F₂ seam).extractAlong stmt (Generic.Transcript.append
-        protocol₁
+      (append (protocol₂ := protocol₂) F₁ F₂ seam).extractAlong stmt
+        (Generic.Transcript.append protocol₁
         protocol₂ tr₁ tr₂) w =
         ((F₂ tr₁).extractAlong stmt tr₂ w).bind (F₁.extractAlong stmt tr₁)
   | .pure _, _, _, _, _, _, _, _, _, F₁, F₂, seam, stmt, _, tr₂, _ =>
@@ -870,8 +870,8 @@ theorem extractAlong_append :
 suffix state on its own leaf witness. -/
 theorem toFun_leafWitness_append :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -880,12 +880,12 @@ theorem toFun_leafWitness_append :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
@@ -923,8 +923,8 @@ their prefix bounds and suffix challenges keep their bounds at the corresponding
 transcript. -/
 theorem BoundedAt.append :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
-    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn → Generic.Transcript
-      roles
+    {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} → {W : StmtIn →
+      Generic.Transcript roles
       (protocol₁.append protocol₂) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
@@ -933,18 +933,18 @@ theorem BoundedAt.append :
     {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles (protocol₁.append protocol₂))
       → W stmt tr → Prop} →
     (F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid) →
-    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    (F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)) →
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit) →
     ∀ (draw₁ : PrefixDraw roles ProbComp protocol₁)
-      (draw₂ : (tr₁ : Generic.Transcript roles protocol₁) → PrefixDraw roles ProbComp (protocol₂
-        tr₁.path))
+      (draw₂ : (tr₁ : Generic.Transcript roles protocol₁) → PrefixDraw roles ProbComp
+        (protocol₂ tr₁.path))
       (ε₁ : PrefixError roles protocol₁)
       (ε₂ : (tr₁ : Generic.Transcript roles protocol₁) → PrefixError roles (protocol₂ tr₁.path))
       (stmt : StmtIn), F₁.BoundedAt draw₁ ε₁ stmt →

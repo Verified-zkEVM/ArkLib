@@ -357,8 +357,7 @@ theorem availableMap_node (inputOracles : OracleBundle) {protocol : OracleProtoc
 
 /-- Identify the oracle messages on the path of a completed transcript, which the verifier queries,
 with the sent oracle messages of that transcript, as an oracle map. -/
-def oracleMessagesToSent : (protocol : OracleProtocol) → (tr : Generic.Transcript oracleRoles
-    protocol) →
+def oracleMessagesToSent : (protocol : OracleProtocol) → (tr : OracleTranscript protocol) →
     OracleMap (oracleMessageBundle protocol tr.path) (sentOracleMessageBundle (ofTranscript
       protocol tr))
   | .pure _, _ => OracleMap.id _
@@ -370,7 +369,7 @@ def oracleMessagesToSent : (protocol : OracleProtocol) → (tr : Generic.Transcr
 /-- `oracleMessagesToSent` maps the oracle messages of a completed transcript to its sent oracle
 messages. -/
 theorem oracleMessagesToSent_data :
-    (protocol : OracleProtocol) → (tr : Generic.Transcript oracleRoles protocol) →
+    (protocol : OracleProtocol) → (tr : OracleTranscript protocol) →
     (oracleMessagesToSent protocol tr).f (oracleMessages protocol tr) = sentOracleMessages
       (ofTranscript protocol tr)
   | .pure _, _ => rfl
@@ -383,7 +382,7 @@ theorem oracleMessagesToSent_data :
 at the end of the transcript: the inputs pass through, and the oracle messages on the path go
 through `oracleMessagesToSent`. -/
 def toPathBundle (inputOracles : OracleBundle)
-    (protocol : OracleProtocol) (tr : Generic.Transcript oracleRoles protocol) :
+    (protocol : OracleProtocol) (tr : OracleTranscript protocol) :
     OracleMap (pathBundle inputOracles protocol tr.path)
       ((ofTranscript protocol tr).availableBundle inputOracles) :=
   (OracleMap.id inputOracles).par (oracleMessagesToSent protocol tr)
@@ -391,7 +390,7 @@ def toPathBundle (inputOracles : OracleBundle)
 /-- `toPathBundle` maps the input data and the oracle messages of a completed transcript to the
 input data and its sent oracle messages. -/
 theorem toPathBundle_data (inputOracles : OracleBundle) (input : inputOracles.Data)
-    (protocol' : OracleProtocol) (tr : Generic.Transcript oracleRoles protocol') :
+    (protocol' : OracleProtocol) (tr : OracleTranscript protocol') :
     (toPathBundle inputOracles protocol' tr).f (input, oracleMessages protocol' tr) =
       (input, sentOracleMessages (ofTranscript protocol' tr)) := by
   exact congrArg (input, ·) (oracleMessagesToSent_data protocol' tr)
@@ -401,8 +400,7 @@ theorem toPathBundle_data (inputOracles : OracleBundle) (input : inputOracles.Da
 /-- The partial transcript of the appended protocol `protocol₁.append protocol₂` at the end of the
 first part: it holds every move of `tr₁` and no move of the second protocol. -/
 def firstMoves : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : Generic.Transcript oracleRoles protocol₁)
-      →
+    (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : OracleTranscript protocol₁) →
     PartialTranscript oracleRoles (protocol₁.append protocol₂)
   | .pure _, _, _ => .empty
   | .liftBind a next, protocol₂, ⟨x, tr⟩ =>
@@ -411,12 +409,11 @@ def firstMoves : (protocol₁ : OracleProtocol) →
 
 /-- The moves of the first part of an appended run are a prefix of its whole transcript. -/
 def firstMovesLe : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : Generic.Transcript oracleRoles protocol₁)
-      →
-    (tr₂ : Generic.Transcript oracleRoles (protocol₂ tr₁.path)) →
+    (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : OracleTranscript protocol₁) →
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path)) →
     Le (firstMoves protocol₁ protocol₂ tr₁)
-      (ofTranscript (protocol₁.append protocol₂) (Generic.Transcript.append protocol₁ protocol₂ tr₁
-        tr₂))
+      (ofTranscript (protocol₁.append protocol₂) (Generic.Transcript.append protocol₁
+        protocol₂ tr₁ tr₂))
   | .pure _, _, _, _ => .empty _
   | .liftBind a next, protocol₂, ⟨x, tr₁⟩, tr₂ =>
     .cons x (firstMovesLe (next (oracleRoles.toFunB a x))
@@ -425,11 +422,11 @@ def firstMovesLe : (protocol₁ : OracleProtocol) →
 /-- An oracle message sent in the first part of an appended run keeps its node at the end of the
 run. -/
 theorem firstMovesLe_node (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) (tr₁ : Generic.Transcript oracleRoles protocol₁)
-    (tr₂ : Generic.Transcript oracleRoles (protocol₂ tr₁.path))
+    (protocol₂ : Path protocol₁ → OracleProtocol) (tr₁ : OracleTranscript protocol₁)
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path))
     (i : SentOracleMessageIndex (firstMoves protocol₁ protocol₂ tr₁)) :
-    SentOracleMessageIndex.node (ofTranscript _ (Generic.Transcript.append protocol₁ protocol₂ tr₁
-      tr₂))
+    SentOracleMessageIndex.node (ofTranscript _ (Generic.Transcript.append protocol₁
+      protocol₂ tr₁ tr₂))
         (SentOracleMessageIndex.lift (firstMovesLe protocol₁ protocol₂ tr₁ tr₂) i) =
       SentOracleMessageIndex.node (firstMoves protocol₁ protocol₂ tr₁) i :=
   SentOracleMessageIndex.node_lift _ _
@@ -467,12 +464,12 @@ logged entry is a prefix of the whole transcript of the run, embedded by `env`. 
 must preserve prefixes (`preserves`). -/
 theorem mapMovesWith_before_le {ι : Type} {spec : OracleSpec ι}
     {root : OracleProtocol} :
-    (protocol : OracleProtocol) → {OutP OutC : Generic.Transcript oracleRoles protocol → Type} →
+    (protocol : OracleProtocol) → {OutP OutC : OracleTranscript protocol → Type} →
     (env : PartialTranscript oracleRoles protocol → PartialTranscript oracleRoles root) →
     (preserves : ∀ h k, Le h k → Nonempty (Le (env h) (env k))) →
     (p : Focal oracleRoles (OracleComp spec) protocol OutP) →
     (c : Counterpart oracleRoles (OracleComp spec) protocol OutC) →
-    {r : ((tr : Generic.Transcript oracleRoles protocol) × OutP tr × OutC tr) ×
+    {r : ((tr : OracleTranscript protocol) × OutP tr × OutC tr) ×
       List (QueriesAt spec root)} →
     r ∈ support ((Interaction.TwoParty.Lens.run protocol
       (MoveInstrumentation.mapMovesWith
@@ -515,10 +512,10 @@ theorem mapMovesWith_before_le {ι : Type} {spec : OracleSpec ι}
 /-- The partial transcript of every entry that `runLoggingMoves` logs is a prefix of the whole
 transcript of the run. -/
 theorem runLoggingMoves_before_le {ι : Type} {spec : OracleSpec ι}
-    (protocol : OracleProtocol) {OutP OutC : Generic.Transcript oracleRoles protocol → Type}
+    (protocol : OracleProtocol) {OutP OutC : OracleTranscript protocol → Type}
     (p : Focal oracleRoles (OracleComp spec) protocol OutP)
     (c : Counterpart oracleRoles (OracleComp spec) protocol OutC)
-    {r : ((tr : Generic.Transcript oracleRoles protocol) × OutP tr × OutC tr) × List (QueriesAt spec
+    {r : ((tr : OracleTranscript protocol) × OutP tr × OutC tr) × List (QueriesAt spec
       protocol)}
     (hr : r ∈ support (runLoggingMoves protocol p c))
     (entry : QueriesAt spec protocol) (hp : entry ∈ r.2) :
@@ -563,11 +560,10 @@ is a prefix of the whole transcript of the run. -/
 theorem runWithQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
     {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Generic.Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
-    (prover : Generic.Prover oracleRoles (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove
-      V
+    (prover : OracleProver (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove V
       ProverOut}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
     (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) :
@@ -590,11 +586,10 @@ theorem runWithQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambient : Or
 theorem isSent_at_decision {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
     {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Generic.Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
-    (prover : Generic.Prover oracleRoles (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove
-      V
+    (prover : OracleProver (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove V
       ProverOut}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
     (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) {n : Node protocol}
@@ -607,11 +602,10 @@ decision, is a prefix of the whole transcript of the run. -/
 theorem runWithAmbientQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
     {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Generic.Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
-    (prover : Generic.Prover oracleRoles (unifSpec + ambient) protocol ProverOut) {r :
-      AmbientQueriesByMove
+    (prover : OracleProver (unifSpec + ambient) protocol ProverOut) {r : AmbientQueriesByMove
       V ProverOut}
     (hr : r ∈ support (V.runWithAmbientQueriesByMove stmt input prover))
     (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) :

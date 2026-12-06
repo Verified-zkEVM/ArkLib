@@ -56,7 +56,7 @@ section Logged
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
   {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
   {outputOracles : Path protocol → OracleBundle}
-  {ProverOut : Generic.Transcript oracleRoles protocol → Type}
+  {ProverOut : OracleTranscript protocol → Type}
 
 /-- Answering the queries of the logged run in any lawful monad and then forgetting both logs gives
 `runWithCoins` with its queries answered by the same handler. -/
@@ -64,7 +64,7 @@ theorem simulateQ_runWithLog_erase {m : Type → Type v} [Monad m] [LawfulMonad 
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleRoles protocol)) m)
       (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Generic.Prover oracleRoles (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProver (unifSpec + ambient)
       protocol ProverOut) :
     Sigma.fst <$> simulateQ handler (V.runWithLog stmt data prover) =
       simulateQ handler (V.runWithCoins stmt data prover) := by
@@ -77,7 +77,7 @@ theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (runtime : StatefulOracle Import (unifSpec + (ambient + challengeSpec oracleRoles protocol)))
       (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Generic.Prover oracleRoles (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProver (unifSpec + ambient)
       protocol ProverOut) :
     (fun result => (result.output.1, result.state)) <$>
         runtime.run (V.runWithLog stmt data prover) =

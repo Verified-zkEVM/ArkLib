@@ -35,8 +35,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 /-- A cheating prover written directly in the interaction layer: it sends `42`, answers the
 challenge `true` with `7`, and claims an unrelated output `true`. It is not the embedding of any
 honest legacy prover. -/
-def cheat : Interactive.Generic.Prover plainRoles (unifSpec + []ₒ) (protocol twoWay) (fun _ => Bool)
-    :=
+def cheat : Interactive.Prover (unifSpec + []ₒ) (protocol twoWay) (fun _ => Bool) :=
   pure ⟨(42 : Nat), pure fun (b : Bool) => pure ⟨(bif b then 7 else 0 : Nat), pure true⟩⟩
 
 /-- The legacy prover translated from the cheating prover, after its outputs are replaced by
@@ -152,7 +151,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 /-- A cheating prover with outputs: it sends `42`, answers the challenge `true` with `7`, and
 outputs the statement `0` with the witness `5`. -/
 def cheatK :
-    Interactive.Generic.Prover plainRoles (unifSpec + []ₒ) (protocol twoWay) (fun _ => Nat × Nat) :=
+    Interactive.Prover (unifSpec + []ₒ) (protocol twoWay) (fun _ => Nat × Nat) :=
   pure ⟨(42 : Nat), pure fun (b : Bool) =>
     pure ⟨(bif b then 7 else 0 : Nat), pure ((0, 5) : Nat × Nat)⟩⟩
 

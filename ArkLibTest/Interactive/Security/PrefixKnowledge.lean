@@ -86,7 +86,7 @@ theorem zero_error : rbrKnowledgeSoundness plainRoles twoBits
 abbrev oneBit : Protocol := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- The suffix error may depend on the erased challenge in the first transcript. -/
-def suffixError (tr : Generic.Transcript plainRoles oneBit) : PrefixError plainRoles oneBit :=
+def suffixError (tr : Transcript oneBit) : PrefixError plainRoles oneBit :=
   fun _ _ _ => cond (show Bool from tr.1) 2 3
 
 -- Both prefixes project to the same shape, but the composed local errors differ.
@@ -149,7 +149,7 @@ theorem combineView_oracleBit_eq (d₁ : PrefixDraw viewRoles ProbComp oracleBit
         (.down ⟨⟩ (.root _)) rfl ⟨⟨false, rfl⟩, ⟨⟩⟩ := rfl
 
 /-- A suffix draw chosen from the full first transcript, which returns its oracle bit. -/
-def leakySuffixDraw (tr₁ : Generic.Transcript oracleRoles oracleBit) :
+def leakySuffixDraw (tr₁ : OracleTranscript oracleBit) :
     PrefixDraw oracleRoles ProbComp challengeBit := fun pathPrefix _ _ => by
   cases pathPrefix with
   | root => exact (pure tr₁.1 : ProbComp Bool)

@@ -52,7 +52,7 @@ abbrev zeroSuffix : Path zero → Protocol := fun _ => zero
 
 /-- The prover output of the first stage: an intermediate statement `t` and a witness for it,
 whose type depends on `t`. -/
-abbrev Handover : Generic.Transcript plainRoles zero → Type := fun _ => (t : ℕ) × Fin (t + 1)
+abbrev Handover : Transcript zero → Type := fun _ => (t : ℕ) × Fin (t + 1)
 
 /-- Accept a multiple of 4 and output its half. -/
 def quarterVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
@@ -163,7 +163,7 @@ theorem quarterVerifier_decide_pure (n : ℕ) (path : Path zero) (v : PlainView 
   split <;> rfl
 
 /-- On an honest prefix outcome, reading the middle witness returns the handed-over one. -/
-theorem readMiddle_glue (tr : Generic.Transcript plainRoles zero) (t : ℕ) (w : Fin (t + 1)) :
+theorem readMiddle_glue (tr : Transcript zero) (t : ℕ) (w : Fin (t + 1)) :
     readMiddle ⟨tr, ⟨t, w⟩, some t⟩ t rfl = some w := by
   simp [readMiddle]
 

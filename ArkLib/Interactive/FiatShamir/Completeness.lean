@@ -27,8 +27,7 @@ open scoped ENNReal
 
 namespace FiatShamir
 
-variable {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Generic.Transcript
-    plainRoles
+variable {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Transcript
     protocol → Type}
 
 /-- Read the prover's optional claim from its retained transcript and payload. Transport the
@@ -57,7 +56,7 @@ of its own. -/
 theorem Reduction.fiatShamir_completeness
     {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn →
       Type}
-    {StmtOut : Path protocol → Type} {ProverOut : Generic.Transcript plainRoles protocol → Type}
+    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
     [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut) (world : StatefulOracle

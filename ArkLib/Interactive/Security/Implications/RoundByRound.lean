@@ -710,8 +710,8 @@ theorem prEvent_runPrefixChallenges_soundness {m : Type → Type v}
     {language : Set StmtIn} {accepts : StmtIn → Generic.Transcript roles protocol → Prop}
     (F : StateFunction roles protocol StmtIn language accepts)
     (H : QueryImpl spec m) (ev : β → Prop) (ε : ChallengeNode roles protocol → ℝ≥0∞)
-    (d : PrefixChallengePrograms roles spec protocol) {ProverOut : Generic.Transcript roles protocol
-      → Type}
+    (d : PrefixChallengePrograms roles spec protocol) {ProverOut : Generic.Transcript roles
+      protocol → Type}
     (k : (tr : Generic.Transcript roles protocol) → ProverOut tr → OracleComp spec β)
     (stmt : StmtIn) (hlang : stmt ∉ language)
     (hlocal : ∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next))
@@ -810,10 +810,10 @@ theorem Verifier.soundnessUsing_of_localSoundness
                   ε (spineChallenge plainRoles pathPrefix h)) :
     V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
-  intro ProverOut stmt hlang (p : Generic.Prover plainRoles ambient protocol ProverOut)
+  intro ProverOut stmt hlang (p : Prover ambient protocol ProverOut)
   change Pr{let obs ← (do (simulateQ H (V.run stmt p)).run' (← init))}[_] ≤ _
   refine prEvent_bind_le_of_forall_le _ _ _ fun st => ?_
-  let k : (tr : Generic.Transcript plainRoles protocol) → ProverOut tr →
+  let k : (tr : Transcript protocol) → ProverOut tr →
       OracleComp (ambient + challengeSpec plainRoles protocol) (Outcome plainRoles protocol
         ProverOut StmtOut) :=
     fun tr out => (fun v => (⟨tr, out, v⟩ : Outcome plainRoles protocol ProverOut StmtOut)) <$>
@@ -987,7 +987,7 @@ theorem Verifier.soundness_of_rbrSoundness {ι : Type} {StmtIn : Type} {ambient 
     StatefulOracle.experiment_reassocRight, StatefulOracle.experiment_prod_ofStateless]
   apply Verifier.soundnessUsing_of_rbrSoundness (init := world.init)
     (freshChallengesAt_addLift world.withImports.impl draw)
-  have hacc (stmt : StmtIn) (tr : Generic.Transcript plainRoles protocol) :
+  have hacc (stmt : StmtIn) (tr : Transcript protocol) :
       (∃ st : world.withImports.State,
         (V.liftWorld (ambient := unifSpec + ambient)).validAcceptanceUsing world.withImports.impl
           (fun x => x.run' st) outputLanguage stmt tr) ↔
@@ -1074,12 +1074,12 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
                   ε (spineChallenge oracleRoles pathPrefix h)) :
     V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  intro ProverOut stmt hlang (p : Generic.Prover oracleRoles ambient protocol ProverOut)
+  intro ProverOut stmt hlang (p : OracleProver ambient protocol ProverOut)
   change Pr{let obs ← (do (simulateQ H (V.run stmt.1 stmt.2 p)).run' (← init))}[_] ≤ _
   refine prEvent_bind_le_of_forall_le _ _ _ fun st => ?_
   let liftAmbient : QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)) :=
     (QueryImpl.id' (ambient + challengeSpec oracleRoles protocol)).restrictLeft
-  let k : (tr : Generic.Transcript oracleRoles protocol) → ProverOut tr →
+  let k : (tr : OracleTranscript protocol) → ProverOut tr →
       OracleComp (ambient + challengeSpec oracleRoles protocol)
         (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
           fun tr out =>
@@ -1288,7 +1288,7 @@ theorem OracleVerifier.soundness_of_rbrSoundness
     StatefulOracle.experiment_reassocRight, StatefulOracle.experiment_prod_ofStateless]
   apply OracleVerifier.soundnessUsing_of_rbrSoundness (init := world.init)
     (freshChallengesAt_addLift world.withImports.impl draw)
-  have hacc (stmt : StmtIn × inputOracles.Data) (tr : Generic.Transcript oracleRoles protocol) :
+  have hacc (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol) :
       (∃ st : world.withImports.State,
         (V.liftWorld (ambient := unifSpec + ambient)).validAcceptanceUsing world.withImports.impl
           (fun x => x.run' st) outputLanguage stmt tr) ↔

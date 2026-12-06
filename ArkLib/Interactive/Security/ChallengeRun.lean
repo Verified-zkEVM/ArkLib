@@ -113,8 +113,8 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
 challenge keys and uses each at most once. The prover's private coin and world queries preserve
 the set of available keys. -/
 theorem freshChallengeQueries_run_keyed {P : PFunctor.{uA, 0}}
-    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit} {ProverOut : Generic.Transcript
-      roles
+    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit} {ProverOut :
+      Generic.Transcript roles
       protocol → Type}
     (p : Generic.Prover roles (unifSpec + ambient) protocol ProverOut)
     (key : ChallengeNode roles protocol → κ) (decode : ∀ c, chal (key c) → challengeSpec roles
@@ -130,8 +130,8 @@ theorem freshChallengeQueries_run_keyed {P : PFunctor.{uA, 0}}
 /-- With challenge nodes as keys, the sampler queries each challenge node at most once in a run.
 The prover queries only the coin and world slots. -/
 theorem freshChallengeQueries_run {P : PFunctor.{uA, 0}}
-    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit} {ProverOut : Generic.Transcript
-      roles
+    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit} {ProverOut :
+      Generic.Transcript roles
       protocol → Type}
     (p : Generic.Prover roles (unifSpec + ambient) protocol ProverOut) :
     FreshKeyQueries keySlot Set.univ

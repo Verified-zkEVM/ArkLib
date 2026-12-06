@@ -30,6 +30,8 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
 * `Generic.Prover roles ambient protocol ProverOut`: a prover for the protocol `protocol` with
   output `ProverOut tr` after the transcript `tr`. The role assignment `roles` makes it a plain
   prover (`plainRoles`) or an oracle prover (`oracleRoles`).
+* `Prover ambient protocol ProverOut`: `Generic.Prover` at `plainRoles`, the prover of a plain
+  protocol. `OracleProver` in `ArkLib.Interactive.Oracle.Prover` is the same at `oracleRoles`.
 * `Readable.Prover`: the plain prover, written by recursion on the protocol.
 * `Generic.Prover.simulate impl p`: the prover `p` with its oracle queries answered by `impl`.
 
@@ -72,32 +74,35 @@ abbrev Generic.Prover {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     (ProverOut : Generic.Transcript roles protocol → Type) := Focal roles (OracleComp ambient)
       protocol ProverOut
 
+/-- A prover for the plain protocol `protocol`: `Generic.Prover` at the role assignment
+`plainRoles`. Every step is an oracle computation in `ambient`. After the full transcript `tr` the
+prover outputs a value of type `ProverOut tr`. -/
+abbrev Prover {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
+    (ProverOut : Transcript protocol → Type) := Generic.Prover plainRoles ambient protocol ProverOut
+
 section Plain
 
 variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- At the end of a plain protocol, the prover computes its output. -/
-theorem Prover.done_eq (ProverOut : Generic.Transcript plainRoles Protocol.done → Type) :
-    Generic.Prover plainRoles ambient Protocol.done ProverOut = OracleComp ambient (ProverOut ⟨⟩) :=
-      rfl
+theorem Prover.done_eq (ProverOut : Transcript Protocol.done → Type) :
+    Prover ambient Protocol.done ProverOut = OracleComp ambient (ProverOut ⟨⟩) := rfl
 
 /-- At a message, the prover computes the message `x` together with its prover for the rest of
 the protocol after `x`. -/
 theorem Prover.message_eq (X : Type) (rest : X → Protocol)
-    (ProverOut : Generic.Transcript plainRoles (Protocol.message X rest) → Type) :
-    Generic.Prover plainRoles ambient (Protocol.message X rest) ProverOut =
-      OracleComp ambient ((x : X) × Generic.Prover plainRoles ambient (rest x) (fun tr => ProverOut
-        ⟨x,
+    (ProverOut : Transcript (Protocol.message X rest) → Type) :
+    Prover ambient (Protocol.message X rest) ProverOut =
+      OracleComp ambient ((x : X) × Prover ambient (rest x) (fun tr => ProverOut ⟨x,
         tr⟩)) :=
   rfl
 
 /-- At a challenge, the prover computes its prover for the rest of the protocol after each
 challenge `c`. -/
 theorem Prover.challenge_eq (C : Type) (rest : Protocol)
-    (ProverOut : Generic.Transcript plainRoles (Protocol.challenge C rest) → Type) :
-    Generic.Prover plainRoles ambient (Protocol.challenge C rest) ProverOut =
-      OracleComp ambient ((c : C) → Generic.Prover plainRoles ambient rest (fun tr => ProverOut ⟨c,
-        tr⟩)) :=
+    (ProverOut : Transcript (Protocol.challenge C rest) → Type) :
+    Prover ambient (Protocol.challenge C rest) ProverOut =
+      OracleComp ambient ((c : C) → Prover ambient rest (fun tr => ProverOut ⟨c, tr⟩)) :=
   rfl
 
 end Plain
@@ -106,7 +111,7 @@ namespace Readable
 
 /-- The prover of a plain protocol, by recursion on the protocol. After the readable transcript
 `tr` (`Readable.Transcript`) the prover outputs a value of type `ProverOut tr`. `prover_eq` proves
-that it is the type `Interactive.Generic.Prover plainRoles` used by the library.
+that it is the type `Interactive.Prover` used by the library.
 
 * At `done` the prover computes its output.
 * At `message X rest` it computes a message `x : X` and its prover for `rest x`.
@@ -122,12 +127,12 @@ def Prover {ι : Type} (ambient : OracleSpec ι) :
   | .liftBind (.challenge C) rest, ProverOut =>
     OracleComp ambient ((c : C) → Prover ambient (rest ()) (fun tr => ProverOut ⟨c, tr⟩))
 
-/-- The readable prover `Readable.Prover` is the library's `Interactive.Generic.Prover plainRoles`.
-The library indexes the output by its own transcripts, which `Transcript.ofTranscript` converts. -/
+/-- The readable prover `Readable.Prover` is the library's `Interactive.Prover`. The
+library indexes the output by its own transcripts, which `Transcript.ofTranscript` converts. -/
 theorem prover_eq {ι : Type} (ambient : OracleSpec ι) :
     (protocol : Protocol) → (ProverOut : Transcript protocol → Type) →
       Prover ambient protocol ProverOut =
-        Interactive.Generic.Prover plainRoles ambient protocol (fun tr => ProverOut
+        Interactive.Prover ambient protocol (fun tr => ProverOut
           (Transcript.ofTranscript tr))
   | Protocol.done, _ => rfl
   | Protocol.message X rest, ProverOut =>
@@ -147,8 +152,8 @@ node and at the leaf unfold in other modules. -/
 def Generic.Prover.simulate {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m) : {protocol : FreeM P Unit} →
-    {ProverOut : Generic.Transcript roles protocol → Type} → Generic.Prover roles ambient protocol
-      ProverOut →
+    {ProverOut : Generic.Transcript roles protocol → Type} → Generic.Prover roles ambient
+      protocol ProverOut →
       Focal roles m protocol ProverOut
   | .pure _, _, p => simulateQ impl p
   | .liftBind a _, _, p =>
@@ -157,11 +162,11 @@ def Generic.Prover.simulate {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P role
 
 /-- Lift a prover that uses only ambient queries into the interface with private coins. -/
 abbrev Generic.Prover.withCoins {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
-    {ι : Type} {ambient : OracleSpec ι} {protocol' : FreeM P Unit} {ProverOut : Generic.Transcript
-      roles
+    {ι : Type} {ambient : OracleSpec ι} {protocol' : FreeM P Unit} {ProverOut :
+      Generic.Transcript roles
       protocol' → Type}
-    (p : Generic.Prover roles ambient protocol' ProverOut) : Generic.Prover roles (unifSpec +
-      ambient)
+    (p : Generic.Prover roles ambient protocol' ProverOut) : Generic.Prover roles
+      (unifSpec + ambient)
       protocol' ProverOut :=
   p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient)))
 
@@ -191,8 +196,8 @@ theorem Generic.Prover.simulate_joinSlot {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly0} {ι : Type}
     {ambient : OracleSpec ι} {m : Type → Type} [Monad m] [LawfulMonad m]
     (impl : QueryImpl ambient m) {protocol : FreeM P Unit}
-    {ProverOut : Generic.Transcript roles protocol → Type} (p : OracleComp ambient (Generic.Prover
-      roles ambient
+    {ProverOut : Generic.Transcript roles protocol → Type} (p : OracleComp ambient
+      (Generic.Prover roles ambient
       protocol ProverOut)) :
     Generic.Prover.simulate impl (Strategy.joinSlot p) =
       Strategy.joinSlot (Generic.Prover.simulate impl <$> simulateQ impl p) := by

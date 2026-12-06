@@ -117,7 +117,7 @@ abbrev input {StmtIn : Type} {B : OracleBundle} {c : StageChain ambient StmtIn B
 witness, read at the last stage. -/
 def Out : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} → {Win Wfin :
     Type} →
-    Provers c Win Wfin → Generic.Transcript oracleRoles c.protocol → Type
+    Provers c Win Wfin → OracleTranscript c.protocol → Type
   | StmtIn, B, _, _, Wfin, .nil _ => fun _ => (_ : StmtIn × B.Data) × Wfin
   | _, _, .cons _ _ _ rest, _, _, .cons _ _ _ next =>
     splitOut (protocol₂ := fun path' => (rest path').protocol) fun path' => (next path').Out

@@ -70,7 +70,7 @@ def twoMoves : Protocol :=
   .liftBind (.message Nat) fun _ => .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- Its transcripts are data in `Type`. -/
-example : Type := Generic.Transcript plainRoles twoMoves
+example : Type := Transcript twoMoves
 
 /-- The protocol types are the free monads over the position polynomials, at `Type 1`. -/
 example : (Protocol : Type 1) = FreeM PlainPoly Unit := rfl
@@ -113,8 +113,8 @@ example (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM 
     Generic.Transcript
     roles protocol₁)
     (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) :
-    Generic.Transcript.split protocol₁ protocol₂ (Generic.Transcript.append protocol₁ protocol₂ tr₁
-      tr₂) = ⟨tr₁,
+    Generic.Transcript.split protocol₁ protocol₂ (Generic.Transcript.append protocol₁ protocol₂
+      tr₁ tr₂) = ⟨tr₁,
       tr₂⟩ :=
   Generic.Transcript.split_append protocol₁ protocol₂ tr₁ tr₂
 
@@ -281,7 +281,7 @@ def handler : QueryImpl (smallAmbient + challengeSpec oracleRoles oracleDone) Id
   | .inr c => c.val.elim
 
 /-- The prover of the protocol with no rounds. -/
-def idle : Generic.Prover oracleRoles smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
+def idle : OracleProver smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
 
 /-- The run on input data that is `3` at every index. -/
 def observation := simulateQ handler (runnable.run () (fun _ => 3) idle)

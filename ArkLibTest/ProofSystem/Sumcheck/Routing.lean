@@ -181,15 +181,13 @@ def compatible : OracleVerifier.OutputCompatibility firstVerifier fun _ => secon
 def routed := firstVerifier.append (fun _ => secondVerifier) compatible
 
 /-- The prover's leaf action: event `3`, and the output `hidden + tag` plus its answer. -/
-def finishProver (hidden tag : ℕ) : Generic.Prover oracleRoles events (protocol K 1 0) (fun _ => ℕ)
-    :=
+def finishProver (hidden tag : ℕ) : OracleProver events (protocol K 1 0) (fun _ => ℕ) :=
   ((fun fin => hidden + tag + fin) <$> event 3 : OracleComp events ℕ)
 
 /-- The prover sends `2 X + 1`; after the challenge `r`, event `2` gives a tag, and it sends
 `X + 3 r + 1 + bump`; after the last challenge, event `3` gives another. Its private output is
 `hidden` plus both answers. -/
-def wholeProver (hidden : ℕ) (bump : K) : Generic.Prover oracleRoles events (protocol K 1 2) (fun _
-    => ℕ) :=
+def wholeProver (hidden : ℕ) (bump : K) : OracleProver events (protocol K 1 2) (fun _ => ℕ) :=
   consProver (affine 2 1) fun r => Strategy.joinSlot ((fun tag =>
     consProver (affine 1 (3 * r + 1 + bump)) fun _ => finishProver hidden tag) <$> event 2)
 
@@ -218,7 +216,7 @@ theorem run_wholeProver (hidden : ℕ) (bump : K) :
       let fin ← eventE 3
       pure (⟨consTranscript (affine 2 1) r
         (consTranscript (affine 1 (3 * r + 1 + bump)) s ⟨⟩), hidden + tag + fin, ⟨⟩⟩ :
-          (_ : Generic.Transcript oracleRoles (protocol K 1 2)) × ℕ × PUnit)) := by
+          (_ : OracleTranscript (protocol K 1 2)) × ℕ × PUnit)) := by
   rw [wholeProver, simulate_consProver, run_consProver]
   refine bind_congr fun r => ?_
   rw [Generic.Prover.simulate_joinSlot, run_joinSlot]
@@ -262,7 +260,7 @@ theorem checkVerdict_first (target : K) (msg : K⦃≤ 1⦄[X]) (chal : K) :
     rfl
 
 /-- The transcript of the whole prover at the challenges `r` and `s`. -/
-abbrev wholeTranscript (bump r s : K) : Generic.Transcript oracleRoles (protocol K 1 2) :=
+abbrev wholeTranscript (bump r s : K) : OracleTranscript (protocol K 1 2) :=
   consTranscript (affine 2 1) r (consTranscript (affine 1 (3 * r + 1 + bump)) s ⟨⟩)
 
 /-- The composite verdict on the whole prover's transcript: the first check, then the Sumcheck
@@ -277,8 +275,7 @@ def routedVerdict (target bump : K) (x : ∀ i, Spec.OracleStatement K 2 1 i) (r
 
 /-- The composite's output oracle is the exported polynomial at the first challenge. -/
 theorem compatible_output (target r : K) (msg : K⦃≤ 1⦄[X])
-    (tail : Generic.Transcript oracleRoles (protocol K 1 1)) (x : ∀ i, Spec.OracleStatement K 2 1 i)
-      :
+    (tail : OracleTranscript (protocol K 1 1)) (x : ∀ i, Spec.OracleStatement K 2 1 i) :
     (compatible.outputMap target _
         (toView ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩)).f
       ((x, (oracleMessages ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩))) =

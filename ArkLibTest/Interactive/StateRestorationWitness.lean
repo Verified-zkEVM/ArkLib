@@ -280,21 +280,21 @@ example (ε : ℝ≥0∞) :
       have hq := ((isQueryBoundP_query_bind_iff counts q next 0).mp hbound).1
       exact hq.elim (fun h => (h trivial).elim) (fun h => (Nat.lt_irrefl 0 h).elim)
 
-private def challenge (tr : Generic.Transcript plainRoles protocol) : Bool := tr.1
+private def challenge (tr : Transcript protocol) : Bool := tr.1
 
 private def acceptTrue : Verifier emptySpec protocol Unit (fun _ => Unit) where
   decide _ _ view := OptionT.mk (pure (if challenge view.val = true then some () else none))
 
-private abbrev Witness (_ : Unit) (tr : Generic.Transcript plainRoles protocol) :=
+private abbrev Witness (_ : Unit) (tr : Transcript protocol) :=
   { _u : Unit // challenge tr = true }
 
-private def decodeRBR (stmt : Unit) (tr : Generic.Transcript plainRoles protocol) (_ : Unit) :
+private def decodeRBR (stmt : Unit) (tr : Transcript protocol) (_ : Unit) :
     Option (Witness stmt tr) :=
   if h : challenge tr = true then some ⟨(), h⟩ else none
 
 private abbrev unitRelation : Relation Unit := .ofRel fun _ (_ : Unit) => True
 
-private def relOut (stmt : Unit) (tr : Generic.Transcript plainRoles protocol) (_ : Unit)
+private def relOut (stmt : Unit) (tr : Transcript protocol) (_ : Unit)
     (_ : Witness stmt tr) : Prop := True
 
 private theorem rbr :

@@ -123,9 +123,8 @@ private theorem support_renameQueries {ι α : Type} (ambient : OracleSpec ι) (
 
 /-- Map an outcome of `protocolOn` to another carrier: the transcript by `f`, the prover
 output by `g`, and the oracle part of the verdict by `dmap`. -/
-def mapOutcome (f : M → M') (k : ℕ) {Out : Generic.Transcript oracleRoles (protocolOn R M eval k) →
-    Type}
-    {Out' : Generic.Transcript oracleRoles (protocolOn R M' eval' k) → Type}
+def mapOutcome (f : M → M') (k : ℕ) {Out : OracleTranscript (protocolOn R M eval k) → Type}
+    {Out' : OracleTranscript (protocolOn R M' eval' k) → Type}
     (g : ∀ tr, Out tr → Out' (Interpreted.mapTranscript f k tr)) {T B B' : Type} (dmap : B → B')
     (obs : Outcome oracleRoles (protocolOn R M eval k) Out (fun _ => T × B)) :
     Outcome oracleRoles (protocolOn R M' eval' k) Out' (fun _ => T × B') :=
@@ -181,7 +180,7 @@ omit [SampleableType R] in
 decoded transcript of the mapped run. -/
 theorem simulateQ_decideOn {κ : Type} {spec' : OracleSpec κ}
     (amb : QueryImpl ambient (OracleComp spec')) (stmt : Spec.StatementRound R n 0)
-    (data : inputs.Data) (tr : Generic.Transcript oracleRoles (protocolOn R M eval n)) :
+    (data : inputs.Data) (tr : OracleTranscript (protocolOn R M eval n)) :
     simulateQ (QueryImpl.addLift amb ((pathBundle inputs (protocolOn R M eval n)
         tr.path).answer (data, oracleMessages _ tr)))
       ((verifierOn R deg n D ambient M eval inputs).decide stmt _ (toView _ tr)).run =
@@ -210,8 +209,8 @@ omit [SampleableType R] in
 the sampler, then return the legacy verdict of the decoded transcript of the mapped run, with
 the input data as output oracle. -/
 theorem run_verifierOn (stmt : Spec.StatementRound R n 0) (data : inputs.Data)
-    {Out : Generic.Transcript oracleRoles (protocolOn R M eval n) → Type}
-    (P : Generic.Prover oracleRoles ambient (protocolOn R M eval n) Out) :
+    {Out : OracleTranscript (protocolOn R M eval n) → Type}
+    (P : OracleProver ambient (protocolOn R M eval n) Out) :
     (verifierOn R deg n D ambient M eval inputs).run stmt data P =
       (fun x => (⟨x.1, x.2.1, (legacyVerdict R deg n D ambient stmt
           (decodeTranscript n (polyTranscript f n x.1))).map fun t => (t, data)⟩ :
@@ -235,10 +234,10 @@ of the interpreted prover against the verifier at the polynomial carrier. Messag
 `f`, the prover output by `g` and the output oracle data by `dmap`. -/
 theorem run_eq_interpret (inputs' : OracleBundle)
     (dmap : inputs.Data → inputs'.Data) (stmt : Spec.StatementRound R n 0) (data : inputs.Data)
-    {Out : Generic.Transcript oracleRoles (protocolOn R M eval n) → Type}
-    {Out' : Generic.Transcript oracleRoles (protocol R deg n) → Type}
+    {Out : OracleTranscript (protocolOn R M eval n) → Type}
+    {Out' : OracleTranscript (protocol R deg n) → Type}
     (g : ∀ tr, Out tr → Out' (polyTranscript f n tr))
-    (P : Generic.Prover oracleRoles ambient (protocolOn R M eval n) Out) :
+    (P : OracleProver ambient (protocolOn R M eval n) Out) :
     simulateQ (renameQueries (M' := R⦃≤ deg⦄[X]) (eval' := fun p x => p.val.eval x) ambient n)
         (mapOutcome f n g dmap <$>
           (verifierOn R deg n D ambient M eval inputs).run stmt data P) =
@@ -301,8 +300,8 @@ variable {R M N : Type} {eval : M → R → R} {evalN : N → R → R}
 
 /-- The passive interpreted verifier is a map of the prover-sampler run. -/
 theorem run_interpreted (k : ℕ) (st : State k) (data : inputs.Data)
-    {Out : Generic.Transcript oracleRoles (protocolOn R M eval k) → Type}
-    (P : Generic.Prover oracleRoles ambient (protocolOn R M eval k) Out) :
+    {Out : OracleTranscript (protocolOn R M eval k) → Type}
+    (P : OracleProver ambient (protocolOn R M eval k) Out) :
     (Interpreted.verifier ambient inputs checks finish k).run st data P =
       (fun x => (⟨x.1, x.2.1,
         (Interpreted.verdict eval checks finish k st x.1).map (fun t => (t, data))⟩ :
@@ -321,10 +320,10 @@ include hf in
 /-- Interpreting messages and retained data preserves the whole passive verifier run,
 including every private effect and dependent prover output. -/
 theorem run_interpreted_eq (k : ℕ) (st : State k) (dmap : inputs.Data → outputs.Data)
-    (data : inputs.Data) {Out : Generic.Transcript oracleRoles (protocolOn R M eval k) → Type}
-    {Out' : Generic.Transcript oracleRoles (protocolOn R N evalN k) → Type}
+    (data : inputs.Data) {Out : OracleTranscript (protocolOn R M eval k) → Type}
+    {Out' : OracleTranscript (protocolOn R N evalN k) → Type}
     (g : ∀ tr, Out tr → Out' (Interpreted.mapTranscript f k tr))
-    (P : Generic.Prover oracleRoles ambient (protocolOn R M eval k) Out) :
+    (P : OracleProver ambient (protocolOn R M eval k) Out) :
     simulateQ (renameQueries (M' := N) (eval' := evalN) ambient k)
       (mapOutcome f k g dmap <$>
         (Interpreted.verifier ambient inputs checks finish k).run st data P) =
@@ -417,14 +416,14 @@ section Observe
 variable (R : Type) [CommSemiring R] (deg n : ℕ)
 
 /-- The outcome of a computable Sumcheck run with prover output `Out`. -/
-abbrev RunOutcome (Out : Generic.Transcript oracleRoles (protocol R deg n) → Type) :=
+abbrev RunOutcome (Out : OracleTranscript (protocol R deg n) → Type) :=
   Outcome oracleRoles (protocol R deg n) Out
     (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ _ : Unit, Input R deg n)
 
 variable {R deg n} in
 /-- Read a run's verdict: the accepted statement, and the output oracle evaluated at the accepted
 challenges, computed from the CompPoly data. -/
-def observe {Out : Generic.Transcript oracleRoles (protocol R deg n) → Type}
+def observe {Out : OracleTranscript (protocol R deg n) → Type}
     (obs : RunOutcome R deg n Out) :
     Option (Spec.StatementRound R n (Fin.last n) × R) :=
   obs.2.2.map fun v => (v.1, (v.2 ()).val.eval v.1.challenges)
@@ -506,8 +505,8 @@ def honestOutputMap (o : HonestOutput R deg n) : Sumcheck.HonestOutput R deg n :
 message is read through `toMessage`, every effect is kept, and the output is mapped by `g`. It
 is used only in proofs. -/
 noncomputable def interpretProver {m : Type → Type} [Functor m] {k : ℕ}
-    {Out : Generic.Transcript oracleRoles (protocol R deg k) → Type}
-    {Out' : Generic.Transcript oracleRoles (Sumcheck.protocol R deg k) → Type}
+    {Out : OracleTranscript (protocol R deg k) → Type}
+    {Out' : OracleTranscript (Sumcheck.protocol R deg k) → Type}
     (g : ∀ tr, Out tr → Out' (polyTranscript (toMessage R deg) k tr))
     (P : Focal oracleRoles m (protocol R deg k) Out) :
     Focal oracleRoles m (Sumcheck.protocol R deg k) Out' :=
@@ -683,10 +682,10 @@ about the raw decision queries, their order or their charges needs its own law. 
 theorem interval_run_eq_interpret [BEq R] [LawfulBEq R]
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
-    {Out : Generic.Transcript oracleRoles (protocol R deg count) → Type}
-    {Out' : Generic.Transcript oracleRoles (Sumcheck.protocol R deg count) → Type}
+    {Out : OracleTranscript (protocol R deg count) → Type}
+    {Out' : OracleTranscript (Sumcheck.protocol R deg count) → Type}
     (g : ∀ tr, Out tr → Out' (polyTranscript (toMessage R deg) count tr))
-    (P : Generic.Prover oracleRoles ambient (protocol R deg count) Out) :
+    (P : OracleProver ambient (protocol R deg count) Out) :
     simulateQ (renameQueries (M' := R⦃≤ deg⦄[X])
       (eval' := fun p x => p.val.eval x) ambient count)
       (mapOutcome (toMessage R deg) count g (interpretInput R deg n) <$>
@@ -795,8 +794,8 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
     (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
-    {Out : Generic.Transcript oracleRoles (protocol R deg count) → Type}
-    (P : Generic.Prover oracleRoles ambient (protocol R deg count) Out)
+    {Out : OracleTranscript (protocol R deg count) → Type}
+    (P : OracleProver ambient (protocol R deg count) Out)
     (hfalse : ¬ indexedRelation D _ stmt (toPolynomial (data ()).val (data ()).property)) :
     Pr{let obs ← ((world.prod (.ofStateless
       (challengeQueryImpl oracleRoles (protocol R deg count)))).experiment
@@ -804,8 +803,7 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
         ∃ t, obs.2.2 = some t ∧
           indexedRelation D _ t.1 (toPolynomial (t.2 ()).val (t.2 ()).property)] ≤
       (count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
-  let Out' : Generic.Transcript oracleRoles (Sumcheck.protocol R deg count) → Type := fun _ => Σ tr,
-      Out tr
+  let Out' : OracleTranscript (Sumcheck.protocol R deg count) → Type := fun _ => Σ tr, Out tr
   have hb := execute_soundness D ambient world start count finish stmt
     (interpretInput R deg n data)
     (Interpreted.transportFocal (evaluateN := evaluate R deg) id count
@@ -871,8 +869,8 @@ theorem interval_soundness_list (domain : List R) [SampleableType R] [Fintype R]
     (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
-    {Out : Generic.Transcript oracleRoles (protocol R deg count) → Type}
-    (P : Generic.Prover oracleRoles ambient (protocol R deg count) Out)
+    {Out : OracleTranscript (protocol R deg count) → Type}
+    (P : OracleProver ambient (protocol R deg count) Out)
     (hfalse : ¬ indexedRelation domain.get _ stmt (toPolynomial (data ()).val (data ()).property)) :
     Pr{let obs ← ((world.prod (.ofStateless
       (challengeQueryImpl oracleRoles (protocol R deg count)))).experiment
@@ -889,8 +887,8 @@ theorem interval_soundness_injective (embedding : Fin d ↪ R)
     (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, Input R deg n)
-    {Out : Generic.Transcript oracleRoles (protocol R deg count) → Type}
-    (P : Generic.Prover oracleRoles ambient (protocol R deg count) Out)
+    {Out : OracleTranscript (protocol R deg count) → Type}
+    (P : OracleProver ambient (protocol R deg count) Out)
     (hfalse : ¬ indexedRelation (⇑embedding) _ stmt
       (toPolynomial (data ()).val (data ()).property)) :
     Pr{let obs ← ((world.prod (.ofStateless
@@ -911,8 +909,8 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R]
 
 private theorem run_liftWorld_coins (stmt : Spec.StatementRound R n 0)
     (data : ∀ _ : Unit, Input R deg n)
-    {Out : Generic.Transcript oracleRoles (protocol R deg n) → Type}
-    (P : Generic.Prover oracleRoles (unifSpec + ambient) (protocol R deg n) Out) :
+    {Out : OracleTranscript (protocol R deg n) → Type}
+    (P : OracleProver (unifSpec + ambient) (protocol R deg n) Out) :
     ((verifier R deg n D ambient).liftWorld (ambient := unifSpec + ambient)).run stmt data P =
       (verifier R deg n D (unifSpec + ambient)).run stmt data P := by
   rw [OracleVerifier.run_eq_decideWith, OracleVerifier.run_eq_decideWith]
@@ -941,8 +939,8 @@ compares runs after the verifier's bundle queries are answered. A statement abou
 decision queries, their order or their charges needs its own law. -/
 theorem full_run_interval (stmt : Spec.StatementRound R n 0)
     (data : ∀ _ : Unit, Input R deg n)
-    {Out : Generic.Transcript oracleRoles (protocol R deg n) → Type}
-    (P : Generic.Prover oracleRoles ambient (protocol R deg n) Out) :
+    {Out : OracleTranscript (protocol R deg n) → Type}
+    (P : OracleProver ambient (protocol R deg n) Out) :
     outcomeOfSpec <$> (verifier R deg n D ambient).run stmt data P =
       (intervalVerifier (⇑D) ambient 0 n (by omega)).run (RoundStatement.ofSpec stmt) data P := by
   have hc := run_verifierOn D (ambient := ambient) (inputFamily R deg n)
@@ -987,7 +985,7 @@ prover and every prover output type. Challenges are sampled uniformly. The proof
 `interval_soundness` at endpoints `0, n` through `full_run_interval`, preserving the transcript,
 private output and original computational input. -/
 theorem soundness [Fintype R] [IsDomain R] :
-    ∀ Out : Generic.Transcript oracleRoles (protocol R deg n) → Type,
+    ∀ Out : OracleTranscript (protocol R deg n) → Type,
       letI : MeasurableSpace (RunOutcome R deg n Out) := ⊤
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out) (world.prod

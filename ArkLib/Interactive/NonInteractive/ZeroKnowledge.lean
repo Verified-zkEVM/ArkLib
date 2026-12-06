@@ -69,7 +69,7 @@ abbrev ZKSimulator (world : ProgrammableOracle ambient) (StmtIn ProofType : Type
   StmtIn → OracleComp (unifSpec + ambient) (Option (ProofType × world.Program))
 
 variable {WitIn : StmtIn → Type} {StmtOut : ProofType → Type}
-  {ProverOut : Generic.Transcript plainRoles (Protocol.narg ProofType) → Type}
+  {ProverOut : Transcript (Protocol.narg ProofType) → Type}
 
 /-- Run the honest prover, execute its terminal computation for its effects on the shared world,
 and return only the proof. -/

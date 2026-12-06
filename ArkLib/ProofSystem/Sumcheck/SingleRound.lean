@@ -46,14 +46,14 @@ theorem roundPath_eq (p : Path (round R deg)) : p = roundPath R deg := by
 variable {R deg}
 
 /-- The full transcript of a round with the given message and challenge. -/
-def roundTranscript (msg : R⦃≤ deg⦄[X]) (chal : R) : Generic.Transcript oracleRoles (round R deg) :=
+def roundTranscript (msg : R⦃≤ deg⦄[X]) (chal : R) : OracleTranscript (round R deg) :=
   ⟨msg, ⟨chal, ⟨⟩⟩⟩
 
 /-- The round polynomial recorded in a round transcript. -/
-def roundMessage (tr : Generic.Transcript oracleRoles (round R deg)) : R⦃≤ deg⦄[X] := tr.1
+def roundMessage (tr : OracleTranscript (round R deg)) : R⦃≤ deg⦄[X] := tr.1
 
 /-- The challenge recorded in a round transcript. -/
-def roundChallenge (tr : Generic.Transcript oracleRoles (round R deg)) : R := tr.2.1
+def roundChallenge (tr : OracleTranscript (round R deg)) : R := tr.2.1
 
 /-- The message of a round transcript is the message it was built from. -/
 @[simp] theorem roundMessage_roundTranscript (msg : R⦃≤ deg⦄[X]) (chal : R) :
@@ -64,7 +64,7 @@ def roundChallenge (tr : Generic.Transcript oracleRoles (round R deg)) : R := tr
     roundChallenge (roundTranscript msg chal) = chal := rfl
 
 /-- A round transcript is determined by its message and challenge. -/
-theorem roundTranscript_eta (tr : Generic.Transcript oracleRoles (round R deg)) :
+theorem roundTranscript_eta (tr : OracleTranscript (round R deg)) :
     roundTranscript (roundMessage tr) (roundChallenge tr) = tr := by
   rcases tr with ⟨msg, ⟨chal, ⟨⟩⟩⟩
   rfl
@@ -78,7 +78,7 @@ theorem project_roundTranscript (msg : R⦃≤ deg⦄[X]) (chal : R) :
 def viewChallenge {p : Path (round R deg)} (v : View (round R deg) p) : R := v.1.2.1
 
 /-- The challenge in the view of a transcript is the transcript's challenge. -/
-@[simp] theorem viewChallenge_toView (tr : Generic.Transcript oracleRoles (round R deg)) :
+@[simp] theorem viewChallenge_toView (tr : OracleTranscript (round R deg)) :
     viewChallenge (toView (round R deg) tr) = roundChallenge tr := rfl
 
 /-- The challenge node of a round, named by shape branches alone. -/
@@ -88,17 +88,16 @@ def roundChallengeNode : ChallengeNode oracleRoles (round R deg) := ⟨.inr ⟨�
 
 The slot at the challenge node and the leaf are `pure`. The only possibly effectful slot is the
 first one, which is also `pure` here. -/
-def roundProver {m : Type → Type} [Monad m] {Out : Generic.Transcript oracleRoles (round R deg) →
-    Type}
+def roundProver {m : Type → Type} [Monad m] {Out : OracleTranscript (round R deg) → Type}
     (msg : R⦃≤ deg⦄[X]) (next : (chal : R) → Out (roundTranscript msg chal)) :
     Focal oracleRoles m (round R deg) Out :=
   pure ⟨msg, pure fun chal => pure (next chal)⟩
 
 /-- Projection of a round followed by a suffix erases the round's two private branches. -/
 @[simp] theorem project_append_round {s : OracleProtocol} (msg : R⦃≤ deg⦄[X]) (chal : R)
-    (tail : Generic.Transcript oracleRoles s) :
-    Generic.Transcript.path (roles := oracleRoles) (s := ((round R deg).append fun _ => s)) ⟨msg,
-      ⟨chal,
+    (tail : OracleTranscript s) :
+    Generic.Transcript.path (roles := oracleRoles) (s := ((round R deg).append fun _ =>
+      s)) ⟨msg, ⟨chal,
       tail⟩⟩ =
       ⟨⟨⟩, ⟨⟨⟩, tail.path⟩⟩ := rfl
 
@@ -107,7 +106,7 @@ section Run
 
 /-- Splitting the shape of a round followed by a suffix recovers the suffix shape. -/
 theorem split_round_suffix {s : OracleProtocol} (msg : R⦃≤ deg⦄[X]) (chal : R)
-    (tail : Generic.Transcript oracleRoles s) :
+    (tail : OracleTranscript s) :
     (Path.split (round R deg) (fun _ => s)
       (Generic.Transcript.path (roles := oracleRoles) (s := _) ⟨msg, ⟨chal, tail⟩⟩)).2 =
         tail.path := rfl
@@ -121,7 +120,7 @@ theorem samplerEnd_round {m : Type → Type} [Monad m]
 
 /-- Running the honest round against the sampler draws once and records the honest message. -/
 theorem run_roundProver {m : Type → Type} [Monad m] [LawfulMonad m]
-    {Out : Generic.Transcript oracleRoles (round R deg) → Type}
+    {Out : OracleTranscript (round R deg) → Type}
     (msg : R⦃≤ deg⦄[X]) (next : (chal : R) → Out (roundTranscript msg chal))
     (draw : (c : ChallengeNode oracleRoles (round R deg)) → m (challengeSpec oracleRoles _ c)) :
     Interaction.TwoParty.Lens.run (round R deg) (roundProver msg next)
@@ -139,7 +138,7 @@ theorem run_roundProver {m : Type → Type} [Monad m] [LawfulMonad m]
   erw [LawfulMonad.pure_bind]
   simp only [sampler, samplerEnd, roundChallengeNode,
     PureEnd.toStrategy, PureEnd.mapOutput]
-  let result (chal : R) : (tr : Generic.Transcript oracleRoles _) × Out tr × PUnit :=
+  let result (chal : R) : (tr : OracleTranscript _) × Out tr × PUnit :=
     ⟨⟨msg, ⟨chal, ⟨⟩⟩⟩, next chal, ⟨⟩⟩
   refine Eq.trans (b := (draw roundChallengeNode >>= fun chal => pure (result chal))) ?_ ?_
   · refine bind_congr fun (chal : R) => ?_
@@ -154,8 +153,7 @@ section Routing
 variable {s : OracleProtocol}
 
 /-- The view of a round followed by `s` splits into the round's view and the view of `s`. -/
-theorem split_toView_round (msg : R⦃≤ deg⦄[X]) (chal : R) (tail : Generic.Transcript oracleRoles s)
-    :
+theorem split_toView_round (msg : R⦃≤ deg⦄[X]) (chal : R) (tail : OracleTranscript s) :
     View.split (round R deg) (fun _ => s) _
         (toView ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩) =
       (toView (round R deg) ⟨msg, ⟨chal, ⟨⟩⟩⟩, toView s tail) := by
@@ -168,18 +166,18 @@ theorem split_toView_round (msg : R⦃≤ deg⦄[X]) (chal : R) (tail : Generic.
 variable (inputs : OracleBundle)
 
 /-- The first round of a transcript of a round followed by `s`. -/
-def appendHead (tr : Generic.Transcript oracleRoles ((round R deg).append fun _ => s)) :
-    Generic.Transcript oracleRoles (round R deg) :=
+def appendHead (tr : OracleTranscript ((round R deg).append fun _ => s)) :
+    OracleTranscript (round R deg) :=
   ⟨tr.1, ⟨tr.2.1, ⟨⟩⟩⟩
 
 /-- The transcript of `s` after the first round. -/
-def appendTail (tr : Generic.Transcript oracleRoles ((round R deg).append fun _ => s)) :
-    Generic.Transcript oracleRoles s :=
+def appendTail (tr : OracleTranscript ((round R deg).append fun _ => s)) :
+    OracleTranscript s :=
   tr.2.2
 
 /-- The first round of a run of a round followed by `s` sees the inputs and its own message. -/
 theorem prefixRoute_round (x : inputs.Data) (msg : R⦃≤ deg⦄[X]) (chal : R)
-    (tail : Generic.Transcript oracleRoles s) :
+    (tail : OracleTranscript s) :
     (OracleVerifier.prefixRoute (inputOracles := inputs) (protocol₁ := round R deg) (protocol₂ :=
       fun _ => s)
         (Generic.Transcript.path (roles := oracleRoles) (s := _) ⟨msg, ⟨chal, tail⟩⟩)).f

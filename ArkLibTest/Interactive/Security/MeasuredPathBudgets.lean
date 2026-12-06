@@ -132,12 +132,12 @@ def deepStages : deepState.MeasuredStages Nat where
   leaf _ _ _ := BudgetedProgram.ofFun _
 
 /-- The chain transcript. -/
-def chainPath : (n : Nat) → Generic.Transcript plainRoles (chain n)
+def chainPath : (n : Nat) → Transcript (chain n)
   | 0 => ⟨⟩
   | n + 1 => ⟨(), chainPath n⟩
 
 /-- The transcript of `deep` whose first message is `n`. -/
-def deepPath (n : Nat) : Generic.Transcript plainRoles deep := ⟨n, chainPath n⟩
+def deepPath (n : Nat) : Transcript deep := ⟨n, chainPath n⟩
 
 -- Disposition MP-063.
 /-- Every chain stage has budget at most one. -/
@@ -185,7 +185,7 @@ theorem deep_budget (n : Nat) : (deepStages.programAlong () (deepPath n)).budget
 -- Disposition MP-081.
 /-- Locally unit-cost instruction programs can have no global composed budget. -/
 theorem no_global_budget_of_stage_bound :
-    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Generic.Transcript plainRoles deep,
+    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript deep,
       ¬ (deepStages.programAlong () tr).budget ≤ bound := by
   refine ⟨deepStages_budgetAtMost, fun bound => ⟨deepPath (bound + 1), ?_⟩⟩
   rw [deep_budget]
@@ -234,7 +234,7 @@ theorem deep_recorded_cost (n w : Nat) :
 -- Disposition MP-119.
 /-- No global bound controls actual instruction cost, despite local budget one. -/
 theorem no_global_cost_bound_of_stage_bound :
-    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Generic.Transcript plainRoles deep,
+    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript deep,
       ¬ (deepStages.programAlong () tr).program.CostAtMost bound := by
   refine ⟨deepStages_budgetAtMost, fun bound => ⟨deepPath (bound + 1), fun h => ?_⟩⟩
   have cost_le := h.runAdd_le
@@ -246,29 +246,29 @@ theorem no_global_cost_bound_of_stage_bound :
 
 -- Disposition MP-137.
 /-- The path-length bound applies without unfolding the chosen branch. -/
-example (tr : Generic.Transcript plainRoles deep) :
+example (tr : Transcript deep) :
     (deepStages.programAlong () tr).program.CostAtMost
       ((completeSpine plainRoles tr).length • (1 : Nat)) :=
   deepStages.programAlong_costAtMost_nsmul deepStages_budgetAtMost () tr
 
 -- Disposition MP-142.
 /-- On the empty protocol, stages with zero root and leaf bounds cost nothing. -/
-example {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Generic.Transcript plainRoles
+example {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
     (.pure ⟨⟩ : Protocol) → Type}
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles (.pure ⟨⟩ : Protocol))
+    {validOutput : (stmt : StmtIn) → (tr : Transcript (.pure ⟨⟩ : Protocol))
       → W stmt tr →
       Prop}
     (F : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) StmtIn W WitIn relIn
       validOutput)
     (stages : F.MeasuredStages Nat) {stepBound : Nat} (h : stages.BudgetAtMost 0 stepBound 0)
-    (stmt : StmtIn) (tr : Generic.Transcript plainRoles (.pure ⟨⟩ : Protocol)) :
+    (stmt : StmtIn) (tr : Transcript (.pure ⟨⟩ : Protocol)) :
     (stages.programAlong stmt tr).program.CostAtMost 0 := by
   simpa [completeSpine, Cursor.Spine.length] using stages.programAlong_costAtMost_nsmul h stmt tr
 
 -- Disposition MP-149.
 /-- The empty transcript has length zero. -/
-example (tr : Generic.Transcript plainRoles (.pure ⟨⟩ : Protocol)) :
+example (tr : Transcript (.pure ⟨⟩ : Protocol)) :
     (completeSpine plainRoles tr).length = 0 := rfl
 
 -- Disposition MP-152.
@@ -360,7 +360,7 @@ def orderedStages : orderedState.MeasuredStages Nat where
   leaf _ _ _ := BudgetedProgram.ofFun _
 
 /-- The transcript of `orderedProtocol`. -/
-def orderedPath : Generic.Transcript plainRoles orderedProtocol := ⟨(), (), (), ⟨⟩⟩
+def orderedPath : Transcript orderedProtocol := ⟨(), (), (), ⟨⟩⟩
 
 /-- The extracted witness and recorded cost of the ordered extraction. -/
 def orderedObservation (w : Nat) : Option Nat × Nat :=

@@ -96,7 +96,7 @@ def verifier : OracleVerifier []ₒ (protocol rounds) Nat (fun _ => Fin 8)
       law := fun _ _ => rfl }
 
 /-- The transcript with messages 5 and 7 and challenges `first` and `second`. -/
-def path (first : Fin 8) (second : Fin 16) : Generic.Transcript oracleRoles (protocol rounds) :=
+def path (first : Fin 8) (second : Fin 16) : OracleTranscript (protocol rounds) :=
   ⟨(5 : Fin 8), ⟨first, ⟨(7 : Fin 8), ⟨second, ⟨⟩⟩⟩⟩⟩
 
 /-- The selected messages 5 and 7, each with salt `()`. -/
@@ -114,7 +114,7 @@ def adversary : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit 
 
 /-- The transcript with messages `m₁`, `m₂` and challenges `c₁`, `c₂`. -/
 def transcript (m₁ : Fin 8) (c₁ : Fin 8) (m₂ : Fin 8) (c₂ : Fin 16) :
-    Generic.Transcript oracleRoles (protocol rounds) :=
+    OracleTranscript (protocol rounds) :=
   ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
 
 -- Row 4 (StateRestorationBudget L182, observation).
@@ -218,7 +218,7 @@ example : (7 / 16 : ENNReal) < (2 + rounds.length) * (1 / 8) := by
 def Rin (z : Stmt) (w : Nat) : Prop := w ≤ z.1
 
 /-- A valid output: a challenge is `0` and the witness is at most the second message. -/
-def valid (_ : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds)) (w : Nat) : Prop :=
+def valid (_ : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) : Prop :=
   ((show Fin 8 from tr.2.1) = 0 ∨ (show Fin 16 from tr.2.2.2.1) = 0) ∧
     w ≤ (show Fin 8 from tr.2.2.1).val
 
@@ -383,15 +383,14 @@ theorem emptyTranscript_iff (z : Stmt) (w : Nat) : knowledge.toFun z (.root _) �
     Iff.rfl
 
 /-- The oracle output relation: the witness is at most the output oracle's data. -/
-def oracleRout (_ : Stmt) (_ : Generic.Transcript oracleRoles (protocol rounds))
+def oracleRout (_ : Stmt) (_ : OracleTranscript (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat) : Prop :=
   w ≤ (claim.2 ⟨⟩).val
 
 -- Row 5 (StateRestorationBudget L198, fullTranscript_iff).
 /-- On every transcript, the leaf state on the leaf witness is an accepted closed claim
 related to the witness. -/
-theorem fullTranscript_iff (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds)) (w :
-    Nat) :
+theorem fullTranscript_iff (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔
       ∃ claim, closedVerdict verifier z tr = some claim ∧ oracleRout z tr claim w := by
@@ -406,8 +405,7 @@ theorem fullTranscript_iff (z : Stmt) (tr : Generic.Transcript oracleRoles (prot
   · simp [accepted]
 
 /-- An accepted closed claim related to the witness is a valid output. -/
-theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol
-    rounds))
+theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict verifier z tr = some claim)
     (related : oracleRout z tr claim w) : valid z tr w := by
@@ -586,26 +584,24 @@ theorem stages_protocolBudgetAtMost (z : Stmt) : stages.ProtocolBudgetAtMost z 0
 
 -- Row 19 (StateRestorationBudget L369): the common stage bound gives the coarser protocol bound
 -- with equal message and challenge budgets, on every statement and transcript.
-example (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds)) :
+example (z : Stmt) (tr : OracleTranscript (protocol rounds)) :
     (stages.programAlong z tr).program.CostAtMost
       (0 + rounds.length • ((1 : Unit → Nat) + 1) + 0) :=
   stages.programAlong_costAtMost_protocol (stages_budgetAtMost_one.protocolBudgetAtMost z) tr
 
 -- Row 20 (StateRestorationBudget L381, extractionProgram_budget).
 /-- The composed program has budget two on every statement and transcript. -/
-theorem extractionProgram_budget (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds))
-    :
+theorem extractionProgram_budget (z : Stmt) (tr : OracleTranscript (protocol rounds)) :
     (stages.programAlong z tr).budget = 2 := rfl
 
 -- Row 21 (StateRestorationBudget L385, extractionProgram_costAtMost).
 /-- Every execution of the composed program costs at most two, on every statement and transcript. -/
-theorem extractionProgram_costAtMost (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol
-    rounds)) :
+theorem extractionProgram_costAtMost (z : Stmt) (tr : OracleTranscript (protocol rounds)) :
     (stages.programAlong z tr).program.CostAtMost 2 := by
   simpa only [extractionProgram_budget] using (stages.programAlong z tr).costAtMost
 
 -- Row 22 (StateRestorationBudget L390): the composed program returns the extracted witness.
-example (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds)) (w : Nat) :
+example (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
     (stages.programAlong z tr).program.run w = knowledge.extractAlong z tr w :=
   stages.run_programAlong z tr w
 
@@ -616,8 +612,7 @@ theorem extractionProgram_run (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16
   stages.run_programAlong z _ w
 
 /-- The extracted witness and the recorded count of the composed program. -/
-def extractionObservation (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds)) (w :
-    Nat) :
+def extractionObservation (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
     Option Nat × Nat :=
   let program := (stages.programAlong z tr).program
   (simulateQ ((program.queryImpl (program.view w)).withAddCost program.cost)
@@ -625,16 +620,14 @@ def extractionObservation (z : Stmt) (tr : Generic.Transcript oracleRoles (proto
 
 -- Row 24 (StateRestorationBudget L410, extractionObservation_cost).
 /-- Every run records the two message additions. -/
-theorem extractionObservation_cost (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol
-    rounds))
+theorem extractionObservation_cost (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (w : Nat) : (extractionObservation z tr w).2 = 2 := by
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
   rfl
 
 -- Row 25 (StateRestorationBudget L417, extractionObservation_result).
 /-- Erasing the recorded cost returns the extracted witness. -/
-theorem extractionObservation_result (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol
-    rounds))
+theorem extractionObservation_result (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (w : Nat) : (extractionObservation z tr w).1 = knowledge.extractAlong z tr w := by
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
   rfl
@@ -649,8 +642,7 @@ abbrev start : Cursor.Spine (protocol rounds) (protocol rounds) := .root _
 -- Row 26 (StateRestorationBudget L424, extractionProgram_writer).
 /-- On every transcript the writer run from the root executes the rest of the transcript before the
 first message stage. -/
-theorem extractionProgram_writer (z : Stmt) (m₁ : Fin 8) (tr : Generic.Transcript oracleRoles
-    afterFirst) :
+theorem extractionProgram_writer (z : Stmt) (m₁ : Fin 8) (tr : OracleTranscript afterFirst) :
     let suffix := stages.programFrom z _ (PartialTranscriptAt.snoc oracleRoles start ⟨⟩ m₁) tr
     let first := (stages.step z start ⟨⟩).program.contramap
       (fun w : knowledge.Witness z _ (PartialTranscriptAt.snoc oracleRoles start ⟨⟩ m₁) =>
@@ -681,7 +673,7 @@ def checkExtractionObservation : IO Unit := do
 
 -- Row 28 (StateRestorationBudget L455): extraction along a transcript applies the first message's
 -- stage map to the witness extracted from the rest, on every transcript.
-example (z : Stmt) (m₁ : Fin 8) (tr : Generic.Transcript oracleRoles afterFirst) (w : Nat) :
+example (z : Stmt) (m₁ : Fin 8) (tr : OracleTranscript afterFirst) (w : Nat) :
     knowledge.extractAlong z ⟨m₁, tr⟩ w = knowledge.extractRoot z (knowledge.stageMap z start ⟨⟩
       ⟨m₁, knowledge.extractFrom z _ (PartialTranscriptAt.snoc oracleRoles start ⟨⟩ m₁) tr w⟩) :=
   congrArg (knowledge.extractRoot z) (knowledge.extractFrom_eq_stageMap z start ⟨⟩ m₁ tr w)
@@ -697,7 +689,7 @@ def measured : MeasuredKnowledgeStateFunction Unit oracleRoles (protocol rounds)
 example : measured.toKnowledgeStateFunction = knowledge := rfl
 
 -- Row 30 (StateRestorationBudget L473): the measured program returns the extracted witness.
-example (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds)) (w : Nat) :
+example (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
     (measured.stages.programAlong z tr).program.run w = knowledge.extractAlong z tr w :=
   measured.stages.run_programAlong z tr w
 
@@ -741,12 +733,12 @@ def plusOne : BudgetedProgram (fun w : Nat => w + 1) (Unit → Nat) :=
     addCountProgram_costAtMost_one _⟩
 
 /-- The output relation reads the converted witness `w + 1`. -/
-def shiftedRout (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds))
+def shiftedRout (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat) : Prop :=
   oracleRout z tr claim (w + 1)
 
 /-- The full extraction program: the charged conversion, then the stage programs. -/
-abbrev convertedProgram (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds)) :
+abbrev convertedProgram (z : Stmt) (tr : OracleTranscript (protocol rounds)) :
     BudgetedProgram (measured.extractAlong z tr ∘ fun w : Nat => w + 1) (Unit → Nat) :=
   measured.extractionProgram (readWitness := fun _ _ w => w + 1) (fun _ _ => plusOne) z tr
 
@@ -772,15 +764,14 @@ theorem converted_game_bound :
   exact ⟨h.1, fun z tr => ⟨(h.2 z tr).1, (h.2 z tr).2.mono fun _ => by simp [rounds]⟩⟩
 
 /-- The extracted witness and the recorded count of the full extraction program. -/
-def convertedObservation (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds)) (w :
-    Nat) :
+def convertedObservation (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
     Option Nat × Nat :=
   let program := (convertedProgram z tr).program
   (simulateQ ((program.queryImpl (program.view w)).withAddCost program.cost)
     (program.program (program.view w))).runAdd.run.map id (fun count => count ())
 
 /-- Every run records the conversion and the two message additions. -/
-theorem convertedObservation_cost (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol rounds))
+theorem convertedObservation_cost (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (w : Nat) : (convertedObservation z tr w).2 = 3 := by
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
   kernel_rfl
@@ -854,7 +845,7 @@ def verifier : OracleVerifier []ₒ selectedProtocol Nat (fun path =>
 
 /-- The authored bit is retained alongside every original message and challenge. -/
 def selectedTranscript (b : Bool) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
-    Generic.Transcript oracleRoles selectedProtocol := ⟨b, transcript m₁ c₁ m₂ c₂⟩
+    OracleTranscript selectedProtocol := ⟨b, transcript m₁ c₁ m₂ c₂⟩
 
 /-- The accepted statement and its oracle retain the original second-message value. -/
 def returnedClaim (b : Bool) (m : Fin 8) : SelectedValue b × (Unit → Fin 8) :=
@@ -878,19 +869,18 @@ theorem observation (b : Bool) (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 1
 
 /-- The full selected verdict equals that of the suffix at the same authored bit. -/
 theorem verdict_prepend (b : Bool) (z : Stmt)
-    (tr : Generic.Transcript oracleRoles (protocol rounds)) :
+    (tr : OracleTranscript (protocol rounds)) :
     closedVerdict verifier z ⟨b, tr⟩ =
       closedVerdict (suffixVerifier b) z tr := by
   cases b <;> kernel_rfl
 
 /-- The relation reads the selected output oracle's numerical value. -/
-def relation (b : Bool) (_ : Stmt) (_ : Generic.Transcript oracleRoles (protocol rounds))
+def relation (b : Bool) (_ : Stmt) (_ : OracleTranscript (protocol rounds))
     (claim : SelectedValue b × (Unit → Fin 8)) (w : Nat) : Prop :=
   w ≤ (claim.2 ⟨⟩).val
 
 /-- The selected suffix has exactly the leaf-state equivalence of the frozen game. -/
-theorem fullTranscript_iff (b : Bool) (z : Stmt) (tr : Generic.Transcript oracleRoles (protocol
-    rounds))
+theorem fullTranscript_iff (b : Bool) (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (w : Nat) :
     valid z tr w ↔ ∃ claim, closedVerdict (suffixVerifier b) z tr = some claim ∧
       relation b z tr claim w := by
@@ -908,7 +898,7 @@ theorem fullTranscript_iff (b : Bool) (z : Stmt) (tr : Generic.Transcript oracle
 
 /-- The accepted selected claim supplies the leaf state used in the error theorem. -/
 theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
-    (tr : Generic.Transcript oracleRoles (protocol rounds))
+    (tr : OracleTranscript (protocol rounds))
     (claim : SelectedValue b × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict (suffixVerifier b) z tr = some claim)
     (related : relation b z tr claim w) : valid z tr w :=
@@ -916,7 +906,7 @@ theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
 
 /-- Restore the original adversary and evaluate the full dependent verifier after the selector. -/
 def game (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
-    (Stmt × (tr : Generic.Transcript oracleRoles selectedProtocol) ×
+    (Stmt × (tr : OracleTranscript selectedProtocol) ×
       Option (SelectedValue tr.1 × (Unit → Fin 8)) × Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩, closedVerdict verifier r.1 ⟨b, r.2.1⟩, r.2.2⟩) <$>
     restoredExecution rounds adversary
@@ -943,11 +933,11 @@ theorem actual_nonuniform_game_bound (b : Bool) :
 
 /-- The prover sends its authored selector and the original salted-message selection. -/
 def selectedProver (b : Bool) (ms : Messages Unit rounds) :
-    Generic.Prover oracleRoles []ₒ selectedProtocol (fun _ => Unit) :=
+    OracleProver []ₒ selectedProtocol (fun _ => Unit) :=
   pure ⟨b, scriptedProver rounds ms⟩
 
 /-- All full-protocol challenge queries are answered from the original recorded suffix. -/
-def selectedAnswers (tr : Generic.Transcript oracleRoles (protocol rounds)) :
+def selectedAnswers (tr : OracleTranscript (protocol rounds)) :
     QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id where
   toFun
   | .inl q => q.elim
@@ -956,8 +946,7 @@ def selectedAnswers (tr : Generic.Transcript oracleRoles (protocol rounds)) :
 
 /-- The selected interaction returns every recorded challenge and both authored messages. -/
 theorem selectedInteraction_eq (b : Bool) (ms : Messages Unit rounds)
-    (tr : Generic.Transcript oracleRoles (protocol rounds)) (carried : MatchesMessages rounds ms tr)
-      :
+    (tr : OracleTranscript (protocol rounds)) (carried : MatchesMessages rounds ms tr) :
     evalWithAnswerFn (selectedAnswers tr)
       (Interaction.TwoParty.Lens.run selectedProtocol
         ((selectedProver b ms).simulate ⟨fun q =>
@@ -973,7 +962,7 @@ theorem selectedInteraction_eq (b : Bool) (ms : Messages Unit rounds)
 /-- Evaluate the selected verifier's final decision on the actual interaction result. -/
 def finishSelected (z : Stmt)
     (answers : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id)
-    (r : (_ : Generic.Transcript oracleRoles selectedProtocol) × Unit × Unit) :
+    (r : (_ : OracleTranscript selectedProtocol) × Unit × Unit) :
     Outcome oracleRoles selectedProtocol (fun _ => Unit)
       (OracleVerifier.Output (fun path => SelectedValue path.1)
         fun path => selectedFamily path.1) :=
@@ -992,7 +981,7 @@ def finishSelected (z : Stmt)
 /-- With no ambient queries, finalization is the full verifier's closed verdict. -/
 theorem finishSelected_eq (z : Stmt)
     (answers : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id)
-    (r : (_ : Generic.Transcript oracleRoles selectedProtocol) × Unit × Unit) :
+    (r : (_ : OracleTranscript selectedProtocol) × Unit × Unit) :
     finishSelected z answers r =
       ⟨r.1, r.2.1, closedVerdict verifier z r.1⟩ := by
   simp only [finishSelected, evalWithAnswerFn_simulateQ, closedVerdict,
@@ -1005,8 +994,7 @@ theorem finishSelected_eq (z : Stmt)
 
 /-- Authored selection followed by the real parties returns the full dependent verdict. -/
 theorem run_selectedProver (b : Bool) (z : Stmt) (ms : Messages Unit rounds)
-    (tr : Generic.Transcript oracleRoles (protocol rounds)) (carried : MatchesMessages rounds ms tr)
-      :
+    (tr : OracleTranscript (protocol rounds)) (carried : MatchesMessages rounds ms tr) :
     evalWithAnswerFn (selectedAnswers tr) (verifier.run z.1 z.2 (selectedProver b ms)) =
       ⟨⟨b, tr⟩, ⟨⟩, closedVerdict verifier z ⟨b, tr⟩⟩ := by
   simp only [OracleVerifier.run_eq, evalWithAnswerFn_bind, evalWithAnswerFn_pure]

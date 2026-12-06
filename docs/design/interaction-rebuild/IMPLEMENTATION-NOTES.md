@@ -391,15 +391,15 @@ directly.
 type `Win` stays a plain type. The verifier forms take the family implicitly, with output
 relations
 
-- `Verifier.rbrKnowledgeSoundness`: `relOut : (tr : Transcript plainRoles s) → T → W tr → Prop`;
+- `Verifier.rbrKnowledgeSoundness`: `relOut : (tr : Transcript s) → T → W tr → Prop`;
 - `OracleVerifier.rbrKnowledgeSoundness`:
-  `relOut : (tr : Transcript oracleRoles s) → (T × ∀ j, B j) → W tr → Prop`, where the second
+  `relOut : (tr : OracleTranscript s) → (T × ∀ j, B j) → W tr → Prop`, where the second
   argument pairs the output statement with the output oracle data.
 
 **Straight-line knowledge** (`Security/Knowledge.lean`). The extractor interfaces
 `Extractor.StraightLine`, `Extractor.TranscriptOnly`, `Extractor.OracleStraightLine` and
-`Extractor.OracleTranscriptOnly` take an output witness family `Wout : Transcript plainRoles s → Type`
-or `Wout : Transcript oracleRoles s → Type`. Their arguments are ordered
+`Extractor.OracleTranscriptOnly` take an output witness family `Wout : Transcript s → Type`
+or `Wout : OracleTranscript s → Type`. Their arguments are ordered
 `(stmt : S) → (tr : Transcript _ s) → Wout tr → …`, so the witness is typed at the transcript passed
 with it. The extraction games read the prover output through `readOut : ∀ tr, Out tr → Wout tr`;
 the identity is a valid `readOut` when `Wout = Out`. The `withLogs` adapters, both extraction

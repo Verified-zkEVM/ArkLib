@@ -55,8 +55,8 @@ variable {roles} {StmtIn : Type}
 
 section restrict
 
-variable {protocol : FreeM P Unit} {WitIn : StmtIn → Type} {W : StmtIn → Generic.Transcript roles
-    protocol
+variable {protocol : FreeM P Unit} {WitIn : StmtIn → Type} {W : StmtIn → Generic.Transcript
+    roles protocol
     → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop} {validOutput : (stmt : StmtIn) → (tr :
       Generic.Transcript
@@ -87,8 +87,8 @@ def condition (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn
     ⟨(hout stmt _ w h).1, F.fullTranscript pathPrefix history stmt w (hout stmt _ w h).2⟩
 
 /-- Pull back statements and output witnesses, and map the extracted input witnesses. -/
-def comap {StmtIn' : Type} {WitIn' : StmtIn' → Type} {W' : StmtIn' → Generic.Transcript roles
-    protocol →
+def comap {StmtIn' : Type} {WitIn' : StmtIn' → Type} {W' : StmtIn' → Generic.Transcript
+    roles protocol →
     Type}
     (f : StmtIn' → StmtIn) (F : KnowledgeStateFunction roles protocol StmtIn W WitIn
       relIn validOutput)
@@ -158,8 +158,8 @@ section security
 
 variable {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
   {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type}
-  {W : StmtIn → Generic.Transcript roles (protocol₁.append protocol₂) → Type} {WitIn : StmtIn →
-      Type}
+  {W : StmtIn → Generic.Transcript roles (protocol₁.append protocol₂) → Type} {WitIn :
+      StmtIn → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validMid : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol₁) → Wmid stmt tr → Prop}
   {relMid : (tr₁ : Generic.Transcript roles protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ → Prop}
@@ -170,12 +170,12 @@ variable {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM 
 challenges. A true suffix root state must extract a valid prefix output witness at the seam. -/
 theorem LocallyBounded.append
     {F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid}
-    {F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    {F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)}
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
@@ -197,12 +197,12 @@ the prefix errors `ε₁` and the suffix errors `ε₂`. This is `LocallyBounded
 errors that depend only on the challenge node. -/
 theorem LocallyBoundedOfNodes.append
     {F₁ : KnowledgeStateFunction roles protocol₁ StmtIn Wmid WitIn relIn validMid}
-    {F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles (protocol₂
-      tr₁.path)
+    {F₂ : (tr₁ : Generic.Transcript roles protocol₁) → KnowledgeStateFunction roles
+      (protocol₂ tr₁.path)
       StmtIn (fun stmt tr₂ => W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
         (fun stmt => Wmid stmt tr₁)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)}
     (seam : ∀ tr₁ stmt w, (F₂ tr₁).toFun stmt (.root _) ⟨⟩ w →
       ∃ wit, (F₂ tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit)
@@ -250,8 +250,8 @@ theorem rbrKnowledgeSoundness_append_prefix
     {relMid : (tr₁ : Generic.Transcript roles protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ → Prop}
     (h₁ : rbrKnowledgeSoundness roles protocol₁ relIn validMid draw₁ ε₁)
     (h₂ : ∀ tr₁, rbrKnowledgeSoundness roles (protocol₂ tr₁.path)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)
       (draw₂ tr₁) (ε₂ tr₁))
     (glue : ∀ tr₁ stmt w, relMid tr₁ stmt w → validMid stmt tr₁ w) :
@@ -269,8 +269,8 @@ theorem rbrKnowledgeSoundness_append_prefix
 /-- Sequential composition through a deterministic intermediate statement. The suffix is knowledge
 sound for its own statements; `mid` computes the suffix statement from the input statement and
 the prefix transcript, and composite valid outputs are suffix valid outputs at that statement. -/
-theorem rbrKnowledgeSoundness_append_of_mid_prefix {T : Generic.Transcript roles protocol₁ → Type}
-    (mid :
+theorem rbrKnowledgeSoundness_append_of_mid_prefix {T : Generic.Transcript roles protocol₁
+    → Type} (mid :
     (stmt : StmtIn) →
     (tr : Generic.Transcript roles protocol₁) → T tr)
     {Wmid₂ : (tr₁ : Generic.Transcript roles protocol₁) → T tr₁ → Type}
@@ -288,8 +288,8 @@ theorem rbrKnowledgeSoundness_append_of_mid_prefix {T : Generic.Transcript roles
       W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
     (glue : ∀ tr₁ stmt w, relMid tr₁ (mid stmt tr₁) w →
       validMid stmt tr₁ (midWitness stmt tr₁ w))
-    (hout : ∀ stmt tr₁ tr₂ w, validOutput stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁
-      tr₂) w →
+    (hout : ∀ stmt tr₁ tr₂ w, validOutput stmt (Generic.Transcript.append protocol₁
+      protocol₂ tr₁ tr₂) w →
       validOutput₂ tr₁ (mid stmt tr₁) tr₂ (outWitness stmt tr₁ tr₂ w)) :
     rbrKnowledgeSoundness roles (protocol₁.append protocol₂) relIn validOutput
       (combinePrefixDraw roles protocol₁ protocol₂ draw₁ draw₂)
@@ -313,8 +313,8 @@ theorem rbrKnowledgeSoundness_append {draw₁ : QueryImpl (challengeSpec roles p
     {relMid : (tr₁ : Generic.Transcript roles protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ → Prop}
     (h₁ : rbrKnowledgeSoundnessOfNodes roles protocol₁ relIn validMid draw₁ ε₁)
     (h₂ : ∀ tr₁, rbrKnowledgeSoundnessOfNodes roles (protocol₂ tr₁.path)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)
       (draw₂ tr₁.path) (ε₂ tr₁.path))
     (glue : ∀ tr₁ stmt w, relMid tr₁ stmt w → validMid stmt tr₁ w) :
@@ -354,8 +354,8 @@ theorem rbrKnowledgeSoundness_append_of_mid {draw₁ : QueryImpl (challengeSpec 
       W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
     (glue : ∀ tr₁ stmt w, relMid tr₁ (mid stmt tr₁) w →
       validMid stmt tr₁ (midWitness stmt tr₁ w))
-    (hout : ∀ stmt tr₁ tr₂ w, validOutput stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁
-      tr₂) w →
+    (hout : ∀ stmt tr₁ tr₂ w, validOutput stmt (Generic.Transcript.append protocol₁
+      protocol₂ tr₁ tr₂) w →
       validOutput₂ tr₁ (mid stmt tr₁) tr₂ (outWitness stmt tr₁ tr₂ w)) :
     rbrKnowledgeSoundnessOfNodes roles (protocol₁.append protocol₂) relIn validOutput
       ⟨combineDraw roles protocol₁ protocol₂ draw₁ fun path => draw₂ path⟩
@@ -373,13 +373,11 @@ end security
 section view
 
 variable {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
-  {WitIn : StmtIn → Type} {Wmid : StmtIn → Generic.Transcript oracleRoles protocol₁ → Type}
-  {W : StmtIn → Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+  {WitIn : StmtIn → Type} {Wmid : StmtIn → OracleTranscript protocol₁ → Type}
+  {W : StmtIn → OracleTranscript (protocol₁.append protocol₂) → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-  {validMid : (stmt : StmtIn) → (tr : Generic.Transcript oracleRoles protocol₁) → Wmid stmt tr →
-      Prop}
-  {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript oracleRoles (protocol₁.append
-      protocol₂))
+  {validMid : (stmt : StmtIn) → (tr : OracleTranscript protocol₁) → Wmid stmt tr → Prop}
+  {validOutput : (stmt : StmtIn) → (tr : OracleTranscript (protocol₁.append protocol₂))
     → W stmt tr → Prop}
 
 /-- Round-by-round knowledge soundness composes for oracle protocols whose challenges read only
@@ -387,19 +385,17 @@ the verifier's view. The prefix draw reads the view of each prefix, and the suff
 from the shape path and the first stage's view (`combineViewPrefixDraw`). The errors, the state
 functions and the seam keep the full prefix, oracle messages included. -/
 theorem rbrKnowledgeSoundness_append_view
-    {relMid : (tr₁ : Generic.Transcript oracleRoles protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ →
-      Prop}
+    {relMid : (tr₁ : OracleTranscript protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ → Prop}
     {draw₁ : PrefixDraw viewRoles ProbComp protocol₁}
     {draw₂ : (path : Path protocol₁) → View protocol₁ path → PrefixDraw viewRoles ProbComp
       (protocol₂ path)}
     {ε₁ : PrefixError oracleRoles protocol₁}
-    {ε₂ : (tr₁ : Generic.Transcript oracleRoles protocol₁) → PrefixError oracleRoles (protocol₂
-      tr₁.path)}
+    {ε₂ : (tr₁ : OracleTranscript protocol₁) → PrefixError oracleRoles (protocol₂ tr₁.path)}
     (h₁ : rbrKnowledgeSoundness oracleRoles protocol₁ relIn validMid
       (PrefixDraw.ofView draw₁) ε₁)
     (h₂ : ∀ tr₁, rbrKnowledgeSoundness oracleRoles (protocol₂ tr₁.path)
-      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append protocol₁
-        protocol₂ tr₁
+      (relMid tr₁) (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append
+        protocol₁ protocol₂ tr₁
         tr₂) w)
       (PrefixDraw.ofView (draw₂ tr₁.path (toView protocol₁ tr₁))) (ε₂ tr₁))
     (glue : ∀ tr₁ stmt w, relMid tr₁ stmt w → validMid stmt tr₁ w) :
@@ -421,10 +417,10 @@ theorem Verifier.validAcceptance_append {ι σ : Type} {StmtIn : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : StmtIn)
-    (tr₁ : Generic.Transcript plainRoles protocol₁)
-    (tr₂ : Generic.Transcript plainRoles (protocol₂ tr₁.path))
-    (outputLanguage : Set (splitFamily U (Generic.Transcript.path (Generic.Transcript.append
-      protocol₁
+    (tr₁ : Transcript protocol₁)
+    (tr₂ : Transcript (protocol₂ tr₁.path))
+    (outputLanguage : Set (splitFamily U (Generic.Transcript.path
+      (Generic.Transcript.append protocol₁
       protocol₂ tr₁ tr₂))))
     (h : (V₁.append V₂).validAcceptance impl stmt
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) outputLanguage) :
@@ -462,33 +458,32 @@ theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ
     {ambient : OracleSpec ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
     {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
-    {WitIn : StmtIn → Type} {Wmid : StmtIn → Generic.Transcript plainRoles protocol₁ → Type}
-    {WitIn₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) →
+    {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
+    {WitIn₂ : (tr₁ : Transcript protocol₁) →
       StmtOut tr₁.path → Type}
-    {W : StmtIn → Generic.Transcript plainRoles (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) → StmtOut tr₁.path →
-      Generic.Transcript plainRoles (protocol₂ tr₁.path) → Type}
+    {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
+    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut tr₁.path →
+      Transcript (protocol₂ tr₁.path) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
     (impl : QueryImpl ambient (StateT σ ProbComp))
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles protocol₁) → StmtOut tr.path
+    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut tr.path
     → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Generic.Transcript plainRoles protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁
-      t →
+    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁ t →
       Prop}
-    {relOut₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) → (t : StmtOut tr₁.path) →
-      (tr₂ : Generic.Transcript plainRoles (protocol₂ tr₁.path)) →
+    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) →
+      (tr₂ : Transcript (protocol₂ tr₁.path)) →
       U tr₁.path tr₂.path → W₂ tr₁ t tr₂ → Prop}
-    {relOut : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles (protocol₁.append protocol₂)) →
+    {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
       splitFamily U tr.path → W stmt tr → Prop}
     {draw₁ : PrefixDraw plainRoles ProbComp protocol₁}
-    {draw₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) →
+    {draw₂ : (tr₁ : Transcript protocol₁) →
       PrefixDraw plainRoles ProbComp (protocol₂ tr₁.path)}
     {ε₁ : PrefixError plainRoles protocol₁}
-    {ε₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) →
+    {ε₂ : (tr₁ : Transcript protocol₁) →
       PrefixError plainRoles (protocol₂ tr₁.path)}
-    (mid : (stmt : StmtIn) → (tr₁ : Generic.Transcript plainRoles protocol₁) → StmtOut tr₁.path)
+    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut tr₁.path)
     (accepted : ∀ stmt tr state t final,
       (some t, final) ∈ support ((simulateQ impl
         (V₁.decide stmt (Generic.Transcript.path tr) (toPlainView protocol₁ tr)).run).run state) →
@@ -544,33 +539,32 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Non
     {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
     {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
-    {WitIn : StmtIn → Type} {Wmid : StmtIn → Generic.Transcript plainRoles protocol₁ → Type}
-    {WitIn₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) →
+    {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
+    {WitIn₂ : (tr₁ : Transcript protocol₁) →
       StmtOut tr₁.path → Type}
-    {W : StmtIn → Generic.Transcript plainRoles (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) → StmtOut tr₁.path →
-      Generic.Transcript plainRoles (protocol₂ tr₁.path) → Type}
+    {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
+    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut tr₁.path →
+      Transcript (protocol₂ tr₁.path) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
     (impl : QueryImpl ambient (StateT σ ProbComp))
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles protocol₁) → StmtOut tr.path
+    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut tr.path
     → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Generic.Transcript plainRoles protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁
-      t →
+    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁ t →
       Prop}
-    {relOut₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) → (t : StmtOut tr₁.path) →
-      (tr₂ : Generic.Transcript plainRoles (protocol₂ tr₁.path)) →
+    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) →
+      (tr₂ : Transcript (protocol₂ tr₁.path)) →
       U tr₁.path tr₂.path → W₂ tr₁ t tr₂ → Prop}
-    {relOut : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles (protocol₁.append protocol₂)) →
+    {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
       splitFamily U tr.path → W stmt tr → Prop}
     {draw₁ : PrefixDraw plainRoles ProbComp protocol₁}
-    {draw₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) →
+    {draw₂ : (tr₁ : Transcript protocol₁) →
       PrefixDraw plainRoles ProbComp (protocol₂ tr₁.path)}
     {ε₁ : PrefixError plainRoles protocol₁}
-    {ε₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) →
+    {ε₂ : (tr₁ : Transcript protocol₁) →
       PrefixError plainRoles (protocol₂ tr₁.path)}
-    (mid : (stmt : StmtIn) → (tr₁ : Generic.Transcript plainRoles protocol₁) → StmtOut tr₁.path)
+    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut tr₁.path)
     (decision : ∀ stmt tr, V₁.decide stmt (Generic.Transcript.path tr)
       (toPlainView protocol₁ tr) = pure (mid stmt tr))
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
@@ -603,32 +597,31 @@ theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} [Nonempty σ] {Stmt
     {ambient : OracleSpec ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
     {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
-    {WitIn : StmtIn → Type} {Wmid : StmtIn → Generic.Transcript plainRoles protocol₁ → Type}
-    {WitIn₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) →
+    {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
+    {WitIn₂ : (tr₁ : Transcript protocol₁) →
       StmtOut tr₁.path → Type}
-    {W : StmtIn → Generic.Transcript plainRoles (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) → StmtOut tr₁.path →
-      Generic.Transcript plainRoles (protocol₂ tr₁.path) → Type}
+    {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
+    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut tr₁.path →
+      Transcript (protocol₂ tr₁.path) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
     (impl : QueryImpl ambient (StateT σ ProbComp))
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles protocol₁) → StmtOut tr.path
+    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut tr.path
     → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Generic.Transcript plainRoles protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁
-      t →
+    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁ t →
       Prop}
-    {relOut₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) → (t : StmtOut tr₁.path) →
-      (tr₂ : Generic.Transcript plainRoles (protocol₂ tr₁.path)) →
+    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) →
+      (tr₂ : Transcript (protocol₂ tr₁.path)) →
       U tr₁.path tr₂.path → W₂ tr₁ t tr₂ → Prop}
-    {relOut : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles (protocol₁.append protocol₂)) →
+    {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
       splitFamily U tr.path → W stmt tr → Prop}
     {draw₁ : QueryImpl (challengeSpec plainRoles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec plainRoles (protocol₂ path))
       ProbComp}
     {ε₁ : ChallengeNode plainRoles protocol₁ → ℝ≥0∞}
     {ε₂ : (path : Path protocol₁) → ChallengeNode plainRoles (protocol₂ path) → ℝ≥0∞}
-    (mid : (stmt : StmtIn) → (tr₁ : Generic.Transcript plainRoles protocol₁) → StmtOut tr₁.path)
+    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut tr₁.path)
     (accepted : ∀ stmt tr state t final,
       (some t, final) ∈ support ((simulateQ impl
         (V₁.decide stmt (Generic.Transcript.path tr) (toPlainView protocol₁ tr)).run).run state) →
@@ -664,32 +657,31 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty �
     {ambient : OracleSpec ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
     {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
-    {WitIn : StmtIn → Type} {Wmid : StmtIn → Generic.Transcript plainRoles protocol₁ → Type}
-    {WitIn₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) →
+    {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
+    {WitIn₂ : (tr₁ : Transcript protocol₁) →
       StmtOut tr₁.path → Type}
-    {W : StmtIn → Generic.Transcript plainRoles (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) → StmtOut tr₁.path →
-      Generic.Transcript plainRoles (protocol₂ tr₁.path) → Type}
+    {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
+    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut tr₁.path →
+      Transcript (protocol₂ tr₁.path) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
     (impl : QueryImpl ambient (StateT σ ProbComp))
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles protocol₁) → StmtOut tr.path
+    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut tr.path
     → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Generic.Transcript plainRoles protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁
-      t →
+    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁ t →
       Prop}
-    {relOut₂ : (tr₁ : Generic.Transcript plainRoles protocol₁) → (t : StmtOut tr₁.path) →
-      (tr₂ : Generic.Transcript plainRoles (protocol₂ tr₁.path)) →
+    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) →
+      (tr₂ : Transcript (protocol₂ tr₁.path)) →
       U tr₁.path tr₂.path → W₂ tr₁ t tr₂ → Prop}
-    {relOut : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles (protocol₁.append protocol₂)) →
+    {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
       splitFamily U tr.path → W stmt tr → Prop}
     {draw₁ : QueryImpl (challengeSpec plainRoles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec plainRoles (protocol₂ path))
       ProbComp}
     {ε₁ : ChallengeNode plainRoles protocol₁ → ℝ≥0∞}
     {ε₂ : (path : Path protocol₁) → ChallengeNode plainRoles (protocol₂ path) → ℝ≥0∞}
-    (mid : (stmt : StmtIn) → (tr₁ : Generic.Transcript plainRoles protocol₁) → StmtOut tr₁.path)
+    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut tr₁.path)
     (decision : ∀ stmt tr, V₁.decide stmt (Generic.Transcript.path tr)
       (toPlainView protocol₁ tr) = pure (mid stmt tr))
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
@@ -733,8 +725,7 @@ theorem OracleVerifier.validAcceptance_append {ι σ : Type} {StmtIn : Type}
     (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
       (middle path) (outputOracles path))
     (compatible : V₁.OutputCompatibility V₂) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (stmt : StmtIn × inputOracles.Data) (tr : Generic.Transcript oracleRoles (protocol₁.append
-      protocol₂))
+    (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript (protocol₁.append protocol₂))
     (outputLanguage : Set (OracleVerifier.Output (splitFamily U) (OracleVerifier.splitOutputs
       outputOracles)
       tr.path))

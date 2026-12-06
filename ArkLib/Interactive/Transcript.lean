@@ -48,10 +48,12 @@ A `PartialTranscript` records the moves of a run up to some point. The point may
 ## Implementation notes
 
 `Generic.Transcript roles s` is PolyFun's `PathAlong roles s`, kept reducible as VCVio does for
-`OracleComp` over `FreeM`. Statements in the core use the names in this file. `ofPathAlong` and
-`toPathAlong` are the boundary for generic PolyFun constructions, which should use them instead of
-unfolding.
--/
+`OracleComp` over `FreeM`. Protocol authors use the short names at a fixed role assignment:
+`Transcript protocol` (`plainRoles`), `OracleTranscript protocol` (`oracleRoles`) and
+`ViewTranscript protocol` (`viewRoles`). They are reducible abbreviations of `Generic.Transcript` in
+`ArkLib.Interactive.Protocol` and `ArkLib.Interactive.Oracle.Protocol`. Statements in the core use
+the names in this file. `ofPathAlong` and `toPathAlong` are the boundary for generic PolyFun
+constructions, which should use them instead of unfolding. -/
 
 @[expose] public section
 

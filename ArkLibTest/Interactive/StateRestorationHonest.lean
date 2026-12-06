@@ -36,7 +36,7 @@ private instance (q : ChallengeNode plainRoles echo) :
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
-private def prover : Generic.Prover plainRoles (unifSpec + emptySpec) echo (fun _ => Bool) :=
+private def prover : Prover (unifSpec + emptySpec) echo (fun _ => Bool) :=
   pure fun challenge => pure ⟨challenge, pure challenge⟩
 
 private def verifier : Readable.Verifier emptySpec echo Bool (fun _ => Bool) where
@@ -53,7 +53,7 @@ example :
     (Out := fun _ _ => Bool) world true prover
   exact agreement
 
-private def transcript : Generic.Transcript plainRoles echo := ⟨true, true, ()⟩
+private def transcript : Transcript echo := ⟨true, true, ()⟩
 
 private def cache : (keyedChallengeSpec Bool echo).QueryCache :=
   (∅ : (keyedChallengeSpec Bool echo).QueryCache).cacheQuery (true, root) true
@@ -69,10 +69,10 @@ example :
   obtain rfl := List.mem_singleton.mp h
   exact QueryCache.cacheQuery_self _ _ _
 
-private def payload (tr : Generic.Transcript plainRoles echo) : Type :=
+private def payload (tr : Transcript echo) : Type :=
   Fin (if (show Bool from tr.1) then 2 else 1)
 
-private def dependentProver : Generic.Prover plainRoles (unifSpec + emptySpec) echo payload :=
+private def dependentProver : Prover (unifSpec + emptySpec) echo payload :=
   pure fun challenge => pure ⟨challenge, pure ⟨0, by cases challenge <;> decide⟩⟩
 
 /-- State restoration and the cached interactive run preserve the same challenge-dependent

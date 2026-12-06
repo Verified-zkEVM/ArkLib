@@ -27,7 +27,7 @@ example (msg₁ msg₂ : F⦃≤ 1⦄[X]) (c₁ c₂ : F) :
       Generic.Transcript.path (roundTranscript msg₂ c₂) := rfl
 
 /-- Any two runs, whatever their messages and challenge histories, have the same shape path. -/
-example (tr₁ tr₂ : Generic.Transcript oracleRoles (protocol F 1 3)) :
+example (tr₁ tr₂ : OracleTranscript (protocol F 1 3)) :
     tr₁.path =
       tr₂.path := by
   rw [project_eq_shape, project_eq_shape]

@@ -41,7 +41,7 @@ open PFunctor FreeM Oracle OracleComp OracleSpec
 open scoped ENNReal
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
-  {ProverOut : Generic.Transcript plainRoles (Protocol.narg ProofType) → Type}
+  {ProverOut : Transcript (Protocol.narg ProofType) → Type}
 
 /-- Run the chooser and both prover steps in one program. A bound on this program counts queries
 across statement choice, proof generation and production of the output payload. -/
@@ -58,7 +58,7 @@ namespace NARG
 /-- An adaptive prover of the one-message protocol satisfying the given query bound.
 The selector `counts` determines which queries count toward the budget. -/
 abbrev BoundedProver (ambient : OracleSpec ι) (StmtIn ProofType : Type)
-    (ProverOut : Generic.Transcript plainRoles (Protocol.narg ProofType) → Type)
+    (ProverOut : Transcript (Protocol.narg ProofType) → Type)
     (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (queryBound : ℕ) :=
   {adv : AdaptiveProver ambient StmtIn (Protocol.narg ProofType) ProverOut //
     IsQueryBoundP adv.nargProgram counts queryBound}
@@ -79,7 +79,7 @@ a statement `stmt ∉ inputLanguage` and the verifier accepts it with an output 
 `outputLanguage` is at most `ε`. -/
 def soundness (inputLanguage : Set StmtIn) (outputLanguage : (proof : ProofType) →
     Set (StmtOut proof)) (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
-  ∀ ProverOut : Generic.Transcript plainRoles (Protocol.narg ProofType) → Type,
+  ∀ ProverOut : Transcript (Protocol.narg ProofType) → Type,
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace (Outcome plainRoles (Protocol.narg ProofType) ProverOut
       (fun path => StmtOut (Protocol.narg.pathEquiv path))) := ⊤
@@ -89,7 +89,7 @@ def soundness (inputLanguage : Set StmtIn) (outputLanguage : (proof : ProofType)
       inputLanguage (fun path => outputLanguage (Protocol.narg.pathEquiv path))
       (fun obs => obs.1.path) (fun obs => obs.2.2) ε
 
-variable {WitOut : Generic.Transcript plainRoles (Protocol.narg ProofType) → Type}
+variable {WitOut : Transcript (Protocol.narg ProofType) → Type}
 
 /-- For each adaptive prover within the query budget, `E` preserves the joint distribution of the
 statement and outcome. The probability of a valid output witness decoded for

@@ -126,8 +126,8 @@ empty-transcript condition applies to every input. -/
 structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     (W : StmtIn → Generic.Transcript roles protocol → Type) (WitIn : StmtIn → Type)
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
-      where
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt
+      tr → Prop) where
   /-- The intermediate witnesses at a partial transcript. -/
   Witness : ∀ (_stmt : StmtIn) {t} (pathPrefix : Cursor.Spine protocol t), PartialTranscriptAt
     roles pathPrefix → Type
@@ -204,12 +204,11 @@ the verifier may accept `tr` (`V.validAcceptance`) with an output statement `t` 
 abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {WitIn : StmtIn → Type}
     {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol → Type}
-    {W : StmtIn → Generic.Transcript plainRoles protocol → Type} (V : Verifier ambient protocol
-      StmtIn
+    {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
       StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles protocol) → StmtOut tr.path → W
+    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut tr.path → W
     stmt tr → Prop)
     (draw : PrefixDraw plainRoles ProbComp protocol)
     (ε : PrefixError plainRoles protocol) : Prop :=
@@ -222,12 +221,11 @@ challenge node. -/
 abbrev Verifier.rbrKnowledgeSoundnessOfNodes {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {WitIn : StmtIn → Type}
     {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol → Type}
-    {W : StmtIn → Generic.Transcript plainRoles protocol → Type} (V : Verifier ambient protocol
-      StmtIn
+    {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
       StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles protocol) → StmtOut tr.path → W
+    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut tr.path → W
     stmt tr → Prop)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
@@ -244,12 +242,12 @@ the input oracle data. The challenge draw reads only the verifier's view of the 
 (`PrefixDraw.ofView`), where each oracle message is a marker. The state function, its maps and
 the error read the full history. The state type `σ` is nonempty, as for `Verifier.rbrSoundness`. -/
 abbrev rbrKnowledgeSoundness [Nonempty σ] {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → Generic.Transcript oracleRoles protocol → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn × inputOracles.Data)
       → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Generic.Transcript oracleRoles protocol) →
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol)
     (ε : PrefixError oracleRoles protocol) : Prop :=
@@ -262,12 +260,12 @@ abbrev rbrKnowledgeSoundness [Nonempty σ] {WitIn : (StmtIn × inputOracles.Data
 challenge node. A node draw reads nothing of the history, so it is also a view draw
 (`rbrKnowledgeSoundnessOfNodes_iff`). -/
 abbrev rbrKnowledgeSoundnessOfNodes [Nonempty σ] {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → Generic.Transcript oracleRoles protocol → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn × inputOracles.Data)
       → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Generic.Transcript oracleRoles protocol) →
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
@@ -279,12 +277,12 @@ abbrev rbrKnowledgeSoundnessOfNodes [Nonempty σ] {WitIn : (StmtIn × inputOracl
 /-- `OracleVerifier.rbrKnowledgeSoundnessOfNodes` is `OracleVerifier.rbrKnowledgeSoundness` with
 the node draw read as a view draw (`PrefixDraw.ofNodesView`). -/
 theorem rbrKnowledgeSoundnessOfNodes_iff [Nonempty σ] {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → Generic.Transcript oracleRoles protocol → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn × inputOracles.Data)
       → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Generic.Transcript oracleRoles protocol) →
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
       OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :

@@ -34,7 +34,7 @@ def phased : OracleProtocol :=
 
 /-- The prover records 9, 9 and 1, sends `true`, records 4, receives the challenge, records 5,
 then sends `payload` and keeps `hidden` as private output. -/
-def prover (payload hidden : Nat) : Generic.Prover oracleRoles ambient phased (fun _ => Nat) := do
+def prover (payload hidden : Nat) : OracleProver ambient phased (fun _ => Nat) := do
   for t in [9, 9, 1] do let _ ← liftM (ambient.query t)
   pure ⟨true, do
     let _ ← liftM (ambient.query 4)
@@ -80,7 +80,7 @@ def logger (bit : Bool) :
 /-- Full transcript, private output, verdict and ambient history of one run. All indices and data
 lie in `Type`. -/
 def summary (accept : Bool) (payload hidden : Nat) (bit : Bool) :
-    Generic.Transcript oracleRoles phased × Nat × Option Nat × List Nat :=
+    OracleTranscript phased × Nat × Option Nat × List Nat :=
   let z := (simulateQ (logger bit) ((verifier accept).run () noData
     (prover payload hidden))).run []
   (z.1.1, z.1.2.1, z.1.2.2.map Prod.fst, z.2)
@@ -114,7 +114,7 @@ may fail with a label. Retain the transcript, private output, prover log, decisi
 history. -/
 def closingRun (handler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))))
     (mode old message hidden : Nat) :
-    (Generic.Transcript oracleRoles pairSend × Nat × Except Nat (Option (Nat × Nat)) ×
+    (OracleTranscript pairSend × Nat × Except Nat (Option (Nat × Nat)) ×
       QueryLog ambient × List (String × Nat)) × List Nat :=
   (do
     let full := ambient + challengeSpec oracleRoles pairSend

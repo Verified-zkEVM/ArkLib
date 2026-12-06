@@ -41,7 +41,7 @@ def verifier (accept : Bool) : OracleVerifier ambient pairSend Unit (fun _ => Na
 /-- The prover makes the `setup` events and event 0, sends `(message, hidden)`, and keeps
 `hidden` as private output. -/
 def prover (setup : List Nat) (message hidden : Nat) :
-    Generic.Prover oracleRoles ambient pairSend (fun _ => Nat) := do
+    OracleProver ambient pairSend (fun _ => Nat) := do
   for t in setup ++ [0] do liftM (ambient.query t)
   pure ⟨(message, hidden), pure hidden⟩
 

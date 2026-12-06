@@ -44,7 +44,7 @@ variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n :
 outside the round-`0` language is accepted into the final language with probability at most
 `deg / |R|` per challenge, for every prover. -/
 theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
-    ∀ Out : Generic.Transcript oracleRoles (protocol R deg n) → Type,
+    ∀ Out : OracleTranscript (protocol R deg n) → Type,
       letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n) Out
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
@@ -123,7 +123,7 @@ theorem card_challengeIdx : Fintype.card (Spec.pSpec R deg n).ChallengeIdx = n :
 /-- Soundness of the compatibility `verifier`, transferred from the legacy verifier, with error
 `n * (deg / |R|)`. -/
 theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
-    ∀ Out : Generic.Transcript oracleRoles (protocol R deg n) → Type,
+    ∀ Out : OracleTranscript (protocol R deg n) → Type,
       letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n) Out
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤

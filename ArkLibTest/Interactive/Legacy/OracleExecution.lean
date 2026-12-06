@@ -212,7 +212,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
     (h : (sumVerifier.toVerifier.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
       world.init world.withImports.impl langIn langOut ε)
-    (ProverOut : Generic.Transcript oracleRoles (oracleProtocol twoWay) → Type) :
+    (ProverOut : OracleTranscript (oracleProtocol twoWay) → Type) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) ProverOut
       (fun _ => Nat × ∀ i, OutSum i)) := ⊤
@@ -226,7 +226,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
     (h : sumVerifier.soundness world.init world.impl langIn langOut ε)
-    (ProverOut : Generic.Transcript oracleRoles (oracleProtocol twoWay) → Type) :
+    (ProverOut : OracleTranscript (oracleProtocol twoWay) → Type) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) ProverOut
       (fun _ => Nat × ∀ i, OutSum i)) := ⊤

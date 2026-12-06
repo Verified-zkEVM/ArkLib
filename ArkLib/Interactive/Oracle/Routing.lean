@@ -86,8 +86,8 @@ theorem splitOracleMessages_append : (protocol₁ : OracleProtocol) →
 oracle messages of its two parts. -/
 theorem splitOracleMessages_oracleMessages (protocol₁ : OracleProtocol)
     (protocol₂ : Path protocol₁ → OracleProtocol)
-    (tr₁ : Generic.Transcript oracleRoles protocol₁)
-    (tr₂ : Generic.Transcript oracleRoles (protocol₂ tr₁.path)) :
+    (tr₁ : OracleTranscript protocol₁)
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
     (⟨Path.split protocol₁ protocol₂
         (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)),
       (splitOracleMessages protocol₁ protocol₂
@@ -113,9 +113,9 @@ variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- In an appended run, the oracle data that `prefixRoute` computes for the prefix decision is the
 input data and the oracle messages of the prefix transcript `tr₁`, at the path of `tr₁`. -/
-theorem prefixRoute_oracleMessages (data : inputOracles.Data) (tr₁ : Generic.Transcript oracleRoles
+theorem prefixRoute_oracleMessages (data : inputOracles.Data) (tr₁ : OracleTranscript
     protocol₁)
-    (tr₂ : Generic.Transcript oracleRoles (protocol₂ tr₁.path)) :
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
     (⟨(Path.split protocol₁ protocol₂
         (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1,
       (prefixRoute (inputOracles := inputOracles)
@@ -141,8 +141,8 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
     (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
       (middle path) (outputOracles path))
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
-    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
-    (prover : Generic.Prover oracleRoles ambient (protocol₁.append protocol₂) ProverOut) :
+    {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
+    (prover : OracleProver ambient (protocol₁.append protocol₂) ProverOut) :
     let full := ambient + challengeSpec oracleRoles (protocol₁.append protocol₂)
     let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →

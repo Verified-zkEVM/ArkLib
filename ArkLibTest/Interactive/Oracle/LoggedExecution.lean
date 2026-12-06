@@ -116,7 +116,7 @@ def pairVerifier (accept : Bool) :
 /-- The prover makes the `setup` queries and query 0, sends `(message, hidden)` and keeps
 `hidden` as private output. -/
 def pairProver (setup : List Nat) (message hidden : Nat) :
-    Generic.Prover oracleRoles ambient pairSend (fun _ => Nat) := do
+    OracleProver ambient pairSend (fun _ => Nat) := do
   for t in setup ++ [0] do let _ ← liftM (ambient.query t)
   pure ⟨(message, hidden), pure hidden⟩
 
@@ -287,7 +287,7 @@ theorem close_optional_ok {ε : Type v} {ι : Type} {StmtIn : Type}
     {outputOracles : Path protocol → OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
-    (tr : Generic.Transcript oracleRoles protocol) (outcome : Option (StmtOut tr.path)) :
+    (tr : OracleTranscript protocol) (outcome : Option (StmtOut tr.path)) :
     let path := tr.path
     let pathData : (pathBundle inputOracles protocol path).Data := (data, oracleMessages protocol
       tr)
@@ -323,7 +323,7 @@ example (hidden : Nat) :
 abbrev unitAmbient : OracleSpec Nat := Nat →ₒ Unit
 
 /-- The prover makes request 0, sends the pair, and retains its arbitrary private output. -/
-def unitProver (hidden : Nat) : Generic.Prover oracleRoles unitAmbient pairSend (fun _ => Nat) := do
+def unitProver (hidden : Nat) : OracleProver unitAmbient pairSend (fun _ => Nat) := do
   let _ ← liftM (unitAmbient.query 0)
   pure ⟨(11, hidden), pure hidden⟩
 
@@ -435,7 +435,7 @@ def readAll : Decision := do
   pure [first, input, second, again]
 
 /-- A prover sending 11 and 19. -/
-def constantProver : Generic.Prover oracleRoles ambient sendTwice (fun _ => Unit) :=
+def constantProver : OracleProver ambient sendTwice (fun _ => Unit) :=
   pure ⟨(11 : Nat), pure ⟨(19 : Nat), pure ()⟩⟩
 
 /-! The final decision queries the first send, input, and second send twice, in that order.
@@ -446,12 +446,11 @@ example : describeTwice _ ((simulateQ (withFixtureCoins (logger twiceChallenges)
     [("first", 11), ("input", 7), ("second", 19), ("second", 19)] := rfl
 
 /-- A private output whose type depends on the first message actually sent. -/
-abbrev firstOut (tr : Generic.Transcript oracleRoles sendTwice) := Fin (Nat.succ (show Nat from
-    tr.1))
+abbrev firstOut (tr : OracleTranscript sendTwice) := Fin (Nat.succ (show Nat from tr.1))
 
 /-- The prover makes the `setup` queries, then sends the counter's answers to queries 1 and 2.
 Its private output is `0 : Fin (first + 1)`. -/
-def counterProver (setup : List Nat) : Generic.Prover oracleRoles ambient sendTwice firstOut := do
+def counterProver (setup : List Nat) : OracleProver ambient sendTwice firstOut := do
   for t in setup do let _ ← liftM (ambient.query t)
   let first : Nat ← liftM (ambient.query 1)
   pure ⟨first, do
@@ -496,7 +495,7 @@ run_cmd do
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩)))
 
 /-- The prover records 9, 9 and 1 before the message, 4 before the challenge and 5 after it. -/
-def mixedProver : Generic.Prover oracleRoles ambient mixed (fun _ => Nat) := do
+def mixedProver : OracleProver ambient mixed (fun _ => Nat) := do
   for t in [9, 9, 1] do let _ ← liftM (ambient.query t)
   pure ⟨true, do
     let _ ← liftM (ambient.query 4)
@@ -554,7 +553,7 @@ run_cmd do
 
 /-- The public announcement, challenge receive, oracle send and private final output all
 remain present when the verifier is passive. Equal setup requests remain separate effects. -/
-def moveProver : Generic.Prover oracleRoles ambient mixed (fun _ => Nat) := do
+def moveProver : OracleProver ambient mixed (fun _ => Nat) := do
   let _ ← liftM (ambient.query 9)
   let _ ← liftM (ambient.query 9)
   let _ ← liftM (ambient.query 1)
@@ -600,8 +599,7 @@ theorem move_summary_contract : moveSummary =
         .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ => .pure ⟨⟩))))
 
 /-- The prover preserves the concrete sends and private output across the sampled challenge. -/
-def scheduleProver (hidden : Nat) : Generic.Prover oracleRoles ambient schedule (fun _ => Nat × Nat)
-    := do
+def scheduleProver (hidden : Nat) : OracleProver ambient schedule (fun _ => Nat × Nat) := do
   let _ ← liftM (ambient.query 0)
   pure ⟨true, do
     let _ ← liftM (ambient.query 1)
@@ -716,7 +714,7 @@ def composed (V : OracleVerifier ambient single Unit (fun _ => Nat) inputs (fun 
   V.append (fun _ => suffixVerifier) (compatible V)
 
 /-- The prover sends the counter's answers to queries 1 and 2, keeping `out` as private output. -/
-def appendProver (out : Nat) : Generic.Prover oracleRoles ambient pair (fun _ => Nat) :=
+def appendProver (out : Nat) : OracleProver ambient pair (fun _ => Nat) :=
   Generic.Prover.append (s₂ := fun _ => single)
     (do let first : Nat ← liftM (ambient.query 1); pure ⟨first, pure out⟩)
     (fun _ memory => pure do
@@ -841,7 +839,7 @@ def fullDraw : (c : ChallengeNode oracleRoles bitCombined) →
 
 /-- The prefix stage of `OracleVerifier.run_append`: the prefix interaction, ending after the
 seam move. -/
-def boundary (prover : Generic.Prover oracleRoles bitAmbient bitCombined (fun _ => Nat)) :=
+def boundary (prover : OracleProver bitAmbient bitCombined (fun _ => Nat)) :=
   Interaction.TwoParty.Lens.run bitFirst (Focal.splitPrefix (prover.simulate toFull))
     (sampler oracleRoles bitFirst (prefixDraw oracleRoles bitFirst (fun _ => bitSecond) fullDraw))
 
@@ -966,12 +964,12 @@ universe v
 example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
     {StmtOut : FreeM.Path protocol → Type} {inputOracles : OracleBundle}
     {outputOracles : FreeM.Path protocol → OracleBundle}
-    {ProverOut : Generic.Transcript oracleRoles protocol → Type} {m : Type → Type v} [Monad m]
+    {ProverOut : OracleTranscript protocol → Type} {m : Type → Type v} [Monad m]
       [LawfulMonad m]
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleRoles protocol)) m)
       (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Generic.Prover oracleRoles (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProver (unifSpec + ambient)
       protocol ProverOut) :
     Sigma.fst <$> simulateQ handler (V.runWithLog stmt data prover) =
       simulateQ handler (V.runWithCoins stmt data prover) :=
@@ -1021,7 +1019,7 @@ theorem actual_partial_transcripts :
 
 /-- An explicit setup keeps its own entry in front of the same sends and the final output. -/
 def moveSetup : OracleComp (unifSpec + ambient)
-    (Generic.Prover oracleRoles (unifSpec + ambient) mixed (fun _ => Nat)) := do
+    (OracleProver (unifSpec + ambient) mixed (fun _ => Nat)) := do
   let _ ← liftM (ambient.query 9)
   let _ ← liftM (ambient.query 9)
   pure (do
@@ -1051,7 +1049,7 @@ theorem setup_queries_by_move_contract : setupQueriesByMove.withDecision.map (fu
   .liftBind (.message Unit) (fun _ => .pure ⟨⟩)
 
 /-- Place the same ambient request either before the message or in the final prover move. -/
-def moveQuery (early : Bool) : Generic.Prover oracleRoles ambient fixedMessage (fun _ => Nat) := do
+def moveQuery (early : Bool) : OracleProver ambient fixedMessage (fun _ => Nat) := do
   if early then let _ ← liftM (ambient.query 5)
   pure ⟨(), do
     if !early then let _ ← liftM (ambient.query 5)
@@ -1101,7 +1099,7 @@ theorem moved_query_different_partial_transcripts :
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩))
 
 /-- The sent oracle messages and private result are distinct. -/
-def twoOracleProver : Generic.Prover oracleRoles ambient twoOracles (fun _ => Nat) :=
+def twoOracleProver : OracleProver ambient twoOracles (fun _ => Nat) :=
   pure ⟨(1 : Nat), pure ⟨(2 : Nat), pure 3⟩⟩
 
 /-- Read the old oracle message twice and then the fresh one, retaining the full decision log. -/
@@ -1220,9 +1218,9 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtOut : FreeM.Path protocol → Type}
     {inputOracles : OracleBundle}
     {outputOracles : FreeM.Path protocol → OracleBundle}
-    {ProverOut : Generic.Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
-    (prover : Generic.Prover oracleRoles (unifSpec + ambient) protocol ProverOut) :
+    (prover : OracleProver (unifSpec + ambient) protocol ProverOut) :
     OracleVerifier.AmbientQueriesByMove.outcome <$> V.runWithAmbientQueriesByMove stmt data prover =
       V.runWithCoins stmt data prover := V.map_fst_runWithAmbientQueriesByMove stmt data prover

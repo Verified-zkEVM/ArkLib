@@ -22,7 +22,7 @@ example : round = .liftBind (.message ℕ) (fun _ => .liftBind (.challenge Bool)
   rfl
 
 /-- A transcript of `round` is a number and a bit. -/
-example : Generic.Transcript plainRoles round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
+example : Interactive.Transcript round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
 
 /-- The readable transcript is the same type, built from scratch. -/
 example : Readable.Transcript round = ((_ : ℕ) × (_ : Bool) × Unit) := rfl
@@ -38,7 +38,7 @@ example : (Readable.Transcript.toTranscript (protocol := round) ⟨3, true, ()�
 /-- A prover for `round` that sends `3` and outputs the challenge it received, typed with the
 library's `Prover`. The numeral needs its type: Lean sees the message type as PolyFun's
 `Move plainRoles (.message ℕ)`, which instance search does not unfold to `ℕ`. -/
-def sendThree : Generic.Prover plainRoles []ₒ round (fun _ => Bool) :=
+def sendThree : Interactive.Prover []ₒ round (fun _ => Bool) :=
   pure ⟨(3 : ℕ), pure fun b => pure b⟩
 
 /-- The same prover typed with the definition from scratch. Here the message type is `ℕ`
@@ -47,7 +47,7 @@ def sendThree' : Readable.Prover []ₒ round (fun _ => Bool) :=
   pure ⟨3, pure fun b => pure b⟩
 
 /-- The two provers are the same term. -/
-example : (sendThree' : Generic.Prover plainRoles []ₒ round (fun _ => Bool)) = sendThree := rfl
+example : (sendThree' : Interactive.Prover []ₒ round (fun _ => Bool)) = sendThree := rfl
 
 /-- `Readable.prover_eq` transports a readable prover to the library's type. -/
 example : cast (Readable.prover_eq []ₒ round (fun _ => Bool)) sendThree' = sendThree := rfl
@@ -93,10 +93,10 @@ def oracleRound : OracleProtocol :=
   .oracle (ℕ → ℕ) OracleInterface.instFunction (.challenge Bool .done)
 
 /-- The full transcript records the function and the bit. -/
-example : Generic.Transcript oracleRoles oracleRound = ((_ : ℕ → ℕ) × (_ : Bool) × Unit) := rfl
+example : Interactive.OracleTranscript oracleRound = ((_ : ℕ → ℕ) × (_ : Bool) × Unit) := rfl
 
 /-- The verifier's view records only a marker for the oracle message. -/
-example : Generic.Transcript viewRoles oracleRound = ((_ : Unit) × (_ : Bool) × Unit) := rfl
+example : Interactive.ViewTranscript oracleRound = ((_ : Unit) × (_ : Bool) × Unit) := rfl
 
 /-- The readable full transcript records the function and the bit. -/
 example : Readable.OracleTranscript oracleRound = ((_ : ℕ → ℕ) × (_ : Bool) × Unit) := rfl

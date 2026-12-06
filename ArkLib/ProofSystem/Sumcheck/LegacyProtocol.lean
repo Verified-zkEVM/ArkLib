@@ -84,7 +84,7 @@ noncomputable def honestProver {m : Type → Type} [Monad m]
 /-- The honest transcript on the given challenges. -/
 noncomputable def honestTranscript (stmt : Spec.StatementRound R n 0)
     (oStmt : ∀ i, Spec.OracleStatement R n deg i) (chals : Fin n → R) :
-    Generic.Transcript oracleRoles (protocol R deg n) :=
+    OracleTranscript (protocol R deg n) :=
   foldTranscript (honestMessage D) (nextState (honestMessage D)) n (initState stmt oStmt) chals
 
 /-- The honest prover output on the given challenges. -/

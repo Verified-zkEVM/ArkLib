@@ -26,7 +26,7 @@ namespace Interactive.MeasuredExtractionTests
 abbrev oneRound : Protocol := .liftBind (.message (Fin 8)) fun _ => .pure ⟨⟩
 
 /-- Output witnesses after message `m` are numbers below `m + 1`. -/
-abbrev OutWitness (tr : Generic.Transcript plainRoles oneRound) : Type := Fin (tr.1.val + 1)
+abbrev OutWitness (tr : Transcript oneRound) : Type := Fin (tr.1.val + 1)
 
 /-- Input witnesses are natural numbers; after message `m`, a witness is a number below `m + 1`,
 the output witness carrier. The leaf map is the identity, and the step map adds the message. -/
@@ -93,7 +93,7 @@ def emptyState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Uni
 
 -- Disposition ME-094.
 /-- The empty protocol with no witnesses has a zero-budget extraction program. -/
-example (tr : Generic.Transcript plainRoles (.pure ⟨⟩ : Protocol)) :
+example (tr : Transcript (.pure ⟨⟩ : Protocol)) :
     ((KnowledgeStateFunction.MeasuredStages.zero emptyState (ω := Nat)).programAlong () tr).budget
       = 0 := rfl
 
@@ -116,7 +116,7 @@ def indexedState : KnowledgeStateFunction plainRoles oneRound Nat (fun n _ => Fi
   fullTranscript _ _ _ _ _ := trivial
 
 /-- Measured extraction retains the statement-indexed input and output carrier without encoding. -/
-example (n : Nat) (tr : Generic.Transcript plainRoles oneRound) (w : Fin (n + 1)) :
+example (n : Nat) (tr : Transcript oneRound) (w : Fin (n + 1)) :
     ((KnowledgeStateFunction.MeasuredStages.zero indexedState
       (ω := Nat)).programAlong n tr).program.run w = some w := by
   rw [KnowledgeStateFunction.MeasuredStages.run_programAlong]
@@ -130,11 +130,10 @@ example (n : Nat) (tr : Generic.Transcript plainRoles oneRound) (w : Fin (n + 1)
 
 section FixedCountArithmetic
 
-variable {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn →
-    Generic.Transcript
-    plainRoles protocol → Type}
+variable {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
+    protocol → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-  {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles protocol) → W stmt tr → Prop}
+  {validOutput : (stmt : StmtIn) → (tr : Transcript protocol) → W stmt tr → Prop}
 
 -- Disposition ME-112.
 /-- Standard count stages extend a state function without supplying a cost model. -/
@@ -206,11 +205,10 @@ end FixedCountArithmetic
 
 section ZeroStageAccounting
 
-variable {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn →
-    Generic.Transcript
-    plainRoles protocol → Type}
+variable {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
+    protocol → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-  {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript plainRoles protocol) → W stmt tr → Prop}
+  {validOutput : (stmt : StmtIn) → (tr : Transcript protocol) → W stmt tr → Prop}
 
 -- Disposition ME-186.
 /-- The zero-instruction stages of every state function have zero budgets. -/

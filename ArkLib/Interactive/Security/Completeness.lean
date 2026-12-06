@@ -141,8 +141,7 @@ and the prover's output witness is related to `x'` by `outputRelation`.
 The output statement type `StmtOut path` depends on the shape path `path` of the run. -/
 abbrev Reduction.completeness {ι : Type} {StmtIn : Type} {WitIn : StmtIn → Type} {ambient :
     OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Generic.Transcript
-      plainRoles
+    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Transcript
       protocol → Type}
     (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
@@ -169,8 +168,7 @@ abbrev Reduction.completeness {ι : Type} {StmtIn : Type} {WitIn : StmtIn → Ty
 abbrev OracleReduction.completeness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
       {WitIn : StmtIn × inputOracles.Data → Type}
-    {outputOracles : Path protocol → OracleBundle} {ProverOut : Generic.Transcript oracleRoles
-      protocol →
+    {outputOracles : Path protocol → OracleBundle} {ProverOut : OracleTranscript protocol →
       Type}
     (R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles ProverOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
@@ -193,8 +191,7 @@ abbrev OracleReduction.completeness {ι : Type} {StmtIn : Type} {ambient : Oracl
 /-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
 theorem Reduction.completeness_mono {ι : Type} {StmtIn : Type} {WitIn : StmtIn → Type} {ambient :
     OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Generic.Transcript
-      plainRoles
+    {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Transcript
       protocol → Type}
     {R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut}
     {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
@@ -213,8 +210,7 @@ theorem Reduction.completeness_mono {ι : Type} {StmtIn : Type} {WitIn : StmtIn 
 theorem OracleReduction.completeness_mono {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
       {WitIn : StmtIn × inputOracles.Data → Type}
-    {outputOracles : Path protocol → OracleBundle} {ProverOut : Generic.Transcript oracleRoles
-      protocol →
+    {outputOracles : Path protocol → OracleBundle} {ProverOut : OracleTranscript protocol →
       Type}
     {R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles ProverOut}
     {oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol)}

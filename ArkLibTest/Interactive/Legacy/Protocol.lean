@@ -27,7 +27,7 @@ example : protocol (n := 0) !p[] = .pure ⟨⟩ := rfl
 example (tr : FullTranscript (n := 0) !p[]) : (transcriptEquiv !p[]).symm tr = ⟨⟩ := rfl
 
 /-- A runtime path through the mixed tree. -/
-def mixedPath : Generic.Transcript plainRoles (protocol mixed) :=
+def mixedPath : Transcript (protocol mixed) :=
   ⟨(3 : Nat), ⟨true, ⟨false, ⟨(7 : Nat), ⟨(), ⟨⟩⟩⟩⟩⟩⟩
 
 example : decode mixed mixedPath 0 = (3 : Nat) := rfl

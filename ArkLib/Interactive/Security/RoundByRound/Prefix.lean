@@ -285,8 +285,8 @@ theorem runPrefixChallenges_eq_run {ι : Type} {spec : OracleSpec.{0, 0} ι}
 
 /-- At a leaf, the focal strategy's output action runs before the sampler's pure final action. -/
 theorem runPrefixChallenges_done {ι : Type} {spec : OracleSpec.{0, 0} ι}
-    {ProverOut : Generic.Transcript roles (.pure PUnit.unit) → Type} (p : OracleComp spec (ProverOut
-      ⟨⟩))
+    {ProverOut : Generic.Transcript roles (.pure PUnit.unit) → Type} (p : OracleComp spec
+      (ProverOut ⟨⟩))
     (d : PrefixChallengePrograms roles spec (.pure PUnit.unit)) :
     runPrefixChallenges roles (.pure PUnit.unit) p d = (do
       let out ← p
