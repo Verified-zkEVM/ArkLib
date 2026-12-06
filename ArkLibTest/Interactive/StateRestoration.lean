@@ -44,7 +44,7 @@ example : ¬ IsQueryBoundP restoreTwice counts 1 := by
 
 /-- The extractor reads the input bit and whether the prover made any public queries. -/
 private def extractBit :
-    SRExtractor emptySpec Bool twoChallenges (fun _ => Bool) (fun _ _ => Unit) :=
+    SRExtractor emptySpec Bool twoChallenges Bool (fun _ _ => Unit) :=
   .ofDeterministic fun stmt _ log => some (stmt && log.isEmpty)
 
 example (view : TranscriptAt plainRoles twoChallenges ⟨(), (), ()⟩) :

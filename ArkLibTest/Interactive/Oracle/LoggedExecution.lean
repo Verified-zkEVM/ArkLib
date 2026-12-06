@@ -18,7 +18,7 @@ A persistent runtime executes the logged run once as `runtime.run (V.runWithLog 
 the final state and the ordered surface trace of queries and answers. A composed verifier logs the
 raw input and message queries that its routes make. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec Interactive.TestFixtures
 
 namespace Interactive.LoggedExecutionTests

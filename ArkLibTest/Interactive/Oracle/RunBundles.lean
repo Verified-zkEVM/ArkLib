@@ -16,7 +16,7 @@ message. For an appended protocol whose suffix shape is selected by a prefix mes
 run's bundle answers every component oracle as the two component runs do.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
 
 namespace Interactive.RunBundlesTests

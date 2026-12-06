@@ -12,7 +12,7 @@ run keeps the hidden oracle message. The oracle message family returns it, and t
 erases it. A rejecting decision returns an explicit `none` that keeps the transcript, the private
 output and the ambient history. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
 
 namespace Interactive.HiddenSendRunTests

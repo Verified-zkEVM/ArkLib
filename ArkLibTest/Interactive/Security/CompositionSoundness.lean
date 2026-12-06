@@ -30,7 +30,6 @@ from the remaining branch's `1/2` error, giving `3/4`.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp OracleSpec
-open Interactive.Oracle
 open scoped ENNReal
 
 namespace Interactive.CompositionSoundnessTests
@@ -398,7 +397,7 @@ namespace Interactive.CompositionSoundnessTests.OracleExample
 
 open Interaction
 
-open MeasureTheory Interactive.Oracle
+open MeasureTheory
 open Weighted (branchSpec branchMeasure)
 
 noncomputable section

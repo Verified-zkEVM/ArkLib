@@ -21,7 +21,7 @@ import ArkLibTest.ProofSystem.Sumcheck.Effects
 /-! ## Public interval append on the effect fixture -/
 
 namespace Sumcheck.EffectsTest
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 noncomputable section
@@ -111,7 +111,7 @@ end Sumcheck.EffectsTest
 
 namespace Sumcheck.IntervalTest
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 
 noncomputable section
 

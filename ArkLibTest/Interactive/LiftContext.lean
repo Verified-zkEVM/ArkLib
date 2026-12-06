@@ -15,7 +15,6 @@ completeness and soundness with error `0` of the outer reduction come from the t
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec MeasureTheory
-open Interactive.Oracle
 open scoped ENNReal
 
 namespace Interactive.LiftContextTests
@@ -25,14 +24,14 @@ open Interaction
 abbrev zero : Protocol := .pure ⟨⟩
 
 /-- Even numbers, with the trivial witness. -/
-def evenInput (n : ℕ) (_ : Unit) : Prop := n % 2 = 0
+def evenInput : Set (ℕ × Unit) := {x | x.1 % 2 = 0}
 
 /-- Tagged numbers whose number is even, with the trivial witness. -/
-def taggedInput (x : ℕ × Bool) (_ : Unit) : Prop := x.1 % 2 = 0
+def taggedInput : Set ((ℕ × Bool) × Unit) := {x | x.1.1 % 2 = 0}
 
-abbrev evenOutput : ℕ → Unit → Prop := evenInput
+abbrev evenOutput : Set (ℕ × Unit) := evenInput
 
-abbrev taggedOutput : ℕ × Bool → Unit → Prop := taggedInput
+abbrev taggedOutput : Set ((ℕ × Bool) × Unit) := taggedInput
 
 /-- The even numbers. -/
 def evenLanguage : Set ℕ := {n | n % 2 = 0}
@@ -96,7 +95,7 @@ theorem evenReduction_completeness :
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact OutputJudgement.ofProverOutput_honest_iff.mpr ⟨n, rfl, rfl, h⟩
+    exact OutputJudgement.ofPair_honest_iff.mpr ⟨n, rfl, rfl, h⟩
 
 theorem evenVerifier_soundness :
     evenVerifier.soundness zeroOracle evenLanguage evenLanguage 0 := by
@@ -122,15 +121,14 @@ theorem tagLens_isSound :
 
 theorem tagLens_isComplete :
     tagLens.IsComplete taggedInput evenInput
-      (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := zero)
-        taggedOutput).honest
-      (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := zero) evenOutput).honest
+      ((OutputJudgement.ofPair (roles := plainRoles) (protocol := zero)).honest taggedOutput)
+      ((OutputJudgement.ofPair (roles := plainRoles) (protocol := zero)).honest evenOutput)
       evenReduction.verifier.Compatible where
   proj_complete _ _ h := h
   lift_complete x _ _ _ o t _ hhonest := by
-    obtain ⟨t', ht', ho, hrel⟩ := OutputJudgement.ofProverOutput_honest_iff.mp hhonest
+    obtain ⟨t', ht', ho, hrel⟩ := OutputJudgement.ofPair_honest_iff.mp hhonest
     cases Option.some.inj ht'
-    exact OutputJudgement.ofProverOutput_honest_iff.mpr
+    exact OutputJudgement.ofPair_honest_iff.mpr
       ⟨(t, x.2), rfl, congrArg (·, x.2) ho, hrel⟩
 
 /-- Perfect completeness of the lifted reduction, from the inner one. -/

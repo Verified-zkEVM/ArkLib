@@ -14,7 +14,7 @@ the extractor succeeds only on `true`. Both the adaptive and tagged games have b
 
 namespace Interactive.AdaptiveWitnessTests
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheory
 
 local notation "empty" => ([]ₒ : OracleSpec PEmpty)
 local notation "zero" => Protocol.done
@@ -33,19 +33,14 @@ private def world : StatefulOracle unifSpec empty :=
 private def verifier : Verifier empty zero Unit Unit where
   verify _ _ := pure ()
 
-private def input : Relation Unit where
-  Witness _ := Unit
-  rel _ _ := True
+private def input : Set (Unit × Unit) := {_x | True}
 
-local instance (stmt : Unit) : MeasurableSpace (input.Witness stmt) := ⊤
-local instance (stmt : Unit) : DiscreteMeasurableSpace (input.Witness stmt) :=
-  ⟨fun _ => MeasurableSpace.measurableSet_top⟩
+local instance : DiscreteMeasurableSpace Unit := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
 
-private def output : Relation Unit :=
-  { Witness := fun _ => Bool, rel := fun _ b => b = false }
+private def output : Set (Unit × Bool) := {x | x.2 = false}
 
 private def decoder : Extractor.OutputDecoder (roles := plainRoles) (protocol := zero)
-    (ProverOut := fun _ => Bool) (WitOut := fun _ => Bool) output where
+    (ProverOut := fun _ => Bool) (WitOut := fun _ => Bool) Unit Bool where
   claim _ _ := some ()
   witness obs _ _ := some obs.2.1
   convert _ _ := id
@@ -53,24 +48,24 @@ private def decoder : Extractor.OutputDecoder (roles := plainRoles) (protocol :=
 private def tagged : Σ _ : Unit, ProverStrategy (unifSpec + empty) zero (fun _ => Bool) :=
   ⟨(), pure false⟩
 
-private def extractor : Extractor.StraightLine empty zero input.Witness (fun _ => Bool) :=
+private def extractor : Extractor.StraightLine empty zero Unit Unit (fun _ => Bool) :=
   fun _ _ b _ _ => OptionT.mk (pure (if b then some () else none))
 
 private def observed : RunOutcome := ⟨⟨⟩, false, some ()⟩
 
 private def oracle := world.prod (.fresh (challengeSpec plainRoles zero))
 
-private theorem valid_observed : decoder.judgement.valid observed :=
+private theorem valid_observed : decoder.judgement.valid output observed :=
   ⟨(), rfl, false, rfl, rfl⟩
 
 private theorem extract_adaptive :
     oracle.experiment (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
-      (AdaptiveProver.ofProverStrategy tagged)) = pure ⟨(), observed, none⟩ :=
+      (AdaptiveProver.ofProverStrategy tagged)) = pure ((), observed, none) :=
   rfl
 
-private def bad : Set (Σ stmt, RunOutcome × Option (input.Witness stmt)) :=
-  {z | decoder.judgement.valid z.2.1 ∧
-    ∀ w ∈ z.2.2, ¬ input.rel z.1 w}
+private def bad : Set (Unit × RunOutcome × Option Unit) :=
+  {z | decoder.judgement.valid output z.2.1 ∧
+    ∀ w ∈ z.2.2, (z.1, w) ∉ input}
 
 private theorem adaptive_bad_mass :
     𝒟[oracle.experiment
@@ -99,7 +94,7 @@ example :
   intro h
   have hbad := (h tagged).2.2
   change (𝒟[oracle.experiment
-    (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map (Sigma.mk tagged.1)
+    (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map (Prod.mk tagged.1)
     bad ≤ 0 at hbad
   have experiment_eq := verifier.adaptiveStraightLineOn_ofProverStrategy_experiment world
     (fun _ => decoder.reader)
@@ -109,7 +104,7 @@ example :
         (AdaptiveProver.ofProverStrategy tagged))] =
     (𝒟[oracle.experiment
       (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map
-      (Sigma.mk tagged.1) at experiment_eq
+      (Prod.mk tagged.1) at experiment_eq
   simp only [← experiment_eq, adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
 
 end Interactive.AdaptiveWitnessTests

@@ -19,7 +19,7 @@ A knowledge state function extracts by adding both messages to the output witnes
 stages are measured by one charged addition each and its challenge stages are uncharged, so every
 extraction costs two additions. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec AddProgramTest
 open Interactive.StateRestoration
 open Interactive.OracleTests (emptyFamily)

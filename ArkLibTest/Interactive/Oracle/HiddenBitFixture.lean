@@ -17,7 +17,7 @@ The runtime samples a hidden bit once at setup and counts ambient queries. The a
 hidden bit and claims `hidden ^^ pad`, and its output data is `guess ^^ pad`. A request `true`
 costs 3 and a request `false` costs 1. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 namespace Interactive.HiddenBitFixture

@@ -8,7 +8,7 @@ import ArkLib.Interactive.Oracle.Verifier
 
 /-! Query-only decisions and agreement of embedded and virtual output oracles. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle
+open PFunctor PFunctor.FreeM Interactive Interaction
 open OracleComp
 
 namespace Interactive.OracleTests

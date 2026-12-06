@@ -18,7 +18,7 @@ accepts the claim `⟨14, ![3, 5]⟩` with the input polynomial as output oracle
 
 namespace Sumcheck.RoundsTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec
 open scoped ENNReal NNReal
 

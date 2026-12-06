@@ -100,8 +100,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
-    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundnessWith oracle (legacyRel relIn)
-      (legacyRel relOut) (knowledgeOutputDecoderOn (oracleProtocol twoWay) relOut)
+    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundnessWith oracle relIn
+      relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay))
       (liftOracleExtractor logExtractor.withCoins) ε ↔
       (sharedVerifier.toVerifier.liftOracles
         (targetSpec := unifSpec + shared)).knowledgeSoundnessWith
@@ -118,8 +118,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
-    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundness oracle (legacyRel relIn)
-      (legacyRel relOut) (knowledgeOutputDecoderOn (oracleProtocol twoWay) relOut) ε ↔
+    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundness oracle relIn
+      relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay)) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins shared (Nat × ∀ i, InStmt i) Nat Nat twoWay,
         (sharedVerifier.toVerifier.liftOracles
           (targetSpec := unifSpec + shared)).knowledgeSoundnessWith

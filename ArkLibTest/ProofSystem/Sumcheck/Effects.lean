@@ -21,7 +21,7 @@ soundness error `2 / 17`.
 
 namespace Sumcheck.EffectsTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec MeasureTheory Sumcheck.SoundnessTest
 open scoped ENNReal NNReal
 open Interactive.TestFixtures

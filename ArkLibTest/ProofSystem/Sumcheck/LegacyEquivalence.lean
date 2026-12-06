@@ -18,7 +18,7 @@ accepts the input claim at once.
 
 namespace Sumcheck.LegacyEquivalenceTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 /-! ## The embedded legacy prover generates the transcript -/

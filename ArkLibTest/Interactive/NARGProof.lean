@@ -10,11 +10,10 @@ import ArkLib.Interactive.NonInteractive.Composition
 
 namespace Interactive.Tests.NARGProof
 
-open PFunctor FreeM Oracle OracleSpec OracleComp MeasureTheory
+open PFunctor FreeM OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
-private def input : Relation Unit :=
-  .ofRel (fun (_ _ : Unit) => False)
+private def input : Set (Unit × Unit) := ∅
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
@@ -51,7 +50,6 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
   obtain ⟨hmarginal, -, hbad⟩ := h bounded
   let _ : MeasurableSpace Unit := ⊤
   let _ : MeasurableSpace RunOutcome := ⊤
-  let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
   have hsingle : MeasurableSet ({accepted} : Set (Unit × RunOutcome)) :=
     MeasurableSet.singleton _
   have hm := congrArg (fun m : Measure (Unit × RunOutcome) => m {accepted}) hmarginal
@@ -73,7 +71,7 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
     have hverdict : z.2.1.2.2 = some () := congrArg (fun o => o.2.2.2) heq
     exact ⟨⟨(), hverdict, (), rfl, trivial⟩, fun _ _ => id⟩
 
-private def trueBit : Relation Bool := .ofRel (fun (b : Bool) (_ : Unit) => b = true)
+private def trueBit : Set (Bool × Unit) := {x | x.1 = true}
 
 private def copyBit : NARG.Reduction emptySpec Bool Unit Unit Bool Unit where
   prover stmt _ := pure ⟨(), pure (stmt, ())⟩
@@ -104,7 +102,7 @@ private abbrev bitSpec : OracleSpec Unit := fun _ => Bool
 
 private def cachedWorld : StatefulOracle unifSpec bitSpec := .cached _
 
-private def middle : Relation Bool := .ofRel (fun (b : Bool) (_ : Unit) => b = true)
+private def middle : Set (Bool × Unit) := {x | x.1 = true}
 
 private def readTwiceDecision : OracleComp bitSpec (Option Bool) := do
   let a ← liftM (bitSpec.query ())
@@ -177,7 +175,8 @@ private theorem readTwice_sound (Q : ℕ) :
   rw [QueryImpl.Stateful.runState_pure, mem_support_pure_iff] at hobs
   have hobs_eq := (Prod.mk.inj hobs).1
   subst obs
-  obtain ⟨_, t, hv, _, ht⟩ := hbad
+  obtain ⟨_, t, hv, hmem⟩ := hbad
+  obtain ⟨_, (ht : t = true)⟩ := (Set.mem_language_iff _ _).mp hmem
   change verdict = some t at hv
   rw [hv] at hdecision
   change (some t, after) ∈ support
@@ -191,7 +190,7 @@ private theorem rejectEqual_sound (Q : ℕ) :
       NARG.Verifier.proofOutput.language Q 0 := by
   apply NARG.Verifier.soundness_of_verify
   intro b hf _ t h
-  have hb : b = false := by cases b <;> simp_all [middle, Relation.language]
+  have hb : b = false := by cases b <;> simp_all [middle]
   subst b
   cases t
   change some () ∈ support (pure none : OracleComp bitSpec (Option Unit)) at h

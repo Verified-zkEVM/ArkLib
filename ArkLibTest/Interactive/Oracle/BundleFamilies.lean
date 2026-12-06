@@ -25,7 +25,7 @@ The polynomial fixture is noncomputable because Mathlib's `Polynomial` is; it is
 the evaluation and degree proofs.
 -/
 
-open Interactive Interaction Interactive.Oracle OracleComp
+open Interactive Interaction OracleComp
 
 namespace Interactive.BundleFamiliesTests
 

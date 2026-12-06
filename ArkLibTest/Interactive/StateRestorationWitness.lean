@@ -7,8 +7,11 @@ import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 
 /-! State-restoration tests for witness decoding that can fail or use completed challenges.
 
-Output statement types and output relations are plain since the PR that made verifier outputs
-plain. The output relations below were constant in the path and are now plain relations. In
+Output statement types are plain since the PR that made verifier outputs plain, and relations
+are sets of statement-witness pairs. The first output relation had a witness type that depended
+on the statement (`Bool` after `true`, `Empty` after `false`). It now uses the tagged witness type
+`(t : Bool) × OutputWitness t` and requires the tag to equal the statement, which keeps the same
+valid pairs. The other relations had one witness type and are now plain sets. In
 `Branch`, the output statement type used to depend on the prover's Boolean (`Unit` after `true`,
 `Empty` after `false`). It is now the tagged type `(b : Bool) × BranchTarget b`, which keeps the
 same runs: the `true` branch accepts with `⟨true, ()⟩`, and the `false` branch has no statement
@@ -16,7 +19,7 @@ to accept. A new example checks that the tag of the accepted statement is the pa
 
 namespace Interactive.Tests.SRWitness
 
-open PFunctor FreeM OracleComp OracleSpec Oracle MeasureTheory
+open PFunctor FreeM OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 private abbrev s := Protocol.done
@@ -24,19 +27,25 @@ private abbrev s := Protocol.done
 private def verifier : Verifier emptySpec s Unit Bool where
   verify _ _ := pure true
 
-private abbrev output : Relation Bool where
-  Witness t := if t then Bool else Empty
-  rel t w := match t, w with
-    | true, b => b = true
-    | false, e => nomatch e
+/-- The witness type at statement `t`: `Bool` after `true`, `Empty` after `false`. -/
+private abbrev OutputWitness (t : Bool) : Type := if t then Bool else Empty
+
+/-- The output predicate at a statement and a witness of that statement's type. -/
+private def outputPredicate : (t : Bool) → OutputWitness t → Prop
+  | true, b => b = true
+  | false, e => nomatch e
+
+/-- A pair is valid when the witness tag equals the statement and the predicate holds. -/
+private abbrev output : Set (Bool × ((t : Bool) × OutputWitness t)) :=
+  {x | ∃ h : x.2.1 = x.1, outputPredicate x.1 (h ▸ x.2.2)}
 
 private def decode (_ : Unit) (path : Path s) (_ : TranscriptAt plainRoles s path) :
-    (t : Bool) → Bool → Option (output.Witness t)
+    Bool → Bool → Option ((t : Bool) × OutputWitness t)
   | false, _ => none
-  | true, b => some b
+  | true, b => some ⟨true, b⟩
 
 private def judgement :=
-  SROutcome.outputJudgement (ambient := emptySpec) output (fun _ => some true) decode
+  SROutcome.outputJudgement (ambient := emptySpec) (fun _ => some true) decode
 
 private def obs (t b : Bool) : SROutcome emptySpec Unit s (fun _ _ => Bool) Bool :=
   ⟨(), (), ⟨(), rfl⟩, b, some t, [], []⟩
@@ -47,7 +56,7 @@ example : judgement.witness (obs false true) false rfl = none := rfl
 private def prover (b : Bool) : SRProver emptySpec Unit s (fun _ _ => Bool) :=
   pure ⟨(), (), b⟩
 
-private def failExtract : SRExtractor emptySpec Unit s (fun _ => Unit) (fun _ _ => Unit) :=
+private def failExtract : SRExtractor emptySpec Unit s Unit (fun _ _ => Unit) :=
   .ofDeterministic fun _ _ _ => none
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
@@ -59,30 +68,31 @@ private instance (q : ChallengeNode plainRoles s) : SampleableType (challengeSpe
 
 private instance : DecidableEq (ChallengeNode plainRoles s) := fun q => nomatch q.val
 
-private abbrev input : Relation Unit := .ofRel fun _ (_ : Unit) => False
+private abbrev input : Set (Unit × Unit) := ∅
 
 private def game (b : Bool) :=
   (world.prod (.cached _)).experiment
     (srExtractionGame verifier decode (fun _ _ _ _ => ()) failExtract (prover b))
 
-private theorem game_eq (b : Bool) : game b = pure ⟨(), obs true b, none⟩ := rfl
+private theorem game_eq (b : Bool) : game b = pure ((), obs true b, none) := rfl
 
 /-- The bad event has probability one when the verifier accepts a valid payload and the
 extractor returns no witness. -/
-example : Pr{let z ← game true}[judgement.valid z.2.1 ∧
-    ∀ w ∈ z.2.2, ¬input.rel z.1 w] = 1 := by
+example : Pr{let z ← game true}[judgement.valid output z.2.1 ∧
+    ∀ w ∈ z.2.2, (z.1, w) ∉ input] = 1 := by
   classical
   rw [game_eq, prEvent_pure]
-  exact ite_eq_left ⟨⟨true, rfl, true, rfl, rfl⟩, fun _ h => nomatch h⟩
+  exact ite_eq_left ⟨⟨true, rfl, ⟨true, true⟩, rfl, rfl, rfl⟩, fun _ h => nomatch h⟩
 
 /-- The false payload decodes to a witness that fails the relation at the accepted statement. -/
-example : ¬ judgement.valid (obs true false) := by
+example : ¬ judgement.valid output (obs true false) := by
   rintro ⟨t, h, w, hd, hw⟩
   change some true = some t at h
   obtain rfl := Option.some.inj h
-  change some false = some w at hd
+  change some ⟨true, false⟩ = some w at hd
   obtain rfl := Option.some.inj hd
-  contradiction
+  obtain ⟨_, hw⟩ := hw
+  exact Bool.false_ne_true hw
 
 namespace Branch
 
@@ -130,8 +140,7 @@ private def bounded (b : Bool) :
     (branchVerifier.srModel (Out := Payload) world counts 0).Adv :=
   ⟨choose b, isQueryBoundP_pure ..⟩
 
-private def branchOutput : Relation Target :=
-  .ofRel fun _ (_ : Unit) => True
+private def branchOutput : Set (Target × Unit) := Set.univ
 
 private def claim (obs : Record) : Option Target :=
   match obs.path with
@@ -142,7 +151,7 @@ private def branchDecode (_ : Unit) (path : Path protocol)
     (_ : TranscriptAt plainRoles protocol path) (_ : Target)
     (w : Payload () path) : Option Unit := some w
 
-private def branchJudgement := SROutcome.outputJudgement branchOutput claim branchDecode
+private def branchJudgement := SROutcome.outputJudgement claim branchDecode
 
 private def observed (obs : Record) :=
   (obs.verdict.isSome, (branchJudgement.proverStatement obs).isSome)
@@ -157,7 +166,7 @@ example : observed <$>
 example : (fun obs : Record => (obs.path.1, obs.verdict.map Sigma.fst)) <$>
     srGame branchVerifier (bounded true).val = pure (true, some true) := rfl
 
-example (E : SRExtractor emptySpec Unit protocol input.Witness Payload)
+example (E : SRExtractor emptySpec Unit protocol Unit Payload)
     (h : branchVerifier.srKnowledgeSoundnessWith world counts input branchOutput claim
       branchDecode (fun _ _ _ w => w) E 0 0) :
     branchVerifier.srKnowledgeSoundness world counts input branchOutput claim branchDecode
@@ -193,21 +202,20 @@ private abbrev Record := SROutcome emptySpec Unit protocol Payload Unit
 private def accept : Verifier emptySpec protocol Unit Unit where
   verify _ _ := pure ()
 
-private def output : Relation Unit :=
-  .ofRel fun _ (b : Bool) => b = true
+private def output : Set (Unit × Bool) := {x | x.2 = true}
 
 private def decode (_ : Unit) (path : Path protocol)
     (view : TranscriptAt plainRoles protocol path) (_ : Unit) (payload : Bool) : Option Bool :=
   some (Bool.xor payload view.val.1)
 
-private def judgement := SROutcome.outputJudgement output (SROutcome.verdict : Record → _) decode
+private def judgement := SROutcome.outputJudgement (SROutcome.verdict : Record → _) decode
 
 private def obs (payload challenge : Bool) : Record :=
   ⟨(), ⟨(), ()⟩, ⟨⟨challenge, ()⟩, rfl⟩, payload, some (), [], []⟩
 
 /-- For either payload, exactly one completed challenge decodes to a valid witness. -/
 private theorem valid_iff (payload challenge : Bool) :
-    judgement.valid (obs payload challenge) ↔ challenge = !payload := by
+    judgement.valid output (obs payload challenge) ↔ challenge = !payload := by
   cases payload <;> cases challenge <;>
     simp [judgement, OutputJudgement.valid, SROutcome.outputJudgement, obs, decode, output]
 
@@ -215,35 +223,34 @@ private def prover (payload : Bool) : SRProver emptySpec Unit protocol Payload :
   pure ⟨(), ⟨(), ()⟩, payload⟩
 
 private def failExtract :
-    SRExtractor emptySpec Unit protocol input.Witness (fun _ _ => Unit) :=
+    SRExtractor emptySpec Unit protocol Unit (fun _ _ => Unit) :=
   .ofDeterministic fun _ _ _ => none
 
-private abbrev Result := Σ stmt : Unit, Record × Option (input.Witness stmt)
+private abbrev Result := Unit × Record × Option Unit
 
 private def game (adv : SRProver emptySpec Unit protocol Payload) : ProbComp Result :=
   (world.prod (.cached _)).experiment
-    (srExtractionGame accept (outputRelation := output) decode (fun _ _ _ _ => ()) failExtract adv)
+    (srExtractionGame accept decode (fun _ _ _ _ => ()) failExtract adv)
 
 private def bad (z : Result) : Prop :=
-  judgement.valid z.2.1 ∧ ∀ w ∈ z.2.2, ¬input.rel z.1 w
+  judgement.valid output z.2.1 ∧ ∀ w ∈ z.2.2, (z.1, w) ∉ input
 
 private theorem game_eq (payload : Bool) :
-    game (prover payload) = (fun b => ⟨(), obs payload b, none⟩) <$> ($ᵗ Bool : ProbComp Bool) := by
+    game (prover payload) = (fun b => ((), obs payload b, none)) <$> ($ᵗ Bool : ProbComp Bool) := by
   apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Result) 1)
   funext answer
   change Fin 2 at answer
   fin_cases answer <;> rfl
 
-private def returnBit : SRExtractor emptySpec Unit protocol (fun _ => Bool) Payload where
+private def returnBit : SRExtractor emptySpec Unit protocol Bool Payload where
   extract _ _ _ bit _ _ := OptionT.mk (pure (some bit))
 
 /-- With payload `false`, extraction returns the challenge from the same completion. -/
 example :
     (world.prod (.cached _)).experiment
-        (srExtractionGame accept (outputRelation := output) decode (fun _ _ _ bit => bit) returnBit
-          (prover false)) =
-      (fun b => ⟨(), obs false b, some b⟩) <$> ($ᵗ Bool : ProbComp Bool) := by
-  apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Σ _ : Unit, Record × Option Bool) 1)
+        (srExtractionGame accept decode (fun _ _ _ bit => bit) returnBit (prover false)) =
+      (fun b => ((), obs false b, some b)) <$> ($ᵗ Bool : ProbComp Bool) := by
+  apply congrArg (OracleComp.queryBind (spec := unifSpec) (α := Unit × Record × Option Bool) 1)
   funext answer
   change Fin 2 at answer
   fin_cases answer <;> rfl
@@ -264,15 +271,13 @@ example (ε : ℝ≥0∞) :
       decode (fun _ _ _ _ => ()) failExtract 0 ε ↔ 1 / 2 ≤ ε := by
   let : MeasurableSpace Unit := ⊤
   let : MeasurableSpace Record := ⊤
-  let : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
-  have hbad : MeasurableSet {z | bad z} := by
-    apply MeasurableSpace.measurableSet_iInf.mpr
-    intro stmt
-    change MeasurableSet {z : Record × Option (input.Witness stmt) |
-      judgement.valid z.1 ∧ ∀ w ∈ z.2, ¬input.rel stmt w}
-    simp only [Option.mem_def, not_false_eq_true, implies_true, and_true,
-      measurableSet_setOfPred]
-    exact (Measurable.of_discrete : Measurable judgement.valid).comp measurable_fst
+  have hbad : MeasurableSet {z : Result | bad z} := by
+    have hset : {z : Result | bad z} = (fun z => z.2.1) ⁻¹' {r | judgement.valid output r} := by
+      ext z
+      simp only [Set.mem_ofPred_eq, Set.mem_preimage, bad, input, Set.mem_empty_iff_false,
+        not_false_eq_true, implies_true, and_true]
+    rw [hset]
+    exact measurable_snd.fst MeasurableSpace.measurableSet_top
   have hmeasure (adv : SRProver emptySpec Unit protocol Payload) :
       𝒟[game adv] {z | bad z} = Pr{let z ← game adv}[bad z] :=
     (prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp hbad)).symm
@@ -282,8 +287,8 @@ example (ε : ℝ≥0∞) :
     change 𝒟[game (prover false)] {z | bad z} ≤ ε at hb
     rwa [hmeasure, bad_probability] at hb
   · intro hε adv
-    refine ⟨accept.srExtractionInterface_marginal world counts 0 (outputRelation := output) decode
-      (fun _ _ _ _ => ()) failExtract adv, le_rfl, ?_⟩
+    refine ⟨accept.srExtractionInterface_marginal world counts 0 decode (fun _ _ _ _ => ())
+      failExtract adv, le_rfl, ?_⟩
     change 𝒟[game adv.val] {z | bad z} ≤ ε
     rw [hmeasure]
     obtain ⟨adv, hbound⟩ := adv
@@ -307,13 +312,13 @@ private def decodeRBR (stmt : Unit) (tr : Transcript protocol) (_ : Unit) :
     Option (Witness stmt tr) :=
   if h : challenge tr = true then some ⟨(), h⟩ else none
 
-private abbrev unitRelation : Relation Unit := .ofRel fun _ (_ : Unit) => True
+private abbrev unitRelation : Set (Unit × Unit) := Set.univ
 
 private def relOut (stmt : Unit) (tr : Transcript protocol) (_ : Unit)
     (_ : Witness stmt tr) : Prop := True
 
 private theorem rbr :
-    acceptTrue.rbrKnowledgeSoundnessOfNodes world.impl unitRelation.rel
+    acceptTrue.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ unitRelation)
       relOut (challengeQueryImpl plainRoles protocol) (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit

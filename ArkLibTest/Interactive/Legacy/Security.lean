@@ -24,7 +24,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (relIn : Set (Nat × Nat)) (relOut : Set (Nat × Nat)) (ε : ℝ≥0) :
     (embedReduction counterReduction).completeness
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        (fun stmt wit => (stmt, wit) ∈ relIn) (fun stmt wit => (stmt, wit) ∈ relOut) ε ↔
+        relIn relOut ε ↔
       counterReduction.completeness world.init world.impl relIn relOut ε :=
   completeness_iff world counterReduction relIn relOut ε
 
@@ -195,13 +195,12 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace
       (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) Nat) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    (classicalStraightLine (ProverOut := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier
-      lastIfTrue)
+    (classicalStraightLine (ProverOut := fun _ => Nat × Nat) Nat (embedVerifier lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        (knowledgeOutputDecoder relOut)).experiment
+        knowledgeOutputDecoder).experiment
       (liftExtractor firstMessage) ⟨stmt, cheatK⟩
-      {z | (knowledgeOutputDecoder relOut).judgement.valid z.2.1 ∧
-        ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
+      {z | (knowledgeOutputDecoder (pSpec := twoWay)).judgement.valid relOut z.2.1 ∧
+        ∀ wit ∈ z.2.2, (z.1, wit) ∉ relIn} ≤ ε :=
   ((knowledgeSoundnessWith_iff world lastIfTrue relIn relOut firstMessage ε).mpr h
     ⟨stmt, cheatK⟩).2.2
 
@@ -217,13 +216,12 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     letI : MeasurableSpace
       (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) Nat) := ⊤
     letI : MeasurableSpace Nat := ⊤
-    (classicalStraightLine (ProverOut := fun _ => Nat × Nat) (fun _ => Nat) (embedVerifier
-      lastIfTrue)
+    (classicalStraightLine (ProverOut := fun _ => Nat × Nat) Nat (embedVerifier lastIfTrue)
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        (knowledgeOutputDecoder relOut)).experiment
+        knowledgeOutputDecoder).experiment
       (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩
-      {z | (knowledgeOutputDecoder relOut).judgement.valid z.2.1 ∧
-        ∀ wit ∈ z.2.2, ¬ (legacyRel relIn).rel z.1 wit} ≤ ε :=
+      {z | (knowledgeOutputDecoder (pSpec := twoWay)).judgement.valid relOut z.2.1 ∧
+        ∀ wit ∈ z.2.2, (z.1, wit) ∉ relIn} ≤ ε :=
   (knowledgeSoundnessWith_of_legacy world lastIfTrue h ⟨stmt, cheatK⟩).2.2
 
 /-- Interaction-layer knowledge soundness of `lastIfTrue`, embedded. -/
@@ -234,8 +232,8 @@ def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
     (Outcome plainRoles (protocol twoWay) (fun _ => Nat × Nat) Nat) := ⊤
   letI : MeasurableSpace Nat := ⊤
   let oracle := world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))
-  (embedVerifier lastIfTrue).classicalKnowledgeSoundness oracle (legacyRel relIn)
-    (legacyRel relOut) (knowledgeOutputDecoder relOut) ε
+  (embedVerifier lastIfTrue).classicalKnowledgeSoundness oracle relIn relOut
+    knowledgeOutputDecoder ε
 
 /-- Interaction-layer knowledge soundness of the embedded verifier gives legacy knowledge
 soundness, and conversely. -/
