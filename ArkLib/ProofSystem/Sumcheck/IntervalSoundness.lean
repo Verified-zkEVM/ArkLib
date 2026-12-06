@@ -62,9 +62,7 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
         ((intervalOutputRelation D ⟨count + start, by omega⟩).language) →
       ∃ t, intervalVerdict D count (intervalInitial start count bound stmt.1) tr = some t ∧
         indexedRelation D _ t (stmt.2 ()) := by
-  unfold OracleVerifier.validAcceptance
-  dsimp only
-  rw [simulateQ_intervalVerifier_verify]
+  rw [OracleVerifier.validAcceptance_iff_verify, simulateQ_intervalVerifier_verify]
   intro h
   obtain ⟨state, hs⟩ := h
   classical

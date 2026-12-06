@@ -101,6 +101,8 @@ theorem indexedVerifier_run_soundness
       (indexedInputRelation D).language
       (indexedOutputRelation (R := R) (deg := deg) (n := n)).language _)
       (indexedVerifier_soundness D ambient world)
+  rw [OracleVerifier.soundnessUsing_iff_run _ _ fun f program => by
+    rw [liftComp_map, StatefulOracle.experiment_map]] at h
   have bound := h Out (stmt, data) (fun hmem => by
     obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
     exact hfalse hrel) prover

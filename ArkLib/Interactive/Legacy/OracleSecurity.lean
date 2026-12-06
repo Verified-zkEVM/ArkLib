@@ -62,6 +62,7 @@ theorem oracleAcceptanceAgrees (impl : QueryImpl oSpec (StateT σ ProbComp))
       (fun p stmt tr => (embedOracleVerifier V).validAcceptance impl stmt tr p) := by
   rintro p ⟨stmt, oStmt⟩ tr
   let : MeasurableSpace (Option StmtOut) := ⊤
+  refine (Interactive.OracleVerifier.validAcceptance_iff_verify _ _ _ _ _).trans ?_
   refine exists_congr fun st => ?_
   change 0 < 𝒟[StateT.run' (simulateQ (QueryImpl.addLift impl
       ((pathBundle (family OStmtIn) _ (toView _ tr).path).answer
@@ -264,10 +265,8 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
         world.init world.withImports.impl langIn langOut ε := by
   let ch := ProtocolSpec.challengeQueryImpl (pSpec := pSpec)
   let V' := V.toVerifier.liftOracles (targetSpec := unifSpec + oSpec)
-  change (embedOracleVerifier V).soundness
-    (world.prod (.ofStateless (oracleChallengeImpl ch)))
-    langIn langOut ε ↔ _
-  rw [Interactive.OracleVerifier.soundness_iff]
+  rw [← Interactive.OracleVerifier.soundness_iff_classicalModel,
+    Interactive.OracleVerifier.soundness_iff]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     let p := embedOracleProver P stmt.1 stmt.2 witIn
@@ -312,8 +311,9 @@ theorem oracleSoundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
       (world.prod (.ofStateless
         (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
       langIn langOut ε :=
-  (oracleSoundness_iff world V langIn langOut ε).mpr
-    (_root_.Verifier.soundness_withCoins world.init world.impl h)
+  (Interactive.OracleVerifier.soundness_iff_classicalModel _ _ _ _ _).mpr
+    ((oracleSoundness_iff world V langIn langOut ε).mpr
+      (_root_.Verifier.soundness_withCoins world.init world.impl h))
 
 end Soundness
 

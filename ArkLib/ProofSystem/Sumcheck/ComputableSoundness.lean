@@ -151,6 +151,8 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
       (intervalInputRelation D ⟨start, by omega⟩).language
       (intervalOutputRelation D ⟨count + start, by omega⟩).language _)
         (intervalVerifier_soundness D ambient world start count finish)
+  rw [OracleVerifier.soundnessUsing_iff_run _ _ fun f program => by
+    rw [liftComp_map, StatefulOracle.experiment_map]] at h
   have bound := h (fun _ => Out) (stmt, data) (fun hmem => by
       obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
       exact hfalse hrel)

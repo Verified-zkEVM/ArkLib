@@ -168,7 +168,8 @@ theorem innerVerifier_soundness
     (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleRoles protocol)) :
     innerVerifier.soundness oracle innerInput.language
       outputRelation.language 0 := by
-  rw [OracleVerifier.soundness_iff_soundnessUsing]
+  rw [OracleVerifier.soundness_iff_soundnessUsing,
+    OracleVerifier.soundnessUsing_iff_run _ _ (OracleVerifier.experiment_reassocRight_map oracle)]
   intro ProverOut stmt hlang prover
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩

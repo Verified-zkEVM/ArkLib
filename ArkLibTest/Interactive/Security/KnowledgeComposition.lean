@@ -260,6 +260,7 @@ def impl : QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp) where
 theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
     (tr : OracleTranscript firstProtocol) :
     firstVerifier.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
+  rw [OracleVerifier.validAcceptance_iff_verify]
   rcases tr with ⟨n, b, choice, ⟨⟩⟩
   let : MeasurableSpace (Option Bool) := ⊤
   change (∃ _ : Unit, 0 < 𝒟[(pure (some b) : ProbComp (Option Bool))]
@@ -269,6 +270,7 @@ theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
 /-- The composite accepts with a true claim exactly when the challenge is true. -/
 theorem composed_validAcceptance_iff (stmt : Stmt) (tr : OracleTranscript combined) :
     composed.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
+  rw [OracleVerifier.validAcceptance_iff_verify]
   rcases tr with ⟨n, b, choice, tr⟩
   cases choice <;> rcases tr with ⟨m, ⟨⟩⟩
   all_goals

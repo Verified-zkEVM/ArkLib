@@ -403,9 +403,7 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
         ((indexedOutputRelation (R := R) (deg := deg) (n := n)).language) →
       ∃ t, indexedVerdict D n (some (IndexedClaim.initial stmt.1)) tr = some t ∧
         (stmt.2 ()).val.eval t.challenges = t.target := by
-  unfold OracleVerifier.validAcceptance
-  dsimp only
-  rw [simulateQ_indexedVerifier_verify]
+  rw [OracleVerifier.validAcceptance_iff_verify, simulateQ_indexedVerifier_verify]
   intro h
   obtain ⟨state, hs⟩ := h
   classical

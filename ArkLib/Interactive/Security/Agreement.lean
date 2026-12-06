@@ -150,7 +150,7 @@ theorem Agrees.validAcceptance_iff (h : Agrees V V')
     V.validAcceptance impl stmt tr outputLanguage
       ↔ V'.validAcceptance impl stmt tr outputLanguage := by
   obtain ⟨d, o⟩ := h stmt.1 stmt.2 tr
-  simp only [OracleVerifier.validAcceptance, d, o]
+  simp only [OracleVerifier.validAcceptance_iff_verify, d, o]
 
 /-- Agreeing verifiers have equal extraction games, for every extractor, prover and family of
 output witnesses. -/
