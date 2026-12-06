@@ -33,7 +33,7 @@ statements relate dependent moves, paths and programs heterogeneously.
 @[expose] public section
 
 namespace Interactive.Legacy
-open PFunctor FreeM Interaction.TwoParty.Lens Oracle OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
 
 /-! ## Chains -/
 

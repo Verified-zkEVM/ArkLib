@@ -26,7 +26,7 @@ simulator exist when the view type is empty and no statement is related.
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped ENNReal ProbabilityTheory
 
 /-- The honest verifier's view of an interaction on a fixed statement: the shape path, the
@@ -95,45 +95,40 @@ the honest verifier's view and `simulator stmt` is at most `error stmt`. The hon
 tagged with `some`, so simulator failure counts towards the distance. Each honest experiment
 starts with a freshly initialized world. The distance condition of [CO25, §7.1, Definition 7.3]
 and [ChiesaYogev2024, Definitions 13.1.6–13.1.7] applies here to an unrestricted simulator. -/
-def hvzkWith (inputRelation : Relation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt
-    → WitIn)
+def hvzkWith (inputRelation : Set (StmtIn × WitIn))
     (simulator : HonestVerifierSimulator ambient StmtIn protocol) (error : StmtIn → ℝ≥0∞) :
     Prop :=
-  ∀ stmt w, inputRelation.rel stmt w →
-    ENNReal.ofReal (discreteTVDist (some <$> R.honestVerifierView world stmt (witness stmt w))
+  ∀ stmt w, (stmt, w) ∈ inputRelation →
+    ENNReal.ofReal (discreteTVDist (some <$> R.honestVerifierView world stmt w)
       (simulator stmt)) ≤ error stmt
 
 /-- Statistical honest-verifier zero knowledge means one unrestricted simulator achieves
 the stated error on every related statement and witness. The simulator receives only the
 statement. -/
-def hvzk (inputRelation : Relation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt →
-    WitIn)
-    (error : StmtIn → ℝ≥0∞) : Prop :=
-  ∃ simulator, R.hvzkWith world inputRelation witness simulator error
+def hvzk (inputRelation : Set (StmtIn × WitIn)) (error : StmtIn → ℝ≥0∞) : Prop :=
+  ∃ simulator, R.hvzkWith world inputRelation simulator error
 
-variable {R world} {inputRelation : Relation StmtIn} {witness : ∀ stmt,
-    inputRelation.Witness stmt → WitIn}
+variable {R world} {inputRelation : Set (StmtIn × WitIn)}
 
 /-- A simulator that achieves one error bound also achieves any larger pointwise bound. -/
 theorem hvzkWith_mono {simulator : HonestVerifierSimulator ambient StmtIn protocol}
     {ε δ : StmtIn → ℝ≥0∞}
-    (h : R.hvzkWith world inputRelation witness simulator ε) (hle : ε ≤ δ) :
-    R.hvzkWith world inputRelation witness simulator δ :=
+    (h : R.hvzkWith world inputRelation simulator ε) (hle : ε ≤ δ) :
+    R.hvzkWith world inputRelation simulator δ :=
   fun stmt w hw => (h stmt w hw).trans (hle stmt)
 
 /-- If each statement has the same view distribution for all of its related witnesses, there exists
 a simulator with zero error. The simulator may use `fallback` for statements outside the language.
 -/
 theorem hvzk_of_witness_independent (fallback : HonestVerifierSimulator ambient StmtIn protocol)
-    (h : ∀ stmt u v, inputRelation.rel stmt u → inputRelation.rel stmt v →
-      R.honestVerifierView world stmt (witness stmt u) =ᵈ
-        R.honestVerifierView world stmt (witness stmt v)) :
-    R.hvzk world inputRelation witness (fun _ => 0) := by
+    (h : ∀ stmt u v, (stmt, u) ∈ inputRelation → (stmt, v) ∈ inputRelation →
+      R.honestVerifierView world stmt u =ᵈ R.honestVerifierView world stmt v) :
+    R.hvzk world inputRelation (fun _ => 0) := by
   classical
-  refine ⟨fun stmt => if hs : ∃ w, inputRelation.rel stmt w then
-    some <$> R.honestVerifierView world stmt (witness stmt hs.choose) else fallback stmt, ?_⟩
+  refine ⟨fun stmt => if hs : ∃ w, (stmt, w) ∈ inputRelation then
+    some <$> R.honestVerifierView world stmt hs.choose else fallback stmt, ?_⟩
   intro stmt w hw
-  have hs : ∃ v, inputRelation.rel stmt v := ⟨w, hw⟩
+  have hs : ∃ v, (stmt, v) ∈ inputRelation := ⟨w, hw⟩
   have heq := (h stmt w hs.choose hw hs.choose_spec).map some
   simpa only [dite_eq_left hs, discreteTVDist.eq_zero_of_evalDistEq heq,
     ENNReal.ofReal_zero]
@@ -142,15 +137,15 @@ theorem hvzk_of_witness_independent (fallback : HonestVerifierSimulator ambient 
 /-- If each statement has at most one related witness, the reduction admits a simulator with
 zero error. -/
 theorem hvzk_of_uniqueWitness (fallback : HonestVerifierSimulator ambient StmtIn protocol)
-    (h : ∀ stmt u v, inputRelation.rel stmt u → inputRelation.rel stmt v → u = v) :
-    R.hvzk world inputRelation witness (fun _ => 0) := by
+    (h : ∀ stmt u v, (stmt, u) ∈ inputRelation → (stmt, v) ∈ inputRelation → u = v) :
+    R.hvzk world inputRelation (fun _ => 0) := by
   apply hvzk_of_witness_independent fallback
   intro stmt u v hu hv
   rw [h stmt u v hu hv]
 
 /-- The supremum of `error stmt` over statements in `inputRelation.language` with size at most `n`,
 equal to zero when there are no such statements. The supremum is noncomputable. -/
-noncomputable def honestVerifierErrorEnvelope (inputRelation : Relation StmtIn)
+noncomputable def honestVerifierErrorEnvelope (inputRelation : Set (StmtIn × WitIn))
     (size : StmtIn → ℕ)
     (error : StmtIn → ℝ≥0∞) (n : ℕ) : ℝ≥0∞ :=
   ⨆ (stmt ∈ inputRelation.language) (_ : size stmt ≤ n), error stmt
@@ -158,12 +153,12 @@ noncomputable def honestVerifierErrorEnvelope (inputRelation : Relation StmtIn)
 /-- A size envelope bounds the simulator's error on each related input within the size limit. -/
 theorem hvzkWith_le_envelope {simulator : HonestVerifierSimulator ambient StmtIn protocol}
     {ε : StmtIn → ℝ≥0∞}
-    (h : R.hvzkWith world inputRelation witness simulator ε) (size : StmtIn → ℕ) {n : ℕ}
-    {stmt : StmtIn} {w : inputRelation.Witness stmt} (hw : inputRelation.rel stmt w)
-      (hs : size stmt ≤ n) :
-    ENNReal.ofReal (discreteTVDist (some <$> R.honestVerifierView world stmt (witness stmt w))
+    (h : R.hvzkWith world inputRelation simulator ε) (size : StmtIn → ℕ) {n : ℕ}
+    {stmt : StmtIn} {w : WitIn} (hw : (stmt, w) ∈ inputRelation) (hs : size stmt ≤ n) :
+    ENNReal.ofReal (discreteTVDist (some <$> R.honestVerifierView world stmt w)
       (simulator stmt)) ≤ honestVerifierErrorEnvelope inputRelation size ε n :=
-  (h stmt w hw).trans (le_iSup_of_le stmt (le_iSup_of_le ⟨w, hw⟩ (le_iSup_of_le hs le_rfl)))
+  (h stmt w hw).trans (le_iSup_of_le stmt
+    (le_iSup_of_le ((Set.mem_language_iff _ _).mpr ⟨w, hw⟩) (le_iSup_of_le hs le_rfl)))
 
 end Reduction
 

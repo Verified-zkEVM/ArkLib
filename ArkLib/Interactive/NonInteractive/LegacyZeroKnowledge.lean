@@ -19,7 +19,7 @@ Their embedding keeps the realization fixed and records the program before the s
 
 namespace Interactive.Legacy
 
-open Oracle OracleComp OracleSpec
+open OracleComp OracleSpec
 open scoped ENNReal ProbabilityTheory
 
 variable {ι StmtIn W Proof Output Carrier Program : Type} {spec : OracleSpec ι}
@@ -63,19 +63,20 @@ private theorem runStage_legacyNARGWorld {α : Type}
     legacyNARGHandler base programmed st)
   rintro (q | q) st <;> rfl
 
-variable {valid : StmtIn → W → Prop}
+variable {valid : Set (StmtIn × W)}
 
 /-- Adapt the chosen statement and witness to the legacy valid-pair type and wrap the
 distinguisher's output in `some`. -/
 private def legacyAdversary
-    (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output) :
-    _root_.Reduction.NARGZKAdversary spec StmtIn W Proof (Option Output) valid where
+    (adv : NARG.ZKDistinguisher spec valid Proof Output) :
+    _root_.Reduction.NARGZKAdversary spec StmtIn W Proof (Option Output)
+      (fun x w => (x, w) ∈ valid) where
   State := adv.State
-  choose := (fun c => (⟨(c.1.1, c.1.2.val), c.1.2.property⟩, c.2)) <$> adv.choose
+  choose := (fun c => (⟨c.1.1, c.1.2⟩, c.2)) <$> adv.choose
   distinguish state proof := some <$> adv.distinguish state proof
 
 private theorem legacyAdversary_bound
-    (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output)
+    (adv : NARG.ZKDistinguisher spec valid Proof Output)
     (counts : ι → Prop) [DecidablePred counts] {bound : ℕ}
     (h : adv.HasQueryBound (publicQuerySelector counts) bound) :
     (legacyAdversary adv).HasAggregateQueryBound counts bound := by
@@ -90,9 +91,9 @@ private theorem legacyAdversary_bound
 private theorem zkRealExp_embedNARG
     (P : _root_.Reduction.NARGZKProver spec StmtIn W Proof)
     (V : NARG.Verifier spec StmtIn Proof Unit)
-    (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output) :
+    (adv : NARG.ZKDistinguisher spec valid Proof Output) :
     NARG.zkRealExp (embedNARG P V) (legacyNARGWorld sampleOracle base programmed).toStatefulOracle
-      (fun _ w => w) adv =
+      adv =
     _root_.Reduction.adaptiveNARGZKRealExp sampleOracle base P (legacyAdversary adv) := by
   simp [NARG.zkRealExp, StatefulOracle.runGame, StateT.run'_eq, StateT.run_bind,
     runStage_legacyNARGWorld base programmed, _root_.Reduction.adaptiveNARGZKRealExp,
@@ -103,7 +104,7 @@ private theorem zkRealExp_embedNARG
 /-- Tagging a legacy simulator's output with `some` preserves the simulated experiment. -/
 private theorem zkSimExp_embedNARG
     (sim : _root_.Reduction.NARGZKSimulator spec StmtIn Proof Program)
-    (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output) :
+    (adv : NARG.ZKDistinguisher spec valid Proof Output) :
     NARG.zkSimExp (legacyNARGWorld sampleOracle base programmed)
       (fun stmt => some <$> sim stmt) adv =
     _root_.Reduction.adaptiveNARGZKSimExp sampleOracle base programmed sim
@@ -134,12 +135,13 @@ theorem zeroKnowledgeWith_embedNARG
     (l n budget : ℕ) (V : NARG.Verifier (publicSpec l n) StmtIn (StringType l n) Unit) :
     NARG.zeroKnowledgeWith (embedNARG (prover l n) V)
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))
-      (.ofRel (fun x w => (x, w) ∈ rel ∧ size x ≤ n)) (fun _ w => w)
+      {x | x ∈ rel ∧ size x.1 ≤ n}
       (publicQuerySelector (fun _ => True)) budget (fun stmt => some <$> sim l n stmt)
       (error l n budget) := by
   intro Output adv hbound
   rw [zkRealExp_embedNARG, zkSimExp_embedNARG]
-  exact h l n budget (Option Output) (legacyAdversary adv)
+  exact h l n budget (Option Output)
+    (legacyAdversary adv)
     (legacyAdversary_bound adv (fun _ => True) hbound)
 
 /-- If the legacy NARG has adaptive zero knowledge, then at parameter `l` and size limit `n`
@@ -151,7 +153,7 @@ theorem zeroKnowledge_embedNARG
     (V : NARG.Verifier (publicSpec l n) StmtIn (StringType l n) Unit) :
     NARG.zeroKnowledge (embedNARG (prover l n) V)
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))
-      (.ofRel (fun x w => (x, w) ∈ rel ∧ size x ≤ n)) (fun _ w => w)
+      {x | x ∈ rel ∧ size x.1 ≤ n}
       (publicQuerySelector (fun _ => True)) (error l n) := by
   obtain ⟨sim, hs⟩ := h
   refine ⟨fun stmt => some <$> sim l n stmt, fun budget => ?_⟩

@@ -37,7 +37,7 @@ restrictions on the same extractor across budgets.
 
 namespace Interactive
 
-open PFunctor FreeM Oracle OracleComp OracleSpec
+open PFunctor FreeM OracleComp OracleSpec
 open scoped ENNReal
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
@@ -68,8 +68,8 @@ namespace Verifier
 variable {StmtOut : Type}
   (V : NARG.Verifier ambient StmtIn ProofType StmtOut) (world : StatefulOracle unifSpec ambient)
   (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-  (inputRelation : Relation StmtIn) (outputRelation : Relation StmtOut)
-  (queryBound : ℕ)
+  {WitIn DecodedWit : Type} (inputRelation : Set (StmtIn × WitIn))
+  (outputRelation : Set (StmtOut × DecodedWit)) (queryBound : ℕ)
 
 /-- For every adaptive prover within the query budget, the probability that the prover chooses
 a statement `stmt ∉ inputLanguage` and the verifier accepts it with an output in
@@ -94,13 +94,13 @@ coins, query the shared world and read both parties' public logs. -/
 def knowledgeSoundnessWith
     (decoder : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut)
-      outputRelation)
-    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) inputRelation.Witness WitOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) StmtIn WitIn WitOut)
     (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace StmtIn := ⊤
   letI : MeasurableSpace (Outcome plainRoles (Protocol.narg ProofType) ProverOut
     StmtOut) := ⊤
-  letI : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt) := fun _ => ⊤
+  letI : MeasurableSpace WitIn := ⊤
   V.adaptiveKnowledgeSoundnessWith world
     (fun adv : BoundedProver ambient StmtIn ProofType ProverOut counts queryBound => adv.val)
     inputRelation outputRelation decoder E ε
@@ -110,7 +110,7 @@ The existential imposes no computational resource bound on the extractor. -/
 def knowledgeSoundness
     (decoder : StmtIn →
       Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-        outputRelation)
+        StmtOut DecodedWit)
     (error : ℕ → ℝ≥0∞) : Prop :=
   ∃ E, ∀ queryBound, knowledgeSoundnessWith V world counts inputRelation outputRelation queryBound
     decoder E
@@ -118,8 +118,8 @@ def knowledgeSoundness
 
 /-- The output relation for unit-output proofs. The accepting verdict `()` has witness `()` at
 every proof. -/
-abbrev proofOutput : Relation Unit :=
-  .ofRel (fun (_ _ : Unit) => True)
+abbrev proofOutput : Set (Unit × Unit) :=
+  Set.univ
 
 /-- For each adaptive prover within the query budget, `E` preserves the joint distribution of the
 statement and outcome. The probability that the verifier accepts and `E`
@@ -128,9 +128,8 @@ every accepting verdict. -/
 def proofKnowledgeSoundnessWith
     (V : NARG.Verifier ambient StmtIn ProofType Unit)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (inputRelation : Relation StmtIn) (queryBound : ℕ)
-    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) inputRelation.Witness
-      (fun _ => Unit))
+    {WitIn : Type} (inputRelation : Set (StmtIn × WitIn)) (queryBound : ℕ)
+    (E : Extractor.StraightLine ambient (Protocol.narg ProofType) StmtIn WitIn (fun _ => Unit))
     (ε : ℝ≥0∞) : Prop :=
   knowledgeSoundnessWith (ProverOut := fun _ => Unit) V world counts inputRelation
     proofOutput
@@ -141,7 +140,7 @@ adversary query budget. The existential imposes no computational resource bound 
 def proofKnowledgeSoundness
     (V : NARG.Verifier ambient StmtIn ProofType Unit)
     (world : StatefulOracle unifSpec ambient) (counts : ℕ ⊕ ι → Prop) [DecidablePred counts]
-    (inputRelation : Relation StmtIn) (error : ℕ → ℝ≥0∞) : Prop :=
+    {WitIn : Type} (inputRelation : Set (StmtIn × WitIn)) (error : ℕ → ℝ≥0∞) : Prop :=
   ∃ E, ∀ queryBound, proofKnowledgeSoundnessWith V world counts inputRelation queryBound E
     (error queryBound)
 

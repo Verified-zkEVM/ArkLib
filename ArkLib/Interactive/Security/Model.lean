@@ -56,7 +56,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 /-- Adversaries that choose the input statement, with the joint distribution of statement and
@@ -81,44 +81,45 @@ noncomputable def AdversaryModel.ofFamily {StmtIn Outcome : Type} [MeasurableSpa
     simpa only [Measure.map_apply measurable_prodMk_left MeasurableSet.univ, Set.preimage_univ]
       using mass_le_one adv.1 adv.2
 
-/-- Read the verifier verdict, optional prover claim and optional relation witness from an
-outcome. The witness type may depend on the statement the verifier accepts. -/
-structure OutputJudgement (Outcome : Type) {StmtOut : Type} (P : Relation StmtOut) where
+/-- Read the verifier verdict, optional prover claim and optional output witness from an
+outcome. The witness decoder may read the statement the verifier accepts. -/
+structure OutputJudgement (Outcome StmtOut WitOut : Type) where
   /-- The verifier's verdict, an output statement, or `none` for rejection. -/
   verdict : Outcome → Option StmtOut
   /-- The prover's claimed statement, if it supplies one. -/
   proverStatement : Outcome → Option StmtOut
   /-- Decode the prover's witness for an accepted statement, if the outcome supplies one. -/
-  witness : ∀ obs stmt, verdict obs = some stmt → Option (P.Witness stmt)
+  witness : ∀ obs stmt, verdict obs = some stmt → Option WitOut
 
 /-- Judge an actual outcome using its verifier verdict and decoded prover output. -/
 def OutputJudgement.ofOutcome {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly} {protocol : FreeM P PUnit}
-    {ProverOut : Generic.Transcript roles protocol → Type} {StmtOut : Type}
-      (outputRelation : Relation StmtOut)
+    {ProverOut : Generic.Transcript roles protocol → Type} {StmtOut WitOut : Type}
     (readStatement : ∀ tr, ProverOut tr → Option StmtOut)
     (readWitness : ∀ obs : Outcome roles protocol ProverOut StmtOut, ∀ t,
-      obs.2.2 = some t → Option (outputRelation.Witness t)) :
-    OutputJudgement (Outcome roles protocol ProverOut StmtOut) outputRelation where
+      obs.2.2 = some t → Option WitOut) :
+    OutputJudgement (Outcome roles protocol ProverOut StmtOut) StmtOut WitOut where
   verdict obs := obs.2.2
   proverStatement obs := readStatement obs.1 obs.2.1
   witness := readWitness
 
 /-- The verifier accepts with an output statement `stmt`, and `stmt` with the outcome's output
-witness is in the relation `P`. `AdversaryModel.knowledgeSoundness` bounds the probability that
+witness is in the relation `R`. `AdversaryModel.knowledgeSoundness` bounds the probability that
 this event holds while the extractor finds no valid input witness. -/
-def OutputJudgement.valid {Outcome StmtOut : Type} {P : Relation StmtOut}
-    (J : OutputJudgement Outcome P) (obs : Outcome) : Prop :=
+def OutputJudgement.valid {Outcome StmtOut WitOut : Type}
+    (J : OutputJudgement Outcome StmtOut WitOut) (R : Set (StmtOut × WitOut)) (obs : Outcome) :
+    Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
-    ∃ wit, J.witness obs stmt h = some wit ∧ P.rel stmt wit
+    ∃ wit, J.witness obs stmt h = some wit ∧ (stmt, wit) ∈ R
 
-/-- The verifier accepts the prover's claimed statement, and the decoded witness satisfies `P`
-at that statement. -/
-def OutputJudgement.honest {Outcome StmtOut : Type} {P : Relation StmtOut}
-    (J : OutputJudgement Outcome P) (obs : Outcome) : Prop :=
+/-- The verifier accepts the prover's claimed statement, and the decoded witness is related to
+that statement by `R`. -/
+def OutputJudgement.honest {Outcome StmtOut WitOut : Type}
+    (J : OutputJudgement Outcome StmtOut WitOut) (R : Set (StmtOut × WitOut)) (obs : Outcome) :
+    Prop :=
   ∃ stmt, ∃ h : J.verdict obs = some stmt,
     J.proverStatement obs = some stmt ∧
-    ∃ wit, J.witness obs stmt h = some wit ∧ P.rel stmt wit
+    ∃ wit, J.witness obs stmt h = some wit ∧ (stmt, wit) ∈ R
 
 section stages
 

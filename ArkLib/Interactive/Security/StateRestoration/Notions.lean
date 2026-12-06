@@ -21,21 +21,21 @@ after the prover, and extraction continues from the state left by verification.
 
 namespace Interactive
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
-  {Out WitOut : StmtIn → Path protocol → Type} {WitIn : StmtIn → Type}
+  {Out WitOut : StmtIn → Path protocol → Type} {WitIn DecodedWit : Type}
 
 local notation "RunOutcome" => SROutcome ambient StmtIn protocol Out StmtOut
 
 /-- Read the prover's optional claim on acceptance. The judgement decodes the output witness
 from the chosen statement, path, completed view, accepted verdict and prover payload. -/
-def SROutcome.outputJudgement (outputRelation : Relation StmtOut)
+def SROutcome.outputJudgement
     (statement : (obs : RunOutcome) → Option StmtOut)
-    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t,
-      Out stmt path → Option (outputRelation.Witness t)) :
-    OutputJudgement RunOutcome outputRelation where
+    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
+      Out stmt path → Option DecodedWit) :
+    OutputJudgement RunOutcome StmtOut DecodedWit where
   verdict := SROutcome.verdict
   proverStatement obs := obs.verdict.bind fun _ => statement obs
   witness obs t _ := witness obs.stmt obs.path obs.view t obs.proverOut
@@ -43,38 +43,35 @@ def SROutcome.outputJudgement (outputRelation : Relation StmtOut)
 /-- Run the extractor on the decoded output witness, the completed view and both query logs.
 Return `none` if the verifier rejects or the payload fails to decode at the completed view and
 accepted verdict. -/
-def SROutcome.extractWith (obs : RunOutcome) {outputRelation : Relation StmtOut}
-    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t,
-      Out stmt path → Option (outputRelation.Witness t))
-    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
+def SROutcome.extractWith (obs : RunOutcome)
+    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
+      Out stmt path → Option DecodedWit)
+    (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) :
-    OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) (Option
-      (WitIn obs.stmt)) := do
+    OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) (Option WitIn) := do
   let some t := obs.verdict | return none
   let some w := witness obs.stmt obs.path obs.view t obs.proverOut | return none
   (E.extract obs.stmt obs.path obs.view (readWitness _ _ t w) obs.adversaryLog obs.verifierLog).run
 
 /-- Extract from the decoded prover payload using the cache and world left by verification. -/
 def srExtractionGame (V : Verifier ambient protocol StmtIn StmtOut)
-    {outputRelation : Relation StmtOut}
-    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t,
-      Out stmt path → Option (outputRelation.Witness t))
-    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
+    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
+      Out stmt path → Option DecodedWit)
+    (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (adv : SRProver ambient StmtIn protocol
       Out) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))
-      ((stmt : StmtIn) × RunOutcome × Option (WitIn stmt)) := do
+      (StmtIn × RunOutcome × Option WitIn) := do
   let obs ← srGame V adv
-  (fun w => ⟨obs.stmt, obs, w⟩) <$> obs.extractWith witness readWitness E
+  (fun w => (obs.stmt, obs, w)) <$> obs.extractWith witness readWitness E
 
 /-- Every function of the statement and outcome has the same distribution in the extraction
 experiment and in the experiment without extraction. -/
 theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + keyedChallengeSpec StmtIn protocol))
-    {outputRelation : Relation StmtOut}
-    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t,
-      Out stmt path → Option (outputRelation.Witness t))
-    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
+    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
+      Out stmt path → Option DecodedWit)
+    (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (adv : SRProver ambient StmtIn protocol
       Out)
     (project : StmtIn → RunOutcome → α) :
@@ -87,7 +84,7 @@ theorem srExtractionGame_marginal {α : Type} (V : Verifier ambient protocol Stm
     StatefulOracle.runGame]
   refine EvalDistEq.bind_right (m := ProbComp) _ fun initial => ?_
   let impl := oracle.withImports.impl
-  have marginal := run'_bind_map_const (β := fun obs : RunOutcome => Option (WitIn obs.stmt)) impl
+  have marginal := run'_bind_map_const (β := fun _ : RunOutcome => Option WitIn) impl
     (srGame V adv) (fun obs => obs.extractWith witness readWitness E)
     (fun obs => project obs.stmt obs) initial
   with_reducible exact marginal
@@ -132,11 +129,10 @@ theorem Verifier.srSoundness_mono {inputLanguage : Set StmtIn}
 game. Its extractor makes zero reruns of the adversary. -/
 noncomputable def Verifier.srExtractionInterface [MeasurableSpace StmtIn] [MeasurableSpace
     RunOutcome]
-    [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
-    {outputRelation : Relation StmtOut}
-    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t,
-      Out stmt path → Option (outputRelation.Witness t))
-    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path) :
+    [MeasurableSpace WitIn] (queryBound : ℕ)
+    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
+      Out stmt path → Option DecodedWit)
+    (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path) :
     ExtractionInterface (V.srModel world counts (Out := Out) queryBound) WitIn where
   Ext := SRExtractor ambient StmtIn protocol WitIn WitOut
   experiment E adv := 𝒟[(world.prod (.cached _)).experiment
@@ -147,11 +143,10 @@ noncomputable def Verifier.srExtractionInterface [MeasurableSpace StmtIn] [Measu
 outcome. -/
 theorem Verifier.srExtractionInterface_marginal [MeasurableSpace StmtIn] [MeasurableSpace
     RunOutcome]
-    [∀ stmt, MeasurableSpace (WitIn stmt)] (queryBound : ℕ)
-    {outputRelation : Relation StmtOut}
-    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t,
-      Out stmt path → Option (outputRelation.Witness t))
-    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
+    [MeasurableSpace WitIn] (queryBound : ℕ)
+    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
+      Out stmt path → Option DecodedWit)
+    (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
     (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (adv : (V.srModel world counts
       queryBound).Adv) :
     ((V.srExtractionInterface world counts queryBound witness readWitness).experiment E adv).map
@@ -166,20 +161,20 @@ theorem Verifier.srExtractionInterface_marginal [MeasurableSpace StmtIn] [Measur
 joint distribution of the statement and outcome. The probability of an
 accepted output with a valid decoded witness and no valid extracted witness is at most `ε`. The
 definition places no time bound on `E`. -/
-def Verifier.srKnowledgeSoundnessWith (inputRelation : Relation StmtIn)
-    (outputRelation : Relation StmtOut)
+def Verifier.srKnowledgeSoundnessWith (inputRelation : Set (StmtIn × WitIn))
+    (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)
-    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t,
-      Out stmt path → Option (outputRelation.Witness t))
-    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
-    (E : SRExtractor ambient StmtIn protocol inputRelation.Witness WitOut) (queryBound : ℕ)
+    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
+      Out stmt path → Option DecodedWit)
+    (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
+    (E : SRExtractor ambient StmtIn protocol WitIn WitOut) (queryBound : ℕ)
       (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace StmtIn := ⊤
   letI : MeasurableSpace RunOutcome := ⊤
-  letI : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt) := fun _ => ⊤
+  letI : MeasurableSpace WitIn := ⊤
   AdversaryModel.knowledgeSoundnessWith (V.srModel world counts queryBound) inputRelation
     outputRelation
-    (fun _ => SROutcome.outputJudgement outputRelation statement witness)
+    (fun _ => SROutcome.outputJudgement statement witness)
     (V.srExtractionInterface world counts queryBound witness readWitness) E ε
 
 /-- At the supplied query budget, there is one straight-line extractor that works for every
@@ -187,30 +182,30 @@ prover. Its extraction experiment preserves the joint distribution of statement 
 probability of an accepted output with a valid decoded witness and no valid
 extracted witness is at most `ε`. The definition places no time bound on the extractor and permits
 a different extractor at each budget. -/
-def Verifier.srKnowledgeSoundness (inputRelation : Relation StmtIn)
-    (outputRelation : Relation StmtOut)
+def Verifier.srKnowledgeSoundness (inputRelation : Set (StmtIn × WitIn))
+    (outputRelation : Set (StmtOut × DecodedWit))
     (statement : (obs : RunOutcome) → Option StmtOut)
-    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t,
-      Out stmt path → Option (outputRelation.Witness t))
-    (readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path)
+    (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
+      Out stmt path → Option DecodedWit)
+    (readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path)
     (queryBound : ℕ) (ε : ℝ≥0∞) : Prop :=
   letI : MeasurableSpace StmtIn := ⊤
   letI : MeasurableSpace RunOutcome := ⊤
-  letI : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt) := fun _ => ⊤
+  letI : MeasurableSpace WitIn := ⊤
   AdversaryModel.knowledgeSoundness (V.srModel world counts queryBound) inputRelation outputRelation
-    (fun _ => SROutcome.outputJudgement outputRelation statement witness)
+    (fun _ => SROutcome.outputJudgement statement witness)
     (V.srExtractionInterface world counts queryBound witness readWitness) ε
 
-variable {inputRelation : Relation StmtIn} {outputRelation : Relation StmtOut}
+variable {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
   {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option StmtOut}
-  {witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t,
-      Out stmt path → Option (outputRelation.Witness t)}
-  {readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path}
+  {witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
+      Out stmt path → Option DecodedWit}
+  {readWitness : ∀ stmt path, StmtOut → DecodedWit → WitOut stmt path}
   {q q' : ℕ} {ε ε' : ℝ≥0∞}
 
 /-- The same extractor works for a smaller prover budget and a larger knowledge error. -/
 theorem Verifier.srKnowledgeSoundnessWith_mono {E : SRExtractor ambient StmtIn protocol
-    inputRelation.Witness WitOut}
+    WitIn WitOut}
     (h : V.srKnowledgeSoundnessWith world counts inputRelation outputRelation statement witness
       readWitness E q ε)
     (hq : q' ≤ q) (hε : ε ≤ ε') :

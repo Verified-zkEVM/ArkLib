@@ -60,7 +60,7 @@ universe uA
 
 namespace Interactive
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp MeasureTheory
 open scoped ENNReal
 
 /-! ## Seam theorems for arbitrary counterparts -/

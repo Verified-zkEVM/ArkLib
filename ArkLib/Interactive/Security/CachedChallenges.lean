@@ -18,7 +18,7 @@ world and, for an oracle verifier, the data supplied along the transcript's path
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheory
 
 open StatefulOracle (keySlot)
 

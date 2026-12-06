@@ -21,7 +21,7 @@ universe uA
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open StatefulOracle (keySlot)
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}

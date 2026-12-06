@@ -56,7 +56,7 @@ of `OutputCompatibility.ofQueried` holds by rewriting with `accepted`.
 
 namespace Interactive
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 /-- Run a query program for a value, then continue with the oracle map that the value selects.
 The data map uses `val`, the value of the program on the data. -/

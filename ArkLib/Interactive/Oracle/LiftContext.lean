@@ -69,7 +69,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open scoped ENNReal
 
 /-! ### Oracle statement lenses -/
@@ -472,27 +472,23 @@ theorem liftContext_completeness {OuterWit InnerWit OuterWitOut InnerWitOut : Ty
       OracleProverStrategy (unifSpec + ambient) protocol
         fun _ => OracleVerifier.Output InnerOut outputsI × InnerWitOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {inputO : OuterIn × inputsO.Data → OuterWit → Prop}
-    {inputI : InnerIn × inputsI.Data → InnerWit → Prop}
-    {outputO : OracleVerifier.Output OuterOut outputsO → OuterWitOut → Prop}
-    {outputI : OracleVerifier.Output InnerOut outputsI → InnerWitOut → Prop} {ε : ℝ≥0∞}
+    {inputO : Set ((OuterIn × inputsO.Data) × OuterWit)}
+    {inputI : Set ((InnerIn × inputsI.Data) × InnerWit)}
+    {outputO : Set (OracleVerifier.Output OuterOut outputsO × OuterWitOut)}
+    {outputI : Set (OracleVerifier.Output InnerOut outputsI × InnerWitOut)} {ε : ℝ≥0∞}
     (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI
-      (OutputJudgement.ofProverOutput (roles := oracleRoles) (protocol := protocol)
-        outputO).honest
-      (OutputJudgement.ofProverOutput (roles := oracleRoles) (protocol := protocol)
-        outputI).honest
+      ((OutputJudgement.ofPair (roles := oracleRoles) (protocol := protocol)).honest outputO)
+      ((OutputJudgement.ofPair (roles := oracleRoles) (protocol := protocol)).honest outputI)
       V.Compatible)
     (h : letI : MeasurableSpace (Outcome oracleRoles protocol
           (fun _ => OracleVerifier.Output InnerOut outputsI × InnerWitOut)
           (OracleVerifier.Output InnerOut outputsI)) := ⊤
-      Interactive.completeness (Relation.ofRel inputI) (Relation.ofRel outputI)
-        (OutputJudgement.ofProverOutput outputI)
+      Interactive.completeness inputI outputI OutputJudgement.ofPair
         (fun x w => 𝒟[oracle.experiment (V.runWithCoins x.1 x.2 (prover x w))]) ε) :
     letI : MeasurableSpace (Outcome oracleRoles protocol
         (fun _ => OracleVerifier.Output OuterOut outputsO × OuterWitOut)
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
-    Interactive.completeness (Relation.ofRel inputO) (Relation.ofRel outputO)
-      (OutputJudgement.ofProverOutput outputO)
+    Interactive.completeness inputO outputO OutputJudgement.ofPair
       (fun x w => 𝒟[oracle.experiment ((V.liftContext lens).runWithCoins x.1 x.2
         (Generic.ProverStrategy.liftContext lens.toStatementLens.proj witLens prover x w))])
       ε := by

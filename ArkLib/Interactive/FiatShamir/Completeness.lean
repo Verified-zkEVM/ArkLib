@@ -21,7 +21,7 @@ fresh challenges.
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open MeasureTheory
 open scoped ENNReal
 
@@ -35,7 +35,7 @@ theorem Reduction.fiatShamir_completeness
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut) (world : StatefulOracle
       unifSpec ambient)
-    {inputRelation : StmtIn → WitIn → Prop} {outputRelation : StmtOut → WitOut → Prop}
+    {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
     {ε : ℝ≥0∞}
     (h : R.completeness (world.prod (.fresh _)) inputRelation outputRelation ε) :
     R.fiatShamir.completeness ((world.prod (.cached _)).prod (.fresh _))

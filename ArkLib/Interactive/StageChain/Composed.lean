@@ -59,7 +59,7 @@ A composed chain carries its output statement type and output bundle as indices,
 
 namespace Interactive
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 

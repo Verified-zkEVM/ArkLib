@@ -81,7 +81,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp MeasureTheory
 open scoped ENNReal
 
 /-! ## The prefix decision at the boundary -/
@@ -212,9 +212,9 @@ theorem Reduction.append_completeness
       Reduction ambient (protocol₂ path) StmtMid WitMid StmtOut WitOut)
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : StmtIn → WitIn → Prop) (mid : StmtMid → WitMid → Prop)
-    (output : StmtOut → WitOut → Prop) {ε₁ ε₂ : ℝ≥0∞}
-    (hreorder : ∀ stmt w, inputRelation stmt w →
+    (inputRelation : Set (StmtIn × WitIn)) (mid : Set (StmtMid × WitMid))
+    (output : Set (StmtOut × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
+    (hreorder : ∀ stmt w, (stmt, w) ∈ inputRelation →
       (world.prod (.ofStateless challenges)).experiment
         ((R₁.append R₂).runOutcome stmt w) =ᵈ
         (world.prod (.ofStateless challenges)).experiment
@@ -238,7 +238,7 @@ theorem Reduction.append_completeness
     stageQueries_prefixDraw, simulateQ_simulateQ_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _
-      (fun b => (OutputJudgement.ofProverOutput mid).honest b.1) _ ?_ ?_)
+      (fun b => OutputJudgement.ofPair.honest mid b.1) _ ?_ ?_)
   · let : MeasurableSpace (Outcome plainRoles protocol₁ (fun _ => StmtMid × WitMid) StmtMid) := ⊤
     have h := h₁ stmt w hrel
     change 1 - ε₁ ≤ 𝒟[(world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
@@ -247,7 +247,7 @@ theorem Reduction.append_completeness
       StatefulOracle.experiment_eq_map_experimentWithState, prEvent_map] at h
     exact h
   · rintro ⟨⟨tr₁, ⟨t, w'⟩, verdict⟩, state⟩ hb
-    obtain ⟨t', hverdict, hclaim, hr⟩ := OutputJudgement.ofProverOutput_honest_iff.mp hb
+    obtain ⟨t', hverdict, hclaim, hr⟩ := OutputJudgement.ofPair_honest_iff.mp hb
     dsimp only at hverdict hclaim hr
     subst hverdict hclaim
     dsimp only
@@ -271,8 +271,8 @@ theorem Reduction.append_completeness_of_pure
       Reduction ambient (protocol₂ path) StmtMid WitMid StmtOut WitOut)
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : StmtIn → WitIn → Prop) (mid : StmtMid → WitMid → Prop)
-    (output : StmtOut → WitOut → Prop) {ε₁ ε₂ : ℝ≥0∞}
+    (inputRelation : Set (StmtIn × WitIn)) (mid : Set (StmtMid × WitMid))
+    (output : Set (StmtOut × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
     (hpure : ∀ stmt tr, ∃ r, (R₁.verifier.verify stmt tr).run = pure r)
     (h₁ : R₁.completeness
       (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩))
@@ -294,8 +294,8 @@ theorem Reduction.append_completeness_of_stateless
       Reduction ambient (protocol₂ path) StmtMid WitMid StmtOut WitOut)
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : StmtIn → WitIn → Prop) (mid : StmtMid → WitMid → Prop)
-    (output : StmtOut → WitOut → Prop) {ε₁ ε₂ : ℝ≥0∞}
+    (inputRelation : Set (StmtIn × WitIn)) (mid : Set (StmtMid × WitMid))
+    (output : Set (StmtOut × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
     (h₁ : R₁.completeness
       ((StatefulOracle.mk σ init (g.liftTarget _)).prod
         (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)) inputRelation mid
@@ -322,9 +322,9 @@ theorem Reduction.append_perfectCompleteness
       Reduction ambient (protocol₂ path) StmtMid WitMid StmtOut WitOut)
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : StmtIn → WitIn → Prop) (mid : StmtMid → WitMid → Prop)
-    (output : StmtOut → WitOut → Prop)
-    (hreorder : ∀ stmt w, inputRelation stmt w →
+    (inputRelation : Set (StmtIn × WitIn)) (mid : Set (StmtMid × WitMid))
+    (output : Set (StmtOut × WitOut))
+    (hreorder : ∀ stmt w, (stmt, w) ∈ inputRelation →
       (world.prod (.ofStateless challenges)).experiment
         ((R₁.append R₂).runOutcome stmt w) =ᵈ
         (world.prod (.ofStateless challenges)).experiment
@@ -478,10 +478,10 @@ theorem OracleReduction.append_completeness
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
-    (mid : OracleVerifier.Output StmtMid middle → WitMid → Prop)
-    (output : OracleVerifier.Output StmtOut outputOracles → WitOut → Prop) {ε₁ ε₂ : ℝ≥0∞}
-    (hreorder : ∀ stmt w, inputRelation stmt w →
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
+    (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
+    (hreorder : ∀ stmt w, (stmt, w) ∈ inputRelation →
       (world.prod (.ofStateless challenges)).experiment
           ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 w) =ᵈ
         (world.prod (.ofStateless challenges)).experiment
@@ -506,7 +506,7 @@ theorem OracleReduction.append_completeness
     stageQueries_prefixDraw, simulateQ_simulateQ_prefixQueries]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
     (mul_le_prEvent_bind_of_forall _ _
-      (fun b => (OutputJudgement.ofProverOutput mid).honest b.1) _ ?_ ?_)
+      (fun b => OutputJudgement.ofPair.honest mid b.1) _ ?_ ?_)
   · let : MeasurableSpace (Outcome oracleRoles protocol₁
       (fun _ => OracleVerifier.Output StmtMid middle × WitMid)
       (OracleVerifier.Output StmtMid middle)) := ⊤
@@ -517,7 +517,7 @@ theorem OracleReduction.append_completeness
       StatefulOracle.experiment_eq_map_experimentWithState, prEvent_map] at h
     exact h
   · rintro ⟨⟨tr₁, ⟨c, w'⟩, verdict⟩, state⟩ hb
-    obtain ⟨c', hverdict, hclaim, hr⟩ := OutputJudgement.ofProverOutput_honest_iff.mp hb
+    obtain ⟨c', hverdict, hclaim, hr⟩ := OutputJudgement.ofPair_honest_iff.mp hb
     dsimp only at hverdict hclaim hr
     subst hverdict hclaim
     dsimp only
@@ -543,9 +543,9 @@ theorem OracleReduction.append_completeness_of_pure
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
-    (mid : OracleVerifier.Output StmtMid middle → WitMid → Prop)
-    (output : OracleVerifier.Output StmtOut outputOracles → WitOut → Prop) {ε₁ ε₂ : ℝ≥0∞}
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
+    (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
     (hpure : ∀ stmt v d, ∃ r, R₁.verifier.verifyWith stmt v d = pure r)
     (h₁ : R₁.completeness
       (world.prod (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩))
@@ -569,9 +569,9 @@ theorem OracleReduction.append_completeness_of_stateless
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec oracleRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
-    (mid : OracleVerifier.Output StmtMid middle → WitMid → Prop)
-    (output : OracleVerifier.Output StmtOut outputOracles → WitOut → Prop) {ε₁ ε₂ : ℝ≥0∞}
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
+    (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
     (h₁ : R₁.completeness
       ((StatefulOracle.mk σ init (g.liftTarget _)).prod
         (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩)) inputRelation mid
@@ -598,10 +598,10 @@ theorem OracleReduction.append_perfectCompleteness
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : StmtIn × inputOracles.Data → WitIn → Prop)
-    (mid : OracleVerifier.Output StmtMid middle → WitMid → Prop)
-    (output : OracleVerifier.Output StmtOut outputOracles → WitOut → Prop)
-    (hreorder : ∀ stmt w, inputRelation stmt w →
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
+    (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
+    (hreorder : ∀ stmt w, (stmt, w) ∈ inputRelation →
       (world.prod (.ofStateless challenges)).experiment
           ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 w) =ᵈ
         (world.prod (.ofStateless challenges)).experiment

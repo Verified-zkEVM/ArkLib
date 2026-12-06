@@ -20,7 +20,7 @@ change how the adversary returns its answers.
 
 namespace Interactive
 
-open PFunctor FreeM OracleComp OracleSpec Oracle
+open PFunctor FreeM OracleComp OracleSpec
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
   {ProverOut : Transcript (Protocol.narg (Path protocol)) → Type}

@@ -62,7 +62,7 @@ transcript with a valid output". The round-by-round notions use it at the leaves
 universe v v'
 
 namespace Interactive
-open PFunctor FreeM OracleComp Oracle
+open PFunctor FreeM OracleComp
 open scoped ENNReal
 
 /-- Every adversary chooses a statement `stmt` and produces an outcome `obs`. The probability

@@ -50,7 +50,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 /-- A prefix path of the appended protocol `protocol₁.append protocol₂`, a view of `protocol₁` with
 data for its oracle messages, and a view of the suffix at the prefix path with data for its oracle

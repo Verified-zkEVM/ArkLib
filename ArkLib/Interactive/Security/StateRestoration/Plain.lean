@@ -71,26 +71,26 @@ output witness and both public query logs. It may draw private coins and query t
 keyed challenge cache before returning an optional input witness. The interface places no bound
 on time or queries. -/
 structure SRExtractor {ι : Type} (ambient' : OracleSpec ι) (StmtIn : Type) (protocol : Protocol)
-    (WitIn : StmtIn → Type) (WitOut : StmtIn → Path protocol → Type) where
+    (WitIn : Type) (WitOut : StmtIn → Path protocol → Type) where
   /-- Extract an optional input witness from the completed run. -/
   extract : (stmt : StmtIn) → (path : Path protocol) → TranscriptAt plainRoles protocol path →
     WitOut stmt path → QueryLog (ambient' + keyedChallengeSpec StmtIn protocol) →
     QueryLog ambient' →
-    OptionT (OracleComp (unifSpec + (ambient' + keyedChallengeSpec StmtIn protocol))) (WitIn stmt)
+    OptionT (OracleComp (unifSpec + (ambient' + keyedChallengeSpec StmtIn protocol))) WitIn
 
-variable {WitIn : StmtIn → Type} {WitOut : StmtIn → Path protocol → Type}
+variable {WitIn : Type} {WitOut : StmtIn → Path protocol → Type}
 
 /-- Build a query-free extractor from a pure function of the input statement, selected path
 and prover's public query log. The function returns an optional input witness. -/
 def SRExtractor.ofDeterministic
     (f : (stmt : StmtIn) → Path protocol → QueryLog (ambient + keyedChallengeSpec StmtIn protocol) →
-      Option (WitIn stmt)) : SRExtractor ambient StmtIn protocol WitIn WitOut where
+      Option WitIn) : SRExtractor ambient StmtIn protocol WitIn WitOut where
   extract stmt path _ _ trace _ := OptionT.mk (pure (f stmt path trace))
 
 /-- A deterministic extractor returns its answer without making any queries. -/
 @[simp] theorem SRExtractor.ofDeterministic_extract
     (f : (stmt : StmtIn) → Path protocol → QueryLog (ambient + keyedChallengeSpec StmtIn protocol) →
-      Option (WitIn stmt)) (stmt : StmtIn) (path : Path protocol)
+      Option WitIn) (stmt : StmtIn) (path : Path protocol)
     (view : TranscriptAt plainRoles protocol path)
     (out : WitOut stmt path) (trace : QueryLog (ambient + keyedChallengeSpec StmtIn protocol))
     (verifyLog : QueryLog ambient) :

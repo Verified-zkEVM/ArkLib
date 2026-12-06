@@ -19,7 +19,7 @@ accepted statement as the input to the second decision.
 
 namespace Interactive.NARG
 
-open PFunctor FreeM OracleSpec OracleComp Oracle MeasureTheory
+open PFunctor FreeM OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
 variable {ι StmtIn M P₁ P₂ : Type} {ambient : OracleSpec ι} {StmtOut : Type}

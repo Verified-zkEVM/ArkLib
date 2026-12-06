@@ -26,24 +26,24 @@ polynomial-time requirement on the simulator needs a separate efficiency proof.
 
 namespace Interactive.NARG
 
-open OracleComp OracleSpec Oracle
+open OracleComp OracleSpec
 open scoped ENNReal
 
-variable {ι StmtIn ProofType Output : Type} {ambient : OracleSpec ι}
+variable {ι StmtIn WitIn ProofType Output : Type} {ambient : OracleSpec ι}
 
 /-- The first stage chooses a related statement and witness and retains auxiliary data. The second
 stage uses the auxiliary data and the received proof to produce the distinguishing output. -/
-structure ZKDistinguisher (ambient : OracleSpec ι) (inputRelation : Relation StmtIn)
+structure ZKDistinguisher (ambient : OracleSpec ι) (inputRelation : Set (StmtIn × WitIn))
     (ProofType Output : Type) where
   /-- The auxiliary data passed from the chooser to the second stage. -/
   State : Type
   /-- Choose a valid input and auxiliary data using the world and private coins. -/
   choose : OracleComp (unifSpec + ambient)
-    (((stmt : StmtIn) × {wit : inputRelation.Witness stmt // inputRelation.rel stmt wit}) × State)
+    ({input : StmtIn × WitIn // input ∈ inputRelation} × State)
   /-- Observe the supplied proof and use the world and private coins to produce an output. -/
   distinguish : State → ProofType → OracleComp (unifSpec + ambient) Output
 
-variable {inputRelation : Relation StmtIn}
+variable {inputRelation : Set (StmtIn × WitIn)}
 
 /-- The chooser fits the budget for queries selected by `counts`. For each possible proof,
 the chooser and second stage together also fit that budget. -/
@@ -68,7 +68,7 @@ and no distinguisher can choose a statement. -/
 abbrev ZKSimulator (world : ProgrammableOracle ambient) (StmtIn ProofType : Type) :=
   StmtIn → OracleComp (unifSpec + ambient) (Option (ProofType × world.Program))
 
-variable {WitIn StmtOut WitOut : Type}
+variable {StmtOut WitOut : Type}
 
 /-- Run the honest prover, execute its terminal computation for its effects on the shared world,
 and return only the proof. -/
@@ -82,11 +82,10 @@ def zkProofProgram (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut Wi
 honest proof generation, and second stage use the same stateful oracle. -/
 def zkRealExp (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut WitOut)
     (world : StatefulOracle unifSpec ambient)
-    (witness : ∀ stmt, inputRelation.Witness stmt → WitIn)
     (adv : ZKDistinguisher ambient inputRelation ProofType Output) : ProbComp (Option Output) :=
   world.runGame do
-    let ⟨⟨stmt, wit⟩, aux⟩ ← simulateQ world.withImports.impl adv.choose
-    let proof ← simulateQ world.withImports.impl (zkProofProgram R stmt (witness stmt wit.val))
+    let ⟨⟨(stmt, wit), _⟩, aux⟩ ← simulateQ world.withImports.impl adv.choose
+    let proof ← simulateQ world.withImports.impl (zkProofProgram R stmt wit)
     return some (← simulateQ world.withImports.impl (adv.distinguish aux proof))
 
 /-- The simulated experiment runs the chooser and simulator against the same stateful oracle.
@@ -98,7 +97,7 @@ def zkSimExp (world : ProgrammableOracle ambient) (simulator : ZKSimulator world
   let base := world.toStatefulOracle
   base.runGame do
     let (choice, aux) ← simulateQ base.withImports.impl adv.choose
-    let some (proof, program) ← simulateQ base.withImports.impl (simulator choice.1)
+    let some (proof, program) ← simulateQ base.withImports.impl (simulator choice.val.1)
       | return none
     match world.install program (← get) with
     | none => return none
@@ -107,8 +106,7 @@ def zkSimExp (world : ProgrammableOracle ambient) (simulator : ZKSimulator world
       return some (← simulateQ base.withImports.impl (adv.distinguish aux proof))
 
 variable (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut WitOut)
-  (world : ProgrammableOracle ambient) (inputRelation : Relation StmtIn)
-  (witness : ∀ stmt, inputRelation.Witness stmt → WitIn)
+  (world : ProgrammableOracle ambient) (inputRelation : Set (StmtIn × WitIn))
   (counts : ℕ ⊕ ι → Prop) [DecidablePred counts] (queryBound : ℕ)
 
 /-- For every distinguisher within `queryBound` for the queries selected by `counts`, the
@@ -117,27 +115,27 @@ simulated distribution includes `none` for simulator or installation failure. -/
 def zeroKnowledgeWith (simulator : ZKSimulator world StmtIn ProofType) (ε : ℝ≥0∞) : Prop :=
   ∀ (Output : Type) (adv : ZKDistinguisher ambient inputRelation ProofType Output),
     adv.HasQueryBound counts queryBound →
-      ENNReal.ofReal (discreteTVDist (zkRealExp R world.toStatefulOracle witness adv)
+      ENNReal.ofReal (discreteTVDist (zkRealExp R world.toStatefulOracle adv)
         (zkSimExp world simulator adv)) ≤ ε
 
 /-- Adaptive statistical zero knowledge with one simulator for all budgets and distinguishers.
 The error bound may depend on the budget. The simulator has no computational bound. -/
 def zeroKnowledge (ε : ℕ → ℝ≥0∞) : Prop :=
-  ∃ simulator, ∀ q, zeroKnowledgeWith R world inputRelation witness counts q simulator (ε q)
+  ∃ simulator, ∀ q, zeroKnowledgeWith R world inputRelation counts q simulator (ε q)
 
-variable {R world inputRelation witness counts} {queryBound queryBound' : ℕ} {ε δ : ℝ≥0∞}
+variable {R world inputRelation counts} {queryBound queryBound' : ℕ} {ε δ : ℝ≥0∞}
 
 /-- A fixed simulator also works at a smaller query budget and a larger error bound. -/
 theorem zeroKnowledgeWith_mono {simulator : ZKSimulator world StmtIn ProofType}
-    (h : zeroKnowledgeWith R world inputRelation witness counts queryBound simulator ε)
+    (h : zeroKnowledgeWith R world inputRelation counts queryBound simulator ε)
     (hq : queryBound' ≤ queryBound) (he : ε ≤ δ) :
-    zeroKnowledgeWith R world inputRelation witness counts queryBound' simulator δ :=
+    zeroKnowledgeWith R world inputRelation counts queryBound' simulator δ :=
   fun Output adv hAdv => (h Output adv (hAdv.mono hq)).trans he
 
 /-- A simulator that meets one error bound also meets any pointwise larger bound. -/
 theorem zeroKnowledge_mono {ε δ : ℕ → ℝ≥0∞}
-    (h : zeroKnowledge R world inputRelation witness counts ε) (he : ε ≤ δ) :
-    zeroKnowledge R world inputRelation witness counts δ := by
+    (h : zeroKnowledge R world inputRelation counts ε) (he : ε ≤ δ) :
+    zeroKnowledge R world inputRelation counts δ := by
   obtain ⟨simulator, hs⟩ := h
   exact ⟨simulator, fun q => zeroKnowledgeWith_mono (hs q) le_rfl (he q)⟩
 

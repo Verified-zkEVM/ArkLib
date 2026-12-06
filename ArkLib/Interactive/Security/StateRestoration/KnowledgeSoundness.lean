@@ -39,7 +39,7 @@ answer at a key is bad with probability at most the round error (`badKey_resampl
 namespace Interactive.StateRestoration
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {Input Salt W : Type}
 
