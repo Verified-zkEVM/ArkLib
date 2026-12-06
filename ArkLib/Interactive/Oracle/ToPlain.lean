@@ -462,6 +462,8 @@ open OracleProtocol
 
 /-! ### Answering the queries of a plain run -/
 
+namespace OracleProtocol
+
 section Route
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
@@ -538,6 +540,8 @@ theorem routeChallenges_draw (protocol : OracleProtocol) :
   exact simulateQ_spec_query (routeChallenges ambient protocol) (Sum.inr c)
 
 end Route
+
+end OracleProtocol
 
 /-! ### The plain verifier of an oracle verifier -/
 
