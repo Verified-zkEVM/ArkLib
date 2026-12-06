@@ -107,8 +107,8 @@ variable {StmtIn : Type} {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq
 /-- Read a view from the challenge entries of the public log. A missing entry makes the
 read fail. Repeated entries use the first recorded answer. -/
 def completeFromLog (stmt : StmtIn) (path : Path protocol)
-    (log : QueryLog (ambient + keyedChallengeSpec StmtIn protocol)) : Option (PlainView protocol
-      path) :=
+    (log : QueryLog (ambient + keyedChallengeSpec StmtIn protocol)) :
+    Option (TranscriptAt plainRoles protocol path) :=
   simulateQ (QueryCache.ofFn log.snd.lookup?).toPartialImpl (complete stmt path)
 
 variable [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
@@ -123,7 +123,7 @@ theorem complete_of_mem_support_logged_prover {Out : StmtIn → Path protocol �
         (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       prover.withQueryLog).run state))
-    {view : PlainView protocol z.1.1.2.1}
+    {view : TranscriptAt plainRoles protocol z.1.1.2.1}
     (covered : completeFromLog z.1.1.1 z.1.1.2.1 z.1.2.publicQueries = some view) :
     (simulateQ (world.prod (.cached _)).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete z.1.1.1 z.1.1.2.1))).run z.2 =
@@ -151,7 +151,7 @@ theorem complete_of_challengeEntries_mem_log {Out : StmtIn → Path protocol →
         (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       prover.withQueryLog).run state))
-    (view : PlainView protocol z.1.1.2.1)
+    (view : TranscriptAt plainRoles protocol z.1.1.2.1)
     (covered : ∀ e ∈ view.1.challengeEntries,
       (⟨(z.1.1.1, e.1), e.2⟩ : (q : StmtIn × ChallengeNode plainRoles protocol)
         × keyedChallengeSpec StmtIn protocol q) ∈

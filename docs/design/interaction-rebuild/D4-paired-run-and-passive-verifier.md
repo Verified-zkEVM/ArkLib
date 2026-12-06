@@ -89,10 +89,10 @@ ambient failure or missing probability mass.
   slot queries the challenge oracle for that node and sends the answer; at message and oracle
   nodes its slot is `pure` and it ignores the move; its leaf is `pure ⟨⟩`. Fiat–Shamir later
   changes only the implementation of the challenge oracle.
-- *Decision:* `decide : StmtIn → (p : Path s) → View s p → OptionT (OracleComp (oSpec +
-  [OStmtIn]ₒ + oracleMessageSpec s p)) StmtOut`, run once after the interaction on the shape path and the
+- *Decision:* `verify : StmtIn → (v : ViewTranscript s) → OptionT (OracleComp (oSpec +
+  [OStmtIn]ₒ + oracleMessageSpec s v.path)) StmtOut`, run once after the interaction on the
   verifier view of the run (record D3). Public messages and challenges are values; oracle
-  messages are reached only by queries to `oracleMessageSpec s p` (record D6).
+  messages are reached only by queries to `oracleMessageSpec s v.path` (record D6).
 
 The decision's oracle implementation is built from the same run's payloads; no other
 implementation is admitted:
@@ -101,9 +101,9 @@ implementation is admitted:
 -- intended, not existing
 def Reduction.run (R) (stmt wit) : OptionT (OracleComp (oSpec + chal)) (...) := do
   let ⟨tr, outP, ⟨⟩⟩ ← TwoParty.run (R.prover stmt wit) (sampler l s)
-  let p := tr.path
+  let v := toView s tr
   let stmtOut ← simulateQ (idImpl oSpec + inputImpl oStmt + oracleMessageImpl s tr)
-    (R.decide stmt p (toView s tr))          -- `oracleMessageImpl s tr` answers `oracleMessageSpec s p`
+    (R.verify stmt v)        -- `oracleMessageImpl s tr` answers `oracleMessageSpec s v.path`
   pure (tr, outP, stmtOut)
 ```
 

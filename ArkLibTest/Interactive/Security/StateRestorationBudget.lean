@@ -19,7 +19,7 @@ A knowledge state function extracts by adding both messages to the output witnes
 stages are measured by one charged addition each and its challenge stages are uncharged, so every
 extraction costs two additions. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec AddProgramTest
 open Interactive.StateRestoration
 open Interactive.OracleTests (emptyFamily)
@@ -82,21 +82,21 @@ abbrev shape : Path (protocol rounds) := ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨
 
 /-- Accept when either challenge is `0`, reading the second oracle message as the claim. The
 output oracle is the second message. -/
-def verifier : OracleVerifier []ₒ (protocol rounds) Nat (fun _ => Fin 8)
+def verifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8)
     emptyFamily
-    (fun _ => outputFamily) where
-  decide _ path v :=
-    if (show Fin 8 from v.1.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.1) = 0 then
-      pathLift []ₒ emptyFamily (protocol := protocol rounds) path (.inr (.inl ()))
+    outputFamily where
+  verify _ v :=
+    if (show Fin 8 from v.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.1) = 0 then
+      pathLift []ₒ emptyFamily (protocol := protocol rounds) v.path (.inr (.inl ()))
     else failure
-  outputMap _ path _ :=
+  outputMap _ v :=
     { f := fun x _ => x.2.2.1
-      impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) path).spec.query
+      impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) v.path).spec.query
         (.inr (.inr (.inl q.2))))⟩
       law := fun _ _ => rfl }
 
 /-- The transcript with messages 5 and 7 and challenges `first` and `second`. -/
-def path (first : Fin 8) (second : Fin 16) : Transcript oracleRoles (protocol rounds) :=
+def path (first : Fin 8) (second : Fin 16) : OracleTranscript (protocol rounds) :=
   ⟨(5 : Fin 8), ⟨first, ⟨(7 : Fin 8), ⟨second, ⟨⟩⟩⟩⟩⟩
 
 /-- The selected messages 5 and 7, each with salt `()`. -/
@@ -114,7 +114,7 @@ def adversary : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit 
 
 /-- The transcript with messages `m₁`, `m₂` and challenges `c₁`, `c₂`. -/
 def transcript (m₁ : Fin 8) (c₁ : Fin 8) (m₂ : Fin 8) (c₂ : Fin 16) :
-    Transcript oracleRoles (protocol rounds) :=
+    OracleTranscript (protocol rounds) :=
   ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
 
 -- Row 4 (StateRestorationBudget L182, observation).
@@ -124,10 +124,10 @@ theorem observation (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
     closedVerdict verifier z (transcript m₁ c₁ m₂ c₂) =
       if c₁ = 0 ∨ c₂ = 0 then some (m₂, fun _ => m₂) else none := by
   have view_condition :
-      ((show Fin 8 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).1.2.1) = 0 ∨
-        (show Fin 16 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).1.2.2.2.1) = 0) ↔
+      ((show Fin 8 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).2.1) = 0 ∨
+        (show Fin 16 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).2.2.2.1) = 0) ↔
         (c₁ = 0 ∨ c₂ = 0) := Iff.rfl
-  simp only [closedVerdict, verdict, OracleVerifier.decideWith, verifier,
+  simp only [closedVerdict, verdict, OracleVerifier.verifyWith, verifier,
     view_condition]
   unfold OptionT.run
   by_cases accepted : c₁ = 0 ∨ c₂ = 0
@@ -218,7 +218,7 @@ example : (7 / 16 : ENNReal) < (2 + rounds.length) * (1 / 8) := by
 def Rin (z : Stmt) (w : Nat) : Prop := w ≤ z.1
 
 /-- A valid output: a challenge is `0` and the witness is at most the second message. -/
-def valid (_ : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) : Prop :=
+def valid (_ : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) : Prop :=
   ((show Fin 8 from tr.2.1) = 0 ∨ (show Fin 16 from tr.2.2.2.1) = 0) ∧
     w ≤ (show Fin 8 from tr.2.2.1).val
 
@@ -227,7 +227,7 @@ after the first challenge `c₁` a witness is known when `c₁` is `0`; after th
 witness is known when a challenge is `0` and it is at most the second message. Extraction adds the
 message at each message step and copies the witness otherwise. -/
 def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
-    (fun _ _ => Nat) (fun _ => Nat) (fun _ => True) Rin valid where
+    (fun _ _ => Nat) (fun _ => Nat) Rin valid where
   Witness _ {_} _ _ := Nat
   toFun z {_} pathPrefix history w := match pathPrefix, history with
     | .root _, _ => w ≤ z.1
@@ -237,7 +237,7 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
     | .down _ (.down _ (.down _ (.down _ _))), history =>
       ((show Fin 8 from history.2.1.1) = 0 ∨ (show Fin 16 from history.2.2.2.1.1) = 0) ∧
         w ≤ (show Fin 8 from history.2.2.1.1).val
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ x w := by
     cases pathPrefix with
     | root => exact w + (show Fin 8 from x).val
@@ -252,7 +252,7 @@ def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
           | root => exact w
           | down _ tail => cases tail
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ _ h := h
+  emptyTranscript _ _ h := ⟨_, rfl, h⟩
   proverMove pathPrefix _ _ h _ _ hw := by
     cases pathPrefix with
     | root => exact hw.elim
@@ -328,7 +328,7 @@ theorem uniform_zero_sixteen : 𝒟[($ᵗ Fin 16 : ProbComp (Fin 16))] {0} = 1 /
 /-- The state function is locally bounded by the round errors, `1/8` at the first challenge and
 `1/16` at the second. -/
 theorem bounded : knowledge.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps errors) := by
-  intro z _ a next pathPrefix h history
+  intro z a next pathPrefix h history
   cases pathPrefix with
   | root => cases h
   | down _ tail =>
@@ -383,14 +383,14 @@ theorem emptyTranscript_iff (z : Stmt) (w : Nat) : knowledge.toFun z (.root _) �
     Iff.rfl
 
 /-- The oracle output relation: the witness is at most the output oracle's data. -/
-def oracleRout (_ : Stmt) (_ : Transcript oracleRoles (protocol rounds))
+def oracleRout (_ : Stmt) (_ : OracleTranscript (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat) : Prop :=
   w ≤ (claim.2 ⟨⟩).val
 
 -- Row 5 (StateRestorationBudget L198, fullTranscript_iff).
 /-- On every transcript, the leaf state on the leaf witness is an accepted closed claim
 related to the witness. -/
-theorem fullTranscript_iff (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
+theorem fullTranscript_iff (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔
       ∃ claim, closedVerdict verifier z tr = some claim ∧ oracleRout z tr claim w := by
@@ -405,7 +405,7 @@ theorem fullTranscript_iff (z : Stmt) (tr : Transcript oracleRoles (protocol rou
   · simp [accepted]
 
 /-- An accepted closed claim related to the witness is a valid output. -/
-theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict verifier z tr = some claim)
     (related : oracleRout z tr claim w) : valid z tr w := by
@@ -416,10 +416,10 @@ theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : Transcript oracleRoles
 -- Row 7 (StateRestorationBudget L242): extraction along the path from output witness 6 is
 -- `6 + 7 + 5`, on every challenge.
 example (first : Fin 8) (second : Fin 16) :
-    knowledge.extractAlong (stmt 0) (path first second) 6 = 18 := rfl
+    knowledge.extractAlong (stmt 0) (path first second) 6 = some 18 := rfl
 
 -- Additional evaluation of row 7 (StateRestorationBudget L242): the extracted input witness.
-/-- info: 18 -/
+/-- info: some 18 -/
 #guard_msgs in
 #eval knowledge.extractAlong (stmt 0) (path 0 1) 6
 
@@ -440,9 +440,10 @@ adversary. -/
 theorem actual_nonuniform_game_bound :
     Pr{let result ← ((StatefulOracle.cached _).experiment
         (closedVerificationGame verifier adversary).liftCompRight)}[
-      True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
+      (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 7 / 16 := by
+      ∀ wit ∈
+        knowledge.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤ 7 / 16 := by
   have general := stateRestoration_oracle_knowledge_soundness_nonuniform verifier oracleRout
     knowledge (fun _ _ w => w) fullTranscript_of_closedAccepted errors bounded adversary 2
       queryBound
@@ -465,9 +466,10 @@ example (coins : OptionT ProbComp Bool) :
     Pr{let result ← (coins >>= fun coin => OptionT.lift
         ((StatefulOracle.cached _).experiment
             (closedVerificationGame verifier (coinAdversary coin)).liftCompRight))}[
-      True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
+      (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 (knowledge.extractAlong result.1 result.2.1 result.2.2.2)] ≤ 7 / 16 := by
+      ∀ wit ∈
+        knowledge.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤ 7 / 16 := by
   have general := stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins verifier
     oracleRout knowledge (fun _ _ w => w) fullTranscript_of_closedAccepted errors bounded coins
       coinAdversary 2
@@ -478,14 +480,16 @@ example (coins : OptionT ProbComp Bool) :
 -- accepted and related to witness 6, and extraction from input 0 fails.
 example : ∃ claim, closedVerdict verifier (stmt 0) (path 0 1) = some claim ∧
     oracleRout (stmt 0) (path 0 1) claim 6 ∧
-    ¬ Rin (stmt 0) (knowledge.extractAlong (stmt 0) (path 0 1) 6) := by
+    ∀ wit ∈ knowledge.extractAlong (stmt 0) (path 0 1) 6, ¬ Rin (stmt 0) wit := by
   refine ⟨((7 : Fin 8), fun _ => (7 : Fin 8)), ?_, ?_, ?_⟩
   · rw [show path 0 1 = transcript 5 0 7 1 from rfl, observation]
     simp
   · change 6 ≤ 7
     omega
-  · change ¬ (18 ≤ 0)
-    omega
+  · intro wit hw
+    have he : 18 = wit := Option.some.inj hw
+    subst wit
+    exact (by decide : ¬ (18 : Nat) ≤ 0)
 
 /-! ### Measured extraction -/
 
@@ -580,50 +584,50 @@ theorem stages_protocolBudgetAtMost (z : Stmt) : stages.ProtocolBudgetAtMost z 0
 
 -- Row 19 (StateRestorationBudget L369): the common stage bound gives the coarser protocol bound
 -- with equal message and challenge budgets, on every statement and transcript.
-example (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) :
+example (z : Stmt) (tr : OracleTranscript (protocol rounds)) :
     (stages.programAlong z tr).program.CostAtMost
       (0 + rounds.length • ((1 : Unit → Nat) + 1) + 0) :=
   stages.programAlong_costAtMost_protocol (stages_budgetAtMost_one.protocolBudgetAtMost z) tr
 
 -- Row 20 (StateRestorationBudget L381, extractionProgram_budget).
 /-- The composed program has budget two on every statement and transcript. -/
-theorem extractionProgram_budget (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) :
+theorem extractionProgram_budget (z : Stmt) (tr : OracleTranscript (protocol rounds)) :
     (stages.programAlong z tr).budget = 2 := rfl
 
 -- Row 21 (StateRestorationBudget L385, extractionProgram_costAtMost).
 /-- Every execution of the composed program costs at most two, on every statement and transcript. -/
-theorem extractionProgram_costAtMost (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) :
+theorem extractionProgram_costAtMost (z : Stmt) (tr : OracleTranscript (protocol rounds)) :
     (stages.programAlong z tr).program.CostAtMost 2 := by
   simpa only [extractionProgram_budget] using (stages.programAlong z tr).costAtMost
 
 -- Row 22 (StateRestorationBudget L390): the composed program returns the extracted witness.
-example (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
+example (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
     (stages.programAlong z tr).program.run w = knowledge.extractAlong z tr w :=
   stages.run_programAlong z tr w
 
 -- Row 23 (StateRestorationBudget L396, extractionProgram_run_inputWitness).
-/-- On every transcript the composed run adds both messages to the output witness. -/
+/-- On every transcript the composed run succeeds with the output witness plus both messages. -/
 theorem extractionProgram_run (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) (w : Nat) :
-    (stages.programAlong z (transcript m₁ c₁ m₂ c₂)).program.run w = w + m₂.val + m₁.val :=
+    (stages.programAlong z (transcript m₁ c₁ m₂ c₂)).program.run w = some (w + m₂.val + m₁.val) :=
   stages.run_programAlong z _ w
 
 /-- The extracted witness and the recorded count of the composed program. -/
-def extractionObservation (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
-    Nat × Nat :=
+def extractionObservation (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
+    Option Nat × Nat :=
   let program := (stages.programAlong z tr).program
   (simulateQ ((program.queryImpl (program.view w)).withAddCost program.cost)
     (program.program (program.view w))).runAdd.run.map id (fun count => count ())
 
 -- Row 24 (StateRestorationBudget L410, extractionObservation_cost).
 /-- Every run records the two message additions. -/
-theorem extractionObservation_cost (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+theorem extractionObservation_cost (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (w : Nat) : (extractionObservation z tr w).2 = 2 := by
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
   rfl
 
 -- Row 25 (StateRestorationBudget L417, extractionObservation_result).
 /-- Erasing the recorded cost returns the extracted witness. -/
-theorem extractionObservation_result (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+theorem extractionObservation_result (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (w : Nat) : (extractionObservation z tr w).1 = knowledge.extractAlong z tr w := by
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
   rfl
@@ -638,7 +642,7 @@ abbrev start : Cursor.Spine (protocol rounds) (protocol rounds) := .root _
 -- Row 26 (StateRestorationBudget L424, extractionProgram_writer).
 /-- On every transcript the writer run from the root executes the rest of the transcript before the
 first message stage. -/
-theorem extractionProgram_writer (z : Stmt) (m₁ : Fin 8) (tr : Transcript oracleRoles afterFirst) :
+theorem extractionProgram_writer (z : Stmt) (m₁ : Fin 8) (tr : OracleTranscript afterFirst) :
     let suffix := stages.programFrom z _ (PartialTranscriptAt.snoc oracleRoles start ⟨⟩ m₁) tr
     let first := (stages.step z start ⟨⟩).program.contramap
       (fun w : knowledge.Witness z _ (PartialTranscriptAt.snoc oracleRoles start ⟨⟩ m₁) =>
@@ -658,7 +662,7 @@ theorem extractionProgram_writer (z : Stmt) (m₁ : Fin 8) (tr : Transcript orac
 /-- Checks the composed extraction run and the charges of both message stages. -/
 def checkExtractionObservation : IO Unit := do
   let observed := extractionObservation (stmt 0) (path 0 1) 6
-  unless observed == (18, 2) do
+  unless observed == (some 18, 2) do
     throw (IO.userError s!"Unexpected composed extraction result or instruction count: {observed}")
   IO.println "Composed extraction returns witness 18 with two charged additions."
 
@@ -669,7 +673,7 @@ def checkExtractionObservation : IO Unit := do
 
 -- Row 28 (StateRestorationBudget L455): extraction along a transcript applies the first message's
 -- stage map to the witness extracted from the rest, on every transcript.
-example (z : Stmt) (m₁ : Fin 8) (tr : Transcript oracleRoles afterFirst) (w : Nat) :
+example (z : Stmt) (m₁ : Fin 8) (tr : OracleTranscript afterFirst) (w : Nat) :
     knowledge.extractAlong z ⟨m₁, tr⟩ w = knowledge.extractRoot z (knowledge.stageMap z start ⟨⟩
       ⟨m₁, knowledge.extractFrom z _ (PartialTranscriptAt.snoc oracleRoles start ⟨⟩ m₁) tr w⟩) :=
   congrArg (knowledge.extractRoot z) (knowledge.extractFrom_eq_stageMap z start ⟨⟩ m₁ tr w)
@@ -677,7 +681,7 @@ example (z : Stmt) (m₁ : Fin 8) (tr : Transcript oracleRoles afterFirst) (w : 
 /-- The knowledge state function with its measured stages. -/
 def measured : MeasuredKnowledgeStateFunction Unit oracleRoles (protocol rounds) Stmt
     (fun _ _ => Nat)
-    (fun _ => Nat) (fun _ => True) Rin valid :=
+    (fun _ => Nat) Rin valid :=
   { knowledge with stages := stages }
 
 -- Row 29 (StateRestorationBudget L470): the measured state function's underlying state function
@@ -685,7 +689,7 @@ def measured : MeasuredKnowledgeStateFunction Unit oracleRoles (protocol rounds)
 example : measured.toKnowledgeStateFunction = knowledge := rfl
 
 -- Row 30 (StateRestorationBudget L473): the measured program returns the extracted witness.
-example (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
+example (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
     (measured.stages.programAlong z tr).program.run w = knowledge.extractAlong z tr w :=
   measured.stages.run_programAlong z tr w
 
@@ -694,26 +698,27 @@ example (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
 example :
     Pr{let result ← ((StatefulOracle.cached _).experiment
         (closedVerificationGame verifier adversary).liftCompRight)}[
-      True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
+      (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 (measured.extractAlong result.1 result.2.1 result.2.2.2)] ≤
+      ∀ wit ∈ measured.extractAlong result.1 result.2.1 result.2.2.2, ¬ Rin result.1 wit] ≤
       2 * Finset.univ.sup errors + ∑ j, errors j ∧
-    ∀ z, True → ∀ tr,
+    ∀ z tr,
       (∀ w, (measured.stages.programAlong z tr).program.run w = measured.extractAlong z tr w) ∧
       (measured.stages.programAlong z tr).program.CostAtMost 2 :=
   MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform verifier
     oracleRout measured (fun _ _ w => w) fullTranscript_of_closedAccepted errors bounded
       (fun _ => 0) (fun _ => 1)
-    (fun _ => 0) (fun _ => 0) (fun z _ => stages_protocolBudgetAtMost z) adversary 2 queryBound
+    (fun _ => 0) (fun _ => 0) (stages_protocolBudgetAtMost) adversary 2 queryBound
 
 -- Row 32 (StateRestorationBudget L502): the same state function has the closed-game bound `7/16`
 -- and extraction cost at most two, with the event stated on the composed program's run.
 example :
     Pr{let result ← ((StatefulOracle.cached _).experiment
         (closedVerificationGame verifier adversary).liftCompRight)}[
-      True ∧ (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
+      (∃ claim, result.2.2.1 = some claim ∧ oracleRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 ((stages.programAlong result.1 result.2.1).program.run result.2.2.2)] ≤
+      ∀ wit ∈ (stages.programAlong result.1 result.2.1).program.run result.2.2.2,
+        ¬ Rin result.1 wit] ≤
       7 / 16 ∧
     ∀ z tr, (stages.programAlong z tr).program.CostAtMost 2 := by
   constructor
@@ -728,12 +733,12 @@ def plusOne : BudgetedProgram (fun w : Nat => w + 1) (Unit → Nat) :=
     addCountProgram_costAtMost_one _⟩
 
 /-- The output relation reads the converted witness `w + 1`. -/
-def shiftedRout (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+def shiftedRout (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat) : Prop :=
   oracleRout z tr claim (w + 1)
 
 /-- The full extraction program: the charged conversion, then the stage programs. -/
-abbrev convertedProgram (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) :
+abbrev convertedProgram (z : Stmt) (tr : OracleTranscript (protocol rounds)) :
     BudgetedProgram (measured.extractAlong z tr ∘ fun w : Nat => w + 1) (Unit → Nat) :=
   measured.extractionProgram (readWitness := fun _ _ w => w + 1) (fun _ _ => plusOne) z tr
 
@@ -742,42 +747,43 @@ composite program, which returns the extraction at `w + 1` and costs at most thr
 theorem converted_game_bound :
     Pr{let result ← ((StatefulOracle.cached _).experiment
         (closedVerificationGame verifier adversary).liftCompRight)}[
-      True ∧ (∃ claim, result.2.2.1 = some claim ∧ shiftedRout result.1 result.2.1 claim
+      (∃ claim, result.2.2.1 = some claim ∧ shiftedRout result.1 result.2.1 claim
         result.2.2.2) ∧
-      ¬ Rin result.1 ((convertedProgram result.1 result.2.1).program.run result.2.2.2)] ≤
+      ∀ wit ∈ (convertedProgram result.1 result.2.1).program.run result.2.2.2, ¬ Rin result.1 wit] ≤
       7 / 16 ∧
-    ∀ z, True → ∀ tr,
+    ∀ z tr,
       (∀ w, (convertedProgram z tr).program.run w = measured.extractAlong z tr (w + 1)) ∧
       (convertedProgram z tr).program.CostAtMost 3 := by
   have h := measured.stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
     verifier shiftedRout (fun _ _ w => w + 1) (fun _ _ => plusOne)
     (fun z tr claim w => fullTranscript_of_closedAccepted z tr claim (w + 1)) errors bounded
       (fun _ => 1)
-    (fun _ => 0) (fun _ => 1) (fun _ => 0) (fun _ => 0) (fun _ _ _ => le_rfl)
-    (fun z _ => stages_protocolBudgetAtMost z) adversary 2 queryBound
+    (fun _ => 0) (fun _ => 1) (fun _ => 0) (fun _ => 0) (fun _ _ => le_rfl)
+    (stages_protocolBudgetAtMost) adversary 2 queryBound
   rw [budget_value] at h
-  exact ⟨h.1, fun z hz tr => ⟨(h.2 z hz tr).1, (h.2 z hz tr).2.mono fun _ => by simp [rounds]⟩⟩
+  exact ⟨h.1, fun z tr => ⟨(h.2 z tr).1, (h.2 z tr).2.mono fun _ => by simp [rounds]⟩⟩
 
 /-- The extracted witness and the recorded count of the full extraction program. -/
-def convertedObservation (z : Stmt) (tr : Transcript oracleRoles (protocol rounds)) (w : Nat) :
-    Nat × Nat :=
+def convertedObservation (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
+    Option Nat × Nat :=
   let program := (convertedProgram z tr).program
   (simulateQ ((program.queryImpl (program.view w)).withAddCost program.cost)
     (program.program (program.view w))).runAdd.run.map id (fun count => count ())
 
 /-- Every run records the conversion and the two message additions. -/
-theorem convertedObservation_cost (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+theorem convertedObservation_cost (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (w : Nat) : (convertedObservation z tr w).2 = 3 := by
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
   kernel_rfl
 
-/-- Witness six on `path 0 1` converts to seven and extracts `7 + 7 + 5 = 19`. -/
-theorem convertedObservation_path : convertedObservation (stmt 0) (path 0 1) 6 = (19, 3) := rfl
+/-- Witness six on `path 0 1` converts to seven and extracts `some 19` in three additions. -/
+theorem convertedObservation_path :
+    convertedObservation (stmt 0) (path 0 1) 6 = (some 19, 3) := rfl
 
 /-- Checks the full extraction run and the charges of the conversion and both message stages. -/
 def checkConvertedObservation : IO Unit := do
   let observed := convertedObservation (stmt 0) (path 0 1) 6
-  unless observed == (19, 3) do
+  unless observed == (some 19, 3) do
     throw (IO.userError s!"Unexpected full extraction result or instruction count: {observed}")
   IO.println "Full extraction returns witness 19 with three charged additions."
 
@@ -791,26 +797,30 @@ end Measured
 example :
     Pr{let r ← ((StatefulOracle.cached _).experiment
       (restoredExecution rounds adversary).liftCompRight)}[
-      True ∧ valid r.1 r.2.1 r.2.2 ∧ ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1 r.2.2)] ≤
+      valid r.1 r.2.1 r.2.2 ∧ ∀ wit ∈ knowledge.extractAlong r.1 r.2.1 r.2.2, ¬ Rin r.1 wit] ≤
       2 * Finset.univ.sup errors + ∑ j, errors j :=
   restoredExecution_knowledge_soundness_nonuniform knowledge errors
-    (fun z hz => bounded z hz) (fun _ _ w => w) adversary 2 queryBound
+    bounded (fun _ _ w => w) adversary 2 queryBound
 
-/-! ### Dependent-output games with a public selector -/
+/-! ### Selected-output games with a public selector
+
+The authored Boolean selects the carrier of the output statement. Output statement types are
+plain since the PR that made verifier outputs plain, so the statement is the tagged value
+`SelectedOutput` from `Interactive.StateRestorationTests`, and the tag is the authored Boolean. -/
 
 namespace PublicSelection
 open Interactive.StateRestorationTests
-  (SelectedValue selectedValue selectedMessage selectedFamily)
+  (SelectedValue SelectedOutput selectedValue selectedMessage)
 
 /-- A prover-authored selector precedes the original two restoration rounds. -/
 abbrev selectedProtocol : OracleProtocol := .liftBind (.message Bool) fun _ => protocol rounds
 
-/-- Query the second oracle message and return it in the authored carrier. -/
+/-- Query the second oracle message and return it in the authored carrier, tagged with `b`. -/
 def readSelected (b : Bool) (path : Path (protocol rounds)) :
     OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds) path).spec))
-      (SelectedValue b) := do
+      SelectedOutput := do
   let m ← pathLift []ₒ emptyFamily (protocol := protocol rounds) path (.inr (.inl ()))
-  pure (selectedMessage b m)
+  pure ⟨b, selectedMessage b m⟩
 
 /-- The frozen output-oracle family routes the second message without changing its carrier. -/
 def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
@@ -822,34 +832,34 @@ def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
 
 /-- Carrier selection is fixed by the authored bit; acceptance still reads both challenges. -/
 def suffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
-    (fun _ => SelectedValue b) emptyFamily (fun _ => selectedFamily b) where
-  decide _ path' v :=
-    if (show Fin 8 from v.1.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.1) = 0 then
-      readSelected b path' else failure
-  outputMap _ path' _ := selectedMap b path'
+    SelectedOutput emptyFamily outputFamily where
+  verify _ v :=
+    if (show Fin 8 from v.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.1) = 0 then
+      readSelected b v.path else failure
+  outputMap _ v := selectedMap b v.path
 
-/-- The full verifier has a path-dependent statement and the original output oracle. -/
-def verifier : OracleVerifier []ₒ selectedProtocol Nat (fun path =>
-    SelectedValue path.1)
-    emptyFamily (fun path => selectedFamily path.1) where
-  decide _ path v :=
-    if (show Fin 8 from v.1.2.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.2.1) = 0 then
-      readSelected path.1 path.2 else failure
-  outputMap _ path _ := selectedMap path.1 path.2
+/-- The full verifier tags its statement with the authored Boolean and keeps the original output
+oracle. -/
+def verifier : OracleVerifier []ₒ selectedProtocol Nat SelectedOutput
+    emptyFamily outputFamily where
+  verify _ v :=
+    if (show Fin 8 from v.2.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.2.1) = 0 then
+      readSelected v.path.1 v.path.2 else failure
+  outputMap _ v := selectedMap v.path.1 v.path.2
 
 /-- The authored bit is retained alongside every original message and challenge. -/
 def selectedTranscript (b : Bool) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
-    Transcript oracleRoles selectedProtocol := ⟨b, transcript m₁ c₁ m₂ c₂⟩
+    OracleTranscript selectedProtocol := ⟨b, transcript m₁ c₁ m₂ c₂⟩
 
 /-- The accepted statement and its oracle retain the original second-message value. -/
-def returnedClaim (b : Bool) (m : Fin 8) : SelectedValue b × (Unit → Fin 8) :=
-  (selectedMessage b m, fun _ => m)
+def returnedClaim (b : Bool) (m : Fin 8) : SelectedOutput × (Unit → Fin 8) :=
+  (⟨b, selectedMessage b m⟩, fun _ => m)
 
 /-- All frozen verdict quantifiers and the challenge-based acceptance condition are retained. -/
 theorem observation (b : Bool) (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
     closedVerdict verifier z (selectedTranscript b m₁ c₁ m₂ c₂) =
       if c₁ = 0 ∨ c₂ = 0 then some (returnedClaim b m₂) else none := by
-  simp only [closedVerdict, verdict, OracleVerifier.decideWith, verifier,
+  simp only [closedVerdict, verdict, OracleVerifier.verifyWith, verifier,
     selectedTranscript, transcript]
   by_cases accepted : c₁ = 0 ∨ c₂ = 0
   · rw [ite_eq_left_of_eq_true _ _ (eq_true accepted)]
@@ -863,18 +873,18 @@ theorem observation (b : Bool) (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 1
 
 /-- The full selected verdict equals that of the suffix at the same authored bit. -/
 theorem verdict_prepend (b : Bool) (z : Stmt)
-    (tr : Transcript oracleRoles (protocol rounds)) :
+    (tr : OracleTranscript (protocol rounds)) :
     closedVerdict verifier z ⟨b, tr⟩ =
       closedVerdict (suffixVerifier b) z tr := by
   cases b <;> kernel_rfl
 
 /-- The relation reads the selected output oracle's numerical value. -/
-def relation (b : Bool) (_ : Stmt) (_ : Transcript oracleRoles (protocol rounds))
-    (claim : SelectedValue b × (Unit → Fin 8)) (w : Nat) : Prop :=
+def relation (_b : Bool) (_ : Stmt) (_ : OracleTranscript (protocol rounds))
+    (claim : SelectedOutput × (Unit → Fin 8)) (w : Nat) : Prop :=
   w ≤ (claim.2 ⟨⟩).val
 
 /-- The selected suffix has exactly the leaf-state equivalence of the frozen game. -/
-theorem fullTranscript_iff (b : Bool) (z : Stmt) (tr : Transcript oracleRoles (protocol rounds))
+theorem fullTranscript_iff (b : Bool) (z : Stmt) (tr : OracleTranscript (protocol rounds))
     (w : Nat) :
     valid z tr w ↔ ∃ claim, closedVerdict (suffixVerifier b) z tr = some claim ∧
       relation b z tr claim w := by
@@ -892,25 +902,25 @@ theorem fullTranscript_iff (b : Bool) (z : Stmt) (tr : Transcript oracleRoles (p
 
 /-- The accepted selected claim supplies the leaf state used in the error theorem. -/
 theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
-    (tr : Transcript oracleRoles (protocol rounds))
-    (claim : SelectedValue b × (Unit → Fin 8)) (w : Nat)
+    (tr : OracleTranscript (protocol rounds))
+    (claim : SelectedOutput × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict (suffixVerifier b) z tr = some claim)
     (related : relation b z tr claim w) : valid z tr w :=
   (fullTranscript_iff b z tr w).mpr ⟨claim, accepted, related⟩
 
-/-- Restore the original adversary and evaluate the full dependent verifier after the selector. -/
+/-- Restore the original adversary and evaluate the full selected verifier after the selector. -/
 def game (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
-    (Stmt × (tr : Transcript oracleRoles selectedProtocol) ×
-      Option (SelectedValue tr.1 × (Unit → Fin 8)) × Nat) :=
+    (Stmt × OracleTranscript selectedProtocol × Option (SelectedOutput × (Unit → Fin 8)) ×
+      Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩, closedVerdict verifier r.1 ⟨b, r.2.1⟩, r.2.2⟩) <$>
     restoredExecution rounds adversary
 
-/-- The dependent game retains the sharper error seven sixteenths and the original adversary. -/
+/-- The selected game retains the sharper error seven sixteenths and the original adversary. -/
 theorem actual_nonuniform_game_bound (b : Bool) :
     Pr{let r ← ((StatefulOracle.cached _).experiment (game b).liftCompRight)}[
-      True ∧ (∃ claim, r.2.2.1 = some claim ∧
+      (∃ claim, r.2.2.1 = some claim ∧
         r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
-      ¬ Rin r.1 (knowledge.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤ 7 / 16 := by
+      ∀ wit ∈ knowledge.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤ 7 / 16 := by
   have h := StateRestoration.stateRestoration_oracle_knowledge_soundness_nonuniform
     (suffixVerifier b) (relation b) knowledge (fun _ _ w => w)
       (fullTranscript_of_selectedClosedAccepted b)
@@ -927,11 +937,11 @@ theorem actual_nonuniform_game_bound (b : Bool) :
 
 /-- The prover sends its authored selector and the original salted-message selection. -/
 def selectedProver (b : Bool) (ms : Messages Unit rounds) :
-    Prover oracleRoles []ₒ selectedProtocol (fun _ => Unit) :=
+    OracleProverStrategy []ₒ selectedProtocol (fun _ => Unit) :=
   pure ⟨b, scriptedProver rounds ms⟩
 
 /-- All full-protocol challenge queries are answered from the original recorded suffix. -/
-def selectedAnswers (tr : Transcript oracleRoles (protocol rounds)) :
+def selectedAnswers (tr : OracleTranscript (protocol rounds)) :
     QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id where
   toFun
   | .inl q => q.elim
@@ -940,7 +950,7 @@ def selectedAnswers (tr : Transcript oracleRoles (protocol rounds)) :
 
 /-- The selected interaction returns every recorded challenge and both authored messages. -/
 theorem selectedInteraction_eq (b : Bool) (ms : Messages Unit rounds)
-    (tr : Transcript oracleRoles (protocol rounds)) (carried : MatchesMessages rounds ms tr) :
+    (tr : OracleTranscript (protocol rounds)) (carried : MatchesMessages rounds ms tr) :
     evalWithAnswerFn (selectedAnswers tr)
       (Interaction.TwoParty.Lens.run selectedProtocol
         ((selectedProver b ms).simulate ⟨fun q =>
@@ -956,46 +966,44 @@ theorem selectedInteraction_eq (b : Bool) (ms : Messages Unit rounds)
 /-- Evaluate the selected verifier's final decision on the actual interaction result. -/
 def finishSelected (z : Stmt)
     (answers : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id)
-    (r : (_ : Transcript oracleRoles selectedProtocol) × Unit × Unit) :
+    (r : (_ : OracleTranscript selectedProtocol) × Unit × Unit) :
     Outcome oracleRoles selectedProtocol (fun _ => Unit)
-      (OracleVerifier.Output (fun path => SelectedValue path.1)
-        fun path => selectedFamily path.1) :=
-  let path := Transcript.path r.1
+      (OracleVerifier.Output SelectedOutput outputFamily) :=
   let view := toView selectedProtocol r.1
-  let pathData : (pathBundle emptyFamily selectedProtocol path).Data :=
-    (z.2, oracleMessages selectedProtocol r.1)
+  let viewData : (pathBundle emptyFamily selectedProtocol view.path).Data :=
+    (z.2, viewMessages selectedProtocol r.1)
   let decision := evalWithAnswerFn answers (simulateQ
     (QueryImpl.addLift
       (((QueryImpl.id' ([]ₒ + challengeSpec oracleRoles selectedProtocol)).restrictLeft) :
         QueryImpl []ₒ (OracleComp ([]ₒ + challengeSpec oracleRoles selectedProtocol)))
-      ((pathBundle emptyFamily selectedProtocol path).answer pathData))
-    (verifier.decide z.1 path view).run)
-  ⟨r.1, r.2.1, decision.map fun t => (t, (verifier.outputMap z.1 path view).f pathData)⟩
+      ((pathBundle emptyFamily selectedProtocol view.path).answer viewData))
+    (verifier.verify z.1 view).run)
+  ⟨r.1, r.2.1, decision.map fun t => (t, (verifier.outputMap z.1 view).f viewData)⟩
 
 /-- With no ambient queries, finalization is the full verifier's closed verdict. -/
 theorem finishSelected_eq (z : Stmt)
     (answers : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id)
-    (r : (_ : Transcript oracleRoles selectedProtocol) × Unit × Unit) :
+    (r : (_ : OracleTranscript selectedProtocol) × Unit × Unit) :
     finishSelected z answers r =
       ⟨r.1, r.2.1, closedVerdict verifier z r.1⟩ := by
   simp only [finishSelected, evalWithAnswerFn_simulateQ, closedVerdict,
-    verdict, OracleVerifier.decideWith]
+    verdict, OracleVerifier.verifyWith]
   congr 4
   ext q : 1
   rcases q with q | q
   · exact q.elim
   · rfl
 
-/-- Authored selection followed by the real parties returns the full dependent verdict. -/
+/-- Authored selection followed by the real parties returns the full selected verdict. -/
 theorem run_selectedProver (b : Bool) (z : Stmt) (ms : Messages Unit rounds)
-    (tr : Transcript oracleRoles (protocol rounds)) (carried : MatchesMessages rounds ms tr) :
+    (tr : OracleTranscript (protocol rounds)) (carried : MatchesMessages rounds ms tr) :
     evalWithAnswerFn (selectedAnswers tr) (verifier.run z.1 z.2 (selectedProver b ms)) =
       ⟨⟨b, tr⟩, ⟨⟩, closedVerdict verifier z ⟨b, tr⟩⟩ := by
   simp only [OracleVerifier.run_eq, evalWithAnswerFn_bind, evalWithAnswerFn_pure]
   rw [selectedInteraction_eq b ms tr carried]
   exact finishSelected_eq z (selectedAnswers tr) ⟨⟨b, tr⟩, ⟨⟩, ⟨⟩⟩
 
-/-- Every table gives the same full transcript and verdict in the dependent game. -/
+/-- Every table gives the same full transcript and verdict in the selected game. -/
 theorem game_eval (b : Bool) (table : Table Stmt Unit rounds) :
     evalWithAnswerFn (QueryImpl.ofFn table) (game b) =
       let tr := completedPath rounds (stmt 0) messages table
@@ -1013,20 +1021,20 @@ theorem game_eval_run (b : Bool) (table : Table Stmt Unit rounds) :
   exact run_selectedProver b (stmt 0) messages _
     (completedPath_matchesMessages rounds _ _ table)
 
-/-- The packaged measured theorem applies to the full dependent-output game and exact programs. -/
+/-- The packaged measured theorem applies to the full selected-output game and exact programs. -/
 theorem measured_game_bound (b : Bool) :
     Pr{let r ← ((StatefulOracle.cached _).experiment (game b).liftCompRight)}[
-      True ∧ (∃ claim, r.2.2.1 = some claim ∧ r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
-      ¬ Rin r.1 (measured.extractAlong r.1 r.2.1.2 r.2.2.2)] ≤
+      (∃ claim, r.2.2.1 = some claim ∧ r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
+      ∀ wit ∈ measured.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤
       2 * Finset.univ.sup errors + ∑ j, errors j ∧
-    ∀ z, True → ∀ tr,
+    ∀ z tr,
       (∀ w, (measured.stages.programAlong z tr).program.run w = measured.extractAlong z tr w) ∧
       (measured.stages.programAlong z tr).program.CostAtMost 2 := by
   have h := MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform
     (suffixVerifier b) (relation b) measured (fun _ _ w => w)
     (fullTranscript_of_selectedClosedAccepted b) errors bounded
     (fun _ => 0) (fun _ => 1) (fun _ => 0) (fun _ => 0)
-    (fun z _ => stages_protocolBudgetAtMost z) adversary 2 queryBound
+    (stages_protocolBudgetAtMost) adversary 2 queryBound
   constructor
   · have hp := h.1
     erw [closedVerificationGame_eq, liftCompRight, liftComp_map,
@@ -1040,8 +1048,8 @@ theorem measured_game_bound (b : Bool) :
 /-- The game event uses the actual measured program's result, retaining cost two and error 7/16. -/
 theorem program_run_game_bound (b : Bool) :
     Pr{let r ← ((StatefulOracle.cached _).experiment (game b).liftCompRight)}[
-      True ∧ (∃ claim, r.2.2.1 = some claim ∧ r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
-      ¬ Rin r.1 ((stages.programAlong r.1 r.2.1.2).program.run r.2.2.2)] ≤ 7 / 16 ∧
+      (∃ claim, r.2.2.1 = some claim ∧ r.2.2.2 ≤ (claim.2 ⟨⟩).val) ∧
+      ∀ wit ∈ (stages.programAlong r.1 r.2.1.2).program.run r.2.2.2, ¬ Rin r.1 wit] ≤ 7 / 16 ∧
     ∀ z tr, (stages.programAlong z tr).program.CostAtMost 2 := by
   constructor
   · simpa only [stages.run_programAlong] using actual_nonuniform_game_bound b
@@ -1050,25 +1058,29 @@ theorem program_run_game_bound (b : Bool) :
 /-- The accepting frozen execution still extracts eighteen from the supplied witness six. -/
 example (b : Bool) : ∃ claim,
     closedVerdict verifier (stmt 0) (selectedTranscript b 5 0 7 1) = some claim ∧
-    6 ≤ (claim.2 ⟨⟩).val ∧ ¬ Rin (stmt 0)
-      (knowledge.extractAlong (stmt 0) (path 0 1) 6) := by
+    6 ≤ (claim.2 ⟨⟩).val ∧ ∀ wit ∈
+      knowledge.extractAlong (stmt 0) (path 0 1) 6, ¬ Rin (stmt 0) wit := by
   refine ⟨returnedClaim b 7, ?_, ?_, ?_⟩
   · have obs := observation b (stmt 0) 5 0 7 1
     erw [ite_eq_left (Or.inl rfl)] at obs
     exact obs
   · cases b <;> decide
-  · change ¬ (18 : Nat) ≤ 0
-    omega
+  · intro wit hw
+    have he : 18 = wit := Option.some.inj hw
+    subst wit
+    exact (by decide : ¬ (18 : Nat) ≤ 0)
 
 /-- info: some (7, 7) -/
 #guard_msgs in
-#eval (closedVerdict verifier (stmt 0) (selectedTranscript false 5 0 7 1)).map
-  (fun claim => (selectedValue false claim.1, (claim.2 ⟨⟩).val))
+#eval (closedVerdict verifier (stmt 0) (selectedTranscript false 5 0 7 1)).bind
+  (fun claim => if claim.1.1 = false then
+    some (selectedValue claim.1, (claim.2 ⟨⟩).val) else none)
 
 /-- info: none -/
 #guard_msgs in
-#eval (closedVerdict verifier (stmt 0) (selectedTranscript true 5 1 7 1)).map
-  (fun claim => (selectedValue true claim.1, (claim.2 ⟨⟩).val))
+#eval (closedVerdict verifier (stmt 0) (selectedTranscript true 5 1 7 1)).bind
+  (fun claim => if claim.1.1 = true then
+    some (selectedValue claim.1, (claim.2 ⟨⟩).val) else none)
 
 end PublicSelection
 

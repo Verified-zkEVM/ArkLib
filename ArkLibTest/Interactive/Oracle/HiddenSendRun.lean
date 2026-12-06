@@ -12,7 +12,7 @@ run keeps the hidden oracle message. The oracle message family returns it, and t
 erases it. A rejecting decision returns an explicit `none` that keeps the transcript, the private
 output and the ambient history. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
 
 namespace Interactive.HiddenSendRunTests
@@ -34,7 +34,7 @@ def phased : OracleProtocol :=
 
 /-- The prover records 9, 9 and 1, sends `true`, records 4, receives the challenge, records 5,
 then sends `payload` and keeps `hidden` as private output. -/
-def prover (payload hidden : Nat) : Prover oracleRoles ambient phased (fun _ => Nat) := do
+def prover (payload hidden : Nat) : OracleProverStrategy ambient phased (fun _ => Nat) := do
   for t in [9, 9, 1] do let _ ← liftM (ambient.query t)
   pure ⟨true, do
     let _ ← liftM (ambient.query 4)
@@ -45,23 +45,24 @@ def prover (payload hidden : Nat) : Prover oracleRoles ambient phased (fun _ => 
 /-- The decision records 2 and 3, reads the sent oracle, records 6 and 7, then accepts with the
 sent value or rejects. -/
 def verifier (accept : Bool) :
-    OracleVerifier ambient phased Unit (fun _ => Nat)
+    OracleVerifier ambient phased Unit Nat
       noInputs
-      (fun _ => noInputs) where
-  decide _ path _ := by
-    rcases path with ⟨b, c, ⟨⟩, ⟨⟩⟩
+      noInputs where
+  verify _ v := by
+    rcases v with ⟨b, _, ⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + (pathBundle noInputs phased ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec)) Nat
     exact OptionT.mk do
       for t in [2, 3] do
         let _ ← liftM (OracleSpec.query (spec :=
-          ambient + (pathBundle noInputs phased ⟨b, c, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
+          ambient + (pathBundle noInputs phased ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
       let sent : Nat ← liftM (OracleSpec.query (spec :=
-        ambient + (pathBundle noInputs phased ⟨b, c, ⟨⟩, ⟨⟩⟩).spec)
+        ambient + (pathBundle noInputs phased ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec)
         (.inr (.inr (.inl ()))))
       for t in [6, 7] do
         let _ ← liftM (OracleSpec.query (spec :=
-          ambient + (pathBundle noInputs phased ⟨b, c, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
+          ambient + (pathBundle noInputs phased ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
       pure (if accept then some sent else none)
-  outputMap _ _ _ :=
+  outputMap _ _ :=
     { f := fun _ i => i.elim
       impl := ⟨fun q => q.1.elim⟩
       law := fun _ q => q.1.elim }
@@ -80,7 +81,7 @@ def logger (bit : Bool) :
 /-- Full transcript, private output, verdict and ambient history of one run. All indices and data
 lie in `Type`. -/
 def summary (accept : Bool) (payload hidden : Nat) (bit : Bool) :
-    Transcript oracleRoles phased × Nat × Option Nat × List Nat :=
+    OracleTranscript phased × Nat × Option Nat × List Nat :=
   let z := (simulateQ (logger bit) ((verifier accept).run () noData
     (prover payload hidden))).run []
   (z.1.1, z.1.2.1, z.1.2.2.map Prod.fst, z.2)
@@ -95,7 +96,7 @@ example (payload : Nat) (bit : Bool) :
     (oracleMessages phased ⟨true, bit, payload, ⟨⟩⟩).1 = payload := rfl
 
 example (payload : Nat) (bit : Bool) :
-    (toView phased ⟨true, bit, payload, ⟨⟩⟩).val = ⟨true, bit, ⟨⟩, ⟨⟩⟩ := rfl
+    toView phased ⟨true, bit, payload, ⟨⟩⟩ = ⟨true, bit, ⟨⟩, ⟨⟩⟩ := rfl
 
 -- PhasedRun 6: the passive decision returns `none`, the final rejection. For every oracle
 -- message, private output and challenge, the run keeps the transcript, the private output and the
@@ -114,7 +115,7 @@ may fail with a label. Retain the transcript, private output, prover log, decisi
 history. -/
 def closingRun (handler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))))
     (mode old message hidden : Nat) :
-    (Transcript oracleRoles pairSend × Nat × Except Nat (Option (Nat × Nat)) ×
+    (OracleTranscript pairSend × Nat × Except Nat (Option (Nat × Nat)) ×
       QueryLog ambient × List (String × Nat)) × List Nat :=
   (do
     let full := ambient + challengeSpec oracleRoles pairSend
@@ -122,13 +123,13 @@ def closingRun (handler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))))
       (OracleComp.withQueryLog (spec := full) (Interaction.TwoParty.Lens.run pairSend
         ((pairProver [9] message hidden).simulate ⟨fun q => liftM (full.query (.inl q))⟩)
         (sampler oracleRoles pairSend (fun c => liftM (full.query (.inr c))))))
-    let path := Transcript.path tr
-    let data : (pathBundle inputs pairSend path).Data := (fun _ => old, oracleMessages pairSend tr)
-    let (verdict, log) ← (decisionVerifier mode).decideCatching handler () path
-      (toView pairSend tr) data
+    let view := toView pairSend tr
+    let data : (pathBundle inputs pairSend view.path).Data :=
+      (fun _ => old, viewMessages pairSend tr)
+    let (verdict, log) ← (decisionVerifier mode).verifyCatching handler () view data
     pure (tr, out, verdict.map (Option.map fun t =>
-      (t, ((decisionVerifier mode).outputMap () path (toView pairSend tr)).f data ())),
-      proveLog.fst, describePair path log) : StateM (List Nat) _).run []
+      (t, ((decisionVerifier mode).outputMap () view).f data ())),
+      proveLog.fst, describePair view.path log) : StateM (List Nat) _).run []
 
 /-- The closing run under `decisionHandler`, which throws on requests 17 and 23. -/
 def decisionObserved (mode old message hidden : Nat) :=

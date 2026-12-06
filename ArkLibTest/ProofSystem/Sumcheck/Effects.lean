@@ -21,7 +21,7 @@ soundness error `2 / 17`.
 
 namespace Sumcheck.EffectsTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec MeasureTheory Sumcheck.SoundnessTest
 open scoped ENNReal NNReal
 open Interactive.TestFixtures
@@ -35,17 +35,17 @@ variable {R : Type} [CommSemiring R] {deg : ℕ} {ι : Type} {amb : OracleSpec �
 /-- Simulating a pure round simulates its continuations. -/
 theorem simulate_consProver {m : Type → Type} [Monad m] [LawfulMonad m]
     (impl : QueryImpl amb m) {k : ℕ}
-    {Out : Transcript oracleRoles (protocol R deg (k + 1)) → Type} (msg : R⦃≤ deg⦄[X])
-    (next : (chal : R) → Prover oracleRoles amb (protocol R deg k)
+    {Out : OracleTranscript (protocol R deg (k + 1)) → Type} (msg : R⦃≤ deg⦄[X])
+    (next : (chal : R) → OracleProverStrategy amb (protocol R deg k)
       (fun tail => Out (consTranscript msg chal tail))) :
-    Prover.simulate impl (consProver msg next) =
-      consProver msg fun chal => Prover.simulate impl (next chal) := by
-  refine (Prover.simulate_node impl _ _ _).trans ?_
+    Generic.ProverStrategy.simulate impl (consProver msg next) =
+      consProver msg fun chal => Generic.ProverStrategy.simulate impl (next chal) := by
+  refine (Generic.ProverStrategy.simulate_node impl _ _ _).trans ?_
   change _ <$> simulateQ impl (pure _) = pure _
   erw [simulateQ_pure, LawfulApplicative.map_pure]
   refine congrArg pure (Sigma.ext rfl (heq_of_eq ?_))
-  change Prover.simulate impl _ = _
-  refine (Prover.simulate_node impl _ _ _).trans ?_
+  change Generic.ProverStrategy.simulate impl _ = _
+  refine (Generic.ProverStrategy.simulate_node impl _ _ _).trans ?_
   erw [simulateQ_pure, LawfulApplicative.map_pure]
   rfl
 
@@ -54,14 +54,14 @@ variable [DecidableEq R] [SampleableType R] {n d : ℕ} (D : Fin d ↪ R)
 omit [SampleableType R] in
 /-- The execution of any prover is its run against the challenge sampler, followed by the legacy
 verdict of the decoded transcript, with the input oracle as output oracle. -/
-theorem run_verifier_eq {Out : Transcript oracleRoles (protocol R deg n) → Type}
+theorem run_verifier_eq {Out : OracleTranscript (protocol R deg n) → Type}
     (stmt : Spec.StatementRound R n 0) (oStmt : ∀ i, Spec.OracleStatement R n deg i)
-    (P : Prover oracleRoles amb (protocol R deg n) Out) :
+    (P : OracleProverStrategy amb (protocol R deg n) Out) :
     (verifier R deg n D amb).run stmt oStmt P =
       (fun x => (⟨x.1, x.2.1, (legacyVerdict R deg n D amb stmt
           (decodeTranscript n x.1)).map fun t => (t, oStmt)⟩ :
           Outcome oracleRoles (protocol R deg n) Out
-            (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
+            (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
               <$>
         Interaction.TwoParty.Lens.run (protocol R deg n)
           (P.simulate ⟨fun q => liftM ((amb + challengeSpec oracleRoles (protocol R deg n)).query
@@ -71,7 +71,7 @@ theorem run_verifier_eq {Out : Transcript oracleRoles (protocol R deg n) → Typ
   rw [Interactive.OracleVerifier.run_eq]
   rw [map_eq_bind_pure_comp]
   refine bind_congr fun x => ?_
-  simp only [simulateQ_decide]
+  simp only [simulateQ_verify]
   rfl
 
 end Support
@@ -115,7 +115,7 @@ theorem answer_affine {R : Type} [CommSemiring R] (a b x : R) :
 theorem route_affine {R : Type} [CommSemiring R] (a b x r : R) :
     simulateQ (oracleMessageImpl (protocol R 1 1) (SingleRoundTest.tr1 (affine a b) r))
         (route R 1 1
-          (Transcript.path (SingleRoundTest.tr1 (affine a b) r))
+          (Generic.Transcript.path (SingleRoundTest.tr1 (affine a b) r))
           ⟨⟨⟨0, by decide⟩, rfl⟩, x⟩) = pure (a * x + b) := by
   rw [simulateQ_route]
   change (pure ((affine a b).val.eval x) : Id R) = pure (a * x + b)
@@ -132,21 +132,21 @@ example (x : ℕ) :
 /-- Routing the first message at challenge two returns five over natural numbers. -/
 example : simulateQ (oracleMessageImpl (protocol ℕ 1 1) (SingleRoundTest.tr1 (affine 2 1) 2))
     (route ℕ 1 1
-      (Transcript.path (SingleRoundTest.tr1 (affine 2 1) 2))
+      (Generic.Transcript.path (SingleRoundTest.tr1 (affine 2 1) 2))
       ⟨⟨⟨0, by decide⟩, rfl⟩, (2 : ℕ)⟩) = pure (5 : ℕ) := by
   exact route_affine (2 : ℕ) 1 2 2
 
 /-- The prover's leaf action: event `3`. -/
-def finalEvent : Prover oracleRoles events (protocol K 1 0) (fun _ => Unit) :=
+def finalEvent : OracleProverStrategy events (protocol K 1 0) (fun _ => Unit) :=
   (do let _ ← event 3; pure () : OracleComp events Unit)
 
 /-- The last round: the message `(b + a) * X + (a * r + 1)`, then event `3`. -/
-def lastProver (a b r : K) : Prover oracleRoles events (protocol K 1 1) (fun _ => Unit) :=
+def lastProver (a b r : K) : OracleProverStrategy events (protocol K 1 1) (fun _ => Unit) :=
   consProver (affine (b + a) (a * r + 1)) fun _ => finalEvent
 
 /-- Event `0` gives `a` and the message `a * X + 1`; after the challenge `r`, event `2` gives `b`
 and the last round follows. The value `a` is private memory carried across the challenge. -/
-def adaptive : Prover oracleRoles events (protocol K 1 2) (fun _ => Unit) :=
+def adaptive : OracleProverStrategy events (protocol K 1 2) (fun _ => Unit) :=
   Strategy.joinSlot ((fun a => consProver (affine a 1) fun r =>
     Strategy.joinSlot ((fun b => lastProver a b r) <$> event 2)) <$> event 0)
 
@@ -191,7 +191,8 @@ theorem simulate_event (i : Fin 4) : simulateQ liftEvents (event i) = eventE i :
 theorem run_finalEvent
     (draw : (c : ChallengeNode oracleRoles (protocol K 1 0)) →
       OracleComp Q (challengeSpec oracleRoles _ c)) :
-    Interaction.TwoParty.Lens.run (protocol K 1 0) (Prover.simulate liftEvents finalEvent)
+    Interaction.TwoParty.Lens.run (protocol K 1 0)
+        (Generic.ProverStrategy.simulate liftEvents finalEvent)
         (sampler oracleRoles (protocol K 1 0) draw) =
       (do let _ ← eventE 3; pure ⟨⟨⟩, (), ⟨⟩⟩) := by
   refine (run_done (l := oracleRoles) (OutP := fun _ => Unit) (OutC := fun _ => PUnit)
@@ -202,13 +203,14 @@ theorem run_finalEvent
 /-- The last round runs event `2`, draws its challenge, then runs event `3`. -/
 theorem run_last (a r : K) :
     Interaction.TwoParty.Lens.run (protocol K 1 1)
-        (Prover.simulate liftEvents (Strategy.joinSlot ((fun b => lastProver a b r) <$> event 2)))
+        (Generic.ProverStrategy.simulate liftEvents
+          (Strategy.joinSlot ((fun b => lastProver a b r) <$> event 2)))
         (sampler oracleRoles (protocol K 1 1) (tailDraw drawE)) = (do
       let b ← eventE 2
       let s : K ← tailDraw drawE (headNode 0)
       let _ ← eventE 3
       pure ⟨consTranscript (affine (b + a) (a * r + 1)) s ⟨⟩, (), ⟨⟩⟩) := by
-  rw [Prover.simulate_joinSlot, run_joinSlot]
+  rw [Generic.ProverStrategy.simulate_joinSlot, run_joinSlot]
   simp only [simulateQ_map, Functor.map_map, bind_map_left]
   refine bind_congr fun b => ?_
   rw [lastProver, simulate_consProver, run_consProver]
@@ -219,7 +221,8 @@ theorem run_last (a r : K) :
 /-- Against the challenge sampler the prover runs event `0`, the first draw, event `2`, the
 second draw and event `3`, in this order. -/
 theorem run_adaptive :
-    Interaction.TwoParty.Lens.run (protocol K 1 2) (Prover.simulate liftEvents adaptive)
+    Interaction.TwoParty.Lens.run (protocol K 1 2)
+        (Generic.ProverStrategy.simulate liftEvents adaptive)
         (sampler oracleRoles (protocol K 1 2) drawE) = (do
       let a ← eventE 0
       let r : K ← drawE (headNode 1)
@@ -228,7 +231,7 @@ theorem run_adaptive :
       let _ ← eventE 3
       pure ⟨consTranscript (affine a 1) r (consTranscript (affine (b + a) (a * r + 1)) s ⟨⟩),
         (), ⟨⟩⟩) := by
-  rw [adaptive, Prover.simulate_joinSlot, run_joinSlot]
+  rw [adaptive, Generic.ProverStrategy.simulate_joinSlot, run_joinSlot]
   simp only [simulateQ_map, Functor.map_map, bind_map_left]
   refine bind_congr fun a => ?_
   rw [simulate_consProver, run_consProver]
@@ -273,7 +276,7 @@ theorem two_rounds : (verifier K 1 2 D₀ events).run initial (fun _ => original
     pure (⟨consTranscript (affine a 1) r (consTranscript (affine (b + a) (a * r + 1)) s ⟨⟩), (),
       some (⟨(b + a) * s + (a * r + 1), ![r, s]⟩, fun _ => original)⟩ :
       Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-        (fun _ => Spec.StatementRound K 2 (Fin.last 2) × ∀ i, Spec.OracleStatement K 2 1 i))) := by
+        (Spec.StatementRound K 2 (Fin.last 2) × ∀ i, Spec.OracleStatement K 2 1 i))) := by
   rw [run_verifier_eq]
   erw [run_adaptive]
   refine (_root_.map_bind _ _ _).trans (bind_congr fun a => ?_)
@@ -337,7 +340,7 @@ theorem bad_first_rounds :
       let _ ← eventE 3
       pure (⟨consTranscript (affine a 1) r (consTranscript (affine (b + a) (a * r + 1)) s ⟨⟩),
         (), none⟩ : Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-          (fun _ => Spec.StatementRound K 2 (Fin.last 2) ×
+          (Spec.StatementRound K 2 (Fin.last 2) ×
             ∀ i, Spec.OracleStatement K 2 1 i))) := by
   rw [run_verifier_eq]
   erw [run_adaptive]
@@ -371,9 +374,9 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] {deg k d
 /-- The first round's check of the decision on a completed run, with its message queries routed
 to the oracle nodes of the run. -/
 def firstCheck (stmt : Spec.StatementRound R (k + 1) 0)
-    (tr : Transcript oracleRoles (protocol R deg (k + 1))) :
+    (tr : OracleTranscript (protocol R deg (k + 1))) :
     OracleComp (ambient + (pathBundle (Spec.polynomialFamily R (k + 1) deg) _
-      tr.path).spec)
+      (toView _ tr).path).spec)
       (Option (Spec.StatementRound R (k + 1) (0 : Fin (k + 1)).succ)) :=
   simulateQ (decisionLift R deg (k + 1) ambient _) (simulateQ (route R deg (k + 1) _)
     (simulateQ (Spec.leftMessageQuery R deg k) (roundCheck R deg (k + 1) D ambient 0 stmt
@@ -384,21 +387,21 @@ def firstCheck (stmt : Spec.StatementRound R (k + 1) 0)
 oracles answer from the input data and the run's oracle messages. -/
 abbrev checkHandler (amb : QueryImpl ambient (OracleComp full))
     (data : ∀ i, Spec.OracleStatement R (k + 1) deg i)
-    (tr : Transcript oracleRoles (protocol R deg (k + 1))) :
+    (tr : OracleTranscript (protocol R deg (k + 1))) :
     QueryImpl (ambient + (pathBundle (Spec.polynomialFamily R (k + 1) deg) _
-      tr.path).spec) (OracleComp full) :=
+      (toView _ tr).path).spec) (OracleComp full) :=
   QueryImpl.addLift amb ((pathBundle (Spec.polynomialFamily R (k + 1) deg) _
-      tr.path).answer (data, oracleMessages _ tr))
+      (toView _ tr).path).answer (data, viewMessages _ tr))
 
 omit [SampleableType R] in
 /-- When the first round's check fails, the logged decision rejects and its log is the log of
 that check alone: no query of a later round is made. -/
-theorem decide_log_badFirst (amb : QueryImpl ambient (OracleComp full))
+theorem verify_log_badFirst (amb : QueryImpl ambient (OracleComp full))
     (stmt : Spec.StatementRound R (k + 1) 0) (data : ∀ i, Spec.OracleStatement R (k + 1) deg i)
-    (msg : R⦃≤ deg⦄[X]) (chal : R) (tail : Transcript oracleRoles (protocol R deg k))
+    (msg : R⦃≤ deg⦄[X]) (chal : R) (tail : OracleTranscript (protocol R deg k))
     (h : ∑ x ∈ Finset.univ.map D, msg.val.eval x ≠ stmt.target) :
     (simulateQ (checkHandler amb data (consTranscript msg chal tail)).withLogging
-        ((verifier R deg (k + 1) D ambient).decide stmt _
+        ((verifier R deg (k + 1) D ambient).verify stmt
           (toView _ (consTranscript msg chal tail))).run).run =
       (fun z => (none, z.2)) <$>
         (simulateQ (checkHandler amb data (consTranscript msg chal tail)).withLogging
@@ -418,7 +421,7 @@ theorem decide_log_badFirst (amb : QueryImpl ambient (OracleComp full))
     unfold firstCheck checkHandler
     refine (simulateQ_decisionLift_monad (m := OracleComp full) amb _ data _ _).trans ?_
     refine congrArg pure ((QueryImpl.simulateQ_simulateQ_eq_of_apply
-      (simulateQ_route (k + 1) tr) _).trans ?_)
+      (simulateQ_route_toView (k + 1) tr) _).trans ?_)
     rw [viewChallenges_toView]
     change simulateQ (OracleInterface.simOracle0 _
       (roundFullTranscript msg chal ++ₜ decodeTranscript k tail).messages)
@@ -434,7 +437,7 @@ theorem decide_log_badFirst (amb : QueryImpl ambient (OracleComp full))
         (firstCheck D stmt tr)).run) := by
       rw [support_map]; exact ⟨z, hz, rfl⟩
     rwa [QueryImpl.fst_map_run_withLogging, hF, support_pure, Set.mem_singleton_iff] at this
-  rw [verifier_decide, hprog]
+  rw [verifier_verify, hprog]
   refine (congrArg (fun x => (simulateQ (checkHandler amb data tr).withLogging x).run)
     ((congrArg (simulateQ _) (simulateQ_bind _ _ _)).trans (simulateQ_bind _ _ _))).trans ?_
   refine (congrArg WriterT.run (simulateQ_bind _ _ _)).trans ?_
@@ -453,12 +456,15 @@ theorem decide_log_badFirst (amb : QueryImpl ambient (OracleComp full))
 end DecisionLog
 
 /-- Every run of the adaptive prover sends `a * X + 1` first. -/
-theorem mem_support_adaptive {x} (hx : x ∈ support (simulateQ (QueryImpl.id' Q).withLogging
-    (Interaction.TwoParty.Lens.run (protocol K 1 2) (Prover.simulate liftEvents adaptive)
-      (sampler oracleRoles (protocol K 1 2) drawE))).run) :
+theorem mem_support_adaptive {x}
+    (hx : x ∈ support (simulateQ (QueryImpl.id' Q).withLogging
+      (Interaction.TwoParty.Lens.run (protocol K 1 2)
+        (Generic.ProverStrategy.simulate liftEvents adaptive)
+        (sampler oracleRoles (protocol K 1 2) drawE))).run) :
     ∃ a r tail, x.1.1 = consTranscript (affine a 1) r tail := by
   have : x.1 ∈ support (Prod.fst <$> (simulateQ (QueryImpl.id' Q).withLogging
-      (Interaction.TwoParty.Lens.run (protocol K 1 2) (Prover.simulate liftEvents adaptive)
+      (Interaction.TwoParty.Lens.run (protocol K 1 2)
+        (Generic.ProverStrategy.simulate liftEvents adaptive)
         (sampler oracleRoles (protocol K 1 2) drawE))).run) := by
     rw [support_map]; exact ⟨x, hx, rfl⟩
   rw [QueryImpl.fst_map_run_withLogging, simulateQ_id', run_adaptive] at this
@@ -477,7 +483,7 @@ theorem runWithLog_wrong :
       (liftFixtureProver adaptive) = (do
       let x ← OracleComp.withWorldQueryLog
         (Interaction.TwoParty.Lens.run (protocol K 1 2)
-          (Prover.simulate QueryImpl.proverWithCoins (liftFixtureProver adaptive))
+          (Generic.ProverStrategy.simulate QueryImpl.proverWithCoins (liftFixtureProver adaptive))
           (sampler oracleRoles (protocol K 1 2) QueryImpl.challengeWithCoins))
       let y ← (simulateQ
         (checkHandler QueryImpl.verifierWithCoins (fun _ => original) x.1.1).withLogging
@@ -487,7 +493,8 @@ theorem runWithLog_wrong :
   refine bind_congr_of_forall_mem_support _ fun x hx => ?_
   have hFirst : x.1 ∈ support
       (Prod.fst <$> (simulateQ (QueryImpl.id' Q).withLogging
-        (Interaction.TwoParty.Lens.run (protocol K 1 2) (Prover.simulate liftEvents adaptive)
+        (Interaction.TwoParty.Lens.run (protocol K 1 2)
+          (Generic.ProverStrategy.simulate liftEvents adaptive)
           (sampler oracleRoles (protocol K 1 2) drawE))).run) := by
     have hPublic := (show x.1 ∈ support (Prod.fst <$> OracleComp.withWorldQueryLog _) from
       by rw [support_map]; exact ⟨x, hx, rfl⟩)
@@ -501,7 +508,7 @@ theorem runWithLog_wrong :
   obtain ⟨⟨tr, out, c⟩, log⟩ := x
   obtain rfl : tr = _ := htr
   dsimp only
-  erw [decide_log_badFirst D₀ QueryImpl.verifierWithCoins wrong (fun _ => original)
+  erw [verify_log_badFirst D₀ QueryImpl.verifierWithCoins wrong (fun _ => original)
     (affine a 1) r tail (by
     change ∑ x ∈ Finset.univ.map D₀, (affine a 1).val.eval x ≠ 2
     simpa [affine] using (by decide : (1 : K) ≠ 2))]
@@ -529,12 +536,12 @@ example : (simulateQ (withFixtureCoins record) ((fun z => z.1.2.2.isSome) <$>
 
 /-- The last round of the sampled prover: the message `(a + b) * X + (a * r + 1)`, then one more
 sample. -/
-def sampledLast (a b r : K) : Prover oracleRoles unifSpec (protocol K 1 1) (fun _ => Unit) :=
+def sampledLast (a b r : K) : OracleProverStrategy unifSpec (protocol K 1 1) (fun _ => Unit) :=
   consProver (affine (a + b) (a * r + 1)) fun _ =>
     (do let _ ← ($ᵗ K); pure () : ProbComp Unit)
 
 /-- The adaptive prover with sampled private memory. -/
-def sampledAdaptive : Prover oracleRoles unifSpec (protocol K 1 2) (fun _ => Unit) :=
+def sampledAdaptive : OracleProverStrategy unifSpec (protocol K 1 2) (fun _ => Unit) :=
   Strategy.joinSlot ((fun a => consProver (affine a 1) fun r =>
     Strategy.joinSlot ((fun b => sampledLast a b r) <$> ($ᵗ K))) <$> ($ᵗ K))
 
@@ -547,7 +554,7 @@ theorem initial_false :
 `2 / 17`, the soundness error `n * deg / |K|`. -/
 example {σ : Type} (init : ProbComp σ) (impl : QueryImpl unifSpec (StateT σ ProbComp)) :
     letI : MeasurableSpace (Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-      (fun _ => Spec.StatementRound K 2 (Fin.last 2) × (∀ i, Spec.OracleStatement K 2 1 i))) := ⊤
+      (Spec.StatementRound K 2 (Fin.last 2) × (∀ i, Spec.OracleStatement K 2 1 i))) := ⊤
     𝒟[((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable K 1 2))).experiment
         (liftComp ((verifier K 1 2 D₀ unifSpec).run initial (fun _ => original) sampledAdaptive)
@@ -561,11 +568,11 @@ example {σ : Type} (init : ProbComp σ) (impl : QueryImpl unifSpec (StateT σ P
 end
 
 run_cmd
-  for decl in [``Interactive.Prover.simulate_joinSlot,
+  for decl in [``Interactive.Generic.ProverStrategy.simulate_joinSlot,
       ``Sumcheck.EffectsTest.eval_affine, ``Sumcheck.EffectsTest.answer_affine,
       ``Sumcheck.EffectsTest.route_affine, ``Sumcheck.EffectsTest.run_verifier_eq,
       ``Sumcheck.EffectsTest.two_rounds, ``Sumcheck.EffectsTest.bad_first_rounds,
-      ``Sumcheck.EffectsTest.range_eq, ``Sumcheck.EffectsTest.decide_log_badFirst,
+      ``Sumcheck.EffectsTest.range_eq, ``Sumcheck.EffectsTest.verify_log_badFirst,
       ``Sumcheck.EffectsTest.mem_support_adaptive,
       ``Sumcheck.EffectsTest.runWithLog_wrong,
       ``Sumcheck.EffectsTest.target_seven_not_final] do

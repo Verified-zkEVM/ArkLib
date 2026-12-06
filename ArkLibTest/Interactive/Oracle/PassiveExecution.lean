@@ -19,7 +19,7 @@ It also checks the typing facts that keep oracle messages and later oracles out 
 reach.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
 open Interactive.LoggedExecutionTests (ambient inputs seven firstInterface pairSend)
 open Interactive.DependentRoutingTests (done)
@@ -51,9 +51,10 @@ abbrev pathData (announced : Bool) :=
 3, and reads the final sent oracle. It accepts the latest answer plus the challenge if the
 challenge is the input plus the first answer and the prover announced `true`, and decides 0 on
 `false`. -/
-def verifier : OracleVerifier ambient protocol Unit (fun _ => Nat) inputs (fun _ => noOutputs) where
-  decide _ path v := by
-    rcases path with ⟨announced, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩
+def verifier : OracleVerifier ambient protocol Unit Nat inputs noOutputs where
+  verify _ v := by
+    rcases v with ⟨announced, ⟨⟩, challenge, ⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + (pathData announced).spec)) Nat
     exact OptionT.mk do
       let _ ← liftM ((ambient + (pathData announced).spec).query (.inl 0))
       let _ ← liftM ((ambient + (pathData announced).spec).query (.inl 5))
@@ -64,14 +65,14 @@ def verifier : OracleVerifier ambient protocol Unit (fun _ => Nat) inputs (fun _
       let _ ← liftM ((ambient + (pathData announced).spec).query (.inl 3))
       let latest : Nat ← liftM ((ambient + (pathData announced).spec).query
         (.inr (.inr (.inr (.inl ())))))
-      let challenge : Nat := v.val.2.2.1
+      let challenge : Nat := challenge
       pure (if challenge = old + sent then
         some (if show Bool from announced then latest + challenge else 0) else none)
-  outputMap _ path _ := noOutputMap (pathBundle inputs protocol path)
+  outputMap _ v := noOutputMap (pathBundle inputs protocol v.path)
 
 /-- The prover announces `true`, records 1, sends `(11, hidden)`, receives the challenge, records
 4, sends `(challenge + 1, 99)`, and keeps `(777, hidden)` as private output. -/
-def prover (hidden : Nat) : Prover oracleRoles ambient protocol (fun _ => Nat × Nat) :=
+def prover (hidden : Nat) : OracleProverStrategy ambient protocol (fun _ => Nat × Nat) :=
   pure ⟨true, do
     let _ ← liftM (ambient.query 1)
     pure ⟨(11, hidden), pure fun (challenge : Nat) => do
@@ -94,8 +95,8 @@ def observed (hidden : Nat) :=
   (simulateQ (logger 18) (verifier.run () seven (prover hidden))).run []
 
 /-- The verifier's view of the run's transcript, with the verdict. -/
-def publicResult (hidden : Nat) : Transcript viewRoles protocol × Option Nat :=
-  ((toView protocol (observed hidden).1.1).val, (observed hidden).1.2.2.map Prod.fst)
+def publicResult (hidden : Nat) : ViewTranscript protocol × Option Nat :=
+  (toView protocol (observed hidden).1.1, (observed hidden).1.2.2.map Prod.fst)
 
 -- ExecutionExample 1, restated: the old-layer verifier computes its challenge 7 + 11 by querying.
 -- Challenges are sampled, and the sampler draws 18. The decision checks it against the queried
@@ -127,21 +128,24 @@ example (hidden₁ hidden₂ : Nat) : publicResult hidden₁ = publicResult hidd
 -- is `PUnit`. A decision reading the hidden coordinate of the oracle message does not elaborate.
 example : True := by
   fail_if_success
-    have _ : OracleVerifier ambient pairSend Unit (fun _ => Nat) inputs
-        (fun _ => noOutputs) :=
-      { decide := fun _ _ v => pure (show Nat × Nat from v.val.1).2
-        outputMap := fun _ p _ => noOutputMap (pathBundle inputs pairSend p) }
+    have _ : OracleVerifier ambient pairSend Unit Nat inputs
+        noOutputs :=
+      { verify := fun _ v => by
+          rcases v with ⟨message, ⟨⟩⟩
+          exact pure (show Nat × Nat from message).2
+        outputMap := fun _ v => noOutputMap (pathBundle inputs pairSend v.path) }
   trivial
 
 -- ExecutionExample 8, restated: its positive counterpart reaches the oracle message only through
 -- the query interface, which answers the observable coordinate.
-example : OracleVerifier ambient pairSend Unit (fun _ => Nat) inputs
-    (fun _ => noOutputs) where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+example : OracleVerifier ambient pairSend Unit Nat inputs
+    noOutputs where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + (pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩).spec)) Nat
     exact liftM ((ambient + (pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩).spec).query
       (.inr (.inr (.inl ()))))
-  outputMap _ path _ := noOutputMap (pathBundle inputs pairSend path)
+  outputMap _ v := noOutputMap (pathBundle inputs pairSend v.path)
 
 -- ExecutionExample 10, restated: the old-layer row erases the oracle executor to an ordinary
 -- paired run through tree conversions, which are removed. By definition, the oracle verifier's run
@@ -154,16 +158,15 @@ example (hidden : Nat) :
           ⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩)
         (sampler oracleRoles protocol (fun c =>
           liftM ((ambient + challengeSpec oracleRoles protocol).query (.inr c))))
-      let path := Transcript.path tr
+      let view := toView protocol tr
       let verdict ← simulateQ
         (QueryImpl.addLift
           (⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
             QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)))
-          ((pathBundle inputs protocol path).answer (seven, oracleMessages protocol tr)))
-        (verifier.decide () path (toView protocol tr)).run
+          ((pathBundle inputs protocol view.path).answer (seven, viewMessages protocol tr)))
+        (verifier.verify () view).run
       pure ⟨tr, out, verdict.map fun t => (t,
-        (verifier.outputMap () path (toView protocol tr)).f
-          (seven, oracleMessages protocol tr))⟩) :=
+        (verifier.outputMap () view).f (seven, viewMessages protocol tr))⟩) :=
   rfl
 
 run_cmd do
@@ -202,9 +205,10 @@ abbrev suffixBundle := pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩
 the sent answer on. Otherwise it records the final event 17 and rejects. Its output map forwards
 the input. -/
 def firstVerifier (proceed : Bool) :
-    OracleVerifier ambient firstProtocol Unit (fun _ => Nat) inputs (fun _ => inputs) where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
+    OracleVerifier ambient firstProtocol Unit Nat inputs inputs where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, _, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + prefixBundle.spec)) Nat
     exact OptionT.mk do
       let _ ← liftM ((ambient + prefixBundle.spec).query (.inl 11))
       let sent : Nat ← liftM ((ambient + prefixBundle.spec).query (.inr (.inr (.inl ()))))
@@ -213,29 +217,30 @@ def firstVerifier (proceed : Bool) :
       if proceed then pure (some sent) else do
         let _ ← liftM ((ambient + prefixBundle.spec).query (.inl 17))
         pure none
-  outputMap _ _ _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The suffix decision records 16 and 17, reads its sent oracle, and adds the prefix value. -/
 def secondVerifier :
-    OracleVerifier ambient pairSend Nat (fun _ => Nat) inputs (fun _ => noOutputs) where
-  decide mid path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+    OracleVerifier ambient pairSend Nat Nat inputs noOutputs where
+  verify mid v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + suffixBundle.spec)) Nat
     exact do
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 16))
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 17))
       let latest : Nat ← liftM ((ambient + suffixBundle.spec).query
         (.inr (.inr (.inl ()))))
       pure (latest + mid)
-  outputMap _ path _ := noOutputMap (pathBundle inputs pairSend path)
+  outputMap _ v := noOutputMap (pathBundle inputs pairSend v.path)
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
 def compatible (proceed : Bool) :
     OracleVerifier.OutputCompatibility (firstVerifier proceed) (fun _ => secondVerifier) where
-  outputMap stmt path v :=
-    (secondVerifier.outputMap 0 (Path.split firstProtocol (fun _ => pairSend) path).2
-      (View.split firstProtocol (fun _ => pairSend) path v).2).comp
-      (OracleVerifier.suffixRoute (firstVerifier proceed) stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (secondVerifier.outputMap 0
+      (Generic.Transcript.split firstProtocol (fun _ => pairSend) v).2).comp
+      (OracleVerifier.suffixRoute (firstVerifier proceed) stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- The composed oracle verifier. -/
 def verifier (proceed : Bool) :=
@@ -243,20 +248,21 @@ def verifier (proceed : Bool) :=
 
 /-- The prefix prover records 10, sends `(11, hidden)`, receives the challenge, records 14, and
 passes on the challenge and `hidden` plus the answer. -/
-def firstProver (hidden : Nat) : Prover oracleRoles ambient firstProtocol (fun _ => Nat × Nat) := do
+def firstProver (hidden : Nat) :
+    OracleProverStrategy ambient firstProtocol (fun _ => Nat × Nat) := do
   let _ ← liftM (ambient.query 10)
   pure ⟨(11, hidden), pure fun (challenge : Nat) => do
     let response : Nat ← liftM (ambient.query 14)
     pure (challenge, hidden + response)⟩
 
 /-- The suffix prover records 15 and sends `(challenge + 1, memory)`, keeping `memory`. -/
-def secondProver (mid : Nat × Nat) : Prover oracleRoles ambient pairSend (fun _ => Nat) := do
+def secondProver (mid : Nat × Nat) : OracleProverStrategy ambient pairSend (fun _ => Nat) := do
   let _ ← liftM (ambient.query 15)
   pure ⟨(mid.1 + 1, mid.2), pure mid.2⟩
 
-/-- The whole prover, built by `Prover.append`. -/
-def prover (hidden : Nat) : Prover oracleRoles ambient combined (fun _ => Nat) :=
-  Prover.append (firstProver hidden) (fun _ mid => pure (secondProver mid))
+/-- The whole prover, built by `Generic.ProverStrategy.append`. -/
+def prover (hidden : Nat) : OracleProverStrategy ambient combined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (firstProver hidden) (fun _ mid => pure (secondProver mid))
 
 /-- Record each ambient tag and answer it with itself; answer the only challenge with `draw`. -/
 def logger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleRoles combined)
@@ -276,7 +282,7 @@ def observed (proceed : Bool) (draw hidden : Nat) :=
 def summary (proceed : Bool) (draw hidden : Nat) :
     Path combined × Option Nat × Nat × List Nat :=
   let z := observed proceed draw hidden
-  (Transcript.path z.1.1, z.1.2.2.map Prod.fst, z.1.2.1, z.2)
+  (Generic.Transcript.path z.1.1, z.1.2.2.map Prod.fst, z.1.2.1, z.2)
 
 -- ExecutionExample 19, restated: the old-layer prefix ends with an `Option Nat` challenge that
 -- selects the suffix shape. Here the prefix challenge preserves the shape, and the suffix always
@@ -335,30 +341,29 @@ an end decision and follows the suffix prover. The two orders differ. -/
 
 /-- The completed decision records 40 and forwards the input. -/
 def completedVerifier :
-    OracleVerifier ambient done Unit (fun _ => Unit) inputs (fun _ => inputs) where
-  decide _ path _ := do
-    let _ ← liftM ((ambient + (pathBundle inputs done path).spec).query (.inl 40))
-  outputMap _ _ _ := OracleMap.fst _ _
+    OracleVerifier ambient done Unit Unit inputs inputs where
+  verify _ v := do
+    let _ ← liftM ((ambient + (pathBundle inputs done v.path).spec).query (.inl 40))
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- A decision without effects. -/
 def quietVerifier :
-    OracleVerifier ambient pairSend Unit (fun _ => Unit) inputs (fun _ => noOutputs) where
-  decide _ _ _ := pure ()
-  outputMap _ path _ := noOutputMap (pathBundle inputs pairSend path)
+    OracleVerifier ambient pairSend Unit Unit inputs noOutputs where
+  verify _ _ := pure ()
+  outputMap _ v := noOutputMap (pathBundle inputs pairSend v.path)
 
 /-- The next prover records 41 and sends `(11, 0)`. -/
-def nextProver : Prover oracleRoles ambient pairSend (fun _ => Unit) := do
+def nextProver : OracleProverStrategy ambient pairSend (fun _ => Unit) := do
   let _ ← liftM (ambient.query 41)
   pure ⟨(11, 0), pure ()⟩
 
 /-- The composite output map is the quiet output map after `suffixRoute`. -/
 def movedCompatible :
     OracleVerifier.OutputCompatibility completedVerifier (fun _ => quietVerifier) where
-  outputMap stmt path v :=
-    (quietVerifier.outputMap () (Path.split done (fun _ => pairSend) path).2
-      (View.split done (fun _ => pairSend) path v).2).comp
-      (OracleVerifier.suffixRoute completedVerifier stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (quietVerifier.outputMap () (Generic.Transcript.split done (fun _ => pairSend) v).2).comp
+      (OracleVerifier.suffixRoute completedVerifier stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- The completed decision appended before the next interaction. -/
 def movedVerifier := completedVerifier.append (fun _ => quietVerifier) movedCompatible
@@ -383,7 +388,7 @@ def ambientOnly {protocol : OracleProtocol} (none : ChallengeNode oracleRoles pr
     QueryImpl (ambient + challengeSpec oracleRoles protocol) (OracleComp ambient)) program
 
 /-- The prover of the completed part has no effects. -/
-def idleProver : Prover oracleRoles ambient done (fun _ => Unit) :=
+def idleProver : OracleProverStrategy ambient done (fun _ => Unit) :=
   (pure () : OracleComp ambient Unit)
 
 /-- The completed decision's run, then the next interaction's run. -/
@@ -431,51 +436,52 @@ abbrev combinedPublic : OracleProtocol := firstPublic.append (fun _ => secondPub
 
 /-- The prefix decision records 49 and decides 9. -/
 def firstPublicVerifier :
-    OracleVerifier ambient firstPublic Unit (fun _ => Nat) inputs (fun _ => inputs) where
-  decide _ path _ := do
-    let _ ← liftM ((ambient + (pathBundle inputs firstPublic path).spec).query (.inl 49))
+    OracleVerifier ambient firstPublic Unit Nat inputs inputs where
+  verify _ v := do
+    let _ ← liftM ((ambient + (pathBundle inputs firstPublic v.path).spec).query (.inl 49))
     pure 9
-  outputMap _ _ _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The suffix decision reads answer 50, records 52, and accepts the sampled challenge if it is
 that answer plus the prefix value. -/
 def secondPublicVerifier :
-    OracleVerifier ambient secondPublic Nat (fun _ => Nat) inputs (fun _ => noOutputs) where
-  decide mid path v := OptionT.mk do
-    let answer : Nat ← liftM ((ambient + (pathBundle inputs secondPublic path).spec).query
+    OracleVerifier ambient secondPublic Nat Nat inputs noOutputs where
+  verify mid v := OptionT.mk do
+    let answer : Nat ← liftM ((ambient + (pathBundle inputs secondPublic v.path).spec).query
       (.inl 50))
-    let _ ← liftM ((ambient + (pathBundle inputs secondPublic path).spec).query (.inl 52))
-    let challenge : Nat := v.val.1
+    let _ ← liftM ((ambient + (pathBundle inputs secondPublic v.path).spec).query (.inl 52))
+    let challenge : Nat := v.1
     pure (if challenge = answer + mid then some challenge else none)
-  outputMap _ path _ := noOutputMap (pathBundle inputs secondPublic path)
+  outputMap _ v := noOutputMap (pathBundle inputs secondPublic v.path)
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
 def publicCompatible :
     OracleVerifier.OutputCompatibility firstPublicVerifier (fun _ => secondPublicVerifier) where
-  outputMap stmt path v :=
-    (secondPublicVerifier.outputMap 0 (Path.split firstPublic (fun _ => secondPublic) path).2
-      (View.split firstPublic (fun _ => secondPublic) path v).2).comp
-      (OracleVerifier.suffixRoute firstPublicVerifier stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (secondPublicVerifier.outputMap 0
+      (Generic.Transcript.split firstPublic (fun _ => secondPublic) v).2).comp
+      (OracleVerifier.suffixRoute firstPublicVerifier stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- The composed oracle verifier. -/
 def publicVerifier :=
   firstPublicVerifier.append (fun _ => secondPublicVerifier) publicCompatible
 
 /-- The prefix prover records 48, sends `()` and keeps `hidden`. -/
-def firstPublicProver (hidden : Nat) : Prover oracleRoles ambient firstPublic (fun _ => Nat) := do
+def firstPublicProver (hidden : Nat) : OracleProverStrategy ambient firstPublic (fun _ => Nat) := do
   let _ ← liftM (ambient.query 48)
   pure ⟨(), pure hidden⟩
 
 /-- After the challenge the suffix prover records 51 and keeps `memory + challenge + response`. -/
-def secondPublicProver (memory : Nat) : Prover oracleRoles ambient secondPublic (fun _ => Nat) :=
+def secondPublicProver (memory : Nat) : OracleProverStrategy ambient secondPublic (fun _ => Nat) :=
   pure fun (challenge : Nat) => do
     let response : Nat ← liftM (ambient.query 51)
     pure (memory + challenge + response)
 
-/-- The whole prover, built by `Prover.append`. -/
-def publicProver (hidden : Nat) : Prover oracleRoles ambient combinedPublic (fun _ => Nat) :=
-  Prover.append (firstPublicProver hidden) (fun _ memory => pure (secondPublicProver memory))
+/-- The whole prover, built by `Generic.ProverStrategy.append`. -/
+def publicProver (hidden : Nat) : OracleProverStrategy ambient combinedPublic (fun _ => Nat) :=
+  Generic.ProverStrategy.append (firstPublicProver hidden)
+    (fun _ memory => pure (secondPublicProver memory))
 
 /-- Record each ambient tag; record the challenge draw as its value. -/
 def publicLogger (draw : Nat) : QueryImpl (ambient + challengeSpec oracleRoles combinedPublic)

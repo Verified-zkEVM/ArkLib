@@ -104,8 +104,8 @@ home_page/            site assets and assembled website root
   `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.
   Shared private-coin tests live in `ArkLibTest/Security/PrivateCoins.lean`, and interactive-proof
   clients, including SR sampling tests, live in `ArkLibTest/OracleReduction/InteractiveProof/`.
-- `ArkLib/Relation/Basic.lean` is the neutral owner of claims, witness relations with an
-  admissibility boundary, and oracle data families; it depends on no protocol tree.
+- `ArkLib/Relation/Basic.lean` is the neutral owner of claims, witness relations,
+  and oracle data families. It depends on no protocol tree.
   `Relation/OracleInterface.lean` defines the `OracleInterface` class and its instances for
   polynomials and vectors, and `Relation/Prelude.lean` holds generic preliminaries
   (`VCVCompatible`, `Sampleable`, `Set.language`). Both layers import these files. The legacy

@@ -1,4 +1,4 @@
-# D7. Security experiments, adversaries, admissibility, and transfers
+# D7. Security experiments, adversaries, and transfers
 
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** ArkLib PR A (commit 1, neutral relations; commit 5, definitions), ArkLib PR B
@@ -14,21 +14,13 @@ interprets `QueryImpl.addLift impl challengeQueryImpl` (`OracleReduction/Securit
 The run's outcome is `none` (the decision rejected) or the accepted output statement with the
 prover's output. Rejection and missing probability mass are kept distinct.
 
-**Claims and admissibility.** Input and output claims are judged by a problem with an explicit
-admissibility boundary, moved to the neutral module `ArkLib/Relation/Basic.lean`:
-
-```lean
--- intended, not existing (moved from ArkLib/Interactive/Oracle/Claim.lean:165–208)
-structure Problem (S : ClaimFamily PublicCtx) where
-  Witness        : ∀ ctx, S.Claim ctx → Type w
-  admissible     : ∀ ctx, S.Claim ctx → Prop
-  rel            : ∀ ctx claim, Witness ctx claim → Prop
-  rel_admissible : ∀ ctx claim wit, rel ctx claim wit → admissible ctx claim
-```
-
-Composition theorems charge an explicit `δ` for intermediate outputs that are false and
-inadmissible for the suffix theorem, giving `ε₁ + δ + ε₂` as described in
-`docs/design/03-adversarial-oracle-execution.md` (section 4.1).
+**Relations.** A relation is a set `Set (Stmt × Wit)` of statement-witness pairs with one
+witness type (`ArkLib/Relation/Basic.lean`). Language membership (`Set.language`) means a related
+witness exists. A relation whose witness type varies with the statement takes the tagged witness
+type `(stmt : Stmt) × W stmt` and requires the tag to equal the statement.
+Soundness bounds valid acceptance on false inputs. In sequential composition, the middle
+language splits the bound into the prefix error `ε₁` and the suffix error `ε₂`.
+Knowledge soundness requires extraction on every input with a valid accepted output.
 
 **Adversary class.** An adversarial prover is any focal strategy `Strat l .focal s Out` whose
 slots are computations in `OracleComp oSpec`, lifted into the run's monad
@@ -84,6 +76,26 @@ payloads, as data (record D3). The default names (`rbrSoundness`, `rbrKnowledgeS
 worst-case-per-prefix forms, as in legacy `rbrSoundness` (`Security/RoundByRound.lean:464`) and
 `rbrKnowledgeSoundness` (line 487).
 
+**Oracle verifiers.** Classical soundness, classical knowledge soundness, round-by-round
+soundness and round-by-round knowledge soundness of an oracle verifier are the plain notions of
+its plain verifier `V.toPlain`
+([`Oracle/ToPlain.lean`](../../../ArkLib/Interactive/Oracle/ToPlain.lean)), which reads the input
+oracle data and the oracle messages as data. In the node-indexed forms (`rbrSoundness` and
+`rbrKnowledgeSoundnessOfNodes`), the plain challenge at a node is drawn with the oracle draw at
+its erased node (`ChallengeNode.erase`), and an error `ε` on oracle challenge nodes becomes
+`fun c => ε c.erase`. The general knowledge form `rbrKnowledgeSoundness` takes a draw that
+depends on the view and an error on full prefixes, and `prefixDrawToPlain` moves both to the
+matching plain prefixes. `OracleProtocol.rbrSoundness_toPlain_iff` and
+`OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on the two
+protocols are the same, so each oracle notion keeps its meaning. Soundness and valid acceptance
+under an arbitrary interpretation or handler keep their definitions over the oracle run, and
+lemmas ending in `_iff_toPlain` relate them to `V.toPlain`. In classical knowledge soundness the
+output decoder and the straight-line extractor read each plain transcript as an oracle transcript
+(`OutputDecoder.toPlain`, `OracleStraightLine.toPlain`), and the input relation relates pairs
+`(stmt, data)` to witnesses.
+[Implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
+lists the definitions, their `_iff` lemmas and the conditions of the `_iff_toPlain` lemmas.
+
 **Translating adversaries to the legacy layer.** The legacy layer is not changed. Security
 transfer needs every interaction-layer adversary translated into a legacy prover. By the slot
 correspondence of record D4 this translation is exact, slot for slot, against
@@ -133,9 +145,8 @@ right index, and record D1 guarantees that the set of challenge nodes does not d
 values. Legacy `StateFunction` (`RoundByRound.lean:188`, laws `toFun_empty`, `toFun_next`,
 `toFun_full`) supplies the three laws above, restated over tree prefixes.
 
-Admissibility is currently owned by the frozen `Oracle/Claim.lean` and is tree-independent
-mathematics; ConstraintSystem and Spartan clients need it without importing the interaction
-layer, hence the neutral owner.
+Relations are independent of protocol trees. Constraint-system clients can import them without
+importing the interaction layer.
 
 ## Alternatives considered
 

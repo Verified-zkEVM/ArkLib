@@ -18,7 +18,7 @@ form a family indexed by the shape path:
 -- intended, not existing
 def OracleMessageIndex (s : FreeM OraclePoly PUnit) : Path s → Type          -- oracle nodes on the path
 def oracleMessageSpec (s) (p : Path s) : OracleSpec (OracleMessageIndex s p)          -- their interfaces
-def oracleMessageImpl (s) (tr : Transcript oracleRoles s) :
+def oracleMessageImpl (s) (tr : OracleTranscript s) :
     QueryImpl (oracleMessageSpec s tr.path) Id       -- answers from `tr`'s oracle messages
 
 theorem oracleMessageFamily_append (p₁ : Path s₁) (p₂ : Path (s₂ p₁)) :
@@ -27,11 +27,13 @@ theorem oracleMessageImpl_append : oracleMessageImpl (append tr₁ tr₂) ≅ or
 ```
 
 The index set depends on the path, because public messages select the suffix, but only through
-the shape path `p`, which the verifier sees (record D3). The decision is typed
-`StmtIn → (p : Path s) → View s p → OptionT (OracleComp (oSpec + [OStmtIn]ₒ + oracleMessageSpec s p))
-(StmtOut p)`; in a run `p` is `tr.path`, so `oracleMessageImpl s tr` answers its
-queries from the same run without a cast (record D4). Round-by-round state functions and extractors read
-prefix oracle messages as transcript data, not through queries (record D7).
+the shape path, which the verifier reads from its view `v` as `v.path` (record D3). The decision
+is typed
+`StmtIn → (v : ViewTranscript s) → OptionT (OracleComp (oSpec + [OStmtIn]ₒ + oracleMessageSpec s
+v.path)) StmtOut`; in a run `v` is `toView s tr`, whose path equals `tr.path` only by a proof, so
+the run answers its queries from `viewMessages s tr`, the oracle messages of `tr` at the view's
+path (records D3 and D4). Round-by-round state functions and extractors read prefix oracle
+messages as transcript data, not through queries (record D7).
 
 **2. The output interface is one oracle map.** The output oracle statements of a reduction are
 given by a single structure from the inputs to the outputs:
@@ -45,20 +47,26 @@ structure OracleMap (In : ιᵢ → Type) [∀ i, OracleInterface (In i)]
   law  : ∀ x q, simulateQ (answers x) (impl q) = pure (answer (f x) q)
 
 -- the output interface of an oracle reduction on tree `s`
-outputMap : StmtIn → (p : Path s) → View s p → OracleMap (OStmtIn + oracleMessageSpec s p) (OStmtOut p)
+outputMap : StmtIn → (v : ViewTranscript s) → OracleMap (OStmtIn + oracleMessageSpec s v.path) OStmtOut
 ```
 
 The output map may read the input statement and the verifier view (challenges and public
-messages). The output statement type `StmtOut p` and the output family `OStmtOut p` are indexed
-by the shape path `p`, so a public message may change both (see the open points below). `impl`
-queries only the input oracle statements and the oracle messages on `p`, never the ambient oracles
-`oSpec`.
+messages). Its source, the input oracle statements and the oracle messages on `v.path`, depends on
+the shape path `v.path`. Its target does not: the output statement type `StmtOut` and the output
+family `OStmtOut` are the same at every path (see the open points below). `impl` queries only the
+input oracle statements and the oracle messages on `v.path`, never the ambient oracles `oSpec`.
 
 - An *embedding* (every output is an input oracle or an oracle message, renamed) is a smart
   constructor that ignores the statement and the view: `impl` asks one renamed query and `f`
   reindexes.
 - Oracle maps compose: `(g ∘ h).f = g.f ∘ h.f` and `(g ∘ h).impl = QueryImpl.compose g.impl
   h.impl`, with the law following from the two laws.
+
+A public message can still change the claim, as in the frozen layer's
+`SourceRoutingDependentExample`, through a tag. The statement pairs the message with a value of
+the type it selects, and one oracle holding tagged data covers the interfaces of every branch. The
+test `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the frozen example this way, with
+the Boolean sent by the prover because a passive verifier sends no messages.
 
 **3. Routing.** In a composed decision (record D5) the suffix's queries to its input oracles go
 through the prefix's output map, and its queries to its own oracle messages map into the larger
@@ -152,20 +160,29 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
 
 - **Open: where `OracleInterface` instances live** (record D1), which fixes how `oracleMessageSpec` reads
   interfaces from positions or from `Γ`.
-- **Path-indexed outputs, not open.** The output statement type and the output oracle family are
-  indexed by the shape path: `StmtOut : Path s → Type` and `outputs : Path s → OracleBundle`
-  (`OracleVerifier` in `OracleVerifier.lean`; the plain `Verifier` in `Reduction.lean` indexes
-  its output statement type the same way).
-  The decision returns `StmtOut p` and the output map targets `outputs p`, so a public message may
-  change both, as in the frozen layer's `SourceRoutingDependentExample`. The shape path is public
-  and fixed before the decision, so no cast is needed in a run. In an append the composite's
-  output at a path of `s₁.append s₂` is the suffix's output at the split path (`splitFamily`,
-  `OracleVerifier.splitOutputs` in `Composition.lean`); PolyFun's `Path.LiftAppend` is the same
-  family by `liftAppend_split`. Security definitions index output languages and relations by the
-  path through `PathProblem`. A verifier with one output type and bundle uses the constant
-  functions `fun _ => T` and `fun _ => OStmtOut`; the legacy embedding does so. A caller whose
-  outputs form an indexed family of oracles passes `fun p => OracleBundle.ofIndexed (A p) (O p)`
-  (this record first named `OracleFamily` and `OracleBundle.ofFamily`, which consolidation PR 5
-  deleted). The test
-  `ArkLibTest/Interactive/Core/Oracle/DependentRouting.lean` ports the frozen example, with the
-  Boolean sent by the prover because a passive verifier sends no messages.
+- **Plain outputs, not open.** The output statement type and the output oracle bundle are plain:
+  `StmtOut : Type` and `outputs : OracleBundle` (`OracleVerifier` in
+  `ArkLib/Interactive/Oracle/Verifier.lean`; the plain `Verifier` in
+  `ArkLib/Interactive/Verifier.lean` takes a plain output statement type too). The decision
+  returns a `StmtOut` and the output map targets `outputs`. In an append the suffix protocol may
+  depend on the prefix path, and the composite's output types are the suffix's, the same at every
+  path. Security definitions take output languages `Set StmtOut` and output relations
+  `Relation StmtOut`. A caller whose outputs form an indexed family of oracles passes
+  `OracleBundle.ofIndexed A O` (this record first named `OracleFamily` and
+  `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message changes the claim
+  through a tag (Decision, item 2). An earlier version of this record indexed both types by the
+  shape path.
+- **Security through the plain verifier, not open.** Classical soundness, valid acceptance,
+  classical knowledge soundness, round-by-round soundness and round-by-round knowledge soundness
+  of an oracle verifier are the plain notions of `OracleVerifier.toPlain` (`ArkLib/Interactive/Oracle/ToPlain.lean`). The forms
+  with an arbitrary interpretation or handler keep their definitions over the oracle run and are
+  related to `toPlain` by lemmas whose exact conditions
+  [implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
+  lists.
+  `OracleProtocol.toPlain` sends each oracle message as a public message whose value does not
+  select the rest of the protocol, and the plain verifier answers its oracle queries from the
+  input data and the transcript. The static oracle access of this record is unchanged: `verify`
+  still queries only the path bundle, and query complexity and zero knowledge keep their oracle
+  statements.
+  [Implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
+  gives the definitions.

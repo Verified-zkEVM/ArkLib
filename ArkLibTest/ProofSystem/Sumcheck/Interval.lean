@@ -21,7 +21,7 @@ import ArkLibTest.ProofSystem.Sumcheck.Effects
 /-! ## Public interval append on the effect fixture -/
 
 namespace Sumcheck.EffectsTest
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 noncomputable section
@@ -52,14 +52,14 @@ theorem interval_verdict_adaptive (a b r s : K) :
   exact funext fun i => by fin_cases i <;> rfl
 
 /-- The interval run maps the verdict over the protocol run, for every prover. -/
-theorem interval_run_eq (P : Prover oracleRoles events (protocol K 1 2) (fun _ => Unit)) :
+theorem interval_run_eq (P : OracleProverStrategy events (protocol K 1 2) (fun _ => Unit)) :
     (intervalVerifier K 1 2 (⇑D₀) events 0 2 (by decide)).run intervalStart
       (fun _ => original) P =
       (fun x => (⟨x.1, x.2.1, (intervalVerdict (⇑D₀) 2
           (intervalInitial 0 2 (by decide) intervalStart) x.1).map
             fun t => (t, fun _ => original)⟩ :
           Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-            (fun _ => RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i)))
+            (RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i)))
               <$> Interaction.TwoParty.Lens.run (protocol K 1 2) (P.simulate liftEvents)
                 (sampler oracleRoles (protocol K 1 2) drawE) := by
   rw [intervalVerifier_run, Interpreted.verifier_run, map_eq_bind_pure_comp]
@@ -78,7 +78,7 @@ theorem interval_two_rounds :
     pure (⟨consTranscript (affine a 1) r (consTranscript (affine (b + a) (a * r + 1)) s ⟨⟩), (),
       some (⟨(b + a) * s + (a * r + 1), ![r, s]⟩, fun _ => original)⟩ :
       Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-        (fun _ => RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i))) := by
+        (RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i))) := by
   rw [interval_run_eq]
   erw [run_adaptive]
   refine (_root_.map_bind _ _ _).trans (bind_congr fun a => ?_)
@@ -94,10 +94,11 @@ theorem interval_two_rounds :
 /-- The public interval append of two one-round interval verifiers returns target `7` and records
 the order `[0, 1, 2, 1, 3]`, as frozen `Protocol.lean` #7 does for the composed run. -/
 theorem public_append_record :
-    (simulateQ record ((fun obs => obs.2.2.map fun t => t.1.target) <$>
+    (simulateQ record ((fun obs => obs.2.2.map fun t => RoundStatement.target (R := K) t.1) <$>
       ((intervalVerifier K 1 2 (⇑D₀) events 0 1 (by decide)).append
+        (protocol₂ := fun _ => protocol K 1 1)
         (fun _ => intervalVerifier K 1 2 (⇑D₀) events (1 + 0) 1 (by decide))
-        (publicIntervalCompatibility events (⇑D₀) 0 1 (by decide))).run intervalStart
+        (publicIntervalCompatibility (n := 2) events (⇑D₀) 0 1 (by decide))).run intervalStart
           (fun _ => original) adaptive)).run [] =
       (some 7, [0, 1, 2, 1, 3]) := by
   rw [run_append_public_intervalVerifier, Functor.map_map]
@@ -110,7 +111,7 @@ end Sumcheck.EffectsTest
 
 namespace Sumcheck.IntervalTest
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 
 noncomputable section
 
@@ -153,7 +154,7 @@ theorem nonzero_run :
     (intervalVerdict repeated 1 (intervalInitial 1 1 (by decide) initial)
       (roundTranscript zeroMessage 3)).map (fun t => (t, fun _ => zeroInput))⟩ :
       Outcome oracleRoles (protocol ℕ 0 1) (fun _ => ℕ)
-        (fun _ => RoundStatement ℕ 3 2 × (∀ i, PolynomialData ℕ 3 0 i))) = _
+        (RoundStatement ℕ 3 2 × (∀ i, PolynomialData ℕ 3 0 i))) = _
   rw [nonzero_verdict]
   rfl
 
@@ -204,8 +205,8 @@ example {R : Type} [CommSemiring R] [DecidableEq R] [IsDomain R] [Fintype R]
     (intervalVerifier R deg n D a start count finish.le).soundness
       ((StatefulOracle.mk _ init impl).prod (.ofStateless
       (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
+      (intervalInputRelation D ⟨start, by omega⟩).language
+      (intervalOutputRelation D ⟨count + start, by omega⟩).language
       ((count : ENNReal) * (((deg : NNReal) / Fintype.card R : NNReal) : ENNReal)) :=
   intervalVerifier_soundness D a ⟨_, init, impl⟩ start count finish
 
@@ -232,7 +233,7 @@ run_cmd
       ``Sumcheck.behaviorIntervalVerifier_run_zero,
       ``Sumcheck.Interpreted.run_transport,
       ``Sumcheck.projectedMap, ``Sumcheck.simulateQ_projectedQuery,
-      ``Sumcheck.projectedQuery_isChargeBound, ``OracleVerifier.run_eq_decideWith,
+      ``Sumcheck.projectedQuery_isChargeBound, ``OracleVerifier.run_eq_verifyWith,
       ``Sumcheck.Impl.Computable.indexedRoundPolynomial_toPoly,
       ``Sumcheck.Computable.indexedRoundPolynomial_toPoly,
       ``Sumcheck.Computable.projectedMessage_evaluate,

@@ -28,7 +28,7 @@ the identity embedding.
   `validAcceptance`. Every security notion of the classical model therefore holds for one exactly
   when it holds for the other.
 * Two verifiers agree when their decisions are equal programs and their output oracle data
-  agree (`Agrees.of_decide_eq`).
+  agree (`Agrees.of_verify_eq`).
 
 The second part transports oracle verifiers, challenge oracles, errors and witness families along
 an equality of oracle protocols, and shows that the transport keeps the run and the security
@@ -36,7 +36,7 @@ notions.
 
 Agreement compares results, not query traces: two agreeing decisions may make different queries to
 the input and message oracles. Equal decision programs with agreeing output oracle data, as in
-`Agrees.of_decide_eq`, also give equal logged runs (`runWithLog_eq_of_decide_eq`).
+`Agrees.of_verify_eq`, also give equal logged runs (`runWithLog_eq_of_verify_eq`).
 -/
 
 @[expose] public section
@@ -45,42 +45,44 @@ universe vDraw
 
 namespace Interactive.OracleVerifier
 open scoped ENNReal
-open PFunctor FreeM Interaction.TwoParty.Lens Oracle OracleComp OracleSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-! ## Agreement -/
 
 section Agree
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec.{0, 0} ι}
   {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- Two oracle verifiers on the same tree agree on every completed run: their decisions, with the
 input and path oracles answered from the actual data and ambient queries answered in any lawful
 monad, are the same program, and their output data agree. -/
 def Agrees (V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) :
     Prop :=
-  ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : Transcript oracleRoles protocol),
+  ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
     (∀ (m : Type → Type) [Monad m] [LawfulMonad m] (amb : QueryImpl ambient m),
-      simulateQ (QueryImpl.addLift (r := m) amb ((pathBundle inputOracles protocol tr.path).answer
-          (data, oracleMessages protocol tr)))
-          (V.decide stmt _ (toView protocol tr)).run =
-        simulateQ (QueryImpl.addLift (r := m) amb ((pathBundle inputOracles protocol tr.path).answer
-          (data, oracleMessages protocol tr)))
-          (V'.decide stmt _ (toView protocol tr)).run) ∧
-    (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
-      (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr)
+      simulateQ (QueryImpl.addLift (r := m) amb
+          ((pathBundle inputOracles protocol (toView protocol tr).path).answer
+            (data, viewMessages protocol tr)))
+          (V.verify stmt (toView protocol tr)).run =
+        simulateQ (QueryImpl.addLift (r := m) amb
+          ((pathBundle inputOracles protocol (toView protocol tr).path).answer
+            (data, viewMessages protocol tr)))
+          (V'.verify stmt (toView protocol tr)).run) ∧
+    (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
+      (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)
 
 variable {V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
 
 /-- Verifiers whose decisions on every completed run are the same program, and whose output data
 agree, agree. -/
-theorem Agrees.of_decide_eq
-    (hd : ∀ (stmt : StmtIn) (tr : Transcript oracleRoles protocol),
-      V.decide stmt _ (toView protocol tr) = V'.decide stmt _ (toView protocol tr))
-    (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : Transcript oracleRoles protocol),
-      (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
-        (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr)) :
+theorem Agrees.of_verify_eq
+    (hd : ∀ (stmt : StmtIn) (tr : OracleTranscript protocol),
+      V.verify stmt (toView protocol tr) = V'.verify stmt (toView protocol tr))
+    (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
+      (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
+        (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)) :
     Agrees V V' := fun stmt data tr =>
   ⟨fun _ _ _ _ => by rw [hd], ho stmt data tr⟩
 
@@ -88,13 +90,13 @@ end Agree
 
 section Run
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
   {V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
 
 /-- Agreeing verifiers have equal runs against every prover. -/
 theorem Agrees.run_eq (h : Agrees V V') (stmt : StmtIn) (data : inputOracles.Data)
-    {ProverOut : Transcript oracleRoles protocol → Type} (p : Prover oracleRoles ambient protocol
+    {ProverOut : OracleTranscript protocol → Type} (p : OracleProverStrategy ambient protocol
       ProverOut) :
     V.run stmt data p = V'.run stmt data p := by
   simp only [OracleVerifier.run_eq]
@@ -104,7 +106,7 @@ theorem Agrees.run_eq (h : Agrees V V') (stmt : StmtIn) (data : inputOracles.Dat
 
 /-- Agreeing verifiers have equal runs against provers that use private coins. -/
 theorem Agrees.runWithCoins_eq (h : Agrees V V') (stmt : StmtIn) (data : inputOracles.Data)
-    {ProverOut : Transcript oracleRoles protocol → Type} (p : Prover oracleRoles
+    {ProverOut : OracleTranscript protocol → Type} (p : OracleProverStrategy
       (unifSpec + ambient) protocol ProverOut) :
     V.runWithCoins stmt data p = V'.runWithCoins stmt data p := by
   simp only [OracleVerifier.runWithCoins_eq, liftWorld_self]
@@ -116,25 +118,25 @@ end Run
 
 section Classical
 variable {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
   {V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
 
 /-- Verifiers whose decisions on every completed run are the same program, and whose output data
 agree, have equal runs against the same prover with private coins. They return the same outcome,
 prover world log and decision log before routing. Returning the full decision log in
 `OracleVerifier.runWithLog` requires small input indices and query types. -/
-theorem runWithLog_eq_of_decide_eq {protocol : OracleProtocol}
-    {StmtOut : Path protocol → Type} {outputOracles : Path protocol → OracleBundle}
+theorem runWithLog_eq_of_verify_eq {protocol : OracleProtocol}
+    {StmtOut : Type} {outputOracles : OracleBundle}
     {inputOracles : OracleBundle}
     {V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
-    (hd : ∀ (stmt : StmtIn) (tr : Transcript oracleRoles protocol),
-      V.decide stmt _ (toView protocol tr) = V'.decide stmt _ (toView protocol tr))
-    (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : Transcript oracleRoles protocol),
-      (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
-        (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr))
-    (stmt : StmtIn) (data : inputOracles.Data) {ProverOut : Transcript oracleRoles protocol → Type}
-    (p : Prover oracleRoles (unifSpec + ambient) protocol ProverOut) :
+    (hd : ∀ (stmt : StmtIn) (tr : OracleTranscript protocol),
+      V.verify stmt (toView protocol tr) = V'.verify stmt (toView protocol tr))
+    (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
+      (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
+        (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr))
+    (stmt : StmtIn) (data : inputOracles.Data) {ProverOut : OracleTranscript protocol → Type}
+    (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) :
     V.runWithLog stmt data p = V'.runWithLog stmt data p := by
   simp only [runWithLog_eq]
   refine bind_congr fun r => ?_
@@ -143,22 +145,23 @@ theorem runWithLog_eq_of_decide_eq {protocol : OracleProtocol}
 /-- Agreeing verifiers accept validly at the same statements and transcripts. -/
 theorem Agrees.validAcceptance_iff (h : Agrees V V')
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (stmt : StmtIn × inputOracles.Data) (tr : Transcript oracleRoles protocol)
-    (langOut : OracleVerifier.Output StmtOut outputOracles tr.path → Prop) :
-    V.validAcceptance impl stmt tr langOut ↔ V'.validAcceptance impl stmt tr langOut := by
+    (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol)
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) :
+    V.validAcceptance impl stmt tr outputLanguage
+      ↔ V'.validAcceptance impl stmt tr outputLanguage := by
   obtain ⟨d, o⟩ := h stmt.1 stmt.2 tr
-  simp only [OracleVerifier.validAcceptance, d, o]
+  simp only [OracleVerifier.validAcceptance_iff_verify, d, o]
 
 /-- Agreeing verifiers have equal extraction games, for every extractor, prover and family of
 output witnesses. -/
-theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut : Transcript oracleRoles
+theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut : OracleTranscript
     protocol → Type}
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
+    {WitIn : Type}
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut)
       (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine ambient protocol WitIn WitOut)
-    (stmt : StmtIn × inputOracles.Data) (p : Prover oracleRoles (unifSpec + ambient)
+    (E : Extractor.OracleStraightLine ambient protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+    (stmt : StmtIn × inputOracles.Data) (p : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
   simp only [OracleVerifier.extractionGame, liftWorld_self, runWithAmbientLog_eq, bind_assoc]
@@ -170,71 +173,65 @@ theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut : Transcrip
 variable {σ : Type}
 
 /-- Agreeing verifiers have the same classical model. -/
-theorem Agrees.classicalModel_eq (h : Agrees V V') {ProverOut : Transcript oracleRoles protocol →
+theorem Agrees.classicalModel_eq (h : Agrees V V') {ProverOut : OracleTranscript protocol →
     Type}
-    [MeasurableSpace (StmtIn × inputOracles.Data)]
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol)) :
     V.classicalModel (ProverOut := ProverOut) oracle = V'.classicalModel oracle := by
   simp only [OracleVerifier.classicalModel, h.runWithCoins_eq]
 
 /-- Agreeing verifiers are knowledge sound together in the classical straight-line interface, for
 every family of output witnesses. -/
-theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut : Transcript oracleRoles
-    protocol → Type}
-    [MeasurableSpace (StmtIn × inputOracles.Data)] [DiscreteMeasurableSpace
-      (StmtIn × inputOracles.Data)]
-    [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
+theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut : OracleTranscript
+    protocol → Type} {WitIn DecodedWit : Type}
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
-      outputOracles))
-    [mWit : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × DecodedWit))
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-      outputRelation)
+      (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (ε : ℝ≥0∞) :
     V.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
       V'.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε := by
-  unfold OracleVerifier.classicalKnowledgeSoundness AdversaryModel.knowledgeSoundness
+  have hV := OracleVerifier.classicalKnowledgeSoundness_iff V oracle inputRelation outputRelation
+    D ε
+  have hV' := OracleVerifier.classicalKnowledgeSoundness_iff V' oracle inputRelation
+    outputRelation D ε
+  rw [hV, hV']
+  unfold AdversaryModel.knowledgeSoundness
   apply exists_congr
   intro E
-  change Extractor.OracleStraightLine ambient protocol inputRelation.Witness WitOut at E
+  change Extractor.OracleStraightLine ambient protocol (StmtIn × inputOracles.Data) WitIn WitOut
+    at E
   simp only [OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel,
     AdversaryModel.knowledgeSoundnessWith_ofFamily_iff, h.runWithCoins_eq, h.extractionGame_eq]
 
 /-- Agreeing verifiers are sound together. -/
-theorem Agrees.soundness_iff (h : Agrees V V') {ProverOut : Transcript oracleRoles protocol → Type}
-    [MeasurableSpace (StmtIn × inputOracles.Data)]
-    [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
+theorem Agrees.soundness_iff (h : Agrees V V') {ProverOut : OracleTranscript protocol → Type}
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
-      outputOracles))
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (verdict : (obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles)) →
-      Option (OracleVerifier.Output StmtOut outputOracles (Transcript.path obs.1)))
+      Option (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
-    (V.classicalModel oracle).soundness inputRelation outputRelation
-        (fun obs => Transcript.path obs.1) verdict ε ↔
-      (V'.classicalModel oracle).soundness inputRelation outputRelation
-        (fun obs => Transcript.path obs.1) verdict ε := by
+    (V.classicalModel oracle).soundness inputLanguage outputLanguage
+        verdict ε ↔
+      (V'.classicalModel oracle).soundness inputLanguage outputLanguage
+        verdict ε := by
   rw [h.classicalModel_eq]
 
 /-- Agreeing verifiers are complete together, for the same honest prover family `honestProver`. -/
-theorem Agrees.completeness_iff (h : Agrees V V') {ProverOut : Transcript oracleRoles protocol →
-    Type}
+theorem Agrees.completeness_iff (h : Agrees V V') {ProverOut : OracleTranscript protocol →
+    Type} {WitIn WitOut : Type}
     [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles))]
+    [DiscreteMeasurableSpace (Outcome oracleRoles protocol ProverOut
+      (OracleVerifier.Output StmtOut outputOracles))]
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
-      outputOracles))
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (J : OutputJudgement (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles)) outputRelation)
-    (honestProver : ∀ stmt, inputRelation.Witness stmt → Prover oracleRoles (unifSpec + ambient)
+      outputOracles)) (OracleVerifier.Output StmtOut outputOracles) WitOut)
+    (honestProver : StmtIn × inputOracles.Data → WitIn → OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut)
     (ε : ℝ≥0∞) :
     completeness inputRelation outputRelation J
@@ -248,50 +245,47 @@ theorem Agrees.completeness_iff (h : Agrees V V') {ProverOut : Transcript oracle
 /-- Agreeing verifiers have the same valid-acceptance predicate. -/
 theorem Agrees.validAcceptance_eq (h : Agrees V V')
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (langOut : (stmt : StmtIn × inputOracles.Data) → (tr : Transcript oracleRoles protocol) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → Prop) :
-    (fun stmt tr => V.validAcceptance impl stmt tr (langOut stmt tr)) =
-      (fun stmt tr => V'.validAcceptance impl stmt tr (langOut stmt tr)) := by
+    (outputLanguage : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
+      Set (OracleVerifier.Output StmtOut outputOracles)) :
+    (fun stmt tr => V.validAcceptance impl stmt tr (outputLanguage stmt tr)) =
+      (fun stmt tr => V'.validAcceptance impl stmt tr (outputLanguage stmt tr)) := by
   funext stmt tr
   exact propext (h.validAcceptance_iff impl stmt tr _)
 
 /-- Agreeing verifiers are round-by-round sound together. -/
-theorem Agrees.rbrSoundness_iff (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
-      outputOracles))
+theorem Agrees.rbrSoundness_iff [Nonempty σ] (h : Agrees V V')
+    (impl : QueryImpl ambient (StateT σ ProbComp))
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrSoundness impl inputRelation outputRelation draw ε ↔ V'.rbrSoundness impl inputRelation
-      outputRelation draw ε := by
+    V.rbrSoundness impl inputLanguage outputLanguage draw ε ↔ V'.rbrSoundness impl inputLanguage
+      outputLanguage draw ε := by
   have eq : (fun stmt tr => V.validAcceptance impl stmt tr
-      ((outputRelation tr.path).language)) =
+      outputLanguage) =
       (fun stmt tr => V'.validAcceptance impl stmt tr
-        ((outputRelation tr.path).language)) :=
+        outputLanguage) :=
     funext fun stmt => funext fun tr =>
       propext (h.validAcceptance_iff impl stmt tr _)
-  unfold OracleVerifier.rbrSoundness
-  rw [eq]
+  rw [OracleVerifier.rbrSoundness_iff, OracleVerifier.rbrSoundness_iff, eq]
 
 /-- Agreeing verifiers are round-by-round knowledge sound together, for every family of output
 witnesses and every statement-and-transcript-indexed output relation. -/
-theorem Agrees.rbrKnowledgeSoundness_iff (h : Agrees V V')
+theorem Agrees.rbrKnowledgeSoundness_iff [Nonempty σ] (h : Agrees V V')
     {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → Transcript oracleRoles protocol → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (admissible : StmtIn × inputOracles.Data → Prop)
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Transcript oracleRoles protocol) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundness impl admissible relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundness impl admissible relIn relOut draw ε := by
-  have eq : (fun stmt tr wit => V.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit)) =
-      (fun stmt tr wit => V'.validAcceptance impl stmt tr (fun t => relOut stmt tr t wit)) :=
+    V.rbrKnowledgeSoundness impl relIn relOut draw ε ↔
+      V'.rbrKnowledgeSoundness impl relIn relOut draw ε := by
+  have eq : (fun stmt tr wit => V.validAcceptance impl stmt tr {t | relOut stmt tr t wit}) =
+      (fun stmt tr wit => V'.validAcceptance impl stmt tr {t | relOut stmt tr t wit}) :=
     funext fun stmt => funext fun tr => funext fun _ =>
       propext (h.validAcceptance_iff impl stmt tr _)
-  unfold OracleVerifier.rbrKnowledgeSoundness
-  rw [eq]
+  rw [OracleVerifier.rbrKnowledgeSoundness_iff, OracleVerifier.rbrKnowledgeSoundness_iff, eq]
 
 end Classical
 
@@ -299,70 +293,68 @@ end Classical
 
 section Cast
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec.{0, 0} ι}
-  {protocol protocol' : OracleProtocol} {StmtOut : Path protocol → Type}
+  {protocol protocol' : OracleProtocol} {StmtOut : Type}
   {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {outputOracles : OracleBundle}
 
-/-- Transport a verifier to an equal tree, reindexing its output statements, oracle indices,
-carriers and interfaces along the same path equality. -/
+/-- Transport a verifier to an equal tree, reindexing its oracle indices, carriers and interfaces
+along the same path equality. -/
 def cast (e : protocol' = protocol)
-    (V : OracleVerifier ambient protocol' StmtIn (fun path => StmtOut (e ▸ path)) inputOracles
-      (fun path => outputOracles (e ▸ path))) :
+    (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
+      outputOracles) :
     OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles :=
   _root_.cast (by subst e; rfl) V
 
-/-- With constant output statements and bundles, verifier transport is ordinary equality
-substitution.
-The constant specialization is needed because ordinary substitution keeps the output carriers
-fixed while changing the tree. -/
-theorem cast_const {StmtOut : Type} {outputOracles : OracleBundle} (e : protocol' = protocol)
-    (V : OracleVerifier ambient protocol' StmtIn (fun _ => StmtOut) inputOracles
-      (fun _ => outputOracles)) :
-    V.cast (StmtOut := fun _ => StmtOut) (outputOracles := fun _ => outputOracles) e = e ▸ V := by
+/-- Transporting a verifier along a tree equality is equality substitution, since its output
+statement type and output bundle do not depend on the tree. -/
+theorem cast_eq_eqRec {StmtOut : Type} {outputOracles : OracleBundle} (e : protocol' = protocol)
+    (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
+      outputOracles) :
+    V.cast (StmtOut := StmtOut) (outputOracles := outputOracles) e = e ▸ V := by
   subst e; rfl
 
 /-- Transporting a verifier along a tree equality does not change its decision on corresponding
 transcripts. -/
-theorem decide_cast (e : protocol' = protocol)
-    (V : OracleVerifier ambient protocol' StmtIn (fun path => StmtOut (e ▸ path)) inputOracles
-      (fun path => outputOracles (e ▸ path)))
+theorem verify_cast (e : protocol' = protocol)
+    (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
+      outputOracles)
     (stmt : StmtIn)
-    (tr : Transcript oracleRoles protocol) (tr' : Transcript oracleRoles protocol') (htr : HEq tr
+    (tr : OracleTranscript protocol) (tr' : OracleTranscript protocol') (htr : HEq tr
       tr') :
-    HEq ((V.cast e).decide stmt _ (toView protocol tr))
-      (V.decide stmt _ (toView protocol' tr')) := by
+    HEq ((V.cast e).verify stmt (toView protocol tr))
+      (V.verify stmt (toView protocol' tr')) := by
   subst e; cases eq_of_heq htr; rfl
 
 /-- Transporting a verifier along a tree equality does not change its interpreted decision on
 corresponding transcripts. -/
-theorem simulateQ_decide_cast (e : protocol' = protocol)
-    (V : OracleVerifier ambient protocol' StmtIn (fun path' => StmtOut (e ▸ path')) inputOracles
-      (fun path' => outputOracles (e ▸ path')))
-    (stmt : StmtIn) (data : inputOracles.Data) (tr : Transcript oracleRoles protocol)
-      (tr' : Transcript oracleRoles
+theorem simulateQ_verify_cast (e : protocol' = protocol)
+    (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
+      outputOracles)
+    (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol)
+      (tr' : OracleTranscript
       protocol')
     (htr : HEq tr tr') (m : Type → Type) [Monad m] [LawfulMonad m]
     (amb : QueryImpl ambient m) :
-    HEq (simulateQ (QueryImpl.addLift (r := m) amb
-      ((pathBundle inputOracles protocol tr.path).answer (data, oracleMessages protocol tr)))
-        ((V.cast e).decide stmt _ (toView protocol tr)).run)
-      (simulateQ (QueryImpl.addLift (r := m) amb
-        ((pathBundle inputOracles protocol' tr'.path).answer (data, oracleMessages protocol' tr')))
-        (V.decide stmt _ (toView protocol' tr')).run) := by
+    simulateQ (QueryImpl.addLift (r := m) amb
+      ((pathBundle inputOracles protocol (toView protocol tr).path).answer
+        (data, viewMessages protocol tr)))
+        ((V.cast e).verify stmt (toView protocol tr)).run =
+      simulateQ (QueryImpl.addLift (r := m) amb
+        ((pathBundle inputOracles protocol' (toView protocol' tr').path).answer
+          (data, viewMessages protocol' tr')))
+        (V.verify stmt (toView protocol' tr')).run := by
   subst e; cases eq_of_heq htr; rfl
 
-/-- Transporting a verifier along a tree equality preserves its output data. Heterogeneous
-equality compares the data in the corresponding path-dependent output carriers. -/
+/-- Transporting a verifier along a tree equality preserves its output data. -/
 theorem outputMap_cast (e : protocol' = protocol)
-    (V : OracleVerifier ambient protocol' StmtIn (fun path => StmtOut (e ▸ path)) inputOracles
-      (fun path => outputOracles (e ▸ path)))
+    (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
+      outputOracles)
     (stmt : StmtIn)
-    (data : inputOracles.Data) (tr : Transcript oracleRoles protocol) (tr' : Transcript oracleRoles
+    (data : inputOracles.Data) (tr : OracleTranscript protocol) (tr' : OracleTranscript
       protocol')
     (htr : HEq tr tr') :
-    HEq (((V.cast e).outputMap stmt _
-      (toView protocol tr)).f (data, oracleMessages protocol tr))
-      ((V.outputMap stmt _ (toView protocol' tr')).f (data, oracleMessages protocol' tr')) := by
+    ((V.cast e).outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
+      (V.outputMap stmt (toView protocol' tr')).f (data, viewMessages protocol' tr') := by
   subst e; cases eq_of_heq htr; rfl
 
 /-- A constant error is unchanged by transport along a tree equality. -/
@@ -401,24 +393,24 @@ end Cast
 
 section RunCast
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-  {protocol protocol' : OracleProtocol} {StmtOut : Path protocol → Type}
+  {protocol protocol' : OracleProtocol} {StmtOut : Type}
   {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- Transporting a verifier and a challenge reindexing along a tree equality, and the prover back,
 gives the same finalized program when the two finalizations agree on corresponding outcomes.
 The prover's output family may also depend on its transcript. -/
 theorem run_cast {κ X : Type} {spec : OracleSpec κ} (e : protocol' = protocol)
-    (V : OracleVerifier ambient protocol' StmtIn (fun path => StmtOut (e ▸ path)) inputOracles
-      (fun path => outputOracles (e ▸ path)))
+    (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
+      outputOracles)
     (impl : QueryImpl (ambient + challengeSpec oracleRoles protocol') (OracleComp spec))
-    {ProverOut : Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (f : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles) → X)
     (g : Outcome oracleRoles protocol' (fun tr => ProverOut (e ▸ tr))
-      (fun path => OracleVerifier.Output StmtOut outputOracles (e ▸ path)) → X)
-    (hfg : ∀ tr out verdict,
-      f ⟨e ▸ tr, out, _root_.cast (by subst e; rfl) verdict⟩ = g ⟨tr, out, verdict⟩)
-    (stmt : StmtIn) (data : inputOracles.Data) (p : Prover oracleRoles ambient protocol ProverOut) :
+      (OracleVerifier.Output StmtOut outputOracles) → X)
+    (hfg : ∀ tr out verdict, f ⟨e ▸ tr, out, verdict⟩ = g ⟨tr, out, verdict⟩)
+    (stmt : StmtIn) (data : inputOracles.Data)
+    (p : OracleProverStrategy ambient protocol ProverOut) :
     simulateQ (e ▸ impl) (f <$> (V.cast e).run stmt data p) =
       simulateQ impl (g <$> V.run stmt data (_root_.cast (by subst e; rfl) p)) := by
   subst e
@@ -429,9 +421,9 @@ end RunCast
 
 section ClassicalCast
 variable {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-  {protocol protocol' : OracleProtocol} {StmtOut : Path protocol → Type}
+  {protocol protocol' : OracleProtocol} {StmtOut : Type}
   {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- Challenge oracles on equal trees are equal when they agree on corresponding nodes. -/
 theorem queryImpl_eq_cast (e : protocol' = protocol) (f : QueryImpl (challengeSpec oracleRoles
@@ -443,68 +435,52 @@ theorem queryImpl_eq_cast (e : protocol' = protocol) (f : QueryImpl (challengeSp
 /-- Transporting a verifier and its challenge oracle along a tree equality preserves soundness,
 for every prover output family. -/
 theorem soundness_cast (e : protocol' = protocol)
-    (V : OracleVerifier ambient protocol' StmtIn (fun path => StmtOut (e ▸ path)) inputOracles
-      (fun path => outputOracles (e ▸ path)))
+    (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
+      outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol'))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
-      outputOracles))
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
-    (∀ ProverOut : Transcript oracleRoles protocol → Type,
-      letI : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
-      letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-        outputOracles)) := ⊤
+    (∀ ProverOut : OracleTranscript protocol → Type,
       ((V.cast e).classicalModel (ProverOut := ProverOut) (e ▸ oracle)).soundness
-        inputRelation outputRelation (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
-    (∀ ProverOut : Transcript oracleRoles protocol' → Type,
-      letI : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
-      letI : MeasurableSpace (Outcome oracleRoles protocol' ProverOut
-        (fun path => OracleVerifier.Output StmtOut outputOracles (e ▸ path))) := ⊤
-      (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputRelation
-        (_root_.cast (by subst e; rfl) outputRelation :
-        PromiseRelation.Family (Path protocol') (fun path => OracleVerifier.Output StmtOut
-          outputOracles (e ▸ path)))
-        (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) := by
+        inputLanguage outputLanguage (fun obs => obs.2.2) ε) ↔
+    (∀ ProverOut : OracleTranscript protocol' → Type,
+      (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
+        (fun obs => obs.2.2) ε) := by
   subst e; exact Iff.rfl
 
 /-- Transporting a verifier, its challenge oracle and its error along a tree equality preserves
 round-by-round soundness. -/
-theorem rbrSoundness_cast (e : protocol' = protocol)
-    (V : OracleVerifier ambient protocol' StmtIn (fun path => StmtOut (e ▸ path)) inputOracles
-      (fun path => outputOracles (e ▸ path)))
+theorem rbrSoundness_cast [Nonempty σ] (e : protocol' = protocol)
+    (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
+      outputOracles)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (OracleVerifier.Output StmtOut
-      outputOracles))
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol') ProbComp)
     (ε : ChallengeNode oracleRoles protocol' → ℝ≥0∞) :
-    (V.cast e).rbrSoundness impl inputRelation outputRelation (e ▸ draw) (e ▸ ε) ↔
-      V.rbrSoundness impl inputRelation (_root_.cast (by subst e; rfl) outputRelation :
-        PromiseRelation.Family (Path protocol') (fun path => OracleVerifier.Output StmtOut
-          outputOracles (e ▸ path)))
-      draw ε := by
+    (V.cast e).rbrSoundness impl inputLanguage outputLanguage (e ▸ draw) (e ▸ ε) ↔
+      V.rbrSoundness impl inputLanguage outputLanguage draw ε := by
   subst e; exact Iff.rfl
 
 /-- Transporting a verifier, its prefix-dependent challenge sampler and its error along a tree
 equality preserves round-by-round knowledge soundness. Input witnesses depend on statements;
 output witnesses and their relations depend on statements and completed transcripts. -/
-theorem rbrKnowledgeSoundness_cast (e : protocol' = protocol)
-    (V : OracleVerifier ambient protocol' StmtIn (fun path => StmtOut (e ▸ path)) inputOracles
-      (fun path => outputOracles (e ▸ path)))
+theorem rbrKnowledgeSoundness_cast [Nonempty σ] (e : protocol' = protocol)
+    (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
+      outputOracles)
     {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → Transcript oracleRoles protocol → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (admissible : StmtIn × inputOracles.Data → Prop)
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : Transcript oracleRoles protocol) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol') (ε : PrefixError oracleRoles protocol') :
     (V.cast e).rbrKnowledgeSoundness
-        impl admissible relIn relOut (e ▸ draw) (e ▸ ε) ↔
+        impl relIn relOut (e ▸ draw) (e ▸ ε) ↔
       V.rbrKnowledgeSoundness
-        impl admissible relIn (W := fun stmt tr => W stmt (e ▸ tr))
-        (fun stmt tr out wit =>
-          relOut stmt (e ▸ tr) (_root_.cast (by subst e; rfl) out) wit) draw ε := by
+        impl relIn (W := fun stmt tr => W stmt (e ▸ tr))
+        (fun stmt tr out wit => relOut stmt (e ▸ tr) out wit) draw ε := by
   subst e; rfl
 
 end ClassicalCast

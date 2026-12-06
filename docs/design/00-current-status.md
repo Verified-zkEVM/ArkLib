@@ -24,10 +24,25 @@ results:
   and honest prover.
 
 The knowledge, state-restoration and measured-extraction results are generic definitions and
-theorems. What remains open is their use: no protocol under `ArkLib/ProofSystem/` instantiates
-them yet, there is no interaction-layer rewinding extractor, and state restoration does not yet
-cover an adversary whose private randomness interleaves with its oracle queries (see
+theorems. Sumcheck instantiates the knowledge notions: `verifier_knowledgeSoundness` concludes
+`classicalKnowledgeSoundness` and `verifier_rbrKnowledgeSoundness` concludes round-by-round
+knowledge soundness for the interaction-layer verifier, both by transfer from the legacy layer
+(`ArkLib/ProofSystem/Sumcheck/Knowledge.lean` and `RoundByRound.lean`). What remains open: no
+protocol under `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction
+certificates or proves interaction-layer knowledge soundness natively, there is no
+interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
+whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).
+
+A rework of the interaction layer's interfaces is proposed and not yet merged. Records
+[D10](interaction-rebuild/D10-relations-on-data.md),
+[D11](interaction-rebuild/D11-plain-interfaces-and-one-transcript.md) and
+[D12](interaction-rebuild/D12-resources-and-rewinding.md) make relations plain sets and make
+statement, witness and output types plain. The verifier decides on one transcript, oracle
+security is stated through `toPlain`, and adversary and extraction models gain resources. D12 also
+designs the rewinding extractor. The first rework PR, #1698 (renames), has merged; the other
+rework PRs are planned, in the [order of work](interaction-rebuild/README.md#interface-rework). The
+tables below describe `main`.
 
 No declaration under `ArkLib/` depends on `sorryAx`; `lake exe axiomsweep --check` enforces this.
 
@@ -96,7 +111,7 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | General conditioning/dynamic-programming facade | not needed so far | the interaction-layer state-restoration proofs use the cached `randomOracle`, `IsTotalQueryBound` and its cost-distribution lemmas directly; add a facade only for a client that needs it |
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
 
-A core verdict is an `Option`: `none` is rejection. `OracleVerifier.decideCatching` in
+A core verdict is an `Option`: `none` is rejection. `OracleVerifier.verifyCatching` in
 `Interactive/Oracle/LoggedExecution.lean` keeps the label of a handler failure. The core keeps
 missing runtime mass separate from rejection. PolyFun supplies the failure-to-return mass observed by
 ArkLib.
@@ -226,8 +241,8 @@ records which of its results needed this premise and which mechanisms were retir
 `Security/Composition/Soundness.lean` splits an arbitrary strategy on an appended interaction at the
 seam into its prefix and the actual suffix strategy that the prefix returns, with its private
 memory and effects. The uniform bounds (`Verifier.append_soundness`,
-`OracleVerifier.append_soundness_ae`) are `ε₁ + δ + ε₂`: `ε₁` bounds reaching a good boundary,
-`δ` bounds reaching an inadmissible one, and `ε₂` bounds the resumed run from almost every other
+`OracleVerifier.append_soundness_ae`) are `ε₁ + ε₂`: `ε₁` bounds reaching an intermediate
+statement in the middle language, and `ε₂` bounds the resumed run from almost every other
 boundary. The weighted bounds integrate the suffix error over the actual boundary distribution.
 The runtime results transport a bound on the resumed success to a persistent `StatefulOracle`.
 These bounds concern unconditioned successful-output mass; they need neither losslessness nor
@@ -279,8 +294,8 @@ any lawful monad with distribution semantics, and the run may lose mass in a sub
 **Knowledge state functions.** A `KnowledgeStateFunction` carries intermediate witnesses and names,
 at every move, a backward map from a witness after the move to a witness before it.
 `rbrKnowledgeSoundness` asks for such a function whose local error at every receiver prefix is
-bounded before the challenge is drawn. The backward maps are total functions with no
-computational restriction. `KnowledgeComposition` composes these bounds across a deterministic
+bounded before the challenge is drawn. The leaf and step maps are total functions, and the root
+map returns an `Option`, which may be `none`. None of them has a computational restriction. `KnowledgeComposition` composes these bounds across a deterministic
 middle claim.
 
 **State restoration.** Each round sends an oracle message and then draws a uniform public challenge.
@@ -307,10 +322,13 @@ these certificates. The [native composition priorities](05-roadmap.md#native-res
 own the remaining client and resource-closure work.
 
 **Open.** There is no interaction-layer rewinding extractor and no Fiat–Shamir or BCS bridge from
-state restoration. The `privateCoins` forms are the only randomized-adversary state-restoration
-results; coin sampling interleaved with oracle queries is not covered. No protocol under
-`ArkLib/ProofSystem/` instantiates the interaction-layer knowledge or state-restoration
-certificates yet; their clients are the acceptance examples. Probability bounds use small moves
+state restoration. Record
+[D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
+rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
+results; coin sampling interleaved with oracle queries is not covered. Sumcheck's
+interaction-layer knowledge certificates are transfers from the legacy layer. No protocol under
+`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates yet;
+their clients are the acceptance examples. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 

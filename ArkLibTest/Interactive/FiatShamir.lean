@@ -39,14 +39,14 @@ private def world : StatefulOracle unifSpec worldSpec where
   init := pure false
   impl := ⟨fun _ => fun seen => pure (seen, true)⟩
 
-private def reduction : Proof worldSpec protocol Unit (fun _ => Unit) where
+private def reduction : Proof worldSpec protocol Unit Unit where
   prover _ _ := do
     let coin : Fin 2 ← liftM ((unifSpec + worldSpec).query (.inl 1))
     let seen : Bool ← liftM ((unifSpec + worldSpec).query (.inr ()))
-    return ⟨coin == 1, pure fun c => pure ⟨if seen then !c else c, pure ()⟩⟩
-  verifier.decide _ _ view := do
+    return ⟨coin == 1, pure fun c => pure ⟨if seen then !c else c, pure ((), ())⟩⟩
+  verifier.verify _ tr := do
     let seen : Bool ← liftM (worldSpec.query ())
-    if seen && ((show Bool from view.1.2.1) == view.1.2.2.1) then pure () else failure
+    if seen && ((show Bool from tr.2.1) == tr.2.2.1) then pure () else failure
 
 run_cmd do
   let verdicts := (fun obs => obs.2.2) <$>
@@ -64,8 +64,8 @@ run_cmd do
   unless dist.prob (false, some ()) == 1 / 2 && dist.prob (true, some ()) == 1 / 2 do
     throwError "the compiler should preserve the fair first message and accept both branches"
 
-private def rejecting : Proof worldSpec protocol Unit (fun _ => Unit) :=
-  { reduction with verifier := ⟨fun _ _ _ => failure⟩ }
+private def rejecting : Proof worldSpec protocol Unit Unit :=
+  { reduction with verifier := ⟨fun _ _ => failure⟩ }
 
 run_cmd do
   let verdicts := (fun obs => obs.2.2) <$> (keyedWorld.prod (.cached _)).experiment
@@ -132,7 +132,7 @@ private def keyedAdversary :
   prover _ last := pure ⟨⟨false, (), last, ()⟩, pure ()⟩
 
 private def extraction :
-    SRExtractor worldSpec Unit protocol (fun _ => Bool × Bool) (fun _ _ => Unit) where
+    SRExtractor worldSpec Unit protocol (Bool × Bool) (fun _ _ => Unit) where
   extract _ _ view _ proverLog decisionLog := do
     let some b := proverLog.snd.lookup? ((), chooserNode) | failure
     let some true := decisionLog.lookup? () | failure
@@ -140,13 +140,12 @@ private def extraction :
 
 private def compiledExtractor :
     Extractor.StraightLine (StmtIn := Unit) keyedSpec (Protocol.narg (Path protocol))
-      (fun _ => Bool × Bool) (fun _ => Unit) :=
+      (Bool × Bool) (fun _ => Unit) :=
   extraction.toNARG
 
 private def decoder :
     Extractor.OutputDecoder (protocol := Protocol.narg (Path protocol)) (roles := plainRoles)
-      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
-      (NARG.Verifier.proofOutput (Path protocol) ∘ Protocol.narg.pathEquiv) where
+      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Unit Unit where
   claim _ _ := some ()
   witness _ _ _ := some ()
   convert _ _ _ := ()
@@ -161,9 +160,8 @@ run_cmd do
     (V.fiatShamir.adaptiveExtractionGame (fun _ => decoder.reader)
       compiledExtractor keyedAdversary)
   let roundTrip := keyedWorld.experiment
-    (srExtractionGame V (outputRelation := NARG.Verifier.proofOutput (Path protocol))
-      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
-        (adv.toNARG (ProverOut := fun _ => Unit) (fun _ _ => id)).toSR)
+    (srExtractionGame V (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
+      (adv.toNARG (ProverOut := fun _ => Unit) (fun _ _ => id)).toSR)
   let observe (path : Path protocol) (verdict : Option Unit) (w : Option (Bool × Bool)) :
       Bool × Bool × Option Unit × Option (Bool × Bool) :=
     (path.1, path.2.2.1, verdict, w)

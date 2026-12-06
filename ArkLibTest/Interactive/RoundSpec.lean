@@ -10,7 +10,7 @@ import ArkLib.Interactive.Legacy.RoundSpec
 
 namespace Interactive.Tests.RoundSpec
 
-open Interaction PFunctor FreeM OracleSpec OracleComp Oracle
+open Interaction PFunctor FreeM OracleSpec OracleComp
 open scoped ENNReal
 
 private abbrev rounds : Interactive.RoundSpec 2 where
@@ -23,7 +23,7 @@ example : (rounds.pathEquiv path).1 0 = true := rfl
 example : (rounds.pathEquiv path).1 1 = (2 : Fin 3) := rfl
 example : (rounds.pathEquiv path).2 = () := rfl
 
-private def transcript : Transcript plainRoles rounds.protocol :=
+private def transcript : Transcript rounds.protocol :=
   ⟨true, (3 : Fin 4), (2 : Fin 3), (1 : Fin 4), ()⟩
 
 example : (rounds.transcriptEquiv transcript).1 0 = (true, 3) := rfl
@@ -42,7 +42,7 @@ private abbrev schnorrShape : Interactive.RoundSpec 1 where
 
 private def schnorrPath : Path schnorrShape.protocol := ⟨true, (), (4 : Fin 5), ()⟩
 
-private def schnorrTranscript : Transcript plainRoles schnorrShape.protocol :=
+private def schnorrTranscript : Transcript schnorrShape.protocol :=
   ⟨true, (3 : Fin 4), (4 : Fin 5), ()⟩
 
 example : (schnorrShape.pathEquiv schnorrPath).1 0 = true := rfl
@@ -93,26 +93,22 @@ example : Legacy.protocol (legacySpec 5) = (Legacy.toRoundSpec 2 true (legacySpe
     (by intro i; fin_cases i <;> rfl)
     (by intro _; simp [legacySpec])
 
-private def input : PromiseRelation Unit where
-  Witness _ := Unit
-  rel _ _ := False
+private def input : Set (Unit × Unit) := ∅
 
-private def output (_ : Path rounds.protocol) : PromiseRelation (Fin 4) where
-  Witness _ := Unit
-  rel t _ := t = 0
+private def output : Set (Fin 4 × Unit) := {x | x.1 = 0}
 
 -- The verifier returns the second challenge. A false statement succeeds exactly when that
 -- challenge is zero.
-private def verifier : Verifier []ₒ rounds.protocol Unit (fun _ => Fin 4) where
-  decide _ _ view := pure view.1.2.2.2.1
+private def verifier : Verifier []ₒ rounds.protocol Unit (Fin 4) where
+  verify _ tr := pure tr.2.2.2.1
 
 private def state (world : StatefulOracle unifSpec []ₒ) :
-    StateFunction plainRoles rounds.protocol Unit input.admissible input.language
-      (fun stmt tr => verifier.validAcceptance world.impl stmt tr (output tr.path).language) where
+    StateFunction plainRoles rounds.protocol Unit input.language
+      (fun stmt tr => verifier.validAcceptance world.impl stmt tr output.language) where
   toFun {_} pathPrefix history _ := match pathPrefix, history with
     | .down _ (.down _ (.down _ (.down _ _))), hist => hist.2.2.2.1.1 = (0 : Fin 4)
     | _, _ => False
-  emptyTranscript _ _ h := h.elim
+  emptyTranscript _ h := h.elim
   proverMove pathPrefix _ _ h := by
     cases pathPrefix with
     | root => exact fun _ _ => id
@@ -135,16 +131,18 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
             rcases hist with ⟨⟨m, hm⟩, ⟨x, hx⟩, ⟨m', hm'⟩, ⟨y, hy⟩, ⟨⟩⟩
             subst_vars
             rintro accept
-            obtain ⟨s, t, final, ht, _, hz⟩ := (verifier.validAcceptance_iff_support ..).mp accept
+            obtain ⟨s, t, final, ht, hmem⟩ := (verifier.validAcceptance_iff_support ..).mp accept
+            obtain ⟨_, (hz : t = 0)⟩ := (Set.mem_language_iff _ _).mp hmem
             change (some t, final) ∈ support (pure (some (show Fin 4 from y), s) : ProbComp _) at ht
             rw [support_pure, Set.mem_singleton_iff] at ht
             exact h ((Option.some.inj (congrArg Prod.fst ht)).symm.trans hz)
 
-private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
-    verifier.rbrSoundness world.impl input output (challengeQueryImpl plainRoles rounds.protocol)
+private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.State] :
+    verifier.rbrSoundness world.impl input.language output.language
+      (challengeQueryImpl plainRoles rounds.protocol)
       (fun _ => 1 / 4) := by
   refine ⟨state world, ?_⟩
-  intro stmt _ _ a next pathPrefix h hist
+  intro stmt _ a next pathPrefix h hist
   cases pathPrefix with
   | root => contradiction
   | down _ pathPrefix =>
@@ -174,7 +172,9 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) :
 -- One adversarial query and two challenge nodes on the completion path give an SR error of at
 -- most three quarters.
 example (world : StatefulOracle unifSpec []ₒ) :
-    verifier.srSoundness world (fun _ => True) input output 1 (3 / 4) := by
+    verifier.srSoundness world (fun _ => True) input.language
+      output.language 1 (3 / 4) := by
+  let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   convert Verifier.srSoundness_of_rbrSoundness_rounds_uniform (rounds := rounds)
     (world := world) (counts := fun _ => True) (Q := 1) (rbr world)
     (fun _ => trivial) (fun _ => le_rfl) using 1

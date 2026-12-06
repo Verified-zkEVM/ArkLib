@@ -16,7 +16,7 @@ renaming gives two indices to one realization. A pair interface answers both of 
 an unqueried coordinate of a realization is not observable.
 -/
 
-open Interactive Interaction Interactive.Oracle OracleComp
+open Interactive Interaction OracleComp
 
 namespace Interactive.OracleMapsTests
 

@@ -47,7 +47,7 @@ obligations directly, without inferring them from a trace equality.
 ## TerminalRun/Examples.lean
 
 Every outcome below comes from the same actual prover. The test adapter `decisionObserved` then
-interprets the final decision with [decideCatching] at the completed transcript's path, view and
+interprets the final decision with [decideCatching] at the completed transcript's view and
 bundle data. The adapter runs in `ExceptT Nat` over the persistent stateful history. The state that
 holds the log of answered queries sits below the exception transformer. Because a failed request has
 no answer, it adds no entry to that log, and every earlier answered request stays in it. The private
@@ -60,7 +60,7 @@ modes 1 and 2 reject under a total handler.
 
 The adapter and the ordinary erasure law have different scopes. [erasure] and [audit] cover the
 ordinary logged run `runWithLog`. No theorem relates [decideCatching] to the ordinary logged
-decision at the same path, view and bundle data.
+decision at the same view and bundle data.
 
 | Old-layer assertion | Status | Where it is ported, or what remains |
 | --- | --- | --- |
@@ -151,8 +151,8 @@ The old-layer file is named `NativeRuntime.lean`. This heading describes what it
 [sentOracles] identifies the oracle messages sent at a partial transcript, includes them in the
 bundles of longer partial transcripts, and keeps node names and typed query routing. Its `toPathBundle_data` law
 connects the bundle of sent oracles to the same transcript's `pathBundle`.
-`OracleVerifier.prefixRoute_oracleMessages` connects the append route, whose outputs use
-`splitOutputs`, to that prefix's inputs and oracle messages. [joinEntryNode], [joinEntryIsSent] and
+`OracleVerifier.prefixRoute_oracleMessages` connects the append route to that prefix's inputs
+and oracle messages. [joinEntryNode], [joinEntryIsSent] and
 [decisionEntryIsSent] exercise the node names on actual produced entries. The [oracle-access
 tests][access] supply the typed access and cost certificates.
 
@@ -214,7 +214,7 @@ runtime corollaries combine this law with oracle simulation and runtime-trace er
 [substitution] proves routing for an arbitrary ambient interpreter. `OracleMap.simulate_withAmbient`
 specializes it with `QueryImpl.id' ambient`.
 
-[decideCatching] interprets a final decision at a supplied path, view and bundle data, with
+[decideCatching] interprets a final decision at a supplied view and bundle data, with
 labelled failures, and keeps the log of answered queries. It prepends each answer and reverses the
 log once at the end. Its handler has type `QueryImpl ambient (ExceptT ε m)` and it requires only `[Monad m]`.
 Its input statements and output queries lie in `Type`, as in the full-decision-log interface.

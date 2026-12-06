@@ -38,7 +38,7 @@ noncomputable section
 namespace Interactive.Legacy
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
 open MeasureTheory
 open scoped ENNReal NNReal
 
@@ -62,20 +62,20 @@ theorem oracleAcceptanceAgrees (impl : QueryImpl oSpec (StateT σ ProbComp))
       (fun p stmt tr => (embedOracleVerifier V).validAcceptance impl stmt tr p) := by
   rintro p ⟨stmt, oStmt⟩ tr
   let : MeasurableSpace (Option StmtOut) := ⊤
+  refine (Interactive.OracleVerifier.validAcceptance_iff_verify _ _ _ _ _).trans ?_
   refine exists_congr fun st => ?_
   change 0 < 𝒟[StateT.run' (simulateQ (QueryImpl.addLift impl
-      ((pathBundle (family OStmtIn) _ tr.path).answer
-        (oStmt, oracleMessages _ tr)))
-      ((embedOracleVerifier V).decide stmt tr.path
-        (toView _ tr)).run) st]
-      {v | ∃ t, v = some t ∧ p (t, ((embedOracleVerifier V).outputMap stmt
-        tr.path (toView _ tr)).f (oStmt, oracleMessages _ tr))} ↔
+      ((pathBundle (family OStmtIn) _ (toView _ tr).path).answer
+        (oStmt, viewMessages _ tr)))
+      ((embedOracleVerifier V).verify stmt (toView _ tr)).run) st]
+      {v | ∃ t, v = some t ∧ (t, ((embedOracleVerifier V).outputMap stmt
+        (toView _ tr)).f (oStmt, viewMessages _ tr)) ∈ p} ↔
     ∃ t, some t ∈ support (StateT.run' (simulateQ impl
       (Option.map (fun s => (s, V.materializeOutput (oracleDecode pSpec tr).challenges oStmt
         (oracleDecode pSpec tr).messages)) <$>
         simulateQ (OracleInterface.simOracle2 oSpec oStmt (oracleDecode pSpec tr).messages)
-          (V.verify stmt (oracleDecode pSpec tr).challenges).run)) st) ∧ p t
-  rw [simulateQ_embedOracleVerifier_decide, embedOracleVerifier_outputMap_f,
+          (V.verify stmt (oracleDecode pSpec tr).challenges).run)) st) ∧ t ∈ p
+  rw [simulateQ_embedOracleVerifier_verify, embedOracleVerifier_outputMap_f,
     ← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff, simulateQ_map,
     StateT.run'_map', _root_.support_map]
   constructor
@@ -97,27 +97,27 @@ induced legacy verifier, against the transported prover. -/
 theorem evalDist_experiment_embedOracleVerifier_run (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) {ProverOut : Transcript oracleRoles (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) ProverOut)
+    (oStmt : ∀ i, OStmtIn i) {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
+    (p : Interactive.OracleProverStrategy oSpec (oracleProtocol pSpec) ProverOut)
     (E : Set (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-      (fun _ => StmtOut × (∀ i, OStmtOut i)))) :
+      (StmtOut × (∀ i, OStmtOut i)))) :
     letI : MeasurableSpace
-      (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (fun _ => StmtOut × (∀ i,
+      (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (StmtOut × (∀ i,
         OStmtOut i))) := ⊤
     letI : MeasurableSpace (Outcome plainRoles (protocol pSpec)
       (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-      (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+      (StmtOut × (∀ i, OStmtOut i))) := ⊤
     𝒟[(world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         (liftComp ((embedOracleVerifier V).run stmt oStmt p) _)] E =
       𝒟[(world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
         (liftComp ((embedVerifier V.toVerifier).run (stmt, oStmt)
           (toPlainFrom .focal 0 n (Nat.zero_add n) p)) _)] (toOracleOutcome ⁻¹' E) := by
   let : MeasurableSpace
-    (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (fun _ => StmtOut × (∀ i,
+    (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (StmtOut × (∀ i,
       OStmtOut i))) := ⊤
   let : MeasurableSpace (Outcome plainRoles (protocol pSpec)
     (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-    (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    (StmtOut × (∀ i, OStmtOut i))) := ⊤
   have h := experiment_embedOracleVerifier_run world chImpl V stmt oStmt p id
   have h0 : id <$> (embedOracleVerifier V).run stmt oStmt p =
       (embedOracleVerifier V).run stmt oStmt p := LawfulFunctor.id_map _
@@ -132,8 +132,8 @@ theorem experiment_embedOracleVerifier_runWithCoins (world : StatefulOracle unif
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i)
-    {ProverOut : Transcript oracleRoles (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleRoles (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut) :
+    {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
+    (p : Interactive.OracleProverStrategy (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut) :
     (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         ((embedOracleVerifier V).runWithCoins stmt oStmt p) =
       toOracleOutcome <$>
@@ -156,16 +156,16 @@ theorem evalDist_experiment_embedOracleVerifier_runWithCoins (world : StatefulOr
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i)
-    {ProverOut : Transcript oracleRoles (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleRoles (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut)
+    {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
+    (p : Interactive.OracleProverStrategy (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut)
     (E : Set (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-      (fun _ => StmtOut × (∀ i, OStmtOut i)))) :
+      (StmtOut × (∀ i, OStmtOut i)))) :
     letI : MeasurableSpace
-      (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (fun _ => StmtOut × (∀ i,
+      (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (StmtOut × (∀ i,
         OStmtOut i))) := ⊤
     letI : MeasurableSpace (Outcome plainRoles (protocol pSpec)
       (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-      (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+      (StmtOut × (∀ i, OStmtOut i))) := ⊤
     𝒟[(world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         ((embedOracleVerifier V).runWithCoins stmt oStmt p)] E =
       𝒟[(world.withImports.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
@@ -173,11 +173,11 @@ theorem evalDist_experiment_embedOracleVerifier_runWithCoins (world : StatefulOr
           (stmt, oStmt) (toPlainFrom .focal 0 n (Nat.zero_add n) p)) _)]
         (toOracleOutcome ⁻¹' E) := by
   let : MeasurableSpace
-    (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (fun _ => StmtOut × (∀ i,
+    (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (StmtOut × (∀ i,
       OStmtOut i))) := ⊤
   let : MeasurableSpace (Outcome plainRoles (protocol pSpec)
     (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-    (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    (StmtOut × (∀ i, OStmtOut i))) := ⊤
   rw [experiment_embedOracleVerifier_runWithCoins world chImpl V stmt oStmt p,
     evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
@@ -198,10 +198,8 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
     (relIn : Set ((StmtIn × (∀ i, OStmtIn i)) × WitIn))
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
-      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-    Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
-        (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
-          Interactive.Extractor.OutputReader.ofPair)
+      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
+    Interactive.completeness relIn relOut OutputJudgement.ofPair
         (fun stmt wit => 𝒟[(world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
           ((embedOracleVerifier R.verifier).runWithCoins stmt.1 stmt.2
@@ -210,34 +208,32 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
   simp only [Interactive.OracleVerifier.runWithCoins_liftProver]
   refine Iff.trans ?_ (completeness_iff world R.toReduction relIn relOut ε)
   let : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
-    (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
   let : MeasurableSpace (Outcome plainRoles (protocol pSpec)
-    (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
   have hout : ∀ (stmt : StmtIn × (∀ i, OStmtIn i)) (wit : WitIn),
       𝒟[(world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
           (embedOracleProver R.prover stmt.1 stmt.2 wit)) _)]
-        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
-          Interactive.Extractor.OutputReader.ofPair).honest obs} =
+        {obs | (OutputJudgement.ofPair (roles := oracleRoles)
+          (protocol := oracleProtocol pSpec)).honest relOut obs} =
       𝒟[(world.prod (.ofStateless
           (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedVerifier R.verifier.toVerifier).run stmt
           (embedProver R.prover stmt wit)) _)]
-        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
-          Interactive.Extractor.OutputReader.ofPair).honest obs} := by
+        {obs | (OutputJudgement.ofPair (roles := plainRoles)
+          (protocol := protocol pSpec)).honest relOut obs} := by
     intro stmt wit
     refine (evalDist_experiment_embedOracleVerifier_run world _ R.verifier stmt.1 stmt.2
       _ _).trans ?_
     rw [toPlainFrom_embedOracleProver]
     rfl
   constructor
-  · rintro ⟨-, h⟩
-    refine ⟨MeasurableSpace.measurableSet_top, fun stmt wit hrel => ?_⟩
+  · intro h stmt wit hrel
     apply (h stmt wit hrel).trans_eq
     simpa only [embedReduction_runOutcome, _root_.OracleReduction.toReduction] using hout stmt wit
-  · rintro ⟨-, h⟩
-    refine ⟨MeasurableSpace.measurableSet_top, fun stmt wit hrel => ?_⟩
+  · intro h stmt wit hrel
     apply (h stmt wit hrel).trans_eq
     simpa only [embedReduction_runOutcome, _root_.OracleReduction.toReduction] using
       (hout stmt wit).symm
@@ -259,28 +255,23 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : ℝ≥0) :
-    (∀ ProverOut : Transcript oracleRoles (oracleProtocol pSpec) → Type,
-      letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
-      letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-        (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    (∀ ProverOut : OracleTranscript (oracleProtocol pSpec) → Type,
       ((embedOracleVerifier V).classicalModel (ProverOut := ProverOut)
           (world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))).soundness
-        (legacyLang langIn) ((legacyLang langOut).const _)
-        (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
+        langIn langOut
+        (fun obs => obs.2.2) ε) ↔
       (V.toVerifier.liftOracles (targetSpec := unifSpec + oSpec)).soundness
         world.init world.withImports.impl langIn langOut ε := by
   let ch := ProtocolSpec.challengeQueryImpl (pSpec := pSpec)
   let V' := V.toVerifier.liftOracles (targetSpec := unifSpec + oSpec)
-  change (embedOracleVerifier V).soundness
-    (world.prod (.ofStateless (oracleChallengeImpl ch)))
-    (legacyLang langIn) ((legacyLang langOut).const _) ε ↔ _
-  rw [Interactive.OracleVerifier.soundness_iff]
+  rw [← Interactive.OracleVerifier.soundness_iff_classicalModel,
+    Interactive.OracleVerifier.soundness_iff]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
     let p := embedOracleProver P stmt.1 stmt.2 witIn
-    have h' := h (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) stmt trivial
-      (fun hl => hstmt ((legacyLang_language langIn stmt).mp hl)) p
+    have h' := h (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) stmt
+      (hstmt) p
     have hrun := prEvent_legacy_run world.withImports ch ⟨P, V'⟩ stmt witIn
       (fun r => r.2 ∈ langOut)
     rw [embedReduction_runOutcome, StatefulOracle.experiment_prod_ofStateless] at hrun
@@ -291,17 +282,17 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     rw [toPlainFrom_embedOracleProver]
     let : MeasurableSpace (Outcome plainRoles (protocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut)
-      (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+      (StmtOut × (∀ i, OStmtOut i))) := ⊤
     exact congrArg (fun S => 𝒟[
       (world.withImports.prod (.ofStateless (plainChallengeImpl ch))).experiment
       (liftComp ((embedVerifier V').run stmt (embedProver P stmt witIn)) _)] S)
       (setOf_accept_eq langOut (fun _ o => o)).symm
-  · intro h ProverOut stmt _ hstmt adv
+  · intro h ProverOut stmt hstmt adv
     refine le_of_eq_of_le (evalDist_experiment_embedOracleVerifier_runWithCoins world ch
       V stmt.1 stmt.2 adv _) ?_
     have hs := (soundness_iff world V.toVerifier langIn langOut ε).mpr h
     rw [Interactive.Verifier.soundness_iff] at hs
-    have h' := hs (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr)) stmt trivial hstmt
+    have h' := hs (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr)) stmt hstmt
       (toPlainFrom .focal 0 n (Nat.zero_add n) adv)
     have heq := (embedVerifier V.toVerifier).runWithCoins_eq_reassocRight stmt
       (toPlainFrom .focal 0 n (Nat.zero_add n) adv) (OracleSpec.SubSpec.identity _)
@@ -319,9 +310,10 @@ theorem oracleSoundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
     (embedOracleVerifier V).soundness
       (world.prod (.ofStateless
         (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      (legacyLang langIn) ((legacyLang langOut).const _) ε :=
-  (oracleSoundness_iff world V langIn langOut ε).mpr
-    (_root_.Verifier.soundness_withCoins world.init world.impl h)
+      langIn langOut ε :=
+  (Interactive.OracleVerifier.soundness_iff_classicalModel _ _ _ _ _).mpr
+    ((oracleSoundness_iff world V langIn langOut ε).mpr
+      (_root_.Verifier.soundness_withCoins world.init world.impl h))
 
 end Soundness
 
@@ -336,7 +328,7 @@ round-by-round sound oracle verifier embeds as a round-by-round sound oracle ver
 oracle tree, under the reindexed legacy challenge implementation, with the legacy error of each
 challenge node's round. The hypothesis `hcert` gives every legacy state function of
 `V.toVerifier` an all-state terminal certificate. -/
-theorem embedOracleVerifier_rbrSoundness (init : ProbComp σ)
+theorem embedOracleVerifier_rbrSoundness [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
@@ -344,33 +336,34 @@ theorem embedOracleVerifier_rbrSoundness (init : ProbComp σ)
     (hcert : ∀ S : V.toVerifier.StateFunction init impl langIn langOut,
       StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    (embedOracleVerifier V).rbrSoundness impl (legacyLang langIn) ((legacyLang langOut).const _)
+    (embedOracleVerifier V).rbrSoundness impl langIn langOut
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
-  (oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
-    hcert h
+  (Interactive.OracleVerifier.rbrSoundness_iff _ _ _ _ _ _).2
+    ((oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
+      hcert h)
 
 /-- **Round-by-round soundness of an oracle verifier, interaction layer to legacy.** If the
 embedded oracle verifier is round-by-round sound under the reindexed legacy challenge
 implementation, with the legacy error of each node's round, then the legacy oracle verifier is
 round-by-round sound, for every `init`. -/
-theorem rbrSoundness_of_embedOracleVerifier (init : ProbComp σ)
+theorem rbrSoundness_of_embedOracleVerifier [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : (embedOracleVerifier V).rbrSoundness impl (legacyLang langIn)
-      ((legacyLang langOut).const _)
+    (h : (embedOracleVerifier V).rbrSoundness impl langIn langOut
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
-  (oracleLayout pSpec).legacy_rbrSoundness (oracleAcceptanceAgrees impl V) langIn langOut ε h
+  (oracleLayout pSpec).legacy_rbrSoundness (oracleAcceptanceAgrees impl V) langIn langOut ε
+    ((Interactive.OracleVerifier.rbrSoundness_iff _ _ _ _ _ _).1 h)
 
 /-- **Round-by-round knowledge soundness of an oracle verifier, legacy to interaction layer.**
 The supplied extraction functions are kept, reindexed by legacy transcript prefixes. The
 hypothesis `hcert` gives every legacy knowledge state function of `V.toVerifier` an all-state
 terminal certificate. -/
-theorem embedOracleVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
+theorem embedOracleVerifier_rbrKnowledgeSoundness [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × (∀ i, OStmtIn i)) × WitIn))
@@ -382,32 +375,33 @@ theorem embedOracleVerifier_rbrKnowledgeSoundness (init : ProbComp σ)
       KnowledgeTerminalCertificate K)
     (h : V.rbrKnowledgeSoundness init impl relIn relOut ε) :
     Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes
-    (embedOracleVerifier V) impl
-      (fun _ => True)
+      (embedOracleVerifier V) impl
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
-  (oracleLayout pSpec).rbrKnowledgeSoundness_of_legacy (oracleAcceptanceAgrees impl V) relIn
-    relOut ε hcert h
+  (Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _ _).2
+    ((oracleLayout pSpec).rbrKnowledgeSoundness_of_legacy (oracleAcceptanceAgrees impl V) relIn
+      relOut ε hcert h)
 
 /-- **Round-by-round knowledge soundness of an oracle verifier, interaction layer to legacy.** If
 the embedded oracle verifier is round-by-round knowledge sound, then the legacy oracle verifier is
 round-by-round knowledge sound, for every `init`, with a classically chosen extractor. This
 direction needs an inhabited input witness type. -/
-theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty WitIn] (init : ProbComp σ)
+theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty σ] [Nonempty WitIn] (init :
+    ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (relIn : Set ((StmtIn × (∀ i, OStmtIn i)) × WitIn))
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (h : Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes
-      (embedOracleVerifier V) impl (fun _ => True)
+      (embedOracleVerifier V) impl
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   (oracleLayout pSpec).legacy_rbrKnowledgeSoundness (oracleAcceptanceAgrees impl V) relIn relOut
-    ε h
+    ε ((Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _ _).1 h)
 
 end RoundByRound
 

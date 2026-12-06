@@ -18,7 +18,7 @@ accepts the input claim at once.
 
 namespace Sumcheck.LegacyEquivalenceTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 /-! ## The embedded legacy prover generates the transcript -/
@@ -152,16 +152,16 @@ example {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl amb m) {
     let tr := foldTranscript (badFirst D bad) (nextState (badFirst D bad)) 2
       (initState stmt oStmt) chals
     simulateQ (QueryImpl.addLift impl ((pathBundle (Spec.polynomialFamily F 2 1) (protocol F 1 2)
-        tr.path).answer (oStmt, oracleMessages _ tr)))
-      ((verifier F 1 2 D amb).decide stmt _ (toView _ tr)).run = (pure none : m _) ∧
+        (toView _ tr).path).answer (oStmt, viewMessages _ tr)))
+      ((verifier F 1 2 D amb).verify stmt (toView _ tr)).run = (pure none : m _) ∧
     simulateQ (QueryImpl.addLift impl ((pathBundle (Spec.polynomialFamily F 2 1) (protocol F 1 2)
-        tr.path).answer (oStmt, oracleMessages _ tr)))
-      ((legacyVerifier F 1 2 D amb).decide stmt _ (toView _ tr)).run = (pure none : m _) := by
+        (toView _ tr).path).answer (oStmt, viewMessages _ tr)))
+      ((legacyVerifier F 1 2 D amb).verify stmt (toView _ tr)).run = (pure none : m _) := by
   intro tr
   have hv : legacyVerdict F 1 2 D amb stmt (decodeTranscript 2 tr) = none :=
     legacyVerdict_eq_none (k := 1) stmt (roundFullTranscript bad (chals 0))
       (legacyTranscript 1 _ _) hbad
-  have h := decide_ambient_trace F 1 2 D amb impl stmt oStmt tr
+  have h := verify_ambient_trace F 1 2 D amb impl stmt oStmt tr
   rw [hv] at h
   exact h
 
@@ -189,7 +189,7 @@ run_cmd do
   for decl in [``Sumcheck.protocol_eq, ``Sumcheck.oracleDecode_eq_decodeTranscript,
       ``Sumcheck.verifier_agrees, ``Sumcheck.challengeQueryImpl_eq_legacy,
       ``Sumcheck.run_eq_legacy, ``Sumcheck.legacyProver_pureChallengeSlots,
-      ``Sumcheck.run_legacyProver, ``Sumcheck.decide_ambient_trace,
+      ``Sumcheck.run_legacyProver, ``Sumcheck.verify_ambient_trace,
       ``Sumcheck.LegacyEquivalenceTest.legacy_prover_run,
       ``Sumcheck.LegacyEquivalenceTest.embedded_prover_generates,
       ``Sumcheck.LegacyEquivalenceTest.legacy_run_badFirst] do

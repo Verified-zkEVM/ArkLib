@@ -23,12 +23,12 @@ This file shows that the logs still change nothing once the queries of the run a
 When a handler answers a query by a program, VCVio's `OracleComp.withQueryLog_simulateQ` logs
 the queries of that program, in order.
 
-`decideCatching` runs only the decision, in a monad with labelled failures. It keeps the log of
+`verifyCatching` runs only the decision, in a monad with labelled failures. It keeps the log of
 the queries answered before a failure. Rejection and failure therefore stay distinct.
 
 ## Main definitions
 
-* `OracleVerifier.decideCatching`: the decision, run in a monad with labelled failures, together
+* `OracleVerifier.verifyCatching`: the decision, run in a monad with labelled failures, together
   with the log of the queries answered before a failure.
 
 ## Main statements
@@ -48,15 +48,15 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 namespace OracleVerifier
 
 section Logged
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
-  {ProverOut : Transcript oracleRoles protocol → Type}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
+  {ProverOut : OracleTranscript protocol → Type}
 
 /-- Answering the queries of the logged run in any lawful monad and then forgetting both logs gives
 `runWithCoins` with its queries answered by the same handler. -/
@@ -64,7 +64,7 @@ theorem simulateQ_runWithLog_erase {m : Type → Type v} [Monad m] [LawfulMonad 
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (handler : QueryImpl (unifSpec + (ambient + challengeSpec oracleRoles protocol)) m)
       (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     Sigma.fst <$> simulateQ handler (V.runWithLog stmt data prover) =
       simulateQ handler (V.runWithCoins stmt data prover) := by
@@ -77,7 +77,7 @@ theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (runtime : StatefulOracle Import (unifSpec + (ambient + challengeSpec oracleRoles protocol)))
       (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     (fun result => (result.output.1, result.state)) <$>
         runtime.run (V.runWithLog stmt data prover) =
@@ -99,8 +99,8 @@ theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
 end Logged
 
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- Run the verifier's decision in a monad with labelled failures, and log every query that got
 an answer before a failure. The failing query has no answer and adds no log entry. The state
@@ -108,18 +108,18 @@ transformer sits below the exception transformer. Rejection and failure therefor
 and both keep the completed query log. Each answer is prepended to the log, and the log is
 reversed once at the end. The log is therefore in query order, at linear cost.
 
-`decideCatching` takes a path, a view and bundle data as arguments and does not run the
+`verifyCatching` takes a view transcript and bundle data as arguments and does not run the
 interaction. The lemmas `simulateQ_runWithLog_erase` and `runtime_runWithLog_erase` cover
 the ordinary logged run only. -/
-def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
+def verifyCatching {ε : Type} {m : Type → Type v} [Monad m]
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
-    (handler : QueryImpl ambient (ExceptT ε m)) (stmt : StmtIn) (path : Path protocol)
-    (view : View protocol path) (data : (pathBundle inputOracles protocol path).Data) :
-    m (Except ε (Option (StmtOut path)) × QueryLog (ambient + (pathBundle inputOracles protocol
-      path).spec)) :=
-  let spec := ambient + (pathBundle inputOracles protocol path).spec
+    (handler : QueryImpl ambient (ExceptT ε m)) (stmt : StmtIn) (view : ViewTranscript protocol)
+    (data : (pathBundle inputOracles protocol view.path).Data) :
+    m (Except ε (Option StmtOut) × QueryLog (ambient + (pathBundle inputOracles protocol
+      view.path).spec)) :=
+  let spec := ambient + (pathBundle inputOracles protocol view.path).spec
   let answer : QueryImpl spec (ExceptT ε m) :=
-    QueryImpl.addLift handler ((pathBundle inputOracles protocol path).answer data)
+    QueryImpl.addLift handler ((pathBundle inputOracles protocol view.path).answer data)
   let logged : QueryImpl spec (ExceptT ε (StateT (QueryLog spec) m)) := ⟨fun q =>
     ExceptT.mk do
       let result ← liftM (answer q).run
@@ -128,7 +128,7 @@ def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
       | .ok a =>
         modify (⟨q, a⟩ :: ·)
         pure (.ok a)⟩
-  (fun r => (r.1, r.2.reverse)) <$> ((simulateQ logged (V.decide stmt path view).run).run).run []
+  (fun r => (r.1, r.2.reverse)) <$> ((simulateQ logged (V.verify stmt view).run).run).run []
 
 end OracleVerifier
 end Interactive

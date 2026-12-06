@@ -27,22 +27,21 @@ The goals are:
 
 ## Design notes
 
-- A constraint system bundles one `Interactive.Oracle.Relation` per index. A relation has no
-  promise on statements. `toPromiseRelation` gives it the trivial promise for the security
-  definitions.
+- A constraint system bundles one relation `Set ((Stmt i × OStmt i) × Wit i)` per index.
 - The index is `Index`; at index `i` the statement is `Stmt i × OStmt i`. The two components
   distinguish in-the-clear data from committed/oracle data. Use `PUnit` for an absent
   oracle component, or a dependent function type for multiple oracle slots.
-- Witnesses belong to the underlying `Relation` and may depend on the entire statement.
-  `satisfies` abbreviates `Relation.rel`, and satisfiability is `Relation.language` for
-  the full statement, including the fixed oracle data.
+- The witness type `Wit i` depends only on the index. A system whose witness type varies with
+  the statement takes the sigma type over statements as its witness type and requires the tag
+  to equal the statement, as `ArkLib/Relation/Basic.lean` describes. `satisfies` is membership
+  in the relation, and satisfiability is `Set.language` of the relation for the full statement,
+  including the fixed oracle data.
 - Morphisms are one-way (completeness-preserving). Soundness-reflecting variants
   (extractors, embeddings, isos) are future work.
 -/
 
 @[expose] public section
 
-open Interactive.Oracle
 
 /-- An indexed relation whose statements are split into clear and oracle data. -/
 structure ConstraintSystem : Type 1 where
@@ -52,24 +51,19 @@ structure ConstraintSystem : Type 1 where
   Stmt : Index → Type
   /-- Oracle component of each statement; use `PUnit` when absent. -/
   OStmt : Index → Type
-  /-- The underlying relation at each index, on pairs of statement components. -/
-  toRelation : (i : Index) → Relation (Stmt i × OStmt i)
+  /-- Witness type at each index. -/
+  Wit : Index → Type
+  /-- The underlying relation at each index, between pairs of statement components and
+    witnesses. -/
+  toRelation : (i : Index) → Set ((Stmt i × OStmt i) × Wit i)
 
 namespace ConstraintSystem
 
 variable (C : ConstraintSystem)
 
-/-- The underlying relation with the trivial promise, as the security definitions take it. -/
-abbrev toPromiseRelation (i : C.Index) : PromiseRelation (C.Stmt i × C.OStmt i) :=
-  (C.toRelation i).toPromiseRelation
-
-/-- The underlying relation's witness family, specialized to the split statement. -/
-abbrev Wit (i : C.Index) (s : C.Stmt i) (o : C.OStmt i) :=
-  (C.toRelation i).Witness (s, o)
-
 /-- The underlying relation, with the statement components supplied separately. -/
-abbrev satisfies (i : C.Index) (s : C.Stmt i) (o : C.OStmt i) (w : C.Wit i s o) : Prop :=
-  (C.toRelation i).rel (s, o) w
+abbrev satisfies (i : C.Index) (s : C.Stmt i) (o : C.OStmt i) (w : C.Wit i) : Prop :=
+  ((s, o), w) ∈ C.toRelation i
 
 /-- Build a constraint system from a plain indexed relation (no oracle statement slot). -/
 def ofRelation
@@ -78,7 +72,8 @@ def ofRelation
   Index := Idx
   Stmt := S
   OStmt := fun _ => PUnit
-  toRelation i := { Witness := fun _ => W i, rel := fun c w => rel i c.1 w }
+  Wit := W
+  toRelation i := {x | rel i x.1.1 x.2}
 
 /-- Build a witness-free constraint system over the public and oracle statement components. -/
 def ofWitnessFree
@@ -87,7 +82,8 @@ def ofWitnessFree
   Index := Idx
   Stmt := S
   OStmt := O
-  toRelation i := { Witness := fun _ => PUnit, rel := fun c _ => rel i c.1 c.2 }
+  Wit := fun _ => PUnit
+  toRelation i := {x | rel i x.1.1 x.1.2}
 
 end ConstraintSystem
 
@@ -125,9 +121,8 @@ structure Hom (C D : ConstraintSystem) where
     as well, which is needed e.g. when the index encodes a global shape and the statement
     fixes public inputs before committed data is computed. -/
   oStmt : (i : C.Index) → (s : C.Stmt i) → C.OStmt i → D.OStmt (index i)
-  /-- Map on statement-dependent witnesses, using both input statement components. -/
-  wit : (i : C.Index) → (s : C.Stmt i) → (o : C.OStmt i) →
-    C.Wit i s o → D.Wit (index i) (stmt i s) (oStmt i s o)
+  /-- Map on witnesses, using both input statement components. -/
+  wit : (i : C.Index) → (s : C.Stmt i) → (o : C.OStmt i) → C.Wit i → D.Wit (index i)
   /-- Preservation property: valid instances map to valid instances. -/
   preserves : ∀ i s o w,
     C.satisfies i s o w → D.satisfies (index i) (stmt i s) (oStmt i s o) (wit i s o w)
@@ -165,10 +160,10 @@ end Hom
 
 /-- Morphisms preserve membership in the underlying relation's language. -/
 theorem Hom.isSatisfiable_map {C D : ConstraintSystem} (f : Hom C D)
-    {i : C.Index} {s : C.Stmt i} {o : C.OStmt i} (hs : (C.toRelation i).language (s, o)) :
-    (D.toRelation (f.index i)).language (f.stmt i s, f.oStmt i s o) := by
-  obtain ⟨w, h⟩ := hs
-  exact ⟨f.wit i s o w, f.preserves i s o w h⟩
+    {i : C.Index} {s : C.Stmt i} {o : C.OStmt i} (hs : (s, o) ∈ (C.toRelation i).language) :
+    (f.stmt i s, f.oStmt i s o) ∈ (D.toRelation (f.index i)).language := by
+  obtain ⟨w, h⟩ := (Set.mem_language_iff _ _).mp hs
+  exact (Set.mem_language_iff _ _).mpr ⟨f.wit i s o w, f.preserves i s o w h⟩
 
 end ConstraintSystem
 
@@ -196,7 +191,7 @@ structure BehavioralContract (C : ConstraintSystem) (i : C.Index) where
   /-- Precondition on the in-the-clear statement under which the contract applies. -/
   Assumptions : C.Stmt i → Prop
   /-- High-level specification relating the full statement and its witness. -/
-  Spec : (s : C.Stmt i) → (o : C.OStmt i) → C.Wit i s o → Prop
+  Spec : (s : C.Stmt i) → (o : C.OStmt i) → C.Wit i → Prop
   /-- Soundness: if the assumptions hold and the underlying constraints are satisfied,
     the spec holds for the recovered witness. -/
   soundness : ∀ s o w, Assumptions s → C.satisfies i s o w → Spec s o w
@@ -211,9 +206,9 @@ variable {C : ConstraintSystem} {i : C.Index} (B : BehavioralContract C i)
 /-- Under the assumptions, the constraint system is satisfiable at `i` for every statement.
 This is the most immediately useful corollary of `completeness`. -/
 theorem isSatisfiable_of_assumptions {s : C.Stmt i} (hs : B.Assumptions s) :
-    ∃ o, (C.toRelation i).language (s, o) := by
+    ∃ o, (s, o) ∈ (C.toRelation i).language := by
   obtain ⟨o, w, hsat, _⟩ := B.completeness s hs
-  exact ⟨o, w, hsat⟩
+  exact ⟨o, (Set.mem_language_iff _ _).mpr ⟨w, hsat⟩⟩
 
 end BehavioralContract
 

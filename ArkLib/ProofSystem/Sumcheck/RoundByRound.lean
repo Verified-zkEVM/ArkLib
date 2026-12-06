@@ -34,15 +34,15 @@ reject every false state at a leaf. The legacy Sumcheck verifier has a guarded f
 `Spec.oracleVerifierGuardedForm`, so the certificates are the guarded ones,
 `StateTerminalCertificate.of_guarded` and `KnowledgeTerminalCertificate.of_guarded`.
 
-The statements need no inhabitance assumption on the ambient oracle: the proofs answer the
-embedding's dropped ambient queries with `supportedAnswer`, an answer that `impl` can give.
+The ambient state type is nonempty. The proofs answer the embedding's dropped ambient queries
+with `supportedAnswer`, which supplies an answer that `impl` can give.
 -/
 
 @[expose] public section
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
@@ -55,8 +55,8 @@ every challenge node. This is a local certificate with `Unit` input and output w
 knowledge state function and, for every statement, every receiver prefix and its history, a
 bound on the probability over the challenge that extraction fails. It does not quantify over
 provers. -/
-theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
-    (verifier R deg n D ambient).rbrKnowledgeSoundnessOfNodes impl (fun _ => True)
+theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
+    (verifier R deg n D ambient).rbrKnowledgeSoundnessOfNodes impl
       (fun stmt w => (stmt, w) ∈ Spec.relationRound R n deg D 0)
       (fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n))
       (challengeQueryImpl oracleRoles (protocol R deg n))
@@ -71,18 +71,18 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
     (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient)
   rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff] at hk
   have hc := OracleVerifier.rbrKnowledgeSoundness_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
+    (outputOracles := family (Spec.OracleStatement R n deg))
     (W := fun _ _ => Unit) (protocol_eq R deg n).symm
-    (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl (fun _ => True)
+    (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl
     (fun stmt w => (stmt, w) ∈ Spec.relationRound R n deg D 0)
     (fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n))
     (PrefixDraw.ofNodesView (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
     (PrefixError.ofNodes oracleRoles
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)))
   have hsource := hc.mpr (by simpa only [cast_eq] using hk)
-  have hcast := OracleVerifier.cast_const
+  have hcast := OracleVerifier.cast_eq_eqRec
     (inputOracles := family (Spec.OracleStatement R n deg))
     (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
@@ -94,13 +94,14 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] :
 
 include init in
 /-- Round-by-round soundness of the compatibility `verifier`, with error `deg / |R|` at every
-challenge node. This is a local certificate: a state function and, for every false statement,
+challenge node. This is a local certificate: a state function and, for every statement outside
+the input language,
 every receiver prefix and its history, a bound on the probability over the challenge that the
 state flips to true. It does not quantify over provers. -/
-theorem verifier_rbrSoundness [Fintype R] [IsDomain R] :
+theorem verifier_rbrSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (verifier R deg n D ambient).rbrSoundness impl
-      (legacyLang (Spec.relationRound R n deg D 0).language)
-      ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
+      (Spec.relationRound R n deg D 0).language
+      (Spec.relationRound R n deg D (Fin.last n)).language
       (challengeQueryImpl oracleRoles (protocol R deg n))
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
@@ -113,19 +114,16 @@ theorem verifier_rbrSoundness [Fintype R] [IsDomain R] :
     (_root_.Verifier.rbrSoundness_of_rbrKnowledgeSoundness (init := init) (impl := impl)
       (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient))
   have hc := OracleVerifier.rbrSoundness_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
+    (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl
-    (legacyLang (Spec.relationRound R n deg D 0).language)
-    ((legacyLang (Spec.relationRound R n deg D (Fin.last n)).language).const _)
+    (Spec.relationRound R n deg D 0).language
+    (Spec.relationRound R n deg D (Fin.last n)).language
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
     (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
-  have hproblem := OracleVerifier.legacyLang_cast (protocol_eq R deg n)
-    (Spec.relationRound R n deg D (Fin.last n)).language
-  rw [eqRec_eq_cast] at hproblem
-  have hsource := hc.mpr (by simpa only [hproblem] using hs)
-  have hcast := OracleVerifier.cast_const
+  have hsource := hc.mpr hs
+  have hcast := OracleVerifier.cast_eq_eqRec
     (inputOracles := family (Spec.OracleStatement R n deg))
     (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))

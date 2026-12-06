@@ -25,7 +25,7 @@ The polynomial fixture is noncomputable because Mathlib's `Polynomial` is; it is
 the evaluation and degree proofs.
 -/
 
-open Interactive Interaction Interactive.Oracle OracleComp
+open Interactive Interaction OracleComp
 
 namespace Interactive.BundleFamiliesTests
 
@@ -324,13 +324,13 @@ def viewVerifier {Response : (n : Name) → Query n → Type}
     {Index : Type} (name : Index → Name) {Visible : Type} (select : Visible → Index)
     (x : Visible) (query : Query (name (select x))) :
     OracleVerifier (PEmpty →ₒ PUnit) (.pure ⟨⟩ : OracleProtocol)
-      PUnit (fun _ => Response (name (select x)) query)
-      (viewBundle answer name select) (fun _ => noOutputs) where
-  decide _ path _ := liftM
+      PUnit (Response (name (select x)) query)
+      (viewBundle answer name select) noOutputs where
+  verify _ v := liftM
     (((PEmpty →ₒ PUnit) +
       (pathBundle (viewBundle answer name select)
-        (.pure ⟨⟩ : OracleProtocol) path).spec).query (.inr (.inl ⟨x, query⟩)))
-  outputMap _ _ _ :=
+        (.pure ⟨⟩ : OracleProtocol) v.path).spec).query (.inr (.inl ⟨x, query⟩)))
+  outputMap _ _ :=
     { f := fun _ x => x.elim
       impl := ⟨fun query => query.1.elim⟩
       law := fun _ query => query.1.elim }
@@ -340,8 +340,8 @@ abbrev namedVerifier {Response : (n : Name) → Query n → Type}
     (answer : ∀ n, Realization n → (q : Query n) → Response n q)
     {Index : Type} (name : Index → Name) (x : Index) (query : Query (name x)) :
     OracleVerifier (PEmpty →ₒ PUnit) (.pure ⟨⟩ : OracleProtocol)
-      PUnit (fun _ => Response (name x) query) (namedBundle answer name)
-      (fun _ => noOutputs) :=
+      PUnit (Response (name x) query) (namedBundle answer name)
+      noOutputs :=
   viewVerifier answer name id x query
 
 /-- The run also accepts the unencoded realization family at `Type`. -/

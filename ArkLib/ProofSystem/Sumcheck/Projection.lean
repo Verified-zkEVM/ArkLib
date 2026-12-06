@@ -19,7 +19,7 @@ domain indices. Its oracle-map law identifies those answers with the honest roun
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {deg n d : ℕ} (D : Fin d → R)
 
@@ -177,7 +177,7 @@ theorem projectedExecute_honest_eq {ι : Type} (ambient : OracleSpec ι)
       (fun r => (⟨roundTranscript q r, (q.val.eval r, r),
         some (⟨q.val.eval r, Fin.snoc Fin.elim0 r⟩, fun _ => univariateData q)⟩ :
           Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
-            (fun _ => RoundStatement R 1 (Fin.last 1) ×
+            (RoundStatement R 1 (Fin.last 1) ×
               (∀ j, PolynomialData R 1 deg j)))) <$> challenge := by
   dsimp only
   rw [projectedExecute_eq]

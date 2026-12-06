@@ -12,7 +12,7 @@ messages of that path, `pathBundle inputOracles protocol path`. A public bit sel
 An oracle exists only on paths that cross its send. Input oracles and oracle messages with the same
 signature stay distinct, and a non-faithful interface hides representation data. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle OracleComp OracleSpec
+open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec
 
 namespace Interactive.AccessTypingTests
 
@@ -39,13 +39,13 @@ def after : Path before → OracleProtocol
 abbrev accessTree : OracleProtocol := before.append after
 
 /-- The `false` branch, with oracle message `false`. -/
-def leftPath : Transcript oracleRoles accessTree := ⟨false, false, (0 : Fin 2), ⟨⟩⟩
+def leftPath : OracleTranscript accessTree := ⟨false, false, (0 : Fin 2), ⟨⟩⟩
 
 /-- The same public choices, with oracle message `true`. -/
-def rightPath : Transcript oracleRoles accessTree := ⟨false, true, (0 : Fin 2), ⟨⟩⟩
+def rightPath : OracleTranscript accessTree := ⟨false, true, (0 : Fin 2), ⟨⟩⟩
 
 /-- The `true` branch, with oracle message `2 : Fin 3`. -/
-def finPath : Transcript oracleRoles accessTree := ⟨true, (2 : Fin 3), false, ⟨⟩⟩
+def finPath : OracleTranscript accessTree := ⟨true, (2 : Fin 3), false, ⟨⟩⟩
 
 -- AccessExample 1, restated: a decision stopped before the send is a decision on `before`, the
 -- prefix of `accessTree`. Its bundle holds the inputs and the oracles of `before`, which has
@@ -94,10 +94,10 @@ example : (Unit ⊕ OracleMessageIndex accessTree leftPath.path) =
 def afterSend : Cursor.Spine accessTree (.liftBind (.message (Fin 2)) (fun _ => .pure ⟨⟩)) :=
   .down false (.down ⟨⟩ (.root _))
 
-example (x y : Bool) (tr : Transcript oracleRoles (.liftBind (.message (Fin 2))
+example (x y : Bool) (tr : OracleTranscript (.liftBind (.message (Fin 2))
     (fun _ => .pure ⟨⟩) : OracleProtocol)) :
-    Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨x, tr⟩ =
-      Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨y, tr⟩ :=
+    Generic.Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨x, tr⟩ =
+      Generic.Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨y, tr⟩ :=
   oracle_payload_shape Bool OracleInterface.instDefault _ x y tr
 
 -- AccessExample 9, restated: execution paths are full transcripts.

@@ -23,7 +23,7 @@ Instances of `Sumcheck.Composition` on the bilinear input `1 + 2 X₀ + 3 X₁ +
 
 namespace Sumcheck.CompositionTest
 
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Sumcheck.RoundsTest
 
 section UnequalUniverses
@@ -31,20 +31,20 @@ section UnequalUniverses
 variable (clientAmbient : OracleSpec Unit) (inputs : OracleBundle) (outputs : OracleBundle)
   (check : ℕ → (Spec.SingleRound.pSpec ℕ 1).Challenges →
     OptionT (OracleComp [(Spec.SingleRound.pSpec ℕ 1).Message]ₒ) ℕ)
-  (out : ℕ → (p : Path (round ℕ 1)) → View (round ℕ 1) p →
-    OracleMap (pathBundle inputs (round ℕ 1) p) outputs)
+  (out : ℕ → (v : ViewTranscript (round ℕ 1)) →
+    OracleMap (pathBundle inputs (round ℕ 1) v.path) outputs)
 
 /-- Input bundle queries in `Type` pass through the round verifier. -/
 def largeQueryVerifier :
-    OracleVerifier clientAmbient (round ℕ 1) ℕ (fun _ => ℕ) inputs
-      (fun _ => outputs) :=
+    OracleVerifier clientAmbient (round ℕ 1) ℕ ℕ inputs
+      outputs :=
   checkVerifier clientAmbient inputs check out
 
 -- These ordinary-import clients exercise the decision, execution and append APIs too.
-#check decideWith_checkVerifier clientAmbient inputs check out
+#check verifyWith_checkVerifier clientAmbient inputs check out
 #check run_checkVerifier clientAmbient inputs check out
 #check suffixRoute_round clientAmbient inputs check out
-#check decideWith_append_checkVerifier clientAmbient inputs check out
+#check verifyWith_append_checkVerifier clientAmbient inputs check out
 #check run_append_checkVerifier clientAmbient inputs check out
 
 end UnequalUniverses
@@ -126,21 +126,23 @@ theorem projected_relation :
 
 /-- The append equivalence at two rounds on `bilinear`: the round-`0` check appended to the
 one-round verifier of the rest, run against any composed prover, is the two-round verifier. -/
-theorem run_append_bilinear {Mid : Transcript oracleRoles (round K 1) → Type}
-    {Out : Transcript oracleRoles (protocol K 1 2) → Type}
-    (p : Prover oracleRoles ambient (round K 1) Mid)
-    (f : (tr : Transcript oracleRoles (round K 1)) → Mid tr →
-      OracleComp ambient (Prover oracleRoles ambient (protocol K 1 1)
-        fun tail => Out (Transcript.append (round K 1) (fun _ => protocol K 1 1) tr
-          tail))) :
+theorem run_append_bilinear {Mid : OracleTranscript (round K 1) → Type}
+    {Out : OracleTranscript (protocol K 1 2) → Type}
+    (p : OracleProverStrategy ambient (round K 1) Mid)
+    (f : (tr : OracleTranscript (round K 1)) → Mid tr →
+      OracleComp ambient (OracleProverStrategy ambient (protocol K 1 1)
+        fun tail => Out (Generic.Transcript.append (round K 1)
+          (fun _ => protocol K 1 1) tr tail))) :
     ((checkVerifier ambient (Spec.polynomialFamily K 2 1)
-        (foldHead (roundCheck K 1 2 D₂ ambient)) fun _ p _ => inputRoute _ p).append
+        (foldHead (roundCheck K 1 2 D₂ ambient)) fun _ v => inputRoute _ v.path).append
         (fun _ => legacyFoldVerifier K 1 ambient (Spec.polynomialFamily K 2 1) 1
           (Spec.StatementRound K 2 ∘ Fin.succ) fun i => roundCheck K 1 2 D₂ ambient i.succ)
         (legacyFoldCompatibility K 1 ambient _ 1 _ _)).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
-        (Interactive.Prover.append (s₂ := fun _ => protocol K 1 1) (Out := Out) p f) =
+        (Interactive.Generic.ProverStrategy.append (s₂ := fun _ => protocol K 1 1)
+          (Out := Out) p f) =
       (verifier K 1 2 D₂ ambient).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
-        (Interactive.Prover.append (s₂ := fun _ => protocol K 1 1) (Out := Out) p f) :=
+        (Interactive.Generic.ProverStrategy.append (s₂ := fun _ => protocol K 1 1)
+          (Out := Out) p f) :=
   run_append_verifier D₂ 1 ⟨1, Fin.elim0⟩ (fun _ => bilinear) p f
 
 /-- The relation is checked on the verdict returned by this same standalone projected run. -/

@@ -28,15 +28,15 @@ abbrev service : OracleSpec Unit := Unit →ₒ Bool
 abbrev world : OracleSpec (Unit ⊕ Nat) := service + (Nat →ₒ Nat)
 
 /-- The prover sends a uniform private Boolean and returns unit. -/
-def prover : Prover plainRoles (unifSpec + world) tree (fun _ => Unit) := do
+def prover : ProverStrategy (unifSpec + world) tree (fun _ => Unit) := do
   let b ← samplePrivateUniform Bool
   pure ⟨b, pure ()⟩
 
 /-- The verifier accepts when the service is enabled and the prover sends true. -/
-def verifier : Verifier service tree Unit (fun _ => Unit) where
-  decide _ path _ := do
+def verifier : Verifier service tree Unit Unit where
+  verify _ tr := do
     let enabled ← liftM (service.query ())
-    guard (enabled && path.1)
+    guard (enabled && tr.1)
     pure ()
 
 /-- The stateless world enables the service and echoes natural-number queries. -/
@@ -65,17 +65,15 @@ private theorem accept_half : Pr{let obs ← oracle.experiment (verifier.runWith
 
 section
 
-local instance : MeasurableSpace (Outcome plainRoles tree (fun _ => Unit) (fun _ => Unit)) := ⊤
+local instance : MeasurableSpace (Outcome plainRoles tree (fun _ => Unit) Unit) := ⊤
 
 /-- The tagged outcome distribution gives acceptance probability one half when the verifier uses
 the left inclusion of the Boolean service into the world. -/
 example : (verifier.classicalModel oracle (inferInstance : service ⊂ₒ world)).outcome ⟨(), prover⟩
     {z | z.2.2.2.isSome} = 1 / 2 := by
-  simp only [Verifier.classicalModel, AdversaryModel.ofFamily]
-  refine (Measure.map_apply measurable_prodMk_left ?_).trans ?_
-  · exact measurable_snd (t := {obs : Outcome plainRoles tree (fun _ => Unit) (fun _ => Unit) |
-      obs.2.2.isSome}) MeasurableSpace.measurableSet_top
-  · exact (prEvent_eq_evalDist _ _ measurable_from_top).symm.trans accept_half
+  unfold Verifier.classicalModel
+  rw [AdversaryModel.ofFamily_outcome_apply]
+  exact (prEvent_eq_evalDist _ _ measurable_from_top).symm.trans accept_half
 
 end
 

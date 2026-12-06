@@ -12,9 +12,9 @@ public import ArkLib.OracleReduction.LiftContext.Reduction
 /-!
 # Context lifting and the legacy embedding
 
-A legacy statement lens gives a core statement lens with constant output families, and a legacy
-context lens gives a core context lens whose prover output is the pair of output statement and
-witness. Embedding commutes with lifting along these lenses:
+A legacy statement lens gives a core statement lens between the same plain statement types, and
+a legacy context lens gives a core context lens whose prover output is the pair of output
+statement and witness. Embedding commutes with lifting along these lenses:
 
 * `Legacy.embedVerifier_liftContext`: the embedded lifted legacy verifier is the core lift of the
   embedded verifier;
@@ -38,11 +38,10 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {OuterStmtIn OuterWitIn OuterStmtOut OuterWitOut : Type}
   {InnerStmtIn InnerWitIn InnerStmtOut InnerWitOut : Type}
 
-/-- A legacy statement lens as a core statement lens with constant output families. -/
+/-- A legacy statement lens as a core statement lens between the same plain statement types. -/
 def StatementLens.ofLegacy
     (lens : Statement.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut) :
-    StatementLens (protocol pSpec) OuterStmtIn InnerStmtIn (fun _ => OuterStmtOut)
-      (fun _ => InnerStmtOut) where
+    StatementLens (protocol pSpec) OuterStmtIn InnerStmtIn OuterStmtOut InnerStmtOut where
   proj := lens.proj
   lift x _ t := lens.lift x t
 
@@ -51,10 +50,8 @@ statement and witness, lifted by the legacy context lift. -/
 def ContextLens.ofLegacy
     (lens : Context.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut OuterWitIn OuterWitOut
       InnerWitIn InnerWitOut) :
-    ContextLens plainRoles (protocol pSpec) OuterStmtIn InnerStmtIn (fun _ => OuterWitIn)
-      (fun _ => InnerWitIn)
-      (fun _ => OuterStmtOut) (fun _ => InnerStmtOut) (fun _ => OuterStmtOut × OuterWitOut)
-      (fun _ => InnerStmtOut × InnerWitOut) where
+    ContextLens plainRoles (protocol pSpec) OuterStmtIn InnerStmtIn OuterWitIn InnerWitIn
+      OuterStmtOut InnerStmtOut OuterWitOut InnerWitOut where
   stmt := StatementLens.ofLegacy lens.stmt
   wit :=
     { proj x w := lens.wit.proj (x, w)
@@ -122,7 +119,8 @@ theorem embedProver_liftContext
       InnerWitIn InnerWitOut)
     (P : _root_.Prover oSpec InnerStmtIn InnerWitIn InnerStmtOut InnerWitOut pSpec) :
     embedProver (P.liftContext lens) =
-      Interactive.Prover.liftContext (ContextLens.ofLegacy (pSpec := pSpec) lens).stmt.proj
+      Interactive.Generic.ProverStrategy.liftContext
+        (ContextLens.ofLegacy (pSpec := pSpec) lens).stmt.proj
         (ContextLens.ofLegacy lens).wit (embedProver P) := by
   funext x w
   exact embedFrom_liftContext lens P x w n 0 (Nat.zero_add n) _
@@ -135,8 +133,10 @@ theorem embedReduction_liftContext
     embedReduction (R.liftContext lens) =
       (embedReduction R).liftContext (ContextLens.ofLegacy lens) := by
   simp only [embedReduction, _root_.Reduction.liftContext, Interactive.Reduction.liftContext,
-    embedProver_liftContext, embedVerifier_liftContext, Interactive.Prover.liftContext,
-    Interactive.Prover.withCoins, Interactive.Prover.simulate_mapOutput]
+    embedProver_liftContext, embedVerifier_liftContext,
+      Interactive.Generic.ProverStrategy.liftContext,
+    Interactive.Generic.ProverStrategy.withCoins,
+      Interactive.Generic.ProverStrategy.simulate_mapOutput]
   rfl
 
 end Legacy

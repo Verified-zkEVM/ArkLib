@@ -16,7 +16,7 @@ a uniform challenge. The input polynomial, not the sent message, decides the out
 
 namespace Sumcheck.SingleRoundTest
 
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec MeasureTheory
 open scoped ENNReal NNReal
 
@@ -28,11 +28,11 @@ variable {R : Type} [CommSemiring R] {deg : ℕ} {ι : Type} (amb : OracleSpec �
 
 /-- The one-round prover that commits to `q` and outputs `finish c` on the challenge `c`. -/
 def oneRound {Out : Type} (q : R⦃≤ deg⦄[X]) (finish : R → Out) (c₀ : R) :
-    Prover oracleRoles amb (protocol R deg 1) (fun _ => Out) :=
+    OracleProverStrategy amb (protocol R deg 1) (fun _ => Out) :=
   foldRounds (State := fun _ => R) (fun _ _ => q) (fun _ _ _ c => c) finish 1 c₀
 
 /-- The one-round transcript of the message `q` and the challenge `c`. -/
-def tr1 (q : R⦃≤ deg⦄[X]) (c : R) : Transcript oracleRoles (protocol R deg 1) :=
+def tr1 (q : R⦃≤ deg⦄[X]) (c : R) : OracleTranscript (protocol R deg 1) :=
   foldTranscript (State := fun _ => R) (fun _ _ => q) (fun _ _ c => c) 1 c fun _ => c
 
 /-- The transcript records the message and the challenge. -/
@@ -65,7 +65,7 @@ theorem verdict_fail (stmt : Spec.StatementRound R 1 0) (q : R⦃≤ deg⦄[X]) 
 /-- The outcome of a one-round run at the challenge `c`. -/
 abbrev Outcome1 (Out : Type) :=
   Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
-    (fun _ => Spec.StatementRound R 1 (Fin.last 1) × ∀ i, Spec.OracleStatement R 1 deg i)
+    (Spec.StatementRound R 1 (Fin.last 1) × ∀ i, Spec.OracleStatement R 1 deg i)
 
 /-- The outcome of the committed run at the challenge `c`. -/
 noncomputable def outcome1 {Out : Type} (q : R⦃≤ deg⦄[X]) (finish : R → Out)

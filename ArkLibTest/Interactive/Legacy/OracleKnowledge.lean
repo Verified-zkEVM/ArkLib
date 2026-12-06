@@ -94,14 +94,10 @@ def five : ∀ i, InStmt i := fun _ => (5 : Nat)
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
-    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay)
-      (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
-    letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
-    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundnessWith oracle (legacyRel relIn)
-      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn (oracleProtocol twoWay) relOut)
+    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundnessWith oracle relIn
+      relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay))
       (liftOracleExtractor logExtractor.withCoins) ε ↔
       (sharedVerifier.toVerifier.liftOracles
         (targetSpec := unifSpec + shared)).knowledgeSoundnessWith
@@ -112,14 +108,10 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec shared)
     (relIn : Set ((Nat × ∀ i, InStmt i) × Nat)) (relOut : Set ((Nat × ∀ i, OutCopy i) × Nat))
     (ε : NNReal) :
-    letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
-    letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay)
-      (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i))) := ⊤
-    letI : MeasurableSpace Nat := ⊤
     let oracle := world.prod
       (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := twoWay))))
-    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundness oracle (legacyRel relIn)
-      ((legacyRel relOut).const _) (knowledgeOutputDecoderOn (oracleProtocol twoWay) relOut) ε ↔
+    (embedOracleVerifier sharedVerifier).classicalKnowledgeSoundness oracle relIn
+      relOut (knowledgeOutputDecoderOn (oracleProtocol twoWay)) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins shared (Nat × ∀ i, InStmt i) Nat Nat twoWay,
         (sharedVerifier.toVerifier.liftOracles
           (targetSpec := unifSpec + shared)).knowledgeSoundnessWith
@@ -162,7 +154,7 @@ def legacyAnswers (b : Bool) : QueryImpl (shared + [twoWay.Challenge]ₒ) Id :=
 /-- The verdict, the verifier's output oracles, and the extracted witness of an oracle
 extraction game. -/
 def gameOutputs (z : Outcome oracleRoles (oracleProtocol twoWay)
-    (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (fun _ => Nat × (∀ i, OutCopy i)) × Option Nat) :
+    (fun _ => (Nat × (∀ i, OutCopy i)) × Nat) (Nat × (∀ i, OutCopy i)) × Option Nat) :
     Option (Nat × Nat × Nat) × Option Nat :=
   (z.1.2.2.map fun t => (t.1, t.2 true, t.2 false), z.2)
 

@@ -70,16 +70,16 @@ witnesses at every transcript, given step maps and identity root and leaf maps. 
 holds. -/
 def natState (protocol : Protocol) (step : ∀ {a next}, Cursor.Spine protocol (.liftBind a next)
     → Nat → Nat) :
-    KnowledgeStateFunction plainRoles protocol Unit (fun _ _ => Nat) (fun _ => Nat) (fun _ => True)
+    KnowledgeStateFunction plainRoles protocol Unit (fun _ _ => Nat) (fun _ => Nat)
       (fun _ _
       => True)
       (fun _ _ _ => True) where
   Witness _ {_} _ _ := Nat
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w
+  extractRoot _ w := some w
   extractStep _ {_ _} pathPrefix _ _ w := step pathPrefix w
   extractLeaf _ _ _ w := w
-  emptyTranscript _ _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
   proverMove _ _ _ _ _ _ _ := trivial
   fullTranscript _ _ _ _ _ := trivial
 
@@ -132,12 +132,12 @@ def deepStages : deepState.MeasuredStages Nat where
   leaf _ _ _ := BudgetedProgram.ofFun _
 
 /-- The chain transcript. -/
-def chainPath : (n : Nat) → Transcript plainRoles (chain n)
+def chainPath : (n : Nat) → Transcript (chain n)
   | 0 => ⟨⟩
   | n + 1 => ⟨(), chainPath n⟩
 
 /-- The transcript of `deep` whose first message is `n`. -/
-def deepPath (n : Nat) : Transcript plainRoles deep := ⟨n, chainPath n⟩
+def deepPath (n : Nat) : Transcript deep := ⟨n, chainPath n⟩
 
 -- Disposition MP-063.
 /-- Every chain stage has budget at most one. -/
@@ -185,7 +185,7 @@ theorem deep_budget (n : Nat) : (deepStages.programAlong () (deepPath n)).budget
 -- Disposition MP-081.
 /-- Locally unit-cost instruction programs can have no global composed budget. -/
 theorem no_global_budget_of_stage_bound :
-    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript plainRoles deep,
+    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript deep,
       ¬ (deepStages.programAlong () tr).budget ≤ bound := by
   refine ⟨deepStages_budgetAtMost, fun bound => ⟨deepPath (bound + 1), ?_⟩⟩
   rw [deep_budget]
@@ -234,7 +234,7 @@ theorem deep_recorded_cost (n w : Nat) :
 -- Disposition MP-119.
 /-- No global bound controls actual instruction cost, despite local budget one. -/
 theorem no_global_cost_bound_of_stage_bound :
-    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript plainRoles deep,
+    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript deep,
       ¬ (deepStages.programAlong () tr).program.CostAtMost bound := by
   refine ⟨deepStages_budgetAtMost, fun bound => ⟨deepPath (bound + 1), fun h => ?_⟩⟩
   have cost_le := h.runAdd_le
@@ -246,29 +246,29 @@ theorem no_global_cost_bound_of_stage_bound :
 
 -- Disposition MP-137.
 /-- The path-length bound applies without unfolding the chosen branch. -/
-example (tr : Transcript plainRoles deep) :
+example (tr : Transcript deep) :
     (deepStages.programAlong () tr).program.CostAtMost
       ((completeSpine plainRoles tr).length • (1 : Nat)) :=
   deepStages.programAlong_costAtMost_nsmul deepStages_budgetAtMost () tr
 
 -- Disposition MP-142.
 /-- On the empty protocol, stages with zero root and leaf bounds cost nothing. -/
-example {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript plainRoles
+example {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
     (.pure ⟨⟩ : Protocol) → Type}
-    {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Transcript plainRoles (.pure ⟨⟩ : Protocol))
+    {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+    {validOutput : (stmt : StmtIn) → (tr : Transcript (.pure ⟨⟩ : Protocol))
       → W stmt tr →
       Prop}
-    (F : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) StmtIn W WitIn admissible relIn
+    (F : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) StmtIn W WitIn relIn
       validOutput)
     (stages : F.MeasuredStages Nat) {stepBound : Nat} (h : stages.BudgetAtMost 0 stepBound 0)
-    (stmt : StmtIn) (tr : Transcript plainRoles (.pure ⟨⟩ : Protocol)) :
+    (stmt : StmtIn) (tr : Transcript (.pure ⟨⟩ : Protocol)) :
     (stages.programAlong stmt tr).program.CostAtMost 0 := by
   simpa [completeSpine, Cursor.Spine.length] using stages.programAlong_costAtMost_nsmul h stmt tr
 
 -- Disposition MP-149.
 /-- The empty transcript has length zero. -/
-example (tr : Transcript plainRoles (.pure ⟨⟩ : Protocol)) :
+example (tr : Transcript (.pure ⟨⟩ : Protocol)) :
     (completeSpine plainRoles tr).length = 0 := rfl
 
 -- Disposition MP-152.
@@ -286,20 +286,20 @@ example :
 
 /-- On the empty protocol, the leaf map doubles and the root map increments. -/
 def endpointState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Unit
-    (fun _ _ => Nat) (fun _ => Nat) (fun _ => True) (fun _ _ => True) (fun _ _ _ => True) where
+    (fun _ _ => Nat) (fun _ => Nat) (fun _ _ => True) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Nat
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w + 1
+  extractRoot _ w := some (w + 1)
   extractStep _ {_ _} pathPrefix := nomatch pathPrefix
   extractLeaf _ _ _ w := w + w
-  emptyTranscript _ _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
   proverMove pathPrefix := nomatch pathPrefix
   fullTranscript _ _ _ _ _ := trivial
 
 /-- Both endpoints request one addition. -/
 def endpointStages : endpointState.MeasuredStages Nat where
-  root _ := ⟨addProgram (fun w => (w, 1)), 1, addProgram_realizes _,
-    addProgram_costAtMost_one _⟩
+  root _ := (BudgetedProgram.ofFun some).comp
+    ⟨addProgram (fun w => (w, 1)), 1, addProgram_realizes _, addProgram_costAtMost_one _⟩
   step _ _ _ pathPrefix := nomatch pathPrefix
   leaf _ _ _ := ⟨addProgram (fun w => (w, w)), 1, addProgram_realizes _,
     addProgram_costAtMost_one _⟩
@@ -321,10 +321,11 @@ example : (endpointStages.programAlong () ⟨⟩).program.CostAtMost 2 :=
 
 /-- The leaf runs first and the root second, and both additions are recorded. -/
 example (w : Nat) :
-    recorded (endpointStages.programAlong () ⟨⟩).program w = (w + w + 1, 2) := rfl
+    recorded (endpointStages.programAlong () ⟨⟩).program w = (some (w + w + 1), 2) := rfl
 
 /-- Running the root before the leaf would give eight, rather than seven. -/
-example : (recorded (endpointStages.programAlong () ⟨⟩).program 3).1 ≠ (3 + 1) + (3 + 1) := by
+example :
+    (recorded (endpointStages.programAlong () ⟨⟩).program 3).1 ≠ some ((3 + 1) + (3 + 1)) := by
   decide
 
 /-- Three unit messages. -/
@@ -359,28 +360,28 @@ def orderedStages : orderedState.MeasuredStages Nat where
   leaf _ _ _ := BudgetedProgram.ofFun _
 
 /-- The transcript of `orderedProtocol`. -/
-def orderedPath : Transcript plainRoles orderedProtocol := ⟨(), (), (), ⟨⟩⟩
+def orderedPath : Transcript orderedProtocol := ⟨(), (), (), ⟨⟩⟩
 
 /-- The extracted witness and recorded cost of the ordered extraction. -/
-def orderedObservation (w : Nat) : Nat × Nat :=
+def orderedObservation (w : Nat) : Option Nat × Nat :=
   recorded (orderedStages.programAlong () orderedPath).program w
 
 -- Disposition MP-183.
 /-- Both charged programs execute, with the intervening uncharged map, on every input. -/
-example (w : Nat) : orderedObservation w = (w + w + 6, 2) := rfl
+example (w : Nat) : orderedObservation w = (some (w + w + 6), 2) := rfl
 
 -- Disposition MP-186.
 /-- Swapping the charged stages would give eighteen, rather than twelve. -/
-example : (orderedObservation 3).1 ≠ (3 + 1 + 5) + (3 + 1 + 5) := by decide
+example : (orderedObservation 3).1 ≠ some ((3 + 1 + 5) + (3 + 1 + 5)) := by decide
 
 -- Disposition MP-189.
 /-- Omitting the zero-charge middle map would give seven, rather than twelve. -/
-example : (orderedObservation 3).1 ≠ 3 + 3 + 1 := by decide
+example : (orderedObservation 3).1 ≠ some (3 + 3 + 1) := by decide
 
 /-- Checks the ordered extraction at sample witnesses. -/
 def checkOrderedObservation : IO Unit := do
   for w in [0, 3, 19] do
-    unless orderedObservation w == (w + w + 6, 2) do
+    unless orderedObservation w == (some (w + w + 6), 2) do
       throw (IO.userError "Composed extraction changed stage order or omitted a stage")
   IO.println "Ordered extraction preserves both charged stages and the uncharged middle map."
 
@@ -390,7 +391,7 @@ def checkOrderedObservation : IO Unit := do
 #eval checkOrderedObservation
 
 -- Disposition MP-202.
-/-- info: (4, 4) -/
+/-- info: (some 4, 4) -/
 #guard_msgs in
 #eval recorded (deepStages.programAlong () (deepPath 4)).program 0
 

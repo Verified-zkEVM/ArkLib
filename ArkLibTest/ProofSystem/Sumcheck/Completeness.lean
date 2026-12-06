@@ -33,7 +33,7 @@ variable {ι : Type} (ambient : OracleSpec ι) {σ : Type} (init : ProbComp σ)
 example :
     letI : MeasurableSpace (HonestOutcome F 2 3) := ⊤
     Interactive.completeness (roundRelation F 2 3 D₂ 0)
-      ((roundRelation F 2 3 D₂ (Fin.last 3)).const _) (judgement F 2 3 D₂)
+      (roundRelation F 2 3 D₂ (Fin.last 3)) (judgement F 2 3)
       (fun x _ => 𝒟[((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3))).experiment
         (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2)) _)]) 0 := by
@@ -47,9 +47,9 @@ example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement 
     1 ≤ 𝒟[((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2))).experiment
       (liftComp ((verifier F 1 2 D₂ ambient).run stmt oStmt (honestProver D₂ stmt oStmt)) _)]
-        {obs | (judgement F 1 2 D₂).honest obs} := by
+        {obs | (judgement F 1 2).honest (roundRelation F 1 2 D₂ (Fin.last 2)) obs} := by
   let : MeasurableSpace (HonestOutcome F 1 2) := ⊤
-  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2 (stmt, oStmt) () h
+  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩) (stmt, oStmt) () h
   simp only [tsub_zero, OracleVerifier.runWithCoins_liftProver] at hmass
   exact hmass
 
@@ -66,7 +66,7 @@ example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement 
 /-- The zero-polynomial claim with target zero satisfies the round-`0` relation, so the theorem
 is not vacuous on it. -/
 example (stmt : Spec.StatementRound F 2 0) (htarget : stmt.target = 0) :
-    (roundRelation F 1 2 D₂ 0).rel (stmt, fun _ => 0) () := by
+    ((stmt, fun _ => 0), ()) ∈ roundRelation F 1 2 D₂ 0 := by
   obtain ⟨target, chs⟩ := stmt
   change target = 0 at htarget
   subst htarget
@@ -104,7 +104,7 @@ theorem honestMessage_X_eval (c : F) :
   rw [MvPolynomial.eval_evalExcept, MvPolynomial.eval_X, Fin.insertNth_apply_same]
 
 /-- The claim `(stmtX, X₀)` lies in the round-`0` Sumcheck relation. -/
-theorem relation_X : (roundRelation F 1 1 D₂ 0).rel (stmtX, fun _ => polyX) () := by
+theorem relation_X : ((stmtX, fun _ => polyX), ()) ∈ roundRelation F 1 1 D₂ 0 := by
   refine (Spec.SingleRound.projected_sum_iff_relationRound F 1 1 D₂ 0 stmtX polyX).1 ?_
   rw [Finset.sum_map_toList]
   change ∑ x ∈ Finset.univ.map D₂,
@@ -160,9 +160,9 @@ example :
       (@StatefulOracle.fresh _ _ (challengeSampleable F 1 1))).experiment
       (liftComp ((verifier F 1 1 D₂ ambient).run stmtX (fun _ => polyX)
         (honestProver D₂ stmtX fun _ => polyX)) _)]
-        {obs | (judgement F 1 1 D₂).honest obs} := by
+        {obs | (judgement F 1 1).honest (roundRelation F 1 1 D₂ (Fin.last 1)) obs} := by
   let : MeasurableSpace (HonestOutcome F 1 1) := ⊤
-  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩).2
+  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩)
     (stmtX, fun _ => polyX) () relation_X
   simp only [tsub_zero, OracleVerifier.runWithCoins_liftProver] at hmass
   exact hmass
