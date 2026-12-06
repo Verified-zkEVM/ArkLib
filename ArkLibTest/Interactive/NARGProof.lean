@@ -75,9 +75,8 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
 
 private def trueBit : Relation Bool := .ofRel (fun (b : Bool) (_ : Unit) => b = true)
 
-private def copyBit : NARG.Reduction emptySpec Bool (fun _ => Unit) Unit Bool
-    (fun _ => Bool) where
-  prover stmt _ := pure ⟨(), pure stmt⟩
+private def copyBit : NARG.Reduction emptySpec Bool Unit Unit Bool Unit where
+  prover stmt _ := pure ⟨(), pure (stmt, ())⟩
   verifier.verify stmt _ := pure stmt
 
 private theorem copy_sound (Q : ℕ) :
@@ -92,7 +91,7 @@ private theorem copy_sound (Q : ℕ) :
 
 -- Both reductions copy their input bit. The first decision adds zero queries to the second budget.
 example (Q : ℕ) : NARG.Verifier.soundness
-    (NARG.Reduction.seq copyBit (fun _ b => ⟨b, ()⟩) copyBit).verifier
+    (NARG.Reduction.seq copyBit copyBit).verifier
     world counts trueBit.language trueBit.language Q 0 := by
   have h := NARG.Verifier.soundness_seq copyBit.verifier copyBit.verifier
     trueBit.language trueBit.language trueBit.language world counts Q 0 0 0

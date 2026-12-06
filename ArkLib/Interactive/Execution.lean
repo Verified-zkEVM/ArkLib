@@ -240,26 +240,22 @@ def Verifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient
 /-- Run a reduction on the input statement `stmt` and witness `wit`: the verifier's run
 against the honest prover `R.prover stmt wit`. -/
 def Reduction.runOutcome {ι : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {StmtOut : Type}
-    {ProverOut : Transcript protocol → Type}
-    (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut) (stmt : StmtIn)
-      (wit : WitIn stmt) :
+    {protocol : Protocol} {StmtIn WitIn StmtOut WitOut : Type}
+    (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut) (stmt : StmtIn) (wit : WitIn) :
     OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol)) (Outcome plainRoles
-      protocol ProverOut StmtOut) :=
+      protocol (fun _ => StmtOut × WitOut) StmtOut) :=
   R.verifier.runWithCoins stmt (R.prover stmt wit)
 
 /-- `Reduction.runOutcome` with rejection as failure of `OptionT`: an accepted run returns the
 transcript, the prover's output and the output statement. -/
 def Reduction.run {ι : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {StmtOut : Type}
-    {ProverOut : Transcript protocol → Type}
-    (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut) (stmt : StmtIn)
-      (wit : WitIn stmt) :
+    {protocol : Protocol} {StmtIn WitIn StmtOut WitOut : Type}
+    (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut) (stmt : StmtIn) (wit : WitIn) :
     OptionT (OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol)))
-      ((tr : Transcript protocol) × ProverOut tr × StmtOut) :=
+      (Transcript protocol × (StmtOut × WitOut) × StmtOut) :=
   OptionT.mk do
     let ⟨tr, out, verdict⟩ ← R.runOutcome stmt wit
-    pure (verdict.map fun t => ⟨tr, out, t⟩)
+    pure (verdict.map fun t => (tr, out, t))
 
 /-! ### Simulating a run -/
 

@@ -198,9 +198,9 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
-    Interactive.completeness (legacyRel relIn) (legacyRel relOut)
-        (OutputJudgement.ofOutcome (legacyRel relOut) (fun _ o => some o.1)
-          Interactive.Extractor.OutputReader.ofPair)
+    Interactive.completeness (Relation.ofRel fun stmt wit => (stmt, wit) ∈ relIn)
+        (Relation.ofRel fun stmt wit => (stmt, wit) ∈ relOut)
+        (OutputJudgement.ofProverOutput fun stmt wit => (stmt, wit) ∈ relOut)
         (fun stmt wit => 𝒟[(world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
           ((embedOracleVerifier R.verifier).runWithCoins stmt.1 stmt.2
@@ -217,14 +217,14 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
           (embedOracleProver R.prover stmt.1 stmt.2 wit)) _)]
-        {obs | (OutputJudgement.ofOutcome (legacyRel relOut) (fun _ o => some o.1)
-          Interactive.Extractor.OutputReader.ofPair).honest obs} =
+        {obs | (OutputJudgement.ofProverOutput (roles := oracleRoles)
+          (protocol := oracleProtocol pSpec) fun stmt wit => (stmt, wit) ∈ relOut).honest obs} =
       𝒟[(world.prod (.ofStateless
           (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedVerifier R.verifier.toVerifier).run stmt
           (embedProver R.prover stmt wit)) _)]
-        {obs | (OutputJudgement.ofOutcome (legacyRel relOut) (fun _ o => some o.1)
-          Interactive.Extractor.OutputReader.ofPair).honest obs} := by
+        {obs | (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := protocol pSpec)
+          fun stmt wit => (stmt, wit) ∈ relOut).honest obs} := by
     intro stmt wit
     refine (evalDist_experiment_embedOracleVerifier_run world _ R.verifier stmt.1 stmt.2
       _ _).trans ?_

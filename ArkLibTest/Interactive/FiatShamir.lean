@@ -39,11 +39,11 @@ private def world : StatefulOracle unifSpec worldSpec where
   init := pure false
   impl := ⟨fun _ => fun seen => pure (seen, true)⟩
 
-private def reduction : Proof worldSpec protocol Unit (fun _ => Unit) where
+private def reduction : Proof worldSpec protocol Unit Unit where
   prover _ _ := do
     let coin : Fin 2 ← liftM ((unifSpec + worldSpec).query (.inl 1))
     let seen : Bool ← liftM ((unifSpec + worldSpec).query (.inr ()))
-    return ⟨coin == 1, pure fun c => pure ⟨if seen then !c else c, pure ()⟩⟩
+    return ⟨coin == 1, pure fun c => pure ⟨if seen then !c else c, pure ((), ())⟩⟩
   verifier.verify _ tr := do
     let seen : Bool ← liftM (worldSpec.query ())
     if seen && ((show Bool from tr.2.1) == tr.2.2.1) then pure () else failure
@@ -64,7 +64,7 @@ run_cmd do
   unless dist.prob (false, some ()) == 1 / 2 && dist.prob (true, some ()) == 1 / 2 do
     throwError "the compiler should preserve the fair first message and accept both branches"
 
-private def rejecting : Proof worldSpec protocol Unit (fun _ => Unit) :=
+private def rejecting : Proof worldSpec protocol Unit Unit :=
   { reduction with verifier := ⟨fun _ _ => failure⟩ }
 
 run_cmd do

@@ -461,55 +461,50 @@ private theorem compatible_of_mem_support_runWithCoins {ProverOut : OracleTransc
 statements with oracle data is complete for `V.Compatible`, the lifted verifier with the lifted
 prover is complete with the same error. With `ε = 0` this is the transfer of perfect
 completeness. -/
-theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
-    {InnerWit : InnerIn × inputsI.Data → Type}
-    {OuterO InnerO : OracleTranscript protocol → Type}
+theorem liftContext_completeness {OuterWit InnerWit OuterWitOut InnerWitOut : Type}
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI
       outputsO outputsI)
-    (witLens : WitnessLens oracleRoles protocol lens.toStatementLens.proj OuterWit InnerWit
-      OuterO InnerO)
+    (witLens : WitnessLens oracleRoles protocol (OuterIn × inputsO.Data) OuterWit InnerWit
+      (OracleVerifier.Output OuterOut outputsO × OuterWitOut)
+      (OracleVerifier.Output InnerOut outputsI × InnerWitOut))
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
-    (prover : (stmt : InnerIn × inputsI.Data) → InnerWit stmt →
-      OracleProverStrategy (unifSpec + ambient) protocol InnerO)
+    (prover : InnerIn × inputsI.Data → InnerWit →
+      OracleProverStrategy (unifSpec + ambient) protocol
+        fun _ => OracleVerifier.Output InnerOut outputsI × InnerWitOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {inputO : Relation (OuterIn × inputsO.Data)}
-    {inputI : Relation (InnerIn × inputsI.Data)}
-    {outputO : Relation (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : Relation (OracleVerifier.Output InnerOut outputsI)}
-    {readStatementO : ∀ tr, OuterO tr → Option (OracleVerifier.Output OuterOut outputsO)}
-    {readStatementI : ∀ tr, InnerO tr → Option (OracleVerifier.Output InnerOut outputsI)}
-    {readWitnessO :
-      ∀ obs : Outcome oracleRoles protocol OuterO (OracleVerifier.Output OuterOut outputsO), ∀ t,
-      obs.2.2 = some t → Option (outputO.Witness t)}
-    {readWitnessI :
-      ∀ obs : Outcome oracleRoles protocol InnerO (OracleVerifier.Output InnerOut outputsI), ∀ t,
-      obs.2.2 = some t → Option (outputI.Witness t)}
-    {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
-    {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
-    (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI witnessO witnessI
-      (OutputJudgement.ofOutcome outputO readStatementO readWitnessO).honest
-      (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest V.Compatible)
-    (h : letI : MeasurableSpace (Outcome oracleRoles protocol InnerO
+    {inputO : OuterIn × inputsO.Data → OuterWit → Prop}
+    {inputI : InnerIn × inputsI.Data → InnerWit → Prop}
+    {outputO : OracleVerifier.Output OuterOut outputsO → OuterWitOut → Prop}
+    {outputI : OracleVerifier.Output InnerOut outputsI → InnerWitOut → Prop} {ε : ℝ≥0∞}
+    (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI
+      (OutputJudgement.ofProverOutput (roles := oracleRoles) (protocol := protocol)
+        outputO).honest
+      (OutputJudgement.ofProverOutput (roles := oracleRoles) (protocol := protocol)
+        outputI).honest
+      V.Compatible)
+    (h : letI : MeasurableSpace (Outcome oracleRoles protocol
+          (fun _ => OracleVerifier.Output InnerOut outputsI × InnerWitOut)
           (OracleVerifier.Output InnerOut outputsI)) := ⊤
-      Interactive.completeness inputI outputI
-        (OutputJudgement.ofOutcome outputI readStatementI readWitnessI)
-        (fun x w => 𝒟[oracle.experiment (V.runWithCoins x.1 x.2 (prover x (witnessI x w)))]) ε) :
-    letI : MeasurableSpace (Outcome oracleRoles protocol OuterO
+      Interactive.completeness (Relation.ofRel inputI) (Relation.ofRel outputI)
+        (OutputJudgement.ofProverOutput outputI)
+        (fun x w => 𝒟[oracle.experiment (V.runWithCoins x.1 x.2 (prover x w))]) ε) :
+    letI : MeasurableSpace (Outcome oracleRoles protocol
+        (fun _ => OracleVerifier.Output OuterOut outputsO × OuterWitOut)
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
-    Interactive.completeness inputO outputO
-      (OutputJudgement.ofOutcome outputO readStatementO readWitnessO)
+    Interactive.completeness (Relation.ofRel inputO) (Relation.ofRel outputO)
+      (OutputJudgement.ofProverOutput outputO)
       (fun x w => 𝒟[oracle.experiment ((V.liftContext lens).runWithCoins x.1 x.2
-        (Generic.ProverStrategy.liftContext lens.toStatementLens.proj witLens prover x
-          (witnessO x w)))]) ε := by
-  let : MeasurableSpace
-      (Outcome oracleRoles protocol OuterO (OracleVerifier.Output OuterOut outputsO)) := ⊤
-  let : MeasurableSpace
-      (Outcome oracleRoles protocol InnerO (OracleVerifier.Output InnerOut outputsI)) := ⊤
+        (Generic.ProverStrategy.liftContext lens.toStatementLens.proj witLens prover x w))])
+      ε := by
+  let : MeasurableSpace (Outcome oracleRoles protocol
+    (fun _ => OracleVerifier.Output OuterOut outputsO × OuterWitOut)
+    (OracleVerifier.Output OuterOut outputsO)) := ⊤
+  let : MeasurableSpace (Outcome oracleRoles protocol
+    (fun _ => OracleVerifier.Output InnerOut outputsI × InnerWitOut)
+    (OracleVerifier.Output InnerOut outputsI)) := ⊤
   intro stmt w hrel
-  obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
-  have hI := h _ w' hrel'
+  have hI := h _ _ (hlens.proj_complete stmt w hrel)
   dsimp only [Generic.ProverStrategy.liftContext] at hI ⊢
-  rw [hw'] at hI
   rw [liftContext_runWithCoins_mapOutput, StatefulOracle.experiment_map]
   rw [← prEvent_eq_evalDist_of_discrete] at hI ⊢
   refine le_trans hI (prEvent_le_map_of_support _ _ _ _ fun obs hobs hhon => ?_)

@@ -67,12 +67,12 @@ languages are already sets, which soundness takes directly. The embedded games b
 
 **Completeness** (`completeness_iff`). For a legacy reduction `R`, the following are equivalent:
 
-- `(embedReduction R).completeness oracle (legacyRel relIn) ((legacyRel relOut).const _)
-  (fun _ o => some o.1) Interactive.Extractor.OutputReader.ofPair (fun _ w => w) ε`
+- `(embedReduction R).completeness oracle (fun stmt wit => (stmt, wit) ∈ relIn)
+  (fun stmt wit => (stmt, wit) ∈ relOut) ε`
 - `R.completeness world.init world.impl relIn relOut ε`
 
-The interaction-layer judgement reads the prover's output statement and witness, and
-requires the verifier's statement to equal the prover's. This matches the legacy event
+The interaction-layer completeness takes the prover's output statement and witness directly,
+and requires the verifier's statement to equal the prover's. This matches the legacy event
 `(stmtOut, witOut) ∈ relOut ∧ prvStmtOut = stmtOut`.
 
 **Soundness** (`soundness_iff`). For a legacy verifier `V`, the following are equivalent:

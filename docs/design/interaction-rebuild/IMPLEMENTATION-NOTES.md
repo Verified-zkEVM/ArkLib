@@ -1018,18 +1018,18 @@ on the end-decided program, without assuming that decision queries commute with 
 **Code.** `Reduction.append` and `OracleReduction.append` in
 [`Composition/Reduction.lean`](../../../ArkLib/Interactive/Composition/Reduction.lean) pair the
 composed verifier with `Generic.ProverStrategy.append`. The prefix prover hands over a statement, or
-a statement with its oracle data, and a witness whose type may depend on it. The composed prover
-casts the suffix prover's output to the split transcript (`splitOut.ofAppend`). The run laws
+a statement with its oracle data, and a witness of a plain type. The suffix prover's output type
+does not depend on the transcript, so the composed prover needs no cast. The run laws
 `Reduction.append_runOutcome`, `OracleReduction.append_runOutcome` and
 `OracleReduction.append_runOutcome_eq_onAccept` are equalities of open oracle programs.
 
 [`Security/Composition/Completeness.lean`](../../../ArkLib/Interactive/Security/Composition/Completeness.lean)
 proves `Reduction.append_completeness` and `OracleReduction.append_completeness` with error
-`ε₁ + ε₂`. Both take two premises.
+`ε₁ + ε₂`. Both take the completeness of the prefix stage and of every suffix stage. The
+intermediate relation relates the handed-over statement and witness, so no premise is needed to
+identify the suffix prover. Besides the two completeness hypotheses, both theorems take one
+premise.
 
-- `hglue` says that on an honest prefix outcome the intermediate witness read from it converts
-  back to the handed-over witness. Without it, the suffix's completeness speaks about a different
-  suffix prover from the one in the composed run.
 - `hreorder` says that the experiment over the composed run has the same law as the experiment
   over the boundary-decided run (`Reduction.appendBoundaryRun`,
   `OracleReduction.appendBoundaryRun`). A counter oracle shows that the premise is needed. Let
@@ -1045,4 +1045,4 @@ composed run therefore equals a run that outputs the suffix output data
 
 **Disposition.** Premise-required: `hreorder`, discharged in the two cases above.
 `ArkLibTest/Interactive/Reduction/AppendCompleteness.lean` composes two perfectly complete stages
-whose middle witness type depends on the middle statement.
+whose middle witness is tagged with the middle statement it is for.
