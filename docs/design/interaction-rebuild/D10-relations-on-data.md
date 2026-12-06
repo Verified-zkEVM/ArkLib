@@ -32,11 +32,12 @@ The following go away in the Interactive layer and its consumers (Sumcheck, FRI,
   `pairWitness`, in the composed reductions (`ArkLib/Interactive/Composition/Reduction.lean`, lines
   110, 212, 413, 455 and 513), and in sequential completeness
   (`ArkLib/Interactive/Security/Composition/Completeness.lean`). In the composed reductions it
-  transports both the prover's output and the verifier's verdict. In every case the cast
-  transports a dependent output or witness along the split of an appended transcript: a value
-  indexed by the shape path, or, at `Composition/Reduction.lean:95–112`, by the full suffix
-  transcript. With plain output types (record D11) and plain witnesses, none of these uses
-  remains;
+  transports both the prover's output and the verifier's verdict. `pairWitness` is generic over
+  an equality of dependent pairs; its caller in sequential completeness supplies the equality
+  from the split of an appended transcript. In the composition uses the cast transports a
+  dependent output or witness along that split: a value indexed by the shape path, or, at
+  `Composition/Reduction.lean:95–112`, by the full suffix transcript. With plain output types
+  (record D11) and plain witnesses, none of these uses remains;
 - the witness decoders of `OutputJudgement` (`ArkLib/Interactive/Security/Model.lean:87`) and
   the sigma-typed extraction outcome (`ExtractionInterface.experiment`,
   `ArkLib/Interactive/Security/Extractor.lean:66`), which become plain products
