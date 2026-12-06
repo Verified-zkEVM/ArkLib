@@ -1025,8 +1025,10 @@ does not depend on the transcript, so the composed prover needs no cast. The run
 
 [`Security/Composition/Completeness.lean`](../../../ArkLib/Interactive/Security/Composition/Completeness.lean)
 proves `Reduction.append_completeness` and `OracleReduction.append_completeness` with error
-`ε₁ + ε₂`. The intermediate relation relates the handed-over statement and witness, so no
-premise is needed to identify the suffix prover. Both theorems take one premise.
+`ε₁ + ε₂`. Both take the completeness of the prefix stage and of every suffix stage. The
+intermediate relation relates the handed-over statement and witness, so no premise is needed to
+identify the suffix prover. Besides the two completeness hypotheses, both theorems take one
+premise.
 
 - `hreorder` says that the experiment over the composed run has the same law as the experiment
   over the boundary-decided run (`Reduction.appendBoundaryRun`,

@@ -21,9 +21,10 @@ This file proves that an appended reduction `R₁.append R₂` is complete with 
 
 `R₁` is complete from the input relation to an intermediate relation `mid`, and each `R₂ path`
 from `mid` to an output relation `output`. The composition is complete from the input relation to
-`output`. The composed judgement reads the output statement and witness with the suffix's readers
-at the split transcript. Both relations are plain: a caller whose intermediate relation depends
-on the prefix path records that path in the intermediate statement.
+`output`. The prefix prover hands its output pair `(stmtMid, witMid)` directly to the suffix
+prover, and the composed prover's output is the suffix prover's output pair, unchanged. Both
+relations are plain: a caller whose intermediate relation depends on the prefix path records that
+path in the intermediate statement.
 
 ## Proof outline
 
@@ -35,24 +36,22 @@ on the prefix path records that path in the intermediate statement.
    least `1 - ε₁`.
 3. The second stage runs `R₂ path` from the ambient state that the prefix left
    (`simulateQ_simulateQ_suffixQueries`). The challenge handler has unit state, so each `R₂ path`
-   must be complete from every ambient start state. The hypothesis `hglue` says that the witness
-   that `R₂ path`'s completeness talks about is the one the prefix prover handed over. The suffix's
-   honest event then has probability at least `1 - ε₂`, and it is the composed honest event
-   (`splitJudgement_honest_append`).
+   must be complete from every ambient start state. On the prefix's honest event, the pair that
+   the prefix prover handed over satisfies `mid`, so the suffix's honest event has probability at
+   least `1 - ε₂`. The composed prover outputs the suffix prover's pair, so this is the composed
+   honest event.
 4. Both halves succeed with probability at least `(1 - ε₁) (1 - ε₂)`, which is at least
    `1 - (ε₁ + ε₂)` (`ENNReal.one_sub_add_le_mul`).
 
 ## Main definitions
 
-* `splitReadStatement`, `splitReadWitness`: the suffix's readers of the output statement and
-  witness, applied at the split transcript.
 * `Reduction.appendBoundaryRun`, `OracleReduction.appendBoundaryRun`: the composed run with the
   prefix decision taken right after the prefix interaction.
 
 ## Main statements
 
 * `Reduction.append_completeness`: completeness of `R₁.append R₂`, from completeness of `R₁` and
-  of each `R₂ path` and the hypotheses `hglue` and `hreorder`.
+  of each `R₂ path`, and the experiment hypothesis `hreorder`.
 * `Reduction.append_completeness_of_pure`, `Reduction.append_completeness_of_stateless`: the same,
   with `hreorder` discharged when the prefix decision makes no ambient query or when the ambient
   implementation keeps no state.
@@ -60,7 +59,6 @@ on the prefix path records that path in the intermediate statement.
 * `OracleReduction.append_completeness`, `OracleReduction.append_completeness_of_pure`,
   `OracleReduction.append_completeness_of_stateless`,
   `OracleReduction.append_perfectCompleteness`: the same for oracle reductions.
-* `splitJudgement_honest_append`: on an appended run, the composed honest event is the suffix's.
 
 ## Implementation notes
 
@@ -74,8 +72,6 @@ the suffix's output data, and on an accepted run the composed output data agrees
 -/
 
 @[expose] public section
-
-universe uA
 
 namespace Interactive
 

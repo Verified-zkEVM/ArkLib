@@ -72,23 +72,6 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-/-! ## Split transcripts -/
-
-section split
-
-variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
-  {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
-
-/-- The paths of the two parts of an appended transcript are the split of its path. -/
-theorem Generic.Transcript.paths_eq_split_append (tr₁ : Generic.Transcript roles protocol₁)
-    (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) :
-    (⟨tr₁.path, tr₂.path⟩ : (path : Path protocol₁) × Path (protocol₂ path)) =
-      Path.split protocol₁ protocol₂
-        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂).path := by
-  rw [Generic.Transcript.path_append, Path.split_append]
-
-end split
-
 /-! ## Simulating an appended prover -/
 
 section simulate
