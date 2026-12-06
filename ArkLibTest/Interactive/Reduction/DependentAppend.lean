@@ -58,8 +58,7 @@ def suffixVerifier : (path : Path prefixTree) → Verifier ambient (suffixTree p
   | ⟨true, ⟨⟩⟩ => ⟨fun _ tr => pure (show Fin 3 from tr.1).val⟩
 
 /-- The dependent two-stage reduction: the suffix prover is chosen by the prefix transcript. -/
-def composed :
-    Reduction ambient composedTree Unit (fun _ => Bool) Nat (fun _ => Nat × Unit) where
+def composed : Reduction ambient composedTree Unit Bool Nat Unit where
   prover _ bit := Generic.ProverStrategy.append (prefixProver bit)
     (fun tr _ => pure (suffixProver (Generic.Transcript.path tr)))
   verifier := prefixVerifier.append suffixVerifier
@@ -128,8 +127,7 @@ abbrev observedTree : Protocol := prefixTree.append (fun _ => .pure ⟨⟩)
 
 /-- The suffix prover is built from the prefix prover's output; the suffix verifier receives the
 prefix verifier's decided statement. -/
-def disagreeing : Reduction ambient observedTree Unit (fun _ => Bool) Bool
-    (fun _ => Bool × Nat) where
+def disagreeing : Reduction ambient observedTree Unit Bool Bool Nat where
   prover _ bit := Generic.ProverStrategy.append (disagreeingProver bit)
     (fun _ mid => pure (observingProver mid))
   verifier := disagreeingVerifier.append (fun _ => observingVerifier)

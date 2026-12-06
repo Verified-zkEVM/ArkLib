@@ -69,13 +69,12 @@ def acceptOnTrue : Verifier []ₒ round Unit Unit where
   verify _ tr := if (Readable.Transcript.ofTranscript tr).2.1 then pure () else failure
 
 /-- A proof for `round`: the readable prover and verifier, with outputs `Unit`. -/
-def roundProof :
-    Readable.Reduction []ₒ round Unit (fun _ => Unit) Unit (fun _ => Unit) where
-  prover _ _ := pure ⟨3, pure fun _ => pure ()⟩
+def roundProof : Readable.Reduction []ₒ round Unit Unit Unit Unit where
+  prover _ _ := pure ⟨3, pure fun _ => pure ((), ())⟩
   verifier := acceptOnTrue
 
 /-- The library form of the readable proof is a `Proof`. -/
-def roundProof' : Proof []ₒ round Unit (fun _ => Unit) := roundProof.toReduction
+def roundProof' : Proof []ₒ round Unit Unit := roundProof.toReduction
 
 /-- Converting to the library form and back returns the same proof. -/
 example : Readable.Reduction.equiv.symm roundProof' = roundProof :=
@@ -99,16 +98,22 @@ example : Readable.OracleTranscript oracleRound = ((_ : ℕ → ℕ) × (_ : Boo
 /-- The readable view leaves the oracle message out. -/
 example : Readable.ViewTranscript oracleRound = ((_ : Bool) × Unit) := rfl
 
+/-- The output of an oracle proof: the unit statement, the empty bundle's unit data and the unit
+witness. -/
+abbrev ProofOutput : Type := (Unit × OracleBundle.empty.Data) × Unit
+
 /-- An oracle prover that sends the doubling function, typed with the definition from scratch.
 -/
-def sendDouble : Readable.OracleProver []ₒ oracleRound (fun _ => Unit) :=
-  pure ⟨fun n => 2 * n, pure fun _ => pure ()⟩
+def sendDouble : Readable.OracleProver []ₒ oracleRound (fun _ => ProofOutput) :=
+  pure ⟨fun n => 2 * n, pure fun _ => pure (((), ()), ())⟩
 
 /-- `Readable.oracleProver_eq` transports it to the library's `OracleProverStrategy`. -/
-def sendDouble' : OracleProverStrategy []ₒ oracleRound (fun _ => Unit) :=
-  cast (Readable.oracleProver_eq []ₒ oracleRound (fun _ => Unit)) sendDouble
+def sendDouble' : OracleProverStrategy []ₒ oracleRound (fun _ => ProofOutput) :=
+  cast (Readable.oracleProver_eq []ₒ oracleRound (fun _ => ProofOutput)) sendDouble
 
-example : (sendDouble : OracleProverStrategy []ₒ oracleRound (fun _ => Unit)) = sendDouble' := rfl
+example :
+    (sendDouble : OracleProverStrategy []ₒ oracleRound (fun _ => ProofOutput)) = sendDouble' :=
+  rfl
 
 /-- An oracle verifier for `oracleRound` that accepts exactly when the challenge bit is `true`,
 stated on the readable form of the view. It has no input oracles and no output oracles. -/
@@ -120,14 +125,14 @@ def acceptOnTrueOracle :
 
 /-- An oracle proof for `oracleRound`: the readable oracle prover and oracle verifier. -/
 def oracleRoundProof :
-    Readable.OracleReduction []ₒ oracleRound Unit OracleBundle.empty (fun _ => Unit) Unit
-      OracleBundle.empty (fun _ => Unit) where
+    Readable.OracleReduction []ₒ oracleRound Unit OracleBundle.empty Unit Unit
+      OracleBundle.empty Unit where
   prover _ _ _ := cast (Readable.oracleProver_eq (unifSpec + []ₒ) oracleRound _).symm
     (sendDouble'.simulate (QueryImpl.ofLift []ₒ (OracleComp (unifSpec + []ₒ))))
   verifier := acceptOnTrueOracle
 
 /-- The library form of the readable oracle proof is an `OracleProof`. -/
-def oracleRoundProof' : OracleProof []ₒ oracleRound Unit OracleBundle.empty (fun _ => Unit) :=
+def oracleRoundProof' : OracleProof []ₒ oracleRound Unit OracleBundle.empty Unit :=
   oracleRoundProof.toOracleReduction
 
 end Interactive.Tests.Readable

@@ -42,18 +42,18 @@ def rejecting : Verifier emptySpec tree Unit Unit where
 
 /-- The prover executes `draw` and sends the resulting bit. The verifier rejects. -/
 def sendBit (draw : OracleComp (unifSpec + emptySpec) Bool) :
-    Proof emptySpec tree Unit (fun _ => Bool) where
+    Proof emptySpec tree Unit Bool where
   prover _ _ := do
     let bit ← draw
-    pure ⟨bit, pure ()⟩
+    pure ⟨bit, pure ((), ())⟩
   verifier := rejecting
 
 /-- The prover sends a uniform private bit. The verifier rejects. -/
 def coinProof := sendBit (samplePrivateUniform Bool)
 
 /-- The prover sends its witness bit. The verifier rejects. -/
-def revealingProof : Proof emptySpec tree Unit (fun _ => Bool) where
-  prover _ bit := pure ⟨bit, pure ()⟩
+def revealingProof : Proof emptySpec tree Unit Bool where
+  prover _ bit := pure ⟨bit, pure ((), ())⟩
   verifier := rejecting
 
 /-- The honest-verifier view whose sole message is `bit`. -/
@@ -86,7 +86,7 @@ view program with `handler s`. -/
 private theorem honestVerifierView_eq_simulateQ {protocol : Protocol} [∀ c, SampleableType
     (challengeSpec
     plainRoles protocol c)]
-    (P : Proof emptySpec protocol Unit (fun _ => Bool)) (stmt : Unit) (w : Bool) :
+    (P : Proof emptySpec protocol Unit Bool) (stmt : Unit) (w : Bool) :
     P.honestVerifierView world stmt w =
       simulateQ (handler protocol) (P.viewProgram stmt w) := by
   unfold Reduction.honestVerifierView world StatefulOracle.fresh
@@ -153,9 +153,9 @@ def dependentInput : Oracle.Relation Bool where
   Witness b := if b then Unit else Empty
   rel _ _ := True
 
-/-- Every proof with this dependent witness family has a simulator with zero error. -/
-example (P : Proof emptySpec tree Bool dependentInput.Witness) :
-    P.hvzk world dependentInput (fun _ w => w) (fun _ => 0) := by
+/-- Every proof whose witness is tagged with its statement has a simulator with zero error. -/
+example (P : Proof emptySpec tree Bool ((b : Bool) × dependentInput.Witness b)) :
+    P.hvzk world dependentInput (fun b w => ⟨b, w⟩) (fun _ => 0) := by
   apply Reduction.hvzk_of_uniqueWitness (fun _ => pure (some (messageView false)))
   intro b u v _ _
   cases b
@@ -174,10 +174,10 @@ instance (c : ChallengeNode plainRoles xorTree) : SampleableType (challengeSpec 
 
 /-- The prover sends a private uniform bit and replies with its XOR with the challenge.
 The verifier rejects after the reply. -/
-def xorProof : Proof emptySpec xorTree Unit (fun _ => Bool) where
+def xorProof : Proof emptySpec xorTree Unit Bool where
   prover _ _ := do
     let r ← samplePrivateUniform Bool
-    pure ⟨r, pure (fun c => pure ⟨r ^^ c, pure ()⟩)⟩
+    pure ⟨r, pure (fun c => pure ⟨r ^^ c, pure ((), ())⟩)⟩
   verifier.verify _ _ := failure
 
 /-- The honest-verifier view with first message `r`, challenge `c`, and reply `r ^^ c`. -/
@@ -211,10 +211,10 @@ private def bitWorld : StatefulOracle unifSpec bitSpec where
   init := $ᵗ Bool
   impl := ⟨fun _ bit => pure (bit, bit)⟩
 
-private def maskedProof : Proof bitSpec tree Unit (fun _ => Bool) where
+private def maskedProof : Proof bitSpec tree Unit Bool where
   prover _ wit := do
     let bit ← liftM ((unifSpec + bitSpec).query (.inr ()))
-    pure ⟨wit ^^ bit, pure ()⟩
+    pure ⟨wit ^^ bit, pure ((), ())⟩
   verifier.verify _ _ := do
     let _ ← liftM (bitSpec.query ())
     pure ()
