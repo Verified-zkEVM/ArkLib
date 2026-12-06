@@ -13,17 +13,17 @@ public import VCVio.OracleComp.EvalDist
 
 The composition proofs reason about one completed transcript at a time. This file states the
 decision and the output data of an oracle verifier on a completed transcript, as
-`OracleVerifier.decideOn` and `OracleVerifier.outputOn`. Both read the view of the transcript.
-`decideOn` runs the decision and answers its bundle queries from the input data and the
+`OracleVerifier.verifyOn` and `OracleVerifier.outputOn`. Both read the view of the transcript.
+`verifyOn` runs the decision and answers its bundle queries from the input data and the
 transcript's oracle messages. `outputOn` applies the data function `outputMap.f` to the same
 input data and oracle messages, which gives the output data directly.
 
 * **Two verifiers.** On an appended run `Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂`, the
   verifier `V₁.append V₂ c` decides as `V₁` on `tr₁` and then, only after acceptance, as `V₂` on
-  `tr₂` (`OracleVerifier.append_decideOn`). The suffix decision starts from the accepted
+  `tr₂` (`OracleVerifier.append_verifyOn`). The suffix decision starts from the accepted
   intermediate statement and the prefix output data. Once the prefix decision accepts, the output
   data is the suffix output data (`OracleVerifier.append_outputOn`).
-* **Three verifiers.** `OracleVerifier.append_append_decideOn` and
+* **Three verifiers.** `OracleVerifier.append_append_verifyOn` and
   `OracleVerifier.append_append_outputOn` reassociate the append of three verifiers. The left
   association runs on `append (append tr₁ tr₂) tr₃`, the right association on
   `append tr₁ (append tr₂ tr₃')`, and `Generic.Transcript.append_append_heq` relates the two
@@ -33,21 +33,21 @@ input data and oracle messages, which gives the output data directly.
 
 ## Main definitions
 
-* `OracleVerifier.decideOn`: the decision of an oracle verifier on a completed transcript.
+* `OracleVerifier.verifyOn`: the decision of an oracle verifier on a completed transcript.
 * `OracleVerifier.outputOn`: the output data of an oracle verifier on a completed transcript.
 * `OracleVerifier.SplitRun`: the prefix path of an appended run with its split views and split
   bundle data.
 
 ## Main statements
 
-* `OracleVerifier.append_decideOn`: an appended verifier decides on an appended run as the prefix
+* `OracleVerifier.append_verifyOn`: an appended verifier decides on an appended run as the prefix
   decision followed, after acceptance, by the suffix decision.
 * `OracleVerifier.append_outputOn`: once the prefix decision accepts, the output data of an
   appended verifier is the suffix output data.
-* `OracleVerifier.append_decideOn_bind`: the same as `append_decideOn`, followed by a
+* `OracleVerifier.append_verifyOn_bind`: the same as `append_verifyOn`, followed by a
   continuation that reads the decision and the output data.
 * `Generic.Transcript.append_append_heq`: appending transcripts is associative, up to `HEq`.
-* `OracleVerifier.append_append_decideOn`, `OracleVerifier.append_append_outputOn`: the two
+* `OracleVerifier.append_append_verifyOn`, `OracleVerifier.append_append_outputOn`: the two
   associations of three appended verifiers decide alike and give the same output data.
 
 ## Implementation notes
@@ -121,10 +121,10 @@ variable {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol} {Stmt
 
 /-- The decision on a completed transcript: on its view, with the bundle queries answered from the
 input data and the transcript's oracle messages. -/
-def decideOn (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+def verifyOn (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (stmt : StmtIn) (data : inputOracles.Data)
     (tr : OracleTranscript protocol) : OracleComp ambient (Option StmtOut) :=
-  V.decideWith stmt (toView protocol tr) (data, viewMessages protocol tr)
+  V.verifyWith stmt (toView protocol tr) (data, viewMessages protocol tr)
 
 /-- The output data on a completed transcript: the output map on its view, applied to the input
 data and the transcript's oracle messages. -/
@@ -177,32 +177,32 @@ theorem splitRun_append (data : inputOracles.Data) (tr₁ : OracleTranscript pro
 /-- The decision of an appended verifier on an appended run is the prefix decision on the prefix
 run followed, after acceptance, by the suffix decision on the suffix run. The suffix decision
 starts from the accepted intermediate statement and the prefix output data. -/
-theorem append_decideOn (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+theorem append_verifyOn (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
     (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U
       middle outputOracles)
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
     (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
-    (V₁.append V₂ compatible).decideOn stmt data
+    (V₁.append V₂ compatible).verifyOn stmt data
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) =
-      (V₁.decideOn stmt data tr₁ >>= fun
+      (V₁.verifyOn stmt data tr₁ >>= fun
         | none => pure none
-        | some mid => (V₂ tr₁.path).decideOn mid (V₁.outputOn stmt data tr₁) tr₂) := by
+        | some mid => (V₂ tr₁.path).verifyOn mid (V₁.outputOn stmt data tr₁) tr₂) := by
   let G : SplitRun inputOracles protocol₁ protocol₂ → OracleComp ambient (Option U) := fun z =>
-    V₁.decideWith stmt z.2.1.1 z.2.1.2 >>= fun
+    V₁.verifyWith stmt z.2.1.1 z.2.1.2 >>= fun
       | none => pure none
-      | some mid => (V₂ z.1).decideWith mid z.2.2.1
+      | some mid => (V₂ z.1).verifyWith mid z.2.2.1
           ((V₁.outputMap stmt z.2.1.1).f z.2.1.2, z.2.2.2)
   have hsplit : ∀ (v : ViewTranscript (protocol₁.append protocol₂))
       (d : (pathBundle inputOracles (protocol₁.append protocol₂) v.path).Data),
-      (V₁.append V₂ compatible).decideWith stmt v d =
+      (V₁.append V₂ compatible).verifyWith stmt v d =
         G ⟨(Generic.Transcript.split protocol₁ protocol₂ v).1.path,
           ⟨(Generic.Transcript.split protocol₁ protocol₂ v).1,
             ((splitPathBundle (inputOracles := inputOracles) v).f d).1⟩,
           ⟨(Generic.Transcript.split protocol₁ protocol₂ v).2,
             ((splitPathBundle (inputOracles := inputOracles) v).f d).2⟩⟩ := fun v d => by
-    rw [append_decideWith]
+    rw [append_verifyWith]
     rfl
-  unfold decideOn
+  unfold verifyOn
   rw [hsplit, splitRun_append]
   rfl
 
@@ -213,13 +213,13 @@ theorem append_outputOn (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOu
       middle outputOracles)
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
     (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path))
-    (mid : StmtOut) (hmid : some mid ∈ support (V₁.decideOn stmt data tr₁)) :
+    (mid : StmtOut) (hmid : some mid ∈ support (V₁.verifyOn stmt data tr₁)) :
     (V₁.append V₂ compatible).outputOn stmt data
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) =
       (V₂ tr₁.path).outputOn mid (V₁.outputOn stmt data tr₁) tr₂ := by
   have hΞ := splitRun_append (inputOracles := inputOracles) data tr₁ tr₂
   have hsupp := (congrArg (fun z : SplitRun inputOracles protocol₁ protocol₂ =>
-    some mid ∈ support (V₁.decideWith stmt z.2.1.1 z.2.1.2)) hΞ).mpr hmid
+    some mid ∈ support (V₁.verifyWith stmt z.2.1.1 z.2.1.2)) hΞ).mpr hmid
   refine (compatible.agrees stmt _ _ _ hsupp).trans ?_
   exact congrArg (fun z : SplitRun inputOracles protocol₁ protocol₂ =>
     ((V₂ z.1).outputMap mid z.2.2.1).f ((V₁.outputMap stmt z.2.1.1).f z.2.1.2, z.2.2.2)) hΞ
@@ -230,7 +230,7 @@ decision, the suffix decision and the continuation in sequence. The continuation
 value `y` at the split path, given again as `y'` at the pair of paths. The stage chains of
 `ArkLib.Interactive.StageChain` use `y` to carry a later transcript and its output
 compatibility through the equation. -/
-theorem append_decideOn_bind {Y : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → Type uY}
+theorem append_verifyOn_bind {Y : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → Type uY}
     {Z : (path₁ : Path protocol₁) → (path₂ : Path (protocol₂ path₁)) → Y path₁ path₂ → Type}
     (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
     (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U
@@ -247,29 +247,29 @@ theorem append_decideOn_bind {Y : (path₁ : Path protocol₁) → Path (protoco
       (Path.split protocol₁ protocol₂
         (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).2)
     (y' : Y tr₁.path tr₂.path) (hy : HEq y y') :
-    (⟨Z _ _ y, (V₁.append V₂ compatible).decideOn stmt data
+    (⟨Z _ _ y, (V₁.append V₂ compatible).verifyOn stmt data
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) >>= fun
         | none => pure none
         | some out => k _ _ y out
           ((V₁.append V₂ compatible).outputOn stmt data
             (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ :
       (β : Type) × OracleComp ambient (Option β)) =
-    ⟨Z _ _ y', V₁.decideOn stmt data tr₁ >>= fun
+    ⟨Z _ _ y', V₁.verifyOn stmt data tr₁ >>= fun
       | none => pure none
-      | some mid => (V₂ tr₁.path).decideOn mid (V₁.outputOn stmt data tr₁) tr₂ >>= fun
+      | some mid => (V₂ tr₁.path).verifyOn mid (V₁.outputOn stmt data tr₁) tr₂ >>= fun
         | none => pure none
         | some out => k _ _ y' out
           ((V₂ tr₁.path).outputOn mid (V₁.outputOn stmt data tr₁) tr₂)⟩ := by
   have key : ∀ (z : (path : Path protocol₁) × Path (protocol₂ path)) (w : Y z.1 z.2),
       z = ⟨tr₁.path, tr₂.path⟩ → HEq w y' →
-      (⟨Z z.1 z.2 w, (V₁.append V₂ compatible).decideOn stmt data
+      (⟨Z z.1 z.2 w, (V₁.append V₂ compatible).verifyOn stmt data
         (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) >>= fun
           | none => pure none
           | some out => k z.1 z.2 w out
             ((V₁.append V₂ compatible).outputOn stmt data
               (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ :
         (β : Type) × OracleComp ambient (Option β)) =
-      ⟨Z _ _ y', (V₁.append V₂ compatible).decideOn stmt data
+      ⟨Z _ _ y', (V₁.append V₂ compatible).verifyOn stmt data
         (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) >>= fun
           | none => pure none
           | some out => k _ _ y' out
@@ -280,7 +280,7 @@ theorem append_decideOn_bind {Y : (path₁ : Path protocol₁) → Path (protoco
     rfl
   refine (key _ y (Generic.Transcript.split_path_append protocol₁ protocol₂ tr₁ tr₂) hy).trans
     (congrArg (Sigma.mk _) ?_)
-  rw [append_decideOn, bind_assoc]
+  rw [append_verifyOn, bind_assoc]
   refine bind_congr_of_forall_mem_support _ fun o ho => ?_
   cases o with
   | none => exact LawfulMonad.pure_bind _ _
@@ -298,19 +298,19 @@ theorem bind_eq_self_of_forall {α : Type} (x : OracleComp ambient α)
   rw [funext hf, _root_.bind_pure]
 
 /-- The decision of an appended verifier on an appended run, packaged with its statement type. -/
-theorem append_decideOn_sigma
+theorem append_verifyOn_sigma
     (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
     (V₂ : (path' : Path protocol₁) → OracleVerifier ambient (protocol₂ path') StmtOut
       U middle outputOracles)
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
     (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
-    (⟨_, (V₁.append V₂ compatible).decideOn stmt data
+    (⟨_, (V₁.append V₂ compatible).verifyOn stmt data
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)⟩ :
       (β : Type) × OracleComp ambient (Option β)) =
-    ⟨U, V₁.decideOn stmt data tr₁ >>= fun
+    ⟨U, V₁.verifyOn stmt data tr₁ >>= fun
       | none => pure none
-      | some mid => (V₂ tr₁.path).decideOn mid (V₁.outputOn stmt data tr₁) tr₂⟩ :=
-  congrArg (Sigma.mk U) (append_decideOn V₁ V₂ compatible stmt data tr₁ tr₂)
+      | some mid => (V₂ tr₁.path).verifyOn mid (V₁.outputOn stmt data tr₁) tr₂⟩ :=
+  congrArg (Sigma.mk U) (append_verifyOn V₁ V₂ compatible stmt data tr₁ tr₂)
 
 end OracleVerifier
 
@@ -446,17 +446,17 @@ variable {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol} {Stmt
   {outputOracles : OracleBundle}
 
 /-- Verifiers with the same decision function decide alike on every run. -/
-theorem decideOn_eq_of_decide_eq {V V' : OracleVerifier ambient protocol StmtIn StmtOut
+theorem verifyOn_eq_of_verify_eq {V V' : OracleVerifier ambient protocol StmtIn StmtOut
     inputOracles outputOracles}
-    (h : V.decide = V'.decide) : V.decideOn = V'.decideOn := by
-  unfold decideOn decideWith
+    (h : V.verify = V'.verify) : V.verifyOn = V'.verifyOn := by
+  unfold verifyOn verifyWith
   rw [h]
 
 end OracleVerifier
 
 /-- The decision of an appended verifier depends on the suffix verifiers only through their
 decision functions. -/
-theorem OracleVerifier.append_decide_congr {ι : Type} {ambient : OracleSpec ι}
+theorem OracleVerifier.append_verify_congr {ι : Type} {ambient : OracleSpec ι}
     {inputOracles : OracleBundle}
     {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
     {StmtOut : Type} {U : Type}
@@ -467,8 +467,8 @@ theorem OracleVerifier.append_decide_congr {ι : Type} {ambient : OracleSpec ι}
       U middle outputOracles}
     (compatible : OracleVerifier.OutputCompatibility V₁ V₂)
     (compatible' : OracleVerifier.OutputCompatibility V₁ V₂')
-    (h : ∀ path, (V₂ path).decide = (V₂' path).decide) :
-    (V₁.append V₂ compatible).decide = (V₁.append V₂' compatible').decide := by
+    (h : ∀ path, (V₂ path).verify = (V₂' path).verify) :
+    (V₁.append V₂ compatible).verify = (V₁.append V₂' compatible').verify := by
   simp only [OracleVerifier.append, h]
 
 
@@ -500,7 +500,7 @@ variable {ι : Type} {ambient : OracleSpec ι}
   (cR : OutputCompatibility V₁ fun path => (V₂ path).append (V₃ path) (c₂₃ path))
 
 /-- The left association decides as the three decisions in sequence. -/
-theorem append_append_decideOn_sigma_left (stmt : StmtIn) (data : inputOracles.Data)
+theorem append_append_verifyOn_sigma_left (stmt : StmtIn) (data : inputOracles.Data)
     (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path))
     (tr₃ : OracleTranscript (protocol₃
       (Path.split protocol₁ protocol₂
@@ -510,54 +510,54 @@ theorem append_append_decideOn_sigma_left (stmt : StmtIn) (data : inputOracles.D
     (tr₃' : OracleTranscript (protocol₃ tr₁.path tr₂.path)) (h : HEq tr₃ tr₃') :
     (⟨_, ((V₁.append V₂ c₁₂).append
         (fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
-          cL).decideOn stmt data
+          cL).verifyOn stmt data
         (Generic.Transcript.append (protocol₁.append protocol₂)
           (fun P => protocol₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂
             P).2)
           (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) tr₃)⟩ :
       (β : Type) × OracleComp ambient (Option β)) =
-    ⟨W, V₁.decideOn stmt data tr₁ >>= fun
+    ⟨W, V₁.verifyOn stmt data tr₁ >>= fun
       | none => pure none
-      | some m => (V₂ tr₁.path).decideOn m (V₁.outputOn stmt data tr₁) tr₂ >>= fun
+      | some m => (V₂ tr₁.path).verifyOn m (V₁.outputOn stmt data tr₁) tr₂ >>= fun
         | none => pure none
-        | some mid => (V₃ tr₁.path tr₂.path).decideOn mid
+        | some mid => (V₃ tr₁.path tr₂.path).verifyOn mid
             ((V₂ tr₁.path).outputOn m (V₁.outputOn stmt data tr₁) tr₂) tr₃'⟩ := by
-  have hl := append_decideOn_sigma (V₁.append V₂ c₁₂)
+  have hl := append_verifyOn_sigma (V₁.append V₂ c₁₂)
     (fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
       cL stmt data
     (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) tr₃
-  have hct := append_decideOn_bind (Y := fun path₁ path₂ => OracleTranscript (protocol₃ path₁
+  have hct := append_verifyOn_bind (Y := fun path₁ path₂ => OracleTranscript (protocol₃ path₁
     path₂))
     (Z := fun _ _ _ => W) V₁ V₂ c₁₂
-    (fun path₁ path₂ y mid d => (V₃ path₁ path₂).decideOn mid d y) stmt data tr₁ tr₂ tr₃ tr₃' h
+    (fun path₁ path₂ y mid d => (V₃ path₁ path₂).verifyOn mid d y) stmt data tr₁ tr₂ tr₃ tr₃' h
   refine hl.trans (Eq.trans ?_ hct)
   refine congrArg (Sigma.mk _) (congrArg (_ >>= ·) (funext fun o => ?_))
   cases o <;> rfl
 
 /-- The right association decides as the three decisions in sequence. -/
-theorem append_append_decideOn_sigma_right (stmt : StmtIn) (data : inputOracles.Data)
+theorem append_append_verifyOn_sigma_right (stmt : StmtIn) (data : inputOracles.Data)
     (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path))
     (tr₃' : OracleTranscript (protocol₃ tr₁.path tr₂.path)) :
-    (⟨_, (V₁.append (fun path' => (V₂ path').append (V₃ path') (c₂₃ path')) cR).decideOn stmt data
+    (⟨_, (V₁.append (fun path' => (V₂ path').append (V₃ path') (c₂₃ path')) cR).verifyOn stmt data
         (Generic.Transcript.append protocol₁
           (fun path' => (protocol₂ path').append (protocol₃ path')) tr₁
           (Generic.Transcript.append (protocol₂ tr₁.path) (protocol₃ tr₁.path) tr₂ tr₃'))⟩ :
       (β : Type) × OracleComp ambient (Option β)) =
-    ⟨W, V₁.decideOn stmt data tr₁ >>= fun
+    ⟨W, V₁.verifyOn stmt data tr₁ >>= fun
       | none => pure none
-      | some m => (V₂ tr₁.path).decideOn m (V₁.outputOn stmt data tr₁) tr₂ >>= fun
+      | some m => (V₂ tr₁.path).verifyOn m (V₁.outputOn stmt data tr₁) tr₂ >>= fun
         | none => pure none
-        | some mid => (V₃ tr₁.path tr₂.path).decideOn mid
+        | some mid => (V₃ tr₁.path tr₂.path).verifyOn mid
             ((V₂ tr₁.path).outputOn m (V₁.outputOn stmt data tr₁) tr₂) tr₃'⟩ := by
   have hβ : W = W := rfl
-  refine (append_decideOn_sigma V₁ (fun path' => (V₂ path').append (V₃ path') (c₂₃ path'))
+  refine (append_verifyOn_sigma V₁ (fun path' => (V₂ path').append (V₃ path') (c₂₃ path'))
     cR stmt data tr₁
     (Generic.Transcript.append (protocol₂ tr₁.path) (protocol₃ tr₁.path) tr₂ tr₃')).trans
     (sigma_bind_congr hβ _ fun o => ?_)
   cases o with
   | none => exact sigma_pure_none hβ
   | some m =>
-    refine (append_decideOn_sigma (V₂ tr₁.path) (V₃ tr₁.path) (c₂₃ tr₁.path) m
+    refine (append_verifyOn_sigma (V₂ tr₁.path) (V₃ tr₁.path) (c₂₃ tr₁.path) m
       (V₁.outputOn stmt data tr₁) tr₂ tr₃').trans ?_
     refine congrArg (Sigma.mk _) (congrArg (_ >>= ·) (funext fun o => ?_))
     cases o <;> rfl
@@ -566,7 +566,7 @@ theorem append_append_decideOn_sigma_right (stmt : StmtIn) (data : inputOracles.
 and the corresponding run of the right-associated protocol, the two associations decide alike. The
 third transcript is given at the split path and at the pair of paths, and the two are
 heterogeneously equal; `Generic.Transcript.append_append_heq` relates the two runs. -/
-theorem append_append_decideOn (stmt : StmtIn) (data : inputOracles.Data)
+theorem append_append_verifyOn (stmt : StmtIn) (data : inputOracles.Data)
     (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path))
     (tr₃ : OracleTranscript (protocol₃
       (Path.split protocol₁ protocol₂
@@ -576,17 +576,17 @@ theorem append_append_decideOn (stmt : StmtIn) (data : inputOracles.Data)
     (tr₃' : OracleTranscript (protocol₃ tr₁.path tr₂.path)) (h : HEq tr₃ tr₃') :
     ((V₁.append V₂ c₁₂).append
         (fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
-          cL).decideOn stmt data
+          cL).verifyOn stmt data
         (Generic.Transcript.append (protocol₁.append protocol₂)
           (fun P => protocol₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂
             P).2)
           (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) tr₃) =
-      (V₁.append (fun path => (V₂ path).append (V₃ path) (c₂₃ path)) cR).decideOn stmt data
+      (V₁.append (fun path => (V₂ path).append (V₃ path) (c₂₃ path)) cR).verifyOn stmt data
         (Generic.Transcript.append protocol₁
           (fun path => (protocol₂ path).append (protocol₃ path)) tr₁
           (Generic.Transcript.append (protocol₂ tr₁.path) (protocol₃ tr₁.path) tr₂ tr₃')) :=
-  eq_of_heq (Sigma.mk.inj_iff.mp ((append_append_decideOn_sigma_left V₁ V₂ V₃ c₁₂ cL stmt data
-    tr₁ tr₂ tr₃ tr₃' h).trans (append_append_decideOn_sigma_right V₁ V₂ V₃ c₂₃ cR stmt data tr₁ tr₂
+  eq_of_heq (Sigma.mk.inj_iff.mp ((append_append_verifyOn_sigma_left V₁ V₂ V₃ c₁₂ cL stmt data
+    tr₁ tr₂ tr₃ tr₃' h).trans (append_append_verifyOn_sigma_right V₁ V₂ V₃ c₂₃ cR stmt data tr₁ tr₂
       tr₃').symm)).2
 
 /-- Reassociation of appended verifiers, for the output data. Once the first decision accepts `m`
@@ -601,8 +601,8 @@ theorem append_append_outputOn (stmt : StmtIn) (data : inputOracles.Data)
         (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂).path).2))
     (tr₃' : OracleTranscript (protocol₃ tr₁.path tr₂.path)) (h : HEq tr₃ tr₃')
       (m : StmtOut)
-    (hm : some m ∈ support (V₁.decideOn stmt data tr₁)) (mid : U)
-    (hmid : some mid ∈ support ((V₂ tr₁.path).decideOn m (V₁.outputOn stmt data tr₁) tr₂)) :
+    (hm : some m ∈ support (V₁.verifyOn stmt data tr₁)) (mid : U)
+    (hmid : some mid ∈ support ((V₂ tr₁.path).verifyOn m (V₁.outputOn stmt data tr₁) tr₂)) :
     ((V₁.append V₂ c₁₂).append
         (fun P => V₃ (Path.split protocol₁ protocol₂ P).1 (Path.split protocol₁ protocol₂ P).2)
           cL).outputOn stmt data
@@ -619,12 +619,12 @@ theorem append_append_outputOn (stmt : StmtIn) (data : inputOracles.Data)
     (Generic.Transcript.append (protocol₂ tr₁.path) (protocol₃ tr₁.path) tr₂ tr₃') m hm).trans
     (append_outputOn (V₂ tr₁.path) (V₃ tr₁.path) (c₂₃ tr₁.path) m (V₁.outputOn stmt data tr₁)
       tr₂ tr₃' mid hmid)
-  have hmem : some mid ∈ support (V₁.decideOn stmt data tr₁ >>= fun
+  have hmem : some mid ∈ support (V₁.verifyOn stmt data tr₁ >>= fun
       | none => pure none
-      | some m => (V₂ tr₁.path).decideOn m (V₁.outputOn stmt data tr₁) tr₂) :=
+      | some m => (V₂ tr₁.path).verifyOn m (V₁.outputOn stmt data tr₁) tr₂) :=
     by rw [mem_support_bind_iff]; exact ⟨some m, hm, hmid⟩
   obtain ⟨mid', hmid', hmem'⟩ := exists_mem_support_of_sigma_eq
-    (append_decideOn_sigma V₁ V₂ c₁₂ stmt data tr₁ tr₂).symm hmem
+    (append_verifyOn_sigma V₁ V₂ c₁₂ stmt data tr₁ tr₂).symm hmem
   have hd := append_outputOn V₁ V₂ c₁₂ stmt data tr₁ tr₂ m hm
   have hz := Generic.Transcript.split_path_append protocol₁ protocol₂ tr₁ tr₂
   have hX : (⟨Path.split protocol₁ protocol₂

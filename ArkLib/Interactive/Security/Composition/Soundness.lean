@@ -311,7 +311,7 @@ def Verifier.suffixRun {protocol₁ : Protocol} {protocol₂ : Path protocol₁ 
         (OracleComp (ambient + challengeSpec plainRoles (protocol₁.append protocol₂))))
       (Generic.Transcript.path b.1)))
   let tr := Generic.Transcript.append protocol₁ protocol₂ b.1 tail
-  let verdict ← OracleComp.liftComp (V.decide stmt tr).run
+  let verdict ← OracleComp.liftComp (V.verify stmt tr).run
     (ambient + challengeSpec plainRoles (protocol₁.append protocol₂))
   pure ⟨tr, out, verdict⟩
 
@@ -356,7 +356,7 @@ def OracleVerifier.suffixRun {protocol₁ : OracleProtocol} {protocol₂ : Path 
         QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
           protocol₂))))
       ((pathBundle inputOracles _ view.path).answer resources))
-    (V.decide stmt view).run
+    (V.verify stmt view).run
   pure ⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt view).f resources)⟩
 
 /-- An oracle run on an appended protocol is its prefix interaction followed by the rest of the
@@ -749,8 +749,8 @@ theorem Verifier.append_run_eq {protocol₁ : Protocol} {protocol₂ : Path prot
       let r ← Interaction.TwoParty.Lens.run _ (Generic.ProverStrategy.simulate toFull o.2.1)
         (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw
           (Generic.Transcript.path o.1)))
-      let mid ← liftComp (V₁.decide stmt o.1).run full
-      let v ← liftComp ((V₂ _).onAccept.decide mid r.1).run full
+      let mid ← liftComp (V₁.verify stmt o.1).run full
+      let v ← liftComp ((V₂ _).onAccept.verify mid r.1).run full
       pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
   intro full toFull draw
   rw [Verifier.run_eq_bind, appendPrefixRun, splitPrefix_simulate]
@@ -762,10 +762,10 @@ theorem Verifier.append_run_eq {protocol₁ : Protocol} {protocol₂ : Path prot
   simp only [Verifier.suffixRun]
   refine bind_congr fun r => ?_
   rcases r with ⟨tail, out, ⟨⟩⟩
-  have hd : ((V₁.append V₂).decide stmt
+  have hd : ((V₁.append V₂).verify stmt
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tail)).run =
-      (V₁.decide stmt tr₁ >>= fun mid => (V₂ _).decide mid tail).run := by
-    rw [Verifier.append_decide_transcript]
+      (V₁.verify stmt tr₁ >>= fun mid => (V₂ _).verify mid tail).run := by
+    rw [Verifier.append_verify_transcript]
   dsimp only
   rw [hd]
   simp only [OptionT.run_bind, Verifier.onAccept, Option.elimM, liftComp_bind, bind_assoc]
@@ -789,11 +789,11 @@ theorem Verifier.boundaryDecidedRun_eq {protocol₁ : Protocol} {protocol₂ : P
       let o ← Interaction.TwoParty.Lens.run protocol₁
         (Generic.ProverStrategy.simulate toFull (Focal.splitPrefix prover))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
-      let mid ← liftComp (V₁.decide stmt o.1).run full
+      let mid ← liftComp (V₁.verify stmt o.1).run full
       let r ← Interaction.TwoParty.Lens.run _ (Generic.ProverStrategy.simulate toFull o.2.1)
         (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw
           (Generic.Transcript.path o.1)))
-      let v ← liftComp ((V₂ _).onAccept.decide mid r.1).run full
+      let v ← liftComp ((V₂ _).onAccept.verify mid r.1).run full
       pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
   intro full toFull draw
   have routeAmbient (t : Protocol) :
@@ -827,7 +827,7 @@ theorem Verifier.boundaryDecidedRun_eq_of_pure {protocol₁ : Protocol} {protoco
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
     (stmt : StmtIn) (prover : ProverStrategy ambient (protocol₁.append protocol₂) ProverOut)
-    (hpure : ∀ tr, ∃ r, (V₁.decide stmt tr).run = pure r) :
+    (hpure : ∀ tr, ∃ r, (V₁.verify stmt tr).run = pure r) :
     (V₁.append V₂).run stmt prover = Verifier.boundaryDecidedRun V₁ V₂ stmt prover := by
   rw [Verifier.append_run_eq, Verifier.boundaryDecidedRun_eq]
   refine bind_congr fun o => ?_
@@ -1013,7 +1013,7 @@ theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : Protocol}
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
     (prover : ProverStrategy ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
-    (hpure : ∀ tr, ∃ r, (V₁.decide stmt tr).run = pure r)
+    (hpure : ∀ tr, ∃ r, (V₁.verify stmt tr).run = pure r)
       (hprefix : Pr{let ⟨_, _, decision⟩ ←
         ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
@@ -1238,7 +1238,7 @@ theorem Verifier.append_soundness_of_soundness_of_pure {protocol₁ : Protocol}
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (inputLanguage : Set StmtIn) (middleLanguage : Set StmtOut)
       (outputLanguage : Set U) (ε₁ ε₂ : ℝ≥0∞)
-    (hpure : ∀ stmt tr, ∃ r, (V₁.decide stmt tr).run = pure r)
+    (hpure : ∀ stmt tr, ∃ r, (V₁.verify stmt tr).run = pure r)
     (hprefix : V₁.soundness (world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
       challenges⟩)) inputLanguage middleLanguage ε₁)
     (hsuffix : ∀ path state, (V₂ path).soundness (({ world with init := pure state }).prod
@@ -1253,7 +1253,7 @@ theorem Verifier.append_soundness_of_soundness_of_pure {protocol₁ : Protocol}
           Verifier.liftWorld_self,
           liftWorld_append]
         have hpure' : ∀ tr, ∃ r,
-            ((V₁.liftWorld (ambient := unifSpec + ambient) inferInstance).decide stmt tr).run =
+            ((V₁.liftWorld (ambient := unifSpec + ambient) inferInstance).verify stmt tr).run =
               pure r := by
           intro tr
           obtain ⟨r, hr⟩ := hpure stmt tr

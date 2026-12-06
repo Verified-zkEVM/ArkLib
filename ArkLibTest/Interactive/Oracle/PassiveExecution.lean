@@ -52,7 +52,7 @@ abbrev pathData (announced : Bool) :=
 challenge is the input plus the first answer and the prover announced `true`, and decides 0 on
 `false`. -/
 def verifier : OracleVerifier ambient protocol Unit Nat inputs noOutputs where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨announced, ⟨⟩, challenge, ⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + (pathData announced).spec)) Nat
     exact OptionT.mk do
@@ -130,7 +130,7 @@ example : True := by
   fail_if_success
     have _ : OracleVerifier ambient pairSend Unit Nat inputs
         noOutputs :=
-      { decide := fun _ v => by
+      { verify := fun _ v => by
           rcases v with ⟨message, ⟨⟩⟩
           exact pure (show Nat × Nat from message).2
         outputMap := fun _ v => noOutputMap (pathBundle inputs pairSend v.path) }
@@ -140,7 +140,7 @@ example : True := by
 -- the query interface, which answers the observable coordinate.
 example : OracleVerifier ambient pairSend Unit Nat inputs
     noOutputs where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + (pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩).spec)) Nat
     exact liftM ((ambient + (pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩).spec).query
@@ -164,7 +164,7 @@ example (hidden : Nat) :
           (⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
             QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)))
           ((pathBundle inputs protocol view.path).answer (seven, viewMessages protocol tr)))
-        (verifier.decide () view).run
+        (verifier.verify () view).run
       pure ⟨tr, out, verdict.map fun t => (t,
         (verifier.outputMap () view).f (seven, viewMessages protocol tr))⟩) :=
   rfl
@@ -206,7 +206,7 @@ the sent answer on. Otherwise it records the final event 17 and rejects. Its out
 the input. -/
 def firstVerifier (proceed : Bool) :
     OracleVerifier ambient firstProtocol Unit Nat inputs inputs where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, _, ⟨⟩⟩
     change OptionT (OracleComp (ambient + prefixBundle.spec)) Nat
     exact OptionT.mk do
@@ -222,7 +222,7 @@ def firstVerifier (proceed : Bool) :
 /-- The suffix decision records 16 and 17, reads its sent oracle, and adds the prefix value. -/
 def secondVerifier :
     OracleVerifier ambient pairSend Nat Nat inputs noOutputs where
-  decide mid v := by
+  verify mid v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + suffixBundle.spec)) Nat
     exact do
@@ -342,14 +342,14 @@ an end decision and follows the suffix prover. The two orders differ. -/
 /-- The completed decision records 40 and forwards the input. -/
 def completedVerifier :
     OracleVerifier ambient done Unit Unit inputs inputs where
-  decide _ v := do
+  verify _ v := do
     let _ ← liftM ((ambient + (pathBundle inputs done v.path).spec).query (.inl 40))
   outputMap _ _ := OracleMap.fst _ _
 
 /-- A decision without effects. -/
 def quietVerifier :
     OracleVerifier ambient pairSend Unit Unit inputs noOutputs where
-  decide _ _ := pure ()
+  verify _ _ := pure ()
   outputMap _ v := noOutputMap (pathBundle inputs pairSend v.path)
 
 /-- The next prover records 41 and sends `(11, 0)`. -/
@@ -437,7 +437,7 @@ abbrev combinedPublic : OracleProtocol := firstPublic.append (fun _ => secondPub
 /-- The prefix decision records 49 and decides 9. -/
 def firstPublicVerifier :
     OracleVerifier ambient firstPublic Unit Nat inputs inputs where
-  decide _ v := do
+  verify _ v := do
     let _ ← liftM ((ambient + (pathBundle inputs firstPublic v.path).spec).query (.inl 49))
     pure 9
   outputMap _ _ := OracleMap.fst _ _
@@ -446,7 +446,7 @@ def firstPublicVerifier :
 that answer plus the prefix value. -/
 def secondPublicVerifier :
     OracleVerifier ambient secondPublic Nat Nat inputs noOutputs where
-  decide mid v := OptionT.mk do
+  verify mid v := OptionT.mk do
     let answer : Nat ← liftM ((ambient + (pathBundle inputs secondPublic v.path).spec).query
       (.inl 50))
     let _ ← liftM ((ambient + (pathBundle inputs secondPublic v.path).spec).query (.inl 52))

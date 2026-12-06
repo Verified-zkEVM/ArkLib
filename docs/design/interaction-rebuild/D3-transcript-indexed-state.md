@@ -62,9 +62,9 @@ def toView (s) (tr : OracleTranscript s) : ViewTranscript s :=
 The decision is typed against one view transcript, with the oracle family at its path:
 
 ```lean
-decide : StmtIn → (v : ViewTranscript s) →
+verify : StmtIn → (v : ViewTranscript s) →
   OptionT (OracleComp (oSpec + [OStmtIn]ₒ + oracleMessageSpec s v.path)) StmtOut
--- in a run: decide stmt (toView s tr)
+-- in a run: verify stmt (toView s tr)
 ```
 
 The decision reads public messages and challenges as values from `v` and reaches oracle payloads
@@ -118,8 +118,8 @@ identification lives in `viewMessages` and its lemmas alone.
 - **Decision on the full `Transcript`, with a no-payload convention.** Not enforced, and the
   acceptance test "the decision reaches oracle messages only by queries" would have nothing to
   check.
-- **Decision on the full `Transcript`, plus a law that it depends only on the view** (`decide stmt
-  tr = decide stmt tr'` whenever the two transcripts have the same view). This is a proof
+- **Decision on the full `Transcript`, plus a law that it depends only on the view** (`verify stmt
+  tr = verify stmt tr'` whenever the two transcripts have the same view). This is a proof
   obligation on every verifier, and it leaves the same acceptance test with nothing to check.
 - **A free-standing view transcript `ViewTranscript s`, with the projection law outside the
   type.** Introduces the `OracleComp` index casts described above. This is now the library's form,

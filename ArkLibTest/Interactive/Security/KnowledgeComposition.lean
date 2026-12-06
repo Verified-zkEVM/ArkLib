@@ -65,7 +65,7 @@ abbrev combined : OracleProtocol := firstProtocol.append suffix
 def firstVerifier : OracleVerifier OracleSpec.emptySpec firstProtocol
     Unit Bool noInputs
     exportFamily where
-  decide _ v := pure (show Bool from v.2.1)
+  verify _ v := pure (show Bool from v.2.1)
   outputMap _ v :=
     { f := fun x _ => x.2.1
       impl := ⟨fun q => liftM ((pathBundle noInputs firstProtocol v.path).spec.query (.inr
@@ -78,7 +78,7 @@ def secondVerifier (path : Path firstProtocol) : OracleVerifier
     Bool Bool
     exportFamily
     exportFamily where
-  decide stmt _ := pure stmt
+  verify stmt _ := pure stmt
   outputMap _ _ := OracleMap.fst _ _
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
@@ -715,7 +715,7 @@ abbrev indexedProtocol : Protocol := .pure ⟨⟩
 
 /-- A verifier that returns its input natural-number statement. -/
 def indexedVerifier : Verifier OracleSpec.emptySpec indexedProtocol Nat Nat where
-  decide n _ := pure n
+  verify n _ := pure n
 
 /-- The empty protocol has no challenge. -/
 def indexedDraw : QueryImpl (challengeSpec plainRoles indexedProtocol) ProbComp where
@@ -766,7 +766,7 @@ def bitClaim (c : Bool) : Nat := cond c 1 0
 /-- A verifier that reads the challenge from its view and returns `bitClaim` of it. -/
 def challengeVerifier :
     Verifier OracleSpec.emptySpec challengeProtocol Unit Nat where
-  decide _ v := pure (bitClaim v.1)
+  verify _ v := pure (bitClaim v.1)
 
 /-- The challenge is uniform. -/
 def challengeDraw : QueryImpl (challengeSpec plainRoles challengeProtocol) ProbComp where
@@ -840,13 +840,13 @@ def counterHandler : QueryImpl counterSpec (StateT Nat ProbComp) where
 
 /-- The prefix returns the counter value that it reads. -/
 def counterFirst : Verifier counterSpec indexedProtocol Unit Nat where
-  decide _ _ := OptionT.mk do
+  verify _ _ := OptionT.mk do
     let n ← liftM (counterSpec.query ())
     pure (some n)
 
 /-- The suffix accepts only if it reads the successor of the prefix result. -/
 def counterSecond : Verifier counterSpec indexedProtocol Nat Nat where
-  decide n _ := OptionT.mk do
+  verify n _ := OptionT.mk do
     let next ← liftM (counterSpec.query ())
     pure (if next = n + 1 then some next else none)
 
@@ -854,12 +854,12 @@ def counterSecond : Verifier counterSpec indexedProtocol Nat Nat where
 an unrelated state for the suffix. -/
 example : ∃ mid between,
     (some mid, between) ∈ support ((simulateQ counterHandler
-      (counterFirst.decide () ⟨⟩).run).run 0) ∧
+      (counterFirst.verify () ⟨⟩).run).run 0) ∧
     (some 1, 2) ∈ support ((simulateQ counterHandler
-      (counterSecond.decide mid ⟨⟩).run).run between) ∧
+      (counterSecond.verify mid ⟨⟩).run).run between) ∧
     between = 1 := by
   have hc : (some 1, 2) ∈ support ((simulateQ counterHandler
-      ((counterFirst.append (fun _ => counterSecond)).decide () ⟨⟩).run).run 0) := by
+      ((counterFirst.append (fun _ => counterSecond)).verify () ⟨⟩).run).run 0) := by
     change (some 1, 2) ∈ support (pure (some 1, 2) : ProbComp (Option Nat × Nat))
     simp
   obtain ⟨mid, between, hp, hs⟩ := counterFirst.support_append (fun _ => counterSecond)
@@ -883,7 +883,7 @@ def largeCounterHandler : QueryImpl counterSpec (StateT Nat (OracleComp largeSpe
 
 /-- The decision-fold lemma permits an independently larger target monad universe. -/
 example : ((simulateQ largeCounterHandler
-    ((counterFirst.append (fun _ => counterSecond)).decide () ⟨⟩).run).run 0) =
+    ((counterFirst.append (fun _ => counterSecond)).verify () ⟨⟩).run).run 0) =
       (pure (some 1, 2) : OracleComp largeSpec (Option Nat × Nat)) := by
   rw [Verifier.simulateQ_append_run]
   rfl

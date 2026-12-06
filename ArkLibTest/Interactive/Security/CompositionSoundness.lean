@@ -459,14 +459,14 @@ def exportMap (sample : Fin 3) (path : Path first) :
 
 /-- The prefix decision returns the sample; its output is the derived export. -/
 def firstVerifier : OracleVerifier ambient first Unit (Fin 3) nats nats where
-  decide _ v := pure (sampleOf v)
+  verify _ v := pure (sampleOf v)
   outputMap _ v := exportMap (sampleOf v) v.path
 
 /-- The suffix decision reads the export, makes a fresh ambient query, and accepts iff the export
 is `7` or the coin is `1`. It returns the export value and keeps the exported oracle. -/
 def secondVerifier (_ : Path first) : OracleVerifier ambient second (Fin 3)
     Nat nats nats where
-  decide _ v := OptionT.mk do
+  verify _ v := OptionT.mk do
     let value : Nat ← liftM ((ambient + (pathBundle nats second v.path).spec).query
       (.inr (.inl ⟨(), ()⟩)))
     let coin : Fin 3 ← liftM ((ambient + (pathBundle nats second v.path).spec).query
@@ -685,14 +685,14 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol} {prot
 
 /-- A prefix decision without ambient queries composes with a standalone-sound suffix at
 `ε₁ + ε₂`. -/
-theorem append_soundness_of_pure_decide
+theorem append_soundness_of_pure_verify
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
     (prover : ProverStrategy ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
-    (hpure : ∀ tr, ∃ r, (V₁.decide stmt tr).run = pure r)
+    (hpure : ∀ tr, ∃ r, (V₁.verify stmt tr).run = pure r)
     (hprefix : Pr{let ⟨_, _, decision⟩ ←
       ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)).experiment
       (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,

@@ -85,7 +85,7 @@ def verifier {ι : Type} (ambient : OracleSpec ι) (inputs : OracleBundle)
     (checks : RoundChecks R State) (finish : State 0 → T) (k : ℕ) :
     OracleVerifier ambient (protocol R M evaluate k) (State k) T inputs
       inputs where
-  decide st v := OptionT.mk (simulateQ (pathLift ambient inputs v.path)
+  verify st v := OptionT.mk (simulateQ (pathLift ambient inputs v.path)
     (decision checks finish k st v))
   outputMap _ _ := OracleMap.fst _ _
 
@@ -97,7 +97,7 @@ theorem simulate_verifier {ι : Type} {ambient : OracleSpec ι} {inputs : Oracle
     (data : inputs.Data) (tr : OracleTranscript (protocol R M evaluate k)) :
     simulateQ (QueryImpl.addLift impl ((pathBundle inputs _
       (toView _ tr).path).answer (data, viewMessages _ tr)))
-      ((verifier ambient inputs checks finish k).decide st (toView _ tr)).run =
+      ((verifier ambient inputs checks finish k).verify st (toView _ tr)).run =
       (pure (verdict evaluate checks finish k st tr) : m _) := by
   change simulateQ _ (simulateQ (pathLift ambient inputs _) _) = _
   rw [simulateQ_pathLift]

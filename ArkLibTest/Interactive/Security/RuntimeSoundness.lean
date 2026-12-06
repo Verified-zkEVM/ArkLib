@@ -505,7 +505,7 @@ theorem fixed_hidden_half_fails (guess : Bool) (secret : Nat) :
 /-- The suffix decision at a view of the combined protocol, routed through the prefix export. -/
 def routedSuffix (v : ViewTranscript bitCombined) :=
   simulateQ ((OracleVerifier.suffixRoute bitPrefix () v).withAmbient bitAmbient)
-    (bitSuffix.decide () (Generic.Transcript.split bitFirst (fun _ => bitSecond) v).2).run
+    (bitSuffix.verify () (Generic.Transcript.split bitFirst (fun _ => bitSecond) v).2).run
 
 /-- The composed view after `guess`. -/
 abbrev combinedView (guess : Bool) : ViewTranscript bitCombined := ⟨⟨⟩, guess, ⟨⟩⟩
@@ -612,7 +612,7 @@ theorem split_history (prover : OracleProverStrategy bitAmbient bitCombined (fun
 theorem prefix_returns_export :
     (∀ v, bitPrefix.outputMap () v =
       OracleMap.fst _ _) ∧
-    ∀ v, bitPrefix.decide () v = (do
+    ∀ v, bitPrefix.verify () v = (do
       let _ ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
       pure () : OptionT (OracleComp (bitAmbient + firstBundle.spec)) Unit) :=
   ⟨fun _ => rfl, fun _ => rfl⟩
@@ -626,7 +626,7 @@ suffix, the import budget, the charged history and the `1/2` bound hold together
 theorem fixed_cost_bounds (guess : Bool) (secret : Nat) :
     ((∀ v, bitPrefix.outputMap () v =
       OracleMap.fst _ _) ∧
-    ∀ v, bitPrefix.decide () v = (do
+    ∀ v, bitPrefix.verify () v = (do
       let _ ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
       pure () : OptionT (OracleComp (bitAmbient + firstBundle.spec)) Unit)) ∧
     (∀ v : ViewTranscript bitCombined,

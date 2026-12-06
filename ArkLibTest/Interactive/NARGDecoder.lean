@@ -25,7 +25,7 @@ private def decoder (stmt : Bool) :
   convert _ _ := id
 
 private def verifier : NARG.Verifier emptySpec Bool Unit Unit where
-  decide _ _ := pure ()
+  verify _ _ := pure ()
 
 private def adversary (stmt : Bool) :
     AdaptiveProver emptySpec Bool protocol (fun _ => Unit) :=

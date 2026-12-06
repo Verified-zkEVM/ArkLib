@@ -30,7 +30,7 @@ the two parts: the provers, the samplers and the verifiers.
   restrict a family to the two parts, and `combineDraw` puts two families together. Hence the
   sampler of the appended protocol is the append of the two samplers.
 * **Plain verifiers.** `Verifier.append V₁ V₂` decides once the whole interaction has finished. It
-  runs `V₁.decide` on the prefix transcript. If `V₁` accepts with an intermediate statement `mid`,
+  runs `V₁.verify` on the prefix transcript. If `V₁` accepts with an intermediate statement `mid`,
   it runs the decision of `V₂ path₁` from `mid` on the suffix transcript, where `path₁` is the path
   of the prefix transcript, and otherwise it rejects without running the second decision.
 * **Oracle verifiers.** `OracleVerifier.append` runs the same two decisions, but these decisions
@@ -64,9 +64,9 @@ the two parts: the provers, the samplers and the verifiers.
   part `Focal.splitPrefix`.
 * `plainSampler_append_eq`, `sampler_append_eq`: the sampler of an appended protocol is
   `appendSampler` of the restricted draws.
-* `Verifier.append_decide_transcript`: on an appended transcript, `Verifier.append` decides on the
+* `Verifier.append_verify_transcript`: on an appended transcript, `Verifier.append` decides on the
   two transcripts it was built from.
-* `OracleVerifier.append_decideWith`: with its oracle queries answered, the composed oracle decision
+* `OracleVerifier.append_verifyWith`: with its oracle queries answered, the composed oracle decision
   is the prefix decision followed by the suffix decision on the routed data.
 * `Verifier.support_append`, `OracleVerifier.support_append`: an accepted result of the composed
   decision comes from an accepted result of the prefix decision and an accepted result of the suffix
@@ -138,26 +138,26 @@ def Verifier.append {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) StmtOut U) :
     Verifier ambient (protocol₁.append protocol₂) StmtIn U where
-  decide stmt tr := do
+  verify stmt tr := do
     let parts := Generic.Transcript.split protocol₁ protocol₂ tr
-    let mid ← V₁.decide stmt parts.1
-    (V₂ parts.1.path).decide mid parts.2
+    let mid ← V₁.verify stmt parts.1
+    (V₂ parts.1.path).verify mid parts.2
 
 /-- The decision of `Verifier.append`: the prefix decision on the prefix transcript, then, on
 acceptance, the suffix decision on the suffix transcript. -/
-theorem Verifier.append_decide {ι : Type} {ambient : OracleSpec.{0, 0} ι}
+theorem Verifier.append_verify {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
       → Verifier ambient (protocol₂ path) StmtOut U)
     (stmt : StmtIn) (tr : Transcript (protocol₁.append protocol₂)) :
-    (V₁.append V₂).decide stmt tr = (do
-      let mid ← V₁.decide stmt (Generic.Transcript.split protocol₁ protocol₂ tr).1
-      (V₂ (Generic.Transcript.split protocol₁ protocol₂ tr).1.path).decide mid
+    (V₁.append V₂).verify stmt tr = (do
+      let mid ← V₁.verify stmt (Generic.Transcript.split protocol₁ protocol₂ tr).1
+      (V₂ (Generic.Transcript.split protocol₁ protocol₂ tr).1.path).verify mid
         (Generic.Transcript.split protocol₁ protocol₂ tr).2) := rfl
 
 /-- On an appended transcript `Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂`, the decision
 of `Verifier.append` runs `V₁` on `tr₁` and `V₂` on `tr₂`. -/
-theorem Verifier.append_decide_transcript {ι : Type}
+theorem Verifier.append_verify_transcript {ι : Type}
     {ambient : OracleSpec.{0, 0} ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type}
     {StmtOut U : Type}
@@ -165,10 +165,10 @@ theorem Verifier.append_decide_transcript {ι : Type}
       → Verifier ambient (protocol₂ path) StmtOut U)
     (stmt : StmtIn) (tr₁ : Transcript protocol₁)
     (tr₂ : Transcript (protocol₂ tr₁.path)) :
-    (V₁.append V₂).decide stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) = (do
-      let mid ← V₁.decide stmt tr₁
-      (V₂ tr₁.path).decide mid tr₂) := by
-  rw [Verifier.append_decide, Generic.Transcript.split_append]
+    (V₁.append V₂).verify stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) = (do
+      let mid ← V₁.verify stmt tr₁
+      (V₂ tr₁.path).verify mid tr₂) := by
+  rw [Verifier.append_verify, Generic.Transcript.split_append]
 
 /-- With the ambient queries answered by a stateful handler, the decision of `Verifier.append` runs
 the prefix decision and then, on acceptance, the suffix decision from the state where the prefix
@@ -181,12 +181,12 @@ theorem Verifier.simulateQ_append_run {ι : Type} {σ : Type} {ambient : OracleS
       → Verifier ambient (protocol₂ path) StmtOut U)
     (impl : QueryImpl ambient (StateT σ m)) (stmt : StmtIn)
     (tr : Transcript (protocol₁.append protocol₂)) (state : σ) :
-    (simulateQ impl ((V₁.append V₂).decide stmt tr).run).run state =
-      (simulateQ impl (V₁.decide stmt (Generic.Transcript.split protocol₁ protocol₂ tr).1).run).run
+    (simulateQ impl ((V₁.append V₂).verify stmt tr).run).run state =
+      (simulateQ impl (V₁.verify stmt (Generic.Transcript.split protocol₁ protocol₂ tr).1).run).run
         state >>= fun
         | (none, state') => pure (none, state')
         | (some mid, state') => (simulateQ impl
-            ((V₂ (Generic.Transcript.split protocol₁ protocol₂ tr).1.path).decide mid
+            ((V₂ (Generic.Transcript.split protocol₁ protocol₂ tr).1.path).verify mid
               (Generic.Transcript.split protocol₁ protocol₂ tr).2).run).run state' := by
   simp only [Verifier.append, OptionT.run_bind, Option.elimM, simulateQ_bind, StateT.run_bind]
   congr 1
@@ -206,13 +206,13 @@ theorem Verifier.support_append {ι : Type} {σ : Type} {ambient : OracleSpec ι
     (tr : Transcript (protocol₁.append protocol₂)) (state final : σ)
     (out : U)
     (h : (some out, final) ∈ MonadAttach.support
-      ((simulateQ impl ((V₁.append V₂).decide stmt tr).run).run state)) :
+      ((simulateQ impl ((V₁.append V₂).verify stmt tr).run).run state)) :
     ∃ mid between,
       (some mid, between) ∈ MonadAttach.support
-        ((simulateQ impl (V₁.decide stmt
+        ((simulateQ impl (V₁.verify stmt
           (Generic.Transcript.split protocol₁ protocol₂ tr).1).run).run state) ∧
       (some out, final) ∈ MonadAttach.support
-        ((simulateQ impl ((V₂ (Generic.Transcript.split protocol₁ protocol₂ tr).1.path).decide mid
+        ((simulateQ impl ((V₂ (Generic.Transcript.split protocol₁ protocol₂ tr).1.path).verify mid
           (Generic.Transcript.split protocol₁ protocol₂ tr).2).run).run between) := by
   rw [Verifier.simulateQ_append_run] at h
   obtain ⟨⟨_ | mid, between⟩, hmid, hout⟩ := LawfulMonadAttach.canReturn_bind_imp' h
@@ -638,7 +638,7 @@ structure OutputCompatibility (V₁ : OracleVerifier ambient protocol₁ StmtIn 
     OracleMap (pathBundle inputOracles (protocol₁.append protocol₂) v.path) outputOracles
   /-- On every accepted intermediate statement it agrees with the suffix's map after routing. -/
   agrees : ∀ stmt v data mid,
-    some mid ∈ support (V₁.decideWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+    some mid ∈ support (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
       ((prefixRoute (inputOracles := inputOracles) v).f data)) →
     (outputMap stmt v).f data =
       ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).outputMap mid
@@ -653,7 +653,7 @@ def OutputCompatibility.ofStatement (V₁ : OracleVerifier ambient protocol₁ S
       outputOracles)
     (mid : StmtIn → ViewTranscript (protocol₁.append protocol₂) → StmtOut)
     (accepted : ∀ stmt v data t,
-      some t ∈ support (V₁.decideWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+      some t ∈ support (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
         ((prefixRoute (inputOracles := inputOracles) v).f data)) → t = mid stmt v) :
     OutputCompatibility V₁ V₂ where
   outputMap stmt v :=
@@ -675,15 +675,15 @@ def append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracle
       outputOracles)
     (compatible : OutputCompatibility V₁ V₂) :
     OracleVerifier ambient (protocol₁.append protocol₂) StmtIn U inputOracles outputOracles where
-  decide stmt v := OptionT.mk do
+  verify stmt v := OptionT.mk do
     let views := Generic.Transcript.split protocol₁ protocol₂ v
     let mid ← simulateQ ((prefixRoute (inputOracles := inputOracles) v).withAmbient ambient)
-      (V₁.decide stmt views.1).run
+      (V₁.verify stmt views.1).run
     match mid with
     | none => pure none
     | some mid => do
       simulateQ ((suffixRoute V₁ stmt v).withAmbient ambient)
-        ((V₂ views.1.path).decide mid views.2).run
+        ((V₂ views.1.path).verify mid views.2).run
   outputMap := compatible.outputMap
 
 /-- With its oracle queries answered from data, the decision of the composed oracle verifier is the
@@ -692,20 +692,20 @@ on the data routed by `suffixRoute`.
 
 Ambient queries keep their order: those of the prefix decision come before those of the suffix
 decision. -/
-theorem append_decideWith (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+theorem append_verifyWith (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
     (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U middle
       outputOracles)
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn)
     (v : ViewTranscript (protocol₁.append protocol₂))
     (data : (pathBundle inputOracles (protocol₁.append protocol₂) v.path).Data) :
-    (V₁.append V₂ compatible).decideWith stmt v data =
-      V₁.decideWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+    (V₁.append V₂ compatible).verifyWith stmt v data =
+      V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
           ((prefixRoute (inputOracles := inputOracles) v).f data) >>= fun
         | none => pure none
-        | some mid => (V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).decideWith mid
+        | some mid => (V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith mid
             (Generic.Transcript.split protocol₁ protocol₂ v).2
             ((suffixRoute V₁ stmt v).f data) := by
-  simp only [decideWith, append, OptionT.run_mk, simulateQ_bind]
+  simp only [verifyWith, append, OptionT.run_mk, simulateQ_bind]
   congr 1
   · exact OracleMap.simulate_withAmbient (prefixRoute (inputOracles := inputOracles) v) data _
   · funext mid
@@ -723,15 +723,15 @@ theorem simulateQ_append_run {σ : Type} {m : Type → Type v} [Monad m] [Lawful
     (compatible : OutputCompatibility V₁ V₂) (impl : QueryImpl ambient (StateT σ m))
     (stmt : StmtIn) (v : ViewTranscript (protocol₁.append protocol₂))
     (data : (pathBundle inputOracles (protocol₁.append protocol₂) v.path).Data) (state : σ) :
-    (simulateQ impl ((V₁.append V₂ compatible).decideWith stmt v data)).run state =
-      (simulateQ impl (V₁.decideWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+    (simulateQ impl ((V₁.append V₂ compatible).verifyWith stmt v data)).run state =
+      (simulateQ impl (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
         ((prefixRoute (inputOracles := inputOracles) v).f data))).run state >>= fun
         | (none, state') => pure (none, state')
         | (some mid, state') => (simulateQ impl
-            ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).decideWith mid
+            ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith mid
               (Generic.Transcript.split protocol₁ protocol₂ v).2
               ((suffixRoute V₁ stmt v).f data))).run state' := by
-  rw [append_decideWith]
+  rw [append_verifyWith]
   simp only [simulateQ_bind, StateT.run_bind]
   congr 1
   funext result
@@ -750,13 +750,13 @@ theorem support_append {σ : Type} {m : Type → Type v} [Monad m] [LawfulMonad 
     (data : (pathBundle inputOracles (protocol₁.append protocol₂) v.path).Data)
     (state final : σ) (out : U)
     (h : (some out, final) ∈ MonadAttach.support
-      ((simulateQ impl ((V₁.append V₂ compatible).decideWith stmt v data)).run state)) :
+      ((simulateQ impl ((V₁.append V₂ compatible).verifyWith stmt v data)).run state)) :
     ∃ mid between,
       (some mid, between) ∈ MonadAttach.support
-        ((simulateQ impl (V₁.decideWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+        ((simulateQ impl (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
           ((prefixRoute (inputOracles := inputOracles) v).f data))).run state) ∧
       (some out, final) ∈ MonadAttach.support
-        ((simulateQ impl ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).decideWith
+        ((simulateQ impl ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith
           mid (Generic.Transcript.split protocol₁ protocol₂ v).2
           ((suffixRoute V₁ stmt v).f data))).run between) := by
   rw [simulateQ_append_run] at h

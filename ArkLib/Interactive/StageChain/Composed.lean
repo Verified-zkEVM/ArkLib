@@ -98,7 +98,7 @@ def nil {StmtIn : Type} (B : OracleBundle) : StageChain.Composed ambient StmtIn 
       outQ stmt _ := pure stmt
       simulateQ_outQ _ _ _ := rfl
       accepted stmt v data t h := by
-        erw [StageChain.decideWith_nil] at h
+        erw [StageChain.verifyWith_nil] at h
         exact Option.some.inj (eq_of_mem_support_pure _ h) }
 
 /-- **A first stage, then a composed chain at each of its paths.** The first stage is a verifier
@@ -143,7 +143,7 @@ def cons {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid
         rw [acc.simulateQ_outQ]
         exact (rest _).accepts.simulateQ_outQ _ _ _)
       accepted stmt v data t h := by
-        erw [StageChain.verifier_cons, OracleVerifier.append_decideWith, mem_support_bind_iff] at h
+        erw [StageChain.verifier_cons, OracleVerifier.append_verifyWith, mem_support_bind_iff] at h
         obtain ⟨r, hr, h⟩ := h
         cases r with
         | none => exact (Option.some_ne_none t (eq_of_mem_support_pure _ h)).elim
@@ -202,7 +202,7 @@ def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {Stm
   compatibility := ⟨fun path => (rest path).compatibility,
     OracleVerifier.OutputCompatibility.ofStatementFree V _ map hmap (fun path => (free path).map)
       fun path => (free path).eq⟩
-  accepts := OracleVerifier.Accepts.ofDecide (V := (cons protocol V draw acc rest).verifier) rfl
+  accepts := OracleVerifier.Accepts.ofVerify (V := (cons protocol V draw acc rest).verifier) rfl
     (cons protocol V draw acc rest).accepts
 
 /-- A `consFree` chain is itself `Free`, so `consFree` composes. -/

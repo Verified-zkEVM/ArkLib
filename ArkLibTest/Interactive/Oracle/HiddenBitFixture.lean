@@ -49,7 +49,7 @@ abbrev firstBundle :=
 
 /-- The prefix decision makes the dummy request; the prefix exports its input. -/
 def bitPrefix : OracleVerifier bitAmbient bitFirst Unit Unit bits bits where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (bitAmbient + firstBundle.spec)) Unit
     exact do
@@ -71,7 +71,7 @@ def xorMap (guess : Bool) : OracleMap (secondBundle guess) bits where
 
 /-- The suffix decision reads the pad, reveals the hidden bit and claims `hidden ^^ pad`. -/
 def bitSuffix : OracleVerifier bitAmbient bitSecond Unit Bool bits bits where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨guess, ⟨⟩⟩
     change OptionT (OracleComp (bitAmbient + (secondBundle guess).spec)) Bool
     exact do

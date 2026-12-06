@@ -21,7 +21,7 @@ exchange messages, and the verifier's messages are fresh random challenges. At t
 outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This file defines that run.
 
 * **The run.** `Verifier.run V stmt p` runs any prover `p` against `sampler`, which issues each
-  challenge query. It then calls `V.decide` on the transcript.
+  challenge query. It then calls `V.verify` on the transcript.
 * **The challenges.** The run does not sample. It returns an `OracleComp` whose queries go to
   `ambient + challengeSpec plainRoles protocol`: the ambient oracles (a random oracle, say) and one
   challenge
@@ -131,7 +131,7 @@ abbrev Outcome {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 /-- Run the verifier `V` on the input statement `stmt` against the prover `p`.
 
 The prover plays the protocol against the sampler, which answers each challenge with a
-challenge query. Then `V.decide` reads the input statement and the transcript and returns the
+challenge query. Then `V.verify` reads the input statement and the transcript and returns the
 verdict. The prover's queries go to `ambient` and the challenge draws to
 `challengeSpec plainRoles protocol`. -/
 def Verifier.run {ι : Type} {ambient : OracleSpec ι}
@@ -147,7 +147,7 @@ def Verifier.run {ι : Type} {ambient : OracleSpec ι}
     (sampler plainRoles protocol (QueryImpl.ofLift (challengeSpec plainRoles protocol)
       (OracleComp (ambient + challengeSpec plainRoles protocol))))
   let verdict ← OracleComp.liftComp
-    (V.decide stmt tr).run
+    (V.verify stmt tr).run
     (ambient + challengeSpec plainRoles protocol)
   pure ⟨tr, out, verdict⟩
 
@@ -193,7 +193,7 @@ theorem Verifier.verdict_mem_support_run {ι : Type} {ambient : OracleSpec ι}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy ambient
       protocol ProverOut)
     {obs : Outcome plainRoles protocol ProverOut StmtOut} (h : obs ∈ support (V.run stmt p)) :
-    obs.2.2 ∈ support (V.decide stmt obs.1).run := by
+    obs.2.2 ∈ support (V.verify stmt obs.1).run := by
   simp only [Verifier.run, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
   obtain ⟨⟨tr, out, _⟩, -, verdict, hv, rfl⟩ := h
   simpa only [mem_support_liftComp_iff] using hv
@@ -206,7 +206,7 @@ def Verifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : 
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     Verifier ambient protocol StmtIn StmtOut :=
   letI := embedding
-  ⟨fun stmt tr => OptionT.mk (liftComp (V.decide stmt tr).run ambient)⟩
+  ⟨fun stmt tr => OptionT.mk (liftComp (V.verify stmt tr).run ambient)⟩
 
 /-- The identity inclusion preserves the verifier. -/
 @[simp] theorem Verifier.liftWorld_self {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
@@ -234,7 +234,7 @@ def Verifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol (p.simulate QueryImpl.proverWithCoins)
     (sampler plainRoles protocol QueryImpl.challengeWithCoins)
   let verdict ← simulateQ QueryImpl.verifierWithCoins
-    ((V.liftWorld embedding).decide stmt tr).run
+    ((V.liftWorld embedding).verify stmt tr).run
   pure ⟨tr, out, verdict⟩
 
 /-- Run a reduction on the input statement `stmt` and witness `wit`: the verifier's run

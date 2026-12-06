@@ -41,10 +41,10 @@ def largeQueryVerifier :
   checkVerifier clientAmbient inputs check out
 
 -- These ordinary-import clients exercise the decision, execution and append APIs too.
-#check decideWith_checkVerifier clientAmbient inputs check out
+#check verifyWith_checkVerifier clientAmbient inputs check out
 #check run_checkVerifier clientAmbient inputs check out
 #check suffixRoute_round clientAmbient inputs check out
-#check decideWith_append_checkVerifier clientAmbient inputs check out
+#check verifyWith_append_checkVerifier clientAmbient inputs check out
 #check run_append_checkVerifier clientAmbient inputs check out
 
 end UnequalUniverses

@@ -137,7 +137,7 @@ theorem oracleExtractionGame_embed
   simp only [simulateQ_map, bind_map_left]
   refine bind_congr fun x => ?_
   rcases x with ⟨⟨tr, out, ⟨⟩⟩, pl⟩
-  rw [simulateQ_reassocRight_knowledgeTail, simulateQ_embedOracleVerifier_decide,
+  rw [simulateQ_reassocRight_knowledgeTail, simulateQ_embedOracleVerifier_verify,
     embedOracleVerifier_outputMap_f]
   simp only [_root_.OracleVerifier.toVerifier, OptionT.run_mk, simulateQ_map, WriterT.run_map,
     bind_map_left]

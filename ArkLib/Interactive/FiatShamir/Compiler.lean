@@ -52,11 +52,11 @@ Return the source verifier's verdict on that transcript. -/
 def Verifier.fiatShamir (V : Verifier ambient protocol StmtIn StmtOut) :
     NARG.Verifier (ambient + keyedChallengeSpec StmtIn protocol) StmtIn (Path protocol)
       StmtOut where
-  decide stmt proof := OptionT.mk do
+  verify stmt proof := OptionT.mk do
     let path := Protocol.narg.pathEquiv proof.path
     let route := QueryImpl.id' (ambient + keyedChallengeSpec StmtIn protocol)
     let completed ← simulateQ route.restrictRight (complete stmt path)
-    simulateQ route.restrictLeft (V.decide stmt completed.1).run
+    simulateQ route.restrictLeft (V.verify stmt completed.1).run
 
 /-- Compile a reduction by running its prover against the keyed challenge oracle and sending
 the resulting path. The source transcript and prover output stay local to the prover. -/
@@ -78,14 +78,14 @@ def FiatShamir.ofOutcome (obs : Outcome plainRoles protocol ProverOut StmtOut) :
 
 /-- The lifted Fiat–Shamir decision completes the proof path with statement-keyed challenges,
 then runs the source verifier's decision on the completed transcript. -/
-theorem liftComp_fiatShamir_decide (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn)
+theorem liftComp_fiatShamir_verify (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn)
     (proof : Transcript (Protocol.narg (Path protocol))) :
-    liftComp (V.fiatShamir.decide stmt proof).run
+    liftComp (V.fiatShamir.verify stmt proof).run
       (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) =
       (do
         let completed ← simulateQ QueryImpl.challengeWithCoins
           (complete stmt (Protocol.narg.pathEquiv proof.path))
-        simulateQ QueryImpl.verifierWithCoins (V.decide stmt completed.1).run) := by
+        simulateQ QueryImpl.verifierWithCoins (V.verify stmt completed.1).run) := by
   let route := QueryImpl.ofLift (ambient + keyedChallengeSpec StmtIn protocol)
     (OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)))
   change simulateQ route (_ >>= _) = _
@@ -126,11 +126,11 @@ private theorem runStage_fiatShamir_replay (V : Verifier ambient protocol StmtIn
     (simulateQ (world.prod (.cached _)).withImports.impl (do
       let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt p
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt tr.path)
-      let verdict ← simulateQ QueryImpl.verifierWithCoins (V.decide stmt view.1).run
+      let verdict ← simulateQ QueryImpl.verifierWithCoins (V.verify stmt view.1).run
       pure (FiatShamir.ofOutcome ⟨tr, out, verdict⟩))).run state =
     (simulateQ (world.prod (.cached _)).withImports.impl
       (FiatShamir.ofOutcome <$> keyRunByStatement stmt (V.runWithCoins stmt p))).run state := by
-  have agreement := V.runStage_complete_then_decide world stmt p state
+  have agreement := V.runStage_complete_then_verify world stmt p state
     (fun tr out _ verdict => FiatShamir.ofOutcome ⟨tr, out, verdict⟩) (SubSpec.identity ambient)
   erw [V.liftWorld_self] at agreement
   exact agreement
@@ -151,7 +151,7 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient protocol S
         let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt p
         let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt tr.path)
         let verdict ← simulateQ QueryImpl.verifierWithCoins
-          (R.verifier.decide stmt view.1).run
+          (R.verifier.verify stmt view.1).run
         pure (FiatShamir.ofOutcome ⟨tr, out, verdict⟩)) := by
       rw [Reduction.runOutcome, NARG.Verifier.runWithCoins_eq,
         Protocol.narg.experiment_prod keyed (.fresh _) PUnit.unit rfl]
@@ -161,7 +161,7 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient protocol S
       rintro ⟨tr, out, ⟨⟩⟩
       erw [LawfulMonad.pure_bind]
       dsimp only
-      erw [LawfulMonad.pure_bind, liftComp_fiatShamir_decide, bind_assoc]
+      erw [LawfulMonad.pure_bind, liftComp_fiatShamir_verify, bind_assoc]
       rfl
     _ = FiatShamir.ofOutcome <$>
         keyed.experiment (keyRunByStatement stmt (R.runOutcome stmt wit)) := by

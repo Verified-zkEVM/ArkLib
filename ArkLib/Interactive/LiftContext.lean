@@ -121,7 +121,7 @@ def Verifier.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol 
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut) : Verifier ambient protocol OuterIn
       OuterOut where
-  decide stmt tr := lens.lift stmt tr.path <$> V.decide (lens.proj stmt) tr
+  verify stmt tr := lens.lift stmt tr.path <$> V.verify (lens.proj stmt) tr
 
 /-- Lift both parties of a reduction along a context lens. -/
 def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : Protocol}
@@ -225,7 +225,7 @@ def Verifier.Compatible {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol :
     {StmtIn : Type} {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
       (stmt : StmtIn) (path : Path protocol)
     (t : StmtOut) : Prop :=
-  ∃ tr : Transcript protocol, tr.path = path ∧ some t ∈ support (V.decide stmt tr).run
+  ∃ tr : Transcript protocol, tr.path = path ∧ some t ∈ support (V.verify stmt tr).run
 
 /-- Every accepted output of a run is compatible with its input statement. -/
 theorem Verifier.compatible_of_mem_support_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
@@ -249,7 +249,7 @@ theorem Verifier.compatible_of_mem_support_simulateQ {ι σ : Type} {ambient : O
       protocol)
     {state final : σ} {t : StmtOut}
     (h : (some t, final) ∈ support
-      ((simulateQ impl (V.decide stmt tr).run).run state)) :
+      ((simulateQ impl (V.verify stmt tr).run).run state)) :
     V.Compatible stmt tr.path t :=
   ⟨tr, rfl, mem_support_of_mem_support_simulateQ_run impl _ state h⟩
 
@@ -536,7 +536,7 @@ theorem Verifier.Compatible.of_liftWorld_coins
     V.Compatible stmt path t := by
   obtain ⟨tr, hpath, hv⟩ := h
   refine ⟨tr, hpath, ?_⟩
-  change some t ∈ support (liftComp (V.decide stmt tr).run (unifSpec + ambient)) at hv
+  change some t ∈ support (liftComp (V.verify stmt tr).run (unifSpec + ambient)) at hv
   exact mem_support_of_mem_support_liftComp _ _ _ hv
 
 /-- Soundness lifts along a sound statement lens, at the same error. -/

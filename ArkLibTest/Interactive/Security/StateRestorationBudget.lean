@@ -85,7 +85,7 @@ output oracle is the second message. -/
 def verifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8)
     emptyFamily
     outputFamily where
-  decide _ v :=
+  verify _ v :=
     if (show Fin 8 from v.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.1) = 0 then
       pathLift []ₒ emptyFamily (protocol := protocol rounds) v.path (.inr (.inl ()))
     else failure
@@ -127,7 +127,7 @@ theorem observation (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
       ((show Fin 8 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).2.1) = 0 ∨
         (show Fin 16 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).2.2.2.1) = 0) ↔
         (c₁ = 0 ∨ c₂ = 0) := Iff.rfl
-  simp only [closedVerdict, verdict, OracleVerifier.decideWith, verifier,
+  simp only [closedVerdict, verdict, OracleVerifier.verifyWith, verifier,
     view_condition]
   unfold OptionT.run
   by_cases accepted : c₁ = 0 ∨ c₂ = 0
@@ -833,7 +833,7 @@ def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
 /-- Carrier selection is fixed by the authored bit; acceptance still reads both challenges. -/
 def suffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
     SelectedOutput emptyFamily outputFamily where
-  decide _ v :=
+  verify _ v :=
     if (show Fin 8 from v.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.1) = 0 then
       readSelected b v.path else failure
   outputMap _ v := selectedMap b v.path
@@ -842,7 +842,7 @@ def suffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
 oracle. -/
 def verifier : OracleVerifier []ₒ selectedProtocol Nat SelectedOutput
     emptyFamily outputFamily where
-  decide _ v :=
+  verify _ v :=
     if (show Fin 8 from v.2.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.2.1) = 0 then
       readSelected v.path.1 v.path.2 else failure
   outputMap _ v := selectedMap v.path.1 v.path.2
@@ -859,7 +859,7 @@ def returnedClaim (b : Bool) (m : Fin 8) : SelectedOutput × (Unit → Fin 8) :=
 theorem observation (b : Bool) (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
     closedVerdict verifier z (selectedTranscript b m₁ c₁ m₂ c₂) =
       if c₁ = 0 ∨ c₂ = 0 then some (returnedClaim b m₂) else none := by
-  simp only [closedVerdict, verdict, OracleVerifier.decideWith, verifier,
+  simp only [closedVerdict, verdict, OracleVerifier.verifyWith, verifier,
     selectedTranscript, transcript]
   by_cases accepted : c₁ = 0 ∨ c₂ = 0
   · rw [ite_eq_left_of_eq_true _ _ (eq_true accepted)]
@@ -977,7 +977,7 @@ def finishSelected (z : Stmt)
       (((QueryImpl.id' ([]ₒ + challengeSpec oracleRoles selectedProtocol)).restrictLeft) :
         QueryImpl []ₒ (OracleComp ([]ₒ + challengeSpec oracleRoles selectedProtocol)))
       ((pathBundle emptyFamily selectedProtocol view.path).answer viewData))
-    (verifier.decide z.1 view).run)
+    (verifier.verify z.1 view).run)
   ⟨r.1, r.2.1, decision.map fun t => (t, (verifier.outputMap z.1 view).f viewData)⟩
 
 /-- With no ambient queries, finalization is the full verifier's closed verdict. -/
@@ -987,7 +987,7 @@ theorem finishSelected_eq (z : Stmt)
     finishSelected z answers r =
       ⟨r.1, r.2.1, closedVerdict verifier z r.1⟩ := by
   simp only [finishSelected, evalWithAnswerFn_simulateQ, closedVerdict,
-    verdict, OracleVerifier.decideWith]
+    verdict, OracleVerifier.verifyWith]
   congr 4
   ext q : 1
   rcases q with q | q

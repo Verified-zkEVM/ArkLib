@@ -156,13 +156,13 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
       let mid ← simulateQ (QueryImpl.addLift toFull
           ((pathBundle inputOracles protocol₁ views.1.path).answer
             ((prefixRoute (inputOracles := inputOracles) v).f pathData)))
-        (V₁.decide stmt views.1).run
+        (V₁.verify stmt views.1).run
       match mid with
       | none => pure ⟨tr, out, none⟩
       | some mid => do
         let verdict ← simulateQ (QueryImpl.addLift toFull
             ((pathBundle middle _ views.2.path).answer ((suffixRoute V₁ stmt v).f pathData)))
-          ((V₂ views.1.path).decide mid views.2).run
+          ((V₂ views.1.path).verify mid views.2).run
         pure ⟨tr, out, verdict.map fun u => (u, (compatible.outputMap stmt v).f pathData)⟩) := by
   intro full toFull draw
   simp only [OracleVerifier.run_eq]

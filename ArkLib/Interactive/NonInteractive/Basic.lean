@@ -140,7 +140,7 @@ theorem Verifier.runWithCoins_eq (V : Verifier ambient StmtIn ProofType StmtOut)
       let ⟨proof, finish⟩ ← p
       let out ← finish
       let tr : Transcript (Protocol.narg ProofType) := ⟨proof, ()⟩
-      let verdict ← liftComp (V.decide stmt tr).run (unifSpec + ambient)
+      let verdict ← liftComp (V.verify stmt tr).run (unifSpec + ambient)
       pure ⟨tr, out, verdict⟩) := by
   unfold Interactive.Verifier.runWithCoins
   rw [Interactive.Verifier.liftWorld_self]

@@ -329,7 +329,7 @@ example (init : ProbComp Nat) (Q : ℕ) :
       (fun _ => le_rfl) coin_card
 
 private def challengeVerdict : Verifier counter SecurityTests.coin Bool Bool where
-  decide _ view := pure view.1
+  verify _ view := pure view.1
 
 private def unitRelation : Relation Bool where
   Witness _ := Unit
@@ -403,7 +403,7 @@ def drawTwo : QueryImpl (challengeSpec plainRoles twoChallenges) ProbComp where
 
 /-- Accepts a true statement or a zero challenge, with the counter reading. -/
 def twoVerifier : Verifier counter twoChallenges Bool Nat where
-  decide stmt v := OptionT.mk do
+  verify stmt v := OptionT.mk do
     let n ← liftM (counter.query ())
     pure (if (stmt || isZero v.1 || isZero v.2.1) = true then some n else none)
 
@@ -418,7 +418,7 @@ theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChalle
       twoOutput.language ↔
       (stmt || isZero tr.1 || isZero tr.2.1) = true := by
   rcases tr with ⟨x, y, ⟨⟩⟩
-  have key : ∀ st, (simulateQ tick (twoVerifier.decide stmt
+  have key : ∀ st, (simulateQ tick (twoVerifier.verify stmt
       ⟨x, y, ⟨⟩⟩).run).run' st =
         pure (if (stmt || isZero x || isZero y) = true then some st else none) :=
     fun _ => rfl
@@ -771,7 +771,7 @@ theorem optionalHandler_fresh : FreshChallenges optionalHandler draw := by
 /-- This verifier accepts a true input or a true challenge. Its prover may use the failing
 ambient service even though its decision needs no ambient calls. -/
 def optionalVerifier : Verifier counter coin Bool Nat where
-  decide stmt view := OptionT.mk
+  verify stmt view := OptionT.mk
     (pure (if (stmt || view.1) = true then some 0 else none))
 
 /-- The optional verifier has the same acceptance condition as the counter verifier. -/
@@ -783,7 +783,7 @@ theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
   classical
   rw [validAcceptance_iff mem_anyOutput]
   rcases tr with ⟨x, ⟨⟩⟩
-  have key : simulateQ optionalAmbient (optionalVerifier.decide stmt
+  have key : simulateQ optionalAmbient (optionalVerifier.verify stmt
       ⟨x, ⟨⟩⟩).run =
         (pure (if (stmt || x) = true then some 0 else none) : OptionT ProbComp (Option Nat)) := rfl
   rw [Verifier.validAcceptanceWith, Verifier.validAcceptanceUsing, key, prEvent_pure]
@@ -886,7 +886,7 @@ def prover : ProverStrategy ambient protocol (fun _ => Unit) := do
 
 /-- A final decision that accepts every completed interaction. -/
 def verifier : Verifier ambient protocol Unit Unit where
-  decide _ _ := pure ()
+  verify _ _ := pure ()
 
 /-- The empty-response query fails before the prover can produce a move. -/
 theorem interpreted_action : simulateQ handler prover =

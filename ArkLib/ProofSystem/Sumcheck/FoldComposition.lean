@@ -38,19 +38,19 @@ def foldCompatibility (k : ℕ) :
   agrees _ _ _ _ _ := rfl
 
 /-- The decision with bundle queries answered is the pure transcript verdict. -/
-theorem decideWith_foldVerifier (k : ℕ) (stmt : State k) (data : inputs.Data)
+theorem verifyWith_foldVerifier (k : ℕ) (stmt : State k) (data : inputs.Data)
     (tr : OracleTranscript (protocol R deg k)) :
-    (foldVerifier R deg ambient inputs V finish k).decideWith stmt (toView _ tr)
+    (foldVerifier R deg ambient inputs V finish k).verifyWith stmt (toView _ tr)
       (data, viewMessages _ tr) = pure (foldVerdict V finish k stmt tr) :=
   Interpreted.simulate_verifier (QueryImpl.id' ambient) V finish k stmt data tr
 
 /-- The next round's decision computes exactly its local verdict. -/
-theorem decideWith_foldHeadVerifier (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
+theorem verifyWith_foldHeadVerifier (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
     (msg : R⦃≤ deg⦄[X]) (r : R) :
-    (foldHeadVerifier (deg := deg) ambient inputs V k).decideWith stmt
+    (foldHeadVerifier (deg := deg) ambient inputs V k).verifyWith stmt
       (toView _ (roundTranscript msg r)) (data, viewMessages _ (roundTranscript msg r)) =
         pure (roundVerdict (V k) stmt msg r) := by
-  erw [foldHeadVerifier, decideWith_foldVerifier]
+  erw [foldHeadVerifier, verifyWith_foldVerifier]
   simp only [foldVerdict, Interpreted.verdict, id_eq, Option.bind_fun_some, roundTranscript]
   rfl
 
@@ -66,28 +66,28 @@ theorem suffixRoute_foldHead (k : ℕ) (stmt : State (k + 1)) (data : inputs.Dat
   · rfl
 
 /-- The appended decision agrees with the interaction-layer fold on every completed transcript. -/
-theorem decideWith_append_foldVerifier (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
+theorem verifyWith_append_foldVerifier (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
     (tr : OracleTranscript (protocol R deg (k + 1))) :
     ((foldHeadVerifier (deg := deg) ambient inputs V k).append
       (fun _ => foldVerifier R deg ambient inputs V finish k)
-      (foldCompatibility (deg := deg) ambient inputs V finish k)).decideWith stmt
+      (foldCompatibility (deg := deg) ambient inputs V finish k)).verifyWith stmt
         (toView _ tr)
         (data, viewMessages _ tr) =
-      (foldVerifier R deg ambient inputs V finish (k + 1)).decideWith stmt (toView _ tr)
+      (foldVerifier R deg ambient inputs V finish (k + 1)).verifyWith stmt (toView _ tr)
         (data, viewMessages _ tr) := by
   rcases tr with ⟨msg, r, tail⟩
-  erw [OracleVerifier.append_decideWith, prefixRoute_round]
+  erw [OracleVerifier.append_verifyWith, prefixRoute_round]
   refine (congrArg (fun z => z >>= _)
-    (decideWith_foldHeadVerifier ambient inputs V k stmt data msg r)).trans ?_
+    (verifyWith_foldHeadVerifier ambient inputs V k stmt data msg r)).trans ?_
   refine (pure_bind _ _).trans ?_
   erw [suffixRoute_foldHead]
-  rw [decideWith_foldVerifier]
+  rw [verifyWith_foldVerifier]
   rw [foldVerdict_succ]
   simp only [Interpreted.message, Interpreted.challenge, Interpreted.tail]
   cases h : roundVerdict (V k) stmt msg r with
   | none => rfl
   | some mid =>
-    exact decideWith_foldVerifier ambient inputs V finish k mid data tail
+    exact verifyWith_foldVerifier ambient inputs V finish k mid data tail
 
 /-- Appending a round to the remaining checks gives the actual interaction-layer fold run. -/
 theorem run_append_foldVerifier (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
@@ -97,12 +97,12 @@ theorem run_append_foldVerifier (k : ℕ) (stmt : State (k + 1)) (data : inputs.
       (fun _ => foldVerifier R deg ambient inputs V finish k)
       (foldCompatibility (deg := deg) ambient inputs V finish k)).run stmt data prover =
       (foldVerifier R deg ambient inputs V finish (k + 1)).run stmt data prover := by
-  rw [OracleVerifier.run_eq_decideWith, OracleVerifier.run_eq_decideWith]
+  rw [OracleVerifier.run_eq_verifyWith, OracleVerifier.run_eq_verifyWith]
   refine bind_congr fun result => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := result
   dsimp only
   exact congrArg (fun decision => simulateQ _ decision >>= _)
-    (decideWith_append_foldVerifier ambient inputs V finish k stmt data tr)
+    (verifyWith_append_foldVerifier ambient inputs V finish k stmt data tr)
 
 /-- Every bounded interval decomposes into its first round and its remaining rounds. This
 identity compares actual oracle-verifier runs and retains arbitrary prover effects and outputs. -/
@@ -127,13 +127,13 @@ section PublicIntervals
 variable [DecidableEq R] {n d : ℕ} (D : Fin d → R)
 
 /-- Answering the bundle queries of the public interval decision gives its transcript verdict. -/
-theorem decideWith_intervalVerifier (start count : ℕ) (bound : start + count ≤ n)
+theorem verifyWith_intervalVerifier (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     (tr : OracleTranscript (protocol R deg count)) :
-    (intervalVerifier R deg n D ambient start count bound).decideWith stmt (toView _ tr)
+    (intervalVerifier R deg n D ambient start count bound).verifyWith stmt (toView _ tr)
       (data, viewMessages _ tr) = pure (intervalVerdict D count
         (intervalInitial start count bound stmt) tr) :=
-  simulateQ_intervalVerifier_decide D (QueryImpl.id' ambient) start count bound stmt data tr
+  simulateQ_intervalVerifier_verify D (QueryImpl.id' ambient) start count bound stmt data tr
 
 /-- The public one-round interval and its public suffix retain the original polynomial. -/
 noncomputable def publicIntervalCompatibility (start count : ℕ) (bound : start + (count + 1) ≤ n) :
@@ -155,22 +155,22 @@ theorem suffixRoute_publicInterval (start count : ℕ) (bound : start + (count +
   apply Prod.ext <;> rfl
 
 /-- Appending the public interval interfaces composes their actual decisions. -/
-theorem decideWith_append_publicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
+theorem verifyWith_append_publicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     (tr : OracleTranscript (protocol R deg (count + 1))) :
     ((intervalVerifier R deg n D ambient start 1 (by omega)).append
       (protocol₂ := fun _ => protocol R deg count)
       (fun _ => intervalVerifier R deg n D ambient (1 + start) count (by omega))
-      (publicIntervalCompatibility ambient D start count bound)).decideWith stmt (toView _ tr)
+      (publicIntervalCompatibility ambient D start count bound)).verifyWith stmt (toView _ tr)
         (data, viewMessages _ tr) = pure
       ((intervalVerdict D 1 (intervalInitial start 1 (by omega) stmt)
         (roundTranscript (Interpreted.message tr) (Interpreted.challenge tr))).bind fun mid =>
           intervalVerdict D count (intervalInitial (1 + start) count (by omega) mid)
             (Interpreted.tail tr)) := by
   rcases tr with ⟨msg, r, tail⟩
-  erw [OracleVerifier.append_decideWith, prefixRoute_round]
+  erw [OracleVerifier.append_verifyWith, prefixRoute_round]
   refine (congrArg (fun z => z >>= _)
-    (decideWith_intervalVerifier ambient D start 1 (by omega) stmt data
+    (verifyWith_intervalVerifier ambient D start 1 (by omega) stmt data
       (roundTranscript msg r))).trans ?_
   refine (pure_bind _ _).trans ?_
   erw [suffixRoute_publicInterval ambient D start count bound]
@@ -179,7 +179,7 @@ theorem decideWith_append_publicInterval (start count : ℕ) (bound : start + (c
       (roundTranscript msg r) with
   | none => rfl
   | some mid =>
-    exact decideWith_intervalVerifier ambient D (1 + start) count (by omega) mid data tail
+    exact verifyWith_intervalVerifier ambient D (1 + start) count (by omega) mid data tail
 
 /-- The actual appended public interval run is the full interval run, after endpoint transport.
 The comparison preserves the entire transcript, private prover output and original oracle. -/
@@ -199,12 +199,12 @@ theorem run_append_public_intervalVerifier (start count : ℕ) (bound : start + 
                 (RoundStatement R n ⟨count + (1 + start), by omega⟩ ×
                   (∀ i, PolynomialData R n deg i)))) <$>
         (intervalVerifier R deg n D ambient start (count + 1) bound).run stmt data prover := by
-  rw [OracleVerifier.run_eq_decideWith, intervalVerifier_run, Interpreted.verifier_run,
+  rw [OracleVerifier.run_eq_verifyWith, intervalVerifier_run, Interpreted.verifier_run,
     _root_.map_bind]
   refine bind_congr fun result => ?_
   rcases result with ⟨tr, out, u⟩
   dsimp only
-  erw [decideWith_append_publicInterval ambient D start count bound stmt data tr]
+  erw [verifyWith_append_publicInterval ambient D start count bound stmt data tr]
   rw [simulateQ_pure, LawfulMonad.pure_bind,
     LawfulApplicative.map_pure]
   rcases tr with ⟨msg, r, tail⟩

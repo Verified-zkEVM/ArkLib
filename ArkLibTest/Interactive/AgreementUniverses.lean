@@ -77,15 +77,15 @@ variable {inputOracles : OracleBundle} {V V' : OracleVerifier ambient protocol S
 -- Agreement follows from equal decisions and outputs on every transcript.
 example
     (hd : ∀ (stmt : StmtIn) (tr : OracleTranscript protocol),
-      V.decide stmt (toView protocol tr) = V'.decide stmt (toView protocol tr))
+      V.verify stmt (toView protocol tr) = V'.verify stmt (toView protocol tr))
     (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
       (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
         (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)) :
-    Agrees V V' := Agrees.of_decide_eq hd ho
+    Agrees V V' := Agrees.of_verify_eq hd ho
 
 #check OracleVerifier.outputMap_cast (StmtIn := StmtIn) (StmtOut := StmtOut) (ambient := ambient)
   (inputOracles := inputOracles) (outputOracles := outputOracles)
-#check OracleVerifier.simulateQ_decide_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
+#check OracleVerifier.simulateQ_verify_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
     (ambient := ambient)
   (inputOracles := inputOracles) (outputOracles := outputOracles)
 

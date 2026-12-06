@@ -48,7 +48,7 @@ def verifier (accept : Bool) :
     OracleVerifier ambient phased Unit Nat
       noInputs
       noInputs where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨b, _, ⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + (pathBundle noInputs phased ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec)) Nat
     exact OptionT.mk do
@@ -126,7 +126,7 @@ def closingRun (handler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))))
     let view := toView pairSend tr
     let data : (pathBundle inputs pairSend view.path).Data :=
       (fun _ => old, viewMessages pairSend tr)
-    let (verdict, log) ← (decisionVerifier mode).decideCatching handler () view data
+    let (verdict, log) ← (decisionVerifier mode).verifyCatching handler () view data
     pure (tr, out, verdict.map (Option.map fun t =>
       (t, ((decisionVerifier mode).outputMap () view).f data ())),
       proveLog.fst, describePair view.path log) : StateM (List Nat) _).run []

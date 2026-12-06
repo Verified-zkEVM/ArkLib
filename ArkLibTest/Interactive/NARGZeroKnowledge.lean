@@ -25,7 +25,7 @@ private abbrev counts (q : ℕ ⊕ Bool) : Prop := q.isRight
 private def reduction : NARG.Reduction worldSpec Bool input.Witness Bool
     Unit (fun _ => Bool) where
   prover _ witness := pure ⟨true, pure witness⟩
-  verifier.decide _ _ := pure ()
+  verifier.verify _ _ := pure ()
 
 private def emptySimulator : NARG.ZKSimulator world Bool Bool :=
   fun _ => pure (some (true, (∅ : AList worldSpec.Range)))
@@ -81,7 +81,7 @@ private abbrev emptyInput : Relation Unit := .ofRel (fun (_ : Unit) (_ : Empty) 
 private def emptyProofReduction : NARG.Reduction worldSpec Unit (fun _ => Empty) Empty
     Unit (fun _ => Unit) where
   prover _ witness := witness.elim
-  verifier.decide _ _ := pure ()
+  verifier.verify _ _ := pure ()
 
 /-- An empty proof type used to prevent a simulator even when no related input could be chosen.
 The simulator can now return `none` and meet error zero. -/

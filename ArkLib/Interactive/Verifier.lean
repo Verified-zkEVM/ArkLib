@@ -41,7 +41,7 @@ statement of type `StmtOut`. -/
 structure Verifier {ι : Type} (ambient : OracleSpec.{0, 0} ι)
     (protocol : Protocol) (StmtIn : Type) (StmtOut : Type) where
   /-- The decision on the input statement and the transcript. -/
-  decide : StmtIn → Transcript protocol → OptionT (OracleComp ambient) StmtOut
+  verify : StmtIn → Transcript protocol → OptionT (OracleComp ambient) StmtOut
 
 /-- Decide with a verifier on an accepted statement, and reject a rejected one. In a run, the
 interaction still takes place after a rejected statement and the decision then rejects
@@ -49,8 +49,8 @@ interaction still takes place after a rejected statement and the decision then r
 def Verifier.onAccept {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     {protocol : Protocol} {T U : Type} (V : Verifier ambient protocol T U) :
     Verifier ambient protocol (Option T) U where
-  decide mid tr := match mid with
+  verify mid tr := match mid with
     | none => failure
-    | some t => V.decide t tr
+    | some t => V.verify t tr
 
 end Interactive

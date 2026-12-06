@@ -72,30 +72,30 @@ theorem SRProver.isQueryBoundP_toNARG_iff (adv : SRProver ambient StmtIn protoco
 
 variable {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut) {α : Type}
 
-private def decidePath (stmt : StmtIn) (path : Path protocol) :
+private def verifyPath (stmt : StmtIn) (path : Path protocol) :
     OracleComp (unifSpec + World) (Option StmtOut) := do
   let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
-  simulateQ QueryImpl.verifierWithCoins (V.decide stmt view.1).run
+  simulateQ QueryImpl.verifierWithCoins (V.verify stmt view.1).run
 
 private theorem map_srGame (adv : SRProver ambient StmtIn protocol Payload)
     (f : (stmt : StmtIn) → (path' : Path protocol) → Payload stmt path' → Option StmtOut
       → α) :
     (fun obs => f obs.stmt obs.path obs.proverOut obs.verdict) <$> srGame V adv = (do
       let z ← adv
-      f z.1 z.2.1 z.2.2 <$> decidePath V z.1 z.2.1) := by
+      f z.1 z.2.1 z.2.2 <$> verifyPath V z.1 z.2.1) := by
   simp only [srGame, Verifier.liftWorld_self, _root_.map_bind, LawfulApplicative.map_pure]
   let k (z : (stmt : StmtIn) × (path : Path protocol) × Payload stmt path) := do
     let view ← simulateQ QueryImpl.challengeWithCoins (complete z.1 z.2.1)
-    let v ← simulateQ QueryImpl.verifierWithCoins (V.decide z.1 view.1).run.withQueryLog
+    let v ← simulateQ QueryImpl.verifierWithCoins (V.verify z.1 view.1).run.withQueryLog
     pure (f z.1 z.2.1 z.2.2 v.1)
   change (adv.withQueryLog >>= fun z => k z.1) = _
   refine (loggingOracle.run_simulateQ_bind_fst adv k).trans ?_
   apply bind_congr
   rintro ⟨stmt, path, out⟩
-  simp only [k, decidePath, _root_.map_bind]
+  simp only [k, verifyPath, _root_.map_bind]
   apply bind_congr
   intro view
-  let d := (V.decide stmt view.1).run
+  let d := (V.verify stmt view.1).run
   change (simulateQ QueryImpl.verifierWithCoins d.withQueryLog >>= fun z =>
     pure (f stmt path out z.1)) = _
   have erase : Prod.fst <$> d.withQueryLog = d := loggingOracle.fst_map_run_simulateQ d
@@ -113,7 +113,7 @@ private theorem map_nargGame (adv : AdaptiveProver World StmtIn (Protocol.narg (
       ((world.prod (.cached _)).prod (.fresh _)).experiment (V.fiatShamir.adaptiveRun adv) =
     (world.prod (.cached _)).experiment (do
       let z ← adv.nargProgram
-      f z.1 z.2.1 z.2.2 <$> decidePath V z.1 z.2.1) := by
+      f z.1 z.2.1 z.2.2 <$> verifyPath V z.1 z.2.1) := by
   rw [NARG.adaptiveRun_eq,
     Protocol.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
     ← StatefulOracle.experiment_map]
@@ -121,7 +121,7 @@ private theorem map_nargGame (adv : AdaptiveProver World StmtIn (Protocol.narg (
   rw [_root_.map_bind]
   apply bind_congr
   rintro ⟨stmt, path, out⟩
-  simp only [liftComp_fiatShamir_decide, decidePath, map_eq_pure_bind, bind_assoc]
+  simp only [liftComp_fiatShamir_verify, verifyPath, map_eq_pure_bind, bind_assoc]
   rfl
 
 /-- Package the path, payload and verdict of an SR outcome as a one-message outcome. -/

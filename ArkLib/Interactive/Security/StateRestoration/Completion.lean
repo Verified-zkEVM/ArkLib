@@ -302,7 +302,7 @@ theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
 
 /-- Completing the prover's path from the statement-keyed cache before deciding gives the same
 `pack` result and final state as deciding from the prover's transcript. -/
-theorem Verifier.runStage_complete_then_decide
+theorem Verifier.runStage_complete_then_verify
     {ι κ α : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
     {StmtOut : Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
@@ -319,7 +319,7 @@ theorem Verifier.runStage_complete_then_decide
         (sampler plainRoles protocol QueryImpl.challengeWithCoins))
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Generic.Transcript.path tr))
       let verdict ← simulateQ QueryImpl.verifierWithCoins
-        ((V.liftWorld embedding).decide stmt view.1).run
+        ((V.liftWorld embedding).verify stmt view.1).run
       pure (pack tr out view verdict))).run state =
     (simulateQ (world.prod (.cached _)).withImports.impl
       ((fun obs : Outcome plainRoles protocol ProverOut StmtOut =>

@@ -48,7 +48,7 @@ abbrev zero : Protocol := .pure ⟨⟩
 
 /-- Accept an even number and return it. -/
 def evenVerifier : Verifier emptySpec zero ℕ ℕ where
-  decide n _ := if n % 2 = 0 then pure n else failure
+  verify n _ := if n % 2 = 0 then pure n else failure
 
 /-- The honest prover doubles its witness. Its input witness type is the relation's. -/
 def halfReduction : Reduction emptySpec zero ℕ halfInput.Witness ℕ (fun _ => ℕ) where

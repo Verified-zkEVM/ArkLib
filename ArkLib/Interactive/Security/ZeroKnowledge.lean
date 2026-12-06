@@ -67,14 +67,14 @@ theorem viewProgram_eq_bind (stmt : StmtIn) (wit : WitIn stmt) :
       let tr : Transcript protocol := result.1
       let (_, log) ←
         (simulateQ QueryImpl.verifierWithCoins.withLogging
-          (R.verifier.decide stmt tr).run).run
+          (R.verifier.verify stmt tr).run).run
       pure ⟨tr.path, ⟨tr, rfl⟩, log⟩) := by
   let finish (result : (tr : Transcript protocol) × ProverOut tr × Unit) :
       OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
         (HonestVerifierView ambient protocol) := do
     let tr := result.1
     let (_, log) ← (simulateQ QueryImpl.verifierWithCoins.withLogging
-      (R.verifier.decide stmt tr).run).run
+      (R.verifier.verify stmt tr).run).run
     pure (⟨tr.path, ⟨tr, rfl⟩, log⟩ : HonestVerifierView ambient protocol)
   unfold viewProgram Verifier.runWithLog
   simp only [bind_assoc, LawfulMonad.pure_bind]

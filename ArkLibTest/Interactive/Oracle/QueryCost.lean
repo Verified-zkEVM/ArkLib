@@ -169,9 +169,9 @@ example : WorstCaseCostBound (exportMap.impl ⟨(), ()⟩) inputCost 2 :=
 -- query 2 and the reveal 3.
 /-- Every suffix decision has weighted query cost at most five. -/
 theorem suffix_budget (v : ViewTranscript bitSecond) :
-    WorstCaseCostBound (bitSuffix.decide () v).run (suffixCost v.path) 5 := by
+    WorstCaseCostBound (bitSuffix.verify () v).run (suffixCost v.path) 5 := by
   rcases v with ⟨guess, ⟨⟩⟩
-  rw [suffix_decide]
+  rw [suffix_verify]
   refine WorstCaseCostBound.bind (A := 2) (B := 3)
     (worstCaseCostBound_query (.inr (.inl ⟨(), ()⟩)) (suffixCost _)) fun _ => ?_
   refine WorstCaseCostBound.bind (A := 3) (B := 0)
@@ -229,7 +229,7 @@ theorem import_budget (guess : Bool) (secret : Nat) :
 /-- The fixed guessing prover has the certified export, source and routed cost bounds and one
 import query. The same run has the charged runtime history and success probability one half. -/
 theorem fixed_resource_bounds (guess : Bool) (secret : Nat) :
-    ((bitPrefix.decide () firstView).run = (do
+    ((bitPrefix.verify () firstView).run = (do
         let _ : Bool ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
         pure (some ())) ∧
       exportMap = OracleMap.fst _ _ ∧

@@ -56,7 +56,7 @@ def lastIfTrue : _root_.Verifier []ₒ Nat Nat twoWay where
 
 /-- The embedded verifier's decision is legacy `verify` on the decoded transcript. -/
 example (stmt : Nat) (tr : Transcript (protocol twoWay)) :
-    (embedVerifier lastIfTrue).decide stmt tr = lastIfTrue.verify stmt (decode twoWay tr) :=
+    (embedVerifier lastIfTrue).verify stmt tr = lastIfTrue.verify stmt (decode twoWay tr) :=
   rfl
 
 /-- The embedded reduction pairs the two embeddings. -/

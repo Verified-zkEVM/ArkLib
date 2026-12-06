@@ -377,7 +377,7 @@ def verdict (V : OracleVerifier []ₒ protocol StmtIn StmtOut (.ofIndexed A Oᵢ
     (stmt : StmtIn × (∀ i, A i)) (tr : OracleTranscript protocol) : Option
       StmtOut :=
   evalWithAnswerFn ⟨fun q => PEmpty.elim q⟩
-    (V.decideWith stmt.1 (toView _ tr)
+    (V.verifyWith stmt.1 (toView _ tr)
       (stmt.2, viewMessages _ tr))
 
 /-- The accepted statement with the output oracle data computed from the same transcript. -/
@@ -687,7 +687,7 @@ theorem run_scriptedProver (V : OracleVerifier []ₒ (protocol rounds) StmtIn St
   rw [evalWithAnswerFn_run_scriptedProver (recordedAnswers rounds tr) rounds messages tr carried _
     (fun _ => rfl)]
   simp only [evalWithAnswerFn_simulateQ, evalWithAnswerFn_pure, closedVerdict,
-    verdict, OracleVerifier.decideWith]
+    verdict, OracleVerifier.verifyWith]
   congr 4
   ext q : 1
   rcases q with q | q

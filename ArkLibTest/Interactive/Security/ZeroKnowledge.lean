@@ -38,7 +38,7 @@ def world : StatefulOracle unifSpec emptySpec := .ofStateless emptyHandler
 
 /-- A verifier that rejects after receiving the prover's bit. -/
 def rejecting : Verifier emptySpec tree Unit Unit where
-  decide _ _ := failure
+  verify _ _ := failure
 
 /-- The prover executes `draw` and sends the resulting bit. The verifier rejects. -/
 def sendBit (draw : OracleComp (unifSpec + emptySpec) Bool) :
@@ -178,7 +178,7 @@ def xorProof : Proof emptySpec xorTree Unit (fun _ => Bool) where
   prover _ _ := do
     let r ← samplePrivateUniform Bool
     pure ⟨r, pure (fun c => pure ⟨r ^^ c, pure ()⟩)⟩
-  verifier.decide _ _ := failure
+  verifier.verify _ _ := failure
 
 /-- The honest-verifier view with first message `r`, challenge `c`, and reply `r ^^ c`. -/
 def xorView (r c : Bool) : HonestVerifierView emptySpec xorTree :=
@@ -215,7 +215,7 @@ private def maskedProof : Proof bitSpec tree Unit (fun _ => Bool) where
   prover _ wit := do
     let bit ← liftM ((unifSpec + bitSpec).query (.inr ()))
     pure ⟨wit ^^ bit, pure ()⟩
-  verifier.decide _ _ := do
+  verifier.verify _ _ := do
     let _ ← liftM (bitSpec.query ())
     pure ()
 

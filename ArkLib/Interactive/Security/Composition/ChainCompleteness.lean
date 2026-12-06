@@ -312,7 +312,7 @@ theorem nil_runOutcome (final : StmtOut × outputOracles.Data → Wfin → Prop)
     (stmt : StmtOut) (data : outputOracles.Data) (w : Wfin) :
     ((Provers.nil (ambient := ambient) (final := final)).reduction ⟨⟩).runOutcome stmt data w =
       pure ⟨⟨⟩, ⟨(stmt, data), w⟩, some (stmt, data)⟩ := by
-  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
+  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_verifyOn]
   simp only [TwoParty.Lens.run, Generic.ProverStrategy.simulate, reduction, prover,
     StageChain.protocol]
   erw [Interaction.TwoParty.Lens.runWith_pure (m := OracleComp
@@ -408,7 +408,7 @@ def _root_.Interactive.StageChain.PureDecisions :
       Prop
   | _, _, .nil _ => True
   | _, _, .cons _ V _ rest =>
-    (∀ stmt v d, ∃ r, V.decideWith stmt v d = pure r) ∧ ∀ path, (rest path).PureDecisions
+    (∀ stmt v d, ∃ r, V.verifyWith stmt v d = pure r) ∧ ∀ path, (rest path).PureDecisions
 
 /-- When no stage decision makes an ambient query, the decision order does not matter at any
 boundary, for every ambient implementation. -/

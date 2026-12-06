@@ -45,10 +45,10 @@ the composed rest. The old-layer executor could skip later interactions after a 
 chain runs every interaction and then folds the decisions. `StageChain.run_cons` unfolds one
 append, and `OracleVerifier.run_append` splits that append into its interactions and decisions.
 
-No row is open. `StageChain.then` concatenates two chains, and `StageChain.decideOn_then` and
+No row is open. `StageChain.then` concatenates two chains, and `StageChain.verifyOn_then` and
 `StageChain.outputOn_then` split the composed verifier of a concatenation at any stage. They port
 the split of an ordered execution at an arbitrary stage (`Composition.lean` L258). The
-reassociation laws `OracleVerifier.append_append_decideOn` and
+reassociation laws `OracleVerifier.append_append_verifyOn` and
 `OracleVerifier.append_append_outputOn` hold on runs.
 
 ## Universes

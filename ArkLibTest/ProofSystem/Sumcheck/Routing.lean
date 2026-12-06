@@ -321,7 +321,7 @@ theorem run_routed (target : K) (hidden : ℕ) (bump : K) (x : ∀ i, Spec.Oracl
   · rename_i mid
     rw [routedVerdict,
       show checkVerdict firstCheck target (roundTranscript (affine 2 1) r) = some mid from hc]
-    erw [decideWith_checkVerifier]
+    erw [verifyWith_checkVerifier]
     erw [simulateQ_pure, LawfulMonad.pure_bind]
     erw [compatible_output]
     rfl

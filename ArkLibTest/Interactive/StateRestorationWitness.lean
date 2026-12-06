@@ -22,7 +22,7 @@ open scoped ENNReal
 private abbrev s := Protocol.done
 
 private def verifier : Verifier emptySpec s Unit Bool where
-  decide _ _ := pure true
+  verify _ _ := pure true
 
 private abbrev output : Relation Bool where
   Witness t := if t then Bool else Empty
@@ -97,7 +97,7 @@ private abbrev BranchTarget : Bool → Type
 private abbrev Target := (b : Bool) × BranchTarget b
 
 private def branchVerifier : Verifier emptySpec protocol Unit Target where
-  decide _ v := match v.path with
+  verify _ v := match v.path with
     | ⟨true, _⟩ => pure ⟨true, ()⟩
     | ⟨false, _⟩ => failure
 
@@ -191,7 +191,7 @@ private abbrev Payload (_ : Unit) (_ : Path protocol) := Bool
 private abbrev Record := SROutcome emptySpec Unit protocol Payload Unit
 
 private def accept : Verifier emptySpec protocol Unit Unit where
-  decide _ _ := pure ()
+  verify _ _ := pure ()
 
 private def output : Relation Unit :=
   .ofRel fun _ (b : Bool) => b = true
@@ -298,7 +298,7 @@ example (ε : ℝ≥0∞) :
 private def challenge (tr : Transcript protocol) : Bool := tr.1
 
 private def acceptTrue : Verifier emptySpec protocol Unit Unit where
-  decide _ tr := OptionT.mk (pure (if challenge tr = true then some () else none))
+  verify _ tr := OptionT.mk (pure (if challenge tr = true then some () else none))
 
 private abbrev Witness (_ : Unit) (tr : Transcript protocol) :=
   { _u : Unit // challenge tr = true }

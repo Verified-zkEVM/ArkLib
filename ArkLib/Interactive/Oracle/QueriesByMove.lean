@@ -443,7 +443,7 @@ def runWithQueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inp
     (fun view pathData => (simulateQ (QueryImpl.addLift
       (QueryImpl.verifierWithCoins : QueryImpl ambient (OracleComp full))
       ((pathBundle inputOracles protocol view.path).answer pathData)).withLogging
-      (V.decide stmt view).run).run)
+      (V.verify stmt view).run).run)
 
 /-- Forgetting the entries gives the run with the queries of the interaction logged, followed by
 the decision with all its queries logged. -/
@@ -464,7 +464,7 @@ theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient protocol StmtIn S
       (OracleComp full) := QueryImpl.addLift
     (QueryImpl.verifierWithCoins : QueryImpl ambient (OracleComp full))
     ((pathBundle inputOracles protocol view.path).answer pathData)
-  let ⟨verdict, verifyLog⟩ ← (simulateQ handler.withLogging (V.decide stmt view).run).run
+  let ⟨verdict, verifyLog⟩ ← (simulateQ handler.withLogging (V.verify stmt view).run).run
   pure ⟨⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt view).f pathData)⟩,
     proveLog.publicQueries.fst, verifyLog⟩) := by
   simp only [runWithQueriesByMove, executeWith, Functor.map_map, _root_.map_bind, bind_map_left]
@@ -572,7 +572,7 @@ def runWithAmbientQueriesByMove (V : OracleVerifier ambient protocol StmtIn Stmt
       (QueryImpl.addLift toFull.withLogging ((pathBundle inputOracles protocol view.path).answer
         pathData) :
         QueryImpl _ (WriterT (QueryLog ambient) (OracleComp full)))
-      (V.decide stmt view).run).run)
+      (V.verify stmt view).run).run)
 
 /-- Forgetting the entries gives the run with the queries of the interaction logged, followed by
 the decision with its ambient queries logged. -/
@@ -593,7 +593,7 @@ theorem runWithAmbientQueriesByMove_toLog (V : OracleVerifier ambient protocol S
       (simulateQ (QueryImpl.addLift toFull.withLogging
           ((pathBundle inputOracles protocol view.path).answer pathData) :
             QueryImpl _ (WriterT (QueryLog ambient) (OracleComp full)))
-        (V.decide stmt view).run).run >>= fun y =>
+        (V.verify stmt view).run).run >>= fun y =>
       pure (⟨tr, x.1.2.1, y.1.map fun t => (t, (V.outputMap stmt view).f pathData)⟩,
         x.2.publicQueries.fst, y.2)) := by
   simp only [runWithAmbientQueriesByMove, executeWith, Functor.map_map,

@@ -58,7 +58,7 @@ def isEven (messages : OracleBundle) :
 /-- The prefix decision records 1, reads the input and decides its parity, or rejects. -/
 def firstVerifier (accept : Bool) :
     OracleVerifier ambient done Unit Bool inputs inputs where
-  decide _ v := OptionT.mk do
+  verify _ v := OptionT.mk do
     let _ ← liftM ((ambient + (pathBundle inputs done v.path).spec).query (.inl 1))
     let old : Nat ← liftM ((ambient + (pathBundle inputs done v.path).spec).query
       (.inr (.inl ⟨(), ()⟩)))
@@ -82,7 +82,7 @@ def messageValue : Path branchProtocol → Nat
 /-- The suffix decision records 3, reads the exported oracle, and adds the message value. -/
 def secondVerifier :
     OracleVerifier ambient branchProtocol Bool Nat inputs booleans where
-  decide _ v := do
+  verify _ v := do
     let _ ← liftM ((ambient + (pathBundle inputs branchProtocol v.path).spec).query
       (.inl 3))
     let value : Nat ← liftM

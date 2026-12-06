@@ -66,7 +66,7 @@ theorem oracleAcceptanceAgrees (impl : QueryImpl oSpec (StateT σ ProbComp))
   change 0 < 𝒟[StateT.run' (simulateQ (QueryImpl.addLift impl
       ((pathBundle (family OStmtIn) _ (toView _ tr).path).answer
         (oStmt, viewMessages _ tr)))
-      ((embedOracleVerifier V).decide stmt (toView _ tr)).run) st]
+      ((embedOracleVerifier V).verify stmt (toView _ tr)).run) st]
       {v | ∃ t, v = some t ∧ (t, ((embedOracleVerifier V).outputMap stmt
         (toView _ tr)).f (oStmt, viewMessages _ tr)) ∈ p} ↔
     ∃ t, some t ∈ support (StateT.run' (simulateQ impl
@@ -74,7 +74,7 @@ theorem oracleAcceptanceAgrees (impl : QueryImpl oSpec (StateT σ ProbComp))
         (oracleDecode pSpec tr).messages)) <$>
         simulateQ (OracleInterface.simOracle2 oSpec oStmt (oracleDecode pSpec tr).messages)
           (V.verify stmt (oracleDecode pSpec tr).challenges).run)) st) ∧ t ∈ p
-  rw [simulateQ_embedOracleVerifier_decide, embedOracleVerifier_outputMap_f,
+  rw [simulateQ_embedOracleVerifier_verify, embedOracleVerifier_outputMap_f,
     ← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff, simulateQ_map,
     StateT.run'_map', _root_.support_map]
   constructor

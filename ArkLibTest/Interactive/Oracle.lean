@@ -52,7 +52,7 @@ example : toView tree first = toView tree second := rfl
 /-- The decision can name an evaluation query but receives no function payload. -/
 def queryDecision : OracleVerifier emptySpec0 tree Unit Nat emptyFamily
     functions where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (emptySpec0 + (pathBundle emptyFamily tree ⟨⟨⟩, ⟨⟩⟩).spec)) Nat
     exact do
@@ -86,7 +86,7 @@ def emptyData : emptyBundle.Data := (fun i => i.elim, ())
 /-- The prefix can return a statement obtained from an ambient query. -/
 def ambientPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit Bool
     emptyFamily emptyFamily where
-  decide _ v := by
+  verify _ v := by
     cases v
     change OptionT (OracleComp ((Unit →ₒ Bool) + emptyBundle.spec)) Bool
     exact do
@@ -100,7 +100,7 @@ def ambientPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit Bool
 /-- The suffix can lawfully expose its input statement as a constant oracle. -/
 def constantSuffix : OracleVerifier (Unit →ₒ Bool) emptyTree Bool Unit
     emptyFamily functions where
-  decide _ _ := pure ()
+  verify _ _ := pure ()
   outputMap bit _ :=
     { f := fun _ _ _ => if bit then 1 else 0
       impl := ⟨fun _ => pure (if bit then (1 : Nat) else (0 : Nat))⟩

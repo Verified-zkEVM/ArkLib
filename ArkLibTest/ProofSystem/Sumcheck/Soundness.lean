@@ -444,12 +444,12 @@ example {ι : Type} (amb : OracleSpec ι) (impl : QueryImpl amb ProbComp) :
     simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily (ZMod 5) 1 0)
       (protocol (ZMod 5) 0 1) (toView _ tr).path).answer
         ((fun _ => oneInput), viewMessages _ tr)))
-      ((indexedVerifier (ZMod 5) 0 1 ([0, 0] : List (ZMod 5)).get amb).decide
+      ((indexedVerifier (ZMod 5) 0 1 ([0, 0] : List (ZMod 5)).get amb).verify
         ⟨2, Fin.elim0⟩ (toView _ tr)).run =
       (pure (some ⟨1, Fin.snoc Fin.elim0 0⟩) :
         ProbComp (Option (RoundStatement (ZMod 5) 1 (Fin.last 1)))) := by
   intro tr
-  refine (simulateQ_indexedVerifier_decide ([0, 0] : List (ZMod 5)).get impl
+  refine (simulateQ_indexedVerifier_verify ([0, 0] : List (ZMod 5)).get impl
     ⟨2, Fin.elim0⟩ (fun _ => oneInput) tr).trans ?_
   congr 1
   rw [indexedVerdict_succ]

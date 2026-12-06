@@ -33,7 +33,7 @@ private abbrev counts (q : ℕ ⊕ Option Bool) : Prop := q.isRight
 private def reduction : NARG.Reduction cellSpec Unit input.Witness Unit
     Unit (fun _ => Bool) where
   prover _ wit := pure ⟨(), cellQuery (some wit)⟩
-  verifier.decide _ _ := pure ()
+  verifier.verify _ _ := pure ()
 
 private def readCell (wit : Bool) : NARG.ZKDistinguisher cellSpec input Unit Bool where
   State := Unit

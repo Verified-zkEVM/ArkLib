@@ -56,7 +56,7 @@ abbrev Handover : Transcript zero → Type := fun _ => (t : ℕ) × Fin (t + 1)
 
 /-- Accept a multiple of 4 and output its half. -/
 def quarterVerifier : Verifier emptySpec zero ℕ ℕ where
-  decide n _ := if n % 4 = 0 then pure (n / 2) else failure
+  verify n _ := if n % 4 = 0 then pure (n / 2) else failure
 
 /-- The first stage. The prover hands over `2 * i` with the witness `i`. -/
 def quarterReduction :
@@ -66,7 +66,7 @@ def quarterReduction :
 
 /-- Accept an even number and output it. -/
 def evenVerifier : Verifier emptySpec zero ℕ ℕ where
-  decide t _ := if t % 2 = 0 then pure t else failure
+  verify t _ := if t % 2 = 0 then pure t else failure
 
 /-- The second stage. The prover doubles its witness. -/
 def halfReduction :
@@ -156,8 +156,8 @@ theorem halfReduction_completeness
     exact ⟨t, rfl, rfl, (), rfl, trivial⟩
 
 /-- The first stage decides without ambient queries. -/
-theorem quarterVerifier_decide_pure (n : ℕ) (tr : Transcript zero) :
-    ∃ r, (quarterVerifier.decide n tr).run = pure r := by
+theorem quarterVerifier_verify_pure (n : ℕ) (tr : Transcript zero) :
+    ∃ r, (quarterVerifier.verify n tr).run = pure r := by
   refine ⟨if n % 4 = 0 then some (n / 2) else none, ?_⟩
   change (if n % 4 = 0 then pure (n / 2) else failure : OptionT (OracleComp emptySpec) ℕ).run = _
   split <;> rfl
@@ -181,7 +181,7 @@ theorem composed_completeness (challenges :
       (fun _ => halfReduction) ⟨_, pure (), impl⟩ challenges quarterInput
       halfInput anyOutput readMiddle
       (fun _ _ o => some o) (fun _ _ _ _ => some ()) (fun _ i => i) (fun _ _ j => j)
-      (fun n => quarterVerifier_decide_pure n)
+      (fun n => quarterVerifier_verify_pure n)
       (fun tr t w _ h _ => Option.some.inj (h.symm.trans (readMiddle_glue tr t w)))
       (quarterReduction_completeness _)
       (fun _ _ => halfReduction_completeness _)

@@ -154,7 +154,7 @@ def encodeVerifierView (impl : QueryImpl ambient ProbComp)
     ProbComp (HonestVerifierView ambient (protocol pSpec)) := do
   let tr := (transcriptEquiv pSpec).symm v.2
   let (_, log) ← simulateQ impl
-    ((embedReduction R).verifier.decide stmt tr).run.withQueryLog
+    ((embedReduction R).verifier.verify stmt tr).run.withQueryLog
   pure ⟨tr.path, ⟨tr, rfl⟩, log⟩
 
 /-- Running the embedded prover gives the encoded legacy transcript under the stateless
@@ -242,7 +242,7 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
   let finish (tr : Interactive.Transcript (protocol pSpec)) :
       ProbComp (HonestVerifierView ambient (protocol pSpec)) := do
     let (_, log) ← simulateQ impl
-      ((embedReduction R).verifier.decide stmt tr).run.withQueryLog
+      ((embedReduction R).verifier.verify stmt tr).run.withQueryLog
     pure ⟨tr.path, ⟨tr, rfl⟩, log⟩
   refine EvalDistEq.trans ?_ ((h.bind_left finish).trans ?_)
   · unfold Reduction.honestVerifierView

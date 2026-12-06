@@ -44,7 +44,7 @@ private def reduction : Proof worldSpec protocol Unit (fun _ => Unit) where
     let coin : Fin 2 ← liftM ((unifSpec + worldSpec).query (.inl 1))
     let seen : Bool ← liftM ((unifSpec + worldSpec).query (.inr ()))
     return ⟨coin == 1, pure fun c => pure ⟨if seen then !c else c, pure ()⟩⟩
-  verifier.decide _ tr := do
+  verifier.verify _ tr := do
     let seen : Bool ← liftM (worldSpec.query ())
     if seen && ((show Bool from tr.2.1) == tr.2.2.1) then pure () else failure
 

@@ -104,7 +104,7 @@ private def output : Relation (Fin 4) where
 -- The verifier returns the second challenge. A false statement succeeds exactly when that
 -- challenge is zero.
 private def verifier : Verifier []ₒ rounds.protocol Unit (Fin 4) where
-  decide _ tr := pure tr.2.2.2.1
+  verify _ tr := pure tr.2.2.2.1
 
 private def state (world : StatefulOracle unifSpec []ₒ) :
     StateFunction plainRoles rounds.protocol Unit input.language

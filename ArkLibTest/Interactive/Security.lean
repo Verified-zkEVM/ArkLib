@@ -68,7 +68,7 @@ private abbrev emptyInputRel (_ : Unit) (_ : Empty) : Prop := False
 private def noMovesDraw : PrefixDraw plainRoles ProbComp noMoves := fun spine _ _ => nomatch spine
 
 private def rejectingVerifier : Verifier OracleSpec.emptySpec noMoves Unit Unit where
-  decide _ _ := failure
+  verify _ _ := failure
 
 /-- A rejecting verifier can certify error zero even with an empty input witness type.
 The old definition required a total root map from its unit intermediate witness. -/
@@ -232,7 +232,7 @@ def loggedProver : ProverStrategy (unifSpec + service) zero (fun _ => Nat) := do
 
 /-- A verifier that queries the service at `6` and accepts the answer. -/
 def loggedVerifier : Verifier service zero Unit Nat where
-  decide _ _ := do
+  verify _ _ := do
     let n ← liftM (service.query 6)
     pure n
 
@@ -266,7 +266,7 @@ run_cmd do
 /-- A terminal state changed by the prover must still be covered by the full-transcript condition.
 -/
 def readState : Verifier service zero Unit Bool where
-  decide _ _ := do
+  verify _ _ := do
     let n ← liftM (service.query 0)
     pure (n == 1)
 
@@ -386,12 +386,12 @@ example : sharedCounter.runGame (do
 
 /-- Reads the counter, then accepts a true statement or a true challenge with that reading. -/
 def coinVerifier : Verifier counter coin Bool Nat where
-  decide stmt v := OptionT.mk do
+  verify stmt v := OptionT.mk do
     let n ← liftM (counter.query ())
     pure (if (stmt || v.1) = true then some n else none)
 
-theorem decide_run' (stmt : Bool) (tr) (st : Nat) :
-    (simulateQ tick (coinVerifier.decide stmt tr).run).run' st =
+theorem verify_run' (stmt : Bool) (tr) (st : Nat) :
+    (simulateQ tick (coinVerifier.verify stmt tr).run).run' st =
       pure (if (stmt || tr.1) = true then some st else none) := by
   rfl
 
@@ -411,10 +411,10 @@ theorem validAcceptance_iff {outputLanguage : Set Nat} (hl : ∀ t, t ∈ output
     coinVerifier.validAcceptance tick stmt tr outputLanguage ↔
       (stmt || (tr.1 : Bool)) = true := by
   rcases tr with ⟨x, ⟨⟩⟩
-  have key : ∀ st, (simulateQ tick (coinVerifier.decide stmt
+  have key : ∀ st, (simulateQ tick (coinVerifier.verify stmt
       ⟨x, ⟨⟩⟩).run).run' st =
         pure (if (stmt || (x : Bool)) = true then some st else none) :=
-    fun st => decide_run' stmt _ st
+    fun st => verify_run' stmt _ st
   simp only [Verifier.validAcceptance, key, evalDist_pure]
   cases stmt <;> cases x <;> simp [hl]
 
@@ -627,7 +627,7 @@ abbrev BoundedIndex (tr : Transcript payloadMsg) : Type := Fin (payloadOf tr + 1
 
 /-- Accepts when the payload equals the statement, and outputs the payload. -/
 def payloadVerifier : Verifier counter payloadMsg Nat Nat where
-  decide stmt v := OptionT.mk
+  verify stmt v := OptionT.mk
     (pure (if payloadOf v = stmt then some (payloadOf v) else none))
 
 theorem payload_validAcceptance_iff {outputLanguage : Set Nat} (stmt : Nat)
@@ -635,7 +635,7 @@ theorem payload_validAcceptance_iff {outputLanguage : Set Nat} (stmt : Nat)
     payloadVerifier.validAcceptance tick stmt tr outputLanguage
       ↔ payloadOf tr = stmt ∧ stmt ∈ outputLanguage := by
   rcases tr with ⟨x, ⟨⟩⟩
-  have key : ∀ st, (simulateQ tick (payloadVerifier.decide stmt
+  have key : ∀ st, (simulateQ tick (payloadVerifier.verify stmt
       ⟨x, ⟨⟩⟩).run).run' st =
         pure (if payloadOf ⟨x, ⟨⟩⟩ = stmt then some (payloadOf ⟨x, ⟨⟩⟩) else none) :=
     fun _ => rfl
@@ -884,7 +884,7 @@ theorem accepted_of_mem_support (stmt : Bool)
     Verifier.liftWorld_self] at h
   have hv := Verifier.verdict_mem_support_run _ stmt adv (support_simulateQ_subset _ _ h)
   have hv := mem_support_of_mem_support_liftComp (unifSpec + counter)
-    (coinVerifier.decide stmt _).run _ hv
+    (coinVerifier.verify stmt _).run _ hv
   rw [ht] at hv
   change some t ∈ support ((liftM (counter.query ()) : OracleComp counter Nat) >>= fun n =>
     pure (if (stmt || (obs.1.1 : Bool)) = true then some n else none)) at hv

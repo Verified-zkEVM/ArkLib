@@ -28,7 +28,7 @@ the identity embedding.
   `validAcceptance`. Every security notion of the classical model therefore holds for one exactly
   when it holds for the other.
 * Two verifiers agree when their decisions are equal programs and their output oracle data
-  agree (`Agrees.of_decide_eq`).
+  agree (`Agrees.of_verify_eq`).
 
 The second part transports oracle verifiers, challenge oracles, errors and witness families along
 an equality of oracle protocols, and shows that the transport keeps the run and the security
@@ -36,7 +36,7 @@ notions.
 
 Agreement compares results, not query traces: two agreeing decisions may make different queries to
 the input and message oracles. Equal decision programs with agreeing output oracle data, as in
-`Agrees.of_decide_eq`, also give equal logged runs (`runWithLog_eq_of_decide_eq`).
+`Agrees.of_verify_eq`, also give equal logged runs (`runWithLog_eq_of_verify_eq`).
 -/
 
 @[expose] public section
@@ -65,11 +65,11 @@ def Agrees (V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles o
       simulateQ (QueryImpl.addLift (r := m) amb
           ((pathBundle inputOracles protocol (toView protocol tr).path).answer
             (data, viewMessages protocol tr)))
-          (V.decide stmt (toView protocol tr)).run =
+          (V.verify stmt (toView protocol tr)).run =
         simulateQ (QueryImpl.addLift (r := m) amb
           ((pathBundle inputOracles protocol (toView protocol tr).path).answer
             (data, viewMessages protocol tr)))
-          (V'.decide stmt (toView protocol tr)).run) ∧
+          (V'.verify stmt (toView protocol tr)).run) ∧
     (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
       (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)
 
@@ -77,9 +77,9 @@ variable {V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles out
 
 /-- Verifiers whose decisions on every completed run are the same program, and whose output data
 agree, agree. -/
-theorem Agrees.of_decide_eq
+theorem Agrees.of_verify_eq
     (hd : ∀ (stmt : StmtIn) (tr : OracleTranscript protocol),
-      V.decide stmt (toView protocol tr) = V'.decide stmt (toView protocol tr))
+      V.verify stmt (toView protocol tr) = V'.verify stmt (toView protocol tr))
     (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
       (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
         (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)) :
@@ -126,12 +126,12 @@ variable {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Or
 agree, have equal runs against the same prover with private coins. They return the same outcome,
 prover world log and decision log before routing. Returning the full decision log in
 `OracleVerifier.runWithLog` requires small input indices and query types. -/
-theorem runWithLog_eq_of_decide_eq {protocol : OracleProtocol}
+theorem runWithLog_eq_of_verify_eq {protocol : OracleProtocol}
     {StmtOut : Type} {outputOracles : OracleBundle}
     {inputOracles : OracleBundle}
     {V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
     (hd : ∀ (stmt : StmtIn) (tr : OracleTranscript protocol),
-      V.decide stmt (toView protocol tr) = V'.decide stmt (toView protocol tr))
+      V.verify stmt (toView protocol tr) = V'.verify stmt (toView protocol tr))
     (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
       (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
         (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr))
@@ -330,19 +330,19 @@ theorem cast_const {StmtOut : Type} {outputOracles : OracleBundle} (e : protocol
 
 /-- Transporting a verifier along a tree equality does not change its decision on corresponding
 transcripts. -/
-theorem decide_cast (e : protocol' = protocol)
+theorem verify_cast (e : protocol' = protocol)
     (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
       outputOracles)
     (stmt : StmtIn)
     (tr : OracleTranscript protocol) (tr' : OracleTranscript protocol') (htr : HEq tr
       tr') :
-    HEq ((V.cast e).decide stmt (toView protocol tr))
-      (V.decide stmt (toView protocol' tr')) := by
+    HEq ((V.cast e).verify stmt (toView protocol tr))
+      (V.verify stmt (toView protocol' tr')) := by
   subst e; cases eq_of_heq htr; rfl
 
 /-- Transporting a verifier along a tree equality does not change its interpreted decision on
 corresponding transcripts. -/
-theorem simulateQ_decide_cast (e : protocol' = protocol)
+theorem simulateQ_verify_cast (e : protocol' = protocol)
     (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles
       outputOracles)
     (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol)
@@ -353,11 +353,11 @@ theorem simulateQ_decide_cast (e : protocol' = protocol)
     HEq (simulateQ (QueryImpl.addLift (r := m) amb
       ((pathBundle inputOracles protocol (toView protocol tr).path).answer
         (data, viewMessages protocol tr)))
-        ((V.cast e).decide stmt (toView protocol tr)).run)
+        ((V.cast e).verify stmt (toView protocol tr)).run)
       (simulateQ (QueryImpl.addLift (r := m) amb
         ((pathBundle inputOracles protocol' (toView protocol' tr').path).answer
           (data, viewMessages protocol' tr')))
-        (V.decide stmt (toView protocol' tr')).run) := by
+        (V.verify stmt (toView protocol' tr')).run) := by
   subst e; cases eq_of_heq htr; rfl
 
 /-- Transporting a verifier along a tree equality preserves its output data. -/

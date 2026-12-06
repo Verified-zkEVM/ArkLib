@@ -38,7 +38,7 @@ The main results are:
   answering routed queries from the run's oracle messages answers the legacy message queries
   from the decoded transcript `decodeTranscript` of the mapped run; `simulateQ_route` is the
   polynomial instance;
-* `simulateQ_decide`: on any completed run the decision returns `legacyVerdict` of the decoded
+* `simulateQ_verify`: on any completed run the decision returns `legacyVerdict` of the decoded
   transcript, the verdict of the legacy oracle verifier (`simulateQ_legacy_verify`);
 * `run_verifier_foldRounds` and `run_verifier_honestProver`: closed forms of the execution;
 * `legacyVerdict_eq_none`: a first round whose sum misses the target is rejected, whatever the
@@ -427,7 +427,7 @@ input family, such as `verifier`, stays executable. -/
 @[macro_inline]
 def verifierOn : OracleVerifier ambient (protocolOn R M eval n) (Spec.StatementRound R n 0)
     (Spec.StatementRound R n (Fin.last n)) inputs inputs where
-  decide stmt v := OptionT.mk (simulateQ (pathLift ambient inputs v.path)
+  verify stmt v := OptionT.mk (simulateQ (pathLift ambient inputs v.path)
     (simulateQ (routeOn R deg M eval n v.path)
       (legacyProgram R deg n D ambient stmt (viewChallengesOn v))))
   outputMap _ _ := OracleMap.fst _ _
@@ -452,9 +452,9 @@ theorem verifier_outputMap (stmt : Spec.StatementRound R n 0)
 
 omit [SampleableType R] in
 /-- The decision is the legacy decision fold with its message queries renamed by `route`. -/
-theorem verifier_decide (stmt : Spec.StatementRound R n 0)
+theorem verifier_verify (stmt : Spec.StatementRound R n 0)
     (v : ViewTranscript (protocol R deg n)) :
-    ((verifier R deg n D ambient).decide stmt v).run =
+    ((verifier R deg n D ambient).verify stmt v).run =
       simulateQ (decisionLift R deg n ambient v.path)
         (simulateQ (route R deg n v.path)
           (legacyProgram R deg n D ambient stmt (viewChallenges v))) :=
@@ -490,16 +490,16 @@ theorem simulateQ_decisionLift {κ : Type} {spec' : OracleSpec κ}
 
 omit [SampleableType R] in
 /-- On any completed run, the decision returns the legacy verdict of the decoded transcript. -/
-theorem simulateQ_decide {κ : Type} {spec' : OracleSpec κ}
+theorem simulateQ_verify {κ : Type} {spec' : OracleSpec κ}
     (amb : QueryImpl ambient (OracleComp spec')) (stmt : Spec.StatementRound R n 0)
     (data : ∀ i, Spec.OracleStatement R n deg i) (tr : OracleTranscript (protocol R deg n)) :
     simulateQ (QueryImpl.addLift amb ((Spec.polynomialFamily R n deg).answer data +
         (oracleMessageBundle (protocol R deg n) (toView _ tr).path).answer
           (viewMessages _ tr)))
-      ((verifier R deg n D ambient).decide stmt (toView _ tr)).run =
+      ((verifier R deg n D ambient).verify stmt (toView _ tr)).run =
       (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n tr)) :
         OracleComp spec' _) := by
-  rw [verifier_decide, simulateQ_decisionLift, viewChallenges_toView]
+  rw [verifier_verify, simulateQ_decisionLift, viewChallenges_toView]
   congr 1
   exact QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_route_toView n tr) _
 
@@ -540,7 +540,7 @@ theorem run_verifier_foldRounds {State : ℕ → Type} {Out : Type}
   rw [Interactive.OracleVerifier.run_eq]
   rw [simulate_foldRounds, run_foldRounds, _root_.bind_map_left, map_eq_bind_pure_comp]
   refine bind_congr fun chals => ?_
-  simp only [simulateQ_decide]
+  simp only [simulateQ_verify]
   rfl
 
 omit [SampleableType R] in

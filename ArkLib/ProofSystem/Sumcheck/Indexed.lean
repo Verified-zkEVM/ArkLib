@@ -79,7 +79,7 @@ def indexedVerifier (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ)
     OracleVerifier ambient (protocol R deg n) (RoundStatement R n 0)
       (RoundStatement R n (Fin.last n)) (polynomialFamily R n deg)
       (polynomialFamily R n deg) where
-  decide stmt v := OptionT.mk (simulateQ (decisionLift R deg n ambient v.path)
+  verify stmt v := OptionT.mk (simulateQ (decisionLift R deg n ambient v.path)
     (indexedDecision D n (some (IndexedClaim.initial stmt)) v))
   outputMap _ _ := OracleMap.fst _ _
 
@@ -318,13 +318,13 @@ theorem foldPrefix_indexed_flip_le [IsDomain R] [Fintype R] [SampleableType R]
         exact ih _ tail h history.2.2
 
 /-- Bundle answers make the indexed verifier's final decision a pure indexed verdict. -/
-theorem simulateQ_indexedVerifier_decide {ι : Type} {ambient : OracleSpec ι}
+theorem simulateQ_indexedVerifier_verify {ι : Type} {ambient : OracleSpec ι}
     {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m)
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
     (tr : OracleTranscript (protocol R deg n)) :
     simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily R n deg) (protocol R deg n)
       (toView _ tr).path).answer (data, viewMessages _ tr)))
-      ((indexedVerifier R deg n D ambient).decide stmt (toView _ tr)).run =
+      ((indexedVerifier R deg n D ambient).verify stmt (toView _ tr)).run =
       (pure (indexedVerdict D n (some (IndexedClaim.initial stmt)) tr) : m _) := by
   change simulateQ _ (simulateQ (decisionLift R deg n ambient _) _) = _
   rw [simulateQ_decisionLift_monad]
@@ -348,7 +348,7 @@ theorem indexedVerifier_run {ι : Type} (ambient : OracleSpec ι)
   refine bind_congr fun result => ?_
   rcases result with ⟨tr, out, u⟩
   dsimp only
-  rw [simulateQ_indexedVerifier_decide]
+  rw [simulateQ_indexedVerifier_verify]
   simp only [LawfulMonad.pure_bind]
   rfl
 
@@ -408,7 +408,7 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
         (stmt.2 ()).val.eval t.challenges = t.target := by
   unfold OracleVerifier.validAcceptance
   dsimp only
-  rw [simulateQ_indexedVerifier_decide]
+  rw [simulateQ_indexedVerifier_verify]
   intro h
   obtain ⟨state, hs⟩ := h
   classical

@@ -27,7 +27,7 @@ abbrev ambient : OracleSpec Nat := Nat →ₒ Unit
 /-- The decision records 1, records 2, reads the sent oracle, and accepts with it or rejects. -/
 def verifier (accept : Bool) : OracleVerifier ambient pairSend Unit Nat inputs
     exported where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + pairBundle.spec)) Nat
     exact OptionT.mk do

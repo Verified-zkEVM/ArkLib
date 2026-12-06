@@ -23,12 +23,12 @@ This file shows that the logs still change nothing once the queries of the run a
 When a handler answers a query by a program, VCVio's `OracleComp.withQueryLog_simulateQ` logs
 the queries of that program, in order.
 
-`decideCatching` runs only the decision, in a monad with labelled failures. It keeps the log of
+`verifyCatching` runs only the decision, in a monad with labelled failures. It keeps the log of
 the queries answered before a failure. Rejection and failure therefore stay distinct.
 
 ## Main definitions
 
-* `OracleVerifier.decideCatching`: the decision, run in a monad with labelled failures, together
+* `OracleVerifier.verifyCatching`: the decision, run in a monad with labelled failures, together
   with the log of the queries answered before a failure.
 
 ## Main statements
@@ -108,10 +108,10 @@ transformer sits below the exception transformer. Rejection and failure therefor
 and both keep the completed query log. Each answer is prepended to the log, and the log is
 reversed once at the end. The log is therefore in query order, at linear cost.
 
-`decideCatching` takes a view transcript and bundle data as arguments and does not run the
+`verifyCatching` takes a view transcript and bundle data as arguments and does not run the
 interaction. The lemmas `simulateQ_runWithLog_erase` and `runtime_runWithLog_erase` cover
 the ordinary logged run only. -/
-def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
+def verifyCatching {ε : Type} {m : Type → Type v} [Monad m]
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (handler : QueryImpl ambient (ExceptT ε m)) (stmt : StmtIn) (view : ViewTranscript protocol)
     (data : (pathBundle inputOracles protocol view.path).Data) :
@@ -128,7 +128,7 @@ def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
       | .ok a =>
         modify (⟨q, a⟩ :: ·)
         pure (.ok a)⟩
-  (fun r => (r.1, r.2.reverse)) <$> ((simulateQ logged (V.decide stmt view).run).run).run []
+  (fun r => (r.1, r.2.reverse)) <$> ((simulateQ logged (V.verify stmt view).run).run).run []
 
 end OracleVerifier
 end Interactive

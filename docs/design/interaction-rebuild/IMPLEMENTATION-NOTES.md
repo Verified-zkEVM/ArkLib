@@ -89,10 +89,10 @@ side condition. A composite output map, however, depends only on the statement a
 whereas the suffix output map depends on the intermediate statement that the prefix decision
 returns, possibly after ambient queries. The code therefore takes an `OutputCompatibility`
 certificate. Its `agrees` field requires equality only for intermediate statements in the support
-of `OracleVerifier.decideWith`, the prefix decision with its bundle queries answered from the
+of `OracleVerifier.verifyWith`, the prefix decision with its bundle queries answered from the
 routed input data and every ambient answer allowed. `OutputCompatibility.ofStatement` builds the
 certificate when every accepted prefix result equals one public statement, and
-`append_decideWith` states the routing law: the composed decision is the prefix decision followed
+`append_verifyWith` states the routing law: the composed decision is the prefix decision followed
 by the suffix decision on the routed data. Some condition is necessary: a prefix that returns an
 ambient random bit, followed by a suffix whose output oracle exposes that bit, admits no
 certificate, which a test checks. Compatibility depends on both verifiers: the same prefix
@@ -175,7 +175,7 @@ witnesses and the state `σ` of a security experiment. `Protocol` and `OraclePro
 universe parameters, and positions lie in `Type 1`. Moves and returned
 values lie in `Type`. The prover's monad is `OracleComp ambient : Type → Type`, with the ambient
 index and responses in `Type`. A generic runner keeps its result universe, `m : Type → Type v`.
-`simulateQ`, which answers the decision's bundle queries in a run and in `decideWith`, also needs
+`simulateQ`, which answers the decision's bundle queries in a run and in `verifyWith`, also needs
 the value universe to equal the response universe. A run output in another universe would need a
 `ULift` adapter or a monad on a larger universe, which record D2 rejects.
 
@@ -257,7 +257,7 @@ contracts; both premises concern scheduling and shape rather than universes.
 `ArkLibTest/Interactive/UniversePolicy.lean` checks the policy: the vocabulary has no universe
 parameters, generic code runs at a polynomial in `PFunctor.{u + 1, u}`, an `AdversaryModel` with
 adversaries in `Type 1` and a monad `Type → Type 1` need no annotation. It also checks oracle
-maps, the oracle append, the routing law `append_decideWith` and two oracle runs with all bundle
+maps, the oracle append, the routing law `append_verifyWith` and two oracle runs with all bundle
 data in `Type`. Because `OracleInterface` puts its queries in `Type`, no oracle node has
 queries that are types.
 The R26/R27 constructors in `ArkLibTest/Interactive/Oracle/BundleFamilies.lean` and their
@@ -320,24 +320,24 @@ through the passive append `OracleVerifier.append` (record D5).
   composes by `OracleVerifier.append` and `combineDraw`. `StageChain.run_cons` states that its run is
   the run of the binary append of the first stage and the composed rest.
   `OracleVerifier.run_append` splits that run into both interactions and both decisions.
-- The decision laws are `StageChain.decideWith_nil` (no stages accept the input statement, and
-  `StageChain.outputData_nil` forwards the input data), `StageChain.decideWith_one` (one stage decides as
-  that stage) and `StageChain.decideWith_cons_of_reject` (a rejecting first decision rejects).
+- The decision laws are `StageChain.verifyWith_nil` (no stages accept the input statement, and
+  `StageChain.outputData_nil` forwards the input data), `StageChain.verifyWith_one` (one stage decides as
+  that stage) and `StageChain.verifyWith_cons_of_reject` (a rejecting first decision rejects).
 - The chain laws derive a property of the composed decision from one hypothesis per stage
   boundary. The predicates may differ in type at every boundary and may depend on the paths up to
   it (`StageChain.Boundaries`). There are three chain laws:
-  - deterministic acceptance (`StageChain.decideWith_accepts_of_deterministic` from `StageChain.AcceptsDeterministically`);
-  - the support (`StageChain.decideWith_accepts_of_onSupport` from `StageChain.AcceptsOnSupport`);
-  - almost-sure acceptance (`StageChain.decideWith_accepts_of_almostSurely` from `StageChain.AcceptsAlmostSurely`).
+  - deterministic acceptance (`StageChain.verifyWith_accepts_of_deterministic` from `StageChain.AcceptsDeterministically`);
+  - the support (`StageChain.verifyWith_accepts_of_onSupport` from `StageChain.AcceptsOnSupport`);
+  - almost-sure acceptance (`StageChain.verifyWith_accepts_of_almostSurely` from `StageChain.AcceptsAlmostSurely`).
     Each boundary event is a `StageChain.DiscreteEvent` that carries the discrete measurable
     structure of its statement type. Probabilities come from the `OracleSpec.AnswerMeasure`
     instance on `ambient`. A persistent runtime with private state needs its own compatibility
     statement or invariant relating it to that measure.
 
   They concern the fold of the decisions after all interactions. Each is proved by induction on
-  the chain from the binary law `OracleVerifier.append_decideWith_of_accept`,
-  `OracleVerifier.append_decideWith_accepts_of_onSupport` or
-  `OracleVerifier.append_decideWith_accepts_of_almostSurely`.
+  the chain from the binary law `OracleVerifier.append_verifyWith_of_accept`,
+  `OracleVerifier.append_verifyWith_accepts_of_onSupport` or
+  `OracleVerifier.append_verifyWith_accepts_of_almostSurely`.
 
 The composition runs the interactions of all stages and then folds the decisions. A rejecting
 decision makes the composite reject and skips the later decisions, but no interaction. Only the
@@ -364,8 +364,8 @@ support contains the rejection.
 
 The split of a composition at an arbitrary middle stage is ported on completed runs.
 `StageChain.then` concatenates two chains, following PolyFun's `Chain.then` and
-`PFunctor.FreeM.append_assoc`. `StageChain.decideOn_then` and `StageChain.outputOn_then` split the
-composed verifier of a concatenation at the cut, and `OracleVerifier.append_append_decideOn` and
+`PFunctor.FreeM.append_assoc`. `StageChain.verifyOn_then` and `StageChain.outputOn_then` split the
+composed verifier of a concatenation at the cut, and `OracleVerifier.append_append_verifyOn` and
 `OracleVerifier.append_append_outputOn` in `Interactive/Oracle/Reassociation.lean` reassociate
 `OracleVerifier.append`. The laws are `HEq`s on runs, because the two associations have different
 protocols and a certificate's output map agrees with the composite output map only on accepted
@@ -531,7 +531,7 @@ plain verifier composition theorems.
 
 The plain verifier proof conditions suffix states on possible prefix acceptance. The suffix has
 its own output relation. No theorem identifies two independently existential acceptance events
-with composite acceptance. `Verifier.append_decide_transcript` exposes the split in the decision
+with composite acceptance. `Verifier.append_verify_transcript` exposes the split in the decision
 fold; heterogeneous equality identifies outputs at equal paths.
 
 The oracle fixture instead uses `rbrKnowledgeSoundness_append`, `_of_mid` and

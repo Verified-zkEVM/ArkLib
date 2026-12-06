@@ -68,11 +68,11 @@ prefix, then the suffix, at the end.
 def Verifier.append (V₁ : Verifier s₁ S₁ S₂) (V₂ : (p : Path s₁) → Verifier (s₂ p) S₂ S₃)
     (route : …)  -- record D6
     : Verifier (s₁.append s₂) S₁ S₃ where
-  decide stmt v := do
+  verify stmt v := do
     let ⟨v₁, v₂⟩ := Generic.Transcript.split s₁ s₂ v  -- v₁ : ViewTranscript s₁,
                                                       -- v₂ : ViewTranscript (s₂ v₁.path)
-    let mid ← liftPrefix (V₁.decide stmt v₁)
-    simulateQ (route stmt v) ((V₂ v₁.path).decide mid v₂)
+    let mid ← liftPrefix (V₁.verify stmt v₁)
+    simulateQ (route stmt v) ((V₂ v₁.path).verify mid v₂)
 ```
 
 The suffix part of the split lies over `s₂ v₁.path`, and the suffix verifier is chosen at

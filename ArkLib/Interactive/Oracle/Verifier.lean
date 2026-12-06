@@ -40,10 +40,10 @@ output is the output statement together with the data of the output oracles.
 * `pathBundle inputOracles protocol path`: the input oracles and the oracle messages on the path
   `path`.
 * `OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles`: an oracle verifier,
-  with its decision `decide` and its output oracles `outputMap`.
+  with its decision `verify` and its output oracles `outputMap`.
 * `OracleVerifier.Output StmtOut outputOracles`: an output statement with the data of its output
   oracles.
-* `OracleVerifier.decideWith`: the decision with its queries to the input oracles and the oracle
+* `OracleVerifier.verifyWith`: the decision with its queries to the input oracles and the oracle
   messages answered from given data.
 * `OracleVerifier.executeWith`: the run with the interaction and the decision as parameters.
 * `OracleVerifier.run`: the run of an oracle verifier against a prover.
@@ -51,8 +51,8 @@ output is the output statement together with the data of the output oracles.
 ## Main statements
 
 * `OracleVerifier.run_eq`: `run` unfolded into the interaction and the decision.
-* `OracleVerifier.run_eq_decideWith`: `run` written with `decideWith`.
-* `OracleVerifier.simulateQ_decideWith`: answering the ambient queries of `decideWith` is
+* `OracleVerifier.run_eq_verifyWith`: `run` written with `verifyWith`.
+* `OracleVerifier.simulateQ_verifyWith`: answering the ambient queries of `verifyWith` is
   answering all queries of the decision at once.
 * `simulateQ_pathLift`: a program over the oracle messages makes no ambient query once its
   queries are answered.
@@ -95,7 +95,7 @@ structure OracleVerifier {ι : Type} (ambient : OracleSpec ι)
     (inputOracles : OracleBundle) (outputOracles : OracleBundle) where
   /-- The decision on the input statement and the view. It may query `ambient`, the input oracles
   and the oracle messages on the view's path, but it does not read their values. -/
-  decide : StmtIn → (v : ViewTranscript protocol) →
+  verify : StmtIn → (v : ViewTranscript protocol) →
     OptionT (OracleComp (ambient + (pathBundle inputOracles protocol v.path).spec)) StmtOut
   /-- The output oracles, as an oracle map from the input oracles and the oracle messages on the
   view's path. It may depend on the input statement and the view, and it makes no ambient query. -/
@@ -147,18 +147,18 @@ data `data`. Only the ambient queries remain.
 Its possible results, with every ambient answer allowed, are the statements the decision can
 return on that data and view.
 -/
-def OracleVerifier.decideWith {ι : Type} {ambient : OracleSpec ι}
+def OracleVerifier.verifyWith {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
     (v : ViewTranscript protocol) (data : (pathBundle inputOracles protocol v.path).Data) :
     OracleComp ambient (Option StmtOut) :=
   simulateQ (QueryImpl.addLift (QueryImpl.id' ambient)
-    ((pathBundle inputOracles protocol v.path).answer data)) (V.decide stmt v).run
+    ((pathBundle inputOracles protocol v.path).answer data)) (V.verify stmt v).run
 
-/-- Answering the ambient queries of `decideWith` with `impl` is answering the ambient queries of
+/-- Answering the ambient queries of `verifyWith` with `impl` is answering the ambient queries of
 the decision with `impl` and its oracle queries from `data`, in one pass. -/
-theorem OracleVerifier.simulateQ_decideWith {ι : Type}
+theorem OracleVerifier.simulateQ_verifyWith {ι : Type}
     {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtIn : Type}
     {StmtOut : Type}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle}
@@ -167,11 +167,11 @@ theorem OracleVerifier.simulateQ_decideWith {ι : Type}
       (impl : QueryImpl ambient m)
     (stmt : StmtIn) (v : ViewTranscript protocol)
     (data : (pathBundle inputOracles protocol v.path).Data) :
-    simulateQ impl (V.decideWith stmt v data) =
+    simulateQ impl (V.verifyWith stmt v data) =
       simulateQ (QueryImpl.addLift impl
         ((pathBundle inputOracles protocol v.path).answer data))
-        (V.decide stmt v).run := by
-  unfold OracleVerifier.decideWith
+        (V.verify stmt v).run := by
+  unfold OracleVerifier.verifyWith
   refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => ?_) _
   rcases q with q | q
   · simp [QueryImpl.addLift_def]
@@ -220,7 +220,7 @@ The prover plays against the sampler. The decision then reads the view of the tr
 its queries to the input oracles and the oracle messages are answered from `data` and the
 transcript. An accepted run returns the output statement with the data of its output oracles.
 The run is `OracleVerifier.executeWith` with no traces, and `OracleVerifier.run_eq` and
-`OracleVerifier.run_eq_decideWith` unfold it. -/
+`OracleVerifier.run_eq_verifyWith` unfold it. -/
 def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle}
@@ -241,7 +241,7 @@ def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
       simulateQ (QueryImpl.addLift
         ((QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleRoles protocol))) :
           QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)))
-        ((pathBundle inputOracles protocol view.path).answer pathData)) (V.decide stmt view).run)
+        ((pathBundle inputOracles protocol view.path).answer pathData)) (V.verify stmt view).run)
 
 /-- `OracleVerifier.run` unfolded: the interaction, then the decision on the view with its oracle
 queries answered from the input data and the run's oracle messages. -/
@@ -266,7 +266,7 @@ theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
       (⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
         QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)))
       ((pathBundle inputOracles protocol view.path).answer pathData))
-    (V.decide stmt view).run
+    (V.verify stmt view).run
   pure ⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt view).f pathData)⟩
 ) := by
   unfold OracleVerifier.run OracleVerifier.executeWith
@@ -274,10 +274,10 @@ theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
   simp only [_root_.map_bind, bind_map_left]
   rfl
 
-/-- `OracleVerifier.run` written with `decideWith`: the interaction, then the decision on the view
+/-- `OracleVerifier.run` written with `verifyWith`: the interaction, then the decision on the view
 with its oracle queries answered from the input data `x` and the run's oracle messages, and with
 its ambient queries passed to the ambient oracles of the run. -/
-theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
+theorem OracleVerifier.run_eq_verifyWith {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
@@ -294,7 +294,7 @@ theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
       let verdict ← simulateQ
         (⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
           QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)))
-        (V.decideWith stmt (toView protocol tr) (x, viewMessages protocol tr))
+        (V.verifyWith stmt (toView protocol tr) (x, viewMessages protocol tr))
       pure ⟨tr, out, verdict.map fun t =>
         (t, (V.outputMap stmt (toView protocol tr)).f (x, viewMessages protocol tr))⟩) := by
   rw [OracleVerifier.run_eq]
@@ -302,7 +302,7 @@ theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
   obtain ⟨tr, o, ⟨⟩⟩ := y
   dsimp only
   exact congrArg (fun d => d >>= _)
-    (OracleVerifier.simulateQ_decideWith V _ stmt (toView protocol tr)
+    (OracleVerifier.simulateQ_verifyWith V _ stmt (toView protocol tr)
       (x, viewMessages protocol tr)).symm
 
 /-! ### Answering the oracle queries before the others -/

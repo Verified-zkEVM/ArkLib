@@ -40,7 +40,7 @@ private def prover : ProverStrategy (unifSpec + emptySpec) echo (fun _ => Bool) 
   pure fun challenge => pure ⟨challenge, pure challenge⟩
 
 private def verifier : Verifier emptySpec echo Bool Bool where
-  decide stmt tr :=
+  verify stmt tr :=
     let readable := Readable.Transcript.ofTranscript tr
     if readable.1 = readable.2.1 then pure stmt else failure
 

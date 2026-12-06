@@ -63,7 +63,7 @@ def srGame (V : Verifier verifierSpec protocol StmtIn StmtOut) (adv : SRProver a
   let ⟨⟨stmt, path, out⟩, queries⟩ ← adv.withQueryLog
   let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
   let ⟨verdict, verifyLog⟩ ← simulateQ QueryImpl.verifierWithCoins
-    ((V.liftWorld embedding).decide stmt view.1).run.withQueryLog
+    ((V.liftWorld embedding).verify stmt view.1).run.withQueryLog
   return ⟨stmt, path, view, out, verdict, queries.publicQueries, verifyLog⟩
 
 /-- A straight-line extractor takes the statement, selected path, completed transcript, decoded

@@ -392,7 +392,7 @@ def embedOracleVerifier [∀ t, Inhabited (oSpec.Range t)]
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) :
     Interactive.OracleVerifier oSpec (oracleProtocol pSpec) StmtIn StmtOut
       (family OStmtIn) (family OStmtOut) where
-  decide stmt view :=
+  verify stmt view :=
     OptionT.mk (simulateQ (decisionImpl view.path) (V.verify stmt (viewChallenges view)).run)
   outputMap _ view := legacyOutputMap V (viewChallenges view) view.path
 

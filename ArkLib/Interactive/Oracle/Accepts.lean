@@ -27,7 +27,7 @@ given oracle data, and a proof that every statement the decision of `V` can acce
 * `OracleVerifier.Accepts V`: the accepted statement as a value `out` and as a query program
   `outQ`, with the equation stating that answering `outQ` from the data gives `out`, and the proof
   that every accepted statement is `out`.
-* `OracleVerifier.Accepts.ofDecide`: transfer to a verifier with the same decision.
+* `OracleVerifier.Accepts.ofVerify`: transfer to a verifier with the same decision.
 * `OracleVerifier.Accepts.claim`: the accepted statement and the output data on a full
   transcript.
 * `OracleVerifier.Accepts.lift`: transfer along `OracleVerifier.liftContext`.
@@ -109,7 +109,7 @@ def OutputCompatibility.ofQueried {inputOracles : OracleBundle} {protocol₁ : O
       (Generic.Transcript.split protocol₁ protocol₂ v).1.path).answer data)
       (midQ stmt v) = mid stmt v data)
     (accepted : ∀ stmt v data t,
-      some t ∈ support (V₁.decideWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+      some t ∈ support (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
         ((prefixRoute (inputOracles := inputOracles) v).f data)) →
       t = mid stmt v ((prefixRoute (inputOracles := inputOracles) v).f data)) :
     OutputCompatibility V₁ V₂ where
@@ -142,7 +142,7 @@ structure Accepts {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type} {
     simulateQ ((pathBundle B protocol v.path).answer data) (outQ stmt v) = out stmt v data
   /-- Every statement the decision can accept is `out`. -/
   accepted : ∀ stmt v data t,
-    some t ∈ support (V.decideWith stmt v data) → t = out stmt v data
+    some t ∈ support (V.verifyWith stmt v data) → t = out stmt v data
 
 namespace Accepts
 
@@ -150,11 +150,11 @@ variable {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type} {B :
     OracleBundle}
   {outs : OracleBundle}
 
-/-- Transfer `Accepts` to a verifier `V'` with the same decision as `V` (`decideWith`). What a
+/-- Transfer `Accepts` to a verifier `V'` with the same decision as `V` (`verifyWith`). What a
 verifier accepts depends only on its decision. For example, two appended verifiers that differ
 only in their `OutputCompatibility` decide alike. -/
-def ofDecide {V V' : OracleVerifier ambient protocol StmtIn StmtOut B outs} (h : V'.decideWith =
-    V.decideWith)
+def ofVerify {V V' : OracleVerifier ambient protocol StmtIn StmtOut B outs} (h : V'.verifyWith =
+    V.verifyWith)
     (acc : Accepts V) : Accepts V' where
   out := acc.out
   outQ := acc.outQ
@@ -172,7 +172,7 @@ def claim {V : OracleVerifier ambient protocol StmtIn StmtOut B outs} (acc : Acc
 theorem eq_claim {V : OracleVerifier ambient protocol StmtIn StmtOut B outs} (acc : Accepts V)
     (x : StmtIn × B.Data)
     (tr : OracleTranscript protocol) (t : StmtOut) (h : some t ∈ support
-      (V.decideOn x.1 x.2 tr)) :
+      (V.verifyOn x.1 x.2 tr)) :
     t = (acc.claim x tr).1 :=
   acc.accepted _ _ _ _ h
 
@@ -191,7 +191,7 @@ def lift {Si : Type} {Ti : Type} {Bi : OracleBundle} {outsI : OracleBundle}
     rw [simulateQ_map, OracleMap.simulate_eq, accI.simulateQ_outQ]
     rfl
   accepted stmt v data t h := by
-    rw [liftContext_decideWith, _root_.support_map] at h
+    rw [liftContext_verifyWith, _root_.support_map] at h
     obtain ⟨r, hr, h⟩ := h
     cases r with
     | none => simp at h

@@ -78,9 +78,9 @@ def behaviorIntervalVerifier (D : Fin d → R) {ι : Type} (ambient : OracleSpec
     OracleVerifier ambient (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
       (RoundStatement R n ⟨count + start, by omega⟩)
       (evaluationFamily R (Fin n → R)) (evaluationFamily R (Fin n → R)) where
-  decide stmt v :=
+  verify stmt v :=
     (foldVerifier R deg ambient (evaluationFamily R (Fin n → R))
-      (intervalCheck D) IntervalClaim.finish count).decide
+      (intervalCheck D) IntervalClaim.finish count).verify
       (intervalInitial start count bound stmt) v
   outputMap _ _ := OracleMap.fst _ _
 

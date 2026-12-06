@@ -60,7 +60,7 @@ def messageOut (path' : Path protocol) : OracleMap (pathBundle fn protocol path'
 /-- Query the input oracle at `true`, accept with the challenge on `true`, and export the
 oracle message. -/
 def innerVerifier : OracleVerifier noAmbient protocol Unit Bool fn fn where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨r, ⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (noAmbient + (pathBundle fn protocol path).spec)) Bool
     exact OptionT.mk do
@@ -115,13 +115,13 @@ def message : (oracleMessageBundle protocol path).Data := (id, ())
 /-- With tag `true`, the inner input oracle is `x ↦ not (!x) = x`, so `f true = true` and the
 lifted verifier accepts `xor true r`. -/
 example (r : Bool) :
-    outerVerifier.decideWith true (view r) (outerData, message) = pure (some (!r)) := by
+    outerVerifier.verifyWith true (view r) (outerData, message) = pure (some (!r)) := by
   cases r <;> rfl
 
 /-- With tag `false`, the inner input oracle is `x ↦ id (!x)`, so `f true = false` and the lifted
 verifier rejects. -/
 example (r : Bool) :
-    outerVerifier.decideWith false (view r) (outerData, message) = pure none := by
+    outerVerifier.verifyWith false (view r) (outerData, message) = pure none := by
   cases r <;> rfl
 
 /-- With tag `true`, the output oracle is `x ↦ F false x && g x = x`. -/
@@ -188,7 +188,7 @@ theorem innerVerifier_soundness
   have hfalse : stmt.2 ⟨⟩ true = false := by
     simpa [innerInput, Relation.language] using hlang
   rcases v with ⟨r, ⟨⟩, ⟨⟩⟩
-  have hd : innerVerifier.decideWith stmt.1 ⟨r, ⟨⟩, ⟨⟩⟩ (stmt.2, msgs) =
+  have hd : innerVerifier.verifyWith stmt.1 ⟨r, ⟨⟩, ⟨⟩⟩ (stmt.2, msgs) =
       pure (if stmt.2 ⟨⟩ true then some r else none) := rfl
   rw [hd, hfalse] at hv
   simp at hv

@@ -259,10 +259,10 @@ theorem simulate_decision {f : M → R⦃≤ deg⦄[X]}
     (data : inputs.Data) (tr : OracleTranscript (protocolOn R M eval n)) :
     simulateQ (QueryImpl.addLift amb ((pathBundle inputs (protocolOn R M eval n)
       (toView _ tr).path).answer (data, viewMessages _ tr)))
-      ((verifierAtQueryUniverse (deg := deg) D ambient inputs).decide stmt (toView _ tr)).run =
+      ((verifierAtQueryUniverse (deg := deg) D ambient inputs).verify stmt (toView _ tr)).run =
       (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n (polyTranscript f n tr))) :
         OracleComp target _) :=
-  simulateQ_decideOn D inputs hf amb stmt data tr
+  simulateQ_verifyOn D inputs hf amb stmt data tr
 
 /-- The review's constant-evaluation constructor also accepts bundle queries in `Type`. -/
 example (domain : Fin 1 ↪ R) (family : OracleBundle) :

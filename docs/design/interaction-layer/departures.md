@@ -184,8 +184,8 @@ decided each stage before the next one and skipped the later stages after a reje
 composes passive stages with right-associated appends, runs every interaction before the
 decisions, and selects later stages by the prover's public messages only. The table also records
 the universe placement of stage chains. The split of a chain at an arbitrary stage is ported on
-completed runs: `StageChain.decideOn_then` and `StageChain.outputOn_then` split the decisions and
-output data of a concatenation, and `OracleVerifier.append_append_decideOn` and
+completed runs: `StageChain.verifyOn_then` and `StageChain.outputOn_then` split the decisions and
+output data of a concatenation, and `OracleVerifier.append_append_verifyOn` and
 `OracleVerifier.append_append_outputOn` reassociate `OracleVerifier.append`. These laws do not
 transport the prover of the concatenation to the appended protocol.
 

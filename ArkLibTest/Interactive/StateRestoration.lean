@@ -59,7 +59,7 @@ private def answers : QueryImpl Full Id where
   | .inr (.inr (_, ⟨.inr ⟨_, .inr ⟨_, q⟩⟩, _⟩)) => nomatch q
 
 private def verifier : Verifier emptySpec twoChallenges Bool Bool where
-  decide _ tr := pure (tr.1 && !tr.2.1)
+  verify _ tr := pure (tr.1 && !tr.2.1)
 
 run_cmd do
   let obs := simulateQ answers (srGame verifier restoreTwice)
@@ -106,7 +106,7 @@ private instance (q : ChallengeNode plainRoles branching) :
       · nomatch node
 
 private def branchVerifier : Verifier emptySpec branching Unit Bool where
-  decide _ tr := pure tr.2.1
+  verify _ tr := pure tr.2.1
 
 -- The two keys give independent draws. Completion reuses the answer at the selected key.
 run_cmd do

@@ -97,7 +97,7 @@ def finalFamily : OracleBundle :=
 /-- The prefix accepts with `()` and exports its input oracle unchanged. -/
 def exportInput : OracleVerifier ambient done Unit Unit inputFamily
     inputFamily where
-  decide _ _ := pure ()
+  verify _ _ := pure ()
   outputMap _ _ := OracleMap.fst _ _
 
 /-- The bundle visible to the suffix at a completed suffix path. -/
@@ -126,7 +126,7 @@ def finalMap : (path : Path suffix) → OracleMap (suffixBundle path) finalFamil
 /-- The suffix checks the announced Boolean against one input query. It returns `⟨true, ()⟩`
 after a correct `true` and the queried value tagged `false` after a correct `false`. -/
 def announce : OracleVerifier ambient suffix Unit finalStmt inputFamily finalFamily where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨_ | _, ⟨⟩⟩
     · exact do
         let answer ← queryInput ⟨false, ⟨⟩⟩

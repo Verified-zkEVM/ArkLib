@@ -98,7 +98,7 @@ theorem exportMap_hidden_not_queried (old hidden visible secret : Nat) :
 /-- The prefix decision records 10 and returns the observable coordinate of its message. -/
 def prefixVerifier :
     OracleVerifier ambient firstProtocol Unit Nat inputs exported where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + prefixBundle.spec)) Nat
     exact do
@@ -117,7 +117,7 @@ when the export and the message agree. On acceptance it claims the prefix's retu
 together with its own message. -/
 def suffixVerifier : OracleVerifier ambient secondProtocol Nat (Nat × Nat) exported
     exported where
-  decide stmt v := by
+  verify stmt v := by
     rcases v with ⟨_, ⟨⟨⟩, ⟨⟩⟩⟩
     change OptionT (OracleComp (ambient + suffixBundle.spec)) (Nat × Nat)
     exact OptionT.mk do
@@ -215,7 +215,7 @@ def closingMap : OracleMap closingBundle exported where
 /-- The suffix decides from its export and its fresh pair after the whole interaction. -/
 def closingVerifier : OracleVerifier ambient closingSuffix Nat Nat exported
     exported where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨_, ⟨⟩⟩⟩
     change OptionT (OracleComp (ambient + closingBundle.spec)) Nat
     exact do

@@ -102,7 +102,7 @@ def closeMap : OracleMap pairBundle exported where
 /-- The decision records 1, reads the sent oracle, records 2, and accepts or rejects. -/
 def pairVerifier (accept : Bool) :
     OracleVerifier ambient pairSend Unit Nat inputs exported where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + pairBundle.spec)) Nat
     exact OptionT.mk do
@@ -190,7 +190,7 @@ example (hidden : Nat) : summary true 7 11 hidden [9] =
 /-- A final decision reads the message before accepting, rejecting, or requesting a failure. -/
 def decisionVerifier (mode : Nat) :
     OracleVerifier ambient pairSend Unit Nat inputs exported where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + pairBundle.spec)) Nat
     exact OptionT.mk do
@@ -230,7 +230,7 @@ def observedWith (handler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))))
     let view := toView pairSend tr
     let data : (pathBundle inputs pairSend view.path).Data :=
       (fun _ => old, viewMessages pairSend tr)
-    let (verdict, log) ← (decisionVerifier mode).decideCatching handler () view data
+    let (verdict, log) ← (decisionVerifier mode).verifyCatching handler () view data
     pure (out, verdict.map (Option.map fun t =>
       (t, ((decisionVerifier mode).outputMap () view).f data ())),
       describePair view.path log) : StateM (List Nat) _).run []
@@ -332,7 +332,7 @@ def unitProver (hidden : Nat) : OracleProverStrategy unitAmbient pairSend (fun _
 /-- Both verifier effects occur in the final decision, which reads the actual sent oracle. -/
 def unitVerifier :
     OracleVerifier unitAmbient pairSend Unit Nat inputs exported where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (unitAmbient + pairBundle.spec)) Nat
     exact do
@@ -405,7 +405,7 @@ def readSecond : OracleComp (ambient + twiceBundle.spec) Nat :=
 /-- A verifier on `sendTwice` running a fixed decision program; its outputs are its inputs. -/
 def twiceVerifier (program : Decision) :
     OracleVerifier ambient sendTwice Unit (List Nat) inputs inputs where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact program
   outputMap _ v := OracleMap.fst _ _
@@ -509,7 +509,7 @@ def mixedProver : OracleProverStrategy ambient mixed (fun _ => Nat) := do
 /-- The decision records 2 and 3, reads the oracle, then records 6 and 7. -/
 def mixedVerifier :
     OracleVerifier ambient mixed Unit (List Nat) inputs inputs where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨b, _, ⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + (pathBundle inputs mixed ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec))
       (List Nat)
@@ -571,7 +571,7 @@ def moveProver : OracleProverStrategy ambient mixed (fun _ => Nat) := do
 /-- The decision keeps both former reception effects at the decision entry. -/
 def moveVerifier :
     OracleVerifier ambient mixed Unit Nat inputs exported where
-  decide _ _ := do
+  verify _ _ := do
     for tag in [2, 3, 6, 7] do
       let _ ← liftM (ambient.query tag)
     pure 31
@@ -615,7 +615,7 @@ def scheduleProver (hidden : Nat) : OracleProverStrategy ambient schedule (fun _
 /-- The final decision reads the last message, after all sends and challenge receives. -/
 def scheduleVerifier : OracleVerifier ambient schedule Unit Nat inputs
     exported where
-  decide _ view := by
+  verify _ view := by
     rcases view with ⟨b, ⟨⟨⟩, ⟨challenge, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩
     change OptionT (OracleComp (ambient + (pathBundle inputs schedule
       ⟨b, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩).spec)) Nat
@@ -680,7 +680,7 @@ def messageExport : OracleMap prefixBundle exported :=
 def prefixVerifier (program : OptionT (OracleComp (ambient + prefixBundle.spec)) Nat)
     (exportMap : OracleMap prefixBundle exported) :
     OracleVerifier ambient single Unit Nat inputs exported where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact program
   outputMap _ v := by
@@ -698,7 +698,7 @@ abbrev suffixBundle := pathBundle exported single ⟨⟨⟩, ⟨⟩⟩
 statement. -/
 def suffixVerifier :
     OracleVerifier ambient single Nat Nat exported exported where
-  decide stmt v := by
+  verify stmt v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (ambient + suffixBundle.spec)) Nat
     exact do
@@ -920,7 +920,7 @@ and the lemmas of the queries by move and sent oracles use only the permitted ke
 run_cmd do
   for decl in [``Interactive.OracleVerifier.runWithLog_fst,
       ``Interactive.OracleVerifier.map_fst_runWithLog,
-      ``Interactive.OracleVerifier.decideCatching,
+      ``Interactive.OracleVerifier.verifyCatching,
       ``Interactive.LoggedExecutionTests.close_optional_ok,
       ``Interactive.OracleVerifier.runtime_runWithLog_erase,
       ``Interactive.OracleVerifier.simulateQ_runWithLog_erase,
@@ -1065,7 +1065,7 @@ def moveQuery (early : Bool) : OracleProverStrategy ambient fixedMessage (fun _ 
 /-- The decision makes no queries and exports the unchanged input. -/
 def fixedVerifier :
     OracleVerifier ambient fixedMessage Unit Nat inputs exported where
-  decide _ _ := pure 31
+  verify _ _ := pure 31
   outputMap _ _ := OracleMap.fst _ _
 
 /-- Ordinary outcomes, including the whole transcript and private output, are identical. -/
@@ -1112,7 +1112,7 @@ def twoOracleProver : OracleProverStrategy ambient twoOracles (fun _ => Nat) :=
 /-- Read the old oracle message twice and then the fresh one, retaining the full decision log. -/
 def twoOracleVerifier :
     OracleVerifier ambient twoOracles Unit Nat inputs exported where
-  decide _ v := by
+  verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     change OptionT (OracleComp (ambient + (pathBundle inputs twoOracles
       ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec)) Nat

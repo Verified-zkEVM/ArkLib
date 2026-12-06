@@ -52,21 +52,21 @@ theorem export_access :
 -- the prefix decision makes the dummy request and accepts.
 example : exportMap = OracleMap.fst _ _ := rfl
 
-example : (bitPrefix.decide () firstView).run = (do
+example : (bitPrefix.verify () firstView).run = (do
     let _ : Bool ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
     pure (some ())) := rfl
 
 /-- The suffix decision reads the pad from the export, reveals the hidden bit and claims
 `hidden ^^ pad`. -/
-theorem suffix_decide (guess : Bool) :
-    (bitSuffix.decide () ⟨guess, ⟨⟩⟩).run = (do
+theorem suffix_verify (guess : Bool) :
+    (bitSuffix.verify () ⟨guess, ⟨⟩⟩).run = (do
       let pad : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query
         (.inr (.inl ⟨(), ()⟩)))
       let hidden : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query (.inl true))
       pure (some (hidden ^^ pad))) := rfl
 
 -- RuntimeQueryBounds 4, restated: the suffix decision unfolds to the pad and reveal queries
--- (`suffix_decide`), and the suffix output data is `guess ^^ pad`, with the pad read from the
+-- (`suffix_verify`), and the suffix output data is `guess ^^ pad`, with the pad read from the
 -- export.
 example (guess : Bool) (x : (secondBundle guess).Data) :
     (bitSuffix.outputMap () ⟨guess, ⟨⟩⟩).f x () = (guess ^^ (show Bool from x.1 ())) :=
@@ -82,9 +82,9 @@ abbrev suffixAllowed (path' : Path bitSecond) :
 -- go to the export oracle, and the suffix bundle has no other oracle on any path.
 /-- The suffix decision queries only its export oracle and the reveal request. -/
 theorem suffix_access (v : ViewTranscript bitSecond) :
-    AllQueriesSatisfy (bitSuffix.decide () v).run (suffixAllowed v.path) := by
+    AllQueriesSatisfy (bitSuffix.verify () v).run (suffixAllowed v.path) := by
   rcases v with ⟨guess, ⟨⟩⟩
-  rw [suffix_decide]
+  rw [suffix_verify]
   exact (allQueriesSatisfy_query_bind_iff _ _ _).mpr ⟨rfl, fun _ =>
     (allQueriesSatisfy_query_bind_iff _ _ _).mpr ⟨rfl, fun _ => allQueriesSatisfy_pure _ _⟩⟩
 
@@ -99,7 +99,7 @@ abbrev routeSuffix (v : ViewTranscript bitCombined) :=
 def routedSuffix (v : ViewTranscript bitCombined) :
     OracleComp (bitAmbient + (pathBundle bits bitCombined v.path).spec) (Option Bool) :=
   simulateQ (routeSuffix v)
-    (bitSuffix.decide () (Generic.Transcript.split bitFirst (fun _ => bitSecond) v).2).run
+    (bitSuffix.verify () (Generic.Transcript.split bitFirst (fun _ => bitSecond) v).2).run
 
 /-- The routed export query is the input-oracle query of the composed bundle. -/
 theorem routeSuffix_export (guess : Bool) :

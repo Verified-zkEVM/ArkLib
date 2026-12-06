@@ -31,7 +31,7 @@ private def world : StatefulOracle unifSpec empty :=
   .ofStateless ⟨fun q => q.elim⟩
 
 private def verifier : Verifier empty zero Unit Unit where
-  decide _ _ := pure ()
+  verify _ _ := pure ()
 
 private def input : Relation Unit where
   Witness _ := Unit
