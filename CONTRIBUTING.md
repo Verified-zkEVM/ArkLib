@@ -378,9 +378,9 @@ the argument order makes them necessary.
 * **File Length**: Keep each source file at or below 1500 lines. Divide a longer file into
   modules.
 * **Indentation**: Use 2 spaces for indentation.
-* **Headers**: Start every file with the copyright block, crediting ArkLib Contributors and naming
-  the authors. Do not add a separate AI-attribution line. List only the credited authors on the
-  `Authors:` line. A file under `ArkLib/` then follows the module-system shape:
+* **Headers**: Start every file with the copyright block, crediting ArkLib Contributors (see
+  [Copyright notices](#copyright-notices)) and naming the authors. Do not add a separate
+  AI-attribution line. List only the credited authors on the `Authors:` line. A file under `ArkLib/` then follows the module-system shape:
   ```lean
   /-
   Copyright (c) 2026 ArkLib Contributors. All rights reserved.
@@ -553,3 +553,20 @@ maintainers.
 Like many other Lean projects, ArkLib is licensed under the terms of the Apache License 2.0 license. The full license text can be found in the [LICENSE](LICENSE) file.
 
 By contributing to ArkLib, you agree that your contributions will be licensed under this same license. Ensure you are comfortable with these terms before submitting contributions.
+
+### Copyright notices
+
+Most Lean files start with `Copyright (c) YEAR ArkLib Contributors.` "ArkLib Contributors" means
+the people and organizations who have contributed to ArkLib, as recorded in the Git history of this
+repository (commit authors and `Co-authored-by:` trailers). The phrase is a collective name for
+them, not a legal entity.
+
+Contributors keep the copyright in their contributions. ArkLib does not ask for a copyright
+assignment or a contributor license agreement. Each contribution is licensed to everyone under the
+Apache License 2.0 (section 5 of the license). If your employer owns the copyright in your work,
+make sure you may contribute it under these terms.
+
+The `Authors:` line credits the people responsible for the design and content of a file. It is not
+a complete list of copyright holders; the Git history is. Files that adapt material from another
+project keep that project's copyright notice. Do not replace such a notice with "ArkLib
+Contributors".
