@@ -23,7 +23,7 @@ uniformly.
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
@@ -41,17 +41,17 @@ theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
     letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
     let oracle := world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n)))
     (verifier R deg n D ambient).classicalKnowledgeSoundness oracle
-      (legacyRel (Spec.relationRound R n deg D 0))
-      (legacyRel (Spec.relationRound R n deg D (Fin.last n)))
-      (knowledgeOutputDecoderOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
+      (Spec.relationRound R n deg D 0)
+      (Spec.relationRound R n deg D (Fin.last n))
+      (knowledgeOutputDecoderOn (protocol R deg n))
       ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
         ℝ≥0∞) := by
   let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
   rw [challengeQueryImpl_eq_legacy]
   refine ((verifier_agrees R deg n D ambient).knowledgeSoundness_iff (mObs := ⊤)
-    (mWit := fun _ => (⊤ : MeasurableSpace Unit)) _
-    (legacyRel (Spec.relationRound R n deg D 0)) _ _ _).mpr ?_
+    (mWit := (⊤ : MeasurableSpace Unit)) _
+    (Spec.relationRound R n deg D 0) _ _ _).mpr ?_
   have h := oracleKnowledgeSoundness_of_legacy world (Spec.oracleVerifier R deg D n ambient) _ _ _
     (Spec.oracleVerifier_knowledgeSoundness R deg D n ambient
       (init := world.init) (impl := world.impl))

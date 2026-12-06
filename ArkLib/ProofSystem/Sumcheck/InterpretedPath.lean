@@ -18,7 +18,7 @@ polynomial evaluation.
 @[expose] public section
 
 namespace Sumcheck.Interpreted
-open PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 variable {R M : Type} {evaluate : M → R → R}

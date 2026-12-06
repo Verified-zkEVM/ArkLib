@@ -33,7 +33,7 @@ round, the error is `n * (deg / |R|)`.
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)

@@ -13,7 +13,7 @@ public import ArkLib.ProofSystem.Sumcheck.Indexed
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ} (D : Fin d → R)
 
 /-- A one-round interval draws once and retains its original polynomial and private output. -/

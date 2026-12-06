@@ -22,7 +22,7 @@ of the four nonzero challenges.
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {n d deg : ℕ}
 

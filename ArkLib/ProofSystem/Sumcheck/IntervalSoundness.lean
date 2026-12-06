@@ -38,21 +38,19 @@ claim in its output relation.
 namespace Sumcheck
 open scoped ENNReal NNReal
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ} (D : Fin d → R)
 
 /-- The indexed relation at any starting round, with the original polynomial as oracle data. -/
-def intervalInputRelation (i : Fin (n + 1)) : Relation
-    (RoundStatement R n i × (∀ j, PolynomialData R n deg j)) where
-  Witness _ := Unit
-  rel stmt _ := indexedRelation D i stmt.1 (stmt.2 ())
+def intervalInputRelation (i : Fin (n + 1)) :
+    Set ((RoundStatement R n i × (∀ j, PolynomialData R n deg j)) × Unit) :=
+  {x | indexedRelation D i x.1.1 (x.1.2 ())}
 
 /-- The endpoint relation, with the same polynomial retained as output oracle data. -/
 def intervalOutputRelation (stop : Fin (n + 1)) :
-    Relation (RoundStatement R n stop × (∀ j, PolynomialData R n deg j)) where
-  Witness _ := Unit
-  rel stmt _ := indexedRelation D stop stmt.1 (stmt.2 ())
+    Set ((RoundStatement R n stop × (∀ j, PolynomialData R n deg j)) × Unit) :=
+  {x | indexedRelation D stop x.1.1 (x.1.2 ())}
 
 /-- A valid accepting decision returns a true endpoint claim of the actual transcript. -/
 theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
@@ -75,7 +73,8 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
   simp only [StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure, evalDist_pure] at hs
   rw [MeasureTheory.Measure.dirac_apply, Set.indicator_of_notMem] at hs
   · exact (lt_irrefl 0) hs
-  · rintro ⟨t, ht, _, hrel⟩
+  · rintro ⟨t, ht, hmem⟩
+    obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
     exact hf ⟨t, ht, hrel⟩
 
 /-- The suffix state follows the parent's interaction-layer indexed remaining-sum invariant. -/
@@ -93,7 +92,7 @@ noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
     count (some (intervalInitial start count (by omega) stmt.1 :
       IndexedClaim R (count + start) count)) sp history
   emptyTranscript stmt h := by
-    refine ⟨(), ?_⟩
+    refine (Set.mem_language_iff _ _).mpr ⟨(), ?_⟩
     change indexedRelation D _ stmt.1 (stmt.2 ())
     cases count with
     | zero => simpa [foldPrefix, indexedGood, intervalInitial] using h
