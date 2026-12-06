@@ -203,12 +203,12 @@ the verifier may accept `tr` (`V.validAcceptance`) with an output statement `t` 
 `relOut stmt tr t wit`. The state type `σ` is nonempty, as for `Verifier.rbrSoundness`. -/
 abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {WitIn : StmtIn → Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol → Type}
+    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
     {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
       StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut tr.path → W
+    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W
     stmt tr → Prop)
     (draw : PrefixDraw plainRoles ProbComp protocol)
     (ε : PrefixError plainRoles protocol) : Prop :=
@@ -220,12 +220,12 @@ abbrev Verifier.rbrKnowledgeSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Typ
 challenge node. -/
 abbrev Verifier.rbrKnowledgeSoundnessOfNodes {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {WitIn : StmtIn → Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol → Type}
+    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
     {W : StmtIn → Transcript protocol → Type} (V : Verifier ambient protocol StmtIn
       StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut tr.path → W
+    (relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W
     stmt tr → Prop)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
@@ -234,8 +234,8 @@ abbrev Verifier.rbrKnowledgeSoundnessOfNodes {ι σ : Type} [Nonempty σ] {StmtI
 
 namespace OracleVerifier
 variable {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- Round-by-round knowledge soundness of an oracle verifier. The input is a pair `(x, d)` with
 the input oracle data. The challenge draw reads only the verifier's view of the history
@@ -248,7 +248,7 @@ abbrev rbrKnowledgeSoundness [Nonempty σ] {WitIn : (StmtIn × inputOracles.Data
     (relIn : (stmt : StmtIn × inputOracles.Data)
       → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol)
     (ε : PrefixError oracleRoles protocol) : Prop :=
   Interactive.rbrKnowledgeSoundness oracleRoles protocol relIn
@@ -266,7 +266,7 @@ abbrev rbrKnowledgeSoundnessOfNodes [Nonempty σ] {WitIn : (StmtIn × inputOracl
     (relIn : (stmt : StmtIn × inputOracles.Data)
       → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
   Interactive.rbrKnowledgeSoundness oracleRoles protocol relIn
@@ -283,7 +283,7 @@ theorem rbrKnowledgeSoundnessOfNodes_iff [Nonempty σ] {WitIn : (StmtIn × input
     (relIn : (stmt : StmtIn × inputOracles.Data)
       → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
     rbrKnowledgeSoundnessOfNodes V impl relIn relOut draw ε ↔

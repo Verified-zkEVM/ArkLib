@@ -31,13 +31,13 @@ def composed : ProverStrategy ambient (done.append (fun _ => done)) (fun _ => PU
     pure suffix)
 
 /-- A verifier that queries the ambient oracle at `3` and then rejects. -/
-def reject : Verifier ambient done Unit (fun _ => Unit) where
+def reject : Verifier ambient done Unit Unit where
   decide _ _ _ := OptionT.mk do
     liftM (ambient.query 3)
     pure none
 
 /-- A verifier that queries the ambient oracle at `4` and then accepts. -/
-def accept : Verifier ambient done Unit (fun _ => Unit) where
+def accept : Verifier ambient done Unit Unit where
   decide _ _ _ := do
     liftM (ambient.query 4)
     pure ()
@@ -60,8 +60,8 @@ run_cmd do
 open Interactive.OracleTests
 
 /-- A suffix computes a virtual output from an embedded prefix oracle. -/
-def virtualSuffix : OracleVerifier emptySpec0 emptyTree Nat (fun _ => Unit) functions
-    (fun _ => functions) where
+def virtualSuffix : OracleVerifier emptySpec0 emptyTree Nat Unit functions
+    functions where
   decide _ _ _ := pure ()
   outputMap _ _ _ := doubled.comp (OracleMap.fst _ _)
 
@@ -113,7 +113,7 @@ def virtualOutput : PrefixOutput := fun path => doubled.comp (embeddedOutput pat
 
 /-- The prefix records label 10, then evaluates its message at 3. -/
 def routedPrefix (out : PrefixOutput) :
-    OracleVerifier labels tree Unit (fun _ => Nat) emptyFamily (fun _ => functions) where
+    OracleVerifier labels tree Unit Nat emptyFamily functions where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
@@ -125,7 +125,7 @@ def routedPrefix (out : PrefixOutput) :
 
 /-- The suffix records 20, evaluates its input oracle and its own message at 1, then records 30. -/
 def routedSuffix :
-    OracleVerifier labels tree Nat (fun _ => Nat × Nat × Nat) functions (fun _ => functions) where
+    OracleVerifier labels tree Nat (Nat × Nat × Nat) functions functions where
   decide mid path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
@@ -204,8 +204,8 @@ run_cmd checkRouting embeddedOutput 6
 run_cmd checkRouting virtualOutput 12
 
 /-- The prefix accepts only `false` and never consults the ambient oracle. -/
-def deterministicPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit (fun _ => Bool)
-    emptyFamily (fun _ => emptyFamily) where
+def deterministicPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit Bool
+    emptyFamily emptyFamily where
   decide _ _ _ := pure false
   outputMap := ambientPrefix.outputMap
 

@@ -76,8 +76,8 @@ output oracle, because its checks query only the sent messages. -/
 def behaviorIntervalVerifier (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n) :
     OracleVerifier ambient (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
-      (fun _ => RoundStatement R n ⟨count + start, by omega⟩)
-      (evaluationFamily R (Fin n → R)) (fun _ => evaluationFamily R (Fin n → R)) where
+      (RoundStatement R n ⟨count + start, by omega⟩)
+      (evaluationFamily R (Fin n → R)) (evaluationFamily R (Fin n → R)) where
   decide stmt p v :=
     (foldVerifier R deg ambient (evaluationFamily R (Fin n → R))
       (intervalCheck D) IntervalClaim.finish count).decide
@@ -109,7 +109,7 @@ theorem behaviorIntervalVerifier_run_one (D : Fin d → R) {ι : Type} (ambient 
         (intervalVerdict D 1 (intervalInitial start 1 bound stmt) (roundTranscript msg r)).map
           (fun t => (t, fun _ => evaluate))⟩ :
           Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
-            (fun _ => RoundStatement R n ⟨1 + start, by omega⟩ ×
+            (RoundStatement R n ⟨1 + start, by omega⟩ ×
               (∀ _ : Unit, (Fin n → R) → R)))) <$>
         (liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query
           (.inr (roundChallengeNode (R := R) (deg := deg))))) := by
@@ -121,7 +121,7 @@ theorem behaviorIntervalVerifier_run_one (D : Fin d → R) {ι : Type} (ambient 
     pure (⟨tr, out, (intervalVerdict D 1 (intervalInitial start 1 bound stmt) tr).map
       (fun t => (t, fun _ => evaluate))⟩ :
           Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
-        (fun _ => RoundStatement R n ⟨1 + start, by omega⟩ ×
+        (RoundStatement R n ⟨1 + start, by omega⟩ ×
           (∀ _ : Unit, (Fin n → R) → R)))) = _
   rw [run_roundProver]
   simp only [bind_map_left, LawfulMonad.pure_bind]
@@ -139,7 +139,7 @@ theorem behaviorIntervalVerifier_run_zero (D : Fin d → R) {ι : Type} (ambient
       (fun out => (⟨PUnit.unit, out,
         some ((intervalInitial start 0 bound stmt).finish, fun _ => evaluate)⟩ :
           Outcome oracleRoles (protocol R deg 0) (fun _ => Out)
-            (fun _ => RoundStatement R n ⟨0 + start, by omega⟩ ×
+            (RoundStatement R n ⟨0 + start, by omega⟩ ×
               (∀ _ : Unit, (Fin n → R) → R)))) <$>
         simulateQ ⟨fun q => liftM
           ((ambient + challengeSpec oracleRoles (protocol R deg 0)).query (.inl q))⟩ prover := by
@@ -149,7 +149,7 @@ theorem behaviorIntervalVerifier_run_zero (D : Fin d → R) {ι : Type} (ambient
       (.pure PUnit.unit) (simulateQ _ prover) (pure PUnit.unit)
     pure (⟨tr, out, some ((intervalInitial start 0 bound stmt).finish, fun _ => evaluate)⟩ :
       Outcome oracleRoles (protocol R deg 0) (fun _ => Out)
-        (fun _ => RoundStatement R n ⟨0 + start, by omega⟩ ×
+        (RoundStatement R n ⟨0 + start, by omega⟩ ×
           (∀ _ : Unit, (Fin n → R) → R)))) = _
   erw [run_done]
   rw [map_eq_bind_pure_comp]

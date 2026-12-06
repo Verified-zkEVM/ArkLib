@@ -76,8 +76,8 @@ def indexedDecision (k : ℕ) : Option (IndexedClaim R n k) →
 def indexedVerifier (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ)
     {d : ℕ} (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι) :
     OracleVerifier ambient (protocol R deg n) (RoundStatement R n 0)
-      (fun _ => RoundStatement R n (Fin.last n)) (polynomialFamily R n deg)
-      (fun _ => polynomialFamily R n deg) where
+      (RoundStatement R n (Fin.last n)) (polynomialFamily R n deg)
+      (polynomialFamily R n deg) where
   decide stmt p v := OptionT.mk (simulateQ (decisionLift R deg n ambient p)
     (indexedDecision D n (some (IndexedClaim.initial stmt)) p v))
   outputMap _ _ _ := OracleMap.fst _ _
@@ -391,7 +391,7 @@ def indexedInputRelation : Relation
   rel stmt _ := indexedRelation D 0 stmt.1 (stmt.2 ())
 
 /-- The output relation checks the final evaluation claim against the same polynomial. -/
-def indexedOutputRelation (_ : Path (protocol R deg n)) :
+def indexedOutputRelation :
     Relation (RoundStatement R n (Fin.last n) × (∀ i, PolynomialData R n deg i)) where
   Witness _ := Unit
   rel stmt _ := (stmt.2 ()).val.eval stmt.1.challenges = stmt.1.target
@@ -402,7 +402,7 @@ theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
     (stmt : RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
     (tr : OracleTranscript (protocol R deg n)) :
     (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
-        ((indexedOutputRelation (R := R) (deg := deg) (n := n) tr.path).language) →
+        ((indexedOutputRelation (R := R) (deg := deg) (n := n)).language) →
       ∃ t, indexedVerdict D n (some (IndexedClaim.initial stmt.1)) tr = some t ∧
         (stmt.2 ()).val.eval t.challenges = t.target := by
   unfold OracleVerifier.validAcceptance
@@ -426,7 +426,7 @@ noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
       (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
       ((indexedInputRelation D).language)
       (fun stmt tr => (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
-        ((indexedOutputRelation (R := R) (deg := deg) (n := n) tr.path).language)) where
+        ((indexedOutputRelation (R := R) (deg := deg) (n := n)).language)) where
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     n (some (IndexedClaim.initial stmt.1)) sp history
   emptyTranscript stmt h := by
@@ -447,7 +447,7 @@ theorem indexedVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
       (impl : QueryImpl ambient (StateT σ ProbComp)) :
     (indexedVerifier R deg n D ambient).rbrSoundness impl
       (indexedInputRelation D).language
-        (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
+        (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       (indexedDraw (R := R) (deg := deg) n)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   refine ⟨indexedStateFunction D impl, fun stmt _ a rest sp h history => ?_⟩
@@ -476,7 +476,7 @@ theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
     (indexedVerifier R deg n D ambient).soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
       (indexedInputRelation D).language
-        (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
+        (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   simpa only [nsmul_eq_mul] using
@@ -494,7 +494,7 @@ def committedProver {ι : Type} (ambient : OracleSpec ι) {R : Type} [CommSemiri
 noncomputable def indexedRoundResult (data : ∀ i, PolynomialData R 1 deg i)
     (msg : R⦃≤ deg⦄[X]) (target r : R) :
     Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
-      (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)) :=
+      (RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)) :=
   ⟨roundTranscript msg r, (msg.val.eval r, r),
     if (∑ a : Fin d, msg.val.eval (D a)) = target then
       some (⟨msg.val.eval r, Fin.snoc Fin.elim0 r⟩, data) else none⟩
@@ -517,7 +517,7 @@ theorem indexedVerifier_run_one {ι : Type} (ambient : OracleSpec ι)
     pure (⟨tr, out, (indexedVerdict D 1
       (some (IndexedClaim.initial ⟨target, Fin.elim0⟩)) tr).map
       (fun t => (t, data))⟩ : Outcome oracleRoles (protocol R deg 1)
-        (fun _ => R × R) (fun _ => RoundStatement R 1 (Fin.last 1) ×
+        (fun _ => R × R) (RoundStatement R 1 (Fin.last 1) ×
           (∀ i, PolynomialData R 1 deg i)))) = _
   rw [run_roundProver]
   simp only [bind_map_left, LawfulMonad.pure_bind]
@@ -548,7 +548,7 @@ noncomputable def indexedExecute {ι : Type} (ambient : OracleSpec ι) {m : Type
     (impl : QueryImpl ambient m) (challenge : m R)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target : R) :
     m (Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
-      (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i))) :=
+      (RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i))) :=
   simulateQ (QueryImpl.addLift (r := m) impl (indexedRoundDraw (deg := deg) challenge))
     ((indexedVerifier R deg 1 D ambient).run ⟨target, Fin.elim0⟩ data
       (committedProver ambient msg (fun r => (msg.val.eval r, r))))
@@ -674,7 +674,7 @@ theorem indexedExecute_honest_support {ι : Type} (ambient : OracleSpec ι)
     (data : ∀ i, PolynomialData R 1 deg i) (target : R)
     (h : indexedRelation D 0 ⟨target, Fin.elim0⟩ (data ()))
     (obs : Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
-      (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)))
+      (RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)))
     (ho : obs ∈ support (indexedExecute D ambient impl challenge data
       (indexedHonestMessage D data) target)) :
     obs.2.2.map (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target) =
@@ -808,7 +808,7 @@ theorem indexedExecute_univariate_support {ι : Type} (ambient : OracleSpec ι)
     (domain : List R) (p : R⦃≤ deg⦄[X]) (target : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target)
     (obs : Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
-      (fun _ => RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)))
+      (RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)))
     (ho : obs ∈ support (indexedExecute domain.get ambient impl challenge
       (fun _ => univariateData p) p target)) :
     obs.2.2.map (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target) =

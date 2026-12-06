@@ -170,8 +170,8 @@ pins in tests and clients and added the CI check `lake exe universe-rule`. The r
 describes the current code. [`universe-policy.md`](../interaction-layer/universe-policy.md)
 records the reasons.
 
-**Retained runner contract.** Run outputs lie in `Type`: the output statement `StmtOut p`, the
-output oracle data `(outputs p).Data` returned by a run, prover outputs, extracted
+**Retained runner contract.** Run outputs lie in `Type`: the output statement `StmtOut`, the
+output oracle data `outputs.Data` returned by a run, prover outputs, extracted
 witnesses and the state `σ` of a security experiment. `Protocol` and `OracleProtocol` have no
 universe parameters, and positions lie in `Type 1`. Moves and returned
 values lie in `Type`. The prover's monad is `OracleComp ambient : Type → Type`, with the ambient
@@ -191,7 +191,8 @@ input specification and the path's specification, with their data kept as a pair
 (`OracleBundle.sum`). Since step 4, both query types and all bundle data lie in `Type`.
 Consolidation PR 5 deleted `OracleFamily`, `OracleBundle.ofFamily` and `OracleMap.embedding`: an
 indexed family of oracles is the bundle `OracleBundle.ofIndexed A O`, and `OracleMap.reindex`
-renames its indices. Record D6 still describes outputs that form an `OracleFamily`. The oracle
+renames its indices. Record D6 describes outputs that form an indexed family of oracles as the
+bundle `OracleBundle.ofIndexed A O`. The oracle
 messages on a path form the bundle `oracleMessageBundle s p`, built from `OracleBundle.empty`,
 `OracleBundle.sum` and `OracleBundle.of`. It and `splitOracleMessages` take an `OracleProtocol`,
 as the verifier APIs do. The R26/R27 client `ArkLibTest/Interactive/Oracle/BundleFamilies.lean`
@@ -199,19 +200,25 @@ still checks the named and visible query carriers, the whole-context data, the v
 shared run, now in `Type`. Its assertions of independent universes are retired under the policy
 adopted in #1580.
 
-**Equivalent: Agreement output and witness families (F7 and 3A).** `Security/Agreement.lean`
-now preserves path-dependent `T p` and `outputs p` in every agreement and tree
-transport law. The output type is `OracleVerifier.Output T outputs`. Since step 2 of the policy
+**Agreement output and witness families (F7 superseded, 3A equivalent).** Plain verifier
+outputs supersede F7, the path-dependent output interface. Agreement and the laws in
+`Security/Agreement.lean` that transport a verifier use its fixed output statement type `T` and
+output bundle `outputs`, the same at every path. The draw and error transport laws transport no
+verifier output. A claim that should follow a public message carries a tag in its
+statement (record D6). The output type is `OracleVerifier.Output T outputs`.
+Transporting a verifier along a tree equality is equality substitution
+(`OracleVerifier.cast_eq_eqRec`). Since step 2 of the policy
 migration, agreement and every agreement and cast law take their data in `Type`.
 
-Round-by-round knowledge agreement and transport quantify over `Win stmt` and `W stmt tr`.
+3A remains equivalent: round-by-round knowledge agreement and transport quantify over
+`Win stmt` and `W stmt tr`.
 The output relation receives
 the input statement, completed transcript, output and witness in that order. The owner definition
 in `Security/RoundByRound.lean` is unchanged. Prefix-dependent draws and local errors remain
 available; Sumcheck specializes them through `rbrKnowledgeSoundnessOfNodes`. The
 [Agreement inventory](../interaction-layer/sumcheck.md#agreement-universes-and-parent-limits)
-marks both reviewed contracts equivalent and records the ordinary-import clients.
-Neither P1 nor P2 retires an Agreement output or witness contract.
+marks F7 superseded and 3A equivalent and records the ordinary-import clients. Neither P1 nor
+P2 retires an Agreement output or witness contract; the change to plain outputs replaces F7.
 
 **Retired limit of the full-log runner.** `OracleVerifier.runWithLog` returns the decision's
 full query log, which records bundle queries, so it needs the bundle query types in `Type`.
@@ -266,23 +273,22 @@ verifier and run examples also work in `Type`.
 
 ## Changes that keep to the records
 
-### Verifier outputs are indexed by the shape path
+### Verifier outputs are plain types
 
-Record D6 fixed the output family for the first milestone. Both verifiers now index their outputs
-by the public shape path: `Verifier ambient s StmtIn StmtOut` takes `StmtOut : Path s → Type`,
-and `OracleVerifier ambient s S T inputs outputs` takes `T : Path s → Type` and
-`outputs : Path s → OracleBundle`. The decision returns `T p` and the output map
-targets `outputs p`; `OracleVerifier.Output T outputs p := T p × (outputs p).Data` is the accepted
-claim of a run. In an append the composite's output at a path of `s₁.append s₂` is the suffix's
-output at the split path (`splitFamily` for statements, `OracleVerifier.splitOutputs` for
-bundles), so composed decisions return the suffix's output without a cast. `Outcome` takes the indexed family, and the security
-definitions take output relations over the path context
-(`Relation.Family (Path s) T`), with acceptance
-predicates typed at the transcript's path (`validAcceptance impl stmt tr (event : T p → Prop)`).
-Constant families `fun _ => T` recover every earlier user; the legacy embedding and the sumcheck
-core use them, so their statements are unchanged. Record D6 is updated accordingly, and
-`ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the frozen layer's dependent
-routing example.
+Record D6 fixes the output types. Both verifiers take a plain output statement type, and the
+oracle verifier a plain output bundle: `Verifier ambient s StmtIn StmtOut` takes
+`StmtOut : Type`, and `OracleVerifier ambient s S T inputs outputs` takes `T : Type` and
+`outputs : OracleBundle`. The decision returns a `T` and the output map targets `outputs`;
+`OracleVerifier.Output T outputs := T × outputs.Data` is the accepted claim of a run. In an
+append the suffix protocol may depend on the prefix path. The composite's output types are the
+suffix's, which are the same at every path, so composed decisions return the suffix's output
+without a cast. `Outcome` takes the plain type, and the security definitions take output
+languages `Set T` and output relations `Relation T`. A run whose claim should follow a public
+message tags the claim with that message, and one oracle holding tagged data covers the
+interfaces of every branch. `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the
+frozen layer's dependent routing example this way. An earlier version indexed these types by the
+shape path (`StmtOut : Path s → Type`, `outputs : Path s → OracleBundle`). The library passed
+constant families, and the few tests whose output types followed the path now use tags.
 
 ### Finite heterogeneous stage composition
 
@@ -296,8 +302,10 @@ through the passive append `OracleVerifier.append` (record D5).
   statement type `S` and the oracle bundle `inputs`. `StageChain.nil` has no stages.
   `StageChain.cons s V draw rest` has a first stage with protocol `s`, verifier `V` and challenge
   draws `draw`. At each path `p` of `s`, the chain `rest p` follows. Its inputs are `V`'s output
-  statement type and output bundle at `p`. Statement types and bundles may change at every
-  boundary and may depend on the paths. Statements lie in `Type`.
+  statement type and output bundle, which are the same at every path. Statement types and bundles
+  may change at every boundary. The chains after different paths may pass through different
+  intermediate types, but every branch ends at the chain's output statement type and output
+  bundle. Statements lie in `Type`.
 - `StageChain.Compatibility c` is the evidence: at every boundary, an
   `OracleVerifier.OutputCompatibility` certificate between the stage's verifier and the composed
   verifier of the stages after it. `StageChain.compose` computes the evidence type and the composed
@@ -369,9 +377,10 @@ The split of a composition at an arbitrary middle stage is ported on completed r
 `PFunctor.FreeM.append_assoc`. `StageChain.decideOn_then` and `StageChain.outputOn_then` split the
 composed verifier of a concatenation at the cut, and `OracleVerifier.append_append_decideOn` and
 `OracleVerifier.append_append_outputOn` in `Interactive/Oracle/Reassociation.lean` reassociate
-`OracleVerifier.append`. The laws are `HEq`s on runs, because the two associations have different
-protocols and a certificate's output map agrees with the composite output map only on accepted
-intermediate statements. They do not transport the prover of a concatenation to the appended
+`OracleVerifier.append`. The laws are equalities of decisions and output data on runs. The two
+associations have different protocols, so the laws relate their transcripts by `HEq`. The laws
+compare runs because a certificate's output map agrees with the composite output map only on
+accepted intermediate statements. They do not transport the prover of a concatenation to the appended
 protocol. A chain's run still unfolds one append at a time through `StageChain.run_cons`.
 
 ### Output witnesses are indexed by the transcript
@@ -466,7 +475,7 @@ comes before the actual completed transcript, and `isSent_at_decision` carries t
 oracle was sent over to the decision entry. `runWithAmbientQueriesByMove_before_le` gives the same
 guarantee about the ambient queries by move. `firstMovesLe_node` keeps node names from the seam of an
 appended protocol to its final partial transcript. The append route still uses
-`prefixRoute_oracleMessages` and `splitOutputs`.
+`prefixRoute_oracleMessages`.
 
 The test file `ArkLibTest/Interactive/Oracle/LoggedExecution.lean` keeps the aggregate tests.
 It adds per-entry runtime observations, membership of the actual join and decision entries, proofs
@@ -660,14 +669,16 @@ challenge-selected `Fin 8`/`Fin 9` statement carriers are **premise-required and
 They are not a missing parent dependency, as entry 26 also records.
 
 The replacement fixture prepends a prover-authored Boolean `b` to the original one- or two-round
-protocol. That public message selects the exact statement carriers `Fin 8` and `Fin 9`. The
+protocol. That public message selects the payload carrier, `Fin 8` or `Fin 9`, within the output
+statement type `SelectedOutput`. The
 challenge remains independent and continues to control acceptance, rejection and knowledge-state
 transitions. The fixtures quantify over both selectors and every original challenge, statement,
 message and output witness. In particular the diagonal selectors reproduce the numerical frozen
 replays, while all four selector/challenge combinations are checked by universal theorems.
 The frozen output oracle stays `PUnit → Fin 8`, with the original interface and data. A
-separate `varyingVerifier`/`varyingGame` fixture additionally checks genuinely path-dependent
-output oracle carriers and interfaces; it does not replace the frozen rows.
+separate `varyingVerifier`/`varyingGame` fixture additionally checks a tagged output oracle whose
+tag, and so the carrier and interface it answers through, follow the public path. It does not
+replace the frozen rows.
 
 ### Games and execution
 
@@ -697,7 +708,7 @@ This branch adds the following restoration interfaces on the parent's state func
 
 | Interface | Restoration-specific contract |
 | --- | --- |
-| `verificationGame`, `closedVerificationGame` | Complete the adaptive selection, then return the transcript and its path-indexed passive verdict. |
+| `verificationGame`, `closedVerificationGame` | Complete the adaptive selection, then return the transcript and its passive verdict. |
 | `complete_support_matches`, `run_scriptedProver_of_mem_support` | Every supported open completion carries the selected messages and replays through the actual interpreted party runner. |
 | Uniform, private-coin and nonuniform knowledge bounds | Read the supplied adversary witness at the completed transcript. The uniform theorems give `(Q + rounds.length) * error`; the per-round theorems give `Q * max + sum` for a fixed adversary program. Both have `_privateCoins` forms that average over coins whose sampler may fail, with the same query bound `Q` for every fixed coin. |
 | `MeasuredKnowledgeStateFunction.extractionProgram` | Runs a budgeted program realizing `readOut` before the stage programs. `stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` states the failure event on this composite program and charges both; the plain measured theorem charges only the stages, after `readOut`. |

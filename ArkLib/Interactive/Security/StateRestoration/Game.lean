@@ -368,14 +368,14 @@ theorem sampleAt_keySpine : {rounds : List Round} → (key : Key Input Salt roun
 section Outcome
 
 variable {protocol : OracleProtocol} {I : Type} {StmtIn : Type} {A : I → Type}
-  {StmtOut : Path protocol → Type} {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {Oᵢ : ∀ i, OracleInterface (A i)}
+  {outputOracles : OracleBundle}
 
 /-- The decision of a verifier with no ambient oracle on a completed transcript. Bundle queries
 are answered from the input data and the transcript's oracle messages. -/
 def verdict (V : OracleVerifier []ₒ protocol StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (stmt : StmtIn × (∀ i, A i)) (tr : OracleTranscript protocol) : Option
-      (StmtOut tr.path) :=
+      StmtOut :=
   evalWithAnswerFn ⟨fun q => PEmpty.elim q⟩
     (V.decideWith stmt.1 tr.path (toView _ tr)
       (stmt.2, oracleMessages _ tr))
@@ -383,8 +383,8 @@ def verdict (V : OracleVerifier []ₒ protocol StmtIn StmtOut (.ofIndexed A Oᵢ
 /-- The accepted statement with the output oracle data computed from the same transcript. -/
 def closedVerdict (V : OracleVerifier []ₒ protocol StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (stmt : StmtIn × (∀ i, A i)) (tr : OracleTranscript protocol) :
-    Option (StmtOut tr.path ×
-      ((outputOracles tr.path).Data)) :=
+    Option (StmtOut ×
+      (outputOracles.Data)) :=
   (verdict V stmt tr).map fun t =>
     (t, (V.outputMap stmt.1 tr.path (toView _ tr)).f
       (stmt.2, oracleMessages _ tr))
@@ -394,8 +394,8 @@ end Outcome
 section Verifier
 
 variable {rounds : List Round} {I StmtIn : Type} {A : I → Type}
-  {StmtOut : Path (protocol rounds) → Type} {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : Path (protocol rounds) → OracleBundle}
+  {StmtOut : Type} {Oᵢ : ∀ i, OracleInterface (A i)}
+  {outputOracles : OracleBundle}
 
 /-- The state-restoration game: the adversary queries the oracle and selects a statement, messages
 and salts and an output witness; completion reads the challenges from the same oracle; the
@@ -405,8 +405,8 @@ def verificationGame (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut 
     (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
       ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
     OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × (tr : OracleTranscript (protocol rounds)) ×
-        Option (StmtOut tr.path) × W) := do
+      ((StmtIn × (∀ i, A i)) × OracleTranscript (protocol rounds) ×
+        Option StmtOut × W) := do
   let (stmt, messages, witness) ← adversary
   let tr ← complete rounds stmt messages
   pure ⟨stmt, tr, verdict V stmt tr, witness⟩
@@ -417,8 +417,8 @@ def closedVerificationGame (V : OracleVerifier []ₒ (protocol rounds) StmtIn St
     (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
       ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
     OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × (tr : OracleTranscript (protocol rounds)) ×
-        Option (OracleVerifier.Output StmtOut outputOracles tr.path) × W) :=
+      ((StmtIn × (∀ i, A i)) × OracleTranscript (protocol rounds) ×
+        Option (OracleVerifier.Output StmtOut outputOracles) × W) :=
   do
   let (stmt, messages, witness) ← adversary
   let tr ← complete rounds stmt messages
@@ -431,8 +431,8 @@ theorem verificationGame_eq (V : OracleVerifier []ₒ (protocol rounds) StmtIn S
       ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
     verificationGame V adversary =
       (fun r => (⟨r.1, r.2.1, verdict V r.1 r.2.1, r.2.2⟩ :
-        (StmtIn × (∀ i, A i)) × (tr : OracleTranscript (protocol rounds)) ×
-          Option (StmtOut tr.path) × W)) <$>
+        (StmtIn × (∀ i, A i)) × OracleTranscript (protocol rounds) ×
+          Option StmtOut × W)) <$>
         restoredExecution rounds adversary := by
   simp only [verificationGame, restoredExecution, _root_.map_bind, LawfulApplicative.map_pure]
 
@@ -443,8 +443,8 @@ theorem closedVerificationGame_eq
       ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
     closedVerificationGame V adversary =
       (fun r => (⟨r.1, r.2.1, closedVerdict V r.1 r.2.1, r.2.2⟩ :
-        (StmtIn × (∀ i, A i)) × (tr : OracleTranscript (protocol rounds)) ×
-          Option (OracleVerifier.Output StmtOut outputOracles tr.path) × W)) <$>
+        (StmtIn × (∀ i, A i)) × OracleTranscript (protocol rounds) ×
+          Option (OracleVerifier.Output StmtOut outputOracles) × W)) <$>
         restoredExecution rounds adversary := by
   simp only [closedVerificationGame, restoredExecution, _root_.map_bind, LawfulApplicative.map_pure]
 
@@ -671,8 +671,8 @@ theorem evalWithAnswerFn_run_scriptedProver {κ : Type} {spec : OracleSpec κ}
 section Verifier
 
 variable {rounds : List Round} {I : Type} {StmtIn : Type} {A : I → Type}
-  {StmtOut : Path (protocol rounds) → Type} {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : Path (protocol rounds) → OracleBundle}
+  {StmtOut : Type} {Oᵢ : ∀ i, OracleInterface (A i)}
+  {outputOracles : OracleBundle}
 
 /-- Running `V` against the scripted prover, with every challenge read from a transcript that
 carries the prover's messages, returns that transcript and the closed verdict on it. -/
@@ -699,8 +699,8 @@ end Verifier
 section Verifier
 
 variable {rounds : List Round} {I StmtIn : Type} {A : I → Type}
-  {StmtOut : Path (protocol rounds) → Type} {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : Path (protocol rounds) → OracleBundle}
+  {StmtOut : Type} {Oᵢ : ∀ i, OracleInterface (A i)}
+  {outputOracles : OracleBundle}
 
 /-- Every supported completion can be replayed by `V` and the scripted prover with its recorded
 challenges, returning the completed transcript and its closed verdict. -/
@@ -743,9 +743,8 @@ theorem verificationGame_eval_run
     let game := evalWithAnswerFn (QueryImpl.ofFn table) (verificationGame V adversary)
     let run := evalWithAnswerFn (recordedAnswers rounds game.2.1)
       (V.run selection.1.1 selection.1.2 (scriptedProver rounds selection.2.1))
-    (⟨run.1, run.2.2.map Prod.fst⟩ :
-      (tr : OracleTranscript (protocol rounds)) ×
-        Option (StmtOut tr.path)) = ⟨game.2.1, game.2.2.1⟩ := by
+    (⟨run.1, run.2.2.map Prod.fst⟩ : OracleTranscript (protocol rounds) × Option StmtOut) =
+      ⟨game.2.1, game.2.2.1⟩ := by
   dsimp only
   rw [verificationGame_eval]
   rw [run_scriptedProver V _ _ _ (completedPath_matchesMessages rounds _ _ table)]

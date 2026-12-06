@@ -59,7 +59,7 @@ def messageOut (path' : Path protocol) : OracleMap (pathBundle fn protocol path'
 
 /-- Query the input oracle at `true`, accept with the challenge on `true`, and export the
 oracle message. -/
-def innerVerifier : OracleVerifier noAmbient protocol Unit (fun _ => Bool) fn (fun _ => fn) where
+def innerVerifier : OracleVerifier noAmbient protocol Unit Bool fn fn where
   decide _ path' v := by
     rcases path' with ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
     exact OptionT.mk do
@@ -92,14 +92,13 @@ def liftOracle (b : Bool) :
 
 /-- Tag `b`: project the inner input oracle from `F b`, lift the output statement `r` to
 `xor b r`, and build the output oracle from `F (!b)` and the inner output oracle. -/
-def lens : OracleStatementLens protocol Bool Unit (fun _ => Bool) (fun _ => Bool) fnPair fn
-    (fun _ => fn) (fun _ => fn) where
+def lens : OracleStatementLens protocol Bool Unit Bool Bool fnPair fn fn fn where
   stmt := { proj _ := (), lift b _ r := xor b r }
   projOracle := projOracle
   liftOracle b _ := liftOracle b
 
 /-- The lifted verifier. -/
-def outerVerifier : OracleVerifier noAmbient protocol Bool (fun _ => Bool) fnPair (fun _ => fn) :=
+def outerVerifier : OracleVerifier noAmbient protocol Bool Bool fnPair fn :=
   innerVerifier.liftContext lens
 
 /-! ### A concrete run of the lifted verifier -/
@@ -161,13 +160,11 @@ example (r : Bool) :
   Witness _ := Unit
   rel x _ := x.2 x.1 false = true
 
-/-- An output statement `Bool` with one output oracle `Bool → Bool`, at every path. -/
-abbrev Output : Path protocol → Type :=
-  OracleVerifier.Output (protocol := protocol) (fun _ => Bool) (fun _ => fn)
+/-- An output statement `Bool` with one output oracle `Bool → Bool`. -/
+abbrev Output : Type := OracleVerifier.Output Bool fn
 
 /-- Outputs whose output oracle answers `true` at `true`. -/
-@[instance_reducible] def outputRelation (path : Path protocol) : Relation
-    (Output path) where
+@[instance_reducible] def outputRelation : Relation Output where
   Witness _ := Unit
   rel t _ := t.2 ⟨⟩ true = true
 
@@ -175,7 +172,7 @@ abbrev Output : Path protocol → Type :=
 theorem innerVerifier_soundness
     (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleRoles protocol)) :
     innerVerifier.soundness oracle innerInput.language
-      (Relation.Family.language outputRelation) 0 := by
+      outputRelation.language 0 := by
   rw [OracleVerifier.soundness_iff_soundnessUsing]
   intro ProverOut stmt hlang prover
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
@@ -202,7 +199,7 @@ theorem innerVerifier_soundness
 that answers `true` at `true` comes from an inner output oracle that does. -/
 theorem lens_isSound :
     lens.toStatementLens.IsSound outerInput.language innerInput.language
-      (Relation.Family.language outputRelation) (Relation.Family.language outputRelation)
+      outputRelation.language outputRelation.language
       innerVerifier.Compatible where
   proj_sound _ hlang := fun ⟨w, hw⟩ => hlang ⟨w, hw⟩
   lift_sound _ _ _ _ _ := fun ⟨w, hw⟩ => ⟨w, (Bool.and_eq_true _ _).mp hw |>.2⟩
@@ -211,7 +208,7 @@ theorem lens_isSound :
 theorem outerVerifier_soundness
     (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleRoles protocol)) :
     outerVerifier.soundness oracle outerInput.language
-      (Relation.Family.language outputRelation) 0 :=
+      outputRelation.language 0 :=
   OracleVerifier.liftContext_soundness lens innerVerifier oracle lens_isSound
     (innerVerifier_soundness oracle)
 

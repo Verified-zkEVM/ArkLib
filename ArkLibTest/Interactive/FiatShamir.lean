@@ -146,7 +146,7 @@ private def compiledExtractor :
 private def decoder :
     Extractor.OutputDecoder (protocol := Protocol.narg (Path protocol)) (roles := plainRoles)
       (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
-      (NARG.Verifier.proofOutput (Path protocol) ∘ Protocol.narg.pathEquiv) where
+      NARG.Verifier.proofOutput where
   claim _ _ := some ()
   witness _ _ _ := some ()
   convert _ _ _ := ()
@@ -161,7 +161,7 @@ run_cmd do
     (V.fiatShamir.adaptiveExtractionGame (fun _ => decoder.reader)
       compiledExtractor keyedAdversary)
   let roundTrip := keyedWorld.experiment
-    (srExtractionGame V (outputRelation := NARG.Verifier.proofOutput (Path protocol))
+    (srExtractionGame V (outputRelation := NARG.Verifier.proofOutput)
       (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
         (adv.toNARG (ProverOut := fun _ => Unit) (fun _ _ => id)).toSR)
   let observe (path : Path protocol) (verdict : Option Unit) (w : Option (Bool × Bool)) :

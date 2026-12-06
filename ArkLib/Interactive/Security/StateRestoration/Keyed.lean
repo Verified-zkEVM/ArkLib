@@ -120,7 +120,7 @@ theorem StatefulOracle.runStage_fresh_keyRunByStatement
 theorem Verifier.experiment_fresh_keyRunByStatement
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     {ν : Type} {verifierSpec : OracleSpec ν}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
+    {StmtOut : Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
     (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
@@ -220,7 +220,7 @@ theorem StatefulOracle.runStage_cached_keyRunByStatement
 distribution. -/
 theorem Verifier.experiment_cached_keyRunByStatement
     {ν : Type} {verifierSpec : OracleSpec ν}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
+    {StmtOut : Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
     (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
@@ -252,7 +252,7 @@ theorem Verifier.experiment_cached_keyRunByStatement
 fresh challenges. The sampler visits each challenge node at most once. -/
 theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
     {ν : Type} {verifierSpec : OracleSpec ν}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
+    {StmtOut : Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
     (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)

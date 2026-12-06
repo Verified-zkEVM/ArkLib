@@ -34,28 +34,26 @@ abbrev zero : Protocol := .pure ⟨⟩
   Witness _ := Unit
   rel x _ := x.1 % 2 = 0
 
-abbrev evenOutput : Relation.Family (Path zero) (fun _ => ℕ) := evenInput.const (Path zero)
+abbrev evenOutput : Relation ℕ := evenInput
 
-abbrev taggedOutput : Relation.Family (Path zero) (fun _ => ℕ × Bool) :=
-  taggedInput.const (Path zero)
+abbrev taggedOutput : Relation (ℕ × Bool) := taggedInput
 
 /-- Accept an even number and return it. -/
-def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
+def evenVerifier : Verifier emptySpec zero ℕ ℕ where
   decide n _ _ := if n % 2 = 0 then pure n else failure
 
 /-- The honest prover returns its statement. -/
-def evenReduction : Reduction emptySpec zero ℕ (fun _ => Unit) (fun _ => ℕ) (fun _ => ℕ) where
+def evenReduction : Reduction emptySpec zero ℕ (fun _ => Unit) ℕ (fun _ => ℕ) where
   prover n _ := (pure n : OracleComp (unifSpec + emptySpec) ℕ)
   verifier := evenVerifier
 
 /-- Keep the tag beside the number. -/
 def tagLens : ContextLens plainRoles zero (ℕ × Bool) ℕ (fun _ => Unit) (fun _ => Unit)
-    (fun _ => ℕ × Bool) (fun _ => ℕ)
-    (fun _ => ℕ × Bool) (fun _ => ℕ) where
+    (ℕ × Bool) ℕ (fun _ => ℕ × Bool) (fun _ => ℕ) where
   stmt := { proj := Prod.fst, lift x _ t := (t, x.2) }
   wit := { proj _ w := w, lift x _ _ o := (o, x.2) }
 
-def taggedReduction : Reduction emptySpec zero (ℕ × Bool) (fun _ => Unit) (fun _ => ℕ × Bool)
+def taggedReduction : Reduction emptySpec zero (ℕ × Bool) (fun _ => Unit) (ℕ × Bool)
     (fun _ => ℕ × Bool) :=
   evenReduction.liftContext tagLens
 
@@ -89,7 +87,7 @@ theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
 theorem evenReduction_completeness :
     evenReduction.completeness zeroOracle evenInput evenOutput (fun _ o => some o)
       (fun _ _ _ => some ()) (fun _ w => w) 0 := by
-  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) ℕ) := ⊤
   intro n w (h : n % 2 = 0)
   change 1 - 0 ≤ 𝒟[zeroOracle.experiment (evenReduction.runOutcome n w)] _
   rw [evenReduction_runOutcome n w h]

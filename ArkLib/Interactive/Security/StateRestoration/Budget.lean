@@ -228,9 +228,9 @@ end Knowledge
 section Games
 
 variable {rounds : List Round} {I StmtIn Salt W : Type} {A : I → Type}
-  {StmtOut : Path (protocol rounds) → Type} {WitIn : StmtIn × (∀ i, A i) → Type}
+  {StmtOut : Type} {WitIn : StmtIn × (∀ i, A i) → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : Path (protocol rounds) → OracleBundle}
+  {outputOracles : OracleBundle}
   {relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt →
     Prop}
   {WitOut : (StmtIn × (∀ i, A i)) → OracleTranscript (protocol rounds) → Type}
@@ -245,7 +245,7 @@ theorem stateRestoration_knowledge_soundness_nonuniform
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      StmtOut tr.path → W → Prop)
+      StmtOut → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
     (StmtIn × (∀ i, A i)) WitOut WitIn
       relIn validOutput)
@@ -281,7 +281,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
     (StmtIn × (∀ i, A i)) WitOut WitIn
       relIn validOutput)
@@ -318,7 +318,7 @@ theorem stateRestoration_knowledge_soundness_nonuniform_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      StmtOut tr.path → W → Prop)
+      StmtOut → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
     (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocol rounds))
@@ -351,7 +351,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
     (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocol rounds))
@@ -522,10 +522,10 @@ theorem extractionProgram_budget
 end ReadOut
 
 variable {rounds : List Round} {I StmtIn Salt W Kind : Type} [Finite Kind]
-  {A : I → Type} {StmtOut : Path (protocol rounds) → Type}
+  {A : I → Type} {StmtOut : Type}
   {WitIn : StmtIn × (∀ i, A i) → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : Path (protocol rounds) → OracleBundle}
+  {outputOracles : OracleBundle}
   {relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt →
     Prop}
   {WitOut : (StmtIn × (∀ i, A i)) → OracleTranscript (protocol rounds) → Type}
@@ -550,7 +550,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W → Prop)
     (M : MeasuredKnowledgeStateFunction Kind oracleRoles (protocol rounds) (StmtIn × (∀ i, A i))
       WitOut
       WitIn relIn validOutput)
@@ -596,7 +596,7 @@ theorem stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
     (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W → Prop)
     (M : MeasuredKnowledgeStateFunction Kind oracleRoles (protocol rounds) (StmtIn × (∀ i, A i))
       WitOut
       WitIn relIn validOutput)

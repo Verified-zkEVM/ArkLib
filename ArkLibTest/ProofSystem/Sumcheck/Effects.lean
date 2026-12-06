@@ -61,7 +61,7 @@ theorem run_verifier_eq {Out : OracleTranscript (protocol R deg n) → Type}
       (fun x => (⟨x.1, x.2.1, (legacyVerdict R deg n D amb stmt
           (decodeTranscript n x.1)).map fun t => (t, oStmt)⟩ :
           Outcome oracleRoles (protocol R deg n) Out
-            (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
+            (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
               <$>
         Interaction.TwoParty.Lens.run (protocol R deg n)
           (P.simulate ⟨fun q => liftM ((amb + challengeSpec oracleRoles (protocol R deg n)).query
@@ -276,7 +276,7 @@ theorem two_rounds : (verifier K 1 2 D₀ events).run initial (fun _ => original
     pure (⟨consTranscript (affine a 1) r (consTranscript (affine (b + a) (a * r + 1)) s ⟨⟩), (),
       some (⟨(b + a) * s + (a * r + 1), ![r, s]⟩, fun _ => original)⟩ :
       Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-        (fun _ => Spec.StatementRound K 2 (Fin.last 2) × ∀ i, Spec.OracleStatement K 2 1 i))) := by
+        (Spec.StatementRound K 2 (Fin.last 2) × ∀ i, Spec.OracleStatement K 2 1 i))) := by
   rw [run_verifier_eq]
   erw [run_adaptive]
   refine (_root_.map_bind _ _ _).trans (bind_congr fun a => ?_)
@@ -340,7 +340,7 @@ theorem bad_first_rounds :
       let _ ← eventE 3
       pure (⟨consTranscript (affine a 1) r (consTranscript (affine (b + a) (a * r + 1)) s ⟨⟩),
         (), none⟩ : Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-          (fun _ => Spec.StatementRound K 2 (Fin.last 2) ×
+          (Spec.StatementRound K 2 (Fin.last 2) ×
             ∀ i, Spec.OracleStatement K 2 1 i))) := by
   rw [run_verifier_eq]
   erw [run_adaptive]
@@ -554,7 +554,7 @@ theorem initial_false :
 `2 / 17`, the soundness error `n * deg / |K|`. -/
 example {σ : Type} (init : ProbComp σ) (impl : QueryImpl unifSpec (StateT σ ProbComp)) :
     letI : MeasurableSpace (Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-      (fun _ => Spec.StatementRound K 2 (Fin.last 2) × (∀ i, Spec.OracleStatement K 2 1 i))) := ⊤
+      (Spec.StatementRound K 2 (Fin.last 2) × (∀ i, Spec.OracleStatement K 2 1 i))) := ⊤
     𝒟[((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable K 1 2))).experiment
         (liftComp ((verifier K 1 2 D₀ unifSpec).run initial (fun _ => original) sampledAdaptive)

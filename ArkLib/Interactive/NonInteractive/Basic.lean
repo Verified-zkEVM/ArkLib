@@ -115,24 +115,22 @@ theorem Protocol.narg.experiment_cached_eq_fresh
 
 namespace NARG
 
-/-- A non-interactive verifier over `ambient`. Its output statement type may depend on the
-proof it receives. -/
+/-- A non-interactive verifier over `ambient`. It reads one proof and outputs a statement of
+type `StmtOut`. -/
 abbrev Verifier {ι : Type} (ambient : OracleSpec ι) (StmtIn ProofType : Type)
-    (StmtOut : ProofType → Type) :=
-  Interactive.Verifier ambient (Protocol.narg ProofType) StmtIn
-    (fun path => StmtOut (Protocol.narg.pathEquiv path))
+    (StmtOut : Type) :=
+  Interactive.Verifier ambient (Protocol.narg ProofType) StmtIn StmtOut
 
 /-- A reduction in which the honest prover uses private coins and `ambient` to send one proof.
-The verifier's output statement and the prover's local output may depend on the proof. A unit
-output statement makes the verifier's verdict an accept-or-reject decision. -/
+The prover's local output may depend on the proof. A unit output statement makes the verifier's
+verdict an accept-or-reject decision. -/
 abbrev Reduction {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
-    (WitIn : StmtIn → Type) (ProofType : Type) (StmtOut : ProofType → Type)
+    (WitIn : StmtIn → Type) (ProofType : Type) (StmtOut : Type)
     (ProverOut : Transcript (Protocol.narg ProofType) → Type) :=
-  Interactive.Reduction ambient (Protocol.narg ProofType) StmtIn WitIn
-    (fun path => StmtOut (Protocol.narg.pathEquiv path)) ProverOut
+  Interactive.Reduction ambient (Protocol.narg ProofType) StmtIn WitIn StmtOut ProverOut
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
-  {StmtOut : ProofType → Type} {ProverOut : Transcript (Protocol.narg ProofType) → Type}
+  {StmtOut : Type} {ProverOut : Transcript (Protocol.narg ProofType) → Type}
 
 /-- A run sends the proof, finishes the prover's output and calls the decision in that order.
 The program uses only the private coins and the world. -/

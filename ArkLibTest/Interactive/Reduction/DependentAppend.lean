@@ -39,7 +39,7 @@ def prefixProver (bit : Bool) :
   pure ⟨bit, pure (bit, ())⟩
 
 /-- The prefix verifier forwards the sent bit as its intermediate statement. -/
-def prefixVerifier : Verifier ambient prefixTree Unit (fun _ => Bool) where
+def prefixVerifier : Verifier ambient prefixTree Unit Bool where
   decide _ path _ := pure path.1
 
 /-- The suffix prover emits a branch-specific message and claims the statement 0 or 2.
@@ -53,13 +53,13 @@ def suffixProver : (path : Path prefixTree) →
 
 /-- The suffix verifier turns its branch-specific message into a natural-number statement. -/
 def suffixVerifier : (path : Path prefixTree) → Verifier ambient (suffixTree path) Bool
-    (fun _ => Nat)
+    Nat
   | ⟨false, ⟨⟩⟩ => ⟨fun _ q _ => pure (if (show Bool from q.1) then 1 else 0)⟩
   | ⟨true, ⟨⟩⟩ => ⟨fun _ q _ => pure (show Fin 3 from q.1).val⟩
 
 /-- The dependent two-stage reduction: the suffix prover is chosen by the prefix transcript. -/
 def composed :
-    Reduction ambient composedTree Unit (fun _ => Bool) (fun _ => Nat) (fun _ => Nat × Unit) where
+    Reduction ambient composedTree Unit (fun _ => Bool) Nat (fun _ => Nat × Unit) where
   prover _ bit := Generic.ProverStrategy.append (prefixProver bit)
     (fun tr _ => pure (suffixProver (Generic.Transcript.path tr)))
   verifier := prefixVerifier.append suffixVerifier
@@ -111,7 +111,7 @@ def disagreeingProver (bit : Bool) :
   pure ⟨bit, pure (true, 7)⟩
 
 /-- The prefix verifier decides `false`, whatever is sent. -/
-def disagreeingVerifier : Verifier ambient prefixTree Unit (fun _ => Bool) where
+def disagreeingVerifier : Verifier ambient prefixTree Unit Bool where
   decide _ _ _ := pure false
 
 /-- A terminal suffix exposing the statement and witness it actually received. -/
@@ -120,7 +120,7 @@ def observingProver (mid : Bool × Nat) :
   pure (mid.1, mid.2 + 1)
 
 /-- A terminal suffix decision that returns the statement it received. -/
-def observingVerifier : Verifier ambient (.pure ⟨⟩) Bool (fun _ => Bool) where
+def observingVerifier : Verifier ambient (.pure ⟨⟩) Bool Bool where
   decide stmt _ _ := pure stmt
 
 /-- The prefix followed by a terminal suffix. -/
@@ -128,7 +128,7 @@ abbrev observedTree : Protocol := prefixTree.append (fun _ => .pure ⟨⟩)
 
 /-- The suffix prover is built from the prefix prover's output; the suffix verifier receives the
 prefix verifier's decided statement. -/
-def disagreeing : Reduction ambient observedTree Unit (fun _ => Bool) (fun _ => Bool)
+def disagreeing : Reduction ambient observedTree Unit (fun _ => Bool) Bool
     (fun _ => Bool × Nat) where
   prover _ bit := Generic.ProverStrategy.append (disagreeingProver bit)
     (fun _ mid => pure (observingProver mid))

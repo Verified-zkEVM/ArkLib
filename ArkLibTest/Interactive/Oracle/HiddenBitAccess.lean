@@ -134,7 +134,7 @@ theorem routed_suffix_access (path : Path bitCombined) (v : View bitCombined pat
 
 /-- The outcome of the hidden-bit protocol, including the materialized output oracle. -/
 abbrev BitObservation := Outcome oracleRoles bitCombined (fun _ => Nat)
-  (OracleVerifier.Output (fun _ => Bool) (fun _ => bits))
+  (OracleVerifier.Output Bool bits)
 
 /-- Compare the actual output-oracle answer with the accepted target bit. -/
 def answers (observation : BitObservation) : Option (Bool × Bool) :=

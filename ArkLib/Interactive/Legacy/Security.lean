@@ -85,14 +85,14 @@ variable {StmtOut WitOut σ : Type}
 "accepted, and the legacy event holds" on the finalized outcome. -/
 theorem prEvent_mk_finalize
     (x : ProbComp
-      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)))
+      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut))
     (q : (FullTranscript pSpec × StmtOut × WitOut) × StmtOut → Prop) :
     Pr{let r ← OptionT.mk (finalize <$> x)}[q r] =
       letI : MeasurableSpace
-        (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+        (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
       𝒟[x] {obs | (finalize obs).elim False q} := by
   let : MeasurableSpace
-    (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+    (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
   rw [OptionT.prEvent_mk, prEvent_map]
   exact prEvent_eq_evalDist x _ measurable_from_top
 
@@ -105,7 +105,7 @@ theorem prEvent_legacy_run {StmtIn WitIn : Type} (world : StatefulOracle unifSpe
     Pr{let r ← OptionT.mk ((world.prod (.ofStateless chImpl)).experiment
         (liftComp (R.run stmt wit).run _))}[q r] =
       letI : MeasurableSpace
-        (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+        (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
       𝒟[(world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
         ((embedReduction R).runOutcome stmt wit)]
         {obs | (finalize obs).elim False q} := by
@@ -130,13 +130,13 @@ theorem completeness_iff (world : StatefulOracle unifSpec oSpec)
     (embedReduction R).completeness
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      (legacyRel relIn) ((legacyRel relOut).const _) (fun _ o => some o.1)
+      (legacyRel relIn) (legacyRel relOut) (fun _ o => some o.1)
       Interactive.Extractor.OutputReader.ofPair
       (fun _ w => w) ε ↔
       R.completeness world.init world.impl relIn relOut ε := by
   have hset :
-      {obs : Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut) |
-      (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
+      {obs : Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut |
+      (OutputJudgement.ofOutcome (legacyRel relOut) (fun _ o => some o.1)
         Interactive.Extractor.OutputReader.ofPair).honest obs} =
       {obs | (finalize obs).elim False fun r => (r.2, r.1.2.2) ∈ relOut ∧ r.1.2.1 = r.2} := by
     ext ⟨tr, out, v⟩
@@ -193,8 +193,7 @@ theorem simulate_mapOutput {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePo
 
 /-- The verifier's run of a strategy with mapped outputs maps the outputs of its outcome. It
 is PolyFun's `runWith_mapOutput_mapOutput` with the identity map on the sampler. -/
-theorem verifier_run_mapOutput {StmtIn : Type} {protocol : Protocol} {StmtOut : Path protocol →
-    Type}
+theorem verifier_run_mapOutput {StmtIn : Type} {protocol : Protocol} {StmtOut : Type}
     (V : Interactive.Verifier oSpec protocol StmtIn StmtOut) (stmt : StmtIn)
       {ProverOut ProverOut' : Transcript protocol → Type}
     (f : ∀ tr, ProverOut tr → ProverOut' tr) (p : Interactive.ProverStrategy oSpec protocol
@@ -315,10 +314,10 @@ variable {StmtIn StmtOut σ : Type}
 /-- The accepted-in-language event is the legacy event on the finalized outcome. -/
 theorem setOf_accept_eq {ProverOut : Transcript (protocol pSpec) → Type} {WitOut : Type}
     (langOut : Set StmtOut) (g : ∀ tr, ProverOut tr → StmtOut × WitOut) :
-    {⟨_, _, decision⟩ : Outcome plainRoles (protocol pSpec) ProverOut (fun _ => StmtOut) |
+    {⟨_, _, decision⟩ : Outcome plainRoles (protocol pSpec) ProverOut StmtOut |
         ∃ t, decision = some t ∧ t ∈ langOut} =
       (fun ⟨tr, out, decision⟩ => (⟨tr, g tr out, decision⟩ :
-        Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut))) ⁻¹'
+        Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut)) ⁻¹'
         {obs | (finalize obs).elim False fun r => r.2 ∈ langOut} := by
   ext ⟨tr, out, v⟩
   cases v <;> simp [finalize]
@@ -336,7 +335,7 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (embedVerifier V).soundness
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      langIn (fun _ => langOut) ε ↔
+      langIn langOut ε ↔
       (V.liftOracles (targetSpec := unifSpec + oSpec)).soundness
         world.init world.withImports.impl langIn langOut ε := by
   rw [Interactive.Verifier.soundness_iff]
@@ -383,8 +382,8 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
       rw [embedReduction_runOutcome, StatefulOracle.experiment_prod_ofStateless] at hrun
       refine hrun.trans ?_
       let : MeasurableSpace
-        (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × PUnit) (fun _ => StmtOut)) := ⊤
-      let : MeasurableSpace (Outcome plainRoles (protocol pSpec) ProverOut (fun _ => StmtOut)) := ⊤
+        (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × PUnit) StmtOut) := ⊤
+      let : MeasurableSpace (Outcome plainRoles (protocol pSpec) ProverOut StmtOut) := ⊤
       change 𝒟[(world.withImports.prod (.ofStateless
           (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedVerifier V').run stmt (embedProver (translate p') stmt ⟨⟩)) _)] _ = _
@@ -404,7 +403,7 @@ theorem soundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
     (embedVerifier V).soundness
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      langIn (fun _ => langOut) ε :=
+      langIn langOut ε :=
   (soundness_iff world V langIn langOut ε).mpr
     (_root_.Verifier.soundness_withCoins world.init world.impl h)
 
@@ -500,9 +499,8 @@ theorem runEq_knowledgeTail {σ κ₁ κ₂ : Type} {chal₁ : OracleSpec κ₁}
 /-- Decode the prover's claimed output statement and use its output witness for both validity
 and extraction. -/
 def knowledgeOutputDecoder (relOut : Set (StmtOut × WitOut)) :
-    Interactive.Extractor.OutputDecoder (roles := plainRoles) (ProverOut := fun _ => StmtOut ×
-      WitOut)
-      (WitOut := fun _ => WitOut) ((legacyRel relOut).const (Path (protocol pSpec))) where
+    Interactive.Extractor.OutputDecoder (roles := plainRoles) (protocol := protocol pSpec)
+      (ProverOut := fun _ => StmtOut × WitOut) (WitOut := fun _ => WitOut) (legacyRel relOut) where
   claim _ out := some out.1
   witness := Interactive.Extractor.OutputReader.ofPair
   convert _ _ := id
@@ -523,7 +521,7 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
           (V.liftOracles (targetSpec := unifSpec + oSpec)) (combinedExtractor E) stmt) _)))}[
         (∀ w ∈ r.2.1, (r.1, w) ∉ relIn) ∧ (r.2.2.1, r.2.2.2) ∈ relOut] =
       letI : MeasurableSpace
-        (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+        (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
       𝒟[(world.prod (.ofStateless
           (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (extractionGame (embedVerifier V) Interactive.Extractor.OutputReader.ofPair
@@ -531,7 +529,7 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
         {z | (knowledgeOutputDecoder relOut).judgement.valid z.1 ∧
           ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel stmt wit} := by
   let : MeasurableSpace
-    (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+    (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
   have hrun : (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
       ((fun z => z.1.2.2.map fun t => (stmt, z.2, t, z.1.2.1.2)) <$>
@@ -547,7 +545,7 @@ theorem prEvent_legacy_knowledge [MeasurableSpace WitIn] (world : StatefulOracle
         (runEq_knowledgeTail world.withImports.impl _ _
           (V.liftOracles (targetSpec := unifSpec + oSpec)) (combinedExtractor E) stmt))
   have hmeas : MeasurableSet {z : Outcome plainRoles (protocol pSpec)
-      (fun _ => StmtOut × WitOut) (fun _ => StmtOut) × Option WitIn |
+      (fun _ => StmtOut × WitOut) StmtOut × Option WitIn |
       (knowledgeOutputDecoder relOut).judgement.valid z.1 ∧
         ∀ wit ∈ z.2, ¬ (legacyRel relIn).rel stmt wit} :=
     show MeasurableSet (Prod.fst ⁻¹' {obs | (knowledgeOutputDecoder relOut).judgement.valid obs} ∩
@@ -579,18 +577,18 @@ theorem knowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
     (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec) (ε : ℝ≥0) :
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace
-      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
     letI : MeasurableSpace WitIn := ⊤
     let oracle := world.prod (.ofStateless
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
     (embedVerifier V).classicalKnowledgeSoundnessWith oracle (legacyRel relIn)
-      ((legacyRel relOut).const _) (knowledgeOutputDecoder relOut) (liftExtractor E) ε ↔
+      (legacyRel relOut) (knowledgeOutputDecoder relOut) (liftExtractor E) ε ↔
       (V.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith
         world.init world.withImports.impl relIn relOut
         (combinedExtractor E) ε := by
   let : MeasurableSpace StmtIn := ⊤
   let : MeasurableSpace
-    (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+    (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
   let : MeasurableSpace WitIn := ⊤
   have hW : ∀ s : Set WitIn, MeasurableSet s := fun _ => MeasurableSpace.measurableSet_top
   simp only [Interactive.Verifier.classicalKnowledgeSoundnessWith, classicalStraightLine,
@@ -628,12 +626,12 @@ theorem knowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
     (relIn : Set (StmtIn × WitIn)) (relOut : Set (StmtOut × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace
-      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
     letI : MeasurableSpace WitIn := ⊤
     let oracle := world.prod (.ofStateless
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
     (embedVerifier V).classicalKnowledgeSoundness oracle (legacyRel relIn)
-      ((legacyRel relOut).const _) (knowledgeOutputDecoder relOut) ε ↔
+      (legacyRel relOut) (knowledgeOutputDecoder relOut) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec,
         (V.liftOracles (targetSpec := unifSpec + oSpec)).knowledgeSoundnessWith
         world.init world.withImports.impl relIn relOut
@@ -654,12 +652,12 @@ theorem knowledgeSoundnessWith_of_legacy (world : StatefulOracle unifSpec oSpec)
     (h : V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε) :
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace
-      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
     letI : MeasurableSpace WitIn := ⊤
     let oracle := world.prod (.ofStateless
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
     (embedVerifier V).classicalKnowledgeSoundnessWith oracle (legacyRel relIn)
-      ((legacyRel relOut).const _) (knowledgeOutputDecoder relOut) (liftExtractor E.withCoins) ε :=
+      (legacyRel relOut) (knowledgeOutputDecoder relOut) (liftExtractor E.withCoins) ε :=
   (knowledgeSoundnessWith_iff world V relIn relOut E.withCoins ε).mpr
     (_root_.Verifier.knowledgeSoundnessWith_withCoins world.init world.impl h)
 
@@ -671,12 +669,12 @@ theorem knowledgeSoundness_of_legacy (world : StatefulOracle unifSpec oSpec)
     (h : V.knowledgeSoundness world.init world.impl relIn relOut ε) :
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace
-      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) := ⊤
+      (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) := ⊤
     letI : MeasurableSpace WitIn := ⊤
     let oracle := world.prod (.ofStateless
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
     (embedVerifier V).classicalKnowledgeSoundness oracle (legacyRel relIn)
-      ((legacyRel relOut).const _) (knowledgeOutputDecoder relOut) ε := by
+      (legacyRel relOut) (knowledgeOutputDecoder relOut) ε := by
   obtain ⟨E, hE⟩ := h
   exact ⟨liftExtractor E.withCoins, knowledgeSoundnessWith_of_legacy world V hE⟩
 
@@ -1288,7 +1286,7 @@ theorem embedVerifier_rbrSoundness [Nonempty σ] (init : ProbComp σ)
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    (embedVerifier V).rbrSoundness impl langIn (fun _ => langOut)
+    (embedVerifier V).rbrSoundness impl langIn langOut
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) :=
   (plainLayout pSpec).rbrSoundness_of_legacy (validAcceptance_embed_iff V impl) langIn langOut ε
@@ -1300,7 +1298,7 @@ of each node's round, then the legacy verifier is round-by-round sound, for ever
 theorem rbrSoundness_of_embedVerifier [Nonempty σ] (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (langIn : Set StmtIn) (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : (embedVerifier V).rbrSoundness impl langIn (fun _ => langOut)
+    (h : (embedVerifier V).rbrSoundness impl langIn langOut
       (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (challengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
@@ -1314,7 +1312,7 @@ theorem rbrSoundness_iff [Nonempty σ] (init : ProbComp σ)
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langIn : Set StmtIn) (langOut : Set StmtOut)
     (ε : pSpec.ChallengeIdx → ℝ≥0)
     (hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S) :
-    (embedVerifier V).rbrSoundness impl langIn (fun _ => langOut)
+    (embedVerifier V).rbrSoundness impl langIn langOut
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
         (fun c => ε (challengeRound 0 n (Nat.zero_add n) c)) ↔
       V.rbrSoundness init impl langIn langOut ε :=

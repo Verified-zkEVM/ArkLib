@@ -68,7 +68,7 @@ and no distinguisher can choose a statement. -/
 abbrev ZKSimulator (world : ProgrammableOracle ambient) (StmtIn ProofType : Type) :=
   StmtIn → OracleComp (unifSpec + ambient) (Option (ProofType × world.Program))
 
-variable {WitIn : StmtIn → Type} {StmtOut : ProofType → Type}
+variable {WitIn : StmtIn → Type} {StmtOut : Type}
   {ProverOut : Transcript (Protocol.narg ProofType) → Type}
 
 /-- Run the honest prover, execute its terminal computation for its effects on the shared world,

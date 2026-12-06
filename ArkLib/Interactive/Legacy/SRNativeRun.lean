@@ -141,7 +141,7 @@ theorem srNativeKnowledgeRun {Out : StmtIn → Path (saltedProtocol Salt pSpec) 
     Pr{let z ← (simulateQ (srFixedTableImpl
       (srTransportTable (srKeyEquiv StmtIn Salt pSpec) (srAnswerEquiv StmtIn Salt pSpec) table))
       (srExtractionGame (embedSaltedVerifier Salt V)
-        (outputRelation := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ _ => some ())
+        (outputRelation := (legacyRel IP.acceptRelation)) (fun _ _ _ _ _ => some ())
         (fun _ _ _ => id) (embedSRExtractor E) adv))}[
       relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())] =
     Pr{let z ← (do

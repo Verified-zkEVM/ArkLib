@@ -27,7 +27,7 @@ cache is the initial cache updated with the transcript's challenge entries. An i
 cache ends with exactly those entries. -/
 theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
       plainRoles protocol q)]
@@ -63,8 +63,8 @@ cache is the initial cache updated with the transcript's challenge entries. An i
 cache ends with exactly those entries. -/
 theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ q, SampleableType (challengeSpec
       oracleRoles protocol
@@ -103,7 +103,7 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
 recorded challenge entries and the same cache. -/
 theorem Verifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
       plainRoles protocol q)]
@@ -128,8 +128,8 @@ theorem Verifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
 recorded challenge entries and the same cache. -/
 theorem OracleVerifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ q, SampleableType (challengeSpec
       oracleRoles protocol

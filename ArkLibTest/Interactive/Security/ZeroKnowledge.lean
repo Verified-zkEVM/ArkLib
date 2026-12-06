@@ -37,7 +37,7 @@ def emptyHandler : QueryImpl emptySpec ProbComp := ⟨fun q => nomatch q⟩
 def world : StatefulOracle unifSpec emptySpec := .ofStateless emptyHandler
 
 /-- A verifier that rejects after receiving the prover's bit. -/
-def rejecting : Verifier emptySpec tree Unit (fun _ => Unit) where
+def rejecting : Verifier emptySpec tree Unit Unit where
   decide _ _ _ := failure
 
 /-- The prover executes `draw` and sends the resulting bit. The verifier rejects. -/

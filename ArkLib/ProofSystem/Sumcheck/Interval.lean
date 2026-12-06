@@ -169,8 +169,8 @@ noncomputable def intervalVerifier (R : Type) [CommSemiring R] [DecidableEq R] (
     {d : ℕ} (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n) :
     OracleVerifier ambient (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
-      (fun _ => RoundStatement R n ⟨count + start, by omega⟩) (polynomialFamily R n deg)
-      (fun _ => polynomialFamily R n deg) where
+      (RoundStatement R n ⟨count + start, by omega⟩) (polynomialFamily R n deg)
+      (polynomialFamily R n deg) where
   decide stmt := (foldVerifier R deg ambient (polynomialFamily R n deg) (intervalCheck D)
     IntervalClaim.finish count).decide (intervalInitial start count bound stmt)
   outputMap _ _ _ := OracleMap.fst _ _

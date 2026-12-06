@@ -27,7 +27,7 @@ variable {ι : Type} {ambient : OracleSpec ι}
 /-- The plain verifier's coin-aware run queries each challenge node at most once. -/
 theorem Verifier.freshChallengeQueries_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (stmt : StmtIn)
     (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
@@ -45,8 +45,8 @@ theorem Verifier.freshChallengeQueries_runWithCoins {ν : Type}
 /-- The oracle verifier's coin-aware run queries each challenge node at most once. -/
 theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
       (stmt : StmtIn) (data : inputOracles.Data)
@@ -67,7 +67,7 @@ theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
 outcome distribution as fresh uniform draws in the same world. -/
 theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
+    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ c, SampleableType (challengeSpec
       plainRoles protocol c)]
@@ -86,7 +86,7 @@ theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
 as with fresh uniform challenge draws in the same world. -/
 theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
+    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ c, SampleableType (challengeSpec
       plainRoles protocol c)]
@@ -109,8 +109,8 @@ theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
 outcome distribution as fresh uniform draws in the same world. -/
 theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ c, SampleableType (challengeSpec
       oracleRoles protocol
@@ -132,8 +132,8 @@ theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
 as with fresh uniform challenge draws in the same world. -/
 theorem OracleVerifier.classicalModel_cached_eq_fresh {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ c, SampleableType (challengeSpec
       oracleRoles protocol

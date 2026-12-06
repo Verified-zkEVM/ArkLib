@@ -113,7 +113,7 @@ concrete realizations need not be honest, and an open claim need not be accepted
 
 A `Relation S` relates statements of type `S` to statement-dependent witnesses. Its `language`
 existentially quantifies the witness. `Relation.Family Ctx T` gives a relation on `T ctx`
-for each public context. `Relation.const` uses the same relation in every context.
+for each public context.
 
 ## Verifier strategies and fragments
 
@@ -359,7 +359,8 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `ProverOutputRealizes`, `proverOutputRealizes_iff` | `ConcreteClaim.closesTo`, `closesTo_iff` |
 | `ClaimSchema`, `ClaimSchema.oracle` | Removed; a relation takes a statement type |
 | `Problem`, `StatementProblem` | `Relation` |
-| `PathProblem s T`, `Problem.toPathProblem` | `Relation.Family (Path s) T`, `Relation.const` |
+| `PathProblem s T` | `Relation.Family (Path s) T` |
+| `Problem.toPathProblem` | Removed; pass the plain relation to verifier security, or `fun _ => R` where a caller still needs a constant family |
 | Promise-free subtype `Relation`, `Relation.ofPredicate` | Structure `Relation` with fields `Witness` and `rel` |
 | Claim `rebase`, `closeWith_rebase` | `mapSource`, `closeWith_mapSource` |
 | Claim `substWith`, `closeWith_substWith` | `substWithSuffix`, `closeWith_substWithSuffix` |

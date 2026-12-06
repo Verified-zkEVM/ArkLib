@@ -27,23 +27,22 @@ open scoped ENNReal
 
 namespace FiatShamir
 
-variable {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+variable {protocol : Protocol} {StmtOut : Type} {ProverOut : Transcript
     protocol → Type}
 
-/-- Read the prover's optional claim from its retained transcript and payload. Transport the
-result to the proof path. -/
-def readStatement (read : ∀ tr, ProverOut tr → Option (StmtOut tr.path)) {path : Path protocol}
-    (out : (view : PlainView protocol path) × ProverOut view.1) : Option (StmtOut path) :=
-  out.1.2 ▸ read out.1.1 out.2
+/-- Read the prover's optional claim from its retained transcript and payload. -/
+def readStatement (read : ∀ tr, ProverOut tr → Option StmtOut) {path : Path protocol}
+    (out : (view : PlainView protocol path) × ProverOut view.1) : Option StmtOut :=
+  read out.1.1 out.2
 
 /-- Decode an optional witness for the accepted statement by reading the retained transcript,
 payload and verdict as an interactive outcome. -/
-def readWitness {outputRelation : Relation.Family (Path protocol) StmtOut}
+def readWitness {outputRelation : Relation StmtOut}
     (read : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
-      obs.2.2 = some t → Option ((outputRelation (Generic.Transcript.path obs.1)).Witness t))
+      obs.2.2 = some t → Option (outputRelation.Witness t))
     {path : Path protocol} (out : (view : PlainView protocol path) × ProverOut view.1)
-    (verdict : Option (StmtOut path))
-    (t : StmtOut path) (h : verdict = some t) : Option ((outputRelation path).Witness t) :=
+    (verdict : Option StmtOut)
+    (t : StmtOut) (h : verdict = some t) : Option (outputRelation.Witness t) :=
   match path, out with
   | _, ⟨⟨tr, rfl⟩, payload⟩ => read ⟨tr, payload, verdict⟩ t h
 
@@ -51,26 +50,25 @@ end FiatShamir
 
 /-- Fiat–Shamir preserves the completeness error. The source draws fresh challenges, and the
 compiled run starts with an empty statement-keyed cache. The output relation is the source
-relation at the path supplied as the proof. The one-message protocol has no challenge nodes
+output relation. The one-message protocol has no challenge nodes
 of its own. -/
 theorem Reduction.fiatShamir_completeness
     {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn →
       Type}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
+    {StmtOut : Type} {ProverOut : Transcript protocol → Type}
     [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut) (world : StatefulOracle
       unifSpec ambient)
-    {inputRelation : Relation StmtIn} {outputRelation : Relation.Family
-      (Path protocol) StmtOut}
-    {readStatement : ∀ tr, ProverOut tr → Option (StmtOut tr.path)}
+    {inputRelation : Relation StmtIn} {outputRelation : Relation StmtOut}
+    {readStatement : ∀ tr, ProverOut tr → Option StmtOut}
     {readWitness : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
-      obs.2.2 = some t → Option ((outputRelation (Generic.Transcript.path obs.1)).Witness t)}
+      obs.2.2 = some t → Option (outputRelation.Witness t)}
     {witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt} {ε : ℝ≥0∞}
     (h : R.completeness (world.prod (.fresh _)) inputRelation outputRelation readStatement
       readWitness witness ε) :
     R.fiatShamir.completeness ((world.prod (.cached _)).prod (.fresh _))
-      inputRelation (fun path => outputRelation (Protocol.narg.pathEquiv path))
+      inputRelation outputRelation
       (fun _ out => FiatShamir.readStatement readStatement out)
       (fun obs => FiatShamir.readWitness readWitness obs.2.1 obs.2.2) witness ε := by
   intro stmt wit hrel
@@ -78,8 +76,7 @@ theorem Reduction.fiatShamir_completeness
   dsimp only at hbound ⊢
   let _ : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   let _ : MeasurableSpace (Outcome plainRoles (Protocol.narg (Path protocol))
-      (fun tr => FiatShamir.ProverOutput ProverOut tr.path) (fun path => StmtOut
-        (Protocol.narg.pathEquiv path))) := ⊤
+      (fun tr => FiatShamir.ProverOutput ProverOut tr.path) StmtOut) := ⊤
   have hf : @Measurable _ _ ⊤ ⊤ (FiatShamir.ofOutcome (ProverOut := ProverOut)
     (StmtOut := StmtOut)) :=
     Measurable.of_discrete

@@ -48,13 +48,13 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 /-- A reduction of the plain protocol `protocol`: an honest prover and a verifier. On an input
 statement `stmt` and a witness of type `WitIn stmt`, the prover plays the protocol and outputs
 `ProverOut tr` after the transcript `tr`. The verifier rejects or outputs a statement of type
-`StmtOut path` at the shape path `path`. The prover's output and the verifier's output statement
+`StmtOut`. The prover's output and the verifier's output statement
 are separate: completeness asks them to agree.
 
 `Readable.Reduction` gives the same pair with the readable prover and verifier, and
 `Readable.Reduction.equiv` identifies the two forms. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
-    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path protocol → Type)
+    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Type)
     (ProverOut : Transcript protocol → Type) where
   /-- The honest prover has private coins and access to the ambient oracle. -/
   prover : (stmt : StmtIn) → WitIn stmt → ProverStrategy (unifSpec + ambient) protocol ProverOut
@@ -65,7 +65,7 @@ structure Reduction {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
 -/
 abbrev Proof {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol) (StmtIn : Type)
     (WitIn : StmtIn → Type) :=
-  Reduction ambient protocol StmtIn WitIn (fun _ => Unit) (fun _ => Unit)
+  Reduction ambient protocol StmtIn WitIn Unit (fun _ => Unit)
 
 namespace Readable
 
@@ -75,7 +75,7 @@ namespace Readable
 On an input statement and a witness, `prover` plays the protocol and outputs `ProverOut tr` after
 the readable transcript `tr`. `verifier` decides at the end of the run. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
-    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path protocol → Type)
+    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Type)
     (ProverOut : Transcript protocol → Type) where
   /-- The honest prover has private coins and access to the ambient oracle. -/
   prover : (stmt : StmtIn) → WitIn stmt → Prover (unifSpec + ambient) protocol ProverOut
@@ -86,7 +86,7 @@ namespace Reduction
 
 variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn
     → Type}
-  {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
+  {StmtOut : Type} {ProverOut : Transcript protocol → Type}
 
 /-- The library form of a readable reduction. Its prover output is indexed by the library's
 transcripts through `Transcript.ofTranscript`. -/

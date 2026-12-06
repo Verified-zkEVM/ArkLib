@@ -616,8 +616,8 @@ abbrev oracleChallengeImpl (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp) :
 /-- Read an outcome of the plain tree as an outcome of the oracle tree. -/
 def toOracleOutcome {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type} {T : Type}
     (r : Outcome plainRoles (protocol pSpec) (fun tr => ProverOut (toOraclePath 0 n _ tr))
-      (fun _ => T)) :
-    Outcome oracleRoles (oracleProtocol pSpec) ProverOut (fun _ => T) :=
+      T) :
+    Outcome oracleRoles (oracleProtocol pSpec) ProverOut T :=
   ⟨toOraclePath 0 n (Nat.zero_add n) r.1, r.2.1, r.2.2⟩
 
 /-- **A run of the oracle tree is a run of the plain tree.** Against the legacy sampler, the
@@ -668,9 +668,9 @@ theorem simulateQ_oracleChallengeReindex_run
     runWith_oracleLegacySampler]
   rfl
 
-variable {StmtIn : Type} {StmtOut : Path (oracleProtocol pSpec) → Type}
+variable {StmtIn : Type} {StmtOut : Type}
   {inputOracles : OracleBundle}
-  {outputOracles : Path (oracleProtocol pSpec) → OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- Run an oracle verifier on the oracle tree of a legacy protocol under `order`, in the legacy
 query monad. The prover runs against the legacy sampler; the decision and the output map read
@@ -748,7 +748,7 @@ accepted one. The result keeps the prover's output statement, output oracle data
 the verifier's output statement and output oracle data. -/
 def oracleFinalize
     (r : Outcome oracleRoles (oracleProtocol pSpec)
-      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) :
+      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) :
     LegacyResult pSpec (StmtOut × (∀ i, OStmtOut i)) WitOut :=
   r.2.2.map fun t => ((oracleDecode pSpec r.1, r.2.1), t)
 
@@ -756,7 +756,7 @@ omit [∀ t, Inhabited (oSpec.Range t)] Oₛₒ in
 /-- Finalizing a plain outcome read on the oracle tree is finalizing the plain outcome. -/
 theorem oracleFinalize_toOracleOutcome
     (r : Outcome plainRoles (protocol pSpec)
-      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) :
+      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) :
     oracleFinalize (toOracleOutcome (ProverOut := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut)
       r) = finalize r := by
   simp only [oracleFinalize, toOracleOutcome, finalize, oracleDecode_toOraclePath]
@@ -823,7 +823,7 @@ theorem oracleObserveWith_embed (order : Schedule)
       (decode pSpec r.1).messages))
     (fun v => (⟨r.1, r.2.1, v⟩ : Outcome plainRoles (protocol pSpec)
       (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-      (fun _ => StmtOut × (∀ i, OStmtOut i))))
+      (StmtOut × (∀ i, OStmtOut i))))
     toOracleOutcome).symm
 
 /-- The embedded oracle verifier's run against a prover with private coins equals the embedded
@@ -863,7 +863,7 @@ theorem oracleObserveWith_embed_coins (order : Schedule)
       (decode pSpec r.1).messages))
     (fun v => (⟨r.1, r.2.1, v⟩ : Outcome plainRoles (protocol pSpec)
       (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-      (fun _ => StmtOut × (∀ i, OStmtOut i))))
+      (StmtOut × (∀ i, OStmtOut i))))
     toOracleOutcome).symm
 
 omit [∀ t, Inhabited (oSpec.Range t)] Oₛᵢ Oₛₒ in
@@ -950,7 +950,7 @@ theorem experiment_embedOracleVerifier_run (world : StatefulOracle unifSpec oSpe
     (oStmt : ∀ i, OStmtIn i) {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
     (p : Interactive.OracleProverStrategy oSpec (oracleProtocol pSpec) ProverOut) {β : Type}
     (f : Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-      (fun _ => StmtOut × (∀ i, OStmtOut i)) → β) :
+      (StmtOut × (∀ i, OStmtOut i)) → β) :
     (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         (liftComp (f <$> (embedOracleVerifier V).run stmt oStmt p) _) =
       (world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
@@ -984,7 +984,7 @@ theorem experiment_oracleVerifier_run_evalDistEq (world : StatefulOracle unifSpe
     (oStmt : ∀ i, OStmtIn i) {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
     (p : Interactive.OracleProverStrategy oSpec (oracleProtocol pSpec) ProverOut) {β : Type}
     (f : Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-      (fun _ => StmtOut × (∀ i, OStmtOut i)) → β) :
+      (StmtOut × (∀ i, OStmtOut i)) → β) :
     (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         (liftComp (f <$> (embedOracleVerifier V).run stmt oStmt p) _) =ᵈ
       (world.prod (.ofStateless chImpl)).experiment

@@ -46,16 +46,16 @@ theorem lowerSRProver_raiseSRProver (P : IP.SRProver StmtIn pSpec (Salt := Salt)
 private theorem srExtraction_verdict_marginal {protocol : Protocol}
     [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
-    (V : Interactive.Verifier []ₒ protocol StmtIn (fun _ => Bool))
+    (V : Interactive.Verifier []ₒ protocol StmtIn Bool)
     (E : SRExtractor []ₒ StmtIn protocol (fun _ => W) (fun _ _ => Unit))
     (adv : SRProver []ₒ StmtIn protocol (fun _ _ => Unit)) :
     let world := srEmptyWorld.prod (StatefulOracle.cached (keyedChallengeSpec StmtIn protocol))
     (fun z => (z.1, z.2.1.verdict)) <$> world.experiment
         (srExtractionGame V
-          (outputRelation := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ _ => some ())
+          (outputRelation := (legacyRel IP.acceptRelation)) (fun _ _ _ _ _ => some ())
           (fun _ _ _ => id) E adv) =ᵈ
       (fun obs => (obs.stmt, obs.verdict)) <$> world.experiment (srGame V adv) := by
-  exact srExtractionGame_marginal V _ (outputRelation := (legacyRel IP.acceptRelation).const _)
+  exact srExtractionGame_marginal V _ (outputRelation := (legacyRel IP.acceptRelation))
     (fun _ _ _ _ _ => some ()) (fun _ _ _ => id) E adv (fun stmt obs => (stmt, obs.verdict))
 
 section Uniform
@@ -69,7 +69,7 @@ variable [Finite (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain]
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "legacyCounts" => _root_.Verifier.StateRestoration.isSrChallengeMove
   (StmtIn := StmtIn) (Salt := Salt) (pSpec := pSpec) (oSpec := []ₒ)
-local notation "AcceptRelation" => Relation.const (legacyRel IP.acceptRelation) (Path Tree)
+local notation "AcceptRelation" => legacyRel IP.acceptRelation
 
 /-- Keyed SR soundness implies legacy single-salt SR soundness at the same budget and error. -/
 theorem srSoundness_to_legacy
@@ -78,7 +78,7 @@ theorem srSoundness_to_legacy
     (V : _root_.Verifier []ₒ StmtIn T pSpec)
     (langIn : Set StmtIn) (langOut : Set T) (Q : ℕ) (ε : ENNReal)
     (h : (embedSaltedVerifier Salt V).srSoundness srEmptyWorld (srCounts StmtIn Salt pSpec)
-      langIn (fun _ => langOut) Q ε) :
+      langIn langOut Q ε) :
     _root_.Verifier.StateRestoration.soundnessQueryBounded
       init IP.emptyImpl langIn langOut V legacyCounts Q ε := by
   intro P hP

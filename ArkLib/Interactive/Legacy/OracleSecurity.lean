@@ -100,24 +100,24 @@ theorem evalDist_experiment_embedOracleVerifier_run (world : StatefulOracle unif
     (oStmt : ∀ i, OStmtIn i) {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
     (p : Interactive.OracleProverStrategy oSpec (oracleProtocol pSpec) ProverOut)
     (E : Set (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-      (fun _ => StmtOut × (∀ i, OStmtOut i)))) :
+      (StmtOut × (∀ i, OStmtOut i)))) :
     letI : MeasurableSpace
-      (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (fun _ => StmtOut × (∀ i,
+      (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (StmtOut × (∀ i,
         OStmtOut i))) := ⊤
     letI : MeasurableSpace (Outcome plainRoles (protocol pSpec)
       (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-      (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+      (StmtOut × (∀ i, OStmtOut i))) := ⊤
     𝒟[(world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         (liftComp ((embedOracleVerifier V).run stmt oStmt p) _)] E =
       𝒟[(world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
         (liftComp ((embedVerifier V.toVerifier).run (stmt, oStmt)
           (toPlainFrom .focal 0 n (Nat.zero_add n) p)) _)] (toOracleOutcome ⁻¹' E) := by
   let : MeasurableSpace
-    (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (fun _ => StmtOut × (∀ i,
+    (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (StmtOut × (∀ i,
       OStmtOut i))) := ⊤
   let : MeasurableSpace (Outcome plainRoles (protocol pSpec)
     (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-    (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    (StmtOut × (∀ i, OStmtOut i))) := ⊤
   have h := experiment_embedOracleVerifier_run world chImpl V stmt oStmt p id
   have h0 : id <$> (embedOracleVerifier V).run stmt oStmt p =
       (embedOracleVerifier V).run stmt oStmt p := LawfulFunctor.id_map _
@@ -159,13 +159,13 @@ theorem evalDist_experiment_embedOracleVerifier_runWithCoins (world : StatefulOr
     {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
     (p : Interactive.OracleProverStrategy (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut)
     (E : Set (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-      (fun _ => StmtOut × (∀ i, OStmtOut i)))) :
+      (StmtOut × (∀ i, OStmtOut i)))) :
     letI : MeasurableSpace
-      (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (fun _ => StmtOut × (∀ i,
+      (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (StmtOut × (∀ i,
         OStmtOut i))) := ⊤
     letI : MeasurableSpace (Outcome plainRoles (protocol pSpec)
       (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-      (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+      (StmtOut × (∀ i, OStmtOut i))) := ⊤
     𝒟[(world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         ((embedOracleVerifier V).runWithCoins stmt oStmt p)] E =
       𝒟[(world.withImports.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
@@ -173,11 +173,11 @@ theorem evalDist_experiment_embedOracleVerifier_runWithCoins (world : StatefulOr
           (stmt, oStmt) (toPlainFrom .focal 0 n (Nat.zero_add n) p)) _)]
         (toOracleOutcome ⁻¹' E) := by
   let : MeasurableSpace
-    (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (fun _ => StmtOut × (∀ i,
+    (Outcome oracleRoles (oracleProtocol pSpec) ProverOut (StmtOut × (∀ i,
       OStmtOut i))) := ⊤
   let : MeasurableSpace (Outcome plainRoles (protocol pSpec)
     (fun tr => ProverOut (toOraclePath 0 n (Nat.zero_add n) tr))
-    (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    (StmtOut × (∀ i, OStmtOut i))) := ⊤
   rw [experiment_embedOracleVerifier_runWithCoins world chImpl V stmt oStmt p,
     evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
@@ -198,9 +198,9 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
     (relIn : Set ((StmtIn × (∀ i, OStmtIn i)) × WitIn))
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
-      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
-    Interactive.completeness (legacyRel relIn) ((legacyRel relOut).const _)
-        (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
+      (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
+    Interactive.completeness (legacyRel relIn) (legacyRel relOut)
+        (OutputJudgement.ofOutcome (legacyRel relOut) (fun _ o => some o.1)
           Interactive.Extractor.OutputReader.ofPair)
         (fun stmt wit => 𝒟[(world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
@@ -210,21 +210,21 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
   simp only [Interactive.OracleVerifier.runWithCoins_liftProver]
   refine Iff.trans ?_ (completeness_iff world R.toReduction relIn relOut ε)
   let : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
-    (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
   let : MeasurableSpace (Outcome plainRoles (protocol pSpec)
-    (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+    (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
   have hout : ∀ (stmt : StmtIn × (∀ i, OStmtIn i)) (wit : WitIn),
       𝒟[(world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
           (embedOracleProver R.prover stmt.1 stmt.2 wit)) _)]
-        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
+        {obs | (OutputJudgement.ofOutcome (legacyRel relOut) (fun _ o => some o.1)
           Interactive.Extractor.OutputReader.ofPair).honest obs} =
       𝒟[(world.prod (.ofStateless
           (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedVerifier R.verifier.toVerifier).run stmt
           (embedProver R.prover stmt wit)) _)]
-        {obs | (OutputJudgement.ofOutcome ((legacyRel relOut).const _) (fun _ o => some o.1)
+        {obs | (OutputJudgement.ofOutcome (legacyRel relOut) (fun _ o => some o.1)
           Interactive.Extractor.OutputReader.ofPair).honest obs} := by
     intro stmt wit
     refine (evalDist_experiment_embedOracleVerifier_run world _ R.verifier stmt.1 stmt.2
@@ -260,19 +260,19 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (∀ ProverOut : OracleTranscript (oracleProtocol pSpec) → Type,
       letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
       letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-        (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+        (StmtOut × (∀ i, OStmtOut i))) := ⊤
       ((embedOracleVerifier V).classicalModel (ProverOut := ProverOut)
           (world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))).soundness
-        langIn (fun _ => langOut)
-        (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
+        langIn langOut
+        (fun obs => obs.2.2) ε) ↔
       (V.toVerifier.liftOracles (targetSpec := unifSpec + oSpec)).soundness
         world.init world.withImports.impl langIn langOut ε := by
   let ch := ProtocolSpec.challengeQueryImpl (pSpec := pSpec)
   let V' := V.toVerifier.liftOracles (targetSpec := unifSpec + oSpec)
   change (embedOracleVerifier V).soundness
     (world.prod (.ofStateless (oracleChallengeImpl ch)))
-    langIn (fun _ => langOut) ε ↔ _
+    langIn langOut ε ↔ _
   rw [Interactive.OracleVerifier.soundness_iff]
   constructor
   · intro h WitIn WitOut witIn P stmt hstmt
@@ -289,7 +289,7 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     rw [toPlainFrom_embedOracleProver]
     let : MeasurableSpace (Outcome plainRoles (protocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut)
-      (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
+      (StmtOut × (∀ i, OStmtOut i))) := ⊤
     exact congrArg (fun S => 𝒟[
       (world.withImports.prod (.ofStateless (plainChallengeImpl ch))).experiment
       (liftComp ((embedVerifier V').run stmt (embedProver P stmt witIn)) _)] S)
@@ -317,7 +317,7 @@ theorem oracleSoundness_of_legacy [∀ i, SampleableType (pSpec.Challenge i)]
     (embedOracleVerifier V).soundness
       (world.prod (.ofStateless
         (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      langIn (fun _ => langOut) ε :=
+      langIn langOut ε :=
   (oracleSoundness_iff world V langIn langOut ε).mpr
     (_root_.Verifier.soundness_withCoins world.init world.impl h)
 
@@ -342,7 +342,7 @@ theorem embedOracleVerifier_rbrSoundness [Nonempty σ] (init : ProbComp σ)
     (hcert : ∀ S : V.toVerifier.StateFunction init impl langIn langOut,
       StateTerminalCertificate S)
     (h : V.rbrSoundness init impl langIn langOut ε) :
-    (embedOracleVerifier V).rbrSoundness impl langIn (fun _ => langOut)
+    (embedOracleVerifier V).rbrSoundness impl langIn langOut
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
   (oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
@@ -357,7 +357,7 @@ theorem rbrSoundness_of_embedOracleVerifier [Nonempty σ] (init : ProbComp σ)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : pSpec.ChallengeIdx → ℝ≥0)
-    (h : (embedOracleVerifier V).rbrSoundness impl langIn (fun _ => langOut)
+    (h : (embedOracleVerifier V).rbrSoundness impl langIn langOut
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=

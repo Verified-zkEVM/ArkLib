@@ -47,7 +47,7 @@ abbrev bitCombined : OracleProtocol := bitFirst.append (fun _ => bitSecond)
 abbrev firstBundle := pathBundle bits bitFirst ⟨⟨⟩, ⟨⟩⟩
 
 /-- The prefix decision makes the dummy request; the prefix exports its input. -/
-def bitPrefix : OracleVerifier bitAmbient bitFirst Unit (fun _ => Unit) bits (fun _ => bits) where
+def bitPrefix : OracleVerifier bitAmbient bitFirst Unit Unit bits bits where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
@@ -67,7 +67,7 @@ def xorMap (guess : Bool) : OracleMap (secondBundle guess) bits where
   law _ _ := rfl
 
 /-- The suffix decision reads the pad, reveals the hidden bit and claims `hidden ^^ pad`. -/
-def bitSuffix : OracleVerifier bitAmbient bitSecond Unit (fun _ => Bool) bits (fun _ => bits) where
+def bitSuffix : OracleVerifier bitAmbient bitSecond Unit Bool bits bits where
   decide _ path _ := by
     rcases path with ⟨guess, ⟨⟩⟩
     exact do
