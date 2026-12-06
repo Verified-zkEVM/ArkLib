@@ -180,7 +180,8 @@ state. Bundle answers and the oracle output map remain those of the fixed transc
 use them and the generic implication, without a separate run-to-decision or acceptance proof.
 
 Statements, input indices, input queries and output queries lie in `Type`, as record D2's
-universe policy requires; acceptance and soundness retain path-indexed outputs. The execution and
+universe policy requires. Acceptance and soundness read a plain output, a statement of type
+`StmtOut` with the data of one output bundle. The execution and
 bundle-query universes follow [IMPLEMENTATION-NOTES entry 18][universes], rather than being
 introduced by this implication. This record adds no second inventory of them.
 

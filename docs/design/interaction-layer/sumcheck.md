@@ -664,12 +664,13 @@ rewrites it to the view form with `rbrKnowledgeSoundnessOfNodes_iff`.
 
 | Reviewed contract | Status | Evidence |
 |---|---|---|
-| F7: path-dependent outputs throughout Agreement | equivalent | `Agrees`, all agreement consequences and every `*_cast` law reindex the statement and oracle families together. No constant-output replacement remains. |
+| F7: path-dependent outputs throughout Agreement | superseded by plain outputs | Verifier output types are plain (record D6): `Agrees`, all agreement consequences and every `*_cast` law take one output statement type `T` and one output bundle `outputs`. A claim that should follow a public message carries a tag in its statement. Transporting a verifier along a tree equality is equality substitution (`cast_eq_eqRec`). |
 | 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundness_iff` and `rbrKnowledgeSoundness_cast` use the unchanged owner's argument shapes. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
 
-`ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its knowledge client
+`ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its verifiers have a
+plain output statement type `StmtOut` and output bundle `outputOracles`. Its knowledge client
 uses statement-dependent input witnesses and statement-and-transcript-dependent output witnesses.
-Output families depend on the shape path. Since step 2 of the
+Since step 2 of the
 [universe policy](../interaction-rebuild/D2-ownership-and-universes.md#migration) migration, the
 security definitions and these clients take their data in `Type`.
 

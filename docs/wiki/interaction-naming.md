@@ -359,7 +359,8 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `ProverOutputRealizes`, `proverOutputRealizes_iff` | `ConcreteClaim.closesTo`, `closesTo_iff` |
 | `ClaimSchema`, `ClaimSchema.oracle` | Removed; a relation takes a statement type |
 | `Problem`, `StatementProblem` | `Relation` |
-| `PathProblem s T`, `Problem.toPathProblem` | `Relation.Family (Path s) T` |
+| `PathProblem s T` | `Relation.Family (Path s) T` |
+| `Problem.toPathProblem` | Removed; pass the plain relation to verifier security, or `fun _ => R` where a caller still needs a constant family |
 | Promise-free subtype `Relation`, `Relation.ofPredicate` | Structure `Relation` with fields `Witness` and `rel` |
 | Claim `rebase`, `closeWith_rebase` | `mapSource`, `closeWith_mapSource` |
 | Claim `substWith`, `closeWith_substWith` | `substWithSuffix`, `closeWith_substWithSuffix` |

@@ -199,21 +199,24 @@ still checks the named and visible query carriers, the whole-context data, the v
 shared run, now in `Type`. Its assertions of independent universes are retired under the policy
 adopted in #1580.
 
-**Equivalent: Agreement output and witness families (F7 and 3A).** Every agreement and tree
-transport law in `Security/Agreement.lean` takes a plain output statement type `T` and output
-bundle `outputs`, the same at every path. The output type is `OracleVerifier.Output T outputs`.
+**Agreement output and witness families (F7 superseded, 3A equivalent).** Plain verifier
+outputs supersede F7, the path-dependent output interface. Every agreement and tree transport law
+in `Security/Agreement.lean` takes a plain output statement type `T` and output bundle `outputs`,
+the same at every path. A claim that should follow a public message carries a tag in its
+statement (record D6). The output type is `OracleVerifier.Output T outputs`.
 Transporting a verifier along a tree equality is equality substitution
 (`OracleVerifier.cast_eq_eqRec`). Since step 2 of the policy
 migration, agreement and every agreement and cast law take their data in `Type`.
 
-Round-by-round knowledge agreement and transport quantify over `Win stmt` and `W stmt tr`.
+3A remains equivalent: round-by-round knowledge agreement and transport quantify over
+`Win stmt` and `W stmt tr`.
 The output relation receives
 the input statement, completed transcript, output and witness in that order. The owner definition
 in `Security/RoundByRound.lean` is unchanged. Prefix-dependent draws and local errors remain
 available; Sumcheck specializes them through `rbrKnowledgeSoundnessOfNodes`. The
 [Agreement inventory](../interaction-layer/sumcheck.md#agreement-universes-and-parent-limits)
-marks both reviewed contracts equivalent and records the ordinary-import clients.
-Neither P1 nor P2 retires an Agreement output or witness contract.
+marks F7 superseded and 3A equivalent and records the ordinary-import clients. Neither P1 nor
+P2 retires an Agreement output or witness contract; the change to plain outputs replaces F7.
 
 **Retired limit of the full-log runner.** `OracleVerifier.runWithLog` returns the decision's
 full query log, which records bundle queries, so it needs the bundle query types in `Type`.

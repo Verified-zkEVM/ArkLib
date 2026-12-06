@@ -187,8 +187,10 @@ Both round-by-round transfers keep the inner draw and the inner error unchanged.
 ## Legacy correspondence
 
 `ArkLib/Interactive/Legacy/LiftContext.lean` relates the two layers for plain reductions.
-`StatementLens.ofLegacy` and `ContextLens.ofLegacy` turn legacy lenses into core lenses with
-constant output families. Then:
+`StatementLens.ofLegacy` turns a legacy statement lens into a core statement lens between the
+same plain statement types. `ContextLens.ofLegacy` turns a legacy context lens into a core
+context lens. It uses a constant family only for the prover's output, the pair of output
+statement and witness. Then:
 
 - `Legacy.embedVerifier_liftContext`: embedding a legacy verifier lifted along a legacy
   statement lens gives the core lift of the embedded verifier.
