@@ -108,18 +108,18 @@ transformer sits below the exception transformer. Rejection and failure therefor
 and both keep the completed query log. Each answer is prepended to the log, and the log is
 reversed once at the end. The log is therefore in query order, at linear cost.
 
-`decideCatching` takes a path, a view and bundle data as arguments and does not run the
+`decideCatching` takes a view transcript and bundle data as arguments and does not run the
 interaction. The lemmas `simulateQ_runWithLog_erase` and `runtime_runWithLog_erase` cover
 the ordinary logged run only. -/
 def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
-    (handler : QueryImpl ambient (ExceptT ε m)) (stmt : StmtIn) (path : Path protocol)
-    (view : View protocol path) (data : (pathBundle inputOracles protocol path).Data) :
+    (handler : QueryImpl ambient (ExceptT ε m)) (stmt : StmtIn) (view : ViewTranscript protocol)
+    (data : (pathBundle inputOracles protocol view.path).Data) :
     m (Except ε (Option StmtOut) × QueryLog (ambient + (pathBundle inputOracles protocol
-      path).spec)) :=
-  let spec := ambient + (pathBundle inputOracles protocol path).spec
+      view.path).spec)) :=
+  let spec := ambient + (pathBundle inputOracles protocol view.path).spec
   let answer : QueryImpl spec (ExceptT ε m) :=
-    QueryImpl.addLift handler ((pathBundle inputOracles protocol path).answer data)
+    QueryImpl.addLift handler ((pathBundle inputOracles protocol view.path).answer data)
   let logged : QueryImpl spec (ExceptT ε (StateT (QueryLog spec) m)) := ⟨fun q =>
     ExceptT.mk do
       let result ← liftM (answer q).run
@@ -128,7 +128,7 @@ def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
       | .ok a =>
         modify (⟨q, a⟩ :: ·)
         pure (.ok a)⟩
-  (fun r => (r.1, r.2.reverse)) <$> ((simulateQ logged (V.decide stmt path view).run).run).run []
+  (fun r => (r.1, r.2.reverse)) <$> ((simulateQ logged (V.decide stmt view).run).run).run []
 
 end OracleVerifier
 end Interactive

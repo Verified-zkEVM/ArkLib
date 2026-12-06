@@ -38,7 +38,7 @@ def world : StatefulOracle unifSpec emptySpec := .ofStateless emptyHandler
 
 /-- A verifier that rejects after receiving the prover's bit. -/
 def rejecting : Verifier emptySpec tree Unit Unit where
-  decide _ _ _ := failure
+  decide _ _ := failure
 
 /-- The prover executes `draw` and sends the resulting bit. The verifier rejects. -/
 def sendBit (draw : OracleComp (unifSpec + emptySpec) Bool) :
@@ -58,7 +58,7 @@ def revealingProof : Proof emptySpec tree Unit (fun _ => Bool) where
 
 /-- The honest-verifier view whose sole message is `bit`. -/
 def messageView (bit : Bool) : HonestVerifierView emptySpec tree :=
-  ⟨⟨bit, ⟨⟩⟩, toPlainView tree ⟨bit, ⟨⟩⟩, []⟩
+  ⟨⟨bit, ⟨⟩⟩, ⟨⟨bit, ⟨⟩⟩, rfl⟩, []⟩
 
 private abbrev handler (protocol : Protocol) [∀ c, SampleableType (challengeSpec plainRoles
     protocol c)] :=
@@ -178,12 +178,12 @@ def xorProof : Proof emptySpec xorTree Unit (fun _ => Bool) where
   prover _ _ := do
     let r ← samplePrivateUniform Bool
     pure ⟨r, pure (fun c => pure ⟨r ^^ c, pure ()⟩)⟩
-  verifier.decide _ _ _ := failure
+  verifier.decide _ _ := failure
 
 /-- The honest-verifier view with first message `r`, challenge `c`, and reply `r ^^ c`. -/
 def xorView (r c : Bool) : HonestVerifierView emptySpec xorTree :=
   let tr : Transcript xorTree := ⟨r, c, r ^^ c, ⟨⟩⟩
-  ⟨tr.path, toPlainView xorTree tr, []⟩
+  ⟨tr.path, ⟨tr, rfl⟩, []⟩
 
 /-- Two independent uniform bits simulate the private bit, fresh challenge and XOR reply. -/
 example : xorProof.hvzkWith world input (fun _ w => w)
@@ -215,13 +215,13 @@ private def maskedProof : Proof bitSpec tree Unit (fun _ => Bool) where
   prover _ wit := do
     let bit ← liftM ((unifSpec + bitSpec).query (.inr ()))
     pure ⟨wit ^^ bit, pure ()⟩
-  verifier.decide _ _ _ := do
+  verifier.decide _ _ := do
     let _ ← liftM (bitSpec.query ())
     pure ()
 
 private def maskedView (wit bit : Bool) : HonestVerifierView bitSpec tree :=
   let tr : Transcript tree := ⟨wit ^^ bit, ⟨⟩⟩
-  ⟨tr.path, toPlainView tree tr, [⟨(), bit⟩]⟩
+  ⟨tr.path, ⟨tr, rfl⟩, [⟨(), bit⟩]⟩
 
 private theorem maskedProof_view (wit : Bool) :
     maskedProof.honestVerifierView bitWorld () wit = maskedView wit <$> ($ᵗ Bool) := by

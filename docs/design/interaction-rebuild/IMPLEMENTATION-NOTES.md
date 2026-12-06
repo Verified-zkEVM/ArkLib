@@ -85,7 +85,7 @@ counterpart-first exchange in distribution are outside this slice.
 
 Records D5 and D6 compose an oracle verifier by running the prefix decision and then the suffix
 decision on the routed oracles, with the output map composed through the prefix output map and no
-side condition. A composite output map, however, depends only on the statement, path and view,
+side condition. A composite output map, however, depends only on the statement and the view,
 whereas the suffix output map depends on the intermediate statement that the prefix decision
 returns, possibly after ambient queries. The code therefore takes an `OutputCompatibility`
 certificate. Its `agrees` field requires equality only for intermediate statements in the support
@@ -126,9 +126,8 @@ fixes the owner.
 
 Record D5 splits paths and views at the seam with PolyFun's path operations, reached through
 `Generic.Transcript.split` and `Generic.Transcript.append` (`Interactive/Transcript.lean`, where `TranscriptAt` is also
-defined). `project_split` and `TranscriptAt.split` in `Composition.lean` are generic in the
-polynomial and the lens but remain in ArkLib, marked as candidates for PolyFun; `project_split` is
-derived from `Generic.Transcript.path_append`, `Generic.Transcript.append_split` and
+defined). `project_split` in `Composition.lean` is generic in the polynomial and the lens but
+remains in ArkLib, marked as a candidate for PolyFun; it is derived from `Generic.Transcript.path_append`, `Generic.Transcript.append_split` and
 `Generic.Transcript.split_append`,
 which restate PolyFun's laws of the same names. The same holds for
 `Node.appendEquiv` and `ChallengeNode.appendEquiv` in `Protocol.lean`, which split the node
@@ -305,7 +304,7 @@ through the passive append `OracleVerifier.append` (record D5).
   refers to the composed verifier of the rest. Storing it in the constructor would need an
   inductive-recursive definition. The certificates are general, so an output map may read its
   input statement. `OutputCompatibility.ofStatement` gives a certificate from a function of the
-  input statement, the composed path and the view, provided every accepted prefix statement
+  input statement and the composed view, provided every accepted prefix statement
   equals that function's result. `StageChain.StatementFree c` is the special case in which no
   output map reads its input statement. `StageChain.StatementFree.certify` builds its evidence with
   `OutputCompatibility.ofStatementFree`.
@@ -532,8 +531,8 @@ plain verifier composition theorems.
 
 The plain verifier proof conditions suffix states on possible prefix acceptance. The suffix has
 its own output relation. No theorem identifies two independently existential acceptance events
-with composite acceptance. `TranscriptAt.split_pair` and `Verifier.append_decide_transcript` expose the
-transports in the decision fold; heterogeneous equality identifies outputs at equal paths.
+with composite acceptance. `Verifier.append_decide_transcript` exposes the split in the decision
+fold; heterogeneous equality identifies outputs at equal paths.
 
 The oracle fixture instead uses `rbrKnowledgeSoundness_append`, `_of_mid` and
 `rbrKnowledgeSoundness_append_view` with `composed_validAcceptance_iff` as an explicit

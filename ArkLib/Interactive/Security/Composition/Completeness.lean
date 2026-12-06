@@ -225,7 +225,7 @@ theorem Reduction.appendBoundaryRun_eq
         (Generic.ProverStrategy.simulate toFull (R₁.prover stmt w))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
       let mid ← simulateQ QueryImpl.verifierWithCoins
-        (R₁.verifier.decide stmt (Generic.Transcript.path o.1) (toPlainView protocol₁ o.1)).run
+        (R₁.verifier.decide stmt o.1).run
       let r ← Interaction.TwoParty.Lens.run _
         (Generic.ProverStrategy.simulate toFull
           ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1 o.2.1.2))
@@ -233,7 +233,7 @@ theorem Reduction.appendBoundaryRun_eq
           (Generic.Transcript.path o.1)))
       let v ← simulateQ QueryImpl.verifierWithCoins
         ((R₂ (Generic.Transcript.path o.1)).verifier.onAccept.decide mid
-        (Generic.Transcript.path r.1) (toPlainView _ r.1)).run
+        r.1).run
       pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1,
         splitOut.ofAppend Out o.1 r.1 r.2.1,
         v⟩) := by
@@ -253,11 +253,11 @@ theorem Reduction.appendBoundaryRun_eq_of_pure
     (R₂ : (path : Path protocol₁) → Reduction ambient (protocol₂ path) StmtOut (W₂ path)
       U (Out path))
     (stmt : StmtIn) (w : WitIn stmt)
-    (hpure : ∀ path v, ∃ r, (R₁.verifier.decide stmt path v).run = pure r) :
+    (hpure : ∀ tr, ∃ r, (R₁.verifier.decide stmt tr).run = pure r) :
     (R₁.append R₂).runOutcome stmt w = R₁.appendBoundaryRun R₂ stmt w := by
   rw [Reduction.append_runOutcome, Reduction.appendBoundaryRun_eq]
   refine bind_congr fun o => ?_
-  obtain ⟨r, hr⟩ := hpure (Generic.Transcript.path o.1) (toPlainView protocol₁ o.1)
+  obtain ⟨r, hr⟩ := hpure o.1
   rw [hr, simulateQ_pure]
   rw [LawfulMonad.pure_bind]
   refine bind_congr fun x => ?_
@@ -411,7 +411,7 @@ theorem Reduction.append_completeness_of_pure
       obs.2.2 = some t → Option (output.Witness t))
     (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt)
     (witness₂ : ∀ path t, mid.Witness t → W₂ path t) {ε₁ ε₂ : ℝ≥0∞}
-    (hpure : ∀ stmt path v, ∃ r, (R₁.verifier.decide stmt path v).run = pure r)
+    (hpure : ∀ stmt tr, ∃ r, (R₁.verifier.decide stmt tr).run = pure r)
     (hglue : ∀ tr t w decoded, readWitness₁ ⟨tr, ⟨t, w⟩, some t⟩ t rfl = some decoded →
       mid.rel t decoded → witness₂ _ t decoded = w)
     (h₁ : R₁.completeness
@@ -599,12 +599,11 @@ theorem OracleReduction.appendBoundaryRun_eq_of_pure
         outputOracles (Out path))
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
     (stmt : StmtIn) (data : inputOracles.Data) (w : WitIn (stmt, data))
-    (hpure : ∀ path v d, ∃ r, R₁.verifier.decideWith stmt path v d = pure r) :
+    (hpure : ∀ v d, ∃ r, R₁.verifier.decideWith stmt v d = pure r) :
     (R₁.append R₂ compatible).runOutcome stmt data w = R₁.appendBoundaryRun R₂ stmt data w := by
   rw [OracleReduction.append_runOutcome_eq_onAccept, OracleReduction.appendBoundaryRun_eq]
   refine bind_congr fun o => ?_
-  obtain ⟨r, hr⟩ := hpure (Generic.Transcript.path o.1) (toView protocol₁ o.1) (data, oracleMessages
-    protocol₁ o.1)
+  obtain ⟨r, hr⟩ := hpure (toView protocol₁ o.1) (data, viewMessages protocol₁ o.1)
   have hr' : R₁.verifier.decideOn stmt data o.1 = pure r := hr
   rw [hr', simulateQ_pure]
   rw [LawfulMonad.pure_bind]
@@ -772,7 +771,7 @@ theorem OracleReduction.append_completeness_of_pure
       obs.2.2 = some t → Option (output.Witness t))
     (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt)
     (witness₂ : ∀ path c, mid.Witness c → W₂ path c) {ε₁ ε₂ : ℝ≥0∞}
-    (hpure : ∀ stmt path v d, ∃ r, R₁.verifier.decideWith stmt path v d = pure r)
+    (hpure : ∀ stmt v d, ∃ r, R₁.verifier.decideWith stmt v d = pure r)
     (hglue : ∀ tr c w decoded, readWitness₁ ⟨tr, ⟨c, w⟩, some c⟩ c rfl = some decoded →
       mid.rel c decoded → witness₂ _ c decoded = w)
     (h₁ : R₁.completeness

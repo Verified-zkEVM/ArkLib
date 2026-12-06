@@ -186,7 +186,7 @@ field holds only the ambient projection. The [run transcript][q-run],
 Rows 1, 2, 5, 8 and 16 use the input case of the parent's `queryNode`, `availableMap_node` and
 `liftNode` in [SentOracles][sent-api]. The prefix has no sent oracle: its export reads only its
 input, whose node name is `.inl` of that same input index at every partial transcript. The inclusion keeps that
-input index unchanged. The linked access and cost tests quantify over every relevant path and view,
+input index unchanged. The linked access and cost tests quantify over every relevant view,
 and use precisely that input query.
 
 Row 3's decision performs the dummy request and accepts the unit statement, and its output map is

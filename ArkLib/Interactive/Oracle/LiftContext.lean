@@ -198,27 +198,26 @@ def liftContext
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI) :
     OracleVerifier ambient protocol OuterIn OuterOut inputsO outputsO where
-  decide stmt path v := lens.stmt.lift stmt path <$> OptionT.mk
-    (simulateQ ((lens.inputRoute stmt path).withAmbient ambient)
-      (V.decide (lens.stmt.proj stmt) path v).run)
-  outputMap stmt path v := (lens.liftOracle stmt path).comp
+  decide stmt v := lens.stmt.lift stmt v.path <$> OptionT.mk
+    (simulateQ ((lens.inputRoute stmt v.path).withAmbient ambient)
+      (V.decide (lens.stmt.proj stmt) v).run)
+  outputMap stmt v := (lens.liftOracle stmt v.path).comp
     ((OracleMap.fst inputsO _).pair
-      ((V.outputMap (lens.stmt.proj stmt) path v).comp (lens.inputRoute stmt path)))
+      ((V.outputMap (lens.stmt.proj stmt) v).comp (lens.inputRoute stmt v.path)))
 
 /-- With its oracle queries answered from `data`, the lifted decision is the decision of `V` on the
-inner data `(lens.inputRoute stmt path).f data`, with an accepted statement lifted. -/
+inner data `(lens.inputRoute stmt v.path).f data`, with an accepted statement lifted. -/
 theorem liftContext_decideWith
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI) (stmt : OuterIn)
-    (path : Path protocol) (v : View protocol path) (data : (pathBundle inputsO protocol
-      path).Data) :
-    (V.liftContext lens).decideWith stmt path v data =
-      Option.map (lens.stmt.lift stmt path) <$>
-        V.decideWith (lens.stmt.proj stmt) path v ((lens.inputRoute stmt path).f data) := by
+    (v : ViewTranscript protocol) (data : (pathBundle inputsO protocol v.path).Data) :
+    (V.liftContext lens).decideWith stmt v data =
+      Option.map (lens.stmt.lift stmt v.path) <$>
+        V.decideWith (lens.stmt.proj stmt) v ((lens.inputRoute stmt v.path).f data) := by
   simp only [decideWith, liftContext, OptionT.run_map, OptionT.run_mk, simulateQ_map]
   congr 1
-  exact OracleMap.simulate_withAmbient (lens.inputRoute stmt path) data _
+  exact OracleMap.simulate_withAmbient (lens.inputRoute stmt v.path) data _
 
 /-- The lifted output data is the lens's output map applied to the outer input data and to the
 output data of `V` on the inner data. -/
@@ -226,23 +225,23 @@ theorem liftContext_outputMap_f
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI) (stmt : OuterIn)
-    (path' : Path protocol) (v : View protocol path') (data : (pathBundle inputsO protocol
-      path').Data) :
-    ((V.liftContext lens).outputMap stmt path' v).f data =
-      (lens.liftOracle stmt path').f
-        (data.1, (V.outputMap (lens.stmt.proj stmt) path' v).f ((lens.inputRoute stmt path').f
+    (v : ViewTranscript protocol) (data : (pathBundle inputsO protocol v.path).Data) :
+    ((V.liftContext lens).outputMap stmt v).f data =
+      (lens.liftOracle stmt v.path).f
+        (data.1, (V.outputMap (lens.stmt.proj stmt) v).f ((lens.inputRoute stmt v.path).f
           data)) :=
   rfl
 
 /-- An inner output, with its output data, is compatible with an inner input and its data at a
-path when the decision can return the statement on some view and oracle messages of that path,
-and the data is the output map's value there. -/
+path when the decision can return the statement on some view transcript with that path and some
+oracle messages along it, and the data is the output map's value there. -/
 def Compatible (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (stmt : InnerIn × inputsI.Data) (path : Path protocol)
     (t : OracleVerifier.Output InnerOut outputsI) : Prop :=
-  ∃ (v : View protocol path) (msgs : (oracleMessageBundle protocol path).Data),
-    some t.1 ∈ support (V.decideWith stmt.1 path v (stmt.2, msgs)) ∧
-      t.2 = (V.outputMap stmt.1 path v).f (stmt.2, msgs)
+  ∃ v : ViewTranscript protocol, v.path = path ∧
+    ∃ msgs : (oracleMessageBundle protocol v.path).Data,
+      some t.1 ∈ support (V.decideWith stmt.1 v (stmt.2, msgs)) ∧
+        t.2 = (V.outputMap stmt.1 v).f (stmt.2, msgs)
 
 end Lift
 
@@ -275,7 +274,11 @@ theorem liftContext_run
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
   refine bind_congr fun o => ?_
-  cases o <;> rfl
+  cases o with
+  | none => rfl
+  | some t =>
+    simp only [Function.comp_apply, Option.map_some, liftContext_outputMap_f, toView_path]
+    rfl
 
 /-- Running against a prover with a mapped output maps the prover output of the outcome. -/
 theorem run_mapOutput (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
@@ -303,7 +306,8 @@ theorem compatible_of_mem_support_run
   simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
   obtain ⟨⟨tr, out, ⟨⟩⟩, -, verdict, hv, rfl⟩ := h
   obtain ⟨t', rfl, rfl⟩ := Option.map_eq_some_iff.mp ht
-  exact ⟨toView protocol tr, oracleMessages protocol tr, support_simulateQ_subset _ _ hv, rfl⟩
+  exact ⟨toView protocol tr, toView_path protocol tr, viewMessages protocol tr,
+    support_simulateQ_subset _ _ hv, rfl⟩
 
 end Run
 
@@ -324,13 +328,13 @@ theorem compatible_of_mem_support_simulateQ
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : InnerIn × inputsI.Data)
     (tr : OracleTranscript protocol) {state final : σ} {t : InnerOut}
-    (h : (some t, final) ∈ support ((simulateQ impl (V.decideWith stmt.1 tr.path
-      (toView protocol tr) (stmt.2, oracleMessages protocol tr))).run state)) :
+    (h : (some t, final) ∈ support ((simulateQ impl (V.decideWith stmt.1 (toView protocol tr)
+      (stmt.2, viewMessages protocol tr))).run state)) :
     V.Compatible stmt tr.path
-      (t, (V.outputMap stmt.1 tr.path (toView protocol tr)).f (stmt.2, oracleMessages protocol
+      (t, (V.outputMap stmt.1 (toView protocol tr)).f (stmt.2, viewMessages protocol
         tr)) :=
-  ⟨toView protocol tr, oracleMessages protocol tr, mem_support_of_mem_support_simulateQ_run impl _
-    state h, rfl⟩
+  ⟨toView protocol tr, toView_path protocol tr, viewMessages protocol tr,
+    mem_support_of_mem_support_simulateQ_run impl _ state h, rfl⟩
 
 /-- The lifted decision accepts an output in the outer output language with positive probability
 exactly when the inner decision on the projected statement and data accepts an output whose lift
@@ -347,8 +351,7 @@ theorem validAcceptance_liftContext
         {t | lens.toStatementLens.lift stmt tr.path t ∈ outerOutputLanguage} := by
   rw [validAcceptance_iff_support, validAcceptance_iff_support]
   simp only [liftContext_decideWith, simulateQ_map, StateT.run_map, _root_.support_map,
-    Set.mem_image,
-    Prod.mk.injEq]
+    Set.mem_image, Prod.mk.injEq, liftContext_outputMap_f, toView_path]
   constructor
   · rintro ⟨state, t, final, ⟨⟨o, final'⟩, hmem, ho, rfl⟩, ht⟩
     obtain ⟨t', rfl, rfl⟩ := Option.map_eq_some_iff.mp ho
@@ -373,16 +376,21 @@ private theorem liftContext_liftWorld_run {ProverOut : OracleTranscript protocol
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
   refine bind_congr fun o => ?_
-  cases o <;> rfl
+  cases o with
+  | none => rfl
+  | some t =>
+    simp only [Function.comp_apply, Option.map_some, OracleVerifier.liftWorld,
+      liftContext_outputMap_f, toView_path]
+    rfl
 
 /-- A verdict reachable through the world embedding is compatible with the original verifier. -/
 theorem Compatible.of_liftWorld_coins
     {V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI} {stmt path t}
     (h : (V.liftWorld (ambient := unifSpec + ambient)).Compatible stmt path t) :
     V.Compatible stmt path t := by
-  obtain ⟨view, msgs, hv, hd⟩ := h
+  obtain ⟨view, hpath, msgs, hv, hd⟩ := h
   rw [decideWith_liftWorld_coins] at hv
-  exact ⟨view, msgs, mem_support_of_mem_support_liftComp _ _ _ hv, hd⟩
+  exact ⟨view, hpath, msgs, mem_support_of_mem_support_liftComp _ _ _ hv, hd⟩
 
 /-- If `V` is sound with error `ε` and the statement lens on statements with oracle data is sound
 for `V.Compatible`, the lifted verifier is sound with the same error. -/

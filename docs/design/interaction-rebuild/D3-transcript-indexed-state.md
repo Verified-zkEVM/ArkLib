@@ -12,7 +12,7 @@ them.
 | Observation | Type | Contains | Indexes |
 |---|---|---|---|
 | Shape path | `p : Path s` | Public messages (the branches taken) | Suffix trees, the oracle family `oracleMessageSpec s p` (record D6) |
-| Verifier view | `(p : Path s) × View s p` | Public messages and challenges as values; oracle positions as `PUnit` markers | The verifier's decision, the output oracle map |
+| Verifier view | `ViewTranscript s` | Public messages and challenges as values; oracle positions as `PUnit` markers | The verifier's decision, the output oracle map |
 | Full transcript | `Generic.Transcript l s` | Every move, including oracle payloads | Party outputs, strategy state, bookkeeping claims, state functions and extractors |
 
 **Outputs and state are indexed by the full transcript; trees by the shape path.** A party's
@@ -39,9 +39,9 @@ theorem PathAlong.mapMoves_id : mapMoves (MoveMap.id l) s tr = tr
 ArkLib states these as `Generic.Transcript.mapMoves g tr`, `Generic.Transcript.path_mapMoves g tr`
 (with `l` and `s` implicit) and `tr.path`.
 
-**The verifier view is the view transcripts over the shape path.** ArkLib defines a
-view role assignment that agrees with `oracleRoles` except that it erases the payload type of oracle
-positions, the move map that performs the erasure, and the view as `TranscriptAt viewRoles s p`:
+**The verifier view is the view transcript.** ArkLib defines a view role assignment that agrees
+with `oracleRoles` except that it erases the payload type of oracle positions, the move map that
+performs the erasure, and the view of a transcript as its image under that map:
 
 ```lean
 -- intended, not existing (ArkLib PR A)
@@ -53,31 +53,31 @@ def viewRoles : Lens OraclePoly rolePoly.{u} where
 -- identity on message and challenge moves, `fun _ => ⟨⟩` on oracle moves
 def eraseOracle : PathAlong.MoveMap oracleRoles viewRoles
 
-def View (s : FreeM OraclePoly PUnit) (p : Path s) : Type u :=
-  TranscriptAt viewRoles s p        -- {v : ViewTranscript s // v.path = p}
+def ViewTranscript (s : FreeM OraclePoly PUnit) : Type u := Generic.Transcript viewRoles s
 
-def toView (s) (tr : OracleTranscript s) : View s tr.path :=
-  ⟨Generic.Transcript.mapMoves eraseOracle tr, Generic.Transcript.path_mapMoves eraseOracle tr⟩
+def toView (s) (tr : OracleTranscript s) : ViewTranscript s :=
+  Generic.Transcript.mapMoves eraseOracle tr
 ```
 
-The decision is typed against the shape path and the view over it:
+The decision is typed against one view transcript, with the oracle family at its path:
 
 ```lean
--- intended, not existing
-decide : StmtIn → (p : Path s) → View s p →
-  OptionT (OracleComp (oSpec + [OStmtIn]ₒ + oracleMessageSpec s p)) StmtOut
--- in a run: decide stmt tr.path (toView s tr)
+decide : StmtIn → (v : ViewTranscript s) →
+  OptionT (OracleComp (oSpec + [OStmtIn]ₒ + oracleMessageSpec s v.path)) StmtOut
+-- in a run: decide stmt (toView s tr)
 ```
 
-The call needs no cast: the oracle family is indexed by `p`, which is the run's shape path
-itself, and the view carries the equation `v.path = p` as a proof (it is a `TranscriptAt`) rather
-than in a type index. The decision reads public messages and challenges as values from `v` (or
-`p`) and reaches oracle payloads only by queries to `oracleMessageSpec s p`, answered from the same run
-(record D4).
+The decision reads public messages and challenges as values from `v` and reaches oracle payloads
+only by queries to `oracleMessageSpec s v.path`, answered from the same run (record D4). The run
+records its oracle messages on `tr.path`, and `(toView s tr).path = tr.path` holds only by a
+proof (`Generic.Transcript.path_mapMoves`). One definition, `viewMessages` in
+`ArkLib/Interactive/Oracle/Message.lean`, reads the oracle messages of `tr` at the view's path by
+recursion on the protocol, and `viewMessages_eq` relates it to `oracleMessages` at `tr.path`.
+Every other statement reaches the transport through these two.
 
-For a plain role assignment every move is public: the view role assignment is `plainRoles`, the move map is
-the identity (`mapMoves_id`), and `PlainView s p` is `TranscriptAt plainRoles s p`, the full
-transcripts with shape path `p`, so the plain view carries every move.
+For a plain role assignment every move is public: the view role assignment is `plainRoles`, the
+move map is the identity (`mapMoves_id`), and the plain verifier decides on the full transcript
+`Transcript s`, which carries every move.
 
 **Who may read the full transcript.** A claim may be indexed by the full transcript for
 bookkeeping. Round-by-round state functions and extractors read the full transcript, including
@@ -108,6 +108,11 @@ That is a cast in the index type of `OracleComp`, and every statement about the 
 it. Passing `p` explicitly and keeping the equation inside the fibre indexes the decision and the
 oracle implementation of record D6 by the same `p`.
 
+An earlier version of this record adopted that fibre, `View s p`, for this reason. While output
+types were indexed by the shape path, the casts reached about 15 public lemmas. Output types are
+now plain (record D6), so the library uses the free-standing view transcript, and the
+identification lives in `viewMessages` and its lemmas alone.
+
 ## Alternatives considered
 
 - **Decision on the full `Transcript`, with a no-payload convention.** Not enforced, and the
@@ -117,10 +122,11 @@ oracle implementation of record D6 by the same `p`.
   tr = decide stmt tr'` whenever the two transcripts have the same view). This is a proof
   obligation on every verifier, and it leaves the same acceptance test with nothing to check.
 - **A free-standing view transcript `ViewTranscript s`, with the projection law outside the
-  type.** Introduces the `OracleComp` index casts described above.
+  type.** Introduces the `OracleComp` index casts described above. This is now the library's form,
+  with the transport in `viewMessages` (see the end of the section above).
 - **Decision on the shape path plus a separate list of challenges** (the legacy form, adapted).
   Challenges sit at tree nodes whose existence depends on earlier public messages, so "the list of
-  challenges" is itself a dependent type over the shape path; `View s p` supplies it.
+  challenges" is itself a dependent type over the shape path; the view transcript supplies it.
 - **A second tree for the verifier, converted from the protocol tree.** Excluded: no lens is used
   as a conversion between tree types.
 - **Indexing state by the shape path.** Loses challenge dependence, which Sumcheck's running
@@ -132,12 +138,13 @@ oracle implementation of record D6 by the same `p`.
   `Transcript` (records D0 and D5). No output is indexed by `Path` except through `tr.path`
   (`projectPathAlong`). P also adds `PathAlong.MoveMap`,
   `mapMoves`, `projectPathAlong_mapMoves` and `mapMoves_id`.
-- A provides `viewRoles`, `eraseOracle`, `View`, `toView`, and the decision and output oracle map
-  (record D6) typed against `(p, View s p)`. Composition splits views along `Path.append` (record D5).
+- A provides `viewRoles`, `eraseOracle`, `toView`, and the decision and output oracle map
+  (record D6) typed against the view transcript. Composition splits view transcripts with
+  `Generic.Transcript.split` (record D5).
 - Exported oracle claims depend on the statement, the view and the input and message oracles,
   never on raw payloads.
 
-**Acceptance tests.** In A: a decision written against `View` that therefore cannot read an
+**Acceptance tests.** In A: a decision written against the view transcript that cannot read an
 oracle payload as a value; a recorded challenge changes a dependent output without changing the
 shape path; `toView` on a mixed message/oracle/challenge tree, and a run that calls the decision on
 `toView` with no cast. In P: `mapMoves_id` and `projectPathAlong_mapMoves`.

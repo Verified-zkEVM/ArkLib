@@ -23,8 +23,8 @@ theorem decideWith_behaviorIntervalVerifier (start count : ℕ) (bound : start +
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
     (tr : OracleTranscript (protocol R deg count)) :
     (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start count bound).decideWith
-      stmt _ (toView _ tr)
-      (data, oracleMessages _ tr) = pure (intervalVerdict D count
+      stmt (toView _ tr)
+      (data, viewMessages _ tr) = pure (intervalVerdict D count
         (intervalInitial start count bound stmt) tr) :=
   Interpreted.simulate_verifier (QueryImpl.id' ambient) _ _ _ _ _ _
 
@@ -35,18 +35,18 @@ noncomputable def behaviorPublicIntervalCompatibility (start count : ℕ)
       (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega))
       (fun _ => behaviorIntervalVerifier (n := n) (deg := deg) D ambient
         (1 + start) count (by omega)) where
-  outputMap _ _ _ := OracleMap.fst _ _
-  agrees _ _ _ _ _ _ := rfl
+  outputMap _ _ := OracleMap.fst _ _
+  agrees _ _ _ _ _ := rfl
 
 /-- The public suffix receives exactly the input behavior and its own oracle messages. -/
 theorem suffixRoute_behaviorPublicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
     (msg : R⦃≤ deg⦄[X]) (r : R) (tail : OracleTranscript (protocol R deg count)) :
     (OracleVerifier.suffixRoute (protocol₂ := fun _ => protocol R deg count)
-      (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)) stmt _
+      (behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)) stmt
       (toView _ (consTranscript msg r tail))).f
-        (data, oracleMessages _ (consTranscript msg r tail)) =
-        (data, oracleMessages _ tail) := by
+        (data, viewMessages _ (consTranscript msg r tail)) =
+        (data, viewMessages _ tail) := by
   apply Prod.ext <;> rfl
 
 /-- Appending the public interval interfaces composes their actual decisions. -/
@@ -58,14 +58,14 @@ theorem decideWith_append_behaviorPublicInterval (start count : ℕ) (bound : st
       (fun _ => behaviorIntervalVerifier (n := n) (deg := deg) D ambient
         (1 + start) count (by omega))
       (behaviorPublicIntervalCompatibility ambient D start count bound)).decideWith
-        stmt _ (toView _ tr)
-        (data, oracleMessages _ tr) = pure
+        stmt (toView _ tr)
+        (data, viewMessages _ tr) = pure
       ((intervalVerdict D 1 (intervalInitial start 1 (by omega) stmt)
         (roundTranscript (Interpreted.message tr) (Interpreted.challenge tr))).bind fun mid =>
           intervalVerdict D count (intervalInitial (1 + start) count (by omega) mid)
             (Interpreted.tail tr)) := by
   rcases tr with ⟨msg, r, tail⟩
-  erw [OracleVerifier.append_decideWith, split_toView_round, prefixRoute_round]
+  erw [OracleVerifier.append_decideWith, prefixRoute_round]
   refine (congrArg (fun z => z >>= _)
     (decideWith_behaviorIntervalVerifier ambient D start 1 (by omega) stmt data
       (roundTranscript msg r))).trans ?_

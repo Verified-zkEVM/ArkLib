@@ -40,7 +40,7 @@ abbrev taggedOutput : Relation (ℕ × Bool) := taggedInput
 
 /-- Accept an even number and return it. -/
 def evenVerifier : Verifier emptySpec zero ℕ ℕ where
-  decide n _ _ := if n % 2 = 0 then pure n else failure
+  decide n _ := if n % 2 = 0 then pure n else failure
 
 /-- The honest prover returns its statement. -/
 def evenReduction : Reduction emptySpec zero ℕ (fun _ => Unit) ℕ (fun _ => ℕ) where

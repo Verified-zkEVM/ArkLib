@@ -54,21 +54,21 @@ def stepDraw : (c : ChallengeNode oracleRoles stepProtocol) →
 /-- Accept the message `m` when it is the statement plus the challenge, and forward the inputs. -/
 def stepVerifier (B : OracleBundle) :
     OracleVerifier coin stepProtocol ℕ ℕ B B where
-  decide stmt _ v := OptionT.mk do
-    let c : ℕ := v.val.1
-    let m : ℕ := v.val.2.1
+  decide stmt v := OptionT.mk do
+    let c : ℕ := v.1
+    let m : ℕ := v.2.1
     pure (if m = stmt + c then some m else none)
-  outputMap _ _ _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The message of a step view. -/
-def stepMessage {path : Path stepProtocol} (v : View stepProtocol path) : ℕ := v.val.2.1
+def stepMessage (v : ViewTranscript stepProtocol) : ℕ := v.2.1
 
 /-- The step decision accepts only its message. -/
 def stepAccepts (B : OracleBundle) : OracleVerifier.Accepts (stepVerifier B) where
-  out _ _ v _ := stepMessage v
-  outQ _ _ v := pure (stepMessage v)
-  simulateQ_outQ _ _ _ _ := rfl
-  accepted stmt path v data t h := by
+  out _ v _ := stepMessage v
+  outQ _ v := pure (stepMessage v)
+  simulateQ_outQ _ _ _ := rfl
+  accepted stmt v data t h := by
     simp only [OracleVerifier.decideWith, stepVerifier, OptionT.run_mk, simulateQ_pure] at h
     split at h
     · exact Option.some.inj (eq_of_mem_support_pure _ h)
@@ -151,17 +151,17 @@ abbrev cellSlot (_ : PUnit) : OracleBundle :=
 def lookupProtocol : OracleProtocol := .liftBind (.message ℕ) fun _ => .pure ⟨⟩
 
 /-- The index of a lookup view. -/
-def lookupIndex {path : Path lookupProtocol} (v : View lookupProtocol path) : ℕ := v.val.1
+def lookupIndex (v : ViewTranscript lookupProtocol) : ℕ := v.1
 
 /-- Read the input oracle at the index the prover sent, accept the answer, and forward the
 inputs. -/
 def lookupVerifier (StmtIn : Type) :
     OracleVerifier coin lookupProtocol StmtIn ℕ cells cells where
-  decide _ path v := OptionT.mk do
-    let y : ℕ ← liftM ((coin + (pathBundle cells lookupProtocol path).spec).query
+  decide _ v := OptionT.mk do
+    let y : ℕ ← liftM ((coin + (pathBundle cells lookupProtocol v.path).spec).query
       (.inr (.inl ⟨⟨⟩, lookupIndex v⟩)))
     pure (some y)
-  outputMap _ _ _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The lookup protocol has no challenges. -/
 def lookupDraw : (c : ChallengeNode oracleRoles lookupProtocol) →
@@ -172,11 +172,11 @@ def lookupDraw : (c : ChallengeNode oracleRoles lookupProtocol) →
 /-- The lookup decision accepts the oracle's answer at the index, which takes one query to
 compute. -/
 def lookupAccepts (StmtIn : Type) : OracleVerifier.Accepts (lookupVerifier StmtIn) where
-  out _ _ v data := data.1 ⟨⟩ (lookupIndex v)
-  outQ _ path v := liftM ((pathBundle cells lookupProtocol path).spec.query (.inl ⟨⟨⟩,
+  out _ v data := data.1 ⟨⟩ (lookupIndex v)
+  outQ _ v := liftM ((pathBundle cells lookupProtocol v.path).spec.query (.inl ⟨⟨⟩,
     lookupIndex v⟩))
-  simulateQ_outQ _ _ _ _ := rfl
-  accepted _ _ _ _ t h := by
+  simulateQ_outQ _ _ _ := rfl
+  accepted _ _ _ t h := by
     simp only [OracleVerifier.decideWith, lookupVerifier, OptionT.run_mk] at h
     exact Option.some.inj (eq_of_mem_support_pure _ h)
 
@@ -188,9 +188,9 @@ def queriedLookups : StageChain.Composed coin ℕ cells ℕ cells :=
 /-- The same two lookups composed with `StageChain.Composed.consFree`. -/
 def freeLookups : StageChain.Composed coin ℕ cells ℕ cells :=
   .consFree lookupProtocol (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ)
-    (fun _ _ => OracleMap.fst _ _) (fun _ => rfl)
+    (fun _ => OracleMap.fst _ _) (fun _ => rfl)
     (fun _ => .consFree lookupProtocol (lookupVerifier ℕ) lookupDraw (lookupAccepts ℕ)
-      (fun _ _ => OracleMap.fst _ _) (fun _ => rfl) (fun _ => .nil cells)
+      (fun _ => OracleMap.fst _ _) (fun _ => rfl) (fun _ => .nil cells)
       fun _ => StageChain.Composed.nil_free _)
     fun _ => StageChain.Composed.consFree_free _ _ _ _ _ _ _ _
 
@@ -208,18 +208,19 @@ def lookupTranscript : OracleTranscript queriedLookups.chain.protocol :=
   ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩
 
 /-- The input oracle answers `n + 100`. -/
-def lookupData : (pathBundle cells queriedLookups.chain.protocol lookupTranscript.path).Data :=
-  (fun _ n => n + 100, oracleMessages _ lookupTranscript)
+def lookupData :
+    (pathBundle cells queriedLookups.chain.protocol (toView _ lookupTranscript).path).Data :=
+  (fun _ n => n + 100, viewMessages _ lookupTranscript)
 
 -- Through `cons`, each boundary first recomputes the earlier stage's accepted statement, so one
 -- query to the output oracle makes three input queries.
 example : (queryCount lookupData
-    (queriedLookups.verifier.outputMap 0 lookupTranscript.path (toView _ lookupTranscript))
+    (queriedLookups.verifier.outputMap 0 (toView _ lookupTranscript))
     ⟨⟨⟩, (0 : ℕ)⟩ == 3) = true := by decide
 
 -- Through `consFree`, it makes one.
 example : (queryCount lookupData
-    (freeLookups.verifier.outputMap 0 lookupTranscript.path (toView _ lookupTranscript))
+    (freeLookups.verifier.outputMap 0 (toView _ lookupTranscript))
     ⟨⟨⟩, (0 : ℕ)⟩ == 1) = true := by decide
 
 -- Both chains decide alike: the second lookup accepts the answer at index 3.
@@ -267,15 +268,15 @@ def zeroDraw : (c : ChallengeNode oracleRoles zero) →
 
 /-- Accept an even statement `n` with the output `n + 2`, and forward the inputs. -/
 def evenVerifier : OracleVerifier coin zero ℕ ℕ noOracles noOracles where
-  decide stmt _ _ := OptionT.mk (pure (if stmt % 2 = 0 then some (stmt + 2) else none))
-  outputMap _ _ _ := OracleMap.fst _ _
+  decide stmt _ := OptionT.mk (pure (if stmt % 2 = 0 then some (stmt + 2) else none))
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The even decision accepts only the statement plus 2. -/
 def evenAccepts : OracleVerifier.Accepts evenVerifier where
-  out stmt _ _ _ := stmt + 2
-  outQ stmt _ _ := pure (stmt + 2)
-  simulateQ_outQ _ _ _ _ := rfl
-  accepted stmt path v data t h := by
+  out stmt _ _ := stmt + 2
+  outQ stmt _ := pure (stmt + 2)
+  simulateQ_outQ _ _ _ := rfl
+  accepted stmt v data t h := by
     simp only [OracleVerifier.decideWith, evenVerifier, OptionT.run_mk, simulateQ_pure] at h
     split at h
     · exact Option.some.inj (eq_of_mem_support_pure _ h)

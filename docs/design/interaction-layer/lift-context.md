@@ -88,11 +88,11 @@ and the transfers built on it.
   law, and `OracleMap.withAmbient` already turns a map into a query router for decisions, as
   in oracle composition. The oracle lens reuses both.
 - **Output oracle maps that read the inner output statement.** The core's `outputMap` sees
-  the input statement, the path and the view, not the decision's result, because a decision
+  the input statement and the view transcript, not the decision's result, because a decision
   may query ambient oracles that a pure map cannot. The lifted output map keeps this
   restriction. A lift that needs the inner output statement must recompute it. For composition,
   `OracleVerifier.OutputCompatibility` recomputes the intermediate statement from the input
-  statement, the path and the view. The lens receives only the outer input statement and the
+  statement and the view. The lens receives only the outer input statement and the
   shape path, not the view, so it can recompute only values that those two determine. A value
   that depends on a challenge must be carried in the inner output oracle data (see
   [What the oracle lens sees](#what-the-oracle-lens-sees)).

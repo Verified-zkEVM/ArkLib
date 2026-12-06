@@ -62,12 +62,12 @@ private theorem log_left {ι κ A : Type} {a : OracleSpec ι} {b : OracleSpec κ
 /-- The compiled decision logs the keyed answers from completion and then the source decision. -/
 theorem FiatShamir.liftComp_logged_decide (V : Verifier ambient protocol StmtIn StmtOut)
     (stmt : StmtIn)
-    (path' : Path compiled) (tr : PlainView compiled path') :
-    liftComp (V.fiatShamir.decide stmt path' tr).run.withQueryLog (unifSpec + World) =
+    (proof : Transcript compiled) :
+    liftComp (V.fiatShamir.decide stmt proof).run.withQueryLog (unifSpec + World) =
       (do
-        let path := Protocol.narg.pathEquiv path'
+        let path := Protocol.narg.pathEquiv proof.path
         let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
-        let z ← simulateQ QueryImpl.verifierWithCoins (V.decide stmt path view).run.withQueryLog
+        let z ← simulateQ QueryImpl.verifierWithCoins (V.decide stmt view.1).run.withQueryLog
         pure (z.1, verifierLog stmt view z.2)) := by
   let route := QueryImpl.ofLift World (OracleComp (unifSpec + World))
   have left {A : Type} (x : OracleComp ambient A) :
@@ -98,8 +98,8 @@ local notation "Payload" => fun (_ : StmtIn) (path : Path protocol) => ProverOut
 local notation "RunOutcome" => SROutcome ambient StmtIn protocol Payload StmtOut
 
 /-- Decode an SR payload using the one-message decoder at its accepted verdict. -/
-def FiatShamir.srWitness (D : Decoder) (stmt : StmtIn) (path' : Path protocol) (_view : PlainView
-    protocol path')
+def FiatShamir.srWitness (D : Decoder) (stmt : StmtIn) (path' : Path protocol)
+    (_view : TranscriptAt plainRoles protocol path')
     (t : StmtOut) (out : ProverOut ⟨path', ()⟩) :
     Option (outputRelation.Witness t) :=
   (D stmt).witness ⟨⟨path', ()⟩, out, some t⟩ t rfl

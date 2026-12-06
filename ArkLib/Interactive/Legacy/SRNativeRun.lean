@@ -37,7 +37,7 @@ private abbrev nativeFixed (table : QueryImpl LegacySpec Id) :
     pSpec) table)
 
 private def fixedView (table : QueryImpl LegacySpec Id) (stmt : StmtIn) (path : Path Tree) :
-    PlainView Tree path :=
+    TranscriptAt plainRoles Tree path :=
   completeWith (m := Id) Tree path (fun c =>
     (srAnswerEquiv StmtIn Salt pSpec (stmt, c)).symm (table (srKeyEquiv StmtIn Salt pSpec (stmt,
       c))))
@@ -62,8 +62,8 @@ private theorem simulate_nativeCompletion (table : QueryImpl LegacySpec Id)
 private theorem simulate_nativeVerify (V : _root_.Verifier emptySpec.{0, 0} StmtIn T pSpec)
     (table : QueryImpl LegacySpec Id) (stmt : StmtIn) (path : Path Tree) :
     simulateQ (nativeFixed table)
-      (simulateQ QueryImpl.verifierWithCoins ((embedSaltedVerifier Salt V).decide stmt path
-        (fixedView table stmt path)).run.withQueryLog) =
+      (simulateQ QueryImpl.verifierWithCoins ((embedSaltedVerifier Salt V).decide stmt
+        (fixedView table stmt path).1).run.withQueryLog) =
       pure ((V.verify stmt ((srPathMessages pSpec path.2).transcriptOfTable (stmt, path.1)
         table)).run.runEmpty, []) := by
   change simulateQ (nativeFixed table) (simulateQ QueryImpl.verifierWithCoins

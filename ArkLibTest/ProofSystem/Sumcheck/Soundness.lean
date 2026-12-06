@@ -442,10 +442,10 @@ noncomputable def oneInput : (ZMod 5)⦃≤ 0⦄[X Fin 1] :=
 example {ι : Type} (amb : OracleSpec ι) (impl : QueryImpl amb ProbComp) :
     let tr := consTranscript (n := 0) oneMessage (0 : ZMod 5) ⟨⟩
     simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily (ZMod 5) 1 0)
-      (protocol (ZMod 5) 0 1) tr.path).answer
-        ((fun _ => oneInput), oracleMessages _ tr)))
+      (protocol (ZMod 5) 0 1) (toView _ tr).path).answer
+        ((fun _ => oneInput), viewMessages _ tr)))
       ((indexedVerifier (ZMod 5) 0 1 ([0, 0] : List (ZMod 5)).get amb).decide
-        ⟨2, Fin.elim0⟩ _ (toView _ tr)).run =
+        ⟨2, Fin.elim0⟩ (toView _ tr)).run =
       (pure (some ⟨1, Fin.snoc Fin.elim0 0⟩) :
         ProbComp (Option (RoundStatement (ZMod 5) 1 (Fin.last 1)))) := by
   intro tr

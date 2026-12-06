@@ -39,11 +39,11 @@ def SRProver.ofProverStrategy (stmt : StmtIn)
 types it. -/
 def SRProver.ofTranscriptProverStrategy {Payload : Transcript protocol' → Type} (stmt : StmtIn)
     (p : ProverStrategy (unifSpec + ambient) protocol' Payload) :
-    SRProver ambient StmtIn protocol' (fun _ path => (view : PlainView protocol' path)
+    SRProver ambient StmtIn protocol' (fun _ path => (view : TranscriptAt plainRoles protocol' path)
       × Payload view.1) :=
   SRProver.ofProverStrategy
-    (Out := fun _ path => (view : PlainView protocol' path) × Payload view.1) stmt
-    (Strategy.mapOutput (fun tr output => ⟨toPlainView protocol' tr, output⟩) p)
+    (Out := fun _ path => (view : TranscriptAt plainRoles protocol' path) × Payload view.1) stmt
+    (Strategy.mapOutput (fun tr output => ⟨⟨tr, rfl⟩, output⟩) p)
 
 /-- Keep the input statement, transcript, prover output and verdict of a state-restoration run. -/
 def SROutcome.toOutcome (result : SROutcome ambient StmtIn protocol' Out StmtOut) :
@@ -72,14 +72,14 @@ private theorem map_srGame_ofProverStrategy (V : Verifier verifierSpec protocol'
           (sampler plainRoles protocol' QueryImpl.challengeWithCoins))
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Generic.Transcript.path tr))
       let verdict ← simulateQ QueryImpl.verifierWithCoins
-        ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) view).run
+        ((V.liftWorld embedding).decide stmt view.1).run
       pure ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
         cast (congrArg (fun _ => Option StmtOut) view.2.symm) verdict⟩) := by
   let finish (z : (stmt : StmtIn) × (path : Path protocol') × Out stmt path) :
       OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol'))
         ((stmt : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt tr.path) StmtOut) := do
     let view ← simulateQ QueryImpl.challengeWithCoins (complete z.1 z.2.1)
-    let decision := ((V.liftWorld embedding).decide z.1 z.2.1 view).run
+    let decision := ((V.liftWorld embedding).decide z.1 view.1).run
     let ⟨verdict, _⟩ ← simulateQ QueryImpl.verifierWithCoins decision.withQueryLog
     pure ⟨z.1, view.1, cast (congrArg (Out z.1) view.2.symm) z.2.2,
       cast (congrArg (fun _ => Option StmtOut) view.2.symm) verdict⟩
@@ -94,7 +94,7 @@ private theorem map_srGame_ofProverStrategy (V : Verifier verifierSpec protocol'
   dsimp only
   apply bind_congr
   intro view
-  let decision := ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) view).run
+  let decision := ((V.liftWorld embedding).decide stmt view.1).run
   let pack (verdict : Option StmtOut) :
       (stmt : StmtIn) × Outcome plainRoles protocol' (fun tr => Out stmt tr.path) StmtOut :=
     ⟨stmt, view.1, cast (congrArg (Out stmt) view.2.symm) out,
@@ -174,14 +174,13 @@ theorem Verifier.experiment_srGame_ofTranscriptProverStrategy {Payload : Transcr
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
       (srGame V (SRProver.ofTranscriptProverStrategy stmt p) embedding) =
       (fun obs : Outcome plainRoles protocol' Payload StmtOut =>
-        ⟨stmt, obs.1, ⟨toPlainView protocol' obs.1, obs.2.1⟩, obs.2.2⟩) <$>
+        ⟨stmt, obs.1, ⟨⟨obs.1, rfl⟩, obs.2.1⟩, obs.2.2⟩) <$>
         (world.prod (.cached _)).experiment (V.runWithCoins stmt p embedding) := by
   unfold SRProver.ofTranscriptProverStrategy
   have agreement := V.experiment_srGame_ofProverStrategy
-    (Out := fun _ path => (view : PlainView protocol' path) × Payload view.1) world stmt
-    (Strategy.mapOutput (fun tr out => ⟨toPlainView protocol' tr, out⟩) p) embedding
+    (Out := fun _ path => (view : TranscriptAt plainRoles protocol' path) × Payload view.1) world
+    stmt (Strategy.mapOutput (fun tr out => ⟨⟨tr, rfl⟩, out⟩) p) embedding
   erw [agreement, runWithCoins_mapOutput, StatefulOracle.experiment_map, Functor.map_map]
-  rfl
 
 end Cached
 

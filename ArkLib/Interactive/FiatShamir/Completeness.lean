@@ -32,7 +32,7 @@ variable {protocol : Protocol} {StmtOut : Type} {ProverOut : Transcript
 
 /-- Read the prover's optional claim from its retained transcript and payload. -/
 def readStatement (read : ∀ tr, ProverOut tr → Option StmtOut) {path : Path protocol}
-    (out : (view : PlainView protocol path) × ProverOut view.1) : Option StmtOut :=
+    (out : (view : TranscriptAt plainRoles protocol path) × ProverOut view.1) : Option StmtOut :=
   read out.1.1 out.2
 
 /-- Decode an optional witness for the accepted statement by reading the retained transcript,
@@ -40,7 +40,7 @@ payload and verdict as an interactive outcome. -/
 def readWitness {outputRelation : Relation StmtOut}
     (read : ∀ obs : Outcome plainRoles protocol ProverOut StmtOut, ∀ t,
       obs.2.2 = some t → Option (outputRelation.Witness t))
-    {path : Path protocol} (out : (view : PlainView protocol path) × ProverOut view.1)
+    {path : Path protocol} (out : (view : TranscriptAt plainRoles protocol path) × ProverOut view.1)
     (verdict : Option StmtOut)
     (t : StmtOut) (h : verdict = some t) : Option (outputRelation.Witness t) :=
   match path, out with

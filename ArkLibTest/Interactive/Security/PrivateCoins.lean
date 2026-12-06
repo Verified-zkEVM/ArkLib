@@ -34,9 +34,9 @@ def prover : ProverStrategy (unifSpec + world) tree (fun _ => Unit) := do
 
 /-- The verifier accepts when the service is enabled and the prover sends true. -/
 def verifier : Verifier service tree Unit Unit where
-  decide _ path _ := do
+  decide _ tr := do
     let enabled ← liftM (service.query ())
-    guard (enabled && path.1)
+    guard (enabled && tr.1)
     pure ()
 
 /-- The stateless world enables the service and echoes natural-number queries. -/

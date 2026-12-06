@@ -86,7 +86,7 @@ def extractionProgram (V : NARG.Verifier world StmtIn P StmtOut)
     OracleComp (unifSpec + world) ((stmt : StmtIn) × RunOutcome × Option (WitIn stmt)) := do
   let (z, log) ← adv.nargProgram.withQueryLog
   let tr : Transcript compiledProtocol := ⟨z.2.1, ()⟩
-  let (verdict, decision) ← liftComp (V.decide z.1 tr.path (toPlainView _ tr)).run.withQueryLog
+  let (verdict, decision) ← liftComp (V.decide z.1 tr).run.withQueryLog
     (unifSpec + world)
   let obs : RunOutcome := ⟨tr, z.2.2, verdict⟩
   let wit ← match h : obs.2.2 with
@@ -154,7 +154,7 @@ theorem adaptiveRun_eq (V : NARG.Verifier world StmtIn P StmtOut) (adv : Adaptiv
     V.adaptiveRun adv = simulateQ QueryImpl.proverWithCoins (do
       let (stmt, ⟨p, out⟩) ← adv.nargProgram
       let tr : Transcript compiledProtocol := ⟨p, ()⟩
-      let v ← liftComp (V.decide stmt tr.path (toPlainView _ tr)).run (unifSpec + world)
+      let v ← liftComp (V.decide stmt tr).run (unifSpec + world)
       pure (stmt, (⟨tr, out, v⟩ : RunOutcome))) := by
   unfold Interactive.Verifier.adaptiveRun AdaptiveProver.nargProgram
   simp only [NARG.Verifier.runWithCoins_eq, simulateQ_bind, bind_assoc]

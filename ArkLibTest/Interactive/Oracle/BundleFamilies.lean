@@ -326,11 +326,11 @@ def viewVerifier {Response : (n : Name) → Query n → Type}
     OracleVerifier (PEmpty →ₒ PUnit) (.pure ⟨⟩ : OracleProtocol)
       PUnit (Response (name (select x)) query)
       (viewBundle answer name select) noOutputs where
-  decide _ path _ := liftM
+  decide _ v := liftM
     (((PEmpty →ₒ PUnit) +
       (pathBundle (viewBundle answer name select)
-        (.pure ⟨⟩ : OracleProtocol) path).spec).query (.inr (.inl ⟨x, query⟩)))
-  outputMap _ _ _ :=
+        (.pure ⟨⟩ : OracleProtocol) v.path).spec).query (.inr (.inl ⟨x, query⟩)))
+  outputMap _ _ :=
     { f := fun _ x => x.elim
       impl := ⟨fun query => query.1.elim⟩
       law := fun _ query => query.1.elim }

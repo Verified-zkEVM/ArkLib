@@ -63,15 +63,10 @@ example : firstMove round = "message" := rfl
 /-! ### Verifiers and reductions -/
 
 /-- A verifier for `round` that accepts exactly when the challenge bit is `true`, stated on the
-readable transcript. The bit has type `Bool`, so it can be the condition of an `if` directly. -/
-def acceptOnTrue : Readable.Verifier []ₒ round Unit Unit where
-  decide _ tr := if tr.2.1 then pure () else failure
-
-/-- In the library form, the verifier makes the same decision on the view of a transcript. -/
-example (tr : Readable.Transcript round) :
-    acceptOnTrue.toVerifier.decide () tr.path (toPlainView round tr.toTranscript) =
-      acceptOnTrue.decide () tr := by
-  simp
+readable form of the transcript. The bit has type `Bool` there, so it can be the condition of an
+`if` directly. -/
+def acceptOnTrue : Verifier []ₒ round Unit Unit where
+  decide _ tr := if (Readable.Transcript.ofTranscript tr).2.1 then pure () else failure
 
 /-- A proof for `round`: the readable prover and verifier, with outputs `Unit`. -/
 def roundProof :
@@ -116,11 +111,11 @@ def sendDouble' : OracleProverStrategy []ₒ oracleRound (fun _ => Unit) :=
 example : (sendDouble : OracleProverStrategy []ₒ oracleRound (fun _ => Unit)) = sendDouble' := rfl
 
 /-- An oracle verifier for `oracleRound` that accepts exactly when the challenge bit is `true`,
-stated on the readable view. It has no input oracles and no output oracles. -/
+stated on the readable form of the view. It has no input oracles and no output oracles. -/
 def acceptOnTrueOracle :
-    Readable.OracleVerifier []ₒ oracleRound Unit Unit OracleBundle.empty
+    OracleVerifier []ₒ oracleRound Unit Unit OracleBundle.empty
       OracleBundle.empty where
-  decide _ v := if v.1 then pure () else failure
+  decide _ v := if (Readable.ViewTranscript.ofTranscript v).1 then pure () else failure
   outputMap _ _ := { f := fun _ => (), impl := ⟨fun q => q.elim⟩, law := fun _ q => q.elim }
 
 /-- An oracle proof for `oracleRound`: the readable oracle prover and oracle verifier. -/

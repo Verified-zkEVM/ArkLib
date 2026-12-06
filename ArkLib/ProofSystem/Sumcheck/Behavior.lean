@@ -78,11 +78,11 @@ def behaviorIntervalVerifier (D : Fin d → R) {ι : Type} (ambient : OracleSpec
     OracleVerifier ambient (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
       (RoundStatement R n ⟨count + start, by omega⟩)
       (evaluationFamily R (Fin n → R)) (evaluationFamily R (Fin n → R)) where
-  decide stmt p v :=
+  decide stmt v :=
     (foldVerifier R deg ambient (evaluationFamily R (Fin n → R))
       (intervalCheck D) IntervalClaim.finish count).decide
-      (intervalInitial start count bound stmt) p v
-  outputMap _ _ _ := OracleMap.fst _ _
+      (intervalInitial start count bound stmt) v
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The arbitrary-behavior interval is the same interaction-layer passive fold, with its original
 data retained, without assuming that those answers have a polynomial realization. -/

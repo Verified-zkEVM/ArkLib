@@ -376,7 +376,7 @@ to the oracle nodes of the run. -/
 def firstCheck (stmt : Spec.StatementRound R (k + 1) 0)
     (tr : OracleTranscript (protocol R deg (k + 1))) :
     OracleComp (ambient + (pathBundle (Spec.polynomialFamily R (k + 1) deg) _
-      tr.path).spec)
+      (toView _ tr).path).spec)
       (Option (Spec.StatementRound R (k + 1) (0 : Fin (k + 1)).succ)) :=
   simulateQ (decisionLift R deg (k + 1) ambient _) (simulateQ (route R deg (k + 1) _)
     (simulateQ (Spec.leftMessageQuery R deg k) (roundCheck R deg (k + 1) D ambient 0 stmt
@@ -389,9 +389,9 @@ abbrev checkHandler (amb : QueryImpl ambient (OracleComp full))
     (data : ∀ i, Spec.OracleStatement R (k + 1) deg i)
     (tr : OracleTranscript (protocol R deg (k + 1))) :
     QueryImpl (ambient + (pathBundle (Spec.polynomialFamily R (k + 1) deg) _
-      tr.path).spec) (OracleComp full) :=
+      (toView _ tr).path).spec) (OracleComp full) :=
   QueryImpl.addLift amb ((pathBundle (Spec.polynomialFamily R (k + 1) deg) _
-      tr.path).answer (data, oracleMessages _ tr))
+      (toView _ tr).path).answer (data, viewMessages _ tr))
 
 omit [SampleableType R] in
 /-- When the first round's check fails, the logged decision rejects and its log is the log of
@@ -401,7 +401,7 @@ theorem decide_log_badFirst (amb : QueryImpl ambient (OracleComp full))
     (msg : R⦃≤ deg⦄[X]) (chal : R) (tail : OracleTranscript (protocol R deg k))
     (h : ∑ x ∈ Finset.univ.map D, msg.val.eval x ≠ stmt.target) :
     (simulateQ (checkHandler amb data (consTranscript msg chal tail)).withLogging
-        ((verifier R deg (k + 1) D ambient).decide stmt _
+        ((verifier R deg (k + 1) D ambient).decide stmt
           (toView _ (consTranscript msg chal tail))).run).run =
       (fun z => (none, z.2)) <$>
         (simulateQ (checkHandler amb data (consTranscript msg chal tail)).withLogging
@@ -421,7 +421,7 @@ theorem decide_log_badFirst (amb : QueryImpl ambient (OracleComp full))
     unfold firstCheck checkHandler
     refine (simulateQ_decisionLift_monad (m := OracleComp full) amb _ data _ _).trans ?_
     refine congrArg pure ((QueryImpl.simulateQ_simulateQ_eq_of_apply
-      (simulateQ_route (k + 1) tr) _).trans ?_)
+      (simulateQ_route_toView (k + 1) tr) _).trans ?_)
     rw [viewChallenges_toView]
     change simulateQ (OracleInterface.simOracle0 _
       (roundFullTranscript msg chal ++ₜ decodeTranscript k tail).messages)

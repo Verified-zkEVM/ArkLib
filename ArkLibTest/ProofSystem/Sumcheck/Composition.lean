@@ -31,8 +31,8 @@ section UnequalUniverses
 variable (clientAmbient : OracleSpec Unit) (inputs : OracleBundle) (outputs : OracleBundle)
   (check : ℕ → (Spec.SingleRound.pSpec ℕ 1).Challenges →
     OptionT (OracleComp [(Spec.SingleRound.pSpec ℕ 1).Message]ₒ) ℕ)
-  (out : ℕ → (p : Path (round ℕ 1)) → View (round ℕ 1) p →
-    OracleMap (pathBundle inputs (round ℕ 1) p) outputs)
+  (out : ℕ → (v : ViewTranscript (round ℕ 1)) →
+    OracleMap (pathBundle inputs (round ℕ 1) v.path) outputs)
 
 /-- Input bundle queries in `Type` pass through the round verifier. -/
 def largeQueryVerifier :
@@ -134,7 +134,7 @@ theorem run_append_bilinear {Mid : OracleTranscript (round K 1) → Type}
         fun tail => Out (Generic.Transcript.append (round K 1)
           (fun _ => protocol K 1 1) tr tail))) :
     ((checkVerifier ambient (Spec.polynomialFamily K 2 1)
-        (foldHead (roundCheck K 1 2 D₂ ambient)) fun _ p _ => inputRoute _ p).append
+        (foldHead (roundCheck K 1 2 D₂ ambient)) fun _ v => inputRoute _ v.path).append
         (fun _ => legacyFoldVerifier K 1 ambient (Spec.polynomialFamily K 2 1) 1
           (Spec.StatementRound K 2 ∘ Fin.succ) fun i => roundCheck K 1 2 D₂ ambient i.succ)
         (legacyFoldCompatibility K 1 ambient _ 1 _ _)).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)

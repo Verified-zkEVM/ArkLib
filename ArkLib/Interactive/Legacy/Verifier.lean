@@ -30,19 +30,17 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
 /-- The embedded verifier decides by calling legacy `verify` on the decoded transcript. -/
 def embedVerifier (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) :
     Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOut where
-  decide stmt _ view := V.verify stmt (decode pSpec view.val)
+  decide stmt tr := V.verify stmt (decode pSpec tr)
 
-/-- Discard the initial salt and run the embedded verifier on the remaining view. -/
+/-- Discard the initial salt and run the embedded verifier on the remaining transcript. -/
 def embedSaltedVerifier (Salt : Type) (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) :
     Interactive.Verifier oSpec (saltedProtocol Salt pSpec) StmtIn StmtOut where
-  decide stmt path view :=
-    (embedVerifier V).decide stmt path.2
-      ⟨view.val.2, congrArg (fun path' : Path (saltedProtocol Salt pSpec) => path'.2) view.property⟩
+  decide stmt tr := (embedVerifier V).decide stmt tr.2
 
 /-- The embedded verifier's decision is legacy `verify` on the decoded transcript. -/
 @[simp] theorem embedVerifier_decide (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
-    (stmt : StmtIn) (path : Path (protocol pSpec)) (view : PlainView (protocol pSpec) path) :
-    (embedVerifier V).decide stmt path view = V.verify stmt (decode pSpec view.val) := rfl
+    (stmt : StmtIn) (tr : Transcript (protocol pSpec)) :
+    (embedVerifier V).decide stmt tr = V.verify stmt (decode pSpec tr) := rfl
 
 /-- The legacy reduction `R` on the plain tree: the embedded `R.prover` paired with the embedded
 `R.verifier`. -/

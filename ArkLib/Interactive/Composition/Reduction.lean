@@ -58,8 +58,8 @@ transcript `Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂`, the 
 at `tr₂` agrees with the composed one only up to `Generic.Transcript.split_append`, so the composed
 prover casts its output (`splitOut.ofAppend`).
 
-An oracle verifier's output oracles are given by an output map, which sees the input statement,
-the path and the view, but not the intermediate statement that the prefix accepted. The suffix's
+An oracle verifier's output oracles are given by an output map, which sees the input statement
+and the view transcript, but not the intermediate statement that the prefix accepted. The suffix's
 output map, in contrast, is indexed by that intermediate statement. The certificate `compatible`
 (`OracleVerifier.OutputCompatibility`) supplies one composite output map that agrees with the
 suffix's map on every intermediate statement the prefix can accept. The prefix decision may query
@@ -206,10 +206,9 @@ theorem Verifier.append_decide_run_append {StmtIn : Type}
       → Verifier ambient (protocol₂ path) StmtOut U)
     (stmt : StmtIn) (tr₁ : Transcript protocol₁) (tr₂ : Transcript
       (protocol₂ tr₁.path)) :
-    ((V₁.append V₂).decide stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂).path
-        (toPlainView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).run =
-      (V₁.decide stmt tr₁.path (toPlainView protocol₁ tr₁) >>= fun mid =>
-        (V₂ tr₁.path).decide mid tr₂.path (toPlainView _ tr₂)).run :=
+    ((V₁.append V₂).decide stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)).run =
+      (V₁.decide stmt tr₁ >>= fun mid =>
+        (V₂ tr₁.path).decide mid tr₂).run :=
   congrArg OptionT.run (Verifier.append_decide_transcript V₁ V₂ stmt tr₁ tr₂)
 
 /-- A run of an appended reduction is the prefix interaction, the suffix interaction against the
@@ -235,10 +234,10 @@ theorem Reduction.append_runOutcome
         (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw
           (Generic.Transcript.path o.1)))
       let mid ← simulateQ QueryImpl.verifierWithCoins
-        (R₁.verifier.decide stmt (Generic.Transcript.path o.1) (toPlainView protocol₁ o.1)).run
+        (R₁.verifier.decide stmt o.1).run
       let v ← simulateQ QueryImpl.verifierWithCoins
         ((R₂ (Generic.Transcript.path o.1)).verifier.onAccept.decide mid
-        (Generic.Transcript.path r.1) (toPlainView _ r.1)).run
+        r.1).run
       pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1,
         splitOut.ofAppend Out o.1 r.1 r.2.1,
         v⟩) := by
@@ -397,7 +396,7 @@ theorem OracleVerifier.append_decideOn_append
     (V₁.append V₂ compatible).decideOn stmt data
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) =
       OracleVerifier.appendDecideOn V₁ V₂ stmt data tr₁ tr₂ :=
-  eq_of_heq (OracleVerifier.append_decideOn V₁ V₂ compatible stmt data tr₁ tr₂)
+  OracleVerifier.append_decideOn V₁ V₂ compatible stmt data tr₁ tr₂
 
 /-- A run of an appended oracle reduction is the prefix interaction, the suffix interaction
 against the handed-over suffix prover, the prefix decision, and the suffix decision after
@@ -506,7 +505,7 @@ theorem OracleReduction.append_runOutcome_eq_onAccept
         fun t : U => (t, (R₂ (Generic.Transcript.path o.1)).verifier.outputOn m
           (R₁.verifier.outputOn stmt data o.1) r.1) := by
       funext u
-      exact congrArg _ (eq_of_heq hout)
+      exact congrArg _ hout
     rw [hf]
 
 end oracleReduction

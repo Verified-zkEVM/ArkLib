@@ -59,13 +59,16 @@ oracle is the sent message. -/
 def verifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8)
     emptyFamily
     outputFamily where
-  decide _ path v := by
-    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
-    exact if (show Bool from v.1.2.1) then
+  decide _ v := by
+    rcases v with ⟨⟨⟩, ⟨challenge, ⟨⟩⟩⟩
+    change OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds)
+      ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec)) (Fin 8)
+    exact if (show Bool from challenge) then
       pathLift []ₒ emptyFamily (protocol := protocol rounds) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
     else failure
-  outputMap _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨_, ⟨⟩⟩⟩
+    change OracleMap (pathBundle emptyFamily (protocol rounds) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩) outputFamily
     exact
       { f := fun x _ => x.2.1
         impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds)
@@ -178,8 +181,10 @@ theorem constantOracleReplayResult_eq (c : Bool) :
 /-- The plain verifier always reads and returns the sent oracle message, on either challenge. -/
 def constantPlainVerifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8) emptyFamily
     outputFamily where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  decide _ v := by
+    rcases v with ⟨⟨⟩, ⟨_, ⟨⟩⟩⟩
+    change OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds)
+      ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec)) (Fin 8)
     exact liftM (pathLift []ₒ emptyFamily (protocol := protocol rounds)
       ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ()))
   outputMap := verifier.outputMap
@@ -728,26 +733,26 @@ def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
 /-- The suffix of the plain verifier at a fixed authored selector. -/
 def plainSuffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
     SelectedOutput emptyFamily outputFamily where
-  decide _ path _ := readSelected b path
-  outputMap _ path _ := selectedMap b path
+  decide _ v := readSelected b v.path
+  outputMap _ v := selectedMap b v.path
 
 /-- The suffix of the rejecting verifier at a fixed authored selector. -/
 def oracleSuffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
     SelectedOutput emptyFamily outputFamily where
-  decide _ path v := if (show Bool from v.1.2.1) then readSelected b path else failure
-  outputMap _ path _ := selectedMap b path
+  decide _ v := if (show Bool from v.2.1) then readSelected b v.path else failure
+  outputMap _ v := selectedMap b v.path
 
 /-- The plain verifier has an authored statement carrier and the original output oracle. -/
 def plainVerifier : OracleVerifier []ₒ selectedProtocol Nat
     SelectedOutput emptyFamily outputFamily where
-  decide _ path _ := readSelected path.1 path.2
-  outputMap _ path _ := selectedMap path.1 path.2
+  decide _ v := readSelected v.path.1 v.path.2
+  outputMap _ v := selectedMap v.path.1 v.path.2
 
 /-- The oracle verifier rejects false challenges independently of the authored shape branch. -/
 def selectedVerifier : OracleVerifier []ₒ selectedProtocol Nat
     SelectedOutput emptyFamily outputFamily where
-  decide _ path v := if (show Bool from v.1.2.2.1) then readSelected path.1 path.2 else failure
-  outputMap _ path _ := selectedMap path.1 path.2
+  decide _ v := if (show Bool from v.2.2.1) then readSelected v.path.1 v.path.2 else failure
+  outputMap _ v := selectedMap v.path.1 v.path.2
 
 /-- The full transcript retains both the authored selector and the independent challenge. -/
 def selectedPath (b : Bool) (m : Fin 8) (c : Bool) : OracleTranscript selectedProtocol :=
@@ -1057,8 +1062,8 @@ example (b : Bool) :
 through, follow the public path. -/
 def varyingVerifier : OracleVerifier []ₒ selectedProtocol Nat SelectedOutput
     emptyFamily varyingFamily where
-  decide _ path' _ := readSelected path'.1 path'.2
-  outputMap _ path' _ := varyingMap path'.1 path'.2
+  decide _ v := readSelected v.path.1 v.path.2
+  outputMap _ v := varyingMap v.path.1 v.path.2
 
 /-- Both path-selected tags answer with the original message's numerical value. -/
 example (b c : Bool) (z : Stmt) (m : Fin 8) :

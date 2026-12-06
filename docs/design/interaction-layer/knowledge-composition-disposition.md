@@ -102,7 +102,7 @@ error at the first prefix. After the seam it selects the second family using the
 transcript, then uses the second prefix and its history. Challenge values erased from shape still
 select this family. `appendPrefixSampler_eq_combinePrefixDraw` identifies the appended counterpart
 with this combined sampler. For oracle verifiers, [`combineViewPrefixDraw`][r250] instead selects
-the suffix draw from the shape path and the first stage's view. `ofView_combineViewPrefixDraw`
+the suffix draw from the first stage's view. `ofView_combineViewPrefixDraw`
 identifies its full-prefix form with `combinePrefixDraw` applied to the view draws,
 [`appendViewPrefixSampler_eq_combineViewPrefixDraw`][r252] proves the sampler law, and
 [`rbrKnowledgeSoundness_append_view`][r251] composes knowledge soundness for view draws. The
@@ -203,7 +203,7 @@ restrictions apply only to measured programs, not pure backward maps. The PolyFu
 | KA-048 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:48`][r27], `terminalState_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1274`][r28], `toFun_leafWitness_append`. The composite leaf predicate equals the suffix leaf predicate on the supplied witness. |
 | KA-066 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:66`][r29], `extractWitness_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1211`][r30], `extractAlong_append`. Suffix extraction precedes prefix extraction, without witness selection. |
 | KA-088 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:88`][r31], `isProverPreserving_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L812`][r32], `appendToFun_send`. Every sender step preserves the composed predicate. |
-| KA-111 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:111`][r33], `appendSchedule` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L129`][r34], `combinePrefixDraw` and `rbrKnowledgeSoundness_append_prefix`; for oracle verifiers [`combineViewPrefixDraw`][r250] and [`rbrKnowledgeSoundness_append_view`][r251]. P1 removes only challenge selection that depends on oracle messages. The oracle suffix draw is selected by the shape path and the first stage's view, which includes earlier public challenges and prover messages. The suffix error family is selected by the complete first transcript. |
+| KA-111 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:111`][r33], `appendSchedule` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L129`][r34], `combinePrefixDraw` and `rbrKnowledgeSoundness_append_prefix`; for oracle verifiers [`combineViewPrefixDraw`][r250] and [`rbrKnowledgeSoundness_append_view`][r251]. P1 removes only challenge selection that depends on oracle messages. The oracle suffix draw is selected by the first stage's view, which includes earlier public challenges and prover messages. The suffix error family is selected by the complete first transcript. |
 | KA-130 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:130`][r35], `isLocallyBounded_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L169`][r36], `LocallyBounded.append`. The composed local error is the first error on first-protocol prefixes and the full-transcript-selected second error on the remaining prefixes. |
 
 ## ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean

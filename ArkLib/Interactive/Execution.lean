@@ -147,7 +147,7 @@ def Verifier.run {ι : Type} {ambient : OracleSpec ι}
     (sampler plainRoles protocol (QueryImpl.ofLift (challengeSpec plainRoles protocol)
       (OracleComp (ambient + challengeSpec plainRoles protocol))))
   let verdict ← OracleComp.liftComp
-    (V.decide stmt (Generic.Transcript.path tr) (toPlainView protocol tr)).run
+    (V.decide stmt tr).run
     (ambient + challengeSpec plainRoles protocol)
   pure ⟨tr, out, verdict⟩
 
@@ -193,8 +193,7 @@ theorem Verifier.verdict_mem_support_run {ι : Type} {ambient : OracleSpec ι}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy ambient
       protocol ProverOut)
     {obs : Outcome plainRoles protocol ProverOut StmtOut} (h : obs ∈ support (V.run stmt p)) :
-    obs.2.2 ∈ support
-      (V.decide stmt (Generic.Transcript.path obs.1) (toPlainView protocol obs.1)).run := by
+    obs.2.2 ∈ support (V.decide stmt obs.1).run := by
   simp only [Verifier.run, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
   obtain ⟨⟨tr, out, _⟩, -, verdict, hv, rfl⟩ := h
   simpa only [mem_support_liftComp_iff] using hv
@@ -207,7 +206,7 @@ def Verifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : 
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     Verifier ambient protocol StmtIn StmtOut :=
   letI := embedding
-  ⟨fun stmt path view => OptionT.mk (liftComp (V.decide stmt path view).run ambient)⟩
+  ⟨fun stmt tr => OptionT.mk (liftComp (V.decide stmt tr).run ambient)⟩
 
 /-- The identity inclusion preserves the verifier. -/
 @[simp] theorem Verifier.liftWorld_self {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
@@ -217,7 +216,7 @@ def Verifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : 
   cases V
   unfold Verifier.liftWorld
   congr
-  funext stmt path view
+  funext stmt tr
   change liftComp _ ambient = _
   exact liftComp_self _
 
@@ -235,7 +234,7 @@ def Verifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol (p.simulate QueryImpl.proverWithCoins)
     (sampler plainRoles protocol QueryImpl.challengeWithCoins)
   let verdict ← simulateQ QueryImpl.verifierWithCoins
-    ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) (toPlainView protocol tr)).run
+    ((V.liftWorld embedding).decide stmt tr).run
   pure ⟨tr, out, verdict⟩
 
 /-- Run a reduction on the input statement `stmt` and witness `wit`: the verifier's run

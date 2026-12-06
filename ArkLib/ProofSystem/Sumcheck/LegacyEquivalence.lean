@@ -172,14 +172,14 @@ theorem simulateQ_decide_monad {m : Type → Type} [Monad m] [LawfulMonad m]
     (data : ∀ i, Spec.OracleStatement R n deg i) (tr : OracleTranscript (protocol R deg n)) :
     simulateQ (QueryImpl.addLift amb ((pathBundle (Spec.polynomialFamily R n deg)
         (protocol R deg n)
-        tr.path).answer (data, oracleMessages _ tr)))
-      ((verifier R deg n D ambient).decide stmt _ (toView _ tr)).run =
+        (toView _ tr).path).answer (data, viewMessages _ tr)))
+      ((verifier R deg n D ambient).decide stmt (toView _ tr)).run =
       (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n tr)) : m _) := by
   rw [verifier_decide]
-  refine (simulateQ_decisionLift_monad amb tr.path data (oracleMessages _ tr) _).trans ?_
+  refine (simulateQ_decisionLift_monad amb (toView _ tr).path data (viewMessages _ tr) _).trans ?_
   rw [viewChallenges_toView]
   congr 1
-  exact QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_route n tr) _
+  exact QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_route_toView n tr) _
 
 end DecideM
 /-! ## Routing correspondence -/
@@ -333,24 +333,24 @@ decision fold on the same challenges, and each message query goes to the same or
 theorem decide_heq_embed (stmt : Spec.StatementRound R n 0)
     (tr : OracleTranscript (protocol R deg n))
     (tr' : OracleTranscript (oracleProtocol (Spec.pSpec R deg n))) (htr : HEq tr tr') :
-    HEq ((verifier R deg n D ambient).decide stmt _ (toView _ tr))
-      ((embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).decide stmt _
+    HEq ((verifier R deg n D ambient).decide stmt (toView _ tr))
+      ((embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).decide stmt
         (toView _ tr')) := by
-  have hp : HEq tr.path tr'.path := by
+  have hp : HEq (toView _ tr).path (toView _ tr').path := by
     have key : ∀ (s s' : OracleProtocol) (_ : s = s') (t : OracleTranscript s)
         (t' : OracleTranscript s'), HEq t t' →
-          HEq t.path t'.path := by
+          HEq (toView s t).path (toView s' t').path := by
       intro s s' e t t' h; subst e; cases h; rfl
     exact key _ _ (protocol_eq R deg n) tr tr' htr
-  have hx : (⟨protocol R deg n, tr.path⟩ : Σ s : OracleProtocol,
-      Path s) = ⟨_, tr'.path⟩ := Sigma.ext (protocol_eq R deg n) hp
-  have hch : viewChallenges (toView _ tr) = Legacy.viewChallenges (toView _ tr').val := by
+  have hx : (⟨protocol R deg n, (toView _ tr).path⟩ : Σ s : OracleProtocol,
+      Path s) = ⟨_, (toView _ tr').path⟩ := Sigma.ext (protocol_eq R deg n) hp
+  have hch : viewChallenges (toView _ tr) = Legacy.viewChallenges (toView _ tr') := by
     rw [viewChallenges_toView, Legacy.viewChallenges_toView,
       oracleDecode_eq_decodeTranscript n tr tr' htr]
   change HEq (simulateQ (decisionLift R deg n ambient _) (simulateQ (route R deg n _)
       (legacyProgram R deg n D ambient stmt (viewChallenges (toView _ tr)))))
     (simulateQ (decisionImpl _) (OracleComp.liftComp (legacyProgram R deg n D ambient stmt
-      (Legacy.viewChallenges (toView _ tr').val)) _))
+      (Legacy.viewChallenges (toView _ tr'))) _))
   rw [hch, OracleComp.liftComp_def, ← QueryImpl.simulateQ_compose,
     ← QueryImpl.simulateQ_compose]
   refine simulateQ_heq_of_apply (decisionSpec R deg n ambient) hx _ _ (fun ⟨i, q⟩ => ?_) _
@@ -369,8 +369,8 @@ omit [SampleableType R] in
 before any query is answered. -/
 theorem decide_eq_legacy (stmt : Spec.StatementRound R n 0)
     (tr : OracleTranscript (protocol R deg n)) :
-    (verifier R deg n D ambient).decide stmt _ (toView _ tr) =
-      (legacyVerifier R deg n D ambient).decide stmt _ (toView _ tr) := by
+    (verifier R deg n D ambient).decide stmt (toView _ tr) =
+      (legacyVerifier R deg n D ambient).decide stmt (toView _ tr) := by
   have htr : HEq tr (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr) :=
     (cast_heq _ _).symm
   have hcast := OracleVerifier.cast_const
@@ -385,8 +385,8 @@ theorem decide_eq_legacy (stmt : Spec.StatementRound R n 0)
     (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
     stmt tr _ htr
   rw [hcast] at hc
-  have hc' : HEq ((legacyVerifier R deg n D ambient).decide stmt _ (toView _ tr))
-      ((embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).decide stmt _
+  have hc' : HEq ((legacyVerifier R deg n D ambient).decide stmt (toView _ tr))
+      ((embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).decide stmt
         (toView _ (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr))) := by
     dsimp only [legacyVerifier]
     convert hc using 1
@@ -397,10 +397,10 @@ omit [SampleableType R] in
 same output data: the input polynomial. -/
 theorem outputMap_eq_legacy (stmt : Spec.StatementRound R n 0)
     (data : ∀ i, Spec.OracleStatement R n deg i) (tr : OracleTranscript (protocol R deg n)) :
-    ((verifier R deg n D ambient).outputMap stmt _ (toView _ tr)).f
-        (data, oracleMessages _ tr) =
-      ((legacyVerifier R deg n D ambient).outputMap stmt _ (toView _ tr)).f
-        (data, oracleMessages _ tr) := by
+    ((verifier R deg n D ambient).outputMap stmt (toView _ tr)).f
+        (data, viewMessages _ tr) =
+      ((legacyVerifier R deg n D ambient).outputMap stmt (toView _ tr)).f
+        (data, viewMessages _ tr) := by
   have htr : HEq tr (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr) :=
     (cast_heq _ _).symm
   have hcast := OracleVerifier.cast_const
@@ -415,11 +415,11 @@ theorem outputMap_eq_legacy (stmt : Spec.StatementRound R n 0)
     (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
     stmt data tr _ htr
   rw [hcast] at hc
-  have hc' : ((legacyVerifier R deg n D ambient).outputMap stmt _ (toView _ tr)).f
-      (data, oracleMessages _ tr) =
-      ((embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).outputMap stmt _
+  have hc' : ((legacyVerifier R deg n D ambient).outputMap stmt (toView _ tr)).f
+      (data, viewMessages _ tr) =
+      ((embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).outputMap stmt
         (toView _ (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr))).f
-        (data, oracleMessages _ _) := by
+        (data, viewMessages _ _) := by
     simpa only [legacyVerifier, Spec.polynomialFamily, family, inferInstance, eqRec_eq_cast]
       using eq_of_heq hc
   exact (embedOracleVerifier_outputMap_f (Spec.oracleVerifier R deg D n ambient)
@@ -661,13 +661,13 @@ theorem decide_ambient_trace {m : Type → Type} [Monad m] [LawfulMonad m]
     (data : ∀ i, Spec.OracleStatement R n deg i) (tr : OracleTranscript (protocol R deg n)) :
     simulateQ (QueryImpl.addLift amb ((pathBundle (Spec.polynomialFamily R n deg)
         (protocol R deg n)
-        tr.path).answer (data, oracleMessages _ tr)))
-      ((verifier R deg n D ambient).decide stmt _ (toView _ tr)).run =
+        (toView _ tr).path).answer (data, viewMessages _ tr)))
+      ((verifier R deg n D ambient).decide stmt (toView _ tr)).run =
       (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n tr)) : m _) ∧
     simulateQ (QueryImpl.addLift amb ((pathBundle (Spec.polynomialFamily R n deg)
         (protocol R deg n)
-        tr.path).answer (data, oracleMessages _ tr)))
-      ((legacyVerifier R deg n D ambient).decide stmt _ (toView _ tr)).run =
+        (toView _ tr).path).answer (data, viewMessages _ tr)))
+      ((legacyVerifier R deg n D ambient).decide stmt (toView _ tr)).run =
       (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n tr)) : m _) :=
   ⟨simulateQ_decide_monad D amb stmt data tr, by
     rw [← decide_eq_legacy]; exact simulateQ_decide_monad D amb stmt data tr⟩

@@ -27,7 +27,7 @@ a value that the verifier never reads. The verifier may only query it through th
 Only a public message may decide the rest of the protocol.
 
 The full transcript of a run records every move, including the oracle messages
-(`OracleTranscript`). The verifier's view (`View`) records a marker `()` in place of each
+(`OracleTranscript`). The verifier's view (`ViewTranscript`) records a marker `()` in place of each
 oracle message. The `*_eq` theorems below unfold both case by case, and all of them are `rfl`.
 
 ## Main definitions
@@ -37,7 +37,6 @@ oracle message. The `*_eq` theorems below unfold both case by case, and all of t
 * `OracleTranscript protocol`: the full transcripts of a run of `protocol`, with every move.
 * `ViewTranscript protocol`: the verifier's views of a run, with the marker `()` in place of each
   oracle message.
-* `View protocol path`: the verifier's views of a run of `protocol` along the shape path `path`.
 * `toView protocol tr`: the verifier's view of the full transcript `tr`.
 * `Readable.OracleTranscript`, `Readable.ViewTranscript`: the full transcript and the verifier's
   view, written by recursion on the protocol.
@@ -127,8 +126,7 @@ theorem transcript_challenge_eq (C : Type) (rest : OracleProtocol) :
 
 /-! ### The verifier's view
 
-`View protocol path` below is the set of view transcripts (`ViewTranscript protocol`) that
-follow the shape path `path`. A view transcript is a full transcript with `()` in place of each
+A view transcript (`ViewTranscript protocol`) is a full transcript with `()` in place of each
 oracle message. -/
 
 /-- The view of `done` is empty. -/
@@ -302,18 +300,50 @@ end ViewTranscript
 
 end Readable
 
-/-- The oracle verifier's views of a run along the shape path `path`: the view transcripts
-(`ViewTranscript protocol`) whose shape path is `path`. A view transcript is a full
-transcript with the marker `()` in place of each oracle message. -/
-@[reducible]
-def View (protocol : OracleProtocol) (path' : Path protocol) : Type :=
-  TranscriptAt viewRoles protocol path'
-
 /-- The verifier's view of the full transcript `tr`: `tr` with each oracle message replaced by the
-marker `()`. Its shape path is the shape path of `tr` (`Generic.Transcript.path_mapMoves`). -/
+marker `()`. Its shape path is the shape path of `tr` (`toView_path`). -/
 def toView (protocol : OracleProtocol) (tr : OracleTranscript protocol) :
-    View protocol tr.path :=
-  ⟨Generic.Transcript.mapMoves eraseOracle tr, Generic.Transcript.path_mapMoves eraseOracle tr⟩
+    ViewTranscript protocol :=
+  Generic.Transcript.mapMoves eraseOracle tr
+
+/-- The view of a full transcript has the shape path of the transcript. -/
+@[simp]
+theorem toView_path (protocol : OracleProtocol) (tr : OracleTranscript protocol) :
+    (toView protocol tr).path = tr.path :=
+  Generic.Transcript.path_mapMoves eraseOracle tr
+
+universe u in
+/-- A function of view transcripts, read at the path of a full transcript `tr`. Its value is
+`g (toView protocol tr)` (`atView_eq`), but its type is indexed by `tr.path` instead of by the
+path of the view. It is defined by recursion on the protocol, so the two paths never need to be
+identified. -/
+def atView : (protocol : OracleProtocol) → {F : Path protocol → Sort u} →
+    ((v : ViewTranscript protocol) → F v.path) → (tr : OracleTranscript protocol) → F tr.path
+  | .pure _, _, g, ⟨⟩ => g ⟨⟩
+  | .liftBind (.message _) next, F, g, ⟨x, tr⟩ =>
+    atView (next x) (F := fun path => F ⟨x, path⟩) (fun v => g ⟨x, v⟩) tr
+  | .liftBind (.challenge _) next, F, g, ⟨x, tr⟩ =>
+    atView (next ⟨⟩) (F := fun path => F ⟨⟨⟩, path⟩) (fun v => g ⟨x, v⟩) tr
+  | .liftBind (.oracle _ _) next, F, g, ⟨_, tr⟩ =>
+    atView (next ⟨⟩) (F := fun path => F ⟨⟨⟩, path⟩) (fun v => g ⟨⟨⟩, v⟩) tr
+
+universe u in
+/-- `atView protocol g tr` is `g` at the view of `tr`. The two sides are paired with their paths
+because the paths agree only propositionally (`toView_path`). -/
+theorem atView_eq : (protocol : OracleProtocol) → {F : Path protocol → Sort u} →
+    (g : (v : ViewTranscript protocol) → F v.path) → (tr : OracleTranscript protocol) →
+    (⟨tr.path, atView protocol g tr⟩ : PSigma F) =
+      ⟨(toView protocol tr).path, g (toView protocol tr)⟩
+  | .pure _, _, _, ⟨⟩ => rfl
+  | .liftBind (.message _) next, F, g, ⟨x, tr⟩ =>
+    congrArg (fun z : PSigma fun path => F ⟨x, path⟩ => (⟨⟨x, z.1⟩, z.2⟩ : PSigma F))
+      (atView_eq (next x) (F := fun path => F ⟨x, path⟩) (fun v => g ⟨x, v⟩) tr)
+  | .liftBind (.challenge _) next, F, g, ⟨x, tr⟩ =>
+    congrArg (fun z : PSigma fun path => F ⟨⟨⟩, path⟩ => (⟨⟨⟨⟩, z.1⟩, z.2⟩ : PSigma F))
+      (atView_eq (next ⟨⟩) (F := fun path => F ⟨⟨⟩, path⟩) (fun v => g ⟨x, v⟩) tr)
+  | .liftBind (.oracle _ _) next, F, g, ⟨_, tr⟩ =>
+    congrArg (fun z : PSigma fun path => F ⟨⟨⟩, path⟩ => (⟨⟨⟨⟩, z.1⟩, z.2⟩ : PSigma F))
+      (atView_eq (next ⟨⟩) (F := fun path => F ⟨⟨⟩, path⟩) (fun v => g ⟨⟨⟩, v⟩) tr)
 
 /-- The value of an oracle message does not change the shape path: two transcripts that differ
 only in the oracle message at the first node have the same path. -/

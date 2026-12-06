@@ -265,11 +265,10 @@ def smallOutputs : OracleBundle :=
 /-- An oracle verifier with all indices, data and statements in `Type`. -/
 def runnable : OracleVerifier smallAmbient oracleDone Unit Nat bigInputs
     smallOutputs where
-  decide _ path _ := by
-    cases path
-    exact liftM ((smallAmbient + (pathBundle bigInputs oracleDone ⟨⟩).spec).query
+  decide _ v := by
+    exact liftM ((smallAmbient + (pathBundle bigInputs oracleDone v.path).spec).query
       (.inr (.inl ⟨true, ()⟩)))
-  outputMap _ _ _ := (OracleMap.reindex bigInputSlot (fun _ : Unit => true)).comp
+  outputMap _ _ := (OracleMap.reindex bigInputSlot (fun _ : Unit => true)).comp
     (OracleMap.fst _ _)
 
 /-- The ambient oracle answers `true`; the protocol has no challenges. -/
@@ -318,11 +317,10 @@ def forwardQueries (path : Path oracleDone) :
 /-- An oracle verifier with unit input queries and Boolean output queries, all at `Type`. -/
 def typeQueryVerifier : OracleVerifier smallAmbient oracleDone Unit Nat
     typeQueryInputs bigQueryOracles where
-  decide _ path _ := by
-    cases path
-    exact liftM ((smallAmbient + (pathBundle typeQueryInputs oracleDone ⟨⟩).spec).query
+  decide _ v := by
+    exact liftM ((smallAmbient + (pathBundle typeQueryInputs oracleDone v.path).spec).query
       (.inr (.inl ⟨(), ()⟩)))
-  outputMap _ path _ := forwardQueries path
+  outputMap _ v := forwardQueries v.path
 
 /-- The run answers the unit input query from the data `5`, and the output oracle
 answers a Boolean query with the same value. -/
@@ -335,44 +333,41 @@ example :
 It adds the input oracle answer to its statement. -/
 def typeQuerySuffix : OracleVerifier smallAmbient oracleDone Nat Nat
     bigQueryOracles smallOutputs where
-  decide n path _ := by
-    cases path
+  decide n v := by
     exact (fun m => n + m) <$> liftM
-      ((smallAmbient + (pathBundle bigQueryOracles oracleDone ⟨⟩).spec).query
+      ((smallAmbient + (pathBundle bigQueryOracles oracleDone v.path).spec).query
         (.inr (.inl ⟨(), true⟩)))
-  outputMap _ path _ :=
+  outputMap _ v :=
     { f := fun x _ => x.1 ()
       impl := ⟨fun _ =>
-        (OracleMap.fst bigQueryOracles (oracleMessageBundle oracleDone path)).impl ⟨(), true⟩⟩
+        (OracleMap.fst bigQueryOracles (oracleMessageBundle oracleDone v.path)).impl ⟨(), true⟩⟩
       law := fun _ _ => rfl }
 
 /-- The composite output map ignores the intermediate statement. Any certificate holds. -/
 def typeQueryCompatible :
     OracleVerifier.OutputCompatibility typeQueryVerifier (fun _ => typeQuerySuffix) where
-  outputMap stmt path v :=
-    (typeQuerySuffix.outputMap 0 (Path.split oracleDone (fun _ => oracleDone) path).2
-      (View.split oracleDone (fun _ => oracleDone) path v).2).comp
-      (OracleVerifier.suffixRoute typeQueryVerifier stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (typeQuerySuffix.outputMap 0
+      (Generic.Transcript.split oracleDone (fun _ => oracleDone) v).2).comp
+      (OracleVerifier.suffixRoute typeQueryVerifier stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- Oracle append with unit input, Boolean middle and unit output query types. -/
 def typeQueryAppend := typeQueryVerifier.append (fun _ => typeQuerySuffix) typeQueryCompatible
 
 /-- The oracle routing lemma with distinct query carriers at stage boundaries. -/
 theorem typeQueryAppend_decideWith (stmt : Unit)
-    (path : Path (oracleDone.append (fun _ => oracleDone)))
-    (v : View (oracleDone.append (fun _ => oracleDone)) path)
-    (data : (pathBundle typeQueryInputs (oracleDone.append (fun _ => oracleDone)) path).Data) :
-    typeQueryAppend.decideWith stmt path v data =
-      typeQueryVerifier.decideWith stmt (Path.split oracleDone (fun _ => oracleDone) path).1
-          (View.split oracleDone (fun _ => oracleDone) path v).1
-          ((OracleVerifier.prefixRoute (inputOracles := typeQueryInputs) path).f data) >>= fun
+    (v : ViewTranscript (oracleDone.append (fun _ => oracleDone)))
+    (data : (pathBundle typeQueryInputs (oracleDone.append (fun _ => oracleDone)) v.path).Data) :
+    typeQueryAppend.decideWith stmt v data =
+      typeQueryVerifier.decideWith stmt
+          (Generic.Transcript.split oracleDone (fun _ => oracleDone) v).1
+          ((OracleVerifier.prefixRoute (inputOracles := typeQueryInputs) v).f data) >>= fun
         | none => pure none
         | some mid => typeQuerySuffix.decideWith mid
-            (Path.split oracleDone (fun _ => oracleDone) path).2
-            (View.split oracleDone (fun _ => oracleDone) path v).2
-            ((OracleVerifier.suffixRoute typeQueryVerifier stmt path v).f data) :=
-  OracleVerifier.append_decideWith _ _ _ _ _ _ _
+            (Generic.Transcript.split oracleDone (fun _ => oracleDone) v).2
+            ((OracleVerifier.suffixRoute typeQueryVerifier stmt v).f data) :=
+  OracleVerifier.append_decideWith _ _ _ _ _ _
 
 /-! ### Leaf types of oracle protocols -/
 

@@ -21,7 +21,7 @@ protocol. A protocol with a fixed list is the special case whose messages never 
 
 A run has a *shape path*, which records only the prover's messages and so fixes which branch was
 taken, and a *transcript*, which also records the challenges. A plain verifier sees the whole
-transcript (`PlainView`).
+transcript.
 
 The nodes of a protocol tree (`Node`) are reached from the root by branches alone, so they never
 record a challenge value. The challenge nodes index the queries of the challenge oracle
@@ -34,8 +34,6 @@ record a challenge value. The challenge nodes index the queries of the challenge
 * `Transcript protocol`: the transcripts of a plain protocol, `Generic.Transcript` at `plainRoles`.
 * `Readable.Transcript`: the transcripts of a plain protocol, defined by recursion on it.
   `Readable.Transcript.equiv` identifies them with the library's `Interactive.Transcript protocol`.
-* `PlainView protocol path`: what a plain verifier sees of a run with shape path `path`, namely its
-  transcript.
 * `Node`, `ChallengeNode`: the nodes and the challenge nodes of a protocol tree.
 * `challengeSpec`: the challenge oracle of a protocol, with one query per challenge node.
 * `Node.appendEquiv`, `ChallengeNode.appendEquiv`: the nodes of an appended protocol are those of
@@ -204,15 +202,6 @@ theorem path_ofTranscript {protocol : Protocol} (tr : Interactive.Transcript pro
 end Transcript
 
 end Readable
-
-/-- The plain verifier's view of a run with shape path `path`: a transcript of `protocol` whose
-shape path is `path`. A plain verifier sees every message and every challenge. -/
-def PlainView (protocol : Protocol) (path' : Path protocol) : Type :=
-  TranscriptAt plainRoles protocol path'
-
-/-- A transcript as a view at its own shape path. -/
-def toPlainView (protocol' : Protocol) (tr : Transcript protocol') :
-    PlainView protocol' tr.path := ⟨tr, rfl⟩
 
 /-- The nodes of a protocol tree. A node is the root or a node of the subtree after one branch of
 the root. Branches are the directions of the polynomial functor, so a challenge has one branch and a

@@ -94,10 +94,10 @@ def nil {StmtIn : Type} (B : OracleBundle) : StageChain.Composed ambient StmtIn 
   chain := .nil B
   compatibility := ⟨⟩
   accepts :=
-    { out stmt _ _ _ := stmt
-      outQ stmt _ _ := pure stmt
-      simulateQ_outQ _ _ _ _ := rfl
-      accepted stmt path v data t h := by
+    { out stmt _ _ := stmt
+      outQ stmt _ := pure stmt
+      simulateQ_outQ _ _ _ := rfl
+      accepted stmt v data t h := by
         erw [StageChain.decideWith_nil] at h
         exact Option.some.inj (eq_of_mem_support_pure _ h) }
 
@@ -117,39 +117,39 @@ def cons {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid
   chain := .cons protocol V draw fun path' => (rest path').chain
   compatibility := ⟨fun path' => (rest path').compatibility,
     OracleVerifier.OutputCompatibility.ofQueried _ _
-      (fun stmt path' v => acc.outQ stmt _ (View.split _ _ path' v).1)
-      (fun stmt path' v => acc.out stmt _ (View.split _ _ path' v).1)
-      (fun _ _ _ _ => acc.simulateQ_outQ _ _ _ _) fun _ _ _ _ _ h => acc.accepted _ _ _ _ _ h⟩
+      (fun stmt v => acc.outQ stmt (Generic.Transcript.split _ _ v).1)
+      (fun stmt v => acc.out stmt (Generic.Transcript.split _ _ v).1)
+      (fun _ _ _ => acc.simulateQ_outQ _ _ _) fun _ _ _ _ h => acc.accepted _ _ _ _ h⟩
   accepts :=
-    { out stmt path' v data :=
-        (rest (Path.split protocol _ path').1).out
-          (acc.out stmt _ (View.split _ _ path' v).1
+    { out stmt v data :=
+        (rest (Generic.Transcript.split protocol _ v).1.path).out
+          (acc.out stmt (Generic.Transcript.split _ _ v).1
             ((OracleVerifier.prefixRoute (protocol₂ := fun path' => (rest path').chain.protocol)
-              path').f data))
-          (Path.split protocol _ path').2 (View.split _ _ path' v).2
+              v).f data))
+          (Generic.Transcript.split _ _ v).2
           ((OracleVerifier.suffixRoute (protocol₂ := fun path' => (rest path').chain.protocol)
-            V stmt path' v).f
+            V stmt v).f
             data)
-      outQ stmt path' v := do
+      outQ stmt v := do
         let m ← simulateQ
           (OracleVerifier.prefixRoute (protocol₂ := fun path' => (rest path').chain.protocol)
-            path').impl
-          (acc.outQ stmt _ (View.split _ _ path' v).1)
+            v).impl
+          (acc.outQ stmt (Generic.Transcript.split _ _ v).1)
         simulateQ
           (OracleVerifier.suffixRoute (protocol₂ := fun path' => (rest path').chain.protocol)
-            V stmt path' v).impl
-          ((rest _).accepts.outQ m _ (View.split _ _ path' v).2)
-      simulateQ_outQ stmt path' v data := (OracleMap.simulate_bind_route _ _ data _ _).trans (by
+            V stmt v).impl
+          ((rest _).accepts.outQ m (Generic.Transcript.split _ _ v).2)
+      simulateQ_outQ stmt v data := (OracleMap.simulate_bind_route _ _ data _ _).trans (by
         rw [acc.simulateQ_outQ]
-        exact (rest _).accepts.simulateQ_outQ _ _ _ _)
-      accepted stmt path' v data t h := by
+        exact (rest _).accepts.simulateQ_outQ _ _ _)
+      accepted stmt v data t h := by
         erw [StageChain.verifier_cons, OracleVerifier.append_decideWith, mem_support_bind_iff] at h
         obtain ⟨r, hr, h⟩ := h
         cases r with
         | none => exact (Option.some_ne_none t (eq_of_mem_support_pure _ h)).elim
         | some m =>
-          cases acc.accepted _ _ _ _ _ hr
-          exact (rest _).accepts.accepted _ _ _ _ _ h }
+          cases acc.accepted _ _ _ _ hr
+          exact (rest _).accepts.accepted _ _ _ _ h }
 
 /-- **Lifting.** A composed chain, treated as one stage and lifted through an oracle statement
 lens with `OracleVerifier.liftContext`, then a composed chain at each path. The lifted stage
@@ -171,15 +171,15 @@ abbrev lift {StmtIn Si InnerOut : Type} {Bo Bi outputsI : OracleBundle}
 structure Free {StmtIn : Type} {B : OracleBundle}
     (c : StageChain.Composed ambient StmtIn B StmtOut outputOracles) where
   /-- The composed output map. -/
-  map : (path : Path c.chain.protocol) → View c.chain.protocol path →
-    OracleMap (pathBundle B c.chain.protocol path) outputOracles
+  map : (v : ViewTranscript c.chain.protocol) →
+    OracleMap (pathBundle B c.chain.protocol v.path) outputOracles
   /-- The composed verifier's output map is `map` at every statement. -/
   eq : ∀ stmt, c.verifier.outputMap stmt = map
 
 /-- The empty chain forwards its inputs whatever the statement. -/
 def nil_free {StmtIn : Type} (B : OracleBundle) :
     (nil (ambient := ambient) (StmtIn := StmtIn) B).Free :=
-  ⟨fun _ _ => OracleMap.fst _ _, fun _ => rfl⟩
+  ⟨fun _ => OracleMap.fst _ _, fun _ => rfl⟩
 
 /-- **A boundary with no queried statement.** `StageChain.Composed.cons` with the certificate
 `OutputCompatibility.ofStatementFree` instead of `ofQueried`, for a first verifier whose output map
@@ -192,8 +192,7 @@ def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {Stm
     (draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
       oracleRoles protocol c))
     (acc : OracleVerifier.Accepts V)
-    (map : (path : Path protocol) → View protocol path → OracleMap (pathBundle B protocol path)
-      middle)
+    (map : (v : ViewTranscript protocol) → OracleMap (pathBundle B protocol v.path) middle)
     (hmap : ∀ stmt, V.outputMap stmt = map)
     (rest : (path : Path protocol) → StageChain.Composed ambient StmtMid middle StmtOut
       outputOracles)
@@ -212,8 +211,7 @@ def consFree_free {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol)
     (draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
       oracleRoles protocol c))
     (acc : OracleVerifier.Accepts V)
-    (map : (path : Path protocol) → View protocol path → OracleMap (pathBundle B protocol path)
-      middle)
+    (map : (v : ViewTranscript protocol) → OracleMap (pathBundle B protocol v.path) middle)
     (hmap : ∀ stmt, V.outputMap stmt = map)
     (rest : (path : Path protocol) → StageChain.Composed ambient StmtMid middle StmtOut
       outputOracles)

@@ -62,14 +62,16 @@ def Agrees (V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles o
     Prop :=
   ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
     (∀ (m : Type → Type) [Monad m] [LawfulMonad m] (amb : QueryImpl ambient m),
-      simulateQ (QueryImpl.addLift (r := m) amb ((pathBundle inputOracles protocol tr.path).answer
-          (data, oracleMessages protocol tr)))
-          (V.decide stmt _ (toView protocol tr)).run =
-        simulateQ (QueryImpl.addLift (r := m) amb ((pathBundle inputOracles protocol tr.path).answer
-          (data, oracleMessages protocol tr)))
-          (V'.decide stmt _ (toView protocol tr)).run) ∧
-    (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
-      (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr)
+      simulateQ (QueryImpl.addLift (r := m) amb
+          ((pathBundle inputOracles protocol (toView protocol tr).path).answer
+            (data, viewMessages protocol tr)))
+          (V.decide stmt (toView protocol tr)).run =
+        simulateQ (QueryImpl.addLift (r := m) amb
+          ((pathBundle inputOracles protocol (toView protocol tr).path).answer
+            (data, viewMessages protocol tr)))
+          (V'.decide stmt (toView protocol tr)).run) ∧
+    (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
+      (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)
 
 variable {V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
 
@@ -77,10 +79,10 @@ variable {V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles out
 agree, agree. -/
 theorem Agrees.of_decide_eq
     (hd : ∀ (stmt : StmtIn) (tr : OracleTranscript protocol),
-      V.decide stmt _ (toView protocol tr) = V'.decide stmt _ (toView protocol tr))
+      V.decide stmt (toView protocol tr) = V'.decide stmt (toView protocol tr))
     (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
-      (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
-        (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr)) :
+      (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
+        (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)) :
     Agrees V V' := fun stmt data tr =>
   ⟨fun _ _ _ _ => by rw [hd], ho stmt data tr⟩
 
@@ -129,10 +131,10 @@ theorem runWithLog_eq_of_decide_eq {protocol : OracleProtocol}
     {inputOracles : OracleBundle}
     {V V' : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
     (hd : ∀ (stmt : StmtIn) (tr : OracleTranscript protocol),
-      V.decide stmt _ (toView protocol tr) = V'.decide stmt _ (toView protocol tr))
+      V.decide stmt (toView protocol tr) = V'.decide stmt (toView protocol tr))
     (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
-      (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
-        (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr))
+      (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
+        (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr))
     (stmt : StmtIn) (data : inputOracles.Data) {ProverOut : OracleTranscript protocol → Type}
     (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) :
     V.runWithLog stmt data p = V'.runWithLog stmt data p := by
@@ -334,8 +336,8 @@ theorem decide_cast (e : protocol' = protocol)
     (stmt : StmtIn)
     (tr : OracleTranscript protocol) (tr' : OracleTranscript protocol') (htr : HEq tr
       tr') :
-    HEq ((V.cast e).decide stmt _ (toView protocol tr))
-      (V.decide stmt _ (toView protocol' tr')) := by
+    HEq ((V.cast e).decide stmt (toView protocol tr))
+      (V.decide stmt (toView protocol' tr')) := by
   subst e; cases eq_of_heq htr; rfl
 
 /-- Transporting a verifier along a tree equality does not change its interpreted decision on
@@ -349,11 +351,13 @@ theorem simulateQ_decide_cast (e : protocol' = protocol)
     (htr : HEq tr tr') (m : Type → Type) [Monad m] [LawfulMonad m]
     (amb : QueryImpl ambient m) :
     HEq (simulateQ (QueryImpl.addLift (r := m) amb
-      ((pathBundle inputOracles protocol tr.path).answer (data, oracleMessages protocol tr)))
-        ((V.cast e).decide stmt _ (toView protocol tr)).run)
+      ((pathBundle inputOracles protocol (toView protocol tr).path).answer
+        (data, viewMessages protocol tr)))
+        ((V.cast e).decide stmt (toView protocol tr)).run)
       (simulateQ (QueryImpl.addLift (r := m) amb
-        ((pathBundle inputOracles protocol' tr'.path).answer (data, oracleMessages protocol' tr')))
-        (V.decide stmt _ (toView protocol' tr')).run) := by
+        ((pathBundle inputOracles protocol' (toView protocol' tr').path).answer
+          (data, viewMessages protocol' tr')))
+        (V.decide stmt (toView protocol' tr')).run) := by
   subst e; cases eq_of_heq htr; rfl
 
 /-- Transporting a verifier along a tree equality preserves its output data. -/
@@ -364,9 +368,8 @@ theorem outputMap_cast (e : protocol' = protocol)
     (data : inputOracles.Data) (tr : OracleTranscript protocol) (tr' : OracleTranscript
       protocol')
     (htr : HEq tr tr') :
-    HEq (((V.cast e).outputMap stmt _
-      (toView protocol tr)).f (data, oracleMessages protocol tr))
-      ((V.outputMap stmt _ (toView protocol' tr')).f (data, oracleMessages protocol' tr')) := by
+    HEq (((V.cast e).outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr))
+      ((V.outputMap stmt (toView protocol' tr')).f (data, viewMessages protocol' tr')) := by
   subst e; cases eq_of_heq htr; rfl
 
 /-- A constant error is unchanged by transport along a tree equality. -/

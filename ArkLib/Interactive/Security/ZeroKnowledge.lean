@@ -32,7 +32,7 @@ open scoped ENNReal ProbabilityTheory
 /-- The honest verifier's view of an interaction on a fixed statement: the shape path, the
 public transcript, and the log of the world queries the verifier makes while it decides. -/
 abbrev HonestVerifierView {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol) :=
-  (path : Path protocol) × PlainView protocol path × QueryLog ambient
+  (path : Path protocol) × TranscriptAt plainRoles protocol path × QueryLog ambient
 
 /-- A simulator samples an honest-verifier view from the input statement alone, or returns
 `none`. Its type places no running-time bound on the probabilistic computation. -/
@@ -55,7 +55,7 @@ def viewProgram (stmt : StmtIn) (wit : WitIn stmt) :
     OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
       (HonestVerifierView ambient protocol) := do
   let ⟨⟨tr, _, _⟩, _, verifierLog⟩ ← R.verifier.runWithLog stmt (R.prover stmt wit)
-  pure ⟨Generic.Transcript.path tr, toPlainView protocol tr, verifierLog⟩
+  pure ⟨Generic.Transcript.path tr, ⟨tr, rfl⟩, verifierLog⟩
 
 /-- The view program runs the prover, then logs the verifier's decision on its transcript.
 The prover's query log does not affect the view. -/
@@ -65,19 +65,17 @@ theorem viewProgram_eq_bind (stmt : StmtIn) (wit : WitIn stmt) :
         ((R.prover stmt wit).simulate QueryImpl.proverWithCoins)
         (sampler plainRoles protocol QueryImpl.challengeWithCoins)
       let tr : Transcript protocol := result.1
-      let view := toPlainView protocol tr
       let (_, log) ←
         (simulateQ QueryImpl.verifierWithCoins.withLogging
-          (R.verifier.decide stmt tr.path view).run).run
-      pure ⟨tr.path, view, log⟩) := by
+          (R.verifier.decide stmt tr).run).run
+      pure ⟨tr.path, ⟨tr, rfl⟩, log⟩) := by
   let finish (result : (tr : Transcript protocol) × ProverOut tr × Unit) :
       OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
         (HonestVerifierView ambient protocol) := do
     let tr := result.1
-    let view := toPlainView protocol tr
     let (_, log) ← (simulateQ QueryImpl.verifierWithCoins.withLogging
-      (R.verifier.decide stmt tr.path view).run).run
-    pure (⟨tr.path, view, log⟩ : HonestVerifierView ambient protocol)
+      (R.verifier.decide stmt tr).run).run
+    pure (⟨tr.path, ⟨tr, rfl⟩, log⟩ : HonestVerifierView ambient protocol)
   unfold viewProgram Verifier.runWithLog
   simp only [bind_assoc, LawfulMonad.pure_bind]
   exact (bind_map_left Prod.fst _ finish).symm.trans

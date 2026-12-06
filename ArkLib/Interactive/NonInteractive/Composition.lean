@@ -31,11 +31,11 @@ variable {ι StmtIn M P₁ P₂ : Type} {ambient : OracleSpec ι} {StmtOut : Typ
 def Verifier.seq (V₁ : Verifier ambient StmtIn P₁ M) (V₂ : Verifier ambient M P₂
     StmtOut) :
     Verifier ambient StmtIn (P₁ × P₂) StmtOut where
-  decide stmt path _ := do
-    let a := (Protocol.narg.pathEquiv path).1
-    let b := (Protocol.narg.pathEquiv path).2
-    let middle ← V₁.decide stmt ⟨a, ()⟩ (toPlainView (Protocol.narg P₁) ⟨a, ()⟩)
-    V₂.decide middle ⟨b, ()⟩ (toPlainView (Protocol.narg P₂) ⟨b, ()⟩)
+  decide stmt tr := do
+    let a := (Protocol.narg.pathEquiv tr.path).1
+    let b := (Protocol.narg.pathEquiv tr.path).2
+    let middle ← V₁.decide stmt ⟨a, ()⟩
+    V₂.decide middle ⟨b, ()⟩
 
 /-- Compose two reductions into a single proof pair. The prover obtains the middle statement
 and witness by applying `middle` to the first prover's output. The verifier uses the first
@@ -54,7 +54,7 @@ def Reduction.seq (R₁ : Reduction ambient StmtIn WitIn P₁ M ProverOut₁)
 
 private def checkProof {P : Type} {StmtOut : Type} (V : Verifier ambient StmtIn P StmtOut)
     (stmt : StmtIn) (p : P) : OracleComp (unifSpec + ambient) (Option StmtOut) :=
-  liftComp (V.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P) ⟨p, ()⟩)).run (unifSpec + ambient)
+  liftComp (V.decide stmt ⟨p, ()⟩).run (unifSpec + ambient)
 
 private def badVerdict {P : Type} {StmtOut : Type} (inputLanguage : Set StmtIn)
     (outputLanguage : Set StmtOut) (x : StmtIn × P) (v : Option
@@ -150,7 +150,7 @@ theorem Verifier.soundness_of_decide {P : Type} {StmtOut : Type} (V : Verifier a
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
       (Q : ℕ)
     (h : ∀ stmt ∉ inputLanguage, ∀ p t,
-      some t ∈ support (V.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P) ⟨p, ()⟩)).run →
+      some t ∈ support (V.decide stmt ⟨p, ()⟩).run →
       t ∉ outputLanguage) : Verifier.soundness V world counts inputLanguage
         outputLanguage Q 0 := by
   apply (soundness_iff_trials ..).mpr
@@ -221,7 +221,7 @@ private theorem seq_of_fallback (world : StatefulOracle unifSpec ambient)
     (h₁ : Verifier.soundness V₁ world counts inputLanguage middleLanguage Q ε₁)
     (h₂ : Verifier.soundness V₂ world counts middleLanguage outputLanguage (Q + B) ε₂)
     (hcost : ∀ stmt p, IsQueryBoundP (liftComp
-      (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run
+      (V₁.decide stmt ⟨p, ()⟩).run
       (unifSpec + ambient)) counts B) :
     Verifier.soundness (Verifier.seq V₁ V₂) world counts inputLanguage outputLanguage Q
       (ε₁ + ε₂) := by
@@ -282,7 +282,7 @@ theorem Verifier.soundness_seq (world : StatefulOracle unifSpec ambient)
     (h₁ : Verifier.soundness V₁ world counts inputLanguage middleLanguage Q ε₁)
     (h₂ : Verifier.soundness V₂ world counts middleLanguage outputLanguage (Q + B) ε₂)
     (hcost : ∀ stmt p, IsQueryBoundP (liftComp
-      (V₁.decide stmt ⟨p, ()⟩ (toPlainView (Protocol.narg P₁) ⟨p, ()⟩)).run
+      (V₁.decide stmt ⟨p, ()⟩).run
       (unifSpec + ambient)) counts B) :
     Verifier.soundness (Verifier.seq V₁ V₂) world counts inputLanguage outputLanguage Q
       (ε₁ + ε₂) := by

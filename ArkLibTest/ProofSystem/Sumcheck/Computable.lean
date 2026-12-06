@@ -258,8 +258,8 @@ theorem simulate_decision {f : M → R⦃≤ deg⦄[X]}
     (amb : QueryImpl ambient (OracleComp target)) (stmt : Sumcheck.Spec.StatementRound R n 0)
     (data : inputs.Data) (tr : OracleTranscript (protocolOn R M eval n)) :
     simulateQ (QueryImpl.addLift amb ((pathBundle inputs (protocolOn R M eval n)
-      tr.path).answer (data, oracleMessages _ tr)))
-      ((verifierAtQueryUniverse (deg := deg) D ambient inputs).decide stmt _ (toView _ tr)).run =
+      (toView _ tr).path).answer (data, viewMessages _ tr)))
+      ((verifierAtQueryUniverse (deg := deg) D ambient inputs).decide stmt (toView _ tr)).run =
       (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n (polyTranscript f n tr))) :
         OracleComp target _) :=
   simulateQ_decideOn D inputs hf amb stmt data tr

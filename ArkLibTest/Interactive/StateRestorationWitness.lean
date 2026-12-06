@@ -22,7 +22,7 @@ open scoped ENNReal
 private abbrev s := Protocol.done
 
 private def verifier : Verifier emptySpec s Unit Bool where
-  decide _ _ _ := pure true
+  decide _ _ := pure true
 
 private abbrev output : Relation Bool where
   Witness t := if t then Bool else Empty
@@ -30,7 +30,7 @@ private abbrev output : Relation Bool where
     | true, b => b = true
     | false, e => nomatch e
 
-private def decode (_ : Unit) (path : Path s) (_ : PlainView s path) :
+private def decode (_ : Unit) (path : Path s) (_ : TranscriptAt plainRoles s path) :
     (t : Bool) → Bool → Option (output.Witness t)
   | false, _ => none
   | true, b => some b
@@ -97,7 +97,7 @@ private abbrev BranchTarget : Bool → Type
 private abbrev Target := (b : Bool) × BranchTarget b
 
 private def branchVerifier : Verifier emptySpec protocol Unit Target where
-  decide _ path _ := match path with
+  decide _ v := match v.path with
     | ⟨true, _⟩ => pure ⟨true, ()⟩
     | ⟨false, _⟩ => failure
 
@@ -138,8 +138,8 @@ private def claim (obs : Record) : Option Target :=
   | ⟨true, _⟩ => some ⟨true, ()⟩
   | ⟨false, _⟩ => none
 
-private def branchDecode (_ : Unit) (path : Path protocol) (_ : PlainView protocol path)
-    (_ : Target)
+private def branchDecode (_ : Unit) (path : Path protocol)
+    (_ : TranscriptAt plainRoles protocol path) (_ : Target)
     (w : Payload () path) : Option Unit := some w
 
 private def branchJudgement := SROutcome.outputJudgement branchOutput claim branchDecode
@@ -191,25 +191,25 @@ private abbrev Payload (_ : Unit) (_ : Path protocol) := Bool
 private abbrev Record := SROutcome emptySpec Unit protocol Payload Unit
 
 private def accept : Verifier emptySpec protocol Unit Unit where
-  decide _ _ _ := pure ()
+  decide _ _ := pure ()
 
 private def output : Relation Unit :=
   .ofRel fun _ (b : Bool) => b = true
 
-private def decode (_ : Unit) (path : Path protocol) (view : PlainView protocol path) (_ : Unit)
-    (payload : Bool) : Option Bool :=
+private def decode (_ : Unit) (path : Path protocol)
+    (view : TranscriptAt plainRoles protocol path) (_ : Unit) (payload : Bool) : Option Bool :=
   some (Bool.xor payload view.val.1)
 
 private def judgement := SROutcome.outputJudgement output (SROutcome.verdict : Record → _) decode
 
 private def obs (payload challenge : Bool) : Record :=
-  ⟨(), ⟨(), ()⟩, toPlainView protocol ⟨challenge, ()⟩, payload, some (), [], []⟩
+  ⟨(), ⟨(), ()⟩, ⟨⟨challenge, ()⟩, rfl⟩, payload, some (), [], []⟩
 
 /-- For either payload, exactly one completed challenge decodes to a valid witness. -/
 private theorem valid_iff (payload challenge : Bool) :
     judgement.valid (obs payload challenge) ↔ challenge = !payload := by
   cases payload <;> cases challenge <;>
-    simp [judgement, OutputJudgement.valid, SROutcome.outputJudgement, obs, decode, output] <;> rfl
+    simp [judgement, OutputJudgement.valid, SROutcome.outputJudgement, obs, decode, output]
 
 private def prover (payload : Bool) : SRProver emptySpec Unit protocol Payload :=
   pure ⟨(), ⟨(), ()⟩, payload⟩
@@ -298,7 +298,7 @@ example (ε : ℝ≥0∞) :
 private def challenge (tr : Transcript protocol) : Bool := tr.1
 
 private def acceptTrue : Verifier emptySpec protocol Unit Unit where
-  decide _ _ view := OptionT.mk (pure (if challenge view.val = true then some () else none))
+  decide _ tr := OptionT.mk (pure (if challenge tr = true then some () else none))
 
 private abbrev Witness (_ : Unit) (tr : Transcript protocol) :=
   { _u : Unit // challenge tr = true }
@@ -330,7 +330,7 @@ private theorem rbr :
 /-- On the rejecting view, the completed-view extractor returns no witness. -/
 example :
     ((rbr.choose.srExtractor (ambient := emptySpec) (WitOut := fun _ _ => Unit) decodeRBR).extract
-      () _ (toPlainView protocol ⟨false, ()⟩) () [] []).run = pure none := rfl
+      () _ (⟨⟨false, ()⟩, rfl⟩) () [] []).run = pure none := rfl
 
 /-- The verifier that accepts only challenge `true` has zero SR knowledge error at every budget
 with a decoder that succeeds at challenge `true`. -/

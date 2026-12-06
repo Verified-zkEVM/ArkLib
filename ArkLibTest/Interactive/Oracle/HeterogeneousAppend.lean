@@ -58,12 +58,12 @@ def isEven (messages : OracleBundle) :
 /-- The prefix decision records 1, reads the input and decides its parity, or rejects. -/
 def firstVerifier (accept : Bool) :
     OracleVerifier ambient done Unit Bool inputs inputs where
-  decide _ path _ := OptionT.mk do
-    let _ ← liftM ((ambient + (pathBundle inputs done path).spec).query (.inl 1))
-    let old : Nat ← liftM ((ambient + (pathBundle inputs done path).spec).query
+  decide _ v := OptionT.mk do
+    let _ ← liftM ((ambient + (pathBundle inputs done v.path).spec).query (.inl 1))
+    let old : Nat ← liftM ((ambient + (pathBundle inputs done v.path).spec).query
       (.inr (.inl ⟨(), ()⟩)))
     pure (if accept then some (old % 2 == 0) else none)
-  outputMap _ path _ := addEleven (oracleMessageBundle done path)
+  outputMap _ v := addEleven (oracleMessageBundle done v.path)
 
 /-- The second message type depends on the first message. -/
 def branchNext : Bool → OracleProtocol
@@ -82,14 +82,14 @@ def messageValue : Path branchProtocol → Nat
 /-- The suffix decision records 3, reads the exported oracle, and adds the message value. -/
 def secondVerifier :
     OracleVerifier ambient branchProtocol Bool Nat inputs booleans where
-  decide _ path _ := do
-    let _ ← liftM ((ambient + (pathBundle inputs branchProtocol path).spec).query
+  decide _ v := do
+    let _ ← liftM ((ambient + (pathBundle inputs branchProtocol v.path).spec).query
       (.inl 3))
     let value : Nat ← liftM
-      ((ambient + (pathBundle inputs branchProtocol path).spec).query
+      ((ambient + (pathBundle inputs branchProtocol v.path).spec).query
         (.inr (.inl ⟨(), ()⟩)))
-    pure (messageValue path + value)
-  outputMap _ path _ := isEven (oracleMessageBundle branchProtocol path)
+    pure (messageValue v.path + value)
+  outputMap _ v := isEven (oracleMessageBundle branchProtocol v.path)
 
 /-- The interaction-free prefix followed by the branching suffix. -/
 abbrev composedProtocol : OracleProtocol := done.append (fun _ => branchProtocol)
@@ -97,11 +97,11 @@ abbrev composedProtocol : OracleProtocol := done.append (fun _ => branchProtocol
 /-- The suffix output map ignores the intermediate statement. -/
 def compatible (accept : Bool) :
     OracleVerifier.OutputCompatibility (firstVerifier accept) (fun _ => secondVerifier) where
-  outputMap stmt path v :=
-    (secondVerifier.outputMap false (Path.split done (fun _ => branchProtocol) path).2
-      (View.split done (fun _ => branchProtocol) path v).2).comp
-      (OracleVerifier.suffixRoute (firstVerifier accept) stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (secondVerifier.outputMap false
+      (Generic.Transcript.split done (fun _ => branchProtocol) v).2).comp
+      (OracleVerifier.suffixRoute (firstVerifier accept) stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- The composed oracle verifier. -/
 def composed (accept : Bool) :=

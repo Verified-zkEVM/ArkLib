@@ -75,7 +75,7 @@ variable {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut) {α : T
 private def decidePath (stmt : StmtIn) (path : Path protocol) :
     OracleComp (unifSpec + World) (Option StmtOut) := do
   let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
-  simulateQ QueryImpl.verifierWithCoins (V.decide stmt path view).run
+  simulateQ QueryImpl.verifierWithCoins (V.decide stmt view.1).run
 
 private theorem map_srGame (adv : SRProver ambient StmtIn protocol Payload)
     (f : (stmt : StmtIn) → (path' : Path protocol) → Payload stmt path' → Option StmtOut
@@ -86,7 +86,7 @@ private theorem map_srGame (adv : SRProver ambient StmtIn protocol Payload)
   simp only [srGame, Verifier.liftWorld_self, _root_.map_bind, LawfulApplicative.map_pure]
   let k (z : (stmt : StmtIn) × (path : Path protocol) × Payload stmt path) := do
     let view ← simulateQ QueryImpl.challengeWithCoins (complete z.1 z.2.1)
-    let v ← simulateQ QueryImpl.verifierWithCoins (V.decide z.1 z.2.1 view).run.withQueryLog
+    let v ← simulateQ QueryImpl.verifierWithCoins (V.decide z.1 view.1).run.withQueryLog
     pure (f z.1 z.2.1 z.2.2 v.1)
   change (adv.withQueryLog >>= fun z => k z.1) = _
   refine (loggingOracle.run_simulateQ_bind_fst adv k).trans ?_
@@ -95,7 +95,7 @@ private theorem map_srGame (adv : SRProver ambient StmtIn protocol Payload)
   simp only [k, decidePath, _root_.map_bind]
   apply bind_congr
   intro view
-  let d := (V.decide stmt path view).run
+  let d := (V.decide stmt view.1).run
   change (simulateQ QueryImpl.verifierWithCoins d.withQueryLog >>= fun z =>
     pure (f stmt path out z.1)) = _
   have erase : Prod.fst <$> d.withQueryLog = d := loggingOracle.fst_map_run_simulateQ d

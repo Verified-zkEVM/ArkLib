@@ -64,12 +64,11 @@ theorem oracleAcceptanceAgrees (impl : QueryImpl oSpec (StateT σ ProbComp))
   let : MeasurableSpace (Option StmtOut) := ⊤
   refine exists_congr fun st => ?_
   change 0 < 𝒟[StateT.run' (simulateQ (QueryImpl.addLift impl
-      ((pathBundle (family OStmtIn) _ tr.path).answer
-        (oStmt, oracleMessages _ tr)))
-      ((embedOracleVerifier V).decide stmt tr.path
-        (toView _ tr)).run) st]
+      ((pathBundle (family OStmtIn) _ (toView _ tr).path).answer
+        (oStmt, viewMessages _ tr)))
+      ((embedOracleVerifier V).decide stmt (toView _ tr)).run) st]
       {v | ∃ t, v = some t ∧ (t, ((embedOracleVerifier V).outputMap stmt
-        tr.path (toView _ tr)).f (oStmt, oracleMessages _ tr)) ∈ p} ↔
+        (toView _ tr)).f (oStmt, viewMessages _ tr)) ∈ p} ↔
     ∃ t, some t ∈ support (StateT.run' (simulateQ impl
       (Option.map (fun s => (s, V.materializeOutput (oracleDecode pSpec tr).challenges oStmt
         (oracleDecode pSpec tr).messages)) <$>

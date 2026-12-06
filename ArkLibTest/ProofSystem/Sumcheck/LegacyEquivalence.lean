@@ -152,11 +152,11 @@ example {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl amb m) {
     let tr := foldTranscript (badFirst D bad) (nextState (badFirst D bad)) 2
       (initState stmt oStmt) chals
     simulateQ (QueryImpl.addLift impl ((pathBundle (Spec.polynomialFamily F 2 1) (protocol F 1 2)
-        tr.path).answer (oStmt, oracleMessages _ tr)))
-      ((verifier F 1 2 D amb).decide stmt _ (toView _ tr)).run = (pure none : m _) ∧
+        (toView _ tr).path).answer (oStmt, viewMessages _ tr)))
+      ((verifier F 1 2 D amb).decide stmt (toView _ tr)).run = (pure none : m _) ∧
     simulateQ (QueryImpl.addLift impl ((pathBundle (Spec.polynomialFamily F 2 1) (protocol F 1 2)
-        tr.path).answer (oStmt, oracleMessages _ tr)))
-      ((legacyVerifier F 1 2 D amb).decide stmt _ (toView _ tr)).run = (pure none : m _) := by
+        (toView _ tr).path).answer (oStmt, viewMessages _ tr)))
+      ((legacyVerifier F 1 2 D amb).decide stmt (toView _ tr)).run = (pure none : m _) := by
   intro tr
   have hv : legacyVerdict F 1 2 D amb stmt (decodeTranscript 2 tr) = none :=
     legacyVerdict_eq_none (k := 1) stmt (roundFullTranscript bad (chals 0))

@@ -140,7 +140,7 @@ def Verifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type v'}
     (outputLanguage : Set StmtOut)
     (stmt : StmtIn) (tr : Transcript protocol) : Prop :=
   0 < Pr{let decision ← run (simulateQ impl
-      (V.decide stmt tr.path (toPlainView protocol tr)).run)}[
+      (V.decide stmt tr).run)}[
         ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage]
 
 /-- `Verifier.validAcceptanceUsing` when `impl` already lands in a monad with a probability
@@ -199,15 +199,14 @@ def OracleVerifier.validAcceptanceUsing {m : Type → Type v} {n : Type → Type
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (stmt : StmtIn × inputOracles.Data)
     (tr : OracleTranscript protocol) : Prop :=
-  let path := tr.path
   let view := toView protocol tr
-  let pathData := (stmt.2, oracleMessages protocol tr)
-  let handler : QueryImpl (ambient + (pathBundle inputOracles protocol path).spec) m :=
+  let pathData := (stmt.2, viewMessages protocol tr)
+  let handler : QueryImpl (ambient + (pathBundle inputOracles protocol view.path).spec) m :=
     QueryImpl.addLift impl
-      ((pathBundle inputOracles protocol path).answer pathData)
-  0 < Pr{let decision ← run (simulateQ handler (V.decide stmt.1 path view).run)}[
+      ((pathBundle inputOracles protocol view.path).answer pathData)
+  0 < Pr{let decision ← run (simulateQ handler (V.decide stmt.1 view).run)}[
     ∃ stmtOut, decision = some stmtOut ∧
-      (stmtOut, (V.outputMap stmt.1 path view).f pathData) ∈ outputLanguage]
+      (stmtOut, (V.outputMap stmt.1 view).f pathData) ∈ outputLanguage]
 
 /-- `OracleVerifier.validAcceptanceUsing` when `impl` already lands in a monad with a
 probability semantics. -/
@@ -415,7 +414,7 @@ def Verifier.validAcceptance {ι σ : Type} {StmtIn : Type} {ambient : OracleSpe
     (outputLanguage : Set StmtOut) : Prop :=
   letI : MeasurableSpace (Option StmtOut) := ⊤
   ∃ state : σ, 0 < 𝒟[((simulateQ impl
-    (V.decide stmt (Generic.Transcript.path tr) (toPlainView protocol tr)).run).run' state :
+    (V.decide stmt tr).run).run' state :
       ProbComp (Option StmtOut))]
         {decision | ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage}
 
@@ -429,8 +428,7 @@ theorem Verifier.validAcceptance_iff_support {ι σ : Type} {StmtIn : Type}
     (outputLanguage : Set StmtOut) :
     V.validAcceptance impl stmt tr outputLanguage ↔
       ∃ state stmtOut final, (some stmtOut, final) ∈ support
-        ((simulateQ impl (V.decide stmt tr.path
-          (toPlainView protocol tr)).run).run state) ∧ stmtOut ∈ outputLanguage := by
+        ((simulateQ impl (V.decide stmt tr).run).run state) ∧ stmtOut ∈ outputLanguage := by
   let : MeasurableSpace (Option StmtOut) := ⊤
   unfold Verifier.validAcceptance
   simp only [← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff,
@@ -468,17 +466,16 @@ def validAcceptance (V : OracleVerifier ambient protocol StmtIn StmtOut inputOra
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol)
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) : Prop :=
-  let path := Generic.Transcript.path tr
   let view := toView protocol tr
-  let pathData : (pathBundle inputOracles protocol path).Data := (stmt.2, oracleMessages protocol
+  let pathData : (pathBundle inputOracles protocol view.path).Data := (stmt.2, viewMessages protocol
     tr)
   letI : MeasurableSpace (Option StmtOut) := ⊤
-  let handler : QueryImpl (ambient + (pathBundle inputOracles protocol path).spec)
+  let handler : QueryImpl (ambient + (pathBundle inputOracles protocol view.path).spec)
       (StateT σ ProbComp) := QueryImpl.addLift impl
-        ((pathBundle inputOracles protocol path).answer pathData)
-  ∃ state : σ, 0 < 𝒟[(simulateQ handler (V.decide stmt.1 path view).run).run' state]
+        ((pathBundle inputOracles protocol view.path).answer pathData)
+  ∃ state : σ, 0 < 𝒟[(simulateQ handler (V.decide stmt.1 view).run).run' state]
       {decision | ∃ stmtOut, decision = some stmtOut ∧
-        (stmtOut, (V.outputMap stmt.1 path view).f pathData) ∈ outputLanguage}
+        (stmtOut, (V.outputMap stmt.1 view).f pathData) ∈ outputLanguage}
 
 /-- `validAcceptance` holds exactly when, from some ambient state, an accepting result with a
 valid output lies in the support of the decision. -/
@@ -489,10 +486,10 @@ theorem validAcceptance_iff_support (V : OracleVerifier ambient protocol StmtIn 
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) :
     V.validAcceptance impl stmt tr outputLanguage ↔
       ∃ state stmtOut final, (some stmtOut, final) ∈ support
-        ((simulateQ impl (V.decideWith stmt.1 tr.path
-          (toView protocol tr) (stmt.2, oracleMessages protocol tr))).run state) ∧
-        (stmtOut, (V.outputMap stmt.1 tr.path (toView protocol tr)).f
-          (stmt.2, oracleMessages protocol tr)) ∈ outputLanguage := by
+        ((simulateQ impl (V.decideWith stmt.1 (toView protocol tr)
+          (stmt.2, viewMessages protocol tr))).run state) ∧
+        (stmtOut, (V.outputMap stmt.1 (toView protocol tr)).f
+          (stmt.2, viewMessages protocol tr)) ∈ outputLanguage := by
   let : MeasurableSpace (Option StmtOut) := ⊤
   simp only [validAcceptance, OracleVerifier.simulateQ_decideWith,
     ← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff,

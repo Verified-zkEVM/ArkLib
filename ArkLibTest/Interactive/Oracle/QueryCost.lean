@@ -44,7 +44,7 @@ def sourceCost : CostModel (ambient + suffixBundle.spec) Nat := ⟨fun q => matc
 -- queries kept. Each routed query costs at most its source charge. The export expands to two
 -- prefix-oracle queries of cost 1, and the fresh query is the suffix-oracle query of cost 3.
 /-- Routing each suffix query costs at most its assigned source charge. -/
-theorem route_cost (v : View combined combinedPath) (q : (ambient + suffixBundle.spec).Domain) :
+theorem route_cost (v : ViewTranscript combined) (q : (ambient + suffixBundle.spec).Domain) :
     WorstCaseCostBound (route v q) rawCost (sourceCost.queryCost q) := by
   rcases q with n | (⟨⟨⟩, q⟩ | (q | i))
   · exact worstCaseCostBound_query (.inl n) rawCost
@@ -74,36 +74,36 @@ theorem program_cost : WorstCaseCostBound suffixProgram sourceCost 5 := by
 
 -- QueryBounds 3, restated: the routed suffix decision has raw cost at most 5.
 /-- The routed suffix decision has weighted query cost at most five. -/
-theorem routed_cost (v : View combined combinedPath) :
+theorem routed_cost (v : ViewTranscript combined) :
     WorstCaseCostBound (routedSuffix v) rawCost 5 :=
   program_cost.simulateQ (route v) (route_cost v)
 
 /-- The routed program is available at the produced decision entry and costs at most five. -/
-theorem routed_available_and_cost (a b : Nat) (v : View combined combinedPath) :
+theorem routed_available_and_cost (a b : Nat) (v : ViewTranscript combined) :
     AllQueriesSatisfy (routedSuffix v) (decisionAllowed a b) ∧
       WorstCaseCostBound (routedSuffix v) rawCost 5 :=
   ⟨routed_available a b v, routed_cost v⟩
 
-example (v : View combined combinedPath) :
+example (v : ViewTranscript combined) :
     ∃ program : OracleComp (ambient + rawBundle.spec) Nat,
       program = routedSuffix v ∧ WorstCaseCostBound program rawCost 5 :=
   ⟨routedSuffix v, rfl, routed_cost v⟩
 
 /-- The routed export query reads the prefix oracle twice. -/
-theorem route_export (v : View combined combinedPath) :
+theorem route_export (v : ViewTranscript combined) :
     route v (.inr (.inl ⟨(), ()⟩)) = (do
       let left : Nat ← liftM ((ambient + rawBundle.spec).query (.inr prefixSlot))
       let right : Nat ← liftM ((ambient + rawBundle.spec).query (.inr prefixSlot))
-      pure (left + right)) := rfl
+      pure (left + right) : OracleComp (ambient + rawBundle.spec) Nat) := rfl
 
 /-- The routed fresh query is the suffix-oracle query. -/
-theorem route_fresh (v : View combined combinedPath) :
+theorem route_fresh (v : ViewTranscript combined) :
     route v (.inr (.inr (.inl ()))) =
       (liftM ((ambient + rawBundle.spec).query (.inr suffixSlot)) :
         OracleComp (ambient + rawBundle.spec) Nat) := rfl
 
 /-- The routed suffix decision reads the prefix oracle twice, then the suffix oracle. -/
-theorem routedSuffix_eq (v : View combined combinedPath) : routedSuffix v = (do
+theorem routedSuffix_eq (v : ViewTranscript combined) : routedSuffix v = (do
     let left : Nat ← liftM ((ambient + rawBundle.spec).query (.inr prefixSlot))
     let right : Nat ← liftM ((ambient + rawBundle.spec).query (.inr prefixSlot))
     let fresh : Nat ← liftM ((ambient + rawBundle.spec).query (.inr suffixSlot))
@@ -112,7 +112,7 @@ theorem routedSuffix_eq (v : View combined combinedPath) : routedSuffix v = (do
 
 -- QueryBounds 17: the routed suffix decision has a completed path of raw cost 5. Since the
 -- shared prefix oracle is charged twice, 4 is not a bound.
-example (v : View combined combinedPath) : ¬ WorstCaseCostBound (routedSuffix v) rawCost 4 := by
+example (v : ViewTranscript combined) : ¬ WorstCaseCostBound (routedSuffix v) rawCost 4 := by
   intro certificate
   have last := mem_support_costDist_query_bind (.inr suffixSlot)
     (fun fresh : Nat => pure (0 + 0 + fresh)) (0 : Nat) rawCost (0, 1)
@@ -162,16 +162,15 @@ def bitRawCost (path : Path bitCombined) :
 
 -- RuntimeQueryBounds 1, cost part, restated: the export, a map over the prefix bundle, costs at
 -- most 2.
-example (v : View bitFirst firstPath) :
-    WorstCaseCostBound ((exportMap v).impl ⟨(), ()⟩) inputCost 2 :=
+example : WorstCaseCostBound (exportMap.impl ⟨(), ()⟩) inputCost 2 :=
   worstCaseCostBound_query (spec := firstBundle.spec) (.inl ⟨(), ()⟩) inputCost
 
--- RuntimeQueryBounds 6: on every suffix path and view, the suffix decision costs at most
--- 5: the export query 2 and the reveal 3.
+-- RuntimeQueryBounds 6: on every suffix view, the suffix decision costs at most 5: the export
+-- query 2 and the reveal 3.
 /-- Every suffix decision has weighted query cost at most five. -/
-theorem suffix_budget (path' : Path bitSecond) (v : View bitSecond path') :
-    WorstCaseCostBound (bitSuffix.decide () path' v).run (suffixCost path') 5 := by
-  rcases path' with ⟨guess, ⟨⟩⟩
+theorem suffix_budget (v : ViewTranscript bitSecond) :
+    WorstCaseCostBound (bitSuffix.decide () v).run (suffixCost v.path) 5 := by
+  rcases v with ⟨guess, ⟨⟩⟩
   rw [suffix_decide]
   refine WorstCaseCostBound.bind (A := 2) (B := 3)
     (worstCaseCostBound_query (.inr (.inl ⟨(), ()⟩)) (suffixCost _)) fun _ => ?_
@@ -180,20 +179,21 @@ theorem suffix_budget (path' : Path bitSecond) (v : View bitSecond path') :
   exact (worstCaseCostBound_pure _ _ _).mpr le_rfl
 
 -- RuntimeQueryBounds 7, restated: the route is `suffixRoute … withAmbient`. On every composed
--- path and view, the routed suffix decision costs at most 5.
+-- view, the routed suffix decision costs at most 5.
 /-- Routing preserves the suffix decision's weighted cost bound of five. -/
-theorem routed_suffix_budget (path : Path bitCombined) (v : View bitCombined path) :
-    WorstCaseCostBound (routedSuffix path v) (bitRawCost path) 5 := by
-  rcases path with ⟨⟨⟩, guess, ⟨⟩⟩
+theorem routed_suffix_budget (v : ViewTranscript bitCombined) :
+    WorstCaseCostBound (routedSuffix v) (bitRawCost v.path) 5 := by
+  rcases v with ⟨⟨⟩, guess, ⟨⟩⟩
   refine OracleMap.withAmbient_worstCaseCost
-    (In := pathBundle bits bitCombined (combinedPath guess)) (Out := secondBundle guess)
-    (OracleVerifier.suffixRoute bitPrefix () (combinedPath guess) v)
-    (suffix_budget _ (View.split bitFirst (fun _ => bitSecond) _ v).2) (fun _ => le_rfl) ?_
+    (In := pathBundle bits bitCombined (combinedView guess).path) (Out := secondBundle guess)
+    (OracleVerifier.suffixRoute bitPrefix () (combinedView guess))
+    (suffix_budget (Generic.Transcript.split bitFirst (fun _ => bitSecond) (combinedView guess)).2)
+    (fun _ => le_rfl) ?_
   rintro (⟨i, q⟩ | i)
   · cases i
     cases q
     exact worstCaseCostBound_query
-      (spec := (pathBundle bits bitCombined (combinedPath guess)).spec) (.inl ⟨(), ()⟩) _
+      (spec := (pathBundle bits bitCombined (combinedView guess).path).spec) (.inl ⟨(), ()⟩) _
   · exact i.elim
 
 -- RuntimeQueryBounds 11: the runtime setup samples the hidden bit once.
@@ -229,16 +229,15 @@ theorem import_budget (guess : Bool) (secret : Nat) :
 /-- The fixed guessing prover has the certified export, source and routed cost bounds and one
 import query. The same run has the charged runtime history and success probability one half. -/
 theorem fixed_resource_bounds (guess : Bool) (secret : Nat) :
-    (∀ v : View bitFirst firstPath,
-      (bitPrefix.decide () firstPath v).run = (do
+    ((bitPrefix.decide () firstView).run = (do
         let _ : Bool ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
         pure (some ())) ∧
-      exportMap v = OracleMap.fst _ _ ∧
-      AllQueriesSatisfy ((exportMap v).impl ⟨(), ()⟩) (fun q => q = .inl ⟨(), ()⟩) ∧
-      WorstCaseCostBound ((exportMap v).impl ⟨(), ()⟩) inputCost 2) ∧
-    (∀ (path : Path bitCombined) (v : View bitCombined path),
-      AllQueriesSatisfy (routedSuffix path v) (rawAllowed path) ∧
-      WorstCaseCostBound (routedSuffix path v) (bitRawCost path) 5) ∧
+      exportMap = OracleMap.fst _ _ ∧
+      AllQueriesSatisfy (exportMap.impl ⟨(), ()⟩) (fun q => q = .inl ⟨(), ()⟩) ∧
+      WorstCaseCostBound (exportMap.impl ⟨(), ()⟩) inputCost 2) ∧
+    (∀ (v : ViewTranscript bitCombined),
+      AllQueriesSatisfy (routedSuffix v) (rawAllowed v.path) ∧
+      WorstCaseCostBound (routedSuffix v) (bitRawCost v.path) 5) ∧
     WorstCaseCostBound (bitRuntime.run (bitVerifier.run () falseData (guessProver guess secret)))
       importCost 1 ∧
     ((fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>
@@ -251,11 +250,10 @@ theorem fixed_resource_bounds (guess : Bool) (secret : Nat) :
       (2 : ENNReal)⁻¹ := by
   refine ⟨?_, ?_, import_budget guess secret, guess_history guess secret,
     (guess_success guess secret).le⟩
-  · intro v
-    exact ⟨rfl, rfl, export_access v,
+  · exact ⟨rfl, rfl, export_access,
       worstCaseCostBound_query (spec := firstBundle.spec) (.inl ⟨(), ()⟩) inputCost⟩
-  · intro path v
-    exact ⟨routed_suffix_access path v, routed_suffix_budget path v⟩
+  · intro v
+    exact ⟨routed_suffix_access v, routed_suffix_budget v⟩
 
 /-- The query-informed prover has chronological ambient charge seven and success one. Its
 reveal precedes the passive prefix decision's dummy request. -/

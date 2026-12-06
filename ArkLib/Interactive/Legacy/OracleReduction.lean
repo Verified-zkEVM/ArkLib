@@ -392,9 +392,9 @@ def embedOracleVerifier [∀ t, Inhabited (oSpec.Range t)]
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) :
     Interactive.OracleVerifier oSpec (oracleProtocol pSpec) StmtIn StmtOut
       (family OStmtIn) (family OStmtOut) where
-  decide stmt path view :=
-    OptionT.mk (simulateQ (decisionImpl path) (V.verify stmt (viewChallenges view.val)).run)
-  outputMap _ path view := legacyOutputMap V (viewChallenges view.val) path
+  decide stmt view :=
+    OptionT.mk (simulateQ (decisionImpl view.path) (V.verify stmt (viewChallenges view)).run)
+  outputMap _ view := legacyOutputMap V (viewChallenges view) view.path
 
 /-- The embedded oracle prover, started on the input statement, its oracle data and the
 witness. Its output keeps the legacy output statement, output oracle data and witness. -/
