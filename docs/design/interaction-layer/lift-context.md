@@ -104,9 +104,11 @@ and the transfers built on it.
 - `Verifier.liftContext lens V` decides with `V` on `lens.proj stmt` and maps an accepted
   inner statement through `lens.lift stmt p`. It makes no other query.
 - `Generic.ProverStrategy.liftContext proj wit P stmt w` runs `P (proj stmt) (wit.proj stmt w)` and
-  maps its output through `wit.lift stmt w tr`. It takes only the statement projection, not a whole
-  statement lens, because the prover never sees output statements. It is a `Strategy.mapOutput`, so
-  every node slot is the inner prover's slot.
+  maps its output pair `(stmtOut, witOut)` through `wit.lift stmt w tr`. The prover's own output
+  statement is part of that pair and is lifted by the witness lens. The statement lens's `lift`
+  maps only the statement the verifier accepts, so the prover takes only the statement
+  projection, not a whole statement lens. It is a `Strategy.mapOutput`, so every node slot is the
+  inner prover's slot.
 - `Reduction.liftContext` pairs the two.
 - `OracleVerifier.liftContext lens V` runs the inner decision with its bundle queries routed
   through `(lens.projOracle stmt).par (OracleMap.id messages)` and maps an accepted inner
@@ -187,8 +189,8 @@ Both round-by-round transfers keep the inner draw and the inner error unchanged.
 `ArkLib/Interactive/Legacy/LiftContext.lean` relates the two layers for plain reductions.
 `StatementLens.ofLegacy` turns a legacy statement lens into a core statement lens between the
 same plain statement types. `ContextLens.ofLegacy` turns a legacy context lens into a core
-context lens. It uses a constant family only for the prover's output, the pair of output
-statement and witness. Then:
+context lens. Its witness lens maps the prover's output pair of output statement and witness
+with the legacy lens's `lift`. Then:
 
 - `Legacy.embedVerifier_liftContext`: embedding a legacy verifier lifted along a legacy
   statement lens gives the core lift of the embedded verifier.

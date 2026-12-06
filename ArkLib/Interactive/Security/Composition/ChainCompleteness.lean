@@ -18,9 +18,10 @@ The experiment uses coins, world, then challenges. Each verifier's embedding use
 
 A chain's reduction is the nested append of its stages, so the induction step is one application
 of `OracleReduction.append_completeness`: the first stage is the prefix and the rest of the chain
-at each prefix path is the suffix. The step needs the two hypotheses of that theorem at every
-boundary. Each stage's prover hands its output claim and witness to the next stage unchanged, so
-the only hypothesis of that theorem left to collect is `hreorder`, collected as `Reorders`.
+at each prefix path is the suffix. At every boundary the step needs that theorem's hypotheses:
+completeness of the first stage, completeness of the rest of the chain, and `hreorder`. Each
+stage's prover hands its output claim and witness to the next stage unchanged, so the induction
+supplies the two completeness hypotheses, and `hreorder` is collected as `Reorders`.
 
 ## Main definitions
 

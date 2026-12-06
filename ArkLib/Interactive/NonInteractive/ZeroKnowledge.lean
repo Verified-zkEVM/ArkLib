@@ -71,7 +71,8 @@ abbrev ZKSimulator (world : ProgrammableOracle ambient) (StmtIn ProofType : Type
 variable {StmtOut WitOut : Type}
 
 /-- Run the honest prover, execute its terminal computation for its effects on the shared world,
-and return only the proof. -/
+and return only the proof. The real experiment uses the reduction only through this program
+(`zkRealExp_congr`). -/
 def zkProofProgram (R : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut WitOut)
     (stmt : StmtIn) (wit : WitIn) : OracleComp (unifSpec + ambient) ProofType := do
   let ⟨proof, finish⟩ ← R.prover stmt wit
@@ -138,5 +139,37 @@ theorem zeroKnowledge_mono {ε δ : ℕ → ℝ≥0∞}
     zeroKnowledge R world inputRelation counts δ := by
   obtain ⟨simulator, hs⟩ := h
   exact ⟨simulator, fun q => zeroKnowledgeWith_mono (hs q) le_rfl (he q)⟩
+
+section ProofProgram
+
+variable {StmtOut' WitOut' : Type}
+  {R' : NARG.Reduction ambient StmtIn WitIn ProofType StmtOut' WitOut'}
+
+/-- Two reductions with the same proof program have the same real experiment, whatever their
+verifiers and output types. -/
+theorem zkRealExp_congr
+    (h : ∀ stmt wit, zkProofProgram R stmt wit = zkProofProgram R' stmt wit)
+    (world : StatefulOracle unifSpec ambient)
+    (adv : ZKDistinguisher ambient inputRelation ProofType Output) :
+    zkRealExp R world adv = zkRealExp R' world adv := by
+  simp only [zkRealExp, h]
+
+/-- Two reductions with the same proof program meet the same zero-knowledge bounds with the same
+simulator. -/
+theorem zeroKnowledgeWith_congr
+    (h : ∀ stmt wit, zkProofProgram R stmt wit = zkProofProgram R' stmt wit)
+    {simulator : ZKSimulator world StmtIn ProofType} :
+    zeroKnowledgeWith R world inputRelation counts queryBound simulator ε ↔
+      zeroKnowledgeWith R' world inputRelation counts queryBound simulator ε := by
+  simp only [zeroKnowledgeWith, zkRealExp_congr h]
+
+/-- Two reductions with the same proof program have zero knowledge with the same error. -/
+theorem zeroKnowledge_congr {ε : ℕ → ℝ≥0∞}
+    (h : ∀ stmt wit, zkProofProgram R stmt wit = zkProofProgram R' stmt wit) :
+    zeroKnowledge R world inputRelation counts ε ↔
+      zeroKnowledge R' world inputRelation counts ε := by
+  simp only [zeroKnowledge, zeroKnowledgeWith_congr h]
+
+end ProofProgram
 
 end Interactive.NARG
