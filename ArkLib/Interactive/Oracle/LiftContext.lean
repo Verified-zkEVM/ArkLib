@@ -533,6 +533,7 @@ theorem liftContext_rbrSoundness [Nonempty σ]
       innerOutputLanguage V.Compatible)
     (h : V.rbrSoundness impl innerLanguage innerOutputLanguage draw ε) :
     (V.liftContext lens).rbrSoundness impl outerLanguage outerOutputLanguage draw ε := by
+  rw [rbrSoundness_iff] at h ⊢
   refine rbrSoundness_liftContext lens.toStatementLens.proj hlens.proj_sound
     (fun x tr hlang hacc => ?_) h
   rw [validAcceptance_liftContext, validAcceptance_iff_support] at hacc

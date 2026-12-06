@@ -1340,7 +1340,7 @@ theorem OracleVerifier.soundness_of_rbrSoundness
       QueryImpl (unifSpec + ambient) (StateT world.State ProbComp)) = world.withImports.impl := rfl
   simp only [QueryImpl.addLift_def, QueryImpl.add_apply_inl, QueryImpl.liftTarget_self,
     ambientHandler, hacc]
-  simpa only [OracleVerifier.rbrSoundness,
+  simpa only [OracleVerifier.rbrSoundness_iff,
     OracleVerifier.validAcceptance_iff_validAcceptanceUsing (outputLanguage := outputLanguage)]
     using h
 

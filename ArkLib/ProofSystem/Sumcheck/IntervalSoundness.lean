@@ -116,6 +116,7 @@ theorem intervalVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   have hn : n = count + start := by omega
   subst hn
+  rw [OracleVerifier.rbrSoundness_iff]
   refine ⟨intervalStateFunction D start count impl, fun stmt _ a rest sp h history => ?_⟩
   exact foldPrefix_indexed_flip_le D (stmt.2 ()) count _ sp h history
 

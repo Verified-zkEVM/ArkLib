@@ -262,8 +262,7 @@ theorem Agrees.rbrSoundness_iff [Nonempty σ] (h : Agrees V V')
         outputLanguage) :=
     funext fun stmt => funext fun tr =>
       propext (h.validAcceptance_iff impl stmt tr _)
-  unfold OracleVerifier.rbrSoundness
-  rw [eq]
+  rw [OracleVerifier.rbrSoundness_iff, OracleVerifier.rbrSoundness_iff, eq]
 
 /-- Agreeing verifiers are round-by-round knowledge sound together, for every family of output
 witnesses and every statement-and-transcript-indexed output relation. -/

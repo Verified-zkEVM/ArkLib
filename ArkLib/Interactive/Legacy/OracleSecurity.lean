@@ -339,8 +339,9 @@ theorem embedOracleVerifier_rbrSoundness [Nonempty σ] (init : ProbComp σ)
     (embedOracleVerifier V).rbrSoundness impl langIn langOut
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
-  (oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
-    hcert h
+  (Interactive.OracleVerifier.rbrSoundness_iff _ _ _ _ _ _).2
+    ((oracleLayout pSpec).rbrSoundness_of_legacy (oracleAcceptanceAgrees impl V) langIn langOut ε
+      hcert h)
 
 /-- **Round-by-round soundness of an oracle verifier, interaction layer to legacy.** If the
 embedded oracle verifier is round-by-round sound under the reindexed legacy challenge
@@ -355,7 +356,8 @@ theorem rbrSoundness_of_embedOracleVerifier [Nonempty σ] (init : ProbComp σ)
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrSoundness init impl langIn langOut ε :=
-  (oracleLayout pSpec).legacy_rbrSoundness (oracleAcceptanceAgrees impl V) langIn langOut ε h
+  (oracleLayout pSpec).legacy_rbrSoundness (oracleAcceptanceAgrees impl V) langIn langOut ε
+    ((Interactive.OracleVerifier.rbrSoundness_iff _ _ _ _ _ _).1 h)
 
 /-- **Round-by-round knowledge soundness of an oracle verifier, legacy to interaction layer.**
 The supplied extraction functions are kept, reindexed by legacy transcript prefixes. The
