@@ -25,8 +25,8 @@ open scoped ENNReal ProbabilityTheory
 variable {ι StmtIn W Proof Output Carrier Program : Type} {spec : OracleSpec ι}
 
 /-- Build a reduction with the supplied verifier and a one-message prover that sends the legacy
-proof and returns `Unit`. The verifier's output statement type can depend on the proof. -/
-def embedNARG {StmtOut : Proof → Type} (prover : _root_.Reduction.NARGZKProver spec StmtIn W Proof)
+proof and returns `Unit`. -/
+def embedNARG {StmtOut : Type} (prover : _root_.Reduction.NARGZKProver spec StmtIn W Proof)
     (verifier : NARG.Verifier spec StmtIn Proof StmtOut) :
     NARG.Reduction spec StmtIn (fun _ => W) Proof StmtOut (fun _ => Unit) where
   prover x w := (fun p => ⟨p, pure ()⟩) <$> prover x w
@@ -86,7 +86,7 @@ private theorem legacyAdversary_bound
     simpa only [legacyAdversary, bind_map_left, ← _root_.map_bind, isQueryBoundP_map_iff]
       using h.2 p
 
-private theorem zkRealExp_embedNARG {StmtOut : Proof → Type}
+private theorem zkRealExp_embedNARG {StmtOut : Type}
     (P : _root_.Reduction.NARGZKProver spec StmtIn W Proof) (V : NARG.Verifier spec StmtIn Proof
       StmtOut)
     (adv : NARG.ZKDistinguisher spec (.ofRel valid) Proof Output) :
@@ -130,7 +130,7 @@ theorem zeroKnowledgeWith_embedNARG
       (Patch l n)}
     (h : _root_.Reduction.adaptiveNARGZeroKnowledgeWithSimulator publicSpec sample oracleImpl
       programImpl prover rel size sim error)
-    (l n budget : ℕ) {StmtOut : StringType l n → Type}
+    (l n budget : ℕ) {StmtOut : Type}
     (V : NARG.Verifier (publicSpec l n) StmtIn (StringType l n) StmtOut) :
     NARG.zeroKnowledgeWith (embedNARG (prover l n) V)
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))
@@ -147,7 +147,7 @@ the embedded NARG has one simulator that achieves the same error bound at every 
 budget. -/
 theorem zeroKnowledge_embedNARG
     (h : _root_.Reduction.adaptiveNARGZeroKnowledge publicSpec sample oracleImpl programImpl
-      prover rel size error) (l n : ℕ) {StmtOut : StringType l n → Type}
+      prover rel size error) (l n : ℕ) {StmtOut : Type}
     (V : NARG.Verifier (publicSpec l n) StmtIn (StringType l n) StmtOut) :
     NARG.zeroKnowledge (embedNARG (prover l n) V)
       (legacyNARGWorld (sample l n) (oracleImpl l n) (programImpl l n))

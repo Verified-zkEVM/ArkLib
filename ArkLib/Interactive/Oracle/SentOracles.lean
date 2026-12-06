@@ -558,8 +558,8 @@ namespace OracleVerifier
 /-- The partial transcript of every entry in the queries by move of a run, including the decision,
 is a prefix of the whole transcript of the run. -/
 theorem runWithQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
@@ -584,8 +584,8 @@ theorem runWithQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambient : Or
 
 /-- An oracle message sent before an entry of the run is still sent at the decision. -/
 theorem isSent_at_decision {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
@@ -600,8 +600,8 @@ theorem isSent_at_decision {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
 /-- The partial transcript of every entry in the ambient queries by move of a run, including the
 decision, is a prefix of the whole transcript of the run. -/
 theorem runWithAmbientQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)

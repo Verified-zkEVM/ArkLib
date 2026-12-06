@@ -19,10 +19,10 @@ The core's design principles stay as they are:
 
 | Legacy notion | Core counterpart | Shape |
 |---|---|---|
-| `Statement.Lens` | `StatementLens s OuterIn InnerIn OuterOut InnerOut` | `proj : OuterIn → InnerIn` and `lift : OuterIn → (p : Path s) → InnerOut p → OuterOut p` |
+| `Statement.Lens` | `StatementLens s OuterIn InnerIn OuterOut InnerOut` | `proj : OuterIn → InnerIn` and `lift : OuterIn → Path s → InnerOut → OuterOut` |
 | `Witness.Lens` | `WitnessLens l s projStmt OuterWit InnerWit OuterOut InnerOut` | `proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)` and `lift : (stmt : OuterIn) → OuterWit stmt → (tr : Generic.Transcript l s) → InnerOut tr → OuterOut tr` |
 | `Context.Lens` | `ContextLens` | a statement lens `stmt` and a witness lens over `stmt.proj` |
-| `OracleStatement.ExecutableLens` | `OracleStatementLens` | a statement lens, `projOracle : OuterIn → OracleMap outerInputs innerInputs`, and `liftOracle : OuterIn → (p : Path s) → OracleMap (outerInputs.sum (outputs p)) (outerOutputs p)` |
+| `OracleStatement.ExecutableLens` | `OracleStatementLens` | a statement lens, `projOracle : OuterIn → OracleMap outerInputs innerInputs`, and `liftOracle : OuterIn → Path s → OracleMap (outerInputs.sum outputs) outerOutputs` |
 | `Witness.InvLens`, `Extractor.Lens` | `ExtractorLens` | a statement lens, `witOutProj` from outer to inner output witnesses, and `witInLift` from inner to outer input witnesses |
 
 Statements, witnesses, output families and oracle index families of every lens lie in `Type`,
@@ -32,9 +32,9 @@ provers do.
 
 Four differences from the legacy shapes follow from the core's types.
 
-1. **The statement lift is indexed by the shape path.** Core output statements have type
-   `StmtOut p`, which may depend on the public shape path `p` of the run. The lift therefore
-   takes the path. A verifier with one output type uses a constant family and ignores `p`.
+1. **The statement lift takes the shape path.** Core output statement types are plain, but the
+   lift also receives the public shape path `p` of the run, so the outer output may depend on
+   it. A lift that does not need the path ignores `p`.
 2. **The witness lens acts on the prover's output family.** A core prover returns
    `Out tr`, a type indexed by the completed transcript, instead of a pair of output statement
    and witness. The witness lens maps `InnerOut tr` to `OuterOut tr`. A legacy context lens
@@ -187,8 +187,10 @@ Both round-by-round transfers keep the inner draw and the inner error unchanged.
 ## Legacy correspondence
 
 `ArkLib/Interactive/Legacy/LiftContext.lean` relates the two layers for plain reductions.
-`StatementLens.ofLegacy` and `ContextLens.ofLegacy` turn legacy lenses into core lenses with
-constant output families. Then:
+`StatementLens.ofLegacy` turns a legacy statement lens into a core statement lens between the
+same plain statement types. `ContextLens.ofLegacy` turns a legacy context lens into a core
+context lens. It uses a constant family only for the prover's output, the pair of output
+statement and witness. Then:
 
 - `Legacy.embedVerifier_liftContext`: embedding a legacy verifier lifted along a legacy
   statement lens gives the core lift of the embedded verifier.

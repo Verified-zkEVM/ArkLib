@@ -90,7 +90,7 @@ def checkVerifier
       OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) T)
     (out : S → (p : Path (round R deg)) → View (round R deg) p →
       OracleMap (pathBundle inputs (round R deg) p) outputs) :
-    OracleVerifier ambient (round R deg) S (fun _ => T) inputs (fun _ => outputs) where
+    OracleVerifier ambient (round R deg) S T inputs outputs where
   decide stmt p v := OptionT.mk
     (simulateQ (checkRoute ambient inputs p) (check stmt (roundChallenges v)).run)
   outputMap := out
@@ -155,7 +155,7 @@ theorem run_checkVerifier {Out : OracleTranscript (round R deg) → Type}
     (checkVerifier ambient inputs check out).run stmt x prover =
       (fun y => (⟨y.1, y.2.1, (checkVerdict check stmt y.1).map fun t =>
           (t, (out stmt _ (toView _ y.1)).f ((x, oracleMessages _ y.1)))⟩ :
-          Outcome oracleRoles (round R deg) Out (fun _ => T × outputs.Data))) <$>
+          Outcome oracleRoles (round R deg) Out (T × outputs.Data))) <$>
         Interaction.TwoParty.Lens.run (round R deg)
           (prover.simulate ⟨fun q =>
             liftM ((ambient + challengeSpec oracleRoles (round R deg)).query (.inl q))⟩)
@@ -194,7 +194,7 @@ variable (check : S → (Spec.SingleRound.pSpec R deg).Challenges →
       OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) T)
     (out : S → (p : Path (round R deg)) → View (round R deg) p →
       OracleMap (pathBundle inputs (round R deg) p) middle)
-    (V₂ : OracleVerifier ambient s T (fun _ => U) middle (fun _ => outputs))
+    (V₂ : OracleVerifier ambient s T U middle outputs)
     (compatible : OracleVerifier.OutputCompatibility (checkVerifier ambient inputs check out)
       fun _ => V₂)
 
@@ -243,7 +243,7 @@ variable {ι : Type} (ambient : OracleSpec ι)
     OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) T)
   (out : S → (p : Path (round R deg)) → View (round R deg) p →
     OracleMap (pathBundle inputs (round R deg) p) middle)
-  (V₂ : OracleVerifier ambient s T (fun _ => U) middle (fun _ => outputs))
+  (V₂ : OracleVerifier ambient s T U middle outputs)
   (compatible : OracleVerifier.OutputCompatibility (checkVerifier ambient inputs check out)
     fun _ => V₂)
 
@@ -301,8 +301,8 @@ output oracle is the input. -/
 def legacyFoldVerifier (k : ℕ) (S : Fin (k + 1) → Type)
     (V : (i : Fin k) → S i.castSucc → (Spec.SingleRound.pSpec R deg).Challenges →
       OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) (S i.succ)) :
-    OracleVerifier ambient (protocol R deg k) (S 0) (fun _ => S (Fin.last k)) inputs
-      (fun _ => inputs) where
+    OracleVerifier ambient (protocol R deg k) (S 0) (S (Fin.last k)) inputs
+      inputs where
   decide stmt p v := OptionT.mk (simulateQ (foldLift ambient inputs p)
     (simulateQ (route R deg k p) (Spec.oracleVerifierProgram R deg S V stmt (viewChallenges v))))
   outputMap _ p _ := inputRoute inputs p
@@ -468,8 +468,8 @@ construction, which keeps repeated domain points, is `projectedMap` in `Sumcheck
 -/
 noncomputable def projectedVerifier (i : Fin n) :
     OracleVerifier ambient (round R deg) (Spec.StatementRound R n i.castSucc)
-      (fun _ => Spec.StatementRound R n i.succ) (Spec.polynomialFamily R n deg)
-      (fun _ => messageFamily R deg) :=
+      (Spec.StatementRound R n i.succ) (Spec.polynomialFamily R n deg)
+      (messageFamily R deg) :=
   checkVerifier ambient _ (roundCheck R deg n D ambient i)
     fun stmt p _ => (projectionMap R deg n D i stmt).comp (inputRoute _ p)
 
@@ -489,7 +489,7 @@ theorem run_projectedVerifier_roundProver (i : Fin n)
             fun t => (t, fun _ =>
               Spec.SingleRound.projectedRoundPolynomial R n deg D i stmt.challenges (x ()))⟩ :
           Outcome oracleRoles (round R deg) Out
-            (fun _ => Spec.StatementRound R n i.succ ×
+            (Spec.StatementRound R n i.succ ×
               ∀ j, Spec.SingleRound.Simple.OStmtIn R deg j))) <$>
         (liftM ((ambient + challengeSpec oracleRoles (round R deg)).query
           (.inr roundChallengeNode)) : OracleComp _ R) := by

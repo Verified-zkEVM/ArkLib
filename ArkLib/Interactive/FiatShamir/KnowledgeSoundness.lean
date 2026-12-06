@@ -32,8 +32,7 @@ namespace Interactive
 open PFunctor FreeM OracleSpec OracleComp Oracle MeasureTheory
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol
-    → Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
 
 local notation "World" => ambient + keyedChallengeSpec StmtIn protocol
 local notation "compiled" => Protocol.narg (Path protocol)
@@ -89,9 +88,9 @@ theorem FiatShamir.liftComp_logged_decide (V : Verifier ambient protocol StmtIn 
 
 variable {ProverOut WitOut : Transcript (Protocol.narg (Path protocol)) → Type} {WitIn :
     StmtIn → Type}
-  {outputRelation : Relation.Family (Path protocol) StmtOut}
+  {outputRelation : Relation StmtOut}
 
-local notation "outputAt" => fun path => outputRelation (Protocol.narg.pathEquiv path)
+local notation "outputAt" => outputRelation
 local notation "Decoder" => StmtIn → Extractor.OutputDecoder (protocol := compiled)
     (roles := plainRoles)
   (ProverOut := ProverOut) (WitOut := WitOut) outputAt
@@ -101,14 +100,14 @@ local notation "RunOutcome" => SROutcome ambient StmtIn protocol Payload StmtOut
 /-- Decode an SR payload using the one-message decoder at its accepted verdict. -/
 def FiatShamir.srWitness (D : Decoder) (stmt : StmtIn) (path' : Path protocol) (_view : PlainView
     protocol path')
-    (t : StmtOut path') (out : ProverOut ⟨path', ()⟩) :
-    Option ((outputRelation path').Witness t) :=
+    (t : StmtOut) (out : ProverOut ⟨path', ()⟩) :
+    Option (outputRelation.Witness t) :=
   (D stmt).witness ⟨⟨path', ()⟩, out, some t⟩ t rfl
 
 /-- Convert a witness for the accepted SR output statement into the compiled extractor's
 output-witness type for the same path. -/
-def FiatShamir.srReadOut (D : Decoder) (stmt : StmtIn) (path : Path protocol) (t : StmtOut path)
-    (w : (outputRelation path).Witness t) :=
+def FiatShamir.srReadOut (D : Decoder) (stmt : StmtIn) (path : Path protocol) (t : StmtOut)
+    (w : outputRelation.Witness t) :=
   (D stmt).convert ⟨path, ()⟩ t w
 
 private theorem extraction_eq (V : Verifier ambient protocol StmtIn StmtOut) (D : Decoder)
@@ -158,8 +157,7 @@ theorem Verifier.experiment_fiatShamir_extraction (D : Decoder)
   rw [NARG.adaptiveExtractionGame_eq, Protocol.narg.experiment_prod _ (.fresh _) PUnit.unit rfl,
     extraction_eq, StatefulOracle.experiment_map]
 
-local notation "NObs" => Outcome plainRoles compiled ProverOut (fun path => StmtOut
-    (Protocol.narg.pathEquiv path))
+local notation "NObs" => Outcome plainRoles compiled ProverOut StmtOut
 
 private def bad {O : Type} (inputRelation : Relation StmtIn) (valid : StmtIn → O → Prop)
     (z : (stmt : StmtIn) × O × Option (inputRelation.Witness stmt)) :=
@@ -323,7 +321,7 @@ every valid compiled output witness must decode to a valid source output witness
 theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
     {inputRelation : Relation StmtIn} (D : Decoder) {W : StmtIn → Transcript
       protocol → Type}
-    {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut tr.path → W stmt tr
+    {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr
       → Prop}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.rel relOut
@@ -331,7 +329,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempt
     (decode : ∀ stmt (tr : Transcript protocol), WitOut ⟨tr.path, ()⟩ → Option
       (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (outputRelation tr.path).rel t w →
+      outputRelation.rel t w →
       ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
         relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)

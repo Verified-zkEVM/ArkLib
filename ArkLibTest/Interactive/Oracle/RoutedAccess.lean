@@ -70,7 +70,7 @@ def view : OracleMap prefixBundle exported where
 
 /-- The prefix decision accepts; its output map is `view`. -/
 def prefixVerifier :
-    OracleVerifier ambient single Unit (fun _ => Unit) none' (fun _ => exported) where
+    OracleVerifier ambient single Unit Unit none' exported where
   decide _ _ _ := pure ()
   outputMap _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩⟩
@@ -90,7 +90,7 @@ def noOutput (In : OracleBundle) : OracleMap In none' where
 
 /-- The suffix decision runs `suffixProgram`; it has no output oracles. -/
 def suffixVerifier :
-    OracleVerifier ambient single Unit (fun _ => Nat) exported (fun _ => none') where
+    OracleVerifier ambient single Unit Nat exported none' where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact liftM suffixProgram

@@ -12,9 +12,9 @@ public import ArkLib.OracleReduction.LiftContext.Reduction
 /-!
 # Context lifting and the legacy embedding
 
-A legacy statement lens gives a core statement lens with constant output families, and a legacy
-context lens gives a core context lens whose prover output is the pair of output statement and
-witness. Embedding commutes with lifting along these lenses:
+A legacy statement lens gives a core statement lens between the same plain statement types, and
+a legacy context lens gives a core context lens whose prover output is the pair of output
+statement and witness. Embedding commutes with lifting along these lenses:
 
 * `Legacy.embedVerifier_liftContext`: the embedded lifted legacy verifier is the core lift of the
   embedded verifier;
@@ -38,11 +38,10 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {OuterStmtIn OuterWitIn OuterStmtOut OuterWitOut : Type}
   {InnerStmtIn InnerWitIn InnerStmtOut InnerWitOut : Type}
 
-/-- A legacy statement lens as a core statement lens with constant output families. -/
+/-- A legacy statement lens as a core statement lens between the same plain statement types. -/
 def StatementLens.ofLegacy
     (lens : Statement.Lens OuterStmtIn OuterStmtOut InnerStmtIn InnerStmtOut) :
-    StatementLens (protocol pSpec) OuterStmtIn InnerStmtIn (fun _ => OuterStmtOut)
-      (fun _ => InnerStmtOut) where
+    StatementLens (protocol pSpec) OuterStmtIn InnerStmtIn OuterStmtOut InnerStmtOut where
   proj := lens.proj
   lift x _ t := lens.lift x t
 
@@ -53,7 +52,7 @@ def ContextLens.ofLegacy
       InnerWitIn InnerWitOut) :
     ContextLens plainRoles (protocol pSpec) OuterStmtIn InnerStmtIn (fun _ => OuterWitIn)
       (fun _ => InnerWitIn)
-      (fun _ => OuterStmtOut) (fun _ => InnerStmtOut) (fun _ => OuterStmtOut × OuterWitOut)
+      OuterStmtOut InnerStmtOut (fun _ => OuterStmtOut × OuterWitOut)
       (fun _ => InnerStmtOut × InnerWitOut) where
   stmt := StatementLens.ofLegacy lens.stmt
   wit :=

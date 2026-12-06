@@ -26,7 +26,7 @@ theorem intervalVerifier_run_one {ι : Type} (ambient : OracleSpec ι)
       (fun r => (⟨roundTranscript msg r, finish r,
         (intervalVerdict D 1 (intervalInitial start 1 bound stmt) (roundTranscript msg r)).map
           (fun t => (t, data))⟩ : Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
-            (fun _ => RoundStatement R n ⟨1 + start, by omega⟩ ×
+            (RoundStatement R n ⟨1 + start, by omega⟩ ×
               (∀ i, PolynomialData R n deg i)))) <$>
         (liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query
           (.inr (roundChallengeNode (R := R) (deg := deg))))) := by
@@ -37,7 +37,7 @@ theorem intervalVerifier_run_one {ι : Type} (ambient : OracleSpec ι)
         liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query (.inr c))))
     pure (⟨tr, out, (intervalVerdict D 1 (intervalInitial start 1 bound stmt) tr).map
       (fun t => (t, data))⟩ : Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
-        (fun _ => RoundStatement R n ⟨1 + start, by omega⟩ ×
+        (RoundStatement R n ⟨1 + start, by omega⟩ ×
           (∀ i, PolynomialData R n deg i)))) = _
   rw [run_roundProver]
   simp only [bind_map_left, LawfulMonad.pure_bind]
@@ -55,7 +55,7 @@ theorem intervalVerifier_run_zero {ι : Type} (ambient : OracleSpec ι)
       (fun out => (⟨PUnit.unit, out,
         some ((intervalInitial start 0 bound stmt).finish, data)⟩ :
           Outcome oracleRoles (protocol R deg 0) (fun _ => Out)
-            (fun _ => RoundStatement R n ⟨0 + start, by omega⟩ ×
+            (RoundStatement R n ⟨0 + start, by omega⟩ ×
               (∀ i, PolynomialData R n deg i)))) <$>
         simulateQ ⟨fun q => liftM
           ((ambient + challengeSpec oracleRoles (protocol R deg 0)).query (.inl q))⟩ prover := by
@@ -66,7 +66,7 @@ theorem intervalVerifier_run_zero {ι : Type} (ambient : OracleSpec ι)
       (simulateQ _ prover) (pure PUnit.unit)
     pure (⟨tr, out, some ((intervalInitial start 0 bound stmt).finish, data)⟩ :
       Outcome oracleRoles (protocol R deg 0) (fun _ => Out)
-        (fun _ => RoundStatement R n ⟨0 + start, by omega⟩ ×
+        (RoundStatement R n ⟨0 + start, by omega⟩ ×
           (∀ i, PolynomialData R n deg i)))) = _
   erw [run_done]
   rw [map_eq_bind_pure_comp]

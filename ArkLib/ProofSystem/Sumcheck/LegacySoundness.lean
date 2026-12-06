@@ -46,14 +46,14 @@ outside the round-`0` language is accepted into the final language with probabil
 theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
     ∀ Out : OracleTranscript (protocol R deg n) → Type,
       letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n) Out
-        (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
+        (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out)
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (Spec.relationRound R n deg D 0).language
-        (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
-        (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2)
+        (Spec.relationRound R n deg D (Fin.last n)).language
+        (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
   let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
@@ -69,19 +69,16 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
         (impl := world.impl)
         (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient)))
   have hc := OracleVerifier.soundness_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
+    (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
     (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))
     (Spec.relationRound R n deg D 0).language
-    (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
-    ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
-  have hproblem := OracleVerifier.outputLanguage_cast (protocol_eq R deg n)
     (Spec.relationRound R n deg D (Fin.last n)).language
-  rw [eqRec_eq_cast] at hproblem
-  have hsource := hc.mpr (by simpa only [hproblem] using hs)
-  have hcast := OracleVerifier.cast_const
+    ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
+  have hsource := hc.mpr hs
+  have hcast := OracleVerifier.cast_eq_eqRec
     (inputOracles := family (Spec.OracleStatement R n deg))
     (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
@@ -125,14 +122,14 @@ theorem card_challengeIdx : Fintype.card (Spec.pSpec R deg n).ChallengeIdx = n :
 theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
     ∀ Out : OracleTranscript (protocol R deg n) → Type,
       letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n) Out
-        (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
+        (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
       letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out)
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (Spec.relationRound R n deg D 0).language
-        (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
-        (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2)
+        (Spec.relationRound R n deg D (Fin.last n)).language
+        (fun obs => obs.2.2)
         ((n * ((deg : ℝ≥0) / Fintype.card R) : ℝ≥0) : ℝ≥0∞) := by
   have h := verifier_soundness_of_legacy R deg n D ambient world
   rwa [Finset.sum_const, Finset.card_univ, card_challengeIdx, nsmul_eq_mul] at h

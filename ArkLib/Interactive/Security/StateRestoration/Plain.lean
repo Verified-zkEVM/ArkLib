@@ -15,7 +15,8 @@ The prover chooses its input and path after querying a statement-keyed challenge
 Completion uses the same oracle. The verifier sees the completed view and queries the world.
 
 This is the plain-protocol game of [ChiesaYogev2024, v1.2, Definition 13.2.1] and
-[CO25, Definition 3.12]. The output type may depend on both the statement and the path.
+[CO25, Definition 3.12]. The prover's output type may depend on both the statement and the path;
+the verifier's output statement type is fixed.
 -/
 
 @[expose] public section
@@ -32,7 +33,7 @@ abbrev SRProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (protocol 
 
 /-- The completed state-restoration run and the public queries each party made. -/
 structure SROutcome {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (protocol : Protocol)
-    (ProverOut : StmtIn → Path protocol → Type) (StmtOut : Path protocol → Type) where
+    (ProverOut : StmtIn → Path protocol → Type) (StmtOut : Type) where
   /-- The input chosen by the prover. -/
   stmt : StmtIn
   /-- The prover messages selected for verification. -/
@@ -42,14 +43,14 @@ structure SROutcome {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (proto
   /-- The prover's output for the selected input and path. -/
   proverOut : ProverOut stmt path
   /-- The verifier's output statement, or `none` on rejection. -/
-  verdict : Option (StmtOut path)
+  verdict : Option StmtOut
   /-- The prover's world and keyed challenge queries, in order. -/
   adversaryLog : QueryLog (ambient + keyedChallengeSpec StmtIn protocol)
   /-- The verifier's world queries during its decision. -/
   verifierLog : QueryLog ambient
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {Out : StmtIn → Path
+  {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {Out : StmtIn → Path
     protocol → Type}
 
 /-- Run the prover, complete its selected path and record the verifier's decision. -/

@@ -15,17 +15,16 @@ private abbrev protocol := Protocol.narg Unit
 
 private abbrev input : Relation Bool := .ofRel fun stmt (_ : Unit) => stmt = true
 
-private abbrev output (_ : Path protocol) : Relation Unit := .ofRel fun _ (_ : Unit) => True
+private abbrev output : Relation Unit := .ofRel fun _ (_ : Unit) => True
 
 private def decoder (stmt : Bool) :
-    Extractor.OutputDecoder (roles := plainRoles) (ProverOut := fun _ => Unit) (WitOut := fun _ =>
-      Unit)
-      output where
+    Extractor.OutputDecoder (roles := plainRoles) (protocol := protocol)
+      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) output where
   claim _ _ := some ()
   witness _ _ _ := if stmt then some () else none
   convert _ _ := id
 
-private def verifier : NARG.Verifier emptySpec Bool Unit (fun _ => Unit) where
+private def verifier : NARG.Verifier emptySpec Bool Unit Unit where
   decide _ _ _ := pure ()
 
 private def adversary (stmt : Bool) :
@@ -35,7 +34,7 @@ private def adversary (stmt : Bool) :
 example (stmt : Bool) : IsQueryBoundP (adversary stmt).nargProgram (fun _ => True) 0 :=
   isQueryBoundP_pure ..
 
-private def observed : Outcome plainRoles protocol (fun _ => Unit) (fun _ => Unit) :=
+private def observed : Outcome plainRoles protocol (fun _ => Unit) Unit :=
   ⟨⟨(), ()⟩, (), some ()⟩
 
 private theorem valid_iff (stmt : Bool) :
@@ -54,11 +53,11 @@ private def failExtract : Extractor.StraightLine emptySpec protocol input.Witnes
 
 /-- The zero-query prover on the true input forces an extraction failure of probability one. -/
 example : ¬ NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True) input
-    (fun _ => .ofRel fun (_ _ : Unit) => True) 0 decoder failExtract 0 := by
+    (.ofRel fun (_ _ : Unit) => True) 0 decoder failExtract 0 := by
   intro h
   have bound := (h ⟨adversary true, isQueryBoundP_pure ..⟩).2.2
   let _ : MeasurableSpace Bool := ⊤
-  let _ : MeasurableSpace (Outcome plainRoles protocol (fun _ => Unit) (fun _ => Unit)) := ⊤
+  let _ : MeasurableSpace (Outcome plainRoles protocol (fun _ => Unit) Unit) := ⊤
   let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
   let game := (world.prod (.fresh _)).experiment
     (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) failExtract (adversary true))
@@ -80,7 +79,7 @@ example (stmt : Bool) :
       pure ⟨stmt, observed, if stmt then some () else none⟩ := by
   cases stmt <;> rfl
 
-private abbrev RunOutcome := Outcome plainRoles protocol (fun _ => Unit) (fun _ => Unit)
+private abbrev RunOutcome := Outcome plainRoles protocol (fun _ => Unit) Unit
 
 private theorem observation_adaptiveExtractionGame
     (adv : AdaptiveProver emptySpec Bool protocol (fun _ => Unit)) :
@@ -103,7 +102,7 @@ private theorem observation_adaptiveExtractionGame
 /-- The fixed extractor gives zero knowledge-soundness error at every query budget. The decoder
 supplies no valid output witness on the false statement. -/
 example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True) input
-    (fun _ => .ofRel fun (_ _ : Unit) => True) budget decoder extract 0 := by
+    (.ofRel fun (_ _ : Unit) => True) budget decoder extract 0 := by
   rintro ⟨adv, _⟩
   let _ : MeasurableSpace Bool := ⊤
   let _ : MeasurableSpace RunOutcome := ⊤

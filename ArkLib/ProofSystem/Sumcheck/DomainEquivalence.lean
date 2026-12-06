@@ -193,9 +193,9 @@ transcript, private output and the original oracle data. -/
 def outcomeOfSpec {s : OracleProtocol} {Out : OracleTranscript s → Type}
     {Data : Type}
     (obs : Outcome oracleRoles s Out
-      (fun _ => Spec.StatementRound R n (Fin.last n) × Data)) :
+      (Spec.StatementRound R n (Fin.last n) × Data)) :
     Outcome oracleRoles s Out
-      (fun _ => RoundStatement R n (Fin.last n) × Data) :=
+      (RoundStatement R n (Fin.last n) × Data) :=
   ⟨obs.1, obs.2.1, obs.2.2.map (fun t => (RoundStatement.ofSpec t.1, t.2))⟩
 
 /-- Every compatibility run is the interaction-layer indexed run after converting the verdict

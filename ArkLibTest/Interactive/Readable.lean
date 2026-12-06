@@ -64,7 +64,7 @@ example : firstMove round = "message" := rfl
 
 /-- A verifier for `round` that accepts exactly when the challenge bit is `true`, stated on the
 readable transcript. The bit has type `Bool`, so it can be the condition of an `if` directly. -/
-def acceptOnTrue : Readable.Verifier []ₒ round Unit (fun _ => Unit) where
+def acceptOnTrue : Readable.Verifier []ₒ round Unit Unit where
   decide _ tr := if tr.2.1 then pure () else failure
 
 /-- In the library form, the verifier makes the same decision on the view of a transcript. -/
@@ -75,7 +75,7 @@ example (tr : Readable.Transcript round) :
 
 /-- A proof for `round`: the readable prover and verifier, with outputs `Unit`. -/
 def roundProof :
-    Readable.Reduction []ₒ round Unit (fun _ => Unit) (fun _ => Unit) (fun _ => Unit) where
+    Readable.Reduction []ₒ round Unit (fun _ => Unit) Unit (fun _ => Unit) where
   prover _ _ := pure ⟨3, pure fun _ => pure ()⟩
   verifier := acceptOnTrue
 
@@ -118,15 +118,15 @@ example : (sendDouble : OracleProverStrategy []ₒ oracleRound (fun _ => Unit)) 
 /-- An oracle verifier for `oracleRound` that accepts exactly when the challenge bit is `true`,
 stated on the readable view. It has no input oracles and no output oracles. -/
 def acceptOnTrueOracle :
-    Readable.OracleVerifier []ₒ oracleRound Unit (fun _ => Unit) OracleBundle.empty
-      (fun _ => OracleBundle.empty) where
+    Readable.OracleVerifier []ₒ oracleRound Unit Unit OracleBundle.empty
+      OracleBundle.empty where
   decide _ v := if v.1 then pure () else failure
   outputMap _ _ := { f := fun _ => (), impl := ⟨fun q => q.elim⟩, law := fun _ q => q.elim }
 
 /-- An oracle proof for `oracleRound`: the readable oracle prover and oracle verifier. -/
 def oracleRoundProof :
-    Readable.OracleReduction []ₒ oracleRound Unit OracleBundle.empty (fun _ => Unit) (fun _ => Unit)
-      (fun _ => OracleBundle.empty) (fun _ => Unit) where
+    Readable.OracleReduction []ₒ oracleRound Unit OracleBundle.empty (fun _ => Unit) Unit
+      OracleBundle.empty (fun _ => Unit) where
   prover _ _ _ := cast (Readable.oracleProver_eq (unifSpec + []ₒ) oracleRound _).symm
     (sendDouble'.simulate (QueryImpl.ofLift []ₒ (OracleComp (unifSpec + []ₒ))))
   verifier := acceptOnTrueOracle

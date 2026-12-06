@@ -96,11 +96,11 @@ a statement `stmt`, an outcome `obs` with a valid output, and no witness for `st
 extractor is at most `ε`. The statement, outcome and witness spaces are discrete. The bad event
 is then measurable, and the marginal condition compares the two distributions on every product
 of a set of statements and a set of outcomes. -/
-def AdversaryModel.knowledgeSoundnessWith {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
+def AdversaryModel.knowledgeSoundnessWith {StmtIn Outcome StmtOut : Type}
     [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     (M : AdversaryModel StmtIn Outcome) (inputRelation : Relation StmtIn) (outputRelation :
-      Relation.Family Context StmtOut)
+      Relation StmtOut)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
     (J : StmtIn → OutputJudgement Outcome outputRelation)
@@ -115,11 +115,11 @@ def AdversaryModel.knowledgeSoundnessWith {StmtIn Outcome Context : Type} {StmtO
 
 /-- One extractor from `I` must satisfy `AdversaryModel.knowledgeSoundnessWith` for every
 adversary, including the statements each adversary chooses. -/
-def AdversaryModel.knowledgeSoundness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
+def AdversaryModel.knowledgeSoundness {StmtIn Outcome StmtOut : Type}
     [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     (M : AdversaryModel StmtIn Outcome) (inputRelation : Relation StmtIn) (outputRelation :
-      Relation.Family Context StmtOut)
+      Relation StmtOut)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
     (J : StmtIn → OutputJudgement Outcome outputRelation)
@@ -130,14 +130,12 @@ def AdversaryModel.knowledgeSoundness {StmtIn Outcome Context : Type} {StmtOut :
 /-- In a tagged model, each extraction experiment must preserve its fixed-statement outcome
 distribution and satisfy the cost bound. The bad-event bound applies to each statement.
 -/
-theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff {StmtIn Outcome Context : Type}
-    {StmtOut : Context → Type}
+theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff {StmtIn Outcome StmtOut : Type}
     [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
     [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure Outcome}
     {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1}
-    {inputRelation : Relation StmtIn} {outputRelation : Relation.Family Context
-      StmtOut}
+    {inputRelation : Relation StmtIn} {outputRelation : Relation StmtOut}
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
     {J : StmtIn → OutputJudgement Outcome outputRelation}
@@ -177,7 +175,7 @@ theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff {StmtIn Outcome Conte
 section ClassicalPlain
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut WitOut :
+  {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut WitOut :
     Transcript protocol → Type}
   [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
   [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
@@ -188,8 +186,7 @@ use the same witness decoder. -/
 abbrev Verifier.classicalKnowledgeSoundnessWith
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
-      (Path protocol) StmtOut)
+    (inputRelation : Relation StmtIn) (outputRelation : Relation StmtOut)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
@@ -210,8 +207,7 @@ Validity and extraction use the same witness decoder. -/
 abbrev Verifier.classicalKnowledgeSoundness
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
-      (Path protocol) StmtOut)
+    (inputRelation : Relation StmtIn) (outputRelation : Relation StmtOut)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
@@ -232,9 +228,9 @@ end ClassicalPlain
 namespace OracleVerifier
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {inputOracles :
+  {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type} {inputOracles :
     OracleBundle}
-  {outputOracles : Path protocol → OracleBundle} {ProverOut WitOut : OracleTranscript
+  {outputOracles : OracleBundle} {ProverOut WitOut : OracleTranscript
     protocol → Type}
   [MeasurableSpace (StmtIn × inputOracles.Data)] [DiscreteMeasurableSpace
     (StmtIn × inputOracles.Data)]
@@ -247,7 +243,7 @@ abbrev classicalKnowledgeSoundnessWith
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (inputRelation : Relation (StmtIn × inputOracles.Data))
-    (outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles))
+    (outputRelation : Relation (Output StmtOut outputOracles))
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
@@ -269,7 +265,7 @@ abbrev classicalKnowledgeSoundness
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (inputRelation : Relation (StmtIn × inputOracles.Data))
-    (outputRelation : Relation.Family (Path protocol) (Output StmtOut outputOracles))
+    (outputRelation : Relation (Output StmtOut outputOracles))
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)

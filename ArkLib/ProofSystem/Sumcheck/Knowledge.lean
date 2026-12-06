@@ -35,14 +35,14 @@ variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n :
 theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
     letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
-        Unit) (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
+        Unit) (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
           i))) := ⊤
     letI : MeasurableSpace Unit := ⊤
     letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
     let oracle := world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n)))
     (verifier R deg n D ambient).classicalKnowledgeSoundness oracle
       (legacyRel (Spec.relationRound R n deg D 0))
-      ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
+      (legacyRel (Spec.relationRound R n deg D (Fin.last n)))
       (knowledgeOutputDecoderOn (protocol R deg n) (Spec.relationRound R n deg D (Fin.last n)))
       ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
         ℝ≥0∞) := by

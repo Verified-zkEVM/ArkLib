@@ -63,8 +63,8 @@ abbrev combined : OracleProtocol := firstProtocol.append suffix
 
 /-- The prefix verifier returns the challenge from its view and exports the sent oracle. -/
 def firstVerifier : OracleVerifier OracleSpec.emptySpec firstProtocol
-    Unit (fun _ => Bool) noInputs
-    (fun _ => exportFamily) where
+    Unit Bool noInputs
+    exportFamily where
   decide _ _ v := pure (show Bool from v.val.2.1)
   outputMap _ path _ :=
     { f := fun x _ => x.2.1
@@ -75,9 +75,9 @@ def firstVerifier : OracleVerifier OracleSpec.emptySpec firstProtocol
 /-- The suffix verifier accepts its input statement and passes the export through. -/
 def secondVerifier (path : Path firstProtocol) : OracleVerifier
     OracleSpec.emptySpec (suffix path)
-    Bool (fun _ => Bool)
+    Bool Bool
     exportFamily
-    (fun _ => exportFamily) where
+    exportFamily where
   decide stmt _ _ := pure stmt
   outputMap _ _ _ := OracleMap.fst _ _
 
@@ -711,7 +711,7 @@ example :
 abbrev indexedProtocol : Protocol := .pure ⟨⟩
 
 /-- A verifier that returns its input natural-number statement. -/
-def indexedVerifier : Verifier OracleSpec.emptySpec indexedProtocol Nat (fun _ => Nat) where
+def indexedVerifier : Verifier OracleSpec.emptySpec indexedProtocol Nat Nat where
   decide n _ _ := pure n
 
 /-- The empty protocol has no challenge. -/
@@ -762,7 +762,7 @@ def bitClaim (c : Bool) : Nat := cond c 1 0
 
 /-- A verifier that reads the challenge from its view and returns `bitClaim` of it. -/
 def challengeVerifier :
-    Verifier OracleSpec.emptySpec challengeProtocol Unit (fun _ => Nat) where
+    Verifier OracleSpec.emptySpec challengeProtocol Unit Nat where
   decide _ _ v := pure (bitClaim v.1.1)
 
 /-- The challenge is uniform. -/
@@ -836,13 +836,13 @@ def counterHandler : QueryImpl counterSpec (StateT Nat ProbComp) where
     pure n
 
 /-- The prefix returns the counter value that it reads. -/
-def counterFirst : Verifier counterSpec indexedProtocol Unit (fun _ => Nat) where
+def counterFirst : Verifier counterSpec indexedProtocol Unit Nat where
   decide _ _ _ := OptionT.mk do
     let n ← liftM (counterSpec.query ())
     pure (some n)
 
 /-- The suffix accepts only if it reads the successor of the prefix result. -/
-def counterSecond : Verifier counterSpec indexedProtocol Nat (fun _ => Nat) where
+def counterSecond : Verifier counterSpec indexedProtocol Nat Nat where
   decide n _ _ := OptionT.mk do
     let next ← liftM (counterSpec.query ())
     pure (if next = n + 1 then some next else none)

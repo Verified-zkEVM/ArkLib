@@ -55,8 +55,8 @@ abbrev foldDecision {State : ℕ → Type} {T : Type}
 abbrev foldVerifier (R : Type) [CommSemiring R] (deg : ℕ) {ι : Type} (ambient : OracleSpec ι)
     (inputs : OracleBundle)
     {State : ℕ → Type} {T : Type} (V : RoundChecks R State) (finish : State 0 → T) (k : ℕ) :
-    OracleVerifier ambient (protocol R deg k) (State k) (fun _ => T) inputs
-      (fun _ => inputs) :=
+    OracleVerifier ambient (protocol R deg k) (State k) T inputs
+      inputs :=
   Interpreted.verifier (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r)
     ambient inputs V finish k
 

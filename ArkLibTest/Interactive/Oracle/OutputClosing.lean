@@ -25,8 +25,8 @@ namespace Interactive.OutputClosingTests
 abbrev ambient : OracleSpec Nat := Nat →ₒ Unit
 
 /-- The decision records 1, records 2, reads the sent oracle, and accepts with it or rejects. -/
-def verifier (accept : Bool) : OracleVerifier ambient pairSend Unit (fun _ => Nat) inputs
-    (fun _ => exported) where
+def verifier (accept : Bool) : OracleVerifier ambient pairSend Unit Nat inputs
+    exported where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact OptionT.mk do

@@ -81,7 +81,7 @@ theorem run_honest_eval (stmt : Spec.StatementRound R n 0) (p : Spec.OracleState
         honestOutput D stmt (fun _ => p) chals,
         some (⟨MvPolynomial.eval chals p.val, chals⟩, fun _ => p)⟩ :
           Outcome oracleRoles (protocol R deg n) (fun _ => HonestOutput R deg n)
-            (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
+            (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
               <$>
         drawChallenges n (fun c =>
           liftM ((amb + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))) := by
@@ -194,7 +194,7 @@ abbrev drawOf (n : ℕ) :=
 /-- The outcome of a three-round run on the claim `t` about `p3`. -/
 abbrev RunOutcome (n : ℕ) :=
   Outcome oracleRoles (protocol K 1 n) (fun _ => HonestOutput K 1 n)
-    (fun _ => Spec.StatementRound K n (Fin.last n) × ∀ i, Spec.OracleStatement K n 1 i)
+    (Spec.StatementRound K n (Fin.last n) × ∀ i, Spec.OracleStatement K n 1 i)
 
 /-! ## Three rounds -/
 

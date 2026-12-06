@@ -40,10 +40,10 @@ open Interactive.SecurityTests
 
 -- Disposition S2: soundness-implication-disposition.md#soundnesslean.
 example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) :
@@ -54,10 +54,10 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
 
 -- Disposition S3: soundness-implication-disposition.md#soundnesslean.
 example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k)
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw fun _ => e) :
@@ -66,15 +66,14 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
 
 -- Disposition S2, oracle form: soundness-implication-disposition.md#soundnesslean.
 example {ι : Type} {I : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {A : I →
+    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type} {A : I →
       Type}
     {O : ∀ i, OracleInterface (A i)}
-    {outputOracles : Path protocol → OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
     (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
-    (outputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output StmtOut outputOracles path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) :
@@ -85,15 +84,14 @@ example {ι : Type} {I : Type} {StmtIn : Type}
 
 -- Disposition S3, oracle form: soundness-implication-disposition.md#soundnesslean.
 example {ι : Type} {I : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {A : I →
+    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type} {A : I →
       Type}
     {O : ∀ i, OracleInterface (A i)}
-    {outputOracles : Path protocol → OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
     (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
-    (outputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output StmtOut outputOracles path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k)
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw fun _ => e) :
@@ -103,14 +101,13 @@ example {ι : Type} {I : Type} {StmtIn : Type}
 -- The oracle implication takes any input bundle, as `OracleVerifier.run` does; the examples above
 -- specialize it to an indexed bundle built by `OracleBundle.ofIndexed`.
 example {ι : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Path protocol → Type}
+    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type}
     {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output StmtOut outputOracles path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) :
@@ -120,15 +117,14 @@ example {ι : Type} {StmtIn : Type}
 -- The oracle conclusion is the model soundness of the classical oracle model, with acceptance read
 -- from the verdict and the output oracle data of the outcome.
 example {ι : Type} {I : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {A : I →
+    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type} {A : I →
       Type}
     {O : ∀ i, OracleInterface (A i)}
-    {outputOracles : Path protocol → OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
-    (outputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output StmtOut outputOracles path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
     V.soundness oracle inputLanguage outputLanguage ε ↔
       ∀ ProverOut : OracleTranscript protocol → Type,
@@ -136,7 +132,7 @@ example {ι : Type} {I : Type} {StmtIn : Type}
         letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output
           StmtOut outputOracles)) := ⊤
         (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
-          (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2) ε :=
+          (fun obs => obs.2.2) ε :=
   Iff.rfl
 
 -- Disposition R1: soundness-implication-disposition.md#roundbyroundlean.
@@ -264,7 +260,7 @@ theorem coin_card (path : Path SecurityTests.coin) :
 
 example (init : ProbComp Nat) :
     coinVerifier.soundness ((StatefulOracle.mk _ init tick).prod (.ofStateless draw))
-      boolRelation.language (Relation.Family.language anyOutput) (1 / 2) := by
+      boolRelation.language anyOutput.language (1 / 2) := by
   simpa only [one_nsmul] using
     Verifier.soundness_of_rbrSoundness_uniform (world := ⟨_, init, tick⟩) coin_rbrSoundness
       (fun _ => le_rfl) coin_card
@@ -303,7 +299,7 @@ private instance : DecidablePred coinCounts
 /-- For the coin protocol, the SR soundness error is at most `(Q + 1) / 2`. -/
 example (init : ProbComp Nat) (Q : ℕ) :
     coinVerifier.srSoundness (StatefulOracle.mk _ init tick) coinCounts
-      boolRelation.language (Relation.Family.language anyOutput)
+      boolRelation.language anyOutput.language
       Q ((Q + 1) * (1 / 2)) := by
   have hrbr := coin_rbrSoundness
   rw [coin_draw_eq_uniform] at hrbr
@@ -316,7 +312,7 @@ example (init : ProbComp Nat) (Q : ℕ) :
 example (init : ProbComp Nat) (Q : ℕ) :
     coinVerifier.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
       boolRelation anyOutput
-      (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Option Nat) (fun _ => Nat) =>
+      (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Option Nat) Nat =>
         obs.verdict)
       (fun _ _ _ _ out => out) (fun _ _ _ _ => ()) Q ((Q + 1) * (1 / 2)) := by
   have hrbr := coin_rbrKnowledgeSoundness
@@ -327,19 +323,19 @@ example (init : ProbComp Nat) (Q : ℕ) :
         (outputRelation := anyOutput)
       (counts := coinCounts) (Q := Q) (k := 1) (WitOut := fun _ _ => Unit)
       (statement := fun obs : SROutcome counter Bool SecurityTests.coin
-        (fun _ _ => Option Nat) (fun _ => Nat) => obs.verdict)
+        (fun _ _ => Option Nat) Nat => obs.verdict)
       (witness := fun _ _ _ _ out => out) (readWitness := fun _ _ _ _ => ())
       hrbr (fun _ _ w => some w) (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial)
       (fun _ => le_rfl) coin_card
 
-private def challengeVerdict : Verifier counter SecurityTests.coin Bool (fun _ => Bool) where
+private def challengeVerdict : Verifier counter SecurityTests.coin Bool Bool where
   decide _ _ view := pure view.val.1
 
 private def unitRelation : Relation Bool where
   Witness _ := Unit
   rel _ _ := True
 
-private def challengeOutput (_ : Path SecurityTests.coin) : Relation Bool := unitRelation
+private def challengeOutput : Relation Bool := unitRelation
 
 private def challengeRel (_ : Bool) (tr : Transcript SecurityTests.coin)
     (verdict : Bool) (_ : Unit) : Prop :=
@@ -366,7 +362,7 @@ equal the challenge in the completed transcript. -/
 example (init : ProbComp Nat) (Q : ℕ) :
     challengeVerdict.srKnowledgeSoundness (StatefulOracle.mk _ init tick) coinCounts
       unitRelation challengeOutput
-      (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Unit) (fun _ => Bool) =>
+      (fun obs : SROutcome counter Bool SecurityTests.coin (fun _ _ => Unit) Bool =>
         obs.verdict)
       (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) Q 0 := by
   simpa only [mul_zero] using
@@ -406,20 +402,20 @@ def drawTwo : QueryImpl (challengeSpec plainRoles twoChallenges) ProbComp where
   | ⟨.inr ⟨_, .inr ⟨_, i⟩⟩, _⟩ => i.elim
 
 /-- Accepts a true statement or a zero challenge, with the counter reading. -/
-def twoVerifier : Verifier counter twoChallenges Bool (fun _ => Nat) where
+def twoVerifier : Verifier counter twoChallenges Bool Nat where
   decide stmt _ v := OptionT.mk do
     let n ← liftM (counter.query ())
     pure (if (stmt || isZero v.val.1 || isZero v.val.2.1) = true then some n else none)
 
 /-- Every natural-number claim at a two-challenge path is valid, with a unit witness. -/
-@[instance_reducible] def twoOutput (_ : Path twoChallenges) : Relation Nat where
+@[instance_reducible] def twoOutput : Relation Nat where
   Witness _ := Unit
   rel _ _ := True
 
 /-- The two-challenge verifier accepts exactly a true statement or a zero challenge. -/
 theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChallenges) :
     twoVerifier.validAcceptance tick stmt tr
-      ((twoOutput tr.path).language) ↔
+      twoOutput.language ↔
       (stmt || isZero tr.1 || isZero tr.2.1) = true := by
   rcases tr with ⟨x, y, ⟨⟩⟩
   have key : ∀ st, (simulateQ tick (twoVerifier.decide stmt _
@@ -435,7 +431,7 @@ theorem twoVerifier_validAcceptance_iff (stmt : Bool) (tr : Transcript twoChalle
 certain. -/
 def twoState : StateFunction plainRoles twoChallenges Bool
     (boolRelation.language) (fun stmt tr => twoVerifier.validAcceptance tick stmt tr
-      ((twoOutput tr.path).language)) where
+      twoOutput.language) where
   toFun {_} pathPrefix history stmt := match pathPrefix, history with
     | .root _, _ => stmt = true
     | .down _ (.root _), history => (stmt || isZero history.1.1) = true
@@ -466,7 +462,7 @@ theorem uniform_zero : 𝒟[($ᵗ Fin 4 : ProbComp (Fin 4))] {0} = 1 / 4 := by
 
 /-- The two-challenge verifier is round-by-round sound with error one quarter at each node. -/
 theorem two_rbrSoundness :
-    twoVerifier.rbrSoundness tick boolRelation.language (Relation.Family.language twoOutput) drawTwo
+    twoVerifier.rbrSoundness tick boolRelation.language twoOutput.language drawTwo
       (fun _ => 1 / 4) := by
   refine ⟨twoState, ?_⟩
   intro stmt _ a next pathPrefix h history
@@ -504,7 +500,7 @@ theorem two_card (path : Path twoChallenges) :
 
 example (init : ProbComp Nat) :
     twoVerifier.soundness ((StatefulOracle.mk _ init tick).prod (.ofStateless drawTwo))
-      boolRelation.language (Relation.Family.language twoOutput) (2 • (1 / 4)) :=
+      boolRelation.language twoOutput.language (2 • (1 / 4)) :=
   Verifier.soundness_of_rbrSoundness_uniform two_rbrSoundness (fun _ => le_rfl) two_card
 
 private local instance : DecidableEq (ChallengeNode plainRoles twoChallenges) := by
@@ -562,7 +558,7 @@ private theorem querySecond_budget : IsQueryBoundP querySecond twoCounts 1 := by
 
 private theorem two_srSoundness (init : ProbComp Nat) :
     twoVerifier.srSoundness (StatefulOracle.mk _ init tick) twoCounts
-      boolRelation.language (Relation.Family.language twoOutput)
+      boolRelation.language twoOutput.language
       1 (3 / 4) := by
   have hrbr := two_rbrSoundness
   rw [drawTwo_eq_uniform] at hrbr
@@ -576,13 +572,13 @@ valid output for a false input is at most `3 / 4`. -/
 example (init : ProbComp Nat) :
     letI : MeasurableSpace Bool := ⊤
     letI : MeasurableSpace (SROutcome counter Bool twoChallenges (fun _ _ => Fin 4)
-      (fun _ => Nat)) := ⊤
+      Nat) := ⊤
     (twoVerifier.srModel (StatefulOracle.mk _ init tick) twoCounts
         (Out := fun _ _ => Fin 4) 1).outcome
         ⟨querySecond, querySecond_budget⟩
         {(stmt, obs) : Bool × SROutcome counter Bool twoChallenges (fun _ _ => Fin 4)
-          (fun _ => Nat) | stmt ∉ boolRelation.language ∧
-            ∃ t, obs.verdict = some t ∧ t ∈ (twoOutput obs.path).language} ≤ 3 / 4 :=
+          Nat | stmt ∉ boolRelation.language ∧
+            ∃ t, obs.verdict = some t ∧ t ∈ twoOutput.language} ≤ 3 / 4 :=
   two_srSoundness init (fun _ _ => Fin 4) ⟨querySecond, querySecond_budget⟩
 
 -- Disposition S1/S2: the path bound recovers arbitrary finite rank-indexed sums.
@@ -750,11 +746,11 @@ def optionalAmbient : QueryImpl counter (OptionT ProbComp) where
 example {m : Type → Type 1} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
     [LawfulEvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type}
+    {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (H : QueryImpl (ambient + challengeSpec
       plainRoles protocol) m)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) (fresh : FreshChallenges H draw)
     (h : rbrSoundness plainRoles protocol inputLanguage
       (V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ outputLanguage)
@@ -774,18 +770,18 @@ theorem optionalHandler_fresh : FreshChallenges optionalHandler draw := by
 
 /-- This verifier accepts a true input or a true challenge. Its prover may use the failing
 ambient service even though its decision needs no ambient calls. -/
-def optionalVerifier : Verifier counter coin Bool (fun _ => Nat) where
+def optionalVerifier : Verifier counter coin Bool Nat where
   decide stmt _ view := OptionT.mk
     (pure (if (stmt || view.val.1) = true then some 0 else none))
 
 /-- The optional verifier has the same acceptance condition as the counter verifier. -/
 theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
-    optionalVerifier.validAcceptanceWith optionalAmbient (fun path => (anyOutput path).language)
+    optionalVerifier.validAcceptanceWith optionalAmbient anyOutput.language
       stmt tr ↔
       coinVerifier.validAcceptance tick stmt tr
-        ((anyOutput tr.path).language) := by
+        anyOutput.language := by
   classical
-  rw [validAcceptance_iff (mem_anyOutput _)]
+  rw [validAcceptance_iff mem_anyOutput]
   rcases tr with ⟨x, ⟨⟩⟩
   have key : simulateQ optionalAmbient (optionalVerifier.decide stmt _
       (toPlainView coin ⟨x, ⟨⟩⟩)).run =
@@ -797,8 +793,7 @@ theorem optionalAcceptance (stmt : Bool) (tr : Transcript coin) :
 /-- The one-challenge certificate applies to the optional handler without a state encoding. -/
 theorem optional_rbrSoundness :
     rbrSoundness plainRoles coin (boolRelation.language)
-      (optionalVerifier.validAcceptanceWith optionalAmbient (fun path =>
-        (anyOutput path).language)) draw
+      (optionalVerifier.validAcceptanceWith optionalAmbient anyOutput.language) draw
       (fun _ => 1 / 2) := by
   obtain ⟨F, hF⟩ := coin_rbrSoundness
   refine ⟨{
@@ -812,7 +807,7 @@ theorem optional_rbrSoundness :
 /-- Generic soundness applies in `OptionT ProbComp`, where ambient queries lose mass. -/
 theorem optional_soundness :
     optionalVerifier.soundnessWith optionalHandler
-      boolRelation.language (Relation.Family.language anyOutput) (1 / 2) := by
+      boolRelation.language anyOutput.language (1 / 2) := by
   simpa only [one_nsmul] using
     Verifier.soundnessWith_of_rbrSoundness_uniform optionalHandler_fresh optional_rbrSoundness
       (fun _ => le_rfl) coin_card
@@ -825,29 +820,28 @@ theorem optional_counting_run (stmt : Bool) :
       let b ← (OptionT.lift ($ᵗ Bool : ProbComp Bool) : OptionT ProbComp Bool)
       let n ← optionalAmbient ()
       pure ⟨⟨b, ⟨⟩⟩, n, if (stmt || b) = true then some 0 else none⟩ :
-        OptionT ProbComp (Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat))) := by
+        OptionT ProbComp (Outcome plainRoles coin (fun _ => Nat) Nat)) := by
   rfl
 
 /-- `optional_soundness` bounds the acceptance probability of that run on a false statement. -/
 theorem optional_counting_bound :
-    Pr{let ⟨tr, _, decision⟩ ←
+    Pr{let ⟨_, _, decision⟩ ←
       (simulateQ optionalHandler (optionalVerifier.run false countingProver))}[
-      ∃ t, decision = some t ∧ t ∈ (anyOutput tr.path).language] ≤ 1 / 2 :=
+      ∃ t, decision = some t ∧ t ∈ anyOutput.language] ≤ 1 / 2 :=
   optional_soundness (fun _ => Nat) false (fun ⟨_, h⟩ => Bool.false_ne_true h)
     countingProver
 
 /-- The oracle implication also accepts a handler in the optional distribution monad.
 Its challenge premise is discharged by the separate lifted draw. -/
 example {ι : Type} {I : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Path protocol → Type}
+    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type}
     {A : I → Type} {O : ∀ i, OracleInterface (A i)}
-    {outputOracles : Path protocol → OracleBundle}
+    {outputOracles : OracleBundle}
     (V : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
     (impl : QueryImpl ambient (OptionT ProbComp))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
-    (outputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output StmtOut outputOracles path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
     (h : rbrSoundness oracleRoles protocol inputLanguage
       (V.validAcceptanceWith impl outputLanguage) draw ε) :
@@ -891,7 +885,7 @@ def prover : ProverStrategy ambient protocol (fun _ => Unit) := do
   nomatch impossible
 
 /-- A final decision that accepts every completed interaction. -/
-def verifier : Verifier ambient protocol Unit (fun _ => Unit) where
+def verifier : Verifier ambient protocol Unit Unit where
   decide _ _ _ := pure ()
 
 /-- The empty-response query fails before the prover can produce a move. -/
@@ -919,7 +913,7 @@ theorem run_mass :
         QueryImpl (ambient + challengeSpec plainRoles protocol) (OptionT ProbComp))
       (verifier.run () prover) =
         (failure : OptionT ProbComp (Outcome plainRoles protocol (fun _ => Unit)
-          (fun _ => Unit))) := by
+          Unit)) := by
     rfl
   rw [hfail]
   simp

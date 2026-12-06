@@ -163,12 +163,12 @@ def roundRelation (i : Fin (n + 1)) :
 /-- The outcome of a Sumcheck run with the honest prover's output type. -/
 abbrev HonestOutcome :=
   Outcome oracleRoles (protocol R deg n) (fun _ => HonestOutput R deg n)
-    (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)
+    (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)
 
 /-- Judge a Sumcheck run by the verifier verdict and the statement in the prover output. -/
 def judgement :
     OutputJudgement (HonestOutcome R deg n)
-      ((roundRelation R deg n D (Fin.last n)).const (Path (protocol R deg n))) :=
+      (roundRelation R deg n D (Fin.last n)) :=
   OutputJudgement.ofOutcome _ (fun _ out => some out.1) fun obs _ _ => some obs.2.1.2
 
 variable {R deg n} [DecidableEq R] [SampleableType R] {ι : Type} (ambient : OracleSpec ι)
@@ -183,7 +183,7 @@ theorem perfectCompleteness
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     Interactive.completeness (roundRelation R deg n D 0)
-      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
+      (roundRelation R deg n D (Fin.last n)) (judgement R deg n D)
       (fun x _ => 𝒟[oracle.experiment
         ((verifier R deg n D ambient).runWithCoins x.1 x.2
           (Generic.ProverStrategy.withCoins (ambient := ambient)
@@ -208,7 +208,7 @@ theorem perfectCompleteness
 theorem perfectCompleteness_uniform (world : StatefulOracle unifSpec ambient) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     Interactive.completeness (roundRelation R deg n D 0)
-      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
+      (roundRelation R deg n D (Fin.last n)) (judgement R deg n D)
       (fun x _ => 𝒟[
         (world.prod (@StatefulOracle.fresh _ _ (challengeSampleable R deg n))).experiment
         ((verifier R deg n D ambient).runWithCoins x.1 x.2

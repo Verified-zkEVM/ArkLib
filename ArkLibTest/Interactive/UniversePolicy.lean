@@ -183,8 +183,8 @@ def anyBool : Relation Bool where
 /-- Soundness at the large model needs no universe annotation. Every outcome's mass is at most
 one. Soundness therefore holds with error one. -/
 example :
-    carrierModel.soundness emptyLanguage.language (anyBool.const Unit).language
-      (fun _ => ()) (fun b => some b)
+    carrierModel.soundness emptyLanguage.language anyBool.language
+      (fun b => some b)
       1 := by
   intro a
   exact (MeasureTheory.measure_mono (Set.subset_univ _)).trans (carrierModel.mass_le_one a)
@@ -215,10 +215,10 @@ example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 /-- Soundness of a plain run interpreted in a monad `Type → Type 1` with no annotation. -/
 example {m : Type → Type 1} [Monad m] [EvalDistSemantics m] {ι StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol → Type} (V : Verifier
+    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type} (V : Verifier
       ambient protocol StmtIn StmtOut)
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles protocol) α → m α)
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
       (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing run inputLanguage outputLanguage ε
 
@@ -263,8 +263,8 @@ def smallOutputs : OracleBundle :=
   OracleBundle.ofIndexed (fun _ : Unit => Nat) fun _ => natInterface
 
 /-- An oracle verifier with all indices, data and statements in `Type`. -/
-def runnable : OracleVerifier smallAmbient oracleDone Unit (fun _ => Nat) bigInputs
-    (fun _ => smallOutputs) where
+def runnable : OracleVerifier smallAmbient oracleDone Unit Nat bigInputs
+    smallOutputs where
   decide _ path _ := by
     cases path
     exact liftM ((smallAmbient + (pathBundle bigInputs oracleDone ⟨⟩).spec).query
@@ -316,8 +316,8 @@ def forwardQueries (path : Path oracleDone) :
   law _ _ := rfl
 
 /-- An oracle verifier with unit input queries and Boolean output queries, all at `Type`. -/
-def typeQueryVerifier : OracleVerifier smallAmbient oracleDone Unit (fun _ => Nat)
-    typeQueryInputs (fun _ => bigQueryOracles) where
+def typeQueryVerifier : OracleVerifier smallAmbient oracleDone Unit Nat
+    typeQueryInputs bigQueryOracles where
   decide _ path _ := by
     cases path
     exact liftM ((smallAmbient + (pathBundle typeQueryInputs oracleDone ⟨⟩).spec).query
@@ -333,8 +333,8 @@ example :
 
 /-- A suffix with Boolean input queries and unit output queries.
 It adds the input oracle answer to its statement. -/
-def typeQuerySuffix : OracleVerifier smallAmbient oracleDone Nat (fun _ => Nat)
-    bigQueryOracles (fun _ => smallOutputs) where
+def typeQuerySuffix : OracleVerifier smallAmbient oracleDone Nat Nat
+    bigQueryOracles smallOutputs where
   decide n path _ := by
     cases path
     exact (fun m => n + m) <$> liftM

@@ -39,7 +39,7 @@ private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q =
 private def prover : ProverStrategy (unifSpec + emptySpec) echo (fun _ => Bool) :=
   pure fun challenge => pure ⟨challenge, pure challenge⟩
 
-private def verifier : Readable.Verifier emptySpec echo Bool (fun _ => Bool) where
+private def verifier : Readable.Verifier emptySpec echo Bool Bool where
   decide stmt tr := if tr.1 = tr.2.1 then pure stmt else failure
 
 /-- Replaying the messages before verification gives the same result as the interactive run. -/
@@ -80,7 +80,7 @@ payload with its completed view. -/
 example :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
       (srGame verifier.toVerifier (SRProver.ofTranscriptProverStrategy true dependentProver)) =
-      (fun obs : Outcome plainRoles echo payload (fun _ => Bool) =>
+      (fun obs : Outcome plainRoles echo payload Bool =>
         ⟨true, obs.1, ⟨toPlainView echo obs.1, obs.2.1⟩, obs.2.2⟩) <$>
         (world.prod (.cached _)).experiment
           (verifier.toVerifier.runWithCoins true dependentProver) := by

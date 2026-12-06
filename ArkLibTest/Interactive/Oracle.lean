@@ -50,8 +50,8 @@ example : first.path = second.path := rfl
 example : (toView tree first).val = (toView tree second).val := rfl
 
 /-- The decision can name an evaluation query but receives no function payload. -/
-def queryDecision : OracleVerifier emptySpec0 tree Unit (fun _ => Nat) emptyFamily
-    (fun _ => functions) where
+def queryDecision : OracleVerifier emptySpec0 tree Unit Nat emptyFamily
+    functions where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟩⟩
     exact do
@@ -83,8 +83,8 @@ abbrev emptyBundle := pathBundle emptyFamily emptyTree ⟨⟩
 def emptyData : emptyBundle.Data := (fun i => i.elim, ())
 
 /-- The prefix can return a statement obtained from an ambient query. -/
-def ambientPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit (fun _ => Bool)
-    emptyFamily (fun _ => emptyFamily) where
+def ambientPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit Bool
+    emptyFamily emptyFamily where
   decide _ path _ := by
     cases path
     exact do
@@ -96,8 +96,8 @@ def ambientPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit (fun _ => B
       law := fun _ q => q.1.elim }
 
 /-- The suffix can lawfully expose its input statement as a constant oracle. -/
-def constantSuffix : OracleVerifier (Unit →ₒ Bool) emptyTree Bool (fun _ => Unit)
-    emptyFamily (fun _ => functions) where
+def constantSuffix : OracleVerifier (Unit →ₒ Bool) emptyTree Bool Unit
+    emptyFamily functions where
   decide _ _ _ := pure ()
   outputMap bit _ _ :=
     { f := fun _ _ _ => if bit then 1 else 0

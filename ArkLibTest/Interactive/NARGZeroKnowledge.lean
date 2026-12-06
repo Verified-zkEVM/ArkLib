@@ -23,7 +23,7 @@ private abbrev input : Relation Bool := .ofRel (fun (_ _ : Bool) => True)
 private abbrev counts (q : ℕ ⊕ Bool) : Prop := q.isRight
 
 private def reduction : NARG.Reduction worldSpec Bool input.Witness Bool
-    (fun _ => Unit) (fun _ => Bool) where
+    Unit (fun _ => Bool) where
   prover _ witness := pure ⟨true, pure witness⟩
   verifier.decide _ _ _ := pure ()
 
@@ -79,7 +79,7 @@ run_cmd do
 private abbrev emptyInput : Relation Unit := .ofRel (fun (_ : Unit) (_ : Empty) => False)
 
 private def emptyProofReduction : NARG.Reduction worldSpec Unit (fun _ => Empty) Empty
-    (fun _ => Unit) (fun _ => Unit) where
+    Unit (fun _ => Unit) where
   prover _ witness := witness.elim
   verifier.decide _ _ _ := pure ()
 

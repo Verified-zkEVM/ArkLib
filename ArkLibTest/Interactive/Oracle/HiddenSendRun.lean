@@ -45,9 +45,9 @@ def prover (payload hidden : Nat) : OracleProverStrategy ambient phased (fun _ =
 /-- The decision records 2 and 3, reads the sent oracle, records 6 and 7, then accepts with the
 sent value or rejects. -/
 def verifier (accept : Bool) :
-    OracleVerifier ambient phased Unit (fun _ => Nat)
+    OracleVerifier ambient phased Unit Nat
       noInputs
-      (fun _ => noInputs) where
+      noInputs where
   decide _ path _ := by
     rcases path with ⟨b, c, ⟨⟩, ⟨⟩⟩
     exact OptionT.mk do

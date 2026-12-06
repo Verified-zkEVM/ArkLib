@@ -38,7 +38,7 @@ structure AdaptiveProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
   prover : StmtIn → State → ProverStrategy (unifSpec + ambient) protocol ProverOut
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {StmtIn : Type} {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut :
+  {StmtIn : Type} {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut :
     Transcript protocol → Type}
   {WitIn : StmtIn → Type}
 
@@ -164,7 +164,7 @@ type. -/
 theorem soundness_adaptiveModelOn_ofProverStrategy_iff [DiscreteMeasurableSpace StmtIn]
     [DiscreteMeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
     (world : StatefulOracle unifSpec ambient)
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -174,12 +174,10 @@ theorem soundness_adaptiveModelOn_ofProverStrategy_iff [DiscreteMeasurableSpace 
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     AdversaryModel.soundness
       (V.adaptiveModelOn world (AdaptiveProver.ofProverStrategy (ProverOut := ProverOut)) embedding)
-        inputLanguage outputLanguage (fun obs => Generic.Transcript.path obs.1)
-          (fun obs => obs.2.2) ε ↔
+        inputLanguage outputLanguage (fun obs => obs.2.2) ε ↔
       AdversaryModel.soundness (V.classicalModel (ProverOut := ProverOut) (world.prod (.fresh _))
         embedding lawful injective) inputLanguage outputLanguage
-          (fun obs => Generic.Transcript.path obs.1)
-        (fun obs => obs.2.2) ε := by
+          (fun obs => obs.2.2) ε := by
   rw [V.adaptiveModelOn_ofProverStrategy_eq_classicalModel world embedding lawful injective]
 
 variable [∀ stmt, MeasurableSpace (WitIn stmt)]
@@ -189,7 +187,7 @@ uses the world state after the chooser, interaction and verification. -/
 noncomputable def adaptiveStraightLineOn {Adv : Type w}
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -202,7 +200,7 @@ noncomputable def adaptiveStraightLineOn {Adv : Type w}
 
 /-- Straight-line extraction for all adaptive provers with fresh challenges. -/
 noncomputable def adaptiveStraightLine (world : StatefulOracle unifSpec ambient)
-    {outputRelation : Relation.Family (Path protocol) StmtOut}
+    {outputRelation : Relation StmtOut}
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) outputRelation)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -238,8 +236,7 @@ abbrev adaptiveKnowledgeSoundnessWith {Adv : Type w} [DiscreteMeasurableSpace St
     [DiscreteMeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
-    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
-      (Path protocol) StmtOut)
+    (inputRelation : Relation StmtIn) (outputRelation : Relation StmtOut)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
@@ -259,8 +256,7 @@ abbrev adaptiveKnowledgeSoundness {Adv : Type w} [DiscreteMeasurableSpace StmtIn
     [DiscreteMeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
     (world : StatefulOracle unifSpec ambient) (prover : Adv → AdaptiveProver ambient StmtIn
       protocol ProverOut)
-    (inputRelation : Relation StmtIn) (outputRelation : Relation.Family
-      (Path protocol) StmtOut)
+    (inputRelation : Relation StmtIn) (outputRelation : Relation StmtOut)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
     (D : StmtIn → Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
@@ -280,7 +276,7 @@ theorem knowledgeSoundness_adaptiveStraightLineOn_ofProverStrategy_iff
     (world : StatefulOracle unifSpec ambient) (inputRelation : Relation StmtIn)
     [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
     [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)]
-    (outputRelation : Relation.Family (Path protocol) StmtOut)
+    (outputRelation : Relation StmtOut)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       outputRelation)
     (ε : ℝ≥0∞)

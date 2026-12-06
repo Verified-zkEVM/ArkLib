@@ -34,11 +34,10 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp Oracle MeasureTheory
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol
-    → Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
   {V : Verifier ambient protocol StmtIn StmtOut} {world : StatefulOracle unifSpec ambient}
   {inputLanguage : Set StmtIn}
-  {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+  {outputLanguage : Set StmtOut}
   {Out WitOut : StmtIn → Path protocol → Type}
   {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {Q k : ℕ} {e : ℝ≥0∞}
   [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
@@ -63,7 +62,7 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient StmtIn protocol
     (htrace : ∀ (obs : RunOutcome) (table : PlainTable StmtIn protocol),
       (∀ entry ∈ obs.view.1.challengeEntries, table (obs.stmt, entry.1) = entry.2) →
       (∀ t, obs.verdict = some t → V.validAcceptance world.impl obs.stmt obs.view.1
-        {out | out = cast (congrArg StmtOut obs.view.2.symm) t}) →
+        {out | out = t}) →
       event obs → ∃ entry ∈ obs.view.1.challengeEntries, bad (obs.stmt, entry.1) table) :
     Pr{let obs ← (world.prod (.cached _)).experiment (srGame V adv)}[event obs] ≤ bound := by
   let p : OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) RunOutcome :=
@@ -87,11 +86,10 @@ omit [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)] in
 private theorem validAcceptance_of_verdict {stmt : StmtIn} {path : Path protocol} (view : PlainView
     protocol path)
-    {t : StmtOut path} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    {t : StmtOut} {outputLanguage : Set StmtOut}
     (h : V.validAcceptance world.impl stmt view.1
-      {out | out = cast (congrArg StmtOut view.2.symm) t})
-    (ht : t ∈ outputLanguage path) : V.validAcceptance world.impl stmt view.1 (outputLanguage
-      view.1.path) := by
+      {out | out = t})
+    (ht : t ∈ outputLanguage) : V.validAcceptance world.impl stmt view.1 outputLanguage := by
   obtain ⟨tr, rfl⟩ := view
   obtain ⟨st, t', final, hv, rfl⟩ := (V.validAcceptance_iff_support ..).mp h
   exact (V.validAcceptance_iff_support ..).mpr ⟨st, _, final, hv, ht⟩
@@ -110,7 +108,7 @@ theorem Verifier.srSoundness_of_rbrSoundness [Nonempty world.State]
   let : MeasurableSpace StmtIn := ⊤
   let : MeasurableSpace (SROutcome ambient StmtIn protocol Out StmtOut) := ⊤
   let accepts (obs : SROutcome ambient StmtIn protocol Out StmtOut) :=
-    ∃ t, obs.verdict = some t ∧ t ∈ outputLanguage obs.path
+    ∃ t, obs.verdict = some t ∧ t ∈ outputLanguage
   let event (z : StmtIn × SROutcome ambient StmtIn protocol Out StmtOut) :=
     z.1 ∉ inputLanguage ∧ accepts z.2
   have hm : MeasurableSet {z | event z} :=
@@ -155,13 +153,13 @@ theorem Verifier.srSoundness_of_rbrSoundness_uniform [Nonempty world.State]
     (srError_le_uniform hε hcount)
 
 variable {W : StmtIn → Transcript protocol → Type}
-  {inputRelation : Relation StmtIn} {outputRelation : Relation.Family (Path protocol) StmtOut}
-  {readWitness : ∀ stmt path t, (outputRelation path).Witness t → WitOut stmt path}
-  {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut tr.path → W stmt tr →
+  {inputRelation : Relation StmtIn} {outputRelation : Relation StmtOut}
+  {readWitness : ∀ stmt path t, outputRelation.Witness t → WitOut stmt path}
+  {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr →
     Prop}
-  {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option (StmtOut obs.path)}
-  {witness : ∀ stmt path, PlainView protocol path → ∀ t, Out stmt path → Option ((outputRelation
-    path).Witness t)}
+  {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option StmtOut}
+  {witness : ∀ stmt path, PlainView protocol path → ∀ t, Out stmt path →
+    Option (outputRelation.Witness t)}
 
 local notation "KState" => KnowledgeStateFunction plainRoles protocol StmtIn W
     inputRelation.Witness
@@ -184,7 +182,7 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (outputRelation tr.path).rel t w →
+      outputRelation.rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (E : SRExtractor ambient StmtIn protocol inputRelation.Witness WitOut)
     (answer : (obs : RunOutcome) → WitOut obs.stmt obs.path → Option (inputRelation.Witness
@@ -268,7 +266,7 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (outputRelation tr.path).rel t w →
+      outputRelation.rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
     V.srKnowledgeSoundnessWith (Out := Out) world counts inputRelation outputRelation statement
@@ -292,7 +290,7 @@ theorem Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors
     (F : KState) (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (outputRelation tr.path).rel t w →
+      outputRelation.rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (f : (stmt : StmtIn) → Path protocol → Option (inputRelation.Witness stmt))
     (factors : ∀ stmt tr out w, decode stmt tr out = some w →
@@ -320,7 +318,7 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.S
       (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (outputRelation tr.path).rel t w →
+      outputRelation.rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     V.srKnowledgeSoundness (Out := Out) world counts inputRelation outputRelation statement witness
@@ -337,7 +335,7 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform [Nonempty
       (challengeQueryImpl plainRoles protocol) ε)
     (decode : ∀ stmt tr, WitOut stmt tr.path → Option (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (outputRelation tr.path).rel t w →
+      outputRelation.rel t w →
       ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧ relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :

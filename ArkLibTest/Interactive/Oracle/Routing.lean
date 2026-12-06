@@ -97,7 +97,7 @@ theorem exportMap_hidden_not_queried (old hidden visible secret : Nat) :
 
 /-- The prefix decision records 10 and returns the observable coordinate of its message. -/
 def prefixVerifier :
-    OracleVerifier ambient firstProtocol Unit (fun _ => Nat) inputs (fun _ => exported) where
+    OracleVerifier ambient firstProtocol Unit Nat inputs exported where
   decide _ path' _ := by
     rcases path' with ⟨⟨⟩, ⟨⟩⟩
     exact do
@@ -114,8 +114,8 @@ abbrev suffixBundle := pathBundle exported secondProtocol ⟨⟨⟩, ⟨⟨⟩, 
 /-- The suffix records 30, reads the export and its own message, records 40 and 60, and accepts
 when the export and the message agree. On acceptance it claims the prefix's returned value
 together with its own message. -/
-def suffixVerifier : OracleVerifier ambient secondProtocol Nat (fun _ => Nat × Nat) exported
-    (fun _ => exported) where
+def suffixVerifier : OracleVerifier ambient secondProtocol Nat (Nat × Nat) exported
+    exported where
   decide stmt path _ := by
     rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact OptionT.mk do
@@ -211,8 +211,8 @@ def closingMap : OracleMap closingBundle exported where
     rfl
 
 /-- The suffix decides from its export and its fresh pair after the whole interaction. -/
-def closingVerifier : OracleVerifier ambient closingSuffix Nat (fun _ => Nat) exported
-    (fun _ => exported) where
+def closingVerifier : OracleVerifier ambient closingSuffix Nat Nat exported
+    exported where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact do
@@ -359,17 +359,16 @@ example {ι : Type}
         QueryImpl (ambient + outputOracles.spec) m) program :=
   OracleMap.simulate_withAmbient_addLift handler route data program
 
-/-- Split execution uses input bundles, statements and output oracle bundles in `Type`. Both
-output bundles may depend on their paths. -/
+/-- Split execution uses input bundles, statements and output oracle bundles in `Type`. -/
 example {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
     {inputOracles : OracleBundle} {StmtIn : Type}
-    {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
-    {middle : Path protocol₁ → OracleBundle}
-    {outputOracles : (path : Path protocol₁) → Path (protocol₂ path) → OracleBundle}
+    {StmtOut : Type} {U : Type}
+    {middle : OracleBundle}
+    {outputOracles : OracleBundle}
     {ambient : OracleSpec Nat}
     (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
-      (middle path) (outputOracles path))
+    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U
+      middle outputOracles)
     (compatible : OracleVerifier.OutputCompatibility V₁ V₂) (stmt : StmtIn)
       (data : inputOracles.Data)
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}

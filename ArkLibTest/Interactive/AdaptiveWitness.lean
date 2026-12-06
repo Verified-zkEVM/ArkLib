@@ -18,7 +18,7 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle Orac
 
 local notation "empty" => ([]ₒ : OracleSpec PEmpty)
 local notation "zero" => Protocol.done
-local notation "RunOutcome" => Outcome plainRoles zero (fun _ => Bool) (fun _ => Unit)
+local notation "RunOutcome" => Outcome plainRoles zero (fun _ => Bool) Unit
 
 local instance : MeasurableSpace Unit := ⊤
 local instance : MeasurableSpace RunOutcome := ⊤
@@ -30,7 +30,7 @@ local instance (q : ChallengeNode plainRoles zero) : SampleableType (challengeSp
 private def world : StatefulOracle unifSpec empty :=
   .ofStateless ⟨fun q => q.elim⟩
 
-private def verifier : Verifier empty zero Unit (fun _ => Unit) where
+private def verifier : Verifier empty zero Unit Unit where
   decide _ _ _ := pure ()
 
 private def input : Relation Unit where
@@ -41,10 +41,10 @@ local instance (stmt : Unit) : MeasurableSpace (input.Witness stmt) := ⊤
 local instance (stmt : Unit) : DiscreteMeasurableSpace (input.Witness stmt) :=
   ⟨fun _ => MeasurableSpace.measurableSet_top⟩
 
-private def output : Relation.Family (Path zero) (fun _ => Unit) :=
-  fun _ => { Witness := fun _ => Bool, rel := fun _ b => b = false }
+private def output : Relation Unit :=
+  { Witness := fun _ => Bool, rel := fun _ b => b = false }
 
-private def decoder : Extractor.OutputDecoder (roles := plainRoles)
+private def decoder : Extractor.OutputDecoder (roles := plainRoles) (protocol := zero)
     (ProverOut := fun _ => Bool) (WitOut := fun _ => Bool) output where
   claim _ _ := some ()
   witness obs _ _ := some obs.2.1

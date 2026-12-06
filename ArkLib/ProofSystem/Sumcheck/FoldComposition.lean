@@ -25,8 +25,8 @@ variable {R : Type} [CommSemiring R] {deg : ℕ} {ι : Type} (ambient : OracleSp
 
 /-- Check just the next round, leaving its successor state for the suffix. -/
 def foldHeadVerifier (k : ℕ) :
-    OracleVerifier ambient (protocol R deg 1) (State (k + 1)) (fun _ => State k)
-      inputs (fun _ => inputs) :=
+    OracleVerifier ambient (protocol R deg 1) (State (k + 1)) (State k)
+      inputs inputs :=
   foldVerifier R deg ambient inputs (State := fun r => State (k + r))
     (fun r => V (k + r)) id 1
 
@@ -159,6 +159,7 @@ theorem decideWith_append_publicInterval (start count : ℕ) (bound : start + (c
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     (tr : OracleTranscript (protocol R deg (count + 1))) :
     ((intervalVerifier R deg n D ambient start 1 (by omega)).append
+      (protocol₂ := fun _ => protocol R deg count)
       (fun _ => intervalVerifier R deg n D ambient (1 + start) count (by omega))
       (publicIntervalCompatibility ambient D start count bound)).decideWith stmt _ (toView _ tr)
         (data, oracleMessages _ tr) = pure
@@ -187,6 +188,7 @@ theorem run_append_public_intervalVerifier (start count : ℕ) (bound : start + 
     {Out : OracleTranscript (protocol R deg (count + 1)) → Type}
     (prover : OracleProverStrategy ambient (protocol R deg (count + 1)) Out) :
     ((intervalVerifier R deg n D ambient start 1 (by omega)).append
+      (protocol₂ := fun _ => protocol R deg count)
       (fun _ => intervalVerifier R deg n D ambient (1 + start) count (by omega))
       (publicIntervalCompatibility ambient D start count bound)).run stmt data prover =
       (fun result => (⟨result.1, result.2.1, result.2.2.map (fun t =>
@@ -194,7 +196,7 @@ theorem run_append_public_intervalVerifier (start count : ℕ) (bound : start + 
           ⟨count + (1 + start), by omega⟩ from Fin.ext (by
             change count + 1 + start = count + (1 + start); omega)), t.2))⟩ :
               Outcome oracleRoles (protocol R deg (count + 1)) Out
-                (fun _ => RoundStatement R n ⟨count + (1 + start), by omega⟩ ×
+                (RoundStatement R n ⟨count + (1 + start), by omega⟩ ×
                   (∀ i, PolynomialData R n deg i)))) <$>
         (intervalVerifier R deg n D ambient start (count + 1) bound).run stmt data prover := by
   rw [OracleVerifier.run_eq_decideWith, intervalVerifier_run, Interpreted.verifier_run,
@@ -211,11 +213,11 @@ theorem run_append_public_intervalVerifier (start count : ℕ) (bound : start + 
   simp only [Option.map_map] at hm
   simpa only [OracleVerifier.append, publicIntervalCompatibility, OracleMap.fst,
     Interpreted.message, Interpreted.challenge, Interpreted.tail, Option.map_map, Function.comp_def,
-    intervalVerdict, consTranscript, OracleVerifier.Output, splitFamily] using
+    intervalVerdict, consTranscript, OracleVerifier.Output] using
     congrArg (fun decision => (pure ⟨⟨msg, r, tail⟩, out, decision⟩ :
     OracleComp (ambient + challengeSpec oracleRoles (protocol R deg (count + 1)))
       (Outcome oracleRoles (protocol R deg (count + 1)) Out
-        (fun _ => RoundStatement R n ⟨count + (1 + start), by omega⟩ ×
+        (RoundStatement R n ⟨count + (1 + start), by omega⟩ ×
           (∀ i, PolynomialData R n deg i))))) hm.symm
 
 end PublicIntervals

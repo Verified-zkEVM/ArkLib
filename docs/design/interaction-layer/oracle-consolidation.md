@@ -18,6 +18,9 @@ to 5 of section 5 together with universe migration steps 5 and 6:
   `spec` and `answer`, put `OraclePos` in `Type 1`, and added `emptySpec0`.
 - #1603 (universe step 6) finished the universe migration.
 
+A later change made verifier outputs plain: `OracleVerifier` now takes one output statement type
+and one output bundle instead of a family `Path s → OracleBundle` (record D6).
+
 The Lean prototype that accompanied this proposal is no longer in the repository, because the
 definitions it prototyped now live in `ArkLib/`. Its last version, at
 [`f4fe656d73`](https://github.com/Verified-zkEVM/ArkLib/blob/f4fe656d7393e135ff460cb43934f34facb832d1/docs/design/interaction-layer/prototypes/OracleConsolidation.lean), compiled against `main` at `44d1d1d4bf`. Its Part 2 compared the

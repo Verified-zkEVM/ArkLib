@@ -43,7 +43,7 @@ abbrev HonestVerifierSimulator {ι : Type} (ambient : OracleSpec ι) (StmtIn : T
 namespace Reduction
 
 variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-  {StmtIn : Type} {WitIn : StmtIn → Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+  {StmtIn : Type} {WitIn : StmtIn → Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
   (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut)
 

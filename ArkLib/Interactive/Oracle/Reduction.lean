@@ -51,13 +51,13 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 
 /-- An honest oracle reduction. The prover reads the input statement, the data of the input
 oracles and the witness. The verifier queries the input oracles and the oracle messages of the
-run, and outputs a statement and output oracles indexed by the shape path.
+run, and outputs a statement and output oracles.
 
 `Readable.OracleReduction` gives the same pair with the readable prover and verifier, and
 `Readable.OracleReduction.equiv` identifies the two forms. -/
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (protocol : OracleProtocol)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : StmtIn × inputOracles.Data → Type)
-    (StmtOut : Path protocol → Type) (outputOracles : Path protocol → OracleBundle)
+    (StmtOut : Type) (outputOracles : OracleBundle)
     (ProverOut : OracleTranscript protocol → Type) where
   /-- The honest prover reads the input oracle data and has private coins. -/
   prover : (stmt : StmtIn) → (data : inputOracles.Data) → WitIn (stmt, data) →
@@ -69,8 +69,7 @@ structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (protocol : Orac
 oracles, and whose prover outputs nothing. -/
 abbrev OracleProof {ι : Type} (ambient : OracleSpec ι) (protocol : OracleProtocol)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : StmtIn × inputOracles.Data → Type) :=
-  OracleReduction ambient protocol StmtIn inputOracles WitIn (fun _ => Unit)
-    (fun _ => OracleBundle.empty)
+  OracleReduction ambient protocol StmtIn inputOracles WitIn Unit OracleBundle.empty
     (fun _ => Unit)
 
 /-- Run the honest prover against the oracle verifier on the input statement, the input oracle
@@ -78,7 +77,7 @@ data and the witness. The result keeps a rejection as `none`. This is the oracle
 `Reduction.runOutcome`. -/
 def OracleReduction.runOutcome {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
     {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : StmtIn × inputOracles.Data → Type}
-    {StmtOut : Path protocol → Type} {outputOracles : Path protocol → OracleBundle}
+    {StmtOut : Type} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles ProverOut)
     (stmt : StmtIn) (data : inputOracles.Data) (wit : WitIn (stmt, data)) :
@@ -91,13 +90,13 @@ the transcript, the prover's output, the output statement and the output oracle 
 the oracle form of `Reduction.run`. -/
 def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
     {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : StmtIn × inputOracles.Data → Type}
-    {StmtOut : Path protocol → Type} {outputOracles : Path protocol → OracleBundle}
+    {StmtOut : Type} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles ProverOut)
     (stmt : StmtIn) (data : inputOracles.Data) (wit : WitIn (stmt, data)) :
     OptionT (OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol)))
       ((tr : OracleTranscript protocol) × ProverOut tr × OracleVerifier.Output StmtOut
-        outputOracles tr.path) :=
+        outputOracles) :=
   OptionT.mk do
     let ⟨tr, out, verdict⟩ ← R.runOutcome stmt data wit
     pure (verdict.map fun t => ⟨tr, out, t⟩)
@@ -113,7 +112,7 @@ Its decision may query `ambient`, the input oracles and the oracle messages, and
 are implemented from the input oracles and the oracle messages. -/
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (protocol : OracleProtocol)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : StmtIn × inputOracles.Data → Type)
-    (StmtOut : Path protocol → Type) (outputOracles : Path protocol → OracleBundle)
+    (StmtOut : Type) (outputOracles : OracleBundle)
     (ProverOut : OracleTranscript protocol → Type) where
   /-- The honest prover reads the input oracle data and has private coins. -/
   prover : (stmt : StmtIn) → (data : inputOracles.Data) → WitIn (stmt, data) →
@@ -124,9 +123,8 @@ structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (protocol : Orac
 namespace OracleReduction
 
 variable {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtIn : Type}
-  {inputOracles : OracleBundle} {WitIn : StmtIn × inputOracles.Data → Type} {StmtOut : Path
-    protocol → Type}
-  {outputOracles : Path protocol → OracleBundle} {ProverOut : OracleTranscript protocol → Type}
+  {inputOracles : OracleBundle} {WitIn : StmtIn × inputOracles.Data → Type} {StmtOut : Type}
+  {outputOracles : OracleBundle} {ProverOut : OracleTranscript protocol → Type}
 
 /-- The library form of a readable oracle reduction. Its prover output is indexed by the
 library's full transcripts through `OracleTranscript.ofTranscript`. -/

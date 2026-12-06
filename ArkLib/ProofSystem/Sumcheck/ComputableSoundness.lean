@@ -149,11 +149,11 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
   have h := ((intervalVerifier R deg n D ambient start count finish.le).soundnessUsing_of_soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation D ⟨start, by omega⟩).language
-      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count)) _)
+      (intervalOutputRelation D ⟨count + start, by omega⟩).language _)
         (intervalVerifier_soundness D ambient world start count finish)
   have bound := h (fun _ => Out) (stmt, data) (fun ⟨_, hrel⟩ => hfalse hrel)
     (Interpreted.transportProver (Impl.Representation.toMessage R deg) count prover)
-  simp only [liftComp_eq_liftM, Relation.Family.language, Relation.mem_language,
+  simp only [liftComp_eq_liftM, Relation.mem_language,
     intervalOutputRelation, exists_const] at bound
   refine le_trans (prEvent_mono _ _ _ ?_) bound
   rintro ⟨_, _, _⟩ h

@@ -28,7 +28,7 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-  {WitIn : StmtIn → Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+  {WitIn : StmtIn → Type} {StmtOut : Type} {ProverOut : Transcript
     protocol → Type}
 
 /-- Run the source prover with challenges keyed by the input statement and preceding prover
@@ -73,8 +73,7 @@ def Reduction.fiatShamir (R : Reduction ambient protocol StmtIn WitIn StmtOut Pr
 prover output. -/
 def FiatShamir.ofOutcome (obs : Outcome plainRoles protocol ProverOut StmtOut) :
     Outcome plainRoles (Protocol.narg (Path protocol)) (fun tr => FiatShamir.ProverOutput ProverOut
-      tr.path)
-      (fun path' => StmtOut (Protocol.narg.pathEquiv path')) :=
+      tr.path) StmtOut :=
   ⟨⟨obs.1.path, ()⟩, ⟨toPlainView protocol obs.1, obs.2.1⟩, obs.2.2⟩
 
 /-- The lifted Fiat–Shamir decision completes the proof path with statement-keyed challenges,

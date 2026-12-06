@@ -54,8 +54,8 @@ namespace OracleVerifier
 
 section Logged
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- Answering the queries of the logged run in any lawful monad and then forgetting both logs gives
@@ -99,8 +99,8 @@ theorem runtime_runWithLog_erase {κ : Type} {Import : OracleSpec.{0, 0} κ}
 end Logged
 
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
 
 /-- Run the verifier's decision in a monad with labelled failures, and log every query that got
 an answer before a failure. The failing query has no answer and adds no log entry. The state
@@ -115,7 +115,7 @@ def decideCatching {ε : Type} {m : Type → Type v} [Monad m]
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (handler : QueryImpl ambient (ExceptT ε m)) (stmt : StmtIn) (path : Path protocol)
     (view : View protocol path) (data : (pathBundle inputOracles protocol path).Data) :
-    m (Except ε (Option (StmtOut path)) × QueryLog (ambient + (pathBundle inputOracles protocol
+    m (Except ε (Option StmtOut) × QueryLog (ambient + (pathBundle inputOracles protocol
       path).spec)) :=
   let spec := ambient + (pathBundle inputOracles protocol path).spec
   let answer : QueryImpl spec (ExceptT ε m) :=

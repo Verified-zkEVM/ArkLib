@@ -55,36 +55,36 @@ whose type depends on `t`. -/
 abbrev Handover : Transcript zero → Type := fun _ => (t : ℕ) × Fin (t + 1)
 
 /-- Accept a multiple of 4 and output its half. -/
-def quarterVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
+def quarterVerifier : Verifier emptySpec zero ℕ ℕ where
   decide n _ _ := if n % 4 = 0 then pure (n / 2) else failure
 
 /-- The first stage. The prover hands over `2 * i` with the witness `i`. -/
 def quarterReduction :
-    Reduction emptySpec zero ℕ quarterInput.Witness (fun _ => ℕ) Handover where
+    Reduction emptySpec zero ℕ quarterInput.Witness ℕ Handover where
   prover _ i := (pure ⟨2 * i.val, ⟨i.val, by omega⟩⟩ : OracleComp (unifSpec + emptySpec) _)
   verifier := quarterVerifier
 
 /-- Accept an even number and output it. -/
-def evenVerifier : Verifier emptySpec zero ℕ (fun _ => ℕ) where
+def evenVerifier : Verifier emptySpec zero ℕ ℕ where
   decide t _ _ := if t % 2 = 0 then pure t else failure
 
 /-- The second stage. The prover doubles its witness. -/
 def halfReduction :
-    Reduction emptySpec zero ℕ halfInput.Witness (fun _ => ℕ) (fun _ => ℕ) where
+    Reduction emptySpec zero ℕ halfInput.Witness ℕ (fun _ => ℕ) where
   prover _ j := (pure (2 * j.val) : OracleComp (unifSpec + emptySpec) ℕ)
   verifier := evenVerifier
 
 /-- The two stages, appended. -/
 def composed :
     Reduction emptySpec (zero.append zeroSuffix) ℕ quarterInput.Witness
-      (splitFamily fun _ _ => ℕ) (splitOut fun _ _ => ℕ) :=
+      ℕ (splitOut fun _ _ => ℕ) :=
   quarterReduction.append fun _ => halfReduction
 
 def impl : QueryImpl emptySpec (StateT Unit ProbComp) := ⟨fun q => q.elim⟩
 
 /-- Read the witness handed over by the first stage, at the accepted statement. On an honest
 outcome the two statements agree and the reader returns the handed-over witness. -/
-def readMiddle (obs : Outcome plainRoles zero Handover (fun _ => ℕ))
+def readMiddle (obs : Outcome plainRoles zero Handover ℕ)
     (t : ℕ) (_ : obs.2.2 = some t) :
     Option (Fin (t + 1)) :=
   if h : obs.2.1.1 = t then some (h ▸ obs.2.1.2) else none
@@ -122,9 +122,9 @@ theorem halfReduction_runOutcome (t : ℕ) (j : Fin (t + 1)) (h : 2 * j.val = t)
 state and every challenge sampler. -/
 theorem quarterReduction_completeness
     (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero)) :
-    quarterReduction.completeness oracle quarterInput (halfInput.const (Path zero))
+    quarterReduction.completeness oracle quarterInput halfInput
       (fun _ o => some o.1) readMiddle (fun _ i => i) 0 := by
-  let : MeasurableSpace (Outcome plainRoles zero Handover (fun _ => ℕ)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles zero Handover ℕ) := ⊤
   refine fun n i (h : 4 * i.val = n) => ?_
   change 1 - 0 ≤ 𝒟[oracle.experiment (quarterReduction.runOutcome n i)] _
   rw [quarterReduction_runOutcome n i h]
@@ -141,9 +141,9 @@ theorem quarterReduction_completeness
 and every challenge sampler. -/
 theorem halfReduction_completeness
     (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero)) :
-    halfReduction.completeness oracle halfInput (anyOutput.const (Path zero))
+    halfReduction.completeness oracle halfInput anyOutput
       (fun _ o => some o) (fun _ _ _ => some ()) (fun _ j => j) 0 := by
-  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) (fun _ => ℕ)) := ⊤
+  let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ) ℕ) := ⊤
   refine fun t j (h : 2 * j.val = t) => ?_
   change 1 - 0 ≤ 𝒟[oracle.experiment (halfReduction.runOutcome t j)] _
   rw [halfReduction_runOutcome t j h]
@@ -172,14 +172,14 @@ theorem composed_completeness (challenges :
     QueryImpl (challengeSpec plainRoles (zero.append zeroSuffix)) ProbComp) :
     composed.completeness ((StatefulOracle.mk _ (pure ()) impl).prod (.ofStateless challenges))
       quarterInput
-      (splitRelation fun _ => anyOutput.const (Path zero))
-      (splitReadStatement fun _ _ o => some o) (splitReadWitness _ fun _ _ _ _ => some ())
+      anyOutput (splitReadStatement fun _ _ o => some o)
+      (splitReadWitness _ fun _ _ _ _ => some ())
       (fun _ i => i) 0 := by
   have h := Reduction.append_completeness_of_pure (protocol₁ := zero) (protocol₂ := zeroSuffix)
-    (WitIn := quarterInput.Witness) (StmtOut := fun _ => ℕ) (W₂ := fun _ t => Fin (t + 1))
-    (U := fun _ _ => ℕ) (Out := fun _ _ => ℕ) (ε₁ := 0) (ε₂ := 0) quarterReduction
+    (WitIn := quarterInput.Witness) (StmtOut := ℕ) (W₂ := fun _ t => Fin (t + 1))
+    (U := ℕ) (Out := fun _ _ => ℕ) (ε₁ := 0) (ε₂ := 0) quarterReduction
       (fun _ => halfReduction) ⟨_, pure (), impl⟩ challenges quarterInput
-      (halfInput.const (Path zero)) (fun _ => anyOutput.const (Path zero)) readMiddle
+      halfInput anyOutput readMiddle
       (fun _ _ o => some o) (fun _ _ _ _ => some ()) (fun _ i => i) (fun _ _ j => j)
       (fun n => quarterVerifier_decide_pure n)
       (fun tr t w _ h _ => Option.some.inj (h.symm.trans (readMiddle_glue tr t w)))

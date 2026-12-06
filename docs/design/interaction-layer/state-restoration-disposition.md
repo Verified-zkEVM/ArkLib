@@ -47,8 +47,10 @@ forms average that bound over private coins whose sampler may fail, when every f
 adversary has the same query bound `Q`.
 
 For `StateRestorationGame.lean:102`, the frozen terminal returns arbitrary `Out z p` and its
-`outputLaw` is an iff with the terminal-state predicate. Core's final decision returns
-`Option (T p)`; successful outputs satisfy `verdict = some t` and `relOut ... t w`.
+`outputLaw` is an iff with the terminal-state predicate. At the pinned target, Core's final
+decision returns `Option (T tr.path)`; successful outputs satisfy `verdict = some t` and
+`relOut ... t w`. A later change made verifier outputs plain, so the current `verdict` returns
+`Option T` for one output statement type `T`.
 For an always-returning frozen terminal, use `some` of its result. The frozen `terminalWitness`
 equivalence supplies `readOut`. Its input iff identifies `relIn`; its output iff implies Core's
 one-way full-transcript condition. Thus the implication is a weaker certificate obligation, not an assumed
@@ -213,7 +215,7 @@ The Lean statements differ from the papers in the following ways.
 
 | ID | Exact frozen declaration | Status | Exact target and correspondence |
 | --- | --- | --- | --- |
-| Game-036 | [`ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean:36`][r111], `terminalObservation` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L368`][r112], `verdict`. The passive decision uses the input and transcript bundle. Its result is Option of the path-indexed statement, rather than an arbitrary result `Out z p`. |
+| Game-036 | [`ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean:36`][r111], `terminalObservation` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L368`][r112], `verdict`. The passive decision uses the input and transcript bundle. Its result is `Option (T tr.path)`, rather than an arbitrary result `Out z p`. A later change made verifier outputs plain, so the current `verdict` returns `Option T`. |
 | Game-048 | [`ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean:48`][r113], `verificationGame` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L396`][r114], `verificationGame`. Records the completed transcript and passive decision; verificationGame_eval_run and run_scriptedProver_of_mem_support supply actual interpreted party correspondence. |
 | Game-068 | [`ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean:68`][r115], `verificationGame_eq` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/StateRestoration.lean#L419`][r116], `verificationGame_eq`. The verdict equation is definitional for the passive game; a separate run theorem proves its execution interpretation. |
 | Game-092 | [`ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean:92`][r117], `extractInputWitness` | retired (bundled terminal-witness equivalence adapter) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L345`][r118], `extractAlong`. readOut explicitly transports the adversary witness; extractLeaf and extractRoot provide endpoint maps, without requiring bijections. |

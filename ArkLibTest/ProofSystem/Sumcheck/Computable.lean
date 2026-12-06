@@ -84,7 +84,7 @@ example : Sumcheck.Interpreted.transportDraw (N := F⦃≤ 2⦄[X])
 example :
     letI : MeasurableSpace (Computable.HonestOutcome F 2 3) := ⊤
     Interactive.completeness (Computable.roundRelation F 2 3 D₂ 0)
-      ((Computable.roundRelation F 2 3 D₂ (Fin.last 3)).const _)
+      (Computable.roundRelation F 2 3 D₂ (Fin.last 3))
       (Computable.judgement F 2 3 D₂)
       (fun x _ => 𝒟[((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ (challengeSpec oracleRoles (Computable.protocol F 2 3))
@@ -116,8 +116,8 @@ example (Out : OracleTranscript (Computable.protocol F 2 3) → Type) :
       ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))).soundness
       (Computable.language F 2 3 D₂ 0)
-      (fun _ => Computable.language F 2 3 D₂ (Fin.last 3))
-      (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2)
+      (Computable.language F 2 3 D₂ (Fin.last 3))
+      (fun obs => obs.2.2)
       ((∑ _ : (Sumcheck.Spec.pSpec F 2 3).ChallengeIdx, (2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   Computable.soundness F 2 3 D₂ ambient ⟨_, init, impl⟩ Out
 
@@ -248,7 +248,7 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R]
 /-- Construction over an input bundle with queries in `Type`. -/
 def verifierAtQueryUniverse :
     OracleVerifier ambient (protocolOn R M eval n) (Sumcheck.Spec.StatementRound R n 0)
-      (fun _ => Sumcheck.Spec.StatementRound R n (Fin.last n)) inputs (fun _ => inputs) :=
+      (Sumcheck.Spec.StatementRound R n (Fin.last n)) inputs inputs :=
   verifierOn R deg n D ambient M eval inputs
 
 omit [SampleableType R] in
@@ -268,7 +268,7 @@ theorem simulate_decision {f : M → R⦃≤ deg⦄[X]}
 example (domain : Fin 1 ↪ R) (family : OracleBundle) :
     OracleVerifier emptySpec (protocolOn R R (fun x _ => x) 1)
       (Sumcheck.Spec.StatementRound R 1 0)
-      (fun _ => Sumcheck.Spec.StatementRound R 1 (Fin.last 1)) family (fun _ => family) :=
+      (Sumcheck.Spec.StatementRound R 1 (Fin.last 1)) family family :=
   verifierOn R 1 1 domain emptySpec R (fun x _ => x) family
 
 end Sumcheck.ComputableTest.Universes

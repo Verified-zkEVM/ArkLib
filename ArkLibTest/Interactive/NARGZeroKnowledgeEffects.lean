@@ -31,7 +31,7 @@ private abbrev input : Relation Unit := .ofRel (fun (_ : Unit) (_ : Bool) => Tru
 private abbrev counts (q : ℕ ⊕ Option Bool) : Prop := q.isRight
 
 private def reduction : NARG.Reduction cellSpec Unit input.Witness Unit
-    (fun _ => Unit) (fun _ => Bool) where
+    Unit (fun _ => Bool) where
   prover _ wit := pure ⟨(), cellQuery (some wit)⟩
   verifier.decide _ _ _ := pure ()
 
