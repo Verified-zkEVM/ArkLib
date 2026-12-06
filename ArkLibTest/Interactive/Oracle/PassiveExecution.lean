@@ -130,8 +130,10 @@ example : True := by
   fail_if_success
     have _ : OracleVerifier ambient pairSend Unit Nat inputs
         noOutputs :=
-      { decide := fun _ _ v => pure (show Nat × Nat from v.1).2
-        outputMap := fun _ p _ => noOutputMap (pathBundle inputs pairSend p) }
+      { decide := fun _ v => by
+          rcases v with ⟨message, ⟨⟩⟩
+          exact pure (show Nat × Nat from message).2
+        outputMap := fun _ v => noOutputMap (pathBundle inputs pairSend v.path) }
   trivial
 
 -- ExecutionExample 8, restated: its positive counterpart reaches the oracle message only through
