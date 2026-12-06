@@ -60,6 +60,27 @@ For each slice, record the exact statement, oracle interface, prover information
 and error bound. A protocol's use of the generic API is evidence for that client; it does not
 automatically prove every legacy equivalence.
 
+## Protocol definitions
+
+[Protocol definitions](06-protocol-definitions.md) gives each kind of protocol definition one
+role and proves security once, on the modular definition. These items are proposed.
+
+1. **Security of stage-chain iteration.** Prove soundness, round-by-round soundness and
+   round-by-round knowledge soundness for `StageChain.Composed.iterate` from the `append`
+   theorems, with the error the sum of the stage errors. Acceptance: a protocol of `n` identical
+   rounds obtains its round-by-round soundness from one round's bound.
+2. **Modular Sum-check.** Define a relative Sum-check round and Sum-check as its iteration, as
+   the [Sum-check target design](interaction-layer/sumcheck.md#target-design-definitions-and-their-roles)
+   describes. Acceptance: the current full-run and interval soundness theorems follow as
+   corollaries, including intervals that end before the last round, and the duplicate
+   verifiers, provers and claim types are deleted.
+3. **Unrolled Sum-check.** Write the `n` rounds out as one flat protocol and prove that its
+   verifier agrees with the modular one (`OracleVerifier.Agrees`, after transport along the
+   tree equality). Acceptance: its security theorems are obtained by the `Agrees` transfer
+   laws, with no independent proof.
+4. **Relative folding rounds.** State FRI and BaseFold folding rounds as relative building
+   blocks on the same iteration theorem. Conditional on the FRI slice under protocol clients.
+
 ## Rewinding and compiled-protocol security
 
 **Rewinding knowledge soundness.** Tracked in

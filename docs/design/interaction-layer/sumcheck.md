@@ -564,32 +564,25 @@ The exact parent dispositions, including freshness and failure scope, are in
 
 ## Target design: definitions and their roles
 
-Proposed direction, 2026-12-06. Counts are at `b03032ef92`.
+Proposed direction, 2026-12-06. Counts are at `b03032ef92`. Sum-check is the first instance of
+[Protocol definitions and their roles](../06-protocol-definitions.md), which gives the general
+roles (modular, unrolled, executable, efficient), the rules for connecting them, and data
+refinement for efficient implementations. This section covers what is specific to Sum-check.
 
 `ArkLib/ProofSystem/Sumcheck` holds seven versions of Sum-check in 50 files and 11,782 lines,
-with five full-run verifiers on the interaction layer. The number of versions is not the
-problem. Most of them have no stated role, and several prove security on their own instead of
-inheriting it. For example, `indexedVerifier` is `intervalVerifier` at start 0 and count `n`:
-`IndexedClaim R n k` abbreviates `IntervalClaim R n (Fin.last n) k`, and
-`intervalVerifier_full_run` holds by unfolding. Yet `indexedVerifier_rbrSoundness` and
-`intervalVerifier_rbrSoundness` each prove the same state-function argument.
+with five full-run verifiers on the interaction layer. Most have no stated role, and several
+prove security on their own instead of inheriting it. For example, `indexedVerifier` is
+`intervalVerifier` at start 0 and count `n`: `IndexedClaim R n k` abbreviates
+`IntervalClaim R n (Fin.last n) k`, and `intervalVerifier_full_run` holds by unfolding. Yet
+`indexedVerifier_rbrSoundness` and `intervalVerifier_rbrSoundness` each prove the same
+state-function argument.
 
-In the end state, one protocol description drives everything. The verifier, the honest prover
-and executable code are derived from it, and every definition is computable. The choreography
-design under discussion would provide such a description; it is not on `main`. The roles below
-apply with or without it.
-
-| Definition | Purpose | Security | Connection to the modular version |
-|---|---|---|---|
-| Modular | The canonical version: one relative round, iterated and lifted into context. Other protocols compose with it. | Proved here, once | Not applicable |
-| Unrolled specification | Auditing: one flat protocol of `n` rounds with the challenge vector and every round equation visible, as in [Thaler §4.1](https://people.cs.georgetown.edu/jthaler/ProofsArgsAndZK.pdf#page=34) | By equivalence | Equality of runs; ideally obtained by unfolding the modular version |
-| Executable specification | Running the protocol, without regard to speed | By equivalence | Equality of runs, as `run_eq_interpret` does today |
-| Efficient implementation | Speed | By refinement | Data refinement (see below) |
-
-The unrolled specification should also be computable whenever its message and polynomial
-types are, for example at CompPoly types. It may be slow, since it can evaluate each round's
-sum over `D^k` directly. With a single protocol description, the unrolled version could be the
-normal form of the modular one, and its equivalence would follow from the composition laws.
+| Role | Sum-check definition |
+|---|---|
+| Modular | Planned: one relative round, iterated with `StageChain.Composed.iterate` and placed in context with `liftContext` |
+| Unrolled specification | Planned: `n` rounds written out, with the challenge vector and each round's check `g_i(0) + g_i(1) = g_(i-1)(r_(i-1))` visible, as in [Thaler §4.1](https://people.cs.georgetown.edu/jthaler/ProofsArgsAndZK.pdf#page=34) |
+| Executable specification | The interval half of `Computable`, connected today by `run_eq_interpret` and `interval_run_eq_interpret` |
+| Efficient implementation | Planned: the Boolean multilinear prover on CompPoly evaluation tables (roadmap, protocol clients, item 1) |
 
 ### The relative round
 
@@ -615,52 +608,10 @@ input polynomial. Then:
 - `k` rounds are `k` copies of one round. The full run is `n` copies and an interval is
   `count` copies, with no `start`, `stop`, `round_add` or transport.
 - Soundness is the one-round bound `deg / |R|`, which `indexed_round_soundness` and
-  `intervalRoundExecute_soundness` already prove at every position, summed by a generic
+  `intervalRoundExecute_soundness` already prove at every position, summed by the planned
   iteration theorem. Interior intervals need no separate proof.
 - Placing Sum-check inside a larger protocol, with an outer statement and the original
-  polynomial, is `liftContext`. Its soundness and round-by-round knowledge soundness transfers
-  already exist (`Verifier.liftContext_soundness`,
-  `Verifier.liftContext_rbrKnowledgeSoundness`).
-
-`StageChain.Composed.iterate` in `ArkLib/Interactive/StageChain/Composed.lean` already takes
-statement and oracle families indexed by round, `Fin (n + 1) → Type` and
-`Fin (n + 1) → OracleBundle`, so the oracle type may depend on the number of remaining
-variables. Stage chains lack security theorems: `ChainCompleteness.lean` proves completeness
-only. The missing library piece is soundness, round-by-round soundness and round-by-round
-knowledge soundness for `iterate`, proved once from the `append` theorems. FRI and BaseFold
-need the same theorems.
-
-### Rules for additional definitions
-
-- **Security is proved once**, on the modular version. Every other definition obtains its
-  theorems through an equivalence, never through an independent proof.
-- **Equivalence is equality of runs**: the same distribution of transcripts and verdicts, at
-  the observation that D8 fixes for the legacy equivalence. One generic transfer lemma per
-  security notion then turns an equality of runs into an equality of security statements.
-- **A hard equivalence proof is a warning.** If two definitions are costly to prove equal,
-  one of them likely has the wrong abstraction, as the absolute-position interval verifier
-  shows.
-- **Every definition is maintained.** Each must be updated when the layer changes, so each
-  extra definition and its equivalence proof should stay small.
-
-### Efficient implementations and data refinement
-
-An efficient implementation uses different datatypes from the specification: field elements in
-Montgomery form, multilinear polynomials as evaluation tables that the prover halves each round,
-mutable arrays, and messages as bytes. Equal functional behavior on the specification's types
-therefore cannot be stated directly. The connection is a data refinement:
-
-- an abstraction function, or relation, from each concrete type to its specification type;
-- each concrete prover and verifier step commutes with the abstraction;
-- messages cross the boundary through encoding and decoding functions that are inverse on valid
-  inputs, and the concrete verifier rejects every input that does not decode.
-
-Soundness depends only on the verifier, so the verifier's refinement is the one that security
-rests on. The prover's refinement gives completeness. The verifier's refinement must preserve
-every check of the specification, including checks on values the prover sends in the clear;
-a check lost between specification and code is the failure mode of the Plonky3 FRI degree bug.
-If the efficient code is written outside Lean and extracted, as with Hax or Aeneas, the
-refinement also depends on the extraction tool.
+  polynomial, is `liftContext`.
 
 ### Path
 
@@ -671,7 +622,7 @@ refinement also depends on the extraction tool.
 3. Define the relative round with its one-round completeness and round-by-round bounds, and
    Sum-check as its iteration. Restate the current full-run and interval theorems as
    corollaries, then delete the duplicate verifiers, provers and claim types.
-4. Add the unrolled specification and its equivalence with the modular version.
+4. Add the unrolled specification and prove that it agrees with the modular version.
 5. Port Spartan, then retire the legacy `Spec`. Retiring the compatibility verifier also
    retires the D8 equivalence and needs a separate decision.
 
