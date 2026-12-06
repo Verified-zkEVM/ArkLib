@@ -173,13 +173,13 @@ def ofDecide {V V' : OracleVerifier ambient protocol StmtIn StmtOut B outs} (h :
 transcript's view and data, with the output oracle data. -/
 def claim {V : OracleVerifier ambient protocol StmtIn StmtOut B outs} (acc : Accepts V)
     (x : StmtIn × B.Data)
-    (tr : Transcript oracleRoles protocol) : Output StmtOut outs tr.path :=
+    (tr : OracleTranscript protocol) : Output StmtOut outs tr.path :=
   (acc.out x.1 tr.path (toView _ tr) (x.2, oracleMessages _ tr), V.outputOn x.1 x.2 tr)
 
 /-- Every statement the decision can accept on a full transcript is the claim's statement. -/
 theorem eq_claim {V : OracleVerifier ambient protocol StmtIn StmtOut B outs} (acc : Accepts V)
     (x : StmtIn × B.Data)
-    (tr : Transcript oracleRoles protocol) (t : StmtOut tr.path) (h : some t ∈ support
+    (tr : OracleTranscript protocol) (t : StmtOut tr.path) (h : some t ∈ support
       (V.decideOn x.1 x.2 tr)) :
     t = (acc.claim x tr).1 :=
   acc.accepted _ _ _ _ _ h

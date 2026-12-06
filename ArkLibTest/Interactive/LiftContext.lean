@@ -78,7 +78,7 @@ theorem evenReduction_runOutcome (n : ℕ) (w : Unit) (h : n % 2 = 0) :
       (pure ⟨⟨⟩, n, some n⟩ :
         OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
-    TwoParty.Lens.run, Prover.simulate, evenReduction,
+    TwoParty.Lens.run, Generic.ProverStrategy.simulate, evenReduction,
     evenVerifier, simulateQ_pure, h, ↓reduceIte, OptionT.run_pure, LawfulMonad.bind_pure_comp,
     LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]

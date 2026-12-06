@@ -44,7 +44,7 @@ variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n :
 outside the round-`0` language is accepted into the final language with probability at most
 `deg / |R|` per challenge, for every prover. -/
 theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
-    ∀ Out : Transcript oracleRoles (protocol R deg n) → Type,
+    ∀ Out : OracleTranscript (protocol R deg n) → Type,
       letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n) Out
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
@@ -53,7 +53,7 @@ theorem verifier_soundness_of_legacy [Fintype R] [IsDomain R] :
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (Spec.relationRound R n deg D 0).language
         (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
-        (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
+        (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2)
         ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
           ℝ≥0∞) := by
   let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i) := ⊤
@@ -123,7 +123,7 @@ theorem card_challengeIdx : Fintype.card (Spec.pSpec R deg n).ChallengeIdx = n :
 /-- Soundness of the compatibility `verifier`, transferred from the legacy verifier, with error
 `n * (deg / |R|)`. -/
 theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
-    ∀ Out : Transcript oracleRoles (protocol R deg n) → Type,
+    ∀ Out : OracleTranscript (protocol R deg n) → Type,
       letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n) Out
         (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
           ⊤
@@ -132,7 +132,7 @@ theorem verifier_soundness_rounds_of_legacy [Fintype R] [IsDomain R] :
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (Spec.relationRound R n deg D 0).language
         (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
-        (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
+        (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2)
         ((n * ((deg : ℝ≥0) / Fintype.card R) : ℝ≥0) : ℝ≥0∞) := by
   have h := verifier_soundness_of_legacy R deg n D ambient world
   rwa [Finset.sum_const, Finset.card_univ, card_challengeIdx, nsmul_eq_mul] at h

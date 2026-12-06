@@ -58,10 +58,10 @@ run, and outputs a statement and output oracles indexed by the shape path.
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (protocol : OracleProtocol)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : StmtIn × inputOracles.Data → Type)
     (StmtOut : Path protocol → Type) (outputOracles : Path protocol → OracleBundle)
-    (ProverOut : Transcript oracleRoles protocol → Type) where
+    (ProverOut : OracleTranscript protocol → Type) where
   /-- The honest prover reads the input oracle data and has private coins. -/
   prover : (stmt : StmtIn) → (data : inputOracles.Data) → WitIn (stmt, data) →
-    OracleProver (unifSpec + ambient) protocol ProverOut
+    OracleProverStrategy (unifSpec + ambient) protocol ProverOut
   /-- The oracle verifier. -/
   verifier : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles
 
@@ -79,7 +79,7 @@ data and the witness. The result keeps a rejection as `none`. This is the oracle
 def OracleReduction.runOutcome {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
     {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : StmtIn × inputOracles.Data → Type}
     {StmtOut : Path protocol → Type} {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles ProverOut)
     (stmt : StmtIn) (data : inputOracles.Data) (wit : WitIn (stmt, data)) :
     OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol))
@@ -92,11 +92,11 @@ the oracle form of `Reduction.run`. -/
 def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
     {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : StmtIn × inputOracles.Data → Type}
     {StmtOut : Path protocol → Type} {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles ProverOut)
     (stmt : StmtIn) (data : inputOracles.Data) (wit : WitIn (stmt, data)) :
     OptionT (OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol)))
-      ((tr : Transcript oracleRoles protocol) × ProverOut tr × OracleVerifier.Output StmtOut
+      ((tr : OracleTranscript protocol) × ProverOut tr × OracleVerifier.Output StmtOut
         outputOracles tr.path) :=
   OptionT.mk do
     let ⟨tr, out, verdict⟩ ← R.runOutcome stmt data wit

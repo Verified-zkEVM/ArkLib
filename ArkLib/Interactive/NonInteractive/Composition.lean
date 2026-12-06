@@ -24,8 +24,8 @@ open scoped ENNReal
 
 variable {ι StmtIn M P₁ P₂ : Type} {ambient : OracleSpec ι} {StmtOut : P₂ → Type}
   {WitIn : StmtIn → Type} {U : M → Type}
-  {ProverOut₁ : Transcript plainRoles (Protocol.narg P₁) → Type}
-  {ProverOut₂ : Transcript plainRoles (Protocol.narg P₂) → Type}
+  {ProverOut₁ : Transcript (Protocol.narg P₁) → Type}
+  {ProverOut₂ : Transcript (Protocol.narg P₂) → Type}
 
 /-- Check both proofs in order. A rejection from either verifier rejects the pair. -/
 def Verifier.seq (V₁ : Verifier ambient StmtIn P₁ (fun _ => M)) (V₂ : Verifier ambient M P₂
@@ -67,7 +67,7 @@ private def trial {P : Type} {StmtOut : P → Type} (V : Verifier ambient StmtIn
   let x ← a
   badVerdict inputLanguage outputLanguage x <$> checkProof V x.1 x.2
 
-private def messages {P : Type} {ProverOut : Transcript plainRoles (Protocol.narg P) → Type}
+private def messages {P : Type} {ProverOut : Transcript (Protocol.narg P) → Type}
     (a : AdaptiveProver ambient StmtIn (Protocol.narg P) ProverOut) :=
   (fun z => (z.1, z.2.1)) <$> a.nargProgram
 
@@ -75,7 +75,7 @@ private theorem trial_probability {P : Type} {StmtOut : P → Type} (V : Verifie
     StmtOut)
     (world : StatefulOracle unifSpec ambient) (inputLanguage : Set StmtIn)
     (outputLanguage : (proof : P) → Set (StmtOut proof))
-    {ProverOut : Transcript plainRoles (Protocol.narg P) → Type}
+    {ProverOut : Transcript (Protocol.narg P) → Type}
     (a : AdaptiveProver ambient StmtIn (Protocol.narg P) ProverOut) :
     letI : MeasurableSpace StmtIn := ⊤
     letI : MeasurableSpace (Outcome plainRoles (Protocol.narg P) ProverOut

@@ -33,7 +33,7 @@ The main results are:
 * `run_append_legacyFoldVerifier` and `run_append_verifier`: append one round to the remaining
   rounds
   runs as the verifier of all rounds, as programs, including against a prover composed by
-  `Prover.append`.
+  `Generic.ProverStrategy.append`.
 
 The append results are stated for a single first round, whose decision makes no ambient query.
 The projection map and `projectedVerifier` are noncomputable mathematical views because the legacy
@@ -112,7 +112,7 @@ theorem decideWith_checkVerifier
       OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) T)
     (out : S → (p : Path (round R deg)) → View (round R deg) p →
       OracleMap (pathBundle inputs (round R deg) p) outputs)
-    (stmt : S) (x : inputs.Data) (tr : Transcript oracleRoles (round R deg)) :
+    (stmt : S) (x : inputs.Data) (tr : OracleTranscript (round R deg)) :
     (checkVerifier ambient inputs check out).decideWith stmt _ (toView _ tr)
         ((x, oracleMessages _ tr)) =
       pure (simulateQ (OracleInterface.simOracle0 _
@@ -136,7 +136,7 @@ theorem decideWith_checkVerifier
 def checkVerdict
     (check : S → (Spec.SingleRound.pSpec R deg).Challenges →
       OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) T)
-    (stmt : S) (tr : Transcript oracleRoles (round R deg)) : Option T :=
+    (stmt : S) (tr : OracleTranscript (round R deg)) : Option T :=
   simulateQ (OracleInterface.simOracle0 _
       (roundFullTranscript (roundMessage tr) (roundChallenge tr)).messages)
     (check stmt (roundFullTranscript (roundMessage tr) (roundChallenge tr)).challenges).run
@@ -146,12 +146,12 @@ variable {ι : Type} (ambient : OracleSpec ι)
 
 /-- The run of a single round: the interaction, then the verdict of the check on the completed
 round, with the output oracle mapped from the input data and the round's oracle messages. -/
-theorem run_checkVerifier {Out : Transcript oracleRoles (round R deg) → Type}
+theorem run_checkVerifier {Out : OracleTranscript (round R deg) → Type}
     (check : S → (Spec.SingleRound.pSpec R deg).Challenges →
       OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) T)
     (out : S → (p : Path (round R deg)) → View (round R deg) p →
       OracleMap (pathBundle inputs (round R deg) p) outputs)
-    (stmt : S) (x : inputs.Data) (prover : Prover oracleRoles ambient (round R deg) Out) :
+    (stmt : S) (x : inputs.Data) (prover : OracleProverStrategy ambient (round R deg) Out) :
     (checkVerifier ambient inputs check out).run stmt x prover =
       (fun y => (⟨y.1, y.2.1, (checkVerdict check stmt y.1).map fun t =>
           (t, (out stmt _ (toView _ y.1)).f ((x, oracleMessages _ y.1)))⟩ :
@@ -200,7 +200,7 @@ variable (check : S → (Spec.SingleRound.pSpec R deg).Challenges →
 
 /-- The verifier after a round sees the round's output oracle and its own messages. -/
 theorem suffixRoute_round (stmt : S) (x : inputs.Data) (msg : R⦃≤ deg⦄[X]) (chal : R)
-    (tail : Transcript oracleRoles s) :
+    (tail : OracleTranscript s) :
     (OracleVerifier.suffixRoute (protocol₂ := fun _ => s) (checkVerifier ambient inputs check out)
       stmt
         _ (toView ((round R deg).append fun _ => s) ⟨msg, ⟨chal, tail⟩⟩)).f
@@ -218,7 +218,7 @@ theorem suffixRoute_round (stmt : S) (x : inputs.Data) (msg : R⦃≤ deg⦄[X])
 message and challenge, and, only if it accepts, the decision of `V₂` on the round's output oracle
 and the messages of `s`. -/
 theorem decideWith_append_checkVerifier (stmt : S) (x : inputs.Data)
-    (tr : Transcript oracleRoles ((round R deg).append fun _ => s)) :
+    (tr : OracleTranscript ((round R deg).append fun _ => s)) :
     ((checkVerifier ambient inputs check out).append (fun _ => V₂) compatible).decideWith stmt _
         (toView _ tr) ((x, oracleMessages _ tr)) =
       match checkVerdict check stmt (appendHead tr) with
@@ -251,9 +251,9 @@ variable {ι : Type} (ambient : OracleSpec ι)
 round's check and, only after it accepts, the decision of `V₂` on the round's output oracle and
 the messages of `s`. -/
 theorem run_append_checkVerifier
-    {Out : Transcript oracleRoles ((round R deg).append fun _ => s) → Type}
+    {Out : OracleTranscript ((round R deg).append fun _ => s) → Type}
     (stmt : S) (x : inputs.Data)
-    (prover : Prover oracleRoles ambient ((round R deg).append fun _ => s) Out) :
+    (prover : OracleProverStrategy ambient ((round R deg).append fun _ => s) Out) :
     ((checkVerifier ambient inputs check out).append (fun _ => V₂) compatible).run stmt x
         prover = (do
       let ⟨tr, o, _⟩ ← Interaction.TwoParty.Lens.run ((round R deg).append fun _ => s)
@@ -333,7 +333,7 @@ transcript, without ambient effects. -/
 theorem decideWith_legacyFoldVerifier (k : ℕ) (S : Fin (k + 1) → Type)
     (V : (i : Fin k) → S i.castSucc → (Spec.SingleRound.pSpec R deg).Challenges →
       OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) (S i.succ))
-    (stmt : S 0) (x : inputs.Data) (tr : Transcript oracleRoles (protocol R deg k)) :
+    (stmt : S 0) (x : inputs.Data) (tr : OracleTranscript (protocol R deg k)) :
     (legacyFoldVerifier R deg ambient inputs k S V).decideWith stmt _ (toView _ tr)
         ((x, oracleMessages _ tr)) =
       pure (simulateQ (OracleInterface.simOracle0 _ (decodeTranscript k tr).messages)
@@ -370,7 +370,7 @@ verifier of all rounds. -/
 theorem decideWith_append_legacyFoldVerifier (k : ℕ) (S : Fin (k + 2) → Type)
     (V : (i : Fin (k + 1)) → S i.castSucc → (Spec.SingleRound.pSpec R deg).Challenges →
       OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) (S i.succ))
-    (stmt : S 0) (x : inputs.Data) (tr : Transcript oracleRoles (protocol R deg (k + 1))) :
+    (stmt : S 0) (x : inputs.Data) (tr : OracleTranscript (protocol R deg (k + 1))) :
     ((checkVerifier ambient inputs (foldHead V) fun _ p _ => inputRoute inputs p).append
         (fun _ => legacyFoldVerifier R deg ambient inputs k (S ∘ Fin.succ) fun i => V i.succ)
         (legacyFoldCompatibility R deg ambient inputs k S V)).decideWith stmt _ (toView _ tr)
@@ -394,8 +394,8 @@ of all rounds, as programs, against every prover. -/
 theorem run_append_legacyFoldVerifier (k : ℕ) (S : Fin (k + 2) → Type)
     (V : (i : Fin (k + 1)) → S i.castSucc → (Spec.SingleRound.pSpec R deg).Challenges →
       OptionT (OracleComp [(Spec.SingleRound.pSpec R deg).Message]ₒ) (S i.succ))
-    (stmt : S 0) (x : inputs.Data) {Out : Transcript oracleRoles (protocol R deg (k + 1)) → Type}
-    (prover : Prover oracleRoles ambient (protocol R deg (k + 1)) Out) :
+    (stmt : S 0) (x : inputs.Data) {Out : OracleTranscript (protocol R deg (k + 1)) → Type}
+    (prover : OracleProverStrategy ambient (protocol R deg (k + 1)) Out) :
     ((checkVerifier ambient inputs (foldHead V) fun _ p _ => inputRoute inputs p).append
         (fun _ => legacyFoldVerifier R deg ambient inputs k (S ∘ Fin.succ) fun i => V i.succ)
         (legacyFoldCompatibility R deg ambient inputs k S V)).run stmt x prover =
@@ -409,26 +409,28 @@ theorem run_append_legacyFoldVerifier (k : ℕ) (S : Fin (k + 2) → Type)
     (decideWith_append_legacyFoldVerifier k S V stmt x tr)
 
 /-- **Append equivalence for Sumcheck.** The round-`0` check appended to the remaining `k` rounds,
-run against a prover composed by `Prover.append` from a first-round strategy `p` and a suffix
-constructor `f`, runs as the Sumcheck verifier of `k + 1` rounds, as programs. -/
+run against a prover composed by `Generic.ProverStrategy.append` from a first-round strategy `p` and
+a suffix constructor `f`, runs as the Sumcheck verifier of `k + 1` rounds, as programs. -/
 theorem run_append_verifier [DecidableEq R] [SampleableType R] {d : ℕ} (D : Fin d ↪ R) (k : ℕ)
     (stmt : Spec.StatementRound R (k + 1) 0) (x : ∀ i, Spec.OracleStatement R (k + 1) deg i)
-    {Mid : Transcript oracleRoles (round R deg) → Type}
-    {Out : Transcript oracleRoles (protocol R deg (k + 1)) → Type}
-    (p : Prover oracleRoles ambient (round R deg) Mid)
-    (f : (tr : Transcript oracleRoles (round R deg)) → Mid tr →
-      OracleComp ambient (Prover oracleRoles ambient (protocol R deg k)
-        fun tail => Out (Transcript.append (round R deg) (fun _ => protocol R deg k) tr
-          tail))) :
+    {Mid : OracleTranscript (round R deg) → Type}
+    {Out : OracleTranscript (protocol R deg (k + 1)) → Type}
+    (p : OracleProverStrategy ambient (round R deg) Mid)
+    (f : (tr : OracleTranscript (round R deg)) → Mid tr →
+      OracleComp ambient (OracleProverStrategy ambient (protocol R deg k)
+        fun tail => Out (Generic.Transcript.append (round R deg)
+          (fun _ => protocol R deg k) tr tail))) :
     ((checkVerifier ambient (Spec.polynomialFamily R (k + 1) deg)
         (foldHead (roundCheck R deg (k + 1) D ambient)) fun _ p _ => inputRoute _ p).append
         (fun _ => legacyFoldVerifier R deg ambient (Spec.polynomialFamily R (k + 1) deg) k
           (Spec.StatementRound R (k + 1) ∘ Fin.succ)
           fun i => roundCheck R deg (k + 1) D ambient i.succ)
         (legacyFoldCompatibility R deg ambient _ k _ _)).run stmt x
-        (Interactive.Prover.append (s₂ := fun _ => protocol R deg k) (Out := Out) p f) =
+        (Interactive.Generic.ProverStrategy.append (s₂ := fun _ => protocol R deg k)
+          (Out := Out) p f) =
       (verifier R deg (k + 1) D ambient).run stmt x
-        (Interactive.Prover.append (s₂ := fun _ => protocol R deg k) (Out := Out) p f) :=
+        (Interactive.Generic.ProverStrategy.append (s₂ := fun _ => protocol R deg k)
+          (Out := Out) p f) :=
   run_append_legacyFoldVerifier (inputs := Spec.polynomialFamily R (k + 1) deg) k
     (Spec.StatementRound R (k + 1)) (roundCheck R deg (k + 1) D ambient) stmt x _
 
@@ -442,15 +444,16 @@ variable {R : Type} [CommSemiring R] {deg : ℕ} {ι : Type} {amb : OracleSpec �
 
 /-- Simulating the honest round strategy keeps it: all its moves are `pure`. -/
 theorem simulate_roundProver {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl amb m)
-    {Out : Transcript oracleRoles (round R deg) → Type}
+    {Out : OracleTranscript (round R deg) → Type}
     (msg : R⦃≤ deg⦄[X]) (next : (chal : R) → Out (roundTranscript msg chal)) :
-    Prover.simulate impl (roundProver (m := OracleComp amb) msg next) = roundProver msg next := by
-  refine (Prover.simulate_node impl _ _ _).trans ?_
+    Generic.ProverStrategy.simulate impl (roundProver (m := OracleComp amb) msg next) =
+      roundProver msg next := by
+  refine (Generic.ProverStrategy.simulate_node impl _ _ _).trans ?_
   change _ <$> simulateQ impl (pure _) = pure _
   erw [simulateQ_pure, LawfulApplicative.map_pure]
   refine congrArg pure (Sigma.ext rfl (heq_of_eq ?_))
-  change Prover.simulate impl _ = _
-  refine (Prover.simulate_node impl _ _ _).trans ?_
+  change Generic.ProverStrategy.simulate impl _ = _
+  refine (Generic.ProverStrategy.simulate_node impl _ _ _).trans ?_
   erw [simulateQ_pure, LawfulApplicative.map_pure]
   refine congrArg pure (funext fun chal => ?_)
   change simulateQ impl (pure (next chal) : OracleComp amb _) = pure (next chal)
@@ -478,7 +481,7 @@ challenge query, then the check's verdict on the message, with the projected rou
 the input as output oracle. -/
 theorem run_projectedVerifier_roundProver (i : Fin n)
     (stmt : Spec.StatementRound R n i.castSucc) (x : ∀ j, Spec.OracleStatement R n deg j)
-    {Out : Transcript oracleRoles (round R deg) → Type}
+    {Out : OracleTranscript (round R deg) → Type}
     (msg : R⦃≤ deg⦄[X]) (next : (chal : R) → Out (roundTranscript msg chal)) :
     (projectedVerifier n D ambient i).run stmt x (roundProver msg next) =
       (fun chal => (⟨roundTranscript msg chal, next chal,

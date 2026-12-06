@@ -152,7 +152,7 @@ private def PrefixTest.child {a : PlainPos} {next : PlainPoly.B a → Protocol}
   fun {_ _} pathPrefix history y => B (.down (plainRoles.toFunB a x) pathPrefix) ⟨⟨x, rfl⟩,
     history⟩ y
 
-private def PrefixTest.Along : (protocol : Protocol) → PrefixTest protocol → Transcript plainRoles
+private def PrefixTest.Along : (protocol : Protocol) → PrefixTest protocol → Transcript
     protocol → Prop
   | .pure _, _, _ => False
   | .liftBind a next, B, ⟨x, tr⟩ =>
@@ -160,7 +160,7 @@ private def PrefixTest.Along : (protocol : Protocol) → PrefixTest protocol →
       Along (next (plainRoles.toFunB a x)) (B.child x) tr
 
 private theorem PrefixTest.Along.exists_entry (protocol : Protocol) (B : PrefixTest protocol)
-    (tr : Transcript plainRoles protocol) (table : NodeTable protocol)
+    (tr : Transcript protocol) (table : NodeTable protocol)
     (hit : ∀ e ∈ tr.challengeEntries, table e.1 = e.2)
     (bad : PrefixTest.Along protocol B tr) :
     ∃ e ∈ tr.challengeEntries,
@@ -172,7 +172,7 @@ private theorem PrefixTest.Along.exists_entry (protocol : Protocol) (B : PrefixT
     obtain ⟨x, tr⟩ := tr
     cases a with
     | message X =>
-      change Transcript plainRoles (next x) at tr
+      change Transcript (next x) at tr
       change ∀ e ∈ tr.challengeEntries.map (ChallengeNode.liftEntry
         (roles := plainRoles) (a := PlainPos.message X) (next := next) x), table e.1 = e.2 at hit
       change ∃ e ∈ tr.challengeEntries.map (ChallengeNode.liftEntry
@@ -189,7 +189,7 @@ private theorem PrefixTest.Along.exists_entry (protocol : Protocol) (B : PrefixT
         plainTablePrefix, PlainTablePrefix.prepend, Node.position]
       exact hb
     | challenge C =>
-      change Transcript plainRoles (next ()) at tr
+      change Transcript (next ()) at tr
       let root : ChallengeNode plainRoles (.liftBind (PlainPos.challenge C) next) := ⟨.inl ⟨⟩, rfl⟩
       let lift := ChallengeNode.liftEntry (roles := plainRoles) (a := PlainPos.challenge C)
         (next := next) ()
@@ -224,7 +224,7 @@ private def flipTest
 private theorem escapeAlong_toPrefixTest (protocol : Protocol)
     (G : ∀ {t}, (pathPrefix : Cursor.Spine protocol t) → PartialTranscriptAt plainRoles pathPrefix
       → Prop)
-    (tr : Transcript plainRoles protocol) (bad : EscapeAlong plainRoles protocol G tr) :
+    (tr : Transcript protocol) (bad : EscapeAlong plainRoles protocol G tr) :
     PrefixTest.Along protocol (flipTest G) tr := by
   induction protocol using FreeM.rec with
   | pure _ => exact bad
@@ -236,7 +236,7 @@ private theorem escapeAlong_toPrefixTest (protocol : Protocol)
 
 namespace StateFunction
 
-variable {language : Set StmtIn} {accepts : StmtIn → Transcript plainRoles protocol →
+variable {language : Set StmtIn} {accepts : StmtIn → Transcript protocol →
     Prop}
 
 /-- Holds when the key's statement is outside the input language and the table's answer
@@ -283,7 +283,7 @@ theorem badPlainKey_resample_bound
 in every table that agrees with the transcript's challenge entries. -/
 theorem exists_badPlainKey (F : StateFunction plainRoles protocol StmtIn language
     accepts)
-    {stmt : StmtIn} {tr : Transcript plainRoles protocol} (table : PlainTable StmtIn protocol)
+    {stmt : StmtIn} {tr : Transcript protocol} (table : PlainTable StmtIn protocol)
     (hit : ∀ e ∈ tr.challengeEntries, table (stmt, e.1) = e.2)
     (hl : stmt ∉ language) (hv : accepts stmt tr) :
     ∃ e ∈ tr.challengeEntries, F.badPlainKey (stmt, e.1) table := by
@@ -297,13 +297,13 @@ end StateFunction
 
 namespace KnowledgeStateFunction
 
-variable {WitIn : StmtIn → Type} {W : StmtIn → Transcript plainRoles protocol → Type}
+variable {WitIn : StmtIn → Type} {W : StmtIn → Transcript protocol → Type}
   {relIn : ∀ stmt, WitIn stmt → Prop}
   {validOutput : ∀ stmt tr, W stmt tr → Prop}
 
 private theorem badChallengeAlong_toPrefixTest
     (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn relIn validOutput)
-    (stmt : StmtIn) (tr : Transcript plainRoles protocol) (w : W stmt tr)
+    (stmt : StmtIn) (tr : Transcript protocol) (w : W stmt tr)
       (bad : F.BadChallengeAlong stmt tr w) :
     PrefixTest.Along protocol (fun pathPrefix history x => x ∈ F.badChallenge pathPrefix history
       stmt) tr := by
@@ -348,7 +348,7 @@ with a valid output witness, every table that agrees with the transcript has a b
 among those transcript entries. -/
 theorem exists_badPlainKey
     (F : KnowledgeStateFunction plainRoles protocol StmtIn W WitIn relIn validOutput)
-    {stmt : StmtIn} {tr : Transcript plainRoles protocol} (table : PlainTable StmtIn protocol)
+    {stmt : StmtIn} {tr : Transcript protocol} (table : PlainTable StmtIn protocol)
     (hit : ∀ e ∈ tr.challengeEntries, table (stmt, e.1) = e.2)
     (w : W stmt tr) (hv : validOutput stmt tr w)
     (hf : ∀ wit ∈ F.extractAlong stmt tr w, ¬ relIn stmt wit) :

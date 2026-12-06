@@ -73,17 +73,17 @@ def legacyTranscript : (k : ℕ) → (Fin k → R⦃≤ deg⦄[X]) → (Fin k �
 
 /-- The round messages of an interaction-layer transcript. -/
 def transcriptMessages :
-    (k : ℕ) → Transcript oracleRoles (protocol R deg k) → Fin k → R⦃≤ deg⦄[X]
+    (k : ℕ) → OracleTranscript (protocol R deg k) → Fin k → R⦃≤ deg⦄[X]
   | 0, _ => Fin.elim0
   | k + 1, tr => Fin.cons (Interpreted.message tr) (transcriptMessages k (Interpreted.tail tr))
 
 /-- The challenges of an interaction-layer transcript. -/
-def transcriptChallenges : (k : ℕ) → Transcript oracleRoles (protocol R deg k) → Fin k → R
+def transcriptChallenges : (k : ℕ) → OracleTranscript (protocol R deg k) → Fin k → R
   | 0, _ => Fin.elim0
   | k + 1, tr => Fin.cons (Interpreted.challenge tr) (transcriptChallenges k (Interpreted.tail tr))
 
 /-- Decode an interaction-layer transcript into the legacy full transcript. -/
-def decodeTranscript (k : ℕ) (tr : Transcript oracleRoles (protocol R deg k)) :
+def decodeTranscript (k : ℕ) (tr : OracleTranscript (protocol R deg k)) :
     FullTranscript (Spec.pSpec R deg k) :=
   legacyTranscript k (transcriptMessages k tr) (transcriptChallenges k tr)
 
@@ -92,7 +92,7 @@ end Decode
 /-- Decoding one more round prepends that round's message and challenge. -/
 @[simp] theorem decodeTranscript_succ (R : Type) [CommSemiring R] (deg : ℕ)
     {n : ℕ} (msg : R⦃≤ deg⦄[X]) (chal : R)
-    (tail : Transcript oracleRoles (protocol R deg n)) :
+    (tail : OracleTranscript (protocol R deg n)) :
     decodeTranscript (n + 1) (consTranscript msg chal tail) =
       roundFullTranscript msg chal ++ₜ decodeTranscript n tail := rfl
 
@@ -150,7 +150,7 @@ variable {M : Type} {eval : M → R → R}
 
 /-- Read a transcript of `protocolOn` as a transcript of `protocol` through `f`. -/
 abbrev polyTranscript (f : M → R⦃≤ deg⦄[X]) (k : ℕ)
-    (tr : Transcript oracleRoles (protocolOn R M eval k)) : Transcript oracleRoles (protocol R deg
+    (tr : OracleTranscript (protocolOn R M eval k)) : OracleTranscript (protocol R deg
       k) :=
   Interpreted.mapTranscript (evaluateN := fun (p : R⦃≤ deg⦄[X]) (x : R) => p.val.eval x) f k tr
 
@@ -171,7 +171,7 @@ theorem routeOn_succ_sumEquiv (k : ℕ) (p : Path (protocolOn R M eval k))
 from the run's oracle messages answers the legacy message queries from the decoded transcript of the
 mapped run. -/
 theorem simulateQ_routeOn {f : M → R⦃≤ deg⦄[X]} (hf : ∀ x r, eval x r = (f x).val.eval r) :
-    (k : ℕ) → (tr : Transcript oracleRoles (protocolOn R M eval k)) →
+    (k : ℕ) → (tr : OracleTranscript (protocolOn R M eval k)) →
     (q : [(Spec.pSpec R deg k).Message]ₒ.Domain) →
     simulateQ (oracleMessageImpl (protocolOn R M eval k) tr)
         (routeOn R deg M eval k tr.path q) =
@@ -182,7 +182,7 @@ theorem simulateQ_routeOn {f : M → R⦃≤ deg⦄[X]} (hf : ∀ x r, eval x r 
     obtain ⟨s, rfl⟩ := (MessageIdx.sumEquiv (pSpec₁ := Spec.SingleRound.pSpec R deg)
       (pSpec₂ := Spec.pSpec R deg k)).surjective j
     refine (congrArg (simulateQ _)
-      (routeOn_succ_sumEquiv k (Transcript.path tail) s q)).trans ?_
+      (routeOn_succ_sumEquiv k (Generic.Transcript.path tail) s q)).trans ?_
     rcases s with i | i
     · refine Legacy.simulateQ_queryAlongHEq _ _ _ _ _ _ _ (roundFullTranscript (f msg) chal i.1)
         ?_ ?_ q
@@ -216,7 +216,7 @@ theorem route_succ_sumEquiv (k : ℕ) (p : Path (protocol R deg k))
 
 /-- Answering routed queries from the run's oracle messages answers the legacy message queries from
 the decoded transcript. -/
-theorem simulateQ_route (k : ℕ) (tr : Transcript oracleRoles (protocol R deg k))
+theorem simulateQ_route (k : ℕ) (tr : OracleTranscript (protocol R deg k))
     (q : [(Spec.pSpec R deg k).Message]ₒ.Domain) :
     simulateQ (oracleMessageImpl (protocol R deg k) tr)
         (route R deg k tr.path q) =
@@ -240,17 +240,17 @@ variable {M : Type} {eval : M → R → R}
 omit [CommSemiring R] in
 /-- The challenges recorded in a verifier view over the message carrier `M`, in round order. -/
 def viewChallengeListOn {M : Type} {eval : M → R → R} :
-    (k : ℕ) → Transcript viewRoles (protocolOn R M eval k) → Fin k → R
+    (k : ℕ) → ViewTranscript (protocolOn R M eval k) → Fin k → R
   | 0, _ => Fin.elim0
   | k + 1, v => Fin.cons v.2.1 (viewChallengeListOn k v.2.2)
 
 /-- The challenges recorded in a verifier view, in round order. -/
-def viewChallengeList (k : ℕ) (v : Transcript viewRoles (protocol R deg k)) : Fin k → R :=
+def viewChallengeList (k : ℕ) (v : ViewTranscript (protocol R deg k)) : Fin k → R :=
   viewChallengeListOn k v
 
 /-- Erasing the messages keeps every challenge, whatever the message carrier. -/
 theorem viewChallengeListOn_toView (f : M → R⦃≤ deg⦄[X]) :
-    (k : ℕ) → (tr : Transcript oracleRoles (protocolOn R M eval k)) →
+    (k : ℕ) → (tr : OracleTranscript (protocolOn R M eval k)) →
     viewChallengeListOn k (toView (protocolOn R M eval k) tr).1 =
       transcriptChallenges k (polyTranscript f k tr)
   | 0, _ => rfl
@@ -261,7 +261,7 @@ theorem viewChallengeListOn_toView (f : M → R⦃≤ deg⦄[X]) :
     rw [viewChallengeListOn_toView f k tail]
 
 /-- Erasing the messages keeps every challenge. -/
-theorem viewChallengeList_toView (k : ℕ) (tr : Transcript oracleRoles (protocol R deg k)) :
+theorem viewChallengeList_toView (k : ℕ) (tr : OracleTranscript (protocol R deg k)) :
     viewChallengeList k (toView (protocol R deg k) tr).1 = transcriptChallenges k tr := by
   have h := viewChallengeListOn_toView (eval := fun (p : R⦃≤ deg⦄[X]) r => p.val.eval r) id k tr
   rwa [polyTranscript, Interpreted.mapTranscript_id] at h
@@ -339,7 +339,7 @@ def viewChallenges {k : ℕ} {p : Path (protocol R deg k)} (v : View (protocol R
 
 /-- The view of a run has the challenges of the decoded transcript of the mapped run. -/
 theorem viewChallengesOn_toView (f : M → R⦃≤ deg⦄[X]) (k : ℕ)
-    (tr : Transcript oracleRoles (protocolOn R M eval k)) :
+    (tr : OracleTranscript (protocolOn R M eval k)) :
     viewChallengesOn (deg := deg) (toView (protocolOn R M eval k) tr) =
       (decodeTranscript k (polyTranscript f k tr)).challenges := by
   funext j
@@ -348,7 +348,7 @@ theorem viewChallengesOn_toView (f : M → R⦃≤ deg⦄[X]) (k : ℕ)
   exact (legacyTranscript_apply_challenge k _ _ j.1 j.2).symm
 
 /-- The view of a run has the challenges of its decoded transcript. -/
-theorem viewChallenges_toView (k : ℕ) (tr : Transcript oracleRoles (protocol R deg k)) :
+theorem viewChallenges_toView (k : ℕ) (tr : OracleTranscript (protocol R deg k)) :
     viewChallenges (toView (protocol R deg k) tr) = (decodeTranscript k tr).challenges := by
   have h := viewChallengesOn_toView (eval := fun (p : R⦃≤ deg⦄[X]) r => p.val.eval r) id k tr
   rwa [polyTranscript, Interpreted.mapTranscript_id] at h
@@ -465,7 +465,7 @@ omit [SampleableType R] in
 /-- On any completed run, the decision returns the legacy verdict of the decoded transcript. -/
 theorem simulateQ_decide {κ : Type} {spec' : OracleSpec κ}
     (amb : QueryImpl ambient (OracleComp spec')) (stmt : Spec.StatementRound R n 0)
-    (data : ∀ i, Spec.OracleStatement R n deg i) (tr : Transcript oracleRoles (protocol R deg n)) :
+    (data : ∀ i, Spec.OracleStatement R n deg i) (tr : OracleTranscript (protocol R deg n)) :
     simulateQ (QueryImpl.addLift amb ((Spec.polynomialFamily R n deg).answer data +
         (oracleMessageBundle (protocol R deg n) tr.path).answer (oracleMessages _ tr)))
       ((verifier R deg n D ambient).decide stmt _ (toView _ tr)).run =

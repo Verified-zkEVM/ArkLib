@@ -26,7 +26,7 @@ private local instance : ∀ q, SampleableType (coins q)
   | ⟨.inr ⟨_, .inr ⟨_, q⟩⟩, _⟩ => q.elim
 
 example (world : StatefulOracle unifSpec counter) (stmt : Bool)
-    (p : Prover plainRoles (unifSpec + counter) twoChallenges (fun _ => Unit))
+    (p : ProverStrategy (unifSpec + counter) twoChallenges (fun _ => Unit))
     [MeasurableSpace (Outcome plainRoles twoChallenges (fun _ => Unit) (fun _ => Nat))] :
     𝒟[(world.prod (.cached coins)).experiment (twoVerifier.runWithCoins stmt p)] =
       𝒟[(world.prod (.fresh coins)).experiment (twoVerifier.runWithCoins stmt p)] :=
@@ -37,7 +37,7 @@ private abbrev first : ChallengeNode plainRoles twoChallenges := ⟨.inl (), rfl
 
 private abbrev second : ChallengeNode plainRoles twoChallenges := ⟨.inr ⟨(), .inl ()⟩, rfl⟩
 
-private def transcript : Transcript plainRoles twoChallenges := ⟨(1 : Fin 4), (3 : Fin 4), ()⟩
+private def transcript : Transcript twoChallenges := ⟨(1 : Fin 4), (3 : Fin 4), ()⟩
 
 private noncomputable def table : coins.QueryCache :=
   ((∅ : coins.QueryCache).cacheQuery first (1 : Fin 4)).cacheQuery second (3 : Fin 4)
@@ -56,7 +56,7 @@ example :
 
 private def counterWorld : StatefulOracle unifSpec counter := ⟨Nat, pure 0, tick⟩
 
-private def observeBoth : Prover plainRoles (unifSpec + counter) twoChallenges (fun _ => Unit) :=
+private def observeBoth : ProverStrategy (unifSpec + counter) twoChallenges (fun _ => Unit) :=
   pure (fun _ => pure (fun _ => pure ()))
 
 /-- Run the two-challenge verifier from an empty cache. Replaying from its final cache

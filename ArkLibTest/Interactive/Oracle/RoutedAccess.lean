@@ -105,8 +105,8 @@ def compatible : OracleVerifier.OutputCompatibility prefixVerifier (fun _ => suf
 def composed := prefixVerifier.append (fun _ => suffixVerifier) compatible
 
 /-- The prover sends the answer to query `a`, then the answer to query `b`, and keeps their sum. -/
-def prover (a b : Nat) : Prover oracleRoles ambient combined (fun _ => Nat) :=
-  Prover.append (s₂ := fun _ => single)
+def prover (a b : Nat) : OracleProverStrategy ambient combined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (s₂ := fun _ => single)
     (do
       let first : Nat ← liftM (ambient.query a)
       pure ⟨first, pure first⟩)
@@ -210,25 +210,25 @@ def observed (a b : Nat) :=
 example (a b : Nat) :
     ((observed a b).1, (observed a b).2.1,
       (observed a b).2.2.map Prod.fst) =
-    (Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b, ⟨⟩⟩, a + b,
-      some (a + a + b)) := by
+    (Generic.Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩
+      ⟨b, ⟨⟩⟩, a + b, some (a + a + b)) := by
   unfold observed composed
   rw [OracleVerifier.run_append]
   kernel_rfl
 
 example (a b : Nat) :=
   splitOracleMessages_oracleMessages single (fun _ => single)
-    (⟨a, ⟨⟩⟩ : Transcript oracleRoles single) (⟨b, ⟨⟩⟩ : Transcript oracleRoles single)
+    (⟨a, ⟨⟩⟩ : OracleTranscript single) (⟨b, ⟨⟩⟩ : OracleTranscript single)
 
 example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
     (oracleMessages combined
-      (Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
+      (Generic.Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
         ⟨⟩⟩))).1.1 = a :=
   rfl
 
 example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
     (oracleMessages combined
-      (Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
+      (Generic.Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
         ⟨⟩⟩))).2.1 = b :=
   rfl
 

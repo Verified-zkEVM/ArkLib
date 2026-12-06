@@ -141,7 +141,7 @@ def mapMovesWith
       C protocol → Participant.{u} → m A → n A)
     (descend : (a : P.A) → (next : P.B a → FreeM P PUnit.{u + 1}) →
       (x : Move roles a) → C (.liftBind a next) → C (next (roles.toFunB a x))) :
-    {protocol : FreeM P PUnit.{u + 1}} → {ProverOut : Transcript roles protocol → Type u} →
+    {protocol : FreeM P PUnit.{u + 1}} → {ProverOut : Generic.Transcript roles protocol → Type u} →
     C protocol → (agent : Participant.{u}) → Strategy roles m agent protocol ProverOut → Strategy
       roles n agent protocol ProverOut
   | .pure _, _, env, agent, p => action env agent p
@@ -163,7 +163,7 @@ theorem run_mapMovesWith [LawfulMonad m] [LawfulMonad n] [LawfulMonad k]
       (x : Move roles a) → C (.liftBind a next) → C (next (roles.toFunB a x)))
     (comm : ∀ {protocol A} (env : C protocol) agent (p : m A), F.toFun A (action env agent p)
       = G.toFun A p) :
-    (protocol : FreeM P PUnit.{u + 1}) → {OutP OutC : Transcript roles protocol → Type u} →
+    (protocol : FreeM P PUnit.{u + 1}) → {OutP OutC : Generic.Transcript roles protocol → Type u} →
     (env : C protocol) → (p : Focal roles m protocol OutP) → (c : Counterpart roles m protocol
       OutC) →
     F.toFun _ (TwoParty.Lens.run protocol (mapMovesWith (C := C) (@action) descend env .focal p)
@@ -232,10 +232,10 @@ def embedAfterMove {root : OracleProtocol} (a : OraclePos)
 /-- Run the strategies `p` and `c` with `TwoParty.Lens.run`, each action wrapped by `logMove`.
 The writer monad collects one entry per action. -/
 def runLoggingMoves {ι : Type} {spec : OracleSpec ι} (protocol : OracleProtocol)
-    {OutP OutC : Transcript oracleRoles protocol → Type}
+    {OutP OutC : OracleTranscript protocol → Type}
     (p : Focal oracleRoles (OracleComp spec) protocol OutP)
     (c : Counterpart oracleRoles (OracleComp spec) protocol OutC) :
-    OracleComp spec (((tr : Transcript oracleRoles protocol) × OutP tr × OutC tr) ×
+    OracleComp spec (((tr : OracleTranscript protocol) × OutP tr × OutC tr) ×
       List (QueriesAt spec protocol)) :=
   (Interaction.TwoParty.Lens.run protocol
     (MoveInstrumentation.mapMovesWith
@@ -248,7 +248,7 @@ def runLoggingMoves {ι : Type} {spec : OracleSpec ι} (protocol : OracleProtoco
 /-- Concatenating the queries of the logged entries gives the query log of the ordinary run. The
 proof applies `MoveInstrumentation.run_mapMovesWith`. -/
 theorem runLoggingMoves_log {ι : Type} {spec : OracleSpec ι} (protocol : OracleProtocol)
-    {OutP OutC : Transcript oracleRoles protocol → Type}
+    {OutP OutC : OracleTranscript protocol → Type}
     (p : Focal oracleRoles (OracleComp spec) protocol OutP)
     (c : Counterpart oracleRoles (OracleComp spec) protocol OutC) :
     (fun r => (r.1, concatQueries r.2)) <$> runLoggingMoves protocol p c =
@@ -319,13 +319,13 @@ namespace OracleVerifier
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
   {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
     OracleBundle}
-  {ProverOut : Transcript oracleRoles protocol → Type}
+  {ProverOut : OracleTranscript protocol → Type}
 
 /-- The queries of a completed run by move: the entries of the prover and the sampler, and the full
 query log of the final decision. -/
 structure QueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
     outputOracles)
-    (ProverOut : Transcript oracleRoles protocol → Type) where
+    (ProverOut : OracleTranscript protocol → Type) where
   /-- The outcome of the run: the transcript, the prover's output and the verdict, which may be a
   rejection. -/
   outcome : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)
@@ -334,7 +334,7 @@ structure QueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inpu
   /-- The decision's queries as the decision made them: its ambient queries and its queries to
   the input oracles and the oracle messages. -/
   decisionQueries : QueryLog
-    (ambient + (pathBundle inputOracles protocol (Transcript.path outcome.1)).spec)
+    (ambient + (pathBundle inputOracles protocol (Generic.Transcript.path outcome.1)).spec)
 
 namespace QueriesByMove
 
@@ -345,7 +345,7 @@ def toLog {V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outpu
   (⟨r.outcome, (concatQueries r.moves).fst, r.decisionQueries⟩ :
     (obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles))
       × QueryLog ambient ×
-      QueryLog (ambient + (pathBundle inputOracles protocol (Transcript.path obs.1)).spec))
+      QueryLog (ambient + (pathBundle inputOracles protocol (Generic.Transcript.path obs.1)).spec))
 
 /-- The verifier's decision as an entry. Its partial transcript is the whole transcript of the
 run, and its querier is `decision`, which has the receiver role. -/
@@ -424,7 +424,7 @@ then log the verifier's decision. The decision's log has both its bundle queries
 ambient queries. -/
 def runWithQueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
     outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol)) (QueriesByMove V
       ProverOut) :=
@@ -450,7 +450,7 @@ def runWithQueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inp
 the decision with all its queries logged. -/
 theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
     outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     QueriesByMove.toLog <$> V.runWithQueriesByMove stmt data prover = (do
   let full := unifSpec + (ambient + challengeSpec oracleRoles protocol)
@@ -458,7 +458,7 @@ theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient protocol StmtIn S
     (Interaction.TwoParty.Lens.run protocol
       (prover.simulate QueryImpl.proverWithCoins)
       (sampler oracleRoles protocol QueryImpl.challengeWithCoins))).run
-  let path := Transcript.path tr
+  let path := Generic.Transcript.path tr
   let view := toView protocol tr
   let pathData : (pathBundle inputOracles protocol path).Data := (data, oracleMessages protocol tr)
   let handler : QueryImpl (ambient + (pathBundle inputOracles protocol path).spec)
@@ -485,14 +485,14 @@ section AmbientQueriesByMove
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
   {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
     OracleBundle}
-  {ProverOut : Transcript oracleRoles protocol → Type}
+  {ProverOut : OracleTranscript protocol → Type}
 
 /-- The entries of the moves of a run, with their ambient queries and challenge draws, and the
 ambient queries of the final decision. The decision's queries to the input oracles and the oracle
 messages are not recorded. -/
 structure AmbientQueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
     outputOracles)
-    (ProverOut : Transcript oracleRoles protocol → Type) where
+    (ProverOut : OracleTranscript protocol → Type) where
   /-- The outcome of the run: the transcript, the prover's output and the verdict, which may be a
   rejection. -/
   outcome : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)
@@ -552,7 +552,7 @@ end AmbientQueriesByMove
 only the ambient queries of the final decision. -/
 def runWithAmbientQueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
     outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol)) (AmbientQueriesByMove V
       ProverOut) :=
@@ -580,7 +580,7 @@ def runWithAmbientQueriesByMove (V : OracleVerifier ambient protocol StmtIn Stmt
 the decision with its ambient queries logged. -/
 theorem runWithAmbientQueriesByMove_toLog (V : OracleVerifier ambient protocol StmtIn StmtOut
     inputOracles outputOracles)
-    (stmt : StmtIn) (data : inputOracles.Data) (prover : Prover oracleRoles (unifSpec + ambient)
+    (stmt : StmtIn) (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     AmbientQueriesByMove.toLog <$> V.runWithAmbientQueriesByMove stmt data prover = (
       let full := unifSpec + (ambient + challengeSpec oracleRoles protocol)
@@ -589,7 +589,7 @@ theorem runWithAmbientQueriesByMove_toLog (V : OracleVerifier ambient protocol S
         (prover.simulate QueryImpl.proverWithCoins)
         (sampler oracleRoles protocol QueryImpl.challengeWithCoins))).run >>= fun x =>
       let tr := x.1.1
-      let path := Transcript.path tr
+      let path := Generic.Transcript.path tr
       let pathData : (pathBundle inputOracles protocol path).Data := (data, oracleMessages protocol
         tr)
       (simulateQ (QueryImpl.addLift toFull.withLogging

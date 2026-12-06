@@ -92,14 +92,14 @@ def bitVerifier := bitPrefix.append (fun _ => bitSuffix) bitCompatible
 
 /-- A prover that commits to `guess` without querying, keeping `secret` as private output. -/
 def guessProver (guess : Bool) (secret : Nat) :
-    Prover oracleRoles bitAmbient bitCombined (fun _ => Nat) :=
-  Prover.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
+    OracleProverStrategy bitAmbient bitCombined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
     (fun _ memory => pure (pure ⟨guess, pure memory⟩))
 
 /-- A prover that reveals the hidden bit in the seam slot, between the challenge and its guess,
 and sends it. -/
-def informedProver (secret : Nat) : Prover oracleRoles bitAmbient bitCombined (fun _ => Nat) :=
-  Prover.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
+def informedProver (secret : Nat) : OracleProverStrategy bitAmbient bitCombined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
     (fun _ memory => do
       let hidden : Bool ← liftM (bitAmbient.query true)
       pure (pure ⟨hidden, pure memory⟩))

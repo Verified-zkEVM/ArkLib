@@ -36,7 +36,7 @@ private instance (q : ChallengeNode plainRoles echo) :
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
-private def prover : Prover plainRoles (unifSpec + emptySpec) echo (fun _ => Bool) :=
+private def prover : ProverStrategy (unifSpec + emptySpec) echo (fun _ => Bool) :=
   pure fun challenge => pure ⟨challenge, pure challenge⟩
 
 private def verifier : Readable.Verifier emptySpec echo Bool (fun _ => Bool) where
@@ -46,14 +46,14 @@ private def verifier : Readable.Verifier emptySpec echo Bool (fun _ => Bool) whe
 example :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
       (srGame verifier.toVerifier
-        (SRProver.ofProver (Out := fun _ _ => Bool) true prover)) =
+        (SRProver.ofProverStrategy (Out := fun _ _ => Bool) true prover)) =
       (Sigma.mk true) <$> (world.prod (.cached _)).experiment
         (verifier.toVerifier.runWithCoins true prover) := by
-  have agreement := verifier.toVerifier.experiment_srGame_ofProver
+  have agreement := verifier.toVerifier.experiment_srGame_ofProverStrategy
     (Out := fun _ _ => Bool) world true prover
   exact agreement
 
-private def transcript : Transcript plainRoles echo := ⟨true, true, ()⟩
+private def transcript : Transcript echo := ⟨true, true, ()⟩
 
 private def cache : (keyedChallengeSpec Bool echo).QueryCache :=
   (∅ : (keyedChallengeSpec Bool echo).QueryCache).cacheQuery (true, root) true
@@ -69,22 +69,22 @@ example :
   obtain rfl := List.mem_singleton.mp h
   exact QueryCache.cacheQuery_self _ _ _
 
-private def payload (tr : Transcript plainRoles echo) : Type :=
+private def payload (tr : Transcript echo) : Type :=
   Fin (if (show Bool from tr.1) then 2 else 1)
 
-private def dependentProver : Prover plainRoles (unifSpec + emptySpec) echo payload :=
+private def dependentProver : ProverStrategy (unifSpec + emptySpec) echo payload :=
   pure fun challenge => pure ⟨challenge, pure ⟨0, by cases challenge <;> decide⟩⟩
 
 /-- State restoration and the cached interactive run preserve the same challenge-dependent
 payload with its completed view. -/
 example :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
-      (srGame verifier.toVerifier (SRProver.ofTranscriptProver true dependentProver)) =
+      (srGame verifier.toVerifier (SRProver.ofTranscriptProverStrategy true dependentProver)) =
       (fun obs : Outcome plainRoles echo payload (fun _ => Bool) =>
         ⟨true, obs.1, ⟨toPlainView echo obs.1, obs.2.1⟩, obs.2.2⟩) <$>
         (world.prod (.cached _)).experiment
           (verifier.toVerifier.runWithCoins true dependentProver) := by
-  have agreement := verifier.toVerifier.experiment_srGame_ofTranscriptProver
+  have agreement := verifier.toVerifier.experiment_srGame_ofTranscriptProverStrategy
     world true dependentProver
   exact agreement
 

@@ -109,29 +109,29 @@ def composed (accept : Bool) :=
 
 /-- The prefix prover records 0, and passes on `hidden + 1` and its branch choice. -/
 def firstProver (choice : Bool) (hidden : Nat) :
-    Prover oracleRoles ambient done (fun _ => Nat × Bool) := do
+    OracleProverStrategy ambient done (fun _ => Nat × Bool) := do
   liftM (ambient.query 0)
   pure (hidden + 1, choice)
 
 /-- The suffix prover sends its choice, then a message of the chosen type. It carries its hidden
 input through either branch, as private output distinct from the verifier's statement. -/
 def secondProver : (choice : Bool) → (hidden : Nat) →
-    Prover oracleRoles ambient branchProtocol (fun _ => Nat × Nat)
+    OracleProverStrategy ambient branchProtocol (fun _ => Nat × Nat)
   | true, memory => pure ⟨true, (pure ⟨memory, pure (memory, memory + 1)⟩ :
-      Prover oracleRoles ambient (branchNext true) (fun _ => Nat × Nat))⟩
+      OracleProverStrategy ambient (branchNext true) (fun _ => Nat × Nat))⟩
   | false, memory => pure ⟨false, (pure ⟨decide (memory > 0), pure (memory, memory + 1)⟩ :
-      Prover oracleRoles ambient (branchNext false) (fun _ => Nat × Nat))⟩
+      OracleProverStrategy ambient (branchNext false) (fun _ => Nat × Nat))⟩
 
 /-- The seam records 2, then hands over the suffix prover. -/
 def seam (mid : Nat × Bool) :
-    OracleComp ambient (Prover oracleRoles ambient branchProtocol (fun _ => Nat × Nat)) := do
+    OracleComp ambient (OracleProverStrategy ambient branchProtocol (fun _ => Nat × Nat)) := do
   liftM (ambient.query 2)
   pure (secondProver mid.2 mid.1)
 
 /-- The whole prover with an explicit branch choice. -/
 def proverWith (choice : Bool) (hidden : Nat) :
-    Prover oracleRoles ambient composedProtocol (fun _ => Nat × Nat) :=
-  Prover.append (firstProver choice hidden) (fun _ mid => seam mid)
+    OracleProverStrategy ambient composedProtocol (fun _ => Nat × Nat) :=
+  Generic.ProverStrategy.append (firstProver choice hidden) (fun _ mid => seam mid)
 
 /-- The honest prover knows the input and chooses the branch by its parity. -/
 def prover (answer hidden : Nat) := proverWith (answer % 2 == 0) hidden

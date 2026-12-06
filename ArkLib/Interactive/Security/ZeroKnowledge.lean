@@ -44,7 +44,7 @@ namespace Reduction
 
 variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
   {StmtIn : Type} {WitIn : StmtIn → Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
-    plainRoles protocol → Type}
+      protocol → Type}
   (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut)
 
 /-- Run the honest prover against the verifier and keep the verifier's view: the path, the
@@ -55,7 +55,7 @@ def viewProgram (stmt : StmtIn) (wit : WitIn stmt) :
     OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
       (HonestVerifierView ambient protocol) := do
   let ⟨⟨tr, _, _⟩, _, verifierLog⟩ ← R.verifier.runWithLog stmt (R.prover stmt wit)
-  pure ⟨Transcript.path tr, toPlainView protocol tr, verifierLog⟩
+  pure ⟨Generic.Transcript.path tr, toPlainView protocol tr, verifierLog⟩
 
 /-- The view program runs the prover, then logs the verifier's decision on its transcript.
 The prover's query log does not affect the view. -/
@@ -64,13 +64,13 @@ theorem viewProgram_eq_bind (stmt : StmtIn) (wit : WitIn stmt) :
       let result ← Interaction.TwoParty.Lens.run protocol
         ((R.prover stmt wit).simulate QueryImpl.proverWithCoins)
         (sampler plainRoles protocol QueryImpl.challengeWithCoins)
-      let tr : Transcript plainRoles protocol := result.1
+      let tr : Transcript protocol := result.1
       let view := toPlainView protocol tr
       let (_, log) ←
         (simulateQ QueryImpl.verifierWithCoins.withLogging
           (R.verifier.decide stmt tr.path view).run).run
       pure ⟨tr.path, view, log⟩) := by
-  let finish (result : (tr : Transcript plainRoles protocol) × ProverOut tr × Unit) :
+  let finish (result : (tr : Transcript protocol) × ProverOut tr × Unit) :
       OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
         (HonestVerifierView ambient protocol) := do
     let tr := result.1

@@ -70,7 +70,7 @@ def twoMoves : Protocol :=
   .liftBind (.message Nat) fun _ => .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- Its transcripts are data in `Type`. -/
-example : Type := Transcript plainRoles twoMoves
+example : Type := Transcript twoMoves
 
 /-- The protocol types are the free monads over the position polynomials, at `Type 1`. -/
 example : (Protocol : Type 1) = FreeM PlainPoly Unit := rfl
@@ -89,9 +89,9 @@ example (C : Type) : owner plainRoles (.challenge C) = .receiver := rfl
 elaborate at the same universes. The hypothesis therefore closes the goal. -/
 example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0) {StmtIn : Type} {WitIn : StmtIn →
     Type}
-    (protocol : FreeM P Unit) {W : StmtIn → Transcript roles protocol → Type}
+    (protocol : FreeM P Unit) {W : StmtIn → Generic.Transcript roles protocol → Type}
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop)
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
     (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError roles protocol)
     (h : rbrKnowledgeSoundness roles protocol relIn validOutput draw ε) :
     rbrKnowledgeSoundness roles protocol relIn validOutput draw ε := h
@@ -109,12 +109,12 @@ example (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM 
   Node.appendJoin_appendSplit protocol₁ protocol₂ n
 
 /-- Transcript append and split are inverse at a large polynomial. -/
-example (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit) (tr₁ : Transcript
-    roles protocol₁)
-    (tr₂ : Transcript roles (protocol₂ tr₁.path)) :
-    Transcript.split protocol₁ protocol₂ (Transcript.append protocol₁ protocol₂ tr₁ tr₂) = ⟨tr₁,
-      tr₂⟩ :=
-  Transcript.split_append protocol₁ protocol₂ tr₁ tr₂
+example (protocol₁ : FreeM P PUnit) (protocol₂ : Path protocol₁ → FreeM P PUnit)
+    (tr₁ : Generic.Transcript roles protocol₁)
+    (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) :
+    Generic.Transcript.split protocol₁ protocol₂
+      (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) = ⟨tr₁, tr₂⟩ :=
+  Generic.Transcript.split_append protocol₁ protocol₂ tr₁ tr₂
 
 /-- The challenge specification of a large protocol answers each node with a move in `Type u`. -/
 example (protocol : FreeM P PUnit) : OracleSpec.{u, u} (ChallengeNode roles protocol) :=
@@ -132,7 +132,7 @@ abbrev sendsAType : FreeM rolePoly.{1} PUnit.{2} :=
   .liftBind (.sender, Type) afterType
 
 /-- A transcript that sends `Nat` and then the challenge `5`. -/
-def sendsNat : Transcript (PFunctor.Lens.id rolePoly.{1}) sendsAType :=
+def sendsNat : Generic.Transcript (PFunctor.Lens.id rolePoly.{1}) sendsAType :=
   PathAlong.cons (PFunctor.Lens.id rolePoly.{1}) (Role.sender, Type) afterType Nat
     (PathAlong.cons (PFunctor.Lens.id rolePoly.{1}) (Role.receiver, ULift.{1} Nat)
       (fun _ => FreeM.pure PUnit.unit) (ULift.up 5) PUnit.unit)
@@ -279,7 +279,7 @@ def handler : QueryImpl (smallAmbient + challengeSpec oracleRoles oracleDone) Id
   | .inr c => c.val.elim
 
 /-- The prover of the protocol with no rounds. -/
-def idle : Prover oracleRoles smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
+def idle : OracleProverStrategy smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
 
 /-- The run on input data that is `3` at every index. -/
 def observation := simulateQ handler (runnable.run () (fun _ => 3) idle)

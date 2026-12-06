@@ -64,7 +64,7 @@ def record : QueryImpl events (StateM (List Entry)) where
 
 /-- The second round sends a message built from both private samples and the first challenge;
 its sample is drawn after that challenge, and a last event runs after the second challenge. -/
-def lastProver (a r : F) : Prover oracleRoles events (protocol F 1 1) (fun _ => Unit) :=
+def lastProver (a r : F) : OracleProverStrategy events (protocol F 1 1) (fun _ => Unit) :=
   (do
     let b ← event 2
     return ⟨affine (b + a) (a * r + 1), pure fun _ => (do
@@ -74,12 +74,12 @@ def lastProver (a r : F) : Prover oracleRoles events (protocol F 1 1) (fun _ => 
       OracleComp events ((_ : F) → OracleComp events Unit)))
 
 /-- Private memory is captured in the continuation, with effects on both sides of a challenge. -/
-def adaptive : Prover oracleRoles events (protocol F 1 2) (fun _ => Unit) :=
+def adaptive : OracleProverStrategy events (protocol F 1 2) (fun _ => Unit) :=
   (do
     let a ← event 0
     return ⟨affine a 1, pure fun r => lastProver a r⟩ :
     OracleComp events ((_ : Sumcheck.Impl.Representation.Message F 1) ×
-      OracleComp events ((_ : F) → Prover oracleRoles events (protocol F 1 1) (fun _ => Unit))))
+      OracleComp events ((_ : F) → OracleProverStrategy events (protocol F 1 1) (fun _ => Unit))))
 
 /-- The zero polynomial has every individual degree at most `1`. -/
 theorem zero_degree : ∀ j, (0 : CPoly.CMvPolynomial 2 F).degreeOf j ≤ 1 := by

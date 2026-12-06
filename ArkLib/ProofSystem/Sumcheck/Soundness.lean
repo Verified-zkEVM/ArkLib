@@ -87,10 +87,10 @@ theorem indexedVerifier_soundness_injective (embedding : Fin d ↪ R) :
 run returns a claim satisfying the final evaluation relation with probability at most
 `n * (deg / |R|)`, for every prover. -/
 theorem indexedVerifier_run_soundness
-    {Out : Transcript oracleRoles (protocol R deg n) → Type}
+    {Out : OracleTranscript (protocol R deg n) → Type}
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
     (hfalse : ¬ indexedRelation D 0 stmt (data ()))
-    (prover : Prover oracleRoles ambient (protocol R deg n) Out) :
+    (prover : OracleProverStrategy ambient (protocol R deg n) Out) :
     Pr{let ⟨_, _, decision⟩ ← ((world.prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) n))).experiment
       ((indexedVerifier R deg n D ambient).run stmt data prover))}[
@@ -108,7 +108,7 @@ theorem indexedVerifier_run_soundness
 /-- Sample a possibly failing commitment before the fresh receiver challenge. -/
 def randomizedProver {ι : Type} (ambient : OracleSpec ι) {R : Type} [CommSemiring R]
     {deg : ℕ} {Out : Type} (commit : OracleComp ambient (R⦃≤ deg⦄[X]))
-    (finish : R → Out) : Prover oracleRoles ambient (protocol R deg 1) (fun _ => Out) :=
+    (finish : R → Out) : OracleProverStrategy ambient (protocol R deg 1) (fun _ => Out) :=
   commit >>= fun msg => committedProver ambient msg finish
 
 /-- One round of `indexedVerifier` against a committed message, over every indexed domain. -/

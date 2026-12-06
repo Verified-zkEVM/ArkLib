@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.Oracle.Message
+public import ArkLib.Interactive.Oracle.Prover
 public import ArkLib.Relation.OracleBundle
 public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 
@@ -306,7 +307,7 @@ the decision's queries. -/
 def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
     {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Transcript oracleRoles protocol → Type} {m m' : Type → Type} [Monad m] [Monad m']
+    {ProverOut : OracleTranscript protocol → Type} {m m' : Type → Type} [Monad m] [Monad m']
     {ITrace : Type} {DTrace : Path protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
@@ -318,9 +319,9 @@ def OracleVerifier.executeWith {ι : Type} {ambient : OracleSpec ι}
       m' (Option (StmtOut path) × DTrace path)) :
     m' ((obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles)) ×
-        ITrace × DTrace (Transcript.path obs.1)) := do
+        ITrace × DTrace (Generic.Transcript.path obs.1)) := do
   let ⟨⟨tr, out, _⟩, trace⟩ ← interpret (Interaction.TwoParty.Lens.run protocol prover coins)
-  let path := Transcript.path tr
+  let path := Generic.Transcript.path tr
   let view := toView protocol tr
   let pathData : (pathBundle inputOracles protocol path).Data := (data, oracleMessages protocol tr)
   let (verdict, decisionTrace) ← decision path view pathData
@@ -338,10 +339,10 @@ The run is `OracleVerifier.executeWith` with no traces, and `OracleVerifier.run_
 def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
     {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
-    (prover : Prover oracleRoles ambient protocol ProverOut) :
+    (prover : OracleProverStrategy ambient protocol ProverOut) :
     OracleComp (ambient + challengeSpec oracleRoles protocol)
       (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
   Sigma.fst <$> V.executeWith stmt data
@@ -362,17 +363,17 @@ answered from the input data and the run's oracle messages. -/
 theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
     {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
-    (prover : Prover oracleRoles ambient protocol ProverOut) :
+    (prover : OracleProverStrategy ambient protocol ProverOut) :
     V.run stmt data prover = (do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
     (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query
       (.inl q))⟩)
     (sampler oracleRoles protocol (fun c =>
       liftM ((ambient + challengeSpec oracleRoles protocol).query (.inr c))))
-  let path := Transcript.path tr
+  let path := Generic.Transcript.path tr
   let view := toView protocol tr
   let pathData : (pathBundle inputOracles protocol path).Data := (data, oracleMessages protocol tr)
   let verdict ← simulateQ
@@ -394,10 +395,10 @@ ambient queries passed to the ambient oracles of the run. -/
 theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
     {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : Transcript oracleRoles protocol → Type}
+    {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (x : inputOracles.Data)
-    (prover : Prover oracleRoles ambient protocol ProverOut) :
+    (prover : OracleProverStrategy ambient protocol ProverOut) :
     V.run stmt x prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
         (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query

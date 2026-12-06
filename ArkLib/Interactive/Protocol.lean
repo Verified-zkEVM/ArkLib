@@ -31,8 +31,9 @@ record a challenge value. The challenge nodes index the queries of the challenge
 
 * `Protocol`: a plain protocol, built with `Protocol.done`, `Protocol.message` and
   `Protocol.challenge`.
+* `Transcript protocol`: the transcripts of a plain protocol, `Generic.Transcript` at `plainRoles`.
 * `Readable.Transcript`: the transcripts of a plain protocol, defined by recursion on it.
-  `Readable.Transcript.equiv` identifies them with the library's `Transcript plainRoles protocol`.
+  `Readable.Transcript.equiv` identifies them with the library's `Interactive.Transcript protocol`.
 * `PlainView protocol path`: what a plain verifier sees of a run with shape path `path`, namely its
   transcript.
 * `Node`, `ChallengeNode`: the nodes and the challenge nodes of a protocol tree.
@@ -68,7 +69,7 @@ A protocol is built from three cases:
   continues as `rest`.
 
 A message may decide the rest of the protocol. A challenge never does. A protocol fixes only the
-shape of an interaction. `Prover` and `Verifier` say how the moves are computed.
+shape of an interaction. `ProverStrategy` and `Verifier` say how the moves are computed.
 
 For example, a round in which the prover sends a natural number and the verifier replies with a
 bit is `Protocol.message ℕ fun _ => Protocol.challenge Bool Protocol.done`.
@@ -106,32 +107,37 @@ end Protocol
 
 A transcript of a plain protocol lists its moves in order. The three equations below are `rfl`. -/
 
+/-- The transcript of a run of the plain protocol `protocol`: every message and challenge in order.
+It is `Generic.Transcript` at the role assignment `plainRoles`. -/
+abbrev Transcript (protocol : Protocol) : Type :=
+  Generic.Transcript plainRoles protocol
+
 /-- The transcript of `done` is empty. -/
-theorem Transcript.done_eq : Transcript plainRoles Protocol.done = Unit := rfl
+theorem Transcript.done_eq : Transcript Protocol.done = Unit := rfl
 
 /-- A transcript of `message X rest` is a message `x : X` followed by a transcript of `rest x`. -/
 theorem Transcript.message_eq (X : Type) (rest : X → Protocol) :
-    Transcript plainRoles (Protocol.message X rest) = ((x : X) × Transcript plainRoles (rest x)) :=
+    Transcript (Protocol.message X rest) = ((x : X) × Transcript (rest x)) :=
   rfl
 
 /-- A transcript of `challenge C rest` is a challenge `c : C` followed by a transcript of
 `rest`. -/
 theorem Transcript.challenge_eq (C : Type) (rest : Protocol) :
-    Transcript plainRoles (Protocol.challenge C rest) = ((_ : C) × Transcript plainRoles rest) :=
+    Transcript (Protocol.challenge C rest) = ((_ : C) × Transcript rest) :=
   rfl
 
 /-! ### Readable transcripts
 
 `Readable.Transcript protocol` writes the transcripts of a plain protocol by recursion on the
 protocol. A move of type `X` is stored as a value of `X` itself. The library's
-`Transcript plainRoles protocol` gives the same move PolyFun's type `Move plainRoles (.message X)`.
+`Interactive.Transcript protocol` gives the same move PolyFun's type `Move plainRoles (.message X)`.
 Lean unfolds that type to `X` only on demand, so a numeral or an `if` on a challenge bit needs a
 type annotation there. `Readable.Transcript.equiv` identifies the two types. -/
 
 namespace Readable
 
 /-- The transcript of a run of the plain protocol `protocol`, defined by recursion on `protocol`.
-`Readable.Transcript.equiv` identifies it with the library's `Transcript plainRoles protocol`.
+`Readable.Transcript.equiv` identifies it with the library's `Interactive.Transcript protocol`.
 
 * At `done` the transcript is empty.
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
@@ -147,14 +153,14 @@ def Transcript : Protocol → Type
 namespace Transcript
 
 /-- The library form of a readable transcript. Both forms list the same moves. -/
-def toTranscript : {protocol : Protocol} → Transcript protocol → Interactive.Transcript plainRoles
+def toTranscript : {protocol : Protocol} → Transcript protocol → Interactive.Transcript
     protocol
   | Protocol.done, _ => ⟨⟩
   | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, toTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, toTranscript tr⟩
 
 /-- The readable form of a library transcript. -/
-def ofTranscript : {protocol : Protocol} → Interactive.Transcript plainRoles protocol → Transcript
+def ofTranscript : {protocol : Protocol} → Interactive.Transcript protocol → Transcript
     protocol
   | Protocol.done, _ => ⟨⟩
   | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
@@ -170,7 +176,7 @@ theorem ofTranscript_toTranscript : {protocol : Protocol} → (tr : Transcript p
 
 /-- Converting a library transcript to the readable form and back returns it. -/
 @[simp]
-theorem toTranscript_ofTranscript : {protocol : Protocol} → (tr : Interactive.Transcript plainRoles
+theorem toTranscript_ofTranscript : {protocol : Protocol} → (tr : Interactive.Transcript
     protocol) →
     toTranscript (ofTranscript tr) = tr
   | Protocol.done, ⟨⟩ => rfl
@@ -178,7 +184,7 @@ theorem toTranscript_ofTranscript : {protocol : Protocol} → (tr : Interactive.
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (toTranscript_ofTranscript tr)
 
 /-- The readable transcripts are the library's transcripts. -/
-def equiv {protocol : Protocol} : Transcript protocol ≃ Interactive.Transcript plainRoles
+def equiv {protocol : Protocol} : Transcript protocol ≃ Interactive.Transcript
     protocol where
   toFun := toTranscript
   invFun := ofTranscript
@@ -191,9 +197,9 @@ def path {protocol : Protocol} (tr : Transcript protocol) : Path protocol := (to
 
 /-- Converting a library transcript to the readable form keeps its shape path. -/
 @[simp]
-theorem path_ofTranscript {protocol : Protocol} (tr : Interactive.Transcript plainRoles protocol) :
+theorem path_ofTranscript {protocol : Protocol} (tr : Interactive.Transcript protocol) :
     (ofTranscript tr).path = tr.path :=
-  congrArg Interactive.Transcript.path (toTranscript_ofTranscript tr)
+  congrArg Interactive.Generic.Transcript.path (toTranscript_ofTranscript tr)
 
 end Transcript
 
@@ -205,7 +211,7 @@ def PlainView (protocol : Protocol) (path' : Path protocol) : Type :=
   TranscriptAt plainRoles protocol path'
 
 /-- A transcript as a view at its own shape path. -/
-def toPlainView (protocol' : Protocol) (tr : Transcript plainRoles protocol') :
+def toPlainView (protocol' : Protocol) (tr : Transcript protocol') :
     PlainView protocol' tr.path := ⟨tr, rfl⟩
 
 /-- The nodes of a protocol tree. A node is the root or a node of the subtree after one branch of
@@ -364,10 +370,11 @@ def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P ro
 
 /-- Two transcripts that differ only in the first challenge have the same shape path. -/
 theorem plain_challenge_shape (C : Type) (protocol : Protocol)
-    (x y : C) (tr : Transcript plainRoles protocol) :
-    Transcript.path (roles := plainRoles) (s := (.liftBind (.challenge C) (fun _ => protocol))) ⟨x,
-      tr⟩ =
-      Transcript.path (roles := plainRoles) (s := (.liftBind (.challenge C) (fun _ => protocol)))
+    (x y : C) (tr : Transcript protocol) :
+    Generic.Transcript.path (roles := plainRoles)
+      (s := (.liftBind (.challenge C) (fun _ => protocol))) ⟨x, tr⟩ =
+      Generic.Transcript.path (roles := plainRoles)
+        (s := (.liftBind (.challenge C) (fun _ => protocol)))
         ⟨y,
         tr⟩ := rfl
 

@@ -30,7 +30,7 @@ private def verifier : NARG.Verifier emptySpec Bool Unit (fun _ => Unit) where
 
 private def adversary (stmt : Bool) :
     AdaptiveProver emptySpec Bool protocol (fun _ => Unit) :=
-  .ofProver ⟨stmt, pure ⟨(), pure ()⟩⟩
+  .ofProverStrategy ⟨stmt, pure ⟨(), pure ()⟩⟩
 
 example (stmt : Bool) : IsQueryBoundP (adversary stmt).nargProgram (fun _ => True) 0 :=
   isQueryBoundP_pure ..

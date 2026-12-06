@@ -125,10 +125,11 @@ fixes the owner.
 ## 12. Path-fiber splitting stays in ArkLib
 
 Record D5 splits paths and views at the seam with PolyFun's path operations, reached through
-`Transcript.split` and `Transcript.append` (`Interactive/Transcript.lean`, where `TranscriptAt` is also
+`Generic.Transcript.split` and `Generic.Transcript.append` (`Interactive/Transcript.lean`, where `TranscriptAt` is also
 defined). `project_split` and `TranscriptAt.split` in `Composition.lean` are generic in the
 polynomial and the lens but remain in ArkLib, marked as candidates for PolyFun; `project_split` is
-derived from `Transcript.path_append`, `Transcript.append_split` and `Transcript.split_append`,
+derived from `Generic.Transcript.path_append`, `Generic.Transcript.append_split` and
+`Generic.Transcript.split_append`,
 which restate PolyFun's laws of the same names. The same holds for
 `Node.appendEquiv` and `ChallengeNode.appendEquiv` in `Protocol.lean`, which split the node
 occurrences and challenge nodes of an appended protocol into prefix and suffix-fibre parts. They
@@ -376,7 +377,7 @@ protocol. A chain's run still unfolds one append at a time through `StageChain.r
 ### Output witnesses are indexed by the transcript
 
 The round-by-round and straight-line knowledge interfaces took a constant output witness type,
-although the prover's output `Out : Transcript l s → Type` and the intermediate witnesses
+although the prover's output `Out : Generic.Transcript l s → Type` and the intermediate witnesses
 `Witness sp history` of a knowledge state function were already indexed by the transcript. A
 protocol whose output witness depends on a message, such as an index `Fin (payload + 1)` bounded
 by a sent `payload`, had to encode that carrier into a constant type and track its compatibility
@@ -384,27 +385,27 @@ with the transcript separately. The old interfaces could not expose the transcri
 directly.
 
 **Round-by-round knowledge** (`Security/RoundByRound.lean`). The output witness of
-`KnowledgeStateFunction` and `rbrKnowledgeSoundness` is a family `W : Transcript l s → Type`.
-`validOutput` takes `(stmt : S) → (tr : Transcript l s) → W tr → Prop`, and
+`KnowledgeStateFunction` and `rbrKnowledgeSoundness` is a family `W : Generic.Transcript l s → Type`.
+`validOutput` takes `(stmt : S) → (tr : Generic.Transcript l s) → W tr → Prop`, and
 `extractLeaf sp history stmt` takes `W (PartialTranscriptAt.complete l sp history)`. The input witness
 type `Win` stays a plain type. The verifier forms take the family implicitly, with output
 relations
 
-- `Verifier.rbrKnowledgeSoundness`: `relOut : (tr : Transcript plainRoles s) → T → W tr → Prop`;
+- `Verifier.rbrKnowledgeSoundness`: `relOut : (tr : Transcript s) → T → W tr → Prop`;
 - `OracleVerifier.rbrKnowledgeSoundness`:
-  `relOut : (tr : Transcript oracleRoles s) → (T × ∀ j, B j) → W tr → Prop`, where the second
+  `relOut : (tr : OracleTranscript s) → (T × ∀ j, B j) → W tr → Prop`, where the second
   argument pairs the output statement with the output oracle data.
 
 **Straight-line knowledge** (`Security/Knowledge.lean`). The extractor interfaces
 `Extractor.StraightLine`, `Extractor.TranscriptOnly`, `Extractor.OracleStraightLine` and
-`Extractor.OracleTranscriptOnly` take an output witness family `Wout : Transcript plainRoles s → Type`
-or `Wout : Transcript oracleRoles s → Type`. Their arguments are ordered
-`(stmt : S) → (tr : Transcript _ s) → Wout tr → …`, so the witness is typed at the transcript passed
+`Extractor.OracleTranscriptOnly` take an output witness family `Wout : Transcript s → Type`
+or `Wout : OracleTranscript s → Type`. Their arguments are ordered
+`(stmt : S) → (tr : Generic.Transcript _ s) → Wout tr → …`, so the witness is typed at the transcript passed
 with it. The extraction games read the prover output through `readOut : ∀ tr, Out tr → Wout tr`;
 the identity is a valid `readOut` when `Wout = Out`. The `withLogs` adapters, both extraction
 games, `mem_support_extractionGame`, the classical interfaces and their marginal lemmas carry the
-family. `Prover`, the generic `knowledgeSoundnessWith` and `knowledgeSoundness`, and the input
-witness types are unchanged.
+family. `ProverStrategy`, the generic `knowledgeSoundnessWith` and `knowledgeSoundness`, and the
+input witness types are unchanged.
 
 There is one theory for each notion. Constant witness types are the constant family `fun _ => W`
 at the use site. The legacy round-by-round transfers in `Legacy/Security.lean` and
@@ -836,12 +837,12 @@ The generic `OracleModel.satisfies_guarantee` interface has no Core counterpart.
 rows that used it, `degreeModel` and `degreeGuarantee`, are retired: their only client,
 `message_degree`, reads the bound from the message type.
 
-`Interactive.Prover.simulate_joinSlot` belongs beside `Prover.simulate` in
-`Interactive/Reduction.lean`. It now covers every protocol tree, lens, dependent prover
-output family and lawful target monad, including trees that are a single leaf. The Sumcheck tests use this law.
-`decodeTranscript_succ` is a simplification equation beside `decodeTranscript` in
-`Sumcheck/Execution.lean`. The four local transparency attributes added by the Sumcheck
-migration have been removed.
+`Interactive.Generic.ProverStrategy.simulate_joinSlot` belongs beside
+`Generic.ProverStrategy.simulate` in `Interactive/Prover.lean`. It now covers every protocol
+tree, lens, dependent prover output family and lawful target monad, including trees that are a
+single leaf. The Sumcheck tests use this law. `decodeTranscript_succ` is a simplification equation
+beside `decodeTranscript` in `Sumcheck/Execution.lean`. The four local transparency attributes added
+by the Sumcheck migration have been removed.
 
 The affine message construction, evaluation law and oracle-answer law in `Effects` now quantify
 over every commutative semiring. Their natural-number instances use `2 * X + 1`, and an actual
@@ -1004,9 +1005,9 @@ on the end-decided program, without assuming that decision queries commute with 
 
 **Code.** `Reduction.append` and `OracleReduction.append` in
 [`Composition/Reduction.lean`](../../../ArkLib/Interactive/Composition/Reduction.lean) pair the
-composed verifier with `Prover.append`. The prefix prover hands over a statement, or a statement
-with its oracle data, and a witness whose type may depend on it. The composed prover casts the
-suffix prover's output to the split transcript (`splitOut.ofAppend`). The run laws
+composed verifier with `Generic.ProverStrategy.append`. The prefix prover hands over a statement, or
+a statement with its oracle data, and a witness whose type may depend on it. The composed prover
+casts the suffix prover's output to the split transcript (`splitOut.ofAppend`). The run laws
 `Reduction.append_runOutcome`, `OracleReduction.append_runOutcome` and
 `OracleReduction.append_runOutcome_eq_onAccept` are equalities of open oracle programs.
 

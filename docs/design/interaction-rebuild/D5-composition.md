@@ -77,7 +77,7 @@ def Verifier.append (V₁ : Verifier s₁ S₁ S₂) (V₂ : (p : Path s₁) →
 
 The views split along the same path split, so the prefix decision, the suffix decision and the
 routing map (record D6) are all indexed by `p₁` and `p₂`, with no cast between oracle families.
-`View.split` is built from `Transcript.split` on the view transcript and the `TranscriptAt`
+`View.split` is built from `Generic.Transcript.split` on the view transcript and the `TranscriptAt`
 equation. The suffix part of the view transcript lies over `s₂ v₁.path`, which equals
 `s₂ p₁` only by the prefix's path equation, so `View.split` transports that transcript along the
 equation. The transport is on a view transcript, inside `View.split` and its lemmas, never on an
@@ -92,12 +92,12 @@ end-decided definition; commutativity is not assumed to identify the two.
 
 **Reduction composition.** `Reduction.append R₁ R₂`
 ([`Composition/Reduction.lean`](../../../ArkLib/Interactive/Composition/Reduction.lean)) pairs the
-composed verifier with `Prover.append`. The prefix prover ends by handing over an intermediate
-statement `t` and a witness whose type may depend on `t`, and the suffix prover `R₂ p` starts from
-them. `OracleReduction.append` does the same for oracle reductions, where the handed-over claim
-also carries its oracle data, with `OracleVerifier.append` and its output-map certificate.
-`Reduction.append_runOutcome` and `OracleReduction.append_runOutcome` state the composed run: the
-two interactions, then the two decisions.
+composed verifier with `Generic.ProverStrategy.append`. The prefix prover ends by handing over an
+intermediate statement `t` and a witness whose type may depend on `t`, and the suffix prover `R₂ p`
+starts from them. `OracleReduction.append` does the same for oracle reductions, where the
+handed-over claim also carries its oracle data, with `OracleVerifier.append` and its output-map
+certificate. `Reduction.append_runOutcome` and `OracleReduction.append_runOutcome` state the
+composed run: the two interactions, then the two decisions.
 
 `Reduction.append_completeness` and `OracleReduction.append_completeness`
 ([`Security/Composition/Completeness.lean`](../../../ArkLib/Interactive/Security/Composition/Completeness.lean))

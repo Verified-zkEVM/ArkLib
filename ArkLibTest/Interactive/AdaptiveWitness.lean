@@ -50,7 +50,7 @@ private def decoder : Extractor.OutputDecoder (roles := plainRoles)
   witness obs _ _ := some obs.2.1
   convert _ _ := id
 
-private def tagged : Σ _ : Unit, Prover plainRoles (unifSpec + empty) zero (fun _ => Bool) :=
+private def tagged : Σ _ : Unit, ProverStrategy (unifSpec + empty) zero (fun _ => Bool) :=
   ⟨(), pure false⟩
 
 private def extractor : Extractor.StraightLine empty zero input.Witness (fun _ => Bool) :=
@@ -65,7 +65,7 @@ private theorem valid_observed : decoder.judgement.valid observed :=
 
 private theorem extract_adaptive :
     oracle.experiment (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
-      (AdaptiveProver.ofProver tagged)) = pure ⟨(), observed, none⟩ :=
+      (AdaptiveProver.ofProverStrategy tagged)) = pure ⟨(), observed, none⟩ :=
   rfl
 
 private def bad : Set (Σ stmt, RunOutcome × Option (input.Witness stmt)) :=
@@ -75,7 +75,7 @@ private def bad : Set (Σ stmt, RunOutcome × Option (input.Witness stmt)) :=
 private theorem adaptive_bad_mass :
     𝒟[oracle.experiment
       (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
-        (AdaptiveProver.ofProver tagged))]
+        (AdaptiveProver.ofProverStrategy tagged))]
       bad = 1 := by
   rw [extract_adaptive, evalDist_pure]
   exact Measure.dirac_apply_of_mem ⟨valid_observed, by simp⟩
@@ -85,10 +85,10 @@ example :
     ¬ verifier.adaptiveKnowledgeSoundnessWith world id input output (fun _ => decoder)
       extractor 0 := by
   intro h
-  have hbad := (h (AdaptiveProver.ofProver tagged)).2.2
+  have hbad := (h (AdaptiveProver.ofProverStrategy tagged)).2.2
   change 𝒟[oracle.experiment
     (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
-        (AdaptiveProver.ofProver tagged))]
+        (AdaptiveProver.ofProverStrategy tagged))]
     bad ≤ 0 at hbad
   simp only [adaptive_bad_mass, nonpos_iff_eq_zero, one_ne_zero] at hbad
 
@@ -101,12 +101,12 @@ example :
   change (𝒟[oracle.experiment
     (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map (Sigma.mk tagged.1)
     bad ≤ 0 at hbad
-  have experiment_eq := verifier.adaptiveStraightLineOn_ofProver_experiment world
+  have experiment_eq := verifier.adaptiveStraightLineOn_ofProverStrategy_experiment world
     (fun _ => decoder.reader)
     extractor tagged (SubSpec.identity empty)
   change 𝒟[oracle.experiment
     (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
-        (AdaptiveProver.ofProver tagged))] =
+        (AdaptiveProver.ofProverStrategy tagged))] =
     (𝒟[oracle.experiment
       (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map
       (Sigma.mk tagged.1) at experiment_eq

@@ -40,7 +40,7 @@ noncomputable def badFirst {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X]) :
 /-- The prover that sends `bad` first and honest messages afterwards. -/
 noncomputable def badFirstProver {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
     (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i) :
-    Prover oracleRoles ambient (protocol F 1 2) (fun _ => HonestOutput F 1 2) :=
+    OracleProverStrategy ambient (protocol F 1 2) (fun _ => HonestOutput F 1 2) :=
   foldRounds (badFirst D bad) (fun k st _ => nextState (badFirst D bad) k st) finishState 2
     (initState stmt oStmt)
 
@@ -68,7 +68,7 @@ theorem run_badFirstProver {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
 /-- The run records both rounds of the bad prover, with the drawn challenges in order. -/
 example {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X]) (stmt : Spec.StatementRound F 2 0)
     (oStmt : ∀ i, Spec.OracleStatement F 2 1 i) (chals : Fin 2 → F) :
-    let tr : Transcript oracleRoles (protocol F 1 2) :=
+    let tr : OracleTranscript (protocol F 1 2) :=
       foldTranscript (badFirst D bad) (nextState (badFirst D bad)) 2 (initState stmt oStmt) chals
     Interpreted.message tr = bad ∧ Interpreted.challenge tr = chals 0 ∧
       Interpreted.message (Interpreted.tail tr) =
@@ -149,7 +149,7 @@ theorem run_honest_one {d : ℕ} (D : Fin d ↪ F) (stmt : Spec.StatementRound F
 /-! ## Shape independence -/
 
 /-- The verifier view of any two runs differs only in the challenges it records. -/
-example (tr₁ tr₂ : Transcript oracleRoles (protocol F 1 2))
+example (tr₁ tr₂ : OracleTranscript (protocol F 1 2))
     (h : transcriptChallenges 2 tr₁ = transcriptChallenges 2 tr₂) :
     viewChallenges (toView (protocol F 1 2) tr₁) =
       viewChallenges (toView (protocol F 1 2) tr₂) := by
@@ -160,7 +160,7 @@ example (tr₁ tr₂ : Transcript oracleRoles (protocol F 1 2))
   rw [h₁, h₂, h]
 
 /-- The decoded challenges are those recorded in the view, whatever the messages. -/
-example (tr : Transcript oracleRoles (protocol F 1 3)) :
+example (tr : OracleTranscript (protocol F 1 3)) :
     (decodeTranscript 3 tr).challenges = viewChallenges (toView (protocol F 1 3) tr) :=
   (viewChallenges_toView 3 tr).symm
 

@@ -76,8 +76,8 @@ theorem keyRunByStatement_pure {α : Type} (stmt : StmtIn) (x : α) :
   simulateQ_pure _ _
 
 /-- Keying a prover's interaction changes the sampler's queries to statement-keyed queries. -/
-theorem keyRunByStatement_run {ProverOut : Transcript plainRoles protocol → Type}
-    (stmt : StmtIn) (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut) :
+theorem keyRunByStatement_run {ProverOut : Transcript protocol → Type}
+    (stmt : StmtIn) (p : ProverStrategy (unifSpec + ambient) protocol ProverOut) :
     keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol
       (p.simulate QueryImpl.proverWithCoins)
       (sampler plainRoles protocol QueryImpl.challengeWithCoins)) =
@@ -120,10 +120,10 @@ theorem StatefulOracle.runStage_fresh_keyRunByStatement
 theorem Verifier.experiment_fresh_keyRunByStatement
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     {ν : Type} {verifierSpec : OracleSpec ν}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles protocol → Type}
+    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (world.prod (.fresh _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
@@ -220,10 +220,10 @@ theorem StatefulOracle.runStage_cached_keyRunByStatement
 distribution. -/
 theorem Verifier.experiment_cached_keyRunByStatement
     {ν : Type} {verifierSpec : OracleSpec ν}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles protocol → Type}
+    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (world.prod (.cached _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
@@ -252,10 +252,10 @@ theorem Verifier.experiment_cached_keyRunByStatement
 fresh challenges. The sampler visits each challenge node at most once. -/
 theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
     {ν : Type} {verifierSpec : OracleSpec ν}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles protocol → Type}
+    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (world.prod (.cached _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
@@ -266,10 +266,10 @@ theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
 /-- In every supported result of a keyed run, the final cache contains each transcript
 challenge answer at the key formed by the input statement and the challenge node. -/
 theorem cache_hits_of_mem_support_keyed_run (world : StatefulOracle unifSpec ambient)
-    {ProverOut : Transcript plainRoles protocol → Type} (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    {ProverOut : Transcript protocol → Type} (stmt : StmtIn)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (st : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
-    {z : ((tr : Transcript plainRoles protocol) × ProverOut tr × Unit) ×
+    {z : ((tr : Transcript protocol) × ProverOut tr × Unit) ×
       (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol

@@ -96,7 +96,7 @@ abbrev oracleMessageSpec (protocol : OracleProtocol) (path : Path protocol) := (
 
 /-- The oracle messages of the full transcript `tr`, in the order of the oracle nodes, as data of
 the bundle at `tr.path`. -/
-def oracleMessages : (protocol : OracleProtocol) → (tr : Transcript oracleRoles protocol) →
+def oracleMessages : (protocol : OracleProtocol) → (tr : OracleTranscript protocol) →
     (oracleMessageBundle protocol tr.path).Data
   | .pure _, _ => ()
   | .liftBind (.message _) next, ⟨x, tr⟩ => oracleMessages (next x) tr
@@ -105,7 +105,7 @@ def oracleMessages : (protocol : OracleProtocol) → (tr : Transcript oracleRole
 
 /-- Answer the queries to the oracle messages on the path of `tr` from the messages recorded in
 `tr`. A run answers the decision's queries to the oracle messages in this way. -/
-def oracleMessageImpl (protocol : OracleProtocol) (tr : Transcript oracleRoles protocol) :
+def oracleMessageImpl (protocol : OracleProtocol) (tr : OracleTranscript protocol) :
     QueryImpl (oracleMessageSpec protocol tr.path) Id :=
   (oracleMessageBundle protocol tr.path).answer (oracleMessages protocol tr)
 
@@ -215,10 +215,11 @@ def PathWithOracleMessages.prepend : (a : OraclePos) →
 oracle messages of the two parts, combined by `oracleMessageBundle_append`. The two sides are
 paired with their paths because the paths agree only propositionally. -/
 theorem oracleMessages_append : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : Transcript oracleRoles protocol₁) →
-    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) →
-    (⟨Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂),
-      oracleMessages (protocol₁.append protocol₂) (Transcript.append protocol₁ protocol₂ tr₁ tr₂)⟩ :
+    (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : OracleTranscript protocol₁) →
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path)) →
+    (⟨Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂),
+      oracleMessages (protocol₁.append protocol₂)
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)⟩ :
         PathWithOracleMessages (protocol₁.append protocol₂)) =
       ⟨Path.append protocol₁ protocol₂ tr₁.path tr₂.path,
         (oracleMessageBundle_append protocol₁ protocol₂ tr₁.path tr₂.path).f
@@ -242,11 +243,11 @@ through `oracleMessageBundle_append` to the part where the message was sent, and
 from that part's transcript. As in `oracleMessages_append`, both sides are paired with their
 paths. -/
 theorem oracleMessageImpl_append (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) (tr₁ : Transcript oracleRoles protocol₁)
-    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
-    (⟨Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂),
-      oracleMessageImpl (protocol₁.append protocol₂) (Transcript.append protocol₁ protocol₂ tr₁
-        tr₂)⟩ :
+    (protocol₂ : Path protocol₁ → OracleProtocol) (tr₁ : OracleTranscript protocol₁)
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
+    (⟨Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂),
+      oracleMessageImpl (protocol₁.append protocol₂)
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)⟩ :
       (path : Path (protocol₁.append protocol₂)) × QueryImpl (oracleMessageSpec (protocol₁.append
         protocol₂) path) Id) =
     ⟨Path.append protocol₁ protocol₂ tr₁.path tr₂.path,

@@ -28,21 +28,21 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-  {WitIn : StmtIn → Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript plainRoles
+  {WitIn : StmtIn → Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
     protocol → Type}
 
 /-- Run the source prover with challenges keyed by the input statement and preceding prover
 messages. Route the prover's private coins and world queries to their original oracles. -/
-def FiatShamir.runProver (stmt : StmtIn) (p : Prover plainRoles (unifSpec + ambient)
+def FiatShamir.runProver (stmt : StmtIn) (p : ProverStrategy (unifSpec + ambient)
     protocol ProverOut) :
     OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))
-      ((tr : Transcript plainRoles protocol) × ProverOut tr × Unit) :=
+      ((tr : Transcript protocol) × ProverOut tr × Unit) :=
   keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol
     (p.simulate QueryImpl.proverWithCoins)
     (sampler plainRoles protocol QueryImpl.challengeWithCoins))
 
 /-- The compiled prover's local output retains the source transcript and its dependent output. -/
-abbrev FiatShamir.ProverOutput {protocol : Protocol} (ProverOut : Transcript plainRoles protocol →
+abbrev FiatShamir.ProverOutput {protocol : Protocol} (ProverOut : Transcript protocol →
     Type)
     (path : Path (Protocol.narg (Path protocol))) :=
   (view : PlainView protocol (Protocol.narg.pathEquiv path)) × ProverOut view.1
@@ -111,9 +111,9 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 transcript view. It preserves the world state and challenge cache. -/
 theorem FiatShamir.complete_eq_of_mem_support_runProver
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
-    {z : ((tr : Transcript plainRoles protocol) × ProverOut tr × Unit) ×
+    {z : ((tr : Transcript protocol) × ProverOut tr × Unit) ×
       (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
       (FiatShamir.runProver stmt p)).run state)) :
@@ -124,7 +124,7 @@ theorem FiatShamir.complete_eq_of_mem_support_runProver
 
 private theorem runStage_fiatShamir_replay (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache) :
     (simulateQ (world.prod (.cached _)).withImports.impl (do
       let ⟨tr, out, _⟩ ← FiatShamir.runProver stmt p

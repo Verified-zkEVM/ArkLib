@@ -43,8 +43,8 @@ example : simulateQ (functions.answer (fun _ n => n + 5))
 @[instance_reducible] def tree : OracleProtocol :=
   .liftBind (.oracle (Nat → Nat) OracleInterface.instFunction) (fun _ => .pure ⟨⟩)
 
-def first : Transcript oracleRoles tree := ⟨fun n => n + 5, ⟨⟩⟩
-def second : Transcript oracleRoles tree := ⟨fun n => 2 * n, ⟨⟩⟩
+def first : OracleTranscript tree := ⟨fun n => n + 5, ⟨⟩⟩
+def second : OracleTranscript tree := ⟨fun n => 2 * n, ⟨⟩⟩
 
 example : first.path = second.path := rfl
 example : (toView tree first).val = (toView tree second).val := rfl

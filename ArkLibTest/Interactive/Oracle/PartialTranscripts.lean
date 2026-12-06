@@ -94,7 +94,7 @@ example (moves : PartialTranscriptAt oracleRoles
     (.down ⟨⟩ (.root _) : Cursor.Spine emptySend (.pure ⟨⟩))) : False :=
   moves.1.1.elim
 
-example (tr : Transcript oracleRoles emptySend) : False := tr.1.elim
+example (tr : OracleTranscript emptySend) : False := tr.1.elim
 
 /-- The complete cursor through `mixed`, choosing `2`. -/
 def full : Cursor.Spine mixed (.pure ⟨⟩) := .down ⟨⟩ (.down (2 : Fin 3) (.root _))

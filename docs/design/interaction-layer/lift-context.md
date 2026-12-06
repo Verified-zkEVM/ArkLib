@@ -20,7 +20,7 @@ The core's design principles stay as they are:
 | Legacy notion | Core counterpart | Shape |
 |---|---|---|
 | `Statement.Lens` | `StatementLens s OuterIn InnerIn OuterOut InnerOut` | `proj : OuterIn → InnerIn` and `lift : OuterIn → (p : Path s) → InnerOut p → OuterOut p` |
-| `Witness.Lens` | `WitnessLens l s projStmt OuterWit InnerWit OuterOut InnerOut` | `proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)` and `lift : (stmt : OuterIn) → OuterWit stmt → (tr : Transcript l s) → InnerOut tr → OuterOut tr` |
+| `Witness.Lens` | `WitnessLens l s projStmt OuterWit InnerWit OuterOut InnerOut` | `proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)` and `lift : (stmt : OuterIn) → OuterWit stmt → (tr : Generic.Transcript l s) → InnerOut tr → OuterOut tr` |
 | `Context.Lens` | `ContextLens` | a statement lens `stmt` and a witness lens over `stmt.proj` |
 | `OracleStatement.ExecutableLens` | `OracleStatementLens` | a statement lens, `projOracle : OuterIn → OracleMap outerInputs innerInputs`, and `liftOracle : OuterIn → (p : Path s) → OracleMap (outerInputs.sum (outputs p)) (outerOutputs p)` |
 | `Witness.InvLens`, `Extractor.Lens` | `ExtractorLens` | a statement lens, `witOutProj` from outer to inner output witnesses, and `witInLift` from inner to outer input witnesses |
@@ -105,10 +105,10 @@ and the transfers built on it.
 
 - `Verifier.liftContext lens V` decides with `V` on `lens.proj stmt` and maps an accepted
   inner statement through `lens.lift stmt p`. It makes no other query.
-- `Prover.liftContext proj wit P stmt w` runs `P (proj stmt) (wit.proj stmt w)` and maps its
-  output through `wit.lift stmt w tr`. It takes only the statement projection, not a whole
-  statement lens, because the prover never sees output statements. It is a `Strategy.mapOutput`, so every node slot is the inner
-  prover's slot.
+- `Generic.ProverStrategy.liftContext proj wit P stmt w` runs `P (proj stmt) (wit.proj stmt w)` and
+  maps its output through `wit.lift stmt w tr`. It takes only the statement projection, not a whole
+  statement lens, because the prover never sees output statements. It is a `Strategy.mapOutput`, so
+  every node slot is the inner prover's slot.
 - `Reduction.liftContext` pairs the two.
 - `OracleVerifier.liftContext lens V` runs the inner decision with its bundle queries routed
   through `(lens.projOracle stmt).par (OracleMap.id messages)` and maps an accepted inner

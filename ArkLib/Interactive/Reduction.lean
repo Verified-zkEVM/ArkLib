@@ -55,9 +55,9 @@ are separate: completeness asks them to agree.
 `Readable.Reduction.equiv` identifies the two forms. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
     (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Path protocol → Type)
-    (ProverOut : Transcript plainRoles protocol → Type) where
+    (ProverOut : Transcript protocol → Type) where
   /-- The honest prover has private coins and access to the ambient oracle. -/
-  prover : (stmt : StmtIn) → WitIn stmt → Prover plainRoles (unifSpec + ambient) protocol ProverOut
+  prover : (stmt : StmtIn) → WitIn stmt → ProverStrategy (unifSpec + ambient) protocol ProverOut
   /-- The verifier. -/
   verifier : Verifier ambient protocol StmtIn StmtOut
 

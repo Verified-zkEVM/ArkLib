@@ -39,7 +39,7 @@ def foldCompatibility (k : ℕ) :
 
 /-- The decision with bundle queries answered is the pure transcript verdict. -/
 theorem decideWith_foldVerifier (k : ℕ) (stmt : State k) (data : inputs.Data)
-    (tr : Transcript oracleRoles (protocol R deg k)) :
+    (tr : OracleTranscript (protocol R deg k)) :
     (foldVerifier R deg ambient inputs V finish k).decideWith stmt _ (toView _ tr)
       (data, oracleMessages _ tr) = pure (foldVerdict V finish k stmt tr) :=
   Interpreted.simulate_verifier (QueryImpl.id' ambient) V finish k stmt data tr
@@ -56,7 +56,7 @@ theorem decideWith_foldHeadVerifier (k : ℕ) (stmt : State (k + 1)) (data : inp
 
 /-- The suffix receives the original input and precisely its own oracle messages. -/
 theorem suffixRoute_foldHead (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
-    (msg : R⦃≤ deg⦄[X]) (r : R) (tail : Transcript oracleRoles (protocol R deg k)) :
+    (msg : R⦃≤ deg⦄[X]) (r : R) (tail : OracleTranscript (protocol R deg k)) :
     (OracleVerifier.suffixRoute (protocol₂ := fun _ => protocol R deg k)
       (foldHeadVerifier (deg := deg) ambient inputs V k) stmt _
         (toView _ (consTranscript msg r tail))).f
@@ -67,7 +67,7 @@ theorem suffixRoute_foldHead (k : ℕ) (stmt : State (k + 1)) (data : inputs.Dat
 
 /-- The appended decision agrees with the interaction-layer fold on every completed transcript. -/
 theorem decideWith_append_foldVerifier (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
-    (tr : Transcript oracleRoles (protocol R deg (k + 1))) :
+    (tr : OracleTranscript (protocol R deg (k + 1))) :
     ((foldHeadVerifier (deg := deg) ambient inputs V k).append
       (fun _ => foldVerifier R deg ambient inputs V finish k)
       (foldCompatibility (deg := deg) ambient inputs V finish k)).decideWith stmt _
@@ -91,8 +91,8 @@ theorem decideWith_append_foldVerifier (k : ℕ) (stmt : State (k + 1)) (data : 
 
 /-- Appending a round to the remaining checks gives the actual interaction-layer fold run. -/
 theorem run_append_foldVerifier (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
-    {Out : Transcript oracleRoles (protocol R deg (k + 1)) → Type}
-    (prover : Prover oracleRoles ambient (protocol R deg (k + 1)) Out) :
+    {Out : OracleTranscript (protocol R deg (k + 1)) → Type}
+    (prover : OracleProverStrategy ambient (protocol R deg (k + 1)) Out) :
     ((foldHeadVerifier (deg := deg) ambient inputs V k).append
       (fun _ => foldVerifier R deg ambient inputs V finish k)
       (foldCompatibility (deg := deg) ambient inputs V finish k)).run stmt data prover =
@@ -109,8 +109,8 @@ identity compares actual oracle-verifier runs and retains arbitrary prover effec
 theorem run_append_intervalVerifier [DecidableEq R] {n d : ℕ} (D : Fin d → R)
     (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
-    {Out : Transcript oracleRoles (protocol R deg (count + 1)) → Type}
-    (prover : Prover oracleRoles ambient (protocol R deg (count + 1)) Out) :
+    {Out : OracleTranscript (protocol R deg (count + 1)) → Type}
+    (prover : OracleProverStrategy ambient (protocol R deg (count + 1)) Out) :
     let checks := intervalCheck (stop := ⟨count + 1 + start, by omega⟩) D
     ((foldHeadVerifier (deg := deg) ambient (polynomialFamily R n deg) checks count).append
       (fun _ => foldVerifier R deg ambient (polynomialFamily R n deg) checks
@@ -129,7 +129,7 @@ variable [DecidableEq R] {n d : ℕ} (D : Fin d → R)
 /-- Answering the bundle queries of the public interval decision gives its transcript verdict. -/
 theorem decideWith_intervalVerifier (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
-    (tr : Transcript oracleRoles (protocol R deg count)) :
+    (tr : OracleTranscript (protocol R deg count)) :
     (intervalVerifier R deg n D ambient start count bound).decideWith stmt _ (toView _ tr)
       (data, oracleMessages _ tr) = pure (intervalVerdict D count
         (intervalInitial start count bound stmt) tr) :=
@@ -146,7 +146,7 @@ noncomputable def publicIntervalCompatibility (start count : ℕ) (bound : start
 /-- The public suffix receives exactly the input polynomial and its own oracle messages. -/
 theorem suffixRoute_publicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
-    (msg : R⦃≤ deg⦄[X]) (r : R) (tail : Transcript oracleRoles (protocol R deg count)) :
+    (msg : R⦃≤ deg⦄[X]) (r : R) (tail : OracleTranscript (protocol R deg count)) :
     (OracleVerifier.suffixRoute (protocol₂ := fun _ => protocol R deg count)
       (intervalVerifier R deg n D ambient start 1 (by omega)) stmt _
       (toView _ (consTranscript msg r tail))).f
@@ -157,7 +157,7 @@ theorem suffixRoute_publicInterval (start count : ℕ) (bound : start + (count +
 /-- Appending the public interval interfaces composes their actual decisions. -/
 theorem decideWith_append_publicInterval (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
-    (tr : Transcript oracleRoles (protocol R deg (count + 1))) :
+    (tr : OracleTranscript (protocol R deg (count + 1))) :
     ((intervalVerifier R deg n D ambient start 1 (by omega)).append
       (fun _ => intervalVerifier R deg n D ambient (1 + start) count (by omega))
       (publicIntervalCompatibility ambient D start count bound)).decideWith stmt _ (toView _ tr)
@@ -184,8 +184,8 @@ theorem decideWith_append_publicInterval (start count : ℕ) (bound : start + (c
 The comparison preserves the entire transcript, private prover output and original oracle. -/
 theorem run_append_public_intervalVerifier (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
-    {Out : Transcript oracleRoles (protocol R deg (count + 1)) → Type}
-    (prover : Prover oracleRoles ambient (protocol R deg (count + 1)) Out) :
+    {Out : OracleTranscript (protocol R deg (count + 1)) → Type}
+    (prover : OracleProverStrategy ambient (protocol R deg (count + 1)) Out) :
     ((intervalVerifier R deg n D ambient start 1 (by omega)).append
       (fun _ => intervalVerifier R deg n D ambient (1 + start) count (by omega))
       (publicIntervalCompatibility ambient D start count bound)).run stmt data prover =

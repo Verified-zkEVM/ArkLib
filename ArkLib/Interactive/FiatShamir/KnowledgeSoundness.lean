@@ -87,7 +87,7 @@ theorem FiatShamir.liftComp_logged_decide (V : Verifier ambient protocol StmtIn 
     LawfulMonad.pure_bind]
   rfl
 
-variable {ProverOut WitOut : Transcript plainRoles (Protocol.narg (Path protocol)) → Type} {WitIn :
+variable {ProverOut WitOut : Transcript (Protocol.narg (Path protocol)) → Type} {WitIn :
     StmtIn → Type}
   {outputRelation : Relation.Family (Path protocol) StmtOut}
 
@@ -321,14 +321,14 @@ at most `e`, and every path has at most `k` challenges. On valid acceptance,
 every valid compiled output witness must decode to a valid source output witness
 ([ChiesaYogev2024, v1.2, Theorem 31.3.1]). -/
 theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
-    {inputRelation : Relation StmtIn} (D : Decoder) {W : StmtIn → Transcript plainRoles
+    {inputRelation : Relation StmtIn} (D : Decoder) {W : StmtIn → Transcript
       protocol → Type}
-    {relOut : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → StmtOut tr.path → W stmt tr
+    {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut tr.path → W stmt tr
       → Prop}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.rel relOut
       (challengeQueryImpl plainRoles protocol) ε)
-    (decode : ∀ stmt (tr : Transcript plainRoles protocol), WitOut ⟨tr.path, ()⟩ → Option
+    (decode : ∀ stmt (tr : Transcript protocol), WitOut ⟨tr.path, ()⟩ → Option
       (W stmt tr))
     (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
       (outputRelation tr.path).rel t w →
