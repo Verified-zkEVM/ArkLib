@@ -82,7 +82,7 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (PrefixError.ofNodes oracleRoles
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)))
   have hsource := hc.mpr (by simpa only [cast_eq] using hk)
-  have hcast := OracleVerifier.cast_const
+  have hcast := OracleVerifier.cast_eq_eqRec
     (inputOracles := family (Spec.OracleStatement R n deg))
     (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
@@ -122,11 +122,8 @@ theorem verifier_rbrSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (Spec.relationRound R n deg D (Fin.last n)).language
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
     (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
-  have hproblem := OracleVerifier.outputLanguage_cast (protocol_eq R deg n)
-    (Spec.relationRound R n deg D (Fin.last n)).language
-  rw [eqRec_eq_cast] at hproblem
-  have hsource := hc.mpr (by simpa only [hproblem] using hs)
-  have hcast := OracleVerifier.cast_const
+  have hsource := hc.mpr hs
+  have hcast := OracleVerifier.cast_eq_eqRec
     (inputOracles := family (Spec.OracleStatement R n deg))
     (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))

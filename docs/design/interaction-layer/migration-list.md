@@ -294,9 +294,10 @@ Old `Oracle/Composition.lean` L258 splits an ordered execution at an arbitrary s
 verifier of a concatenation at the cut. `OracleVerifier.append_append_verifyOn` and
 `OracleVerifier.append_append_outputOn` in
 [`Interactive/Oracle/Reassociation.lean`](../../../ArkLib/Interactive/Oracle/Reassociation.lean)
-reassociate `OracleVerifier.append`. The laws are `HEq`s on completed runs: the two associations
-have different protocols, and a certificate's output map agrees with the composite output map
-only on accepted intermediate statements. They do not transport the prover of a concatenation to
+reassociate `OracleVerifier.append`. The laws are equalities on completed runs. The two
+associations have different protocols, so the laws relate their transcripts by `HEq`. The laws
+compare runs because a certificate's output map agrees with the composite output map only on
+accepted intermediate statements. They do not transport the prover of a concatenation to
 the appended protocol. A chain's run still unfolds one append at a time through
 `StageChain.run_cons` and `OracleVerifier.run_append`.
 

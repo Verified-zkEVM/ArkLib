@@ -51,15 +51,22 @@ outputMap : StmtIn → (v : ViewTranscript s) → OracleMap (OStmtIn + oracleMes
 ```
 
 The output map may read the input statement and the verifier view (challenges and public
-messages). The output statement type `StmtOut` and the output bundle `OStmtOut` are plain (see
-the open points below). `impl` queries only the input oracle statements and the oracle messages on
-`v.path`, never the ambient oracles `oSpec`.
+messages). Its source, the input oracle statements and the oracle messages on `v.path`, depends on
+the shape path `v.path`. Its target does not: the output statement type `StmtOut` and the output
+family `OStmtOut` are the same at every path (see the open points below). `impl` queries only the
+input oracle statements and the oracle messages on `v.path`, never the ambient oracles `oSpec`.
 
 - An *embedding* (every output is an input oracle or an oracle message, renamed) is a smart
   constructor that ignores the statement and the view: `impl` asks one renamed query and `f`
   reindexes.
 - Oracle maps compose: `(g ∘ h).f = g.f ∘ h.f` and `(g ∘ h).impl = QueryImpl.compose g.impl
   h.impl`, with the law following from the two laws.
+
+A public message can still change the claim, as in the frozen layer's
+`SourceRoutingDependentExample`, through a tag. The statement pairs the message with a value of
+the type it selects, and one oracle holding tagged data covers the interfaces of every branch. The
+test `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the frozen example this way, with
+the Boolean sent by the prover because a passive verifier sends no messages.
 
 **3. Routing.** In a composed decision (record D5) the suffix's queries to its input oracles go
 through the prefix's output map, and its queries to its own oracle messages map into the larger
@@ -162,10 +169,6 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   path. Security definitions take output languages `Set StmtOut` and output relations
   `Relation StmtOut`. A caller whose outputs form an indexed family of oracles passes
   `OracleBundle.ofIndexed A O` (this record first named `OracleFamily` and
-  `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message can still change
-  the claim, as in the frozen layer's `SourceRoutingDependentExample`, through a tag. The
-  statement pairs the message with a value of the type it selects, and one oracle holding tagged
-  data covers the interfaces of every branch. The test
-  `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the frozen example this way, with
-  the Boolean sent by the prover because a passive verifier sends no messages. An earlier version
-  of this record indexed both types by the shape path.
+  `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message changes the claim
+  through a tag (Decision, item 2). An earlier version of this record indexed both types by the
+  shape path.

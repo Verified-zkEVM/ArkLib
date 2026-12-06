@@ -974,7 +974,7 @@ theorem outputOn_eq_of_accepts {StmtIn : Type} {inputOracles : OracleBundle} {St
 /-- The output data of a concatenation on a run, once the prefix chain accepts `mid` and the
 suffix chain accepts from `mid`, is the output data of the suffix chain. This is the statement
 behind `outputOn_then`. -/
-theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
+theorem then_outputOn_of_accepts {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle} :
     (c : StageChain ambient StmtIn inputOracles StmtMid middle) →
     (k : c.Suffix StmtOut outputOracles) →
@@ -988,9 +988,9 @@ theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut
       (mid : StmtMid), some mid ∈ support ((c.verifier e₁).verifyOn stmt data tr₁) →
       (∃ out, some out ∈ support (((c.suffixAt k tr₁.path).verifier ek).verifyOn mid
         ((c.verifier e₁).outputOn stmt data tr₁) tr₂)) →
-      HEq (((c.then k).verifier e).outputOn stmt data tr)
-        (((c.suffixAt k tr₁.path).verifier ek).outputOn mid
-          ((c.verifier e₁).outputOn stmt data tr₁) tr₂)
+      ((c.then k).verifier e).outputOn stmt data tr =
+        ((c.suffixAt k tr₁.path).verifier ek).outputOn mid
+          ((c.verifier e₁).outputOn stmt data tr₁) tr₂
   | .nil _, k, tr₁, tr₂, tr, h => by
     obtain rfl : tr = tr₂ := eq_of_heq h
     intro e e₁ ek stmt data mid hmid hacc
@@ -998,7 +998,7 @@ theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut
         pure (some stmt) := verifyWith_nil _ _ _ _ _
     rw [h0] at hmid
     obtain rfl : mid = stmt := Option.some.inj (eq_of_mem_support_pure hmid)
-    exact heq_of_eq (outputOn_eq_of_accepts k ek e _ _ _ hacc).symm
+    exact (outputOn_eq_of_accepts k ek e _ _ _ hacc).symm
   | .cons protocol V _ rest, k, tr₁, tr₂, tr, h => by
     intro e e₁ ek stmt data mid hmid hacc
     obtain ⟨trA, trB, rfl⟩ : ∃ a b, tr₁ = Generic.Transcript.append protocol (fun path' =>
@@ -1049,21 +1049,24 @@ theorem then_outputOn_heq {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut
             OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol)
           (Y₂ := fun z : (path' : Path protocol) × Path (rest path').protocol =>
             ((rest z.1).suffixAt (k z.1) z.2).Compatibility)
-          (Y₃ := fun _ => StmtMid) (Y₄ := fun _ => middle.Data) hz htr₂ hek hmid' (heq_of_eq hd))
+          (Y₃ := fun _ => StmtMid) (Y₄ := fun _ => middle.Data) hz htr₂ hek hmid'
+          (heq_of_eq hd))
       have hacc' := (congrArg (fun X : (z : (path' : Path protocol) × Path (rest path').protocol) ×
             OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol ×
             ((rest z.1).suffixAt (k z.1) z.2).Compatibility × StmtMid × middle.Data =>
           ∃ out, some out ∈ support ((((rest X.1.1).suffixAt (k X.1.1) X.1.2).verifier
             X.2.2.1).verifyOn X.2.2.2.1 X.2.2.2.2 X.2.1)) hX).mp hacc
-      refine (heq_of_eq (OracleVerifier.append_outputOn V (fun path' =>
-        ((rest path').then (k path')).verifier (e.1 path'))
-        e.2 stmt data trA trC m ho)).trans ((then_outputOn_heq (rest trA.path) (k trA.path) trB
-          tr₂' trC hC (e.1 _) (e₁.1 _) ek' m (V.outputOn stmt data trA) mid' hsupp hacc').trans ?_)
-      exact (congr_arg_heq (fun X : (z : (path' : Path protocol) × Path (rest path').protocol) ×
+      refine (OracleVerifier.append_outputOn V (fun path' => ((rest path').then (k path')).verifier
+        (e.1 path'))
+        e.2 stmt data trA trC m ho).trans ((then_outputOn_of_accepts (rest trA.path) (k trA.path)
+          trB tr₂' trC hC (e.1 _) (e₁.1 _) ek' m (V.outputOn stmt data trA) mid' hsupp
+          hacc').trans ?_)
+      exact eq_of_heq <| HEq.symm <| congr_arg_heq
+        (fun X : (z : (path' : Path protocol) × Path (rest path').protocol) ×
             OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol ×
             ((rest z.1).suffixAt (k z.1) z.2).Compatibility × StmtMid × middle.Data =>
           (((rest X.1.1).suffixAt (k X.1.1) X.1.2).verifier X.2.2.1).outputOn X.2.2.2.1
-            X.2.2.2.2 X.2.1) hX).symm
+            X.2.2.2.2 X.2.1) hX
 
 
 /-- The suffix that runs the chain `k path` at each leaf path `path` of `c`. -/
@@ -1146,10 +1149,10 @@ theorem outputOn_then {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : T
   cases o with
   | none => simp at hout'
   | some mid =>
-    exact eq_of_heq ((then_outputOn_heq c k tr₁ tr₂ tr h e e₁ (ek tr₁.path) stmt data mid ho
-      ⟨out', hout'⟩).trans (heq_of_eq (OracleVerifier.append_outputOn (c.verifier e₁)
+    exact (then_outputOn_of_accepts c k tr₁ tr₂ tr h e e₁ (ek tr₁.path) stmt data mid ho
+      ⟨out', hout'⟩).trans (OracleVerifier.append_outputOn (c.verifier e₁)
         (fun path => (c.suffixAt k path).verifier (ek path)) compatible stmt data tr₁ tr₂ mid
-          ho).symm))
+          ho).symm
 
 
 end Then

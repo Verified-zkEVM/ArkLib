@@ -29,7 +29,9 @@ input data and oracle messages, which gives the output data directly.
   `append tr₁ (append tr₂ tr₃')`, and `Generic.Transcript.append_append_heq` relates the two
   transcripts. The two associations have different protocols, which agree only propositionally.
   The third transcript is therefore given twice, at the split path and at the pair of paths, with
-  an `HEq` between the two.
+  an `HEq` between the two. The decisions of the two associations have the same type
+  `OracleComp ambient (Option W)`, their output data lie in the same output bundle, and each
+  lemma states an equality.
 
 ## Main definitions
 
