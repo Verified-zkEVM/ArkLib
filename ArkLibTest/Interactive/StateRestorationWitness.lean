@@ -5,7 +5,14 @@ Authors: ArkLib Contributors
 -/
 import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
 
-/-! State-restoration tests for witness decoding that can fail or use completed challenges. -/
+/-! State-restoration tests for witness decoding that can fail or use completed challenges.
+
+Output statement types and output relations are plain since the PR that made verifier outputs
+plain. The output relations below were constant in the path and are now plain relations. In
+`Branch`, the output statement type used to depend on the prover's Boolean (`Unit` after `true`,
+`Empty` after `false`). It is now the tagged type `(b : Bool) × BranchTarget b`, which keeps the
+same runs: the `true` branch accepts with `⟨true, ()⟩`, and the `false` branch has no statement
+to accept. A new example checks that the tag of the accepted statement is the path's Boolean. -/
 
 namespace Interactive.Tests.SRWitness
 
@@ -17,7 +24,7 @@ private abbrev s := Protocol.done
 private def verifier : Verifier emptySpec s Unit Bool where
   decide _ _ _ := pure true
 
-private abbrev output (_ : Path s) : Relation Bool where
+private abbrev output : Relation Bool where
   Witness t := if t then Bool else Empty
   rel t w := match t, w with
     | true, b => b = true
@@ -81,13 +88,17 @@ namespace Branch
 
 private abbrev protocol : Protocol := .message Bool fun _ => .done
 
-private abbrev Target (path : Path protocol) := match (path.1 : Bool) with
+/-- The statement of a branch: `Unit` after `true`, `Empty` after `false`. -/
+private abbrev BranchTarget : Bool → Type
   | true => Unit
   | false => Empty
 
+/-- The output statement: a Boolean tagging a statement of its branch. -/
+private abbrev Target := (b : Bool) × BranchTarget b
+
 private def branchVerifier : Verifier emptySpec protocol Unit Target where
   decide _ path _ := match path with
-    | ⟨true, _⟩ => pure ()
+    | ⟨true, _⟩ => pure ⟨true, ()⟩
     | ⟨false, _⟩ => failure
 
 private abbrev Payload (_ : Unit) (_ : Path protocol) := Unit
@@ -119,16 +130,16 @@ private def bounded (b : Bool) :
     (branchVerifier.srModel (Out := Payload) world counts 0).Adv :=
   ⟨choose b, isQueryBoundP_pure ..⟩
 
-private def branchOutput (path : Path protocol) : Relation (Target path) :=
+private def branchOutput : Relation Target :=
   .ofRel fun _ (_ : Unit) => True
 
-private def claim (obs : Record) : Option (Target obs.path) :=
+private def claim (obs : Record) : Option Target :=
   match obs.path with
-  | ⟨true, _⟩ => some ()
+  | ⟨true, _⟩ => some ⟨true, ()⟩
   | ⟨false, _⟩ => none
 
 private def branchDecode (_ : Unit) (path : Path protocol) (_ : PlainView protocol path)
-    (_ : Target path)
+    (_ : Target)
     (w : Payload () path) : Option Unit := some w
 
 private def branchJudgement := SROutcome.outputJudgement branchOutput claim branchDecode
@@ -141,6 +152,10 @@ example : observed <$>
 
 example : observed <$>
     srGame branchVerifier (bounded false).val = pure (false, false) := rfl
+
+/-- The accepted statement on the `true` branch carries the tag `true` of its path. -/
+example : (fun obs : Record => (obs.path.1, obs.verdict.map Sigma.fst)) <$>
+    srGame branchVerifier (bounded true).val = pure (true, some true) := rfl
 
 example (E : SRExtractor emptySpec Unit protocol input.Witness Payload)
     (h : branchVerifier.srKnowledgeSoundnessWith world counts input branchOutput claim
@@ -178,7 +193,7 @@ private abbrev Record := SROutcome emptySpec Unit protocol Payload Unit
 private def accept : Verifier emptySpec protocol Unit Unit where
   decide _ _ _ := pure ()
 
-private def output (_ : Path protocol) : Relation Unit :=
+private def output : Relation Unit :=
   .ofRel fun _ (b : Bool) => b = true
 
 private def decode (_ : Unit) (path : Path protocol) (view : PlainView protocol path) (_ : Unit)
@@ -321,11 +336,11 @@ example :
 with a decoder that succeeds at challenge `true`. -/
 example (Q : ℕ) :
     acceptTrue.srKnowledgeSoundness (Out := fun _ _ => Unit) world counts unitRelation
-      (fun _ => unitRelation) SROutcome.verdict (fun _ _ _ _ w => some w)
+      unitRelation SROutcome.verdict (fun _ _ _ _ w => some w)
       (fun _ _ _ w => w) Q 0 := by
   simpa using Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness
     (world := world) (counts := counts) (inputRelation := unitRelation)
-    (outputRelation := fun _ => unitRelation) (Out := fun _ _ => Unit)
+    (outputRelation := unitRelation) (Out := fun _ _ => Unit)
     (WitOut := fun _ _ => Unit) (Q := Q) (statement := SROutcome.verdict)
     (witness := fun _ _ _ _ w => some w) (readWitness := fun _ _ _ w => w) rbr decodeRBR
     (by

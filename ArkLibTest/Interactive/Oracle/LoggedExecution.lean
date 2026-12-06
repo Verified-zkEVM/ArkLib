@@ -929,13 +929,13 @@ run_cmd do
 
 namespace Interactive.DependentRoutingTests
 
-/-- Observe the logged run with the statement and output oracle selected by its public Boolean.
-The dependent claim is read through that selected oracle interface. -/
+/-- Observe the logged run with the statement and output oracle tagged by its public Boolean.
+The claim is read after checking its tags against that Boolean. -/
 def loggedObserved (input : Nat) : Bool × Nat × Option (Nat × Nat) :=
   let obs := (simulateQ (withFixtureCoins noQueries)
     (composite.runWithLog () (fun _ => input) (liftFixtureProver (prover input)))).1
   ((Generic.Transcript.path obs.1).1, obs.2.1,
-    obs.2.2.map (readClaim (Generic.Transcript.path obs.1)))
+    obs.2.2.bind (readClaim (Generic.Transcript.path obs.1)))
 
 /-- Logging retains the unit statement and scalar realization of the zero branch. -/
 example : loggedObserved 0 = (true, 13, some (0, 0)) := rfl
@@ -943,7 +943,7 @@ example : loggedObserved 0 = (true, 13, some (0, 0)) := rfl
 /-- Logging retains the natural statement and pair realization of the nonzero branch. -/
 example : loggedObserved 7 = (false, 29, some (7, 7)) := rfl
 
-/-- Erasing a logged run retains the dependent outcome for every input. -/
+/-- Erasing a logged run retains the tagged outcome for every input. -/
 example (input : Nat) : loggedObserved input = observed input := by
   have h := OracleVerifier.simulateQ_runWithLog_erase composite (withFixtureCoins noQueries) ()
     (fun _ => input) (liftFixtureProver (prover input))
@@ -951,9 +951,9 @@ example (input : Nat) : loggedObserved input = observed input := by
     QueryImpl.simulateQ_add_liftComp_right] at h
   dsimp only [loggedObserved, observed]
   exact congrArg (fun (obs : Outcome oracleRoles combined (fun _ => Nat)
-    (OracleVerifier.Output finalStmt fun path => finalFamily path)) =>
+    (OracleVerifier.Output finalStmt finalFamily)) =>
       ((Generic.Transcript.path obs.1).1, obs.2.1,
-    obs.2.2.map (readClaim (Generic.Transcript.path obs.1)))) h
+    obs.2.2.bind (readClaim (Generic.Transcript.path obs.1)))) h
 
 end Interactive.DependentRoutingTests
 

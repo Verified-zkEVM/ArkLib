@@ -22,8 +22,8 @@ This file proves that an appended reduction `R₁.append R₂` is complete with 
 `R₁` is complete from the input relation to an intermediate relation `mid`, and each `R₂ path`
 from `mid` to an output relation `output`. The composition is complete from the input relation to
 `output`. The composed judgement reads the output statement and witness with the suffix's readers
-at the split transcript. Both relations are plain: a client whose relation depends on the prefix
-path records that path in the intermediate statement.
+at the split transcript. Both relations are plain: a caller whose intermediate relation depends
+on the prefix path records that path in the intermediate statement.
 
 ## Proof outline
 
@@ -301,6 +301,10 @@ intermediate relation `mid` with error `ε₁`, where the prover's output statem
 it hands over. Every `R₂ path` is complete from `mid` to `output` with error `ε₂`, from every
 ambient state. Then `R₁.append R₂` is complete from `inputRelation` to `output` with error
 `ε₁ + ε₂`.
+
+The intermediate relation `mid` is plain: it is the same at every path of `protocol₁`, although
+the suffix protocol `protocol₂ path` depends on the path. A caller whose intermediate relation
+depends on the path records that path in the intermediate statement.
 
 Two hypotheses connect the halves.
 
@@ -646,7 +650,8 @@ variable {ι σ : Type} {ambient : OracleSpec ι} {inputOracles : OracleBundle}
 `Reduction.append_completeness` for oracle reductions. Claims carry their oracle data: the prefix
 prover hands over a claim `c`, an intermediate statement with its oracle data, and a witness
 `w : W₂ path c`. The relation `mid` judges claims, and `output` judges the suffix output
-claims.
+claims. Both are plain, as in `Reduction.append_completeness`: a caller whose intermediate
+relation depends on the path of `protocol₁` records that path in the intermediate statement.
 
 * `hglue`: on an honest prefix outcome, which hands over `⟨c, w⟩` and is accepted with `c`, the
   intermediate witness read from it converts back to `w` under `witness₂`.

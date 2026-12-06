@@ -176,8 +176,7 @@ theorem constantOracleReplayResult_eq (c : Bool) :
 #eval constantOracleReplayResult false
 
 /-- The plain verifier always reads and returns the sent oracle message, on either challenge. -/
-def constantPlainVerifier : OracleVerifier []ₒ (protocol rounds) Nat (fun
-    _ => Fin 8) emptyFamily
+def constantPlainVerifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8) emptyFamily
     outputFamily where
   decide _ path _ := by
     rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
@@ -631,7 +630,15 @@ theorem indexed_game_bound :
 example (z : Stmt) (c : Bool) (i : Fin (z.1 + 1)) :
     indexedKnowledge.extractAlong z (path 7 c) (6, i) = some (13, i) := rfl
 
-/-! ### Public selection of dependent output carriers -/
+/-! ### Public selection of output carriers
+
+The prover's first message, a Boolean, selects the carrier of the output statement: `Fin 8` after
+`true`, `Fin 9` after `false`. Output statement types and output oracle bundles are plain types
+since the PR that made verifier outputs plain, so a tag carries the selection. The output
+statement is a pair `⟨b, v⟩` with `v : SelectedValue b`. The varying output oracle holds a tagged
+value of the same type. The runs and games below test the same behaviour as before, and the
+replays check that each tag equals the authored Boolean. The type-level statement that the output
+types follow the path has no plain counterpart and is gone. -/
 
 /-- An authored Boolean selects the output carrier before the original oracle round. -/
 abbrev selectedProtocol : OracleProtocol :=
@@ -642,13 +649,13 @@ def SelectedValue : Bool → Type
   | true => Fin 8
   | false => Fin 9
 
-/-- The output carrier depends on the authored message in the shape path. -/
-abbrev SelectedOutput (path : Path selectedProtocol) : Type := SelectedValue path.1
+/-- The output statement: the authored Boolean, tagging a value in the carrier it selects. -/
+abbrev SelectedOutput : Type := (b : Bool) × SelectedValue b
 
 /-- Read the numerical value without changing either selected carrier. -/
-def selectedValue : (b : Bool) → SelectedValue b → Nat
-  | true, x => x.val
-  | false, x => x.val
+def selectedValue : SelectedOutput → Nat
+  | ⟨true, x⟩ => x.val
+  | ⟨false, x⟩ => x.val
 
 /-- The same oracle message belongs to either finite carrier, as in the frozen verifier. -/
 def selectedMessage : (b : Bool) → Fin 8 → SelectedValue b
@@ -661,44 +668,51 @@ def selectedMessage : (b : Bool) → Fin 8 → SelectedValue b
   spec := fun _ => Fin 9
   answer m _ := m
 
-/-- The output oracle interface on the carrier selected by the authored Boolean. -/
-@[instance_reducible] def varyingInterface : (b : Bool) → OracleInterface (SelectedValue b)
-  | true => messageInterface
-  | false => wideInterface
+/-- Answer the unit query on a tagged value with the interface of its carrier:
+`messageInterface` after `true`, `wideInterface` after `false`. The answer keeps the tag. -/
+def varyingAnswer : SelectedOutput → SelectedOutput
+  | ⟨true, x⟩ => ⟨true, messageInterface.answer x ()⟩
+  | ⟨false, x⟩ => ⟨false, wideInterface.answer x ()⟩
 
-/-- The output oracle carrier and interface follow the authored Boolean too. -/
-@[instance_reducible] def varyingFamily (b : Bool) : OracleBundle :=
-  OracleBundle.ofIndexed (fun _ : PUnit => SelectedValue b) fun _ => varyingInterface b
+/-- The varying output oracle holds a tagged value and answers through the interface of its tag,
+so it covers both carriers. -/
+@[instance_reducible] def varyingInterface : OracleInterface SelectedOutput where
+  Query := Unit
+  spec := fun _ => SelectedOutput
+  answer x _ := varyingAnswer x
 
-/-- The frozen output oracle always has its original eight-element carrier. -/
-@[instance_reducible] def selectedFamily (_b : Bool) : OracleBundle := outputFamily
+/-- The varying output oracle bundle: one tagged oracle. -/
+@[instance_reducible] def varyingFamily : OracleBundle :=
+  OracleBundle.ofIndexed (fun _ : PUnit => SelectedOutput) fun _ => varyingInterface
 
-/-- Read the original oracle message and return it in the selected carrier. -/
+/-- Read the original oracle message and return it in the selected carrier, tagged with `b`. -/
 def readSelected (b : Bool) (path : Path (protocol rounds)) :
     OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds) path).spec))
-      (SelectedValue b) := by
+      SelectedOutput := by
   rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
   exact do
     let m ← pathLift []ₒ emptyFamily (protocol := protocol rounds)
       ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
-    pure (selectedMessage b m)
+    pure ⟨b, selectedMessage b m⟩
 
-/-- The selected output oracle answers from the actual sent oracle message. -/
+/-- The varying output oracle answers from the actual sent oracle message, tagged with `b`. -/
 def varyingMap (b : Bool) (path : Path (protocol rounds)) :
-    OracleMap (pathBundle emptyFamily (protocol rounds) path) (varyingFamily b) := by
+    OracleMap (pathBundle emptyFamily (protocol rounds) path) varyingFamily := by
   rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
   cases b
   · exact
-      { f := fun x _ => selectedMessage false x.2.1
+      { f := fun x _ => ⟨false, selectedMessage false x.2.1⟩
         impl := ⟨fun _ => do
           let m ← (OracleMap.snd emptyFamily (oracleMessageBundle (protocol rounds)
             ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩)).impl (.inl ())
-          pure (selectedMessage false m)⟩
+          pure ⟨false, selectedMessage false m⟩⟩
         law := fun _ _ => rfl }
   · exact
-      { f := fun x _ => x.2.1
-        impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds)
-          ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec.query (.inr (.inl q.2)))⟩
+      { f := fun x _ => ⟨true, x.2.1⟩
+        impl := ⟨fun _ => do
+          let m ← (OracleMap.snd emptyFamily (oracleMessageBundle (protocol rounds)
+            ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩)).impl (.inl ())
+          pure ⟨true, selectedMessage true m⟩⟩
         law := fun _ _ => rfl }
 
 /-- Frozen output-oracle data is routed unchanged from the sent oracle message. -/
@@ -713,27 +727,25 @@ def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
 
 /-- The suffix of the plain verifier at a fixed authored selector. -/
 def plainSuffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
-    (SelectedValue b) emptyFamily (selectedFamily b) where
+    SelectedOutput emptyFamily outputFamily where
   decide _ path _ := readSelected b path
   outputMap _ path _ := selectedMap b path
 
 /-- The suffix of the rejecting verifier at a fixed authored selector. -/
 def oracleSuffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
-    (SelectedValue b) emptyFamily (selectedFamily b) where
+    SelectedOutput emptyFamily outputFamily where
   decide _ path v := if (show Bool from v.1.2.1) then readSelected b path else failure
   outputMap _ path _ := selectedMap b path
 
 /-- The plain verifier has an authored statement carrier and the original output oracle. -/
 def plainVerifier : OracleVerifier []ₒ selectedProtocol Nat
-    SelectedOutput emptyFamily
-    (fun path => selectedFamily path.1) where
+    SelectedOutput emptyFamily outputFamily where
   decide _ path _ := readSelected path.1 path.2
   outputMap _ path _ := selectedMap path.1 path.2
 
 /-- The oracle verifier rejects false challenges independently of the authored shape branch. -/
 def selectedVerifier : OracleVerifier []ₒ selectedProtocol Nat
-    SelectedOutput emptyFamily
-    (fun path => selectedFamily path.1) where
+    SelectedOutput emptyFamily outputFamily where
   decide _ path v := if (show Bool from v.1.2.2.1) then readSelected path.1 path.2 else failure
   outputMap _ path _ := selectedMap path.1 path.2
 
@@ -756,25 +768,27 @@ def selectedAnswers (c : Bool) : QueryImpl ([]ₒ + challengeSpec oracleRoles se
 /-- Every selector and challenge returns the sent oracle message in its exact selected carrier. -/
 theorem plainScriptedRun_eq (b c : Bool) :
     evalWithAnswerFn (selectedAnswers c) (plainVerifier.run 0 (stmt 0).2 (selectedProver b)) =
-      ⟨selectedPath b 7 c, ⟨⟩, some (selectedMessage b 7, fun _ => (7 : Fin 8))⟩ := by
+      ⟨selectedPath b 7 c, ⟨⟩, some (⟨b, selectedMessage b 7⟩, fun _ => (7 : Fin 8))⟩ := by
   cases b <;> cases c <;> kernel_rfl
 
-/-- Replaying the rejecting verifier preserves its dependent claim on true and rejects false. -/
+/-- Replaying the rejecting verifier preserves its tagged claim on true and rejects false. -/
 theorem selectedScriptedRun_eq (b c : Bool) :
     evalWithAnswerFn (selectedAnswers c) (selectedVerifier.run 0 (stmt 0).2 (selectedProver b)) =
       ⟨selectedPath b 7 c, ⟨⟩,
-        if c then some (selectedMessage b 7, fun _ => (7 : Fin 8)) else none⟩ := by
+        if c then some (⟨b, selectedMessage b 7⟩, fun _ => (7 : Fin 8)) else none⟩ := by
   cases b <;> cases c <;> kernel_rfl
 
-/-- The exact dependent result type of a selected party run. -/
+/-- The result type of a selected party run. -/
 abbrev SelectedRunResult := Outcome oracleRoles selectedProtocol (fun _ => Unit)
-  (OracleVerifier.Output SelectedOutput fun path => selectedFamily path.1)
+  (OracleVerifier.Output SelectedOutput outputFamily)
 
-/-- The plain replay keeps the frozen message and challenge values, with a real dependent output. -/
+/-- The plain replay keeps the frozen message and challenge values. It reads the output value
+only when its tag is the authored Boolean of the run. -/
 def replayResult (b c : Bool) : OracleComp []ₒ (Nat × Bool × Nat) :=
   let summarize (r : SelectedRunResult) : Nat × Bool × Nat :=
     ((show Fin 8 from r.1.2.1).val, (show Bool from r.1.2.2.1),
-      (r.2.2.map fun claim => selectedValue r.1.1 claim.1).getD 0)
+      (r.2.2.bind fun claim =>
+        if claim.1.1 = r.1.1 then some (selectedValue claim.1) else none).getD 0)
   pure (summarize (evalWithAnswerFn (selectedAnswers c)
     (plainVerifier.run 0 (stmt 0).2 (selectedProver b))))
 
@@ -784,10 +798,12 @@ theorem replayResult_eq (b c : Bool) : replayResult b c = pure (7, c, 7) := by
   simp only [plainScriptedRun_eq]
   cases b <;> rfl
 
-/-- Decode an already computed dependent run, reading its actual returned output-oracle value. -/
+/-- Decode an already computed run, reading its actual returned output-oracle value. A claim
+whose tag is not the authored Boolean of the run reads as `none`. -/
 def selectedRunSummary (r : SelectedRunResult) : Nat × Bool × Option (Nat × Nat) :=
   ((show Fin 8 from r.1.2.1).val, (show Bool from r.1.2.2.1),
-    r.2.2.map (fun claim => (selectedValue r.1.1 claim.1, (claim.2 ⟨⟩).val)))
+    r.2.2.bind (fun claim => if claim.1.1 = r.1.1 then
+      some (selectedValue claim.1, (claim.2 ⟨⟩).val) else none))
 
 /-- The rejecting replay returns the same numerical statement and output-oracle value. -/
 def oracleReplayResult (b c : Bool) : Nat × Bool × Option (Nat × Nat) :=
@@ -818,8 +834,8 @@ theorem oracleReplayResult_eq (b c : Bool) :
 #eval oracleReplayResult true false
 
 /-- The selected suffix's accepted statement and output oracle data. -/
-def selectedClaim (b : Bool) (m : Fin 8) : SelectedValue b × (Unit → Fin 8) :=
-  (selectedMessage b m, fun _ => m)
+def selectedClaim (b : Bool) (m : Fin 8) : SelectedOutput × (Unit → Fin 8) :=
+  (⟨b, selectedMessage b m⟩, fun _ => m)
 
 /-- The full selected verdict and the suffix game use exactly the same accepted claim. -/
 theorem selectedVerdict (b c : Bool) (z : Stmt) (m : Fin 8) :
@@ -842,8 +858,8 @@ theorem oracleVerdict_prepend (b : Bool) (z : Stmt)
   cases b <;> kernel_rfl
 
 /-- The closed relation reads the output oracle without encoding its selected carrier. -/
-def selectedRelation (b : Bool) (_ : Stmt) (_ : OracleTranscript (protocol rounds))
-    (claim : SelectedValue b × (Unit → Fin 8)) (w : Nat) : Prop :=
+def selectedRelation (_b : Bool) (_ : Stmt) (_ : OracleTranscript (protocol rounds))
+    (claim : SelectedOutput × (Unit → Fin 8)) (w : Nat) : Prop :=
   w ≤ (claim.2 ⟨⟩).val
 
 /-- The original leaf-state equivalence holds in both authored finite carriers. -/
@@ -865,7 +881,7 @@ theorem fullTranscript_selectedClosedAccepted_iff (b : Bool) (z : Stmt)
 /-- An accepted selected claim satisfies the original leaf knowledge state. -/
 theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
     (tr : OracleTranscript (protocol rounds))
-    (claim : SelectedValue b × (Unit → Fin 8)) (w : Nat)
+    (claim : SelectedOutput × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict (oracleSuffixVerifier b) z tr = some claim)
     (related : selectedRelation b z tr claim w) : valid z tr w :=
   (fullTranscript_iff z tr w).mp ((fullTranscript_selectedClosedAccepted_iff b z tr w).mpr ⟨claim,
@@ -875,8 +891,8 @@ theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
 def selectedClosedGame (b : Bool)
     (adv : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit rounds × Nat)) :
     OracleComp (oracleSpec Stmt Unit rounds)
-      (Stmt × (tr : OracleTranscript selectedProtocol) ×
-        Option (SelectedValue tr.1 × (Unit → Fin 8)) × Nat) :=
+      (Stmt × OracleTranscript selectedProtocol × Option (SelectedOutput × (Unit → Fin 8)) ×
+        Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩,
     closedVerdict selectedVerifier r.1 ⟨b, r.2.1⟩, r.2.2⟩) <$>
     restoredExecution rounds adv
@@ -900,7 +916,7 @@ theorem selectedGame_bound (b : Bool)
   apply le_trans (le_of_eq ?_) h
   congr 1
 
-/-- The full dependent verdict agrees with the game for every possible table. -/
+/-- The full selected verdict agrees with the game for every possible table. -/
 theorem selectedGame_eval (b : Bool) (table : Table Stmt Unit rounds) :
     evalWithAnswerFn (QueryImpl.ofFn table) (selectedClosedGame b adversary) =
       ⟨stmt 0, selectedPath b 7 (table key),
@@ -908,7 +924,7 @@ theorem selectedGame_eval (b : Bool) (table : Table Stmt Unit rounds) :
   erw [selectedClosedGame, evalWithAnswerFn_map, restoredExecution_eval]
   rfl
 
-/-- The dependent-output game returns the same verdict as replaying the real parties. -/
+/-- The selected-output game returns the same verdict as replaying the real parties. -/
 theorem selectedGame_eval_run (b : Bool) (table : Table Stmt Unit rounds) :
     let game := evalWithAnswerFn (QueryImpl.ofFn table) (selectedClosedGame b adversary)
     evalWithAnswerFn (selectedAnswers (table key))
@@ -918,13 +934,13 @@ theorem selectedGame_eval_run (b : Bool) (table : Table Stmt Unit rounds) :
   exact selectedScriptedRun_eq b (table key)
 
 /-- The plain relation keeps challenge-based acceptance while its carrier is authored. -/
-def selectedPlainRelation (b : Bool) (_ : Stmt) (tr : OracleTranscript (protocol rounds))
-    (out : SelectedValue b) (w : Nat) : Prop :=
-  (show Bool from tr.2.1) = true ∧ w ≤ selectedValue b out
+def selectedPlainRelation (_b : Bool) (_ : Stmt) (tr : OracleTranscript (protocol rounds))
+    (out : SelectedOutput) (w : Nat) : Prop :=
+  (show Bool from tr.2.1) = true ∧ w ≤ selectedValue out
 
 /-- The always-returning plain verifier satisfies the original leaf-state relation. -/
 theorem fullTranscript_of_selectedAccepted (b : Bool) (z : Stmt)
-    (tr : OracleTranscript (protocol rounds)) (out : SelectedValue b) (w : Nat)
+    (tr : OracleTranscript (protocol rounds)) (out : SelectedOutput) (w : Nat)
     (accepted : verdict (plainSuffixVerifier b) z tr = some out)
     (related : selectedPlainRelation b z tr out w) : valid z tr w := by
   rcases tr with ⟨m, ⟨c, ⟨⟩⟩⟩
@@ -934,7 +950,7 @@ theorem fullTranscript_of_selectedAccepted (b : Bool) (z : Stmt)
 def selectedPlainGame (b : Bool)
     (adv : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit rounds × Nat)) :
     OracleComp (oracleSpec Stmt Unit rounds)
-      (Stmt × (tr : OracleTranscript selectedProtocol) × Option (SelectedValue tr.1) × Nat) :=
+      (Stmt × OracleTranscript selectedProtocol × Option SelectedOutput × Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩, verdict plainVerifier r.1 ⟨b, r.2.1⟩, r.2.2⟩) <$>
     restoredExecution rounds adv
 
@@ -943,7 +959,7 @@ theorem selected_actual_game_bound (b : Bool) :
     Pr{let r ← ((StatefulOracle.cached _).experiment
       (selectedPlainGame b adversary).liftCompRight)}[
       (∃ out, r.2.2.1 = some out ∧ (show Bool from r.2.1.2.2.1) = true ∧
-        r.2.2.2 ≤ selectedValue r.2.1.1 out) ∧
+        r.2.2.2 ≤ selectedValue out) ∧
       ∀ wit ∈ knowledge.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤ 1 / 2 := by
   let experiment : ProbComp (Stmt × OracleTranscript (protocol rounds) × Nat) :=
     ((StatefulOracle.cached _).experiment (restoredExecution rounds adversary).liftCompRight)
@@ -973,7 +989,7 @@ theorem fullTranscript_selectedAccepted_iff (b : Bool) (z : Stmt)
   erw [fullTranscript_iff]
   rcases tr with ⟨m, ⟨c, ⟨⟩⟩⟩
   have obs : verdict (plainSuffixVerifier b) z (path m c) =
-      some (selectedMessage b m) := by cases b <;> rfl
+      some ⟨b, selectedMessage b m⟩ := by cases b <;> rfl
   erw [obs]
   cases b <;> constructor
   · intro h
@@ -1015,7 +1031,7 @@ theorem selected_actual_oracle_game_bound (b : Bool) :
       ∀ wit ∈ knowledge.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤ 1 / 2 := by
   simpa [rounds] using selectedGame_bound b adversary 0 trivial
 
-/-- Both uniformly coin-selected adversaries retain the dependent-output bound. -/
+/-- Both uniformly coin-selected adversaries retain the selected-output bound. -/
 theorem selected_actual_coin_game_bound (b : Bool) :
     Pr{let r ← ((OptionT.lift ($ᵗ Bool) : OptionT ProbComp Bool) >>= fun coin =>
       OptionT.lift ((StatefulOracle.cached _).experiment
@@ -1029,7 +1045,7 @@ theorem selected_actual_coin_game_bound (b : Bool) :
   apply le_trans (selectedGame_bound b (coinAdversary coin) 0 (by cases coin <;> trivial))
   simp [rounds]
 
-/-- Failed private coins give zero mass for the dependent-output game as well. -/
+/-- Failed private coins give zero mass for the selected-output game as well. -/
 example (b : Bool) :
     Pr{let _r ← ((failure : OptionT ProbComp Bool) >>= fun coin => OptionT.lift
       ((StatefulOracle.cached _).experiment
@@ -1037,22 +1053,23 @@ example (b : Bool) :
     0 := by
   simp [failure_bind]
 
-/-- Additional coverage allows the output oracle's carrier and interface to vary by public path. -/
+/-- Additional coverage: the tag of the output oracle, and so the carrier and interface it answers
+through, follow the public path. -/
 def varyingVerifier : OracleVerifier []ₒ selectedProtocol Nat SelectedOutput
-    emptyFamily (fun path' => varyingFamily path'.1) where
+    emptyFamily varyingFamily where
   decide _ path' _ := readSelected path'.1 path'.2
   outputMap _ path' _ := varyingMap path'.1 path'.2
 
-/-- Both path-selected oracle families answer with the original message's numerical value. -/
+/-- Both path-selected tags answer with the original message's numerical value. -/
 example (b c : Bool) (z : Stmt) (m : Fin 8) :
     closedVerdict varyingVerifier z (selectedPath b m c) =
-      some (selectedMessage b m, fun _ => selectedMessage b m) := by
+      some (⟨b, selectedMessage b m⟩, fun _ => ⟨b, selectedMessage b m⟩) := by
   cases b <;> rfl
 
-/-- A full restoration game whose returned output oracle family actually varies by shape path. -/
+/-- A full restoration game whose returned output oracle has the tag of the shape path. -/
 def varyingGame (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
-    (Stmt × (tr : OracleTranscript selectedProtocol) ×
-      Option (SelectedValue tr.1 × (Unit → SelectedValue tr.1)) × Nat) :=
+    (Stmt × OracleTranscript selectedProtocol ×
+      Option (SelectedOutput × (Unit → SelectedOutput)) × Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩, closedVerdict varyingVerifier r.1 ⟨b, r.2.1⟩,
     r.2.2⟩) <$> restoredExecution rounds adversary
 
@@ -1060,13 +1077,13 @@ def varyingGame (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
 example (b : Bool) (table : Table Stmt Unit rounds) :
     evalWithAnswerFn (QueryImpl.ofFn table) (varyingGame b) =
       ⟨stmt 0, selectedPath b 7 (table key),
-        some (selectedMessage b 7, fun _ => selectedMessage b 7), 6⟩ := by
+        some (⟨b, selectedMessage b 7⟩, fun _ => ⟨b, selectedMessage b 7⟩), 6⟩ := by
   erw [varyingGame, evalWithAnswerFn_map, restoredExecution_eval]
   cases b <;> rfl
 
 /-- Rejection on false has no related claim in either authored output carrier. -/
 example (b : Bool) (z : Stmt) (m : Fin 8)
-    (relation : SelectedValue b × (Unit → Fin 8) → Prop) :
+    (relation : SelectedOutput × (Unit → Fin 8) → Prop) :
     ¬ ∃ claim, closedVerdict selectedVerifier z (selectedPath b m false) = some claim ∧
       relation claim := by
   erw [selectedVerdict]
