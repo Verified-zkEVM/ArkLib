@@ -16,7 +16,7 @@ marked "intended, not existing" specify work; the other blocks quote `main`.
 
 ### 1. Adversary models carry resources
 
-On `main` an adversary model is a class of adversaries and the law of each one's run
+On `main` an adversary model is a class of adversaries and the distribution of each one's run
 (`ArkLib/Interactive/Security/Model.lean:64`):
 
 ```lean
@@ -59,10 +59,10 @@ structure AdversaryModel (StmtIn Outcome : Type) where
   (for example `AdversaryModel.knowledgeSoundnessWith`,
   `ArkLib/Interactive/Security/KnowledgeSoundness.lean:99`) go away, and every event is
   measurable for `⊤`. Record D9 leaves open whether a quantum outcome is a measure on a smaller
-  sigma algebra. A law on a smaller sigma algebra does not by itself give a measure on all subsets
-  with the same meaning. The quantum model is therefore an instance only with evidence that its
-  outcome is a discrete law; otherwise the generic model keeps a measurable-space parameter, and
-  the classical wrappers fix it to `⊤` (open point 11).
+  sigma algebra. A distribution on a smaller sigma algebra does not by itself give a measure on all
+  subsets with the same meaning. The quantum model is therefore an instance only with evidence that
+  its outcome is a discrete distribution; otherwise the generic model keeps a measurable-space
+  parameter, and the classical wrappers fix it to `⊤` (open point 11).
 
 The instances below are models, not new definitions of soundness:
 
@@ -80,7 +80,7 @@ the classical soundness model fixes it to `Unit`. One lemma covers the other out
 
 ```lean
 -- intended, not existing
-/-- Mapping a prover's output does not change the law of the transcript and the verdict. -/
+/-- Mapping a prover's output does not change the distribution of the transcript and verdict. -/
 theorem run_mapOutput (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn)
     (P : ProverStrategy ambient protocol (fun _ => Out)) (f : Out → Out') :
     (fun o => (o.1, o.2.2)) <$> V.run stmt (P.mapOutput f) =
@@ -91,7 +91,7 @@ theorem run_mapOutput (V : Verifier ambient protocol StmtIn StmtOut) (stmt : Stm
 
 ### 2. Extraction interfaces carry resources and a marginal slack
 
-On `main` an extraction interface fixes the extractors, the joint law of the run and the
+On `main` an extraction interface fixes the extractors, the joint distribution of the run and the
 extracted witness, and a cost in `ℝ≥0∞` (`ArkLib/Interactive/Security/Extractor.lean:59`).
 Knowledge soundness bounds that cost by a budget in `ℝ≥0∞` and requires the run's marginal to be
 exactly the model's outcome (`KnowledgeSoundness.lean:99–112`). Rework 5 makes the outcome
@@ -140,8 +140,8 @@ def AdversaryModel.knowledgeSoundnessWith (M : AdversaryModel StmtIn Outcome)
   `Measure.statEDist` from VCVio's `ToMathlib/MeasureTheory/Measure/TotalVariation.lean`, the
   supremum over events of `ENNReal.absDiff (μ s) (ν s)`, in `ℝ≥0∞`. VCVio's `measureTVDist` and
   `measureETVDist` (`VCVio/EvalDist/MeasureTVDist/Basic.lean`) are the same distance between the
-  laws of two computations. The extraction experiment is a measure, and `statEDist` applies to
-  it directly.
+  output distributions of two computations. The extraction experiment is a measure, and `statEDist`
+  applies to it directly.
 
 ### 3. Zero knowledge: distinguisher and simulator interfaces
 
@@ -196,17 +196,17 @@ for all related pairs (`ArkLib/Interactive/Security/ZeroKnowledge.lean:101–115
 keeps both: `ε stmt ()` is today's `error stmt` when `DM.Resource := Unit`.
 
 **A distinguisher reads one sample, not the distribution.** Suppose instead a distinguisher were
-a function of the view's law, `prob : Dist → StmtIn → Measure View → ℝ≥0∞`. Then the function
-that returns `1` on the honest law and `0` on every other measure is a distinguisher. Its
-advantage is `1` against every simulator that is not exact. Statistical zero knowledge with any
-error below `1` would then force perfect simulation, and the supremum over distinguishers would
-not be the statistical distance. A computational notion would fail too, since "efficient" constrains
-a program that samples and decides, not a function on measures.
+a function of the view's distribution, `prob : Dist → StmtIn → Measure View → ℝ≥0∞`. Then the
+function that returns `1` on the honest distribution and `0` on every other measure is a
+distinguisher. Its advantage is `1` against every simulator that is not exact. Statistical zero
+knowledge with any error below `1` would then force perfect simulation, and the supremum over
+distinguishers would not be the statistical distance. A computational notion would fail too, since
+"efficient" constrains a program that samples and decides, not a function on measures.
 
 **`hvzk` becomes the statistical instance.** Its distinguishers are events,
 `Dist := Set (Option View)`, with `Resource := Unit`, `ε stmt () := error stmt`, and the test
 `fun S _ v => pure (decide (v ∈ S))` under classical decidability. The supremum of the advantage
-over these tests is `Measure.statEDist` of the two laws by the definition of `statEDist`.
+over these tests is `Measure.statEDist` of the two distributions by the definition of `statEDist`.
 Rework 8 proves `hvzk_iff` against today's `discreteTVDist` form, and proves that randomized tests
 reach the same supremum.
 
@@ -240,8 +240,8 @@ it through `toPlain` (record D11). It is one more extraction interface in the se
   rerun engine and tree finder belong in VCVio; ArkLib supplies the instances and consumers.
 - **VCVio's rerun engine** (at ArkLib's VCVio pin, `VCVio/CryptoFoundations/Rewinding/`).
   `ResetPolicy` (`Basic.lean:44`) splits an oracle's state into a persistent world and a cursor
-  local to one execution. `ResetPolicy.faithful` says one execution has the honest law, and the
-  field `frozen` says a completed query is answered the same way in any larger world.
+  local to one execution. `ResetPolicy.faithful` says one execution has the honest distribution, and
+  the field `frozen` says a completed query is answered the same way in any larger world.
   `rerunSpec Q α := Q →ₒ α` (`Basic.lean:91`) is the interface of complete reruns: a query `q`
   selects one complete run. `ResetPolicy.rerun` (`Basic.lean:104`) answers it by running the
   selected computation from `P.begin` in the current world, and returns the output with the
@@ -392,8 +392,8 @@ The harness is defined by recursion on the protocol and the strategy, in the sam
   log. It then runs the verifier on the completed transcript and returns the output, the verdict,
   the query logs and the handles it recorded.
 
-The main run is this recursion from the root. By `ResetPolicy.faithful`, its law is the honest
-law of the run, which is the model's outcome.
+The main run is this recursion from the root. By `ResetPolicy.faithful`, its distribution is the
+honest distribution of the run, which is the model's outcome.
 
 #### 5.5 Rewinding extractors and their cost
 
@@ -421,8 +421,8 @@ continues from the full state after the run (`classicalStraightLine`, `Extractor
 fault or timeout is recorded as the returned value `none` on the fixed main-run outcome. The
 extractor's `OptionT` failure becomes `none`, a truncated extractor that reaches its cap returns
 `none`, and a failed resume is already `none` (section 5.2). The cost spent on that path is kept
-with the returned value. The joint law then has mass at most one, and its projection to the
-main-run outcome is the main run's law.
+with the returned value. The joint distribution then has mass at most one, and its projection to the
+main-run outcome is the main run's distribution.
 
 **Cost.** The cost of an extractor against an adversary is its number of `rewindSpec` queries,
 lookups that fail included. The main run is not a resume and is not counted; a statement that
@@ -443,15 +443,15 @@ Charging each resume by declared oracle-query costs, or by a charge the run repo
 counting it as one, uses VCVio's `chargedAttempt` and `costAdapter`.
 
 **The interface.** `ExtractionInterface.rewinding P` (intended name) has `Ext :=
-RewindingExtractor …`, one of the two costs above, and as `experiment` the law of the main run
-followed by the extractor with `rewindSpec` answered by the harness. Under the failure convention
-above, the marginal condition holds with `δ = 0`: the extractor acts only after the main run, it
-loses no mass, and the main run has the model's law. Without that convention, lost mass enters
-`δ`. `classicalStraightLine_marginal_tagged` (`ArkLib/Interactive/Security/Extractor.lean:554`)
-proves the same for straight-line extractors. The classical interfaces stay nested as in record
-D9, section 4. A query-log extractor is a rewinding extractor that never resumes: it receives the
-same transcript, output and logs. Straight-line knowledge therefore implies rewinding knowledge
-with cost `0`.
+RewindingExtractor …`, one of the two costs above, and as `experiment` the distribution of the main
+run followed by the extractor with `rewindSpec` answered by the harness. Under the failure
+convention above, the marginal condition holds with `δ = 0`: the extractor acts only after the main
+run, it loses no mass, and the main run has the model's distribution. Without that convention, lost
+mass enters `δ`. `classicalStraightLine_marginal_tagged`
+(`ArkLib/Interactive/Security/Extractor.lean:554`) proves the same for straight-line extractors. The
+classical interfaces stay nested as in record D9, section 4. A query-log extractor is a rewinding
+extractor that never resumes: it receives the same transcript, output and logs. Straight-line
+knowledge therefore implies rewinding knowledge with cost `0`.
 
 #### 5.6 Consumers and target bounds
 
@@ -480,19 +480,19 @@ Targets 2 to 4 assume the following hypotheses, and fail without them:
 - the finder searches for the same event that the knowledge game tests: an accepting run whose
   outcome is valid for the input statement (`valid stmt obs`, section 2).
 
-A counterexample shows why the challenge law matters. Take one Boolean challenge and `k = 2`, let
-the main run's challenge oracle always return `true`, and let the verifier accept exactly on
-`true`. Then the main run accepts with probability `1` and `κ = 1/2`, but no accepting tree with
-two leaves exists.
+A counterexample shows why the challenge distribution matters. Take one Boolean challenge and
+`k = 2`, let the main run's challenge oracle always return `true`, and let the verifier accept
+exactly on `true`. Then the main run accepts with probability `1` and `κ = 1/2`, but no accepting
+tree with two leaves exists.
 
 1. *Resume is a frozen rerun.* Let `h` be a handle of the main run. Project the answer to
    `(h, script)` to its transcript, prover output and verdict. This drops handle allocation (the
    `handles` field and the IDs of new entries) and the resume's logs, which hold only the queries
    after `h.node`, while a complete rerun's logs also hold the replayed prefix. The projection has
-   the law of the transcript, output and verdict of a complete frozen rerun (`ResetPolicy.rerun`
-   on `rerunSpec`) under a combined challenge script: the challenges recorded for the prefix
-   before `h.node`, and `script` from `h.node` on. A statement about logs compares the resume's
-   logs with the rerun's logs after the replayed prefix is removed.
+   the distribution of the transcript, output and verdict of a complete frozen rerun
+   (`ResetPolicy.rerun` on `rerunSpec`) under a combined challenge script: the challenges recorded
+   for the prefix before `h.node`, and `script` from `h.node` on. A statement about logs compares
+   the resume's logs with the rerun's logs after the replayed prefix is removed.
    Both runs share the same extended world, or the same eager table. After a resume has run once,
    a repeat conditioned on that history sees the answers it fixed; the equation holds against a
    rerun with the same history. To bring `ResetPolicy.finder_bounds` and `thresholdFinder` to the
@@ -536,8 +536,8 @@ then a weaker statement.
 **Measurable spaces inside.** Security statements on `main` carry discrete measurable-space
 binders on statements, outcomes and witness families. With `⊤` inside the definitions every
 event is measurable and the binders go away. Nothing is lost for the classical models, whose
-outcomes are laws of discrete computations. The quantum model needs the evidence that section 1
-asks for.
+outcomes are distributions of discrete computations. The quantum model needs the evidence that
+section 1 asks for.
 
 **A test-based distinguisher**, for the reason given in section 3.
 
@@ -618,6 +618,6 @@ Questions for the maintainer, mostly about rewinding:
    extractor with truncation as a corollary, or the capped extractor with its own error.
 10. **Resources elsewhere.** Whether the round-by-round notions, which take no adversary model,
     also take resource-typed errors.
-11. **Quantum outcomes.** Whether record D9's quantum model can supply a discrete outcome law.
-    If it can, `⊤` serves every model; if not, the generic model keeps a measurable-space
-    parameter (section 1).
+11. **Quantum outcomes.** Whether record D9's quantum model can supply a discrete outcome
+    distribution. If it can, `⊤` serves every model; if not, the generic model keeps a
+    measurable-space parameter (section 1).

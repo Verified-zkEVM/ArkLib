@@ -174,13 +174,13 @@ def ChallengeNode.erase :
     ChallengeNode plainRoles protocol.toPlain → ChallengeNode oracleRoles protocol
 ```
 
-together with a correspondence between full prefixes. Challenge laws and node-indexed errors pull
-back along the map: the plain challenge oracle answers node `n` with the oracle protocol's law at
-`n.erase`, and a round-by-round error `ε` on oracle nodes becomes `ε ∘ ChallengeNode.erase`.
-Record D7 indexes round-by-round errors by challenge node. Each round-by-round equivalence is
-therefore stated with these pullbacks. A shared handler, such as a cached challenge oracle, keys
-its queries by the erased node wherever the oracle experiment shares a challenge between
-payloads.
+together with a correspondence between full prefixes. Challenge distributions and node-indexed
+errors pull back along the map: the plain challenge oracle answers node `n` with the oracle
+protocol's distribution at `n.erase`, and a round-by-round error `ε` on oracle nodes becomes
+`ε ∘ ChallengeNode.erase`. Record D7 indexes round-by-round errors by challenge node. Each
+round-by-round equivalence is therefore stated with these pullbacks. A shared handler, such as a
+cached challenge oracle, keys its queries by the erased node wherever the oracle experiment shares a
+challenge between payloads.
 
 Soundness, knowledge soundness and both round-by-round notions of an oracle verifier are then
 defined as the plain notions of `V.toPlain`, with round-by-round errors pulled back along
