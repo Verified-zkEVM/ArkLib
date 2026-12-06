@@ -45,8 +45,7 @@ def embedSaltedVerifier (Salt : Type) (V : _root_.Verifier oSpec StmtIn StmtOut 
 /-- The legacy reduction `R` on the plain tree: the embedded `R.prover` paired with the embedded
 `R.verifier`. -/
 def embedReduction (R : _root_.Reduction oSpec StmtIn WitIn StmtOut WitOut pSpec) :
-    Interactive.Reduction oSpec (protocol pSpec) StmtIn (fun _ => WitIn) StmtOut
-      (fun _ => StmtOut × WitOut) where
+    Interactive.Reduction oSpec (protocol pSpec) StmtIn WitIn StmtOut WitOut where
   prover stmt wit := (embedProver R.prover stmt wit).withCoins
   verifier := embedVerifier R.verifier
 

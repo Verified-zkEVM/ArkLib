@@ -43,15 +43,14 @@ abbrev HonestVerifierSimulator {ι : Type} (ambient : OracleSpec ι) (StmtIn : T
 namespace Reduction
 
 variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-  {StmtIn : Type} {WitIn : StmtIn → Type} {StmtOut : Type} {ProverOut : Transcript
-      protocol → Type}
-  (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut)
+  {StmtIn WitIn StmtOut WitOut : Type}
+  (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
 
 /-- Run the honest prover against the verifier and keep the verifier's view: the path, the
 public transcript, and the log of the verifier's world queries. The prover's terminal output
 computation runs with all its effects before the verifier decides. The prover's private coins and
 world queries are not part of the view. -/
-def viewProgram (stmt : StmtIn) (wit : WitIn stmt) :
+def viewProgram (stmt : StmtIn) (wit : WitIn) :
     OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
       (HonestVerifierView ambient protocol) := do
   let ⟨⟨tr, _, _⟩, _, verifierLog⟩ ← R.verifier.runWithLog stmt (R.prover stmt wit)
@@ -59,7 +58,7 @@ def viewProgram (stmt : StmtIn) (wit : WitIn stmt) :
 
 /-- The view program runs the prover, then logs the verifier's decision on its transcript.
 The prover's query log does not affect the view. -/
-theorem viewProgram_eq_bind (stmt : StmtIn) (wit : WitIn stmt) :
+theorem viewProgram_eq_bind (stmt : StmtIn) (wit : WitIn) :
     R.viewProgram stmt wit = (do
       let result ← Interaction.TwoParty.Lens.run protocol
         ((R.prover stmt wit).simulate QueryImpl.proverWithCoins)
@@ -69,7 +68,7 @@ theorem viewProgram_eq_bind (stmt : StmtIn) (wit : WitIn stmt) :
         (simulateQ QueryImpl.verifierWithCoins.withLogging
           (R.verifier.verify stmt tr).run).run
       pure ⟨tr.path, ⟨tr, rfl⟩, log⟩) := by
-  let finish (result : (tr : Transcript protocol) × ProverOut tr × Unit) :
+  let finish (result : (_ : Transcript protocol) × (StmtOut × WitOut) × Unit) :
       OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
         (HonestVerifierView ambient protocol) := do
     let tr := result.1
@@ -87,7 +86,7 @@ variable [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
 /-- Sample the honest verifier's view, as in [CO25, Definition 7.2], with the verifier's world
 queries added. The experiment initializes `world`, draws fresh uniform challenges and private
 coins, runs the prover and its terminal computation, and then runs the verifier's decision. -/
-def honestVerifierView (stmt : StmtIn) (wit : WitIn stmt) : ProbComp (HonestVerifierView
+def honestVerifierView (stmt : StmtIn) (wit : WitIn) : ProbComp (HonestVerifierView
     ambient protocol) :=
   (world.prod (.fresh _)).experiment (R.viewProgram stmt wit)
 
@@ -97,7 +96,7 @@ tagged with `some`, so simulator failure counts towards the distance. Each hones
 starts with a freshly initialized world. The distance condition of [CO25, §7.1, Definition 7.3]
 and [ChiesaYogev2024, Definitions 13.1.6–13.1.7] applies here to an unrestricted simulator. -/
 def hvzkWith (inputRelation : Relation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt
-    → WitIn stmt)
+    → WitIn)
     (simulator : HonestVerifierSimulator ambient StmtIn protocol) (error : StmtIn → ℝ≥0∞) :
     Prop :=
   ∀ stmt w, inputRelation.rel stmt w →
@@ -108,12 +107,12 @@ def hvzkWith (inputRelation : Relation StmtIn) (witness : ∀ stmt, inputRelatio
 the stated error on every related statement and witness. The simulator receives only the
 statement. -/
 def hvzk (inputRelation : Relation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt →
-    WitIn stmt)
+    WitIn)
     (error : StmtIn → ℝ≥0∞) : Prop :=
   ∃ simulator, R.hvzkWith world inputRelation witness simulator error
 
 variable {R world} {inputRelation : Relation StmtIn} {witness : ∀ stmt,
-    inputRelation.Witness stmt → WitIn stmt}
+    inputRelation.Witness stmt → WitIn}
 
 /-- A simulator that achieves one error bound also achieves any larger pointwise bound. -/
 theorem hvzkWith_mono {simulator : HonestVerifierSimulator ambient StmtIn protocol}

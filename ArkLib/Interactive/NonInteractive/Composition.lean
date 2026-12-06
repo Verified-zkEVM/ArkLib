@@ -23,9 +23,7 @@ open PFunctor FreeM OracleSpec OracleComp Oracle MeasureTheory
 open scoped ENNReal
 
 variable {ι StmtIn M P₁ P₂ : Type} {ambient : OracleSpec ι} {StmtOut : Type}
-  {WitIn : StmtIn → Type} {U : M → Type}
-  {ProverOut₁ : Transcript (Protocol.narg P₁) → Type}
-  {ProverOut₂ : Transcript (Protocol.narg P₂) → Type}
+  {WitIn WitMid WitOut : Type}
 
 /-- Check both proofs in order. A rejection from either verifier rejects the pair. -/
 def Verifier.seq (V₁ : Verifier ambient StmtIn P₁ M) (V₂ : Verifier ambient M P₂
@@ -37,17 +35,15 @@ def Verifier.seq (V₁ : Verifier ambient StmtIn P₁ M) (V₂ : Verifier ambien
     let middle ← V₁.verify stmt ⟨a, ()⟩
     V₂.verify middle ⟨b, ()⟩
 
-/-- Compose two reductions into a single proof pair. The prover obtains the middle statement
-and witness by applying `middle` to the first prover's output. The verifier uses the first
-decision's accepted statement to check the second proof. -/
-def Reduction.seq (R₁ : Reduction ambient StmtIn WitIn P₁ M ProverOut₁)
-    (middle : ∀ tr, ProverOut₁ tr → (m : M) × U m) (R₂ : Reduction ambient M U P₂ StmtOut
-      ProverOut₂) :
-    Reduction ambient StmtIn WitIn (P₁ × P₂) StmtOut (fun tr => ProverOut₂ ⟨tr.1.2,
-      ()⟩) where
+/-- Compose two reductions into a single proof pair. The second prover starts from the middle
+statement and witness that the first prover outputs. The verifier uses the first decision's
+accepted statement to check the second proof. -/
+def Reduction.seq (R₁ : Reduction ambient StmtIn WitIn P₁ M WitMid)
+    (R₂ : Reduction ambient M WitMid P₂ StmtOut WitOut) :
+    Reduction ambient StmtIn WitIn (P₁ × P₂) StmtOut WitOut where
   prover stmt wit := do
     let ⟨a, finish⟩ ← R₁.prover stmt wit
-    let ⟨m, u⟩ := middle ⟨a, ()⟩ (← finish)
+    let ⟨m, u⟩ ← finish
     let ⟨b, out⟩ ← R₂.prover m u
     return ⟨(a, b), out⟩
   verifier := Verifier.seq R₁.verifier R₂.verifier

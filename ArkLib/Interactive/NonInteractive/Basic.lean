@@ -121,13 +121,12 @@ abbrev Verifier {ι : Type} (ambient : OracleSpec ι) (StmtIn ProofType : Type)
     (StmtOut : Type) :=
   Interactive.Verifier ambient (Protocol.narg ProofType) StmtIn StmtOut
 
-/-- A reduction in which the honest prover uses private coins and `ambient` to send one proof.
-The prover's local output may depend on the proof. A unit output statement makes the verifier's
-verdict an accept-or-reject decision. -/
-abbrev Reduction {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
-    (WitIn : StmtIn → Type) (ProofType : Type) (StmtOut : Type)
-    (ProverOut : Transcript (Protocol.narg ProofType) → Type) :=
-  Interactive.Reduction ambient (Protocol.narg ProofType) StmtIn WitIn StmtOut ProverOut
+/-- A reduction in which the honest prover uses private coins and `ambient` to send one proof,
+then outputs a statement of type `StmtOut` and a witness of type `WitOut`. A unit output
+statement makes the verifier's verdict an accept-or-reject decision. -/
+abbrev Reduction {ι : Type} (ambient : OracleSpec ι)
+    (StmtIn WitIn ProofType StmtOut WitOut : Type) :=
+  Interactive.Reduction ambient (Protocol.narg ProofType) StmtIn WitIn StmtOut WitOut
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
   {StmtOut : Type} {ProverOut : Transcript (Protocol.narg ProofType) → Type}

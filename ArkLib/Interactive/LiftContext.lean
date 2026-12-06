@@ -61,27 +61,24 @@ structure StatementLens {P : PFunctor.{uA, 0}} (protocol : FreeM P Unit)
 /-- Project an outer input witness to an inner one, and lift the inner prover's output on a
 completed transcript back to an outer one. -/
 structure WitnessLens {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
-    (protocol : FreeM P Unit) {OuterIn InnerIn : Type} (projStmt : OuterIn → InnerIn)
-    (OuterWit : OuterIn → Type) (InnerWit : InnerIn → Type)
-    (OuterOut : Generic.Transcript roles protocol → Type)
-    (InnerOut : Generic.Transcript roles protocol →
-      Type) where
-  /-- The inner input witness, for the projected inner statement. -/
-  proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)
-  /-- The outer prover output from the outer input and the inner prover output. -/
-  lift : (stmt : OuterIn) → OuterWit stmt → (tr : Generic.Transcript roles protocol) → InnerOut tr →
-    OuterOut tr
+    (protocol : FreeM P Unit) (OuterIn : Type) (OuterWit InnerWit : Type)
+    (OuterOut InnerOut : Type) where
+  /-- The inner input witness. -/
+  proj : OuterIn → OuterWit → InnerWit
+  /-- The outer prover output from the outer input, the completed transcript and the inner prover
+  output. -/
+  lift : OuterIn → OuterWit → Generic.Transcript roles protocol → InnerOut → OuterOut
 
-/-- A statement lens and a witness lens over the same outer input statement. -/
+/-- A statement lens and a witness lens over the same outer input statement. The witness lens
+lifts the inner prover's output statement and witness to outer ones. -/
 structure ContextLens {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
-    (protocol : FreeM P Unit) (OuterIn : Type) (InnerIn : Type)
-    (OuterWit : OuterIn → Type) (InnerWit : InnerIn → Type)
-    (OuterStmtOut InnerStmtOut : Type)
-    (OuterOut InnerOut : Generic.Transcript roles protocol → Type) where
+    (protocol : FreeM P Unit) (OuterIn InnerIn : Type) (OuterWit InnerWit : Type)
+    (OuterStmtOut InnerStmtOut : Type) (OuterWitOut InnerWitOut : Type) where
   /-- The statement part. -/
   stmt : StatementLens protocol OuterIn InnerIn OuterStmtOut InnerStmtOut
   /-- The witness part. -/
-  wit : WitnessLens roles protocol stmt.proj OuterWit InnerWit OuterOut InnerOut
+  wit : WitnessLens roles protocol OuterIn OuterWit InnerWit (OuterStmtOut × OuterWitOut)
+    (InnerStmtOut × InnerWitOut)
 
 /-- A statement lens with the maps that knowledge extraction runs backwards: an outer output
 witness projects to an inner one, and an inner input witness lifts to an outer one using the
@@ -105,14 +102,12 @@ structure ExtractorLens {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly
 Every node slot is the inner prover's slot. -/
 def Generic.ProverStrategy.liftContext {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : FreeM P Unit}
-    {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
-    {OuterOut InnerOut : Generic.Transcript roles protocol → Type}
+    {OuterIn InnerIn OuterWit InnerWit OuterOut InnerOut : Type}
     (proj : OuterIn → InnerIn)
-    (lens : WitnessLens roles protocol proj OuterWit InnerWit OuterOut InnerOut)
-    (prover : (stmt : InnerIn) → InnerWit stmt →
-      Generic.ProverStrategy roles ambient protocol InnerOut)
-    (stmt : OuterIn) (wit : OuterWit stmt) :
-    Generic.ProverStrategy roles ambient protocol OuterOut :=
+    (lens : WitnessLens roles protocol OuterIn OuterWit InnerWit OuterOut InnerOut)
+    (prover : InnerIn → InnerWit → Generic.ProverStrategy roles ambient protocol fun _ => InnerOut)
+    (stmt : OuterIn) (wit : OuterWit) :
+    Generic.ProverStrategy roles ambient protocol fun _ => OuterOut :=
   Strategy.mapOutput (lens.lift stmt wit) (prover (proj stmt) (lens.proj stmt wit))
 
 /-- Decide with the inner verifier on the projected statement and lift an accepted output. -/
@@ -125,14 +120,11 @@ def Verifier.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol 
 
 /-- Lift both parties of a reduction along a context lens. -/
 def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : Protocol}
-    {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
-    {OuterStmtOut InnerStmtOut : Type}
-    {OuterOut InnerOut : Transcript protocol → Type}
+    {OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut OuterWitOut InnerWitOut : Type}
     (lens : ContextLens plainRoles protocol OuterIn InnerIn OuterWit InnerWit OuterStmtOut
-      InnerStmtOut
-      OuterOut InnerOut)
-    (R : Reduction ambient protocol InnerIn InnerWit InnerStmtOut InnerOut) :
-    Reduction ambient protocol OuterIn OuterWit OuterStmtOut OuterOut where
+      InnerStmtOut OuterWitOut InnerWitOut)
+    (R : Reduction ambient protocol InnerIn InnerWit InnerStmtOut InnerWitOut) :
+    Reduction ambient protocol OuterIn OuterWit OuterStmtOut OuterWitOut where
   prover := Generic.ProverStrategy.liftContext lens.stmt.proj lens.wit R.prover
   verifier := R.verifier.liftContext lens.stmt
 
@@ -258,9 +250,7 @@ theorem Verifier.compatible_of_mem_support_simulateQ {ι σ : Type} {ambient : O
 section Conditions
 
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit}
-  {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
-  {OuterStmtOut InnerStmtOut : Type}
-  {OuterOut InnerOut : Generic.Transcript roles protocol → Type}
+  {OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut OuterWitOut InnerWitOut : Type}
 
 /-- A sound statement lens projects an outer statement outside the outer input language to an
 inner statement outside the inner input language. On such a statement, a compatible inner output
@@ -280,30 +270,24 @@ structure StatementLens.IsSound
     lens.lift stmt path stmtOut ∈ outerOutputLanguage →
     stmtOut ∈ innerOutputLanguage
 
-/-- A context lens preserves completeness: a valid outer input projects to a valid inner input
-with the chosen honest witnesses, and a compatible honest inner outcome lifts to an honest outer
-outcome. -/
+/-- A context lens preserves completeness: a valid outer input projects to a valid inner input,
+and a compatible honest inner outcome lifts to an honest outer outcome. -/
 structure ContextLens.IsComplete
     (lens : ContextLens roles protocol OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
-      OuterOut InnerOut)
-    (inputO : Relation OuterIn) (inputI : Relation InnerIn)
-    (witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt)
-    (witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt)
-    (honestO : ((tr : Generic.Transcript roles protocol) × OuterOut tr ×
+      OuterWitOut InnerWitOut)
+    (inputO : OuterIn → OuterWit → Prop) (inputI : InnerIn → InnerWit → Prop)
+    (honestO : ((_ : Generic.Transcript roles protocol) × (OuterStmtOut × OuterWitOut) ×
       Option OuterStmtOut) → Prop)
-    (honestI : ((tr : Generic.Transcript roles protocol) × InnerOut tr ×
+    (honestI : ((_ : Generic.Transcript roles protocol) × (InnerStmtOut × InnerWitOut) ×
       Option InnerStmtOut) → Prop)
     (compat : InnerIn → Path protocol → InnerStmtOut → Prop) : Prop where
-  /-- A valid outer input projects to a valid inner input whose honest witness is the
-  projected witness. -/
-  proj_complete : ∀ stmt w, inputO.rel stmt w →
-    ∃ w', inputI.rel (lens.stmt.proj stmt) w' ∧
-      witnessI (lens.stmt.proj stmt) w' = lens.wit.proj stmt (witnessO stmt w)
+  /-- A valid outer input projects to a valid inner input. -/
+  proj_complete : ∀ stmt w, inputO stmt w → inputI (lens.stmt.proj stmt) (lens.wit.proj stmt w)
   /-- A compatible honest inner outcome on a valid input lifts to an honest outer outcome. -/
-  lift_complete : ∀ stmt w, inputO.rel stmt w →
-    ∀ (tr : Generic.Transcript roles protocol) (o : InnerOut tr) (t : InnerStmtOut),
+  lift_complete : ∀ stmt w, inputO stmt w →
+    ∀ (tr : Generic.Transcript roles protocol) (o : InnerStmtOut × InnerWitOut) (t : InnerStmtOut),
       compat (lens.stmt.proj stmt) tr.path t → honestI ⟨tr, o, some t⟩ →
-      honestO ⟨tr, lens.wit.lift stmt (witnessO stmt w) tr o, some (lens.stmt.lift stmt tr.path t)⟩
+      honestO ⟨tr, lens.wit.lift stmt w tr o, some (lens.stmt.lift stmt tr.path t)⟩
 
 end Conditions
 
@@ -512,14 +496,12 @@ private theorem Verifier.liftContext_liftWorld_coins
 /-- Run the inner reduction on the projected input. The witness lens maps the prover output,
 and the statement lens lifts each accepted output. -/
 theorem Reduction.liftContext_runOutcome {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {protocol : Protocol} {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type}
-    {InnerWit : InnerIn → Type} {OuterStmtOut InnerStmtOut : Type}
-    {OuterOut InnerOut : Transcript protocol → Type}
+    {protocol : Protocol}
+    {OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut OuterWitOut InnerWitOut : Type}
     (lens : ContextLens plainRoles protocol OuterIn InnerIn OuterWit InnerWit OuterStmtOut
-      InnerStmtOut
-      OuterOut InnerOut)
-    (R : Reduction ambient protocol InnerIn InnerWit InnerStmtOut InnerOut) (stmt : OuterIn)
-    (wit : OuterWit stmt) :
+      InnerStmtOut OuterWitOut InnerWitOut)
+    (R : Reduction ambient protocol InnerIn InnerWit InnerStmtOut InnerWitOut) (stmt : OuterIn)
+    (wit : OuterWit) :
     (R.liftContext lens).runOutcome stmt wit =
       (fun obs => ⟨obs.1, lens.wit.lift stmt wit obs.1 obs.2.1,
           obs.2.2.map (lens.stmt.lift stmt obs.1.path)⟩) <$>
@@ -572,45 +554,32 @@ theorem Verifier.liftContext_soundness
 
 /-- Completeness lifts along a complete context lens, at the same error. With `ε = 0` this is
 the transfer of perfect completeness. -/
-theorem Reduction.liftContext_completeness {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
-    {OuterStmtOut InnerStmtOut : Type} {OuterO InnerO : Transcript
-      protocol → Type}
+theorem Reduction.liftContext_completeness
+    {OuterWit InnerWit OuterStmtOut InnerStmtOut OuterWitOut InnerWitOut : Type}
     (lens : ContextLens plainRoles protocol OuterIn InnerIn OuterWit InnerWit OuterStmtOut
-      InnerStmtOut
-      OuterO InnerO)
-    (R : Reduction ambient protocol InnerIn InnerWit InnerStmtOut InnerO)
+      InnerStmtOut OuterWitOut InnerWitOut)
+    (R : Reduction ambient protocol InnerIn InnerWit InnerStmtOut InnerWitOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {inputO : Relation OuterIn} {inputI : Relation InnerIn}
-    {outputO : Relation OuterStmtOut}
-    {outputI : Relation InnerStmtOut}
-    {readStatementO : ∀ tr, OuterO tr → Option OuterStmtOut}
-    {readStatementI : ∀ tr, InnerO tr → Option InnerStmtOut}
-    {readWitnessO : ∀ obs : Outcome plainRoles protocol OuterO OuterStmtOut, ∀ t,
-      obs.2.2 = some t → Option (outputO.Witness t)}
-    {readWitnessI : ∀ obs : Outcome plainRoles protocol InnerO InnerStmtOut, ∀ t,
-      obs.2.2 = some t → Option (outputI.Witness t)}
-    {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
-    {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
-    (hlens : lens.IsComplete inputO inputI witnessO witnessI
-      (OutputJudgement.ofOutcome outputO readStatementO
-        readWitnessO).honest
-      (OutputJudgement.ofOutcome outputI readStatementI
-        readWitnessI).honest
+    {inputO : OuterIn → OuterWit → Prop} {inputI : InnerIn → InnerWit → Prop}
+    {outputO : OuterStmtOut → OuterWitOut → Prop}
+    {outputI : InnerStmtOut → InnerWitOut → Prop} {ε : ℝ≥0∞}
+    (hlens : lens.IsComplete inputO inputI
+      (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := protocol)
+        outputO).honest
+      (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := protocol)
+        outputI).honest
       R.verifier.Compatible)
-    (h : R.completeness oracle inputI outputI readStatementI readWitnessI
-      witnessI ε) :
-    (R.liftContext lens).completeness oracle inputO outputO readStatementO
-      readWitnessO witnessO ε := by
-  let : MeasurableSpace (Outcome plainRoles protocol OuterO OuterStmtOut) := ⊤
-  let : MeasurableSpace (Outcome plainRoles protocol InnerO InnerStmtOut) := ⊤
+    (h : R.completeness oracle inputI outputI ε) :
+    (R.liftContext lens).completeness oracle inputO outputO ε := by
+  let : MeasurableSpace
+    (Outcome plainRoles protocol (fun _ => OuterStmtOut × OuterWitOut) OuterStmtOut) := ⊤
+  let : MeasurableSpace
+    (Outcome plainRoles protocol (fun _ => InnerStmtOut × InnerWitOut) InnerStmtOut) := ⊤
   intro stmt w hrel
-  obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
-  have hI := h _ w' hrel'
+  have hI := h _ _ (hlens.proj_complete stmt w hrel)
+  change 1 - ε ≤ 𝒟[oracle.experiment ((R.liftContext lens).runOutcome stmt w)] _
   change 1 - ε ≤ 𝒟[oracle.experiment
-    ((R.liftContext lens).runOutcome stmt (witnessO stmt w))] _
-  change 1 - ε ≤ 𝒟[oracle.experiment
-    (R.runOutcome (lens.stmt.proj stmt) (witnessI _ w'))] _ at hI
-  rw [hw'] at hI
+    (R.runOutcome (lens.stmt.proj stmt) (lens.wit.proj stmt w))] _ at hI
   rw [Reduction.liftContext_runOutcome, StatefulOracle.experiment_map]
   rw [← prEvent_eq_evalDist_of_discrete] at hI ⊢
   refine le_trans hI (prEvent_le_map_of_support _ _ _ _ fun obs hobs hhon => ?_)

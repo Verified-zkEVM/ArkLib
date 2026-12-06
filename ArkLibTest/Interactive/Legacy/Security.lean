@@ -24,9 +24,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (relIn : Set (Nat × Nat)) (relOut : Set (Nat × Nat)) (ε : ℝ≥0) :
     (embedReduction counterReduction).completeness
         (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
-        (legacyRel relIn)
-        (legacyRel relOut) (fun _ o => some o.1)
-        Interactive.Extractor.OutputReader.ofPair (fun _ w => w) ε ↔
+        (fun stmt wit => (stmt, wit) ∈ relIn) (fun stmt wit => (stmt, wit) ∈ relOut) ε ↔
       counterReduction.completeness world.init world.impl relIn relOut ε :=
   completeness_iff world counterReduction relIn relOut ε
 

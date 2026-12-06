@@ -130,22 +130,20 @@ theorem completeness_iff (world : StatefulOracle unifSpec oSpec)
     (embedReduction R).completeness
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))
-      (legacyRel relIn) (legacyRel relOut) (fun _ o => some o.1)
-      Interactive.Extractor.OutputReader.ofPair
-      (fun _ w => w) ε ↔
+      (fun stmt wit => (stmt, wit) ∈ relIn) (fun stmt wit => (stmt, wit) ∈ relOut) ε ↔
       R.completeness world.init world.impl relIn relOut ε := by
   have hset :
       {obs : Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut |
-      (OutputJudgement.ofOutcome (legacyRel relOut) (fun _ o => some o.1)
-        Interactive.Extractor.OutputReader.ofPair).honest obs} =
+      (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := protocol pSpec)
+        fun stmt wit => (stmt, wit) ∈ relOut).honest obs} =
       {obs | (finalize obs).elim False fun r => (r.2, r.1.2.2) ∈ relOut ∧ r.1.2.1 = r.2} := by
     ext ⟨tr, out, v⟩
+    rw [Set.mem_ofPred_eq, OutputJudgement.ofProverOutput_honest_iff]
     cases v with
-    | none => simp [OutputJudgement.honest, OutputJudgement.ofOutcome, finalize]
+    | none => simp [finalize]
     | some t =>
-      simp only [OutputJudgement.honest, OutputJudgement.ofOutcome, finalize, legacyRel,
-        Interactive.Extractor.OutputReader.ofPair, Option.some.injEq, exists_prop, exists_eq_left',
-        Set.mem_ofPred_eq, Option.map_some, Option.elim_some]
+      simp only [finalize, Option.some.injEq, exists_eq_left', Set.mem_ofPred_eq, Option.map_some,
+        Option.elim_some]
       exact and_comm
   have hrun (stmt : StmtIn) (wit : WitIn) :=
     prEvent_legacy_run world (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)) R stmt wit

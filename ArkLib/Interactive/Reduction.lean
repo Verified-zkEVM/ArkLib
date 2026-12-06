@@ -13,14 +13,12 @@ public import ArkLib.Interactive.Verifier
 # Reductions
 
 A reduction is the pair `(P, V)` of the papers: an honest prover and a verifier for the same
-protocol. On an input statement and a witness, the prover plays the protocol, and at its end the
-verifier rejects or outputs a new statement. An interactive proof is the special case whose verifier
-only accepts or rejects.
+protocol. On an input statement and a witness, the prover plays the protocol and outputs a
+statement and a witness. At the end of the run the verifier rejects or outputs a statement. An
+interactive proof is the special case whose verifier only accepts or rejects.
 
-The prover's output `ProverOut tr` and the verifier's output statement are kept apart. The
-reduction chooses the type `ProverOut tr`, which usually holds the prover's own output statement
-and witness. Completeness (`ArkLib.Interactive.Security.Completeness`) reads these from it and asks
-that the prover's statement equal the verifier's.
+The prover's output statement and the verifier's output statement are kept apart. Completeness
+(`ArkLib.Interactive.Security.Completeness`) asks that they agree.
 
 ## Implementation notes
 
@@ -28,9 +26,15 @@ The type `Proof` specifies the prover and verifier. A soundness guarantee for th
 depends on the adversary class. A game restricted to provers within a query budget gives
 an argument guarantee at that budget.
 
+The input witness and the prover's output have plain types. A protocol whose witness type would
+depend on the statement, or whose output would depend on the transcript, tags the value with the
+information it needs, for example as a sigma type.
+
 ## Main definitions
 
-* `Reduction ambient protocol StmtIn WitIn StmtOut ProverOut`: a reduction of the plain protocol
+* `Prover ambient protocol StmtIn WitIn StmtOut WitOut`: an honest prover, a prover strategy for
+  each input statement and witness, which outputs a statement and a witness.
+* `Reduction ambient protocol StmtIn WitIn StmtOut WitOut`: a reduction of the plain protocol
   `protocol`.
 * `Proof`: a reduction whose verifier only accepts or rejects and whose prover outputs nothing.
 * `Readable.Reduction`: the same pair, built from the readable prover.
@@ -45,69 +49,69 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
+/-- An honest prover of the plain protocol `protocol`. On an input statement and a witness it plays
+the protocol with private coins and access to the ambient oracle, and outputs a statement and a
+witness. -/
+abbrev Prover {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
+    (StmtIn WitIn StmtOut WitOut : Type) :=
+  StmtIn → WitIn → ProverStrategy (unifSpec + ambient) protocol (fun _ => StmtOut × WitOut)
+
 /-- A reduction of the plain protocol `protocol`: an honest prover and a verifier. On an input
-statement `stmt` and a witness of type `WitIn stmt`, the prover plays the protocol and outputs
-`ProverOut tr` after the transcript `tr`. The verifier rejects or outputs a statement of type
-`StmtOut`. The prover's output and the verifier's output statement
-are separate: completeness asks them to agree.
+statement and a witness, the prover plays the protocol and outputs a statement of type `StmtOut`
+and a witness of type `WitOut`. The verifier rejects or outputs a statement of type `StmtOut`. The
+prover's output statement and the verifier's are separate: completeness asks them to agree.
 
 `Readable.Reduction` gives the same pair with the readable prover, and `Readable.Reduction.equiv`
 identifies the two forms. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
-    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Type)
-    (ProverOut : Transcript protocol → Type) where
+    (StmtIn WitIn StmtOut WitOut : Type) where
   /-- The honest prover has private coins and access to the ambient oracle. -/
-  prover : (stmt : StmtIn) → WitIn stmt → ProverStrategy (unifSpec + ambient) protocol ProverOut
+  prover : Prover ambient protocol StmtIn WitIn StmtOut WitOut
   /-- The verifier. -/
   verifier : Verifier ambient protocol StmtIn StmtOut
 
 /-- A proof: a reduction whose verifier only accepts or rejects and whose prover outputs nothing.
 -/
-abbrev Proof {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol) (StmtIn : Type)
-    (WitIn : StmtIn → Type) :=
-  Reduction ambient protocol StmtIn WitIn Unit (fun _ => Unit)
+abbrev Proof {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol) (StmtIn WitIn : Type) :=
+  Reduction ambient protocol StmtIn WitIn Unit Unit
 
 namespace Readable
 
 /-- A reduction of a plain protocol, built from the readable prover.
 `Readable.Reduction.equiv` identifies it with the library's `Interactive.Reduction`.
 
-On an input statement and a witness, `prover` plays the protocol and outputs `ProverOut tr` after
-the readable transcript `tr`. `verifier` decides on the transcript at the end of the run. -/
+On an input statement and a witness, `prover` plays the protocol and outputs a statement and a
+witness. `verifier` decides on the transcript at the end of the run. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
-    (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Type)
-    (ProverOut : Transcript protocol → Type) where
+    (StmtIn WitIn StmtOut WitOut : Type) where
   /-- The honest prover has private coins and access to the ambient oracle. -/
-  prover : (stmt : StmtIn) → WitIn stmt → Prover (unifSpec + ambient) protocol ProverOut
+  prover : StmtIn → WitIn → Prover (unifSpec + ambient) protocol (fun _ => StmtOut × WitOut)
   /-- The verifier. -/
   verifier : Interactive.Verifier ambient protocol StmtIn StmtOut
 
 namespace Reduction
 
-variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn
-    → Type}
-  {StmtOut : Type} {ProverOut : Transcript protocol → Type}
+variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+  {StmtIn WitIn StmtOut WitOut : Type}
 
-/-- The library form of a readable reduction. Its prover output is indexed by the library's
-transcripts through `Transcript.ofTranscript`. -/
-def toReduction (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut) :
-    Interactive.Reduction ambient protocol StmtIn WitIn StmtOut
-      (fun tr => ProverOut (Transcript.ofTranscript tr)) where
-  prover stmt wit := cast (prover_eq (unifSpec + ambient) protocol ProverOut) (R.prover stmt wit)
+/-- The library form of a readable reduction. -/
+def toReduction (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut) :
+    Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut where
+  prover stmt wit :=
+    cast (prover_eq (unifSpec + ambient) protocol fun _ => StmtOut × WitOut) (R.prover stmt wit)
   verifier := R.verifier
 
 /-- The readable form of a library reduction. -/
-def ofReduction (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut
-    (fun tr => ProverOut (Transcript.ofTranscript tr))) :
-    Reduction ambient protocol StmtIn WitIn StmtOut ProverOut where
-  prover stmt wit := cast (prover_eq (unifSpec + ambient) protocol ProverOut).symm (R.prover stmt
-    wit)
+def ofReduction (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut) :
+    Reduction ambient protocol StmtIn WitIn StmtOut WitOut where
+  prover stmt wit :=
+    cast (prover_eq (unifSpec + ambient) protocol fun _ => StmtOut × WitOut).symm
+      (R.prover stmt wit)
   verifier := R.verifier
 
 /-- The readable reductions are the library's reductions. -/
-def equiv : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut ≃
-    Interactive.Reduction ambient protocol StmtIn WitIn StmtOut
-      (fun tr => ProverOut (Transcript.ofTranscript tr)) where
+def equiv : Reduction ambient protocol StmtIn WitIn StmtOut WitOut ≃
+    Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut where
   toFun := toReduction
   invFun := ofReduction
   left_inv R := by

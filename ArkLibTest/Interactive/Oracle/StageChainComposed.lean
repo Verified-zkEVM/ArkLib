@@ -295,15 +295,13 @@ def evens (n : ℕ) : StageChain.Composed coin ℕ noOracles ℕ noOracles :=
 def isEven (x : ℕ × noOracles.Data) (_ : Unit) : Prop := x.1 % 2 = 0
 
 /-- The honest even prover hands over the statement plus 2 and the input data. -/
-def evenProver (stmt : ℕ) (data : noOracles.Data) (_ : Unit) :
-    OracleProverStrategy (unifSpec + coin) zero fun _ =>
-      (_ : OracleVerifier.Output ℕ noOracles) × Unit :=
-  show OracleComp (unifSpec + coin) _ from pure ⟨(stmt + 2, data), ()⟩
+def evenProver : OracleProver coin zero ℕ noOracles Unit ℕ noOracles Unit :=
+  fun stmt data _ => show OracleComp (unifSpec + coin) _ from pure ((stmt + 2, data), ())
 
 /-- On an even statement, the even stage runs to one accepted outcome. -/
 theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) :
     (StageChain.Provers.stage evenVerifier evenProver).runOutcome stmt data () =
-      pure ⟨⟨⟩, ⟨(stmt + 2, data), ()⟩, some (stmt + 2, data)⟩ := by
+      pure ⟨⟨⟩, ((stmt + 2, data), ()), some (stmt + 2, data)⟩ := by
   rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_verifyOn]
   simp only [TwoParty.Lens.run, Generic.ProverStrategy.simulate]
   erw [Interaction.TwoParty.Lens.runWith_pure
@@ -316,10 +314,9 @@ theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) 
 theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpec oracleRoles
     zero)) :
     (StageChain.Provers.stage evenVerifier evenProver).completeness oracle
-      (Relation.ofRel isEven) (Relation.ofRel isEven) (fun _ o => some o.1)
-      (fun obs _ _ => some obs.2.1.2) (fun _ w => w) 0 := by
+      isEven isEven 0 := by
   let : MeasurableSpace (Outcome oracleRoles zero
-    (fun _ => (_ : OracleVerifier.Output ℕ noOracles) × Unit)
+    (fun _ => OracleVerifier.Output ℕ noOracles × Unit)
     (OracleVerifier.Output ℕ noOracles)) := ⊤
   refine fun stmt w (h : stmt.1 % 2 = 0) => ?_
   change 1 - 0 ≤ 𝒟[oracle.experiment
@@ -331,7 +328,8 @@ theorem even_completeness (oracle : StatefulOracle unifSpec (coin + challengeSpe
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact ⟨(stmt.1 + 2, stmt.2), rfl, rfl, (), rfl, show (stmt.1 + 2) % 2 = 0 by omega⟩
+    exact OutputJudgement.ofProverOutput_honest_iff.mpr
+      ⟨(stmt.1 + 2, stmt.2), rfl, rfl, show (stmt.1 + 2) % 2 = 0 by omega⟩
 
 /-- Provers for `evens n`: the honest even prover at every stage, with `isEven` at every
 boundary. -/
@@ -362,9 +360,7 @@ example (n : ℕ) {σ : Type} (init : ProbComp σ) (g : QueryImpl coin ProbComp)
     (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocol) ProbComp) :
     ((evensProvers n).reduction (evens n).compatibility).completeness
       ((StatefulOracle.mk _ init (g.liftTarget (StateT σ ProbComp))).prod (.ofStateless challenges))
-      (Relation.ofRel isEven)
-      (evensProvers n).output (evensProvers n).readStatement (evensProvers n).readWitness
-      (fun _ w => w) 0 := by
+      isEven (evensProvers n).output 0 := by
   obtain ⟨hc, -, herr⟩ := evensProvers_spec (g.liftTarget (StateT σ ProbComp)) n
   have h := StageChain.Provers.completeness_of_stateless g (evensProvers n)
     (evens n).compatibility hc init challenges
