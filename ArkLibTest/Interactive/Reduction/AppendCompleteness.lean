@@ -25,7 +25,6 @@ reduction by hand.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec MeasureTheory
-open Interactive.Oracle
 open scoped ENNReal
 
 namespace Interactive.AppendCompletenessTests
@@ -41,15 +40,15 @@ abbrev zeroSuffix : Path zero → Protocol := fun _ => zero
 abbrev TaggedWitness := (n : ℕ) × Fin (n + 1)
 
 /-- Multiples of 4. A witness for `n` is its quarter, tagged with `n`. -/
-def quarterInput (n : ℕ) (w : TaggedWitness) : Prop :=
-  w.1 = n ∧ 4 * w.2.val = n
+def quarterInput : Set (ℕ × TaggedWitness) :=
+  {x | x.2.1 = x.1 ∧ 4 * x.2.2.val = x.1}
 
 /-- Even numbers. A witness for `t` is its half, tagged with `t`. -/
-def halfInput (t : ℕ) (w : TaggedWitness) : Prop :=
-  w.1 = t ∧ 2 * w.2.val = t
+def halfInput : Set (ℕ × TaggedWitness) :=
+  {x | x.2.1 = x.1 ∧ 2 * x.2.2.val = x.1}
 
 /-- Every output number is accepted, with the trivial witness. -/
-def anyOutput (_ : ℕ) (_ : Unit) : Prop := True
+def anyOutput : Set (ℕ × Unit) := Set.univ
 
 /-- Accept a multiple of 4 and output its half. -/
 def quarterVerifier : Verifier emptySpec zero ℕ ℕ where
@@ -111,7 +110,8 @@ theorem quarterReduction_completeness
     (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero)) :
     quarterReduction.completeness oracle quarterInput halfInput 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ × TaggedWitness) ℕ) := ⊤
-  rintro n ⟨m, i⟩ ⟨rfl, (h : 4 * i.val = m)⟩
+  rintro n ⟨m, i⟩ ⟨(hm : m = n), (h : 4 * i.val = n)⟩
+  subst hm
   change 1 - 0 ≤ 𝒟[oracle.experiment (quarterReduction.runOutcome m ⟨m, i⟩)] _
   rw [quarterReduction_runOutcome m i h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
@@ -120,7 +120,8 @@ theorem quarterReduction_completeness
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact OutputJudgement.ofProverOutput_honest_iff.mpr ⟨2 * i.val, rfl, rfl, rfl, rfl⟩
+    exact OutputJudgement.ofPair_honest_iff.mpr
+      ⟨2 * i.val, rfl, rfl, show _ ∧ _ from ⟨rfl, rfl⟩⟩
 
 /-- The second stage is perfectly complete from `halfInput` to `anyOutput`, for every start state
 and every challenge sampler. -/
@@ -128,7 +129,8 @@ theorem halfReduction_completeness
     (oracle : StatefulOracle unifSpec (emptySpec + challengeSpec plainRoles zero)) :
     halfReduction.completeness oracle halfInput anyOutput 0 := by
   let : MeasurableSpace (Outcome plainRoles zero (fun _ => ℕ × Unit) ℕ) := ⊤
-  rintro t ⟨u, j⟩ ⟨rfl, (h : 2 * j.val = u)⟩
+  rintro t ⟨u, j⟩ ⟨(hu : u = t), (h : 2 * j.val = t)⟩
+  subst hu
   change 1 - 0 ≤ 𝒟[oracle.experiment (halfReduction.runOutcome u ⟨u, j⟩)] _
   rw [halfReduction_runOutcome u j h]
   rw [← prEvent_eq_evalDist_of_discrete, prEvent_eq_one_of_forall_mem_support]
@@ -137,7 +139,7 @@ theorem halfReduction_completeness
     have hobs := StatefulOracle.support_experiment_subset _ _ hobs
     simp only [support_pure, Set.mem_singleton_iff] at hobs
     subst hobs
-    exact OutputJudgement.ofProverOutput_honest_iff.mpr ⟨u, rfl, rfl, trivial⟩
+    exact OutputJudgement.ofPair_honest_iff.mpr ⟨u, rfl, rfl, Set.mem_univ _⟩
 
 /-- The first stage decides without ambient queries. -/
 theorem quarterVerifier_verify_pure (n : ℕ) (tr : Transcript zero) :

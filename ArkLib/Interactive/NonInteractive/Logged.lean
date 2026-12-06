@@ -20,7 +20,7 @@ namespace Interactive
 open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 
 variable {ι StmtIn P α : Type} {world : OracleSpec ι} {StmtOut : Type}
-  {ProverOut WitOut : Transcript (Protocol.narg P) → Type} {WitIn : StmtIn → Type}
+  {ProverOut WitOut : Transcript (Protocol.narg P) → Type} {WitIn : Type}
 
 private def send (p : ProverStrategy (unifSpec + world) (Protocol.narg P) ProverOut) :
     OracleComp (unifSpec + world) ((path : P) × ProverOut ⟨path, ()⟩) := do
@@ -81,9 +81,9 @@ def extractionProgram (V : NARG.Verifier world StmtIn P StmtOut)
       ProverOut)
       (WitOut := WitOut)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine world compiledProtocol WitIn WitOut)
+    (E : Extractor.StraightLine world compiledProtocol StmtIn WitIn WitOut)
     (adv : AdaptiveProver world StmtIn compiledProtocol ProverOut) :
-    OracleComp (unifSpec + world) ((stmt : StmtIn) × RunOutcome × Option (WitIn stmt)) := do
+    OracleComp (unifSpec + world) (StmtIn × RunOutcome × Option WitIn) := do
   let (z, log) ← adv.nargProgram.withQueryLog
   let tr : Transcript compiledProtocol := ⟨z.2.1, ()⟩
   let (verdict, decision) ← liftComp (V.verify z.1 tr).run.withQueryLog
@@ -93,7 +93,7 @@ def extractionProgram (V : NARG.Verifier world StmtIn P StmtOut)
     | none => pure none
     | some t => (reader z.1 obs t h).elim (pure none) fun out =>
         (E z.1 tr out log.publicQueries decision).run
-  pure ⟨z.1, obs, wit⟩
+  pure (z.1, obs, wit)
 
 private theorem nargProgram_eq (adv : AdaptiveProver world StmtIn compiledProtocol ProverOut) :
     adv.nargProgram = (do
@@ -113,7 +113,7 @@ theorem adaptiveExtractionGame_eq (V : NARG.Verifier world StmtIn P StmtOut)
       ProverOut)
       (WitOut := WitOut)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine world compiledProtocol WitIn WitOut)
+    (E : Extractor.StraightLine world compiledProtocol StmtIn WitIn WitOut)
     (adv : AdaptiveProver world StmtIn compiledProtocol ProverOut) :
     V.adaptiveExtractionGame reader E adv =
       simulateQ QueryImpl.proverWithCoins (extractionProgram V reader E adv) := by

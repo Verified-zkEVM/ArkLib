@@ -70,7 +70,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 attribute [local implicit_reducible] projectPathAlong projectPathAlongLocalMap
   Displayed.LocalMap.toHom Displayed.LocalMap.toHomFun

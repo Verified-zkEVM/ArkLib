@@ -25,7 +25,7 @@ the same routing as before. The type-level statement that the final types follow
 plain counterpart and is gone.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle OracleComp
+open PFunctor PFunctor.FreeM Interactive Interaction OracleComp
 
 namespace Interactive.DependentRoutingTests
 

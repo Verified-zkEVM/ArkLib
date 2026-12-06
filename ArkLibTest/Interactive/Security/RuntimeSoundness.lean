@@ -40,7 +40,7 @@ port table records the same disposition for the shared rows:
 https://github.com/Verified-zkEVM/ArkLib/blob/b898b53fd23acd06a8f262a48178db800cf0ba6f/docs/design/interaction-layer/port-oracle-access.md#L176-L192
 -/
 
-open PFunctor Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 

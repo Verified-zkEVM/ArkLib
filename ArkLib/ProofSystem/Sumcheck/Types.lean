@@ -16,7 +16,7 @@ public import ArkLib.Data.Fin.Basic
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial MvPolynomial Interactive Interaction Interactive.Oracle
+open Polynomial MvPolynomial Interactive Interaction
 
 /-- A Sumcheck claim after fixing the first `i` variables. -/
 structure RoundStatement (R : Type) (n : ℕ) (i : Fin (n + 1)) where

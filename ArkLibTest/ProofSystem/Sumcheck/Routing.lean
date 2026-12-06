@@ -30,7 +30,7 @@ The affine messages and their oracle answers, the source routing rows #1 and #2,
 -/
 
 namespace Sumcheck.RoutingTest
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Sumcheck.EffectsTest
 
 noncomputable section

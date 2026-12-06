@@ -38,7 +38,7 @@ noncomputable section
 namespace Interactive.Legacy
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
 open MeasureTheory
 open scoped ENNReal NNReal
 
@@ -198,9 +198,7 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
     (relOut : Set ((StmtOut × (∀ i, OStmtOut i)) × WitOut)) (ε : ℝ≥0) :
     letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
-    Interactive.completeness (Relation.ofRel fun stmt wit => (stmt, wit) ∈ relIn)
-        (Relation.ofRel fun stmt wit => (stmt, wit) ∈ relOut)
-        (OutputJudgement.ofProverOutput fun stmt wit => (stmt, wit) ∈ relOut)
+    Interactive.completeness relIn relOut OutputJudgement.ofPair
         (fun stmt wit => 𝒟[(world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
           ((embedOracleVerifier R.verifier).runWithCoins stmt.1 stmt.2
@@ -217,14 +215,14 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec oSpec)
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
           (embedOracleProver R.prover stmt.1 stmt.2 wit)) _)]
-        {obs | (OutputJudgement.ofProverOutput (roles := oracleRoles)
-          (protocol := oracleProtocol pSpec) fun stmt wit => (stmt, wit) ∈ relOut).honest obs} =
+        {obs | (OutputJudgement.ofPair (roles := oracleRoles)
+          (protocol := oracleProtocol pSpec)).honest relOut obs} =
       𝒟[(world.prod (.ofStateless
           (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         (liftComp ((embedVerifier R.verifier.toVerifier).run stmt
           (embedProver R.prover stmt wit)) _)]
-        {obs | (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := protocol pSpec)
-          fun stmt wit => (stmt, wit) ∈ relOut).honest obs} := by
+        {obs | (OutputJudgement.ofPair (roles := plainRoles)
+          (protocol := protocol pSpec)).honest relOut obs} := by
     intro stmt wit
     refine (evalDist_experiment_embedOracleVerifier_run world _ R.verifier stmt.1 stmt.2
       _ _).trans ?_
@@ -257,9 +255,6 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : ℝ≥0) :
     (∀ ProverOut : OracleTranscript (oracleProtocol pSpec) → Type,
-      letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
-      letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-        (StmtOut × (∀ i, OStmtOut i))) := ⊤
       ((embedOracleVerifier V).classicalModel (ProverOut := ProverOut)
           (world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))).soundness

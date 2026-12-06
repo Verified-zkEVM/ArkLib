@@ -75,7 +75,7 @@ run_cmd
 end Sumcheck.IndexedDomainTest
 
 namespace Sumcheck.IndexedDomainExecutionTest
-open Polynomial PFunctor FreeM Interactive Interaction Interactive.Oracle OracleComp
+open Polynomial PFunctor FreeM Interactive Interaction OracleComp
 
 /-- The general deterministic list equation needs no sampling, finiteness or distinctness. -/
 example {R : Type} [CommSemiring R] [DecidableEq R] {deg : ℕ} {ι : Type}

@@ -16,7 +16,7 @@ transferred soundness theorem: committed, randomized and adaptive provers on fal
 
 namespace Sumcheck.SoundnessTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec MeasureTheory Interactive.Legacy
   Sumcheck.SingleRoundTest
 open scoped ENNReal NNReal
@@ -377,7 +377,7 @@ run_cmd do
         throwError "unexpected axiom {ax} in {decl}"
 
 namespace Sumcheck.IndexedSoundnessTest
-open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interactive.Oracle
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction
   OracleComp OracleSpec
 open scoped ENNReal NNReal
 

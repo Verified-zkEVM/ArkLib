@@ -38,7 +38,7 @@ the agreement law would not imply.
 
 Record D7 attaches the adversary model to a verifier. The code's `AdversaryModel` is parameterized
 by input and observation types, with an input-indexed adversary class; `OutputJudgement` decodes
-the verdict and witness, and a `Relation` takes the statement type directly. The
+the verdict and witness, and a relation is a set of statement-witness pairs. The
 generalization lets the same predicates serve plain and oracle verifiers and other models. A client
 claiming correspondence with the legacy layer must choose the actual verdict and decode the actual
 prover witness. Plain completeness and soundness have classical convenience predicates; oracle
@@ -284,12 +284,37 @@ oracle verifier a plain output bundle: `Verifier ambient s StmtIn StmtOut` takes
 append the suffix protocol may depend on the prefix path. The composite's output types are the
 suffix's, which are the same at every path, so composed decisions return the suffix's output
 without a cast. `Outcome` takes the plain type, and the security definitions take output
-languages `Set T` and output relations `Relation T`. A run whose claim should follow a public
+languages `Set T` and output relations `Set (T × W)`. A run whose claim should follow a public
 message tags the claim with that message, and one oracle holding tagged data covers the
 interfaces of every branch. `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the
 frozen layer's dependent routing example this way. An earlier version indexed these types by the
 shape path (`StmtOut : Path s → Type`, `outputs : Path s → OracleBundle`). The library passed
 constant families, and the few tests whose output types followed the path now use tags.
+
+### Relations are sets
+
+A relation is a set `Set (Stmt × Wit)` with one witness type, and its language is `Set.language`,
+the image of the first projection. Completeness, knowledge soundness in the adversary-model, NARG,
+state-restoration and Fiat–Shamir forms, zero knowledge and the legacy bridges take input and
+output relations as sets. `OutputJudgement Outcome StmtOut DecodedWit` carries no relation, and
+`valid` and `honest` take the output relation as an argument. Extraction experiments are
+measures under `⊤` on the whole product `StmtIn × Outcome × Option WitIn`, and adversary laws are
+measures under `⊤` on the whole product `StmtIn × Outcome`. The classical, state-restoration, NARG
+and adaptive definitions install `⊤` themselves, so knowledge soundness takes no measurable-space
+arguments, neither the earlier family over statements nor one on `WitIn`. Every bad event is
+measurable, and the marginal equation compares the laws on every set of statement–outcome pairs.
+Zero knowledge takes the relation's witness type directly: the distinguisher chooses a pair in the
+relation, and no witness conversion is needed. The round-by-round notions and knowledge state
+functions keep their witness families `Win stmt` and `W stmt tr`; their callers pass
+`fun stmt wit => (stmt, wit) ∈ R`.
+
+A relation whose witness type depended on the statement takes the tagged witness type
+`(s : S) × W s` and requires the tag to equal the statement,
+`{x | ∃ h : x.2.1 = x.1, R x.1 (h ▸ x.2.2)}`. No library relation used the dependence. The tests
+that did are `ArkLibTest/ProofSystem/ConstraintSystem/Basic.lean`,
+`ArkLibTest/Interactive/Oracle/AnswerOnlyRelations.lean`,
+`ArkLibTest/Interactive/Security/ZeroKnowledge.lean` and
+`ArkLibTest/Interactive/StateRestorationWitness.lean`.
 
 ### Finite heterogeneous stage composition
 

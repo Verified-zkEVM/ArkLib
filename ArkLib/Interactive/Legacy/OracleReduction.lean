@@ -34,7 +34,7 @@ interpreter, so such statements need no separate inhabitance assumption.
 @[expose] public section
 
 namespace Interactive.Legacy
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
 
 /-! ### Removing unreachable ambient queries -/
 

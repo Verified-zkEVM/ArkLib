@@ -34,7 +34,7 @@ stages in which a message of the first selects the second. The last section appl
 lemma to a decision that queries an ambient `Bool`, under a chosen answer measure.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp Interactive.HeterogeneousAppendTests
 open Interactive.LoggedExecutionTests (inputs)
 open Interactive.DependentRoutingTests (done)

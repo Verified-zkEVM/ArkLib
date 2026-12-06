@@ -62,17 +62,14 @@ transcript with a valid output". The round-by-round notions use it at the leaves
 universe v v'
 
 namespace Interactive
-open PFunctor FreeM OracleComp Oracle
-open scoped ENNReal
+open PFunctor FreeM OracleComp
+open scoped ENNReal MeasureTheory
 
 /-- Every adversary chooses a statement `stmt` and produces an outcome `obs`. The probability
 that `stmt ∉ inputLanguage` and the verdict accepts an output in `outputLanguage` is at most `ε`.
-The statement and outcome spaces are discrete. The event is the product of a set of statements
-and a set of outcomes, so it is measurable in the product space and its measure is its
-probability. -/
+The model's distribution is a measure for the discrete measurable space `⊤`, so the event is
+measurable and its measure is its probability. -/
 def AdversaryModel.soundness {StmtIn Outcome StmtOut : Type}
-    [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
-    [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
     (M : AdversaryModel StmtIn Outcome) (inputLanguage : Set StmtIn)
     (outputLanguage : Set StmtOut) (verdict : Outcome → Option StmtOut) (ε : ℝ≥0∞) : Prop :=
   ∀ adv, M.outcome adv {(stmt, obs) : StmtIn × Outcome | stmt ∉ inputLanguage ∧
@@ -81,9 +78,7 @@ def AdversaryModel.soundness {StmtIn Outcome StmtOut : Type}
 /-- Tagging a family gives the usual soundness bound for each statement outside the input
 language. -/
 theorem AdversaryModel.soundness_ofFamily_iff {StmtIn Outcome StmtOut : Type}
-    [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
-    [MeasurableSpace Outcome] [DiscreteMeasurableSpace Outcome]
-    {Adv : StmtIn → Type*} {outcome : (stmt : StmtIn) → Adv stmt → MeasureTheory.Measure Outcome}
+    {Adv : StmtIn → Type*} {outcome : (stmt : StmtIn) → Adv stmt → Measure[⊤] Outcome}
     {h : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1} {inputLanguage : Set StmtIn}
     {outputLanguage : Set StmtOut} {verdict : Outcome → Option StmtOut} {ε : ℝ≥0∞} :
     (AdversaryModel.ofFamily Adv outcome h).soundness inputLanguage outputLanguage verdict ε ↔
@@ -91,11 +86,13 @@ theorem AdversaryModel.soundness_ofFamily_iff {StmtIn Outcome StmtOut : Type}
         outcome stmt adv {obs | ∃ stmtOut, verdict obs = some stmtOut ∧
           stmtOut ∈ outputLanguage} ≤ ε := by
   unfold AdversaryModel.soundness
-  simp only [AdversaryModel.ofFamily, Sigma.forall, (measurableEmbedding_prodMk_left _).map_apply]
   constructor
   · intro hs stmt hf adv
-    simpa [Set.preimage, hf] using hs stmt adv
-  · intro hs stmt adv
+    have := hs ⟨stmt, adv⟩
+    rw [AdversaryModel.ofFamily_outcome_apply] at this
+    simpa [Set.preimage, hf] using this
+  · rintro hs ⟨stmt, adv⟩
+    rw [AdversaryModel.ofFamily_outcome_apply]
     by_cases hf : stmt ∈ inputLanguage
     · simp [Set.preimage, hf]
     · simpa [Set.preimage, hf] using hs stmt hf adv
@@ -233,8 +230,6 @@ abbrev Verifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
     (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : Transcript protocol → Type,
-  letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
-  letI : MeasurableSpace StmtIn := ⊤
   (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
     (fun obs => obs.2.2) ε
 
@@ -258,8 +253,6 @@ theorem Verifier.soundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec
   unfold Verifier.soundness
   apply forall_congr'
   intro ProverOut
-  let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
-  let : MeasurableSpace StmtIn := ⊤
   exact AdversaryModel.soundness_ofFamily_iff
 
 /-- Classical soundness is equivalent to `soundnessUsing` for the verifier lifted past the
@@ -313,9 +306,6 @@ abbrev OracleVerifier.soundness {ι : Type} {StmtIn : Type} {ambient : OracleSpe
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) : Prop :=
   ∀ ProverOut : OracleTranscript protocol → Type,
-  letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-    outputOracles)) := ⊤
-  letI : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
   (V.classicalModel (ProverOut := ProverOut) oracle).soundness inputLanguage outputLanguage
     (fun obs => obs.2.2) ε
 
@@ -343,9 +333,6 @@ theorem OracleVerifier.soundness_iff {ι : Type} {StmtIn : Type}
   unfold OracleVerifier.soundness
   apply forall_congr'
   intro ProverOut
-  let : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-    outputOracles)) := ⊤
-  let : MeasurableSpace (StmtIn × inputOracles.Data) := ⊤
   exact AdversaryModel.soundness_ofFamily_iff
 
 /-- Classical soundness is equivalent to `soundnessUsing` for the verifier lifted past the

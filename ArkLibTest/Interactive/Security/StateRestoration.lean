@@ -13,7 +13,7 @@ import VCVio.OracleComp.Constructions.SampleableType.Measure
 a `Bool`. On challenge `true` the verifier reads the sent oracle message and returns it as the
 claim, with the message as its output oracle; on `false` it rejects. The input domain is `Nat`. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 open Interactive.StateRestoration
 open Interactive.OracleTests (emptyFamily)

@@ -44,7 +44,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open scoped ENNReal
 
 /-! ### Lenses -/
@@ -275,16 +275,17 @@ and a compatible honest inner outcome lifts to an honest outer outcome. -/
 structure ContextLens.IsComplete
     (lens : ContextLens roles protocol OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut
       OuterWitOut InnerWitOut)
-    (inputO : OuterIn → OuterWit → Prop) (inputI : InnerIn → InnerWit → Prop)
+    (inputO : Set (OuterIn × OuterWit)) (inputI : Set (InnerIn × InnerWit))
     (honestO : ((_ : Generic.Transcript roles protocol) × (OuterStmtOut × OuterWitOut) ×
       Option OuterStmtOut) → Prop)
     (honestI : ((_ : Generic.Transcript roles protocol) × (InnerStmtOut × InnerWitOut) ×
       Option InnerStmtOut) → Prop)
     (compat : InnerIn → Path protocol → InnerStmtOut → Prop) : Prop where
   /-- A valid outer input projects to a valid inner input. -/
-  proj_complete : ∀ stmt w, inputO stmt w → inputI (lens.stmt.proj stmt) (lens.wit.proj stmt w)
+  proj_complete : ∀ stmt w, (stmt, w) ∈ inputO →
+    (lens.stmt.proj stmt, lens.wit.proj stmt w) ∈ inputI
   /-- A compatible honest inner outcome on a valid input lifts to an honest outer outcome. -/
-  lift_complete : ∀ stmt w, inputO stmt w →
+  lift_complete : ∀ stmt w, (stmt, w) ∈ inputO →
     ∀ (tr : Generic.Transcript roles protocol) (o : InnerStmtOut × InnerWitOut) (t : InnerStmtOut),
       compat (lens.stmt.proj stmt) tr.path t → honestI ⟨tr, o, some t⟩ →
       honestO ⟨tr, lens.wit.lift stmt w tr o, some (lens.stmt.lift stmt tr.path t)⟩
@@ -560,14 +561,12 @@ theorem Reduction.liftContext_completeness
       InnerStmtOut OuterWitOut InnerWitOut)
     (R : Reduction ambient protocol InnerIn InnerWit InnerStmtOut InnerWitOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    {inputO : OuterIn → OuterWit → Prop} {inputI : InnerIn → InnerWit → Prop}
-    {outputO : OuterStmtOut → OuterWitOut → Prop}
-    {outputI : InnerStmtOut → InnerWitOut → Prop} {ε : ℝ≥0∞}
+    {inputO : Set (OuterIn × OuterWit)} {inputI : Set (InnerIn × InnerWit)}
+    {outputO : Set (OuterStmtOut × OuterWitOut)}
+    {outputI : Set (InnerStmtOut × InnerWitOut)} {ε : ℝ≥0∞}
     (hlens : lens.IsComplete inputO inputI
-      (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := protocol)
-        outputO).honest
-      (OutputJudgement.ofProverOutput (roles := plainRoles) (protocol := protocol)
-        outputI).honest
+      ((OutputJudgement.ofPair (roles := plainRoles) (protocol := protocol)).honest outputO)
+      ((OutputJudgement.ofPair (roles := plainRoles) (protocol := protocol)).honest outputI)
       R.verifier.Compatible)
     (h : R.completeness oracle inputI outputI ε) :
     (R.liftContext lens).completeness oracle inputO outputO ε := by

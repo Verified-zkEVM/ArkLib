@@ -16,7 +16,7 @@ decision transfers through its route with VCVio's `WorstCaseCostBound.simulateQ`
 query is bounded by its source charge. Query profiles are `QueryLog.countQ`, additive over
 appended logs. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 /-! ## The doubled export: `RoutedAccess.lean`

@@ -20,7 +20,7 @@ one routed output query on a concrete path, and obtain soundness of the lifted v
 error `0` from `OracleVerifier.liftContext_soundness`.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle OracleComp OracleSpec
+open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec
 open scoped ENNReal
 
 namespace Interactive.OracleLiftContextTests
@@ -152,22 +152,16 @@ example (r : Bool) :
 /-! ### Soundness through the transfer -/
 
 /-- Inner inputs whose oracle answers `true` at `true`. -/
-@[instance_reducible] def innerInput : Relation (Unit × fn.Data) where
-  Witness _ := Unit
-  rel x _ := x.2 ⟨⟩ true = true
+def innerInput : Set ((Unit × fn.Data) × Unit) := {x | x.1.2 ⟨⟩ true = true}
 
 /-- Outer inputs whose oracle `F b` answers `true` at `false`. -/
-@[instance_reducible] def outerInput : Relation (Bool × fnPair.Data) where
-  Witness _ := Unit
-  rel x _ := x.2 x.1 false = true
+def outerInput : Set ((Bool × fnPair.Data) × Unit) := {x | x.1.2 x.1.1 false = true}
 
 /-- An output statement `Bool` with one output oracle `Bool → Bool`. -/
 abbrev Output : Type := OracleVerifier.Output Bool fn
 
 /-- Outputs whose output oracle answers `true` at `true`. -/
-@[instance_reducible] def outputRelation : Relation Output where
-  Witness _ := Unit
-  rel t _ := t.2 ⟨⟩ true = true
+def outputRelation : Set (Output × Unit) := {x | x.1.2 ⟨⟩ true = true}
 
 /-- The inner verifier never accepts an input whose oracle answers `false` at `true`. -/
 theorem innerVerifier_soundness
@@ -186,7 +180,7 @@ theorem innerVerifier_soundness
   obtain ⟨v, -, msgs, hv, -⟩ :=
     (verifier.compatible_of_mem_support_run _ _ prover hrun ht).of_liftWorld_coins
   have hfalse : stmt.2 ⟨⟩ true = false := by
-    simpa [innerInput, Relation.language] using hlang
+    simpa [innerInput, Set.mem_language_iff] using hlang
   rcases v with ⟨r, ⟨⟩, ⟨⟩⟩
   have hd : innerVerifier.verifyWith stmt.1 ⟨r, ⟨⟩, ⟨⟩⟩ (stmt.2, msgs) =
       pure (if stmt.2 ⟨⟩ true then some r else none) := rfl
@@ -199,8 +193,12 @@ theorem lens_isSound :
     lens.toStatementLens.IsSound outerInput.language innerInput.language
       outputRelation.language outputRelation.language
       innerVerifier.Compatible where
-  proj_sound _ hlang := fun ⟨w, hw⟩ => hlang ⟨w, hw⟩
-  lift_sound _ _ _ _ _ := fun ⟨w, hw⟩ => ⟨w, (Bool.and_eq_true _ _).mp hw |>.2⟩
+  proj_sound _ hlang hmem := by
+    obtain ⟨w, hw⟩ := (Set.mem_language_iff _ _).mp hmem
+    exact hlang ((Set.mem_language_iff _ _).mpr ⟨w, hw⟩)
+  lift_sound _ _ _ _ _ hmem := by
+    obtain ⟨w, hw⟩ := (Set.mem_language_iff _ _).mp hmem
+    exact (Set.mem_language_iff _ _).mpr ⟨w, (Bool.and_eq_true _ _).mp hw |>.2⟩
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
 theorem outerVerifier_soundness

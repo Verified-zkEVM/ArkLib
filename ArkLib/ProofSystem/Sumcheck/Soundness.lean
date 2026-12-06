@@ -46,7 +46,7 @@ attempted sum check, but not the error `n * (deg / |R|)`.
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 open scoped ENNReal NNReal
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] [IsDomain R]
@@ -101,9 +101,13 @@ theorem indexedVerifier_run_soundness
       (indexedInputRelation D).language
       (indexedOutputRelation (R := R) (deg := deg) (n := n)).language _)
       (indexedVerifier_soundness D ambient world)
-  have bound := h Out (stmt, data) (fun ⟨_, hrel⟩ => hfalse hrel) prover
-  simpa only [liftComp_eq_liftM, Relation.mem_language,
-    indexedOutputRelation, exists_const] using bound
+  have bound := h Out (stmt, data) (fun hmem => by
+    obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
+    exact hfalse hrel) prover
+  simp only [liftComp_eq_liftM, Set.mem_language_iff] at bound ⊢
+  refine le_trans (prEvent_mono _ _ _ ?_) bound
+  rintro z ⟨t, ht, htrue⟩
+  exact ⟨t, ht, (), htrue⟩
 
 /-- Sample a possibly failing commitment before the fresh receiver challenge. -/
 def randomizedProver {ι : Type} (ambient : OracleSpec ι) {R : Type} [CommSemiring R]

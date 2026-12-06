@@ -16,7 +16,7 @@ a uniform challenge. The input polynomial, not the sent message, decides the out
 
 namespace Sumcheck.SingleRoundTest
 
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec MeasureTheory
 open scoped ENNReal NNReal
 

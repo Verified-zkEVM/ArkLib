@@ -60,7 +60,7 @@ universe uA
 
 namespace Interactive
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp MeasureTheory
 open scoped ENNReal
 
 /-! ## Seam theorems for arbitrary counterparts -/
@@ -949,8 +949,6 @@ theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protoc
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      letI : MeasurableSpace StmtOut := ⊤
-      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut U) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
@@ -961,7 +959,6 @@ theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protoc
     outputLanguage stmt prover
     ε₁ ε₂ hreorder hprefix ?_
   intro path state ProverOut' t hfalse next
-  let : MeasurableSpace StmtOut := ⊤
   let : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut' U) := ⊤
   have h := hsuffix path state ProverOut'
   rw [Verifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at h
@@ -990,8 +987,6 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : Pro
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      letI : MeasurableSpace StmtOut := ⊤
-      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut U) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
@@ -1019,8 +1014,6 @@ theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : Protocol}
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      letI : MeasurableSpace StmtOut := ⊤
-      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut U) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness
         middleLanguage outputLanguage (fun obs => obs.2.2) ε₂) :
@@ -1048,8 +1041,6 @@ theorem Verifier.append_soundness_of_standalone_of_stateless {protocol₁ : Prot
             (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
     (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
-      letI : MeasurableSpace StmtOut := ⊤
-      letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut U) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut)
         ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
           (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩))).soundness

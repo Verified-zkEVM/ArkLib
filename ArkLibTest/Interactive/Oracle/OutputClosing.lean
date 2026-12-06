@@ -15,7 +15,7 @@ output data is the input plus the sent coordinate, materialized from the input a
 messages of the same run. A stateful logger exposes the exact effect order.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
 open Interactive.LoggedExecutionTests (inputs exported seven pairSend pairBundle closeMap)
 

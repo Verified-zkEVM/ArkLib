@@ -20,7 +20,7 @@ change how the adversary returns its answers.
 
 namespace Interactive
 
-open PFunctor FreeM OracleComp OracleSpec Oracle
+open PFunctor FreeM OracleComp OracleSpec
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
   {ProverOut : Transcript (Protocol.narg (Path protocol)) → Type}
@@ -187,12 +187,6 @@ private theorem mass_eq_of_events {A B : Type} [MeasurableSpace A] [MeasurableSp
   rw [h, prEvent_map] at hx
   exact hx.symm
 
-private theorem measurable_soundEvent {A B : Type} [MeasurableSpace A] [DiscreteMeasurableSpace A]
-    [MeasurableSpace B] [DiscreteMeasurableSpace B] (p : A → Prop) (q : B → Prop) :
-    MeasurableSet {z : A × B | p z.1 ∧ q z.2} :=
-  (measurable_fst (MeasurableSet.of_discrete (s := {a | p a}))).inter
-    (measurable_snd (MeasurableSet.of_discrete (s := {b | q b})))
-
 /-- Adaptive Fiat–Shamir soundness and adaptive state-restoration soundness hold at the same
 bounds on queries and error. Both games start with an empty statement-keyed challenge cache
 ([ChiesaYogev2024, v1.2, Lemma 14.2.1 and Theorem 14.3.1] and [CO25, Theorem 3.18]). -/
@@ -204,21 +198,11 @@ theorem Verifier.fiatShamir_soundness_iff_sr (inputLanguage : Set StmtIn)
   let bad (stmt : StmtIn) (path : Path protocol) (v : Option StmtOut) :=
     stmt ∉ inputLanguage ∧ ∃ t, v = some t ∧
       t ∈ outputLanguage
-  have measurableEvent {A : Type} [MeasurableSpace A] [DiscreteMeasurableSpace A]
-      (path : A → Path protocol) (v : (a : A) → Option (StmtOut)) :
-      letI : MeasurableSpace StmtIn := ⊤
-      MeasurableSet {z : StmtIn × A | bad z.1 (path z.2) (v z.2)} := by
-    let : MeasurableSpace StmtIn := ⊤
-    simpa only [bad, and_assoc] using measurable_soundEvent
-      (fun x => x ∉ inputLanguage)
-      (fun a => ∃ t, v a = some t ∧ t ∈ outputLanguage)
   constructor
   · intro hs Payload adv
-    let : MeasurableSpace StmtIn := ⊤
-    let : MeasurableSpace (SROutcome ambient StmtIn protocol Payload StmtOut) := ⊤
-    let Outcome := Outcome plainRoles (Protocol.narg (Path protocol))
-      (fun tr => (stmt : StmtIn) × Payload stmt tr.1) StmtOut
-    let : MeasurableSpace Outcome := ⊤
+    let : MeasurableSpace (StmtIn × SROutcome ambient StmtIn protocol Payload StmtOut) := ⊤
+    let : MeasurableSpace (StmtIn × Outcome plainRoles (Protocol.narg (Path protocol))
+      (fun tr => (stmt : StmtIn) × Payload stmt tr.1) StmtOut) := ⊤
     let pack (stmt : StmtIn) (path' : Path protocol) (out : Payload stmt path') : (x : StmtIn)
       × Payload x path' := ⟨stmt, out⟩
     have hn := hs _ ⟨adv.val.toNARG (ProverOut := fun tr => (stmt : StmtIn) × Payload stmt tr.1)
@@ -228,25 +212,21 @@ theorem Verifier.fiatShamir_soundness_iff_sr (inputLanguage : Set StmtIn)
     apply Eq.symm
     dsimp only [Verifier.adaptiveModelOn, Verifier.srModel]
     apply mass_eq_of_events
-    · exact measurableEvent (A := Outcome)
-        (fun a => Protocol.narg.pathEquiv a.1.path) (fun a => a.2.2)
-    · exact measurableEvent SROutcome.path SROutcome.verdict
+    · exact MeasurableSpace.measurableSet_top
+    · exact MeasurableSpace.measurableSet_top
     rw [StatefulOracle.experiment_map, Functor.map_map]
     exact V.experiment_fiatShamir_toNARG world adv.val bad
   · intro hs ProverOut adv
-    let : MeasurableSpace StmtIn := ⊤
-    let : MeasurableSpace (SROutcome ambient StmtIn protocol (fun _ path' => ProverOut ⟨path', ()⟩)
+    let : MeasurableSpace (StmtIn × SROutcome ambient StmtIn protocol
+      (fun _ path' => ProverOut ⟨path', ()⟩) StmtOut) := ⊤
+    let : MeasurableSpace (StmtIn × Outcome plainRoles (Protocol.narg (Path protocol)) ProverOut
       StmtOut) := ⊤
-    let Outcome := Outcome plainRoles (Protocol.narg (Path protocol)) ProverOut
-      StmtOut
-    let : MeasurableSpace Outcome := ⊤
     have hr := hs _ ⟨adv.val.toSR, (AdaptiveProver.isQueryBoundP_toSR_iff ..).mpr adv.property⟩
     refine Eq.trans_le ?_ hr
     dsimp only [Verifier.adaptiveModelOn, Verifier.srModel]
     apply mass_eq_of_events
-    · exact measurableEvent (A := Outcome)
-        (fun a => Protocol.narg.pathEquiv a.1.path) (fun a => a.2.2)
-    · exact measurableEvent SROutcome.path SROutcome.verdict
+    · exact MeasurableSpace.measurableSet_top
+    · exact MeasurableSpace.measurableSet_top
     rw [StatefulOracle.experiment_map, Functor.map_map]
     exact V.experiment_fiatShamir_toSR world adv.val bad
 

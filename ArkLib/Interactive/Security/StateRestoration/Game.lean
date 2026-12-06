@@ -61,7 +61,7 @@ correspondence.
 namespace Interactive.StateRestoration
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-- One round: an oracle message with its query interface, then a uniform public challenge. -/
 structure Round where

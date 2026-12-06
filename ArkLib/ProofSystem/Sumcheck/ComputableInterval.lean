@@ -15,7 +15,7 @@ public import ArkLib.ProofSystem.Sumcheck.IntervalCompleteness
 
 namespace Sumcheck.Computable
 open CPoly Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 variable {R : Type} [CommSemiring R] [BEq R] [LawfulBEq R] [Nontrivial R]
   {n d deg : ℕ} (D : Fin d → R) (poly : CMvPolynomial n R)
   (hpoly : ∀ j, poly.degreeOf j ≤ deg) {stop : Fin (n + 1)}

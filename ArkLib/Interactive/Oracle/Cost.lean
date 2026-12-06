@@ -45,7 +45,7 @@ PolyFun's universe-polymorphic `PFunctor.FreeM.Path.charge_liftM_le_of_forall`.
 @[expose] public section
 
 namespace Interactive
-open OracleComp OracleSpec Oracle
+open OracleComp OracleSpec
 
 /-- A weighted query bound on a program over the output bundle of `route` transfers to the same
 program with its bundle queries answered through `route` (`OracleMap.withAmbient`). The

@@ -20,7 +20,7 @@ preceding challenges. Changing the answer at the node itself leaves that prefix 
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle MeasureTheory
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 /-- A total answer table for the statement-keyed oracle of a plain protocol. -/

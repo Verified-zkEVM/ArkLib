@@ -10,7 +10,7 @@ import ArkLib.Interactive.Legacy.RoundSpec
 
 namespace Interactive.Tests.RoundSpec
 
-open Interaction PFunctor FreeM OracleSpec OracleComp Oracle
+open Interaction PFunctor FreeM OracleSpec OracleComp
 open scoped ENNReal
 
 private abbrev rounds : Interactive.RoundSpec 2 where
@@ -93,13 +93,9 @@ example : Legacy.protocol (legacySpec 5) = (Legacy.toRoundSpec 2 true (legacySpe
     (by intro i; fin_cases i <;> rfl)
     (by intro _; simp [legacySpec])
 
-private def input : Relation Unit where
-  Witness _ := Unit
-  rel _ _ := False
+private def input : Set (Unit × Unit) := ∅
 
-private def output : Relation (Fin 4) where
-  Witness _ := Unit
-  rel t _ := t = 0
+private def output : Set (Fin 4 × Unit) := {x | x.1 = 0}
 
 -- The verifier returns the second challenge. A false statement succeeds exactly when that
 -- challenge is zero.
@@ -135,7 +131,8 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
             rcases hist with ⟨⟨m, hm⟩, ⟨x, hx⟩, ⟨m', hm'⟩, ⟨y, hy⟩, ⟨⟩⟩
             subst_vars
             rintro accept
-            obtain ⟨s, t, final, ht, _, hz⟩ := (verifier.validAcceptance_iff_support ..).mp accept
+            obtain ⟨s, t, final, ht, hmem⟩ := (verifier.validAcceptance_iff_support ..).mp accept
+            obtain ⟨_, (hz : t = 0)⟩ := (Set.mem_language_iff _ _).mp hmem
             change (some t, final) ∈ support (pure (some (show Fin 4 from y), s) : ProbComp _) at ht
             rw [support_pure, Set.mem_singleton_iff] at ht
             exact h ((Option.some.inj (congrArg Prod.fst ht)).symm.trans hz)

@@ -67,7 +67,7 @@ whose evaluation queries are answered by Horner evaluation, and at CompPoly mult
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec MeasureTheory
 open scoped ENNReal NNReal
 
@@ -562,9 +562,8 @@ variable (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ) {d : ℕ} (D 
 /-- The Sumcheck relation at round `i` on computable inputs: the interpreted input lies in the
 legacy relation. The witness is unit. -/
 def roundRelation (i : Fin (n + 1)) :
-    Relation (Spec.StatementRound R n i × ∀ _ : Unit, Input R deg n) where
-  Witness _ := Unit
-  rel x _ := ((x.1, interpretInput R deg n x.2), ()) ∈ Spec.relationRound R n deg D i
+    Set ((Spec.StatementRound R n i × ∀ _ : Unit, Input R deg n) × Unit) :=
+  {x | ((x.1.1, interpretInput R deg n x.1.2), ()) ∈ Spec.relationRound R n deg D i}
 
 /-- The outcome of a computable Sumcheck run with the honest prover's output type. -/
 abbrev HonestOutcome := RunOutcome R deg n (fun _ => HonestOutput R deg n)
@@ -573,7 +572,7 @@ abbrev HonestOutcome := RunOutcome R deg n (fun _ => HonestOutput R deg n)
 output. -/
 def judgement :
     OutputJudgement (HonestOutcome R deg n)
-      (roundRelation R deg n D (Fin.last n)) :=
+      (Spec.StatementRound R n (Fin.last n) × ∀ _ : Unit, Input R deg n) Unit :=
   { verdict := fun obs => obs.2.2
     proverStatement := fun obs => some obs.2.1.1
     witness := fun obs _ _ => some obs.2.1.2 }
@@ -584,9 +583,9 @@ variable {R deg n} [SampleableType R] [Nontrivial R] {ι : Type} (ambient : Orac
 relation. This statement needs no probability distribution or normalization assumption. -/
 theorem support_completeness (stmt : Spec.StatementRound R n 0)
     (data : ∀ _ : Unit, Input R deg n)
-    (hx : (roundRelation R deg n D 0).rel (stmt, data) ()) :
+    (hx : ((stmt, data), ()) ∈ roundRelation R deg n D 0) :
     ∀ obs ∈ support ((verifier R deg n D ambient).run stmt data (honestProver D stmt data)),
-      (judgement R deg n D).honest obs := by
+      (judgement R deg n).honest (roundRelation R deg n D (Fin.last n)) obs := by
   intro obs hobs
   have hrun := run_eq_interpret D (ambient := ambient) (inputFamily R deg n)
     (evaluate_eq R deg) (Spec.polynomialFamily R n deg) (interpretInput R deg n) stmt data
@@ -608,7 +607,8 @@ theorem support_completeness (stmt : Spec.StatementRound R n 0)
     exact ⟨obs, hobs, rfl⟩
   rw [Sumcheck.run_verifier_honestProver, _root_.support_map] at hm
   obtain ⟨chals, -, heq⟩ := hm
-  have hgood : (Sumcheck.judgement R deg n D).honest
+  have hgood : (Sumcheck.judgement R deg n).honest
+      (Sumcheck.roundRelation R deg n D (Fin.last n))
       (mapOutcome (toMessage R deg) n (fun _ => honestOutputMap)
         (interpretInput R deg n) obs) := by
     rw [← heq]
@@ -636,7 +636,7 @@ theorem perfectCompleteness
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     Interactive.completeness (roundRelation R deg n D 0)
-      (roundRelation R deg n D (Fin.last n)) (judgement R deg n D)
+      (roundRelation R deg n D (Fin.last n)) (judgement R deg n)
       (fun x _ => 𝒟[oracle.experiment
         ((verifier R deg n D ambient).runWithCoins x.1 x.2
           (Generic.ProverStrategy.withCoins (ambient := ambient)
@@ -832,7 +832,7 @@ theorem interval_soundness [SampleableType R] [Fintype R] [IsDomain R]
   · change Option.map _ obs.2.2 = _
     rw [hv]
     rfl
-  · simpa [intervalOutputRelation, Relation.language, interpretInput,
+  · simpa [intervalOutputRelation, Set.mem_language_iff, interpretInput,
       toPolynomial, Sumcheck.Impl.Computable.toOracleStatement] using hrel
 
 /-- A list domain retains every repeated point. -/
@@ -986,8 +986,6 @@ prover and every prover output type. Challenges are sampled uniformly. The proof
 private output and original computational input. -/
 theorem soundness [Fintype R] [IsDomain R] :
     ∀ Out : OracleTranscript (protocol R deg n) → Type,
-      letI : MeasurableSpace (RunOutcome R deg n Out) := ⊤
-      letI : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
       ((verifier R deg n D ambient).classicalModel (ProverOut := Out) (world.prod
         (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))))).soundness
         (language R deg n D 0)
@@ -997,7 +995,6 @@ theorem soundness [Fintype R] [IsDomain R] :
           ℝ≥0∞) := by
   intro Out
   let : MeasurableSpace (RunOutcome R deg n Out) := ⊤
-  let : MeasurableSpace (Spec.StatementRound R n 0 × ∀ _ : Unit, Input R deg n) := ⊤
   rw [OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff]
   rintro ⟨stmt, data⟩ hnot P
   have hfalse : ¬ indexedRelation (⇑D) 0 (RoundStatement.ofSpec stmt)

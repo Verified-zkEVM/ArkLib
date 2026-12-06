@@ -153,7 +153,7 @@ theorem srKnowledgeFailure_eq_legacy
     (relation : Set (StmtIn × W)) (E : IP.SRExtractor StmtIn W pSpec (Salt := Salt)) :
     Pr{let z ← ((srEmptyWorld.prod (.cached K)).experiment
       (srExtractionGame (embedSaltedVerifier Salt V)
-        (outputRelation := (legacyRel IP.acceptRelation)) (fun _ _ _ _ _ => some ())
+        (fun _ _ _ _ _ => some ())
         (fun _ _ _ => id) (embedSRExtractor E) adv))}[
           relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())] =
       IP.srKnowledgeSoundnessFailureProb init relation V E (lowerSRProver adv) := by

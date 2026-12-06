@@ -24,7 +24,7 @@ the embedded verifier's decision on that transcript adds its query log to the vi
 
 namespace Interactive.Legacy
 
-open OracleComp OracleSpec ProtocolSpec PFunctor FreeM Interaction.TwoParty.Lens Oracle
+open OracleComp OracleSpec ProtocolSpec PFunctor FreeM Interaction.TwoParty.Lens
 open scoped ENNReal ProbabilityTheory
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {ambient : OracleSpec ι}
@@ -269,7 +269,7 @@ theorem hvzkWith_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     (sim : _root_.Reduction.HonestVerifierSimulator StmtIn pSpec) (rel : Set (StmtIn × W))
     (error : StmtIn → ℝ≥0∞)
     (h : _root_.Reduction.honestVerifierZeroKnowledgeWithSimulator impl R.prover sim rel error) :
-    (embedReduction R).hvzkWith (.ofStateless impl) (legacyRel rel) (fun _ w => w)
+    (embedReduction R).hvzkWith (.ofStateless impl) rel
       (fun stmt => some <$> (sim stmt >>= encodeVerifierView impl R stmt)) error := by
   intro stmt wit hw
   apply le_trans _ (h stmt wit hw)

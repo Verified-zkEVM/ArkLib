@@ -28,7 +28,7 @@ The last sections check oracle bundles, routing, append and runs with all data i
 leaf types of oracle protocols.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle OracleComp OracleSpec
+open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec
 open Interaction.TwoParty Interaction.TwoParty.Lens
 open scoped ENNReal
 
@@ -54,7 +54,6 @@ run_cmd checkMonomorphic [``Interactive.Protocol, ``Interactive.OracleProtocol,
     ``Interactive.viewRoles, ``Interactive.eraseOracle, ``Interactive.rolePoly0,
     ``OracleInterface, ``emptySpec0,
     ``Interactive.OracleBundle,
-    ``Interactive.Oracle.Relation, ``Interactive.Oracle.Relation,
     ``Interactive.OracleVerifier, ``Interactive.Verifier]
 
 /-- A constant without arguments takes no universe annotation. -/
@@ -164,21 +163,17 @@ structure CarrierAdversary : Type 1 where
 /-- Each carrier adversary chooses the unit statement and returns its claim as the outcome. -/
 noncomputable def carrierModel : AdversaryModel Unit Bool where
   Adv := CarrierAdversary
-  outcome a := MeasureTheory.Measure.dirac ((), a.claim a.state)
+  outcome a := @MeasureTheory.Measure.dirac _ ⊤ ((), a.claim a.state)
   mass_le_one _ := by simp
 
 /-- The model's adversary universe is `1`, which Lean reads from `Adv`. -/
 example : (carrierModel.Adv : Type 1) = CarrierAdversary := rfl
 
 /-- A relation whose language is empty. -/
-def emptyLanguage : Relation Unit where
-  Witness _ := PEmpty
-  rel _ _ := False
+def emptyLanguage : Set (Unit × PEmpty) := ∅
 
 /-- An output relation whose language is all of `Bool`. -/
-def anyBool : Relation Bool where
-  Witness _ := Unit
-  rel _ _ := True
+def anyBool : Set (Bool × Unit) := Set.univ
 
 /-- Soundness at the large model needs no universe annotation. Every outcome's mass is at most
 one. Soundness therefore holds with error one. -/
@@ -190,9 +185,9 @@ example :
   exact (MeasureTheory.measure_mono (Set.subset_univ _)).trans (carrierModel.mass_le_one a)
 
 /-- The extraction interface of the large model has extractors in `Type 1`, with no annotation. -/
-noncomputable def carrierExtraction : ExtractionInterface carrierModel (fun _ => Unit) where
+noncomputable def carrierExtraction : ExtractionInterface carrierModel Unit where
   Ext := CarrierAdversary → Unit
-  experiment ext a := MeasureTheory.Measure.dirac ⟨(), a.claim a.state, some (ext a)⟩
+  experiment ext a := @MeasureTheory.Measure.dirac _ ⊤ ⟨(), a.claim a.state, some (ext a)⟩
   cost _ _ := 0
 
 example : (carrierExtraction.Ext : Type 1) = (CarrierAdversary → Unit) := rfl

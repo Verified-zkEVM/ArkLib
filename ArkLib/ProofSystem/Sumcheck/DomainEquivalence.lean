@@ -29,7 +29,7 @@ proof in `Soundness` does not import this file.
 
 namespace Sumcheck
 open Polynomial MvPolynomial Finset PFunctor FreeM Interactive Interaction
-  Interaction.TwoParty.Lens Interactive.Oracle OracleComp OracleSpec ProtocolSpec
+  Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
 /-- The interaction layer's suffix assignment `roundSuffix` is the frozen legacy
 `Spec.SingleRound.roundSuffix`, by definition. -/
 theorem roundSuffix_eq_spec {R : Type} [CommSemiring R] {n : ℕ} (i : Fin n)
