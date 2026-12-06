@@ -255,9 +255,6 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : ℝ≥0) :
     (∀ ProverOut : OracleTranscript (oracleProtocol pSpec) → Type,
-      letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
-      letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
-        (StmtOut × (∀ i, OStmtOut i))) := ⊤
       ((embedOracleVerifier V).classicalModel (ProverOut := ProverOut)
           (world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))).soundness

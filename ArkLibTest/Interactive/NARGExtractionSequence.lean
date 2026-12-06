@@ -123,8 +123,8 @@ private theorem component (e : Ext Unit)
       pure (result (some ()) x)) (Q : ℕ) :
     NARG.Verifier.proofKnowledgeSoundnessWith V world counts R Q e 0 := by
   intro adv
-  let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (RunOutcome Unit) := ⊤
+  let : MeasurableSpace (Unit × RunOutcome Unit) := ⊤
+  let : MeasurableSpace (Unit × RunOutcome Unit × Option Unit) := ⊤
   let a := adv.val
   have hrun : (world.prod (.fresh _)).experiment (V.adaptiveRun a) =
       accepted <$> world.experiment a.nargProgram := by
@@ -135,7 +135,7 @@ private theorem component (e : Ext Unit)
   have hj := joint V e (some ()) a h
   refine ⟨?_, le_rfl, ?_⟩
   · dsimp only [Verifier.adaptiveStraightLineOn, Verifier.adaptiveModelOn]
-    rw [← evalDist_map _ ExtractionInterface.measurable_observation, hrun]
+    rw [← evalDist_map _ measurable_from_top, hrun]
     erw [hj, Functor.map_map]
     rfl
   · dsimp only [Verifier.adaptiveStraightLineOn]
@@ -144,8 +144,6 @@ private theorem component (e : Ext Unit)
     let event (z : Unit × RunOutcome Unit × Option Unit) :=
       valid z.2.1 ∧ ∀ wit ∈ z.2.2, (z.1, wit) ∉ R
     change 𝒟[result (some ()) <$> world.experiment a.nargProgram] {z | event z} ≤ 0
-    rw [OracleComp.evalDist_apply_eq_top_apply_of_finite]
-    let : MeasurableSpace (Unit × RunOutcome Unit × Option Unit) := ⊤
     rw [← prEvent_eq_evalDist_of_discrete _ event, prEvent_map]
     exact (prEvent_eq_zero_of_forall_not _ _ fun x hx => hx.2 () rfl trivial).le
 
@@ -169,10 +167,11 @@ private theorem sharedRegister_sequence_fails :
   intro hs
   obtain ⟨_, _, hb⟩ := hs ⟨a, by simp [AdaptiveProver.nargProgram, a]⟩
   dsimp only [Verifier.adaptiveStraightLineOn] at hb
-  let : MeasurableSpace (RunOutcome (Unit × Unit)) := ⊤
+  let : MeasurableSpace (Unit × RunOutcome (Unit × Unit) × Option Unit) := ⊤
   erw [hj, evalDist_pure] at hb
   have impossible : (1 : ℝ≥0∞) ≤ 0 := calc
-    1 = Measure.dirac (result none x) {result none x} := by simp
+    1 = Measure.dirac (result none x) {result none x} :=
+      (Measure.dirac_apply_of_mem rfl).symm
     _ ≤ _ := measure_mono ?_
     _ ≤ 0 := hb
   · exact one_ne_zero (le_antisymm impossible zero_le)
@@ -288,12 +287,13 @@ private theorem first_knowledge (Q : ℕ) :
       middle Q (fun _ => guessDecoder) failFirst 2⁻¹ := by
   intro bounded
   let adv := bounded.val
-  let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace (Outcome plainRoles (Protocol.narg Unit)
+  let : MeasurableSpace (Unit × Outcome plainRoles (Protocol.narg Unit)
     (fun _ => Bool) Bool) := ⊤
+  let : MeasurableSpace (Unit ×
+      Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) Bool × Option Unit) := ⊤
   refine ⟨?_, le_rfl, ?_⟩
   · dsimp only [Verifier.adaptiveStraightLineOn, Verifier.adaptiveModelOn]
-    rw [← evalDist_map _ ExtractionInterface.measurable_observation]
+    rw [← evalDist_map _ measurable_from_top]
     exact congrArg _
       (extraction_observation first (fun _ => guessDecoder.reader) failFirst adv
         (fun _ _ _ _ _ => ⟨none, rfl⟩))
@@ -308,10 +308,7 @@ private theorem first_knowledge (Q : ℕ) :
       ext z
       simp [event, Extractor.OutputDecoder.judgement, OutputJudgement.valid,
         OutputJudgement.ofOutcome, guessDecoder, falseInput, middle]
-    rw [hevent, OracleComp.evalDist_apply_eq_top_apply_of_finite]
-    let : MeasurableSpace (Unit ×
-        Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) Bool × Option Unit) := ⊤
-    rw [← prEvent_eq_evalDist_of_discrete _ event]
+    rw [hevent, ← prEvent_eq_evalDist_of_discrete _ event]
     exact first_bound adv
 
 private theorem second_knowledge (Q : ℕ) :
@@ -319,14 +316,14 @@ private theorem second_knowledge (Q : ℕ) :
   intro bounded
   let adv := bounded.val
   let Outcome := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) Unit
-  let : MeasurableSpace Bool := ⊤
-  let : MeasurableSpace Outcome := ⊤
+  let : MeasurableSpace (Bool × Outcome) := ⊤
+  let : MeasurableSpace (Bool × Outcome × Option Bool) := ⊤
   let reader : Bool → Extractor.OutputReader (protocol := Protocol.narg Unit) (roles := plainRoles)
       (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) (StmtOut := Unit) :=
     fun _ _ _ _ => some ()
   refine ⟨?_, le_rfl, ?_⟩
   · dsimp only [Verifier.adaptiveStraightLineOn, Verifier.adaptiveModelOn]
-    rw [← evalDist_map _ ExtractionInterface.measurable_observation]
+    rw [← evalDist_map _ measurable_from_top]
     exact congrArg _
       (extraction_observation second reader returnBit adv (fun b _ _ _ _ => ⟨some b, rfl⟩))
   · dsimp only [Verifier.adaptiveStraightLineOn]
@@ -352,8 +349,6 @@ private theorem second_knowledge (Q : ℕ) :
           rwa [mem_support_pure_iff] at hs
         subst z
         exact fun h => h b rfl rfl
-      rw [OracleComp.evalDist_apply_eq_top_apply_of_finite]
-      let : MeasurableSpace (Bool × Outcome × Option Bool) := ⊤
       rw [← prEvent_eq_evalDist_of_discrete _ event]
       exact h.le
 
@@ -370,8 +365,8 @@ private theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
       bits countBit falseInput 0 E ε := by
   let adv := fixedProver () ((), ()) ()
   let Outcome := Outcome plainRoles (Protocol.narg (Unit × Unit)) (fun _ => Unit) Unit
-  let : MeasurableSpace Unit := ⊤
-  let : MeasurableSpace Outcome := ⊤
+  let : MeasurableSpace (Unit × Outcome) := ⊤
+  let : MeasurableSpace (Unit × Outcome × Option Unit) := ⊤
   let accepted : Unit × Outcome := ((), ⟨⟨((), ()), ()⟩, (), some ()⟩)
   let V := NARG.Verifier.seq first second
   intro h
@@ -379,9 +374,10 @@ private theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
     simp [adv, fixedProver, AdaptiveProver.nargProgram]
   obtain ⟨hm, _, hb⟩ := h ⟨adv, hadv⟩
   dsimp only [Verifier.adaptiveStraightLineOn, Verifier.adaptiveModelOn] at hm
-  have hs : MeasurableSet ({accepted} : Set (Unit × Outcome)) := MeasurableSet.singleton _
+  have hs : MeasurableSet ({accepted} : Set (Unit × Outcome)) :=
+    MeasurableSpace.measurableSet_top
   have hmass := congrArg (fun μ : Measure (Unit × Outcome) => μ {accepted}) hm
-  rw [Measure.map_apply ExtractionInterface.measurable_observation hs] at hmass
+  rw [Measure.map_apply measurable_from_top hs] at hmass
   have hone : 𝒟[(bits.prod (.fresh _)).experiment (V.adaptiveRun adv)]
       ({accepted} : Set (Unit × Outcome)) = 1 := by
     rw [← prEvent_eq_evalDist_singleton, NARG.adaptiveRun_eq,

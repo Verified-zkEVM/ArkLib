@@ -71,11 +71,9 @@ local instance : MeasurableSpace (Outcome plainRoles tree (fun _ => Unit) Unit) 
 the left inclusion of the Boolean service into the world. -/
 example : (verifier.classicalModel oracle (inferInstance : service ⊂ₒ world)).outcome ⟨(), prover⟩
     {z | z.2.2.2.isSome} = 1 / 2 := by
-  simp only [Verifier.classicalModel, AdversaryModel.ofFamily]
-  refine (Measure.map_apply measurable_prodMk_left ?_).trans ?_
-  · exact measurable_snd (t := {obs : Outcome plainRoles tree (fun _ => Unit) Unit |
-      obs.2.2.isSome}) MeasurableSpace.measurableSet_top
-  · exact (prEvent_eq_evalDist _ _ measurable_from_top).symm.trans accept_half
+  unfold Verifier.classicalModel
+  rw [AdversaryModel.ofFamily_outcome_apply]
+  exact (prEvent_eq_evalDist _ _ measurable_from_top).symm.trans accept_half
 
 end
 

@@ -60,26 +60,39 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheor
 open scoped ENNReal
 
 /-- Adversaries that choose the input statement, with the joint distribution of statement and
-outcome. -/
-structure AdversaryModel (StmtIn Outcome : Type) [MeasurableSpace StmtIn] [MeasurableSpace
-    Outcome] where
+outcome. The distribution is a measure for the discrete measurable space `⊤` on the whole pair
+type, so every set of statement–outcome pairs is an event. -/
+structure AdversaryModel (StmtIn Outcome : Type) where
   /-- The adversaries in the model. -/
   Adv : Type w
   /-- The joint distribution of the chosen statement and the completed outcome. -/
-  outcome : Adv → Measure (StmtIn × Outcome)
+  outcome : Adv → Measure[⊤] (StmtIn × Outcome)
   /-- Failed runs may leave the joint distribution with total mass below one. -/
   mass_le_one : ∀ adv, outcome adv Set.univ ≤ 1
 
 /-- Tag each fixed-statement adversary and each outcome of its run with its input statement. -/
-noncomputable def AdversaryModel.ofFamily {StmtIn Outcome : Type} [MeasurableSpace StmtIn]
-    [MeasurableSpace Outcome]
-    (Adv : StmtIn → Type w) (outcome : (stmt : StmtIn) → Adv stmt → Measure Outcome)
+noncomputable def AdversaryModel.ofFamily {StmtIn Outcome : Type}
+    (Adv : StmtIn → Type w) (outcome : (stmt : StmtIn) → Adv stmt → Measure[⊤] Outcome)
     (mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1) : AdversaryModel StmtIn Outcome where
   Adv := (stmt : StmtIn) × Adv stmt
-  outcome adv := (outcome adv.1 adv.2).map (Prod.mk adv.1)
+  outcome adv := @Measure.map _ _ ⊤ ⊤ (Prod.mk adv.1) (outcome adv.1 adv.2)
   mass_le_one adv := by
-    simpa only [Measure.map_apply measurable_prodMk_left MeasurableSet.univ, Set.preimage_univ]
+    let : MeasurableSpace Outcome := ⊤
+    let : MeasurableSpace (StmtIn × Outcome) := ⊤
+    simpa only [Measure.map_apply measurable_from_top MeasurableSet.univ, Set.preimage_univ]
       using mass_le_one adv.1 adv.2
+
+/-- A tagged adversary gives a set of pairs the mass its fixed-statement outcome distribution
+gives the outcomes paired with its statement. -/
+theorem AdversaryModel.ofFamily_outcome_apply {StmtIn Outcome : Type}
+    {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure[⊤] Outcome}
+    {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1} (stmt : StmtIn) (adv : Adv stmt)
+    (s : Set (StmtIn × Outcome)) :
+    (AdversaryModel.ofFamily Adv outcome mass_le_one).outcome ⟨stmt, adv⟩ s =
+      outcome stmt adv (Prod.mk stmt ⁻¹' s) := by
+  let : MeasurableSpace Outcome := ⊤
+  let : MeasurableSpace (StmtIn × Outcome) := ⊤
+  exact Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top
 
 /-- Read the verifier verdict, optional prover claim and optional output witness from an
 outcome. The witness decoder may read the statement the verifier accepts. -/
@@ -502,7 +515,6 @@ noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     {κ : Type} {verifierSpec : OracleSpec κ}
     {protocol' : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut :
       Transcript protocol' → Type}
-    [MeasurableSpace StmtIn] [MeasurableSpace (Outcome plainRoles protocol' ProverOut StmtOut)]
     (V : Verifier verifierSpec protocol' StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol'))
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -513,8 +525,10 @@ noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     AdversaryModel StmtIn (Outcome plainRoles protocol' ProverOut StmtOut) :=
   .ofFamily (fun _ => ProverStrategy (unifSpec + ambient) protocol' ProverOut)
-    (fun stmt adv => 𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)])
-    (fun _ _ => evalDist_apply_univ_le_one _)
+    (fun stmt adv => letI : MeasurableSpace (Outcome plainRoles protocol' ProverOut StmtOut) := ⊤
+      𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)])
+    (fun _ _ => letI : MeasurableSpace (Outcome plainRoles protocol' ProverOut StmtOut) := ⊤
+      evalDist_apply_univ_le_one _)
 
 /-- The classical model of an oracle verifier `V`: every prover of the protocol with uniform
 private coins and world queries is an adversary for a fixed input, a statement paired with the
@@ -530,9 +544,6 @@ noncomputable def OracleVerifier.classicalModel {ι : Type}
     {inputOracles : OracleBundle}
     {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
-    [MeasurableSpace (StmtIn × inputOracles.Data)]
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -544,7 +555,11 @@ noncomputable def OracleVerifier.classicalModel {ι : Type}
     AdversaryModel (StmtIn × inputOracles.Data)
       (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
   .ofFamily (fun _ => OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
-    (fun stmt adv => 𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 adv embedding)])
-    (fun _ _ => evalDist_apply_univ_le_one _)
+    (fun stmt adv => letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+        (OracleVerifier.Output StmtOut outputOracles)) := ⊤
+      𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 adv embedding)])
+    (fun _ _ => letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+        (OracleVerifier.Output StmtOut outputOracles)) := ⊤
+      evalDist_apply_univ_le_one _)
 
 end Interactive

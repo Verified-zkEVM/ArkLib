@@ -82,12 +82,6 @@ variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ P
 
 /-- Two rounds of degree one over `ZMod 5` are knowledge sound with error `2/5`. -/
 example :
-    letI : MeasurableSpace (Outcome oracleRoles (protocol F 1 2)
-      (fun _ => (Spec.StatementRound F 2 (Fin.last 2) × (∀ i, Spec.OracleStatement F 2 1 i)) ×
-        Unit) (Spec.StatementRound F 2 (Fin.last 2) × (∀ i, Spec.OracleStatement F 2 1
-          i))) := ⊤
-    letI : MeasurableSpace Unit := ⊤
-    letI : MeasurableSpace (Spec.StatementRound F 2 0 × ∀ i, Spec.OracleStatement F 2 1 i) := ⊤
     let oracle := (StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2))
     (verifier F 1 2 D₂ ambient).classicalKnowledgeSoundness oracle

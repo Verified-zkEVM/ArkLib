@@ -56,9 +56,8 @@ theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
         Pr{let obs ← (srEmptyWorld.prod (.cached _)).experiment (srGame V adv)}[
           _root_.Verifier.StateRestoration.soundnessFailureEvent langIn langOut
             (obs.stmt, obs.verdict)] ≤ ε := by
-  let : MeasurableSpace StmtIn := ⊤
-  let : ∀ (Out : StmtIn → Path protocol → Type), MeasurableSpace (SROutcome []ₒ StmtIn protocol Out
-    StmtOut) :=
+  let : ∀ (Out : StmtIn → Path protocol → Type),
+      MeasurableSpace (StmtIn × SROutcome []ₒ StmtIn protocol Out StmtOut) :=
     fun _ => ⊤
   have same (Out : StmtIn → Path protocol → Type) (adv : SRProver []ₒ StmtIn protocol Out) :
       let p := (srEmptyWorld.prod (.cached _)).experiment
@@ -72,12 +71,7 @@ theorem srSoundness_iff_program (langIn : Set StmtIn) (langOut : Set StmtOut) :
     let event (z : StmtIn × SROutcome []ₒ StmtIn protocol Out StmtOut) :=
       z.1 ∉ langIn ∧
         ∃ t, z.2.verdict = some t ∧ t ∈ langOut
-    have hm : MeasurableSet {z | event z} :=
-      (measurable_fst (MeasurableSet.of_discrete
-          (s := langInᶜ))).inter
-            (measurable_snd (MeasurableSet.of_discrete
-              (s := {x : SROutcome []ₒ StmtIn protocol Out StmtOut |
-                ∃ t, x.verdict = some t ∧ t ∈ langOut})))
+    have hm : MeasurableSet {z | event z} := MeasurableSpace.measurableSet_top
     dsimp only
     rw [← prEvent_eq_evalDist _ event (measurableSet_setOfPred.mp hm),
       StatefulOracle.experiment_map, prEvent_map]
@@ -122,9 +116,7 @@ theorem srKnowledgeSoundnessWith_iff_program
           (srExtractionGame V witness readWitness E adv))}[
             relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())]
             ≤ ε := by
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace RunOutcome := ⊤
-  let : MeasurableSpace W := ⊤
+  let : MeasurableSpace (StmtIn × RunOutcome × Option W) := ⊤
   have same (adv : SRProver []ₒ StmtIn protocol Out) :
       let J : OutputJudgement RunOutcome Bool Unit :=
         SROutcome.outputJudgement SROutcome.verdict witness
@@ -140,8 +132,6 @@ theorem srKnowledgeSoundnessWith_iff_program
       J.valid AcceptRelation z.2.1 ∧
         ∀ wit ∈ z.2.2, (z.1, wit) ∉ relation
     dsimp only
-    rw [OracleComp.evalDist_apply_eq_top_apply_of_finite]
-    let : MeasurableSpace (StmtIn × RunOutcome × Option W) := ⊤
     rw [← prEvent_eq_evalDist_of_discrete _ event]
     apply prEvent_congr
     rintro ⟨stmt, obs, out⟩

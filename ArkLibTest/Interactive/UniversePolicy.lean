@@ -163,7 +163,7 @@ structure CarrierAdversary : Type 1 where
 /-- Each carrier adversary chooses the unit statement and returns its claim as the outcome. -/
 noncomputable def carrierModel : AdversaryModel Unit Bool where
   Adv := CarrierAdversary
-  outcome a := MeasureTheory.Measure.dirac ((), a.claim a.state)
+  outcome a := @MeasureTheory.Measure.dirac _ ⊤ ((), a.claim a.state)
   mass_le_one _ := by simp
 
 /-- The model's adversary universe is `1`, which Lean reads from `Adv`. -/
@@ -187,7 +187,7 @@ example :
 /-- The extraction interface of the large model has extractors in `Type 1`, with no annotation. -/
 noncomputable def carrierExtraction : ExtractionInterface carrierModel Unit where
   Ext := CarrierAdversary → Unit
-  experiment ext a := MeasureTheory.Measure.dirac ⟨(), a.claim a.state, some (ext a)⟩
+  experiment ext a := @MeasureTheory.Measure.dirac _ ⊤ ⟨(), a.claim a.state, some (ext a)⟩
   cost _ _ := 0
 
 example : (carrierExtraction.Ext : Type 1) = (CarrierAdversary → Unit) := rfl

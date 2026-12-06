@@ -73,22 +73,16 @@ private theorem trial_probability {P : Type} {StmtOut : Type} (V : Verifier ambi
     (outputLanguage : Set StmtOut)
     {ProverOut : Transcript (Protocol.narg P) → Type}
     (a : AdaptiveProver ambient StmtIn (Protocol.narg P) ProverOut) :
-    letI : MeasurableSpace StmtIn := ⊤
-    letI : MeasurableSpace (Outcome plainRoles (Protocol.narg P) ProverOut
-      StmtOut) := ⊤
+    letI : MeasurableSpace (StmtIn × Outcome plainRoles (Protocol.narg P) ProverOut StmtOut) := ⊤
     𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun a)]
       {(stmt, ⟨transcript, _, decision⟩) : StmtIn × Outcome plainRoles (Protocol.narg P)
           ProverOut StmtOut |
         badVerdict inputLanguage outputLanguage (stmt, transcript.1) decision} =
       Pr{let b ← world.experiment (trial V inputLanguage outputLanguage (messages a))}[b] := by
   let Outcome := Outcome plainRoles (Protocol.narg P) ProverOut StmtOut
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace Outcome := ⊤
+  let : MeasurableSpace (StmtIn × Outcome) := ⊤
   let bad (z : StmtIn × Outcome) := badVerdict inputLanguage outputLanguage (z.1, z.2.1.1) z.2.2.2
-  have hm : MeasurableSet {z | bad z} :=
-    (measurable_fst (MeasurableSet.of_discrete (s := {s | s ∉ inputLanguage}))).inter
-      (measurable_snd (MeasurableSet.of_discrete
-        (s := {o : Outcome | ∃ t, o.2.2 = some t ∧ t ∈ outputLanguage})))
+  have hm : MeasurableSet {z | bad z} := MeasurableSpace.measurableSet_top
   rw [← prEvent_eq_evalDist _ bad (measurableSet_setOfPred.mp hm)]
   refine (prEvent_map _ bad id).symm.trans ?_
   apply congrArg (fun p : ProbComp Prop => Pr{let b ← p}[b])

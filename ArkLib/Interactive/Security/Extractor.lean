@@ -55,14 +55,15 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheor
 open scoped ENNReal
 
 /-- An extraction experiment for an adaptive adversary model `M`. The experiment records the
-adversary's statement, the run's outcome, and the optional witness for that statement. -/
-structure ExtractionInterface {StmtIn Outcome : Type} [MeasurableSpace StmtIn] [MeasurableSpace
-    Outcome]
-    (M : AdversaryModel.{w} StmtIn Outcome) (WitIn : Type) [MeasurableSpace WitIn] where
+adversary's statement, the run's outcome, and the optional witness for that statement. Like the
+model's outcome, it is a measure for the discrete measurable space `⊤` on the whole triple, so
+every set of triples is an event. -/
+structure ExtractionInterface {StmtIn Outcome : Type}
+    (M : AdversaryModel.{w} StmtIn Outcome) (WitIn : Type) where
   /-- The type of extractors from which knowledge soundness chooses before the adversary. -/
   Ext : Type w
   /-- The joint distribution of the chosen statement, the outcome, and the extraction result. -/
-  experiment : Ext → M.Adv → Measure (StmtIn × Outcome × Option WitIn)
+  experiment : Ext → M.Adv → Measure[⊤] (StmtIn × Outcome × Option WitIn)
   /-- The cost of running an extractor against an adversary. What the cost counts depends on the
   interface: for example, the expected number of times the extractor reruns the adversary, the
   expected number of oracle queries the extractor makes, or the expected number of instructions
@@ -88,62 +89,70 @@ theorem measurable_observation {StmtIn Outcome WitIn : Type} [MeasurableSpace St
 
 /-- Turn a family of fixed-statement experiments into an extraction interface by tagging each
 result with its statement. The same extractor type serves every statement. -/
-noncomputable def ofFamily {StmtIn Outcome : Type} [MeasurableSpace StmtIn] [MeasurableSpace
-    Outcome]
-    {WitIn : Type} [MeasurableSpace WitIn]
-    {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure Outcome}
+noncomputable def ofFamily {StmtIn Outcome WitIn : Type}
+    {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure[⊤] Outcome}
     {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1}
     (Ext : Type w)
-    (experiment : Ext → (stmt : StmtIn) → Adv stmt → Measure (Outcome × Option WitIn))
+    (experiment : Ext → (stmt : StmtIn) → Adv stmt → Measure[⊤] (Outcome × Option WitIn))
     (cost : Ext → (stmt : StmtIn) → Adv stmt → ℝ≥0∞) :
     ExtractionInterface (AdversaryModel.ofFamily Adv outcome mass_le_one) WitIn where
   Ext := Ext
-  experiment E adv := (experiment E adv.1 adv.2).map (Prod.mk adv.1)
+  experiment E adv := @Measure.map _ _ ⊤ ⊤ (Prod.mk adv.1) (experiment E adv.1 adv.2)
   cost E adv := cost E adv.1 adv.2
 
-/-- For a tagged adversary, the joint marginal agrees with the model exactly when the
-fixed-statement marginal agrees with the original outcome distribution. -/
-theorem ofFamily_marginal_iff {StmtIn Outcome : Type} [MeasurableSpace StmtIn] [MeasurableSpace
-    Outcome]
-    [MeasurableSingletonClass StmtIn] {WitIn : Type} [MeasurableSpace WitIn]
-    {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure Outcome}
+/-- A tagged experiment gives a set of triples the mass its fixed-statement experiment gives the
+results paired with its statement. -/
+theorem ofFamily_experiment_apply {StmtIn Outcome WitIn : Type}
+    {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure[⊤] Outcome}
     {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1}
     {Ext : Type w}
-    {experiment : Ext → (stmt : StmtIn) → Adv stmt → Measure (Outcome × Option WitIn)}
+    {experiment : Ext → (stmt : StmtIn) → Adv stmt → Measure[⊤] (Outcome × Option WitIn)}
+    {cost : Ext → (stmt : StmtIn) → Adv stmt → ℝ≥0∞}
+    (E : Ext) (stmt : StmtIn) (adv : Adv stmt) (s : Set (StmtIn × Outcome × Option WitIn)) :
+    (ofFamily (mass_le_one := mass_le_one) Ext experiment cost).experiment E ⟨stmt, adv⟩ s =
+      experiment E stmt adv (Prod.mk stmt ⁻¹' s) := by
+  let : MeasurableSpace (Outcome × Option WitIn) := ⊤
+  let : MeasurableSpace (StmtIn × Outcome × Option WitIn) := ⊤
+  exact Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top
+
+/-- Two measures for `⊤` agree after an injective map exactly when they agree. -/
+theorem map_top_injective {α β : Type} {f : α → β} (hf : Function.Injective f)
+    {μ ν : Measure[⊤] α} :
+    @Measure.map _ _ ⊤ ⊤ f μ = @Measure.map _ _ ⊤ ⊤ f ν ↔ μ = ν := by
+  let : MeasurableSpace α := ⊤
+  let : MeasurableSpace β := ⊤
+  refine ⟨fun h => Measure.ext fun s _ => ?_, fun h => h ▸ rfl⟩
+  have := congrArg (fun m : Measure β => m (f '' s)) h
+  simpa only [Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top,
+    Set.preimage_image_eq _ hf] using this
+
+/-- For a tagged adversary, the joint marginal agrees with the model exactly when the
+fixed-statement marginal agrees with the original outcome distribution. Both sides compare every
+set of results. -/
+theorem ofFamily_marginal_iff {StmtIn Outcome WitIn : Type}
+    {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure[⊤] Outcome}
+    {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1}
+    {Ext : Type w}
+    {experiment : Ext → (stmt : StmtIn) → Adv stmt → Measure[⊤] (Outcome × Option WitIn)}
     {cost : Ext → (stmt : StmtIn) → Adv stmt → ℝ≥0∞}
     (E : Ext) (stmt : StmtIn) (adv : Adv stmt) :
-    ((ofFamily (mass_le_one := mass_le_one) Ext experiment cost).experiment E
-      ⟨stmt, adv⟩).map observation = (AdversaryModel.ofFamily Adv outcome mass_le_one).outcome
-        ⟨stmt, adv⟩ ↔
-      (experiment E stmt adv).map Prod.fst = outcome stmt adv := by
+    @Measure.map _ _ ⊤ ⊤ observation
+        ((ofFamily (mass_le_one := mass_le_one) Ext experiment cost).experiment E ⟨stmt, adv⟩) =
+      (AdversaryModel.ofFamily Adv outcome mass_le_one).outcome ⟨stmt, adv⟩ ↔
+      @Measure.map _ _ ⊤ ⊤ Prod.fst (experiment E stmt adv) = outcome stmt adv := by
+  let : MeasurableSpace Outcome := ⊤
+  let : MeasurableSpace (Outcome × Option WitIn) := ⊤
+  let : MeasurableSpace (StmtIn × Outcome) := ⊤
+  let : MeasurableSpace (StmtIn × Outcome × Option WitIn) := ⊤
   change ((experiment E stmt adv).map (Prod.mk stmt)).map observation =
     (outcome stmt adv).map (Prod.mk stmt) ↔ _
-  rw [Measure.map_map measurable_observation measurable_prodMk_left]
+  rw [Measure.map_map measurable_from_top measurable_from_top]
   change (experiment E stmt adv).map (Prod.mk stmt ∘ Prod.fst) =
     (outcome stmt adv).map (Prod.mk stmt) ↔ _
-  rw [← Measure.map_map measurable_prodMk_left measurable_fst]
-  exact (measurableEmbedding_prodMk_left stmt).map_injective.eq_iff
+  rw [← Measure.map_map measurable_from_top measurable_from_top]
+  exact map_top_injective (Prod.mk_right_injective stmt)
 
 end ExtractionInterface
-
-/-- With measurable singletons and finite answer types, a computation gives every set of outputs,
-measurable or not, its mass under the discrete measurable space `⊤`. A bad event on the plain
-product `StmtIn × Outcome × Option WitIn` need not be measurable for the product measurable
-space, and this lemma evaluates its mass anyway. -/
-theorem _root_.OracleComp.evalDist_apply_eq_top_apply_of_finite {κ : Type} {α : Type}
-    {spec : OracleSpec.{0, 0} κ} [OracleSpec.AnswerMeasure spec] [∀ t, Finite (spec.Range t)]
-    [MeasurableSpace α] [MeasurableSingletonClass α] (mx : OracleComp spec α) (s : Set α) :
-    𝒟[mx] s = (letI : MeasurableSpace α := ⊤; 𝒟[mx]) s := by
-  have hfin := OracleComp.support_finite mx
-  have hnull : 𝒟[mx] (support mx)ᶜ = 0 :=
-    evalDist.apply_eq_zero_of_disjoint_support mx hfin.measurableSet.compl
-      fun _ hx hxc => hxc hx
-  have hnullTop : (letI : MeasurableSpace α := ⊤; 𝒟[mx]) (support mx)ᶜ = 0 := by
-    rw [← OracleComp.evalDist_apply_eq_top_apply mx hfin.measurableSet.compl]
-    exact hnull
-  rw [← measure_inter_conull hnull, ← measure_inter_conull hnullTop,
-    OracleComp.evalDist_apply_eq_top_apply mx
-      (hfin.subset Set.inter_subset_right).measurableSet]
 
 /-- Mapping the result of a computation preserves its query log. -/
 theorem _root_.OracleComp.withQueryLog_map {κ A B : Type} {spec : OracleSpec κ} (f : A → B)
@@ -415,8 +424,6 @@ noncomputable def classicalStraightLine {ι κ : Type} {StmtIn : Type} {ambient 
     {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
-    [MeasurableSpace StmtIn] [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
-    [MeasurableSpace WitIn]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {DecodedWit : Type}
@@ -431,8 +438,9 @@ noncomputable def classicalStraightLine {ι κ : Type} {StmtIn : Type} {ambient 
     ExtractionInterface (V.classicalModel (ProverOut := ProverOut) oracle embedding lawful
       injective) WitIn :=
   ExtractionInterface.ofFamily (Extractor.StraightLine ambient protocol StmtIn WitIn WitOut)
-    (fun E stmt adv => 𝒟[oracle.experiment
-      (extractionGame V D.reader E stmt adv embedding)]) (fun _ _ _ => 0)
+    (fun E stmt adv =>
+      letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
+      𝒟[oracle.experiment (extractionGame V D.reader E stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- The tagged classical interface for straight-line extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
@@ -440,8 +448,6 @@ noncomputable def classicalTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambien
     {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
-    [MeasurableSpace StmtIn] [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
-    [MeasurableSpace WitIn]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {DecodedWit : Type}
@@ -456,8 +462,10 @@ noncomputable def classicalTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambien
     ExtractionInterface (V.classicalModel (ProverOut := ProverOut) oracle embedding lawful
       injective) WitIn :=
   ExtractionInterface.ofFamily (Extractor.TranscriptOnly ambient protocol StmtIn WitIn WitOut)
-    (fun E stmt adv => 𝒟[oracle.experiment
-      (extractionGame V D.reader E.withLogs stmt adv embedding)]) (fun _ _ _ => 0)
+    (fun E stmt adv =>
+      letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
+      𝒟[oracle.experiment (extractionGame V D.reader E.withLogs stmt adv embedding)])
+    (fun _ _ _ => 0)
 
 /-- Once a stage has produced its result, discarding the output and final state of a later
 oracle program preserves the distribution of the first result. -/
@@ -479,7 +487,6 @@ theorem classicalStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient :
     {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
-    [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)] [MeasurableSpace WitIn]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (readOut : Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
@@ -488,9 +495,13 @@ theorem classicalStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient :
     (stmt : StmtIn) (adv : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
+    letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
     (𝒟[oracle.experiment (extractionGame V readOut E stmt adv embedding)]).map
       Prod.fst = 𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)] := by
-  rw [← evalDist_map _ measurable_fst]
+  let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
+  let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
+  rw [← evalDist_map _ measurable_from_top]
   refine EvalDistEq.evalDist_eq ?_
   simp only [StatefulOracle.experiment, StatefulOracle.runGame, _root_.map_bind]
   refine EvalDistEq.bind_right (m := ProbComp) _ fun st => ?_
@@ -521,7 +532,6 @@ theorem classicalTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient
     {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
-    [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)] [MeasurableSpace WitIn]
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     (readOut : Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
@@ -530,6 +540,8 @@ theorem classicalTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient
     (stmt : StmtIn) (adv : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
+    letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut × Option WitIn) := ⊤
     (𝒟[oracle.experiment
       (extractionGame V readOut E.withLogs stmt adv embedding)]).map Prod.fst =
         𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)] :=
@@ -541,8 +553,7 @@ theorem classicalStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type} {am
     {verifierSpec : OracleSpec κ}
     {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
-    (WitIn : Type) [MeasurableSpace StmtIn] [MeasurableSingletonClass StmtIn]
-    [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)] [MeasurableSpace WitIn]
+    (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {DecodedWit : Type}
@@ -556,9 +567,8 @@ theorem classicalStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type} {am
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ((classicalStraightLine WitIn V oracle D embedding lawful injective).experiment
-      E adv).map
-      ExtractionInterface.observation =
+    @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
+      ((classicalStraightLine WitIn V oracle D embedding lawful injective).experiment E adv) =
         (V.classicalModel oracle embedding lawful injective).outcome adv := by
   rcases adv with ⟨stmt, p⟩
   simpa only [classicalStraightLine, Verifier.classicalModel,
@@ -572,8 +582,7 @@ theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {
     {verifierSpec : OracleSpec κ}
     {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
-    (WitIn : Type) [MeasurableSpace StmtIn] [MeasurableSingletonClass StmtIn]
-    [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)] [MeasurableSpace WitIn]
+    (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
     {DecodedWit : Type}
@@ -587,9 +596,8 @@ theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ((classicalTranscriptOnly WitIn V oracle D embedding lawful injective).experiment
-      E adv).map
-      ExtractionInterface.observation =
+    @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
+      ((classicalTranscriptOnly WitIn V oracle D embedding lawful injective).experiment E adv) =
         (V.classicalModel oracle embedding lawful injective).outcome adv :=
   classicalStraightLine_marginal_tagged WitIn V oracle D E.withLogs adv
     embedding lawful injective
@@ -925,10 +933,6 @@ def extractionGame (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inpu
 The extractor resumes from the joint oracle state, including updates from challenge queries.
 It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def classicalStraightLine (WitIn : Type)
-    [MeasurableSpace (StmtIn × inputOracles.Data)]
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    [MeasurableSpace WitIn]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     {DecodedWit : Type}
@@ -944,15 +948,13 @@ noncomputable def classicalStraightLine (WitIn : Type)
       injective) WitIn :=
   ExtractionInterface.ofFamily (Extractor.OracleStraightLine ambient protocol
       (StmtIn × inputOracles.Data) WitIn WitOut)
-    (fun E stmt adv => 𝒟[oracle.experiment
-      (V.extractionGame D.reader E stmt adv embedding)]) (fun _ _ _ => 0)
+    (fun E stmt adv =>
+      letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+        (OracleVerifier.Output StmtOut outputOracles) × Option WitIn) := ⊤
+      𝒟[oracle.experiment (V.extractionGame D.reader E stmt adv embedding)]) (fun _ _ _ => 0)
 
 /-- The tagged classical oracle interface for straight-line extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly (WitIn : Type)
-    [MeasurableSpace (StmtIn × inputOracles.Data)]
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    [MeasurableSpace WitIn]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     {DecodedWit : Type}
@@ -968,15 +970,15 @@ noncomputable def classicalTranscriptOnly (WitIn : Type)
       injective) WitIn :=
   ExtractionInterface.ofFamily (Extractor.OracleTranscriptOnly ambient protocol
       (StmtIn × inputOracles.Data) WitIn WitOut)
-    (fun E stmt adv => 𝒟[oracle.experiment
-      (V.extractionGame D.reader E.withLogs stmt adv embedding)]) (fun _ _ _ => 0)
+    (fun E stmt adv =>
+      letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+        (OracleVerifier.Output StmtOut outputOracles) × Option WitIn) := ⊤
+      𝒟[oracle.experiment (V.extractionGame D.reader E.withLogs stmt adv embedding)])
+    (fun _ _ _ => 0)
 
 /-- At a fixed statement and input oracle data, the classical straight-line oracle experiment
 gives the verifier's run as its outcome marginal. -/
 theorem classicalStraightLine_marginal (WitIn : Type)
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    [MeasurableSpace WitIn]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
@@ -988,9 +990,17 @@ theorem classicalStraightLine_marginal (WitIn : Type)
       protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+      (OracleVerifier.Output StmtOut outputOracles)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+      (OracleVerifier.Output StmtOut outputOracles) × Option WitIn) := ⊤
     (𝒟[oracle.experiment (V.extractionGame readOut E stmt adv embedding)]).map
       Prod.fst = 𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 adv embedding)] := by
-  rw [← evalDist_map _ measurable_fst]
+  let : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+    (OracleVerifier.Output StmtOut outputOracles)) := ⊤
+  let : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+    (OracleVerifier.Output StmtOut outputOracles) × Option WitIn) := ⊤
+  rw [← evalDist_map _ measurable_from_top]
   refine EvalDistEq.evalDist_eq ?_
   simp only [StatefulOracle.experiment, StatefulOracle.runGame, _root_.map_bind]
   refine EvalDistEq.bind_right (m := ProbComp) _ fun st => ?_
@@ -1017,9 +1027,6 @@ theorem classicalStraightLine_marginal (WitIn : Type)
 /-- At a fixed statement and input oracle data, the classical transcript-only oracle experiment
 gives the verifier's run as its outcome marginal. -/
 theorem classicalTranscriptOnly_marginal (WitIn : Type)
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    [MeasurableSpace WitIn]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
@@ -1031,6 +1038,10 @@ theorem classicalTranscriptOnly_marginal (WitIn : Type)
       protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+      (OracleVerifier.Output StmtOut outputOracles)) := ⊤
+    letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut
+      (OracleVerifier.Output StmtOut outputOracles) × Option WitIn) := ⊤
     (𝒟[oracle.experiment
       (V.extractionGame readOut E.withLogs stmt adv embedding)]).map Prod.fst =
         𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 adv embedding)] :=
@@ -1039,11 +1050,6 @@ theorem classicalTranscriptOnly_marginal (WitIn : Type)
 /-- The classical straight-line oracle extraction experiment preserves the tagged adversary's
 joint distribution of the statement, input oracle data, and outcome. -/
 theorem classicalStraightLine_marginal_tagged (WitIn : Type)
-    [MeasurableSpace (StmtIn × inputOracles.Data)] [MeasurableSingletonClass
-      (StmtIn × inputOracles.Data)]
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    [MeasurableSpace WitIn]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     {DecodedWit : Type}
@@ -1059,9 +1065,8 @@ theorem classicalStraightLine_marginal_tagged (WitIn : Type)
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ((V.classicalStraightLine WitIn oracle D embedding lawful injective).experiment
-      E adv).map
-      ExtractionInterface.observation =
+    @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
+      ((V.classicalStraightLine WitIn oracle D embedding lawful injective).experiment E adv) =
         (V.classicalModel oracle embedding lawful injective).outcome adv := by
   rcases adv with ⟨stmt, p⟩
   simpa only [classicalStraightLine, classicalModel, ExtractionInterface.ofFamily_marginal_iff]
@@ -1070,11 +1075,6 @@ theorem classicalStraightLine_marginal_tagged (WitIn : Type)
 /-- The classical transcript-only oracle extraction experiment preserves the tagged adversary's
 joint distribution of the statement, input oracle data, and outcome. -/
 theorem classicalTranscriptOnly_marginal_tagged (WitIn : Type)
-    [MeasurableSpace (StmtIn × inputOracles.Data)] [MeasurableSingletonClass
-      (StmtIn × inputOracles.Data)]
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    [MeasurableSpace WitIn]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     {DecodedWit : Type}
@@ -1090,9 +1090,8 @@ theorem classicalTranscriptOnly_marginal_tagged (WitIn : Type)
       first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    ((V.classicalTranscriptOnly WitIn oracle D embedding lawful injective).experiment
-      E adv).map
-      ExtractionInterface.observation =
+    @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
+      ((V.classicalTranscriptOnly WitIn oracle D embedding lawful injective).experiment E adv) =
         (V.classicalModel oracle embedding lawful injective).outcome adv :=
   V.classicalStraightLine_marginal_tagged WitIn oracle D E.withLogs adv
     embedding lawful injective

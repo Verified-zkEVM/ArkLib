@@ -105,15 +105,12 @@ theorem Verifier.srSoundness_of_rbrSoundness [Nonempty world.State]
     V.srSoundness world counts inputLanguage outputLanguage Q bound := by
   obtain ⟨F, bounded⟩ := h
   intro Out adv
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace (SROutcome ambient StmtIn protocol Out StmtOut) := ⊤
+  let : MeasurableSpace (StmtIn × SROutcome ambient StmtIn protocol Out StmtOut) := ⊤
   let accepts (obs : SROutcome ambient StmtIn protocol Out StmtOut) :=
     ∃ t, obs.verdict = some t ∧ t ∈ outputLanguage
   let event (z : StmtIn × SROutcome ambient StmtIn protocol Out StmtOut) :=
     z.1 ∉ inputLanguage ∧ accepts z.2
-  have hm : MeasurableSet {z | event z} :=
-    (measurable_fst (MeasurableSet.of_discrete (s := inputLanguageᶜ))).inter
-      (measurable_snd (MeasurableSet.of_discrete (s := {x | accepts x})))
+  have hm : MeasurableSet {z | event z} := MeasurableSpace.measurableSet_top
   let game := (world.prod (.cached _)).experiment (srGame V adv.val)
   let tag (obs : SROutcome ambient StmtIn protocol Out StmtOut) := (obs.stmt, obs)
   have hb : Pr{let obs ← game}[event (tag obs)] ≤ bound := by
@@ -195,9 +192,7 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     V.srKnowledgeSoundnessWith (Out := Out) world counts inputRelation outputRelation statement
       witness readWitness E Q bound := by
   intro adv
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace RunOutcome := ⊤
-  let : MeasurableSpace WitIn := ⊤
+  let : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
   refine ⟨V.srExtractionInterface_marginal world counts Q witness readWitness E adv, le_rfl, ?_⟩
   let J := SROutcome.outputJudgement statement witness
   let event (z : StmtIn × RunOutcome × Option WitIn) :=
@@ -218,8 +213,6 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
       cases hw : witness obs.stmt obs.path obs.view t obs.proverOut <;> simp [result, hv, hw, hrun]
   change 𝒟[(world.prod (.cached _)).experiment
     (srExtractionGame V witness readWitness E adv.val)] {z | event z} ≤ bound
-  rw [OracleComp.evalDist_apply_eq_top_apply_of_finite]
-  let : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
   rw [← prEvent_eq_evalDist_of_discrete _ event, runEq, StatefulOracle.experiment_map,
     prEvent_map]
   apply srGame_prEvent_le_of_bad_entries adv.val hcounts adv.property _ F.badPlainKey

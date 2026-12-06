@@ -110,8 +110,6 @@ example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Comput
 
 /-- Soundness of the computable Sumcheck with uniform challenges, for every prover output. -/
 example (Out : OracleTranscript (Computable.protocol F 2 3) → Type) :
-    letI : MeasurableSpace (Computable.RunOutcome F 2 3 Out) := ⊤
-    letI : MeasurableSpace (Spec.StatementRound F 3 0 × ∀ _ : Unit, Computable.Input F 2 3) := ⊤
     ((Computable.verifier F 2 3 D₂ ambient).classicalModel (ProverOut := Out)
       ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))).soundness

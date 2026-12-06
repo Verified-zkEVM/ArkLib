@@ -32,7 +32,7 @@ def judgement : OutputJudgement Bool Bool Unit where
 /-- Each adversary chooses a Boolean statement and returns it as the outcome. -/
 noncomputable def model : AdversaryModel Bool Bool where
   Adv := Bool
-  outcome b := Measure.dirac (b, b)
+  outcome b := @Measure.dirac _ ⊤ (b, b)
   mass_le_one _ := by simp
 
 private theorem deterministicCompleteness :
@@ -132,27 +132,30 @@ example : ¬ ∀ b : Bool, Unit → ((2 : ℝ≥0∞) • Measure.dirac b) Set.u
 
 example : model.soundness trueBit.language trueBit.language some 0 := by
   intro b
-  cases b <;> simp [model, trueBit]
+  cases b <;> simp [model, trueBit, Measure.dirac_apply' _ MeasurableSpace.measurableSet_top]
 
 /-- The extractor returns the unit witness with the adversary's statement and outcome. -/
 noncomputable def extraction : ExtractionInterface model Unit where
   Ext := Unit
-  experiment _ b := Measure.dirac (b, b, some ())
+  experiment _ b := @Measure.dirac _ ⊤ (b, b, some ())
   cost _ _ := 0
 
 example : model.knowledgeSoundnessWith trueBit trueBit (fun _ => judgement)
     extraction () 0 := by
   intro b
   constructor
-  · simp [extraction, model, ExtractionInterface.observation]
+  · let : MeasurableSpace (Bool × Bool) := ⊤
+    let : MeasurableSpace (Bool × Bool × Option Unit) := ⊤
+    exact Measure.map_dirac' measurable_from_top _
   constructor
   · exact le_refl 0
-  · cases b <;> simp [extraction, OutputJudgement.valid, judgement, trueBit]
+  · cases b <;> simp [extraction, OutputJudgement.valid, judgement, trueBit,
+      Measure.dirac_apply' _ MeasurableSpace.measurableSet_top]
 
 /-- An extractor that returns no witness fails on the valid accepted input. -/
 noncomputable def failedExtraction : ExtractionInterface model Unit where
   Ext := Unit
-  experiment _ b := Measure.dirac (b, b, none)
+  experiment _ b := @Measure.dirac _ ⊤ (b, b, none)
   cost _ _ := 0
 
 example :
@@ -160,7 +163,8 @@ example :
       failedExtraction () 0 := by
   intro h
   have bad := (h true).2.2
-  simp [failedExtraction, OutputJudgement.valid, judgement, trueBit] at bad
+  simp [failedExtraction, OutputJudgement.valid, judgement, trueBit,
+    Measure.dirac_apply' _ MeasurableSpace.measurableSet_top] at bad
 
 /-- Deleting the experiment's entire mass cannot satisfy outcome preservation. -/
 noncomputable def deletedExtraction : ExtractionInterface model Unit where
@@ -172,7 +176,7 @@ example :
     ¬ model.knowledgeSoundnessWith trueBit trueBit (fun _ => judgement)
       deletedExtraction () 0 := by
   intro h
-  have bad := congrArg (fun μ : Measure (Bool × Bool) => μ Set.univ) (h true).1
+  have bad := congrArg (fun μ : Measure[⊤] (Bool × Bool) => μ Set.univ) (h true).1
   simp [deletedExtraction, model] at bad
 
 /-- Changing the recorded statement violates the marginal requirement even with the same
@@ -180,13 +184,14 @@ outcome. -/
 example :
     let I : ExtractionInterface model Unit :=
       { Ext := Unit
-        experiment := fun _ b => Measure.dirac (!b, b, some ())
+        experiment := fun _ b => @Measure.dirac _ ⊤ (!b, b, some ())
         cost := fun _ _ => 0 }
     ¬ model.knowledgeSoundnessWith trueBit trueBit (fun _ => judgement) I () 0 := by
   dsimp only
   intro h
-  have bad := congrArg (fun μ : Measure (Bool × Bool) => μ {z | z.1 = true}) (h true).1
-  simp [model, ExtractionInterface.observation] at bad
+  have bad := congrArg (fun μ : Measure[⊤] (Bool × Bool) => μ {z | z.1 = true}) (h true).1
+  simp [model, ExtractionInterface.observation, Measure.map_dirac' measurable_from_top,
+    Measure.dirac_apply' _ MeasurableSpace.measurableSet_top] at bad
 
 /-- With the indiscrete statement σ-algebra, the joint marginal can agree even when the
 extraction experiment changes the statement from `false` to `true`. -/
@@ -432,8 +437,9 @@ theorem uniform_true : 𝒟[($ᵗ Bool : ProbComp Bool)] {true} = 1 / 2 := unifo
 /-- A single adversary samples a uniform Boolean statement and always returns `true`. -/
 noncomputable def randomStatementModel : AdversaryModel Bool Bool where
   Adv := Unit
-  outcome _ := 𝒟[($ᵗ Bool : ProbComp Bool)].map fun b => (b, true)
+  outcome _ := @Measure.map _ _ _ ⊤ (fun b => (b, true)) 𝒟[($ᵗ Bool : ProbComp Bool)]
   mass_le_one _ := by
+    let : MeasurableSpace (Bool × Bool) := ⊤
     rw [Measure.map_apply Measurable.of_discrete MeasurableSet.univ, Set.preimage_univ]
     exact evalDist_apply_univ_le_one _
 
@@ -443,7 +449,9 @@ example (ε : ℝ≥0∞) :
       some ε ↔
       1 / 2 ≤ ε := by
   simp only [AdversaryModel.soundness, randomStatementModel, forall_const]
-  rw [Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete, ← uniform_singleton false]
+  let : MeasurableSpace (Bool × Bool) := ⊤
+  rw [Measure.map_apply Measurable.of_discrete MeasurableSpace.measurableSet_top,
+    ← uniform_singleton false]
   refine Iff.of_eq (congrArg (fun event : Set Bool => 𝒟[($ᵗ Bool : ProbComp Bool)] event ≤ ε) ?_)
   ext b
   cases b <;> simp [trueBit]
@@ -452,7 +460,8 @@ example (ε : ℝ≥0∞) :
 noncomputable def randomStatementExtraction :
     ExtractionInterface randomStatementModel Unit where
   Ext := Unit
-  experiment _ _ := 𝒟[($ᵗ Bool : ProbComp Bool)].map fun b => (b, true, some ())
+  experiment _ _ :=
+    @Measure.map _ _ _ ⊤ (fun b => (b, true, some ())) 𝒟[($ᵗ Bool : ProbComp Bool)]
   cost _ _ := 0
 
 /-- The extractor fails precisely on the half of the runs with a false statement. -/
@@ -461,9 +470,12 @@ example (ε : ℝ≥0∞) :
       randomStatementExtraction () ε ↔ 1 / 2 ≤ ε := by
   simp only [AdversaryModel.knowledgeSoundnessWith, randomStatementModel, randomStatementExtraction,
     forall_const, zero_le, true_and]
-  rw [Measure.map_map ExtractionInterface.measurable_observation Measurable.of_discrete]
+  let : MeasurableSpace (Bool × Bool) := ⊤
+  let : MeasurableSpace (Bool × Bool × Option Unit) := ⊤
+  rw [Measure.map_map measurable_from_top Measurable.of_discrete]
   simp only [Function.comp_def, ExtractionInterface.observation, eq_self, true_and]
-  rw [Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete, ← uniform_singleton false]
+  rw [Measure.map_apply Measurable.of_discrete MeasurableSpace.measurableSet_top,
+    ← uniform_singleton false]
   refine Iff.of_eq (congrArg (fun event : Set Bool => 𝒟[($ᵗ Bool : ProbComp Bool)] event ≤ ε) ?_)
   ext b
   cases b <;> simp [trueBit, OutputJudgement.valid, judgement]
@@ -780,8 +792,8 @@ theorem outcome_counting (stmt : Bool)
     (S : Set (Bool × Outcome plainRoles coin (fun _ => Nat) Nat)) :
     coinModel.outcome ⟨stmt, countingProverWithCoins⟩ S =
       𝒟[($ᵗ Bool : ProbComp Bool)] ((fun b => (stmt, coinObs stmt b)) ⁻¹' S) := by
-  dsimp only [coinModel, Verifier.classicalModel, AdversaryModel.ofFamily]
-  rw [(measurableEmbedding_prodMk_left stmt).map_apply, countingProverWithCoins,
+  unfold coinModel Verifier.classicalModel
+  rw [AdversaryModel.ofFamily_outcome_apply, countingProverWithCoins,
     Verifier.runWithCoins_liftProver, experiment_counting,
     LawfulMonad.bind_pure_comp, evalDist_map _ Measurable.of_discrete,
     Measure.map_apply Measurable.of_discrete MeasurableSet.of_discrete]
@@ -868,11 +880,14 @@ theorem bad_eq_zero (E : Extractor.StraightLine counter coin Bool (Bool × Nat) 
     (hE : ∀ stmt tr out proveLog verifyLog, ∀ w ∈ support (E stmt tr out proveLog verifyLog).run,
       ∃ n, w = some ((tr.1 : Bool), n))
     (stmt : Bool) (adv : ProverStrategy (unifSpec + counter) coin (fun _ => Nat)) :
+    letI : MeasurableSpace
+      (Outcome plainRoles coin (fun _ => Nat) Nat × Option (Bool × Nat)) := ⊤
     𝒟[coinOracle.experiment (extractionGame
       (ambient := counter) (ProverOut := fun _ => Nat) coinVerifier
       coinReadWitness E stmt adv (OracleSpec.SubSpec.identity counter))]
       {z | coinJudgement.valid anyOutput z.1 ∧ ∀ wit ∈ z.2, (stmt, wit) ∉ coinInput} = 0 := by
-  refine evalDist.apply_eq_zero_of_disjoint_support _ (Set.to_countable _).measurableSet ?_
+  let : MeasurableSpace (Outcome plainRoles coin (fun _ => Nat) Nat × Option (Bool × Nat)) := ⊤
+  refine evalDist.apply_eq_zero_of_disjoint_support _ MeasurableSpace.measurableSet_top ?_
   rintro z hz ⟨⟨t, ht, out, hout, -⟩, hbad⟩
   change z.1.2.2 = some t at ht
   have hprogram := StatefulOracle.support_experiment_subset coinOracle (extractionGame

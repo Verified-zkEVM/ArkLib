@@ -68,10 +68,12 @@ private def bad : Set (Unit × RunOutcome × Option Unit) :=
     ∀ w ∈ z.2.2, (z.1, w) ∉ input}
 
 private theorem adaptive_bad_mass :
+    letI : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
     𝒟[oracle.experiment
       (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
         (AdaptiveProver.ofProverStrategy tagged))]
       bad = 1 := by
+  let : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
   rw [extract_adaptive, evalDist_pure]
   exact Measure.dirac_apply_of_mem ⟨valid_observed, by simp⟩
 
@@ -81,6 +83,7 @@ example :
       extractor 0 := by
   intro h
   have hbad := (h (AdaptiveProver.ofProverStrategy tagged)).2.2
+  let : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
   change 𝒟[oracle.experiment
     (verifier.adaptiveExtractionGame (fun _ => decoder.reader) extractor
         (AdaptiveProver.ofProverStrategy tagged))]
@@ -93,6 +96,8 @@ example :
     ¬ verifier.classicalKnowledgeSoundnessWith oracle input output decoder extractor 0 := by
   intro h
   have hbad := (h tagged).2.2
+  let : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
+  let : MeasurableSpace (RunOutcome × Option Unit) := ⊤
   change (𝒟[oracle.experiment
     (extractionGame verifier decoder.reader extractor tagged.1 tagged.2)]).map (Prod.mk tagged.1)
     bad ≤ 0 at hbad
