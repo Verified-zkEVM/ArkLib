@@ -1071,3 +1071,103 @@ composed run therefore equals a run that outputs the suffix output data
 **Disposition.** Premise-required: `hreorder`, discharged in the two cases above.
 `ArkLibTest/Interactive/Reduction/AppendCompleteness.lean` composes two perfectly complete stages
 whose middle witness is tagged with the middle statement it is for.
+
+## 28. Oracle security through `toPlain`
+
+**Record.** Section 5 of record D11 (plain interfaces and one transcript), which is not yet on
+this branch, defines the security notions of an oracle verifier as the plain notions of its plain
+verifier `V.toPlain`. Round-by-round errors, which [record D7](D7-security-definitions.md) indexes
+by challenge node, are pulled back along `ChallengeNode.erase`.
+
+**Translation.** [`Oracle/ToPlain.lean`](../../../ArkLib/Interactive/Oracle/ToPlain.lean)
+defines the translation.
+
+- `OracleProtocol.toPlain` turns each oracle message `oracle X I rest` into the public message
+  `message X fun _ => rest`, so the value still does not select the rest of the protocol.
+  `transcriptEquiv : OracleTranscript protocol ≃ Transcript protocol.toPlain` identifies the full
+  transcripts, with `toPlainTranscript` and `ofPlainTranscript` as its two directions.
+- `OracleVerifier.toPlain V : Verifier ambient protocol.toPlain (StmtIn × inputOracles.Data)
+  (OracleVerifier.Output StmtOut outputOracles)` makes the decision of `V`. It answers the queries
+  to the input oracles and to the oracle messages from the input data and the transcript, and an
+  accepted decision returns the output statement with its output oracle data
+  (`OracleVerifier.decisionOn`).
+- `focalToPlain` and `focalOfPlain` translate prover strategies in both directions. The library
+  does not state them as an equivalence: the security proofs use only the two run lemmas
+  `map_simulateQ_run_toPlain_focalToPlain` and `map_run_focalOfPlain`. Each says that the run of
+  `V.toPlain` is the run of `V`, as an equality of programs, once `routeChallenges` sends each
+  plain challenge query to the oracle challenge query at the erased node.
+- `ChallengeNode.erase` sends a plain challenge node to the oracle challenge node it comes from and
+  forgets the values of earlier oracle messages. It is not injective: an oracle message of type
+  `Bool` followed by a challenge has one oracle challenge node and two plain ones. `plainDraw` and
+  `plainDrawImpl` draw at a plain node with the oracle draw at its erased node, and `plainHandler`
+  answers a plain run the way a handler of the oracle run does.
+
+[`RoundByRound/ToPlain.lean`](../../../ArkLib/Interactive/Security/RoundByRound/ToPlain.lean)
+matches partial transcripts. `prefixToPlain` sends an oracle cursor and history to the plain ones
+with the same moves, and `prefixOfPlain` goes back. The two are inverse
+(`prefixOfPlain_prefixToPlain`, `prefixToPlain_prefixOfPlain`), commute with adding a move
+(`prefixToPlain_snoc_*`, `prefixOfPlain_snoc_*`) and with completing a transcript
+(`ofPlainTranscript_complete_prefixToPlain`). At a challenge the matched plain node erases to the
+oracle node (`erase_spineChallenge_prefixToPlain`), so it draws and errs as the oracle node does
+(`sampleAt_prefixToPlain`). `prefixDrawToPlain` moves a draw or an error on oracle prefixes to plain
+prefixes (`prefixDrawToPlain_prefixToPlain`).
+
+**Security notions.** The oracle notions fall into two groups.
+
+Classical soundness, valid acceptance and the round-by-round notions are defined through
+`V.toPlain`. They keep their names, and an unconditional `_iff` lemma states the old definition
+for the new one. Consumers rewrite with it.
+
+| Notion | Definition | Old meaning |
+| --- | --- | --- |
+| `OracleVerifier.soundness V oracle` | `V.toPlain.soundness (oracle.route (routeChallenges ambient protocol))` | `soundness_iff_classicalModel`; also `soundness_iff` |
+| `OracleVerifier.validAcceptance` | `V.toPlain.validAcceptance` at `toPlainTranscript tr` | `validAcceptance_iff_verify`, `validAcceptance_iff_support` |
+| `OracleVerifier.rbrSoundness` | `V.toPlain.rbrSoundness` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrSoundness_iff` |
+| `OracleVerifier.rbrKnowledgeSoundness` | `V.toPlain.rbrKnowledgeSoundness` with the draw and error moved by `prefixDrawToPlain` | `rbrKnowledgeSoundness_iff` |
+| `OracleVerifier.rbrKnowledgeSoundnessOfNodes` | `V.toPlain.rbrKnowledgeSoundnessOfNodes` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
+
+The forms with an arbitrary interpretation or handler keep their definitions over the runs of
+`V`, and a lemma relates each to `V.toPlain`. The soundness forms route each plain challenge
+query to the oracle challenge query at the erased node. The acceptance forms use the same ambient
+handler `impl` and the same interpretation `run` at the translated transcript.
+
+| Notion | Plain form | Lemma and condition |
+| --- | --- | --- |
+| `OracleVerifier.soundnessUsing V run` | `V.toPlain.soundnessUsing (run ∘ simulateQ routeChallenges)` | `soundnessUsing_iff_toPlain`: none, for every `run` |
+| `OracleVerifier.soundnessWith V handler` | `V.toPlain.soundnessWith (plainHandler handler)` | `soundnessWith_iff_toPlain`: `[LawfulMonad m]` |
+| `OracleVerifier.validAcceptanceUsing` | `V.toPlain.validAcceptanceUsing` at `toPlainTranscript tr` | `validAcceptanceUsing_iff_toPlain`: `[LawfulMonad m]`, `[LawfulFunctor n]`, and `run` commutes with `map` |
+| `OracleVerifier.validAcceptanceWith` | `V.toPlain.validAcceptanceWith` at `toPlainTranscript tr` | `validAcceptanceWith_iff_toPlain`: `[LawfulMonad m]` |
+
+The soundness lemma holds for every `run`. The two sides hand `run` programs whose outcome types
+differ only in the transcript type, and `Transcript protocol.toPlain` and
+`OracleTranscript protocol` are equal types. The relabelling of outcomes is transport along that
+equality, so `run` receives the same program on both sides. The handler lemma uses a lawful monad
+to rewrite `simulateQ handler ∘ simulateQ routeChallenges` as `simulateQ (plainHandler handler)`.
+
+The condition on `run` in `validAcceptanceUsing_iff_toPlain` is needed. Its two sides hand `run`
+decisions of different types, `Option StmtOut` and `Option (OracleVerifier.Output StmtOut
+outputOracles)`, so a `run` that treats one type differently from another can accept on one side
+and not on the other. For example, a `run` from `Id` to `ProbComp` that returns `pure none` only
+at `Option Unit` gives acceptance probability 0 on the oracle side and 1 on the plain side, whose
+decision type is `Option (Unit × Bool)` for an output bundle with data `Bool`. Every
+interpretation in the library meets the condition. `soundness_iff_soundnessUsing` relates
+classical soundness to `soundnessUsing` for the classical interpretation. In the round-by-round knowledge forms the
+output witness family and the output relation read the oracle transcript through
+`ofPlainTranscript`.
+
+**Round-by-round pullback.** `OracleProtocol.rbrSoundness_toPlain_iff` and
+`OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on an oracle
+protocol and on its plain protocol are the same. A plain prefix is matched with an oracle prefix,
+its challenge is drawn with the oracle draw at the erased node, and its error is the oracle error
+there. The proofs move state functions, and for knowledge also witnesses and extractors, along the
+match of partial transcripts. The soundness theorems derived from round-by-round soundness keep
+their bound as a supremum over oracle paths of the sum of the errors on that path, so their
+statements are unchanged.
+
+**What stays oracle-specific.** Query complexity, zero knowledge against an oracle verifier, and
+the keying of the two state-restoration games keep their oracle statements. The statement-keyed
+game (`keyedChallengeSpec`, `StateRestoration/Keyed.lean`) and the fixed-round game with salts
+(`Key`, `StateRestoration/Game.lean`) are unchanged, and each result is stated for its own game.
+Oracle completeness already takes inputs as pairs `(x, d)`, and no duplicate became removable.
+Classical knowledge soundness of an oracle verifier (`OracleVerifier.classicalKnowledgeSoundness`,
+with the oracle straight-line extractor and its extraction game) is not yet translated.

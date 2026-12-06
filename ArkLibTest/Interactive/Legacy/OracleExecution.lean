@@ -228,7 +228,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
       langIn langOut
       (fun obs => obs.2.2) ε :=
-  oracleSoundness_of_legacy world sumVerifier h ProverOut
+  (Interactive.OracleVerifier.soundness_iff_classicalModel _ _ _ _ _).mp
+    (oracleSoundness_of_legacy world sumVerifier h) ProverOut
 
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp)) (langIn : Set (Nat × ∀ i, InStmt i))
