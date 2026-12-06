@@ -408,8 +408,7 @@ theorem liftContext_soundness
       innerOutputLanguage V.Compatible)
     (h : V.soundness oracle innerLanguage innerOutputLanguage ε) :
     (V.liftContext lens).soundness oracle outerLanguage outerOutputLanguage ε := by
-  rw [soundness_iff_soundnessUsing,
-    soundnessUsing_iff_run _ _ (experiment_reassocRight_map oracle)] at h ⊢
+  rw [soundness_iff_soundnessUsing] at h ⊢
   intro ProverOut stmt hlang p
   have hlangI := hlens.proj_sound stmt hlang
   refine le_trans ?_ (h ProverOut (lens.toStatementLens.proj stmt) hlangI p)

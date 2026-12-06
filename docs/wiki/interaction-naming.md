@@ -305,10 +305,14 @@ full transcript. `ChallengeNode.erase` and `eraseNode` name the node of the orac
 plain node comes from: they forget the values of earlier oracle messages. `plainDraw`,
 `plainDrawImpl`, `routeChallenges` and `plainHandler` draw, route or answer a plain challenge at
 its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match oracle and
-plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error. Lemmas that state
-an oracle security notion over the oracle protocol end in `_iff` (`soundnessUsing_iff_run`,
-`rbrSoundness_iff`), and lemmas that compare the conditions on the two protocols end in
-`_toPlain_iff` (`OracleProtocol.rbrSoundness_toPlain_iff`).
+plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error. Classical soundness,
+`validAcceptance` and the round-by-round notions of an oracle verifier are defined through
+`OracleVerifier.toPlain`. Lemmas that state them over the oracle protocol end in `_iff`
+(`soundness_iff_classicalModel`, `rbrSoundness_iff`). The forms with an arbitrary interpretation
+or handler (`soundnessUsing`, `soundnessWith`, `validAcceptanceUsing`, `validAcceptanceWith`) are
+defined over the runs of the oracle verifier, and lemmas ending in `_iff_toPlain` relate them to
+`toPlain` under lawfulness conditions. Lemmas that compare the conditions on the two protocols
+end in `_toPlain_iff` (`OracleProtocol.rbrSoundness_toPlain_iff`).
 
 ## Other interaction names
 
@@ -384,9 +388,8 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | Claim `substWith`, `closeWith_substWith` | `substWithSuffix`, `closeWith_substWithSuffix` |
 | `ExecutionInterface.Idx`, `ExecutionInterface.Obj` | `ExecutionInterface.Index`, `ExecutionInterface.Realization` |
 | `ExecutionInterface.Out` | `ExecutionInterface.oracles` |
-| Unfolding `OracleVerifier.soundnessUsing`, `soundnessWith` | `soundnessUsing_iff_run`, `soundnessWith_iff_run` |
-| Unfolding `OracleVerifier.validAcceptanceUsing`, `validAcceptanceWith`, `validAcceptance` | `validAcceptanceUsing_iff_verify`, `validAcceptanceWith_iff_verify`, `validAcceptance_iff_verify` |
-| Unfolding `OracleVerifier.soundness` | `OracleVerifier.soundness_iff`, `soundness_iff_soundnessUsing` |
+| Unfolding `OracleVerifier.validAcceptance` | `OracleVerifier.validAcceptance_iff_verify` |
+| Unfolding `OracleVerifier.soundness` | `OracleVerifier.soundness_iff_classicalModel` |
 | Unfolding `OracleVerifier.rbrSoundness` | `OracleVerifier.rbrSoundness_iff` |
 | Unfolding `OracleVerifier.rbrKnowledgeSoundness`, `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundness_iff`, `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
 

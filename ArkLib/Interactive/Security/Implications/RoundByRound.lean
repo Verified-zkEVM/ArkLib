@@ -610,21 +610,6 @@ private theorem stateLift_addLift {m : Type → Type v} [Monad m] [LawfulMonad m
       (pure (answer q).run >>= fun a => pure (a, st))
     rw [LawfulMonad.pure_bind]
 
-/-- `StateT.run'` from a fixed state commutes with `map`. -/
-private theorem run'_map {m : Type → Type v} [Monad m] [LawfulMonad m] {σ α β : Type}
-    (st : σ) (f : α → β) (program : StateT σ m α) :
-    (f <$> program).run' st = f <$> program.run' st := by
-  simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
-
-/-- Running a stateful interpretation from an initial state drawn from `init` commutes with
-`map`. -/
-private theorem run'_init_map {m : Type → Type v} [Monad m] [LawfulMonad m]
-    {ι σ α β : Type} {spec : OracleSpec.{0, 0} ι} (init : m σ) (H : QueryImpl spec (StateT σ m))
-    (f : α → β) (program : OracleComp spec α) :
-    (do (simulateQ H (f <$> program)).run' (← init)) =
-      f <$> (do (simulateQ H program).run' (← init)) := by
-  simp only [simulateQ_map, run'_map, _root_.map_bind]
-
 end Experiment
 
 section PrefixExecution
@@ -1088,7 +1073,6 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
                   ε (spineChallenge oracleRoles pathPrefix h)) :
     V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  rw [OracleVerifier.soundnessUsing_iff_run _ _ (run'_init_map init H)]
   intro ProverOut stmt hlang (p : OracleProverStrategy ambient protocol ProverOut)
   change Pr{let obs ← (do (simulateQ H (V.run stmt.1 stmt.2 p)).run' (← init))}[_] ≤ _
   refine prEvent_bind_le_of_forall_le _ _ _ fun st => ?_
@@ -1122,10 +1106,9 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
   by_contra hpos
   apply hne
   apply StateFunction.escapeAlong oracleRoles F hlang
-  refine ⟨st, (OracleVerifier.validAcceptanceUsing_iff_verify _ _ _ (run'_map st) _ _ _).mpr
-    (pos_iff_ne_zero.2 ?_)⟩
+  refine ⟨st, pos_iff_ne_zero.2 ?_⟩
   unfold k liftAmbient QueryImpl.restrictLeft at hpos
-  simpa only [QueryImpl.id'_apply, simulateQ_map,
+  simpa only [OracleVerifier.validAcceptanceUsing, QueryImpl.id'_apply, simulateQ_map,
     simulateQ_bundleAnswer, StateT.run'_eq, StateT.run_map, prEvent_map,
     exists_map_some_iff] using hpos
 
@@ -1205,9 +1188,7 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness {m : Type → Type v}
       V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ outputLanguage
         stmt tr := by
     intro stmt tr
-    rw [OracleVerifier.validAcceptanceWith_iff_verify]
-    refine (exists_congr fun st => OracleVerifier.validAcceptanceUsing_iff_verify V
-      ⟨fun q => H' (.inl q)⟩ (fun x => x.run' st) (run'_map st) _ _ _).trans ?_
+    dsimp only [OracleVerifier.validAcceptanceUsing, OracleVerifier.validAcceptanceWith]
     change (∃ st : Unit, 0 < Pr{let v ←
       (simulateQ ((QueryImpl.liftTarget (StateT Unit m)
         (⟨fun q => H (.inl q)⟩ : QueryImpl ambient m)).addLift
@@ -1225,7 +1206,6 @@ theorem OracleVerifier.soundnessWith_of_rbrSoundness {m : Type → Type v}
         (fun x => x.run' st) outputLanguage stmt tr) draw ε := by
     simpa only [hacc] using h
   have bound := OracleVerifier.soundnessUsing_of_rbrSoundness (init := pure ()) hfresh h'
-  rw [OracleVerifier.soundnessWith_iff_soundnessUsing]
   simpa only [hlift, LawfulMonad.pure_bind] using bound
 
 /-- Round-by-round soundness of an oracle verifier implies `OracleVerifier.soundnessWith H` with
@@ -1298,7 +1278,8 @@ theorem OracleVerifier.soundness_of_rbrSoundness
     V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
   apply (V.soundness_iff_soundnessUsing _ inputLanguage outputLanguage _).mpr
-  simp only [StatefulOracle.experiment_reassocRight, StatefulOracle.experiment_prod_ofStateless]
+  simp only [OracleVerifier.soundnessUsing,
+    StatefulOracle.experiment_reassocRight, StatefulOracle.experiment_prod_ofStateless]
   apply OracleVerifier.soundnessUsing_of_rbrSoundness (init := world.init)
     (freshChallengesAt_addLift world.withImports.impl draw)
   have hacc (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol) :
@@ -1308,8 +1289,7 @@ theorem OracleVerifier.soundness_of_rbrSoundness
       (∃ st : world.State, V.validAcceptanceUsing world.impl
         (fun x => x.run' st) outputLanguage stmt tr) := by
     refine exists_congr fun st => ?_
-    rw [OracleVerifier.validAcceptanceUsing_iff_verify _ _ _ (run'_map st),
-      OracleVerifier.validAcceptanceUsing_iff_verify _ _ _ (run'_map st)]
+    unfold OracleVerifier.validAcceptanceUsing
     let view := toView protocol tr
     let data : (pathBundle inputOracles protocol view.path).Data :=
       (stmt.2, viewMessages protocol tr)

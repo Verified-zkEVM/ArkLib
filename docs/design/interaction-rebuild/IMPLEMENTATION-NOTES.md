@@ -1112,27 +1112,39 @@ oracle node (`erase_spineChallenge_prefixToPlain`), so it draws and errs as the 
 (`sampleAt_prefixToPlain`). `prefixDrawToPlain` moves a draw or an error on oracle prefixes to plain
 prefixes (`prefixDrawToPlain_prefixToPlain`).
 
-**Security notions.** Each oracle notion keeps its name and is redefined as the plain notion of
-`V.toPlain`. An `_iff` lemma states the old definition for the new one, and consumers rewrite with
-it.
+**Security notions.** The oracle notions fall into two groups.
+
+Classical soundness, valid acceptance and the round-by-round notions are defined through
+`V.toPlain`. They keep their names, and an unconditional `_iff` lemma states the old definition
+for the new one. Consumers rewrite with it.
 
 | Notion | Definition | Old meaning |
 | --- | --- | --- |
-| `OracleVerifier.soundnessUsing V run` | `V.toPlain.soundnessUsing (run ∘ simulateQ routeChallenges)` | `soundnessUsing_iff_run` |
-| `OracleVerifier.soundnessWith V handler` | `V.toPlain.soundnessWith (plainHandler handler)` | `soundnessWith_iff_run`, `soundnessWith_iff_soundnessUsing` |
-| `OracleVerifier.soundness` | classical soundness through `soundnessUsing` | `soundness_iff`, `soundness_iff_classicalModel`, `soundness_iff_soundnessUsing` |
-| `OracleVerifier.validAcceptanceUsing`, `validAcceptanceWith` | the plain form at `toPlainTranscript tr` | `validAcceptanceUsing_iff_verify`, `validAcceptanceWith_iff_verify` |
+| `OracleVerifier.soundness V oracle` | `V.toPlain.soundness (oracle.route (routeChallenges ambient protocol))` | `soundness_iff_classicalModel`; also `soundness_iff` |
 | `OracleVerifier.validAcceptance` | `V.toPlain.validAcceptance` at `toPlainTranscript tr` | `validAcceptance_iff_verify`, `validAcceptance_iff_support` |
 | `OracleVerifier.rbrSoundness` | `V.toPlain.rbrSoundness` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrSoundness_iff` |
 | `OracleVerifier.rbrKnowledgeSoundness` | `V.toPlain.rbrKnowledgeSoundness` with the draw and error moved by `prefixDrawToPlain` | `rbrKnowledgeSoundness_iff` |
 | `OracleVerifier.rbrKnowledgeSoundnessOfNodes` | `V.toPlain.rbrKnowledgeSoundnessOfNodes` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
 
-The handler and interpretation lemmas assume a lawful monad, and the interpretation lemmas also
-assume that `run` commutes with `map`. `EvalDistSemantics` has no monad laws, and without these
-conditions nothing relates a bound on the plain outcomes to a bound on the oracle outcomes. Every
-interpretation in the library meets both conditions, and no consumer theorem gained a hypothesis.
-In the round-by-round knowledge forms the output witness family and the output relation read the
-oracle transcript through `ofPlainTranscript`.
+The forms with an arbitrary interpretation or handler keep their definitions over the runs of
+`V`, and a conditional lemma relates each to `V.toPlain`.
+
+| Notion | Plain form | Lemma and condition |
+| --- | --- | --- |
+| `OracleVerifier.soundnessUsing V run` | `V.toPlain.soundnessUsing (run ∘ simulateQ routeChallenges)` | `soundnessUsing_iff_toPlain`: `run` commutes with `map` in a lawful functor |
+| `OracleVerifier.soundnessWith V handler` | `V.toPlain.soundnessWith (plainHandler handler)` | `soundnessWith_iff_toPlain`: lawful monad |
+| `OracleVerifier.validAcceptanceUsing` | `V.toPlain.validAcceptanceUsing` at `toPlainTranscript tr` | `validAcceptanceUsing_iff_toPlain`: lawful simulation monad, `run` commutes with `map` |
+| `OracleVerifier.validAcceptanceWith` | `V.toPlain.validAcceptanceWith` at `toPlainTranscript tr` | `validAcceptanceWith_iff_toPlain`: lawful monad |
+
+The conditions are needed. The two sides hand `run` programs with different outcome types, so a
+`run` that treats one type differently from another can accept on one side and not on the other.
+For example, a `run` from `Id` to `ProbComp` that returns `pure none` only at `Option Unit` gives
+acceptance probability 0 on the oracle side and 1 on the plain side, whose decision type is
+`Option (Unit × Bool)` for an output bundle with data `Bool`. Every interpretation in the library
+meets the conditions, and `soundness_iff_soundnessUsing` relates classical soundness to
+`soundnessUsing` for the classical interpretation. In the round-by-round knowledge forms the
+output witness family and the output relation read the oracle transcript through
+`ofPlainTranscript`.
 
 **Round-by-round pullback.** `OracleProtocol.rbrSoundness_toPlain_iff` and
 `OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on an oracle
