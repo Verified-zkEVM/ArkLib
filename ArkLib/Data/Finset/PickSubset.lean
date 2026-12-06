@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Ilia Vlasov, Aristotle (Harmonic)
+Authors: Ilia Vlasov
 -/
 module
 
@@ -17,6 +17,8 @@ public import Mathlib.Tactic.LinearCombination
   This module provides tools for picking a
   subset from a finset. I.e., obtain a subset
   of a given finite set of a certain cardinality.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks, Aleph
+Authors: Alexander Hicks
 -/
 module
 
@@ -27,6 +27,7 @@ of bivariate polynomials, used in the Polishchuk-Spielman lemma [BCIKS20].
 * [Ben-Sasson, E., Carmon, D., Ishai, Y., Kopparty, S., and Saraf, S., *Proximity Gaps
     for Reed-Solomon Codes*][BCIKS20]
 
+Parts of this file were produced with Aleph (Logical Intelligence).
 -/
 
 @[expose] public section
