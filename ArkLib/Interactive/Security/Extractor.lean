@@ -115,17 +115,6 @@ theorem ofFamily_experiment_apply {StmtIn Outcome WitIn : Type}
   let : MeasurableSpace (StmtIn × Outcome × Option WitIn) := ⊤
   exact Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top
 
-/-- Two measures for `⊤` agree after an injective map exactly when they agree. -/
-theorem map_top_injective {α β : Type} {f : α → β} (hf : Function.Injective f)
-    {μ ν : Measure[⊤] α} :
-    @Measure.map _ _ ⊤ ⊤ f μ = @Measure.map _ _ ⊤ ⊤ f ν ↔ μ = ν := by
-  let : MeasurableSpace α := ⊤
-  let : MeasurableSpace β := ⊤
-  refine ⟨fun h => Measure.ext fun s _ => ?_, fun h => h ▸ rfl⟩
-  have := congrArg (fun m : Measure β => m (f '' s)) h
-  simpa only [Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top,
-    Set.preimage_image_eq _ hf] using this
-
 /-- For a tagged adversary, the joint marginal agrees with the model exactly when the
 fixed-statement marginal agrees with the original outcome distribution. Both sides compare every
 set of results. -/
@@ -150,7 +139,10 @@ theorem ofFamily_marginal_iff {StmtIn Outcome WitIn : Type}
   change (experiment E stmt adv).map (Prod.mk stmt ∘ Prod.fst) =
     (outcome stmt adv).map (Prod.mk stmt) ↔ _
   rw [← Measure.map_map measurable_from_top measurable_from_top]
-  exact map_top_injective (Prod.mk_right_injective stmt)
+  have embedding : MeasurableEmbedding (Prod.mk stmt : Outcome → StmtIn × Outcome) :=
+    ⟨Prod.mk_right_injective stmt, measurable_from_top,
+      fun _ _ => MeasurableSpace.measurableSet_top⟩
+  exact embedding.map_injective.eq_iff
 
 end ExtractionInterface
 

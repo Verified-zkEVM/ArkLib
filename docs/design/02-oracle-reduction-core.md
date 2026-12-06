@@ -377,18 +377,21 @@ Knowledge soundness requires extraction whenever the verifier accepts a valid ou
 every statement. Specify well-formedness of public parameters as a theorem hypothesis or
 as a subtype of well-formed statements.
 
-Probabilities are measures on discrete spaces. Completeness requires `DiscreteMeasurableSpace`
-on outcomes. The adversary model and the extraction interface take no measurable-space
-arguments. An adversary's law is a measure under `⊤` on the whole type `StmtIn × Outcome`, and an
-extraction law is a measure under `⊤` on the whole type `StmtIn × Outcome × Option WitIn`.
-The classical, state-restoration, NARG and adaptive models build these laws with `⊤` inside their
-definitions, so their soundness and knowledge-soundness statements have no instance arguments.
-Every soundness and knowledge bad event is then measurable, and the marginal equation compares
-the two laws on every set of statement–outcome pairs. `⊤` on each factor would not suffice: the
-product of two discrete spaces need not be discrete. On a coarser space the outer measure of an
-event can exceed its probability, and a marginal equation can identify distinct outcomes. The
-verifier-level round-by-round notions require a nonempty ambient state type, because with no
-state the verifier never accepts and every verifier would be sound.
+Probabilities are measures on discrete spaces. Completeness requires `DiscreteMeasurableSpace` on
+outcomes. The adversary model and the extraction interface take no measurable-space arguments. An
+adversary's law is a measure under `⊤` on the whole type `StmtIn × Outcome`, and an extraction law
+is a measure under `⊤` on the whole type `StmtIn × Outcome × Option WitIn`. The classical,
+state-restoration, NARG and adaptive models build these laws with `⊤` inside their definitions, so
+their soundness and knowledge-soundness statements have no measurable-space instance arguments.
+Every soundness and knowledge bad event is then measurable, and the marginal equation compares the
+two laws on every set of statement–outcome pairs. `⊤` on each factor would not suffice: the product
+of two discrete spaces need not be discrete. On a coarser σ-algebra the outer measure of an event
+can exceed its probability, and a change to a law goes undetected whenever every measurable set
+keeps its mass. With the indiscrete statement space, for example, an extraction experiment that
+changes the statement from `false` to `true` still matches the adversary's marginal; the Boolean
+regression in `ArkLibTest/Interactive/Security.lean` checks this. The verifier-level round-by-round
+notions require a nonempty ambient state type, because with no state the verifier never accepts and
+every verifier would be sound.
 
 Completeness requires `ConcreteClaim.closesTo` (including statement agreement) and `rel_out` on the closed claim; the old `OutputRealizes` is a derived interpreter lemma; literal data equality only under `Faithful` interfaces. Soundness/KS/RBR games, extractors, outcomes (`accept/reject/fault`), and error accounting are `03`'s subject — they require the execution layer.
 
