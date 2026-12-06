@@ -184,32 +184,6 @@ def OracleVerifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambi
         view.path).spec))
     outputMap := V.outputMap }
 
-/-- Answering the bundle queries commutes with adding an unused private coin slot. -/
-theorem OracleVerifier.verifyWith_liftWorld_coins {ι : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
-    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
-    (view : ViewTranscript protocol) (data : (pathBundle inputOracles protocol view.path).Data) :
-    (V.liftWorld (ambient := unifSpec + ambient)).verifyWith stmt view data =
-      liftComp (V.verifyWith stmt view data) (unifSpec + ambient) := by
-  rw [OracleVerifier.verifyWith, OracleVerifier.verifyWith, OracleVerifier.liftWorld]
-  simp only [OptionT.run_mk, liftComp_def]
-  rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
-  congr 1
-  ext q
-  rcases q with q | q
-  · change simulateQ _ (liftM (((unifSpec + ambient) + (pathBundle inputOracles protocol
-    view.path).spec).query
-        (.inl (.inr q)))) = simulateQ _ (liftM (ambient.query q))
-    rw [simulateQ_spec_query, simulateQ_spec_query]
-    rfl
-  · change simulateQ _ (liftM (((unifSpec + ambient) + (pathBundle inputOracles protocol
-    view.path).spec).query
-        (.inr q))) = simulateQ (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient)))
-        (pure ((pathBundle inputOracles protocol view.path).answer data q) : OracleComp ambient _)
-    rw [simulateQ_spec_query, simulateQ_pure]
-    rfl
-
 /-- Answering the bundle queries commutes with lifting the world queries along an inclusion. -/
 theorem OracleVerifier.verifyWith_liftWorld {ι κ : Type} {verifierSpec : OracleSpec.{0, 0} κ}
     {ambient : OracleSpec.{0, 0} ι} {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
@@ -239,6 +213,17 @@ theorem OracleVerifier.verifyWith_liftWorld {ι κ : Type} {verifierSpec : Oracl
         liftM (OracleQuery.mk (spec := ambient + (pathBundle inputOracles protocol view.path).spec)
           (.inr q) id) from rfl, simulateQ_query]
     rfl
+
+/-- Answering the bundle queries commutes with adding an unused private coin slot. -/
+theorem OracleVerifier.verifyWith_liftWorld_coins {ι : Type} {ambient : OracleSpec ι}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
+    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
+    (view : ViewTranscript protocol) (data : (pathBundle inputOracles protocol view.path).Data) :
+    (V.liftWorld (ambient := unifSpec + ambient)).verifyWith stmt view data =
+      liftComp (V.verifyWith stmt view data) (unifSpec + ambient) :=
+  V.verifyWith_liftWorld (ambient := unifSpec + ambient) OracleQuery.subSpec_add_right stmt view
+    data
 
 /-- The identity inclusion preserves the oracle verifier. -/
 @[simp] theorem OracleVerifier.liftWorld_self {ι : Type} {ambient : OracleSpec ι}

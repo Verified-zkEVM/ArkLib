@@ -32,7 +32,8 @@ challenge with the oracle challenge at the erased node.
 * `OracleVerifier.exists_evalDist_extractionGame_toPlain`: every plain prover has an oracle
   prover with the same relation between the two games.
 * `Extractor.OracleStraightLine.toPlain_surjective`: every plain straight-line extractor of
-  `protocol.toPlain` is the translation of an oracle extractor.
+  `protocol.toPlain` whose output witness type is read at the oracle transcript is the
+  translation of an oracle extractor.
 
 `OracleVerifier.classicalKnowledgeSoundnessWith_iff` and
 `OracleVerifier.classicalKnowledgeSoundness_iff` in `KnowledgeSoundness.lean` combine these facts.
@@ -77,26 +78,20 @@ def ofPlainOutcome (protocol : OracleProtocol) {ProverOut : OracleTranscript pro
     Outcome oracleRoles protocol ProverOut S :=
   ⟨protocol.ofPlainTranscript obs.1, obs.2.1, obs.2.2⟩
 
-/-- The routing of a classical plain run with its private coins: coin and world queries go to the
-same slots, and each plain challenge goes to the oracle challenge at its erased node. -/
-abbrev routeWithCoins (ambient : OracleSpec.{0, 0} ι) (protocol : OracleProtocol) :
-    QueryImpl (unifSpec + (ambient + challengeSpec plainRoles protocol.toPlain))
-      (OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol))) :=
-  (QueryImpl.id' unifSpec).addLift (routeChallenges ambient protocol)
-
 /-- Running `oracle` on a routed plain program is running the routed oracle on the program. -/
-theorem experiment_simulateQ_routeWithCoins (protocol : OracleProtocol)
+private theorem experiment_simulateQ_routeWithCoins (protocol : OracleProtocol)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol)) {α : Type}
     (program : OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol.toPlain)) α) :
-    oracle.experiment (simulateQ (routeWithCoins ambient protocol) program) =
+    oracle.experiment (simulateQ (routeChallenges ambient protocol).routeWithCoins program) =
       (oracle.route (routeChallenges ambient protocol)).experiment program := by
   rw [StatefulOracle.experiment_eq_map_experimentWithState,
-    StatefulOracle.experiment_eq_map_experimentWithState,
-    StatefulOracle.experimentWithState_simulateQ]
+    StatefulOracle.experiment_eq_map_experimentWithState]
+  exact congrArg (Prod.fst <$> ·) (StatefulOracle.experimentWithState_simulateQ oracle
+    (routeChallenges ambient protocol) program)
 
 private theorem routeWithCoins_proverWithCoins (protocol : OracleProtocol)
     (q : (unifSpec + ambient).Domain) :
-    simulateQ (routeWithCoins ambient protocol)
+    simulateQ (routeChallenges ambient protocol).routeWithCoins
         (QueryImpl.proverWithCoins (chal := challengeSpec plainRoles protocol.toPlain) q) =
       QueryImpl.proverWithCoins (chal := challengeSpec oracleRoles protocol) q := by
   rcases q with c | a
@@ -111,7 +106,7 @@ private theorem routeWithCoins_proverWithCoins (protocol : OracleProtocol)
 
 private theorem routeWithCoins_verifierWithCoins (protocol : OracleProtocol)
     (q : ambient.Domain) :
-    simulateQ (routeWithCoins ambient protocol)
+    simulateQ (routeChallenges ambient protocol).routeWithCoins
         (QueryImpl.verifierWithCoins (chal := challengeSpec plainRoles protocol.toPlain) q) =
       QueryImpl.verifierWithCoins (chal := challengeSpec oracleRoles protocol) q := by
   change simulateQ _ (liftM ((unifSpec + (ambient + challengeSpec plainRoles
@@ -120,7 +115,7 @@ private theorem routeWithCoins_verifierWithCoins (protocol : OracleProtocol)
   rfl
 
 private theorem routeWithCoins_challengeWithCoins (protocol : OracleProtocol) :
-    (fun c => simulateQ (routeWithCoins ambient protocol)
+    (fun c => simulateQ (routeChallenges ambient protocol).routeWithCoins
         (QueryImpl.challengeWithCoins (ambient := ambient)
           (chal := challengeSpec plainRoles protocol.toPlain) c)) =
       plainDraw protocol (fun c => QueryImpl.challengeWithCoins (ambient := ambient)
@@ -138,7 +133,7 @@ private theorem routeWithCoins_challengeWithCoins (protocol : OracleProtocol) :
 
 private theorem routeWithCoins_apply_challenge (protocol : OracleProtocol)
     (c : ChallengeNode plainRoles protocol.toPlain) :
-    routeWithCoins ambient protocol (.inr (.inr c)) =
+    (routeChallenges ambient protocol).routeWithCoins (.inr (.inr c)) =
       plainDraw protocol (fun c => QueryImpl.challengeWithCoins (ambient := ambient)
           (chal := challengeSpec oracleRoles protocol) c) c := by
   have h := congrFun (routeWithCoins_challengeWithCoins (ambient := ambient) protocol) c
@@ -148,7 +143,7 @@ private theorem routeWithCoins_apply_challenge (protocol : OracleProtocol)
   rw [simulateQ_spec_query]
 
 private theorem routeWithCoins_apply_world (protocol : OracleProtocol) (a : ι) :
-    routeWithCoins ambient protocol (.inr (.inl a)) =
+    (routeChallenges ambient protocol).routeWithCoins (.inr (.inl a)) =
       QueryImpl.verifierWithCoins (chal := challengeSpec oracleRoles protocol) a := by
   refine Eq.trans ?_ (routeWithCoins_verifierWithCoins protocol a)
   change _ = simulateQ _ (liftM ((unifSpec + (ambient + challengeSpec plainRoles
@@ -159,10 +154,10 @@ private theorem routeWithCoins_apply_world (protocol : OracleProtocol) (a : ι) 
 queries and the other queries to queries outside the world. -/
 theorem simulateQ_routeWithCoins_withWorldQueryLog (protocol : OracleProtocol) {α : Type}
     (program : OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol.toPlain)) α) :
-    simulateQ (routeWithCoins ambient protocol) program.withWorldQueryLog =
-      (simulateQ (routeWithCoins ambient protocol) program).withWorldQueryLog := by
+    simulateQ (routeChallenges ambient protocol).routeWithCoins program.withWorldQueryLog =
+      (simulateQ (routeChallenges ambient protocol).routeWithCoins program).withWorldQueryLog := by
   unfold OracleComp.withWorldQueryLog
-  refine (withQueryLog_simulateQ_project (routeWithCoins ambient protocol)
+  refine (withQueryLog_simulateQ_project (routeChallenges ambient protocol).routeWithCoins
     (fun l => l.publicQueries.fst) (fun l => l.publicQueries.fst) rfl rfl
     (fun s t => by simp) (fun s t => by simp) ?_ program).symm
   rintro (c | a | c)
@@ -199,9 +194,9 @@ theorem simulateQ_routeWithCoins_withWorldQueryLog (protocol : OracleProtocol) {
     rfl
 
 /-- Routing a program that queries only the coins and the world leaves it unchanged. -/
-theorem simulateQ_routeWithCoins_liftComp (protocol : OracleProtocol) {α : Type}
+private theorem simulateQ_routeWithCoins_liftComp (protocol : OracleProtocol) {α : Type}
     (program : OracleComp (unifSpec + ambient) α) :
-    simulateQ (routeWithCoins ambient protocol)
+    simulateQ (routeChallenges ambient protocol).routeWithCoins
         (liftComp program (unifSpec + (ambient + challengeSpec plainRoles protocol.toPlain))) =
       liftComp program (unifSpec + (ambient + challengeSpec oracleRoles protocol)) := by
   rw [liftComp_def, liftComp_def, ← QueryImpl.simulateQ_compose]
@@ -221,7 +216,7 @@ theorem simulateQ_routeWithCoins_liftComp (protocol : OracleProtocol) {α : Type
 private theorem simulateQ_routeWithCoins_interaction (protocol : OracleProtocol)
     {ProverOut : Transcript protocol.toPlain → Type}
     (prover : ProverStrategy (unifSpec + ambient) protocol.toPlain ProverOut) :
-    simulateQ (routeWithCoins ambient protocol)
+    simulateQ (routeChallenges ambient protocol).routeWithCoins
         (OracleComp.withWorldQueryLog (Interaction.TwoParty.Lens.run protocol.toPlain
           (prover.simulate QueryImpl.proverWithCoins)
           (sampler plainRoles protocol.toPlain QueryImpl.challengeWithCoins))) =
@@ -229,7 +224,7 @@ private theorem simulateQ_routeWithCoins_interaction (protocol : OracleProtocol)
           (prover.simulate QueryImpl.proverWithCoins)
           (sampler plainRoles protocol.toPlain
             (plainDraw protocol QueryImpl.challengeWithCoins))) := by
-  have himpl : (⟨fun q => simulateQ (routeWithCoins ambient protocol)
+  have himpl : (⟨fun q => simulateQ (routeChallenges ambient protocol).routeWithCoins
       (QueryImpl.proverWithCoins (chal := challengeSpec plainRoles protocol.toPlain) q)⟩ :
         QueryImpl (unifSpec + ambient)
           (OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol)))) =
@@ -246,7 +241,7 @@ private theorem interaction_focalToPlain (protocol : OracleProtocol)
     {ProverOut : OracleTranscript protocol → Type}
     (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) :
     (fun x => (⟨protocol.ofPlainTranscript x.1.1, x.1.2.1, x.1.2.2⟩, x.2)) <$>
-        simulateQ (routeWithCoins ambient protocol)
+        simulateQ (routeChallenges ambient protocol).routeWithCoins
           (OracleComp.withWorldQueryLog (Interaction.TwoParty.Lens.run protocol.toPlain
             (Generic.ProverStrategy.simulate QueryImpl.proverWithCoins
               (protocol.focalToPlain prover))
@@ -281,7 +276,7 @@ private theorem interaction_proverOfPlain (protocol : OracleProtocol)
     (prover : ProverStrategy (unifSpec + ambient) protocol.toPlain
       (fun tr => ProverOut (protocol.ofPlainTranscript tr))) :
     (fun x => (⟨protocol.ofPlainTranscript x.1.1, x.1.2.1, x.1.2.2⟩, x.2)) <$>
-        simulateQ (routeWithCoins ambient protocol)
+        simulateQ (routeChallenges ambient protocol).routeWithCoins
           (OracleComp.withWorldQueryLog (Interaction.TwoParty.Lens.run protocol.toPlain
             (prover.simulate QueryImpl.proverWithCoins)
             (sampler plainRoles protocol.toPlain QueryImpl.challengeWithCoins))) =
@@ -410,7 +405,7 @@ private theorem map_simulateQ_extractionGame_toPlain
       (fun tr => ProverOut (protocol.ofPlainTranscript tr)))
     (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
     (hprover : (fun x => (⟨protocol.ofPlainTranscript x.1.1, x.1.2.1, x.1.2.2⟩, x.2)) <$>
-        simulateQ (routeWithCoins ambient protocol)
+        simulateQ (routeChallenges ambient protocol).routeWithCoins
           (OracleComp.withWorldQueryLog (Interaction.TwoParty.Lens.run protocol.toPlain
             (Generic.ProverStrategy.simulate QueryImpl.proverWithCoins plainProver)
             (sampler plainRoles protocol.toPlain QueryImpl.challengeWithCoins))) =
@@ -418,7 +413,7 @@ private theorem map_simulateQ_extractionGame_toPlain
           (Generic.ProverStrategy.simulate QueryImpl.proverWithCoins prover)
           (sampler oracleRoles protocol QueryImpl.challengeWithCoins))) :
     (fun z => (protocol.ofPlainOutcome z.1, z.2)) <$>
-        simulateQ (routeWithCoins ambient protocol)
+        simulateQ (routeChallenges ambient protocol).routeWithCoins
           (Interactive.extractionGame V.toPlain
             (WitOut := fun tr => WitOut (protocol.ofPlainTranscript tr))
             (fun obs t h => readOut (protocol.ofPlainOutcome obs) t h) E.toPlain stmt
@@ -428,7 +423,7 @@ private theorem map_simulateQ_extractionGame_toPlain
   simp only [Interactive.extractionGame, Verifier.runWithLog, Verifier.liftWorld_self,
     OracleVerifier.liftWorld_self, bind_assoc, simulateQ_bind, _root_.map_bind, bind_map_left]
   refine bind_congr fun x => ?_
-  have himpl : (⟨fun q => simulateQ (routeWithCoins ambient protocol)
+  have himpl : (⟨fun q => simulateQ (routeChallenges ambient protocol).routeWithCoins
       (QueryImpl.verifierWithCoins (chal := challengeSpec plainRoles protocol.toPlain) q)⟩ :
         QueryImpl ambient
           (OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol)))) =
@@ -444,9 +439,8 @@ private theorem map_simulateQ_extractionGame_toPlain
   | none =>
     simp [ofPlainOutcome, Extractor.OracleStraightLine.toPlain]
   | some t =>
-    simp only [ofPlainOutcome, Extractor.OracleStraightLine.toPlain, QueryImpl.addLift_def,
-      Option.map_some, simulateQ_pure, liftComp_eq_liftM, simulateQ_map, Functor.map_map,
-      LawfulMonad.pure_bind]
+    simp only [ofPlainOutcome, Extractor.OracleStraightLine.toPlain, Option.map_some,
+      simulateQ_pure, liftComp_eq_liftM, simulateQ_map, Functor.map_map, LawfulMonad.pure_bind]
     generalize readOut _ _ _ = r
     cases r with
     | none => rfl
@@ -465,7 +459,7 @@ private theorem map_simulateQ_extractionGame_toPlain_embedding {κ : Type}
       (fun tr => ProverOut (protocol.ofPlainTranscript tr)))
     (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
     (hprover : (fun x => (⟨protocol.ofPlainTranscript x.1.1, x.1.2.1, x.1.2.2⟩, x.2)) <$>
-        simulateQ (routeWithCoins ambient protocol)
+        simulateQ (routeChallenges ambient protocol).routeWithCoins
           (OracleComp.withWorldQueryLog (Interaction.TwoParty.Lens.run protocol.toPlain
             (Generic.ProverStrategy.simulate QueryImpl.proverWithCoins plainProver)
             (sampler plainRoles protocol.toPlain QueryImpl.challengeWithCoins))) =
@@ -474,7 +468,7 @@ private theorem map_simulateQ_extractionGame_toPlain_embedding {κ : Type}
           (sampler oracleRoles protocol QueryImpl.challengeWithCoins)))
     (embedding : verifierSpec ⊂ₒ ambient) :
     (fun z => (protocol.ofPlainOutcome z.1, z.2)) <$>
-        simulateQ (routeWithCoins ambient protocol)
+        simulateQ (routeChallenges ambient protocol).routeWithCoins
           (Interactive.extractionGame V.toPlain
             (WitOut := fun tr => WitOut (protocol.ofPlainTranscript tr))
             (fun obs t h => readOut (protocol.ofPlainOutcome obs) t h) E.toPlain stmt
@@ -500,7 +494,7 @@ private theorem evalDist_extractionGame_toPlain_apply {κ : Type}
       (fun tr => ProverOut (protocol.ofPlainTranscript tr)))
     (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
     (hprover : (fun x => (⟨protocol.ofPlainTranscript x.1.1, x.1.2.1, x.1.2.2⟩, x.2)) <$>
-        simulateQ (routeWithCoins ambient protocol)
+        simulateQ (routeChallenges ambient protocol).routeWithCoins
           (OracleComp.withWorldQueryLog (Interaction.TwoParty.Lens.run protocol.toPlain
             (Generic.ProverStrategy.simulate QueryImpl.proverWithCoins plainProver)
             (sampler plainRoles protocol.toPlain QueryImpl.challengeWithCoins))) =

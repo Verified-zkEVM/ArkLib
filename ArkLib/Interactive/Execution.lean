@@ -305,9 +305,10 @@ theorem simulateQ_runWith_sampler {P : PFunctor.{uA, 0}}
       rfl
 
 /-- Running a focal strategy with a mapped output maps the focal output of the run. -/
-theorem run_mapOutput_focal {P : PFunctor.{uA, v}} {roles : PFunctor.Lens P rolePoly.{v}}
-    {m : Type v → Type v} [Monad m] [LawfulMonad m] (protocol : FreeM P PUnit.{v + 1})
-    {A B C : PathAlong roles protocol → Type v} (f : ∀ tr, A tr → B tr) (p : Focal roles m protocol
+theorem run_mapOutput_focal.{u, uMove} {P : PFunctor.{uMove, u}}
+    {roles : PFunctor.Lens P rolePoly.{u}}
+    {m : Type u → Type u} [Monad m] [LawfulMonad m] (protocol : FreeM P PUnit.{u + 1})
+    {A B C : PathAlong roles protocol → Type u} (f : ∀ tr, A tr → B tr) (p : Focal roles m protocol
       A)
     (c : Counterpart roles m protocol C) :
     Interaction.TwoParty.Lens.run protocol (Strategy.mapOutput f p) c =

@@ -1114,9 +1114,9 @@ prefixes (`prefixDrawToPlain_prefixToPlain`).
 
 **Security notions.** The oracle notions fall into two groups.
 
-Classical soundness, valid acceptance and the round-by-round notions are defined through
-`V.toPlain`. They keep their names, and an unconditional `_iff` lemma states the old definition
-for the new one. Consumers rewrite with it.
+Classical soundness, classical knowledge soundness, valid acceptance and the round-by-round
+notions are defined through `V.toPlain`. They keep their names, and an unconditional `_iff` lemma
+states the old definition for the new one. Consumers rewrite with it.
 
 | Notion | Definition | Old meaning |
 | --- | --- | --- |
