@@ -132,8 +132,10 @@ and in `atView` for the suffix challenge draw.
   tr = verify stmt tr'` whenever the two transcripts have the same view). This is a proof
   obligation on every verifier, and it leaves the same acceptance test with nothing to check.
 - **A free-standing view transcript `ViewTranscript s`, with the projection law outside the
-  type.** Introduces the `OracleComp` index casts described above. This is now the library's form,
-  with the transport in `viewMessages` (see the end of the section above).
+  type.** This is now the library's form, and the transport between the two paths is a transport
+  of data. `viewMessages` reads the oracle messages of `tr` at the path of `toView s tr`.
+  `viewMessages_eq` relates them to the messages at `tr.path` (see the end of the section above).
+  The historical rationale explains why an earlier version rejected this form.
 - **Decision on the shape path plus a separate list of challenges** (the legacy form, adapted).
   Challenges sit at tree nodes whose existence depends on earlier public messages, so "the list of
   challenges" is itself a dependent type over the shape path; the view transcript supplies it.
