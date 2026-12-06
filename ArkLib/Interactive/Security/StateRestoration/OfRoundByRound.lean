@@ -84,8 +84,8 @@ theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient StmtIn protocol
 
 omit [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)] in
-private theorem validAcceptance_of_verdict {stmt : StmtIn} {path : Path protocol} (view : PlainView
-    protocol path)
+private theorem validAcceptance_of_verdict {stmt : StmtIn} {path : Path protocol}
+    (view : TranscriptAt plainRoles protocol path)
     {t : StmtOut} {outputLanguage : Set StmtOut}
     (h : V.validAcceptance world.impl stmt view.1
       {out | out = t})
@@ -158,7 +158,7 @@ variable {W : StmtIn → Transcript protocol → Type}
   {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr →
     Prop}
   {statement : (obs : SROutcome ambient StmtIn protocol Out StmtOut) → Option StmtOut}
-  {witness : ∀ stmt path, PlainView protocol path → ∀ t, Out stmt path →
+  {witness : ∀ stmt path, TranscriptAt plainRoles protocol path → ∀ t, Out stmt path →
     Option (outputRelation.Witness t)}
 
 local notation "KState" => KnowledgeStateFunction plainRoles protocol StmtIn W
@@ -239,8 +239,8 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
   | none => cases ht
   | some verdict =>
     obtain rfl := Option.some.inj ht
-    change witness stmt tr.path (toPlainView protocol tr) verdict out = some w at hw
-    let obs : RunOutcome := ⟨stmt, tr.path, toPlainView protocol tr, out, some verdict, queries,
+    change witness stmt tr.path ⟨tr, rfl⟩ verdict out = some w at hw
+    let obs : RunOutcome := ⟨stmt, tr.path, ⟨tr, rfl⟩, out, some verdict, queries,
       checked⟩
     let payload := readWitness stmt tr.path verdict w
     have hvalid : V.validAcceptance world.impl stmt tr {out | out = verdict} := accepts verdict rfl
@@ -253,7 +253,7 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     intro extracted hextracted hrel
     apply hf extracted _ hrel
     change ((some verdict).bind fun t =>
-      (witness stmt tr.path (toPlainView protocol tr) t out).bind fun v =>
+      (witness stmt tr.path ⟨tr, rfl⟩ t out).bind fun v =>
         answer obs (readWitness stmt tr.path t v)) = some extracted
     simp only [Option.bind_some, hw]
     exact (agree obs payload decoded hd hleaf).trans hextracted

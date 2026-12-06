@@ -233,7 +233,7 @@ run_cmd
       ``Sumcheck.behaviorIntervalVerifier_run_zero,
       ``Sumcheck.Interpreted.run_transport,
       ``Sumcheck.projectedMap, ``Sumcheck.simulateQ_projectedQuery,
-      ``Sumcheck.projectedQuery_isChargeBound, ``OracleVerifier.run_eq_decideWith,
+      ``Sumcheck.projectedQuery_isChargeBound, ``OracleVerifier.run_eq_verifyWith,
       ``Sumcheck.Impl.Computable.indexedRoundPolynomial_toPoly,
       ``Sumcheck.Computable.indexedRoundPolynomial_toPoly,
       ``Sumcheck.Computable.projectedMessage_evaluate,

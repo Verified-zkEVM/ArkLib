@@ -85,13 +85,13 @@ output oracle is the second message. -/
 def verifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8)
     emptyFamily
     outputFamily where
-  decide _ path v :=
-    if (show Fin 8 from v.1.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.1) = 0 then
-      pathLift []ₒ emptyFamily (protocol := protocol rounds) path (.inr (.inl ()))
+  verify _ v :=
+    if (show Fin 8 from v.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.1) = 0 then
+      pathLift []ₒ emptyFamily (protocol := protocol rounds) v.path (.inr (.inl ()))
     else failure
-  outputMap _ path _ :=
+  outputMap _ v :=
     { f := fun x _ => x.2.2.1
-      impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) path).spec.query
+      impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds) v.path).spec.query
         (.inr (.inr (.inl q.2))))⟩
       law := fun _ _ => rfl }
 
@@ -124,10 +124,10 @@ theorem observation (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
     closedVerdict verifier z (transcript m₁ c₁ m₂ c₂) =
       if c₁ = 0 ∨ c₂ = 0 then some (m₂, fun _ => m₂) else none := by
   have view_condition :
-      ((show Fin 8 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).1.2.1) = 0 ∨
-        (show Fin 16 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).1.2.2.2.1) = 0) ↔
+      ((show Fin 8 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).2.1) = 0 ∨
+        (show Fin 16 from (toView (protocol rounds) (transcript m₁ c₁ m₂ c₂)).2.2.2.1) = 0) ↔
         (c₁ = 0 ∨ c₂ = 0) := Iff.rfl
-  simp only [closedVerdict, verdict, OracleVerifier.decideWith, verifier,
+  simp only [closedVerdict, verdict, OracleVerifier.verifyWith, verifier,
     view_condition]
   unfold OptionT.run
   by_cases accepted : c₁ = 0 ∨ c₂ = 0
@@ -833,19 +833,19 @@ def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
 /-- Carrier selection is fixed by the authored bit; acceptance still reads both challenges. -/
 def suffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
     SelectedOutput emptyFamily outputFamily where
-  decide _ path' v :=
-    if (show Fin 8 from v.1.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.1) = 0 then
-      readSelected b path' else failure
-  outputMap _ path' _ := selectedMap b path'
+  verify _ v :=
+    if (show Fin 8 from v.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.1) = 0 then
+      readSelected b v.path else failure
+  outputMap _ v := selectedMap b v.path
 
 /-- The full verifier tags its statement with the authored Boolean and keeps the original output
 oracle. -/
 def verifier : OracleVerifier []ₒ selectedProtocol Nat SelectedOutput
     emptyFamily outputFamily where
-  decide _ path v :=
-    if (show Fin 8 from v.1.2.2.1) = 0 ∨ (show Fin 16 from v.1.2.2.2.2.1) = 0 then
-      readSelected path.1 path.2 else failure
-  outputMap _ path _ := selectedMap path.1 path.2
+  verify _ v :=
+    if (show Fin 8 from v.2.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.2.1) = 0 then
+      readSelected v.path.1 v.path.2 else failure
+  outputMap _ v := selectedMap v.path.1 v.path.2
 
 /-- The authored bit is retained alongside every original message and challenge. -/
 def selectedTranscript (b : Bool) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
@@ -859,7 +859,7 @@ def returnedClaim (b : Bool) (m : Fin 8) : SelectedOutput × (Unit → Fin 8) :=
 theorem observation (b : Bool) (z : Stmt) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
     closedVerdict verifier z (selectedTranscript b m₁ c₁ m₂ c₂) =
       if c₁ = 0 ∨ c₂ = 0 then some (returnedClaim b m₂) else none := by
-  simp only [closedVerdict, verdict, OracleVerifier.decideWith, verifier,
+  simp only [closedVerdict, verdict, OracleVerifier.verifyWith, verifier,
     selectedTranscript, transcript]
   by_cases accepted : c₁ = 0 ∨ c₂ = 0
   · rw [ite_eq_left_of_eq_true _ _ (eq_true accepted)]
@@ -969,17 +969,16 @@ def finishSelected (z : Stmt)
     (r : (_ : OracleTranscript selectedProtocol) × Unit × Unit) :
     Outcome oracleRoles selectedProtocol (fun _ => Unit)
       (OracleVerifier.Output SelectedOutput outputFamily) :=
-  let path := Generic.Transcript.path r.1
   let view := toView selectedProtocol r.1
-  let pathData : (pathBundle emptyFamily selectedProtocol path).Data :=
-    (z.2, oracleMessages selectedProtocol r.1)
+  let viewData : (pathBundle emptyFamily selectedProtocol view.path).Data :=
+    (z.2, viewMessages selectedProtocol r.1)
   let decision := evalWithAnswerFn answers (simulateQ
     (QueryImpl.addLift
       (((QueryImpl.id' ([]ₒ + challengeSpec oracleRoles selectedProtocol)).restrictLeft) :
         QueryImpl []ₒ (OracleComp ([]ₒ + challengeSpec oracleRoles selectedProtocol)))
-      ((pathBundle emptyFamily selectedProtocol path).answer pathData))
-    (verifier.decide z.1 path view).run)
-  ⟨r.1, r.2.1, decision.map fun t => (t, (verifier.outputMap z.1 path view).f pathData)⟩
+      ((pathBundle emptyFamily selectedProtocol view.path).answer viewData))
+    (verifier.verify z.1 view).run)
+  ⟨r.1, r.2.1, decision.map fun t => (t, (verifier.outputMap z.1 view).f viewData)⟩
 
 /-- With no ambient queries, finalization is the full verifier's closed verdict. -/
 theorem finishSelected_eq (z : Stmt)
@@ -988,7 +987,7 @@ theorem finishSelected_eq (z : Stmt)
     finishSelected z answers r =
       ⟨r.1, r.2.1, closedVerdict verifier z r.1⟩ := by
   simp only [finishSelected, evalWithAnswerFn_simulateQ, closedVerdict,
-    verdict, OracleVerifier.decideWith]
+    verdict, OracleVerifier.verifyWith]
   congr 4
   ext q : 1
   rcases q with q | q

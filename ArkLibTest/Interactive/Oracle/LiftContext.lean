@@ -34,7 +34,7 @@ namespace Interactive.OracleLiftContextTests
 abbrev path : Path protocol := ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
 
 /-- The verifier's view of a run with challenge `r`. -/
-def view (r : Bool) : View protocol path := ⟨⟨r, ⟨⟩, ⟨⟩⟩, rfl⟩
+def view (r : Bool) : ViewTranscript protocol := ⟨r, ⟨⟩, ⟨⟩⟩
 
 /-- One function `Bool → Bool`, queried pointwise. -/
 @[instance_reducible] def fn : OracleBundle :=
@@ -60,13 +60,14 @@ def messageOut (path' : Path protocol) : OracleMap (pathBundle fn protocol path'
 /-- Query the input oracle at `true`, accept with the challenge on `true`, and export the
 oracle message. -/
 def innerVerifier : OracleVerifier noAmbient protocol Unit Bool fn fn where
-  decide _ path' v := by
-    rcases path' with ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
+  verify _ v := by
+    rcases v with ⟨r, ⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (noAmbient + (pathBundle fn protocol path).spec)) Bool
     exact OptionT.mk do
       let a : Bool ← liftM ((noAmbient + (pathBundle fn protocol path).spec).query
         (.inr (.inl ⟨⟨⟩, true⟩)))
-      pure (if a then some v.val.1 else none)
-  outputMap _ path _ := messageOut path
+      pure (if a then some r else none)
+  outputMap _ v := messageOut v.path
 
 /-! ### The lens -/
 
@@ -114,24 +115,24 @@ def message : (oracleMessageBundle protocol path).Data := (id, ())
 /-- With tag `true`, the inner input oracle is `x ↦ not (!x) = x`, so `f true = true` and the
 lifted verifier accepts `xor true r`. -/
 example (r : Bool) :
-    outerVerifier.decideWith true path (view r) (outerData, message) = pure (some (!r)) := by
+    outerVerifier.verifyWith true (view r) (outerData, message) = pure (some (!r)) := by
   cases r <;> rfl
 
 /-- With tag `false`, the inner input oracle is `x ↦ id (!x)`, so `f true = false` and the lifted
 verifier rejects. -/
 example (r : Bool) :
-    outerVerifier.decideWith false path (view r) (outerData, message) = pure none := by
+    outerVerifier.verifyWith false (view r) (outerData, message) = pure none := by
   cases r <;> rfl
 
 /-- With tag `true`, the output oracle is `x ↦ F false x && g x = x`. -/
 example (r : Bool) :
-    (outerVerifier.outputMap true path (view r)).f (outerData, message) ⟨⟩ = id := by
+    (outerVerifier.outputMap true (view r)).f (outerData, message) ⟨⟩ = id := by
   funext x
   cases x <;> rfl
 
 /-- With tag `false`, the output oracle is `x ↦ F true x && g x = false`. -/
 example (r : Bool) :
-    (outerVerifier.outputMap false path (view r)).f (outerData, message) ⟨⟩ = fun _ => false := by
+    (outerVerifier.outputMap false (view r)).f (outerData, message) ⟨⟩ = fun _ => false := by
   funext x
   cases x <;> rfl
 
@@ -140,13 +141,13 @@ the oracle message, agrees with the materialized output oracle at `true` (the `O
 equation). -/
 example (r : Bool) :
     simulateQ ((pathBundle fnPair protocol path).answer (outerData, message))
-        ((outerVerifier.outputMap true path (view r)).impl ⟨⟨⟩, true⟩) =
-      ((outerVerifier.outputMap true path (view r)).f (outerData, message) ⟨⟩ true : Bool) := rfl
+        ((outerVerifier.outputMap true (view r)).impl ⟨⟨⟩, true⟩) =
+      ((outerVerifier.outputMap true (view r)).f (outerData, message) ⟨⟩ true : Bool) := rfl
 
 /-- The same routed query with tag `false` returns `F true true && g true = false`. -/
 example (r : Bool) :
     simulateQ ((pathBundle fnPair protocol path).answer (outerData, message))
-        ((outerVerifier.outputMap false path (view r)).impl ⟨⟨⟩, true⟩) = (false : Bool) := rfl
+        ((outerVerifier.outputMap false (view r)).impl ⟨⟨⟩, true⟩) = (false : Bool) := rfl
 
 /-! ### Soundness through the transfer -/
 
@@ -182,16 +183,13 @@ theorem innerVerifier_soundness
   have hstage := StatefulOracle.support_experiment_subset oracle
     (simulateQ QueryImpl.reassocRight run) hobs
   have hrun := support_simulateQ_subset QueryImpl.reassocRight run hstage
-  obtain ⟨v, msgs, hv, -⟩ :=
+  obtain ⟨v, -, msgs, hv, -⟩ :=
     (verifier.compatible_of_mem_support_run _ _ prover hrun ht).of_liftWorld_coins
   have hfalse : stmt.2 ⟨⟩ true = false := by
     simpa [innerInput, Relation.language] using hlang
-  revert v msgs
-  generalize obs.1.path = path'
-  rcases path' with ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
-  intro v msgs hv
-  have hd : innerVerifier.decideWith stmt.1 path v (stmt.2, msgs) =
-      pure (if stmt.2 ⟨⟩ true then some v.val.1 else none) := rfl
+  rcases v with ⟨r, ⟨⟩, ⟨⟩⟩
+  have hd : innerVerifier.verifyWith stmt.1 ⟨r, ⟨⟩, ⟨⟩⟩ (stmt.2, msgs) =
+      pure (if stmt.2 ⟨⟩ true then some r else none) := rfl
   rw [hd, hfalse] at hv
   simp at hv
 

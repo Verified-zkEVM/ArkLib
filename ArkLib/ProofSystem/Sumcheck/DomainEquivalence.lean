@@ -215,7 +215,7 @@ theorem verifier_run_eq_indexedVerifier [DecidableEq R] [SampleableType R]
   refine bind_congr fun x => ?_
   rcases x with ⟨tr, out, u⟩
   dsimp only
-  rw [simulateQ_decide]
+  rw [simulateQ_verify]
   simp only [LawfulMonad.pure_bind, LawfulApplicative.map_pure, outcomeOfSpec,
     Option.map_map]
   rw [← legacyVerdict_map_ofSpec D ambient stmt tr]

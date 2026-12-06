@@ -39,7 +39,7 @@ structure SROutcome {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (proto
   /-- The prover messages selected for verification. -/
   path : Path protocol
   /-- The transcript after completion queries the challenges on the path. -/
-  view : PlainView protocol path
+  view : TranscriptAt plainRoles protocol path
   /-- The prover's output for the selected input and path. -/
   proverOut : ProverOut stmt path
   /-- The verifier's output statement, or `none` on rejection. -/
@@ -63,17 +63,17 @@ def srGame (V : Verifier verifierSpec protocol StmtIn StmtOut) (adv : SRProver a
   let ⟨⟨stmt, path, out⟩, queries⟩ ← adv.withQueryLog
   let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
   let ⟨verdict, verifyLog⟩ ← simulateQ QueryImpl.verifierWithCoins
-    ((V.liftWorld embedding).decide stmt path view).run.withQueryLog
+    ((V.liftWorld embedding).verify stmt view.1).run.withQueryLog
   return ⟨stmt, path, view, out, verdict, queries.publicQueries, verifyLog⟩
 
-/-- A straight-line extractor takes the statement, selected path, completed view, decoded
+/-- A straight-line extractor takes the statement, selected path, completed transcript, decoded
 output witness and both public query logs. It may draw private coins and query the world and
 keyed challenge cache before returning an optional input witness. The interface places no bound
 on time or queries. -/
 structure SRExtractor {ι : Type} (ambient' : OracleSpec ι) (StmtIn : Type) (protocol : Protocol)
     (WitIn : StmtIn → Type) (WitOut : StmtIn → Path protocol → Type) where
   /-- Extract an optional input witness from the completed run. -/
-  extract : (stmt : StmtIn) → (path : Path protocol) → PlainView protocol path →
+  extract : (stmt : StmtIn) → (path : Path protocol) → TranscriptAt plainRoles protocol path →
     WitOut stmt path → QueryLog (ambient' + keyedChallengeSpec StmtIn protocol) →
     QueryLog ambient' →
     OptionT (OracleComp (unifSpec + (ambient' + keyedChallengeSpec StmtIn protocol))) (WitIn stmt)
@@ -90,7 +90,8 @@ def SRExtractor.ofDeterministic
 /-- A deterministic extractor returns its answer without making any queries. -/
 @[simp] theorem SRExtractor.ofDeterministic_extract
     (f : (stmt : StmtIn) → Path protocol → QueryLog (ambient + keyedChallengeSpec StmtIn protocol) →
-      Option (WitIn stmt)) (stmt : StmtIn) (path : Path protocol) (view : PlainView protocol path)
+      Option (WitIn stmt)) (stmt : StmtIn) (path : Path protocol)
+    (view : TranscriptAt plainRoles protocol path)
     (out : WitOut stmt path) (trace : QueryLog (ambient + keyedChallengeSpec StmtIn protocol))
     (verifyLog : QueryLog ambient) :
     ((SRExtractor.ofDeterministic f).extract stmt path view out trace verifyLog).run =

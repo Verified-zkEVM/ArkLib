@@ -39,9 +39,9 @@ private theorem runStage_verifier (world : StatefulOracle unifSpec ambient)
 
 private theorem supported_verdict (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient)
-    (stmt : StmtIn) (path : Path protocol) (view : PlainView protocol path) (state : world.State)
-    (z : (Option StmtOut × QueryLog ambient) × world.State)
-    (hz : z ∈ support ((simulateQ world.impl (V.decide stmt path view).run.withQueryLog).run state))
+    (stmt : StmtIn) (path : Path protocol) (view : TranscriptAt plainRoles protocol path)
+    (state : world.State) (z : (Option StmtOut × QueryLog ambient) × world.State)
+    (hz : z ∈ support ((simulateQ world.impl (V.verify stmt view.1).run.withQueryLog).run state))
     (t : StmtOut) (ht : z.1.1 = some t) :
     V.validAcceptance world.impl stmt view.1
       {out | out = t} := by
@@ -50,7 +50,7 @@ private theorem supported_verdict (V : Verifier ambient protocol StmtIn StmtOut)
   refine ⟨state, t, z.2, ?_, rfl⟩
   have hm : (z.1.1, z.2) ∈ support
       ((simulateQ world.impl
-        (Prod.fst <$> (V.decide stmt tr.path (toPlainView protocol tr)).run.withQueryLog)).run
+        (Prod.fst <$> (V.verify stmt tr).run.withQueryLog)).run
           state) := by
     rw [simulateQ_map, StateT.run_map, _root_.support_map]
     exact ⟨z, hz, rfl⟩

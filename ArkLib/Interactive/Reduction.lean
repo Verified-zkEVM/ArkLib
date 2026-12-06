@@ -33,7 +33,7 @@ an argument guarantee at that budget.
 * `Reduction ambient protocol StmtIn WitIn StmtOut ProverOut`: a reduction of the plain protocol
   `protocol`.
 * `Proof`: a reduction whose verifier only accepts or rejects and whose prover outputs nothing.
-* `Readable.Reduction`: the same pair, built from the readable prover and verifier.
+* `Readable.Reduction`: the same pair, built from the readable prover.
 * `Readable.Reduction.equiv`: the two forms are equivalent.
 -/
 
@@ -51,8 +51,8 @@ statement `stmt` and a witness of type `WitIn stmt`, the prover plays the protoc
 `StmtOut`. The prover's output and the verifier's output statement
 are separate: completeness asks them to agree.
 
-`Readable.Reduction` gives the same pair with the readable prover and verifier, and
-`Readable.Reduction.equiv` identifies the two forms. -/
+`Readable.Reduction` gives the same pair with the readable prover, and `Readable.Reduction.equiv`
+identifies the two forms. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
     (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Type)
     (ProverOut : Transcript protocol → Type) where
@@ -69,18 +69,18 @@ abbrev Proof {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol) (StmtIn
 
 namespace Readable
 
-/-- A reduction of a plain protocol, built from the readable prover and verifier.
+/-- A reduction of a plain protocol, built from the readable prover.
 `Readable.Reduction.equiv` identifies it with the library's `Interactive.Reduction`.
 
 On an input statement and a witness, `prover` plays the protocol and outputs `ProverOut tr` after
-the readable transcript `tr`. `verifier` decides at the end of the run. -/
+the readable transcript `tr`. `verifier` decides on the transcript at the end of the run. -/
 structure Reduction {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
     (StmtIn : Type) (WitIn : StmtIn → Type) (StmtOut : Type)
     (ProverOut : Transcript protocol → Type) where
   /-- The honest prover has private coins and access to the ambient oracle. -/
   prover : (stmt : StmtIn) → WitIn stmt → Prover (unifSpec + ambient) protocol ProverOut
   /-- The verifier. -/
-  verifier : Verifier ambient protocol StmtIn StmtOut
+  verifier : Interactive.Verifier ambient protocol StmtIn StmtOut
 
 namespace Reduction
 
@@ -94,7 +94,7 @@ def toReduction (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut) 
     Interactive.Reduction ambient protocol StmtIn WitIn StmtOut
       (fun tr => ProverOut (Transcript.ofTranscript tr)) where
   prover stmt wit := cast (prover_eq (unifSpec + ambient) protocol ProverOut) (R.prover stmt wit)
-  verifier := R.verifier.toVerifier
+  verifier := R.verifier
 
 /-- The readable form of a library reduction. -/
 def ofReduction (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut
@@ -102,7 +102,7 @@ def ofReduction (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut
     Reduction ambient protocol StmtIn WitIn StmtOut ProverOut where
   prover stmt wit := cast (prover_eq (unifSpec + ambient) protocol ProverOut).symm (R.prover stmt
     wit)
-  verifier := Verifier.ofVerifier R.verifier
+  verifier := R.verifier
 
 /-- The readable reductions are the library's reductions. -/
 def equiv : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut ≃
@@ -112,13 +112,10 @@ def equiv : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut ≃
   invFun := ofReduction
   left_inv R := by
     cases R
-    simp only [toReduction, ofReduction, cast_cast, cast_eq, Reduction.mk.injEq, true_and]
-    exact Verifier.equiv.left_inv _
+    simp only [toReduction, ofReduction, cast_cast, cast_eq]
   right_inv R := by
     cases R
-    simp only [toReduction, ofReduction, cast_cast, cast_eq, Interactive.Reduction.mk.injEq,
-      true_and]
-    exact Verifier.equiv.right_inv _
+    simp only [toReduction, ofReduction, cast_cast, cast_eq]
 
 end Reduction
 

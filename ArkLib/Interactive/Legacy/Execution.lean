@@ -232,8 +232,7 @@ def observeWith (order : Schedule)
       (Outcome plainRoles (protocol pSpec) ProverOut StmtOutAt) := do
   let r ← runWith order (protocol pSpec) (p.simulate (liftShared oSpec pSpec))
     (legacySampler pSpec (challengeOracle oSpec pSpec))
-  let verdict ← liftComp (V.decide stmt (Generic.Transcript.path r.1)
-    (toPlainView _ r.1)).run (oSpec + [pSpec.Challenge]ₒ)
+  let verdict ← liftComp (V.verify stmt r.1).run (oSpec + [pSpec.Challenge]ₒ)
   pure ⟨r.1, r.2.1, verdict⟩
 
 /-- The legacy result of a plain reduction: the prover's transcript and outputs with the

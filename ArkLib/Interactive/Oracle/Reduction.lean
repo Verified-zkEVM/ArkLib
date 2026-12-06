@@ -37,7 +37,7 @@ specified budget.
 * `OracleProof`: an oracle reduction that only accepts or rejects.
 * `OracleReduction.runOutcome`, `OracleReduction.run`: the run of the honest prover against the
   verifier, with rejection kept as `none` or as failure of `OptionT`.
-* `Readable.OracleReduction`: the pair of the readable oracle prover and oracle verifier.
+* `Readable.OracleReduction`: the pair of the readable oracle prover and the oracle verifier.
 * `Readable.OracleReduction.equiv`: the readable and the library forms are equivalent.
 -/
 
@@ -53,7 +53,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
 oracles and the witness. The verifier queries the input oracles and the oracle messages of the
 run, and outputs a statement and output oracles.
 
-`Readable.OracleReduction` gives the same pair with the readable prover and verifier, and
+`Readable.OracleReduction` gives the same pair with the readable prover, and
 `Readable.OracleReduction.equiv` identifies the two forms. -/
 structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (protocol : OracleProtocol)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : StmtIn × inputOracles.Data → Type)
@@ -103,7 +103,7 @@ def OracleReduction.run {ι : Type} {ambient : OracleSpec ι} {protocol : Oracle
 
 namespace Readable
 
-/-- An oracle reduction, built from the readable oracle prover and oracle verifier.
+/-- An oracle reduction, built from the readable oracle prover and the oracle verifier.
 `OracleReduction.equiv` identifies it with the library's `Interactive.OracleReduction`.
 
 On an input statement, the input oracle data and a witness, `prover` plays the protocol and outputs
@@ -118,7 +118,7 @@ structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (protocol : Orac
   prover : (stmt : StmtIn) → (data : inputOracles.Data) → WitIn (stmt, data) →
     OracleProver (unifSpec + ambient) protocol ProverOut
   /-- The oracle verifier. -/
-  verifier : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles
+  verifier : Interactive.OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles
 
 namespace OracleReduction
 
@@ -134,7 +134,7 @@ def toOracleReduction (R : OracleReduction ambient protocol StmtIn inputOracles 
       (fun tr => ProverOut (OracleTranscript.ofTranscript tr)) where
   prover stmt data wit :=
     cast (oracleProver_eq (unifSpec + ambient) protocol ProverOut) (R.prover stmt data wit)
-  verifier := R.verifier.toOracleVerifier
+  verifier := R.verifier
 
 /-- The readable form of a library oracle reduction. -/
 def ofOracleReduction
@@ -144,7 +144,7 @@ def ofOracleReduction
     OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles ProverOut where
   prover stmt data wit :=
     cast (oracleProver_eq (unifSpec + ambient) protocol ProverOut).symm (R.prover stmt data wit)
-  verifier := OracleVerifier.ofOracleVerifier R.verifier
+  verifier := R.verifier
 
 /-- The readable oracle reductions are the library's oracle reductions. -/
 def equiv : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles
@@ -155,14 +155,10 @@ def equiv : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut o
   invFun := ofOracleReduction
   left_inv R := by
     cases R
-    simp only [toOracleReduction, ofOracleReduction, cast_cast, cast_eq,
-      OracleReduction.mk.injEq, true_and]
-    exact OracleVerifier.equiv.left_inv _
+    simp only [toOracleReduction, ofOracleReduction, cast_cast, cast_eq]
   right_inv R := by
     cases R
-    simp only [toOracleReduction, ofOracleReduction, cast_cast, cast_eq,
-      Interactive.OracleReduction.mk.injEq, true_and]
-    exact OracleVerifier.equiv.right_inv _
+    simp only [toOracleReduction, ofOracleReduction, cast_cast, cast_eq]
 
 end OracleReduction
 

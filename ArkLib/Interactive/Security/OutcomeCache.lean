@@ -53,8 +53,7 @@ theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
   cases hz
   have hcache := world.cache_eq_of_mem_support_run_nonKey
     (allQueriesSatisfy_simulateQ_nonChallenge QueryImpl.verifierWithCoins
-      ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr)
-        (toPlainView protocol tr)).run
+      ((V.liftWorld embedding).verify stmt tr).run
       verifierQuery_nonChallenge) afterInteraction hdecision
   exact hcache.trans hinteractionCache
 
@@ -90,13 +89,13 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     world p st (z := (⟨tr, out, ()⟩, afterInteraction)) hinteraction
   simp only [simulateQ_pure, StateT.run_pure] at hz
   cases hz
-  let pathData : (pathBundle inputOracles protocol (Generic.Transcript.path tr)).Data := (data,
-    oracleMessages protocol tr)
+  let pathData : (pathBundle inputOracles protocol (toView protocol tr).path).Data :=
+    (data, viewMessages protocol tr)
   have hcache := world.cache_eq_of_mem_support_run_nonKey
     (allQueriesSatisfy_simulateQ_nonChallenge _ _
-      (oracleVerifierQuery_nonChallenge ((pathBundle inputOracles protocol (Generic.Transcript.path
-        tr)).answer
-        pathData))) afterInteraction hdecision
+      (oracleVerifierQuery_nonChallenge
+        ((pathBundle inputOracles protocol (toView protocol tr).path).answer pathData)))
+      afterInteraction hdecision
   exact hcache.trans hinteractionCache
 
 /-- Replaying the transcript's path from the final cache of a plain verifier run returns its

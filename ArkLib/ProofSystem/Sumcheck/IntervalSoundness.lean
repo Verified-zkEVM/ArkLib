@@ -66,7 +66,7 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
         indexedRelation D _ t (stmt.2 ()) := by
   unfold OracleVerifier.validAcceptance
   dsimp only
-  rw [simulateQ_intervalVerifier_decide]
+  rw [simulateQ_intervalVerifier_verify]
   intro h
   obtain ⟨state, hs⟩ := h
   classical

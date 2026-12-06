@@ -22,11 +22,11 @@ world queries while preserving access to the input and message oracles.
   (`toPlainFrom_embedOracleProver`). `toOraclePath` reads a plain runtime path back on the oracle
   tree.
 * Transcript. On the runtime path of an actual run, the verifier's challenges
-  (`viewChallenges_toView`) and the message oracles' data (`pathMessages_oracleMessages`) are the
+  (`viewChallenges_toView`) and the message oracles' data (`pathMessages_viewMessages`) are the
   components of the decoded legacy transcript.
 * Decision. Routing the legacy decision to the input and path oracles and answering them from
   the run's data is legacy `simOracle2` on the input data and decoded messages
-  (`simulateQ_decisionImpl`, `simulateQ_embedOracleVerifier_decide`); the output data are the
+  (`simulateQ_decisionImpl`, `simulateQ_embedOracleVerifier_verify`); the output data are the
   legacy materialization (`embedOracleVerifier_outputMap_f`).
 * Outcome. `oracleObserveWith` is the run of an oracle verifier with legacy-indexed
   challenges, under a chosen schedule. The run of `embedOracleVerifier V` is the plain run of
@@ -495,7 +495,7 @@ theorem viewChallenge_decodeFrom : (k m : ℕ) → (h : k + m = n) →
 
 /-- **The verifier's view of an oracle run carries its legacy challenges.** -/
 theorem viewChallenges_toView (tr : OracleTranscript (oracleProtocol pSpec)) :
-    viewChallenges (toView _ tr).val = (oracleDecode pSpec tr).challenges :=
+    viewChallenges (toView _ tr) = (oracleDecode pSpec tr).challenges :=
   funext fun i => viewChallenge_decodeFrom 0 n _ default default tr i (Nat.zero_le _)
 
 /-- One node of the message reader reads the decoded transcript. -/
@@ -544,6 +544,14 @@ theorem pathMessages_oracleMessages (tr : OracleTranscript (oracleProtocol pSpec
     pathMessages tr.path (oracleMessages _ tr) =
       (oracleDecode pSpec tr).messages :=
   funext fun i => readMsg_decodeFrom 0 n _ default tr i (Nat.zero_le _)
+
+/-- The message oracles' data at the path of the run's view are the messages of the decoded
+transcript. -/
+theorem pathMessages_viewMessages (tr : OracleTranscript (oracleProtocol pSpec)) :
+    pathMessages (toView _ tr).path (viewMessages _ tr) =
+      (oracleDecode pSpec tr).messages :=
+  (congrArg (fun d : PathWithOracleMessages (oracleProtocol pSpec) => pathMessages d.1 d.2)
+    (viewMessages_eq _ tr)).trans (pathMessages_oracleMessages tr)
 
 end Transcript
 
@@ -685,14 +693,13 @@ def oracleObserveWith (order : Schedule)
         (Interactive.OracleVerifier.Output StmtOut outputOracles)) := do
   let r ← runWith order (oracleProtocol pSpec) (p.simulate (liftShared oSpec pSpec))
     (oracleLegacySampler pSpec (challengeOracle oSpec pSpec))
-  let pp := Generic.Transcript.path r.1
   let view := toView (oracleProtocol pSpec) r.1
-  let pathData : (pathBundle inputOracles (oracleProtocol pSpec) pp).Data :=
-    (data, oracleMessages (oracleProtocol pSpec) r.1)
+  let pathData : (pathBundle inputOracles (oracleProtocol pSpec) view.path).Data :=
+    (data, viewMessages (oracleProtocol pSpec) r.1)
   let verdict ← simulateQ (QueryImpl.addLift (liftShared oSpec pSpec)
-    ((pathBundle inputOracles (oracleProtocol pSpec) pp).answer pathData))
-    (V.decide stmt pp view).run
-  pure ⟨r.1, r.2.1, verdict.map fun t => (t, (V.outputMap stmt pp view).f pathData)⟩
+    ((pathBundle inputOracles (oracleProtocol pSpec) view.path).answer pathData))
+    (V.verify stmt view).run
+  pure ⟨r.1, r.2.1, verdict.map fun t => (t, (V.outputMap stmt view).f pathData)⟩
 
 /-- **Challenge reindexing of an oracle run.** The run of an oracle verifier on a legacy
 protocol's oracle tree, with its challenges answered by the legacy challenge oracle, is the
@@ -764,36 +771,35 @@ theorem oracleFinalize_toOracleOutcome
 /-- The decision of the embedded oracle verifier on the actual oracle messages of a run is legacy
 `verify` on the decoded challenges, with message and input-oracle queries answered from the
 decoded messages and the input data. The ambient queries go to any implementation `amb`. -/
-theorem simulateQ_embedOracleVerifier_decide {m : Type → Type} [Monad m] [LawfulMonad m]
+theorem simulateQ_embedOracleVerifier_verify {m : Type → Type} [Monad m] [LawfulMonad m]
     (amb : QueryImpl oSpec m)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) (tr : OracleTranscript (oracleProtocol pSpec)) :
     simulateQ (QueryImpl.addLift amb
-        ((pathBundle (family OStmtIn) _ tr.path).answer
-          (oStmt, oracleMessages _ tr)))
-        ((embedOracleVerifier V).decide stmt tr.path
-          (toView _ tr)).run =
+        ((pathBundle (family OStmtIn) _ (toView _ tr).path).answer
+          (oStmt, viewMessages _ tr)))
+        ((embedOracleVerifier V).verify stmt (toView _ tr)).run =
       simulateQ amb
         (simulateQ (OracleInterface.simOracle2 oSpec oStmt (oracleDecode pSpec tr).messages)
           (V.verify stmt (oracleDecode pSpec tr).challenges).run) := by
-  refine (simulateQ_decisionImpl amb _ (oStmt, oracleMessages _ tr) _).trans ?_
+  refine (simulateQ_decisionImpl amb _ (oStmt, viewMessages _ tr) _).trans ?_
   rw [viewChallenges_toView]
   exact congrArg (fun m => simulateQ amb
     (simulateQ (OracleInterface.simOracle2 oSpec oStmt m)
-      (V.verify stmt (oracleDecode pSpec tr).challenges).run)) (pathMessages_oracleMessages tr)
+      (V.verify stmt (oracleDecode pSpec tr).challenges).run)) (pathMessages_viewMessages tr)
 
 /-- The output data of the embedded oracle verifier on the actual oracle messages of a run are the
 legacy materialized output on the decoded transcript. -/
 theorem embedOracleVerifier_outputMap_f
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) (tr : OracleTranscript (oracleProtocol pSpec)) :
-    ((embedOracleVerifier V).outputMap stmt tr.path (toView _ tr)).f
-        (oStmt, oracleMessages _ tr) =
+    ((embedOracleVerifier V).outputMap stmt (toView _ tr)).f
+        (oStmt, viewMessages _ tr) =
       V.materializeOutput (oracleDecode pSpec tr).challenges oStmt
         (oracleDecode pSpec tr).messages := by
-  change V.materializeOutput (viewChallenges (toView _ tr).val) oStmt
-    (pathMessages _ (oracleMessages _ tr)) = _
-  rw [viewChallenges_toView, pathMessages_oracleMessages]
+  change V.materializeOutput (viewChallenges (toView _ tr)) oStmt
+    (pathMessages _ (viewMessages _ tr)) = _
+  rw [viewChallenges_toView, pathMessages_viewMessages]
 
 /-- **Oracle execution as plain execution.** Under every schedule, the oracle outcome of
 the embedded oracle verifier is the plain outcome of the legacy verifier read as a plain
@@ -810,9 +816,9 @@ theorem oracleObserveWith_embed (order : Schedule)
   refine Eq.trans ?_ (map_bind (m := OracleComp (oSpec + [pSpec.Challenge]ₒ)) _ _ _).symm
   refine bind_congr fun r => ?_
   dsimp only
-  erw [simulateQ_embedOracleVerifier_decide]
+  erw [simulateQ_embedOracleVerifier_verify]
   rw [embedOracleVerifier_outputMap_f]
-  simp only [oracleDecode_toOraclePath, embedVerifier_decide]
+  simp only [oracleDecode_toOraclePath, embedVerifier_verify]
   change _ = toOracleOutcome <$> (liftComp (Option.map _ <$> simulateQ _ _) _ >>= _)
   rw [liftComp_eq_simulateQ_liftShared, simulateQ_map]
   exact (map_bind_map_pure (m := OracleComp (oSpec + [pSpec.Challenge]ₒ))
@@ -844,13 +850,13 @@ theorem oracleObserveWith_embed_coins (order : Schedule)
   refine bind_congr fun r => ?_
   dsimp only
   let tr := toOraclePath 0 n (Nat.zero_add n) r.1
-  have hdec := Interactive.OracleVerifier.simulateQ_decideWith
+  have hdec := Interactive.OracleVerifier.simulateQ_verifyWith
     ((embedOracleVerifier V).liftWorld (ambient := unifSpec + oSpec))
-    (liftShared (unifSpec + oSpec) pSpec) stmt tr.path (toView _ tr) (oStmt, oracleMessages _ tr)
+    (liftShared (unifSpec + oSpec) pSpec) stmt (toView _ tr) (oStmt, viewMessages _ tr)
   refine (congrArg (fun x => x >>= _) hdec.symm).trans ?_
-  erw [Interactive.OracleVerifier.decideWith_liftWorld_coins, liftComp_def,
-    ← QueryImpl.simulateQ_compose, Interactive.OracleVerifier.simulateQ_decideWith,
-    simulateQ_embedOracleVerifier_decide]
+  erw [Interactive.OracleVerifier.verifyWith_liftWorld_coins, liftComp_def,
+    ← QueryImpl.simulateQ_compose, Interactive.OracleVerifier.simulateQ_verifyWith,
+    simulateQ_embedOracleVerifier_verify]
   simp only [Interactive.OracleVerifier.liftWorld]
   erw [embedOracleVerifier_outputMap_f V stmt oStmt tr]
   change _ = toOracleOutcome <$> (simulateQ (liftShared (unifSpec + oSpec) pSpec)
@@ -880,7 +886,7 @@ theorem toPlainFrom_embedOracleProver {WitIn WitOut : Type}
 the finalized oracle outcome of the embedded oracle reduction is the legacy oracle
 reduction's execution. The legacy layer's transcript is decoded from the runtime path of the
 oracle tree; the output statement and output oracle data are the oracle verifier's
-`decide` result and output map. -/
+`verify` result and output map. -/
 theorem oracleFinalize_observeWith_counterpartFirst
     {WitIn WitOut : Type}
     (R : _root_.OracleReduction oSpec StmtIn OStmtIn WitIn StmtOut OStmtOut WitOut pSpec)

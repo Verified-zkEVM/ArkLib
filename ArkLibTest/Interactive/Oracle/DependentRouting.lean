@@ -97,8 +97,8 @@ def finalFamily : OracleBundle :=
 /-- The prefix accepts with `()` and exports its input oracle unchanged. -/
 def exportInput : OracleVerifier ambient done Unit Unit inputFamily
     inputFamily where
-  decide _ _ _ := pure ()
-  outputMap _ _ _ := OracleMap.fst _ _
+  verify _ _ := pure ()
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The bundle visible to the suffix at a completed suffix path. -/
 abbrev suffixBundle (path : Path suffix) := pathBundle inputFamily suffix path
@@ -126,20 +126,20 @@ def finalMap : (path : Path suffix) → OracleMap (suffixBundle path) finalFamil
 /-- The suffix checks the announced Boolean against one input query. It returns `⟨true, ()⟩`
 after a correct `true` and the queried value tagged `false` after a correct `false`. -/
 def announce : OracleVerifier ambient suffix Unit finalStmt inputFamily finalFamily where
-  decide _ path _ := by
-    rcases path with ⟨_ | _, ⟨⟩⟩
+  verify _ v := by
+    rcases v with ⟨_ | _, ⟨⟩⟩
     · exact do
         let answer ← queryInput ⟨false, ⟨⟩⟩
         if answer = 0 then failure else pure ⟨false, (answer : Nat)⟩
     · exact do
         let answer ← queryInput ⟨true, ⟨⟩⟩
         if answer = 0 then pure ⟨true, ()⟩ else failure
-  outputMap _ path _ := finalMap path
+  outputMap _ v := finalMap v.path
 
 /-- The prefix accepts only `()`, so its output map is compatible with the suffix's. -/
 def compatible :
     OracleVerifier.OutputCompatibility exportInput (fun _ => announce) :=
-  .ofStatement _ _ (fun _ _ _ => ()) fun _ _ _ _ _ _ => rfl
+  .ofStatement _ _ (fun _ _ => ()) fun _ _ _ _ _ => rfl
 
 /-- The composed verifier. The tags of its output statement and oracle follow the public
 Boolean. -/

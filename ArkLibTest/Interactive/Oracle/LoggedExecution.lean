@@ -102,15 +102,16 @@ def closeMap : OracleMap pairBundle exported where
 /-- The decision records 1, reads the sent oracle, records 2, and accepts or rejects. -/
 def pairVerifier (accept : Bool) :
     OracleVerifier ambient pairSend Unit Nat inputs exported where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + pairBundle.spec)) Nat
     exact OptionT.mk do
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 1))
       let sent : Nat ← pathLift ambient inputs (protocol := pairSend) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 2))
       pure (if accept then some sent else none)
-  outputMap _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact closeMap
 
 /-- The prover makes the `setup` queries and query 0, sends `(message, hidden)` and keeps
@@ -189,8 +190,9 @@ example (hidden : Nat) : summary true 7 11 hidden [9] =
 /-- A final decision reads the message before accepting, rejecting, or requesting a failure. -/
 def decisionVerifier (mode : Nat) :
     OracleVerifier ambient pairSend Unit Nat inputs exported where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + pairBundle.spec)) Nat
     exact OptionT.mk do
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 1))
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 2))
@@ -202,8 +204,8 @@ def decisionVerifier (mode : Nat) :
         let _ ← liftM ((ambient + pairBundle.spec).query (.inl 23))
         pure none
       else pure (if mode = 0 then none else some sent)
-  outputMap _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact closeMap
 
 /-- Answered ambient requests update a persistent history; two requests fail with distinct labels.
@@ -225,13 +227,13 @@ def observedWith (handler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))))
         ((QueryImpl.id' (ambient + challengeSpec oracleRoles pairSend)).restrictLeft))
       (sampler oracleRoles pairSend
         ((QueryImpl.id' (ambient + challengeSpec oracleRoles pairSend)).restrictRight)))
-    let path := Generic.Transcript.path tr
-    let data : (pathBundle inputs pairSend path).Data := (fun _ => old, oracleMessages pairSend tr)
-    let (verdict, log) ← (decisionVerifier mode).decideCatching handler () path
-      (toView pairSend tr) data
+    let view := toView pairSend tr
+    let data : (pathBundle inputs pairSend view.path).Data :=
+      (fun _ => old, viewMessages pairSend tr)
+    let (verdict, log) ← (decisionVerifier mode).verifyCatching handler () view data
     pure (out, verdict.map (Option.map fun t =>
-      (t, ((decisionVerifier mode).outputMap () path (toView pairSend tr)).f data ())),
-      describePair path log) : StateM (List Nat) _).run []
+      (t, ((decisionVerifier mode).outputMap () view).f data ())),
+      describePair view.path log) : StateM (List Nat) _).run []
 
 /-- The run of `observedWith` under the failing handler `decisionHandler`. -/
 def decisionObserved (mode old message hidden : Nat) :=
@@ -288,10 +290,10 @@ theorem close_optional_ok {ε : Type v} {ι : Type} {StmtIn : Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
     (tr : OracleTranscript protocol) (outcome : Option StmtOut) :
-    let path := tr.path
-    let pathData : (pathBundle inputOracles protocol path).Data := (data, oracleMessages protocol
-      tr)
-    let close := fun t => (t, (V.outputMap stmt path (toView protocol tr)).f pathData)
+    let view := toView protocol tr
+    let viewData : (pathBundle inputOracles protocol view.path).Data :=
+      (data, viewMessages protocol tr)
+    let close := fun t => (t, (V.outputMap stmt view).f viewData)
     (Except.ok outcome : Except ε (Option StmtOut)).map (Option.map close) =
       Except.ok (outcome.map close) := rfl
 
@@ -330,15 +332,16 @@ def unitProver (hidden : Nat) : OracleProverStrategy unitAmbient pairSend (fun _
 /-- Both verifier effects occur in the final decision, which reads the actual sent oracle. -/
 def unitVerifier :
     OracleVerifier unitAmbient pairSend Unit Nat inputs exported where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (unitAmbient + pairBundle.spec)) Nat
     exact do
       let _ ← liftM ((unitAmbient + pairBundle.spec).query (.inl 1))
       let sent : Nat ← pathLift unitAmbient inputs (protocol := pairSend) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       let _ ← liftM ((unitAmbient + pairBundle.spec).query (.inl 2))
       pure sent
-  outputMap _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact closeMap
 
 /-- A persistent counter starts at 7 and increments on each unit-response ambient request. -/
@@ -402,10 +405,10 @@ def readSecond : OracleComp (ambient + twiceBundle.spec) Nat :=
 /-- A verifier on `sendTwice` running a fixed decision program; its outputs are its inputs. -/
 def twiceVerifier (program : Decision) :
     OracleVerifier ambient sendTwice Unit (List Nat) inputs inputs where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact program
-  outputMap _ path _ := OracleMap.fst _ _
+  outputMap _ v := OracleMap.fst _ _
 
 /-- `sendTwice` has no challenges. -/
 def twiceChallenges : QueryImpl (challengeSpec oracleRoles sendTwice) Id where
@@ -506,18 +509,20 @@ def mixedProver : OracleProverStrategy ambient mixed (fun _ => Nat) := do
 /-- The decision records 2 and 3, reads the oracle, then records 6 and 7. -/
 def mixedVerifier :
     OracleVerifier ambient mixed Unit (List Nat) inputs inputs where
-  decide _ path _ := by
-    rcases path with ⟨b, c, ⟨⟩, ⟨⟩⟩
+  verify _ v := by
+    rcases v with ⟨b, _, ⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + (pathBundle inputs mixed ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec))
+      (List Nat)
     exact do
       for t in [2, 3] do
         let _ ← liftM (OracleSpec.query (spec :=
-          ambient + (pathBundle inputs mixed ⟨b, c, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
-      let sent : Nat ← pathLift ambient inputs (protocol := mixed) ⟨b, c, ⟨⟩, ⟨⟩⟩ (.inl ())
+          ambient + (pathBundle inputs mixed ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
+      let sent : Nat ← pathLift ambient inputs (protocol := mixed) ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩ (.inl ())
       for t in [6, 7] do
         let _ ← liftM (OracleSpec.query (spec :=
-          ambient + (pathBundle inputs mixed ⟨b, c, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
+          ambient + (pathBundle inputs mixed ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
       pure [sent]
-  outputMap _ path _ := OracleMap.fst _ _
+  outputMap _ v := OracleMap.fst _ _
 
 /-- The challenge bit is `true`. -/
 def mixedChallenges : QueryImpl (challengeSpec oracleRoles mixed) Id where
@@ -566,11 +571,11 @@ def moveProver : OracleProverStrategy ambient mixed (fun _ => Nat) := do
 /-- The decision keeps both former reception effects at the decision entry. -/
 def moveVerifier :
     OracleVerifier ambient mixed Unit Nat inputs exported where
-  decide _ _ _ := do
+  verify _ _ := do
     for tag in [2, 3, 6, 7] do
       let _ ← liftM (ambient.query tag)
     pure 31
-  outputMap _ _ _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The summary reads the prover's and the verifier's query logs, the whole transcript, the
 private output and the verdict, together with the noncommutative runtime state. No querier is
@@ -610,14 +615,16 @@ def scheduleProver (hidden : Nat) : OracleProverStrategy ambient schedule (fun _
 /-- The final decision reads the last message, after all sends and challenge receives. -/
 def scheduleVerifier : OracleVerifier ambient schedule Unit Nat inputs
     exported where
-  decide _ path view := by
-    rcases path with ⟨b, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩
+  verify _ view := by
+    rcases view with ⟨b, ⟨⟨⟩, ⟨challenge, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩
+    change OptionT (OracleComp (ambient + (pathBundle inputs schedule
+      ⟨b, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩).spec)) Nat
     exact do
       let _ ← liftM (ambient.query 3)
       let last : Nat ← pathLift ambient inputs (protocol := schedule)
         ⟨b, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩ (.inr (.inl ()))
-      pure (if (show Bool from b) then last + (show Nat from view.val.2.2.1) else 0)
-  outputMap _ _ _ := OracleMap.fst _ _
+      pure (if (show Bool from b) then last + (show Nat from challenge) else 0)
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The challenge service records both parts of its draw, without reading the bundle. -/
 def scheduleHandler : QueryImpl (ambient + challengeSpec oracleRoles schedule)
@@ -673,11 +680,11 @@ def messageExport : OracleMap prefixBundle exported :=
 def prefixVerifier (program : OptionT (OracleComp (ambient + prefixBundle.spec)) Nat)
     (exportMap : OracleMap prefixBundle exported) :
     OracleVerifier ambient single Unit Nat inputs exported where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact program
-  outputMap _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact exportMap
 
 /-- The prefix decision reads its message. -/
@@ -691,23 +698,23 @@ abbrev suffixBundle := pathBundle exported single ⟨⟨⟩, ⟨⟩⟩
 statement. -/
 def suffixVerifier :
     OracleVerifier ambient single Nat Nat exported exported where
-  decide stmt path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  verify stmt v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + suffixBundle.spec)) Nat
     exact do
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 3))
       let e : Nat ← liftM ((ambient + suffixBundle.spec).query (.inr (.inl ⟨(), ()⟩)))
       let m : Nat ← pathLift ambient exported (protocol := single) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       pure (stmt + e + m)
-  outputMap _ path _ := OracleMap.fst _ _
+  outputMap _ v := OracleMap.fst _ _
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
 def compatible (V : OracleVerifier ambient single Unit Nat inputs exported) :
     OracleVerifier.OutputCompatibility V (fun _ => suffixVerifier) where
-  outputMap stmt path v :=
-    (suffixVerifier.outputMap 0 (Path.split single (fun _ => single) path).2
-      (View.split single (fun _ => single) path v).2).comp (OracleVerifier.suffixRoute V stmt path
-        v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (suffixVerifier.outputMap 0 (Generic.Transcript.split single (fun _ => single) v).2).comp
+      (OracleVerifier.suffixRoute V stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- Append the suffix verifier using its routed output map. -/
 def composed (V : OracleVerifier ambient single Unit Nat inputs exported) :=
@@ -913,7 +920,7 @@ and the lemmas of the queries by move and sent oracles use only the permitted ke
 run_cmd do
   for decl in [``Interactive.OracleVerifier.runWithLog_fst,
       ``Interactive.OracleVerifier.map_fst_runWithLog,
-      ``Interactive.OracleVerifier.decideCatching,
+      ``Interactive.OracleVerifier.verifyCatching,
       ``Interactive.LoggedExecutionTests.close_optional_ok,
       ``Interactive.OracleVerifier.runtime_runWithLog_erase,
       ``Interactive.OracleVerifier.simulateQ_runWithLog_erase,
@@ -1058,8 +1065,8 @@ def moveQuery (early : Bool) : OracleProverStrategy ambient fixedMessage (fun _ 
 /-- The decision makes no queries and exports the unchanged input. -/
 def fixedVerifier :
     OracleVerifier ambient fixedMessage Unit Nat inputs exported where
-  decide _ _ _ := pure 31
-  outputMap _ _ _ := OracleMap.fst _ _
+  verify _ _ := pure 31
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- Ordinary outcomes, including the whole transcript and private output, are identical. -/
 theorem moved_query_same_run :
@@ -1105,14 +1112,16 @@ def twoOracleProver : OracleProverStrategy ambient twoOracles (fun _ => Nat) :=
 /-- Read the old oracle message twice and then the fresh one, retaining the full decision log. -/
 def twoOracleVerifier :
     OracleVerifier ambient twoOracles Unit Nat inputs exported where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+    change OptionT (OracleComp (ambient + (pathBundle inputs twoOracles
+      ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec)) Nat
     exact do
       let a : Nat ← pathLift ambient inputs (protocol := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
       let b : Nat ← pathLift ambient inputs (protocol := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
       let c : Nat ← pathLift ambient inputs (protocol := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inr (.inl ()))
       pure (a + b + c)
-  outputMap _ _ _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- This fixed two-send protocol has no challenge draws. -/
 def twoOracleDraw : QueryImpl (challengeSpec oracleRoles twoOracles) Id where

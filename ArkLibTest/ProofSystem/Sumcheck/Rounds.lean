@@ -230,7 +230,7 @@ example : (some (⟨MvPolynomial.eval ![3, 5, 7] p3.val, ![3, 5, 7]⟩, fun _ =>
 
 /-- On the wrong target `12` the first honest message sums to `11`, so the verdict rejects; the
 run still queries the challenge oracle at all three challenge nodes, in round order. The decision
-queries the round messages but never the ambient oracle (`decide_ambient_trace`). -/
+queries the round messages but never the ambient oracle (`verify_ambient_trace`). -/
 theorem run_three_wrong :
     (verifier K 1 3 D₂ ambient).run ⟨12, Fin.elim0⟩ (fun _ => p3)
         (honestProver D₂ ⟨12, Fin.elim0⟩ fun _ => p3) =

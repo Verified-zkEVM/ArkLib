@@ -312,7 +312,7 @@ theorem nil_runOutcome (final : StmtOut × outputOracles.Data → Wfin → Prop)
     (stmt : StmtOut) (data : outputOracles.Data) (w : Wfin) :
     ((Provers.nil (ambient := ambient) (final := final)).reduction ⟨⟩).runOutcome stmt data w =
       pure ⟨⟨⟩, ⟨(stmt, data), w⟩, some (stmt, data)⟩ := by
-  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
+  rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_verifyOn]
   simp only [TwoParty.Lens.run, Generic.ProverStrategy.simulate, reduction, prover,
     StageChain.protocol]
   erw [Interaction.TwoParty.Lens.runWith_pure (m := OracleComp
@@ -401,14 +401,14 @@ theorem reorders_of_stateless (g : QueryImpl ambient ProbComp) {StmtIn : Type} {
       (fun path' => (next path').reduction (e.1 path')) e.2 stmt.1 stmt.2 w init g challenges
     exact h
 
-/-- Every stage decision of the chain makes no ambient query: on every statement, path, view and
-oracle data it is a pure result. -/
+/-- Every stage decision of the chain makes no ambient query: on every statement, view and oracle
+data it is a pure result. -/
 def _root_.Interactive.StageChain.PureDecisions :
     {StmtIn : Type} → {B : OracleBundle} → StageChain ambient StmtIn B StmtOut outputOracles →
       Prop
   | _, _, .nil _ => True
   | _, _, .cons _ V _ rest =>
-    (∀ stmt path v d, ∃ r, V.decideWith stmt path v d = pure r) ∧ ∀ path, (rest path).PureDecisions
+    (∀ stmt v d, ∃ r, V.verifyWith stmt v d = pure r) ∧ ∀ path, (rest path).PureDecisions
 
 /-- When no stage decision makes an ambient query, the decision order does not matter at any
 boundary, for every ambient implementation. -/

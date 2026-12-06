@@ -98,14 +98,15 @@ theorem exportMap_hidden_not_queried (old hidden visible secret : Nat) :
 /-- The prefix decision records 10 and returns the observable coordinate of its message. -/
 def prefixVerifier :
     OracleVerifier ambient firstProtocol Unit Nat inputs exported where
-  decide _ path' _ := by
-    rcases path' with ⟨⟨⟩, ⟨⟩⟩
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + prefixBundle.spec)) Nat
     exact do
       let _ ← liftM ((ambient + prefixBundle.spec).query (.inl 10))
       let n : Nat ← pathLift ambient inputs (protocol := firstProtocol) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       pure n
-  outputMap _ path' _ := by
-    rcases path' with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact exportMap
 
 /-- The suffix bundle on its only shape path. -/
@@ -116,8 +117,9 @@ when the export and the message agree. On acceptance it claims the prefix's retu
 together with its own message. -/
 def suffixVerifier : OracleVerifier ambient secondProtocol Nat (Nat × Nat) exported
     exported where
-  decide stmt path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  verify stmt v := by
+    rcases v with ⟨_, ⟨⟨⟩, ⟨⟩⟩⟩
+    change OptionT (OracleComp (ambient + suffixBundle.spec)) (Nat × Nat)
     exact OptionT.mk do
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 30))
       let e : Nat ← liftM ((ambient + suffixBundle.spec).query (.inr (.inl ⟨⟨⟩, ()⟩)))
@@ -125,15 +127,15 @@ def suffixVerifier : OracleVerifier ambient secondProtocol Nat (Nat × Nat) expo
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 40))
       let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 60))
       pure (if e = m then some (stmt, m) else none)
-  outputMap _ path _ := OracleMap.fst _ _
+  outputMap _ v := OracleMap.fst _ _
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
 def compatible : OracleVerifier.OutputCompatibility prefixVerifier (fun _ => suffixVerifier) where
-  outputMap stmt path v :=
-    (suffixVerifier.outputMap 0 (Path.split firstProtocol (fun _ => secondProtocol) path).2
-      (View.split firstProtocol (fun _ => secondProtocol) path v).2).comp
-      (OracleVerifier.suffixRoute prefixVerifier stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (suffixVerifier.outputMap 0
+      (Generic.Transcript.split firstProtocol (fun _ => secondProtocol) v).2).comp
+      (OracleVerifier.suffixRoute prefixVerifier stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- Compose the prefix and suffix verifiers with the routed output map. -/
 def composed := prefixVerifier.append (fun _ => suffixVerifier) compatible
@@ -213,8 +215,9 @@ def closingMap : OracleMap closingBundle exported where
 /-- The suffix decides from its export and its fresh pair after the whole interaction. -/
 def closingVerifier : OracleVerifier ambient closingSuffix Nat Nat exported
     exported where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨_, ⟨⟩⟩⟩
+    change OptionT (OracleComp (ambient + closingBundle.spec)) Nat
     exact do
       let _ ← liftM ((ambient + closingBundle.spec).query (.inl 30))
       let old : Nat ← liftM ((ambient + closingBundle.spec).query (.inr (.inl ⟨⟨⟩, ()⟩)))
@@ -223,18 +226,18 @@ def closingVerifier : OracleVerifier ambient closingSuffix Nat Nat exported
       let _ ← liftM ((ambient + closingBundle.spec).query (.inl 40))
       let _ ← liftM ((ambient + closingBundle.spec).query (.inl 60))
       pure (old + fresh)
-  outputMap _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨_, ⟨⟩⟩⟩
     exact closingMap
 
 /-- The composite export is computed from the same prefix and suffix bundles. -/
 def closingCompatible :
     OracleVerifier.OutputCompatibility prefixVerifier (fun _ => closingVerifier) where
-  outputMap stmt path view :=
-    (closingVerifier.outputMap 0 (Path.split firstProtocol (fun _ => closingSuffix) path).2
-      (View.split firstProtocol (fun _ => closingSuffix) path view).2).comp
-        (OracleVerifier.suffixRoute prefixVerifier stmt path view)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt view :=
+    (closingVerifier.outputMap 0
+      (Generic.Transcript.split firstProtocol (fun _ => closingSuffix) view).2).comp
+        (OracleVerifier.suffixRoute prefixVerifier stmt view)
+  agrees _ _ _ _ _ := rfl
 
 /-- Both concrete pairs are sent before the challenge is received; private memory survives. -/
 def closingProver (secret : Nat) : OracleProverStrategy ambient closingProtocol (fun _ => Nat) :=
@@ -296,20 +299,20 @@ def suffixTranscript : OracleTranscript secondProtocol :=
   ⟨(23 : Nat), ⟨(23 : Nat), ⟨⟩⟩⟩
 
 example (hidden secret : Nat) :
-    (⟨(Path.split firstProtocol (fun _ => secondProtocol)
-        (Generic.Transcript.path (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
+    (⟨(Generic.Transcript.split firstProtocol (fun _ => secondProtocol)
+        (toView combined (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
             (prefixTranscript secret) suffixTranscript))).1,
       (OracleVerifier.prefixRoute (inputOracles := inputs)
-        (Generic.Transcript.path (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
+        (toView combined (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
             (prefixTranscript secret) suffixTranscript))).f
-        (inputData hidden, oracleMessages combined
+        (inputData hidden, viewMessages combined
           (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
             (prefixTranscript secret) suffixTranscript))⟩ :
-      (path : FreeM.Path firstProtocol) ×
-        (pathBundle inputs firstProtocol path).Data) =
-      ⟨Generic.Transcript.path (prefixTranscript secret),
-        (inputData hidden, oracleMessages firstProtocol (prefixTranscript secret))⟩ :=
-  OracleVerifier.prefixRoute_oracleMessages (inputOracles := inputs) (protocol₂ := fun _ =>
+      (view : ViewTranscript firstProtocol) ×
+        (pathBundle inputs firstProtocol view.path).Data) =
+      ⟨toView firstProtocol (prefixTranscript secret),
+        (inputData hidden, viewMessages firstProtocol (prefixTranscript secret))⟩ :=
+  OracleVerifier.prefixRoute_viewMessages (inputOracles := inputs) (protocol₂ := fun _ =>
     secondProtocol)
     (inputData hidden)
     (prefixTranscript secret) suffixTranscript
@@ -319,8 +322,8 @@ end Interactive.RoutingTests
 /-! SourceRoutingExample SR4: the routing declarations stay axiom-clean. -/
 run_cmd do
   for decl in [``Interactive.OracleVerifier.run_append,
-      ``Interactive.OracleVerifier.prefixRoute_oracleMessages,
-      ``Interactive.splitOracleMessages_oracleMessages, ``Interactive.sampler_append_eq,
+      ``Interactive.OracleVerifier.prefixRoute_viewMessages,
+      ``Interactive.splitViewMessages_append, ``Interactive.sampler_append_eq,
       ``Interactive.OracleMap.simulate_withAmbient_addLift] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
