@@ -210,6 +210,36 @@ theorem OracleVerifier.verifyWith_liftWorld_coins {ι : Type} {ambient : OracleS
     rw [simulateQ_spec_query, simulateQ_pure]
     rfl
 
+/-- Answering the bundle queries commutes with lifting the world queries along an inclusion. -/
+theorem OracleVerifier.verifyWith_liftWorld {ι κ : Type} {verifierSpec : OracleSpec.{0, 0} κ}
+    {ambient : OracleSpec.{0, 0} ι} {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
+    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
+    (embedding : verifierSpec ⊂ₒ ambient) (stmt : StmtIn) (view : ViewTranscript protocol)
+    (data : (pathBundle inputOracles protocol view.path).Data) :
+    (V.liftWorld embedding).verifyWith stmt view data =
+      liftComp (V.verifyWith stmt view data) ambient := by
+  rw [OracleVerifier.verifyWith, OracleVerifier.verifyWith, OracleVerifier.liftWorld]
+  simp only [OptionT.run_mk, liftComp_def]
+  rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
+  congr 1
+  ext q
+  rcases q with q | q
+  · simp only [QueryImpl.addLift_def, QueryImpl.liftTarget_self, QueryImpl.apply_compose]
+    rw [show (liftM ((verifierSpec + (pathBundle inputOracles protocol view.path).spec).query
+        (.inl q)) : OracleComp (ambient + (pathBundle inputOracles protocol view.path).spec) _) =
+        liftM (OracleQuery.mk (spec := ambient + (pathBundle inputOracles protocol view.path).spec)
+          (.inl (embedding.onQuery q)) (embedding.onResponse q)) from rfl, simulateQ_query]
+    change _ = (liftM (embedding.monadLift (verifierSpec.query q)) : OracleComp ambient _)
+    rw [embedding.liftM_eq_lift]
+    rfl
+  · simp only [QueryImpl.addLift_def, QueryImpl.liftTarget_self, QueryImpl.apply_compose]
+    rw [show (liftM ((verifierSpec + (pathBundle inputOracles protocol view.path).spec).query
+        (.inr q)) : OracleComp (ambient + (pathBundle inputOracles protocol view.path).spec) _) =
+        liftM (OracleQuery.mk (spec := ambient + (pathBundle inputOracles protocol view.path).spec)
+          (.inr q) id) from rfl, simulateQ_query]
+    rfl
+
 /-- The identity inclusion preserves the oracle verifier. -/
 @[simp] theorem OracleVerifier.liftWorld_self {ι : Type} {ambient : OracleSpec ι}
     {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}

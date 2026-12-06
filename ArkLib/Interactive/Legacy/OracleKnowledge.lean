@@ -283,7 +283,7 @@ theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec oSpec)
       (liftOracleExtractor E) ε ↔
       (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
         world.init world.withImports.impl relIn relOut (combinedExtractor E) ε := by
-  simp only [Interactive.OracleVerifier.classicalKnowledgeSoundnessWith,
+  simp only [Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_iff,
     Interactive.OracleVerifier.classicalStraightLine,
     Interactive.OracleVerifier.classicalModel, AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
   constructor
@@ -329,12 +329,16 @@ theorem oracleKnowledgeSoundness_iff (world : StatefulOracle unifSpec oSpec)
         pSpec, (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
           world.init world.withImports.impl relIn relOut (combinedExtractor E) ε := by
   constructor
-  · rintro ⟨E, h⟩
+  · rintro ⟨E', h⟩
+    obtain ⟨E, rfl⟩ := Interactive.Extractor.OracleStraightLine.toPlain_surjective
+      (ambient := oSpec) (protocol := oracleProtocol pSpec) (StmtIn := StmtIn × ∀ i, OStmtIn i)
+      (WitIn := WitIn) (WitOut := fun _ => WitOut) E'
     refine ⟨lowerOracleExtractor E,
       (oracleKnowledgeSoundnessWith_iff world V relIn relOut _ ε).mp ?_⟩
-    exact (liftOracleExtractor_lowerOracleExtractor E).symm ▸ h
+    rw [liftOracleExtractor_lowerOracleExtractor]
+    exact h
   · rintro ⟨E, h⟩
-    exact ⟨liftOracleExtractor E,
+    exact ⟨(liftOracleExtractor E).toPlain,
       (oracleKnowledgeSoundnessWith_iff world V relIn relOut E ε).mpr h⟩
 
 /-- Transfer original legacy knowledge soundness for a fixed extractor to the embedded oracle
@@ -366,7 +370,7 @@ theorem oracleKnowledgeSoundness_of_legacy (world : StatefulOracle unifSpec oSpe
     (embedOracleVerifier V).classicalKnowledgeSoundness oracle relIn
       relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) ε := by
   obtain ⟨E, hE⟩ := h
-  exact ⟨liftOracleExtractor E.withCoins,
+  exact ⟨(liftOracleExtractor E.withCoins).toPlain,
     oracleKnowledgeSoundnessWith_of_legacy world V relIn relOut E ε hE⟩
 
 /-! ### Transport along a tree equality -/

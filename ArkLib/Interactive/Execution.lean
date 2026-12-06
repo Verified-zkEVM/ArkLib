@@ -53,6 +53,7 @@ outputs a statement or rejects. Write `⟨P(x, w), V(x)⟩` for the result. This
   prover step and each challenge draw.
 * `Generic.ProverStrategy.simulate_simulate`, `simulateQ_run_simulate_sampler`: two rounds of query
   answering compose into one.
+* `run_mapOutput_focal`: running a prover with a mapped output maps the prover output of the run.
 * `splitSlot_simulate`, `splitPrefix_simulate`: answering a prover's queries commutes with splitting
   the prover, as composition needs.
 * `Verifier.verdict_mem_support_run`: a possible verdict of a run is a possible verdict of the
@@ -302,6 +303,21 @@ theorem simulateQ_runWith_sampler {P : PFunctor.{uA, 0}}
       rw [simulateQ_bind, simulateQ_runWith_sampler F order]
       simp only [simulateQ_pure]
       rfl
+
+/-- Running a focal strategy with a mapped output maps the focal output of the run. -/
+theorem run_mapOutput_focal {P : PFunctor.{uA, v}} {roles : PFunctor.Lens P rolePoly.{v}}
+    {m : Type v → Type v} [Monad m] [LawfulMonad m] (protocol : FreeM P PUnit.{v + 1})
+    {A B C : PathAlong roles protocol → Type v} (f : ∀ tr, A tr → B tr) (p : Focal roles m protocol
+      A)
+    (c : Counterpart roles m protocol C) :
+    Interaction.TwoParty.Lens.run protocol (Strategy.mapOutput f p) c =
+      (fun r => ⟨r.1, f r.1 r.2.1, r.2.2⟩) <$> Interaction.TwoParty.Lens.run protocol p c := by
+  have h := run_mapOutput_mapOutput protocol f (fun _ x => x) p c
+  rw [Strategy.mapOutput_id] at h
+  rw [h, map_eq_bind_pure_comp]
+  refine bind_congr fun r => ?_
+  obtain ⟨tr, a, b⟩ := r
+  rfl
 
 end Simulate
 

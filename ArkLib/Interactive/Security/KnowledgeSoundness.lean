@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.Extractor
+public import ArkLib.Interactive.Security.ExtractorToPlain
 
 /-!
 # Knowledge soundness
@@ -211,6 +211,21 @@ abbrev Verifier.classicalKnowledgeSoundness
 
 end ClassicalPlain
 
+/-! ### Oracle verifiers
+
+Classical knowledge soundness of an oracle verifier `V` is the plain notion of its plain verifier
+`V.toPlain` (`Oracle/ToPlain.lean`). The input is a pair `(stmt, data)` of a statement and the
+data of the input oracles, so `inputRelation` relates such pairs to witnesses. The output claim
+is the verifier's output statement together with the data of its output oracles. A run of
+`V.toPlain` queries the challenge at a plain node, and `OracleProtocol.routeChallenges` sends
+that query to the challenge query of `V` at the erased node. The output decoder and the extractor
+read each plain transcript as an oracle transcript (`Extractor.OutputDecoder.toPlain`,
+`Extractor.OracleStraightLine.toPlain`).
+
+The lemmas `classicalKnowledgeSoundnessWith_iff` and `classicalKnowledgeSoundness_iff` state the
+classical notions for the extraction games of `V` itself (`OracleVerifier.classicalStraightLine`).
+-/
+
 namespace OracleVerifier
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
@@ -219,8 +234,11 @@ variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
   {outputOracles : OracleBundle} {ProverOut WitOut : OracleTranscript
     protocol → Type}
 
-/-- Classical knowledge soundness for a given straight-line oracle extractor. Validity and
-extraction use the same witness decoder. -/
+/-- Classical knowledge soundness for a given straight-line oracle extractor:
+`Verifier.classicalKnowledgeSoundnessWith` for `V.toPlain`, with the challenge at each plain node
+drawn by `oracle` at the erased node, and with the decoder and the extractor read on plain
+transcripts. Validity and extraction use the same witness decoder.
+`classicalKnowledgeSoundnessWith_iff` states it for the extraction games of `V`. -/
 abbrev classicalKnowledgeSoundnessWith
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
@@ -237,11 +255,15 @@ abbrev classicalKnowledgeSoundnessWith
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun _ => D.judgement)
-    (V.classicalStraightLine WitIn oracle D embedding lawful injective) E ε
+  V.toPlain.classicalKnowledgeSoundnessWith
+    (oracle.route (OracleProtocol.routeChallenges ambient protocol)) inputRelation outputRelation
+    D.toPlain E.toPlain ε embedding lawful injective
 
-/-- Classical knowledge soundness with one straight-line oracle extractor for every tagged
-prover. Validity and extraction use the same witness decoder. -/
+/-- Classical knowledge soundness with one straight-line extractor for every tagged prover:
+`Verifier.classicalKnowledgeSoundness` for `V.toPlain`, with the challenge at each plain node
+drawn by `oracle` at the erased node, and with the decoder read on plain transcripts. Validity
+and extraction use the same witness decoder. `classicalKnowledgeSoundness_iff` states it with one
+straight-line oracle extractor for the extraction games of `V`. -/
 abbrev classicalKnowledgeSoundness
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
@@ -257,8 +279,81 @@ abbrev classicalKnowledgeSoundness
     (injective : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
-  AdversaryModel.knowledgeSoundness _ inputRelation outputRelation (fun _ => D.judgement)
-    (V.classicalStraightLine WitIn oracle D embedding lawful injective) ε
+  V.toPlain.classicalKnowledgeSoundness
+    (oracle.route (OracleProtocol.routeChallenges ambient protocol)) inputRelation outputRelation
+    D.toPlain ε embedding lawful injective
+
+/-- Classical knowledge soundness of an oracle verifier for a given extractor is
+`AdversaryModel.knowledgeSoundnessWith` for the classical straight-line interface of `V`, whose
+extraction games run the oracle provers against `V`. -/
+theorem classicalKnowledgeSoundnessWith_iff
+    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (E : Extractor.OracleStraightLine ambient protocol (StmtIn × inputOracles.Data) WitIn
+      WitOut) (ε : ℝ≥0∞)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
+    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
+      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
+    (injective : Function.Injective embedding.onQuery := by
+      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
+    V.classicalKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε embedding lawful
+        injective ↔
+      AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun _ => D.judgement)
+        (V.classicalStraightLine WitIn oracle D embedding lawful injective) E ε := by
+  simp only [classicalKnowledgeSoundnessWith, Verifier.classicalKnowledgeSoundnessWith,
+    Interactive.classicalStraightLine, Verifier.classicalModel,
+    OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel,
+    AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  constructor
+  · intro h stmt prover
+    refine ⟨classicalStraightLine_marginal WitIn V oracle D.reader E stmt prover embedding,
+      le_rfl, ?_⟩
+    exact (evalDist_extractionGame_focalToPlain V oracle D.reader E stmt prover embedding
+      _).symm.trans_le (h stmt (protocol.focalToPlain prover)).2.2
+  · intro h stmt prover
+    obtain ⟨oracleProver, hgame⟩ :=
+      exists_evalDist_extractionGame_toPlain V oracle D.reader E stmt prover embedding
+    refine ⟨Interactive.classicalStraightLine_marginal WitIn V.toPlain
+      (oracle.route (OracleProtocol.routeChallenges ambient protocol)) D.toPlain.reader E.toPlain
+      stmt prover embedding, le_rfl, ?_⟩
+    exact (hgame _).trans_le (h stmt oracleProver).2.2
+
+/-- Classical knowledge soundness of an oracle verifier is `AdversaryModel.knowledgeSoundness` for
+the classical straight-line interface of `V`: one straight-line oracle extractor serves every
+oracle prover. -/
+theorem classicalKnowledgeSoundness_iff
+    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (ε : ℝ≥0∞)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
+    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
+      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
+    (injective : Function.Injective embedding.onQuery := by
+      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
+    V.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε embedding lawful
+        injective ↔
+      AdversaryModel.knowledgeSoundness _ inputRelation outputRelation (fun _ => D.judgement)
+        (V.classicalStraightLine WitIn oracle D embedding lawful injective) ε := by
+  constructor
+  · rintro ⟨E, hE⟩
+    obtain ⟨E', rfl⟩ := Extractor.OracleStraightLine.toPlain_surjective (ambient := ambient)
+      (protocol := protocol) (StmtIn := StmtIn × inputOracles.Data) (WitIn := WitIn)
+      (WitOut := WitOut) E
+    exact ⟨E', (classicalKnowledgeSoundnessWith_iff V oracle inputRelation outputRelation D E' ε
+      embedding lawful injective).mp hE⟩
+  · rintro ⟨E, hE⟩
+    exact ⟨E.toPlain, (classicalKnowledgeSoundnessWith_iff V oracle inputRelation outputRelation D
+      E ε embedding lawful injective).mpr hE⟩
 
 end OracleVerifier
 
